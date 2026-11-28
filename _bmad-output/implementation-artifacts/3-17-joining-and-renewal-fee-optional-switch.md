@@ -46,7 +46,7 @@ in its own words — ⛔ paste ([[project_legal_corpus_private_repo_split]], foo
 
 # Story 3.17: The Joining and Renewal Fee Is Optional From the Start — With a Per-Pariwar Switch to Require It Again
 
-Status: ready-for-dev
+Status: in-progress
 
 > ⭐ **The Panel no longer gates the build** (`-515` Consequence 1). The epics heading's "Stays Off Until the Panel Rules" is history: the
 > Panel RULED on 2026-11-27 (`-515` Q1 B, Q2 A, Q3 A; `-522` F4 A, F5 B). ⭐ The fee **ships OPTIONAL** in every Pariwar (BigDev,
@@ -647,8 +647,8 @@ for the new buttons; TTS-off capture) — or recorded un-attested in BigDev's wo
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — Preflight and governance (AC 14)**
-  - [ ] 0.1 `git fetch origin`; `git worktree list`; `git for-each-ref refs/heads refs/remotes` and each `.claude/worktrees/*`: re-read
+- [x] **Task 0 — Preflight and governance (AC 14)**
+  - [x] 0.1 `git fetch origin`; `git worktree list`; `git for-each-ref refs/heads refs/remotes` and each `.claude/worktrees/*`: re-read
         NUMBERS (next migration, next decision id, event count, flag count, ledger letter) and every branch touching
         `vyawastha-shulk/`, `claim_membership_checks`, `renewal-scheduler`, `payment.tsx`, `feature-flags/registry.ts` (rows `3-16`,
         `3-14`, `13-9`, `13-5`, `13-4` especially). If `origin/main` moved, rebase and re-derive F1–F16 by function; record what moved.
@@ -841,6 +841,21 @@ patterns; ⛔ `npx skills update` or BMad v7 ([[feedback_stay_on_bmad_v6]] — n
   Trustee-ratified `2026-11-28-525` (`8c884733`), the note's RULED block `8be093f8`. BigDev's build choices on it: *"1 A, 2 A, 3 A, 4 A"*
   — 1 A the Super Admin-only rule enforced in code; 2 A the grace warning in the flag's description; 3 A the dev seed left at 30;
   4 A P4's readings R1–R3 built, told to the Panel next.
+- 2026-11-28, Task 0.1 (dev start): `git fetch origin` — `origin/main` still `891f5529` (no rebase; F1–F16 stand). Numbers: migration
+  journal top `0219` (so `0220` is free); decision log newest `-525` → `-526` taken by the author-commit below; `MEMBER_EVENT_TYPES` 25;
+  `FLAG_DEFAULTS` 6, `count: 6`; ledger letters `28a`–`28i` used (`28b`, `28d` on `story/6-27e-…`) → `28j`. Every ref with commits since
+  2026-11-20 not on `origin/main` checked: only this branch and `story/6-27e-…` (which touches none of the story's paths). Confirmed:
+  (I3) the reducer's `pending-fee` arms are the only joining arms, so a SECOND joining event on replay (from `lock-in`) is identity;
+  (DL1) `loadGlobalActorGrants` is exported from `apps/api/src/modules/rbac/index.ts`, importable by the feature-flags routes; (DL1 (c))
+  no seed or migration writes a `feature_flag_versions` row, so no global version exists to cover the new key; (DL6 (b)) the `(signup)`
+  layout is a bare `Stack` whose only chrome is the progress header — pushed from Home, `/(signup)/payment` opens as the group's only
+  screen and back pops the group (by code reading; the device pass confirms). AC 13 (vii) list: `apps/api/tests/integration/vyawastha-shulk/vyawastha-shulk.spec.ts`
+  (joins through the confirm) and `apps/jobs/tests/member-renewal-lifecycle.test.ts` (the renewal tick). Others that name `grace_entered` /
+  the confirm (`renewal.spec.ts` — the RENEWAL confirm, untouched by DL2; `state.test.ts`, `withdrawal.test.ts`, the moderation tests,
+  `intake-door.spec.ts`, `identity-validation.spec.ts`, `validity-cache.spec.ts`, the nominee specs, `_death-report-fixture.ts`) seed
+  streams directly and never meet the switch.
+- 2026-11-28, governance before code: `-525` Consequence 1 left the enforcement to BigDev; his *"1 A, 2 A, 3 A, 4 A"* recorded as
+  author-commit `2026-11-28-526`, committed ALONE (`bd108690`).
 
 ### Completion Notes List
 

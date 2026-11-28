@@ -1,3 +1,4 @@
+# last_updated: 2026-11-28j (STORY 3.17 — DEV STARTED (`bmad-dev-story 3.17 on worktree`), row ready-for-dev -> in-progress, on `story/3-17-…` (`origin/main` still `891f5529`; letters `28b` / `28d` are `story/6-27e-…`'s). Task 0.1 re-read: migration `0220` free, decision `-526` taken by the author-commit committed ALONE (`bd108690`, BigDev's *"1 A, 2 A, 3 A, 4 A"* on `-525` — the Super Admin-only rule enforced in code, the grace warning in the description, the dev seed at 30, R1–R3 built); no other ref touches the story's paths.)
 # last_updated: 2026-11-28i (STORY 3.17 — v1.3 -> v1.4 on the Panel's ruling `-525` and BigDev's *"1 A, 2 A, 3 A, 4 A"*: O1–O6 discharged (P4 the Super Admin; P1, P2, P3, P5 = 15 days, P6 attested); the Super Admin-only rule ENFORCED IN CODE (`FlagDefault.flipAuthority` + one preHandler on the per-Pariwar flip route, 403 `feature_flag.super_admin_only`); the grace warning in the flag's description; the dev seed left at 30 (a deferred item); P4's readings R1–R3 built, told to the Panel next; roster legs (b), (e), (f) MET by `-525`. Row stays `ready-for-dev`. ⛔ Code. Not pushed.)
 # last_updated: 2026-11-28h (GOVERNANCE — the optional-fee note RULED (DR + KB, relayed by BigDev: "P4 - superadmin, P2 A, P1 A, P3 A, P5 A, P6 A"), on `story/3-17-…`. Decision `-525` committed ALONE (`8c884733`): ⭐ P4 the Panel's OWN answer — the Super Admin may make the fee required again (⛔ A or B; readings R1–R3 ⛔ ratified); P1 A, P2 A, P3 A, P5 A (15 days), P6 A (the switch attested) — each our suggestion. Records: the note's ✅ RULED block above its kept ⏳ block + a dated status line. Story 3.17's amendment waits on BigDev's design choices for P4 (how the Super Admin-only rule is enforced) and P5 (the dev seed). ⛔ Status value changed; ⛔ code. Not pushed.)
 # last_updated: 2026-11-28g (STORY 3.17 — BigDev: *"note sent, Hindi is fine"*: the optional-fee Panel note SENT (dated SENT line only, `7a7e61b2`, committed alone; channel, time and text not recorded; awaiting ruling) and the Hindi of the new member keys approved as drafted, recorded in the story's Debug Log. Row stays `ready-for-dev`. ⛔ Code. Not pushed.)
@@ -21632,7 +21633,7 @@ development_status:
   # does not wait on counsel; the Panel note rewritten, NOT sent. ⛔ code.
   # ⭐ 2026-11-28i — Panel RULED (`-525`): the Super Admin makes the fee required again (enforced in code); 15 days; the switch attested.
   # Story v1.4; build next. ⛔ code.
-  3-17-joining-and-renewal-fee-optional-switch: ready-for-dev
+  3-17-joining-and-renewal-fee-optional-switch: in-progress
   epic-3-retrospective: done
 
   # ==========================================================================

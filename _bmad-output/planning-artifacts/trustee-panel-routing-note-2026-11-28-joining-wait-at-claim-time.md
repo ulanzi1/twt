@@ -7,6 +7,9 @@
 >
 > **2026-11-28 — SENT** to the Panel (inferred from the ruling BigDev relayed the same day — BigDev did ⛔ write "sent" separately).
 > ⚠ The channel, the time and the exact text sent are NOT recorded. Every line above is kept as written.
+>
+> **2026-11-28 — RULED** (Trustee-ratified, DR + KB, relayed by BigDev) — [`2026-11-28-527`](../../.decision-log.md#decision-2026-11-28-527), committed ALONE (`3b011b14`); the
+> ruling block below. Every line above is kept as written.
 
 ## §0 — the gate
 
@@ -16,6 +19,23 @@ you ruled for the fee and for Submit); and what such a family is told (Q3 — a 
 where the check is built, and in which order; the staff's words. **Shown for information:** how we read your answer "superadmin" (Part
 B) — object if we read it wrongly. **Stripped of every reference:** *"if someone dies in their first 15 days, is their family helped —
 and if not, from which day, and what are they told?"*
+
+---
+
+> ## ✅ RULED — 2026-11-28, Trustee-ratified (Dhiraj Rahul + Kalpana Bharti), relayed by BigDev
+>
+> **Verbatim as relayed:** *"the Panel ruling is here by DR and KB / for the joining wait at claim time routing / Q1 A, Q2 A, Q3 A /
+> Part B is fine."* — recorded as [`2026-11-28-527`](../../.decision-log.md#decision-2026-11-28-527), committed ALONE (`3b011b14`).
+>
+> - **Q1 A** — a death in the first 15 days is ⛔ helped: the wait applies to claims (⛔ accident exception). Must be built before go-live.
+> - **Q2 A** — covered for a death from the 16th day: 15 full days after the day of joining.
+> - **Q3 A** — the family is told the reason in new words (English and Hindi), brought to the Panel before they are used.
+> - **Part B** — *"Part B is fine"*: the three readings of "superadmin" (both ways; one, several or every Pariwar; the system's own record
+>   of each change) are the Panel's.
+> - Each option's cost, as put below, is accepted with it.
+>
+> The "awaiting" block just below is kept as written. Everything below is kept **unedited** as the questions **as they were put**
+> ([[feedback_supersede_never_reinterpret]]).
 
 ---
 

@@ -7766,6 +7766,9 @@ on the discharge. **Owner: Story 2.2 tone sign-off. Status: OPEN.**
   `deferred-work.md` CR-4.6-D7. **This story does NOT resolve it** — changing `VALID_STATES` would
   move coverage for every existing member and rehash every payload — but it makes the contradiction
   live, and it is expected to return to the Panel at the flag flip. **OPEN.**
+  - 2026-11-28 — the JOINING half RULED for CLAIMS by [`2026-11-28-527`](../../.decision-log.md#decision-2026-11-28-527) Q1 A (Trustee-ratified, DR + KB):
+    a death within the joining wait is ⛔ helped — the wait applies to claims. ⚠ ⛔ ruled: whether the validity payload's `is_valid`
+    should then be `false` in the joining `lock-in` (`VALID_STATES` ⛔ changed). Still OPEN for the validity read.
 
 - **⚠ Escalation 7 — the ladder asymmetry becomes operative.** §3.1 gives R7(C) (gap **≥ 12 months**)
   a **3-month** lock-in and R7(F) (gap **6–11 months**) a **5-month** one — the longer absence draws
@@ -15372,6 +15375,8 @@ homed; owner BigDev. The story's `### Review Findings` block carries them as 3.1
   REAL Pariwar's clause is provisioned at 15 days (roster Row 59 (d)). Owner BigDev. **Trigger:** the next change to the lock-in seed.
 - **P4's readings R1–R3 are BUILT but ⛔ ratified** [`2026-11-28-525` "What it does NOT cover"; built per `-526` item 4] — R1 both
   directions, R2 one Pariwar at a time, R3 the audited flip is the record. Owner BigDev. **Trigger:** the Panel's next note — tell them.
+  - 2026-11-28 — **Closed by** [`2026-11-28-527`](../../.decision-log.md#decision-2026-11-28-527) item 4 (Trustee-ratified): told in the
+    joining-wait note's Part B; the Panel: *"Part B is fine"* — R1–R3 are the Panel's, and the build matches them.
 - **Grace when the fee is made required** [`-515` Q3 A; Story 3.17 DL7] — (i) a free member has ⛔ payment, so the receipt-keyed scan
   never makes them a candidate: Q3 A's *"the same 3-month grace"* has ⛔ mechanism; (ii) the one-tick compression: grace counts from
   `valid_through`, so a member (a payer, or a submitter who paid) whose `valid_through + 91` passed while the fee was optional is graced
@@ -15387,6 +15392,10 @@ homed; owner BigDev. The story's `### Review Findings` block carries them as 3.1
 - **The claim side does not check the lock-in clock — for anyone** [Story 3.17 F16; observed, ⛔ built] — the claim door admits
   `lock-in`, so the Panel's *"once the 15 days have passed"* has ⛔ enforcement, for payers and submitters alike. Told to the Panel in
   the note (item 4); owed to it as its own question (`-525` "does NOT cover"). Owner BigDev. **Trigger:** the next Panel note.
+  - 2026-11-28 — RULED by [`2026-11-28-527`](../../.decision-log.md#decision-2026-11-28-527) (Trustee-ratified, DR + KB): Q1 A — the wait
+    applies to claims (⛔ accident exception); Q2 A — covered from the 16th day (15 full days after the day of joining); Q3 A — new
+    family words naming the reason, EN + HI, to the Panel before use. ⭐ The BUILD is now OWED before go-live (roster Row 60); its row
+    and placement are BigDev's. Still OPEN — as a build.
 - **The guard's drop-one-line mutation was ⛔ run against a live database** [Story 3.17 Task 4] — the catalog pin reads the live
   function and names every column (green); the RED run of a mutant guard was refused by the session's permission classifier (DDL on the
   test container). Owner BigDev. **Trigger:** a session with the DDL permitted on a throwaway container.

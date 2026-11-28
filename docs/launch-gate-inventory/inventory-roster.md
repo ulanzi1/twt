@@ -1397,5 +1397,34 @@ observes these.
 - **dated lines (appended later — the criteria above are never edited, [[feedback_supersede_never_reinterpret]]):**
   - **2026-11-28 — leg (c) MET:** the device pass RUN on the Android emulator (`Pixel_9`) against this branch's build — both payment-step
     paths (optional, and the fee required: Submit's 409 line, the button hidden), both home cards, the out-of-wizard payment screen,
-    TalkBack on each new button (label + hint), Hindi layout. One finding fixed on the branch (`a88f14d6`). Recorded per screen in Story
+    TalkBack on each new button (label + hint), Hindi layout. One finding fixed on the branch (`0dbbbeff`). Recorded per screen in Story
     3.17's Debug Log. (a), (d) still open.
+  - **2026-11-28 — a further go-live gate:** the joining wait at claim time RULED ([Decision 2026-11-28-527](../../.decision-log.md#decision-2026-11-28-527)
+    Q1 A — a death within the wait is ⛔ helped, built before going live) — tracked on **Row 60**. A member who joins free is in that wait
+    like a payer, so this row's go-live waits on Row 60 too. Legs here unchanged.
+
+### Row 60 — `joining-wait-claim-check`
+
+- **gate_name:** ⛔ Go live until a claim for a death within the member's joining wait is stopped — the check built, staff record it,
+  and the family's words approved.
+- **architecture_source_line:** N/A — **decision-authored**: [Decision 2026-11-28-527](../../.decision-log.md#decision-2026-11-28-527)
+  (Trustee-ratified, DR + KB) Q1 A, Q2 A, Q3 A.
+- **owner:** BigDev (gate); the Trustee Panel — (b).
+- **support:** the row that builds the check (⛔ chosen yet — BigDev's) — (a); the Trustee Panel and BigDev (the Hindi) — (b); the
+  session's device / browser pass, or BigDev — (c).
+- **closure_criteria:** ALL THREE, each recorded as a Decision or a dated line here: **(a)** ⏳ OPEN — the claim side compares the date
+  of death with the end of the member's joining wait (Q2 A: covered from the 16th day — 15 full days after the IST day of joining; the
+  length the Pariwar's lock-in clause) and no drive opens within it (Q1 A, ⛔ accident exception), staff record it, the row on `main`;
+  **(b)** ⏳ OPEN — the family's words naming the reason (Q3 A), in English and Hindi, drafted, the Hindi reviewed by BigDev, and
+  approved by the Panel BEFORE they are used; **(c)** ⏳ OPEN — the staff and member surfaces seen on a real device / browser.
+- **target_date:** before the first member joins in production (relative-to-fact).
+- **current_status:** `open` <2026-11-28 — ruled; ⛔ built; the row ⛔ chosen>
+- **closure_evidence_link:** (a)–(c) — none yet. The ruling: the routing note
+  `trustee-panel-routing-note-2026-11-28-joining-wait-at-claim-time.md` (RULED block).
+- **missed_target_escalation_log:** (empty)
+- **cross_story_discharge_path:** (a) a row BigDev places (the `-523` shape); (b) a Panel note carrying the words; (c) that row's pass.
+- **notes:** ⚠ Every member stays `lock-in` today (⛔ `member.lock_in_expired` producer — row `3-14`), so "within the wait" must be read
+  from the joining event's date and the clause's length, ⛔ from the state. The ruling is about CLAIMS: the validity payload's
+  `is_valid` in `lock-in` is ⛔ ruled (deferred-work CR-4.6-D7).
+- **dated lines (appended later — the criteria above are never edited, [[feedback_supersede_never_reinterpret]]):**
+

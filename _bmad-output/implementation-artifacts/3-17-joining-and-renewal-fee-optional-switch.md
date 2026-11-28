@@ -856,6 +856,11 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.17 on worktree`, 2026-11-
   the confirm (`renewal.spec.ts` — the RENEWAL confirm, untouched by DL2; `state.test.ts`, `withdrawal.test.ts`, the moderation tests,
   `intake-door.spec.ts`, `identity-validation.spec.ts`, `validity-cache.spec.ts`, the nominee specs, `_death-report-fixture.ts`) seed
   streams directly and never meet the switch.
+- 2026-11-28, the joining-wait note RULED (relayed by BigDev: *"the Panel ruling is here by DR and KB / for the joining wait at claim
+  time routing / Q1 A, Q2 A, Q3 A / Part B is fine."*) — recorded as Trustee-ratified `2026-11-28-527` (`3b011b14`): a death within the
+  joining wait is ⛔ helped (the build owed before go-live — roster Row 60, its row BigDev's); covered from the 16th day; new family
+  words to the Panel first; Part B fine — `-525` P4's readings R1–R3 (built here) are the Panel's. This story's scope is ⛔ changed: F16
+  is now a ruled, owed build elsewhere; the Policy-meaning sentence still omits "once your lock-in has passed" until it is built.
 - 2026-11-28, governance before code: `-525` Consequence 1 left the enforcement to BigDev; his *"1 A, 2 A, 3 A, 4 A"* recorded as
   author-commit `2026-11-28-526`, committed ALONE (`bd108690`).
 
@@ -876,6 +881,13 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.17 on worktree`, 2026-11-
     appeared untracked at ~18:30 and this session's `git add -A` swept it into `fa4c15c1` (the "dev started" commit); the peer then
     committed its revision `eeec6947`. The note is therefore ⛔ "committed alone". History ⛔ rewritten (another session commits to this
     branch); raised with BigDev. Later commits staged by explicit path.
+    - **2026-11-28 — RE-WRITTEN (BigDev: *"yes rewrite the fa4c15c1"*):** the branch was rebuilt from `bd108690` — the "dev started"
+      commit WITHOUT the note (`a858454e`, was `fa4c15c1`), then the note ALONE at the peer's final text with the peer's own message
+      (`62e1c15e`, was `eeec6947`), then the later commits cherry-picked; the final tree is byte-identical to the old head (`git diff`
+      empty). Backup branch `backup/3-17-pre-rewrite-2026-11-28` (old head `d28a1ed4`). Old → new: `ec963a82`→`6d3530c9`,
+      `0f3b4366`→`d0ac0316`, `9cc389b4`→`6966b68c`, `a612731a`→`feb6a93b`, `a376b37c`→`697373e7`, `ed0b9d78`→`ae70e137`,
+      `f5635130`→`058a3e58`, `a3d88386`→`68209dcb`, `38fe835f`→`6dea8b70`, `1da5dd5a`→`2920121e`, `a88f14d6`→`0dbbbeff`,
+      `d28a1ed4`→`abd75709`. Cited hashes re-pointed. Unpushed — nobody else held the old commits.
   - **`ci:local` (Task 10 / AC 15)** on a FRESH throwaway container (`postgres:16-alpine`, :5442, DB `twt_dev`, migrated to `0220`):
     40 of 41 jobs green, `integration-tests` included; `friction-budget` RED on AC-4 (member-facing files touched, ledger not) → the
     Story 3.17 disposition added (`friction-budget.md`, docs only), `pnpm friction:check` then green. OpenAPI re-emitted and
@@ -891,7 +903,7 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.17 on worktree`, 2026-11-
     - **The payment step, optional:** `payment.intro_optional`, today's Pay / UTR / Confirm block, then "Continue without paying" and its
       hint — each on one line. Pressed: `member.joining_submitted` + `member.lock_in_entered`, `lock-in`, 30 days, ⛔ receipt (read in the
       DB).
-    - ⭐ **FINDING, FIXED (`a88f14d6`):** back on Home the "Finish joining" card was STILL shown, even after a relaunch — the card opened
+    - ⭐ **FINDING, FIXED (`0dbbbeff`):** back on Home the "Finish joining" card was STILL shown, even after a relaunch — the card opened
       the step from Home, so Home's fee-status and lock-in reads were cached (and persisted to MMKV, `staleTime` 1 h), and the step went
       home without invalidating them. Fixed: both the Submit and the Confirm paths invalidate both keys first (a leg per path, red
       without it). Re-run with a fresh member (C) on the fixed bundle: straight after Submit, Home showed the lock-in widget with
@@ -1022,7 +1034,7 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.17 on worktree`, 2026-11-
 - `packages/i18n/locales/en/common.json` (modified)
 - `packages/i18n/locales/hi/common.json` (modified)
 
-(Records outside the build: `.decision-log.md` gained `-526`. ⚠ `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-11-28-joining-wait-at-claim-time.md` is a PEER session's file swept into `fa4c15c1` — ⛔ this story's; see the Debug Log.)
+(Records outside the build: `.decision-log.md` gained `-526`. ⚠ `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-11-28-joining-wait-at-claim-time.md` is a PEER session's file — ⛔ this story's; swept into the old `fa4c15c1`, now committed ALONE (`62e1c15e`) after the history rewrite; see the Debug Log.)
 
 ## Change Log
 
@@ -1033,5 +1045,6 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.17 on worktree`, 2026-11-
 | 2026-11-28 | v1.2 | BigDev's design correction (Debug Log): the fee OPTIONAL FROM THE START — the switch renamed `joining_fee_required` (off = optional; every flag defaults off), its enablement rules turned round (requiring the fee again is the Panel's act), the payer's Confirm a Submit by default with fee-required specs seeding the switch (AC 13 (vii)), read errors as recommended (`/status` → optional; Submit → 503; Confirm → today's event; renewal → skip), no grace or reminders unless required, the finish-joining card by default, go-live not waiting on counsel (`-522` C1 superseded for it; `-482` item 5's default superseded); TR15; title, banner, I1, I8, DL1–DL8, DL12, DL13, ACs 1–4, 10–14 and Tasks amended. ⛔ Code, ⛔ decision entry. |
 | 2026-11-28 | v1.3 | Task 0.2–0.5 done: BigDev's "all as recommended" recorded (Debug Log); author-commit `2026-11-28-524` committed ALONE (`004f4ddf`); the Panel note `trustee-panel-routing-note-2026-11-28-optional-fee-switch-open-points.md` committed alone, ⛔ sent; `deadBy` 2027-12-31. ⛔ Code. |
 | 2026-11-28 | v1.4 | The Panel RULED the note (`2026-11-28-525`, DR + KB): P4 the Super Admin (the Panel's own answer), P1 A, P2 A, P3 A, P5 A (15 days), P6 A (attested) — O1–O6 discharged, I4 and AC 7 as ruled, the Policy-meaning sentence amended (P2 A). BigDev "1 A, 2 A, 3 A, 4 A": `FlagDefault.flipAuthority` + a Super Admin-only preHandler on the flip route (AC 1's legs, Task 1); the grace warning in the flag's description; the dev seed left at 30 (a deferred item); R1–R3 built. Roster legs (b), (e), (f) MET; (d) every real Pariwar at 15 days. ⛔ Code. |
-| 2026-11-28 | v1.6 | The device pass RUN on the emulator (Debug Log): every AC 12 screen and TalkBack seen; one finding fixed (`a88f14d6` — the step invalidates Home's reads before going home); Task 10 done → `review`. |
+| 2026-11-28 | v1.7 | The branch history re-written (BigDev): the peer's routing note now committed ALONE; hashes re-pointed (Debug Log). The joining-wait note RULED (`-527`: Q1 A, Q2 A, Q3 A, Part B fine) — recorded; ⛔ scope change here. |
+| 2026-11-28 | v1.6 | The device pass RUN on the emulator (Debug Log): every AC 12 screen and TalkBack seen; one finding fixed (`0dbbbeff` — the step invalidates Home's reads before going home); Task 10 done → `review`. |
 | 2026-11-28 | v1.5 | Dev (`bmad-dev-story 3.17`): `-526` committed alone; Tasks 0–9 built and tested; `ci:local` on a fresh container 40/41 then friction-budget green after its disposition; ⏳ open: the device pass (AC 12) and the drop-one-line guard mutation — Status stays `in-progress`. |

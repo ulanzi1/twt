@@ -4,6 +4,9 @@
 > are tracing it fully and will bring it to you as its own question"*) and from your ruling on it (Decision `2026-11-28-525`, P4).
 > ⛔ Nothing here re-opens an answer you gave. ⛔ Member uses the system yet; nothing is live — ⭐ every question is about the rule the
 > system will follow once it goes live, ⛔ about any real person.
+>
+> **2026-11-28 — SENT** to the Panel (inferred from the ruling BigDev relayed the same day — BigDev did ⛔ write "sent" separately).
+> ⚠ The channel, the time and the exact text sent are NOT recorded. Every line above is kept as written.
 
 ## §0 — the gate
 

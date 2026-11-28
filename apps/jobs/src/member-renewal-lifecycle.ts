@@ -17,9 +17,16 @@
 // so a same-day double-run (or a retried tick) cannot enqueue the same nudge twice. The tick itself only
 // surfaces an offset on the exact day `floor(daysSince) === offset`, so across the daily cadence each of
 // the four reminders fires at most once per renewal cycle.
+//
+// ── Story 3.17 (DL7) — the joining fee OPTIONAL by default: ⛔ grace and ⛔ reminders unless it is required ───────────
+// This wrapper SUPPLIES the tick's `isFeeRequired` (`createJoiningFeeRequiredReader`): it reads `joining_fee_required`
+// with context `{ pariwarId }` ONLY, under a named SAVEPOINT on the candidate's own scope tx (the restoration-discipline
+// pattern — a SQL failure would otherwise leave Postgres at 25P02 even when JS catches it), and MEMOISES the answer per
+// Pariwar for this tick (⛔ a per-member read). An unreadable switch is memoised too, so that Pariwar's candidates are
+// skipped for this tick (grace, expiry, reminders) and the next Pariwar's are processed.
 
 import type { RenewalReminderNudge } from '@twt/contracts';
-import { member } from '@twt/domain';
+import { featureFlags, member } from '@twt/domain';
 import { QUEUE_NAMES, type QueueClient, type Job } from '@twt/queue';
 import type pg from 'pg';
 
@@ -34,6 +41,42 @@ export interface RenewalLifecycleDeps {
   readonly now?: () => Date;
   /** Failure alarm sink — a console stub by default (later-epic observability transport). */
   readonly onAlarm?: (message: string) => void;
+}
+
+/** The capability-bar-admitted switch (`governance_boundary.yaml`, `member_flow`) — Story 3.17. */
+export const JOINING_FEE_REQUIRED_FLAG = 'joining_fee_required';
+
+/**
+ * Story 3.17 (DL7) — ONE tick's `isFeeRequired`: reads `joining_fee_required` once per Pariwar (memoised, errors too)
+ * under the SAVEPOINT `renewal_joining_fee_flag`. `resolve` is injectable for the live-DB legs (a counting or throwing
+ * read); production passes nothing. A memoised error is re-thrown for every later candidate of that Pariwar this tick.
+ */
+export function createJoiningFeeRequiredReader(
+  at: Date,
+  opts: { resolve?: typeof featureFlags.resolveFlagAudited; onError?: (pariwarId: string, err: unknown) => void } = {},
+): member.FeeRequiredReader {
+  const resolve = opts.resolve ?? featureFlags.resolveFlagAudited;
+  const memo = new Map<string, { ok: true; required: boolean } | { ok: false; err: unknown }>();
+  return async (tx, client, pariwarId) => {
+    const key = String(pariwarId);
+    let hit = memo.get(key);
+    if (hit === undefined) {
+      await client.query('SAVEPOINT renewal_joining_fee_flag');
+      try {
+        const decision = await resolve(tx, JOINING_FEE_REQUIRED_FLAG, pariwarId, { pariwarId: key }, at, false);
+        await client.query('RELEASE SAVEPOINT renewal_joining_fee_flag');
+        hit = { ok: true, required: decision.enabled === true };
+      } catch (err) {
+        await client.query('ROLLBACK TO SAVEPOINT renewal_joining_fee_flag');
+        await client.query('RELEASE SAVEPOINT renewal_joining_fee_flag');
+        opts.onError?.(key, err);
+        hit = { ok: false, err };
+      }
+      memo.set(key, hit);
+    }
+    if (!hit.ok) throw hit.err instanceof Error ? hit.err : new Error(String(hit.err));
+    return hit.required;
+  };
 }
 
 /** Map a domain RenewalReminder to the canonical FR-23 nudge contract (snake_case, NON-PII). */
@@ -64,7 +107,14 @@ export async function runMemberRenewalLifecycleTick(
 ): Promise<member.RenewalTickResult> {
   const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
   const now = deps.now ? deps.now() : new Date();
-  const result = await member.runRenewalLifecycleTick(deps.pool, now);
+  const result = await member.runRenewalLifecycleTick(deps.pool, now, {
+    isFeeRequired: createJoiningFeeRequiredReader(now, {
+      onError: (pariwarId, err) =>
+        alarm(
+          `[jobs] member-renewal-lifecycle: joining_fee_required unreadable for Pariwar ${pariwarId} — its grace, expiry and reminders skipped this tick: ${err instanceof Error ? err.message : String(err)}`,
+        ),
+    }),
+  });
 
   for (const reminder of result.remindersDue) {
     try {

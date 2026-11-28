@@ -28,7 +28,7 @@
 
 import type pg from 'pg';
 
-import { withPariwarScope } from '../db.js';
+import { type Db, withPariwarScope } from '../db.js';
 import * as ids from '../ids/index.js';
 import { getMemberStateAt } from './read.js';
 import { projectMemberState } from './project.js';
@@ -59,6 +59,21 @@ export interface RenewalTickResult {
   graceEntered: number;
   graceExpired: number;
   remindersDue: RenewalReminder[];
+}
+
+/**
+ * ⭐ Story 3.17 (DL7) — is the joining (and renewal) fee REQUIRED in this Pariwar? INJECTED by the caller (the `apps/jobs`
+ * wrapper reads `joining_fee_required` under a named SAVEPOINT, once per Pariwar per tick) so `feature-flags` stays out of
+ * the domain package. Called on the candidate's OWN scope transaction. A THROW means the switch could not be read: that
+ * candidate's grace, grace expiry and reminders are SKIPPED this tick (I8 — a grace delayed by a day harms no one; a
+ * wrong grace could cost a membership the Panel said nobody loses). ⚠ Named for the NON-default (TR15): `true` = the fee
+ * required (today's renewal); `false` — the shipped default — = optional: ⛔ grace, ⛔ expiry, ⛔ reminder.
+ */
+export type FeeRequiredReader = (tx: Db, client: pg.PoolClient, pariwarId: ids.PariwarId) => Promise<boolean>;
+
+export interface RenewalTickOptions {
+  /** REQUIRED — ⛔ a default: a caller that forgot it would grace members while the fee is optional. */
+  readonly isFeeRequired: FeeRequiredReader;
 }
 
 /** A candidate row from the indexed scan (the latest receipt per member within the window). */
@@ -139,6 +154,7 @@ async function hasValidThroughReachedSince(
 export async function runRenewalLifecycleTick(
   pool: pg.Pool,
   now: Date,
+  opts: RenewalTickOptions,
 ): Promise<RenewalTickResult> {
   const cutoff = addDays(now, GRACE_END_OFFSET_DAYS);
   const candidates = await selectRenewalCandidates(pool, cutoff);
@@ -180,6 +196,20 @@ export async function runRenewalLifecycleTick(
             result.validThroughReached += 1;
           }
         }
+
+        // ⭐ Story 3.17 (DL7) — the switch, for this candidate's Pariwar (the reader memoises per Pariwar per tick). The
+        // Day-0 marker above stays either way (a fact, not a consequence). Fee optional (the default) ⇒ ⛔ grace, ⛔ expiry,
+        // ⛔ reminder; a read error ⇒ the same skip this tick, logged; required ⇒ today.
+        let feeRequired: boolean;
+        try {
+          feeRequired = await opts.isFeeRequired(tx, client, pariwarId);
+        } catch (err) {
+          console.error(
+            `[renewal-lifecycle] joining_fee_required unreadable for Pariwar ${c.pariwarId} — grace, expiry and reminders skipped this tick: ${(err as Error).message}`,
+          );
+          return;
+        }
+        if (!feeRequired) return;
 
         // (2) ONE transition per tick (monotonic) — guarded on the current replayed state.
         if (state === 'active' && now.getTime() >= graceStart.getTime()) {

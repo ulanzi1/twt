@@ -703,7 +703,7 @@ for the new buttons; TTS-off capture) — or recorded un-attested in BigDev's wo
         in `FEE_BANK_DATE_RELOAD_CODES`; the two deferred-item dated lines.
   - [x] 5.4 Specs: before / same / after; a payment after Submit (before and after the death) changes nothing; the fee made required
         before the check changes nothing (built behaviour pending O5); every 6.39 / 6.39a spec unchanged.
-- [ ] **Task 6 — Renewal (AC 10)**: the injected `isFeeRequired` in `runRenewalLifecycleTick`, supplied by `apps/jobs` (SAVEPOINT; once
+- [x] **Task 6 — Renewal (AC 10)**: the injected `isFeeRequired` in `runRenewalLifecycleTick`, supplied by `apps/jobs` (SAVEPOINT; once
       per Pariwar per tick; error ⇒ skip that Pariwar); seeded-stream tests in `apps/jobs/tests/member-renewal-lifecycle.test.ts` and the
       domain suite, including two Pariwars.
 - [ ] **Task 7 — Mobile (AC 11)**: payment step optional branch (status read; the skip button in all three views); extracted payment body

@@ -850,6 +850,8 @@ patterns; ⛔ `npx skills update` or BMad v7 ([[feedback_stay_on_bmad_v6]] — n
   the Pariwar's clause; DL6 A — card (a) built now; the DL5 / DL6 member words approved, Hindi reviewed before merge; DL11's six staff
   changes approved; DL10 A — reuse `no_fee_receipt`; O1 A — admitted un-attested-pending; P1 / P2 / P3 / P5 built on A pending the
   Panel): *"all as recommended"*. Recorded as author-commit `2026-11-28-524`, committed ALONE (`004f4ddf`).
+- 2026-11-28, BigDev: *"note sent, Hindi is fine"* — the Task 0.5 note SENT (a dated SENT line, `7a7e61b2`; channel, time and exact
+  text not recorded; awaiting ruling); the Hindi of DL5 / DL6's member keys REVIEWED and approved as drafted (AC 11's Hindi review).
 
 ### Completion Notes List
 

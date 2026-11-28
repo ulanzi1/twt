@@ -4,7 +4,8 @@
 > `3-17`, story v1.1, Task 0.5), on the readings that story recommends; ⚠ BigDev has ⛔ yet answered the story's own build questions
 > (Task 0.2), so BigDev reads this note before it goes, and any question BigDev decides to keep as the author's is struck from it before sending.
 > Every question comes from your answers of 27 November (Decisions `2026-11-27-515` and `-522`) or from something found while building
-> on them. ⛔ Nothing here re-opens an answer you gave. ⛔ Member uses the system yet; nothing is live.
+> on them. ⛔ Nothing here re-opens an answer you gave. ⛔ Member uses the system yet; nothing is live — ⭐ every question is about the
+> rule the system will follow once it goes live, ⛔ about any real person.
 
 ## §0 — the gate
 
@@ -31,8 +32,9 @@ how long the wait is."*
 
 # The questions
 
-**In one sentence:** six short questions about the optional ₹110 fee, each answerable with a letter — three about whose family is
-helped and what they are told, two about turning the fee on and off and the length of the wait, and one confirmation.
+**In one sentence:** six short questions about the optional ₹110 fee, each answerable with a letter — three about whose family will be
+helped and what they will be told, two about turning the fee on and off and the length of the wait, and one confirmation. ⛔ Member
+exists yet: each answer sets the rule before anyone joins.
 
 **Why they cannot be decided without you:** each one decides what the Trust owes a family, what it tells them, or when your own
 answer takes effect.
@@ -49,21 +51,24 @@ after it is switched off (P2).
 
 # Part A — whose family is helped, and what they are told
 
-## P1 — a member who joined by paying, before the fee was made optional
+## P1 — a Pariwar that starts with the fee required and makes it optional later
 
 You said: *"While the fee is optional, everyone is judged by the day of Submit — paying, or paying late, never changes it."* That answer
-was to a question about members who joined while the fee was optional. It does not say what happens to a member who **paid and joined
-earlier**, when the fee was still required. Example: a member paid on 5 March, but only confirmed the payment in the app on 9 March; they
-died on 7 March. Today your 21 November rule counts the bank's date (5 March), so the family is helped.
+was to a question about members who join while the fee is optional. It does not say what happens, in a Pariwar that goes live with the
+fee **required** and makes it optional later, to a member who **paid and joined before** that. (In a Pariwar where the fee is optional
+from its first day, this never arises — see P4.) Example: in such a Pariwar a member pays on 5 March, but only confirms the payment in
+the app on 9 March, and dies on 7 March — after the fee was made optional there. Under your 21 November rule the bank's date (5 March)
+counts, so the family is helped.
 
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
-| **A** | **They keep today's rule** — judged by the date the fee was paid (the bank's date where it is earlier) (our suggestion). | In the example, the family is helped, as today. Nobody who joined before the switch is judged differently from today. | Your words were *"every member, paid or not"*: this keeps an older rule for one group of members. |
-| **B** | **They too are judged by the day they finished joining**, once the fee is optional in their Pariwar. | In the example, the family is refused (joining finished on 9 March, after the death). | Some families who would be helped today are refused. The system must first record, Pariwar by Pariwar, when the fee was optional — new work, and the fee cannot be made optional until it is built. |
+| **A** | **They keep the fee rule they joined under** — judged by the date the fee was paid (the bank's date where it is earlier) (our suggestion). | In the example, the family is helped. A member is always judged by the rule in force when they joined. | Your words were *"every member, paid or not"*: this keeps the older rule for one group of members. |
+| **B** | **They too are judged by the day they finished joining**, once the fee is optional in their Pariwar. | In the example, the family is refused (joining finished on 9 March, after the death). | Some families the 21 November rule would help are refused. The system must first record, Pariwar by Pariwar, when the fee was optional — new work, and the fee cannot be made optional in such a Pariwar until it is built. |
 
-## P2 — after you make the fee required again, a member who joined without paying
+## P2 — if you later make the fee required again, a member who joined without paying
 
-Your answer covered the time the fee is optional. If you later make it required again, you said a free member gets *"the same 3-month
+This can arise only after the fee has been optional somewhere and you then make it required again. Your answer covered the time the
+fee is optional. If you later make it required again, you said a free member gets *"the same 3-month
 grace a renewing member gets"* to pay. You did not say how their family's claim is judged meanwhile, or later.
 
 | | Option | What changes for a person | Cost |
@@ -95,7 +100,7 @@ optional until you decide otherwise"*) was in words for the whole Trust. Your an
 
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
-| **A** | **Only you, by a recorded decision, each time** — naming the Pariwars it is turned on in, after counsel answers; and turning it off is also only yours (our suggestion). | You decide which teachers can join free, and when. | A decision from you for each step (one decision can name several Pariwars). |
+| **A** | **Only you, by a recorded decision, each time** — naming the Pariwars it is turned on in (including whether a Pariwar starts with the fee optional from its first day), after counsel answers; and turning it off is also only yours (our suggestion). | You decide which teachers can join free, and when. | A decision from you for each step (one decision can name several Pariwars). |
 | **B** | **You decide once that it may be turned on; the Trust's officers then turn it on Pariwar by Pariwar** after counsel answers; turning it off stays yours. | Faster, Pariwar by Pariwar. | An officer, not you, chooses which teachers can join free first. |
 
 ## P5 — the joining wait: 15 days or 30?
@@ -126,12 +131,12 @@ attestation** — as was done for the first four switches in August, which you t
 
 1. **Correction.** Your 27 November answer recorded us telling you *"the switch is built and stays off"*. It was ⛔ built then; it is
    being built now, and it will stay off until you turn it on.
-2. **Switching it off has a cost today.** The grace period counts from each member's renewal date, so a member whose grace would have
-   run out while the fee was optional — payer or not — would be given grace and lapse on two days in a row if the fee were switched
-   back on. A grace counted from the switch-off is ⛔ built. ⇒ If you decide to switch it off before that exists, this is the cost.
+2. **Switching it off would have a cost, as the system is built.** The grace period counts from each member's renewal date, so once
+   members exist, a member whose grace would have run out while the fee was optional — payer or not — would be given grace and lapse
+   on two days in a row if the fee were made required again. A grace counted from the switch-off is ⛔ built. ⇒ If you decide to switch it off before that exists, this is the cost.
 3. **While the fee is optional, renewal reminders are not sent** in that Pariwar — your answer means nobody loses their membership for
    not renewing, so a reminder about a coming grace period would be untrue.
-4. **The joining wait is ⛔ checked when a claim comes in — for anyone, payer or not.** We told you before that *"the 15-day wait is
+4. **As the system is built, the joining wait is ⛔ checked when a claim comes in — for anyone, payer or not.** We told you before that *"the 15-day wait is
    the only protection"*. Tracing the system for this note, we found no place where a claim is refused, or held, because the person
    died before their wait ended; the wait is shown to staff on the claim, and your earlier ruling says such members' eligibility
    *"follows the existing rules"*. This is not caused by the optional fee and is not changed by it. ⇒ We are tracing it fully and
@@ -158,13 +163,16 @@ attestation** — as was done for the first four switches in August, which you t
   rulebook's §2.2 for renewal; renewal is §2.3 (§2.2 is joining). The building plan for this switch first read your F4 answer as
   covering only members who joined while the fee was optional, and recorded that as our reading rather than asking you — P1 asks.
 - **Still uncertain:** item 4 above (the trace is not complete); counsel's answer; the wait's length for real Pariwars (P5).
+- **Reworded before sending (2026-11-28, BigDev: the code is not in production, so no members exist):** P1, P2, P4, information items 2
+  and 4 and the plain-English summary now speak of the rule after go-live, ⛔ of real members; ⛔ option or suggestion changed.
 
 ---
 
 # In plain English
 
-Before the ₹110 fee can be made optional anywhere, six small things need your word. We suggest: people who paid and joined before the
-fee was made optional keep today's rule (P1 A); people who joined free stay judged by the day they pressed Submit even if you later make
+Nobody uses the system yet, so these answers set the rules before anyone joins. Before the ₹110 fee can be made optional anywhere, six
+small things need your word. We suggest: in a Pariwar that makes the fee optional later, people who paid and joined before that keep
+the fee rule they joined under (P1 A); people who joined free stay judged by the day they pressed Submit even if you later make
 the fee required again (P2 A); a family refused because the person pressed Submit on or after the day they died hears the same words
 as for a late fee (P3 A); only you turn the optional fee on or off, naming the Pariwars each time (P4 A); the joining wait is 15 days,
 as you said (P5 A); and you confirm the switch may be on the short list (P6 A). Separately, we found that the joining wait is not

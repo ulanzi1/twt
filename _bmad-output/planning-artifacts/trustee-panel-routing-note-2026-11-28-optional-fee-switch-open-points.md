@@ -8,6 +8,8 @@
 > person.
 > **2026-11-28 — SENT** to the Panel (BigDev: *"note sent"*). ⚠ The channel, the time and the exact text sent are NOT recorded. Awaiting
 > ruling. Every line above is kept as written.
+> **2026-11-28 — RULED** (Trustee-ratified, DR + KB, relayed by BigDev) — [`2026-11-28-525`](../../.decision-log.md#decision-2026-11-28-525), committed
+> ALONE (`8c884733`); the ruling block below. Every line above is kept as written.
 
 ## §0 — the gate
 
@@ -24,6 +26,20 @@ fee is optional from the first day (item 6) and that go-live does not wait on co
 by which day, what a family is told, and how long the wait is."*
 
 ---
+
+> ## ✅ RULED — 2026-11-28, Trustee-ratified (Dhiraj Rahul + Kalpana Bharti), relayed by BigDev
+>
+> **Verbatim as relayed:** *"by DR and KB / P4 - superadmin, P2 A, P1 A, P3 A, P5 A, P6 A"* — recorded as
+> [`2026-11-28-525`](../../.decision-log.md#decision-2026-11-28-525), committed ALONE (`8c884733`).
+>
+> - **P4 — the Panel's own answer:** the **Super Admin** may make the fee required again (⛔ A or B; ⛔ our suggestion, which was A).
+>   ⚠ Open, recorded as our readings (⛔ ratified): R1 both directions; R2 one Pariwar, several or all; R3 the act recorded by the
+>   switch's own audited change, ⛔ a decision entry each time.
+> - **P1 A, P2 A, P3 A, P5 A, P6 A** — each our suggestion.
+> - Information items 1–7: ⛔ objection recorded — and ⛔ that is NOT a ratification. Each option's cost, as put below, is accepted with it.
+>
+> The "awaiting" block just below is kept as written. Everything below is kept **unedited** as the questions **as they were put**
+> ([[feedback_supersede_never_reinterpret]]).
 
 > ## ⏳ AWAITING PANEL RULING
 >

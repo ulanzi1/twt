@@ -169,6 +169,14 @@ function RootLayoutNav() {
           }}
         />
 
+        {/* Story 3.17 (DL6 (a)) — pay the joining fee at any time, OUTSIDE the signup wizard (like `(renewal)`). */}
+        <Stack.Screen
+          name="(fee)"
+          options={{
+            headerShown: false,
+          }}
+        />
+
         <Stack.Screen
           name="(renewal)"
           options={{

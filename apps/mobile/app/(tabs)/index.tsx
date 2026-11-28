@@ -17,6 +17,7 @@ import { LanguageSettingsEntry } from 'components/settings/LanguageSettingsEntry
 import { MembershipStatusEntry } from 'components/member-status/MembershipStatusEntry'
 import { PoolOnboardingSettingsEntry } from 'components/pool-onboarding/PoolOnboardingSettingsEntry'
 import { LockInClockWidget } from 'components/lock-in/LockInClockWidget'
+import { JoiningFeeHomeCard } from 'components/fee/JoiningFeeHomeCard'
 import { RenewalStatusWidget } from 'components/renewal/RenewalStatusWidget'
 import { WithdrawalEntry } from 'components/withdrawal/WithdrawalEntry'
 import { YogdaanBahiEntry } from 'components/yogdaan-bahi/YogdaanBahiEntry'
@@ -93,6 +94,9 @@ export default function YogdaanTab() {
             for help. Directly ABOVE the lock-in widget (BELOW the My Pool card). In the app only — ⛔ SMS, push, WhatsApp. */}
         <IdentityCheckNoticeCard />
         <LockInClockWidget />
+        {/* Story 3.17 (DL6 (a) / (b)) — "Membership fee" (joined without paying — pay at any time) or, while the fee is
+            optional, "Finish joining" (back to the payment step). At most one; NOTHING on load / error / neither. */}
+        <JoiningFeeHomeCard />
         <RenewalStatusWidget />
         <LifeEventsEntry />
         {/* Story 6.2 — Ravi-mode claim-filing entry (understated; opens the (claim) proxy flow). The

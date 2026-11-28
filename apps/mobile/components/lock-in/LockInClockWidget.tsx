@@ -30,6 +30,7 @@ import { useLocale, useT } from '@twt/i18n/react'
 import { Button, Paragraph, Text, YStack } from 'tamagui'
 
 import { niyamavaliClauseUrl } from '../../lib/niyamavali-link'
+import { useVyawasthaShulkStatusQuery } from '../fee/useVyawasthaShulkStatusQuery'
 import { useLockInClockQuery } from './useLockInClockQuery'
 
 /** Format the unlock date per locale, ALWAYS in Latin numerals (operational figure; amendment-A2). */
@@ -51,6 +52,11 @@ export function LockInClockWidget() {
   const t = useT()
   const { locale } = useLocale()
   const { data } = useLockInClockQuery()
+  // Story 3.17 (DL6 (c)) — a member who joined WITHOUT paying reads `lock_in.rationale_unpaid` (today's line speaks of a fee
+  // "held"). ONLY when the status says `paid: false`: while that read is loading or has failed, today's line (I1 — a
+  // payer's screen never changes).
+  const feeStatus = useVyawasthaShulkStatusQuery()
+  const unpaid = feeStatus.data?.paid === false
 
   // Self-suppress unless the member is in lock-in with clock figures (AC1/AC3). Fail-soft on
   // loading/error/absent — render nothing, leave the home content untouched.
@@ -106,7 +112,7 @@ export function LockInClockWidget() {
       </Text>
 
       <Paragraph fontFamily="$body" fontSize="$2" color="$colorPress" accessibilityRole="text">
-        {t('lock_in.rationale')}
+        {unpaid ? t('lock_in.rationale_unpaid') : t('lock_in.rationale')}
       </Paragraph>
 
       {/* Policy clause reference (server-authoritative clauseId). */}

@@ -9,9 +9,12 @@ import { memberAuth } from '../../lib/member-api'
 // The countdown is DAY-granular and calm — no per-second ticking. Re-fetch on screen focus is enough;
 // React Query's default staleness + the home tab remount cover the "next alert cycle" cadence (AC3).
 
+/** The lock-in status query's key — exported for the joining-fee screen's invalidation (Story 3.17 DL6 (a)). */
+export const lockInStatusKey = ['member', 'lock-in-status'] as const
+
 export function useLockInClockQuery() {
   return useQuery({
-    queryKey: ['member', 'lock-in-status'],
+    queryKey: lockInStatusKey,
     queryFn: () => memberAuth.memberLockInStatus(),
   })
 }

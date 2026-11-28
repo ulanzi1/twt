@@ -845,5 +845,10 @@ describe('AC7 — PREV and NEXT (DL7: tc → assisted → kyc)', () => {
   it('the payment step has ⛔ code box and sends ⛔ referenceCode (DL6)', () => {
     const payment = read('app/(signup)/payment.tsx')
     expect(payment).not.toMatch(/referenceCode|reference_code/)
+    // Story 3.17 (AC 13 (vi)) — the confirm call MOVED to the extracted body shared with `(fee)/joining-fee`: the pin
+    // follows it there (⛔ weakened — the step itself is still pinned above).
+    const body = read('components/fee/FeePaymentBody.tsx')
+    expect(body).toContain('memberAuth.vyawasthaShulkConfirm(')
+    expect(body).not.toMatch(/referenceCode|reference_code/)
   })
 })

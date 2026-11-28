@@ -706,7 +706,7 @@ for the new buttons; TTS-off capture) — or recorded un-attested in BigDev's wo
 - [x] **Task 6 — Renewal (AC 10)**: the injected `isFeeRequired` in `runRenewalLifecycleTick`, supplied by `apps/jobs` (SAVEPOINT; once
       per Pariwar per tick; error ⇒ skip that Pariwar); seeded-stream tests in `apps/jobs/tests/member-renewal-lifecycle.test.ts` and the
       domain suite, including two Pariwars.
-- [ ] **Task 7 — Mobile (AC 11)**: payment step optional branch (status read; the skip button in all three views); extracted payment body
+- [x] **Task 7 — Mobile (AC 11)**: payment step optional branch (status read; the skip button in all three views); extracted payment body
       (`LockInGateStep` stays in `payment.tsx`); the `(fee)` group (`joining-fee.tsx`, `_layout.tsx`, root `Stack.Screen`); both Home
       cards at the named spot; the lock-in widget's status query and rationale variant; invalidation on payment; en + hi keys (BigDev's
       Hindi review recorded); unit tests for the payment step's optional / required / 409 / outstanding / status-failure / intent-503 arms and each

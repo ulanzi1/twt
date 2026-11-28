@@ -36,7 +36,7 @@ words ("not", "never", "stop") — no glyph there carries a negation ([[feedback
 decision id, the item's phrase or the row key.
 
 NUMBERS: ⛔ claimed by this file. Read at the pin: migration journal top `0219_claim-fee-bank-dates` (so `0220` is the next IF still free);
-decision log newest `-523`; `MEMBER_EVENT_TYPES` 25 entries; `FLAG_DEFAULTS` 6 keys and `governance_boundary.yaml` `count: 6`. Task 0.1
+decision log newest `-523` at the pin — `-524` is now this story's author-commit; `MEMBER_EVENT_TYPES` 25 entries; `FLAG_DEFAULTS` 6 keys and `governance_boundary.yaml` `count: 6`. Task 0.1
 re-reads every one across EVERY ref and worktree (`git for-each-ref refs/heads refs/remotes` + each `.claude/worktrees/*`) immediately
 before use, and again before each commit ([[feedback_story_validate_footguns]] #70 (f)).
 
@@ -282,12 +282,12 @@ where the fee is made required, nothing changes from today and nothing conflicts
   told to the Panel in the Task 0.5 note ([[feedback_gap_analysis_observational]]). Whether staff act on the validity payload in the
   verifier console is unverified.
 
-## Build decisions — PROPOSED (BigDev answers at Task 0.2; each states the recommendation first)
+## Build decisions — ANSWERED 2026-11-28 (BigDev: "all as recommended", after the design correction — Debug Log; recorded as author-commit `2026-11-28-524`). O1–O6's built readings stay PROPOSED pending the Panel's ruling on the Task 0.5 note.
 
 **DL1 — The switch (BigDev 2026-11-28: "1 A").** Key `joining_fee_required` (no frozen marker; `member_flow`), named for the
 NON-default because every flag defaults to `off` (F1; `registry.test.ts` *"EVERY default is `off` — a flag's arrival must never itself
 change behaviour"*). `FLAG_DEFAULTS` entry: `state: 'off'`, `fallbackDefault: false` (= the fee optional — the shipped state), owner BigDev
-(Solo Builder), `deadBy` the date BigDev names (recommended 2027-12-31 — a dead-by date only forces a review). `allow` entry rationale
+(Solo Builder), `deadBy` 2027-12-31 (BigDev — a dead-by date only forces a review). `allow` entry rationale
 (≤ the gate's limits) states: what it toggles (ON in a Pariwar: the fee required there — today's joining, the payer's joining event as
 today, renewal grace and reminders as today), why admitting is safe (its default is the Panel's ruled state, Q1 B + F5 B; ⛔ member exists
 at admission), and **three enablement rules in the rationale**, as the restoration flag does (`-089`): (a) it is turned ON in a Pariwar —
@@ -676,18 +676,18 @@ for the new buttons; TTS-off capture) — or recorded un-attested in BigDev's wo
         F5; no erasure path deletes or updates `events_log` rows — DL9 (2) holds; the data export's `eventType` is `z.string()` —
         [[project_data_export_sections_strict_parsed]] does not bite.) List every spec and test that joins a member through the
         confirm or exercises renewal grace or reminders — each gets AC 13 (vii)'s seed; the list goes in the Debug Log.
-  - [ ] 0.2 Put DL1–DL13 and O1–O6 to BigDev (one message, recommendation first, each with its alternative and cost); record the answers
+  - [x] 0.2 Put DL1–DL13 and O1–O6 to BigDev (one message, recommendation first, each with its alternative and cost); record the answers
         verbatim under Debug Log References.
-  - [ ] 0.3 Amend this story to the answers — every site that states a changed decision, its old name and its old wording grepped across
+  - [x] 0.3 Amend this story to the answers — every site that states a changed decision, its old name and its old wording grepped across
         the whole file ([[feedback_story_validate_footguns]] #71 (a)); the Policy-meaning sentence, the ACs and these Tasks included.
-  - [ ] 0.4 Write the author-commit decision entry and commit it ALONE ([[feedback_governance_commits_precede_implementation]]): the
+  - [x] 0.4 Write the author-commit decision entry and commit it ALONE ([[feedback_governance_commits_precede_implementation]]): the
         answers; O1's reading (if A, the admission recorded un-attested-pending, the `-069` shape); O2's disposition (the Panel's, told
         in the note; the deferred item); O3–O6's built readings, each marked PROPOSED pending the note; DL11's lines amended by name
         (`-472` DL12, `-474` item 3, `-476`, `-505` item 4, `-510`, `-512`, `-513`, Story 6.38's helpline line); the
         author's calls outside the §0 split named (DL6, DL7's reminders, DL11); DL2's permanent read-error fallback; a dated correction
         line on told line 1; `-482` item 5's default ("fee required") superseded by name — the fee optional from the start; `-522`
         Consequence 1 superseded for go-live (counsel's question open, recorded un-answered).
-  - [ ] 0.5 Write ONE note from the template, alone, §0 first, carrying the Panel's items as BigDev answered them — on the recommended
+  - [x] 0.5 Write ONE note from the template, alone, §0 first, carrying the Panel's items as BigDev answered them — on the recommended
         readings: O3 (R4's "EVERY" vs the built reading, each with its cost), O5, O6, O2 (the conflict), O4 (the fee optional from the start — information,
         object-if-you-disagree; making it required again, and optional again, are the Panel's; per Pariwar) and O1 (under Reading A after the fact; under B before Task 1 lands); as information: DL7's reminders stop while the fee is optional, F16
         (the claim side does not check the lock-in), and that go-live does not wait on counsel. Commit it alone, NOT sent ([[feedback_shown_to_panel_means_sent]]). The build
@@ -846,6 +846,10 @@ patterns; ⛔ `npx skills update` or BMad v7 ([[feedback_stay_on_bmad_v6]] — n
   2 B go-live does not wait on counsel; 3 A a payer's Confirm is their Submit while optional, fee-required specs seed the switch on;
   4 the read-error behaviours as recommended; 5 no grace or reminders unless the fee is required; 6 the finish-joining card by default;
   7 the Panel note reworded. DL1–DL13 and O1–O6 otherwise still await Task 0.2.
+- 2026-11-28, BigDev, to the nine remaining Task 0.2 questions (the review date 2027-12-31; DL3 A — the `vyawasthaShulk` module; DL4
+  the Pariwar's clause; DL6 A — card (a) built now; the DL5 / DL6 member words approved, Hindi reviewed before merge; DL11's six staff
+  changes approved; DL10 A — reuse `no_fee_receipt`; O1 A — admitted un-attested-pending; P1 / P2 / P3 / P5 built on A pending the
+  Panel): *"all as recommended"*. Recorded as author-commit `2026-11-28-524`, committed ALONE (`004f4ddf`).
 
 ### Completion Notes List
 
@@ -860,3 +864,4 @@ patterns; ⛔ `npx skills update` or BMad v7 ([[feedback_stay_on_bmad_v6]] — n
 | 2026-11-28 | v1.0 | Created (`bmad-create-story 3.17`, own worktree off `origin/main` `891f5529`): rulings `-515` / `-522` as the specification; DL1–DL13 and O1–O4 proposed for Task 0.2; Policy meaning written; ⛔ code. |
 | 2026-11-28 | v1.1 | Validated (`bmad-create-story validate 3.17`, BigDev: "all"; three fresh-context verifiers, top findings spot-checked at the pin; 33 applied; then a fix-diff review of the patch — 21 of the pass's own defects fixed, among them AC 13's missing `fee-bank-dates.test.tsx`, the finish-joining card keyed on `state === 'pending-fee'`, three more console lines, and no eligibility promise in the new lock-in key). Serialise the joining act (advisory lock + unbounded re-read — the stream-version collision is not a guard, F5 / TR6); lowest-version joining event, fail closed only on one of each type; flag API as built (`FlagDecision`, ⛔ `source`), read outside the scope tx (TR14), `{ pariwarId }` context, the global tier (DL1 (c)), cache TTL (TR13). R4 quoted in full — O3 now a NARROWING routed; new O5 (after switch-off) and O6 (family words); O1 in the `-069` shape; O4 ON and OFF the Panel's; O2 the Panel's; F16 (the claim side does not check the lock-in) and the Policy-meaning sentence reworded; the §0 split, ⛔ "the Panel's own words". DL11 widened to every false staff line (console, label, gate maps, API) and the decisions that approved them; the skip button in the payment step's early-return views; `(fee)/joining-fee.tsx`; the finish-joining card; the widget's status query; ⛔ `joiningFeePaid` / `fee_judged_by`; DL7 injected from `apps/jobs`; AC 13 completed. ⛔ Code, ⛔ decision entry. |
 | 2026-11-28 | v1.2 | BigDev's design correction (Debug Log): the fee OPTIONAL FROM THE START — the switch renamed `joining_fee_required` (off = optional; every flag defaults off), its enablement rules turned round (requiring the fee again is the Panel's act), the payer's Confirm a Submit by default with fee-required specs seeding the switch (AC 13 (vii)), read errors as recommended (`/status` → optional; Submit → 503; Confirm → today's event; renewal → skip), no grace or reminders unless required, the finish-joining card by default, go-live not waiting on counsel (`-522` C1 superseded for it; `-482` item 5's default superseded); TR15; title, banner, I1, I8, DL1–DL8, DL12, DL13, ACs 1–4, 10–14 and Tasks amended. ⛔ Code, ⛔ decision entry. |
+| 2026-11-28 | v1.3 | Task 0.2–0.5 done: BigDev's "all as recommended" recorded (Debug Log); author-commit `2026-11-28-524` committed ALONE (`004f4ddf`); the Panel note `trustee-panel-routing-note-2026-11-28-optional-fee-switch-open-points.md` committed alone, ⛔ sent; `deadBy` 2027-12-31. ⛔ Code. |

@@ -20,7 +20,7 @@ import type {
   StatementScanner,
 } from '@twt/contracts';
 import type { BankIfscLookup } from '@twt/platform-adapters';
-import type { Db, encryption, waOptIn } from '@twt/domain';
+import type { Db, encryption, featureFlags, waOptIn } from '@twt/domain';
 // Value import (Story 8.8, Task 1): the member PII field-class constants relocated to @twt/domain are
 // RE-EXPORTED from here so every existing apps/api importer keeps working unchanged.
 import { encryption as encryptionRuntime } from '@twt/domain';
@@ -594,6 +594,13 @@ export interface AppDeps {
    * `waOptIn.activateOptIn` (wired in deps.ts); a spec forces its 0-row / failure path (the sweep race cannot be timed).
    */
   readonly waOptInActivate: typeof waOptIn.activateOptIn;
+  /**
+   * Story 3.17 (a NAMED test seam, OPTIONAL) — the `joining_fee_required` read the `vyawastha-shulk` module's switch seam
+   * makes. Absent (production): `featureFlags.resolveFlagAudited`. A spec injects a THROWING read to prove each reader's
+   * error behaviour (Submit 503, the payer's Confirm → today's event, `/status` → optional) — a real lookup failure
+   * cannot be timed against a live database.
+   */
+  readonly joiningFeeFlagRead?: typeof featureFlags.resolveFlagAudited;
   /**
    * Member access-token + signup-continuation JWT signing keypair (Story 3.2,
    * §2.4). Asymmetric (ES256/RS256). Resolved from Secret Manager in prod; an

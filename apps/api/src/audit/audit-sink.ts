@@ -120,6 +120,9 @@ export type AuthAuditEventType =
   //   failure  — a confirm/intent attempt was rejected (unconfigured VPA, terminal member, etc.).
   | 'member_vyawastha_shulk.intent'
   | 'member_vyawastha_shulk.paid'
+  //   submitted — Story 3.17: the member finished joining WITHOUT a payment ("Continue without paying"),
+  //   written only AFTER the Submit's COMMIT (context: lock_in_days_at_join only — no UTR, no PII).
+  | 'member_vyawastha_shulk.submitted'
   | 'member_vyawastha_shulk.failure'
   // Epic-8 pool contribution (Story 8.4) — the UPI Intent build + the UTR self-attestation (yellow pill).
   //   intent  — a server-authoritative upi://pay was built (context: masked/non-PII — amount_inr, account),

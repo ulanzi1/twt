@@ -16,6 +16,10 @@
 //
 // Member creation is the signup flow (3.6a); this harness SEEDS members + clauses directly (committed,
 // superuser bypasses RLS). Assert MEMBERSHIP not counts (own-committing writers accumulate rows).
+//
+// Story 3.17 (AC 13 (vii)) — every seeded member's Pariwar has the joining fee REQUIRED (a Pariwar-scoped
+// `joining_fee_required` version at `full`), so this file keeps testing TODAY's path with its assertions
+// unchanged; the fee-optional default is `fee-optional.spec.ts`'s.
 
 import { randomUUID } from 'node:crypto';
 
@@ -24,6 +28,7 @@ import { describe, expect, it } from 'vitest';
 
 import { signAccessToken } from '../../../src/modules/auth/member/tokens.js';
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
+import { requireJoiningFee } from '../_joining-fee-flag.js';
 import { createTestApp, hasDatabase, teardown, type TestApp } from '../_setup.js';
 
 const ACCESS_TTL_MS = 15 * 60 * 1000;
@@ -68,6 +73,7 @@ async function seedMember(
     await closeScopeTx(scopeTx, false);
     throw err;
   }
+  await requireJoiningFee(t.pool, pariwarId); // Story 3.17 AC 13 (vii) — today's path
   return { memberId, pariwarId };
 }
 
@@ -96,6 +102,7 @@ async function seedWithdrawnMember(t: TestApp): Promise<{ memberId: string; pari
     await closeScopeTx(scopeTx, false);
     throw err;
   }
+  await requireJoiningFee(t.pool, pariwarId); // Story 3.17 AC 13 (vii) — today's path
   return { memberId, pariwarId };
 }
 

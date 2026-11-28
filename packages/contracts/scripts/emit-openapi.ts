@@ -246,6 +246,8 @@ const {
   VyawasthaShulkConfirmRequest,
   VyawasthaShulkConfirmResponse,
   VyawasthaShulkStatusResponse,
+  VyawasthaShulkSubmitRequest,
+  VyawasthaShulkSubmitResponse,
   // Story 3.8 — the renewal/validity surface: the FR-12A status payload + the renewal-confirm response.
   VyawasthaShulkRenewalStatusResponse,
   VyawasthaShulkRenewalConfirmResponse,
@@ -657,6 +659,9 @@ const vyawasthaShulkComponents = {
     'VyawasthaShulkConfirmResponse',
   ),
   VyawasthaShulkStatusResponse: VyawasthaShulkStatusResponse.openapi('VyawasthaShulkStatusResponse'),
+  // Story 3.17 — "Continue without paying" (joining while the fee is optional).
+  VyawasthaShulkSubmitRequest: VyawasthaShulkSubmitRequest.openapi('VyawasthaShulkSubmitRequest'),
+  VyawasthaShulkSubmitResponse: VyawasthaShulkSubmitResponse.openapi('VyawasthaShulkSubmitResponse'),
   // Story 3.8 — renewal/validity components.
   VyawasthaShulkRenewalStatusResponse: VyawasthaShulkRenewalStatusResponse.openapi(
     'VyawasthaShulkRenewalStatusResponse',
@@ -2880,9 +2885,12 @@ registry.registerPath({
     'Persists a vyawastha_shulk_receipts row ALWAYS (AR-67 indefinite retention; idempotent on the ' +
     '`tr` — a re-confirm returns the existing receipt without a second insert or re-emit). ⛔ code is ' +
     'captured here (Story 3.15: a helper’s code is recorded at POST /api/v1/member/signup/assisted-code). Then evaluates the ' +
-    '5-condition lock-in gate (KYC + nominees + medical + T&C + the receipt); emits ' +
-    'member.vyawastha_shulk_paid (pending-fee → lock-in) + member.lock_in_entered (with the FR-8 ' +
-    'lock_in_days_at_join snapshot) ONLY when all five hold — otherwise the receipt persists, no ' +
+    '5-condition lock-in gate (KYC + nominees + medical + T&C + the receipt); emits the joining ' +
+    'event (pending-fee → lock-in) + member.lock_in_entered (with the FR-8 ' +
+    'lock_in_days_at_join snapshot) ONLY when all five hold — the joining event is ' +
+    'member.vyawastha_shulk_paid where the joining fee is required in the Pariwar (joining_fee_required ' +
+    'on, or unreadable), and member.joining_submitted while it is optional (the default — a payer’s ' +
+    'Confirm is their Submit; Story 3.17). Otherwise the receipt persists, no ' +
     'event fires, and `outstanding` names the incomplete step(s). 503 lock_in.policy_unavailable when ' +
     'the gate passes but niy.lock-in.policy is unprovisioned (receipt kept; idempotent re-confirm ' +
     'completes once provisioned). Requires a member session.',
@@ -2903,12 +2911,38 @@ registry.registerPath({
   summary: 'Signup fee — the member’s paid / lock-in status',
   description:
     'Returns whether the member has paid (a receipt exists), the latest receipt’s validThrough, ' +
-    'whether lock-in has been entered, and any still-outstanding pre-payment steps. Requires a ' +
-    'member session.',
+    'whether lock-in has been entered, any still-outstanding pre-payment steps, and (Story 3.17) ' +
+    'feeOptional — true while the joining fee is optional in the member’s Pariwar (the default; also ' +
+    'when the switch cannot be read). Requires a member session.',
   tags: vyawasthaShulkTags,
   responses: {
     200: { description: 'Paid / lock-in status', content: jsonOf(vyawasthaShulkComponents.VyawasthaShulkStatusResponse) },
     401: vyawasthaShulkAuth,
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/member/vyawastha-shulk/submit',
+  summary: 'Signup — finish joining WITHOUT paying, while the joining fee is optional (Story 3.17)',
+  description:
+    '"Continue without paying". While the joining fee is optional in the member’s Pariwar ' +
+    '(joining_fee_required off — the default), a pending-fee member whose four other lock-in gate ' +
+    'conditions hold (KYC, nominees, medical, T&C) finishes joining with NO receipt: emits ' +
+    'member.joining_submitted (pending-fee → lock-in) + member.lock_in_entered (the same FR-8 ' +
+    'lock_in_days_at_join snapshot a payer gets). An unmet condition returns `outstanding` and the member ' +
+    'stays pending-fee; a member already in lock-in or past answers lockInEntered:true with nothing ' +
+    'emitted. 409 vyawastha_shulk.fee_required where the fee is required; 503 ' +
+    'vyawastha_shulk.fee_switch_unavailable when the switch cannot be read (retryable, nothing written). ' +
+    'Paying stays possible at any time. Requires a member session.',
+  tags: vyawasthaShulkTags,
+  request: { body: { content: jsonOf(vyawasthaShulkComponents.VyawasthaShulkSubmitRequest), required: true } },
+  responses: {
+    200: { description: 'Joined (or already joined), or outstanding steps listed', content: jsonOf(vyawasthaShulkComponents.VyawasthaShulkSubmitResponse) },
+    400: errorResponse('Validation failed (the body must be an empty object)'),
+    401: vyawasthaShulkAuth,
+    409: errorResponse('Member not found / terminal state / the fee is required in this Pariwar (vyawastha_shulk.fee_required)'),
+    503: errorResponse('The lock-in policy is not provisioned (lock_in.policy_unavailable), or the switch cannot be read (vyawastha_shulk.fee_switch_unavailable)'),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 

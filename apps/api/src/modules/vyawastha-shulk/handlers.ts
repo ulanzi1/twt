@@ -9,6 +9,14 @@
 //               when all five hold (R2). The receipt and the gated transition run in TWO scope-txs so a
 //               gate-fail / policy-503 leaves the receipt durably committed (R2 ordering decision).
 //   · status  — the UI's paid / lock-in view.
+//   · submit  — Story 3.17: "Continue without paying" — joining WITHOUT a payment while the fee is optional.
+//
+// ── Story 3.17 — the fee OPTIONAL by default (`joining_fee_required` off; Decision `2026-11-28-524`) ──────
+// The switch is read ONCE per request on `deps.serviceDb` BEFORE any scope transaction (`joining-fee-seam.ts`,
+// TR14). Where the fee is optional, a `pending-fee` member's Confirm joins by `member.joining_submitted` — a
+// payer's Confirm is their Submit (DL2) — and Submit joins without a receipt. Where it is required, the confirm
+// is exactly `891f5529`'s and Submit is 409. Both run the ONE `enterLockIn` (`enter-lock-in.ts`): an advisory
+// lock + an unbounded state re-read serialise the joining act (I3).
 //
 // ── Module naming (flag, R4 / Project Structure Notes) ──────────────────────────────────────────────
 // The architecture names a generic `modules/payment/` for UPI Intent dispatch (L4286/L4599), but that
@@ -29,27 +37,23 @@ import type {
   VyawasthaShulkRenewalConfirmResponse,
   VyawasthaShulkRenewalStatusResponse,
   VyawasthaShulkStatusResponse,
+  VyawasthaShulkSubmitResponse,
 } from '@twt/contracts';
-import { eq } from 'drizzle-orm';
-import { ids, member as memberDomain, payment as paymentDomain, schema } from '@twt/domain';
+import { ids, member as memberDomain, payment as paymentDomain } from '@twt/domain';
 import type { FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
 import { ConflictError, ServiceUnavailableError, UnauthorizedError } from '../../http-errors.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
+import { enterLockIn, LOCK_IN_OR_PAST, TERMINAL_STATES, type EnterLockInInput, type JoiningEvent } from './enter-lock-in.js';
+import { readJoiningFeeRequired } from './joining-fee-seam.js';
 
-/** Lifecycle states in which a signup-fee confirm is rejected (terminal — keep the local set; W-drift). */
-const TERMINAL_STATES = new Set(['withdrawn', 'anonymized']);
-
-/** States that mean the member has ALREADY entered lock-in (so a re-confirm must not re-emit). */
-const LOCK_IN_OR_PAST = new Set([
-  'lock-in',
-  'pending-valid',
-  'active',
-  'active-in-grace',
-  'lapsed-unpaid',
-]);
+/** Options a live-DB spec passes to drive the race legs (DL13); production passes none. */
+export interface VyawasthaShulkHandlerTestHooks {
+  /** Awaited inside `enterLockIn` after the advisory lock + state read, before any append. */
+  afterJoiningStateRead?: EnterLockInInput['afterStateRead'];
+}
 
 /**
  * States a RENEWAL confirm accepts — a renewing member is already POST-lock-in (Story 3.8, Task 4).
@@ -64,7 +68,7 @@ function maskUtr(utr: string): string {
   return utr.length <= 4 ? '****' : `****${utr.slice(-4)}`;
 }
 
-export function createVyawasthaShulkHandlers(deps: AppDeps) {
+export function createVyawasthaShulkHandlers(deps: AppDeps, hooks: VyawasthaShulkHandlerTestHooks = {}) {
   /** Read the authenticated member's (memberId, pariwarId) or fail 401. */
   function memberCtx(request: FastifyRequest): { memberIdStr: string; pariwarIdStr: string } {
     const memberIdStr = request.requestContext.actorId;
@@ -124,6 +128,18 @@ export function createVyawasthaShulkHandlers(deps: AppDeps) {
       const pariwarId = ids.pariwarId(pariwarIdStr);
       const now = deps.clock();
       const amountInr = deps.config.vyawasthaShulkAmountInr;
+
+      // ── Story 3.17 (DL2) — the switch, read BEFORE any scope tx (TR14). A read ERROR counts as the fee
+      //    REQUIRED (I8): the payment is kept and the member joins by today's event, judged by the fee date —
+      //    never less generous than the day of Submit. ⚠ PERMANENT for that member (the recorded event decides,
+      //    I4) — the one departure from `-522` F4 A's "everyone", recorded in `-524` item 3. ──
+      let feeRequired: boolean;
+      try {
+        feeRequired = await readJoiningFeeRequired(deps, pariwarIdStr, now);
+      } catch (err) {
+        request.log.warn({ err }, '[vyawastha-shulk] joining_fee_required unreadable at confirm — the fee counts as required');
+        feeRequired = true;
+      }
 
       // ── tx-1: persist the receipt and COMMIT (D3 — receipt always retained, even if the gate/policy
       //    step in tx-2 later fails). ⛔ Reference Code is captured here any more: Story 3.15 (DL6) moved it to
@@ -224,89 +240,31 @@ export function createVyawasthaShulkHandlers(deps: AppDeps) {
           throw new Error('[vyawastha-shulk] receipt view missing after persistence');
         }
 
-        const state = await memberDomain.getMemberStateAt(scopeTx2.tx, memberId, now);
-
-        // P7: Re-check terminal states at tx-2 entry — a concurrent withdrawal between tx-1 commit
-        // and tx-2 open would otherwise produce a misleading outstanding:['kyc'] rather than a 409.
-        // Receipt is already committed (tx-1); this 409 only rejects the transition attempt.
-        if (TERMINAL_STATES.has(state)) {
-          throw new ConflictError(
-            'Member is in a terminal state',
-            'vyawastha_shulk.member_terminal',
-          );
-        }
-
-        let lockInEntered = false;
-        let lockInDaysAtJoin: number | undefined;
-        let outstanding: VyawasthaShulkConfirmResponse['outstanding'] = [];
-
-        if (LOCK_IN_OR_PAST.has(state)) {
-          // Already entered lock-in (idempotent re-confirm of a completed lock-in) — do NOT re-emit.
-          lockInEntered = true;
-          const rows = await scopeTx2.tx
-            .select({ days: schema.members.lockInDaysAtJoin })
-            .from(schema.members)
-            .where(eq(schema.members.memberId, memberId))
-            .limit(1);
-          lockInDaysAtJoin = rows[0]?.days ?? undefined;
-        } else {
-          const gate = await memberDomain.evaluateLockInGate(scopeTx2.tx, pariwarId, memberId, now);
-          if (!gate.satisfied) {
-            // Receipt persisted (tx-1); NO lifecycle event — the member remains in pending-fee (AC2).
-            outstanding = gate.outstanding;
-          } else {
-            // All five hold (the four facts + the receipt). Resolve the FR-8 lock-in policy.
-            const policy = await memberDomain.resolveLockInPolicy(scopeTx2.tx, pariwarId);
-            if (!policy) {
-              // Receipt is durably committed (tx-1); this rolls back tx-2 only. Idempotent re-confirm
-              // completes lock-in once the clause is provisioned (AC3).
-              throw new ServiceUnavailableError(
-                'The lock-in policy is not available',
-                'lock_in.policy_unavailable',
-              );
-            }
-            // Emit the transition (pending-fee → lock-in) THEN the clock-start marker (lock-in →
-            // lock-in) in the SAME scope-tx (AC2 atomicity). actorId = the member's uuid (R7).
-            await memberDomain.projectMemberState(scopeTx2.client, {
-              memberId,
-              pariwarId,
-              eventType: 'member.vyawastha_shulk_paid',
-              payload: {
-                from_state: 'pending-fee',
-                to_state: 'lock-in',
-                trigger: 'vyawastha_shulk_paid',
-                actor: 'member',
-                // ⭐ Story 6.39 (`2026-11-21-475`) — the STORED receipt's UTR, ⛔ `body.utr`: on an idempotent re-confirm the
-                // receipt keeps the UTR first typed, so a corrected UTR in the body would name ⛔ receipt of this member and
-                // the claim's membership check could never find the joining fee. Identical to `body.utr` on the fresh path.
-                utr: receiptView.utr,
-                amount_inr: amountInr,
-              },
-              actorId: memberIdStr,
-            });
-            await memberDomain.projectMemberState(scopeTx2.client, {
-              memberId,
-              pariwarId,
-              eventType: 'member.lock_in_entered',
-              payload: {
-                from_state: 'lock-in',
-                to_state: 'lock-in',
-                trigger: 'lock_in_entered',
-                actor: 'member',
-                lock_in_days_at_join: policy.lockInDays,
-                lock_in_policy_version: policy.lockInPolicyVersion,
-              },
-              actorId: memberIdStr,
-            });
-            // The derived read-cache column — same value, same scope-tx, AFTER the events (R3).
-            await memberDomain.setLockInDaysAtJoin(scopeTx2.tx, memberId, policy.lockInDays);
-
-            lockInEntered = true;
-            lockInDaysAtJoin = policy.lockInDays;
-            lockInPolicyVersion = policy.lockInPolicyVersion;
-            lockInEnteredEventEmitted = true;
-          }
-        }
+        // P7 (kept, inside `enterLockIn`): terminal states are re-checked at tx-2 — a concurrent withdrawal
+        // between tx-1 commit and tx-2 open would otherwise produce a misleading outstanding:['kyc'] rather than
+        // a 409. The receipt is already committed (tx-1); a 409 rejects only the transition attempt.
+        //
+        // Story 3.17 — ONE lock-in entry (DL3): the advisory lock + the unbounded state re-read, the gate, the
+        // policy (503 when unprovisioned), then the joining event. Where the fee is REQUIRED (or the switch read
+        // errored): today's joining `member.vyawastha_shulk_paid` with the STORED receipt's UTR (`-475`). Where it
+        // is optional (the default): `member.joining_submitted` — a payer's Confirm is their Submit (DL2). A
+        // Confirm from `LOCK_IN_OR_PAST` stores the receipt (tx-1) and emits nothing, either way (DL6 (a)).
+        const joiningEvent: JoiningEvent = feeRequired
+          ? { kind: 'paid', utr: receiptView.utr, amountInr }
+          : { kind: 'submitted' };
+        const entered = await enterLockIn(scopeTx2, {
+          memberId,
+          pariwarId,
+          memberIdStr,
+          now,
+          joiningEvent,
+          ...(hooks.afterJoiningStateRead ? { afterStateRead: hooks.afterJoiningStateRead } : {}),
+        });
+        const lockInEntered = entered.lockInEntered;
+        const lockInDaysAtJoin = entered.lockInDaysAtJoin;
+        const outstanding: VyawasthaShulkConfirmResponse['outstanding'] = entered.outstanding;
+        lockInEnteredEventEmitted = entered.emitted;
+        lockInPolicyVersion = entered.lockInPolicyVersion;
 
         const result: VyawasthaShulkConfirmResponse = {
           receipt: receiptView,
@@ -363,12 +321,120 @@ export function createVyawasthaShulkHandlers(deps: AppDeps) {
       }
     },
 
+    /**
+     * POST /api/v1/member/vyawastha-shulk/submit — Story 3.17 (DL3): "Continue without paying". While the fee
+     * is optional in the member's Pariwar (the default), a `pending-fee` member whose four other gate
+     * conditions hold joins WITHOUT a receipt: `member.joining_submitted` + `member.lock_in_entered` +
+     * `setLockInDaysAtJoin`, through the SAME `enterLockIn` a payer's Confirm uses (I5). Where the fee is
+     * required: 409 `vyawastha_shulk.fee_required`, nothing written. A switch that cannot be read: 503
+     * `vyawastha_shulk.fee_switch_unavailable` (retryable), nothing written. The audit fires AFTER the COMMIT
+     * (unlike the confirm's, which fires before its `finally` close).
+     */
+    async submit(request: FastifyRequest): Promise<VyawasthaShulkSubmitResponse> {
+      const { memberIdStr, pariwarIdStr } = memberCtx(request);
+      const memberId = ids.memberId(memberIdStr);
+      const pariwarId = ids.pariwarId(pariwarIdStr);
+      const now = deps.clock();
+
+      let feeRequired: boolean;
+      try {
+        feeRequired = await readJoiningFeeRequired(deps, pariwarIdStr, now);
+      } catch (err) {
+        request.log.warn({ err }, '[vyawastha-shulk] joining_fee_required unreadable at submit — 503');
+        emitAuthAudit(deps, request, 'member_vyawastha_shulk.failure', {
+          actorId: memberIdStr,
+          pariwarId: pariwarIdStr,
+          context: { reason: 'vyawastha_shulk.fee_switch_unavailable', kind: 'submit' },
+        });
+        throw new ServiceUnavailableError(
+          'Finishing without paying is not available right now',
+          'vyawastha_shulk.fee_switch_unavailable',
+        );
+      }
+
+      const scopeTx = await openScopeTx(deps, pariwarIdStr);
+      let committed = false;
+      let entered: Awaited<ReturnType<typeof enterLockIn>>;
+      try {
+        const exists = await memberDomain.memberExists(scopeTx.tx, pariwarId, memberId);
+        if (!exists) {
+          throw new ConflictError('Member not found', 'vyawastha_shulk.member_not_found');
+        }
+        if (feeRequired) {
+          // The order DL3 names: terminal and already-joined answers come first (a member already in lock-in
+          // gets 200 even where the fee is now required); only a member who would JOIN is refused.
+          const state = await memberDomain.getCurrentMemberState(scopeTx.tx, memberId);
+          if (TERMINAL_STATES.has(state)) {
+            throw new ConflictError('Member is in a terminal state', 'vyawastha_shulk.member_terminal');
+          }
+          if (!LOCK_IN_OR_PAST.has(state)) {
+            throw new ConflictError(
+              'Paying the membership fee is required in this Pariwar',
+              'vyawastha_shulk.fee_required',
+            );
+          }
+        }
+        entered = await enterLockIn(scopeTx, {
+          memberId,
+          pariwarId,
+          memberIdStr,
+          now,
+          joiningEvent: { kind: 'submitted' },
+          ...(hooks.afterJoiningStateRead ? { afterStateRead: hooks.afterJoiningStateRead } : {}),
+        });
+        await closeScopeTx(scopeTx, true);
+        committed = true;
+      } catch (err) {
+        if (!committed) await closeScopeTx(scopeTx, false);
+        emitAuthAudit(deps, request, 'member_vyawastha_shulk.failure', {
+          actorId: memberIdStr,
+          pariwarId: pariwarIdStr,
+          context: {
+            reason: err instanceof ConflictError || err instanceof ServiceUnavailableError ? err.code : 'error',
+            kind: 'submit',
+          },
+        });
+        throw err;
+      }
+
+      // AFTER the COMMIT (F5: the confirm's audit fires before its COMMIT — Submit's must not). NO PII.
+      if (entered.emitted && entered.lockInDaysAtJoin !== undefined) {
+        emitAuthAudit(deps, request, 'member_vyawastha_shulk.submitted', {
+          actorId: memberIdStr,
+          pariwarId: pariwarIdStr,
+          context: { lock_in_days_at_join: entered.lockInDaysAtJoin },
+        });
+        emitAuthAudit(deps, request, 'member.lock_in_entered', {
+          actorId: memberIdStr,
+          pariwarId: pariwarIdStr,
+          context: {
+            lock_in_days_at_join: entered.lockInDaysAtJoin,
+            lock_in_policy_version: entered.lockInPolicyVersion,
+          },
+        });
+      }
+      return {
+        lockInEntered: entered.lockInEntered,
+        ...(entered.lockInDaysAtJoin !== undefined ? { lockInDaysAtJoin: entered.lockInDaysAtJoin } : {}),
+        outstanding: entered.outstanding,
+      };
+    },
+
     /** GET /api/v1/member/vyawastha-shulk/status — the UI's paid / lock-in view. */
     async status(request: FastifyRequest): Promise<VyawasthaShulkStatusResponse> {
       const { memberIdStr, pariwarIdStr } = memberCtx(request);
       const memberId = ids.memberId(memberIdStr);
       const pariwarId = ids.pariwarId(pariwarIdStr);
       const now = deps.clock();
+      // Story 3.17 (DL3) — read BEFORE the scope tx (TR14). A thrown read answers the shipped default, the fee
+      // optional — Submit re-checks and answers 409 where the fee is in fact required (I8).
+      let feeRequired: boolean;
+      try {
+        feeRequired = await readJoiningFeeRequired(deps, pariwarIdStr, now);
+      } catch (err) {
+        request.log.warn({ err }, '[vyawastha-shulk] joining_fee_required unreadable at status — answering the default, optional');
+        feeRequired = false;
+      }
       const scopeTx = await openScopeTx(deps, pariwarIdStr);
       let ok = false;
       try {
@@ -380,6 +446,7 @@ export function createVyawasthaShulkHandlers(deps: AppDeps) {
           ...(latest ? { validThrough: latest.validThrough.toISOString() } : {}),
           lockInEntered: LOCK_IN_OR_PAST.has(state),
           outstanding: gate.outstanding,
+          feeOptional: !feeRequired,
         };
         ok = true;
         return result;

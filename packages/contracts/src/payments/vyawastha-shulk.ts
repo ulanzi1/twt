@@ -97,12 +97,40 @@ export const VyawasthaShulkConfirmResponse = z
   .strict();
 export type VyawasthaShulkConfirmResponse = z.output<typeof VyawasthaShulkConfirmResponse>;
 
+// ── submit (Story 3.17 — "Continue without paying" while the fee is optional) ──────────────────────────
+
+/**
+ * `POST /member/vyawastha-shulk/submit` — an EMPTY strict body (the api-client sends `{}` on every
+ * non-GET; a body with any key is 400).
+ */
+export const VyawasthaShulkSubmitRequest = z.object({}).strict();
+export type VyawasthaShulkSubmitRequest = z.output<typeof VyawasthaShulkSubmitRequest>;
+
+/**
+ * The Submit response — the confirm's shape without a receipt (none is stored). Its own type, so the
+ * confirm's stays untouched. `lockInEntered` true ⇒ the member finished joining (or already had);
+ * otherwise `outstanding` names the missing step(s) and the member stays `pending-fee`.
+ */
+export const VyawasthaShulkSubmitResponse = z
+  .object({
+    lockInEntered: z.boolean(),
+    lockInDaysAtJoin: z.number().int().positive().optional(),
+    outstanding: z.array(LockInGateStep),
+  })
+  .strict();
+export type VyawasthaShulkSubmitResponse = z.output<typeof VyawasthaShulkSubmitResponse>;
+
 // ── status ────────────────────────────────────────────────────────────────────────────────────────
 
 /**
  * `GET /member/vyawastha-shulk/status` — the UI's paid/lock-in view. `paid` reflects whether a receipt
  * exists; `validThrough` is the latest receipt's horizon (absent when never paid); `lockInEntered` is
  * true once the member is in `lock-in` (or past it); `outstanding` names any still-incomplete steps.
+ *
+ * Story 3.17 — `feeOptional`: true while the joining fee is optional in the member's Pariwar (the
+ * shipped default — `joining_fee_required` off), so the payment step offers "Continue without paying".
+ * A switch that cannot be read answers `true` (the default; Submit re-checks and answers 409 where the
+ * fee is in fact required).
  */
 export const VyawasthaShulkStatusResponse = z
   .object({
@@ -110,6 +138,7 @@ export const VyawasthaShulkStatusResponse = z
     validThrough: Iso8601Datetime.optional(),
     lockInEntered: z.boolean(),
     outstanding: z.array(LockInGateStep),
+    feeOptional: z.boolean(),
   })
   .strict();
 export type VyawasthaShulkStatusResponse = z.output<typeof VyawasthaShulkStatusResponse>;

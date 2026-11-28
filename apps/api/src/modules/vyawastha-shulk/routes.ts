@@ -2,7 +2,8 @@
 //
 // Three routes under /api/v1/member/vyawastha-shulk (member-session-gated, token-bearer like the 3.5
 // medical / 3.6a terms surfaces): POST /intent builds the UPI Intent URL, POST /confirm self-attests
-// the UTR + runs the lock-in gate, GET /status reads the paid/lock-in view. ALL require a member
+// the UTR + runs the lock-in gate, GET /status reads the paid/lock-in view. Story 3.17 adds POST /submit
+// ("Continue without paying" while the joining fee is optional). ALL require a member
 // session and NOTHING more — these are session-guarded (NOT public; NOT added to the login-wall
 // allowlist, unlike 3.6a's /signup/create).
 
@@ -13,6 +14,8 @@ import {
   VyawasthaShulkRenewalConfirmResponse,
   VyawasthaShulkRenewalStatusResponse,
   VyawasthaShulkStatusResponse,
+  VyawasthaShulkSubmitRequest,
+  VyawasthaShulkSubmitResponse,
 } from '@twt/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
@@ -48,6 +51,21 @@ export function registerVyawasthaShulkRoutes(app: FastifyInstance, deps: AppDeps
       preHandler: [memberSession],
     },
     h.confirm,
+  );
+
+  // Story 3.17 (DL3) — "Continue without paying": joining without a payment while the fee is optional. An
+  // EMPTY strict body (the api-client sends `{}` on every non-GET); a body with any key is 400.
+  r.post(
+    '/api/v1/member/vyawastha-shulk/submit',
+    {
+      schema: {
+        body: VyawasthaShulkSubmitRequest,
+        response: { 200: VyawasthaShulkSubmitResponse },
+        tags: [VYAWASTHA_SHULK_TAG],
+      },
+      preHandler: [memberSession],
+    },
+    h.submit,
   );
 
   r.get(

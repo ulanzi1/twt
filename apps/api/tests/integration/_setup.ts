@@ -305,6 +305,8 @@ export interface TestDepsOverrides {
   waCodeFetch?: RecordingWaCodeFetch;
   /** Story 5.13 (AC4) — the code-confirmed activation's PENDING → ACTIVE writer (default: the domain's `activateOptIn`). */
   waOptInActivate?: AppDeps['waOptInActivate'];
+  /** Story 3.17 — the `joining_fee_required` read (default: absent ⇒ the production `featureFlags.resolveFlagAudited`). */
+  joiningFeeFlagRead?: AppDeps['joiningFeeFlagRead'];
   /** Story 6.37b (DR1) — MSG91's delivery-report webhook tokens (default: disabled — 403 to everything). */
   smsReportWebhook?: SmsReportWebhookAuth;
   clock?: () => Date;
@@ -551,6 +553,7 @@ export function buildTestDeps(overrides: TestDepsOverrides = {}): TestDeps {
     // so a spec that does ⛔ override it sees `codeAvailable: false` — T18) and the activation seam.
     waCodeTransport: waCodeFetch.transport,
     waOptInActivate: overrides.waOptInActivate ?? waOptIn.activateOptIn,
+    ...(overrides.joiningFeeFlagRead ? { joiningFeeFlagRead: overrides.joiningFeeFlagRead } : {}),
     smsReportWebhook: overrides.smsReportWebhook ?? SMS_REPORT_WEBHOOK_DISABLED,
     clock: overrides.clock ?? ((): Date => new Date()),
   };

@@ -70,6 +70,7 @@ import {
   VyawasthaShulkRenewalConfirmResponse,
   VyawasthaShulkRenewalStatusResponse,
   VyawasthaShulkStatusResponse,
+  VyawasthaShulkSubmitResponse,
   WithdrawalStatusResponse,
   DataExportRequestResponse,
   DataExportStatusResponse,
@@ -145,6 +146,7 @@ import {
   type VyawasthaShulkRenewalConfirmResponse as VyawasthaShulkRenewalConfirmResult,
   type VyawasthaShulkRenewalStatusResponse as VyawasthaShulkRenewalStatusResult,
   type VyawasthaShulkStatusResponse as VyawasthaShulkStatusResult,
+  type VyawasthaShulkSubmitResponse as VyawasthaShulkSubmitResult,
   type MemberFullSession as FullSession,
   type MemberOtpRequestResponse as OtpRequestResult,
   type MemberOtpVerifyRequest,
@@ -554,7 +556,18 @@ export function createMemberAuthClient(opts: MemberAuthClientOptions) {
       return call(`${VYAWASTHA_SHULK_BASE}/confirm`, VyawasthaShulkConfirmResponse, input, true);
     },
 
-    /** Read the member's signup-fee paid / lock-in status (auth). */
+    /**
+     * Story 3.17 — "Continue without paying": finish joining WITHOUT a payment while the joining fee is
+     * optional in the member's Pariwar. Emits member.joining_submitted + member.lock_in_entered when the
+     * four other lock-in gate conditions hold (else `outstanding`); stores no receipt. 409
+     * `vyawastha_shulk.fee_required` where the fee is required; 503 `vyawastha_shulk.fee_switch_unavailable`
+     * when the switch cannot be read. The body is `{}` (`call()` sends it on every non-GET) (auth).
+     */
+    vyawasthaShulkSubmit(): Promise<VyawasthaShulkSubmitResult> {
+      return call(`${VYAWASTHA_SHULK_BASE}/submit`, VyawasthaShulkSubmitResponse, undefined, true);
+    },
+
+    /** Read the member's signup-fee paid / lock-in status, and (Story 3.17) whether the fee is optional (auth). */
     vyawasthaShulkStatus(): Promise<VyawasthaShulkStatusResult> {
       return call(`${VYAWASTHA_SHULK_BASE}/status`, VyawasthaShulkStatusResponse, undefined, true, 'GET');
     },

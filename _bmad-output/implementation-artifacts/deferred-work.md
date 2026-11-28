@@ -455,11 +455,17 @@ Seen working (attested by screenshot, UI hierarchy, the TalkBack log and the `me
   §2.2: *"₹[[110]] per year"*, the joining lock-in *"after fee payment"*, membership *"renews annually on payment"*] — row `3-17`'s
   optional fee conflicts with it. The rulebook is framed by the Board under Deed Clause 20(a); amending it is the Board's, after the
   Panel rules on the fee. ⛔ edited. Trigger: the Panel's ruling on the fee note.
+  - 2026-11-28 (row `3-17`): the trigger FIRED with `2026-11-27-522` F5 B — *"The fee may be made optional now; the Board's change
+    follows."* The fee is optional from the start (`-524`); §2.1 (c), §2.2 and §2.3 conflict from go-live — the Panel's accepted cost.
+    The amendment is the Board's; ⛔ edited here. Open, owner: the Board (via BigDev).
 - **Counsel, ⛔ asked** (counsel engaged since 2026-06-21, [[project_dpdpa_counsel_engaged_but_unrecorded]]): (1) a field worker who
   collects a person's documents and answers — a data processor needing a contract (DPDP Act s.8(2))? (2) guaranteeing an uploaded Aadhaar
   copy is masked, and storage consent (Aadhaar (Authentication and Offline Verification) Regulations 2021, reg 16A(3)); (3) erasing an
   abandoned draft (DPDP s.8(7)); (4) whether a fee-free membership changes the Trust's legal footing. Trigger: before rows `3-16`,
   `3-17` (switch ON) or `13-9` go live.
+  - 2026-11-28 (row `3-17`): row `3-17` is BUILT, the fee optional from the start; **go-live does ⛔ wait on question (4)** (BigDev,
+    2026-11-28, "2 B"; `2026-11-28-524` supersedes `-522` Consequence 1 for go-live). Question (4) stays OPEN, recorded UN-ANSWERED at
+    go-live (roster Row 59 (a)). (1)–(3) unchanged.
 - **Who sees the field worker's name** when a person enters their code (row `3-15` shows nothing) or reviews a worker's draft (row
   `13-9` shows who started it) — a disclosure of the worker's name to the person; `13-9`'s Panel note asks. Trigger: row `13-9`'s
   create-story.
@@ -15356,3 +15362,32 @@ homed; owner BigDev. The story's `### Review Findings` block carries them as 3.1
   worked on the device; Metro's own text is that such cycles "can result in uninitialized values". Observed and escalated here, ⛔ planned.
   Owner: BigDev. Trigger: a third hook cleared from `session-context`, or any change that makes one of the three read an imported value at
   module load.
+
+---
+
+## Deferred from: Story 3.17 — the joining and renewal fee optional from the start (`3-17-joining-and-renewal-fee-optional-switch.md`, 2026-11-28)
+
+- **The dev seed's lock-in is 30 days; the Panel ruled 15** [`packages/domain/seed/niyamavali-v1-clauses.sql`, the Story 3.6b block:
+  `"lock_in_days":30,"provisional":true`; `2026-11-28-525` P5 A] — left at 30 by BigDev (`-526` item 3: seven test files assume 30). Every
+  REAL Pariwar's clause is provisioned at 15 days (roster Row 59 (d)). Owner BigDev. **Trigger:** the next change to the lock-in seed.
+- **P4's readings R1–R3 are BUILT but ⛔ ratified** [`2026-11-28-525` "What it does NOT cover"; built per `-526` item 4] — R1 both
+  directions, R2 one Pariwar at a time, R3 the audited flip is the record. Owner BigDev. **Trigger:** the Panel's next note — tell them.
+- **Grace when the fee is made required** [`-515` Q3 A; Story 3.17 DL7] — (i) a free member has ⛔ payment, so the receipt-keyed scan
+  never makes them a candidate: Q3 A's *"the same 3-month grace"* has ⛔ mechanism; (ii) the one-tick compression: grace counts from
+  `valid_through`, so a member (a payer, or a submitter who paid) whose `valid_through + 91` passed while the fee was optional is graced
+  on the first tick after it is made required and lapsed on the next — warned in the switch's own description (`-526` item 2). Owner: a
+  new row or row `3-14`, BigDev's. **Trigger:** before the Super Admin makes the fee required in any Pariwar.
+- **Member words that turn false once row `3-14` lands** [Story 3.17 F13] — `RenewalStatusWidget`'s lapsed line (`days_until_lapse`
+  is computed regardless of state while DL7 keeps members `active`), `withdrawal.ack_body` / `withdrawal.confirm_body` (the ₹110 not
+  refunded / forfeited — false for a member who never paid), and the presenter's `everPaid` "never onboarded" for a submitter who
+  reached `active`. Unreachable today (⛔ `active`). Owner BigDev. **Trigger:** row `3-14`.
+- **Where the fee is required, a `pending-fee` member who leaves the wizard cannot get back** [Story 3.17 F7] — pre-existing for
+  payers; the "Finish joining" card shows only while the fee is optional, because fixing it where required would change today (I1).
+  Owner BigDev. **Trigger:** the first Pariwar made fee-required, or a member report.
+- **The claim side does not check the lock-in clock — for anyone** [Story 3.17 F16; observed, ⛔ built] — the claim door admits
+  `lock-in`, so the Panel's *"once the 15 days have passed"* has ⛔ enforcement, for payers and submitters alike. Told to the Panel in
+  the note (item 4); owed to it as its own question (`-525` "does NOT cover"). Owner BigDev. **Trigger:** the next Panel note.
+- **The guard's drop-one-line mutation was ⛔ run against a live database** [Story 3.17 Task 4] — the catalog pin reads the live
+  function and names every column (green); the RED run of a mutant guard was refused by the session's permission classifier (DDL on the
+  test container). Owner BigDev. **Trigger:** a session with the DDL permitted on a throwaway container.
+

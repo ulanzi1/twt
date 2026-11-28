@@ -1260,6 +1260,11 @@ cache invalidation hooks; it is not the source of truth.
 | `lapsed_unpaid` | `active_in_grace` | Grace period elapsed (per FR-1A) | Renewal payment → `active` (no re-lock-in) | FR-1A |
 | `withdrawn` | `active` (or sub-states) | Member-initiated withdrawal | Re-signup allowed after lock period → `pending-fee` | FR-6 |
 
+> **2026-11-28 (Story 3.17, author-commit `2026-11-28-524`):** `pending-fee` ALSO exits on `member.joining_submitted` → `lock-in`
+> while the joining fee is optional in the member's Pariwar (the default — `joining_fee_required` off): the member pressed Submit,
+> paid or not; the same lock-in. The `pending-fee` row's "Payment confirmed" exit stands where the fee is required. A claim's
+> membership check reads WHICH event took the member out of `pending-fee` (the recorded fact) — ⛔ the switch.
+
 **Policy consumers** — these systems read member-state to apply business policy
 defined elsewhere (PRD, FRs). The states above name structural lifecycle
 positions; the eligibility rules and cadences attached to each state live in

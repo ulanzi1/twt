@@ -21633,6 +21633,11 @@ development_status:
   # does not wait on counsel; the Panel note rewritten, NOT sent. ⛔ code.
   # ⭐ 2026-11-28i — Panel RULED (`-525`): the Super Admin makes the fee required again (enforced in code); 15 days; the switch attested.
   # Story v1.4; build next. ⛔ code.
+  # ⭐ 2026-11-28 — BUILT (`bmad-dev-story 3.17`, on `story/3-17-…`): the "default fee required" and "ON: payment skippable" above are
+  # SUPERSEDED (`-524`): the switch is `joining_fee_required`, the fee optional by default, ON = required (the Super Admin's act, enforced
+  # in code — `-526`). `-522` F4 A widens "a submitted non-payer" to EVERY member who joined by Submit (a payer's Confirm is their Submit
+  # while optional). "(15 days)" → the length is the Pariwar's lock-in clause (`-525` P5 A: real Pariwars at 15; the dev seed at 30).
+  # Go-live: roster Row 59 (`fee-optional-go-live`).
   3-17-joining-and-renewal-fee-optional-switch: in-progress
   epic-3-retrospective: done
 

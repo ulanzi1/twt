@@ -2238,6 +2238,11 @@ changes how an identity counts as verified — and so who passes Story 6.39's id
 
 ### Story 3.17: The Joining and Renewal Fee Can Be Made Optional — a Switch That Stays Off Until the Panel Rules `[PRIMITIVE]`
 
+> **2026-11-28 — BUILT (row `3-17`):** the heading's "a Switch That Stays Off Until the Panel Rules" is history. The Panel ruled
+> (`2026-11-27-515` Q1 B, `-522` F5 B, `2026-11-28-525`); the fee is **optional from the start** in every Pariwar (`2026-11-28-524`),
+> and the switch `joining_fee_required` — named for the non-default; ON = the fee required in that Pariwar — is the Super Admin's
+> (`-525` P4, enforced in code by `-526`). The text below is kept as written.
+
 > ⚠ **Added 2026-11-21** (sprint change proposal [`2026-11-21-registration`](sprint-change-proposal-2026-11-21-registration.md); author-commit [`2026-11-21-482`](../../.decision-log.md#decision-2026-11-21-482)). ⭐ BigDev's PROPOSAL, put to the Panel: the fee would replace [`-424`](../../.decision-log.md#decision-2026-10-31-424)
 > Q1 (b), [`-430`](../../.decision-log.md#decision-2026-10-31-430) Q1 and [`-473`](../../.decision-log.md#decision-2026-11-21-473) Q1, which
 > STAND until it rules. The switch ships OFF (today's behaviour exactly) and is turned on only after a ruling that allows it. The
@@ -8517,6 +8522,9 @@ one-time code on their own phone, sees who started it, reviews and can edit ever
 declaration THEMSELVES (⛔ pre-ticked — DPDP Act s.6(1)), WhatsApp optional and unticked, pays (or, if Story 3.17's switch is on, continues
 without paying), and presses Submit — only Submit makes them a member. After submission the worker sees only the qualification status
 (FR-53). An unsubmitted draft and its documents are deleted after a fixed period (the Panel's; proposed 30 days).
+
+> **2026-11-28 (row `3-17`):** read *"if Story 3.17's switch is on"* as **"while the joining fee is optional"** — the built switch is
+> `joining_fee_required`, whose OFF (the default) is the fee optional: its meaning is the inverse of this text's.
 
 
 ---

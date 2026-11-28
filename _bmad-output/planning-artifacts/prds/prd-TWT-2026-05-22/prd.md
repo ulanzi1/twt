@@ -224,6 +224,8 @@ A Bihar government teacher can register, complete KYC, pay ₹110, and become a 
 
 > ⏳ **2026-11-21 — PROPOSED, ⛔ ruled:** BigDev proposes the joining AND renewal fee be OPTIONAL until the Trustee Panel makes it mandatory, the 15-day joining lock-in starting at final submission (Story 3.17 — a switch that ships OFF). Until the Panel rules, the fee stays mandatory exactly as written here and in FR-1A. [2026-11-21 — sprint change proposal `2026-11-21-registration`; author-commit `2026-11-21-482`.]
 
+> ✅ **2026-11-28 — RULED and BUILT (Story 3.17):** the Panel ruled the fee optional ([`2026-11-27-515`](../../../../.decision-log.md#decision-2026-11-27-515) Q1 B; [`2026-11-27-522`](../../../../.decision-log.md#decision-2026-11-27-522) F5 B). It ships **optional from the start in every Pariwar** (author-commit `2026-11-28-524`); the switch `joining_fee_required` makes it required again in a Pariwar, the Super Admin's act (`2026-11-28-525` P4; `2026-11-28-526`). While it is optional a member joins by pressing Submit ("Continue without paying") or by paying — the same lock-in (`member.joining_submitted` → `lock-in`). ⚠ The joining wait is **15 days** (`-525` P5 A): the "(v1: 30 days)" below yields — every real Pariwar's lock-in clause is provisioned at 15 days; the dev seed stays at 30 (deferred-work). Where the fee is required, this FR stands as written.
+
 **v1 posture on the ₹110:** The Vyawastha Shulk is a **mandatory entry fee that buys the member no direct return in v1** — it funds trust operations (app, ground inspection, expansion). The Vyawastha Shulk-paid state is, however, the **future eligibility anchor** for **Durghatana Sahayata (Accident Assistance)** and other future trust-paid benefits — see §4.15 (Future Benefit Hooks). Forward-compat hooks for those benefits live in §4.15; FR-1 itself owns only the fee, not the future products it enables.
 
 **Consequences (testable):**
@@ -255,6 +257,8 @@ Members renew the ₹110 Vyawastha Shulk annually after year 1. **First-time sig
 - Validity service (FR-12A) exposes `vyawastha_shulk_status: { paid_through, days_until_lapse, in_renewal_grace, grace_remaining_days }` in its payload.
 - If a member dies during `active_in_grace`, the claim is **eligible** (the grace exists precisely so a one-month admin gap doesn't penalize a long-tenure member's family).
 - If a member dies during `lapsed_unpaid`, the claim is **not eligible** (R10 — no support outside rules).
+
+> ✅ **2026-11-28 (Story 3.17):** while the fee is optional (the default — `joining_fee_required` off) ⛔ renewal grace, ⛔ grace expiry and ⛔ reminder is produced (`2026-11-28-524` item 6) — nobody loses their membership for not renewing (`2026-11-27-515` Q1 B). Where the fee is required this FR stands. ⚠ ⛔ Built: the grace for free members when the fee is made required (`-515` Q3 A), and a grace counted from that moment (deferred-work).
 
 **Notes:** `[NOTE FOR PM]` Grace+reminders must balance: too lenient erodes the renewal-rate signal (SM-3); too strict catches Reena-class members on an admin lapse. 3-month grace resolved from OQ-6.
 
@@ -337,6 +341,8 @@ Every Niyamavali clause has a `pariwar_id`, version, effective date, and a struc
 #### FR-8: Lock-in policy — trustee-adjustable, member-count-driven ramp (TWT divergence from TSCT)
 
 v1 launches at **30-day** general-death lock-in. Lock-in duration is a **trustee-adjustable rule-registry parameter** — not a fixed calendar schedule. Expected progression: lengthen as the active base grows (shorter lock-in is only safe at small scale; as scale grows, fraud-attempt incentive grows, lock-in must tighten).
+
+> ✅ **2026-11-28 — the Panel ruled the joining wait 15 days** (`2026-11-28-525` P5 A): every real Pariwar's `niy.lock-in.policy` is provisioned at 15 days; the dev seed keeps 30 (`2026-11-28-526` item 3; deferred-work). The length stays the Pariwar's clause (trustee-adjustable) — Story 3.17 builds ⛔ length.
 
 Illustrative ramp: 1mo → 3mo → 6mo → 12mo. Graduation trigger is **member-count milestone + trustee judgment**, not a fixed year. Members notified well in advance (FR-23). Members who joined under a shorter lock-in are **not retroactively re-locked** — original clock applies.
 

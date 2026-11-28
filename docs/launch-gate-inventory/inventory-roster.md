@@ -1358,3 +1358,41 @@ observes these.
     (Trustee-ratified, DR + KB): the fee may be optional. While row `3-17`'s switch is OFF this row stands as written; once it is ON in a
     Pariwar, a member there is judged by the day of Submit (Q2 A), and this row matters only for a member judged by a fee date (`-515`
     R4, ⛔ ratified). ⛔ Leg changes.
+  - **2026-11-28 — note (4) and the line above, CORRECTED by row `3-17`'s build** (`2026-11-28-524`): the built switch is
+    `joining_fee_required`, so its OFF (the default) is the fee OPTIONAL — the line above's "while the switch is OFF this row stands"
+    now reads inverted. As built: a member who joined by Submit (`fee_date_source = 'submitted'`) never reaches this row's surfaces (the
+    finance officer's list drops such a check; the bank-date writer refuses it `no_fee_receipt`); a member who joined by PAYMENT where
+    the fee was required is judged by the fee date for good (`-525` P1 A), so this row matters for them. ⛔ Leg changes.
+
+### Row 59 — `fee-optional-go-live`
+
+- **gate_name:** Row `3-17` go-live with the joining fee OPTIONAL from the start — and the recipe by which the Super Admin makes the fee
+  required again in a Pariwar.
+- **architecture_source_line:** N/A — **decision-authored**: [Decision 2026-11-28-524](../../.decision-log.md#decision-2026-11-28-524)
+  (the author-commit — Story 3.17 DL1–DL13), on [Decision 2026-11-27-515](../../.decision-log.md#decision-2026-11-27-515) Q1 B and
+  [Decision 2026-11-27-522](../../.decision-log.md#decision-2026-11-27-522) F5 B; ruled by
+  [Decision 2026-11-28-525](../../.decision-log.md#decision-2026-11-28-525); enforced per
+  [Decision 2026-11-28-526](../../.decision-log.md#decision-2026-11-28-526).
+- **owner:** BigDev (gate); the Super Admin — the recipe.
+- **support:** counsel — (a); the session's device pass, or BigDev — (c); BigDev at provisioning — (d).
+- **closure_criteria:** each recorded as a Decision or a dated line here: **(a)** ⛔ a condition (BigDev, "2 B") — counsel's
+  fee-free-footing answer (deferred-work's counsel item, question 4): its status is RECORDED at go-live, answered or ⛔;
+  **(b)** ✅ MET by `-525` P4 — who makes the fee required again: the Super Admin; **(c)** ⏳ OPEN — the Android device pass of Story
+  3.17's AC 12 (the payment step's two paths, both home cards, the out-of-wizard payment screen, TalkBack on the new buttons, the fee
+  required showing today's screen) — run, or recorded un-attested in BigDev's words, ⛔ backfilled; **(d)** ⏳ OPEN — every REAL
+  Pariwar's `niy.lock-in.policy` is provisioned at **15 days** (`-525` P5 A; the dev seed stays at 30); **(e)** ✅ MET by `-525` P1 A,
+  P2 A, P3 A — each the built reading; **(f)** ✅ MET by `-525` P6 A — the capability-bar admission attested.
+- **target_date:** before the first member joins in production (relative-to-fact).
+- **current_status:** `open` <2026-11-28 — (b), (e), (f) MET; row `3-17` built on its story branch, ⛔ on `main`; (a), (c), (d) open>
+- **closure_evidence_link:** (b), (e), (f) — Decision `2026-11-28-525`. (c) — Story 3.17's Debug Log. (a), (d) — none yet.
+- **missed_target_escalation_log:** (empty)
+- **cross_story_discharge_path:** (a) BigDev records counsel's status; (c) the device pass after the build; (d) BigDev at provisioning.
+- **notes:** **The recipe — making the fee REQUIRED in a Pariwar (the Super Admin's act, `-525` P4):** on the admin flags page, in THAT
+  Pariwar, flip `joining_fee_required` up its ladder `off → canary → rollout → full` (a staged state needs a cohort clause and serves
+  only that cohort; `full` serves every member of the Pariwar), each step with its mandatory written reason — the audited flip IS the
+  record (`-525` R3, built per `-526` item 4; ⛔ a decision entry). Making it OPTIONAL again: flip it to `rolled_back` (then `off`).
+  ⛔ A GLOBAL version in any state but `off` / `rolled_back` — a governance violation (`-524` item 1 rule (c)). A Pariwar Admin's flip
+  of this key is refused 403 `feature_flag.super_admin_only`. ⚠ Before the first such flip, read the switch's own description: the
+  grace cost (deferred-work, "Grace when the fee is made required"). "3-17 `done`" ≠ "members join free in production"; merge ≠ go-live.
+- **dated lines (appended later — the criteria above are never edited, [[feedback_supersede_never_reinterpret]]):**
+

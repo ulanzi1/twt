@@ -714,7 +714,7 @@ for the new buttons; TTS-off capture) — or recorded un-attested in BigDev's wo
 - [x] **Task 8 — Staff words (DL11)**: the six items — helpline, identity-check label, console (submitted variant + intro), deny-reason
       label and every line quoting it, the gate lines (admin ×3 + API), the deny-guard line (admin + API + domain detail); their tests
       (AC 13 (iv)).
-- [ ] **Task 9 — Records (DL12)**: PRD, architecture, epics dated lines; deferred-work items and dispositions; the roster row; sprint-status
+- [x] **Task 9 — Records (DL12)**: PRD, architecture, epics dated lines; deferred-work items and dispositions; the roster row; sprint-status
       row comment + one ledger entry at completion.
 - [ ] **Task 10 — Verification (AC 12, 15)**: `ci:local` on a fresh container; OpenAPI determinism; the device pass; File List and
       Completion Notes; flip the row to `review`.

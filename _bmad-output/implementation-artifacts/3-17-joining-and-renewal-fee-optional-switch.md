@@ -20,11 +20,15 @@ MECHANISM is the author's by the registration note's §0 split (ours: the switch
 records a member who joined without paying — ⛔ objected, ⛔ ratified), restated by the recorder in `-515`'s "What this ratifies that
 was the author's" paragraph — ⛔ the Panel's own words. Inside that split: the event, the table change, the screens' words and the order
 of the build. OUTSIDE it, the author's calls this story makes and records by name in the author-commit: the Home cards' words (DL6), no
-renewal reminders while ON (DL7 — the Panel was never told), the staff words (DL11). Six items are put to BigDev at Task 0.2 with a §0
-reading each: O1 (the capability-bar attestation) and O4 (who turns the switch on AND off) COULD be the Panel's; O2 (15 vs 30 days),
-O3 (F4 A's "everyone" — the build NARROWS ratified R4), O5 (a Submit-joiner's claim after the switch is off) and O6 (the family's words
+renewal reminders while the fee is optional (DL7 — the Panel was never told), the staff words (DL11). Six items are put to BigDev at Task 0.2 with a §0
+reading each: O1 (the capability-bar attestation) and O4 (who makes the fee required again, and where) COULD be the Panel's; O2 (15 vs 30 days),
+O3 (F4 A's "everyone" — the build NARROWS ratified R4), O5 (a Submit-joiner's claim once the fee is required again) and O6 (the family's words
 in a Submit-day refusal) ARE the Panel's on the recommended reading. None blocks the build: each is built on the reading stated; one
-note from the template (Task 0.5) carries the Panel's items, and switch ON waits on its ruling (a roster leg, DL12).
+note from the template (Task 0.5) carries the Panel's items, and go-live waits on its ruling (a roster leg, DL12).
+
+SHIPPED STATE (BigDev, 2026-11-28 — Debug Log): the fee is OPTIONAL FROM THE START in every Pariwar. Because every flag must default
+to `off` (F1), the switch is named for the NON-default: `joining_fee_required` — off (no version row) = optional; on in a Pariwar = the
+fee required there, today's behaviour. Turning it on is the Panel's "decide otherwise" (DL1 (a)).
 
 GLYPH REGISTER: in Notes, `⛔` negates the word it precedes; `⭐` emphasis; `⚠` a hazard. ⭐ The Acceptance Criteria and Tasks use PLAIN
 words ("not", "never", "stop") — no glyph there carries a negation ([[feedback_story_validate_footguns]] #67 (a)).
@@ -40,14 +44,15 @@ PRIVATE TEXT: the Niyamavali lives in the git-ignored `docs/legal/` copy. This t
 in its own words — ⛔ paste ([[project_legal_corpus_private_repo_split]], footgun #67 (h)).
 -->
 
-# Story 3.17: The Joining and Renewal Fee Can Be Made Optional — a Per-Pariwar Switch, Built Off
+# Story 3.17: The Joining and Renewal Fee Is Optional From the Start — With a Per-Pariwar Switch to Require It Again
 
 Status: ready-for-dev
 
 > ⭐ **The Panel no longer gates the build** (`-515` Consequence 1). The epics heading's "Stays Off Until the Panel Rules" is history: the
-> Panel RULED on 2026-11-27 (`-515` Q1 B, Q2 A, Q3 A; `-522` F4 A, F5 B). The switch still **ships OFF**. Turning it ON in a Pariwar is a
-> separate act that waits on this build and on counsel's fee-free footing question (`-522` Consequence 1; deferred-work's counsel item
-> (4)) — the Board's rulebook change may FOLLOW (F5 B).
+> Panel RULED on 2026-11-27 (`-515` Q1 B, Q2 A, Q3 A; `-522` F4 A, F5 B). ⭐ The fee **ships OPTIONAL** in every Pariwar (BigDev,
+> 2026-11-28): the switch `joining_fee_required` ships off, and turning it on in a Pariwar — the fee required there again — is the
+> Panel's act. Go-live does ⛔ wait on counsel's fee-free footing question (BigDev: "2 B" — `-522` Consequence 1 superseded for this,
+> counsel recorded as un-answered); the Board's rulebook change may FOLLOW (F5 B). ⛔ Member exists — the code is not in production.
 
 ## Story
 
@@ -62,28 +67,29 @@ so that cost does not keep me — or my family's help — out.
 | `2026-11-27-515` Q1 B | Trustee-ratified | *"Both optional until you decide otherwise."* — *"A person who presses Submit without paying is a member after the same 15-day wait from that day; paying stays possible at any time; nobody loses their membership for not renewing."* |
 | `2026-11-27-515` Q2 A | Trustee-ratified | *"The day they pressed Submit, judged like the fee date"* — *"⛔ drive if they submitted on or after the day of death (your 21 November rule for the fee, applied to submission)"*; accepted cost: a member who submitted in the morning and died that evening gets no drive. |
 | `2026-11-27-515` Q3 A | Trustee-ratified | If the fee is later made required, a free member gets *"the same 3-month grace a renewing member gets"*; *"if they do not, their membership lapses as a renewal would"*. ⚠ Unreachable today (Consequence 2) — see F12 / DL7. |
-| `2026-11-27-515` Supersedes | Trustee-ratified | `-424` Q1 (b), `-430` Q1, `-473` Q1 are superseded *"for any time the fee is optional (the switch ON in a Pariwar), and only then"*; while OFF they stand unedited; *"⛔ backfill — a claim decided under them stays decided."* |
+| `2026-11-27-515` Supersedes | Trustee-ratified | `-424` Q1 (b), `-430` Q1, `-473` Q1 are superseded *"for any time the fee is optional (the switch ON in a Pariwar), and only then"* — ⚠ the ratified "switch ON" means the fee optional, which is now `joining_fee_required` OFF, the default (TR15); while the fee is required they stand unedited; *"⛔ backfill — a claim decided under them stays decided."* |
 | `2026-11-27-515` (mechanism) | the recorder's line in a Trustee-ratified entry ("What this ratifies that was the author's") | *"The switch's mechanism (per Pariwar, default "fee required") stays the author's."* Its basis is the registration note's §0 split (⛔ objected, ⛔ ratified). "Per Pariwar" was never put to the Panel — Q1 B is in Trust-wide words (O4). |
 | `2026-11-27-515` Q1 B, what changes for a person | Trustee-ratified (as put) | *"Their family is helped like any other once the 15 days have passed."* — see F16 (the claim side does not check the lock-in) and O2 (the clause's length). |
 | `2026-11-27-515` told lines 1–4 | ⛔ ratified (⛔ objected) | (1) *"the switch is built and stays off until the Panel rules"* — untrue when sent (the row was `backlog`); the author-commit carries a dated correction line; (2) a member can always pay voluntarily; (3) someone who never pressed Submit is still not a member — the door refuses them as today; (4) the rulebook needs the Board's amendment. Information, not a ruling ([[feedback_told_line_must_not_carry_panel_choice]]). |
 | `2026-11-27-515` R4, ratified by `-522` | Trustee-ratified (`-522`: *"`-515`'s readings R1, R2 and R4 … are now the Panel's"*) | **"under an optional fee the Submit date governs EVERY member's claim, paid or not"**; its second sentence names the open case, *"whether a member who paid voluntarily but late is judged by Submit or by the fee date"*. The heading's scope is "EVERY member" — O3. |
 | `2026-11-27-522` F4 A | Trustee-ratified | *"While the fee is optional, everyone is judged by the day of Submit"* — *"paying, or paying late, never changes it"*; cost: *"A payment made after the death is kept as a gift, not a reason to help."* It rules `-515` R4. Bounded by *"While the fee is optional"* (O5). |
 | `2026-11-27-522` F5 B | Trustee-ratified | *"The fee may be made optional now;"* *"the Board's change follows."* |
-| `2026-11-27-522` Consequence 1 | author's | Switch ON waits on *"the switch being built (with F4 A in its rule) and on counsel's fee-free footing question."* |
+| `2026-11-27-522` Consequence 1 | author's | Switch ON waits on *"the switch being built (with F4 A in its rule) and on counsel's fee-free footing question."* ⚠ SUPERSEDED for go-live by the author-commit (BigDev 2026-11-28, "2 B"): the fee is optional from the start and go-live does not wait on counsel; counsel's question stays open and is recorded un-answered. |
 | `2026-11-21-473` Q3 B | Trustee-ratified | A family refused because the fee came after the death is told *"the person was not a member of the Trust when they died"* — the one general reason. Where else it is shown is ⛔ ruled, and `-474` builds *"EACH LINE SHOWN ONLY IN THE CASE THE PANEL RULED"* — so a Submit-day refusal is a new case (O6). |
-| `2026-11-21-482` item 5 | author-commit | Built meanwhile: a per-Pariwar switch whose default is "fee required" — exactly today's behaviour. |
+| `2026-11-21-482` item 5 | author-commit | Built meanwhile: a per-Pariwar switch whose default is "fee required" — exactly today's behaviour. ⚠ The DEFAULT is SUPERSEDED by name in the author-commit (BigDev 2026-11-28): the default is the fee optional. |
 | `2026-11-27-510` Consequence 3 | author-commit | This row and 6.39a touch the same table and guard; *"whichever lands second rebuilds the guard from the other's function body"* — 6.39a landed, so **3.17 starts from `0219`'s body**. |
 | `2026-11-21-472` DL12, `-474` item 3, `-476`, `-510`, `-512`, `-513` | author-commits | The membership-check staff words, each approved word for word: the console's lines and notes, the three gate maps and the API's `MEMBERSHIP_CHECK_REQUIRED_MESSAGES`, the deny-reason label and the deny-guard line. DL11 amends the ones that become false, each by name, in the author-commit. |
 | `2026-08-01-069`, `2026-08-07-089`, `2026-08-10-097` Q6 | author-commit; Trustee-ratified ×2 | Capability-bar precedents: `-069` admitted four flags as author-committed, its status line *"Solo-builder-author-committed; ≥2-trustee ratification pending (recorded un-attested, carried as risk — no backfill)"* until `-070` ratified it (O1); `-089` made enabling ONE flag (Story 10.23's imposition flag) the Trustee Panel's alone, *"acting through a formal `.decision-log.md` entry"*; `-097` Q6 makes a flip *"a single auditable act"* gated on a named condition (O4). |
-| Niyamavali §2.1 (c), §2.2, §2.3 | rulebook, ⛔ ratified ([[feedback_niyamavali_rulebook_not_spec]]) | §2.1 (c) makes paying the fee a condition of membership; §2.2 makes first-time signup pay-upfront and counts the joining lock-in from fee payment; §2.3 renews on payment with a grace after the due date. All three CONFLICT with the switch ON — accepted by `-522` F5 B (the Board follows). ⚠ `-515` and both notes cite "§2.2" for renewal; renewal is §2.3 (a citation slip, observed only; `-482` cites §2.1 (c) and §2.2 correctly, for the fee as a condition). |
-| `deferred-work.md` | records | Three items trigger on this row: the bank-date writer's error-vocabulary drift ("Trigger: row `3-17` (it changes `fee_receipt_id`)") and "`no_fee_receipt` does ⛔ reload the list" — DL10; the item on the Niyamavali making the fee a condition of membership (trigger: the Panel's ruling — fired by `-522` F5 B; a dated line, DL12). The counsel item (4) gates switch ON (DL12). |
+| Niyamavali §2.1 (c), §2.2, §2.3 | rulebook, ⛔ ratified ([[feedback_niyamavali_rulebook_not_spec]]) | §2.1 (c) makes paying the fee a condition of membership; §2.2 makes first-time signup pay-upfront and counts the joining lock-in from fee payment; §2.3 renews on payment with a grace after the due date. All three CONFLICT with the fee optional (the shipped default) — accepted by `-522` F5 B (the Board follows). ⚠ `-515` and both notes cite "§2.2" for renewal; renewal is §2.3 (a citation slip, observed only; `-482` cites §2.1 (c) and §2.2 correctly, for the fee as a condition). |
+| `deferred-work.md` | records | Three items trigger on this row: the bank-date writer's error-vocabulary drift ("Trigger: row `3-17` (it changes `fee_receipt_id`)") and "`no_fee_receipt` does ⛔ reload the list" — DL10; the item on the Niyamavali making the fee a condition of membership (trigger: the Panel's ruling — fired by `-522` F5 B; a dated line, DL12). The counsel item (4) is no longer a go-live condition (BigDev "2 B"); it gets a dated line (DL12). |
 
 ## 📜 Policy meaning (AI-10-1)
 
 This story **INTRODUCES and CHANGES** predicates that gate a member's access to a benefit: (i) membership itself — `pending-fee → lock-in`
 without a payment, which makes the person pass the claim door, `is_valid` / `is_assignable` and every reader keyed on `lock-in`; (ii) the
 fee half of Story 6.39's membership check — for a member who joined while the fee was optional, the date compared with the death becomes
-the day they pressed Submit; (iii) renewal — no grace, so no lapse, while the switch is on.
+the day they pressed Submit; (iii) renewal — no grace, so no lapse, while the fee is optional. The fee is optional by default (the
+switch `joining_fee_required` off).
 
 **In the member's words:** *"While the ₹110 fee is optional in your Pariwar, pressing Submit makes you a member even if you never pay.
 While the fee is optional, your family can be helped unless you died on or before the day you pressed Submit; your lock-in works as it
@@ -94,21 +100,22 @@ membership for not renewing."*
 - *"once your lock-in has passed"* / *"once the 15 days have passed"* — the claim side does not check the lock-in clock for anyone (F16),
   so the promise would have nothing built behind it; and the length is the Pariwar's clause, which the dev seed carries at 30 days (O2).
 - `-515` Q3 A's *"you will be told and have three months to pay"* — no producer exists to make it true (F12, DL7).
-- How a Submit-joiner's claim is judged after the switch is turned off — ⛔ ruled (O5; built as "by Submit", PROPOSED).
+- How a Submit-joiner's claim is judged once the fee is made required again — ⛔ ruled (O5; built as "by Submit", PROPOSED).
 - What the family is told after a Submit-day refusal — O6 (built as `-473` Q3 B's general reason, PROPOSED).
 
 Task 0.3 amends this sentence to BigDev's answers and to the Panel's ruling on the Task 0.5 note.
 
 **Checked against the Niyamavali:** CONFLICT — §2.1 (c) (fee a condition of membership), §2.2 (pay-upfront; lock-in counted from fee
-payment) and §2.3 (renewal on payment, then grace) all contradict the switch ON. The conflict is the Panel's accepted cost (`-522` F5 B:
-*"For a time the Trust runs against its own written rulebook"*). With the switch OFF nothing changes and nothing conflicts.
+payment) and §2.3 (renewal on payment, then grace) all contradict the fee optional — the shipped default, so the conflict holds from
+go-live. It is the Panel's accepted cost (`-522` F5 B: *"For a time the Trust runs against its own written rulebook"*). In a Pariwar
+where the fee is made required, nothing changes from today and nothing conflicts.
 
 ## ⭐ THE INVARIANTS
 
-- **I1 — OFF is today, exactly.** With the switch OFF (or never set) in a Pariwar, every event, job tick, stored row and screen a member
-  settles on is what `891f5529` produces — except the additions named here: the payment step's and the lock-in widget's `/status` read
+- **I1 — Fee required is today, exactly.** In a Pariwar where `joining_fee_required` is on (a Pariwar-scoped version at `full`), every
+  event, job tick, stored row and screen a member settles on is what `891f5529` produces — except the additions named here: the payment step's and the lock-in widget's `/status` read
   (DL5, DL6 (c)), `/status`'s `feeOptional` field (DL3), the confirm's advisory lock (DL3), and DL11's staff words. The only test edits
-  allowed are the kinds named in AC 13.
+  allowed are the kinds named in AC 13. The DEFAULT (no version row, or `off` / `rolled_back`) is the fee optional.
 - **I2 — Claim, validity, pool and contribution code never read the switch.** `governance_boundary.yaml` bars flag reads under
   `packages/domain/src/claim`, `packages/validity-service/src`, `packages/domain/src/pool`, `packages/domain/src/contribution` (*"A flag
   must never condition claim lifecycle or disbursement routing"*). They follow a RECORDED FACT: which event took the member out of
@@ -128,8 +135,9 @@ payment) and §2.3 (renewal on payment, then grace) all contradict the switch ON
   lock-in clock treats a submitter exactly as a payer.
 - **I6 — Paying stays possible at any time,** and a payment after Submit changes no claim outcome (F4 A).
 - **I7 — No backfill.** Checks already stored stay as stored (the table is append-only); members who joined by payment are never re-judged.
-- **I8 — Fail toward today, except where today would take membership away.** An unevaluable or errored switch read at signup counts as
-  OFF (fee required) or refuses retryably (DL3); at renewal it SKIPS the grace step for that Pariwar this tick (DL7) — a grace delayed
+- **I8 — An errored switch read never guesses against the member.** At Submit it refuses retryably (503, DL3); at a payer's Confirm it
+  counts as fee REQUIRED — today's event, judged by the fee date, never less generous (DL2); at `/status` it counts as the shipped
+  default, optional — the server re-checks at Submit (DL3); at renewal it SKIPS the grace step for that Pariwar this tick (DL7) — a grace delayed
   by a day harms no one; a wrong grace could cost a membership the Panel said nobody loses. A switch read never runs bare inside a scope
   transaction (TR14): a SQL error there aborts the whole transaction.
 - **I9 — The day of Submit** is the IST calendar day (`istDateOf`) of the joining event's `occurred_at`; the same day as the death counts
@@ -250,12 +258,12 @@ payment) and §2.3 (renewal on payment, then grace) all contradict the switch ON
   correct for "a member", which is what Q1 B makes them. The tenure anchor is `signup_initiated`, untouched.
   ⚠ Words that become FALSE only once row `3-14` makes `active` reachable (a deferred item, DL12): `RenewalStatusWidget` shows *"Your
   membership has lapsed. Renew to restore your cover."* when `!in_renewal_grace && days_until_lapse === 0`, and `daysUntilGraceEnds` is
-  computed regardless of state (`renewal-read.ts`) while DL7 keeps the member `active` — payers too, while ON; `withdrawal.ack_body`
+  computed regardless of state (`renewal-read.ts`) while DL7 keeps the member `active` — payers too, while the fee is optional; `withdrawal.ack_body`
   (*"Your ₹110 Vyawastha Shulk will not be refunded"*) and `withdrawal.confirm_body` (*"the ₹110 is forfeited"*) are false for a
   non-payer (`WITHDRAWABLE_STATES` = active / grace / lapsed); the presenter's `everPaid = paidThrough !== null` would label a submitter
   who reached `active` and then became invalid "never onboarded" (`'pending-onboarding'`).
 - **F14 — Field-worker pay is not built** (rows `13-4`, `13-5` backlog); `-515` Q4 / `-522` F1–F3 belong there, not here. 3.17 must only
-  make "the day of Submit" READABLE for them: the `member.joining_submitted` event's `occurred_at` (or, for a payer under OFF, the joining
+  make "the day of Submit" READABLE for them: the `member.joining_submitted` event's `occurred_at` (or, for a payer where the fee is required, the joining
   `vyawastha_shulk_paid` event's) — DL2.
 - **F15 — Gates and counts this story trips.** `governance-boundary` (count 6 → 7); the two event-count pins (25 → 26);
   `packages/events/tests/module-registry-coverage.test.ts`; `member-state-invariant`; the contracts lockstep test; the two policy-regression
@@ -276,47 +284,55 @@ payment) and §2.3 (renewal on payment, then grace) all contradict the switch ON
 
 ## Build decisions — PROPOSED (BigDev answers at Task 0.2; each states the recommendation first)
 
-**DL1 — The switch.** Key `joining_fee_optional` (no frozen marker; `member_flow`). `FLAG_DEFAULTS` entry: `state: 'off'`,
-`fallbackDefault: false` (= fee required), owner BigDev (Solo Builder), `deadBy` the date BigDev names (recommended 2027-12-31 — the
-Panel said "until you decide otherwise"; a dead-by date only forces a review). `allow` entry rationale (≤ the gate's limits) states: what
-it toggles (the joining Submit without payment, the payer's joining event type, renewal grace and reminders), why admitting is safe
-(default off; every degraded path lands on today), and **three enablement rules in the rationale**, as the restoration flag does (`-089`):
-(a) it is turned ON in a Pariwar only by the Trustee Panel, through a formal `.decision-log.md` entry that also records counsel's answer
-to the fee-free footing question (`-522` C1) and the Task 0.5 note's ruling; (b) it is turned OFF only by the Trustee Panel (Q1 B:
-*"until you decide otherwise"*), and the Panel is told, when it decides, the cost of turning it off before a grace mechanism measured from
-the switch-off exists — today none exists for anyone (F12, DL7: grace counts from `valid_through`, so after a long ON period a PAYER would be
-graced and lapsed on two consecutive ticks, and a free member is never a candidate); (c) it is ON only through a Pariwar-scoped version
-at `full` — a GLOBAL version in any state but `off` / `rolled_back` is a governance violation (F1). `adr`: `2026-11-27-515` (Q1 B) +
-`2026-11-27-522` (F5 B) + this story's author-commit (Task 0.4). *Alternative:* enforce (a)–(c) in code (a flip-route refusal for this
-key) — rejected: the flip route is generic and shared; the precedents enforce by rationale + process.
+**DL1 — The switch (BigDev 2026-11-28: "1 A").** Key `joining_fee_required` (no frozen marker; `member_flow`), named for the
+NON-default because every flag defaults to `off` (F1; `registry.test.ts` *"EVERY default is `off` — a flag's arrival must never itself
+change behaviour"*). `FLAG_DEFAULTS` entry: `state: 'off'`, `fallbackDefault: false` (= the fee optional — the shipped state), owner BigDev
+(Solo Builder), `deadBy` the date BigDev names (recommended 2027-12-31 — a dead-by date only forces a review). `allow` entry rationale
+(≤ the gate's limits) states: what it toggles (ON in a Pariwar: the fee required there — today's joining, the payer's joining event as
+today, renewal grace and reminders as today), why admitting is safe (its default is the Panel's ruled state, Q1 B + F5 B; ⛔ member exists
+at admission), and **three enablement rules in the rationale**, as the restoration flag does (`-089`): (a) it is turned ON in a Pariwar —
+the fee required again — only by the Trustee Panel (Q1 B: *"until you decide otherwise"*), through a formal `.decision-log.md` entry,
+and the Panel is told, when it decides, the cost of doing so before a grace mechanism measured from that moment exists — today none
+exists for anyone (F12, DL7: grace counts from `valid_through`, so after a long optional period a PAYER would be graced and lapsed on
+two consecutive ticks, and a free member is never a candidate); (b) it is turned OFF again — optional again — only by the Trustee Panel;
+(c) it is ON only through a Pariwar-scoped version at `full` — a GLOBAL version in any state but `off` / `rolled_back` is a governance
+violation (F1). `adr`: `2026-11-27-515` (Q1 B) + `2026-11-27-522` (F5 B) + this story's author-commit (Task 0.4). ⚠ TR15: `enabled:
+true` means the fee is REQUIRED. *Alternatives (BigDev chose A):* B — keep `joining_fee_optional` and default it to on (breaks the
+default-off rule and its test); C — no switch (making the fee required again
+needs a release). *Alternative (enforcement):* enforce (a)–(c) in code (a flip-route refusal for this key) — rejected: the flip route is
+generic and shared; the precedents enforce by rationale + process.
 - **O1 (for BigDev — could be the Panel's): the capability-bar attestation.** The yaml's admission workflow requires *"1. Trustee
   attestation (recorded in .decision-log.md) — the capability-bar bump"* (the gate does not check it — F2). *Reading A (recommended):*
   the `-069` shape — the author-commit admits the entry, recorded author-committed and UN-ATTESTED-PENDING (the `-069` status line) until the Panel attests
   it (as `-070` did for `-069`), which the Task 0.5 note asks as one line. *Reading B:* the note asks first and the
   registry entry lands only after the Panel attests (non-blocking for the build; blocking for landing Task 1). Cost of A: an entry that
   is admitted in form before it is in authority (as `-069` was, until `-070`). Cost of B: Task 1 cannot merge until the sitting.
-- **O4 (for BigDev — could be the Panel's): who turns it on AND off.** Today any `pariwar_admin` holds `feature_flag.flip`.
-  *Recommended:* DL1 (a) and (b) — both are the Trustee Panel's acts, through a decision entry, as `-089` made enablement of 10.23's
-  imposition flag Panel-only and `-097` Q6 gated the login-block flip on a named condition. Then WHICH Pariwars go on first is the Panel's choice at each act — which also answers
-  that "per Pariwar" was never put to them (Q1 B is in Trust-wide words): the note tells them the switch is per Pariwar. Cost: a Panel
-  act per Pariwar (or one act naming several). *Alternative:* ON by BigDev's decision entry under F5 B (*"may be made optional now"*),
-  OFF the Panel's — cost: `-515` lists *"When the switch is turned on"* under "What it does NOT cover", so the act would rest on a
-  reading.
+- **O4 (for BigDev — could be the Panel's): who makes the fee required again, and where.** Today any `pariwar_admin` holds
+  `feature_flag.flip`. The fee optional FROM THE START is BigDev's decision (2026-11-28) on our reading of Q1 B (*"Both optional until
+  you decide otherwise"*) and F5 B (*"may be made optional now"*); `-515` listed *"When the switch is turned on"* under "What it does NOT
+  cover", so the note tells the Panel and invites objection. *Recommended:* DL1 (a) and (b) — requiring the fee again, and making it
+  optional again, are both the Trustee Panel's acts, through a decision entry naming the Pariwars (or the whole Trust), as `-089` made
+  enablement of 10.23's imposition flag Panel-only and `-097` Q6 gated the login-block flip on a named condition — which also answers
+  that "per Pariwar" was never put to them (Q1 B is in Trust-wide words). Cost: a Panel act per step. *Alternative:* the Panel decides
+  for the whole Trust only (⛔ per Pariwar) — cost: one Pariwar's circumstances cannot be met alone.
 
-**DL2 — The joining event: ONE new event for EVERY member who joins while the switch is ON.** `member.joining_submitted`, payload
+**DL2 — The joining event: ONE new event for EVERY member who joins while the fee is optional — the default (BigDev 2026-11-28: "3 A").** `member.joining_submitted`, payload
 `{ from_state: 'pending-fee', to_state: 'lock-in', trigger: 'joining_submitted', actor: 'member' }` (mirror the shape
 `projectMemberState` writes for `vyawastha_shulk_paid`, minus `utr` / `amount_inr`; ⛔ payment fields — the receipts table is the truth
 of payment, footgun #65 (b)). Reducer arm `pending-fee → lock-in` + a `transitions` row; both registries; count pins 25 → 26. Emitted:
-(i) by the new Submit route (DL3) — "Continue without paying"; and (ii) **by the confirm, for a `pending-fee` member, when the switch is
-ON** — a payer's Confirm is their Submit, so it emits `member.joining_submitted` (followed by `member.lock_in_entered`) INSTEAD of the
-joining `member.vyawastha_shulk_paid`. OFF: the confirm emits exactly today's events. A switch read ERROR at the confirm counts as OFF
-(I8 — the payment is kept and the member joins by today's event, judged by the fee date). ⚠ That fallback is PERMANENT for that member
-(the event decides, I4): a payer whose read errored while ON is judged by the fee date for good, against F4 A's "everyone". It is never
+(i) by the new Submit route (DL3) — "Continue without paying"; and (ii) **by the confirm, for a `pending-fee` member, unless the fee is
+required in their Pariwar** — a payer's Confirm is their Submit, so it emits `member.joining_submitted` (followed by `member.lock_in_entered`) INSTEAD of the
+joining `member.vyawastha_shulk_paid`. Fee required (switch on): the confirm emits exactly today's events. A switch read ERROR at the
+confirm counts as fee REQUIRED (I8 — the payment is kept and the member joins by today's event, judged by the fee date). ⚠ That fallback is PERMANENT for that member
+(the event decides, I4): a payer whose read errored while the fee was optional is judged by the fee date for good, against F4 A's "everyone". It is never
 less generous (the fee date is on or before the joining day), and the author-commit records it. The read runs per DL3 (on
 `deps.serviceDb`, before the scope transactions — TR14). ⇒ "joined while the fee was optional" is a fact on the stream (I2, I4), and every such
 member — paid or not — is judged by Submit (F4 A).
-*Alternative X:* the payer keeps today's `vyawastha_shulk_paid` under ON — cost: a payer who joined while ON is judged by the fee date,
-against F4 A's "everyone". *Alternative Y:* under ON the confirm only stores the receipt and every member then presses Submit — cost: two
+⚠ Because the fee is optional by DEFAULT, every existing spec that joins a member through the confirm, or exercises renewal grace, now
+meets the optional path: each seeds `joining_fee_required` on for its Pariwar so it keeps testing today's path, its assertions unchanged
+(AC 13 (vii)).
+*Alternative X:* the payer keeps today's `vyawastha_shulk_paid` while optional — cost: a payer who joined while optional is judged by the fee date,
+against F4 A's "everyone". *Alternative Y:* while optional the confirm only stores the receipt and every member then presses Submit — cost: two
 acts for a payer, a new `submitRequired` state on the confirm, more UI.
 
 **DL3 — The Submit route.** `POST /api/v1/member/vyawastha-shulk/submit` (member-session-gated, in the module that owns lock-in entry).
@@ -324,24 +340,24 @@ Body: an empty strict object (`z.object({}).strict()`; ⚠ Fastify answers 400 t
 — but the api-client's `call()` already sends `JSON.stringify(body ?? {})` on every non-GET, so a method shaped like
 `vyawasthaShulkIntent` (`call(path, schema, undefined, true)`) suffices). Response: the confirm's shape `{ lockInEntered,
 lockInDaysAtJoin?, outstanding }` (a new contract type, not the confirm's, so the confirm's stays untouched).
-- **The switch read** (F3): `resolveFlagAudited(deps.serviceDb, 'joining_fee_optional', pariwarId, { pariwarId }, …)` — context
+- **The switch read** (F3): `resolveFlagAudited(deps.serviceDb, 'joining_fee_required', pariwarId, { pariwarId }, …)` — context
   `{ pariwarId }` ONLY (with `memberState` in it, a `member_state` clause could answer Submit (`pending-fee`) and renewal (`active`)
-  differently) — read BEFORE `openScopeTx`, never bare inside a scope transaction (TR14). `decision.enabled === false` (any `reason`)
-  → 409 `vyawastha_shulk.fee_required`; a THROWN read → 503 `vyawastha_shulk.fee_switch_unavailable`, retryable.
+  differently) — read BEFORE `openScopeTx`, never bare inside a scope transaction (TR14). `decision.enabled === true` (the fee required
+  in this Pariwar) → 409 `vyawastha_shulk.fee_required`; a THROWN read → 503 `vyawastha_shulk.fee_switch_unavailable`, retryable.
 - **Flow in ONE scope-tx:** serialise the member FIRST — `SELECT pg_advisory_xact_lock(hashtext('member_joining:' || memberId))` (the
   `known-people-campaigns.ts` precedent); then the UNBOUNDED state read (`getCurrentMemberState`, ⛔ `getMemberStateAt(…, now)` — F5);
   terminal → 409 `vyawastha_shulk.member_terminal`; `LOCK_IN_OR_PAST` → 200 `lockInEntered: true`, nothing emitted (idempotent);
-  switch OFF → 409 as above; gate → `outstanding`; policy → 503 `lock_in.policy_unavailable`; then `member.joining_submitted` +
+  fee required → 409 as above; gate → `outstanding`; policy → 503 `lock_in.policy_unavailable`; then `member.joining_submitted` +
   `member.lock_in_entered` + `setLockInDaysAtJoin`. The audit `member_vyawastha_shulk.submitted` (no UTR) fires AFTER
   `closeScopeTx(…, true)` returns (F5: the confirm's fires before its COMMIT — Submit's must not).
 - ⭐ **ONE `enterLockIn({ tx, client }, { joiningEvent })`** (the Drizzle `tx` for the gate and policy reads, the `pg.PoolClient` for
   `projectMemberState` — F5), used by the confirm's tx-2 and by Submit, so the two can never drift (I5). It takes the advisory lock and
   does the unbounded re-read itself, emitting only if the state is still `pending-fee`; the confirm's tx-2 gains the lock too — the
-  only OFF-mode change, invisible in output (I1: OFF-mode confirm output is byte-identical). The `paid` variant carries
+  only fee-required change, invisible in output (I1: the fee-required confirm output is byte-identical). The `paid` variant carries
   `receiptView.utr` (the stored UTR, `-475`). The SAVEPOINT + `MemberStreamConcurrencyError` catch stays as a BACKSTOP only, answered
   by re-reading the state (`LOCK_IN_OR_PAST` → `lockInEntered: true`), never a 500.
-- **Status:** `GET /vyawastha-shulk/status` gains ONE field, `feeOptional: boolean` (the switch for this member's Pariwar, read as
-  above; a thrown read → `false`). It already carries `paid` (*"`paid` reflects whether a receipt exists"*, set `latest !== null`) —
+- **Status:** `GET /vyawastha-shulk/status` gains ONE field, `feeOptional: boolean` (`!decision.enabled` for this member's Pariwar, read
+  as above; a thrown read → `true`, the shipped default — Submit re-checks; BigDev "4 as recommended"). It already carries `paid` (*"`paid` reflects whether a receipt exists"*, set `latest !== null`) —
   DL6 keys on that; ⛔ a second "paid" field.
 - **Registrations** (F15): `'member_vyawastha_shulk.submitted'` in the audit-action union; `registry.registerPath` for `/submit` in
   `emit-openapi.ts`, then re-emit.
@@ -357,9 +373,10 @@ No new clause, no hard-coded 15.
   is provisioned"; a roster leg (DL12 (d)). The epics 3.17 block and the sprint-status row say "(15 days)" — their dated lines say the
   length comes from the clause.
 
-**DL5 — The payment step under ON** (`apps/mobile/app/(signup)/payment.tsx`). It gains a read of `feeOptional` from
+**DL5 — The payment step while the fee is optional — the default** (`apps/mobile/app/(signup)/payment.tsx`). It gains a read of `feeOptional` from
 `GET /vyawastha-shulk/status` (`memberAuth.vyawasthaShulkStatus()` — it exists, with ⛔ mobile consumer today; the screen reads only the
-intent — F6), INDEPENDENT of the intent (a status read failure ⇒ today's screen). When `true`: the intro line becomes
+intent — F6), INDEPENDENT of the intent (a status read failure ⇒ the shipped default: the button shows, and Submit's 409 hides it if the
+fee is in fact required — BigDev "4 as recommended"). When `true`: the intro line becomes
 `payment.intro_optional`; below today's Pay / UTR / Confirm block, a secondary button `payment.skip_cta` ("Continue without paying")
 calls Submit — ⭐ and the button and its hint ALSO render in the `loadFailed` view and in the `!intent` view (F6's two early returns), so
 a payment outage never stops a member who needs no payment; `lockInEntered` → `router.replace('/(tabs)')` as the confirm does;
@@ -389,16 +406,16 @@ into one component — no wizard chrome, no "Continue without paying" (`(renewal
 the two cannot drift, and extends the `assisted-step-render` `referenceCode` pin to the component — AC 13 (vi)). On success it
 invalidates the status query and `['member','lock-in-status']` (the `(renewal)/payment.tsx` precedent invalidates
 `['member','renewal-status']`). The server path is today's confirm for `LOCK_IN_OR_PAST` (receipt stored, no event — by DL2 the
-confirm's ON branch applies only to `pending-fee`). The card's words never say "optional", because they must stay true if the switch is
-later turned off. Mount it directly after `<LockInClockWidget />` and before `<RenewalStatusWidget />` in `(tabs)/index.tsx` — three
+confirm's optional branch applies only to `pending-fee`). The card's words never say "optional", because they must stay true if the fee
+is later made required. Mount it directly after `<LockInClockWidget />` and before `<RenewalStatusWidget />` in `(tabs)/index.tsx` — three
 source pins fix its neighbours elsewhere (`identity-check-notice-copy.test.ts`, `announcement-channels-source-pins.test.ts`,
 `memorial-source-pins.test.ts`); ⛔ pin covers that spot.
 
-**(b) Finishing joining is reachable while ON** (F7's reverse gap): a Home card shown ONLY when the status says `feeOptional: true` and
+**(b) Finishing joining is reachable while the fee is optional — the default (BigDev 2026-11-28: "6 yes")** (F7's reverse gap): a Home card shown ONLY when the status says `feeOptional: true` and
 the lock-in status (`MemberLockInStatusResponse` `{ state, lockIn }`) says `state === 'pending-fee'` (⛔ `pending-kyc`, which has steps
 before the payment step), linking to `/(signup)/payment` (Task 0.1 confirms that route opens standalone from Home and its back button
 lands on Home). If other gate steps are outstanding, the payment step shows today's outstanding list — so the card's words promise only
-"the last step", ⛔ "continue without paying". ⛔ Shown while OFF — the gap is pre-existing for payers, and fixing it under OFF would change today
+"the last step", ⛔ "continue without paying". ⛔ Shown where the fee is required — the gap is pre-existing there, and fixing it would change today
 (I1): a deferred item records it (DL12). Mounted in the same spot as (a) (the two never show together).
 
 **(c) The lock-in widget** shows `lock_in.rationale_unpaid` instead of `lock_in.rationale` only when the status says `paid: false`. The
@@ -419,26 +436,26 @@ lock-in ends."* is pre-existing and kept there, but a NEW key does not repeat a 
 | `finish_joining.card_cta_hint` | Opens the last step of joining. | जुड़ने का अंतिम चरण खोलता है। |
 | `lock_in.rationale_unpaid` | Your membership starts with a lock-in period. | आपकी सदस्यता एक लॉक-इन अवधि से शुरू होती है। |
 
-*Alternative:* defer card (a) to a follow-up row and add a roster leg that switch ON waits on it — cost: the ruled promise is false
+*Alternative:* defer card (a) to a follow-up row and add a roster leg that go-live waits on it — cost: the ruled promise is false
 until then.
 
-**DL7 — Renewal while ON.** `runRenewalLifecycleTick` (`packages/domain/src/member/renewal-scheduler.ts`) gains an INJECTED
-`isFeeOptional(tx, client, pariwarId)` supplied by the job wrapper `apps/jobs/src/member-renewal-lifecycle.ts`, which reads the switch
+**DL7 — Renewal while the fee is optional — the default (BigDev 2026-11-28: "5 yes").** `runRenewalLifecycleTick` (`packages/domain/src/member/renewal-scheduler.ts`) gains an INJECTED
+`isFeeRequired(tx, client, pariwarId)` supplied by the job wrapper `apps/jobs/src/member-renewal-lifecycle.ts`, which reads the switch
 with context `{ pariwarId }` under a named SAVEPOINT (the restoration-discipline pattern, F3) and memoises it per Pariwar per tick
 (⛔ a per-member read — the precedent forbids it). `packages/domain/src/member` is not a barred root, but this keeps `feature-flags`
-out of the domain package (it would be the first domain-internal importer). ON ⇒ emit neither `member.grace_entered` nor
+out of the domain package (it would be the first domain-internal importer). Fee optional (`enabled: false`, the default) ⇒ emit neither `member.grace_entered` nor
 `grace_expired`, and send no renewal reminder (the reminders speak of a grace that will not come — an author's call the Panel was never
 told: recorded in the author-commit and told in the Task 0.5 note); the `valid_through_reached` marker stays (a fact, not a
 consequence). A read ERROR ⇒ skip that Pariwar's candidates' grace, expiry and reminders this tick, log, continue (I8). `enabled:
-false` ⇒ today. Built and tested on SEEDED streams — it is unreachable in production (F12). ⚠ Not built, recorded (DL12): Q3 A (fee
-re-required ⇒ grace for free members — a free member has no receipt, so is never a candidate), and the switch-off compression (grace
+true` (the fee required) ⇒ today. Built and tested on SEEDED streams — it is unreachable in production (F12). ⚠ Not built, recorded (DL12): Q3 A (fee
+re-required ⇒ grace for free members — a free member has no receipt, so is never a candidate), and the required-again compression (grace
 counts from `valid_through`, so any member — payer, or a submitter who paid voluntarily and so has a `valid_through` — whose
-`valid_through + 91` passed while ON is graced on the first tick after OFF and lapsed on the next, against Q3 A's *"the same 3-month
-grace"*). DL1 (b) makes turning it off the Panel's act, told this.
+`valid_through + 91` passed while the fee was optional is graced on the first tick after it is made required and lapsed on the next,
+against Q3 A's *"the same 3-month grace"*). DL1 (a) makes requiring it the Panel's act, told this.
 
 **DL8 — The claim's fee half, by the recorded fact (I2, I4).** Replace the read at the preview and the record with `readJoiningAct(db,
 pariwarId, memberId)` → `{ kind: 'paid', receipt } | { kind: 'submitted', eventId, occurredAt } | null` — the LOWEST-`event_version`
-event of either type with `from_state = 'pending-fee'` (today's `asc(eventVersion).limit(1)` rule, kept — F10, so two OFF-mode
+event of either type with `from_state = 'pending-fee'` (today's `asc(eventVersion).limit(1)` rule, kept — F10, so two fee-required
 `vyawastha_shulk_paid` events still resolve as today, I1); it fails closed ONLY when a `joining_submitted` and a `vyawastha_shulk_paid`
 joining event both exist. `paid` ⇒ today's path unchanged (recorded / bank, 6.39a). `submitted` ⇒ the fee half compares
 `istDateOf(occurredAt)` with the death date through `compareFeeCalendarDateWithDeathDate` and stores `fee_receipt_id = NULL`,
@@ -450,21 +467,22 @@ contracts change to a `.strict()` response, so its fixtures move (AC 13 (iii)); 
 `fee_date_source === 'submitted'` and shows DL11's console words. The 6.39a bank-date path never applies to a `submitted` check (DL10).
 - **O3 (the Panel's — the build NARROWS ratified R4).** R4, ratified by `-522`, reads *"under an optional fee the Submit date governs
   EVERY member's claim, paid or not"*. *Built (PROPOSED):* the joining event decides (I4) — a member who joined by Submit is judged by
-  Submit; a member who joined by PAYMENT before the switch went on keeps today's fee rule (no backfill, I7). That keeps a payer who paid
-  before the switch on the fee rule while the fee is optional — a NARROWING of "EVERY". *The wide reading:* every claim decided while
+  Submit; a member who joined by PAYMENT while the fee was required keeps the fee rule (no backfill, I7). With the fee optional from the
+  start (BigDev 2026-11-28) this arises only in a Pariwar where the Panel made the fee required and later optional again — a NARROWING
+  of "EVERY" for that edge. *The wide reading:* every claim decided while
   the fee is optional is judged by the day joining finished, payers before the switch included. ⚠ It cannot be built as the code
   stands: it needs the claim to know whether the fee was optional at the time — a flag condition on the claim lifecycle, which the
   capability bar forbids (I2, TR1); building it would need a recorded "fee optional from / to" fact per Pariwar (a new event stream —
   scope this story does not take). Where the two differ: a pre-switch payer whose fee date is before the death but whose joining
   finished on or after the death day (the gate was outstanding and someone finished it after the death) — the built reading helps that
-  family (today's rule), the wide one refuses. Recommended: route (Task 0.5 — the cost of each reading stated as here); switch ON waits
+  family (today's rule), the wide one refuses. Recommended: route (Task 0.5 — the cost of each reading stated as here); go-live waits
   on the ruling (DL12 (e)); if the Panel rules wide, a follow-up row builds the recorded fact.
-- **O5 (the Panel's): a Submit-joiner's claim after the switch is turned off.** `-515`'s Supersedes holds *"for any time the fee is
-  optional (the switch ON in a Pariwar), and only then"*; F4 A opens *"While the fee is optional"*; Q3 A rules membership, ⛔ how a claim
-  is judged. So a claim, after the switch is off, for a member who joined by Submit is ⛔ ruled: `-424` Q1 (b) and `-430` Q1 (judge by
-  the fee date; never paid ⇒ refused) stand while OFF. *Built (PROPOSED):* judged by Submit (the recorded fact; the claim code cannot read
-  the switch — I2). Reachable only once the Panel turns a Pariwar OFF (DL1 (b)). Recommended: route with O3; the Panel can also answer
-  it when it decides to turn a Pariwar off.
+- **O5 (the Panel's): a Submit-joiner's claim once the fee is made required again (the switch turned on).** `-515`'s Supersedes holds *"for any time the fee is
+  optional (the switch ON in a Pariwar), and only then"* (the ratified "ON" = the fee optional — TR15); F4 A opens *"While the fee is optional"*; Q3 A rules membership, ⛔ how a claim
+  is judged. So a claim, once the fee is required again, for a member who joined by Submit is ⛔ ruled: `-424` Q1 (b) and `-430` Q1 (judge by
+  the fee date; never paid ⇒ refused) stand while the fee is required. *Built (PROPOSED):* judged by Submit (the recorded fact; the claim code cannot read
+  the switch — I2). Reachable only once the Panel makes the fee required in a Pariwar (DL1 (a)). Recommended: route with O3; the Panel can also answer
+  it when it decides to require the fee.
 - **O6 (the Panel's): what the family is told after a Submit-day refusal.** `-473` Q3 B's general reason (*"the person was not a member
   of the Trust when they died"*) was ruled for a fee after the death; *"where else it is shown"* is ⛔ ruled, and `-474` shows each line
   only in the case the Panel ruled. *Built (PROPOSED):* the same general reason (true: under Q2 A a person who pressed Submit on or after
@@ -498,7 +516,7 @@ one entry + its leg — ⛔ test pins the set today). Deferred item "the writer'
 
 **DL11 — Staff words** (the author's — each approved word for word by `-472` DL12, `-474` item 3, `-476`, `-505` item 4 (the identity
 label), `-510`, `-512`, `-513`, or Story 6.38's copy under `-423` / `-424` (the helpline line); the author-commit amends each one it
-changes BY NAME, Task 0.4), English admin copy, each true with the switch OFF and ON:
+changes BY NAME, Task 0.4), English admin copy, each true whether the fee is optional or required:
 1. **Helpline** `helpline.intake.refused.not_paid` (`apps/admin/src/modules/helpline-claims/i18n-en.ts`), the whole entry → *"This
    person gave their details but never finished joining. A claim cannot be filed. Read back to the caller the member ID or mobile
    number you searched with, to check it."* (⛔ "pay or press Submit": a payer with steps outstanding also stays `pending-fee`, and no
@@ -534,52 +552,56 @@ changes BY NAME, Task 0.4), English admin copy, each true with the switch OFF an
 ⛔ Member-, family- or nominee-facing words change except DL5 / DL6's new keys.
 
 **DL12 — Records and the roster** (governance FIRST — [[feedback_governance_commits_precede_implementation]]): the author-commit (Task 0.4);
-dated lines on PRD FR-1 / FR-1A, architecture §1.14's state table (`pending-fee` also exits on `member.joining_submitted` while the switch
-is on), the epics 3.17 block and the sprint-status row comment (Panel ruled; F4 A widens "for a member with no receipt" to every member
+dated lines on PRD FR-1 / FR-1A, architecture §1.14's state table (`pending-fee` also exits on `member.joining_submitted` while the fee
+is optional — the default), the epics 3.17 block (its heading's "Built Off" / "Stays Off" → optional from the start) and the epics 13.9
+block (*"if Story 3.17's switch is on, continues without paying"* → "while the fee is optional" — the switch's meaning is now inverted), and the sprint-status row comment (Panel ruled; F4 A widens "for a member with no receipt" to every member
 who joined by Submit; "(15 days)" → the length is the Pariwar's clause, O2); deferred-work:
 - DL10's two dispositions; a dated line on the Niyamavali-condition item (its trigger fired by `-522` F5 B — the Board follows); a dated
-  line on the counsel item (4) that this row is built;
-- NEW: O2 (owner the Trustee Panel; trigger before the first production Pariwar is provisioned); grace on switch-off — Q3 A's missing
+  line on the counsel item (4): this row is built, and go-live does NOT wait on counsel's answer (BigDev 2026-11-28, "2 B") — the
+  question stays open, recorded un-answered;
+- NEW: O2 (owner the Trustee Panel; trigger before the first production Pariwar is provisioned); grace when the fee is made required — Q3 A's missing
   mechanism for free members AND the one-tick compression for every member with a `valid_through` (DL7; owner a new row or `3-14`,
-  BigDev's; trigger before the Panel turns a Pariwar off); the member words that turn false once `3-14` lands (F13: the renewal
-  widget's lapsed line, the two withdrawal lines, the presenter's "never onboarded"; trigger row `3-14`); the pre-existing OFF gap that
-  a `pending-fee` member who leaves the wizard cannot return (F7; owner BigDev); F16 (the claim side does not check the lock-in; an
+  BigDev's; trigger before the Panel makes the fee required in a Pariwar); the member words that turn false once `3-14` lands (F13: the renewal
+  widget's lapsed line, the two withdrawal lines, the presenter's "never onboarded"; trigger row `3-14`); the pre-existing gap, where the fee is
+  required, that a `pending-fee` member who leaves the wizard cannot return (F7; owner BigDev); F16 (the claim side does not check the lock-in; an
   observation, owner BigDev, told in the Task 0.5 note).
 
-The roster gains a row "Row `3-17` switch ON in a Pariwar" with the flip recipe (a Pariwar-scoped version at `full`; ⛔ a global
-version — DL1 (c)) and legs: (a) counsel's footing answer recorded; (b) the Panel's enabling decision entry (DL1 (a)); (c) the device
-pass (AC 12); (d) O2 settled for that Pariwar; (e) the Task 0.5 note's ruling on O3, O5 and O6 recorded and, if it differs from the
-built reading, built; (f) O1 attested, if BigDev answers Reading A. ⛔ Status value of any other row changes.
+The roster gains a row "Row `3-17` go-live with the fee optional" with the recipe to make the fee required in a Pariwar on the
+Panel's decision (a Pariwar-scoped `joining_fee_required` version at `full`; ⛔ a global version — DL1 (c)) and legs: (a) counsel's
+footing answer — ⛔ a condition (BigDev "2 B"), its status recorded un-answered at go-live; (b) the note's P4 ruling recorded (who makes
+the fee required again); (c) the device pass (AC 12); (d) O2 settled for each Pariwar provisioned; (e) the Task 0.5 note's ruling on
+O3, O5 and O6 recorded and, if it differs from the built reading, built; (f) O1 attested, if BigDev answers Reading A. ⛔ Status value of any other row changes.
 
-**DL13 — Proof.** Live-DB specs for every ON path on a FRESH container ([[project_known_livedb_test_failures]]); OFF-mode legs re-run
-unchanged; the race legs (AC 5) use two connections and a deterministic barrier that holds the second transaction between its state
+**DL13 — Proof.** Live-DB specs for every optional (default) path and the fee-required path on a FRESH container
+([[project_known_livedb_test_failures]]); fee-required legs re-run with their assertions unchanged (AC 13 (vii)); the race legs (AC 5) use two connections and a deterministic barrier that holds the second transaction between its state
 read and its append — firing two requests at once proves nothing; flag specs seed the version row BEFORE the first read in that
 process (TR13); mobile unit tests for the payment step (⛔ render test exists — F6) and the Home cards, with a locale-distinct mock `t`
 AND one leg per new key resolving the real `t()` in both locales (the `*-copy-resolves.test.ts` pattern —
-[[feedback_stub_must_call_not_transcribe]]); an Android emulator pass (switch ON via a seeded per-Pariwar flag version; TalkBack on
+[[feedback_stub_must_call_not_transcribe]]); an Android emulator pass (the default, and the fee required via a seeded per-Pariwar flag version; TalkBack on
 for the new buttons; TTS-off capture) — or recorded un-attested in BigDev's words ([[feedback_record_unattested_no_backfill]]).
 
 ## Acceptance Criteria
 
-1. **The switch exists and is off.** `joining_fee_optional` is in `FLAG_DEFAULTS` with `state: 'off'`, `fallbackDefault: false`, an owner
+1. **The switch exists, off by default — the fee optional.** `joining_fee_required` is in `FLAG_DEFAULTS` with `state: 'off'`, `fallbackDefault: false`, an owner
    and a dead-by date; `governance_boundary.yaml` has its `allow` entry (kind `member_flow`, the rationale of DL1 including all three
    enablement rules, `adr` citing `-515`, `-522` and the author-commit) and `count: 7`; the `governance-boundary` gate, `registry.test.ts`
    and `capability-bar.test.ts` pass; the admin flags page lists it; the attestation is recorded as BigDev answered O1.
-2. **OFF is today.** With no version row (or an `off` / `rolled_back` one) for the Pariwar: the confirm emits `member.vyawastha_shulk_paid`
+2. **Fee required is today.** With a Pariwar-scoped `joining_fee_required` version at `full` for the Pariwar: the confirm emits `member.vyawastha_shulk_paid`
    + `member.lock_in_entered` exactly as at `891f5529`; Submit answers 409 `vyawastha_shulk.fee_required` and writes nothing; the payment
    step shows today's screen; the renewal tick emits today's events; the membership check judges by the fee date. Every pre-existing test
    of these paths passes with only the edits AC 13 allows.
-3. **Submit without paying (ON).** For a `pending-fee` member whose four other gate conditions hold, Submit emits `member.joining_submitted`
+3. **Submit without paying (the default — no version row, or an `off` / `rolled_back` one).** For a `pending-fee` member whose four other gate conditions hold, Submit emits `member.joining_submitted`
    then `member.lock_in_entered` (the same `lock_in_days_at_join` and `lock_in_policy_version` a payer would get), sets
    `members.lock_in_days_at_join`, projects `lock-in`, audits `member_vyawastha_shulk.submitted`, and stores no receipt. An unmet
    condition returns `outstanding` and the member stays `pending-fee`; an unprovisioned clause returns 503 `lock_in.policy_unavailable`;
    a terminal member 409; a member already in lock-in or past 200 with nothing emitted; a switch read that throws 503
    `vyawastha_shulk.fee_switch_unavailable` (and nothing written); no session 401; a body with any key 400. The audit row is written
-   only after the commit (a leg that fails the commit finds no audit row). `GET /status` carries `feeOptional`.
-4. **A payer's Confirm under ON** for a `pending-fee` member emits `member.joining_submitted` (not the joining `vyawastha_shulk_paid`)
+   only after the commit (a leg that fails the commit finds no audit row). `GET /status` carries `feeOptional` (`true` by default and
+   on a thrown read; `false` where the fee is required).
+4. **A payer's Confirm while the fee is optional** for a `pending-fee` member emits `member.joining_submitted` (not the joining `vyawastha_shulk_paid`)
    then `member.lock_in_entered`, and stores the receipt as today; if the switch read errors, it emits today's events. A Confirm from
-   `LOCK_IN_OR_PAST` stores the receipt and emits nothing, ON or OFF.
-5. **One joining event.** A Submit and a Confirm (and two Submits, and two OFF-mode Confirms) for one member, the second held by a
+   `LOCK_IN_OR_PAST` stores the receipt and emits nothing, fee optional or required.
+5. **One joining event.** A Submit and a Confirm (and two Submits, and two fee-required Confirms) for one member, the second held by a
    barrier between its state read and its append while the first commits, leave exactly ONE event out of `pending-fee`, ONE
    `member.lock_in_entered`, and no 500. A raw-seeded stream with a `joining_submitted` AND a joining `vyawastha_shulk_paid` makes
    `readJoiningAct` fail closed (the check cannot be recorded); a raw-seeded stream with two joining `vyawastha_shulk_paid` events
@@ -600,21 +622,23 @@ for the new buttons; TTS-off capture) — or recorded un-attested in BigDev's wo
    `0219` column (a leg that drops one line from the function goes RED); the CHECK-vocabulary leg equals the TS constant both ways.
 9. **Finance surfaces.** A `submitted` check is absent from the finance officer's list (a leg proves it through the existing join);
    the bank-date writer refuses it `fee_bank_date.no_fee_receipt`; that code reloads the list (deferred item closed by a dated line).
-10. **Renewal (seeded streams).** With the switch ON for the Pariwar: an `active` candidate past `valid_through` gets the marker but no
+10. **Renewal (seeded streams).** With the fee optional in the Pariwar (the default): an `active` candidate past `valid_through` gets the marker but no
     `grace_entered` and no reminder; an `active-in-grace` candidate past +91 days gets no `grace_expired`. A switch read error skips that
-    Pariwar's candidates and the next Pariwar's are processed. The switch is read once per Pariwar per tick. OFF: today's events. A
-    Pariwar ON does not change a candidate of another Pariwar.
-11. **Member surfaces.** Payment step: ON shows `payment.intro_optional` and "Continue without paying"; pressing it enters the app home on
+    Pariwar's candidates and the next Pariwar's are processed. The switch is read once per Pariwar per tick. Fee required: today's events. A
+    Pariwar where the fee is required does not change a candidate of another Pariwar.
+11. **Member surfaces.** Payment step, fee optional (the default): shows `payment.intro_optional` and "Continue without paying"; pressing it enters the app home on
     `lockInEntered`, shows today's outstanding list on `outstanding`, and `payment.skip_unavailable` on 409; with an intent 503 (the
-    `loadFailed` view) and while the intent is loading, the button still shows and works; a status read failure shows today's screen.
+    `loadFailed` view) and while the intent is loading, the button still shows and works; a status read failure shows the button too (Submit's 409 hides it where the fee is required);
+    where the fee is required, today's screen exactly.
     Home: a member in lock-in-or-past with `paid: false` sees the fee card, mounted after the lock-in widget, which opens
     `(fee)/joining-fee` outside the wizard; paying there stores a receipt, and the card disappears and the widget's line changes without
-    a restart. With `feeOptional: true`, a member not yet in lock-in sees the finish-joining card, which opens the payment step; OFF,
-    it never shows. The lock-in widget shows `lock_in.rationale_unpaid` when the status says `paid: false`, and today's
+    a restart. With `feeOptional: true`, a member not yet in lock-in sees the finish-joining card, which opens the payment step; where
+    the fee is required, it never shows. The lock-in widget shows `lock_in.rationale_unpaid` when the status says `paid: false`, and today's
     `lock_in.rationale` otherwise, including while its status read is loading or has failed. Every new key exists in en and hi (parity gate) and resolves through the real `t()` in both, BigDev's Hindi review
     recorded, and no new copy contains a word the microcopy gate fails.
-12. **Device pass** on the Android emulator (switch ON by a seeded per-Pariwar version): the payment step's two paths, both Home cards
-    and the out-of-wizard payment screen; TalkBack reads each new button's label and hint; switch OFF shows today's screen. Recorded per
+12. **Device pass** on the Android emulator (the default, and the fee required by a seeded per-Pariwar version): the payment step's two
+    paths, both Home cards and the out-of-wizard payment screen; TalkBack reads each new button's label and hint; the fee required shows
+    today's screen. Recorded per
     screen; or recorded un-attested in BigDev's words.
 13. **Allowed edits to existing tests — exactly these kinds:** (i) the two event-count pins 25 → 26; (ii) the flag count / allowlist
     fixtures that enumerate keys; (iii) contracts and admin fixtures of the `.strict()` responses that gain fields (status `feeOptional`;
@@ -626,10 +650,14 @@ for the new buttons; TTS-off capture) — or recorded un-attested in BigDev's wo
     three), and fixtures typed on the shapes that widen — `RecordMembershipCheckInput` / `RecordMembershipCheckResult.feeReceiptId`
     (nullable), the `admin_claim.membership_checked` audit context's `fee_receipt_id`, the finance list's `feeDateSource`; (vi) the two
     mobile source pins on `payment.tsx` (F6) — `assisted-step-render.test.ts`'s `referenceCode` pin EXTENDED to the extracted component
-    (not weakened), and `wa-signup-step-render.test.ts` only if `LockInGateStep` moves (DL5 keeps it). Any other edit is a finding.
+    (not weakened), and `wa-signup-step-render.test.ts` only if `LockInGateStep` moves (DL5 keeps it); (vii) existing specs and tests
+    that join a member through the confirm, or exercise renewal grace or reminders, seed a Pariwar-scoped `joining_fee_required` version
+    at `full` (or its in-memory equivalent) so they keep testing the fee-required path, their assertions unchanged (BigDev 2026-11-28,
+    "3 A"; Task 0.1 lists them). Any other edit is a finding.
 14. **Governance before code:** the author-commit (DL answers; O1–O6 dispositions; DL11's lines amended by name against `-472` DL12,
     `-474` item 3, `-476`, `-505` item 4, `-510`, `-512`, `-513` and Story 6.38's helpline line; the author's calls outside the §0 split named — DL6, DL7's reminders, DL11; DL2's
-    permanent fallback; a dated correction line on told line 1) is committed ALONE before any code commit; the Task 0.5 note is
+    permanent fallback; a dated correction line on told line 1; `-482` item 5's default superseded by name; `-522` Consequence 1
+    superseded for go-live, counsel recorded un-answered) is committed ALONE before any code commit; the Task 0.5 note is
     written and committed alone; the records of DL12 land on this branch; the Policy-meaning note above is amended to BigDev's answers
     if they differ.
 15. **Verification:** `ci:local` green on a fresh container (every job), OpenAPI re-emitted and deterministic, the `apps/api` unit suite
@@ -646,7 +674,8 @@ for the new buttons; TTS-off capture) — or recorded un-attested in BigDev's wo
         and its back button lands on Home (DL6 (b)); that no global version row exists for any flag that would cover the new key (DL1
         (c)). (Already traced at the pin: the stream-version unique index exists and catches only concurrently-uncommitted appends —
         F5; no erasure path deletes or updates `events_log` rows — DL9 (2) holds; the data export's `eventType` is `z.string()` —
-        [[project_data_export_sections_strict_parsed]] does not bite.)
+        [[project_data_export_sections_strict_parsed]] does not bite.) List every spec and test that joins a member through the
+        confirm or exercises renewal grace or reminders — each gets AC 13 (vii)'s seed; the list goes in the Debug Log.
   - [ ] 0.2 Put DL1–DL13 and O1–O6 to BigDev (one message, recommendation first, each with its alternative and cost); record the answers
         verbatim under Debug Log References.
   - [ ] 0.3 Amend this story to the answers — every site that states a changed decision, its old name and its old wording grepped across
@@ -656,12 +685,13 @@ for the new buttons; TTS-off capture) — or recorded un-attested in BigDev's wo
         in the note; the deferred item); O3–O6's built readings, each marked PROPOSED pending the note; DL11's lines amended by name
         (`-472` DL12, `-474` item 3, `-476`, `-505` item 4, `-510`, `-512`, `-513`, Story 6.38's helpline line); the
         author's calls outside the §0 split named (DL6, DL7's reminders, DL11); DL2's permanent read-error fallback; a dated correction
-        line on told line 1.
+        line on told line 1; `-482` item 5's default ("fee required") superseded by name — the fee optional from the start; `-522`
+        Consequence 1 superseded for go-live (counsel's question open, recorded un-answered).
   - [ ] 0.5 Write ONE note from the template, alone, §0 first, carrying the Panel's items as BigDev answered them — on the recommended
-        readings: O3 (R4's "EVERY" vs the built reading, each with its cost), O5, O6, O2 (the conflict), O4 (ON and OFF are the Panel's;
-        the switch is per Pariwar) and O1 (under Reading A after the fact; under B before Task 1 lands); as information: DL7's reminders stop while ON, and F16
-        (the claim side does not check the lock-in). Commit it alone, NOT sent ([[feedback_shown_to_panel_means_sent]]). The build
-        continues; switch ON waits on its ruling (roster leg (e)).
+        readings: O3 (R4's "EVERY" vs the built reading, each with its cost), O5, O6, O2 (the conflict), O4 (the fee optional from the start — information,
+        object-if-you-disagree; making it required again, and optional again, are the Panel's; per Pariwar) and O1 (under Reading A after the fact; under B before Task 1 lands); as information: DL7's reminders stop while the fee is optional, F16
+        (the claim side does not check the lock-in), and that go-live does not wait on counsel. Commit it alone, NOT sent ([[feedback_shown_to_panel_means_sent]]). The build
+        continues; go-live waits on its ruling (roster leg (e)).
 - [ ] **Task 1 — The switch (AC 1)**: `FLAG_DEFAULTS` entry; `governance_boundary.yaml` entry + `count: 7` in the SAME commit; registry
       and capability-bar tests; gate run.
 - [ ] **Task 2 — The event (AC 6)**: payload schema + `MEMBER_EVENT_TYPES` + `MEMBER_EVENT_PAYLOAD_SCHEMAS`; `packages/events` registry;
@@ -669,14 +699,14 @@ for the new buttons; TTS-off capture) — or recorded un-attested in BigDev's wo
       unit suite.
 - [ ] **Task 3 — The API (AC 2–5)**
   - [ ] 3.1 Extract `enterLockIn({ tx, client }, { joiningEvent })` from the confirm's tx-2, with the advisory lock and the unbounded
-        re-read inside it (DL3); prove OFF-mode output identical (the existing confirm specs, unedited).
+        re-read inside it (DL3); prove the fee-required output identical (the existing confirm specs, with only AC 13 (vii)'s seed).
   - [ ] 3.2 The switch seam (copy `termination-block-seam.ts`'s shape: `deps.serviceDb`, context `{ pariwarId }`, read BEFORE the scope
-        transaction — TR14) and the confirm's ON branch for `pending-fee` (DL2 (ii)).
+        transaction — TR14) and the confirm's optional branch for `pending-fee` (DL2 (ii)).
   - [ ] 3.3 The Submit route, contract, api-client method (shaped like `vyawasthaShulkIntent`), the SAVEPOINT backstop, the audit after
         `closeScopeTx` (DL3); `'member_vyawastha_shulk.submitted'` in the audit-action union (`apps/api/src/audit/audit-sink.ts`);
         `registry.registerPath` for `/submit` in `emit-openapi.ts`.
   - [ ] 3.4 `GET /status` gains `feeOptional` only; re-emit OpenAPI.
-  - [ ] 3.5 Live-DB specs: AC 2 (OFF), AC 3 (every arm), AC 4, AC 5 (two connections and a barrier; the raw seeds of both shapes).
+  - [ ] 3.5 Live-DB specs: AC 2 (fee required), AC 3 (every arm), AC 4, AC 5 (two connections and a barrier; the raw seeds of both shapes).
 - [ ] **Task 4 — The table (AC 8)**: migration `0220` per DL9 (guard from `0219`'s body — diff the two function bodies and show only one
       added line); journal entry; Drizzle schema + constant + contracts mirror; extend both policy-regression specs (new CHECK legs, the
       catalog pin, a drop-one-line mutation run RED then reverted).
@@ -687,15 +717,15 @@ for the new buttons; TTS-off capture) — or recorded un-attested in BigDev's wo
         context (F11); contracts preview `submitted_on`; admin control enables on `fee_date_source === 'submitted'`.
   - [ ] 5.3 The finance-list absence leg (the existing join) and a comment at the join; writer refusal; `'fee_bank_date.no_fee_receipt'`
         in `FEE_BANK_DATE_RELOAD_CODES`; the two deferred-item dated lines.
-  - [ ] 5.4 Specs: before / same / after; a payment after Submit (before and after the death) changes nothing; switch turned off before
-        the check changes nothing (built behaviour pending O5); every 6.39 / 6.39a spec unchanged.
-- [ ] **Task 6 — Renewal (AC 10)**: the injected `isFeeOptional` in `runRenewalLifecycleTick`, supplied by `apps/jobs` (SAVEPOINT; once
+  - [ ] 5.4 Specs: before / same / after; a payment after Submit (before and after the death) changes nothing; the fee made required
+        before the check changes nothing (built behaviour pending O5); every 6.39 / 6.39a spec unchanged.
+- [ ] **Task 6 — Renewal (AC 10)**: the injected `isFeeRequired` in `runRenewalLifecycleTick`, supplied by `apps/jobs` (SAVEPOINT; once
       per Pariwar per tick; error ⇒ skip that Pariwar); seeded-stream tests in `apps/jobs/tests/member-renewal-lifecycle.test.ts` and the
       domain suite, including two Pariwars.
-- [ ] **Task 7 — Mobile (AC 11)**: payment step ON branch (status read; the skip button in all three views); extracted payment body
+- [ ] **Task 7 — Mobile (AC 11)**: payment step optional branch (status read; the skip button in all three views); extracted payment body
       (`LockInGateStep` stays in `payment.tsx`); the `(fee)` group (`joining-fee.tsx`, `_layout.tsx`, root `Stack.Screen`); both Home
       cards at the named spot; the lock-in widget's status query and rationale variant; invalidation on payment; en + hi keys (BigDev's
-      Hindi review recorded); unit tests for the payment step's ON / OFF / 409 / outstanding / status-failure / intent-503 arms and each
+      Hindi review recorded); unit tests for the payment step's optional / required / 409 / outstanding / status-failure / intent-503 arms and each
       card's show / hide (locale-distinct mock `t`, footgun #71 (d)) plus a real-`t()` leg per new key in both locales.
 - [ ] **Task 8 — Staff words (DL11)**: the six items — helpline, identity-check label, console (submitted variant + intro), deny-reason
       label and every line quoting it, the gate lines (admin ×3 + API), the deny-guard line (admin + API + domain detail); their tests
@@ -715,7 +745,7 @@ for the new buttons; TTS-off capture) — or recorded un-attested in BigDev's wo
   the guard with every test green except the catalog pin. Diff the bodies.
 - **TR3 — The source DEFAULT is `'recorded'`.** A writer that forgets to set `'submitted'` writes a lie; DL9 (4) makes the DB refuse it —
   keep a leg that proves the refusal.
-- **TR4 — `vyawastha_shulk_paid` is ALSO the renewal event** (`kind: 'renewal'`, grace/lapsed → active). The ON branch of DL2 replaces
+- **TR4 — `vyawastha_shulk_paid` is ALSO the renewal event** (`kind: 'renewal'`, grace/lapsed → active). The optional branch of DL2 replaces
   only the `pending-fee` arm; the renewal confirm and its `RENEWABLE_STATES` are untouched.
 - **TR5 — Empty JSON body.** Fastify answers 400 to an empty body with `content-type: application/json`; the api-client's `call()`
   already sends `{}` on every non-GET, and the 400 leg in AC 3 is for a body WITH a key.
@@ -725,7 +755,7 @@ for the new buttons; TTS-off capture) — or recorded un-attested in BigDev's wo
   (without one the error aborts the whole tx — [[project_domain_limit_clamp_and_savepoint_retry]]) is a backstop only.
 - **TR7 — Two "lock-in" readers disagree on length** only if the policy is resolved twice; resolve once in `enterLockIn` and pass the
   snapshot.
-- **TR8 — The flag cohort.** `canary` / `rollout` with an empty cohort serve nobody; the per-Pariwar ON is a Pariwar-scoped version at
+- **TR8 — The flag cohort.** `canary` / `rollout` with an empty cohort serve nobody; the per-Pariwar fee-required setting is a Pariwar-scoped version at
   `full`. The specs seed that row directly; the roster row (DL12) states the flip recipe.
 - **TR9 — Contracts tests run outside `tsc`** ([[project_contracts_tests_outside_tsc]]): a new required response field breaks fixtures at
   runtime only — run the contracts suite.
@@ -739,20 +769,24 @@ for the new buttons; TTS-off capture) — or recorded un-attested in BigDev's wo
   read is at most ~1 s stale, but under a FIXED test clock every read shares one bucket and sees the first value for 5 s. Seed the
   version row before the first read, or call `clearFlagCache()` after a flip.
 - **TR14 — A flag read in a scope transaction.** A SQL failure leaves Postgres at `25P02` even when JS catches it, so a "read error ⇒
-  OFF" inside tx-2 or the Submit tx becomes a 500. Read on `deps.serviceDb` before the transaction (the API), or under a named
+  required" inside tx-2 or the Submit tx becomes a 500. Read on `deps.serviceDb` before the transaction (the API), or under a named
   SAVEPOINT (the job).
+- **TR15 — The switch is named for the NON-default.** `joining_fee_required`: `enabled: true` means the fee is REQUIRED; the default
+  (`enabled: false`) is optional. Name every local `feeRequired`; `feeOptional` exists only as `!feeRequired` at the status boundary.
+  One inverted read sends every member down the wrong path with every gate green — give each reader a leg in both states.
 
 ### What this story does NOT do
 
-- Turn the switch on anywhere; the Board's rulebook amendment; counsel's questions.
-- `-515` Q3 A's grace for free members when the fee is re-required, or a grace measured from the switch-off (F12, DL7 — recorded,
+- Make the fee required anywhere; the Board's rulebook amendment; counsel's questions (go-live does not wait on them — BigDev "2 B").
+- `-515` Q3 A's grace for free members when the fee is re-required, or a grace measured from the moment it is made required (F12, DL7 — recorded,
   owned elsewhere, DL12).
 - A recorded "fee optional from / to" fact per Pariwar (needed only if the Panel rules O3 wide — a follow-up row).
 - A lock-in check on the claim side (F16 — pre-existing for payers; an observation, told to the Panel).
-- The OFF-mode gap that a `pending-fee` member who leaves the wizard cannot return (F7 — recorded; fixing it under OFF changes today).
+- The gap, where the fee is required, that a `pending-fee` member who leaves the wizard cannot return (F7 — recorded; fixing it changes today).
 - The lock-in expiry producer (row `3-14`); field-worker pay, the 30-day rule, the F3 report (rows `13-5`, `13-4`); the assisted draft
-  (row `13-9`, which reads this row's switch: *"pays (or, if Story 3.17's switch is on, continues without paying)"*).
-- Change the fee amount (global env `VYAWASTHA_SHULK_AMOUNT_INR`), the claim door's code, the family's words, or any rule while OFF.
+  (row `13-9`, which reads this row's switch: *"pays (or, if Story 3.17's switch is on, continues without paying)"* — read now as "while
+  the fee is optional", i.e. `joining_fee_required` off; DL12's dated line).
+- Change the fee amount (global env `VYAWASTHA_SHULK_AMOUNT_INR`), the claim door's code, the family's words, or any rule where the fee is required.
 
 ### Previous story intelligence
 
@@ -806,6 +840,13 @@ patterns; ⛔ `npx skills update` or BMad v7 ([[feedback_stay_on_bmad_v6]] — n
 
 ### Debug Log References
 
+- 2026-11-28, BigDev (design correction, before Task 0.2's full answers): *"Setting per pariwar will be shipped on, that is fee will be
+  optional from start."* / *"if we have to make several design change let me know, I will decide"* / on the seven design changes put:
+  *"1 A, 2 B"* and *"3 A, 4 as recommended, 5 yes, 6 yes, 7 yes"* — 1 A the switch named `joining_fee_required`, off = optional;
+  2 B go-live does not wait on counsel; 3 A a payer's Confirm is their Submit while optional, fee-required specs seed the switch on;
+  4 the read-error behaviours as recommended; 5 no grace or reminders unless the fee is required; 6 the finish-joining card by default;
+  7 the Panel note reworded. DL1–DL13 and O1–O6 otherwise still await Task 0.2.
+
 ### Completion Notes List
 
 - Ultimate context engine analysis completed — comprehensive developer guide created (create-story 2026-11-28, at `891f5529`).
@@ -818,3 +859,4 @@ patterns; ⛔ `npx skills update` or BMad v7 ([[feedback_stay_on_bmad_v6]] — n
 |---|---|---|
 | 2026-11-28 | v1.0 | Created (`bmad-create-story 3.17`, own worktree off `origin/main` `891f5529`): rulings `-515` / `-522` as the specification; DL1–DL13 and O1–O4 proposed for Task 0.2; Policy meaning written; ⛔ code. |
 | 2026-11-28 | v1.1 | Validated (`bmad-create-story validate 3.17`, BigDev: "all"; three fresh-context verifiers, top findings spot-checked at the pin; 33 applied; then a fix-diff review of the patch — 21 of the pass's own defects fixed, among them AC 13's missing `fee-bank-dates.test.tsx`, the finish-joining card keyed on `state === 'pending-fee'`, three more console lines, and no eligibility promise in the new lock-in key). Serialise the joining act (advisory lock + unbounded re-read — the stream-version collision is not a guard, F5 / TR6); lowest-version joining event, fail closed only on one of each type; flag API as built (`FlagDecision`, ⛔ `source`), read outside the scope tx (TR14), `{ pariwarId }` context, the global tier (DL1 (c)), cache TTL (TR13). R4 quoted in full — O3 now a NARROWING routed; new O5 (after switch-off) and O6 (family words); O1 in the `-069` shape; O4 ON and OFF the Panel's; O2 the Panel's; F16 (the claim side does not check the lock-in) and the Policy-meaning sentence reworded; the §0 split, ⛔ "the Panel's own words". DL11 widened to every false staff line (console, label, gate maps, API) and the decisions that approved them; the skip button in the payment step's early-return views; `(fee)/joining-fee.tsx`; the finish-joining card; the widget's status query; ⛔ `joiningFeePaid` / `fee_judged_by`; DL7 injected from `apps/jobs`; AC 13 completed. ⛔ Code, ⛔ decision entry. |
+| 2026-11-28 | v1.2 | BigDev's design correction (Debug Log): the fee OPTIONAL FROM THE START — the switch renamed `joining_fee_required` (off = optional; every flag defaults off), its enablement rules turned round (requiring the fee again is the Panel's act), the payer's Confirm a Submit by default with fee-required specs seeding the switch (AC 13 (vii)), read errors as recommended (`/status` → optional; Submit → 503; Confirm → today's event; renewal → skip), no grace or reminders unless required, the finish-joining card by default, go-live not waiting on counsel (`-522` C1 superseded for it; `-482` item 5's default superseded); TR15; title, banner, I1, I8, DL1–DL8, DL12, DL13, ACs 1–4, 10–14 and Tasks amended. ⛔ Code, ⛔ decision entry. |

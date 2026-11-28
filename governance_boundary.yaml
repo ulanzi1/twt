@@ -73,7 +73,7 @@ version: 1
 
 # The exact number of allowlisted behaviours. The gate asserts the registry and
 # this list both equal this count (revert-sanity teeth — flipping it fails CI).
-count: 6
+count: 7
 
 # The permitted behaviour kinds. A new kind is itself a bar expansion and needs
 # the same attestation as a new entry (the parser rejects an unknown kind).
@@ -201,6 +201,38 @@ allow:
       unenforced"). Sub-choice (b-ii), which would have gated the flip on that control, was
       NOT ratified; the Panel ruled (b-i) knowing this.
     adr: Story 10.19 / Decision 2026-08-10-097 (clauses 6-8) + Decision 2026-08-10-098
+  - kind: member_flow
+    artifact: joining_fee_required
+    rationale: >-
+      ⚠ NAMED FOR THE NON-DEFAULT. Toggles, per Pariwar, whether the joining and renewal
+      fee is REQUIRED there (Story 3.17). ON in a Pariwar: today's joining — a member joins
+      only by paying (the joining `member.vyawastha_shulk_paid`), and renewal grace,
+      grace expiry and reminders run as today. OFF (the default, and every degraded path:
+      no version in force, a malformed cohort rule; a read error is handled per reader,
+      never against the member): the fee is optional — a member may finish joining without
+      paying (`member.joining_submitted`, the same lock-in), a payer's Confirm is their
+      Submit, and no renewal grace or reminder is produced. Safe to ADMIT because its
+      default is the Panel's ruled state (Decision 2026-11-27-515 Q1 B, "both optional
+      until you decide otherwise"; 2026-11-27-522 F5 B, "the fee may be made optional
+      now"), and no member existed at admission. A claim is NEVER judged by this flag:
+      the claim root reads only the recorded joining event (prohibited root below), so a
+      flip changes no stored or future membership check of a member who already joined.
+      ⛔ THREE ENABLEMENT RULES. (a) It is turned ON in a Pariwar — the fee required there
+      again — and (b) OFF again — optional again — ONLY BY THE SUPER ADMIN (2026-11-28-525
+      P4, the Panel's own answer), ENFORCED IN CODE: the registry entry carries
+      `flipAuthority: super_admin` and the per-Pariwar flip route refuses anyone without
+      `feature_flag.flip` at the global scope, 403 `feature_flag.super_admin_only`
+      (2026-11-28-526 item 1). The Super Admin may act for one Pariwar, several or all, one
+      Pariwar at a time; the audited flip with its mandatory written reason is the record,
+      not a decision entry (P4's readings R1-R3, NOT ratified, built per -526 item 4).
+      (c) It is ON only through a Pariwar-scoped version at `full` — a GLOBAL version in
+      any state but `off` / `rolled_back` is a GOVERNANCE VIOLATION, not a configuration
+      change (2026-11-28-524 item 1). ⚠ COST OF TURNING IT ON, shown in the flag's own
+      description: until a grace counted from that moment is built, a member whose renewal
+      grace would have ended while the fee was optional is graced and lapsed on two days in
+      a row; a free member has no renewal date at all (-515 Q3 A is not built).
+      Attested by 2026-11-28-525 P6 A (the -069 / -070 shape).
+    adr: Story 3.17 / Decision 2026-11-27-515 (Q1 B) + 2026-11-27-522 (F5 B) + 2026-11-28-524 + 2026-11-28-525 (P4, P6) + 2026-11-28-526
   - kind: channel_routing
     artifact: telegram_mirror
     rationale: >-

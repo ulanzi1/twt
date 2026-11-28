@@ -28,6 +28,15 @@
 // row governing EVERY Pariwar at once is a strictly higher-privilege action than viewing it (Decision
 // 7's read/write key split applies at global scope too, not just per-Pariwar), and nothing about the
 // AC4 visibility argument above extends to authoring it.
+//
+// ── A per-key FLIP AUTHORITY on the per-Pariwar flip (Story 3.17 DL1; Decision `2026-11-28-526`) ──
+// A flag whose registry entry carries `flipAuthority: 'super_admin'` (today only
+// `joining_fee_required` — the Panel gave making the fee required again, and optional again, to the
+// Super Admin, `2026-11-28-525` P4) may be flipped per Pariwar only by an actor who passes the SAME
+// check the global flip runs. `feature_flag.flip` in the Pariwar (a `pariwar_admin`) is not enough:
+// the chain's `canFlip` passes, then `flipAuthority` refuses 403 `feature_flag.super_admin_only` and
+// nothing is written. Every other key's flip is unchanged (the hook returns at once). ⚠ It lives HERE,
+// not in `modules/rbac`: that root is barred from reading the flag registry (`governance_boundary.yaml`).
 
 import {
   FeatureFlagFlipRequest,
@@ -35,12 +44,14 @@ import {
   FeatureFlagInventoryResponse,
   FeatureFlagVersionsResponse,
 } from '@twt/contracts';
-import type { FastifyInstance } from 'fastify';
+import { AuthorizationDeniedError, featureFlags } from '@twt/domain';
+import type { FastifyInstance, FastifyRequest, preHandlerHookHandler } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import type { AppDeps } from '../../context.js';
 import { scopeResolutionHook } from '../../middleware/scope-resolution/index.js';
+import { ForbiddenError } from '../../http-errors.js';
 import { requireAdminSession } from '../auth/shared/session-guard.js';
 import { requireGlobalOrAnyPariwarPermission, requireGlobalPermission, requirePermissionHook } from '../rbac/index.js';
 import { createFeatureFlagsHandlers } from './handlers.js';
@@ -53,6 +64,36 @@ const PariwarParam = z.object({ pariwarId: z.string().uuid() }).strict();
 const FlagKeyParam = z.object({ pariwarId: z.string().uuid(), flagKey: z.string().min(1).max(128) }).strict();
 const GlobalFlagKeyParam = z.object({ flagKey: z.string().min(1).max(128) }).strict();
 
+/** The refusal code for a per-Pariwar flip of a Super Admin-only key (Story 3.17 DL1). */
+export const FEATURE_FLAG_SUPER_ADMIN_ONLY_CODE = 'feature_flag.super_admin_only';
+
+/**
+ * The per-key flip authority (Story 3.17 DL1 — see the header). Runs AFTER `canFlip`; for a key with
+ * `flipAuthority: 'super_admin'` it runs `requireGlobalPermission`'s own check (global grants,
+ * `feature_flag.flip` at the `global` dimension — its `authz.denied` audit line included) and turns
+ * its denial into 403 `feature_flag.super_admin_only`. An infrastructure error propagates (a 500, not
+ * a "no"). An unregistered key passes through to the handler's own 404.
+ */
+function requireFlipAuthority(deps: AppDeps, flipKey: string): preHandlerHookHandler {
+  const globalCheck = requireGlobalPermission(deps, flipKey);
+  return async function preHandler(this: unknown, request: FastifyRequest, reply): Promise<void> {
+    const { flagKey } = request.params as { flagKey: string };
+    if (!featureFlags.isRegisteredFlag(flagKey)) return;
+    if (featureFlags.FLAG_DEFAULTS[flagKey]?.flipAuthority !== 'super_admin') return;
+    try {
+      await (globalCheck as (this: unknown, req: FastifyRequest, rep: typeof reply) => Promise<void>).call(this, request, reply);
+    } catch (e) {
+      if (e instanceof AuthorizationDeniedError) {
+        throw new ForbiddenError(
+          'Only the Super Admin may change this flag.',
+          FEATURE_FLAG_SUPER_ADMIN_ONLY_CODE,
+        );
+      }
+      throw e;
+    }
+  };
+}
+
 export function registerFeatureFlagsRoutes(app: FastifyInstance, deps: AppDeps): void {
   const h = createFeatureFlagsHandlers(deps);
   const r = app.withTypeProvider<ZodTypeProvider>();
@@ -61,7 +102,7 @@ export function registerFeatureFlagsRoutes(app: FastifyInstance, deps: AppDeps):
   const canView = requirePermissionHook(deps, h.FEATURE_FLAG_VIEW_KEY);
   const canFlip = requirePermissionHook(deps, h.FEATURE_FLAG_FLIP_KEY);
   const readChain = [adminSession, scope, canView];
-  const writeChain = [adminSession, scope, canFlip];
+  const writeChain = [adminSession, scope, canFlip, requireFlipAuthority(deps, h.FEATURE_FLAG_FLIP_KEY)];
 
   // The GLOBAL catalog — every registered flag resolved against the cross-tenant tier. Complete: the
   // listing is registry-driven, so a never-flipped flag still appears (AC4). `pariwar_admin`+ (any

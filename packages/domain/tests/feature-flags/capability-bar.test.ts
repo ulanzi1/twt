@@ -201,7 +201,15 @@ describe('the SHIPPED governance_boundary.yaml', () => {
 // own README (`:169-174`), a passing scan over an UNLISTED root proves the root is unlisted, not
 // that the behaviour is admissible.
 // Prior hash: 11da8ec7b166ca4bc313970baaec6b652ef34c33b3b7071b9637d5290dcb010a (12 prohibited roots).
-const EXPECTED_BAR_HASH = 'd178ea959ae39a85acd0d5f4804bcd227e23ed3554af3c54da4d758a54c17cb1';
+// ⚖ UPDATED by Story 3.17 (2026-11-28) — a DELIBERATE bar change, admitted through the workflow:
+//   · new `allow` entry `member_flow` / `joining_fee_required` (the fee REQUIRED in a Pariwar when
+//     on; the default, off, is the fee optional), with its rationale and adr;
+//   · `count` bumped 6 → 7 in the SAME commit;
+//   · attested by Decision `2026-11-28-525` P6 A (author-committed by `-524` item 1, the `-069` shape).
+// ⛔ Its rationale states the enablement authority — the Super Admin only, ENFORCED IN CODE by the
+// registry's `flipAuthority` (`-525` P4, `-526` item 1) — and that a global version is a violation.
+// Prior hash: d178ea959ae39a85acd0d5f4804bcd227e23ed3554af3c54da4d758a54c17cb1 (6 allow entries).
+const EXPECTED_BAR_HASH = '923636c67fba7602fd54ebb65f665271c9970a50a2dc3318e5c03d0f95c07a14';
 
 describe('governance_boundary.yaml golden hash', () => {
   it('matches the frozen hash — a bar change requires deliberate attestation', () => {
@@ -270,7 +278,11 @@ describe('governance_boundary.yaml golden hash', () => {
 // ⚖ RE-PINNED within Story 10.19 (2026-08-10): `termination_access_block`'s `description` was
 // shortened 618 → 505 chars to fit the 512-char WIRE cap on `FeatureFlagInventoryResponse`. A
 // description edit is a hash change like any other; the behaviour it describes did not change.
-const EXPECTED_FLAG_DEFAULTS_HASH = 'd5b6d3bb6f98ab882900e053030b427d292f82b8ad67f611b8343adff242b4e8';
+// ⚖ UPDATED by Story 3.17 (2026-11-28) — the paired half of the bar change above: the new
+// `joining_fee_required` default. ⛔ NAMED FOR THE NON-DEFAULT: `fallbackDefault: false` = the fee
+// OPTIONAL (the shipped state), separately asserted below with its `flipAuthority`.
+// Prior hash: d5b6d3bb6f98ab882900e053030b427d292f82b8ad67f611b8343adff242b4e8.
+const EXPECTED_FLAG_DEFAULTS_HASH = '66cea6bc1833c3b1d4eadb880e198534283ebdb3e537d25ebaeb7813a0d99ea9';
 
 describe('FLAG_DEFAULTS golden hash', () => {
   it('matches the frozen hash — a seeded flag default cannot change unnoticed', () => {
@@ -342,6 +354,31 @@ describe('FLAG_DEFAULTS golden hash', () => {
     // `members.state`. Pinned so a rename toward lifecycle vocabulary fails here as well as at parse.
     expect(Object.keys(FLAG_DEFAULTS)).toContain('termination_access_block');
     expect(Object.keys(FLAG_DEFAULTS).some((k) => k.includes('member_lifecycle'))).toBe(false);
+  });
+
+  it('⛔ joining_fee_required DEFAULTS OFF = the fee OPTIONAL, and only the Super Admin may flip it (Story 3.17)', () => {
+    // TR15: the switch is named for the NON-default. `enabled: false` (no version row, `off`,
+    // `rolled_back`, every degraded path) is the fee OPTIONAL — the Panel's ruled state (`-515` Q1 B,
+    // `-522` F5 B) and the shipped one (`-524` item 1). `true` would be the fee REQUIRED by accident.
+    const flag = FLAG_DEFAULTS['joining_fee_required'];
+    expect(flag).toBeDefined();
+    expect(flag?.state).toBe('off');
+    expect(flag?.fallbackDefault).toBe(false);
+    expect(flag?.cohortDefinition).toEqual({ clauses: [] });
+    expect(flag?.deadBy).toBe('2027-12-31');
+    // `-525` P4 enforced in code (`-526` item 1): the per-Pariwar flip route reads this field.
+    expect(flag?.flipAuthority).toBe('super_admin');
+    // The grace warning BigDev chose to show on the flags page (`-526` item 2), word for word.
+    expect(flag?.description).toContain(
+      'On = the joining fee is required in this Pariwar. Until a grace counted from that moment is built, a member whose renewal grace would have ended while the fee was optional is graced and lapsed on two days in a row.',
+    );
+  });
+
+  it('⛔ `flipAuthority` is set on joining_fee_required ONLY — every other flip is unchanged (Story 3.17 DL1)', () => {
+    const restricted = Object.entries(FLAG_DEFAULTS)
+      .filter(([, d]) => d.flipAuthority !== undefined)
+      .map(([k]) => k);
+    expect(restricted).toEqual(['joining_fee_required']);
   });
 
   it('⚠ every description fits the WIRE cap — an overrun blanks the WHOLE inventory, not one flag', () => {

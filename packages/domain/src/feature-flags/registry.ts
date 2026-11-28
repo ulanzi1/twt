@@ -89,6 +89,15 @@ export interface FlagDefault {
   deadBy: string;
   /** One-line statement of the behaviour this flag toggles — mirrors its capability-bar entry. */
   description: string;
+  /**
+   * Who may publish a PER-PARIWAR version of this flag. Absent (every flag but one) = whoever holds
+   * `feature_flag.flip` in that Pariwar (`pariwar_admin`; `super_admin` derives it). `'super_admin'` =
+   * only an actor holding `feature_flag.flip` at the GLOBAL scope — the per-Pariwar flip route refuses
+   * everyone else 403 `feature_flag.super_admin_only` and writes nothing (Story 3.17 DL1, Decision
+   * `2026-11-28-526` item 1, building the Panel's `2026-11-28-525` P4). The global flip is already
+   * `super_admin`-only for every key.
+   */
+  flipAuthority?: 'super_admin';
 }
 
 /**
@@ -286,6 +295,36 @@ export const FLAG_DEFAULTS: Readonly<Record<string, FlagDefault>> = {
     // header above records the same class of outage). The full account lives in the block above.
     description:
       'When enabled for a cohort, a member carrying a `terminated` moderation overlay is DENIED issuance of a member session on the login and refresh paths; identity verification still succeeds and a structured termination response is returned (Story 10.19, Niyamavali §8.4). DEFAULT OFF and FAILS OPEN — every degraded path yields a normal session. Enabling needs a Trustee Panel decision AND Story 10.21 landed (Decision 2026-08-10-097, b-i); flipping it earlier is a GOVERNANCE VIOLATION, not a config change.',
+  },
+  // ── Story 3.17 — the joining and renewal fee: REQUIRED in a Pariwar only when this is ON ──────────
+  //
+  // ⚠ NAMED FOR THE NON-DEFAULT (Story 3.17 TR15). Every flag defaults `off` (the rule above), and the
+  // fee ships OPTIONAL in every Pariwar (Decision `2026-11-28-524` item 1, on the Panel's `-515` Q1 B +
+  // `-522` F5 B). So `enabled: true` means the fee is REQUIRED — today's joining (the joining
+  // `member.vyawastha_shulk_paid`), renewal grace and reminders — and `enabled: false` (no version row,
+  // `off`, `rolled_back`, or any degraded path) means the fee is optional: a member may finish joining
+  // without paying (`member.joining_submitted`). Every reader names its local `feeRequired`.
+  //
+  // ⛔ WHO MAY FLIP IT: the Super Admin ONLY (the Panel's own answer, `-525` P4), enforced in code by
+  // `flipAuthority` (Decision `-526` item 1) — in both directions, one Pariwar at a time; the audited flip
+  // with its written reason is the record (`-525` R1–R3, readings, built per `-526` item 4). ⛔ A GLOBAL
+  // version in any state but `off` / `rolled_back` is a governance violation (`-524` item 1 rule (c)).
+  //
+  // ⛔ The claim, validity, pool and contribution roots never read it (`governance_boundary.yaml`):
+  // a claim is judged by the RECORDED joining event, whatever this says at the time of the check.
+  joining_fee_required: {
+    state: 'off',
+    cohortDefinition: { clauses: [] },
+    fallbackDefault: false,
+    // `-524` item 1: "owner BigDev" — the Solo Builder ROLE (the field names a desk or role, never a person).
+    owner: 'solo-builder',
+    // A review date only (BigDev, `-524` item 1).
+    deadBy: '2027-12-31',
+    // ⚠ ≤ 512 chars (the inventory caps `description`; see `termination_access_block`). The second and
+    // third sentences are the grace warning BigDev chose to show on the flags page (`-526` item 2).
+    description:
+      'Off (the default) = the joining fee is optional: a member may finish joining without paying (Story 3.17). On = the joining fee is required in this Pariwar. Until a grace counted from that moment is built, a member whose renewal grace would have ended while the fee was optional is graced and lapsed on two days in a row. Only the Super Admin may change it, one Pariwar at a time (Decision 2026-11-28-525 P4); a global version is a governance violation.',
+    flipAuthority: 'super_admin',
   },
   // FR-73 — Telegram mirror. Recorded-but-UNWIRED (Decision 8).
   telegram_mirror: {

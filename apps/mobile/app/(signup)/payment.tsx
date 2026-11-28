@@ -20,11 +20,14 @@
 
 import { useEffect, useState } from 'react'
 
+import { useQueryClient } from '@tanstack/react-query'
 import { useT } from '@twt/i18n/react'
 import { useRouter } from 'expo-router'
 import { Button, Spinner, Text, YStack } from 'tamagui'
 
 import { FeePaymentBody, OutstandingSteps } from '../../components/fee/FeePaymentBody'
+import { vyawasthaShulkStatusKey } from '../../components/fee/useVyawasthaShulkStatusQuery'
+import { lockInStatusKey } from '../../components/lock-in/useLockInClockQuery'
 import { memberAuth } from '../../lib/member-api'
 
 type LockInGateStep = 'kyc' | 'nominees' | 'medical' | 'tc'
@@ -35,6 +38,18 @@ type FeeSwitch = 'loading' | 'optional' | 'required' | 'unreadable'
 export default function PaymentScreen() {
   const t = useT()
   const router = useRouter()
+  const queryClient = useQueryClient()
+
+  // ⭐ Story 3.17 device pass (2026-11-28) — the "Finish joining" card opens this step FROM Home, so Home's fee-status and
+  // lock-in-status reads are already cached: going home without invalidating them showed the card again after the member had
+  // joined. Both the Confirm and Submit paths invalidate before going home.
+  async function goHomeJoined(): Promise<void> {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: vyawasthaShulkStatusKey }),
+      queryClient.invalidateQueries({ queryKey: lockInStatusKey }),
+    ])
+    router.replace('/(tabs)')
+  }
 
   const [feeSwitch, setFeeSwitch] = useState<FeeSwitch>('loading')
   // Submit answered 409 `fee_required` — the fee is required here after all: hide the button, say so.
@@ -67,7 +82,7 @@ export default function PaymentScreen() {
     try {
       const res = await memberAuth.vyawasthaShulkSubmit()
       if (res.lockInEntered) {
-        router.replace('/(tabs)')
+        await goHomeJoined()
         return
       }
       setSkipOutstanding(res.outstanding)
@@ -120,7 +135,7 @@ export default function PaymentScreen() {
   return (
     <FeePaymentBody
       intro={feeOptional ? t('payment.intro_optional') : t('payment.intro')}
-      onLockInEntered={() => router.replace('/(tabs)')}
+      onLockInEntered={goHomeJoined}
       footer={footer}
     />
   )

@@ -8,6 +8,7 @@
 // button and it works. Native layout, wrapping and TalkBack are the device pass (AC 12).
 import '@testing-library/jest-dom/vitest'
 import { createElement } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { t as realT } from '@twt/i18n'
@@ -71,7 +72,12 @@ const status = (feeOptional: boolean): Status => ({ paid: false, lockInEntered: 
 const skip = () => screen.queryByTestId('payment-skip-cta')
 const never = <T,>() => new Promise<T>(() => undefined)
 
+let client: QueryClient
+/** The step needs a QueryClient (it invalidates Home's reads on the way home); the real one, as the app's root provides. */
+const renderStep = () => render(createElement(QueryClientProvider, { client }, createElement(PaymentScreen)))
+
 beforeEach(() => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   mock.locale = 'en'
   mock.intent.mockReset().mockResolvedValue(INTENT)
   mock.status.mockReset()
@@ -86,7 +92,7 @@ describe('Story 3.17 — the payment step while the fee is optional (DL5)', () =
   it('optional: the optional intro and "Continue without paying" (label + hint); pressing it joins and goes home', async () => {
     mock.status.mockResolvedValue(status(true))
     mock.submit.mockResolvedValue({ lockInEntered: true, lockInDaysAtJoin: 30, outstanding: [] })
-    render(createElement(PaymentScreen))
+    renderStep()
     expect(await screen.findByText(tr('payment.intro_optional'))).toBeInTheDocument()
     const cta = await screen.findByTestId('payment-skip-cta')
     expect(cta).toHaveAttribute('aria-label', tr('payment.skip_cta'))
@@ -98,10 +104,33 @@ describe('Story 3.17 — the payment step while the fee is optional (DL5)', () =
     expect(mock.confirm).not.toHaveBeenCalled()
   })
 
+  it('⭐ device-pass finding — joining (Submit OR Confirm) invalidates Home’s fee-status and lock-in reads BEFORE going home', async () => {
+    for (const via of ['submit', 'confirm'] as const) {
+      cleanup()
+      mock.replace.mockReset()
+      client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      client.setQueryData(['member', 'vyawastha-shulk-status'], status(true))
+      client.setQueryData(['member', 'lock-in-status'], { state: 'pending-fee', lockIn: null })
+      mock.status.mockResolvedValue(status(true))
+      mock.submit.mockResolvedValue({ lockInEntered: true, outstanding: [] })
+      mock.confirm.mockResolvedValue({ receipt: {}, lockInEntered: true, outstanding: [] })
+      renderStep()
+      if (via === 'submit') {
+        fireEvent.click(await screen.findByTestId('payment-skip-cta'))
+      } else {
+        fireEvent.change(await screen.findByLabelText(tr('payment.utr_label')), { target: { value: '123456789012' } })
+        fireEvent.click(screen.getByLabelText(tr('payment.confirm_cta')))
+      }
+      await waitFor(() => expect(mock.replace).toHaveBeenCalledWith('/(tabs)'))
+      expect(client.getQueryState(['member', 'vyawastha-shulk-status'])?.isInvalidated, via).toBe(true)
+      expect(client.getQueryState(['member', 'lock-in-status'])?.isInvalidated, via).toBe(true)
+    }
+  })
+
   it('outstanding: today’s outstanding list, the member stays on the step', async () => {
     mock.status.mockResolvedValue(status(true))
     mock.submit.mockResolvedValue({ lockInEntered: false, outstanding: ['nominees'] })
-    render(createElement(PaymentScreen))
+    renderStep()
     fireEvent.click(await screen.findByTestId('payment-skip-cta'))
     expect(await screen.findByText(tr('payment.outstanding_intro'))).toBeInTheDocument()
     expect(screen.getByText(`• ${tr('payment.step_nominees')}`)).toBeInTheDocument()
@@ -111,7 +140,7 @@ describe('Story 3.17 — the payment step while the fee is optional (DL5)', () =
   it('409 fee_required: `payment.skip_unavailable`, the button hidden, today’s intro back', async () => {
     mock.status.mockResolvedValue(status(true))
     mock.submit.mockRejectedValue(Object.assign(new Error('x'), { code: 'vyawastha_shulk.fee_required' }))
-    render(createElement(PaymentScreen))
+    renderStep()
     fireEvent.click(await screen.findByTestId('payment-skip-cta'))
     expect(await screen.findByText(tr('payment.skip_unavailable'))).toBeInTheDocument()
     expect(skip()).toBeNull()
@@ -123,7 +152,7 @@ describe('Story 3.17 — the payment step while the fee is optional (DL5)', () =
     mock.status.mockResolvedValue(status(true))
     mock.submit.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'lock_in.policy_unavailable' }))
     mock.submit.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'vyawastha_shulk.fee_switch_unavailable' }))
-    render(createElement(PaymentScreen))
+    renderStep()
     fireEvent.click(await screen.findByTestId('payment-skip-cta'))
     expect(await screen.findByText(tr('payment.policy_unavailable'))).toBeInTheDocument()
     fireEvent.click(skip()!)
@@ -133,13 +162,13 @@ describe('Story 3.17 — the payment step while the fee is optional (DL5)', () =
 
   it('a status read FAILURE shows the button (the shipped default; Submit re-checks)', async () => {
     mock.status.mockRejectedValue(new Error('down'))
-    render(createElement(PaymentScreen))
+    renderStep()
     expect(await screen.findByTestId('payment-skip-cta')).toBeInTheDocument()
   })
 
   it('the fee REQUIRED: today’s screen exactly — today’s intro, ⛔ button, ⛔ hint', async () => {
     mock.status.mockResolvedValue(status(false))
-    render(createElement(PaymentScreen))
+    renderStep()
     expect(await screen.findByText(tr('payment.intro'))).toBeInTheDocument()
     await waitFor(() => expect(mock.status).toHaveBeenCalled())
     await Promise.resolve()
@@ -152,7 +181,7 @@ describe('Story 3.17 — the payment step while the fee is optional (DL5)', () =
     mock.intent.mockRejectedValue(Object.assign(new Error('x'), { code: 'vyawastha_shulk.unconfigured' }))
     mock.status.mockResolvedValue(status(true))
     mock.submit.mockResolvedValue({ lockInEntered: true, outstanding: [] })
-    render(createElement(PaymentScreen))
+    renderStep()
     expect(await screen.findByTestId('payment-load-failed')).toBeInTheDocument()
     fireEvent.click(await screen.findByTestId('payment-skip-cta'))
     await waitFor(() => expect(mock.replace).toHaveBeenCalledWith('/(tabs)'))
@@ -162,7 +191,7 @@ describe('Story 3.17 — the payment step while the fee is optional (DL5)', () =
     mock.intent.mockImplementation(() => never<Intent>())
     mock.status.mockResolvedValue(status(true))
     mock.submit.mockResolvedValue({ lockInEntered: true, outstanding: [] })
-    render(createElement(PaymentScreen))
+    renderStep()
     expect(await screen.findByTestId('payment-loading')).toBeInTheDocument()
     fireEvent.click(await screen.findByTestId('payment-skip-cta'))
     await waitFor(() => expect(mock.replace).toHaveBeenCalledWith('/(tabs)'))
@@ -171,7 +200,7 @@ describe('Story 3.17 — the payment step while the fee is optional (DL5)', () =
   it('Hindi: the optional intro and the button resolve in Hindi (⛔ the key, ⛔ English)', async () => {
     mock.locale = 'hi'
     mock.status.mockResolvedValue(status(true))
-    render(createElement(PaymentScreen))
+    renderStep()
     expect(await screen.findByText('फ़िलहाल सदस्यता शुल्क देना वैकल्पिक है। आप अभी भुगतान कर सकते हैं, या बिना भुगतान किए आगे बढ़कर बाद में होम स्क्रीन से भुगतान कर सकते हैं।')).toBeInTheDocument()
     expect(await screen.findByTestId('payment-skip-cta')).toHaveAttribute('aria-label', 'बिना भुगतान के आगे बढ़ें')
   })

@@ -1,25 +1,25 @@
-# Trustee Panel routing note — 2026-11-28 — the optional fee: six points your answers leave open before it can be turned on
+# Trustee Panel routing note — 2026-11-28 — the fee optional from the start: six points your answers leave open
 
 > **Status: WRITTEN 2026-11-28; ⛔ NOT YET SENT** (BigDev sends). Written while preparing the build of the optional-fee switch (row
-> `3-17`, story v1.1, Task 0.5), on the readings that story recommends; ⚠ BigDev has ⛔ yet answered the story's own build questions
-> (Task 0.2), so BigDev reads this note before it goes, and any question BigDev decides to keep as the author's is struck from it before sending.
-> Every question comes from your answers of 27 November (Decisions `2026-11-27-515` and `-522`) or from something found while building
-> on them. ⛔ Nothing here re-opens an answer you gave. ⛔ Member uses the system yet; nothing is live — ⭐ every question is about the
-> rule the system will follow once it goes live, ⛔ about any real person.
+> `3-17`, story v1.2, Task 0.5), on the readings that story recommends; BigDev reads this note before it goes, and any question BigDev
+> decides to keep as the author's is struck from it before sending. Every question comes from your answers of 27 November (Decisions
+> `2026-11-27-515` and `-522`) or from something found while building on them. ⛔ Nothing here re-opens an answer you gave. ⛔ Member
+> uses the system yet; nothing is live — ⭐ every question is about the rule the system will follow once it goes live, ⛔ about any real
+> person.
 
 ## §0 — the gate
 
-**It is the Panel's:** whose family is helped, and by which date, for a member who joined by paying before the fee was made optional
-(P1 — the build reads your words *"every member, paid or not"* more narrowly than you wrote them); how a free member's family is judged
-after you make the fee required again (P2 — your answer was limited to the time the fee is optional); what a family is told in a case
-you have not ruled (P3 — a disclosure); who may turn the optional fee on and off, and where (P4 — your words *"until you decide
-otherwise"*); the length of the joining wait, where your answer and the written plan disagree (P5 — two texts in conflict; the wait is
-the trustees' to set); and your attestation that the switch may join the short list of switches allowed to change what a member gets
-(P6). **Split out and ⛔ asked — ours:** how the switch is built, how a free member is recorded, the screens' words, the staff's words,
-the order of the work (the registration note's split, which you did not object to). Shown for information below. **Counsel's** question
-(a fee-free membership's legal footing) is on the counsel list, ⛔ asked here. **Stripped of every reference:** *"before the optional
-fee is switched on anywhere: who is judged by which day, what happens if you switch it off, what a family is told, who turns it on, and
-how long the wait is."*
+**It is the Panel's:** who may make the fee required again, and where (P4 — your words *"until you decide otherwise"*); how a free
+member's family is judged once you do (P2 — your answer was limited to the time the fee is optional); whose family is helped, and by
+which date, for a member who joined by paying while the fee was required (P1 — the build reads your words *"every member, paid or not"*
+more narrowly than you wrote them); what a family is told in a case you have not ruled (P3 — a disclosure); the length of the joining
+wait, where your answer and the written plan disagree (P5 — two texts in conflict; the wait is the trustees' to set); and your
+attestation that the switch may join the short list of switches allowed to change what a member gets (P6). **Split out and ⛔ asked —
+ours:** how the switch is built, how a free member is recorded, the screens' words, the staff's words, the order of the work (the
+registration note's split, which you did not object to). Shown for information below, with two readings you may object to: that the
+fee is optional from the first day (item 6) and that go-live does not wait on counsel (item 7). **Stripped of every reference:**
+*"the fee will be optional from the first day: who may make it required again, what happens to free members if you do, who is judged
+by which day, what a family is told, and how long the wait is."*
 
 ---
 
@@ -32,9 +32,9 @@ how long the wait is."*
 
 # The questions
 
-**In one sentence:** six short questions about the optional ₹110 fee, each answerable with a letter — three about whose family will be
-helped and what they will be told, two about turning the fee on and off and the length of the wait, and one confirmation. ⛔ Member
-exists yet: each answer sets the rule before anyone joins.
+**In one sentence:** following your answers, the ₹110 fee will be optional from the first day in every Pariwar; six short questions,
+each answerable with a letter — two about making the fee required again, two about whose family is helped and what they are told, one
+about the length of the wait, and one confirmation. ⛔ Member exists yet: each answer sets the rule before anyone joins.
 
 **Why they cannot be decided without you:** each one decides what the Trust owes a family, what it tells them, or when your own
 answer takes effect.
@@ -43,41 +43,55 @@ answer takes effect.
 
 **The system can only judge a claim by what it recorded when the person joined — never by whether the fee happens to be optional on
 the day of the claim.** That is a fixed rule of the system's design: a setting that can be switched on and off may never steer a claim.
-So "everyone is judged by the day of Submit while the fee is optional" can be built for everyone who joined *while* it was optional —
-but not, without new work, for people who joined by paying *before* it was made optional (P1), and it keeps applying to free members
-after it is switched off (P2).
+So "everyone is judged by the day of Submit while the fee is optional" is built for everyone who joins while it is optional — from the
+first day, that is everyone. It keeps applying to them if you later make the fee required (P2); and it does not reach someone who
+joined by paying while the fee was required, if it is later made optional again (P1).
 
 ---
 
-# Part A — whose family is helped, and what they are told
+# Part A — making the fee required again
 
-## P1 — a Pariwar that starts with the fee required and makes it optional later
+## P4 — who may make the fee required again, and where
 
-You said: *"While the fee is optional, everyone is judged by the day of Submit — paying, or paying late, never changes it."* That answer
-was to a question about members who join while the fee is optional. It does not say what happens, in a Pariwar that goes live with the
-fee **required** and makes it optional later, to a member who **paid and joined before** that. (In a Pariwar where the fee is optional
-from its first day, this never arises — see P4.) Example: in such a Pariwar a member pays on 5 March, but only confirms the payment in
-the app on 9 March, and dies on 7 March — after the fee was made optional there. Under your 21 November rule the bank's date (5 March)
-counts, so the family is helped.
+The fee will be optional from the first day in every Pariwar (item 6 below). The system can make it required again **one Pariwar at a
+time** — required in one Pariwar, optional in another. Your answer (*"Both optional until you decide otherwise"*) was in words for the
+whole Trust.
 
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
-| **A** | **They keep the fee rule they joined under** — judged by the date the fee was paid (the bank's date where it is earlier) (our suggestion). | In the example, the family is helped. A member is always judged by the rule in force when they joined. | Your words were *"every member, paid or not"*: this keeps the older rule for one group of members. |
-| **B** | **They too are judged by the day they finished joining**, once the fee is optional in their Pariwar. | In the example, the family is refused (joining finished on 9 March, after the death). | Some families the 21 November rule would help are refused. The system must first record, Pariwar by Pariwar, when the fee was optional — new work, and the fee cannot be made optional in such a Pariwar until it is built. |
+| **A** | **Only you, by a recorded decision each time** — naming the Pariwars (or the whole Trust) where the fee becomes required; making it optional again is also only yours (our suggestion). | You decide where teachers must pay, and when. | A decision from you for each step (one decision can name several Pariwars). |
+| **B** | **Only you, and only for the whole Trust at once.** | The fee is the same everywhere. | One Pariwar's circumstances cannot be met on their own. |
 
-## P2 — if you later make the fee required again, a member who joined without paying
+## P2 — if you make the fee required again, a member who joined without paying
 
-This can arise only after the fee has been optional somewhere and you then make it required again. Your answer covered the time the
-fee is optional. If you later make it required again, you said a free member gets *"the same 3-month
-grace a renewing member gets"* to pay. You did not say how their family's claim is judged meanwhile, or later.
+Your answer covered the time the fee is optional. If you make it required again, you said a free member gets *"the same 3-month grace
+a renewing member gets"* to pay. You did not say how their family's claim is judged meanwhile, or later.
 
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
 | **A** | **Still by the day they pressed Submit**, as while the fee was optional (our suggestion). | A member you let join free stays covered exactly as when they joined. | Your rule *"refused if the fee was never paid"* does not apply to them, even while the fee is required again. |
-| **B** | **By the fee rules again** — a member who never paid is not helped. | A free member's family is refused from the day you switch the fee back on. | It takes cover away during the 3-month grace you promised them, before they could pay. |
+| **B** | **By the fee rules again** — a member who never paid is not helped. | A free member's family is refused from the day the fee becomes required. | It takes cover away during the 3-month grace you promised them, before they could pay. |
 
-⚠ The 3-month grace for free members is ⛔ built yet; we would not suggest switching the fee off anywhere it was on until it is
-("Shown for information" 2).
+⚠ The 3-month grace for free members is ⛔ built yet; we would not suggest making the fee required anywhere until it is ("Shown for
+information" 2).
+
+---
+
+# Part B — whose family is helped, and what they are told
+
+## P1 — a member who paid while the fee was required, if it is later made optional again
+
+This arises only if you make the fee required in a Pariwar (P4) and later optional again. You said: *"While the fee is optional,
+everyone is judged by the day of Submit — paying, or paying late, never changes it."* That answer was to a question about members who
+join while the fee is optional. It does not say what happens to a member who **paid and joined while the fee was required**.
+Example: while the fee is required, a member pays on 5 March but only confirms the payment in the app on 9 March, and dies on 7 March;
+the claim is decided in April, after the fee was made optional again. Under your 21 November rule the bank's date (5 March) counts, so
+the family is helped.
+
+| | Option | What changes for a person | Cost |
+|---|---|---|---|
+| **A** | **They keep the fee rule they joined under** — judged by the date the fee was paid (the bank's date where it is earlier) (our suggestion). | In the example, the family is helped. A member is always judged by the rule in force when they joined. | Your words were *"every member, paid or not"*: this keeps the older rule for one group of members. |
+| **B** | **They too are judged by the day they finished joining**, once the fee is optional again. | In the example, the family is refused (joining finished on 9 March, after the death). | Some families the 21 November rule would help are refused. The system must first record, Pariwar by Pariwar, when the fee was optional — new work, needed before the fee could be made optional again anywhere. |
 
 ## P3 — what a family is told when the person pressed Submit on or after the day they died
 
@@ -91,17 +105,7 @@ died."* You did not say whether the same words are used when the reason is the d
 
 ---
 
-# Part B — turning it on and off, and the wait
-
-## P4 — who turns the optional fee on and off, and where
-
-The switch works **one Pariwar at a time** — the fee can be optional in one Pariwar and required in another. Your answer (*"Both
-optional until you decide otherwise"*) was in words for the whole Trust. Your answer also left *when* it is turned on as a separate act.
-
-| | Option | What changes for a person | Cost |
-|---|---|---|---|
-| **A** | **Only you, by a recorded decision, each time** — naming the Pariwars it is turned on in (including whether a Pariwar starts with the fee optional from its first day), after counsel answers; and turning it off is also only yours (our suggestion). | You decide which teachers can join free, and when. | A decision from you for each step (one decision can name several Pariwars). |
-| **B** | **You decide once that it may be turned on; the Trust's officers then turn it on Pariwar by Pariwar** after counsel answers; turning it off stays yours. | Faster, Pariwar by Pariwar. | An officer, not you, chooses which teachers can join free first. |
+# Part C — the wait, and a confirmation
 
 ## P5 — the joining wait: 15 days or 30?
 
@@ -117,41 +121,48 @@ is set for any real Pariwar yet. It is the same wait for members who pay and mem
 ## P6 — confirming the switch may be added to the short list
 
 A setting that changes what a member gets can only be added to the system's short list of such switches with your attestation
-recorded. We propose to add this one on the strength of your answer that the fee may be optional, recorded as **awaiting your
-attestation** — as was done for the first four switches in August, which you then ratified.
+recorded. We propose to add this one — the setting that makes the fee required again in a Pariwar — on the strength of your answer that
+the fee may be optional, recorded as **awaiting your attestation**, as was done for the first four switches in August, which you then
+ratified.
 
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
-| **A** | **Attested** (our suggestion). | Nothing — the switch stays off until you turn it on (P4). | — |
-| **B** | **Not attested** — the switch is taken out until you have considered it separately. | Nothing until then. | The optional fee cannot be turned on anywhere until you do. |
+| **A** | **Attested** (our suggestion). | Nothing — the fee stays optional until you make it required (P4). | — |
+| **B** | **Not attested** — the switch is taken out until you have considered it separately. | Nothing until then — the fee stays optional everywhere. | Until you do, the fee cannot be made required again anywhere without new work. |
 
 ---
 
 # Shown for information — ⛔ asked (object if you disagree)
 
-1. **Correction.** Your 27 November answer recorded us telling you *"the switch is built and stays off"*. It was ⛔ built then; it is
-   being built now, and it will stay off until you turn it on.
-2. **Switching it off would have a cost, as the system is built.** The grace period counts from each member's renewal date, so once
-   members exist, a member whose grace would have run out while the fee was optional — payer or not — would be given grace and lapse
-   on two days in a row if the fee were made required again. A grace counted from the switch-off is ⛔ built. ⇒ If you decide to switch it off before that exists, this is the cost.
-3. **While the fee is optional, renewal reminders are not sent** in that Pariwar — your answer means nobody loses their membership for
-   not renewing, so a reminder about a coming grace period would be untrue.
-4. **As the system is built, the joining wait is ⛔ checked when a claim comes in — for anyone, payer or not.** We told you before that *"the 15-day wait is
-   the only protection"*. Tracing the system for this note, we found no place where a claim is refused, or held, because the person
-   died before their wait ended; the wait is shown to staff on the claim, and your earlier ruling says such members' eligibility
-   *"follows the existing rules"*. This is not caused by the optional fee and is not changed by it. ⇒ We are tracing it fully and
-   will bring it to you as its own question.
+1. **Correction.** Your 27 November answer recorded us telling you *"the switch is built and stays off until the Panel rules"*. It was
+   ⛔ built then; it is being built now — and, following your answers, the fee will be optional from the first day (item 6).
+2. **Making the fee required again would have a cost, as the system is built.** The grace period counts from each member's renewal
+   date, so once members exist, a member whose grace would have run out while the fee was optional — payer or not — would be given
+   grace and lapse on two days in a row when the fee is made required. A grace counted from that moment is ⛔ built. ⇒ If you decide
+   to make the fee required before it exists, this is the cost.
+3. **While the fee is optional — everywhere, unless you make it required — renewal reminders are not sent**: your answer means nobody
+   loses their membership for not renewing, so a reminder about a coming grace period would be untrue.
+4. **As the system is built, the joining wait is ⛔ checked when a claim comes in — for anyone, payer or not.** We told you before that
+   *"the 15-day wait is the only protection"*. Tracing the system for this note, we found no place where a claim is refused, or held,
+   because the person died before their wait ended; the wait is shown to staff on the claim, and your earlier ruling says such members'
+   eligibility *"follows the existing rules"*. This is not caused by the optional fee and is not changed by it. ⇒ We are tracing it
+   fully and will bring it to you as its own question.
 5. **A member who joined without paying can pay at any time** from the app's home screen; the staff's words on the claim screens
    change to say "paid the joining fee, or pressed Submit" where today they say only "paid the joining fee".
+6. **Optional from the first day.** Your answers were *"Both optional until you decide otherwise"* and *"The fee may be made optional
+   now"*; your 27 November answer also listed *when* the fee is first made optional as a separate act. We read your answers together
+   as optional from the first day, in every Pariwar. ⇒ Object if you meant it to wait for a further decision of yours.
+7. **Counsel.** We are ⛔ waiting for counsel's answer — whether a fee-free membership changes the Trust's legal footing — before going
+   live. The question stays open with counsel.
 
 ---
 
 # What is at stake right now
 
 - **Live today:** nothing — ⛔ member uses the system.
-- **Blocked:** turning the optional fee on in any Pariwar waits on these answers (and on counsel). The building does ⛔ wait: it goes
-  ahead on our suggestions.
-- **If nothing is decided:** the switch stays off everywhere, and the fee stays required.
+- **Blocked:** the building does ⛔ wait — it goes ahead on our suggestions. Going live waits on your answers being recorded.
+- **If nothing is decided:** the system is built on our suggestions, with the fee optional everywhere; nothing goes live until you
+  answer.
 
 ---
 
@@ -163,20 +174,23 @@ attestation** — as was done for the first four switches in August, which you t
   rulebook's §2.2 for renewal; renewal is §2.3 (§2.2 is joining). The building plan for this switch first read your F4 answer as
   covering only members who joined while the fee was optional, and recorded that as our reading rather than asking you — P1 asks.
 - **Still uncertain:** item 4 above (the trace is not complete); counsel's answer; the wait's length for real Pariwars (P5).
-- **Reworded before sending (2026-11-28, BigDev: the code is not in production, so no members exist):** P1, P2, P4, information items 2
-  and 4 and the plain-English summary now speak of the rule after go-live, ⛔ of real members; ⛔ option or suggestion changed.
+- **Changed before sending (2026-11-28, BigDev):** first reworded because the code is not in production, so no members exist; then
+  rewritten because BigDev decided the fee is **optional from the first day** (the earlier draft had it off until you turned it on, and
+  asked who turns it on). P4 now asks who makes it required again; P1 now arises only if the fee is made required and later optional
+  again; P6's costs, items 1–3 and the summary follow; items 6 and 7 are new. ⛔ Other option or suggestion changed.
 
 ---
 
 # In plain English
 
-Nobody uses the system yet, so these answers set the rules before anyone joins. Before the ₹110 fee can be made optional anywhere, six
-small things need your word. We suggest: in a Pariwar that makes the fee optional later, people who paid and joined before that keep
-the fee rule they joined under (P1 A); people who joined free stay judged by the day they pressed Submit even if you later make
-the fee required again (P2 A); a family refused because the person pressed Submit on or after the day they died hears the same words
-as for a late fee (P3 A); only you turn the optional fee on or off, naming the Pariwars each time (P4 A); the joining wait is 15 days,
-as you said (P5 A); and you confirm the switch may be on the short list (P6 A). Separately, we found that the joining wait is not
-checked when a claim comes in, for anyone — we will bring that to you as its own question.
+Nobody uses the system yet, so these answers set the rules before anyone joins. Following your answers, the ₹110 fee will be optional
+from the first day in every Pariwar. We suggest: only you can make the fee required again, naming the Pariwars each time (P4 A);
+people who joined free stay judged by the day they pressed Submit even if you later make the fee required (P2 A); if the fee is ever
+required and then optional again, people who paid while it was required keep the fee rule they joined under (P1 A); a family refused
+because the person pressed Submit on or after the day they died hears the same words as for a late fee (P3 A); the joining wait is 15
+days, as you said (P5 A); and you confirm the switch may be on the short list (P6 A). We are not waiting for counsel before going live
+(item 7). Separately, we found that the joining wait is not checked when a claim comes in, for anyone — we will bring that to you as its
+own question.
 
 If this section and the evidence below ever disagree, the evidence is the record.
 
@@ -219,7 +233,10 @@ If this section and the evidence below ever disagree, the evidence is the record
   question concerned members who joined while the fee was optional.
 - A free member's claim after the switch is off (P2): the Supersedes clause holds *"only then"*; Q3 A rules membership, ⛔ claims.
 - The family's words for a Submit-day refusal (P3): `-473` Q3 B's scope was a late fee; `-474` builds each line only in the case ruled.
-- Per Pariwar; who turns it on or off (P4): ⛔ in either note; `-515` lists *"When the switch is turned on"* under "does NOT cover".
+- Per Pariwar; who makes the fee required again (P4): ⛔ in either note. When the fee is first made optional: `-515` lists *"When the
+  switch is turned on"* under "does NOT cover" — read with Q1 B and F5 B as optional from the first day (BigDev, 2026-11-28; item 6).
+- Counsel's question (item 7): `-515` "does NOT cover" — *"Counsel's half"*; going live without its answer is the author's call
+  (`-522` Consequence 1, the author's, superseded for go-live).
 - The wait's length (P5): PRD FR-1 *"v1: 30 days"*; FR-8 *"v1 launches at **30-day** general-death lock-in. Lock-in duration is a
   **trustee-adjustable rule-registry parameter**"* — a specification, ⛔ a ruling; Niyamavali §2.2 says 15 days (a rulebook, ⛔ a ruling).
 - The admission attestation (P6): ⛔ recorded for this switch.
@@ -229,7 +246,8 @@ If this section and the evidence below ever disagree, the evidence is the record
 - The capability bar forbids a flag read under `packages/domain/src/claim`, `packages/validity-service/src`, `packages/domain/src/pool`,
   `packages/domain/src/contribution` (`governance_boundary.yaml`: *"A flag must never condition claim lifecycle or disbursement
   routing"*). Story 3.17 judges a claim by the member's recorded JOINING EVENT (a new `member.joining_submitted` for anyone who joins
-  while the switch is on, payers included), ⛔ by the switch.
+  while the fee is optional, payers included), ⛔ by the switch. The switch is `joining_fee_required`: off by default (every flag
+  defaults off — `packages/domain/tests/feature-flags/registry.test.ts`), so the fee is optional unless it is turned on in a Pariwar.
 - The bank's date (Story 6.39a, `-473` Q2 B) applies to a member judged by a fee date: `chooseFeeDate`
   (`packages/domain/src/claim/fee-bank-date-read.ts`) takes the earlier of the recorded and bank dates.
 - The flag is per Pariwar with a global tier (`apps/api/src/modules/feature-flags/routes.ts`); `feature_flag.flip` is held by

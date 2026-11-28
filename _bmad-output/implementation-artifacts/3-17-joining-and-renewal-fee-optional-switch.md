@@ -711,7 +711,7 @@ for the new buttons; TTS-off capture) — or recorded un-attested in BigDev's wo
       cards at the named spot; the lock-in widget's status query and rationale variant; invalidation on payment; en + hi keys (BigDev's
       Hindi review recorded); unit tests for the payment step's optional / required / 409 / outstanding / status-failure / intent-503 arms and each
       card's show / hide (locale-distinct mock `t`, footgun #71 (d)) plus a real-`t()` leg per new key in both locales.
-- [ ] **Task 8 — Staff words (DL11)**: the six items — helpline, identity-check label, console (submitted variant + intro), deny-reason
+- [x] **Task 8 — Staff words (DL11)**: the six items — helpline, identity-check label, console (submitted variant + intro), deny-reason
       label and every line quoting it, the gate lines (admin ×3 + API), the deny-guard line (admin + API + domain detail); their tests
       (AC 13 (iv)).
 - [ ] **Task 9 — Records (DL12)**: PRD, architecture, epics dated lines; deferred-work items and dispositions; the roster row; sprint-status

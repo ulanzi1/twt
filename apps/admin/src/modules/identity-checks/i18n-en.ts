@@ -75,7 +75,8 @@ export const identityCheckEn = {
     // The member's state for a member NOT awaiting a check (`-505` item 4); `lock-in` / `pending-valid` read in the queue's words.
     stateLabels: {
       'pending-kyc': 'Has not finished joining',
-      'pending-fee': 'Fee not paid yet',
+      // Story 3.17 (DL11 item 2; `-524` item 9, amending `-505` item 4) — distinct from `pending-kyc`'s "Has not finished joining".
+      'pending-fee': 'Identity checked, joining not finished',
       active: 'Active member',
       'active-in-grace': 'Active, payment overdue',
       'lapsed-unpaid': 'Lapsed: not paid',

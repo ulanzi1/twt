@@ -334,7 +334,9 @@ const EN: Record<string, string> = {
   'helpline.intake.refused.left': 'This member had left the Trust. A claim cannot be filed. Read back to the caller the member ID or mobile number you searched with, to check it.',
   'helpline.intake.refused.removed': 'This member had been removed from the Trust. A claim cannot be filed. Read back to the caller the member ID or mobile number you searched with, to check it.',
   'helpline.intake.refused.erased': "This member's record was erased at their request. A claim cannot be filed. Read back to the caller the member ID or mobile number you searched with, to check it.",
-  'helpline.intake.refused.not_paid': 'This person gave their details but never paid the joining fee. A claim cannot be filed. Read back to the caller the member ID or mobile number you searched with, to check it.',
+  // ⭐ Story 3.17 (DL11 item 1; Decision `2026-11-28-524` item 9, amending Story 6.38's line) — `pending-fee` now means "never
+  // finished joining" (a payer with steps outstanding stays there too; no app button is labelled "Submit").
+  'helpline.intake.refused.not_paid': 'This person gave their details but never finished joining. A claim cannot be filed. Read back to the caller the member ID or mobile number you searched with, to check it.',
   'helpline.intake.refused.tellCaller':
     'If the details are right, tell the caller: the person was not a member of the Trust when they died, so a claim cannot be filed.',
 };

@@ -16,8 +16,9 @@ const MEMBERSHIP_CHECK_REQUIRED_MESSAGES: Record<claim.MembershipCheckWaitReason
   stale: 'The certificate changed since the membership check — check again.',
   // Story 6.39a (DL7 — `2026-11-27-510`, approved word for word). ⛔ `stale`: the certificate did NOT change.
   bank_date_recorded: "The finance officer recorded the bank's date for the joining fee — check again.",
+  // ⭐ Story 3.17 (DL11 item 5; Decision `2026-11-28-524` item 9, amending `-474` item 3) — true for a payer and a Submit-joiner.
   fee_after_death:
-    'The joining fee was not paid before the date of death on the certificate. No drive can open for this claim.',
+    'The membership check found the member had not joined (paid the joining fee, or pressed Submit) before the date of death on the certificate. No drive can open for this claim.',
   identity_not_confirmed: "The person's identity has not been confirmed.",
 };
 
@@ -26,5 +27,6 @@ export function membershipCheckRequiredMessage(reason: claim.MembershipCheckWait
 }
 
 /** The deny-reason guard's refusal (DL9, DL12) — `<prefix>.fee_paid_after_death_not_shown`. */
+// ⭐ Story 3.17 (DL11 item 6; `-524` item 9, amending `-476`).
 export const FEE_PAID_AFTER_DEATH_NOT_SHOWN_MESSAGE =
-  'This reason can be used only when the membership check found the fee was not paid before the date of death.';
+  'This reason can be used only when the membership check found the fee was not paid before the date of death, or — for a member judged by the day of Submit — that Submit was on or after the date of death.';

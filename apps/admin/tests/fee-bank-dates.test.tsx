@@ -96,8 +96,8 @@ const DL11 = {
   promptReason: 'Choose why the recorded date is wrong.',
   promptNote: 'Write a note — which statement, and what you saw.',
   amendedNote:
-    'No drive can open for this claim on the recorded date. Record the check. If the member may have paid before the death, then ask the finance officer to check the Trust\'s bank statement before you deny; otherwise deny the claim with the reason "Fee paid after the death".',
-  todaysNote: 'No drive can open for this claim. Record the check, then deny the claim with the reason "Fee paid after the death".',
+    'No drive can open for this claim on the recorded date. Record the check. If the member may have paid before the death, then ask the finance officer to check the Trust\'s bank statement before you deny; otherwise deny the claim with the reason "Fee paid, or Submit pressed, after the death".',
+  todaysNote: 'No drive can open for this claim. Record the check, then deny the claim with the reason "Fee paid, or Submit pressed, after the death".',
   bankChanged: "The finance officer recorded the bank's date since you opened this check. It has been reloaded — check again.",
   samePerson: "You recorded the bank's date on this claim, so another person must record this check.",
   bankWait: "The finance officer recorded the bank's date for the joining fee — check again.",

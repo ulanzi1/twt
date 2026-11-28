@@ -716,7 +716,8 @@ export class FeePaidAfterDeathNotShownError extends Error {
   public readonly name = 'FeePaidAfterDeathNotShownError';
   public constructor(public readonly claimCaseId: string) {
     super(
-      `[membership-check] claim ${claimCaseId}: the reason 'fee_paid_after_death' needs a current membership check that found the fee was not paid before the date of death`,
+      // Story 3.17 (DL11 item 6; `-524` item 9, amending `-476`) — the domain's detail, in step with the two staff lines.
+      `[membership-check] claim ${claimCaseId}: the reason 'fee_paid_after_death' needs a current membership check that found the fee was not paid before the date of death, or — for a member judged by the day of Submit — that Submit was on or after the date of death`,
     );
   }
 }

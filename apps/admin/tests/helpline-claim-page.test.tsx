@@ -534,7 +534,7 @@ describe('<HelplineClaimPage> — the claim door refusal (Story 6.38)', () => {
     ['left', 'This member had left the Trust. A claim cannot be filed. Read back to the caller the member ID or mobile number you searched with, to check it.'],
     ['removed', 'This member had been removed from the Trust. A claim cannot be filed. Read back to the caller the member ID or mobile number you searched with, to check it.'],
     ['erased', "This member's record was erased at their request. A claim cannot be filed. Read back to the caller the member ID or mobile number you searched with, to check it."],
-    ['not_paid', 'This person gave their details but never paid the joining fee. A claim cannot be filed. Read back to the caller the member ID or mobile number you searched with, to check it.'],
+    ['not_paid', 'This person gave their details but never finished joining. A claim cannot be filed. Read back to the caller the member ID or mobile number you searched with, to check it.'],
   ];
 
   it('⭐ the exact-line cases below cover EXACTLY the contracts tuple, and every reason in it has an operator line', () => {

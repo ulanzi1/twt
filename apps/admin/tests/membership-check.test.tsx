@@ -64,17 +64,17 @@ const DL12 = {
   stale: 'The certificate changed since the membership check — check again.',
   identity: "The person's identity has not been confirmed.",
   feeConsole:
-    'The joining fee was not paid before the date of death on the certificate. No drive can open for this claim — deny it with the reason "Fee paid after the death".',
+    'The membership check found the member had not joined (paid the joining fee, or pressed Submit) before the date of death on the certificate. No drive can open for this claim — deny it with the reason "Fee paid, or Submit pressed, after the death".',
   feeFinalVote:
-    'The joining fee was not paid before the date of death on the certificate. No drive can open for this claim — refuse it in the final vote with the reason "Fee paid after the death".',
-  feeR9AndClosure: 'The joining fee was not paid before the date of death on the certificate. No drive can open for this claim.',
+    'The membership check found the member had not joined (paid the joining fee, or pressed Submit) before the date of death on the certificate. No drive can open for this claim — refuse it in the final vote with the reason "Fee paid, or Submit pressed, after the death".',
+  feeR9AndClosure: 'The membership check found the member had not joined (paid the joining fee, or pressed Submit) before the date of death on the certificate. No drive can open for this claim.',
   paidBefore: 'Paid before the death',
   paidSameDay: 'Paid on the day of death',
   paidAfter: 'Paid after the death',
   typedIn: 'Typed in at joining, never checked',
   digilocker: 'Checked through DigiLocker',
-  reasonLabel: 'Fee paid after the death',
-  notShown: 'This reason can be used only when the membership check found the fee was not paid before the date of death.',
+  reasonLabel: 'Fee paid, or Submit pressed, after the death',
+  notShown: 'This reason can be used only when the membership check found the fee was not paid before the date of death, or — for a member judged by the day of Submit — that Submit was on or after the date of death.',
 } as const;
 
 /** Story 6.39a (DL7 — `2026-11-27-510`, approved word for word) — the new wait reason's sentence, the same on every surface. */
@@ -498,7 +498,7 @@ describe('the words of every refusal — ⛔ never a raw code (DL12, G16)', () =
     expect(membershipCheckGateWords(gate({ available: false, passed: false, reason: null }))).toBe(t.approveBlocked.unavailable);
   });
 
-  it('⭐ AC6 — "Fee paid after the death" is offered in the DENY dropdown with its label, and ⛔ for an approval or an escalation', () => {
+  it('⭐ AC6 — "Fee paid, or Submit pressed, after the death" is offered in the DENY dropdown with its label, and ⛔ for an approval or an escalation', () => {
     const { rerender } = render(<ReasonCodeDropdown outcome="denied" value="" onChange={() => undefined} />);
     expect(screen.getByTestId('reason-option-fee_paid_after_death')).toHaveTextContent(DL12.reasonLabel);
     rerender(<ReasonCodeDropdown outcome="approved" value="" onChange={() => undefined} />);

@@ -766,7 +766,9 @@ export const verifierConsoleEn = {
     // Story 6.20 (D14, `2026-09-21-239`) — the District Admin's refusal on suspicion. Staff copy.
     post_death_nominee_change: 'Nominee changed on or after the date of death — refused on suspicion (appealable once)',
     // Story 6.39 (DL9, `2026-11-21-472` DL12) — deny only, and only while the membership check found it. Staff copy.
-    fee_paid_after_death: 'Fee paid after the death',
+    // ⭐ Story 3.17 (DL11 item 4; `-524` item 9, amending `-476`) — the label covers a member judged by the day of Submit too.
+    // The reason CODE is unchanged.
+    fee_paid_after_death: 'Fee paid, or Submit pressed, after the death',
     r9_routed_to_voting: 'R9 — routed to State-Trustee voting',
     other: 'Other (specify)',
   },
@@ -958,7 +960,8 @@ export const verifierConsoleEn = {
       bank_date_recorded: "The finance officer recorded the bank's date for the joining fee — check again.",
       identity_not_confirmed: "The person's identity has not been confirmed.",
       fee_after_death:
-        'The joining fee was not paid before the date of death on the certificate. No drive can open for this claim — deny it with the reason "Fee paid after the death".',
+        // Story 3.17 (DL11 items 4-5; `-524` item 9, amending `-474` item 3 / `-472` DL12).
+        'The membership check found the member had not joined (paid the joining fee, or pressed Submit) before the date of death on the certificate. No drive can open for this claim — deny it with the reason "Fee paid, or Submit pressed, after the death".',
       unavailable:
         'Whether the membership check has passed could not be checked. Reload the page — approval stays unavailable until it can be checked.',
     } as Record<string, string>,
@@ -971,7 +974,8 @@ export const verifierConsoleEn = {
       bank_date_recorded: "The finance officer recorded the bank's date for the joining fee — check again.",
       identity_not_confirmed: "The person's identity has not been confirmed.",
       fee_after_death:
-        'The joining fee was not paid before the date of death on the certificate. No drive can open for this claim — refuse it in the final vote with the reason "Fee paid after the death".',
+        // Story 3.17 (DL11 items 4-5).
+        'The membership check found the member had not joined (paid the joining fee, or pressed Submit) before the date of death on the certificate. No drive can open for this claim — refuse it in the final vote with the reason "Fee paid, or Submit pressed, after the death".',
     } as Record<string, string>,
     // The same 409 on the R9 panel — ⛔ instruction: the R9 denial does not take the reason. DL12.
     r9Gate: {
@@ -981,7 +985,9 @@ export const verifierConsoleEn = {
       // `toEqual` pins in `membership-check.test.tsx` enforce it — a miss would read as `not_checked`.
       bank_date_recorded: "The finance officer recorded the bank's date for the joining fee — check again.",
       identity_not_confirmed: "The person's identity has not been confirmed.",
-      fee_after_death: 'The joining fee was not paid before the date of death on the certificate. No drive can open for this claim.',
+      // Story 3.17 (DL11 item 5).
+      fee_after_death:
+        'The membership check found the member had not joined (paid the joining fee, or pressed Submit) before the date of death on the certificate. No drive can open for this claim.',
     } as Record<string, string>,
     passed: 'The membership check has passed.',
     // The fee half — the comparison the system made. DL12.
@@ -1009,12 +1015,13 @@ export const verifierConsoleEn = {
     noFeeReceipt:
       "The record of the member's joining fee cannot be identified, so the membership check cannot be recorded. Please tell the Super Admin.",
     feeAfterDeathNote:
-      'No drive can open for this claim. Record the check, then deny the claim with the reason "Fee paid after the death".',
+      // Story 3.17 (DL11 item 4) — the quoted label moves with it.
+      'No drive can open for this claim. Record the check, then deny the claim with the reason "Fee paid, or Submit pressed, after the death".',
     // Story 6.39a (DL11 — `2026-11-27-510`, amending `-474` item 3 for the one case the Panel changed): a blocking outcome
     // from the RECORDED date. Record-the-check FIRST (the finance officer can act only on a recorded check — DL5). A blocking
     // outcome from the BANK's date keeps `feeAfterDeathNote` above, unchanged.
     feeAfterDeathNoteRecorded:
-      'No drive can open for this claim on the recorded date. Record the check. If the member may have paid before the death, then ask the finance officer to check the Trust\'s bank statement before you deny; otherwise deny the claim with the reason "Fee paid after the death".',
+      'No drive can open for this claim on the recorded date. Record the check. If the member may have paid before the death, then ask the finance officer to check the Trust\'s bank statement before you deny; otherwise deny the claim with the reason "Fee paid, or Submit pressed, after the death".',
     // ⭐ Story 6.39a, K1-P (`2026-11-27-513` item 1, approved word for word) — when the bank's date DECIDES the outcome (`fee_date_source`
     // is `bank`), under the outcome line: the "paid on" line above it keeps the RECORDED date (DL6), so say which date the result rests on.
     feeBankDateResultNote: "This result uses the bank's date shown below, not the date the fee was recorded.",
@@ -1098,7 +1105,9 @@ export const verifierConsoleEn = {
     forbidden: 'You do not have permission to record the membership check on this claim.',
     refusedGeneric: 'The membership check could not be recorded.',
     // The deny reason's guard (DL9). DL12.
-    feePaidAfterDeathNotShown: 'This reason can be used only when the membership check found the fee was not paid before the date of death.',
+    // Story 3.17 (DL11 item 6; `-524` item 9, amending `-476`).
+    feePaidAfterDeathNotShown:
+      'This reason can be used only when the membership check found the fee was not paid before the date of death, or — for a member judged by the day of Submit — that Submit was on or after the date of death.',
   },
   deathCertificate: {
     heading: 'Death certificate review',

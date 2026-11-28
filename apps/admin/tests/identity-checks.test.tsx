@@ -810,7 +810,7 @@ describe('⭐ P14 + the contract change — the detail shows the member\'s state
     // the detail shows it; round 2 had hidden it for want of words).
     const approved: Array<[string, string]> = [
       ['pending-kyc', 'Has not finished joining'],
-      ['pending-fee', 'Fee not paid yet'],
+      ['pending-fee', 'Identity checked, joining not finished'],
       ['active', 'Active member'],
       ['active-in-grace', 'Active, payment overdue'],
       ['lapsed-unpaid', 'Lapsed: not paid'],
@@ -1608,7 +1608,7 @@ describe('⭐ R3 — the approved words (`-505` items 3–4), verbatim', () => {
     expect([t.queue.previous, t.queue.next]).toEqual(['Previous', 'Next']);
     expect(t.detail.stateLabels).toEqual({
       'pending-kyc': 'Has not finished joining',
-      'pending-fee': 'Fee not paid yet',
+      'pending-fee': 'Identity checked, joining not finished',
       active: 'Active member',
       'active-in-grace': 'Active, payment overdue',
       'lapsed-unpaid': 'Lapsed: not paid',

@@ -167,7 +167,7 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership-check wait on every
     not_checked: 'Membership check needed before approval.',
     stale: 'The certificate changed since the membership check — check again.',
     identity_not_confirmed: "The person's identity has not been confirmed.",
-    fee_after_death: 'The joining fee was not paid before the date of death on the certificate. No drive can open for this claim.',
+    fee_after_death: 'The membership check found the member had not joined (paid the joining fee, or pressed Submit) before the date of death on the certificate. No drive can open for this claim.',
   } as const;
 
   /** The ONE assertion every route makes: 409, its OWN prefix, the reason, the approved words — ⛔ a refusal. */
@@ -299,7 +299,7 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership-check wait on every
 
   // ── AC6 — the deny path is never gated; the dedicated reason is guarded ─────────────────────────────────────
 
-  const NOT_SHOWN = 'This reason can be used only when the membership check found the fee was not paid before the date of death.';
+  const NOT_SHOWN = 'This reason can be used only when the membership check found the fee was not paid before the date of death, or — for a member judged by the day of Submit — that Submit was on or after the date of death.';
 
   it('⭐ AC6 — P1: a DENY with ⛔ check succeeds (a denial is never gated); `fee_paid_after_death` is 409 `verifier_decision.fee_paid_after_death_not_shown` until the check says so, then it ends the claim', async () => {
     const plain = await seedWorld();

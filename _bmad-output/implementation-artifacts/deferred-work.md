@@ -35,6 +35,9 @@ section); the 500 path with no live leg (dev section); and the `pg_trigger_depth
 - **The writer's error vocabulary has drifted** — `no_fee_receipt` is reused for "the member's row cannot be read" (its approved line is about the
   joining fee) and `invalid_reason` covers both an unreal date and a blank note. A new refusal reason is a contracts + domain + admin-copy
   lockstep. **Trigger:** row `3-17` (it changes `fee_receipt_id`) or the next refusal reason.
+  - 2026-11-28 (row `3-17`, Story 3.17 DL10): trigger FIRED. **Disposition: seen at 3.17; reuse kept; ⛔ reason minted** — a check of a member who
+    joined without paying is refused the EXISTING `no_fee_receipt` (its approved line, about the joining fee, is true: there is none to look up).
+    The drift stays as described and stays open for the next refusal reason (BigDev "all as recommended", `-524`).
 - **Admin residuals that need BigDev's words or a UX call** — no visible in-flight line while the POST is pending (the fieldset disables; `aria-busy`
   is a patch item); the typed reference and note are discarded without a word when the officer opens another row or presses Close; a correction row
   (it already has a live record) has the same *"Record the bank date"* opener and nothing says that submitting supersedes the record.
@@ -84,6 +87,8 @@ section); the 500 path with no live leg (dev section); and the `pg_trigger_depth
   is reached in practice.
 - **`no_fee_receipt` does ⛔ reload the list** (pre-existing) — a state change, but ⛔ in `FEE_BANK_DATE_RELOAD_CODES`: the form stays open
   and each press gets the same refusal until a reload. **Trigger:** row `3-17` (it makes `fee_receipt_id` nullable).
+  - 2026-11-28 (row `3-17`, Story 3.17 DL10): **Closed by** row `3-17` — `'fee_bank_date.no_fee_receipt'` added to `FEE_BANK_DATE_RELOAD_CODES`
+    (`apps/admin/src/api/hooks.ts`), with its leg in `apps/admin/tests/fee-bank-dates.test.tsx` ("`no_fee_receipt` shows its line and RELOADS").
 
 ## Deferred from: the fix-diff review round 2 of 6-39a-bank-date-for-a-fee-recorded-after-the-death.md (2026-11-27)
 

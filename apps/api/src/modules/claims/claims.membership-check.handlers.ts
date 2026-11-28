@@ -187,7 +187,11 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
         throw new ConflictError(REFUSAL_MESSAGES.certificate_date_unreadable, 'membership_check.certificate_date_unreadable');
       }
 
-      const receipt = await claimDomain.readJoiningFeeReceipt(scopeTx.tx, pariwarId, claimRow.deceasedMemberId);
+      // ⭐ Story 3.17 (DL8) — HOW the member joined, from the recorded stream (⛔ the switch): a `paid` joining act keeps
+      // 6.39 / 6.39a's path exactly; a `submitted` one is judged by the IST day of Submit, with ⛔ receipt and ⛔ bank date.
+      const act = await claimDomain.readJoiningAct(scopeTx.tx, pariwarId, claimRow.deceasedMemberId);
+      const receipt = act?.kind === 'paid' ? act.receipt : null;
+      const submittedOn = act?.kind === 'submitted' ? claimDomain.feeDateOf(act.occurredAt) : null;
       const kyc = await claimDomain.readDeceasedKycStanding(scopeTx.tx, pariwarId, claimRow.deceasedMemberId);
       const live = await claimDomain.getLiveMembershipCheck(scopeTx.tx, pariwarId, cid);
       const gate = await claimDomain.membershipCheckApprovalState(scopeTx.tx, pariwarId, cid, claimRow.deceasedMemberId);
@@ -197,10 +201,12 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
           ? claimDomain.considerableFeeBankDate(await claimDomain.getLiveFeeBankDate(scopeTx.tx, pariwarId, cid), receipt.receiptId)
           : null;
       const chosen = receipt !== null ? claimDomain.chooseFeeDate(receipt.paidAt, bankDate) : null;
+      const comparedDate = chosen !== null ? chosen.feeDate : submittedOn;
       const feeOutcome =
-        deathDate.state === 'readable' && chosen !== null
-          ? claimDomain.compareFeeCalendarDateWithDeathDate(chosen.feeDate, deathDate.date)
+        deathDate.state === 'readable' && comparedDate !== null
+          ? claimDomain.compareFeeCalendarDateWithDeathDate(comparedDate, deathDate.date)
           : null;
+      const feeDateSource = submittedOn !== null ? 'submitted' : (chosen?.source ?? 'recorded');
 
       // ⭐ Records WHO opened the certificate's date on WHICH claim — ⛔ never the date, ⛔ never the fee's date.
       emitAuthAuditBestEffort(deps, request, 'admin_claim.membership_check_read', {
@@ -213,7 +219,9 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
           fee_receipt_found: receipt !== null,
           fee_outcome: feeOutcome,
           // Story 6.39a (DL12; code review 2026-11-27) — which date the outcome came from, and the record considered (codes / ids).
-          fee_date_source: chosen?.source ?? 'recorded',
+          fee_date_source: feeDateSource,
+          // Story 3.17 — the joining event compared for a member who joined without a payment (an id; ⛔ the date).
+          joining_submitted_event_id: act?.kind === 'submitted' ? act.eventId : null,
           fee_bank_date_id: bankDate?.recordId ?? null,
           live_check_id: live?.checkId ?? null,
         },
@@ -225,7 +233,7 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
         expected_live_review_id: deathDate.state === 'readable' ? deathDate.reviewId : null,
         date_of_death: deathDate.state === 'readable' ? deathDate.date : null,
         fee_paid_on: receipt !== null ? claimDomain.feeDateOf(receipt.paidAt) : null,
-        fee_date_source: chosen?.source ?? 'recorded',
+        fee_date_source: feeDateSource,
         fee_bank_date: bankDate
           ? {
               record_id: bankDate.recordId,
@@ -235,6 +243,7 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
               recorded_at: bankDate.decidedAt.toISOString(),
             }
           : null,
+        submitted_on: submittedOn,
         fee_receipt_found: receipt !== null,
         fee_outcome: feeOutcome,
         fee_blocks_approval: feeOutcome !== null && claimDomain.MEMBERSHIP_CHECK_BLOCKING_FEE_OUTCOMES.includes(feeOutcome),
@@ -311,14 +320,17 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
           if (deathDate.state !== 'readable') {
             throw refuse('certificate_date_unreadable', `the accepted date is ${deathDate.state}`);
           }
-          const receipt = await claimDomain.readJoiningFeeReceipt(scopeTx.tx, pariwarId, claimRow.deceasedMemberId);
-          if (receipt === null) throw refuse('no_fee_receipt', "the member's joining receipt cannot be identified");
+          // ⭐ Story 3.17 (DL8) — the joining ACT (the recorded stream, ⛔ the switch).
+          const act = await claimDomain.readJoiningAct(scopeTx.tx, pariwarId, claimRow.deceasedMemberId);
+          if (act === null) throw refuse('no_fee_receipt', "the member's joining receipt cannot be identified");
+          const receipt = act.kind === 'paid' ? act.receipt : null;
 
           // ⭐ Story 6.39a (DL6) — the bank-date record considered: still the one the staff member saw (a currency token).
-          const bankDate = claimDomain.considerableFeeBankDate(
-            await claimDomain.getLiveFeeBankDate(scopeTx.tx, pariwarId, cid),
-            receipt.receiptId,
-          );
+          // ⛔ Story 3.17 — never for a member who joined without a payment (there is no payment to name, DL10).
+          const bankDate =
+            receipt === null
+              ? null
+              : claimDomain.considerableFeeBankDate(await claimDomain.getLiveFeeBankDate(scopeTx.tx, pariwarId, cid), receipt.receiptId);
           const seenBank = body.expected_fee_bank_date_id === null ? null : body.expected_fee_bank_date_id.toLowerCase();
           if ((bankDate === null ? null : (bankDate.recordId as string).toLowerCase()) !== seenBank) {
             throw refuse('bank_date_changed', 'the bank date on this claim changed after the check was opened');
@@ -326,14 +338,17 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
 
           // ⭐ N3 — the comparison, computed HERE from the stored facts: the EARLIER of the recorded date and the bank's
           // (DL6), by the ONE rule (DL2). ⛔ Nothing from the request.
-          const { feeDate } = claimDomain.chooseFeeDate(receipt.paidAt, bankDate);
+          // ⭐ Story 3.17 — or the IST day of Submit, for a member who joined without a payment (`-515` Q2 A, `-522` F4 A).
+          const feeDate =
+            act.kind === 'paid' ? claimDomain.chooseFeeDate(act.receipt.paidAt, bankDate).feeDate : claimDomain.feeDateOf(act.occurredAt);
           const feeOutcome = claimDomain.compareFeeCalendarDateWithDeathDate(feeDate, deathDate.date);
 
           result = await claimDomain.recordMembershipCheck(scopeTx.client, {
             claimCaseId: cid,
             pariwarId,
             computedAgainstReviewId: deathDate.reviewId,
-            feeReceiptId: receipt.receiptId,
+            feeReceiptId: receipt === null ? null : receipt.receiptId,
+            joiningSubmittedEventId: act.kind === 'submitted' ? act.eventId : null,
             expectedLiveCheckId: body.expected_live_check_id,
             computedAgainstFeeBankDateId: bankDate?.recordId ?? null,
             feeOutcome,
@@ -384,6 +399,8 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
           claim_case_id: claimCaseId,
           check_id: result.checkId,
           death_certificate_review_id: result.deathCertificateReviewId,
+          // Story 3.17 — `null` for a member who joined without a payment (`fee_date_source: 'submitted'` says so; the joining
+          // event is on the check row and in the read line).
           fee_receipt_id: result.feeReceiptId,
           fee_outcome: result.feeOutcome,
           // Story 6.39a (DL12) — which date the outcome came from (a code).

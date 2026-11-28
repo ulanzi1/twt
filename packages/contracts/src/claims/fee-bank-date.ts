@@ -57,7 +57,9 @@ export function feeBankDateRefusalReasonOf(code: unknown): FeeBankDateRefusalRea
  * ⚠ The SAME tuple as `MEMBERSHIP_CHECK_FEE_DATE_SOURCES` in `membership-check.ts` — kept local (that file imports this one;
  * ⛔ an import cycle) and pinned equal by `claims-fee-bank-date.test.ts`.
  */
-export const FEE_BANK_DATE_LIST_FEE_DATE_SOURCES = ['recorded', 'bank'] as const;
+// Story 3.17 — `submitted` joins the tuple to keep it EQUAL to the membership check's; the list never carries it in practice
+// (a check of a member who joined without a payment names ⛔ receipt, so the list's join on the receipt drops it — DL10).
+export const FEE_BANK_DATE_LIST_FEE_DATE_SOURCES = ['recorded', 'bank', 'submitted'] as const;
 
 /**
  * A payment reference as the UPI / NEFT form admits it — the payment confirm's OWN constant

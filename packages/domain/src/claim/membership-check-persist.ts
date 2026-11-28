@@ -16,6 +16,9 @@
 //   (3) the CERTIFICATE — the claim's current review must be ACCEPTED, and be the one the comparison was computed
 //       against (N4): re-asserted HERE, under the lock (the 6.21a D8 pattern);
 //   (4) the RECEIPT — the joining receipt must still be the one the comparison was computed against (DL3);
+//       ⭐ Story 3.17 (DL8) — re-asserted as the JOINING ACT (`readJoiningAct`, the receipt re-assert's twin): a member who
+//       joined by `member.joining_submitted` has ⛔ receipt, so the check names the joining EVENT instead, and both the
+//       compared receipt (`null`) and the compared event must still be what the handler used ⇒ else `stale`;
 //   (5) the IDENTITY — re-read under the lock (DL4): an unchecked identity must be judged, a checked one must not;
 //   (5b) the LIVE CHECK — still the one the staff member saw (`expectedLiveCheckId`; `null` = none): ⛔ a re-check
 //       supersedes a check its writer never saw ⇒ `check_changed` (code review 2026-11-21); a 23505 on the
@@ -62,7 +65,7 @@ import type { ClaimEventActor } from './events.js';
 import { isSameActorId } from './approver-own-visit.js';
 import { chooseFeeDate, considerableFeeBankDate, getLiveFeeBankDate } from './fee-bank-date-read.js';
 import { isIdentityCheckRequired, readDeceasedKycStanding } from './membership-check-approval.js';
-import { readJoiningFeeReceipt } from './membership-check-read.js';
+import { readJoiningAct } from './membership-check-read.js';
 import { projectClaimState } from './project.js';
 import { CLAIM_REVIEW_WINDOW_STATES } from './review-window.js';
 
@@ -94,8 +97,13 @@ export interface RecordMembershipCheckInput {
   readonly pariwarId: PariwarId;
   /** The ACCEPTED certificate review the handler computed the comparison against — re-asserted under the lock. */
   readonly computedAgainstReviewId: string;
-  /** The joining receipt the handler compared — re-asserted under the lock. */
-  readonly feeReceiptId: string;
+  /**
+   * The joining receipt the handler compared — re-asserted under the lock. ⭐ Story 3.17: `null` for a member who joined
+   * WITHOUT a payment (`member.joining_submitted`) — then `joiningSubmittedEventId` names the event compared.
+   */
+  readonly feeReceiptId: string | null;
+  /** Story 3.17 (DL8) — the `member.joining_submitted` event the handler compared; set iff `feeReceiptId` is `null`. */
+  readonly joiningSubmittedEventId?: string | null;
   /**
    * The LIVE check the staff member saw (the preview's `live_check.check_id`; `null` = they saw none) — re-asserted under
    * the lock, so a re-check never supersedes a check its writer never saw (code review 2026-11-21, family 12 (c)).
@@ -124,7 +132,10 @@ export interface RecordMembershipCheckInput {
 export interface RecordMembershipCheckResult {
   readonly checkId: ClaimMembershipCheckId;
   readonly deathCertificateReviewId: DeathCertificateReviewId;
-  readonly feeReceiptId: VyawasthaShulkReceiptId;
+  /** ⭐ Story 3.17 — `null` iff `feeDateSource === 'submitted'` (the member joined without a payment). */
+  readonly feeReceiptId: VyawasthaShulkReceiptId | null;
+  /** ⭐ Story 3.17 — the `member.joining_submitted` event compared; set iff `feeDateSource === 'submitted'`. */
+  readonly joiningSubmittedEventId: string | null;
   readonly feeOutcome: MembershipCheckFeeOutcome;
   /** Story 6.39a (DL6) — which fee date the outcome came from, and the bank-date record considered (or `null`). */
   readonly feeDateSource: MembershipCheckFeeDateSource;
@@ -201,7 +212,11 @@ export async function recordMembershipCheck(
   const db = bindScopedDb(client);
   // Ids are lower-cased: the contract's `z.string().uuid()` is unbranded, and stored ids are lower-case.
   const computedAgainst = input.computedAgainstReviewId.toLowerCase();
-  const comparedReceipt = input.feeReceiptId.toLowerCase();
+  const comparedReceipt = input.feeReceiptId === null ? null : input.feeReceiptId.toLowerCase();
+  const comparedJoiningEvent =
+    input.joiningSubmittedEventId === undefined || input.joiningSubmittedEventId === null
+      ? null
+      : input.joiningSubmittedEventId.toLowerCase();
 
   // (1) The claim-row lock.
   const [claimRow] = await db
@@ -227,13 +242,18 @@ export async function recordMembershipCheck(
     throw refuse('stale', 'the death certificate was reviewed again after the check was opened — open it again');
   }
 
-  // (4) The joining receipt — still the one the comparison used (DL3).
-  const receipt = await readJoiningFeeReceipt(db, input.pariwarId, claimRow.deceasedMemberId);
-  if (receipt === null) {
+  // (4) The joining act — still the one the comparison used (DL3; Story 3.17 DL8).
+  const act = await readJoiningAct(db, input.pariwarId, claimRow.deceasedMemberId);
+  if (act === null) {
     throw refuse('no_fee_receipt', "the member's joining receipt cannot be identified");
   }
-  if ((receipt.receiptId as string).toLowerCase() !== comparedReceipt) {
+  const receipt = act.kind === 'paid' ? act.receipt : null;
+  const joiningEventId = act.kind === 'submitted' ? act.eventId : null;
+  if ((receipt === null ? null : (receipt.receiptId as string).toLowerCase()) !== comparedReceipt) {
     throw refuse('stale', 'the joining receipt changed after the check was opened — open it again');
+  }
+  if ((joiningEventId === null ? null : joiningEventId.toLowerCase()) !== comparedJoiningEvent) {
+    throw refuse('stale', 'how the member joined changed after the check was opened — open it again');
   }
 
   // (5) The identity half — re-read under the lock (DL4): judged iff nobody has checked it.
@@ -263,8 +283,12 @@ export async function recordMembershipCheck(
     throw refuse('check_changed', 'the live membership check is not the one this check was opened against — open it again');
   }
 
-  // (5c) The bank date — still the record the handler computed against (DL6, TR7).
-  const considered = considerableFeeBankDate(await getLiveFeeBankDate(db, input.pariwarId, input.claimCaseId), receipt.receiptId);
+  // (5c) The bank date — still the record the handler computed against (DL6, TR7). ⛔ Story 3.17: a member who joined
+  // without a payment has no payment a bank date could name — ⛔ record is ever considered (DL10).
+  const considered =
+    receipt === null
+      ? null
+      : considerableFeeBankDate(await getLiveFeeBankDate(db, input.pariwarId, input.claimCaseId), receipt.receiptId);
   const consideredId = considered ? (considered.recordId as string).toLowerCase() : null;
   const computedAgainstBank =
     input.computedAgainstFeeBankDateId === null ? null : input.computedAgainstFeeBankDateId.toLowerCase();
@@ -275,7 +299,8 @@ export async function recordMembershipCheck(
   if (considered !== null && isSameActorId(considered.decidedByActorId, input.actorId)) {
     throw refuse('same_person', 'the actor recorded the bank date this check considers — another person records the check');
   }
-  const { source: feeDateSource } = chooseFeeDate(receipt.paidAt, considered);
+  const feeDateSource: MembershipCheckFeeDateSource =
+    receipt === null ? 'submitted' : chooseFeeDate(receipt.paidAt, considered).source;
   const feeBankDateId = considered?.recordId ?? null;
 
   // (6) Supersede the live check, insert the new one, emit the identity annotation.
@@ -303,10 +328,11 @@ export async function recordMembershipCheck(
       pariwarId: input.pariwarId,
       deceasedMemberId: claimRow.deceasedMemberId,
       deathCertificateReviewId: currentReviewId,
-      feeReceiptId: receipt.receiptId,
+      feeReceiptId: receipt === null ? null : receipt.receiptId,
       feeOutcome: input.feeOutcome,
       feeDateSource,
       feeBankDateId,
+      joiningSubmittedEventId: joiningEventId,
       identityRequired,
       identityOutcome: input.identityOutcome,
       identityReason,
@@ -349,7 +375,8 @@ export async function recordMembershipCheck(
   return {
     checkId,
     deathCertificateReviewId: currentReviewId,
-    feeReceiptId: receipt.receiptId,
+    feeReceiptId: receipt === null ? null : receipt.receiptId,
+    joiningSubmittedEventId: joiningEventId,
     feeOutcome: input.feeOutcome,
     feeDateSource,
     feeBankDateId,

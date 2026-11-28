@@ -22,7 +22,7 @@
 //   · ⛔ match ⇒ `null`: the check CANNOT be recorded (fail closed — the claim waits, ⛔ a guess; the staff line says
 //     "Please tell the Super Admin." — `-475`). Unreachable through the door since `-475`; kept as the defence.
 
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 
 import type { Db } from '../db.js';
 import type {
@@ -106,6 +106,52 @@ export async function readJoiningFeeReceipt(
   return receipt
     ? { receiptId: receipt.receiptId, paidAt: receipt.paidAt, utr: receipt.utr, amountInr: receipt.amountInr }
     : null;
+}
+
+/** The two events that can take a member OUT of `pending-fee` (Story 3.17 DL2 / I3). */
+export const JOINING_EVENT_TYPES = ['member.vyawastha_shulk_paid', 'member.joining_submitted'] as const;
+
+/**
+ * ⭐ Story 3.17 (DL8; I2 / I4) — HOW the deceased joined, read from the RECORDED stream (⛔ the switch — this root is barred
+ * from reading it, `governance_boundary.yaml`):
+ *   · `paid`      — the joining `member.vyawastha_shulk_paid` and its receipt (`readJoiningFeeReceipt`, unchanged): judged
+ *                   by the fee date (recorded or bank) — also if the fee is later made optional again (`-525` P1 A);
+ *   · `submitted` — `member.joining_submitted`: judged by the IST day of its `occurred_at` (the day of Submit — `-515` Q2 A,
+ *                   `-522` F4 A), whatever they pay later — also once the fee is made required again (`-525` P2 A);
+ *   · `null`      — the check CANNOT be recorded (fail closed, `no_fee_receipt`): no joining event, a `paid` joining event
+ *                   whose receipt cannot be identified, or ⚠ one joining event of EACH type (a raw write — the joining act
+ *                   is serialised, I3, so the door cannot produce it).
+ * The LOWEST-`event_version` joining event decides (the `readJoiningFeeReceipt` rule, kept — so two `paid` joining events
+ * still resolve as today, I1).
+ */
+export type JoiningAct =
+  | { readonly kind: 'paid'; readonly receipt: JoiningFeeReceipt }
+  | { readonly kind: 'submitted'; readonly eventId: string; readonly occurredAt: Date };
+
+export async function readJoiningAct(db: Db, pariwarId: PariwarId, memberId: MemberId): Promise<JoiningAct | null> {
+  const rows = await db
+    .select({ eventId: eventsLog.eventId, eventType: eventsLog.eventType, occurredAt: eventsLog.occurredAt })
+    .from(eventsLog)
+    .where(
+      and(
+        eq(eventsLog.streamId, memberId),
+        eq(eventsLog.pariwarId, pariwarId),
+        inArray(eventsLog.eventType, [...JOINING_EVENT_TYPES]),
+        sql`${eventsLog.payload}->>'from_state' = 'pending-fee'`,
+      ),
+    )
+    .orderBy(asc(eventsLog.eventVersion))
+    // A fixed bound: a member leaves `pending-fee` once (I3); a handful of raw rows is the most any stream could hold.
+    .limit(16);
+  const first = rows[0];
+  if (!first) return null;
+  const types = new Set(rows.map((r) => r.eventType));
+  if (types.has('member.vyawastha_shulk_paid') && types.has('member.joining_submitted')) return null; // fail closed
+  if (first.eventType === 'member.joining_submitted') {
+    return { kind: 'submitted', eventId: first.eventId, occurredAt: first.occurredAt };
+  }
+  const receipt = await readJoiningFeeReceipt(db, pariwarId, memberId);
+  return receipt ? { kind: 'paid', receipt } : null;
 }
 
 /** The claim's LIVE membership check, as the staff preview shows it (⛔ the note). */

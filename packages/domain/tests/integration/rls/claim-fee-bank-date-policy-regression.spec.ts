@@ -549,3 +549,85 @@ describe.skipIf(!hasDatabase)('migration 0219 — claim_membership_checks gains 
     expect((await s.client.query(`SELECT 1 FROM ${CHECKS} WHERE check_id = $1`, [c!.checkId])).rows).toEqual([]);
   });
 });
+
+// ── Story 3.17 — migration 0220: a check of a member who joined WITHOUT a payment (DL9; AC 8) ─────────────────────────
+// ⚠ Each refusal leg asserts the CONSTRAINT that refused it (a neighbour's refusal would pass a bare code check), and a
+// positive control proves a coherent `submitted` row inserts — so the refusals are not the table refusing everything.
+describe.skipIf(!hasDatabase)('Story 3.17 — migration 0220: the `submitted` fee date source', { timeout: 20000 }, () => {
+  setupLiveDb();
+  const SUBMITTED_COHERENCE = 'claim_membership_checks_fee_submitted_coherence_check';
+  const submitted = (s: Seeded, over: Partial<schema.ClaimMembershipCheckInsert> = {}): schema.ClaimMembershipCheckInsert =>
+    check(s, { feeReceiptId: null, feeDateSource: 'submitted', joiningSubmittedEventId: randomUUID(), ...over });
+
+  it('a coherent `submitted` check inserts: ⛔ receipt, the joining event named, ⛔ bank-date record (the positive control)', async () => {
+    const s = await seedClaimWithReviewAndPayment();
+    const [c] = await s.tx.insert(schema.claimMembershipChecks).values(submitted(s)).returning();
+    expect(c!.feeDateSource).toBe('submitted');
+    expect(c!.feeReceiptId).toBeNull();
+    expect(c!.joiningSubmittedEventId).not.toBeNull();
+  });
+
+  it('⛔ the coherence CHECK refuses each incoherent shape by a DIRECT INSERT (23514, the named constraint)', async () => {
+    const s = await seedClaimWithReviewAndPayment();
+    const [r] = await s.tx.insert(schema.claimFeeBankDates).values(record(s)).returning();
+    const legs: [string, schema.ClaimMembershipCheckInsert][] = [
+      ['a submitted row WITH a receipt', submitted(s, { feeReceiptId: s.receiptId })],
+      ['a submitted row WITHOUT an event id', submitted(s, { joiningSubmittedEventId: null })],
+      ['a recorded row WITHOUT a receipt (TR3 — the DEFAULT would lie)', check(s, { feeReceiptId: null })],
+      ['a bank row WITHOUT a receipt', check(s, { feeReceiptId: null, feeDateSource: 'bank', feeBankDateId: r!.recordId })],
+      ['a submitted row WITH a bank-date id', submitted(s, { feeBankDateId: r!.recordId })],
+      ['a recorded row naming a joining event', check(s, { joiningSubmittedEventId: randomUUID() })],
+    ];
+    for (const [label, row] of legs) {
+      const err = await refusal(s, () => s.tx.insert(schema.claimMembershipChecks).values(row));
+      expect(pgCode(err), label).toBe('23514');
+      expect(pgConstraint(err), label).toBe(SUBMITTED_COHERENCE);
+    }
+  });
+
+  it('⭐ the source CHECK admits `submitted` and still refuses an unknown source (23514, the source constraint)', async () => {
+    const s = await seedClaimWithReviewAndPayment();
+    const err = await refusal(s, () =>
+      s.tx.insert(schema.claimMembershipChecks).values(check(s, { feeDateSource: 'paid_later' as never })),
+    );
+    expect(pgCode(err)).toBe('23514');
+    expect(pgConstraint(err)).toBe('claim_membership_checks_fee_date_source_check');
+  });
+
+  it('⛔ twt_app cannot UPDATE joining_submitted_event_id (no column grant, 42501)', async () => {
+    const s = await seedClaimWithReviewAndPayment();
+    const [c] = await s.tx.insert(schema.claimMembershipChecks).values(submitted(s)).returning();
+    const err = await refusal(s, () =>
+      s.tx
+        .update(schema.claimMembershipChecks)
+        .set({ joiningSubmittedEventId: randomUUID() })
+        .where(eq(schema.claimMembershipChecks.checkId, c!.checkId)),
+    );
+    expect(pgCode(err)).toBe('42501');
+  });
+
+  it('⭐⭐ TR2 — the guard (rebuilt from 0219) refuses the OWNER an UPDATE of joining_submitted_event_id (23000); 0219\'s columns still held', async () => {
+    const s = await seedClaimWithReviewAndPayment();
+    const [c] = await s.tx.insert(schema.claimMembershipChecks).values(submitted(s)).returning();
+    await s.client.query('RESET ROLE');
+    const legs: [string, string, unknown[]][] = [
+      ['UPDATE joining_submitted_event_id', `UPDATE ${CHECKS} SET joining_submitted_event_id = $2 WHERE check_id = $1`, [c!.checkId, randomUUID()]],
+      ['UPDATE fee_date_source (0219 chain)', `UPDATE ${CHECKS} SET fee_date_source = 'recorded', fee_receipt_id = $2, joining_submitted_event_id = NULL WHERE check_id = $1`, [c!.checkId, s.receiptId]],
+      ['UPDATE fee_outcome (0212 chain)', `UPDATE ${CHECKS} SET fee_outcome = 'after_death' WHERE check_id = $1`, [c!.checkId]],
+    ];
+    for (const [label, text, params] of legs) {
+      expect(pgCode(await refusal(s, () => s.client.query(text, params))), label).toBe('23000');
+    }
+    // The stamp and the scrub still pass.
+    await s.client.query(`UPDATE ${CHECKS} SET note_ciphertext = 'enc:v1:x' WHERE check_id = $1`, [c!.checkId]);
+    await s.client.query(`UPDATE ${CHECKS} SET superseded_at = now(), superseded_reason = 're_checked' WHERE check_id = $1`, [c!.checkId]);
+  });
+
+  it('the guard names joining_submitted_event_id AND every 0219 column (the catalog pin, on the new column by name)', async () => {
+    const { client } = getTx();
+    const def = (await client.query<{ d: string }>(`SELECT pg_get_functiondef('claim_membership_checks_reject_mutation'::regproc) AS d`)).rows[0]!.d;
+    for (const col of ['joining_submitted_event_id', 'fee_date_source', 'fee_bank_date_id', 'fee_receipt_id', 'fee_outcome']) {
+      expect(def.includes(`NEW.${col} IS DISTINCT FROM OLD.${col}`), col).toBe(true);
+    }
+  });
+});

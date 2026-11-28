@@ -1534,6 +1534,13 @@
       "when": 1797998940000,
       "tag": "0219_claim-fee-bank-dates",
       "breakpoints": true
+    },
+    {
+      "idx": 220,
+      "version": "7",
+      "when": 1797999000000,
+      "tag": "0220_claim-membership-check-submitted",
+      "breakpoints": true
     }
   ]
 }

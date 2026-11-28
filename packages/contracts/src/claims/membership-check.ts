@@ -25,9 +25,9 @@ export type MembershipCheckFeeOutcome = z.output<typeof MembershipCheckFeeOutcom
 
 /**
  * Story 6.39a (DL6) — WHICH fee date the check compared: the recorded date, or the finance officer's bank date (only when
- * strictly earlier). ⚠ Row `3-17` will add a third source.
+ * strictly earlier). ⭐ Story 3.17 — `submitted`: the member joined without a payment, judged by the day of Submit.
  */
-export const MEMBERSHIP_CHECK_FEE_DATE_SOURCES = ['recorded', 'bank'] as const;
+export const MEMBERSHIP_CHECK_FEE_DATE_SOURCES = ['recorded', 'bank', 'submitted'] as const;
 export const MembershipCheckFeeDateSource = z.enum(MEMBERSHIP_CHECK_FEE_DATE_SOURCES);
 export type MembershipCheckFeeDateSource = z.output<typeof MembershipCheckFeeDateSource>;
 
@@ -180,7 +180,16 @@ export const MembershipCheckPreviewResponse = z
       })
       .strict()
       .nullable(),
-    /** `false` ⇒ the member's joining receipt cannot be identified: the check cannot be recorded (tell the Super Admin). */
+    /**
+     * Story 3.17 (DL8) — the IST day the member pressed Submit, when they joined WITHOUT a payment (`fee_date_source:
+     * 'submitted'`); `null` otherwise. ⛔ A second "judged by" field — `fee_date_source` says which.
+     */
+    submitted_on: DateShape.nullable(),
+    /**
+     * `false` ⇒ the member's joining receipt cannot be identified: the check cannot be recorded (tell the Super Admin).
+     * Story 3.17 — `false` too for a member who joined by Submit (there is no receipt); `fee_date_source: 'submitted'` then
+     * says the check CAN be recorded.
+     */
     fee_receipt_found: z.boolean(),
     /** The computed comparison — `null` unless both dates are known. */
     fee_outcome: MembershipCheckFeeOutcome.nullable(),

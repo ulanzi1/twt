@@ -2745,6 +2745,9 @@ export const FEE_BANK_DATE_RELOAD_CODES: ReadonlySet<string> = new Set([
   'fee_bank_date.not_held',
   'fee_bank_date.window_closed',
   'fee_bank_date.not_found',
+  // ⭐ Story 3.17 (DL10) — the deferred item "`no_fee_receipt` does ⛔ reload the list" closed: the row's joining payment
+  // cannot be found (or the member joined without one), so the row the officer sees is out of date — reload it.
+  'fee_bank_date.no_fee_receipt',
 ]);
 
 /**

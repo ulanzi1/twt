@@ -116,6 +116,8 @@ describe('Story 6.39 — the preview and the console section', () => {
     // Story 6.39a — AC5 kind (iii): the two new REQUIRED preview fields.
     fee_date_source: 'recorded',
     fee_bank_date: null,
+    // Story 3.17 — AC 13 kind (iii): the new REQUIRED preview field.
+    submitted_on: null,
   };
 
   it('parses a full preview, and one with no accepted certificate and no receipt', () => {

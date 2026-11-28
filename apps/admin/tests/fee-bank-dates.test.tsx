@@ -948,7 +948,7 @@ describe('the District Admin’s console — the new lines (DL7, DL11)', () => {
   });
   const preview = (over: Partial<MembershipCheckPreviewResponse> = {}): MembershipCheckPreviewResponse => ({
     claim_case_id: CLAIM, window_open: true, expected_live_review_id: '00000000-0000-4000-8000-0000000000ac', date_of_death: DEATH,
-    fee_paid_on: '2026-05-10', fee_receipt_found: true, fee_outcome: 'after_death', fee_blocks_approval: true, identity_required: false,
+    fee_paid_on: '2026-05-10', submitted_on: null /* Story 3.17 — AC 13 (iii) */, fee_receipt_found: true, fee_outcome: 'after_death', fee_blocks_approval: true, identity_required: false,
     kyc_route: 'digilocker', latest_posting_district: 'Patna', live_check: null, gate: { passed: false, reason: 'fee_after_death' },
     fee_date_source: 'recorded', fee_bank_date: null, ...over,
   });
@@ -1072,5 +1072,20 @@ describe('the District Admin’s console — the new lines (DL7, DL11)', () => {
       expect(words, surface).toBe(DL11.bankWait);
       expect(words, surface).not.toBe(mc.approveBlocked.not_checked);
     }
+  });
+});
+
+// ── Story 3.17 (DL10; AC 9) — the deferred item "`no_fee_receipt` does ⛔ reload the list", closed ─────────────────────
+describe('Story 3.17 — `no_fee_receipt` reloads the list', () => {
+  it('⭐ `no_fee_receipt` shows its line and RELOADS the list (the row is out of date)', async () => {
+    getFeeBankDates.mockResolvedValue(list());
+    postFeeBankDate.mockRejectedValueOnce(new ApiError(409, 'fee_bank_date.no_fee_receipt', 'x'));
+    wrap(<FeeBankDatesRoute />);
+    const form = await openForm();
+    fill(form, VALID);
+    const before = getFeeBankDates.mock.calls.length;
+    fireEvent.click(within(form).getByTestId('fee-bank-date-submit'));
+    expect(await screen.findByTestId('fee-bank-date-refused')).toHaveTextContent(DL11.refused.no_fee_receipt);
+    await waitFor(() => expect(getFeeBankDates.mock.calls.length).toBeGreaterThan(before));
   });
 });

@@ -58,12 +58,14 @@ export type MembershipCheckFeeOutcome = (typeof MEMBERSHIP_CHECK_FEE_OUTCOMES)[n
  *     DEFAULT;
  *   · `bank`     — the claim's live bank-date record's `bank_credit_date`, used only when it is STRICTLY EARLIER than the
  *     recorded date (a later bank date never counts against a family — TL4).
- * ⚠ Row `3-17-joining-and-renewal-fee-optional-switch` (G14 / TR13) EXTENDS this vocabulary with a third source (a member
- * with ⛔ payment, judged by submission) — the coherence CHECK (`'bank'` ⇒ an id) is one-way so that needs ⛔ rewrite of it.
- * ⚠ LOCKSTEP with migration 0219's `claim_membership_checks_fee_date_source_check` and `@twt/contracts`'
+ *   · `submitted` — ⭐ Story 3.17 (0220, DL8 / DL9): the member JOINED WITHOUT A PAYMENT (`member.joining_submitted` — while
+ *     the fee was optional, paid or not): the IST day of that event is compared (`-515` Q2 A, `-522` F4 A), the check names
+ *     ⛔ receipt (`fee_receipt_id` NULL) and names the joining event (`joining_submitted_event_id`). Judged so for good,
+ *     whatever the switch says later (`-525` P2 A).
+ * ⚠ LOCKSTEP with migration 0220's `claim_membership_checks_fee_date_source_check` and `@twt/contracts`'
  * `MEMBERSHIP_CHECK_FEE_DATE_SOURCES` (pinned by `claims-membership-check.test.ts`).
  */
-export const MEMBERSHIP_CHECK_FEE_DATE_SOURCES = ['recorded', 'bank'] as const;
+export const MEMBERSHIP_CHECK_FEE_DATE_SOURCES = ['recorded', 'bank', 'submitted'] as const;
 export type MembershipCheckFeeDateSource = (typeof MEMBERSHIP_CHECK_FEE_DATE_SOURCES)[number];
 
 /**
@@ -108,9 +110,9 @@ export const claimMembershipChecks = pgTable(
       .$type<DeathCertificateReviewId>()
       .references(() => claimDeathCertificateReviews.reviewId, { onDelete: 'cascade' }),
 
-    // The JOINING receipt (DL3) whose `paid_at` was compared.
+    // The JOINING receipt (DL3) whose `paid_at` was compared. ⭐ Story 3.17 (0220): NULL iff `fee_date_source = 'submitted'`
+    // (a member who joined without a payment — the coherence CHECK).
     feeReceiptId: uuid('fee_receipt_id')
-      .notNull()
       .$type<VyawasthaShulkReceiptId>()
       .references(() => vyawasthaShulkReceipts.receiptId, { onDelete: 'cascade' }),
 
@@ -121,6 +123,10 @@ export const claimMembershipChecks = pgTable(
     feeDateSource: text('fee_date_source').notNull().default('recorded').$type<MembershipCheckFeeDateSource>(),
     // ⚠ The FK is COMPOSITE — `(fee_bank_date_id, claim_case_id)` → the record of the SAME claim (declared below).
     feeBankDateId: uuid('fee_bank_date_id').$type<ClaimFeeBankDateId>(),
+
+    // ⭐ Story 3.17 (0220, DL9) — the `member.joining_submitted` event whose IST day was compared; set iff `fee_date_source =
+    // 'submitted'`. ⛔ FK to `events_log` (append-only; the persist re-asserts it under its lock instead).
+    joiningSubmittedEventId: uuid('joining_submitted_event_id'),
 
     // N2 at the time of the check. The GATE re-reads the KYC record each time — this column is the record of
     // what the staff member was asked, ⛔ the gate's source.

@@ -272,6 +272,8 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check surface — E
         // Story 6.39a — AC5 kind (iii): ⛔ bank-date record in these worlds.
         fee_date_source: 'recorded',
         fee_bank_date: null,
+        // Story 3.17 — AC 13 kind (iii): the new preview field (a payer — ⛔ day of Submit).
+        submitted_on: null,
       });
       // ONE read audit line — ids and the outcome code; ⛔ either date.
       const reads = auditsFor('admin_claim.membership_check_read', w.claimCaseId);

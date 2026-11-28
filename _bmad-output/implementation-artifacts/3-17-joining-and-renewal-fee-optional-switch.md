@@ -675,33 +675,33 @@ for the new buttons; TTS-off capture) — or recorded un-attested in BigDev's wo
         object-if-you-disagree; making it required again, and optional again, are the Panel's; per Pariwar) and O1 (under Reading A after the fact; under B before Task 1 lands); as information: DL7's reminders stop while the fee is optional, F16
         (the claim side does not check the lock-in), and that go-live does not wait on counsel. Commit it alone, NOT sent ([[feedback_shown_to_panel_means_sent]]). The build
         continues; go-live waits on its ruling (roster leg (e)).
-- [ ] **Task 1 — The switch (AC 1)**: `FLAG_DEFAULTS` entry (its description with the grace warning); `governance_boundary.yaml`
+- [x] **Task 1 — The switch (AC 1)**: `FLAG_DEFAULTS` entry (its description with the grace warning); `governance_boundary.yaml`
       entry + `count: 7` in the SAME commit; registry and capability-bar tests; gate run; `FlagDefault.flipAuthority` and the flip
       route's Super Admin-only preHandler with its three route legs (DL1 (a) / (b)).
-- [ ] **Task 2 — The event (AC 6)**: payload schema + `MEMBER_EVENT_TYPES` + `MEMBER_EVENT_PAYLOAD_SCHEMAS`; `packages/events` registry;
+- [x] **Task 2 — The event (AC 6)**: payload schema + `MEMBER_EVENT_TYPES` + `MEMBER_EVENT_PAYLOAD_SCHEMAS`; `packages/events` registry;
       reducer arm + `transitions` row; count pins; run `member-state-invariant`, `door-input-fence`, `state.test.ts`, the `apps/api`
       unit suite.
-- [ ] **Task 3 — The API (AC 2–5)**
-  - [ ] 3.1 Extract `enterLockIn({ tx, client }, { joiningEvent })` from the confirm's tx-2, with the advisory lock and the unbounded
+- [x] **Task 3 — The API (AC 2–5)**
+  - [x] 3.1 Extract `enterLockIn({ tx, client }, { joiningEvent })` from the confirm's tx-2, with the advisory lock and the unbounded
         re-read inside it (DL3); prove the fee-required output identical (the existing confirm specs, with only AC 13 (vii)'s seed).
-  - [ ] 3.2 The switch seam (copy `termination-block-seam.ts`'s shape: `deps.serviceDb`, context `{ pariwarId }`, read BEFORE the scope
+  - [x] 3.2 The switch seam (copy `termination-block-seam.ts`'s shape: `deps.serviceDb`, context `{ pariwarId }`, read BEFORE the scope
         transaction — TR14) and the confirm's optional branch for `pending-fee` (DL2 (ii)).
-  - [ ] 3.3 The Submit route, contract, api-client method (shaped like `vyawasthaShulkIntent`), the SAVEPOINT backstop, the audit after
+  - [x] 3.3 The Submit route, contract, api-client method (shaped like `vyawasthaShulkIntent`), the SAVEPOINT backstop, the audit after
         `closeScopeTx` (DL3); `'member_vyawastha_shulk.submitted'` in the audit-action union (`apps/api/src/audit/audit-sink.ts`);
         `registry.registerPath` for `/submit` in `emit-openapi.ts`.
-  - [ ] 3.4 `GET /status` gains `feeOptional` only; re-emit OpenAPI.
-  - [ ] 3.5 Live-DB specs: AC 2 (fee required), AC 3 (every arm), AC 4, AC 5 (two connections and a barrier; the raw seeds of both shapes).
-- [ ] **Task 4 — The table (AC 8)**: migration `0220` per DL9 (guard from `0219`'s body — diff the two function bodies and show only one
+  - [x] 3.4 `GET /status` gains `feeOptional` only; re-emit OpenAPI.
+  - [x] 3.5 Live-DB specs: AC 2 (fee required), AC 3 (every arm), AC 4, AC 5 (two connections and a barrier; the raw seeds of both shapes).
+- [x] **Task 4 — The table (AC 8)**: migration `0220` per DL9 (guard from `0219`'s body — diff the two function bodies and show only one
       added line); journal entry; Drizzle schema + constant + contracts mirror; extend both policy-regression specs (new CHECK legs, the
       catalog pin, a drop-one-line mutation run RED then reverted).
-- [ ] **Task 5 — The claim's fee half (AC 7, 9)**
-  - [ ] 5.1 `readJoiningAct` in `membership-check-read.ts` (both types; the lowest version wins; one of EACH ⇒ fail closed); keep
+- [x] **Task 5 — The claim's fee half (AC 7, 9)**
+  - [x] 5.1 `readJoiningAct` in `membership-check-read.ts` (both types; the lowest version wins; one of EACH ⇒ fail closed); keep
         `readJoiningFeeReceipt` for the `paid` arm.
-  - [ ] 5.2 Preview + record + persist (re-assert under the lock) for `submitted`; the nullable `feeReceiptId` types and the audit
+  - [x] 5.2 Preview + record + persist (re-assert under the lock) for `submitted`; the nullable `feeReceiptId` types and the audit
         context (F11); contracts preview `submitted_on`; admin control enables on `fee_date_source === 'submitted'`.
-  - [ ] 5.3 The finance-list absence leg (the existing join) and a comment at the join; writer refusal; `'fee_bank_date.no_fee_receipt'`
+  - [x] 5.3 The finance-list absence leg (the existing join) and a comment at the join; writer refusal; `'fee_bank_date.no_fee_receipt'`
         in `FEE_BANK_DATE_RELOAD_CODES`; the two deferred-item dated lines.
-  - [ ] 5.4 Specs: before / same / after; a payment after Submit (before and after the death) changes nothing; the fee made required
+  - [x] 5.4 Specs: before / same / after; a payment after Submit (before and after the death) changes nothing; the fee made required
         before the check changes nothing (built behaviour pending O5); every 6.39 / 6.39a spec unchanged.
 - [ ] **Task 6 — Renewal (AC 10)**: the injected `isFeeRequired` in `runRenewalLifecycleTick`, supplied by `apps/jobs` (SAVEPOINT; once
       per Pariwar per tick; error ⇒ skip that Pariwar); seeded-stream tests in `apps/jobs/tests/member-renewal-lifecycle.test.ts` and the

@@ -109,9 +109,17 @@ export function MembershipCheckControl(props: MembershipCheckControlProps): Reac
     if (ready) setIncomplete(false);
   }, [ready]);
 
-  // The check can be recorded only against an accepted certificate, inside the window, with the joining fee's record identified.
+  // ⭐ Story 3.17 (DL8 / DL11) — the member joined WITHOUT paying: judged by the day of Submit, with ⛔ payment to find.
+  const submitted = preview !== undefined && preview.fee_date_source === 'submitted';
+  // The check can be recorded only against an accepted certificate, inside the window, with the joining fee's record identified
+  // — or, for a member who joined without paying, the day they pressed Submit.
   const recordable =
-    preview !== undefined && preview.window_open && preview.expected_live_review_id !== null && preview.fee_receipt_found && preview.fee_outcome !== null;
+    preview !== undefined &&
+    preview.window_open &&
+    preview.expected_live_review_id !== null &&
+    (preview.fee_receipt_found || submitted) &&
+    preview.fee_outcome !== null;
+  const outcomeWords = submitted ? t.submitOutcome : t.feeOutcome;
 
   async function submit(): Promise<void> {
     if (!ready || !recordable) {
@@ -168,17 +176,26 @@ export function MembershipCheckControl(props: MembershipCheckControlProps): Reac
             {/* ── The fee half — the SYSTEM's comparison, shown (N3). ── */}
             <section aria-labelledby="membership-check-fee-heading" className="flex flex-col gap-1">
               <h4 id="membership-check-fee-heading" className="text-sm font-semibold">
-                {t.feeHeading}
+                {submitted ? t.submitHeading : t.feeHeading}
               </h4>
               <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-sm">
                 <dt>{t.dateOfDeath}</dt>
                 <dd data-testid="membership-check-date-of-death">{preview.date_of_death ?? t.recordUnknown}</dd>
-                <dt>{t.feePaidOn}</dt>
-                <dd data-testid="membership-check-fee-paid-on">{preview.fee_paid_on ?? t.recordUnknown}</dd>
+                {submitted ? (
+                  <>
+                    <dt>{t.submitPressedOn}</dt>
+                    <dd data-testid="membership-check-submitted-on">{preview.submitted_on ?? t.recordUnknown}</dd>
+                  </>
+                ) : (
+                  <>
+                    <dt>{t.feePaidOn}</dt>
+                    <dd data-testid="membership-check-fee-paid-on">{preview.fee_paid_on ?? t.recordUnknown}</dd>
+                  </>
+                )}
               </dl>
               {preview.fee_outcome !== null ? (
                 <p className="text-sm font-medium" data-testid="membership-check-fee-outcome" data-outcome={preview.fee_outcome}>
-                  {t.feeOutcome[preview.fee_outcome]}
+                  {outcomeWords[preview.fee_outcome]}
                 </p>
               ) : null}
               {/* Story 6.39a, K1-P (`2026-11-27-513` item 1): the result rests on the BANK's date, not the "paid on" date above. */}
@@ -187,7 +204,7 @@ export function MembershipCheckControl(props: MembershipCheckControlProps): Reac
                   {t.feeBankDateResultNote}
                 </p>
               ) : null}
-              {!preview.fee_receipt_found ? (
+              {!preview.fee_receipt_found && !submitted ? (
                 <p role="alert" data-testid="membership-check-no-joining-fee">
                   {t.noFeeReceipt}
                 </p>
@@ -216,7 +233,12 @@ export function MembershipCheckControl(props: MembershipCheckControlProps): Reac
                   data-testid="membership-check-fee-after-death-note"
                   data-source={preview.fee_date_source}
                 >
-                  {preview.fee_bank_date === null ? t.feeAfterDeathNoteRecorded : t.feeAfterDeathNote}
+                  {/* Story 3.17 — ⛔ finance-officer step for a member who joined without paying (DL11 item 3). */}
+                  {submitted
+                    ? t.submitAfterDeathNote
+                    : preview.fee_bank_date === null
+                      ? t.feeAfterDeathNoteRecorded
+                      : t.feeAfterDeathNote}
                 </p>
               ) : null}
             </section>
@@ -264,7 +286,7 @@ export function MembershipCheckControl(props: MembershipCheckControlProps): Reac
 
             {preview.live_check ? (
               <p className="text-sm" data-testid="membership-check-live">
-                <span className="font-medium">{t.liveHeading}:</span> {t.feeOutcome[preview.live_check.fee_outcome]} ·{' '}
+                <span className="font-medium">{t.liveHeading}:</span> {outcomeWords[preview.live_check.fee_outcome]} ·{' '}
                 {t.liveIdentity[preview.live_check.identity_outcome]}
                 {preview.live_check.identity_reason ? <> — {t.reasons[preview.live_check.identity_reason]}</> : null} {t.liveBy}{' '}
                 {preview.live_check.decided_by_display} {t.liveOn} {fmt(preview.live_check.decided_at)}

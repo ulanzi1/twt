@@ -165,6 +165,9 @@ async function readSection(db: Db, pariwarId: PariwarId, section: Section, limit
         isNull(claimMembershipChecks.supersededAt),
       ),
     )
+    // ⚠ LOAD-BEARING (Story 3.17 DL10) — an INNER join on the check's receipt: a check of a member who joined WITHOUT a
+    // payment (`fee_date_source = 'submitted'`, `fee_receipt_id` NULL) drops out of the finance officer's list HERE —
+    // there is no payment a bank date could be recorded against. ⛔ Make this a left join without a filter for it.
     .innerJoin(
       vyawasthaShulkReceipts,
       and(

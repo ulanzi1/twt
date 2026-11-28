@@ -89,6 +89,7 @@ const preview = (over: Partial<MembershipCheckPreviewResponse> = {}): Membership
   expected_live_review_id: REVIEW,
   date_of_death: '2026-05-01',
   fee_paid_on: '2026-04-30',
+  submitted_on: null, // Story 3.17 — AC 13 kind (iii)
   fee_receipt_found: true,
   fee_outcome: 'before_death',
   fee_blocks_approval: false,

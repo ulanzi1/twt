@@ -390,3 +390,41 @@ describe.skipIf(!hasDatabase)('migration 0212 — claim_membership_checks: RLS +
     expect((await s.client.query(`SELECT 1 FROM ${TABLE} WHERE claim_case_id = $1`, [s.claimCaseId])).rows).toEqual([]);
   });
 });
+
+// ── Story 3.17 — migration 0220's new column, per-column (AC 8; the 0220 CHECK legs + catalog pin live in
+// `claim-fee-bank-date-policy-regression.spec.ts`, next to 0219's) ──────────────────────────────────────────────────
+describe.skipIf(!hasDatabase)('Story 3.17 — joining_submitted_event_id is frozen like every other column', { timeout: 20000 }, () => {
+  setupLiveDb();
+
+  it('⛔ twt_app 42501 and the OWNER 23000 on an UPDATE of joining_submitted_event_id; the scrub still passes', async () => {
+    const s = await seedClaimWithReviewAndReceipt();
+    const [c] = await s.tx
+      .insert(schema.claimMembershipChecks)
+      .values(check(s, { feeReceiptId: null, feeDateSource: 'submitted', joiningSubmittedEventId: randomUUID() }))
+      .returning();
+    const byId = eq(schema.claimMembershipChecks.checkId, c!.checkId);
+    await s.client.query('SAVEPOINT g');
+    const app = await s.tx
+      .update(schema.claimMembershipChecks)
+      .set({ joiningSubmittedEventId: randomUUID() })
+      .where(byId)
+      .then(
+        () => undefined,
+        (e: unknown) => e,
+      );
+    expect(pgCode(app)).toBe('42501');
+    await s.client.query('ROLLBACK TO SAVEPOINT g');
+
+    await s.client.query('RESET ROLE');
+    await s.client.query('SAVEPOINT t');
+    const owner = await s.client
+      .query(`UPDATE ${TABLE} SET joining_submitted_event_id = gen_random_uuid() WHERE check_id = $1`, [c!.checkId])
+      .then(
+        () => undefined,
+        (e: unknown) => e,
+      );
+    expect(pgCode(owner)).toBe('23000');
+    await s.client.query('ROLLBACK TO SAVEPOINT t');
+    await s.client.query(`UPDATE ${TABLE} SET note_ciphertext = '[anonymized]' WHERE check_id = $1`, [c!.checkId]);
+  });
+});

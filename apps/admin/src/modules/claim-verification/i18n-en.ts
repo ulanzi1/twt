@@ -937,14 +937,17 @@ export const verifierConsoleEn = {
   // the two dates are VALUES the control shows beside them. ──
   membershipCheck: {
     heading: 'Membership check',
+    // ⭐ Story 3.17 (DL11 item 3; Decision `2026-11-28-524` item 9, amending `-472` DL12's line) — true whether the member paid
+    // or pressed Submit.
     intro:
-      'Before any drive opens, check that the joining fee was paid before the date of death — and, if nobody has checked the identity the member typed in, that the person who died is the member. If you cannot confirm it yet, the claim waits. It is not refused.',
+      'Before any drive opens, check that the member joined (paid the joining fee, or pressed Submit) before the date of death — and, if nobody has checked the identity the member typed in, that the person who died is the member. If you cannot confirm it yet, the claim waits. It is not refused.',
     show: 'Open the membership check',
     hide: 'Close the membership check',
     audited: 'Opening it shows the date of death from the accepted certificate. Each look is recorded.',
     loading: 'Loading the membership check…',
     loadError: 'The membership check could not be loaded. Close it and open it again.',
-    needsCertificate: 'Accept the death certificate first. The membership check compares its date of death with the joining fee.',
+    // Story 3.17 (DL11 item 3, `-524` item 9) — "the day the member joined": true for a payer and a Submit-joiner alike.
+    needsCertificate: 'Accept the death certificate first. The membership check compares its date of death with the day the member joined.',
     windowClosed: 'A membership check can no longer be recorded on this claim.',
     // The gate, as this console's approve-blocked line (P1). DL12.
     approveBlocked: {
@@ -991,6 +994,18 @@ export const verifierConsoleEn = {
       after_death: 'Paid after the death',
     } as Record<string, string>,
     feeComputed: 'The system compares the two dates. You cannot change the result.',
+    // ⭐ Story 3.17 (DL11 item 3; `-524` item 9) — a member who joined WITHOUT paying (`fee_date_source: 'submitted'`) is judged by
+    // the day they pressed Submit (`-515` Q2 A, `-522` F4 A). These replace the fee heading, the "paid on" line and the outcome
+    // lines for such a check; ⛔ the no-payment line and ⛔ either finance-officer note (that officer's list never shows it).
+    submitHeading: 'Joining and date of death',
+    submitPressedOn: 'Submit pressed on',
+    submitOutcome: {
+      before_death: 'Submit before the death',
+      same_day: 'Submit on the day of death',
+      after_death: 'Submit after the death',
+    } as Record<string, string>,
+    submitAfterDeathNote:
+      'No drive can open for this claim. Record the check, then deny the claim with the reason "Fee paid, or Submit pressed, after the death".',
     noFeeReceipt:
       "The record of the member's joining fee cannot be identified, so the membership check cannot be recorded. Please tell the Super Admin.",
     feeAfterDeathNote:
@@ -1069,7 +1084,8 @@ export const verifierConsoleEn = {
       check_changed: 'The membership check on this claim changed since you opened it. It has been reloaded — check again.',
       no_fee_receipt:
         "The record of the member's joining fee cannot be identified, so the membership check cannot be recorded. Please tell the Super Admin.",
-      certificate_not_accepted: 'Accept the death certificate first. The membership check compares its date of death with the joining fee.',
+      // Story 3.17 (DL11 item 3, `-524` item 9).
+      certificate_not_accepted: 'Accept the death certificate first. The membership check compares its date of death with the day the member joined.',
       certificate_date_unreadable: 'The date of death on the accepted certificate cannot be read. Review the certificate again.',
       window_closed: 'A membership check can no longer be recorded on this claim.',
       invalid_outcome: 'The identity answer does not fit this claim. It has been reloaded — check again.',

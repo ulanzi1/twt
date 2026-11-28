@@ -20,15 +20,15 @@ MECHANISM is the author's by the registration note's §0 split (ours: the switch
 records a member who joined without paying — ⛔ objected, ⛔ ratified), restated by the recorder in `-515`'s "What this ratifies that
 was the author's" paragraph — ⛔ the Panel's own words. Inside that split: the event, the table change, the screens' words and the order
 of the build. OUTSIDE it, the author's calls this story makes and records by name in the author-commit: the Home cards' words (DL6), no
-renewal reminders while the fee is optional (DL7 — the Panel was never told), the staff words (DL11). Six items are put to BigDev at Task 0.2 with a §0
-reading each: O1 (the capability-bar attestation) and O4 (who makes the fee required again, and where) COULD be the Panel's; O2 (15 vs 30 days),
-O3 (F4 A's "everyone" — the build NARROWS ratified R4), O5 (a Submit-joiner's claim once the fee is required again) and O6 (the family's words
-in a Submit-day refusal) ARE the Panel's on the recommended reading. None blocks the build: each is built on the reading stated; one
-note from the template (Task 0.5) carries the Panel's items, and go-live waits on its ruling (a roster leg, DL12).
+renewal reminders while the fee is optional (DL7 — the Panel was never told), the staff words (DL11). Six items were put to BigDev at Task 0.2 (O1–O6) and to the Panel
+in one note; the Panel RULED all six on 2026-11-28 (`2026-11-28-525`): P6 A (O1 — the switch attested), P5 A (O2 — 15 days), P1 A
+(O3), P4 — the Panel's OWN answer, the Super Admin (O4), P2 A (O5), P3 A (O6). BigDev's build choices on the ruling (Debug Log): "1 A,
+2 A, 3 A, 4 A" — the Super Admin-only rule enforced in code, the grace warning in the flag's description, the dev seed left at 30,
+P4's readings R1–R3 built.
 
 SHIPPED STATE (BigDev, 2026-11-28 — Debug Log): the fee is OPTIONAL FROM THE START in every Pariwar. Because every flag must default
 to `off` (F1), the switch is named for the NON-default: `joining_fee_required` — off (no version row) = optional; on in a Pariwar = the
-fee required there, today's behaviour. Turning it on is the Panel's "decide otherwise" (DL1 (a)).
+fee required there, today's behaviour. Turning it on is the Panel's "decide otherwise", which the Panel gave to the Super Admin (`-525` P4; DL1 (a)).
 
 GLYPH REGISTER: in Notes, `⛔` negates the word it precedes; `⭐` emphasis; `⚠` a hazard. ⭐ The Acceptance Criteria and Tasks use PLAIN
 words ("not", "never", "stop") — no glyph there carries a negation ([[feedback_story_validate_footguns]] #67 (a)).
@@ -51,7 +51,7 @@ Status: ready-for-dev
 > ⭐ **The Panel no longer gates the build** (`-515` Consequence 1). The epics heading's "Stays Off Until the Panel Rules" is history: the
 > Panel RULED on 2026-11-27 (`-515` Q1 B, Q2 A, Q3 A; `-522` F4 A, F5 B). ⭐ The fee **ships OPTIONAL** in every Pariwar (BigDev,
 > 2026-11-28): the switch `joining_fee_required` ships off, and turning it on in a Pariwar — the fee required there again — is the
-> Panel's act. Go-live does ⛔ wait on counsel's fee-free footing question (BigDev: "2 B" — `-522` Consequence 1 superseded for this,
+> Super Admin's act (`-525` P4). Go-live does ⛔ wait on counsel's fee-free footing question (BigDev: "2 B" — `-522` Consequence 1 superseded for this,
 > counsel recorded as un-answered); the Board's rulebook change may FOLLOW (F5 B). ⛔ Member exists — the code is not in production.
 
 ## Story
@@ -74,6 +74,8 @@ so that cost does not keep me — or my family's help — out.
 | `2026-11-27-515` R4, ratified by `-522` | Trustee-ratified (`-522`: *"`-515`'s readings R1, R2 and R4 … are now the Panel's"*) | **"under an optional fee the Submit date governs EVERY member's claim, paid or not"**; its second sentence names the open case, *"whether a member who paid voluntarily but late is judged by Submit or by the fee date"*. The heading's scope is "EVERY member" — O3. |
 | `2026-11-27-522` F4 A | Trustee-ratified | *"While the fee is optional, everyone is judged by the day of Submit"* — *"paying, or paying late, never changes it"*; cost: *"A payment made after the death is kept as a gift, not a reason to help."* It rules `-515` R4. Bounded by *"While the fee is optional"* (O5). |
 | `2026-11-27-522` F5 B | Trustee-ratified | *"The fee may be made optional now;"* *"the Board's change follows."* |
+| `2026-11-28-524` | author-commit | Story 3.17's build decisions, all as recommended: the fee optional from the start; the switch `joining_fee_required`; a payer's Confirm is their Submit; go-live not waiting on counsel; the staff words; supersedes `-482` item 5's default and `-522` Consequence 1 for go-live. |
+| `2026-11-28-525` | Trustee-ratified (DR + KB) | The note RULED: P4 *"superadmin"* (the Panel's own answer — the Super Admin makes the fee required again; R1–R3 readings ⛔ ratified), P1 A, P2 A, P3 A, P5 A (15 days), P6 A (attested). |
 | `2026-11-27-522` Consequence 1 | author's | Switch ON waits on *"the switch being built (with F4 A in its rule) and on counsel's fee-free footing question."* ⚠ SUPERSEDED for go-live by the author-commit (BigDev 2026-11-28, "2 B"): the fee is optional from the start and go-live does not wait on counsel; counsel's question stays open and is recorded un-answered. |
 | `2026-11-21-473` Q3 B | Trustee-ratified | A family refused because the fee came after the death is told *"the person was not a member of the Trust when they died"* — the one general reason. Where else it is shown is ⛔ ruled, and `-474` builds *"EACH LINE SHOWN ONLY IN THE CASE THE PANEL RULED"* — so a Submit-day refusal is a new case (O6). |
 | `2026-11-21-482` item 5 | author-commit | Built meanwhile: a per-Pariwar switch whose default is "fee required" — exactly today's behaviour. ⚠ The DEFAULT is SUPERSEDED by name in the author-commit (BigDev 2026-11-28): the default is the fee optional. |
@@ -92,18 +94,17 @@ the day they pressed Submit; (iii) renewal — no grace, so no lapse, while the 
 switch `joining_fee_required` off).
 
 **In the member's words:** *"While the ₹110 fee is optional in your Pariwar, pressing Submit makes you a member even if you never pay.
-While the fee is optional, your family can be helped unless you died on or before the day you pressed Submit; your lock-in works as it
-does for a member who paid. While the fee is optional, paying later, or never paying, does not change that, and you do not lose your
-membership for not renewing."*
+Your family can be helped unless you died on or before the day you pressed Submit — and that stays true even if the Trust later makes
+the fee required again; your lock-in works as it does for a member who paid. Paying later, or never paying, does not change that. While
+the fee is optional, you do not lose your membership for not renewing."*
 
-⚠ Four things are deliberately NOT in that sentence ([[feedback_story_validate_footguns]] #65 (c)):
+⚠ Two things are deliberately NOT in that sentence ([[feedback_story_validate_footguns]] #65 (c)):
 - *"once your lock-in has passed"* / *"once the 15 days have passed"* — the claim side does not check the lock-in clock for anyone (F16),
-  so the promise would have nothing built behind it; and the length is the Pariwar's clause, which the dev seed carries at 30 days (O2).
+  so the promise would have nothing built behind it (the length is ruled 15 days — `-525` P5 A — and is the Pariwar's clause).
 - `-515` Q3 A's *"you will be told and have three months to pay"* — no producer exists to make it true (F12, DL7).
-- How a Submit-joiner's claim is judged once the fee is made required again — ⛔ ruled (O5; built as "by Submit", PROPOSED).
-- What the family is told after a Submit-day refusal — O6 (built as `-473` Q3 B's general reason, PROPOSED).
 
-Task 0.3 amends this sentence to BigDev's answers and to the Panel's ruling on the Task 0.5 note.
+Amended 2026-11-28 to the Panel's ruling (`2026-11-28-525`): P2 A makes "stays true even if the fee is made required again" the
+Panel's; P3 A rules the family's words (`-473` Q3 B's general reason) for a Submit-day refusal.
 
 **Checked against the Niyamavali:** CONFLICT — §2.1 (c) (fee a condition of membership), §2.2 (pay-upfront; lock-in counted from fee
 payment) and §2.3 (renewal on payment, then grace) all contradict the fee optional — the shipped default, so the conflict holds from
@@ -124,11 +125,10 @@ where the fee is made required, nothing changes from today and nothing conflicts
   (`from_state = 'pending-fee'`, today) or the new `member.joining_submitted`. It is PREVENTED by serialising the member before the
   state read (DL3), never merely detected. A reader takes the lowest-`event_version` joining event (today's `readJoiningFeeReceipt`
   rule, kept — F10); it fails closed only when one of EACH type exists.
-- **I4 — Judged once, by how they joined (PROPOSED — O3, O5).** A member whose joining event is `member.joining_submitted` is judged by
-  the IST day of that event, whatever they pay later. A member who joined by payment is judged by today's fee rule (recorded or bank
-  date). The claim code reads only the recorded joining event (I2), so this is the reading buildable without a flag read — and it
-  NARROWS ratified R4 for members who paid before the switch went on (O3), and goes past the "only then" of `-515`'s Supersedes once
-  the switch is off (O5). Both are routed (Task 0.5).
+- **I4 — Judged once, by how they joined (`-525` P1 A, P2 A).** A member whose joining event is `member.joining_submitted` is judged
+  by the IST day of that event, whatever they pay later — and still after the fee is made required again (P2 A). A member who joined by
+  payment is judged by the fee rule (recorded or bank date) — also if the fee is later made optional again (P1 A). The claim code reads
+  only the recorded joining event (I2).
 - **I5 — The same lock-in.** Submit enters lock-in through the same mechanics as payment: the four non-fee gate conditions
   (`evaluateLockInGate`: KYC done / `pending-fee`, a nominee, a medical disclosure, `tc_acceptance`), the same `niy.lock-in.policy`
   resolution and 503 when unprovisioned, the same `member.lock_in_entered` payload and `setLockInDaysAtJoin`. Every reader of the
@@ -282,7 +282,7 @@ where the fee is made required, nothing changes from today and nothing conflicts
   told to the Panel in the Task 0.5 note ([[feedback_gap_analysis_observational]]). Whether staff act on the validity payload in the
   verifier console is unverified.
 
-## Build decisions — ANSWERED 2026-11-28 (BigDev: "all as recommended", after the design correction — Debug Log; recorded as author-commit `2026-11-28-524`). O1–O6's built readings stay PROPOSED pending the Panel's ruling on the Task 0.5 note.
+## Build decisions — ANSWERED 2026-11-28 (BigDev: "all as recommended", after the design correction — Debug Log; recorded as author-commit `2026-11-28-524`). O1–O6 RULED by the Panel 2026-11-28 (`2026-11-28-525`); BigDev's choices on the ruling: "1 A, 2 A, 3 A, 4 A" (Debug Log).
 
 **DL1 — The switch (BigDev 2026-11-28: "1 A").** Key `joining_fee_required` (no frozen marker; `member_flow`), named for the
 NON-default because every flag defaults to `off` (F1; `registry.test.ts` *"EVERY default is `off` — a flag's arrival must never itself
@@ -290,31 +290,29 @@ change behaviour"*). `FLAG_DEFAULTS` entry: `state: 'off'`, `fallbackDefault: fa
 (Solo Builder), `deadBy` 2027-12-31 (BigDev — a dead-by date only forces a review). `allow` entry rationale
 (≤ the gate's limits) states: what it toggles (ON in a Pariwar: the fee required there — today's joining, the payer's joining event as
 today, renewal grace and reminders as today), why admitting is safe (its default is the Panel's ruled state, Q1 B + F5 B; ⛔ member exists
-at admission), and **three enablement rules in the rationale**, as the restoration flag does (`-089`): (a) it is turned ON in a Pariwar —
-the fee required again — only by the Trustee Panel (Q1 B: *"until you decide otherwise"*), through a formal `.decision-log.md` entry,
-and the Panel is told, when it decides, the cost of doing so before a grace mechanism measured from that moment exists — today none
-exists for anyone (F12, DL7: grace counts from `valid_through`, so after a long optional period a PAYER would be graced and lapsed on
-two consecutive ticks, and a free member is never a candidate); (b) it is turned OFF again — optional again — only by the Trustee Panel;
+at admission), and **three enablement rules**: (a) it is turned ON in a Pariwar — the fee required again — and (b) OFF again — optional again —
+only by the **Super Admin** (`-525` P4, the Panel's own answer; readings ⛔ ratified, built per BigDev "4 A": R1 both directions,
+R2 one Pariwar, several or all, R3 the audited flip with its mandatory written reason is the record — ⛔ a decision entry each time),
+⭐ ENFORCED IN CODE (BigDev "1 A"): `FlagDefault` gains an optional `flipAuthority: 'super_admin'`, set only on this key; the
+per-Pariwar flip route (`POST /api/v1/p/:pariwarId/feature-flags/:flagKey/versions`, `writeChain` in
+`apps/api/src/modules/feature-flags/routes.ts`) gains ONE preHandler after `canFlip` that, when `FLAG_DEFAULTS[flagKey]?.flipAuthority
+=== 'super_admin'`, runs the global-grant check `requireGlobalPermission` runs (`loadGlobalActorGrants` + `feature_flag.flip` at the
+global dimension — the routes header: *"The GLOBAL FLIP stays `requireGlobalPermission` — `super_admin` ONLY"*) and refuses anyone else
+403 `feature_flag.super_admin_only`, writing nothing; every other key's flip is unchanged. The grace warning goes in the flag's
+`description`, which the flags page shows (`FeatureFlagsPage.tsx`, `{f.description}`) (BigDev "2 A"): *"On = the joining fee is
+required in this Pariwar. Until a grace counted from that moment is built, a member whose renewal grace would have ended while the fee
+was optional is graced and lapsed on two days in a row."* (with the rest of the description ≤ 512 characters);
 (c) it is ON only through a Pariwar-scoped version at `full` — a GLOBAL version in any state but `off` / `rolled_back` is a governance
-violation (F1). `adr`: `2026-11-27-515` (Q1 B) + `2026-11-27-522` (F5 B) + this story's author-commit (Task 0.4). ⚠ TR15: `enabled:
+violation (F1). `adr`: `2026-11-27-515` (Q1 B) + `2026-11-27-522` (F5 B) + `2026-11-28-524` + `2026-11-28-525` (P4, P6 — the admission attested). ⚠ TR15: `enabled:
 true` means the fee is REQUIRED. *Alternatives (BigDev chose A):* B — keep `joining_fee_optional` and default it to on (breaks the
 default-off rule and its test); C — no switch (making the fee required again
-needs a release). *Alternative (enforcement):* enforce (a)–(c) in code (a flip-route refusal for this key) — rejected: the flip route is
-generic and shared; the precedents enforce by rationale + process.
-- **O1 (for BigDev — could be the Panel's): the capability-bar attestation.** The yaml's admission workflow requires *"1. Trustee
-  attestation (recorded in .decision-log.md) — the capability-bar bump"* (the gate does not check it — F2). *Reading A (recommended):*
-  the `-069` shape — the author-commit admits the entry, recorded author-committed and UN-ATTESTED-PENDING (the `-069` status line) until the Panel attests
-  it (as `-070` did for `-069`), which the Task 0.5 note asks as one line. *Reading B:* the note asks first and the
-  registry entry lands only after the Panel attests (non-blocking for the build; blocking for landing Task 1). Cost of A: an entry that
-  is admitted in form before it is in authority (as `-069` was, until `-070`). Cost of B: Task 1 cannot merge until the sitting.
-- **O4 (for BigDev — could be the Panel's): who makes the fee required again, and where.** Today any `pariwar_admin` holds
-  `feature_flag.flip`. The fee optional FROM THE START is BigDev's decision (2026-11-28) on our reading of Q1 B (*"Both optional until
-  you decide otherwise"*) and F5 B (*"may be made optional now"*); `-515` listed *"When the switch is turned on"* under "What it does NOT
-  cover", so the note tells the Panel and invites objection. *Recommended:* DL1 (a) and (b) — requiring the fee again, and making it
-  optional again, are both the Trustee Panel's acts, through a decision entry naming the Pariwars (or the whole Trust), as `-089` made
-  enablement of 10.23's imposition flag Panel-only and `-097` Q6 gated the login-block flip on a named condition — which also answers
-  that "per Pariwar" was never put to them (Q1 B is in Trust-wide words). Cost: a Panel act per step. *Alternative:* the Panel decides
-  for the whole Trust only (⛔ per Pariwar) — cost: one Pariwar's circumstances cannot be met alone.
+needs a release). *Alternative (enforcement, BigDev chose code):* rationale + process only — cost: a Pariwar Admin could still flip it, against
+`-525` P4. Rule (c) stays rationale + process (the global flip is already `super_admin`-only).
+- **O1 — RULED `-525` P6 A: attested.** The capability-bar admission (author-committed un-attested-pending by `-524` item 1, the
+  `-069` shape) is attested, as `-070` attested `-069`.
+- **O4 — RULED `-525` P4, the Panel's OWN answer: the Super Admin** (⛔ A or B as put). DL1 (a) / (b) as above. The fee optional from
+  the first day (`-524` item 1) was told to the Panel (the note's item 6) and ⛔ objected — ⛔ a ratification. Readings R1–R3 are told
+  to the Panel in its next note (DL12).
 
 **DL2 — The joining event: ONE new event for EVERY member who joins while the fee is optional — the default (BigDev 2026-11-28: "3 A").** `member.joining_submitted`, payload
 `{ from_state: 'pending-fee', to_state: 'lock-in', trigger: 'joining_submitted', actor: 'member' }` (mirror the shape
@@ -364,14 +362,10 @@ lockInDaysAtJoin?, outstanding }` (a new contract type, not the confirm's, so th
 
 **DL4 — Lock-in length: the SAME clause as a payer** (`resolveLockInPolicy`), because the ruling's operative word is "the same … wait".
 No new clause, no hard-coded 15.
-- **O2 (the Panel's — a conflict inside ratified text, ⛔ code):** the dev seed (`"lock_in_days":30,"provisional":true`), PRD FR-1
-  (*"v1: 30 days"*) and FR-8 (*"v1 launches at **30-day** general-death lock-in"*; duration *"a **trustee-adjustable rule-registry
-  parameter**"*) say 30; the Niyamavali §2.2 and the Panel's ratified Q1 B (*"the same 15-day wait"*; `-515` ratifies *"the 15-day
-  lock-in from final submission"*) say 15. DL4 builds "the same" and ⛔ hard-codes 15, so the clause decides. If production is
-  provisioned at 30, ratified Q1 B is untrue for payers and submitters alike. The length is the trustees' (FR-8), so: told to the Panel in
-  the Task 0.5 note as the conflict it is; a deferred-work item owned by the Trustee Panel, trigger "before the first production Pariwar
-  is provisioned"; a roster leg (DL12 (d)). The epics 3.17 block and the sprint-status row say "(15 days)" — their dated lines say the
-  length comes from the clause.
+- **O2 — RULED `-525` P5 A: 15 days.** Every real Pariwar's `niy.lock-in.policy` is provisioned at 15 days (a go-live leg, DL12 (d));
+  DL4 still builds ⛔ length. The dev seed keeps `"lock_in_days":30,"provisional":true` (BigDev "3 A" — seven test files assume
+  30; a deferred item); PRD FR-1 (*"v1: 30 days"*) and FR-8 (*"v1 launches at **30-day** general-death lock-in"*) and the epics /
+  sprint-status "(15 days)" get dated lines saying the Panel ruled 15.
 
 **DL5 — The payment step while the fee is optional — the default** (`apps/mobile/app/(signup)/payment.tsx`). It gains a read of `feeOptional` from
 `GET /vyawastha-shulk/status` (`memberAuth.vyawasthaShulkStatus()` — it exists, with ⛔ mobile consumer today; the screen reads only the
@@ -451,7 +445,7 @@ true` (the fee required) ⇒ today. Built and tested on SEEDED streams — it is
 re-required ⇒ grace for free members — a free member has no receipt, so is never a candidate), and the required-again compression (grace
 counts from `valid_through`, so any member — payer, or a submitter who paid voluntarily and so has a `valid_through` — whose
 `valid_through + 91` passed while the fee was optional is graced on the first tick after it is made required and lapsed on the next,
-against Q3 A's *"the same 3-month grace"*). DL1 (a) makes requiring it the Panel's act, told this.
+against Q3 A's *"the same 3-month grace"*). Requiring it is the Super Admin's act (`-525` P4), warned by the flag's description (DL1).
 
 **DL8 — The claim's fee half, by the recorded fact (I2, I4).** Replace the read at the preview and the record with `readJoiningAct(db,
 pariwarId, memberId)` → `{ kind: 'paid', receipt } | { kind: 'submitted', eventId, occurredAt } | null` — the LOWEST-`event_version`
@@ -465,28 +459,13 @@ persist re-asserts the joining act under its existing lock (the receipt re-asser
 `fee_date_source` (which gains `'submitted'`, DL9) — ⛔ a second "judged by" field; it gains only `submitted_on` (nullable) — a
 contracts change to a `.strict()` response, so its fixtures move (AC 13 (iii)); the admin control enables recording when
 `fee_date_source === 'submitted'` and shows DL11's console words. The 6.39a bank-date path never applies to a `submitted` check (DL10).
-- **O3 (the Panel's — the build NARROWS ratified R4).** R4, ratified by `-522`, reads *"under an optional fee the Submit date governs
-  EVERY member's claim, paid or not"*. *Built (PROPOSED):* the joining event decides (I4) — a member who joined by Submit is judged by
-  Submit; a member who joined by PAYMENT while the fee was required keeps the fee rule (no backfill, I7). With the fee optional from the
-  start (BigDev 2026-11-28) this arises only in a Pariwar where the Panel made the fee required and later optional again — a NARROWING
-  of "EVERY" for that edge. *The wide reading:* every claim decided while
-  the fee is optional is judged by the day joining finished, payers before the switch included. ⚠ It cannot be built as the code
-  stands: it needs the claim to know whether the fee was optional at the time — a flag condition on the claim lifecycle, which the
-  capability bar forbids (I2, TR1); building it would need a recorded "fee optional from / to" fact per Pariwar (a new event stream —
-  scope this story does not take). Where the two differ: a pre-switch payer whose fee date is before the death but whose joining
-  finished on or after the death day (the gate was outstanding and someone finished it after the death) — the built reading helps that
-  family (today's rule), the wide one refuses. Recommended: route (Task 0.5 — the cost of each reading stated as here); go-live waits
-  on the ruling (DL12 (e)); if the Panel rules wide, a follow-up row builds the recorded fact.
-- **O5 (the Panel's): a Submit-joiner's claim once the fee is made required again (the switch turned on).** `-515`'s Supersedes holds *"for any time the fee is
-  optional (the switch ON in a Pariwar), and only then"* (the ratified "ON" = the fee optional — TR15); F4 A opens *"While the fee is optional"*; Q3 A rules membership, ⛔ how a claim
-  is judged. So a claim, once the fee is required again, for a member who joined by Submit is ⛔ ruled: `-424` Q1 (b) and `-430` Q1 (judge by
-  the fee date; never paid ⇒ refused) stand while the fee is required. *Built (PROPOSED):* judged by Submit (the recorded fact; the claim code cannot read
-  the switch — I2). Reachable only once the Panel makes the fee required in a Pariwar (DL1 (a)). Recommended: route with O3; the Panel can also answer
-  it when it decides to require the fee.
-- **O6 (the Panel's): what the family is told after a Submit-day refusal.** `-473` Q3 B's general reason (*"the person was not a member
-  of the Trust when they died"*) was ruled for a fee after the death; *"where else it is shown"* is ⛔ ruled, and `-474` shows each line
-  only in the case the Panel ruled. *Built (PROPOSED):* the same general reason (true: under Q2 A a person who pressed Submit on or after
-  the day of death was not a member when they died) — ⛔ new family words. Recommended: route with O3 as a one-line question.
+- **O3 — RULED `-525` P1 A.** A member who joined by PAYMENT while the fee was required keeps the fee rule they joined under, also if
+  the fee is later made optional again — the narrowing of R4's *"EVERY member"* is the Panel's own. The wide reading and its recorded
+  "fee optional from / to" fact are ⛔ built.
+- **O5 — RULED `-525` P2 A.** A Submit-joiner stays judged by the day of Submit once the fee is made required again — the build
+  (the recorded fact; the claim code cannot read the switch — I2).
+- **O6 — RULED `-525` P3 A.** The family hears `-473` Q3 B's general reason, *"the person was not a member of the Trust when they
+  died"* — ⛔ new family words.
 
 **DL9 — Migration `0220` (number re-checked at Task 0.1),** hand-written (never `db:generate`), header with rulings / story / DLs and a
 "Hand-supplements" list, `--> statement-breakpoint` separators, the journal entry by hand ([[project_live_db_test_gotchas]] — never regen
@@ -552,25 +531,26 @@ changes BY NAME, Task 0.4), English admin copy, each true whether the fee is opt
 ⛔ Member-, family- or nominee-facing words change except DL5 / DL6's new keys.
 
 **DL12 — Records and the roster** (governance FIRST — [[feedback_governance_commits_precede_implementation]]): the author-commit (Task 0.4);
-dated lines on PRD FR-1 / FR-1A, architecture §1.14's state table (`pending-fee` also exits on `member.joining_submitted` while the fee
+dated lines on PRD FR-1 / FR-1A / FR-8 (15 days, `-525` P5 A), architecture §1.14's state table (`pending-fee` also exits on `member.joining_submitted` while the fee
 is optional — the default), the epics 3.17 block (its heading's "Built Off" / "Stays Off" → optional from the start) and the epics 13.9
 block (*"if Story 3.17's switch is on, continues without paying"* → "while the fee is optional" — the switch's meaning is now inverted), and the sprint-status row comment (Panel ruled; F4 A widens "for a member with no receipt" to every member
 who joined by Submit; "(15 days)" → the length is the Pariwar's clause, O2); deferred-work:
 - DL10's two dispositions; a dated line on the Niyamavali-condition item (its trigger fired by `-522` F5 B — the Board follows); a dated
   line on the counsel item (4): this row is built, and go-live does NOT wait on counsel's answer (BigDev 2026-11-28, "2 B") — the
   question stays open, recorded un-answered;
-- NEW: O2 (owner the Trustee Panel; trigger before the first production Pariwar is provisioned); grace when the fee is made required — Q3 A's missing
+- NEW: the dev seed's 30 days vs the ruled 15 (`-525` P5 A; owner BigDev; trigger the next change to the lock-in seed — BigDev
+  "3 A"); P4's readings R1–R3 told to the Panel in its next note (owner BigDev); grace when the fee is made required — Q3 A's missing
   mechanism for free members AND the one-tick compression for every member with a `valid_through` (DL7; owner a new row or `3-14`,
-  BigDev's; trigger before the Panel makes the fee required in a Pariwar); the member words that turn false once `3-14` lands (F13: the renewal
+  BigDev's; trigger before the Super Admin makes the fee required in a Pariwar); the member words that turn false once `3-14` lands (F13: the renewal
   widget's lapsed line, the two withdrawal lines, the presenter's "never onboarded"; trigger row `3-14`); the pre-existing gap, where the fee is
   required, that a `pending-fee` member who leaves the wizard cannot return (F7; owner BigDev); F16 (the claim side does not check the lock-in; an
-  observation, owner BigDev, told in the Task 0.5 note).
+  observation told in the Task 0.5 note, item 4 — its own Panel question owed, owner BigDev).
 
 The roster gains a row "Row `3-17` go-live with the fee optional" with the recipe to make the fee required in a Pariwar on the
-Panel's decision (a Pariwar-scoped `joining_fee_required` version at `full`; ⛔ a global version — DL1 (c)) and legs: (a) counsel's
-footing answer — ⛔ a condition (BigDev "2 B"), its status recorded un-answered at go-live; (b) the note's P4 ruling recorded (who makes
-the fee required again); (c) the device pass (AC 12); (d) O2 settled for each Pariwar provisioned; (e) the Task 0.5 note's ruling on
-O3, O5 and O6 recorded and, if it differs from the built reading, built; (f) O1 attested, if BigDev answers Reading A. ⛔ Status value of any other row changes.
+Super Admin's act (a Pariwar-scoped `joining_fee_required` version at `full`; ⛔ a global version — DL1 (c)) and legs: (a) counsel's
+footing answer — ⛔ a condition (BigDev "2 B"), its status recorded un-answered at go-live; (b) MET by `-525` P4 (the Super Admin);
+(c) the device pass (AC 12); (d) every real Pariwar's lock-in clause provisioned at 15 days (`-525` P5 A); (e) MET by `-525` (P1 A,
+P2 A, P3 A — each the built reading); (f) MET by `-525` P6 A (attested). ⛔ Status value of any other row changes.
 
 **DL13 — Proof.** Live-DB specs for every optional (default) path and the fee-required path on a FRESH container
 ([[project_known_livedb_test_failures]]); fee-required legs re-run with their assertions unchanged (AC 13 (vii)); the race legs (AC 5) use two connections and a deterministic barrier that holds the second transaction between its state
@@ -585,7 +565,9 @@ for the new buttons; TTS-off capture) — or recorded un-attested in BigDev's wo
 1. **The switch exists, off by default — the fee optional.** `joining_fee_required` is in `FLAG_DEFAULTS` with `state: 'off'`, `fallbackDefault: false`, an owner
    and a dead-by date; `governance_boundary.yaml` has its `allow` entry (kind `member_flow`, the rationale of DL1 including all three
    enablement rules, `adr` citing `-515`, `-522` and the author-commit) and `count: 7`; the `governance-boundary` gate, `registry.test.ts`
-   and `capability-bar.test.ts` pass; the admin flags page lists it; the attestation is recorded as BigDev answered O1.
+   and `capability-bar.test.ts` pass; the admin flags page lists it with its description (the grace warning); the admission is attested (`-525` P6 A). A Pariwar
+   Admin's flip of this key is refused 403 `feature_flag.super_admin_only` and writes no version; a Super Admin's succeeds; a Pariwar
+   Admin's flip of any other key is unchanged (each a route leg).
 2. **Fee required is today.** With a Pariwar-scoped `joining_fee_required` version at `full` for the Pariwar: the confirm emits `member.vyawastha_shulk_paid`
    + `member.lock_in_entered` exactly as at `891f5529`; Submit answers 409 `vyawastha_shulk.fee_required` and writes nothing; the payment
    step shows today's screen; the renewal tick emits today's events; the membership check judges by the fee date. Every pre-existing test
@@ -613,9 +595,9 @@ for the new buttons; TTS-off capture) — or recorded un-attested in BigDev's wo
    `fee_date_source: 'submitted'`, `submitted_on`, and the outcome; Submit's IST day before the death day ⇒ `before_death` (no block);
    the same day ⇒ `same_day` (blocks); later ⇒ `after_death` (blocks). Recording stores `fee_receipt_id` NULL, `fee_date_source
    'submitted'`, `joining_submitted_event_id`. A receipt paid after Submit — before or after the death — changes none of it (F4 A). The
-   console shows DL11 item 3's words for it and none of the fee-date notes. Built behaviour PENDING the Task 0.5 ruling (O3, O5): the
-   switch's state at the time of the check changes none of it, and a member who joined by payment is judged by the fee date — every
-   6.39 / 6.39a leg passes unchanged; if the ruling differs, these legs are amended, or a follow-up row is built, per DL12 (e).
+   console shows DL11 item 3's words for it and none of the fee-date notes. As ruled (`-525` P1 A, P2 A): the switch's state at the
+   time of the check changes none of it, and a member who joined by payment is judged by the fee date — every 6.39 / 6.39a leg passes
+   unchanged.
 8. **The table.** Migration `0220` applies on a fresh container and on the current schema; the new CHECKs refuse (each by a direct INSERT
    leg): a `submitted` row with a receipt, a `submitted` row without an event id, a `recorded` / `bank` row without a receipt, a
    `submitted` row with a bank-date id; the catalog pin finds `joining_submitted_event_id` in the guard and the guard still names every
@@ -671,7 +653,8 @@ for the new buttons; TTS-off capture) — or recorded un-attested in BigDev's wo
         `vyawastha-shulk/`, `claim_membership_checks`, `renewal-scheduler`, `payment.tsx`, `feature-flags/registry.ts` (rows `3-16`,
         `3-14`, `13-9`, `13-5`, `13-4` especially). If `origin/main` moved, rebase and re-derive F1–F16 by function; record what moved.
         Confirm: what the reducer does on replay with a SECOND joining event (I3); that `/(signup)/payment` opens standalone from Home
-        and its back button lands on Home (DL6 (b)); that no global version row exists for any flag that would cover the new key (DL1
+        and its back button lands on Home (DL6 (b)); that `loadGlobalActorGrants` is importable from the feature-flags routes (DL1);
+        that no global version row exists for any flag that would cover the new key (DL1
         (c)). (Already traced at the pin: the stream-version unique index exists and catches only concurrently-uncommitted appends —
         F5; no erasure path deletes or updates `events_log` rows — DL9 (2) holds; the data export's `eventType` is `z.string()` —
         [[project_data_export_sections_strict_parsed]] does not bite.) List every spec and test that joins a member through the
@@ -692,8 +675,9 @@ for the new buttons; TTS-off capture) — or recorded un-attested in BigDev's wo
         object-if-you-disagree; making it required again, and optional again, are the Panel's; per Pariwar) and O1 (under Reading A after the fact; under B before Task 1 lands); as information: DL7's reminders stop while the fee is optional, F16
         (the claim side does not check the lock-in), and that go-live does not wait on counsel. Commit it alone, NOT sent ([[feedback_shown_to_panel_means_sent]]). The build
         continues; go-live waits on its ruling (roster leg (e)).
-- [ ] **Task 1 — The switch (AC 1)**: `FLAG_DEFAULTS` entry; `governance_boundary.yaml` entry + `count: 7` in the SAME commit; registry
-      and capability-bar tests; gate run.
+- [ ] **Task 1 — The switch (AC 1)**: `FLAG_DEFAULTS` entry (its description with the grace warning); `governance_boundary.yaml`
+      entry + `count: 7` in the SAME commit; registry and capability-bar tests; gate run; `FlagDefault.flipAuthority` and the flip
+      route's Super Admin-only preHandler with its three route legs (DL1 (a) / (b)).
 - [ ] **Task 2 — The event (AC 6)**: payload schema + `MEMBER_EVENT_TYPES` + `MEMBER_EVENT_PAYLOAD_SCHEMAS`; `packages/events` registry;
       reducer arm + `transitions` row; count pins; run `member-state-invariant`, `door-input-fence`, `state.test.ts`, the `apps/api`
       unit suite.
@@ -777,6 +761,7 @@ for the new buttons; TTS-off capture) — or recorded un-attested in BigDev's wo
 
 ### What this story does NOT do
 
+- Change the dev seed's lock-in length (30, provisional — BigDev "3 A"); provisioning real Pariwars at 15 days is a go-live leg.
 - Make the fee required anywhere; the Board's rulebook amendment; counsel's questions (go-live does not wait on them — BigDev "2 B").
 - `-515` Q3 A's grace for free members when the fee is re-required, or a grace measured from the moment it is made required (F12, DL7 — recorded,
   owned elsewhere, DL12).
@@ -852,6 +837,10 @@ patterns; ⛔ `npx skills update` or BMad v7 ([[feedback_stay_on_bmad_v6]] — n
   Panel): *"all as recommended"*. Recorded as author-commit `2026-11-28-524`, committed ALONE (`004f4ddf`).
 - 2026-11-28, BigDev: *"note sent, Hindi is fine"* — the Task 0.5 note SENT (a dated SENT line, `7a7e61b2`; channel, time and exact
   text not recorded; awaiting ruling); the Hindi of DL5 / DL6's member keys REVIEWED and approved as drafted (AC 11's Hindi review).
+- 2026-11-28, the Panel's ruling relayed by BigDev: *"by DR and KB / P4 - superadmin, P2 A, P1 A, P3 A, P5 A, P6 A"* — recorded as
+  Trustee-ratified `2026-11-28-525` (`8c884733`), the note's RULED block `8be093f8`. BigDev's build choices on it: *"1 A, 2 A, 3 A, 4 A"*
+  — 1 A the Super Admin-only rule enforced in code; 2 A the grace warning in the flag's description; 3 A the dev seed left at 30;
+  4 A P4's readings R1–R3 built, told to the Panel next.
 
 ### Completion Notes List
 
@@ -867,3 +856,4 @@ patterns; ⛔ `npx skills update` or BMad v7 ([[feedback_stay_on_bmad_v6]] — n
 | 2026-11-28 | v1.1 | Validated (`bmad-create-story validate 3.17`, BigDev: "all"; three fresh-context verifiers, top findings spot-checked at the pin; 33 applied; then a fix-diff review of the patch — 21 of the pass's own defects fixed, among them AC 13's missing `fee-bank-dates.test.tsx`, the finish-joining card keyed on `state === 'pending-fee'`, three more console lines, and no eligibility promise in the new lock-in key). Serialise the joining act (advisory lock + unbounded re-read — the stream-version collision is not a guard, F5 / TR6); lowest-version joining event, fail closed only on one of each type; flag API as built (`FlagDecision`, ⛔ `source`), read outside the scope tx (TR14), `{ pariwarId }` context, the global tier (DL1 (c)), cache TTL (TR13). R4 quoted in full — O3 now a NARROWING routed; new O5 (after switch-off) and O6 (family words); O1 in the `-069` shape; O4 ON and OFF the Panel's; O2 the Panel's; F16 (the claim side does not check the lock-in) and the Policy-meaning sentence reworded; the §0 split, ⛔ "the Panel's own words". DL11 widened to every false staff line (console, label, gate maps, API) and the decisions that approved them; the skip button in the payment step's early-return views; `(fee)/joining-fee.tsx`; the finish-joining card; the widget's status query; ⛔ `joiningFeePaid` / `fee_judged_by`; DL7 injected from `apps/jobs`; AC 13 completed. ⛔ Code, ⛔ decision entry. |
 | 2026-11-28 | v1.2 | BigDev's design correction (Debug Log): the fee OPTIONAL FROM THE START — the switch renamed `joining_fee_required` (off = optional; every flag defaults off), its enablement rules turned round (requiring the fee again is the Panel's act), the payer's Confirm a Submit by default with fee-required specs seeding the switch (AC 13 (vii)), read errors as recommended (`/status` → optional; Submit → 503; Confirm → today's event; renewal → skip), no grace or reminders unless required, the finish-joining card by default, go-live not waiting on counsel (`-522` C1 superseded for it; `-482` item 5's default superseded); TR15; title, banner, I1, I8, DL1–DL8, DL12, DL13, ACs 1–4, 10–14 and Tasks amended. ⛔ Code, ⛔ decision entry. |
 | 2026-11-28 | v1.3 | Task 0.2–0.5 done: BigDev's "all as recommended" recorded (Debug Log); author-commit `2026-11-28-524` committed ALONE (`004f4ddf`); the Panel note `trustee-panel-routing-note-2026-11-28-optional-fee-switch-open-points.md` committed alone, ⛔ sent; `deadBy` 2027-12-31. ⛔ Code. |
+| 2026-11-28 | v1.4 | The Panel RULED the note (`2026-11-28-525`, DR + KB): P4 the Super Admin (the Panel's own answer), P1 A, P2 A, P3 A, P5 A (15 days), P6 A (attested) — O1–O6 discharged, I4 and AC 7 as ruled, the Policy-meaning sentence amended (P2 A). BigDev "1 A, 2 A, 3 A, 4 A": `FlagDefault.flipAuthority` + a Super Admin-only preHandler on the flip route (AC 1's legs, Task 1); the grace warning in the flag's description; the dev seed left at 30 (a deferred item); R1–R3 built. Roster legs (b), (e), (f) MET; (d) every real Pariwar at 15 days. ⛔ Code. |

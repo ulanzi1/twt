@@ -1,3 +1,11 @@
+# last_updated: 2026-11-28p (STORY 6.27e — TASK 0.1 ANSWERED by BigDev to the create-story session (story v1.2) on
+#   `story/6-27e-visitor-reads-own-instructions`: VB1 (C) with the status conjunct — a new `notes_is_briefing` marker (one migration; no backfill),
+#   the briefing readable by its row's inspector only on a `scheduled` row whose note is marked; NEW VB6 (A) — the scheduler alone updates the
+#   briefing (one endpoint, behind the warning, never over a findings note); VB2–VB5 (A). ⛔ Panel question (C + VB6 A stay inside `-521` C).
+#   The relay idea ("direct any note for visitor to scheduler") recorded as deferred-work candidate 6.27e-CS-W1, ⛔ a row. ACs / Tasks / mutants
+#   re-written to the answers; then one fresh re-check of the diff (1 H / 5 M / 12 L, all applied — VB6's §0 MATCH reasoning and its staff-side signal to
+#   a hidden scheduler both stated for BigDev's confirmation at Task 0.2). Row stays ready-for-dev; the decision entry is Task 0.2 (dev). No code.
+#   (`28e`–`28o` are 3.17's; `28q` the next letter.))
 # last_updated: 2026-11-28d (STORY 6.27e — VALIDATED, `bmad-create-story validate 6.27e` (story v1.1; BigDev again typed "6.37e") on
 #   `story/6-27e-visitor-reads-own-instructions` against `891f5529` (= origin/main, unmoved): three fresh-context read-only verifiers ⇒ 2 H / 10 M /
 #   ~20 L, all applied (BigDev: "Apply all"). HIGH: VB1 (A) "author == scheduler" also releases a note the scheduler writes LATER as an override
@@ -22106,6 +22114,8 @@ development_status:
   # ONE author-commit at Task 0.2. ⛔ Migration. backlog → ready-for-dev. Built in its own worktree (`.claude/worktrees/6-27e-…`).
   # 2026-11-28d validated (v1.1): VB1 has NO recommendation — (A) / (B) send the scheduler's-later-override-note edge to the Panel before code;
   # (C) adds a provenance flag (a migration). The "⛔ Migration" above holds only under (A) / (B).
+  # 2026-11-28p Task 0.1 answered: VB1 (C) + status conjunct (ONE migration), NEW VB6 (A) the scheduler updates the briefing (ONE endpoint),
+  # VB2–VB5 (A); no Panel question. Relay idea → deferred-work 6.27e-CS-W1.
   6-27e-visitor-reads-own-instructions: ready-for-dev
   # ⭐ 2026-10-08 ADDED by `2026-10-08-294` §3 (6.24a code review round 2): ⛔ nothing per-death stops a second approval (`-292` FOUND it);
   # 6.24a's RF6 closure is the only control and three paths pass it (`-294` §2 (a)–(c)). ⭐ BEFORE any code: the Panel question — which

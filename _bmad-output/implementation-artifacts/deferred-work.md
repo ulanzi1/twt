@@ -4,6 +4,23 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: create-story (Task 0.1 answers) of 6-27e-visitor-reads-own-instructions.md (2026-11-28)
+
+Story section: *Build decisions → "Not in this story — the relay idea"*; Debug Log (a).
+
+- **6.27e-CS-W1 — a staff member's note for the visitor, sent to the visit's scheduler. CANDIDATE, unhomed, LOW.** Raised by BigDev at
+  6.27e's Task 0.1: *"What if we direct any note for visitor to scheduler, so that he can make amendment if he feels that note is important ?"*.
+  A colleague or supervisor who learns something the visitor should know (*"the family is only home after 4pm"*) sends it to the person who
+  scheduled the visit; the scheduler decides whether to put it in the briefing through 6.27e's update box (VB6 A), behind the ratified warning.
+  It keeps ONE writer to the visitor, so it needs no Panel question (`-521` C: *"the visit briefing from the person who scheduled the visit"*).
+  Why not built in 6.27e: the system has no staff-to-staff note channel — the only one, the Super Admin direction, is scoped to escalated
+  correction closures — so it needs its own store, sender rule, inbox or alert, and a rule for a scheduler who has rotated out (send to the
+  visit's current owner?). Meanwhile staff phone the scheduler, who uses the update box; when the scheduler has moved on, the new admin
+  reschedules and becomes the scheduler. Observed and recorded here, ⛔ planned. Owner: BigDev (a product choice). **Trigger:** staff report that
+  briefing updates are lost or late because the scheduler was not told, or the first story that adds a general staff-to-staff note.
+
+---
+
 ## Observed on the real-browser pass of 6-39a-bank-date-for-a-fee-recorded-after-the-death.md (2026-11-27)
 
 Story section: *Debug Log → "The real-browser pass of the LANDED tree"*.

@@ -1427,4 +1427,6 @@ observes these.
   from the joining event's date and the clause's length, ⛔ from the state. The ruling is about CLAIMS: the validity payload's
   `is_valid` in `lock-in` is ⛔ ruled (deferred-work CR-4.6-D7).
 - **dated lines (appended later — the criteria above are never edited, [[feedback_supersede_never_reinterpret]]):**
+  - **2026-11-28 — the row is chosen:** [Decision 2026-11-28-528](../../.decision-log.md#decision-2026-11-28-528) (author-commit, BigDev) —
+    row `6-39b-joining-wait-at-claim-time` (`backlog`) builds (a) and carries (b) and (c). ⛔ Leg moves.
 

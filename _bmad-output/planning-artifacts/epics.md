@@ -4445,6 +4445,27 @@ the fee deny refused meanwhile) until the District Admin checks again; the membe
 family-facing words; ⛔ change to the receipt, any lifecycle state, the door, either deny vocabulary or the appeal; ⛔ Tier-1, date or
 reference in any event, log or audit.
 
+### Story 6.39b: Before Any Drive Opens, Staff Check That the Member Had Completed the Joining Wait Before the Death `[PRIMITIVE]` `[SURFACE]`
+
+> ⚠ **Added 2026-11-28** — row `6-39b-joining-wait-at-claim-time` (`backlog`) minted by author-commit
+> [`-528`](../../.decision-log.md#decision-2026-11-28-528), to build [`-527`](../../.decision-log.md#decision-2026-11-28-527)
+> (Trustee-ratified, DR + KB): Q1 A — *"No — the wait applies to claims … the system compares the date of death with the end of the
+> person's wait, staff record it, and no drive opens"* (⛔ accident exception); Q2 A — *"Covered for a death from 16 March"* (Submit on 1
+> March, a 15-day wait — *"15 full days after the day of joining"*); Q3 A — *"New words naming the reason … the exact words, in English
+> and Hindi, brought to you before they are used"*. A stub — `bmad-create-story` writes it. Builds on Story 6.39's membership check and
+> Story 3.17's `readJoiningAct` (the day of joining). Holds roster Row 60.
+
+As a family, and as the District Admin who checks a claim, I want the membership check to compare the date of death with the end of the
+member's joining wait, so that a death within the wait opens no drive — as the rulebook and the Panel say — and the family is told the
+true reason.
+
+**Acceptance Criteria (in brief — the full set is written at create-story):** the membership check gains a WAIT half: the end of the
+wait is the IST day of the member's joining event (Story 3.17's `readJoiningAct` — Submit or the joining payment) plus the Pariwar's
+`niy.lock-in.policy` length (⛔ a hard-coded 15); a death on or before the last day of the wait ⇒ a blocking outcome (Q2 A: covered from
+the next day); staff record it; the gate blocks the drive; a deny reason for it; the family's words (Q3 A) drafted EN + HI, the Hindi
+reviewed by BigDev, approved by the Panel BEFORE use; ⛔ change to the claim door, the validity payload (`VALID_STATES` — CR-4.6-D7 stays
+open), or the fee half.
+
 ---
 
 ## Epic 7: Pool Engine & Cycle Spawn

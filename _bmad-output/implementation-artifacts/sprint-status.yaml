@@ -1,3 +1,10 @@
+# last_updated: 2026-11-28d (STORY 6.27e — VALIDATED, `bmad-create-story validate 6.27e` (story v1.1; BigDev again typed "6.37e") on
+#   `story/6-27e-visitor-reads-own-instructions` against `891f5529` (= origin/main, unmoved): three fresh-context read-only verifiers ⇒ 2 H / 10 M /
+#   ~20 L, all applied (BigDev: "Apply all"). HIGH: VB1 (A) "author == scheduler" also releases a note the scheduler writes LATER as an override
+#   holder (findings / completion / refusal; no column records when a note was written) — outside `-521` C; BigDev: present all, ⛔ recommendation
+#   ⇒ VB1 (A) / (B) route that edge to the Panel BEFORE code, (C) is a provenance flag (a migration) and needs no Panel question. AC7 now carries the
+#   Y6 fault-path flips. Then one fresh re-validate of the patch diff: 0 H / 5 M / 9 L, all applied (each VB1 option's kept half of the edge routed;
+#   (C) needs the status conjunct). Row stays ready-for-dev. No code; no decision entry. (`28a` / `28c` are 3.17's; `28e` the next letter.))
 # last_updated: 2026-11-28b (STORY 6.27e — CREATED, `bmad-create-story 6.27e` on worktree `.claude/worktrees/6-27e-visitor-reads-own-instructions`, branch
 #   `story/6-27e-visitor-reads-own-instructions` from origin/main `891f5529` (BigDev typed "6.37e" — `done` since 2026-10-22 — and confirmed 6.27e).
 #   Builds Trustee-ratified `2026-11-27-521` C as placed by `-523` item 1: the visit BRIEFING is readable by the row's own inspector when its recorded
@@ -22097,6 +22104,8 @@ development_status:
   # (the row's inspector + the row's scheduler as author) at BOTH visit-note surfaces, the directee reads a direction's text (inbox, echoes,
   # detail), the ratified warning on both boxes (U+0027), the note shown on the inspector's card. VB1–VB5 PROPOSED (BigDev, Task 0.1);
   # ONE author-commit at Task 0.2. ⛔ Migration. backlog → ready-for-dev. Built in its own worktree (`.claude/worktrees/6-27e-…`).
+  # 2026-11-28d validated (v1.1): VB1 has NO recommendation — (A) / (B) send the scheduler's-later-override-note edge to the Panel before code;
+  # (C) adds a provenance flag (a migration). The "⛔ Migration" above holds only under (A) / (B).
   6-27e-visitor-reads-own-instructions: ready-for-dev
   # ⭐ 2026-10-08 ADDED by `2026-10-08-294` §3 (6.24a code review round 2): ⛔ nothing per-death stops a second approval (`-292` FOUND it);
   # 6.24a's RF6 closure is the only control and three paths pass it (`-294` §2 (a)–(c)). ⭐ BEFORE any code: the Panel question — which

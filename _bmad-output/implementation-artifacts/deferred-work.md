@@ -15390,4 +15390,11 @@ homed; owner BigDev. The story's `### Review Findings` block carries them as 3.1
 - **The guard's drop-one-line mutation was ⛔ run against a live database** [Story 3.17 Task 4] — the catalog pin reads the live
   function and names every column (green); the RED run of a mutant guard was refused by the session's permission classifier (DDL on the
   test container). Owner BigDev. **Trigger:** a session with the DDL permitted on a throwaway container.
+- **The payment step shows a native header titled "(signup)"** [Story 3.17 device pass, 2026-11-28] — opened from Home's "Finish joining"
+  card, the root Stack gives the `(signup)` group a default header whose title is the group's NAME (the group has ⛔ root `Stack.Screen`
+  with `headerShown: false`, unlike `(renewal)` / `(fee)`). Whether the wizard itself shows it when entered from the login is ⛔ checked.
+  Cosmetic; the back arrow works. Owner BigDev. **Trigger:** the next change to the signup layout.
+- **`twtp05://payment` opens the RENEWAL payment screen** [observed in the same pass; pre-existing] — `(signup)/payment.tsx` and
+  `(renewal)/payment.tsx` both serve `/payment` (the route-map test names the pair). A link meant for the signup step would land on
+  renewal. Owner BigDev. **Trigger:** the first app link to either screen.
 

@@ -1395,4 +1395,7 @@ observes these.
   of this key is refused 403 `feature_flag.super_admin_only`. ⚠ Before the first such flip, read the switch's own description: the
   grace cost (deferred-work, "Grace when the fee is made required"). "3-17 `done`" ≠ "members join free in production"; merge ≠ go-live.
 - **dated lines (appended later — the criteria above are never edited, [[feedback_supersede_never_reinterpret]]):**
-
+  - **2026-11-28 — leg (c) MET:** the device pass RUN on the Android emulator (`Pixel_9`) against this branch's build — both payment-step
+    paths (optional, and the fee required: Submit's 409 line, the button hidden), both home cards, the out-of-wizard payment screen,
+    TalkBack on each new button (label + hint), Hindi layout. One finding fixed on the branch (`a88f14d6`). Recorded per screen in Story
+    3.17's Debug Log. (a), (d) still open.

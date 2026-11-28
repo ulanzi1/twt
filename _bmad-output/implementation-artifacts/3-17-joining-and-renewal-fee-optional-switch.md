@@ -46,7 +46,7 @@ in its own words — ⛔ paste ([[project_legal_corpus_private_repo_split]], foo
 
 # Story 3.17: The Joining and Renewal Fee Is Optional From the Start — With a Per-Pariwar Switch to Require It Again
 
-Status: in-progress
+Status: review
 
 > ⭐ **The Panel no longer gates the build** (`-515` Consequence 1). The epics heading's "Stays Off Until the Panel Rules" is history: the
 > Panel RULED on 2026-11-27 (`-515` Q1 B, Q2 A, Q3 A; `-522` F4 A, F5 B). ⭐ The fee **ships OPTIONAL** in every Pariwar (BigDev,
@@ -716,7 +716,7 @@ for the new buttons; TTS-off capture) — or recorded un-attested in BigDev's wo
       (AC 13 (iv)).
 - [x] **Task 9 — Records (DL12)**: PRD, architecture, epics dated lines; deferred-work items and dispositions; the roster row; sprint-status
       row comment + one ledger entry at completion.
-- [ ] **Task 10 — Verification (AC 12, 15)**: `ci:local` on a fresh container; OpenAPI determinism; the device pass; File List and
+- [x] **Task 10 — Verification (AC 12, 15)**: `ci:local` on a fresh container; OpenAPI determinism; the device pass; File List and
       Completion Notes; flip the row to `review`.
 
 ## Dev Notes
@@ -880,6 +880,37 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.17 on worktree`, 2026-11-
     40 of 41 jobs green, `integration-tests` included; `friction-budget` RED on AC-4 (member-facing files touched, ledger not) → the
     Story 3.17 disposition added (`friction-budget.md`, docs only), `pnpm friction:check` then green. OpenAPI re-emitted and
     `contracts-determinism` green; the `apps/api` unit suite (source fence) green after the event and rule edits.
+  - **The device pass (AC 12; roster Row 59 (c)) — RUN 2026-11-28** (BigDev: *"run on emulator and record it in memory, no need to ask
+    for emulator pass"*), Android emulator `Pixel_9`, a fresh dev-client build of this branch (`expo prebuild` + `run:android
+    --no-bundler`), Metro serving this tree (a code-only marker proved in the served bundle), the API on a throwaway `postgres:16-alpine`
+    container (:5442). Members made through the REAL OTP + signup routes, then seeded to `pending-fee` with the four gate facts and the
+    Pariwar's 30-day clause. Per screen:
+    - **Home, fee optional, `pending-fee` (member A):** the "Finish joining" card — title, body, "Open the last step"; ⛔ lock-in widget.
+      Opens the payment step (back arrow present). ⚠ Opened from Home the step shows a native header titled **"(signup)"** (the group
+      name) above "Step 8 of 8" — observed, deferred-work.
+    - **The payment step, optional:** `payment.intro_optional`, today's Pay / UTR / Confirm block, then "Continue without paying" and its
+      hint — each on one line. Pressed: `member.joining_submitted` + `member.lock_in_entered`, `lock-in`, 30 days, ⛔ receipt (read in the
+      DB).
+    - ⭐ **FINDING, FIXED (`a88f14d6`):** back on Home the "Finish joining" card was STILL shown, even after a relaunch — the card opened
+      the step from Home, so Home's fee-status and lock-in reads were cached (and persisted to MMKV, `staleTime` 1 h), and the step went
+      home without invalidating them. Fixed: both the Submit and the Confirm paths invalidate both keys first (a leg per path, red
+      without it). Re-run with a fresh member (C) on the fixed bundle: straight after Submit, Home showed the lock-in widget with
+      `lock_in.rationale_unpaid` and the "Membership fee" card directly after it; "Finish joining" gone.
+    - **`(fee)/joining-fee` (member C):** header "Membership fee", intro "You joined without paying…", the shared body, ⛔ wizard chrome,
+      ⛔ "Continue without paying". A UTR + Confirm: one receipt, ⛔ new event (lock-in-or-past); back on Home the card was gone and the
+      widget showed today's `lock_in.rationale` — ⛔ restart.
+    - **TalkBack (Google TTS disabled, speech read from TalkBack's log; focus moved with TAB / D-pad):** "Finish joining. Heading" ·
+      "Open the last step. Button. Opens the last step of joining." · "Continue without paying. Button. Finishes joining without paying
+      the fee. You can still pay later." · "Membership fee. Heading" · "Pay the fee. Button. Opens the payment screen for the membership
+      fee." — each new button speaks its label and hint.
+    - **Hindi (member A, language switched in the app):** the widget's `lock_in.rationale_unpaid` and the card's title, body and button
+      each render in Devanagari on one line.
+    - **The fee REQUIRED** (a Pariwar-scoped `joining_fee_required` at `full` seeded while member B's step was open): pressing "Continue
+      without paying" showed `payment.skip_unavailable` in red, the button gone and today's intro back; ⛔ written (B `pending-fee`, two
+      events). A fresh login: Home shows ⛔ "Finish joining" card.
+    - ⚠ Observed, pre-existing: the deep link `twtp05://payment` opens the RENEWAL payment screen (two route files share `/payment`).
+    - Teardown: TalkBack off, Google TTS re-enabled, the temporary seed script deleted (never committed), `android/` removed, the
+      container stopped.
   - The fixture for a Submit at a chosen instant RAW-inserts the joining event (the stream is append-only and the projector stamps the DB
     clock — the joining-receipt spec's G3 posture); `members.state` is ⛔ read by the check.
 
@@ -1002,4 +1033,5 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.17 on worktree`, 2026-11-
 | 2026-11-28 | v1.2 | BigDev's design correction (Debug Log): the fee OPTIONAL FROM THE START — the switch renamed `joining_fee_required` (off = optional; every flag defaults off), its enablement rules turned round (requiring the fee again is the Panel's act), the payer's Confirm a Submit by default with fee-required specs seeding the switch (AC 13 (vii)), read errors as recommended (`/status` → optional; Submit → 503; Confirm → today's event; renewal → skip), no grace or reminders unless required, the finish-joining card by default, go-live not waiting on counsel (`-522` C1 superseded for it; `-482` item 5's default superseded); TR15; title, banner, I1, I8, DL1–DL8, DL12, DL13, ACs 1–4, 10–14 and Tasks amended. ⛔ Code, ⛔ decision entry. |
 | 2026-11-28 | v1.3 | Task 0.2–0.5 done: BigDev's "all as recommended" recorded (Debug Log); author-commit `2026-11-28-524` committed ALONE (`004f4ddf`); the Panel note `trustee-panel-routing-note-2026-11-28-optional-fee-switch-open-points.md` committed alone, ⛔ sent; `deadBy` 2027-12-31. ⛔ Code. |
 | 2026-11-28 | v1.4 | The Panel RULED the note (`2026-11-28-525`, DR + KB): P4 the Super Admin (the Panel's own answer), P1 A, P2 A, P3 A, P5 A (15 days), P6 A (attested) — O1–O6 discharged, I4 and AC 7 as ruled, the Policy-meaning sentence amended (P2 A). BigDev "1 A, 2 A, 3 A, 4 A": `FlagDefault.flipAuthority` + a Super Admin-only preHandler on the flip route (AC 1's legs, Task 1); the grace warning in the flag's description; the dev seed left at 30 (a deferred item); R1–R3 built. Roster legs (b), (e), (f) MET; (d) every real Pariwar at 15 days. ⛔ Code. |
+| 2026-11-28 | v1.6 | The device pass RUN on the emulator (Debug Log): every AC 12 screen and TalkBack seen; one finding fixed (`a88f14d6` — the step invalidates Home's reads before going home); Task 10 done → `review`. |
 | 2026-11-28 | v1.5 | Dev (`bmad-dev-story 3.17`): `-526` committed alone; Tasks 0–9 built and tested; `ci:local` on a fresh container 40/41 then friction-budget green after its disposition; ⏳ open: the device pass (AC 12) and the drop-one-line guard mutation — Status stays `in-progress`. |

@@ -122,6 +122,12 @@ export const EVENT_TYPE_REGISTRY = {
       'A District Admin or Pariwar Admin recorded an identity check on a typed-in identity while the member is alive (Story 3.13, FR-2) — non-transition marker on the member stream. Carries the record id + the outcome (confirmed | not_confirmed) only; NO name, note, document kind or reason. A confirmed on a pending-valid member is followed in the same transaction by member.kyc_completed (pending-valid → active).',
     schema: member.IdentityValidationRecordedPayloadSchema,
   },
+  'member.joining_submitted': {
+    type: 'member.joining_submitted',
+    description:
+      'The member finished joining while the joining fee was optional (Story 3.17, Decisions 2026-11-27-515 Q1 B / 2026-11-28-524): pending-fee → lock-in — by "Continue without paying", or by a payer\'s Confirm. NO payment fields (the receipts table is the truth of payment). Its occurred_at is the day of Submit a claim\'s membership check judges by.',
+    schema: member.JoiningSubmittedPayloadSchema,
+  },
   // ── Story 10.26 — the personal-event ASSERTION ────────────────────────────────────
   // ⚠ `member.*` ON PURPOSE, and this file is one of the four roots Story 8.10's `no-ingest-path`
   // fence source-scans for a fourth `contribution.*` literal. The event supplies a `contribution.*`

@@ -51,7 +51,9 @@ describe('Story 3.9 — event vocabulary wiring', () => {
     // non-transition marker (the `pending-valid → active` move rides the EXISTING `member.kyc_completed` arm, N7).
     // ⚠ This is the SECOND of the repo's two count fixtures; the other is in
     // `personal-event-assertion.test.ts`, and BOTH must move together or the pair itself goes stale.
-    expect(MEMBER_EVENT_TYPES).toHaveLength(25);
+    // ⭐ Story 3.17's `member.joining_submitted` takes it 25 → 26: a TRANSITION (`pending-fee → lock-in`, joining
+    // while the fee is optional) — NOT a member of the identity family; it has its own reducer arm.
+    expect(MEMBER_EVENT_TYPES).toHaveLength(26);
     expect(MEMBER_EVENT_TYPES).toContain('member.identity_validation_recorded');
     expect(MEMBER_EVENT_TYPES).toContain('member.address_updated');
     expect(MEMBER_EVENT_TYPES).toContain('member.posting_updated');

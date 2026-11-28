@@ -244,3 +244,45 @@ describe('Story 10.21 — member.rtbf_anonymized is legal from EVERY label but `
     expect(replayMemberState(rows)).toBe('anonymized');
   });
 });
+
+describe('Story 3.17 — member.joining_submitted (joining while the fee is optional, DL2 / AC 6)', () => {
+  it('pending-fee → lock-in, the same transition a joining payment makes', () => {
+    expect(fold([ev('member.signup_initiated'), ev('member.kyc_completed'), ev('member.joining_submitted')])).toBe('lock-in');
+    expect(
+      fold([
+        ev('member.signup_initiated'),
+        ev('member.kyc_completed'),
+        ev('member.joining_submitted'),
+        ev('member.lock_in_expired', { kyc_verified: true }),
+      ]),
+    ).toBe('active');
+  });
+
+  it('is IDENTITY from every state but pending-fee — a second joining event on replay moves nobody (I3)', () => {
+    for (const s of MEMBER_LIFECYCLE_STATES) {
+      if (s === 'pending-fee') continue;
+      expect(memberStateMachine.step(s, ev('member.joining_submitted'))).toBe(s);
+    }
+    // Both orders of the two joining events end in lock-in: the second is identity.
+    expect(
+      fold([
+        ev('member.signup_initiated'),
+        ev('member.kyc_completed'),
+        ev('member.joining_submitted'),
+        ev('member.vyawastha_shulk_paid', { utr: 'U', amount_inr: 110 }),
+      ]),
+    ).toBe('lock-in');
+    expect(
+      fold([
+        ev('member.signup_initiated'),
+        ev('member.kyc_completed'),
+        ev('member.vyawastha_shulk_paid', { utr: 'U', amount_inr: 110 }),
+        ev('member.joining_submitted'),
+      ]),
+    ).toBe('lock-in');
+  });
+
+  it('the documentation matrix carries the pending-fee → lock-in row', () => {
+    expect(memberStateMachine.transitions).toContainEqual({ from: 'pending-fee', event: 'member.joining_submitted', to: 'lock-in' });
+  });
+});

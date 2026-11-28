@@ -68,6 +68,29 @@ export const VyawasthaShulkPaidPayloadSchema = z
   .strict();
 
 /**
+ * Story 3.17 (DL2) — the member FINISHED JOINING while the fee was optional: `pending-fee → lock-in`.
+ * Emitted by the Submit route ("Continue without paying") and, for a `pending-fee` member, by the payer's
+ * Confirm INSTEAD of the joining `member.vyawastha_shulk_paid` (a payer's Confirm is their Submit while
+ * the fee is optional — Decision `2026-11-28-524` item 2). Where the fee is required (`joining_fee_required`
+ * on in the Pariwar) it is never emitted.
+ *
+ * ⛔ NO payment fields (`utr`, `amount_inr`): the receipts table is the truth of payment. The event's
+ * `occurred_at` IS "the day of Submit" (its IST calendar day) — the date a claim's membership check
+ * compares with the death for a member who joined this way (`-515` Q2 A, `-522` F4 A), whatever they pay
+ * later and whatever the switch says at the time of the check (`-525` P2 A). The claim root reads this
+ * RECORDED event, never the switch.
+ */
+export const JoiningSubmittedPayloadSchema = z
+  .object({
+    ...auditShape,
+    from_state: z.literal('pending-fee'),
+    to_state: z.literal('lock-in'),
+    trigger: z.literal('joining_submitted'),
+    actor: z.literal('member'),
+  })
+  .strict();
+
+/**
  * Lock-in clock expired. The reducer branches on `kyc_verified`: `lock-in` →
  * `active` when true, `lock-in` → `pending-valid` when false (Dev Notes note b).
  * `kyc_verified` is therefore REQUIRED and load-bearing — populated by whatever
@@ -397,13 +420,15 @@ export const MEMBER_EVENT_TYPES = [
   'member.restoration_discipline.imposed',
   // Story 3.13 — a staff identity check in life recorded: a NON-TRANSITION marker on the member's own stream (DL3).
   'member.identity_validation_recorded',
+  // Story 3.17 — the member finished joining while the fee was optional: `pending-fee → lock-in` (DL2).
+  'member.joining_submitted',
 ] as const;
 
 /**
  * The dotted `member.*` event-type literal union — the 16 AC1 events + the 3 Story 10.10 moderation
  * events + Story 10.26's `personal_event_asserted` + Story 10.23's restoration-discipline
  * imposition + Story 10.20's `moderation.ground-appended` = **22**; + Story 10.22's two appeal events = 24; + Story
- * 3.13's `identity_validation_recorded` = **25**.
+ * 3.13's `identity_validation_recorded` = 25; + Story 3.17's `joining_submitted` = **26**.
  */
 export type MemberEventType = (typeof MEMBER_EVENT_TYPES)[number];
 
@@ -439,4 +464,6 @@ export const MEMBER_EVENT_PAYLOAD_SCHEMAS = {
   ...RESTORATION_DISCIPLINE_EVENT_PAYLOAD_SCHEMAS,
   // Story 3.13 — the staff identity check in life (non-transition; reducer treats it as identity).
   'member.identity_validation_recorded': IdentityValidationRecordedPayloadSchema,
+  // Story 3.17 — the joining transition while the fee is optional (pending-fee → lock-in).
+  'member.joining_submitted': JoiningSubmittedPayloadSchema,
 } as const satisfies Record<MemberEventType, z.ZodTypeAny>;

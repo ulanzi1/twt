@@ -84,6 +84,13 @@ function reduce(state: MemberLifecycleState, event: MemberEventInput): MemberLif
       if (state === 'active-in-grace' || state === 'lapsed-unpaid') return 'active';
       return state;
 
+    // Story 3.17 (DL2): the member finished joining while the fee was optional — pending-fee → lock-in,
+    // the SAME transition a joining payment makes. From any other state it is identity, so a second
+    // joining event on replay (prevented by the joining act's advisory lock — I3) can never move a member.
+    case 'member.joining_submitted':
+      if (state === 'pending-fee') return 'lock-in';
+      return state;
+
     // Lock-in clock expired (SIE-fired, Story 3.7). Branches on payload.kyc_verified:
     // verified → active; unverified → pending-valid (awaits trustee). FR-2/FR-3.
     // safeParse keeps the reducer total: a malformed payload (e.g. seeded without
@@ -179,6 +186,8 @@ export const memberStateMachine: StateMachine<MemberLifecycleState, MemberEventI
       { from: 'pending-kyc', event: 'member.kyc_completed', to: 'pending-fee' },
       { from: 'pending-kyc', event: 'member.kyc_manual_fallback', to: 'pending-fee' },
       { from: 'pending-fee', event: 'member.vyawastha_shulk_paid', to: 'lock-in' },
+      // Story 3.17 — while the fee is optional (the default), joining is this event instead.
+      { from: 'pending-fee', event: 'member.joining_submitted', to: 'lock-in' },
       { from: 'lock-in', event: 'member.lock_in_expired', to: 'active' },
       { from: 'lock-in', event: 'member.lock_in_expired', to: 'pending-valid' },
       { from: 'pending-valid', event: 'member.kyc_completed', to: 'active' },

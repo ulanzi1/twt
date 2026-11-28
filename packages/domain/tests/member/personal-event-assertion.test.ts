@@ -81,8 +81,9 @@ describe('AC2/D2 — the event is on the MEMBER stream, NOT in the contribution.
     // perform one), so they join the same identity family as the rest.
     // ⭐ Story 3.13 took it 24 → 25 with `member.identity_validation_recorded` (a staff identity check in life —
     // a non-transition marker).
-    expect(MEMBER_EVENT_TYPES.length).toBe(25);
-    expect(new Set(MEMBER_EVENT_TYPES).size).toBe(25);
+    // ⭐ Story 3.17 took it 25 → 26 with `member.joining_submitted` (joining while the fee is optional).
+    expect(MEMBER_EVENT_TYPES.length).toBe(26);
+    expect(new Set(MEMBER_EVENT_TYPES).size).toBe(26);
   });
 });
 

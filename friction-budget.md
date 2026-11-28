@@ -3206,3 +3206,24 @@ wording (committed with that patch); AC-4 reads it once this block is committed.
 *Third amendment, 2026-11-25 (same branch, code review `bmad-code-review 3.15d`):* the second amendment's "the one-sentence behaviour, heard once" is the recorder's reading, not BigDev's words, and it quotes only the follow-up. The leg ran twice; the one-sentence behaviour is one sentence per run. BigDev's first answer was *"I heard one Hindi sentence when Hindi was tapped and one English sentence when English was tapped."* and the follow-up *"Yes, I heard the long sentence once."* - whether "once" is per run or in all is not stated, so whether the listen attests the fix is OPEN with BigDev. Item 2 rests on the text capture (one sentence on the branch, two on the pin), as the first amendment says. Also from the review: the districts line is no longer spoken twice when the picker reopens over a cached failure (spoken once, at the reopen; the automatic refresh failing too adds nothing; a Retry that fails is spoken - unit evidence; no device run of that change). Taps unchanged; no row touched.
 
 *Fourth amendment, 2026-11-25 (same branch):* the open question in the third amendment is settled by a RE-LISTEN (two valid runs, speech ON, TalkBack, `Pixel_9`; a first attempt where the taps missed the screen is not counted). BigDev, run 1: *"I head two short words "Language" followed by  "भाषा" then after 30s wait heard  "आपकी पसंद इस फ़ोन पर सहेज ली गई है, पर अभी आपके खाते में दर्ज नहीं हो सकी। हम फिर कोशिश करेंगे।""*; run 2: *"same as last time."* - one long sentence per run, in Hindi, the language then on screen. Item 2's W1 claim now rests on the text capture and this listen. iOS: still no device evidence. Taps unchanged; no row touched.
+
+---
+
+**Story 3.17 disposition (⛔ NO new row; ⛔ row retired or amended — friction REMOVED):** the story's member-facing changes are
+`apps/mobile/app/(signup)/payment.tsx` (the step's body moved to `components/fee/FeePaymentBody.tsx`; a status read; "Continue without
+paying"), `app/(fee)/_layout.tsx` + `app/(fee)/joining-fee.tsx` (new — pay the joining fee at any time, outside the wizard),
+`app/_layout.tsx` (the group's root `Stack.Screen`), `app/(tabs)/index.tsx` (one card mounted), `components/fee/*` (new),
+`components/lock-in/*` (the widget's line for a member who did not pay), `packages/i18n/locales/{en,hi}/common.json` (13 keys) and their
+tests.
+
+1. ⭐ **Friction REMOVED:** while the joining fee is optional (the default — `joining_fee_required` off; `2026-11-28-524`), the payment
+   step offers *"Continue without paying"*: a member finishes joining with ⛔ UPI hand-off, ⛔ UTR and ⛔ Confirm. Where the fee is
+   required the step is exactly today's (the Story 3.6b disposition stands). The button also shows when the payment cannot load (the
+   intent-503 view) and while it loads, so a payment outage no longer stops a member who needs no payment.
+2. **The two home cards and the out-of-wizard payment screen add ⛔ friction:** both cards are OPTIONAL affordances a member may ignore
+   (⛔ blocking, ⛔ a prompt to answer); "Membership fee" opens the SAME payment body a payer already meets (the Story 3.6b row), now
+   reachable later; "Finish joining" only re-opens the last signup step a member left. ⛔ New step, form or required action.
+
+⛔ No measured delta is claimed for the mobile files ([[feedback_record_unattested_no_backfill]]); ⛔ demonstrated on a device yet (the
+render tests mount real React with native primitives mocked in jsdom — the device pass is roster Row 59 (c)). `apps/public` is ⛔
+touched ⇒ the page-weight baseline is unchanged and ⛔ ratcheted ([[project_friction_budget_baseline_ratchet]]).

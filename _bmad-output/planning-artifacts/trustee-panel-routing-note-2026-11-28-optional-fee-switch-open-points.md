@@ -6,6 +6,8 @@
 > `2026-11-27-515` and `-522`) or from something found while building on them. ⛔ Nothing here re-opens an answer you gave. ⛔ Member
 > uses the system yet; nothing is live — ⭐ every question is about the rule the system will follow once it goes live, ⛔ about any real
 > person.
+> **2026-11-28 — SENT** to the Panel (BigDev: *"note sent"*). ⚠ The channel, the time and the exact text sent are NOT recorded. Awaiting
+> ruling. Every line above is kept as written.
 
 ## §0 — the gate
 

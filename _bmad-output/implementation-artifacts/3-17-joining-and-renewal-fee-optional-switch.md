@@ -823,6 +823,8 @@ patterns; ⛔ `npx skills update` or BMad v7 ([[feedback_stay_on_bmad_v6]] — n
 
 ### Agent Model Used
 
+Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.17 on worktree`, 2026-11-28.
+
 ### Debug Log References
 
 - 2026-11-28, BigDev (design correction, before Task 0.2's full answers): *"Setting per pariwar will be shipped on, that is fee will be
@@ -857,11 +859,139 @@ patterns; ⛔ `npx skills update` or BMad v7 ([[feedback_stay_on_bmad_v6]] — n
 - 2026-11-28, governance before code: `-525` Consequence 1 left the enforcement to BigDev; his *"1 A, 2 A, 3 A, 4 A"* recorded as
   author-commit `2026-11-28-526`, committed ALONE (`bd108690`).
 
+- 2026-11-28, the build (Tasks 1–9), observations recorded as they happened:
+  - **Mutation runs (each RED, then restored):** the advisory lock removed + the bounded state read restored ⇒ all three AC 5 race legs
+    RED with *"expected 2 to be 1"* (two joining events — TR6 reproduced exactly); the switch polarity inverted in the seam ⇒ 16 of 42
+    `vyawastha-shulk` legs RED; the per-Pariwar flip preHandler removed ⇒ the Pariwar Admin leg RED; the payment step offering the button
+    where the fee is required ⇒ the required leg RED. The unchanged renewal test, before its fee-required seed, went RED too (⛔ grace
+    without the reader) — the default path working.
+  - ⚠ **NOT run — the drop-one-line guard mutation against the live DB** (Task 4 / AC 8): the auto-mode permission classifier refused
+    the DDL twice — a mutant `CREATE OR REPLACE FUNCTION` on the throwaway container, and the same inside `BEGIN … ROLLBACK`. Not worked
+    around. What stands instead: the catalog pin reads the LIVE function and names every column by construction (green, the new column
+    included), and the `0219 → 0220` function bodies diff to exactly one added line. A deferred item records it; BigDev asked.
+  - ⚠ **One domain run hit the shell's `DATABASE_URL` (`:5432`, BigDev's local dev DB)**, ⛔ the test container: `pnpm vitest run` in
+    `packages/domain` inherited it (1653 red — that DB lacks `0220`). Integration specs that own-commit will have left test rows there;
+    nothing was dropped or altered. Every other run named its URL explicitly (`:5441`, then `:5442`) or unset it.
+  - ⚠ **A peer session wrote into this worktree:** the routing note `trustee-panel-routing-note-2026-11-28-joining-wait-at-claim-time.md`
+    appeared untracked at ~18:30 and this session's `git add -A` swept it into `fa4c15c1` (the "dev started" commit); the peer then
+    committed its revision `eeec6947`. The note is therefore ⛔ "committed alone". History ⛔ rewritten (another session commits to this
+    branch); raised with BigDev. Later commits staged by explicit path.
+  - **`ci:local` (Task 10 / AC 15)** on a FRESH throwaway container (`postgres:16-alpine`, :5442, DB `twt_dev`, migrated to `0220`):
+    40 of 41 jobs green, `integration-tests` included; `friction-budget` RED on AC-4 (member-facing files touched, ledger not) → the
+    Story 3.17 disposition added (`friction-budget.md`, docs only), `pnpm friction:check` then green. OpenAPI re-emitted and
+    `contracts-determinism` green; the `apps/api` unit suite (source fence) green after the event and rule edits.
+  - The fixture for a Submit at a chosen instant RAW-inserts the joining event (the stream is append-only and the projector stamps the DB
+    clock — the joining-receipt spec's G3 posture); `members.state` is ⛔ read by the check.
+
 ### Completion Notes List
 
 - Ultimate context engine analysis completed — comprehensive developer guide created (create-story 2026-11-28, at `891f5529`).
+- **Built (Tasks 0–9):** `-526` committed alone first (BigDev's "1 A, 2 A, 3 A, 4 A"). The switch `joining_fee_required` (off = the
+  fee optional) with its capability-bar entry (`count: 7`, attested `-525` P6 A) and a Super Admin-only per-Pariwar flip (`flipAuthority`
+  + a preHandler, 403 `feature_flag.super_admin_only`). The event `member.joining_submitted` (26 types). ONE `enterLockIn` for the
+  Confirm and Submit — an advisory lock + an unbounded re-read serialise the joining act; Submit's route, contract, client method, audit
+  after the COMMIT; `/status` `feeOptional`; the payer's Confirm joins by Submit while optional, by today's event where required or when
+  the switch is unreadable. Migration `0220` (the guard from `0219`'s body + one line). `readJoiningAct` and the claim's fee half by the
+  day of Submit (IST), ⛔ receipt, ⛔ bank date; the finance list drops such a check, the writer refuses it, `no_fee_receipt` reloads.
+  Renewal: ⛔ grace / expiry / reminder while optional, a read error skips that Pariwar, read once per Pariwar per tick. Mobile: the
+  payment body extracted and shared, the optional step (the button in all three views), `(fee)/joining-fee`, the two home cards, the
+  widget's line, 13 keys en + hi. DL11's staff words. DL12's records and roster Row 59.
+- **Tests added:** `flip-authority.spec.ts` (3), `fee-optional.spec.ts` (16), `membership-check-submitted.spec.ts` (6),
+  `membership-check-joining-act.spec.ts` (5), the two policy-regression specs (+7), `renewal-fee-switch.spec.ts` (2),
+  `member-renewal-fee-optional.test.ts` (4), reducer legs (3), capability-bar legs (2), the admin reload leg (1), mobile
+  `fee-optional-payment-step` (9), `joining-fee-home-card` (11), `fee-optional-copy-resolves` (14). Existing tests edited only by AC 13's
+  kinds: (i) the two count pins; (ii) the two golden hashes re-pinned; (iii) `submitted_on` in three preview fixtures; (iv) the DL11
+  strings in the seven named files; (v) none needed beyond the vocabulary widening (the tuples are read from the constants); (vi) the
+  `referenceCode` pin extended to the body; (vii) `vyawastha-shulk.spec.ts` and `member-renewal-lifecycle.test.ts` seed the fee required.
 
 ### File List
+
+- `_bmad-output/implementation-artifacts/3-17-joining-and-renewal-fee-optional-switch.md` (modified)
+- `_bmad-output/implementation-artifacts/deferred-work.md` (modified)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (modified)
+- `_bmad-output/planning-artifacts/architecture.md` (modified)
+- `_bmad-output/planning-artifacts/epics.md` (modified)
+- `_bmad-output/planning-artifacts/prds/prd-TWT-2026-05-22/prd.md` (modified)
+- `apps/admin/src/api/hooks.ts` (modified)
+- `apps/admin/src/modules/claim-verification/MembershipCheckControl.tsx` (modified)
+- `apps/admin/src/modules/claim-verification/i18n-en.ts` (modified)
+- `apps/admin/src/modules/helpline-claims/i18n-en.ts` (modified)
+- `apps/admin/src/modules/identity-checks/i18n-en.ts` (modified)
+- `apps/admin/tests/cycle-freeze-page.test.tsx` (modified)
+- `apps/admin/tests/fee-bank-dates.test.tsx` (modified)
+- `apps/admin/tests/helpline-claim-page.test.tsx` (modified)
+- `apps/admin/tests/identity-checks.test.tsx` (modified)
+- `apps/admin/tests/later-approval-warnings.test.tsx` (modified)
+- `apps/admin/tests/membership-check.test.tsx` (modified)
+- `apps/api/src/audit/audit-sink.ts` (modified)
+- `apps/api/src/context.ts` (modified)
+- `apps/api/src/modules/claims/claims.membership-check.handlers.ts` (modified)
+- `apps/api/src/modules/claims/membership-check-required-message.ts` (modified)
+- `apps/api/src/modules/feature-flags/routes.ts` (modified)
+- `apps/api/src/modules/vyawastha-shulk/enter-lock-in.ts` (new)
+- `apps/api/src/modules/vyawastha-shulk/handlers.ts` (modified)
+- `apps/api/src/modules/vyawastha-shulk/joining-fee-seam.ts` (new)
+- `apps/api/src/modules/vyawastha-shulk/routes.ts` (modified)
+- `apps/api/tests/integration/_joining-fee-flag.ts` (new)
+- `apps/api/tests/integration/_setup.ts` (modified)
+- `apps/api/tests/integration/claims/membership-check-required-routes.spec.ts` (modified)
+- `apps/api/tests/integration/claims/membership-check-submitted.spec.ts` (new)
+- `apps/api/tests/integration/claims/membership-check.spec.ts` (modified)
+- `apps/api/tests/integration/feature-flags/flip-authority.spec.ts` (new)
+- `apps/api/tests/integration/vyawastha-shulk/fee-optional.spec.ts` (new)
+- `apps/api/tests/integration/vyawastha-shulk/vyawastha-shulk.spec.ts` (modified)
+- `apps/jobs/src/member-renewal-lifecycle.ts` (modified)
+- `apps/jobs/tests/member-renewal-fee-optional.test.ts` (new)
+- `apps/jobs/tests/member-renewal-lifecycle.test.ts` (modified)
+- `apps/mobile/app/(fee)/_layout.tsx` (new)
+- `apps/mobile/app/(fee)/joining-fee.tsx` (new)
+- `apps/mobile/app/(signup)/payment.tsx` (modified)
+- `apps/mobile/app/(tabs)/index.tsx` (modified)
+- `apps/mobile/app/_layout.tsx` (modified)
+- `apps/mobile/components/fee/FeePaymentBody.tsx` (new)
+- `apps/mobile/components/fee/JoiningFeeHomeCard.tsx` (new)
+- `apps/mobile/components/fee/useVyawasthaShulkStatusQuery.ts` (new)
+- `apps/mobile/components/lock-in/LockInClockWidget.tsx` (modified)
+- `apps/mobile/components/lock-in/useLockInClockQuery.ts` (modified)
+- `apps/mobile/tests/unit/assisted-step-render.test.ts` (modified)
+- `apps/mobile/tests/unit/fee-optional-copy-resolves.test.ts` (new)
+- `apps/mobile/tests/unit/fee-optional-payment-step.test.ts` (new)
+- `apps/mobile/tests/unit/joining-fee-home-card.test.ts` (new)
+- `docs/launch-gate-inventory/inventory-roster.md` (modified)
+- `friction-budget.md` (modified)
+- `governance_boundary.yaml` (modified)
+- `openapi/v1.yaml` (modified)
+- `packages/api-client/src/index.ts` (modified)
+- `packages/contracts/scripts/emit-openapi.ts` (modified)
+- `packages/contracts/src/claims/fee-bank-date.ts` (modified)
+- `packages/contracts/src/claims/membership-check.ts` (modified)
+- `packages/contracts/src/payments/vyawastha-shulk.ts` (modified)
+- `packages/contracts/tests/claims-membership-check.test.ts` (modified)
+- `packages/domain/migrations/0220_claim-membership-check-submitted.sql` (new)
+- `packages/domain/migrations/meta/_journal.json` (modified)
+- `packages/domain/src/claim/errors.ts` (modified)
+- `packages/domain/src/claim/fee-bank-date-persist.ts` (modified)
+- `packages/domain/src/claim/fee-bank-date-read.ts` (modified)
+- `packages/domain/src/claim/membership-check-persist.ts` (modified)
+- `packages/domain/src/claim/membership-check-read.ts` (modified)
+- `packages/domain/src/feature-flags/registry.ts` (modified)
+- `packages/domain/src/member/events.ts` (modified)
+- `packages/domain/src/member/renewal-scheduler.ts` (modified)
+- `packages/domain/src/member/state.ts` (modified)
+- `packages/domain/src/schema/claim_membership_checks.ts` (modified)
+- `packages/domain/tests/feature-flags/capability-bar.test.ts` (modified)
+- `packages/domain/tests/integration/claim/membership-check-joining-act.spec.ts` (new)
+- `packages/domain/tests/integration/member/renewal-fee-switch.spec.ts` (new)
+- `packages/domain/tests/integration/rls/claim-fee-bank-date-policy-regression.spec.ts` (modified)
+- `packages/domain/tests/integration/rls/claim-membership-check-policy-regression.spec.ts` (modified)
+- `packages/domain/tests/member/life-events-markers.test.ts` (modified)
+- `packages/domain/tests/member/personal-event-assertion.test.ts` (modified)
+- `packages/domain/tests/member/state.test.ts` (modified)
+- `packages/events/src/registry.ts` (modified)
+- `packages/i18n/locales/en/common.json` (modified)
+- `packages/i18n/locales/hi/common.json` (modified)
+
+(Records outside the build: `.decision-log.md` gained `-526`. ⚠ `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-11-28-joining-wait-at-claim-time.md` is a PEER session's file swept into `fa4c15c1` — ⛔ this story's; see the Debug Log.)
 
 ## Change Log
 
@@ -872,3 +1002,4 @@ patterns; ⛔ `npx skills update` or BMad v7 ([[feedback_stay_on_bmad_v6]] — n
 | 2026-11-28 | v1.2 | BigDev's design correction (Debug Log): the fee OPTIONAL FROM THE START — the switch renamed `joining_fee_required` (off = optional; every flag defaults off), its enablement rules turned round (requiring the fee again is the Panel's act), the payer's Confirm a Submit by default with fee-required specs seeding the switch (AC 13 (vii)), read errors as recommended (`/status` → optional; Submit → 503; Confirm → today's event; renewal → skip), no grace or reminders unless required, the finish-joining card by default, go-live not waiting on counsel (`-522` C1 superseded for it; `-482` item 5's default superseded); TR15; title, banner, I1, I8, DL1–DL8, DL12, DL13, ACs 1–4, 10–14 and Tasks amended. ⛔ Code, ⛔ decision entry. |
 | 2026-11-28 | v1.3 | Task 0.2–0.5 done: BigDev's "all as recommended" recorded (Debug Log); author-commit `2026-11-28-524` committed ALONE (`004f4ddf`); the Panel note `trustee-panel-routing-note-2026-11-28-optional-fee-switch-open-points.md` committed alone, ⛔ sent; `deadBy` 2027-12-31. ⛔ Code. |
 | 2026-11-28 | v1.4 | The Panel RULED the note (`2026-11-28-525`, DR + KB): P4 the Super Admin (the Panel's own answer), P1 A, P2 A, P3 A, P5 A (15 days), P6 A (attested) — O1–O6 discharged, I4 and AC 7 as ruled, the Policy-meaning sentence amended (P2 A). BigDev "1 A, 2 A, 3 A, 4 A": `FlagDefault.flipAuthority` + a Super Admin-only preHandler on the flip route (AC 1's legs, Task 1); the grace warning in the flag's description; the dev seed left at 30 (a deferred item); R1–R3 built. Roster legs (b), (e), (f) MET; (d) every real Pariwar at 15 days. ⛔ Code. |
+| 2026-11-28 | v1.5 | Dev (`bmad-dev-story 3.17`): `-526` committed alone; Tasks 0–9 built and tested; `ci:local` on a fresh container 40/41 then friction-budget green after its disposition; ⏳ open: the device pass (AC 12) and the drop-one-line guard mutation — Status stays `in-progress`. |

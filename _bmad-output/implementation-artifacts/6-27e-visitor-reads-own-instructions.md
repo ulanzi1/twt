@@ -22,7 +22,7 @@ baseline_commit: 891f5529eba12380f7c199d993ef6d488e197b57
 
 # Story 6.27e: The Person Sent on a Ground Visit Reads the Instructions Written for Them `[SURFACE]`
 
-Status: ready-for-dev
+Status: in-progress
 
 > **WHAT THIS STORY IS.** It builds Trustee-ratified `2026-11-27-521` option C. The row was placed by author-commit
 > `2026-11-27-523` item 1. Story 6.27b (`done`) built option A, so today both of these stay withheld:
@@ -315,15 +315,15 @@ also erases the briefing; the visitor then sees "Not shown". To change a briefin
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — Preflight and governance (AC1)**
-  - [ ] 0.0 Run `git fetch origin`, then `git diff --name-only 891f5529..origin/main -- packages apps scripts`. Re-read every file this story cites that the diff lists, and correct the line numbers below. Work only on `story/6-27e-visitor-reads-own-instructions` in this worktree, using absolute paths; never `cd` to the main checkout ([[feedback_worktree_session_never_cd_to_main_checkout]]). Run `git worktree list` and `ListAgents` before each commit ([[feedback_shared_tree_branch_switch]]).
+- [x] **Task 0 — Preflight and governance (AC1)**
+  - [x] 0.0 Run `git fetch origin`, then `git diff --name-only 891f5529..origin/main -- packages apps scripts`. Re-read every file this story cites that the diff lists, and correct the line numbers below. Work only on `story/6-27e-visitor-reads-own-instructions` in this worktree, using absolute paths; never `cd` to the main checkout ([[feedback_worktree_session_never_cd_to_main_checkout]]). Run `git worktree list` and `ListAgents` before each commit ([[feedback_shared_tree_branch_switch]]).
   - [x] 0.1 BigDev answered VB1–VB6 on 2026-11-28 (to the create-story session): VB1 (C) with the status conjunct, VB2–VB6 (A). Verbatim in Debug Log (a).
-  - [ ] 0.2 Write ONE author-commit decision entry, committed ALONE: `governance(6.27e): <id> — …`.
+  - [x] 0.2 Write ONE author-commit decision entry, committed ALONE: `governance(6.27e): <id> — …`.
     - Re-grep every ref AND every worktree's working tree for the next free id right before inserting (`git worktree list`). On 2026-11-28 Story 3.17 had already taken `-524` to `-528` (worktree `3-17-fee-optional-switch`, branch `story/3-17-…`), and it may take more.
     - VB1 (C) with the status conjunct and VB6 (A) were picked, so there is no Panel question (AC1). The entry quotes each VB's options as put, with their costs, and names the relay idea as a `deferred-work.md` candidate (6.27e-CS-W1).
     - If the classifier refuses the `.decision-log.md` write, ask BigDev once ([[project_decision_log_writes_user_inserted]]).
     - Write the SHA after the commit, never before ([[feedback_story_validate_footguns]] #44(c)).
-  - [ ] 0.3 Records commit: the sprint-status row comment for the decision and its ledger line — the next free `2026-11-28<letter>` across every ref AND every worktree's working tree (on 2026-11-28: `28a`, `28c`, `28e`–`28o` are 3.17's; `28b`, `28d`, `28p` this story's ⇒ `28q` or later; re-check live — [[project_sprint_status_ledger]]). (This file's ACs, Tasks and mutant table were already amended to the answers in v1.2 — confirm nothing else moved.)
+  - [x] 0.3 Records commit: the sprint-status row comment for the decision and its ledger line — the next free `2026-11-28<letter>` across every ref AND every worktree's working tree (on 2026-11-28: `28a`, `28c`, `28e`–`28o` are 3.17's; `28b`, `28d`, `28p` this story's ⇒ `28q` or later; re-check live — [[project_sprint_status_ledger]]). (This file's ACs, Tasks and mutant table were already amended to the answers in v1.2 — confirm nothing else moved.)
 - [ ] **Task 1a — The briefing marker (AC10; VB1 C)**
   - [ ] 1a.1 A new hand-authored migration (next free number across every ref and worktree — `0220` is Story 3.17's): `ALTER TABLE "claim_ground_inspections" ADD COLUMN "notes_is_briefing" boolean NOT NULL DEFAULT false;` with a header in `0159`'s style (why; no backfill — fail CLOSED; no index; RLS / grants from `0055` cover it), plus its entry in `packages/domain/migrations/meta/_journal.json` (as `0159`'s commit `bcf701c0` did). Optionally a catalog leg (NOT NULL, default `false`) beside `0159`'s in `claim-ground-inspection-death-facts-policy-regression.spec.ts`. Add `notesIsBriefing: boolean('notes_is_briefing').notNull().default(false)` to `packages/domain/src/schema/claim_ground_inspections.ts`, next to `notesAuthorActorId`, with a doc comment.
   - [ ] 1a.2 Set the marker in every notes writer in `ground-inspection-persist.ts`, in the same statement as `notes_ciphertext` (AC10): schedule `:560-562` and reschedule `:702-704` (`input.notesCiphertext != null`); findings `:773` and complete `:1043` (`false` inside the existing `notesCiphertext !== undefined` spread); refusal `:1475-1477` (`false`).
@@ -503,6 +503,8 @@ No library change. The stack is React and TanStack Query in the admin, Fastify a
 
 ### Agent Model Used
 
+Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 6.27e, rebase first` (2026-11-29).
+
 ### Debug Log References
 
 - (a) Task 0.1, BigDev's answers verbatim (2026-11-28, to the create-story session):
@@ -510,7 +512,9 @@ No library change. The stack is React and TanStack Query in the admin, Fastify a
   - VB6: *"go ahead with option 2. What's your recommendation on should anyone other than the original scheduler be allowed to update the briefing? What would be real world scenario ?"*; then *"VB6 A is fine."*
   - The relay: *"What if we direct any note for visitor to scheduler, so that he can make amendment if he feels that note is important ?"*
   - VB2–VB5 and the relay's home: *"go ahead with your recommendtions for both"* (⇒ VB2–VB5 (A); the relay a `deferred-work.md` candidate, not a row).
-- (b) Task 0.0 — the drift diff and the re-read line numbers.
+- (b) Task 0.0 (2026-11-29) — the branch was first REBASED onto `origin/main` `310e5881` (BigDev: "rebase first"; 3 commits; backup `backup/6-27e-pre-rebase-2026-11-29`). One conflict, the top ledger (a pure prepend), resolved branch-on-top; then for every file the sorted `-U0` changed lines vs `origin/main` equal those of the backup vs `891f5529` (SAME ×3), and sprint-status parses (329 rows). `git diff --name-only 891f5529..origin/main -- packages apps scripts` lists 89 files (Story 3.17 and its siblings); of the files this story edits only `apps/api/src/audit/audit-sink.ts` (+3 lines, the `member_vyawastha_shulk.submitted` event) and `packages/domain/migrations/meta/_journal.json` (+`0218`–`0220`) moved. `hidden-reader-notes.ts`, `claims.ground-inspection.handlers.ts`, `claims.verifier-console.handlers.ts`, `claims.correction-escalation.handlers.ts`, `ground-inspection-persist.ts`, `GroundInspectionPage.tsx` and `EscalationPanel.tsx` are byte-unchanged, so the baseline line numbers above stand. Next free across every ref and worktree: migration `0221` (`0220` is 3.17's, on `main`), decision `-530` (`-529` is 3.17's, on `main`), ledger `2026-11-29g`.
+  - Task 0.2: BigDev, 2026-11-29, two selected options: VB6's §0 reading — **"Yes, no Panel question (Recommended)"**; VB6's staff-side signal — **"Accept it (Recommended)"**. Decision `2026-11-29-530` committed ALONE at `d48104b3` (`.decision-log.md` only, 33 insertions, inserted above `-529`).
+  - Task 0.3: records commit — row comment `2026-11-29g`, row `ready-for-dev → in-progress`, the ledger line `2026-11-29g`. Nothing else in this file moved (the v1.2 ACs already match `-530`).
 - (c) Mutant runs M1–M38 (M4 unit-only; M21 recorded as EQUIVALENT under VB1 C).
 - (d) Gates.
 

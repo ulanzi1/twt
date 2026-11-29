@@ -1,3 +1,8 @@
+# last_updated: 2026-11-29g (STORY 6.27e — DEV STARTED (`bmad-dev-story 6.27e, rebase first`), row ready-for-dev -> in-progress, on
+#   `story/6-27e-visitor-reads-own-instructions`, rebased onto origin/main `310e5881` (3 commits; every file's changed lines identical to the
+#   backup `backup/6-27e-pre-rebase-2026-11-29`; letters `28b` / `28d` / `28p` kept). Task 0.2: decision `2026-11-29-530` (author-commit; BigDev
+#   on 2026-11-29: "Yes, no Panel question" for VB6's §0 reading, "Accept it" for VB6's staff-side signal) committed ALONE (`d48104b3`).
+#   Next free: migration `0221`. No code yet.)
 # last_updated: 2026-11-28p (STORY 6.27e — TASK 0.1 ANSWERED by BigDev to the create-story session (story v1.2) on
 #   `story/6-27e-visitor-reads-own-instructions`: VB1 (C) with the status conjunct — a new `notes_is_briefing` marker (one migration; no backfill),
 #   the briefing readable by its row's inspector only on a `scheduled` row whose note is marked; NEW VB6 (A) — the scheduler alone updates the
@@ -22116,7 +22121,9 @@ development_status:
   # (C) adds a provenance flag (a migration). The "⛔ Migration" above holds only under (A) / (B).
   # 2026-11-28p Task 0.1 answered: VB1 (C) + status conjunct (ONE migration), NEW VB6 (A) the scheduler updates the briefing (ONE endpoint),
   # VB2–VB5 (A); no Panel question. Relay idea → deferred-work 6.27e-CS-W1.
-  6-27e-visitor-reads-own-instructions: ready-for-dev
+  # 2026-11-29g DEV STARTED (`bmad-dev-story 6.27e, rebase first`): branch rebased onto origin/main `310e5881`; decision `2026-11-29-530`
+  # (author-commit, VB1 (C) + status conjunct, VB2–VB6 (A); no Panel question; VB6's staff-side signal accepted) committed ALONE (`d48104b3`).
+  6-27e-visitor-reads-own-instructions: in-progress
   # ⭐ 2026-10-08 ADDED by `2026-10-08-294` §3 (6.24a code review round 2): ⛔ nothing per-death stops a second approval (`-292` FOUND it);
   # 6.24a's RF6 closure is the only control and three paths pass it (`-294` §2 (a)–(c)). ⭐ BEFORE any code: the Panel question — which
   # family is paid when two claims for one death both qualify, and what the other is owed — then the guard. ⛔ No story file yet.

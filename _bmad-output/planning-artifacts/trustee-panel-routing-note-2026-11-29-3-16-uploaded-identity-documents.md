@@ -15,6 +15,11 @@
 > **2026-11-29 — (1) DONE:** BigDev read the three new Hindi lines (shown in the session with the English beside it — the two reason
 > lines of Q1 (a) and Q1 (c) B's message) — *"Hindi is ok"*. ⛔ change. This is BigDev's read of the draft, ⛔ the Panel's approval of
 > the words. (2) and (3) are still owed.
+> **2026-11-29 — (2) DONE for the lines it names:** BigDev answered O1 *"Keep, open to all (Recommended)"*, O2 *"Plain bytes +
+> signed URLs"*, O3 *"In-app expo-camera (Recommended)"*, O8 *"Any held copy (Recommended)"*. Told line 1 was REWRITTEN to O2's
+> answer (it had said the photos are encrypted before they are stored); lines 2, 7, 8 and Q1 (c) stand as written. O4, O6 and O7
+> are still open, but no line of this note depends on them (Q2's "Built until you rule" is O7's recommended answer — re-check it if
+> O7 is answered otherwise). (3) is still owed.
 
 ## §0 — the gate
 
@@ -185,7 +190,11 @@ A member can download a copy of their data. On 26 November you ruled what it say
 
 These follow from your rulings or are ours by your 25 November split. ⛔ None is a choice we are asking you to make. Tell us if any
 should be.
-1. **The photos are encrypted** before they are stored, and staff see them only through the staff screen; every view is recorded.
+1. **The photos are kept in a private storage area of their own**, protected by the storage provider's standard encryption, and
+   staff see them only through the staff screen, which hands out a link that works for five minutes; every link handed out is
+   recorded. What this costs: the photos are readable by anyone with access to that storage area, outside the app's record; and a
+   link, while it works, opens the photo for whoever holds it. A deleted photo is gone for good: the storage area keeps no deleted
+   copies.
 2. **Only the two checkers you named see the photos:** a District Admin (members in their district) and the Pariwar Admin (any
    member). Verifiers and helpline operators, who can see the phone number to arrange a meeting, never see the photos. Staff can
    still see a confirmed member's photos later, as your choice of B put it: *"there if staff … need them"*.
@@ -312,7 +321,7 @@ Story 3.16's open questions PQ1–PQ5 are this note's Q1–Q5 (PQ1 (a)–(c) = Q
   report (`member/identity-validation.ts`). Story 3.16's photo view refuses too — inference from the story, ⛔ built.
 - **The member's card** (Story 3.13a) shows only while a check is awaited, over a closed reason list that the app reads strictly.
 - What Story 3.16 will build is its file `_bmad-output/implementation-artifacts/3-16-document-upload-identity-when-digilocker-unavailable.md`
-  (v1.1): DL4 (the phone's Aadhaar check), DL6 (encryption), DL7 (deletion), DL8 / DL8a (staff deleting an Aadhaar photo), DL10
+  (v1.1): DL4 (the phone's Aadhaar check), DL6 (storage and reads), DL7 (deletion), DL8 / DL8a (staff deleting an Aadhaar photo), DL10
   (the member is told), PQ1–PQ5.
 
 ## E4 — Commands to re-verify every claim

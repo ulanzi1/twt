@@ -1491,3 +1491,54 @@ observes these.
     clause as it stood at the member's joining (the `lock_in_days_at_join` snapshot on the joining's `member.lock_in_entered` event) or
     as it stands at the claim. That is left for row `6-39b`'s create-story, and for BigDev to confirm.
 
+
+## Row 61 — Story 3.16: photos of ID documents when DigiLocker does not work (decision-authored, `-531` / `-532`)
+
+> **Appended 2026-11-29 by Story 3.16 (Task 0.4)** under [Decision 2026-11-29-532](../../.decision-log.md#decision-2026-11-29-532)
+> (author-commit, BigDev) and [Decision 2026-11-29-531](../../.decision-log.md#decision-2026-11-29-531) (Trustee-ratified, DR + KB) —
+> the next free row: the roster's highest is 60 on `main` and on every branch and worktree, grepped 2026-11-29 (the number belongs to
+> the first COMMIT). Like Rows 17–60 the row has no architecture source line; it cites the decisions that created it. It blocks no
+> build and no merge — nothing is in production ([[project_not_in_production_merge_is_not_golive]]).
+
+### Row 61 — `identity-documents-live`
+
+- **gate_name:** ⛔ Go live with uploaded ID photos (PAN, masked Aadhaar, selfie) until the Panel's open words, counsel, the ADR, the
+  privacy policy, the bucket, the re-send row and a real device and browser are done.
+- **architecture_source_line:** N/A — **decision-authored**: [Decision 2026-11-29-531](../../.decision-log.md#decision-2026-11-29-531)
+  (Trustee-ratified) and [Decision 2026-11-29-532](../../.decision-log.md#decision-2026-11-29-532) item 14 (author-commit); the ruling
+  being built is [Decision 2026-11-25-502](../../.decision-log.md#decision-2026-11-25-502) items 2–3.
+- **owner:** BigDev (gate); the Trustee Panel — (a); counsel — (b); two trustees — (c).
+- **support:** Story 3.16 (row `3-16-document-upload-identity-when-digilocker-unavailable`) — (e), (f), (h); row
+  `3-16a-resend-unclear-identity-photos` — (i); BigDev — (d), (g).
+- **closure_criteria:** ALL NINE, each recorded as a Decision or a dated line here:
+  **(a)** ⏳ OPEN — the Panel's rulings reflected (`-531` ✅ ruled), AND the new "how" line for "the photos could not be read" (`-531`
+  Q1 (b) B — *"comes back to you"*) approved by the Panel in English and Hindi, AND — if BigDev adds it — the consent screen's 30-day
+  sentence;
+  **(b)** ⏳ OPEN — counsel answers, or BigDev records each un-answered by an explicit call, item by item: the registration counsel
+  list's question (2) (a guaranteed masked copy; the storage consent under the Aadhaar regulations, reg 16A(3)) and question (3) (erasing
+  an unfinished registration, DPDP s.8(7)); DPDP s.6(4) (withdrawing the storage consent alone); Aadhaar Act s.8A(2)(b) (use only for
+  the verification — the fraud and after-death readers, staff viewing copies after the check, the download); whether reading the
+  number on the phone is itself "collect / use" under s.8A(4)(b); `-531` Q4's legal half (an unmasked copy after a death report,
+  against `-423`); the right of access behind `-531` Q5;
+  **(c)** ⏳ OPEN — ADR-0034's KYC-document amendment signed off by two trustees;
+  **(d)** ⏳ OPEN — the privacy policy amended (private repo) to say the Trust keeps ID copies, and the consent text reviewed;
+  **(e)** ⏳ OPEN — the masking spike's result recorded (Story 3.16 DL4 (c)) and the Android device pass run on the final build: the
+  camera, the gate, TalkBack, and ⛔ gallery copy proven (`adb shell ls` of DCIM / Pictures and `content query --uri
+  content://media/external/images/media`, before and after);
+  **(f)** ⏳ OPEN — the admin real-browser pass: the detail with images, both forms, the destroy act, the death-report view;
+  **(g)** ⏳ OPEN — the bucket provisioned and its name recorded: env-only, uniform bucket-level access, ⛔ public access, read for the
+  API's service account only, ⛔ object versioning, soft-delete retention ZERO, ⛔ lifecycle rule (deletion is the app's) — under
+  `-532` item 7 the bucket holds READABLE copies, so these settings ARE the control;
+  **(h)** ⏳ OPEN — the member words promise deletion on withdrawal or erasure only once row `3-14` makes those routes reachable;
+  **(i)** ⏳ OPEN — row `3-16a-resend-unclear-identity-photos` on `main` (the re-send `-531` Q1 (b) B ruled).
+- **target_date:** before the first member joins in production (relative-to-fact).
+- **current_status:** `open` <2026-11-29 — ruled (`-531`) and decided (`-532`); ⛔ built>
+- **closure_evidence_link:** none yet. The ruling: the routing note `trustee-panel-routing-note-2026-11-29-3-16-uploaded-identity-documents.md`
+  (RULED block).
+- **missed_target_escalation_log:** (empty)
+- **cross_story_discharge_path:** (a) a Panel note carrying the new "how" line (row `3-16a`'s); (b) the registration counsel list;
+  (c) the ADR's sign-off; (e), (f) Story 3.16's passes; (i) row `3-16a`.
+- **notes:** ⚠ Row 57 (a) and (e) wait on this story too (E built; the strength classified in N1a) — their dated lines are Story
+  3.16's Task 8.3. ⛔ Member is `active` today (⛔ `lock_in_expired` producer), so withdrawal and erasure-after-withdrawal — two of the
+  deletion routes — are reachable only in tests until row `3-14`.
+- **dated lines (appended later — the criteria above are never edited, [[feedback_supersede_never_reinterpret]]):**

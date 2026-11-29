@@ -1056,7 +1056,7 @@ it. It blocks ⛔ build and ⛔ merge.
         ([[project_decision_log_writes_user_inserted]] — anchor the insert on `^### Decision`; if the write is refused, ask once). Then
         a dated line on the `epics.md` Story 3.16 block (it still says *"retention and deletion as the Panel rules"*): ruled by `-502`
         item 3, built by `-532`, open PQ2–PQ5.
-  - [ ] 0.4 Append roster Row 61 `identity-documents-live` (DL13's legs a–h, decision-authored `-532`), the next free row at that moment.
+  - [x] 0.4 Append roster Row 61 `identity-documents-live` (DL13's legs a–h, decision-authored `-532`), the next free row at that moment.
   - [x] 0.5 Write ONE Panel routing note from the TEMPLATE (`trustee-panel-routing-note-YYYY-MM-DD-3-16-uploaded-identity-documents.md`):
         PQ1 ((a) the two reason lines — Hindi and English shown; (b) for an UNREADABLE photo, a meeting only or a retake too; (c)
         whether a person whose Aadhaar photo is destroyed outside an awaited check is told — told nothing / a card / an SMS); PQ2 (a

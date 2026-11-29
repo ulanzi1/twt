@@ -4,6 +4,23 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: code review of 6-27e-visitor-reads-own-instructions.md (2026-11-29, round 2, HEAD 0d4b9e9b)
+
+- **6.27e-D3 — The URL-claim binding exists on the new briefing PUT only. MEDIUM, pre-existing.** `requirePathClaim` in
+  `apps/api/src/modules/claims/claims.ground-inspection.handlers.ts` is on `main` for five handlers; `reschedule`,
+  `recordFindings`, `uploadPhoto` and `refuse` do not call it, so claim B's URL can still address claim A's visit through them
+  (the class R1 closed for the new route). **Trigger:** the same shared ground-inspection route cleanup as 6.27e-D1.
+- **6.27e-D4 — An update replaces the briefing in place; the replaced text and its change time are not kept. LOW–MEDIUM, not
+  an AC gap.** A reschedule keeps the superseded row; `updateGroundInspectionBriefing` overwrites the one note column, and
+  AC11 fixes the audit line as ids only. What a visitor was shown earlier cannot be reconstructed, and the card has no
+  "changed at". **Trigger:** the shared audit-design change in 6.27e-D2, or the first dispute over what a visitor was told.
+- **6.27e-D5 — A briefing that cannot be decrypted reads as no briefing; the update box can overwrite it blind. LOW,
+  pre-existing fail-soft.** The per-field decrypt returns `null` on a corrupt or rotated-key envelope, `briefingEditable` stays
+  true, and the scheduler opens an empty box over a note they cannot see. **Trigger:** the next key-rotation work, or when a
+  decrypt failure gets a "could not be read" state.
+
+---
+
 ## Deferred from: code review of 6-27e-visitor-reads-own-instructions.md (2026-11-29)
 
 - **6.27e-D1 — Uppercase ground-inspection UUIDs return a loader 500. MEDIUM, pre-existing.** The shared

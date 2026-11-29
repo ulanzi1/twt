@@ -15,6 +15,7 @@ import type {
   ContributionNotePdfRenderer,
   HelpdeskAttachmentStorage,
   MemorialPhotoStorage,
+  IdentityDocumentStorage,
   PoolSpawnTriggerPayload,
   SelfVerifyScreenshotStorage,
   StatementScanner,
@@ -297,6 +298,8 @@ export const CLAIM_FEE_BANK_DATE_FIELD_CLASS = encryptionRuntime.CLAIM_FEE_BANK_
  * erasure scrub binds the same value); re-exported here. ⛔ NEVER in an event, a log line or an audit context.
  */
 export const MEMBER_IDENTITY_VALIDATION_FIELD_CLASS = encryptionRuntime.MEMBER_IDENTITY_VALIDATION_FIELD_CLASS;
+// Story 3.16 (DL6) — the identity photo's OBJECT KEY (Tier-1). The domain declares it once; ⛔ re-declare.
+export const MEMBER_IDENTITY_DOCUMENT_FIELD_CLASS = encryptionRuntime.MEMBER_IDENTITY_DOCUMENT_FIELD_CLASS;
 
 /**
  * The field worker's Tier-1 field class (Story 13.1, QE4) — the worker's name and mobile (`field_workers.name_ciphertext`,
@@ -697,6 +700,13 @@ export interface AppDeps {
    * `MEMORIAL_PHOTO_BUCKET` + key namespace — ⛔ no Terraform bucket). Live GCS when the env is set, else local-fs.
    */
   readonly memorialPhotoStorage: MemorialPhotoStorage;
+  /**
+   * ⭐ Story 3.16 (DL1 / DL6) — the uploaded identity photos (PAN card, masked Aadhaar, selfie): the member's upload `put`s the
+   * METADATA-STRIPPED JPEG here; staff read one photo at a time through a 300 s signed link, each AUDITED before it is minted.
+   * Its OWN port and bucket (`IDENTITY_DOCUMENT_BUCKET`). ⚠ Reached ONLY through this field, by the kyc-documents and
+   * identity-checks modules and the two erasure callers (the reach fence, AC 13 (c)).
+   */
+  readonly identityDocumentStorage: IdentityDocumentStorage;
   /**
    * Bank-statement virus-scan seam (Story 9.3, Task 4 / architecture §3.6 "quarantine") — the upload core
    * scans the bytes BEFORE store+parse; an unclean verdict quarantines (dignified reject + audit line).

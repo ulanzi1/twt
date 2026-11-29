@@ -29,6 +29,11 @@ import {
   type SurveyAnswer,
   KycInitiateResponse,
   KycProfileSummaryResponse,
+  KycDocumentsConsentResponse,
+  KycDocumentsStatusResponse,
+  KycDocumentUploadResponse,
+  type IdentityDocumentKind,
+  type KycDocumentsSubmitRequest,
   ImaListResponse,
   KycStatusResponse,
   LifeEventsSummaryResponse,
@@ -458,6 +463,33 @@ export function createMemberAuthClient(opts: MemberAuthClientOptions) {
     /** Poll the KYC step status (transaction + member KYC standing + manual-enabled seam) (auth). */
     kycStatus(): Promise<KycStatusResult> {
       return call(`${KYC_BASE}/status`, KycStatusResponse, undefined, true, 'GET');
+    },
+
+    // ── Story 3.16 — the identity photos when DigiLocker does not work ───────────────────────────────────────────────
+    /** The person's own tick (storage consent) — idempotent for the current text version (auth). */
+    kycDocumentsConsent(locale: 'hi' | 'en') {
+      return call(`${KYC_BASE}/documents/consent`, KycDocumentsConsentResponse, { locale }, true);
+    },
+
+    /** The kinds already held (the app's resume) and whether the consent is the current version (auth, GET). */
+    kycDocumentsStatus() {
+      return call(`${KYC_BASE}/documents`, KycDocumentsStatusResponse, undefined, true, 'GET');
+    },
+
+    /**
+     * ONE photo (multipart; the caller builds the `FormData` with its ONE field `file`). `kind` rides the query string and the
+     * Idempotency-Key the header — ⛔ any other field (AC 5: ⛔ a number, OCR text or a barcode payload ever leaves the phone).
+     * 201 `{ document_id, kind }`; refusals surface as `ApiError` (415 / 413 / 400 / 409 — key on `error.code`).
+     */
+    kycDocumentUpload(form: FormData, kind: IdentityDocumentKind, idempotencyKey: string) {
+      return callMultipart(`${KYC_BASE}/documents?kind=${encodeURIComponent(kind)}`, KycDocumentUploadResponse, form, {
+        'idempotency-key': idempotencyKey,
+      });
+    },
+
+    /** Submit the typed name and date with every photo held ⇒ `pending-fee` (auth). 409 `kyc_documents.incomplete` lists the missing kinds. */
+    kycDocumentsSubmit(input: KycDocumentsSubmitRequest): Promise<KycStatusResult> {
+      return call(`${KYC_BASE}/documents/submit`, KycStatusResponse, input, true);
     },
 
     /** Fetch the stored KYC profile for the confirm screen (decrypted name/dob; auth). */

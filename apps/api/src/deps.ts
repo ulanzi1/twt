@@ -75,6 +75,8 @@ import {
   createLocalFsHelpdeskAttachmentStorage,
   createGcsMemorialPhotoStorage,
   createLocalFsMemorialPhotoStorage,
+  createGcsIdentityDocumentStorage,
+  createLocalFsIdentityDocumentStorage,
 } from '@twt/platform-adapters';
 import { resolveDeployTriggerFromEnv } from './modules/pariwar-provisioning/deploy-trigger.js';
 import { consoleNiyamavaliAmendedHook } from './modules/rules/notification-hook.js';
@@ -617,6 +619,14 @@ export async function createDeps(config: ApiConfig): Promise<AppDeps> {
           ...(process.env['GOOGLE_CLOUD_PROJECT'] ? { projectId: process.env['GOOGLE_CLOUD_PROJECT'] } : {}),
         })
       : createLocalFsMemorialPhotoStorage(),
+    // ⭐ Story 3.16 (DL1 / DL6) — the uploaded identity photos' store: its OWN private bucket (`IDENTITY_DOCUMENT_BUCKET`;
+    // ⛔ Terraform — env-only; Row 61 (g) records its settings), else a shared local-disk fake (dev / CI).
+    identityDocumentStorage: process.env['IDENTITY_DOCUMENT_BUCKET']
+      ? createGcsIdentityDocumentStorage({
+          bucketName: process.env['IDENTITY_DOCUMENT_BUCKET'],
+          ...(process.env['GOOGLE_CLOUD_PROJECT'] ? { projectId: process.env['GOOGLE_CLOUD_PROJECT'] } : {}),
+        })
+      : createLocalFsIdentityDocumentStorage(),
     // Bank-statement virus-scan seam (Story 9.3, Task 4 / architecture §3.6 "quarantine") — abstraction-
     // first: a no-op/allow-all fake in v1 (no real ClamAV vendor exists yet — the 6.5 `OcrProvider`
     // "no boundary gate until a real vendor" posture). The scan runs BEFORE store+parse in the upload core.

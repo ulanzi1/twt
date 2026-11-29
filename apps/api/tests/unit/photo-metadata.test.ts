@@ -12,7 +12,7 @@ import {
   MEMORIAL_PHOTO_MAX_PIXELS,
   stripMemorialPhotoMetadata,
   type PhotoStripStats,
-} from '../../src/modules/memorial/photo-metadata.js';
+} from '../../src/lib/photo-metadata.js';
 
 const ascii = (s: string): number[] => [...s].map((c) => c.charCodeAt(0));
 const seg = (marker: number, payload: number[]): number[] => {

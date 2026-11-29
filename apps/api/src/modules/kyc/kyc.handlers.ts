@@ -44,33 +44,11 @@ import type { KycProviderContext } from './context.js';
 
 const TX_STATES = new Set(['pending', 'verified', 'failed', 'expired']);
 
-export function createKycHandlers(deps: AppDeps) {
-  const enc = deps.encryption;
-
-  /** Bind the active provider to a scoped ctx (the 3.3a registry seam). ASYNC since Story 10.8 —
-   *  the provider selection now resolves through the feature-flag evaluator on `ctx.db`. */
-  function providerFor(
-    scopeTx: ScopeTx,
-    pariwarIdStr: string,
-    request: FastifyRequest,
-  ): ReturnType<AppDeps['kycProviders']['getActiveKycProvider']> {
-    const ctx: KycProviderContext = {
-      db: scopeTx.tx,
-      pariwarId: ids.pariwarId(pariwarIdStr),
-      now: deps.clock(),
-      onError: (err) => request.log.warn({ err }, 'kyc: provider-selection flag lookup failed, using default provider'),
-      // AC5c: the per-resolution access observation, OUTSIDE the memoized lookup — so it fires on a
-      // cache HIT exactly as on a miss. Wired in Review Pass 4; until then neither wired consumer
-      // registered an observer, leaving the property with no production sink at all.
-      onAccess: (d, source) =>
-        request.log.debug(
-          { flag: 'kyc_provider_selection', reason: d.reason, enabled: d.enabled, source },
-          'kyc: provider-selection flag resolved',
-        ),
-    };
-    return deps.kycProviders.getActiveKycProvider(ctx);
-  }
-
+/**
+ * The `/status` view builder, shared by this module and Story 3.16's documents submit (which answers with the same
+ * `KycStatusResponse`). Lifted out of `createKycHandlers` unchanged (Story 3.16) — ⛔ behaviour change.
+ */
+export function kycStatusBuilder(deps: AppDeps) {
   /** Member's KYC standing, derived from the stored profile (none / verified / manual). */
   function memberKycStateOf(
     profile: Awaited<ReturnType<typeof kyc.getMemberKycProfile>>,
@@ -124,6 +102,37 @@ export function createKycHandlers(deps: AppDeps) {
       }),
     };
   }
+  return buildStatus;
+}
+
+export function createKycHandlers(deps: AppDeps) {
+  const enc = deps.encryption;
+
+  /** Bind the active provider to a scoped ctx (the 3.3a registry seam). ASYNC since Story 10.8 —
+   *  the provider selection now resolves through the feature-flag evaluator on `ctx.db`. */
+  function providerFor(
+    scopeTx: ScopeTx,
+    pariwarIdStr: string,
+    request: FastifyRequest,
+  ): ReturnType<AppDeps['kycProviders']['getActiveKycProvider']> {
+    const ctx: KycProviderContext = {
+      db: scopeTx.tx,
+      pariwarId: ids.pariwarId(pariwarIdStr),
+      now: deps.clock(),
+      onError: (err) => request.log.warn({ err }, 'kyc: provider-selection flag lookup failed, using default provider'),
+      // AC5c: the per-resolution access observation, OUTSIDE the memoized lookup — so it fires on a
+      // cache HIT exactly as on a miss. Wired in Review Pass 4; until then neither wired consumer
+      // registered an observer, leaving the property with no production sink at all.
+      onAccess: (d, source) =>
+        request.log.debug(
+          { flag: 'kyc_provider_selection', reason: d.reason, enabled: d.enabled, source },
+          'kyc: provider-selection flag resolved',
+        ),
+    };
+    return deps.kycProviders.getActiveKycProvider(ctx);
+  }
+
+  const buildStatus = kycStatusBuilder(deps);
 
   /** Read the authenticated member's (memberId, pariwarId) or fail 401. */
   function memberCtx(request: FastifyRequest): { memberIdStr: string; pariwarIdStr: string } {

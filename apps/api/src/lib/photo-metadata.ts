@@ -1,3 +1,7 @@
+// ⭐ SHARED since Story 3.16 (DL1): moved here from `modules/memorial/photo-metadata.ts` when the uploaded identity photos became
+// its SECOND consumer ([[feedback_no_premature_package]] — a module, ⛔ a package). Memorial's behaviour is byte-for-byte unchanged
+// (`stripMemorialPhotoMetadata` is the same function); the identity photos call `stripPhotoMetadata` and accept ONLY a JPEG.
+//
 // The family memorial photo's METADATA STRIPPER — runs AT INGEST, before `put` (Story 11b.4, MA8 —
 // `#decision-2026-10-24-398`). ⛔ Not deferred: the reviewer's signed URL would otherwise hand staff the GPS of the
 // family's home. A pure byte-level walk, ⛔ no image dependency, ⛔ no re-encode (the image bytes are otherwise unchanged).
@@ -296,6 +300,11 @@ function stripPng(b: Uint8Array, stats: PhotoStripStats | undefined): StrippedPh
 
 /** Check the type by magic bytes and strip the metadata. Total: ⛔ never throws. `stats` is for tests (T10 (b)). */
 export function stripMemorialPhotoMetadata(bytes: Uint8Array, stats?: PhotoStripStats): StrippedPhoto {
+  return stripPhotoMetadata(bytes, stats);
+}
+
+/** The same strip under a purpose-neutral name (Story 3.16 — the identity photos; JPEG only is the CALLER's rule). */
+export function stripPhotoMetadata(bytes: Uint8Array, stats?: PhotoStripStats): StrippedPhoto {
   try {
     if (isJpeg(bytes)) return stripJpeg(bytes, stats);
     if (isPng(bytes)) return stripPng(bytes, stats);

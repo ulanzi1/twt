@@ -87,3 +87,10 @@ export { createInMemoryMemorialPhotoStorage } from './memorial-photo-storage/in-
 export type { InMemoryMemorialPhotoStorage } from './memorial-photo-storage/in-memory.js';
 export { createLocalFsMemorialPhotoStorage } from './memorial-photo-storage/local-fs.js';
 export type { LocalFsMemorialPhotoStorageOpts } from './memorial-photo-storage/local-fs.js';
+// Story 3.16 — the uploaded identity photos' object store (DL1 / DL6): a NEW port instance (each purpose its own port).
+export { createGcsIdentityDocumentStorage } from './identity-document-storage/gcs.js';
+export type { GcsIdentityDocumentStorageOpts } from './identity-document-storage/gcs.js';
+export { createInMemoryIdentityDocumentStorage } from './identity-document-storage/in-memory.js';
+export type { InMemoryIdentityDocumentStorage } from './identity-document-storage/in-memory.js';
+export { createLocalFsIdentityDocumentStorage } from './identity-document-storage/local-fs.js';
+export type { LocalFsIdentityDocumentStorageOpts } from './identity-document-storage/local-fs.js';

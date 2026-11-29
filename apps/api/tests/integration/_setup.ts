@@ -16,6 +16,7 @@ import type {
   ContributionNotePdfRenderer,
   HelpdeskAttachmentStorage,
   MemorialPhotoStorage,
+  IdentityDocumentStorage,
   SelfVerifyScreenshotStorage,
   StatementScanner,
 } from '@twt/contracts';
@@ -29,6 +30,7 @@ import {
   createInMemoryClaimDocumentStorage,
   createInMemoryHelpdeskAttachmentStorage,
   createInMemoryMemorialPhotoStorage,
+  createInMemoryIdentityDocumentStorage,
   createInMemorySelfVerifyScreenshotStorage,
   createNoOpStatementScanner,
   type FakeContributionNotePdfRenderer,
@@ -37,6 +39,7 @@ import {
   type InMemoryClaimDocumentStorage,
   type InMemoryHelpdeskAttachmentStorage,
   type InMemoryMemorialPhotoStorage,
+  type InMemoryIdentityDocumentStorage,
   type InMemorySelfVerifyScreenshotStorage,
 } from '@twt/platform-adapters';
 import type pg from 'pg';
@@ -294,6 +297,7 @@ export interface TestDepsOverrides {
   selfVerifyScreenshotStorage?: SelfVerifyScreenshotStorage;
   helpdeskAttachmentStorage?: HelpdeskAttachmentStorage;
   memorialPhotoStorage?: MemorialPhotoStorage;
+  identityDocumentStorage?: IdentityDocumentStorage;
   statementScanner?: StatementScanner;
   contributionNotePdfRenderer?: ContributionNotePdfRenderer;
   claimOcrParityQueue?: ClaimOcrParityEnqueuer;
@@ -332,6 +336,7 @@ export interface TestDeps {
   selfVerifyScreenshotStorage: InMemorySelfVerifyScreenshotStorage;
   helpdeskAttachmentStorage: InMemoryHelpdeskAttachmentStorage;
   memorialPhotoStorage: InMemoryMemorialPhotoStorage;
+  identityDocumentStorage: InMemoryIdentityDocumentStorage;
   statementScanner: StatementScanner;
   contributionNotePdfRenderer: FakeContributionNotePdfRenderer;
   claimOcrParityQueue: CapturingClaimOcrParityQueue;
@@ -444,6 +449,8 @@ export function buildTestDeps(overrides: TestDepsOverrides = {}): TestDeps {
     createInMemoryHelpdeskAttachmentStorage();
   const memorialPhotoStorage =
     (overrides.memorialPhotoStorage as InMemoryMemorialPhotoStorage) ?? createInMemoryMemorialPhotoStorage();
+  const identityDocumentStorage =
+    (overrides.identityDocumentStorage as InMemoryIdentityDocumentStorage) ?? createInMemoryIdentityDocumentStorage();
   const statementScanner = overrides.statementScanner ?? createNoOpStatementScanner();
   const claimOcrParityQueue =
     (overrides.claimOcrParityQueue as CapturingClaimOcrParityQueue) ??
@@ -530,6 +537,8 @@ export function buildTestDeps(overrides: TestDepsOverrides = {}): TestDeps {
     helpdeskAttachmentStorage,
     // Story 11b.4 (MA8) — the family memorial's photo store: in-memory, so the Send spec asserts the STRIPPED bytes.
     memorialPhotoStorage,
+    // Story 3.16 — the identity photos: in-memory, so the specs assert the stored metadata, every link's TTL and every delete.
+    identityDocumentStorage,
     statementScanner,
     contributionNotePdfRenderer,
     // Claim OCR + parity queue (Story 6.5) — capturing fake so the upload spec asserts the job was
@@ -574,6 +583,7 @@ export function buildTestDeps(overrides: TestDepsOverrides = {}): TestDeps {
     selfVerifyScreenshotStorage,
     helpdeskAttachmentStorage,
     memorialPhotoStorage,
+    identityDocumentStorage,
     statementScanner,
     contributionNotePdfRenderer,
     claimOcrParityQueue,

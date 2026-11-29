@@ -1,0 +1,400 @@
+// Story 3.16 (DL5, DL6, AC 2, AC 5, AC 6) — the member's identity photos when DigiLocker does not work: the storage consent, one
+// photo at a time, what is held, and Submit. Every route: the member's session; the SAME fallback seam as the typed-in route
+// (`isManualFallbackEnabled` — 409 `kyc.manual_fallback_disabled`), the member `pending-kyc`, ⛔ a DigiLocker profile (the
+// manual route's codes).
+//
+// ⭐ I9 — the member's INTAKE key FIRST in every write transaction (`claim.lockAndReadDeathReport`, re-entrant), THEN an
+// UNBOUNDED state re-read, THEN the gates — so two submits produce exactly one event and a submit cannot pair a PAN from one
+// attempt with an Aadhaar from another.
+// ⭐ The upload (DL6, F16): metadata stripped (the shared stripper), `put` with the object's own `Cache-Control: private,
+// no-store`, THEN one transaction; the new object is deleted ONLY when that transaction CERTAINLY did not commit
+// (`!committed && !outcomeUnknown` — memorial review Z1: a COMMIT that threw with a failed read-back may have landed, so the
+// object is KEPT). A replaced object is deleted after COMMIT (the sweep retries a failure).
+// ⛔ I3: the request carries the image and `kind` only; ⛔ a number, OCR text or a barcode payload; the server never reads text
+// out of an image. ⛔ The object key on the wire, in a log line or an audit line.
+
+import { randomUUID } from 'node:crypto';
+
+import {
+  IDENTITY_DOCUMENT_MAX_BYTES,
+  type KycDocumentsConsentRequest,
+  type KycDocumentsConsentResponse,
+  type KycDocumentsStatusResponse,
+  type KycDocumentsSubmitRequest,
+  type KycDocumentUploadQuery,
+  type KycDocumentUploadResponse,
+  type KycStatusResponse,
+} from '@twt/contracts';
+import { claim, idempotency, ids, kyc, member as memberDomain } from '@twt/domain';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+
+import type { AppDeps } from '../../context.js';
+import {
+  BadRequestError,
+  ConflictError,
+  PayloadTooLargeError,
+  UnauthorizedError,
+  UnsupportedMediaTypeError,
+} from '../../http-errors.js';
+import { stripPhotoMetadata } from '../../lib/photo-metadata.js';
+import type { ScopeTx } from '../../types.js';
+import { emitAuthAudit } from '../auth/shared/audit.js';
+import { kycStatusBuilder } from '../kyc/kyc.handlers.js';
+import { encryptKycField } from '../kyc/kyc-crypto.js';
+import { isManualFallbackEnabled } from '../kyc/manual-fallback-seam.js';
+import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
+import { decryptIdentityDocumentKey, encryptIdentityDocumentKey, identityDocumentObjectKey } from './crypto.js';
+
+/** The upload's ONE form field (AC 5 — the FormData's fields equal `['file']`). */
+export const KYC_DOCUMENT_FILE_FIELD = 'file';
+
+/** Per-request multipart limits: one file, ⛔ text fields; read 64 KiB past the cap so an over-cap file is SEEN as too large. */
+const UPLOAD_LIMITS = { files: 1, fields: 0, parts: 1, fileSize: IDENTITY_DOCUMENT_MAX_BYTES + 64 * 1024 } as const;
+
+/** How long an upload's idempotency claim is held (the personal-event precedent). */
+const UPLOAD_IDEMPOTENCY_TTL_SECONDS = 300;
+
+export const CODES = {
+  idempotencyKeyRequired: 'kyc_documents.idempotency_key_required',
+  idempotencyInProgress: 'kyc_documents.idempotency_in_progress',
+  consentRequired: 'kyc_documents.consent_required',
+  unsupportedType: 'kyc_documents.unsupported_type',
+  tooLarge: 'kyc_documents.too_large',
+  empty: 'kyc_documents.empty',
+  unreadable: 'kyc_documents.unreadable',
+  fieldNotAllowed: 'kyc_documents.field_not_allowed',
+  incomplete: 'kyc_documents.incomplete',
+  deathReported: 'kyc_documents.not_available',
+} as const;
+
+function memberCtx(request: FastifyRequest): { memberIdStr: string; pariwarIdStr: string } {
+  const memberIdStr = request.requestContext.actorId;
+  const pariwarIdStr = request.requestContext.pariwarId;
+  if (!memberIdStr || !pariwarIdStr) throw new UnauthorizedError('Authentication required', 'auth.session_required');
+  return { memberIdStr, pariwarIdStr };
+}
+
+/** Read the ONE file part (`file`) — a text field, a second file or another field name is refused; the stream is drained. */
+async function readUpload(request: FastifyRequest): Promise<{ bytes: Buffer; truncated: boolean }> {
+  if (!request.isMultipart()) throw new BadRequestError('Expected a multipart/form-data body', CODES.fieldNotAllowed);
+  let file: { bytes: Buffer; truncated: boolean } | null = null;
+  let refused = false;
+  try {
+    for await (const part of request.parts({ limits: UPLOAD_LIMITS })) {
+      if (part.type !== 'file' || part.fieldname !== KYC_DOCUMENT_FILE_FIELD || file !== null) {
+        refused = true;
+        if (part.type === 'file') part.file.resume();
+        continue;
+      }
+      const bytes = await part.toBuffer();
+      file = { bytes, truncated: part.file.truncated };
+    }
+  } catch (err) {
+    const code = (err as { code?: string }).code;
+    if (code === 'FST_REQ_FILE_TOO_LARGE') throw new PayloadTooLargeError('The photo is too large', CODES.tooLarge);
+    if (code === 'FST_FILES_LIMIT' || code === 'FST_FIELDS_LIMIT' || code === 'FST_PARTS_LIMIT') {
+      throw new BadRequestError('Send one photo only', CODES.fieldNotAllowed);
+    }
+    throw err;
+  }
+  if (refused) throw new BadRequestError('Send one photo only', CODES.fieldNotAllowed);
+  if (file === null) throw new BadRequestError('No photo was sent', CODES.empty);
+  return file;
+}
+
+export function createKycDocumentsHandlers(deps: AppDeps) {
+  const enc = deps.encryption;
+  const idem = idempotency.createKeyedStore(deps.pool);
+  const buildStatus = kycStatusBuilder(deps);
+
+  /**
+   * The gates every route shares — run AFTER the intake lock in a write transaction. Returns the state read (unbounded — the
+   * replay of the member's whole stream, ⛔ an as-of read).
+   */
+  async function gate(
+    scopeTx: ScopeTx,
+    request: FastifyRequest,
+    pariwarId: ids.PariwarId,
+    memberId: ids.MemberId,
+  ): Promise<string> {
+    const state = await memberDomain.getCurrentMemberState(scopeTx.tx, memberId);
+    const enabled = await isManualFallbackEnabled(deps, scopeTx.tx, {
+      pariwarId,
+      memberState: state,
+      onError: (err) => request.log.warn({ err }, 'kyc-documents: manual-fallback flag lookup failed, using config default'),
+    });
+    if (!enabled) throw new ConflictError('Sending photos is not available', 'kyc.manual_fallback_disabled');
+    if (state !== 'pending-kyc') throw new ConflictError('Member is not pending-kyc', 'kyc.not_pending');
+    const profile = await kyc.getMemberKycProfile(scopeTx.tx, pariwarId, memberId);
+    if (profile?.source === 'digilocker') {
+      throw new ConflictError('A DigiLocker-verified profile already exists', 'kyc.digilocker_profile_exists');
+    }
+    return state;
+  }
+
+  async function lockIntake(scopeTx: ScopeTx, pariwarId: ids.PariwarId, memberId: ids.MemberId): Promise<void> {
+    if (await claim.lockAndReadDeathReport(scopeTx.client, pariwarId, memberId)) {
+      throw new ConflictError('This is not available', CODES.deathReported);
+    }
+  }
+
+  /** After COMMIT: delete each replaced object and record it; a failure is left to the sweep (DL7 (i)). */
+  async function deleteReplacedObjects(
+    request: FastifyRequest,
+    pariwarIdStr: string,
+    replaced: readonly kyc.DestroyedCopy[],
+  ): Promise<void> {
+    for (const copy of replaced) {
+      try {
+        const key = await decryptIdentityDocumentKey(copy.storageObjectKeyCiphertext, pariwarIdStr, enc);
+        await deps.identityDocumentStorage.delete(key);
+        const tx = await openScopeTx(deps, pariwarIdStr);
+        let ok = false;
+        try {
+          await kyc.recordIdentityDocumentObjectDeleted(tx.tx, ids.pariwarId(pariwarIdStr), copy.documentId);
+          ok = true;
+        } finally {
+          await closeScopeTx(tx, ok);
+        }
+      } catch (err) {
+        request.log.warn(
+          { documentId: copy.documentId, err: err instanceof Error ? err.name : 'unknown' },
+          'kyc-documents: a replaced photo was not deleted now — the sweep retries it',
+        );
+      }
+    }
+  }
+
+  /** Z1 — the COMMIT threw: read the new row back on a fresh transaction. `true` landed · `false` did not · throws = unknown. */
+  async function landed(pariwarIdStr: string, memberId: ids.MemberId, documentId: string): Promise<boolean> {
+    const tx = await openScopeTx(deps, pariwarIdStr);
+    try {
+      const all = await kyc.listIdentityDocumentsOfMember(tx.tx, ids.pariwarId(pariwarIdStr), memberId);
+      return all.some((d) => d.documentId === documentId);
+    } finally {
+      await closeScopeTx(tx, false);
+    }
+  }
+
+  return {
+    /** POST /api/v1/member/kyc/documents/consent — the person's own tick (I5); idempotent for the current version. */
+    async consent(request: FastifyRequest): Promise<KycDocumentsConsentResponse> {
+      const body = request.body as KycDocumentsConsentRequest;
+      const { memberIdStr, pariwarIdStr } = memberCtx(request);
+      const memberId = ids.memberId(memberIdStr);
+      const pariwarId = ids.pariwarId(pariwarIdStr);
+      const scopeTx = await openScopeTx(deps, pariwarIdStr);
+      let ok = false;
+      let reused = false;
+      try {
+        await lockIntake(scopeTx, pariwarId, memberId);
+        await gate(scopeTx, request, pariwarId, memberId);
+        reused = (await kyc.recordIdentityDocumentStorageConsent(scopeTx.tx, { pariwarId, memberId, locale: body.locale })).reused;
+        ok = true;
+      } finally {
+        await closeScopeTx(scopeTx, ok);
+      }
+      if (!reused) {
+        emitAuthAudit(deps, request, 'member_kyc.document_consent_recorded', {
+          actorId: memberIdStr,
+          pariwarId: pariwarIdStr,
+          context: { version: kyc.IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION, locale: body.locale },
+        });
+      }
+      return { consent_current: true };
+    },
+
+    /** GET /api/v1/member/kyc/documents — the kinds held in the open set (the app's resume) and the consent's currency. */
+    async status(request: FastifyRequest): Promise<KycDocumentsStatusResponse> {
+      const { memberIdStr, pariwarIdStr } = memberCtx(request);
+      const memberId = ids.memberId(memberIdStr);
+      const pariwarId = ids.pariwarId(pariwarIdStr);
+      const scopeTx = await openScopeTx(deps, pariwarIdStr);
+      try {
+        await gate(scopeTx, request, pariwarId, memberId);
+        return {
+          held: await kyc.readHeldKindsInOpenSet(scopeTx.tx, pariwarId, memberId),
+          consent_current: await kyc.hasOpenIdentityDocumentStorageConsent(scopeTx.tx, pariwarId, memberId),
+        };
+      } finally {
+        await closeScopeTx(scopeTx, false);
+      }
+    },
+
+    /** POST /api/v1/member/kyc/documents?kind=… — ONE photo. 201, or the first response for a replayed Idempotency-Key. */
+    async upload(request: FastifyRequest, reply: FastifyReply): Promise<KycDocumentUploadResponse> {
+      const { kind } = request.query as KycDocumentUploadQuery;
+      const { memberIdStr, pariwarIdStr } = memberCtx(request);
+      const memberId = ids.memberId(memberIdStr);
+      const pariwarId = ids.pariwarId(pariwarIdStr);
+      const raw = request.headers['idempotency-key'];
+      const key = (Array.isArray(raw) ? raw[0] : raw)?.trim();
+      if (!key) throw new BadRequestError('An Idempotency-Key header is required', CODES.idempotencyKeyRequired);
+      const idemKey = `kyc_documents.upload:${pariwarIdStr}:${memberIdStr.toLowerCase()}:${kind}:${key}`;
+      const claimed = await idem.claim(idemKey, UPLOAD_IDEMPOTENCY_TTL_SECONDS);
+      if (claimed === 'already_claimed') {
+        const stored = await idem.getResult(idemKey);
+        if (stored !== null) {
+          void reply.status(201);
+          return stored as KycDocumentUploadResponse;
+        }
+        throw new ConflictError('A request with this Idempotency-Key is already in progress', CODES.idempotencyInProgress);
+      }
+
+      let settled = false;
+      try {
+        // (1) The body — one JPEG, metadata stripped, within the cap (AC 6 (a)).
+        const file = await readUpload(request);
+        if (file.truncated) throw new PayloadTooLargeError('The photo is too large', CODES.tooLarge);
+        if (file.bytes.length === 0) throw new BadRequestError('No photo was sent', CODES.empty);
+        // JPEG ONLY, by MAGIC BYTES (the camera's output) — decided before the strip, so a PNG is 415, ⛔ "unreadable".
+        if (!(file.bytes[0] === 0xff && file.bytes[1] === 0xd8 && file.bytes[2] === 0xff)) {
+          throw new UnsupportedMediaTypeError('Only a JPEG photo', CODES.unsupportedType);
+        }
+        const stripped = stripPhotoMetadata(new Uint8Array(file.bytes));
+        if (!stripped.ok) {
+          if (stripped.problem === 'photo_type') throw new UnsupportedMediaTypeError('Only a JPEG photo', CODES.unsupportedType);
+          if (stripped.problem === 'photo_too_large') throw new PayloadTooLargeError('The photo is too large', CODES.tooLarge);
+          throw new BadRequestError('The photo could not be read', CODES.unreadable);
+        }
+        if (stripped.mime !== 'image/jpeg') throw new UnsupportedMediaTypeError('Only a JPEG photo', CODES.unsupportedType);
+        if (stripped.bytes.length > IDENTITY_DOCUMENT_MAX_BYTES) throw new PayloadTooLargeError('The photo is too large', CODES.tooLarge);
+
+        // (2) The gates and the consent, BEFORE anything is stored (re-checked under the lock below).
+        {
+          const pre = await openScopeTx(deps, pariwarIdStr);
+          try {
+            await gate(pre, request, pariwarId, memberId);
+            if (!(await kyc.hasOpenIdentityDocumentStorageConsent(pre.tx, pariwarId, memberId))) {
+              throw new ConflictError('Agree to the Trust keeping the photos first', CODES.consentRequired);
+            }
+          } finally {
+            await closeScopeTx(pre, false);
+          }
+        }
+
+        // (3) Store the object, then ONE transaction under the intake lock.
+        const documentId = randomUUID();
+        const objectKey = identityDocumentObjectKey(pariwarIdStr, memberIdStr, documentId);
+        const keyCiphertext = await encryptIdentityDocumentKey(objectKey, pariwarIdStr, enc);
+        await deps.identityDocumentStorage.put(objectKey, stripped.bytes, { contentType: 'image/jpeg' });
+        let committed = false;
+        let outcomeUnknown = false;
+        let replaced: kyc.DestroyedCopy[] = [];
+        try {
+          const tx = await openScopeTx(deps, pariwarIdStr);
+          let ok = false;
+          try {
+            await lockIntake(tx, pariwarId, memberId);
+            await gate(tx, request, pariwarId, memberId);
+            if (!(await kyc.hasOpenIdentityDocumentStorageConsent(tx.tx, pariwarId, memberId))) {
+              throw new ConflictError('Agree to the Trust keeping the photos first', CODES.consentRequired);
+            }
+            replaced = (
+              await kyc.storeIdentityDocumentCopy(tx.client, {
+                pariwarId,
+                memberId,
+                documentId: ids.identityDocumentId(documentId),
+                kind,
+                storageObjectKeyCiphertext: keyCiphertext,
+                byteSize: stripped.bytes.length,
+              })
+            ).replaced;
+            ok = true;
+          } finally {
+            if (!ok) await closeScopeTx(tx, false);
+          }
+          try {
+            await closeScopeTx(tx, true);
+            committed = true;
+          } catch (commitErr) {
+            // Z1 — a COMMIT that threw is AMBIGUOUS (its acknowledgement may be all that was lost): read the row back.
+            try {
+              committed = await landed(pariwarIdStr, memberId, documentId);
+            } catch {
+              outcomeUnknown = true;
+              request.log.error({ documentId }, 'kyc-documents: COMMIT failed and the read-back failed — outcome unknown, the photo is kept');
+            }
+            if (!committed) throw commitErr;
+          }
+        } catch (err) {
+          if (!committed && !outcomeUnknown) {
+            await deps.identityDocumentStorage.delete(objectKey).catch(() =>
+              request.log.warn({ documentId }, 'kyc-documents: the compensating delete failed — an orphaned object'),
+            );
+          }
+          throw err;
+        }
+
+        // (4) COMMITTED — the claim is no longer released; the audit line; the replaced objects; the stored result.
+        settled = true;
+        emitAuthAudit(deps, request, 'member_kyc.document_uploaded', {
+          actorId: memberIdStr,
+          pariwarId: pariwarIdStr,
+          context: { document_id: documentId, kind, byte_size: stripped.bytes.length, replaced: replaced.length },
+        });
+        await deleteReplacedObjects(request, pariwarIdStr, replaced);
+        const response: KycDocumentUploadResponse = { document_id: documentId, kind };
+        try {
+          await idem.recordResult(idemKey, response);
+        } catch (err) {
+          request.log.error({ err: err instanceof Error ? err.name : 'unknown' }, 'kyc-documents: idempotency result not stored');
+        }
+        void reply.status(201);
+        return response;
+      } finally {
+        if (!settled) await idem.release(idemKey).catch(() => undefined);
+      }
+    },
+
+    /** POST /api/v1/member/kyc/documents/submit — the typed name and date + every photo held ⇒ `pending-fee` (AC 6 (c)). */
+    async submit(request: FastifyRequest): Promise<KycStatusResponse> {
+      const body = request.body as KycDocumentsSubmitRequest;
+      const { memberIdStr, pariwarIdStr } = memberCtx(request);
+      const memberId = ids.memberId(memberIdStr);
+      const pariwarId = ids.pariwarId(pariwarIdStr);
+      const scopeTx = await openScopeTx(deps, pariwarIdStr);
+      let ok = false;
+      let status: KycStatusResponse;
+      try {
+        // I9 — the intake key FIRST, then the UNBOUNDED state read (footgun #74 (a)): a second submit waits here and then
+        // finds the member in `pending-fee` (409 `kyc.not_pending`) — ⛔ a second event.
+        await lockIntake(scopeTx, pariwarId, memberId);
+        const state = await gate(scopeTx, request, pariwarId, memberId);
+        const submitted = await kyc.submitIdentityDocumentSet(scopeTx.tx, pariwarId, memberId);
+        if (!submitted.ok) {
+          throw new ConflictError('Send all three photos first', CODES.incomplete, { missing: submitted.missing });
+        }
+        await kyc.upsertMemberKycProfile(scopeTx.tx, {
+          memberId,
+          pariwarId,
+          nameCiphertext: await encryptKycField(body.name, pariwarIdStr, enc),
+          dobCiphertext: await encryptKycField(body.dob, pariwarIdStr, enc),
+          photoCiphertext: null,
+          aadhaarMaskedId: null,
+          verificationStrength: 'documents_uploaded',
+          source: 'manual',
+          trusteeVerified: false,
+          kycTransactionId: null,
+        });
+        await memberDomain.projectMemberState(scopeTx.client, {
+          memberId,
+          pariwarId,
+          eventType: 'member.kyc_manual_fallback',
+          payload: { from_state: 'pending-kyc', to_state: 'pending-fee', trigger: 'kyc_manual', actor: 'member', reason: 'documents_uploaded' },
+          actorId: memberIdStr,
+        });
+        status = await buildStatus(scopeTx, pariwarId, memberId, request, state);
+        ok = true;
+      } finally {
+        await closeScopeTx(scopeTx, ok);
+      }
+      emitAuthAudit(deps, request, 'member_kyc.documents_submitted', {
+        actorId: memberIdStr,
+        pariwarId: pariwarIdStr,
+        context: { source: 'documents' },
+      });
+      return status;
+    },
+  };
+}

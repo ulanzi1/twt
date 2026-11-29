@@ -21,3 +21,5 @@ export * from './errors.js';
 export * from './signup.js';
 // Story 3.16 — the uploaded identity photos' object-store port (DL1 / DL6).
 export * from './identity-document-storage.js';
+// Story 3.16 — the member routes for the uploaded identity photos, and their vocabularies.
+export * from './identity-documents.js';

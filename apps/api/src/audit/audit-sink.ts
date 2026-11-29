@@ -92,6 +92,11 @@ export type AuthAuditEventType =
   | 'member_kyc.confirmed'
   | 'member_kyc.manual'
   | 'member_kyc.failure'
+  // Story 3.16 (DL5, AC 2, AC 6) — the uploaded identity photos: the person's storage consent, each photo stored (kind, size —
+  // ⛔ the bytes, ⛔ the key), and the set submitted. Awaited only where the AC says so; these are after-COMMIT lines.
+  | 'member_kyc.document_consent_recorded'
+  | 'member_kyc.document_uploaded'
+  | 'member_kyc.documents_submitted'
   // Story 3.4 — signup nominee declaration. NON-PII context only (nominee_count + split);
   // NEVER nominee name/mobile/address. Emitted once per declare (and re-declare via 3.9).
   //   declared — 1–2 nominees were declared with a server-derived 75/25 (or sole) split.
@@ -659,6 +664,12 @@ export type AuthAuditEventType =
   | 'admin_identity_check.identity_check_rejected'
   | 'admin_identity_check.member_mobile_shown'
   | 'admin_identity_check.member_mobile_reveal_rejected'
+  // Story 3.16 (DL8, DL9 (b)) — ONE awaited line per signed link handed out, written BEFORE the link; and each Aadhaar photo
+  // destroyed (actor, member, document, reason — ⛔ the note, ⛔ the bytes), awaited after COMMIT.
+  | 'admin_identity_check.identity_document_viewed'
+  | 'admin_identity_check.identity_document_view_rejected'
+  | 'admin_identity_check.identity_document_destroyed'
+  | 'admin_identity_check.identity_document_destroy_rejected'
   // ── Story 6.21b (D5) — the helpline's read of the SELECTED member's live claims + their status ──
   // ids and status codes ONLY (⛔ never a note/date/reviewer). `admin_death_certificate.claims_read`
   // does ⛔ NOT close 6.20's "the helpline live-claims read writes no audit line" deferral — that

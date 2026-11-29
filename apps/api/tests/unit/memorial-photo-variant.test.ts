@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 
-import { MEMORIAL_PHOTO_MAX_PIXELS } from '../../src/modules/memorial/photo-metadata.js';
+import { MEMORIAL_PHOTO_MAX_PIXELS } from '../../src/lib/photo-metadata.js';
 import { MEMORIAL_PHOTO_VARIANT, memorialPhotoVariant } from '../../src/modules/public-pages/memorial-photo-variant.js';
 
 /** The `[r, g, b]` of the pixel at (x, y) of a decoded image. */

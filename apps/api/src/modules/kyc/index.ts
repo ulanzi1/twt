@@ -13,6 +13,7 @@
 import type { FastifyInstance } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
+import { registerKycDocumentsRoutes } from '../kyc-documents/index.js';
 import { registerKycRoutes } from './kyc.routes.js';
 
 export type { KycProviderContext } from './context.js';
@@ -39,4 +40,6 @@ export {
 // PUBLIC state-correlated callback). Wired into server.ts alongside registerMemberAuthModule.
 export function registerKycModule(app: FastifyInstance, deps: AppDeps): void {
   registerKycRoutes(app, deps);
+  // Story 3.16 — the identity photos when DigiLocker does not work (its own module; the same member surface).
+  registerKycDocumentsRoutes(app, deps);
 }

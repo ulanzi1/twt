@@ -1103,18 +1103,18 @@ it. It blocks ⛔ build and ⛔ merge.
   - [x] 2.3 Flip the five F6 pins; live-DB legs for every CHECK / guard / grant / one-way trigger with controls; the lockstep tests;
         the migration-text leg (Trap 2).
 
-- [ ] **Task 3 — The store and the member routes** (AC 2, 5, 6)
-  - [ ] 3.1 The port in contracts + three adapters + their unit tests; wiring in `deps.ts`, `context.ts`, `apps/jobs/src/boot.ts`;
+- [x] **Task 3 — The store and the member routes** (AC 2, 5, 6)
+  - [x] 3.1 The port in contracts + three adapters + their unit tests; wiring in `deps.ts`, `context.ts`, `apps/jobs/src/boot.ts`;
         the in-memory fake in `apps/api/tests/integration/_setup.ts`.
-  - [ ] 3.2 Extract the metadata stripper (DL1); memorial's tests unchanged and green.
-  - [ ] 3.3 Domain `kyc/identity-documents.ts`: open-or-create the draft set, insert + replace, read held kinds, submit, the mark
+  - [x] 3.2 Extract the metadata stripper (DL1); memorial's tests unchanged and green.
+  - [x] 3.3 Domain `kyc/identity-documents.ts`: open-or-create the draft set, insert + replace, read held kinds, submit, the mark
         functions (each taking the intake key first and re-checking the death lock at execution — I7, I9; the erasure mark relies on
         its callers' `acquireErasureLocks`, said in its doc-block — DL7 (c)), DL8a's `identityDocumentAccessIneligibility`, the sweep
         selection ((a2) and (e)); the consent version constant and its open-consent read (DL5 (1)).
-  - [ ] 3.4 The `kyc-documents` module: consent, upload (`kind` in the query string; the `!committed && !outcomeUnknown`
+  - [x] 3.4 The `kyc-documents` module: consent, upload (`kind` in the query string; the `!committed && !outcomeUnknown`
         compensation; `idempotency.createKeyedStore`), status, submit; audit types added to `AuthAuditEventType`; the API-client
         functions (`callMultipart` for the upload, the Idempotency-Key through `extraHeaders` — F28).
-  - [ ] 3.5 Live-DB and API legs for AC 2, 5, 6 (incl. the submit race, red with the lock removed).
+  - [x] 3.5 Live-DB and API legs for AC 2, 5, 6 (incl. the submit race, red with the lock removed).
 
 - [ ] **Task 4 — The mobile flow** (AC 2, 3, 4, 16) — after Task 1.6
   - [ ] 4.1 Dependencies per Tasks 1.6 / O3 / O4 via `npx expo install`; the `expo-camera` plugin configured as DL3 (microphone off,
@@ -1394,6 +1394,30 @@ the follow-up Q1 E / Q4 item, the registration counsel list, `3.13a-G3`, `3.13-R
     the A route accepting E values, the E route skipping the photo check, the destroy skipping its destruction check, the destroy
     accepting an earlier destruction); the migration-text leg (red on a planted literal in 0223). Domain 9,140 / contracts 1,886 /
     mobile 2,722 / admin 2,584 green; domain integration on the story's container.
+- **2026-11-30 — Task 3 (the store and the member routes) — DONE.**
+  - 3.1: the port (`contracts/src/kyc/identity-document-storage.ts` — `put` sets `Content-Type: image/jpeg` AND
+    `Cache-Control: private, no-store`; `signedReadUrl(key, 300)`; an idempotent `delete`; `getBytes` → `null`) + gcs / in-memory
+    (records the metadata, every link's TTL, every delete, failure switches) / local-fs adapters (8 legs); wired in `deps.ts`
+    (`IDENTITY_DOCUMENT_BUCKET` ⇒ GCS, else local-fs), `context.ts`, `_setup.ts`. ⚠ `apps/jobs` wires each port INLINE at its
+    job's registration (the claim-document / bank-statement precedent in `boot.ts`), so this port's jobs wiring lands with the
+    sweep's registration (Task 6.2) — ⛔ an unused field now.
+  - 3.2: the stripper `git mv`ed to `apps/api/src/lib/photo-metadata.ts` (a new directory) with its tests; `stripMemorialPhotoMetadata`
+    is now a one-line call to the same function under a neutral name `stripPhotoMetadata`; memorial's specs green unchanged.
+  - 3.3: `kyc/identity-documents.ts` (consent + version, open set, store-with-replace, submit, the destroy / exit marks, the
+    object-deleted recorder, DL8a's `identityDocumentAccessIneligibility`, the sweep's selection and its LOCKED re-read).
+    ⚠ **3.17's Submit does NOT take the intake key** — `vyawastha-shulk/enter-lock-in.ts` takes its own
+    `hashtext('member_joining:' || memberId)` key. So the sweep's `signup_not_finished` re-read (under the intake key) closes the
+    race only against a COMMITTED `pending-fee → lock-in`; a Submit still in flight when the sweep marks is not seen. Stated, ⛔
+    fixed here (it would change 3.17's lock order).
+  - 3.4: the `kyc-documents` module (consent, upload, status, submit), registered beside the KYC module; four audit types +
+    four staff ones for Task 5 in `AuthAuditEventType`; `kycStatusBuilder` LIFTED out of `createKycHandlers` unchanged (the
+    submit answers the same `KycStatusResponse`); four api-client functions (the upload through `callMultipart`, `kind` in the
+    query, the Idempotency-Key in `extraHeaders`).
+  - 3.5: 18 API legs (AC 2, 5, 6) incl. the old-version consent, every refusal storing nothing, the replace deleting the old
+    object after COMMIT, a failure before COMMIT deleting the new object, an UNKNOWN COMMIT keeping it (red with the
+    `outcomeUnknown` guard removed). ⚠ The first race leg stayed GREEN with the intake lock REMOVED (the two in-process requests
+    never overlapped) — rewritten so the first submit pauses inside its transaction; now green with the lock, red without.
+    ⚠ A PNG first came back 400 "unreadable" (the stripper ran before the type check) — the JPEG magic-byte check now runs first (415).
 
 ### Completion Notes List
 

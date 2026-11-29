@@ -73,7 +73,7 @@ import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import { decryptNomineeField } from '../nominee/nominee-crypto.js';
 import { decryptMemorialField, encryptMemorialField } from './memorial-crypto.js';
 import { memorialKinshipPlaintext, parseMemorialKinship } from './memorial-kinship.js';
-import { stripMemorialPhotoMetadata } from './photo-metadata.js';
+import { stripMemorialPhotoMetadata } from '../../lib/photo-metadata.js';
 
 /** The write actions (the hash-chain sink, through `withCompensatingAudit` — MA11). */
 export const MEMORIAL_SUBMISSION_CREATE_ACTION = 'memorial.submission.create';

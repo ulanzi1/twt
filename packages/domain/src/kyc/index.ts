@@ -13,6 +13,8 @@ export * from './profile-read.js';
 export * from './profile-write.js';
 // Story 3.13 (N1 / N1a) — the ONE definition of "verified" + the staff-checkable strength map. Pure.
 export * from './identity-verified.js';
+// Story 3.16 — the uploaded identity photos: consent, the open set, submit, destruction, the reach rule, the sweep.
+export * from './identity-documents.js';
 // Story 3.3a cert-refresh primitive, RELOCATED here in 3.3b (R6) so apps/jobs (the daily
 // cron) reuses it without a package cycle. Gate-safe — node:crypto X.509 only, never the
 // DigiLocker transport. `kyc.refreshDigiLockerCerts(db, fetcher, { now })`.

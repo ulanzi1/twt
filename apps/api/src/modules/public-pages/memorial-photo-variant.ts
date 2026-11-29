@@ -4,7 +4,7 @@
 // description and date tags would otherwise become public). ⇒ per request: fit inside 960 × 1200 WITHOUT enlargement, convert to
 // sRGB, JPEG quality 82 (mozjpeg), and ⛔ NO metadata — `sharp` drops EXIF / XMP / IPTC / ICC unless `withMetadata()` /
 // `keepMetadata()` / `keepIccProfile()` is called, and ⛔ none is.
-// ⚠ ⛔ NO ROTATION: the ingest stripper already dropped APP1 and the EXIF orientation with it (`memorial/photo-metadata.ts`,
+// ⚠ ⛔ NO ROTATION: the ingest stripper already dropped APP1 and the EXIF orientation with it (`lib/photo-metadata.ts`,
 // `-398` MA8), so a stored object carries ⛔ no orientation to apply (Row 41 (h) stays open — a rotated phone photo).
 // ⭐ `flatten` onto WHITE (review R13): a PNG may carry an alpha channel and JPEG has none — `sharp` would otherwise matte it onto
 // black, and a transparent logo or cut-out becomes a black slab. White is the page's own ground inside the photo frame.
@@ -17,7 +17,7 @@
 
 import sharp from 'sharp';
 
-import { MEMORIAL_PHOTO_MAX_PIXELS } from '../memorial/photo-metadata.js';
+import { MEMORIAL_PHOTO_MAX_PIXELS } from '../../lib/photo-metadata.js';
 
 /** MP5's settings — exported for the spec, ⛔ not a tuning surface. */
 export const MEMORIAL_PHOTO_VARIANT = {

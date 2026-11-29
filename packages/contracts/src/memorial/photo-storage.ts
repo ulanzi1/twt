@@ -7,7 +7,7 @@
 // The bucket is PRIVATE: the family (their own photo) and the reviewer read it ONLY through a short-lived (5-minute)
 // signed URL, each issue audited (`memorial.photo.url`). ⚠ ⛔ Nothing in this row serves the bytes publicly — the public
 // image pipeline is row 11b-4a's. The object key is opaque, non-PII, server-minted and ⛔ never on the wire. The bytes
-// written are already METADATA-STRIPPED (`apps/api/src/modules/memorial/photo-metadata.ts` runs before `put`).
+// written are already METADATA-STRIPPED (`apps/api/src/lib/photo-metadata.ts` runs before `put`).
 
 export interface MemorialPhotoStorage {
   /** Store `bytes` at `key` with the given content type (overwrite-safe — the key is a fresh UUID per Send). */

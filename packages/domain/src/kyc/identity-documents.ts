@@ -286,7 +286,34 @@ export async function markIdentityDocumentsForMemberExit(
   memberId: MemberId,
   reason: 'member_withdrew' | 'erased',
 ): Promise<DestroyedCopy[]> {
-  return markDestroyed(db, pariwarId, memberId, {}, reason, null);
+  // TWO statements, ⛔ `.returning()`: the held copies' keys are read FIRST, then ONE unconditional mark over the member's held
+  // copies (the erasure's completeness check counts every table `anonymizeMember` updates — this one always runs). Under the
+  // callers' locks nothing can be uploaded between the two.
+  const held = await db
+    .select({
+      documentId: memberIdentityDocuments.documentId,
+      kind: memberIdentityDocuments.kind,
+      storageObjectKeyCiphertext: memberIdentityDocuments.storageObjectKeyCiphertext,
+    })
+    .from(memberIdentityDocuments)
+    .where(
+      and(
+        eq(memberIdentityDocuments.pariwarId, pariwarId),
+        eq(memberIdentityDocuments.memberId, memberId),
+        isNull(memberIdentityDocuments.destroyedAt),
+      ),
+    );
+  await db
+    .update(memberIdentityDocuments)
+    .set({ destroyedAt: sql`clock_timestamp()`, destroyedReason: reason, destroyedByActorId: null })
+    .where(
+      and(
+        eq(memberIdentityDocuments.pariwarId, pariwarId),
+        eq(memberIdentityDocuments.memberId, memberId),
+        isNull(memberIdentityDocuments.destroyedAt),
+      ),
+    );
+  return held.map((r) => ({ documentId: r.documentId, kind: r.kind, storageObjectKeyCiphertext: r.storageObjectKeyCiphertext ?? '' }));
 }
 
 /**

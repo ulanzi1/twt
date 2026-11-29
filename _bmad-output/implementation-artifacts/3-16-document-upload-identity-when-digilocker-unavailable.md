@@ -1149,13 +1149,13 @@ it. It blocks ⛔ build and ⛔ merge.
   - [x] 5.5 API + admin tests incl. the per-route chain tests for verifier / helpline operator (403 on detail, image and
         documents-review; 200 on queue and reveal).
 
-- [ ] **Task 6 — Retention and the sweep** (AC 11, 14)
-  - [ ] 6.1 Withdrawal marks; `anonymizeMember` marks + returns keys; both callers delete after commit (legs seed `lock_in_expired`
+- [x] **Task 6 — Retention and the sweep** (AC 11, 14)
+  - [x] 6.1 Withdrawal marks; `anonymizeMember` marks + returns keys; both callers delete after commit (legs seed `lock_in_expired`
         and a `terminated` overlay — AC 11).
-  - [ ] 6.2 `apps/jobs/src/identity-document-sweep.ts` + its schedule and its OWN pool (Trap 5); time-based backoff; per-row isolation;
+  - [x] 6.2 `apps/jobs/src/identity-document-sweep.ts` + its schedule and its OWN pool (Trap 5); time-based backoff; per-row isolation;
         explicit `pariwar_id`; marks (a2) `draft_abandoned` and (e) `signup_not_finished`.
-  - [ ] 6.3 The export's top-level `identityDocuments` list (contract + `SECTION_SCHEMAS` — AC 14).
-  - [ ] 6.4 Live-DB + jobs legs (AC 11, 14).
+  - [x] 6.3 The export's top-level `identityDocuments` list (contract + `SECTION_SCHEMAS` — AC 14).
+  - [x] 6.4 Live-DB + jobs legs (AC 11, 14).
 
 - [ ] **Task 7 — Member notice (DL10)** (AC 12): contract enum, the app's two maps, the two reason keys (en + hi), tests.
 
@@ -1474,6 +1474,36 @@ the follow-up Q1 E / Q4 item, the registration counsel list, `3.13a-G3`, `3.13-R
     the `i18n-en.ts` header records the approval. 16 admin legs; mutants red: the link refetching on focus, an automatic refresh
     on expiry, the A form gaining a route-E reason. Two existing admin fixtures gained the detail's three new fields and the
     approved-words pin its `confirmedUploads` line (AC 15-shaped edits — the contract grew). Admin 2,600 green.
+- **2026-11-30 — Task 6 (retention and the sweep) — DONE.**
+  - 6.1: the withdrawal handler marks every held copy `member_withdrew` IN its transaction (after `assertWithdrawable`'s death
+    lock) and ⛔ touches storage; `anonymizeMember` marks them `erased` and RETURNS `identityDocuments` (key ciphertext) beside
+    `memorialPhotoKeys` — its doc comment says the mark relies on the callers' `acquireErasureLocks`; both callers delete the
+    objects after COMMIT through `kyc-documents/erasure.ts` (`deleteIdentityDocumentsAfterErasure` — best-effort, each deletion
+    recorded by `recordIdentityDocumentObjectDeleted`, a failure left to the sweep). `markIdentityDocumentsForMemberExit` became
+    a SELECT of the held keys + ONE unconditional UPDATE (⛔ `.returning()`), so the erasure's completeness count sees one
+    statement on the new table. Expected edits (AC 15-shaped): `rtbf-anonymize.test.ts` — the fake reads the new table, the three
+    count pins 37→38 / 34→35 / 33→34, plus a leg pinning the mark's SET and WHERE; `workplace.spec.ts`'s whole-result pin gains
+    `identityDocuments: []`.
+  - 6.2: `apps/jobs/src/identity-document-sweep.ts` (queue `kyc.identity_document.sweep`, `*/15 * * * *` IST, its OWN max-2
+    pool drained on shutdown, the bucket env-switched like the api's). The marks first — the unlocked selection, then ONE
+    transaction per candidate through `sweepMarkIdentityDocumentSet` (intake lock, re-read), its objects deleted after COMMIT;
+    then the retries, oldest first, in batches of 50 with every row tried this run EXCLUDED (one always-failing row cannot block
+    the rest; the backoff is the cadence), a row destroyed over a day ago and still failing reported by document id (⛔ key,
+    ⛔ member id). ⚠ The retries take no death-report check (DL7 Mechanics — the decision predates any report). Per-row
+    isolation: a failed mark or delete is counted and logged by error class, and the run goes on.
+  - 6.3: `ProfileSection.identityDocuments` (`kind`, `capturedAt`, `status`, `destroyedReason`; top-level; columns PICKED — ⛔
+    key, ⛔ `destroyed_by_actor_id`) in the contract and `assemble.ts`; `SECTION_SCHEMAS['profile.json']` already strict-parses
+    `contracts.ProfileSection`, so it carries the field with no edit there.
+  - 6.4 legs: jobs sweep live (7 — (e) 31 vs 29 days; (a2) for `lock-in` and `pending-kyc`, 29 days left; ⛔ a submitted set in
+    `lock-in`, terminated too (PQ3); the death report refusing the mark; the state change and a fresh upload AFTER the
+    selection (a hook between selection and marks); the two-row stuck / behind leg with the one report and the next-run
+    recovery; every SQL the sweep's pool sent to the photo tables names `pariwar_id`). API (5 — withdrawal of a SEEDED `active`
+    member marks and leaves the objects; the member's own erasure of a `terminated` overlay marks and deletes; an erasure whose
+    delete fails stands with the key kept; both refused under a death report with every copy held; the off-portal erasure
+    route marks and deletes). Jobs export (1 — a destroyed draft copy and a held one; ⛔ key, ⛔ destroyer id). Mutants red: the
+    sweep's death lock skipped, its re-read skipped, its state re-read skipped, 28 days for 30, a retry failure aborting the
+    run, rows tried this run not excluded; the withdrawal mark removed, the anonymize mark removed, each caller's delete
+    removed, the deletion not recorded; the export list emptied, its status always `held`, a key leaked into it.
 
 ### Completion Notes List
 

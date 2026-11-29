@@ -549,6 +549,11 @@ export const QUEUE_NAMES = {
   /** The daily prune of report-inbox rows settled more than 30 days ago (Story 6.37b, DR7). Job class C. */
   SMS_DELIVERY_PRUNE: 'sms.delivery_report.prune',
   /**
+   * The identity photos' sweep every 15 minutes (Story 3.16, DL7 (i), (a2), (e)): retries every destroyed photo whose object is
+   * not yet deleted, and marks abandoned drafts and never-finished signups after 30 days. Cross-tenant on its OWN pool. Job class C.
+   */
+  IDENTITY_DOCUMENT_SWEEP: 'kyc.identity_document.sweep',
+  /**
    * The daily SILENCE alarm (accepted SMS sends 48 h–7 days old with ⛔ report — a paused webhook) and the login-code
    * delivery count line (Story 6.37b, DR11 / DR12). Job class C.
    */

@@ -372,7 +372,8 @@ describe.skipIf(!hasDatabase)('Story 6.36a — the workplace module (live DB)', 
       // A second erasure (e.g. a retried RTBF) must ⛔ fail on the already-scrubbed rows.
       // ⚠ Story 11b.4 (MA15): `anonymizeMember` now RETURNS the memorial photo keys for its caller to delete after COMMIT —
       // ⛔ memorial here, so the second run resolves to an empty list (it still must ⛔ fail).
-      await expect(run()).resolves.toEqual({ memorialPhotoKeys: [] });
+      // Story 3.16 (DL7 (c); AC 15 — the result grew): and the identity photos it marked `erased` (⛔ here, so empty).
+      await expect(run()).resolves.toEqual({ memorialPhotoKeys: [], identityDocuments: [] });
     });
 
     it('the export lists each posting with its workplace, the not-listed flag and the start date — and every request', async () => {

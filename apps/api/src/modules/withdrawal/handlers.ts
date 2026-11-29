@@ -20,7 +20,7 @@
 // NEVER the free-text `reason_text`. No refund is issued (the ₹110 is forfeited, not returned).
 
 import type { WithdrawalConfirmRequest, WithdrawalStatusResponse } from '@twt/contracts';
-import { claim as claimDomain, ids, member as memberDomain } from '@twt/domain';
+import { claim as claimDomain, ids, kyc, member as memberDomain } from '@twt/domain';
 import type { FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
@@ -129,6 +129,11 @@ export function createWithdrawalHandlers(deps: AppDeps) {
         const memberId = ids.memberId(memberIdStr);
         const pariwarId = ids.pariwarId(pariwarIdStr);
         const fromState = await assertWithdrawable(scopeTx, pariwarId, memberId, withdrawnAt);
+
+        // ⭐ Story 3.16 (DL7 (b), I7) — every HELD identity photo marked `member_withdrew`, IN this transaction (under the death
+        // lock `assertWithdrawable` took). ⛔ The objects are deleted HERE — the sweep does that (AC 13 (c): this module never
+        // reaches the storage port).
+        await kyc.markIdentityDocumentsForMemberExit(scopeTx.tx, pariwarId, memberId, 'member_withdrew');
 
         // Tier-1-encrypt the OPTIONAL free-text reason (only when present).
         const reasonTextCiphertext = body.reasonText

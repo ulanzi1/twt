@@ -35,6 +35,7 @@ import {
   type TestDeps,
 } from '../_setup.js';
 import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
+import { encryptIdentityDocumentKey, identityDocumentObjectKey } from '../../../src/modules/kyc-documents/crypto.js';
 import { fileClaim, findInnocent, forceClaimState, raceFirstIntake, seedLifecycleMember, sendWhileHolding } from '../_death-report-fixture.js';
 
 type Client = ReturnType<typeof makeClient>;
@@ -1131,6 +1132,52 @@ describe.skipIf(!hasDatabase)('Story 10.21 AC-R1/AC-R2 — delivery + correction
     } finally {
       c.release();
     }
+  });
+
+  it('⭐ Story 3.16 (AC 11, DL7 (c)) — the off-portal erasure marks the member’s held identity photos `erased` and deletes each object after COMMIT', async () => {
+    const p = randomUUID();
+    const a = await authenticate('Operator Erasure');
+    await grant(a.userId, p, 'pariwar_admin');
+    await elevate(a.client);
+    const s = await seedTerminatedSubject(a.client, p);
+    const keys: string[] = [];
+    const c = await td.pool.connect();
+    try {
+      const set = await c.query<{ set_id: string }>(
+        `INSERT INTO member_identity_document_sets (pariwar_id, member_id, submitted_at) VALUES ($1, $2, now()) RETURNING set_id`,
+        [p, s.memberId],
+      );
+      for (const kind of ['pan_card', 'aadhaar_masked', 'selfie']) {
+        const documentId = randomUUID();
+        const key = identityDocumentObjectKey(p, s.memberId, documentId);
+        await c.query(
+          `INSERT INTO member_identity_documents (document_id, pariwar_id, member_id, set_id, kind, storage_object_key_ciphertext, byte_size)
+           VALUES ($1, $2, $3, $4, $5, $6, 100)`,
+          [documentId, p, s.memberId, set.rows[0]!.set_id, kind, await encryptIdentityDocumentKey(key, p, deps.encryption)],
+        );
+        await td.identityDocumentStorage.put(key, new Uint8Array([0xff, 0xd8, 0xff]), { contentType: 'image/jpeg' });
+        keys.push(key);
+      }
+    } finally {
+      c.release();
+    }
+    const res = await a.client.inject({
+      method: 'POST',
+      url: `${base(p)}/erasure`,
+      headers: { 'idempotency-key': randomUUID() },
+      payload: { member_id: s.memberId, helpdesk_ticket_id: s.ticketId },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const after = (
+      await td.pool.query<{ destroyed_reason: string | null; object_deleted: boolean; key_kept: boolean }>(
+        `SELECT destroyed_reason, object_deleted_at IS NOT NULL AS object_deleted, storage_object_key_ciphertext IS NOT NULL AS key_kept
+           FROM member_identity_documents WHERE member_id = $1`,
+        [s.memberId],
+      )
+    ).rows;
+    expect(after).toHaveLength(3);
+    expect(after.every((r) => r.destroyed_reason === 'erased' && r.object_deleted && !r.key_kept)).toBe(true);
+    expect(keys.filter((k) => td.identityDocumentStorage.store.has(k))).toEqual([]);
   });
 
   it('⛔ AC3 — an erasure with NO helpdesk_ticket_id is refused (the schema cannot enforce this; the caller must)', async () => {

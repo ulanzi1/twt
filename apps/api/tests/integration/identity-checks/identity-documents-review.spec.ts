@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { AppDeps } from '../../../src/context.js';
 import * as service from '../../../src/modules/auth/admin/admin-auth.service.js';
+import * as memberAuthRepo from '../../../src/modules/auth/member/member-auth.repo.js';
 import { signAccessToken } from '../../../src/modules/auth/member/tokens.js';
 import { encryptIdentityDocumentKey, identityDocumentObjectKey } from '../../../src/modules/kyc-documents/crypto.js';
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
@@ -108,7 +109,7 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the staff review of uploaded photo
    * A member who sent all three photos and submitted them: `lock-in` (awaiting a check) by default; `pending-fee` (not yet
    * joined); `confirmed` (trustee-verified); `terminated` (a moderation overlay). `submitted: false` leaves the set a DRAFT.
    */
-  async function seedE(opts: { state?: 'lock-in' | 'pending-fee'; confirmed?: boolean; terminated?: boolean; submitted?: boolean; posted?: boolean; pariwarId?: string; district?: string } = {}): Promise<Seed> {
+  async function seedE(opts: { state?: 'lock-in' | 'pending-fee' | 'active'; confirmed?: boolean; terminated?: boolean; submitted?: boolean; posted?: boolean; pariwarId?: string; district?: string } = {}): Promise<Seed> {
     const pariwarId = opts.pariwarId ?? randomUUID();
     const district = opts.district ?? `D-${randomUUID().slice(0, 8)}`;
     const memberId = randomUUID();
@@ -121,8 +122,12 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the staff review of uploaded photo
         memberDomain.projectMemberState(s.client, { memberId: mid, pariwarId: pid, eventType: eventType as never, payload: payload as never, actorId: memberId });
       await ev('member.signup_initiated', { from_state: null, to_state: 'pending-kyc', trigger: 'signup', actor: 'member' });
       await ev('member.kyc_manual_fallback', { from_state: 'pending-kyc', to_state: 'pending-fee', trigger: 'kyc_manual', actor: 'member', reason: 'documents_uploaded' });
-      if ((opts.state ?? 'lock-in') === 'lock-in') {
+      if ((opts.state ?? 'lock-in') !== 'pending-fee') {
         await ev('member.vyawastha_shulk_paid', { from_state: 'pending-fee', to_state: 'lock-in', trigger: 'vyawastha_shulk_paid', actor: 'member', utr: `UTR-${randomUUID()}`, amount_inr: 100 });
+      }
+      // Story 3.16 (AC 11, F18) — `active` is unreachable for real members today (row 3-14); the leg SEEDS `lock_in_expired`.
+      if (opts.state === 'active') {
+        await ev('member.lock_in_expired', { from_state: 'lock-in', to_state: 'active', trigger: 'lock_in_expired', actor: 'system', kyc_verified: true });
       }
       await s.client.query(
         `INSERT INTO member_kyc_profiles (member_id, pariwar_id, name_ciphertext, dob_ciphertext, verification_strength, source, trustee_verified)
@@ -468,5 +473,68 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the staff review of uploaded photo
     expect((await post(client, destroyUrl(w), {})).statusCode).toBe(400);
     expect((await post(client, destroyUrl(w), { note: 'x' }, null)).statusCode).toBe(400);
     expect((await docRow(w.docs.aadhaar_masked)).destroyed_at).toBeNull();
+  });
+
+  // ── AC 11 / DL7 (b), (c) — the member leaves: withdrawal marks; both erasures mark AND delete after COMMIT ──
+  async function memberCall(w: Seed, url: string, context: string, payload: Json) {
+    await memberAuthRepo.insertElevation(td.pool, { memberId: w.memberId, actionContext: context, elevatedUntil: new Date(Date.now() + 5 * 60 * 1000) });
+    const tok = signAccessToken(app, { memberId: w.memberId, pariwarId: w.pariwarId, deviceId: 'test-device' }, 15 * 60 * 1000);
+    return app.inject({ method: 'POST', url, payload, headers: { origin: 'http://localhost:3001', authorization: `Bearer ${tok}` } });
+  }
+  const copies = async (w: Seed) =>
+    (
+      await td.pool.query<{ kind: string; destroyed_reason: string | null; object_deleted: boolean; key_kept: boolean }>(
+        `SELECT kind, destroyed_reason, object_deleted_at IS NOT NULL AS object_deleted, storage_object_key_ciphertext IS NOT NULL AS key_kept
+           FROM member_identity_documents WHERE member_id = $1 ORDER BY kind`,
+        [w.memberId],
+      )
+    ).rows;
+  const stored = (w: Seed) => KINDS.filter((k) => td.identityDocumentStorage.store.has(w.keys[k]));
+
+  it('⭐ AC 11 (b) — a withdrawal marks every held copy `member_withdrew` IN its transaction; the OBJECTS are left to the sweep', async () => {
+    const w = await seedE({ state: 'active' });
+    const res = await memberCall(w, '/api/v1/member/withdrawal', 'withdrawal', { reasonCode: 'relocation' });
+    expect(res.statusCode, res.body).toBe(200);
+    const after = await copies(w);
+    expect(after).toHaveLength(3);
+    expect(after.every((c) => c.destroyed_reason === 'member_withdrew' && !c.object_deleted && c.key_kept)).toBe(true);
+    expect(stored(w)).toEqual([...KINDS]); // ⛔ the withdrawal module reaches the storage port (AC 13 (c))
+  });
+
+  it('⭐ AC 11 (c) — the member’s own erasure (a `terminated` overlay — F17) marks every copy `erased`, then deletes each object after COMMIT', async () => {
+    const w = await seedE({ terminated: true });
+    const res = await memberCall(w, '/api/v1/member/rtbf', 'rtbf', {});
+    expect(res.statusCode, res.body).toBe(200);
+    const after = await copies(w);
+    expect(after).toHaveLength(3);
+    expect(after.every((c) => c.destroyed_reason === 'erased' && c.object_deleted && !c.key_kept)).toBe(true);
+    expect(stored(w)).toEqual([]);
+  });
+
+  it('⭐ AC 11 (c) — an erasure whose object delete fails still stands: marked `erased`, the key kept for the sweep', async () => {
+    const w = await seedE({ terminated: true });
+    td.identityDocumentStorage.fail.delete = true;
+    try {
+      const res = await memberCall(w, '/api/v1/member/rtbf', 'rtbf', {});
+      expect(res.statusCode, res.body).toBe(200);
+    } finally {
+      td.identityDocumentStorage.fail.delete = false;
+    }
+    const after = await copies(w);
+    expect(after.every((c) => c.destroyed_reason === 'erased' && !c.object_deleted && c.key_kept)).toBe(true);
+    expect(stored(w)).toEqual([...KINDS]);
+  });
+
+  it('⭐ AC 11 — under a standing death report a withdrawal and an erasure are refused (unchanged) — every copy stays held', async () => {
+    const leaving = await seedE({ state: 'active' });
+    await fileClaim(leaving);
+    expect((await memberCall(leaving, '/api/v1/member/withdrawal', 'withdrawal', { reasonCode: 'relocation' })).statusCode).not.toBe(200);
+    const erasing = await seedE({ terminated: true });
+    await fileClaim(erasing);
+    expect((await memberCall(erasing, '/api/v1/member/rtbf', 'rtbf', {})).statusCode).not.toBe(200);
+    for (const w of [leaving, erasing]) {
+      expect((await copies(w)).every((c) => c.destroyed_reason === null && c.key_kept)).toBe(true);
+      expect(stored(w)).toEqual([...KINDS]);
+    }
   });
 });

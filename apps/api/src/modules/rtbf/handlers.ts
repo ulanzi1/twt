@@ -23,12 +23,13 @@
 // (the member_id) ONLY — NEVER any cleared PII. The response echoes NO cleared PII.
 
 import type { RtbfStatusResponse } from '@twt/contracts';
-import { ids, member as memberDomain } from '@twt/domain';
+import { ids, kyc, member as memberDomain } from '@twt/domain';
 import type { FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
 import { ConflictError, NotFoundError, UnauthorizedError } from '../../http-errors.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
+import { deleteIdentityDocumentsAfterErasure } from '../kyc-documents/erasure.js';
 import { deleteMemorialPhotosAfterErasure } from '../memorial/erasure.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import type { ScopeTx } from '../../types.js';
@@ -142,6 +143,7 @@ export function createRtbfHandlers(deps: AppDeps) {
       let ok = false;
       // Story 11b.4 (MA15) — the memorial photo keys `anonymizeMember` returns, deleted AFTER COMMIT (below).
       let memorialPhotoKeys: readonly string[] = [];
+      let identityDocuments: readonly kyc.DestroyedCopy[] = [];
       try {
         const memberId = ids.memberId(memberIdStr);
         const pariwarId = ids.pariwarId(pariwarIdStr);
@@ -149,7 +151,7 @@ export function createRtbfHandlers(deps: AppDeps) {
 
         // Field-level anonymize every Tier-1 PII column (the inverse of data-export/assemble). Runs
         // under the scope tx; RETAINS mobile_blind_index (AC4) + all non-PII / history rows.
-        ({ memorialPhotoKeys } = await memberDomain.anonymizeMember(scopeTx.tx, enc, { memberId, pariwarId }));
+        ({ memorialPhotoKeys, identityDocuments } = await memberDomain.anonymizeMember(scopeTx.tx, enc, { memberId, pariwarId }));
 
         // The load-bearing transition. The frozen auditShape-only `.strict()` payload cannot carry
         // any cleared PII (R1). The projector appends the event + projects the state in the same tx.
@@ -203,6 +205,8 @@ export function createRtbfHandlers(deps: AppDeps) {
         await closeScopeTx(scopeTx, ok);
         // ⭐ Story 11b.4 (MA15) — only once COMMITTED (a failed COMMIT throws out of `closeScopeTx` above).
         if (ok) await deleteMemorialPhotosAfterErasure(deps, request.log, memorialPhotoKeys);
+        // ⭐ Story 3.16 (DL7 (c)) — the identity photos' objects, only once COMMITTED; best-effort (the sweep retries).
+        if (ok) await deleteIdentityDocumentsAfterErasure(deps, request.log, pariwarIdStr, identityDocuments);
       }
     },
   };

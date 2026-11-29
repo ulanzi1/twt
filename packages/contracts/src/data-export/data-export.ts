@@ -26,6 +26,7 @@ import {
   IdentityCheckNotConfirmedReason,
   IdentityCheckOutcome,
 } from '../members/identity-check.js';
+import { IdentityDocumentDestroyedReason, IdentityDocumentKind } from '../kyc/identity-documents.js';
 
 /** The export lifecycle status (mirrors the `data_exports.status` value set; validated app-layer). */
 export const DataExportStatus = z.enum(['pending', 'ready', 'failed', 'consumed', 'expired']);
@@ -311,6 +312,22 @@ export const ProfileSection = z
           evidenceKind: IdentityCheckEvidenceKind.nullable(),
           documentKind: IdentityCheckDocumentKind.nullable(),
           notConfirmedReason: IdentityCheckNotConfirmedReason.nullable(),
+        })
+        .strict(),
+    ),
+    /**
+     * Story 3.16 (AC 14; RULED `2026-11-29-531` Q5 A) — every identity photo the member uploaded (a draft copy, a submitted one,
+     * a destroyed one): its kind, when it was taken, whether it is still held and — once destroyed — why. TOP-LEVEL (⛔ under
+     * `kyc`, which is null until submit). ⛔ The bytes, ⛔ the object key, ⛔ who destroyed it (a staff id is the staff member's
+     * data). Oldest first. Re-shaped once PQ5 is ruled (roster Row 61 (a)).
+     */
+    identityDocuments: z.array(
+      z
+        .object({
+          kind: IdentityDocumentKind,
+          capturedAt: Iso8601Datetime,
+          status: z.enum(['held', 'destroyed']),
+          destroyedReason: IdentityDocumentDestroyedReason.nullable(),
         })
         .strict(),
     ),

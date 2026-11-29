@@ -457,6 +457,52 @@ describe.skipIf(!hasDatabase)('data-export build + vacuum — live DB (:5433)', 
       await cleanup(memberId);
     }
   });
+  it('⭐ Story 3.16 (AC 14, `-531` Q5 A) — the identity photos: a top-level list of kind, capturedAt, held / destroyed and why; ⛔ a key, ⛔ who destroyed it', async () => {
+    const enc = fakeEncryption();
+    const { memberId, pariwarId, exportId } = await seedPendingExport();
+    const KEY_CIPHERTEXT = 'enc:v1:ZZ-OBJECT-KEY';
+    const destroyer = randomUUID();
+    try {
+      await withPariwarScope(pool, pariwarId, async (_tx, client) => {
+        const set = await client.query<{ set_id: string }>(
+          `INSERT INTO member_identity_document_sets (pariwar_id, member_id) VALUES ($1, $2) RETURNING set_id`,
+          [pariwarId, memberId],
+        );
+        // A DRAFT copy still held, and a destroyed one (a retake replaced it — its object long gone, the key NULLed).
+        await client.query(
+          `INSERT INTO member_identity_documents (pariwar_id, member_id, set_id, kind, storage_object_key_ciphertext, byte_size, captured_at,
+             destroyed_at, destroyed_reason, destroyed_by_actor_id, object_deleted_at)
+           VALUES ($1, $2, $3, 'pan_card', NULL, 100, '2026-11-20T09:00:00Z', '2026-11-20T09:05:00Z', 'replaced_before_submit', $5, '2026-11-20T09:05:01Z'),
+                  ($1, $2, $3, 'pan_card', $4, 100, '2026-11-20T09:05:00Z', NULL, NULL, NULL, NULL)`,
+          [pariwarId, memberId, set.rows[0]!.set_id, KEY_CIPHERTEXT, destroyer],
+        );
+      });
+      expect((await runDataExportBuild({ pool, ...enc }, { requestId: randomUUID(), pariwarId, actorId: memberId, traceId: randomUUID(), payload: { exportId } })).status).toBe('ready');
+      const bytes = await encryption.decryptTier1(encryption.parseEnvelope((await row(exportId)).artifact_ciphertext!), { pariwarId, fieldClass: 'data_export' }, enc.kms, enc.kekRef);
+      const zip = await JSZip.loadAsync(Buffer.from(bytes));
+      const profile = JSON.parse(await zip.file('profile.json')!.async('string')) as { identityDocuments: unknown[]; kyc: unknown };
+      expect(profile.identityDocuments).toEqual([
+        { kind: 'pan_card', capturedAt: '2026-11-20T09:00:00.000Z', status: 'destroyed', destroyedReason: 'replaced_before_submit' },
+        { kind: 'pan_card', capturedAt: '2026-11-20T09:05:00.000Z', status: 'held', destroyedReason: null },
+      ]);
+      const all = JSON.stringify(profile);
+      expect(all).not.toContain(KEY_CIPHERTEXT);
+      expect(all).not.toContain(destroyer);
+      expect(all).not.toMatch(/storageObjectKey|destroyedBy|objectDeleted/);
+    } finally {
+      const c = await pool.connect();
+      try {
+        await c.query('BEGIN');
+        await c.query("SET LOCAL session_replication_role = 'replica'");
+        await c.query('DELETE FROM member_identity_documents WHERE pariwar_id = $1', [pariwarId]);
+        await c.query('DELETE FROM member_identity_document_sets WHERE pariwar_id = $1', [pariwarId]);
+        await c.query('COMMIT');
+      } finally {
+        c.release();
+      }
+      await cleanup(memberId);
+    }
+  });
   // Live-DB suite timeout: these tests run several sequential live-DB round-trips (setup +
   // build/vacuum + row assertions) against a shared :5433 container; under concurrent `turbo`/
   // `ci:local` load they can exceed the 5s vitest default. 20s removes the contention flake without

@@ -89,6 +89,7 @@ import { workplaces } from '../schema/workplaces.js';
 // Story 12.5b (QE8) — the partner-form visit record + the offer's names, imported DIRECTLY (⛔ the `marketplace` barrel).
 import { marketplaceModules } from '../schema/marketplace_modules.js';
 import { marketplacePartnerFormVisits } from '../schema/marketplace_partner_form_visits.js';
+import { memberIdentityDocuments } from '../schema/member_identity_documents.js';
 import { memberIdentityValidations } from '../schema/member_identity_validations.js';
 import { resolvePublicNamePresentationMode } from '../kyc/presentation-policy.js';
 import { ANONYMIZED_SENTINEL } from '../member/anonymize.js';
@@ -494,6 +495,26 @@ export async function assembleMemberExport(
     notConfirmedReason: v.notConfirmedReason ?? null,
   }));
 
+  // ── Story 3.16 (AC 14, `-531` Q5 A) — every identity photo the member uploaded: kind, when, held / destroyed and why. The
+  // columns are PICKED: ⛔ the object key's ciphertext, ⛔ `destroyed_by_actor_id` (staff data), ⛔ the bytes (never in the DB).
+  // ⚠ The matching `ProfileSection.identityDocuments` field is in the SAME change (the jobs strict-parse — TR12).
+  const identityDocumentRows = await client
+    .select({
+      kind: memberIdentityDocuments.kind,
+      capturedAt: memberIdentityDocuments.capturedAt,
+      destroyedAt: memberIdentityDocuments.destroyedAt,
+      destroyedReason: memberIdentityDocuments.destroyedReason,
+    })
+    .from(memberIdentityDocuments)
+    .where(and(eq(memberIdentityDocuments.pariwarId, pariwarId), eq(memberIdentityDocuments.memberId, memberId)))
+    .orderBy(asc(memberIdentityDocuments.capturedAt), asc(memberIdentityDocuments.documentId));
+  const identityDocuments = identityDocumentRows.map((d) => ({
+    kind: d.kind,
+    capturedAt: d.capturedAt.toISOString(),
+    status: d.destroyedAt === null ? ('held' as const) : ('destroyed' as const),
+    destroyedReason: d.destroyedAt === null ? null : (d.destroyedReason ?? null),
+  }));
+
   // ── Story 6.36e (NE10, V25) — the nominee MARKS, each with ONLY the name the member already saw. ⭐ `2026-10-24-399` (extends
   // `-333` call 3(a) and `-334` call 1 to these lists): `getNomineeLinksForExport` has already read an ERASED link as `ended`,
   // marked a name SEEN only where the app showed it (the marked member's once they CONFIRMED; the declarer's only on a `live`
@@ -564,6 +585,7 @@ export async function assembleMemberExport(
     nomineeLinks,
     partnerOfferVisits,
     identityChecks,
+    identityDocuments,
   };
 
   // ── consent_records.json ── full history (grants + revocations); no cap — this is a data-export,

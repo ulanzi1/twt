@@ -87,6 +87,11 @@ import {
 } from './sms-delivery-correlator.js';
 import { DEFAULT_SMS_DELIVERY_PRUNE_CRON, SMS_DELIVERY_PRUNE_TZ, registerSmsDeliveryPruneCron } from './sms-delivery-prune.js';
 import {
+  DEFAULT_IDENTITY_DOCUMENT_SWEEP_CRON,
+  IDENTITY_DOCUMENT_SWEEP_TZ,
+  registerIdentityDocumentSweepCron,
+} from './identity-document-sweep.js';
+import {
   DEFAULT_SMS_DELIVERY_SILENCE_CRON,
   SMS_DELIVERY_SILENCE_TZ,
   registerSmsDeliverySilenceCron,
@@ -169,8 +174,10 @@ import { createDeterministicOcrProvider } from './ocr/index.js';
 import {
   createGcsBankStatementStorage,
   createGcsClaimDocumentStorage,
+  createGcsIdentityDocumentStorage,
   createLocalFsBankStatementStorage,
   createLocalFsClaimDocumentStorage,
+  createLocalFsIdentityDocumentStorage,
 } from '@twt/platform-adapters';
 // Story 8.8 — the audit sink + the PII-safe rendered-message HMAC the live fan-out dispatches through.
 import {
@@ -220,6 +227,7 @@ const TELEGRAM_WEBHOOK_PROCESSOR_CRON =
 // MSG91's SMS delivery reports (Story 6.37b): the correlator every minute, the inbox prune and the silence check daily (IST).
 const SMS_DELIVERY_CORRELATOR_CRON = process.env['SMS_DELIVERY_CORRELATOR_CRON'] ?? DEFAULT_SMS_DELIVERY_CORRELATOR_CRON;
 const SMS_DELIVERY_PRUNE_CRON = process.env['SMS_DELIVERY_PRUNE_CRON'] ?? DEFAULT_SMS_DELIVERY_PRUNE_CRON;
+const IDENTITY_DOCUMENT_SWEEP_CRON = process.env['IDENTITY_DOCUMENT_SWEEP_CRON'] ?? DEFAULT_IDENTITY_DOCUMENT_SWEEP_CRON;
 const SMS_DELIVERY_SILENCE_CRON = process.env['SMS_DELIVERY_SILENCE_CRON'] ?? DEFAULT_SMS_DELIVERY_SILENCE_CRON;
 // Validity-cache GC sweep (Story 4.8, Task 4). Every 15 min by default (IST). Storage hygiene ONLY.
 const VALIDITY_CACHE_GC_CRON = process.env['VALIDITY_CACHE_GC_CRON'] ?? '*/15 * * * *';
@@ -388,6 +396,9 @@ async function main(): Promise<void> {
   // Story 13.1d (AD8 (a)) — the move-request escalation sweep's OWN pool: each row's scope transaction holds one connection while its
   // system audit line (and a compensating twin) commits on another; max 2 is its sequential peak. ⛔ The shared max-2 pool above.
   const { pool: fieldWorkerMoveRequestEscalationPool } = createDb(connectionString, { max: 2, logger: false });
+  // Story 3.16 (DL7, Trap 5) — the identity photos' sweep's OWN pool: one mark transaction at a time (it holds the intake lock), then
+  // the object-deleted record on a second connection; the unlocked selection reads between. ⛔ The shared max-2 pool above.
+  const { pool: identityDocumentSweepPool } = createDb(connectionString, { max: 2, logger: false });
 
   // ── Data-export KMS deps (Story 3.11) — the FIRST apps/jobs crypto wiring ──────
   // Resolve the Argon2id pepper (fake-KMS mode derives the KEK from it; live mode ignores it) via the
@@ -445,6 +456,7 @@ async function main(): Promise<void> {
     await moduleLeadHandoffPool.end().catch((err: unknown) => logError('module-lead-handoff-pool-end', err));
     await fieldWorkerCodeSmsPool.end().catch((err: unknown) => logError('field-worker-code-sms-pool-end', err));
     await fieldWorkerMoveRequestEscalationPool.end().catch((err: unknown) => logError('field-worker-move-request-escalation-pool-end', err));
+    await identityDocumentSweepPool.end().catch((err: unknown) => logError('identity-document-sweep-pool-end', err));
     console.info('[jobs] shutdown complete');
     process.exit(process.exitCode ?? 0);
   }
@@ -597,6 +609,25 @@ async function main(): Promise<void> {
     // (roster Row 26 decides jobs' production role). `onAlarm` is ⛔ wired — logs only until roster Row 32 (h).
     await registerSmsDeliveryCorrelatorCron(boss, { pool }, { cron: SMS_DELIVERY_CORRELATOR_CRON, tz: SMS_DELIVERY_CORRELATOR_TZ });
     await registerSmsDeliveryPruneCron(boss, { pool }, { cron: SMS_DELIVERY_PRUNE_CRON, tz: SMS_DELIVERY_PRUNE_TZ });
+
+    // ── The identity photos' sweep (Story 3.16 — DL7 (i), (a2), (e); `-531` Q2 A) ──
+    // Retries every destroyed photo whose object is not yet deleted and marks abandoned drafts / never-finished signups after 30
+    // days, each mark under the intake lock. Its OWN pool (Trap 5); its own private bucket (`IDENTITY_DOCUMENT_BUCKET`, else the
+    // shared local-disk fake the api writes — dev / CI).
+    {
+      const identityDocumentBucket = process.env['IDENTITY_DOCUMENT_BUCKET'];
+      const identityDocumentStorage = identityDocumentBucket
+        ? createGcsIdentityDocumentStorage({
+            bucketName: identityDocumentBucket,
+            ...(process.env['GOOGLE_CLOUD_PROJECT'] ? { projectId: process.env['GOOGLE_CLOUD_PROJECT'] } : {}),
+          })
+        : createLocalFsIdentityDocumentStorage();
+      await registerIdentityDocumentSweepCron(
+        boss,
+        { pool: identityDocumentSweepPool, storage: identityDocumentStorage, encryption: jobsEncryption },
+        { cron: IDENTITY_DOCUMENT_SWEEP_CRON, tz: IDENTITY_DOCUMENT_SWEEP_TZ },
+      );
+    }
     await registerSmsDeliverySilenceCron(boss, { pool }, { cron: SMS_DELIVERY_SILENCE_CRON, tz: SMS_DELIVERY_SILENCE_TZ });
 
     // ── Death-cert OCR + parity worker (Story 6.5, Task 4) — Class B (request-triggered) ──
@@ -1043,6 +1074,7 @@ async function main(): Promise<void> {
     await moduleLeadHandoffPool.end().catch(() => undefined);
     await fieldWorkerCodeSmsPool.end().catch(() => undefined);
     await fieldWorkerMoveRequestEscalationPool.end().catch(() => undefined);
+    await identityDocumentSweepPool.end().catch(() => undefined);
     throw err;
   }
 

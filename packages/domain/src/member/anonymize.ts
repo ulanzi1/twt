@@ -81,6 +81,7 @@ import {
 import { eraseKnownPeopleLinks } from './known-people.js';
 // Story 6.36e — the nominee marks' erasure arm, imported DIRECTLY (⛔ the `nominee/` barrel — `member/` ↔ `nominee/` init order).
 import { eraseNomineeLinks } from '../nominee/member-links.js';
+import { type DestroyedCopy, markIdentityDocumentsForMemberExit } from '../kyc/identity-documents.js';
 
 /** The KMS material the sentinel-encrypt uses. The caller (the RTBF handler) threads its `{ kms, kekRef }`
  *  here — the SAME `ExportEncryption` shape assemble.ts uses for the inverse decrypt. */
@@ -95,6 +96,11 @@ export interface AnonymizeEncryption {
  */
 export interface AnonymizeMemberResult {
   readonly memorialPhotoKeys: string[];
+  /**
+   * Story 3.16 (DL7 (c)) — the identity photos marked `erased` here; both erasure callers delete their OBJECTS after COMMIT and
+   * record each deletion (`recordIdentityDocumentObjectDeleted`). Tier-1 key ciphertext, as stored.
+   */
+  readonly identityDocuments: readonly DestroyedCopy[];
 }
 
 export interface AnonymizeMemberParams {
@@ -803,5 +809,10 @@ export async function anonymizeMember(
       sql`${dataExports.memberId} = ${memberId} AND ${inArray(dataExports.status, ['pending', 'ready'])}`,
     );
 
-  return { memorialPhotoKeys };
+  // ⭐ Story 3.16 (DL7 (c), I7) — every HELD identity photo marked `erased`. ⚠ This mark RELIES on the two callers' locks and
+  // death-report refusal (`acquireErasureLocks` + `resolveRtbfLegality`): `anonymizeMember` takes a drizzle `Db` and cannot take
+  // them itself, and the erasure fence keeps it callable only from those two callers. The objects are deleted after COMMIT.
+  const identityDocuments = await markIdentityDocumentsForMemberExit(client, pariwarId, memberId, 'erased');
+
+  return { memorialPhotoKeys, identityDocuments };
 }

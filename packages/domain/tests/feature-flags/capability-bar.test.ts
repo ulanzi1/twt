@@ -209,7 +209,12 @@ describe('the SHIPPED governance_boundary.yaml', () => {
 // ⛔ Its rationale states the enablement authority — the Super Admin only, ENFORCED IN CODE by the
 // registry's `flipAuthority` (`-525` P4, `-526` item 1) — and that a global version is a violation.
 // Prior hash: d178ea959ae39a85acd0d5f4804bcd227e23ed3554af3c54da4d758a54c17cb1 (6 allow entries).
-const EXPECTED_BAR_HASH = '923636c67fba7602fd54ebb65f665271c9970a50a2dc3318e5c03d0f95c07a14';
+// ⚖ RE-PINNED within Story 3.17 (2026-11-29, code review R53) — RATIONALE TEXT ONLY: the entry said
+// P4's readings R1–R3 were "NOT ratified", but `2026-11-28-527` Part B ("Part B is fine") ratified
+// them after the entry was written; the clause now names `-527` and the `adr:` line carries it. ⛔ No
+// rule, count, root or behaviour changed.
+// Prior hash: 923636c67fba7602fd54ebb65f665271c9970a50a2dc3318e5c03d0f95c07a14.
+const EXPECTED_BAR_HASH = '4237543de6caaf14b40c2ce61006597744d719b097835efad02343a1cfa9a477';
 
 describe('governance_boundary.yaml golden hash', () => {
   it('matches the frozen hash — a bar change requires deliberate attestation', () => {

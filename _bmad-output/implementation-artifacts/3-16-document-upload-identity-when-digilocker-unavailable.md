@@ -1044,7 +1044,7 @@ it. It blocks ⛔ build and ⛔ merge.
         drafts of the member words (DL12) BEFORE asking O6. Record the answers verbatim in the Debug Log. Then amend every site that
         states a proposed answer (DLs, ACs, Policy meaning, the Panel note) to the answers — grep each O's OLD wording across the whole
         file (footgun #71 (a)).
-  - [ ] 0.3 Write decision `-532` (AUTHOR-COMMIT) from BigDev's answers: DL1–DL13 as answered; EVERY new value by name with its
+  - [x] 0.3 Write decision `-532` (AUTHOR-COMMIT) from BigDev's answers: DL1–DL13 as answered; EVERY new value by name with its
         authority (DL2 — `-502` item 2 / `-503` item 3 for the strength and the evidence kind; the §0 split for the reasons' values,
         the consent type and the destruction reasons; `-210` cl.2 for none, and `-532` says why — every value reaches a member); the epic's
         *"(enum mint delegated, `-210` cl.2)"* for the strength corrected BY NAME (it fails `-210`'s condition (b)); `-482` item 1

@@ -264,7 +264,7 @@ Members renew the ₹110 Vyawastha Shulk annually after year 1. **First-time sig
 
 #### FR-2: DigiLocker KYC with manual fallback
 
-When DigiLocker is available, signup pulls Aadhaar-linked photo, name, DoB. When unavailable (provider down, member chooses to defer), the member uploads a photo of their PAN card, a masked Aadhaar (last four digits only — the Trust never stores a full Aadhaar number) and a selfie; staff check them, and the member becomes `pending-valid` until that check (Story 3.13). [2026-11-21 — sprint change proposal `2026-11-21-registration`; author-commit `2026-11-21-482`.]
+When DigiLocker is available, signup pulls Aadhaar-linked photo, name, DoB. When unavailable (provider down, member chooses to defer), the member uploads a photo of their PAN card, a masked Aadhaar (last four digits only — the Trust never stores a full Aadhaar number) and a selfie; staff check them, and the member becomes `pending-valid` until that check (Story 3.13). [2026-11-21 — sprint change proposal `2026-11-21-registration`; author-commit `2026-11-21-482`.] [2026-11-29 — the typed-in route is NOT replaced: it stays, open to everyone, as the alternative to sending photos (author-commit `2026-11-29-532` item 6, narrowing `-482` item 1); the uploads' retention, the re-send and an Aadhaar photo after a death are ruled in `2026-11-29-531`.]
 
 **Consequences (testable):**
 - DigiLocker integration uses an abstraction that lets `pending-valid` state flip to `verified` post-hoc without data migration.

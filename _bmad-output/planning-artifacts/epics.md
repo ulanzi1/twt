@@ -2234,6 +2234,31 @@ only the UIDAI masked download is accepted, and staff can reject and destroy an 
 identity gets its own `verification_strength` value (enum mint delegated, `-210` cl.2). The AI-10-1 Policy-meaning note is owed (it
 changes how an identity counts as verified — and so who passes Story 6.39's identity half).
 
+> ⚠ **2026-11-29 — dated line (the block above is left as written):** retention and deletion are RULED — [`-502`](../../.decision-log.md#decision-2026-11-25-502)
+> item 3 and [`-531`](../../.decision-log.md#decision-2026-11-29-531) (Trustee-ratified: Q1 (a)–(c), Q2–Q5); how it is built is author-commit
+> [`-532`](../../.decision-log.md#decision-2026-11-29-532). Two phrases above are corrected BY NAME there: *"Replaces the typed-in route"* — the
+> typed-in route STAYS, open to everyone (`-532` item 6); *"(enum mint delegated, `-210` cl.2)"* — the new strength fails `-210`'s
+> condition (b) and rests on `-502` item 2 / `-503` item 3 (`-532` item 2). The re-send for an unclear photo is Story 3.16a.
+
+---
+
+### Story 3.16a: A Person Whose ID Photos Were Too Unclear to Check Can Send Them Again `[SURFACE]`
+
+> ⚠ **Added 2026-11-29** — row `3-16a-resend-unclear-identity-photos` (`backlog`) minted by author-commit
+> [`-532`](../../.decision-log.md#decision-2026-11-29-532) item 12, to build [`-531`](../../.decision-log.md#decision-2026-11-29-531) Q1 (b) B
+> (Trustee-ratified, DR + KB): *"The person may send the photos again (our suggestion), once or more; a meeting stays open as well."* —
+> cost as put, accepted: *"New work to build; an impostor whose forged card was too blurry gets another try … The "how" line changes and
+> comes back to you."* A stub — `bmad-create-story` writes it. Builds on Story 3.16 (its store, capture, gate and staff review). A go-live
+> leg of roster Row 61.
+
+As a member whose identity photos staff could not read, I want to send them again from my phone, so that I can finish the identity check
+without a meeting.
+
+**Acceptance Criteria (in brief):** after staff record "could not confirm" with the reason "the photos could not be read", the member
+can take and send new photos through Story 3.16's capture and gate (a new submitted set; the earlier set kept or deleted as Story 3.16's
+retention says); staff review them again; a meeting stays open; the new "how" line for that reason, in English and Hindi, is approved by
+the Panel BEFORE it is used. ⛔ Re-send after any other reason. The AI-10-1 Policy-meaning note is owed.
+
 ---
 
 ### Story 3.17: The Joining and Renewal Fee Can Be Made Optional — a Switch That Stays Off Until the Panel Rules `[PRIMITIVE]`

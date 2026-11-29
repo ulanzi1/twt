@@ -1,3 +1,8 @@
+# last_updated: 2026-11-29r (STORY 3.16 — Task 0.3 DONE: author-commit `2026-11-29-532` committed ALONE `049af520` (DL1–DL13 as
+#   answered; O2 plain bytes + audited signed links; the typed-in route stays, open to all — narrows `-482` item 1 by name; staff reach
+#   any held copy — amends `-504` item 1 for the copies; every new value on its own authority, ⛔ `-210` cl.2). Records: NEW row
+#   `3-16a-resend-unclear-identity-photos` (backlog) + its epics stub; dated annotations on epics 3.16, PRD FR-2, Story 3.13 F12 and the
+#   3-16 row comment. Row 3-16 stays ready-for-dev. No code. Not pushed.)
 # last_updated: 2026-11-29q (STORY 3.16 — THE PANEL RULED on the uploaded-photos note: Decision `2026-11-29-531` (Trustee-ratified, DR +
 #   KB) committed ALONE `1f44e3f4` — Q1 (a) the two reason lines approved; Q1 (b) B an unclear photo may be sent again (BigDev: a NEW row
 #   `3-16a`, added with `-532`); Q1 (c) A told nothing; Q2 A 30 days; Q3 A kept on termination; Q4 A staff may open and delete an Aadhaar
@@ -21710,6 +21715,7 @@ development_status:
   # ⭐ 2026-11-25l — AC 8 RE-LISTEN: one long sentence per run, in Hindi (both runs) - the review's decision resolved; PR opened.
   # ⭐ 2026-11-25m — LANDED (PR #352, `9df1818e..b6511991`, 19 commits): CI 41/41 on the PR (45624798511) and on main (45630080845). Row -> done.
   3-15d-remaining-standing-lines-spoken-again-and-a-language-switch-speaks-one-line: done
+  # ⚠ 2026-11-29 (`-532` item 6): the typed-in route is NOT replaced — it stays, open to everyone; read "replaces" below as superseded.
   # 3-16 — replaces the typed-in route: PAN + masked Aadhaar (last 4) + a selfie, in-app capture, a KYC-document store, storage
   # consent, retention. Opens with a masking SPIKE. Go-live waits on the Panel's ruling of the 3-13 follow-up note. Policy meaning owed.
   # 2026-11-25 (`2026-11-25-502`, Trustee-ratified): the follow-up RULED — Q1 E (upload PAN + masked Aadhaar + selfie; a meeting as fallback) and Q4 B (copies kept while a member; deleted on leaving or erasure; ⛔ erased once a death is reported). The go-live wait above is answered.
@@ -21727,6 +21733,11 @@ development_status:
   # 2026-11-29 (ledger `2026-11-29q`): RULED `-531` (PQ1–PQ5); the re-send for an unclear photo → NEW row `3-16a` (to add with
   # `-532`); the author-commit is `-532`. ⛔ code.
   3-16-document-upload-identity-when-digilocker-unavailable: ready-for-dev
+  # 3-16a — the re-send for an unclear identity photo (`2026-11-29-531` Q1 (b) B, Trustee-ratified, DR + KB: *"The person may send the
+  # photos again … once or more; a meeting stays open as well"*). Minted by author-commit `2026-11-29-532` (BigDev: "New row 3-16a"):
+  # a second submitted set per member, uploads by a member already joined, a fresh staff review; the new "how" line for "could not be
+  # read" to the Panel before use. After row 3-16 lands. Go-live: a leg of roster Row 61 (i). AI-10-1 Policy meaning owed.
+  3-16a-resend-unclear-identity-photos: backlog
   # 3-17 — a per-Pariwar switch, default "fee required" (today's ruled state). ON: payment skippable; submission enters lock-in (15
   # days); renewal never graces; the door admits a submitted non-payer; 6.39's fee half becomes a submission-date check. Turned ON
   # only after the Panel rules (it would replace -424 Q1 (b), -430 Q1, -473 Q1). AI-10-1 Policy meaning mandatory.

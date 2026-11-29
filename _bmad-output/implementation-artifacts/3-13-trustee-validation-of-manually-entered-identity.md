@@ -214,6 +214,9 @@ by row `3-14`, and belongs in ITS Policy-meaning note — this story only makes 
   ⭐ (v1.5) Still true at `74839891` — row `3-16` (which REPLACES `POST /api/v1/member/kyc/manual`, `-482` decision 1) is `backlog`. Once
   it lands, ⛔ NEW `self_declared` row is written: the `self_declared` half of the queue becomes a FIXED, shrinking set, and 3.16's new
   strength joins it only when the reshape classifies it (N1a). That is why the build starts now (BigDev, 2026-11-25).
+  ⚠ **2026-11-29 (dated line; the text above is left as written):** row `3-16` does NOT replace the typed-in route — it stays, open to
+  everyone (author-commit `2026-11-29-532` item 6). `self_declared` rows keep being written, so the queue's typed-in half is ⛔ a fixed
+  set; 3.16's `documents_uploaded` joins it as staff-checkable (N1a).
 
 - **F13 — The roles `-502` Q3 names (v1.9, traced at `74839891`).** `packages/domain/src/rbac/roles.ts`: `verifier` — ceiling
   `district` (fits a district-dimension gate against the member's posting district, as `district_admin`); `helpline_operator` — ceiling

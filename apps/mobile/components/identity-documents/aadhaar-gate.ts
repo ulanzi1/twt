@@ -81,49 +81,57 @@ export type AadhaarGateResult<Img> =
 
 /** Letters OCR confuses with digits. Used ONLY to find more runs to blank or refuse on — never to pass a still. */
 const CONFUSABLE = new Set(['O', 'o', 'D', 'Q', 'I', 'l', '|', 'i', '!', 'Z', 'z', 'S', 's', 'B', 'b', 'G', 'g', 'q'])
-const SEPARATOR = /[\s\-–.]/
-const MASK_CHAR = '[xX×*]'
-const MASKED = new RegExp(`${MASK_CHAR}{4}[\\s\\-\\u2013.]*${MASK_CHAR}{4}[\\s\\-\\u2013.]*([0-9]{4})(?![0-9])`)
+const EN_DASH = String.fromCharCode(0x2013)
+const TIMES = String.fromCharCode(0x00d7)
+const isSeparator = (c: string) => c === ' ' || c === '\t' || c === '-' || c === EN_DASH || c === '.'
+const MASKED = new RegExp(`[xX${TIMES}*]{4}[\\s\\-${EN_DASH}.]*[xX${TIMES}*]{4}[\\s\\-${EN_DASH}.]*([0-9]{4})(?![0-9])`)
 
 const isDigit = (c: string) => c >= '0' && c <= '9'
+const isDigitLike = (c: string) => isDigit(c) || CONFUSABLE.has(c)
 
-/** The element's characters with separators dropped, or null when it is not digit-like (all digits or confusables, and at
- *  least half of them real digits). Leading / trailing punctuation such as "No.:" is NOT stripped — such an element is not
- *  digit-like and ends a run. */
-function digitLike(text: string): string | null {
-  let core = ''
-  for (const c of text) if (!SEPARATOR.test(c)) core += c
-  if (core.length === 0) return null
-  let real = 0
-  for (const c of core) {
-    if (isDigit(c)) real += 1
-    else if (!CONFUSABLE.has(c)) return null
-  }
-  return real * 2 >= core.length ? core : null
+/** Where one digit-like character of a run sits: which element, and its index in that element's text. */
+interface Pos {
+  readonly element: number
+  readonly index: number
 }
 
 interface Run {
-  readonly elements: readonly OcrElement[]
-  readonly cores: readonly string[]
+  /** The run's digit-like characters, separators dropped (confusables kept as read). */
+  readonly chars: string
+  readonly positions: readonly Pos[]
   readonly length: number
 }
 
+/**
+ * The runs of digit-like characters in a line, read CHARACTER BY CHARACTER across its words: a run may start or end inside
+ * a word ("VID:0161 6203 …" — the label glued to the first group must not cut a 16-digit VID into a 12-digit "number").
+ * Separators (space, dash, dot) may sit between digits; any other character ends the run. A run counts only when at least
+ * half of it is real digits (so a word such as "DOB" is not a number).
+ */
 function runsOf(line: OcrLine): Run[] {
-  const runs: Run[] = []
-  let els: OcrElement[] = []
-  let cores: string[] = []
-  const flush = () => {
-    if (els.length > 0) runs.push({ elements: els, cores, length: cores.reduce((n, c) => n + c.length, 0) })
-    els = []
-    cores = []
-  }
-  for (const e of line.elements) {
-    const core = digitLike(e.text)
-    if (core === null) flush()
-    else {
-      els.push(e)
-      cores.push(core)
+  const stream: { c: string; pos: Pos | null }[] = []
+  line.elements.forEach((e, element) => {
+    if (element > 0) stream.push({ c: ' ', pos: null })
+    let index = 0
+    for (const c of e.text) {
+      stream.push({ c, pos: { element, index } })
+      index += 1
     }
+  })
+  const runs: Run[] = []
+  let chars = ''
+  let positions: Pos[] = []
+  const flush = () => {
+    const real = [...chars].filter(isDigit).length
+    if (chars.length > 0 && real * 2 >= chars.length) runs.push({ chars, positions, length: chars.length })
+    chars = ''
+    positions = []
+  }
+  for (const s of stream) {
+    if (isDigitLike(s.c) && s.pos !== null) {
+      chars += s.c
+      positions.push(s.pos)
+    } else if (!isSeparator(s.c)) flush()
   }
   flush()
   return runs
@@ -168,6 +176,9 @@ interface TextPlan {
   readonly longRuns: number
 }
 
+/** Every element a run touches, in order. */
+const elementsOf = (run: Run) => [...new Set(run.positions.map((p) => p.element))]
+
 /** Which boxes to blank, and what positive evidence exists. `allowFullBlank` is branch (a). */
 function planText(ocr: OcrResult, allowFullBlank: boolean): TextPlan {
   const maskedLast4: string[] = []
@@ -180,47 +191,30 @@ function planText(ocr: OcrResult, allowFullBlank: boolean): TextPlan {
     if (m !== null && m[1] !== undefined) maskedLast4.push(m[1])
     for (const run of runsOf(line)) {
       if (run.length < 8) continue
-      const exact12 = run.length === 12 && run.cores.every(allDigits)
+      const exact12 = run.length === 12 && allDigits(run.chars)
       if (exact12) fullNumbers += 1
       if (exact12 && allowFullBlank) {
-        const last = run.elements[run.elements.length - 1]!
-        const lastCore = run.cores[run.cores.length - 1]!
-        if (lastCore.length === 4) {
-          // The usual "dddd dddd dddd": hide every element but the last.
-          for (const e of run.elements.slice(0, -1)) blanks.push(asBox(e))
-          fullNumberLast4.push(lastCore)
-        } else {
-          // The digits run together inside one element: hide the elements before it, and the part of it before its
-          // last four digits (by character position, with a margin; the second read checks the four are intact).
-          for (const e of run.elements.slice(0, -1)) blanks.push(asBox(e))
-          const keep = 4
-          const before = lastCore.length - keep
-          if (before > 0) {
-            let seen = 0
-            let cut = 0
-            const chars = [...last.text]
-            for (let i = 0; i < chars.length; i += 1) {
-              if (!SEPARATOR.test(chars[i]!)) seen += 1
-              if (seen === before) {
-                cut = i + 1
-                break
-              }
-            }
-            blanks.push(leftPart(last, Math.min(1, (cut + 0.35) / chars.length)))
-          }
-          fullNumberLast4.push(lastCore.slice(-keep))
-        }
+        // Hide digits 1–8, keep 9–12: every element before the one holding the 8th digit goes whole; that element goes
+        // whole too when the 9th digit is in the next one, else only its part up to the 8th digit (by character position,
+        // with a margin — the second read checks the four kept digits are intact).
+        const eighth = run.positions[7]!
+        const ninth = run.positions[8]!
+        for (const i of elementsOf(run)) if (i < eighth.element) blanks.push(asBox(line.elements[i]!))
+        const holder = line.elements[eighth.element]!
+        if (ninth.element !== eighth.element) blanks.push(asBox(holder))
+        else blanks.push(leftPart(holder, Math.min(1, (eighth.index + 1.35) / [...holder.text].length)))
+        fullNumberLast4.push(run.chars.slice(8))
       } else if (!exact12) {
-        // 8–11 or 13+ digit-like characters (a VID, a number half-read, a run with a confusable): hide all of it.
+        // 8–11 or 13+ digit-like characters (a VID, a number half-read, a run with a confusable): hide every word it touches.
         longRuns += 1
-        for (const e of run.elements) blanks.push(asBox(e))
+        for (const i of elementsOf(run)) blanks.push(asBox(line.elements[i]!))
       }
     }
   }
   return { maskedLast4, fullNumberLast4, blanks, fullNumbers, longRuns }
 }
 
-/** The second read: ⛔ digit-like run of 8 or more anywhere, and every kept group of four still there, alone in its run. */
+/** The second read: no digit-like run of 8 or more anywhere, and every kept group of four still there, alone in its run. */
 function verifyBlanked(ocr: OcrResult, keptLast4: readonly string[], maskedLast4: readonly string[]): boolean {
   const lone4 = new Set<string>()
   const masked = new Set<string>()
@@ -229,7 +223,7 @@ function verifyBlanked(ocr: OcrResult, keptLast4: readonly string[], maskedLast4
     if (m !== null && m[1] !== undefined) masked.add(m[1])
     for (const run of runsOf(line)) {
       if (run.length >= 8) return false
-      if (run.length === 4 && run.cores.length === 1 && allDigits(run.cores[0]!)) lone4.add(run.cores[0]!)
+      if (run.length === 4 && allDigits(run.chars)) lone4.add(run.chars)
     }
   }
   for (const k of keptLast4) if (!lone4.has(k) && !masked.has(k)) return false

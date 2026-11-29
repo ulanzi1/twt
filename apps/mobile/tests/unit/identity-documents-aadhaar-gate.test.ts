@@ -137,6 +137,42 @@ describe('runAadhaarGate — branch (a), the app blanks a full number', () => {
   })
 })
 
+describe('runAadhaarGate — runs are read character by character across words (spike run 1, 2026-11-30)', () => {
+  // ML Kit read a PVC card's VID as "VID:0161 | 6203 | 7032 | 4424": the label glued to the first group. Read word by
+  // word, "VID:0161" is not a number, so the last three groups looked like a 12-digit Aadhaar number — the gate then
+  // hid only two groups of the VID and left "0161" and "4424" visible.
+  const gluedVid = line(1000, 'VID:0161', '6203', '7032', '4424')
+
+  it('a VID whose label is glued to its first group is ONE 16-digit run, hidden whole — never a full number', async () => {
+    const t = ports({ first: ocr(NAME, DOB, FULL, gluedVid) })
+    const r = await runAadhaarGate(t.img, t.p, GEOMETRY, 'blank_full_number')
+    expect(r).toMatchObject({ ok: true, stats: { fullNumbersBlanked: 1, longRunsBlanked: 1 } })
+    const rects = t.blank.mock.calls[0]![1].filter((x) => x.y === 990)
+    // all four words of the VID line, the glued label included
+    expect(rects).toHaveLength(4)
+    expect(rects[0]).toMatchObject({ x: 90 })
+  })
+
+  it('branch (b): the glued VID is not mistaken for a visible full number', async () => {
+    const t = ports({ first: ocr(MASKED, gluedVid), second: ocr(MASKED) })
+    expect(await runAadhaarGate(t.img, t.p, GEOMETRY, 'masked_only')).toMatchObject({ ok: true, stats: { longRunsBlanked: 1 } })
+  })
+
+  it('a label glued to a full number ("No:0063 5263 7977") hides that word whole and keeps the last four', async () => {
+    const t = ports({ first: ocr(line(900, 'No:0063', '5263', '7977')) })
+    const r = await runAadhaarGate(t.img, t.p, GEOMETRY, 'blank_full_number')
+    expect(r).toMatchObject({ ok: true, stats: { fullNumbersBlanked: 1 } })
+    const rects = t.blank.mock.calls[0]![1].filter((x) => x.y === 890)
+    expect(rects).toHaveLength(2)
+    expect(rects.every((x) => x.x + x.width < 100 + 7 * 22 + 20 + 4 * 22 + 20)).toBe(true)
+  })
+
+  it('"DOB" (three confusable letters) and a date are never runs of eight', async () => {
+    const t = ports({ first: ocr(MASKED, line(300, 'DOB:', '17/08/1991'), line(340, 'DOB', 'BOSS')), second: ocr(MASKED) })
+    expect(await runAadhaarGate(t.img, t.p, GEOMETRY, 'masked_only')).toMatchObject({ ok: true, stats: { longRunsBlanked: 0 } })
+  })
+})
+
 describe('runAadhaarGate — fail-closed in both branches', () => {
   for (const branch of ['masked_only', 'blank_full_number'] as const) {
     it(`${branch}: no text is refused as unreadable (mutant: the pass made unconditional)`, async () => {

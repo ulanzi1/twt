@@ -3815,6 +3815,23 @@ that pin option A (`ground-inspection.spec.ts`, `correction-closure.spec.ts`) ar
 `-521` "What it does NOT cover"): whether the escalation detail's withholding counts under C; whether a rescheduler's note is "the
 briefing"; whether the warning shows every time.
 
+### Story 6.27f: A Ground-Visit Request Is Answered Only for the Claim Its Address Names — and an Upper-Case Id Is Read as Its Lower-Case Self `[PRIMITIVE]`
+
+> ⚠ **Added 2026-11-29** by author-commit [`2026-11-29-533`](../../.decision-log.md#decision-2026-11-29-533) (commit `504b0755`), building Story
+> 6.27e's deferred review items 6.27e-D1 and 6.27e-D3 (`_bmad-output/implementation-artifacts/deferred-work.md`). ⛔ A Panel question; ⛔ a go-live
+> fence.
+
+As a District, Block or Super Admin working a claim's ground visits, I want every request that names a visit to be answered only when the
+claim in its address is that visit's own, and an id typed in capitals to work like the same id in small letters, so that no screen or script
+can act on one claim's visit through another claim's address, and a valid request never crashes.
+
+**Acceptance Criteria (in brief):** every route under `…/claims/:claimCaseId/ground-inspection/:ground_inspection_id` (eleven at `f6011d6b`)
+answers the SAME 404 `ground_inspection.not_found` as a missing visit when the URL's claim is ⛔ the visit's, before any read, write, upload,
+signed URL or audit line — the five that do ⛔ bind today (reschedule, findings, photo upload, refusal, certificate read) included; a test over
+the live route table proves every such route carries the binding; an upper-case visit or claim id answers what its lower-case form answers
+(⛔ a 500), and every audit line, response body and storage key carries the lower-case id; ⛔ new error code, migration, permission key, contract
+or admin change; 6.27e-D2, D4, D5 and D6 stay deferred.
+
 ### Story 6.28: One Payment per Death — Once a Claim for a Death Is Finally Approved, ⛔ No Other Claim for That Death Can Be, and Every Other Is Closed `[SURFACE]`
 
 > ✅ **Governance done, 2026-10-11.** The row `6-28-one-payment-per-death-second-approval-guard` was created 2026-10-10 by

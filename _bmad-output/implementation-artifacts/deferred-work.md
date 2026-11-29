@@ -10,6 +10,8 @@ Tracks findings deferred from code reviews and other quality gates. Each section
   `apps/api/src/modules/claims/claims.ground-inspection.handlers.ts` is on `main` for five handlers; `reschedule`,
   `recordFindings`, `uploadPhoto` and `refuse` do not call it, so claim B's URL can still address claim A's visit through them
   (the class R1 closed for the new route). **Trigger:** the same shared ground-inspection route cleanup as 6.27e-D1.
+  ⭐ **2026-11-29 — HOMED in row `6-27f-ground-inspection-url-claim-binding-and-uuid-case`** (author-commit `2026-11-29-533`, `504b0755`).
+  At `f6011d6b` a FIFTH unbound route exists that this item does ⛔ name: the certificate read (`GET …/certificate`); 6.27f binds all eleven.
 - **6.27e-D4 — An update replaces the briefing in place; the replaced text and its change time are not kept. LOW–MEDIUM, not
   an AC gap.** A reschedule keeps the superseded row; `updateGroundInspectionBriefing` overwrites the one note column, and
   AC11 fixes the audit line as ids only. What a visitor was shown earlier cannot be reconstructed, and the card has no
@@ -33,6 +35,8 @@ Tracks findings deferred from code reviews and other quality gates. Each section
   with PostgreSQL's lowercase id. Both the schema and lookup accept uppercase, then the comparison throws. Verified through
   the new briefing PUT (500 instead of 200); the same comparison is unchanged on `main`. Normalize the shared comparison
   and test case variants across its callers. **Trigger:** the next shared ground-inspection route/identifier cleanup.
+  ⭐ **2026-11-29 — HOMED in row `6-27f-ground-inspection-url-claim-binding-and-uuid-case`** (author-commit `2026-11-29-533`, `504b0755`).
+  The 500 is ⛔ the briefing PUT's alone: every one of the eleven routes that loads a visit calls `loadAssignment`.
 - **6.27e-D2 — Shared post-commit audit sink versus invariant family 8. MEDIUM, pre-existing architecture.**
   `claims.ground-inspection.handlers.ts:12–17` explicitly commits mutations before emitting to `AuthAuditSink`, whose
   `emit` API has no transaction. A crash in between can lose an audit after a durable write. Story 6.27e follows its

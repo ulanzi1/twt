@@ -22,7 +22,7 @@ baseline_commit: 891f5529eba12380f7c199d993ef6d488e197b57
 
 # Story 6.27e: The Person Sent on a Ground Visit Reads the Instructions Written for Them `[SURFACE]`
 
-Status: in-progress
+Status: review
 
 > **WHAT THIS STORY IS.** It builds Trustee-ratified `2026-11-27-521` option C. The row was placed by author-commit
 > `2026-11-27-523` item 1. Story 6.27b (`done`) built option A, so today both of these stay withheld:
@@ -377,40 +377,40 @@ focused runtime probes. **0 decision-needed, 6 patch, 2 defer, 5 dismissed. No H
 All six patch items are MEDIUM; no Trustee Panel question is needed. Findings are recorded before choosing an action;
 no production code was changed in this review.
 
-- [ ] [Review][Patch] **R1 — Bind the briefing update to the claim in its URL.**
+- [x] [Review][Patch] **R1 — Bind the briefing update to the claim in its URL.**
   [`apps/api/src/modules/claims/claims.ground-inspection.handlers.ts:818`] — AC11 / invariant family 12.
   `resolveAssignment` loads by tenant + visit id; `loadAssignment` does not check the URL claim. The new handler omits the
   existing `requirePathClaim(request, assignment)` guard, so the scheduler of claim A's visit can PUT through an unrelated
   or nonexistent claim B's URL and update A with 200. Live repro: expected 404, received 200. The scheduler and conduct
   checks still hold; this is incorrect resource binding, not proof of an authorization escalation. Add the guard before
   encryption/mutation and a regression asserting 404 and the original note unchanged.
-- [ ] [Review][Patch] **R2 — Refresh an untouched briefing editor when the server note changes.**
+- [x] [Review][Patch] **R2 — Refresh an untouched briefing editor when the server note changes.**
   [`apps/admin/src/modules/ground-inspection/GroundInspectionPage.tsx:1197`] — AC11's current-note prefill.
   `useState(assignment.notes)` seeds only on mount. A refetch after a save in another tab updates the card but leaves the
   untouched editor showing the old instructions; pressing Save restores the obsolete text. Reproduced with the real
   component and QueryClient: card showed `Updated in another tab.`, editor retained `Old briefing.`. Synchronize pristine
   editors with fresh server text without discarding a dirty draft; handle a changed server note under a dirty draft
   explicitly rather than silently replacing either version. Add a refetch regression.
-- [ ] [Review][Patch] **R3 — Preserve multiline briefing text when editing.**
+- [x] [Review][Patch] **R3 — Preserve multiline briefing text when editing.**
   [`apps/admin/src/modules/ground-inspection/GroundInspectionPage.tsx:1203`] — AC11.
   The API accepts multiline notes, but the new single-line input strips line breaks. In a component repro, appending `!`
   to `First line\nSecond line` sent `First lineSecond line!` to the API. Use a textarea retaining the warning's description
   link and add a save-payload regression for line breaks.
-- [ ] [Review][Patch] **R4 — Prove the new mutation's tenant and actor denials.**
+- [x] [Review][Patch] **R4 — Prove the new mutation's tenant and actor denials.**
   [`apps/api/tests/integration/claims/ground-inspection.spec.ts:736`] — invariant family 3, REAL GAP.
   PUT `/briefing` has same-tenant colleague and rotated-district coverage, but no cross-Pariwar visit-id substitution or
   tampered session naming a nonexistent non-human actor through this route. Shared guards appear sound; this is missing
   required runtime proof, not a demonstrated tenant bypass. Add route-level denial legs with an authorized positive
   control and assert that the target note/author/marker remain unchanged. The existing questionnaire spec's R6 session
   tampering pattern is reusable.
-- [ ] [Review][Patch] **R5 — Prove briefing/findings serialization with two live connections.**
+- [x] [Review][Patch] **R5 — Prove briefing/findings serialization with two live connections.**
   [`packages/domain/tests/integration/claim/ground-inspection-concurrency.spec.ts:50`] — invariant family 2, REAL GAP.
   No concurrency spec invokes `updateGroundInspectionBriefing`; the new sequential refusal tests and M32 prove the
   status check, not contention on `FOR UPDATE`. Removing only the lock while retaining the status check would leave
   those legs green. Add a deterministic two-connection briefing-versus-findings race proving that the scheduler cannot
   overwrite a findings note after waiting for its writer, and that note/author/marker remain consistent. The shared
   assignment lock currently provides structural protection; its new writer needs the checklist's live proof.
-- [ ] [Review][Patch] **R6 — Obtain the complete green gate required by AC9.**
+- [x] [Review][Patch] **R6 — Obtain the complete green gate required by AC9.**
   [`_bmad-output/implementation-artifacts/6-27e-visitor-reads-own-instructions.md:532`] — AC9 / Task 7.1.
   The recorded final `pnpm ci:local` passed 40/41 jobs. Isolated reruns support the documented contention-flake explanation,
   but do not satisfy AC9's requirement that the combined command exit 0. After the fixes, run it on a fresh isolated
@@ -617,6 +617,14 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 6.27e, rebase first` (2026-
   - Task 5.3: the grep's other hits (`appeal`, `nominee-declaration`, `ground-inspection-discrepancy`, `ground-inspection-questionnaire`, `one-payment-per-death-routes`; admin `death-certificate-review`, `nominee-*`, `verifier-console*`, `later-approval-warnings`, `withheld-note`, `correction-queue`) concern other notes (the discrepancy notes, the nominee notes, V6 notes), never a visit briefing or a direction text. They passed unchanged in the full runs below.
   - **`pnpm ci:local`** with `DATABASE_URL` on the story's container, recreated fresh first: **40 of 41 jobs green**, including `integration-tests` (domain 9100 passed + 1 skipped, api 3553 + 1 skipped, jobs 2417, public 826, channels 468, validity-service 284, niyamavali-engine 144, events 53, queue 4), schema-diff, db-check, pii-scrape, i18n-parity, friction-budget and microcopy. ✗ `test (unit)`: 3 admin tests timed out at ~6.5–6.9 s under the job's `--concurrency=4` load, all in modules this story does ⛔ touch (`field-worker-find-page`, `later-approval-warnings` R9CasePanel, `questionnaire-versions-page`) — the known oversubscription class ([[project_ci_local_concurrency_oversubscription]]). The same three files passed alone (180/180), and the whole admin suite passed alone, 116 files, 2575/2575. Recorded as a contention flake, ⛔ a story regression; the next `ci:local` should re-run it.
   - The i18n-parity and friction-budget gates are untouched (both green in the run above). The migration was applied on the fresh container by the integration job's `pnpm db:migrate`.
+- (e) Review follow-ups R1–R6 (2026-11-29, `bmad-dev-story 6.27e on worktree`; review records committed first, `4cd2de63`). Each mutant was applied by a script that restored the file and checked it byte-identical (md5) afterwards; each went RED (rc=1) and the restored run was green. Container `twt-6-27e-pg` on :5447 (DB `twt_dev`), ⛔ :5432 / :5433.
+  - **R1** — `updateBriefing` calls `requirePathClaim` before encrypting or writing. New leg *"6.27e review R1 / R4"* in `apps/api/tests/integration/claims/ground-inspection.spec.ts`: claim B's URL, and a claim id that exists nowhere, are each 404 `ground_inspection.not_found`, with the note, its author, the marker and the audit count unchanged. Mutant (the guard removed) ⇒ RED: *"expected 200 to be 404"*. The spec: 33/33.
+  - **R4** — the same leg adds the denials and a positive control. The visit id under ANOTHER Pariwar's URL (the scheduler also granted there) ⇒ 404. The scheduler's own URL ⇒ 200 (the control). A tampered session (the persisted principal swapped for a nonexistent actor — the questionnaire spec's R6 pattern) ⇒ 404, ⛔ a write, ⛔ an audit line. Mutant (the briefing route drops `scope`) ⇒ RED (401 for 404). ⚠ The cross-Pariwar refusal rests on two shared layers (the resolver's tenant filter and the scope tx); no single per-route mutant removes it, so that leg pins a regression and is ⛔ shown RED by a mutant of its own.
+  - **R5** — two legs in `packages/domain/tests/integration/claim/ground-inspection-concurrency.spec.ts`, deterministic: the first writer's tx is held OPEN until `pg_stat_activity` shows the second waiting on a lock. (a) Findings holds the row; the scheduler's update waits, then refuses with `GroundInspectionBriefingNotEditableError`; the row keeps the findings note, the INSPECTOR as author and the marker `false`. (b) The update holds the row; findings waits, then writes; the same final state. Mutant (the update writer reads its row WITHOUT `FOR UPDATE` and keeps the status check — the review's case) ⇒ (a) RED, *"promise resolved … instead of rejecting"*; (b) stays green, as expected (its UPDATE still waits on the row). The spec 11/11, and with the domain GI spec 39/39 three runs in a row.
+  - **R3** — the update box is a `<textarea>` (rows 3). New admin leg: appending `!` to `First line\nSecond line` sends `First line\nSecond line!`. Mutant (back to `<input>`) ⇒ RED.
+  - **R2** — `BriefingUpdate` keeps the server note its draft was last in step with (state adjusted during render, ⛔ an effect). A changed server note replaces an UNTOUCHED draft. Under an EDITED draft it keeps the draft and shows a notice (`gi.briefing.changedElsewhere`) with a "Use the current briefing" button (`gi.briefing.useCurrent`); the card above shows the new text. Two new admin legs, with the refetch driven by `focusManager`: an untouched draft takes `Updated in another tab.` and Save sends it; an edited draft is kept, the notice shows, and the button takes the new text. Mutants: the sync removed ⇒ both RED; the draft always replaced ⇒ the edited-draft leg RED. `ground-inspection-page.test.tsx` 36/36.
+  - **R6 — `pnpm ci:local` exit 0**, after the fixes, on the story's container RECREATED fresh first (`docker rm -f -v twt-6-27e-pg`, `postgres:16` on :5447, `pnpm db:migrate`), `DATABASE_URL` on it: **"ci:local PASSED — 41 job(s) green"**, exit 0. `test (unit)` green this time (admin 2578/2578, mobile 2682, contracts 1884, api 1229 + 2326 skipped); `integration-tests`: domain 9102 passed + 1 skipped, api 3554 + 1 skipped, jobs 2417, channels 468, events 53. i18n-parity, friction-budget, microcopy, schema-diff, db-check and pii-scrape green. This replaces the 40/41 recorded in (d) for AC9.
+  - Gates after the fixes: `pnpm turbo run lint typecheck --filter=@twt/api --filter=@twt/admin --filter=@twt/domain --filter=@twt/contracts` ⇒ "Tasks: 36 successful, 36 total"; `pnpm microcopy:check` ⇒ "✓ microcopy gate passed"; admin GI four-file set + `correction-closure.test.tsx` 156/156; API unit `hidden-reader-notes.test.ts` + the five touched integration specs + `ground-inspection-questionnaire.spec.ts` 145/145. Byte scan (`python3 -I`) over the 268 added lines: raw backslash-u 0, U+2019 0.
 
 ### Completion Notes List
 
@@ -633,6 +641,7 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 6.27e, rebase first` (2026-
   - **Records (AC8):** comments and contract doc-blocks follow C. One records commit adds dated BUILT lines (insertions only) to 6.27b's AC7 / Y2 / "Outstanding" lines, the 6.27b routing note's RULED block, the 26 November agenda's item 8, the 27 November follow-up note's told line 1 (a status line; the SENT text unedited), the epics entry, and the row comment. Each line names the code commit as on the story branch and ⛔ on `main` yet.
 - ⚠ Not built, as the story says: clearing a briefing, updating it from the console, and the relay idea (deferred-work 6.27e-CS-W1). A rescheduler still writes the briefing without the warning (there is no reschedule screen).
 - ⚠ Implementation choice to flag for review: the update box's mutation is held by the card (⛔ the box), so a 403 / 409 sentence stays on screen after the re-read hides the box. This is AC11's "shows a sentence … then re-reads" made to hold when `briefingEditable` turns false.
+- 2026-11-29 (review follow-ups, `bmad-dev-story 6.27e on worktree`) — R1–R5 fixed and checked off, each with a regression leg and a RED mutant (Debug Log (e)). R1: the PUT binds the claim in its URL. R2: the update box follows a changed server briefing and never silently replaces an edited draft. R3: the update box keeps line breaks. R4: denial legs for another Pariwar and a tampered session. R5: a live two-connection race between the briefing update and findings. R6: a full `ci:local` on a fresh container exited 0, 41/41 jobs (Debug Log (e)). Code `d22cf7b9`. D1 / D2 stay deferred (`deferred-work.md`).
 
 ### File List
 
@@ -668,6 +677,14 @@ Code (`006b10e3`):
 - `apps/admin/tests/ground-inspection-questionnaire.test.tsx` (fixture field)
 - `apps/admin/tests/peer-mesh-source-not-on-inspector-wire.test.ts` (fixture field)
 
+Review follow-ups R1–R5 (`d22cf7b9`, 2026-11-29):
+- `apps/api/src/modules/claims/claims.ground-inspection.handlers.ts` (R1)
+- `apps/api/tests/integration/claims/ground-inspection.spec.ts` (R1 / R4)
+- `packages/domain/tests/integration/claim/ground-inspection-concurrency.spec.ts` (R5)
+- `apps/admin/src/modules/ground-inspection/GroundInspectionPage.tsx` (R2 / R3)
+- `apps/admin/src/modules/ground-inspection/i18n-en.ts` (R2)
+- `apps/admin/tests/ground-inspection-page.test.tsx` (R2 / R3)
+
 Governance and records:
 - `.decision-log.md` (`2026-11-29-530`, `d48104b3`)
 - `_bmad-output/implementation-artifacts/6-27e-visitor-reads-own-instructions.md`
@@ -686,3 +703,4 @@ Governance and records:
 | 2026-11-28 | 1.1 | Validated (`bmad-create-story validate 6.27e`; BigDev again typed "6.37e"): three fresh-context read-only verifiers (code claims; rulings / records; edge cases / test teeth) ⇒ 2 H / 10 M / ~20 L, all applied (BigDev: "Apply all"). HIGH: VB1 (A)'s "author == scheduler" also releases a findings / completion / refusal note the scheduler writes LATER as an override holder (no column records when a note was written), which is outside `-521` C and the briefing as told (E3 "written at scheduling") — found by two verifiers independently; BigDev: present all options, no recommendation ⇒ VB1 rewritten (A / B / C, each costed; A and B route that edge to the Panel before code; C a provenance flag, a migration); AC7 missed the Y6 fault-path flips. MEDIUM: B's cost carried by C quoted; AC1's override attribution (`-521`'s, incl. X1 A's reach); creator-branch leg vacuous ⇒ (viii) + M12; AC3 per-surface (detail = directee only) + M13; console twin re-pointed to `approval-warnings-every-approver.spec.ts`; mutant table extended (M12–M20; M4 labelled equivalent-in-real-flows; M5 re-shaped from a crash mutant); ledger letter / decision-id competition with 3.17; BUILT records at completion (AC8, Task 6.2); pre-warning notes stated; quotation glyph register. Then ONE fresh-context re-validate of this patch diff ⇒ 0 H / 5 M / 9 L, all applied: VB1's edge split into halves (findings note — on a still-scheduled row; other rows — superseded / `certificate_check` / inherited, which `-521` names as "other visits' notes") and each option's kept half routed; (C) needs the status conjunct to need no Panel question; (viii) re-shaped (a variant creator cannot be seeded before the echo); Task 5.1, project-structure notes, Debug Log (c) and a Completion Note brought into line; M21 / M22 added; "no column" (not "nothing") records an override — the audit context does. No code; no decision entry. Row stays `ready-for-dev`. |
 | 2026-11-28 | 1.2 | Task 0.1 ANSWERED by BigDev to the create-story session (Debug Log (a)): VB1 (C) with the status conjunct (after a plain-words explanation); NEW VB6 raised by BigDev (*"what if District Admin wants to add sth useful"*) — no action updates a briefing today and findings would erase it — answered (A): the scheduler alone updates the briefing on a `scheduled` visit, behind the warning, never over a findings note; VB2–VB5 (A). The relay idea (other staff send notes to the scheduler) recorded as a `deferred-work.md` candidate (6.27e-CS-W1), not built. Re-written to the answers: the header (one migration, one endpoint, one read field), AC1 (no Panel question), AC2 (the marker rule), AC4, AC5 (c), AC7 (legs (ii-b), (iii), (v-b), the marker writers, the update endpoint), AC8, NEW AC10 (the marker) and AC11 (the update), Tasks 0.1 (done) / 0.2 / 0.3 / 1a / 1 / 3 / 4b / 5.1, Traps 8–9, mutants M1–M30. Then one fresh-context re-check of the v1.2 diff ⇒ 1 H / 5 M / 12 L, all applied: HIGH — VB6's "no Panel question" now states its §0 reason (a MATCH: the ratified words name the writer and the warning; E3's "written at scheduling" described the code then and is not ratified text) for BigDev to confirm at Task 0.2; MEDIUM — VB6 A's staff-side signal to a hidden scheduler named as a cost and pinned by a leg; M21 recorded as equivalent under VB1 C; the inherited-row leg's precondition (the reader hidden on the refile); mutants M31–M38 and the audit leg; Task 1.4's mutant cite. LOW — stale VB1-option wording, "every box", the header's columns, the migration journal entry, the `not_allowed` refusal, (ix)'s briefed row, AC4's fixture note, AC4's Task tag, the Trap numbering, the deferred-work section's origin, and where "with the status conjunct" came from. No code; no decision entry. Row stays `ready-for-dev`. |
 | 2026-11-29 | 1.3 | `bmad-dev-story 6.27e, rebase first`: rebased onto `310e5881`; decision `2026-11-29-530` ALONE (`d48104b3`); built (`006b10e3`) — migration `0221` marker, `visitNoteWithheld` at both visit-note surfaces, the directee rule on every direction surface (the detail: directee only), `PUT …/briefing` + `briefingEditable`, the ratified warning under three boxes, the note on the card; legs that pinned A now pin C; mutants M1–M38 run (M21 equivalent); `ci:local` 40/41 green (the unit job's 3 admin timeouts in untouched modules pass alone, 2575/2575); dated BUILT records. Status ready-for-dev → in-progress → review. |
+| 2026-11-29 | 1.4 | Addressed code review findings - 6 items resolved (Date: 2026-11-29). Review records committed first (`4cd2de63`); then the code `d22cf7b9`. R1: `PUT …/briefing` calls `requirePathClaim`. R2: the update box follows a changed server briefing, and keeps an edited draft with a notice. R3: the update box is a textarea. R4: denial legs for another Pariwar and a tampered session. R5: a live two-connection briefing-vs-findings race. Each fix has a regression leg with a RED mutant; the cross-Pariwar leg is a regression pin. R6: `ci:local` on a fresh container 41/41, exit 0. D1 / D2 stay deferred. Status in-progress → review. |

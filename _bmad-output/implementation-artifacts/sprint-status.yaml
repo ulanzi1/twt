@@ -1,3 +1,4 @@
+# last_updated: 2026-11-29w (STORY 6.27f — CREATED (`bmad-create-story 6.27f on worktree`), story file `6-27f-ground-inspection-url-claim-binding-and-uuid-case.md` on `story/6-27f-…` (origin/main `f6011d6b` + `504b0755` / `a97acbd4`). Scope: 6.27e-D3 on all eleven routes that load a visit — the certificate read added (D3 named four of five unbound); 6.27e-D1 on all eleven (every one calls `loadAssignment`); build decisions UB1–UB5 recommended (the loader binds; a hermetic route-table test; the row's ids after the load; the programming-error guard kept; the same 404). AI-10-1: ⛔ member-gating predicate. ⛔ Panel question. Row backlog → ready-for-dev. ⛔ Code. Not pushed.)
 # last_updated: 2026-11-29v (GOVERNANCE — author-commit `2026-11-29-533` (BigDev, in `bmad-create-story 6.27f on worktree`: no 6.27f existed; chose "New 6.27f from D1/D3"), committed ALONE (`504b0755`) on `story/6-27f-ground-inspection-url-claim-binding-and-uuid-case` (worktree of the same name, from origin/main `f6011d6b`; letters `29m`–`29u` are `story/3-16-…`'s). Records (this commit): NEW row `6-27f-ground-inspection-url-claim-binding-and-uuid-case` (backlog) after `6-27e`; `epics.md` Story 6.27f (brief); `deferred-work.md` 6.27e-D1 and D3 homed in the row. ⛔ Code; ⛔ other row moves.)
 # last_updated: 2026-11-30e (STORY 3.16 — CODE REVIEW ROUND 2 COMPLETE (`bmad-code-review 3.16 on worktree`, the round-1 delta; BigDev: D3 A, D4 A, "apply every patch"); row stays done.
 #   9 layer runs (≈ 127 raw findings) -> 2 decisions, 25 patches (R28-R52), 4 new defers (W13-W16), 34 dismissed; the round's own patches read by three more fresh layers
@@ -22273,7 +22274,9 @@ development_status:
   # route that names a visit (eleven) binds it to the claim in its URL, the certificate read included (D3 omitted it) — and 6.27e-D1 —
   # an upper-case visit or claim id is read in its lower-case form (today a 500 on all eleven). 6.27e-D2 / D4 / D5 / D6 stay deferred.
   # ⛔ Panel question, ⛔ go-live fence; whenever there is a gap.
-  6-27f-ground-inspection-url-claim-binding-and-uuid-case: backlog
+  # 2026-11-29w STORY FILE WRITTEN (`bmad-create-story 6.27f on worktree`): eleven visit-addressed routes; the binding moves into the
+  # visit loader (UB1), a route-table test proves all eleven carry it (UB2), the row's ids everywhere after the load (UB3). backlog → ready-for-dev.
+  6-27f-ground-inspection-url-claim-binding-and-uuid-case: ready-for-dev
   # ⭐ 2026-10-08 ADDED by `2026-10-08-294` §3 (6.24a code review round 2): ⛔ nothing per-death stops a second approval (`-292` FOUND it);
   # 6.24a's RF6 closure is the only control and three paths pass it (`-294` §2 (a)–(c)). ⭐ BEFORE any code: the Panel question — which
   # family is paid when two claims for one death both qualify, and what the other is owed — then the guard. ⛔ No story file yet.

@@ -26,6 +26,7 @@ import { setPariwarScope } from '../../../src/db.js';
 import { claimId as toClaimId, memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import type { ClaimId, MemberId } from '../../../src/ids/index.js';
 import {
+  GroundInspectionBriefingNotEditableError,
   GroundInspectionCertificateChangedError,
   GroundInspectionClaimNotInVerificationError,
   GroundInspectionNotActiveError,
@@ -34,9 +35,11 @@ import {
   addGroundInspectionPhoto,
   completeGroundInspection,
   projectClaimState,
+  recordGroundInspectionFindings,
   recordGroundInspectionRefusal,
   rescheduleGroundInspection,
   scheduleGroundInspection,
+  updateGroundInspectionBriefing,
 } from '../../../src/claim/index.js';
 import { currentUploadIdOf, seedDeathCertificate } from '../_helpers.js';
 
@@ -548,6 +551,97 @@ describe.skipIf(!hasDatabase)('ground inspection — two-connection concurrency 
         onOwnTx((c) => scheduleGroundInspection(c, scheduleInput(cid, `second:${randomUUID()}`))),
       ]);
       expect(outcomes.map((o) => o.status)).toEqual(['fulfilled', 'fulfilled']);
+    },
+    TIMEOUT,
+  );
+
+  // ── ⭐ Story 6.27e code review (2026-11-29) R5 — the briefing update vs a findings write, on two live connections ──
+  //
+  // Invariant family 2 for the NEW writer (`updateGroundInspectionBriefing`, `-530` VB6 (A); Trap 9): its scheduler and
+  // not-editable checks are read UNDER `lockActiveAssignment`'s `FOR UPDATE`, so a scheduler's save that WAITED for the
+  // inspector's findings writer re-reads the findings note and refuses (409 `briefing_not_editable`) — ⛔ it overwrites it.
+  // Deterministic, ⛔ timing-dependent: the first writer's transaction is held OPEN (its row lock held) until the second
+  // is PROVABLY blocked (`pg_stat_activity` reports it waiting on a lock); only then does the first commit. Without the
+  // lock the second would check a stale row, pass, and its UPDATE would overwrite the findings note once the first
+  // committed — the red this leg exists to show.
+
+  /** Run `fn` on its own connection inside a scope tx that stays OPEN (its locks held) until `commit()`. */
+  async function holdOpen<T>(fn: (c: pg.PoolClient) => Promise<T>) {
+    const client = await pool.connect();
+    await client.query('BEGIN');
+    await client.query('SET LOCAL ROLE twt_app');
+    await setPariwarScope(client, PARIWAR_A);
+    const result = await fn(client);
+    return {
+      result,
+      async commit() {
+        try {
+          await client.query('COMMIT');
+        } finally {
+          client.release();
+        }
+      },
+    };
+  }
+
+  /** Wait until some backend is blocked on a lock while touching `claim_ground_inspections`. */
+  async function waitUntilAssignmentBlocked(): Promise<void> {
+    for (let i = 0; i < 250; i += 1) {
+      const r = await pool.query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query ILIKE '%claim_ground_inspections%'`,
+      );
+      if (Number(r.rows[0]!.n) > 0) return;
+      await new Promise((res) => setTimeout(res, 20));
+    }
+    throw new Error('the second writer never blocked on the assignment row lock');
+  }
+
+  const noteState = async (gid: string) =>
+    (
+      await pool.query<{ notes: string | null; author: string | null; briefing: boolean }>(
+        'SELECT notes_ciphertext AS notes, notes_author_actor_id AS author, notes_is_briefing AS briefing FROM claim_ground_inspections WHERE ground_inspection_id = $1',
+        [gid],
+      )
+    ).rows[0]!;
+
+  const briefedAssignment = async (cid: ClaimId, prefix: string) =>
+    (await onOwnTx((c) => scheduleGroundInspection(c, scheduleInput(cid, `${prefix}:${randomUUID()}`, { notesCiphertext: 'enc:v1:brief' }))))
+      .groundInspection.groundInspectionId;
+
+  const findings = (c: pg.PoolClient, gid: string) =>
+    recordGroundInspectionFindings(c, { pariwarId: PARIWAR_A, groundInspectionId: gid as never, actingActorId: INSPECTOR, notesCiphertext: 'enc:v1:findings' });
+  const briefing = (c: pg.PoolClient, gid: string) =>
+    updateGroundInspectionBriefing(c, { pariwarId: PARIWAR_A, groundInspectionId: gid as never, actingActorId: ADMIN, notesCiphertext: 'enc:v1:new-brief' });
+
+  it(
+    '⭐ 6.27e review R5 — findings HOLDS the row, the scheduler\'s briefing update WAITS, then refuses `briefing_not_editable`; the findings note, its author and the marker stand',
+    async () => {
+      const cid = await seedClaimInVerification();
+      const gid = await briefedAssignment(cid, 'findings-then-briefing');
+      expect(await noteState(gid)).toEqual({ notes: 'enc:v1:brief', author: ADMIN, briefing: true });
+      const holder = await holdOpen((c) => findings(c, gid));
+      const update = onOwnTx((c) => briefing(c, gid));
+      update.catch(() => undefined); // observed below; ⛔ an unhandled rejection while the holder commits
+      await waitUntilAssignmentBlocked();
+      await holder.commit();
+      await expect(update).rejects.toBeInstanceOf(GroundInspectionBriefingNotEditableError);
+      expect(await noteState(gid)).toEqual({ notes: 'enc:v1:findings', author: INSPECTOR, briefing: false });
+    },
+    TIMEOUT,
+  );
+
+  it(
+    '⭐ 6.27e review R5 — the scheduler\'s briefing update HOLDS the row, findings WAITS, then writes: the findings note wins with its author and the marker `false` (⛔ a findings note marked as a briefing)',
+    async () => {
+      const cid = await seedClaimInVerification();
+      const gid = await briefedAssignment(cid, 'briefing-then-findings');
+      const holder = await holdOpen((c) => briefing(c, gid));
+      const write = onOwnTx((c) => findings(c, gid));
+      write.catch(() => undefined);
+      await waitUntilAssignmentBlocked();
+      await holder.commit();
+      await expect(write).resolves.toMatchObject({ notesCiphertext: 'enc:v1:findings', notesIsBriefing: false });
+      expect(await noteState(gid)).toEqual({ notes: 'enc:v1:findings', author: INSPECTOR, briefing: false });
     },
     TIMEOUT,
   );

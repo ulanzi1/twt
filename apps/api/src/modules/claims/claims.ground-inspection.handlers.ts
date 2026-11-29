@@ -816,6 +816,10 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
       const { ground_inspection_id } = request.params as { ground_inspection_id: string };
       const body = request.body as BriefingBody;
       const assignment = loadAssignment(request, ctx, ground_inspection_id);
+      // ⭐ Review R1 (2026-11-29) — bind the visit to the claim in the URL BEFORE encrypting or writing: the preHandler
+      // loads by (pariwar, id) only, so claim B's URL could otherwise update claim A's visit. A mismatch is the SAME 404
+      // as a missing visit.
+      requirePathClaim(request, assignment);
       const notesCiphertext = await encryptGroundInspectionField(body.notes, ctx.pariwarId, deps.encryption);
 
       const scopeTx = await openScopeTx(deps, ctx.pariwarId);

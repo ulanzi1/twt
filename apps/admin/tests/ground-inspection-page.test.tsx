@@ -6,9 +6,10 @@
 // The api client module is mocked (mirrors helpline-claim-page.test.tsx); the real hooks + Query
 // cache are exercised via `renderWithClient`.
 
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as api from '../src/api/client.js';
 import { GroundInspectionPage } from '../src/modules/ground-inspection/GroundInspectionPage.js';
@@ -601,8 +602,78 @@ describe('<GroundInspectionPage>', () => {
       await waitFor(() => expect(vi.mocked(api.listGroundInspection).mock.calls.length).toBeGreaterThan(reads));
     });
 
+    // ⭐ Code review (2026-11-29) R3 — the box keeps line breaks (the API accepts them; a single-line input stripped them).
+    it('review R3 — a multiline briefing is edited and saved with its line breaks', async () => {
+      vi.mocked(api.listGroundInspection).mockResolvedValue({
+        assignments: [makeAssignment({ notes: 'First line\nSecond line', briefingEditable: true })],
+      });
+      vi.mocked(api.updateGroundInspectionBriefing).mockResolvedValue({ groundInspectionId: 'gi-1', status: 'scheduled' });
+      const user = userEvent.setup();
+      renderWithClient(<GroundInspectionPage pariwarId={PARIWAR} />);
+      await loadScope();
+      const box = await screen.findByRole('textbox', { name: 'Update briefing' });
+      expect(box).toHaveValue('First line\nSecond line');
+      await user.type(box, '!');
+      await user.click(screen.getByRole('button', { name: 'Save briefing' }));
+      await waitFor(() =>
+        expect(api.updateGroundInspectionBriefing).toHaveBeenCalledWith(PARIWAR, CLAIM, expect.any(String), { notes: 'First line\nSecond line!' }),
+      );
+    });
+
+    // ⭐ Code review (2026-11-29) R2 — a re-read that brings a CHANGED briefing (another tab's save) replaces an untouched
+    // draft; under an edited draft it replaces ⛔ either silently — the box says so and offers the current text.
+    describe('review R2 — the draft follows a changed server briefing', () => {
+      afterEach(() => focusManager.setFocused(undefined));
+      const refetch = () =>
+        act(() => {
+          focusManager.setFocused(false);
+          focusManager.setFocused(true);
+        });
+      const twoReads = () =>
+        vi.mocked(api.listGroundInspection)
+          .mockResolvedValueOnce({ assignments: [makeAssignment({ notes: 'Old briefing.', briefingEditable: true })] })
+          .mockResolvedValue({ assignments: [makeAssignment({ notes: 'Updated in another tab.', briefingEditable: true })] });
+
+      it('an UNTOUCHED draft takes the new text; Save then sends it (⛔ the obsolete one)', async () => {
+        twoReads();
+        vi.mocked(api.updateGroundInspectionBriefing).mockResolvedValue({ groundInspectionId: 'gi-1', status: 'scheduled' });
+        const user = userEvent.setup();
+        renderWithClient(<GroundInspectionPage pariwarId={PARIWAR} />);
+        await loadScope();
+        const box = await screen.findByRole('textbox', { name: 'Update briefing' });
+        expect(box).toHaveValue('Old briefing.');
+        await refetch();
+        await waitFor(() => expect(screen.getByTestId('gi-card-notes')).toHaveTextContent('Updated in another tab.'));
+        expect(screen.getByRole('textbox', { name: 'Update briefing' })).toHaveValue('Updated in another tab.');
+        expect(screen.queryByTestId('gi-briefing-changed')).not.toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: 'Save briefing' }));
+        await waitFor(() =>
+          expect(api.updateGroundInspectionBriefing).toHaveBeenCalledWith(PARIWAR, CLAIM, expect.any(String), { notes: 'Updated in another tab.' }),
+        );
+      });
+
+      it('an EDITED draft is kept, the box says the briefing changed, and "Use the current briefing" takes the new text', async () => {
+        twoReads();
+        const user = userEvent.setup();
+        renderWithClient(<GroundInspectionPage pariwarId={PARIWAR} />);
+        await loadScope();
+        const box = await screen.findByRole('textbox', { name: 'Update briefing' });
+        await user.clear(box);
+        await user.type(box, 'My draft.');
+        await refetch();
+        await waitFor(() => expect(screen.getByTestId('gi-card-notes')).toHaveTextContent('Updated in another tab.'));
+        expect(screen.getByRole('textbox', { name: 'Update briefing' })).toHaveValue('My draft.');
+        expect(screen.getByTestId('gi-briefing-changed')).toHaveTextContent(
+          'This briefing was changed since you started editing. The current briefing is shown above. Saving will replace it with your text.',
+        );
+        await user.click(screen.getByRole('button', { name: 'Use the current briefing' }));
+        expect(screen.getByRole('textbox', { name: 'Update briefing' })).toHaveValue('Updated in another tab.');
+        expect(screen.queryByTestId('gi-briefing-changed')).not.toBeInTheDocument();
+      });
+    });
+
     it.each([
-      [409, 'ground_inspection.briefing_not_editable', 'Someone has written over the briefing on this visit, so it can no longer be updated here.'],
+      [409, 'ground_inspection.briefing_not_editable','Someone has written over the briefing on this visit, so it can no longer be updated here.'],
       [403, 'ground_inspection.briefing_not_scheduler', 'Only the person who scheduled this visit can update its briefing.'],
       [409, 'ground_inspection.not_active', 'This visit is no longer scheduled, so its briefing cannot be updated.'],
       [409, 'ground_inspection.not_allowed', 'This claim is no longer open for ground-inspection changes, so the briefing cannot be updated.'],

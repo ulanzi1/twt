@@ -77,6 +77,10 @@ const EN: Record<string, string> = {
   'gi.briefing.save': 'Save briefing',
   'gi.briefing.pending': 'Saving…',
   'gi.briefing.saved': 'Briefing updated.',
+  // ⭐ Code review (2026-11-29) R2 — the briefing changed on the server under an edited draft.
+  'gi.briefing.changedElsewhere':
+    'This briefing was changed since you started editing. The current briefing is shown above. Saving will replace it with your text.',
+  'gi.briefing.useCurrent': 'Use the current briefing',
   'gi.briefing.error.briefing_not_scheduler': 'Only the person who scheduled this visit can update its briefing.',
   'gi.briefing.error.briefing_not_editable': 'Someone has written over the briefing on this visit, so it can no longer be updated here.',
   'gi.briefing.error.not_active': 'This visit is no longer scheduled, so its briefing cannot be updated.',

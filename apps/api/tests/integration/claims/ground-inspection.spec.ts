@@ -844,6 +844,62 @@ describe.skipIf(!hasDatabase)('Ground-inspection admin surface — E2E (:5433)',
     expect([after.briefingEditable, after.notes, after.notesWithheld]).toEqual([false, null, 'own_visit']);
   });
 
+  // ⭐ Story 6.27e code review (2026-11-29) R1 — PUT …/briefing BINDS the visit to the claim in its URL (invariant family
+  // 12); R4 — the route's tenant and actor denials (family 3): a visit id under ANOTHER Pariwar's URL, and a tampered
+  // session naming a nonexistent non-human actor. Each refusal leaves the note, its author and the marker unchanged; the
+  // scheduler's own URL is the positive control.
+  it('6.27e review R1 / R4 — PUT …/briefing: another claim\'s URL, a nonexistent claim, another Pariwar and a tampered session are each 404; ⛔ the note, author or marker moves', async () => {
+    const pariwarId = randomUUID();
+    const inspector = await authenticate();
+    await grant(inspector.userId, pariwarId, 'district_admin', 'district', DISTRICT);
+    const scheduler = await authenticate();
+    await grant(scheduler.userId, pariwarId, 'district_admin', 'district', DISTRICT);
+    const claimA = await seedClaim(pariwarId, { toVerification: true });
+    const claimB = await seedClaim(pariwarId, { toVerification: true });
+    const res = await schedule(scheduler.client, pariwarId, claimA, { inspectorActorId: inspector.userId, notes: 'Brief on A.' });
+    expect(res.statusCode, res.body).toBe(201);
+    const gid = res.json<{ groundInspectionId: string }>().groundInspectionId;
+    // claim B also has a visit, so its URL is a live claim with ground inspections (⛔ an empty one).
+    expect((await schedule(scheduler.client, pariwarId, claimB, { inspectorActorId: inspector.userId, notes: 'Brief on B.' })).statusCode).toBe(201);
+    const put = (who: { client: Client }, p: string, c: string, notes: string) =>
+      who.client.inject({ method: 'PUT', url: `${base(p, c)}/${gid}/briefing`, payload: { notes } });
+    const unchanged = { b: true, a: scheduler.userId.toLowerCase() };
+    const stateOf = async () => ({ marker: await markerOf(gid), note: noteOf(await readRows(inspector, pariwarId, claimA), gid) });
+    const audited = () => td.auditSink.ofType('admin_ground_inspection.briefing_updated').filter((e) => e.context?.['ground_inspection_id'] === gid).length;
+
+    // R1 — claim B's URL, then a claim id that exists nowhere: the SAME 404 as a missing visit.
+    for (const c of [claimB, randomUUID()]) {
+      const r = await put(scheduler, pariwarId, c, 'Through the wrong claim.');
+      expect(r.statusCode, r.body).toBe(404);
+      expect(errCode(r).code).toBe('ground_inspection.not_found');
+    }
+    // R4 — the same scheduler, granted in ANOTHER Pariwar, names this visit id under it ⇒ 404 (⛔ the row is reachable).
+    const pariwarB = randomUUID();
+    await grant(scheduler.userId, pariwarB, 'district_admin', 'district', DISTRICT);
+    const cross = await put(scheduler, pariwarB, claimA, 'Through another Pariwar.');
+    expect(cross.statusCode, cross.body).toBe(404);
+    expect(await stateOf()).toEqual({ marker: unchanged, note: ['Brief on A.', null] });
+    expect(audited()).toBe(0);
+
+    // The positive control: the scheduler's own URL updates.
+    const ok = await put(scheduler, pariwarId, claimA, 'Brief on A, updated.');
+    expect(ok.statusCode, ok.body).toBe(200);
+    expect(await stateOf()).toEqual({ marker: unchanged, note: ['Brief on A, updated.', null] });
+    expect(audited()).toBe(1);
+
+    // R4 — the house runtime adversary (6.27d CR5; the questionnaire spec's R6): the cookie stays valid, its persisted
+    // principal is a nonexistent actor with ⛔ human account or grants ⇒ 404, ⛔ a write, ⛔ an audit line.
+    await td.pool.query(`UPDATE admin_sessions SET sess = jsonb_set(sess, '{userId}', to_jsonb($1::text)) WHERE user_id = $2`, [randomUUID(), scheduler.userId]);
+    try {
+      const tampered = await put(scheduler, pariwarId, claimA, 'From a forged principal.');
+      expect(tampered.statusCode, tampered.body).toBe(404);
+    } finally {
+      await td.pool.query(`UPDATE admin_sessions SET sess = jsonb_set(sess, '{userId}', to_jsonb($1::text)) WHERE user_id = $2`, [scheduler.userId, scheduler.userId]);
+    }
+    expect(await stateOf()).toEqual({ marker: unchanged, note: ['Brief on A, updated.', null] });
+    expect(audited()).toBe(1);
+  });
+
   it('mandatory-photo completion: complete with zero photos → 409 ground_inspection.photo_required', async () => {
     const pariwarId = randomUUID();
     const { client, userId } = await authenticate();

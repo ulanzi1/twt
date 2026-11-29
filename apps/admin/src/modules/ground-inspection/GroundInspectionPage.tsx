@@ -1191,20 +1191,53 @@ type BriefingMutation = UseMutationResult<Awaited<ReturnType<typeof api.updateGr
  * ⭐ Story 6.27e (AC11; author-commit `2026-11-29-530` VB6 (A), building `2026-11-27-521` C) — the visit's SCHEDULER updates
  * its briefing (shown only when the server says `briefingEditable`). Pre-filled with the current note (readable to them —
  * they wrote it), the ratified warning under it (AC5 (c)). The outcome's words are the card's (they outlive the box).
+ *
+ * ⭐ Code review (2026-11-29) R3 — a TEXTAREA: the API keeps line breaks, and a single-line input dropped them on save.
+ * ⭐ R2 — the draft follows the SERVER's note: a re-read that brings a changed briefing (saved in another tab, say)
+ * replaces an UNTOUCHED draft; under a draft the scheduler has edited it replaces ⛔ either version silently — the box says
+ * the briefing changed (the new text is on the card above) and offers to take it; Save keeps the draft's text.
  */
 function BriefingUpdate(props: { assignment: api.GroundInspectionAssignmentT; mutation: BriefingMutation }): ReactElement {
   const { mutation } = props;
-  const [text, setText] = useState(props.assignment.notes ?? '');
+  const server = props.assignment.notes ?? '';
+  const [text, setText] = useState(server);
+  // The server note the draft was last in step with (React's "adjust state when a prop changes", ⛔ an effect).
+  const [base, setBase] = useState(server);
+  const [changedElsewhere, setChangedElsewhere] = useState(false);
+  if (server !== base) {
+    setBase(server);
+    if (text === base || text === server) {
+      setText(server);
+      setChangedElsewhere(false);
+    } else {
+      setChangedElsewhere(true);
+    }
+  }
   const warningId = useId();
   return (
     <div className="flex flex-col gap-1" data-testid="gi-briefing-update">
-      <label className="text-sm">
+      <label className="flex flex-col text-sm">
         {t('gi.briefing.label')}
-        <input className="ml-2 rounded border px-2 py-1" value={text} aria-describedby={warningId} onChange={(e) => setText(e.target.value)} />
+        <textarea className="rounded border px-2 py-1" rows={3} value={text} aria-describedby={warningId} onChange={(e) => setText(e.target.value)} />
       </label>
       <p id={warningId} className="text-xs text-amber-800">
         {t('gi.schedule.notesWarning')}
       </p>
+      {changedElsewhere && text !== server && (
+        <div className="flex flex-col gap-1" data-testid="gi-briefing-changed">
+          <p className="text-xs text-amber-800">{t('gi.briefing.changedElsewhere')}</p>
+          <button
+            className="self-start rounded border px-2 py-1 text-xs"
+            type="button"
+            onClick={() => {
+              setText(server);
+              setChangedElsewhere(false);
+            }}
+          >
+            {t('gi.briefing.useCurrent')}
+          </button>
+        </div>
+      )}
       <button
         className="self-start rounded bg-blue-600 px-2 py-1 text-sm text-white disabled:opacity-50"
         type="button"

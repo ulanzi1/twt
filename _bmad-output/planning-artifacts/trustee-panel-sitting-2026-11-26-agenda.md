@@ -102,6 +102,7 @@ is live for members today. Every item can be answered by option letter, the way 
 - ⭐ **2026-11-27 — ANSWERED: C** (Decision `2026-11-27-521`, DR + KB — as suggested; the note's table C, B with the reminder to the
   writer). ⚠ ⛔ Built: the code still withholds both instructions (A) — a build is owed; where it goes is BigDev's. The item above is
   kept as written.
+- ⭐ **2026-11-29 — BUILT by Story 6.27e (code `006b10e3` on branch `story/6-27e-visitor-reads-own-instructions`, in review — ⛔ on `main` yet; decision `2026-11-29-530`), 2026-11-29.** The item above is kept as written.
 
 **9. May a member download staff's private note about their identity check?** *(new)*
 - **Question:** when a member downloads a copy of their data, should it include the short private note staff wrote while checking their

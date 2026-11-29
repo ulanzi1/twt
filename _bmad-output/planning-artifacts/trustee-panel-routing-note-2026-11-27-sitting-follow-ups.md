@@ -170,6 +170,7 @@ of it on 26 November; this one was missed.) The background-jobs account's permis
 
 1. **Your item 8 answer (C) is not built yet.** Today the person sent on a ground visit still cannot read the briefing or a Super
    Admin's direction, and neither box shows the warning. The change will be built; until then the system stays stricter than your answer.
+   ⭐ *Status 2026-11-29 (this note was SENT — its line above is ⛔ edited):* BUILT by Story 6.27e (code `006b10e3` on branch `story/6-27e-visitor-reads-own-instructions`, in review — ⛔ on `main` yet; decision `2026-11-29-530`), 2026-11-29.
 2. **Your item 2 answer needs a new report** (F3) — it will be built once F3 is answered.
 3. **Item 10** (the code-escrow mirror) is still waiting on you, as you said.
 

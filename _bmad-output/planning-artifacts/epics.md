@@ -3776,6 +3776,8 @@ is a notification, ⛔ never an approval step.
 > ⚠ **Added 2026-11-27** by author-commit [`2026-11-27-523`](../../.decision-log.md#decision-2026-11-27-523) item 1, building Trustee-ratified
 > [`2026-11-27-521`](../../.decision-log.md#decision-2026-11-27-521) (the 6.27b note, option C). Story 6.27b (`done`) built option A; this story
 > changes it.
+>
+> ⭐ **2026-11-29 — BUILT by Story 6.27e (code `006b10e3` on branch `story/6-27e-visitor-reads-own-instructions`, in review — ⛔ on `main` yet; decision `2026-11-29-530`), 2026-11-29.** Build decisions VB1–VB6: [`2026-11-29-530`](../../.decision-log.md#decision-2026-11-29-530); the story file `6-27e-visitor-reads-own-instructions.md`. The brief below is kept as written.
 
 As a staff member sent on a ground visit to a claim, I want to read the briefing from the person who scheduled the visit and a Super
 Admin's direction addressed to me, so that I can do what I am asked — while I still cannot see what the neighbours said.

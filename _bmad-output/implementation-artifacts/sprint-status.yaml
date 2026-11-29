@@ -1,3 +1,11 @@
+# last_updated: 2026-11-29h (STORY 6.27e — BUILT, `bmad-dev-story 6.27e, rebase first`, ready-for-dev -> in-progress -> review, on
+#   `story/6-27e-visitor-reads-own-instructions` (rebased onto origin/main `310e5881`; `29g` is this story's dev-start line). Decision
+#   `2026-11-29-530` ALONE (`d48104b3`); code `006b10e3`: migration `0221` `notes_is_briefing` (⛔ backfill), `visitNoteWithheld` at the
+#   ground-inspection detail AND the console (inspector + marker + `scheduled`; own_visit and check_failed), a direction's text to its
+#   directee on the inbox / echoes / detail (directee only there), `PUT …/briefing` + `briefingEditable` (VB6 A), the ratified warning
+#   (U+0027) always under the schedule, update and direction boxes, the note on the visit card. Mutants M1–M38 run (M21 equivalent).
+#   ci:local on a fresh :5447 container: 40/41 green incl. integration-tests; the unit job's 3 admin timeouts are in untouched modules and
+#   pass alone (admin 2575/2575). Dated BUILT lines on 6.27b, both routing notes, the 26 Nov agenda item 8 and epics. ⛔ Pushed.)
 # last_updated: 2026-11-29g (STORY 6.27e — DEV STARTED (`bmad-dev-story 6.27e, rebase first`), row ready-for-dev -> in-progress, on
 #   `story/6-27e-visitor-reads-own-instructions`, rebased onto origin/main `310e5881` (3 commits; every file's changed lines identical to the
 #   backup `backup/6-27e-pre-rebase-2026-11-29`; letters `28b` / `28d` / `28p` kept). Task 0.2: decision `2026-11-29-530` (author-commit; BigDev
@@ -22123,7 +22131,10 @@ development_status:
   # VB2–VB5 (A); no Panel question. Relay idea → deferred-work 6.27e-CS-W1.
   # 2026-11-29g DEV STARTED (`bmad-dev-story 6.27e, rebase first`): branch rebased onto origin/main `310e5881`; decision `2026-11-29-530`
   # (author-commit, VB1 (C) + status conjunct, VB2–VB6 (A); no Panel question; VB6's staff-side signal accepted) committed ALONE (`d48104b3`).
-  6-27e-visitor-reads-own-instructions: in-progress
+  # 2026-11-29h BUILT by Story 6.27e (code `006b10e3` on branch `story/6-27e-…`, in review — ⛔ on `main` yet; decision `2026-11-29-530`):
+  # migration `0221` marker; the briefing to its own still-scheduled visitor (detail + console); a direction's text to its directee;
+  # `PUT …/briefing` (scheduler only); the ratified warning under three boxes. in-progress → review.
+  6-27e-visitor-reads-own-instructions: review
   # ⭐ 2026-10-08 ADDED by `2026-10-08-294` §3 (6.24a code review round 2): ⛔ nothing per-death stops a second approval (`-292` FOUND it);
   # 6.24a's RF6 closure is the only control and three paths pass it (`-294` §2 (a)–(c)). ⭐ BEFORE any code: the Panel question — which
   # family is paid when two claims for one death both qualify, and what the other is owed — then the guard. ⛔ No story file yet.

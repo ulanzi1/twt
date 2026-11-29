@@ -27,6 +27,7 @@ the neighbours' answers yourselves (`-310` CF2). Saying *yes* would widen that r
 > - This widens your 10 October ruling (`-310` CF2) for these two instructions only; `-521` records it as a supersession in part. The
 >   neighbours' answers themselves, and every other staff note, stay hidden from the visitor until their own record is complete.
 > - ⚠ **⛔ Built yet:** the code still keeps option A. Where the change is built is BigDev's (`-521` Consequence 1).
+> - ⭐ **2026-11-29 — BUILT by Story 6.27e (code `006b10e3` on branch `story/6-27e-visitor-reads-own-instructions`, in review — ⛔ on `main` yet; decision `2026-11-29-530`), 2026-11-29** (placed by `2026-11-27-523` item 1). The line above is kept as written.
 > - This note carried ⛔ told lines; its other sections stay ours — ⛔ objection recorded, and ⛔ that is NOT a ratification.
 >
 > The ⏳ block below is kept as first written; everything below is kept **unedited** as the question **as it was put**

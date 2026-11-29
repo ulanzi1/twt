@@ -43,6 +43,9 @@ side meanwhile:
 - PQ5 — what the member's data download says about their copies (O5's former question). `-504` §0 and `-508` §0 both treat what a
   member can download about themselves as the Panel's (`-508` Q3); built meanwhile: the list only, ⛔ image.
 Seven build choices are BigDev's (O1–O4, O6–O8, Task 0.2).
+⭐ **2026-11-29 — PQ1–PQ5 RULED: Decision `2026-11-29-531`** (Trustee-ratified, DR + KB): Q1 (a) approved, Q1 (b) B, Q1 (c) A, Q2 A,
+Q3 A, Q4 A, Q5 A. BigDev, after the ruling: the Q1 (b) re-send is a NEW row `3-16a` (*"New row 3-16a (Recommended)"*, added with
+`-532`), and Q4's "open" is the Aadhaar photo only (*"Aadhaar photo only (Recommended)"*). The PQ texts above are kept as put.
 
 GLYPH REGISTER: in Notes, `⛔` negates the word it precedes; `⭐` emphasis; `⚠` a hazard. ⭐ The Acceptance Criteria and Tasks use PLAIN
 words ("not", "never", "stop") — no glyph there carries a negation ([[feedback_story_validate_footguns]] #67 (a)).
@@ -50,7 +53,7 @@ words ("not", "never", "stop") — no glyph there carries a negation ([[feedback
 decision id, the item's phrase or the row key.
 
 NUMBERS: ⛔ claimed by this file. Read at the pin across EVERY ref and worktree: migration journal top `0221` (so `0222` is next IF
-still free); decision log newest `-530` (so `-531`); roster highest `Row 60` (so `Row 61`); `PERMISSION_CATALOG_VERSION = 67`,
+still free); decision log newest `-530` at authoring; `-531` was then TAKEN by the Panel's ruling on this story's note (2026-11-29), so the author-commit is `-532`; roster highest `Row 60` (so `Row 61`); `PERMISSION_CATALOG_VERSION = 67`,
 `SEED_PERMISSION_KEYS` length 99 (this story adds ⛔ key — DL9). Task 0.1 re-reads every one across every ref and worktree
 (`git for-each-ref refs/heads refs/remotes` + each `.claude/worktrees/*`) immediately before use, and again before each commit
 ([[feedback_story_validate_footguns]] #70 (f)).
@@ -97,10 +100,10 @@ so that the check is done the same day and the Trust never keeps a full Aadhaar 
 | `2026-11-25-502` item 4 (Q2 C) | Trustee-ratified | The member staff could not confirm is told, with the reason staff recorded — built by row `3-13a` over a CLOSED reason list. B's cost line (*"New words for members, in Hindi and English, which you would approve"*) was DISCHARGED by `-508` (its Supersedes), ⛔ superseded. A NEW reason's words are the Panel's through `-508` Consequence 1 and `3.13a-G3` (PQ1). |
 | `2026-11-25-502` Policy meaning | Trustee-ratified entry | The member sentence this story builds the second half of: *"… or by sending photos of your PAN card, your masked Aadhaar and a selfie. Once staff confirm you, your family's claim will not wait for an identity check after you die. If staff cannot confirm you, the app tells you, and tells you why."* |
 | Follow-up note §0 and ruling block | the note (ruled) | Ours, split out and ⛔ asked: *"how the copies are stored and protected, the camera screens, and the technical check that an Aadhaar copy shows only its last four digits"*. Its "Still uncertain": if the app cannot reliably hide the first eight digits, *"only UIDAI's own "masked Aadhaar" download would be accepted"*. What the Panel was TOLD of B (the option ruled for Q4): *"The member's documents are there if staff, the fraud process or the after-death check need them."* — two of those three readers are ⛔ built by this story (DL11 (c)); the Panel is told so (Task 0.5). |
-| `2026-11-26-504` | author-commit | Its headline: *"THE TYPED-IN IDENTITY IS SHOWN ONLY WHILE A CHECK IS AWAITED …"* (item 1 — `getDetail` reads the identity only when `awaited`). DL8a shows the uploaded COPIES (a PAN photo shows the name and date of birth) outside that window ⇒ `-531` amends item 1 BY NAME for the copies, the typed name and date staying hidden as today (Task 0.3). Items 2 and 4 amend `-503` item 1 by name: the detail read's awaited disclosure audit, and the generic 409 for a death-claimed member — the shapes F11 describes and DL9 copies. Its §0 treats what a member can download about themselves as the Panel's (PQ5). |
-| `2026-11-25-503` item 3 | author-commit | 3-16 builds capture, the store, Q4 B's retention AND the staff review of uploads; that review writes Story 3.13's record with a new evidence kind `uploaded_documents` and classifies this story's new strength in 3.13's N1a map. ⚠ Item 3 says the evidence kind is *"minted by 3-16 — `-210` cl.2"*; it fails `-210`'s condition (b) (it reaches the member's download, F20), so `-531` grounds it on `-502` item 2 / `-503` item 3 itself and corrects that phrase BY NAME (Task 0.3). |
+| `2026-11-26-504` | author-commit | Its headline: *"THE TYPED-IN IDENTITY IS SHOWN ONLY WHILE A CHECK IS AWAITED …"* (item 1 — `getDetail` reads the identity only when `awaited`). DL8a shows the uploaded COPIES (a PAN photo shows the name and date of birth) outside that window ⇒ `-532` amends item 1 BY NAME for the copies, the typed name and date staying hidden as today (Task 0.3). Items 2 and 4 amend `-503` item 1 by name: the detail read's awaited disclosure audit, and the generic 409 for a death-claimed member — the shapes F11 describes and DL9 copies. Its §0 treats what a member can download about themselves as the Panel's (PQ5). |
+| `2026-11-25-503` item 3 | author-commit | 3-16 builds capture, the store, Q4 B's retention AND the staff review of uploads; that review writes Story 3.13's record with a new evidence kind `uploaded_documents` and classifies this story's new strength in 3.13's N1a map. ⚠ Item 3 says the evidence kind is *"minted by 3-16 — `-210` cl.2"*; it fails `-210`'s condition (b) (it reaches the member's download, F20), so `-532` grounds it on `-502` item 2 / `-503` item 3 itself and corrects that phrase BY NAME (Task 0.3). |
 | `2026-11-25-503` item 1 | author-commit | The reveal key `member.reveal_mobile_for_identity_check` (District Admin, Pariwar Admin, verifier, helpline operator) reads the QUEUE and the number; the identity DETAIL and the record are `member.validate_identity` (District Admin, Pariwar Admin) — so verifiers and helpline operators never see the copies (DL9). |
-| `2026-11-21-482` items 1–3 | author-commit | Upload, ⛔ typing, when DigiLocker is unavailable; *"The Trust ⛔ stores a full Aadhaar number"* (s.8A(4)(b): *"collect, use, or store an Aadhaar number … for any purpose"*); every consent the person's own tick; a field worker later captures the same documents in a draft (item 3, *"(⛔ phone gallery)"*; `epics.md` Story 13.9: *"Story 3.16's rules; ⛔ gallery copy"*). ⚠ Item 1's *"The typed-in route is replaced"* (an author-commit) is narrowed BY NAME in `-531` (O1), on `-502` item 1's own words (above). The same "replaced" wording is also in PRD FR-2 (amended 2026-11-21), `epics.md` Story 3.16 (*"Replaces the typed-in route"*), the sprint-status `3-16` comment and 3.13's F12 (*"Once it lands, ⛔ NEW `self_declared` row is written"*) — each gets a dated annotation naming `-531` (Task 0.3). |
+| `2026-11-21-482` items 1–3 | author-commit | Upload, ⛔ typing, when DigiLocker is unavailable; *"The Trust ⛔ stores a full Aadhaar number"* (s.8A(4)(b): *"collect, use, or store an Aadhaar number … for any purpose"*); every consent the person's own tick; a field worker later captures the same documents in a draft (item 3, *"(⛔ phone gallery)"*; `epics.md` Story 13.9: *"Story 3.16's rules; ⛔ gallery copy"*). ⚠ Item 1's *"The typed-in route is replaced"* (an author-commit) is narrowed BY NAME in `-532` (O1), on `-502` item 1's own words (above). The same "replaced" wording is also in PRD FR-2 (amended 2026-11-21), `epics.md` Story 3.16 (*"Replaces the typed-in route"*), the sprint-status `3-16` comment and 3.13's F12 (*"Once it lands, ⛔ NEW `self_declared` row is written"*) — each gets a dated annotation naming `-532` (Task 0.3). |
 | `2026-11-27-516` Q1 C, Q2 A, told line (3) | Trustee-ratified | Row `13-9` reuses this story's capture: *"photos are taken inside the app, ⛔ copy in the worker's phone, an Aadhaar photo shows only its last four digits"* (told, ⛔ ratified); an unsubmitted DRAFT and its photos are deleted after 30 days (Q2 A — drafts only; PQ2 asks whether the same holds for a self-signup). |
 | `2026-10-30-423` Q1 (a) A | Trustee-ratified | Once a member's death is reported their personal data is never erased — enforced by `resolveRtbfLegality` / `lockAndReadDeathReport`; every deletion this story adds re-checks it at execution (DL7). PQ4 is the one place it meets the Aadhaar Act. |
 | `2026-10-31-424` Q1 (a) C | Trustee-ratified | A claim for a member *"never verified since"* is identity-checked first, by staff, at death — a member confirmed under E is no longer "never verified" (`-502` Supersedes). |
@@ -132,20 +135,22 @@ person or on a video call instead. The Trust keeps the photos while you are a me
   `3-14`), so ⛔ member is ever `active`; erasure (`resolveRtbfLegality`) is legal only for a `withdrawn` member or a `terminated`
   overlay. The deletion code is built and tested (DL7 (b), (c)) but ⛔ promised in member words until row `3-14` ships — a go-live leg
   (Row 61 (h)), and a told line in the Panel note.
-- *"not once your death has been reported"* — PQ4 (an unmasked Aadhaar after a death report) is open.
-- *"you can send the photos again"* — ⛔ route re-uploads after a "could not confirm" (DL11; the ruled fallback is a meeting, A). The
-  how-line every reason uses names A, which IS built (3.13).
-- *"the app tells you why"* is TRUE for the four existing reasons (`-508`'s words); for the two NEW reasons (DL10) it is true only
-  once the Panel approves their words (PQ1) — until then the words are drafts behind the go-live leg Row 61 (a). Nothing is in
-  production, so ⛔ member hears a draft.
+- *"not once your death has been reported"* — ruled by `-531` Q4 A: nothing is erased after a death report EXCEPT an Aadhaar photo
+  that shows the whole number, which staff may open and delete; the sentence would mislead without that exception, so it stays out.
+- *"you can send the photos again"* — RULED for an unclear photo (`-531` Q1 (b) B), but built by row `3-16a`, ⛔ here; until it ships
+  the how-line every reason uses names A, which IS built (3.13). The sentence joins the member's words when `3-16a` ships.
+- *"the app tells you why"* is TRUE for the four existing reasons (`-508`'s words); and for the two NEW reasons (DL10) —
+  their words APPROVED by `-531` Q1 (a).
 - *"once your lock-in ends you become fully active"* — row `3-14` (⛔ built) produces `lock_in_expired`; until then a confirmation
   changes only the at-death half (Row 57 (d), unchanged).
-- What happens to the photos of someone who never finishes joining, or of a terminated member — ⛔ ruled (PQ2, PQ3).
+- What happens to the photos of someone who never finishes joining (deleted after 30 days) or of a terminated member (kept) — RULED
+  (`-531` Q2 A, Q3 A), but the approved consent words say only "while you are a member"; adding the 30-day sentence is a wording
+  question for BigDev before go-live.
 - *"staff, the fraud process or the after-death check can see them"* — the Panel was told this of Q4 B; only staff (the two ruled
   checkers) are built here (DL11 (c)).
-- *"the app tells you why"* for an UNREADABLE photo pairs with the meeting how-line — whether a retake is offered instead is PQ1 (b).
+- *"the app tells you why"* for an UNREADABLE photo pairs with the meeting how-line until row `3-16a` ships the re-send (`-531` Q1 (b) B).
 - *"if staff delete a photo that shows your whole Aadhaar number, you are told"* — true only while a check is awaited; outside it
-  the person is told nothing meanwhile (PQ1 (c)).
+  the person is told nothing (`-531` Q1 (c) A — RULED).
 
 This story ALSO adds a predicate that decides which held copies staff may view or destroy (DL8a, O8) — a staff-act scope, ⛔ a
 member benefit: it widens no member's access and narrows none (the copies are the Trust's to protect, not a benefit). It is stated
@@ -185,7 +190,8 @@ adds a method; ⛔ conflict found. (`-502` recorded the same check for the rulin
 - **I7 — Every deletion re-checks the death lock at execution, under the lock** (`acquireErasureLocks` order; the `rtbf-legality.ts`
   header's rule for any deferred or scheduled erasure: *"legality is decided at EXECUTION, inside the executing transaction, after
   `acquireErasureLocks`"*). A standing death report
-  ⇒ the copy is KEPT, whatever triggered the deletion (`-423`), except as PQ4's answer will say (built meanwhile: kept).
+  ⇒ the copy is KEPT, whatever triggered the deletion (`-423`), except the destroy act on an Aadhaar photo showing the whole number (`-531` Q4 A) — the one copy that may be deleted after a
+  death report; ⛔ other mark runs under one.
 - **I8 — 3.13's record keeps ⛔ copy and ⛔ reference** (3.13 N5 as amended by `-503` R1): a review writes `evidence_kind =
   'uploaded_documents'` into `member_identity_validations`; which upload set was reviewed is recorded on THIS story's side.
 - **I9 — One live submission per member, serialised.** Upload, replace, submit, destroy and every mark take ONE lock first: the
@@ -456,7 +462,7 @@ adds a method; ⛔ conflict found. (`-502` recorded the same check for the rulin
   The mobile signup harness's tamagui mock forwards only `role` for alerts plus `aria-label` / `aria-live`; `H2` becomes a plain div
   and `Button` drops `height` / `noTextWrap` ([[feedback_story_validate_footguns]] #71 (d)).
 
-## Build decisions — PROPOSED 2026-11-29 (create-story); answered by BigDev at Task 0.2 and recorded in the author-commit `-531`
+## Build decisions — PROPOSED 2026-11-29 (create-story); answered by BigDev at Task 0.2 and recorded in the author-commit `-532`
 
 <!-- Every DL below is the author's (§0 split) unless it says "PQ". Each carries its recommendation; BigDev answers O1–O4 and O6–O8 at Task 0.2 (O5 → PQ5). "DL4" in this file is THIS story's Aadhaar gate; 3.13's eligibility rule is always written "3.13's DL4" or "3.13's eligibility rule (F9)". -->
 
@@ -473,7 +479,7 @@ directory (`apps/api/src/` holds only `audit`, `middleware`, `modules`, `plugins
 memorial's behaviour byte-for-byte unchanged. It drops EXIF orientation (F16): the app sends an upright still (`skipProcessing:
 false` — F34), and the device pass checks the rotation of all three photos.
 
-**DL2 — The new values, each with its own authority** (Task 0.3 records every one in `-531` by name with that authority; `-210`
+**DL2 — The new values, each with its own authority** (Task 0.3 records every one in `-532` by name with that authority; `-210`
 cl.2 grounds none of them — see the sources table).
 (a) `member_kyc_verification_strength` gains **`documents_uploaded`** — the strength of an identity the person TYPED (name, DOB)
 and backed with uploaded PAN + masked Aadhaar + selfie. `source` stays `manual` (⛔ new source — the person still typed the two fields).
@@ -586,7 +592,8 @@ EVERYONE, through a button on this same screen, ⛔ only to a person without the
 and DPDP s.6(1) asks that consent be free) — ONE unticked box + Continue (⛔ pre-ticked, `-482` item 2). ⚠ The "for how long"
 sentence states ONLY what is ruled and reachable: kept while you are a member (Q4 B). What happens if the person never finishes
 joining (PQ2), is terminated (PQ3) or leaves (unreachable until row `3-14` — Policy meaning) is ⛔ in it; the whole consent text is a
-DRAFT behind Row 61 (a) / (b) and is re-worded after PQ2 / PQ3. The consent is recorded with `consentPayload.copyVersion =
+DRAFT behind Row 61 (a) / (b); Q2 A and Q3 A are now RULED (`-531`), so whether the approved "how long" line gains the 30-day
+sentence is a new wording question for BigDev before go-live (Row 61 (a)). The consent is recorded with `consentPayload.copyVersion =
 IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION` (a new constant beside the words, the memorial `copyVersion` precedent — F21); "an open
 consent of the current version" is one domain read (`hasOpenIdentityDocumentStorageConsent(tx, …, version)`); a new text is a new
 version: every upload re-checks it, and a person holding only an older version is asked again. (2) **PAN** capture → preview → Use / Retake → upload; (3)
@@ -611,7 +618,7 @@ writes ONE awaited audit line FIRST, and only then returns `{ url, expires_at }`
 (`signedReadUrl(key, 300)`, the memorial precedent) — with `Cache-Control: no-store` on the JSON response; the object's own
 metadata says `Cache-Control: private, no-store` so the browser does not keep the image. The epic's *"short-lived signed reads"* is
 met as written. Caps: 10 MiB per image after stripping (the house cap); JPEG only by magic bytes (the camera's output). ⚠ **Costs
-accepted by this answer** (stated in `-531` and the ADR amendment): the bucket holds READABLE ID copies (anyone with read access to
+accepted by this answer** (stated in `-532` and the ADR amendment): the bucket holds READABLE ID copies (anyone with read access to
 the bucket or the project can open them, outside the app's audit); a signed URL is a BEARER link — whoever holds it can open the
 photo for up to 300 s, and that second opening is not audited; a destroy makes an already-issued link 404 once the object is
 deleted, but until a failed delete is retried by the sweep the link still works. ⇒ The bucket's settings carry the control
@@ -638,13 +645,14 @@ inside `anonymizeMember` RELIES on its callers' `acquireErasureLocks` (it takes 
 erasure fence keeps it callable only from those two callers. Reachable today only for a `terminated` overlay (F17) — the leg seeds
 one;
 (d) **the destroy act** (DL8);
-(e) **PQ2 — a signup never finished:** built meanwhile (O7, recommended) — the sweep marks `signup_not_finished` every held copy in
+(e) **A signup never finished — RULED `-531` Q2 A** (= O7) — the sweep marks `signup_not_finished` every held copy in
 the SUBMITTED set of a person still in `pending-fee` (submit moves the person out of `pending-kyc`, AC 6 (c)) whose submit is older
 than 30 days (`-516` Q2 A's figure for
 drafts, applied to a self-signup by OUR reading, PUT to the Panel; an unsubmitted set is (a2)'s). A person who later finishes joining has `documents_uploaded` with no copies — the staff
 detail says so and the A form is the route (DL9 (d)).
-(f) **PQ3 — termination:** built meanwhile — KEPT (⛔ deletion on termination; it can be undone on appeal). (g) **PQ4 — unmasked copy
-after a death report:** built meanwhile — KEPT (the destroy act is refused under a death report, as every 3.13 act is; `-423` stands).
+(f) **Termination — RULED `-531` Q3 A:** KEPT (⛔ deletion on termination; it can be undone on appeal). (g) **Unmasked copy
+after a death report — RULED `-531` Q4 A:** the destroy act IS allowed under a standing death report, for the Aadhaar photo (DL8);
+every other mark is still refused (`-502` item 3 and `-423` stand for everything else).
 **Mechanics:** "destroyed" is a row transition (`destroyed_at`, `destroyed_reason`, `destroyed_by_actor_id`) inside the deciding
 transaction; deleting the OBJECT happens after commit (synchronously in the upload, destroy and erasure requests; by the sweep after
 a withdrawal and for every retry) and ONE domain function `recordIdentityDocumentObjectDeleted` (in `kyc/identity-documents.ts`)
@@ -666,17 +674,19 @@ The ONLY callers of the mark functions (a source fence, AC 13 (b)): the upload h
 **DL8 — The destroy act.** `POST /api/v1/p/:pariwarId/admin/members/:memberId/identity-check/aadhaar-destroy` (key
 `member.validate_identity`, Idempotency-Key, body `{ note }` — the note required, Tier-1 like 3.13's; `3.13-R1-N5` applies most of
 all here — nothing structurally stops staff typing the very number into the note, so the form's lead says not to, DL12 (d)). In ONE
-transaction, in 3.13's order: death lock FIRST (the intake key; refused 409 `death_reported` — PQ4 built meanwhile) → **DL8a's
+transaction, in 3.13's order: death lock FIRST (the intake key; a standing death report does NOT refuse this act — `-531` Q4 A; it only means ⛔ 3.13 record, below)
+→ **DL8a's
 reach rule** (below, ⛔ 3.13's "awaiting a check") → the held Aadhaar copy of the submitted set marked `aadhaar_number_visible` with
 the actor → ONLY IF 3.13's eligibility rule (F9) is `null` for the member now: 3.13's writer records `not_confirmed` /
 `uploaded_documents` / `aadhaar_number_visible` with `route: 'destroy'` (DL2 (h); supersede + insert + marker event, exactly as a
 manual record) — otherwise (a `pending-fee` person, a confirmed member, a terminated member) the copy is destroyed and ⛔ record is
-written (the member is not awaiting a check, so nothing is told to them — PQ1 (c), built meanwhile; the audit line still names
+written (the member is not awaiting a check, so nothing is told to them — `-531` Q1 (c) A; the audit line still names
 the act). The response says
 which (`record_written: boolean`). After COMMIT the object is deleted at once; a failure leaves it to the sweep (DL7 (i)) and the
 response says `object_deleted: false` (the staff line says it will be deleted within minutes — DL12).
 **DL8a — Which copies staff may view and destroy (O8).** Recommended: a held copy of a SUBMITTED set, of a member in ANY lifecycle
-state except `anonymized`, with ⛔ standing death report for the destroy act (PQ4 built meanwhile); a terminated or suspended
+state except `anonymized`, and — under a standing death report — the AADHAAR copy only, for view and destroy (`-531` Q4 A, "open" read narrowly as BigDev
+confirmed); a terminated or suspended
 member's copies are reachable. SCOPE stays the route chain's (`resolveIdentityCheckScope` → `gate` — District Admin for the posting
 district, Pariwar Admin any; a 403), ⛔ the pure function's; by inference a `pending-fee` person has no posting yet (`WIZARD_STEPS`
 runs `kyc` before `workplace`), so only the Pariwar Admin reaches them. ONE pure function `identityDocumentAccessIneligibility(facts)` (beside 3.13's, ⛔ a copy of it) used by the image read, the destroy act and the
@@ -690,14 +700,14 @@ awaited after commit ⇒ on a failed audit write the act still stands (it is a d
 
 **DL9 — The staff review (extends 3.13).** (a) The detail response gains `documents: { document_id, kind, captured_at }[] | null` —
 non-null when DL8a's reach rule admits the member and the SUBMITTED set has a held copy (⛔ only while awaited — 3.13's DL4), whatever
-the strength's confirmation, and `null` under a standing death report (every image would refuse); ⛔ bytes inline; plus
+the strength's confirmation, and, under a standing death report, listing the AADHAAR copy only (`-531` Q4 A); ⛔ bytes inline; plus
 `documents_reviewable: boolean` = 3.13's eligibility rule is `null` AND ⛔ standing death report (3.13's `awaited`) AND the strength
 is `documents_uploaded` AND the submitted set holds every kind (the E form shows only then — ⛔ a form that can only fail). (b) `GET …/identity-check/documents/:documentId` — DL6's read: the same chain
 and key as the detail; DL8a's reach rule; the document must belong to the member's SUBMITTED set and be held (else 404
 `identity_validation.not_found`); the death report is read WITHOUT the lock, as 3.13's detail reads it (F11 — a read never takes it),
-and a standing report refuses with the generic 409 `identity_validation.not_eligible`, the audit line keeping `death_reported`
-(the `-504` item 4 shape the reveal uses — `translateForReveal`) — PQ4 built meanwhile: the copy is KEPT and ⛔ link is issued for
-it; the audit line `admin_identity_check.identity_document_viewed` (actor, member, document id, kind) is awaited and persisted BEFORE
+and under a standing report the AADHAAR copy is served (`-531` Q4 A; the audit context carries `death_reported: true`) while the PAN
+and selfie copies are refused with the generic 409 `identity_validation.not_eligible`, the audit line keeping `death_reported` (the
+`-504` item 4 shape the reveal uses — `translateForReveal`); the audit line `admin_identity_check.identity_document_viewed` (actor, member, document id, kind) is awaited and persisted BEFORE
 the link is returned, 503 on a failed write (the `auditDisclosure` shape); the response is `{ url, expires_at }` (300 s,
 `Cache-Control: no-store`); a key that cannot be decrypted is a 503 on its own route (Trap 11). (c) The admin page asks for each
 image's link with the detail hook's audited-read settings — `refetchOnWindowFocus: false`, `refetchOnReconnect: false`, ⛔ retry,
@@ -720,16 +730,17 @@ would say "Photos" after DL7 (e) deleted them; ⛔ name). ⛔ new permission key
 `story/11b-18-…` will move the catalog when built — re-read at Task 0.1).
 
 **DL10 — The member is told (Q2 C, 3.13a).** The two new reasons join the CLOSED contract enum and the app's two `satisfies` maps;
-reason lines `identity_check.notice.reason.documents_unreadable` and `…aadhaar_number_visible` are DRAFTED in Hindi and English (shown
-to BigDev in Hindi first — [[user_bigdev_reads_hindi_member_copy]]); both use the existing how-line `identity_check.notice.how` (route
+reason lines `identity_check.notice.reason.documents_unreadable` and `…aadhaar_number_visible` are APPROVED in Hindi and English (`-531` Q1
+(a); BigDev read the Hindi first — [[user_bigdev_reads_hindi_member_copy]]); both use the existing how-line `identity_check.notice.how` (route
 A — built) through two new entries in the ONE map `IDENTITY_CHECK_HOW_KEY_BY_REASON`. The card shows only while 3.13's eligibility
 rule is `null` (3.13a DL2) — so a destroy that writes no record (DL8, a member not awaiting a check) tells the member nothing. PQ1 asks the Panel to approve the two lines. **`3.13a-G3`'s "older installed app"**: ⛔ installed app exists (nothing is in
 production), and the app and the API ship together at go-live ⇒ ⛔ compatibility shim; the dated line says so and names the trigger
 (the first production release — any later new reason needs a tolerant parse first).
 
-**DL11 — Out of scope (each with an owner).** (a) **Re-upload after "could not confirm"** — ⛔ built. For a MISMATCH the ruled
-fallback is a meeting (A); for an UNREADABLE photo the ruling is silent, so "a meeting only, ⛔ retake" is built narrow meanwhile and
-ASKED (PQ1 (b)). A `deferred-work.md` item, owner BigDev, trigger PQ1's ruling. (b) **The field worker's capture** — row `13-9`
+**DL11 — Out of scope (each with an owner).** (a) **Re-upload after "could not confirm"** — ⛔ built HERE. For a MISMATCH the ruled
+fallback is a meeting (A); for an UNREADABLE photo `-531` Q1 (b) B RULED that the person may send the photos again (a meeting staying
+open) — built by the NEW row `3-16a` (BigDev, 2026-11-29), a go-live leg of Row 61 (i); its new "how" line goes back to the Panel
+(Row 61 (a)). Until `3-16a` ships, "could not be read" shows the meeting how-line. (b) **The field worker's capture** — row `13-9`
 (reuses DL3–DL5's components). (c) **Showing the copies to the fraud process and to the at-death identity check** (6.39's console) —
 what the Panel was told of Q4 B, whole: *"The member's documents are there if staff, the fraud process or the after-death check need
 them."* Only staff are built here; a fraud-register reader and a claim-console reader are each a new surface and a new reader set
@@ -741,7 +752,7 @@ point and a go-live leg (Row 61 (b)), ⛔ a counsel-list line only. (e) **A PDF 
 match, liveness, PAN validation against any registry** — ⛔ (the ruled check is a person looking). (g) **The typed-in route's unused
 `photo` field** — left as is (I10).
 
-**DL12 — Words (O6 — approved word for word at Task 0.2, recorded in `-531`).** Member (Hindi + English, BigDev's; the consent text
+**DL12 — Words (O6 — approved word for word at Task 0.2, recorded in `-532`).** Member (Hindi + English, BigDev's; the consent text
 also counsel's before go-live — Row 61 (b)): the consent screen (its retention sentence per DL5 (1)); the new `kyc.documents_cta`
 button and the two cross-links (*"Send photos instead"* / *"I don't want to send photos, or I don't have a PAN card or Aadhaar
 card"*); the three capture screens' guidance; the gate's refusals (a, b, the QR refusal, the error refusal); the branch (b) "how to
@@ -764,7 +775,8 @@ label (F12). ⛔ microcopy-gate word (`\breport\b` in comments too — F29).
 **DL12a — The words AS APPROVED (O6, BigDev 2026-11-29: Hindi *"approved with 1 change"*, English and staff *"Approve as
 drafted"*, the two staff reason labels *"Mirror member lines"*).** Copy these into `packages/i18n/locales/{en,hi}/common.json` and the
 admin `i18n-en.ts` exactly; the key names are the developer's. ⚠ The two member REASON lines (Q1 (a)) and the Q1 (c) message are the
-Panel's — BigDev read them (*"Hindi is ok"*), the Panel has ⛔ ruled yet (PQ1, Row 61 (a)); they are in the sent note, ⛔ here. The
+Panel's — BigDev read them (*"Hindi is ok"*), the Panel APPROVED the two reason lines (`-531` Q1 (a)) and did ⛔ take the Q1 (c) message (Q1 (c) A — told nothing, so it is ⛔
+built); the reason lines are in the note and `-531` item 1, ⛔ here. The
 consent text is also counsel's before go-live (Row 61 (b)). The member words avoid gendered Hindi verb forms.
 
 | Where | English | Hindi |
@@ -802,8 +814,9 @@ consent text is also counsel's before go-live (Row 61 (b)). The member words avo
 Staff (English only, approved as drafted): DL12 (a), (b), (d)–(j) exactly as written above; (c) the two new reason labels —
 *"The photos could not be read"* and *"The Aadhaar photo showed the whole number"*.
 
-**DL13 — Go-live (Row 61, `identity-documents-live`).** Legs: (a) PQ1–PQ5 ruled and reflected (incl. the consent text's retention
-sentence re-worded after PQ2 / PQ3); (b) counsel — each answered, OR recorded un-answered by BigDev's explicit call, item by item:
+**DL13 — Go-live (Row 61, `identity-documents-live`).** Legs: (a) PQ1–PQ5 RULED (`-531`) and reflected (incl. the consent text's
+retention sentence re-worded after Q2 A / Q3 A), and the Panel's approval of the new "how" line for "could not be read" (`-531`
+Q1 (b) B — owed); (b) counsel — each answered, OR recorded un-answered by BigDev's explicit call, item by item:
 the registration counsel list's question (2) (masked-copy guarantee + reg 16A(3) storage consent) and question (3) (erasing an
 abandoned draft, DPDP s.8(7) — DL7 (a2) / (e)); DPDP s.6(4) (withdrawing the storage consent alone — DL11 (d)); Aadhaar Act s.8A(2)(b)
 (use only for the verification — the fraud and after-death readers, DL11 (c), staff viewing the copies AFTER the check, DL8a, and
@@ -816,7 +829,7 @@ recorded (DL4 (c)) and the Android device pass run on the final build (camera, g
 ls` of the DCIM / Pictures folders and `content query --uri content://media/external/images/media` before and after); (f) the admin
 real-browser pass (detail with images, both forms, destroy, the death-lock banner); (g) the bucket provisioned (env-only, uniform
 access, ⛔ public access, read for the API's service account only, ⛔ object versioning, soft-delete retention ZERO —
-O2's answer leaves readable copies in it, so these settings are the control — a lifecycle rule ⛔ set — deletion is the app's) and its name recorded; (h) the member words promise
+O2's answer leaves readable copies in it, so these settings are the control — a lifecycle rule ⛔ set — deletion is the app's) and its name recorded; (i) row `3-16a` (the re-send for an unclear photo, `-531` Q1 (b) B) shipped; (h) the member words promise
 deletion on withdrawal or erasure ONLY once row `3-14` makes those routes reachable (Policy meaning) — until then they do not say
 it. It blocks ⛔ build and ⛔ merge.
 
@@ -824,14 +837,14 @@ it. It blocks ⛔ build and ⛔ merge.
 
 | | Question | Recommended | Why / cost |
 |---|---|---|---|
-| **O1** | Does the typed-in route stay — and for whom? | **ANSWERED 2026-11-29: "Keep, open to all (Recommended)".** **Keep it, open to EVERYONE, as the named alternative**: `kyc.manual_cta` keeps opening it; the documents flow's consent screen links to it as *"I don't want to send photos, or I don't have a PAN card or Aadhaar card"*; the typed-in step links back with *"Send photos instead"* (DL5). Those members are checked by A (built). | `-502` item 1's own ratified words carry the route (A checks *"against what the member typed in"*; its cost: *"the typed-in route is open by default"*), BigDev's clarification in `-502` keeps A *"for a member who typed their details in"*, and E's accepted cost is *"a member without a PAN card cannot use E"* — refusing them would exclude members (the Panel's). An alternative open only to "I don't have the cards" would make a person who has them but declines storage say something untrue — against s.8A(3)(c) (the alternative is told) and DPDP s.6(1) (consent is free). `-482` item 1's *"typed-in route is replaced"* (the author's) is narrowed BY NAME in `-531`, with every site that repeats it (sources table). Cost: an impostor can pick the typed route — they then face A, the stronger check. |
+| **O1** | Does the typed-in route stay — and for whom? | **ANSWERED 2026-11-29: "Keep, open to all (Recommended)".** **Keep it, open to EVERYONE, as the named alternative**: `kyc.manual_cta` keeps opening it; the documents flow's consent screen links to it as *"I don't want to send photos, or I don't have a PAN card or Aadhaar card"*; the typed-in step links back with *"Send photos instead"* (DL5). Those members are checked by A (built). | `-502` item 1's own ratified words carry the route (A checks *"against what the member typed in"*; its cost: *"the typed-in route is open by default"*), BigDev's clarification in `-502` keeps A *"for a member who typed their details in"*, and E's accepted cost is *"a member without a PAN card cannot use E"* — refusing them would exclude members (the Panel's). An alternative open only to "I don't have the cards" would make a person who has them but declines storage say something untrue — against s.8A(3)(c) (the alternative is told) and DPDP s.6(1) (consent is free). `-482` item 1's *"typed-in route is replaced"* (the author's) is narrowed BY NAME in `-532`, with every site that repeats it (sources table). Cost: an impostor can pick the typed route — they then face A, the stronger check. |
 | **O2** | How are the copies protected? | **ANSWERED 2026-11-29: "Plain bytes + signed URLs"** (recommended was: envelope-encrypt the bytes + API-streamed, audited, no-store reads). | Built as DL6 now states: a private bucket of its own, the provider's at-rest encryption, an audited 300 s signed link per view. Costs accepted: readable copies in the bucket, a bearer link for 300 s, a link that works until a failed delete is retried; the bucket's settings (DL13 (g)) carry the control. ADR-0034's KYC portion states it (Task 0.6). |
 | **O3** | Which camera? | **ANSWERED 2026-11-29: "In-app expo-camera (Recommended)".** **In-app `expo-camera`** (DL3). | Only an in-app camera can promise "⛔ copy in the gallery". Cost: a new native dependency and a rebuild of the dev client. |
 | **O4** | Block screenshots on the capture and preview screens? | **ANSWERED 2026-11-29: "Yes, those screens only (Recommended)".** **Yes** — `expo-screen-capture` (`usePreventScreenCapture`) on those screens only. | A screenshot lands in the gallery. Cost: one more native dependency; a person cannot keep their own screenshot (they hold the originals anyway). |
 | **O5** | ⇒ **moved to the Panel as PQ5** (what the member's data download says about their copies is what the Trust DISCLOSES to a person about themselves — `-504` §0, `-508` §0 / Q3). | Built meanwhile: **the list only** — kind, the date taken, held / destroyed and the reason; ⛔ image (the export carries ⛔ file bytes today, F20). | Asked in the Task 0.5 note with an honest cost on each option: the list only (the person cannot download their own copies — they hold the originals); the images too (a ZIP on a phone or a computer then holds ID copies, which I2 avoids); nothing (under-serves the person's right of access — counsel's half, Row 61 (b)). ⛔ BigDev's to answer. |
 | **O6** | The words (DL12). | **ANSWERED 2026-11-29: approved — Hindi with one change, English and staff as drafted (DL12a).** **Approve as drafted** (member words after you read the Hindi), incl. keeping `trustee_verified`'s console label for a confirmed E member (DL12 (g)). | — |
 | **O7** | **ANSWERED 2026-11-29: "Switch O7 to 30 days (Recommended)"** (after a first "Keep until Panel rules" — the sent note says 30 days). PQ2's built-meanwhile: delete the copies of someone who never finishes joining after 30 days — and an unsubmitted draft after 30 days in any state (DL7 (a2))? | **Yes** (DL7 (a2), (e)) — the narrow side, and the Panel's own figure for drafts. | Cost: someone who returns on day 31 and finishes is checked by A; an abandoned draft of someone who joined another way outlives the joining by up to 30 days. Deleting is irreversible — but nothing is in production. |
-| **O8** | Which held copies may staff view and destroy (DL8a)? | **ANSWERED 2026-11-29: "Any held copy (Recommended)".** **Any held copy of a submitted set, in any state except `anonymized`, in the staff member's scope; the destroy act refused under a standing death report.** The 3.13 record is written only when the member is awaiting a check. | 3.13's "awaiting a check" rule (F9) refuses `pending-fee` people, every confirmed member and terminated members — "destroyed at once" would reach only a narrow window, and the copies Q4 B keeps for years could never be viewed again. Cost: a new access rule beside 3.13's (one pure function, its own legs); staff can view a confirmed member's copies (each view one awaited audit line) — a widening of `-504` item 1 for the copies (amended by name in `-531`) and a use after the check that counsel is asked about (s.8A(2)(b), Row 61 (b)); a District Admin cannot reach a `pending-fee` person who has no posting yet (the scope check fails closed — only the Pariwar Admin can); an UNSUBMITTED draft (even an Aadhaar copy a faulty gate let through) is out of staff reach until the sweep removes it after 30 days. |
+| **O8** | Which held copies may staff view and destroy (DL8a)? | **ANSWERED 2026-11-29: "Any held copy (Recommended)".** **Any held copy of a submitted set, in any state except `anonymized`, in the staff member's scope; the destroy act refused under a standing death report.** The 3.13 record is written only when the member is awaiting a check. | 3.13's "awaiting a check" rule (F9) refuses `pending-fee` people, every confirmed member and terminated members — "destroyed at once" would reach only a narrow window, and the copies Q4 B keeps for years could never be viewed again. Cost: a new access rule beside 3.13's (one pure function, its own legs); staff can view a confirmed member's copies (each view one awaited audit line) — a widening of `-504` item 1 for the copies (amended by name in `-532`) and a use after the check that counsel is asked about (s.8A(2)(b), Row 61 (b)); a District Admin cannot reach a `pending-fee` person who has no posting yet (the scope check fails closed — only the Pariwar Admin can); an UNSUBMITTED draft (even an Aadhaar copy a faulty gate let through) is out of staff reach until the sweep removes it after 30 days. |
 
 ## Acceptance Criteria
 
@@ -924,10 +937,11 @@ it. It blocks ⛔ build and ⛔ merge.
 
 9. **The staff review (DL9).** The detail carries `documents` and `documents_reviewable` exactly as DL9 (a) — including a CONFIRMED
    member's and a `pending-fee` person's held copies (DL8a, as answered at O8; the `pending-fee` legs use a Pariwar Admin); legs:
-   `documents_reviewable` is false once the Aadhaar copy is destroyed and once the set is swept, and `documents` is null under a
-   standing death report; the image route behaves as DL9 (b) — 404 for a
+   `documents_reviewable` is false once the Aadhaar copy is destroyed and once the set is swept, and under a
+   standing death report `documents` lists the AADHAAR copy only (`-531` Q4 A); the image route behaves as DL9 (b) — 404 for a
    destroyed copy, a draft copy, another member's copy, another Pariwar's copy; the generic 409 `identity_validation.not_eligible`
-   under a death report with the audit reason `death_reported` (read without the lock); 200 for a confirmed member's held copy; the
+   for the PAN and selfie copies under a death report with the audit reason `death_reported` (read without the lock), and 200 for
+   the AADHAAR copy under a death report (`-531` Q4 A); 200 for a confirmed member's held copy; the
    audit row is persisted before the link is returned (a leg makes the audit write fail and asserts no link is minted — the fake
    port's `signedReadUrl` is never called — and a 503); the response is `{ url, expires_at }` with a 300 s TTL (a leg pins the TTL
    passed to `signedReadUrl`) and `Cache-Control: no-store`; the upload `put`s the object with `Cache-Control: private, no-store`
@@ -942,8 +956,8 @@ it. It blocks ⛔ build and ⛔ merge.
    route (403) and still reach the queue and the reveal (per-route chain tests). The queue carries `route`, `'documents'` only while
    copies are held.
 
-10. **The destroy act (DL8, DL8a).** Refused 403 out of scope (the route chain, as 3.13's routes); refused 409 under a death report
-    and when DL8a refuses (`anonymized`, no held Aadhaar copy in the submitted set); the `pending-fee` leg uses a Pariwar Admin (a
+10. **The destroy act (DL8, DL8a).** Refused 403 out of scope (the route chain, as 3.13's routes); ALLOWED under a standing death report
+    (`-531` Q4 A — a leg: destroyed, `record_written: false`, no marker, every other copy still held) and refused 409 when DL8a refuses (`anonymized`, no held Aadhaar copy in the submitted set); the `pending-fee` leg uses a Pariwar Admin (a
     District Admin fails closed when the person has no posting yet); on success the Aadhaar row is destroyed, the object is deleted after commit and
     `object_deleted_at` set; a storage failure leaves `object_deleted: false` and the sweep deletes it on its next run (a jobs leg).
     For a member awaiting a check: 3.13's record is `not_confirmed` / `aadhaar_number_visible` with the note, the marker event is
@@ -965,7 +979,7 @@ it. It blocks ⛔ build and ⛔ merge.
 
 12. **The member is told (DL10).** The notice contract and the app maps carry the two new reasons; both reason keys resolve in `hi` and
     `en` through a real `t()`; the card shows `identity_check.notice.how` for both, through `IDENTITY_CHECK_HOW_KEY_BY_REASON`. The
-    words are drafts until PQ1 is ruled (Row 61 (a)).
+    words are approved (`-531` Q1 (a)); the "how" line for "could not be read" changes with row `3-16a`.
 
 13. **Fences.** (a) The erasure fence still allows `anonymizeMember(` only in its two callers. (b) A new source fence (in the
     `apps/api` unit suite beside `erasure-and-death-report-fence.test.ts`, [[project_source_fence_lives_in_api_unit_suite]]) allows
@@ -984,7 +998,7 @@ it. It blocks ⛔ build and ⛔ merge.
     fence is run over the tree at the pin and is green on day one (footgun #70 (a)) — (d) is vacuous until the folder exists, so its
     file-count assertion is checked at the END of Task 4 — and red on a planted violation.
 
-14. **Export (PQ5, built meanwhile).** `profile.json`'s `ProfileSection` gains a TOP-LEVEL `identityDocuments: { kind, capturedAt,
+14. **Export (RULED `-531` Q5 A).** `profile.json`'s `ProfileSection` gains a TOP-LEVEL `identityDocuments: { kind, capturedAt,
     status: 'held'|'destroyed', destroyedReason }[]` (camelCase like its siblings `identityChecks` / `photoPresent`; not under `kyc`,
     which is null until submit; contract `contracts/src/data-export/data-export.ts` + `SECTION_SCHEMAS['profile.json']` in
     `apps/jobs/src/data-export.ts`, [[project_data_export_sections_strict_parsed]]) — no bytes, no keys; a jobs leg with a draft copy
@@ -1030,9 +1044,9 @@ it. It blocks ⛔ build and ⛔ merge.
         drafts of the member words (DL12) BEFORE asking O6. Record the answers verbatim in the Debug Log. Then amend every site that
         states a proposed answer (DLs, ACs, Policy meaning, the Panel note) to the answers — grep each O's OLD wording across the whole
         file (footgun #71 (a)).
-  - [ ] 0.3 Write decision `-531` (AUTHOR-COMMIT) from BigDev's answers: DL1–DL13 as answered; EVERY new value by name with its
+  - [ ] 0.3 Write decision `-532` (AUTHOR-COMMIT) from BigDev's answers: DL1–DL13 as answered; EVERY new value by name with its
         authority (DL2 — `-502` item 2 / `-503` item 3 for the strength and the evidence kind; the §0 split for the reasons' values,
-        the consent type and the destruction reasons; `-210` cl.2 for none, and `-531` says why — every value reaches a member); the epic's
+        the consent type and the destruction reasons; `-210` cl.2 for none, and `-532` says why — every value reaches a member); the epic's
         *"(enum mint delegated, `-210` cl.2)"* for the strength corrected BY NAME (it fails `-210`'s condition (b)); `-482` item 1
         narrowed BY NAME (O1); `-503` item 3's *"minted by 3-16 — `-210` cl.2"* for the evidence kind corrected BY NAME; `-504`
         item 1 (the identity shown only while a check is awaited) amended BY NAME for the uploaded copies if O8 is answered as
@@ -1041,8 +1055,8 @@ it. It blocks ⛔ build and ⛔ merge.
         "Supersedes no ratified text"; the Policy-meaning note. Commit it ALONE before any record it governs
         ([[project_decision_log_writes_user_inserted]] — anchor the insert on `^### Decision`; if the write is refused, ask once). Then
         a dated line on the `epics.md` Story 3.16 block (it still says *"retention and deletion as the Panel rules"*): ruled by `-502`
-        item 3, built by `-531`, open PQ2–PQ5.
-  - [ ] 0.4 Append roster Row 61 `identity-documents-live` (DL13's legs a–h, decision-authored `-531`), the next free row at that moment.
+        item 3, built by `-532`, open PQ2–PQ5.
+  - [ ] 0.4 Append roster Row 61 `identity-documents-live` (DL13's legs a–h, decision-authored `-532`), the next free row at that moment.
   - [x] 0.5 Write ONE Panel routing note from the TEMPLATE (`trustee-panel-routing-note-YYYY-MM-DD-3-16-uploaded-identity-documents.md`):
         PQ1 ((a) the two reason lines — Hindi and English shown; (b) for an UNREADABLE photo, a meeting only or a retake too; (c)
         whether a person whose Aadhaar photo is destroyed outside an awaited check is told — told nothing / a card / an SMS); PQ2 (a
@@ -1129,7 +1143,7 @@ it. It blocks ⛔ build and ⛔ merge.
         control with its note lead and its two confirm lines, the copies-gone line, the "not awaiting" view's images + destroy, the
         split option maps (A form pinned to 3.13's lists), the history line's union label map + E template, the queue's route cell,
         `MemberStatusPanel.tsx`'s strength label map; staff words as approved (`i18n-en.ts` header updated with the approval date and
-        `-531`).
+        `-532`).
   - [ ] 5.4 6.39's console label for `documents_unchecked` (one staff line) in `claim-verification/i18n-en.ts` `kycRoute`; the
         iterate-every-route label test (AC 18).
   - [ ] 5.5 API + admin tests incl. the per-route chain tests for verifier / helpline operator (403 on detail, image and
@@ -1214,7 +1228,7 @@ it. It blocks ⛔ build and ⛔ merge.
 
 ### What this story does NOT do
 
-Re-upload after "could not confirm"; the field worker's capture (13-9); show the copies on the claim console (6.39) or to the fraud
+Re-upload after "could not confirm" (row `3-16a`); the field worker's capture (13-9); show the copies on the claim console (6.39) or to the fraud
 process; a consent-withdrawal route; a PDF or gallery pick; face matching, liveness or registry checks; any PAN or Aadhaar number field;
 any change to DigiLocker, the typed-in route (its button, its words, its test) or 3.13a's four reasons; any change to 3.13's A route
 except refusing E's values on it (DL2 (h)); the lock-in expiry producer (3-14); send the Panel note or the ADR; promise members a
@@ -1299,6 +1313,14 @@ the follow-up Q1 E / Q4 item, the registration counsel list, `3.13a-G3`, `3.13-R
   - O7 — first *"Keep until Panel rules"*; told that the SENT note's Q2 says "Built until you rule: A" (30 days), BigDev then chose
     *"Switch O7 to 30 days (Recommended)"*. ⇒ O7 = 30 days (DL7 (a2), (e) as written); the sent note stays true; ⛔ correction owed.
   - Task 0.2 is complete (O1–O4, O6–O8; O5 is PQ5). Next: Task 0.3 (`-531`), 0.4 (Row 61), 0.6 (ADR-0034 amendment), 0.7.
+- **2026-11-29 — THE PANEL RULED (Decision `2026-11-29-531`, Trustee-ratified, DR + KB; committed ALONE `1f44e3f4`; the note's ruling
+  block `805826f0`).** Relayed verbatim: *"by DR and KB / Q1 (a) - approved, Q1 (b) B, Q1 (c) A / Q2 A, Q3 A, Q4 A, Q5 A"*. Then BigDev:
+  the Q1 (b) re-send — *"New row 3-16a (Recommended)"*; Q4's "open" — *"Aadhaar photo only (Recommended)"*. ⇒ `-531` took this story's
+  planned author-commit number: the author-commit is now `-532` (every reference renamed; the entry above keeps its `-531` as written).
+  Amended to the ruling: §0 block, Policy meaning, I7, DL7 (e)–(g), DL8 / DL8a (destroy ALLOWED under a death report for the Aadhaar
+  photo, ⛔ record), DL9 (a)–(b) (the Aadhaar copy viewable under a death report; PAN and selfie not), DL10, DL11 (a) (→ row `3-16a`),
+  DL12a's caveat, DL13 (a) and new (i), AC 9, 10, 12, 14. Owed: row `3-16a` added with `-532` (Task 0.3); the new "how" line for
+  "could not be read" back to the Panel before go-live; whether the consent "how long" line gains the 30-day sentence (BigDev).
 
 ### Completion Notes List
 
@@ -1316,3 +1338,4 @@ the follow-up Q1 E / Q4 item, the registration counsel list, `3.13a-G3`, `3.13-R
 |---|---|---|
 | 2026-11-29 | v1.0 | Created (`bmad-create-story 3.16`, own worktree off `f6011d6b`): DL1–DL13 proposed; O1–O7 for BigDev at Task 0.2; PQ1–PQ4 for ONE Panel note at Task 0.5; the masking spike first (Task 1); go-live Row 61. ⛔ code. |
 | 2026-11-29 | v1.1 | Validated (`bmad-create-story validate 3.16`; three read-only verifiers + hand re-reads; BigDev: "all"). Critical: the destroy act and the image read get their own reach rule DL8a (O8 — 3.13's "awaiting a check" refused `pending-fee`, confirmed and terminated members); Trap 2 rewritten (drizzle runs every pending file in ONE transaction — ⛔ literal of a new pgEnum value anywhere in the run); abandoned drafts swept in any state (`draft_abandoned`, DL7 (a2)); the A route refuses E's values (DL2 (h)) and the E form gets its own route; member words no longer promise a deletion no route reaches (withdrawal / erasure unreachable until `3-14`); the typed-in button, words and test kept, a NEW documents button (O1 reworded, open to everyone); O5 → PQ5 (the Panel's). Also: `-210` cl.2 grounds none of the values (each reaches a member), each value's authority named; PQ1 re-based on `-508` (+ PQ1 (b) the unreadable-photo recourse); PQ4 quotes the note as put + counsel; DL11 (c) quoted whole; Row 61 (b) widened, (h) added; the coherence CHECK's arms written out; lockstep mirrors added (F4, F8, F21); one intake lock first (I9); binary envelope framing; consent version constant; export `identityDocuments` top-level; upload compensation guard; Trap 4 un-inverted; the image GET reads the death report without the lock (generic 409); `kind` in the query; friction-budget row; `expo-camera` config and cache folders; AC 13 fences re-keyed; AC 4's gate injected and fail-closed on QR; history and console label maps (AC 18); jsdom blob stubs; a11y mock; spike library facts (F32, F34–F37); entry points (AC 19). Then a fresh review of the PATCH diff: 2 HIGH / 7 MEDIUM / 7 LOW, all the pass's own, all applied — the destroy act's record was unwritable (DL2 (h)'s `'destroy'` rule), a person whose photo is destroyed outside a check is told nothing (now PQ1 (c)), `-504` item 1 amended by name for the copies, `documents_reviewable` narrowed, `-210` grounds none of the values, the withdrawal leaves object deletion to the sweep, sweep marks re-read under the lock, the object-deleted recorder fenced, the E route's audit, out-of-scope is a 403, the `-502` item 2 quote verbatim. ⛔ code. |
+| 2026-11-29 | v1.2 | Task 0.2 complete (O1–O8 answered; O2 "Plain bytes + signed URLs"); the Panel note written, sent and RULED (`-531`: Q1 (a) approved, Q1 (b) B → row `3-16a`, Q1 (c) A, Q2–Q5 A; Q4's "open" = the Aadhaar photo only); the author-commit renumbered `-532`; the words approved (DL12a). ⛔ code. |

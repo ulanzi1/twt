@@ -21,7 +21,9 @@
 // `onConfirmStateChange` (Confirm is in flight / a UTR is typed and has not just failed — the caller disables its action and clears ITS outcome when
 // Confirm starts). `(fee)/joining-fee` passes none of them, so the props change nothing there — but the screen is NOT
 // untouched: it shares the restructured single ScrollView (all three views), the double-tap guard on Confirm, the labelled
-// busy spinner and the bounded wait before going home (R6 / R7), none of which has been seen on a device yet.
+// busy spinner and the bounded wait before going home (R6 / R7). Seen there on the device re-pass (its item 7 — code review R56):
+// the ready view in the shared ScrollView, a UTR + Confirm → one receipt, Home within 1 s. ⛔ NOT seen on `(fee)`: its
+// load-failed and loading views, the same-tick double-tap guard, and the busy spinner.
 //
 // ── Accessibility (AC5 / P0-2c) ─────────────────────────────────────────────────────────────────
 // Every control carries accessibilityLabel + accessibilityHint; the action labels NAME THE ACTION (WCAG 2.5.3
@@ -67,13 +69,19 @@ export function useStepLabel(): (step: LockInGateStep) => string {
  * Today's outstanding-step list (announced) — the confirm's, and (Story 3.17) Submit's: the lock-in gate found a step
  * incomplete. Includes a "Go back" CTA so the member is not stranded without a path to fix the step.
  */
-export function OutstandingSteps({ steps }: { steps: readonly LockInGateStep[] }) {
+/**
+ * The outstanding list. `announced` — Story 3.17 code review R58 (from D4, family 13 (d)): the CALLER speaks the list once through
+ * `lib/announce.ts`, so the list carries ⛔ no live region of its own (TalkBack did not speak the polite region of a freshly mounted
+ * list on the device re-pass, and a working region beside an announcement would speak it twice). Without it (the Confirm path,
+ * Story 3.6b's) the polite region stays as it was — W21 keeps that half.
+ */
+export function OutstandingSteps({ steps, announced = false }: { steps: readonly LockInGateStep[]; announced?: boolean }) {
   const t = useT()
   const router = useRouter()
   const stepLabel = useStepLabel()
   if (steps.length === 0) return null
   return (
-    <YStack gap="$2" accessibilityLiveRegion="polite" testID="payment-outstanding">
+    <YStack gap="$2" {...(announced ? {} : { accessibilityLiveRegion: 'polite' as const })} testID="payment-outstanding">
       <Text color="$colorPress" accessibilityRole="text">
         {t('payment.outstanding_intro')}
       </Text>

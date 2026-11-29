@@ -33,6 +33,7 @@ const mock = vi.hoisted(() => ({
   confirm: vi.fn<(...a: unknown[]) => Promise<ConfirmResult>>(),
   replace: vi.fn(),
   back: vi.fn(),
+  announce: vi.fn<(text: string) => void>(),
 }))
 
 vi.mock('../../lib/member-api', () => ({
@@ -48,6 +49,8 @@ vi.mock('@twt/i18n/react', async () => {
   return { useT: () => (key: string, params?: Record<string, unknown>) => t(key, params as never, { locale: mock.locale, namespace: 'common' }) }
 })
 vi.mock('expo-router', () => ({ useRouter: () => ({ replace: mock.replace, back: mock.back }) }))
+// R58 — the ONE announce seam (`lib/announce.ts`); its own platform behaviour is pinned in its own suite.
+vi.mock('../../lib/announce', () => ({ announce: (text: string) => mock.announce(text) }))
 vi.mock('react-native', async () => {
   const { createElement } = await import('react')
   return {
@@ -133,6 +136,7 @@ beforeEach(() => {
   mock.confirm.mockReset()
   mock.replace.mockReset()
   mock.back.mockReset()
+  mock.announce.mockReset()
   vi.mocked(Linking.openURL).mockReset()
 })
 afterEach(() => {
@@ -728,8 +732,36 @@ describe('Story 3.17 code review R14 / R15 — accessibility (family 13 (a) and 
     expect(error).toHaveAttribute('data-live', 'assertive')
     fireEvent.click(screen.getByTestId('payment-skip-cta'))
     await waitFor(() => expect(lists()).toHaveLength(1))
-    expect(lists()[0]).toHaveAttribute('data-live', 'polite')
     expect(screen.queryByTestId('payment-skip-error')).toBeNull() // the error line went when the next outcome came
+  })
+
+  it('⭐ R58 (from D4, family 13 (d)) — Skip’s outstanding list is SPOKEN once through announce(), in the member’s language, and carries no live region of its own', async () => {
+    for (const locale of ['en', 'hi'] as const) {
+      cleanup()
+      mock.locale = locale
+      mock.announce.mockReset()
+      mock.status.mockResolvedValue(status(true))
+      mock.submit.mockResolvedValueOnce({ lockInEntered: false, outstanding: ['nominees', 'tc'] })
+      renderStep()
+      fireEvent.click(await screen.findByTestId('payment-skip-cta'))
+      await waitFor(() => expect(lists()).toHaveLength(1))
+      expect(mock.announce).toHaveBeenCalledTimes(1)
+      expect(mock.announce).toHaveBeenCalledWith(
+        `${tr('payment.outstanding_intro')} ${tr('payment.step_nominees')}, ${tr('payment.step_tc')}`,
+      )
+      // The device re-pass heard nothing from the freshly mounted list's polite region; with the announcement beside it a
+      // working region would speak the list twice — so the Skip path's list has none.
+      expect(lists()[0]).not.toHaveAttribute('data-live')
+    }
+    // Negative control: a Skip that JOINS announces nothing (it goes home), and an error is the alert's, not announce()'s.
+    cleanup()
+    mock.locale = 'en'
+    mock.announce.mockReset()
+    mock.submit.mockRejectedValueOnce(new Error('down'))
+    renderStep()
+    fireEvent.click(await screen.findByTestId('payment-skip-cta'))
+    await screen.findByTestId('payment-skip-error')
+    expect(mock.announce).not.toHaveBeenCalled()
   })
 
   it('(d) the confirm path’s outcomes are announced the same way (the error is role=alert + assertive; the list is polite)', async () => {
@@ -744,7 +776,25 @@ describe('Story 3.17 code review R14 / R15 — accessibility (family 13 (a) and 
     expect(error).toHaveAttribute('data-live', 'assertive')
     fireEvent.click(confirmBtn())
     await waitFor(() => expect(lists()).toHaveLength(1))
-    expect(lists()[0]).toHaveAttribute('data-live', 'polite')
+    expect(lists()[0]).toHaveAttribute('data-live', 'polite') // Story 3.6b's region, unchanged by R58 (W21 keeps this half)
+    expect(mock.announce).not.toHaveBeenCalled()
+  })
+
+  it('⭐ R55 — the status this step reads is written to Home’s fee-status cache (a now-REQUIRED fee clears the stale "Finish joining")', async () => {
+    client.setQueryData(['member', 'vyawastha-shulk-status'], status(true)) // Home's stale copy: optional
+    mock.status.mockResolvedValue(status(false))
+    renderStep()
+    await screen.findByText(tr('payment.intro'))
+    expect(skip()).toBeNull()
+    expect(client.getQueryData(['member', 'vyawastha-shulk-status'])).toEqual(status(false))
+  })
+
+  it('R55 — a status read that FAILS leaves Home’s cache as it was (nothing is written on an error)', async () => {
+    client.setQueryData(['member', 'vyawastha-shulk-status'], status(true))
+    mock.status.mockRejectedValue(new Error('down'))
+    renderStep()
+    await screen.findByTestId('payment-skip-cta')
+    expect(client.getQueryData(['member', 'vyawastha-shulk-status'])).toEqual(status(true))
   })
 
   it('the body adds NO live region of its own for the new states (an empty intro and the a11y-hidden hint announce nothing)', async () => {

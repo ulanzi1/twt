@@ -28,10 +28,13 @@
 // UTR hits the one-UTR-per-Pariwar unique constraint, which the signup confirm does not map (deferred-work, Story 3.17 W12).
 // R12: a 409 `fee_required` refreshes
 // Home's cached fee status. R13: Confirm's and Skip's outcomes (the outstanding list, the error) clear each other when the
-// other action starts. R6: going home waits for Home's refetches for at most ~2 s (`invalidateJoiningReads`).
+// other action starts. R6: going home waits for Home's refetches for at most ~2 s (`invalidateJoiningReads`). Round 5
+// (2026-11-29): R55 — the status this step reads is written to Home's fee-status cache; R58 — Skip's outstanding list is spoken
+// once through `announce()` (the device re-pass heard nothing from its polite region).
 //
 // ── Accessibility (AC5 / P0-2c) ─────────────────────────────────────────────────────────────────
-// The new button names its action and carries a hint; its outcome lines are announced (role=alert / polite region). The
+// The new button names its action and carries a hint; its outcome lines are announced (the error: role=alert; Skip's
+// outstanding list: `announce()`, R58). The
 // visible hint text under the button is hidden from the accessibility tree (the button's own `accessibilityHint` is read once).
 
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -41,9 +44,10 @@ import { useT } from '@twt/i18n/react'
 import { useRouter } from 'expo-router'
 import { Button, Spinner, Text, YStack } from 'tamagui'
 
-import { FeePaymentBody, OutstandingSteps, type ConfirmState } from '../../components/fee/FeePaymentBody'
+import { FeePaymentBody, OutstandingSteps, useStepLabel, type ConfirmState } from '../../components/fee/FeePaymentBody'
 import { invalidateJoiningReads } from '../../components/fee/invalidate-joining-reads'
 import { vyawasthaShulkStatusKey } from '../../components/fee/useVyawasthaShulkStatusQuery'
+import { announce } from '../../lib/announce'
 import { memberAuth } from '../../lib/member-api'
 
 type LockInGateStep = 'kyc' | 'nominees' | 'medical' | 'tc'
@@ -55,6 +59,7 @@ export default function PaymentScreen() {
   const t = useT()
   const router = useRouter()
   const queryClient = useQueryClient()
+  const stepLabel = useStepLabel()
 
   // ⭐ Story 3.17 device pass (2026-11-28) — the "Finish joining" card opens this step FROM Home, so Home's fee-status and
   // lock-in-status reads are already cached: going home without invalidating them showed the card again after the member had
@@ -94,7 +99,12 @@ export default function PaymentScreen() {
     void (async () => {
       try {
         const status = await memberAuth.vyawasthaShulkStatus()
-        if (active) setFeeSwitch(status.feeOptional ? 'optional' : 'required')
+        if (active) {
+          // R55 — the read Home's cards key on (`vyawasthaShulkStatusKey`, 1 h fresh, 7 d persisted) gets THIS answer: where the
+          // fee is now required no Skip is drawn, so R12's 409 refresh can never run, and "Finish joining" would stay on Home.
+          queryClient.setQueryData(vyawasthaShulkStatusKey, status)
+          setFeeSwitch(status.feeOptional ? 'optional' : 'required')
+        }
       } catch {
         if (active) setFeeSwitch('unreadable')
       }
@@ -102,7 +112,7 @@ export default function PaymentScreen() {
     return () => {
       active = false
     }
-  }, [])
+  }, [queryClient])
 
   const feeOptional = (feeSwitch === 'optional' || feeSwitch === 'unreadable') && !skipRefused
   // R1 — Skip is off while it is in flight, while Confirm is in flight, and while a UTR is typed (the member has paid) — but
@@ -124,6 +134,9 @@ export default function PaymentScreen() {
         return
       }
       setSkipOutstanding(res.outstanding)
+      // R58 (from D4, family 13 (d)) — the list is SPOKEN, once: its intro and each step, in the member's language. The list
+      // itself then carries no live region (`announced`), so nothing speaks it a second time.
+      announce(`${t('payment.outstanding_intro')} ${res.outstanding.map(stepLabel).join(', ')}`)
     } catch (err) {
       const code = (err as { code?: string }).code
       if (code === 'vyawastha_shulk.fee_required') {
@@ -173,7 +186,7 @@ export default function PaymentScreen() {
             </Text>
           </>
         ) : null}
-        <OutstandingSteps steps={skipOutstanding} />
+        <OutstandingSteps steps={skipOutstanding} announced />
         {skipError !== null ? (
           <Text color="#C0392B" accessibilityRole="alert" accessibilityLiveRegion="assertive" testID="payment-skip-error">
             {skipError}

@@ -8,6 +8,8 @@
 //   · the widget: `lock_in.rationale_unpaid` iff `paid: false`; today's line otherwise — also while loading / failed;
 //   · paying on `(fee)/joining-fee` invalidates both reads: the card disappears and the widget's line changes, ⛔ a restart.
 import '@testing-library/jest-dom/vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { createElement } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -66,8 +68,9 @@ vi.mock('tamagui', async () => {
     Spinner: () => createElement('span'),
     Input: (p: { value: string; onChangeText: (v: string) => void; accessibilityLabel?: string }) =>
       createElement('input', { value: p.value, 'aria-label': p.accessibilityLabel, onChange: (e: { target: { value: string } }) => p.onChangeText(e.target.value) }),
-    Button: (p: { children?: React.ReactNode; onPress?: () => void; disabled?: boolean; testID?: string; accessibilityLabel?: string; accessibilityHint?: string; accessibilityRole?: string }) =>
-      createElement('button', { onClick: p.onPress, disabled: p.disabled, 'data-testid': p.testID, 'aria-label': p.accessibilityLabel, 'data-hint': p.accessibilityHint, 'data-role': p.accessibilityRole }, p.children),
+    // R57 — `accessible` is forwarded (as `data-accessible`), so the CTA's explicit `accessible={true}` (family 13 (a)) is pinned.
+    Button: (p: { children?: React.ReactNode; onPress?: () => void; disabled?: boolean; testID?: string; accessible?: boolean; accessibilityLabel?: string; accessibilityHint?: string; accessibilityRole?: string }) =>
+      createElement('button', { onClick: p.onPress, disabled: p.disabled, 'data-testid': p.testID, 'data-accessible': p.accessible === undefined ? undefined : String(p.accessible), 'aria-label': p.accessibilityLabel, 'data-hint': p.accessibilityHint, 'data-role': p.accessibilityRole }, p.children),
   }
 })
 
@@ -102,6 +105,7 @@ describe('Story 3.17 — card (a) "Membership fee" (DL6 (a))', () => {
     const cta = screen.getByTestId('fee_later-card-cta')
     expect(cta).toHaveAttribute('aria-label', tr('fee_later.card_cta'))
     expect(cta).toHaveAttribute('data-hint', tr('fee_later.card_cta_hint'))
+    expect(cta).toHaveAttribute('data-accessible', 'true') // R57 — family 13 (a)
     fireEvent.click(cta)
     expect(mock.push).toHaveBeenCalledWith(JOINING_FEE_HREF)
     expect(JOINING_FEE_HREF).toBe('/(fee)/joining-fee')
@@ -137,6 +141,7 @@ describe('Story 3.17 — card (b) "Finish joining" (DL6 (b))', () => {
     const cta = screen.getByTestId('finish_joining-card-cta')
     expect(cta).toHaveAttribute('aria-label', tr('finish_joining.card_cta'))
     expect(cta).toHaveAttribute('data-hint', tr('finish_joining.card_cta_hint'))
+    expect(cta).toHaveAttribute('data-accessible', 'true') // R57 — family 13 (a)
     fireEvent.click(cta)
     expect(mock.push).toHaveBeenCalledWith(FINISH_JOINING_HREF)
     expect(FINISH_JOINING_HREF).toBe('/(signup)/payment')
@@ -219,5 +224,21 @@ describe('Story 3.17 — paying on (fee)/joining-fee (DL6 (a))', () => {
     await waitFor(() => expect(screen.queryByTestId('fee_later-card')).toBeNull())
     expect(screen.getByText(tr('lock_in.rationale'))).toBeInTheDocument()
     expect(mock.confirm).toHaveBeenCalledWith({ tr: 'tr-1', utr: '123456789012' })
+  })
+})
+
+describe('Story 3.17 code review R57 — where the card sits on Home (AC 11: "mounted after the lock-in widget")', () => {
+  it('Home mounts the card EXACTLY once, directly after <LockInClockWidget /> and before <RenewalStatusWidget />', () => {
+    const home = readFileSync(join(__dirname, '..', '..', 'app', '(tabs)', 'index.tsx'), 'utf8')
+    // Exactly once each, so a comment quoting a tag can never retarget the order pin below.
+    for (const tag of ['<LockInClockWidget />', '<JoiningFeeHomeCard />', '<RenewalStatusWidget />']) {
+      expect(home.split(tag).length - 1).toBe(1)
+    }
+    const at = (tag: string) => home.indexOf(tag)
+    expect(at('<LockInClockWidget />')).toBeLessThan(at('<JoiningFeeHomeCard />'))
+    expect(at('<JoiningFeeHomeCard />')).toBeLessThan(at('<RenewalStatusWidget />'))
+    // DIRECTLY after the widget: nothing but the card's own comment between the two tags.
+    const between = home.slice(at('<LockInClockWidget />') + '<LockInClockWidget />'.length, at('<JoiningFeeHomeCard />'))
+    expect(between.replace(/\{\/\*[\s\S]*?\*\/\}/g, '').trim()).toBe('')
   })
 })

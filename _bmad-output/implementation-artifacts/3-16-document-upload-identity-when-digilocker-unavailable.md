@@ -1072,7 +1072,7 @@ it. It blocks ⛔ build and ⛔ merge.
         not told it yet; the two existing mismatch lines will also be read by a
         member checked under E (the 3.13a note's E1 said the same how-line fits them). Commit it; do not send it — BigDev sends
         ([[feedback_shown_to_panel_means_sent]]).
-  - [ ] 0.6 Author ADR-0034's KYC-document portion as an AMENDMENT section (status `drafted`; no edit of the ratified bank-statement
+  - [x] 0.6 Author ADR-0034's KYC-document portion as an AMENDMENT section (status `drafted`; no edit of the ratified bank-statement
         text): the port, O2's answer (the provider's at-rest encryption, readable copies, 300 s signed links) and its costs, the reads, Q4 B's retention, DL7's mechanics, the bucket's settings; check the live GCS project
         state before writing any provider claim ([[feedback_verify_before_committing_governance_claims]]) — no bucket exists today; say so.
   - [ ] 0.7 Sprint-status: row `ready-for-dev → in-progress` with a dated comment line.

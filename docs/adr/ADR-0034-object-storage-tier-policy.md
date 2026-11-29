@@ -161,10 +161,67 @@ data-retention posture" phrasing that the panel found insufficiently legible.
 
 ---
 
+## Amendment A — KYC identity-document copies (Story 3.16)
+
+> **Status:** **drafted — UNRATIFIED.** Authored 2026-11-29 by Story 3.16 (Task 0.6) under author-commit
+> [`2026-11-29-532`](../../.decision-log.md#decision-2026-11-29-532), building
+> [`2026-11-25-502`](../../.decision-log.md#decision-2026-11-25-502) items 2–3 and
+> [`2026-11-29-531`](../../.decision-log.md#decision-2026-11-29-531) (both Trustee-ratified). Its sign-off by two trustees is a
+> go-live leg (roster Row 61 (c)). ⛔ Text of the ratified bank-statement portion above is changed by this amendment.
+
+**What is stored.** Three photos per person who joins without DigiLocker: the PAN card, the Aadhaar card showing only its last four
+digits, and a selfie — taken in the app's own camera, JPEG, metadata stripped on the server, ≤ 10 MiB each. ⛔ PAN number, ⛔
+Aadhaar digits and ⛔ text read from an image is stored, sent or logged; the server never reads text out of an image.
+
+**Tier and storage (`-532` item 7 — BigDev's answer O2, ⛔ the recommended one).** The photos are **Tier-1 PII**. They are stored
+**AS IS** in their own bucket (`IDENTITY_DOCUMENT_BUCKET`, one port `IdentityDocumentStorage` — the per-purpose pattern of this ADR),
+under the provider's **default at-rest encryption** — ⛔ the Story 1.5 envelope encryption over the bytes. The object key is minted by
+the server and stored Tier-1 in Postgres. ⚠ Stated plainly, because this ADR's ratified portion says bank statements are *"stored
+encrypted at rest under the Story 1.5 envelope-encryption model"*: no storage adapter in the codebase encrypts file bytes today
+(Story 3.16 F15, traced at `f6011d6b`) — this amendment does not claim it for KYC copies, and it does not settle that gap for bank
+statements (it is recorded here, not fixed).
+
+**Reads.** Only the two checkers the Panel named (a District Admin for their district, the Pariwar Admin for any member; the Super
+Admin by derivation) may read a copy. Each read is ONE audit line, written and persisted BEFORE the API returns a **300-second GCS V4
+signed read URL**; the object's own metadata is `Cache-Control: private, no-store`. ⚠ **Costs accepted with O2:** the bucket holds
+READABLE copies (anyone with read access to the bucket or the project can open them, outside the app's audit); a signed URL is a
+bearer link for 300 s and a second opening within it is not audited; a URL still works until a failed delete is retried.
+
+**Retention** (`-502` item 3, `-531`):
+- kept while the person is a member; a terminated member's copies are kept as for a member (`-531` Q3 A);
+- the copies of someone who never finishes joining, and any unused draft, are deleted 30 days after the last photo or after Submit
+  (`-531` Q2 A);
+- deleted when the member withdraws or their data is erased (both reachable for real members only once the end of lock-in is built);
+- once a death is reported nothing is erased — EXCEPT that staff may open and delete an Aadhaar photo showing the whole number
+  (`-531` Q4 A; "open" read as the Aadhaar photo only — `-532` item 9);
+- every deletion decides at execution, under the locks, and re-checks the death report (the `rtbf-legality` rule).
+
+**Deletion mechanics.** A deletion is a row transition in the deciding transaction; the object is deleted after commit (in the
+request, or by a 15-minute sweep that retries in time, never blocking the rows behind a failing one). ⛔ GCS lifecycle rule deletes
+these objects — deletion is the application's, because it depends on the person's state and the death report.
+
+**The bucket's settings — the control under O2** (Row 61 (g)): uniform bucket-level access; ⛔ public access; read granted to the
+API's service account only (and write / delete to the API and the sweep's account); ⛔ object versioning; **soft-delete retention
+ZERO**. ⚠ Google Cloud Storage turns soft delete ON for every new bucket with a 7-day retention by default; setting the retention to
+`0` disables it for the bucket, and Google warns that deleted data then cannot be recovered — which is the point here: a "destroyed"
+copy must not stay recoverable for a week. Provisioned like the repo's existing bucket (`infra/gcp/audit-mirror.tf`): in Terraform,
+with the soft-delete policy set explicitly, ⛔ left to the default.
+
+**Live provider state — UNVERIFIED.** Checked 2026-11-29: this session has ⛔ `gcloud` / `gsutil`, so the live GCP project was ⛔
+read. From the repo: ⛔ Terraform resource or env value exists for `IDENTITY_DOCUMENT_BUCKET`; the only Terraform bucket is the audit
+mirror (a separate project). Before sign-off, BigDev (or a session with `gcloud`) records the bucket's actual `softDeletePolicy`,
+`versioning`, `iamConfiguration` and IAM bindings here as a dated line ([[feedback_verify_before_committing_governance_claims]]).
+
+**Sources** (2026-11-29): Google Cloud docs — "Soft delete" (`docs.cloud.google.com/storage/docs/soft-delete`) and "Disable soft
+delete" (`docs.cloud.google.com/storage/docs/disable-soft-delete`).
+
+---
+
 ## Changelog
 
 | Date | Status flip | Author | Notes |
 |---|---|---|---|
+| 2026-11-29 | Amendment A (KYC identity-document copies) — drafted, UNRATIFIED | BigDev (Solo Builder), via Story 3.16 | Authors the KYC-document portion this ADR's ratification left unauthored, under author-commit `2026-11-29-532` (building `-502` items 2–3 and `-531`). Plain bytes in their own bucket under the provider's at-rest encryption + audited 300 s signed reads (O2's answer; costs stated); retention per `-502` / `-531`; deletion by the app, ⛔ lifecycle rule; soft-delete retention ZERO, ⛔ versioning. The ratified bank-statement portion is unchanged. Live GCP state UNVERIFIED (⛔ `gcloud` in the session). Two-trustee sign-off = roster Row 61 (c). |
 | 2026-08-01 | drafted → ratified (bank-statement portion) | Dhiraj Rahul + Kalpana Bharti | Ratified at the 2026-08-01 Trustee Panel session as part of the ADR-0032/0033/0034/0035 batch, alongside ADR-0036 ratified earlier the same day. Scope explicitly limited to the bank-statement portion — the KYC/death-cert/Note-PDF portions remain unauthored and unratified. `.decision-log.md` Decision `2026-08-01-071`; consent sheet `adr-ratification-consent-sheet-2026-08-01-bank-statement-batch.md`. |
 | 2026-07-26 | (initial draft) | BigDev (Solo Builder) | Bank-statement tier POLICY authored under Story 9.2; storage WIRING resolved via explicit deferral to Story 9.3 |
 | 2026-07-26 | drafted → wired (bank-statement portion closed) | BigDev (Claude) | Story 9.3 WIRED the storage: `BankStatementStorage` port + adapters (Decision D3, own `BANK_STATEMENT_BUCKET`), the `StatementScanner` virus-scan seam, the AR-45 `ResilientCall` at the storage/scanner boundary, `signedReadUrl` on the port/adapters, the dual member/staff upload endpoints. **The retention window is set: 180 days** (one 15-day cycle + audit/appeal tail; GCS lifecycle delete rule; bounds Tier-1 PII exposure). Metadata persists as the `reconciliation.statement-uploaded` events_log event (object key + counts, never the entries — the 9.1 events_log-direct precedent), NOT a new table. The "partial: bank-statement portion" caveat on adr-index row 129 is discharged. |

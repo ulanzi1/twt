@@ -1,3 +1,8 @@
+# last_updated: 2026-11-29t (STORY 3.16 — Task 0.6 DONE: ADR-0034 Amendment A (KYC identity-document copies) — drafted, UNRATIFIED, under
+#   `-532`: plain bytes in their own bucket under the provider's at-rest encryption + audited 300 s signed reads (O2; costs stated), the
+#   retention of `-502` / `-531`, deletion by the app, soft-delete retention ZERO (GCS defaults it ON, 7 days — Google docs) and ⛔
+#   versioning; the ratified bank-statement text unchanged, its envelope-encryption claim noted as unbuilt. ⚠ Live GCP state UNVERIFIED —
+#   ⛔ gcloud in the session. adr-index row dated. Row 3-16 stays ready-for-dev. No code. Not pushed.)
 # last_updated: 2026-11-29s (STORY 3.16 — Task 0.4 DONE: roster Row 61 `identity-documents-live` appended (decision-authored `-531` /
 #   `-532`; the highest was 60 on every ref): nine legs (a)–(i) — the Panel's new "how" line, counsel item by item, the ADR sign-off,
 #   the privacy policy, the spike + device pass, the browser pass, the bucket's settings (soft delete ZERO), deletion words only after

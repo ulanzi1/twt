@@ -471,9 +471,10 @@ function AssignmentCard(props: {
         </span>
       </div>
       {/* ⭐ Story 6.27e (AC6; `-530` VB5 (A)) — the visit note as the SERVER returns it, for every viewer: the text, the shared
-          withheld words (⛔ a blank or a dash), or ⛔ line when there is ⛔ note. Plain text (React escapes it). */}
+          withheld words (⛔ a blank or a dash), or ⛔ line when there is ⛔ note. Plain text (React escapes it). ⭐ Review round 2
+          (R8) — `whitespace-pre-line`: the update box keeps the scheduler's line breaks (R3), so the card must show them. */}
       {(a.notes !== null || a.notesWithheld !== null) && (
-        <p className="text-sm" data-testid="gi-card-notes">
+        <p className="whitespace-pre-line text-sm" data-testid="gi-card-notes">
           <strong>{t('gi.card.notes')}:</strong>{' '}
           {a.notesWithheld !== null ? <WithheldNote reason={a.notesWithheld} testId="gi-card-notes-withheld" /> : a.notes}
         </p>
@@ -1196,6 +1197,16 @@ type BriefingMutation = UseMutationResult<Awaited<ReturnType<typeof api.updateGr
  * ⭐ R2 — the draft follows the SERVER's note: a re-read that brings a changed briefing (saved in another tab, say)
  * replaces an UNTOUCHED draft; under a draft the scheduler has edited it replaces ⛔ either version silently — the box says
  * the briefing changed (the new text is on the card above) and offers to take it; Save keeps the draft's text.
+ *
+ * ⭐ Review round 2 (R10) — (1) the box is read-only while the save is pending (`aria-busy`): text typed after the click is
+ * ⛔ in the saved note; (2) a re-read that brings back the very text THIS box last sent (`mutation.variables`) is the
+ * scheduler's OWN save landing, ⛔ another tab's: it raises no notice and leaves the draft as it now is (they may have typed
+ * since the save settled and before the re-read arrived — the save itself is ⛔ held pending until the re-read, because a
+ * refetch can rejoin a hung fetch and would lock the box); (3) the flag is cleared when the draft is edited back to the
+ * server's text, so it cannot return on the next keystroke; (4) "Use the current briefing" is disabled while a save is
+ * pending (a failed save would otherwise have lost the draft it replaced); (5) the notice is a `role="status"` region that
+ * stays MOUNTED, empty, and is filled when it applies — a live region inserted already holding its text is not reliably
+ * announced (invariant family 13 (d)).
  */
 function BriefingUpdate(props: { assignment: api.GroundInspectionAssignmentT; mutation: BriefingMutation }): ReactElement {
   const { mutation } = props;
@@ -1204,31 +1215,50 @@ function BriefingUpdate(props: { assignment: api.GroundInspectionAssignmentT; mu
   // The server note the draft was last in step with (React's "adjust state when a prop changes", ⛔ an effect).
   const [base, setBase] = useState(server);
   const [changedElsewhere, setChangedElsewhere] = useState(false);
+  // What THIS box last sent; TanStack keeps it after the save settles.
+  const sent = mutation.variables;
   if (server !== base) {
     setBase(server);
-    if (text === base || text === server) {
+    if (server === sent) {
+      setChangedElsewhere(false);
+    } else if (text === base || text === server) {
       setText(server);
       setChangedElsewhere(false);
     } else {
       setChangedElsewhere(true);
     }
   }
+  const showChanged = changedElsewhere && text !== server;
   const warningId = useId();
   return (
     <div className="flex flex-col gap-1" data-testid="gi-briefing-update">
       <label className="flex flex-col text-sm">
         {t('gi.briefing.label')}
-        <textarea className="rounded border px-2 py-1" rows={3} value={text} aria-describedby={warningId} onChange={(e) => setText(e.target.value)} />
+        <textarea
+          className="rounded border px-2 py-1"
+          rows={3}
+          value={text}
+          aria-describedby={warningId}
+          readOnly={mutation.isPending}
+          aria-busy={mutation.isPending}
+          onChange={(e) => {
+            setText(e.target.value);
+            if (e.target.value === server) setChangedElsewhere(false);
+          }}
+        />
       </label>
       <p id={warningId} className="text-xs text-amber-800">
         {t('gi.schedule.notesWarning')}
       </p>
-      {changedElsewhere && text !== server && (
-        <div className="flex flex-col gap-1" data-testid="gi-briefing-changed">
-          <p className="text-xs text-amber-800">{t('gi.briefing.changedElsewhere')}</p>
+      <p role="status" className="text-xs text-amber-800" data-testid="gi-briefing-notice">
+        {showChanged ? t('gi.briefing.changedElsewhere') : null}
+      </p>
+      {showChanged && (
+        <div data-testid="gi-briefing-changed">
           <button
-            className="self-start rounded border px-2 py-1 text-xs"
+            className="rounded border px-2 py-1 text-xs disabled:opacity-50"
             type="button"
+            disabled={mutation.isPending}
             onClick={() => {
               setText(server);
               setChangedElsewhere(false);

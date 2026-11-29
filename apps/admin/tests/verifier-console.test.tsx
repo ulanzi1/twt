@@ -737,6 +737,22 @@ describe('<SignalsPanel> — Story 6.27b X2, a WITHHELD note is said in words', 
     expect(within(rows[1]!).getByTestId('ground-inspection-notes')).toHaveTextContent('GATE-was-locked');
     expect(within(rows[1]!).getByRole('img')).toHaveAttribute('alt', 'The front door');
   });
+
+  // ⭐ Story 6.27e review round 2 (R8) — the scheduler's briefing is written in a box that keeps line breaks (R3), so the
+  // console shows them too. jsdom computes no CSS: the class is what is pinned.
+  it('a readable visit note keeps its line breaks on the console (whitespace-pre-line)', () => {
+    render(
+      <SignalsPanel
+        packet={{
+          ...PRESENT_PACKET,
+          groundInspection: { status: 'present', assignments: [assignment({ groundInspectionId: 'plain', notes: 'First line\nSecond line' })] },
+        }}
+      />,
+    );
+    const note = screen.getByTestId('ground-inspection-notes');
+    expect(note).toHaveClass('whitespace-pre-line');
+    expect(note.textContent).toBe('First line\nSecond line');
+  });
 });
 
 describe('<ScopeChrome>/<ScopeSwitcher> — cross-Pariwar scope (AC3, D8)', () => {

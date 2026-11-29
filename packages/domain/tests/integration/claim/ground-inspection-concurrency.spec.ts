@@ -565,35 +565,85 @@ describe.skipIf(!hasDatabase)('ground inspection — two-connection concurrency 
   // lock the second would check a stale row, pass, and its UPDATE would overwrite the findings note once the first
   // committed — the red this leg exists to show.
 
-  /** Run `fn` on its own connection inside a scope tx that stays OPEN (its locks held) until `commit()`. */
+  /**
+   * Run `fn` on its own connection inside a scope tx that stays OPEN (its locks held) until `commit()`.
+   * ⭐ Review round 2 (R11) — if `fn` REJECTS after the `BEGIN`, no handle is returned, so the tx is rolled back and the
+   * connection released HERE (as `onOwnTx` does): a leaked open tx would keep its row lock and hang every later leg.
+   */
   async function holdOpen<T>(fn: (c: pg.PoolClient) => Promise<T>) {
     const client = await pool.connect();
-    await client.query('BEGIN');
-    await client.query('SET LOCAL ROLE twt_app');
-    await setPariwarScope(client, PARIWAR_A);
-    const result = await fn(client);
-    return {
-      result,
-      async commit() {
-        try {
-          await client.query('COMMIT');
-        } finally {
-          client.release();
-        }
-      },
-    };
+    try {
+      await client.query('BEGIN');
+      await client.query('SET LOCAL ROLE twt_app');
+      await setPariwarScope(client, PARIWAR_A);
+      const pid = Number((await client.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid);
+      const result = await fn(client);
+      let done = false;
+      return {
+        result,
+        /** The holder's backend pid — the waiter must be blocked BY it, ⛔ merely on some lock. */
+        pid,
+        async commit() {
+          if (done) return; // ⛔ a second COMMIT on a client already handed back to the pool
+          done = true;
+          try {
+            await client.query('COMMIT');
+          } finally {
+            client.release();
+          }
+        },
+      };
+    } catch (err) {
+      // A ROLLBACK that itself fails leaves the connection in an unknown state: destroy it (`release(true)`), ⛔ pool it.
+      const rollbackFailed = await client.query('ROLLBACK').then(
+        () => false,
+        () => true,
+      );
+      client.release(rollbackFailed);
+      throw err;
+    }
   }
 
-  /** Wait until some backend is blocked on a lock while touching `claim_ground_inspections`. */
-  async function waitUntilAssignmentBlocked(): Promise<void> {
-    for (let i = 0; i < 250; i += 1) {
-      const r = await pool.query<{ n: string }>(
-        `SELECT count(*)::text AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query ILIKE '%claim_ground_inspections%'`,
-      );
-      if (Number(r.rows[0]!.n) > 0) return;
-      await new Promise((res) => setTimeout(res, 20));
+  /**
+   * ⭐ Review round 2 (R11) — `onOwnTx` that records ITS connection's backend pid (before `fn` runs), so the wait below
+   * watches THIS writer and ⛔ any backend on the table: a waiter from a spec file running at the same time on the shared
+   * database must not be able to satisfy it (the holder would commit before the update had queued, and a no-`FOR UPDATE`
+   * mutant could pass leg (a)).
+   */
+  const ownTxWithPid = <T>(box: { pid: number }, fn: (c: pg.PoolClient) => Promise<T>): Promise<T> =>
+    onOwnTx(async (c) => {
+      box.pid = Number((await c.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid);
+      return fn(c);
+    });
+
+  /**
+   * Wait until THAT backend (`box.pid`, set once its tx has begun) is blocked BY the holder (`pg_blocking_pids`) — ⛔ merely
+   * waiting on some lock. If the writer SETTLES first it fails fast with ITS OWN error (a rejection) or says it never
+   * blocked, instead of polling out the clock and masking the real error behind a generic timeout.
+   */
+  async function waitUntilBlockedBy(box: { pid: number }, holderPid: number, writer: Promise<unknown>): Promise<void> {
+    let stop = false;
+    const settledFirst = writer.then(() => {
+      throw new Error('the second writer finished without ever blocking behind the held row lock');
+    });
+    settledFirst.catch(() => undefined); // observed by the race below; ⛔ an unhandled rejection once the holder has committed
+    const poll = (async () => {
+      for (let i = 0; i < 250 && !stop; i += 1) {
+        const r = await pool.query<{ n: string }>(
+          'SELECT count(*)::text AS n FROM pg_stat_activity WHERE pid = $1::int AND $2::int = ANY(pg_blocking_pids($1::int))',
+          [box.pid, holderPid],
+        );
+        if (Number(r.rows[0]!.n) > 0) return;
+        await new Promise((res) => setTimeout(res, 20));
+      }
+      throw new Error('the second writer never blocked behind the held row lock');
+    })();
+    try {
+      await Promise.race([poll, settledFirst]);
+    } finally {
+      stop = true;
+      poll.catch(() => undefined);
     }
-    throw new Error('the second writer never blocked on the assignment row lock');
   }
 
   const noteState = async (gid: string) =>
@@ -620,10 +670,14 @@ describe.skipIf(!hasDatabase)('ground inspection — two-connection concurrency 
       const gid = await briefedAssignment(cid, 'findings-then-briefing');
       expect(await noteState(gid)).toEqual({ notes: 'enc:v1:brief', author: ADMIN, briefing: true });
       const holder = await holdOpen((c) => findings(c, gid));
-      const update = onOwnTx((c) => briefing(c, gid));
+      const waiter = { pid: 0 };
+      const update = ownTxWithPid(waiter, (c) => briefing(c, gid));
       update.catch(() => undefined); // observed below; ⛔ an unhandled rejection while the holder commits
-      await waitUntilAssignmentBlocked();
-      await holder.commit();
+      try {
+        await waitUntilBlockedBy(waiter, holder.pid, update);
+      } finally {
+        await holder.commit(); // ⛔ a failed wait must never leave the holder's row lock (and connection) held
+      }
       await expect(update).rejects.toBeInstanceOf(GroundInspectionBriefingNotEditableError);
       expect(await noteState(gid)).toEqual({ notes: 'enc:v1:findings', author: INSPECTOR, briefing: false });
     },
@@ -636,12 +690,59 @@ describe.skipIf(!hasDatabase)('ground inspection — two-connection concurrency 
       const cid = await seedClaimInVerification();
       const gid = await briefedAssignment(cid, 'briefing-then-findings');
       const holder = await holdOpen((c) => briefing(c, gid));
-      const write = onOwnTx((c) => findings(c, gid));
+      const waiter = { pid: 0 };
+      const write = ownTxWithPid(waiter, (c) => findings(c, gid));
       write.catch(() => undefined);
-      await waitUntilAssignmentBlocked();
-      await holder.commit();
+      try {
+        await waitUntilBlockedBy(waiter, holder.pid, write);
+      } finally {
+        await holder.commit();
+      }
       await expect(write).resolves.toMatchObject({ notesCiphertext: 'enc:v1:findings', notesIsBriefing: false });
       expect(await noteState(gid)).toEqual({ notes: 'enc:v1:findings', author: INSPECTOR, briefing: false });
+    },
+    TIMEOUT,
+  );
+
+  // ⭐ Review round 2 (R11) — the helper above must not leak: a held write that REJECTS is rolled back AND its connection
+  // released. Both are checked. The pool hands the released client straight back (LIFO), so the probe below runs on THE
+  // SAME connection: had the rollback been skipped it would still be inside the held tx with `SET LOCAL ROLE twt_app` in
+  // force (a `pg_stat_activity` look would see only the probe's own query); and ⛔ connection may be left checked out.
+  it(
+    '⭐ 6.27e review round 2 R11 — `holdOpen` rolls back and releases its connection when the held write rejects (⛔ a leaked open tx)',
+    async () => {
+      await expect(
+        holdOpen(async () => {
+          throw new Error('the held write failed');
+        }),
+      ).rejects.toThrow('the held write failed');
+      expect(pool.totalCount - pool.idleCount).toBe(0); // no connection left checked out
+      const probe = await pool.connect();
+      try {
+        const who = (await probe.query<{ u: string }>('SELECT current_user AS u')).rows[0]!.u;
+        expect(who).not.toBe('twt_app'); // the tx's `SET LOCAL ROLE` was rolled back with it
+      } finally {
+        probe.release();
+      }
+    },
+    TIMEOUT,
+  );
+
+  // ⭐ Review round 2 (R11) — a writer that SETTLES without ever blocking fails fast with its own error.
+  it(
+    '⭐ 6.27e review round 2 R11 — a writer that finishes without blocking is reported as that, ⛔ a generic timeout',
+    async () => {
+      const cid = await seedClaimInVerification();
+      const gid = await briefedAssignment(cid, 'no-holder');
+      const holder = await holdOpen(async () => 'holds nothing'); // takes no lock on the row
+      const waiter = { pid: 0 };
+      const write = ownTxWithPid(waiter, (c) => findings(c, gid));
+      write.catch(() => undefined);
+      try {
+        await expect(waitUntilBlockedBy(waiter, holder.pid, write)).rejects.toThrow('finished without ever blocking');
+      } finally {
+        await holder.commit();
+      }
     },
     TIMEOUT,
   );

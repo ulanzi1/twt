@@ -324,7 +324,8 @@ export function SignalsPanel({
                     <WithheldNote reason={a.notesWithheld} />
                   </p>
                 ) : a.notes ? (
-                  <p className="mt-1 text-xs opacity-80" data-testid="ground-inspection-notes">
+                  // ⭐ 6.27e review round 2 (R8) — line breaks kept: the scheduler's briefing is written in a box that keeps them.
+                  <p className="mt-1 whitespace-pre-line text-xs opacity-80" data-testid="ground-inspection-notes">
                     {a.notes}
                   </p>
                 ) : null}

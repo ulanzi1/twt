@@ -8,7 +8,9 @@ import { describe, expect, it } from 'vitest';
 
 import { type VisitNoteRow, visitNoteWithheld, withheldUnlessAuthor } from '../../src/modules/claims/hidden-reader-notes.js';
 
-const INSPECTOR = '99999999-9999-4999-8999-999999999999';
+// ⭐ Review round 2 (R9) — HEX LETTERS, on purpose: an all-digit id is its own upper-case form, so a `.toUpperCase()` "case
+// variant" of it varies nothing and the M4 leg below would pass with `.toLowerCase()` gone from `normalizeActorId`.
+const INSPECTOR = 'abcdefab-cdef-4bcd-8ef0-abcdefabcdef';
 const SCHEDULER = '88888888-8888-4888-8888-888888888888';
 const OTHER = '77777777-7777-4777-8777-777777777777';
 
@@ -32,6 +34,14 @@ describe('visitNoteWithheld (Story 6.27e — `-521` C, `-530` VB1 (C) with the s
   it.each(['own_visit', 'check_failed'] as const)('the author branch is kept (6.27b Y8): the reader reads a note they wrote, briefing or not (%s)', (reason) => {
     expect(visitNoteWithheld(reason, briefing({ notesAuthorActorId: INSPECTOR, notesIsBriefing: false, status: 'completed' }), INSPECTOR)).toBeNull();
     expect(visitNoteWithheld(reason, briefing({ notesAuthorActorId: OTHER, inspectorActorId: SCHEDULER, notesIsBriefing: false }), OTHER)).toBeNull();
+  });
+
+  // ⭐ Review round 2 (R9) — the AUTHOR side of the same comparison: a stored case / space variant of the reader's own id.
+  it('the author branch compares through `isSameActorId` (a stored upper-case, padded variant of the reader\'s id is still their note)', () => {
+    expect(
+      visitNoteWithheld('own_visit', briefing({ notesAuthorActorId: ` ${INSPECTOR.toUpperCase()} `, notesIsBriefing: false, status: 'completed', inspectorActorId: OTHER }), INSPECTOR),
+    ).toBeNull();
+    expect(withheldUnlessAuthor('check_failed', INSPECTOR.toUpperCase(), INSPECTOR)).toBeNull();
   });
 
   it.each(['own_visit', 'check_failed'] as const)('M2 — a reader who is ⛔ the row\'s inspector never reads its briefing (%s)', (reason) => {

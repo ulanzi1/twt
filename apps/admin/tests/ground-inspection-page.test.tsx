@@ -663,13 +663,129 @@ describe('<GroundInspectionPage>', () => {
         await refetch();
         await waitFor(() => expect(screen.getByTestId('gi-card-notes')).toHaveTextContent('Updated in another tab.'));
         expect(screen.getByRole('textbox', { name: 'Update briefing' })).toHaveValue('My draft.');
-        expect(screen.getByTestId('gi-briefing-changed')).toHaveTextContent(
+        // ⭐ Round 2 (R10, family 13 (d)) — the notice is a `status` region that stays MOUNTED (empty until it applies), so a
+        // screen-reader user hears its text arrive; the button lives beside it.
+        const notice = screen.getByTestId('gi-briefing-notice');
+        expect(notice).toHaveAttribute('role', 'status');
+        expect(notice).toHaveTextContent(
           'This briefing was changed since you started editing. The current briefing is shown above. Saving will replace it with your text.',
         );
         await user.click(screen.getByRole('button', { name: 'Use the current briefing' }));
         expect(screen.getByRole('textbox', { name: 'Update briefing' })).toHaveValue('Updated in another tab.');
         expect(screen.queryByTestId('gi-briefing-changed')).not.toBeInTheDocument();
+        expect(screen.getByTestId('gi-briefing-notice')).toBeEmptyDOMElement();
       });
+
+      // ⭐ Round 2 (R10) — "Use the current briefing" is disabled while a save is pending: were the save to fail, the draft it
+      // replaced would be lost.
+      it('"Use the current briefing" is disabled while a save is pending', async () => {
+        twoReads();
+        vi.mocked(api.updateGroundInspectionBriefing).mockReturnValue(new Promise(() => undefined));
+        const user = userEvent.setup();
+        renderWithClient(<GroundInspectionPage pariwarId={PARIWAR} />);
+        await loadScope();
+        const box = await screen.findByRole('textbox', { name: 'Update briefing' });
+        await user.clear(box);
+        await user.type(box, 'My draft.');
+        await refetch();
+        const useCurrent = await screen.findByRole('button', { name: 'Use the current briefing' });
+        expect(useCurrent).toBeEnabled();
+        await user.click(screen.getByRole('button', { name: 'Save briefing' }));
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Use the current briefing' })).toBeDisabled());
+      });
+
+      // ⭐ Round 2 (R10) — a draft edited BACK to the server's text is in step again: the flag is cleared, so the notice
+      // does not return on the next keystroke.
+      it('a draft edited back to the current briefing clears the notice for good; a further keystroke does not bring it back', async () => {
+        twoReads();
+        const user = userEvent.setup();
+        renderWithClient(<GroundInspectionPage pariwarId={PARIWAR} />);
+        await loadScope();
+        const box = await screen.findByRole('textbox', { name: 'Update briefing' });
+        await user.clear(box);
+        await user.type(box, 'My draft.');
+        await refetch();
+        await waitFor(() => expect(screen.getByTestId('gi-briefing-changed')).toBeInTheDocument());
+        await user.clear(screen.getByRole('textbox', { name: 'Update briefing' }));
+        await user.type(screen.getByRole('textbox', { name: 'Update briefing' }), 'Updated in another tab.');
+        expect(screen.queryByTestId('gi-briefing-changed')).not.toBeInTheDocument();
+        await user.type(screen.getByRole('textbox', { name: 'Update briefing' }), '!');
+        expect(screen.getByRole('textbox', { name: 'Update briefing' })).toHaveValue('Updated in another tab.!');
+        expect(screen.queryByTestId('gi-briefing-changed')).not.toBeInTheDocument();
+      });
+    });
+
+    // ⭐ Round 2 (R10) — while the save is pending the box is read-only: text typed after the click is ⛔ in the saved note,
+    // and the re-read of the scheduler's OWN save would otherwise raise "changed since you started editing".
+    it('review round 2 R10 — the box is read-only while the save is pending, and editable again once it ends', async () => {
+      vi.mocked(api.listGroundInspection).mockResolvedValue({ assignments: [makeAssignment({ notes: 'Old brief.', briefingEditable: true })] });
+      let finish: (v: { groundInspectionId: string; status: 'scheduled' }) => void = () => undefined;
+      vi.mocked(api.updateGroundInspectionBriefing).mockReturnValue(
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+      );
+      const user = userEvent.setup();
+      renderWithClient(<GroundInspectionPage pariwarId={PARIWAR} />);
+      await loadScope();
+      const box = await screen.findByRole('textbox', { name: 'Update briefing' });
+      expect(box).not.toHaveAttribute('readonly');
+      await user.type(box, '!');
+      await user.click(screen.getByRole('button', { name: 'Save briefing' }));
+      await waitFor(() => expect(screen.getByRole('textbox', { name: 'Update briefing' })).toHaveAttribute('readonly'));
+      expect(screen.getByRole('textbox', { name: 'Update briefing' })).toHaveAttribute('aria-busy', 'true');
+      await user.type(screen.getByRole('textbox', { name: 'Update briefing' }), 'more');
+      expect(screen.getByRole('textbox', { name: 'Update briefing' })).toHaveValue('Old brief.!');
+      await act(async () => {
+        finish({ groundInspectionId: 'gi-1', status: 'scheduled' });
+      });
+      await waitFor(() => expect(screen.getByRole('textbox', { name: 'Update briefing' })).not.toHaveAttribute('readonly'));
+      expect(screen.getByRole('textbox', { name: 'Update briefing' })).toHaveAttribute('aria-busy', 'false');
+      expect(screen.getByTestId('gi-briefing-notice')).toBeEmptyDOMElement();
+    });
+
+    // ⭐ Round 2 (R10) — the save settles BEFORE its re-read arrives (the page does not hold the mutation until then). The box
+    // is editable in that gap; what comes back is the text THIS box sent, so no notice is raised for a change nobody else made,
+    // and what the scheduler typed in the gap stays.
+    it('review round 2 R10 — the re-read of the scheduler\'s OWN save raises no notice, even after they typed in the gap before it arrived', async () => {
+      let release: () => void = () => undefined;
+      vi.mocked(api.listGroundInspection)
+        .mockResolvedValueOnce({ assignments: [makeAssignment({ notes: 'Old brief.', briefingEditable: true })] })
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              release = () => resolve({ assignments: [makeAssignment({ notes: 'Old brief.!', briefingEditable: true })] });
+            }),
+        )
+        .mockResolvedValue({ assignments: [makeAssignment({ notes: 'Old brief.!', briefingEditable: true })] });
+      vi.mocked(api.updateGroundInspectionBriefing).mockResolvedValue({ groundInspectionId: 'gi-1', status: 'scheduled' });
+      const user = userEvent.setup();
+      renderWithClient(<GroundInspectionPage pariwarId={PARIWAR} />);
+      await loadScope();
+      const box = await screen.findByRole('textbox', { name: 'Update briefing' });
+      await user.type(box, '!');
+      await user.click(screen.getByRole('button', { name: 'Save briefing' }));
+      await waitFor(() => expect(api.updateGroundInspectionBriefing).toHaveBeenCalledWith(PARIWAR, CLAIM, expect.any(String), { notes: 'Old brief.!' }));
+      // The save has settled; its re-read is on the way (held). The box is editable again — type into the gap.
+      await waitFor(() => expect(screen.getByRole('textbox', { name: 'Update briefing' })).not.toHaveAttribute('readonly'));
+      await user.type(screen.getByRole('textbox', { name: 'Update briefing' }), '?');
+      await act(async () => {
+        release();
+      });
+      await waitFor(() => expect(screen.getByTestId('gi-card-notes')).toHaveTextContent('Old brief.!'));
+      expect(screen.getByRole('textbox', { name: 'Update briefing' })).toHaveValue('Old brief.!?');
+      expect(screen.queryByTestId('gi-briefing-changed')).not.toBeInTheDocument();
+      expect(screen.getByTestId('gi-briefing-notice')).toBeEmptyDOMElement();
+    });
+
+    // ⭐ Round 2 (R8) — the update box keeps the scheduler's line breaks (R3), so the card shows them too.
+    it('review round 2 R8 — the card keeps the line breaks of the visit note', async () => {
+      vi.mocked(api.listGroundInspection).mockResolvedValue({ assignments: [makeAssignment({ notes: 'First line\nSecond line' })] });
+      renderWithClient(<GroundInspectionPage pariwarId={PARIWAR} />);
+      await loadScope();
+      const notes = await screen.findByTestId('gi-card-notes');
+      expect(notes).toHaveClass('whitespace-pre-line');
+      expect(notes.textContent).toContain('First line\nSecond line');
     });
 
     it.each([

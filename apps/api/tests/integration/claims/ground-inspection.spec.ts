@@ -1005,6 +1005,61 @@ describe.skipIf(!hasDatabase)('Ground-inspection admin surface — E2E (:5433)',
     expect(denied.statusCode).toBe(403);
   });
 
+  // ⭐ Story 6.27e code review round 2 (R12; invariant family 3) — the BLOCK dimension of the new surfaces. `-530` VB5 shows
+  // the briefing on the visit card because a Block Admin holds the conduct key but ⛔ `claim.verify`, so without the card
+  // a Block Admin inspector could never read theirs; every other 6.27e leg reads `?district=` and audits `block: null`.
+  it('6.27e review round 2 R12 — a block-tagged visit: the block_admin inspector reads the district_admin\'s briefing through ?block=, the scheduler updates it, the audit line names the block, a wrong-block admin is denied', async () => {
+    const pariwarId = randomUUID();
+    await publishTree(pariwarId, DISTRICT, [BLOCK, OTHER_BLOCK]);
+    const claimCaseId = await seedClaim(pariwarId, { toVerification: true });
+    const blockAdmin = await authenticate();
+    await grant(blockAdmin.userId, pariwarId, 'block_admin', 'block', BLOCK);
+    const districtAdmin = await authenticate();
+    await grant(districtAdmin.userId, pariwarId, 'district_admin', 'district', DISTRICT);
+    const wrongBlock = await authenticate();
+    await grant(wrongBlock.userId, pariwarId, 'block_admin', 'block', OTHER_BLOCK);
+
+    const sched = await schedule(districtAdmin.client, pariwarId, claimCaseId, {
+      block: BLOCK,
+      inspectorActorId: blockAdmin.userId,
+      notes: 'Ask the neighbour on the left first.',
+    });
+    expect(sched.statusCode, sched.body).toBe(201);
+    const gid = sched.json<{ groundInspectionId: string }>().groundInspectionId;
+    const rowOf = async (who: { client: Client }) => {
+      const res = await who.client.inject({ method: 'GET', url: `${base(pariwarId, claimCaseId)}?block=${BLOCK}` });
+      expect(res.statusCode, res.body).toBe(200);
+      const row = res
+        .json<{ assignments: Array<{ groundInspectionId: string; block: string | null; notes: string | null; notesWithheld: string | null; briefingEditable: boolean }> }>()
+        .assignments.find((a) => a.groundInspectionId === gid);
+      expect(row, 'the block-tagged visit is in the ?block= read').toBeDefined();
+      return row!;
+    };
+
+    // The Block Admin inspector (their own visit is pending ⇒ a hidden reader) reads the briefing; ⛔ the box; the scheduler has it.
+    expect(await rowOf(blockAdmin)).toMatchObject({ block: BLOCK, notes: 'Ask the neighbour on the left first.', notesWithheld: null, briefingEditable: false });
+    expect(await rowOf(districtAdmin)).toMatchObject({ briefingEditable: true });
+
+    const put = (who: { client: Client }, notes: string) =>
+      who.client.inject({ method: 'PUT', url: `${base(pariwarId, claimCaseId)}/${gid}/briefing`, payload: { notes } });
+    // A block admin of ANOTHER block is denied by the conduct GATE at the row's own block — ⛔ by the writer's own scheduler
+    // check (`briefing_not_scheduler`, which this person would ALSO fail, so the status alone cannot tell them apart); it
+    // cannot READ the block either; and the note stands.
+    const byWrongBlock = await put(wrongBlock, 'Not my block.');
+    expect([byWrongBlock.statusCode, errCode(byWrongBlock).code]).toEqual([403, 'authz.forbidden']);
+    const readByWrongBlock = await wrongBlock.client.inject({ method: 'GET', url: `${base(pariwarId, claimCaseId)}?block=${BLOCK}` });
+    expect(readByWrongBlock.statusCode, readByWrongBlock.body).toBe(403);
+    expect(await rowOf(blockAdmin)).toMatchObject({ notes: 'Ask the neighbour on the left first.' });
+
+    const ok = await put(districtAdmin, 'Updated brief.');
+    expect(ok.statusCode, ok.body).toBe(200);
+    expect(await rowOf(blockAdmin)).toMatchObject({ notes: 'Updated brief.', notesWithheld: null });
+    // The audit line carries the ROW's block (ids only, ⛔ the note text).
+    const audit = td.auditSink.ofType('admin_ground_inspection.briefing_updated').find((e) => e.context?.['ground_inspection_id'] === gid);
+    expect(audit?.context).toEqual({ ground_inspection_id: gid, district: DISTRICT, block: BLOCK });
+    expect(JSON.stringify(audit)).not.toContain('Updated brief.');
+  });
+
   it('reschedule changing `block` → 409 ground_inspection.block_immutable (and clearing it is equally refused)', async () => {
     const pariwarId = randomUUID();
     await publishTree(pariwarId, DISTRICT, [BLOCK, OTHER_BLOCK]);

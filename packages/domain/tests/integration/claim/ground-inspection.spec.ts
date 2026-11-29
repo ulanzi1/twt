@@ -15,9 +15,11 @@ import { claimId as toClaimId, memberId as toMemberId } from '../../../src/ids/i
 import type { ClaimId, MemberId } from '../../../src/ids/index.js';
 
 /** UUID actor ids — `events_log.actor_id` is a uuid column (the projector writes the acting actor
- *  there), and the inspector-identity guard compares acting actor === inspector, so both are UUIDs. */
-const INSPECTOR = '99999999-9999-9999-9999-999999999999';
-const ADMIN = '88888888-8888-8888-8888-888888888888';
+ *  there), and the inspector-identity guard compares acting actor === inspector, so both are UUIDs.
+ *  ⭐ 6.27e review round 2 (R9) — HEX LETTERS, on purpose: an all-digit id is its own upper-case form, so every
+ *  `.toUpperCase()` "case variant" of it (the 6.27b Y8 legs below included) varied nothing. */
+const INSPECTOR = 'abcdef99-9999-4999-8999-abcdef999999';
+const ADMIN = 'abcdef88-8888-4888-8888-abcdef888888';
 import {
   GroundInspectionBriefingNotEditableError,
   GroundInspectionBriefingNotSchedulerError,
@@ -490,8 +492,13 @@ describe.skipIf(!hasDatabase)('ground inspection (PARIWAR_A scope)', () => {
 
     const row = (await scheduleGroundInspection(client, scheduleInput(cid, { notesCiphertext: 'enc:v1:briefing' }))).groundInspection;
     await expect(update(row.groundInspectionId, INSPECTOR)).rejects.toBeInstanceOf(GroundInspectionBriefingNotSchedulerError);
-    // The scheduler's id compares through the ONE normaliser (a case variant matches).
-    expect((await update(row.groundInspectionId, ` ${ADMIN.toUpperCase()} `)).notesCiphertext).toBe('enc:v1:new');
+    // The scheduler's id compares through the ONE normaliser, on BOTH sides (`ADMIN` has hex letters, so its upper-case form
+    // really differs): the acting id as an upper-case, padded variant — the note's author is stored NORMALISED …
+    const viaVariant = await update(row.groundInspectionId, ` ${ADMIN.toUpperCase()} `);
+    expect([viaVariant.notesCiphertext, viaVariant.notesAuthorActorId]).toEqual(['enc:v1:new', ADMIN]);
+    // … and the STORED id as an upper-case variant (a legacy or hand-seeded row) against the plain acting id.
+    await client.query('UPDATE claim_ground_inspections SET scheduled_by_actor = $2 WHERE ground_inspection_id = $1', [row.groundInspectionId, ADMIN.toUpperCase()]);
+    expect((await update(row.groundInspectionId, ADMIN)).notesCiphertext).toBe('enc:v1:new');
 
     // A legacy row whose `scheduled_by_actor` is NULL (the column is nullable; the writers always set it) — fail CLOSED (M34).
     const nullScheduler = (await scheduleGroundInspection(client, scheduleInput(cid))).groundInspection;

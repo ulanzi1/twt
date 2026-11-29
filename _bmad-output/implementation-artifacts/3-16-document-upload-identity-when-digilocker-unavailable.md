@@ -71,7 +71,7 @@ generated or consenting-volunteer faces kept OUTSIDE the repo). A fixture in the
 
 # Story 3.16: Upload a PAN, a Masked Aadhaar and a Selfie When DigiLocker Is Unavailable — and Staff Check Them
 
-Status: ready-for-dev
+Status: in-progress
 
 > ⭐ **The Panel no longer gates the build.** `2026-11-25-502` RULED the route (follow-up Q1 E, with A as the fallback) and the
 > holding (Q4 B). ⚠ Go-live waits on a new roster row (Row 61, Task 0.4): the Panel's answers to PQ1–PQ5, counsel's points (DL13 (b) —
@@ -1037,8 +1037,8 @@ it. It blocks ⛔ build and ⛔ merge.
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — Governance first** ([[feedback_governance_commits_precede_implementation]]; nothing below Task 1 before 0.3–0.6 are committed)
-  - [ ] 0.1 `git fetch origin`; re-read every number in the NUMBERS block across every ref and worktree; re-read `-502`, `-503`,
+- [x] **Task 0 — Governance first** ([[feedback_governance_commits_precede_implementation]]; nothing below Task 1 before 0.3–0.6 are committed)
+  - [x] 0.1 `git fetch origin`; re-read every number in the NUMBERS block across every ref and worktree; re-read `-502`, `-503`,
         `-516` and this file's Found facts F5–F13 at the new tip (a 3.13-area change since `f6011d6b` invalidates a DL — stop and say so).
   - [x] 0.2 Put O1–O4 and O6–O8 to BigDev (question dialogs, recommendations first; O5 is the Panel's — PQ5). Show BigDev the Hindi
         drafts of the member words (DL12) BEFORE asking O6. Record the answers verbatim in the Debug Log. Then amend every site that
@@ -1075,7 +1075,7 @@ it. It blocks ⛔ build and ⛔ merge.
   - [x] 0.6 Author ADR-0034's KYC-document portion as an AMENDMENT section (status `drafted`; no edit of the ratified bank-statement
         text): the port, O2's answer (the provider's at-rest encryption, readable copies, 300 s signed links) and its costs, the reads, Q4 B's retention, DL7's mechanics, the bucket's settings; check the live GCS project
         state before writing any provider claim ([[feedback_verify_before_committing_governance_claims]]) — no bucket exists today; say so.
-  - [ ] 0.7 Sprint-status: row `ready-for-dev → in-progress` with a dated comment line.
+  - [x] 0.7 Sprint-status: row `ready-for-dev → in-progress` with a dated comment line.
 
 - [ ] **Task 1 — The masking spike (DL4)** (AC 1)
   - [ ] 1.1 Build a synthetic still set OUTSIDE the repo (TEST IMAGES rule). Never a real document or face.

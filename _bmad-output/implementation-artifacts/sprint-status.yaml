@@ -1,3 +1,7 @@
+# last_updated: 2026-11-29u (STORY 3.16 — TASK 0 COMPLETE (governance first): `-531` Trustee-ratified and `-532` author-commit, each
+#   committed ALONE; roster Row 61 `identity-documents-live`; ADR-0034 Amendment A (drafted, UNRATIFIED; live GCP state unverified);
+#   row `3-16a-resend-unclear-identity-photos` (backlog). Row 3-16 ready-for-dev -> in-progress. Next: Task 1 — the masking spike, on
+#   synthetic stills only, before any capture code; BigDev confirms the branch (Task 1.6). No code. Not pushed.)
 # last_updated: 2026-11-29t (STORY 3.16 — Task 0.6 DONE: ADR-0034 Amendment A (KYC identity-document copies) — drafted, UNRATIFIED, under
 #   `-532`: plain bytes in their own bucket under the provider's at-rest encryption + audited 300 s signed reads (O2; costs stated), the
 #   retention of `-502` / `-531`, deletion by the app, soft-delete retention ZERO (GCS defaults it ON, 7 days — Google docs) and ⛔
@@ -21741,7 +21745,9 @@ development_status:
   # signed URLs); O4, O6, O7 open. ⛔ code.
   # 2026-11-29 (ledger `2026-11-29q`): RULED `-531` (PQ1–PQ5); the re-send for an unclear photo → NEW row `3-16a` (to add with
   # `-532`); the author-commit is `-532`. ⛔ code.
-  3-16-document-upload-identity-when-digilocker-unavailable: ready-for-dev
+  # 2026-11-29 (ledger `2026-11-29u`): TASK 0 DONE — `-531` (Panel) + `-532` (author) committed alone; Row 61; ADR-0034 Amendment A
+  # (drafted); row `3-16a` added. ready-for-dev -> in-progress. Next: Task 1, the masking spike (synthetic stills only). ⛔ code yet.
+  3-16-document-upload-identity-when-digilocker-unavailable: in-progress
   # 3-16a — the re-send for an unclear identity photo (`2026-11-29-531` Q1 (b) B, Trustee-ratified, DR + KB: *"The person may send the
   # photos again … once or more; a meeting stays open as well"*). Minted by author-commit `2026-11-29-532` (BigDev: "New row 3-16a"):
   # a second submitted set per member, uploads by a member already joined, a fresh staff review; the new "how" line for "could not be

@@ -393,6 +393,9 @@ export function createIdentityCheckHandlers(deps: AppDeps) {
               memberId: ids.memberId(memberId),
               actorId,
               actorDisplay: display,
+              // Story 3.16 DL2 (h) — route A: the writer refuses `uploaded_documents` and the two upload-only reasons here
+              // (400 `identity_validation.invalid_shape`); the E review and the destroy act have their own routes.
+              route: 'in_person',
             });
             ok = true;
           } finally {

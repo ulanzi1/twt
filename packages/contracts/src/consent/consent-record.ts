@@ -61,6 +61,8 @@ export const ConsentTypeSchema = z.enum([
   // Story 12.5 (`2026-11-21-483` QE2 (A)) — the member's per-lead agreement to pass the confirmed details to the partner.
   // Lockstep with the domain `consent_type` pgEnum (migration 0214). ⭐ Per lead (`consent_artifact_ref` = `lead_id`).
   'module_lead_handoff',
+  // Lockstep with the domain `consent_type` pgEnum (migration 0222). Story 3.16 — storing the identity photos (`-482` item 2).
+  'identity_document_storage',
 ]);
 export type ConsentTypeSchema = z.output<typeof ConsentTypeSchema>;
 

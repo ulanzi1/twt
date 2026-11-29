@@ -210,6 +210,8 @@
   "identity_check.notice.reason.photo_does_not_match": "Reason: the photo did not match.",
   "identity_check.notice.reason.no_document_shown": "Reason: no photo ID was shown.",
   "identity_check.notice.reason.member_not_reached": "Reason: we could not reach you.",
+  "identity_check.notice.reason.documents_unreadable": "Reason: the photos you sent could not be read clearly.",
+  "identity_check.notice.reason.aadhaar_number_visible": "Reason: your Aadhaar photo showed the whole Aadhaar number, so we deleted it.",
   "identity_check.notice.how": "To finish this, show an original government photo ID (for example your Aadhaar card, PAN card or voter ID card) to the Trust's staff, in person or on a video call. Staff may phone you to arrange it, or you can ask for help here.",
   "identity_check.notice.how_not_reached": "To finish this, show an original government photo ID (for example your Aadhaar card, PAN card or voter ID card) to the Trust's staff, in person or on a video call. You can ask for help here to arrange it.",
   "identity_check.notice.how_details": "To finish this, show the Trust's staff an original government photo ID whose details match the ones you gave when you joined (for example your Aadhaar card, PAN card or voter ID card), in person or on a video call. You can ask for help here to arrange it. If a detail you gave was wrong, ask for help here too.",

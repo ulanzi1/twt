@@ -77,6 +77,7 @@ async function recordNotConfirmed(
       noteCiphertext: `enc:v1:${NOTE_MARKER}`,
       actorId: randomUUID(),
       actorDisplay: RECORDER_MARKER,
+      route: 'in_person',
     }),
   );
 }
@@ -192,6 +193,7 @@ describe.skipIf(!hasDatabase)('Story 3.13a — GET /api/v1/member/identity-check
           noteCiphertext: null,
           actorId: randomUUID(),
           actorDisplay: RECORDER_MARKER,
+          route: 'in_person',
         }),
       );
       expect((await get(t, { token: token(t, memberId, pariwarId) })).body).toEqual({ notice: null });

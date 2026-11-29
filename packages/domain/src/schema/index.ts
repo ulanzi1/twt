@@ -226,6 +226,9 @@ export * from './claim_fee_bank_dates.js';
 // Story 3.13 (0218) — staff checking a typed-in identity in life: one LIVE row per member (a later check supersedes),
 // append-only, tenant-isolated. ⛔ Document number, ⛔ copy (N5).
 export * from './member_identity_validations.js';
+// Story 3.16 (0223) — the uploaded identity photos (PAN card, masked Aadhaar, selfie): attempts (`…_sets`) and copies; append-
+// only, tenant-isolated; a copy is DESTROYED (a one-way row transition), never deleted as a row. ⛔ Number, ⛔ OCR text.
+export * from './member_identity_documents.js';
 // Story 6.19a — the claim's CONTACT RECORD: `claim_contacts` (one per claim — the claimant side and the filer's
 // per-claim agreement, D15) + `claim_contact_nominees` (one per nominee VERSION — the Tier-1 postal address and
 // the claimant-to-nominee relationship, D5 / D16). Tenant-isolated; SELECT / INSERT / UPDATE, ⛔ no DELETE.

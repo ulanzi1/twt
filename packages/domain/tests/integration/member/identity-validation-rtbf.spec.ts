@@ -43,7 +43,7 @@ describe.skipIf(!hasDatabase)('Story 3.13 — RTBF over the identity check\'s no
       source: 'manual',
     });
     await enterAppScope(client, PID);
-    const base = { pariwarId: PID, memberId: toMemberId(mid), actorId: randomUUID(), actorDisplay: 'Asha' };
+    const base = { pariwarId: PID, memberId: toMemberId(mid), actorId: randomUUID(), actorDisplay: 'Asha', route: 'in_person' as const };
     const firstNote = await encr('ZZ-NOTE phoned twice, no answer');
     const first = await recordIdentityValidation(client, {
       ...base,

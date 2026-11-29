@@ -47,9 +47,12 @@ describe('Story 3.13 — N1a: which strengths staff may check is ONE total map',
     expect(Object.keys(KYC_STRENGTH_STAFF_CHECKABLE).sort()).toEqual([...MEMBER_KYC_VERIFICATION_STRENGTHS].sort());
   });
 
-  it("⭐ today's classification: `self_declared` only", () => {
-    expect(KYC_STAFF_CHECKABLE_STRENGTHS).toEqual(['self_declared']);
+  // Story 3.16 (AC 15 — an EXPECTED flip): row 3-16 classified its new strength `documents_uploaded` as checkable (`-532`
+  // DL2 (b) — the predicate change its Policy meaning names).
+  it('⭐ the classification: `self_declared` and `documents_uploaded`', () => {
+    expect(KYC_STAFF_CHECKABLE_STRENGTHS).toEqual(['self_declared', 'documents_uploaded']);
     expect(isKycStrengthStaffCheckable('self_declared')).toBe(true);
+    expect(isKycStrengthStaffCheckable('documents_uploaded')).toBe(true);
     expect(isKycStrengthStaffCheckable('aadhaar_kyc')).toBe(false);
     expect(isKycStrengthStaffCheckable('unverified')).toBe(false);
     expect(isKycStrengthStaffCheckable('document_checked')).toBe(false);

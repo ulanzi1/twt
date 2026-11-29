@@ -143,6 +143,14 @@ export const CLAIM_FEE_BANK_DATE_FIELD_CLASS = 'claim_fee_bank_date';
 export const MEMBER_IDENTITY_VALIDATION_FIELD_CLASS = 'member_identity_validation';
 
 /**
+ * ⭐ NEW (Story 3.16, DL6) — the Tier-1 class of an uploaded identity photo's OBJECT KEY
+ * (`member_identity_documents.storage_object_key_ciphertext`). The image itself is in its own bucket under the provider's
+ * at-rest encryption (O2, `-532`); the key that finds it is Tier-1. Keys on the member's REAL `pariwarId`; matches
+ * `piiColumn(1, MEMBER_IDENTITY_DOCUMENT_FIELD_CLASS)`. Declared ONCE here. ⛔ Never re-declare it.
+ */
+export const MEMBER_IDENTITY_DOCUMENT_FIELD_CLASS = 'member_identity_document';
+
+/**
  * ⭐ NEW (Story 12.5, `2026-11-21-483` QE11 (A)) — the Tier-1 class of a partner LEAD's sealed member fields
  * (`marketplace_lead_handoffs.member_fields_ciphertext`): ONE envelope of the canonical JSON `{ version, nonce, full_name, mobile,
  * district, preferred_language }`, keyed on the lead's REAL `pariwarId` with `rowKey = lead_id`, so a sealed string cannot be opened

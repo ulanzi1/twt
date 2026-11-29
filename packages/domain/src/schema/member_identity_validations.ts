@@ -42,12 +42,19 @@ export const IDENTITY_VALIDATION_OUTCOMES = ['confirmed', 'not_confirmed'] as co
 export type IdentityValidationOutcome = (typeof IDENTITY_VALIDATION_OUTCOMES)[number];
 
 /**
- * How the member showed the original photo ID (DL7 — `-502` Q1 A: *"in person or on a video call"*). Row `3-16` mints
- * `uploaded_documents` for its staff review of uploads (`-502` item 2, R1) — ⛔ here (nothing would write it).
- * ⚠ LOCKSTEP with 0218's `…_evidence_kind_check` and the contracts mirror.
+ * How the identity was checked. Route A (DL7 — `-502` Q1 A: *"in person or on a video call"*): the two `photo_id_*` kinds.
+ * Route E (Story 3.16, 0223; `-532` DL2 (d), on `-502` item 2 + `-503` item 3): `uploaded_documents` — staff looked at the
+ * PAN card, masked Aadhaar and selfie the person sent; the documents are fixed by the route, so `document_kind` is NULL.
+ * ⚠ LOCKSTEP with 0223's `…_evidence_kind_check` and the contracts mirror.
  */
-export const IDENTITY_VALIDATION_EVIDENCE_KINDS = ['photo_id_in_person', 'photo_id_video_call'] as const;
+export const IDENTITY_VALIDATION_EVIDENCE_KINDS = ['photo_id_in_person', 'photo_id_video_call', 'uploaded_documents'] as const;
 export type IdentityValidationEvidenceKind = (typeof IDENTITY_VALIDATION_EVIDENCE_KINDS)[number];
+
+/** Route A's evidence kinds — EXACTLY 3.13's (its form and its record route; Story 3.16 Trap 3 — the A form never gains E's). */
+export const IDENTITY_VALIDATION_IN_PERSON_EVIDENCE_KINDS = [
+  'photo_id_in_person',
+  'photo_id_video_call',
+] as const satisfies readonly IdentityValidationEvidenceKind[];
 
 /** WHICH government photo ID was seen (DL7) — the kind only, ⛔ its number (N5). ⚠ LOCKSTEP with 0218 and the contract. */
 export const IDENTITY_VALIDATION_DOCUMENT_KINDS = [
@@ -72,10 +79,36 @@ export const IDENTITY_VALIDATION_NOT_CONFIRMED_REASONS = [
   'photo_does_not_match',
   'no_document_shown',
   'member_not_reached',
+  // Story 3.16 (0223; `-532` DL2 (e)) — route E only: a photo too blurred, cropped or dark to check; and an Aadhaar photo that
+  // showed the whole number (written ONLY by the destroy act, `route: 'destroy'`). Their member words: `-531` Q1 (a).
+  'documents_unreadable',
+  'aadhaar_number_visible',
 ] as const;
 export type IdentityValidationNotConfirmedReason = (typeof IDENTITY_VALIDATION_NOT_CONFIRMED_REASONS)[number];
 
-/** The reasons that were judged FROM a document — evidence and document kind both required (0218's CHECK). */
+/** Route A's reasons — EXACTLY 3.13's four (its form and its record route; Story 3.16 Trap 3). */
+export const IDENTITY_VALIDATION_IN_PERSON_REASONS = [
+  'details_do_not_match',
+  'photo_does_not_match',
+  'no_document_shown',
+  'member_not_reached',
+] as const satisfies readonly IdentityValidationNotConfirmedReason[];
+
+/** The reasons staff may CHOOSE on route E's form (DL9 (d)); `aadhaar_number_visible` is the destroy act's alone. */
+export const IDENTITY_VALIDATION_UPLOAD_REVIEW_REASONS = [
+  'details_do_not_match',
+  'photo_does_not_match',
+  'documents_unreadable',
+] as const satisfies readonly IdentityValidationNotConfirmedReason[];
+
+/** Route E's reasons that are not a mismatch — `uploaded_documents` only, ⛔ document (0223's coherence CHECK). */
+export const IDENTITY_VALIDATION_UPLOAD_ONLY_REASONS = [
+  'documents_unreadable',
+  'aadhaar_number_visible',
+] as const satisfies readonly IdentityValidationNotConfirmedReason[];
+
+/** The reasons that were judged FROM a document: a mismatch. With route A's evidence the document kind is required; with
+ *  `uploaded_documents` it is NULL (0223's CHECK). */
 export const IDENTITY_VALIDATION_REASONS_WITH_DOCUMENT = [
   'details_do_not_match',
   'photo_does_not_match',

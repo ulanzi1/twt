@@ -163,7 +163,8 @@ describe.skipIf(!hasDatabase)('migration 0218 — member_identity_validations: R
     const coherence = 'member_identity_validations_outcome_coherence_check';
     const legs: [string, string, Partial<schema.MemberIdentityValidationInsert>][] = [
       ['an unknown outcome', 'member_identity_validations_outcome_check', { outcome: 'maybe' as never }],
-      ['an unknown evidence kind', 'member_identity_validations_evidence_kind_check', { evidenceKind: 'uploaded_documents' as never }],
+      // Story 3.16 (AC 15 — an EXPECTED flip): `uploaded_documents` is now a KNOWN kind (0223), so this leg uses an unknown one.
+      ['an unknown evidence kind', 'member_identity_validations_evidence_kind_check', { evidenceKind: 'fax_copy' as never }],
       ['an unknown document kind', 'member_identity_validations_document_kind_check', { documentKind: 'ration_card' as never }],
       ['a blank display name', 'member_identity_validations_display_check', { decidedByDisplay: '   ' }],
       ['confirmed with NO evidence kind (the NULL trap)', coherence, { evidenceKind: null }],
@@ -200,9 +201,13 @@ describe.skipIf(!hasDatabase)('migration 0218 — member_identity_validations: R
   it('each well-formed shape is accepted: confirmed (each evidence × document kind, with and without a note), not_confirmed (each reason)', async () => {
     const s = await seedLockInMember();
     const shapes: Partial<schema.MemberIdentityValidationInsert>[] = [
-      ...schema.IDENTITY_VALIDATION_EVIDENCE_KINDS.flatMap((evidenceKind) =>
+      // Story 3.16 (AC 15 — lockstep): route A's kinds × every document kind; route E's arms below, and in full in the 0223 spec.
+      ...schema.IDENTITY_VALIDATION_IN_PERSON_EVIDENCE_KINDS.flatMap((evidenceKind) =>
         schema.IDENTITY_VALIDATION_DOCUMENT_KINDS.map((documentKind) => ({ evidenceKind, documentKind })),
       ),
+      { evidenceKind: 'uploaded_documents', documentKind: null },
+      { ...notConfirmed, notConfirmedReason: 'documents_unreadable', evidenceKind: 'uploaded_documents', documentKind: null },
+      { ...notConfirmed, notConfirmedReason: 'aadhaar_number_visible', evidenceKind: 'uploaded_documents', documentKind: null },
       { noteCiphertext: 'enc:v1:note' },
       { ...notConfirmed, notConfirmedReason: 'details_do_not_match' },
       { ...notConfirmed, notConfirmedReason: 'photo_does_not_match' },

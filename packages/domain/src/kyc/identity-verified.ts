@@ -25,7 +25,8 @@ export function isKycIdentityVerified(standing: KycIdentityStanding | null): boo
 
 /**
  * ⭐ N1a — WHICH identities staff may check in life: ONE total map over the strength enum, ⛔ a literal at each site.
- * `self_declared` (typed in at joining) only, today. `aadhaar_kyc` is DigiLocker's (already verified); `unverified` is
+ * `self_declared` (typed in at joining) and `documents_uploaded` (typed in, with photos — Story 3.16). `aadhaar_kyc` is
+ * DigiLocker's (already verified); `unverified` is
  * the enum's headroom value, never written in production (fail closed).
  * ⚠ The `satisfies` is the point: row `3-16` mints a new strength for a document-checked identity (`-482`), and that
  * value FAILS TO COMPILE here until its reshape classifies it — it cannot silently fall out of the queue (or into it).
@@ -34,6 +35,9 @@ export const KYC_STRENGTH_STAFF_CHECKABLE = {
   aadhaar_kyc: false,
   self_declared: true,
   unverified: false,
+  // Story 3.16 (`-532` DL2 (b) — the predicate change its Policy meaning names): typed in AND backed by photos of the PAN card,
+  // the masked Aadhaar and a selfie (`-502` item 2) — staff check it (route E, or route A as its ruled fallback).
+  documents_uploaded: true,
 } as const satisfies Record<MemberKycVerificationStrength, boolean>;
 
 /** The staff-checkable strengths, DERIVED from the map — what an SQL site binds (`= ANY($n)`), ⛔ a string literal. */

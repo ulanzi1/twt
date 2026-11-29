@@ -86,6 +86,7 @@ const NOT_CONFIRMED: Omit<RecordIdentityValidationInput, 'memberId' | 'pariwarId
   noteCiphertext: 'enc:v1:the-note',
   actorId: STAFF_ACTOR,
   actorDisplay: 'Asha District Admin',
+  route: 'in_person',
 };
 const CONFIRM: Omit<RecordIdentityValidationInput, 'memberId' | 'pariwarId'> = {
   ...NOT_CONFIRMED,

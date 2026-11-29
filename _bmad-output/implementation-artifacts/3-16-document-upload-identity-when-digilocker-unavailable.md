@@ -1089,18 +1089,18 @@ it. It blocks ⛔ build and ⛔ merge.
   - [x] 1.6 Ask BigDev to confirm the branch (or STOP per DL4 (b)). Keep the decision function and its fixtures; drop the throwaway libraries
         not chosen.
 
-- [ ] **Task 2 — Schema and values** (AC 7, 8)
-  - [ ] 2.1 `0222` — the two pgEnum `ADD VALUE`s only (DL2 (a), (f)); `0223` — the two tables, guards, RLS, grants, and the rebuilt
+- [x] **Task 2 — Schema and values** (AC 7, 8)
+  - [x] 2.1 `0222` — the two pgEnum `ADD VALUE`s only (DL2 (a), (f)); `0223` — the two tables, guards, RLS, grants, and the rebuilt
         `member_identity_validations` CHECKs (DROP / ADD by their exact names, every arm of DL2 (d); copy 0218's statement order; never
         `db:generate`; journal entries by hand). Neither file names `documents_uploaded` or `identity_document_storage` as a literal
         (Trap 2, F35).
-  - [ ] 2.2 Drizzle schemas; the new field class `member_identity_document` (one constant — F23); TS tuples and contracts mirrors —
+  - [x] 2.2 Drizzle schemas; the new field class `member_identity_document` (one constant — F23); TS tuples and contracts mirrors —
         the strength in `KycVerificationStrength`, `KycProfileSummaryResponse` and `MemberSearchResultItem` (F4), `documents_unchecked`
         in BOTH `MEMBERSHIP_CHECK_KYC_ROUTES` tuples (F8), `identity_document_storage` in `ConsentTypeSchema` (F21); N1a
         `documents_uploaded: true`; `membershipCheckKycRoute` arm `documents_unchecked`; `identityValidationShapeProblem` /
         `IDENTITY_VALIDATION_REASONS_WITH_DOCUMENT`; the writer's `route` input and its two refusals (DL2 (h)); the port's `signedReadUrl` (300 s) and the
         object's `Cache-Control: private, no-store` metadata (DL6).
-  - [ ] 2.3 Flip the five F6 pins; live-DB legs for every CHECK / guard / grant / one-way trigger with controls; the lockstep tests;
+  - [x] 2.3 Flip the five F6 pins; live-DB legs for every CHECK / guard / grant / one-way trigger with controls; the lockstep tests;
         the migration-text leg (Trap 2).
 
 - [ ] **Task 3 — The store and the member routes** (AC 2, 5, 6)
@@ -1371,6 +1371,29 @@ the follow-up Q1 E / Q4 item, the registration counsel list, `3.13a-G3`, `3.13-R
     capture (O3) with `barcodeScannerEnabled: false`. Android only — an iOS release needs a Swift twin first (a cost BigDev took).
     The spike's stills are re-run through the module's real ports before Task 4 closes (the gate logic is unchanged; the ports are
     new). The throwaway libraries were never on the story branch (the spike branch holds them).
+- **2026-11-30 — Task 2 (schema and values) — DONE.** Numbers re-read at the moment of use (`git fetch`; every ref + worktree):
+  migrations `0222` / `0223` free (journal top was `0221`); `origin/main` unchanged at `f6011d6b`. Migrated on the story's OWN
+  container (`twt-3-16-pg`, postgres:16.16-alpine, port 5461, DB `twt_dev`) from empty in ONE run (F35): 192 tables.
+  - **⚠ A defect in my first `0223` CHECK, caught by 3.13's own spec:** the rebuilt coherence CHECK read `"evidence_kind" IN (…)`
+    without `IS NOT NULL` — the 0119 NULL trap: `NULL IN (…)` is NULL and a CHECK passes on NULL, so a `confirmed` row with NO
+    evidence kind was ACCEPTED. 3.13's "confirmed with NO evidence kind (the NULL trap)" leg went red; fixed by guarding every arm,
+    and the new 0223 spec has a NULL-trap leg per arm (a planted copy of the first draft turns it red).
+  - **⚠ A deviation from AC 15, stated:** DL2 (h) makes the writer's `route` REQUIRED with ⛔ default, so the four existing test
+    files that call `recordIdentityValidation` (domain `identity-validation.spec.ts`, `identity-validation-rtbf.spec.ts`,
+    `identity-check-notice.spec.ts`; api `member-home/identity-check-notice.spec.ts`) gained `route: 'in_person'` in their fixture
+    objects — ⛔ assertion changed. AC 15's list did not name them; DL2 (h) wins (a default would let a caller write E's values by
+    forgetting the route). Also edited, each a lockstep edit AC 15 allows ("any test that enumerates them"): the 0218 spec's
+    unknown-evidence leg (`uploaded_documents` → `fax_copy`) and its well-formed-shapes list (route A's kinds × documents, plus one
+    E shape per new arm); `contracts/tests/consent.test.ts`'s enumeration (14 → 15); the 3.13a copy test's approved-words table
+    and how-key literal (the two lines `-531` Q1 (a) approved — AC 12).
+  - **Task 7 pulled forward, by the compiler:** the reason enum is shared, so the 3.13a card's two `satisfies` maps failed to compile
+    the moment `0223`'s reasons joined the contract. The two reason keys (en + hi, copied programmatically from the RULED note's
+    table, word for word) and both map entries (each → `identity_check.notice.how`) landed here; Task 7 keeps only its remaining legs.
+  - Legs: 0223 spec (20 — RLS, grants, every CHECK by name with controls, the uniques, the guard and the one-way rules for twt_app
+    AND the owner, TRUNCATE, the cascade, every route-E coherence arm allowed and refused); the writer's route (9, four mutants red:
+    the A route accepting E values, the E route skipping the photo check, the destroy skipping its destruction check, the destroy
+    accepting an earlier destruction); the migration-text leg (red on a planted literal in 0223). Domain 9,140 / contracts 1,886 /
+    mobile 2,722 / admin 2,584 green; domain integration on the story's container.
 
 ### Completion Notes List
 

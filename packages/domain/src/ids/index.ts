@@ -846,6 +846,19 @@ export type MemberIdentityValidationId = Brand<'MemberIdentityValidationId'>;
 /** Smart constructor: validates UUID shape, returns a branded `MemberIdentityValidationId`. */
 export const memberIdentityValidationId = uuidBrand('MemberIdentityValidationId');
 
+/**
+ * Per-row address of one attempt at sending identity photos (`member_identity_document_sets.set_id` — Story 3.16, 0223): at
+ * most one OPEN and one SUBMITTED per member.
+ */
+export type IdentityDocumentSetId = Brand<'IdentityDocumentSetId'>;
+/** Smart constructor: validates UUID shape, returns a branded `IdentityDocumentSetId`. */
+export const identityDocumentSetId = uuidBrand('IdentityDocumentSetId');
+
+/** Per-row address of one stored identity photo (`member_identity_documents.document_id` — Story 3.16, 0223). */
+export type IdentityDocumentId = Brand<'IdentityDocumentId'>;
+/** Smart constructor: validates UUID shape, returns a branded `IdentityDocumentId`. */
+export const identityDocumentId = uuidBrand('IdentityDocumentId');
+
 // ── Workplace ids (Story 6.36a, Task 1; `2026-10-14-330` SW2, SW3, SW9) ───────────────────────────
 // Three NEW branded ids, each a ROW address (⛔ an event stream id):
 //   · `WorkplaceId` — one school or office on a Pariwar's list (`workplaces.workplace_id`); a posting names it.

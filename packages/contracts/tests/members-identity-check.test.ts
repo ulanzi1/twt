@@ -29,8 +29,13 @@ describe('Story 3.13 — the identity check vocabulary', () => {
     expect(IDENTITY_CHECK_QUEUE_MAX_LIMIT).toBe(member.IDENTITY_CHECK_QUEUE_LIMIT.cap);
   });
 
-  it('DL7 — ⛔ `uploaded_documents` in THIS story (row 3-16 mints it)', () => {
-    expect(IDENTITY_CHECK_EVIDENCE_KINDS as readonly string[]).not.toContain('uploaded_documents');
+  // Story 3.16 (AC 15 — an EXPECTED flip of this pin): row 3-16 minted `uploaded_documents` and the two upload-only reasons
+  // (`-532` DL2 (d), (e)).
+  it('DL7, as row 3-16 minted it — `uploaded_documents` and the two upload-only reasons are present', () => {
+    expect(IDENTITY_CHECK_EVIDENCE_KINDS as readonly string[]).toContain('uploaded_documents');
+    expect(IDENTITY_CHECK_NOT_CONFIRMED_REASONS as readonly string[]).toEqual(
+      expect.arrayContaining(['documents_unreadable', 'aadhaar_number_visible']),
+    );
   });
 });
 
@@ -55,7 +60,9 @@ describe('Story 3.13 — AC9: the record request carries ⛔ number, ⛔ image, 
   });
 
   it('an unknown vocabulary value is refused (a closed `z.enum`)', () => {
-    expect(IdentityCheckRecordRequest.safeParse({ ...ok, evidence_kind: 'uploaded_documents' }).success).toBe(false);
+    // Story 3.16 (AC 15): `uploaded_documents` is now a known value, so the closed-enum leg uses an unknown one. The A route
+    // refuses `uploaded_documents` in the WRITER (`route: 'in_person'`, 400 `invalid_shape` — DL2 (h)), ⛔ in Zod.
+    expect(IdentityCheckRecordRequest.safeParse({ ...ok, evidence_kind: 'fax_copy' }).success).toBe(false);
     expect(IdentityCheckRecordRequest.safeParse({ ...ok, document_kind: 'ration_card' }).success).toBe(false);
     expect(IdentityCheckRecordRequest.safeParse({ ...ok, outcome: 'maybe' }).success).toBe(false);
   });

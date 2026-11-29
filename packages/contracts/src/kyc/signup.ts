@@ -114,7 +114,7 @@ export const KycProfileSummaryResponse = z
     name: z.string(),
     dob: z.string(),
     aadhaarMaskedId: z.string().nullable(),
-    verificationStrength: z.enum(['aadhaar_kyc', 'self_declared', 'unverified']),
+    verificationStrength: z.enum(['aadhaar_kyc', 'self_declared', 'unverified', 'documents_uploaded']),
     photoPresent: z.boolean(),
   })
   .strict();

@@ -25,7 +25,9 @@ import { z } from 'zod';
  * is the pre-KYC baseline. The literal set is additive-refinement headroom beyond the
  * three AC-named codes (recorded as a deliberate variance in the story).
  */
-export const KycVerificationStrength = z.enum(['aadhaar_kyc', 'self_declared', 'unverified']);
+// Story 3.16 (`-532` DL2 (a)): `documents_uploaded` — typed in AND backed by photos of the PAN card, the masked Aadhaar and a
+// selfie. ⚠ LOCKSTEP with the domain pgEnum and the two inline copies (`KycProfileSummaryResponse`, `MemberSearchResultItem`).
+export const KycVerificationStrength = z.enum(['aadhaar_kyc', 'self_declared', 'unverified', 'documents_uploaded']);
 export type KycVerificationStrength = z.output<typeof KycVerificationStrength>;
 
 /**

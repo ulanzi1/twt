@@ -42,6 +42,10 @@ export const MEMBER_KYC_VERIFICATION_STRENGTHS = [
   'aadhaar_kyc',
   'self_declared',
   'unverified',
+  // Story 3.16 (0222; `-532` DL2 (a), on `-502` item 2 + `-503` item 3) — typed name and date of birth BACKED by photos of the
+  // PAN card, the masked Aadhaar and a selfie. APPENDED at the END (the pgEnum's stored order). ⚠ Mirrors: contracts
+  // `KycVerificationStrength`, `KycProfileSummaryResponse`, `MemberSearchResultItem`; the N1a map classifies it.
+  'documents_uploaded',
 ] as const;
 export const memberKycVerificationStrengthEnum = pgEnum(
   'member_kyc_verification_strength',

@@ -39,15 +39,20 @@ import {
   isKycStrengthStaffCheckable,
   KYC_STAFF_CHECKABLE_STRENGTHS,
 } from '../kyc/identity-verified.js';
+import { holdsEveryKind, readSubmittedIdentityDocumentSet } from '../kyc/identity-documents.js';
 import { getMemberKycProfile } from '../kyc/profile-read.js';
 import { markKycTrusteeVerified } from '../kyc/profile-write.js';
 import { clampLimit } from '../pagination.js';
 import {
   IDENTITY_VALIDATION_DOCUMENT_KINDS,
   IDENTITY_VALIDATION_EVIDENCE_KINDS,
+  IDENTITY_VALIDATION_IN_PERSON_EVIDENCE_KINDS,
+  IDENTITY_VALIDATION_IN_PERSON_REASONS,
   IDENTITY_VALIDATION_NOT_CONFIRMED_REASONS,
   IDENTITY_VALIDATION_OUTCOMES,
   IDENTITY_VALIDATION_REASONS_WITH_DOCUMENT,
+  IDENTITY_VALIDATION_UPLOAD_ONLY_REASONS,
+  IDENTITY_VALIDATION_UPLOAD_REVIEW_REASONS,
   type IdentityValidationDocumentKind,
   type IdentityValidationEvidenceKind,
   type IdentityValidationNotConfirmedReason,
@@ -140,38 +145,84 @@ export interface IdentityValidationShape {
 const isOneOf = (list: readonly string[], v: string | null): boolean => v !== null && list.includes(v);
 
 /**
- * Does the shape cohere (0218's `…_outcome_coherence_check`, in TS so the refusal is a typed 400 before any read)?
- * `confirmed` — evidence + document, ⛔ reason. `not_confirmed` — a reason + a note, and what was seen follows the
- * reason: a mismatch was judged FROM a document; `no_document_shown` had a meeting, ⛔ document; `member_not_reached`
- * had ⛔ meeting. Returns the first problem, or `null`.
+ * Does the shape cohere (0223's `…_outcome_coherence_check`, in TS so the refusal is a typed 400 before any read)? Every arm:
+ * `confirmed` — ⛔ reason; route A's evidence WITH a document, or `uploaded_documents` WITHOUT one. `not_confirmed` — a reason
+ * + a note, and what was seen follows the reason: a mismatch was judged FROM a document (A evidence + document, or
+ * `uploaded_documents` and ⛔ document); `documents_unreadable` / `aadhaar_number_visible` — `uploaded_documents`, ⛔ document;
+ * `no_document_shown` — A evidence, ⛔ document; `member_not_reached` — ⛔ meeting, ⛔ document. Returns the first problem, or
+ * `null`. ⚠ It does NOT know the ROUTE — `routeShapeProblem` adds which values each route may write (Story 3.16 DL2 (h)).
  */
 export function identityValidationShapeProblem(s: IdentityValidationShape): string | null {
   if (!isOneOf(IDENTITY_VALIDATION_OUTCOMES, s.outcome)) return 'an unknown outcome';
   if (s.evidenceKind !== null && !isOneOf(IDENTITY_VALIDATION_EVIDENCE_KINDS, s.evidenceKind)) return 'an unknown evidence kind';
   if (s.documentKind !== null && !isOneOf(IDENTITY_VALIDATION_DOCUMENT_KINDS, s.documentKind)) return 'an unknown document kind';
   if (s.noteCiphertext !== null && s.noteCiphertext.trim() === '') return 'an empty note is not a note';
+  const inPerson = isOneOf(IDENTITY_VALIDATION_IN_PERSON_EVIDENCE_KINDS, s.evidenceKind);
+  const uploads = s.evidenceKind === 'uploaded_documents';
   if (s.outcome === 'confirmed') {
     if (s.notConfirmedReason !== null) return 'a reason is recorded only when the identity is not confirmed';
-    if (s.evidenceKind === null || s.documentKind === null) return 'a confirmation names how the ID was shown and which ID';
-    return null;
+    if (inPerson && s.documentKind !== null) return null;
+    if (uploads && s.documentKind === null) return null;
+    return uploads
+      ? 'a confirmation from uploaded photos names ⛔ ID kind — the route fixes them'
+      : 'a confirmation names how the ID was shown and which ID';
   }
   if (!isOneOf(IDENTITY_VALIDATION_NOT_CONFIRMED_REASONS, s.notConfirmedReason)) {
-    return 'an identity that is not confirmed needs one of the four reasons';
+    return 'an identity that is not confirmed needs one of the reasons';
   }
   if (s.noteCiphertext === null) return 'an identity that is not confirmed needs a note';
   if (isOneOf(IDENTITY_VALIDATION_REASONS_WITH_DOCUMENT, s.notConfirmedReason)) {
-    return s.evidenceKind !== null && s.documentKind !== null ? null : 'a mismatch was judged from a document — name it';
+    if (inPerson && s.documentKind !== null) return null;
+    if (uploads && s.documentKind === null) return null;
+    return 'a mismatch was judged from a document — name it (or, from uploaded photos, name ⛔ ID kind)';
+  }
+  if (isOneOf(IDENTITY_VALIDATION_UPLOAD_ONLY_REASONS, s.notConfirmedReason)) {
+    return uploads && s.documentKind === null ? null : 'this reason is recorded only from uploaded photos, ⛔ an ID kind';
   }
   if (s.notConfirmedReason === 'no_document_shown') {
-    return s.evidenceKind !== null && s.documentKind === null ? null : '"no ID was shown" names how the member was met, ⛔ an ID';
+    return inPerson && s.documentKind === null ? null : '"no ID was shown" names how the member was met, ⛔ an ID';
   }
   // member_not_reached
   return s.evidenceKind === null && s.documentKind === null ? null : '"could not reach the member" names ⛔ meeting and ⛔ ID';
 }
 
+/**
+ * Which writer called (Story 3.16 DL2 (h)) — REQUIRED, ⛔ default, so no caller writes E's values by forgetting to say so:
+ *   · `in_person`          — 3.13's record route (route A): ⛔ `uploaded_documents`, ⛔ either upload-only reason.
+ *   · `uploaded_documents` — the staff review of the uploads (DL9 (d)): `uploaded_documents` and only the three reasons staff
+ *                            may choose; the member must have strength `documents_uploaded` and a SUBMITTED set holding every
+ *                            kind (read under the intake lock — `routeStateProblem`).
+ *   · `destroy`            — the destroy act (DL8): `not_confirmed` / `uploaded_documents` / `aadhaar_number_visible` only, and
+ *                            only after THIS transaction destroyed the set's Aadhaar copy for that reason.
+ */
+export type IdentityValidationRoute = 'in_person' | 'uploaded_documents' | 'destroy';
+
+/** The route's own values (pure — step 0). Returns the first problem, or `null`. */
+export function routeShapeProblem(route: IdentityValidationRoute, s: IdentityValidationShape): string | null {
+  const reason = s.notConfirmedReason;
+  if (route === 'in_person') {
+    if (s.evidenceKind === 'uploaded_documents') return 'the in-person record route cannot record uploaded photos';
+    if (reason !== null && !isOneOf(IDENTITY_VALIDATION_IN_PERSON_REASONS, reason)) return 'this reason is not recorded in person';
+    return null;
+  }
+  if (route === 'uploaded_documents') {
+    if (s.evidenceKind !== 'uploaded_documents') return 'the review of uploaded photos records only uploaded photos';
+    if (reason !== null && !isOneOf(IDENTITY_VALIDATION_UPLOAD_REVIEW_REASONS, reason)) return 'staff cannot choose this reason here';
+    return null;
+  }
+  if (route === 'destroy') {
+    return s.outcome === 'not_confirmed' && s.evidenceKind === 'uploaded_documents' && reason === 'aadhaar_number_visible'
+      ? null
+      : 'the destroy act records only "the Aadhaar photo showed the whole number"';
+  }
+  return 'an unknown route';
+}
+
 // ── The writer ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export interface RecordIdentityValidationInput extends IdentityValidationShape {
+  /** Which writer called (Story 3.16 DL2 (h)) — REQUIRED, ⛔ default. */
+  readonly route: IdentityValidationRoute;
   readonly pariwarId: PariwarId;
   readonly memberId: MemberId;
   /** The staff member — the events' `actor_id` and the row's `decided_by_actor_id`. */
@@ -207,7 +258,7 @@ export async function recordIdentityValidation(
 
   // (0) The shape.
   if (input.actorDisplay.trim() === '') throw refuse('invalid_shape', 'a check is attributed to a named staff member');
-  const problem = identityValidationShapeProblem(input);
+  const problem = identityValidationShapeProblem(input) ?? routeShapeProblem(input.route, input);
   if (problem !== null) throw refuse('invalid_shape', problem);
 
   // (1) ⭐ The death lock — FIRST (⛔ any other lock or read before it).
@@ -218,6 +269,10 @@ export async function recordIdentityValidation(
   // (2) + (3) The member and DL4.
   const db = bindScopedDb(client);
   const { state, kyc } = await readEligibility(db, input.pariwarId, input.memberId, refuse);
+
+  // (3a) Story 3.16 DL2 (h) — what the route needs of the member's uploads, read UNDER the intake lock taken at (1).
+  const routeProblem = await routeStateProblem(db, input, kyc);
+  if (routeProblem !== null) throw refuse('invalid_shape', routeProblem);
 
   // (4) Supersede the live act, insert the new one. ⭐ Both stamps are `clock_timestamp()` — the moment the statement runs, AFTER
   // the intake lock is held — ⛔ `now()` (the column DEFAULT), which is when this transaction BEGAN: an act that waited on the
@@ -303,6 +358,38 @@ export async function recordIdentityValidation(
     eventVersion: marker.eventVersion,
     kycCompleted,
   };
+}
+
+/**
+ * Step (3a) — Story 3.16 DL2 (h). `uploaded_documents`: the member's strength is `documents_uploaded` and their SUBMITTED set
+ * holds one copy of EVERY kind. `destroy`: the submitted set's Aadhaar copy was destroyed as `aadhaar_number_visible` by THIS
+ * transaction (`destroyed_at >= now()` — `now()` is when this transaction began; a copy destroyed by an earlier transaction
+ * is older; the destroy act's reach rule (DL8a) already refused a copy that is no longer held). `in_person`: nothing.
+ */
+async function routeStateProblem(
+  db: Db,
+  input: RecordIdentityValidationInput,
+  kyc: MemberKycProfileRow,
+): Promise<string | null> {
+  if (input.route === 'in_person') return null;
+  if (input.route === 'uploaded_documents') {
+    if (kyc.verificationStrength !== 'documents_uploaded') return 'this member did not send photos';
+    const set = await readSubmittedIdentityDocumentSet(db, input.pariwarId, input.memberId);
+    return set !== null && holdsEveryKind(set) ? null : 'the photos to review are not all held';
+  }
+  const result = await db.execute<{ ok: boolean }>(sql`
+    SELECT EXISTS (
+      SELECT 1
+        FROM member_identity_documents d
+        JOIN member_identity_document_sets s ON s.set_id = d.set_id
+       WHERE d.pariwar_id = ${input.pariwarId}
+         AND d.member_id = ${input.memberId}
+         AND s.submitted_at IS NOT NULL
+         AND d.kind = 'aadhaar_masked'
+         AND d.destroyed_reason = 'aadhaar_number_visible'
+         AND d.destroyed_at >= now()
+    ) AS ok`);
+  return result.rows[0]?.ok === true ? null : 'the destroy act records only after it destroyed the Aadhaar photo';
 }
 
 /** Steps (2) + (3): read the member's standing and apply DL4, or refuse. Runs AFTER the death lock. */

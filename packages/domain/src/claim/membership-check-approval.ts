@@ -51,6 +51,8 @@ import {
  *   · `trustee_verified`   — typed in, and since checked by staff in life (Story 3.13's `markKycTrusteeVerified` —
  *                            the only writer of `true`; `isKycIdentityVerified` agrees with this route, a lockstep test);
  *   · `typed_in_unchecked` — typed in at joining (`self_declared`), never checked: the Panel's case;
+ *   · `documents_unchecked`— typed in AND photos sent (`documents_uploaded`, Story 3.16 `-532` DL2 (c)), never checked — a
+ *                            staff LABEL only: the identity check is still required (⛔ `unverified`, which would be false);
  *   · `unverified`         — the enum's third value, never written in production (fail-closed defence);
  *   · `no_record`          — no KYC row at all (unreachable past the door; fail-closed defence).
  * ⚠ LOCKSTEP with `@twt/contracts`' `MEMBERSHIP_CHECK_KYC_ROUTES`.
@@ -61,6 +63,7 @@ export const MEMBERSHIP_CHECK_KYC_ROUTES = [
   'typed_in_unchecked',
   'unverified',
   'no_record',
+  'documents_unchecked',
 ] as const;
 export type MembershipCheckKycRoute = (typeof MEMBERSHIP_CHECK_KYC_ROUTES)[number];
 
@@ -75,6 +78,7 @@ export function membershipCheckKycRoute(kyc: DeceasedKycStanding | null): Member
   if (kyc === null) return 'no_record';
   if (kyc.verificationStrength === 'aadhaar_kyc') return 'digilocker';
   if (kyc.trusteeVerified) return 'trustee_verified';
+  if (kyc.verificationStrength === 'documents_uploaded') return 'documents_unchecked';
   return kyc.verificationStrength === 'self_declared' ? 'typed_in_unchecked' : 'unverified';
 }
 

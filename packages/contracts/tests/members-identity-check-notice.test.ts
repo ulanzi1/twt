@@ -28,8 +28,13 @@ describe('Story 3.13a — MemberIdentityCheckNoticeResponse', () => {
     expect(MemberIdentityCheckNoticeResponse.safeParse({ notice: null, extra: 1 }).success).toBe(false);
   });
 
-  it('an unknown reason (a future 3-16 code) is refused (`3.13a-G3`), and a missing `notice` is refused', () => {
-    expect(MemberIdentityCheckNoticeResponse.safeParse({ notice: { reason: 'documents_unreadable' } }).success).toBe(false);
+  // Story 3.16 (AC 15 — an EXPECTED edit): `documents_unreadable` is now a KNOWN reason (`-532` DL2 (e); its words `-531`
+  // Q1 (a)), so the unknown-reason leg moves to another value; the two new reasons parse.
+  it('an unknown reason is refused (`3.13a-G3`), and a missing `notice` is refused', () => {
+    expect(MemberIdentityCheckNoticeResponse.safeParse({ notice: { reason: 'photo_too_old' } }).success).toBe(false);
+    for (const reason of ['documents_unreadable', 'aadhaar_number_visible']) {
+      expect(MemberIdentityCheckNoticeResponse.safeParse({ notice: { reason } }).success).toBe(true);
+    }
     expect(MemberIdentityCheckNoticeResponse.safeParse({}).success).toBe(false);
   });
 });

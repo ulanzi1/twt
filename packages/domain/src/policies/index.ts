@@ -244,6 +244,9 @@ export * from './claim-fee-bank-date-rls.js';
 // Story 3.13 (0218) — the identity checks in life. SELECT + INSERT + a tenant-scoped UPDATE leg that 0218's column grants
 // narrow to the supersession pair and the RTBF scrub of `note_ciphertext`. ⛔ No DELETE leg, ⛔ no `FOR ALL`.
 export * from './member-identity-validation-rls.js';
+// Story 3.16 (0223) — the uploaded identity photos (ONE file for both tables). SELECT + INSERT + a tenant-scoped UPDATE leg
+// that 0223's column grants narrow to the submit stamp and the destruction columns. ⛔ No DELETE leg, ⛔ no `FOR ALL`.
+export * from './member-identity-document-rls.js';
 // Story 6.19a — the claim contact record (ONE file for both tables). SELECT + INSERT + UPDATE, per command;
 // ⛔ no DELETE leg and ⛔ no `FOR ALL` (W4: a write never deletes a row it does not carry).
 export * from './claim-contact-rls.js';

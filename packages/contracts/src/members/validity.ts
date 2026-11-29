@@ -285,7 +285,7 @@ export const MemberSearchResultItem = z
     name: z.string().nullable(),
     maskedMobile: z.string().nullable(),
     aadhaarMasked: z.string().nullable(),
-    verificationStrength: z.enum(['aadhaar_kyc', 'self_declared', 'unverified']).nullable(),
+    verificationStrength: z.enum(['aadhaar_kyc', 'self_declared', 'unverified', 'documents_uploaded']).nullable(),
     nomineeSummary: z.array(NomineeSummaryEntryDto),
     contributionSection: ProducerUnavailableSectionDto,
     claimSection: ProducerUnavailableSectionDto,

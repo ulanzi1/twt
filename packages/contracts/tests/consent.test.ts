@@ -75,7 +75,7 @@ describe('Story 2.7 — consent enum lockstep (dual anti-drift guard)', () => {
     );
   });
 
-  it('consent_type declares the seven AC1 values + the 5.4/5.5 opt-in + 6.9/11b.1 publication + 6.19a agreement + 12.5 lead additives (14)', () => {
+  it('consent_type declares the seven AC1 values + the 5.4/5.5 opt-in + 6.9/11b.1 publication + 6.19a agreement + 12.5 lead + 3.16 identity-photo additives (15)', () => {
     expect([...ConsentTypeSchema.options].sort()).toEqual(
       [
         // Story 6.19a (D15) — the filer's per-claim agreement to be contacted (additive via ALTER TYPE 0124 + lockstep).
@@ -83,6 +83,8 @@ describe('Story 2.7 — consent enum lockstep (dual anti-drift guard)', () => {
         'claim_time_dpdpa',
         'dpdpa_data_processing',
         'dpdpa_data_sharing',
+        // Story 3.16 (`-532` DL2 (f)) — storing the identity photos, the person's own tick (additive via ALTER TYPE 0222 + lockstep).
+        'identity_document_storage',
         // Story 6.9 (D2) — In Memoriam appearance consent (additive via ALTER TYPE 0058 + lockstep).
         'in_memoriam_listing',
         'marketing',

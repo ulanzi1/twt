@@ -59,9 +59,11 @@ describe('KycProfile (AC4)', () => {
     expect(KycProfile.safeParse({ ...VALID, verificationStrength: 'maybe' }).success).toBe(false);
   });
 
-  it('verification-strength declares exactly the three values', () => {
+  // Story 3.16 (AC 15 — an EXPECTED edit): row 3-16 added `documents_uploaded` (`-532` DL2 (a)) ⇒ four.
+  it('verification-strength declares exactly the four values', () => {
     expect([...KycVerificationStrength.options].sort()).toEqual([
       'aadhaar_kyc',
+      'documents_uploaded',
       'self_declared',
       'unverified',
     ]);

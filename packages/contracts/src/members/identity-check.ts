@@ -21,8 +21,8 @@ export const IDENTITY_CHECK_OUTCOMES = ['confirmed', 'not_confirmed'] as const;
 export const IdentityCheckOutcome = z.enum(IDENTITY_CHECK_OUTCOMES);
 export type IdentityCheckOutcome = z.output<typeof IdentityCheckOutcome>;
 
-/** How the original photo ID was shown (`-502` Q1 A). */
-export const IDENTITY_CHECK_EVIDENCE_KINDS = ['photo_id_in_person', 'photo_id_video_call'] as const;
+/** How the identity was checked: an original photo ID shown (`-502` Q1 A), or the uploaded photos (Story 3.16, `-502` item 2). */
+export const IDENTITY_CHECK_EVIDENCE_KINDS = ['photo_id_in_person', 'photo_id_video_call', 'uploaded_documents'] as const;
 export const IdentityCheckEvidenceKind = z.enum(IDENTITY_CHECK_EVIDENCE_KINDS);
 export type IdentityCheckEvidenceKind = z.output<typeof IdentityCheckEvidenceKind>;
 
@@ -44,6 +44,9 @@ export const IDENTITY_CHECK_NOT_CONFIRMED_REASONS = [
   'photo_does_not_match',
   'no_document_shown',
   'member_not_reached',
+  // Story 3.16 (`-532` DL2 (e); member words `-531` Q1 (a)) — uploaded photos only; the second is the destroy act's alone.
+  'documents_unreadable',
+  'aadhaar_number_visible',
 ] as const;
 export const IdentityCheckNotConfirmedReason = z.enum(IDENTITY_CHECK_NOT_CONFIRMED_REASONS);
 export type IdentityCheckNotConfirmedReason = z.output<typeof IdentityCheckNotConfirmedReason>;

@@ -78,6 +78,8 @@ export const MEMBERSHIP_CHECK_KYC_ROUTES = [
   'typed_in_unchecked',
   'unverified',
   'no_record',
+  // Story 3.16 (`-532` DL2 (c)) — typed in AND photos sent, not yet checked. A staff label; the check is still required.
+  'documents_unchecked',
 ] as const;
 export const MembershipCheckKycRoute = z.enum(MEMBERSHIP_CHECK_KYC_ROUTES);
 export type MembershipCheckKycRoute = z.output<typeof MembershipCheckKycRoute>;

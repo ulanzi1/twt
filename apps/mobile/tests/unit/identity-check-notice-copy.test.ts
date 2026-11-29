@@ -18,7 +18,8 @@ const ROOT = resolve(__dirname, '../..')
 const read = (rel: string) => readFileSync(resolve(ROOT, rel), 'utf8')
 const commonT = (key: string, locale: 'en' | 'hi') => t(key, undefined, { locale, namespace: 'common' })
 
-/** ⭐ `-508` — the approved words, word for word (the Panel note's table; the story's PQ1 table). */
+/** ⭐ `-508` — the approved words, word for word (the Panel note's table; the story's PQ1 table). Story 3.16 adds the two reason
+ *  lines `2026-11-29-531` Q1 (a) approved (the 3.16 note's table, word for word). */
 const APPROVED = {
   en: {
     "identity_check.notice.title":
@@ -31,6 +32,10 @@ const APPROVED = {
       "Reason: no photo ID was shown.",
     "identity_check.notice.reason.member_not_reached":
       "Reason: we could not reach you.",
+    "identity_check.notice.reason.documents_unreadable":
+      "Reason: the photos you sent could not be read clearly.",
+    "identity_check.notice.reason.aadhaar_number_visible":
+      "Reason: your Aadhaar photo showed the whole Aadhaar number, so we deleted it.",
     "identity_check.notice.how":
       "To finish this, show an original government photo ID (for example your Aadhaar card, PAN card or voter ID card) to the Trust's staff, in person or on a video call. Staff may phone you to arrange it, or you can ask for help here.",
     "identity_check.notice.how_not_reached":
@@ -51,6 +56,10 @@ const APPROVED = {
       "कारण: कोई फ़ोटो पहचान पत्र नहीं दिखाया गया।",
     "identity_check.notice.reason.member_not_reached":
       "कारण: हम आपसे संपर्क नहीं कर सके।",
+    "identity_check.notice.reason.documents_unreadable":
+      "कारण: आपकी भेजी गई फ़ोटो साफ़ पढ़ी नहीं जा सकीं।",
+    "identity_check.notice.reason.aadhaar_number_visible":
+      "कारण: आपकी आधार की फ़ोटो में पूरा आधार नंबर दिख रहा था, इसलिए हमने उसे हटा दिया।",
     "identity_check.notice.how":
       "इसे पूरा करने के लिए, अपना कोई मूल सरकारी फ़ोटो पहचान पत्र (जैसे आधार कार्ड, पैन कार्ड या वोटर आईडी कार्ड) ट्रस्ट के कर्मचारियों को आमने-सामने या वीडियो कॉल पर दिखाएँ। कर्मचारी समय तय करने के लिए आपको फ़ोन कर सकते हैं, या आप यहाँ मदद माँग सकते हैं।",
     "identity_check.notice.how_not_reached":
@@ -68,6 +77,9 @@ const HOW_KEY = {
   photo_does_not_match: 'identity_check.notice.how',
   no_document_shown: 'identity_check.notice.how',
   member_not_reached: 'identity_check.notice.how_not_reached',
+  // Story 3.16 (DL10; AC 12) — both use the existing how-line (`-531` Q1 (a); "could not be read" changes with row 3-16a).
+  documents_unreadable: 'identity_check.notice.how',
+  aadhaar_number_visible: 'identity_check.notice.how',
 }
 
 describe('AC6 — the words are the approved words, through the real `t()`', () => {

@@ -110,6 +110,7 @@ const CONFIRM: Omit<RecordIdentityValidationInput, 'memberId' | 'pariwarId'> = {
   noteCiphertext: null,
   actorId: STAFF_ACTOR,
   actorDisplay: 'Asha District Admin',
+  route: 'in_person',
 };
 
 const NOT_CONFIRMED: Omit<RecordIdentityValidationInput, 'memberId' | 'pariwarId'> = {

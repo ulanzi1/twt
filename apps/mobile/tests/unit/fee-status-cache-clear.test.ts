@@ -1,0 +1,155 @@
+// @vitest-environment jsdom
+// Story 3.17 code review R3 (family 12, cross-member ownership) — the joining-fee status read (`['member',
+// 'vyawastha-shulk-status']`) and the lock-in status read (`['member', 'lock-in-status']`) are MEMBER data that the app
+// persists for 7 days and that no key scopes to an account. On a shared phone the next member would open Home on the previous
+// member's "you joined without paying" card and unpaid lock-in line until a refetch landed (staleTime 1 h, no refetch on
+// reconnect). The identity-check card beside them is cleared on all FOUR account-change paths of the REAL `SessionProvider`;
+// these two are now cleared beside it. EXECUTED through the real provider and the app's REAL query client, once per path:
+// signIn (a different member), signOut, the refresh-REJECTED handler and the terminated-during-refresh handler. Each leg seeds
+// both keys plus a control key that must SURVIVE (a `queryClient.clear()` would be the lazy fix and over-clear), runs the path,
+// then asserts both keys are gone from the cache AND from what the next whole-client persist would write (`dehydrate`).
+// Stubbed: the transport, SecureStore (`lib/session` — its two handler registrations are CAPTURED so the legs can fire them),
+// the language sync, and the native / navigator primitives (the 3.13a harness).
+import '@testing-library/jest-dom/vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { createElement } from 'react'
+import type { ReactNode } from 'react'
+import { QueryClientProvider, dehydrate } from '@tanstack/react-query'
+import { act, cleanup, render, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+type Stored = { accessToken: string; accessTokenExpiresAt: string; refreshToken: string; memberId: string; pariwarId: string }
+
+const mock = vi.hoisted(() => ({
+  store: new Map<string, string>(),
+  stored: null as Stored | null,
+  logout: vi.fn<() => Promise<void>>(),
+  refreshRejected: null as (() => void) | null,
+  terminated: null as ((notice: unknown) => void) | null,
+  setLocale: (): void => undefined,
+}))
+
+vi.mock('../../lib/mmkv', () => ({
+  mmkvStorage: {
+    getItem: (k: string) => mock.store.get(k) ?? null,
+    setItem: (k: string, v: string) => void mock.store.set(k, v),
+    removeItem: (k: string) => void mock.store.delete(k),
+  },
+}))
+vi.mock('../../lib/member-api', () => ({ memberAuth: { logout: () => mock.logout() } }))
+vi.mock('../../lib/session', () => ({
+  loadSession: async () => mock.stored,
+  saveSession: async (s: Stored) => { mock.stored = s },
+  clearSession: async () => { mock.stored = null },
+  setRefreshRejectedHandler: (h: (() => void) | null) => { mock.refreshRejected = h },
+  setTerminatedDuringRefreshHandler: (h: ((notice: unknown) => void) | null) => { mock.terminated = h },
+}))
+vi.mock('../../lib/app-language', () => ({ syncAppLanguage: async () => undefined }))
+vi.mock('@twt/i18n/react', () => ({ useT: () => (key: string) => key, useLocale: () => ({ locale: 'en', setLocale: mock.setLocale }) }))
+vi.mock('react-native', () => ({
+  AppState: { addEventListener: () => ({ remove: () => undefined }) },
+  Linking: { openURL: async () => undefined },
+  AccessibilityInfo: { announceForAccessibility: () => undefined },
+  Platform: { OS: 'android' },
+}))
+vi.mock('expo-router', () => ({ useFocusEffect: () => undefined, useRouter: () => ({ push: () => undefined }) }))
+
+import { vyawasthaShulkStatusKey } from '../../components/fee/useVyawasthaShulkStatusQuery'
+import { lockInStatusKey } from '../../components/lock-in/useLockInClockQuery'
+import { queryClient } from '../../lib/query-client'
+import { SessionProvider, useSession } from '../../lib/session-context'
+
+const P = '00000000-0000-4000-8000-0000000000aa'
+const A = '00000000-0000-4000-8000-000000000001'
+const B = '00000000-0000-4000-8000-000000000002'
+const stored = (memberId: string): Stored => ({ accessToken: `at-${memberId}`, accessTokenExpiresAt: '2026-11-28T12:00:00.000Z', refreshToken: `rt-${memberId}`, memberId, pariwarId: P })
+const full = (memberId: string) => ({ sessionType: 'full_session' as const, deviceId: 'd-1', ...stored(memberId) })
+
+const CONTROL_KEY = ['member', 'renewal-status'] as const
+const ctx: { current: ReturnType<typeof useSession> | null } = { current: null }
+function Probe(): ReactNode {
+  ctx.current = useSession()
+  return null
+}
+const app = () => render(createElement(QueryClientProvider, { client: queryClient }, createElement(SessionProvider, null, createElement(Probe))))
+const has = (key: readonly unknown[]) => queryClient.getQueryCache().find({ queryKey: key, exact: true }) !== undefined
+/** What the next whole-client persist (PersistQueryClientProvider → MMKV) would write. */
+const persistedKeys = () => dehydrate(queryClient).queries.map((q) => JSON.stringify(q.queryKey))
+
+/** Member A's phone: the two fee-related reads are cached (as Home leaves them), plus a control that must survive. */
+function seedMemberA(): void {
+  queryClient.setQueryData(vyawasthaShulkStatusKey, { paid: false, lockInEntered: true, outstanding: [], feeOptional: true })
+  queryClient.setQueryData(lockInStatusKey, { state: 'lock-in', lockIn: null })
+  queryClient.setQueryData(CONTROL_KEY, { paid_through: null, days_until_lapse: null })
+}
+function expectBothGone(label: string): void {
+  expect(has(vyawasthaShulkStatusKey), `${label}: the fee-status read is gone from the cache`).toBe(false)
+  expect(has(lockInStatusKey), `${label}: the lock-in-status read is gone from the cache`).toBe(false)
+  expect(queryClient.getQueryData(vyawasthaShulkStatusKey), label).toBeUndefined()
+  expect(queryClient.getQueryData(lockInStatusKey), label).toBeUndefined()
+  // … and from what the next persist writes (the 7-day MMKV copy is rebuilt from the cache).
+  expect(persistedKeys(), label).not.toContain(JSON.stringify(vyawasthaShulkStatusKey))
+  expect(persistedKeys(), label).not.toContain(JSON.stringify(lockInStatusKey))
+  // The clear is SCOPED: an unrelated member read is untouched (⛔ a `queryClient.clear()`).
+  expect(has(CONTROL_KEY), `${label}: the control key survives`).toBe(true)
+}
+
+beforeEach(async () => {
+  mock.store.clear()
+  mock.stored = stored(A)
+  mock.logout.mockReset().mockResolvedValue(undefined)
+  mock.refreshRejected = null
+  mock.terminated = null
+  queryClient.clear()
+  app()
+  await waitFor(() => expect(ctx.current?.session?.memberId).toBe(A))
+  await waitFor(() => expect(mock.refreshRejected).not.toBeNull())
+})
+afterEach(() => {
+  cleanup()
+  queryClient.clear()
+})
+
+describe('Story 3.17 R3 — the fee-status and lock-in-status reads are cleared on ALL FOUR account-change paths', () => {
+  it('⭐ signIn (a different member on the same phone)', async () => {
+    seedMemberA()
+    expect(persistedKeys()).toContain(JSON.stringify(vyawasthaShulkStatusKey)) // the control: the seed IS persisted-visible
+    await act(() => ctx.current!.signIn(full(B)))
+    expect(ctx.current!.session?.memberId).toBe(B)
+    expectBothGone('signIn')
+  })
+
+  it('⭐ signOut', async () => {
+    seedMemberA()
+    await act(() => ctx.current!.signOut())
+    expect(mock.logout).toHaveBeenCalledTimes(1)
+    expect(ctx.current!.session).toBeNull()
+    expectBothGone('signOut')
+  })
+
+  it('⭐ the refresh-REJECTED handler (a 4xx refresh clears SecureStore; this makes it reactive)', async () => {
+    seedMemberA()
+    act(() => mock.refreshRejected!())
+    expect(ctx.current!.session).toBeNull()
+    expectBothGone('refresh rejected')
+  })
+
+  it('⭐ the terminated-during-refresh handler', async () => {
+    seedMemberA()
+    act(() => mock.terminated!({ ground_label_key: 'x', effective_at: '2026-11-28T00:00:00.000Z', further_communication: false }))
+    expect(ctx.current!.session).toBeNull()
+    expectBothGone('terminated during refresh')
+  })
+})
+
+describe('Story 3.17 R3 — source pins: the two clears sit beside the identity-check clear in each of the four paths', () => {
+  const session = readFileSync(join(__dirname, '..', '..', 'lib', 'session-context.tsx'), 'utf8')
+  it('each of the four `clearIdentityCheckNoticeCache(queryClient)` is followed by both new clears (and there are exactly four of each)', () => {
+    const pairs = [...session.matchAll(/clearIdentityCheckNoticeCache\(queryClient\)\s*\n\s*clearVyawasthaShulkStatusCache\(queryClient\)\s*\n\s*clearLockInStatusCache\(queryClient\)/g)]
+    expect(pairs).toHaveLength(4)
+    expect(session.match(/clearIdentityCheckNoticeCache\(queryClient\)/g)).toHaveLength(4)
+    expect(session.match(/clearVyawasthaShulkStatusCache\(queryClient\)/g)).toHaveLength(4)
+    expect(session.match(/clearLockInStatusCache\(queryClient\)/g)).toHaveLength(4)
+  })
+})

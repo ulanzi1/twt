@@ -75,7 +75,7 @@ const locator = (claimCaseId: string) => `claim:${claimCaseId.toLowerCase()}`;
 const REFUSAL_MESSAGES: Record<RefusalReason, string> = {
   not_found: 'Claim not found',
   window_closed: 'A membership check can no longer be recorded on this claim.',
-  certificate_not_accepted: 'Accept the death certificate first — the membership check compares its date of death with the joining fee.',
+  certificate_not_accepted: 'Accept the death certificate first — the membership check compares its date of death with the day the member joined.',
   stale: 'The certificate changed since the membership check was opened — open it again.',
   certificate_date_unreadable: 'The date of death on the accepted certificate cannot be read. Review the certificate again.',
   check_changed: 'The membership check on this claim changed since you opened it — open it again.',
@@ -188,7 +188,11 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
       }
 
       // ⭐ Story 3.17 (DL8) — HOW the member joined, from the recorded stream (⛔ the switch): a `paid` joining act keeps
-      // 6.39 / 6.39a's path exactly; a `submitted` one is judged by the IST day of Submit, with ⛔ receipt and ⛔ bank date.
+      // 6.39 / 6.39a's path exactly; a `submitted` one is judged by the IST day of Submit, and considers no receipt and no bank date.
+      // ⚠ `receipt` below is therefore "the receipt the check JUDGES by", not "a receipt exists" (code review 2026-11-28, R34): a
+      // payer who confirmed while the fee was optional HAS a receipt and joined by `member.joining_submitted` — `receipt` is `null`
+      // for them and `fee_receipt_found` / `fee_paid_on` say `false` / `null` on the wire: "the receipt is not what this check
+      // judges by" (their date is `submitted_on`) — not "no receipt", and not "unrecordable".
       const act = await claimDomain.readJoiningAct(scopeTx.tx, pariwarId, claimRow.deceasedMemberId);
       const receipt = act?.kind === 'paid' ? act.receipt : null;
       const submittedOn = act?.kind === 'submitted' ? claimDomain.feeDateOf(act.occurredAt) : null;
@@ -216,6 +220,7 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
         context: {
           claim_case_id: claimCaseId,
           death_certificate_review_id: deathDate.state === 'readable' ? deathDate.reviewId : null,
+          // "The joining receipt is what the check judges by" (R34) — `false` for a Submit-joiner, who may well hold a receipt.
           fee_receipt_found: receipt !== null,
           fee_outcome: feeOutcome,
           // Story 6.39a (DL12; code review 2026-11-27) — which date the outcome came from, and the record considered (codes / ids).
@@ -244,6 +249,7 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
             }
           : null,
         submitted_on: submittedOn,
+        // ⚠ "The receipt is what the check judges by" — not "the member holds a receipt" (R34; the contract's field doc says so).
         fee_receipt_found: receipt !== null,
         fee_outcome: feeOutcome,
         fee_blocks_approval: feeOutcome !== null && claimDomain.MEMBERSHIP_CHECK_BLOCKING_FEE_OUTCOMES.includes(feeOutcome),
@@ -322,7 +328,7 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
           }
           // ⭐ Story 3.17 (DL8) — the joining ACT (the recorded stream, ⛔ the switch).
           const act = await claimDomain.readJoiningAct(scopeTx.tx, pariwarId, claimRow.deceasedMemberId);
-          if (act === null) throw refuse('no_fee_receipt', "the member's joining receipt cannot be identified");
+          if (act === null) throw refuse('no_fee_receipt', "the member's joining act cannot be identified (no joining record, both kinds recorded, or a paid joining event whose receipt cannot be matched)");
           const receipt = act.kind === 'paid' ? act.receipt : null;
 
           // ⭐ Story 6.39a (DL6) — the bank-date record considered: still the one the staff member saw (a currency token).
@@ -347,8 +353,10 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
             claimCaseId: cid,
             pariwarId,
             computedAgainstReviewId: deathDate.reviewId,
-            feeReceiptId: receipt === null ? null : receipt.receiptId,
-            joiningSubmittedEventId: act.kind === 'submitted' ? act.eventId : null,
+            // ⭐ Story 3.17 (R26) — a receipt XOR a joining event: the writer's input type pairs them by arm.
+            ...(act.kind === 'paid'
+              ? { feeReceiptId: act.receipt.receiptId }
+              : { feeReceiptId: null, joiningSubmittedEventId: act.eventId }),
             expectedLiveCheckId: body.expected_live_check_id,
             computedAgainstFeeBankDateId: bankDate?.recordId ?? null,
             feeOutcome,
@@ -399,9 +407,13 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
           claim_case_id: claimCaseId,
           check_id: result.checkId,
           death_certificate_review_id: result.deathCertificateReviewId,
-          // Story 3.17 — `null` for a member who joined without a payment (`fee_date_source: 'submitted'` says so; the joining
-          // event is on the check row and in the read line).
+          // Story 3.17 — `null` for a check that judges by no receipt, i.e. a member who joined by Submit (`fee_date_source:
+          // 'submitted'` says so — they may still hold a receipt, which the check ignores; the joining event is on the check row,
+          // in the read line and, below, in this line).
           fee_receipt_id: result.feeReceiptId,
+          // Story 3.17 (code review R33) — the joining event compared, as the read line carries it: an id (⛔ the date, ⛔ a name).
+          // Present ONLY for a member who joined without a payment: a paid joiner's line keeps the shape 6.39 pinned (`toEqual`).
+          ...(result.joiningSubmittedEventId !== null ? { joining_submitted_event_id: result.joiningSubmittedEventId } : {}),
           fee_outcome: result.feeOutcome,
           // Story 6.39a (DL12) — which date the outcome came from (a code).
           fee_date_source: result.feeDateSource,

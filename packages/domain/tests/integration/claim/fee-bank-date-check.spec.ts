@@ -140,7 +140,14 @@ const bank = async (ctx: Ctx, over: Partial<Parameters<typeof recordFeeBankDate>
   });
 
 /** The District Admin's check, DIRECT to the writer (the handler's compare is bypassed — TR7). */
-const check = async (ctx: Ctx, over: Partial<Parameters<typeof recordMembershipCheck>[1]> = {}) =>
+// Story 3.17 — AC 13 kind (v): `RecordMembershipCheckInput` is now a union on how the member joined, and `Partial` of a union
+// fits neither arm; the helper types the joining pair itself (it always names a receipt).
+const check = async (
+  ctx: Ctx,
+  over: Partial<Omit<Parameters<typeof recordMembershipCheck>[1], 'feeReceiptId' | 'joiningSubmittedEventId'>> & {
+    feeReceiptId?: string;
+  } = {},
+) =>
   recordMembershipCheck(ctx.client, {
     claimCaseId: ctx.cid, pariwarId: ctx.pid, computedAgainstReviewId: ctx.reviewId, feeReceiptId: ctx.receiptId,
     expectedLiveCheckId: await liveId(ctx, 'claim_membership_checks'), computedAgainstFeeBankDateId: await liveId(ctx, 'claim_fee_bank_dates'),

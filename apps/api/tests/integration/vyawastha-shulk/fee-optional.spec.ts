@@ -11,6 +11,10 @@
 //     AFTER its state read while the second is started, leave exactly one joining event and one
 //     `member.lock_in_entered`, and no 500. The barrier waits until the second is BLOCKED on the member's
 //     advisory lock (read from `pg_locks`) — firing two requests at once proves nothing (DL13).
+//   · Code review 2026-11-28 — R28 (the failed COMMIT is the deferred-FK 23503 and the failure audit IS written), R29 (the
+//     required arm of the lock-in-or-past Confirm really runs required: seeded before the Pariwar's first read, and told
+//     apart by `/status` and by a payer's first-time Confirm), R31 (a withdrawn member in a fee-required Pariwar is
+//     `member_terminal`; the `MemberStreamConcurrencyError` backstop, both answers), R32 (the per-read trace line).
 //
 // ⚠ Fresh `randomUUID()` member + Pariwar per test; flag versions seeded BEFORE the first read (TR13).
 
@@ -34,9 +38,13 @@ const BASE = '/api/v1/member/vyawastha-shulk';
 
 // ── seeds (the `vyawastha-shulk.spec.ts` shapes, committed; superuser bypasses RLS) ────────────────────
 
-async function seedMember(t: TestApp, steps: ('signup' | 'kyc')[] = ['signup', 'kyc']): Promise<{ memberId: string; pariwarId: string }> {
+async function seedMember(
+  t: TestApp,
+  steps: ('signup' | 'kyc')[] = ['signup', 'kyc'],
+  inPariwarId?: string,
+): Promise<{ memberId: string; pariwarId: string }> {
   const memberId = randomUUID();
-  const pariwarId = randomUUID();
+  const pariwarId = inPariwarId ?? randomUUID();
   const scopeTx = await openScopeTx(t.deps, pariwarId);
   try {
     const mid = ids.memberId(memberId);
@@ -74,6 +82,32 @@ async function seedWithdrawn(t: TestApp): Promise<{ memberId: string; pariwarId:
       ['member.joining_submitted', { from_state: 'pending-fee', to_state: 'lock-in', trigger: 'joining_submitted', actor: 'member' }],
       ['member.lock_in_expired', { from_state: 'lock-in', to_state: 'active', trigger: 'expiry', actor: 'system', kyc_verified: true }],
       ['member.withdrawal_completed', { from_state: 'active', to_state: 'withdrawn', trigger: 'withdrawal', actor: 'member' }],
+    ];
+    for (const [eventType, payload] of seq) {
+      await memberDomain.projectMemberState(scopeTx.client, { memberId: mid, pariwarId: pid, eventType: eventType as never, actorId: memberId, payload });
+    }
+    await closeScopeTx(scopeTx, true);
+  } catch (err) {
+    await closeScopeTx(scopeTx, false);
+    throw err;
+  }
+  return { memberId, pariwarId };
+}
+
+/**
+ * A member who ALREADY joined (`lock-in`), seeded as raw events through the projector — ⛔ a flag read, so a spec can seed the
+ * switch for the Pariwar AFTER this and still be before the Pariwar's first read (TR13).
+ */
+async function seedJoined(t: TestApp, pariwarId: string): Promise<{ memberId: string; pariwarId: string }> {
+  const memberId = randomUUID();
+  const scopeTx = await openScopeTx(t.deps, pariwarId);
+  try {
+    const mid = ids.memberId(memberId);
+    const pid = ids.pariwarId(pariwarId);
+    const seq: Array<[string, Json]> = [
+      ['member.signup_initiated', { from_state: null, to_state: 'pending-kyc', trigger: 'signup', actor: 'member' }],
+      ['member.kyc_manual_fallback', { from_state: 'pending-kyc', to_state: 'pending-fee', trigger: 'kyc_manual', actor: 'member', reason: 'm' }],
+      ['member.joining_submitted', { from_state: 'pending-fee', to_state: 'lock-in', trigger: 'joining_submitted', actor: 'member' }],
     ];
     for (const [eventType, payload] of seq) {
       await memberDomain.projectMemberState(scopeTx.client, { memberId: mid, pariwarId: pid, eventType: eventType as never, actorId: memberId, payload });
@@ -127,9 +161,12 @@ async function seedTcConsent(t: TestApp, pariwarId: string, memberId: string): P
   );
 }
 
-/** A `pending-fee` member with all four other gate facts and the lock-in clause. */
-async function readyMember(t: TestApp, opts: { clause?: boolean } = {}): Promise<{ memberId: string; pariwarId: string; cvid: string | null }> {
-  const m = await seedMember(t);
+/** A `pending-fee` member with all four other gate facts and the lock-in clause (`pariwarId`: join an existing Pariwar). */
+async function readyMember(
+  t: TestApp,
+  opts: { clause?: boolean; pariwarId?: string } = {},
+): Promise<{ memberId: string; pariwarId: string; cvid: string | null }> {
+  const m = await seedMember(t, ['signup', 'kyc'], opts.pariwarId);
   await seedNominee(t, m.pariwarId, m.memberId);
   await seedMedical(t, m.pariwarId, m.memberId);
   await seedTcConsent(t, m.pariwarId, m.memberId);
@@ -207,12 +244,12 @@ const throwingSwitch: AppDeps['joiningFeeFlagRead'] = async () => {
 
 // ── direct handler calls for the race / failed-commit legs (the test seam needs the handler object) ─────
 
-function fakeRequest(memberId: string, pariwarId: string, body: Json = {}): FastifyRequest {
+function fakeRequest(memberId: string, pariwarId: string, body: Json = {}, debug?: (obj: object, msg: string) => void): FastifyRequest {
   const noop = (): void => undefined;
   return {
     requestContext: { actorId: memberId, pariwarId, traceId: `trace-${randomUUID()}` },
     body,
-    log: { warn: noop, info: noop, error: noop, debug: noop, trace: noop, fatal: noop, child: () => ({}) },
+    log: { warn: noop, info: noop, error: noop, debug: debug ?? noop, trace: noop, fatal: noop, child: () => ({}) },
   } as unknown as FastifyRequest;
 }
 
@@ -405,25 +442,45 @@ describe.skipIf(!hasDatabase)('Story 3.17 — the joining fee optional by defaul
     }
   });
 
-  it('AC 3: the audit is written only AFTER the COMMIT — a failed COMMIT leaves no audit row and no event', async () => {
+  it('AC 3: the audit is written only AFTER the COMMIT — a failed COMMIT leaves no `submitted` audit and no event, and IS audited as a failure (R28)', async () => {
     const t = await createTestApp({ env: VPA_ENV });
     try {
       const { memberId, pariwarId } = await readyMember(t);
       // A fault planted INSIDE the Submit's transaction that fires only at COMMIT: a deferred FK violation on
       // two TEMP tables (pg_temp — no shared table is touched; the failed COMMIT rolls them back too).
+      // ⭐ R28 — the fault must be PROVED to have been planted and to be what failed: `planted` is read back inside the
+      // transaction (both TEMP tables exist, the violating row is there), and the rejection is asserted to be the deferred
+      // FK's 23503 on its NAMED constraint. Without these, a Submit that failed for another reason (no TEMP privilege, an
+      // error before the COMMIT) would leave the same zero audits — and a mutant that audits BEFORE the COMMIT would pass.
+      let planted: { tables: number; violatingRows: number } | null = null;
       const h = createVyawasthaShulkHandlers(t.deps, {
         afterJoiningStateRead: async (_state, scopeTx) => {
           await scopeTx.client.query(`CREATE TEMP TABLE s317_parent (id int PRIMARY KEY)`);
           await scopeTx.client.query(
-            `CREATE TEMP TABLE s317_child (id int REFERENCES s317_parent (id) DEFERRABLE INITIALLY DEFERRED)`,
+            `CREATE TEMP TABLE s317_child (id int CONSTRAINT s317_child_fk REFERENCES s317_parent (id) DEFERRABLE INITIALLY DEFERRED)`,
           );
           await scopeTx.client.query(`INSERT INTO s317_child VALUES (1)`);
+          const tables = await scopeTx.client.query<{ n: number }>(
+            `SELECT count(*)::int AS n FROM pg_class WHERE relnamespace = pg_my_temp_schema() AND relname IN ('s317_parent', 's317_child')`,
+          );
+          const rows = await scopeTx.client.query<{ n: number }>(`SELECT count(*)::int AS n FROM s317_child`);
+          planted = { tables: tables.rows[0]!.n, violatingRows: rows.rows[0]!.n };
         },
       });
       const r = await settle(h.submit(fakeRequest(memberId, pariwarId)));
+      expect(planted, 'the fault was never planted — the hook did not run to its end').toEqual({ tables: 2, violatingRows: 1 });
       expect(r.ok).toBe(false);
+      // The rejection IS the deferred FK violation, raised at COMMIT (a deferred constraint cannot fire earlier).
+      const cause = (r as { error: { code?: string; constraint?: string } }).error;
+      expect(cause.code).toBe('23503');
+      expect(cause.constraint).toBe('s317_child_fk');
+      // After the COMMIT failed: NO success audits, the failure audit IS written, and nothing was stored.
       expect(audits(t, memberId, 'member_vyawastha_shulk.submitted')).toBe(0);
       expect(audits(t, memberId, 'member.lock_in_entered')).toBe(0);
+      expect(audits(t, memberId, 'member_vyawastha_shulk.failure')).toBe(1);
+      expect(
+        t.auditSink.events.find((e) => e.type === 'member_vyawastha_shulk.failure' && e.actorId === memberId)?.context,
+      ).toMatchObject({ reason: 'error', kind: 'submit' });
       expect(await types(t, memberId)).toEqual(['member.signup_initiated', 'member.kyc_manual_fallback']);
     } finally {
       await teardown(t);
@@ -533,21 +590,45 @@ describe.skipIf(!hasDatabase)('Story 3.17 — the joining fee optional by defaul
     }
   });
 
-  it('AC 4: a Confirm from lock-in-or-past stores the receipt and emits nothing — optional or required', async () => {
+  it('AC 4: a Confirm from lock-in-or-past stores the receipt and emits nothing — optional or required (and each arm really IS what it says)', async () => {
     const t = await createTestApp({ env: VPA_ENV });
     try {
       for (const required of [false, true]) {
-        const { memberId, pariwarId } = await readyMember(t);
-        const tok = token(t, memberId, pariwarId);
-        expect((await inject(t, 'POST', `${BASE}/submit`, { token: tok })).status).toBe(200); // joined free (default)
+        const arm = required ? 'required' : 'optional';
+        // ⭐ R29 — TR13: the flag cache is 5 s per Pariwar, so the switch is seeded BEFORE this Pariwar's FIRST read. The earlier leg
+        // joined the member by Submit (a read) and only THEN seeded `required`, so its "required" arm could be served `optional`
+        // — and both arms emitted nothing from lock-in-or-past, so it could not go red. The already-joined member here is seeded
+        // as raw events (no flag read).
+        const pariwarId = randomUUID();
         if (required) await requireJoiningFee(t.pool, pariwarId);
-        const before = await types(t, memberId);
+        const joined = await seedJoined(t, pariwarId);
+        const tok = token(t, joined.memberId, pariwarId);
+
+        // (1) The arm IS what it says: `/status` for this Pariwar reads the same switch.
+        const status = await inject(t, 'GET', `${BASE}/status`, { token: tok });
+        expect(status.body['feeOptional'], arm).toBe(!required);
+
+        // (2) …and a payer's FIRST-TIME Confirm in the SAME Pariwar writes the joining event of that setting — the two arms differ.
+        const payer = await readyMember(t, { pariwarId });
+        const payerTok = token(t, payer.memberId, pariwarId);
+        const payerIntent = await inject(t, 'POST', `${BASE}/intent`, { token: payerTok });
+        const payerConfirm = await inject(t, 'POST', `${BASE}/confirm`, { token: payerTok, payload: { tr: String(payerIntent.body['tr']), utr: nextUtr() } });
+        expect(payerConfirm.status, arm).toBe(200);
+        expect(await types(t, payer.memberId), arm).toEqual([
+          'member.signup_initiated',
+          'member.kyc_manual_fallback',
+          required ? 'member.vyawastha_shulk_paid' : 'member.joining_submitted',
+          'member.lock_in_entered',
+        ]);
+
+        // (3) The leg's own claim: a Confirm from lock-in-or-past stores the receipt and emits nothing, in either arm.
+        const before = await types(t, joined.memberId);
         const intent = await inject(t, 'POST', `${BASE}/intent`, { token: tok });
         const confirm = await inject(t, 'POST', `${BASE}/confirm`, { token: tok, payload: { tr: String(intent.body['tr']), utr: nextUtr() } });
-        expect(confirm.status, String(required)).toBe(200);
-        expect(confirm.body['lockInEntered'], String(required)).toBe(true);
-        expect(await types(t, memberId), String(required)).toEqual(before);
-        expect(await receiptCount(t, memberId), String(required)).toBe(1);
+        expect(confirm.status, arm).toBe(200);
+        expect(confirm.body['lockInEntered'], arm).toBe(true);
+        expect(await types(t, joined.memberId), arm).toEqual(before);
+        expect(await receiptCount(t, joined.memberId), arm).toBe(1);
       }
     } finally {
       await teardown(t);
@@ -610,6 +691,160 @@ describe.skipIf(!hasDatabase)('Story 3.17 — the joining fee optional by defaul
       );
       await assertOneJoining(t, memberId, results);
       expect(await types(t, memberId)).not.toContain('member.joining_submitted');
+    } finally {
+      await teardown(t);
+    }
+  });
+
+  // ── R31 — the two guards in Submit that had no leg ────────────────────────────────────────────────
+
+  it('R31: a WITHDRAWN member in a fee-REQUIRED Pariwar → 409 member_terminal — the terminal answer comes BEFORE fee_required', async () => {
+    const t = await createTestApp({ env: VPA_ENV });
+    try {
+      const w = await seedWithdrawn(t);
+      await requireJoiningFee(t.pool, w.pariwarId); // before the Pariwar's first read (TR13)
+      const res = await inject(t, 'POST', `${BASE}/submit`, { token: token(t, w.memberId, w.pariwarId) });
+      expect(res.status).toBe(409);
+      expect((res.body['error'] as Json)['code']).toBe('vyawastha_shulk.member_terminal');
+
+      // The control — the SAME Pariwar really IS fee-required: a `pending-fee` member there gets `fee_required`, so the terminal
+      // member's answer above was the order of the checks, not an optional Pariwar.
+      const p = await readyMember(t, { pariwarId: w.pariwarId, clause: false });
+      const ctl = await inject(t, 'POST', `${BASE}/submit`, { token: token(t, p.memberId, w.pariwarId) });
+      expect(ctl.status).toBe(409);
+      expect((ctl.body['error'] as Json)['code']).toBe('vyawastha_shulk.fee_required');
+    } finally {
+      await teardown(t);
+    }
+  });
+
+  /**
+   * ⭐ A STRAY writer — one OUTSIDE the joining path (it takes no advisory lock) — appends to the member's stream from ANOTHER
+   * connection. The hook (`afterJoiningStateRead`) opens that writer's transaction and inserts its event at the stream head, but
+   * leaves it UNCOMMITTED; the joining act's own append then picks the same version and BLOCKS on the `(stream_id, event_version)`
+   * unique index. Only once that append is seen blocked (`pg_blocking_pids`) does the writer COMMIT — so the joining act's INSERT
+   * fails 23505 → `MemberStreamConcurrencyError`, the BACKSTOP in `enterLockIn`. (A writer that committed BEFORE the append would
+   * simply be the head the projector reads — no collision, nothing to test.)
+   */
+  function strayWriter(t: TestApp, memberId: string, pariwarId: string, eventType: string, payload: Json) {
+    let committed: Promise<void> = Promise.resolve();
+    const hook = async (): Promise<void> => {
+      const other = await t.pool.connect();
+      try {
+        await other.query('BEGIN');
+        const pid = (await other.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
+        const head = (await other.query<{ v: number }>(`SELECT coalesce(max(event_version), 0)::int AS v FROM events_log WHERE stream_id = $1`, [memberId])).rows[0]!.v;
+        await other.query(
+          `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id) VALUES ($1, $2, $3::jsonb, $4, $1, $5)`,
+          [memberId, eventType, JSON.stringify(payload), head + 1, pariwarId],
+        );
+        committed = (async () => {
+          try {
+            await waitForBlockedBy(t, pid);
+            await other.query('COMMIT');
+          } catch (err) {
+            await other.query('ROLLBACK').catch(() => undefined);
+            throw err;
+          } finally {
+            other.release();
+          }
+        })();
+      } catch (err) {
+        await other.query('ROLLBACK').catch(() => undefined);
+        other.release();
+        throw err;
+      }
+    };
+    return { hook, committed: () => committed };
+  }
+
+  /** Resolves once some backend is BLOCKED behind `blockerPid` (`pg_blocking_pids`) — exact, so other specs' waiters never match. */
+  async function waitForBlockedBy(t: TestApp, blockerPid: number): Promise<void> {
+    for (let i = 0; i < 500; i++) {
+      const r = await t.pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE $1::int = ANY(pg_blocking_pids(pid))`, [blockerPid]);
+      if ((r.rows[0]?.n ?? 0) > 0) return;
+      await new Promise((res) => setTimeout(res, 20));
+    }
+    throw new Error("the joining act's append never blocked behind the stray writer — the collision was not constructed");
+  }
+
+  it('R31: the MemberStreamConcurrencyError backstop — a stray writer that JOINED the member first ⇒ the re-read answers 200 lockInEntered, nothing re-emitted', async () => {
+    const t = await createTestApp({ env: VPA_ENV });
+    try {
+      const { memberId, pariwarId } = await readyMember(t);
+      const stray = strayWriter(t, memberId, pariwarId, 'member.joining_submitted', {
+        from_state: 'pending-fee', to_state: 'lock-in', trigger: 'joining_submitted', actor: 'member',
+      });
+      const h = createVyawasthaShulkHandlers(t.deps, { afterJoiningStateRead: stray.hook });
+      const r = await settle(h.submit(fakeRequest(memberId, pariwarId)));
+      await stray.committed(); // surfaces "never blocked" — the collision really happened
+      expect(r.ok, r.ok ? '' : String((r as { error: unknown }).error)).toBe(true);
+      // After the rollback to the savepoint the re-read sees `lock-in` (the stray writer's act): 200, `lockInEntered`, ⛔ re-emission.
+      expect((r as { value: Json }).value).toEqual({ lockInEntered: true, outstanding: [] });
+      expect(await types(t, memberId)).toEqual(['member.signup_initiated', 'member.kyc_manual_fallback', 'member.joining_submitted']);
+      expect(await joiningEventCount(t, memberId)).toBe(1);
+      expect(audits(t, memberId, 'member_vyawastha_shulk.submitted')).toBe(0);
+      expect(audits(t, memberId, 'member.lock_in_entered')).toBe(0);
+      expect(audits(t, memberId, 'member_vyawastha_shulk.failure')).toBe(0);
+    } finally {
+      await teardown(t);
+    }
+  });
+
+  it('R31: the backstop — a stray NON-joining writer leaves the member pending-fee ⇒ the MemberStreamConcurrencyError is rethrown (→ 409 member.stream_concurrency_conflict) and a retry joins', async () => {
+    const t = await createTestApp({ env: VPA_ENV });
+    try {
+      const { memberId, pariwarId } = await readyMember(t);
+      const stray = strayWriter(t, memberId, pariwarId, 'member.address_updated', {
+        from_state: 'pending-fee', to_state: 'pending-fee', trigger: 'address_updated', actor: 'member', address_present: true,
+      });
+      const h = createVyawasthaShulkHandlers(t.deps, { afterJoiningStateRead: stray.hook });
+      const r = await settle(h.submit(fakeRequest(memberId, pariwarId)));
+      await stray.committed();
+      // The re-read sees `pending-fee` still — so the backstop does ⛔ pretend the member joined: it rethrows (the error mapper
+      // answers 409 `member.stream_concurrency_conflict`), the failure is audited, and the joining act wrote nothing.
+      expect(r.ok).toBe(false);
+      expect((r as { error: unknown }).error).toBeInstanceOf(memberDomain.MemberStreamConcurrencyError);
+      expect(await types(t, memberId)).toEqual(['member.signup_initiated', 'member.kyc_manual_fallback', 'member.address_updated']);
+      expect(audits(t, memberId, 'member_vyawastha_shulk.failure')).toBe(1);
+      expect(audits(t, memberId, 'member_vyawastha_shulk.submitted')).toBe(0);
+
+      // The caller "re-reads and retries" (the mapper's own words): the retry joins.
+      const retry = await inject(t, 'POST', `${BASE}/submit`, { token: token(t, memberId, pariwarId) });
+      expect(retry.status).toBe(200);
+      expect(retry.body).toEqual({ lockInEntered: true, lockInDaysAtJoin: 30, outstanding: [] });
+    } finally {
+      await teardown(t);
+    }
+  });
+
+  // ── R32 — the per-read trace ──────────────────────────────────────────────────────────────────────
+
+  it('R32: each of the three readers (status, Submit, Confirm) leaves ONE per-read trace line — flag, reason, enabled, source — and never a member or Pariwar id', async () => {
+    const t = await createTestApp({ env: VPA_ENV });
+    try {
+      const a = await readyMember(t);
+      const b = await readyMember(t);
+      const lines: Array<{ obj: Json; msg: string }> = [];
+      const spy = (obj: object, msg: string): void => {
+        lines.push({ obj: obj as Json, msg });
+      };
+      const trace = () => lines.filter((l) => l.msg === 'joining-fee: flag resolved');
+      const h = createVyawasthaShulkHandlers(t.deps);
+      await h.status(fakeRequest(a.memberId, a.pariwarId, {}, spy));
+      expect(trace()).toHaveLength(1);
+      await h.submit(fakeRequest(a.memberId, a.pariwarId, {}, spy));
+      expect(trace()).toHaveLength(2);
+      await h.confirm(fakeRequest(b.memberId, b.pariwarId, { tr: `tr-${randomUUID()}`, utr: nextUtr() }, spy));
+      expect(trace()).toHaveLength(3);
+      for (const l of trace()) {
+        expect(Object.keys(l.obj).sort()).toEqual(['enabled', 'flag', 'reason', 'source']);
+        expect(l.obj['flag']).toBe(JOINING_FEE_REQUIRED_FLAG);
+        expect(l.obj['enabled']).toBe(false); // the shipped default: the fee optional
+        expect(typeof l.obj['reason']).toBe('string');
+      }
+      const serialised = JSON.stringify(lines);
+      for (const id of [a.memberId, a.pariwarId, b.memberId, b.pariwarId]) expect(serialised).not.toContain(id);
     } finally {
       await teardown(t);
     }

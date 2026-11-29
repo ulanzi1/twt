@@ -99,7 +99,8 @@ const EN: Record<string, string> = {
   'module.reason.eligibilityMode': 'Choose whether the offer is for every status or only some.',
   'module.reason.eligibilityStates': 'Tick at least one status.',
   'module.status.pending-kyc': 'Waiting for KYC',
-  'module.status.pending-fee': 'Waiting for the joining fee',
+  // Code review 2026-11-28 (R41 from D2, then D3; BigDev) — "Waiting for the joining fee" is false while the fee is optional.
+  'module.status.pending-fee': 'Identity step done, joining not finished',
   'module.status.pending-valid': 'Lock-in over — waiting for a trustee to check identity',
   'module.status.lock-in': 'In the lock-in period',
   'module.status.active': 'Active',

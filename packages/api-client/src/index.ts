@@ -548,9 +548,11 @@ export function createMemberAuthClient(opts: MemberAuthClientOptions) {
 
     /**
      * Self-attest the UTR after returning from the UPI app (Story 3.6b). ALWAYS persists the AR-67
-     * receipt; emits member.vyawastha_shulk_paid + member.lock_in_entered ONLY when the 5-condition
-     * lock-in gate passes (else `outstanding` names the incomplete steps). ⛔ code is captured here
-     * (Story 3.15 moved it to `assistedCodeRecord`). Idempotent on `tr` (auth).
+     * receipt; emits the joining event + member.lock_in_entered ONLY when the 5-condition lock-in gate
+     * passes (else `outstanding` names the incomplete steps). Story 3.17 — the joining event is
+     * member.vyawastha_shulk_paid where the joining fee is REQUIRED in the member's Pariwar (or the switch
+     * cannot be read), and member.joining_submitted while it is OPTIONAL (a payer's Confirm is their
+     * Submit). ⛔ code is captured here (Story 3.15 moved it to `assistedCodeRecord`). Idempotent on `tr` (auth).
      */
     vyawasthaShulkConfirm(input: VyawasthaShulkConfirmRequest): Promise<VyawasthaShulkConfirmResult> {
       return call(`${VYAWASTHA_SHULK_BASE}/confirm`, VyawasthaShulkConfirmResponse, input, true);

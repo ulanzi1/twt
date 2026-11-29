@@ -608,11 +608,45 @@ describe.skipIf(!hasDatabase)('Story 3.17 — migration 0220: the `submitted` fe
 
   it('⭐⭐ TR2 — the guard (rebuilt from 0219) refuses the OWNER an UPDATE of joining_submitted_event_id (23000); 0219\'s columns still held', async () => {
     const s = await seedClaimWithReviewAndPayment();
+    const [r] = await s.tx.insert(schema.claimFeeBankDates).values(record(s)).returning();
     const [c] = await s.tx.insert(schema.claimMembershipChecks).values(submitted(s)).returning();
+    // ⚠ Code review R23 (2026-11-28) — the old `fee_date_source (0219 chain)` leg moved THREE columns at once (fee_date_source,
+    // fee_receipt_id, joining_submitted_event_id), so it could not say which of them the guard still names: drop any one and the
+    // other two still refuse (the masking `0219`'s spec already learned on 2026-11-27 — one column per leg). Now each 0219 column
+    // gets its OWN leg, on a row where the coherence CHECK admits a one-column change (the shapes of `0219`'s own legs); the
+    // submitted row's one coherent way OUT of `submitted` — three columns together, the CHECK admits no one-column exit — stays as
+    // ONE multi-column leg, which proves only that the owner cannot leave `submitted`; the catalog pin below names each column.
+    //   · a `recorded` check that already names the bank record (superseded: one live check per claim) — `fee_date_source =
+    //     'bank'` touches THAT column alone;
+    //   · a `recorded` check naming ⛔ record — `fee_bank_date_id` set alone (a `recorded` row may name one: DL6);
+    //   · the same check, its receipt swapped for another receipt of the member — `fee_receipt_id` alone.
+    const [named] = await s.tx
+      .insert(schema.claimMembershipChecks)
+      .values(check(s, { feeDateSource: 'recorded', feeBankDateId: r!.recordId, supersededAt: new Date(), supersededReason: 're_checked' }))
+      .returning();
+    const [plain] = await s.tx
+      .insert(schema.claimMembershipChecks)
+      .values(check(s, { supersededAt: new Date(), supersededReason: 're_checked' }))
+      .returning();
+    const [otherReceipt] = await s.tx
+      .insert(schema.vyawasthaShulkReceipts)
+      .values({
+        memberId: s.memberId as never,
+        pariwarId: PARIWAR_A,
+        tr: `TR-${randomUUID()}`,
+        utr: `UTR-${randomUUID()}`,
+        amountInr: 100,
+        paymentMethod: 'upi',
+        validThrough: new Date('2099-01-01T00:00:00Z'),
+      })
+      .returning();
     await s.client.query('RESET ROLE');
     const legs: [string, string, unknown[]][] = [
       ['UPDATE joining_submitted_event_id', `UPDATE ${CHECKS} SET joining_submitted_event_id = $2 WHERE check_id = $1`, [c!.checkId, randomUUID()]],
-      ['UPDATE fee_date_source (0219 chain)', `UPDATE ${CHECKS} SET fee_date_source = 'recorded', fee_receipt_id = $2, joining_submitted_event_id = NULL WHERE check_id = $1`, [c!.checkId, s.receiptId]],
+      ['UPDATE fee_date_source ALONE (0219 chain)', `UPDATE ${CHECKS} SET fee_date_source = 'bank' WHERE check_id = $1`, [named!.checkId]],
+      ['UPDATE fee_bank_date_id ALONE (0219 chain)', `UPDATE ${CHECKS} SET fee_bank_date_id = $2 WHERE check_id = $1`, [plain!.checkId, r!.recordId]],
+      ['UPDATE fee_receipt_id ALONE (0219 chain)', `UPDATE ${CHECKS} SET fee_receipt_id = $2 WHERE check_id = $1`, [plain!.checkId, otherReceipt!.receiptId]],
+      ['UPDATE submitted → recorded (the one coherent multi-column exit from `submitted`)', `UPDATE ${CHECKS} SET fee_date_source = 'recorded', fee_receipt_id = $2, joining_submitted_event_id = NULL WHERE check_id = $1`, [c!.checkId, s.receiptId]],
       ['UPDATE fee_outcome (0212 chain)', `UPDATE ${CHECKS} SET fee_outcome = 'after_death' WHERE check_id = $1`, [c!.checkId]],
     ];
     for (const [label, text, params] of legs) {
@@ -629,5 +663,19 @@ describe.skipIf(!hasDatabase)('Story 3.17 — migration 0220: the `submitted` fe
     for (const col of ['joining_submitted_event_id', 'fee_date_source', 'fee_bank_date_id', 'fee_receipt_id', 'fee_outcome']) {
       expect(def.includes(`NEW.${col} IS DISTINCT FROM OLD.${col}`), col).toBe(true);
     }
+    // R23 — the five names above are only a sample of what the guard compares (16 columns). The guard's OWN text is readable, so
+    // hold the WHOLE list to the table, both ways: every column but the three granted ones is compared, and the guard compares
+    // no column that is not on the table (a stale name from a dropped column would be a guard line that guards nothing).
+    const compared = [...def.matchAll(/NEW\.([a-z_]+) IS DISTINCT FROM OLD\.([a-z_]+)/g)].map((m) => {
+      expect(m[2], `the guard compares NEW.${m[1]} with a DIFFERENT column`).toBe(m[1]);
+      return m[1]!;
+    });
+    const cols = await client.query<{ attname: string }>(
+      `SELECT attname FROM pg_attribute WHERE attrelid = $1::regclass AND attnum > 0 AND NOT attisdropped`,
+      [CHECKS],
+    );
+    const frozen = cols.rows.map((r) => r.attname).filter((c) => !['superseded_at', 'superseded_reason', 'note_ciphertext'].includes(c));
+    expect(compared.length, 'the guard text lists its comparisons').toBeGreaterThan(8);
+    expect([...compared].sort()).toEqual([...frozen].sort());
   });
 });

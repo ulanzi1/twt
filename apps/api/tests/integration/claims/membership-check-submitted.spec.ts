@@ -8,7 +8,10 @@
 //   · a payment AFTER Submit — before or after the death — changes none of it (`-522` F4 A);
 //   · the fee made REQUIRED in the Pariwar before the check changes none of it (`-525` P2 A — the claim root reads the
 //     recorded event, ⛔ the switch);
-//   · AC 9 — such a check never enters the finance officer's list, and the bank-date writer refuses it `no_fee_receipt`.
+//   · AC 9 — such a check never enters the finance officer's list, and the bank-date writer refuses it `no_fee_receipt`;
+//     ⭐ R30 (code review 2026-11-28): beside a PAYER's blocking check in the SAME Pariwar, listed for the SAME finance officer —
+//     so "not listed" cannot be an empty list for scope reasons;
+//   · R33 — the `admin_claim.membership_checked` write line names the joining event (an id), as the read line does.
 
 import { randomUUID } from 'node:crypto';
 
@@ -221,6 +224,19 @@ describe.skipIf(!hasDatabase)('Story 3.17 — the membership check judges a Subm
     expect((await record(da, w)).statusCode).toBe(201);
   });
 
+  it('R33: the `admin_claim.membership_checked` write line names the joining event of a Submit-joiner (an id, ⛔ the day of Submit) — as the read line does', async () => {
+    const w = await submittedWorld(SUBMIT.before_death);
+    const da = await W.staff(w, ['district_admin']);
+    expect((await record(da, w)).statusCode).toBe(201);
+    const line = W.auditsFor('admin_claim.membership_checked', w.claimCaseId).at(-1)!;
+    expect((line.context as Json)['joining_submitted_event_id']).toBe(w.joiningEventId);
+    expect((line.context as Json)['fee_receipt_id']).toBeNull();
+    expect((line.context as Json)['fee_date_source']).toBe('submitted');
+    expect(JSON.stringify(line)).not.toContain('2026-04-20'); // ⛔ the day of Submit
+    const read = W.auditsFor('admin_claim.membership_check_read', w.claimCaseId).at(-1)!;
+    expect((read.context as Json)['joining_submitted_event_id']).toBe(w.joiningEventId);
+  });
+
   it('AC 9: a `submitted` check never enters the finance officer’s list, and the bank-date writer refuses it `no_fee_receipt`', async () => {
     const w = await submittedWorld(SUBMIT.after_death);
     const da = await W.staff(w, ['district_admin']);
@@ -229,6 +245,19 @@ describe.skipIf(!hasDatabase)('Story 3.17 — the membership check judges a Subm
     const list = await fo.client.inject({ method: 'GET', url: W.listUrl(w.pariwarId) });
     expect(list.statusCode, list.body).toBe(200);
     expect(JSON.stringify(j(list))).not.toContain(w.claimCaseId);
+
+    // ⭐ R30 — the positive control, in the SAME world: a PAYER's blocking check in the SAME Pariwar IS on the SAME finance officer's
+    // list while the submitted check is not. An empty list for some other reason (scope, window, a broken read) cannot pass this —
+    // and it pins the INNER join on the check's receipt (`fee-bank-date-read.ts`, DL10), which is otherwise guarded by a comment.
+    const payer = await W.world({ pariwarId: w.pariwarId }); // a member who PAID (the fee after the death) — the 6.39a world
+    await W.seedCheck(payer); // a live, blocking (`after_death`) check naming that payment
+    const both = await fo.client.inject({ method: 'GET', url: W.listUrl(w.pariwarId) });
+    expect(both.statusCode, both.body).toBe(200);
+    const listed = [...((j(both) as { held: Json[]; recorded: Json[] }).held), ...((j(both) as { held: Json[]; recorded: Json[] }).recorded)].map(
+      (r) => r['claim_case_id'],
+    );
+    expect(listed, 'the payer’s blocking check is on the list').toContain(payer.claimCaseId);
+    expect(listed, 'the submitted check is not').not.toContain(w.claimCaseId);
 
     await W.stepUp(fo, FEE_BANK_DATE_STEP_UP_CONTEXT);
     const live = await td.pool.query<{ check_id: string }>(

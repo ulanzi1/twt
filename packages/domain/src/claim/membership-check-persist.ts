@@ -92,18 +92,12 @@ export function isOneLiveCheckViolation(err: unknown): boolean {
   return code === '23505' && constraint === CLAIM_MEMBERSHIP_CHECK_ONE_LIVE_INDEX;
 }
 
-export interface RecordMembershipCheckInput {
+/** The fields of a check that do not depend on HOW the deceased joined. */
+interface RecordMembershipCheckCommon {
   readonly claimCaseId: ClaimId;
   readonly pariwarId: PariwarId;
   /** The ACCEPTED certificate review the handler computed the comparison against — re-asserted under the lock. */
   readonly computedAgainstReviewId: string;
-  /**
-   * The joining receipt the handler compared — re-asserted under the lock. ⭐ Story 3.17: `null` for a member who joined
-   * WITHOUT a payment (`member.joining_submitted`) — then `joiningSubmittedEventId` names the event compared.
-   */
-  readonly feeReceiptId: string | null;
-  /** Story 3.17 (DL8) — the `member.joining_submitted` event the handler compared; set iff `feeReceiptId` is `null`. */
-  readonly joiningSubmittedEventId?: string | null;
   /**
    * The LIVE check the staff member saw (the preview's `live_check.check_id`; `null` = they saw none) — re-asserted under
    * the lock, so a re-check never supersedes a check its writer never saw (code review 2026-11-21, family 12 (c)).
@@ -128,6 +122,27 @@ export interface RecordMembershipCheckInput {
   readonly actor: ClaimEventActor;
   readonly auditId?: string;
 }
+
+/**
+ * ⭐ Code review 2026-11-28 (R26) — HOW the deceased joined, as the handler compared it: a receipt id XOR a joining event id,
+ * so "the event id is set iff `feeReceiptId` is `null`" is the compiler's rule and not a comment (a `null` receipt with no
+ * event id is a permanent `stale` for a member who joined without paying — staff would loop). Property names are unchanged.
+ *   · `feeReceiptId: string` — the joining RECEIPT the handler compared (a member who joined by the paid event),
+ *     re-asserted under the lock; no joining event id alongside it.
+ *   · `feeReceiptId: null` — a member who joined WITHOUT a payment (`member.joining_submitted`, Story 3.17 DL8):
+ *     `joiningSubmittedEventId` names the event compared, and is REQUIRED.
+ */
+export type RecordMembershipCheckJoining =
+  | {
+      readonly feeReceiptId: string;
+      readonly joiningSubmittedEventId?: null | undefined;
+    }
+  | {
+      readonly feeReceiptId: null;
+      readonly joiningSubmittedEventId: string;
+    };
+
+export type RecordMembershipCheckInput = RecordMembershipCheckCommon & RecordMembershipCheckJoining;
 
 export interface RecordMembershipCheckResult {
   readonly checkId: ClaimMembershipCheckId;
@@ -245,7 +260,7 @@ export async function recordMembershipCheck(
   // (4) The joining act — still the one the comparison used (DL3; Story 3.17 DL8).
   const act = await readJoiningAct(db, input.pariwarId, claimRow.deceasedMemberId);
   if (act === null) {
-    throw refuse('no_fee_receipt', "the member's joining receipt cannot be identified");
+    throw refuse('no_fee_receipt', "the member's joining act cannot be identified (no joining record, both kinds recorded, or a paid joining event whose receipt cannot be matched)");
   }
   const receipt = act.kind === 'paid' ? act.receipt : null;
   const joiningEventId = act.kind === 'submitted' ? act.eventId : null;

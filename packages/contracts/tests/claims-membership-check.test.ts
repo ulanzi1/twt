@@ -199,3 +199,79 @@ describe('Story 6.39 — the two member-read fields the Panel\'s ruling adds', (
     expect(MemberDeathCertificateStatusResponse.safeParse(without).success).toBe(false);
   });
 });
+
+// ── Story 3.17 (R37; code review 2026-11-28) — a check judged by SUBMIT, and the preview's cross-field rules ───────────────
+// A member who joined by `member.joining_submitted` is judged by the IST day of Submit: the preview names that day
+// (`submitted_on`) and has no receipt-side date, no bank-date record and no "receipt found". The handler builds exactly
+// that, by construction; the contract now says it, so a consumer that gets anything else has a fault to report.
+describe('Story 3.17 (R37) — the preview of a check judged by Submit', () => {
+  const submitted = {
+    claim_case_id: REVIEW,
+    window_open: true,
+    expected_live_review_id: REVIEW,
+    date_of_death: '2026-05-01',
+    fee_paid_on: null,
+    fee_date_source: 'submitted',
+    fee_bank_date: null,
+    submitted_on: '2026-04-20',
+    fee_receipt_found: false,
+    fee_outcome: 'before_death',
+    fee_blocks_approval: false,
+    identity_required: true,
+    kyc_route: 'typed_in_unchecked',
+    latest_posting_district: null,
+    live_check: null,
+    gate: { passed: false, reason: 'not_checked' },
+  };
+  const bankDate = {
+    record_id: REVIEW,
+    bank_credit_date: '2026-03-01',
+    reason_code: 'recorded_by_family_after_death',
+    recorded_by_display: 'Meera (Finance Officer)',
+    recorded_at: '2026-03-05T06:00:00.000Z',
+  };
+  const recorded = { ...submitted, fee_date_source: 'recorded', submitted_on: null, fee_paid_on: '2026-03-10', fee_receipt_found: true };
+
+  /** The paths of the issues a parse reports — so a leg proves WHICH rule refused, not merely that something did. */
+  const refusedAt = (input: unknown): string[] => {
+    const r = MembershipCheckPreviewResponse.safeParse(input);
+    return r.success ? [] : r.error.issues.map((i) => i.path.join('.'));
+  };
+
+  it('a `submitted` preview parses (the day of Submit, no receipt-side date, no bank date, no receipt found)', () => {
+    expect(MembershipCheckPreviewResponse.safeParse(submitted).success).toBe(true);
+    // …and the one with no accepted certificate yet: still a Submit-joiner, no outcome.
+    expect(
+      MembershipCheckPreviewResponse.safeParse({
+        ...submitted,
+        expected_live_review_id: null,
+        date_of_death: null,
+        fee_outcome: null,
+        fee_blocks_approval: false,
+      }).success,
+    ).toBe(true);
+  });
+
+  it('⭐ `fee_date_source: submitted` REQUIRES `submitted_on` — and each of the three receipt-side fields empty — each rule refuses on its own field', () => {
+    expect(refusedAt({ ...submitted, submitted_on: null })).toEqual(['submitted_on']);
+    expect(refusedAt({ ...submitted, fee_bank_date: bankDate })).toEqual(['fee_bank_date']);
+    expect(refusedAt({ ...submitted, fee_paid_on: '2026-03-10' })).toEqual(['fee_paid_on']);
+    expect(refusedAt({ ...submitted, fee_receipt_found: true })).toEqual(['fee_receipt_found']);
+  });
+
+  it('⭐ a check judged by a RECEIPT (`recorded` / `bank`) has no `submitted_on`; with it null, both parse', () => {
+    expect(MembershipCheckPreviewResponse.safeParse(recorded).success).toBe(true);
+    expect(MembershipCheckPreviewResponse.safeParse({ ...recorded, fee_date_source: 'bank', fee_bank_date: bankDate }).success).toBe(true);
+    for (const source of ['recorded', 'bank'] as const) {
+      expect(refusedAt({ ...recorded, fee_date_source: source, submitted_on: '2026-04-20' }), source).toEqual(['submitted_on']);
+    }
+  });
+
+  it('the rules do not loosen the rest: still `.strict()`, `submitted_on` still REQUIRED as a key (nullable, ⛔ optional)', () => {
+    expect(MembershipCheckPreviewResponse.safeParse({ ...submitted, name: 'x' }).success).toBe(false);
+    const without: Record<string, unknown> = { ...recorded };
+    delete without['submitted_on'];
+    expect(MembershipCheckPreviewResponse.safeParse(without).success).toBe(false);
+    expect(MembershipCheckPreviewResponse.safeParse({ ...submitted, fee_date_source: 'elsewhere' }).success).toBe(false);
+  });
+});

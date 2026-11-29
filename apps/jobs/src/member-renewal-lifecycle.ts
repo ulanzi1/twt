@@ -67,10 +67,20 @@ export function createJoiningFeeRequiredReader(
         await client.query('RELEASE SAVEPOINT renewal_joining_fee_flag');
         hit = { ok: true, required: decision.enabled === true };
       } catch (err) {
+        // ⭐ R17 — memoise the ORIGINAL error FIRST: a throwing alarm sink or a failing `ROLLBACK TO` (the tx is dead then —
+        // its error still propagates to THIS candidate) must not leave the Pariwar un-memoised, or every later candidate
+        // would re-read, re-savepoint and re-alarm — the "once per Pariwar" invariant broken on exactly the failure path.
+        hit = { ok: false, err };
+        memo.set(key, hit);
+        try {
+          opts.onError?.(key, err);
+        } catch (sinkErr) {
+          console.error(
+            `[jobs] member-renewal-lifecycle: the joining_fee_required alarm sink threw for Pariwar ${key}: ${sinkErr instanceof Error ? sinkErr.message : String(sinkErr)}`,
+          );
+        }
         await client.query('ROLLBACK TO SAVEPOINT renewal_joining_fee_flag');
         await client.query('RELEASE SAVEPOINT renewal_joining_fee_flag');
-        opts.onError?.(key, err);
-        hit = { ok: false, err };
       }
       memo.set(key, hit);
     }
@@ -111,7 +121,7 @@ export async function runMemberRenewalLifecycleTick(
     isFeeRequired: createJoiningFeeRequiredReader(now, {
       onError: (pariwarId, err) =>
         alarm(
-          `[jobs] member-renewal-lifecycle: joining_fee_required unreadable for Pariwar ${pariwarId} — its grace, expiry and reminders skipped this tick: ${err instanceof Error ? err.message : String(err)}`,
+          `[jobs] member-renewal-lifecycle: joining_fee_required unreadable for Pariwar ${pariwarId} — its grace, expiry and the reminders due today skipped this tick (reminders fire only on their exact day and are not retried): ${err instanceof Error ? err.message : String(err)}`,
         ),
     }),
   });

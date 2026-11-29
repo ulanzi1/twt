@@ -843,7 +843,14 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check approval gate
       );
       return r.rows[0]?.check_id ?? null;
     };
-    const record = async (ctx: Ctx, over: Partial<Parameters<typeof recordMembershipCheck>[1]>) =>
+    // Story 3.17 — AC 13 kind (v): `RecordMembershipCheckInput` is now a union on how the member joined, and `Partial` of a
+    // union fits neither arm; the helper types the joining pair itself (it always names a receipt).
+    const record = async (
+      ctx: Ctx,
+      over: Partial<Omit<Parameters<typeof recordMembershipCheck>[1], 'feeReceiptId' | 'joiningSubmittedEventId'>> & {
+        feeReceiptId?: string;
+      },
+    ) =>
       recordMembershipCheck(ctx.client, {
         claimCaseId: ctx.cid, pariwarId: ctx.pid, computedAgainstReviewId: randomUUID(), feeReceiptId: randomUUID(),
         expectedLiveCheckId: 'expectedLiveCheckId' in over ? over.expectedLiveCheckId! : await liveCheckId(ctx),

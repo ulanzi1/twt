@@ -47,7 +47,7 @@ import { ConflictError, ServiceUnavailableError, UnauthorizedError } from '../..
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import { enterLockIn, LOCK_IN_OR_PAST, TERMINAL_STATES, type EnterLockInInput, type JoiningEvent } from './enter-lock-in.js';
-import { readJoiningFeeRequired } from './joining-fee-seam.js';
+import { joiningFeeAccessLogger, readJoiningFeeRequired } from './joining-fee-seam.js';
 
 /** Options a live-DB spec passes to drive the race legs (DL13); production passes none. */
 export interface VyawasthaShulkHandlerTestHooks {
@@ -135,7 +135,7 @@ export function createVyawasthaShulkHandlers(deps: AppDeps, hooks: VyawasthaShul
       //    I4) — the one departure from `-522` F4 A's "everyone", recorded in `-524` item 3. ──
       let feeRequired: boolean;
       try {
-        feeRequired = await readJoiningFeeRequired(deps, pariwarIdStr, now);
+        feeRequired = await readJoiningFeeRequired(deps, pariwarIdStr, now, joiningFeeAccessLogger(request.log));
       } catch (err) {
         request.log.warn({ err }, '[vyawastha-shulk] joining_fee_required unreadable at confirm — the fee counts as required');
         feeRequired = true;
@@ -338,7 +338,7 @@ export function createVyawasthaShulkHandlers(deps: AppDeps, hooks: VyawasthaShul
 
       let feeRequired: boolean;
       try {
-        feeRequired = await readJoiningFeeRequired(deps, pariwarIdStr, now);
+        feeRequired = await readJoiningFeeRequired(deps, pariwarIdStr, now, joiningFeeAccessLogger(request.log));
       } catch (err) {
         request.log.warn({ err }, '[vyawastha-shulk] joining_fee_required unreadable at submit — 503');
         emitAuthAudit(deps, request, 'member_vyawastha_shulk.failure', {
@@ -427,10 +427,11 @@ export function createVyawasthaShulkHandlers(deps: AppDeps, hooks: VyawasthaShul
       const pariwarId = ids.pariwarId(pariwarIdStr);
       const now = deps.clock();
       // Story 3.17 (DL3) — read BEFORE the scope tx (TR14). A thrown read answers the shipped default, the fee
-      // optional — Submit re-checks and answers 409 where the fee is in fact required (I8).
+      // optional — Submit re-reads the switch itself (I8): 503 `fee_switch_unavailable` if it is still unreadable, 409
+      // `fee_required` where it reads required.
       let feeRequired: boolean;
       try {
-        feeRequired = await readJoiningFeeRequired(deps, pariwarIdStr, now);
+        feeRequired = await readJoiningFeeRequired(deps, pariwarIdStr, now, joiningFeeAccessLogger(request.log));
       } catch (err) {
         request.log.warn({ err }, '[vyawastha-shulk] joining_fee_required unreadable at status — answering the default, optional');
         feeRequired = false;

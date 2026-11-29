@@ -76,7 +76,10 @@ export const identityCheckEn = {
     stateLabels: {
       'pending-kyc': 'Has not finished joining',
       // Story 3.17 (DL11 item 2; `-524` item 9, amending `-505` item 4) — distinct from `pending-kyc`'s "Has not finished joining".
-      'pending-fee': 'Identity checked, joining not finished',
+      // Code review 2026-11-28 (R41 from D2, then D3; BigDev: "Identity step done, joining not finished") — ⛔ "Identity checked":
+      // `pending-fee` is also reached by a typed-in identity nobody has checked (`member.kyc_manual_fallback`); and distinct from
+      // `pending-kyc`'s label above (DL11 item 2) — the interim "Joining not finished" collided with it.
+      'pending-fee': 'Identity step done, joining not finished',
       active: 'Active member',
       'active-in-grace': 'Active, payment overdue',
       'lapsed-unpaid': 'Lapsed: not paid',

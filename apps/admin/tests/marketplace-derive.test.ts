@@ -78,7 +78,7 @@ describe('the story’s sentences, verbatim (AC11 / AC12 / Policy meaning / QE11
       ['pending-kyc', 'pending-fee', 'pending-valid', 'lock-in', 'active', 'active-in-grace', 'lapsed-unpaid'].map((s) => t(`module.status.${s}`)),
     ).toEqual([
       'Waiting for KYC',
-      'Waiting for the joining fee',
+      'Identity step done, joining not finished', // R41 / D3 (code review 2026-11-28) — was "Waiting for the joining fee"; false while the fee is optional
       'Lock-in over — waiting for a trustee to check identity',
       'In the lock-in period',
       'Active',

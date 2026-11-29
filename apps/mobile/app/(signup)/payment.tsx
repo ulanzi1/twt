@@ -13,21 +13,37 @@
 // today's Pay / UTR / Confirm block, "Continue without paying" calls Submit — rendered ALSO in the intent-503 view and
 // while the intent loads, so a payment outage never stops a member who needs no payment. `lockInEntered` → home (as the
 // confirm does); `outstanding` → today's outstanding list; 409 `vyawastha_shulk.fee_required` → `payment.skip_unavailable`
-// and the button hidden; 503s → today's retry lines. Where the fee is required: today's screen exactly.
+// and the button hidden; every other failure → the SKIP path's own retry lines (`payment.skip_policy_unavailable` /
+// `payment.skip_error_generic` — review R2: today's `payment.policy_unavailable` says "Your payment is saved" and
+// `payment.error_generic` says "your payment", both false for a member who paid nothing). Where the fee is required:
+// today's screen exactly.
+//
+// ── Story 3.17 code review (2026-11-28) ───────────────────────────────────────────────────────────────────────────
+// R1: Skip, Pay and Confirm exclude each other (Skip disabled while Confirm is in flight or a UTR is typed that Confirm has not
+// failed on — the member is mid-attestation, Confirm is their way on; R45 / R50: once a Confirm has FAILED on it Skip is back,
+// because for a returning payer Confirm is no way on, W12; Pay and Confirm disabled while Skip is in flight) and a double tap in
+// one tick fires ONE request (a ref guard here and in the body). R10: until the status is read the intro is EMPTY (no required-fee line that
+// then swaps). R11 — WITHDRAWN by the fix-diff review: a member who has already paid but not joined (a step was outstanding,
+// they came back) KEEPS Skip — it is their only working way on: Confirm needs a fresh intent whose `tr` is new, so the same
+// UTR hits the one-UTR-per-Pariwar unique constraint, which the signup confirm does not map (deferred-work, Story 3.17 W12).
+// R12: a 409 `fee_required` refreshes
+// Home's cached fee status. R13: Confirm's and Skip's outcomes (the outstanding list, the error) clear each other when the
+// other action starts. R6: going home waits for Home's refetches for at most ~2 s (`invalidateJoiningReads`).
 //
 // ── Accessibility (AC5 / P0-2c) ─────────────────────────────────────────────────────────────────
-// The new button names its action and carries a hint; its outcome lines are announced (role=alert / polite region).
+// The new button names its action and carries a hint; its outcome lines are announced (role=alert / polite region). The
+// visible hint text under the button is hidden from the accessibility tree (the button's own `accessibilityHint` is read once).
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useQueryClient } from '@tanstack/react-query'
 import { useT } from '@twt/i18n/react'
 import { useRouter } from 'expo-router'
 import { Button, Spinner, Text, YStack } from 'tamagui'
 
-import { FeePaymentBody, OutstandingSteps } from '../../components/fee/FeePaymentBody'
+import { FeePaymentBody, OutstandingSteps, type ConfirmState } from '../../components/fee/FeePaymentBody'
+import { invalidateJoiningReads } from '../../components/fee/invalidate-joining-reads'
 import { vyawasthaShulkStatusKey } from '../../components/fee/useVyawasthaShulkStatusQuery'
-import { lockInStatusKey } from '../../components/lock-in/useLockInClockQuery'
 import { memberAuth } from '../../lib/member-api'
 
 type LockInGateStep = 'kyc' | 'nominees' | 'medical' | 'tc'
@@ -42,12 +58,10 @@ export default function PaymentScreen() {
 
   // ⭐ Story 3.17 device pass (2026-11-28) — the "Finish joining" card opens this step FROM Home, so Home's fee-status and
   // lock-in-status reads are already cached: going home without invalidating them showed the card again after the member had
-  // joined. Both the Confirm and Submit paths invalidate before going home.
+  // joined. Both the Confirm and Submit paths invalidate before going home — and (review R6) wait for the refetches for at
+  // most ~2 s, so a slow link cannot hold a member who has already joined on a disabled spinner.
   async function goHomeJoined(): Promise<void> {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: vyawasthaShulkStatusKey }),
-      queryClient.invalidateQueries({ queryKey: lockInStatusKey }),
-    ])
+    await invalidateJoiningReads(queryClient)
     router.replace('/(tabs)')
   }
 
@@ -57,6 +71,23 @@ export default function PaymentScreen() {
   const [skipBusy, setSkipBusy] = useState(false)
   const [skipError, setSkipError] = useState<string | null>(null)
   const [skipOutstanding, setSkipOutstanding] = useState<LockInGateStep[]>([])
+  // R1 — a double tap in ONE tick reads the same `skipBusy` render; the ref closes that window.
+  const skipInFlight = useRef(false)
+  // R1 / R13 — what the body tells us about Confirm: in flight, and a UTR typed.
+  const [confirmBusy, setConfirmBusy] = useState(false)
+  const [confirmUtrPending, setConfirmUtrPending] = useState(false)
+  // R13 — bumped when Skip starts: the body clears Confirm's outstanding list and error.
+  const [outcomeResetToken, setOutcomeResetToken] = useState(0)
+
+  // Confirm starting clears Skip's outcome (its outstanding list and its error) — only one latest word on the screen.
+  const onConfirmStateChange = useCallback((state: ConfirmState) => {
+    setConfirmBusy(state.busy)
+    setConfirmUtrPending(state.utrPending)
+    if (state.busy) {
+      setSkipError(null)
+      setSkipOutstanding([])
+    }
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -74,11 +105,18 @@ export default function PaymentScreen() {
   }, [])
 
   const feeOptional = (feeSwitch === 'optional' || feeSwitch === 'unreadable') && !skipRefused
+  // R1 — Skip is off while it is in flight, while Confirm is in flight, and while a UTR is typed (the member has paid) — but
+  // R45: not once Confirm has FAILED on it (`utrPending` is false again then), or a returning payer, whose same UTR can never
+  // be confirmed (W12), would be stranded behind a button that stays off.
+  const skipDisabled = skipBusy || confirmBusy || confirmUtrPending
 
   async function onSkip(): Promise<void> {
+    if (skipInFlight.current || confirmBusy || confirmUtrPending) return
+    skipInFlight.current = true
     setSkipBusy(true)
     setSkipError(null)
     setSkipOutstanding([])
+    setOutcomeResetToken((n) => n + 1)
     try {
       const res = await memberAuth.vyawasthaShulkSubmit()
       if (res.lockInEntered) {
@@ -91,12 +129,16 @@ export default function PaymentScreen() {
       if (code === 'vyawastha_shulk.fee_required') {
         setSkipRefused(true)
         setSkipError(t('payment.skip_unavailable'))
+        // R12 — Home's cached `feeOptional: true` (1 h fresh, 7 d persisted) is wrong now: refresh it (fire and forget).
+        void queryClient.invalidateQueries({ queryKey: vyawasthaShulkStatusKey })
       } else if (code === 'lock_in.policy_unavailable') {
-        setSkipError(t('payment.policy_unavailable'))
+        // R2 — the SKIP path's own lines: nothing was paid, so ⛔ "Your payment is saved" / "your payment".
+        setSkipError(t('payment.skip_policy_unavailable'))
       } else {
-        setSkipError(t('payment.error_generic'))
+        setSkipError(t('payment.skip_error_generic'))
       }
     } finally {
+      skipInFlight.current = false
       setSkipBusy(false)
     }
   }
@@ -108,17 +150,25 @@ export default function PaymentScreen() {
           <>
             <Button
               height={56}
-              disabled={skipBusy}
+              disabled={skipDisabled}
+              accessible={true}
               accessibilityRole="button"
               accessibilityLabel={t('payment.skip_cta')}
               accessibilityHint={t('payment.skip_hint')}
-              accessibilityState={{ disabled: skipBusy }}
+              accessibilityState={{ disabled: skipDisabled, busy: skipBusy }}
               onPress={onSkip}
               testID="payment-skip-cta"
             >
-              {skipBusy ? <Spinner /> : t('payment.skip_cta')}
+              {skipBusy ? <Spinner accessibilityLabel={t('loading')} /> : t('payment.skip_cta')}
             </Button>
-            <Text color="$colorPress" accessibilityRole="text">
+            {/* R14 — the hint stays VISIBLE (DL5) but is hidden from the accessibility tree: the button's own
+                `accessibilityHint` carries it, so TalkBack reads it once, not twice. */}
+            <Text
+              color="$colorPress"
+              accessibilityRole="text"
+              importantForAccessibility="no-hide-descendants"
+              accessibilityElementsHidden
+            >
               {t('payment.skip_hint')}
             </Text>
           </>
@@ -134,9 +184,13 @@ export default function PaymentScreen() {
 
   return (
     <FeePaymentBody
-      intro={feeOptional ? t('payment.intro_optional') : t('payment.intro')}
+      // R10 — EMPTY until the status is read: the required-fee line would show, then swap (unannounced) to the optional one.
+      intro={feeSwitch === 'loading' ? '' : feeOptional ? t('payment.intro_optional') : t('payment.intro')}
       onLockInEntered={goHomeJoined}
       footer={footer}
+      locked={skipBusy}
+      outcomeResetToken={outcomeResetToken}
+      onConfirmStateChange={onConfirmStateChange}
     />
   )
 }

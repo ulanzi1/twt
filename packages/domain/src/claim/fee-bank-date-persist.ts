@@ -181,11 +181,12 @@ export async function recordFeeBankDate(client: pg.PoolClient, input: RecordFeeB
   }
 
   // (4) The joining payment — re-read under the lock, and the one the live check names.
-  // ⭐ Story 3.17 (DL10) — a check of a member who joined WITHOUT a payment (`fee_date_source = 'submitted'`) names ⛔
+  // ⭐ Story 3.17 (DL10) — a check that judges by the day of SUBMIT (`fee_date_source = 'submitted'` — the member joined by Submit;
+  // a payer who confirmed while the fee was optional is one too, and may hold a receipt the check ignores) names ⛔
   // receipt: refused with the EXISTING `no_fee_receipt` (its approved line is about the joining fee — true: there is none
   // to look up), BEFORE the `feeReceiptId` cast below. ⛔ A new reason (DL10's alternative, not taken).
   if (liveCheck.feeReceiptId === null) {
-    throw refuse('no_fee_receipt', 'the member joined without a payment — there is no joining payment to look up');
+    throw refuse('no_fee_receipt', 'the check judges by the day of Submit, not by a receipt — there is no joining receipt to name a bank date against');
   }
   const receipt = await readJoiningFeeReceipt(db, input.pariwarId, claimRow.deceasedMemberId);
   if (receipt === null) throw refuse('no_fee_receipt', "the member's joining payment cannot be identified");

@@ -10,7 +10,18 @@
 // lock_in.policy_unavailable → graceful retry (the receipt is already saved; re-confirm completes once provisioned).
 //
 // ⭐ Story 3.17 — `footer` renders in ALL THREE views (the intent-503 `loadFailed` view, the `!intent` spinner, and the
-// ready view), so "Continue without paying" is never hidden by a payment outage (DL5). `intro` is the caller's line.
+// ready view), so "Continue without paying" is never hidden by a payment outage (DL5). `intro` is the caller's line; an
+// EMPTY `intro` renders no paragraph at all (code review R10 — the caller has nothing true to say until it knows the fee
+// switch). The three views share ONE ScrollView and ONE container, so the footer stays reachable by scrolling at a large font
+// or in Hindi, and it is the SAME mounted node across the views (no focus reset when the intent arrives — R7).
+//
+// ⭐ Story 3.17 code review R1 / R13 — three OPTIONAL props let a caller's own action (the signup step's "Continue without
+// paying") and this body's Confirm exclude each other: `locked` (the caller's action is in flight — Pay and Confirm are
+// disabled), `outcomeResetToken` (the caller's action just started — Confirm's outstanding list and error are cleared) and
+// `onConfirmStateChange` (Confirm is in flight / a UTR is typed and has not just failed — the caller disables its action and clears ITS outcome when
+// Confirm starts). `(fee)/joining-fee` passes none of them, so the props change nothing there — but the screen is NOT
+// untouched: it shares the restructured single ScrollView (all three views), the double-tap guard on Confirm, the labelled
+// busy spinner and the bounded wait before going home (R6 / R7), none of which has been seen on a device yet.
 //
 // ── Accessibility (AC5 / P0-2c) ─────────────────────────────────────────────────────────────────
 // Every control carries accessibilityLabel + accessibilityHint; the action labels NAME THE ACTION (WCAG 2.5.3
@@ -18,7 +29,7 @@
 // announced (role=alert). ScrollView-wrapped so the CTA isn't clipped on small devices. Bilingual via @twt/i18n; the
 // amount/VPA come from the server (server-authoritative — NOT i18n).
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Linking, ScrollView } from 'react-native'
 
 import type { LockInGateStep } from '@twt/contracts'
@@ -91,10 +102,37 @@ export interface FeePaymentBodyProps {
   onLockInEntered: () => void | Promise<void>
   /** Story 3.17 — rendered in EVERY view (load-failed, loading, ready). */
   footer?: ReactNode
+  /** Story 3.17 R1 — the caller's own action is in flight: Pay and Confirm are disabled. */
+  locked?: boolean
+  /** Story 3.17 R13 — a CHANGE of this number clears Confirm's outstanding list and error (the caller's action just started). */
+  outcomeResetToken?: number
+  /**
+   * Story 3.17 R1 / R13 / R50 — reports Confirm in flight and whether a UTR is pending (typed, and not failed on), whenever either
+   * changes (and once on mount). ⚠ Must be a STABLE function (`useCallback`): it sits in an effect's dependency list, and the
+   * caller clears its own Skip outcome when this fires with `busy: true` — an inline arrow would re-fire the effect every render.
+   */
+  onConfirmStateChange?: (state: ConfirmState) => void
 }
 
-export function FeePaymentBody({ intro, onLockInEntered, footer }: FeePaymentBodyProps) {
+/** What the body tells the caller about Confirm — enough for the caller to exclude its own action. */
+export interface ConfirmState {
+  /** Confirm's request is in flight. */
+  busy: boolean
+  /**
+   * A UTR is typed and Confirm has NOT failed on it since it was last edited: the member is mid-attestation — Confirm is their way
+   * on, ⛔ skipping.
+   * ⚠ R45 / R50 (the adversarial review, rounds 2 and 3): once a Confirm FAILS this is `false` again although the UTR is still in the
+   * field — Confirm is no way on for a payer who returns after an outstanding step (their same UTR hits the unmapped
+   * one-UTR-per-Pariwar constraint, W12), so a Skip that stayed off would strand them. It is its OWN flag (`confirmFailed`), NOT "an
+   * error is showing": the caller's action starting clears the banner (R13), Pay clears it, and a Pay failure sets one — none of
+   * those says anything about whether Confirm failed. Typing, or a new Confirm, turns it back on.
+   */
+  utrPending: boolean
+}
+
+export function FeePaymentBody({ intro, onLockInEntered, footer, locked, outcomeResetToken, onConfirmStateChange }: FeePaymentBodyProps) {
   const t = useT()
+  const isLocked = locked === true
 
   const [intent, setIntent] = useState<Intent | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
@@ -102,7 +140,26 @@ export function FeePaymentBody({ intro, onLockInEntered, footer }: FeePaymentBod
   const [utr, setUtr] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // R50 — a Confirm FAILED on the UTR as typed (set in onConfirm's catch; cleared by typing or by the next Confirm). Never by the
+  // outcome reset (R13), by Pay, or by a Pay failure — those touch `error`, which is the banner, not this fact.
+  const [confirmFailed, setConfirmFailed] = useState(false)
   const [outstanding, setOutstanding] = useState<LockInGateStep[]>([])
+  // R1 — a double tap in ONE tick reads the same `busy` render; the ref closes that window.
+  const confirmInFlight = useRef(false)
+  // R52 — the UTR field's LATEST value: a Confirm that fails after the member EDITED the field did not fail on what is typed now.
+  const utrRef = useRef('')
+  const hasUtr = utr.trim().length > 0
+
+  useEffect(() => {
+    onConfirmStateChange?.({ busy, utrPending: hasUtr && !confirmFailed })
+  }, [busy, hasUtr, confirmFailed, onConfirmStateChange])
+
+  // R13 — the caller's action started: whatever Confirm last said is no longer the latest word.
+  useEffect(() => {
+    if (outcomeResetToken === undefined) return
+    setError(null)
+    setOutstanding([])
+  }, [outcomeResetToken])
 
   // Fetch the server-built UPI Intent on mount (or retry). A 503 (unconfigured VPA) or any other
   // failure renders the graceful unavailable state (the screen cannot proceed without the intent).
@@ -123,7 +180,7 @@ export function FeePaymentBody({ intro, onLockInEntered, footer }: FeePaymentBod
   }, [retryCount])
 
   async function onPay(): Promise<void> {
-    if (!intent) return
+    if (!intent || isLocked) return
     setError(null)
     try {
       await Linking.openURL(intent.upiUrl)
@@ -135,18 +192,21 @@ export function FeePaymentBody({ intro, onLockInEntered, footer }: FeePaymentBod
   }
 
   async function onConfirm(): Promise<void> {
-    if (!intent) return
+    if (!intent || isLocked || confirmInFlight.current) return
     if (!utr.trim()) {
       setError(t('payment.utr_required'))
       return
     }
+    confirmInFlight.current = true
+    const attempted = utr.trim()
     setBusy(true)
+    setConfirmFailed(false)
     setError(null)
     setOutstanding([])
     try {
       const res = await memberAuth.vyawasthaShulkConfirm({
         tr: intent.tr,
-        utr: utr.trim(),
+        utr: attempted,
       })
       if (res.lockInEntered) {
         // Lock-in entered (or already) — the caller navigates. Story 3.7's clock widget renders on the tabs.
@@ -158,12 +218,18 @@ export function FeePaymentBody({ intro, onLockInEntered, footer }: FeePaymentBod
     } catch (err) {
       // The receipt is persisted server-side regardless; a 503 lock_in.policy_unavailable means the
       // Pariwar's lock-in policy isn't provisioned yet — a graceful, idempotent retry completes it.
-      if ((err as { code?: string }).code === 'lock_in.policy_unavailable') {
-        setError(t('payment.policy_unavailable'))
-      } else {
-        setError(t('payment.error_generic'))
+      // R52: only if the field STILL holds the UTR that was attempted. Edited meanwhile, the new value was never tried — Skip must stay
+      // off (the member is mid-attestation again) and the failure of the OLD value must not be shown beside the new one.
+      if (utrRef.current.trim() === attempted) {
+        setConfirmFailed(true)
+        setError(
+          (err as { code?: string }).code === 'lock_in.policy_unavailable'
+            ? t('payment.policy_unavailable')
+            : t('payment.error_generic'),
+        )
       }
     } finally {
+      confirmInFlight.current = false
       setBusy(false)
     }
   }
@@ -174,100 +240,124 @@ export function FeePaymentBody({ intro, onLockInEntered, footer }: FeePaymentBod
     </Text>
   ) : null
 
-  // The intent could not be built (503 unconfigured, or transient) — graceful unavailable state.
-  if (loadFailed) {
-    return (
-      <YStack flex={1} justify="center" gap="$4" px="$6" bg="$background" testID="payment-load-failed">
-        <H2>{t('payment.title')}</H2>
-        <Paragraph color="$colorPress" accessibilityRole="text" accessibilityLiveRegion="polite">
-          {t('payment.unconfigured')}
-        </Paragraph>
-        <Button
-          theme="accent"
-          height={56}
-          accessibilityRole="button"
-          accessibilityLabel={t('payment.retry')}
-          accessibilityHint={t('payment.retry_hint')}
-          onPress={() => setRetryCount((n) => n + 1)}
-        >
-          {t('payment.retry')}
-        </Button>
-        {footer}
-      </YStack>
-    )
-  }
-
-  // Still building the intent.
-  if (!intent) {
-    return (
-      <YStack flex={1} justify="center" items="center" gap="$4" px="$6" bg="$background" testID="payment-loading">
-        <Spinner accessibilityLabel={t('loading')} />
-        {footer}
-      </YStack>
-    )
-  }
+  // ⭐ R7 — ONE ScrollView and ONE container for all three views (the load-failed and loading views used to be bare, centred,
+  // non-scrolling stacks that now also carry the footer: its button, hint, alert and outstanding list clipped at a large font
+  // or in Hindi). The two short views centre through `contentContainerStyle` (a short view fills the screen and centres; a
+  // tall one just scrolls); the ready view is the same top-aligned column as before. The view's content sits in a fragment
+  // and the footer is the container's SECOND child in every view, so React keeps the footer mounted when the view changes.
+  const view: 'load-failed' | 'loading' | 'ready' = loadFailed ? 'load-failed' : !intent ? 'loading' : 'ready'
+  const centred = view !== 'ready'
+  const viewTestId = view === 'load-failed' ? 'payment-load-failed' : view === 'loading' ? 'payment-loading' : 'payment-ready'
 
   return (
-    <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
-      <YStack gap="$4" px="$6" py="$6" bg="$background" testID="payment-ready">
-        <H2>{t('payment.title')}</H2>
-        <Paragraph color="$colorPress" accessibilityRole="text">
-          {intro}
-        </Paragraph>
-
-        {/* Amount due — server-authoritative (NOT i18n); the label is i18n, the figure is from the server. */}
-        <Text fontWeight="600" accessibilityRole="text">
-          {`${t('payment.amount_label')}: ₹${intent.amountInr}`}
-        </Text>
-
-        {/* Pay via UPI — hands off to the OS UPI app. The label NAMES the action (WCAG 2.5.3). */}
-        <Button
-          theme="accent"
-          height={56}
-          accessibilityRole="button"
-          accessibilityLabel={t('payment.pay_cta')}
-          accessibilityHint={t('payment.pay_hint')}
-          onPress={onPay}
+    // Device re-pass (2026-11-29): the column's `bg` covers only its own height, so the two short views floated as a light
+    // island inside the darker screen (and the ready view ended in a darker band). A full-screen wrapper in the SAME theme
+    // background fills it — the scroll container's pinned structure (`payment-scroll`, its centring) is unchanged.
+    <YStack flex={1} bg="$background">
+      <ScrollView
+        contentContainerStyle={centred ? { flexGrow: 1, justifyContent: 'center' } : { flexGrow: 1 }}
+        testID="payment-scroll"
+      >
+        <YStack
+          gap="$4"
+          px="$6"
+          py={centred ? undefined : '$6'}
+          items={view === 'loading' ? 'center' : undefined}
+          bg="$background"
+          testID={viewTestId}
         >
-          {t('payment.pay_cta')}
-        </Button>
+          <>
+            {view === 'load-failed' ? (
+              // The intent could not be built (503 unconfigured, or transient) — graceful unavailable state.
+              <>
+                <H2>{t('payment.title')}</H2>
+                <Paragraph color="$colorPress" accessibilityRole="text" accessibilityLiveRegion="polite">
+                  {t('payment.unconfigured')}
+                </Paragraph>
+                <Button
+                  theme="accent"
+                  height={56}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('payment.retry')}
+                  accessibilityHint={t('payment.retry_hint')}
+                  onPress={() => setRetryCount((n) => n + 1)}
+                >
+                  {t('payment.retry')}
+                </Button>
+              </>
+            ) : view === 'loading' ? (
+              // Still building the intent.
+              <Spinner accessibilityLabel={t('loading')} />
+            ) : intent ? (
+              <>
+                <H2>{t('payment.title')}</H2>
+                {/* R10 — an EMPTY intro renders nothing (the caller does not know the fee switch yet). */}
+                {intro !== '' ? (
+                  <Paragraph color="$colorPress" accessibilityRole="text">
+                    {intro}
+                  </Paragraph>
+                ) : null}
 
-        {/* UTR self-attest — permissive client hint; the server validates (12-digit or 22-char). */}
-        <Text accessibilityRole="text">{t('payment.utr_label')}</Text>
-        <Input
-          value={utr}
-          onChangeText={(v) => {
-            setError(null)
-            setUtr(v)
-          }}
-          autoCapitalize="characters"
-          accessibilityLabel={t('payment.utr_label')}
-          accessibilityHint={t('payment.utr_help')}
-        />
-        <Text color="$colorPress" accessibilityRole="text">
-          {t('payment.utr_help')}
-        </Text>
+                {/* Amount due — server-authoritative (NOT i18n); the label is i18n, the figure is from the server. */}
+                <Text fontWeight="600" accessibilityRole="text">
+                  {`${t('payment.amount_label')}: ₹${intent.amountInr}`}
+                </Text>
 
-        {/* Outstanding-step list — announced when the receipt saved but a prior step is incomplete. */}
-        <OutstandingSteps steps={outstanding} />
+                {/* Pay via UPI — hands off to the OS UPI app. The label NAMES the action (WCAG 2.5.3). */}
+                <Button
+                  theme="accent"
+                  height={56}
+                  disabled={isLocked}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('payment.pay_cta')}
+                  accessibilityHint={t('payment.pay_hint')}
+                  accessibilityState={{ disabled: isLocked }}
+                  onPress={onPay}
+                >
+                  {t('payment.pay_cta')}
+                </Button>
 
-        {errorBanner}
+                {/* UTR self-attest — permissive client hint; the server validates (12-digit or 22-char). */}
+                <Text accessibilityRole="text">{t('payment.utr_label')}</Text>
+                <Input
+                  value={utr}
+                  onChangeText={(v) => {
+                    setError(null)
+                    setConfirmFailed(false)
+                    utrRef.current = v
+                    setUtr(v)
+                  }}
+                  autoCapitalize="characters"
+                  accessibilityLabel={t('payment.utr_label')}
+                  accessibilityHint={t('payment.utr_help')}
+                />
+                <Text color="$colorPress" accessibilityRole="text">
+                  {t('payment.utr_help')}
+                </Text>
 
-        <Button
-          theme="accent"
-          height={56}
-          disabled={busy || !utr.trim()}
-          accessibilityRole="button"
-          accessibilityLabel={t('payment.confirm_cta')}
-          accessibilityHint={t('payment.confirm_hint')}
-          accessibilityState={{ disabled: busy || !utr.trim() }}
-          onPress={onConfirm}
-        >
-          {busy ? <Spinner /> : t('payment.confirm_cta')}
-        </Button>
+                {/* Outstanding-step list — announced when the receipt saved but a prior step is incomplete. */}
+                <OutstandingSteps steps={outstanding} />
 
-        {footer}
-      </YStack>
-    </ScrollView>
+                {errorBanner}
+
+                <Button
+                  theme="accent"
+                  height={56}
+                  disabled={busy || isLocked || !hasUtr}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('payment.confirm_cta')}
+                  accessibilityHint={t('payment.confirm_hint')}
+                  accessibilityState={{ disabled: busy || isLocked || !hasUtr, busy }}
+                  onPress={onConfirm}
+                >
+                  {busy ? <Spinner accessibilityLabel={t('loading')} /> : t('payment.confirm_cta')}
+                </Button>
+              </>
+            ) : null}
+          </>
+          {footer}
+        </YStack>
+      </ScrollView>
+    </YStack>
   )
 }

@@ -2855,8 +2855,10 @@ registry.registerPath({
 
 // ── Story 3.6b — signup ₹110 Vyawastha Shulk (member-session-gated; the wizard's final step) ──
 // intent (build the server-authoritative upi://pay URL + the tr idempotency nonce) + confirm
-// (self-attest the UTR → ALWAYS persist the AR-67 receipt; emit member.vyawastha_shulk_paid +
-// member.lock_in_entered ONLY when all five conditions hold — the load-bearing gate, AC2) + status.
+// (self-attest the UTR → ALWAYS persist the AR-67 receipt; emit the joining event + member.lock_in_entered ONLY
+// when all five conditions hold — the load-bearing gate, AC2: member.vyawastha_shulk_paid where the joining fee is
+// required (or the switch is unreadable), member.joining_submitted while it is optional, Story 3.17) + status +
+// submit ("Continue without paying", Story 3.17).
 const vyawasthaShulkTags = ['member-vyawastha-shulk'];
 const vyawasthaShulkAuth = errorResponse('Authentication required');
 
@@ -2932,8 +2934,10 @@ registry.registerPath({
     'member.joining_submitted (pending-fee → lock-in) + member.lock_in_entered (the same FR-8 ' +
     'lock_in_days_at_join snapshot a payer gets). An unmet condition returns `outstanding` and the member ' +
     'stays pending-fee; a member already in lock-in or past answers lockInEntered:true with nothing ' +
-    'emitted. 409 vyawastha_shulk.fee_required where the fee is required; 503 ' +
-    'vyawastha_shulk.fee_switch_unavailable when the switch cannot be read (retryable, nothing written). ' +
+    'emitted. 409 vyawastha_shulk.fee_required where the fee is required and the member has not yet joined ' +
+    '(a member already in lock-in or past still gets 200, and a terminal member 409 vyawastha_shulk.member_terminal, ' +
+    'whatever the switch says); 503 vyawastha_shulk.fee_switch_unavailable when the switch cannot be read ' +
+    '(retryable, nothing written). ' +
     'Paying stays possible at any time. Requires a member session.',
   tags: vyawasthaShulkTags,
   request: { body: { content: jsonOf(vyawasthaShulkComponents.VyawasthaShulkSubmitRequest), required: true } },
@@ -2941,7 +2945,7 @@ registry.registerPath({
     200: { description: 'Joined (or already joined), or outstanding steps listed', content: jsonOf(vyawasthaShulkComponents.VyawasthaShulkSubmitResponse) },
     400: errorResponse('Validation failed (the body must be an empty object)'),
     401: vyawasthaShulkAuth,
-    409: errorResponse('Member not found / terminal state / the fee is required in this Pariwar (vyawastha_shulk.fee_required)'),
+    409: errorResponse('Three distinct causes, each its own code: the member is not found (vyawastha_shulk.member_not_found); the member is in a terminal state (vyawastha_shulk.member_terminal); the fee is required in this Pariwar and the member has not yet joined (vyawastha_shulk.fee_required). Precedence: a terminal member is refused first, then a member already in lock-in or past gets 200 (lockInEntered: true, nothing emitted) EVEN WHERE the fee is now required — that answer takes precedence over fee_required, which refuses only a member who would JOIN. Separately, a concurrent write to the member’s event stream that the joining act lost to answers 409 member.stream_concurrency_conflict (retry; nothing written)'),
     503: errorResponse('The lock-in policy is not provisioned (lock_in.policy_unavailable), or the switch cannot be read (vyawastha_shulk.fee_switch_unavailable)'),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
@@ -3700,7 +3704,11 @@ registry.registerPath({
     'queryable for replay. `rationale` is REQUIRED and non-empty — FR-58C requires every flag change ' +
     'be audit-logged with actor + rationale, and a §1.5 hash-chain audit line is written on every ' +
     'flip. A concurrent double-flip loses the unique-constraint race and gets 409. Requires ' +
-    'feature_flag.flip (narrower than feature_flag.view by design). Send an optional ' +
+    'feature_flag.flip (narrower than feature_flag.view by design). A flag whose registry entry carries ' +
+    '`flipAuthority: super_admin` (today only `joining_fee_required`, Story 3.17 — Decision 2026-11-28-526) may be ' +
+    'flipped per Pariwar ONLY by a Super Admin (the same check as the global flip): a Pariwar Admin holding ' +
+    'feature_flag.flip is refused 403 `feature_flag.super_admin_only` and nothing is written; every other flag is unchanged. ' +
+    'Send an optional ' +
     '`Idempotency-Key` header to make a retried flip safe: a replay with the same key returns the ' +
     'original response instead of creating a second identical version. NOTE: `effective_from` may ' +
     'not be in the future — a flip takes effect immediately and scheduled flips are not supported.',
@@ -3713,7 +3721,7 @@ registry.registerPath({
     200: { description: 'The new flag version', content: { 'application/json': { schema: FeatureFlagFlipResponseComponent } } },
     400: errorResponse('Request validation failed / malformed cohort definition / invalid dead_by / a staged state (canary|rollout) with no cohort clause / a future effective_from (scheduled flips are not supported)'),
     401: errorResponse('Authentication required'),
-    403: errorResponse('Forbidden — feature_flag.flip is required'),
+    403: errorResponse('Forbidden — feature_flag.flip is required; OR the flag carries flipAuthority super_admin (joining_fee_required) and the actor is not a Super Admin (feature_flag.super_admin_only)'),
     404: errorResponse('Unknown feature flag key'),
     409: errorResponse('A concurrent flip won the race; OR an illegal state transition under the staged-rollout ladder (off → canary → rollout → full, rollback from any serving state); OR a flag key not admitted to the capability bar; OR the acting admin has no display_name recorded; OR a flip with this Idempotency-Key is already in progress'),
     503: errorResponse('The governance capability bar (governance_boundary.yaml) is unavailable or invalid on this deploy — no flip can be published until it is fixed'),

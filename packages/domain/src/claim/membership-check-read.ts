@@ -129,8 +129,16 @@ export type JoiningAct =
   | { readonly kind: 'submitted'; readonly eventId: string; readonly occurredAt: Date };
 
 export async function readJoiningAct(db: Db, pariwarId: PariwarId, memberId: MemberId): Promise<JoiningAct | null> {
+  // ⭐ Code review 2026-11-28 (R24) — ONE row per joining TYPE: the LOWEST `event_version` of that type (`DISTINCT ON`). At most
+  // two rows come back WHATEVER the stream holds, so the fail-closed rule (one of EACH type ⇒ `null`) cannot be hidden by a
+  // dirty stream — a fixed row bound over the whole stream (the earlier `.limit(16)`) let 16 events of one type before the
+  // other type's first hide the mix. Within one type the lowest version is still the overall lowest: the rule is kept.
   const rows = await db
-    .select({ eventId: eventsLog.eventId, eventType: eventsLog.eventType, occurredAt: eventsLog.occurredAt })
+    .selectDistinctOn([eventsLog.eventType], {
+      eventId: eventsLog.eventId,
+      eventType: eventsLog.eventType,
+      occurredAt: eventsLog.occurredAt,
+    })
     .from(eventsLog)
     .where(
       and(
@@ -140,13 +148,12 @@ export async function readJoiningAct(db: Db, pariwarId: PariwarId, memberId: Mem
         sql`${eventsLog.payload}->>'from_state' = 'pending-fee'`,
       ),
     )
-    .orderBy(asc(eventsLog.eventVersion))
-    // A fixed bound: a member leaves `pending-fee` once (I3); a handful of raw rows is the most any stream could hold.
-    .limit(16);
+    .orderBy(asc(eventsLog.eventType), asc(eventsLog.eventVersion))
+    // The bound, stated: one row per joining type, and there are two (a literal — the accessor-invariants gate).
+    .limit(2);
   const first = rows[0];
   if (!first) return null;
-  const types = new Set(rows.map((r) => r.eventType));
-  if (types.has('member.vyawastha_shulk_paid') && types.has('member.joining_submitted')) return null; // fail closed
+  if (rows.length > 1) return null; // fail closed — both types are on the stream
   if (first.eventType === 'member.joining_submitted') {
     return { kind: 'submitted', eventId: first.eventId, occurredAt: first.occurredAt };
   }

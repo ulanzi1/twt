@@ -810,13 +810,21 @@ describe('⭐ P14 + the contract change — the detail shows the member\'s state
     // the detail shows it; round 2 had hidden it for want of words).
     const approved: Array<[string, string]> = [
       ['pending-kyc', 'Has not finished joining'],
-      ['pending-fee', 'Identity checked, joining not finished'],
+      ['pending-fee', 'Identity step done, joining not finished'], // R41 / D3 (code review 2026-11-28) — drops the identity claim a typed-in, never-checked member makes false; distinct from `pending-kyc`'s
       ['active', 'Active member'],
       ['active-in-grace', 'Active, payment overdue'],
       ['lapsed-unpaid', 'Lapsed: not paid'],
       ['withdrawn', 'Withdrawn'],
       ['anonymized', 'Details erased'],
     ];
+    // DL11 item 2 (`-524` item 9): `pending-fee`'s label must be DISTINCT from `pending-kyc`'s — two states, two different words
+    // (the code review's interim "Joining not finished" collided with "Has not finished joining"; D3, BigDev, chose the final one).
+    // Read from the PRODUCTION map (`t.detail.stateLabels`), not from this array's literals, so editing a label makes it fail.
+    const detailLabels = t.detail.stateLabels as Record<string, string | undefined>;
+    const shipped = approved.map(([state]) => detailLabels[state]);
+    expect(shipped.every((label) => typeof label === 'string' && label !== ''), 'every state has a label').toBe(true);
+    expect(new Set(shipped).size, 'every state label is different').toBe(approved.length);
+    expect(detailLabels['pending-fee']).not.toBe(detailLabels['pending-kyc']);
     for (const [state, words] of approved) {
       getIdentityCheckDetail.mockResolvedValue(detail({ state, eligible: false, identity: null, masked_mobile: null }));
       const view = renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
@@ -1608,7 +1616,7 @@ describe('⭐ R3 — the approved words (`-505` items 3–4), verbatim', () => {
     expect([t.queue.previous, t.queue.next]).toEqual(['Previous', 'Next']);
     expect(t.detail.stateLabels).toEqual({
       'pending-kyc': 'Has not finished joining',
-      'pending-fee': 'Identity checked, joining not finished',
+      'pending-fee': 'Identity step done, joining not finished', // R41 / D3 (code review 2026-11-28)
       active: 'Active member',
       'active-in-grace': 'Active, payment overdue',
       'lapsed-unpaid': 'Lapsed: not paid',

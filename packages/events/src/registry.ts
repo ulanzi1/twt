@@ -64,7 +64,7 @@ export const EVENT_TYPE_REGISTRY = {
   },
   'member.lock_in_entered': {
     type: 'member.lock_in_entered',
-    description: 'Lock-in clock-start marker (state already lock-in via fee payment) — non-transition.',
+    description: 'Lock-in clock-start marker (state already lock-in — by fee payment or, Story 3.17, by member.joining_submitted) — non-transition.',
     schema: member.LockInEnteredPayloadSchema,
   },
   'member.lock_in_expired': {

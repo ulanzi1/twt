@@ -160,8 +160,10 @@ export const MembershipCheckPreviewResponse = z
     /** The date of death on the accepted certificate, as the District Admin entered it. `null` with no accepted review. */
     date_of_death: DateShape.nullable(),
     /**
-     * The joining fee's RECORDED date, Indian calendar. `null` when the joining receipt cannot be identified. ⚠ Story 6.39a
-     * keeps its meaning (⛔ renamed — contract churn): the bank's date, when used, is `fee_bank_date.bank_credit_date`.
+     * The joining fee's RECORDED date, Indian calendar. `null` when the check does not judge by a receipt: the joining receipt
+     * cannot be identified, or (Story 3.17) the member joined by Submit (`fee_date_source: 'submitted'` — a payment they made
+     * is ignored; `submitted_on` is the date judged). ⚠ Story 6.39a keeps its meaning (⛔ renamed — contract churn): the bank's
+     * date, when used, is `fee_bank_date.bank_credit_date`.
      */
     fee_paid_on: DateShape.nullable(),
     /** Story 6.39a (DL6) — which date `fee_outcome` was computed from: `bank` only when the bank's date is strictly earlier. */
@@ -186,9 +188,14 @@ export const MembershipCheckPreviewResponse = z
      */
     submitted_on: DateShape.nullable(),
     /**
-     * `false` ⇒ the member's joining receipt cannot be identified: the check cannot be recorded (tell the Super Admin).
-     * Story 3.17 — `false` too for a member who joined by Submit (there is no receipt); `fee_date_source: 'submitted'` then
-     * says the check CAN be recorded.
+     * Was the joining RECEIPT what the check judged by? ⚠ NOT "does the member hold a receipt" (code review 2026-11-28, R34):
+     * a member who confirmed a payment while the fee was optional joined by Submit (`fee_date_source: 'submitted'`) and HAS a
+     * receipt, which the check ignores — it judges by the IST day of Submit (`submitted_on`). So:
+     *   · `true` — the member joined by the paid event; the check judges by that receipt's date (recorded or bank);
+     *   · `false` with `fee_date_source: 'submitted'` — joined by Submit; the check CAN be recorded;
+     *   · `false` with any other `fee_date_source` — the member's joining act cannot be identified (no joining record; both
+     *     kinds recorded; or a paid joining event whose receipt cannot be matched): the check cannot be recorded (tell the Super Admin).
+     * A consumer that wants to know whether the member PAID must not read this field; it answers which date the check judges by.
      */
     fee_receipt_found: z.boolean(),
     /** The computed comparison — `null` unless both dates are known. */
@@ -208,7 +215,21 @@ export const MembershipCheckPreviewResponse = z
     /** The approval gate's own answer for this claim right now. */
     gate: z.object({ passed: z.boolean(), reason: MembershipCheckWaitReason.nullable() }).strict(),
   })
-  .strict();
+  .strict()
+  // ⭐ Code review 2026-11-28 (R37) — the cross-field rules the handler's `getPreview` builds by construction (the judged-by
+  // source decides which of the date fields exist): a member who joined by Submit has a `submitted_on` and no receipt-side
+  // date, no bank-date record and no "receipt found"; a member judged by a receipt (`recorded` / `bank`) has no `submitted_on`.
+  .superRefine((v, ctx) => {
+    const issue = (path: string, message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, path: [path], message });
+    if (v.fee_date_source === 'submitted') {
+      if (v.submitted_on === null) issue('submitted_on', 'a check judged by Submit names the day of Submit');
+      if (v.fee_bank_date !== null) issue('fee_bank_date', 'a check judged by Submit considers no bank date');
+      if (v.fee_paid_on !== null) issue('fee_paid_on', 'a check judged by Submit has no receipt date');
+      if (v.fee_receipt_found) issue('fee_receipt_found', 'a check judged by Submit judges by no receipt');
+    } else if (v.submitted_on !== null) {
+      issue('submitted_on', 'only a check judged by Submit has a day of Submit');
+    }
+  });
 export type MembershipCheckPreviewResponse = z.output<typeof MembershipCheckPreviewResponse>;
 
 /**

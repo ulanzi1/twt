@@ -12,8 +12,7 @@ import { useT } from '@twt/i18n/react'
 import { Stack, useRouter } from 'expo-router'
 
 import { FeePaymentBody } from '../../components/fee/FeePaymentBody'
-import { vyawasthaShulkStatusKey } from '../../components/fee/useVyawasthaShulkStatusQuery'
-import { lockInStatusKey } from '../../components/lock-in/useLockInClockQuery'
+import { invalidateJoiningReads } from '../../components/fee/invalidate-joining-reads'
 
 export default function JoiningFeeScreen() {
   const t = useT()
@@ -21,10 +20,8 @@ export default function JoiningFeeScreen() {
   const queryClient = useQueryClient()
 
   async function onPaid(): Promise<void> {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: vyawasthaShulkStatusKey }),
-      queryClient.invalidateQueries({ queryKey: lockInStatusKey }),
-    ])
+    // Story 3.17 code review R6 — the same bounded wait as the signup step: ≤ ~2 s for Home's refetches, then home.
+    await invalidateJoiningReads(queryClient)
     router.replace('/(tabs)')
   }
 

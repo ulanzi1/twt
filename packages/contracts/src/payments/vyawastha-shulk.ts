@@ -84,8 +84,14 @@ export type VyawasthaShulkReceiptView = z.output<typeof VyawasthaShulkReceiptVie
 /**
  * `POST /member/vyawastha-shulk/confirm` response. The receipt is ALWAYS returned (it persists even
  * when the gate is unsatisfied — D3). `lockInEntered` is true only when all five conditions held + the
- * two lifecycle events were emitted; `lockInDaysAtJoin` is then the snapshotted FR-8 value. `outstanding`
- * names the missing pre-payment step(s) so the UI can signal which is incomplete (empty when entered).
+ * two lifecycle events were emitted (or the member had already entered lock-in); `lockInDaysAtJoin` is then
+ * the snapshotted FR-8 value. `outstanding` names the missing pre-payment step(s) so the UI can signal which
+ * is incomplete (empty when entered).
+ *
+ * Story 3.17 — WHICH joining event the Confirm emits depends on the joining-fee switch, read once per request:
+ * `member.vyawastha_shulk_paid` where the fee is REQUIRED in the member's Pariwar (or the switch cannot be read),
+ * and `member.joining_submitted` while it is OPTIONAL (the default — a payer's Confirm is their Submit). The
+ * receipt is stored either way; `member.lock_in_entered` follows either joining event.
  */
 export const VyawasthaShulkConfirmResponse = z
   .object({
@@ -117,7 +123,26 @@ export const VyawasthaShulkSubmitResponse = z
     lockInDaysAtJoin: z.number().int().positive().optional(),
     outstanding: z.array(LockInGateStep),
   })
-  .strict();
+  .strict()
+  // ⭐ Code review 2026-11-28 (R37) — the answer's two halves agree, as the handler builds them (`enterLockIn`): a member who
+  // entered lock-in (or already had) has nothing outstanding; one who did not names at least one step (the gate is satisfied
+  // exactly when `outstanding` is empty). `outstanding` carries the four PRE-payment steps only — Submit evaluates no payment.
+  .superRefine((v, ctx) => {
+    if (v.lockInEntered && v.outstanding.length > 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['outstanding'],
+        message: 'a member who entered lock-in has no outstanding step',
+      });
+    }
+    if (!v.lockInEntered && v.outstanding.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['outstanding'],
+        message: 'a member who did not enter lock-in must name the outstanding step(s)',
+      });
+    }
+  });
 export type VyawasthaShulkSubmitResponse = z.output<typeof VyawasthaShulkSubmitResponse>;
 
 // ── status ────────────────────────────────────────────────────────────────────────────────────────
@@ -129,8 +154,9 @@ export type VyawasthaShulkSubmitResponse = z.output<typeof VyawasthaShulkSubmitR
  *
  * Story 3.17 — `feeOptional`: true while the joining fee is optional in the member's Pariwar (the
  * shipped default — `joining_fee_required` off), so the payment step offers "Continue without paying".
- * A switch that cannot be read answers `true` (the default; Submit re-checks and answers 409 where the
- * fee is in fact required).
+ * A switch that cannot be read answers `true` (the default) here — and Submit then answers 503
+ * `vyawastha_shulk.fee_switch_unavailable` (nothing written, retryable): it never joins the member on a
+ * guess. 409 `vyawastha_shulk.fee_required` is for a switch that CAN be read and says the fee is required.
  */
 export const VyawasthaShulkStatusResponse = z
   .object({

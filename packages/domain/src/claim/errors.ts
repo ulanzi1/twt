@@ -676,7 +676,9 @@ export class MembershipCheckRequiredError extends Error {
  *                                  computed against (or the live check was superseded concurrently);
  *   · `certificate_date_unreadable` — the accepted certificate's date could not be read, or was erased: there is
  *                                  nothing to compare the fee date with (raised by the API handler, which opens it);
- *   · `no_fee_receipt`           — the member's joining receipt cannot be identified (fail closed — DL3);
+ *   · `no_fee_receipt`           — the member's joining act cannot be identified: no joining record, both kinds recorded, or
+ *                                  a paid joining event whose receipt cannot be matched — no receipt row, or no UTR on the event
+ *                                  (fail closed — DL3; Story 3.17);
  *   · `check_changed`            — the claim's live check is ⛔ the one the staff member saw (another check was recorded
  *                                  since the preview, or one appeared) — a re-check never supersedes a check unseen
  *                                  (code review 2026-11-21);

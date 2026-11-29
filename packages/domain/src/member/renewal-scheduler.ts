@@ -68,6 +68,14 @@ export interface RenewalTickResult {
  * candidate's grace, grace expiry and reminders are SKIPPED this tick (I8 — a grace delayed by a day harms no one; a
  * wrong grace could cost a membership the Panel said nobody loses). ⚠ Named for the NON-default (TR15): `true` = the fee
  * required (today's renewal); `false` — the shipped default — = optional: ⛔ grace, ⛔ expiry, ⛔ reminder.
+ *
+ * ⚠⛔ CONTRACT (code review 2026-11-28, R5 / R46): a reader that runs SQL MUST recover its OWN failure with a SAVEPOINT
+ * (`ROLLBACK TO SAVEPOINT` before it rethrows or returns). This function does NOT do it for the reader (it could — opening a
+ * SAVEPOINT around the reader call here would remove the reliance on every reader's author, deferred: W19): it catches the throw
+ * and RETURNS, and `withPariwarScope` then COMMITs — but a transaction left aborted by a failed statement (25P02) turns that
+ * COMMIT into a silent ROLLBACK, so this candidate's Day-0 `member.valid_through_reached` marker (written above, already
+ * counted in `validThroughReached`) is LOST. The `apps/jobs` reader does it (`createJoiningFeeRequiredReader`, proven by a
+ * real-SQL-failure leg); a reader that only throws a plain JS error is safe without one.
  */
 export type FeeRequiredReader = (tx: Db, client: pg.PoolClient, pariwarId: ids.PariwarId) => Promise<boolean>;
 
@@ -197,6 +205,12 @@ export async function runRenewalLifecycleTick(
           }
         }
 
+        // ⭐ Story 3.17 (R18) — only `active` (grace_entered, reminders) and `active-in-grace` (grace_expired, reminders) can
+        // produce ANYTHING below; every other state (lock-in past its receipt horizon, lapsed-unpaid, withdrawn, anonymized, …)
+        // would return after the switch read anyway. Return BEFORE it, so a flag-store outage neither alarms nor logs for a
+        // Pariwar where nothing could have happened.
+        if (state !== 'active' && state !== 'active-in-grace') return;
+
         // ⭐ Story 3.17 (DL7) — the switch, for this candidate's Pariwar (the reader memoises per Pariwar per tick). The
         // Day-0 marker above stays either way (a fact, not a consequence). Fee optional (the default) ⇒ ⛔ grace, ⛔ expiry,
         // ⛔ reminder; a read error ⇒ the same skip this tick, logged; required ⇒ today.
@@ -205,7 +219,7 @@ export async function runRenewalLifecycleTick(
           feeRequired = await opts.isFeeRequired(tx, client, pariwarId);
         } catch (err) {
           console.error(
-            `[renewal-lifecycle] joining_fee_required unreadable for Pariwar ${c.pariwarId} — grace, expiry and reminders skipped this tick: ${(err as Error).message}`,
+            `[renewal-lifecycle] joining_fee_required unreadable for Pariwar ${c.pariwarId} — grace, expiry and the reminders due today skipped this tick (reminders fire only on their exact day and are not retried): ${(err as Error).message}`,
           );
           return;
         }

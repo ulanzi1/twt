@@ -2,11 +2,22 @@
 // `lockInEntered`, `outstanding`, and `feeOptional` (the fee is optional in the member's Pariwar — the default). Read by
 // the home cards and the lock-in widget; invalidated by the joining-fee screen after a payment.
 
+import type { QueryClient } from '@tanstack/react-query'
 import { useQuery } from '@tanstack/react-query'
 
 import { memberAuth } from '../../lib/member-api'
 
 export const vyawasthaShulkStatusKey = ['member', 'vyawastha-shulk-status'] as const
+
+/**
+ * Remove the fee-status read (an account change; Story 3.17 code review R3, family 12). It is member data and the app
+ * persists it for 7 days, unscoped by account — so on a shared phone the next member would otherwise open Home on the
+ * previous member's "you joined without paying" card. Called from the four session paths in `lib/session-context.tsx`, beside
+ * `clearIdentityCheckNoticeCache`; the persisted copy goes with the next whole-client save.
+ */
+export function clearVyawasthaShulkStatusCache(client: QueryClient): void {
+  client.removeQueries({ queryKey: vyawasthaShulkStatusKey })
+}
 
 export function useVyawasthaShulkStatusQuery() {
   return useQuery({

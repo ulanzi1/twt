@@ -37,6 +37,9 @@ import { clearKnownPeopleCache } from '../components/known-people/known-people-c
 // Story 5.14 — the announcement channels' member read (keyed per account) and the home card's once-for-good dismissal.
 import { clearAnnouncementChannelsCache } from '../components/announcement-channels/useAnnouncementChannelsQuery'
 import { clearIdentityCheckNoticeCache } from '../components/identity-check/useIdentityCheckNoticeQuery'
+// Story 3.17 code review R3 — the fee-status and lock-in-status reads are member data too (persisted 7 days, unscoped by account).
+import { clearVyawasthaShulkStatusCache } from '../components/fee/useVyawasthaShulkStatusQuery'
+import { clearLockInStatusCache } from '../components/lock-in/useLockInClockQuery'
 import { clearAnnouncementCardDismissal } from './announcement-channels-dismissal'
 import { clearNomineeLinksCache } from '../components/nominee-links/nominee-links-cache'
 import { clearAnswerKeys } from '../components/workplace/suggestion-answer-key-cache'
@@ -117,6 +120,8 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
       clearKnownPeopleCache(queryClient)
       clearAnnouncementChannelsCache(queryClient)
       clearIdentityCheckNoticeCache(queryClient)
+      clearVyawasthaShulkStatusCache(queryClient)
+      clearLockInStatusCache(queryClient)
       // Story 6.36e — the nominee marks (other members' names), the form session's matched contacts and pick.
       clearNomineeLinksCache(queryClient)
       clearSavedNames()
@@ -138,6 +143,8 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
       clearKnownPeopleCache(queryClient)
       clearAnnouncementChannelsCache(queryClient)
       clearIdentityCheckNoticeCache(queryClient)
+      clearVyawasthaShulkStatusCache(queryClient)
+      clearLockInStatusCache(queryClient)
       // Story 6.36e — the nominee marks (other members' names), the form session's matched contacts and pick.
       clearNomineeLinksCache(queryClient)
       clearSavedNames()
@@ -158,6 +165,8 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
     clearKnownPeopleCache(queryClient)
     clearAnnouncementChannelsCache(queryClient)
     clearIdentityCheckNoticeCache(queryClient)
+    clearVyawasthaShulkStatusCache(queryClient)
+    clearLockInStatusCache(queryClient)
     // Story 6.36e — the nominee marks (other members' names), the form session's matched contacts and pick.
     clearNomineeLinksCache(queryClient)
     // Story 3.15b — the announcement repeat counter (its keys are announced strings, which can hold a name).
@@ -183,6 +192,8 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
     clearKnownPeopleCache(queryClient)
     clearAnnouncementChannelsCache(queryClient)
     clearIdentityCheckNoticeCache(queryClient)
+    clearVyawasthaShulkStatusCache(queryClient)
+    clearLockInStatusCache(queryClient)
     // Story 6.36e — the nominee marks (other members' names), the form session's matched contacts and pick.
     clearNomineeLinksCache(queryClient)
     clearSavedNames()

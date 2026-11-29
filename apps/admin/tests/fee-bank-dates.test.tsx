@@ -60,7 +60,7 @@ vi.mock('../src/api/client.js', async (importOriginal) => {
 });
 
 const { ApiError } = await import('../src/api/client.js');
-const { MEMBERSHIP_CHECK_STALE_CODES, feeBankDatesKey, isAnsweredFeeBankDateRefusal, membershipCheckKey, usePostMembershipCheck, verifierConsoleKey } = await import('../src/api/hooks.js');
+const { FEE_BANK_DATE_RELOAD_CODES, MEMBERSHIP_CHECK_STALE_CODES, feeBankDatesKey, isAnsweredFeeBankDateRefusal, membershipCheckKey, usePostMembershipCheck, verifierConsoleKey } = await import('../src/api/hooks.js');
 const { FeeBankDatesRoute } = await import('../src/routes/FeeBankDatesRoute.js');
 const { RootLayout } = await import('../src/routes/RootLayout.js');
 const { feeBankDatesEn: t, feeBankDateErrorMessage } = await import('../src/modules/fee-bank-dates/index.js');
@@ -1077,15 +1077,36 @@ describe('the District Admin’s console — the new lines (DL7, DL11)', () => {
 
 // ── Story 3.17 (DL10; AC 9) — the deferred item "`no_fee_receipt` does ⛔ reload the list", closed ─────────────────────
 describe('Story 3.17 — `no_fee_receipt` reloads the list', () => {
-  it('⭐ `no_fee_receipt` shows its line and RELOADS the list (the row is out of date)', async () => {
+  /**
+   * R27 (code review 2026-11-28) — press Submit, let the server REFUSE with `code`, wait until the page has shown the line and
+   * settled, and say how many list reads the press cost. A bare `toBeGreaterThan` passed on ANY refetch (a mutation-settle, a focus
+   * refetch); the count below is the code's doing only when the same press with a non-reload code costs ⛔ read.
+   */
+  async function listReadsAfterRefusal(code: string): Promise<number> {
     getFeeBankDates.mockResolvedValue(list());
-    postFeeBankDate.mockRejectedValueOnce(new ApiError(409, 'fee_bank_date.no_fee_receipt', 'x'));
+    postFeeBankDate.mockRejectedValueOnce(new ApiError(409, code, 'x'));
     wrap(<FeeBankDatesRoute />);
     const form = await openForm();
     fill(form, VALID);
     const before = getFeeBankDates.mock.calls.length;
     fireEvent.click(within(form).getByTestId('fee-bank-date-submit'));
-    expect(await screen.findByTestId('fee-bank-date-refused')).toHaveTextContent(DL11.refused.no_fee_receipt);
-    await waitFor(() => expect(getFeeBankDates.mock.calls.length).toBeGreaterThan(before));
+    expect(await screen.findByTestId('fee-bank-date-refused')).toBeInTheDocument();
+    // Settle: the invalidation's read (if any) is in flight or done once the line is up; give a stray second read the time to show.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    return getFeeBankDates.mock.calls.length - before;
+  }
+
+  it('⭐ `no_fee_receipt` shows its line and RELOADS the list EXACTLY ONCE (the row is out of date)', async () => {
+    expect(FEE_BANK_DATE_RELOAD_CODES.has('fee_bank_date.no_fee_receipt')).toBe(true);
+    expect(await listReadsAfterRefusal('fee_bank_date.no_fee_receipt')).toBe(1);
+    expect(screen.getByTestId('fee-bank-date-refused')).toHaveTextContent(DL11.refused.no_fee_receipt);
+  });
+
+  it('⭐ the NEGATIVE control — a refusal whose code is ⛔ a reload code (`reference_mismatch`: the officer corrects the form) costs ⛔ list read', async () => {
+    expect(FEE_BANK_DATE_RELOAD_CODES.has('fee_bank_date.reference_mismatch')).toBe(false);
+    expect(await listReadsAfterRefusal('fee_bank_date.reference_mismatch')).toBe(0);
+    expect(screen.getByTestId('fee-bank-date-refused')).toHaveTextContent(DL11.refused.reference_mismatch);
   });
 });

@@ -17,6 +17,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { MEMBERSHIP_CHECK_FEE_OUTCOMES } from '@twt/contracts';
 import type { MembershipCheckGateStatus, MembershipCheckPreviewResponse, VerifierConsolePacket, VerifierReviewItem } from '@twt/contracts';
 
 const PARIWAR = '44444444-4444-4444-8444-444444444444';
@@ -79,6 +80,23 @@ const DL12 = {
 
 /** Story 6.39a (DL7 — `2026-11-27-510`, approved word for word) — the new wait reason's sentence, the same on every surface. */
 const BANK_WAIT = "The finance officer recorded the bank's date for the joining fee — check again.";
+
+/**
+ * Story 3.17 (DL11 item 3; Decision `2026-11-28-524` item 9, amending `-472` DL12) — the words for a member who joined WITHOUT paying
+ * (judged by the day they pressed Submit), and the lines reworded to "joined (paid, or pressed Submit)". Pinned HERE as literals, so a
+ * reword of the copy file fails this test rather than silently changing what staff read (code review 2026-11-28, R4).
+ */
+const SUBMIT = {
+  intro:
+    'Before any drive opens, check that the member joined (paid the joining fee, or pressed Submit) before the date of death — and, if nobody has checked the identity the member typed in, that the person who died is the member. If you cannot confirm it yet, the claim waits. It is not refused.',
+  needsCertificate: 'Accept the death certificate first. The membership check compares its date of death with the day the member joined.',
+  heading: 'Joining and date of death',
+  pressedOn: 'Submit pressed on',
+  before: 'Submit before the death',
+  sameDay: 'Submit on the day of death',
+  after: 'Submit after the death',
+  afterDeathNote: 'No drive can open for this claim. Record the check, then deny the claim with the reason "Fee paid, or Submit pressed, after the death".',
+} as const;
 
 type Gate = MembershipCheckGateStatus;
 const gate = (over: Partial<Gate> = {}): Gate => ({ available: true, passed: false, reason: 'not_checked', viewer: { canCheckMembership: true }, ...over });
@@ -244,6 +262,154 @@ describe('<MembershipCheckControl> — what the staff member is shown (DL8, N3)'
     expect(live).toHaveTextContent(t.liveIdentity.not_confirmed!);
     expect(live).toHaveTextContent(t.reasons.name_differs!);
     expect(live).toHaveTextContent('Anita (District Admin)');
+  });
+});
+
+// ── Story 3.17 (DL8, DL11 item 3; AC 7's console clause) — a member who joined WITHOUT paying (`fee_date_source: 'submitted'`) ──────
+// Code review 2026-11-28 (R4): no test rendered this branch, so dropping `|| submitted` from `recordable`, showing the no-payment alert
+// for such a member, or reading the outcome words from the wrong map all stayed green.
+describe('<MembershipCheckControl> — a member who joined WITHOUT paying (Story 3.17)', () => {
+  const submittedPreview = (over: Partial<MembershipCheckPreviewResponse> = {}) =>
+    preview({
+      fee_date_source: 'submitted',
+      fee_receipt_found: false,
+      fee_paid_on: null,
+      submitted_on: '2026-04-30',
+      fee_outcome: 'before_death',
+      fee_blocks_approval: false,
+      ...over,
+    });
+
+  it('⭐ the record form IS shown (the check is recordable), and ⛔ the no-payment alert that tells staff to escalate', () => {
+    renderControl({ preview: submittedPreview() });
+    expect(screen.getByTestId('membership-check-form')).toBeInTheDocument();
+    expect(screen.getByTestId('membership-check-submit')).toBeInTheDocument();
+    // The alert is for a joining act that CANNOT be identified — ⛔ for a member who simply joined without paying.
+    expect(screen.queryByTestId('membership-check-no-joining-fee')).toBeNull();
+    expect(screen.getByTestId('membership-check-body')).not.toHaveTextContent(t.noFeeReceipt);
+  });
+
+  it('⭐ the Submit heading, the "Submit pressed on" row with the DAY — ⛔ the fee heading, ⛔ the "paid on" row', () => {
+    renderControl({ preview: submittedPreview() });
+    expect(screen.getByRole('heading', { name: SUBMIT.heading })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: t.feeHeading })).toBeNull();
+    const day = screen.getByTestId('membership-check-submitted-on');
+    expect(day).toHaveTextContent('2026-04-30');
+    expect(day.previousElementSibling).toHaveTextContent(SUBMIT.pressedOn);
+    expect(screen.queryByTestId('membership-check-fee-paid-on')).toBeNull();
+    expect(screen.queryByText(t.feePaidOn)).toBeNull();
+    // The date of death stays, and the system still makes the comparison (N3).
+    expect(screen.getByTestId('membership-check-date-of-death')).toHaveTextContent('2026-05-01');
+    expect(screen.getByTestId('membership-check-body')).toHaveTextContent(t.feeComputed);
+  });
+
+  it('⭐ ⛔ a fee-date note of any kind: ⛔ the bank-date result note, ⛔ the bank-date line, ⛔ the finance officer\'s record-first note', () => {
+    renderControl({ preview: submittedPreview() });
+    expect(screen.queryByTestId('membership-check-fee-bank-result-note')).toBeNull();
+    expect(screen.queryByTestId('membership-check-fee-bank-date')).toBeNull();
+    expect(screen.queryByTestId('membership-check-fee-after-death-note')).toBeNull();
+    cleanup();
+    // …and with a blocking outcome the ONE note is the Submit note — ⛔ the finance officer's (that officer's list never shows this claim).
+    renderControl({ preview: submittedPreview({ fee_outcome: 'after_death', fee_blocks_approval: true }) });
+    expect(screen.queryByTestId('membership-check-fee-bank-result-note')).toBeNull();
+    expect(screen.queryByTestId('membership-check-fee-bank-date')).toBeNull();
+    expect(screen.getByTestId('membership-check-body')).not.toHaveTextContent(t.feeAfterDeathNoteRecorded);
+    expect(screen.getByTestId('membership-check-body')).not.toHaveTextContent('finance officer');
+  });
+
+  it.each([
+    ['before_death', SUBMIT.before, DL12.paidBefore],
+    ['same_day', SUBMIT.sameDay, DL12.paidSameDay],
+    ['after_death', SUBMIT.after, DL12.paidAfter],
+  ] as const)('the outcome line AND the recorded-check line for `%s` are "%s" — ⛔ "%s" (the Submit words, ⛔ the fee words)', (fee_outcome, words, feeWords) => {
+    renderControl({
+      preview: submittedPreview({
+        fee_outcome,
+        fee_blocks_approval: fee_outcome !== 'before_death',
+        live_check: {
+          check_id: CHECK,
+          fee_outcome,
+          identity_required: true,
+          identity_outcome: 'confirmed',
+          identity_reason: null,
+          has_note: false,
+          decided_by_display: 'Anita (District Admin)',
+          decided_at: '2026-11-21T06:00:00.000Z',
+        },
+      }),
+    });
+    const line = screen.getByTestId('membership-check-fee-outcome');
+    expect(line.textContent).toBe(words);
+    expect(line.getAttribute('data-outcome')).toBe(fee_outcome);
+    const live = screen.getByTestId('membership-check-live');
+    expect(live).toHaveTextContent(words);
+    expect(live).not.toHaveTextContent(feeWords);
+  });
+
+  it.each([
+    ['after_death', true],
+    ['same_day', true],
+    ['before_death', false],
+  ] as const)('the after-death note for `%s`: shown %s — the SUBMIT note (⛔ the recorded-date note, whatever the bank-date record says), following the SERVER\'s `fee_blocks_approval`', (fee_outcome, shown) => {
+    renderControl({ preview: submittedPreview({ fee_outcome, fee_blocks_approval: shown }) });
+    const note = screen.queryByTestId('membership-check-fee-after-death-note');
+    if (!shown) {
+      expect(note).toBeNull();
+      return;
+    }
+    expect(note!.textContent).toBe(SUBMIT.afterDeathNote);
+    expect(note!.textContent).not.toBe(t.feeAfterDeathNoteRecorded); // `fee_bank_date` is `null` here — the recorded-date branch must NOT win
+    expect(note!.getAttribute('data-source')).toBe('submitted');
+  });
+
+  it('⭐ the form is USABLE: confirming the identity and pressing the button sends the judgment (the submit path re-checks `recordable` too)', async () => {
+    const { onSubmit } = renderControl({ preview: submittedPreview() });
+    fireEvent.click(screen.getByTestId('membership-check-identity-confirmed'));
+    fireEvent.click(screen.getByTestId('membership-check-submit'));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ identity_outcome: 'confirmed' }));
+    expect(screen.queryByTestId('membership-check-incomplete')).toBeNull();
+  });
+
+  it('a Submit day that is NOT on record says so (⛔ a blank), and a comparison with ⛔ outcome has ⛔ form (fail closed)', () => {
+    renderControl({ preview: submittedPreview({ submitted_on: null, fee_outcome: null }) });
+    expect(screen.getByRole('heading', { name: SUBMIT.heading })).toBeInTheDocument();
+    expect(screen.getByTestId('membership-check-submitted-on')).toHaveTextContent(t.recordUnknown);
+    expect(screen.queryByTestId('membership-check-fee-outcome')).toBeNull();
+    expect(screen.queryByTestId('membership-check-form')).toBeNull();
+    // The no-payment alert is still ⛔ shown: this is a Submit-joiner whose day is missing, ⛔ a joining act that cannot be identified.
+    expect(screen.queryByTestId('membership-check-no-joining-fee')).toBeNull();
+  });
+
+  it('⭐ the control for the OTHER branch: a member who joined by paying still reads the fee words, and a joining act that cannot be identified still alerts', () => {
+    renderControl({ preview: preview({ fee_outcome: 'after_death', fee_blocks_approval: true }) });
+    expect(screen.getByRole('heading', { name: t.feeHeading })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: SUBMIT.heading })).toBeNull();
+    expect(screen.getByTestId('membership-check-fee-outcome').textContent).toBe(DL12.paidAfter);
+    expect(screen.queryByTestId('membership-check-submitted-on')).toBeNull();
+    cleanup();
+    renderControl({ preview: preview({ fee_receipt_found: false, fee_paid_on: null, fee_outcome: null }) });
+    expect(screen.getByTestId('membership-check-no-joining-fee')).toHaveTextContent(t.noFeeReceipt);
+    expect(screen.queryByTestId('membership-check-form')).toBeNull();
+  });
+
+  it('⭐ the Submit words are in the copy file WORD FOR WORD, and the two outcome maps have the SAME keys — and those are the contract\'s three outcomes', () => {
+    expect(t.submitHeading).toBe(SUBMIT.heading);
+    expect(t.submitPressedOn).toBe(SUBMIT.pressedOn);
+    expect(t.submitOutcome).toEqual({ before_death: SUBMIT.before, same_day: SUBMIT.sameDay, after_death: SUBMIT.after });
+    expect(t.submitAfterDeathNote).toBe(SUBMIT.afterDeathNote);
+    // Both maps are `Record<string, string>`: a key added to one (or dropped from the other) would type-check and read as `undefined`.
+    expect(Object.keys(t.submitOutcome).sort()).toEqual(Object.keys(t.feeOutcome).sort());
+    expect(Object.keys(t.submitOutcome).sort()).toEqual([...MEMBERSHIP_CHECK_FEE_OUTCOMES].sort());
+  });
+
+  it('⭐ the reworded lines — the intro, "Accept the death certificate first" (shown AND as the refusal) — are in the copy file word for word, and on the screen', () => {
+    expect(t.intro).toBe(SUBMIT.intro);
+    expect(t.needsCertificate).toBe(SUBMIT.needsCertificate);
+    expect(t.refused.certificate_not_accepted).toBe(SUBMIT.needsCertificate);
+    expect(membershipCheckErrorMessage(new ApiError(409, 'membership_check.certificate_not_accepted', 'server'))).toBe(SUBMIT.needsCertificate);
+    renderControl({ certificateAccepted: false, open: false, preview: undefined });
+    expect(screen.getByTestId('membership-check-control')).toHaveTextContent(SUBMIT.intro);
+    expect(screen.getByTestId('membership-check-needs-certificate').textContent).toBe(SUBMIT.needsCertificate);
   });
 });
 

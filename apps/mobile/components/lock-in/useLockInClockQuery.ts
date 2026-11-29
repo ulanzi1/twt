@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/react-query'
 import { useQuery } from '@tanstack/react-query'
 
 import { memberAuth } from '../../lib/member-api'
@@ -11,6 +12,16 @@ import { memberAuth } from '../../lib/member-api'
 
 /** The lock-in status query's key — exported for the joining-fee screen's invalidation (Story 3.17 DL6 (a)). */
 export const lockInStatusKey = ['member', 'lock-in-status'] as const
+
+/**
+ * Remove the lock-in status read (an account change; Story 3.17 code review R3, family 12). It is member data (the state,
+ * the clause, the unlock date) persisted for 7 days and unscoped by account — on a shared phone the next member would open
+ * Home on the previous member's lock-in line. Called from the four session paths in `lib/session-context.tsx`, beside
+ * `clearIdentityCheckNoticeCache`; the persisted copy goes with the next whole-client save.
+ */
+export function clearLockInStatusCache(client: QueryClient): void {
+  client.removeQueries({ queryKey: lockInStatusKey })
+}
 
 export function useLockInClockQuery() {
   return useQuery({

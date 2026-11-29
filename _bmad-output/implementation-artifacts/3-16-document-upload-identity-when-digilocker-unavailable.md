@@ -1116,20 +1116,20 @@ it. It blocks ⛔ build and ⛔ merge.
         functions (`callMultipart` for the upload, the Idempotency-Key through `extraHeaders` — F28).
   - [x] 3.5 Live-DB and API legs for AC 2, 5, 6 (incl. the submit race, red with the lock removed).
 
-- [ ] **Task 4 — The mobile flow** (AC 2, 3, 4, 16) — after Task 1.6
-  - [ ] 4.1 Dependencies per Tasks 1.6 / O3 / O4 via `npx expo install`; the `expo-camera` plugin configured as DL3 (microphone off,
+- [x] **Task 4 — The mobile flow** (AC 2, 3, 4, 16) — after Task 1.6
+  - [x] 4.1 Dependencies per Tasks 1.6 / O3 / O4 via `npx expo install`; the `expo-camera` plugin configured as DL3 (microphone off,
         `RECORD_AUDIO` blocked, the iOS-only usage text); update the app-config fixture; rebuild the dev client.
-  - [ ] 4.2 `components/identity-documents/`: consent (its version constant), capture (+ permission + settings; selfie `mirror={false}`),
+  - [x] 4.2 `components/identity-documents/`: consent (its version constant), capture (+ permission + settings; selfie `mirror={false}`),
         Aadhaar gate (the spike's gate + the chosen branch), preview (RN `Image`), name + date (reuse the manual fields and
         `lib/kyc-manual-name.ts`), review + submit, resume; the cache lifecycle helper (move out of `Paths.cache/Camera/`) + the start-up
         sweep wired in the root `app/_layout.tsx` (DL3).
-  - [ ] 4.3 `kyc.tsx`: the `'documents'` step with an explicit branch; the new `kyc.documents_cta` on `choose`; `kyc.manual_cta` and
+  - [x] 4.3 `kyc.tsx`: the `'documents'` step with an explicit branch; the new `kyc.documents_cta` on `choose`; `kyc.manual_cta` and
         `offerManualFallback()` UNCHANGED (they keep opening the typed-in step — DL5); the two cross-links; the heading gains
         `accessibilityRole="header"`.
-  - [ ] 4.4 Member words (en + hi) as approved (never reusing `kyc.manual_photo`; never editing the existing `kyc.*` lines); microcopy
+  - [x] 4.4 Member words (en + hi) as approved (never reusing `kyc.manual_photo`; never editing the existing `kyc.*` lines); microcopy
         `code_globs` — the folder glob, and by name for any file outside it; parity; copy-resolution test; the friction-budget row or
         disposition block for 3.16 (F36).
-  - [ ] 4.5 Unit tests: the gate's legs and mutants (AC 4, injected fakes) and `boxesToPixels`' legs; the flow's render legs (consent
+  - [x] 4.5 Unit tests: the gate's legs and mutants (AC 4, injected fakes) and `boxesToPixels`' legs; the flow's render legs (consent
         unticked, each step, refusal lines once, resume, cache deletion on the NEW file-system fake, the upload's form fields and query —
         AC 5), the entry-point legs (AC 19), the a11y legs on a forwarding mock (AC 16); the fence (d) file-count check (AC 13).
 
@@ -1418,6 +1418,39 @@ the follow-up Q1 E / Q4 item, the registration counsel list, `3.13a-G3`, `3.13-R
     `outcomeUnknown` guard removed). ⚠ The first race leg stayed GREEN with the intake lock REMOVED (the two in-process requests
     never overlapped) — rewritten so the first submit pauses inside its transaction; now green with the lock, red without.
     ⚠ A PNG first came back 400 "unreadable" (the stripper ran before the type check) — the JPEG magic-byte check now runs first (415).
+- **2026-11-30 — Task 4 (the mobile flow) — DONE (code `421f1d86`; the device pass is Task 8.5).**
+  - 4.1: `expo-camera` ~55.0.23 + `expo-screen-capture` ~55.0.18 (`expo install`, then the devDependency REORDER it made reverted
+    by hand — only the two lines added); the camera plugin: iOS-only usage text (`cameraPermissionText`, the contacts model),
+    ⛔ microphone, `recordAudioAndroid: false`, **`barcodeScannerEnabled: false`** (the gate's own module finds the QR); RECORD_AUDIO
+    in `blockedPermissions`; the fixture regenerated and DIFFED — exactly three changes (RECORD_AUDIO blocked, CAMERA granted, the
+    plugin entry). The in-repo Expo module `apps/mobile/modules/aadhaar-gate` (Kotlin; autolinked from `./modules`): ML Kit Latin
+    OCR 16.0.1, ML Kit barcode 17.3.0 returning `{ kind, frame, cornerPoints }` only (⛔ `rawValue` read), Canvas blanking on the
+    UPRIGHT image (EXIF applied), `imageSize`; JS face through `requireOptionalNativeModule` (`null` ⇒ every port throws ⇒
+    `check_failed`). Dev client rebuilt (Gradle 2 m 32 s). **Size per arm64 device: 18.2 MB** (OCR 11.1 + barcode 4.9 + models 2.2)
+    — down from the spike's 38.6 MB (⛔ Skia, ⛔ four unused scripts).
+  - **The spike's 108 stills re-run through the module's REAL ports on the AVD** (a temporary harness, ⛔ committed, removed):
+    set 1 — (i) **0** leaks in 44 passes, (ii) **33 / 39 = 85 %**; set 2 — (i) **0** leaks in 45 passes, (ii) **34 / 39 = 87 %**;
+    masked accepted 11 / 13 on each; good stills refused for "no QR" 6 / 52 on each; per still median 249 ms, p90 358 ms, max 3.4 s.
+    Judged by RapidOCR + OpenCV / WeChat (fail-closed); one output checked by eye. Branch (a) holds on the shipped ports.
+  - 4.2 / 4.3: `components/identity-documents/` — consent (one unticked box; Continue disabled until ticked; the alternative opens
+    the typed-in step for anyone), capture (in-app `CameraView`, the selfie `facing="front" mirror={false}`, `takePictureAsync({
+    quality: 0.8, exif: false, skipProcessing: false, shutterSound: true })`, a denied permission ⇒ the line + "Open settings",
+    `usePreventScreenCapture` on capture and preview), the gate (branch (a)) with the BLANKED preview, details (the manual step's
+    checks), review + Submit, resume from `GET …/documents`; the cache lifecycle (`moveCaptureIntoFlow`, delete on 2xx / retake /
+    unmount, the raw Aadhaar still deleted the moment the gate has run) + the start-up sweep. `kyc.tsx`: an explicit `documents`
+    branch, the new `kyc.documents_cta`, "Send photos instead" on the typed-in step, headings `accessibilityRole="header"`;
+    `kyc.manual_cta` and `offerManualFallback()` untouched. ⚠ **The flow is `React.lazy`-loaded** in `kyc.tsx`, and the root
+    layout's sweep is a dynamic import: a static import made `kyc-manual-render.test.ts` fail at import (`__DEV__ is not defined`
+    — the harness stubs neither the camera nor the file system), and AC 15 keeps that test unedited.
+  - 4.4: 30 member keys (en + hi) copied programmatically from DL12a's table (the Hindi alternative link carries BigDev's one
+    change); branch (b)'s three lines NOT added (branch (a) shipped — no key without a real `t()` leg). Microcopy: the folder
+    globs + the module's JS; the error hex declared ONCE (`colors.ts`, one allow-list entry). Friction: a NEW row (`optional`) + the
+    Story 3.16 disposition block (the gate passes on the committed tree — it diffs history).
+  - 4.5: 16 render legs (a FORWARDING tamagui mock — `role`, `minH`, `height`, `noTextWrap`), 5 entry-point legs on the real
+    `kyc.tsx`, 5 cache legs on a NEW `expo-file-system` fake (`Paths.cache`, `Directory`, listing), the import fence (d) (≥ 10
+    files scanned, incl. `kyc.tsx`, the flow folder, `lib/announce.ts`, the module's JS; red on a planted import), 3 api-client
+    legs (the FormData untouched, `kind` alone in the query, the key a header); mutants red: the explicit branch removed,
+    Continue usable unticked, the raw Aadhaar still kept. Mobile 2,752 green.
 
 ### Completion Notes List
 

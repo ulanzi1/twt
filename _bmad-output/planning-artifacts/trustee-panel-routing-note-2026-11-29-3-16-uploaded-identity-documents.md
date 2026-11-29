@@ -1,6 +1,12 @@
 # Trustee Panel routing note — the photos of ID documents a person sends when DigiLocker does not work: two new reasons a member is told, what happens to the photos when someone never finishes joining or is terminated, an Aadhaar photo found after a death, and what the member's data download shows
 
-> **Status: WRITTEN 2026-11-29, ⛔ SENT.** Written from Story 3.16 (Task 0.5, at BigDev's ask: *"prepare routing note for
+> **Status: SENT 2026-11-29** (BigDev: *"sent"*). ⚠ Not recorded: the channel, the send time, and whether the text sent is identical
+> to this file as committed at `0dbf0b6c` (the file is unchanged from `0dbf0b6c` to the tip `a1b4efb5`). Owed item (3) was ⛔ run
+> before sending; it was run AFTER, at `a1b4efb5`, and every command returned what E4 says (four decisions found, both note quotes
+> found, `-508` Consequence 1 found, the appeal module's no-deadline line found, the withdrawal states found, three `lock_in_expired`
+> hits — all comments or readers, ⛔ producer — both erasure routes found, the how-line key in both languages). ⏳ Awaiting the ruling.
+> The original status line follows.
+> **Status (as written): WRITTEN 2026-11-29, ⛔ SENT.** Written from Story 3.16 (Task 0.5, at BigDev's ask: *"prepare routing note for
 > panel"*), which builds what you ruled on 25 November (follow-up Q1 E — uploaded documents and a selfie, with a meeting as the
 > fallback; Q4 B — the photos kept while the person is a member). ⛔ Member uses the system yet. ⛔ Nothing is built yet: the
 > story's code starts after this note and the story's own build questions. ⛔ Nothing waits on your answer to be built or merged;

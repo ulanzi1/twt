@@ -23,7 +23,7 @@ baseline_commit: f6011d6b
 
 # Story 6.27f: A Ground-Visit Request Is Answered Only for the Claim Its Address Names — and an Upper-Case Id Is Read as Its Lower-Case Self `[PRIMITIVE]`
 
-Status: ready-for-dev
+Status: in-progress
 
 > **WHAT THIS STORY IS.** It builds two deferred code-review items from Story 6.27e, placed in this row by author-commit
 > `2026-11-29-533`:

@@ -31,8 +31,9 @@ import { identityCheckPath } from '../../routes/login-next.js';
 import { useFocusRescue } from './focus-rescue.js';
 import { formatDateOfBirth, formatIstDate } from './format.js';
 import { useIdentityCheckDetail, useRecordIdentityCheck } from './hooks.js';
-import { fill, identityCheckEn } from './i18n-en.js';
+import { allReasonLabels, fill, identityCheckEn } from './i18n-en.js';
 import { RevealMobile } from './RevealMobile.js';
+import { UploadedDocuments, UploadReviewForm } from './UploadedDocuments.js';
 
 const t = identityCheckEn;
 
@@ -220,7 +221,8 @@ export function IdentityCheckDetailView({ pariwarId, memberId }: { pariwarId: st
       {/* The lead says "This member typed in their identity details…" — true only of a member whose check is awaited (R3-P6). */}
       {awaiting ? (
         <p className="mt-2 text-sm" data-testid="identity-check-lead">
-          {t.detail.lead}
+          {/* Story 3.16 (DL12 (a)) — a member who sent photos gets the route-E lead while those photos are all held. */}
+          {d.documents_reviewable ? t.detail.leadUploads : t.detail.lead}
         </p>
       ) : null}
 
@@ -241,12 +243,26 @@ export function IdentityCheckDetailView({ pariwarId, memberId }: { pariwarId: st
       </div>
 
       <IdentityFacts d={d} pariwarId={pariwarId} awaiting={awaiting} onSignedOut={signIn} onPressRefused={() => setPressRefused(true)} />
+      {/* Story 3.16 (DL9 (a), DL8a) — the photos the server lets this viewer see (any state but anonymized; under a claim filed
+          for the death, the Aadhaar photo only), each ONE audited read, and the destroy act. */}
+      {d.documents !== null ? (
+        <UploadedDocuments pariwarId={pariwarId} memberId={memberId} documents={d.documents} recordWillBeWritten={awaiting} />
+      ) : null}
+      {awaiting && d.sent_photos && !d.documents_reviewable ? (
+        <p className="mt-3 text-sm" data-testid="identity-check-photos-gone">
+          {t.detail.photosGone}
+        </p>
+      ) : null}
       <History d={d} />
 
       {/* ALWAYS mounted (a live region inserted already populated is often ignored); the text is what arrives. `tabIndex` so a save can focus it. */}
       <div ref={savedRef} role="status" tabIndex={-1} className="mt-4 text-sm font-medium outline-none" data-testid="identity-check-saved-region">
         {saved !== null ? <p data-testid="identity-check-saved">{saved === 'confirmed' ? t.form.savedConfirmed : t.form.savedNotConfirmed}</p> : null}
       </div>
+      {/* Story 3.16 (DL9 (d)) — "Check the uploaded photos" FIRST; route A's forms stay below it (the ruled fallback). */}
+      {awaiting && d.documents_reviewable ? (
+        <UploadReviewForm pariwarId={pariwarId} memberId={memberId} onSaved={setSaved} onRefused={setRefusal} />
+      ) : null}
       {awaiting ? <RecordForms pariwarId={pariwarId} memberId={memberId} onRefused={setRefusal} onSaved={setSaved} onSignedOut={signIn} /> : null}
     </main>
   );
@@ -331,7 +347,9 @@ function History({ d }: { d: IdentityCheckDetailResponse }): ReactElement {
         <ul className="mt-1 flex flex-col gap-1 text-sm" data-testid="identity-check-history">
           {d.history.map((h) => (
             <li key={h.validation_id} data-testid={`identity-check-history-${h.validation_id}`}>
-              {h.outcome === 'confirmed'
+              {h.outcome === 'confirmed' && h.evidence_kind === 'uploaded_documents'
+                ? fill(t.history.confirmedUploads, { name: h.decided_by_display, date: formatIstDate(h.decided_at) })
+                : h.outcome === 'confirmed'
                 ? fill(t.history.confirmed, {
                     name: h.decided_by_display,
                     date: formatIstDate(h.decided_at),
@@ -342,7 +360,8 @@ function History({ d }: { d: IdentityCheckDetailResponse }): ReactElement {
                 : fill(t.history.notConfirmed, {
                     name: h.decided_by_display,
                     date: formatIstDate(h.decided_at),
-                    reason: t.reasons[h.not_confirmed_reason ?? ''] ?? '—',
+                    // Story 3.16 (AC 9) — EVERY reason has a label (the route-E ones too) — ⛔ a dash.
+                    reason: allReasonLabels[h.not_confirmed_reason ?? ''] ?? '—',
                   })}
               {h.live && h.note ? (
                 <span className="block text-xs text-slate-600" data-testid="identity-check-live-note">

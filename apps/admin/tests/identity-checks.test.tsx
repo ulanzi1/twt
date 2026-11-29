@@ -98,6 +98,10 @@ function detail(over: Record<string, unknown> = {}) {
     death_reported: false,
     eligible: true,
     history: [] as unknown[],
+    // Story 3.16 (AC 15 — the contract grew): the detail's photos fields.
+    documents: null,
+    documents_reviewable: false,
+    sent_photos: false,
     ...over,
   };
 }
@@ -312,6 +316,8 @@ describe('DL12 — the approved words', () => {
     expect(t.history).toEqual({
       confirmed: 'Identity confirmed by {name} on {date} ({how}, {document}).',
       notConfirmed: 'Not confirmed by {name} on {date}: {reason}.',
+      // Story 3.16 (AC 15 — an expected edit): DL12 (j)'s approved line for a confirmation from uploaded photos.
+      confirmedUploads: 'Identity confirmed by {name} on {date} (uploaded photos).',
     });
     expect(t.reveal).toEqual({
       button: 'Show mobile number',

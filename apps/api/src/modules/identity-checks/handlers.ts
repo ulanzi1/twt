@@ -487,6 +487,7 @@ export function createIdentityCheckHandlers(deps: AppDeps) {
             ? null
             : reachable.map((c) => ({ document_id: c.documentId, kind: c.kind, captured_at: c.capturedAt.toISOString() })),
         documents_reviewable: documentsReviewable,
+        sent_photos: d.kyc?.verificationStrength === 'documents_uploaded',
       };
     },
 

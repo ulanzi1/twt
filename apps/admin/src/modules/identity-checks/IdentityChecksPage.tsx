@@ -140,6 +140,9 @@ export function IdentityChecksView({ pariwarId }: { pariwarId: string }): ReactE
             <li key={e.member_id} className="rounded border p-3 text-sm" data-testid={`identity-checks-item-${e.member_id}`}>
               <p className="font-medium">
                 {t.queue.member} {e.short_member_id} · {t.queue.stateLabels[e.state] ?? e.state}
+                {/* Story 3.16 (DL9 (e), DL12 (h)) — how the identity came: "Photos" only while photos are HELD. */}
+                {' · '}
+                <span data-testid={`identity-checks-route-${e.member_id}`}>{t.queue.route[e.route]}</span>
               </p>
               <p className="text-xs">
                 {t.queue.signedUp} {formatIstDate(e.signed_up_at)} · {t.queue.district}: {e.district ?? t.queue.noDistrict}

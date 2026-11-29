@@ -185,6 +185,8 @@ export const IdentityCheckDetailResponse = z
       .nullable(),
     /** Story 3.16 — the "Check the uploaded photos" form is shown: a check is awaited AND every photo is held. */
     documents_reviewable: z.boolean(),
+    /** Story 3.16 (DL9 (d)) — the member sent photos (strength `documents_uploaded`), whether or not they are still held. */
+    sent_photos: z.boolean(),
   })
   .strict();
 export type IdentityCheckDetailResponse = z.output<typeof IdentityCheckDetailResponse>;

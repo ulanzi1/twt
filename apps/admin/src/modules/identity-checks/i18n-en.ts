@@ -20,12 +20,19 @@
 // `reveal.hiddenAway` (a number that arrived while the page was hidden, so it was ⛔ shown).
 // ⭐ 2026-11-26 — Story 3.13a SHIPPED the staff hint that the member is shown the reason, with its message (same PR — it would be
 // false before): `form.reasonToldToMember`, DL9 option (b), BigDev: "Build questions as recommended" (Decision `2026-11-26-509`).
+// ⭐ 2026-11-29 — Story 3.16 (O6, BigDev: "Approve as drafted (Recommended)"; the two reason labels "Mirror member lines
+// (Recommended)"; recorded in Decision `2026-11-29-532` DL12 / DL12a) APPROVED word for word: `detail.leadUploads` (DL12 (a)),
+// `uploads.formTitle` (b), `uploadReasons` (c), `uploads.destroyButton` / `uploads.destroyNoteLead` / `uploads.destroyConfirmRecord` /
+// `uploads.destroyConfirm` (d), `detail.photosGone` (e), `uploads.objectPending` (f), `queue.route` (h), `history.confirmedUploads`
+// (j). `uploads.showAgain` is DL9 (c)'s own words. The photos' captions reuse the approved `form.documentKinds` and `detail.photo`.
 
 export const identityCheckEn = {
   title: 'Identity checks',
   // The console nav link.
   nav: 'Identity checks',
   queue: {
+    // Story 3.16 (DL12 (h)) — how the member sent their identity.
+    route: { documents: 'Photos', typed: 'Typed in' } as Record<string, string>,
     empty: 'No member is waiting for an identity check.',
     loading: 'Loading…',
     forbidden: 'You do not have access to identity checks in this Pariwar.',
@@ -52,6 +59,10 @@ export const identityCheckEn = {
   },
   detail: {
     lead: 'This member typed in their identity details when they joined. Check them against an original photo ID, shown to you in person or on a video call. Do not copy or keep the document or its number.',
+    // Story 3.16 (DL12 (a)) — the lead for a member who sent photos (route E).
+    leadUploads: 'Check that the name and date of birth on the PAN card and the Aadhaar match what the member typed, and that the selfie matches the photos on both cards. If anything does not match, record "could not confirm"; staff may then arrange a meeting.',
+    // Story 3.16 (DL12 (e)).
+    photosGone: 'The uploaded photos were deleted. Use the form below.',
     deathBanner: 'The Trust has been told this member has died. Their identity is checked on the claim instead.',
     notEligible: 'This member does not need an identity check.',
     loading: 'Loading…',
@@ -91,6 +102,23 @@ export const identityCheckEn = {
     // `{how}` / `{document}` are the approved form labels (`form.evidenceKinds` / `form.documentKinds`) — `-505` item 3.
     confirmed: 'Identity confirmed by {name} on {date} ({how}, {document}).',
     notConfirmed: 'Not confirmed by {name} on {date}: {reason}.',
+    // Story 3.16 (DL12 (j)) — a confirmation from uploaded photos names ⛔ ID kind (the route fixes them).
+    confirmedUploads: 'Identity confirmed by {name} on {date} (uploaded photos).',
+  },
+  // Story 3.16 (DL12 (c)) — the two route-E reasons, mirroring the member lines. ⚠ ⛔ in `reasons` above: that map IS the A form's
+  // option list (Trap 3). The history reads `allReasonLabels` (every reason).
+  uploadReasons: {
+    documents_unreadable: 'The photos could not be read',
+    aadhaar_number_visible: 'The Aadhaar photo showed the whole number',
+  } as Record<string, string>,
+  uploads: {
+    formTitle: 'Check the uploaded photos',
+    destroyButton: 'Destroy this Aadhaar photo — it shows the whole number',
+    destroyNoteLead: 'Say why in words. Do not type the number.',
+    destroyConfirmRecord: 'The photo is deleted at once and cannot be recovered. The member is told their identity could not be confirmed.',
+    destroyConfirm: 'The photo is deleted at once and cannot be recovered.',
+    objectPending: 'Deleted. The stored copy will be removed within a few minutes.',
+    showAgain: 'Show again',
   },
   reasons: {
     details_do_not_match: 'Details do not match the ID',
@@ -138,6 +166,9 @@ export const identityCheckEn = {
     hiddenAway: 'The number was hidden because you left this page. Press again to see it.',
   },
 } as const;
+
+/** Story 3.16 (DL12 (j), AC 9) — EVERY reason's label, for the HISTORY (⛔ the A form, whose options are `reasons` alone). */
+export const allReasonLabels: Record<string, string> = { ...identityCheckEn.reasons, ...identityCheckEn.uploadReasons };
 
 /** Fill `{name}`-style slots. */
 export function fill(template: string, values: Record<string, string>): string {

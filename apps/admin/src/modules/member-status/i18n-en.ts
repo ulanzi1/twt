@@ -5,6 +5,17 @@
 // (the apps/mobile member variant resolves the SAME keys Hindi-first via @twt/i18n). Kept in sync BY
 // VALUE with `@twt/ui`'s `HEADLINE_KEYS` / `SECTION_TITLE_KEYS` / `DETAIL_KEYS`.
 
+/**
+ * Story 3.16 (DL12 (i), AC 18) — the KYC strength in staff words, ONE label for EVERY `KycVerificationStrength` (⛔ the raw value
+ * on screen; a test iterates the contract's options). Approved as drafted (O6, 2026-11-29, `-532`).
+ */
+export const KYC_STRENGTH_LABELS: Record<string, string> = {
+  aadhaar_kyc: 'DigiLocker',
+  self_declared: 'Typed in',
+  documents_uploaded: 'Typed in, with photos',
+  unverified: 'Not verified',
+};
+
 const EN: Record<string, string> = {
   // Headline states
   'memberStatus.headline.active': 'Active',

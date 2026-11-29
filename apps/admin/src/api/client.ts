@@ -411,6 +411,11 @@ import {
   IdentityCheckQueueResponse,
   IdentityCheckRecordResponse,
   type IdentityCheckRecordRequest,
+  // Story 3.16 — the staff review of uploaded photos (the audited link, route E's form, the destroy act).
+  IdentityCheckAadhaarDestroyResponse,
+  IdentityDocumentLinkResponse,
+  type IdentityCheckAadhaarDestroyRequest,
+  type IdentityCheckDocumentsReviewRequest,
 } from '@twt/contracts';
 // Story 13.1a — the field-worker console (register, approve, find a worker and read their code).
 import {
@@ -3988,6 +3993,46 @@ export function recordIdentityCheck(
   idempotencyKey: string,
 ): Promise<z.output<typeof IdentityCheckRecordResponse>> {
   return apiFetch(`${identityCheckBase(pariwarId)}/${encodeURIComponent(memberId)}/identity-check`, IdentityCheckRecordResponse, {
+    method: 'POST',
+    headers: { 'Idempotency-Key': idempotencyKey },
+    body: JSON.stringify(body),
+  });
+}
+
+/** Story 3.16 — ONE photo's 300 s signed link; ONE audited read per call (⛔ cached, ⛔ retried by the client). */
+export function getIdentityDocumentLink(
+  pariwarId: string,
+  memberId: string,
+  documentId: string,
+): Promise<z.output<typeof IdentityDocumentLinkResponse>> {
+  return apiFetch(
+    `${identityCheckBase(pariwarId)}/${encodeURIComponent(memberId)}/identity-check/documents/${encodeURIComponent(documentId)}`,
+    IdentityDocumentLinkResponse,
+  );
+}
+
+/** Story 3.16 — "Check the uploaded photos" (route E). `Idempotency-Key` REQUIRED. */
+export function recordIdentityDocumentsReview(
+  pariwarId: string,
+  memberId: string,
+  body: IdentityCheckDocumentsReviewRequest,
+  idempotencyKey: string,
+): Promise<z.output<typeof IdentityCheckRecordResponse>> {
+  return apiFetch(`${identityCheckBase(pariwarId)}/${encodeURIComponent(memberId)}/identity-check/documents-review`, IdentityCheckRecordResponse, {
+    method: 'POST',
+    headers: { 'Idempotency-Key': idempotencyKey },
+    body: JSON.stringify(body),
+  });
+}
+
+/** Story 3.16 — destroy the Aadhaar photo that shows the whole number. `Idempotency-Key` REQUIRED. */
+export function destroyIdentityDocumentAadhaar(
+  pariwarId: string,
+  memberId: string,
+  body: IdentityCheckAadhaarDestroyRequest,
+  idempotencyKey: string,
+): Promise<z.output<typeof IdentityCheckAadhaarDestroyResponse>> {
+  return apiFetch(`${identityCheckBase(pariwarId)}/${encodeURIComponent(memberId)}/identity-check/aadhaar-destroy`, IdentityCheckAadhaarDestroyResponse, {
     method: 'POST',
     headers: { 'Idempotency-Key': idempotencyKey },
     body: JSON.stringify(body),

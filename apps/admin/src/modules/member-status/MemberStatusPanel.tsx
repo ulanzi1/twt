@@ -12,7 +12,7 @@ import { buildMemberStatusViewModel } from '@twt/ui';
 import type { MemberSearchResultItem, MemberValidityPayloadDto } from '@twt/contracts';
 import type { ReactElement } from 'react';
 
-import { resolveEn, statusClass } from './i18n-en.js';
+import { KYC_STRENGTH_LABELS, resolveEn, statusClass } from './i18n-en.js';
 
 export interface MemberStatusPanelProps {
   payload: MemberValidityPayloadDto;
@@ -37,7 +37,8 @@ export function MemberStatusPanel({ payload, identity }: MemberStatusPanelProps)
             <dt className="opacity-60">Aadhaar (masked)</dt>
             <dd>{identity.aadhaarMasked ?? '—'}</dd>
             <dt className="opacity-60">KYC</dt>
-            <dd>{identity.verificationStrength ?? 'unverified'}</dd>
+            {/* Story 3.16 (DL12 (i)) — the strength in staff words, ⛔ the raw value. */}
+            <dd data-testid="identity-kyc-strength">{KYC_STRENGTH_LABELS[identity.verificationStrength ?? 'unverified'] ?? KYC_STRENGTH_LABELS['unverified']}</dd>
           </dl>
           {/* Nominee summary (AR-65 compound read model — AC1a; non-PII: count/split/relationship only). */}
           <div className="mt-3">

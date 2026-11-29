@@ -1,7 +1,7 @@
 // Story 3.13 — the identity check's queries and mutations (kept beside the module, ⛔ in the shared `api/hooks.ts`).
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { IdentityCheckRecordRequest } from '@twt/contracts';
+import type { IdentityCheckAadhaarDestroyRequest, IdentityCheckDocumentsReviewRequest, IdentityCheckRecordRequest } from '@twt/contracts';
 
 import * as api from '../../api/client.js';
 
@@ -131,6 +131,73 @@ export function useRevealIdentityCheckMobile(pariwarId: string, memberId: string
       if (!isRevealStandingRefusal(err) && !isAccessLost(err)) return;
       void qc.invalidateQueries({ queryKey: identityCheckDetailKey(pariwarId, memberId) });
       void qc.invalidateQueries({ queryKey: identityCheckQueueKey(pariwarId) });
+    },
+  });
+}
+
+// ── Story 3.16 — the staff review of uploaded photos ───────────────────────────────────────────────────────────────────────
+
+export const identityDocumentLinkKey = (pariwarId: string, memberId: string, documentId: string) =>
+  ['identity-document-link', pariwarId, memberId, documentId] as const;
+
+/**
+ * ONE photo's signed link (DL9 (c), I6): every fetch is ONE AUDITED read, so ONE request per image per mount — ⛔ a window-focus
+ * refetch, ⛔ a reconnect refetch, ⛔ a retry, ⛔ a cache that outlives the page (`gcTime: 0`), ⛔ a stale-time refetch. After the
+ * link expires only the page's "Show again" press asks for a new one (`refetch`).
+ */
+export function useIdentityDocumentLink(pariwarId: string, memberId: string, documentId: string) {
+  return useQuery({
+    queryKey: identityDocumentLinkKey(pariwarId, memberId, documentId),
+    queryFn: () => api.getIdentityDocumentLink(pariwarId, memberId, documentId),
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    refetchOnMount: false,
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+  });
+}
+
+/** Route E's record ("Check the uploaded photos") — the same listeners and refresh as {@link useRecordIdentityCheck}. */
+export function useRecordIdentityDocumentsReview(pariwarId: string, memberId: string, { onSaved, onRefused }: RecordIdentityCheckListeners = {}) {
+  const qc = useQueryClient();
+  const refresh = (): void => {
+    void qc.invalidateQueries({ queryKey: identityCheckDetailKey(pariwarId, memberId) });
+    void qc.invalidateQueries({ queryKey: identityCheckQueueKey(pariwarId) });
+  };
+  return useMutation({
+    mutationFn: ({ body, idempotencyKey }: { body: IdentityCheckDocumentsReviewRequest; idempotencyKey: string }) =>
+      api.recordIdentityDocumentsReview(pariwarId, memberId, body, idempotencyKey),
+    onSuccess: (_data, { body }) => {
+      onSaved?.(body.outcome);
+      refresh();
+    },
+    onError: (err) => {
+      if (isAccessLost(err)) {
+        refresh();
+        return;
+      }
+      const refusal = standingRefusalOf(err);
+      if (refusal === null) return;
+      onRefused?.(refusal);
+      refresh();
+    },
+  });
+}
+
+/** The destroy act (DL8). Any outcome but a network failure re-reads the detail and the queue (the photo list changed). */
+export function useDestroyIdentityDocumentAadhaar(pariwarId: string, memberId: string) {
+  const qc = useQueryClient();
+  const refresh = (): void => {
+    void qc.invalidateQueries({ queryKey: identityCheckDetailKey(pariwarId, memberId) });
+    void qc.invalidateQueries({ queryKey: identityCheckQueueKey(pariwarId) });
+  };
+  return useMutation({
+    mutationFn: ({ body, idempotencyKey }: { body: IdentityCheckAadhaarDestroyRequest; idempotencyKey: string }) =>
+      api.destroyIdentityDocumentAadhaar(pariwarId, memberId, body, idempotencyKey),
+    onSuccess: refresh,
+    onError: (err) => {
+      if (err instanceof api.ApiError) refresh();
     },
   });
 }

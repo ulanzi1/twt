@@ -1133,20 +1133,20 @@ it. It blocks ⛔ build and ⛔ merge.
         unticked, each step, refusal lines once, resume, cache deletion on the NEW file-system fake, the upload's form fields and query —
         AC 5), the entry-point legs (AC 19), the a11y legs on a forwarding mock (AC 16); the fence (d) file-count check (AC 13).
 
-- [ ] **Task 5 — The staff review and the destroy act** (AC 9, 10)
-  - [ ] 5.1 Detail `documents` + `documents_reviewable` (DL8a / DL9 (a)); the image route (DL8a; death report read without the lock,
+- [x] **Task 5 — The staff review and the destroy act** (AC 9, 10)
+  - [x] 5.1 Detail `documents` + `documents_reviewable` (DL8a / DL9 (a)); the image route (DL8a; death report read without the lock,
         the generic 409; awaited audit first, then a 300 s signed link; no-store); the documents-review route (DL9 (d)); the destroy route (DL8; `record_written`);
         audit types.
-  - [ ] 5.2 3.13's writer accepts the E record through its `route` input (DL2 (h)); the documents-review and destroy acts call it
+  - [x] 5.2 3.13's writer accepts the E record through its `route` input (DL2 (h)); the documents-review and destroy acts call it
         inside their own transaction (not a second writer); the A route's two refusals.
-  - [ ] 5.3 Admin: the image component (`<img src={url} referrerPolicy="no-referrer">`; the audited-read query settings; "Show again" after expiry), the E form (three reasons), the destroy
+  - [x] 5.3 Admin: the image component (`<img src={url} referrerPolicy="no-referrer">`; the audited-read query settings; "Show again" after expiry), the E form (three reasons), the destroy
         control with its note lead and its two confirm lines, the copies-gone line, the "not awaiting" view's images + destroy, the
         split option maps (A form pinned to 3.13's lists), the history line's union label map + E template, the queue's route cell,
         `MemberStatusPanel.tsx`'s strength label map; staff words as approved (`i18n-en.ts` header updated with the approval date and
         `-532`).
-  - [ ] 5.4 6.39's console label for `documents_unchecked` (one staff line) in `claim-verification/i18n-en.ts` `kycRoute`; the
+  - [x] 5.4 6.39's console label for `documents_unchecked` (one staff line) in `claim-verification/i18n-en.ts` `kycRoute`; the
         iterate-every-route label test (AC 18).
-  - [ ] 5.5 API + admin tests incl. the per-route chain tests for verifier / helpline operator (403 on detail, image and
+  - [x] 5.5 API + admin tests incl. the per-route chain tests for verifier / helpline operator (403 on detail, image and
         documents-review; 200 on queue and reveal).
 
 - [ ] **Task 6 — Retention and the sweep** (AC 11, 14)
@@ -1451,6 +1451,29 @@ the follow-up Q1 E / Q4 item, the registration counsel list, `3.13a-G3`, `3.13-R
     files scanned, incl. `kyc.tsx`, the flow folder, `lib/announce.ts`, the module's JS; red on a planted import), 3 api-client
     legs (the FormData untouched, `kind` alone in the query, the key a header); mutants red: the explicit branch removed,
     Continue usable unticked, the raw Aadhaar still kept. Mobile 2,752 green.
+- **2026-11-30 — Task 5 (the staff review and the destroy act) — DONE.**
+  - 5.1 / 5.2 (API): the detail gains `documents` (DL8a — held photos of the SUBMITTED set, any state but `anonymized`, the
+    Aadhaar photo only under a death report), `documents_reviewable` and `sent_photos` (the last added so the page can say "the
+    uploaded photos were deleted" — DL9 (d) needs to know the member SENT photos; ⛔ in DL9's field list, a stated addition); the
+    queue's `route` from a `documents_held` EXISTS (⛔ the strength); `GET …/documents/:documentId` (audit PERSISTED before
+    `signedReadUrl(key, 300)`, `Cache-Control: no-store`, the generic 409 for the PAN / selfie under a death report with the audit
+    reason `death_reported`, an undecryptable key a 503 `identity_validation.document_unreadable`); `POST …/documents-review`
+    (route E); `POST …/aadhaar-destroy` (the intake lock first; ALLOWED under a death report; 3.13's record only while awaited;
+    the object deleted after COMMIT; `record_written` / `object_deleted`). ⚠ 3.13's `postRecord` body was LIFTED into a shared
+    `recordAct` so route E reuses its claim → COMMIT → audit → `recordResult` order; route A unchanged — 3.13's 47 legs green.
+  - 20 API legs (AC 9, AC 10) incl. the audit failure minting ⛔ link, the four 404s, the death-report split, verifier / helpline
+    403 on the detail, the photo, the form and the destroy act (200 on the queue), the destroy for awaited / `pending-fee` (a PA) /
+    confirmed / terminated / under a death report, a DA failing closed on an unposted `pending-fee` person, a storage failure
+    leaving `object_deleted: false` with the key kept. Mutants red: the link minted before the audit, the death-report reach rule
+    skipped, the record written when not awaited, the destroy refused under a death report.
+  - 5.3 / 5.4 (admin): the photos (`<img referrerPolicy="no-referrer">`, ONE read per mount — ⛔ focus / reconnect refetch, ⛔
+    retry, `gcTime: 0`, `staleTime: Infinity`; after `expires_at` ONLY "Show again" asks again), the E form (its three reasons),
+    the destroy control (the note lead, the two confirm lines, the "within a few minutes" line), the copies-gone line, the E
+    lead, the history's E template + ONE union reason map (`allReasonLabels`; the A form still reads `reasons` — Trap 3), the
+    queue's route cell, `MemberStatusPanel`'s strength label map, 6.39's `documents_unchecked` label. Staff words as approved (O6),
+    the `i18n-en.ts` header records the approval. 16 admin legs; mutants red: the link refetching on focus, an automatic refresh
+    on expiry, the A form gaining a route-E reason. Two existing admin fixtures gained the detail's three new fields and the
+    approved-words pin its `confirmedUploads` line (AC 15-shaped edits — the contract grew). Admin 2,600 green.
 
 ### Completion Notes List
 

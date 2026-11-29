@@ -41,6 +41,10 @@ const detail = (over: Record<string, unknown> = {}) => ({
   death_reported: false,
   eligible: true,
   history: [] as unknown[],
+  // Story 3.16 (AC 15 — the contract grew): the detail's photos fields.
+  documents: null,
+  documents_reviewable: false,
+  sent_photos: false,
   ...over,
 });
 

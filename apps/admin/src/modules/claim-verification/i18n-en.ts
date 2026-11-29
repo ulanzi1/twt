@@ -1040,6 +1040,8 @@ export const verifierConsoleEn = {
       trustee_verified: 'Typed in at joining, checked by staff',
       unverified: 'Not checked',
       no_record: 'No identity record',
+      // Story 3.16 (DL12 (g), AC 18) — typed in AND photos sent, not yet checked. Approved as drafted (O6, 2026-11-29, `-532`).
+      documents_unchecked: 'Photos uploaded, not yet checked',
     } as Record<string, string>,
     recordName: 'Name on record',
     recordDateOfBirth: 'Date of birth on record',

@@ -706,4 +706,47 @@ describe.skipIf(!hasDatabase)('Story 6.32 — the inspector\'s questionnaire thr
     const check = await assign(w2, { stage: 'certificate_check' });
     expect(errOf(await getQ(w2.inspector.client, w2, check)).code).toBe('ground_inspection.questionnaire_unavailable');
   });
+
+  // ── ⭐ Story 6.27f AC4 (6.27e-D1, `-533` item 3) — BOTH path ids upper-cased answer what lower case answers, and every id
+  // written out is the row's lower-case id ──────────────────────────────────────────────────────────────────────────────
+  const upperUrl = (w: World, gid: string, tail: string) =>
+    `/api/v1/p/${w.p}/admin/claims/${w.cid.toUpperCase()}/ground-inspection/${gid.toUpperCase()}${tail}`;
+
+  it('6.27f AC4 #9 / #10 — the questionnaire read (repeated on ONE visit) and the answer save (a TWIN claim) with upper-case ids; the body and audit lines carry the lower-case ids', async () => {
+    const w = await world();
+    const gid = await assign(w);
+    const lo = await getQ(w.inspector.client, w, gid);
+    const hi = await w.inspector.client.inject({ method: 'GET', url: upperUrl(w, gid, '/questionnaire') });
+    expect(hi.statusCode, hi.body).toBe(200);
+    expect([hi.statusCode, hi.json()]).toEqual([lo.statusCode, lo.json()]);
+    expect(hi.json<{ groundInspectionId: string }>().groundInspectionId).toBe(gid);
+    expect(audits('admin_ground_inspection.questionnaire_read', gid).map((l) => l.context?.['claim_case_id'])).toEqual([w.cid, w.cid]);
+
+    // #10 is a write ⇒ its twin is a second claim (Trap 6).
+    const t = await world();
+    const tgid = await assign(t);
+    const sLo = await putA(t.inspector.client, t, tgid, 'head_letter', { codes: ['collected'] });
+    const sHi = await w.inspector.client.inject({ method: 'PUT', url: upperUrl(w, gid, '/questionnaire/answers/head_letter'), payload: { codes: ['collected'] } });
+    expect(sHi.statusCode, sHi.body).toBe(200);
+    expect([sHi.statusCode, sHi.json()]).toEqual([sLo.statusCode, sLo.json()]);
+    const saved = audits('admin_ground_inspection.questionnaire_answer_saved', gid);
+    expect(saved).toHaveLength(1);
+    expect(saved[0]!.context).toMatchObject({ claim_case_id: w.cid, ground_inspection_id: gid, question_key: 'head_letter' });
+  });
+
+  it('6.27f AC4 #7 (b) — the re-read with upper-case ids writes `family_answers_shown` with the lower-case ids', async () => {
+    const w = await world(1);
+    await neighbourSaid(w, 0, 'death_cause', ['suicide']);
+    const gid = await assign(w);
+    await familySaid(w, gid, 'death_cause', ['accident']);
+    expect((await complete(w.inspector.client, w, gid)).statusCode).toBe(200);
+    const rr = await w.inspector.client.inject({ method: 'GET', url: upperUrl(w, gid, '/discrepancy') });
+    expect(rr.statusCode, rr.body).toBe(200);
+    expect(
+      audits('admin_ground_inspection.family_answers_shown', gid).map((l) => [l.context?.['path'], l.context?.['claim_case_id'], l.resourceLocator]),
+    ).toEqual([
+      ['completion', w.cid, `claim:${w.cid}`],
+      ['re_read', w.cid, `claim:${w.cid}`],
+    ]);
+  });
 });

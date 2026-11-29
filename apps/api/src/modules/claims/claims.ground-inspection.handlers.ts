@@ -336,29 +336,19 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
     return { byActorId: ctx.actorId };
   }
 
-  /**
-   * ⭐ Story 6.32 (review R4) — the questionnaire routes BIND the assignment to the claim named in their path: the preHandler
-   * loads by (pariwar, id) only, so a path naming claim A with claim B's assignment would read or save B's answers. A
-   * mismatch is the SAME 404 as a missing assignment (⛔ a hint that the id exists elsewhere), before any read or write.
-   * ⭐ Second review S2 — the discrepancy re-read and the completion bind too: since 6.32 they carry the family's cause and
-   * illness.
-   */
-  function requirePathClaim(request: FastifyRequest, assignment: schema.ClaimGroundInspectionRow): void {
-    const { claimCaseId } = request.params as { claimCaseId: string };
-    if (assignment.claimCaseId !== claimCaseId.toLowerCase()) {
-      throw new NotFoundError('Ground inspection not found', 'ground_inspection.not_found');
-    }
-  }
-
   /** The assignment the `resolveGroundInspectionAssignment` preHandler already loaded + stashed
-   *  (for the district permission gate). Reused here so the handler does not re-read the row. */
+   *  (for the district permission gate). Reused here so the handler does not re-read the row.
+   *  ⭐ Story 6.27f (6.27e-D1) — the path id is compared in its canonical (lower-case) form, so an upper-case id is the
+   *  same visit; the throw stays a programming-error guard (the route omitted the loader). The loader also bound the
+   *  visit to the URL's claim (routes file). After this call, a handler writes out `assignment.groundInspectionId` and
+   *  `assignment.claimCaseId` — ⛔ the raw path ids. */
   function loadAssignment(
     request: FastifyRequest,
     _ctx: AdminCtx,
     groundInspectionIdStr: string,
   ): schema.ClaimGroundInspectionRow {
     const stashed = request.groundInspection;
-    if (!stashed || stashed.groundInspectionId !== groundInspectionIdStr) {
+    if (!stashed || stashed.groundInspectionId !== ids.groundInspectionId(groundInspectionIdStr)) {
       // Programming error — the route omitted the resolve-assignment preHandler.
       throw new Error('[ground-inspection] handler ran without resolveGroundInspectionAssignment preHandler');
     }
@@ -662,7 +652,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
           actorId: ctx.actorId,
           pariwarId: ctx.pariwarId,
           context: {
-            claim_case_id: claimCaseId,
+            claim_case_id: ids.claimId(claimCaseId),
             ground_inspection_id: result!.groundInspection.groundInspectionId,
             district: body.district,
             // Story 6.17 — non-PII, same class as `district` (the schema's PII discipline note).
@@ -684,6 +674,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
       const body = request.body as ScheduleBody;
       const idempotencyKey = requireIdempotencyKey(request);
       const target = loadAssignment(request, ctx, ground_inspection_id);
+      const gid = target.groundInspectionId;
 
       // (review 1a) Fail fast — a reschedule cannot change district (the district gate resolved from
       // the target row, so a different district was never authorization-checked). The writer
@@ -716,7 +707,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
       try {
         result = await claim.rescheduleGroundInspection(scopeTx.client, {
           pariwarId: ids.pariwarId(ctx.pariwarId),
-          groundInspectionId: ids.groundInspectionId(ground_inspection_id),
+          groundInspectionId: gid,
           idempotencyKey,
           district: body.district,
           block: body.block ?? null,
@@ -742,7 +733,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
           actorId: ctx.actorId,
           pariwarId: ctx.pariwarId,
           context: {
-            supersedes_ground_inspection_id: ground_inspection_id,
+            supersedes_ground_inspection_id: gid,
             ground_inspection_id: result!.groundInspection.groundInspectionId,
             district: body.district,
             block: body.block ?? null,
@@ -763,6 +754,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
       const { ground_inspection_id } = request.params as { ground_inspection_id: string };
       const body = request.body as FindingsBody;
       const assignment = loadAssignment(request, ctx, ground_inspection_id);
+      const gid = assignment.groundInspectionId;
       const override = resolveInspectorOverride(request, ctx, assignment);
 
       const notesCiphertext =
@@ -775,7 +767,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
       try {
         await claim.recordGroundInspectionFindings(scopeTx.client, {
           pariwarId: ids.pariwarId(ctx.pariwarId),
-          groundInspectionId: ids.groundInspectionId(ground_inspection_id),
+          groundInspectionId: gid,
           actingActorId: ctx.actorId,
           override,
           ...(body.structuredFindings !== undefined ? { structuredFindings: body.structuredFindings } : {}),
@@ -792,7 +784,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
         actorId: ctx.actorId,
         pariwarId: ctx.pariwarId,
         context: {
-          ground_inspection_id,
+          ground_inspection_id: gid,
           district: assignment.district,
           // Story 6.17 (review fix) — the dimension the conduct gate actually checked for this row.
           block: assignment.block,
@@ -800,7 +792,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
         },
       });
       void reply.status(200);
-      return { groundInspectionId: ground_inspection_id, status: 'scheduled' };
+      return { groundInspectionId: gid, status: 'scheduled' };
     },
 
     /**
@@ -816,10 +808,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
       const { ground_inspection_id } = request.params as { ground_inspection_id: string };
       const body = request.body as BriefingBody;
       const assignment = loadAssignment(request, ctx, ground_inspection_id);
-      // ⭐ Review R1 (2026-11-29) — bind the visit to the claim in the URL BEFORE encrypting or writing: the preHandler
-      // loads by (pariwar, id) only, so claim B's URL could otherwise update claim A's visit. A mismatch is the SAME 404
-      // as a missing visit.
-      requirePathClaim(request, assignment);
+      const gid = assignment.groundInspectionId;
       const notesCiphertext = await encryptGroundInspectionField(body.notes, ctx.pariwarId, deps.encryption);
 
       const scopeTx = await openScopeTx(deps, ctx.pariwarId);
@@ -827,7 +816,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
       try {
         await claim.updateGroundInspectionBriefing(scopeTx.client, {
           pariwarId: ids.pariwarId(ctx.pariwarId),
-          groundInspectionId: ids.groundInspectionId(ground_inspection_id),
+          groundInspectionId: gid,
           actingActorId: ctx.actorId,
           notesCiphertext,
         });
@@ -841,10 +830,10 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
       emitAuthAudit(deps, request, 'admin_ground_inspection.briefing_updated', {
         actorId: ctx.actorId,
         pariwarId: ctx.pariwarId,
-        context: { ground_inspection_id, district: assignment.district, block: assignment.block },
+        context: { ground_inspection_id: gid, district: assignment.district, block: assignment.block },
       });
       void reply.status(200);
-      return { groundInspectionId: ground_inspection_id, status: 'scheduled' };
+      return { groundInspectionId: gid, status: 'scheduled' };
     },
 
     /** POST …/ground-inspection/:ground_inspection_id/photos — upload one photo (AC3). */
@@ -852,6 +841,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
       const ctx = adminCtx(request);
       const { ground_inspection_id } = request.params as { ground_inspection_id: string };
       const assignment = loadAssignment(request, ctx, ground_inspection_id);
+      const gid = assignment.groundInspectionId;
       const override = resolveInspectorOverride(request, ctx, assignment);
 
       // Cheap pre-check: reject a terminal assignment BEFORE reading/putting bytes (the writer
@@ -932,7 +922,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
       // put-then-persist: store bytes first, then insert the row. Orphan-safe — a DB failure after a
       // successful put best-effort-deletes the object before rethrowing (AC3).
       const photoId = randomUUID();
-      const storageObjectKey = `pariwar/${ctx.pariwarId}/claim/${assignment.claimCaseId}/inspection/${ground_inspection_id}/photo/${photoId}`;
+      const storageObjectKey = `pariwar/${ctx.pariwarId}/claim/${assignment.claimCaseId}/inspection/${gid}/photo/${photoId}`;
       await deps.claimDocumentStorage.put(storageObjectKey, new Uint8Array(buffer), { contentType: data.mimetype });
 
       const scopeTx = await openScopeTx(deps, ctx.pariwarId);
@@ -941,7 +931,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
       try {
         photoRow = await claim.addGroundInspectionPhoto(scopeTx.client, {
           pariwarId: ids.pariwarId(ctx.pariwarId),
-          groundInspectionId: ids.groundInspectionId(ground_inspection_id),
+          groundInspectionId: gid,
           actingActorId: ctx.actorId,
           override,
           storageObjectKey,
@@ -974,7 +964,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
         actorId: ctx.actorId,
         pariwarId: ctx.pariwarId,
         context: {
-          ground_inspection_id,
+          ground_inspection_id: gid,
           district: assignment.district,
           // Story 6.17 (review fix) — the dimension the conduct gate actually checked for this row.
           block: assignment.block,
@@ -997,7 +987,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
       const { ground_inspection_id } = request.params as { ground_inspection_id: string };
       const body = (request.body ?? {}) as CompleteBody;
       const assignment = loadAssignment(request, ctx, ground_inspection_id);
-      requirePathClaim(request, assignment);
+      const gid = assignment.groundInspectionId;
       const override = resolveInspectorOverride(request, ctx, assignment);
 
       const notesCiphertext =
@@ -1033,7 +1023,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
       try {
         result = await claim.completeGroundInspection(scopeTx.client, {
           pariwarId: ids.pariwarId(ctx.pariwarId),
-          groundInspectionId: ids.groundInspectionId(ground_inspection_id),
+          groundInspectionId: gid,
           actingActorId: ctx.actorId,
           override,
           ...(body.structuredFindings !== undefined ? { structuredFindings: body.structuredFindings } : {}),
@@ -1054,7 +1044,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
         actorId: ctx.actorId,
         pariwarId: ctx.pariwarId,
         context: {
-          ground_inspection_id,
+          ground_inspection_id: gid,
           district: assignment.district,
           // Story 6.17 (review fix) — the dimension the conduct gate actually checked for this row.
           block: assignment.block,
@@ -1080,7 +1070,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
 
       void reply.status(200);
       return {
-        groundInspectionId: ground_inspection_id,
+        groundInspectionId: gid,
         status: result!.groundInspection.status,
         photoCount: result!.photoCount,
         discrepancy,
@@ -1102,10 +1092,9 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
       const ctx = adminCtx(request);
       const { ground_inspection_id } = request.params as { ground_inspection_id: string };
       const assignment = loadAssignment(request, ctx, ground_inspection_id);
-      requirePathClaim(request, assignment);
+      const gid = assignment.groundInspectionId;
       const override = resolveInspectorOverride(request, ctx, assignment);
       const pid = ids.pariwarId(ctx.pariwarId);
-      const gid = ids.groundInspectionId(ground_inspection_id);
 
       type Read =
         | { readonly kind: 'withheld'; readonly reason: NoteWithheldReason }
@@ -1124,7 +1113,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
         try {
           hidden = await claim.isActorOwnVisitPending(scopeTx.tx, pid, target.claimCaseId, ctx.actorId);
         } catch (err) {
-          request.log.warn({ err: err instanceof Error ? err.name : 'unknown', ground_inspection_id }, 'discrepancy re-read: the hide check failed; withheld');
+          request.log.warn({ err: err instanceof Error ? err.name : 'unknown', ground_inspection_id: gid }, 'discrepancy re-read: the hide check failed; withheld');
           hidden = null;
         }
         if (hidden !== false) {
@@ -1147,11 +1136,11 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
       }
       const { showing, target, notes } = read!;
       const familyDeathDate = showing.questionKeys.includes('death_date')
-        ? await displayFamilyDeathDate(request, ctx, target.deathDateCiphertext, ground_inspection_id)
+        ? await displayFamilyDeathDate(request, ctx, target.deathDateCiphertext, gid)
         : null;
       const noteDtos: InspectionDiscrepancyNoteDto[] = [];
       for (const n of notes) noteDtos.push(await noteDtoOf(request, ctx, n));
-      const familyAnswers = await displayFamilyAnswers(request, ctx, ground_inspection_id, showing.questionKeys, {
+      const familyAnswers = await displayFamilyAnswers(request, ctx, gid, showing.questionKeys, {
         claimCaseId: assignment.claimCaseId,
         path: 're_read',
         override,
@@ -1177,8 +1166,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
       const { ground_inspection_id } = request.params as { ground_inspection_id: string };
       const body = request.body as DiscrepancyNoteBody;
       const assignment = loadAssignment(request, ctx, ground_inspection_id);
-      // ⭐ Patch review (S2) — since 0189 a note may carry the family's re-told cause / illness (Tier-1): bound to the path's claim.
-      requirePathClaim(request, assignment);
+      const gid = assignment.groundInspectionId;
       const override = resolveInspectorOverride(request, ctx, assignment);
       const authorDisplay = await getDisplayName(deps.pool, ctx.actorId);
       if (authorDisplay === null) throw new AdminDisplayNameMissingError(ctx.actorId);
@@ -1190,7 +1178,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
       try {
         written = await claim.recordInspectionDiscrepancyNote(scopeTx.client, {
           pariwarId: ids.pariwarId(ctx.pariwarId),
-          groundInspectionId: ids.groundInspectionId(ground_inspection_id),
+          groundInspectionId: gid,
           actingActorId: ctx.actorId,
           ...(override ? { override } : {}),
           questionKey: body.questionKey,
@@ -1209,7 +1197,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
         pariwarId: ctx.pariwarId,
         context: {
           claim_case_id: assignment.claimCaseId,
-          ground_inspection_id,
+          ground_inspection_id: gid,
           // Codes only — ⛔ never the note.
           question_key: body.questionKey,
           ...(override ? { override_actor_id: override.byActorId } : {}),
@@ -1251,13 +1239,12 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
       const ctx = adminCtx(request);
       const { ground_inspection_id } = request.params as { ground_inspection_id: string };
       const assignment = loadAssignment(request, ctx, ground_inspection_id);
-      requirePathClaim(request, assignment);
+      const gid = assignment.groundInspectionId;
       const override = resolveInspectorOverride(request, ctx, assignment);
       if (assignment.inspectionStage === 'certificate_check') {
         throw new NotFoundError('There is no questionnaire for this visit', GROUND_INSPECTION_QUESTIONNAIRE_UNAVAILABLE_CODE);
       }
       const pid = ids.pariwarId(ctx.pariwarId);
-      const gid = ids.groundInspectionId(ground_inspection_id);
       const open = assignment.status === 'scheduled';
 
       const scopeTx = await openScopeTx(deps, ctx.pariwarId);
@@ -1288,7 +1275,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
         pariwarId: ctx.pariwarId,
         resourceLocator: `claim:${assignment.claimCaseId.toLowerCase()}`,
         context: {
-          ground_inspection_id,
+          ground_inspection_id: gid,
           claim_case_id: assignment.claimCaseId,
           questionnaire_version_id: read!.def.versionId,
           // Counts only — ⛔ a code, ⛔ a value.
@@ -1298,10 +1285,10 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
         },
       });
       const body: GroundInspectionQuestionnaireResponse = {
-        groundInspectionId: ground_inspection_id,
+        groundInspectionId: gid,
         questionnaire: toWireQuestionnaire(read!.def, read!.memberName, {
           log: request.log,
-          ids: { pariwarId: ctx.pariwarId, groundInspectionId: ground_inspection_id },
+          ids: { pariwarId: ctx.pariwarId, groundInspectionId: gid },
         }),
         open,
         answers,
@@ -1324,15 +1311,14 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
       const { ground_inspection_id, questionKey } = request.params as { ground_inspection_id: string; questionKey: string };
       const body = request.body as QuestionnaireAnswerBody;
       const assignment = loadAssignment(request, ctx, ground_inspection_id);
-      requirePathClaim(request, assignment);
+      const gid = assignment.groundInspectionId;
       const override = resolveInspectorOverride(request, ctx, assignment);
       const pid = ids.pariwarId(ctx.pariwarId);
-      const gid = ids.groundInspectionId(ground_inspection_id);
       const todayIst = cycleCalendar.istDateOf(new Date());
       // ⭐ Second review S13 — IQ10's order: a visit that is ⛔ open is refused (409) BEFORE the 422 pre-check and BEFORE any key
       // work (an index is an audited HMAC per code). The stashed row is the preHandler's read — the writer re-checks under the lock.
-      if (assignment.inspectionStage === 'certificate_check') translateGroundInspectionError(new claim.GroundInspectionQuestionnaireCertificateCheckError(ground_inspection_id));
-      if (assignment.status !== 'scheduled') translateGroundInspectionError(new claim.GroundInspectionNotActiveError(ground_inspection_id, assignment.status));
+      if (assignment.inspectionStage === 'certificate_check') translateGroundInspectionError(new claim.GroundInspectionQuestionnaireCertificateCheckError(gid));
+      if (assignment.status !== 'scheduled') translateGroundInspectionError(new claim.GroundInspectionNotActiveError(gid, assignment.status));
 
       // (1) the pre-lock read
       const pre = await openScopeTx(deps, ctx.pariwarId);
@@ -1373,7 +1359,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
         try {
           codes = codesOfDecrypted(await decryptGroundInspectionField(row.valueCiphertext, ctx.pariwarId, deps.encryption));
         } catch (err) {
-          request.log.warn({ err: err instanceof Error ? err.name : 'unknown', ground_inspection_id }, 'questionnaire save: a live answer could not be decrypted');
+          request.log.warn({ err: err instanceof Error ? err.name : 'unknown', ground_inspection_id: gid }, 'questionnaire save: a live answer could not be decrypted');
         }
         if (codes === null) unreadableLive.set(row.answerId, row.valueCiphertext);
         else decryptedLive.set(row.answerId, { ciphertext: row.valueCiphertext, codes });
@@ -1439,7 +1425,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
           pariwarId: ctx.pariwarId,
           resourceLocator: `claim:${assignment.claimCaseId.toLowerCase()}`,
           context: {
-            ground_inspection_id,
+            ground_inspection_id: gid,
             claim_case_id: assignment.claimCaseId,
             question_key: questionKey,
             questionnaire_version_id: result!.questionnaireVersionId,
@@ -1464,6 +1450,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
       const ctx = adminCtx(request);
       const { ground_inspection_id } = request.params as { ground_inspection_id: string };
       const assignment = loadAssignment(request, ctx, ground_inspection_id);
+      const gid = assignment.groundInspectionId;
       const override = resolveInspectorOverride(request, ctx, assignment);
       const tx = request.scopeTx!.tx;
       const pid = ids.pariwarId(ctx.pariwarId);
@@ -1502,7 +1489,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
         pariwarId: ctx.pariwarId,
         context: {
           claim_case_id: assignment.claimCaseId,
-          ground_inspection_id,
+          ground_inspection_id: gid,
           certificate_token: upload.uploadId,
           ...(override ? { override_actor_id: override.byActorId } : {}),
         },
@@ -1522,6 +1509,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
       const { ground_inspection_id } = request.params as { ground_inspection_id: string };
       const body = request.body as RefusalBody;
       const assignment = loadAssignment(request, ctx, ground_inspection_id);
+      const gid = assignment.groundInspectionId;
       const override = resolveInspectorOverride(request, ctx, assignment);
 
       // The mandatory reason note is PII — encrypt before insert (non-empty enforced in the writer).
@@ -1533,7 +1521,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
       try {
         result = await claim.recordGroundInspectionRefusal(scopeTx.client, {
           pariwarId: ids.pariwarId(ctx.pariwarId),
-          groundInspectionId: ids.groundInspectionId(ground_inspection_id),
+          groundInspectionId: gid,
           actingActorId: ctx.actorId,
           override,
           disposition: body.disposition,
@@ -1551,7 +1539,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
         actorId: ctx.actorId,
         pariwarId: ctx.pariwarId,
         context: {
-          ground_inspection_id,
+          ground_inspection_id: gid,
           district: assignment.district,
           // Story 6.17 (review fix) — the dimension the conduct gate actually checked for this row.
           block: assignment.block,
@@ -1561,7 +1549,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
         },
       });
       void reply.status(200);
-      return { groundInspectionId: ground_inspection_id, status: result!.status };
+      return { groundInspectionId: gid, status: result!.status };
     },
 
     /**

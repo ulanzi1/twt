@@ -765,6 +765,42 @@ describe.skipIf(!hasDatabase)('Story 6.27d — the inspector\'s discrepancy thro
       }
     });
   }
+
+  // ⭐ Story 6.27f AC4 (6.27e-D1, `-533` item 3) — #7 the re-read and #8 the note with BOTH path ids upper-cased answer what
+  // the lower-case request answers on a TWIN claim (a second `world()` — ⛔ two visits for one inspector on one claim, whose
+  // own-visit hide is per claim: Trap 6); the note's audit line carries the lower-case ids.
+  it('6.27f AC4 #7 / #8 — the re-read and the note with upper-case ids: the twin\'s answer; the note\'s audit line is lower case', async () => {
+    const make = async () => {
+      const w = await world();
+      await say(w, 'has_died', { codes: ['not_died'] });
+      const gid = await assign(w);
+      expect((await complete(w.inspector.client, w, gid)).statusCode).toBe(200);
+      return { w, gid };
+    };
+    const lo = await make();
+    const hi = await make();
+    const upper = (w: World, gid: string, tail: string) =>
+      `/api/v1/p/${w.p}/admin/claims/${w.cid.toUpperCase()}/ground-inspection/${gid.toUpperCase()}${tail}`;
+
+    const rLo = await reread(lo.w.inspector.client, lo.w, lo.gid);
+    const rHi = await hi.w.inspector.client.inject({ method: 'GET', url: upper(hi.w, hi.gid, '/discrepancy') });
+    expect(rHi.statusCode, rHi.body).toBe(200);
+    expect([rHi.statusCode, rHi.json<{ discrepancy: Json }>().discrepancy]).toEqual([rLo.statusCode, rLo.json<{ discrepancy: Json }>().discrepancy]);
+
+    const text = 'They said he died at home on the 15th.';
+    const nLo = await note(lo.w.inspector.client, lo.w, lo.gid, 'has_died', text);
+    const nHi = await hi.w.inspector.client.inject({
+      method: 'POST',
+      url: upper(hi.w, hi.gid, '/discrepancy-notes'),
+      payload: { questionKey: 'has_died', note: text },
+    });
+    expect(nHi.statusCode, nHi.body).toBe(201);
+    expect(nHi.statusCode).toBe(nLo.statusCode);
+    const audit = (td.auditSink as CapturingAuditSink)
+      .ofType('admin_ground_inspection.discrepancy_note_recorded')
+      .filter((e) => e.context?.['ground_inspection_id'] === hi.gid);
+    expect(audit.map((l) => l.context)).toEqual([{ claim_case_id: hi.w.cid, ground_inspection_id: hi.gid, question_key: 'has_died' }]);
+  });
 });
 
 /**

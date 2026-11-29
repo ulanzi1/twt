@@ -1537,4 +1537,239 @@ describe.skipIf(!hasDatabase)('Ground-inspection admin surface — E2E (:5433)',
       for (const leaked of ['2026-06-01', '14:30', 'ZZ-INSPECTION-NOTE', 'Ramesh']) expect(dump, leaked).not.toContain(leaked);
     }
   });
+
+  // ── Story 6.27f — the visit loader binds the claim in the URL (6.27e-D3, `-533` item 2) and every path id is read in its
+  // canonical lower-case form (6.27e-D1, `-533` item 3) ───────────────────────────────────────────────────────────────────
+
+  type Res = Awaited<ReturnType<Client['inject']>>;
+  type InspectorWorld = Awaited<ReturnType<typeof inspectorWorld>>;
+  const up = (s: string): string => s.toUpperCase();
+  const linesFor = (type: string, gid: string) => td.auditSink.ofType(type).filter((e) => e.context?.['ground_inspection_id'] === gid);
+  /** Every visit row of a Pariwar, whole — "⛔ superseded row, ⛔ new row, the note / findings / status unchanged". */
+  const visitRows = async (pariwarId: string) =>
+    (
+      await td.pool.query<{ g: unknown }>(
+        'SELECT to_jsonb(g) AS g FROM claim_ground_inspections g WHERE pariwar_id = $1 ORDER BY ground_inspection_id',
+        [pariwarId],
+      )
+    ).rows.map((r) => r.g);
+  const photoKeysOf = async (gid: string) =>
+    (
+      await td.pool.query<{ k: string }>(
+        'SELECT storage_object_key AS k FROM claim_ground_inspection_photos WHERE ground_inspection_id = $1 ORDER BY storage_object_key',
+        [gid],
+      )
+    ).rows.map((r) => r.k);
+  const refusalBody = {
+    disposition: 'evidence_unavailable',
+    refusalReason: 'original_certificate_not_produced',
+    reasonNote: 'The family could not produce the original certificate at the visit',
+  };
+  const visitUrl = (w: InspectorWorld, claimCaseId: string, gid: string, tail = '') => `${base(w.pariwarId, claimCaseId)}/${gid}${tail}`;
+  const reschedule = (w: InspectorWorld, claimCaseId: string, gid: string) =>
+    w.client.inject({
+      method: 'POST',
+      url: visitUrl(w, claimCaseId, gid, '/reschedule'),
+      payload: scheduleBody({ inspectorActorId: w.userId }),
+      headers: { 'idempotency-key': randomUUID() },
+    });
+
+  it('6.27f AC1 — claim B\'s URL naming claim A\'s visit ⇒ the SAME 404 on reschedule, findings, photo, certificate and refusal, ⛔ a trace; a claim that exists nowhere ⇒ the same 404; claim A\'s own URL succeeds', async () => {
+    const w = await inspectorWorld(); // claim A: the inspector's own scheduled visit + a current certificate
+    const claimB = await seedClaim(w.pariwarId, { toVerification: true });
+    // claim B also has a visit, so its URL is a live claim with ground inspections (⛔ an empty one).
+    expect((await schedule(w.client, w.pariwarId, claimB, { inspectorActorId: w.userId })).statusCode).toBe(201);
+    const routes = (c: string): Record<string, () => Promise<Res>> => ({
+      reschedule: () => reschedule(w, c, w.gid),
+      findings: () => w.client.inject({ method: 'PATCH', url: visitUrl(w, c, w.gid), payload: { notes: 'Through the wrong claim.' } }),
+      photo: () => uploadPhoto(w.client, w.pariwarId, c, w.gid),
+      certificate: () => w.client.inject({ method: 'GET', url: visitUrl(w, c, w.gid, '/certificate') }),
+      refusal: () => w.client.inject({ method: 'POST', url: visitUrl(w, c, w.gid, '/refusal'), payload: refusalBody }),
+    });
+    const traces = () => ({
+      rescheduled: td.auditSink
+        .ofType('admin_ground_inspection.rescheduled')
+        .filter((e) => e.context?.['supersedes_ground_inspection_id'] === w.gid).length,
+      findings: linesFor('admin_ground_inspection.findings_recorded', w.gid).length,
+      photo: linesFor('admin_ground_inspection.photo_uploaded', w.gid).length,
+      certificate: linesFor('admin_ground_inspection.certificate_viewed', w.gid).length,
+      refused: linesFor('admin_ground_inspection.refused', w.gid).length,
+    });
+
+    const before = await visitRows(w.pariwarId);
+    const storeBefore = td.claimDocumentStorage.store.size;
+    const signed = vi.spyOn(td.claimDocumentStorage, 'signedReadUrl');
+    try {
+      for (const c of [claimB, randomUUID()]) {
+        for (const [name, go] of Object.entries(routes(c))) {
+          const r = await go();
+          expect([r.statusCode, errCode(r).code], `${name} under ${c === claimB ? 'claim B' : 'a claim that exists nowhere'}`).toEqual([
+            404,
+            'ground_inspection.not_found',
+          ]);
+        }
+      }
+      // (a) ⛔ superseded row, ⛔ new row · (b) the note and findings unchanged · (e) still `scheduled`
+      expect(await visitRows(w.pariwarId)).toEqual(before);
+      // (c) ⛔ bytes, ⛔ photo row
+      expect(td.claimDocumentStorage.store.size).toBe(storeBefore);
+      expect(await photoKeysOf(w.gid)).toEqual([]);
+      // (d) ⛔ signed URL minted
+      expect(signed).not.toHaveBeenCalled();
+      expect(traces()).toEqual({ rescheduled: 0, findings: 0, photo: 0, certificate: 0, refused: 0 });
+    } finally {
+      signed.mockRestore();
+    }
+
+    // (g) the positive control: claim A's own URL (the refusal last — it ends the visit).
+    const own = routes(w.claimCaseId);
+    expect((await own.certificate!()).statusCode).toBe(200);
+    expect((await own.photo!()).statusCode).toBe(201);
+    expect((await own.findings!()).statusCode).toBe(200);
+    const refused = await own.refusal!();
+    expect(refused.statusCode, refused.body).toBe(200);
+    expect(traces()).toEqual({ rescheduled: 0, findings: 1, photo: 1, certificate: 1, refused: 1 });
+    // The reschedule's control on a fresh visit (a refused visit cannot be rescheduled).
+    const w2 = await inspectorWorld();
+    const ok = await reschedule(w2, w2.claimCaseId, w2.gid);
+    expect(ok.statusCode, ok.body).toBe(201);
+  });
+
+  it('6.27f AC2 — the mismatch answers BEFORE the conduct gate: a conduct-key holder of ANOTHER district gets 404 and ⛔ `authz.denied` line under claim B\'s URL, 403 and ONE line under claim A\'s (#5 complete, #4 photos)', async () => {
+    const w = await inspectorWorld();
+    const claimB = await seedClaim(w.pariwarId, { toVerification: true });
+    const outsider = await authenticate();
+    await grant(outsider.userId, w.pariwarId, 'district_admin', 'district', OTHER_DISTRICT);
+    const denials = () => td.auditSink.ofType('authz.denied').length;
+    const calls: Array<[string, (c: string) => Promise<Res>]> = [
+      ['complete (bound before)', (c) => outsider.client.inject({ method: 'POST', url: visitUrl(w, c, w.gid, '/complete'), payload: completeBody(w.uploadId!) })],
+      ['photos (newly bound)', (c) => uploadPhoto(outsider.client, w.pariwarId, c, w.gid)],
+    ];
+    for (const [name, go] of calls) {
+      const d0 = denials();
+      const wrong = await go(claimB);
+      expect([wrong.statusCode, errCode(wrong).code], `${name} under claim B`).toEqual([404, 'ground_inspection.not_found']);
+      expect(denials(), `${name}: ⛔ authz.denied line`).toBe(d0);
+      const own = await go(w.claimCaseId);
+      expect(own.statusCode, `${name} under claim A`).toBe(403);
+      expect(denials(), `${name}: ONE authz.denied line`).toBe(d0 + 1);
+    }
+  });
+
+  /**
+   * AC4 (a) — the request with BOTH path ids in `form` answers exactly what the lower-case request answers on a TWIN (a
+   * second world, ⛔ a second visit on one claim — Trap 6), and it RAN (a 2xx — 6.27e R9: ⛔ only "not 500").
+   */
+  async function twins(
+    go: (w: InspectorWorld, claimCaseId: string, gid: string) => Promise<Res>,
+    opts: { prep?: (w: InspectorWorld) => Promise<void>; form?: (s: string) => string } = {},
+  ): Promise<{ w: InspectorWorld; res: Res }> {
+    const form = opts.form ?? up;
+    const lower = await inspectorWorld();
+    const cased = await inspectorWorld();
+    if (opts.prep) {
+      await opts.prep(lower);
+      await opts.prep(cased);
+    }
+    const lo = await go(lower, lower.claimCaseId, lower.gid);
+    const hi = await go(cased, form(cased.claimCaseId), form(cased.gid));
+    const codeOf = (r: Res) => (r.statusCode >= 400 ? errCode(r).code : null);
+    expect([hi.statusCode, codeOf(hi)], hi.body).toEqual([lo.statusCode, codeOf(lo)]);
+    expect(hi.statusCode, hi.body).toBeLessThan(300);
+    return { w: cased, res: hi };
+  }
+  const bodyId = (r: Res) => r.json<{ groundInspectionId: string }>().groundInspectionId;
+
+  it('6.27f AC4 #1 — reschedule with upper-case ids: the twin\'s answer; the audit supersedes the lower-case id', async () => {
+    const { w, res } = await twins((x, c, g) => reschedule(x, c, g));
+    const replacement = bodyId(res);
+    expect(replacement).toBe(replacement.toLowerCase());
+    const lines = linesFor('admin_ground_inspection.rescheduled', replacement);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.context).toMatchObject({ supersedes_ground_inspection_id: w.gid, ground_inspection_id: replacement });
+  });
+
+  it('6.27f AC4 #2 / (d) — findings with upper-case ids, and with a MIXED-case visit id: the twin\'s answer; the body and audit carry the lower-case id', async () => {
+    const findings = (x: InspectorWorld, c: string, g: string) =>
+      x.client.inject({ method: 'PATCH', url: visitUrl(x, c, g), payload: { notes: 'My findings.' } });
+    const { w, res } = await twins(findings);
+    expect(bodyId(res)).toBe(w.gid);
+    expect(linesFor('admin_ground_inspection.findings_recorded', w.gid)).toHaveLength(1);
+    // (d) only SOME letters upper case (the claim id left as it is).
+    const mixed = (s: string) => [...s].map((ch, i) => (i % 2 === 0 ? ch.toUpperCase() : ch)).join('');
+    const m = await twins((x, _c, g) => findings(x, x.claimCaseId, g), { form: mixed });
+    expect(mixed(m.w.gid)).not.toBe(m.w.gid);
+    expect(mixed(m.w.gid)).not.toBe(up(m.w.gid));
+    expect(bodyId(m.res)).toBe(m.w.gid);
+  });
+
+  it('6.27f AC4 #3 — the briefing update with upper-case ids: the twin\'s answer; the body and audit carry the lower-case id', async () => {
+    const { w, res } = await twins((x, c, g) =>
+      x.client.inject({ method: 'PUT', url: visitUrl(x, c, g, '/briefing'), payload: { notes: 'Updated brief.' } }),
+    );
+    expect(bodyId(res)).toBe(w.gid);
+    expect(linesFor('admin_ground_inspection.briefing_updated', w.gid)).toHaveLength(1);
+  });
+
+  it('6.27f AC4 #4 — a photo with upper-case ids: the twin\'s answer; the audit and BOTH segments of the stored key are lower case', async () => {
+    const { w } = await twins((x, c, g) => uploadPhoto(x.client, x.pariwarId, c, g));
+    expect(linesFor('admin_ground_inspection.photo_uploaded', w.gid)).toHaveLength(1);
+    const keys = await photoKeysOf(w.gid);
+    expect(keys).toHaveLength(1);
+    expect(keys[0]!.startsWith(`pariwar/${w.pariwarId}/claim/${w.claimCaseId}/inspection/${w.gid}/photo/`), keys[0]).toBe(true);
+  });
+
+  it('6.27f AC4 #5 — the completion with upper-case ids: the twin\'s answer; the body and audit carry the lower-case id', async () => {
+    const { w, res } = await twins(
+      (x, c, g) => x.client.inject({ method: 'POST', url: visitUrl(x, c, g, '/complete'), payload: completeBody(x.uploadId!) }),
+      {
+        prep: async (x) => {
+          expect((await x.client.inject({ method: 'GET', url: visitUrl(x, x.claimCaseId, x.gid, '/certificate') })).statusCode).toBe(200);
+          expect((await uploadPhoto(x.client, x.pariwarId, x.claimCaseId, x.gid, 'original_certificate', false, x.uploadId!)).statusCode).toBe(201);
+        },
+      },
+    );
+    expect(bodyId(res)).toBe(w.gid);
+    expect(linesFor('admin_ground_inspection.completed', w.gid)).toHaveLength(1);
+  });
+
+  it('6.27f AC4 #6 — the certificate read with upper-case ids: the twin\'s answer; the audit carries the lower-case ids', async () => {
+    const { w } = await twins((x, c, g) => x.client.inject({ method: 'GET', url: visitUrl(x, c, g, '/certificate') }));
+    expect(linesFor('admin_ground_inspection.certificate_viewed', w.gid).map((l) => l.context)).toEqual([
+      { claim_case_id: w.claimCaseId, ground_inspection_id: w.gid, certificate_token: w.uploadId },
+    ]);
+  });
+
+  it('6.27f AC4 #11 — the refusal with upper-case ids: the twin\'s answer; the body and audit carry the lower-case id', async () => {
+    const { w, res } = await twins((x, c, g) => x.client.inject({ method: 'POST', url: visitUrl(x, c, g, '/refusal'), payload: refusalBody }));
+    expect(bodyId(res)).toBe(w.gid);
+    expect(linesFor('admin_ground_inspection.refused', w.gid)).toHaveLength(1);
+  });
+
+  it('6.27f AC4 (c) — schedule with an upper-case claim id ⇒ 201, and its audit line carries the lower-case claim id', async () => {
+    const pariwarId = randomUUID();
+    const { client, userId } = await authenticate();
+    await grant(userId, pariwarId, 'district_admin', 'district', DISTRICT);
+    const claimCaseId = await seedClaim(pariwarId, { toVerification: true });
+    const r = await schedule(client, pariwarId, up(claimCaseId), { inspectorActorId: userId });
+    expect(r.statusCode, r.body).toBe(201);
+    const lines = linesFor('admin_ground_inspection.scheduled', bodyId(r));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.context?.['claim_case_id']).toBe(claimCaseId);
+  });
+
+  it('6.27f AC4 (e) — the claim-wide read with an upper-case claim id answers the same rows and the same withheld reasons as lower case', async () => {
+    const w = await inspectorWorld(); // the reader's own visit is pending ⇒ the reader is hidden on this claim
+    expect(
+      (await schedule(w.client, w.pariwarId, w.claimCaseId, { inspectorActorId: randomUUID(), notes: 'Another visitor\'s briefing.' })).statusCode,
+    ).toBe(201);
+    const read = (c: string) => w.client.inject({ method: 'GET', url: `${base(w.pariwarId, c)}?district=${DISTRICT}` });
+    const lo = await read(w.claimCaseId);
+    const hi = await read(up(w.claimCaseId));
+    expect([lo.statusCode, hi.statusCode]).toEqual([200, 200]);
+    expect(hi.json()).toEqual(lo.json());
+    // ⛔ vacuous: the other visitor's briefing IS withheld from this hidden reader.
+    const withheld = lo.json<{ assignments: Array<{ notesWithheld: string | null }> }>().assignments.map((a) => a.notesWithheld);
+    expect(withheld).toContain('own_visit');
+  });
 });

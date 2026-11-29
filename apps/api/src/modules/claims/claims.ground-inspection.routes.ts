@@ -1,7 +1,8 @@
 // Ground-inspection admin routes — Story 6.7 (Task 5; AC1–AC6).
 //
-// Twelve scope-gated admin routes under /api/v1/p/:pariwarId/admin/claims (Story 6.32 corrected the count — it said
-// "Seven" while there were ten; +2 for the inspector's questionnaire). Per-endpoint hook chains
+// Thirteen scope-gated admin routes under /api/v1/p/:pariwarId/admin/claims (Story 6.32 corrected the count — it said
+// "Seven" while there were ten; +2 for the inspector's questionnaire; Story 6.27f — it said "Twelve" once 6.27e's
+// briefing update made thirteen). Per-endpoint hook chains
 // DIFFER (AC6 — NOT one uniform chain): all share [requireAdminSession, scopeResolutionHook,
 // requirePermissionHook('claim.conduct_ground_inspection', { resolveDimension, resolveValue })],
 // but the LOCATOR SOURCE differs — `schedule` reads it from the request BODY, `read` from the
@@ -9,6 +10,14 @@
 // `resolveGroundInspectionAssignment` so the sync resolvers can read it).
 // The inspector-identity guard (D6) for complete/refusal/findings/photos is enforced IN the handler
 // (it needs the assignment row + the override permission check), not as a separate chain link.
+//
+// ── ⭐ STORY 6.27f — THE LOADER BINDS THE VISIT TO THE CLAIM IN THE URL (6.27e-D3; `-533` items 2–3) ──
+// Every id-addressed verb runs `resolveGroundInspectionAssignment`, so the binding lives THERE, once, for all eleven:
+// a visit whose own claim is not the URL's claim is the SAME 404 `ground_inspection.not_found` as a missing visit,
+// answered BEFORE the conduct gate (a mismatch is indistinguishable from a miss) and before the row is stashed. The
+// URL claim is compared through `ids.claimId` (it lower-cases), never raw — the operator types the claim id. The
+// loader is tagged `GROUND_INSPECTION_VISIT_LOADER`; `ground-inspection-route-table.spec.ts` proves every route under
+// `…/ground-inspection/` carries it. ⛔ Re-add a per-handler binding: the route-by-route pattern is what left five open.
 //
 // ── ⭐ STORY 6.17 — THE GATE DIMENSION IS A PROPERTY OF THE ROW, NOT OF THE ROUTE ───────────────
 // Decision `2026-08-13-104`, D2. A locator carrying a `block` is checked at `dimension: 'block'`;
@@ -178,23 +187,40 @@ const ReadQuery = z
   });
 
 /**
+ * Marks the visit-loader preHandler. `ground-inspection-route-table.spec.ts` (Story 6.27f AC3) introspects the route
+ * table for it, so a route under `…/ground-inspection/` that forgets the loader — and with it the claim binding — fails
+ * CI. The `ADMIN_SESSION_GUARD` shape.
+ */
+export const GROUND_INSPECTION_VISIT_LOADER = Symbol('twt.groundInspectionVisitLoader');
+
+/**
  * PreHandler: load the id-addressed assignment (tenant-scoped) + stash it on `request.groundInspection`
  * so `requirePermissionHook`'s (synchronous) resolveValue can read the assignment's OWN district (D6)
  * and the handler can reuse the row. Runs AFTER scope-resolution (needs request.scopeTx). A miss → 404.
+ *
+ * ⭐ Story 6.27f (6.27e-D3, `-533` item 2) — it BINDS the visit to the claim in the URL: a visit whose own claim is
+ * another is the SAME 404 as a miss (6.32 R4 / S2 and 6.27e R1 bound six routes one by one; this binds all eleven).
+ * The URL claim goes through `ids.claimId` — it lower-cases, so an upper-case claim id is the same claim (6.27e-D1).
+ * ⛔ Stash before the check: a later hook reading `request.groundInspection` would see the other claim's visit.
  */
 function resolveGroundInspectionAssignment(): preHandlerHookHandler {
-  return async function preHandler(request: FastifyRequest): Promise<void> {
+  const loader: preHandlerHookHandler = async function preHandler(request: FastifyRequest): Promise<void> {
     const scopeTx = request.scopeTx;
     if (!scopeTx) throw new UnauthorizedError('Authentication required', 'auth.session_required');
-    const { ground_inspection_id } = request.params as { ground_inspection_id: string };
+    const { claimCaseId, ground_inspection_id } = request.params as { claimCaseId: string; ground_inspection_id: string };
     const found = await claim.getGroundInspectionById(
       scopeTx.tx,
       ids.pariwarId(scopeTx.pariwarId),
       ids.groundInspectionId(ground_inspection_id),
     );
-    if (!found) throw new NotFoundError('Ground inspection not found', 'ground_inspection.not_found');
+    if (!found || found.inspection.claimCaseId !== ids.claimId(claimCaseId)) {
+      throw new NotFoundError('Ground inspection not found', 'ground_inspection.not_found');
+    }
     request.groundInspection = found.inspection;
   };
+  // Tag the returned handler so the route-table test can recognise it.
+  Object.defineProperty(loader, GROUND_INSPECTION_VISIT_LOADER, { value: true, enumerable: false });
+  return loader;
 }
 
 export function registerGroundInspectionRoutes(app: FastifyInstance, deps: AppDeps): void {

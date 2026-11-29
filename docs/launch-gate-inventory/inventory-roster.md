@@ -1383,7 +1383,7 @@ observes these.
   Pariwar's `niy.lock-in.policy` is provisioned at **15 days** (`-525` P5 A; the dev seed stays at 30); **(e)** ✅ MET by `-525` P1 A,
   P2 A, P3 A — each the built reading; **(f)** ✅ MET by `-525` P6 A — the capability-bar admission attested.
 - **target_date:** before the first member joins in production (relative-to-fact).
-- **current_status:** `open` <2026-11-28 — (b), (e), (f) MET; row `3-17` built on its story branch, ⛔ on `main`; (a), (c), (d) open>
+- **current_status:** `open` <2026-11-28 — (b), (e), (f) MET; row `3-17` built on its story branch, ⛔ on `main`; (a), (c), (d) open> <2026-11-28 (later) — leg (c) MET: the device pass RAN on the Android emulator (the dated line "leg (c) MET" below; recorded here by the code review of Story 3.17, BigDev's apply-all); (a), (d) open> <2026-11-28 (later, code review of Story 3.17, BigDev's apply-all) — leg (e)'s P3 A part is RULED (`-525` P3 A) and the reading holds by reading the code, but is not yet proven by a leg (the dated line below); (a), (d) open> <2026-11-28 (later, fix-diff review of Story 3.17) — leg (c) MET holds for the PRE-PATCH build only; a device re-pass on the patched build is OWED (the dated line under leg (c)); (a), (d) open> <2026-11-29 — leg (c) RE-PASSED on the patched build (the dated line under leg (c)); the pre-patch caveat above is discharged, bar the seven things not observed there (listed in the dated line); (a), (d) open> <2026-11-29 (later) — qualification: the re-pass ran on the build BEFORE R45 / R50 and the layout wrapper; those are NOT yet seen on a device (the dated line under leg (c) lists what is not observed and what is OWED); (a), (d) open>
 - **closure_evidence_link:** (b), (e), (f) — Decision `2026-11-28-525`. (c) — Story 3.17's Debug Log. (a), (d) — none yet.
 - **missed_target_escalation_log:** (empty)
 - **cross_story_discharge_path:** (a) BigDev records counsel's status; (c) the device pass after the build; (d) BigDev at provisioning.
@@ -1399,9 +1399,60 @@ observes these.
     paths (optional, and the fee required: Submit's 409 line, the button hidden), both home cards, the out-of-wizard payment screen,
     TalkBack on each new button (label + hint), Hindi layout. One finding fixed on the branch (`0dbbbeff`). Recorded per screen in Story
     3.17's Debug Log. (a), (d) still open.
+  - **2026-11-28 (later) — leg (c)'s device pass PREDATES the code-review patches** (code review of Story 3.17, fix-diff review, BigDev's
+    apply-all; the line above is left as written): the pass ran on the build at HEAD `3ff898a1`. The patches then changed the payment
+    step on screen — Skip / Pay / Confirm exclude each other and Skip is off while a UTR is typed (R1), the new skip-path error words (R2),
+    the bounded wait before going home (R6), one ScrollView for all three views (R7), no intro until the status is read (R10), the visible
+    hint hidden from TalkBack (R14), the reworded "Go back" hint (R40) — and signing in or out now clears the fee-status and lock-in
+    reads (R3). None of that has been seen on a device. So "(c) MET" holds for the PRE-PATCH build only; a re-pass on the patched build
+    is OWED before (c) is relied on for go-live — the payment step's three views (loading and load-failed were never seen), Skip's
+    disabled states, TalkBack reading the hint once, Hindi at a large font, a slow link at the join, a second member on the same phone.
+  - **2026-11-29 — leg (c) RE-PASSED on the patched build** (code review of Story 3.17; the two lines above are left as written): the
+    device pass was RE-RUN on the Android emulator (`Pixel_9`) against a fresh build of the patched working tree (the served bundle proven to
+    hold the patched code) — eleven items, none failed — items 5, 6 and 7 passed outright and the other eight each carry a limit stated in
+    their own line — recorded per item in Story 3.17's Debug Log. ⚠ THE BUILD UNDER TEST predates R45 / R50 (Skip coming back after a failed Confirm) and the full-screen layout wrapper: items 1–11
+    exercised neither. What was seen: the payment step's THREE views (loading and load-failed seen for the first time, in English, Hindi and
+    Hindi at font scale 1.5 — no control clipped (the "Go back" label is cut with an ellipsis at Hindi 1.5); "Continue without paying" present in each, and PRESSED from load-failed and ready — not from
+    loading), Skip's disabled / busy states, the new skip-path words, the reworded "Go
+    back" hint, TalkBack speaking the Skip label and hint once, the `(fee)` screen, the fee-required refusal, the session clear (the persisted
+    cache held neither fee key after a refresh-rejected clear), and the bounded wait (Home was showing at +3 s with a stale card that
+    corrected itself — W13). One cosmetic regression of the patches (the short views floating as an island) was fixed by the wrapper and
+    SEEN fixed afterwards in three English, font-scale-1.0 screenshots (uniform background edge to edge). A 4–13 s Skip → Home delay seen in
+    four members of the first pass's long session was A/B-tested on a cold-booted emulator against the original `HEAD`: 2.46 s patched vs
+    2.38 s original, no consistent difference — the symptom was NOT reproduced and stays unattributed (W22). **Not observed on a device:**
+    (1) R45 / R50's behaviour (Skip back after a failed Confirm, and still there after a failed Skip) — unit-tested only; (2) the wrapper in
+    Hindi and at a large font scale; (3) opening the step from the signup WIZARD; (4) opening it fresh where the fee is required (no
+    route); (5) R3's `signOut`, sign-in and terminated clear paths (no UI control for the first; only the refresh-rejected path was driven);
+    (6) R1's same-tick guard (adb taps are ≥100 ms apart; a unit leg proves it); (7) the Hindi `skip_policy_unavailable` line (only the generic Hindi skip line was seen). **OWED:** a short device look at (1) and (2) at the next
+    device pass. (a), (d) still open.
   - **2026-11-28 — a further go-live gate:** the joining wait at claim time RULED ([Decision 2026-11-28-527](../../.decision-log.md#decision-2026-11-28-527)
     Q1 A — a death within the wait is ⛔ helped, built before going live) — tracked on **Row 60**. A member who joins free is in that wait
     like a payer, so this row's go-live waits on Row 60 too. Legs here unchanged.
+  - **2026-11-28 — the recipe's staged-state clause CORRECTED** (code review of Story 3.17, BigDev's apply-all; the notes sentence "a staged
+    state needs a cohort clause and serves only that cohort" is left as written — for THIS key it overstates what a staged flip does): the
+    flag seam supplies the Pariwar id ONLY — `apps/api/src/modules/vyawastha-shulk/joining-fee-seam.ts` and
+    `apps/jobs/src/member-renewal-lifecycle.ts` both resolve the switch with the context `{ pariwarId }` and nothing else — so only a
+    `pariwar_id` cohort clause can ever match. A clause on district, block, role, member_state or cohort_tag NEVER matches: the flip is
+    accepted (200), the inventory shows the staged state, and the fee stays optional (the safe direction). A `pariwar_id` clause naming the
+    Pariwar serves EVERY member of that Pariwar — the same reach as `full`, without being at `full` (rule (c) of the capability-bar entry
+    reads "ON only through a Pariwar-scoped version at `full`"; rule (c) is rationale + process, not enforced in code — Story 3.17 DL1,
+    declined there, not reopened here). From the admin flags page a staged flip carries the existing cohort forward unchanged (the page has
+    no cohort editor; this key's default cohort is empty), and an empty cohort on a staged state serves nobody. **The recipe, therefore:** climb the ladder `off → canary → rollout → full` (one legal
+    step at a time), each step with its written reason, straight to `full`; do not rely on a staged state to reach a sub-group of a
+    Pariwar — it cannot. As of this line the flag's own description on the flags page does not say this: its text is pinned by the
+    `FLAG_DEFAULTS` golden hash (`packages/domain/tests/feature-flags/capability-bar.test.ts`), so adding it is a deliberate re-pin, not
+    done by this line. The earlier sentence is superseded by this one, never re-read ([[feedback_supersede_never_reinterpret]]).
+  - **2026-11-28 — leg (e), P3 A: RULED, and built by reading the code — not yet proven by a leg** (code review of Story 3.17, BigDev's
+    apply-all; the criterion's "✅ MET … each the built reading" and the status line's "(e) MET" are left as written): `-525` P3 A is
+    Trustee-ratified. The reading holds by code: the family card's predicate (`isFeePaidAfterDeathRefusalStanding`,
+    `packages/domain/src/claim/membership-check-read.ts`) keys on the claim being `denied`, the denial that made it so, and the live
+    decision's outcome and reason code `fee_paid_after_death`; the deny-reason guard (`assertFeePaidAfterDeathShown`,
+    `packages/domain/src/claim/membership-check-approval.ts`) keys on the gate's own answer `fee_after_death`; neither reads the date
+    source or the joining event. But NO leg yet denies a claim whose live check is `submitted` and asserts the family card or the guard:
+    `apps/api/tests/integration/claims/membership-check-submitted.spec.ts` stops at the gate (`fee_after_death`), and no spec or test under
+    `apps/api/tests` or `packages/domain/tests` that names `fee_paid_after_death` also seeds a `submitted` joining (grep at HEAD
+    `3ff898a1`, 2026-11-28). So (e)'s P3 A part stands as "ruled and built by reading; not yet proven by a leg", and is not "MET by a leg"
+    ([[feedback_closure_language_precision]]). P1 A and P2 A are not touched by this line.
 
 ### Row 60 — `joining-wait-claim-check`
 
@@ -1418,7 +1469,7 @@ observes these.
   **(b)** ⏳ OPEN — the family's words naming the reason (Q3 A), in English and Hindi, drafted, the Hindi reviewed by BigDev, and
   approved by the Panel BEFORE they are used; **(c)** ⏳ OPEN — the staff and member surfaces seen on a real device / browser.
 - **target_date:** before the first member joins in production (relative-to-fact).
-- **current_status:** `open` <2026-11-28 — ruled; ⛔ built; the row ⛔ chosen>
+- **current_status:** `open` <2026-11-28 — ruled; ⛔ built; the row ⛔ chosen> <2026-11-28 (later) — the row IS chosen: `6-39b-joining-wait-at-claim-time` (`backlog`), [Decision 2026-11-28-528](../../.decision-log.md#decision-2026-11-28-528) (author-commit, BigDev; the dated line below); still ruled and not built; (a)–(c) open; recorded here by the code review of Story 3.17, BigDev's apply-all>
 - **closure_evidence_link:** (a)–(c) — none yet. The ruling: the routing note
   `trustee-panel-routing-note-2026-11-28-joining-wait-at-claim-time.md` (RULED block).
 - **missed_target_escalation_log:** (empty)
@@ -1429,4 +1480,12 @@ observes these.
 - **dated lines (appended later — the criteria above are never edited, [[feedback_supersede_never_reinterpret]]):**
   - **2026-11-28 — the row is chosen:** [Decision 2026-11-28-528](../../.decision-log.md#decision-2026-11-28-528) (author-commit, BigDev) —
     row `6-39b-joining-wait-at-claim-time` (`backlog`) builds (a) and carries (b) and (c). ⛔ Leg moves.
+  - **2026-11-28 — criterion (a)'s parenthesis, READ** (code review of Story 3.17, BigDev's apply-all; the criterion above is left as
+    written — its clause "the length the Pariwar's lock-in clause)" is garbled, a word is missing): the intent is the one
+    [Decision 2026-11-28-527](../../.decision-log.md#decision-2026-11-28-527) records in its "What it does NOT cover" (the author's
+    reading there, not ratified) — *"the length is the Pariwar's lock-in clause (15 days, `-525` P5 A), ⛔ a hard-coded 15"* — so the
+    wait's length is the Pariwar's lock-in clause's own length, read from the clause and never a fixed 15. This line restores only that;
+    it adds no rule and moves no leg. What it does NOT settle, because neither `-527` nor this row says: whether that length is the
+    clause as it stood at the member's joining (the `lock_in_days_at_join` snapshot on the joining's `member.lock_in_entered` event) or
+    as it stands at the claim. That is left for row `6-39b`'s create-story, and for BigDev to confirm.
 

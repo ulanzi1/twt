@@ -3227,3 +3227,36 @@ tests.
 ⛔ No measured delta is claimed for the mobile files ([[feedback_record_unattested_no_backfill]]); ⛔ demonstrated on a device yet (the
 render tests mount real React with native primitives mocked in jsdom — the device pass is roster Row 59 (c)). `apps/public` is ⛔
 touched ⇒ the page-weight baseline is unchanged and ⛔ ratcheted ([[project_friction_budget_baseline_ratchet]]).
+
+*Amendment, 2026-11-28 (same branch, code review of Story 3.17, BigDev's apply-all; the paragraph above is left as written):* its "not
+demonstrated on a device yet" is superseded - the device pass RAN on the Android emulator (`Pixel_9`) on 2026-11-28 against a fresh dev-client
+build of this branch (roster Row 59 (c), the Story's Debug Log "The device pass", recorded per screen). It covered both payment-step paths
+(optional, and the fee required), both home cards, the out-of-wizard payment screen, TalkBack on each new button (label and hint), and the
+Hindi layout; the payment step's loading and load-failed views were NOT seen on the device (the code review's R7). It found ONE real friction
+defect - after joining, Home still showed the "Finish joining" card (even after a relaunch), because the step went home without refreshing
+Home's cached fee-status and lock-in reads - and it was fixed in `0dbbbeff` and re-run on the fixed bundle with a fresh member (the lock-in
+widget and the "Membership fee" card showed, "Finish joining" gone). Items 1 and 2 above stand as written. Still no measured delta is claimed
+(a device observation of each screen, not a timing). This amendment adds no row and retires or amends none.
+
+*Second amendment, 2026-11-28 (fix-diff review of the same code review's patches; both paragraphs above are left as written):* the device
+pass above ran on the build at HEAD `3ff898a1`, BEFORE the review's patches. Those patches change what the payment step shows and does —
+Skip is disabled while another action is in flight or a UTR is typed (R1), the skip path has its own error words (R2), going home waits at
+most ~2 s for Home's refetches (R6), the three views share one ScrollView (R7), no intro line shows until the fee switch is known (R10),
+the visible hint is hidden from TalkBack (R14) and the "Go back" hint is reworded (R40). "Items 1 and 2 above stand as written" is
+therefore a claim about the PRE-PATCH screens; the patched ones have not been seen on a device (roster Row 59 (c) records a re-pass as
+owed). Friction REMOVED is unchanged by the patches; friction ADDED, if any, would be Skip going disabled with no stated reason while a
+UTR is typed (deferred-work, Story 3.17 W14).
+
+*Third amendment, 2026-11-29 (the device re-pass of the patched screens; the paragraphs above are left as written):* the patched payment step
+was seen on the Android emulator (roster Row 59 (c), the Story's Debug Log) — all three views, in English and Hindi, and Hindi at font
+scale 1.5 — on a build that PREDATES R45 / R50 and the full-screen layout wrapper (the wrapper was seen afterwards in three English
+screenshots; R45 / R50 on no device). So "items 1 and 2 above stand as written" is a claim about screens that were looked at, as those
+screens were then, with the differences AC 11's annotation lists (the intro waits for the status; the up-to-2 s wait before Home; the labelled
+busy spinner) — NOT word for word. Friction ADDED: (a) "Continue without paying" is off while a UTR is being typed or confirmed, with no
+stated reason, and it looks the same as an enabled button (W14) — it comes back once a Confirm has failed on the typed UTR (R45 / R50);
+(b) Pay and Confirm are disabled, with no visible cue, while Skip is in flight; (c) the intro line is blank AND "Continue without paying" is absent, in all three views, while the status is unread, and both
+stay that way if that read hangs (no request timeout, W15); (d) going home waits up to ~2 s for Home's refetches — about 30 ms measured on a
+good link (the baseline `891f5529` replaced Home at once). Friction REMOVED: unchanged. MEASURED once: Submit → Home 2.46 s on the patched
+build against 2.38 s on the original `HEAD` (a cold-booted emulator, five interleaved trials each) — no difference from the patch; `HEAD`
+already awaited the invalidations, so this is not a delta against the pre-story baseline. This amendment adds no row and retires or amends
+none.

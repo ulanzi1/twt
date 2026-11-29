@@ -15410,3 +15410,91 @@ homed; owner BigDev. The story's `### Review Findings` block carries them as 3.1
   `(renewal)/payment.tsx` both serve `/payment` (the route-map test names the pair). A link meant for the signup step would land on
   renewal. Owner BigDev. **Trigger:** the first app link to either screen.
 
+## Deferred from: code review of story 3-17-joining-and-renewal-fee-optional-switch (2026-11-28, HEAD `3ff898a1`)
+
+Full-branch review, five chunks × three layers in parallel — 2 decision-needed (both resolved by BigDev the same day: D1 → R40 + W10, D2 → R41), 41 patch, 10 defer, 53 dismissed (the story's `### Review Findings`, W1–W10). W11 was found applying R8; W12–W17 by the fix-diff review of the patches (one pass, three layers); W18–W23 by the second to fourth adversarial rounds and the device re-pass — 23 in all.
+
+- **Submit and Confirm do not consult the death or moderation overlay** [Story 3.17 review W1] — `enterLockIn`'s gate is lifecycle state only, so a
+  moderation-terminated member (session valid while `termination_access_block` is off) can join free in one tap; shared with the payer's Confirm,
+  not new to Submit. `apps/api/src/modules/vyawastha-shulk/enter-lock-in.ts`. Owner BigDev. **Trigger:** `termination_access_block` is turned on,
+  or the first moderation-terminated member who joins.
+- **A member already `active-in-grace` when the switch goes required → optional stays in grace for ever; optional-Pariwar members past
+  `valid_through` are re-scanned every tick** [Story 3.17 review W2] — `renewal-scheduler.ts`'s `if (!feeRequired) return` precedes the
+  grace-expiry arm and the reminders. Unreachable today (no member reaches `active` until row `3-14`). ⚠ What such a member BECOMES is a "what the
+  Trust owes a member" question — the Panel's, when it becomes reachable. Owner BigDev. **Trigger:** row `3-14`.
+- **A Super Admin with no `role_grants` row visible in a Pariwar gets 404 from the scope hook before the flip authority runs** [Story 3.17
+  review W3] — `scopeResolutionHook` loads grants under RLS for the Pariwar and answers 404 on none; `flip-authority.spec.ts` seeds the grant
+  with `pariwar_id = p`, which masks how a real Super Admin is provisioned. Pre-existing scope resolution. Owner BigDev. **Trigger:** roster
+  Row 59 (d), the provisioning of the Super Admin's grants.
+- **A refused flip's `authz.denied` line has `pariwarId: null` and no flag key** [Story 3.17 review W4] — the shared `requireGlobalPermission`
+  denial; the Pariwar's trail cannot show who tried to change the fee switch in it. Owner BigDev. **Trigger:** the first Pariwar made
+  fee-required, or an audit-trail review.
+- **"Pay the fee" (card a) is permanent and cannot be dismissed** [Story 3.17 review W5] — the repo has home-card dismissal helpers; this card
+  does not use them, so a member the Panel ruled need not pay sees a standing prompt. A design question. Owner BigDev. **Trigger:** a member
+  report, or the next change to Home's cards.
+- **`router.replace('/(tabs)')` from a screen pushed over Home can leave two Homes** [Story 3.17 review W6] — hardware Back lands on the second;
+  `(renewal)/payment.tsx` has the same shape. Owner BigDev. **Trigger:** a member report, or the next navigation pass.
+- **The payment ScrollView has no `keyboardShouldPersistTaps`** [Story 3.17 review W7; pre-existing] — with the UTR field focused the first tap
+  on Confirm or Skip may only dismiss the keyboard. Owner BigDev. **Trigger:** the next change to the payment body.
+- **The lock-in widget shows the payer's line to an unpaid member while the status read is loading, failed or offline** [Story 3.17 review W8] —
+  "Your one-time membership fee is held … eligible for claim cover once the lock-in ends"; the I1 trade-off. The words are revisited anyway
+  when `-527`'s joining wait is built (row `6-39b`). Owner BigDev. **Trigger:** row `6-39b`.
+- **Exact-day renewal reminders are never retried after a missed or failed tick** [Story 3.17 review W9] — offsets +30 / +60 / +75 / +89 fire
+  only when `floor(daysSince) === offset`; inherent to the cadence. Review item R18 rewords the alarm that says "this tick". Owner BigDev.
+  **Trigger:** row `3-14` (renewal becomes real).
+- **A member who left the signup early cannot reach the missing earlier steps from Home's "Finish joining" card** [Story 3.17 review W10, from D1,
+  BigDev's call 2026-11-28] — the card opens the payment step; if Submit or Confirm answers `outstanding` (nominees, medical, T&C), "Go back"
+  returns to Home and nothing there leads into the wizard (T&C has no Home route). This is the optional-fee face of the item "a `pending-fee`
+  member who leaves the wizard cannot get back" (Story 3.17 F7, fee-required only) — the same root cause, no wizard re-entry. Review item R40 only
+  stops the hint saying "return to the previous screen". Owner BigDev. **Trigger:** the first member report, or the work that gives a
+  `pending-fee` member a way back into the wizard.
+- **The flags page labels an empty cohort "Everyone (no cohort narrowing)" even on a staged flag** [Story 3.17 review W11, found applying R8] —
+  `FeatureFlagsPage.tsx`'s `summariseCohort` prints it for any empty clause list, but `evaluateFlag` serves NOBODY for an empty cohort on
+  `canary` / `rollout` (`cohort_empty`). The page has no cohort editor, so for `joining_fee_required` the console can only climb the ladder and
+  the staged steps are inert; an operator could still read a staged row as "everyone". Pre-existing for every flag. Owner BigDev.
+  **Trigger:** the first time the Super Admin makes the fee required in a Pariwar, or the next change to the flags page.
+- **A payer who comes back after an outstanding step cannot finish with Confirm — their same UTR hits an unmapped unique violation** [Story 3.17
+  fix-diff review W12; pre-existing where the fee is required, found because the review's own R11 patch made it unavoidable and was
+  WITHDRAWN] — `GET …/intent` mints a fresh `tr` per call (`signup-<member>-<uuid>`), the payment body re-fetches it on every mount, and the
+  signup `confirm` maps only the same-`tr` duplicate (`isReceiptTrDuplicate`); the receipt table's `vyawastha_shulk_receipts_pariwar_utr_uq`
+  (one UTR per Pariwar) raises on the second attempt and is rethrown (only `renewConfirm` maps `isReceiptPariwarUtrDuplicate`). Where the fee
+  is optional, "Continue without paying" is the member's way out (so it STAYS for a member who has paid — R11 withdrawn); where the fee is
+  required there is none. A fix: treat the same member's same-UTR re-confirm as idempotent (load the receipt, go on to tx-2). Owner BigDev.
+  **Trigger:** the first Pariwar made fee-required, or the first member who reports it.
+- **After the bounded 2 s wait, Home can still show "Finish joining" / "Pay the fee" to a member who has just joined** [Story 3.17 review R6,
+  remainder; fix-diff review W13] — the wait ends at the first of (Home's refetches settled, 2 s); on a hung or failed link the cached
+  `lockInEntered: false` / `pending-fee` reads stay until the refetch lands (`staleTime` 1 h). A fix: on a successful join, patch the status
+  query's data from the known result (`lockInEntered: true`) as well as invalidating. Also named by R6 and not found: other Home reads that
+  depend on the member's state — the mobile agent found none clearly; two suspects, `['member','renewal-status']` (hidden until renewal is
+  due) and `['member','validity']` (not mounted on Home). Owner BigDev. **Trigger:** a member report, or the device re-pass (roster Row 59 (c)).
+  - 2026-11-29 — the device re-pass SAW it (item 11): with Home's refetches held 27.8 s after a successful Skip, Home was showing at +3 s with the
+    stale "Finish joining" card, and corrected itself within 3 s of the release. Still deferred (the optimistic status patch).
+- **"Continue without paying" goes disabled while a UTR is typed, with no stated reason** [Story 3.17 R1, fix-diff review W14] — the member has
+  paid and Confirm is their way on, but nothing on screen or to TalkBack says so; clearing the field restores the button. Saying it needs new
+  words, EN + HI, which BigDev reads. Owner BigDev. **Trigger:** the device re-pass, or a member report.
+  - 2026-11-29 — NARROWED by the round-2 review (R45): this entry said "Confirm is their way on", and W12 shows it is not for a returning payer — a
+    failed Confirm left the UTR in the field and Skip dead. FIXED: Skip comes back once Confirm has failed (typing again turns it off). What
+    stays deferred is only Skip being off, without a stated reason, WHILE the member is typing or confirming. The device re-pass saw the
+    disabled button look unchanged (the same black as an enabled one).
+- **`packages/api-client` has no request timeout** [Story 3.17 fix-diff review W15; pre-existing] — a hung Submit leaves `skipBusy` true, which
+  now also locks Pay and Confirm (R1) until the request settles; a hung CONFIRM keeps `busy` true, which locks Skip — the member's only
+  exit (round 3); a hung status read leaves the intro empty (R10) with no Skip. Only a
+  caller-supplied `AbortSignal` can end a request, and the payment step passes none. Owner BigDev. **Trigger:** the first report of a stuck
+  payment step, or the api-client's next change.
+- **The signup payment body's `(fee)` screen keeps a duplicate "Membership fee" (native header + H2), and the older buttons carry
+  `accessibilityLabel` without an explicit `accessible={true}`** [Story 3.17 review R14, remainder; fix-diff review W16] — the duplicate was left
+  on purpose (the H2 is the signup screen's only heading; the header carries the back button; removing either is a design call); Pay, Confirm,
+  Retry and "Go back" are moved code that lacked `accessible` before (checklist family 13 (a); the device pass heard them). Owner BigDev.
+  **Trigger:** the next change to the payment body or the 11b.8 accessibility audit.
+- **The fee-required flag's description does not warn that a staged state matches only a `pariwar_id` clause** [Story 3.17 review R8,
+  remainder; fix-diff review W17] — the roster carries the correction (dated line, Row 59); the flags page shows the description to the Super
+  Admin. A sentence fits (" Staged states match only a pariwar_id clause; use full." makes it 508 of the 512-character cap) but the description is
+  part of `capability-bar.test.ts`'s `EXPECTED_FLAG_DEFAULTS_HASH` (a deliberate re-pin with its "UPDATED by" comment, per the 10.19 precedent);
+  the new hash is `24e27e22577100f2f166b2dde7ed462232d88acbd0c2c357a08cc6ffa2f6caf1` (computed by the records agent, not committed). Owner BigDev.
+  **Trigger:** before the Super Admin first makes the fee required.
+- **The new jobs live tests share an all-tenant renewal scan in a shared database, and a stray-writer test helper can leave an unhandled rejection** [Story 3.17 round-2 review W18; pre-existing flake class] — every tick scans every tenant and the seeds commit, so another jobs file that also ticks (the older renewal tests do) can grace or alarm a Pariwar a new test treats as "broken"; the domain spec got neutral readers (R19), the jobs wrapper reads real flags and cannot. `ci:local` ran them green (101 jobs files). Separately `strayWriter` in `fee-optional.spec.ts` creates a promise only awaited after the Submit settles. Owner BigDev. **Trigger:** the first flaky red in a jobs renewal test (isolate it: it passes alone), or the jobs package's next test pass.
+- **R2 / R10 / R17 remainders** [Story 3.17 round-2 review W19] — (a) R10's "announce the swap" was NOT done: no new live regions, by design (the TalkBack re-read traps), so a member already on the step is not told the optional intro and "Continue without paying" have appeared; (b) a terminal or missing member who presses Skip (409 `member_terminal` / `member_not_found`) is told "try again in a moment" for a state that never resolves — the shape Confirm has, and W1's premise; (c) R17 isolates a SYNCHRONOUS alarm-sink throw — an async sink that rejects would be an unhandled rejection (the default sink is `console.warn`); (d) the scheduler could open the SAVEPOINT around the reader itself (it holds the `client`) instead of requiring every reader's author to do it — R46 only documents the contract; (e) for a member who has ALREADY PAID, "Continue without paying" and its hint ("…without paying the fee"), and Home's "you joined without paying" card, are untrue — a paid-member variant needs new words (EN + HI, BigDev's); (f) Skip stays enabled after Pay was pressed with the UTR field still empty, so a member who paid in the UPI app and returns may tap it and lose the attestation. Owner BigDev. **Trigger:** (a) the device re-pass of the next story to touch the step; (b) W1; (c) the day a real alarm transport is wired; (d) the next change to the renewal tick; (e) the first member who reports it, or the work on W12; (f) a member report.
+- **Other persisted member-scoped query keys survive the session clears** [Story 3.17 device re-pass W20; pre-existing] — after the refresh-rejected clear the persisted cache still held `['member','active-contribution']` and `['member','renewal-status']` (7-day MMKV copy); R3 cleared only this story's two. The Provider's own comment already names unscoped persisted keys as a repo-wide deferred item. Owner BigDev. **Trigger:** the next story that adds a member-scoped query, or a shared-phone report.
+- **The outstanding list is silent on TalkBack, and "Go back" ellipsizes at Hindi 1.5** [Story 3.17 device re-pass W21; likely pre-existing — Story 3.6b's component — but unproven `OutstandingSteps`] — after the Skip result the polite live region produced no speech while the skip-error alert did (two tries; neither the Confirm path nor the ORIGINAL build was tried, so "pre-existing" is likely — the component is Story 3.6b's — but unproven), and the fixed-height one-line button cuts its label at Hindi font scale 1.5 (the accessibility label is the full text). Owner BigDev. **Trigger:** the 11b.8 accessibility audit, or the next change to `OutstandingSteps`.
+- **A wait of about 4–13 s between a successful "Continue without paying" and Home, seen in a long emulator session — NOT reproduced, unattributed** [Story 3.17 device re-pass W22] — in the first re-pass, four members (about 4 s, 6 s, 13.0 s and 10.2 s from Submit to Home — the notes' 10.3 s and 7.8 s are the last frames still on the spinner) stayed on the Skip spinner far beyond the 2 s bound while the emulator degraded (≈1.9 / 2.0 GB used, 650 MB swap; a quickboot snapshot restored mid-run; an extra proxy hop). An A/B on a cold-booted emulator — the patched tree against the original `HEAD`, five interleaved trials each — measured Submit-200 → Home 2.46 s vs 2.38 s with no consistent difference, and reproduced nothing slower than 3.5 s even under host CPU stress; both trees show the same ≈1.1 s frozen-spinner stretch after the refetches have finished (≈30 ms), which looks like Home's dev-build re-render. That run cannot test a LONG-session effect, and its comparator `HEAD` already awaited the invalidations (the pre-story baseline `891f5529` replaced Home at once). So: the bound did not make it worse; the cause is not found. Owner BigDev. **Trigger:** a member report of a slow join, or the next device pass if it runs long on a degraded emulator.
+- **Pay has no same-tick double-tap guard, and stays live during the post-join wait on the Confirm path** [Story 3.17 round-4 review W23; the first partly Story 3.6b's] — (a) two taps on "Pay via UPI" in one tick both pass `if (!intent || isLocked)` and call `Linking.openURL` twice with the same `tr` (Skip and Confirm have a ref guard, Pay does not; the OS decides what a second UPI intent does); (b) after Confirm answers `lockInEntered`, `busy` stays true through `onLockInEntered()` — up to ~2 s of waiting for Home's refetches — and Pay (guarded only by `locked`) can open the UPI app for a member who has already joined. Low probability, no server write. Owner BigDev. **Trigger:** a member report, or the next change to `onPay`.

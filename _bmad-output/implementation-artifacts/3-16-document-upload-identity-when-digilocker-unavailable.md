@@ -170,15 +170,18 @@ adds a method; ⛔ conflict found. (`-502` recorded the same check for the rulin
   hands its raw payload to JS — the gate reads only the boxes and never keeps, logs or compares the payload). ⛔ request carries
   them. The fraud register's PAN half waits on counsel (`-480` F2 A) — this story
   must not create a PAN field by the back door.
-- **I4 — The bytes are encrypted before they reach the bucket** (O2, recommended): Tier-1 envelope (`encryptTier1`, a new field class)
-  over the JPEG bytes; the object key is Tier-1 too. Reads go through the API, which decrypts, writes an awaited audit line FIRST, and
-  answers with `Cache-Control: no-store`.
+- **I4 — The photos sit in their OWN private bucket, readable only through short-lived signed links handed out one audited read at
+  a time** (O2, as answered 2026-11-29: plain bytes + signed URLs). The JPEG is stored as is (metadata stripped), under the
+  provider's default at-rest encryption; the object key is Tier-1. Every read is ONE awaited audit line written BEFORE the link is
+  returned; the link lives 300 s. Deleting the object is final: the bucket's soft-delete retention is ZERO and object versioning is
+  OFF (DL13 (g)) — otherwise a "destroyed" copy stays recoverable.
 - **I5 — Storage consent before the first byte.** The upload route refuses unless an open `identity_document_storage` consent of the
   current version exists for the member (reg 16A(3), read by the session — ⛔ counsel's). The consent screen names the alternative
   (s.8A(3)(c) — the person may instead type their details and show an original ID to staff).
 - **I6 — Only the two ruled checkers see the copies** — `member.validate_identity` (District Admin for their posting district,
   Pariwar Admin for any; Super Admin derived). Verifiers and helpline operators keep the reveal and the queue, ⛔ the detail, ⛔ the
-  copies. Every view of every image is ONE awaited audit line; ⛔ bulk download; ⛔ thumbnail cache.
+  copies. Every signed link handed out is ONE awaited audit line, written before the link (O2's answer — a link re-opened within
+  its 300 s is ⛔ audited again; a cost DL6 states); ⛔ bulk download; ⛔ thumbnail cache.
 - **I7 — Every deletion re-checks the death lock at execution, under the lock** (`acquireErasureLocks` order; the `rtbf-legality.ts`
   header's rule for any deferred or scheduled erasure: *"legality is decided at EXECUTION, inside the executing transaction, after
   `acquireErasureLocks`"*). A standing death report
@@ -306,7 +309,8 @@ adds a method; ⛔ conflict found. (`-502` recorded the same check for the rulin
   kms, kekRef)` takes BYTES (`packages/domain/src/encryption/envelope.ts`) — AES-GCM over the bytes, KMS wraps only the 32-byte data
   key (⛔ KMS size limit). `serializeEnvelope` → `enc:v1:<base64-json>` base64-encodes the ciphertext INSIDE the JSON and then
   base64-encodes the JSON again ⇒ a 10 MiB image is stored as ≈ 17.8 MiB, with several full copies in memory per request
-  (`parseEnvelope` takes a string, so `getBytes`' bytes are decoded back to text first). DL6 sets a binary framing.
+  (`parseEnvelope` takes a string, so `getBytes`' bytes are decoded back to text first). Moot for the photos under O2's answer (⛔
+  envelope over the bytes); it matters only if O2 is ever revisited.
 - **F16 — Uploads are multipart to the API, never a signed upload URL.** `@fastify/multipart` global `limits: { files: 1, fileSize:
   CLAIM_DOCUMENT_MAX_BYTES + 64 KiB, fields: 8 }`; routes override per request (`request.parts({ limits })`, memorial). Memorial's
   Send: magic-byte type check + `stripMemorialPhotoMetadata` (`apps/api/src/modules/memorial/photo-metadata.ts`, total, ⛔ throws)
@@ -444,7 +448,8 @@ adds a method; ⛔ conflict found. (`-502` recorded the same check for the rulin
 - **F36 — The friction-budget gate** (`scripts/friction-budget/lib.ts`, `evaluateDeclaration`) counts nothing: ANY change under
   `apps/mobile/` needs a NEW or AMENDED row in `friction-budget.md` (payer | protects | event_type) or a `**Story 3.16 disposition
   (…)**` block. This flow adds real friction (a consent screen and three photos).
-- **F37 — The admin test environment.** jsdom 25.0.1 defines neither `URL.createObjectURL` nor `URL.revokeObjectURL`; vitest 3.2.6's
+- **F37 — The admin test environment.** (The blob-URL half is moot under O2's answer — the page renders a signed link, ⛔ a `blob:`
+  URL; kept in case O2 is revisited.) jsdom 25.0.1 defines neither `URL.createObjectURL` nor `URL.revokeObjectURL`; vitest 3.2.6's
   jsdom environment (the admin app's resolved version) replaces the global `URL`; `apps/admin/tests/setup.ts` stubs neither. The blob-fetch shape exists:
   `downloadReport` in `apps/admin/src/api/client.ts` (`credentials: 'include'`, `res.blob()`). The 3.13 detail hook reads with
   `refetchOnWindowFocus: false`, `refetchOnReconnect: false`, ⛔ retry, one fetch per mount (`hooks.ts`) — the audited-read shape.
@@ -456,7 +461,8 @@ adds a method; ⛔ conflict found. (`-502` recorded the same check for the rulin
 <!-- Every DL below is the author's (§0 split) unless it says "PQ". Each carries its recommendation; BigDev answers O1–O4 and O6–O8 at Task 0.2 (O5 → PQ5). "DL4" in this file is THIS story's Aadhaar gate; 3.13's eligibility rule is always written "3.13's DL4" or "3.13's eligibility rule (F9)". -->
 
 **DL1 — Where it lives.** ONE new storage port `identity-document-storage` (gcs / in-memory / local-fs, the memorial shape: `put`,
-`getBytes` → `null` on 404, `delete` REQUIRED; ⛔ `signedReadUrl` — DL6), its interface in `@twt/contracts`
+`signedReadUrl(key, ttlSeconds)`, `getBytes` → `null` on 404, `delete` REQUIRED — DL6; `put` sets the object's own
+`Cache-Control: private, no-store` and `Content-Type: image/jpeg`), its interface in `@twt/contracts`
 (`packages/contracts/src/kyc/identity-document-storage.ts`), wired by env `IDENTITY_DOCUMENT_BUCKET` in `apps/api/src/deps.ts` and
 `apps/jobs/src/boot.ts`. Domain: `packages/domain/src/kyc/identity-documents.ts` (writes, reads, destruction, the sweep's selection),
 schema `packages/domain/src/schema/member_identity_documents.ts`. API: a new module `apps/api/src/modules/kyc-documents/` (member
@@ -596,20 +602,23 @@ flow's consent screen each offer the other: *"Send photos instead"* / *"I don't 
 Aadhaar card"* (DL12). When `manualFallbackEnabled` is false the documents flow is hidden exactly as the manual step is today (the
 same seam, F2).
 
-**DL6 — Storage and reads (O2).** **Recommended:** the JPEG (metadata stripped server-side, DL1) is envelope-encrypted with
-`encryptTier1` under a NEW field class `member_identity_document` (context `{ pariwarId, fieldClass }`), and the stored object is a
-BINARY framing of the envelope — ⛔ `serializeEnvelope`'s double base64, which would store a 10 MiB image as ≈ 17.8 MiB (F15): a
-fixed header (`TWT1`, a version byte, then length-prefixed `kekRef`, `encryptedDek`, `iv`, `authTag`, `aadShape` as UTF-8 JSON) and
-the raw ciphertext, written and read by one pair `serializeEnvelopeBinary` / `parseEnvelopeBinary` beside the text pair in
-`envelope.ts`, round-trip and tamper legs; the object key `pariwar/{p}/identity-documents/{memberId}/{documentId}` (opaque, minted by the server, ⛔ to the
-client) is stored Tier-1 (`storage_object_key_ciphertext`). Staff read each image through the API (DL9): decrypt in memory, ONE
-awaited audit line FIRST, then the bytes with `Content-Type: image/jpeg`, `Cache-Control: no-store`, `Content-Disposition: inline`,
-`X-Content-Type-Options: nosniff`; ⛔ GCS signed URL exists for this purpose (a URL that outlives a destroy is the hazard DL8 removes;
-the epic's *"short-lived signed reads"* is met by the admin's short-lived session + per-view authorisation, a deviation recorded in the
-author-commit by name). Caps: 10 MiB per image after stripping (the house cap); JPEG only by magic bytes (the camera's output).
-**Alternative (not recommended):** plain bytes in the bucket (relying on Google's default at-rest encryption) + 300 s GCS signed URLs,
-as every other port does today — cheaper, but the bucket then holds readable ID copies and a destroyed copy stays readable through an
-already-issued URL until it expires.
+**DL6 — Storage and reads (O2 — ANSWERED 2026-11-29: "Plain bytes + signed URLs").** The JPEG (metadata stripped server-side,
+DL1) is stored AS IS in the port's own bucket (`IDENTITY_DOCUMENT_BUCKET`), under the provider's default at-rest encryption — the
+house pattern, ⛔ `encryptTier1` over the bytes. The object key `pariwar/{p}/identity-documents/{memberId}/{documentId}` (opaque,
+minted by the server, ⛔ to the client) is stored Tier-1 (`storage_object_key_ciphertext`, a NEW field class
+`member_identity_document`). Staff read each image through the API (DL9 (b)): the route checks the chain, DL8a and the death report,
+writes ONE awaited audit line FIRST, and only then returns `{ url, expires_at }` — a GCS V4 signed read URL of **300 s**
+(`signedReadUrl(key, 300)`, the memorial precedent) — with `Cache-Control: no-store` on the JSON response; the object's own
+metadata says `Cache-Control: private, no-store` so the browser does not keep the image. The epic's *"short-lived signed reads"* is
+met as written. Caps: 10 MiB per image after stripping (the house cap); JPEG only by magic bytes (the camera's output). ⚠ **Costs
+accepted by this answer** (stated in `-531` and the ADR amendment): the bucket holds READABLE ID copies (anyone with read access to
+the bucket or the project can open them, outside the app's audit); a signed URL is a BEARER link — whoever holds it can open the
+photo for up to 300 s, and that second opening is not audited; a destroy makes an already-issued link 404 once the object is
+deleted, but until a failed delete is retried by the sweep the link still works. ⇒ The bucket's settings carry the control
+(DL13 (g)): uniform bucket-level access, ⛔ public access, read granted to the API's service account only, ⛔ object versioning, and
+soft-delete retention set to ZERO (GCS keeps deleted objects recoverable by default — verify the live default at Task 0.6).
+**The answer not taken:** envelope-encrypt the bytes and stream them through the API (the bucket then holds only ciphertext and a
+destroy is final at once; more code).
 
 **DL7 — Retention (Q4 B) and the sweep.** A row is HELD until one of:
 (a) **replaced before submit** — a second upload of the same kind in the open draft destroys the earlier one in the same transaction
@@ -687,12 +696,13 @@ is `documents_uploaded` AND the submitted set holds every kind (the E form shows
 and key as the detail; DL8a's reach rule; the document must belong to the member's SUBMITTED set and be held (else 404
 `identity_validation.not_found`); the death report is read WITHOUT the lock, as 3.13's detail reads it (F11 — a read never takes it),
 and a standing report refuses with the generic 409 `identity_validation.not_eligible`, the audit line keeping `death_reported`
-(the `-504` item 4 shape the reveal uses — `translateForReveal`) — PQ4 built meanwhile: the copy is KEPT, encrypted and unreadable; the audit line `admin_identity_check.identity_document_viewed` (actor, member, document id, kind) is awaited and persisted
-BEFORE a byte is sent, 503 on a failed write (the `auditDisclosure` shape); a copy that cannot be decrypted is a 503 on its own route
-(Trap 11). (c) The admin page fetches each image with the session cookie into a `blob:` URL (the `downloadReport` shape —
-`credentials: 'include'`, `res.blob()`, F37), with the detail hook's audited-read settings — `refetchOnWindowFocus: false`,
-`refetchOnReconnect: false`, ⛔ retry, one fetch per image per mount — so one view is ONE audit line (I6); revokes it on unmount and on
-route change, and never `<img src=>`s the API URL (⛔ browser cache). (d) **The E form has its OWN route** — `POST
+(the `-504` item 4 shape the reveal uses — `translateForReveal`) — PQ4 built meanwhile: the copy is KEPT and ⛔ link is issued for
+it; the audit line `admin_identity_check.identity_document_viewed` (actor, member, document id, kind) is awaited and persisted BEFORE
+the link is returned, 503 on a failed write (the `auditDisclosure` shape); the response is `{ url, expires_at }` (300 s,
+`Cache-Control: no-store`); a key that cannot be decrypted is a 503 on its own route (Trap 11). (c) The admin page asks for each
+image's link with the detail hook's audited-read settings — `refetchOnWindowFocus: false`, `refetchOnReconnect: false`, ⛔ retry,
+one request per image per mount — so one view is ONE audit line (I6), and renders `<img src={url} referrerPolicy="no-referrer">`;
+after `expires_at` a "Show again" button asks for a new link (a new audit line), ⛔ an automatic refresh. (d) **The E form has its OWN route** — `POST
 …/identity-check/documents-review` (key `member.validate_identity`, Idempotency-Key through `idempotency.createKeyedStore`, body `{
 outcome, not_confirmed_reason?, note? }`; the evidence kind is fixed `uploaded_documents`, `route: 'uploaded_documents'` — DL2 (h);
 audit after COMMIT exactly as 3.13's record route — `admin_identity_check.identity_check_recorded` / `…_rejected` in
@@ -764,7 +774,8 @@ portion signed off by two trustees; (d) the privacy policy amended (private repo
 recorded (DL4 (c)) and the Android device pass run on the final build (camera, gate, TalkBack, ⛔ gallery copy proven with `adb shell
 ls` of the DCIM / Pictures folders and `content query --uri content://media/external/images/media` before and after); (f) the admin
 real-browser pass (detail with images, both forms, destroy, the death-lock banner); (g) the bucket provisioned (env-only, uniform
-access, ⛔ public access, a lifecycle rule ⛔ set — deletion is the app's) and its name recorded; (h) the member words promise
+access, ⛔ public access, read for the API's service account only, ⛔ object versioning, soft-delete retention ZERO —
+O2's answer leaves readable copies in it, so these settings are the control — a lifecycle rule ⛔ set — deletion is the app's) and its name recorded; (h) the member words promise
 deletion on withdrawal or erasure ONLY once row `3-14` makes those routes reachable (Policy meaning) — until then they do not say
 it. It blocks ⛔ build and ⛔ merge.
 
@@ -772,14 +783,14 @@ it. It blocks ⛔ build and ⛔ merge.
 
 | | Question | Recommended | Why / cost |
 |---|---|---|---|
-| **O1** | Does the typed-in route stay — and for whom? | **Keep it, open to EVERYONE, as the named alternative**: `kyc.manual_cta` keeps opening it; the documents flow's consent screen links to it as *"I don't want to send photos, or I don't have a PAN card or Aadhaar card"*; the typed-in step links back with *"Send photos instead"* (DL5). Those members are checked by A (built). | `-502` item 1's own ratified words carry the route (A checks *"against what the member typed in"*; its cost: *"the typed-in route is open by default"*), BigDev's clarification in `-502` keeps A *"for a member who typed their details in"*, and E's accepted cost is *"a member without a PAN card cannot use E"* — refusing them would exclude members (the Panel's). An alternative open only to "I don't have the cards" would make a person who has them but declines storage say something untrue — against s.8A(3)(c) (the alternative is told) and DPDP s.6(1) (consent is free). `-482` item 1's *"typed-in route is replaced"* (the author's) is narrowed BY NAME in `-531`, with every site that repeats it (sources table). Cost: an impostor can pick the typed route — they then face A, the stronger check. |
-| **O2** | How are the copies protected? | **Envelope-encrypt the bytes + API-streamed, audited, no-store reads** (DL6). | The first ID copies the Trust holds; a destroy is then final. Cost: more code than the house pattern; ADR-0034's KYC portion states it (Task 0.6). |
-| **O3** | Which camera? | **In-app `expo-camera`** (DL3). | Only an in-app camera can promise "⛔ copy in the gallery". Cost: a new native dependency and a rebuild of the dev client. |
+| **O1** | Does the typed-in route stay — and for whom? | **ANSWERED 2026-11-29: "Keep, open to all (Recommended)".** **Keep it, open to EVERYONE, as the named alternative**: `kyc.manual_cta` keeps opening it; the documents flow's consent screen links to it as *"I don't want to send photos, or I don't have a PAN card or Aadhaar card"*; the typed-in step links back with *"Send photos instead"* (DL5). Those members are checked by A (built). | `-502` item 1's own ratified words carry the route (A checks *"against what the member typed in"*; its cost: *"the typed-in route is open by default"*), BigDev's clarification in `-502` keeps A *"for a member who typed their details in"*, and E's accepted cost is *"a member without a PAN card cannot use E"* — refusing them would exclude members (the Panel's). An alternative open only to "I don't have the cards" would make a person who has them but declines storage say something untrue — against s.8A(3)(c) (the alternative is told) and DPDP s.6(1) (consent is free). `-482` item 1's *"typed-in route is replaced"* (the author's) is narrowed BY NAME in `-531`, with every site that repeats it (sources table). Cost: an impostor can pick the typed route — they then face A, the stronger check. |
+| **O2** | How are the copies protected? | **ANSWERED 2026-11-29: "Plain bytes + signed URLs"** (recommended was: envelope-encrypt the bytes + API-streamed, audited, no-store reads). | Built as DL6 now states: a private bucket of its own, the provider's at-rest encryption, an audited 300 s signed link per view. Costs accepted: readable copies in the bucket, a bearer link for 300 s, a link that works until a failed delete is retried; the bucket's settings (DL13 (g)) carry the control. ADR-0034's KYC portion states it (Task 0.6). |
+| **O3** | Which camera? | **ANSWERED 2026-11-29: "In-app expo-camera (Recommended)".** **In-app `expo-camera`** (DL3). | Only an in-app camera can promise "⛔ copy in the gallery". Cost: a new native dependency and a rebuild of the dev client. |
 | **O4** | Block screenshots on the capture and preview screens? | **Yes** — `expo-screen-capture` (`usePreventScreenCapture`) on those screens only. | A screenshot lands in the gallery. Cost: one more native dependency; a person cannot keep their own screenshot (they hold the originals anyway). |
 | **O5** | ⇒ **moved to the Panel as PQ5** (what the member's data download says about their copies is what the Trust DISCLOSES to a person about themselves — `-504` §0, `-508` §0 / Q3). | Built meanwhile: **the list only** — kind, the date taken, held / destroyed and the reason; ⛔ image (the export carries ⛔ file bytes today, F20). | Asked in the Task 0.5 note with an honest cost on each option: the list only (the person cannot download their own copies — they hold the originals); the images too (a ZIP on a phone or a computer then holds ID copies, which I2 avoids); nothing (under-serves the person's right of access — counsel's half, Row 61 (b)). ⛔ BigDev's to answer. |
 | **O6** | The words (DL12). | **Approve as drafted** (member words after you read the Hindi), incl. keeping `trustee_verified`'s console label for a confirmed E member (DL12 (g)). | — |
 | **O7** | PQ2's built-meanwhile: delete the copies of someone who never finishes joining after 30 days — and an unsubmitted draft after 30 days in any state (DL7 (a2))? | **Yes** (DL7 (a2), (e)) — the narrow side, and the Panel's own figure for drafts. | Cost: someone who returns on day 31 and finishes is checked by A; an abandoned draft of someone who joined another way outlives the joining by up to 30 days. Deleting is irreversible — but nothing is in production. |
-| **O8** | Which held copies may staff view and destroy (DL8a)? | **Any held copy of a submitted set, in any state except `anonymized`, in the staff member's scope; the destroy act refused under a standing death report.** The 3.13 record is written only when the member is awaiting a check. | 3.13's "awaiting a check" rule (F9) refuses `pending-fee` people, every confirmed member and terminated members — "destroyed at once" would reach only a narrow window, and the copies Q4 B keeps for years could never be viewed again. Cost: a new access rule beside 3.13's (one pure function, its own legs); staff can view a confirmed member's copies (each view one awaited audit line) — a widening of `-504` item 1 for the copies (amended by name in `-531`) and a use after the check that counsel is asked about (s.8A(2)(b), Row 61 (b)); a District Admin cannot reach a `pending-fee` person who has no posting yet (the scope check fails closed — only the Pariwar Admin can); an UNSUBMITTED draft (even an Aadhaar copy a faulty gate let through) is out of staff reach until the sweep removes it after 30 days. |
+| **O8** | Which held copies may staff view and destroy (DL8a)? | **ANSWERED 2026-11-29: "Any held copy (Recommended)".** **Any held copy of a submitted set, in any state except `anonymized`, in the staff member's scope; the destroy act refused under a standing death report.** The 3.13 record is written only when the member is awaiting a check. | 3.13's "awaiting a check" rule (F9) refuses `pending-fee` people, every confirmed member and terminated members — "destroyed at once" would reach only a narrow window, and the copies Q4 B keeps for years could never be viewed again. Cost: a new access rule beside 3.13's (one pure function, its own legs); staff can view a confirmed member's copies (each view one awaited audit line) — a widening of `-504` item 1 for the copies (amended by name in `-531`) and a use after the check that counsel is asked about (s.8A(2)(b), Row 61 (b)); a District Admin cannot reach a `pending-fee` person who has no posting yet (the scope check fails closed — only the Pariwar Admin can); an UNSUBMITTED draft (even an Aadhaar copy a faulty gate let through) is out of staff reach until the sweep removes it after 30 days. |
 
 ## Acceptance Criteria
 
@@ -830,8 +841,8 @@ it. It blocks ⛔ build and ⛔ merge.
    manual route's codes reused):
    (a) `POST /api/v1/member/kyc/documents?kind=pan_card|aadhaar_masked|selfie` — multipart, one file, Idempotency-Key required;
    magic-byte JPEG only (415 `kyc_documents.unsupported_type`), ≤ 10 MiB after stripping (413 `kyc_documents.too_large`), empty →
-   400; an unknown `kind` → 400 before the body is read; metadata stripped (DL1's shared stripper), envelope-encrypted in the binary
-   framing (DL6, as answered at O2), `put`, then in ONE transaction under the member's intake lock (I9): the earlier held copy of the
+   400; an unknown `kind` → 400 before the body is read; metadata stripped (DL1's shared stripper), `put` as is with the
+   object's own `Cache-Control: private, no-store` (DL6, as answered at O2), then in ONE transaction under the member's intake lock (I9): the earlier held copy of the
    same kind in the open draft marked `replaced_before_submit` and the new row inserted; the new object is deleted ONLY when the
    transaction certainly did not commit (`!committed && !outcomeUnknown` — F16; a leg makes the COMMIT's outcome unknown and asserts
    the object is kept); a replaced object is deleted after commit (sweep backup). Idempotency through
@@ -876,11 +887,14 @@ it. It blocks ⛔ build and ⛔ merge.
    standing death report; the image route behaves as DL9 (b) — 404 for a
    destroyed copy, a draft copy, another member's copy, another Pariwar's copy; the generic 409 `identity_validation.not_eligible`
    under a death report with the audit reason `death_reported` (read without the lock); 200 for a confirmed member's held copy; the
-   audit row is persisted before the first byte (a leg makes the audit write fail and asserts no byte is sent and a 503);
-   `Cache-Control: no-store`. The E form posts to `POST …/identity-check/documents-review` (Idempotency-Key; replay; refused when not
-   `documents_reviewable`; the `identity_check_recorded` / `_rejected` audit line after COMMIT). The admin page renders the three images through `blob:` URLs revoked on unmount and on route change (jsdom
-   legs that STUB `URL.createObjectURL` and `URL.revokeObjectURL` — jsdom defines neither, F37 — and assert revoke receives the URL
-   create returned); the image query fetches once per mount (no refetch on focus or reconnect, no retry — a leg). The A form's
+   audit row is persisted before the link is returned (a leg makes the audit write fail and asserts no link is minted — the fake
+   port's `signedReadUrl` is never called — and a 503); the response is `{ url, expires_at }` with a 300 s TTL (a leg pins the TTL
+   passed to `signedReadUrl`) and `Cache-Control: no-store`; the upload `put`s the object with `Cache-Control: private, no-store`
+   (a leg on the fake port's recorded metadata). The E form posts to `POST …/identity-check/documents-review` (Idempotency-Key;
+   replay; refused when not `documents_reviewable`; the `identity_check_recorded` / `_rejected` audit line after COMMIT). The admin
+   page renders the three images from their links with `referrerPolicy="no-referrer"`; the link query runs once per image per mount
+   (no refetch on focus or reconnect, no retry — a leg), and after `expires_at` only a "Show again" press asks for a new link (a leg:
+   no request without the press). The A form's
    evidence / reason options are EXACTLY 3.13's (a test pins both lists); the E form offers exactly the THREE staff-choosable upload
    reasons. The history line renders an E record with its own template, and a test requires a label for every evidence kind, document
    kind and reason (never "—"). A verifier and a helpline operator are refused the detail, the image route and the documents-review
@@ -982,7 +996,7 @@ it. It blocks ⛔ build and ⛔ merge.
         narrowed BY NAME (O1); `-503` item 3's *"minted by 3-16 — `-210` cl.2"* for the evidence kind corrected BY NAME; `-504`
         item 1 (the identity shown only while a check is awaited) amended BY NAME for the uploaded copies if O8 is answered as
         recommended; a dated annotation on each site that repeats "replaced" — PRD FR-2, `epics.md` Story 3.16, the
-        sprint-status `3-16` comment, 3.13's F12; the epic's *"short-lived signed reads"* replaced by DL6's streamed reads BY NAME (O2);
+        sprint-status `3-16` comment, 3.13's F12; the epic's *"short-lived signed reads"* met as written (O2 answered "Plain bytes + signed URLs"), its costs stated (DL6);
         "Supersedes no ratified text"; the Policy-meaning note. Commit it ALONE before any record it governs
         ([[project_decision_log_writes_user_inserted]] — anchor the insert on `^### Decision`; if the write is refused, ask once). Then
         a dated line on the `epics.md` Story 3.16 block (it still says *"retention and deletion as the Panel rules"*): ruled by `-502`
@@ -1004,7 +1018,7 @@ it. It blocks ⛔ build and ⛔ merge.
         member checked under E (the 3.13a note's E1 said the same how-line fits them). Commit it; do not send it — BigDev sends
         ([[feedback_shown_to_panel_means_sent]]).
   - [ ] 0.6 Author ADR-0034's KYC-document portion as an AMENDMENT section (status `drafted`; no edit of the ratified bank-statement
-        text): the port, O2's encryption, the reads, Q4 B's retention, DL7's mechanics, the bucket's settings; check the live GCS project
+        text): the port, O2's answer (the provider's at-rest encryption, readable copies, 300 s signed links) and its costs, the reads, Q4 B's retention, DL7's mechanics, the bucket's settings; check the live GCS project
         state before writing any provider claim ([[feedback_verify_before_committing_governance_claims]]) — no bucket exists today; say so.
   - [ ] 0.7 Sprint-status: row `ready-for-dev → in-progress` with a dated comment line.
 
@@ -1029,8 +1043,8 @@ it. It blocks ⛔ build and ⛔ merge.
         the strength in `KycVerificationStrength`, `KycProfileSummaryResponse` and `MemberSearchResultItem` (F4), `documents_unchecked`
         in BOTH `MEMBERSHIP_CHECK_KYC_ROUTES` tuples (F8), `identity_document_storage` in `ConsentTypeSchema` (F21); N1a
         `documents_uploaded: true`; `membershipCheckKycRoute` arm `documents_unchecked`; `identityValidationShapeProblem` /
-        `IDENTITY_VALIDATION_REASONS_WITH_DOCUMENT`; the writer's `route` input and its two refusals (DL2 (h)); the binary envelope pair
-        (DL6) with round-trip and tamper legs.
+        `IDENTITY_VALIDATION_REASONS_WITH_DOCUMENT`; the writer's `route` input and its two refusals (DL2 (h)); the port's `signedReadUrl` (300 s) and the
+        object's `Cache-Control: private, no-store` metadata (DL6).
   - [ ] 2.3 Flip the five F6 pins; live-DB legs for every CHECK / guard / grant / one-way trigger with controls; the lockstep tests;
         the migration-text leg (Trap 2).
 
@@ -1066,11 +1080,11 @@ it. It blocks ⛔ build and ⛔ merge.
 
 - [ ] **Task 5 — The staff review and the destroy act** (AC 9, 10)
   - [ ] 5.1 Detail `documents` + `documents_reviewable` (DL8a / DL9 (a)); the image route (DL8a; death report read without the lock,
-        the generic 409; awaited audit first; no-store); the documents-review route (DL9 (d)); the destroy route (DL8; `record_written`);
+        the generic 409; awaited audit first, then a 300 s signed link; no-store); the documents-review route (DL9 (d)); the destroy route (DL8; `record_written`);
         audit types.
   - [ ] 5.2 3.13's writer accepts the E record through its `route` input (DL2 (h)); the documents-review and destroy acts call it
         inside their own transaction (not a second writer); the A route's two refusals.
-  - [ ] 5.3 Admin: the image component (`blob:` + revoke; the audited-read query settings), the E form (three reasons), the destroy
+  - [ ] 5.3 Admin: the image component (`<img src={url} referrerPolicy="no-referrer">`; the audited-read query settings; "Show again" after expiry), the E form (three reasons), the destroy
         control with its note lead and its two confirm lines, the copies-gone line, the "not awaiting" view's images + destroy, the
         split option maps (A form pinned to 3.13's lists), the history line's union label map + E template, the queue's route cell,
         `MemberStatusPanel.tsx`'s strength label map; staff words as approved (`i18n-en.ts` header updated with the approval date and
@@ -1078,7 +1092,7 @@ it. It blocks ⛔ build and ⛔ merge.
   - [ ] 5.4 6.39's console label for `documents_unchecked` (one staff line) in `claim-verification/i18n-en.ts` `kycRoute`; the
         iterate-every-route label test (AC 18).
   - [ ] 5.5 API + admin tests incl. the per-route chain tests for verifier / helpline operator (403 on detail, image and
-        documents-review; 200 on queue and reveal); the jsdom `URL.createObjectURL` / `revokeObjectURL` stubs (F37).
+        documents-review; 200 on queue and reveal).
 
 - [ ] **Task 6 — Retention and the sweep** (AC 11, 14)
   - [ ] 6.1 Withdrawal marks; `anonymizeMember` marks + returns keys; both callers delete after commit (legs seed `lock_in_expired`
@@ -1138,7 +1152,7 @@ it. It blocks ⛔ build and ⛔ merge.
 9. **`DATABASE_URL` in the shell is `:5432`** ([[project_prepush_hook_inherits_5432]]) — use the story's own container.
 10. **A post-savepoint assertion is vacuous** ([[feedback_assertion_after_savepoint_rollback_is_vacuous]]) — assert the refusal reason
     AND a control.
-11. **The 3.13 detail is decrypt-or-503** (F11) — keep that: an unreadable copy is a 503 on its own image route, ⛔ a silent gap.
+11. **The 3.13 detail is decrypt-or-503** (F11) — keep that: an undecryptable object key is a 503 on its own image route, ⛔ a silent gap.
 12. **Markdown closes JSDoc** ([[project_markdown_emphasis_closes_jsdoc]]); **Unicode escapes land raw** ([[project_unicode_escapes_written_raw]]) —
     the masked-pattern regex's `x` / `X` / dash variants are plain ASCII; a Devanagari test string is built with `String.fromCharCode`.
 13. **Mobile:** `useT()` returns a fresh closure — ⛔ `t` in effect deps ([[project_uset_fresh_closure_memo_trap]]); typed routes in a
@@ -1201,7 +1215,7 @@ New: `packages/domain/migrations/0222_*.sql` + `0223_*.sql`, `packages/domain/sr
 `member_kyc_profiles.ts`, `member_identity_validations.ts`, `kyc/identity-verified.ts`, `claim/membership-check-approval.ts` +
 `contracts/src/claims/membership-check.ts`, `member/identity-validation.ts`, `member/anonymize.ts`, the withdrawal handler, both
 erasure callers, `consent_records.ts` + `contracts/src/consent/consent-record.ts`, `contracts/src/kyc/{profile,signup}.ts`,
-`contracts/src/members/{identity-check,identity-check-notice,validity}.ts`, `encryption/{field-classes,envelope}.ts`,
+`contracts/src/members/{identity-check,identity-check-notice,validity}.ts`, `encryption/field-classes.ts`,
 `data-export/assemble.ts` + `contracts/src/data-export/data-export.ts` + `apps/jobs/src/data-export.ts`, `audit-sink.ts`, the
 identity-checks module (API + admin), `apps/admin/src/modules/claim-verification/i18n-en.ts`,
 `apps/admin/src/modules/member-status/MemberStatusPanel.tsx`, `kyc.tsx`, the root `app/_layout.tsx` (start-up sweep), the api-client,
@@ -1223,6 +1237,15 @@ the follow-up Q1 E / Q4 item, the registration counsel list, `3.13a-G3`, `3.13-R
 ### Agent Model Used
 
 ### Debug Log References
+
+- **2026-11-29 — Task 0.2, first part (asked before dev-story, while preparing the Panel note — four of the seven questions; one
+  question dialog, recommendations first). BigDev's answers, verbatim:**
+  - O1 — *"Keep, open to all (Recommended)"*.
+  - O2 — *"Plain bytes + signed URLs"* (⛔ the recommendation). DL6, I4, I6, DL9 (b)–(c), AC 6 (a), AC 9, DL13 (g), Tasks 0.3,
+    0.6, 2.2, 5.1, 5.3, 5.5 and the structure notes amended to it.
+  - O3 — *"In-app expo-camera (Recommended)"*.
+  - O8 — *"Any held copy (Recommended)"*.
+  - Still open: O4 (screenshot block), O6 (the words — the member drafts are shown in Hindi first), O7 (the 30-day sweep).
 
 ### Completion Notes List
 

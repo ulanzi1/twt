@@ -18,6 +18,11 @@ Tracks findings deferred from code reviews and other quality gates. Each section
   pre-existing fail-soft.** The per-field decrypt returns `null` on a corrupt or rotated-key envelope, `briefingEditable` stays
   true, and the scheduler opens an empty box over a note they cannot see. **Trigger:** the next key-rotation work, or when a
   decrypt failure gets a "could not be read" state.
+- **6.27e-D6 — The older claim-lock wait in the ground-inspection concurrency spec is not tied to its writer. LOW,
+  pre-existing.** `waitUntilBlocked()` in `packages/domain/tests/integration/claim/ground-inspection-concurrency.spec.ts`
+  (the complete-vs-certificate and complete-vs-R9 legs) waits for ANY backend that is waiting on a lock with `claims` in its
+  query, not for its own writer's pid — a waiter from another spec file on the shared database could satisfy it. Found by the
+  fix review of round 2; 6.27e's own legs use the pid-tied `waitUntilBlockedBy`. **Trigger:** the next edit to those legs.
 
 ---
 

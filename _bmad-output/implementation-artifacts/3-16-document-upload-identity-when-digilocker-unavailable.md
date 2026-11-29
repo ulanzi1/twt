@@ -761,6 +761,47 @@ photos"*, *"Not verified"*), ⛔ the raw value; (j) the history line for an E re
 {date} (uploaded photos)."*, not confirmed with the reason label — through ONE union label map with a test that every enum value has a
 label (F12). ⛔ microcopy-gate word (`\breport\b` in comments too — F29).
 
+**DL12a — The words AS APPROVED (O6, BigDev 2026-11-29: Hindi *"approved with 1 change"*, English and staff *"Approve as
+drafted"*, the two staff reason labels *"Mirror member lines"*).** Copy these into `packages/i18n/locales/{en,hi}/common.json` and the
+admin `i18n-en.ts` exactly; the key names are the developer's. ⚠ The two member REASON lines (Q1 (a)) and the Q1 (c) message are the
+Panel's — BigDev read them (*"Hindi is ok"*), the Panel has ⛔ ruled yet (PQ1, Row 61 (a)); they are in the sent note, ⛔ here. The
+consent text is also counsel's before go-live (Row 61 (b)). The member words avoid gendered Hindi verb forms.
+
+| Where | English | Hindi |
+|---|---|---|
+| New button on `choose` (`kyc.documents_cta`) | Send photos of my PAN card and Aadhaar | मेरे पैन कार्ड और आधार की फ़ोटो भेजें |
+| Link on the typed-in step | Send photos instead | इसके बजाय फ़ोटो भेजें |
+| Link on the consent screen (the alternative) | I don't want to send photos, or I don't have a PAN card or Aadhaar card | मुझे फ़ोटो नहीं भेजनी हैं, या मेरे पास पैन कार्ड या आधार कार्ड नहीं है |
+| Consent — title | Before you send photos | फ़ोटो भेजने से पहले |
+| Consent — what is kept | The Trust will keep three photos: your PAN card, your Aadhaar card showing only its last four digits, and your face. | ट्रस्ट तीन फ़ोटो रखेगा: आपका पैन कार्ड, आपका आधार कार्ड जिसमें केवल आख़िरी चार अंक दिखें, और आपका चेहरा। |
+| Consent — why | Staff use them to confirm who you are, so that after your death your family's claim does not wait for an identity check. | कर्मचारी इनसे आपकी पहचान की पुष्टि करते हैं, ताकि आपकी मृत्यु के बाद आपके परिवार के दावे को पहचान जाँच का इंतज़ार न करना पड़े। |
+| Consent — who sees them | Only the District Admin for your district and the Pariwar Admin see them. | इन्हें केवल आपके ज़िले के ज़िला एडमिन और परिवार एडमिन देखते हैं। |
+| Consent — how long | They are kept while you are a member. | जब तक आप सदस्य हैं, ये फ़ोटो रखी जाती हैं। |
+| Consent — Aadhaar | The Trust never keeps your full Aadhaar number. Before a photo is sent, the app checks that only the last four digits show. | ट्रस्ट आपका पूरा आधार नंबर कभी नहीं रखता। फ़ोटो भेजने से पहले ऐप जाँचता है कि केवल आख़िरी चार अंक दिखें। |
+| Consent — the alternative | You do not have to send photos. You can type your details instead and show an original ID to staff, in person or on a video call. | फ़ोटो भेजना ज़रूरी नहीं है। इसके बजाय आप अपना विवरण स्वयं दर्ज कर सकते हैं और कर्मचारियों को आमने-सामने या वीडियो कॉल पर मूल पहचान पत्र दिखा सकते हैं। |
+| Consent — tick box | I agree that the Trust may keep these photos for this purpose. | मैं सहमत हूँ कि ट्रस्ट इस काम के लिए ये फ़ोटो रख सकता है। |
+| Consent — button | Continue | आगे बढ़ें |
+| Camera — PAN | Photograph the front of your PAN card. Lay it flat in good light, with the whole card in the frame. | अपने पैन कार्ड के सामने वाले हिस्से की फ़ोटो लें। उसे अच्छी रोशनी में समतल रखें, और पूरा कार्ड फ़्रेम में हो। |
+| Camera — Aadhaar (DL4 branch (a)) | Photograph the front of your Aadhaar card. The app hides the first eight digits before anything is sent. | अपने आधार कार्ड के सामने वाले हिस्से की फ़ोटो लें। कुछ भी भेजने से पहले ऐप पहले आठ अंक छिपा देता है। |
+| Camera — Aadhaar (DL4 branch (b)) | Photograph the front of your masked Aadhaar, which shows only the last four digits. Lay it flat in good light, with the whole card in the frame. | अपने मास्क्ड आधार के सामने वाले हिस्से की फ़ोटो लें, जिसमें केवल आख़िरी चार अंक दिखते हैं। उसे अच्छी रोशनी में समतल रखें, और पूरा कार्ड फ़्रेम में हो। |
+| Camera — selfie | Take a photo of your face. Look at the camera, in good light, without glasses or a cap. | अपने चेहरे की फ़ोटो लें। अच्छी रोशनी में, बिना चश्मे या टोपी के, कैमरे की ओर देखें। |
+| Camera — buttons | Take photo · Use this photo · Retake | फ़ोटो लें · यही फ़ोटो भेजें · फिर से लें |
+| Preview (branch (a)) | Check the photo: the first eight digits of your Aadhaar number are hidden. | फ़ोटो जाँच लें: आपके आधार नंबर के पहले आठ अंक छिपे हुए हैं। |
+| Camera not allowed · button | The app needs your camera to take these photos. Allow it in your phone's settings. · Open settings | ये फ़ोटो लेने के लिए ऐप को आपके कैमरे की ज़रूरत है। अपने फ़ोन की सेटिंग में इसकी अनुमति दें। · सेटिंग खोलें |
+| Refused — could not read | We could not read this photo. Retake it in good light, flat, with the whole card in the frame. | हम यह फ़ोटो पढ़ नहीं सके। अच्छी रोशनी में, कार्ड को समतल रखकर और पूरा कार्ड फ़्रेम में रखकर फिर से फ़ोटो लें। |
+| Refused — whole number (branch (b)) | This photo shows more than the last four digits of your Aadhaar number. Use a masked Aadhaar, which shows only the last four digits. | इस फ़ोटो में आपके आधार नंबर के आख़िरी चार अंकों से ज़्यादा दिख रहा है। मास्क्ड आधार का उपयोग करें, जिसमें केवल आख़िरी चार अंक दिखते हैं। |
+| Refused — no square code | Retake it with the whole card in the frame, including the square code. | पूरा कार्ड, उसके चौकोर कोड सहित, फ़्रेम में रखकर फिर से फ़ोटो लें। |
+| Refused — the check failed | Something went wrong while checking this photo. Please retake it. | इस फ़ोटो की जाँच में कुछ गड़बड़ हुई। कृपया फिर से फ़ोटो लें। |
+| How to get a masked Aadhaar (branch (b)) | To get a masked Aadhaar, download it from UIDAI's myAadhaar website or the mAadhaar app and choose "masked Aadhaar". Print it, or open it on another phone or computer, and photograph that. | मास्क्ड आधार पाने के लिए, UIDAI की myAadhaar वेबसाइट या mAadhaar ऐप से उसे डाउनलोड करें और "मास्क्ड आधार" चुनें। उसका प्रिंट निकालें, या उसे किसी दूसरे फ़ोन या कंप्यूटर पर खोलें, और उसकी फ़ोटो लें। |
+| Upload failed | The photo could not be sent. Check your connection and try again. | फ़ोटो नहीं भेजी जा सकी। अपना इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें। |
+| Review — title | Check and send | जाँचें और भेजें |
+| Review — rows | PAN card: sent · Aadhaar: sent · Your photo: sent | पैन कार्ड: भेजा गया · आधार: भेजा गया · आपकी फ़ोटो: भेजी गई |
+| Review — busy | Sending… | भेजा जा रहा है… |
+| Review — Submit | reuses `kyc.manual_submit` (Submit my details) | reuses `kyc.manual_submit` (मेरा विवरण जमा करें) |
+
+Staff (English only, approved as drafted): DL12 (a), (b), (d)–(j) exactly as written above; (c) the two new reason labels —
+*"The photos could not be read"* and *"The Aadhaar photo showed the whole number"*.
+
 **DL13 — Go-live (Row 61, `identity-documents-live`).** Legs: (a) PQ1–PQ5 ruled and reflected (incl. the consent text's retention
 sentence re-worded after PQ2 / PQ3); (b) counsel — each answered, OR recorded un-answered by BigDev's explicit call, item by item:
 the registration counsel list's question (2) (masked-copy guarantee + reg 16A(3) storage consent) and question (3) (erasing an
@@ -786,10 +827,10 @@ it. It blocks ⛔ build and ⛔ merge.
 | **O1** | Does the typed-in route stay — and for whom? | **ANSWERED 2026-11-29: "Keep, open to all (Recommended)".** **Keep it, open to EVERYONE, as the named alternative**: `kyc.manual_cta` keeps opening it; the documents flow's consent screen links to it as *"I don't want to send photos, or I don't have a PAN card or Aadhaar card"*; the typed-in step links back with *"Send photos instead"* (DL5). Those members are checked by A (built). | `-502` item 1's own ratified words carry the route (A checks *"against what the member typed in"*; its cost: *"the typed-in route is open by default"*), BigDev's clarification in `-502` keeps A *"for a member who typed their details in"*, and E's accepted cost is *"a member without a PAN card cannot use E"* — refusing them would exclude members (the Panel's). An alternative open only to "I don't have the cards" would make a person who has them but declines storage say something untrue — against s.8A(3)(c) (the alternative is told) and DPDP s.6(1) (consent is free). `-482` item 1's *"typed-in route is replaced"* (the author's) is narrowed BY NAME in `-531`, with every site that repeats it (sources table). Cost: an impostor can pick the typed route — they then face A, the stronger check. |
 | **O2** | How are the copies protected? | **ANSWERED 2026-11-29: "Plain bytes + signed URLs"** (recommended was: envelope-encrypt the bytes + API-streamed, audited, no-store reads). | Built as DL6 now states: a private bucket of its own, the provider's at-rest encryption, an audited 300 s signed link per view. Costs accepted: readable copies in the bucket, a bearer link for 300 s, a link that works until a failed delete is retried; the bucket's settings (DL13 (g)) carry the control. ADR-0034's KYC portion states it (Task 0.6). |
 | **O3** | Which camera? | **ANSWERED 2026-11-29: "In-app expo-camera (Recommended)".** **In-app `expo-camera`** (DL3). | Only an in-app camera can promise "⛔ copy in the gallery". Cost: a new native dependency and a rebuild of the dev client. |
-| **O4** | Block screenshots on the capture and preview screens? | **Yes** — `expo-screen-capture` (`usePreventScreenCapture`) on those screens only. | A screenshot lands in the gallery. Cost: one more native dependency; a person cannot keep their own screenshot (they hold the originals anyway). |
+| **O4** | Block screenshots on the capture and preview screens? | **ANSWERED 2026-11-29: "Yes, those screens only (Recommended)".** **Yes** — `expo-screen-capture` (`usePreventScreenCapture`) on those screens only. | A screenshot lands in the gallery. Cost: one more native dependency; a person cannot keep their own screenshot (they hold the originals anyway). |
 | **O5** | ⇒ **moved to the Panel as PQ5** (what the member's data download says about their copies is what the Trust DISCLOSES to a person about themselves — `-504` §0, `-508` §0 / Q3). | Built meanwhile: **the list only** — kind, the date taken, held / destroyed and the reason; ⛔ image (the export carries ⛔ file bytes today, F20). | Asked in the Task 0.5 note with an honest cost on each option: the list only (the person cannot download their own copies — they hold the originals); the images too (a ZIP on a phone or a computer then holds ID copies, which I2 avoids); nothing (under-serves the person's right of access — counsel's half, Row 61 (b)). ⛔ BigDev's to answer. |
-| **O6** | The words (DL12). | **Approve as drafted** (member words after you read the Hindi), incl. keeping `trustee_verified`'s console label for a confirmed E member (DL12 (g)). | — |
-| **O7** | PQ2's built-meanwhile: delete the copies of someone who never finishes joining after 30 days — and an unsubmitted draft after 30 days in any state (DL7 (a2))? | **Yes** (DL7 (a2), (e)) — the narrow side, and the Panel's own figure for drafts. | Cost: someone who returns on day 31 and finishes is checked by A; an abandoned draft of someone who joined another way outlives the joining by up to 30 days. Deleting is irreversible — but nothing is in production. |
+| **O6** | The words (DL12). | **ANSWERED 2026-11-29: approved — Hindi with one change, English and staff as drafted (DL12a).** **Approve as drafted** (member words after you read the Hindi), incl. keeping `trustee_verified`'s console label for a confirmed E member (DL12 (g)). | — |
+| **O7** | **ANSWERED 2026-11-29: "Switch O7 to 30 days (Recommended)"** (after a first "Keep until Panel rules" — the sent note says 30 days). PQ2's built-meanwhile: delete the copies of someone who never finishes joining after 30 days — and an unsubmitted draft after 30 days in any state (DL7 (a2))? | **Yes** (DL7 (a2), (e)) — the narrow side, and the Panel's own figure for drafts. | Cost: someone who returns on day 31 and finishes is checked by A; an abandoned draft of someone who joined another way outlives the joining by up to 30 days. Deleting is irreversible — but nothing is in production. |
 | **O8** | Which held copies may staff view and destroy (DL8a)? | **ANSWERED 2026-11-29: "Any held copy (Recommended)".** **Any held copy of a submitted set, in any state except `anonymized`, in the staff member's scope; the destroy act refused under a standing death report.** The 3.13 record is written only when the member is awaiting a check. | 3.13's "awaiting a check" rule (F9) refuses `pending-fee` people, every confirmed member and terminated members — "destroyed at once" would reach only a narrow window, and the copies Q4 B keeps for years could never be viewed again. Cost: a new access rule beside 3.13's (one pure function, its own legs); staff can view a confirmed member's copies (each view one awaited audit line) — a widening of `-504` item 1 for the copies (amended by name in `-531`) and a use after the check that counsel is asked about (s.8A(2)(b), Row 61 (b)); a District Admin cannot reach a `pending-fee` person who has no posting yet (the scope check fails closed — only the Pariwar Admin can); an UNSUBMITTED draft (even an Aadhaar copy a faulty gate let through) is out of staff reach until the sweep removes it after 30 days. |
 
 ## Acceptance Criteria
@@ -985,7 +1026,7 @@ it. It blocks ⛔ build and ⛔ merge.
 - [ ] **Task 0 — Governance first** ([[feedback_governance_commits_precede_implementation]]; nothing below Task 1 before 0.3–0.6 are committed)
   - [ ] 0.1 `git fetch origin`; re-read every number in the NUMBERS block across every ref and worktree; re-read `-502`, `-503`,
         `-516` and this file's Found facts F5–F13 at the new tip (a 3.13-area change since `f6011d6b` invalidates a DL — stop and say so).
-  - [ ] 0.2 Put O1–O4 and O6–O8 to BigDev (question dialogs, recommendations first; O5 is the Panel's — PQ5). Show BigDev the Hindi
+  - [x] 0.2 Put O1–O4 and O6–O8 to BigDev (question dialogs, recommendations first; O5 is the Panel's — PQ5). Show BigDev the Hindi
         drafts of the member words (DL12) BEFORE asking O6. Record the answers verbatim in the Debug Log. Then amend every site that
         states a proposed answer (DLs, ACs, Policy meaning, the Panel note) to the answers — grep each O's OLD wording across the whole
         file (footgun #71 (a)).
@@ -1002,7 +1043,7 @@ it. It blocks ⛔ build and ⛔ merge.
         a dated line on the `epics.md` Story 3.16 block (it still says *"retention and deletion as the Panel rules"*): ruled by `-502`
         item 3, built by `-531`, open PQ2–PQ5.
   - [ ] 0.4 Append roster Row 61 `identity-documents-live` (DL13's legs a–h, decision-authored `-531`), the next free row at that moment.
-  - [ ] 0.5 Write ONE Panel routing note from the TEMPLATE (`trustee-panel-routing-note-YYYY-MM-DD-3-16-uploaded-identity-documents.md`):
+  - [x] 0.5 Write ONE Panel routing note from the TEMPLATE (`trustee-panel-routing-note-YYYY-MM-DD-3-16-uploaded-identity-documents.md`):
         PQ1 ((a) the two reason lines — Hindi and English shown; (b) for an UNREADABLE photo, a meeting only or a retake too; (c)
         whether a person whose Aadhaar photo is destroyed outside an awaited check is told — told nothing / a card / an SMS); PQ2 (a
         person who never finishes joining, and a draft abandoned for another route — options incl. 30 days, "until they finish or ask",
@@ -1249,6 +1290,15 @@ the follow-up Q1 E / Q4 item, the registration counsel list, `3.13a-G3`, `3.13-R
 - **2026-11-29 — Task 0.5 DONE (written ahead of dev-story):** the Panel note
   `trustee-panel-routing-note-2026-11-29-3-16-uploaded-identity-documents.md` (PQ1–PQ5 as its Q1–Q5) — BigDev read the Hindi (*"Hindi
   is ok"*) and SENT it (*"sent"*), SENT line `382c3d5d`; ⏳ the ruling. Built until it rules: each question's "Built until you rule".
+- **2026-11-29 — Task 0.2, second part — DONE (O4, O6, O7; question dialogs, recommendations first; the member drafts shown in Hindi
+  with the English beside them BEFORE O6). BigDev's answers, verbatim:**
+  - O4 — *"Yes, those screens only (Recommended)"*.
+  - O6 — Hindi: *"Hindi approved with 1 change - मुझे फ़ोटो नहीं भेजनी हैं, या मेरे पास पैन कार्ड या आधार कार्ड नहीं है"* (the consent
+    screen's alternative link; drafted as "फ़ोटो नहीं भेजनी हैं, …"); English and staff: *"Approve as drafted (Recommended)"*; the two
+    new staff reason labels: *"Mirror member lines (Recommended)"*. Recorded as DL12a.
+  - O7 — first *"Keep until Panel rules"*; told that the SENT note's Q2 says "Built until you rule: A" (30 days), BigDev then chose
+    *"Switch O7 to 30 days (Recommended)"*. ⇒ O7 = 30 days (DL7 (a2), (e) as written); the sent note stays true; ⛔ correction owed.
+  - Task 0.2 is complete (O1–O4, O6–O8; O5 is PQ5). Next: Task 0.3 (`-531`), 0.4 (Row 61), 0.6 (ADR-0034 amendment), 0.7.
 
 ### Completion Notes List
 

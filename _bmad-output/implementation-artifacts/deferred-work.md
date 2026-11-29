@@ -4,6 +4,22 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: code review of 6-27e-visitor-reads-own-instructions.md (2026-11-29)
+
+- **6.27e-D1 — Uppercase ground-inspection UUIDs return a loader 500. MEDIUM, pre-existing.** The shared
+  `loadAssignment` in `apps/api/src/modules/claims/claims.ground-inspection.handlers.ts:363` compares the URL UUID literally
+  with PostgreSQL's lowercase id. Both the schema and lookup accept uppercase, then the comparison throws. Verified through
+  the new briefing PUT (500 instead of 200); the same comparison is unchanged on `main`. Normalize the shared comparison
+  and test case variants across its callers. **Trigger:** the next shared ground-inspection route/identifier cleanup.
+- **6.27e-D2 — Shared post-commit audit sink versus invariant family 8. MEDIUM, pre-existing architecture.**
+  `claims.ground-inspection.handlers.ts:12–17` explicitly commits mutations before emitting to `AuthAuditSink`, whose
+  `emit` API has no transaction. A crash in between can lose an audit after a durable write. Story 6.27e follows its
+  specified existing pattern and deliberately adds no domain event. Resolve the checklist's atomic-audit expectation
+  against the shared sink design (for example, durable delivery) across callers. **Trigger:** the next audit-durability
+  design change; do not invent a claim event merely to make this story appear covered.
+
+---
+
 ## Deferred from: create-story (Task 0.1 answers) of 6-27e-visitor-reads-own-instructions.md (2026-11-28)
 
 Story section: *Build decisions → "Not in this story — the relay idea"*; Debug Log (a).

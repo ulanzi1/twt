@@ -22,7 +22,7 @@ baseline_commit: 891f5529eba12380f7c199d993ef6d488e197b57
 
 # Story 6.27e: The Person Sent on a Ground Visit Reads the Instructions Written for Them `[SURFACE]`
 
-Status: review
+Status: in-progress
 
 > **WHAT THIS STORY IS.** It builds Trustee-ratified `2026-11-27-521` option C. The row was placed by author-commit
 > `2026-11-27-523` item 1. Story 6.27b (`done`) built option A, so today both of these stay withheld:
@@ -368,6 +368,92 @@ also erases the briefing; the visitor then sees "Not shown". To change a briefin
   - [x] 7.2 Update the File List, Completion Notes and Change Log. Set the sprint-status row `ready-for-dev → in-progress → review` with ONE combined ledger entry at completion ([[project_sprint_status_ledger]]), using the safe prepend ([[project_sprint_status_safe_prepend]]).
   - [x] 7.3 Commit on the story branch. Before the first push, check `@{u}` (it is `origin/main`), then push with an explicit refspec ([[project_story_branch_upstream_is_main]]). Land by fast-forward after review ([[feedback_land_prs_by_fast_forward]]).
     - 2026-11-29: committed on the story branch (`d48104b3` decision, `6ccbfac0` records, `006b10e3` code, then the completion records). ⛔ Pushed: the push and the landing come after review and are BigDev's to ask for; `@{u}` is still `origin/main`, so the first push must use the explicit refspec.
+
+### Review Findings
+
+2026-11-29 — `bmad-code-review`, full branch diff against `main` (`310e5881`), reviewed HEAD `b57703ac`:
+three independent layers (Blind Hunter, Edge Case Hunter, Acceptance Auditor), then source/call-site verification and
+focused runtime probes. **0 decision-needed, 6 patch, 2 defer, 5 dismissed. No HIGH finding survived triage.**
+All six patch items are MEDIUM; no Trustee Panel question is needed. Findings are recorded before choosing an action;
+no production code was changed in this review.
+
+- [ ] [Review][Patch] **R1 — Bind the briefing update to the claim in its URL.**
+  [`apps/api/src/modules/claims/claims.ground-inspection.handlers.ts:818`] — AC11 / invariant family 12.
+  `resolveAssignment` loads by tenant + visit id; `loadAssignment` does not check the URL claim. The new handler omits the
+  existing `requirePathClaim(request, assignment)` guard, so the scheduler of claim A's visit can PUT through an unrelated
+  or nonexistent claim B's URL and update A with 200. Live repro: expected 404, received 200. The scheduler and conduct
+  checks still hold; this is incorrect resource binding, not proof of an authorization escalation. Add the guard before
+  encryption/mutation and a regression asserting 404 and the original note unchanged.
+- [ ] [Review][Patch] **R2 — Refresh an untouched briefing editor when the server note changes.**
+  [`apps/admin/src/modules/ground-inspection/GroundInspectionPage.tsx:1197`] — AC11's current-note prefill.
+  `useState(assignment.notes)` seeds only on mount. A refetch after a save in another tab updates the card but leaves the
+  untouched editor showing the old instructions; pressing Save restores the obsolete text. Reproduced with the real
+  component and QueryClient: card showed `Updated in another tab.`, editor retained `Old briefing.`. Synchronize pristine
+  editors with fresh server text without discarding a dirty draft; handle a changed server note under a dirty draft
+  explicitly rather than silently replacing either version. Add a refetch regression.
+- [ ] [Review][Patch] **R3 — Preserve multiline briefing text when editing.**
+  [`apps/admin/src/modules/ground-inspection/GroundInspectionPage.tsx:1203`] — AC11.
+  The API accepts multiline notes, but the new single-line input strips line breaks. In a component repro, appending `!`
+  to `First line\nSecond line` sent `First lineSecond line!` to the API. Use a textarea retaining the warning's description
+  link and add a save-payload regression for line breaks.
+- [ ] [Review][Patch] **R4 — Prove the new mutation's tenant and actor denials.**
+  [`apps/api/tests/integration/claims/ground-inspection.spec.ts:736`] — invariant family 3, REAL GAP.
+  PUT `/briefing` has same-tenant colleague and rotated-district coverage, but no cross-Pariwar visit-id substitution or
+  tampered session naming a nonexistent non-human actor through this route. Shared guards appear sound; this is missing
+  required runtime proof, not a demonstrated tenant bypass. Add route-level denial legs with an authorized positive
+  control and assert that the target note/author/marker remain unchanged. The existing questionnaire spec's R6 session
+  tampering pattern is reusable.
+- [ ] [Review][Patch] **R5 — Prove briefing/findings serialization with two live connections.**
+  [`packages/domain/tests/integration/claim/ground-inspection-concurrency.spec.ts:50`] — invariant family 2, REAL GAP.
+  No concurrency spec invokes `updateGroundInspectionBriefing`; the new sequential refusal tests and M32 prove the
+  status check, not contention on `FOR UPDATE`. Removing only the lock while retaining the status check would leave
+  those legs green. Add a deterministic two-connection briefing-versus-findings race proving that the scheduler cannot
+  overwrite a findings note after waiting for its writer, and that note/author/marker remain consistent. The shared
+  assignment lock currently provides structural protection; its new writer needs the checklist's live proof.
+- [ ] [Review][Patch] **R6 — Obtain the complete green gate required by AC9.**
+  [`_bmad-output/implementation-artifacts/6-27e-visitor-reads-own-instructions.md:532`] — AC9 / Task 7.1.
+  The recorded final `pnpm ci:local` passed 40/41 jobs. Isolated reruns support the documented contention-flake explanation,
+  but do not satisfy AC9's requirement that the combined command exit 0. After the fixes, run it on a fresh isolated
+  container and record its exit code and counts; keep this criterion outstanding until then. Do not alter unrelated
+  production code merely to hide the disclosed timeout.
+- [x] [Review][Defer] **D1 — Uppercase visit UUIDs hit the shared loader's programming-error 500.**
+  [`apps/api/src/modules/claims/claims.ground-inspection.handlers.ts:363`] — MEDIUM, deferred, pre-existing.
+  Zod/PostgreSQL accept the uppercase UUID, but `loadAssignment` compares it literally with the lowercase stored id.
+  Live PUT repro: expected 200, received 500 `internal.error`. The exact comparison already exists on `main`; normalize
+  it in a shared ground-inspection route cleanup and add case-variant coverage across callers. This is not folded into R1.
+- [x] [Review][Defer] **D2 — The established post-commit audit sink is not transaction-atomic.**
+  [`apps/api/src/modules/claims/claims.ground-inspection.handlers.ts:12`] — MEDIUM, deferred, pre-existing architecture.
+  Family 8's literal same-transaction audit requirement is not met by the established post-commit sink: a crash after
+  commit and before emission loses the audit. The new handler follows the unchanged explicit architecture and Task 4b.2;
+  `AuthAuditSink.emit` accepts no transaction, and this writer deliberately emits no domain event. Resolve the checklist /
+  architecture discrepancy in the shared audit design rather than adding an invented domain event to this story.
+
+**Disposition, 2026-11-29:** BigDev selected **2 — Leave as action items**. R1–R6 remain unchecked; no patches applied.
+D1–D2 remain recorded in `deferred-work.md`. Story and sprint row move `review → in-progress` (ledger `2026-11-29i`).
+
+Verification performed in this review:
+
+- API helper unit spec: **16/16 passed**; touched admin component specs: **62/62 passed** (33 ground-inspection + 29
+  correction-closure).
+- Four touched API integration specs against the isolated story container `twt-6-27e-pg` on **:5447**: **105/105 passed**
+  (32 ground-inspection, 13 correction-closure, 51 approval-warnings-every-approver, 9 verifier-console-ground-inspection).
+  Log: `/private/tmp/twt-6-27e-review-live.log`. This review reused the story's existing isolated container; it did not
+  recreate it or claim a fresh-container AC9 run. The first sandboxed attempt could not connect; the permitted rerun passed.
+- Temporary regression probes: the mismatched-claim and uppercase-id API probes both went RED (200 vs expected 404;
+  500 vs expected 200); the stale-editor and multiline-save admin probes both went RED. Source copies retained under
+  `/private/tmp/twt-6-27e-review/`; API repro log `/private/tmp/twt-6-27e-review-repro.log`. Temporary tests removed from
+  the worktree after verification. No full `ci:local` rerun was performed during this review.
+
+Invariant lens: families 1, 5, 6, 9, 10 and 13 are covered by the existing/new guard, catalog, withholding, inherited-row,
+warning-name/description, note-state and status/alert tests or by documented construction. Family 2 has structural locking
+but lacks its required live new-writer proof (R5); family 3 lacks its required new-route denial proof (R4); family 12 has
+the demonstrated URL binding gap (R1). Family 8's inherited architecture conflict is D2. Untouched families skipped.
+
+Five candidates dismissed after context checks: blank/invisible-only notes follow the expressly specified `min(1)`
+contract; general draft-loss-on-navigation has no new promised protection here (the existing tracker is questionnaire
+answers only); a past successful-save message is not a claim that later edits were saved; plain whitespace rendering
+matches the specified plain-text surface (the actual edit data loss is R3); the unlocked claim-window read follows the
+explicit shared no-event writer semantics, with no distinct new regression established. None is presented as a proven fix.
 
 ## Dev Notes
 

@@ -16,6 +16,8 @@
 
 import { z } from 'zod';
 
+import { IdentityDocumentKind } from '../kyc/identity-documents.js';
+
 /** The staff member's result. */
 export const IDENTITY_CHECK_OUTCOMES = ['confirmed', 'not_confirmed'] as const;
 export const IdentityCheckOutcome = z.enum(IDENTITY_CHECK_OUTCOMES);
@@ -77,6 +79,8 @@ export const IDENTITY_CHECK_ERROR_CODES = {
   auditUnavailable: 'identity_validation.audit_unavailable',
   /** 503 (Story 3.13 review R3-P12): the member's number exists but could not be decrypted — ⛔ a number is shown. */
   mobileUnreadable: 'identity_validation.mobile_unreadable',
+  /** 503 (Story 3.16, Trap 11): a held photo's key could not be decrypted — ⛔ a silent gap, ⛔ a link. */
+  documentUnreadable: 'identity_validation.document_unreadable',
 } as const;
 
 const IsoDateTime = z.string().datetime({ offset: true });
@@ -102,6 +106,11 @@ export const IdentityCheckQueueEntry = z
     latest_outcome: IdentityCheckOutcome.nullable(),
     latest_decided_at: IsoDateTime.nullable(),
     attempt_count: z.number().int().min(0),
+    /**
+     * Story 3.16 (DL9 (e)) — `documents` only while the member's SUBMITTED set still HOLDS a photo (⛔ derived from the strength,
+     * which would say "Photos" after the copies were deleted); else `typed`.
+     */
+    route: z.enum(['documents', 'typed']),
   })
   .strict();
 export type IdentityCheckQueueEntry = z.output<typeof IdentityCheckQueueEntry>;
@@ -166,6 +175,16 @@ export const IdentityCheckDetailResponse = z
     /** DL4 — is an identity check awaited (the form shown)? */
     eligible: z.boolean(),
     history: z.array(IdentityCheckHistoryEntry),
+    /**
+     * Story 3.16 (DL9 (a), DL8a) — the HELD photos of the member's SUBMITTED set (⛔ bytes, ⛔ keys; each image is its own audited
+     * read), whatever the member's state except `anonymized`; under a standing death report the AADHAAR photo only (`-531` Q4 A).
+     * `null` when there are none to show.
+     */
+    documents: z
+      .array(z.object({ document_id: z.string().uuid(), kind: IdentityDocumentKind, captured_at: IsoDateTime }).strict())
+      .nullable(),
+    /** Story 3.16 — the "Check the uploaded photos" form is shown: a check is awaited AND every photo is held. */
+    documents_reviewable: z.boolean(),
   })
   .strict();
 export type IdentityCheckDetailResponse = z.output<typeof IdentityCheckDetailResponse>;
@@ -200,6 +219,46 @@ export const IdentityCheckRecordResponse = z
   })
   .strict();
 export type IdentityCheckRecordResponse = z.output<typeof IdentityCheckRecordResponse>;
+
+/** Story 3.16 (DL9 (b)) — ONE audited signed link to ONE photo: 300 s, ⛔ cached. */
+export const IdentityDocumentLinkResponse = z.object({ url: z.string().min(1), expires_at: IsoDateTime }).strict();
+export type IdentityDocumentLinkResponse = z.output<typeof IdentityDocumentLinkResponse>;
+
+const IdentityCheckNote = z
+  .string()
+  .trim()
+  .min(1)
+  .refine((s) => [...s].length <= IDENTITY_CHECK_NOTE_MAX_CODE_POINTS, {
+    message: `a note of at most ${IDENTITY_CHECK_NOTE_MAX_CODE_POINTS} characters`,
+  });
+
+/** The three reasons staff may CHOOSE on the "Check the uploaded photos" form (DL9 (d)); "whole number" is the destroy act's. */
+export const IDENTITY_CHECK_UPLOAD_REVIEW_REASONS = ['details_do_not_match', 'photo_does_not_match', 'documents_unreadable'] as const;
+
+/** Story 3.16 (DL9 (d)) — `POST …/identity-check/documents-review` (`Idempotency-Key`). The evidence kind is fixed by the route. */
+export const IdentityCheckDocumentsReviewRequest = z
+  .object({
+    outcome: IdentityCheckOutcome,
+    not_confirmed_reason: z.enum(IDENTITY_CHECK_UPLOAD_REVIEW_REASONS).nullable().optional(),
+    note: IdentityCheckNote.optional(),
+  })
+  .strict();
+export type IdentityCheckDocumentsReviewRequest = z.output<typeof IdentityCheckDocumentsReviewRequest>;
+
+/** Story 3.16 (DL8) — `POST …/identity-check/aadhaar-destroy` (`Idempotency-Key`). The note is REQUIRED (⛔ the number in it). */
+export const IdentityCheckAadhaarDestroyRequest = z.object({ note: IdentityCheckNote }).strict();
+export type IdentityCheckAadhaarDestroyRequest = z.output<typeof IdentityCheckAadhaarDestroyRequest>;
+
+export const IdentityCheckAadhaarDestroyResponse = z
+  .object({
+    document_id: z.string().uuid(),
+    /** 3.13's record was written (the member was awaiting a check) — else the photo was destroyed and ⛔ record written. */
+    record_written: z.boolean(),
+    /** The stored object is gone now; `false` ⇒ the sweep removes it within minutes. */
+    object_deleted: z.boolean(),
+  })
+  .strict();
+export type IdentityCheckAadhaarDestroyResponse = z.output<typeof IdentityCheckAadhaarDestroyResponse>;
 
 /** `POST …/admin/members/:memberId/identity-check/mobile` — the member's full number, ONE audited showing (DL6a). */
 export const IdentityCheckMobileResponse = z

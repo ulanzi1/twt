@@ -440,6 +440,8 @@ export interface IdentityCheckQueueEntry {
   readonly latestOutcome: IdentityValidationOutcome | null;
   readonly latestDecidedAt: Date | null;
   readonly attemptCount: number;
+  /** Story 3.16 (DL9 (e)) — the member's SUBMITTED set still HOLDS a photo (⛔ the strength, which outlives deleted copies). */
+  readonly documentsHeld: boolean;
 }
 
 export interface ListIdentityCheckQueueOptions {
@@ -464,6 +466,7 @@ interface QueueSqlRow extends Record<string, unknown> {
   latest_outcome: string | null;
   latest_decided_at: string | Date | null;
   attempt_count: string | number;
+  documents_held: boolean;
 }
 
 const toDate = (v: string | Date): Date => (v instanceof Date ? v : new Date(v));
@@ -507,7 +510,11 @@ export async function listIdentityCheckQueuePage(
     SELECT m.member_id, m.state::text AS state, m.created_at, p.district,
            v.outcome AS latest_outcome, v.decided_at AS latest_decided_at,
            (SELECT count(*) FROM member_identity_validations c
-             WHERE c.pariwar_id = m.pariwar_id AND c.member_id = m.member_id) AS attempt_count
+             WHERE c.pariwar_id = m.pariwar_id AND c.member_id = m.member_id) AS attempt_count,
+           EXISTS (SELECT 1 FROM member_identity_document_sets ds
+                     JOIN member_identity_documents dd ON dd.pariwar_id = ds.pariwar_id AND dd.set_id = ds.set_id
+                    WHERE ds.pariwar_id = m.pariwar_id AND ds.member_id = m.member_id
+                      AND ds.submitted_at IS NOT NULL AND dd.destroyed_at IS NULL) AS documents_held
       FROM members m
       JOIN member_kyc_profiles k ON k.pariwar_id = m.pariwar_id AND k.member_id = m.member_id
       LEFT JOIN LATERAL (
@@ -541,6 +548,7 @@ export async function listIdentityCheckQueuePage(
     latestOutcome: (r.latest_outcome as IdentityValidationOutcome | null) ?? null,
     latestDecidedAt: r.latest_decided_at === null ? null : toDate(r.latest_decided_at),
     attemptCount: Number(r.attempt_count),
+    documentsHeld: r.documents_held === true,
   }));
   return { entries: rows.slice(0, limit), hasMore: rows.length > limit };
 }

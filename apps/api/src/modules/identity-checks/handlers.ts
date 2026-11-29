@@ -17,16 +17,21 @@
 // ⚠ ⛔ CI gate scans this module (F7b) — the human-actor chain on each route is proved by its own API tests (AC12).
 
 import type {
+  IdentityCheckAadhaarDestroyRequest,
+  IdentityCheckAadhaarDestroyResponse,
   IdentityCheckDetailResponse,
+  IdentityCheckDocumentsReviewRequest,
   IdentityCheckHistoryEntry,
   IdentityCheckMobileResponse,
   IdentityCheckQueueQuery,
   IdentityCheckQueueResponse,
   IdentityCheckRecordRequest,
   IdentityCheckRecordResponse,
+  IdentityDocumentLinkResponse,
 } from '@twt/contracts';
+import { IDENTITY_DOCUMENT_URL_TTL_SECONDS } from '@twt/contracts';
 import { IDENTITY_CHECK_ERROR_CODES as CODES } from '@twt/contracts';
-import { audit as auditDomain, idempotency, ids, member as memberDomain, rbac, waOptIn } from '@twt/domain';
+import { audit as auditDomain, claim, idempotency, ids, kyc, member as memberDomain, rbac, waOptIn } from '@twt/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import { authEventToAuditInput } from '../../audit/audit-log-sink.js';
@@ -45,6 +50,7 @@ import { decryptMobile, maskMobile } from '../auth/shared/mobile-index.js';
 import { decryptKycField } from '../kyc/kyc-crypto.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import { loadActorGrants } from '../rbac/index.js';
+import { decryptIdentityDocumentKey } from '../kyc-documents/crypto.js';
 import { decryptIdentityCheckNote, encryptIdentityCheckNote } from './crypto.js';
 
 /** DL6 — the CHECK key: the detail and the record (`district_admin`, `pariwar_admin`; + derived super_admin). */
@@ -213,6 +219,132 @@ export function createIdentityCheckHandlers(deps: AppDeps) {
     );
   }
 
+  /**
+   * RECORD an act (DL13), shared by 3.13's route A and Story 3.16's E review (each with its own Idempotency-Key namespace and
+   * `route`): the idempotency claim → the scope tx opened INSIDE the try → COMMIT → the claim is no longer released (`settled`) →
+   * the audit line → THEN `recordResult`, whose failure is logged and ⛔ a 500 ([[project_idempotent_write_handler_shape]];
+   * `2026-11-26-504`, code review P13). Lifted out of `postRecord` unchanged (Story 3.16).
+   */
+  async function recordAct(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    act: {
+      readonly idemPrefix: string;
+      readonly outcome: IdentityCheckRecordRequest['outcome'];
+      readonly evidenceKind: memberDomain.IdentityValidationShape['evidenceKind'];
+      readonly documentKind: memberDomain.IdentityValidationShape['documentKind'];
+      readonly notConfirmedReason: memberDomain.IdentityValidationShape['notConfirmedReason'];
+      readonly note: string | undefined;
+      readonly route: memberDomain.IdentityValidationRoute;
+    },
+  ): Promise<IdentityCheckRecordResponse> {
+      const { actorId, p, pariwarId } = scopeOf(request);
+      const { memberId } = request.params as { memberId: string };
+      const raw = request.headers['idempotency-key'];
+      const key = (Array.isArray(raw) ? raw[0] : raw)?.trim();
+      if (!key) throw new BadRequestError('An Idempotency-Key header is required', CODES.idempotencyKeyRequired);
+
+      const idemKey = `${act.idemPrefix}:${p}:${memberId.toLowerCase()}:${actorId}:${key}`;
+      const claimed = await idempotencyStore.claim(idemKey, RECORD_IDEMPOTENCY_TTL_SECONDS);
+      if (claimed === 'already_claimed') {
+        const stored = await idempotencyStore.getResult(idemKey);
+        if (stored !== null) {
+          void reply.status(200);
+          return stored as IdentityCheckRecordResponse;
+        }
+        throw new ConflictError('A request with this Idempotency-Key is already in progress — please wait and retry', CODES.idempotencyInProgress);
+      }
+
+      let settled = false;
+      try {
+        let result: memberDomain.RecordIdentityValidationResult | undefined;
+        let failure: unknown;
+        try {
+          const display = await getDisplayName(deps.pool, actorId);
+          if (display == null || display.trim() === '') throw new AdminDisplayNameMissingError(actorId);
+          const notePlain = act.note !== undefined && act.note !== '' ? act.note : null;
+          const shape = {
+            outcome: act.outcome,
+            evidenceKind: act.evidenceKind,
+            documentKind: act.documentKind,
+            notConfirmedReason: act.notConfirmedReason,
+          };
+          // The SHAPE first — before anything is encrypted or read (the writer's own step 0, the same function).
+          const problem = memberDomain.identityValidationShapeProblem({ ...shape, noteCiphertext: notePlain });
+          if (problem !== null) throw new memberDomain.IdentityValidationRefusedError(memberId, 'invalid_shape', problem);
+          const noteCiphertext = notePlain !== null ? await encryptIdentityCheckNote(notePlain, p, enc) : null;
+
+          const scopeTx = await openScopeTx(deps, p);
+          let ok = false;
+          try {
+            result = await memberDomain.recordIdentityValidation(scopeTx.client, {
+              ...shape,
+              noteCiphertext,
+              pariwarId,
+              memberId: ids.memberId(memberId),
+              actorId,
+              actorDisplay: display,
+              route: act.route,
+            });
+            ok = true;
+          } finally {
+            await closeScopeTx(scopeTx, ok);
+          }
+        } catch (err) {
+          failure = err;
+        }
+
+        if (failure !== undefined || result === undefined) {
+          audit(request, 'admin_identity_check.identity_check_rejected', {
+            actorId,
+            pariwarId: p,
+            resourceLocator: locator(memberId),
+            context: { member_id: memberId.toLowerCase(), outcome: act.outcome, reason: auditReason(failure) },
+          });
+          return translate(failure);
+        }
+
+        const response: IdentityCheckRecordResponse = {
+          validation_id: result.validationId,
+          outcome: result.outcome,
+          superseded_validation_id: result.supersededValidationId,
+          state: result.state,
+          kyc_completed: result.kycCompleted,
+        };
+        // ⭐ COMMITTED (`2026-11-26-504`, code review P13): from here the claim is ⛔ released — a retry must not re-run an act that
+        // landed — and the audit line goes out STRAIGHT after the COMMIT, before the idempotency result is stored, so a failing
+        // `recordResult` can neither lose the line nor turn a committed act into a 500.
+        settled = true;
+        // ⛔ The note, the reason's words, a name. The outcome and the reason CODE are the record's.
+        audit(request, 'admin_identity_check.identity_check_recorded', {
+          actorId,
+          pariwarId: p,
+          resourceLocator: locator(memberId),
+          context: {
+            member_id: memberId.toLowerCase(),
+            validation_id: result.validationId,
+            outcome: result.outcome,
+            evidence_kind: act.evidenceKind,
+            document_kind: act.documentKind,
+            not_confirmed_reason: act.notConfirmedReason,
+            superseded_validation_id: result.supersededValidationId,
+            kyc_completed: result.kycCompleted,
+          },
+        });
+        try {
+          await idempotencyStore.recordResult(idemKey, response);
+        } catch (err) {
+          // The act and its audit line are done; only a REPLAY of this key is affected (it answers "in progress" until the hold ends).
+          request.log.error({ err: err instanceof Error ? err.name : 'unknown' }, 'identity-check: idempotency result not stored');
+        }
+        void reply.status(201);
+        return response;
+      } finally {
+        // Any failure after the claim releases it, so the SAME key can be retried at once.
+        if (!settled) await idempotencyStore.release(idemKey).catch(() => undefined);
+      }
+    }
+
   return {
     /**
      * GET — the QUEUE (DL11; `2026-11-26-504` item 3: a member with a death claim is ⛔ listed, and `has_more` says another page
@@ -251,6 +383,7 @@ export function createIdentityCheckHandlers(deps: AppDeps) {
           latest_outcome: r.latestOutcome,
           latest_decided_at: r.latestDecidedAt?.toISOString() ?? null,
           attempt_count: r.attemptCount,
+          route: r.documentsHeld ? 'documents' : 'typed',
         })),
         can_check: await holdsAnywhereHere(request, VALIDATE_IDENTITY_KEY),
         has_more: page.hasMore,
@@ -323,6 +456,18 @@ export function createIdentityCheckHandlers(deps: AppDeps) {
         live: h.live,
         note: h.live ? liveNote : null,
       }));
+      // Story 3.16 (DL9 (a), DL8a) — the HELD photos of the SUBMITTED set the reach rule admits (any state but `anonymized`;
+      // under a standing death report the Aadhaar photo only), ⛔ bytes; and whether the E form is shown.
+      const set = anonymized ? null : await kyc.readSubmittedIdentityDocumentSet(scopeTx.tx, pariwarId, mid);
+      const reachable =
+        set === null
+          ? []
+          : kyc
+              .heldCopies(set)
+              .filter((c) => kyc.identityDocumentAccessIneligibility({ state: d.state, deathReported: d.deathReported, kind: c.kind }) === null);
+      const documentsReviewable =
+        awaited && d.kyc?.verificationStrength === 'documents_uploaded' && set !== null && kyc.holdsEveryKind(set);
+
       // ⛔ A decrypted identity, a masked number and a note: never cached by the browser or an intermediary.
       void reply.header('cache-control', 'no-store');
       return {
@@ -337,6 +482,11 @@ export function createIdentityCheckHandlers(deps: AppDeps) {
         death_reported: d.deathReported,
         eligible: awaited,
         history,
+        documents:
+          reachable.length === 0
+            ? null
+            : reachable.map((c) => ({ document_id: c.documentId, kind: c.kind, captured_at: c.capturedAt.toISOString() })),
+        documents_reviewable: documentsReviewable,
       };
     },
 
@@ -346,112 +496,218 @@ export function createIdentityCheckHandlers(deps: AppDeps) {
      * ([[project_idempotent_write_handler_shape]]; `2026-11-26-504`, code review P13).
      */
     async postRecord(request: FastifyRequest, reply: FastifyReply): Promise<IdentityCheckRecordResponse> {
+      const body = request.body as IdentityCheckRecordRequest;
+      return recordAct(request, reply, {
+        idemPrefix: 'identity_validation.record',
+        outcome: body.outcome,
+        evidenceKind: body.evidence_kind ?? null,
+        documentKind: body.document_kind ?? null,
+        notConfirmedReason: body.not_confirmed_reason ?? null,
+        note: body.note,
+        // Story 3.16 DL2 (h) — route A: the writer refuses `uploaded_documents` and the two upload-only reasons here (400
+        // `identity_validation.invalid_shape`); the E review and the destroy act have their own routes.
+        route: 'in_person',
+      });
+    },
+
+    /**
+     * Story 3.16 (DL9 (b), DL8a, I6) — ONE photo, as ONE audited 300 s signed link. The same chain and key as the detail; the
+     * photo must be HELD in the member's SUBMITTED set (else 404 — a destroyed copy, a draft copy, another member's or another
+     * Pariwar's); the death report is read WITHOUT the lock ("a read never takes it") and under a standing report only the
+     * AADHAAR photo is served (`-531` Q4 A) — the PAN and the selfie answer the generic 409 `not_eligible` (the `-504` item 4
+     * shape), the audit reason keeping `death_reported`. The audit line is PERSISTED before the link is minted (a failed write
+     * is a 503 and ⛔ link); an undecryptable key is a 503 on this route (Trap 11); the response is ⛔ cached.
+     */
+    async getDocumentLink(request: FastifyRequest, reply: FastifyReply): Promise<IdentityDocumentLinkResponse> {
+      const { scopeTx, actorId, pariwarId, p } = scopeOf(request);
+      const { memberId, documentId } = request.params as { memberId: string; documentId: string };
+      const mid = ids.memberId(memberId);
+      const docId = documentId.toLowerCase();
+      const refuse = (reason: string, err: Error): never => {
+        audit(request, 'admin_identity_check.identity_document_view_rejected', {
+          actorId,
+          pariwarId: p,
+          resourceLocator: locator(memberId),
+          context: { member_id: memberId.toLowerCase(), document_id: docId, reason },
+        });
+        throw err;
+      };
+      const set = await kyc.readSubmittedIdentityDocumentSet(scopeTx.tx, pariwarId, mid);
+      const copy = set?.documents.find((d) => d.documentId === docId && d.destroyedAt === null) ?? null;
+      if (copy === null || copy.storageObjectKeyCiphertext === null) {
+        return refuse('not_found', new NotFoundError('Photo not found', CODES.notFound));
+      }
+      const state = await memberDomain.getCurrentMemberState(scopeTx.tx, mid);
+      const deathReported = await claim.isDeathReportStanding(scopeTx.tx, pariwarId, mid);
+      const why = kyc.identityDocumentAccessIneligibility({ state, deathReported, kind: copy.kind });
+      if (why !== null) return refuse(why, new ConflictError(REFUSAL_MESSAGES.not_eligible, CODES.notEligible));
+      let objectKey: string;
+      try {
+        objectKey = await decryptIdentityDocumentKey(copy.storageObjectKeyCiphertext, p, enc);
+      } catch (err) {
+        request.log.error({ err: err instanceof Error ? err.name : 'unknown' }, 'identity-check: a photo key could not be decrypted');
+        throw new ServiceUnavailableError('This photo could not be opened. Try again later.', CODES.documentUnreadable);
+      }
+      // ⭐ WHO opened WHICH photo — ⛔ the bytes, ⛔ the key. PERSISTED before the link exists.
+      await auditDisclosure(request, 'admin_identity_check.identity_document_viewed', {
+        actorId,
+        pariwarId: p,
+        resourceLocator: locator(memberId),
+        context: { member_id: memberId.toLowerCase(), document_id: docId, kind: copy.kind, death_reported: deathReported },
+      });
+      const url = await deps.identityDocumentStorage.signedReadUrl(objectKey, IDENTITY_DOCUMENT_URL_TTL_SECONDS);
+      void reply.header('cache-control', 'no-store');
+      return { url, expires_at: new Date(deps.clock().getTime() + IDENTITY_DOCUMENT_URL_TTL_SECONDS * 1000).toISOString() };
+    },
+
+    /**
+     * Story 3.16 (DL9 (d)) — the "Check the uploaded photos" form: 3.13's record with the evidence kind FIXED `uploaded_documents`
+     * and `route: 'uploaded_documents'` (the writer requires the strength `documents_uploaded` and a submitted set holding every
+     * photo, read under the intake lock). The same idempotency, COMMIT-then-audit and refusal mapping as route A.
+     */
+    async postDocumentsReview(request: FastifyRequest, reply: FastifyReply): Promise<IdentityCheckRecordResponse> {
+      const body = request.body as IdentityCheckDocumentsReviewRequest;
+      return recordAct(request, reply, {
+        idemPrefix: 'identity_validation.documents_review',
+        outcome: body.outcome,
+        evidenceKind: 'uploaded_documents',
+        documentKind: null,
+        notConfirmedReason: body.not_confirmed_reason ?? null,
+        note: body.note,
+        route: 'uploaded_documents',
+      });
+    },
+
+    /**
+     * Story 3.16 (DL8, DL8a) — destroy the Aadhaar photo that shows the whole number. ONE transaction: the intake lock FIRST (a
+     * standing death report does NOT refuse this act — `-531` Q4 A); the reach rule (⛔ `anonymized`; the SUBMITTED set must
+     * hold an Aadhaar photo — else 409); the copy marked `aadhaar_number_visible`; THEN — only while the member is awaiting a check
+     * and ⛔ death report stands — 3.13's record `not_confirmed` / `uploaded_documents` / `aadhaar_number_visible` (`route:
+     * 'destroy'`); otherwise ⛔ record (the member is told nothing — `-531` Q1 (c) A). After COMMIT the object is deleted at once;
+     * a failure leaves it to the sweep (`object_deleted: false`). The audit line (⛔ the note, ⛔ the bytes) is awaited after COMMIT —
+     * a failed write is a 503 but the destruction stands.
+     */
+    async postAadhaarDestroy(request: FastifyRequest, reply: FastifyReply): Promise<IdentityCheckAadhaarDestroyResponse> {
       const { actorId, p, pariwarId } = scopeOf(request);
       const { memberId } = request.params as { memberId: string };
-      const body = request.body as IdentityCheckRecordRequest;
+      const mid = ids.memberId(memberId);
+      const body = request.body as IdentityCheckAadhaarDestroyRequest;
       const raw = request.headers['idempotency-key'];
       const key = (Array.isArray(raw) ? raw[0] : raw)?.trim();
       if (!key) throw new BadRequestError('An Idempotency-Key header is required', CODES.idempotencyKeyRequired);
-
-      const idemKey = `identity_validation.record:${p}:${memberId.toLowerCase()}:${actorId}:${key}`;
+      const idemKey = `identity_validation.aadhaar_destroy:${p}:${memberId.toLowerCase()}:${actorId}:${key}`;
       const claimed = await idempotencyStore.claim(idemKey, RECORD_IDEMPOTENCY_TTL_SECONDS);
       if (claimed === 'already_claimed') {
         const stored = await idempotencyStore.getResult(idemKey);
         if (stored !== null) {
           void reply.status(200);
-          return stored as IdentityCheckRecordResponse;
+          return stored as IdentityCheckAadhaarDestroyResponse;
         }
         throw new ConflictError('A request with this Idempotency-Key is already in progress — please wait and retry', CODES.idempotencyInProgress);
       }
+      const rejected = (reason: string): void =>
+        audit(request, 'admin_identity_check.identity_document_destroy_rejected', {
+          actorId,
+          pariwarId: p,
+          resourceLocator: locator(memberId),
+          context: { member_id: memberId.toLowerCase(), reason },
+        });
 
       let settled = false;
       try {
-        let result: memberDomain.RecordIdentityValidationResult | undefined;
-        let failure: unknown;
+        const display = await getDisplayName(deps.pool, actorId);
+        if (display == null || display.trim() === '') throw new AdminDisplayNameMissingError(actorId);
+        let destroyed: kyc.DestroyedCopy | undefined;
+        let recordWritten = false;
+        const scopeTx = await openScopeTx(deps, p);
+        let ok = false;
         try {
-          const display = await getDisplayName(deps.pool, actorId);
-          if (display == null || display.trim() === '') throw new AdminDisplayNameMissingError(actorId);
-          const notePlain = body.note !== undefined && body.note !== '' ? body.note : null;
-          const shape = {
-            outcome: body.outcome,
-            evidenceKind: body.evidence_kind ?? null,
-            documentKind: body.document_kind ?? null,
-            notConfirmedReason: body.not_confirmed_reason ?? null,
-          };
-          // The SHAPE first — before anything is encrypted or read (the writer's own step 0, the same function).
-          const problem = memberDomain.identityValidationShapeProblem({ ...shape, noteCiphertext: notePlain });
-          if (problem !== null) throw new memberDomain.IdentityValidationRefusedError(memberId, 'invalid_shape', problem);
-          const noteCiphertext = notePlain !== null ? await encryptIdentityCheckNote(notePlain, p, enc) : null;
-
-          const scopeTx = await openScopeTx(deps, p);
-          let ok = false;
-          try {
-            result = await memberDomain.recordIdentityValidation(scopeTx.client, {
-              ...shape,
-              noteCiphertext,
+          const deathReported = await claim.lockAndReadDeathReport(scopeTx.client, pariwarId, mid);
+          if (!(await memberDomain.memberExists(scopeTx.tx, pariwarId, mid))) {
+            rejected('not_found');
+            throw new NotFoundError('Member not found', CODES.notFound);
+          }
+          const state = await memberDomain.getCurrentMemberState(scopeTx.tx, mid);
+          const set = await kyc.readSubmittedIdentityDocumentSet(scopeTx.tx, pariwarId, mid);
+          const aadhaar = set === null ? undefined : kyc.heldCopies(set).find((c) => c.kind === 'aadhaar_masked');
+          const why = aadhaar === undefined ? 'no_held_aadhaar' : kyc.identityDocumentAccessIneligibility({ state, deathReported, kind: aadhaar.kind });
+          if (aadhaar === undefined || why !== null) {
+            rejected(why ?? 'no_held_aadhaar');
+            throw new ConflictError(REFUSAL_MESSAGES.not_eligible, CODES.notEligible);
+          }
+          [destroyed] = await kyc.destroyIdentityDocuments(scopeTx.client, {
+            pariwarId,
+            memberId: mid,
+            documentIds: [aadhaar.documentId],
+            reason: 'aadhaar_number_visible',
+            actorId,
+          });
+          if (destroyed === undefined) throw new ConflictError(REFUSAL_MESSAGES.not_eligible, CODES.notEligible);
+          // 3.13's record ONLY while the member is awaiting a check (its eligibility rule, ⛔ a death report standing).
+          const detail = await memberDomain.readIdentityCheckDetail(scopeTx.tx, pariwarId, mid, deps.clock());
+          if (detail !== null && detail.ineligibility === null && !deathReported) {
+            await memberDomain.recordIdentityValidation(scopeTx.client, {
+              outcome: 'not_confirmed',
+              evidenceKind: 'uploaded_documents',
+              documentKind: null,
+              notConfirmedReason: 'aadhaar_number_visible',
+              noteCiphertext: await encryptIdentityCheckNote(body.note, p, enc),
               pariwarId,
-              memberId: ids.memberId(memberId),
+              memberId: mid,
               actorId,
               actorDisplay: display,
-              // Story 3.16 DL2 (h) — route A: the writer refuses `uploaded_documents` and the two upload-only reasons here
-              // (400 `identity_validation.invalid_shape`); the E review and the destroy act have their own routes.
-              route: 'in_person',
+              route: 'destroy',
             });
-            ok = true;
-          } finally {
-            await closeScopeTx(scopeTx, ok);
+            recordWritten = true;
+          }
+          ok = true;
+        } catch (err) {
+          if (!(err instanceof NotFoundError) && !(err instanceof ConflictError)) rejected(auditReason(err));
+          throw err instanceof memberDomain.IdentityValidationRefusedError ? translate(err) : err;
+        } finally {
+          await closeScopeTx(scopeTx, ok);
+        }
+        // ⭐ COMMITTED — the destruction stands; from here the claim is ⛔ released.
+        settled = true;
+        let objectDeleted = false;
+        try {
+          if (destroyed.storageObjectKeyCiphertext !== '') {
+            await deps.identityDocumentStorage.delete(await decryptIdentityDocumentKey(destroyed.storageObjectKeyCiphertext, p, enc));
+            const tx = await openScopeTx(deps, p);
+            let done = false;
+            try {
+              objectDeleted = await kyc.recordIdentityDocumentObjectDeleted(tx.tx, pariwarId, destroyed.documentId);
+              done = true;
+            } finally {
+              await closeScopeTx(tx, done);
+            }
           }
         } catch (err) {
-          failure = err;
+          objectDeleted = false;
+          request.log.warn({ err: err instanceof Error ? err.name : 'unknown' }, 'identity-check: the destroyed photo was not deleted now — the sweep retries it');
         }
-
-        if (failure !== undefined || result === undefined) {
-          audit(request, 'admin_identity_check.identity_check_rejected', {
-            actorId,
-            pariwarId: p,
-            resourceLocator: locator(memberId),
-            context: { member_id: memberId.toLowerCase(), outcome: body.outcome, reason: auditReason(failure) },
-          });
-          return translate(failure);
+        const response: IdentityCheckAadhaarDestroyResponse = { document_id: destroyed.documentId, record_written: recordWritten, object_deleted: objectDeleted };
+        try {
+          await idempotencyStore.recordResult(idemKey, response);
+        } catch (err) {
+          request.log.error({ err: err instanceof Error ? err.name : 'unknown' }, 'identity-check: idempotency result not stored');
         }
-
-        const response: IdentityCheckRecordResponse = {
-          validation_id: result.validationId,
-          outcome: result.outcome,
-          superseded_validation_id: result.supersededValidationId,
-          state: result.state,
-          kyc_completed: result.kycCompleted,
-        };
-        // ⭐ COMMITTED (`2026-11-26-504`, code review P13): from here the claim is ⛔ released — a retry must not re-run an act that
-        // landed — and the audit line goes out STRAIGHT after the COMMIT, before the idempotency result is stored, so a failing
-        // `recordResult` can neither lose the line nor turn a committed act into a 500.
-        settled = true;
-        // ⛔ The note, the reason's words, a name. The outcome and the reason CODE are the record's.
-        audit(request, 'admin_identity_check.identity_check_recorded', {
+        // The line (⛔ the note, ⛔ the bytes) — awaited; a failed write tells staff to reload, the destruction stands.
+        await auditDisclosure(request, 'admin_identity_check.identity_document_destroyed', {
           actorId,
           pariwarId: p,
           resourceLocator: locator(memberId),
           context: {
             member_id: memberId.toLowerCase(),
-            validation_id: result.validationId,
-            outcome: result.outcome,
-            evidence_kind: body.evidence_kind ?? null,
-            document_kind: body.document_kind ?? null,
-            not_confirmed_reason: body.not_confirmed_reason ?? null,
-            superseded_validation_id: result.supersededValidationId,
-            kyc_completed: result.kycCompleted,
+            document_id: destroyed.documentId,
+            reason: 'aadhaar_number_visible',
+            record_written: recordWritten,
+            object_deleted: objectDeleted,
           },
         });
-        try {
-          await idempotencyStore.recordResult(idemKey, response);
-        } catch (err) {
-          // The act and its audit line are done; only a REPLAY of this key is affected (it answers "in progress" until the hold ends).
-          request.log.error({ err: err instanceof Error ? err.name : 'unknown' }, 'identity-check: idempotency result not stored');
-        }
-        void reply.status(201);
+        void reply.status(200);
         return response;
       } finally {
-        // Any failure after the claim releases it, so the SAME key can be retried at once.
         if (!settled) await idempotencyStore.release(idemKey).catch(() => undefined);
       }
     },

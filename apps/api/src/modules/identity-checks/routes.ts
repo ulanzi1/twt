@@ -20,6 +20,10 @@ import {
   IdentityCheckQueueResponse,
   IdentityCheckRecordRequest,
   IdentityCheckRecordResponse,
+  IdentityCheckAadhaarDestroyRequest,
+  IdentityCheckAadhaarDestroyResponse,
+  IdentityCheckDocumentsReviewRequest,
+  IdentityDocumentLinkResponse,
 } from '@twt/contracts';
 import { ids, memberGeo, rbac } from '@twt/domain';
 import type { FastifyInstance, FastifyRequest, preHandlerHookHandler } from 'fastify';
@@ -38,6 +42,8 @@ const TAG = 'identity-checks';
 
 const PariwarParam = z.object({ pariwarId: z.string().uuid() }).strict();
 const MemberParam = z.object({ pariwarId: z.string().uuid(), memberId: z.string().uuid() }).strict();
+/** Story 3.16 — a member's photo. */
+const DocumentParam = z.object({ pariwarId: z.string().uuid(), memberId: z.string().uuid(), documentId: z.string().uuid() }).strict();
 
 /**
  * Stash the scope this caller is gated at for `key` (see the header). `mode: 'member'` resolves a district caller against the
@@ -161,5 +167,64 @@ export function registerIdentityCheckRoutes(app: FastifyInstance, deps: AppDeps)
       ],
     },
     h.postRevealMobile,
+  );
+
+  // ── Story 3.16 — the staff review of uploaded photos (DL8, DL8a, DL9) — the CHECK key and chain, exactly as the detail ──
+  // DL9 (b) — ONE photo as ONE audited 300 s signed link (persisted before the link exists; ⛔ cached).
+  r.get(
+    '/api/v1/p/:pariwarId/admin/members/:memberId/identity-check/documents/:documentId',
+    {
+      schema: { params: DocumentParam, response: { 200: IdentityDocumentLinkResponse }, tags: [TAG] },
+      config: { rateLimit: limits.read },
+      preHandler: [
+        requireAdminSession(deps),
+        scopeResolutionHook(deps),
+        resolveIdentityCheckScope(deps, VALIDATE_IDENTITY_KEY, 'member'),
+        gate(VALIDATE_IDENTITY_KEY),
+      ],
+    },
+    h.getDocumentLink,
+  );
+
+  // DL9 (d) — "Check the uploaded photos": 3.13's record on route E (the evidence kind fixed). `Idempotency-Key` required.
+  r.post(
+    '/api/v1/p/:pariwarId/admin/members/:memberId/identity-check/documents-review',
+    {
+      schema: {
+        params: MemberParam,
+        body: IdentityCheckDocumentsReviewRequest,
+        response: { 200: IdentityCheckRecordResponse, 201: IdentityCheckRecordResponse },
+        tags: [TAG],
+      },
+      config: { rateLimit: limits.write },
+      preHandler: [
+        requireAdminSession(deps),
+        scopeResolutionHook(deps),
+        resolveIdentityCheckScope(deps, VALIDATE_IDENTITY_KEY, 'member'),
+        gate(VALIDATE_IDENTITY_KEY),
+      ],
+    },
+    h.postDocumentsReview,
+  );
+
+  // DL8 — destroy an Aadhaar photo that shows the whole number. `Idempotency-Key` required; allowed under a death report (`-531` Q4 A).
+  r.post(
+    '/api/v1/p/:pariwarId/admin/members/:memberId/identity-check/aadhaar-destroy',
+    {
+      schema: {
+        params: MemberParam,
+        body: IdentityCheckAadhaarDestroyRequest,
+        response: { 200: IdentityCheckAadhaarDestroyResponse },
+        tags: [TAG],
+      },
+      config: { rateLimit: limits.write },
+      preHandler: [
+        requireAdminSession(deps),
+        scopeResolutionHook(deps),
+        resolveIdentityCheckScope(deps, VALIDATE_IDENTITY_KEY, 'member'),
+        gate(VALIDATE_IDENTITY_KEY),
+      ],
+    },
+    h.postAadhaarDestroy,
   );
 }

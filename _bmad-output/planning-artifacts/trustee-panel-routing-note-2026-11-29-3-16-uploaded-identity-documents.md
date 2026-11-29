@@ -1,6 +1,6 @@
 # Trustee Panel routing note — the photos of ID documents a person sends when DigiLocker does not work: two new reasons a member is told, what happens to the photos when someone never finishes joining or is terminated, an Aadhaar photo found after a death, and what the member's data download shows
 
-> **Status: SENT 2026-11-29** (BigDev: *"sent"*). ⚠ Not recorded: the channel, the send time, and whether the text sent is identical
+> **Status: SENT and RULED 2026-11-29 — Decision `2026-11-29-531`** (Trustee-ratified, DR + KB; relayed by BigDev). Sent: BigDev, *"sent"*. ⚠ Not recorded: the channel, the send time, and whether the text sent is identical
 > to this file as committed at `0dbf0b6c` (the file is unchanged from `0dbf0b6c` to the tip `a1b4efb5`). Owed item (3) was ⛔ run
 > before sending; it was run AFTER, at `a1b4efb5`, and every command returned what E4 says (four decisions found, both note quotes
 > found, `-508` Consequence 1 found, the appeal module's no-deadline line found, the withdrawal states found, three `lock_in_expired`
@@ -53,10 +53,22 @@ These are questions about people, ⛔ about code.
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-11-29 — Decision `2026-11-29-531` (Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new
-> decision id. ⭐ Everything below is then kept **unedited** as the questions **as they were put**
+> As relayed by BigDev: *"by DR and KB / Q1 (a) - approved, Q1 (b) B, Q1 (c) A / Q2 A, Q3 A, Q4 A, Q5 A"*.
+>
+> - **Q1 (a) — approved:** the two new reason lines, English and Hindi, as written.
+> - **Q1 (b) — B:** a person whose photo was too unclear may send the photos again; a meeting stays open (our suggestion). ⚠ The
+>   new "how" line for that reason comes back to the Panel (as the option said) — ⛔ drafted yet.
+> - **Q1 (c) — A:** told nothing (⛔ our suggestion, which was B).
+> - **Q2 — A:** deleted after 30 days (our suggestion). **Q3 — A:** kept as for a member (our suggestion).
+> - **Q4 — A:** staff may open and delete an Aadhaar photo showing the whole number even after a death is reported; nothing else
+>   is erased (our suggestion). The decision reads "open" narrowly — the Aadhaar photo only (BigDev may object).
+> - **Q5 — A:** the list only (our suggestion).
+>
+> ⛔ NOT covered (see the decision): the Q3 confirm (a lapse is ⛔ "leaving") was ⛔ answered and stays our reading; every legal
+> half (Q2's DPDP s.8(7), Q4's s.8A(4)(b) against `-423`, Q5's right of access) is counsel's and stays open; WHERE the Q1 (b) re-send
+> is built is BigDev's. Everything below is **unedited** — the questions **as they were put**
 > ([[feedback_supersede_never_reinterpret]]).
 
 ---

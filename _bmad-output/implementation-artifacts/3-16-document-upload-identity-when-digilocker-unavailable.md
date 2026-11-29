@@ -1157,7 +1157,7 @@ it. It blocks ⛔ build and ⛔ merge.
   - [x] 6.3 The export's top-level `identityDocuments` list (contract + `SECTION_SCHEMAS` — AC 14).
   - [x] 6.4 Live-DB + jobs legs (AC 11, 14).
 
-- [ ] **Task 7 — Member notice (DL10)** (AC 12): contract enum, the app's two maps, the two reason keys (en + hi), tests.
+- [x] **Task 7 — Member notice (DL10)** (AC 12): contract enum, the app's two maps, the two reason keys (en + hi), tests.
 
 - [ ] **Task 8 — Fences, gates and records** (AC 13, 15, 17, 18)
   - [ ] 8.1 The four fences of AC 13 (with their allow-lists exactly as written there), each green at the pin and red on a planted
@@ -1504,6 +1504,12 @@ the follow-up Q1 E / Q4 item, the registration counsel list, `3.13a-G3`, `3.13-R
     sweep's death lock skipped, its re-read skipped, its state re-read skipped, 28 days for 30, a retry failure aborting the
     run, rows tried this run not excluded; the withdrawal mark removed, the anonymize mark removed, each caller's delete
     removed, the deletion not recorded; the export list emptied, its status always `held`, a key leaked into it.
+- **2026-11-30 — Task 7 (the member notice) — DONE.** The contract enum, the app's two maps (`IDENTITY_CHECK_HOW_KEY_BY_REASON`,
+  `IDENTITY_CHECK_REASON_KEY_BY_REASON`) and the two reason keys in `en` / `hi` landed with Task 2; their copy legs (the approved
+  words through the real `t()`, both maps as literals) were green. Added: the CARD's render legs iterate route E's two reasons too
+  (`identity-check-notice-card.test.ts` — its literal how-key map gains them, an AC 15-shaped expected edit), and a leg pins
+  that the rendered reasons ARE `IDENTITY_CHECK_NOT_CONFIRMED_REASONS` (a reason with no card leg fails). Mutant red: the
+  Aadhaar reason mapped to `how_details`. Mobile notice suites 46 green.
 
 ### Completion Notes List
 

@@ -11,6 +11,7 @@ import { QueryClient, QueryClientProvider, dehydrate } from '@tanstack/react-que
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { t as realT } from '@twt/i18n'
+import { IDENTITY_CHECK_NOT_CONFIRMED_REASONS } from '@twt/contracts'
 
 type Notice = { notice: { reason: string } | null }
 
@@ -83,6 +84,9 @@ const HOW_KEY = {
   photo_does_not_match: 'identity_check.notice.how',
   no_document_shown: 'identity_check.notice.how',
   member_not_reached: 'identity_check.notice.how_not_reached',
+  // Story 3.16 (DL10, AC 12 — an expected edit: the iteration gains route E's two reasons; `-531` Q1 (a) keeps the existing how-line).
+  documents_unreadable: 'identity_check.notice.how',
+  aadhaar_number_visible: 'identity_check.notice.how',
 } as const
 const REASONS = Object.keys(HOW_KEY) as (keyof typeof HOW_KEY)[]
 const HOW_KEYS = ['identity_check.notice.how', 'identity_check.notice.how_not_reached', 'identity_check.notice.how_details'] as const
@@ -228,6 +232,9 @@ describe('<IdentityCheckNoticeCard> renders NOTHING unless a SUCCESSFUL read car
 })
 
 describe('the words — the REAL `t()`, each reason, both locales (DL3, DL7)', () => {
+  it('⭐ Story 3.16 (AC 12) — the rendered reasons are EVERY reason the notice contract can carry (⛔ a reason with no card leg)', () => {
+    expect([...REASONS].sort()).toEqual([...IDENTITY_CHECK_NOT_CONFIRMED_REASONS].sort())
+  })
   for (const locale of ['en', 'hi'] as const) {
     for (const reason of REASONS) {
       it(`[${locale}] ${reason}: the title, exactly ONE reason line (its own), exactly ONE how line (the map's), the action words; ONE button whose label carries all four`, async () => {

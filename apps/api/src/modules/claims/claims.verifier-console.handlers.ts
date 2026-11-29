@@ -77,7 +77,7 @@ import { decryptClaimDocumentField } from './claim-document-crypto.js';
 import { decryptGroundInspectionField } from './ground-inspection-crypto.js';
 import { underSavepoint } from './later-approval-warnings.js';
 import { decryptVerifierRationale } from './verifier-decision-crypto.js';
-import { type HiddenClaims, readClaimsHiddenFromReader, withheldReasonOn, withheldUnlessAuthor } from './hidden-reader-notes.js';
+import { type HiddenClaims, readClaimsHiddenFromReader, visitNoteWithheld, withheldReasonOn, withheldUnlessAuthor } from './hidden-reader-notes.js';
 
 /** The verifier-console READ key (Story 6.10, catalog v13) — gates the route (district dimension). */
 export const VERIFIER_CONSOLE_KEY = 'claim.verify';
@@ -1167,6 +1167,10 @@ async function assembleGroundInspection(
    * this reader (`null` ⇔ ⛔ withheld) — unless the reader is the note's / caption's RECORDED author (migration 0159;
    * `isSameActorId`); a pre-0159 row (⛔ author) stays withheld, inherited rows included (fail CLOSED). The flag is set on
    * EVERY row / photo of a hidden reader they did ⛔ author, note or ⛔ note (Y3 — presence ⛔ signals). ⛔ Never decrypted.
+   * ⭐ Story 6.27e (6.27b Y2 A superseded for the briefing by Trustee-ratified `2026-11-27-521` C; `2026-11-29-530` VB1 (C)
+   * with the status conjunct) — a visit NOTE goes through `visitNoteWithheld`, the ground-inspection detail's ONE rule: the
+   * row's inspector also reads the note written AS the briefing while the row is `scheduled` (own AND inherited rows go
+   * through it — an inherited row is `completed`, so its briefing stays withheld). Captions keep `withheldUnlessAuthor`.
    */
   notesWithheld: NoteWithheldReason | null,
 ): Promise<UnstitchedGroundInspectionSection> {
@@ -1232,10 +1236,10 @@ async function assembleGroundInspection(
         refusalReason: r.inspection.refusalReason,
         completedAt: r.inspection.completedAt ? r.inspection.completedAt.toISOString() : null,
         notes:
-          r.inspection.notesCiphertext == null || withheldUnlessAuthor(notesWithheld, r.inspection.notesAuthorActorId, ctx.actorId) !== null
+          r.inspection.notesCiphertext == null || visitNoteWithheld(notesWithheld, r.inspection, ctx.actorId) !== null
             ? null
             : await safeDecrypt(() => decryptGroundInspectionField(r.inspection.notesCiphertext!, ctx.pariwarId, deps.encryption), ctx, 'inspection.notes'),
-        notesWithheld: withheldUnlessAuthor(notesWithheld, r.inspection.notesAuthorActorId, ctx.actorId),
+        notesWithheld: visitNoteWithheld(notesWithheld, r.inspection, ctx.actorId),
         structuredFindings: r.inspection.structuredFindings ?? null,
         photos,
         originalCertificateVerdict: r.inspection.originalCertificateVerdict,

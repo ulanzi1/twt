@@ -1541,6 +1541,13 @@
       "when": 1797999000000,
       "tag": "0220_claim-membership-check-submitted",
       "breakpoints": true
+    },
+    {
+      "idx": 221,
+      "version": "7",
+      "when": 1797999060000,
+      "tag": "0221_ground-inspection-notes-is-briefing",
+      "breakpoints": true
     }
   ]
 }

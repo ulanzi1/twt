@@ -30,7 +30,7 @@
 //
 // Naming discipline per architecture L3663-3677: DB columns snake_case, TS camelCase.
 
-import { type AnyPgColumn, index, jsonb, pgEnum, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, boolean, index, jsonb, pgEnum, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 
 import { piiColumn } from '../encryption/column.js';
 import type { ClaimId, DeathCertificateUploadId, GroundInspectionId, PariwarId } from '../ids/index.js';
@@ -193,6 +193,12 @@ export const claimGroundInspections = pgTable(
     // reschedule: the scheduler; findings / complete / refusal: the acting actor, the override holder when used), through
     // `normalizeActorId`. NULL on a pre-0159 row (⛔ backfilled — a hidden reader's view withholds it). Non-PII.
     notesAuthorActorId: text('notes_author_actor_id'),
+    // ⭐ Story 6.27e (AC10; `2026-11-29-530` VB1 (C); migration 0221) — `true` iff the note was written AS the briefing
+    // (schedule, reschedule, or the scheduler's briefing update — VB6); `false` when findings / complete / refusal wrote it,
+    // or when there is ⛔ note. Set in the SAME statement as `notesCiphertext`. A hidden reader may read the note when they
+    // are the row's inspector AND this is `true` AND the row is `scheduled` (`visitNoteWithheld`). `false` on every pre-0221
+    // row (⛔ backfilled — fail CLOSED). Non-PII.
+    notesIsBriefing: boolean('notes_is_briefing').notNull().default(false),
 
     // Structured findings — a bounded non-PII enum map (e.g. { residence_confirmed: 'yes' }).
     // JSONB, never plaintext PII. Nullable until findings/completion.

@@ -88,6 +88,13 @@ const FindingsBody = z
   })
   .strict();
 
+/** ⭐ Story 6.27e (AC11; `2026-11-29-530` VB6 (A)) — the scheduler's briefing update: text required (⛔ clearing a briefing). */
+const BriefingBody = z
+  .object({
+    notes: z.string().min(1),
+  })
+  .strict();
+
 /**
  * ⭐ Story 6.26a (GI4 / GI5) — the completion body gains the inspector's original-certificate record and the date of
  * death. Each new field is OPTIONAL in the SCHEMA on purpose: a MISSING item is the writer's typed 409
@@ -253,6 +260,18 @@ export function registerGroundInspectionRoutes(app: FastifyInstance, deps: AppDe
       preHandler: [adminSession, scope, resolveAssignment, conductFromRow],
     },
     h.recordFindings,
+  );
+
+  // ⭐ Story 6.27e (AC11; `2026-11-29-530` VB6 (A)) — the visit's SCHEDULER updates its briefing while it is `scheduled`
+  // (district / block from the row — the existing conduct gate, ⛔ a new key; the scheduler check is the writer's, under the
+  // row lock). ⛔ Idempotency-Key: the same text twice is the same state (findings has none either).
+  r.put(
+    '/api/v1/p/:pariwarId/admin/claims/:claimCaseId/ground-inspection/:ground_inspection_id/briefing',
+    {
+      schema: { params: InspectionParam, body: BriefingBody, tags: [TAG] },
+      preHandler: [adminSession, scope, resolveAssignment, conductFromRow],
+    },
+    h.updateBriefing,
   );
 
   // AC3 — upload one photo (multipart; district from row; + inspector guard in the handler).

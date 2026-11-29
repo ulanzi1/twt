@@ -398,6 +398,39 @@ describe('<EscalationDetail> — the Super Admin (AC14, AC17)', () => {
     expect(screen.queryByText('Write a note saying why.')).toBeNull();
   });
 
+  // ⭐ Story 6.27e (AC5 (b); Trustee-ratified `2026-11-27-521` C — the words ratified AS PUT; `2026-11-29-530` VB4 (A)).
+  const WARNING = "The person you are sending has not seen the neighbours' answers. Do not repeat them here.";
+
+  it('⭐ Story 6.27e — the direction box shows the ratified warning ALWAYS, outside its label, tied by aria-describedby — joined with the missing alert when it shows (M10 / M18 / M20)', async () => {
+    expect(WARNING.charCodeAt(WARNING.indexOf('neighbours') + 'neighbours'.length)).toBe(39); // U+0027, ⛔ U+2019
+    getEscalatedClosure.mockResolvedValue(detail());
+    wrap(<EscalationDetail pariwarId={PARIWAR} claimCaseId={CLAIM} />);
+    const box = await screen.findByTestId('direction-text');
+    expect(box).toHaveAccessibleName('The direction (required)');
+    expect(box).toHaveAccessibleDescription(WARNING);
+    const warning = screen.getByTestId('direction-text-warning');
+    expect(warning).toHaveTextContent(WARNING);
+    expect(warning.closest('label')).toBeNull();
+    expect(warning).not.toHaveAttribute('role');
+    // Text empty ⇒ the missing alert shows, and BOTH describe the box.
+    fireEvent.click(screen.getByTestId('direction-submit'));
+    const alert = await screen.findByText('Write a note saying why.');
+    expect(box.getAttribute('aria-describedby')!.split(' ').sort()).toEqual([alert.id, warning.id].sort());
+    expect(box).toHaveAccessibleDescription(`${WARNING} Write a note saying why.`);
+  });
+
+  it('⭐ Story 6.27e — the review and decision boxes (the same field) carry ⛔ warning, and ⛔ aria-describedby while nothing is missing (M11)', async () => {
+    getEscalatedClosure.mockResolvedValue(detail());
+    wrap(<EscalationDetail pariwarId={PARIWAR} claimCaseId={CLAIM} />);
+    await screen.findByTestId('direction-text');
+    for (const id of ['escalation-review-note', 'decision-note']) {
+      const box = screen.getByTestId(id);
+      expect(box).not.toHaveAttribute('aria-describedby');
+      expect(screen.queryByTestId(`${id}-warning`)).toBeNull();
+    }
+    expect(screen.getAllByText(WARNING)).toHaveLength(1);
+  });
+
   it('⛔ a STAFF case offers no close (`-274` 1a); the reason list follows the decision; a refusal takes its code', async () => {
     getEscalatedClosure.mockResolvedValue(detail({ closure: { ...detail().closure, origin: 'staff_case' }, approve_path: 'full_gate' }));
     wrap(<EscalationDetail pariwarId={PARIWAR} claimCaseId={CLAIM} />);
@@ -494,6 +527,8 @@ describe('<EscalationDetail> — the Super Admin (AC14, AC17)', () => {
 
 describe('the directee, the closure letter, the helpline, the highlight', () => {
   // Story 6.27b code review round 2 (X2) — a WITHHELD direction text (`StaffNoteDto`) is SAID, ⛔ the dash of "no note".
+  // ⭐ Story 6.27e — since `2026-11-27-521` C the server ⛔ sends this state to the directee (every inbox row is addressed
+  // to its reader, so its text is always readable there); the leg stays because the state is still contract-legal.
   it('the inbox: a WITHHELD direction text says so in the shared words (⛔ "—")', () => {
     const item: DirectionInboxResponse['items'][number] = {
       claim_case_id: CLAIM,

@@ -58,6 +58,8 @@ const WORDED_ERROR_CODES = [
  * note-specific sentence on the page-wide list would mis-word every other action's refusal.
  */
 const NOTE_WORDED_ERROR_CODES = ['not_allowed', 'own_ground_visit_pending', 'discrepancy_note_exists'] as const;
+/** ⭐ Story 6.27e (AC11) — the briefing update's refusals, worded ONLY inside its box (as the note box's, R2-2). */
+const BRIEFING_WORDED_ERROR_CODES = ['briefing_not_scheduler', 'briefing_not_editable', 'not_active', 'not_allowed'] as const;
 /**
  * ⭐ Story 6.27d code review round 3 (R3-10) — a note must carry a VISIBLE character (the server's rule, the same
  * predicate): whitespace, the default-ignorable code points (U+200B, U+2060, U+FEFF, the variation selectors, the Hangul
@@ -288,6 +290,7 @@ function ScheduleForm(props: {
   const [locationDetail, setLocation] = useState('');
   const [familyContact, setFamilyContact] = useState('');
   const [notes, setNotes] = useState('');
+  const notesWarningId = useId();
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -376,8 +379,13 @@ function ScheduleForm(props: {
       </label>
       <label className="text-sm">
         {t('gi.schedule.notes')}
-        <input className="ml-2 rounded border px-2 py-1" value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <input className="ml-2 rounded border px-2 py-1" value={notes} aria-describedby={notesWarningId} onChange={(e) => setNotes(e.target.value)} />
       </label>
+      {/* ⭐ Story 6.27e (AC5 (a); `-521` C, `-530` VB4 (A)) — the ratified warning, ALWAYS, plain text OUTSIDE the label (inside
+          it would join the box's accessible name), tied to the box by `aria-describedby`. */}
+      <p id={notesWarningId} className="text-xs text-amber-800">
+        {t('gi.schedule.notesWarning')}
+      </p>
       {otherNeedsLocation && <p className="text-sm text-red-600">{t('gi.schedule.otherRequiresLocation')}</p>}
       <button
         className="self-start rounded bg-blue-600 px-3 py-1 text-white disabled:opacity-50"
@@ -427,6 +435,12 @@ function AssignmentCard(props: {
   const certificate: CertificateCompare = useMutation({
     mutationFn: () => api.getGroundInspectionCertificate(props.pariwarId, props.claimCaseId, a.groundInspectionId),
   });
+  // ⭐ Story 6.27e (AC11) — held by the CARD (it survives the re-read), so a refusal's sentence stays on screen even when
+  // the re-read hides the box (`briefingEditable` turned false). Any outcome re-reads the visit.
+  const briefing: BriefingMutation = useMutation({
+    mutationFn: (notes: string) => api.updateGroundInspectionBriefing(props.pariwarId, props.claimCaseId, a.groundInspectionId, { notes }),
+    onSettled: () => props.onMutated(),
+  });
 
   return (
     <li className="flex flex-col gap-2 rounded border p-4">
@@ -456,6 +470,17 @@ function AssignmentCard(props: {
           <strong>{t('gi.card.photos')}:</strong> {a.photos.length}
         </span>
       </div>
+      {/* ⭐ Story 6.27e (AC6; `-530` VB5 (A)) — the visit note as the SERVER returns it, for every viewer: the text, the shared
+          withheld words (⛔ a blank or a dash), or ⛔ line when there is ⛔ note. Plain text (React escapes it). */}
+      {(a.notes !== null || a.notesWithheld !== null) && (
+        <p className="text-sm" data-testid="gi-card-notes">
+          <strong>{t('gi.card.notes')}:</strong>{' '}
+          {a.notesWithheld !== null ? <WithheldNote reason={a.notesWithheld} testId="gi-card-notes-withheld" /> : a.notes}
+        </p>
+      )}
+      {a.briefingEditable && <BriefingUpdate assignment={a} mutation={briefing} />}
+      {briefing.isSuccess && <p role="status" className="text-xs text-green-700">{t('gi.briefing.saved')}</p>}
+      {briefing.isError && <p role="alert" className="text-xs text-red-600">{briefingErrorText(briefing.error)}</p>}
       {/* Story 6.26a (GI4) — the original-certificate photos are labelled apart from the site photos. */}
       {(['original_certificate', 'site'] as const).map((kind) => {
         const photos = a.photos.filter((p) => p.photoKind === kind);
@@ -1158,6 +1183,47 @@ function DiscrepancyNoteBox(props: {
       )}
     </div>
   );
+}
+
+type BriefingMutation = UseMutationResult<Awaited<ReturnType<typeof api.updateGroundInspectionBriefing>>, Error, string>;
+
+/**
+ * ⭐ Story 6.27e (AC11; author-commit `2026-11-29-530` VB6 (A), building `2026-11-27-521` C) — the visit's SCHEDULER updates
+ * its briefing (shown only when the server says `briefingEditable`). Pre-filled with the current note (readable to them —
+ * they wrote it), the ratified warning under it (AC5 (c)). The outcome's words are the card's (they outlive the box).
+ */
+function BriefingUpdate(props: { assignment: api.GroundInspectionAssignmentT; mutation: BriefingMutation }): ReactElement {
+  const { mutation } = props;
+  const [text, setText] = useState(props.assignment.notes ?? '');
+  const warningId = useId();
+  return (
+    <div className="flex flex-col gap-1" data-testid="gi-briefing-update">
+      <label className="text-sm">
+        {t('gi.briefing.label')}
+        <input className="ml-2 rounded border px-2 py-1" value={text} aria-describedby={warningId} onChange={(e) => setText(e.target.value)} />
+      </label>
+      <p id={warningId} className="text-xs text-amber-800">
+        {t('gi.schedule.notesWarning')}
+      </p>
+      <button
+        className="self-start rounded bg-blue-600 px-2 py-1 text-sm text-white disabled:opacity-50"
+        type="button"
+        disabled={mutation.isPending || text.trim() === ''}
+        onClick={() => mutation.mutate(text)}
+      >
+        {mutation.isPending ? t('gi.briefing.pending') : t('gi.briefing.save')}
+      </button>
+    </div>
+  );
+}
+
+/** Story 6.27e (AC11) — the update box's words: its four refusals, else the page's. */
+function briefingErrorText(err: unknown): string {
+  if (err instanceof ApiError) {
+    const code = err.code.replace(/^ground_inspection\./, '');
+    if ((BRIEFING_WORDED_ERROR_CODES as readonly string[]).includes(code)) return t(`gi.briefing.error.${code}`);
+  }
+  return errorText(err);
 }
 
 function RefuseAction(props: {

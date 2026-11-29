@@ -57,7 +57,7 @@ import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import { underSavepoint } from './later-approval-warnings.js';
 import { resolvePeerRequestMemberName, toWireQuestionnaire } from './peer-request-core.js';
 import { questionnaireWordsFor } from './questionnaire-words.js';
-import { readClaimsHiddenFromReader, withheldReasonOn, withheldUnlessAuthor } from './hidden-reader-notes.js';
+import { readClaimsHiddenFromReader, visitNoteWithheld, withheldReasonOn, withheldUnlessAuthor } from './hidden-reader-notes.js';
 import {
   answerCodeIndexes,
   deathDateBlindIndex,
@@ -222,6 +222,13 @@ function translateGroundInspectionError(err: unknown): never {
   }
   if (err instanceof claim.GroundInspectionQuestionnaireInvalidAnswerError) {
     throw new ApiError(422, GROUND_INSPECTION_ANSWER_INVALID_CODE, 'This answer cannot be saved', { reason: err.reason });
+  }
+  // ⭐ Story 6.27e (AC11; `-530` VB6 (A)) — the briefing update's two refusals (the writer's, under the row lock).
+  if (err instanceof claim.GroundInspectionBriefingNotSchedulerError) {
+    throw new ForbiddenError('Only the person who scheduled this visit may update its briefing', err.code);
+  }
+  if (err instanceof claim.GroundInspectionBriefingNotEditableError) {
+    throw new ConflictError('The visit note is no longer the briefing, so it cannot be updated', err.code);
   }
   if (err instanceof claim.GroundInspectionInspectorMismatchError) {
     // Backstop for the inspector-identity guard (the route pre-checks the override for a clean 403;
@@ -791,6 +798,46 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
           block: assignment.block,
           ...(override ? { override_actor_id: override.byActorId } : {}),
         },
+      });
+      void reply.status(200);
+      return { groundInspectionId: ground_inspection_id, status: 'scheduled' };
+    },
+
+    /**
+     * ⭐ Story 6.27e (AC11; author-commit `2026-11-29-530` VB6 (A), building `2026-11-27-521` C) — PUT
+     * …/ground-inspection/:ground_inspection_id/briefing — the visit's SCHEDULER replaces its briefing while the visit is
+     * `scheduled` and its note is still the briefing (or there is ⛔ note). The conduct gate ran in the preHandler; the
+     * scheduler check, the not-editable check, `not_active` and the write window are the writer's (403
+     * `briefing_not_scheduler`, 409 `briefing_not_editable` / `not_active` / `not_allowed`). The audit line carries ids only —
+     * ⛔ the note text.
+     */
+    async updateBriefing(request: FastifyRequest, reply: FastifyReply): Promise<unknown> {
+      const ctx = adminCtx(request);
+      const { ground_inspection_id } = request.params as { ground_inspection_id: string };
+      const body = request.body as BriefingBody;
+      const assignment = loadAssignment(request, ctx, ground_inspection_id);
+      const notesCiphertext = await encryptGroundInspectionField(body.notes, ctx.pariwarId, deps.encryption);
+
+      const scopeTx = await openScopeTx(deps, ctx.pariwarId);
+      let ok = false;
+      try {
+        await claim.updateGroundInspectionBriefing(scopeTx.client, {
+          pariwarId: ids.pariwarId(ctx.pariwarId),
+          groundInspectionId: ids.groundInspectionId(ground_inspection_id),
+          actingActorId: ctx.actorId,
+          notesCiphertext,
+        });
+        ok = true;
+      } catch (err) {
+        translateGroundInspectionError(err);
+      } finally {
+        await closeScopeTx(scopeTx, ok);
+      }
+
+      emitAuthAudit(deps, request, 'admin_ground_inspection.briefing_updated', {
+        actorId: ctx.actorId,
+        pariwarId: ctx.pariwarId,
+        context: { ground_inspection_id, district: assignment.district, block: assignment.block },
       });
       void reply.status(200);
       return { groundInspectionId: ground_inspection_id, status: 'scheduled' };
@@ -1573,8 +1620,11 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
       // ⭐ Story 6.27b code review round 2 (X6 — AC7's X1 A; X2; Y8; Y3) — the visit NOTE and each photo CAPTION are staff
       // free text on this claim: WITHHELD from a reader whose own ground visit here is pending unless they are its RECORDED
       // author (migration 0159 — `notes_author_actor_id`, `uploaded_by_actor_id`; `isSameActorId`); a pre-0159 row (⛔
-      // author) stays withheld (fail CLOSED). The scheduler's BRIEFING is the scheduler's, so it stays withheld from the
-      // inspector (Y2 A, ⛔ built until the Panel rules). Y3 — the flag is set on EVERY row / photo of a hidden reader whose
+      // author) stays withheld (fail CLOSED). The scheduler's BRIEFING was withheld from the inspector under 6.27b Y2 A —
+      // superseded for it by Trustee-ratified `2026-11-27-521` C: ⭐ Story 6.27e (`2026-11-29-530` VB1 (C) with the status
+      // conjunct) — the visit NOTE goes through `visitNoteWithheld`, the console's rule too: the row's inspector reads the
+      // note written AS the briefing (`notes_is_briefing`) while the row is `scheduled`, on `own_visit` and `check_failed`.
+      // Captions keep `withheldUnlessAuthor`. Y3 — the flag is set on EVERY row / photo of a hidden reader whose
       // author they are ⛔, note or ⛔ note, so presence ⛔ signals. Location, family contact, dates and outcomes stay.
       // ⛔ Never decrypted. ONE statement (only when a row is shown); a failed read withholds (`check_failed`).
       const notesReason = withheldReasonOn(
@@ -1586,7 +1636,7 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
       );
       const assignments = await Promise.all(
         inScope.map(async (r) => {
-          const notesWithheld = withheldUnlessAuthor(notesReason, r.inspection.notesAuthorActorId, ctx.actorId);
+          const notesWithheld = visitNoteWithheld(notesReason, r.inspection, ctx.actorId);
           // (review #4) Per-field fail-soft: a single corrupt/rotated/wrong-context envelope must
           // yield `null` for THAT field, not reject the whole read (which would blind the verifier
           // to every healthy assignment in the district — the opposite of the absence-is-a-signal
@@ -1636,6 +1686,14 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
             familyContact: await decrypt(r.inspection.familyContactCiphertext),
             notes: notesWithheld !== null ? null : await decrypt(r.inspection.notesCiphertext),
             notesWithheld,
+            // ⭐ Story 6.27e (AC11; `-530` VB6 (A)) — may THIS reader update the briefing: they are the row's recorded
+            // scheduler (`isSameActorId`; a NULL scheduler is ⛔ one's), the row is `scheduled`, and its note IS the briefing
+            // or there is ⛔ note. From the row in hand (⛔ new read). ⚠ The write window is ⛔ checked here — the PUT's.
+            briefingEditable:
+              r.inspection.status === 'scheduled' &&
+              r.inspection.scheduledByActor !== null &&
+              claim.isSameActorId(r.inspection.scheduledByActor, ctx.actorId) &&
+              (r.inspection.notesCiphertext === null || r.inspection.notesIsBriefing),
             // ⭐ Story 6.26a (GI4 / GI5) — the inspector's record: the verdict, the upload it was compared with, and the
             // date (+ the family's time) of death, decrypted here exactly as the notes are.
             originalCertificateVerdict: r.inspection.originalCertificateVerdict,
@@ -1707,6 +1765,10 @@ interface ScheduleBody {
 interface FindingsBody {
   structuredFindings?: unknown;
   notes?: string | null;
+}
+
+interface BriefingBody {
+  notes: string;
 }
 
 interface CompleteBody {

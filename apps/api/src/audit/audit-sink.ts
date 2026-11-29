@@ -443,6 +443,9 @@ export type AuthAuditEventType =
   | 'admin_ground_inspection.photo_uploaded'
   | 'admin_ground_inspection.completed'
   | 'admin_ground_inspection.refused'
+  // ⭐ Story 6.27e (AC11; `2026-11-29-530` VB6 (A)) — the visit's scheduler updated its briefing. Context: ground_inspection_id
+  // + district + block only — ⛔ the note text.
+  | 'admin_ground_inspection.briefing_updated'
   // ⭐ Story 6.26a (GI14) — the inspector was SHOWN the claim's current uploaded death certificate (to compare with
   // the original they hold). Ids only: claim_case_id + ground_inspection_id + certificate_token (+ override actor).
   // The completion line also gains photo_kind_counts + original_certificate_verdict + death_date_source — codes and

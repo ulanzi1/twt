@@ -83,6 +83,8 @@ import {
 import type { DeathCertificateUploadId } from '../ids/index.js';
 import { currentDeathCertificateUploadIdSql, readDeathCertificateSnapshot } from './death-certificate-approval.js';
 import {
+  GroundInspectionBriefingNotEditableError,
+  GroundInspectionBriefingNotSchedulerError,
   GroundInspectionCertificateChangedError,
   GroundInspectionClaimNotInVerificationError,
   GroundInspectionDeathDateInFutureError,
@@ -560,6 +562,8 @@ export async function scheduleGroundInspection(
       notesCiphertext: input.notesCiphertext ?? null,
       // ⭐ Story 6.27b code review round 2 (Y8; migration 0159) — the briefing's author is the SCHEDULER (`normalizeActorId`).
       notesAuthorActorId: input.notesCiphertext != null ? normalizeActorId(input.scheduledByActor) : null,
+      // ⭐ Story 6.27e (AC10; `-530` VB1 (C)) — a note written here IS the briefing; ⛔ note ⇒ `false`.
+      notesIsBriefing: input.notesCiphertext != null,
       structuredFindings: input.structuredFindings ?? null,
       status: 'scheduled',
       supersedesGroundInspectionId: null,
@@ -702,6 +706,8 @@ export async function rescheduleGroundInspection(
       notesCiphertext: input.notesCiphertext ?? null,
       // ⭐ Story 6.27b code review round 2 (Y8; migration 0159) — the briefing's author is the SCHEDULER (`normalizeActorId`).
       notesAuthorActorId: input.notesCiphertext != null ? normalizeActorId(input.scheduledByActor) : null,
+      // ⭐ Story 6.27e (AC10; `-530` VB1 (C)) — a note written here IS the briefing; ⛔ note ⇒ `false`.
+      notesIsBriefing: input.notesCiphertext != null,
       structuredFindings: input.structuredFindings ?? null,
       status: 'scheduled',
       supersedesGroundInspectionId: input.groundInspectionId,
@@ -770,7 +776,63 @@ export async function recordGroundInspectionFindings(
     .set({
       ...(input.structuredFindings !== undefined ? { structuredFindings: input.structuredFindings } : {}),
       // ⭐ Story 6.27b code review round 2 (Y8) — the note's author is the ACTING actor (the override holder when used).
-      ...(input.notesCiphertext !== undefined ? { notesCiphertext: input.notesCiphertext, notesAuthorActorId: noteAuthor(input.notesCiphertext, input.actingActorId) } : {}),
+      // ⭐ Story 6.27e (AC10; `-530` VB1 (C)) — a note written here is ⛔ a briefing: the marker turns `false` WITH the note
+      // (the same statement); a write that omits `notes` leaves both alone.
+      ...(input.notesCiphertext !== undefined
+        ? { notesCiphertext: input.notesCiphertext, notesAuthorActorId: noteAuthor(input.notesCiphertext, input.actingActorId), notesIsBriefing: false }
+        : {}),
+      updatedAt: sql`now()`,
+    })
+    .where(
+      and(
+        eq(claimGroundInspections.pariwarId, input.pariwarId),
+        eq(claimGroundInspections.groundInspectionId, input.groundInspectionId),
+      ),
+    )
+    .returning();
+  return rows[0]!;
+}
+
+export interface UpdateGroundInspectionBriefingInput {
+  pariwarId: PariwarId;
+  groundInspectionId: GroundInspectionId;
+  actingActorId: string;
+  /** The new briefing — PII, ALREADY encrypted by the caller; non-empty (the route requires text). */
+  notesCiphertext: string;
+}
+
+/**
+ * ⭐ Story 6.27e (AC11; author-commit `2026-11-29-530` VB6 (A), building `2026-11-27-521` C) — the visit's SCHEDULER updates
+ * its briefing while the visit is `scheduled`. Row-lock + `scheduled` assert (`lockActiveAssignment` ⇒
+ * `GroundInspectionNotActiveError`), the write window (`assertClaimInVerification`, as findings), then UNDER THE LOCK:
+ *   · the acting actor must be the row's `scheduled_by_actor` (`isSameActorId`; a NULL column matches ⛔ one) ⇒ else
+ *     `GroundInspectionBriefingNotSchedulerError`;
+ *   · the current note must BE the briefing, or there must be ⛔ note ⇒ else `GroundInspectionBriefingNotEditableError`
+ *     (it never overwrites an inspector's findings note — Trap 9: the check and the write share the row lock).
+ * Then ONE UPDATE sets the note, its author (the scheduler, normalised) and the marker `true` together. ⛔ No event, ⛔ no
+ * claim advance. The route's conduct gate (`conductFromRow`) has already checked that the scheduler still holds
+ * `claim.conduct_ground_inspection` for the row's district / block.
+ */
+export async function updateGroundInspectionBriefing(
+  client: pg.PoolClient,
+  input: UpdateGroundInspectionBriefingInput,
+): Promise<ClaimGroundInspectionRow> {
+  const db = bindScopedDb(client);
+  const assignment = await lockActiveAssignment(db, input.pariwarId, input.groundInspectionId);
+  await assertClaimInVerification(db, input.pariwarId, assignment.claimCaseId);
+  if (assignment.scheduledByActor === null || !isSameActorId(assignment.scheduledByActor, input.actingActorId)) {
+    throw new GroundInspectionBriefingNotSchedulerError(input.groundInspectionId);
+  }
+  if (assignment.notesCiphertext !== null && !assignment.notesIsBriefing) {
+    throw new GroundInspectionBriefingNotEditableError(input.groundInspectionId);
+  }
+
+  const rows = await db
+    .update(claimGroundInspections)
+    .set({
+      notesCiphertext: input.notesCiphertext,
+      notesAuthorActorId: normalizeActorId(input.actingActorId),
+      notesIsBriefing: true,
       updatedAt: sql`now()`,
     })
     .where(
@@ -1040,7 +1102,11 @@ export async function completeGroundInspection(
       completedAt: sql`clock_timestamp()`,
       ...(input.structuredFindings !== undefined ? { structuredFindings: input.structuredFindings } : {}),
       // ⭐ Story 6.27b code review round 2 (Y8) — the note's author is the ACTING actor (the override holder when used).
-      ...(input.notesCiphertext !== undefined ? { notesCiphertext: input.notesCiphertext, notesAuthorActorId: noteAuthor(input.notesCiphertext, input.actingActorId) } : {}),
+      // ⭐ Story 6.27e (AC10; `-530` VB1 (C)) — a note written here is ⛔ a briefing: the marker turns `false` WITH the note
+      // (the same statement); a write that omits `notes` leaves both alone.
+      ...(input.notesCiphertext !== undefined
+        ? { notesCiphertext: input.notesCiphertext, notesAuthorActorId: noteAuthor(input.notesCiphertext, input.actingActorId), notesIsBriefing: false }
+        : {}),
       originalCertificateVerdict: input.originalCertificateVerdict,
       comparedCertificateUploadId: snapshot.currentUploadId,
       deathDateCiphertext: deathDate.ciphertext,
@@ -1475,6 +1541,8 @@ export async function recordGroundInspectionRefusal(
       notesCiphertext: input.notesCiphertext,
       // ⭐ Story 6.27b code review round 2 (Y8) — the refusal note's author is the ACTING actor.
       notesAuthorActorId: normalizeActorId(input.actingActorId),
+      // ⭐ Story 6.27e (AC10; `-530` VB1 (C)) — a refusal note is ⛔ a briefing.
+      notesIsBriefing: false,
       updatedAt: sql`now()`,
     })
     .where(

@@ -418,8 +418,11 @@ export const GroundInspectionItem = z
     notes: z.string().nullable(),
     /** ⭐ Story 6.27b code review round 2 (X6 / X2; Y8) — REQUIRED: `null` ⇔ ⛔ withheld. The note's last writer (the scheduler,
      *  a rescheduler, the inspector or an override holder) is recorded in `notes_author_actor_id` (migration 0159); a hidden
-     *  reader sees the note only if they are that author — so the scheduler's briefing stays withheld from the inspector —
-     *  and a NULL (pre-0159) author is withheld (fail CLOSED). Location, family contact, dates and outcomes (operational) stay. */
+     *  reader sees the note if they are that author, and a NULL (pre-0159) author is withheld (fail CLOSED). Under 6.27b Y2 A
+     *  the scheduler's briefing stayed withheld from the inspector; ⭐ Story 6.27e (Trustee-ratified `2026-11-27-521` C, built
+     *  as `2026-11-29-530` VB1 (C) with the status conjunct) — the row's inspector also reads the note written AS the briefing
+     *  (`notes_is_briefing`, migration 0221) while the row is `scheduled`. Location, family contact, dates and outcomes
+     *  (operational) stay. */
     notesWithheld: NoteWithheldFlag,
     /** The bounded non-PII structured findings map (as stored). */
     structuredFindings: z.unknown().nullable(),

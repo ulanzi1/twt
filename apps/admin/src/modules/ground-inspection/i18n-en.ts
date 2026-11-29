@@ -52,6 +52,10 @@ const EN: Record<string, string> = {
   'gi.schedule.location': 'Exact address / landmark / site detail (encrypted)',
   'gi.schedule.familyContact': 'Family contact (encrypted)',
   'gi.schedule.notes': 'Notes (encrypted)',
+  // ⭐ Story 6.27e (AC5; Trustee-ratified `2026-11-27-521` C — the words RATIFIED AS PUT, byte for byte; the apostrophe is
+  // the straight U+0027 of the decision log — ⛔ "fix" it to U+2019: changing the words is the Panel's). Shown ALWAYS
+  // (`2026-11-29-530` VB4 (A)) under every box that writes the briefing: the schedule form's notes and the card's update box.
+  'gi.schedule.notesWarning': "The person you are sending has not seen the neighbours' answers. Do not repeat them here.",
   'gi.schedule.submit': 'Schedule assignment',
   'gi.schedule.pending': 'Scheduling…',
   'gi.schedule.otherRequiresLocation': "Site type 'other' requires a location description.",
@@ -66,6 +70,17 @@ const EN: Record<string, string> = {
   'gi.card.blockNone': 'District level (no block)',
   'gi.card.photos': 'Photos',
   'gi.card.scheduledAt': 'Scheduled',
+  // ⭐ Story 6.27e (AC6; `-530` VB5 (A)) — the visit note on the card, as the server returns it (the box's word).
+  'gi.card.notes': 'Notes',
+  // ⭐ Story 6.27e (AC11; `-530` VB6 (A)) — the scheduler's briefing update, and its refusals in words (⛔ the raw code).
+  'gi.briefing.label': 'Update briefing',
+  'gi.briefing.save': 'Save briefing',
+  'gi.briefing.pending': 'Saving…',
+  'gi.briefing.saved': 'Briefing updated.',
+  'gi.briefing.error.briefing_not_scheduler': 'Only the person who scheduled this visit can update its briefing.',
+  'gi.briefing.error.briefing_not_editable': 'Someone has written over the briefing on this visit, so it can no longer be updated here.',
+  'gi.briefing.error.not_active': 'This visit is no longer scheduled, so its briefing cannot be updated.',
+  'gi.briefing.error.not_allowed': 'This claim is no longer open for ground-inspection changes, so the briefing cannot be updated.',
   // Actions
   'gi.action.uploadPhoto': 'Upload photo',
   'gi.action.uploadPending': 'Uploading…',

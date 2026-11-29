@@ -19,6 +19,8 @@ import type { ClaimId, MemberId } from '../../../src/ids/index.js';
 const INSPECTOR = '99999999-9999-9999-9999-999999999999';
 const ADMIN = '88888888-8888-8888-8888-888888888888';
 import {
+  GroundInspectionBriefingNotEditableError,
+  GroundInspectionBriefingNotSchedulerError,
   GroundInspectionCertificateChangedError,
   GroundInspectionClaimNotInVerificationError,
   GroundInspectionDeathDateInFutureError,
@@ -41,6 +43,7 @@ import {
   recordGroundInspectionRefusal,
   rescheduleGroundInspection,
   scheduleGroundInspection,
+  updateGroundInspectionBriefing,
 } from '../../../src/claim/index.js';
 import * as schema from '../../../src/schema/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
@@ -403,6 +406,122 @@ describe.skipIf(!hasDatabase)('ground inspection (PARIWAR_A scope)', () => {
       disposition: 'photo_refused', refusalReason: 'family_refused_photography', notesCiphertext: 'enc:v1:refusal',
     });
     expect(refused.notesAuthorActorId).toBe(INSPECTOR);
+  });
+
+  // ⭐ Story 6.27e (AC10; `2026-11-29-530` VB1 (C); migration 0221) — `notes_is_briefing` moves WITH the note, in the same
+  // statement: schedule / reschedule / the briefing update set it `true` when they write a note (`false` with ⛔ note);
+  // findings / complete / refusal set it `false` whenever they write `notes`, and a findings / complete write that omits
+  // `notes` leaves it alone (M23 / M24 / M25 / M28 / M31).
+  it('6.27e AC10 — every notes writer sets the briefing marker with the note; a write that omits `notes` leaves it alone', async () => {
+    const { client } = getTx();
+    const cid = toClaimId(randomUUID());
+    const mid = toMemberId(randomUUID());
+    await enterAppScope(client, PARIWAR_A);
+    await driveToVerification(client, cid, mid);
+    const { uploadId } = await seedDeathCertificate(client, { pariwarId: PARIWAR_A, claimCaseId: cid });
+    const reschedule = (groundInspectionId: string, notesCiphertext: string | null) =>
+      rescheduleGroundInspection(client, {
+        pariwarId: PARIWAR_A,
+        groundInspectionId: groundInspectionId as never,
+        idempotencyKey: randomUUID(),
+        district: 'Patna',
+        inspectionStage: 'initial',
+        inspectionSiteType: 'family_residence',
+        inspectorActorId: INSPECTOR,
+        scheduledAt: new Date('2026-07-11T09:00:00Z'),
+        scheduledByActor: ADMIN,
+        notesCiphertext,
+      });
+
+    const briefed = (await scheduleGroundInspection(client, scheduleInput(cid, { notesCiphertext: 'enc:v1:briefing' }))).groundInspection;
+    expect(briefed.notesIsBriefing).toBe(true);
+    const bare = (await scheduleGroundInspection(client, scheduleInput(cid))).groundInspection;
+    expect(bare.notesIsBriefing).toBe(false);
+    const reBriefed = (await reschedule(bare.groundInspectionId, 'enc:v1:re-briefing')).groundInspection;
+    expect(reBriefed.notesIsBriefing).toBe(true);
+    const reBare = (await reschedule(briefed.groundInspectionId, null)).groundInspection;
+    expect(reBare.notesIsBriefing).toBe(false);
+
+    // Findings that OMIT `notes` leave the briefing and its marker as they were (M25).
+    const structuredOnly = await recordGroundInspectionFindings(client, { pariwarId: PARIWAR_A, groundInspectionId: reBriefed.groundInspectionId, actingActorId: INSPECTOR, structuredFindings: { residence_confirmed: 'yes' } });
+    expect([structuredOnly.notesCiphertext, structuredOnly.notesIsBriefing]).toEqual(['enc:v1:re-briefing', true]);
+    // The scheduler's update keeps it `true` (and on a note-less row turns it `true` — M28).
+    const updated = await updateGroundInspectionBriefing(client, { pariwarId: PARIWAR_A, groundInspectionId: reBriefed.groundInspectionId, actingActorId: ADMIN, notesCiphertext: 'enc:v1:briefing-2' });
+    expect([updated.notesCiphertext, updated.notesAuthorActorId, updated.notesIsBriefing]).toEqual(['enc:v1:briefing-2', ADMIN, true]);
+    const updatedBare = await updateGroundInspectionBriefing(client, { pariwarId: PARIWAR_A, groundInspectionId: reBare.groundInspectionId, actingActorId: ADMIN, notesCiphertext: 'enc:v1:first-briefing' });
+    expect([updatedBare.notesCiphertext, updatedBare.notesIsBriefing]).toEqual(['enc:v1:first-briefing', true]);
+    // Findings that WRITE `notes` turn it `false` (M23) — by the scheduler too (the case that decided VB1).
+    const findings = await recordGroundInspectionFindings(client, { pariwarId: PARIWAR_A, groundInspectionId: reBriefed.groundInspectionId, actingActorId: ADMIN, override: { byActorId: ADMIN }, notesCiphertext: 'enc:v1:findings' });
+    expect([findings.notesAuthorActorId, findings.notesIsBriefing]).toEqual([ADMIN, false]);
+
+    // Complete WITHOUT `notes` leaves the marker alone; complete WITH `notes` turns it `false` (M23).
+    const addPhoto = (groundInspectionId: string, key: string) =>
+      addGroundInspectionPhoto(client, {
+        pariwarId: PARIWAR_A, groundInspectionId: groundInspectionId as never, actingActorId: INSPECTOR,
+        storageObjectKey: key, contentType: 'image/jpeg', byteSize: 1, photoKind: 'original_certificate', comparedCertificateUploadId: uploadId,
+      });
+    await addPhoto(updatedBare.groundInspectionId, 'k-6-27e-a');
+    const doneSilent = await completeGroundInspection(client, completeInput(updatedBare.groundInspectionId, uploadId));
+    expect([doneSilent.groundInspection.notesCiphertext, doneSilent.groundInspection.notesIsBriefing]).toEqual(['enc:v1:first-briefing', true]);
+    const third = (await scheduleGroundInspection(client, scheduleInput(cid, { notesCiphertext: 'enc:v1:briefing-3' }))).groundInspection;
+    await addPhoto(third.groundInspectionId, 'k-6-27e-b');
+    const doneNoted = await completeGroundInspection(client, completeInput(third.groundInspectionId, uploadId, { notesCiphertext: 'enc:v1:completion' }));
+    expect(doneNoted.groundInspection.notesIsBriefing).toBe(false);
+
+    // Refusal always writes `notes` ⇒ `false` (M24).
+    const fourth = (await scheduleGroundInspection(client, scheduleInput(cid, { notesCiphertext: 'enc:v1:briefing-4' }))).groundInspection;
+    const refused = await recordGroundInspectionRefusal(client, {
+      pariwarId: PARIWAR_A, groundInspectionId: fourth.groundInspectionId, actingActorId: INSPECTOR,
+      disposition: 'photo_refused', refusalReason: 'family_refused_photography', notesCiphertext: 'enc:v1:refusal',
+    });
+    expect(refused.notesIsBriefing).toBe(false);
+  });
+
+  // ⭐ Story 6.27e (AC11; `-530` VB6 (A)) — the briefing update is the SCHEDULER's (`isSameActorId`; a NULL scheduler matches
+  // ⛔ one), only on a `scheduled` row, only inside the write window, and never over a note that is ⛔ the briefing.
+  it('6.27e AC11 — updateGroundInspectionBriefing refuses a non-scheduler, a NULL scheduler, a findings note, a non-scheduled row and a claim outside the window', async () => {
+    const { client, tx } = getTx();
+    const cid = toClaimId(randomUUID());
+    const mid = toMemberId(randomUUID());
+    await enterAppScope(client, PARIWAR_A);
+    await driveToVerification(client, cid, mid);
+    const update = (groundInspectionId: string, actingActorId: string) =>
+      updateGroundInspectionBriefing(client, { pariwarId: PARIWAR_A, groundInspectionId: groundInspectionId as never, actingActorId, notesCiphertext: 'enc:v1:new' });
+
+    const row = (await scheduleGroundInspection(client, scheduleInput(cid, { notesCiphertext: 'enc:v1:briefing' }))).groundInspection;
+    await expect(update(row.groundInspectionId, INSPECTOR)).rejects.toBeInstanceOf(GroundInspectionBriefingNotSchedulerError);
+    // The scheduler's id compares through the ONE normaliser (a case variant matches).
+    expect((await update(row.groundInspectionId, ` ${ADMIN.toUpperCase()} `)).notesCiphertext).toBe('enc:v1:new');
+
+    // A legacy row whose `scheduled_by_actor` is NULL (the column is nullable; the writers always set it) — fail CLOSED (M34).
+    const nullScheduler = (await scheduleGroundInspection(client, scheduleInput(cid))).groundInspection;
+    await client.query('UPDATE claim_ground_inspections SET scheduled_by_actor = NULL WHERE ground_inspection_id = $1', [nullScheduler.groundInspectionId]);
+    await expect(update(nullScheduler.groundInspectionId, ADMIN)).rejects.toBeInstanceOf(GroundInspectionBriefingNotSchedulerError);
+
+    const overwritten = (await scheduleGroundInspection(client, scheduleInput(cid, { notesCiphertext: 'enc:v1:briefing' }))).groundInspection;
+    await recordGroundInspectionFindings(client, { pariwarId: PARIWAR_A, groundInspectionId: overwritten.groundInspectionId, actingActorId: INSPECTOR, notesCiphertext: 'enc:v1:findings' });
+    await expect(update(overwritten.groundInspectionId, ADMIN)).rejects.toBeInstanceOf(GroundInspectionBriefingNotEditableError);
+    const kept = (await getClaimGroundInspection(tx, PARIWAR_A, cid)).find((r) => r.inspection.groundInspectionId === overwritten.groundInspectionId)!;
+    expect([kept.inspection.notesCiphertext, kept.inspection.notesIsBriefing]).toEqual(['enc:v1:findings', false]);
+
+    const superseded = (await scheduleGroundInspection(client, scheduleInput(cid, { notesCiphertext: 'enc:v1:briefing' }))).groundInspection;
+    await rescheduleGroundInspection(client, {
+      pariwarId: PARIWAR_A, groundInspectionId: superseded.groundInspectionId, idempotencyKey: randomUUID(), district: 'Patna',
+      inspectionStage: 'initial', inspectionSiteType: 'family_residence', inspectorActorId: INSPECTOR,
+      scheduledAt: new Date('2026-07-11T09:00:00Z'), scheduledByActor: ADMIN, notesCiphertext: null,
+    });
+    await expect(update(superseded.groundInspectionId, ADMIN)).rejects.toBeInstanceOf(GroundInspectionNotActiveError);
+
+    for (const [from, to, eventType] of [
+      ['verification_in_progress', 'verifier_review', 'claim.verifier_reviewing'],
+      ['verifier_review', 'denied', 'claim.verifier_denied'],
+    ] as const) {
+      await projectClaimState(client, {
+        claimCaseId: cid, pariwarId: PARIWAR_A, deceasedMemberId: mid, intakeChannels: ['member_app'], claimantActorId: null,
+        eventType, payload: { from_state: from, to_state: to, trigger: 'test', actor: 'system' }, actorId: null,
+      });
+    }
+    await expect(update(row.groundInspectionId, ADMIN)).rejects.toBeInstanceOf(GroundInspectionClaimNotInVerificationError);
   });
 
   it('AC4a refusal: a valid (disposition, reason) pair + mandatory note sets the disposition, emits NO completed event; a mismatched pair is rejected', async () => {

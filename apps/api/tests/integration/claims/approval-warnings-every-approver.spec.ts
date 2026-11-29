@@ -1541,13 +1541,24 @@ describe.skipIf(!hasDatabase)('Story 6.23b — every approver, through HTTP (:54
           expect(await withHideFault(['ownVisitBulk'], () => precedentsOf(da, open))).toEqual([[null, 'check_failed'], [null, 'check_failed']]);
           expect(await withHideFault(['ownVisitBulk'], () => priorOf(da, open))).toEqual([[NOTE, null]]);
           // Y8 — the visit note's RECORDED author is the inspector themselves (migration 0159): their own words read plainly
-          // on the console while their visit is pending (⛔ author recorded above ⇒ withheld; a scheduler's would stay so).
+          // on the console while their visit is pending (⛔ author recorded above ⇒ withheld). (Under 6.27b Y2 A a scheduler's
+          // would stay so too; ⭐ Story 6.27e — `2026-11-27-521` C — a note marked as the BRIEFING is released, below.)
           await td.pool.query('UPDATE claim_ground_inspections SET notes_author_actor_id = $3 WHERE claim_case_id = $1 AND inspector_actor_id = $2', [
             approved.claimCaseId,
             inspector.userId,
             inspector.userId.toLowerCase(),
           ]);
           expect(await visitNoteOf(inspector)).toEqual([VISIT_NOTE, null]);
+          // ⭐ Story 6.27e (AC7, the console twin; `2026-11-29-530` VB1 (C) with the status conjunct) — the SAME note with ⛔ author
+          // recorded but marked as the BRIEFING (`notes_is_briefing`) on the inspector's still-`scheduled` row reads plainly
+          // to them — on the console as on the detail (X6's uniformity, M6) — and on a FAILED hide read too (both branches
+          // allow it). The marker `false` (the default, above) kept it withheld.
+          await td.pool.query('UPDATE claim_ground_inspections SET notes_author_actor_id = NULL, notes_is_briefing = true WHERE claim_case_id = $1 AND inspector_actor_id = $2', [
+            approved.claimCaseId,
+            inspector.userId,
+          ]);
+          expect(await visitNoteOf(inspector)).toEqual([VISIT_NOTE, null]);
+          expect(await withHideFault(['hideCheck'], () => visitNoteOf(inspector))).toEqual([VISIT_NOTE, null]);
         });
 
         it('the Pariwar Admin\'s RETURN note — on the name-check panel and in the correction queue; V4', async () => {

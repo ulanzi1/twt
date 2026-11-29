@@ -175,6 +175,21 @@ describe.skipIf(!hasDatabase)('migrations 0147 + 0148 — ground-inspection deat
   });
 });
 
+// ⭐ Migration 0221 (Story 6.27e, AC10; `2026-11-29-530` VB1 (C)) — WAS the visit note written as the briefing: one non-PII
+// boolean, NOT NULL DEFAULT false (⛔ backfill — every pre-0221 row reads `false`, fail CLOSED).
+describe.skipIf(!hasDatabase)('migration 0221 — the briefing marker: catalog', { timeout: 20000 }, () => {
+  setupLiveDb();
+
+  it('the catalog: `notes_is_briefing` is a NOT NULL boolean defaulting to false', async () => {
+    const { client } = getTx();
+    const cols = await client.query<{ data_type: string; is_nullable: string; column_default: string | null }>(
+      `SELECT data_type, is_nullable, column_default FROM information_schema.columns
+        WHERE table_name = 'claim_ground_inspections' AND column_name = 'notes_is_briefing'`,
+    );
+    expect(cols.rows).toEqual([{ data_type: 'boolean', is_nullable: 'NO', column_default: 'false' }]);
+  });
+});
+
 // ⭐ Migration 0159 (Story 6.27b code review round 2, Y8) — WHO wrote a visit note and WHO captioned a photo: two
 // nullable, non-PII `text` actor ids (a pre-0159 row stays NULL — ⛔ backfilled), each refusing a blank value by ITS
 // OWN CHECK; table grants / RLS are 0055's (the columns ride on them).

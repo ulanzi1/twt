@@ -505,7 +505,12 @@ describe.skipIf(!hasDatabase)('the correction closure — routes (Story 6.19c)',
   // ground visit on the claim is pending — `{ state: 'withheld', reason: 'own_visit' }`; a FAILED hide read withholds from
   // every reader (`check_failed`) and drops the warnings to unavailable; the directee's inbox (X6) withholds the text they
   // did ⛔ not write while their own visit is pending, and their own response echoes back readable.
-  it('6.27b X3 / X6 — the escalation detail withholds every note from a hidden Super Admin (and on a failed hide read); the directee\'s inbox withholds the text, ⛔ their own response', async () => {
+  // ⭐ Story 6.27e (AC3 / AC7) — the leg's history: under 6.27b Y2 A the directee's inbox and the response echo read the
+  // direction's text as `withheld` while their visit was pending (on a failed hide read, `check_failed`); Trustee-ratified
+  // `2026-11-27-521` C (built as `2026-11-29-530` VB3 (A)) releases a direction's TEXT to its directee on every surface —
+  // on a failed hide read too (both branches of the hide allow it). The hidden Super Admin here is ⛔ the directee, so the
+  // detail's six notes stay withheld from them.
+  it('6.27b X3 / X6 + 6.27e — the escalation detail withholds every note from a hidden Super Admin who is ⛔ the directee (and on a failed hide read); the directee\'s inbox and echoes read the text, and their own response', async () => {
     const pariwarId = randomUUID();
     const { claimCaseId } = await returnedClaim(pariwarId);
     const da = await staff(pariwarId, 'district_admin');
@@ -583,13 +588,16 @@ describe.skipIf(!hasDatabase)('the correction closure — routes (Story 6.19c)',
     };
     expect(await inboxText()).toEqual(readable('second direction'));
     await assign(da.userId);
-    expect(await inboxText()).toEqual(withheld('own_visit'));
+    // ⭐ 6.27e — the directee reads the text while their visit is pending (under 6.27b Y2 A: `withheld('own_visit')`).
+    expect(await inboxText()).toEqual(readable('second direction'));
     const echo = await da.client.inject({ method: 'POST', url: `${claimBase(pariwarId, claimCaseId)}/directions/${secondId}/response`, payload: { response: 'my answer' } });
     expect(echo.statusCode, echo.body).toBe(201);
-    expect((echo.json() as { direction: { text: Note; response: Note } }).direction).toMatchObject({ text: withheld('own_visit'), response: readable('my answer') });
+    expect((echo.json() as { direction: { text: Note; response: Note } }).direction).toEqual(
+      expect.objectContaining({ text: readable('second direction'), response: readable('my answer') }),
+    );
 
-    // Y6 — the inbox / echo FAULT path: a failed hide read withholds the text (`check_failed`); their own response echoes
-    // back readable (they wrote it).
+    // Y6 — the inbox / echo FAULT path: their own response echoes back readable (they wrote it). ⭐ 6.27e — a failed hide
+    // read also releases the direction's TEXT to its directee (under 6.27b Y2 A it read `withheld('check_failed')`).
     const direct = async (text: string) => {
       const res = await sa.client.inject({
         method: 'POST', url: `${claimBase(pariwarId, claimCaseId)}/escalation/directions`,
@@ -606,21 +614,125 @@ describe.skipIf(!hasDatabase)('the correction closure — routes (Story 6.19c)',
     };
     fault.ownVisit = true;
     try {
-      expect(await inboxTextOf(third)).toEqual(withheld('check_failed'));
+      expect(await inboxTextOf(third)).toEqual(readable('third direction'));
       const faultEcho = await da.client.inject({ method: 'POST', url: `${claimBase(pariwarId, claimCaseId)}/directions/${third}/response`, payload: { response: 'answered on a fault' } });
       expect(faultEcho.statusCode, faultEcho.body).toBe(201);
       expect((faultEcho.json() as { direction: { text: Note; response: Note } }).direction).toMatchObject({
-        text: withheld('check_failed'),
+        text: readable('third direction'),
         response: readable('answered on a fault'),
       });
     } finally {
       fault.ownVisit = false;
     }
     // Y6 — the TEXT's own-author branch: a direction the hidden directee CREATED themselves (recorded as a case variant)
-    // reads plainly in their inbox.
+    // reads plainly in their inbox. ⚠ Since 6.27e this leg no longer DISCRIMINATES: its reader is also the directee, so the
+    // directee branch releases it either way. Kept for its history; the creator branch is pinned by (viii) below.
     const fourth = await direct('fourth direction');
     await t.pool.query('UPDATE claim_correction_directions SET created_by_actor = $2 WHERE direction_id = $1', [fourth, da.userId.toUpperCase()]);
     expect(await inboxTextOf(fourth)).toEqual(readable('fourth direction'));
+    // ⭐ 6.27e (viii) — the CREATOR branch: a HIDDEN Super Admin creates a direction addressed to someone else ⇒ the creation
+    // echo's text reads plainly (they wrote it; the directee is `da`).
+    await assign(sa.userId);
+    const created = await sa.client.inject({
+      method: 'POST', url: `${claimBase(pariwarId, claimCaseId)}/escalation/directions`,
+      payload: { directed_to_actor: da.userId, directed_to_role: 'district_admin', kind: 'other', text: 'from a hidden creator' },
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    expect((created.json() as { direction: { text: Note } }).direction.text).toEqual(readable('from a hidden creator'));
+  });
+
+  // ⭐ Story 6.27e (AC3 (vi) / (vi-b) / (vii); `2026-11-27-521` C as built by `2026-11-29-530` VB3 (A)) — on the escalation
+  // DETAIL a direction's text is released to its DIRECTEE only: a hidden Super Admin who also holds `district_admin` (D18)
+  // and is the directee reads THAT direction's text — ⛔ its response, ⛔ a direction they CREATED (V6), ⛔ any other note;
+  // on a failed hide read the same, every other note `check_failed`; a hidden Super Admin who is ⛔ the directee reads none.
+  it('6.27e — the escalation detail releases a direction\'s TEXT to its hidden directee only (⛔ its response, ⛔ their own created direction, ⛔ other notes); ⛔ to a hidden non-directee', async () => {
+    const pariwarId = randomUUID();
+    const { claimCaseId } = await returnedClaim(pariwarId);
+    const da = await staff(pariwarId, 'district_admin');
+    const pa = await staff(pariwarId, 'pariwar_admin');
+    const sa = await staff(pariwarId, 'super_admin');
+    expect((await da.client.inject({ method: 'POST', url: `${claimBase(pariwarId, claimCaseId)}/closure/request`, payload: { note: 'request note' } })).statusCode).toBe(201);
+    const declined = await pa.client.inject({ method: 'POST', url: `${claimBase(pariwarId, claimCaseId)}/closure/decision`, payload: { decision: 'decline', note: 'decline note' } });
+    expect(declined.statusCode, declined.body).toBe(201);
+    expect((await sa.client.inject({ method: 'POST', url: `${claimBase(pariwarId, claimCaseId)}/escalation/review`, payload: { note: 'review note' } })).statusCode).toBe(201);
+    // The directee: a Super Admin who ALSO holds `district_admin` in the Pariwar (D18 — a directee must hold the named role).
+    const saD = await staff(pariwarId, 'super_admin');
+    await t.pool.query(
+      'INSERT INTO role_grants (user_id, pariwar_id, role, scope_dimension, scope_value) VALUES ($1, $2, $3, $4, $5)',
+      [saD.userId, pariwarId, 'district_admin', 'district', DISTRICT],
+    );
+    await saD.client.inject({ method: 'POST', url: '/api/v1/auth/scope', payload: { pariwarId } });
+    const direct = async (by: { client: Client }, to: string, text: string) => {
+      const res = await by.client.inject({
+        method: 'POST', url: `${claimBase(pariwarId, claimCaseId)}/escalation/directions`,
+        payload: { directed_to_actor: to, directed_to_role: 'district_admin', kind: 'other', text },
+      });
+      expect(res.statusCode, res.body).toBe(201);
+      return (res.json() as { direction: { direction_id: string } }).direction.direction_id;
+    };
+    const toSaD = await direct(sa, saD.userId, 'for the directee');
+    const toOther = await direct(sa, da.userId, 'for someone else');
+    const bySaD = await direct(saD, da.userId, 'written by the directee');
+    const answered = await saD.client.inject({ method: 'POST', url: `${claimBase(pariwarId, claimCaseId)}/directions/${toSaD}/response`, payload: { response: 'my response' } });
+    expect(answered.statusCode, answered.body).toBe(201);
+
+    const hiddenSa = await staff(pariwarId, 'super_admin');
+    const assign = (actorId: string) =>
+      t.pool.query(
+        `INSERT INTO claim_ground_inspections (ground_inspection_id, claim_case_id, pariwar_id, district, inspection_stage, inspection_site_type,
+           inspector_actor_id, scheduled_at, status)
+         VALUES ($1, $2, $3, $4, 'initial', 'family_residence', $5, now(), 'scheduled')`,
+        [randomUUID(), claimCaseId, pariwarId, DISTRICT, actorId],
+      );
+    await assign(saD.userId);
+    await assign(hiddenSa.userId);
+    type Note = { state: string; value?: string; reason?: string } | null;
+    type Detail = {
+      request_note: Note;
+      pariwar_decision_note: Note;
+      review_note: Note;
+      directions: { direction_id: string; text: Note; response: Note }[];
+    };
+    const detailOf = async (who: { client: Client }) => {
+      const res = await who.client.inject({ method: 'GET', url: `${claimBase(pariwarId, claimCaseId)}/escalation` });
+      expect(res.statusCode, res.body).toBe(200);
+      const d = res.json() as Detail;
+      const dir = (id: string) => d.directions.find((x) => x.direction_id === id)!;
+      return {
+        others: [d.request_note, d.pariwar_decision_note, d.review_note],
+        toSaD: [dir(toSaD).text, dir(toSaD).response],
+        toOther: dir(toOther).text,
+        bySaD: dir(bySaD).text,
+      };
+    };
+    const readable = (value: string) => ({ state: 'readable', value });
+    const withheld = (reason: string) => ({ state: 'withheld', reason });
+    // (vi) the hidden directee.
+    expect(await detailOf(saD)).toEqual({
+      others: Array(3).fill(withheld('own_visit')),
+      toSaD: [readable('for the directee'), withheld('own_visit')], // its TEXT only — ⛔ its response (V6)
+      toOther: withheld('own_visit'),
+      bySaD: withheld('own_visit'), // a direction they CREATED stays withheld on the detail (V6 — ⛔ `directionWithheld`)
+    });
+    // (vii) a hidden Super Admin who is ⛔ the directee.
+    expect(await detailOf(hiddenSa)).toEqual({
+      others: Array(3).fill(withheld('own_visit')),
+      toSaD: [withheld('own_visit'), withheld('own_visit')],
+      toOther: withheld('own_visit'),
+      bySaD: withheld('own_visit'),
+    });
+    // (vi-b) the same directee on a FAILED hide read — the text still released; every other note `check_failed`.
+    fault.ownVisit = true;
+    try {
+      expect(await detailOf(saD)).toEqual({
+        others: Array(3).fill(withheld('check_failed')),
+        toSaD: [readable('for the directee'), withheld('check_failed')],
+        toOther: withheld('check_failed'),
+        bySaD: withheld('check_failed'),
+      });
+    } finally {
+      fault.ownVisit = false;
+    }
   });
 
   it('⭐ code review Decision 7 (2026-10-02) — `/escalation/decision` approve + refuse response shapes, and a STAFF-CASE origin refuses `close` with `closure.staff_case_origin`', async () => {

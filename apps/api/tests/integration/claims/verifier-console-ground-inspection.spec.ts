@@ -21,6 +21,7 @@ import {
   assembleVerifierConsole,
   type VerifierConsoleContext,
 } from '../../../src/modules/claims/claims.verifier-console.handlers.js';
+import { encryptGroundInspectionField } from '../../../src/modules/claims/ground-inspection-crypto.js';
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
 import { buildTestDeps, hasDatabase, type TestDeps } from '../_setup.js';
 import { ensureGroundInspection, insertDeathCertificate, seedNomineeNameCheck } from '../_nominee-name-check-fixture.js';
@@ -125,9 +126,9 @@ describe.skipIf(!hasDatabase)('Story 6.26a — the console\'s ground-inspection 
     return source;
   }
 
-  function ctxOf(s: Awaited<ReturnType<typeof openScopeTx>>, pariwarId: string, claimCaseId: string): VerifierConsoleContext {
+  function ctxOf(s: Awaited<ReturnType<typeof openScopeTx>>, pariwarId: string, claimCaseId: string, actorId: string = randomUUID()): VerifierConsoleContext {
     return {
-      db: s.tx, client: s.client, pariwarId, claimCaseId, district: DISTRICT, actorId: randomUUID(),
+      db: s.tx, client: s.client, pariwarId, claimCaseId, district: DISTRICT, actorId,
       grants: [{ pariwarId, role: 'super_admin', scopeDimension: 'global', scopeValue: null }], traceId: null, onCallbackMobileShown: () => {}, callbackViewer: 'district',
     };
   }
@@ -285,6 +286,44 @@ describe.skipIf(!hasDatabase)('Story 6.26a — the console\'s ground-inspection 
     // ⭐ Story 6.32 (second review S22, BigDev: "S22 A") — the neighbours' section points at the source (the SAME inheritance
     // the gate reads); the refile's own account is empty (its only visit is a certificate check), ⛔ the source's answers
     expect(packet.peerMesh).toMatchObject({ familyAccount: [], familyAccountInheritedFromClaimId: source.toLowerCase() });
+  });
+
+  // ⭐ Story 6.27e (AC2 / AC7; `2026-11-29-530` VB1 (C) with the status conjunct) — an INHERITED row is another claim's
+  // COMPLETED visit, so its briefing is ⛔ released even to its own inspector: the reader is that row's inspector AND
+  // holds a `scheduled` visit on the refile (so they are hidden there — without it the note reads plainly for the wrong
+  // reason), and the row's note is marked as the briefing. ⇒ withheld (the status conjunct, M22). The refile's OWN
+  // briefing to them reads plainly (the control).
+  it('6.27e — an INHERITED row\'s briefing stays withheld from its own inspector while they are hidden on the refile (the status conjunct); the refile\'s own briefing reads', async () => {
+    const pariwarId = randomUUID();
+    const deceased = await seedDeceased(pariwarId);
+    const source = await refusedSource(pariwarId, deceased);
+    const refile = await seedClaim(pariwarId, deceased, { inspection: 'skip' });
+    const sourceRow = (
+      await td.pool.query<{ id: string; inspector: string }>(
+        `SELECT ground_inspection_id AS id, inspector_actor_id AS inspector FROM claim_ground_inspections WHERE claim_case_id = $1 AND status = 'completed'`,
+        [source],
+      )
+    ).rows[0]!;
+    await td.pool.query('UPDATE claim_ground_inspections SET notes_ciphertext = $2, notes_author_actor_id = $3, notes_is_briefing = true WHERE ground_inspection_id = $1', [
+      sourceRow.id,
+      await encryptGroundInspectionField('The old briefing.', pariwarId, deps.encryption),
+      randomUUID(),
+    ]);
+    const ownRow = await inScope(pariwarId, async (s) =>
+      (
+        await claim.scheduleGroundInspection(s.client, {
+          claimCaseId: ids.claimId(refile), pariwarId: ids.pariwarId(pariwarId), district: DISTRICT, inspectionStage: 'initial',
+          inspectionSiteType: 'family_residence', inspectorActorId: sourceRow.inspector, scheduledAt: new Date('2026-07-10T12:00:00.000Z'),
+          scheduledByActor: randomUUID(), idempotencyKey: randomUUID(),
+          notesCiphertext: await encryptGroundInspectionField('The new briefing.', pariwarId, deps.encryption),
+        })
+      ).groundInspection.groundInspectionId,
+    );
+    const { packet } = await inScope(pariwarId, (s) => assembleVerifierConsole(deps, ctxOf(s, pariwarId, refile, sourceRow.inspector)));
+    if (packet.groundInspection.status !== 'present') throw new Error('expected a present section');
+    const byId = new Map(packet.groundInspection.assignments.map((a) => [a.groundInspectionId, a]));
+    expect(byId.get(sourceRow.id)).toMatchObject({ inherited: true, status: 'completed', notes: null, notesWithheld: 'own_visit' });
+    expect(byId.get(ownRow)).toMatchObject({ inherited: false, status: 'scheduled', notes: 'The new briefing.', notesWithheld: null });
   });
 
   it('GI10 — a recorded date that can ⛔ not be decrypted says so (`deathDateUnreadable`), ⛔ never a blank', async () => {

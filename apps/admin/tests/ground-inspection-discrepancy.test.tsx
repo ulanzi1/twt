@@ -80,6 +80,7 @@ function makeAssignment(over: Partial<api.GroundInspectionAssignmentT> = {}): ap
     familyContact: null,
     notes: null,
     notesWithheld: null,
+    briefingEditable: false, // ⭐ Story 6.27e (AC11) — REQUIRED on the wire
     photos: [originalPhoto],
     originalCertificateVerdict: null,
     comparedCertificateToken: null,

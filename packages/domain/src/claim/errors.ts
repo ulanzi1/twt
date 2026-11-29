@@ -179,6 +179,27 @@ export class GroundInspectionNotActiveError extends Error {
   }
 }
 
+/** ⭐ Story 6.27e (AC11; `2026-11-29-530` VB6 (A)) — the briefing update is the visit's SCHEDULER's alone: the acting actor
+ *  is ⛔ the row's `scheduled_by_actor` (or that column is NULL — fail CLOSED). Checked under the row lock. → 403
+ *  `ground_inspection.briefing_not_scheduler`. */
+export class GroundInspectionBriefingNotSchedulerError extends Error {
+  public readonly name = 'GroundInspectionBriefingNotSchedulerError';
+  public readonly code = 'ground_inspection.briefing_not_scheduler' as const;
+  public constructor(public readonly groundInspectionId: string) {
+    super(`[ground-inspection] assignment ${groundInspectionId}: only its scheduler may update the briefing`);
+  }
+}
+
+/** ⭐ Story 6.27e (AC11; `-530` VB6 (A)) — the visit's current note is ⛔ the briefing (a findings / completion note wrote
+ *  over it), and the update never overwrites it. Checked under the row lock. → 409 `ground_inspection.briefing_not_editable`. */
+export class GroundInspectionBriefingNotEditableError extends Error {
+  public readonly name = 'GroundInspectionBriefingNotEditableError';
+  public readonly code = 'ground_inspection.briefing_not_editable' as const;
+  public constructor(public readonly groundInspectionId: string) {
+    super(`[ground-inspection] assignment ${groundInspectionId}: the current note is not the briefing — update refused`);
+  }
+}
+
 // ── Story 6.26a — the inspector's original-certificate record and the dates (`2026-10-06-282` GI4 / GI5) ──
 
 /** GI4 (`-263` FQ11 A) — a completion is missing part of the original-certificate record: ≥1 photo of kind

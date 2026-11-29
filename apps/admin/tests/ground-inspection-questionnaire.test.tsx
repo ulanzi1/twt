@@ -782,6 +782,7 @@ describe('the page mounts the panel (AC7)', () => {
     familyContact: null,
     notes: null,
     notesWithheld: null,
+    briefingEditable: false, // ⭐ Story 6.27e (AC11) — REQUIRED on the wire
     photos: [],
     originalCertificateVerdict: null,
     comparedCertificateToken: null,

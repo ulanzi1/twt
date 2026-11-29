@@ -335,7 +335,10 @@ export const ClosureDirectionDto = z
     kind: DirectionKind,
     /** ⭐ Story 6.27b code review round 2 (V6 / X6 / X2) — `withheld` for a reader whose own ground visit on the claim is
      *  pending or whose hide check failed: on the escalation DETAIL always (the text and the response); in the directee's
-     *  inbox and the response echo the text unless the reader created it, the response unless they wrote it. */
+     *  inbox and the response echo the text unless the reader created it, the response unless they wrote it.
+     *  ⭐ Story 6.27e (6.27b Y2 A superseded for the text by Trustee-ratified `2026-11-27-521` C; `2026-11-29-530` VB3 (A)) —
+     *  the TEXT is also readable by its DIRECTEE on every surface: the inbox and both echoes, and the DETAIL (the directee
+     *  only — a hidden creator's own text stays withheld there, V6). The response is unchanged. */
     text: StaffNoteDto,
     created_by: z.string(),
     created_at: z.string(),
@@ -360,7 +363,9 @@ export const EscalatedClosureMarkDto = z
 
 /** ONE held claim for the Super Admin's decision surface (AC14). ⭐ Story 6.27b code review round 2 (V6 / X2) — every note on it (the request,
  *  the Pariwar Admin's decision, the review, each mark's, each direction's text and response) is `withheld` when the
- *  reader's own ground visit on the claim is pending or the hide check failed; a `null` note field means ⛔ no note. */
+ *  reader's own ground visit on the claim is pending or the hide check failed; a `null` note field means ⛔ no note.
+ *  ⭐ Story 6.27e (`2026-11-27-521` C; `2026-11-29-530` VB3 (A)) — except a direction's TEXT addressed to the viewer, which
+ *  is readable to them on both branches of the hide (⛔ its response, ⛔ a direction they created). */
 export const EscalatedClosureDetailResponse = z
   .object({
     closure: CorrectionClosureDto,

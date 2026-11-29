@@ -149,6 +149,10 @@ export const correctionClosureEn = {
       restart_family_reminders: 'Restart the family’s reminders',
       other: 'Something else (say what)',
       text: 'The direction (required)',
+      // ⭐ Story 6.27e (AC5 (b); Trustee-ratified `2026-11-27-521` C — the words RATIFIED AS PUT, byte for byte; the
+      // apostrophe is the straight U+0027 of the decision log, ⛔ this file's usual U+2019: changing the words is the
+      // Panel's). Shown ALWAYS under the direction box (`2026-11-29-530` VB4 (A)).
+      textWarning: "The person you are sending has not seen the neighbours' answers. Do not repeat them here.",
       submit: 'Record the direction',
       recorded: 'Direction recorded.',
     },

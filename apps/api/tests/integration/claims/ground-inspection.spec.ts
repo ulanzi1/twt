@@ -524,13 +524,17 @@ describe.skipIf(!hasDatabase)('Ground-inspection admin surface — E2E (:5433)',
     expect(await hidden()).toBe(false);
   });
 
-  // ⭐ Story 6.27b code review round 2 (X6 / Y8 / Y3 — AC7's X1 A and Y1 → A; Y2 A kept) — a visit NOTE and a photo
-  // CAPTION carry their recorded author (migration 0159): a reader whose own visit on the claim is pending sees the ones
-  // THEY wrote (their findings note, their caption); the SCHEDULER's briefing on their visit stays withheld (its author is
-  // the scheduler — Y2 A, ⛔ built until the Panel rules); a legacy row with ⛔ author stays withheld; a row with ⛔ note
-  // reads the SAME as a withheld one for them (Y3 — presence ⛔ signals); another reader sees every note; a FAILED hide
-  // read withholds from every reader (`check_failed`). Location and family contact (operational) stay.
-  it('6.27b Y8 / X6 — the hidden inspector sees their OWN findings note and caption; the scheduler\'s briefing, a legacy row and a note-less row read withheld; another reader sees all; a failed hide read withholds', async () => {
+  // ⭐ Story 6.27b code review round 2 (X6 / Y8 / Y3 — AC7's X1 A and Y1 → A) — a visit NOTE and a photo CAPTION carry
+  // their recorded author (migration 0159): a reader whose own visit on the claim is pending sees the ones THEY wrote
+  // (their findings note, their caption); a legacy row with ⛔ author stays withheld; a row with ⛔ note reads the SAME as a
+  // withheld one for them (Y3 — presence ⛔ signals); another reader sees every note; a FAILED hide read withholds
+  // (`check_failed`). Location and family contact (operational) stay.
+  // ⭐ Story 6.27e (AC7) — the leg's history: under 6.27b Y2 A the SCHEDULER's briefing on the inspector's visit read
+  // `[null, 'own_visit']`; Trustee-ratified `2026-11-27-521` C (built as `2026-11-29-530` VB1 (C) with the status conjunct)
+  // releases it to the row's inspector — written through the schedule ROUTE, so its marker is `true`. (v): on a FAILED
+  // hide read the inspector still reads their own briefing (both hide branches allow it), while another inspector's
+  // briefing and the note-less row read `check_failed`.
+  it('6.27b Y8 / X6 + 6.27e — the hidden inspector sees their OWN findings note and caption AND the briefing of their own visit; another inspector\'s briefing, a legacy row and a note-less row read withheld; another reader sees all; a failed hide read withholds all but those', async () => {
     const pariwarId = randomUUID();
     const inspector = await authenticate();
     await grant(inspector.userId, pariwarId, 'district_admin', 'district', DISTRICT);
@@ -546,6 +550,10 @@ describe.skipIf(!hasDatabase)('Ground-inspection admin surface — E2E (:5433)',
     const briefed = await scheduleOne('Ask the neighbour on the left first.'); // the scheduler's BRIEFING
     const own = await scheduleOne(); // the inspector writes their own findings note here
     const bare = await scheduleOne(); // ⛔ note at all
+    // ⭐ 6.27e (v) — a briefing on ANOTHER inspector's row of the same claim.
+    const elsewhere = await schedule(scheduler.client, pariwarId, claimCaseId, { inspectorActorId: randomUUID(), notes: 'Brief for someone else.' });
+    expect(elsewhere.statusCode, elsewhere.body).toBe(201);
+    const other = elsewhere.json<{ groundInspectionId: string }>().groundInspectionId;
     const findings = await inspector.client.inject({ method: 'PATCH', url: `${base(pariwarId, claimCaseId)}/${own}`, payload: { notes: 'My findings so far.' } });
     expect(findings.statusCode, findings.body).toBe(200);
     const { body, ct } = multipart(Buffer.from([0xff, 0xd8, 0xff, 0x00]), 'p.jpg', 'image/jpeg', 'front gate', 'site');
@@ -556,7 +564,7 @@ describe.skipIf(!hasDatabase)('Ground-inspection admin surface — E2E (:5433)',
       'SELECT ground_inspection_id AS id, notes_author_actor_id AS a FROM claim_ground_inspections WHERE claim_case_id = $1',
       [claimCaseId],
     );
-    expect(Object.fromEntries(authors.rows.map((r) => [r.id, r.a]))).toEqual({ [briefed]: scheduler.userId.toLowerCase(), [own]: inspector.userId.toLowerCase(), [bare]: null });
+    expect(Object.fromEntries(authors.rows.map((r) => [r.id, r.a]))).toEqual({ [briefed]: scheduler.userId.toLowerCase(), [own]: inspector.userId.toLowerCase(), [bare]: null, [other]: scheduler.userId.toLowerCase() });
     const uploader = await td.pool.query<{ u: string }>('SELECT uploaded_by_actor_id AS u FROM claim_ground_inspection_photos WHERE ground_inspection_id = $1', [own]);
     expect(uploader.rows.map((r) => r.u)).toEqual([inspector.userId.toLowerCase()]);
 
@@ -567,13 +575,15 @@ describe.skipIf(!hasDatabase)('Ground-inspection admin surface — E2E (:5433)',
       const byId = new Map(res.json<{ assignments: Row[] }>().assignments.map((a) => [a.groundInspectionId, a]));
       const of = (id: string) => [byId.get(id)!.notes, byId.get(id)!.notesWithheld];
       const ownRow = byId.get(own)!;
-      return { location: ownRow.locationDetail, briefed: of(briefed), own: of(own), bare: of(bare), caption: [ownRow.photos[0]!.caption, ownRow.photos[0]!.captionWithheld] };
+      return { location: ownRow.locationDetail, briefed: of(briefed), own: of(own), bare: of(bare), other: of(other), caption: [ownRow.photos[0]!.caption, ownRow.photos[0]!.captionWithheld] };
     };
     expect(await read(inspector)).toEqual({
       location: '12 MG Road',
-      briefed: [null, 'own_visit'], // the scheduler's briefing — ⛔ the inspector's (Y2 A)
+      // ⭐ 6.27e — the briefing of their own scheduled visit (`-521` C; under 6.27b Y2 A it read `[null, 'own_visit']`)
+      briefed: ['Ask the neighbour on the left first.', null],
       own: ['My findings so far.', null], // their OWN findings note
       bare: [null, 'own_visit'], // ⛔ note — the SAME as a withheld one (Y3)
+      other: [null, 'own_visit'], // ⭐ 6.27e — another inspector's briefing stays withheld
       caption: ['front gate', null], // their OWN caption
     });
     expect(await read(scheduler)).toEqual({
@@ -581,6 +591,7 @@ describe.skipIf(!hasDatabase)('Ground-inspection admin surface — E2E (:5433)',
       briefed: ['Ask the neighbour on the left first.', null],
       own: ['My findings so far.', null],
       bare: [null, null],
+      other: ['Brief for someone else.', null],
       caption: ['front gate', null],
     });
     fault.ownVisit = true;
@@ -591,7 +602,17 @@ describe.skipIf(!hasDatabase)('Ground-inspection admin surface — E2E (:5433)',
         // themselves, even when the hide check fails
         own: [null, 'check_failed'],
         bare: [null, 'check_failed'],
+        other: ['Brief for someone else.', null], // the scheduler wrote it
         caption: [null, 'check_failed'],
+      });
+      // ⭐ 6.27e (v) — a FAILED hide read still releases the inspector's own briefing (and their own words), ⛔ the rest.
+      expect(await read(inspector)).toEqual({
+        location: '12 MG Road',
+        briefed: ['Ask the neighbour on the left first.', null],
+        own: ['My findings so far.', null],
+        bare: [null, 'check_failed'],
+        other: [null, 'check_failed'],
+        caption: ['front gate', null],
       });
     } finally {
       fault.ownVisit = false;
@@ -600,6 +621,227 @@ describe.skipIf(!hasDatabase)('Ground-inspection admin surface — E2E (:5433)',
     await td.pool.query('UPDATE claim_ground_inspections SET notes_author_actor_id = NULL WHERE ground_inspection_id = $1', [own]);
     await td.pool.query('UPDATE claim_ground_inspection_photos SET uploaded_by_actor_id = NULL WHERE ground_inspection_id = $1', [own]);
     expect(await read(inspector)).toMatchObject({ own: [null, 'own_visit'], caption: [null, 'own_visit'] });
+  });
+
+  // ══════════════════════════════════════════════════════════════════════════════════════════════
+  // ⭐ Story 6.27e (AC2, AC7, AC11) — the briefing reaches its visitor (Trustee-ratified `2026-11-27-521` C, built as
+  //    author-commit `2026-11-29-530` VB1 (C) with the status conjunct), and the scheduler may update it (VB6 (A)).
+  // ══════════════════════════════════════════════════════════════════════════════════════════════
+
+  type NoteRow = { groundInspectionId: string; notes: string | null; notesWithheld: string | null; briefingEditable: boolean; photos: { caption: string | null; captionWithheld: string | null }[] };
+  const readRows = async (who: { client: Client }, pariwarId: string, claimCaseId: string): Promise<Map<string, NoteRow>> => {
+    const res = await who.client.inject({ method: 'GET', url: `${base(pariwarId, claimCaseId)}?district=${DISTRICT}` });
+    expect(res.statusCode, res.body).toBe(200);
+    return new Map(res.json<{ assignments: NoteRow[] }>().assignments.map((a) => [a.groundInspectionId, a]));
+  };
+  const noteOf = (rows: Map<string, NoteRow>, id: string) => [rows.get(id)!.notes, rows.get(id)!.notesWithheld];
+  const markerOf = async (id: string) =>
+    (await td.pool.query<{ b: boolean; a: string | null }>('SELECT notes_is_briefing AS b, notes_author_actor_id AS a FROM claim_ground_inspections WHERE ground_inspection_id = $1', [id])).rows[0]!;
+
+  it('6.27e (i) / (ii) / (ii-b) / (iii) / (ix) — only the BRIEFING of the reader\'s own visit is released: ⛔ to a second hidden reader, ⛔ a note an override holder (the scheduler included) wrote over it, ⛔ a legacy unmarked note, ⛔ the scheduler\'s caption', async () => {
+    const pariwarId = randomUUID();
+    const inspector = await authenticate();
+    await grant(inspector.userId, pariwarId, 'district_admin', 'district', DISTRICT);
+    // The scheduler ALSO holds the override key (district_admin + pariwar_admin — the supervisor's grant shape) — VB1's case.
+    const scheduler = await authenticate();
+    await grant(scheduler.userId, pariwarId, 'district_admin', 'district', DISTRICT);
+    await grant(scheduler.userId, pariwarId, 'pariwar_admin', 'pariwar', pariwarId);
+    const overrider = await authenticate();
+    await grant(overrider.userId, pariwarId, 'district_admin', 'district', DISTRICT);
+    await grant(overrider.userId, pariwarId, 'pariwar_admin', 'pariwar', pariwarId);
+    const secondHidden = await authenticate();
+    await grant(secondHidden.userId, pariwarId, 'district_admin', 'district', DISTRICT);
+    const claimCaseId = await seedClaim(pariwarId, { toVerification: true });
+    const scheduleFor = async (inspectorActorId: string, notes?: string) => {
+      const res = await schedule(scheduler.client, pariwarId, claimCaseId, { inspectorActorId, ...(notes ? { notes } : {}) });
+      expect(res.statusCode, res.body).toBe(201);
+      return res.json<{ groundInspectionId: string }>().groundInspectionId;
+    };
+    const live = await scheduleFor(inspector.userId, 'Brief one.');
+    const overridden = await scheduleFor(inspector.userId, 'Brief two.');
+    const schedulerLater = await scheduleFor(inspector.userId, 'Brief three.');
+    const legacy = await scheduleFor(inspector.userId, 'Brief four.');
+    await scheduleFor(secondHidden.userId); // (i) the second reader's own pending visit ⇒ hidden too
+    // (ii) a THIRD user, an override holder who is ⛔ the scheduler, writes findings over a briefing.
+    const p2 = await overrider.client.inject({ method: 'PATCH', url: `${base(pariwarId, claimCaseId)}/${overridden}`, payload: { notes: 'Override note.' } });
+    expect(p2.statusCode, p2.body).toBe(200);
+    // (ii-b) ⭐ the case that decided VB1 — the SCHEDULER, as an override holder, writes findings on the still-scheduled row.
+    const p3 = await scheduler.client.inject({ method: 'PATCH', url: `${base(pariwarId, claimCaseId)}/${schedulerLater}`, payload: { notes: 'A neighbour said otherwise.' } });
+    expect(p3.statusCode, p3.body).toBe(200);
+    // (iii) a legacy row: the scheduler's note with the marker `false` (as every pre-0221 row).
+    await td.pool.query('UPDATE claim_ground_inspections SET notes_is_briefing = false WHERE ground_inspection_id = $1', [legacy]);
+    // (ix) the scheduler (override holder) captions a photo on the inspector's LIVE-briefing row.
+    const { body, ct } = multipart(Buffer.from([0xff, 0xd8, 0xff, 0x00]), 'p.jpg', 'image/jpeg', 'scheduler caption', 'site');
+    const photo = await scheduler.client.inject({ method: 'POST', url: `${base(pariwarId, claimCaseId)}/${live}/photos`, payload: body as unknown as object, headers: { 'content-type': ct } });
+    expect(photo.statusCode, photo.body).toBe(201);
+
+    expect(await markerOf(live)).toEqual({ b: true, a: scheduler.userId.toLowerCase() });
+    expect(await markerOf(overridden)).toEqual({ b: false, a: overrider.userId.toLowerCase() });
+    expect(await markerOf(schedulerLater)).toEqual({ b: false, a: scheduler.userId.toLowerCase() });
+
+    const asInspector = await readRows(inspector, pariwarId, claimCaseId);
+    expect({
+      live: noteOf(asInspector, live),
+      overridden: noteOf(asInspector, overridden),
+      schedulerLater: noteOf(asInspector, schedulerLater),
+      legacy: noteOf(asInspector, legacy),
+      caption: [asInspector.get(live)!.photos[0]!.caption, asInspector.get(live)!.photos[0]!.captionWithheld],
+    }).toEqual({
+      live: ['Brief one.', null],
+      overridden: [null, 'own_visit'], // (ii)
+      schedulerLater: [null, 'own_visit'], // (ii-b)
+      legacy: [null, 'own_visit'], // (iii) — the marker, ⛔ the author, decides
+      caption: [null, 'own_visit'], // (ix) — captions keep the author rule
+    });
+    // (i) a SECOND hidden staff member ⛔ reads the first inspector's briefing.
+    expect(noteOf(await readRows(secondHidden, pariwarId, claimCaseId), live)).toEqual([null, 'own_visit']);
+  });
+
+  it('6.27e (iv) / (v-b) — a rescheduler\'s note is the new row\'s briefing; a SUPERSEDED row\'s briefing is ⛔ released (a different new inspector, or the same inspector kept)', async () => {
+    const pariwarId = randomUUID();
+    const scheduler = await authenticate();
+    await grant(scheduler.userId, pariwarId, 'district_admin', 'district', DISTRICT);
+    const rescheduler = await authenticate();
+    await grant(rescheduler.userId, pariwarId, 'district_admin', 'district', DISTRICT);
+    const first = await authenticate(); // the first inspector (never logs in to read)
+    const next = await authenticate(); // (iv) the new inspector
+    const kept = await authenticate(); // (v-b) the same inspector across a reschedule
+    for (const u of [next, kept]) await grant(u.userId, pariwarId, 'district_admin', 'district', DISTRICT);
+    const claimCaseId = await seedClaim(pariwarId, { toVerification: true });
+    const sched = async (inspectorActorId: string, notes: string) => {
+      const res = await schedule(scheduler.client, pariwarId, claimCaseId, { inspectorActorId, notes });
+      expect(res.statusCode, res.body).toBe(201);
+      return res.json<{ groundInspectionId: string }>().groundInspectionId;
+    };
+    const resched = async (gid: string, inspectorActorId: string, notes: string) => {
+      const res = await rescheduler.client.inject({
+        method: 'POST', url: `${base(pariwarId, claimCaseId)}/${gid}/reschedule`,
+        payload: scheduleBody({ inspectorActorId, notes }), headers: { 'idempotency-key': randomUUID() },
+      });
+      expect(res.statusCode, res.body).toBe(201);
+      return res.json<{ groundInspectionId: string }>().groundInspectionId;
+    };
+    const oldA = await sched(first.userId, 'Original brief.');
+    const newA = await resched(oldA, next.userId, 'New brief from the rescheduler.');
+    const oldK = await sched(kept.userId, 'Kept brief, first.');
+    const newK = await resched(oldK, kept.userId, 'Kept brief, second.');
+    expect(await markerOf(newA)).toEqual({ b: true, a: rescheduler.userId.toLowerCase() });
+
+    const asNext = await readRows(next, pariwarId, claimCaseId);
+    expect([noteOf(asNext, newA), noteOf(asNext, oldA)]).toEqual([['New brief from the rescheduler.', null], [null, 'own_visit']]);
+    const asKept = await readRows(kept, pariwarId, claimCaseId);
+    expect([noteOf(asKept, newK), noteOf(asKept, oldK)]).toEqual([['Kept brief, second.', null], [null, 'own_visit']]);
+  });
+
+  it('6.27e AC11 — PUT …/briefing: the scheduler updates (the visitor reads the NEW text, over a briefing and on a note-less row); 403 / 409 refusals; `briefingEditable`; the audit line; the accepted staff-side signal', async () => {
+    const pariwarId = randomUUID();
+    const inspector = await authenticate();
+    await grant(inspector.userId, pariwarId, 'district_admin', 'district', DISTRICT);
+    const scheduler = await authenticate();
+    await grant(scheduler.userId, pariwarId, 'district_admin', 'district', DISTRICT);
+    const colleague = await authenticate();
+    await grant(colleague.userId, pariwarId, 'district_admin', 'district', DISTRICT);
+    const claimCaseId = await seedClaim(pariwarId, { toVerification: true });
+    const sched = async (notes?: string) => {
+      const res = await schedule(scheduler.client, pariwarId, claimCaseId, { inspectorActorId: inspector.userId, ...(notes ? { notes } : {}) });
+      expect(res.statusCode, res.body).toBe(201);
+      return res.json<{ groundInspectionId: string }>().groundInspectionId;
+    };
+    const put = (who: { client: Client }, gid: string, notes: string, claim = claimCaseId) =>
+      who.client.inject({ method: 'PUT', url: `${base(pariwarId, claim)}/${gid}/briefing`, payload: { notes } });
+
+    const briefed = await sched('Brief.');
+    const bare = await sched();
+    const findings = await sched('Brief to be written over.');
+    const nullScheduler = await sched('Brief with no scheduler.');
+    const toSupersede = await sched('Brief to be superseded.');
+
+    // The scheduler sees the box on a briefing and on a note-less row; ⛔ the inspector, ⛔ a colleague.
+    const flags = async (who: { client: Client }) => {
+      const rows = await readRows(who, pariwarId, claimCaseId);
+      return [briefed, bare, findings].map((id) => rows.get(id)!.briefingEditable);
+    };
+    expect(await flags(scheduler)).toEqual([true, true, true]);
+    expect(await flags(inspector)).toEqual([false, false, false]);
+    expect(await flags(colleague)).toEqual([false, false, false]);
+
+    const before = td.auditSink.ofType('admin_ground_inspection.briefing_updated').length;
+    const ok = await put(scheduler, briefed, 'Updated brief.');
+    expect([ok.statusCode, ok.json()]).toEqual([200, { groundInspectionId: briefed, status: 'scheduled' }]);
+    const okBare = await put(scheduler, bare, 'A first brief.');
+    expect(okBare.statusCode, okBare.body).toBe(200);
+    const asInspector = await readRows(inspector, pariwarId, claimCaseId);
+    expect([noteOf(asInspector, briefed), noteOf(asInspector, bare)]).toEqual([['Updated brief.', null], ['A first brief.', null]]);
+    // The audit line — ids only, ⛔ the note text.
+    const audits = td.auditSink.ofType('admin_ground_inspection.briefing_updated');
+    expect(audits.length - before).toBe(2);
+    expect(audits.find((e) => e.context?.['ground_inspection_id'] === briefed)?.context).toEqual({ ground_inspection_id: briefed, district: DISTRICT, block: null });
+    expect(JSON.stringify(audits)).not.toContain('Updated brief.');
+
+    // A colleague holding the conduct key ⇒ 403 `briefing_not_scheduler`.
+    const byColleague = await put(colleague, briefed, 'Not mine to write.');
+    expect([byColleague.statusCode, errCode(byColleague).code]).toEqual([403, 'ground_inspection.briefing_not_scheduler']);
+    // The inspector writes findings over a briefing ⇒ 409 `briefing_not_editable`, the findings note unchanged.
+    const p = await inspector.client.inject({ method: 'PATCH', url: `${base(pariwarId, claimCaseId)}/${findings}`, payload: { notes: 'My findings.' } });
+    expect(p.statusCode, p.body).toBe(200);
+    expect((await flags(scheduler))[2]).toBe(false);
+    const overFindings = await put(scheduler, findings, 'Over the findings.');
+    expect([overFindings.statusCode, errCode(overFindings).code]).toEqual([409, 'ground_inspection.briefing_not_editable']);
+    expect(noteOf(await readRows(inspector, pariwarId, claimCaseId), findings)).toEqual(['My findings.', null]);
+    // `scheduled_by_actor` NULL ⇒ 403 for everyone (fail CLOSED).
+    await td.pool.query('UPDATE claim_ground_inspections SET scheduled_by_actor = NULL WHERE ground_inspection_id = $1', [nullScheduler]);
+    expect((await readRows(scheduler, pariwarId, claimCaseId)).get(nullScheduler)!.briefingEditable).toBe(false);
+    const onNull = await put(scheduler, nullScheduler, 'Anyone?');
+    expect([onNull.statusCode, errCode(onNull).code]).toEqual([403, 'ground_inspection.briefing_not_scheduler']);
+    // A superseded row ⇒ 409 `not_active` (and ⛔ the box).
+    const re = await scheduler.client.inject({
+      method: 'POST', url: `${base(pariwarId, claimCaseId)}/${toSupersede}/reschedule`,
+      payload: scheduleBody({ inspectorActorId: inspector.userId }), headers: { 'idempotency-key': randomUUID() },
+    });
+    expect(re.statusCode, re.body).toBe(201);
+    expect((await readRows(scheduler, pariwarId, claimCaseId)).get(toSupersede)!.briefingEditable).toBe(false);
+    const onSuperseded = await put(scheduler, toSupersede, 'Too late.');
+    expect([onSuperseded.statusCode, errCode(onSuperseded).code]).toEqual([409, 'ground_inspection.not_active']);
+
+    // A scheduler rotated to ANOTHER district (their grant for this one removed) ⇒ 403 (the existing gate — `conductFromRow`).
+    // (With ⛔ grant left in the Pariwar at all, the scope gate answers first, 404.)
+    const rotated = await authenticate();
+    await grant(rotated.userId, pariwarId, 'district_admin', 'district', DISTRICT);
+    const rotatedRow = await schedule(rotated.client, pariwarId, claimCaseId, { inspectorActorId: inspector.userId, notes: 'Brief before rotation.' });
+    expect(rotatedRow.statusCode, rotatedRow.body).toBe(201);
+    await td.pool.query('DELETE FROM role_grants WHERE user_id = $1 AND pariwar_id = $2', [rotated.userId, pariwarId]);
+    await grant(rotated.userId, pariwarId, 'district_admin', 'district', OTHER_DISTRICT);
+    const byRotated = await put(rotated, rotatedRow.json<{ groundInspectionId: string }>().groundInspectionId, 'Still mine?');
+    expect([byRotated.statusCode, errCode(byRotated).code]).toEqual([403, expect.any(String)]);
+    expect(errCode(byRotated).code).not.toBe('ground_inspection.briefing_not_scheduler');
+
+    // A claim outside the write window ⇒ 409 `not_allowed`.
+    const deniedClaim = await seedClaim(pariwarId, { toVerification: true });
+    const onDenied = await schedule(scheduler.client, pariwarId, deniedClaim, { inspectorActorId: inspector.userId, notes: 'Brief.' });
+    expect(onDenied.statusCode, onDenied.body).toBe(201);
+    await drive(pariwarId, deniedClaim, TO_DENIED);
+    const outside = await put(scheduler, onDenied.json<{ groundInspectionId: string }>().groundInspectionId, 'Outside.', deniedClaim);
+    expect([outside.statusCode, errCode(outside).code]).toEqual([409, 'ground_inspection.not_allowed']);
+  });
+
+  it('6.27e AC11 — the ACCEPTED staff-side signal (`-530` item 6), pinned: a hidden scheduler sees `briefingEditable` turn false once the inspector writes a findings note over the empty row', async () => {
+    const pariwarId = randomUUID();
+    const inspector = await authenticate();
+    await grant(inspector.userId, pariwarId, 'district_admin', 'district', DISTRICT);
+    const scheduler = await authenticate();
+    await grant(scheduler.userId, pariwarId, 'district_admin', 'district', DISTRICT);
+    const claimCaseId = await seedClaim(pariwarId, { toVerification: true });
+    // The scheduler's OWN pending visit on the claim ⇒ the scheduler is hidden here.
+    const ownVisit = await schedule(inspector.client, pariwarId, claimCaseId, { inspectorActorId: scheduler.userId });
+    expect(ownVisit.statusCode, ownVisit.body).toBe(201);
+    const res = await schedule(scheduler.client, pariwarId, claimCaseId, { inspectorActorId: inspector.userId });
+    expect(res.statusCode, res.body).toBe(201);
+    const gid = res.json<{ groundInspectionId: string }>().groundInspectionId;
+    expect((await readRows(scheduler, pariwarId, claimCaseId)).get(gid)!.briefingEditable).toBe(true);
+    const p = await inspector.client.inject({ method: 'PATCH', url: `${base(pariwarId, claimCaseId)}/${gid}`, payload: { notes: 'My findings.' } });
+    expect(p.statusCode, p.body).toBe(200);
+    const after = (await readRows(scheduler, pariwarId, claimCaseId)).get(gid)!;
+    expect([after.briefingEditable, after.notes, after.notesWithheld]).toEqual([false, null, 'own_visit']);
   });
 
   it('mandatory-photo completion: complete with zero photos → 409 ground_inspection.photo_required', async () => {

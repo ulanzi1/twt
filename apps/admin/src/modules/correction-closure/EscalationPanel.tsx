@@ -44,21 +44,34 @@ function Note({ note }: { note: StaffNoteDto | null }): ReactElement {
   return <>{note.state === 'readable' ? note.value : '—'}</>;
 }
 
-/** A required-text field with its own "say why" alert. */
+/**
+ * A required-text field with its own "say why" alert. ⭐ Story 6.27e (AC5 (b); `-521` C, `-530` VB4 (A)) — an OPTIONAL
+ * `warning`, shown ALWAYS as plain text OUTSIDE the label (inside it would join the box's accessible name) and joined
+ * with the alert's id in `aria-describedby`. Only the direction box passes it — the review and decision boxes share this
+ * field and must ⛔ carry it; with ⛔ warning and ⛔ alert, `aria-describedby` stays `undefined` (⛔ `""`).
+ */
 function RequiredText(props: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   missing: boolean;
   testId: string;
+  warning?: string;
 }): ReactElement {
   const id = useId();
+  const warningId = useId();
+  const describedBy = [props.warning !== undefined ? warningId : null, props.missing ? id : null].filter((x) => x !== null).join(' ') || undefined;
   return (
     <>
       <label className="flex flex-col">
         {props.label}
-        <textarea value={props.value} onChange={(ev) => props.onChange(ev.target.value)} aria-describedby={props.missing ? id : undefined} data-testid={props.testId} />
+        <textarea value={props.value} onChange={(ev) => props.onChange(ev.target.value)} aria-describedby={describedBy} data-testid={props.testId} />
       </label>
+      {props.warning !== undefined ? (
+        <p id={warningId} className="text-xs" data-testid={`${props.testId}-warning`}>
+          {props.warning}
+        </p>
+      ) : null}
       {props.missing ? (
         <p role="alert" id={id}>
           {t.column.noteRequired}
@@ -168,7 +181,7 @@ function DirectionForm({ pariwarId, claimCaseId }: { pariwarId: string; claimCas
           <option value="restart_family_reminders">{d.restart_family_reminders}</option>
         </select>
       </label>
-      <RequiredText label={d.text} value={text} onChange={setText} missing={missing} testId="direction-text" />
+      <RequiredText label={d.text} value={text} onChange={setText} missing={missing} testId="direction-text" warning={d.textWarning} />
       <button
         type="button"
         className="self-start rounded border px-3 py-1"

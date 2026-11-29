@@ -54,6 +54,7 @@ const assignment = {
   familyContact: null,
   notes: null,
   notesWithheld: null,
+  briefingEditable: false, // ⭐ Story 6.27e (AC11) — REQUIRED on the wire
   photos: [],
   originalCertificateVerdict: null,
   comparedCertificateToken: null,

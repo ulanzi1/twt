@@ -1387,6 +1387,9 @@ export const GroundInspectionAssignment = z.object({
   notes: z.string().nullable(),
   /** ⭐ Story 6.27b code review round 2 (X2) — REQUIRED (review Y5 (c)): `null` ⇔ ⛔ withheld (`notes` then `null`). */
   notesWithheld: NoteWithheldReason.nullable(),
+  /** ⭐ Story 6.27e (AC11; `2026-11-29-530` VB6 (A)) — REQUIRED: the reader is this visit's scheduler, it is `scheduled`, and
+   *  its note is the briefing or there is ⛔ note ⇒ the card offers the update box. ⚠ The write window is ⛔ checked here. */
+  briefingEditable: z.boolean(),
   photos: z.array(GroundInspectionPhoto),
   // ⭐ Story 6.26a (GI4 / GI5) — the inspector's record: the verdict, the upload it was compared with, and the date
   // (+ the family's time) of death, decrypted server-side. All `null` until completion (or on a pre-6.26a row).
@@ -1534,6 +1537,20 @@ export function recordGroundInspectionFindings(
     `${giBase(pariwarId, claimCaseId)}/${encodeURIComponent(groundInspectionId)}`,
     GroundInspectionWriteResponse,
     { method: 'PATCH', body: JSON.stringify(body) },
+  );
+}
+
+/** ⭐ Story 6.27e (AC11; `-530` VB6 (A)) — the visit's scheduler replaces its briefing (text required). */
+export function updateGroundInspectionBriefing(
+  pariwarId: string,
+  claimCaseId: string,
+  groundInspectionId: string,
+  body: { notes: string },
+): Promise<{ groundInspectionId: string; status: string }> {
+  return apiFetch(
+    `${giBase(pariwarId, claimCaseId)}/${encodeURIComponent(groundInspectionId)}/briefing`,
+    GroundInspectionWriteResponse,
+    { method: 'PUT', body: JSON.stringify(body) },
   );
 }
 

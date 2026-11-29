@@ -24,6 +24,8 @@ vi.mock('../src/api/client.js', async () => {
     getGroundInspectionCertificate: vi.fn(),
     completeGroundInspection: vi.fn(),
     uploadGroundInspectionPhoto: vi.fn(),
+    // ⭐ Story 6.27e (AC11) — the scheduler's briefing update.
+    updateGroundInspectionBriefing: vi.fn(),
     // ⭐ Story 6.32 (IQ12) — ⛔ questionnaire for these visits (404) ⇒ ⛔ panel: the page this file pins, byte for byte.
     getGroundInspectionQuestionnaire: vi.fn(() =>
       Promise.reject(new actual.ApiError(404, 'ground_inspection.questionnaire_unavailable', 'There is no questionnaire for this visit')),
@@ -52,6 +54,7 @@ function makeAssignment(over: Partial<api.GroundInspectionAssignmentT> = {}): ap
     familyContact: null,
     notes: null,
     notesWithheld: null,
+    briefingEditable: false, // ⭐ Story 6.27e (AC11) — REQUIRED on the wire
     photos: [],
     // Story 6.26a (GI4 / GI5) — the inspector's record (none until completion).
     originalCertificateVerdict: null,
@@ -528,6 +531,94 @@ describe('<GroundInspectionPage>', () => {
       expect(screen.getByText('Not known')).toBeInTheDocument();
       expect(screen.getByText('Original certificate photos')).toBeInTheDocument();
       expect(screen.getByText('Site photos')).toBeInTheDocument();
+    });
+  });
+  // ⭐ Story 6.27e — Trustee-ratified `2026-11-27-521` C, built as author-commit `2026-11-29-530` VB4 / VB5 / VB6 (A).
+  describe('Story 6.27e — the ratified warning, the note on the card, the scheduler\'s briefing update', () => {
+    // The words RATIFIED AS PUT — asserted as the literal (#71(d)), with the straight apostrophe (U+0027) checked by code.
+    const WARNING = "The person you are sending has not seen the neighbours' answers. Do not repeat them here.";
+    const OWN_VISIT = 'Not shown while a ground visit on this claim is assigned to you.';
+
+    it('M10 guard — the asserted warning carries U+0027, ⛔ U+2019', () => {
+      expect(WARNING.charCodeAt(WARNING.indexOf('neighbours') + 'neighbours'.length)).toBe(39);
+    });
+
+    it('AC5 (a) — the schedule box shows the ratified warning ALWAYS, OUTSIDE its label (the name unchanged), tied by aria-describedby (M10 / M20 / M38)', async () => {
+      vi.mocked(api.listGroundInspection).mockResolvedValue({ assignments: [] });
+      renderWithClient(<GroundInspectionPage pariwarId={PARIWAR} />);
+      await loadScope();
+      const box = await screen.findByRole('textbox', { name: 'Notes (encrypted)' });
+      expect(box).toHaveAccessibleName('Notes (encrypted)');
+      expect(box).toHaveAccessibleDescription(WARNING);
+      const warning = screen.getByText(WARNING);
+      expect(warning.closest('label')).toBeNull();
+      expect(warning).not.toHaveAttribute('role');
+      expect(warning).not.toHaveAttribute('aria-live');
+    });
+
+    it('AC6 — the card shows the visit note in its three states: the text; the shared withheld words; ⛔ line with ⛔ note (M19)', async () => {
+      vi.mocked(api.listGroundInspection).mockResolvedValue({
+        assignments: [
+          makeAssignment({ groundInspectionId: 'gi-readable', notes: 'Ask the neighbour on the left first.' }),
+          makeAssignment({ groundInspectionId: 'gi-withheld', notesWithheld: 'own_visit' }),
+          makeAssignment({ groundInspectionId: 'gi-none' }),
+        ],
+      });
+      renderWithClient(<GroundInspectionPage pariwarId={PARIWAR} />);
+      await loadScope();
+      const cards = await screen.findAllByRole('listitem');
+      const [readable, withheld, none] = cards.filter((c) => within(c).queryByText(/^Status/) !== null);
+      expect(within(readable!).getByTestId('gi-card-notes')).toHaveTextContent('Notes: Ask the neighbour on the left first.');
+      expect(within(readable!).queryByTestId('gi-card-notes-withheld')).not.toBeInTheDocument();
+      expect(within(withheld!).getByTestId('gi-card-notes-withheld')).toHaveTextContent(OWN_VISIT);
+      expect(within(withheld!).getByTestId('gi-card-notes')).toHaveTextContent(`Notes: ${OWN_VISIT}`);
+      expect(within(none!).queryByTestId('gi-card-notes')).not.toBeInTheDocument();
+    });
+
+    it('AC11 — the update box shows ONLY when `briefingEditable`, pre-filled, with the warning tied to it; Save sends the text and re-reads (M30 / M38)', async () => {
+      vi.mocked(api.listGroundInspection).mockResolvedValue({
+        assignments: [
+          makeAssignment({ groundInspectionId: 'gi-mine', notes: 'Old brief.', briefingEditable: true }),
+          makeAssignment({ groundInspectionId: 'gi-theirs', notes: 'Not mine.', briefingEditable: false }),
+        ],
+      });
+      vi.mocked(api.updateGroundInspectionBriefing).mockResolvedValue({ groundInspectionId: 'gi-mine', status: 'scheduled' });
+      const user = userEvent.setup();
+      renderWithClient(<GroundInspectionPage pariwarId={PARIWAR} />);
+      await loadScope();
+      const boxes = await screen.findAllByTestId('gi-briefing-update');
+      expect(boxes).toHaveLength(1);
+      const input = within(boxes[0]!).getByRole('textbox', { name: 'Update briefing' });
+      expect(input).toHaveValue('Old brief.');
+      expect(input).toHaveAccessibleDescription(WARNING);
+      expect(within(boxes[0]!).getByText(WARNING).closest('label')).toBeNull();
+      await user.clear(input);
+      await user.type(input, 'New brief.');
+      const reads = vi.mocked(api.listGroundInspection).mock.calls.length;
+      await user.click(within(boxes[0]!).getByRole('button', { name: 'Save briefing' }));
+      await waitFor(() => expect(api.updateGroundInspectionBriefing).toHaveBeenCalledWith(PARIWAR, CLAIM, 'gi-mine', { notes: 'New brief.' }));
+      expect(await screen.findByText('Briefing updated.')).toBeInTheDocument();
+      await waitFor(() => expect(vi.mocked(api.listGroundInspection).mock.calls.length).toBeGreaterThan(reads));
+    });
+
+    it.each([
+      [409, 'ground_inspection.briefing_not_editable', 'Someone has written over the briefing on this visit, so it can no longer be updated here.'],
+      [403, 'ground_inspection.briefing_not_scheduler', 'Only the person who scheduled this visit can update its briefing.'],
+      [409, 'ground_inspection.not_active', 'This visit is no longer scheduled, so its briefing cannot be updated.'],
+      [409, 'ground_inspection.not_allowed', 'This claim is no longer open for ground-inspection changes, so the briefing cannot be updated.'],
+    ])('AC11 — a %i `%s` is said in words (⛔ the code), and the words stay when the re-read hides the box (M37)', async (status, code, words) => {
+      vi.mocked(api.listGroundInspection)
+        .mockResolvedValueOnce({ assignments: [makeAssignment({ notes: 'Brief.', briefingEditable: true })] })
+        .mockResolvedValue({ assignments: [makeAssignment({ notes: null, notesWithheld: null, briefingEditable: false })] });
+      vi.mocked(api.updateGroundInspectionBriefing).mockRejectedValue(new api.ApiError(status, code, 'server words'));
+      const user = userEvent.setup();
+      renderWithClient(<GroundInspectionPage pariwarId={PARIWAR} />);
+      await loadScope();
+      await user.click(await screen.findByRole('button', { name: 'Save briefing' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(words);
+      await waitFor(() => expect(screen.queryByTestId('gi-briefing-update')).not.toBeInTheDocument());
+      expect(screen.getByRole('alert')).toHaveTextContent(words);
+      expect(screen.queryByText(code)).not.toBeInTheDocument();
     });
   });
 });

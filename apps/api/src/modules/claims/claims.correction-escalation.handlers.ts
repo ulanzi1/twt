@@ -85,6 +85,9 @@ export function createCorrectionEscalationHandlers(deps: AppDeps) {
      * Story 6.27b code review round 2 (V6 / X6 / X2) — why the text / the response is withheld from this reader (`null` ⇔
      * ⛔ withheld): on the escalation DETAIL both are (V6 — even the reader's own); in the directee's inbox and the
      * response echo each is unless the reader wrote it (X6). A withheld one is `{ state: 'withheld', reason }`, ⛔ decrypted.
+     * ⭐ Story 6.27e (6.27b Y2 A superseded for the direction by Trustee-ratified `2026-11-27-521` C; `2026-11-29-530` VB3 (A))
+     * — the TEXT is also readable by its DIRECTEE on every surface: the inbox and both echoes (`directionWithheld`), and the
+     * detail (the directee ONLY — V6 still withholds a hidden creator's own text there). The response is unchanged.
      */
     // Y5 (b) — REQUIRED, ⛔ defaulted (a default of "not withheld" would fail OPEN — the S13 class).
     withheld: { readonly text: NoteWithheldReason | null; readonly response: NoteWithheldReason | null },
@@ -157,7 +160,10 @@ export function createCorrectionEscalationHandlers(deps: AppDeps) {
       // the warnings' below): every staff note on this detail — the request, the Pariwar Admin's decision, the review, each
       // mark's and each direction's — is WITHHELD from a hidden reader (X2 — `{ state: 'withheld', reason }`, ⛔ never
       // decrypted; a `null` field still means ⛔ no note). `null` ⇔ the read FAILED ⇒ withheld (`check_failed`), and the
-      // warnings stay unavailable (as before).
+      // warnings stay unavailable (as before). ⭐ Story 6.27e (`2026-11-27-521` C; `2026-11-29-530` VB3 (A)) — ONE exception:
+      // a direction's TEXT addressed to THIS viewer (`isSameActorId(directed_to_actor, viewer)`) is readable, on `own_visit`
+      // and `check_failed` alike. ⛔ Its response, ⛔ a direction the viewer CREATED (V6 — ⛔ `directionWithheld` here), ⛔ any
+      // other note.
       const hidden = await readClaimsHiddenFromReader(scopeTx.client, scopeTx.tx, ctx.pariwarIdStr, [ctx.claimCaseIdStr], ctx.actorId, {
         label: 'escalation_own_visit_pending',
         log: request.log,
@@ -193,7 +199,14 @@ export function createCorrectionEscalationHandlers(deps: AppDeps) {
             note: await markNote(m.noteCiphertext),
           })),
         ),
-        directions: await Promise.all(detail.directions.map((d) => directionDto(request, ctx.pariwarIdStr, d, { text: withheld, response: withheld }))),
+        directions: await Promise.all(
+          detail.directions.map((d) =>
+            directionDto(request, ctx.pariwarIdStr, d, {
+              text: withheld !== null && claim.isSameActorId(d.directedToActor, ctx.actorId) ? null : withheld,
+              response: withheld,
+            }),
+          ),
+        ),
         resubmitted: detail.resubmitted,
         family_part_done: detail.familyPartDone,
         name_check_state: detail.nameCheckState,
@@ -378,7 +391,9 @@ export function createCorrectionEscalationHandlers(deps: AppDeps) {
       const rows = await claim.listOpenDirectionsFor(request.scopeTx!.tx, ctx.pariwarId, ctx.actorId, { limit });
       // ⭐ Story 6.27b code review round 2 (X6 — AC7's X1 A) — a direction's text (and any response) is a staff note on its
       // claim: WITHHELD from a directee whose own ground visit there is pending, unless they wrote it themselves. ONE
-      // set-based statement over the inbox's claims; a failed read withholds (`check_failed`).
+      // set-based statement over the inbox's claims; a failed read withholds (`check_failed`). ⭐ Story 6.27e (6.27b Y2 A
+      // superseded for the text by `2026-11-27-521` C; `-530` VB3 (A)) — every inbox row is addressed to its reader, so
+      // its TEXT is always readable here (`directionWithheld`'s directee branch); the inbox lists ⛔ answered ones.
       const scopeTx = request.scopeTx!;
       const hidden = await readClaimsHiddenFromReader(scopeTx.client, scopeTx.tx, ctx.pariwarIdStr, rows.map((r) => r.direction.claimCaseId), ctx.actorId, {
         label: 'direction_inbox_own_visit_pending',
@@ -433,7 +448,7 @@ export function createCorrectionEscalationHandlers(deps: AppDeps) {
       }
       auditClaim(deps, request, ctx, 'admin_claim_correction.direction_responded', { direction_id: directionId });
       void reply.status(201);
-      // X6 — the echo follows the inbox's rule (the response is theirs; the text is withheld unless they wrote it).
+      // X6 — the echo follows the inbox's rule (the response is theirs; the text — ⭐ Story 6.27e — is the directee's to read).
       const hidden = await readClaimsHiddenFromReader(request.scopeTx!.client, request.scopeTx!.tx, ctx.pariwarIdStr, [ctx.claimCaseIdStr], ctx.actorId, {
         label: 'direction_response_own_visit_pending',
         log: request.log,
@@ -443,7 +458,13 @@ export function createCorrectionEscalationHandlers(deps: AppDeps) {
   };
 }
 
-/** X6 — a direction's text / response withheld from `readerActorId` (hidden on its claim) unless they wrote it. */
+/**
+ * X6 — a direction's text / response withheld from `readerActorId` (hidden on its claim) unless they wrote it.
+ * ⭐ Story 6.27e (AC3; 6.27b Y2 A superseded for the text by Trustee-ratified `2026-11-27-521` C; `2026-11-29-530` VB3 (A)) —
+ * the TEXT is also readable by its DIRECTEE (`directed_to_actor`, `isSameActorId`), on `own_visit` and `check_failed` alike
+ * (both branches of the hide allow it). The response is unchanged. ⚠ The inbox and the two echoes only — the escalation
+ * detail releases to the directee alone (V6), so it does ⛔ use this.
+ */
 function directionWithheld(
   hidden: HiddenClaims,
   d: schema.ClaimCorrectionDirectionRow,
@@ -451,7 +472,7 @@ function directionWithheld(
 ): { readonly text: NoteWithheldReason | null; readonly response: NoteWithheldReason | null } {
   const reason = withheldReasonOn(hidden, d.claimCaseId);
   return {
-    text: withheldUnlessAuthor(reason, d.createdByActor, readerActorId),
+    text: withheldUnlessAuthor(withheldUnlessAuthor(reason, d.createdByActor, readerActorId), d.directedToActor, readerActorId),
     response: withheldUnlessAuthor(reason, d.respondedByActor ?? null, readerActorId),
   };
 }

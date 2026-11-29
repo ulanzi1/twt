@@ -12,6 +12,9 @@
 > answers to O2, O8, O1 and O3, and Q1 (c) exists only if O8 is answered as recommended (staff may delete an Aadhaar photo outside a
 > check); a different answer changes the note before sending.
 > (3) The commands in E4 are run on the tip the note is sent from, and any empty result is a finding.
+> **2026-11-29 — (1) DONE:** BigDev read the three new Hindi lines (shown in the session with the English beside it — the two reason
+> lines of Q1 (a) and Q1 (c) B's message) — *"Hindi is ok"*. ⛔ change. This is BigDev's read of the draft, ⛔ the Panel's approval of
+> the words. (2) and (3) are still owed.
 
 ## §0 — the gate
 

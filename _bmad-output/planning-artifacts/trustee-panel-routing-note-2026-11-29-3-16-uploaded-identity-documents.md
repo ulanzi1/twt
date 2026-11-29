@@ -26,6 +26,8 @@
 > answer (it had said the photos are encrypted before they are stored); lines 2, 7, 8 and Q1 (c) stand as written. O4, O6 and O7
 > are still open, but no line of this note depends on them (Q2's "Built until you rule" is O7's recommended answer — re-check it if
 > O7 is answered otherwise). (3) is still owed.
+> **2026-11-29 (after sending) — O7 answered 30 days** (BigDev, after a first "keep until the Panel rules": *"Switch O7 to 30 days
+> (Recommended)"*) ⇒ Q2's "Built until you rule: A" stays true; ⛔ correction is owed to the Panel. O4 and O6 change no line here.
 
 ## §0 — the gate
 

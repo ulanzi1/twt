@@ -1078,14 +1078,14 @@ it. It blocks ⛔ build and ⛔ merge.
   - [x] 0.7 Sprint-status: row `ready-for-dev → in-progress` with a dated comment line.
 
 - [ ] **Task 1 — The masking spike (DL4)** (AC 1)
-  - [ ] 1.1 Build a synthetic still set OUTSIDE the repo (TEST IMAGES rule). Never a real document or face.
-  - [ ] 1.2 Add candidate OCR + barcode + drawing libraries on a throwaway branch of the worktree; prebuild; confirm each loads on the
+  - [x] 1.1 Build a synthetic still set OUTSIDE the repo (TEST IMAGES rule). Never a real document or face.
+  - [x] 1.2 Add candidate OCR + barcode + drawing libraries on a throwaway branch of the worktree; prebuild; confirm each loads on the
         New Architecture (SDK 55, RN 0.83.6) on the Pixel_9 AVD ([[project_mobile_android_emulator_setup]]).
-  - [ ] 1.3 Implement the gate as DL4's shape — the pure orchestrator over injected `ocr` / `detectBarcodes` / `blank` ports and
+  - [x] 1.3 Implement the gate as DL4's shape — the pure orchestrator over injected `ocr` / `detectBarcodes` / `blank` ports and
         `boxesToPixels` — and the blanker (Skia offscreen is the realistic route, F32); run the set; measure (i) and (ii), and how often a
         good Aadhaar still is refused for "no QR detected".
-  - [ ] 1.4 Measure the release APK size change (≈ 20 MB per ABI expected if the five-script ML Kit package is chosen).
-  - [ ] 1.5 Record everything in the Debug Log and a dated line on Row 61 (e).
+  - [x] 1.4 Measure the release APK size change (≈ 20 MB per ABI expected if the five-script ML Kit package is chosen).
+  - [x] 1.5 Record everything in the Debug Log and a dated line on Row 61 (e).
   - [ ] 1.6 Ask BigDev to confirm the branch (or STOP per DL4 (b)). Keep the decision function and its fixtures; drop the throwaway libraries
         not chosen.
 
@@ -1321,6 +1321,46 @@ the follow-up Q1 E / Q4 item, the registration counsel list, `3.13a-G3`, `3.13-R
   photo, ⛔ record), DL9 (a)–(b) (the Aadhaar copy viewable under a death report; PAN and selfie not), DL10, DL11 (a) (→ row `3-16a`),
   DL12a's caveat, DL13 (a) and new (i), AC 9, 10, 12, 14. Owed: row `3-16a` added with `-532` (Task 0.3); the new "how" line for
   "could not be read" back to the Panel before go-live; whether the consent "how long" line gains the 30-day sentence (BigDev).
+- **2026-11-30 — Task 1 (the masking spike) — MEASURED; the branch awaits BigDev (Task 1.6).**
+  - **1.1 Stills.** Two SYNTHETIC sets of 54 (Swift / CoreGraphics in the session scratchpad, ⛔ repo): letter, e-Aadhaar print, PVC
+    card and masked download × 12 variants (flat / tilt ≤ 20° / curved; normal / bright / dim / glare), 4 EXIF-orientation-6 stills, 2
+    PVC cards without a QR. Invented names; every number starts 0 or 1 (no real Aadhaar number does); the QR carries the FULL number
+    (the old-QR worst case, F31). Set 2 uses different angles and new numbers and was generated only AFTER the gate fix below.
+  - **1.2 Libraries, on the New Architecture (SDK 55, RN 0.83.6), Pixel_9 AVD, all load and run:** `@react-native-ml-kit/text-recognition`
+    2.0.0 (a legacy `NativeModules` bridge — runs through the interop layer; bundles FIVE scripts, ⛔ way to drop four); `expo-camera`
+    ~55.0.23 `Camera.scanFromURLAsync` (bundled ML Kit barcode 17.3.0; ⚠ on Android `type` is ML Kit's INTEGER format — QR = 256 — ⛔ the
+    string `'qr'`: the first run refused every still `no_qr` until mapped; bounds come back in the upright image's pixels at density
+    1); `@shopify/react-native-skia` 2.4.18 offscreen surface + `encodeToBytes(JPEG, 90)` as the blanker. ⚠ Skia's binaries come from
+    a postinstall that downloads ≈ 685 MB of prebuilt archives from `github.com/shopify/react-native-skia` releases; pnpm blocks it
+    (the workspace trusts only `esbuild`), so the build failed until it ran — shipping Skia means adding it to `onlyBuiltDependencies`
+    (CI downloads it on every clean install). EXIF: ML Kit (`InputImage.fromFilePath`), Skia (`MakeImageFromEncoded`) and the
+    barcode scan ALL read the upright image ⇒ rotation 0 end to end (the 4 orientation-6 stills: 3 pass clean, 1 refused).
+  - **1.3 The gate** (`aadhaar-gate.ts`, `box-mapping.ts`, kept; 40 unit legs; the five AC 4 mutants + the word-level mutant red).
+    Judge: every OUTPUT read by an engine other than ML Kit. Apple Vision was first, but its text recognizer WEDGED mid-spike (`e5rt`
+    error 13 from the root-owned `aned` / `ANECompilerService`; it also hung after the emulator stopped) — and my first judge
+    swallowed the error and reported every output clean (fail-OPEN). Caught by the "last four never seen" anomaly; the judge was made
+    fail-closed and replaced by RapidOCR (PaddleOCR on ONNX, CPU) + OpenCV and WeChat QR decoders. Control on each set: 41 / 41
+    full-number inputs flagged; its QR decoder misses ≈ 9 / 52 curved inputs, so for the QR the evidence is also the gate's own
+    second detection pass (any QR found on the blanked image refuses) and a visual check of outputs.
+    - **Run 1 (set 1, gate at `cf045fc2`):** branch (a) — (i) **0** leaks in 35 passes; (ii) **24 / 39 = 62 %** ⇒ FAILS (ii).
+      Branch (b) — (i) **0** leaks in 11 passes; masked accepted 11 / 13. The OCR dump of the refusals showed a gate DEFECT: ML Kit
+      read a VID as `VID:0161 | 6203 | 7032 | 4424`; word by word, `VID:0161` was not a number, so the last three groups looked like a
+      12-digit Aadhaar number and only two VID groups were hidden. The second read refused every such still (fail-closed — no leak),
+      but AC 4 requires a 16-digit run hidden whole. Fixed in `78a2cf8d` (runs read character by character across words).
+    - **Run 2 (FRESH set 2, fixed gate):** branch (a) — (i) **0** leaks in 45 passes; (ii) **34 / 39 = 87 %** ⇒ MEETS both;
+      refusals: 6 `no_qr` (curved / dim — the detector missed the QR; 4 on full cards, 2 on masked), 1 `check_failed`. Branch (b) —
+      (i) **0** leaks in 11 passes; masked accepted 11 / 13 (2 `no_qr`); every full card refused `full_number_visible`, as designed.
+      Good stills refused for "no QR": **6 / 52 = 12 %** (branch (a)) — the fail-closed QR rule's cost. Time per still, branch (a),
+      on the AVD: median 254 ms, p90 341 ms, max 3.2 s (run 1's first still 13.5 s — model warm-up).
+    - ⚠ Read with care: (ii) passed only on the second run, after a fix; synthetic stills are cleaner than a phone photo of a worn
+      card; ONE device, an emulator, file input (⛔ camera, ⛔ physical phone — BigDev has not offered one); the 80 % bar is met
+      by 3 stills.
+  - **1.4 Size** (read from the built APK; the `.so` files are already stripped and AGP stores them uncompressed, so a release
+    build carries the same bytes): per arm64 device ≈ **38.6 MB** — Skia `librnskia.so` 17.9; ML Kit OCR `libmlkit_google_ocr_pipeline.so`
+    11.1 + models 3.8 (2.5 of them the four non-Latin scripts the wrapper forces); ML Kit barcode `libbarhopper_v3.so` 4.9 + 0.9 (this
+    part comes with `expo-camera`'s barcode scanner, which O3's camera brings anyway unless `barcodeScannerEnabled: false`). A
+    universal APK carries the `.so` four times (one per ABI). ⛔ release Gradle build was run (disk 4 GB free).
+  - Spike harness on the throwaway branch `spike/3-16-masking` (`9c8b7fe1`, ⛔ pushed, ⛔ merged).
 
 ### Completion Notes List
 

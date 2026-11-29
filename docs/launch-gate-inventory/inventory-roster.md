@@ -1542,3 +1542,14 @@ observes these.
   3.16's Task 8.3. ⛔ Member is `active` today (⛔ `lock_in_expired` producer), so withdrawal and erasure-after-withdrawal — two of the
   deletion routes — are reachable only in tests until row `3-14`.
 - **dated lines (appended later — the criteria above are never edited, [[feedback_supersede_never_reinterpret]]):**
+  - **2026-11-30 — (e), the spike half: RESULT RECORDED (Story 3.16 Task 1; the branch ⏳ awaits BigDev at Task 1.6).** Synthetic
+    stills only (invented names and numbers, every number starting 0 or 1), outside the repo; ONE device — the `Pixel_9` AVD
+    (arm64, file input, ⛔ camera); ⛔ physical phone. Two sets of 54 (12 lighting / tilt ≤ 20° / curve variants × letter, e-Aadhaar
+    print, PVC card, masked download; 4 EXIF-rotated; 2 without a QR); every OUTPUT judged by an engine other than ML Kit
+    (RapidOCR + OpenCV / WeChat QR decoders, fail-closed; control: 41 / 41 full-number inputs flagged on each set). Run 1 (set 1):
+    branch (a) (i) 0 leaks in 35 passes, (ii) 24 / 39 = 62 % — FAILED (ii); the misses exposed a gate defect (a VID's label glued to
+    its first group made the VID look like a 12-digit number; the second read refused every one — fail-closed), fixed in
+    `78a2cf8d`. Run 2 (FRESH set 2, fixed gate): branch (a) (i) **0** leaks in 45 passes, (ii) **34 / 39 = 87 %**; branch (b) (i)
+    **0** leaks in 11 passes, masked stills accepted 11 / 13; good stills refused for "no QR" 6 / 52 (curved or dim — the detector
+    missed the QR). Size per arm64 device: ≈ 38.6 MB (Skia 17.9, ML Kit OCR 11.1 + 3.8 models of which 2.5 are scripts we do not
+    use, ML Kit barcode 4.9 + 0.9). ⛔ device pass yet — (e) stays OPEN.

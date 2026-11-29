@@ -1006,7 +1006,7 @@ it. It blocks ⛔ build and ⛔ merge.
         PQ1 ((a) the two reason lines — Hindi and English shown; (b) for an UNREADABLE photo, a meeting only or a retake too; (c)
         whether a person whose Aadhaar photo is destroyed outside an awaited check is told — told nothing / a card / an SMS); PQ2 (a
         person who never finishes joining, and a draft abandoned for another route — options incl. 30 days, "until they finish or ask",
-        "at once when they leave the signup"); PQ3 (terminated — at the ending / when the ending is final / kept with the fraud record;
+        "at once when they leave the signup"); PQ3 (terminated — kept as for a member / deleted at the ending / kept for a fixed time; ⛔ "when the ending is final": an appeal has no time limit (Niyamavali §8.8, `member/moderation/appeal.ts`), so that moment never comes;
         and whether a lapse is "leaving"); PQ4 (an unmasked Aadhaar after a death report — destroy at once (the law, as the note put it)
         / keep (`-502` item 3, `-423`) — with counsel's half named); PQ5 (the data download — the list only / the images too /
         nothing). Each with an honest cost on every option, our reading, and what is built meanwhile. Told lines ONLY for what is built

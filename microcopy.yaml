@@ -347,6 +347,12 @@ scope:
     # message-key module. `kyc.tsx` raises exactly its two pre-existing hex literals (allow-listed below).
     - apps/mobile/app/(signup)/kyc.tsx
     - apps/mobile/lib/kyc-manual-name.ts
+    # ⭐ Story 3.16 (AC 17, F29) — the identity-photo flow (consent, camera, the Aadhaar gate, review) and its in-repo native
+    # module's JS face. The strings (`kyc_documents.*`, `kyc.documents_*`) are in common.json, already in copy_globs.
+    - apps/mobile/components/identity-documents/*.tsx
+    - apps/mobile/components/identity-documents/*.ts
+    - apps/mobile/modules/aadhaar-gate/*.ts
+    - apps/mobile/modules/aadhaar-gate/src/*.ts
     # ⭐ Story 6.35 (AC10; Decision 2026-10-23-387) — the in-app language choice: the screen, its home entry, the phone store /
     # sync module, the login screen (its new switch) and the claim contact step (LS15 (b) — pinned to Hindi). `login.tsx` and
     # `contact.tsx` each raise one pre-existing `#C0392B` (allow-listed below). ⛔ `(tabs)/index.tsx`, `_layout.tsx`,
@@ -743,6 +749,12 @@ allow:
       (deferred-work).
   # ⭐ Story 3.3c (KB8) — the SAME gap, on the manual KYC screen it now enrols. Both literals are Story 3.3b's banners;
   # 3.3c's new inline message reuses the screen's own `#C0392B` (⛔ `nominee-review.tsx`'s `#B00020`).
+  - file: apps/mobile/components/identity-documents/colors.ts
+    pattern: '#C0392B\b'
+    reason: >-
+      Story 3.16 — the identity-photo flow's ONE error colour, the same app-wide apps/mobile error literal as
+      `kyc.tsx` and the 6.18 surfaces, declared once so every step imports it. Scoped to this one literal in this one
+      file; vocabulary, tone and numeral teeth on the flow are untouched. Owed: a token layer for apps/mobile (deferred-work).
   - file: apps/mobile/app/(signup)/kyc.tsx
     pattern: '#(C0392B|1E8E3E)\b'
     reason: >-

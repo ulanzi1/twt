@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { APP_IDENTITY_ENV, APP_VARIANTS, contactsPermissionText, resolveAppConfig, TRUST_NAME_ENV } from '../../app.config'
+import { APP_IDENTITY_ENV, APP_VARIANTS, cameraPermissionText, contactsPermissionText, resolveAppConfig, TRUST_NAME_ENV } from '../../app.config'
 
 const MOBILE = join(__dirname, '..', '..')
 const FIXTURE = JSON.parse(readFileSync(join(MOBILE, 'tests/fixtures/app-config-prototype.json'), 'utf8'))
@@ -78,9 +78,22 @@ describe('app.config — the contacts permission (Story 6.36b, AC11)', () => {
   it('the expo-contacts plugin is configured; Android blocks WRITE_CONTACTS (the plugin adds it — 6.36a SF3)', () => {
     const config = resolveAppConfig({})
     expect(config.plugins).toContainEqual(['expo-contacts', { contactsPermission: contactsPermissionText(undefined) }])
-    expect(config.android?.blockedPermissions).toEqual(['android.permission.WRITE_CONTACTS'])
+    // Story 3.16 (AC 15 — an expected edit): the list also blocks RECORD_AUDIO (the camera plugin adds it; stills only).
+    expect(config.android?.blockedPermissions).toEqual(['android.permission.WRITE_CONTACTS', 'android.permission.RECORD_AUDIO'])
     // the loader's output (the fixture) carries the plugin's permissions — READ survives, WRITE is blocked
     expect(FIXTURE.android.permissions).toContain('android.permission.READ_CONTACTS')
+  })
+
+  it('Story 3.16 (DL3, AC 3) — the in-app camera: ⛔ microphone, ⛔ its barcode scanner, RECORD_AUDIO blocked; the fixture shows both', () => {
+    const config = resolveAppConfig({})
+    expect(config.plugins).toContainEqual([
+      'expo-camera',
+      { cameraPermission: cameraPermissionText(undefined), microphonePermission: false, recordAudioAndroid: false, barcodeScannerEnabled: false },
+    ])
+    expect(FIXTURE.android.blockedPermissions).toContain('android.permission.RECORD_AUDIO')
+    expect(FIXTURE.android.permissions).toContain('android.permission.CAMERA')
+    expect(FIXTURE.android.permissions).not.toContain('android.permission.RECORD_AUDIO')
+    expect(cameraPermissionText('Example Trust')).toMatch(/^Example Trust uses the camera/)
   })
 
   it('the Trust\'s name comes ONLY from config — ⛔ hard-coded; absent ⇒ the wording without a name', () => {

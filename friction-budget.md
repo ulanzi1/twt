@@ -27,6 +27,7 @@ deliberately accepted.
 | Sushil (member, UTR-mismatch screenshot upload)  | Reconciliation integrity                   | forced     |
 | relative (manual-KYC fallback)                   | "facilitator" posture                      | forced     |
 | member or relative (English-script name, manual-KYC fallback — Story 3.3c disposition below) | one English name the claim checks compare against | forced |
+| member or relative (when DigiLocker does not work: a storage consent, then photographing a PAN card, an Aadhaar showing only its last four digits and a face, in the app — Story 3.16 disposition below) | the identity confirmed from the photos without a meeting, and the Trust never keeping a full Aadhaar number (the on-phone gate) | optional |
 | member or relative who chose English, filing a claim (the claim-contact step stays in Hindi — Story 6.35 disposition below) | the recorded agreement matching the words shown, until a claimant-language rule exists | forced |
 | Anita (verifier, over-payment recovery judgment) | Pool Engine                                | forced     |
 | Sunita (nominee bank-statement upload)           | facilitator-not-intermediary trust posture | forced     |
@@ -3260,3 +3261,13 @@ good link (the baseline `891f5529` replaced Home at once). Friction REMOVED: unc
 build against 2.38 s on the original `HEAD` (a cold-booted emulator, five interleaved trials each) — no difference from the patch; `HEAD`
 already awaited the invalidations, so this is not a delta against the pre-story baseline. This amendment adds no row and retires or amends
 none.
+
+**Story 3.16 disposition (ONE new row — the documents route; ⛔ row retired or amended; 2026-11-30, branch
+`story/3-16-document-upload-identity-when-digilocker-unavailable`):** the KYC step gains a NEW button, *"Send photos of my PAN card
+and Aadhaar"*, beside today's typed-in one (`kyc.manual_cta` unchanged, open to everyone — O1). It opens a consent screen (one
+unticked box, Continue disabled until it is ticked), three in-app camera steps (PAN card, Aadhaar, face — each with Use / Retake;
+the Aadhaar photo is checked on the phone and its first eight digits hidden before the person sees it), the typed name and date,
+and a review with Submit. It is OPTIONAL friction: the typed-in route stays one tap away on the consent screen and on the KYC step
+(`event_type: optional`). The payer is the member or the relative helping them; what it protects is the identity confirmed from
+the photos the same day without a meeting, and a full Aadhaar number never leaving the phone. The KYC step's existing taps,
+words and refusals are unchanged; `apps/public` is not touched, so the page-weight baseline is unchanged.

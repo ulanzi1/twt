@@ -102,6 +102,15 @@ export const TRUST_NAME_ENV = 'EXPO_PUBLIC_TRUST_NAME';
  * iOS `NSContactsUsageDescription` (Story 6.36b, AC11 — `expo-contacts`' `contactsPermission`): why the app reads the
  * contacts, in the words of the in-app note (`-309`) — matched, then ⛔ kept for a non-member. English (the system string).
  */
+/**
+ * Story 3.16 (DL3) — the camera's usage text. iOS ONLY (`NSCameraUsageDescription`; Android shows the system dialog with ⛔ text,
+ * F34). English, the Trust named only from config — the `contactsPermissionText` model.
+ */
+export function cameraPermissionText(trustName: string | undefined): string {
+  const who = trustName === undefined ? 'This app' : trustName;
+  return `${who} uses the camera to photograph your PAN card, your Aadhaar showing only its last four digits, and your face, so staff can confirm who you are. The photos are taken inside the app and are not saved to your phone.`;
+}
+
 export function contactsPermissionText(trustName: string | undefined): string {
   const who = trustName === undefined ? 'This app' : trustName;
   return `${who} checks the numbers in your contacts against the member list, so you can find members you know. Numbers of people who aren't members are not kept.`;
@@ -164,7 +173,8 @@ export function resolveAppConfig(env: Env): ExpoConfig {
     android: {
       package: identity.androidPackage,
       // Story 6.36b (6.36a SF3): the `expo-contacts` plugin adds READ_ AND WRITE_CONTACTS; the app only READS.
-      blockedPermissions: ['android.permission.WRITE_CONTACTS'],
+      // Story 3.16 (DL3): `expo-camera` would add RECORD_AUDIO — the app takes stills only.
+      blockedPermissions: ['android.permission.WRITE_CONTACTS', 'android.permission.RECORD_AUDIO'],
       adaptiveIcon: {
         foregroundImage: './assets/images/adaptive-icon.png',
         backgroundColor: '#ffffff',
@@ -199,6 +209,17 @@ export function resolveAppConfig(env: Env): ExpoConfig {
       'expo-sharing',
       // Story 6.36b — "Find members in my contacts" (AC11). The text names the Trust only from config.
       ['expo-contacts', { contactsPermission: contactsPermissionText(nonBlank(env[TRUST_NAME_ENV])) }],
+      // Story 3.16 (DL3, O3) — the in-app camera for the identity photos. Stills only: ⛔ microphone; ⛔ its barcode scanner
+      // (the Aadhaar gate's own native module finds the QR and returns boxes only — I3).
+      [
+        'expo-camera',
+        {
+          cameraPermission: cameraPermissionText(nonBlank(env[TRUST_NAME_ENV])),
+          microphonePermission: false,
+          recordAudioAndroid: false,
+          barcodeScannerEnabled: false,
+        },
+      ],
     ],
     experiments: {
       typedRoutes: true,

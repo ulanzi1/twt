@@ -20,7 +20,7 @@
 // screen + SDK; E2E reachability completes in 3.6. The Aadhaar-photo CAPTURE control is
 // deferred (needs an image picker dep) — the manual API/encryption already accept a photo.
 
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 
 import { ApiError } from '@twt/api-client'
 import { useT } from '@twt/i18n/react'
@@ -43,7 +43,14 @@ const KYC_ERROR_CODES = new Set([
   'transaction_not_found',
 ])
 
-type Step = 'choose' | 'digilocker' | 'confirm' | 'manual' | 'done'
+// Story 3.16 (DL5) — the photos flow loads only when its step opens: it brings the camera, the native Aadhaar gate and the file
+// system, none of which the typed-in or DigiLocker paths need (and the signup render harness does not stub them).
+const IdentityDocumentsFlow = lazy(() =>
+  import('../../components/identity-documents/IdentityDocumentsFlow').then((m) => ({ default: m.IdentityDocumentsFlow })),
+)
+
+// Story 3.16 (DL5) — `documents`: the photos flow (an EXPLICIT branch below — an unknown step falls through to `choose`, Trap 20).
+type Step = 'choose' | 'digilocker' | 'confirm' | 'manual' | 'documents' | 'done'
 
 const POLL_INTERVAL_MS = 2000
 const POLL_MAX_ATTEMPTS = 30 // ~60s — DigiLocker p95 is well within this
@@ -221,7 +228,7 @@ export default function KycScreen() {
   if (step === 'done') {
     return (
       <YStack flex={1} justify="center" gap="$4" px="$6" bg="$background">
-        <H2>{t('kyc.title')}</H2>
+        <H2 accessibilityRole="header">{t('kyc.title')}</H2>
         {noticeBanner}
         <Button
           theme="accent"
@@ -240,7 +247,7 @@ export default function KycScreen() {
   if (step === 'confirm') {
     return (
       <YStack flex={1} justify="center" gap="$4" px="$6" bg="$background">
-        <H2>{t('kyc.title')}</H2>
+        <H2 accessibilityRole="header">{t('kyc.title')}</H2>
         <Paragraph color="$colorPress">{t('kyc.confirm_prompt')}</Paragraph>
         {profileSummary && (
           <YStack gap="$2">
@@ -270,13 +277,52 @@ export default function KycScreen() {
     )
   }
 
+  // Story 3.16 (DL5, AC 19) — the photos flow. Its consent screen offers the typed-in step to EVERYONE (O1).
+  if (step === 'documents') {
+    return (
+      <Suspense
+        fallback={
+          <YStack flex={1} justify="center" items="center" bg="$background">
+            <Spinner />
+          </YStack>
+        }
+      >
+        <IdentityDocumentsFlow
+          onUseTypedRoute={() => {
+            setError(null)
+            setStep('manual')
+          }}
+          onSubmitted={() => {
+            setError(null)
+            setStep('done')
+            setNotice(t('kyc.done'))
+          }}
+        />
+      </Suspense>
+    )
+  }
+
   if (step === 'manual') {
     // Story 3.3c (KB3) — the wrong-script message shows INLINE as the member types.
     const nameNotEnglish = manualNameMessageKey(name) === 'kyc.manual_name_english'
     return (
       <YStack flex={1} justify="center" gap="$4" px="$6" bg="$background">
-        <H2>{t('kyc.title')}</H2>
+        <H2 accessibilityRole="header">{t('kyc.title')}</H2>
         {errorBanner}
+        {/* Story 3.16 (DL5) — the typed-in step offers the photos flow back ("Send photos instead"). */}
+        <Button
+          chromeless
+          height={48}
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel={t('kyc.documents_instead')}
+          onPress={() => {
+            setError(null)
+            setStep('documents')
+          }}
+        >
+          {t('kyc.documents_instead')}
+        </Button>
         <Input
           value={name}
           onChangeText={setName}
@@ -325,7 +371,7 @@ export default function KycScreen() {
   // step === 'choose' (and 'digilocker' shows the same chrome while polling)
   return (
     <YStack flex={1} justify="center" gap="$4" px="$6" bg="$background">
-      <H2>{t('kyc.title')}</H2>
+      <H2 accessibilityRole="header">{t('kyc.title')}</H2>
       <Paragraph color="$colorPress">{t('kyc.choose_method')}</Paragraph>
       <Paragraph color="$colorPress">{t('kyc.consent_explainer')}</Paragraph>
       {errorBanner}
@@ -341,6 +387,22 @@ export default function KycScreen() {
       >
         {busy ? <Spinner /> : t('kyc.digilocker_cta')}
       </Button>
+      {manualEnabled ? (
+        // Story 3.16 (DL5, AC 19) — a NEW button beside the typed-in one, behind the SAME seam; ⛔ a change to `kyc.manual_cta`.
+        <Button
+          chromeless
+          height={56}
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel={t('kyc.documents_cta')}
+          onPress={() => {
+            setError(null)
+            setStep('documents')
+          }}
+        >
+          {t('kyc.documents_cta')}
+        </Button>
+      ) : null}
       {manualEnabled ? (
         <Button
           chromeless

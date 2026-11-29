@@ -75,6 +75,14 @@ export default function RootLayout() {
     markLoopPhase('app_open', { once: true })
   }, [])
 
+  // Story 3.16 (DL3, I2) — empty the identity-photo and camera caches once per process: a killed app leaves ⛔ copy.
+  // (Loaded on demand so importing the root layout does not load the file system — its tests do not stub it.)
+  useEffect(() => {
+    void import('../components/identity-documents/capture-files')
+      .then((m) => m.sweepIdentityDocumentCaches())
+      .catch(() => undefined)
+  }, [])
+
   if (!fontsLoaded && !fontError) {
     return null
   }

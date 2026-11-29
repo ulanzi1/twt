@@ -1,0 +1,7 @@
+{
+  "name": "aadhaar-gate",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Story 3.16 — the on-device Aadhaar gate's native ports (ML Kit Latin OCR, ML Kit barcode boxes, Canvas blanking). Android only.",
+  "main": "index.ts"
+}

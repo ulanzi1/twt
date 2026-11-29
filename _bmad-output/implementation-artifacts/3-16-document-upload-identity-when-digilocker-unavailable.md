@@ -1077,7 +1077,7 @@ it. It blocks ⛔ build and ⛔ merge.
         state before writing any provider claim ([[feedback_verify_before_committing_governance_claims]]) — no bucket exists today; say so.
   - [x] 0.7 Sprint-status: row `ready-for-dev → in-progress` with a dated comment line.
 
-- [ ] **Task 1 — The masking spike (DL4)** (AC 1)
+- [x] **Task 1 — The masking spike (DL4)** (AC 1)
   - [x] 1.1 Build a synthetic still set OUTSIDE the repo (TEST IMAGES rule). Never a real document or face.
   - [x] 1.2 Add candidate OCR + barcode + drawing libraries on a throwaway branch of the worktree; prebuild; confirm each loads on the
         New Architecture (SDK 55, RN 0.83.6) on the Pixel_9 AVD ([[project_mobile_android_emulator_setup]]).
@@ -1086,7 +1086,7 @@ it. It blocks ⛔ build and ⛔ merge.
         good Aadhaar still is refused for "no QR detected".
   - [x] 1.4 Measure the release APK size change (≈ 20 MB per ABI expected if the five-script ML Kit package is chosen).
   - [x] 1.5 Record everything in the Debug Log and a dated line on Row 61 (e).
-  - [ ] 1.6 Ask BigDev to confirm the branch (or STOP per DL4 (b)). Keep the decision function and its fixtures; drop the throwaway libraries
+  - [x] 1.6 Ask BigDev to confirm the branch (or STOP per DL4 (b)). Keep the decision function and its fixtures; drop the throwaway libraries
         not chosen.
 
 - [ ] **Task 2 — Schema and values** (AC 7, 8)
@@ -1361,6 +1361,16 @@ the follow-up Q1 E / Q4 item, the registration counsel list, `3.13a-G3`, `3.13-R
     part comes with `expo-camera`'s barcode scanner, which O3's camera brings anyway unless `barcodeScannerEnabled: false`). A
     universal APK carries the `.so` four times (one per ABI). ⛔ release Gradle build was run (disk 4 GB free).
   - Spike harness on the throwaway branch `spike/3-16-masking` (`9c8b7fe1`, ⛔ pushed, ⛔ merged).
+  - **1.6 — BigDev's answers, 2026-11-30 (question dialog, recommendations first), verbatim:** the branch — *"(a) App blanks
+    (Recommended)"*; the native route — *"Small in-repo module (Recommended)"*. ⇒ DL4 branch (a) ships: a full card is accepted after
+    the app hides digits 1–8, the second read confirms it, and the person confirms the BLANKED preview. The ports are built by ONE
+    small Kotlin Expo module in the repo (Task 4.1): ML Kit Latin text recognition (`com.google.mlkit:text-recognition`, Latin only),
+    ML Kit barcode scanning INSIDE the module returning boxes only — the QR payload never crosses into JS (I3; the developer's choice
+    within the answer, over `expo-camera`'s `scanFromURLAsync`, which hands the payload to JS) — and Android `Canvas` blanking +
+    JPEG encode. ⛔ `@react-native-ml-kit/text-recognition`, ⛔ Skia (no `onlyBuiltDependencies` change); `expo-camera` stays for
+    capture (O3) with `barcodeScannerEnabled: false`. Android only — an iOS release needs a Swift twin first (a cost BigDev took).
+    The spike's stills are re-run through the module's real ports before Task 4 closes (the gate logic is unchanged; the ports are
+    new). The throwaway libraries were never on the story branch (the spike branch holds them).
 
 ### Completion Notes List
 

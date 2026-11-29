@@ -1,3 +1,11 @@
+# last_updated: 2026-11-29n (STORY 3.16 — VALIDATED (`bmad-create-story validate 3.16`, BigDev: "all"), on `story/3-16-…` at `65bcded1`:
+#   three read-only verifiers (server code / governance / mobile, admin + test design), every critical finding re-read by hand; 7
+#   critical, 30 should-fix, 18 small — ALL applied; story v1.0 -> v1.1, then a fresh review of the patch diff. Critical: the destroy act
+#   and image read get their own reach rule (DL8a, new O8 — 3.13's "awaiting" rule refused pending-fee, confirmed and terminated
+#   members); Trap 2 (drizzle applies every pending file in ONE transaction — no literal of a new pgEnum value anywhere in the run);
+#   abandoned drafts swept in any state; the A route refuses E's values (the E form gets its own route); member words promise no
+#   deletion until `3-14` (withdrawal / erasure unreachable); the typed-in button and test kept, a new documents button (O1 reworded);
+#   O5 -> PQ5 (the Panel's). `-210` cl.2 grounds none of the new values (each reaches a member). Row stays ready-for-dev. No code. Not pushed.)
 # last_updated: 2026-11-29m (STORY 3.16 — CREATED (`bmad-create-story 3.16`, own worktree `.claude/worktrees/3-16-document-upload`, branch
 #   `story/3-16-document-upload-identity-when-digilocker-unavailable` off `f6011d6b`): backlog -> ready-for-dev. Three read-only research
 #   passes + hand re-reads; DL1–DL13 proposed, O1–O7 for BigDev (Task 0.2), PQ1–PQ4 for one Panel note (Task 0.5), the masking spike
@@ -21694,6 +21702,9 @@ development_status:
   # block; export lists only; the words; 30-day sweep); PQ1–PQ4 for ONE Panel note at Task 0.5 (two new reason lines; a signup never
   # finished; termination; an unmasked Aadhaar after a death report); the masking spike FIRST (Task 1, fail-closed gate, criteria fixed);
   # go-live Row 61 (`identity-documents-live`). AI-10-1: N1a gains `documents_uploaded` (staff-checkable). ⛔ code.
+  # 2026-11-29 (validate v1.1, ledger `2026-11-29n`): all findings applied — DL8a / O8 (the copies reachable for view and destroy beyond
+  # 3.13's "awaiting" window); O5 -> PQ5; PQ1 (b) the unreadable-photo recourse; O1 = the typed route open to everyone, a new documents
+  # button; Trap 2 rewritten; drafts swept in any state; the A route refuses E's values. Open: O1–O4, O6–O8; PQ1–PQ5. ⛔ code.
   3-16-document-upload-identity-when-digilocker-unavailable: ready-for-dev
   # 3-17 — a per-Pariwar switch, default "fee required" (today's ruled state). ON: payment skippable; submission enters lock-in (15
   # days); renewal never graces; the door admits a submitted non-payer; 6.39's fee half becomes a submission-date check. Turned ON

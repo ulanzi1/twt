@@ -12,6 +12,7 @@ Tracks findings deferred from code reviews and other quality gates. Each section
   (the class R1 closed for the new route). **Trigger:** the same shared ground-inspection route cleanup as 6.27e-D1.
   ⭐ **2026-11-29 — HOMED in row `6-27f-ground-inspection-url-claim-binding-and-uuid-case`** (author-commit `2026-11-29-533`, `504b0755`).
   At `f6011d6b` a FIFTH unbound route exists that this item does ⛔ name: the certificate read (`GET …/certificate`); 6.27f binds all eleven.
+  ✅ **2026-11-30 — BUILT by 6.27f** (`54e20ad0`, branch `story/6-27f-…`, row `review`): the binding moved into the visit loader preHandler `resolveGroundInspectionAssignment`, so all eleven visit routes (the certificate read included) answer claim B's URL with the SAME 404 `ground_inspection.not_found`, before the conduct gate; `requirePathClaim` removed; `ground-inspection-route-table.spec.ts` proves every route under `…/ground-inspection/` carries the tagged loader. ⛔ Closed until the row is `done`.
 - **6.27e-D4 — An update replaces the briefing in place; the replaced text and its change time are not kept. LOW–MEDIUM, not
   an AC gap.** A reschedule keeps the superseded row; `updateGroundInspectionBriefing` overwrites the one note column, and
   AC11 fixes the audit line as ids only. What a visitor was shown earlier cannot be reconstructed, and the card has no
@@ -37,6 +38,7 @@ Tracks findings deferred from code reviews and other quality gates. Each section
   and test case variants across its callers. **Trigger:** the next shared ground-inspection route/identifier cleanup.
   ⭐ **2026-11-29 — HOMED in row `6-27f-ground-inspection-url-claim-binding-and-uuid-case`** (author-commit `2026-11-29-533`, `504b0755`).
   The 500 is ⛔ the briefing PUT's alone: every one of the eleven routes that loads a visit calls `loadAssignment`.
+  ✅ **2026-11-30 — BUILT by 6.27f** (`54e20ad0`, branch `story/6-27f-…`, row `review`): `loadAssignment` compares the path id canonically, every handler writes out the row's ids (audit lines, bodies, logs, the photo storage key), `schedule` audits `ids.claimId(...)`; upper-case and mixed-case legs on all eleven routes, `schedule` and `read`. ⛔ Closed until the row is `done`.
 - **6.27e-D2 — Shared post-commit audit sink versus invariant family 8. MEDIUM, pre-existing architecture.**
   `claims.ground-inspection.handlers.ts:12–17` explicitly commits mutations before emitting to `AuthAuditSink`, whose
   `emit` API has no transaction. A crash in between can lose an audit after a durable write. Story 6.27e follows its

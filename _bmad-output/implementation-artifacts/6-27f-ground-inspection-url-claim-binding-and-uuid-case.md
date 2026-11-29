@@ -23,7 +23,7 @@ baseline_commit: f6011d6b
 
 # Story 6.27f: A Ground-Visit Request Is Answered Only for the Claim Its Address Names — and an Upper-Case Id Is Read as Its Lower-Case Self `[PRIMITIVE]`
 
-Status: in-progress
+Status: review
 
 > **WHAT THIS STORY IS.** It builds two deferred code-review items from Story 6.27e, placed in this row by author-commit
 > `2026-11-29-533`:
@@ -220,33 +220,33 @@ The two other routes in the file — `schedule` (`POST …/claims/:claimCaseId/g
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — Preflight (AC: all)**
-  - [ ] 0.0 The worktree has no `node_modules` at creation: run `pnpm install --frozen-lockfile` in the worktree root first (every
+- [x] **Task 0 — Preflight (AC: all)**
+  - [x] 0.0 The worktree has no `node_modules` at creation: run `pnpm install --frozen-lockfile` in the worktree root first (every
         gate in AC7 needs it). Then re-read every pin below at the branch tip (`claims.ground-inspection.routes.ts`,
         `claims.ground-inspection.handlers.ts`, the three specs); if a line moved, use the new one and say so in the Debug Log.
-  - [ ] 0.1 `git fetch origin`; if `origin/main` moved past `f6011d6b`, rebase (governance commits `504b0755` / `a97acbd4` first) and
+  - [x] 0.1 `git fetch origin`; if `origin/main` moved past `f6011d6b`, rebase (governance commits `504b0755` / `a97acbd4` first) and
         re-run 0.0. `git log origin/main..` on every `story/*` branch for these two files — another branch editing them is a merge
         conflict to plan, not to discover ([[feedback_check_story_branches_before_analysis]]).
-  - [ ] 0.2 Record BigDev's answer on UB1–UB5 word for word in the Debug Log. If BigDev changed any of them, write an author-commit
+  - [x] 0.2 Record BigDev's answer on UB1–UB5 word for word in the Debug Log. If BigDev changed any of them, write an author-commit
         recording the change, commit it alone before any code ([[feedback_governance_commits_precede_implementation]]), then amend the
         ACs and this Task list FIRST ([[feedback_spec_edits_must_propagate_to_tasks]]); otherwise proceed.
-  - [ ] 0.3 Before the first push: `git rev-parse --abbrev-ref @{u}` — this branch tracks `origin/main`; push only with an explicit
+  - [x] 0.3 Before the first push: `git rev-parse --abbrev-ref @{u}` — this branch tracks `origin/main`; push only with an explicit
         refspec ([[project_story_branch_upstream_is_main]]).
-- [ ] **Task 1 — The loader binds and is tagged (AC: 1, 2, 3; UB1, UB2, UB5)** — `claims.ground-inspection.routes.ts`
-  - [ ] 1.1 Export `GROUND_INSPECTION_VISIT_LOADER = Symbol('twt.groundInspectionVisitLoader')` and tag the handler returned by
+- [x] **Task 1 — The loader binds and is tagged (AC: 1, 2, 3; UB1, UB2, UB5)** — `claims.ground-inspection.routes.ts`
+  - [x] 1.1 Export `GROUND_INSPECTION_VISIT_LOADER = Symbol('twt.groundInspectionVisitLoader')` and tag the handler returned by
         `resolveGroundInspectionAssignment()` with it (`Object.defineProperty(…, { value: true, enumerable: false })`).
-  - [ ] 1.2 In the preHandler, after `getGroundInspectionById` returns a row: if `found.inspection.claimCaseId !==
+  - [x] 1.2 In the preHandler, after `getGroundInspectionById` returns a row: if `found.inspection.claimCaseId !==
         ids.claimId(params.claimCaseId)` throw `NotFoundError('Ground inspection not found', 'ground_inspection.not_found')`. Throw
         BEFORE stashing the row on `request.groundInspection` (Trap 2). Every route that uses the loader declares `claimCaseId` in
         its params schema (`InspectionParam`, `AnswerParam`).
-  - [ ] 1.3 Update the file's header comment: the loader now binds the claim, and the route count is THIRTEEN (the header at `:3`
+  - [x] 1.3 Update the file's header comment: the loader now binds the claim, and the route count is THIRTEEN (the header at `:3`
         says "Twelve"). Update the loader's JSDoc; cite 6.27e-D3 / `-533`.
-- [ ] **Task 2 — The handlers use the row's ids (AC: 4, 5, 6; UB1, UB3, UB4)** — `claims.ground-inspection.handlers.ts`
-  - [ ] 2.1 Remove `requirePathClaim` (`:339–351`) and its six calls (`:822`, `:1000`, `:1105`, `:1181`, `:1254`, `:1327`); move the
+- [x] **Task 2 — The handlers use the row's ids (AC: 4, 5, 6; UB1, UB3, UB4)** — `claims.ground-inspection.handlers.ts`
+  - [x] 2.1 Remove `requirePathClaim` (`:339–351`) and its six calls (`:822`, `:1000`, `:1105`, `:1181`, `:1254`, `:1327`); move the
         reasoning in their comments (6.32 R4, S2, 6.27e R1) to one line at the loader — "the loader binds; see the routes file".
-  - [ ] 2.2 `loadAssignment` (`:355–366`): compare `stashed.groundInspectionId` with `ids.groundInspectionId(groundInspectionIdStr)`.
+  - [x] 2.2 `loadAssignment` (`:355–366`): compare `stashed.groundInspectionId` with `ids.groundInspectionId(groundInspectionIdStr)`.
         Keep the throw (UB4).
-  - [ ] 2.3 In every handler that loads a visit, set `const gid = assignment.groundInspectionId` (or `target.…` in `reschedule`) right
+  - [x] 2.3 In every handler that loads a visit, set `const gid = assignment.groundInspectionId` (or `target.…` in `reschedule`) right
         after `loadAssignment`. Three handlers already declare `const gid = ids.groundInspectionId(ground_inspection_id)` (`:1108`,
         `:1260`, `:1330`) — REPLACE that line, do not add a second one. Use `gid` at every site below (at `f6011d6b`). A shorthand
         key `ground_inspection_id,` becomes `ground_inspection_id: gid`.
@@ -265,24 +265,24 @@ The two other routes in the file — `schedule` (`POST …/claims/:claimCaseId/g
         `rg -n 'ground_inspection_id' apps/api/src/modules/claims/claims.ground-inspection.handlers.ts | rg -v 'ground_inspection_id: |/:ground_inspection_id|ground_inspection_id: string'`
         — within the eleven handlers, the only lines left are the eleven `loadAssignment(request, ctx, ground_inspection_id)` calls.
         Paste the output in the Debug Log and explain any line outside the eleven handlers.
-  - [ ] 2.4 `schedule` `:665`: the audit's `claim_case_id` is `ids.claimId(claimCaseId)` (AC4 (c)).
-- [ ] **Task 3 — Tests (AC: 1–6)**
-  - [ ] 3.1 AC3 — a new hermetic spec `apps/api/tests/integration/claims/ground-inspection-route-table.spec.ts` (`createTestApp()` /
+  - [x] 2.4 `schedule` `:665`: the audit's `claim_case_id` is `ids.claimId(claimCaseId)` (AC4 (c)).
+- [x] **Task 3 — Tests (AC: 1–6)**
+  - [x] 3.1 AC3 — a new hermetic spec `apps/api/tests/integration/claims/ground-inspection-route-table.spec.ts` (`createTestApp()` /
         `teardown`, as `login-wall.spec.ts:332–360`; picked up by the `tests/integration/**/*.spec.ts` include), with the eleven
         `${method} ${url}` strings written out in full in the test.
-  - [ ] 3.2 AC1 (a)–(e), (g), (h) and AC2 — new legs in `ground-inspection.spec.ts` beside "6.27e review R1 / R4", reusing `seedClaim`,
+  - [x] 3.2 AC1 (a)–(e), (g), (h) and AC2 — new legs in `ground-inspection.spec.ts` beside "6.27e review R1 / R4", reusing `seedClaim`,
         `schedule`, `seedAssignment`, `seedCertificate`, `multipart`, `inspectorWorld`, `grant`, `td.claimDocumentStorage.store`,
         `td.auditSink`.
-  - [ ] 3.3 AC4 — upper-case legs: the eleven routes' (a) pairs (twins per Trap 6) and the (b) canonical-id assertions; put each in the
+  - [x] 3.3 AC4 — upper-case legs: the eleven routes' (a) pairs (twins per Trap 6) and the (b) canonical-id assertions; put each in the
         spec that already builds that route's success world (#7 / #8 in `ground-inspection-discrepancy.spec.ts`, #9 / #10 in
         `ground-inspection-questionnaire.spec.ts`, the rest in `ground-inspection.spec.ts`). (c), (d) and (e) in
         `ground-inspection.spec.ts`.
-  - [ ] 3.4 Run each touched spec alone, then the api unit suite.
-- [ ] **Task 4 — Mutants, gates, records (AC: 7)**
-  - [ ] 4.1 Every mutant in the table below, applied by hand, the named leg RED, reverted (`git diff --stat` empty after each); record
+  - [x] 3.4 Run each touched spec alone, then the api unit suite.
+- [x] **Task 4 — Mutants, gates, records (AC: 7)**
+  - [x] 4.1 Every mutant in the table below, applied by hand, the named leg RED, reverted (`git diff --stat` empty after each); record
         the RED line in the Debug Log.
-  - [ ] 4.2 AC7's gates; `pnpm ci:local` on a fresh container.
-  - [ ] 4.3 `deferred-work.md` 6.27e-D1 and D3 (one site each): a dated "BUILT by 6.27f" line under each (keep the item text); the
+  - [x] 4.2 AC7's gates; `pnpm ci:local` on a fresh container.
+  - [x] 4.3 `deferred-work.md` 6.27e-D1 and D3 (one site each): a dated "BUILT by 6.27f" line under each (keep the item text); the
         story's Dev Agent Record, File List, Change Log; the row `in-progress` → `review` with ONE ledger entry
         ([[project_sprint_status_ledger]]).
 
@@ -402,11 +402,83 @@ The two other routes in the file — `schedule` (`POST …/claims/:claimCaseId/g
 
 ### Agent Model Used
 
+Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story` on the worktree `.claude/worktrees/6-27f-ground-inspection-url-claim-binding-and-uuid-case`, 2026-11-30.
+
 ### Debug Log References
+
+- (a) **Task 0.0.** `pnpm install --frozen-lockfile` in the worktree root (done in 50 s). The pins were re-read at the tip `ddd6c4bd`. `git diff --name-only f6011d6b..HEAD -- apps packages` was empty, so every line number in this story held for the edit.
+- (b) **Task 0.1.** `git fetch origin`: `origin/main` = `f6011d6b`, unmoved, so no rebase. `git log origin/main..<b>` on the two files and `apps/api/tests/integration/claims/` gives 0 commits for all eight local heads (incl. `story/3-16-…` and `spike/3-16-masking`). The `origin/story/*` refs that do touch them are stale branches (newest 2026-10-12) that landed long ago.
+- (c) **Task 0.2. BigDev's words on UB1–UB5:** *"apply all findings then start bmad-dev-story"*. Nothing in UB1–UB5 was changed, so all five were built as recommended (A each). No author-commit is owed.
+- (d) **Task 0.3.** `git rev-parse --abbrev-ref @{u}` → `origin/main`. Not pushed: no push was asked for. The first push must use an explicit refspec.
+- (e) **RED first** (before any code). The baseline was green: `ground-inspection` 34/34, `…-questionnaire` 23/23, `…-discrepancy` 20/20. With the new legs added and the code unchanged:
+  - every new leg failed except AC4 (e). That leg passed at the baseline, as the story predicted: the `read` route was already canonical, so the leg only pins it;
+  - the route-table spec failed (no tag);
+  - every existing leg stayed green.
+- (f) **Task 2.3's check, at `54e20ad0`.** `rg -n 'ground_inspection_id' apps/api/src/modules/claims/claims.ground-inspection.handlers.ts | rg -v 'ground_inspection_id: |/:ground_inspection_id|ground_inspection_id: string'` returns exactly the eleven `loadAssignment(request, ctx, ground_inspection_id)` lines (`:676`, `:756`, `:810`, `:843`, `:989`, `:1094`, `:1168`, `:1241`, `:1313`, `:1452`, `:1511`) and nothing outside the eleven handlers. The handler edits were made by a script that asserted each replacement's exact count. It caught one overlap (the 12-space shorthand `ground_inspection_id,` at the questionnaire save also matched the 10-space pattern) before anything was written.
+- (g) **Mutants (Task 4.1, AC7).**
+  - **Harness.** A script applied each mutant (anchor asserted exactly once, or the first occurrence after the named handler), ran the named legs with `vitest run <spec> -t <pattern>`, restored both source files, and asserted them byte-identical (md5).
+  - **Container.** `twt-6-27f-pg` on :5448 (`postgres:16`, DB `twt_dev`, migrated), not :5432 / :5433.
+  - **Results.** Every row went RED (rc=1, "1 failed"):
+    - M1 → `6.27f AC1`, `6.27e review R1`, questionnaire `review R4`, `second review S2`
+    - M2 (loader unbound + the baseline handlers file, i.e. today's state) → `6.27f AC1`
+    - M3 (the refusal's chain without the loader) → route-table AC3
+    - M4 (an extra `GET …/:ground_inspection_id/m4-extra` route) → route-table AC3
+    - M5 (the loader after `conductFromRow` on photos) → route-table AC3 **and** `6.27f AC2`
+    - M6 → `6.27f AC4 #6`
+    - M7 → `6.27f AC4 #4`
+    - M8 → `6.27f AC4 #2`
+    - M9 → `6.27f AC4 (c)`
+    - M10 → `6.27f AC4 #6`
+    - M12 → discrepancy `6.27f AC4 #7 / #8`
+    - M13 → questionnaire `6.27f AC4 #7 (b)`
+  - **M11** (stash, then throw) cannot be seen by any leg, as recorded in the table. The order is kept by review: the loader throws before it stashes.
+  - ⚠ **A false green, caught and re-run.** On the first run, M9 and M13 reported rc=0 with "45 skipped" / "25 skipped". vitest's `-t` is a regex, so `(c)` and `(b)` matched no test name. Re-run with the parentheses escaped, both went RED. After the restore, the `AC4 (c)` leg passes.
+- (h) **Where the build departs from the Tasks' letter** (each one widens a leg, none narrows it):
+  1. The #7 `family_answers_shown` leg of AC4 (b) lives in `ground-inspection-questionnaire.spec.ts`, not in the discrepancy spec. Only the questionnaire spec builds a world where a family answer is shown (`familySaid` / `neighbourSaid`, its AC6 world). The #7 / #8 (a) pairs and #8's audit line are in the discrepancy spec, as ordered.
+  2. AC1 (h) (a claim that exists nowhere) runs on all five newly-bound routes, not only #6.
+  3. AC1 (g): the reschedule's positive control runs on a fresh visit, because the refusal control ends claim A's visit.
+  4. Task 2.1: the reasoning from the removed comments (6.32 R4 / S2, 6.27e R1) moved into the loader's JSDoc and a new header block in the routes file, rather than a single line.
+- (i) **Gates (AC7).**
+  - `pnpm turbo run lint typecheck --filter=@twt/api`: 32/32 tasks.
+  - The api unit suite (`vitest run tests/unit`): 90 files, 1191 passed and 1 skipped (`family-account-reach-fence`, `ground-inspection-note-marker-fence` included). The domain fence `ground-inspection-questionnaire-fence.test.ts`: 8/8.
+  - Each spec run alone ("Test Files 1 passed (1)"): `ground-inspection-route-table` 1/1, `ground-inspection` 45/45, `…-questionnaire` 25/25, `…-discrepancy` 21/21, `…-required-routes` 5/5, `verifier-console-ground-inspection` 9/9.
+  - **`pnpm ci:local`, exit 0: "ci:local PASSED — 41 job(s) green"**, at `54e20ad0`, on the story's container RECREATED fresh (`docker rm -f -v twt-6-27f-pg`, `postgres:16` on :5448, `pnpm --filter @twt/domain db:migrate`), with `DATABASE_URL` pointing at it. Integration: api 3583 passed + 1 skipped, domain 9104 + 1 skipped, jobs 2417. Unit: admin 2584, api 1243 (+ 2341 DB-skipped).
+  - `openapi/v1.yaml` and everything under `packages/` and `apps/admin/` are unchanged since `f6011d6b` (`git diff f6011d6b -- openapi/v1.yaml packages apps/admin` is empty) (AC6 (b)).
 
 ### Completion Notes List
 
+- **The binding lives in the loader (UB1).**
+  - `resolveGroundInspectionAssignment` now refuses a visit whose own claim is not the URL's claim, compared through `ids.claimId`, with the SAME `404 ground_inspection.not_found` as a missing visit.
+  - It does so before it stashes the row and before the conduct gate, on all eleven visit routes, including the certificate read that D3 did not name.
+  - `requirePathClaim` and its six calls are gone.
+  - The cost recorded in UB1 holds as built: a caller without the conduct grant who names a mismatched claim now gets a silent 404 and no `authz.denied` line (AC2 pins both halves).
+- **Completeness is proved over the route table (UB2).**
+  - The loader is tagged `GROUND_INSPECTION_VISIT_LOADER`.
+  - The new hermetic spec selects every route under `…/ground-inspection/` by URL prefix and checks four things: set equality with the eleven, the tag, and the chain order by position (0 session guard, 1 the shared scope hook, 2 the loader, 3 the shared row gate).
+- **One id form after the load (UB3, UB4).**
+  - `loadAssignment` compares canonically and keeps its programming-error throw.
+  - Every handler writes out `assignment.groundInspectionId` / `assignment.claimCaseId`: audit contexts, response bodies, log lines, error-constructor arguments and the photo storage key.
+  - `schedule` audits `ids.claimId(claimCaseId)`.
+- **No migration, no permission key, no error code (UB5), no contract / OpenAPI, admin or `packages/` change.**
+- **Tests: 15 new legs, every one written RED-first.**
+  - The route-table spec: 1.
+  - `ground-inspection.spec.ts`: 11 (AC1, AC2, AC4 #1 #2+(d) #3 #4 #5 #6 #11, (c), (e)).
+  - `ground-inspection-questionnaire.spec.ts`: 2 (#9 / #10, #7 (b)).
+  - `ground-inspection-discrepancy.spec.ts`: 1 (#7 / #8).
+  - Twins are always a second claim (Trap 6).
+- **Deferred-work.** 6.27e-D1 and D3 each carry a dated "BUILT by 6.27f" line. They are not CLOSED until the row is `done`.
+
 ### File List
+
+- `apps/api/src/modules/claims/claims.ground-inspection.routes.ts` (modified)
+- `apps/api/src/modules/claims/claims.ground-inspection.handlers.ts` (modified)
+- `apps/api/tests/integration/claims/ground-inspection-route-table.spec.ts` (new)
+- `apps/api/tests/integration/claims/ground-inspection.spec.ts` (modified)
+- `apps/api/tests/integration/claims/ground-inspection-questionnaire.spec.ts` (modified)
+- `apps/api/tests/integration/claims/ground-inspection-discrepancy.spec.ts` (modified)
+- `_bmad-output/implementation-artifacts/deferred-work.md` (modified)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (modified)
+- `_bmad-output/implementation-artifacts/6-27f-ground-inspection-url-claim-binding-and-uuid-case.md` (this file)
 
 ## Change Log
 
@@ -414,3 +486,4 @@ The two other routes in the file — `schedule` (`POST …/claims/:claimCaseId/g
 |---|---|---|
 | 2026-11-29 | 1.0 | Created by `bmad-create-story 6.27f on worktree` from origin/main `f6011d6b`, after author-commit `2026-11-29-533` (`504b0755`) and its records (`a97acbd4`). Scope: 6.27e-D3 widened to the certificate read; 6.27e-D1 on all eleven routes; UB1–UB5 recommended. Status ready-for-dev. |
 | 2026-11-30 | 1.1 | Validated (`bmad-create-story validate 6.27f on worktree`; three fresh-context verifiers; BigDev: "apply all findings"). Code pins re-read at `f6011d6b` (no `apps` / `packages` change since). Applied: AC4 (a) twins on a second claim (Trap 6 rewritten — the own-visit hide is per claim); AC4 (b) adds #7 / #8 and names the response field per route, with M12 / M13; AC4 (e) pins `read` (`-533` item 3, "every ground-inspection route"); Task 2.3 adds `:1127`, `:1150`, `:1334`, `:1335`, `:1376`, says REPLACE the three existing `const gid` lines, and gives the exact grep; AC3 selects by URL prefix and checks order by position; M4 / M5 corrected; AC1 (d) observable via a `signedReadUrl` spy; Task 0.0 `pnpm install`; Task 1.3 fixes the header's route count; UB1 states its cost (the lost `authz.denied` line); Task 0.2 records UB answers; D3's count restated as a time shift with one real omission; `-533` item 5 quoted and the trace's own addition labelled; families 3 / 9 / 12 said what each covers; the two inverted `⛔` sites fixed (AC5, Task 1.2), the ACs and Tasks put in plain words and the register declared; five pins corrected (`:132–296`, `:851`, `:163`, `:378–418`, the storage key's `claim/` segment). |
+| 2026-11-30 | 1.2 | Dev complete (`bmad-dev-story`, code `54e20ad0`): the loader binds the claim on all eleven visit routes and every path id is read canonically; `requirePathClaim` removed; 15 new legs (RED first), 12 observable mutants RED (M11 not observable, as recorded); ci:local 41/41 on a freshly recreated container. Status in-progress → review. |

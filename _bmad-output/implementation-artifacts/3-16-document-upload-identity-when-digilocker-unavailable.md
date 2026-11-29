@@ -1160,13 +1160,13 @@ it. It blocks ⛔ build and ⛔ merge.
 - [x] **Task 7 — Member notice (DL10)** (AC 12): contract enum, the app's two maps, the two reason keys (en + hi), tests.
 
 - [ ] **Task 8 — Fences, gates and records** (AC 13, 15, 17, 18)
-  - [ ] 8.1 The four fences of AC 13 (with their allow-lists exactly as written there), each green at the pin and red on a planted
+  - [x] 8.1 The four fences of AC 13 (with their allow-lists exactly as written there), each green at the pin and red on a planted
         violation.
   - [ ] 8.2 All gates of AC 17 on the story's own container; `ci:local` 41 / 41 ([[project_live_db_test_gotchas]],
         [[project_known_livedb_test_failures]] — re-run the whole job on any domain red).
-  - [ ] 8.3 Roster Row 57: dated lines — (a) "E BUILT on the story branch (not landed)", (e) "the strength classified in N1a". No leg
+  - [x] 8.3 Roster Row 57: dated lines — (a) "E BUILT on the story branch (not landed)", (e) "the strength classified in N1a". No leg
         is marked MET by this story (Row 57's legs are the Panel's / BigDev's).
-  - [ ] 8.4 `deferred-work.md`: dated lines on the four items named in the sources table and on `3.13-R1-N5` (the destroy note's lead);
+  - [x] 8.4 `deferred-work.md`: dated lines on the four items named in the sources table and on `3.13-R1-N5` (the destroy note's lead);
         NEW items for DL11 (a) (trigger PQ1 (b)), (c) (BOTH readers — the fraud register and 6.39's console), (d), (e).
   - [ ] 8.5 Device pass on the Android emulator (run it, don't ask — [[feedback_run_emulator_pass_without_asking]]): the whole flow in
         Hindi and English, the gate on synthetic stills fed through the AVD camera, the rotation of all three uploaded photos (DL1),
@@ -1510,6 +1510,23 @@ the follow-up Q1 E / Q4 item, the registration counsel list, `3.13a-G3`, `3.13-R
   (`identity-check-notice-card.test.ts` — its literal how-key map gains them, an AC 15-shaped expected edit), and a leg pins
   that the rendered reasons ARE `IDENTITY_CHECK_NOT_CONFIRMED_REASONS` (a reason with no card leg fails). Mutant red: the
   Aadhaar reason mapped to `how_details`. Mobile notice suites 46 green.
+- **2026-11-30 — Task 8.1 (the fences) — DONE.** (a) the erasure fence (`erasure-and-death-report-fence.test.ts`) unchanged and green —
+  `anonymizeMember(` still only in its two callers; ⛔ widened. (b) + (c) a NEW `apps/api/tests/unit/identity-documents-fence.test.ts`
+  (9 legs): a write to `member_identity_documents` only in `kyc/identity-documents.ts`; each mark function's EXACT callers
+  (`storeIdentityDocumentCopy` — the upload handler's replace; `destroyIdentityDocuments` — the destroy act;
+  `markIdentityDocumentsForMemberExit` — the withdrawal handler and `anonymize.ts`; `sweepMarkIdentityDocumentSet` — the sweep);
+  `recordIdentityDocumentObjectDeleted` only from the upload and destroy handlers, the sweep and `kyc-documents/erasure.ts` — ⚠ the
+  two erasure callers reach it through that ONE helper (a placement, not a widening: a leg pins that the helper is imported ONLY by
+  `rtbf/handlers.ts` and `member-data-rights/handlers.ts`); the photo store referenced (deps field or an adapter factory) only by the
+  kyc-documents and identity-checks modules and the wiring (`deps.ts`, `context.ts`, `boot.ts`, the adapters) — the sweep gets the
+  port injected and names neither; the withdrawal module never. Planted violations red in every form; on the real tree a
+  `deps.identityDocumentStorage` reference and an object-deleted call planted in the withdrawal handler both red. (d) the mobile
+  import fence from Task 4, green.
+- **2026-11-30 — Task 8.3 / 8.4 (records) — DONE.** Roster Row 57: dated lines (a) *"route E BUILT on the story branch, ⛔ landed"* and
+  (e) *"the strength classified in N1a"* — neither leg marked MET. `deferred-work.md`: dated lines on PQ1's follow-up, the follow-up's
+  Q4 B retention, the counsel list, `3.13a-G3` (the older installed app: none exists; trigger the first production release) and
+  `3.13-R1-N5` (the destroy note's lead — a lead, ⛔ a guard); NEW items `3.16-DL11a` (→ row `3-16a`), `3.16-DL11c` (BOTH readers —
+  the fraud register and 6.39's console), `3.16-DL11d` (withdrawing the storage consent alone), `3.16-DL11e` (a PDF / gallery pick).
 
 ### Completion Notes List
 

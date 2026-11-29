@@ -276,6 +276,8 @@ and blocks GO-LIVE through roster Row 57 (`identity-validation-live`), ⛔ the b
   B drops `photo_id_video_call`, C adds an employer confirmation, D withdraws the write route.
   - **2026-11-25 — RULED A, with the follow-up's E** ([Decision 2026-11-25-502](../../.decision-log.md#decision-2026-11-25-502)): A and E both
     stand; DL7 keeps A's vocabulary and gains E's in Story 3.13's re-validate (row `3-16` builds the uploads). Open until built.
+    - 2026-11-30 (row `3-16`): E BUILT on the story branch, ⛔ landed — the evidence kind `uploaded_documents`, route E's form and its
+      two reasons beside A's unchanged vocabulary (roster Row 57 (a) dated line). Open until it lands; go-live waits on Row 61.
 - **PQ2 — is the member told when staff cannot confirm?** OPEN — the same note, Q2. Built: A (nothing new is said; DL16). Trigger: B or C ⇒
   a new row for member-facing words (Hindi + English, Panel-approved) ⇒ Row 57 (b).
   - **2026-11-25 — RULED C** (`-502`; ⛔ our suggestion B): the member is told, and told the reason ⇒ NEW row `3-13a` (backlog). Open
@@ -308,6 +310,9 @@ and blocks GO-LIVE through roster Row 57 (`identity-validation-live`), ⛔ the b
   `uploaded_documents`, N1a classifies 3.16's strength, DL8 shows the uploads) ⇒ Row 57 (e).
   - **2026-11-25 — SENT (inferred from the ruling) and RULED Q1 E, Q4 B** (`-502`) ⇒ the trigger FIRED: `bmad-create-story validate
     3.13` is owed; Q4 B's retention goes to row `3-16`.
+  - 2026-11-30 (row `3-16`): Q4 B's retention BUILT on the story branch, ⛔ landed — held until replaced before submit, an abandoned draft
+    (30 days), withdrawal, erasure, the destroy act, or a signup never finished (30 days, `-531` Q2 A); kept on termination (`-531` Q3 A);
+    the 15-minute sweep deletes the objects. Open until it lands; go-live waits on Row 61.
 
 ---
 
@@ -521,6 +526,8 @@ Seen working (attested by screenshot, UI hierarchy, the TalkBack log and the `me
   - 2026-11-28 (row `3-17`): row `3-17` is BUILT, the fee optional from the start; **go-live does ⛔ wait on question (4)** (BigDev,
     2026-11-28, "2 B"; `2026-11-28-524` supersedes `-522` Consequence 1 for go-live). Question (4) stays OPEN, recorded UN-ANSWERED at
     go-live (roster Row 59 (a)). (1)–(3) unchanged.
+  - 2026-11-30 (row `3-16`): row `3-16` is BUILT on its branch, ⛔ landed; questions (2) and (3) are still ⛔ asked. Its go-live waits on
+    them through roster Row 61 (b) (with the consent text and DPDP s.6(4) — DL11 (d) below). (1) and (4) unchanged.
 - **Who sees the field worker's name** when a person enters their code (row `3-15` shows nothing) or reviews a worker's draft (row
   `13-9` shows who started it) — a disclosure of the worker's name to the person; `13-9`'s Panel note asks. Trigger: row `13-9`'s
   create-story.
@@ -15292,6 +15299,9 @@ Recorded at Story 5.14's Task 0.4 under [`-417`](../../.decision-log.md#decision
     the note stays OUT of the member's data download, as built. ⛔ discharged: counsel's half stays OPEN — if counsel says the note must
     be given, that overrides A and B / C go back to the Panel. Trigger unchanged: counsel's answer, before the data export goes live.
 - **3.13-R1-N5 — nothing structurally stops staff typing a document or Aadhaar number into the free-text note. OPEN RESIDUAL, not closed.** The note is Tier-1 encrypted, kept, and read back only by the staff who record the next act (patch P19 on 2026-11-26 also held it out of the member's data export, `3.13-R1-W6`). The only mitigation is the lead copy ("Do not copy…" on the detail), and AC9's grep-test covers columns and request fields, ⛔ note content. No digit-check was built on purpose: a 12-digit run is also a mobile number with the country code (`91…`), so a blocking pattern would refuse honest notes. Aadhaar Act s.8A(4)(b) bars storing the full number *"for any purpose"* ([[project_aadhaar_full_number_storage_barred]]). NOT pre-existing: introduced by 3.13's DL9 free-text note. Owner: BigDev. Trigger: before Row 57's go-live — a staff-training / copy review of the lead line, or a reported instance; any technical screen needs counsel's view first.
+  - 2026-11-30 (row `3-16`): the destroy act's note gets the same kind of lead — *"Say why in words. Do not type the number."* (DL12 (d),
+    approved at O6) — and, like 3.13's, it is a lead, ⛔ a structural guard; ⛔ digit check (the same reason). Built on the story branch, ⛔
+    landed. The residual stays OPEN and now covers both notes.
 - **3.13-R1-W7 — the awaited disclosure audit write has no timeout.** `auditDisclosure` (`apps/api/src/modules/identity-checks/handlers.ts`) awaits `writeAuditEntry`, which takes the single global audit-chain advisory lock; if the chain writer or the service pool stalls, the detail and the number press wait with it and hold their request-scope connection idle. Pre-existing posture: every other awaited `writeAuditEntry` caller (`adminMemberSearch`, `adminInvalidateValidityCache`) has the same exposure and no timeout. Owner: BigDev. Trigger: the first stall report, or the story that gives the audit chain writer a deadline — add the deadline once, in `writeAuditEntry`, for every caller, so the 503 path runs.
 - **3.13-R1-W8 — the identity-check queue's page is local state, not part of the URL.** Opening a member from page 2 and coming back lands on page 1 (`IdentityChecksPage.tsx` keeps `offset` in `useState`). A convenience, not a correctness gap: every member is reachable and nothing is hidden. NOT pre-existing — introduced by patch P4. Owner: BigDev. Trigger: staff report losing their place; move `offset` into the route's search params (validated, bounded by `IDENTITY_CHECK_QUEUE_MAX_OFFSET`).
 - **3.13-R3-W1 — offset paging skips members when OTHER staff confirm while a reader pages.** `listIdentityCheckQueuePage` (`packages/domain/src/member/identity-validation.ts`) cuts pages with `LIMIT/OFFSET` over a list a confirmation shrinks; a member moved up across the page edge is shown again by a refresh or Previous, ⛔ by Next. Round 3 of Story 3.13's code review (2026-11-26). Not pre-existing (introduced with `has_more`, `-504` item 3). Owner: BigDev. Trigger: before 3-14's go-live (the queue's real size), or when two staff work one district's queue together: a keyset cursor on `(pending-valid first, created_at, member_id)`.
@@ -15373,6 +15383,12 @@ Observed and escalated, ⛔ planned here ([[feedback_gap_analysis_observational]
   item 2) is the likely first to add one. Owner: row `3-16`. Trigger: 3-16's create-story — a new reason needs the contract, its
   member words in both languages (Panel-approved, as `-508` approved the four), the how-line map (`IDENTITY_CHECK_HOW_KEY_BY_REASON`)
   and a decision on what an older installed app does.
+  - 2026-11-30 (row `3-16`): the two new reasons (`documents_unreadable`, `aadhaar_number_visible`) are in the contract, both app maps
+    (`IDENTITY_CHECK_HOW_KEY_BY_REASON`, `IDENTITY_CHECK_REASON_KEY_BY_REASON`) and the words in `hi` and `en`, approved by
+    [Decision 2026-11-29-531](../../.decision-log.md#decision-2026-11-29-531) Q1 (a); the card's legs iterate every reason of the enum.
+    The older installed app: ⛔ installed app exists (nothing is in production) and the app and the API ship together at go-live ⇒ ⛔
+    compatibility shim. Built on the story branch, ⛔ landed. Stays OPEN for the next reason: trigger — the first production release;
+    any reason added after it needs a tolerant parse in the app first.
 
 ---
 
@@ -15567,3 +15583,26 @@ Full-branch review, five chunks × three layers in parallel — 2 decision-neede
 - **W25 — an unpaid member's lock-in widget still reads "Cover begins on" / "कवरेज प्रारंभ होने की तिथि"** [Story 3.17 round-5 review; `apps/mobile/components/lock-in/LockInClockWidget.tsx` (the `lock_in.unlock_date_label` line); `apps/mobile/tests/unit/fee-optional-copy-resolves.test.ts` `CARD_KEYS`] — 3.17 swaps only `lock_in.rationale` for an unpaid member; the label stays, and the copy test's no-promise guard leaves it out. The words are Panel-approved and already OPEN as **3.13a-G2** (routed to row `3-14`). **Adds to 3.13a-G2:** the unpaid reader (a member who joined without paying) — when 3-14 rewords both keys, the unpaid wording goes in the same Panel note, and `CARD_KEYS` gains the label. **Owner:** row `3-14`. **Status: OPEN.**
 - **W26 — a failed Confirm on `(fee)/joining-fee` invalidates nothing** [Story 3.17 round-5 review; unproven — needs a lost response or a 500 after tx-1 commits; `apps/mobile/components/fee/FeePaymentBody.tsx` (the Confirm catch), `apps/mobile/app/(fee)/joining-fee.tsx`] — Home keeps `paid: false` (card (a), the unpaid widget line) for up to 1 h after the receipt may already be stored; a re-tap mounts a fresh intent, and the same UTR hits W12's unmapped one-UTR-per-Pariwar violation, so a second ₹110 is likely. Homed WITH W12, whose trigger ("first Pariwar made fee-required") does not cover this entry point — it exists while the fee is optional. **Trigger:** W12's fix (map the violation), or the first observed double payment. **Owner:** BigDev. **Status: OPEN.**
 - **W27 — a Skip or Confirm resolving after Back still navigates** [Story 3.17 round-5 review; `apps/mobile/app/(signup)/payment.tsx` `goHomeJoined`, `apps/mobile/app/(fee)/joining-fee.tsx` `onPaid`] — `router.replace('/(tabs)')` runs from whatever screen the member is on (no mounted check; Back is not blocked while busy). The pre-3.17 Confirm had the same shape; the join is real, only the navigation is wrong. **Trigger:** the next change to either screen's success path. **Owner:** BigDev. **Status: OPEN.**
+
+## Deferred from: dev-story 3-16-document-upload-identity-when-digilocker-unavailable (2026-11-30)
+
+Under [Decision 2026-11-29-532](../../.decision-log.md#decision-2026-11-29-532) DL11 (out of scope, each with an owner). Each is OPEN; none
+blocks the build or the merge; go-live of the uploads is held by roster Row 61 `identity-documents-live`.
+
+- **3.16-DL11a — sending the photos again after "could not be read".** RULED `-531` Q1 (b) B (the person may send them again; a meeting
+  stays open) ⇒ built by row `3-16a-resend-unclear-identity-photos` (backlog), a go-live leg of Row 61 (i). Until it ships the member's
+  card shows the meeting how-line for `documents_unreadable`; the new how-line goes back to the Panel (Row 61 (a)). Owner: row `3-16a`.
+  Trigger: PQ1 (b) — fired by `-531`; open until `3-16a` is built.
+- **3.16-DL11c — the fraud process and the at-death identity check cannot see the copies.** The Panel was told of Q4 B: *"The member's
+  documents are there if staff, the fraud process or the after-death check need them."* Only STAFF (the identity-check console) are
+  built; BOTH other readers are missing — a fraud-register reader (owner: the fraud register's owner) and a claim-console reader in
+  6.39's membership check (owner: row `6-39`'s next story). Each is a new surface and a new reader set, and Aadhaar Act s.8A(2)(b)
+  limits Aadhaar information to the verification it was given for (a counsel point, Row 61 (b)). The Panel was told neither can see the
+  copies yet. Trigger: either surface needs the copies.
+- **3.16-DL11d — withdrawing the storage consent ALONE has no route.** Erasure and withdrawal delete the copies; there is ⛔ way to
+  withdraw just the `identity_document_storage` consent. DPDP s.6(4) gives a right to withdraw consent as easily as it was given — a
+  counsel point and a go-live leg (Row 61 (b)). Owner: BigDev (via counsel). Trigger: counsel's view, before Row 61 closes.
+- **3.16-DL11e — a PDF or gallery pick of the masked e-Aadhaar is ⛔ accepted** (F33): the flow takes in-app camera stills only (the
+  import fence, AC 13 (d), keeps the gallery and file pickers out). A member holding UIDAI's masked e-Aadhaar as a PDF must photograph a
+  printout or the screen. Owner: BigDev. Trigger: members report they cannot take the photo, or the field-worker capture (row `13-9`)
+  needs it.

@@ -1246,6 +1246,9 @@ the follow-up Q1 E / Q4 item, the registration counsel list, `3.13a-G3`, `3.13-R
   - O3 — *"In-app expo-camera (Recommended)"*.
   - O8 — *"Any held copy (Recommended)"*.
   - Still open: O4 (screenshot block), O6 (the words — the member drafts are shown in Hindi first), O7 (the 30-day sweep).
+- **2026-11-29 — Task 0.5 DONE (written ahead of dev-story):** the Panel note
+  `trustee-panel-routing-note-2026-11-29-3-16-uploaded-identity-documents.md` (PQ1–PQ5 as its Q1–Q5) — BigDev read the Hindi (*"Hindi
+  is ok"*) and SENT it (*"sent"*), SENT line `382c3d5d`; ⏳ the ruling. Built until it rules: each question's "Built until you rule".
 
 ### Completion Notes List
 

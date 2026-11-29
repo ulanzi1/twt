@@ -1,3 +1,9 @@
+# last_updated: 2026-11-29o (STORY 3.16 — PANEL NOTE SENT (BigDev: "sent"), on `story/3-16-…`: `trustee-panel-routing-note-2026-11-29-
+#   3-16-uploaded-identity-documents.md` — Q1 (a) two new reason lines (BigDev read the Hindi: "Hindi is ok"), (b) an unclear photo's
+#   recourse, (c) told of a deletion outside a check; Q2 a signup never finished; Q3 termination (an appeal has no time limit); Q4 an
+#   unmasked Aadhaar after a death report; Q5 the data download. Written `ef566b1b`, SENT line `382c3d5d` (committed alone). Before
+#   sending, BigDev answered O1 / O3 / O8 as recommended and O2 "Plain bytes + signed URLs" (the story and told line 1 amended,
+#   `850de87c` / `0dbf0b6c`). Channel, time and text identity unrecorded. Row stays ready-for-dev. No code. Not pushed.)
 # last_updated: 2026-11-29n (STORY 3.16 — VALIDATED (`bmad-create-story validate 3.16`, BigDev: "all"), on `story/3-16-…` at `65bcded1`:
 #   three read-only verifiers (server code / governance / mobile, admin + test design), every critical finding re-read by hand; 7
 #   critical, 30 should-fix, 18 small — ALL applied; story v1.0 -> v1.1, then a fresh review of the patch diff. Critical: the destroy act
@@ -21705,6 +21711,8 @@ development_status:
   # 2026-11-29 (validate v1.1, ledger `2026-11-29n`): all findings applied — DL8a / O8 (the copies reachable for view and destroy beyond
   # 3.13's "awaiting" window); O5 -> PQ5; PQ1 (b) the unreadable-photo recourse; O1 = the typed route open to everyone, a new documents
   # button; Trap 2 rewritten; drafts swept in any state; the A route refuses E's values. Open: O1–O4, O6–O8; PQ1–PQ5. ⛔ code.
+  # 2026-11-29 (ledger `2026-11-29o`): Panel note (PQ1–PQ5 as Q1–Q5) SENT; ⏳ ruling. O1 / O2 / O3 / O8 answered (O2: plain bytes +
+  # signed URLs); O4, O6, O7 open. ⛔ code.
   3-16-document-upload-identity-when-digilocker-unavailable: ready-for-dev
   # 3-17 — a per-Pariwar switch, default "fee required" (today's ruled state). ON: payment skippable; submission enters lock-in (15
   # days); renewal never graces; the door admits a submitted non-payer; 6.39's fee half becomes a submission-date check. Turned ON

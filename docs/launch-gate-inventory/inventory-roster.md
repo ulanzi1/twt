@@ -1527,14 +1527,14 @@ observes these.
   **(e)** ⏳ OPEN — the masking spike's result recorded (Story 3.16 DL4 (c)) and the Android device pass run on the final build: the
   camera, the gate, TalkBack, and ⛔ gallery copy proven (`adb shell ls` of DCIM / Pictures and `content query --uri
   content://media/external/images/media`, before and after);
-  **(f)** ⏳ OPEN — the admin real-browser pass: the detail with images, both forms, the destroy act, the death-report view;
+  **(f)** ✅ MET 2026-11-30 — Closed by [Decision 2026-11-30-534](../../.decision-log.md#decision-2026-11-30-534) (BigDev, item 4): the admin real-browser pass — the detail with images, both forms, the destroy act, the death-report view — run three times, the last on a production build (the dated lines below);
   **(g)** ⏳ OPEN — the bucket provisioned and its name recorded: env-only, uniform bucket-level access, ⛔ public access, read for the
   API's service account only, ⛔ object versioning, soft-delete retention ZERO, ⛔ lifecycle rule (deletion is the app's) — under
   `-532` item 7 the bucket holds READABLE copies, so these settings ARE the control;
   **(h)** ⏳ OPEN — the member words promise deletion on withdrawal or erasure only once row `3-14` makes those routes reachable;
   **(i)** ⏳ OPEN — row `3-16a-resend-unclear-identity-photos` on `main` (the re-send `-531` Q1 (b) B ruled).
 - **target_date:** before the first member joins in production (relative-to-fact).
-- **current_status:** `open` <2026-11-29 — ruled (`-531`) and decided (`-532`); ⛔ built>
+- **current_status:** `open` <2026-11-29 — ruled (`-531`) and decided (`-532`); ⛔ built> <2026-11-30 — condition **(f)** MET (Closed by [Decision 2026-11-30-534](../../.decision-log.md#decision-2026-11-30-534)); (a)–(e), (g)–(i) open>
 - **closure_evidence_link:** none yet. The ruling: the routing note `trustee-panel-routing-note-2026-11-29-3-16-uploaded-identity-documents.md`
   (RULED block).
 - **missed_target_escalation_log:** (empty)

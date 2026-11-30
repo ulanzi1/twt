@@ -6,6 +6,13 @@
 > found, `-508` Consequence 1 found, the appeal module's no-deadline line found, the withdrawal states found, three `lock_in_expired`
 > hits — all comments or readers, ⛔ producer — both erasure routes found, the how-line key in both languages). ⏳ Awaiting the ruling.
 > The original status line follows.
+> **2026-11-30 — dated annotations (Story 3.16 code review, round 1; ⛔ no word of the note AS PUT is edited):**
+> (1) The status above says "SENT and RULED" and, in the same block, "⏳ Awaiting the ruling" — the second sentence was true when
+> it was written; the note IS RULED (Decision `-531`). (2) Told line 1 (*"A deleted photo is gone for good: the storage area keeps
+> no deleted copies"*) was put as fact. It is the DESIGN, and it rests on a bucket setting — soft-delete retention zero, versioning
+> off — that is not yet provisioned: ADR-0034 Amendment A records the live provider state as UNVERIFIED, Google Cloud Storage
+> defaults to 7-day soft delete, and roster Row 61 (g) is the leg that makes it true. The staff screen's *"deleted at once and
+> cannot be recovered"* rests on the same setting. Whether the Panel is told is BigDev's.
 > **Status (as written): WRITTEN 2026-11-29, ⛔ SENT.** Written from Story 3.16 (Task 0.5, at BigDev's ask: *"prepare routing note for
 > panel"*), which builds what you ruled on 25 November (follow-up Q1 E — uploaded documents and a selfie, with a meeting as the
 > fallback; Q4 B — the photos kept while the person is a member). ⛔ Member uses the system yet. ⛔ Nothing is built yet: the

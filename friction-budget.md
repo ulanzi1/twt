@@ -27,7 +27,7 @@ deliberately accepted.
 | Sushil (member, UTR-mismatch screenshot upload)  | Reconciliation integrity                   | forced     |
 | relative (manual-KYC fallback)                   | "facilitator" posture                      | forced     |
 | member or relative (English-script name, manual-KYC fallback — Story 3.3c disposition below) | one English name the claim checks compare against | forced |
-| member or relative (when DigiLocker does not work: a storage consent, then photographing a PAN card, an Aadhaar showing only its last four digits and a face, in the app — Story 3.16 disposition below) | the identity confirmed from the photos without a meeting, and the Trust never keeping a full Aadhaar number (the on-phone gate) | optional |
+| member or relative (when DigiLocker does not work: a storage consent, then photographing a PAN card, an Aadhaar showing only its last four digits and a face, in the app — Story 3.16 disposition below) | the identity confirmed from the photos without a meeting (staff review them — no turnaround is promised), and a full Aadhaar number not being kept (the phone hides it before the photo is sent; staff can destroy a photo that still shows it) | optional |
 | member or relative who chose English, filing a claim (the claim-contact step stays in Hindi — Story 6.35 disposition below) | the recorded agreement matching the words shown, until a claimant-language rule exists | forced |
 | Anita (verifier, over-payment recovery judgment) | Pool Engine                                | forced     |
 | Sunita (nominee bank-statement upload)           | facilitator-not-intermediary trust posture | forced     |
@@ -3269,5 +3269,6 @@ unticked box, Continue disabled until it is ticked), three in-app camera steps (
 the Aadhaar photo is checked on the phone and its first eight digits hidden before the person sees it), the typed name and date,
 and a review with Submit. It is OPTIONAL friction: the typed-in route stays one tap away on the consent screen and on the KYC step
 (`event_type: optional`). The payer is the member or the relative helping them; what it protects is the identity confirmed from
-the photos the same day without a meeting, and a full Aadhaar number never leaving the phone. The KYC step's existing taps,
+the photos without a meeting (staff review them; no turnaround is promised), and a full Aadhaar number not being kept — the phone
+hides it before the photo is sent, and staff can destroy a photo that still shows it. The KYC step's existing taps,
 words and refusals are unchanged; `apps/public` is not touched, so the page-weight baseline is unchanged.

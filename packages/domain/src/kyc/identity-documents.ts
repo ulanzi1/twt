@@ -17,6 +17,7 @@ import { lockAndReadDeathReport } from '../claim/death-report-lock.js';
 import { bindScopedDb, type Db } from '../db.js';
 import type { IdentityDocumentId, IdentityDocumentSetId, MemberId, PariwarId } from '../ids/index.js';
 import { getCurrentMemberState } from '../member/read.js';
+import { clampLimit } from '../pagination.js';
 import type { MemberLifecycleState } from '../member/state.js';
 import { consentRecords } from '../schema/consent_records.js';
 import {
@@ -489,7 +490,7 @@ export async function selectIdentityDocumentSweepCandidates(
        AND m.state = 'pending-fee'
        AND EXISTS (SELECT 1 FROM member_identity_documents d
                     WHERE d.pariwar_id = s.pariwar_id AND d.set_id = s.set_id AND d.destroyed_at IS NULL)
-     LIMIT ${opts.limit}`);
+     LIMIT ${clampLimit(opts.limit, { default: 500, cap: 500 })}`);
   return result.rows.map((r) => ({
     pariwarId: r.pariwar_id as PariwarId,
     memberId: r.member_id as MemberId,
@@ -567,7 +568,7 @@ export async function selectIdentityDocumentObjectRetries(
       ),
     )
     .orderBy(asc(memberIdentityDocuments.destroyedAt), asc(memberIdentityDocuments.documentId))
-    .limit(opts.limit);
+    .limit(clampLimit(opts.limit, { default: 50, cap: 200 }));
   return rows.flatMap((r) =>
     r.storageObjectKeyCiphertext !== null && r.destroyedAt !== null
       ? [{ pariwarId: r.pariwarId, documentId: r.documentId, storageObjectKeyCiphertext: r.storageObjectKeyCiphertext, destroyedAt: r.destroyedAt }]

@@ -2243,6 +2243,7 @@ components:
             - aadhaar_kyc
             - self_declared
             - unverified
+            - documents_uploaded
         photoPresent:
           type: boolean
       required:

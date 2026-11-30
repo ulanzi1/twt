@@ -1527,6 +1527,22 @@ the follow-up Q1 E / Q4 item, the registration counsel list, `3.13a-G3`, `3.13-R
   Q4 B retention, the counsel list, `3.13a-G3` (the older installed app: none exists; trigger the first production release) and
   `3.13-R1-N5` (the destroy note's lead — a lead, ⛔ a guard); NEW items `3.16-DL11a` (→ row `3-16a`), `3.16-DL11c` (BOTH readers —
   the fraud register and 6.39's console), `3.16-DL11d` (withdrawing the storage consent alone), `3.16-DL11e` (a PDF / gallery pick).
+- **2026-11-30 — Task 8.2 (the gates) — every gate GREEN; `ci:local` ⛔ yet ONE clean 41 / 41 run (recorded as run, ⛔ summed).**
+  Standalone: typecheck 20 / 20, lint 20 / 20, i18n parity, microcopy, friction — all green. `ci:local` on this story's own container
+  (`postgres:16.16-alpine`, `:5461`, rebuilt fresh before each run — 223 migrations, 0 `clause_versions` rows):
+  - run 1 — KILLED by Claude Code at critically low memory (with Metro); ⛔ a result. Before run 2, BigDev had the 31 dangling TWT
+    test-database volumes, `twt-11b4a-pg` and `twt-test-pg` removed (each volume's contents checked first: Postgres 16 holding
+    `twt_dev`); twt-67's `twt-6-27e-pg` / `twt-6-27f-pg` and the `igbo-*` volumes kept.
+  - run 2 (HEAD `5c5312c9`) — 39 / 41. TWO REAL findings, this story's: `domain-invariants` (the sweep's retry read had an unclamped
+    `.limit(opts.limit)`) and `contracts-determinism` (`openapi/v1.yaml` not re-emitted — the export's `verificationStrength` gains
+    `documents_uploaded`, the one-line diff). Fixed in `aef25f79` (both selection limits through `clampLimit`; the yaml re-emitted);
+    both jobs then green alone, the sweep's 7 live legs green.
+  - run 3 (HEAD `aef25f79`) — 40 / 41: `test (unit)` red on NINE tests in files this story ⛔ touched (admin 6.27d / 6.18 / breach /
+    13.1d pages, mobile `workplace-picker-render.test.ts` S7), each 5–7 s — timeouts; turbo then cut `jobs`, `domain` and `admin`
+    short. Load average ~17 on 8 cores (VS Code's renderer at ~1.1 cores and the Pixel_9 emulator running beside it). The same files
+    alone: mobile 36 / 36, the whole admin suite 2,600 / 2,600; the unit job re-run exactly as `ci:local` runs it
+    (`env -u DATABASE_URL pnpm turbo run test --concurrency=4 --force`) — 37 / 37 tasks green (mobile 2,757, admin 2,600, domain 4,388,
+    api 1,251, jobs 1,563). Cause: load, by these facts — ⛔ proven. ⇒ 8.2 stays UNTICKED until one full run is 41 / 41.
 
 ### Completion Notes List
 

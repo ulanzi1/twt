@@ -1,7 +1,12 @@
 // Story 3.13 — the identity check's queries and mutations (kept beside the module, ⛔ in the shared `api/hooks.ts`).
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { IdentityCheckAadhaarDestroyRequest, IdentityCheckDocumentsReviewRequest, IdentityCheckRecordRequest } from '@twt/contracts';
+import type {
+  IdentityCheckAadhaarDestroyRequest,
+  IdentityCheckAadhaarDestroyResponse,
+  IdentityCheckDocumentsReviewRequest,
+  IdentityCheckRecordRequest,
+} from '@twt/contracts';
 
 import * as api from '../../api/client.js';
 
@@ -43,8 +48,8 @@ export function useIdentityCheckDetail(pariwarId: string, memberId: string) {
 /** The two 409s that mean the member's standing changed under the form: no check is awaited any more, or a claim is now filed for the death. */
 export type StandingRefusal = 'not_eligible' | 'death_reported';
 
-/** Which standing refusal `err` is, or `null` (any other failure — a 401, a concurrent save, a 5xx, the network). */
-function standingRefusalOf(err: unknown): StandingRefusal | null {
+/** Which standing refusal `err` is, or `null` (any other failure — a 401, a concurrent save, a 5xx, the network). ONE list, for the hooks AND the forms. */
+export function standingRefusalOf(err: unknown): StandingRefusal | null {
   if (!(err instanceof api.ApiError) || err.status !== 409) return null;
   if (err.code === 'identity_validation.not_eligible') return 'not_eligible';
   if (err.code === 'identity_validation.death_reported') return 'death_reported';
@@ -100,6 +105,11 @@ export function isAccessLost(err: unknown): boolean {
   return err instanceof api.ApiError && (err.status === 403 || err.status === 404);
 }
 
+/** A 409 `admin.display_name_missing`: the account has no display name, so no write of an act can name its actor — only an admin can mend it. */
+export function isDisplayNameMissing(err: unknown): boolean {
+  return err instanceof api.ApiError && err.status === 409 && err.code === 'admin.display_name_missing';
+}
+
 /** The server's own refusal of a number press: a 409 `identity_validation.*` (the member no longer awaits a check, a claim is filed for the death, the number is gone). */
 export function isRevealRefusal(err: unknown): boolean {
   return err instanceof api.ApiError && err.status === 409 && err.code.startsWith('identity_validation.');
@@ -146,9 +156,25 @@ export const identityDocumentLinkKey = (pariwarId: string, memberId: string, doc
  * link expires only the page's "Show again" press asks for a new one (`refetch`).
  */
 export function useIdentityDocumentLink(pariwarId: string, memberId: string, documentId: string) {
+  const qc = useQueryClient();
   return useQuery({
     queryKey: identityDocumentLinkKey(pariwarId, memberId, documentId),
-    queryFn: () => api.getIdentityDocumentLink(pariwarId, memberId, documentId),
+    queryFn: async () => {
+      try {
+        return await api.getIdentityDocumentLink(pariwarId, memberId, documentId);
+      } catch (err) {
+        // Code review R16 — a link answered 401 / 403 / 404 / 409 means the viewer's standing, or the photo itself, changed under
+        // the page (a session ended, a grant revoked, a death claim filed, the copy destroyed): the detail is read AGAIN so the
+        // page stops offering a photo it can no longer open. ⛔ A retry of the link itself — every fetch is one audited read.
+        if (err instanceof api.ApiError && [401, 403, 404, 409].includes(err.status)) {
+          // `cancelRefetch: false` (patch review F8): several photos can answer 409 together (a death claim filed between the detail
+          // read and the link fetches); each default invalidation would CANCEL and RESTART the detail fetch — one audited read each.
+          // A re-read already under way is JOINED instead.
+          void qc.invalidateQueries({ queryKey: identityCheckDetailKey(pariwarId, memberId) }, { cancelRefetch: false });
+        }
+        throw err;
+      }
+    },
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     refetchOnMount: false,
@@ -178,15 +204,42 @@ export function useRecordIdentityDocumentsReview(pariwarId: string, memberId: st
         return;
       }
       const refusal = standingRefusalOf(err);
-      if (refusal === null) return;
-      onRefused?.(refusal);
-      refresh();
+      if (refusal !== null) {
+        onRefused?.(refusal);
+        refresh();
+        return;
+      }
+      // Code review R16 — a 400 ("the photos to review are not all held": another staff member destroyed one) or any other 409
+      // (a concurrent change) means the page's photo list is STALE: re-read it, so the form and the images stop being offered.
+      // ⛔ A missing display name (patch review F8): no re-read can mend it, and every detail read is an AUDITED one.
+      if (isDisplayNameMissing(err)) return;
+      if (err instanceof api.ApiError && (err.status === 400 || err.status === 409)) refresh();
     },
   });
 }
 
-/** The destroy act (DL8). Any outcome but a network failure re-reads the detail and the queue (the photo list changed). */
-export function useDestroyIdentityDocumentAadhaar(pariwarId: string, memberId: string) {
+/**
+ * What the PAGE hears from the destroy act. Hook-level, ⛔ per-call `mutate(…, { onSuccess })`: those run only while the observer is
+ * still mounted, and the re-read this act (or a link failure) starts can drop the Aadhaar photo — and the form with it — before the
+ * answer lands (code review round 2, C5; the same trap `useRecordIdentityCheck`'s listeners exist for).
+ */
+export interface DestroyListeners {
+  /** The act went through: its outcome. */
+  readonly onDestroyed?: (r: IdentityCheckAadhaarDestroyResponse) => void;
+  /** The photo IS deleted but the RECORD of it could not be written (a 503). */
+  readonly onRecordNotWritten?: () => void;
+  /** The session ended (a 401): sign in again. */
+  readonly onSignedOut?: () => void;
+}
+
+/** A failure after which the page may SHOW something different: access lost (403 / 404), a conflict (409), the photo gone (the 503 audit). */
+function destroyFailureChangesThePage(err: api.ApiError): boolean {
+  if (isDisplayNameMissing(err)) return false;
+  return err.status === 403 || err.status === 404 || err.status === 409 || (err.status === 503 && err.code === 'identity_validation.audit_unavailable');
+}
+
+/** The destroy act (DL8). An outcome that changes what the page may show re-reads the detail and the queue (the photo list changed). */
+export function useDestroyIdentityDocumentAadhaar(pariwarId: string, memberId: string, { onDestroyed, onRecordNotWritten, onSignedOut }: DestroyListeners = {}) {
   const qc = useQueryClient();
   const refresh = (): void => {
     void qc.invalidateQueries({ queryKey: identityCheckDetailKey(pariwarId, memberId) });
@@ -195,9 +248,20 @@ export function useDestroyIdentityDocumentAadhaar(pariwarId: string, memberId: s
   return useMutation({
     mutationFn: ({ body, idempotencyKey }: { body: IdentityCheckAadhaarDestroyRequest; idempotencyKey: string }) =>
       api.destroyIdentityDocumentAadhaar(pariwarId, memberId, body, idempotencyKey),
-    onSuccess: refresh,
+    onSuccess: (r) => {
+      onDestroyed?.(r);
+      refresh();
+    },
     onError: (err) => {
-      if (err instanceof api.ApiError) refresh();
+      if (!(err instanceof api.ApiError)) return;
+      // Code review R28 / round 2 C8 (patch-diff review F8's rule, here too): every detail read is an AUDITED one, so only an answer
+      // that CHANGES what the page may show re-reads — ⛔ a 401 (a sign-in), a missing display name, a 429, a 400, a 5xx.
+      if (err.status === 401) {
+        onSignedOut?.();
+        return;
+      }
+      if (err.status === 503 && err.code === 'identity_validation.audit_unavailable') onRecordNotWritten?.();
+      if (destroyFailureChangesThePage(err)) refresh();
     },
   });
 }

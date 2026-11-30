@@ -65,6 +65,29 @@ describe('<MemberStatusPanel> (admin variant)', () => {
     expect(within(header).getByText('+91·····4210')).toBeInTheDocument();
   });
 
+  it('⭐ R13 (Story 3.16, DL12 (i)) — the KYC cell reads the label of EVERY strength — ⛔ the raw value, ⛔ a blank (the cell’s own test id is asserted)', () => {
+    for (const [strength, label] of [
+      ['aadhaar_kyc', 'DigiLocker'],
+      ['self_declared', 'Typed in'],
+      ['documents_uploaded', 'Typed in, with photos'],
+      ['unverified', 'Not verified'],
+    ] as const) {
+      const { unmount } = render(<MemberStatusPanel payload={payload()} identity={{ ...identity, verificationStrength: strength }} />);
+      expect(screen.getByTestId('identity-kyc-strength'), strength).toHaveTextContent(new RegExp(`^${label}$`));
+      expect(screen.getByTestId('identity-kyc-strength').textContent).not.toContain('_');
+      unmount();
+    }
+    // No KYC record at all reads as "Not verified", the one label that is not a claim.
+    render(<MemberStatusPanel payload={payload()} identity={{ ...identity, verificationStrength: null }} />);
+    expect(screen.getByTestId('identity-kyc-strength')).toHaveTextContent(/^Not verified$/);
+  });
+
+  it('⭐ R42 — a strength the console has no label for (an API deployed AHEAD of it) reads "—", ⛔ an empty value and ⛔ the old silent "Not verified"', () => {
+    render(<MemberStatusPanel payload={payload()} identity={{ ...identity, verificationStrength: 'a_strength_from_the_future' as never }} />);
+    expect(screen.getByTestId('identity-kyc-strength')).toHaveTextContent('—');
+    expect(screen.getByTestId('identity-kyc-strength')).not.toHaveTextContent('Not verified');
+  });
+
   it('renders the contribution GAP as explicit prose, never an empty grid (D2)', () => {
     // Story 10.24 changed this copy: the producer now EXISTS, so the sentinel no longer promises a
     // future epic — reaching it means THIS member's history could not be derived. The invariant under

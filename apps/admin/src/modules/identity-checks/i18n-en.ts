@@ -25,6 +25,12 @@
 // `uploads.formTitle` (b), `uploadReasons` (c), `uploads.destroyButton` / `uploads.destroyNoteLead` / `uploads.destroyConfirmRecord` /
 // `uploads.destroyConfirm` (d), `detail.photosGone` (e), `uploads.objectPending` (f), `queue.route` (h), `history.confirmedUploads`
 // (j). `uploads.showAgain` is DL9 (c)'s own words. The photos' captions reuse the approved `form.documentKinds` and `detail.photo`.
+// Code review D2 (BigDev, 2026-11-30, option A): `detail.photosPartlyGone` is NEW and approved; the E form's could-not-confirm note
+// carries `uploads.destroyNoteLead` WORD FOR WORD (the same warning, a second place). Code review D3 (BigDev, option A):
+// `uploads.destroyRecordNotWritten` is NEW and approved — the line for a destroy whose record could not be written.
+
+/** The contract's queue routes (`IdentityCheckQueueEntry.route`) — a test pins this to the contract's enum. */
+type QueueRoute = 'documents' | 'typed';
 
 export const identityCheckEn = {
   title: 'Identity checks',
@@ -32,7 +38,8 @@ export const identityCheckEn = {
   nav: 'Identity checks',
   queue: {
     // Story 3.16 (DL12 (h)) — how the member sent their identity.
-    route: { documents: 'Photos', typed: 'Typed in' } as Record<string, string>,
+    // ⭐ TOTAL over the contract's queue routes (code review R21): a third route is a compile error here, ⛔ a blank cell.
+    route: { documents: 'Photos', typed: 'Typed in' } satisfies Record<QueueRoute, string>,
     empty: 'No member is waiting for an identity check.',
     loading: 'Loading…',
     forbidden: 'You do not have access to identity checks in this Pariwar.',
@@ -63,6 +70,8 @@ export const identityCheckEn = {
     leadUploads: 'Check that the name and date of birth on the PAN card and the Aadhaar match what the member typed, and that the selfie matches the photos on both cards. If anything does not match, record "could not confirm"; staff may then arrange a meeting.',
     // Story 3.16 (DL12 (e)).
     photosGone: 'The uploaded photos were deleted. Use the form below.',
+    // Story 3.16 code review D2 (BigDev, 2026-11-30, option A) — SOME of the copies are gone and the rest are still listed above.
+    photosPartlyGone: 'Some of the uploaded photos were deleted. Only the photos shown here are still held. Use the form below.',
     deathBanner: 'The Trust has been told this member has died. Their identity is checked on the claim instead.',
     notEligible: 'This member does not need an identity check.',
     loading: 'Loading…',
@@ -118,6 +127,8 @@ export const identityCheckEn = {
     destroyConfirmRecord: 'The photo is deleted at once and cannot be recovered. The member is told their identity could not be confirmed.',
     destroyConfirm: 'The photo is deleted at once and cannot be recovered.',
     objectPending: 'Deleted. The stored copy will be removed within a few minutes.',
+    // Code review D3 (BigDev, 2026-11-30, option A): the destroy act's own failure line — the photo IS deleted, its record is not.
+    destroyRecordNotWritten: 'The photo was deleted, but the record of it could not be written. Reload the page to see where it stands.',
     showAgain: 'Show again',
     // The selfie tile's caption — BigDev, 2026-11-30 (the browser pass found the selfie captioned "Photo on record", the DigiLocker
     // row's words; DL12 approved no caption for it).

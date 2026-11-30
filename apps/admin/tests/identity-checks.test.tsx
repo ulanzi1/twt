@@ -19,6 +19,7 @@
 
 import { QueryClient, QueryClientProvider, focusManager, onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { IdentityCheckQueueEntry } from '@twt/contracts';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -61,6 +62,7 @@ vi.mock('../src/api/client.js', async (importOriginal) => {
 });
 
 const { IdentityChecksRoute, IdentityChecksView } = await import('../src/modules/identity-checks/IdentityChecksPage.js');
+const { identityCheckEn } = await import('../src/modules/identity-checks/i18n-en.js');
 const { IdentityCheckDetailRoute, IdentityCheckDetailView } = await import('../src/modules/identity-checks/IdentityCheckDetailPage.js');
 const { identityCheckEn: t } = await import('../src/modules/identity-checks/i18n-en.js');
 const { identityCheckDetailKey, identityCheckQueueKey, useIdentityCheckDetail, useRevealIdentityCheckMobile } = await import(
@@ -83,6 +85,8 @@ const entry = {
   latest_outcome: null,
   latest_decided_at: null,
   attempt_count: 0,
+  // Story 3.16 (DL9 (e)) — required by the contract; the fixture had none, so the route cell rendered `undefined` unnoticed (R13).
+  route: 'typed' as const,
 };
 
 function detail(over: Record<string, unknown> = {}) {
@@ -117,6 +121,16 @@ describe('the queue', () => {
     renderWithClient(<IdentityChecksView pariwarId={PARIWAR} />);
     expect(await screen.findByTestId('identity-checks-empty')).toHaveTextContent('No member is waiting for an identity check.');
     expect(screen.getByRole('heading')).toHaveTextContent('Identity checks');
+  });
+
+  it('⭐ R13 (DL12 (h)) — each row says how the identity came: "Photos" for a member whose photos are held, "Typed in" otherwise — ⛔ a blank, for EVERY route the contract can send', async () => {
+    const photos = { ...entry, member_id: '33333333-3333-4333-8333-333333333333', short_member_id: '33333333', route: 'documents' as const };
+    getIdentityCheckQueue.mockResolvedValue({ entries: [entry, photos], can_check: true, has_more: false });
+    renderWithClient(<IdentityChecksView pariwarId={PARIWAR} />);
+    expect(await screen.findByTestId(`identity-checks-route-${M}`)).toHaveTextContent(/^Typed in$/);
+    expect(screen.getByTestId(`identity-checks-route-${photos.member_id}`)).toHaveTextContent(/^Photos$/);
+    // The cell reads the contract's enum: a route added there with no label here is a failing leg, not a blank cell.
+    for (const route of IdentityCheckQueueEntry.shape.route.options) expect(identityCheckEn.queue.route[route], route).toBeTruthy();
   });
 
   it('a District / Pariwar Admin (can_check) opens a row for the detail; ⛔ a name or a mobile on the row', async () => {

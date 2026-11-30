@@ -5,16 +5,26 @@
 // (the apps/mobile member variant resolves the SAME keys Hindi-first via @twt/i18n). Kept in sync BY
 // VALUE with `@twt/ui`'s `HEADLINE_KEYS` / `SECTION_TITLE_KEYS` / `DETAIL_KEYS`.
 
+import type { KycVerificationStrength } from '@twt/contracts';
+
 /**
  * Story 3.16 (DL12 (i), AC 18) — the KYC strength in staff words, ONE label for EVERY `KycVerificationStrength` (⛔ the raw value
  * on screen; a test iterates the contract's options). Approved as drafted (O6, 2026-11-29, `-532`).
  */
-export const KYC_STRENGTH_LABELS: Record<string, string> = {
+export const KYC_STRENGTH_LABELS: Record<KycVerificationStrength, string> = {
   aadhaar_kyc: 'DigiLocker',
   self_declared: 'Typed in',
   documents_uploaded: 'Typed in, with photos',
   unverified: 'Not verified',
 };
+
+/**
+ * The label for a strength the API sent (code review R42): the map is TOTAL for the contract's values, but an API deployed AHEAD of
+ * this console can send one it lacks — that reads "—", like the neighbouring cells, ⛔ an empty value (and ⛔ the old silent
+ * "Not verified", which misreported it).
+ */
+export const kycStrengthLabel = (strength: string | null | undefined): string =>
+  (KYC_STRENGTH_LABELS as Readonly<Record<string, string | undefined>>)[strength ?? 'unverified'] ?? '—';
 
 const EN: Record<string, string> = {
   // Headline states

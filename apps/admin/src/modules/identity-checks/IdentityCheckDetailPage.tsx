@@ -21,7 +21,7 @@
 // focus is still on the button or lost (R5-P3: ⛔ out of a form field staff moved into meanwhile).
 
 import { useNavigate, useParams } from '@tanstack/react-router';
-import type { IdentityCheckDetailResponse, IdentityCheckRecordRequest } from '@twt/contracts';
+import type { IdentityCheckAadhaarDestroyResponse, IdentityCheckDetailResponse, IdentityCheckRecordRequest } from '@twt/contracts';
 import type { FormEvent, ReactElement } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -30,7 +30,7 @@ import { type AttemptKey, attemptKey, useSession } from '../../api/hooks.js';
 import { identityCheckPath } from '../../routes/login-next.js';
 import { useFocusRescue } from './focus-rescue.js';
 import { formatDateOfBirth, formatIstDate } from './format.js';
-import { useIdentityCheckDetail, useRecordIdentityCheck } from './hooks.js';
+import { isDisplayNameMissing, useIdentityCheckDetail, useRecordIdentityCheck } from './hooks.js';
 import { allReasonLabels, fill, identityCheckEn } from './i18n-en.js';
 import { RevealMobile } from './RevealMobile.js';
 import { UploadedDocuments, UploadReviewForm } from './UploadedDocuments.js';
@@ -73,6 +73,11 @@ export function IdentityCheckDetailView({ pariwarId, memberId }: { pariwarId: st
   const status = detail.error instanceof ApiError ? detail.error.status : null;
   const [refusal, setRefusal] = useState<WriteRefusal>(null);
   const [saved, setSaved] = useState<SavedOutcome>(null);
+  // The destroy act's answer (code review R5) — held HERE, on the always-mounted page: the re-read that follows a destroy drops the
+  // Aadhaar photo from `documents`, which unmounts the destroy control (and, when it was the only photo shown, the whole section).
+  const [destroyed, setDestroyed] = useState<IdentityCheckAadhaarDestroyResponse | null>(null);
+  // The destroy act's RECORD could not be written after the photo was deleted (code review R28) — held HERE, like `destroyed`.
+  const [destroyRecordFailed, setDestroyRecordFailed] = useState(false);
   const savedRef = useRef<HTMLDivElement>(null);
   const standingRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -246,11 +251,34 @@ export function IdentityCheckDetailView({ pariwarId, memberId }: { pariwarId: st
       {/* Story 3.16 (DL9 (a), DL8a) — the photos the server lets this viewer see (any state but anonymized; under a claim filed
           for the death, the Aadhaar photo only), each ONE audited read, and the destroy act. */}
       {d.documents !== null ? (
-        <UploadedDocuments pariwarId={pariwarId} memberId={memberId} documents={d.documents} recordWillBeWritten={awaiting} />
+        <UploadedDocuments
+          pariwarId={pariwarId}
+          memberId={memberId}
+          documents={d.documents}
+          recordWillBeWritten={awaiting}
+          onDestroyed={setDestroyed}
+          onDestroyFailed={() => setDestroyRecordFailed(true)}
+          onSignedOut={signIn}
+        />
       ) : null}
+      {/* ALWAYS mounted: the destroy act's own line (DL12 (f)) — "Deleted. The stored copy will be removed within a few minutes." —
+          shown only when the immediate delete did not land (the sweep retries it). Held here, ⛔ in the destroy control. */}
+      <div role="status" data-testid="identity-document-destroy-status">
+        {destroyed !== null && !destroyed.object_deleted ? (
+          <p className="mt-3 text-sm" data-testid="identity-document-object-pending">
+            {t.uploads.objectPending}
+          </p>
+        ) : null}
+        {destroyRecordFailed ? (
+          <p className="mt-3 text-sm font-medium" data-testid="identity-document-destroy-record-failed">
+            {t.uploads.destroyRecordNotWritten}
+          </p>
+        ) : null}
+      </div>
       {awaiting && d.sent_photos && !d.documents_reviewable ? (
+        /* All gone → the approved line; SOME gone (the rest still listed above) → the second line (code review D2, option A). */
         <p className="mt-3 text-sm" data-testid="identity-check-photos-gone">
-          {t.detail.photosGone}
+          {d.documents === null ? t.detail.photosGone : t.detail.photosPartlyGone}
         </p>
       ) : null}
       <History d={d} />
@@ -261,7 +289,7 @@ export function IdentityCheckDetailView({ pariwarId, memberId }: { pariwarId: st
       </div>
       {/* Story 3.16 (DL9 (d)) — "Check the uploaded photos" FIRST; route A's forms stay below it (the ruled fallback). */}
       {awaiting && d.documents_reviewable ? (
-        <UploadReviewForm pariwarId={pariwarId} memberId={memberId} onSaved={setSaved} onRefused={setRefusal} />
+        <UploadReviewForm pariwarId={pariwarId} memberId={memberId} onSaved={setSaved} onRefused={setRefusal} onSignedOut={signIn} />
       ) : null}
       {awaiting ? <RecordForms pariwarId={pariwarId} memberId={memberId} onRefused={setRefusal} onSaved={setSaved} onSignedOut={signIn} /> : null}
     </main>
@@ -443,7 +471,7 @@ function RecordForms({
         onError: (err) => {
           saving.current = false;
           if (err instanceof ApiError && err.status === 401) onSignedOut();
-          else if (err instanceof ApiError && err.status === 409 && err.code === 'admin.display_name_missing') setSaveError('display_name');
+          else if (isDisplayNameMissing(err)) setSaveError('display_name');
           else setSaveError('retry');
         },
       },

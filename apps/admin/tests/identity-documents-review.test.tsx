@@ -10,17 +10,20 @@ import {
   IDENTITY_CHECK_DOCUMENT_KINDS,
   IDENTITY_CHECK_EVIDENCE_KINDS,
   IDENTITY_CHECK_NOT_CONFIRMED_REASONS,
+  IdentityCheckQueueEntry,
   KycVerificationStrength,
   MEMBERSHIP_CHECK_KYC_ROUTES,
 } from '@twt/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ApiError } from '../src/api/client.js';
 import { renderWithClient } from './_helpers.js';
 
+const navigate = vi.hoisted(() => vi.fn());
 vi.mock('@tanstack/react-router', () => ({
   Link: (p: { children: ReactNode }) => <a>{p.children}</a>,
   Outlet: () => null,
-  useNavigate: () => vi.fn(),
+  useNavigate: () => navigate,
   useParams: () => ({}),
   useRouter: () => ({ invalidate: vi.fn() }),
 }));
@@ -41,6 +44,7 @@ vi.mock('../src/api/client.js', async (importOriginal) => {
 });
 
 const { IdentityCheckDetailView } = await import('../src/modules/identity-checks/IdentityCheckDetailPage.js');
+const { UploadReviewForm } = await import('../src/modules/identity-checks/UploadedDocuments.js');
 const { identityCheckEn: t, allReasonLabels } = await import('../src/modules/identity-checks/i18n-en.js');
 const { DocumentImage, UPLOAD_REVIEW_REASON_OPTIONS, captionOf } = await import('../src/modules/identity-checks/UploadedDocuments.js');
 const { verifierConsoleEn } = await import('../src/modules/claim-verification/i18n-en.js');
@@ -132,6 +136,101 @@ describe('Story 3.16 — the A form keeps 3.13’s lists; the E form its three (
   });
 });
 
+describe('Story 3.16 — the E form’s could-not-confirm path and its failures (AC 9; code review R13, R16, D2)', () => {
+  const open = async () => {
+    getIdentityCheckDetail.mockResolvedValue(detail());
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    return screen.findByTestId('upload-review-reason');
+  };
+  const fillAndSend = async () => {
+    fireEvent.change(await open(), { target: { value: 'documents_unreadable' } });
+    fireEvent.change(screen.getByTestId('upload-review-note'), { target: { value: '  Blurred  ' } });
+    fireEvent.click(screen.getByTestId('upload-review-could-not-confirm'));
+  };
+
+  it('⭐ "could not confirm" posts the reason and the TRIMMED note — and needs a reason and a note first', async () => {
+    recordIdentityDocumentsReview.mockResolvedValue({ validation_id: DOC(9), outcome: 'not_confirmed', superseded_validation_id: null, state: 'lock-in', kyc_completed: false });
+    fireEvent.change(await open(), { target: { value: 'photo_does_not_match' } });
+    fireEvent.click(screen.getByTestId('upload-review-could-not-confirm'));
+    expect(await screen.findByTestId('upload-review-note-required')).toBeInTheDocument();
+    expect(recordIdentityDocumentsReview).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByTestId('upload-review-note'), { target: { value: '  The selfie is someone else  ' } });
+    fireEvent.click(screen.getByTestId('upload-review-could-not-confirm'));
+    await waitFor(() => expect(recordIdentityDocumentsReview).toHaveBeenCalledTimes(1));
+    expect(recordIdentityDocumentsReview.mock.calls[0]![2]).toEqual({
+      outcome: 'not_confirmed',
+      not_confirmed_reason: 'photo_does_not_match',
+      note: 'The selfie is someone else',
+    });
+  });
+
+  it('⭐ R43 — "could not confirm" with NO reason sends nothing — the `required` reason blocks the submit (the focus move to the box is the browser\'s own: jsdom does not do it, so it is ⛔ asserted here)', async () => {
+    fireEvent.change(await open(), { target: { value: '' } });
+    fireEvent.change(screen.getByTestId('upload-review-note'), { target: { value: 'A note without a reason' } });
+    fireEvent.click(screen.getByTestId('upload-review-could-not-confirm'));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(recordIdentityDocumentsReview).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('upload-review-note-required')).toBeNull();
+  });
+
+  it('⭐ D2 — its note carries the destroy note’s warning WORD FOR WORD (a number typed here would sit in the note, unwarned)', async () => {
+    await open();
+    expect(screen.getByTestId('upload-review-note-lead')).toHaveTextContent('Say why in words. Do not type the number.');
+    expect(screen.getByLabelText(/Say why in words\. Do not type the number\./)).toBe(screen.getByTestId('upload-review-note'));
+  });
+
+  it('⭐ R16 — a save with NO display name says so (the approved line); a retry can never mend it', async () => {
+    recordIdentityDocumentsReview.mockRejectedValue(new ApiError(409, 'admin.display_name_missing', 'x'));
+    await fillAndSend();
+    expect(await screen.findByTestId('upload-review-display-name-missing')).toHaveTextContent(t.form.displayNameMissing);
+    expect(screen.queryByTestId('upload-review-save-error')).toBeNull();
+  });
+
+  it('⭐ R16 — a 401 signs the person out (to the login page, back to this check); ⛔ a try-again line', async () => {
+    recordIdentityDocumentsReview.mockRejectedValue(new ApiError(401, 'auth.session_required', 'x'));
+    await fillAndSend();
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/login' })));
+    expect(screen.queryByTestId('upload-review-save-error')).toBeNull();
+  });
+
+  // The detail read is an AUDITED one — every re-read is a line in the log — so these pin the NUMBER of reads, after the page settles.
+  const settle = () => new Promise((r) => setTimeout(r, 80));
+
+  it.each([
+    ['a concurrent change (409)', new ApiError(409, 'identity_validation.concurrent', 'x')],
+    ['a 400 "the photos are not all held"', new ApiError(400, 'validation.failed', 'x')],
+  ])('⭐ R16 — %s is a try-again line AND re-reads the detail EXACTLY once more', async (_name, error) => {
+    recordIdentityDocumentsReview.mockRejectedValue(error);
+    await fillAndSend();
+    expect(await screen.findByTestId('upload-review-save-error')).toHaveTextContent(t.form.saveError);
+    await waitFor(() => expect(getIdentityCheckDetail).toHaveBeenCalledTimes(2));
+    await settle();
+    expect(getIdentityCheckDetail).toHaveBeenCalledTimes(2); // the page's own read, and the one refresh — ⛔ a third
+  });
+
+  it('⭐ patch review F8 — a save with NO display name re-reads NOTHING (no re-read can mend it; every one is audited)', async () => {
+    recordIdentityDocumentsReview.mockRejectedValue(new ApiError(409, 'admin.display_name_missing', 'x'));
+    await fillAndSend();
+    expect(await screen.findByTestId('upload-review-display-name-missing')).toBeInTheDocument();
+    await settle();
+    expect(getIdentityCheckDetail).toHaveBeenCalledTimes(1);
+  });
+
+  it('⭐ a STANDING refusal (the member no longer awaits a check) is told by the page — ⛔ a second, try-again line beside it', async () => {
+    // The FORM alone: inside the page it unmounts the moment the refusal lands, so "no try-again line" could never fail there.
+    recordIdentityDocumentsReview.mockRejectedValue(new ApiError(409, 'identity_validation.death_reported', 'x'));
+    const onRefused = vi.fn();
+    renderWithClient(<UploadReviewForm pariwarId={PARIWAR} memberId={M} onSaved={vi.fn()} onRefused={onRefused} onSignedOut={vi.fn()} />);
+    fireEvent.change(await screen.findByTestId('upload-review-reason'), { target: { value: 'documents_unreadable' } });
+    fireEvent.change(screen.getByTestId('upload-review-note'), { target: { value: 'Blurred' } });
+    fireEvent.click(screen.getByTestId('upload-review-could-not-confirm'));
+    await waitFor(() => expect(onRefused).toHaveBeenCalledWith('death_reported'));
+    await settle();
+    expect(screen.queryByTestId('upload-review-save-error')).toBeNull();
+    expect(screen.queryByTestId('upload-review-display-name-missing')).toBeNull();
+  });
+});
+
 describe('Story 3.16 — every value has a label (AC 9, AC 18)', () => {
   it('⭐ the history: every evidence kind, document kind and reason has a label — ⛔ "—" (route E uses its own template)', () => {
     for (const e of IDENTITY_CHECK_EVIDENCE_KINDS) {
@@ -184,8 +283,10 @@ describe('Story 3.16 — every value has a label (AC 9, AC 18)', () => {
     expect(await screen.findByTestId('identity-document-image-selfie')).toHaveAttribute('alt', 'Photo of the member');
   });
 
-  it('the queue’s route words (DL12 (h))', () => {
+  it('the queue’s route words (DL12 (h)) — one label for EVERY route the contract can send (a third route is a blank cell)', () => {
     expect(t.queue.route).toEqual({ documents: 'Photos', typed: 'Typed in' });
+    for (const route of IdentityCheckQueueEntry.shape.route.options) expect(t.queue.route[route], route).toBeTruthy();
+    expect(Object.keys(t.queue.route).sort()).toEqual([...IdentityCheckQueueEntry.shape.route.options].sort());
   });
 });
 
@@ -213,16 +314,94 @@ describe('Story 3.16 — each photo is ONE audited read (DL9 (c), I6)', () => {
     expect(screen.getByTestId('identity-document-show-again-selfie')).toBeInTheDocument();
   });
 
-  it('⭐ after the link expires the image goes; ONLY a press of "Show again" asks for a new link (a new audit line)', async () => {
-    getIdentityDocumentLink.mockResolvedValueOnce(link(2, 50));
+  it('⭐ after the link expires (300 s from ARRIVAL) the image goes; ONLY a press of "Show again" asks for a new link (a new audit line)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], shouldAdvanceTime: true });
+    getIdentityDocumentLink.mockResolvedValueOnce(link(2));
     renderWithClient(<DocumentImage pariwarId={PARIWAR} memberId={M} doc={docs[1] as never} />);
     expect(await screen.findByTestId('identity-document-image-aadhaar_masked')).toBeInTheDocument();
+    // `shouldAdvanceTime` lets REAL time run on the fake clock too: the "not yet" check is taken 10 s short of the limit, so a slow
+    // machine's real milliseconds cannot flip it (code review R43 — the old 299 s left ~1 s and the load flakes showed that is reachable).
+    act(() => {
+      vi.advanceTimersByTime(290_000);
+    });
+    expect(screen.getByTestId('identity-document-image-aadhaar_masked')).toBeInTheDocument(); // not yet
+    act(() => {
+      vi.advanceTimersByTime(20_000);
+    });
     await waitFor(() => expect(screen.queryByTestId('identity-document-image-aadhaar_masked')).toBeNull());
-    await new Promise((r) => setTimeout(r, 30));
     expect(getIdentityDocumentLink).toHaveBeenCalledTimes(1); // ⛔ an automatic refresh
     fireEvent.click(screen.getByTestId('identity-document-show-again-aadhaar_masked'));
     await waitFor(() => expect(getIdentityDocumentLink).toHaveBeenCalledTimes(2));
     expect(await screen.findByTestId('identity-document-image-aadhaar_masked')).toHaveAttribute('src', 'https://signed.test/2');
+  });
+
+  it('⭐ R41 — after "Show again" succeeds the focus goes to the PHOTO, ⛔ to the top of the page (the button that held it unmounted)', async () => {
+    getIdentityDocumentLink.mockResolvedValueOnce(link(1)).mockResolvedValueOnce(link(2));
+    renderWithClient(<DocumentImage pariwarId={PARIWAR} memberId={M} doc={docs[0] as never} />);
+    fireEvent.error(await screen.findByTestId('identity-document-image-pan_card')); // a link that failed AT STORAGE: the button appears
+    const again = await screen.findByTestId('identity-document-show-again-pan_card');
+    again.focus();
+    fireEvent.click(again);
+    await waitFor(() => expect(getIdentityDocumentLink).toHaveBeenCalledTimes(2));
+    const image = await screen.findByTestId('identity-document-image-pan_card');
+    expect(image).toHaveAttribute('src', 'https://signed.test/2');
+    await waitFor(() => expect(image).toHaveFocus());
+  });
+
+  it('⭐ R16 — a browser clock that runs FAST does not expire an image on arrival (the life runs from arrival — ⛔ the server’s `expires_at` read against this clock)', async () => {
+    getIdentityDocumentLink.mockResolvedValueOnce(link(1, -600_000)); // `expires_at` ten minutes in THIS browser's past
+    renderWithClient(<DocumentImage pariwarId={PARIWAR} memberId={M} doc={docs[0] as never} />);
+    expect(await screen.findByTestId('identity-document-image-pan_card')).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.getByTestId('identity-document-image-pan_card')).toBeInTheDocument();
+    expect(screen.queryByTestId('identity-document-show-again-pan_card')).toBeNull();
+    expect(getIdentityDocumentLink).toHaveBeenCalledTimes(1);
+  });
+
+  it('⭐ R16 — an image that FAILS to load at storage shows the error line and "Show again" (⛔ a broken-image icon and nothing else); a double press is ONE audited read', async () => {
+    renderWithClient(<DocumentImage pariwarId={PARIWAR} memberId={M} doc={docs[0] as never} />);
+    fireEvent.error(await screen.findByTestId('identity-document-image-pan_card'));
+    expect(await screen.findByTestId('identity-document-error-pan_card')).toHaveTextContent(t.detail.loadError);
+    expect(screen.queryByTestId('identity-document-image-pan_card')).toBeNull();
+    let release!: (v: unknown) => void;
+    getIdentityDocumentLink.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
+    const again = screen.getByTestId('identity-document-show-again-pan_card');
+    fireEvent.click(again);
+    fireEvent.click(again);
+    await waitFor(() => expect(getIdentityDocumentLink).toHaveBeenCalledTimes(2));
+    expect(again).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByTestId('identity-document-status-pan_card')).toHaveTextContent(t.queue.loading);
+    release(link(1));
+    expect(await screen.findByTestId('identity-document-image-pan_card')).toBeInTheDocument();
+    expect(getIdentityDocumentLink).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([401, 403, 404, 409])('⭐ R16 — a link answered %i (a session ended, a grant revoked, the copy gone, a death claim filed) re-reads the detail ONCE: the page stops offering a photo it cannot open', async (status) => {
+    getIdentityCheckDetail.mockResolvedValue(detail());
+    getIdentityDocumentLink.mockImplementation((_p: string, _m: string, id: string) =>
+      id === DOC(1) ? Promise.reject(new ApiError(status, 'x.refused', 'x')) : Promise.resolve(link(Number(id.slice(-1)))),
+    );
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    expect(await screen.findByTestId('identity-document-error-pan_card')).toBeInTheDocument();
+    await waitFor(() => expect(getIdentityCheckDetail).toHaveBeenCalledTimes(2));
+    await new Promise((r) => setTimeout(r, 80));
+    expect(getIdentityCheckDetail).toHaveBeenCalledTimes(2);
+  });
+
+  it('⭐ patch review F8 — ALL THREE photos answered 409 together re-read the detail ONCE, ⛔ once each (each re-read is an audited line)', async () => {
+    let releaseDetail!: (v: ReturnType<typeof detail>) => void;
+    getIdentityCheckDetail.mockResolvedValueOnce(detail());
+    // the refresh's read is SLOW, so the second and third failures land while it is still in flight
+    getIdentityCheckDetail.mockImplementationOnce(() => new Promise((resolve) => (releaseDetail = resolve)));
+    getIdentityDocumentLink.mockImplementation(async () => {
+      await new Promise((r) => setTimeout(r, 10));
+      throw new ApiError(409, 'identity_validation.not_eligible', 'x');
+    });
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    await waitFor(() => expect(getIdentityDocumentLink).toHaveBeenCalledTimes(3));
+    await new Promise((r) => setTimeout(r, 120));
+    expect(getIdentityCheckDetail).toHaveBeenCalledTimes(2); // the page's read + ONE refresh, joined by the others
+    releaseDetail(detail());
   });
 });
 
@@ -255,10 +434,212 @@ describe('Story 3.16 — the destroy act (AC 10, DL12 (d), (f))', () => {
     expect(screen.getByTestId('identity-document-destroy-confirm-line')).not.toHaveTextContent('told');
   });
 
+  it('⭐ R5 — the destroy outcome SURVIVES the re-read that drops the Aadhaar photo: the control unmounts with the tile, the "removed within a few minutes" line stays', async () => {
+    getIdentityCheckDetail.mockResolvedValueOnce(detail());
+    getIdentityCheckDetail.mockResolvedValue(detail({ documents: [docs[0], docs[2]], documents_reviewable: false })); // after the act: the Aadhaar copy is gone
+    destroyIdentityDocumentAadhaar.mockResolvedValue({ document_id: DOC(2), record_written: true, object_deleted: false });
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    fireEvent.click(await screen.findByTestId('identity-document-destroy-open'));
+    fireEvent.change(screen.getByTestId('identity-document-destroy-note'), { target: { value: 'Showed all twelve digits' } });
+    fireEvent.click(screen.getByTestId('identity-document-destroy-submit'));
+    // The Aadhaar TILE leaving is the re-read having landed (⛔ `destroy-open`: opening the form already removed that button, so
+    // waiting on it waited for nothing — code review R43).
+    await waitFor(() => expect(screen.queryByTestId('identity-document-aadhaar_masked')).toBeNull());
+    expect(destroyIdentityDocumentAadhaar).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('identity-document-object-pending')).toHaveTextContent('Deleted. The stored copy will be removed within a few minutes.');
+    expect(screen.getByTestId('identity-document-destroy-status')).toContainElement(screen.getByTestId('identity-document-object-pending'));
+  });
+
+  it('⭐ R5 control — an act whose object was deleted at once says nothing more (the line is for a failed delete only)', async () => {
+    getIdentityCheckDetail.mockResolvedValueOnce(detail());
+    getIdentityCheckDetail.mockResolvedValue(detail({ documents: [docs[0], docs[2]], documents_reviewable: false }));
+    destroyIdentityDocumentAadhaar.mockResolvedValue({ document_id: DOC(2), record_written: true, object_deleted: true });
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    fireEvent.click(await screen.findByTestId('identity-document-destroy-open'));
+    fireEvent.change(screen.getByTestId('identity-document-destroy-note'), { target: { value: 'Whole number' } });
+    fireEvent.click(screen.getByTestId('identity-document-destroy-submit'));
+    await waitFor(() => expect(screen.queryByTestId('identity-document-aadhaar_masked')).toBeNull()); // the act answered AND the re-read landed
+    expect(destroyIdentityDocumentAadhaar).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('identity-document-object-pending')).toBeNull();
+  });
+
+  it('⭐ D2 / R21 — SOME photos gone (the rest listed): the second line, ⛔ "The uploaded photos were deleted" beside photos still shown', async () => {
+    getIdentityCheckDetail.mockResolvedValue(detail({ documents: [docs[0], docs[2]], documents_reviewable: false }));
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    const line = await screen.findByTestId('identity-check-photos-gone');
+    expect(line).toHaveTextContent('Some of the uploaded photos were deleted. Only the photos shown here are still held. Use the form below.');
+    expect(line).not.toHaveTextContent('The uploaded photos were deleted.');
+    expect(screen.getByTestId('identity-documents')).toBeInTheDocument();
+  });
+
+  it('⭐ R21 — opening the destroy form puts focus in the note; Escape closes it and gives focus back to the button', async () => {
+    getIdentityCheckDetail.mockResolvedValue(detail());
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    fireEvent.click(await screen.findByTestId('identity-document-destroy-open'));
+    expect(document.activeElement).toBe(screen.getByTestId('identity-document-destroy-note'));
+    fireEvent.keyDown(screen.getByTestId('identity-document-destroy-form'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId('identity-document-destroy-form')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('identity-document-destroy-open')));
+    expect(destroyIdentityDocumentAadhaar).not.toHaveBeenCalled();
+  });
+
+  it('⭐ R13 — the approved staff words are pinned as LITERALS (⛔ against the module’s own constants — a reworded line must fail here)', () => {
+    expect(t.uploads.formTitle).toBe('Check the uploaded photos');
+    expect(t.uploads.destroyButton).toBe('Destroy this Aadhaar photo — it shows the whole number');
+    expect(t.uploads.destroyNoteLead).toBe('Say why in words. Do not type the number.');
+    expect(t.uploads.destroyConfirmRecord).toBe('The photo is deleted at once and cannot be recovered. The member is told their identity could not be confirmed.');
+    expect(t.uploads.destroyConfirm).toBe('The photo is deleted at once and cannot be recovered.');
+    expect(t.uploads.objectPending).toBe('Deleted. The stored copy will be removed within a few minutes.');
+    expect(t.uploads.showAgain).toBe('Show again');
+    expect(t.detail.photosGone).toBe('The uploaded photos were deleted. Use the form below.');
+    expect(t.detail.photosPartlyGone).toBe('Some of the uploaded photos were deleted. Only the photos shown here are still held. Use the form below.');
+  });
+
   it('the destroy act shows only when an AADHAAR photo is listed', async () => {
     getIdentityCheckDetail.mockResolvedValue(detail({ documents: [docs[0], docs[2]], documents_reviewable: false }));
     renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
     expect(await screen.findByTestId('identity-documents')).toBeInTheDocument();
     expect(screen.queryByTestId('identity-document-destroy-open')).toBeNull();
+  });
+});
+
+describe('Story 3.16 — every destroy outcome is told, each in its own words (code review R28; D3, BigDev: A)', () => {
+  const press = async (note = 'Showed all twelve digits') => {
+    getIdentityCheckDetail.mockResolvedValueOnce(detail());
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    fireEvent.click(await screen.findByTestId('identity-document-destroy-open'));
+    fireEvent.change(screen.getByTestId('identity-document-destroy-note'), { target: { value: note } });
+    fireEvent.click(screen.getByTestId('identity-document-destroy-submit'));
+  };
+  const settle = () => new Promise((r) => setTimeout(r, 80));
+
+  it('⭐ no display name → its approved line, ⛔ silence — and ⛔ a re-read (every detail read is an audited one; none can mend it)', async () => {
+    getIdentityCheckDetail.mockResolvedValue(detail());
+    destroyIdentityDocumentAadhaar.mockRejectedValue(new ApiError(409, 'admin.display_name_missing', 'x'));
+    await press();
+    expect(await screen.findByTestId('identity-document-destroy-display-name-missing')).toHaveTextContent(t.form.displayNameMissing);
+    expect(screen.queryByTestId('identity-document-destroy-error')).toBeNull();
+    await settle();
+    expect(getIdentityCheckDetail).toHaveBeenCalledTimes(1);
+  });
+
+  it('⭐ a 401 signs the person out (to the login page); ⛔ a try-again line, ⛔ a re-read', async () => {
+    getIdentityCheckDetail.mockResolvedValue(detail());
+    destroyIdentityDocumentAadhaar.mockRejectedValue(new ApiError(401, 'auth.session_required', 'x'));
+    await press();
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/login' })));
+    expect(screen.queryByTestId('identity-document-destroy-error')).toBeNull();
+    await settle();
+    expect(getIdentityCheckDetail).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['a concurrent change', new ApiError(409, 'identity_validation.concurrent', 'x'), 2],
+    ['a request still in progress', new ApiError(409, 'idempotency_in_progress', 'x'), 2],
+    ['a failure on the way (no answer at all)', new Error('offline'), 1],
+  ])('⭐ %s → the try-again line, ⛔ silence', async (_name, error, detailReads) => {
+    getIdentityCheckDetail.mockResolvedValue(detail());
+    destroyIdentityDocumentAadhaar.mockRejectedValue(error);
+    await press();
+    expect(await screen.findByTestId('identity-document-destroy-error')).toHaveTextContent(t.form.saveError);
+    await settle();
+    expect(getIdentityCheckDetail).toHaveBeenCalledTimes(detailReads); // a server answer re-reads once; a network failure re-reads nothing
+  });
+
+  it('⭐ the photo IS deleted but its record could not be written (a 503): the page tells it in the approved words, and the line SURVIVES the re-read that drops the Aadhaar tile', async () => {
+    getIdentityCheckDetail.mockResolvedValueOnce(detail());
+    getIdentityCheckDetail.mockResolvedValue(detail({ documents: [docs[0], docs[2]], documents_reviewable: false })); // after the act: the copy is gone
+    destroyIdentityDocumentAadhaar.mockRejectedValue(new ApiError(503, 'identity_validation.audit_unavailable', 'x'));
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    fireEvent.click(await screen.findByTestId('identity-document-destroy-open'));
+    fireEvent.change(screen.getByTestId('identity-document-destroy-note'), { target: { value: 'Showed all twelve digits' } });
+    fireEvent.click(screen.getByTestId('identity-document-destroy-submit'));
+    await waitFor(() => expect(screen.queryByTestId('identity-document-aadhaar_masked')).toBeNull()); // the tile — and the form in it — went
+    expect(screen.getByTestId('identity-document-destroy-record-failed')).toHaveTextContent(
+      'The photo was deleted, but the record of it could not be written. Reload the page to see where it stands.',
+    );
+    expect(screen.getByTestId('identity-document-destroy-status')).toContainElement(screen.getByTestId('identity-document-destroy-record-failed'));
+    expect(screen.queryByTestId('identity-document-destroy-error')).toBeNull(); // ⛔ "The check could not be saved. Try again."
+  });
+
+  it.each([
+    ['a failure that changes nothing — a rate limit (429)', new ApiError(429, 'rate_limited', 'x')],
+    ['a failure that changes nothing — a validation error (400)', new ApiError(400, 'validation.failed', 'x')],
+    ['a failure that changes nothing — a server error (500)', new ApiError(500, 'internal.error', 'x')],
+  ])('⭐ C8 — %s: the try-again line and ⛔ a re-read (each detail read is audited; none of these changes what the page may show)', async (_name, error) => {
+    getIdentityCheckDetail.mockResolvedValue(detail());
+    destroyIdentityDocumentAadhaar.mockRejectedValue(error);
+    await press();
+    expect(await screen.findByTestId('identity-document-destroy-error')).toHaveTextContent(t.form.saveError);
+    await settle();
+    expect(getIdentityCheckDetail).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['the act went through (object not yet deleted)', { kind: 'ok' as const }, 'identity-document-object-pending'],
+    ['the record could not be written (a 503)', { kind: 'fail' as const, error: new ApiError(503, 'identity_validation.audit_unavailable', 'x') }, 'identity-document-destroy-record-failed'],
+  ])('⭐ C5 — %s: the outcome reaches the page even when a re-read DROPPED the Aadhaar tile (and the form) before the answer landed — ⛔ a per-call callback on a form that is gone', async (_name, outcome, testId) => {
+    let failLink!: () => void;
+    getIdentityDocumentLink.mockImplementation((_p: string, _m: string, id: string) =>
+      id === DOC(1)
+        ? new Promise((_resolve, reject) => {
+            failLink = () => reject(new ApiError(409, 'identity_validation.not_eligible', 'x')); // a link refusal: the page re-reads the detail
+          })
+        : Promise.resolve(link(Number(id.slice(-1)))),
+    );
+    getIdentityCheckDetail.mockResolvedValueOnce(detail());
+    getIdentityCheckDetail.mockResolvedValue(detail({ documents: [docs[0], docs[2]], documents_reviewable: false })); // the re-read: the Aadhaar copy is gone
+    let answer!: (settle: () => unknown) => void;
+    destroyIdentityDocumentAadhaar.mockImplementation(() => new Promise((resolve, reject) => (answer = (f) => (outcome.kind === 'ok' ? resolve(f()) : reject(outcome.error)))));
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    fireEvent.click(await screen.findByTestId('identity-document-destroy-open'));
+    fireEvent.change(screen.getByTestId('identity-document-destroy-note'), { target: { value: 'Showed all twelve digits' } });
+    fireEvent.click(screen.getByTestId('identity-document-destroy-submit')); // the act is OUT
+    await waitFor(() => expect(destroyIdentityDocumentAadhaar).toHaveBeenCalledTimes(1));
+    act(() => failLink());
+    await waitFor(() => expect(screen.queryByTestId('identity-document-aadhaar_masked')).toBeNull()); // the tile — and the form in it — went
+    await act(async () => answer(() => ({ document_id: DOC(2), record_written: true, object_deleted: false })));
+    expect(await screen.findByTestId(testId)).toBeInTheDocument();
+  });
+
+  it('⭐ C5 — a 401 on a destroy whose form already unmounted still signs the person out', async () => {
+    let failLink!: () => void;
+    getIdentityDocumentLink.mockImplementation((_p: string, _m: string, id: string) =>
+      id === DOC(1)
+        ? new Promise((_resolve, reject) => {
+            failLink = () => reject(new ApiError(409, 'identity_validation.not_eligible', 'x'));
+          })
+        : Promise.resolve(link(Number(id.slice(-1)))),
+    );
+    getIdentityCheckDetail.mockResolvedValueOnce(detail());
+    getIdentityCheckDetail.mockResolvedValue(detail({ documents: [docs[0], docs[2]], documents_reviewable: false }));
+    let reject!: (e: unknown) => void;
+    destroyIdentityDocumentAadhaar.mockImplementation(() => new Promise((_resolve, rej) => (reject = rej)));
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    fireEvent.click(await screen.findByTestId('identity-document-destroy-open'));
+    fireEvent.change(screen.getByTestId('identity-document-destroy-note'), { target: { value: 'Showed all twelve digits' } });
+    fireEvent.click(screen.getByTestId('identity-document-destroy-submit'));
+    await waitFor(() => expect(destroyIdentityDocumentAadhaar).toHaveBeenCalledTimes(1));
+    act(() => failLink());
+    await waitFor(() => expect(screen.queryByTestId('identity-document-aadhaar_masked')).toBeNull());
+    await act(async () => reject(new ApiError(401, 'auth.session_required', 'x')));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/login' })));
+  });
+
+  it('⭐ Escape closes the form AND clears its stale state: a reopened form shows no "write a note" alert', async () => {
+    getIdentityCheckDetail.mockResolvedValue(detail());
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    fireEvent.click(await screen.findByTestId('identity-document-destroy-open'));
+    fireEvent.click(screen.getByTestId('identity-document-destroy-submit')); // no note
+    expect(await screen.findByTestId('identity-document-destroy-note-required')).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByTestId('identity-document-destroy-form'), { key: 'Escape' });
+    expect(await screen.findByTestId('identity-document-destroy-open')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('identity-document-destroy-open'));
+    expect(screen.queryByTestId('identity-document-destroy-note-required')).toBeNull();
+    expect(screen.getByTestId('identity-document-destroy-note')).not.toHaveAttribute('aria-invalid');
+    fireEvent.change(screen.getByTestId('identity-document-destroy-note'), { target: { value: 'half a note' } });
+    fireEvent.keyDown(screen.getByTestId('identity-document-destroy-form'), { key: 'Escape' });
+    fireEvent.click(await screen.findByTestId('identity-document-destroy-open'));
+    expect(screen.getByTestId('identity-document-destroy-note')).toHaveValue(''); // C11: ⛔ the old text under "a fresh form"
   });
 });

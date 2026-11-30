@@ -15,8 +15,10 @@ const mock = vi.hoisted(() => ({
   announce: vi.fn(),
   openSettings: vi.fn(),
   preventCapture: vi.fn(),
-  permission: { granted: true, canAskAgain: true } as { granted: boolean; canAskAgain: boolean } | null,
+  permission: { granted: true, canAskAgain: true } as { granted: boolean; canAskAgain: boolean; status?: string } | null,
   requestPermission: vi.fn(),
+  getPermission: vi.fn(),
+  appState: [] as ((s: string) => void)[],
   takePicture: vi.fn(),
   cameraProps: [] as Record<string, unknown>[],
   deleted: [] as string[],
@@ -49,7 +51,7 @@ vi.mock('expo-camera', async () => {
     useImperativeHandle(ref, () => ({ takePictureAsync: mock.takePicture }))
     return h('div', { 'data-testid': 'camera', 'data-facing': props.facing, 'data-mirror': String(props.mirror) })
   })
-  return { CameraView, useCameraPermissions: () => [mock.permission, mock.requestPermission] }
+  return { CameraView, useCameraPermissions: () => [mock.permission, mock.requestPermission, mock.getPermission] }
 })
 vi.mock('react-native', async () => {
   const { createElement: h } = await import('react')
@@ -57,6 +59,12 @@ vi.mock('react-native', async () => {
     AccessibilityInfo: { announceForAccessibility: mock.announce },
     Platform: { OS: 'android' },
     Linking: { openSettings: mock.openSettings },
+    AppState: {
+      addEventListener: (_e: string, fn: (s: string) => void) => {
+        mock.appState.push(fn)
+        return { remove: () => mock.appState.splice(mock.appState.indexOf(fn), 1) }
+      },
+    },
     StyleSheet: { create: <T,>(s: T) => s },
     ScrollView: (p: { children?: ReactNode }) => h('div', null, p.children),
     Image: (p: { source: { uri: string } }) => h('img', { src: p.source.uri, alt: '' }),
@@ -317,6 +325,38 @@ describe('Story 3.16 — the capture step (AC 3, AC 4, AC 5)', () => {
     const cam = screen.getByTestId('camera')
     expect(cam).toHaveAttribute('data-facing', 'front')
     expect(cam).toHaveAttribute('data-mirror', 'false')
+  })
+
+  it('⭐ device pass 2026-11-30 — the camera is asked for ONCE per visit: a first "Don’t allow" shows the line and "Open settings" — ⛔ an immediate second ask (Android’s "don’t ask again")', () => {
+    mock.permission = { granted: false, canAskAgain: true, status: 'undetermined' }
+    const { rerender } = renderCapture({ gated: false, kind: 'pan_card' })
+    expect(mock.requestPermission).toHaveBeenCalledTimes(1)
+    // the person answers "Don’t allow" — Android still lets the app ask again
+    mock.permission = { granted: false, canAskAgain: true, status: 'denied' }
+    rerender(
+      createElement(
+        LocaleProvider,
+        { initialLocale: 'en' },
+        createElement(CaptureStep, { kind: 'pan_card', guidanceKey: 'kyc_documents.camera_aadhaar', facing: 'back', gated: false, upload: mock.upload, onUploaded: vi.fn() }),
+      ),
+    )
+    expect(mock.requestPermission).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('alert')).toHaveTextContent(en['kyc_documents.camera_denied']!)
+    expect(screen.getByRole('button', { name: en['kyc_documents.camera_open_settings'] })).toBeInTheDocument()
+  })
+
+  it('⭐ device pass 2026-11-30 — back from Settings the permission is READ again (⛔ stuck on the denied line after allowing it there)', () => {
+    mock.permission = { granted: false, canAskAgain: false, status: 'denied' }
+    renderCapture({ gated: false, kind: 'pan_card' })
+    expect(mock.getPermission).not.toHaveBeenCalled()
+    act(() => {
+      for (const fn of [...mock.appState]) fn('active')
+    })
+    expect(mock.getPermission).toHaveBeenCalledTimes(1)
+    act(() => {
+      for (const fn of [...mock.appState]) fn('background')
+    })
+    expect(mock.getPermission).toHaveBeenCalledTimes(1)
   })
 
   it('⭐ a denied camera shows the line and an "Open settings" button — ⛔ a dead end', () => {

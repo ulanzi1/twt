@@ -4,7 +4,7 @@
 // step unmounts; the raw Aadhaar still (which may show the whole number) is deleted the moment the gate has run.
 
 import { useEffect, useRef, useState } from 'react'
-import { Image, Linking } from 'react-native'
+import { AppState, Image, Linking } from 'react-native'
 import { useT } from '@twt/i18n/react'
 import type { IdentityDocumentKind } from '@twt/contracts'
 import { CameraView, useCameraPermissions } from 'expo-camera'
@@ -47,7 +47,8 @@ type Phase = 'camera' | 'checking' | 'preview' | 'uploading'
 export function CaptureStep({ kind, guidanceKey, facing, gated, upload, onUploaded, gate = gateAadhaarStill }: CaptureStepProps) {
   const t = useT()
   usePreventScreenCapture(`identity-documents-${kind}`)
-  const [permission, requestPermission] = useCameraPermissions()
+  const [permission, requestPermission, getPermission] = useCameraPermissions()
+  const askedForCamera = useRef(false)
   const camera = useRef<CameraView | null>(null)
   const [phase, setPhase] = useState<Phase>('camera')
   const [previewUri, setPreviewUri] = useState<string | null>(null)
@@ -63,9 +64,22 @@ export function CaptureStep({ kind, guidanceKey, facing, gated, upload, onUpload
     // deps: once per step ([[project_uset_fresh_closure_memo_trap]])
   }, [])
 
+  // The camera is asked for ONCE per visit to the step (device pass 2026-11-30): Android lets an app ask again after a first
+  // "Don't allow", and asking again at once turned the person's second "Don't allow" into "don't ask again". A denial shows the
+  // denied line and "Open settings" instead.
   useEffect(() => {
-    if (permission !== null && !permission.granted && permission.canAskAgain) void requestPermission()
+    if (permission !== null && !permission.granted && permission.canAskAgain && !askedForCamera.current) {
+      askedForCamera.current = true
+      void requestPermission()
+    }
   }, [permission, requestPermission])
+  // Back from Settings (the app comes to the foreground): read the permission again, so allowing it there moves the step on.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void getPermission()
+    })
+    return () => sub.remove()
+  }, [getPermission])
 
   // I2 — leaving the step deletes every file it made.
   useEffect(
@@ -162,7 +176,7 @@ export function CaptureStep({ kind, guidanceKey, facing, gated, upload, onUpload
     </H2>
   )
 
-  if (permission !== null && !permission.granted && !permission.canAskAgain) {
+  if (permission !== null && !permission.granted && (!permission.canAskAgain || permission.status === 'denied')) {
     return (
       <YStack flex={1} justify="center" gap="$4" px="$6" bg="$background">
         {header}

@@ -363,6 +363,10 @@ in two source files and one test helper — no behaviour.
   | `db16712d` | `18e01f43` | story v1.2 | differs (ledger context) |
 
   "differs" = the commit's own added / removed lines are the same set (checked per file); only the surrounding ledger lines changed.
+  ⚠ **2026-12-01 — after landing (PR #363):** the backup branch `backup/6-27f-pre-rebase-2026-11-30` was deleted. The old ids in
+  this table now resolve through the annotated tag `archive/6-27f-pre-rebase-2026-11-30` (`db16712d`, the pre-rebase tip). The tag
+  is LOCAL to the clone that made it — it was not pushed — so the old → new map and the patch-id evidence above are the durable
+  record; the tag is a convenience while that clone lives.
 - [x] [Review][Patch] **R6 — UB1 says "strictly less disclosure"; that is not quite true.** [this file, UB1] —
   UB1 says a mismatch "now looks exactly like" a missing visit — "strictly less disclosure". True for the ACTION (no write or read
   crosses claims). For a caller who holds NO conduct grant and knows both ids: a matching pair answers 403 and a mismatched pair

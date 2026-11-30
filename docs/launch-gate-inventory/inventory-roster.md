@@ -1765,3 +1765,40 @@ observes these.
     person's record; the E form's 400 does the same (its retry line sits inside the form that the re-read unmounts; only the
     partly-gone note explains). The four earlier observations still hold, the stale tile during an audit outage reproduced on the
     build. All servers, the container and the launcher spec removed; the tree clean. (f) is ⛔ marked MET.
+  - **2026-11-30 — leg (e): the ANDROID DEVICE RE-RUN on the code-review rework — RUN, on an EMULATOR (Pixel_9 AVD, Android 15),
+    ⛔ a physical phone (the committed tree `01d81544`).** This worktree's debug APK (its Kotlin older than the build), the JS from
+    Metro (the served bundle proved to hold `submitUnknown`, `unknownOutcome`, `CallTimeoutError` and R35's `SEPARATOR_CLASS`), the
+    REAL API (`tsx src/index.ts`, the local-disk store) over a fresh container (223 migrations, one T&C row), Hindi, font scale 1.0,
+    four members signed up through the app; the camera's stills are black, so the Aadhaar row was SEEDED by SQL as in the earlier
+    runs; an API that must not answer was FROZEN (`kill -STOP` / `-CONT` its pid). **Seen — R32 and the permanent-refusal path:** a
+    real-shaped 415 `kyc_documents.unsupported_type` (a thin proxy in front of the API answered once; the API never saw it) → back to
+    the camera with "Something went wrong while checking this photo. Please retake it." and ⛔ "check your connection"; the retaken
+    photo's preview carried ⛔ refusal line. **C4 and R37 (Retake):** an upload frozen → "Use" busy and disabled, Retake disabled and
+    pressing it did nothing; past the 15 s bound → the failure line, the typed-in link (R52), "Use" enabled for a retry, Retake STILL
+    disabled; the held upload then LANDED (one row), and pressing "Use" again retried the same photo — the API answered 201 for the
+    held request and for the retry, ⛔ a second row, the flow moved on. **C1, C2, R36:** a Submit frozen → "sending…", busy and
+    disabled, the typed-in link ABSENT (C2), hardware Back stayed on the review; past the bound → the failure line, Submit enabled,
+    the typed-in link present, and Back STILL stayed on the review (C1 — the first run freed it); the held Submit LANDED
+    (`pending-fee`, the original details); Submit again → the API's 409 `not_pending`, shown as "Your identity step is complete".
+    Announced: "sending…" once, then the failure line once. **R37 (the status read):** with the server at `pending-fee`, a
+    relaunch and the photos flow opened → `GET …/kyc/documents` 409 → "Your identity step is complete", ⛔ the consent screen.
+    **TalkBack ON** (TTS off, speech read from its log — ⛔ heard, ⛔ a listener): the consent box "not checked … Check box", Continue
+    "Button. disabled" until ticked, then "Button"; the camera heading once and Take as a button; the preview's image labelled, Use and
+    Retake as buttons; after the frozen upload's bound the failure line spoken ONCE and Retake "Button. disabled"; the details
+    field "Edit box" with its label; the review heading; a frozen Submit "sending…" once, the failure line once. The AVD was restored
+    to its arrival state (TalkBack off, accessibility off, Google TTS on, font scale 1.0). **R35 on the real module:** six
+    bullet-separated SYNTHETIC stills (a copy of the spike's generator with U+2022 for the space; letter, PVC, masked, two each)
+    through the module's real ports with the current gate: the four full numbers were FOUND and blanked (the number twice on a
+    letter, once on a PVC card, the VID run and the QR), the two masked cards accepted as masked evidence (both groups seen); two
+    outputs checked by eye (a letter, a PVC card) — the first eight digits, the VID and the QR hidden, the last four readable; the other
+    four judged on the gate's stats only (⛔ the independent judge — not installed again). **⚠ Mine, and how they colour the
+    evidence:** a proxy in the path made the FIRST press of "Use" fail locally before any request reached it — not reproduced without
+    it (a first press after a minute's dwell worked, 201); I restarted the API mid-pass and every member token then answered 401 in
+    this local-dev setup — that C4 run is VOID and was redone on a fresh member; `uiautomator events` running together with
+    `dump` made the dumps STALE during a freeze (the busy state "missing") — those dumps are discarded and the states re-read
+    without it. **Not shown:** the gate's PASS path through the real camera flow (black stills); a physical phone; English; large
+    fonts; the OCR look-alike digit rows of R35 and its failed-`blank` partial file (no still, no fault made); an old-gate baseline
+    for R35 ("before" was not run); a listener for TalkBack; the review's TAB walk after a failure (the keyboard held the focus).
+    **Observed, ⛔ changed (BigDev's call):** an upload that is out is SILENT to TalkBack — only its failure after the bound is spoken —
+    while a Submit says "sending…". All servers, the emulator, the container and the harness removed (layout and `.env`
+    byte-identical to their backups); the tree clean. (e) is ⛔ marked MET.

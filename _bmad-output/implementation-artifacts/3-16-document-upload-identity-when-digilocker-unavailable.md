@@ -2496,6 +2496,20 @@ the follow-up Q1 E / Q4 item, the registration counsel list, `3.13a-G3`, `3.13-R
   only set the cookie); my first probe of "no load error" matched two tiles' own old error lines. All servers stopped, the container
   and the spec removed; the tree clean before this record.
 
+- **2026-11-30 — the DEVICE RE-RUN — RUN** (roster Row 61 (e), a dated line; the committed tree `01d81544`; Pixel_9 AVD). The real API,
+  a fresh container, four members through the app, the API frozen with `kill -STOP` for every "no answer" leg, a thin proxy for ONE
+  real-shaped 415. Shown on the device: R32 and the permanent-refusal path; C4 and R37 (Retake disabled while an upload is out and
+  after its bound; a held upload that lands; a same-photo retry = one row); C1, C2, R36 (the typed-in link hidden under a Submit
+  that is out; Back held during and after the bound; the held Submit landed, the retry's 409 read as success); R37's status read
+  (409 → "complete"); TalkBack ON on the consent, camera, preview, failure and review states; R35 on the real module with six
+  bullet-separated synthetic stills (found and blanked / accepted as masked; two outputs checked by eye). Mistakes of mine, ⛔ findings:
+  the proxy's first-press failure (not reproduced without it); an API restart that invalidated every member token (a void C4 run,
+  redone); `uiautomator events` with `dump` (stale dumps — discarded); a shell variable holding a command (zsh does not split it —
+  nothing ran); the Gboard tools banner eating a tap. Not shown, said once: the gate's pass path through the real camera, a physical
+  phone, English, large fonts, R35's look-alike rows and partial-file port, a TalkBack listener. Observed, ⛔ changed — one for BigDev:
+  an upload that is out is silent to TalkBack (a Submit says "sending…"). The AVD, Metro, the API and the container stopped; the layout
+  and `.env` restored byte for byte; the tree clean before this record.
+
 ### Completion Notes List
 
 - 2026-11-29 — create-story: ultimate context engine analysis completed — comprehensive developer guide created (three read-only research
@@ -2536,7 +2550,7 @@ the follow-up Q1 E / Q4 item, the registration counsel list, `3.13a-G3`, `3.13-R
   changed (Pixel_9 AVD, Hindi — roster Row 61 (e), dated): R36, R38, R52 seen; R32, R35, R37 legs only; ⚠ that run PRE-DATES the
   patch-diff rework (C1, C2, C4, C5), which is legs only. Not done, said once: the gate's PASS path on a device and the
   108-still re-measurement (R33) — ⭐ 2026-11-30, LATER: RAN, Row 61 (e) and the last Debug Log entry (criterion (ii) holds, by one still; the judge was rebuilt, not identical); TalkBack ON; a browser re-run of the admin screens (R28, R41, the C5 rework) — ⭐ 2026-11-30, LATER: RAN, Row 61 (f) and the last Debug Log entry (not shown there: the link endpoint's own refusals, a destroy's 409 / 403 / 404, the E form's 400 / 409, the console) — ⭐ 2026-11-30, LATER STILL: the remainder RAN on a PRODUCTION BUILD (Row 61 (f) and the Debug Log entry on the browser remainder): the link's 401 / 403 / 404 / 409, a destroy's 403 and 409, the E form's 400 / 409 and a subset on the build were SHOWN; a destroy's 404, a 409 `concurrent` as such and tab B's console were not; the device re-
-  run of the C1 / C4 rework and of R32, R35, R37; a visible Cancel, the generic failure words and the staff line for W16 (W11,
+  run of the C1 / C4 rework and of R32, R35, R37 — ⭐ 2026-11-30, LATER STILL: RAN on the emulator, Row 61 (e) and the Debug Log entry on the device re-run (all five SHOWN; TalkBack ON shown from its log, ⛔ heard; R35's look-alike rows and partial-file port not shown); a visible Cancel, the generic failure words and the staff line for W16 (W11,
   W16). The new files are in the index as intent-to-add only — the commit is BigDev's (File List). Go-live is still held by
   roster Row 61 (legs a–i open).
 ### File List
@@ -2723,3 +2737,4 @@ The branch against `main` (`git diff --name-status`, at `6b125d3d`; 141 paths):
 | 2026-11-30 | v1.6 | The admin BROWSER RE-RUN ran (the Mac's Chrome, the committed tree `0856f6e6`; roster Row 61 (f), a dated line; the story's last Debug Log entry): the photo links, the destroy form and every destroy outcome, the E form — seen; the link endpoint's own refusals, a destroy's 409 / 403 / 404, the E form's 400 / 409, the console and a production build — not shown; four words / states observed for BigDev, ⛔ changed. Records only — no code. Status done. |
 | 2026-11-30 | v1.7 | The 108-still RE-MEASUREMENT ran (the same stills through the current gate and the real ports on the Pixel_9 AVD, the committed tree `ec2ade93`; roster Row 61 (e), a dated line; the story's last Debug Log entry): every gate verdict and stats identical to Task 4's, (i) 0 leaks, (ii) 33 / 39 on both sets — a one-still margin over the 32 / 39 bar; the judge was REBUILT and is not identical (one reading differs on one curved still); R12 / R35 moved no verdict. Records only — no code. Status done. |
 | 2026-11-30 | v1.8 | The admin browser REMAINDER ran, on a PRODUCTION BUILD (the committed tree `4afee96d`; roster Row 61 (f), a dated line; the story's Debug Log entry on the browser remainder): the link's 401 / 403 / 404 / 409, a destroy's 403 and lost-race 409, the E form's 400 / 409 — each ends in exactly one detail re-read; a subset repeated on the build; the console armed and proved live (tab A: nothing from the page); a destroy's 404, a 409 `concurrent` as such, the rejected-view audit line (the rig only captures its emit sink), tab B's console and real GCS — not shown; two new observations for BigDev (a lost destroy race and a stale E form tell the person nothing), ⛔ changed. Records only — no code. Status done. |
+| 2026-11-30 | v1.9 | The DEVICE RE-RUN ran (Pixel_9 AVD, the committed tree `01d81544`; roster Row 61 (e), a dated line; the story's Debug Log entry on the device re-run): R32 and the permanent-refusal path, C4 and R37 (Retake disabled while an upload is out and after its bound; a held upload that lands; a same-photo retry = one row), C1 / C2 / R36 (the typed-in link hidden under a Submit that is out; Back held during and after the bound; the retry's 409 read as success), R37's status read, TalkBack ON on the flow's states (from its log), and R35 on the real module with six bullet-separated synthetic stills — shown; the gate's pass path through the camera, a physical phone, English, large fonts, R35's look-alike rows and partial-file port, and a TalkBack listener — not shown; four mistakes of mine recorded, none a finding; one observation for BigDev (an upload that is out is silent to TalkBack), ⛔ changed. Records only — no code. Status done. |

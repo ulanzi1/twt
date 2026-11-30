@@ -1708,3 +1708,27 @@ observes these.
     "Reload the page" line stays after the page has already converged; during an audit outage a destroyed photo's tile and its
     destroy control stay until a re-read succeeds (a second destroy there was not tried). All servers, the container and the
     launcher spec removed; the tree clean. (f) is ⛔ marked MET.
+  - **2026-11-30 — leg (e): the 108-STILL RE-MEASUREMENT RAN — the spike's two sets through the CURRENT gate and the module's REAL
+    ports on the AVD (the committed tree `ec2ade93`; the item round 2's R33 left OWED).** Task 4's method, repeated: a temporary
+    harness (⛔ committed, removed; the layout and `.env` restored byte for byte) ran each of the 108 stills — the same files, 54 per
+    set — through `gateAadhaarStill` on the Pixel_9 AVD, the debug APK built that morning (its Kotlin source older), the JS served
+    by Metro (the served bundle proved to hold R35's `SEPARATOR_CLASS` and the harness); every blanked output was then judged by an
+    engine other than ML Kit — RapidOCR + OpenCV / WeChat QR, fail-closed, 0 error rows. **⚠ The judge was REBUILT**: the original
+    environment was gone (RapidOCR 1.4.4, ONNX Runtime 1.32, OpenCV contrib 4.14, Python 3.14, from PyPI with BigDev's yes). Its
+    control: 41 / 41 full-number inputs flagged on each set — but on 5 PVC inputs per set it reads a full number the original judge
+    did not, so the instrument is ⛔ identical. **Result:** all 108 GATE verdicts and their stats (`maskedGroups`,
+    `fullNumbersBlanked`, `longRunsBlanked`, `barcodesBlanked`) are IDENTICAL to Task 4's — 44 passes in set 1, 45 in set 2; the
+    refusals 16 `no_qr`, 2 `check_failed`, 1 `unreadable` — so round 1's R12 and round 2's R35 moved NO verdict on this set (the
+    direction this row said nobody had measured: none). (i) **0** leaks in 44 and in 45 passes. (ii) set 1 **33 / 39 = 85 %** (as
+    before); set 2 **33 / 39 = 85 %** (Task 4: 34 / 39 = 87 %) — against the bar of 32 / 39 the margin is now ONE still on both
+    sets. The one-still drop is the judge, not the gate: `35-pvc-curve-tilt9.jpg` (set 2, curved, 9° tilt) has the same verdict and
+    stats, but the rebuilt OCR reads the last four "5797" as "797"; by eye the last four ARE readable, the blanking box clipping the
+    left edge of the 5, and a sliver of the first digit's left edge shows past the box's other end (a geometry / padding limit on a
+    curved still; the stats did not change, so not new). Masked accepted 11 / 13 and good stills refused for "no QR" 6 / 52 on each
+    set. Per still: median 323 ms, p90 700 ms, max 3,876 ms (Task 4: 249 / 358 / 3,430) — ⛔ like for like (the Mac's load was not
+    controlled; the judge's control run overlapped the set-up). **Not shown:** that R12's digit-rows refusal and R35's bullet
+    separators refuse what they should — these 108 stills hold no bullet-separated number and no digit-like row, so "no movement"
+    says only that they cost nothing here (the legs and their mutants prove the refusals); that the gate passes on a PHONE photo —
+    the stills are SYNTHETIC, ONE device (an emulator, file input), and the pass path on a physical phone is still BigDev's;
+    pixel-for-pixel identity with Task 4's outputs (those images were not kept). Criterion (ii) holds on the CURRENT gate, by one
+    still. (e) is ⛔ marked MET.

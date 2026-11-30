@@ -363,7 +363,8 @@ export function createGroundInspectionHandlers(deps: AppDeps) {
    * from (ii), or `persisted = false` (a failed completion COMMIT — this route commits ITSELF, so `closeScopeTx`'s rethrow since 6.36a round 2 does ⛔ reach it) ⇒ `withheld/check_failed`,
    * ⛔ never `shown` for a record ⛔ known to be saved. ONLY a failure AFTER (ii) answered `persisted` (the closing COMMIT)
    * is logged ids-only and still answers `shown` with the in-tx keys (the re-read recomputes the same keys by R2).
-   * Uses `assignment.claimCaseId` — ⛔ the path's claim id (the preHandler loads by (pariwar, id) only).
+   * Uses `assignment.claimCaseId` — the visit's claim, which the loader already checked equals the URL's claim (routes
+   * file), in its canonical lower-case form.
    */
   async function deliverInspectionDiscrepancy(
     request: FastifyRequest,

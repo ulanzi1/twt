@@ -1695,8 +1695,14 @@ describe.skipIf(!hasDatabase)('Ground-inspection admin surface — E2E (:5433)',
     const { w, res } = await twins(findings);
     expect(bodyId(res)).toBe(w.gid);
     expect(linesFor('admin_ground_inspection.findings_recorded', w.gid)).toHaveLength(1);
-    // (d) only SOME letters upper case (the claim id left as it is).
-    const mixed = (s: string) => [...s].map((ch, i) => (i % 2 === 0 ? ch.toUpperCase() : ch)).join('');
+    // (d) only SOME letters upper case (the claim id left as it is). Every OTHER LETTER is upper-cased — counted over the
+    // letters, not the string positions, so the form differs from the lower-case id (one letter or more) and from the
+    // all-upper-case id (two letters or more) for any id that has them; a position rule fails by chance on an id whose
+    // even positions are all digits (6.27f review R2).
+    const mixed = (s: string): string => {
+      let letters = 0;
+      return [...s].map((ch) => (/[a-f]/.test(ch) && letters++ % 2 === 0 ? ch.toUpperCase() : ch)).join('');
+    };
     const m = await twins((x, _c, g) => findings(x, x.claimCaseId, g), { form: mixed });
     expect(mixed(m.w.gid)).not.toBe(m.w.gid);
     expect(mixed(m.w.gid)).not.toBe(up(m.w.gid));

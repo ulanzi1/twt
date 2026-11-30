@@ -202,6 +202,14 @@ export const GROUND_INSPECTION_VISIT_LOADER = Symbol('twt.groundInspectionVisitL
  * another is the SAME 404 as a miss (6.32 R4 / S2 and 6.27e R1 bound six routes one by one; this binds all eleven).
  * The URL claim goes through `ids.claimId` — it lower-cases, so an upper-case claim id is the same claim (6.27e-D1).
  * ⛔ Stash before the check: a later hook reading `request.groundInspection` would see the other claim's visit.
+ *
+ * ⚠ Cost, chosen on purpose (UB1; `ground-inspection.spec.ts` AC2 pins it): the 404 answers BEFORE the conduct gate, so a
+ * caller whose grants in the Pariwar do not cover the visit's district (AC2's `district_admin` of another district) gets this
+ * silent 404 and no `authz.denied` line for a mismatched claim, and the gate's 403 for a matching pair — such a caller,
+ * holding both ids, can tell whether the visit is that claim's. (A caller with no grant in the Pariwar never reaches the
+ * loader: the scope hook answers first.) Re-examine if a route ever needs a mismatch AUDITED as a denied attempt: the check
+ * would move AFTER the gate as a new hook, and the chain order that `ground-inspection-route-table.spec.ts` pins (length 4,
+ * positions 0–3) would change with it.
  */
 function resolveGroundInspectionAssignment(): preHandlerHookHandler {
   const loader: preHandlerHookHandler = async function preHandler(request: FastifyRequest): Promise<void> {

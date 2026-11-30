@@ -20,11 +20,11 @@ const t = identityCheckEn;
 
 type Doc = NonNullable<IdentityCheckDetailResponse['documents']>[number];
 
-/** A photo's caption — the approved document names, and the approved "Photo" for the selfie. */
+/** A photo's caption — the approved document names, and BigDev's "Photo of the member" for the selfie (⛔ "Photo on record"). */
 export function captionOf(kind: Doc['kind']): string {
   if (kind === 'pan_card') return t.form.documentKinds['pan_card']!;
   if (kind === 'aadhaar_masked') return t.form.documentKinds['aadhaar_card']!;
-  return t.detail.photo;
+  return t.uploads.selfieCaption;
 }
 
 export function DocumentImage({ pariwarId, memberId, doc }: { pariwarId: string; memberId: string; doc: Doc }): ReactElement {

@@ -42,7 +42,7 @@ vi.mock('../src/api/client.js', async (importOriginal) => {
 
 const { IdentityCheckDetailView } = await import('../src/modules/identity-checks/IdentityCheckDetailPage.js');
 const { identityCheckEn: t, allReasonLabels } = await import('../src/modules/identity-checks/i18n-en.js');
-const { DocumentImage, UPLOAD_REVIEW_REASON_OPTIONS } = await import('../src/modules/identity-checks/UploadedDocuments.js');
+const { DocumentImage, UPLOAD_REVIEW_REASON_OPTIONS, captionOf } = await import('../src/modules/identity-checks/UploadedDocuments.js');
 const { verifierConsoleEn } = await import('../src/modules/claim-verification/i18n-en.js');
 const { KYC_STRENGTH_LABELS } = await import('../src/modules/member-status/i18n-en.js');
 
@@ -173,6 +173,15 @@ describe('Story 3.16 — every value has a label (AC 9, AC 18)', () => {
   it('⭐ AC 18 — the member status panel labels EVERY KYC strength (⛔ the raw value)', () => {
     for (const s of KycVerificationStrength.options) expect(KYC_STRENGTH_LABELS[s], s).toBeTruthy();
     expect(KYC_STRENGTH_LABELS['documents_uploaded']).toBe('Typed in, with photos');
+  });
+
+  it('⭐ browser pass 2026-11-30 — the selfie is captioned "Photo of the member" (BigDev) — ⛔ "Photo on record", the DigiLocker row’s words', async () => {
+    expect(captionOf('selfie')).toBe('Photo of the member');
+    expect(captionOf('selfie')).not.toBe(t.detail.photo);
+    expect(captionOf('pan_card')).toBe('PAN card');
+    expect(captionOf('aadhaar_masked')).toBe('Aadhaar card');
+    renderWithClient(<DocumentImage pariwarId={PARIWAR} memberId={M} doc={docs[2] as never} />);
+    expect(await screen.findByTestId('identity-document-image-selfie')).toHaveAttribute('alt', 'Photo of the member');
   });
 
   it('the queue’s route words (DL12 (h))', () => {

@@ -119,6 +119,9 @@ export const identityCheckEn = {
     destroyConfirm: 'The photo is deleted at once and cannot be recovered.',
     objectPending: 'Deleted. The stored copy will be removed within a few minutes.',
     showAgain: 'Show again',
+    // The selfie tile's caption — BigDev, 2026-11-30 (the browser pass found the selfie captioned "Photo on record", the DigiLocker
+    // row's words; DL12 approved no caption for it).
+    selfieCaption: 'Photo of the member',
   },
   reasons: {
     details_do_not_match: 'Details do not match the ID',

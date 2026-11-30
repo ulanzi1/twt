@@ -36,6 +36,17 @@ Tracks findings deferred from code reviews and other quality gates. Each section
   ✅ **2026-11-30 — CLOSED by 6.27f** (code `1773a64b` since the rebase; it was `54e20ad0`): the row is `done` after code review; all
   eleven visit routes bind the claim in the loader, the AC1 / AC2 / AC3 legs green, `ci:local` 41/41 on the rebased tip (the story's
   Review Findings R5). ⚠ NOT yet LANDED on `main` — the landing line is owed when it lands.
+  ✅ **2026-12-01 — LANDED on `main`** (PR #363, `f3a5cf3e..f88da410`, fast-forward by `scripts/land.sh`, 9 commits, SHAs unchanged since
+  the rebase; GitHub CI 41/41 on the PR at exactly `f88da410` (run `46482387778`)). "NOT yet LANDED" above is now LANDED; this item is CLOSED.
+  ⚠ **The push run on `main` is RED; the failure is in nothing this change touches.** Run `46487412828` (18:43 UTC = 00:13 IST): 40/41
+  jobs; `integration-tests` failed two tests in `packages/domain/tests/integration/claim/suspicion-staff-email.spec.ts` (Story 6.25,
+  AC2 (RE1)) with `AppealTimeLimitPassedError … until 2026-11-30`. That job runs its packages one after another and stops at the first
+  red, so only `@twt/domain`, `events`, `niyamavali-engine` and `queue` ran — `apps/api`'s integration specs (this story's) did NOT run on
+  `main`; their evidence is the PR run at the same SHA and the story's `ci:local`. The 6.27f diff touches no suspicion or appeal file, and
+  the same two tests fail the same way run locally at 00:34 IST on a fresh container. **Inference, not yet shown:** the IST / UTC date
+  window (18:30–24:00 UTC, when the IST date is a day ahead of the UTC date; the PR run began at 18:16 UTC and passed). A re-run after
+  00:00 UTC (05:30 IST) settles it and is OWED; until then `main` has no green `ci.yml` run at `f88da410`. `code-escrow-mirror` is red on
+  this push, as on every `main` push.
 - **6.27e-D4 — An update replaces the briefing in place; the replaced text and its change time are not kept. LOW–MEDIUM, not
   an AC gap.** A reschedule keeps the superseded row; `updateGroundInspectionBriefing` overwrites the one note column, and
   AC11 fixes the audit line as ids only. What a visitor was shown earlier cannot be reconstructed, and the card has no
@@ -69,6 +80,8 @@ Tracks findings deferred from code reviews and other quality gates. Each section
   `loadAssignment` compares canonically and every handler writes the row's ids (audit lines, bodies, the photo storage key; the
   log lines are by construction — 6.27f-D1 records that no leg pins them), the AC4 legs green, `ci:local` 41/41 on the rebased
   tip (the story's Review Findings R5). ⚠ NOT yet LANDED on `main` — the landing line is owed when it lands.
+  ✅ **2026-12-01 — LANDED on `main`** — the same landing as the 6.27e-D3 line above (PR #363, `f3a5cf3e..f88da410`); its note on the red
+  push run, and on the `apps/api` integration specs not having run there, applies here too. This item is CLOSED.
 - **6.27e-D2 — Shared post-commit audit sink versus invariant family 8. MEDIUM, pre-existing architecture.**
   `claims.ground-inspection.handlers.ts:12–17` explicitly commits mutations before emitting to `AuthAuditSink`, whose
   `emit` API has no transaction. A crash in between can lose an audit after a durable write. Story 6.27e follows its

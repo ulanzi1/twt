@@ -247,6 +247,9 @@ export function CaptureStep({
     if (busy.current || previewUri === null) return
     busy.current = true
     setPhase('uploading')
+    // An upload that is out was SILENT to a screen reader — only its failure after the bound was spoken, while a Submit says "sending…". The
+    // same approved line (BigDev, `2026-11-30-534` item 2 (c); story R54), once per press — ⛔ a new word.
+    announce(t('kyc_documents.review_busy'))
     try {
       const form = new FormData()
       form.append('file', { uri: previewUri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob)

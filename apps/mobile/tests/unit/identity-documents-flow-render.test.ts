@@ -750,6 +750,19 @@ describe('Story 3.16 — announcements and labels (R9, family 13)', () => {
     expect(spoken(en['kyc_documents.upload_failed']!)).toBe(1)
   })
 
+  it('⭐ R54 — an upload that is OUT is SPOKEN once with the approved "sending…" line (a Submit already says it): ⛔ silence while it is out, ⛔ the line before the press', async () => {
+    mock.upload.mockImplementation(() => new Promise(() => undefined)) // never answers — the upload stays out
+    renderCapture({ gated: false, kind: 'pan_card' })
+    fireEvent.click(screen.getByTestId('identity-documents-take'))
+    await settle()
+    expect(spoken(en['kyc_documents.review_busy']!)).toBe(0) // nothing is out yet
+    fireEvent.click(screen.getByTestId('identity-documents-use'))
+    await settle()
+    expect(spoken(en['kyc_documents.review_busy']!)).toBe(1)
+    await settle()
+    expect(spoken(en['kyc_documents.review_busy']!)).toBe(1) // ONE speech per press, ⛔ one per render
+  })
+
   it('⭐ EVERY button of the flow — on every step, with or without a testID — is an explicit accessibility element whose label WRAPS (`accessible`, `noTextWrap`, ≥ 48 dp) (code review R44, C10: the old leg looked at Take alone, then only at buttons with a testID)', async () => {
     const check = (where: string): number => {
       // every button, ⛔ filtered by testID (the camera-denied "Open settings" has none); the consent tick is a Pressable checkbox, not a BigButton

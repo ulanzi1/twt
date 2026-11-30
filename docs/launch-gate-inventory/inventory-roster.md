@@ -1555,3 +1555,26 @@ observes these.
     **0** leaks in 11 passes, masked stills accepted 11 / 13; good stills refused for "no QR" 6 / 52 (curved or dim — the detector
     missed the QR). Size per arm64 device: ≈ 38.6 MB (Skia 17.9, ML Kit OCR 11.1 + 3.8 models of which 2.5 are scripts we do not
     use, ML Kit barcode 4.9 + 0.9). ⛔ device pass yet — (e) stays OPEN.
+  - **2026-11-30 — leg (e): the ANDROID DEVICE PASS RUN on the story branch — on an EMULATOR (Pixel_9 AVD, Android 15, arm64), ⛔
+    a physical phone; the dev client rebuilt from a fresh prebuild of `17c6be54` / `f38de52f` (Story 3.16 Task 8.5).** Hindi and
+    English, a fresh install each: the KYC step's new button beside the unchanged DigiLocker and typed-in ones; the consent screen
+    (Continue disabled until ticked; the cross-link to the typed-in form and back); the camera permission; PAN, Aadhaar, selfie,
+    details, review, Submit (server: `pending-fee`, `documents_uploaded`, the set submitted). **Found and fixed during the pass
+    (each red first):** the camera was asked for again at once after a first "Don't allow" (`17c6be54` — asked once per visit;
+    allowing it in Settings now moves the step on); a gate refusal was spoken twice by TalkBack (`f38de52f` — one announcement).
+    **The gate:** every Aadhaar still was refused "could not read" — correctly, fail-closed: ⚠ the AVD's cameras return a BLACK
+    still with a date stamp (the virtual room renders in the preview only — proven by pulling a still during the gate), so ⛔
+    card can reach the gate through the AVD camera and the gate's PASS path is ⛔ shown on a device. The Aadhaar copy was then
+    SEEDED in the database for both members to reach the later screens (⛔ a capture). The gate's pass path stands on Task 4's
+    run of the 108 synthetic stills through the real native module on this AVD (0 leaks / 89 passes). **Rotation:** the stored PAN
+    and selfie are upright portrait JPEGs (the date stamp reads left to right; the selfie ⛔ mirrored), ⛔ EXIF, `Cache-Control:
+    private, no-store`. **TalkBack** (speech engine off, read from the log): each step's heading spoken once on arrival; each refusal
+    once, a repeated identical one again; "Take photo. Button"; Submit "Sending…" then "Your identity step is complete."; every
+    button ≥ 56 dp; the longest Hindi label wraps, ⛔ clipped. **Screenshot block:** the camera screen captures BLACK. **No copy
+    left:** `cache/Camera` empty at once after every shot (moved), `cache/identity-documents` empty after Retake, after each
+    upload and after a refusal; a still left by force-stopping at the preview, and files planted in both folders, were swept on
+    the next launch (≈ 35 s in this dev build — the sweep's module is fetched from Metro); `/sdcard/DCIM` empty and `/sdcard/Pictures`
+    plus the MediaStore image index unchanged — their only entries (`s1.png`, `memorial-test.jpg`, both `com.android.shell`, dated
+    2025 / 2026-10-24) predate the pass; ⚠ ⛔ listing was taken before the first capture, so "before" rests on those dates. Not
+    shown: a physical phone, a real card through the gate, the camera's shutter sound, screen rotation. (e) is ⛔ marked MET — the
+    gate never passed on a device, and that is BigDev's call.

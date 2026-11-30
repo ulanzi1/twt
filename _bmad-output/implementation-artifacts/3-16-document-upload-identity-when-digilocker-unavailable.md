@@ -1543,6 +1543,29 @@ the follow-up Q1 E / Q4 item, the registration counsel list, `3.13a-G3`, `3.13-R
     alone: mobile 36 / 36, the whole admin suite 2,600 / 2,600; the unit job re-run exactly as `ci:local` runs it
     (`env -u DATABASE_URL pnpm turbo run test --concurrency=4 --force`) — 37 / 37 tasks green (mobile 2,757, admin 2,600, domain 4,388,
     api 1,251, jobs 1,563). Cause: load, by these facts — ⛔ proven. ⇒ 8.2 stays UNTICKED until one full run is 41 / 41.
+- **2026-11-30 — Task 8.5, first half: the ANDROID DEVICE PASS (BigDev: "do the device pass first") — RUN on the Pixel_9 AVD; two
+  defects found and fixed; the gate's PASS path ⛔ reachable on the AVD.** Recorded per screen on roster Row 61 (e) (dated line).
+  - Set-up: this story's container (`:5461`) + one SQL-seeded approved T&C; the API from the worktree (`IDENTITY_DOCUMENT_BUCKET`
+    unset ⇒ the local-disk store); a fresh `expo prebuild` + `run:android --no-bundler` (1 m 1 s); Metro `-c`. ⚠ Metro's file
+    watcher (⛔ watchman on this Mac) MISSED edits twice — after every edit Metro was restarted and the served bundle grepped
+    for the change before a device step relied on it. The emulator was restarted with the spike's synthetic stills as the
+    virtual room's posters and aimed by the emulator's gRPC `setPhysicalModel` (a throwaway node:http2 client in the scratchpad;
+    the token read from the emulator's run file, ⛔ printed); `osascript` keystrokes and `screencapture` are refused on this Mac.
+  - Defect 1 (`17c6be54`): after a first "Don't allow" the step asked for the camera again AT ONCE (Android allows a second ask),
+    so the person's second "Don't allow" became "don't ask again"; and allowing it in Settings left the step on the denied line.
+    Now: asked once per visit; a denial (`status: 'denied'`) shows the denied line + "Open settings"; the permission is read
+    again when the app returns to the foreground. 2 legs red first; on the AVD one ask, then the denied line; granted from
+    outside → "Take photo".
+  - Defect 2 (`f38de52f`): TalkBack spoke a refusal TWICE (the announcement, then "… Alert" from an assertive live region on
+    the same line) — AC 16 says once. The live region is dropped; 1 leg red first; on the AVD each refusal once, a repeat again.
+  - ⚠ The gate on the AVD: the cameras return BLACK stills with a date stamp (proven by copying the still out during the
+    gate — removed after); every Aadhaar still was refused "could not read" (fail-closed, correct). ⇒ the Aadhaar copy was
+    SEEDED in the database (a placeholder key, ⛔ an object) for the Hindi and the English member to reach the selfie, details,
+    review and Submit. The gate's pass path rests on Task 4 (the 108 stills through the real module on this AVD).
+  - Also seen, ⛔ this story: `GET /api/v1/member/language` answered 503 `member_language.passport_missing` 32 times — the
+    throwaway DB has no `pariwar_passport` row (an environment seed gap); a relaunch mid-signup opens 6.27's "(claim) are you
+    family?" prompt and then home — existing routing, the KYC step reached again by `twtp05://kyc`.
+  - AVD restored to its arrival state (TalkBack off, the speech engine on, the pose and posters default).
 
 ### Completion Notes List
 

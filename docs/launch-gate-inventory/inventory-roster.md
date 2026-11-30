@@ -1732,3 +1732,36 @@ observes these.
     the stills are SYNTHETIC, ONE device (an emulator, file input), and the pass path on a physical phone is still BigDev's;
     pixel-for-pixel identity with Task 4's outputs (those images were not kept). Criterion (ii) holds on the CURRENT gate, by one
     still. (e) is ⛔ marked MET.
+  - **2026-11-30 — leg (f): the ADMIN BROWSER REMAINDER RAN — on a PRODUCTION BUILD (the committed tree `4afee96d`; the code is
+    `0856f6e6`'s).** The Mac's Chrome against `pnpm build` (`tsc` + `vite build`) served by `vite preview` on `localhost:3001` with the
+    dev proxy — the hashed bundle, ⛔ Vite client, ⛔ StrictMode doubling — and a throwaway API launcher over a fresh container (223
+    migrations); a Pariwar Admin and a District Admin for Patna; the stand-in for GCS signed links; a SECOND TAB as "the other staff
+    member" where a race was needed; each leg read from the network (statuses, request counts) and the audit table. **Console:**
+    capture armed on tab A before its first admin page load and proved live with a canary at both ends (7 minutes apart) — the only
+    messages were the canaries: no `console.*` output or uncaught exception from the page (the browser's own network-failure lines
+    never appeared, so this tool evidently does not report them); tab B was never armed — not captured. **Seen — the link:** a photo
+    destroyed by another tab → the link 404, then ONE detail re-read (200; `identity_check_read` 4 → 5, ⛔ a link minted), the tile
+    and the destroy control gone, the partly-gone note and the other person's record on the page; two tiles answering 409 TOGETHER
+    (a death claim filed under the page) → ONE joined re-read (6 → 7), not two — the banner, only the Aadhaar tile with its
+    destroy act, no forms; a District Admin whose member was moved to another district → the link 403, ONE re-read (403), "You do not
+    have access to this member's identity check.", ⛔ photo, name or form left on the page; the session row deleted → the link 401, ONE
+    re-read (401), the sign-in page with `next` back to the member, the name gone. **The destroy:** the same lost scope → the POST
+    403, one re-read (403), the no-access line, ⛔ retry line, nothing destroyed (database), ⛔ audit line; a LOST RACE (another tab
+    destroyed first) → the POST 409, one re-read (200, 12 → 13), the tile and form gone, the other person's record on the page,
+    destroyed count unchanged by the loser. **The E form:** another tab destroyed the Aadhaar → the POST 400, one re-read, the form
+    gone and the partly-gone note, ⛔ "confirmed" recorded; another tab confirmed first → the POST 409, one re-read, "This member
+    does not need an identity check." and ONE confirmation in the history. **A subset repeated on the build:** a double-click on
+    "Show again" = one audited read (42 → 43) with focus on the photo; the destroy form's focus on the note and Escape back to the
+    button; the AUDIT STORE failing → the page-held "record could not be written" line, the photo destroyed (database), ⛔ audit line
+    (count unchanged at 69), the stale tile and "Try again" over it, and with the store back "Try again" dropped the tile and the
+    line STAYED; the admin server stopped → `net::ERR_CONNECTION_REFUSED`, "The check could not be saved. Try again.", the form
+    open and the note kept, ⛔ request at the API — and with the server back, the SAME form pressed again → the POST 200, destroyed
+    count + exactly 1 (3 → 4). **Not shown:** a destroy answered 404 (not reachable from a loaded page — a lost grant answers 403)
+    and a 409 `concurrent` as such (the 409 shown is the photo already gone; its body code was not read); the rejected-view audit
+    line after a 404 link — it goes through the best-effort emit sink, which this rig only CAPTURES (a sign-in writes no audit row
+    here either), so it is the integration legs' to show; tab B's console; the member-status KYC-strength label (jsdom); a real GCS
+    link; a hidden tab; a screen reader; more than one browser and viewport. **Observed, ⛔ changed (BigDev's words and states) — two
+    new:** a destroy that LOSES a race (409) tells that person nothing — the form and tile vanish and the history shows another
+    person's record; the E form's 400 does the same (its retry line sits inside the form that the re-read unmounts; only the
+    partly-gone note explains). The four earlier observations still hold, the stale tile during an audit outage reproduced on the
+    build. All servers, the container and the launcher spec removed; the tree clean. (f) is ⛔ marked MET.

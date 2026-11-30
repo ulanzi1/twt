@@ -1168,7 +1168,7 @@ it. It blocks ⛔ build and ⛔ merge.
         is marked MET by this story (Row 57's legs are the Panel's / BigDev's).
   - [x] 8.4 `deferred-work.md`: dated lines on the four items named in the sources table and on `3.13-R1-N5` (the destroy note's lead);
         NEW items for DL11 (a) (trigger PQ1 (b)), (c) (BOTH readers — the fraud register and 6.39's console), (d), (e).
-  - [ ] 8.5 Device pass on the Android emulator (run it, don't ask — [[feedback_run_emulator_pass_without_asking]]): the whole flow in
+  - [x] 8.5 Device pass on the Android emulator (run it, don't ask — [[feedback_run_emulator_pass_without_asking]]): the whole flow in
         Hindi and English, the gate on synthetic stills fed through the AVD camera, the rotation of all three uploaded photos (DL1),
         TalkBack, the no-gallery-copy proof of DL13 (e) (incl. `Paths.cache/Camera/` empty after the flow and after a kill + restart);
         on the capture and preview screens `adb screencap` comes out BLACK under the screenshot block (expected — use `uiautomator
@@ -1566,6 +1566,14 @@ the follow-up Q1 E / Q4 item, the registration counsel list, `3.13a-G3`, `3.13-R
     throwaway DB has no `pariwar_passport` row (an environment seed gap); a relaunch mid-signup opens 6.27's "(claim) are you
     family?" prompt and then home — existing routing, the KYC step reached again by `twtp05://kyc`.
   - AVD restored to its arrival state (TalkBack off, the speech engine on, the pose and posters default).
+- **2026-11-30 — Task 8.5, second half: the ADMIN REAL-BROWSER PASS — RUN** (roster Row 61 (f), dated line). The first browser
+  connected was a Windows Chrome (cannot reach this Mac's localhost); BigDev connected the Mac's Chrome on request. A throwaway
+  launcher spec (env-guarded, ⛔ committed, deleted after) seeded three members and two signed-in admins and served the API; a
+  stand-in signed-link server logged each image request. Everything in the leg's list was seen (detail with images, both forms,
+  the destroy act, the death-report view); each image fetched once, ⛔ Referer, audited before the link. **Fixed:** the selfie tile
+  captioned "Photo on record" → "Photo of the member" (BigDev's choice in the question dialog; `6279a110`, one leg red first).
+  Observations, ⛔ changed: a successful destroy shows no line (DL12 (f)'s line is only for a pending delete — the tile simply
+  goes); the admin sets ⛔ Content-Security-Policy. All servers stopped; the tree clean.
 
 ### Completion Notes List
 

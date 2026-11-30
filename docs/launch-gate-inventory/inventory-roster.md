@@ -1578,3 +1578,19 @@ observes these.
     2025 / 2026-10-24) predate the pass; ⚠ ⛔ listing was taken before the first capture, so "before" rests on those dates. Not
     shown: a physical phone, a real card through the gate, the camera's shutter sound, screen rotation. (e) is ⛔ marked MET — the
     gate never passed on a device, and that is BigDev's call.
+  - **2026-11-30 — leg (f): the ADMIN REAL-BROWSER PASS RUN on the story branch** (Story 3.16 Task 8.5; the Mac's Chrome, connected
+    by BigDev on request, against the admin's Vite `localhost:3001` → a throwaway API launcher on `:3000` over this story's
+    container; three seeded members, a District Admin and a Pariwar Admin signed in through the real passkey routes; a stand-in
+    for GCS signed links on `:5199` serving the bytes with `private, no-store` and logging each request's Referer). Seen: the
+    queue's "Photos" route cell (only the member awaiting a check listed); the detail with the uploaded-photos lead, the PAN,
+    Aadhaar and selfie IMAGES — each fetched ONCE, with ⛔ Referer, one `identity_document_viewed` audit line each, ⛔ refetch on
+    leaving and refocusing the tab or after either save; the E form's three reasons, the A forms unchanged below it; an E
+    "could not confirm" ("The photos could not be read" + note) then an E confirmation — the history lines exact, the forms then
+    gone, the photos and the destroy act kept; the destroy act on a confirmed member whose Aadhaar shows the whole number (the
+    note required — "Write a note saying what happened."; the confirm line without "the member is told"; the copy destroyed, its
+    object deleted and key NULLed, ⛔ record); the death-report view (the banner, ONLY the Aadhaar photo, the destroy act, ⛔
+    forms). **Found and fixed:** the selfie tile was captioned "Photo on record" — the DigiLocker row's words — now "Photo of the
+    member" (BigDev, `6279a110`). Not shown in the browser: a link's expiry and "Show again" (300 s — unit legs), the
+    "removed within a few minutes" line (only when a delete fails), a GCS-signed link itself (the stand-in). Observed: the admin
+    has ⛔ Content-Security-Policy anywhere in the repo, so a signed link's host is not restricted. (f) is ⛔ marked MET here —
+    whether it closes is BigDev's call.

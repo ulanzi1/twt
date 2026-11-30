@@ -4510,6 +4510,14 @@ the next day); staff record it; the gate blocks the drive; a deny reason for it;
 reviewed by BigDev, approved by the Panel BEFORE use; ⛔ change to the claim door, the validity payload (`VALID_STATES` — CR-4.6-D7 stays
 open), or the fee half.
 
+> ⭐ **2026-12-01 — story file written** (`bmad-create-story 6.39b`, ledger `2026-12-01a`):
+> `_bmad-output/implementation-artifacts/6-39b-joining-wait-at-claim-time.md` (v1.0, `ready-for-dev`). The full ACs (AC1–AC14) are there.
+> In brief, as PROPOSED for BigDev at its Task 0.2: the wait starts on the SAME day the fee half compares (the recorded or bank day for a
+> payer, the Submit day for a free member — DL2); its length is the member's own `lock_in_days_at_join` (DL4); covered iff the death is on
+> or after joining day + length (`-527` Q2 A's example the first test); new wait reasons `within_joining_wait` and `wait_not_checked`, the fee
+> half answering first; a deny code `died_within_joining_wait` in both vocabularies; the family's appeal line built on DRAFT words that
+> block go-live (Row 60 (b)), ⛔ the build. W1 (the words), PQ1 (a payer's start day) and PQ2 (which length) go in ONE note.
+
 ---
 
 ## Epic 7: Pool Engine & Cycle Spawn

@@ -1,5 +1,7 @@
 ---
 baseline_commit: f6011d6b
+# 2026-11-30 (code review R5): the branch was rebased onto origin/main f3a5cf3e; f6011d6b is no longer the branch point.
+# Diff the story with `git merge-base origin/main HEAD`. The old → new commit-id map is in "Review Findings" R5.
 ---
 
 <!--
@@ -23,7 +25,7 @@ baseline_commit: f6011d6b
 
 # Story 6.27f: A Ground-Visit Request Is Answered Only for the Claim Its Address Names — and an Upper-Case Id Is Read as Its Lower-Case Self `[PRIMITIVE]`
 
-Status: review
+Status: done
 
 > **WHAT THIS STORY IS.** It builds two deferred code-review items from Story 6.27e, placed in this row by author-commit
 > `2026-11-29-533`:
@@ -111,6 +113,13 @@ request that crashed is answered. Not checked against the Niyamavali — there i
   ⚠ **Cost:** a caller WITHOUT the conduct grant who names a mismatched claim used to get 403 and an `authz.denied` audit line on the
   six bound routes; they now get a silent 404 and ⛔ audit line — exactly as a missing visit already does. `-533` says nothing about
   check order; this is the author's choice, recorded here.
+  ⚠ **2026-11-30 — annotated by the code review (R6); the choice stands.** "Strictly less disclosure" holds for the ACTION (no write or
+  read crosses claims), ⛔ for everything a caller can learn. A caller whose grants in the Pariwar do not cover the visit's district
+  (the AC2 leg's `district_admin` of another district; a caller with no grant in the Pariwar never reaches the loader) who holds BOTH
+  ids can now tell a matching pair (403) from a mismatched one (404); on the six formerly bound routes both answered 403. That caller
+  could already tell that the visit exists (403 against 404 — the loader ran before the gate before this story). The one new fact is
+  whether the visit belongs to the claim the caller names; it takes two unguessable uuids and an admin session in the Pariwar. The
+  cost is now also in the loader's JSDoc.
 - **UB2 — Completeness is proved over the live route table (A, recommended).** The loader is tagged with a non-enumerable symbol
   `GROUND_INSPECTION_VISIT_LOADER`, exported from `claims.ground-inspection.routes.ts` (the `ADMIN_SESSION_GUARD` shape). A hermetic test reads
   `getCollectedRoutes(app)` and selects the routes by URL PREFIX (`…/claims/:claimCaseId/ground-inspection/`, a segment after
@@ -285,6 +294,161 @@ The two other routes in the file — `schedule` (`POST …/claims/:claimCaseId/g
   - [x] 4.3 `deferred-work.md` 6.27e-D1 and D3 (one site each): a dated "BUILT by 6.27f" line under each (keep the item text); the
         story's Dev Agent Record, File List, Change Log; the row `in-progress` → `review` with ONE ledger entry
         ([[project_sprint_status_ledger]]).
+
+### Review Findings
+
+2026-11-30 — `bmad-code-review 6.27f on worktree, also rebase`, reviewed HEAD `18e01f43` (the branch REBASED onto `origin/main`
+`f3a5cf3e`; diff = `origin/main..HEAD`, 11 files, +1009 / −65). Three independent read-only layers (Blind Hunter on the code
+diff only; Edge Case Hunter and Acceptance Auditor with the tree), then every finding read against the code at its location.
+**0 decision-needed, 6 patch, 2 defer, 10 dismissed. No HIGH finding survived triage; R5 is the one MEDIUM (tolerable: evidence
+owed on the rebased tip, no defect found) and it blocked `done` until its result line was written.** **No Panel question** (§0 gate: nothing any member, family or staff member is shown,
+told, owed or allowed changes; the one disclosure point, R6, is a staff-API order choice the story already recorded as UB1).
+Findings were recorded before any action was chosen. The patch round that followed ("Patch round", below) changed two doc comments
+in two source files and one test helper — no behaviour.
+
+- ⭐ **The rebase** (done in this session, before the review; the branch was 56 commits behind and never pushed; backup
+  `backup/6-27f-pre-rebase-2026-11-30` = old tip `db16712d`). Two conflict sites, both prepend-only ledgers, resolved branch-block
+  first: `.decision-log.md` (the `-533` entry inserted above `-534`, byte-identical to its commit) and `sprint-status.yaml` (the
+  top `# last_updated` comments, and the folded `last_updated: >-` list). Checked after: for each of the 11 files the sorted set of
+  changed lines vs the new base equals the set vs the old base; `sprint-status.yaml` parses (331 rows; only the 6.27f row differs
+  from main); no conflict markers. The code commit's patch-id is IDENTICAL (`54e20ad0` → `1773a64b`). Main's 56 commits touch none
+  of `apps/api/src/modules/claims`, `apps/api/tests/integration/claims`, `types.ts`, `route-registry.ts`, `session-guard.ts`,
+  the scope-resolution hook; they add two identity-document id brands (`packages/domain/src/ids/index.ts`), a lockfile change, and
+  the api `build` script's heap flag. The baseline in this file's front matter (`f6011d6b`) is NOT the branch point any more —
+  use `git merge-base origin/main HEAD` (R5).
+
+- [x] [Review][Patch] **R1 — A doc comment says the loader binds nothing.** [`apps/api/src/modules/claims/claims.ground-inspection.handlers.ts:366`] —
+  AC4 / Task 2.1 fallout. The JSDoc of `deliverInspectionDiscrepancy` ends "Uses `assignment.claimCaseId` — ⛔ the path's claim id
+  (the preHandler loads by (pariwar, id) only)". The parenthesis is false since this story (the loader now binds the claim); the
+  same story rewrote the sibling `loadAssignment` comment and missed this one. A repo grep for `loads by (pariwar, id) only` gives
+  this single hit. Reword to say the loader binds the visit to the URL's claim, so `assignment.claimCaseId` IS the URL's claim.
+  *(Blind + Auditor; LOW.)*
+- [x] [Review][Patch] **R2 — The mixed-case leg can fail by chance, about 1 run in 1000.** [`apps/api/tests/integration/claims/ground-inspection.spec.ts:1699–1702`] —
+  AC4 (d). `mixed` upper-cases the characters at EVEN string positions of a random uuid. Hyphens sit at 8, 13, 18, 23, so the
+  hex characters at even positions number 16; when none of them is a letter (about (10/16)^16 ≈ 0.05%) `mixed(gid) === gid` and
+  the guard `expect(mixed(gid)).not.toBe(gid)` fails; the same odds the other way make `mixed(gid) === up(gid)`. Both guards run
+  AFTER the request passed, so the failure is a false red, never a caught bug. Fix: upper-case every other LETTER (count letters, not
+  positions) so the form differs from both lower and upper case whenever the id has two or more letters (odds of failing ≈ 1e-5),
+  or assert only what the leg needs. *(Blind; LOW.)*
+- [x] [Review][Patch] **R3 — UB1's cost and its re-examination point are in the story, not in the code.** [`apps/api/src/modules/claims/claims.ground-inspection.routes.ts:12–19` and the loader JSDoc `:196–205`] —
+  checklist family 9 (deliberate-vs-oversight). The header and the loader say WHY the 404 comes before the conduct gate; neither
+  says what it costs: a caller without the conduct grant who names a mismatched claim now gets a silent 404 and no `authz.denied`
+  line (UB1's own "Cost"; AC2 pins it), and neither says when to look again. Add one sentence to the loader JSDoc: the cost, and
+  that a route whose mismatch should be AUDITED as a denied attempt needs the binding after the gate instead (and then AC3 (c)'s
+  chain order changes). The decision is recorded and tested; this is documentation only. *(Auditor; LOW.)*
+- [x] [Review][Patch] **R4 — A BUILT line says more than the tests do.** [`_bmad-output/implementation-artifacts/deferred-work.md:41`] — checklist family 10 (closure honesty).
+  The 6.27e-D1 line says "upper-case and mixed-case legs on all eleven routes, `schedule` and `read`". The upper-case legs do cover
+  all eleven, `schedule` and `read`; there is exactly ONE mixed-case leg (#2, the visit id only — AC4 (d): "one leg is enough").
+  Reword to "upper-case legs on all eleven routes, `schedule` and `read`; one mixed-case leg (#2)". Annotate, do not delete the
+  old wording. *(Auditor; LOW.)*
+- [x] [Review][Patch] **R5 — The evidence the records cite belongs to the tree before the rebase.** [`6-27f-…md` Debug Log (f)/(i), Change Log v1.2; `deferred-work.md:15`, `:41`; `sprint-status.yaml` ledger `2026-11-30a` / `2026-11-30b`; `-533`'s Status; `epics.md`] —
+  checklist family 10. (i) Five commit ids in the records no longer exist on this branch (table below; old ids resolve only through
+  the backup branch). (ii) "ci:local 41/41 on a freshly recreated container", the per-spec counts, lint / typecheck 32/32 and the
+  unit-suite counts were all measured at base `f6011d6b`; at base `f3a5cf3e` NO gate has run. The risk is low (nothing in the claims
+  module moved; the code commit is patch-id identical) but it is exactly the evidence `done` rests on. Fix, in this order: (a) write
+  the SHA-map table into this story as an annotation (keep the old lines); (b) `pnpm install --frozen-lockfile` (the worktree's
+  `node_modules` is older than main's lockfile); (c) run lint + typecheck for `@twt/api`, the six touched specs alone, the api unit
+  suite, and `pnpm ci:local` once on a freshly created container; (d) record the result as a dated line with the rebased tip's id.
+  Also: `baseline_commit: f6011d6b` in the front matter is no longer the branch point — say so beside it, do not rewrite it.
+  *(Auditor + the rebase; MEDIUM-tolerable: evidence owed, no defect found.)*
+
+  | old | new | what | patch-id |
+  |---|---|---|---|
+  | `504b0755` | `10bd6df9` | governance: Decision `2026-11-29-533` | differs (ledger context) |
+  | `a97acbd4` | `610c06e8` | records for `-533` | differs (ledger context) |
+  | `f4d4f581` | `af9556f5` | story v1.0 | differs (ledger context) |
+  | `91890fa7` | `ae1a3b50` | story v1.1 | identical |
+  | `ddd6c4bd` | `d97b5eec` | dev started | differs (ledger context) |
+  | `54e20ad0` | `1773a64b` | the code | identical |
+  | `db16712d` | `18e01f43` | story v1.2 | differs (ledger context) |
+
+  "differs" = the commit's own added / removed lines are the same set (checked per file); only the surrounding ledger lines changed.
+- [x] [Review][Patch] **R6 — UB1 says "strictly less disclosure"; that is not quite true.** [this file, UB1] —
+  UB1 says a mismatch "now looks exactly like" a missing visit — "strictly less disclosure". True for the ACTION (no write or read
+  crosses claims). For a caller who holds NO conduct grant and knows both ids: a matching pair answers 403 and a mismatched pair
+  answers 404, where before (on the six bound routes) both answered 403. They can now tell whether visit V belongs to claim C.
+  What was already tellable: V exists (403 vs 404) — the loader ran before the gate before this story. What it takes: two
+  unguessable uuids and an admin session inside the Pariwar. Keep UB1 as built (BigDev accepted it: "apply all findings then start
+  bmad-dev-story"); correct the sentence by annotation, and name the one new fact. Not a Panel question: it is the order of two
+  checks in a staff API, nothing a member, family or nominee sees or is owed. `apps/api/src/types.ts` says the 6.18 hooks "never
+  leak a claim's existence"; that is the posture of THOSE routes, and ground-inspection never had it (its loader 404s a missing
+  visit before the gate). *(Blind + Auditor; LOW.)*
+- [x] [Review][Defer] **D1 — No leg pins the id written to a LOG line or an error-constructor argument.** [`claims.ground-inspection.handlers.ts:378`, `:415`, `:452`, `:531`, `:552`, `:564`, `:1116`, `:1362` (the eight `request.log.warn` sites that carry the id at `18e01f43`) and the `GroundInspectionNotActiveError(gid, …)` call sites] —
+  deferred (AC4 (b) names response bodies, audit lines and the storage key; UB3's "log line" clause is met by construction).
+  No leg asserts log content, so — by reading, not by a mutant run — reverting a log site to the raw path id would keep every
+  new leg green. ⚠ Also: this story's Task 2.3 grep hides every line containing
+  `ground_inspection_id: `, so it would not show `ground_inspection_id: ground_inspection_id`. Re-checked here with a sharper grep —
+  every bare-identifier use that is not a key (`rg -n '\bground_inspection_id\b'`, minus the `…: string` types and the
+  `/:ground_inspection_id` URL fragments): exactly eleven `loadAssignment(request, ctx, ground_inspection_id)` calls and eleven
+  `request.params` destructures; every logged / audited value is `gid`, `assignment.…`, `row.…` or `result.…`. So nothing is wrong
+  today. A hermetic source fence in the api unit suite (the Task 2.3 check, made sharper and mechanical) would pin it for good —
+  new scope; BigDev's call. Written to `deferred-work.md` as 6.27f-D1. *(Blind + Edge + Auditor; LOW.)*
+- [x] [Review][Defer] **D2 — The factory's doc comment says the opposite of its code.** [`packages/domain/src/ids/index.ts:66–68`] —
+  deferred, pre-existing. "The value is NOT mutated (no lowercasing)" sits above `return value.toLowerCase()`. This story relies on
+  the lower-casing (UB3, UB4, Trap 3) and AC6 (b) forbids editing `packages/` here. The behaviour IS pinned hermetically by
+  `branded-ids.test.ts` ("lowercases the value", `pariwarId`; the shared factory serves every brand). Written to `deferred-work.md`
+  as 6.27f-D2. *(Edge; LOW.)*
+
+**Dismissed (10):** (1) "`Stash before the check` reads as an instruction" — in this repo's register `⛔` negates the phrase right
+after it, so it reads "do not stash before the check" and the code stashes after; (2) the silent 404 gives no forensic signal —
+intended (AC1: no trace; a missing visit is silent too); (3) a mismatch is asserted over HTTP on 6 of 11 routes in this diff —
+the other five keep their existing R1 / R4 / S2 legs (AC1 (f)); (4) the route-table test does not name WHICH gate sits at
+index 3 and fails if a fifth hook is added — AC3 (c) as written; (5) selection by URL prefix would miss a future visit route under
+another prefix — UB2's choice, and a grep finds none; (6) the route-table spec proves tag, set and order, not the loader's
+behaviour — by design, the AC1 / AC2 legs prove behaviour; (7) "lower-casing of the two brands is pinned only by DB legs" — the
+shared factory is pinned by `branded-ids.test.ts`; (8) AC2 pins the conduct-gate half only — its body asks for `OTHER_DISTRICT`;
+the inspector guard runs in the handler, after every preHandler, by construction; (9) the eleven expected route strings are
+built from a prefix constant, not spelled out whole — each route and method is written, a wrong prefix empties the selection and
+fails the equality; (10) no cross-Pariwar leg for #1, #2, #4, #11 — no new mutation route here; the Pariwar-scoped load is
+unchanged.
+
+**Checklist verdicts (Auditor, confirmed against the code):** family 3 — claim boundary covered by test (AC1 on the five newly
+bound routes; R1 / R4 / S2 on the six already bound), Pariwar scope covered by construction (the load is `(pariwar, id)` under RLS,
+unchanged); family 9 — covered by test (AC2) and the UB1 record, in-code note partial (R3); family 12 (a) covered by test, (b) by
+construction, (c) untouched; family 8 — covered by test (AC4 (b) audit assertions); family 10 — R4, R5. **Mutants M1–M13:** each
+named leg goes RED by reasoning from the code (M11 not observable, as recorded) — the layers could not RUN them; the story's own
+RED lines were recorded on the pre-rebase tree (R5).
+
+#### Patch round — 2026-11-30, "apply every patch" (BigDev: "1")
+
+- **Applied:** R1 (the `deliverInspectionDiscrepancy` doc comment), R3 (the loader JSDoc: the cost, who it applies to, the
+  re-examination point), R2 (the mixed-case helper counts LETTERS, not string positions — over 200,000 random v4 ids the position
+  rule failed its guard 259 times, the letter rule once), R4 (the `deferred-work.md` BUILT line annotated, not rewritten), R6 (UB1
+  annotated, the choice kept), R5 (the SHA map above, the baseline note in the front matter, the result below). D1 and D2 are
+  untouched (deferred). The source edits are two doc comments and one test helper; nothing a request does changed.
+- **The PATCH diff reviewed by the three layers again** (Blind and Edge on the 52-line code diff, the Auditor on the code and the
+  records hunks, each read-only, while `ci:local` ran): 8 distinct items, 7 applied, 1 dismissed. Applied — the loader comment named
+  "a caller without the conduct grant" where the AC2 leg's caller is a `district_admin` of ANOTHER district (a caller with no
+  grant in the Pariwar never reaches the loader: the scope hook answers first), and "the chain order would change" holds only for
+  a new hook after the gate (three layers found this one independently); the R6 annotation said the caller learns "which claim"
+  the visit belongs to, it is "whether it belongs to the claim they name"; the R1 comment said the loader "bound the claim", it
+  checked the visit's claim equals the URL's; the D1 entry counted four log sites, there are eight, and "stays green" was
+  derived by reading, not run; the lead-in claimed "no production code changed" and "no MEDIUM" — both reconciled; R6's location
+  named the Completion Note, which does not contain the phrase. Dismissed — the helper can still fail for a v4 id with fewer than
+  two hex letters, about 1 run in 130,000; the comment states the condition, and a conditional assertion would weaken the leg.
+- **R5 result — evidence on the REBASED tip.** Base `origin/main` `f3a5cf3e`, branch tip `18e01f43` with R1–R4 and R6 applied.
+  Container `twt-6-27f-pg`: `postgres:16.16-alpine` (the CI version; the pre-rebase run used `postgres:16`), on :5448, 223
+  migrations, 0 `clause_versions` rows at the start of each gate run — it was recreated once for the specs and AGAIN right before
+  `ci:local`, because the spec runs had committed one `clause_versions` row. `DATABASE_URL` was set to it on every command (the
+  shell's own points at :5432).
+  - `pnpm install --frozen-lockfile` first (the worktree's `node_modules` was older than main's lockfile).
+  - `pnpm turbo run lint typecheck --filter=@twt/api`: 32/32 tasks, the api lint and typecheck tasks executed (cache miss); run
+    again after the last wording edits: 32/32, exit 0.
+  - Each touched spec run alone, "Test Files 1 passed (1)": `ground-inspection-route-table` 1/1, `ground-inspection` 45/45,
+    `…-questionnaire` 25/25, `…-discrepancy` 21/21, `…-required-routes` 5/5, `verifier-console-ground-inspection` 9/9 — the counts
+    recorded at the old base, no skips.
+  - The api unit suite, after the last wording edits: 92 files, 1204 passed + 1 skipped (two files and 13 tests more than at the
+    old base: main's), `family-account-reach-fence` and `ground-inspection-note-marker-fence` among them. The domain fence
+    `ground-inspection-questionnaire-fence.test.ts`: 8/8.
+  - `pnpm ci:local`: exit 0, **"ci:local PASSED — 41 job(s) green"**, 23:17–23:32. Integration (the live-DB job ran): api 3669 passed
+    + 1 skipped, domain 9220 + 1 skipped, jobs 2427 (the last totals in the log).
+  - ⚠ **What these do not cover.** `ci:local` ran with R1–R4 and R6 applied but BEFORE the last wording edits (the loader comment,
+    the R1 comment, the two annotations, the D1 text — comments and records only); those are covered by the lint, typecheck and
+    api unit runs above and by the 26 static gate jobs of `ci:local` (`friction-budget` … `partner-boundary-invariant`, each its
+    `:test` and `:check`) re-run on the final text: 26/26 — not by a second full `ci:local` (the build, the unit and the live-DB
+    jobs did not run again). The mutants M1–M13 were NOT re-run on the rebased tip: the code commit is
+    patch-id identical to the one they were run on and every leg that names a mutant is green, but the recorded RED lines are the
+    pre-rebase ones.
 
 ## Dev Notes
 
@@ -487,3 +651,4 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story` on the worktree `.claude/w
 | 2026-11-29 | 1.0 | Created by `bmad-create-story 6.27f on worktree` from origin/main `f6011d6b`, after author-commit `2026-11-29-533` (`504b0755`) and its records (`a97acbd4`). Scope: 6.27e-D3 widened to the certificate read; 6.27e-D1 on all eleven routes; UB1–UB5 recommended. Status ready-for-dev. |
 | 2026-11-30 | 1.1 | Validated (`bmad-create-story validate 6.27f on worktree`; three fresh-context verifiers; BigDev: "apply all findings"). Code pins re-read at `f6011d6b` (no `apps` / `packages` change since). Applied: AC4 (a) twins on a second claim (Trap 6 rewritten — the own-visit hide is per claim); AC4 (b) adds #7 / #8 and names the response field per route, with M12 / M13; AC4 (e) pins `read` (`-533` item 3, "every ground-inspection route"); Task 2.3 adds `:1127`, `:1150`, `:1334`, `:1335`, `:1376`, says REPLACE the three existing `const gid` lines, and gives the exact grep; AC3 selects by URL prefix and checks order by position; M4 / M5 corrected; AC1 (d) observable via a `signedReadUrl` spy; Task 0.0 `pnpm install`; Task 1.3 fixes the header's route count; UB1 states its cost (the lost `authz.denied` line); Task 0.2 records UB answers; D3's count restated as a time shift with one real omission; `-533` item 5 quoted and the trace's own addition labelled; families 3 / 9 / 12 said what each covers; the two inverted `⛔` sites fixed (AC5, Task 1.2), the ACs and Tasks put in plain words and the register declared; five pins corrected (`:132–296`, `:851`, `:163`, `:378–418`, the storage key's `claim/` segment). |
 | 2026-11-30 | 1.2 | Dev complete (`bmad-dev-story`, code `54e20ad0`): the loader binds the claim on all eleven visit routes and every path id is read canonically; `requirePathClaim` removed; 15 new legs (RED first), 12 observable mutants RED (M11 not observable, as recorded); ci:local 41/41 on a freshly recreated container. Status in-progress → review. |
+| 2026-11-30 | 1.3 | Code review (`bmad-code-review 6.27f on worktree, also rebase`) on the branch REBASED onto origin/main `f3a5cf3e` (56 commits; backup `backup/6-27f-pre-rebase-2026-11-30`): 0 decision-needed, 6 patch (all applied: R1–R3 doc comments and the mixed-case helper, R4 / R6 annotations, R5 the SHA map and the gates re-run on the rebased tip — `ci:local` 41/41 on a fresh postgres:16.16), 2 defer (6.27f-D1, D2), 10 dismissed; the patch diff reviewed by the three layers again. Status review → done. |

@@ -4,6 +4,26 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: code review of 6-27f-ground-inspection-url-claim-binding-and-uuid-case.md (2026-11-30, HEAD 18e01f43, rebased onto f3a5cf3e)
+
+- **6.27f-D1 — No leg pins the id written to a LOG line or an error-constructor argument. LOW, test gap in 6.27f's own coverage (not
+  pre-existing).** `claims.ground-inspection.handlers.ts` writes the row's canonical id at eight `request.log.warn` sites
+  that carry `ground_inspection_id` (lines 378, 415, 452, 531, 552, 564, 1116, 1362 at `18e01f43`) and at the
+  `GroundInspectionNotActiveError(gid, …)` call sites. No 6.27f leg asserts log content, so — by reading, not by a mutant run —
+  reverting any of them to the raw path id would keep every leg green, because AC4 (b) names response bodies, audit lines and the
+  photo storage key only. Nothing is wrong today: a sharp grep of the bare identifier
+  `ground_inspection_id` (not as a key, not a type, not the URL fragment) finds only the eleven `loadAssignment(request, ctx,
+  ground_inspection_id)` calls. ⚠ The story's own Task 2.3 grep hides every line containing `ground_inspection_id: `, so it is NOT a
+  sufficient fence. **Trigger:** a twelfth visit route, or any handler edit that re-reads `request.params`. **Fix when taken:** a
+  hermetic source fence in the api unit suite ([[project_source_fence_lives_in_api_unit_suite]]) that fails on any use of the raw
+  identifier other than the `loadAssignment` call and the destructure — mutate-tested (a log site reverted → RED).
+- **6.27f-D2 — `uuidBrand`'s doc comment says the opposite of its code. LOW, pre-existing.** `packages/domain/src/ids/index.ts`
+  (the factory's JSDoc, "The value is NOT mutated (no lowercasing)") sits above `return value.toLowerCase()`. 6.27f's binding and
+  its canonical-id reads depend on the lower-casing; `branded-ids.test.ts` pins it for the shared factory. Not edited by 6.27f
+  (its AC6 (b): no change under `packages/`). **Trigger:** the next story that edits `packages/domain/src/ids/index.ts`.
+
+---
+
 ## Deferred from: code review of 6-27e-visitor-reads-own-instructions.md (2026-11-29, round 2, HEAD 0d4b9e9b)
 
 - **6.27e-D3 — The URL-claim binding exists on the new briefing PUT only. MEDIUM, pre-existing.** `requirePathClaim` in
@@ -13,6 +33,9 @@ Tracks findings deferred from code reviews and other quality gates. Each section
   ⭐ **2026-11-29 — HOMED in row `6-27f-ground-inspection-url-claim-binding-and-uuid-case`** (author-commit `2026-11-29-533`, `504b0755`).
   At `f6011d6b` a FIFTH unbound route exists that this item does ⛔ name: the certificate read (`GET …/certificate`); 6.27f binds all eleven.
   ✅ **2026-11-30 — BUILT by 6.27f** (`54e20ad0`, branch `story/6-27f-…`, row `review`): the binding moved into the visit loader preHandler `resolveGroundInspectionAssignment`, so all eleven visit routes (the certificate read included) answer claim B's URL with the SAME 404 `ground_inspection.not_found`, before the conduct gate; `requirePathClaim` removed; `ground-inspection-route-table.spec.ts` proves every route under `…/ground-inspection/` carries the tagged loader. ⛔ Closed until the row is `done`.
+  ✅ **2026-11-30 — CLOSED by 6.27f** (code `1773a64b` since the rebase; it was `54e20ad0`): the row is `done` after code review; all
+  eleven visit routes bind the claim in the loader, the AC1 / AC2 / AC3 legs green, `ci:local` 41/41 on the rebased tip (the story's
+  Review Findings R5). ⚠ NOT yet LANDED on `main` — the landing line is owed when it lands.
 - **6.27e-D4 — An update replaces the briefing in place; the replaced text and its change time are not kept. LOW–MEDIUM, not
   an AC gap.** A reschedule keeps the superseded row; `updateGroundInspectionBriefing` overwrites the one note column, and
   AC11 fixes the audit line as ids only. What a visitor was shown earlier cannot be reconstructed, and the card has no
@@ -39,6 +62,13 @@ Tracks findings deferred from code reviews and other quality gates. Each section
   ⭐ **2026-11-29 — HOMED in row `6-27f-ground-inspection-url-claim-binding-and-uuid-case`** (author-commit `2026-11-29-533`, `504b0755`).
   The 500 is ⛔ the briefing PUT's alone: every one of the eleven routes that loads a visit calls `loadAssignment`.
   ✅ **2026-11-30 — BUILT by 6.27f** (`54e20ad0`, branch `story/6-27f-…`, row `review`): `loadAssignment` compares the path id canonically, every handler writes out the row's ids (audit lines, bodies, logs, the photo storage key), `schedule` audits `ids.claimId(...)`; upper-case and mixed-case legs on all eleven routes, `schedule` and `read`. ⛔ Closed until the row is `done`.
+  ⚠ **2026-11-30 — corrected by the code review (R4):** the upper-case legs DO cover all eleven routes, `schedule` and `read`; there is
+  exactly ONE mixed-case leg (#2, the visit id only — AC4 (d) asks for one). Commit ids on the line above are pre-rebase; the
+  old → new map is in the story's Review Findings R5 (`54e20ad0` → `1773a64b`).
+  ✅ **2026-11-30 — CLOSED by 6.27f** (code `1773a64b` since the rebase; it was `54e20ad0`): the row is `done` after code review;
+  `loadAssignment` compares canonically and every handler writes the row's ids (audit lines, bodies, the photo storage key; the
+  log lines are by construction — 6.27f-D1 records that no leg pins them), the AC4 legs green, `ci:local` 41/41 on the rebased
+  tip (the story's Review Findings R5). ⚠ NOT yet LANDED on `main` — the landing line is owed when it lands.
 - **6.27e-D2 — Shared post-commit audit sink versus invariant family 8. MEDIUM, pre-existing architecture.**
   `claims.ground-inspection.handlers.ts:12–17` explicitly commits mutations before emitting to `AuthAuditSink`, whose
   `emit` API has no transaction. A crash in between can lose an audit after a durable write. Story 6.27e follows its

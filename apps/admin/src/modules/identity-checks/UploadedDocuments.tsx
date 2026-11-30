@@ -16,6 +16,7 @@ import { type AttemptKey, attemptKey } from '../../api/hooks.js';
 import {
   isAccessLost,
   isDisplayNameMissing,
+  isPhotosChanged,
   standingRefusalOf,
   useDestroyIdentityDocumentAadhaar,
   useIdentityDocumentLink,
@@ -81,7 +82,7 @@ export function DocumentImage({ pariwarId, memberId, doc }: { pariwarId: string;
       </div>
       {failed ? (
         <p role="alert" className="text-sm" data-testid={`identity-document-error-${doc.kind}`}>
-          {t.detail.loadError}
+          {t.uploads.photoOpenError}
         </p>
       ) : null}
       {showImage ? (
@@ -133,6 +134,7 @@ export function UploadedDocuments({
   recordWillBeWritten,
   onDestroyed,
   onDestroyFailed,
+  onAlreadyGone,
   onSignedOut,
 }: {
   pariwarId: string;
@@ -150,6 +152,8 @@ export function UploadedDocuments({
    * R28): the forced re-read drops the photo and unmounts this section with the failure line inside it.
    */
   onDestroyFailed: () => void;
+  /** The destroy found the Aadhaar photo ALREADY gone (a 409) — handed UP for the same reason: the re-read may drop the tile and the form (story R53). */
+  onAlreadyGone: () => void;
   /** A destroy answered 401 — the session ended: sign in again (route A's and the E form's do the same). */
   onSignedOut: () => void;
 }): ReactElement {
@@ -168,6 +172,7 @@ export function UploadedDocuments({
           recordWillBeWritten={recordWillBeWritten}
           onDestroyed={onDestroyed}
           onDestroyFailed={onDestroyFailed}
+          onAlreadyGone={onAlreadyGone}
           onSignedOut={onSignedOut}
         />
       ) : null}
@@ -181,6 +186,7 @@ function DestroyAadhaar({
   recordWillBeWritten,
   onDestroyed,
   onDestroyFailed,
+  onAlreadyGone,
   onSignedOut,
 }: {
   pariwarId: string;
@@ -188,11 +194,12 @@ function DestroyAadhaar({
   recordWillBeWritten: boolean;
   onDestroyed: (r: IdentityCheckAadhaarDestroyResponse) => void;
   onDestroyFailed: () => void;
+  onAlreadyGone: () => void;
   onSignedOut: () => void;
 }): ReactElement {
   // The PAGE's outcomes ride on the HOOK (code review round 2, C5): per-call callbacks are dropped once this form unmounts, and a re-read
   // that drops the Aadhaar photo can land before the answer does.
-  const destroy = useDestroyIdentityDocumentAadhaar(pariwarId, memberId, { onDestroyed, onRecordNotWritten: onDestroyFailed, onSignedOut });
+  const destroy = useDestroyIdentityDocumentAadhaar(pariwarId, memberId, { onDestroyed, onRecordNotWritten: onDestroyFailed, onAlreadyGone, onSignedOut });
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState('');
   const [noteMissing, setNoteMissing] = useState(false);
@@ -316,7 +323,7 @@ function DestroyAadhaar({
       ) : null}
       {failed === 'retry' ? (
         <p role="alert" className="text-sm" data-testid="identity-document-destroy-error">
-          {t.form.saveError}
+          {t.uploads.destroyError}
         </p>
       ) : null}
     </div>
@@ -331,16 +338,19 @@ export function UploadReviewForm({
   memberId,
   onSaved,
   onRefused,
+  onPhotosChanged,
   onSignedOut,
 }: {
   pariwarId: string;
   memberId: string;
   onSaved: (outcome: IdentityCheckDocumentsReviewRequest['outcome'] | null) => void;
   onRefused: (r: StandingRefusal) => void;
+  /** The held photos changed under the form (a 400) — the PAGE tells it; this form says nothing of its own (story R53). */
+  onPhotosChanged: () => void;
   /** A save answered 401 — the session ended: sign in again (route A's form does the same). */
   onSignedOut: () => void;
 }): ReactElement {
-  const record = useRecordIdentityDocumentsReview(pariwarId, memberId, { onSaved, onRefused });
+  const record = useRecordIdentityDocumentsReview(pariwarId, memberId, { onSaved, onRefused, onPhotosChanged });
   const keyRef = useRef<AttemptKey | null>(null);
   const saving = useRef(false);
   const [reason, setReason] = useState('');
@@ -369,7 +379,8 @@ export function UploadReviewForm({
           else if (isDisplayNameMissing(err)) setSaveError('display_name');
           // A STANDING refusal (the member no longer awaits a check, a death claim) is told by the page itself through `onRefused`;
           // everything else — a concurrent change, a request still in progress, a 400 "not all held" — is a retry line.
-          else if (standingRefusalOf(err) === null) setSaveError('retry'); // a standing refusal is the page's to tell (`onRefused`)
+          // A standing refusal is the page's to tell (`onRefused`), and so is a held set that CHANGED (`onPhotosChanged`) — a retry mends neither.
+          else if (standingRefusalOf(err) === null && !isPhotosChanged(err)) setSaveError('retry');
         },
       },
     );

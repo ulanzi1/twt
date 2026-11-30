@@ -184,8 +184,32 @@ export function useIdentityDocumentLink(pariwarId: string, memberId: string, doc
   });
 }
 
+/**
+ * The held photos CHANGED under the "Check the uploaded photos" form (another staff member destroyed one; the member did not send
+ * photos): the save answers 400 `identity_validation.invalid_shape` (3.16-W15 — a state conflict through that channel). A retry can
+ * ⛔ mend it, so the form says nothing of its own and the PAGE tells it (BigDev, `2026-11-30-534` item 1; story R53).
+ */
+export function isPhotosChanged(err: unknown): boolean {
+  return err instanceof api.ApiError && err.status === 400 && err.code === 'identity_validation.invalid_shape';
+}
+
+/** The destroy act found the Aadhaar photo already gone (or no longer one staff may act on): 409 `identity_validation.not_eligible`. */
+export function isAlreadyGone(err: unknown): boolean {
+  return err instanceof api.ApiError && err.status === 409 && err.code === 'identity_validation.not_eligible';
+}
+
+/** What the page hears from route E's save — the write's own listeners, and that the held photos changed under the form (story R53). */
+export interface RecordDocumentsReviewListeners extends RecordIdentityCheckListeners {
+  /** The save was refused because the held photos changed (a 400): nothing was saved; the page tells it, the form says nothing. */
+  readonly onPhotosChanged?: () => void;
+}
+
 /** Route E's record ("Check the uploaded photos") — the same listeners and refresh as {@link useRecordIdentityCheck}. */
-export function useRecordIdentityDocumentsReview(pariwarId: string, memberId: string, { onSaved, onRefused }: RecordIdentityCheckListeners = {}) {
+export function useRecordIdentityDocumentsReview(
+  pariwarId: string,
+  memberId: string,
+  { onSaved, onRefused, onPhotosChanged }: RecordDocumentsReviewListeners = {},
+) {
   const qc = useQueryClient();
   const refresh = (): void => {
     void qc.invalidateQueries({ queryKey: identityCheckDetailKey(pariwarId, memberId) });
@@ -213,6 +237,8 @@ export function useRecordIdentityDocumentsReview(pariwarId: string, memberId: st
       // (a concurrent change) means the page's photo list is STALE: re-read it, so the form and the images stop being offered.
       // ⛔ A missing display name (patch review F8): no re-read can mend it, and every detail read is an AUDITED one.
       if (isDisplayNameMissing(err)) return;
+      // Said in the SAME step that starts the re-read — the form unmounts with it (story R53).
+      if (isPhotosChanged(err)) onPhotosChanged?.();
       if (err instanceof api.ApiError && (err.status === 400 || err.status === 409)) refresh();
     },
   });
@@ -228,6 +254,8 @@ export interface DestroyListeners {
   readonly onDestroyed?: (r: IdentityCheckAadhaarDestroyResponse) => void;
   /** The photo IS deleted but the RECORD of it could not be written (a 503). */
   readonly onRecordNotWritten?: () => void;
+  /** The act found the Aadhaar photo already gone — another staff member deleted it first (a 409 `not_eligible`; 3.16-W16, story R53). */
+  readonly onAlreadyGone?: () => void;
   /** The session ended (a 401): sign in again. */
   readonly onSignedOut?: () => void;
 }
@@ -239,7 +267,11 @@ function destroyFailureChangesThePage(err: api.ApiError): boolean {
 }
 
 /** The destroy act (DL8). An outcome that changes what the page may show re-reads the detail and the queue (the photo list changed). */
-export function useDestroyIdentityDocumentAadhaar(pariwarId: string, memberId: string, { onDestroyed, onRecordNotWritten, onSignedOut }: DestroyListeners = {}) {
+export function useDestroyIdentityDocumentAadhaar(
+  pariwarId: string,
+  memberId: string,
+  { onDestroyed, onRecordNotWritten, onAlreadyGone, onSignedOut }: DestroyListeners = {},
+) {
   const qc = useQueryClient();
   const refresh = (): void => {
     void qc.invalidateQueries({ queryKey: identityCheckDetailKey(pariwarId, memberId) });
@@ -261,6 +293,7 @@ export function useDestroyIdentityDocumentAadhaar(pariwarId: string, memberId: s
         return;
       }
       if (err.status === 503 && err.code === 'identity_validation.audit_unavailable') onRecordNotWritten?.();
+      if (isAlreadyGone(err)) onAlreadyGone?.();
       if (destroyFailureChangesThePage(err)) refresh();
     },
   });

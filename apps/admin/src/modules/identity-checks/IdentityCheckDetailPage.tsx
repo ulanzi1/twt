@@ -78,6 +78,27 @@ export function IdentityCheckDetailView({ pariwarId, memberId }: { pariwarId: st
   const [destroyed, setDestroyed] = useState<IdentityCheckAadhaarDestroyResponse | null>(null);
   // The destroy act's RECORD could not be written after the photo was deleted (code review R28) — held HERE, like `destroyed`.
   const [destroyRecordFailed, setDestroyRecordFailed] = useState(false);
+  // BigDev, 2026-11-30 (`2026-11-30-534`; story R53, R54) — three more things the PAGE holds, for the same reason: the re-read that follows
+  // can drop the control that raised them. A destroy that found the photo ALREADY gone (3.16-W16); a "Check the uploaded photos" save refused
+  // because the held photos CHANGED; and that the Aadhaar photo is GONE — its tile, its Destroy button and the uploaded-photos form leave the
+  // page at ONCE, ⛔ waiting for a re-read that the same outage can fail (a stale tile beside "that photo was already deleted").
+  const [destroyAlreadyGone, setDestroyAlreadyGone] = useState(false);
+  const [photosChanged, setPhotosChanged] = useState(false);
+  const [aadhaarGone, setAadhaarGone] = useState(false);
+  // "…Reload the page to see where it stands." is advice for a page that could not re-read. When a re-read that FAILED has RECOVERED the
+  // page shows where it stands, and the line goes (R54). ⛔ When the FIRST re-read succeeds the line stays: it also says the record is missing.
+  const sawRereadFail = useRef(false);
+  useEffect(() => {
+    if (!destroyRecordFailed) {
+      sawRereadFail.current = false;
+      return;
+    }
+    if (detail.isError) sawRereadFail.current = true;
+    else if (sawRereadFail.current) {
+      sawRereadFail.current = false;
+      setDestroyRecordFailed(false);
+    }
+  }, [destroyRecordFailed, detail.isError]);
   const savedRef = useRef<HTMLDivElement>(null);
   const standingRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -201,6 +222,10 @@ export function IdentityCheckDetailView({ pariwarId, memberId }: { pariwarId: st
   }
 
   const d = detail.data;
+  // What is still held, as far as this page knows: the server's list, less the Aadhaar photo once it is known gone (R54).
+  const photosShown = d.documents === null ? null : (aadhaarGone ? d.documents.filter((x) => x.kind !== 'aadhaar_masked') : d.documents);
+  const heldPhotos = photosShown !== null && photosShown.length > 0 ? photosShown : null;
+  const reviewable = d.documents_reviewable && !aadhaarGone && !photosChanged;
   // A CONFIRMATION that went through ends the check AT ONCE: the member is not awaiting one, whatever the stale data still says.
   const confirmedNow = saved === 'confirmed';
   const deathReported = d.death_reported || refusal === 'death_reported';
@@ -227,7 +252,7 @@ export function IdentityCheckDetailView({ pariwarId, memberId }: { pariwarId: st
       {awaiting ? (
         <p className="mt-2 text-sm" data-testid="identity-check-lead">
           {/* Story 3.16 (DL12 (a)) — a member who sent photos gets the route-E lead while those photos are all held. */}
-          {d.documents_reviewable ? t.detail.leadUploads : t.detail.lead}
+          {reviewable ? t.detail.leadUploads : t.detail.lead}
         </p>
       ) : null}
 
@@ -250,14 +275,21 @@ export function IdentityCheckDetailView({ pariwarId, memberId }: { pariwarId: st
       <IdentityFacts d={d} pariwarId={pariwarId} awaiting={awaiting} onSignedOut={signIn} onPressRefused={() => setPressRefused(true)} />
       {/* Story 3.16 (DL9 (a), DL8a) — the photos the server lets this viewer see (any state but anonymized; under a claim filed
           for the death, the Aadhaar photo only), each ONE audited read, and the destroy act. */}
-      {d.documents !== null ? (
+      {heldPhotos !== null ? (
         <UploadedDocuments
           pariwarId={pariwarId}
           memberId={memberId}
-          documents={d.documents}
+          documents={heldPhotos}
           recordWillBeWritten={awaiting}
           onDestroyed={setDestroyed}
-          onDestroyFailed={() => setDestroyRecordFailed(true)}
+          onDestroyFailed={() => {
+            setDestroyRecordFailed(true);
+            setAadhaarGone(true);
+          }}
+          onAlreadyGone={() => {
+            setDestroyAlreadyGone(true);
+            setAadhaarGone(true);
+          }}
           onSignedOut={signIn}
         />
       ) : null}
@@ -274,13 +306,27 @@ export function IdentityCheckDetailView({ pariwarId, memberId }: { pariwarId: st
             {t.uploads.destroyRecordNotWritten}
           </p>
         ) : null}
+        {destroyAlreadyGone ? (
+          <p className="mt-3 text-sm font-medium" data-testid="identity-document-destroy-already-gone">
+            {t.uploads.destroyAlreadyGone}
+          </p>
+        ) : null}
       </div>
-      {awaiting && d.sent_photos && !d.documents_reviewable ? (
+      {awaiting && d.sent_photos && !reviewable ? (
         /* All gone → the approved line; SOME gone (the rest still listed above) → the second line (code review D2, option A). */
         <p className="mt-3 text-sm" data-testid="identity-check-photos-gone">
-          {d.documents === null ? t.detail.photosGone : t.detail.photosPartlyGone}
+          {heldPhotos === null ? t.detail.photosGone : t.detail.photosPartlyGone}
         </p>
       ) : null}
+      {/* ALWAYS mounted: the "Check the uploaded photos" save refused because the held photos changed (BigDev, story R53) — held HERE, the form
+          unmounts with the re-read. */}
+      <div role="status" data-testid="identity-check-photos-changed-region">
+        {photosChanged ? (
+          <p className="mt-3 text-sm font-medium" data-testid="identity-check-photos-changed">
+            {t.uploads.reviewPhotosChanged}
+          </p>
+        ) : null}
+      </div>
       <History d={d} />
 
       {/* ALWAYS mounted (a live region inserted already populated is often ignored); the text is what arrives. `tabIndex` so a save can focus it. */}
@@ -288,8 +334,15 @@ export function IdentityCheckDetailView({ pariwarId, memberId }: { pariwarId: st
         {saved !== null ? <p data-testid="identity-check-saved">{saved === 'confirmed' ? t.form.savedConfirmed : t.form.savedNotConfirmed}</p> : null}
       </div>
       {/* Story 3.16 (DL9 (d)) — "Check the uploaded photos" FIRST; route A's forms stay below it (the ruled fallback). */}
-      {awaiting && d.documents_reviewable ? (
-        <UploadReviewForm pariwarId={pariwarId} memberId={memberId} onSaved={setSaved} onRefused={setRefusal} onSignedOut={signIn} />
+      {awaiting && reviewable ? (
+        <UploadReviewForm
+          pariwarId={pariwarId}
+          memberId={memberId}
+          onSaved={setSaved}
+          onRefused={setRefusal}
+          onPhotosChanged={() => setPhotosChanged(true)}
+          onSignedOut={signIn}
+        />
       ) : null}
       {awaiting ? <RecordForms pariwarId={pariwarId} memberId={memberId} onRefused={setRefusal} onSaved={setSaved} onSignedOut={signIn} /> : null}
     </main>

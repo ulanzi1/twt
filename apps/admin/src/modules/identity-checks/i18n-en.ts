@@ -28,6 +28,9 @@
 // Code review D2 (BigDev, 2026-11-30, option A): `detail.photosPartlyGone` is NEW and approved; the E form's could-not-confirm note
 // carries `uploads.destroyNoteLead` WORD FOR WORD (the same warning, a second place). Code review D3 (BigDev, option A):
 // `uploads.destroyRecordNotWritten` is NEW and approved — the line for a destroy whose record could not be written.
+// BigDev, 2026-11-30 (one question round after the browser and device passes; decision log `2026-11-30-534` item 1; story D5, R53): four
+// more NEW lines, approved VERBATIM — `uploads.destroyAlreadyGone`, `uploads.reviewPhotosChanged`, `uploads.photoOpenError` and
+// `uploads.destroyError`. The last two take the place, for a PHOTO and for the DESTROY act only, of `detail.loadError` and `form.saveError`.
 
 /** The contract's queue routes (`IdentityCheckQueueEntry.route`) — a test pins this to the contract's enum. */
 type QueueRoute = 'documents' | 'typed';
@@ -129,6 +132,11 @@ export const identityCheckEn = {
     objectPending: 'Deleted. The stored copy will be removed within a few minutes.',
     // Code review D3 (BigDev, 2026-11-30, option A): the destroy act's own failure line — the photo IS deleted, its record is not.
     destroyRecordNotWritten: 'The photo was deleted, but the record of it could not be written. Reload the page to see where it stands.',
+    // BigDev, 2026-11-30 (`2026-11-30-534` item 1), verbatim:
+    destroyAlreadyGone: 'That photo was already deleted. The page now shows what is still held.',
+    reviewPhotosChanged: 'The photos changed while you were reading, so nothing was saved. The page now shows what is still held.',
+    photoOpenError: 'This photo could not be opened. Press Show again.',
+    destroyError: 'The photo could not be deleted. Try again.',
     showAgain: 'Show again',
     // The selfie tile's caption — BigDev, 2026-11-30 (the browser pass found the selfie captioned "Photo on record", the DigiLocker
     // row's words; DL12 approved no caption for it).

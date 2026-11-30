@@ -198,7 +198,7 @@ describe('Story 3.16 — the E form’s could-not-confirm path and its failures 
 
   it.each([
     ['a concurrent change (409)', new ApiError(409, 'identity_validation.concurrent', 'x')],
-    ['a 400 "the photos are not all held"', new ApiError(400, 'validation.failed', 'x')],
+    ['a 400 validation error (not the held-photos 400 — R53 has that)', new ApiError(400, 'validation.failed', 'x')],
   ])('⭐ R16 — %s is a try-again line AND re-reads the detail EXACTLY once more', async (_name, error) => {
     recordIdentityDocumentsReview.mockRejectedValue(error);
     await fillAndSend();
@@ -206,6 +206,40 @@ describe('Story 3.16 — the E form’s could-not-confirm path and its failures 
     await waitFor(() => expect(getIdentityCheckDetail).toHaveBeenCalledTimes(2));
     await settle();
     expect(getIdentityCheckDetail).toHaveBeenCalledTimes(2); // the page's own read, and the one refresh — ⛔ a third
+  });
+
+  it('⭐ R53 — the held photos CHANGED (a 400 `invalid_shape`): the FORM says nothing of its own (⛔ a try-again line — a retry mends nothing) and tells the page ONCE', async () => {
+    recordIdentityDocumentsReview.mockRejectedValue(new ApiError(400, 'identity_validation.invalid_shape', 'x'));
+    const onPhotosChanged = vi.fn();
+    renderWithClient(<UploadReviewForm pariwarId={PARIWAR} memberId={M} onSaved={vi.fn()} onRefused={vi.fn()} onPhotosChanged={onPhotosChanged} onSignedOut={vi.fn()} />);
+    fireEvent.change(await screen.findByTestId('upload-review-reason'), { target: { value: 'documents_unreadable' } });
+    fireEvent.change(screen.getByTestId('upload-review-note'), { target: { value: 'Blurred' } });
+    fireEvent.click(screen.getByTestId('upload-review-could-not-confirm'));
+    await waitFor(() => expect(onPhotosChanged).toHaveBeenCalledTimes(1));
+    await settle();
+    expect(screen.queryByTestId('upload-review-save-error')).toBeNull();
+    expect(onPhotosChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['the re-read lands (the form unmounts with it)', false],
+    ['the re-read FAILS too (the same outage — stale data stays)', true],
+  ])('⭐ R53 — the held photos CHANGED: the PAGE tells it in the approved words and the form goes AT ONCE; %s', async (_name, rereadFails) => {
+    getIdentityCheckDetail.mockResolvedValueOnce(detail());
+    if (rereadFails) getIdentityCheckDetail.mockRejectedValue(new ApiError(503, 'identity_validation.audit_unavailable', 'x'));
+    else getIdentityCheckDetail.mockResolvedValue(detail({ documents: [docs[0], docs[2]], documents_reviewable: false }));
+    recordIdentityDocumentsReview.mockRejectedValue(new ApiError(400, 'identity_validation.invalid_shape', 'x'));
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    fireEvent.change(await screen.findByTestId('upload-review-reason'), { target: { value: 'documents_unreadable' } });
+    fireEvent.change(screen.getByTestId('upload-review-note'), { target: { value: 'Blurred' } });
+    fireEvent.click(screen.getByTestId('upload-review-could-not-confirm'));
+    expect(await screen.findByTestId('identity-check-photos-changed')).toHaveTextContent(
+      'The photos changed while you were reading, so nothing was saved. The page now shows what is still held.',
+    );
+    await waitFor(() => expect(screen.queryByTestId('identity-check-upload-review')).toBeNull()); // gone at once, ⛔ left standing over stale data
+    await settle();
+    expect(screen.getByTestId('identity-check-photos-changed')).toBeInTheDocument(); // it survives the re-read
+    expect(screen.queryByTestId('upload-review-save-error')).toBeNull();
   });
 
   it('⭐ patch review F8 — a save with NO display name re-reads NOTHING (no re-read can mend it; every one is audited)', async () => {
@@ -220,7 +254,7 @@ describe('Story 3.16 — the E form’s could-not-confirm path and its failures 
     // The FORM alone: inside the page it unmounts the moment the refusal lands, so "no try-again line" could never fail there.
     recordIdentityDocumentsReview.mockRejectedValue(new ApiError(409, 'identity_validation.death_reported', 'x'));
     const onRefused = vi.fn();
-    renderWithClient(<UploadReviewForm pariwarId={PARIWAR} memberId={M} onSaved={vi.fn()} onRefused={onRefused} onSignedOut={vi.fn()} />);
+    renderWithClient(<UploadReviewForm pariwarId={PARIWAR} memberId={M} onSaved={vi.fn()} onRefused={onRefused} onPhotosChanged={vi.fn()} onSignedOut={vi.fn()} />);
     fireEvent.change(await screen.findByTestId('upload-review-reason'), { target: { value: 'documents_unreadable' } });
     fireEvent.change(screen.getByTestId('upload-review-note'), { target: { value: 'Blurred' } });
     fireEvent.click(screen.getByTestId('upload-review-could-not-confirm'));
@@ -309,7 +343,7 @@ describe('Story 3.16 — each photo is ONE audited read (DL9 (c), I6)', () => {
   it('⭐ a failed read is ⛔ retried — one request, an error line and "Show again"', async () => {
     getIdentityDocumentLink.mockRejectedValueOnce(new Error('503'));
     renderWithClient(<DocumentImage pariwarId={PARIWAR} memberId={M} doc={docs[2] as never} />);
-    expect(await screen.findByTestId('identity-document-error-selfie')).toBeInTheDocument();
+    expect(await screen.findByTestId('identity-document-error-selfie')).toHaveTextContent('This photo could not be opened. Press Show again.');
     expect(getIdentityDocumentLink).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('identity-document-show-again-selfie')).toBeInTheDocument();
   });
@@ -361,7 +395,7 @@ describe('Story 3.16 — each photo is ONE audited read (DL9 (c), I6)', () => {
   it('⭐ R16 — an image that FAILS to load at storage shows the error line and "Show again" (⛔ a broken-image icon and nothing else); a double press is ONE audited read', async () => {
     renderWithClient(<DocumentImage pariwarId={PARIWAR} memberId={M} doc={docs[0] as never} />);
     fireEvent.error(await screen.findByTestId('identity-document-image-pan_card'));
-    expect(await screen.findByTestId('identity-document-error-pan_card')).toHaveTextContent(t.detail.loadError);
+    expect(await screen.findByTestId('identity-document-error-pan_card')).toHaveTextContent('This photo could not be opened. Press Show again.'); // R53: ⛔ the page's "The identity check could not be loaded."
     expect(screen.queryByTestId('identity-document-image-pan_card')).toBeNull();
     let release!: (v: unknown) => void;
     getIdentityDocumentLink.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
@@ -491,6 +525,11 @@ describe('Story 3.16 — the destroy act (AC 10, DL12 (d), (f))', () => {
     expect(t.uploads.destroyConfirm).toBe('The photo is deleted at once and cannot be recovered.');
     expect(t.uploads.objectPending).toBe('Deleted. The stored copy will be removed within a few minutes.');
     expect(t.uploads.showAgain).toBe('Show again');
+    // BigDev, 2026-11-30 (`2026-11-30-534` item 1) — four lines approved VERBATIM (story R53):
+    expect(t.uploads.destroyAlreadyGone).toBe('That photo was already deleted. The page now shows what is still held.');
+    expect(t.uploads.reviewPhotosChanged).toBe('The photos changed while you were reading, so nothing was saved. The page now shows what is still held.');
+    expect(t.uploads.photoOpenError).toBe('This photo could not be opened. Press Show again.');
+    expect(t.uploads.destroyError).toBe('The photo could not be deleted. Try again.');
     expect(t.detail.photosGone).toBe('The uploaded photos were deleted. Use the form below.');
     expect(t.detail.photosPartlyGone).toBe('Some of the uploaded photos were deleted. Only the photos shown here are still held. Use the form below.');
   });
@@ -512,6 +551,13 @@ describe('Story 3.16 — every destroy outcome is told, each in its own words (c
     fireEvent.click(screen.getByTestId('identity-document-destroy-submit'));
   };
   const settle = () => new Promise((r) => setTimeout(r, 80));
+  // Like `press`, but it queues NO read of its own: a test that scripts the first read AND the re-read says both itself.
+  const pressOnly = async (note = 'Showed all twelve digits') => {
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    fireEvent.click(await screen.findByTestId('identity-document-destroy-open'));
+    fireEvent.change(screen.getByTestId('identity-document-destroy-note'), { target: { value: note } });
+    fireEvent.click(screen.getByTestId('identity-document-destroy-submit'));
+  };
 
   it('⭐ no display name → its approved line, ⛔ silence — and ⛔ a re-read (every detail read is an audited one; none can mend it)', async () => {
     getIdentityCheckDetail.mockResolvedValue(detail());
@@ -541,7 +587,8 @@ describe('Story 3.16 — every destroy outcome is told, each in its own words (c
     getIdentityCheckDetail.mockResolvedValue(detail());
     destroyIdentityDocumentAadhaar.mockRejectedValue(error);
     await press();
-    expect(await screen.findByTestId('identity-document-destroy-error')).toHaveTextContent(t.form.saveError);
+    expect(await screen.findByTestId('identity-document-destroy-error')).toHaveTextContent('The photo could not be deleted. Try again.'); // R53: ⛔ "The check could not be saved."
+    expect(screen.queryByTestId('identity-document-destroy-already-gone')).toBeNull(); // ⛔ "already deleted" for a failure a retry can mend
     await settle();
     expect(getIdentityCheckDetail).toHaveBeenCalledTimes(detailReads); // a server answer re-reads once; a network failure re-reads nothing
   });
@@ -562,6 +609,49 @@ describe('Story 3.16 — every destroy outcome is told, each in its own words (c
     expect(screen.queryByTestId('identity-document-destroy-error')).toBeNull(); // ⛔ "The check could not be saved. Try again."
   });
 
+  it('⭐ R53 — the destroy finds the photo ALREADY gone (a 409 `not_eligible`): the page tells it in the approved words, the line SURVIVES the re-read that drops the tile, ⛔ the try-again line', async () => {
+    getIdentityCheckDetail.mockResolvedValueOnce(detail());
+    getIdentityCheckDetail.mockResolvedValue(detail({ documents: [docs[0], docs[2]], documents_reviewable: false })); // another staff member deleted it first
+    destroyIdentityDocumentAadhaar.mockRejectedValue(new ApiError(409, 'identity_validation.not_eligible', 'x'));
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    fireEvent.click(await screen.findByTestId('identity-document-destroy-open'));
+    fireEvent.change(screen.getByTestId('identity-document-destroy-note'), { target: { value: 'Showed all twelve digits' } });
+    fireEvent.click(screen.getByTestId('identity-document-destroy-submit'));
+    await waitFor(() => expect(screen.queryByTestId('identity-document-aadhaar_masked')).toBeNull());
+    expect(screen.getByTestId('identity-document-destroy-already-gone')).toHaveTextContent('That photo was already deleted. The page now shows what is still held.');
+    expect(screen.getByTestId('identity-document-destroy-status')).toContainElement(screen.getByTestId('identity-document-destroy-already-gone'));
+    expect(screen.queryByTestId('identity-document-destroy-error')).toBeNull();
+  });
+
+  it.each([
+    ['already deleted (a 409 `not_eligible`)', new ApiError(409, 'identity_validation.not_eligible', 'x'), 'identity-document-destroy-already-gone'],
+    ['deleted, its record not written (a 503)', new ApiError(503, 'identity_validation.audit_unavailable', 'x'), 'identity-document-destroy-record-failed'],
+  ])('⭐ R54 — the Aadhaar photo is %s but the re-read FAILS too (the same outage): its tile, its Destroy button and the uploaded-photos form go AT ONCE — ⛔ a stale tile beside the line', async (_name, error, lineId) => {
+    getIdentityCheckDetail.mockResolvedValueOnce(detail());
+    getIdentityCheckDetail.mockRejectedValue(new ApiError(503, 'identity_validation.audit_unavailable', 'x')); // the re-read: the audit sink is down for reads too
+    destroyIdentityDocumentAadhaar.mockRejectedValue(error);
+    await pressOnly();
+    expect(await screen.findByTestId(lineId)).toBeInTheDocument();
+    expect(await screen.findByTestId('identity-check-refresh-error')).toBeInTheDocument(); // the re-read DID fail: the stale detail stays on screen
+    expect(screen.queryByTestId('identity-document-aadhaar_masked')).toBeNull();
+    expect(screen.queryByTestId('identity-document-destroy-open')).toBeNull();
+    expect(screen.queryByTestId('identity-check-upload-review')).toBeNull(); // a photo is gone: the set is no longer all held
+    expect(screen.getByTestId('identity-document-pan_card')).toBeInTheDocument(); // the others are still listed
+  });
+
+  it('⭐ R54 — "…Reload the page to see where it stands." goes when a re-read that FAILED has RECOVERED ("Try again"); ⛔ while the page still could not re-read', async () => {
+    getIdentityCheckDetail.mockResolvedValueOnce(detail());
+    getIdentityCheckDetail.mockRejectedValueOnce(new ApiError(503, 'identity_validation.audit_unavailable', 'x')); // the forced re-read fails
+    getIdentityCheckDetail.mockResolvedValue(detail({ documents: [docs[0], docs[2]], documents_reviewable: false })); // "Try again" lands
+    destroyIdentityDocumentAadhaar.mockRejectedValue(new ApiError(503, 'identity_validation.audit_unavailable', 'x'));
+    await pressOnly();
+    expect(await screen.findByTestId('identity-check-refresh-error')).toBeInTheDocument();
+    expect(screen.getByTestId('identity-document-destroy-record-failed')).toBeInTheDocument(); // still advice the page needs
+    fireEvent.click(screen.getByTestId('identity-check-retry'));
+    await waitFor(() => expect(screen.queryByTestId('identity-document-destroy-record-failed')).toBeNull());
+    expect(screen.queryByTestId('identity-check-refresh-error')).toBeNull();
+  });
+
   it.each([
     ['a failure that changes nothing — a rate limit (429)', new ApiError(429, 'rate_limited', 'x')],
     ['a failure that changes nothing — a validation error (400)', new ApiError(400, 'validation.failed', 'x')],
@@ -570,7 +660,7 @@ describe('Story 3.16 — every destroy outcome is told, each in its own words (c
     getIdentityCheckDetail.mockResolvedValue(detail());
     destroyIdentityDocumentAadhaar.mockRejectedValue(error);
     await press();
-    expect(await screen.findByTestId('identity-document-destroy-error')).toHaveTextContent(t.form.saveError);
+    expect(await screen.findByTestId('identity-document-destroy-error')).toHaveTextContent('The photo could not be deleted. Try again.');
     await settle();
     expect(getIdentityCheckDetail).toHaveBeenCalledTimes(1);
   });

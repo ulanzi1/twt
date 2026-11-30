@@ -9,14 +9,17 @@ import { useT } from '@twt/i18n/react'
 import type { IdentityDocumentKind } from '@twt/contracts'
 import { CameraView, useCameraPermissions } from 'expo-camera'
 import { usePreventScreenCapture } from 'expo-screen-capture'
-import { Button, H2, Paragraph, Spinner, Text, YStack } from 'tamagui'
+import { ApiError } from '@twt/api-client'
+import { H2, Paragraph, Text, YStack } from 'tamagui'
 
 import { announce } from '../../lib/announce'
 import { ERROR_COLOR } from './colors'
 import { newIdempotencyKey } from '../../lib/idempotency-key'
+import { CALL_TIMEOUT_MS, CallTimeoutError, withTimeout } from '../../lib/with-timeout'
 import type { AadhaarGateRefusal, AadhaarGateResult } from './aadhaar-gate'
-import { gateAadhaarStill, type GateImage } from './aadhaar-gate-ports'
-import { deleteCapture, moveCaptureIntoFlow } from './capture-files'
+import { createNativeGatePorts, gateAadhaarStill, type GateImage } from './aadhaar-gate-ports'
+import { BigButton } from './BigButton'
+import { deleteCapture, moveCaptureIntoFlow, newFlowFileUri } from './capture-files'
 
 /** Which line a refusal shows (DL12a). `full_number_visible` is branch (b)'s — unreachable in branch (a); fail-closed to "read". */
 export const GATE_REFUSAL_KEY: Record<AadhaarGateRefusal, string> = {
@@ -40,11 +43,40 @@ export interface CaptureStepProps {
   readonly onUploaded: (kind: IdentityDocumentKind) => void
   /** Test seam — the gate (default: the native ports). */
   readonly gate?: (uri: string) => Promise<AadhaarGateResult<GateImage>>
+  /**
+   * The typed-in route (O1 — open to everyone), offered on the camera-denied screen and after any refusal (code review D1, option A):
+   * the consent screen's approved link, ⛔ a new word. Without it the only way out of a dead end is the system back button.
+   */
+  readonly onUseTypedRoute?: () => void
+  /** The server says the storage consent is no longer current (409 `consent_required`): back to the consent step. */
+  readonly onConsentRequired?: () => void
+  /** The server says the person is no longer `pending-kyc` (409 `kyc.not_pending`) — they are already past this step. */
+  readonly onNotPending?: () => void
 }
+
+/** Failures that retrying the SAME photo can never mend (a type, a size, an unreadable file): a retake, ⛔ "check your connection". */
+const PERMANENT_UPLOAD_CODES: ReadonlySet<string> = new Set([
+  'kyc_documents.unsupported_type',
+  'kyc_documents.too_large',
+  'kyc_documents.empty',
+  'kyc_documents.unreadable',
+  'kyc_documents.field_not_allowed',
+])
 
 type Phase = 'camera' | 'checking' | 'preview' | 'uploading'
 
-export function CaptureStep({ kind, guidanceKey, facing, gated, upload, onUploaded, gate = gateAadhaarStill }: CaptureStepProps) {
+export function CaptureStep({
+  kind,
+  guidanceKey,
+  facing,
+  gated,
+  upload,
+  onUploaded,
+  gate,
+  onUseTypedRoute,
+  onConsentRequired,
+  onNotPending,
+}: CaptureStepProps) {
   const t = useT()
   usePreventScreenCapture(`identity-documents-${kind}`)
   const [permission, requestPermission, getPermission] = useCameraPermissions()
@@ -53,9 +85,28 @@ export function CaptureStep({ kind, guidanceKey, facing, gated, upload, onUpload
   const [phase, setPhase] = useState<Phase>('camera')
   const [previewUri, setPreviewUri] = useState<string | null>(null)
   const [refusal, setRefusal] = useState<{ key: string; n: number } | null>(null)
+  // The last upload was ABANDONED at its time limit and may still land (code review round 2, C1/C4): Retake would then send a DIFFERENT
+  // photo under a new key and the slow first one could land AFTER it and replace it — so only the SAME photo is retried ("Use", the
+  // same key, a replay), until the server has answered once.
+  const [unknownOutcome, setUnknownOutcome] = useState(false)
   const files = useRef<Set<string>>(new Set())
   const key = useRef<string>(newIdempotencyKey())
   const busy = useRef(false)
+  // Code review R2 — false once the step has unmounted: a still or a gate that finishes AFTER that must delete what it made (the
+  // unmount cleanup below has already run, so nothing else ever would) and must not touch state.
+  const alive = useRef(true)
+  // The preview line is spoken when a photo is TAKEN, ⛔ when a failed upload sends the person back to the same preview (patch review
+  // F1: that return fired the effect again, speaking "Check the photo…" straight after the failure line).
+  const previewJustTaken = useRef(false)
+  // Every path the gate's `blank` port is handed to write is TRACKED from the moment it is minted (code review R2, patch review F2):
+  // the gate discards a blanked copy it refuses itself, and if that delete ever fails the step's own cleanup — unmount, retake, a
+  // good upload — deletes it again. ⛔ A blanked copy nobody holds a path to.
+  const trackOutput = (): string => {
+    const uri = newFlowFileUri()
+    files.current.add(uri)
+    return uri
+  }
+  const runGate = gate ?? ((uri: string) => gateAadhaarStill(uri, createNativeGatePorts(trackOutput)))
 
   // The heading is spoken ONCE on arrival (AC 16).
   const heading = t(guidanceKey)
@@ -82,13 +133,14 @@ export function CaptureStep({ kind, guidanceKey, facing, gated, upload, onUpload
   }, [getPermission])
 
   // I2 — leaving the step deletes every file it made.
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
       for (const f of files.current) deleteCapture(f)
       files.current.clear()
-    },
-    [],
-  )
+    }
+  }, [])
 
   // A refusal is spoken each time it is SET — even with the same words (Trap 14; `announce` makes repeats distinct).
   useEffect(() => {
@@ -96,49 +148,95 @@ export function CaptureStep({ kind, guidanceKey, facing, gated, upload, onUpload
     // deps: spoken per set, ⛔ per render
   }, [refusal])
 
-  function forgetFiles(): void {
+  const denied = permission !== null && !permission.granted && (!permission.canAskAgain || permission.status === 'denied')
+  // The camera-denied state is REACHABLE (AC 3) and a screen-reader person must hear it (family 13 (d), code review R9): the
+  // heading announced on arrival says what to photograph, not that the camera is off. ONE speech — ⛔ also a live region.
+  useEffect(() => {
+    if (denied) announce(t('kyc_documents.camera_denied'))
+    // deps: once per entry into the denied state
+  }, [denied])
+  // The photo is taken and the screen swaps to its preview: the Take button (which held focus) is gone, so a screen-reader person is
+  // told what is on screen now — the Aadhaar's approved "check the photo" line, or the step's own heading for the others.
+  useEffect(() => {
+    if (phase === 'preview' && previewJustTaken.current) {
+      previewJustTaken.current = false
+      announce(gated ? t('kyc_documents.preview_aadhaar_blanked') : heading)
+    }
+    // deps: once per photo TAKEN — ⛔ a return to the preview after a failed upload
+  }, [phase])
+
+  /** Delete every file this step made — ⛔ state (the preview stays until the parent swaps the step). */
+  function deleteFiles(): void {
     for (const f of files.current) deleteCapture(f)
     files.current.clear()
+  }
+  function forgetFiles(): void {
+    deleteFiles()
     setPreviewUri(null)
   }
 
   async function takePhoto(): Promise<void> {
     if (busy.current || camera.current === null) return
     busy.current = true
+    // The camera's own still, until it has been MOVED into the flow's folder — if the move throws it is still this path.
+    let shotUri: string | undefined
     try {
       const shot = await camera.current.takePictureAsync(PICTURE_OPTIONS)
-      if (!shot?.uri) throw new Error('no photo')
-      const raw = moveCaptureIntoFlow(shot.uri)
+      shotUri = shot?.uri
+      if (!shotUri) throw new Error('no photo')
+      if (!alive.current) {
+        deleteCapture(shotUri) // the step went while the camera was working: the unmount cleanup has already run
+        return
+      }
+      const raw = moveCaptureIntoFlow(shotUri)
+      shotUri = undefined // moved: `raw` is tracked from here
       files.current.add(raw)
       if (!gated) {
+        setRefusal(null) // a refusal from an EARLIER try is not this photo's (code review R32) — ⛔ a retake alert beside an accepted preview
         setPreviewUri(raw)
+        previewJustTaken.current = true
         setPhase('preview')
         return
       }
       setPhase('checking')
-      const result = await gate(raw)
-      // The raw still may show the whole number — gone the moment the gate has run, pass or refuse.
+      const result = await runGate(raw)
+      // The raw still may show the whole number — gone the moment the gate has run, pass or refuse. (A refused gate has already
+      // deleted its own blanked copy — code review R2.)
       deleteCapture(raw)
       files.current.delete(raw)
+      if (!alive.current) {
+        // The step went while the gate was running: the unmount cleanup has already run, so everything the gate made — a passed
+        // image, and every output path it was handed (tracked) — is deleted here.
+        if (result.ok) deleteCapture(result.image.uri)
+        deleteFiles()
+        return
+      }
       if (result.ok) {
         files.current.add(result.image.uri)
+        setRefusal(null) // a refusal from an EARLIER try is not this photo's — ⛔ a retake alert beside an accepted preview
         setPreviewUri(result.image.uri)
+        previewJustTaken.current = true
         setPhase('preview')
       } else {
         setRefusal((r) => ({ key: GATE_REFUSAL_KEY[result.reason], n: (r?.n ?? 0) + 1 }))
         setPhase('camera')
       }
     } catch {
-      forgetFiles()
-      setRefusal((r) => ({ key: GATE_REFUSAL_KEY.check_failed, n: (r?.n ?? 0) + 1 }))
-      setPhase('camera')
+      // A still the camera wrote but the move never took (a full disk, a folder that would not create) is deleted here.
+      if (shotUri !== undefined) deleteCapture(shotUri)
+      deleteFiles()
+      if (alive.current) {
+        setPreviewUri(null)
+        setRefusal((r) => ({ key: GATE_REFUSAL_KEY.check_failed, n: (r?.n ?? 0) + 1 }))
+        setPhase('camera')
+      }
     } finally {
       busy.current = false
     }
   }
 
   function retake(): void {
-    if (busy.current) return
+    if (busy.current || unknownOutcome) return
     forgetFiles()
     key.current = newIdempotencyKey()
     setRefusal(null)
@@ -152,12 +250,31 @@ export function CaptureStep({ kind, guidanceKey, facing, gated, upload, onUpload
     try {
       const form = new FormData()
       form.append('file', { uri: previewUri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob)
-      await upload(form, kind, key.current)
-      forgetFiles()
+      // Bounded (code review round 2, C4): the api-client has no timeout, and on a half-open connection an upload would leave every
+      // control on this screen dead. A timeout is an UNKNOWN outcome, ⛔ a failure: the same photo is retried under the same key.
+      await withTimeout(upload(form, kind, key.current), CALL_TIMEOUT_MS)
+      // Deleted at once (I2) but the preview is NOT cleared: the parent swaps the step this tick, and a cleared preview would show
+      // the live camera with Take enabled for a frame (code review R10).
+      deleteFiles()
       onUploaded(kind)
-    } catch {
-      setRefusal((r) => ({ key: 'kyc_documents.upload_failed', n: (r?.n ?? 0) + 1 }))
-      setPhase('preview')
+    } catch (e) {
+      setUnknownOutcome(e instanceof CallTimeoutError)
+      const code = e instanceof ApiError ? e.code : null
+      if (code === 'kyc_documents.consent_required' && onConsentRequired !== undefined) {
+        onConsentRequired()
+      } else if (code === 'kyc.not_pending' && onNotPending !== undefined) {
+        onNotPending()
+      } else if (code !== null && PERMANENT_UPLOAD_CODES.has(code)) {
+        // This photo can never be accepted: a NEW key (a replay would answer the same refusal) and back to the camera — ⛔ "check
+        // your connection", which a person can do nothing about.
+        key.current = newIdempotencyKey()
+        forgetFiles()
+        setRefusal((r) => ({ key: GATE_REFUSAL_KEY.check_failed, n: (r?.n ?? 0) + 1 }))
+        setPhase('camera')
+      } else {
+        setRefusal((r) => ({ key: 'kyc_documents.upload_failed', n: (r?.n ?? 0) + 1 }))
+        setPhase('preview')
+      }
     } finally {
       busy.current = false
     }
@@ -178,12 +295,16 @@ export function CaptureStep({ kind, guidanceKey, facing, gated, upload, onUpload
     </H2>
   )
 
-  if (permission !== null && !permission.granted && (!permission.canAskAgain || permission.status === 'denied')) {
+  if (denied) {
     return (
       <YStack flex={1} justify="center" gap="$4" px="$6" bg="$background">
         {header}
+        {/* The device-verified pattern: `announce()` above speaks it, the `alert` role stays, ⛔ a live region. */}
         <Text accessibilityRole="alert">{t('kyc_documents.camera_denied')}</Text>
         <BigButton label={t('kyc_documents.camera_open_settings')} onPress={() => void Linking.openSettings()} />
+        {onUseTypedRoute !== undefined ? (
+          <BigButton testID="identity-documents-capture-alternative" label={t('kyc_documents.consent_alternative_link')} onPress={onUseTypedRoute} />
+        ) : null}
       </YStack>
     )
   }
@@ -193,8 +314,23 @@ export function CaptureStep({ kind, guidanceKey, facing, gated, upload, onUpload
       <YStack flex={1} gap="$4" px="$6" py="$4" bg="$background">
         {header}
         {gated ? <Paragraph>{t('kyc_documents.preview_aadhaar_blanked')}</Paragraph> : null}
-        <Image source={{ uri: previewUri }} style={{ flex: 1, width: '100%' }} resizeMode="contain" accessibilityIgnoresInvertColors />
+        <Image
+          source={{ uri: previewUri }}
+          style={{ flex: 1, width: '100%' }}
+          resizeMode="contain"
+          accessibilityIgnoresInvertColors
+          // The person must be able to tell what will be sent (family 13): the step's own approved line names the photo.
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel={heading}
+        />
         {refusalLine}
+        {refusal !== null && phase === 'preview' && onUseTypedRoute !== undefined ? (
+          // D4 (BigDev, option A; code review R52): an upload the server keeps refusing (the switch went off, a profile now exists, a
+          // claim filed for the death) must not be a dead end — the consent screen's approved link, ⛔ a new word, shown ONLY while the
+          // failure line is. ⚠ If the fallback switch is what went off, the typed-in route is behind the same switch and refuses too.
+          <BigButton testID="identity-documents-capture-alternative" label={t('kyc_documents.consent_alternative_link')} onPress={onUseTypedRoute} />
+        ) : null}
         <BigButton
           testID="identity-documents-use"
           label={phase === 'uploading' ? t('kyc_documents.review_busy') : t('kyc_documents.camera_use')}
@@ -202,7 +338,9 @@ export function CaptureStep({ kind, guidanceKey, facing, gated, upload, onUpload
           onPress={() => void usePhoto()}
           accent
         />
-        <BigButton testID="identity-documents-retake" label={t('kyc_documents.camera_retake')} onPress={retake} />
+        {/* Retake does nothing while an upload is out (`retake()` returns at once): disabled, so a screen-reader user hears that
+            (code review R37), ⛔ an enabled button that is silent. */}
+        <BigButton testID="identity-documents-retake" label={t('kyc_documents.camera_retake')} onPress={retake} disabled={phase === 'uploading' || unknownOutcome} />
       </YStack>
     )
   }
@@ -214,6 +352,10 @@ export function CaptureStep({ kind, guidanceKey, facing, gated, upload, onUpload
         <CameraView ref={camera} style={{ flex: 1 }} facing={facing} mirror={false} animateShutter />
       </YStack>
       {refusalLine}
+      {refusal !== null && onUseTypedRoute !== undefined ? (
+        // D1 (option A): after a refusal the typed-in route is one tap away — the consent screen's approved link, ⛔ a new word.
+        <BigButton testID="identity-documents-capture-alternative" label={t('kyc_documents.consent_alternative_link')} onPress={onUseTypedRoute} />
+      ) : null}
       <BigButton
         testID="identity-documents-take"
         label={t('kyc_documents.camera_take')}
@@ -222,34 +364,5 @@ export function CaptureStep({ kind, guidanceKey, facing, gated, upload, onUpload
         accent
       />
     </YStack>
-  )
-}
-
-/** A ≥ 48 dp button whose (long Hindi) label wraps — `noTextWrap` + its own `Text` ([[project_tamagui_button_text_one_line]]). */
-export function BigButton(props: {
-  readonly label: string
-  readonly onPress: () => void
-  readonly busy?: boolean
-  readonly accent?: boolean
-  readonly disabled?: boolean
-  readonly testID?: string
-}) {
-  return (
-    <Button
-      testID={props.testID}
-      theme={props.accent === true ? 'accent' : undefined}
-      chromeless={props.accent !== true}
-      height="auto"
-      minH={56}
-      py="$3"
-      noTextWrap
-      disabled={props.disabled === true || props.busy === true}
-      accessibilityRole="button"
-      accessibilityLabel={props.label}
-      accessibilityState={{ disabled: props.disabled === true || props.busy === true, busy: props.busy === true }}
-      onPress={props.onPress}
-    >
-      {props.busy === true ? <Spinner /> : <Text text="center">{props.label}</Text>}
-    </Button>
   )
 }

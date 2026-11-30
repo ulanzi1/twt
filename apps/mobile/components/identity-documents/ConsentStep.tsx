@@ -10,7 +10,7 @@ import { H2, Paragraph, Text, XStack, YStack } from 'tamagui'
 
 import { announce } from '../../lib/announce'
 import { ERROR_COLOR } from './colors'
-import { BigButton } from './CaptureStep'
+import { BigButton } from './BigButton'
 
 const CONTENT = StyleSheet.create({ c: { flexGrow: 1, justifyContent: 'center' } }).c
 const BOX_TICKED = String.fromCharCode(0x2611)
@@ -85,6 +85,8 @@ export function ConsentStep({ onConsent, onUseTypedRoute }: ConsentStepProps) {
           </XStack>
         </Pressable>
         {failed > 0 ? (
+          // The device-verified pattern (AC 16, `f38de52f`): `announce()` speaks it, the `alert` role stays, and there is ⛔ an
+          // `accessibilityLiveRegion` — the live region was what made TalkBack read the refusal twice, ⛔ the role.
           <Text key={failed} color={ERROR_COLOR} accessibilityRole="alert">
             {t('kyc_documents.upload_failed')}
           </Text>

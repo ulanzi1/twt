@@ -7,10 +7,21 @@
 /** A call that never settles must not freeze the screen: the api-client transport has no timeout. */
 export const CALL_TIMEOUT_MS = 15_000
 
+/**
+ * The call was ABANDONED, not aborted (code review round 2, C1): the request is still running and may yet commit. A caller that must
+ * not act on an unknown outcome as if it were a failure (a Submit, an upload) tells this apart from a server answer.
+ */
+export class CallTimeoutError extends Error {
+  public constructor() {
+    super('call timed out')
+    this.name = 'CallTimeoutError'
+  }
+}
+
 /** Settles with `promise`, or rejects once `ms` pass; the original rejection passes through and the timer is cleared on settle. */
 export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('call timed out')), ms)
+    const timer = setTimeout(() => reject(new CallTimeoutError()), ms)
     promise.then(
       (value) => {
         clearTimeout(timer)

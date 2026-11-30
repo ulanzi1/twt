@@ -44,5 +44,12 @@ node_modules
 .env.production.local
 
 .expo
-ios
-android
+# The `expo prebuild` output at the app root only. ⛔ Unanchored `ios` / `android` also matched `modules/aadhaar-gate/android/`, the
+# in-repo native module's own sources (Story 3.16, code review R1) — a clean clone then had no native gate. The module's Gradle
+# `build/` output stays out through the ROOT `.gitignore`'s `build/` rule (that is the only Gradle rule there — code review R39); its
+# other by-products are ignored here, so running Gradle in the module, or opening it in Android Studio, leaves nothing for `git add -A`.
+/ios
+/android
+modules/*/android/.gradle/
+modules/*/android/.cxx/
+modules/*/android/local.properties

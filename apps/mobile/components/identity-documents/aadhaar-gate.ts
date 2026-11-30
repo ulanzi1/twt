@@ -41,6 +41,12 @@ export interface AadhaarGatePorts<Img> {
   detectBarcodes(image: Img): Promise<BarcodeResult>
   /** Paint every rectangle opaque on a copy of the image, in the decoded image's pixels, and return the copy. */
   blank(image: Img, rects: readonly PixelRect[]): Promise<Img>
+  /**
+   * Delete the copy `blank` returned (code review R2). A blanked copy is WRITTEN before it is checked; when the check then
+   * refuses it, nothing else holds a reference to it — and it is the copy most likely to still show digits. REQUIRED, ⛔ optional:
+   * an `Img` that owns a file must say how to remove it. Best effort: a failure here never changes the refusal.
+   */
+  discard(image: Img): Promise<void> | void
 }
 
 export interface AadhaarGateGeometry {
@@ -81,10 +87,25 @@ export type AadhaarGateResult<Img> =
 
 /** Letters OCR confuses with digits. Used ONLY to find more runs to blank or refuse on — never to pass a still. */
 const CONFUSABLE = new Set(['O', 'o', 'D', 'Q', 'I', 'l', '|', 'i', '!', 'Z', 'z', 'S', 's', 'B', 'b', 'G', 'g', 'q'])
-const EN_DASH = String.fromCharCode(0x2013)
 const TIMES = String.fromCharCode(0x00d7)
-const isSeparator = (c: string) => c === ' ' || c === '\t' || c === '-' || c === EN_DASH || c === '.'
-const MASKED = new RegExp(`[xX${TIMES}*]{4}[\\s\\-${EN_DASH}.]*[xX${TIMES}*]{4}[\\s\\-${EN_DASH}.]*([0-9]{4})(?![0-9])`)
+/**
+ * What may sit BETWEEN the digits of one number (code review R12, R35): a space (any Unicode space — a no-break space, a thin space),
+ * a hyphen or any dash variant, a dot, a middle dot, a bullet or a hyphenation point (OCR reads printed gaps as any of them).
+ * Numeric code points, ⛔ escapes. ⛔ A slash or a comma: "18/01/1980" is a date the staff must be able to read, and merging it would
+ * blank it. A wider set only MERGES runs — more is blanked or refused, never less. The masked-line pattern below is built FROM this
+ * set, so the two cannot disagree (R35: "XXXX·XXXX·1234" gave no masked evidence while the digit runs already merged across "·").
+ */
+const SEPARATOR_CODES: ReadonlySet<number> = new Set([
+  0x09, 0x20, 0x2d, 0x2e, 0xa0, 0xb7, 0x2007, 0x2009, 0x202f, 0x2010, 0x2011, 0x2012, 0x2013, 0x2014, 0x2015, 0x2212, 0x2022, 0x2027, 0x2219,
+  0x22c5,
+])
+const isSeparator = (c: string) => SEPARATOR_CODES.has(c.codePointAt(0) ?? -1) || /\s/.test(c)
+// The separators as a character-class body, built from the SAME set (escaping the four characters a class treats specially).
+const SEPARATOR_CLASS = [...SEPARATOR_CODES]
+  .map((code) => String.fromCodePoint(code))
+  .map((c) => (c === '-' || c === '\\' || c === ']' || c === '^' ? `\\${c}` : c))
+  .join('')
+const MASKED = new RegExp(`[xX${TIMES}*]{4}[\\s${SEPARATOR_CLASS}]*[xX${TIMES}*]{4}[\\s${SEPARATOR_CLASS}]*([0-9]{4})(?![0-9])`)
 
 const isDigit = (c: string) => c >= '0' && c <= '9'
 const isDigitLike = (c: string) => isDigit(c) || CONFUSABLE.has(c)
@@ -214,8 +235,30 @@ function planText(ocr: OcrResult, allowFullBlank: boolean): TextPlan {
   return { maskedLast4, fullNumberLast4, blanks, fullNumbers, longRuns }
 }
 
+/**
+ * A number the OCR returned in ROWS (code review R12): two or more CONSECUTIVE lines that are each exactly one group of four real
+ * digits ("0063" / "5263" / "7977" one under another). `runsOf` reads one line at a time, so it never sees them as one number —
+ * and a masked-looking line elsewhere could then supply the positive evidence while this stays visible. It is used ONLY to refuse
+ * (and to fail the second read) — never to pass a still, never to choose what to blank. Deliberately NARROW: a line of four
+ * digits beside a line of six (a helpline, a PIN code) is not a number, and refusing it would add retakes nobody measured.
+ */
+function digitRowsFormLongRun(ocr: OcrResult): boolean {
+  let rows = 0
+  for (const line of ocr.lines) {
+    const kept = [...line.text].filter((c) => !isSeparator(c))
+    // Four digit-LIKE characters, at least two of them real digits (code review R35): "S263" / "OO63" are a group of four the OCR
+    // misread — `runsOf` already tolerates look-alikes, so a row detector that did not would reset on the one misread row.
+    if (kept.length === 4 && kept.every(isDigitLike) && kept.filter(isDigit).length >= 2) {
+      rows += 1
+      if (rows >= 2) return true
+    } else rows = 0
+  }
+  return false
+}
+
 /** The second read: no digit-like run of 8 or more anywhere, and every kept group of four still there, alone in its run. */
 function verifyBlanked(ocr: OcrResult, keptLast4: readonly string[], maskedLast4: readonly string[]): boolean {
+  if (digitRowsFormLongRun(ocr)) return false
   const lone4 = new Set<string>()
   const masked = new Set<string>()
   for (const line of ocr.lines) {
@@ -268,6 +311,15 @@ export async function runAadhaarGate<Img>(
     ...(h.cornerPoints !== undefined ? { cornerPoints: h.cornerPoints.map((p) => ({ x: p.x, y: p.y })) } : {}),
   }))
   const plan = planText(ocr, branch === 'blank_full_number')
+  // A number the OCR split into rows cannot be blanked as one (the boxes are per line): ⛔ pass it, ask for a clearer photo.
+  if (digitRowsFormLongRun(ocr)) {
+    return {
+      ok: false,
+      reason: 'unreadable',
+      // Nothing was blanked on this path — ⛔ say it was (code review R35).
+      stats: { maskedGroups: plan.maskedLast4.length, fullNumbersBlanked: 0, longRunsBlanked: 0, barcodesBlanked: 0 },
+    }
+  }
   const stats: AadhaarGateStats = {
     maskedGroups: plan.maskedLast4.length,
     fullNumbersBlanked: branch === 'blank_full_number' ? plan.fullNumberLast4.length : 0,
@@ -297,17 +349,28 @@ export async function runAadhaarGate<Img>(
       padding: paddingFor(hits, BARCODE_PADDING_OF_SIDE, codeScale),
     }),
   ]
-  let blanked: Img
+  let blanked: Img | undefined
   let second: OcrResult
   let secondCodes: BarcodeResult
+  // Every refusal from here on has a blanked copy on disk (or may have): it is removed before the refusal is returned.
+  const refuseAfterBlank = async (): Promise<AadhaarGateResult<Img>> => {
+    if (blanked !== undefined) {
+      try {
+        await ports.discard(blanked)
+      } catch {
+        // best effort — the caller tracks every path it handed the `blank` port, so its own cleanup (unmount, retake, a good upload) deletes it again; the next cold start's sweep is the last line
+      }
+    }
+    return { ok: false, reason: 'check_failed', stats }
+  }
   try {
     blanked = await ports.blank(image, rects)
     second = await ports.ocr(blanked)
     secondCodes = await ports.detectBarcodes(blanked)
   } catch {
-    return { ok: false, reason: 'check_failed', stats }
+    return refuseAfterBlank()
   }
-  if (secondCodes.hits.length > 0) return { ok: false, reason: 'check_failed', stats }
-  if (!verifyBlanked(second, plan.fullNumberLast4, plan.maskedLast4)) return { ok: false, reason: 'check_failed', stats }
+  if (secondCodes.hits.length > 0) return refuseAfterBlank()
+  if (!verifyBlanked(second, plan.fullNumberLast4, plan.maskedLast4)) return refuseAfterBlank()
   return { ok: true, image: blanked, evidence, stats }
 }

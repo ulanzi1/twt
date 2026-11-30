@@ -9,7 +9,7 @@ import { H2, Input, Paragraph, Text, YStack } from 'tamagui'
 import { announce } from '../../lib/announce'
 import { ERROR_COLOR } from './colors'
 import { manualNameMessageKey } from '../../lib/kyc-manual-name'
-import { BigButton } from './CaptureStep'
+import { BigButton } from './BigButton'
 
 export interface DetailsStepProps {
   readonly name: string
@@ -27,6 +27,12 @@ export function DetailsStep({ name, dob, onChange, onContinue }: DetailsStepProp
     // deps: once on arrival
   }, [])
   const nameNotEnglish = manualNameMessageKey(name) === 'kyc.manual_name_english'
+  // Code review R38: the inline "English letters" alert is an `alert` Text — and a role alone is not spoken (R9, the device pass):
+  // it is announced ONCE when it appears (the transition), ⛔ on every keystroke while it stays.
+  useEffect(() => {
+    if (nameNotEnglish) announce(t('kyc.manual_name_english'))
+    // deps: only the transition into the state
+  }, [nameNotEnglish])
 
   function next(): void {
     const nameKey = manualNameMessageKey(name)
@@ -49,7 +55,10 @@ export function DetailsStep({ name, dob, onChange, onContinue }: DetailsStepProp
       <H2 accessibilityRole="header">{title}</H2>
       <Input
         value={name}
-        onChangeText={(v) => onChange({ name: v, dob })}
+        onChangeText={(v) => {
+          setProblem(null) // an error about the OLD value is not shown beside the new one (code review R10)
+          onChange({ name: v, dob })
+        }}
         placeholder={t('kyc.manual_name')}
         height={48}
         maxLength={200}
@@ -62,12 +71,18 @@ export function DetailsStep({ name, dob, onChange, onContinue }: DetailsStepProp
       ) : null}
       <Input
         value={dob}
-        onChangeText={(v) => onChange({ name, dob: v })}
+        onChangeText={(v) => {
+          setProblem(null)
+          onChange({ name, dob: v })
+        }}
         placeholder={t('kyc.manual_dob')}
         height={48}
+        // The server refuses more than 40 characters (a 400 the person could not understand) — stopped at the field.
+        maxLength={40}
         accessibilityLabel={t('kyc.manual_dob')}
       />
       {problem !== null && !(problem.key === 'kyc.manual_name_english' && nameNotEnglish) ? (
+        // The device-verified pattern (AC 16, `f38de52f`): `announce()` in `next()` speaks it, the `alert` role stays, ⛔ a live region.
         <Text key={problem.n} color={ERROR_COLOR} accessibilityRole="alert">
           {t(problem.key)}
         </Text>
@@ -81,6 +96,8 @@ export interface ReviewStepProps {
   readonly name: string
   readonly dob: string
   readonly onSubmit: () => Promise<void>
+  /** The typed-in route (D4, BigDev: A; code review R52) — offered ONLY while a failure line shows. */
+  readonly onUseTypedRoute?: () => void
 }
 
 export const REVIEW_ROW_KEYS = [
@@ -89,7 +106,7 @@ export const REVIEW_ROW_KEYS = [
   'kyc_documents.review_selfie_sent',
 ] as const
 
-export function ReviewStep({ name, dob, onSubmit }: ReviewStepProps) {
+export function ReviewStep({ name, dob, onSubmit, onUseTypedRoute }: ReviewStepProps) {
   const t = useT()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<{ key: string; n: number } | null>(null)
@@ -104,12 +121,19 @@ export function ReviewStep({ name, dob, onSubmit }: ReviewStepProps) {
     if (inFlight.current) return
     inFlight.current = true
     setBusy(true)
+    setFailed(null) // the line of the PREVIOUS try is not this one's (code review round 2, C2)
     announce(t('kyc_documents.review_busy'))
     try {
       await onSubmit()
-    } catch (e) {
-      const key = e instanceof Error && e.message.startsWith('kyc') ? e.message : 'kyc_documents.upload_failed'
+    } catch {
+      // ONE fixed approved line (code review R10): the old code used an error's MESSAGE as a catalog key — an unknown key makes `t()`
+      // throw. A consent no longer current and a person already past this step are handled by the flow BEFORE this point. ⚠ What is
+      // left still reads "check your connection" even when a retry cannot mend it (a 409 `manual_fallback_disabled` /
+      // `digilocker_profile_exists`, a 4xx): there are no approved words for those — a generic "could not be saved" line is owed
+      // (BigDev's to approve; recorded in the story's review notes).
+      const key = 'kyc_documents.upload_failed'
       setFailed((f) => ({ key, n: (f?.n ?? 0) + 1 }))
+      announce(t(key)) // the line had the `alert` role and NO announce(); the device pass found a role alone is not spoken (R9)
     } finally {
       inFlight.current = false
       setBusy(false)
@@ -122,8 +146,9 @@ export function ReviewStep({ name, dob, onSubmit }: ReviewStepProps) {
       {REVIEW_ROW_KEYS.map((k) => (
         <Paragraph key={k}>{t(k)}</Paragraph>
       ))}
-      <Paragraph>{name}</Paragraph>
-      <Paragraph>{dob}</Paragraph>
+      {/* Each row says WHICH field it is (patch review F3) — the approved field names, ⛔ a new word; the visible text stays the value. */}
+      <Paragraph accessibilityLabel={`${t('kyc.manual_name')}: ${name}`}>{name}</Paragraph>
+      <Paragraph accessibilityLabel={`${t('kyc.manual_dob')}: ${dob}`}>{dob}</Paragraph>
       {failed !== null ? (
         <Text key={failed.n} color={ERROR_COLOR} accessibilityRole="alert">
           {t(failed.key)}
@@ -136,6 +161,11 @@ export function ReviewStep({ name, dob, onSubmit }: ReviewStepProps) {
         onPress={() => void submit()}
         accent
       />
+      {failed !== null && !busy && onUseTypedRoute !== undefined ? (
+        // D4 (option A): a Submit the server keeps refusing is not a dead end — the consent screen's approved link, ⛔ a new word,
+        // while the failure line shows. ⚠ If the fallback switch is what went off, the typed-in route refuses too.
+        <BigButton testID="identity-documents-review-alternative" label={t('kyc_documents.consent_alternative_link')} onPress={onUseTypedRoute} />
+      ) : null}
     </YStack>
   )
 }

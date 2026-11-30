@@ -1,0 +1,24 @@
+// Story 3.16 (Task 1.6 — BigDev: "Small in-repo module") — the Aadhaar gate's native ports. Latin OCR only (⛔ the four other
+// scripts a wrapper would bundle), the barcode detector returning BOXES only (⛔ the payload reaches JS — I3).
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'org.teacherswelfaretrust'
+version = '1.0.0'
+
+android {
+  namespace "org.teacherswelfaretrust.aadhaargate"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // Both BUNDLE their models (⛔ a download at first use).
+  implementation 'com.google.mlkit:text-recognition:16.0.1'
+  implementation 'com.google.mlkit:barcode-scanning:17.3.0'
+  implementation 'androidx.exifinterface:exifinterface:1.3.7'
+}

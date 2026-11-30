@@ -5,7 +5,7 @@
 
 import { AadhaarGateModule, type AadhaarGateNative } from '../../modules/aadhaar-gate'
 import { runAadhaarGate, type AadhaarGatePorts, type AadhaarGateResult } from './aadhaar-gate'
-import { newFlowFileUri } from './capture-files'
+import { deleteCapture, newFlowFileUri } from './capture-files'
 
 export interface GateImage {
   readonly uri: string
@@ -16,7 +16,11 @@ function native(): AadhaarGateNative {
   return AadhaarGateModule
 }
 
-export function createNativeGatePorts(newOutputUri: () => string = newFlowFileUri): AadhaarGatePorts<GateImage> {
+export function createNativeGatePorts(
+  newOutputUri: () => string = newFlowFileUri,
+  // The blanked copy of a still the gate then REFUSED (code review R2) — deleted by the gate itself, ⛔ left for the next cold start.
+  deleteFile: (uri: string) => void = deleteCapture,
+): AadhaarGatePorts<GateImage> {
   return {
     async ocr(image) {
       const r = await native().recognizeText(image.uri)
@@ -44,8 +48,19 @@ export function createNativeGatePorts(newOutputUri: () => string = newFlowFileUr
       }
     },
     async blank(image, rects) {
-      const out = await native().blank(image.uri, rects, newOutputUri())
-      return { uri: out.uri }
+      const target = newOutputUri()
+      try {
+        const out = await native().blank(image.uri, rects, target)
+        return { uri: out.uri }
+      } catch (e) {
+        // Code review R35: the native module opens its output stream BEFORE it compresses, so a `blank` that fails mid-write leaves a
+        // partial JPEG at `target` — which the gate cannot discard (it never got a result). The port that minted the path deletes it.
+        deleteFile(target)
+        throw e
+      }
+    },
+    discard(image) {
+      deleteFile(image.uri)
     },
   }
 }

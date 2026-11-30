@@ -65,8 +65,9 @@ function ports(s: Script) {
     return i === img ? (s.codes ?? qr()) : (s.secondCodes ?? NO_CODES)
   })
   const blank = vi.fn<(i: Img, rects: readonly PixelRect[]) => Promise<Img>>(async () => out)
-  const p: AadhaarGatePorts<Img> = { ocr: ocrFn, detectBarcodes: codesFn, blank }
-  return { img, out, p, ocrFn, codesFn, blank }
+  const discard = vi.fn<(i: Img) => Promise<void>>(async () => undefined)
+  const p: AadhaarGatePorts<Img> = { ocr: ocrFn, detectBarcodes: codesFn, blank, discard }
+  return { img, out, p, ocrFn, codesFn, blank, discard }
 }
 
 const FULL = line(900, '0063', '5263', '7977')
@@ -239,5 +240,153 @@ describe('runAadhaarGate — fail-closed in both branches', () => {
     const r = await runAadhaarGate(t.img, t.p, GEOMETRY, 'blank_full_number')
     const text = JSON.stringify(r)
     for (const g of ['0063', '5263', '7977']) expect(text).not.toContain(g)
+  })
+})
+
+// ── Code review R2 — a blanked copy that FAILED its check is deleted, ⛔ left in the cache ────────────────────────────────────
+
+describe('runAadhaarGate — the blanked copy of a refused still is discarded (R2)', () => {
+  const REFUSED_AFTER_BLANK: [string, Script][] = [
+    ['the second read throws', { first: ocr(NAME, DOB, FULL), ocrThrows: 'second' }],
+    ['a barcode survives the blanking', { first: ocr(NAME, DOB, FULL), secondCodes: qr() }],
+    ['a run of eight digits survives the blanking', { first: ocr(NAME, DOB, FULL), second: ocr(NAME, DOB, line(900, '0063', '5263', '7977')) }],
+    ['the kept four are gone from the second read', { first: ocr(NAME, DOB, FULL), second: ocr(NAME, DOB) }],
+  ]
+  for (const [label, script] of REFUSED_AFTER_BLANK) {
+    it(`${label} → refused \`check_failed\`, and the blanked copy is discarded exactly once`, async () => {
+      const t = ports(script)
+      const r = await runAadhaarGate(t.img, t.p, GEOMETRY, 'blank_full_number')
+      expect(r).toMatchObject({ ok: false, reason: 'check_failed' })
+      expect(t.blank).toHaveBeenCalledTimes(1)
+      expect(t.discard).toHaveBeenCalledTimes(1)
+      expect(t.discard).toHaveBeenCalledWith(t.out) // the BLANKED copy — never the raw still
+    })
+  }
+
+  it('a pass keeps the blanked copy (it is the image the person sees and sends): nothing is discarded', async () => {
+    const t = ports({ first: ocr(NAME, DOB, FULL) })
+    const r = await runAadhaarGate(t.img, t.p, GEOMETRY, 'blank_full_number')
+    expect(r).toMatchObject({ ok: true, evidence: 'blanked' })
+    expect(t.discard).not.toHaveBeenCalled()
+  })
+
+  it('a refusal BEFORE the blank has no copy to discard (no QR, nothing readable, a failed first read)', async () => {
+    for (const script of [{ first: ocr(NAME, DOB, FULL), codes: NO_CODES }, { first: ocr(NAME, DOB) }, { first: ocr(NAME), ocrThrows: 'first' as const }]) {
+      const t = ports(script)
+      expect((await runAadhaarGate(t.img, t.p, GEOMETRY, 'blank_full_number')).ok).toBe(false)
+      expect(t.blank).not.toHaveBeenCalled()
+      expect(t.discard).not.toHaveBeenCalled()
+    }
+  })
+
+  it('a `blank` that itself throws wrote nothing to discard; and a `discard` that throws never changes the refusal', async () => {
+    const t = ports({ first: ocr(NAME, DOB, FULL) })
+    t.blank.mockRejectedValueOnce(new Error('canvas failed'))
+    expect(await runAadhaarGate(t.img, t.p, GEOMETRY, 'blank_full_number')).toMatchObject({ ok: false, reason: 'check_failed' })
+    expect(t.discard).not.toHaveBeenCalled()
+    const u = ports({ first: ocr(NAME, DOB, FULL), secondCodes: qr() })
+    u.discard.mockRejectedValueOnce(new Error('file is gone'))
+    expect(await runAadhaarGate(u.img, u.p, GEOMETRY, 'blank_full_number')).toMatchObject({ ok: false, reason: 'check_failed' })
+    expect(u.discard).toHaveBeenCalledTimes(1)
+  })
+})
+
+// ── Code review R12 — separators and rows ────────────────────────────────────────────────────────────────────────────────
+
+describe('runAadhaarGate — a number the OCR printed with odd separators or in rows (R12)', () => {
+  const NBSP = String.fromCharCode(0xa0)
+  const EM_DASH = String.fromCharCode(0x2014)
+  const MINUS = String.fromCharCode(0x2212)
+  const MIDDLE_DOT = String.fromCharCode(0xb7)
+  const THIN = String.fromCharCode(0x2009)
+  const BULLET = String.fromCharCode(0x2022)
+  const HYPHENATION_POINT = String.fromCharCode(0x2027)
+  const BULLET_OPERATOR = String.fromCharCode(0x2219)
+  const DOT_OPERATOR = String.fromCharCode(0x22c5)
+  const NB_HYPHEN = String.fromCharCode(0x2011)
+  /** Does any rectangle cover the point? (the digits' centres — code review R44: the legs say WHERE the blanking landed.) */
+  const covers = (rects: readonly PixelRect[], x: number, y: number): boolean =>
+    rects.some((r) => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height)
+
+  for (const [label, sep] of [
+    ['a bullet', BULLET],
+    ['a hyphenation point', HYPHENATION_POINT],
+    ['a bullet operator', BULLET_OPERATOR],
+    ['a dot operator', DOT_OPERATOR],
+    ['a no-break space', NBSP],
+    ['an em dash', EM_DASH],
+    ['a minus sign', MINUS],
+    ['a middle dot', MIDDLE_DOT],
+    ['a thin space', THIN],
+  ] as const) {
+    it(`${label} between the groups is still ONE number: it is found, blanked, and the second read passes`, async () => {
+      const spaced = line(900, `0063${sep}5263${sep}7977`)
+      const t = ports({ first: ocr(NAME, DOB, spaced), second: ocr(NAME, DOB, line(900, '7977')) })
+      const r = await runAadhaarGate(t.img, t.p, GEOMETRY, 'blank_full_number')
+      expect(r).toMatchObject({ ok: true, evidence: 'blanked' })
+      expect(t.blank).toHaveBeenCalledTimes(1)
+      // WHERE it landed (code review R44): the first eight digits are covered, the kept last four are not — the element is 14
+      // characters at 22 px from x = 100, so the first digit's centre is x = 111 and the last digit's is x = 397; the row is y 900-940.
+      const rects = t.blank.mock.calls[0]![1]
+      expect(covers(rects, 111, 920), 'the first digit is covered').toBe(true)
+      expect(covers(rects, 397, 920), 'the last four are kept').toBe(false)
+    })
+  }
+
+  it('⭐ R35 — a number with BULLETS, beside a masked-looking line, is a FULL number: refused in masked_only (⛔ passed on the masked line’s word)', async () => {
+    const t = ports({ first: ocr(NAME, MASKED, line(1000, `0063${BULLET}5263${BULLET}7977`)) })
+    expect(await runAadhaarGate(t.img, t.p, GEOMETRY, 'masked_only')).toMatchObject({ ok: false, reason: 'full_number_visible' })
+  })
+
+  for (const [label, sep] of [
+    ['a middle dot', MIDDLE_DOT],
+    ['an em dash', EM_DASH],
+    ['a minus sign', MINUS],
+    ['a non-breaking hyphen', NB_HYPHEN],
+    ['a bullet', BULLET],
+  ] as const) {
+    it(`⭐ R35 — a MASKED line with ${label} between its groups is still masked evidence (⛔ a false refusal: the pattern and the digit runs share one separator set)`, async () => {
+      const maskedLine = line(900, `XXXX${sep}XXXX${sep}7977`)
+      const t = ports({ first: ocr(NAME, DOB, maskedLine), second: ocr(NAME, DOB, maskedLine) })
+      expect(await runAadhaarGate(t.img, t.p, GEOMETRY, 'masked_only')).toMatchObject({ ok: true, evidence: 'masked' })
+    })
+  }
+
+  it('masked_only: the same number with a no-break space is seen as a FULL number and refused (⛔ three harmless 4-digit words)', async () => {
+    const t = ports({ first: ocr(NAME, DOB, line(900, `0063${NBSP}5263${NBSP}7977`)) })
+    expect(await runAadhaarGate(t.img, t.p, GEOMETRY, 'masked_only')).toMatchObject({ ok: false, reason: 'full_number_visible' })
+  })
+
+  it('⭐ R35 — rows with one OCR look-alike ("S263") are still rows: refused `unreadable`; the refusal reports NOTHING blanked (⛔ stats for work that never happened)', async () => {
+    const t = ports({ first: ocr(NAME, MASKED, line(1000, '0063'), line(1060, 'S263'), line(1120, '7977')) })
+    const r = await runAadhaarGate(t.img, t.p, GEOMETRY, 'blank_full_number')
+    expect(r).toMatchObject({ ok: false, reason: 'unreadable' })
+    expect(r.ok ? null : r.stats).toMatchObject({ fullNumbersBlanked: 0, longRunsBlanked: 0, barcodesBlanked: 0 })
+    expect(t.blank).not.toHaveBeenCalled()
+  })
+
+  it('control — a slash is NOT a separator: the date of birth is still readable and never merged into a number', async () => {
+    const t = ports({ first: ocr(NAME, DOB, MASKED), second: ocr(NAME, DOB, MASKED) })
+    const r = await runAadhaarGate(t.img, t.p, GEOMETRY, 'masked_only')
+    expect(r).toMatchObject({ ok: true, evidence: 'masked' })
+    const rects = t.blank.mock.calls[0]![1]
+    expect(rects.every((rect) => rect.y < 250 || rect.y > 300)).toBe(true) // nothing drawn over the DOB row (y 260)
+  })
+
+  it('three groups of four in ROWS, beside a masked-looking line, are refused `unreadable` — ⛔ passed on the masked line’s word; nothing is blanked', async () => {
+    const t = ports({ first: ocr(NAME, MASKED, line(1000, '0063'), line(1060, '5263'), line(1120, '7977')) })
+    expect(await runAadhaarGate(t.img, t.p, GEOMETRY, 'blank_full_number')).toMatchObject({ ok: false, reason: 'unreadable' })
+    expect(t.blank).not.toHaveBeenCalled()
+  })
+
+  it('control — a four-digit line beside a SIX-digit line (a helpline, a PIN code) is not a number: the still passes', async () => {
+    const t = ports({ first: ocr(NAME, DOB, MASKED, line(1000, '1947'), line(1060, '800001')), second: ocr(NAME, DOB, MASKED, line(1000, '1947'), line(1060, '800001')) })
+    expect(await runAadhaarGate(t.img, t.p, GEOMETRY, 'masked_only')).toMatchObject({ ok: true, evidence: 'masked' })
+  })
+
+  it('the SECOND read is as strict: groups that reappear in rows after the blanking fail the check, and the blanked copy is discarded', async () => {
+    const t = ports({ first: ocr(NAME, DOB, FULL), second: ocr(NAME, DOB, line(900, '7977'), line(960, '0063'), line(1020, '5263')) })
+    expect(await runAadhaarGate(t.img, t.p, GEOMETRY, 'blank_full_number')).toMatchObject({ ok: false, reason: 'check_failed' })
+    expect(t.discard).toHaveBeenCalledTimes(1)
   })
 })

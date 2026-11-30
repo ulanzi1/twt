@@ -99,10 +99,6 @@ function productionIdentity(env: Env): AppIdentity {
 export const TRUST_NAME_ENV = 'EXPO_PUBLIC_TRUST_NAME';
 
 /**
- * iOS `NSContactsUsageDescription` (Story 6.36b, AC11 — `expo-contacts`' `contactsPermission`): why the app reads the
- * contacts, in the words of the in-app note (`-309`) — matched, then ⛔ kept for a non-member. English (the system string).
- */
-/**
  * Story 3.16 (DL3) — the camera's usage text. iOS ONLY (`NSCameraUsageDescription`; Android shows the system dialog with ⛔ text,
  * F34). English, the Trust named only from config — the `contactsPermissionText` model.
  */
@@ -111,6 +107,10 @@ export function cameraPermissionText(trustName: string | undefined): string {
   return `${who} uses the camera to photograph your PAN card, your Aadhaar showing only its last four digits, and your face, so staff can confirm who you are. The photos are taken inside the app and are not saved to your phone.`;
 }
 
+/**
+ * iOS `NSContactsUsageDescription` (Story 6.36b, AC11 — `expo-contacts`' `contactsPermission`): why the app reads the
+ * contacts, in the words of the in-app note (`-309`) — matched, then ⛔ kept for a non-member. English (the system string).
+ */
 export function contactsPermissionText(trustName: string | undefined): string {
   const who = trustName === undefined ? 'This app' : trustName;
   return `${who} checks the numbers in your contacts against the member list, so you can find members you know. Numbers of people who aren't members are not kept.`;

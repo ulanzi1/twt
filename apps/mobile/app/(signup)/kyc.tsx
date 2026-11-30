@@ -28,6 +28,7 @@ import { useRouter } from 'expo-router'
 import * as WebBrowser from 'expo-web-browser'
 import { Button, H2, Input, Paragraph, Spinner, Text, YStack } from 'tamagui'
 
+import { BigButton } from '../../components/identity-documents/BigButton'
 import { announce } from '../../lib/announce'
 import { manualNameMessageKey, manualSubmitErrorKey } from '../../lib/kyc-manual-name'
 import { memberAuth } from '../../lib/member-api'
@@ -309,20 +310,16 @@ export default function KycScreen() {
       <YStack flex={1} justify="center" gap="$4" px="$6" bg="$background">
         <H2 accessibilityRole="header">{t('kyc.title')}</H2>
         {errorBanner}
-        {/* Story 3.16 (DL5) — the typed-in step offers the photos flow back ("Send photos instead"). */}
-        <Button
-          chromeless
-          height={48}
+        {/* Story 3.16 (DL5) — the typed-in step offers the photos flow back ("Send photos instead"). A BigButton: its label WRAPS
+            (the Hindi line is long) and is a real accessibility element (code review R9; AC 16). */}
+        <BigButton
+          label={t('kyc.documents_instead')}
           disabled={busy}
-          accessibilityRole="button"
-          accessibilityLabel={t('kyc.documents_instead')}
           onPress={() => {
             setError(null)
             setStep('documents')
           }}
-        >
-          {t('kyc.documents_instead')}
-        </Button>
+        />
         <Input
           value={name}
           onChangeText={setName}
@@ -389,19 +386,14 @@ export default function KycScreen() {
       </Button>
       {manualEnabled ? (
         // Story 3.16 (DL5, AC 19) — a NEW button beside the typed-in one, behind the SAME seam; ⛔ a change to `kyc.manual_cta`.
-        <Button
-          chromeless
-          height={56}
+        <BigButton
+          label={t('kyc.documents_cta')}
           disabled={busy}
-          accessibilityRole="button"
-          accessibilityLabel={t('kyc.documents_cta')}
           onPress={() => {
             setError(null)
             setStep('documents')
           }}
-        >
-          {t('kyc.documents_cta')}
-        </Button>
+        />
       ) : null}
       {manualEnabled ? (
         <Button

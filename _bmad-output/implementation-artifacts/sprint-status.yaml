@@ -1,3 +1,20 @@
+# last_updated: 2026-11-30e (STORY 3.16 — CODE REVIEW ROUND 2 COMPLETE (`bmad-code-review 3.16 on worktree`, the round-1 delta; BigDev: D3 A, D4 A, "apply every patch"); row stays done.
+#   9 layer runs (≈ 127 raw findings) -> 2 decisions, 25 patches (R28-R52), 4 new defers (W13-W16), 34 dismissed; the round's own patches read by three more fresh layers
+#   (S1-S9, C1-C13, K1-K15): defects fixed — a timed-out Submit freed Back while it could still commit with the OLD details (C1), an unbounded upload (C4), the destroy's
+#   outcomes on callbacks a mounted-away form drops (C5), a consent COMMIT whose lost answer wrote a false `_rolled_back` line (R29); tests strengthened, records corrected;
+#   C3 / C13 -> W16. Each behavioural patch with a leg RED against a mutant. Roster Row 61: (e) the gate changed after the spike (108-still re-measurement OWED) and the device
+#   re-run (R36, R38, R52 seen; R32, R35, R37 legs only; the pass PRE-DATES the C1 / C2 / C4 / C5 rework), (f) the admin screens changed after the browser pass (re-run OWED), (g)
+#   W1 and W9. `ci:local` 41 / 41 on a fresh container (run 9, AFTER the patches) ⚠ with NODE_OPTIONS=--max-old-space-size=4096 — at the default heap `build` is RED on this
+#   8 GB Mac (W12; the cause under turbo is not isolated). The new files are in the index as intent-to-add only: the commit is BigDev's. Not pushed; nothing in production.)
+# last_updated: 2026-11-30d (STORY 3.16 — CODE REVIEW COMPLETE (`bmad-code-review 3.16 on worktree`; BigDev: D1 A, D2 A, "apply every patch"); row review -> done.
+#   27 patches (R1-R27) applied, each behavioural one with a leg that was RED against a mutant first; the PATCH diffs reviewed again by two fresh read-only layers (14
+#   findings, all applied or recorded — one a defect of my own patch: R3 wrote a SECOND production audit line per consent, pinned by its own test);
+#   12 deferred (W1-W12; W9-W12 new), 24 dismissed. R1 (HIGH): the native gate module's Kotlin source and `build.gradle` were gitignored — fixed and
+#   fenced (`git check-ignore --no-index`); ⚠ they are in the index as intent-to-add only, the commit is BigDev's. Android re-run on the changed screens
+#   (Pixel_9 AVD, Hindi, TalkBack OFF, announcements read as events) recorded on roster Row 61 (e), ⛔ marked met; the gate's pass path (black stills)
+#   and TalkBack ON ⛔ shown. R25: AC 7 / AC 15 / the O8 row annotated; the structured `last_updated` caught up (29n-30c). `ci:local` 41 / 41 on a fresh
+#   container (run 8) ⚠ with NODE_OPTIONS=--max-old-space-size=4096 exported — at the default heap `build` is RED on this 8 GB Mac (measured with `tsc` alone ≈ 2,060 MB against 2,096 MB, `origin/main` ≈ 2,040 MB — which does NOT explain it under turbo; cause not isolated — W12, BigDev's call); runs 6 (39/41) and 7 (40/41) recorded as run, ⛔ summed.
+#   Not pushed; nothing in production.)
 # last_updated: 2026-11-30c (STORY 3.16 — DEV-STORY COMPLETE (`bmad-dev-story 3.16`); row in-progress -> review. Route E built end to
 #   end on the story branch: the masking spike and branch (a) (the in-repo ML Kit module), `0222` / `0223`, the store and member routes,
 #   the app's photos flow, the staff review and the Aadhaar destroy act, retention and the 15-minute sweep, the export list, the
@@ -21168,6 +21185,17 @@
 generated: 2026-05-29
 # last_updated: 2026-06-01 (story 0-12 code-review patch pass applied via /bmad-code-review: 7 decision-needed items resolved with BigDev + 22 patches applied across 12 files. Decision 2026-06-01-012-amend-1 appended at .decision-log.md superseding Decision 012 body items 3/6/7 + open-follow-ups per amendments 1-10. Highlights: backfill-log inventory canonicalized to 19 rows with grep-grounded predicate (Story 0.6 backup-engineer 0/3 promised rows is intentional non-target; 4/8 loop-nodes have no explicit Story 0.12 text at author-commit grep → not in backfill-log); §3(d) Hybrid reframed as composition-pattern guide with cut-scope-first/contract-help-next/move-SM-1-last ordering rules; estimation-worksheet §8 totaling uses §7 Epic-aggregation rows only (epic-agg-epic-0 excluded_from_total = true); methodology §4(b) +200% cap is strictly per-surface; claim-filing.md §3 flagged for Task 7 decomposition into Epic-4/Epic-6/Epic-9 sub-rows; per-tier schema extended to §1-§8 with Tier-1 gaining §7 funding-tradeoff; confidence-band formula replaced with asymmetric geometric form floor=midpoint/(1+factor); SM-1 declared in-scope of architecture §Decision Freeze with ADR-NNNN-SM-1-amendment as PRD-edit precondition (slot reserved at adr-index Section J line 224 + spec-to-cadence README §7 slot 7; adr-index total 109→110). Framework provisions added: cut-scope cascade-dependency invariant (§3(a)); anti-laundering ≥2-distinct-trustee rule (§4); day-30 reversal + quorum-unavailable >30 days fallbacks (§4); backfill-log source_line drift recovery (§9 step 2); re-attestation major-architecture-amendment threshold + mid-cycle drift escalation (README §6); engineer-month context-switching deduction de-duplicated (methodology §5). 8 findings deferred to deferred-work.md "## Deferred from: code review of 0-12-..." section. Story 0.12 stays at `review` pending final user disposition.)
 last_updated: >-
+  2026-11-30e (STORY 3.16 — CODE REVIEW ROUND 2 COMPLETE (`bmad-code-review 3.16 on worktree`, the round-1 delta; BigDev: D3 A, D4 A, apply every patch); row stays done. 2 decisions, 25 patches (R28-R52) applied (each behavioural one mutant-proven), 4 new defers (W13-W16), 34 dismissed; the round's own patches reviewed by three more fresh layers (defects fixed: C1, C2, C4, C5, C8, S1, S2). Roster Row 61: (e) the gate change and the device re-run, (f) the admin screens changed after the pass (re-run owed), (g) W1 and W9. ci:local 41/41 on a fresh container (run 9, after the patches) with NODE_OPTIONS=--max-old-space-size=4096 - at the default heap build is red on this 8 GB Mac (W12). New files are intent-to-add only: the commit is BigDev's. Not pushed.)
+  2026-11-30d (STORY 3.16 — CODE REVIEW COMPLETE (`bmad-code-review 3.16 on worktree`; BigDev: D1 A, D2 A, apply every patch); review -> done. 27 patches (R1-R27) applied (each behavioural one mutant-proven), then the patch diffs reviewed again (14 findings applied or recorded, one a defect of my own patch: R3 wrote a second production audit line per consent); 12 deferred (W1-W12), 24 dismissed. R1 (HIGH): the native gate module sources were gitignored - fixed and fenced; they are in the index as intent-to-add only, the commit is BigDev's. Android re-run on the changed screens recorded on Row 61 (e), not met. ci:local 41/41 on a fresh container (run 8) with NODE_OPTIONS=--max-old-space-size=4096 - at the default heap build is red on this 8 GB Mac (W12); runs 6 and 7 recorded as run. Not pushed; nothing in production.)
+  2026-11-30c (STORY 3.16 — DEV-STORY COMPLETE (`bmad-dev-story 3.16`); in-progress -> review. Route E built end to end: the masking spike and branch (a), `0222` / `0223`, the store and member routes, the photos flow, the staff review and the destroy act, retention and the sweep, the export list, the notice, four fences; ci:local 41/41 (run 4); device and browser passes run, three defects fixed; roster Row 61 (e), (f) dated, not met.)
+  2026-11-29u (STORY 3.16 — Task 0 COMPLETE: `-531` Trustee-ratified and `-532` author-commit, each committed alone; roster Row 61; ADR-0034 Amendment A (drafted, UNRATIFIED); row 3-16a backlog; ready-for-dev -> in-progress.)
+  2026-11-29t (STORY 3.16 — Task 0.6: ADR-0034 Amendment A drafted, UNRATIFIED, under `-532`; live GCP state unverified.)
+  2026-11-29s (STORY 3.16 — Task 0.4: roster Row 61 identity-documents-live appended, nine legs (a)-(i).)
+  2026-11-29r (STORY 3.16 — Task 0.3: author-commit `2026-11-29-532` committed alone (`049af520`); DL1-DL13 as answered.)
+  2026-11-29q (STORY 3.16 — THE PANEL RULED: Decision `2026-11-29-531` committed alone (`1f44e3f4`); Q1 (a) approved, (b) B a new row 3-16a, (c) A, Q2-Q5 A.)
+  2026-11-29p (STORY 3.16 — Task 0.2 COMPLETE: O4, O6 (the words) and O7 (30 days) answered by BigDev in question dialogs.)
+  2026-11-29o (STORY 3.16 — PANEL NOTE SENT (BigDev: "sent"): the uploaded-photos routing note.)
+  2026-11-29n (STORY 3.16 — VALIDATED (`bmad-create-story validate 3.16`, BigDev: "all") at `65bcded1`; 7 critical, 30 should-fix, 18 small, all applied; v1.0 -> v1.1.)
   2026-11-29m (STORY 3.16 — created; backlog -> ready-for-dev; DL1–DL13, O1–O7, PQ1–PQ4 open; masking spike first; no code.)
   2026-11-29l (STORY 6.27e — code review round 2 COMPLETE: R7-R13 resolved (code 090542b1), D3-D6 deferred; ci:local 41/41 on a freshly recreated container; review -> done.)
   2026-11-29k (STORY 6.27e — code review round 2 recorded; 7 patch (R7-R13), 3 deferred (D3-D5), 13 dismissed; row stays review.)
@@ -21753,11 +21781,14 @@ development_status:
   # `-532`); the author-commit is `-532`. ⛔ code.
   # 2026-11-29 (ledger `2026-11-29u`): TASK 0 DONE — `-531` (Panel) + `-532` (author) committed alone; Row 61; ADR-0034 Amendment A
   # (drafted); row `3-16a` added. ready-for-dev -> in-progress. Next: Task 1, the masking spike (synthetic stills only). ⛔ code yet.
-  3-16-document-upload-identity-when-digilocker-unavailable: review
+  3-16-document-upload-identity-when-digilocker-unavailable: done
   # 3-16a — the re-send for an unclear identity photo (`2026-11-29-531` Q1 (b) B, Trustee-ratified, DR + KB: *"The person may send the
   # photos again … once or more; a meeting stays open as well"*). Minted by author-commit `2026-11-29-532` (BigDev: "New row 3-16a"):
   # a second submitted set per member, uploads by a member already joined, a fresh staff review; the new "how" line for "could not be
   # read" to the Panel before use. After row 3-16 lands. Go-live: a leg of roster Row 61 (i). AI-10-1 Policy meaning owed.
+  # ⚠ Carried from row 3-16's code review (`deferred-work.md` 3.16-W5): a re-send after a destroy or an unreadable photo is NOT constructible
+  # until THIS row — the old submitted set stays, and a second submit hits `member_identity_document_sets_one_submitted_per_member_uq`
+  # (23505, uncaught); the row must supersede or replace the submitted set. Its create-story starts from that line.
   3-16a-resend-unclear-identity-photos: backlog
   # 3-17 — a per-Pariwar switch, default "fee required" (today's ruled state). ON: payment skippable; submission enters lock-in (15
   # days); renewal never graces; the door admits a submitted non-payer; 6.39's fee half becomes a submission-date check. Turned ON

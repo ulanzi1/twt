@@ -1594,3 +1594,79 @@ observes these.
     "removed within a few minutes" line (only when a delete fails), a GCS-signed link itself (the stand-in). Observed: the admin
     has ⛔ Content-Security-Policy anywhere in the repo, so a signed link's host is not restricted. (f) is ⛔ marked MET here —
     whether it closes is BigDev's call.
+  - **2026-11-30 — legs (e) and (g): Story 3.16's CODE REVIEW round 1 (`bmad-code-review 3.16 on worktree`) — what it adds here.**
+    **(e)** ⭐ The spike line above says the branch "awaits BigDev at Task 1.6": that answer is recorded in the story's Debug Log
+    (*"(a) App blanks"*, *"Small in-repo module"*, the release APK +18.2 MB) — the line above is the spike's own dated line and is
+    kept as written. ⚠ **A cost BigDev took that sat on no row until now:** the gate is **Android-only** (an iOS release needs a
+    Swift twin first) and the KYC step's photos button shows on every platform behind the same flag — on an iPhone every Aadhaar
+    photo is refused after the PAN is uploaded. (e) therefore also needs: *before any iOS build is released, the Swift twin exists or
+    the photos button is hidden there* (`deferred-work.md` `3.16-W2`). ⚠ The Android pass above ran on a tree where
+    `apps/mobile/.gitignore`'s unanchored `android` kept the module's Kotlin source out of git (review R1) — fixed on the branch,
+    with a fence; the pass is not invalidated (the same files were on disk), but the capture, consent, details and review screens
+    changed AFTER it (R2, R9, R10, R26) — a re-run on them is its own dated line. **(g)** ⭐ Two things this leg must now include.
+    (1) The variable is set in **both** the API and the jobs environment: since review R7 a production process with none REFUSES
+    every photo call (an upload fails, a link is refused, a delete fails into the sweep's retry and its alarm) and logs one boot
+    line — before, it fell back to the local disk. (2) The Panel was TOLD (the routing note, told line 1) that *"the storage area
+    keeps no deleted copies"*, and the staff screen says *"deleted at once and cannot be recovered"*: both rest on THIS leg —
+    soft-delete retention ZERO, versioning off — which is not provisioned. Google Cloud Storage turns soft delete on by default
+    with 7 days (ADR-0034 Amendment A; the live provider state is UNVERIFIED). Until (g) is met and recorded those two sentences
+    describe the design, not the system.
+  - **2026-11-30 — leg (e): the ANDROID RE-RUN on the screens code review R2 / R9 / R10 / R26 and the patch-diff review changed
+    — on an EMULATOR (Pixel_9 AVD, Android 15), ⛔ a physical phone.** This worktree's own debug build (the AVD held another
+    story's dev client from 2026-11-25 that lacked the camera module — a red box "Cannot find native module ExpoCamera" — so the
+    worktree's APK was installed over it; its native sources are unchanged since, the review touched only comments in
+    `app.config.ts`), the JS from Metro (the served bundle grepped for each change first), a fresh Postgres, the real API with
+    the local-disk store, Hindi, two fresh members. TalkBack OFF: what is spoken is read as the accessibility ANNOUNCEMENTS the
+    app sends (`uiautomator events`), a button's enabled state from `uiautomator dump`. **Seen:** consent — Continue disabled
+    until the tick, the typed-in alternative beneath; camera permission denied once — the denied line announced ONCE, with "Open
+    settings" AND the typed-in alternative (D1 / R26), and the alternative leads to the typed-in form with "send photos instead"
+    back; permission granted from outside — the PAN heading once on arrival, the preview line once after Take; the Aadhaar step
+    (a black still, refused "could not read") — the refusal once, the alternative beneath it, Retake beside it; the app's cache
+    held no image file after an uploaded PAN and a refused Aadhaar (R2); the selfie — the preview once, then the upload with the
+    emulator's network OFF: the failure line ONCE and the preview line ⛔ again (F1), the network back and the same photo sent,
+    the flow on to the details; the review — its heading once on arrival, the name and date rows read with the approved field
+    names (F3); hardware Back SWALLOWED while a Submit was held in flight (the API stopped), the step then completing (F5); Back
+    on an idle review back to the details with both values kept; a Submit with the network off — "Sending…" then the failure
+    line once; the retry (the button had moved under the failure line) — "Your identity step is complete.", the set submitted.
+    **Not shown:** the gate's PASS path (the AVD's cameras return black stills — Task 4's 108 stills stay its evidence; the
+    Aadhaar copy was SEEDED in the database for both members); TalkBack ON, the speech as heard (the `alert`-role-
+    plus-`announce()` mechanism is the one the dev-story's pass verified, unchanged); the permanent upload-refusal path (legs
+    only); English; large fonts; rotation; a physical phone. The AVD was restored (font scale 1.0, TalkBack off, wifi on) and
+    the emulator, API and Metro stopped. (e) is ⛔ marked MET — the gate has still never passed a real card on a device, and that
+    is BigDev's call.
+  - **2026-11-30 — legs (e), (f), (g): what Story 3.16's CODE REVIEW round 2 (`bmad-code-review 3.16 on worktree`, the round-1
+    delta) adds here — three carry-overs that sat on no row.** **(f)** ⚠ The ADMIN screens CHANGED after the browser pass
+    recorded above (it ran at `6b125d3d`): the destroy outcome and its failure line held by the page, a failed destroy told in
+    its own words and a 401 signing out (R28), link expiry from arrival, a broken image, "Show again" and its focus (R16, R41),
+    focus and Escape in the destroy form (R21), the E note, `photosPartlyGone` and the E form's sign-out (D2, R16). The pass
+    above did NOT show "Show again" or the "removed within a few minutes" line even then. A real-browser RE-RUN on these screens
+    is OWED and is its own dated line; (f) is ⛔ marked met. **(e)** ⚠ The gate itself CHANGED after the spike measured it: round
+    1's R12 widened the separator set and added the digit-rows refusal, and round 2's R35 widened it again (bullets), built the
+    masked pattern from the same set and made the rows count OCR look-alikes. Criterion (ii) — Task 4's 33 / 39 (set 1) and 34 / 39 (set 2) against an 80 % bar (32 / 39), a ONE-still margin on set 1 — was measured on the PRE-R12 gate. R12's changes can only ADD refusals (lowering (ii)); R35's masked-pattern change REMOVES false refusals of masked cards (raising it): (ii) moves in a direction nobody has measured. The 108 stills must be run through the CURRENT gate before (e) can be called met.
+    **(g)** The bucket leg must also carry two deferrals that pointed here and were written nowhere on this row: **W1** — an
+    object with no row (the upload's COMMIT failed or is unknown AND the compensating delete failed) is never reconciled: it
+    sits outside the sweep and the erasure helper, and the ADR rules out a lifecycle rule, so (g) should record what is done about them — a way to find them, or the decision to accept them (W1 is recorded as an accepted deferral, AC 19); and **W9** — `infra/dokploy/compose.yaml` sets `NODE_ENV: production` for the API and the jobs
+    process and sets NO `IDENTITY_DOCUMENT_BUCKET` for either, so in that stack every photo call refuses until the variable is wired.
+  - **2026-11-30 — leg (e): the ANDROID RE-RUN on the screens code review ROUND 2 changed — on an EMULATOR (Pixel_9 AVD, Android
+    15), ⛔ a physical phone.** This worktree's own debug build (reinstalled over the AVD's older dev client again — the AVD does
+    not keep an install between boots), the JS from Metro (the served bundle grepped for this round's code first), a fresh
+    Postgres, the real API (local-disk store), Hindi, one fresh member; TalkBack OFF — what is spoken is read as the
+    accessibility ANNOUNCEMENTS the app sends (`uiautomator events`), a button's state from `uiautomator dump`. **Seen:** the
+    PAN preview of a fresh photo offers NO typed-in link; after a failed upload (the emulator's network off) the failure line is
+    announced ONCE (⛔ the preview line again) and the approved typed-in link now sits beside "Use" and "Retake" (R52); the
+    details step — a name with a digit and then more letters: the "English letters" alert is announced ONCE, when it appears
+    (R38); a Submit with the API held (`kill -STOP`): the busy button, hardware Back SWALLOWED while it is out, and after the
+    15-second bound the failure line, Submit enabled again and the typed-in link under it (R36, R52); the held Submit then
+    LANDED on the server (the answer-lost case), Back went to the details with the typed values kept, and the retry — answered
+    `kyc.not_pending` — read as success: "Your identity step is complete" (R10's rule, on the real flow). **Not shown:** the
+    gate's PASS path (black stills — the Aadhaar copy was SEEDED), including the round-2 separator and row changes (R35: legs
+    only, and the 108-still re-measurement is owed — above); Retake disabled during an upload (R37: a leg); the status read
+    answered `kyc.not_pending` (R37: a leg — re-opening the step after submitting showed the completed state by another path);
+    the stale refusal beside an accepted preview (R32: a leg — it needs a server 415 / 413); TalkBack ON; English; large fonts;
+    a physical phone; and the ADMIN screens (R28, R41 — a browser re-run is owed, above). The AVD was restored (font scale 1.0,
+    TalkBack off, wifi on) and the emulator, API and Metro stopped. (e) is ⛔ marked MET.
+  - **2026-11-30 — leg (e): a correction to the line above.** ⚠ The re-run above PRE-DATES round 2's patch-diff rework: it saw
+    hardware Back FREED after the 15-second Submit bound — the reworked behaviour holds Back until the server has answered once
+    and retries the same details (C1), bounds the upload the same way and keeps its Retake disabled until an answer (C4), and
+    hides the typed-in link under a Submit that is out (C2). Those, and the admin destroy outcomes' move onto the hook (C5), are
+    legs only — not re-run on a device or in a browser. (e) is ⛔ marked MET.

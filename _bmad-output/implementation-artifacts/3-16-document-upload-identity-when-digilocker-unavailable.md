@@ -71,7 +71,7 @@ generated or consenting-volunteer faces kept OUTSIDE the repo). A fixture in the
 
 # Story 3.16: Upload a PAN, a Masked Aadhaar and a Selfie When DigiLocker Is Unavailable — and Staff Check Them
 
-Status: review
+Status: done
 
 > ⭐ **The Panel no longer gates the build.** `2026-11-25-502` RULED the route (follow-up Q1 E, with A as the fallback) and the
 > holding (Q4 B). ⚠ Go-live waits on a new roster row (Row 61, Task 0.4): the Panel's answers to PQ1–PQ5, counsel's points (DL13 (b) —
@@ -712,7 +712,7 @@ the link is returned, 503 on a failed write (the `auditDisclosure` shape); the r
 `Cache-Control: no-store`); a key that cannot be decrypted is a 503 on its own route (Trap 11). (c) The admin page asks for each
 image's link with the detail hook's audited-read settings — `refetchOnWindowFocus: false`, `refetchOnReconnect: false`, ⛔ retry,
 one request per image per mount — so one view is ONE audit line (I6), and renders `<img src={url} referrerPolicy="no-referrer">`;
-after `expires_at` a "Show again" button asks for a new link (a new audit line), ⛔ an automatic refresh. (d) **The E form has its OWN route** — `POST
+after `expires_at` *(⚠ 2026-11-30, code review R16 / round 2 R49: the life runs 300 s from ARRIVAL in the browser — ⛔ `expires_at` read against its clock; a clock 300 s fast expired every image on arrival)* a "Show again" button asks for a new link (a new audit line), ⛔ an automatic refresh. (d) **The E form has its OWN route** — `POST
 …/identity-check/documents-review` (key `member.validate_identity`, Idempotency-Key through `idempotency.createKeyedStore`, body `{
 outcome, not_confirmed_reason?, note? }`; the evidence kind is fixed `uploaded_documents`, `route: 'uploaded_documents'` — DL2 (h);
 audit after COMMIT exactly as 3.13's record route — `admin_identity_check.identity_check_recorded` / `…_rejected` in
@@ -844,7 +844,7 @@ it. It blocks ⛔ build and ⛔ merge.
 | **O5** | ⇒ **moved to the Panel as PQ5** (what the member's data download says about their copies is what the Trust DISCLOSES to a person about themselves — `-504` §0, `-508` §0 / Q3). | Built meanwhile: **the list only** — kind, the date taken, held / destroyed and the reason; ⛔ image (the export carries ⛔ file bytes today, F20). | Asked in the Task 0.5 note with an honest cost on each option: the list only (the person cannot download their own copies — they hold the originals); the images too (a ZIP on a phone or a computer then holds ID copies, which I2 avoids); nothing (under-serves the person's right of access — counsel's half, Row 61 (b)). ⛔ BigDev's to answer. |
 | **O6** | The words (DL12). | **ANSWERED 2026-11-29: approved — Hindi with one change, English and staff as drafted (DL12a).** **Approve as drafted** (member words after you read the Hindi), incl. keeping `trustee_verified`'s console label for a confirmed E member (DL12 (g)). | — |
 | **O7** | **ANSWERED 2026-11-29: "Switch O7 to 30 days (Recommended)"** (after a first "Keep until Panel rules" — the sent note says 30 days). PQ2's built-meanwhile: delete the copies of someone who never finishes joining after 30 days — and an unsubmitted draft after 30 days in any state (DL7 (a2))? | **Yes** (DL7 (a2), (e)) — the narrow side, and the Panel's own figure for drafts. | Cost: someone who returns on day 31 and finishes is checked by A; an abandoned draft of someone who joined another way outlives the joining by up to 30 days. Deleting is irreversible — but nothing is in production. |
-| **O8** | Which held copies may staff view and destroy (DL8a)? | **ANSWERED 2026-11-29: "Any held copy (Recommended)".** **Any held copy of a submitted set, in any state except `anonymized`, in the staff member's scope; the destroy act refused under a standing death report.** The 3.13 record is written only when the member is awaiting a check. | 3.13's "awaiting a check" rule (F9) refuses `pending-fee` people, every confirmed member and terminated members — "destroyed at once" would reach only a narrow window, and the copies Q4 B keeps for years could never be viewed again. Cost: a new access rule beside 3.13's (one pure function, its own legs); staff can view a confirmed member's copies (each view one awaited audit line) — a widening of `-504` item 1 for the copies (amended by name in `-532`) and a use after the check that counsel is asked about (s.8A(2)(b), Row 61 (b)); a District Admin cannot reach a `pending-fee` person who has no posting yet (the scope check fails closed — only the Pariwar Admin can); an UNSUBMITTED draft (even an Aadhaar copy a faulty gate let through) is out of staff reach until the sweep removes it after 30 days. |
+| **O8** | Which held copies may staff view and destroy (DL8a)? | **ANSWERED 2026-11-29: "Any held copy (Recommended)".** **Any held copy of a submitted set, in any state except `anonymized`, in the staff member's scope; the destroy act refused under a standing death report.** *⚠ 2026-11-30 (code review R25 (i)): SUPERSEDED by DL8, AC 10 and `-531` Q4 A — the Aadhaar photo's destroy act (reason `aadhaar_number_visible`) is ALLOWED under a standing death report, every other copy's is refused; the words are left as answered.* The 3.13 record is written only when the member is awaiting a check. | 3.13's "awaiting a check" rule (F9) refuses `pending-fee` people, every confirmed member and terminated members — "destroyed at once" would reach only a narrow window, and the copies Q4 B keeps for years could never be viewed again. Cost: a new access rule beside 3.13's (one pure function, its own legs); staff can view a confirmed member's copies (each view one awaited audit line) — a widening of `-504` item 1 for the copies (amended by name in `-532`) and a use after the check that counsel is asked about (s.8A(2)(b), Row 61 (b)); a District Admin cannot reach a `pending-fee` person who has no posting yet (the scope check fails closed — only the Pariwar Admin can); an UNSUBMITTED draft (even an Aadhaar copy a faulty gate let through) is out of staff reach until the sweep removes it after 30 days. |
 
 ## Acceptance Criteria
 
@@ -913,6 +913,7 @@ it. It blocks ⛔ build and ⛔ merge.
 
 7. **The store.** Migration `0222` (the two `ADD VALUE`s) and `0223` (everything else) hand-authored — and no SQL in either names
    `documents_uploaded` or `identity_document_storage` as a literal (Trap 2; a migration-text leg asserts it):
+   ⚠ *2026-11-30 (code review R25 (i)): the "no SQL in either" clause is SUPERSEDED for `0222` by Task 2.1 — `0222` IS the two `ADD VALUE` statements and so names them; the migration-text leg pins Task 2.1.*
    `member_identity_document_sets` (set id, pariwar, member
    FK, `submitted_at` nullable, at most ONE open (unsubmitted) set and at most one submitted set per member — partial unique indexes)
    and `member_identity_documents` (document id, pariwar, member FK, set FK, `kind` CHECK, `storage_object_key_ciphertext` Tier-1
@@ -948,7 +949,7 @@ it. It blocks ⛔ build and ⛔ merge.
    (a leg on the fake port's recorded metadata). The E form posts to `POST …/identity-check/documents-review` (Idempotency-Key;
    replay; refused when not `documents_reviewable`; the `identity_check_recorded` / `_rejected` audit line after COMMIT). The admin
    page renders the three images from their links with `referrerPolicy="no-referrer"`; the link query runs once per image per mount
-   (no refetch on focus or reconnect, no retry — a leg), and after `expires_at` only a "Show again" press asks for a new link (a leg:
+   (no refetch on focus or reconnect, no retry — a leg), and after `expires_at` *(⚠ read as 300 s from ARRIVAL — R16 / R49)* only a "Show again" press asks for a new link (a leg:
    no request without the press). The A form's
    evidence / reason options are EXACTLY 3.13's (a test pins both lists); the E form offers exactly the THREE staff-choosable upload
    reasons. The history line renders an E record with its own template, and a test requires a label for every evidence kind, document
@@ -1012,6 +1013,7 @@ it. It blocks ⛔ build and ⛔ merge.
     if a new caller signature is needed (never a new caller). `kyc-manual-render.test.ts` is NOT edited (DL5 keeps `kyc.manual_cta` on
     the typed-in step). The DigiLocker path, `POST /member/kyc/manual`, 3.13's A form and 3.13a's four reasons behave exactly as at
     `f6011d6b` (I10).
+    ⚠ *2026-11-30 (code review R25 (i)): the list is a floor, not a ceiling — DL2 (h) also forced fixture and count-pin edits (the Debug Log, Task 2, names them).*
 
 16. **Accessibility (mobile).** Each step's heading is `accessibilityRole="header"` and spoken on arrival once; the gate's refusal is
     an `accessibilityRole="alert"` line sent once per time it is set; the camera's shutter, Use and Retake are labelled buttons ≥ 48 dp;
@@ -1175,6 +1177,850 @@ it. It blocks ⛔ build and ⛔ merge.
         dump` there); record per screen and state the emulator's limits. The admin browser pass ([[project_admin_browser_pass_launcher]]). Both recorded as
         dated lines on Row 61 (e), (f).
   - [x] 8.6 Story status → `review`; sprint-status row + ledger line.
+
+### Review Findings
+
+2026-11-30 — `bmad-code-review 3.16 on worktree`, branch diff against `origin/main` (`f6011d6b`), reviewed HEAD `e390ef5c`
+(141 files, +11,400 / −176). Chunked in four at BigDev's word (domain · contracts · platform-adapters · queue / api · jobs ·
+api-client / mobile · i18n / admin · records), each chunk by three independent read-only layers launched in parallel (Blind Hunter,
+Edge Case Hunter, Acceptance Auditor with the AI-6-5 checklist lens): 12 layer runs, none failed, ~150 raw findings →
+**2 decision-needed, 25 patch, 8 defer (12 with the patch-diff reviews' three and the gate's one), 24 dismissed. One HIGH (R1).** (Both decisions were answered the same day —
+BigDev, question dialog, recommendations first: D1 A, D2 A — and became R26 and R27: **0 decision-needed, 27 patch** open at that point; all 27 are closed below.) The tree was clean after every chunk. Triage read the code at
+the location before rating: **R1–R8, R13, R17, R19 and part of R25 were verified by reading source or grepping** (stated per item);
+every other item is **layer-reported** and names its layers — it was not re-read by the triage. Severity is the triage's, not a
+layer's. Panel gate (template §0) applied to every candidate decision: **neither decision below is the Panel's** (one is a product
+exit that reuses ratified words, one is staff-facing wording), and the one flag a layer raised for the Panel is dismissed (#15) after
+reading how Q5 was put. No Panel note is owed. No code was changed in this review. Findings are recorded before choosing an action.
+
+**Round closed 2026-11-30 (same session).** BigDev chose "Apply every patch" for all 27; each behavioural one was applied with a leg that was red against a mutant first (the comment- and record-only ones have none)
+(the resolutions are under each item; deviations and not-done parts are said there, ⛔ summed over). The PATCH diffs were then
+reviewed by two further fresh read-only layers (server: 27 files / 1,896 lines; client: 24 files / 2,420 lines) — **14 findings:
+client F1–F8, server F1–F6.** Every one that held up was fixed — each behavioural one proven against a mutant (the dead re-export, client F4, and server F5's comments have no mutant to be red on): F1 (a failed upload re-spoke the preview line),
+F2 (a false cleanup comment; the step now tracks the gate's output paths), F3 (review rows without field names), F4 (a dead
+re-export), F5 (Back during a Submit), F6 (the native-sources fence could not fail once committed), F7 (three admin tests weaker than
+their titles), F8 (re-reads multiplied; the display-name refusal re-read; two copies of the refusal list) — and, server-side, F1 (the
+string-aware stripper; the leg could not fail), F2 (R4's message and COMMIT read-back), **F3 (R3 wrote a SECOND audit line per consent in
+production — a defect my own patch introduced, and the test pinned it)**, F4a (case-insensitive production check), F5 (comments), F6
+(the exact selection shapes). F4b and F4c are recorded as W9 and W10. **Not done, said once:** the gate's PASS path on a device (the
+AVD's cameras return black stills — Task 4's 108 stills stay its evidence); the TalkBack-ON listen (the speech was measured as
+accessibility announcements with TalkBack OFF; the `alert`-role mechanism is the unchanged device-verified one); the permanent
+upload-refusal path on a device (legs only); a visible Cancel and the generic failure words (W11); the 108-still re-measurement after R12 / R35 (round 2, R33); a browser re-run of the admin screens changed after the pass (R50); the device re-run of R32, R35 and R37 (round 2's pass showed R36, R38 and R52 — R32, R35, R37 are legs only); R2 (a), a refused still's blanked copy, is proven by legs only.
+
+- [x] [Review][Decision] **D1 — RESOLVED 2026-11-30, BigDev: A → patch R26. Where may a person leave the photo route for the typed-in route? (BigDev's call.)** — The consent
+  screen carries the approved alternative link (`kyc_documents.consent_alternative_link`); no later screen does. Camera permission
+  denied or blocked: only "Open settings" (`CaptureStep.tsx`). A refused Aadhaar photo: only "Retake" — and a gate that cannot run
+  (native module absent, R1; an iPhone, W2) refuses EVERY Aadhaar photo `check_failed` after the PAN is already uploaded. Details and
+  Review: no way back to edit (R10). Today the only exit is the system back button. Options: **A (recommended)** put the existing
+  approved link on the camera-denied screen and on every gate-refusal screen — no new words; cost: a person can leave after sending
+  their PAN, so that held copy waits for the 30-day draft sweep (`-516` Q2 A); one leg per screen. **B** the denied screen only —
+  cost: a person whose card cannot be read still loops on Retake. **C** leave as built — cost: stuck members, and on iOS every
+  member who picks photos. Not the Panel's (§0): it reuses ratified words and changes nothing a person is owed or told. Source:
+  Blind, Edge, Auditor (chunk 3).
+- [x] [Review][Decision] **D2 — RESOLVED 2026-11-30, BigDev: A → patch R27. Two staff lines need BigDev's words (staff-facing; DL12 words were approved word for word).** —
+  (1) `detail.photosGone` ("The uploaded photos were deleted. Use the form below.", DL12 (e), approved for the ALL-gone case) also
+  shows when only SOME copies were destroyed (`awaiting && sent_photos && !documents_reviewable`, `IdentityCheckDetailPage.tsx:253`;
+  the E form needs all three kinds, `holdsEveryKind`), i.e. beside photos the page still lists. (2) The E form's could-not-confirm
+  note has no lead — the destroy note has *"Say why in words. Do not type the number."* (`i18n-en.ts:117`) — so a PAN or Aadhaar
+  number can be typed into the Tier-1 note unwarned. Options: **A (recommended)** (1) a second line for the partial case, proposed
+  *"Some of the uploaded photos were deleted. Only the photos shown here are still held. Use the form below."*; (2) reuse the destroy
+  note's lead word for word on the E note — cost: two staff lines for you to approve, and the page gains a third state to test.
+  **B** (1) hide `photosGone` whenever any photo is listed; (2) as A — cost: staff get no reason why the E form is missing.
+  **C** leave both — cost: a wrong sentence beside visible photos; a number can be typed into a note. Not the Panel's: staff
+  words, nothing a member sees. Source: Edge (chunk 4), Auditor (chunk 4).
+
+- [x] [Review][Patch] **R1 — HIGH — The native gate module's Kotlin source and `build.gradle` are not in git.**
+  [`apps/mobile/.gitignore:47-48`; `apps/mobile/modules/aadhaar-gate/android/`] — AC 4, DL4 branch (a), I1; family 10. `android` and
+  `ios` are unanchored, so they also swallow the module's own `android/`. `git ls-files apps/mobile/modules` lists 4 files
+  (`expo-module.config.json`, `index.ts`, `package.json`, `src/AadhaarGateModule.ts`); `android/build.gradle` and
+  `android/src/main/java/org/teacherswelfaretrust/aadhaargate/AadhaarGateModule.kt` exist on disk only (`git check-ignore -v` →
+  `.gitignore:48`), and the config names that exact class. A clean clone or an EAS build has no native module → every port throws →
+  every Aadhaar photo is refused `check_failed` (it fails closed, so route E can never pass) — and nothing catches it: the unit
+  tests mock the module as null, and `ci:local` 41/41 and the device pass ran on a tree where the ignored files exist. The records
+  call the module "in-repo" and built (Debug Log Task 4.1, Row 61 (e), ledger `2026-11-30c`) and the File List has no `.kt` or gradle
+  path. Fix: anchor `/ios` and `/android` in `apps/mobile/.gitignore` (the root `.gitignore:26 build/` keeps Gradle output out),
+  track `build.gradle` and `src/`, add both to the File List, and add a fence: every module named in an `expo-module.config.json` has
+  its source tracked. Verified by reading. Source: Auditor (chunks 3, 4), Blind.
+  - **Resolved 2026-11-30** — `.gitignore` anchored (`/ios`, `/android`; the Gradle `build/` output stays ignored). Both native
+    sources are now visible to git — ⚠ added to the index with intent-to-add only, ⛔ COMMITTED: the commit is BigDev's and must
+    carry them. New fence `native-module-sources-tracked.test.ts`: every Kotlin class an `expo-module.config.json` declares and
+    its `build.gradle` exist and `git check-ignore --no-index` does not match them; a control proves the Gradle path IS ignored.
+    Mutant (the unanchored patterns back) → 2 legs red. ⚠ The first draft asked git WITHOUT `--no-index`: a tracked file is
+    never "ignored", so after the commit it would have stayed green with the bug back — caught by the patch-diff review (F6),
+    proven on the already-added files (old flag green, `--no-index` red).
+- [x] [Review][Patch] **R2 — MEDIUM — A refused or abandoned Aadhaar image is not always deleted from the phone.**
+  [`apps/mobile/components/identity-documents/aadhaar-gate.ts:250` (`runAadhaarGate`); `CaptureStep.tsx:85`, `:105` (`takePhoto`)] —
+  I2, AC 3 ("deleted … when the flow is left"). (a) After `ports.blank(...)` writes the blanked file, every refusal (`check_failed`
+  from the second read, a surviving barcode, `verifyBlanked` false) returns without the image reference, and `takePhoto` tracks only
+  `result.image.uri` when `ok`: the raw still is deleted, but the blanked copy of a photo whose check FAILED — the one most likely
+  to still show digits — stays in `Paths.cache/identity-documents/` until the next cold start. (b) If the step unmounts while
+  `takePictureAsync` or the gate is awaited, the cleanup effect has already run and the late `files.current.add(...)` is never
+  cleaned. (c) If `moveCaptureIntoFlow` throws, the raw still in `Camera/` is not deleted in-session. The device pass could not
+  reach (a): the AVD's stills were black, so every refusal there came before `blank`. Fix: return the blanked reference on refusals
+  (or a discard port) and delete it; a mounted guard that deletes late results; delete `shot.uri` on a move failure; legs for
+  refusal-after-blank and unmount-mid-gate. (a) verified by reading; (b), (c) layer-reported. Source: Blind, Edge ×3, Auditor.
+  - **Resolved 2026-11-30** — The gate discards a blanked copy on EVERY refusal after the blank (`AadhaarGatePorts.discard`,
+    `refuseAfterBlank`); `CaptureStep` tracks every output path the gate's `blank` port is handed (`trackOutput`) and deletes
+    the lot on unmount, retake, a late result and after a good upload; a failed move deletes the camera still; a permanent
+    upload refusal forgets the files and takes a NEW key. Legs in the gate and flow-render tests, each red against a mutant; the
+    patch-diff review (F2) added the independent step-cleanup leg. Device: after an uploaded PAN and a refused Aadhaar the app's cache held no image file — ⚠ that shows the refused-photo path leaves nothing; it is NOT the R2 (a) case (a blanked copy of a still the gate refused): every refusal on the AVD came BEFORE `blank` (black stills), so R2 (a) is proven by legs only.
+- [x] [Review][Patch] **R3 — MEDIUM — The storage consent bypasses `recordConsent` and carries no audit link.**
+  [`packages/domain/src/kyc/identity-documents.ts:65` (`recordIdentityDocumentStorageConsent`); the consent handler in
+  `apps/api/src/modules/kyc-documents/handlers.ts`] — AC 2 ("records … through `recordConsent`"); families 8, 9. It is the only
+  direct `consent_records` insert outside `consent/write.ts` (grep), which calls a NULL `audit_id` "a compliance gap"; every other
+  member consent writes the audit line first and passes `auditId`. Here the audit goes out after COMMIT, un-awaited, so a lost emit
+  leaves a consent row with no line. The reuse check is also a check-then-insert (two ticks can write two open rows — harmless to
+  reads). No DELIBERATE doc block explains the bypass. Fix: call `recordConsent` and follow the medical / terms handlers' audit-first
+  order; legs: the row's `audit_id` is set, and deleting the emit goes red. Whether a storage consent must be audit-linked as a
+  matter of law (reg 16A(3)) stays counsel's and is not decided here — this follows the AC and the house pattern. Verified by
+  reading. Source: Auditor (chunk 1), Blind.
+  - **Resolved 2026-11-30** — The consent runs `audit.withCompensatingAudit` → `recordConsent` with the `auditId`; its COMMIT is
+    INSIDE the chain (a failed COMMIT settles it with its `_rolled_back` line); a reuse writes nothing. ⚠ The patch-diff review
+    (F3) found my first version also kept the old post-commit `emitAuthAudit` — in production a SECOND line for one consent —
+    and that the test pinned it (the test app's sink only captures). Removed; the test now pins zero sink events. Mutants: the
+    COMMIT outside the chain, the duplicate emit → red.
+- [x] [Review][Patch] **R4 — MEDIUM — The destroy act stores its idempotency result before the awaited audit line.**
+  [`apps/api/src/modules/identity-checks/handlers.ts:692-697` (`postAadhaarDestroy`)] — family 8; the `-504` P13 order that
+  `recordAct` follows in the same file (`:316-335`: COMMIT → audit → `recordResult`). If the awaited `identity_document_destroyed`
+  write fails (503), the stored 200 is replayed for the same key and the line is never written; the UI keeps the same key and says
+  "Try again". The act's own row keeps `destroyed_by_actor_id`, so attribution survives, the audit line does not. A lost COMMIT ack
+  has the same hole (no read-back, as the upload has). DL8 says a failed audit write "tells staff to reload" — the UI shows the
+  generic save error. Fix: audit first, then `recordResult`; the 503-after-commit message tells staff to reload; legs: audit failing
+  → 503, and a retry never answers a false 200. Verified by reading. Source: Blind, Edge, Auditor ×2.
+  - **Resolved 2026-11-30** — The audit line is awaited BEFORE `recordResult`; its 503 now says what happened to a destroy ("The
+    photo was deleted, but the record of it could not be written. Reload the page to see where it stands."); a COMMIT that
+    throws is READ BACK (the upload's Z1 shape): landed → the act completes (200, object deleted, audit line), not landed → the
+    failure shows and the same key retries. `rejected('no_held_aadhaar')` on an empty destroy. ⚠ Patch-diff review F2: the first
+    fix covered only the audit order. Legs + 3 mutants. Note: after an audit 503 the claim stays in progress for 300 s — a same-
+    key retry answers 409 `idempotency_in_progress`.
+- [x] [Review][Patch] **R5 — MEDIUM — Admin: the destroy act's outcome is never shown, and its test cannot fail.**
+  [`apps/admin/src/modules/identity-checks/UploadedDocuments.tsx:98`, `:103-150`; `hooks.ts:189-203`] — DL12 (f), DL8, AC 10;
+  family 13 (d). `DestroyAadhaar` renders only while an `aadhaar_masked` copy is in `documents`; the server lists HELD copies only
+  (`identity-documents.ts:157`); the hook invalidates the detail on success → the tile goes → the component unmounts and its
+  `pending` state (the "removed within a few minutes" line) goes with it. The unit test returns a static detail, so the tile never
+  disappears and the test stays green; the Row 61 (f) browser pass skipped this line. Fix: lift the outcome state into
+  `UploadedDocuments` or the page (always mounted), announce it, and test with a mock that drops the Aadhaar copy after the destroy.
+  Verified by reading. Source: Auditor (chunk 4), Edge, Blind.
+  - **Resolved 2026-11-30** — `onDestroyed` is lifted to the page; an always-mounted `identity-document-destroy-status` region
+    carries the pending-delete outcome (a destroy that deleted the object says nothing more, by design — DL12 (f)); `photosPartlyGone` (D2) when some photos remain. The leg fails without the lift (mutant red).
+- [x] [Review][Patch] **R6 — MEDIUM — The three new staff routes are not in the per-route chain tests.**
+  [`apps/api/tests/integration/identity-checks/identity-checks.spec.ts:238-256`] — AC 9, AC 10; family 3. The file's own header
+  (`:4-5`) calls this `it.each` "the ONLY guard of the human-actor chain" (Trap 12); it still lists the four 3.13 routes and was
+  not edited. The photo-link GET, `documents-review` POST and `aadhaar-destroy` POST have no 401 / member-session / keyless-403
+  leg; scope denial (out-of-district, unposted) is legged on the destroy route only; the image route has no cross-Pariwar ACTOR
+  leg (the "another Pariwar's photo" leg is a different case — a foreign document id under the actor's own member).
+  `login-wall.spec.ts` covers that a guard is present, not scope or permission. Fix: add the three routes to the table and the
+  cross-Pariwar / out-of-scope legs. Verified (file unchanged, header read). Source: Auditor (chunk 2).
+  - **Resolved 2026-11-30** — The three staff routes are in the per-route chain table (photo link, review, destroy) with the
+    cross-Pariwar 404 / 403 legs.
+- [x] [Review][Patch] **R7 — MEDIUM — No production guard on `IDENTITY_DOCUMENT_BUCKET`; the API and jobs can disagree.**
+  [`apps/api/src/deps.ts:624`; `apps/jobs/src/boot.ts:618`] — Row 61 (g); the deletion promise. Both fall back to the shared
+  local-disk store when the variable is unset. If the API has the bucket and jobs does not, the sweep's `delete` on local-fs finds
+  nothing and `recordIdentityDocumentObjectDeleted` marks the row deleted while the GCS object remains; in production an unset
+  variable stores real ID photos on local disk. The memorial and helpdesk stores have the same fallback (precedent) — they hold
+  less sensitive data. Fix: refuse to boot in production when it is unset, in BOTH processes (idiom:
+  `apps/jobs/src/scheduler/contribution-providers.ts:276`); add "set in the API AND the jobs environment" to Row 61 (g). Verified by
+  reading. Source: Blind ×2, Edge.
+  - **Resolved 2026-11-30** — ONE resolver for both processes — `resolveIdentityDocumentStorage(env)` (new `resolve.ts`): a
+    bucket → GCS; unset in production (case-insensitive — patch-diff review F4a: the API's config lower-cases `NODE_ENV`) → a
+    store that REFUSES every call; unset elsewhere → local disk; `identityDocumentStorageIsUnconfigured` for the boot line. ⚠
+    DEVIATION from "refuse to boot": a fail-closed store plus the boot log (the existing idiom logs and holds).
+    `resolve.test.ts`, 7 legs when written (8 since round 2's R40). ⚠ `infra/dokploy/compose.yaml` sets `NODE_ENV: production` and no `IDENTITY_DOCUMENT_BUCKET` — in
+    that stack every upload refuses until the bucket exists (W9).
+- [x] [Review][Patch] **R8 — MEDIUM — The member upload routes have no rate limit.**
+  [`apps/api/src/modules/kyc-documents/routes.ts` (no `config: { rateLimit }`); compare `apps/api/src/modules/memorial/routes.ts:62,73`
+  `memberWrite`] — a member can loop consent / upload with fresh Idempotency-Keys: unbounded 10 MiB puts, KMS wraps and deletes,
+  limited only by the global per-IP ceiling. Fix: the same `memberWrite` config (mind the hook order,
+  [[project_rate_limit_prehandler_hook_order]]) and a leg. Verified (absence, precedent read). Source: Edge, Blind.
+  - **Resolved 2026-11-30** — `memberWrite` rate limit (perMemberKey, preHandler, `writeRateMax`) on consent, upload and submit;
+    one leg per route.
+- [x] [Review][Patch] **R9 — MEDIUM — Mobile accessibility: announcements and labels (family 13).**
+  [`apps/mobile/components/identity-documents/ConsentStep.tsx`, `DetailsAndReview.tsx`, `CaptureStep.tsx`;
+  `apps/mobile/app/(signup)/kyc.tsx:390-406`] — AC 16; family 13 (a), (d). Layer-reported: (i) the device pass removed the doubled
+  announcement (an `announce()` plus an `accessibilityRole="alert"` text → TalkBack read "… Alert") in CaptureStep only; ConsentStep
+  and DetailsStep still pair them; (ii) the camera-denied line (AC 3 ratifies the state) and the gate-accepted preview are not
+  announced; (iii) `BigButton` and the two new `kyc.tsx` buttons lack an explicit `accessible={true}` (precedent
+  `payment.tsx:167`); (iv) the new `kyc.tsx` buttons are `height 56` with a bare string child, not `noTextWrap` + own Text (AC 16;
+  the longest Hindi label is 36 characters) and the "wraps, not clipped" device note does not name them; (v) the preview `Image` has
+  no label and the review rows print the name and date with no field labels; (vi) the a11y legs run in `en` only, and deleting the
+  `announce(heading)` calls in Capture / Details / Review keeps every test green (the "spoken once" count filters the text
+  without the NBSP repeat). Fix: apply the device-proven fix to the other steps — one announcement per state, through
+  `apps/mobile/lib/announce.ts` — pin each step in both languages, then a device pass on the changed screens. Source: Blind, Edge,
+  Auditor (chunk 3).
+  - **Resolved 2026-11-30** — Applied except (i), a FALSE POSITIVE: an `announce()` plus the `alert` role is the DEVICE-VERIFIED
+    pattern (the live region was what doubled the speech) — the roles were restored and the announce additions kept. (ii) the
+    denied line and the preview are announced once (a failed upload's return to the preview does not repeat it — patch-diff
+    review F1); (iii) `BigButton` is its own module with `accessible`; (iv) the two `kyc.tsx` buttons are `BigButton`
+    (`noTextWrap` + own Text); (v) the preview image carries the heading as its label and the review rows say which field they
+    are (the approved field names — F3); (vi) the legs run in both languages. Mutants for each. Device (TalkBack OFF;
+    `uiautomator events`): each state spoke once.
+- [x] [Review][Patch] **R10 — MEDIUM — Mobile flow errors dead-end or mislead.**
+  [`apps/mobile/components/identity-documents/DetailsAndReview.tsx:111`; `IdentityDocumentsFlow.tsx` (submit and status
+  handlers); `CaptureStep.tsx`] — AC 3, AC 5 (the flow). Layer-reported: (i) `e.message.startsWith('kyc') ? e.message : …` is used
+  as a catalog key — an unknown key makes `t()` throw; (ii) every failure except `kyc_documents.incomplete` reads "The photo could
+  not be sent. Check your connection…" — a failed consent POST (no photo exists yet), a rejected date, 409 `consent_required` /
+  `not_pending` / `manual_fallback_disabled` — and Review has no way back to edit; (iii) a Submit that commits but loses its
+  response retries into 409 `kyc.not_pending` and leaves a member who is already `pending-fee` on Review; (iv) `dob` has a 40-char
+  server maximum and no client `maxLength`; (v) a failed status fetch starts the flow over at consent (re-consent, re-photograph,
+  replacing held copies); (vi) the details `problem` is not cleared when the person edits, the refusal line is not cleared when
+  the next photo passes, and `forgetFiles()` during `uploading` shows the live camera with Take enabled. Fix per item, with legs;
+  (iii) treats `kyc.not_pending` after a submit as success. Source: Blind, Edge, Auditor (chunk 3).
+  - **Resolved 2026-11-30** — (i) one fixed approved line `kyc_documents.upload_failed` + `announce()` — never an error's
+    message as a key; (ii) `consent_required` → the consent step, `not_pending` after a Submit or a consent → success; a
+    hardware Back from the review returns to the details (and is swallowed while a Submit is in flight — F5); (iii) the lost-
+    answer retry's `not_pending` is success; (iv) the date box `maxLength` 40; (v) a failed status read is retried (400 / 1200 /
+    3000 ms; a 4xx the server meant is not) before the flow falls back to the consent; (vi) the problem clears on edit, the
+    refusal clears when the next photo passes, a re-entry no longer shows a live camera. ⚠ WORDING GAP: a non-retryable Submit
+    failure (409 `manual_fallback_disabled`, a 4xx) still reads "check your connection" — there are no approved words for it
+    (W11).
+- [x] [Review][Patch] **R11 — MEDIUM — The native-gate wiring has no test, including its fail-closed path.**
+  [`apps/mobile/components/identity-documents/aadhaar-gate-ports.ts` (`createNativeGatePorts`, `gateAadhaarStill`)] — AC 4.
+  No test imports either (grep, Auditor); the flow tests mock the module as null but never run the null-module ports, and every
+  capture test injects a stub `gate`, while the flow-render header says "the gate is the REAL orchestrator over fake ports". With
+  R1 this is the live path on a clean clone. Fix: legs that with `AadhaarGateModule === null` every port throws → `check_failed`,
+  the geometry mapping, and the `imageSize` failure; correct the header. Layer-reported. Source: Auditor (chunk 3), Blind.
+  - **Resolved 2026-11-30** — New `identity-documents-gate-ports.test.ts` (5 legs: the null-module fail-closed path, the real
+    ports incl. `discard`; `expo-file-system` mocked). Mutants red.
+- [x] [Review][Patch] **R12 — MEDIUM — The gate's text-run detection has holes and no fixtures.**
+  [`apps/mobile/components/identity-documents/aadhaar-gate.ts` (`isSeparator`, `runsOf`, `planText`, `verifyBlanked`, `paddingFor`)]
+  — I1 (never keep a full number). Layer-reported: the separator set is space, tab, hyphen, en dash and dot, so a non-breaking
+  space, em dash, minus, comma, middle dot, underscore or slash ends a run (while `MASKED` accepts `\s`, NBSP included — the two
+  checks disagree); runs are built per OCR line, so a number read as 4+4+4 on three lines is neither blanked nor refused, and a
+  masked-looking line elsewhere then supplies the "positive evidence"; `paddingFor` applies the largest box's padding to every
+  box and can cover the kept last four. The staff destroy act is the ratified backstop (`-531` Q4 A) and real-device measurement
+  stays Row 61 (e) — this is the unit-testable half. Fix: widen the separator set, join digit groups across adjacent lines,
+  fixtures for each; keep the second read at least as strict as the first. Source: Blind, Edge.
+  - **Resolved 2026-11-30** — (i) the separator set widened to NBSP, en / em dash, minus, middle dot, thin / figure space and
+    `\s` (numeric code points); (ii) digit rows — two or more consecutive lines each exactly four real digits — are refused
+    `unreadable` and fail the second read; fixtures for each. (iii) `paddingFor` is DELIBERATELY UNCHANGED: the second read already refuses a copy whose masked pattern is gone; recorded, not changed. ⚠ The gate has changed since the spike measured it and the 108 stills were NOT re-run (round 2's R33; R35 widened it again).
+- [x] [Review][Patch] **R13 — MEDIUM — Missing legs: the DL8a function, the staff route label, the queue's route.**
+  [`packages/domain/src/kyc/identity-documents.ts:443` (`identityDocumentAccessIneligibility`);
+  `packages/domain/src/claim/membership-check-approval.ts:81`; the queue handler's `route` in `identity-checks/handlers.ts`;
+  `apps/admin/tests/`] — AC 10, 15, 18; DL2 (c), DL9 (e); families 1, 10, 11. Verified by grep: no test names
+  `identityDocumentAccessIneligibility`, and no leg gives the link or destroy route an `anonymized` member (AC 10 names it);
+  `membershipCheckKycRoute` has NO test (its only caller is the claims handler) — delete line 81 and a `documents_uploaded` member
+  reads `unverified`, the false staff label F8 / DL2 (c) forbid; `{documents_uploaded, trusteeVerified: true}` → `trustee_verified`
+  is unpinned; the queue's `route` "only while copies are held" has no leg (a mutant that derives it from the strength survives:
+  it needs a `documents_uploaded` member whose copies are gone, expecting `typed`). Admin (layer-reported): the queue route cell is
+  pinned by a hard-coded `toEqual`, `identity-kyc-strength` is asserted nowhere, the E form's could-not-confirm path has no
+  admin leg, and the approved staff words are compared with the module's own `t.*` constants (a tautology). Fix: the legs.
+  Source: Auditor (chunks 1, 2, 4).
+  - **Resolved 2026-11-30** — New `identity-documents-access.test.ts` (the DL8a function), `membership-check-kyc-route.test.ts`,
+    the admin route-cell and strength-cell legs, and the queue's typed route in the API spec. Mutants red. ⚠ Not closed: one admin tautology — `t.detail.leadUploads` is compared with itself (DL12 (a)); the other staff words are pinned as literals (`history.confirmedUploads`, the photo captions, the strength labels, the destroy lines).
+- [x] [Review][Patch] **R14 — MEDIUM — Audit lines and error paths are untested.**
+  [`apps/api/tests/integration/kyc/kyc-documents.spec.ts`; `.../identity-checks/identity-documents-review.spec.ts`] — family 8;
+  DL8; DL9 (b); Trap 11. Layer-reported (Auditor, chunk 2): `member_kyc.document_consent_recorded` and `member_kyc.document_uploaded`
+  are asserted nowhere (delete either emit → green); the destroy act's "audit write fails → 503, the destruction stands";
+  `identity_document_destroy_rejected`; a missing display name on the E form and the destroy act (`authenticate(null)` is never
+  called); an undecryptable key → 503 `identity_validation.document_unreadable`; the Z1 middle branch (COMMIT threw and the
+  read-back says it did not land); the death-report withdrawal / erasure refusals assert only `.not.toBe(200)` (a 500 passes);
+  the upload-vs-submit race that I9 exists for (only submit-vs-submit is proven on two connections). Fix: the legs, asserting
+  reason + control. Source: Auditor (chunk 2), Edge.
+  - **Resolved 2026-11-30** — The upload's audit line — asserted on the capturing sink's event (⚠ production persists only a hash of its `context`; round 2's R34 added the `resourceLocator` that names the document) — the consent chain, the destroy COMMIT-throw (landed
+    / not landed), the display-name refusal, anonymized and cross-Pariwar answers, the unreadable key, the `destroy_rejected` line, the exact withdrawal / erasure 409 (`withdrawal.death_reported`), the upload-vs-submit race on two connections (an observed overlap) — live legs in `kyc-
+    documents.spec.ts` and `identity-documents-review.spec.ts`.
+- [x] [Review][Patch] **R15 — MEDIUM — The source fence and several legs can be evaded or cannot fail.**
+  [`apps/api/tests/unit/identity-documents-fence.test.ts`; `apps/jobs/tests/identity-document-sweep-live.test.ts` (Trap 5 leg);
+  `apps/api/tests/integration/kyc/kyc-documents.spec.ts`] — AC 11, AC 13; Trap 5. Layer-reported: the fence's `WRITE` matches
+  `.update(memberIdentityDocuments` unqualified, so `db.update(schema.memberIdentityDocuments)` and lower-case raw SQL evade it;
+  the sets table is not fenced; `stripComments` is not string-aware (a `/*` inside a glob literal swallows code); the "every sweep
+  query names `pariwar_id`" leg is a substring test — a SELECT-list mention satisfies it, so dropping the outer `s.pariwar_id = $1`
+  predicate survives; one upload assertion is `size === 0 || !some(…)` (its first clause is dead); the concurrent-submit test
+  rests on real 100 ms / 400 ms sleeps. Fix: qualified-name and raw-SQL patterns, fence the sets table, assert the predicate not
+  the word, replace the sleeps with a barrier. Source: Blind, Auditor ×2.
+  - **Resolved 2026-11-30** — The source fence now catches a qualified table, lower-case / quoted / schema-qualified raw SQL and
+    the sets table (planted legs both ways); the comment stripper is STRING-AWARE (patch-diff review F1: the first leg could not
+    fail — `'src/**/*.ts'` happens to survive the old regex, `'src/*/x'` did not); the concurrent legs use an OBSERVED overlap
+    (`pg_locks`), not sleeps; the weak assertion is fixed; the Trap-5 leg checks a BOUND `pariwar_id = $n` and pins EXACTLY the
+    two cross-tenant selection shapes (F6). Mutants red.
+- [x] [Review][Patch] **R16 — MEDIUM — Admin: link and form failures are silent.**
+  [`apps/admin/src/modules/identity-checks/UploadedDocuments.tsx:32-73`, `:237-240`; `hooks.ts:148-186`] — AC 9; family 13 (d).
+  Layer-reported (Edge, Blind, Auditor): the `<img>` has no `onError`, so a signed link that fails at storage leaves a broken
+  image with no message and no "Show again"; expiry compares the server's `expires_at` with the browser clock, so a clock ≥ 300 s
+  ahead never shows the image and every "Show again" writes another audit line; "Show again" has no pending state (double press →
+  two audited reads); a link answered 401 / 403 / 404 / 409 does not refresh the detail; on the E form a 409
+  `display_name_missing` / `concurrent` is silent, a 401 does not sign the person out (`RecordForms` does), and a 400 "not all
+  held" does not re-read. Fix: `onError` → the same state as expiry, expiry from receipt time, a pending state, the refresh on the
+  refused codes, the sign-out. Source: Edge, Blind, Auditor.
+  - **Resolved 2026-11-30** — A link answered 401 / 403 / 404 / 409 re-reads the detail — JOINED, not restarted per photo
+    (patch-diff review F8: `cancelRefetch: false`); a broken image says so; expiry is computed from `dataUpdatedAt`; the "Show
+    again" press has a ref guard. The E form: 401 → sign in; no display name → its approved line and ⛔ a re-read (every re-read
+    is an audited line); 400 / 409 → a try-again line and ONE re-read; a standing refusal is the page's to tell (proven on the
+    form ALONE — inside the page it unmounts). One shared refusal list. Exact read counts pinned; 4 mutants red.
+- [x] [Review][Patch] **R17 — LOW — The sweep's mark selection has no order and never excludes sets it always refuses.**
+  [`packages/domain/src/kyc/identity-documents.ts:471` (`selectIdentityDocumentSweepCandidates`);
+  `apps/jobs/src/identity-document-sweep.ts:87`] — DL7 (i); footgun #68 (b). `UNION ALL … LIMIT 500` with no `ORDER BY`; a set
+  whose member has a standing death report answers `death_reported` on every run and is re-selected every 15 minutes (the retry
+  half excludes tried rows, this half does not). At 500 such sets the window is full and later candidates never get a turn. Not
+  reachable at today's volume; it grows only. Fix: `ORDER BY` the oldest eligible time and exclude sets already refused this run
+  (as the retry half does) or exclude standing death reports in the SELECT; a leg with a refused set ahead of a markable one.
+  Verified by reading. Source: Blind, Edge ×2, Auditor ×2.
+  - **Resolved 2026-11-30** — The mark selection is ordered `eligible_since ASC, set_id ASC`, excludes a member with a standing
+    death report on both branches (`noStandingDeathReportSql`) and clamps its limit; live legs, incl. one that seeds newest-
+    first.
+- [x] [Review][Patch] **R18 — LOW — Domain backstops lean on callers.**
+  [`packages/domain/src/kyc/identity-documents.ts:254` (`destroyIdentityDocuments`), `:284` (`markIdentityDocumentsForMemberExit`),
+  `:244` (`?? ''`); `packages/domain/src/member/identity-validation.ts` (`routeStateProblem` destroy arm)] — I7; family 5.
+  Layer-reported; reachable only through the handler today (it passes the Aadhaar id alone — read). (a) The death-report allowance
+  is keyed on `reason === 'aadhaar_number_visible'`, not on the copies' kind, so another caller could destroy a PAN or selfie under
+  a death report; (b) "destroyed by THIS transaction" is inferred from `destroyed_at >= now()` and not matched on the actor id
+  (the intake lock serialises it today); (c) a null key ciphertext becomes `''` and the erasure, sweep and replaced-object
+  callers would throw on it every run — it should throw where it is made; (d) `markIdentityDocumentsForMemberExit` has no death-report
+  check or `FOR UPDATE` of its own and its unit test feeds it zero rows. Fix: a kind check inside the destroy under a death
+  report, match `destroyed_by_actor_id`, throw on a null key, a leg with real rows. Source: Blind ×4.
+  - **Resolved 2026-11-30** — (a) the destroy under a death report takes `onlyKind: 'aadhaar_masked'`; (b) "destroyed by THIS
+    transaction" also matches `destroyed_by_actor_id`; (c) `keyOfHeldCopy` throws instead of `''` — not constructible through
+    the table (0223's CHECK keeps every held row's key), so proven at the helper; (d) `.for('update')` on the member-exit mark
+    and a real-rows leg in `rtbf-anonymize.test.ts`.
+- [x] [Review][Patch] **R19 — LOW — Runtime error strings contain the documentation glyph.**
+  [`packages/domain/src/member/identity-validation.ts:167` and the two sibling strings in `routeShapeProblem`] — the shorthand "⛔"
+  (meaning "no") appears INSIDE returned messages (*"names ⛔ ID kind"*, *"recorded only from uploaded photos, ⛔ an ID kind"*),
+  which reach a 400 body as nonsense or its opposite; state conflicts such as "this member did not send photos" are returned as
+  `invalid_shape`. Fix: plain words; a leg that no thrown message carries the glyph. Verified by grep. Source: Blind.
+  - **Resolved 2026-11-30** — The five glyph runtime strings are plain words; a leg scans every returned message of the touched
+    modules.
+- [x] [Review][Patch] **R20 — LOW — The destroy handler maps fewer errors and audits fewer refusals than the record routes.**
+  [`apps/api/src/modules/identity-checks/handlers.ts:644`, `:666`] — family 8. The `ConflictError` thrown when the destroy
+  returns nothing (`destroyed === undefined`) never calls `rejected(...)`, so that refusal has no `destroy_rejected` line; only
+  `IdentityValidationRefusedError` is translated, so a `MemberStreamConcurrencyError` or the one-live 23505 surfaces as a raw 500
+  where `recordAct`'s `translate()` answers 409 `concurrent` (the claim is released, so a retry works). Fix: audit the refusal;
+  use the shared `translate`. Layer-reported; partly read. Source: Blind, Auditor (chunk 2).
+  - **Resolved 2026-11-30** — The destroy handler answers through the shared `translate(err)` (a concurrent change → 409) and
+    audits the empty destroy; legs.
+- [x] [Review][Patch] **R21 — LOW — Admin: focus, status regions, total label maps.**
+  [`apps/admin/src/modules/identity-checks/UploadedDocuments.tsx` (`DestroyAadhaar`);
+  `apps/admin/src/modules/member-status/i18n-en.ts:12` (`KYC_STRENGTH_LABELS`);
+  `apps/admin/src/modules/identity-checks/IdentityChecksPage.tsx:145` (`t.queue.route[e.route]`)] — AC 16 spirit; family 13 (d).
+  Layer-reported: pressing "Destroy…" replaces the button with the form and focus drops to the page heading — no focus on the note,
+  no Cancel, no Escape; a `role="status"` "Loading…" is inserted already populated; link expiry and a successful destroy are not
+  announced; `KYC_STRENGTH_LABELS` is `Record<string, string>` and an unknown strength reads "Not verified" (a silent
+  misreport), while an unknown route renders blank. Fix: focus + Cancel + Escape, regions present before they are filled, the
+  maps typed on the contract enum with a total leg. Source: Edge, Blind, Auditor.
+  - **Resolved 2026-11-30** — Focus moves to the note when the destroy form opens; Escape closes it; the loading and outcome regions are mounted before they are filled (there is no expiry region: an expired image goes and "Show again" appears); the maps are total (`QueueRoute`, `KYC_STRENGTH_LABELS:
+    Record<KycVerificationStrength, string>`) with a leg each. ⚠ NOT added: a visible "Cancel" button and a spoken expiry /
+    destroy line — they need NEW staff-facing words, which are BigDev's (W11).
+- [x] [Review][Patch] **R22 — LOW — The vocabulary lockstep is copied by hand and only partly pinned.**
+  [`packages/contracts/src/members/identity-check.ts:27`; `packages/domain/src/schema/member_identity_validations.ts`;
+  `packages/contracts/tests/`] — family 5. Nothing compares `IDENTITY_CHECK_UPLOAD_REVIEW_REASONS` (contracts) with
+  `IDENTITY_VALIDATION_UPLOAD_REVIEW_REASONS` (domain), the three copies of the strength enum, or the SQL CHECK sets with the TS
+  tuples (the RLS spec proves each TS value is accepted, not that extras are rejected); drift would show only as a runtime 400.
+  Domain can never import a contracts helper, so the pin belongs in a contracts test. Layer-reported. Source: Auditor (chunk 1),
+  Blind.
+  - **Resolved 2026-11-30** — The vocabulary lockstep is pinned: the contracts tests compare the review reasons and the three
+    strength copies, and the RLS spec compares the SQL CHECK sets with the TS tuples (extras are rejected).
+- [x] [Review][Patch] **R23 — LOW — The consent words are not pinned; the start-up cache sweep has no leg.**
+  [`apps/mobile/components/identity-documents/ConsentStep.tsx`; `apps/mobile/app/_layout.tsx` (the sweep effect)] — DL5, DL13 (a).
+  `IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION` is a date string and the words live in i18n; the flow tests compare `getCatalog()` with
+  the rendered text (a tautology), so the consent words DL13 (a) will re-word can change with no red test and no new version.
+  Deleting the `_layout.tsx` effect keeps everything green. Fix: pin the consent words literally against the version; a leg for the
+  effect. Layer-reported. Source: Auditor (chunk 3).
+  - **Resolved 2026-11-30** — `identity-documents-consent-pin.test.ts` pins the consent words (sha256 over the six lines, both
+    languages) to the version string, and the `_layout.tsx` sweep effect is wired by a source leg.
+- [x] [Review][Patch] **R24 — LOW — "Opaque, non-PII, server-minted" is not what the object key is.**
+  [`apps/api/src/modules/kyc-documents/crypto.ts` (`identityDocumentObjectKey`);
+  `packages/contracts/src/kyc/identity-document-storage.ts`] — the key is `pariwar/<id>/identity-documents/<member>/<document>`,
+  rebuildable from three plaintext columns of the same row, so encrypting it as Tier-1 hides nothing, and it is the object name in
+  every signed URL the staff browser and any proxy log see. A code comment is a claim, not evidence. Fix: correct the comments now;
+  whether random keys are wanted is a later call. Layer-reported. Source: Blind, Auditor.
+  - **Resolved 2026-11-30** — Comments corrected in `crypto.ts`, the contracts file and (patch-diff review F5) `local-fs.ts`:
+    the key is deterministic and carries the ids — not opaque.
+- [x] [Review][Patch] **R25 — LOW — Records: closure language, stale lines, a spec that disagrees with its code.**
+  [`_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-11-29-3-16-uploaded-identity-documents.md:216`;
+  `docs/launch-gate-inventory/inventory-roster.md:1527`, `:1531`; `docs/adr/ADR-0034-object-storage-tier-policy.md:204-211`;
+  `_bmad-output/implementation-artifacts/sprint-status.yaml:21170`; `friction-budget.md`; this file] — family 10; family 9.
+  (a) VERIFIED: the note's told line says *"the storage area keeps no deleted copies"* as plain fact, while ADR-0034 Amendment A says
+  the bucket has no Terraform, live GCS state is UNVERIFIED and GCS defaults to 7-day soft-delete — add a dated annotation to Row 61
+  (g) and under the told line (never edit the sent note itself); the staff UI's "deleted at once and cannot be recovered" rests on the same
+  setting. You may also want the Panel told at the next sitting — your call, not a finding. (b) VERIFIED: the structured
+  `last_updated: >-` carries only `2026-11-29m` while the comment ledger runs to `2026-11-30c` (main's convention is one line per
+  letter). (c) VERIFIED: Row 61 (e)'s spike line still says the branch "⏳ awaits BigDev" though Task 1.6's answer is recorded
+  (story `:1364`); add the branch, the 18.2 MB figure and the iOS cost (W2) as dated lines. (d) VERIFIED: the friction-budget row says
+  the Trust is "never keeping a full Aadhaar number" and "a full Aadhaar number never leaving the phone" — the destroy act and `-531`
+  Q4 exist because one can arrive — and promises "the same day without a meeting", a staff turnaround nobody committed. (e) The
+  routing note's status block says "SENT and RULED" and, in the same block, "⏳ Awaiting the ruling" — a dated line, not an edit.
+  (f) `-532` DL2 files the destroyed reasons as "the store's mechanics" while `-531` Q5 A (as put: "held or deleted, and why") puts
+  them in the member's download — one dated line naming Q5 A as the authority. (g) `-532` Consequence 3 promises dated annotations
+  on both `-210` phrases; only `epics.md` has one (`-503` item 3's "minted by 3-16" has none). (h) the adr-index row says `ratified`
+  and both "unauthored" and "now AUTHORED". (i) Spec text that disagrees with its code (the code follows the Task / DL / ruling):
+  AC 7 says no SQL in 0222 / 0223 names the two values while Task 2.1 orders 0222 to be the two `ADD VALUE` statements (the test
+  pins Task 2.1); AC 15's closed list of "expected edits" omits the fixture and count-pin edits DL2 (h) forced (the Debug Log
+  discloses them); the O8 row still says the destroy act is "refused under a standing death report" against DL8, AC 10 and `-531`
+  Q4 A. (j) the four DELIBERATE bypasses (destroy under a death report, the link's unlocked death read, the sweep's retry with no
+  death check, the BYPASSRLS selection) state a rationale and no re-examination trigger (family 9). (k) stale comments:
+  `identity-verified.ts` ("FAILS TO COMPILE … row 3-16 mints"), `markDestroyed` ("Exported"), `listIdentityDocumentsOfMember` ("the
+  data download reads this" — it uses an inline query), the detached `cameraPermissionText` / `contactsPermissionText` docblock in
+  `app.config.ts`. Source: Blind, Auditor (chunks 1–4).
+  - **Resolved 2026-11-30** — (a) Row 61 (g) and the routing note carry dated annotations — the sent note's body is untouched;
+    (b) the structured `last_updated` now has a line per letter, 29n to 30c (and this round's); (c) Row 61 (e)'s spike line is
+    dated; (d) `friction-budget.md` reworded — no turnaround promised, no "never kept"; (e) the note's status block is
+    annotated; (f) `.decision-log.md` carries a dated line at `-532` naming `-531` Q5 A as the authority; (g) a dated phrase
+    annotation at `-503` item 3; (h) the adr-index row; (i) AC 7, AC 15 and the O8 row carry dated annotations (the code follows
+    Task 2.1 / DL8 / `-531` Q4 A); (j) the four DELIBERATE bypasses state their re-examination triggers; (k) the stale comments
+    are fixed.
+
+- [x] [Review][Patch] **R26 — MEDIUM — (from D1, A) The typed-in route is offered on the camera-denied screen and on every gate-refusal
+  screen.** [`apps/mobile/components/identity-documents/CaptureStep.tsx`; `IdentityDocumentsFlow.tsx`] — BigDev 2026-11-30 answered
+  A. Reuse the approved `kyc_documents.consent_alternative_link` (DL12a — no new words) through an `onUseTypedRoute` prop from the
+  flow; one leg per screen in both languages; announce it per R9; state the cost in the Completion Notes (a person who leaves
+  after sending their PAN leaves a held copy for the 30-day draft sweep, `-516` Q2 A). Source: D1.
+  - **Resolved 2026-11-30** — (D1 A) The typed-in route is offered on the camera-denied screen and after every gate refusal
+    (`identity-documents-capture-alternative`); on the device (Pixel_9) the denied line and the refusal each spoke once with the
+    link beneath, and the link leads to the typed-in form.
+- [x] [Review][Patch] **R27 — LOW — (from D2, A) Two staff lines.** [`apps/admin/src/modules/identity-checks/IdentityCheckDetailPage.tsx:253`;
+  `apps/admin/src/modules/identity-checks/i18n-en.ts:24-27`, `:65`, `:85`; `UploadedDocuments.tsx` (`UploadReviewForm`)] — BigDev
+  2026-11-30 answered A. (1) A second line for the partial case, shown when some but not all copies remain: *"Some of the uploaded
+  photos were deleted. Only the photos shown here are still held. Use the form below."* — `photosGone` stays for the all-gone case.
+  (2) The E form's could-not-confirm note gets the destroy note's lead word for word: *"Say why in words. Do not type the number."*
+  Add both to the approved-words comment (`i18n-en.ts:24-27`) with this date; literal-pin both in tests (not against the module's own
+  constants — R13). Source: D2.
+  - **Resolved 2026-11-30** — (D2 A) `detail.photosPartlyGone` ("Some of the uploaded photos were deleted. Only the photos shown
+    here are still held. Use the form below.") and the E note reuses the destroy note's warning word for word.
+
+- [x] [Review][Defer] **W1 — A rowless object is never reconciled** [`apps/api/src/modules/kyc-documents/handlers.ts` (the `put` → COMMIT →
+  compensating delete, Z1)] — deferred: accepted by AC 19 / memorial review Z1 (a COMMIT of unknown outcome keeps the object); it
+  needs TWO failures (the transaction and the compensating delete) and the memorial store has the same shape. The ADR rules out a
+  lifecycle rule ("deletion is the app's"), so nothing reaps an object with no row. Owner BigDev; trigger: before Row 61 (g) closes.
+- [x] [Review][Defer] **W2 — The Aadhaar gate is Android-only; the photos button shows on iOS** [`apps/mobile/modules/aadhaar-gate/expo-module.config.json`;
+  `apps/mobile/app/(signup)/kyc.tsx:390`] — deferred: a cost BigDev took at Task 1.6 (Debug Log `:1371`, "an iOS release needs a Swift
+  twin first"); the app is configured for iOS (`iosBundleIdentifier`) and the button is gated only by `manualEnabled`, so on an
+  iPhone every Aadhaar photo is refused after the PAN is uploaded, and the iOS-only camera text (*"not saved to your phone"*) is
+  outside DL12a's approved words. Not recorded on any Row or in `deferred-work.md` — see R25 (c). Owner BigDev; trigger: before any
+  iOS build is released.
+- [x] [Review][Defer] **W3 — The `signup_not_finished` mark does not serialise against 3.17's Submit** [`packages/domain/src/vyawastha-shulk/enter-lock-in.ts:90`
+  (`member_joining:` key); the sweep's mark] — deferred: disclosed in Debug Log Task 3.3; the member then reaches `lock-in` with
+  `documents_uploaded` and no copies and falls to the A form; fixing it changes 3.17's lock order. Trigger: the next change to
+  `enter-lock-in.ts`.
+- [x] [Review][Defer] **W4 — Nothing in the DB ties a document's `member_id` / `pariwar_id` to its set's** [`packages/domain/migrations/0223_member-identity-documents.sql`
+  (FKs on `set_id` alone); `copiesOfSet` reads by pariwar + set] — deferred: unreachable today (the only writer derives both from one
+  member), same shape as 0218; family 5 / 12 (b). Trigger: a second writer of the documents table.
+- [x] [Review][Defer] **W5 — A re-send after a destroy or an unreadable photo is not constructible yet** [`0223` (one submitted set per member);
+  `submitIdentityDocumentSet`] — deferred: the old submitted set stays and a second submit would hit the unique index (23505, not
+  caught); unreachable until row `3-16a-resend-unclear-identity-photos` (`-531` Q1 (b) B), which must supersede or replace the
+  submitted set. Carry this line to 3-16a.
+- [x] [Review][Defer] **W6 — A missing staff display name blocks the destroy act even when no record is written** [`apps/api/src/modules/identity-checks/handlers.ts:620`]
+  — deferred: family 8 says a missing name blocks the action and DL8 is silent on the no-record paths (`pending-fee`, confirmed,
+  death report); the hold is on a privacy-protective act. Trigger: a staff member reports a blocked destroy.
+- [x] [Review][Defer] **W7 — Contract hygiene** [`packages/contracts/src/members/identity-check.ts:27`; `openapi/v1.yaml`] — deferred: the A-route
+  request schema accepts `uploaded_documents` and the two upload-only reasons and then always answers 400 from the writer (no
+  in-person subset as the domain has); `IdentityCheckDetailResponse` carries three overlapping flags without a `refine` or default;
+  the new member `kyc/documents*` and staff routes are not in `openapi/v1.yaml` (siblings are) and no AC requires them. API and
+  admin ship together. Trigger: the first external consumer of the schema.
+- [x] [Review][Defer] **W8 — Photo size on high-resolution phones** [`packages/contracts/src/kyc/identity-documents.ts:35`
+  (`IDENTITY_DOCUMENT_MAX_BYTES` 10 MiB); `apps/api/src/lib/photo-metadata.ts:55` (50 MP)] — deferred: the stripper's cap is the
+  memorial's; a 50 MP capture at `quality: 0.8` can approach 10 MiB and be refused `photo_too_large`. Unmeasured — the AVD's stills
+  are black. Trigger: the real-phone pass (Row 61 (e)). *(Round 2: the Kotlin `blank` re-encodes the full-resolution bitmap at quality 90 — larger than the q0.8 still, see W13.)*
+- [x] [Review][Defer] **W9 — The Dokploy compose stack has no `IDENTITY_DOCUMENT_BUCKET`** [`infra/dokploy/compose.yaml`] — deferred (patch-diff review, server F4b): it sets `NODE_ENV: production` and no bucket, so every upload there refuses (the intended fail-closed store, R7) until the bucket exists. A deploy step, held by roster Row 61 (g) with the bucket's settings; nothing is in production.
+- [x] [Review][Defer] **W10 — The link's audit line is written before the signed URL is made** [`apps/api/src/modules/identity-checks/handlers.ts` (`getDocumentLink`)] — deferred (patch-diff review, server F4c; pre-existing order for any storage failure, newly deterministic with the refusing store): a misconfigured production writes an "identity_document_viewed" line for a link never issued and answers 500. Low; the audit-before-link order is DL9 (c)'s. *(Round 2: the same untyped 500 follows a member upload whose `put()` rejects, and with the member write rate limit those retries spend the bucket.)*
+- [x] [Review][Defer] **W11 — Words nobody approved: a generic "could not be saved" line, a visible Cancel, a spoken expiry / destroy line** [`DetailsAndReview.tsx`; `UploadedDocuments.tsx`] — deferred (R10 (ii), R21): there are no approved words for a non-retryable Submit failure (it still reads "check your connection") or for the staff-side Cancel and announcements; new copy is BigDev's to approve (the member lines' Hindi is shown to them first). *(Round 2 adds: the PAN / selfie preview line and image label are the capture INSTRUCTION; a failed consent post reads "The photo could not be sent…" before any photo exists; the review step's only way back is the hardware Back button, none on iOS; and a destroy answered 409 `not_eligible` while its tile survives shows staff nothing — W16.)*
+- [x] [Review][Defer] **W12 — The API's build needs almost the whole default heap on an 8 GB machine** [`apps/api/package.json`
+  (`build`); `scripts/ci-local.sh`] — deferred (found by this round's `ci:local`: `build` RED twice, `@twt/api` `tsc` "heap out
+  of memory", exit 137; every other job green in run 7): the API program (its `tests/**` are compiled by the same `tsconfig`) needs ≈ 2,060 MB on this branch and ≈ 2,040 MB on `origin/main` when `tsc` is run ALONE (`NODE_OPTIONS=--max-old-space-size=N`: this branch fails at 2,040 and passes at 2,060; `main` fails at 2,020 and passes at 2,040) against Node's default 2,096 MB on this Mac — which does NOT explain the failure it was found by: `pnpm turbo run build --force` alone is red at the default and 20 / 20 green with `NODE_OPTIONS=--max-old-space-size=4096` (3 m 11 s), so the build under turbo needs MORE than the standalone bisect shows (cause not isolated). ⚠ This story adds ≈ 20 MB (1 %) over `main`; any growth of the API tree would reach it. Not checked: the cloud runner's memory and heap — `ci.yml` uses `ubuntu-latest` with no heap option, `main`'s cloud `build` was green at `f6011d6b`, and this tip has no cloud run. Options (BigDev's): a larger heap in the API's `build` script or on `ci-
+  local.sh`'s build line; or build the API from a `tsconfig` without `tests/**` (`typecheck` already covers them). Trigger: the
+  next `ci:local` on an 8 GB machine.
+
+**Dismissed (24)** — each with its reason: (1) photos kept for as long as the person is a member — ratified (`-531` Q4 B, Q3 A; Row 61
+(h) holds the unreachable-until-3-14 caveat); (2) the 30-day `signup_not_finished` clock against a staff backlog — ratified (`-531`
+Q2 A); (3) all photos fetched on opening the detail — DL8a / AC 9 as built, each once, each audited; (4) Confirm possible without
+opening every photo — no AC requires it and the photos load with the page; (5) PAN and selfie shown to staff under a death report —
+the server filters the detail's list (`identity-checks/handlers.ts:467`) and the link route refuses them (`:543`); (6) the `viewed`
+line written before the link is signed — audit-before-link is the ratified order; (7) upload / submit audit emits not awaited — the
+house convention for non-disclosure writes (`recordAct` does the same; the consent half is R3); (8) the sweep's stuck-row alarm every
+run and no overlap guard — one cron slot is one job; noise only; (9) an `anonymize.ts` → `kyc/identity-documents.ts` import cycle —
+`member/read.ts` and `member/state.ts` import nothing back (grep); (10) migration 0223's CHECK rebuilt without `NOT VALID`, and no CHECK
+tying `uploaded_documents` to the strength — new empty table, enforced and tested in TS; (11) the unreachable `masked_only` branch —
+kept by the Task 1.6 branch decision with its own tests; (12) the start-up sweep emptying the shared `Camera/` cache — no other
+camera user in the app; (13) `verifyBlanked` looser than DL4's "exactly four digits" — no leak, the no-run-of-8 check holds; (14)
+`pnpm-lock.yaml` re-pointing vitest's `@types/node` and `expo-camera`'s WASM transitives — side effects of the two named
+dependencies; (15) the data download's `destroyedReason` against `-531` Q1 (c) A (flagged for the Panel by the chunk 1 Auditor) —
+Q5 A was put and ruled as *"held or deleted, and why"*, a different channel from Q1 (c)'s message; the one-line record is R25 (f);
+(16) `-531` Q4's "our reading" against BigDev's confirmation — the record says who confirmed what; (17) "the app and API ship
+together at go-live" — nothing is live; merge is not go-live; (18) a Hindi / English mismatch on the consent alternative link — the
+chunk 3 Auditor compared all 30 strings with DL12a's table and they are equal, including BigDev's one Hindi change; (19) EXIF
+orientation lost in the shared stripper — `exif: false` + `skipProcessing: false` bake it into the pixels; (20) `microcopy.yaml`
+globs and an "Owed: token layer" reason — the globs cover the new folders; reason text only; (21) copy-structure nits —
+`consent_continue` reused on the details step, `BigButton` living in `CaptureStep`, `refused_no_qr`'s wording, the CTA naming PAN and
+Aadhaar but not the selfie — approved words (DL12a); (22) the flow's final `return <ReviewStep>` covering an unknown step — the step
+is a closed union; (23) admin vocabulary ("Photos" / "Typed in" / "Photos uploaded, not yet checked") and `<select required>`
+making a custom empty-reason branch dead — cosmetic; (24) comment and test brittleness (the migration-text comment stripper, the
+`rtbf-anonymize` comment ledger) — nits.
+
+#### Round 2 — `bmad-code-review 3.16 on worktree` (2026-11-30, after round 1 closed)
+
+Target: the ROUND-1 DELTA — the working tree against the reviewed HEAD `e390ef5c` (63 files, +3,745 / −287; nothing is committed), at
+BigDev's choice ("Round-1 delta only", parallel read-only layers, chunked). Three chunks — mobile (17 files) · server (29: api, jobs,
+domain, platform-adapters, contracts) · admin and records (17) — each by three independent read-only layers launched in parallel
+(Blind Hunter, Edge Case Hunter, Acceptance Auditor with the load-bearing-invariant lens): **9 layer runs, none failed, none empty,
+≈ 127 raw findings → 2 decision-needed, 24 patch, 4 new defers (W13–W16; W16 from the patch-diff review; W8, W10 and W11 gain a note), 34 dismissed.** (Both decisions were answered the same day — BigDev, question dialog, recommendations first: D3 A, D4 A — D3 folded into R28 and D4 became R52: **0 decision-needed, 25 patch** now open.) No finding is
+HIGH. Triage read the code at the location before rating: **R28, R29, R30, R31, R32, R33, R34, R39, R40, R42, R43, R44, R45, R46, R47, R51 and parts of R35–R38, R48–R50 were verified by reading source, grepping, running a regex or comparing records** (stated per item); the rest is layer-reported and names its
+layers. Severity is the triage's, not a layer's. Panel gate (template §0) applied: **neither decision below is the Panel's** (the words
+staff read; where a person may leave the photo route — no change to what the Trust discloses or owes). The two layers that agree are the
+strongest signal: the destroy form's silent failure (4 layers), the consent's lost acknowledgement (3), the gate's evidence (2) and the
+overclaims in the records (3). **One of the round-1 fixes had been wrong** — R4's staff-facing half was never delivered — and **my
+own comment about the consent chain overstated what it does** (R29). No code was changed by the REVIEW itself — BigDev then chose "Apply every patch" and R28–R52 follow in the same session, so the gate, status and ledger lines below are re-stated for the tree AFTER them. Findings are recorded before choosing an action.
+
+**Patch-diff review of round 2 (2026-11-30)** — the round's own patches (39 files, 2,713 lines) were read by three more fresh read-only layers, as round 1's were: server
+(S1–S9), client (C1–C13), records (K1–K15); none HIGH. **Real defects of my patches, fixed:** C1 (the Submit bound released Back while the first request could still commit
+with the OLD details — a corrected name then lost to it, answered `not_pending`, read as success, nobody told); C4 (the upload had no bound while its escapes were gone);
+C5 (the destroy's outcomes rode on per-call callbacks that a mounted-away form drops); C2 (the review's link stayed live during a Submit); C8 (a 429 / 400 / 500 re-read the
+audited detail); S1 (no handler-level proof that a read-back waits for an in-doubt lock); S2 (a read-only COMMIT could replace an answer already read). **Weak tests,
+strengthened:** C6, C7, C9, C10, C11, S3, S4, S5, S6, S7, S8, S9. **Records:** K2, K4, K6–K13, K15 corrected; K1, K3, K5 are re-stated with the final gate. **Recorded, not
+closed:** C3 / C13 → W16; S6's two missed forms (R46). **Dismissed:** C12 (bullets are not mask characters, and the broader digit-row rule adds refusals nobody has measured —
+not new; the 108-still re-measurement, R33, is the instrument); K14 (cloud and chat facts not checkable from the repo — `main`'s cloud `build` green at `f6011d6b` was read
+from `gh run list`).
+
+- [x] [Review][Decision] **D3 — RESOLVED 2026-11-30, BigDev: A → wording folded into R28. Which words do staff read when a destroy's record could not be written? (BigDev's call — staff-facing words.)** — R4 made
+  the API answer 503 with "The photo was deleted, but the record of it could not be written. Reload the page to see where it
+  stands." The admin never shows a server message (by design — it maps by CODE), so what staff would read today is the generic
+  "The check could not be saved. Try again." — which invites a retry of something already done — and then the photo's tile
+  vanishes (the forced re-read). R28 needs ONE line for this case. Options: **A (recommended)** — the server's sentence as the
+  staff line (new words; it says what happened and what to do); **B** — the existing generic save-error line (no new words;
+  wrong meaning: "try again" for a deletion that stands); **C** — a shorter new line ("The photo was deleted. Reload the page.")
+  with no mention of the record. Reuses, whatever the choice: the approved display-name line for a missing name and the E form's
+  try-again line for a concurrent change. Not the Panel's (staff-facing wording; nothing a member sees or is owed changes).
+- [x] [Review][Decision] **D4 — RESOLVED 2026-11-30, BigDev: A → patch R52. May a person leave the photo route from the screen where an upload failed, and from a failed Submit? (BigDev's call.)** —
+  D1 (round 1) put the approved typed-in link on the camera-denied and gate-refusal screens. Verified by reading: when the
+  server answers an upload with a 409 the app has no words for — `kyc.manual_fallback_disabled` (the switch went off mid-flow),
+  `kyc.digilocker_profile_exists`, `kyc_documents.not_available` (a death report filed) — the preview shows "check your
+  connection" with the SAME key and "Use" repeats the refusal for ever; the same on a Submit (W11 already says the words are
+  missing). The only exit is the system Back button. Options: **A (recommended)** — also offer the approved link
+  (`kyc_documents.consent_alternative_link`, no new words) on the upload-failed preview and under a failed Submit; **B** — only
+  on the upload-failed preview; **C** — leave as is, recorded under W11. ⚠ Cost to know: when the fallback switch is the thing
+  that went off, the typed-in route is behind the same switch and refuses too — the link then leads to a refusal, and only
+  DigiLocker covers the person. Not the Panel's.
+- [x] [Review][Patch] **R28 — MEDIUM — Admin: the destroy form's failures are silent or mis-told, and its hook re-reads the audited detail on every
+  error.** [`apps/admin/src/modules/identity-checks/UploadedDocuments.tsx` (`DestroyAadhaar`, `onError`); `hooks.ts`
+  (`useDestroyIdentityDocumentAadhaar`); `IdentityCheckDetailPage.tsx`] — R4 (its staff-facing half), R16, DL8; families 8, 10,
+  13 (d). VERIFIED by reading: any 409 (`admin.display_name_missing`, `identity_validation.concurrent`, R4's
+  `idempotency_in_progress`) shows NOTHING; every other failure reads "The check could not be saved. Try again."
+  (`t.form.saveError`); a 401 does not sign the person out (R16 fixed the E form only); the hook re-reads the detail — one
+  AUDITED read each — on EVERY `ApiError`, the display-name case and a 401 included (patch-diff review F8 stopped that on the
+  review hook only); after an audit 503 the Aadhaar copy is already gone, so the forced re-read unmounts `DestroyAadhaar` and
+  the `failed` line with it — R4's "tells staff to reload" never reaches staff (R5 lifted the SUCCESS outcome to the page; the
+  failure was not lifted). Escape closes the form but leaves `noteMissing` and `failed` standing. No admin test mocks a rejected
+  destroy. Fix: 401 → sign in; display-name → the approved `form.displayNameMissing`; other failures → a line held by the PAGE
+  (beside `destroyed`) so it survives the tile's unmount, worded per D3 (BigDev: A — the server's sentence, "The photo was deleted, but the record of it could not be written. Reload the page to see where it stands.", as the staff line); no re-read on 401 or display-name; Escape clears the
+  stale state; a leg per case. Source: blind, edge, auditor ×2 (chunks 2, 3).
+  - **Resolved 2026-11-30** — Done: every destroy outcome is told in its own words — a 401 signs out; no display name → the
+    approved `form.displayNameMissing` (and ⛔ a re-read); a 503 `audit_unavailable` (the photo IS deleted) → the PAGE holds the
+    line (new `uploads.destroyRecordNotWritten`, D3 A: the server's sentence) in the always-mounted status region, so it
+    survives the re-read that drops the tile; a concurrent change, a request in progress or a failure on the way → the try-again
+    line (a network failure re-reads nothing); a lost grant or a standing refusal → the page's own telling; the hook re-reads on every `ApiError` except a 401 and the display-name case; Escape clears `noteMissing` / `failed`. 7 legs; mutants red (the display-name branch, the re-read rule, the page-held line). ⚠ jsdom only — a browser re-run of the admin screens is owed (R50). ⚙ Reworked after the patch-diff review: the page's outcomes (the success line, the 503 line, the sign-out) ride on the HOOK's own listeners — a per-call callback is dropped once the form unmounts, and a re-read can drop the tile before the answer lands (C5: 3 legs) — and only answers that change what the page may show re-read the audited detail (a 429, 400 or 500 do not — C8); Escape also clears the old note (C11).
+- [x] [Review][Patch] **R29 — MEDIUM — Consent: a COMMIT whose acknowledgement is lost writes a false `_rolled_back` line, and my comment says it
+  follows the memorial shape.** [`apps/api/src/modules/kyc-documents/handlers.ts` `consent` (`mutate`)] — family 8; R3.
+  VERIFIED: `closeScopeTx(scopeTx, true)` runs inside `mutate` and rethrows; `withCompensatingAudit`
+  (`packages/domain/src/audit/compensating.ts`) writes `<action>_rolled_back` for ANY throw from `mutate`. The memorial handlers
+  (`memorial/handlers.ts` ~:700-740) read the key back under the pool lock and RETURN — never throw — when the row landed or the
+  outcome is unknown. Trigger: the server commits, the connection drops before the ack → a standing consent row whose `audit_id`
+  points at the intent line, a `_rolled_back` line, and a 500; the retry reuses the row and writes nothing, so the append-only
+  chain says "rolled back" for a live consent for good. Only destroy and upload have a `lands: true` leg. Fix: read back by the
+  intent's audit id on a fresh scope tx under the intake lock (`lock_timeout`, as memorial's Z1); landed → return, no throw; a
+  `lands: true` leg; correct the comment. Source: edge, blind, auditor (chunk 2).
+  - **Resolved 2026-11-30** — Done: `readAfterAmbiguousCommit` (new `apps/api/src/lib/intake-readback.ts` — memorial's Z1 shape:
+    a fresh scope transaction, `lock_timeout` 5 s, the intake lock) reads the consent back by the intent line's id
+    (`kyc.identityDocumentConsentLanded`): landed → the handler RETURNS (no `_rolled_back`); not landed → it throws; unreadable
+    → returned and thrown AFTER the chain, so neither line is written for a row that may exist. A `lands: true` leg (one row,
+    ONE line, the retry reuses it); mutant red; the comment corrected. After the patch-diff review (S3): the unreadable-outcome branch has its own leg (the intent line stands, ⛔ `_rolled_back`; the retry works).
+- [x] [Review][Patch] **R30 — MEDIUM — The COMMIT read-backs cannot tell this act from another's, and do not wait for an in-doubt COMMIT.**
+  [`apps/api/src/modules/identity-checks/handlers.ts` (destroy read-back: `landed = all.some(d => d.documentId ===
+  destroyed?.documentId && d.destroyedAt !== null)`); `kyc-documents/handlers.ts` `landed()`] — family 2, 8; R4. VERIFIED by
+  reading (the race itself inferred): the destroy check ignores WHO and WHY (`destroyedReason`, the actor): if this transaction
+  really rolled back and a second staff member, a withdrawal, an erasure or the sweep marked the same copy first, the read-back
+  says "landed" and the handler answers 200, deletes the object and writes an `identity_document_destroyed` line naming this
+  actor with a `record_written` from a rolled-back tx. Neither read-back takes the member's intake lock, which the original
+  transaction holds until it ends — memorial's Z1 waits on it under `lock_timeout = 5s` so the answer is definitive; without
+  that, an in-doubt COMMIT can read as "not landed" and the upload's compensating `delete` removes the object of a row that then
+  lands. Fix: both read-backs take the intake lock under a `lock_timeout`; the destroy compares reason and actor; legs. Source:
+  edge ×2, blind, auditor (chunk 2).
+  - **Resolved 2026-11-30** — Done: both read-backs (the upload's `landed()`, the destroy's) go through that helper and WAIT for
+    the member's intake lock — a leg holds the lock in a second transaction and sees the read-back not answer until it is
+    released (mutant red); the destroy read-back answers for THIS act (`kyc.destructionIsByThisAct`: the same reason AND the
+    same actor — pure tests, and a live leg in which a second staff member's destroy lands inside the fault window: a 5xx for
+    the first and ONE destroyed line; mutant red). The fault helper returns `fired()` and takes an `afterEnd` hook; every fault leg asserts it fired. After the patch-diff review: the helper ROLLS BACK its read-only transaction — a failing COMMIT must not replace an answer already read (S2); an END-TO-END consent leg takes the lock with a second backend that lands the consent a moment later (S1; mutant red), and a source pin ties the upload's and the destroy's read-backs to the helper (the fault harness cannot show an in-doubt lock holder at handler level); the destroy test pins the reason on its own (S4).
+- [x] [Review][Patch] **R31 — MEDIUM — Consent: a request that began earlier but queued on the intake lock can write a second consent row and a second
+  audit line — and no live race leg exists for the new write paths.** [`packages/domain/src/kyc/identity-documents.ts`
+  `hasOpenIdentityDocumentStorageConsent` (`granted_at <= now()`, the transaction START); `apps/api/tests/integration/…`] —
+  family 2. VERIFIED by reading the predicate (the BEGIN-versus-lock interleaving is inferred): the winner's `granted_at` is its
+  transaction start, later than the loser's `now()`, so the loser's re-check misses it and inserts a second row; before round 1
+  this duplicated only the row — the audit chain now adds a second intent line. The Auditor's family-2 REAL GAP: no two-
+  connection leg for consent-vs-consent, destroy-vs-destroy (different keys) or destroy-vs-E-review. Fix: compare against
+  `clock_timestamp()` (the intake lock serialises, so the real clock is the right one); the three race legs. Source: edge,
+  auditor (chunk 2).
+  - **Resolved 2026-11-30** — Done: the consent predicate reads `clock_timestamp()` (a leg opens the loser's transaction FIRST
+    and sees the winner's consent; mutant red); live legs for consent-vs-consent (one row, one line), destroy-vs-destroy (a 200
+    and a 409, one line) and destroy-vs-E-review (no 500, destroyed once, at most one validation record).
+- [x] [Review][Patch] **R32 — MEDIUM — Mobile: a standing refusal stays beside an accepted PAN or selfie preview.** [`apps/mobile/components/identity-
+  documents/CaptureStep.tsx` (the `!gated` path; the permanent-upload branch)] — R10 (vi), AC 3, AC 16; family 1. VERIFIED by
+  reading: `setRefusal(null)` runs only when the GATE passes; the ungated path sets the preview and phase without it, and a
+  permanent upload refusal (`setRefusal(...)`, `setPhase('camera')`) leaves the line standing — so after a 415 / 413 on a PAN or
+  selfie, or a failed move, the retaken photo's preview shows "Something went wrong while checking this photo. Please retake
+  it." beside "Use this photo". The one leg covers only the gated refused → passed sequence. Fix: clear on the ungated path too;
+  a leg (permanent refusal → retake → the preview has no alert). Source: auditor (chunk 1).
+  - **Resolved 2026-11-30** — Done: `setRefusal(null)` on the ungated path; a leg (permanent refusal → retake → no alert);
+    mutant red. ⚠ Device: not shown (it needs a server 415 / 413).
+- [x] [Review][Patch] **R33 — MEDIUM — The gate changed (R12) after the spike measured it, and no record says the 108-still evidence was not re-run.**
+  [`aadhaar-gate.ts` (`SEPARATOR_CODES`, `digitRowsFormLongRun`, the early `unreadable`); the story's Completion Notes, Row 61
+  (e), the "Not done" paragraph] — AC 1, DL4 (b) (ii); family 10. Records VERIFIED; that the numbers would move is inferred. Task 4's run through the module's real ports recorded criterion (ii) as 33 / 39 (set 1) and 34 / 39 (set 2) against an 80 % bar (32 / 39) — a one-still margin on set 1 — on the PRE-R12 gate. R12's changes can only ADD refusals (they can only lower (ii)); R35's masked-pattern change REMOVES false refusals of masked cards (it can only raise it): (ii) moves, in a direction nobody has measured. The records still say the pass path "rests on Task 4's 108
+  stills" without saying that gate no longer exists, and R12's resolution does not mention a re-run. Fix (records): say so in
+  the Completion Notes, the "Not done" paragraph and Row 61 (e) — the re-measurement is OWED before (e) can be called met.
+  Source: auditor (chunk 1), blind (chunk 3).
+  - **Resolved 2026-11-30** — Done (records): the Completion Notes, both "Not done" paragraphs, R12's resolution and roster Row
+    61 (e) now say the gate changed after the spike measured it and the 108 stills were NOT re-run; the re-measurement is OWED
+    before (e) can be called met. ⚠ Not re-measured here — it needs the 108 stills through the real module on a device build.
+- [x] [Review][Patch] **R34 — LOW — The upload's audit line names no document in production, and its test asserts the sink, not the row.**
+  [`apps/api/src/modules/kyc-documents/handlers.ts` (`emitAuthAudit('member_kyc.document_uploaded', …)`);
+  `tests/integration/kyc/kyc-documents.spec.ts`] — family 8; R14. VERIFIED by reading `emitAuthAudit`'s docblock and the
+  handler: `context` is only SHA-256-hashed into `request_payload_hash` and `audit_log_entries` has no context column — the
+  persisted row says "actor did `document_uploaded`" plus a hash. The `resourceLocator` override is the ONLY channel that names
+  a resource, and none is passed; the test asserts the capturing sink's `context`, which stays green whatever production writes.
+  R14's resolution says "(the key is ⛔ in it)" about a line that cannot name the document. Fix: pass `resourceLocator`
+  (`member:<id>:identity-document:<doc id>`, lower case, ≤ 128 characters) and assert it on the event; correct the resolution.
+  Source: blind, auditor (chunk 2).
+  - **Resolved 2026-11-30** — Done: `resourceLocator` (`member:<id>:identity-document:<doc id>`) on the upload's line; the leg
+    asserts it on the event; mutant red; R14's resolution corrected. Asserted through the PRODUCTION mapping `authEventToAuditInput` too (S5).
+- [x] [Review][Patch] **R35 — MEDIUM — The gate: separators and the masked pattern disagree, digit rows ignore OCR look-alikes, a failed `blank` can
+  leave a partial file, and an early refusal reports blanking that never happened.** [`aadhaar-gate.ts` (`isSeparator`,
+  `MASKED`, `digitRowsFormLongRun`, the early return's `stats`); `aadhaar-gate-ports.ts` (`blank`)] — I1; R11, R12. VERIFIED by
+  reading: `MASKED`'s separator class is `[\s\-–.]` while `isSeparator` also takes em dash, minus, U+2011, middle dot… —
+  "XXXX·XXXX·1234" gives no masked evidence (a false refusal); bullets (U+2022, U+2027, U+2219, U+22C5) are not separators, so
+  "0063•5263•7977" is three 4-digit runs and no number is found — a masked-looking line elsewhere can then supply the positive
+  evidence (a fail-OPEN path, low probability); the row detector accepts ASCII digits only while `runsOf` tolerates look-alikes
+  ("S263" in a row resets the count); the early `unreadable` return reports `longRunsBlanked: plan.longRuns` and
+  `barcodesBlanked: hits.length` though nothing was blanked; a native `blank` that fails mid-write leaves a partial JPEG the
+  gate cannot discard (`blanked` is undefined) — the test premise "a `blank` that throws wrote nothing" is not true of the
+  Kotlin (the output stream is opened before `compress`). The comma, the slash and the underscore stay OUT on purpose (dates).
+  Fix: add the bullets; build `MASKED`'s class from the same set; count digit-like rows (≥ 2 real digits); zero the early stats;
+  the port deletes its own output when `blank` rejects; legs. Source: auditor, blind, edge (chunk 1).
+  - **Resolved 2026-11-30** — Done: bullets (U+2022, U+2027, U+2219, U+22C5) are separators; `MASKED` is built from the same
+    set; rows count OCR look-alikes (≥ 2 real digits); the early refusal reports zeros; the port deletes its own output when
+    `blank` rejects. Legs — the digits' centres covered, the kept four not (R44) — with 4 gate mutants and 2 port mutants red;
+    the comma, the slash and the underscore stay OUT on purpose (dates). ⚠ Legs only: the gate's pass path was not seen on a
+    device.
+- [x] [Review][Patch] **R36 — MEDIUM — Mobile: hardware Back is swallowed for as long as a Submit is out, and nothing bounds that time.**
+  [`IdentityDocumentsFlow.tsx` (the `BackHandler`, `submitting`)] — F5 (my patch-diff fix). VERIFIED: `lib/with-timeout.ts` says
+  the api-client transport has no timeout, the flow does not use it. On a stalled or half-open connection the busy button is
+  disabled and Back does nothing — the only exit is killing the app. Fix: bound the Submit with `withTimeout(CALL_TIMEOUT_MS)`
+  (a timed-out Submit that did commit retries into `not_pending`, which R10 treats as success); a leg. Source: edge (chunk 1).
+  - **Resolved 2026-11-30** — Done: the Submit is bounded by `withTimeout(CALL_TIMEOUT_MS)`; a leg (a never-answering Submit:
+    Back swallowed, then the failure line, then Back works); mutant red. Device: seen — Back swallowed while the Submit was out,
+    the failure line after the 15-second bound, the held Submit LANDED on the server, and the retry read as success — ⚠ that device run was BEFORE the C1 rework below: it saw Back freed after the bound, which the reworked behaviour no longer does (legs only). After the patch-diff review (C1): a time limit is an UNKNOWN outcome (`CallTimeoutError`) — Back stays put until the server has answered once and the SAME details are retried (⛔ a corrected name losing to the slow first request); the UPLOAD is bounded the same way and its Retake waits for an answer (C4); mutants red.
+- [x] [Review][Patch] **R37 — LOW — Mobile: a status read answered `kyc.not_pending` sends a person who already submitted to the consent screen;
+  Retake looks live during an upload but does nothing.** [`IdentityDocumentsFlow.tsx` (the status rejection handler);
+  `CaptureStep.tsx` (`retake()` while `busy`)] — R10 (iii); AC 16. VERIFIED by reading: a lost Submit answer, then re-opening
+  the flow, makes the status read 409 `kyc.not_pending`, which is not retried and falls to `setStep('consent')` (re-tick, re-
+  photograph what the server holds); `retake()` returns silently while uploading though the button is enabled — a screen-reader
+  user gets no response. Fix: `not_pending` on the status read → `onSubmitted()`; disable (`aria-disabled`) Retake while
+  uploading; legs. Source: edge (chunk 1).
+  - **Resolved 2026-11-30** — Done: a status read answered `kyc.not_pending` → `onSubmitted()`; Retake disabled while an upload
+    is out; legs; mutants red. ⚠ Device: not shown for either (re-opening the step after submitting showed the completed state
+    by another path).
+- [x] [Review][Patch] **R38 — LOW — Mobile: the details step's "name must be English letters" alert is never announced.** [`DetailsAndReview.tsx`
+  (`nameNotEnglish`)] — family 13 (d), AC 16. VERIFIED by reading: it is an `accessibilityRole="alert"` Text with no
+  `announce()` — R9 itself records that a role alone is not spoken; the patch edits this Input's handler. Fix: announce on the
+  transition into the state, once; a leg in both languages. Source: auditor (chunk 1).
+  - **Resolved 2026-11-30** — Done: the English-letters alert is announced once, on the transition into the state; legs in both
+    languages; mutant red. Device: announced ONCE across two keystroke batches.
+- [x] [Review][Patch] **R39 — LOW — The native-sources fence checks two files of the module, does not assert they are tracked, and the `.gitignore`
+  comment is wrong.** [`apps/mobile/tests/unit/native-module-sources-tracked.test.ts`; `apps/mobile/.gitignore`] — R1. VERIFIED:
+  the root `.gitignore` has `build/` only (line 26) — the added comment says it also ignores `.gradle`; `git check-ignore --no-
+  index` on `modules/aadhaar-gate/android/.gradle/x`, `.cxx/x` and `local.properties` matches nothing, so a Gradle run in the
+  module (or Android Studio opening it) leaves untracked files `git add -A` would pick up. The fence asserts "exists and not
+  ignored", never "tracked" (an unstaged `.kt` passes — the original symptom) and ignores `package.json`, `index.ts`,
+  `src/*.ts`, `expo-module.config.json`. Fix: correct the comment; ignore the three by-products under `modules/*/android/`; the
+  fence also asserts `git ls-files --error-unmatch` for every file the module's own config and manifest name. Source: edge,
+  blind ×2.
+  - **Resolved 2026-11-30** — Done: the fence also asserts every declared source is TRACKED (`git ls-files --error-unmatch`), no
+    file of a module is untracked, and none of its sources is ignored (generated output filtered, with a control); the
+    `.gitignore` comment says what is true and the module's `.gradle/`, `.cxx/` and `local.properties` are ignored. Mutants red (an untracked file; the unanchored patterns back). Only ignored SOURCE-like files count (a `.DS_Store` is not one — C6).
+- [x] [Review][Patch] **R40 — LOW — The storage resolver treats a whitespace-only bucket as set.** [`packages/platform-adapters/src/identity-document-
+  storage/resolve.ts`] — R7. VERIFIED by reading: only `undefined` and `''` count as unset, so `IDENTITY_DOCUMENT_BUCKET=" "`
+  (or an untrimmed typo) builds a GCS store for a nonexistent bucket and logs no boot line — and if the SDK answers a missing
+  bucket's delete with success (`ignoreNotFound`), the sweep stamps `object_deleted_at` while the photos remain (SDK behaviour
+  inferred; not installed here). Fix: trim; blank is unset; a leg. Source: edge, blind (chunk 2).
+  - **Resolved 2026-11-30** — Done: `bucketOf` trims; blank is unset; a leg; mutant red. The project name is trimmed too (S9).
+- [x] [Review][Patch] **R41 — LOW — Admin: after "Show again" succeeds, focus drops to the top of the page.** [`UploadedDocuments.tsx`
+  (`DocumentImage`); `IdentityCheckDetailPage.tsx` (`useFocusRescue` target)] — R16 (mine); family 13. Traced by reading (not
+  run in a browser): `aria-disabled` keeps focus on the button while the refetch runs; when the link lands the button unmounts
+  and the rescue puts focus on the standing region. Fix: move focus to the image's status region or the image; a leg. Source:
+  edge (chunk 3).
+  - **Resolved 2026-11-30** — Done: the press is remembered and the photo takes the focus when it arrives (`tabIndex={-1}`); a
+    leg; mutant red. ⚠ jsdom only — a browser re-run is owed (R50).
+- [x] [Review][Patch] **R42 — LOW — Admin: an unknown KYC strength renders an empty value; the display-name test is hand-coded in the page.**
+  [`member-status/MemberStatusPanel.tsx`; `IdentityCheckDetailPage.tsx` (~:459)] — R21. VERIFIED: the `?? 'unverified'` fallback
+  was removed for a TOTAL map, so a value the map lacks (an API deployed ahead of the admin) renders an empty `<dd>` — the
+  neighbouring cells use "—"; the page still hand-codes `admin.display_name_missing` though `isDisplayNameMissing` exists. Fix:
+  `?? '—'`; use the helper; a leg. Source: blind (chunk 3).
+  - **Resolved 2026-11-30** — Done: `kycStrengthLabel` — an unknown value reads "—"; the page uses `isDisplayNameMissing`; a
+    leg; mutant red.
+- [x] [Review][Patch] **R43 — MEDIUM — Admin tests that cannot fail or race.** [`apps/admin/tests/identity-documents-review.test.tsx`] — R5, R16.
+  VERIFIED by reading: the R5 legs `await waitFor(() => expect(queryByTestId('identity-document-destroy-open')).toBeNull())` —
+  true the moment the form opens (the form REPLACES that button), so it waits for nothing and the next assertion races the
+  mutation; the control leg's "says nothing" passes before the mutation has settled; the 300 s expiry leg uses
+  `shouldAdvanceTime` and leaves ~1 s of real time before its "not yet" assertion (round-1's load flakes show that is
+  reachable); the link-failure list `[401, 403, 404, 409]` is exercised with 409 only (shrinking it to `[409]` stays green,
+  against "4 mutants red"); "needs a reason and a note first" never omits the reason; the "exactly once more" checks are
+  negative checks after 80 ms sleeps. Fix: wait on the Aadhaar tile leaving and the mock having been called; fully fake timers
+  for the expiry leg; one leg per status; retitle or add the reason leg. Source: blind ×2, edge (chunk 3).
+  - **Resolved 2026-11-30** — Done: the R5 legs wait for the tile to leave and the act to have been answered (mutant — the lift
+    removed — red); the expiry leg keeps a 10 s margin; one leg per link status (401, 403, 404, 409); a "no reason" leg (⚠ jsdom
+    does not move focus on a blocked `required` submit, so only "nothing sent" is asserted).
+- [x] [Review][Patch] **R44 — MEDIUM — Mobile tests that cannot fail, or are missing.** [`apps/mobile/tests/unit/`] — R9, R11, R23, R26; family 13.
+  VERIFIED by reading/grep: `consent-pin`'s "the pin is not vacuous" asserts `sha256('x') !== real` (always true) and its mount-
+  once leg asserts `effect.endsWith('}, [])')` on a slice cut at that very string (true by construction; a commented-out call
+  also matches the regex); no test names `BigButton` and the entry-points test's tamagui mock drops `accessible`, `noTextWrap`,
+  `minH` — reverting `kyc.tsx`'s two buttons to `<Button height={56}>` stays green (R9 (iii)/(iv), "mutants for each"); no leg
+  asserts the Details or Review arrival announcements or the Details problem announcements, and the failed-Submit and field-
+  label legs run in `en` only (R9 (vi)); R26's "(in BOTH languages)" refusal-link leg renders `en`; `gate-ports.test.ts` accepts
+  `expect.any(Array)` for the rectangles, so a port that dropped them stays green and the R12 legs never inspect which boxes
+  cover the digits (R11's "geometry mapping" leg was not written and the resolution does not say so); `mock.submit` is not reset
+  between tests. Fix: the legs, each red against a mutant. Source: auditor, blind ×2 (chunk 1).
+  - **Resolved 2026-11-30** — Done: the consent-pin changed-character leg is a real mutation of every line in both languages; a
+    leg that every `kyc_documents.*` key on the consent screen is pinned or listed; the layout effect is PARSED by parenthesis
+    depth (controls: a dependency list, a missing effect, a commented-out call); a source pin that the KYC step's two buttons
+    are `BigButton`s; the Details and Review arrival announcements and the Details problems in both languages; the refusal-link
+    leg in Hindi; every button of every step checked; `mock.submit` reset; the gate-port geometry leg (a half-size OCR scaled ×2, the digits covered, the kept four not). Mutants red. After the patch-diff review: every literal `t()` key of any prefix and exactly ONE dynamic key on the consent screen (C9); every button — with or without a testID — and the camera-denied screen (C10); the R36 test's timeout is 300 ms (C7); the glyph scan is string-aware and sees an escape (S8).
+- [x] [Review][Patch] **R45 — MEDIUM — Server tests that cannot fail or overclaim.** [`apps/api/tests/integration/_commit-fault.ts`;
+  `apps/jobs/tests/identity-document-sweep-live.test.ts`; `packages/domain/tests/…`] — R14, R15, R19, R22. VERIFIED by reading:
+  `failIntakeCommitOnce` returns only `restore` — the `lands: true` destroy leg asserts exactly the UNFAULTED outcome, so a
+  lock-key mismatch would leave it green (the `lands: false` sibling and my mutants prove the fault fires today; the kyc leg
+  asserts `fired`); the Trap-5 shape pin compares the first 100 characters of a 124-character selection, so the WHERE clause and
+  the death-report predicate are not pinned and any query sharing that prefix is exempt; R22's reasons are compared ONE way
+  (every TS reason is in the CHECK; one only in SQL passes) and `[a-z_]+` drops a value with a digit — the resolution says
+  "extras are rejected"; R19's "no returned string carries the glyph" visits `identityValidationShapeProblem` and
+  `routeShapeProblem` only, never `routeStateProblem`. Fix: return `fired()` and assert it; pin the full normalised text;
+  compare both ways with a digit-safe pattern; a static scan of the module's string literals for the glyph. Source: blind ×4,
+  auditor (chunk 2).
+  - **Resolved 2026-11-30** — Done: `fired()` on the fault helper; the Trap-5 pin is the retry read's full normalised text plus
+    the candidate union's structure (both branches, the death-report predicate on EACH, order and limit); R22 is compared both
+    ways (digit-safe); R19's source scan for the glyph in code; mutants red.
+- [x] [Review][Patch] **R46 — LOW — The source fence still misses plausible write forms.** [`apps/api/tests/unit/identity-documents-fence.test.ts`
+  (`WRITE`, `SETS_WRITE`)] — R15, AC 13 (b). VERIFIED by running the regex inline (blind): none of ``sql`UPDATE
+  ${memberIdentityDocuments} SET …` ``, `const t = memberIdentityDocuments; db.update(t)` / an aliased import, `UPDATE ONLY
+  member_identity_documents`, `TRUNCATE …`, `MERGE …` and `UPDATE "public"."member_identity_documents"` matches. (A `/*` inside
+  a regex literal still starts a "comment" — dismissed: no such literal in the 1,350 scanned files.) Fix: widen the patterns and
+  flag an aliased import of either table outside the domain file; planted legs both ways. Source: edge, blind (chunk 2).
+  - **Resolved 2026-11-30** — Done: `tableWrite` — drizzle, raw SQL (`ONLY`, `TRUNCATE`, `MERGE`, a quoted schema), `sql`
+    templates that interpolate the table, and the table under another name; planted legs both ways, the reads quiet; mutant red. After the patch-diff review (S6): also `COPY`, any schema, `alias()`, a destructuring rename and `sql.identifier`; two assignment-like false positives are gone. Still missed, recorded: a string constant interpolated into `sql`, a ternary alias.
+- [x] [Review][Patch] **R47 — LOW — Comments that state more than the code does.** [`packages/domain/src/kyc/identity-documents.ts` (~:504 and
+  `markIdentityDocumentsForMemberExit`); `apps/api/src/modules/kyc-documents/handlers.ts` (the R3 comment)] — family 9, 10; R18
+  (d), R25 (j). VERIFIED by reading: the sweep selection's DELIBERATE block says it is "the one place the photo tables are read
+  without a tenant scope — RE-EXAMINE WHEN … a second cross-tenant selection is added", while
+  `selectIdentityDocumentObjectRetries` (~:601-622) is already a second one on the BYPASSRLS login with no DELIBERATE block of
+  its own — the trigger has fired; `markIdentityDocumentsForMemberExit` still "RELIES on its callers" (no death-report check)
+  with no DELIBERATE label or re-examination trigger, though R18 (d) asked for one or the other; the consent handler's comment
+  states a rule ("the chain for a write, `emitAuthAudit` only for a read") that upload and submit do not follow (round 1
+  dismissed their best-effort lines — #7). Fix: the comments. Source: auditor ×2, blind (chunk 2).
+  - **Resolved 2026-11-30** — Done: the selection's DELIBERATE block says "one of the two"; the retry read has its own; the
+    member-exit mark has its label and trigger; the consent handler's comment states the convention truthfully.
+- [x] [Review][Patch] **R48 — MEDIUM — Closure language in the Review Findings, Completion Notes and Debug Log says more than the evidence.** [the
+  story file] — family 10. VERIFIED by comparing finding and resolution text: (a) R26 orders "state the cost in the Completion
+  Notes" (a person who leaves after sending their PAN leaves a held copy for the 30-day sweep) — the Completion Notes do not;
+  (b) R2's "Device: … the app's cache held no image files" is cited as R2 evidence, yet R2 itself says the AVD could not reach
+  (a) (every refusal came BEFORE `blank`), and the "Not done" lists omit that R2 (a) is legs-only; (c) R21's "the loading,
+  outcome and expiry regions are mounted" — there is no expiry region (the same paragraph and W11 say no expiry line was added);
+  (d) R7's "8 legs" — the file has 7; (e) R13's tautology item is only partly closed and the resolution does not say which staff words stay unpinned (`t.detail.leadUploads` is compared with itself — ⚠ the layer also said `history.confirmedUploads` is checked only by `.length > 0`; round 2's records review found it IS pinned verbatim in `identity-checks.test.tsx`, so only `leadUploads` remains); (f) "every
+  one that held up was fixed and mutant-proven" / "each … a leg that was RED against a mutant": R24, R25 (j) (k), F4 and F5 are
+  comments and records, R9 (i) is a declared false positive, R12 (iii) deliberately unchanged, R18 (c) proven at the helper; (g)
+  R14's resolution drops three sub-items without saying so — the legs exist (the `destroy_rejected` line, the exact withdrawal /
+  erasure 409s, upload-vs-submit) but the text does not name them — and R5's "carries the outcome" is only the pending-delete
+  case (a success that deleted the object shows nothing, by design); (h) "three 5 s timeouts in two admin files this story did NOT touch" names no file (they are `field-worker-find-page.test.tsx` and `contact-call-form.test.tsx`; this story did edit
+  three OTHER admin test files). Fix: correct each line. Source: auditor ×3, blind (chunks 1–3).
+  - **Resolved 2026-11-30** — Done: the lines are corrected — R2 (a) is legs-only, R5, R7 ("7 legs when written, 8 since R40"),
+    R12, R13 (what stays unpinned), R14 (the three sub-items; the locator), R21 (no expiry region), the "mutant-proven" wording,
+    the two admin files named; R26's cost (and R52's) added to the Completion Notes.
+- [x] [Review][Patch] **R49 — LOW — Spec and record text that disagrees with the code or with another record.** [the story; `deferred-work.md`] —
+  family 10. VERIFIED: (a) the File List says "the ten files … are in the index as INTENT-TO-ADD" — `git status` shows 12 (the
+  extra two, `_commit-fault.ts` and `BigButton.tsx`, are imported by code: staging "the ten" breaks typecheck); (b) AC 9, DL9
+  (c) and Task 6 say a link expires "after `expires_at`" and then only "Show again" asks — R16 made it 300 s from ARRIVAL, with
+  no dated annotation (R25 (i) annotated three other such disagreements); (c) the `deferred-work.md` section's header says "the
+  25 patches … These eight are accepted by the spec or wait on a later row; none is a pre-existing defect" above twelve entries,
+  one of which (W10) says "pre-existing" and one (W12) says `origin/main` is at the edge too; (d) W12's diagnosis: a branch that
+  "needs ≈ 2,060 MB against 2,096 MB" should fit, yet `build` was red — the bisect measured `tsc` alone (`--outDir` to a scratch
+  folder), not the `turbo run build` that failed (exit 137 is a SIGKILL after V8's heap message); and "GitHub's runners have
+  more memory, so the cloud gate is not affected" has no evidence — `ci.yml` uses `ubuntu-latest` with no heap option, `main`'s
+  cloud `build` was green at `f6011d6b`, and this tip has no cloud run. Fix: say what was measured and nothing more. Source:
+  auditor ×2, blind, edge (chunk 3).
+  - **Resolved 2026-11-30** — Done: the File List (below), AC 9 / DL9 (c) / Task 6 annotated (300 s from arrival), the
+    `deferred-work.md` section header and W12's wording corrected (the standalone bisect does not explain the turbo failure; the
+    cloud runner's memory and heap unchecked).
+- [x] [Review][Patch] **R50 — MEDIUM — The roster and ledger do not carry what the deferrals point at, and Row 61 (f) has no dated line for the admin
+  changes made after its pass.** [`docs/launch-gate-inventory/inventory-roster.md` Row 61; `sprint-status.yaml` (row `3-16a`)] —
+  family 10. VERIFIED by grep: W1's trigger is "before Row 61 (g) closes", W9 says "held by Row 61 (g)", W5 says "carry this
+  line to 3-16a" — Row 61 (g)'s dated line adds only "bucket set in the API AND jobs" and never mentions a rowless object or the
+  compose file's missing bucket, and `3-16a`'s ledger lines are unchanged. Row 61 (f)'s dated line records the PRE-patch UI
+  (browser pass at `6b125d3d`, "not met"; "Show again" and the "removed within a few minutes" line were not shown); round 1 then
+  changed the destroy outcome (R5), link expiry, the image `onError` and the pending state (R16), focus and Escape (R21), the E
+  note and `photosPartlyGone` (D2) — (e) got a "re-run is its own dated line", (f) got none, and the "Not done" lists omit it.
+  Fix: a dated line on (f) — the admin screens changed after the pass; a browser re-run is OWED, ⛔ marked met — and on (g) for
+  W1 and W9; the `3-16a` note. Source: auditor (chunk 3).
+  - **Resolved 2026-11-30** — Done: Row 61 carries (e) the gate change, (f) the admin screens changed after the pass — a browser
+    re-run OWED, ⛔ marked met — and (g) W1 and W9; the `3-16a` row carries W5.
+- [x] [Review][Patch] **R51 — MEDIUM — The `.decision-log.md` note under `-532` says `-210` cl.2's condition (b) is "met" for reasons a member sees.**
+  [`.decision-log.md` (my R25 (f) note; the R25 (g) note under `-503`)] — family 10; closure language. VERIFIED by reading both
+  notes: the first says "condition (b) of `-210` cl.2 is therefore met for those reasons by the ruling"; the second says the
+  member-facing reasons "defeat" (b). (b) is the BAR — a value a member sees or is told is NOT delegated (memory: `-210` cl.2
+  covers tracking enums only) — so the first note inverts it and a later reader could treat the destruction-reason enum as
+  delegable under `-210` (the over-citation the log is correcting); the note also never says which authority covers minting the
+  values. Fix: my own dated note, uncommitted: (b) is NOT met for those reasons; `-210` cl.2 does not cover them; `-531` Q5 A
+  rules only what the download SHOWS. Source: blind (chunk 3).
+  - **Resolved 2026-11-30** — Done: the note under `-532` says (b) is NOT met, `-210` cl.2 does not cover minting them, and
+    `-531` Q5 A rules only what the download shows.
+- [x] [Review][Patch] **R52 — MEDIUM — (from D4, A) The typed-in route is offered on the upload-failed preview and under a failed Submit.**
+  [`CaptureStep.tsx` (the preview branch, when `refusal` is the upload-failed line); `DetailsAndReview.tsx` (`ReviewStep`, when
+  `failed`); `IdentityDocumentsFlow.tsx` (the existing `onUseTypedRoute`)] — D1 extended; AC 16. Fix: the approved
+  `kyc_documents.consent_alternative_link` on those two screens, ONLY while a failure line shows — `BigButton`, `noTextWrap`,
+  `testID` like the camera screen's; announced with the failure line, not separately; a leg per screen in both languages, each
+  red against a mutant. State the cost in the Completion Notes: if the fallback switch is what went off, the typed-in route is
+  behind the same switch and refuses too — only DigiLocker covers the person. Source: blind, edge (chunk 1), BigDev D4 A.
+  - **Resolved 2026-11-30** — Done: the approved link on the upload-failed preview and under a failed Submit, only while a
+    failure line shows; legs in both languages (and none before a failure); mutants red. Device: seen on both screens. After the patch-diff review (C2): the review's link is hidden while a Submit is out, and the previous failure line is cleared on the next try.
+- [x] [Review][Defer] **W13 — Native module hardening (Kotlin) — needs a device build** [`apps/mobile/modules/aadhaar-
+  gate/android/.../AadhaarGateModule.kt`] — deferred: `TextRecognition.getClient` / `BarcodeScanning.getClient` are created per
+  call and never `close()`d (two of each per gate run, more with retakes); `imageSize` does a full decode + rotate +
+  `createBitmap` to read two integers (`inJustDecodeBounds` would do); `blank` holds 2–3 full ARGB bitmaps (200 MB each at 50 MP — 100–600 MB across 12–50 MP); and it re-encodes the FULL-RESOLUTION bitmap at JPEG quality 90 — larger than the q0.8 still, so on a high-megapixel
+  phone the copy can pass the 10 MiB cap (W8) and `too_large` is classed permanent: the person loops on the Aadhaar step. Layer-
+  reported (blind, edge); the file was first visible to a diff in this round (round 1 reviewed it as untracked). Cannot be
+  compiled or exercised without a Gradle build and the AVD (whose stills are black). (Expo's async-function wrapper catches
+  `Throwable`, so an `OutOfMemoryError` becomes a rejection — edge, read.) Trigger: the real-phone pass (Row 61 (e)).
+- [x] [Review][Defer] **W14 — The sweep selection sorts before it limits, and a set the mark persistently skips stays at the head**
+  [`packages/domain/src/kyc/identity-documents.ts` `selectIdentityDocumentSweepCandidates`] — deferred: `ORDER BY
+  eligible_since, set_id` over the UNION ALL materialises every eligible set each 15-minute run and evaluates the correlated
+  `max(captured_at)` twice per row; a set that `sweepMarkIdentityDocumentSet` always skips (the selection reads the
+  `members.state` projection, the mark replays the stream) would starve newer sets at the 500 cap. No persistent disagreement
+  was found and the volume is tiny today. Layer-reported (edge, blind). Trigger: the first run that reports `skipped` for the
+  same set twice, or the table passing ~10 k sets.
+- [x] [Review][Defer] **W15 — R19's second clause: a state conflict is answered through `invalid_shape`** [`packages/domain/src/member/identity-
+- [x] [Review][Defer] **W16 — A destroy answered 409 `not_eligible` while its tile survives shows staff nothing**
+  [`UploadedDocuments.tsx` (`DestroyAadhaar`); `hooks.ts`] — deferred (round-2 patch-diff review, C3 / C13): the destroy form
+  has no `onRefused`, so the 409 is silent unless the re-read that follows drops the tile. If that re-read fails too — the
+  detail read is itself an audited disclosure that answers 503 when the audit sink is down, the very case that made the destroy
+  answer 503 — the stale tile and the "Destroy…" button stay and a second press meets a silent 409. Two staff pressing at once
+  with a slow re-read does the same. It needs a staff line for "no photo is held any more" — new words, BigDev's to approve
+  (W11). Trigger: a staff member reports a Destroy that "did nothing".
+  validation.ts` (`routeStateProblem`)] — deferred: round 1's R19 fixed the glyph in five returned strings and said nothing of
+  its second sentence ("this member did not send photos" is a 400 `invalid_shape`, not a 409); the new R18 domain leg pins that
+  channel. It is 3.13's channel for the A route too. Layer-reported (auditor, chunk 2). Owner: BigDev. Trigger: the next change
+  to the identity-validation error mapping.
+
+*Notes added to existing defers by this round (⛔ new entries):* **W8** — the Kotlin `blank` re-encodes at JPEG quality 90 from the full-resolution bitmap, so the blanked copy is LARGER than the q0.8 still (W13). **W10** — the same untyped 500 follows a member upload whose `put()` rejects (the refusing store, a bucket outage), and with the member write rate limit those retries spend the bucket. **W11** — the preview line and the preview image's label for a PAN or selfie are the capture INSTRUCTION ("Photograph the front of your PAN card…") — no approved preview words exist for those two kinds; a failed CONSENT post still reads "The photo could not be sent…" before any photo exists; and the review step's only way back is the hardware Back button (none on iOS).
+
+**Dismissed in round 2 (34)** — each with its reason: (1) the Aadhaar-copy coordinate assumption (ML Kit's reported size vs `decodeUpright`) is unverified — disclosed:
+the pass path never ran on a device (Row 61 (e)); (2) every `kyc.not_pending` is read as "submitted" — the signup wizard's context, the server uses one code for every
+non-`pending-kyc` state, and the same reading is in the typed-in route; (3) the digit-rows rule's 4 + 8 and 4 + 4 + 4-with-a-line-between shapes, and its false refusal
+beside a lone year line — theoretical shapes, narrow on purpose (R12); (4) the status-read retry loop outlives the unmount and its defaults are untested — state is guarded
+by `alive`, the injected delays are the test seam; (5) `PERMANENT_UPLOAD_CODES` includes `field_not_allowed` — harmless; (6) Back handling covers only the review step —
+R10 asked for no more; (7) the 4/3/5 split — see 3; (8) an unmount mid-`blank` can orphan a partial file — the cold-start sweep is the last line, and R35 makes the port delete
+its own output; (9) = 2; (10) = 6; (11) Back during an upload deletes the file the body reads — the upload fails and retries with the same key; (12) a `takePictureAsync` that never
+settles — no path found; (13) = 4; (14) upload and submit audit lines are best-effort — round 1's dismissal #7, accepted; (15) a destroy's audit line lost after COMMIT is
+never retried — the DL8 trade-off as authored in `-532` (an author-commit, ⛔ Trustee-ratified), named in R4's note; (16) `stripComments` and a `/*` inside a regex literal — none in the 1,350 scanned files, and the fence
+guards accidents; (17) the AC 12 table's 404 / 400 "allowed" legs — a blocked chain answers 403, which those legs reject; (18) `keyOfHeldCopy` throwing inside an erasure —
+0223's CHECK makes a held row without a key unreachable; (19) the access-rule test mirrors the rule — it guards accidental edits and says so; (20) R24 is comments only — as
+resolved; (21) `member_kyc.document_consent_recorded` stays in the audit-type union — a type-level list, no emitter; (22) = 15; (23) the resolver falls open on a
+non-`production` `NODE_ENV` — R7's design (unset elsewhere → the local-disk fake); (24) `Status: done` before the commit — disclosed (⚠) in the Completion Notes and the "Not pushed" lines, ⛔ on the `Status` line itself;
+(25) the `-531` Q1 (c) / Q5 flag — round 1's dismissed #15, re-raised with no new fact; (26) the friction-budget row's wording — already qualified ("staff can destroy a
+photo that still shows it"); (27) `QueueRoute` is hand-copied from the contract — a total-map leg pins every contract route; (28) the first "Loading…" status is inserted
+populated — inferred from library behaviour, no AC; (29) the page's `destroyed` line never expires — it is for the life of the page, by design; (30) the expiry timer after a
+laptop sleep — a timer fires on resume; (31) the link re-read is joined only while one is in flight — no concrete spread found; (32) `onDestroyed` from a per-call callback
+if the tile unmounts first — no common path; (33) R25 (a) is annotated in the status block, not under the told line — the finding itself says never to edit the sent note;
+(34) "fixed and fenced" for R1 before a commit — the intent-to-add state is disclosed everywhere (R39 strengthens the fence).
 
 ## Dev Notes
 
@@ -1467,7 +2313,7 @@ the follow-up Q1 E / Q4 item, the registration counsel list, `3.13a-G3`, `3.13-R
     leaving `object_deleted: false` with the key kept. Mutants red: the link minted before the audit, the death-report reach rule
     skipped, the record written when not awaited, the destroy refused under a death report.
   - 5.3 / 5.4 (admin): the photos (`<img referrerPolicy="no-referrer">`, ONE read per mount — ⛔ focus / reconnect refetch, ⛔
-    retry, `gcTime: 0`, `staleTime: Infinity`; after `expires_at` ONLY "Show again" asks again), the E form (its three reasons),
+    retry, `gcTime: 0`, `staleTime: Infinity`; after `expires_at` *(⚠ read as 300 s from ARRIVAL — R16 / R49)* ONLY "Show again" asks again), the E form (its three reasons),
     the destroy control (the note lead, the two confirm lines, the "within a few minutes" line), the copies-gone line, the E
     lead, the history's E template + ONE union reason map (`allReasonLabels`; the A form still reads `reasons` — Trap 3), the
     queue's route cell, `MemberStatusPanel`'s strength label map, 6.39's `documents_unchecked` label. Staff words as approved (O6),
@@ -1578,6 +2424,39 @@ the follow-up Q1 E / Q4 item, the registration counsel list, `3.13a-G3`, `3.13-R
   Observations, ⛔ changed: a successful destroy shows no line (DL12 (f)'s line is only for a pending delete — the tile simply
   goes); the admin sets ⛔ Content-Security-Policy. All servers stopped; the tree clean.
 
+- **2026-11-30 — CODE REVIEW round 1 (`bmad-code-review 3.16 on worktree`) — CLOSED; the findings, the resolutions and the
+  patch-diff reviews are under *Review Findings* above.** BigDev: D1 A, D2 A, "Apply every patch" (27). Each patch was applied
+  with a leg that was RED against a mutant first (the comment- and record-only patches — R24, R25 (j) (k) — have none) (restored and `cmp`-verified every time). The patch diffs were then reviewed by
+  two more fresh read-only layers (14 findings); the ones that held up were fixed, one of them a defect my own patch had
+  introduced (R3 wrote a second production audit line per consent, pinned by its own test). Gates on the final tree: lint 20 /
+  20, typecheck 20 / 20, the fence, sweep, kyc, review, resolve, admin (34) and mobile flow (47) suites green. `ci:local` 41 /
+  41 GREEN on a fresh container (223 migrations, 0 `clause_versions` rows; run 8, HEAD `e390ef5c` plus the uncommitted working
+  tree) — ⚠ with `NODE_OPTIONS=--max-old-space-size=4096` exported for that run: at the default heap `build` is RED on this 8 GB
+  Mac (W12: measured with `tsc` alone the API needs ≈ 2,060 MB against a 2,096 MB default, `origin/main` ≈ 2,040 MB — which does NOT explain the failure under turbo; cause not isolated). Runs 6 and 7 (default
+  heap) were 39 / 41 and 40 / 41 and are recorded as run, ⛔ summed: both `build` red (heap OOM, exit 137; green alone), run 6
+  also three 5 s `test (unit)` timeouts in two admin files this story did NOT touch (`field-worker-find-page.test.tsx`, `contact-call-form.test.tsx`) (load ≈ 11–13; 99 / 99 green alone and green
+  in run 7). Device re-run (Pixel_9 AVD, Hindi, two members; TalkBack OFF — announcements read as events): recorded per screen
+  on roster Row 61 (e) (dated line) — the denied, refused, preview, failed-upload and failed-Submit lines each spoke once, Back
+  is held during a Submit, the review rows carry their field names; ⚠ NOT shown: the gate's pass path (black stills), TalkBack
+  ON, English, a physical phone. Environment notes (⛔ this story): the AVD held another story's dev client (no camera module) —
+  this worktree's APK was installed over it. ⚠ The new native files are in the index as intent-to-add only: the COMMIT is
+  BigDev's. Nothing is committed or pushed.
+
+
+- **2026-11-30 — CODE REVIEW round 2 (`bmad-code-review 3.16 on worktree`; target: the round-1 delta, working tree vs
+  `e390ef5c`, 63 files) — CLOSED**; the findings, resolutions and the patch-diff review are under *Review Findings* above.
+  Method: three chunks × three read-only layers (9 runs); every patch with a leg red against a mutant first (restored and
+  `cmp`-verified); the round's patch diffs reconstructed from a temporary index (`GIT_INDEX_FILE` + `git apply --cached` of the
+  round-start diff) and read by three more fresh layers; gates on the final tree — lint 20 / 20, typecheck 20 / 20, microcopy,
+  friction, and `ci:local` 41 / 41 GREEN on a fresh container (223 migrations, 0 `clause_versions` rows; run 9, HEAD `e390ef5c`
+  plus the uncommitted working tree, AFTER round 2's patches and their patch-diff review) — ⚠ with `NODE_OPTIONS=--max-old-
+  space-size=4096` exported for that run: at the default heap `build` is RED on this 8 GB Mac (W12: measured with `tsc` alone
+  the API needs ≈ 2,060 MB against a 2,096 MB default — `origin/main` ≈ 2,040 MB — which does NOT explain the failure under
+  turbo; cause not isolated). Earlier runs are recorded as run, ⛔ summed: 6 and 7 at the default heap (39 / 41 and 40 / 41) and
+  8 with the override (41 / 41, before round 2's patches). Environment notes (⛔ this story): the AVD does not keep an installed
+  app between boots — this worktree's APK was reinstalled each time; the build's heap (W12); a zsh trap — an unquoted `$paths`
+  is not word-split, so a `git diff -- $paths` returned nothing. Nothing is committed or pushed.
+
 ### Completion Notes List
 
 - 2026-11-29 — create-story: ultimate context engine analysis completed — comprehensive developer guide created (three read-only research
@@ -1593,6 +2472,34 @@ the follow-up Q1 E / Q4 item, the registration counsel list, `3.13a-G3`, `3.13-R
   cameras return black stills) — it rests on Task 4's run of the 108 stills through the real module. Nothing is in production;
   go-live is held by roster Row 61 (legs a–i open; (e), (f) have dated lines, ⛔ marked met).
 
+- 2026-11-30 — code review COMPLETE (`bmad-code-review 3.16 on worktree`): 2 decisions answered (D1 A → R26, D2 A → R27), 27
+  patches applied and checked off (R1–R27), 12 deferred (W1–W12; W9–W11 from the patch-diff reviews, W12 from the gate), 24
+  dismissed. One HIGH (R1: the native gate module's sources were gitignored — fixed, fenced, ⚠ not yet committed). The patch
+  diffs were reviewed again (14 findings, all applied or recorded). `ci:local` 41 / 41 GREEN on a fresh container (223
+  migrations, 0 `clause_versions` rows; run 8, HEAD `e390ef5c` plus the uncommitted working tree) — ⚠ with `NODE_OPTIONS=--max-
+  old-space-size=4096` exported for that run: at the default heap `build` is RED on this 8 GB Mac (W12: measured with `tsc` alone the API needs ≈ 2,060 MB against a 2,096 MB default, `origin/main` ≈ 2,040 MB — which does NOT explain the failure under turbo; cause not isolated). Runs 6 and 7 (default heap) were 39 / 41 and 40 / 41 and
+  are recorded as run, ⛔ summed: both `build` red (heap OOM, exit 137; green alone), run 6 also three 5 s `test (unit)` timeouts
+  in two admin files this story did NOT touch (`field-worker-find-page.test.tsx`, `contact-call-form.test.tsx`) (load ≈ 11–13; 99 / 99 green alone and green in run 7). Not done, said once: the
+  gate's PASS path on a device; TalkBack ON; the permanent upload-refusal path on a device; a visible Cancel and the generic failure words (W11); the 108-still re-measurement after R12 / R35 (round 2, R33); a browser re-run of the admin screens changed after the pass (R50); the device re-run of R32, R35 and R37 (round 2's pass showed R36, R38 and R52 — R32, R35, R37 are legs only); R2 (a), a refused still's blanked copy, is proven by legs only. R26's cost, stated as R26 ordered (BigDev's D1 A): a person who leaves for the typed-in route after sending their PAN leaves a held copy, removed by the 30-day draft sweep (`-516` Q2 A). R52's (D4 A): when the fallback switch is what went off, the typed-in route is behind the same switch and refuses too — only DigiLocker covers the person. Go-live is still held by roster Row 61 (legs a–i open).
+
+
+- 2026-11-30 — code review ROUND 2 COMPLETE (`bmad-code-review 3.16 on worktree`, the round-1 delta, 9 layer runs): 2 decisions
+  answered (D3 A → R28's staff line; D4 A → R52), 25 patches (R28–R52) applied and checked off, 4 new defers (W13–W16), 34
+  dismissed; then the round's own patches were read by three more fresh layers (server S1–S9, client C1–C13, records K1–K15):
+  the real defects were fixed (C1 — a timed-out Submit freed Back while it could still commit with the old details; C2; C4 — an
+  unbounded upload; C5 — the destroy's outcomes on per-call callbacks; C8; S1; S2), the weak tests strengthened, the records
+  corrected; C3 / C13 → W16. `ci:local` 41 / 41 GREEN on a fresh container (223 migrations, 0 `clause_versions` rows; run 9,
+  HEAD `e390ef5c` plus the uncommitted working tree, AFTER round 2's patches and their patch-diff review) — ⚠ with
+  `NODE_OPTIONS=--max-old-space-size=4096` exported for that run: at the default heap `build` is RED on this 8 GB Mac (W12:
+  measured with `tsc` alone the API needs ≈ 2,060 MB against a 2,096 MB default — `origin/main` ≈ 2,040 MB — which does NOT
+  explain the failure under turbo; cause not isolated). Earlier runs are recorded as run, ⛔ summed: 6 and 7 at the default heap
+  (39 / 41 and 40 / 41) and 8 with the override (41 / 41, before round 2's patches). Device re-run on the screens round 2
+  changed (Pixel_9 AVD, Hindi — roster Row 61 (e), dated): R36, R38, R52 seen; R32, R35, R37 legs only; ⚠ that run PRE-DATES the
+  patch-diff rework (C1, C2, C4, C5), which is legs only. Not done, said once: the gate's PASS path on a device and the
+  108-still re-measurement (R33); TalkBack ON; a browser re-run of the admin screens (R28, R41, the C5 rework); the device re-
+  run of the C1 / C4 rework and of R32, R35, R37; a visible Cancel, the generic failure words and the staff line for W16 (W11,
+  W16). The new files are in the index as intent-to-add only — the commit is BigDev's (File List). Go-live is still held by
+  roster Row 61 (legs a–i open).
 ### File List
 
 The branch against `main` (`git diff --name-status`, at `6b125d3d`; 141 paths):
@@ -1739,6 +2646,31 @@ The branch against `main` (`git diff --name-status`, at `6b125d3d`; 141 paths):
 - modified: `packages/queue/src/index.ts`
 - modified: `pnpm-lock.yaml`
 
+**Added by code review rounds 1 and 2 (2026-11-30), beyond the list above** — `git diff --name-status origin/main` is now 161 paths (68 against HEAD); many of the 141 above were also edited further by the patches:
+
+- added: `apps/api/src/lib/intake-readback.ts`
+- added: `apps/api/tests/integration/_commit-fault.ts`
+- added: `apps/api/tests/unit/intake-readback-wired.test.ts`
+- added: `apps/mobile/components/identity-documents/BigButton.tsx`
+- added: `apps/mobile/modules/aadhaar-gate/android/build.gradle`
+- added: `apps/mobile/modules/aadhaar-gate/android/src/main/java/org/teacherswelfaretrust/aadhaargate/AadhaarGateModule.kt`
+- added: `apps/mobile/tests/unit/identity-documents-consent-pin.test.ts`
+- added: `apps/mobile/tests/unit/identity-documents-gate-ports.test.ts`
+- added: `apps/mobile/tests/unit/identity-documents-kyc-buttons.test.ts`
+- added: `apps/mobile/tests/unit/native-module-sources-tracked.test.ts`
+- added: `packages/domain/tests/claim/membership-check-kyc-route.test.ts`
+- added: `packages/domain/tests/kyc/identity-documents-access.test.ts`
+- added: `packages/domain/tests/kyc/identity-documents-destruction.test.ts`
+- added: `packages/domain/tests/member/identity-validation-shape-messages.test.ts`
+- added: `packages/platform-adapters/src/identity-document-storage/resolve.ts`
+- added: `packages/platform-adapters/tests/identity-document-storage/resolve.test.ts`
+- modified: `apps/admin/tests/member-status-panel.test.tsx`
+- modified: `apps/api/tests/integration/identity-checks/identity-checks.spec.ts`
+- modified: `apps/mobile/.gitignore`
+- modified: `apps/mobile/lib/with-timeout.ts`
+
+⚠ The 16 files marked added are in the index as INTENT-TO-ADD only (`git add -N`) — the commit is BigDev's and must stage ALL of them: the two native sources (R1) above all, and `apps/api/src/lib/intake-readback.ts` and `apps/mobile/components/identity-documents/BigButton.tsx`, which code imports (staging a subset breaks typecheck).
+
 ## Change Log
 
 | Date | Version | Change |
@@ -1747,3 +2679,5 @@ The branch against `main` (`git diff --name-status`, at `6b125d3d`; 141 paths):
 | 2026-11-29 | v1.1 | Validated (`bmad-create-story validate 3.16`; three read-only verifiers + hand re-reads; BigDev: "all"). Critical: the destroy act and the image read get their own reach rule DL8a (O8 — 3.13's "awaiting a check" refused `pending-fee`, confirmed and terminated members); Trap 2 rewritten (drizzle runs every pending file in ONE transaction — ⛔ literal of a new pgEnum value anywhere in the run); abandoned drafts swept in any state (`draft_abandoned`, DL7 (a2)); the A route refuses E's values (DL2 (h)) and the E form gets its own route; member words no longer promise a deletion no route reaches (withdrawal / erasure unreachable until `3-14`); the typed-in button, words and test kept, a NEW documents button (O1 reworded, open to everyone); O5 → PQ5 (the Panel's). Also: `-210` cl.2 grounds none of the values (each reaches a member), each value's authority named; PQ1 re-based on `-508` (+ PQ1 (b) the unreadable-photo recourse); PQ4 quotes the note as put + counsel; DL11 (c) quoted whole; Row 61 (b) widened, (h) added; the coherence CHECK's arms written out; lockstep mirrors added (F4, F8, F21); one intake lock first (I9); binary envelope framing; consent version constant; export `identityDocuments` top-level; upload compensation guard; Trap 4 un-inverted; the image GET reads the death report without the lock (generic 409); `kind` in the query; friction-budget row; `expo-camera` config and cache folders; AC 13 fences re-keyed; AC 4's gate injected and fail-closed on QR; history and console label maps (AC 18); jsdom blob stubs; a11y mock; spike library facts (F32, F34–F37); entry points (AC 19). Then a fresh review of the PATCH diff: 2 HIGH / 7 MEDIUM / 7 LOW, all the pass's own, all applied — the destroy act's record was unwritable (DL2 (h)'s `'destroy'` rule), a person whose photo is destroyed outside a check is told nothing (now PQ1 (c)), `-504` item 1 amended by name for the copies, `documents_reviewable` narrowed, `-210` grounds none of the values, the withdrawal leaves object deletion to the sweep, sweep marks re-read under the lock, the object-deleted recorder fenced, the E route's audit, out-of-scope is a 403, the `-502` item 2 quote verbatim. ⛔ code. |
 | 2026-11-29 | v1.2 | Task 0.2 complete (O1–O8 answered; O2 "Plain bytes + signed URLs"); the Panel note written, sent and RULED (`-531`: Q1 (a) approved, Q1 (b) B → row `3-16a`, Q1 (c) A, Q2–Q5 A; Q4's "open" = the Aadhaar photo only); the author-commit renumbered `-532`; the words approved (DL12a). ⛔ code. |
 | 2026-11-30 | v1.3 | Dev-story COMPLETE (`bmad-dev-story 3.16`): Tasks 1–8 built and recorded — the gate spike and branch (a); schema `0222` / `0223`; the store, member routes, staff review, destroy act, retention, sweep, export, notice, fences. `ci:local` 41 / 41 (run 4, `6b125d3d`). Device pass (Pixel_9 AVD) and admin browser pass RUN — three defects fixed (camera asked twice, a refusal spoken twice, the selfie caption); the gate's pass path ⛔ reachable on the AVD. Status in-progress → review. |
+| 2026-11-30 | v1.4 | Code review COMPLETE (`bmad-code-review 3.16 on worktree`; BigDev: D1 A, D2 A, apply every patch): 27 patches (R1–R27) applied (each behavioural one mutant-proven), then the patch diffs reviewed again (14 findings applied or recorded — incl. R3's second audit line); 12 deferred (W1–W12), 24 dismissed; AC 7 / AC 15 / the O8 row annotated (R25 (i)); the structured `last_updated` caught up. `ci:local` 41 / 41 GREEN on a fresh container (223 migrations, 0 `clause_versions` rows; run 8, HEAD `e390ef5c` plus the uncommitted working tree) — ⚠ with `NODE_OPTIONS=--max-old-space-size=4096` exported for that run: at the default heap `build` is RED on this 8 GB Mac (W12: measured with `tsc` alone the API needs ≈ 2,060 MB against a 2,096 MB default, `origin/main` ≈ 2,040 MB — which does NOT explain the failure under turbo; cause not isolated). Runs 6 and 7 (default heap) were 39 / 41 and 40 / 41 and are recorded as run, ⛔ summed: both `build` red (heap OOM, exit 137; green alone), run 6 also three 5 s `test (unit)` timeouts in two admin files this story did NOT touch (`field-worker-find-page.test.tsx`, `contact-call-form.test.tsx`) (load ≈ 11–13; 99 / 99 green alone and green in run 7). Device re-run on the changed screens (Row 61 (e) dated). Status review -> done (re-stated for the tree after round 2 in v1.5). |
+| 2026-11-30 | v1.5 | Code review ROUND 2 COMPLETE (`bmad-code-review 3.16 on worktree`, the round-1 delta; BigDev: D3 A, D4 A, apply every patch): 25 patches (R28–R52) applied (each behavioural one mutant-proven), then the round's own patches reviewed by three more fresh layers — defects fixed (C1, C2, C4, C5, C8, S1, S2), tests strengthened, records corrected, C3 / C13 → W16; 4 new defers (W13–W16), 34 dismissed. Roster Row 61 carries (e) the gate change and the device re-run, (f) the admin screens changed after the pass, (g) W1 and W9. `ci:local` 41 / 41 GREEN on a fresh container (223 migrations, 0 `clause_versions` rows; run 9, HEAD `e390ef5c` plus the uncommitted working tree, AFTER round 2's patches and their patch-diff review) — ⚠ with `NODE_OPTIONS=--max-old-space-size=4096` exported for that run: at the default heap `build` is RED on this 8 GB Mac (W12: measured with `tsc` alone the API needs ≈ 2,060 MB against a 2,096 MB default — `origin/main` ≈ 2,040 MB — which does NOT explain the failure under turbo; cause not isolated). Earlier runs are recorded as run, ⛔ summed: 6 and 7 at the default heap (39 / 41 and 40 / 41) and 8 with the override (41 / 41, before round 2's patches). Status done. |

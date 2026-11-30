@@ -15606,3 +15606,64 @@ blocks the build or the merge; go-live of the uploads is held by roster Row 61 `
   import fence, AC 13 (d), keeps the gallery and file pickers out). A member holding UIDAI's masked e-Aadhaar as a PDF must photograph a
   printout or the screen. Owner: BigDev. Trigger: members report they cannot take the photo, or the field-worker capture (row `13-9`)
   needs it.
+
+## Deferred from: code review of story 3-16-document-upload-identity-when-digilocker-unavailable (2026-11-30, HEAD `e390ef5c`)
+
+Source: `bmad-code-review 3.16 on worktree`, round 1 — the findings and the 27 patches are in the story's `### Review Findings`. W1–W8 are accepted by the spec or wait on a later row; W9–W12 were added after round 1 (the patch-diff reviews and the gate). Not all are caused by this story: W10 describes an order that was already so for any storage failure, and W12 is at the edge on `origin/main` too.
+
+- **3.16-W1 — a rowless identity object is never reconciled.** The upload puts the object before its transaction; if the transaction fails or its
+  outcome is unknown AND the compensating delete fails, an object with no row stays in the bucket, outside the sweep and the erasure helper
+  (Z1 keeps the object on an unknown COMMIT by design, AC 19). The ADR rules out a lifecycle rule. Owner: BigDev. Trigger: before Row 61 (g) closes.
+- **3.16-W2 — the Aadhaar gate is Android-only; the photos button shows on iOS.** A cost BigDev took at Task 1.6 ("an iOS release needs a Swift twin
+  first"). The app is configured for iOS and the button is gated only by `manualEnabled`: on an iPhone every Aadhaar photo is refused after the PAN is
+  uploaded; the iOS-only camera text ("not saved to your phone") is outside DL12a's approved words. Not on any Row until the review's R25 (c).
+  Owner: BigDev. Trigger: before any iOS build is released.
+- **3.16-W3 — the `signup_not_finished` mark does not serialise against 3.17's Submit** (`enter-lock-in.ts` takes `member_joining:`, not the intake
+  key). A mark can destroy the copies of a set whose Submit is mid-flight; the member reaches `lock-in` with `documents_uploaded` and no copies and
+  falls to the A form. Disclosed in the story's Debug Log Task 3.3. Owner: BigDev. Trigger: the next change to `enter-lock-in.ts`.
+- **3.16-W4 — no DB tie of a document's `member_id` / `pariwar_id` to its set's** (0223's FKs are on `set_id` alone; same shape as 0218). Unreachable
+  while the single writer derives both from one member. Owner: BigDev. Trigger: a second writer of `member_identity_documents`.
+- **3.16-W5 — a re-send after a destroy or an unreadable photo is not constructible.** The old submitted set stays and a second submit would hit the
+  one-submitted-per-member unique index (23505, uncaught). Unreachable until row `3-16a-resend-unclear-identity-photos` (`-531` Q1 (b) B), which must
+  supersede or replace the submitted set. Owner: row 3-16a. Trigger: that row's create-story.
+- **3.16-W6 — a missing staff display name blocks the destroy act even when no 3.13 record is written** (`pending-fee`, confirmed, a standing death
+  report). Family 8 says a missing name blocks; DL8 is silent on the no-record paths. Owner: BigDev. Trigger: a staff member reports a blocked destroy.
+- **3.16-W7 — contract hygiene.** The A-route request schema accepts `uploaded_documents` and the two upload-only reasons, then always answers 400 from
+  the writer (no in-person subset as the domain has); `IdentityCheckDetailResponse` has three overlapping flags without a `refine` or default; the new
+  member `kyc/documents*` and staff routes are absent from `openapi/v1.yaml` (siblings are; no AC requires them). Owner: BigDev. Trigger: the first
+  consumer outside the API and admin, which ship together.
+- **3.16-W8 — photo size on high-resolution phones.** `IDENTITY_DOCUMENT_MAX_BYTES` is 10 MiB and the stripper's pixel cap (50 MP) is the memorial's;
+  a 50 MP capture at `quality: 0.8` can approach the byte cap and be refused `photo_too_large`. Unmeasured (the AVD's stills are black). Owner: BigDev.
+  Trigger: the real-phone pass (Row 61 (e)). *(Round 2: the Kotlin `blank` re-encodes the full-resolution bitmap at quality 90 — larger than the q0.8 still, see W13.)*
+- **3.16-W9 — the Dokploy compose stack has no `IDENTITY_DOCUMENT_BUCKET`.** `infra/dokploy/compose.yaml` sets `NODE_ENV: production` and no bucket,
+  so in that stack every identity-photo upload refuses (the fail-closed store of review item R7) until the bucket exists. A deploy step, held by roster
+  Row 61 (g) with the bucket's settings (soft delete ZERO). Nothing is in production. Owner: BigDev. Trigger: the first deploy that serves the photos route.
+- **3.16-W10 — the document link's audit line is written before the signed URL is made.** `getDocumentLink` records `identity_document_viewed` and then asks
+  the store for the link; with the refusing store (or any storage failure) a line stands for a link never issued and the answer is a 500. The order is
+  DL9 (c)'s (audit first, so a link is never issued unrecorded). Owner: BigDev. Trigger: the first storage outage in a pass, or a decision to record a
+  `viewed` line only after issue. *(Round 2: the same untyped 500 follows a member upload whose `put()` rejects — the refusing store, a bucket outage — and with the member write rate limit those retries spend the bucket.)*
+- **3.16-W11 — words nobody approved.** A non-retryable Submit failure (409 `manual_fallback_disabled`, a 4xx) still reads "check your connection"; the
+  staff destroy form has no visible Cancel (Escape works) and no spoken expiry / destroy line. New copy is BigDev's to approve — the member lines' Hindi is
+  shown to them before anything goes out. Owner: BigDev. Trigger: the next copy pass on the photo flow. *(Round 2: also — the PAN / selfie preview line and image label are the capture INSTRUCTION; a failed consent post reads "The photo could not be sent…" before any photo exists; the review step's only way back is the hardware Back button, none on iOS; and a destroy answered 409 `not_eligible` while its tile survives (a failed re-read) shows staff nothing — W16.)*
+- **3.16-W12 — the API's build needs almost the whole default heap on an 8 GB machine.** `apps/api`'s `build` is `tsc -p tsconfig.json` and its `tsconfig` includes `tests/**`; on this Mac (8 GB, Node's default heap 2,096 MB) it needs ≈ 2,060 MB on the 3.16 branch and ≈ 2,040 MB on `origin/main` — measured with `tsc` ALONE and `--outDir` to a scratch folder (`--max-old-space-size` bisected: branch fails 2,040 / passes 2,060; `main` fails 2,020 / passes 2,040). That does NOT explain the failure it was found by: `ci:local`'s `build` job (`pnpm turbo run build`) was RED twice (V8 heap message, then exit 137), and `pnpm turbo run build --force` alone is red at the default heap and 20 / 20 green with `NODE_OPTIONS=--max-old-space-size=4096` — so the build under turbo needs MORE than the standalone bisect shows (cause not isolated). Any growth of the API tree reaches it. Not checked: the cloud runner's memory and heap — `ci.yml` uses `ubuntu-latest` with no heap option, `main`'s cloud `build` was green at `f6011d6b`, and this tip has no cloud run. Options: a larger heap in the build script or on `ci-local.sh`'s build line, or a build `tsconfig` without `tests/**` (`typecheck` covers them). Owner: BigDev. Trigger: the next `ci:local` on an 8 GB machine.
+
+## Deferred from: code review of story 3-16-document-upload-identity-when-digilocker-unavailable (2026-11-30, round 2 — the round-1 delta, working tree vs HEAD `e390ef5c`)
+
+Round 2 (9 layer runs, ≈ 127 raw findings): 2 decision-needed, 24 patch, these defers (W13–W15; W16 from the patch-diff review), 34 dismissed. Added to existing entries: 3.16-W8 (the Kotlin `blank` re-encodes
+the full-resolution bitmap at quality 90 — larger than the q0.8 still), 3.16-W10 (a member upload whose `put()` rejects is the same untyped 500 and spends the write rate
+limit), 3.16-W11 (the PAN / selfie preview line and image label are the capture instruction; a failed consent post reads "The photo could not be sent…"; the review step's
+only way back is the hardware Back button).
+
+- **3.16-W13 — native module hardening (Kotlin), needs a device build.** `AadhaarGateModule.kt`: the ML Kit text and barcode clients are created per call and never `close()`d;
+  `imageSize` decodes and rotates a full bitmap to read two integers; `blank` holds 2–3 full ARGB bitmaps (200 MB each at 50 MP — 100–600 MB across 12–50 MP) and re-encodes the FULL-RESOLUTION bitmap at
+  JPEG quality 90 — larger than the q0.8 still, so on a high-megapixel phone the blanked copy can pass the 10 MiB cap and `too_large` (classed permanent) loops the person on
+  the Aadhaar step (see W8). The file was first visible to a diff in round 2 (round 1 reviewed it as untracked). Cannot be compiled or exercised here (Gradle + the AVD, whose
+  stills are black). Owner: BigDev. Trigger: the real-phone pass (roster Row 61 (e)).
+- **3.16-W14 — the sweep selection sorts before it limits; a persistently skipped set stays at the head.** `selectIdentityDocumentSweepCandidates`: `ORDER BY eligible_since,
+  set_id` over the UNION ALL materialises every eligible set each 15 minutes and evaluates the correlated `max(captured_at)` twice per row; a set the mark always skips (selection
+  reads the `members.state` projection, the mark replays the stream) would starve newer sets at the 500 cap. No such disagreement found; the volume is tiny. Owner: BigDev.
+  Trigger: a run reporting `skipped` for the same set twice, or the table passing ~10 k sets.
+- **3.16-W15 — a state conflict is answered through `invalid_shape`.** `routeStateProblem` ("this member did not send photos") is a 400 `invalid_shape`, not a 409; round 1's R19
+  fixed the glyph in five strings and left this clause unsaid; the R18 domain leg pins the channel. It is 3.13's channel for the A route too. Owner: BigDev. Trigger: the next
+  change to the identity-validation error mapping.
+- **3.16-W16 — a destroy answered 409 `not_eligible` while its tile survives shows staff nothing.** The destroy form has no `onRefused`, so the 409 is silent unless the re-read that follows drops the tile; if that re-read fails too (the detail read is itself an audited disclosure that answers 503 when the audit sink is down — the case that made the destroy answer 503) the stale tile and "Destroy…" button stay. Needs a staff line for "no photo is held any more" — new words, BigDev's to approve (see W11). Owner: BigDev. Trigger: a staff member reports a Destroy that "did nothing".

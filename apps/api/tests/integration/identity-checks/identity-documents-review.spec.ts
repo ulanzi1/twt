@@ -4,8 +4,8 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { claim, encryption, ids, member as memberDomain } from '@twt/domain';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { claim, encryption, ids, kyc, member as memberDomain } from '@twt/domain';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { AppDeps } from '../../../src/context.js';
 import * as service from '../../../src/modules/auth/admin/admin-auth.service.js';
@@ -15,6 +15,7 @@ import { encryptIdentityDocumentKey, identityDocumentObjectKey } from '../../../
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
 import { buildServer } from '../../../src/server.js';
 import { buildTestDeps, hasDatabase, makeClient, type TestDeps } from '../_setup.js';
+import { failIntakeCommitOnce } from '../_commit-fault.js';
 import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
 
 type Client = ReturnType<typeof makeClient>;
@@ -72,8 +73,8 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the staff review of uploaded photo
     return { client, userId };
   }
 
-  async function actor(pariwarId: string, role: string, dim: string, value: string | null) {
-    const { client, userId } = await authenticate('Asha (Staff)');
+  async function actor(pariwarId: string, role: string, dim: string, value: string | null, displayName: string | null = 'Asha (Staff)') {
+    const { client, userId } = await authenticate(displayName);
     await td.pool.query(`INSERT INTO role_grants (user_id, pariwar_id, role, scope_dimension, scope_value) VALUES ($1, $2, $3, $4, $5)`, [
       userId,
       pariwarId,
@@ -109,7 +110,7 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the staff review of uploaded photo
    * A member who sent all three photos and submitted them: `lock-in` (awaiting a check) by default; `pending-fee` (not yet
    * joined); `confirmed` (trustee-verified); `terminated` (a moderation overlay). `submitted: false` leaves the set a DRAFT.
    */
-  async function seedE(opts: { state?: 'lock-in' | 'pending-fee' | 'active'; confirmed?: boolean; terminated?: boolean; submitted?: boolean; posted?: boolean; pariwarId?: string; district?: string } = {}): Promise<Seed> {
+  async function seedE(opts: { state?: 'lock-in' | 'pending-fee' | 'active'; confirmed?: boolean; terminated?: boolean; submitted?: boolean; posted?: boolean; pariwarId?: string; district?: string; unreadableKey?: Kind } = {}): Promise<Seed> {
     const pariwarId = opts.pariwarId ?? randomUUID();
     const district = opts.district ?? `D-${randomUUID().slice(0, 8)}`;
     const memberId = randomUUID();
@@ -150,7 +151,7 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the staff review of uploaded photo
         await s.client.query(
           `INSERT INTO member_identity_documents (document_id, pariwar_id, member_id, set_id, kind, storage_object_key_ciphertext, byte_size)
            VALUES ($1, $2, $3, $4, $5, $6, 100)`,
-          [documentId, pariwarId, memberId, set.rows[0]!.set_id, kind, await encryptIdentityDocumentKey(key, pariwarId, deps.encryption)],
+          [documentId, pariwarId, memberId, set.rows[0]!.set_id, kind, opts.unreadableKey === kind ? 'not-an-envelope' : await encryptIdentityDocumentKey(key, pariwarId, deps.encryption)],
         );
         await td.identityDocumentStorage.put(key, new Uint8Array([0xff, 0xd8, 0xff]), { contentType: 'image/jpeg' });
         docs[kind] = documentId;
@@ -528,13 +529,312 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the staff review of uploaded photo
   it('⭐ AC 11 — under a standing death report a withdrawal and an erasure are refused (unchanged) — every copy stays held', async () => {
     const leaving = await seedE({ state: 'active' });
     await fileClaim(leaving);
-    expect((await memberCall(leaving, '/api/v1/member/withdrawal', 'withdrawal', { reasonCode: 'relocation' })).statusCode).not.toBe(200);
+    const withdrawal = await memberCall(leaving, '/api/v1/member/withdrawal', 'withdrawal', { reasonCode: 'relocation' });
+    expect([withdrawal.statusCode, errCode(j(withdrawal))], withdrawal.body).toEqual([409, 'withdrawal.death_reported']);
     const erasing = await seedE({ terminated: true });
     await fileClaim(erasing);
-    expect((await memberCall(erasing, '/api/v1/member/rtbf', 'rtbf', {})).statusCode).not.toBe(200);
+    const erasure = await memberCall(erasing, '/api/v1/member/rtbf', 'rtbf', {});
+    expect(erasure.statusCode, erasure.body).toBe(409);
+    expect(errCode(j(erasure)), erasure.body).toMatch(/death_reported/);
     for (const w of [leaving, erasing]) {
       expect((await copies(w)).every((c) => c.destroyed_reason === null && c.key_kept)).toBe(true);
       expect(stored(w)).toEqual([...KINDS]);
     }
+  });
+
+  // ── Code review R4 / R13 / R14 / R18 / R20 ────────────────────────────────────────────────────────────────────────────
+
+  it('⭐ R4 / `-504` P13 — the destroy audit write fails AFTER the commit: 503, the destruction stands, and the SAME key is ⛔ answered 200 (no result was stored for a lost line)', async () => {
+    const w = await seedE();
+    const { client } = await da(w);
+    const key = randomUUID();
+    const r = await withAuditWriteFailing(() => post(client, destroyUrl(w), { note: 'Whole number' }, key));
+    expect([r.statusCode, errCode(j(r))], r.body).toEqual([503, 'identity_validation.audit_unavailable']);
+    // the message is ABOUT A DESTROY (patch review F2) — ⛔ "so it was not shown", the disclosure routes' words
+    expect((j(r).error as Json).message).toMatch(/was deleted, but the record of it could not be written/);
+    expect((await docRow(w.docs.aadhaar_masked)).destroyed_reason).toBe('aadhaar_number_visible'); // the destruction stands
+    expect(await persisted('admin_identity_check.identity_document_destroyed', w.memberId)).toHaveLength(0); // the line is lost …
+    const replay = await post(client, destroyUrl(w), { note: 'Whole number' }, key);
+    expect(replay.statusCode, replay.body).not.toBe(200); // … and a replay does NOT pretend it was written
+    expect(errCode(j(replay))).toBe('identity_validation.idempotency_in_progress');
+  });
+
+  it('⭐ R20 / family 8 — a destroy that finds nothing to mark is 409 AND leaves a `destroy_rejected` line (`no_held_aadhaar`); so does a second destroy', async () => {
+    const w = await seedE();
+    const { client } = await da(w);
+    const spy = vi.spyOn(kyc, 'destroyIdentityDocuments').mockResolvedValueOnce([]);
+    try {
+      const r = await post(client, destroyUrl(w), { note: 'x' });
+      expect([r.statusCode, errCode(j(r))], r.body).toEqual([409, 'identity_validation.not_eligible']);
+    } finally {
+      spy.mockRestore();
+    }
+    expect((await docRow(w.docs.aadhaar_masked)).destroyed_at).toBeNull();
+    expect((await post(client, destroyUrl(w), { note: 'Whole number' })).statusCode).toBe(200);
+    expect((await post(client, destroyUrl(w), { note: 'again' })).statusCode).toBe(409);
+    const reasons = td.auditSink
+      .ofType('admin_identity_check.identity_document_destroy_rejected')
+      .filter((e) => (e.context as Json).member_id === w.memberId)
+      .map((e) => (e.context as Json).reason);
+    expect(reasons).toEqual(['no_held_aadhaar', 'no_held_aadhaar']);
+  });
+
+  it('⭐ R4 — the destroy COMMIT throws AFTER it landed (the answer was lost): read back — the act COMPLETES (200, the object deleted, the audit line written); ⛔ a retry that finds it gone and a line never written', async () => {
+    const w = await seedE();
+    const { client } = await da(w);
+    const fault = failIntakeCommitOnce(deps.pool, { lands: true, intakeKey: claim.intakeAdvisoryLockKey(w.pariwarId, w.memberId) });
+    let r;
+    try {
+      r = await post(client, destroyUrl(w), { note: 'Whole number' });
+    } finally {
+      fault.restore();
+    }
+    expect(fault.fired(), 'the injected COMMIT fault never fired').toBe(true);
+    expect(r.statusCode, r.body).toBe(200);
+    expect(j(r)).toMatchObject({ document_id: w.docs.aadhaar_masked, object_deleted: true });
+    expect((await docRow(w.docs.aadhaar_masked)).destroyed_reason).toBe('aadhaar_number_visible');
+    expect(td.identityDocumentStorage.store.has(w.keys.aadhaar_masked)).toBe(false);
+    expect(await persisted('admin_identity_check.identity_document_destroyed', w.memberId)).toHaveLength(1);
+  });
+
+  it('⭐ R4 — the destroy COMMIT throws and NOTHING landed: the failure is shown (⛔ a pretended success), the copy is still held, and the SAME key retries and lands', async () => {
+    const w = await seedE();
+    const { client } = await da(w);
+    const key = randomUUID();
+    const fault = failIntakeCommitOnce(deps.pool, { lands: false, intakeKey: claim.intakeAdvisoryLockKey(w.pariwarId, w.memberId) });
+    let r;
+    try {
+      r = await post(client, destroyUrl(w), { note: 'Whole number' }, key);
+    } finally {
+      fault.restore();
+    }
+    expect(fault.fired(), 'the injected COMMIT fault never fired').toBe(true);
+    expect(r.statusCode, r.body).toBeGreaterThanOrEqual(500);
+    expect((await docRow(w.docs.aadhaar_masked)).destroyed_at).toBeNull();
+    expect(await persisted('admin_identity_check.identity_document_destroyed', w.memberId)).toHaveLength(0);
+    const retry = await post(client, destroyUrl(w), { note: 'Whole number' }, key); // the claim was released
+    expect(retry.statusCode, retry.body).toBe(200);
+    expect((await docRow(w.docs.aadhaar_masked)).destroyed_reason).toBe('aadhaar_number_visible');
+  });
+
+  it('⭐ R30 — the first destroy\'s COMMIT rolls back and a SECOND staff member\'s destroy lands before its read-back: the read-back answers for THIS act (a failure) — ⛔ "landed", a 200 and a line naming the wrong actor', async () => {
+    const w = await seedE();
+    const a = await da(w);
+    const b = await pa(w);
+    let second: Awaited<ReturnType<typeof post>> | undefined;
+    const fault = failIntakeCommitOnce(deps.pool, {
+      lands: false,
+      intakeKey: claim.intakeAdvisoryLockKey(w.pariwarId, w.memberId),
+      afterEnd: async () => {
+        second = await post(b.client, destroyUrl(w), { note: 'Whole number' }); // lands in the window between the rollback and the read-back
+      },
+    });
+    let first;
+    try {
+      first = await post(a.client, destroyUrl(w), { note: 'Whole number' });
+    } finally {
+      fault.restore();
+    }
+    expect(fault.fired(), 'the injected COMMIT fault never fired').toBe(true);
+    expect(second?.statusCode, second?.body).toBe(200);
+    expect(first.statusCode, first.body).toBeGreaterThanOrEqual(500);
+    expect(await persisted('admin_identity_check.identity_document_destroyed', w.memberId)).toHaveLength(1); // the second act's, ⛔ two
+  });
+
+  it('⭐ R31 / family 2 — two staff members destroy the same Aadhaar copy at once (two connections, two keys): exactly ONE 200, the other a 409, ONE destroyed line', async () => {
+    const w = await seedE();
+    const a = await da(w);
+    const b = await pa(w);
+    const [ra, rb] = await Promise.all([post(a.client, destroyUrl(w), { note: 'Whole number' }), post(b.client, destroyUrl(w), { note: 'Whole number' })]);
+    expect([ra.statusCode, rb.statusCode].sort(), `${ra.body} ${rb.body}`).toEqual([200, 409]);
+    expect((await docRow(w.docs.aadhaar_masked)).destroyed_reason).toBe('aadhaar_number_visible');
+    expect(await persisted('admin_identity_check.identity_document_destroyed', w.memberId)).toHaveLength(1);
+  });
+
+  it('⭐ R31 / family 2 — a destroy and the E-form review at once: no 500, the Aadhaar copy destroyed once, at most ONE validation record', async () => {
+    const w = await seedE();
+    const a = await da(w);
+    const b = await pa(w);
+    const [d, rv] = await Promise.all([post(a.client, destroyUrl(w), { note: 'Whole number' }), post(b.client, reviewUrl(w), { outcome: 'confirmed' })]);
+    expect(d.statusCode, d.body).toBe(200);
+    expect([201, 400, 409], rv.body).toContain(rv.statusCode); // confirmed first, or refused because a photo is gone — ⛔ a 500
+    expect((await docRow(w.docs.aadhaar_masked)).destroyed_reason).toBe('aadhaar_number_visible');
+    const recs = await td.pool.query(`SELECT count(*)::int AS n FROM member_identity_validations WHERE member_id = $1`, [w.memberId]);
+    expect((recs.rows[0] as { n: number }).n).toBeLessThanOrEqual(1);
+  });
+
+  it('⭐ R20 — a concurrent change of the member during the destroy is 409 `concurrent` (as the record routes answer), ⛔ a 500; nothing landed; the claim is released and a retry lands', async () => {
+    const w = await seedE();
+    const { client } = await da(w);
+    const key = randomUUID();
+    const spy = vi
+      .spyOn(memberDomain, 'recordIdentityValidation')
+      .mockRejectedValueOnce(new memberDomain.MemberStreamConcurrencyError(w.memberId, 9));
+    try {
+      const r = await post(client, destroyUrl(w), { note: 'Whole number' }, key);
+      expect([r.statusCode, errCode(j(r))], r.body).toEqual([409, 'identity_validation.concurrent']);
+    } finally {
+      spy.mockRestore();
+    }
+    expect((await docRow(w.docs.aadhaar_masked)).destroyed_at).toBeNull(); // the transaction rolled back
+    const lines = td.auditSink
+      .ofType('admin_identity_check.identity_document_destroy_rejected')
+      .filter((e) => (e.context as Json).member_id === w.memberId)
+      .map((e) => (e.context as Json).reason);
+    expect(lines).toEqual(['concurrent']);
+    const retry = await post(client, destroyUrl(w), { note: 'Whole number' }, key);
+    expect(retry.statusCode, retry.body).toBe(200);
+    expect((await docRow(w.docs.aadhaar_masked)).destroyed_reason).toBe('aadhaar_number_visible');
+  });
+
+  it('⭐ family 8 — a staff user with NO display name can neither record the review nor destroy (409 `admin.display_name_missing`; ⛔ row, ⛔ copy gone); the control with a name does', async () => {
+    const w = await seedE();
+    const { client: nameless } = await actor(w.pariwarId, 'district_admin', 'district', w.district, null);
+    for (const [label, r] of [
+      ['form', await post(nameless, reviewUrl(w), { outcome: 'confirmed' })],
+      ['destroy', await post(nameless, destroyUrl(w), { note: 'Whole number' })],
+    ] as const) {
+      expect([r.statusCode, errCode(j(r))], `${label}: ${r.body}`).toEqual([409, 'admin.display_name_missing']);
+    }
+    expect((await docRow(w.docs.aadhaar_masked)).destroyed_at).toBeNull();
+    expect((await td.pool.query(`SELECT 1 FROM member_identity_validations WHERE member_id = $1`, [w.memberId])).rows).toHaveLength(0);
+    const { client: named } = await da(w);
+    expect((await post(named, destroyUrl(w), { note: 'Whole number' })).statusCode).toBe(200);
+  });
+
+  it('⭐ DL9 (b) / Trap 11 — a photo whose key cannot be decrypted is 503 `document_unreadable`: ⛔ link, ⛔ viewed line; its sibling opens', async () => {
+    const w = await seedE({ unreadableKey: 'pan_card' });
+    const { client } = await da(w);
+    const before = td.identityDocumentStorage.signedUrlCalls.length;
+    const bad = await client.inject({ method: 'GET', url: linkUrl(w, w.docs.pan_card) });
+    expect([bad.statusCode, errCode(j(bad))], bad.body).toEqual([503, 'identity_validation.document_unreadable']);
+    expect(td.identityDocumentStorage.signedUrlCalls.length).toBe(before);
+    expect(await persisted('admin_identity_check.identity_document_viewed', w.memberId)).toHaveLength(0);
+    expect((await client.inject({ method: 'GET', url: linkUrl(w, w.docs.selfie) })).statusCode).toBe(200); // the control
+  });
+
+  it('⭐ DL8a / R13 — an ANONYMIZED member: the photo link and the destroy act are the generic 409 `not_eligible` (the pure function’s `anonymized` arm), each with its audited reason', async () => {
+    const w = await seedE();
+    await inScope(w.pariwarId, async (s) => {
+      await memberDomain.projectMemberState(s.client, {
+        memberId: ids.memberId(w.memberId),
+        pariwarId: ids.pariwarId(w.pariwarId),
+        eventType: 'member.rtbf_anonymized' as never,
+        payload: { from_state: 'lock-in', to_state: 'anonymized', trigger: 'rtbf_anonymized', actor: 'system' } as never,
+        actorId: null,
+      });
+    });
+    const { client } = await da(w);
+    const link = await client.inject({ method: 'GET', url: linkUrl(w, w.docs.pan_card) });
+    expect([link.statusCode, errCode(j(link))], link.body).toEqual([409, 'identity_validation.not_eligible']);
+    const destroy = await post(client, destroyUrl(w), { note: 'x' });
+    expect([destroy.statusCode, errCode(j(destroy))], destroy.body).toEqual([409, 'identity_validation.not_eligible']);
+    expect((await docRow(w.docs.aadhaar_masked)).destroyed_at).toBeNull();
+    const viewed = td.auditSink.ofType('admin_identity_check.identity_document_view_rejected').filter((e) => (e.context as Json).member_id === w.memberId);
+    const destroyed = td.auditSink.ofType('admin_identity_check.identity_document_destroy_rejected').filter((e) => (e.context as Json).member_id === w.memberId);
+    expect(viewed.map((e) => (e.context as Json).reason)).toEqual(['anonymized']);
+    expect(destroyed.map((e) => (e.context as Json).reason)).toEqual(['anonymized']);
+  });
+
+  it('⭐ DL9 (e) / R13 — the queue says "documents" while the submitted set HOLDS a copy and "typed" once none is held (the strength outlives the copies — ⛔ derive the route from it)', async () => {
+    const w = await seedE();
+    const { client } = await da(w);
+    const route = async () => ((j(await client.inject({ method: 'GET', url: `${base(w)}/identity-checks` })).entries as Json[]).find((e) => e.member_id === w.memberId) as Json | undefined)?.route;
+    expect(await route()).toBe('documents');
+    await td.pool.query(`UPDATE member_identity_documents SET destroyed_at = now(), destroyed_reason = 'erased' WHERE member_id = $1`, [w.memberId]);
+    expect((await td.pool.query(`SELECT verification_strength FROM member_kyc_profiles WHERE member_id = $1`, [w.memberId])).rows[0]).toEqual({ verification_strength: 'documents_uploaded' });
+    expect(await route()).toBe('typed');
+  });
+
+  it('⭐ R6 / family 3 — an admin of ANOTHER Pariwar, and a District Admin of another district, are refused the photo, the form and the destroy act; nothing is signed or destroyed', async () => {
+    const w = await seedE();
+    const stranger = await seedE(); // another Pariwar
+    const { client: foreign } = await actor(stranger.pariwarId, 'pariwar_admin', 'pariwar', stranger.pariwarId);
+    const { client: elsewhere } = await actor(w.pariwarId, 'district_admin', 'district', `D-other-${randomUUID().slice(0, 6)}`);
+    const before = td.identityDocumentStorage.signedUrlCalls.length;
+    // Another Pariwar's path is answered as if the Pariwar did not exist (404 `pariwar.not_found` — the platform's tenant isolation,
+    // stronger than a 403: it does not even say the Pariwar is there); another district's admin is a 403.
+    for (const [who, c, expected] of [
+      ['another Pariwar', foreign, [404, 'pariwar.not_found']],
+      ['another district', elsewhere, [403, undefined]],
+    ] as const) {
+      for (const [label, r] of [
+        ['photo', await c.inject({ method: 'GET', url: linkUrl(w, w.docs.pan_card) })],
+        ['form', await post(c, reviewUrl(w), { outcome: 'confirmed' })],
+        ['destroy', await post(c, destroyUrl(w), { note: 'x' })],
+      ] as const) {
+        expect(r.statusCode, `${who} ${label}: ${r.body}`).toBe(expected[0]);
+        if (expected[1] !== undefined) expect(errCode(j(r)), `${who} ${label}`).toBe(expected[1]);
+      }
+    }
+    expect(td.identityDocumentStorage.signedUrlCalls.length).toBe(before);
+    expect((await docRow(w.docs.aadhaar_masked)).destroyed_at).toBeNull();
+    expect((await td.pool.query(`SELECT 1 FROM member_identity_validations WHERE member_id = $1`, [w.memberId])).rows).toHaveLength(0);
+  });
+
+  it('⭐ I7 / R18 — under a standing death report `destroyIdentityDocuments` marks the AADHAAR copy only, whatever ids it is given (a control without the report marks all three)', async () => {
+    const w = await seedE();
+    const free = await seedE(); // the control: no death report
+    await fileClaim(w);
+    const destroyAll = (m: Seed) =>
+      inScope(m.pariwarId, (s) =>
+        kyc.destroyIdentityDocuments(s.client, {
+          pariwarId: ids.pariwarId(m.pariwarId),
+          memberId: ids.memberId(m.memberId),
+          documentIds: KINDS.map((k) => ids.identityDocumentId(m.docs[k])),
+          reason: 'aadhaar_number_visible',
+          actorId: randomUUID(),
+        }),
+      );
+    expect((await destroyAll(w)).map((c) => c.kind)).toEqual(['aadhaar_masked']);
+    expect((await docRow(w.docs.pan_card)).destroyed_at).toBeNull();
+    expect((await docRow(w.docs.selfie)).destroyed_at).toBeNull();
+    expect((await docRow(w.docs.aadhaar_masked)).destroyed_at).not.toBeNull();
+    expect((await destroyAll(free)).map((c) => c.kind).sort()).toEqual([...KINDS].sort());
+  });
+
+  it('⭐ R18 — the destroy route’s record is written only after THIS actor destroyed the Aadhaar photo (another actor’s destroy, even in the same transaction, does not satisfy it)', async () => {
+    const w = await seedE();
+    const a = await da(w);
+    const b = await da(w);
+    const record = (actorUserId: string, clientOf: { client: { query: unknown } }) =>
+      memberDomain.recordIdentityValidation(clientOf.client as never, {
+        outcome: 'not_confirmed',
+        evidenceKind: 'uploaded_documents',
+        documentKind: null,
+        notConfirmedReason: 'aadhaar_number_visible',
+        noteCiphertext: 'note-ciphertext',
+        pariwarId: ids.pariwarId(w.pariwarId),
+        memberId: ids.memberId(w.memberId),
+        actorId: actorUserId,
+        actorDisplay: 'Asha (Staff)',
+        route: 'destroy',
+      });
+    // B tries to record on the strength of A's destroy: refused (and the transaction rolls back, so A's destroy is not kept).
+    await expect(
+      inScope(w.pariwarId, async (s) => {
+        await kyc.destroyIdentityDocuments(s.client, {
+          pariwarId: ids.pariwarId(w.pariwarId),
+          memberId: ids.memberId(w.memberId),
+          documentIds: [ids.identityDocumentId(w.docs.aadhaar_masked)],
+          reason: 'aadhaar_number_visible',
+          actorId: a.userId,
+        });
+        return record(b.userId, s);
+      }),
+    ).rejects.toThrow(/destroy act records only after it destroyed the Aadhaar photo/);
+    expect((await docRow(w.docs.aadhaar_masked)).destroyed_at).toBeNull();
+    // The control: the SAME actor destroys and records.
+    await inScope(w.pariwarId, async (s) => {
+      await kyc.destroyIdentityDocuments(s.client, {
+        pariwarId: ids.pariwarId(w.pariwarId),
+        memberId: ids.memberId(w.memberId),
+        documentIds: [ids.identityDocumentId(w.docs.aadhaar_masked)],
+        reason: 'aadhaar_number_visible',
+        actorId: a.userId,
+      });
+      return record(a.userId, s);
+    });
+    expect((await td.pool.query(`SELECT 1 FROM member_identity_validations WHERE member_id = $1`, [w.memberId])).rows).toHaveLength(1);
   });
 });

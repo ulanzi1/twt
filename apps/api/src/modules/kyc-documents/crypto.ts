@@ -26,7 +26,13 @@ export async function decryptIdentityDocumentKey(serialized: string, pariwarId: 
   return Buffer.from(bytes).toString('utf-8');
 }
 
-/** The object key (DL6): opaque, server-minted, ⛔ ever sent to the client. */
+/**
+ * The object key (DL6): server-minted, and never sent to a client as a key. ⚠ It is ⛔ opaque (code review R24): it is rebuilt from
+ * three plaintext columns of the SAME row (`pariwar_id`, `member_id`, `document_id`), so encrypting it as Tier-1 hides nothing from
+ * anyone who can read the row — the envelope protects it only at rest in a backup or a partial leak of one column. The ids ARE the
+ * object's name, so they appear in every signed URL staff receive and in any proxy or access log on its path. If that is ever
+ * unwanted, mint a random object name and keep it only inside the envelope.
+ */
 export function identityDocumentObjectKey(pariwarId: string, memberId: string, documentId: string): string {
   return `pariwar/${pariwarId.toLowerCase()}/identity-documents/${memberId.toLowerCase()}/${documentId.toLowerCase()}`;
 }

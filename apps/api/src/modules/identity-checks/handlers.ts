@@ -48,6 +48,7 @@ import { getDisplayName } from '../auth/admin/admin-auth.repo.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { decryptMobile, maskMobile } from '../auth/shared/mobile-index.js';
 import { decryptKycField } from '../kyc/kyc-crypto.js';
+import { readAfterAmbiguousCommit } from '../../lib/intake-readback.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import { loadActorGrants } from '../rbac/index.js';
 import { decryptIdentityDocumentKey } from '../kyc-documents/crypto.js';
@@ -150,6 +151,7 @@ export function createIdentityCheckHandlers(deps: AppDeps) {
     request: FastifyRequest,
     type: Parameters<typeof emitAuthAudit>[2],
     fields: { actorId: string; pariwarId: string; resourceLocator: string; context: Record<string, unknown> },
+    unavailableMessage = 'This could not be recorded, so it was not shown.',
   ): Promise<void> {
     try {
       await auditDomain.writeAuditEntry(
@@ -169,7 +171,7 @@ export function createIdentityCheckHandlers(deps: AppDeps) {
         { err: err instanceof Error ? err.name : 'unknown' },
         'identity-check: the audit line of a disclosure was not written — nothing returned',
       );
-      throw new ServiceUnavailableError('This could not be recorded, so it was not shown.', CODES.auditUnavailable);
+      throw new ServiceUnavailableError(unavailableMessage, CODES.auditUnavailable);
     }
   }
 
@@ -518,6 +520,9 @@ export function createIdentityCheckHandlers(deps: AppDeps) {
      * AADHAAR photo is served (`-531` Q4 A) — the PAN and the selfie answer the generic 409 `not_eligible` (the `-504` item 4
      * shape), the audit reason keeping `death_reported`. The audit line is PERSISTED before the link is minted (a failed write
      * is a 503 and ⛔ link); an undecryptable key is a 503 on this route (Trap 11); the response is ⛔ cached.
+     * ⚠ DELIBERATE — the unlocked death read: a view takes no lock, so a claim filed a moment later can still see one link that was
+     * allowed a moment earlier (a link is read-only and lives 300 s). RE-EXAMINE WHEN a link is ever used to authorise a write, or
+     * when the Panel rules that a report must also stop a view of the Aadhaar photo (`-531` Q4's legal half — Row 61 (b)).
      */
     async getDocumentLink(request: FastifyRequest, reply: FastifyReply): Promise<IdentityDocumentLinkResponse> {
       const { scopeTx, actorId, pariwarId, p } = scopeOf(request);
@@ -622,6 +627,7 @@ export function createIdentityCheckHandlers(deps: AppDeps) {
         let recordWritten = false;
         const scopeTx = await openScopeTx(deps, p);
         let ok = false;
+        let commitError: unknown;
         try {
           const deathReported = await claim.lockAndReadDeathReport(scopeTx.client, pariwarId, mid);
           if (!(await memberDomain.memberExists(scopeTx.tx, pariwarId, mid))) {
@@ -643,7 +649,10 @@ export function createIdentityCheckHandlers(deps: AppDeps) {
             reason: 'aadhaar_number_visible',
             actorId,
           });
-          if (destroyed === undefined) throw new ConflictError(REFUSAL_MESSAGES.not_eligible, CODES.notEligible);
+          if (destroyed === undefined) {
+            rejected('no_held_aadhaar');
+            throw new ConflictError(REFUSAL_MESSAGES.not_eligible, CODES.notEligible);
+          }
           // 3.13's record ONLY while the member is awaiting a check (its eligibility rule, ⛔ a death report standing).
           const detail = await memberDomain.readIdentityCheckDetail(scopeTx.tx, pariwarId, mid, deps.clock());
           if (detail !== null && detail.ineligibility === null && !deathReported) {
@@ -664,36 +673,63 @@ export function createIdentityCheckHandlers(deps: AppDeps) {
           ok = true;
         } catch (err) {
           if (!(err instanceof NotFoundError) && !(err instanceof ConflictError)) rejected(auditReason(err));
-          throw err instanceof memberDomain.IdentityValidationRefusedError ? translate(err) : err;
+          // The SAME mapping the record routes use (code review R20): a refusal → its code, a concurrent member change or the
+          // one-live race → 409 `concurrent` (the claim is released below, so a retry works), anything else rethrown.
+          return translate(err);
         } finally {
-          await closeScopeTx(scopeTx, ok);
+          try {
+            await closeScopeTx(scopeTx, ok);
+          } catch (e) {
+            // Only a COMMIT can throw here (a ROLLBACK's failure is swallowed): the destruction may have LANDED with its answer lost —
+            // read it back below. ⛔ Rethrown from a `finally`.
+            commitError = e;
+          }
+        }
+        if (commitError !== undefined) {
+          // Code review R4 (the upload's Z1 shape): ONLY a destruction that certainly did not land is an error the caller may retry.
+          // If it landed, everything after the COMMIT still happens — the object delete, the audit line, the answer — and the retry
+          // of a lost answer would otherwise find no held Aadhaar photo (409) and the audit line would never be written.
+          // Code review R30 — the read-back WAITS (bounded) for the member's intake lock the original transaction still holds, and
+          // answers for THIS act (the same reason and the same actor): after a COMMIT that really rolled back, another staff
+          // member's destroy, a withdrawal, an erasure or the sweep may have marked the same copy — ⛔ that is not this act's landing.
+          let landed = false;
+          try {
+            const gone = destroyed;
+            landed =
+              gone !== undefined &&
+              (await readAfterAmbiguousCommit(deps, p, pariwarId, mid, async (tx) =>
+                kyc.destructionIsByThisAct(await kyc.readIdentityDocumentDestruction(tx.tx, pariwarId, gone.documentId), {
+                  actorId,
+                  reason: 'aadhaar_number_visible',
+                }),
+              ));
+          } catch {
+            landed = false; // the read-back failed too: unknown — the caller sees the original failure and may retry (a retry that finds it gone is a 409)
+          }
+          if (!landed) throw commitError;
         }
         // ⭐ COMMITTED — the destruction stands; from here the claim is ⛔ released.
         settled = true;
         let objectDeleted = false;
         try {
-          if (destroyed.storageObjectKeyCiphertext !== '') {
-            await deps.identityDocumentStorage.delete(await decryptIdentityDocumentKey(destroyed.storageObjectKeyCiphertext, p, enc));
-            const tx = await openScopeTx(deps, p);
-            let done = false;
-            try {
-              objectDeleted = await kyc.recordIdentityDocumentObjectDeleted(tx.tx, pariwarId, destroyed.documentId);
-              done = true;
-            } finally {
-              await closeScopeTx(tx, done);
-            }
+          await deps.identityDocumentStorage.delete(await decryptIdentityDocumentKey(destroyed.storageObjectKeyCiphertext, p, enc));
+          const tx = await openScopeTx(deps, p);
+          let done = false;
+          try {
+            objectDeleted = await kyc.recordIdentityDocumentObjectDeleted(tx.tx, pariwarId, destroyed.documentId);
+            done = true;
+          } finally {
+            await closeScopeTx(tx, done);
           }
         } catch (err) {
           objectDeleted = false;
           request.log.warn({ err: err instanceof Error ? err.name : 'unknown' }, 'identity-check: the destroyed photo was not deleted now — the sweep retries it');
         }
         const response: IdentityCheckAadhaarDestroyResponse = { document_id: destroyed.documentId, record_written: recordWritten, object_deleted: objectDeleted };
-        try {
-          await idempotencyStore.recordResult(idemKey, response);
-        } catch (err) {
-          request.log.error({ err: err instanceof Error ? err.name : 'unknown' }, 'identity-check: idempotency result not stored');
-        }
-        // The line (⛔ the note, ⛔ the bytes) — awaited; a failed write tells staff to reload, the destruction stands.
+        // The line (⛔ the note, ⛔ the bytes) — awaited, and written BEFORE the idempotency result is stored (code review R4; the
+        // `-504` P13 order `recordAct` follows above): when the write fails the answer is a 503, the destruction stands, and the
+        // result is NOT stored — so a replay of the same key is never answered with a 200 for an act whose line was lost. The
+        // admin re-reads the detail on any API error, so after that 503 the page already shows the photo gone.
         await auditDisclosure(request, 'admin_identity_check.identity_document_destroyed', {
           actorId,
           pariwarId: p,
@@ -705,7 +741,12 @@ export function createIdentityCheckHandlers(deps: AppDeps) {
             record_written: recordWritten,
             object_deleted: objectDeleted,
           },
-        });
+        }, 'The photo was deleted, but the record of it could not be written. Reload the page to see where it stands.');
+        try {
+          await idempotencyStore.recordResult(idemKey, response);
+        } catch (err) {
+          request.log.error({ err: err instanceof Error ? err.name : 'unknown' }, 'identity-check: idempotency result not stored');
+        }
         void reply.status(200);
         return response;
       } finally {

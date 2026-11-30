@@ -3,14 +3,15 @@
 //   · (a2) `draft_abandoned` — an UNSUBMITTED set 31 days old of a member in `lock-in` (who joined another way) is marked, and of
 //          a person still in `pending-kyc`; a 29-day-old one is left;
 //   · ⛔ a SUBMITTED set of a member in `lock-in` or later — and termination changes nothing (PQ3);
-//   · under a standing death report the mark is refused and the copy stays held;
+//   · under a standing death report the set is NOT selected (code review R17) and the copy stays held; a report filed AFTER the
+//     selection is still refused at the mark, under the lock — the lock is the authority; the selection is oldest-first;
 //   · the selection runs unlocked — a person who reaches `lock-in`, or uploads a fresh copy, after the selection keeps every copy;
 //   · a destroyed row whose object delete keeps failing ⛔ stops the row behind it, and is reported once a day old;
 //   · every query the sweep sends that touches the photo tables names `pariwar_id` (Trap 5 — the jobs login is BYPASSRLS).
 
 import { randomUUID } from 'node:crypto';
 
-import { claim, encryption, ids, member as memberDomain, withPariwarScope } from '@twt/domain';
+import { bindScopedDb, claim, encryption, ids, kyc, member as memberDomain, withPariwarScope } from '@twt/domain';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -209,8 +210,8 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the identity photos’ sweep (live
     expect(allHeld(await rows(terminated))).toBe(true);
   });
 
-  it('⭐ under a standing death report the mark is REFUSED — every copy stays held', async () => {
-    const s = await seed({ state: 'lock-in', ageDays: 31, submitted: false });
+  /** A claim naming the member as the deceased — a death report that stands (no `member_found_innocent` finding). */
+  async function fileDeathClaim(s: Seeded): Promise<void> {
     await withPariwarScope(pool, s.pariwarId, (_db, client) =>
       claim.projectClaimState(client, {
         claimCaseId: ids.claimId(randomUUID()),
@@ -223,9 +224,48 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the identity photos’ sweep (live
         actorId: null,
       } as never),
     );
+  }
+  /** What the sweep would select NOW (the whole window, cross-tenant — other suites' rows are not 30 days old). */
+  async function selectNow() {
+    const client = await pool.connect();
+    try {
+      return await kyc.selectIdentityDocumentSweepCandidates(bindScopedDb(client), { limit: 500 });
+    } finally {
+      client.release();
+    }
+  }
+
+  it('⭐ R17 — under a standing death report the set is NOT SELECTED (it can never fill the window); every copy stays held; a same-age set with no report IS selected and marked', async () => {
+    const reported = await seed({ state: 'lock-in', ageDays: 31, submitted: false });
+    const control = await seed({ state: 'lock-in', ageDays: 31, submitted: false });
+    await fileDeathClaim(reported);
+    const selected = (await selectNow()).map((c) => c.setId);
+    expect(selected).toContain(control.setId);
+    expect(selected).not.toContain(reported.setId);
+    const result = await run();
+    expect(allHeld(await rows(reported))).toBe(true);
+    expect(allHeld(await rows(control))).toBe(false); // the control was marked
+    expect(result.refusedDeathReported).toBe(0); // nothing reached the mark to be refused
+  });
+
+  it('⭐ I7 — a report filed AFTER the selection is still REFUSED at the mark, under the lock (the lock stays the authority) — every copy stays held', async () => {
+    const s = await seed({ state: 'lock-in', ageDays: 31, submitted: false });
+    hook.afterSelect = async () => {
+      hook.afterSelect = null;
+      await fileDeathClaim(s);
+    };
     const result = await run();
     expect(allHeld(await rows(s))).toBe(true);
     expect(result.refusedDeathReported).toBeGreaterThanOrEqual(1);
+  });
+
+  it('⭐ R17 — the selection is OLDEST-ELIGIBLE FIRST (seeded newest-first, so a missing ORDER BY returns the wrong order)', async () => {
+    const newer = await seed({ state: 'lock-in', ageDays: 33, submitted: false });
+    const older = await seed({ state: 'lock-in', ageDays: 40, submitted: false });
+    const order: string[] = (await selectNow()).map((c) => c.setId);
+    expect(order).toContain(newer.setId);
+    expect(order).toContain(older.setId);
+    expect(order.indexOf(older.setId)).toBeLessThan(order.indexOf(newer.setId));
   });
 
   it('⭐ the facts change AFTER the selection: a person who reaches `lock-in` keeps the submitted set; a fresh upload keeps the draft', async () => {
@@ -283,13 +323,50 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the identity photos’ sweep (live
     expect((await rows(stuck)).find((x) => x.kind === 'pan_card')).toMatchObject({ object_deleted: true, key_kept: false });
   });
 
-  it('⭐ Trap 5 — every query the sweep sent to the photo tables names `pariwar_id`', async () => {
+  it('⭐ Trap 5 / R15 — every tenant-scoped query the sweep sent to the photo tables carries a BOUND `pariwar_id = $n` predicate; the two cross-tenant selections RETURN `pariwar_id` first', async () => {
     await seed({ state: 'pending-fee', ageDays: 31, submitted: true });
     sent.length = 0;
     await run();
     const touching = sent.filter((q) => /member_identity_document/.test(q));
-    expect(touching.length).toBeGreaterThanOrEqual(4); // ⛔ vacuous: the selection, the re-read, the mark, the deleted record, the retry read
-    const blind = touching.filter((q) => !/pariwar_id/.test(q));
+    // A selection is the one query shape allowed to span tenants (the jobs login is BYPASSRLS): it must hand each row's
+    // `pariwar_id` back as its FIRST column so the mark can name it. Everything else is tenant-scoped.
+    const isSelection = (q: string) => /^\s*select\s+(?:\w+\.)?"?pariwar_id"?\s*,/i.test(q);
+    const selections = touching.filter(isSelection);
+    const scoped = touching.filter((q) => !isSelection(q));
+    // EXACTLY these two SHAPES (patch review F6, code review R45): the exemption is by query shape, so a third query that merely starts
+    // `select pariwar_id, …` would slip past the bound-predicate check below. The RETRY read is pinned to its full normalised text (the
+    // exclude list varies with what the run tried, so it is taken out); the CANDIDATE union is pinned by its structure — both
+    // branches, the death-report predicate on EACH, the oldest-first order and the limit. A deliberate change to either changes this
+    // AND says why.
+    const norm = (q: string): string =>
+      q
+        .replace(/\s+/g, ' ')
+        .replace(/\$\d+/g, '$n')
+        .replace(/ and "member_identity_documents"\."document_id" not in \((?:\$n(?:, )?)+\)/g, '')
+        .trim()
+        .toLowerCase();
+    const shapes = [...new Set(selections.map(norm))];
+    expect(shapes, 'exactly two distinct cross-tenant selection shapes').toHaveLength(2);
+    const retry = shapes.filter((x) => x.startsWith('select "pariwar_id"'));
+    const candidates = shapes.filter((x) => x.startsWith('select u.pariwar_id'));
+    expect(retry).toEqual([
+      'select "pariwar_id", "document_id", "storage_object_key_ciphertext", "destroyed_at" from "member_identity_documents" where ("member_identity_documents"."destroyed_at" is not null and "member_identity_documents"."object_deleted_at" is null) order by "member_identity_documents"."destroyed_at" asc, "member_identity_documents"."document_id" asc limit $n',
+    ]);
+    expect(candidates).toHaveLength(1);
+    const union = candidates[0]!;
+    expect(union.startsWith('select u.pariwar_id, u.member_id, u.set_id, u.rule from ( select s.pariwar_id, s.member_id, s.set_id, \'draft_abandoned\' as rule')).toBe(true);
+    const branches = union.split(' union all ');
+    expect(branches, 'two branches: draft_abandoned, signup_not_finished').toHaveLength(2);
+    for (const branch of branches) {
+      expect(branch, 'the death-report predicate is on EACH branch').toContain(
+        "not exists ( select 1 from claims c where c.pariwar_id = s.pariwar_id and c.deceased_member_id = s.member_id and not exists ( select 1 from claim_nominee_findings f where f.pariwar_id = c.pariwar_id and f.claim_case_id = c.claim_case_id and f.kind = 'member_found_innocent' ) )",
+      );
+    }
+    expect(branches[1]).toContain("'signup_not_finished' as rule");
+    expect(union.endsWith('order by u.eligible_since asc, u.set_id asc limit $n'), 'oldest first, limited').toBe(true);
+    expect(scoped.length).toBeGreaterThanOrEqual(2); // the locked re-read of the facts, the mark, the deleted record
+    // A BOUND predicate — the word inside a SELECT list or a correlated sub-select (`d.pariwar_id = s.pariwar_id`) does not count.
+    const blind = scoped.filter((q) => !/\bpariwar_id"?\s*=\s*\$\d+/i.test(q));
     expect(blind).toEqual([]);
   });
 });

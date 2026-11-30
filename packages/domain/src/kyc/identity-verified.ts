@@ -28,8 +28,8 @@ export function isKycIdentityVerified(standing: KycIdentityStanding | null): boo
  * `self_declared` (typed in at joining) and `documents_uploaded` (typed in, with photos — Story 3.16). `aadhaar_kyc` is
  * DigiLocker's (already verified); `unverified` is
  * the enum's headroom value, never written in production (fail closed).
- * ⚠ The `satisfies` is the point: row `3-16` mints a new strength for a document-checked identity (`-482`), and that
- * value FAILS TO COMPILE here until its reshape classifies it — it cannot silently fall out of the queue (or into it).
+ * ⚠ The `satisfies` is the point: Story 3.16 minted `documents_uploaded` (`-482`, `-532`) and it is classified here — a strength
+ * minted LATER fails to compile here until it is classified, so it cannot silently fall out of the queue (or into it).
  */
 export const KYC_STRENGTH_STAFF_CHECKABLE = {
   aadhaar_kyc: false,

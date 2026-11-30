@@ -240,11 +240,28 @@ describe.skipIf(!hasDatabase)('Story 3.13 — the identity check surface — E2E
     ['GET', 'detail'],
     ['POST', 'record'],
     ['POST', 'reveal'],
+    // Story 3.16 (code review R6) — the three routes the uploaded photos added. This table is the ONLY guard of the human-actor
+    // chain (Trap 12), so a route that is not in it has no 401 / member-session / keyless-403 proof at all.
+    ['GET', 'photo'],
+    ['POST', 'review'],
+    ['POST', 'destroy'],
   ] as const)('⭐ AC12 — %s %s: ⛔ session → 401; a member session → refused; an admin without the key → 403', async (method, route) => {
     const w = await world();
-    const url = route === 'queue' ? queueUrl(w) : route === 'reveal' ? revealUrl(w, w.memberId) : detailUrl(w, w.memberId);
-    const payload = route === 'record' ? confirmBody : undefined;
-    const headers: Record<string, string> = route === 'record' ? { 'idempotency-key': randomUUID() } : {};
+    const url =
+      route === 'queue'
+        ? queueUrl(w)
+        : route === 'reveal'
+          ? revealUrl(w, w.memberId)
+          : route === 'photo'
+            ? `${detailUrl(w, w.memberId)}/documents/${randomUUID()}`
+            : route === 'review'
+              ? `${detailUrl(w, w.memberId)}/documents-review`
+              : route === 'destroy'
+                ? `${detailUrl(w, w.memberId)}/aadhaar-destroy`
+                : detailUrl(w, w.memberId);
+    const payload = route === 'record' ? confirmBody : route === 'review' ? { outcome: 'confirmed' } : route === 'destroy' ? { note: 'x' } : undefined;
+    const idempotent = route === 'record' || route === 'review' || route === 'destroy';
+    const headers: Record<string, string> = idempotent ? { 'idempotency-key': randomUUID() } : {};
     const anon = await app.inject({ method, url, ...(payload ? { payload } : {}), headers });
     expect(anon.statusCode, anon.body).toBe(401);
     const memberToken = signAccessToken(app, { memberId: w.memberId, pariwarId: w.pariwarId, deviceId: 'test-device' }, 15 * 60 * 1000);
@@ -253,10 +270,13 @@ describe.skipIf(!hasDatabase)('Story 3.13 — the identity check surface — E2E
     const { client } = await actor(w.pariwarId, 'auditor', 'pariwar', w.pariwarId);
     const keyless = await client.inject({ method, url, ...(payload ? { payload } : {}), headers });
     expect(keyless.statusCode, keyless.body).toBe(403);
-    // The control: a District Admin of the member's district passes the same chain.
+    // The control: a District Admin of the member's district passes the same chain. The three photo routes then answer from their
+    // OWN handler — this member sent no photos, so 404 (no such photo) / 400 or 409 (nothing to review) / 409 (no Aadhaar copy
+    // held) — ⛔ a 401 or 403, which is what proves the chain let them through.
     const { client: da } = await actor(w.pariwarId, 'district_admin', 'district', w.district);
-    const allowed = await da.inject({ method, url, ...(payload ? { payload } : {}), headers: route === 'record' ? { 'idempotency-key': randomUUID() } : ({} as Record<string, string>) });
-    expect([200, 201], allowed.body).toContain(allowed.statusCode);
+    const allowed = await da.inject({ method, url, ...(payload ? { payload } : {}), headers: idempotent ? { 'idempotency-key': randomUUID() } : ({} as Record<string, string>) });
+    const passes = route === 'photo' ? [404] : route === 'review' ? [400, 409] : route === 'destroy' ? [409] : [200, 201];
+    expect(passes, allowed.body).toContain(allowed.statusCode);
     expect(await validations(w.memberId)).toHaveLength(route === 'record' ? 1 : 0);
   });
 

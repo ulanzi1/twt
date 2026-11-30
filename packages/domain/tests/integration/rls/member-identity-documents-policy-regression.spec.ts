@@ -230,6 +230,51 @@ describe.skipIf(!hasDatabase)('migration 0223 — the identity-document tables: 
     expect(rows.rows).toHaveLength(shapes.length);
   });
 
+  it('⭐ R22 — each single-column CHECK vocabulary equals its TS tuple BOTH ways (a value the DB would accept that the code does not know is as wrong as the reverse)', async () => {
+    const { client } = getTx();
+    // The literals of one named CHECK, read from the catalog: `'x'::text` inside its ARRAY — the DB's own list, ⛔ a copy of it.
+    const literals = async (table: string, constraint: string): Promise<string[]> => {
+      const r = await client.query<{ def: string }>(
+        `SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conrelid = $1::regclass AND conname = $2`,
+        [table, constraint],
+      );
+      expect(r.rows, `${constraint} exists`).toHaveLength(1);
+      return [...r.rows[0]!.def.matchAll(/'([a-z0-9_]+)'::text/g)].map((m) => m[1]!).sort(); // digit-safe: a value with a digit is not silently dropped
+    };
+    const pairs: [string, string, readonly string[]][] = [
+      [DOCS, 'member_identity_documents_kind_check', schema.IDENTITY_DOCUMENT_KINDS],
+      [DOCS, 'member_identity_documents_destroyed_reason_check', schema.IDENTITY_DOCUMENT_DESTROYED_REASONS],
+      [VALIDATIONS, 'member_identity_validations_outcome_check', schema.IDENTITY_VALIDATION_OUTCOMES],
+      [VALIDATIONS, 'member_identity_validations_evidence_kind_check', schema.IDENTITY_VALIDATION_EVIDENCE_KINDS],
+      [VALIDATIONS, 'member_identity_validations_document_kind_check', schema.IDENTITY_VALIDATION_DOCUMENT_KINDS],
+    ];
+    for (const [table, constraint, tuple] of pairs) {
+      expect(await literals(table, constraint), constraint).toEqual([...tuple].sort());
+    }
+    // The control: the reader is not vacuous — it sees an extra literal as an extra.
+    expect(await literals(DOCS, 'member_identity_documents_kind_check')).not.toEqual([...schema.IDENTITY_DOCUMENT_KINDS, 'voter_id'].sort());
+    // The not-confirmed reasons live inside 3.13's coherence CHECK: every TS reason must appear in its definition.
+    const coherence = await client.query<{ def: string }>(
+      `SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conrelid = $1::regclass AND conname = 'member_identity_validations_outcome_coherence_check'`,
+      [VALIDATIONS],
+    );
+    for (const reason of schema.IDENTITY_VALIDATION_NOT_CONFIRMED_REASONS) expect(coherence.rows[0]!.def, reason).toContain(`'${reason}'`);
+    // … and the OTHER way (code review R45): a literal in that CHECK the code does not know — a reason only the SQL accepts — fails.
+    const known = new Set<string>([
+      ...schema.IDENTITY_VALIDATION_NOT_CONFIRMED_REASONS,
+      ...schema.IDENTITY_VALIDATION_OUTCOMES,
+      ...schema.IDENTITY_VALIDATION_EVIDENCE_KINDS,
+      ...schema.IDENTITY_VALIDATION_DOCUMENT_KINDS,
+    ]);
+    const inCheck = [...coherence.rows[0]!.def.matchAll(/'([^']+)'::text/g)].map((m) => m[1]!); // ANY text literal — ⛔ only [a-z0-9_] (a hyphen or a capital passed unseen)
+    expect(inCheck.length, 'the coherence CHECK has literals to compare').toBeGreaterThan(0);
+    for (const literal of inCheck) expect(known.has(literal), `'${literal}' is in the coherence CHECK and unknown to the code`).toBe(true);
+    // The control runs the SAME extraction on a planted definition: a literal with a hyphen and a capital is read, and is unknown.
+    const planted = [..."CHECK (x = ANY (ARRAY['confirmed'::text, 'Not-A-Reason'::text]))".matchAll(/'([^']+)'::text/g)].map((m) => m[1]!);
+    expect(planted).toEqual(['confirmed', 'Not-A-Reason']);
+    expect(planted.filter((l) => !known.has(l))).toEqual(['Not-A-Reason']);
+  });
+
   it('⭐ ONE open set and ONE submitted set per member (23505, by name) — an open set beside a submitted one is fine', async () => {
     const s = await seed();
     await openSet(s);

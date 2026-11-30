@@ -109,11 +109,13 @@ async function validationCount(client: pg.PoolClient, memberId: string): Promise
   return Number(r.rows[0]!.n);
 }
 /** The destroy act's own mark, as its domain function will write it (Task 5) — in THIS transaction. */
-async function markAadhaarVisible(client: pg.PoolClient, setId: string, at = 'clock_timestamp()'): Promise<void> {
+// The destroyer is NAMED (code review R18): the record is written only after THIS actor destroyed the copy, so a leg that destroys it
+// as someone else must say so — it used to stamp a literal 'staff' that matched nothing the record's actor was.
+async function markAadhaarVisible(client: pg.PoolClient, setId: string, at = 'clock_timestamp()', actor: string = STAFF_ACTOR): Promise<void> {
   const r = await client.query(
-    `UPDATE member_identity_documents SET destroyed_at = ${at}, destroyed_reason = 'aadhaar_number_visible', destroyed_by_actor_id = 'staff'
+    `UPDATE member_identity_documents SET destroyed_at = ${at}, destroyed_reason = 'aadhaar_number_visible', destroyed_by_actor_id = $2
       WHERE set_id = $1 AND kind = 'aadhaar_masked' AND destroyed_at IS NULL`,
-    [setId],
+    [setId, actor],
   );
   expect(r.rowCount).toBe(1);
 }
@@ -209,6 +211,20 @@ describe.skipIf(!hasDatabase)('Story 3.16 — recordIdentityValidation’s route
     await markAadhaarVisible(client, setId);
     await recordIdentityValidation(client, { ...DESTROY, pariwarId: PARIWAR_A, memberId });
     expect(await validationCount(client, memberId)).toBe(1);
+  });
+
+  it('⭐ R18 — an Aadhaar copy destroyed in THIS transaction by ANOTHER actor does not license this actor’s destroy record; the same actor’s does', async () => {
+    const { tx, client } = getTx();
+    const { memberId, setId } = await seedUploader(tx);
+    await enterAppScope(client, PARIWAR_A);
+    await markAadhaarVisible(client, setId, 'clock_timestamp()', 'another-staff-member');
+    expect((await refusal(recordIdentityValidation(client, { ...DESTROY, pariwarId: PARIWAR_A, memberId }))).reason).toBe('invalid_shape');
+    expect(await validationCount(client, memberId)).toBe(0);
+    // the control: the record's OWN actor destroyed another member's copy in the same way and IS licensed
+    const control = await seedUploader(tx);
+    await markAadhaarVisible(client, control.setId);
+    await recordIdentityValidation(client, { ...DESTROY, pariwarId: PARIWAR_A, memberId: control.memberId });
+    expect(await validationCount(client, control.memberId)).toBe(1);
   });
 
   it('⭐ an Aadhaar copy destroyed by an EARLIER transaction does not license a destroy record', async () => {

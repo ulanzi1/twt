@@ -94,3 +94,10 @@ export { createInMemoryIdentityDocumentStorage } from './identity-document-stora
 export type { InMemoryIdentityDocumentStorage } from './identity-document-storage/in-memory.js';
 export { createLocalFsIdentityDocumentStorage } from './identity-document-storage/local-fs.js';
 export type { LocalFsIdentityDocumentStorageOpts } from './identity-document-storage/local-fs.js';
+// Code review R7 — ONE rule for which store a process uses (the API and the jobs process share it).
+export {
+  createUnconfiguredIdentityDocumentStorage,
+  identityDocumentStorageIsUnconfigured,
+  resolveIdentityDocumentStorage,
+} from './identity-document-storage/resolve.js';
+export type { IdentityDocumentStorageEnv } from './identity-document-storage/resolve.js';

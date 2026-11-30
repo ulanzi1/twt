@@ -13,7 +13,7 @@
 // ⛔ I3: the request carries the image and `kind` only; ⛔ a number, OCR text or a barcode payload; the server never reads text
 // out of an image. ⛔ The object key on the wire, in a log line or an audit line.
 
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import {
   IDENTITY_DOCUMENT_MAX_BYTES,
@@ -25,7 +25,7 @@ import {
   type KycDocumentUploadResponse,
   type KycStatusResponse,
 } from '@twt/contracts';
-import { claim, idempotency, ids, kyc, member as memberDomain } from '@twt/domain';
+import { audit, canonicalJsonStringify, claim, idempotency, ids, kyc, member as memberDomain } from '@twt/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
@@ -36,6 +36,7 @@ import {
   UnauthorizedError,
   UnsupportedMediaTypeError,
 } from '../../http-errors.js';
+import { readAfterAmbiguousCommit } from '../../lib/intake-readback.js';
 import { stripPhotoMetadata } from '../../lib/photo-metadata.js';
 import type { ScopeTx } from '../../types.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
@@ -165,15 +166,18 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
     }
   }
 
-  /** Z1 — the COMMIT threw: read the new row back on a fresh transaction. `true` landed · `false` did not · throws = unknown. */
+  /**
+   * Z1 — the COMMIT threw: read the new row back on a fresh transaction, AFTER waiting (bounded) for the member's intake lock the
+   * original transaction still holds (code review R30 — memorial's Z1; ⛔ a bare fresh read can say "not landed" for a COMMIT that
+   * is about to land, and the compensating `delete` would then remove the object of a row that exists).
+   * `true` landed · `false` did not · throws = unknown.
+   */
   async function landed(pariwarIdStr: string, memberId: ids.MemberId, documentId: string): Promise<boolean> {
-    const tx = await openScopeTx(deps, pariwarIdStr);
-    try {
-      const all = await kyc.listIdentityDocumentsOfMember(tx.tx, ids.pariwarId(pariwarIdStr), memberId);
+    const pariwarId = ids.pariwarId(pariwarIdStr);
+    return readAfterAmbiguousCommit(deps, pariwarIdStr, pariwarId, memberId, async (tx) => {
+      const all = await kyc.listIdentityDocumentsOfMember(tx.tx, pariwarId, memberId);
       return all.some((d) => d.documentId === documentId);
-    } finally {
-      await closeScopeTx(tx, false);
-    }
+    });
   }
 
   return {
@@ -183,24 +187,73 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
       const { memberIdStr, pariwarIdStr } = memberCtx(request);
       const memberId = ids.memberId(memberIdStr);
       const pariwarId = ids.pariwarId(pariwarIdStr);
+      const traceId = request.requestContext.traceId ?? null;
       const scopeTx = await openScopeTx(deps, pariwarIdStr);
       let ok = false;
-      let reused = false;
+      let closed = false; // the scope transaction was already closed (COMMITTED) inside the audit chain
       try {
         await lockIntake(scopeTx, pariwarId, memberId);
         await gate(scopeTx, request, pariwarId, memberId);
-        reused = (await kyc.recordIdentityDocumentStorageConsent(scopeTx.tx, { pariwarId, memberId, locale: body.locale })).reused;
+        // An open consent of the CURRENT version is REUSED: no new row, so no grant to audit (the first grant carries its line).
+        if (!(await kyc.hasOpenIdentityDocumentStorageConsent(scopeTx.tx, pariwarId, memberId))) {
+          // Code review R3 (AC 2; ADR-0030): the audit-or-throw chain every other member consent runs — the intent line is written
+          // FIRST (servicePool, its own tx, a NON-PII hash over version + locale), its id is threaded into `recordConsent`, and a
+          // failure of the write OR of the COMMIT (done INSIDE `mutate`) settles the chain with a `_rolled_back` line. ⛔ A consent
+          // row with no `audit_id`; ⛔ an intent line left standing for a consent that never landed.
+          // Code review R29 — a COMMIT that throws is AMBIGUOUS (its acknowledgement may be all that was lost): like the memorial
+          // handlers' Z1 it is READ BACK — by the intent line's id, after waiting for the intake lock — and a consent that landed
+          // RETURNS (⛔ throws: a throw writes `_rolled_back` for a consent that stands); only a certain "did not land" throws; an
+          // unreadable outcome is RETURNED and thrown after the chain, so neither line is written for a row that may exist.
+          const outcome = await audit.withCompensatingAudit(deps.servicePool, {
+            auditIntent: {
+              pariwarId: pariwarIdStr,
+              actorId: memberIdStr,
+              actorRole: null,
+              action: 'member_kyc.document_consent_recorded',
+              resourceLocator: `member:${memberIdStr}:identity-document-consent`,
+              requestPayloadHash: createHash('sha256')
+                .update(canonicalJsonStringify({ version: kyc.IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION, locale: body.locale }), 'utf8')
+                .digest('hex'),
+              traceId,
+            },
+            mutate: async ({ auditId }) => {
+              await kyc.recordIdentityDocumentStorageConsent(scopeTx.tx, { pariwarId, memberId, locale: body.locale, auditId });
+              ok = true;
+              closed = true; // set BEFORE the COMMIT: if it throws, the `finally` below must not close a second time
+              try {
+                await closeScopeTx(scopeTx, true);
+              } catch (commitErr) {
+                let landedNow: boolean;
+                try {
+                  landedNow = await readAfterAmbiguousCommit(deps, pariwarIdStr, pariwarId, memberId, (tx) =>
+                    kyc.identityDocumentConsentLanded(tx.tx, pariwarId, memberId, auditId),
+                  );
+                } catch (readErr) {
+                  request.log.error(
+                    { errorName: commitErr instanceof Error ? commitErr.name : typeof commitErr, readBackErrorName: readErr instanceof Error ? readErr.name : typeof readErr },
+                    'kyc-documents: consent COMMIT failed and the read-back failed — outcome unknown',
+                  );
+                  return { kind: 'unknown', err: commitErr } as const; // returned, ⛔ thrown: a throw would write `_rolled_back`
+                }
+                if (!landedNow) throw commitErr;
+                request.log.warn(
+                  { errorName: commitErr instanceof Error ? commitErr.name : typeof commitErr },
+                  'kyc-documents: consent COMMIT reported a failure but the consent landed (read back by its audit id) — answered as recorded',
+                );
+              }
+              return { kind: 'recorded' } as const;
+            },
+          });
+          if (outcome.kind === 'unknown') throw outcome.err;
+        }
         ok = true;
       } finally {
-        await closeScopeTx(scopeTx, ok);
+        if (!closed) await closeScopeTx(scopeTx, ok);
       }
-      if (!reused) {
-        emitAuthAudit(deps, request, 'member_kyc.document_consent_recorded', {
-          actorId: memberIdStr,
-          pariwarId: pariwarIdStr,
-          context: { version: kyc.IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION, locale: body.locale },
-        });
-      }
+      // ⛔ A second `emitAuthAudit` of the same action here (patch review F3): production's sink writes `audit_log_entries` too, so a
+      // consent would carry TWO lines — the intent line above IS its audit line. A reuse writes none: nothing was recorded.
+      // (The convention is the memorial handlers': the compensating chain for the writes that need an audit-or-throw, `emitAuthAudit`
+      // for the rest — the upload's and the submit's lines are best-effort after COMMIT, accepted in round 1's dismissal #7.)
       return { consent_current: true };
     },
 
@@ -331,6 +384,8 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
         emitAuthAudit(deps, request, 'member_kyc.document_uploaded', {
           actorId: memberIdStr,
           pariwarId: pariwarIdStr,
+          // Code review R34: `context` is only HASHED into the persisted row — the locator is the ONE channel that names WHAT it was about.
+          resourceLocator: `member:${memberIdStr.toLowerCase()}:identity-document:${documentId.toLowerCase()}`,
           context: { document_id: documentId, kind, byte_size: stripped.bytes.length, replaced: replaced.length },
         });
         await deleteReplacedObjects(request, pariwarIdStr, replaced);

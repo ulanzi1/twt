@@ -13,7 +13,9 @@
 import { and, asc, eq, inArray, isNotNull, isNull, notInArray, sql } from 'drizzle-orm';
 import type pg from 'pg';
 
+import { noStandingDeathReportSql } from '../claim/death-report.js';
 import { lockAndReadDeathReport } from '../claim/death-report-lock.js';
+import { recordConsent } from '../consent/write.js';
 import { bindScopedDb, type Db } from '../db.js';
 import type { IdentityDocumentId, IdentityDocumentSetId, MemberId, PariwarId } from '../ids/index.js';
 import { getCurrentMemberState } from '../member/read.js';
@@ -37,7 +39,12 @@ import {
  */
 export const IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION = 'identity-document-storage-2026-11-29';
 
-/** Is there an OPEN `identity_document_storage` consent of `version` for this person (granted, not revoked, as of now)? */
+/**
+ * Is there an OPEN `identity_document_storage` consent of `version` for this person (granted, not revoked, as of now)?
+ * ⚠ "As of now" is `clock_timestamp()`, ⛔ `now()` (code review R31): `now()` is the transaction START, so a request that began
+ * BEFORE the winner's transaction but queued on the intake lock behind it saw the winner's `granted_at` in its future, missed the
+ * row and wrote a second consent and a second audit line. The caller holds the intake lock — the real clock is the right one.
+ */
 export async function hasOpenIdentityDocumentStorageConsent(
   db: Db,
   pariwarId: PariwarId,
@@ -52,8 +59,8 @@ export async function hasOpenIdentityDocumentStorageConsent(
         eq(consentRecords.pariwarId, pariwarId),
         eq(consentRecords.subjectId, memberId),
         eq(consentRecords.consentType, 'identity_document_storage'),
-        sql`${consentRecords.grantedAt} <= now()`,
-        sql`(${consentRecords.revokedAt} IS NULL OR now() < ${consentRecords.revokedAt})`,
+        sql`${consentRecords.grantedAt} <= clock_timestamp()`,
+        sql`(${consentRecords.revokedAt} IS NULL OR clock_timestamp() < ${consentRecords.revokedAt})`,
         sql`${consentRecords.consentPayload} ->> 'copyVersion' = ${version}`,
       ),
     )
@@ -61,20 +68,88 @@ export async function hasOpenIdentityDocumentStorageConsent(
   return rows.length > 0;
 }
 
-/** Record the person's tick — idempotent: an open consent of the CURRENT version is reused, ⛔ a second row. */
+/**
+ * Record the person's tick THROUGH `recordConsent` (the registry's one writer — AC 2) — idempotent: an open consent of the CURRENT
+ * version is reused, ⛔ a second row. `auditId` is the grant-transition line the caller wrote FIRST (the house audit-or-throw
+ * chain, ADR-0030): `consent/write.ts` calls a NULL `audit_id` "a compliance gap the FK alone cannot force", so it is REQUIRED
+ * here, never optional. The caller holds the intake lock, which is what makes the check-then-write safe against a second tick.
+ */
 export async function recordIdentityDocumentStorageConsent(
   db: Db,
-  input: { readonly pariwarId: PariwarId; readonly memberId: MemberId; readonly locale: 'hi' | 'en' },
+  input: {
+    readonly pariwarId: PariwarId;
+    readonly memberId: MemberId;
+    readonly locale: 'hi' | 'en';
+    readonly auditId: string;
+  },
 ): Promise<{ readonly reused: boolean }> {
   if (await hasOpenIdentityDocumentStorageConsent(db, input.pariwarId, input.memberId)) return { reused: true };
-  await db.insert(consentRecords).values({
+  await recordConsent(db, {
     pariwarId: input.pariwarId,
     subjectId: input.memberId,
     consentType: 'identity_document_storage',
     grantedViaActor: 'member_self',
     consentPayload: { copyVersion: IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION, locale: input.locale },
+    auditId: input.auditId,
   });
   return { reused: false };
+}
+
+/**
+ * Did the consent whose intent audit line is `auditId` LAND? (Code review R29 — the read-back after a COMMIT whose acknowledgement
+ * was lost: the row carries the intent line's id, so this answers for THIS attempt, ⛔ for a consent some other request wrote.)
+ */
+export async function identityDocumentConsentLanded(db: Db, pariwarId: PariwarId, memberId: MemberId, auditId: string): Promise<boolean> {
+  const rows = await db
+    .select({ one: sql`1` })
+    .from(consentRecords)
+    .where(
+      and(
+        eq(consentRecords.pariwarId, pariwarId),
+        eq(consentRecords.subjectId, memberId),
+        eq(consentRecords.consentType, 'identity_document_storage'),
+        eq(consentRecords.auditId, auditId),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
+/** What a destroyed row says about its destruction — the read-back's evidence (code review R30). */
+export interface IdentityDocumentDestruction {
+  readonly destroyedAt: Date | null;
+  readonly destroyedReason: IdentityDocumentDestroyedReason | null;
+  readonly destroyedByActorId: string | null;
+}
+
+/** The destruction facts of one copy; `null` — no such row. */
+export async function readIdentityDocumentDestruction(
+  db: Db,
+  pariwarId: PariwarId,
+  documentId: IdentityDocumentId,
+): Promise<IdentityDocumentDestruction | null> {
+  const rows = await db
+    .select({
+      destroyedAt: memberIdentityDocuments.destroyedAt,
+      destroyedReason: memberIdentityDocuments.destroyedReason,
+      destroyedByActorId: memberIdentityDocuments.destroyedByActorId,
+    })
+    .from(memberIdentityDocuments)
+    .where(and(eq(memberIdentityDocuments.pariwarId, pariwarId), eq(memberIdentityDocuments.documentId, documentId)))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+/**
+ * Was THIS act the one that destroyed the copy? The same reason AND the same actor — ⛔ "destroyed at all": after a COMMIT that
+ * really rolled back, a second staff member's destroy, a withdrawal, an erasure or the sweep may have marked the same copy first,
+ * and answering 200 (this actor's name on the audit line) for their act is the lie the read-back exists to avoid (code review R30).
+ */
+export function destructionIsByThisAct(
+  d: IdentityDocumentDestruction | null,
+  act: { readonly actorId: string; readonly reason: IdentityDocumentDestroyedReason },
+): boolean {
+  return d !== null && d.destroyedAt !== null && d.destroyedReason === act.reason && d.destroyedByActorId === act.actorId;
 }
 
 // ── Refusals ───────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -190,7 +265,7 @@ export async function readHeldKindsInOpenSet(db: Db, pariwarId: PariwarId, membe
   return IDENTITY_DOCUMENT_KINDS.filter((k) => held.includes(k));
 }
 
-/** Every copy of the member, in every set, oldest first — the data download (AC 14) reads this. */
+/** Every copy of the member, in every set, oldest first — the upload's COMMIT read-back reads this (the data download, AC 14, runs its own PICKED-column query in `data-export/assemble.ts`). */
 export async function listIdentityDocumentsOfMember(
   db: Db,
   pariwarId: PariwarId,
@@ -212,12 +287,30 @@ export interface DestroyedCopy {
   readonly storageObjectKeyCiphertext: string;
 }
 
-/** Mark HELD copies destroyed (a row transition, one-way — 0223). Returns what was marked. ⛔ Exported: the callers below. */
+/**
+ * The key of a copy that was JUST marked or read as held. 0223's coherence CHECK keeps the key until the object is deleted, so a
+ * null here means that invariant is broken — and an empty string (what this used to fabricate) would send the erasure, the sweep
+ * and the replaced-object callers to decrypt and delete nothing, every run, with no sign why (code review R18). It throws where
+ * it is made.
+ */
+function keyOfHeldCopy(row: { readonly documentId: IdentityDocumentId; readonly storageObjectKeyCiphertext: string | null }): string {
+  if (row.storageObjectKeyCiphertext === null) {
+    throw new Error(`[identity-documents] copy ${row.documentId} has no stored key — 0223's coherence CHECK keeps it until the object is deleted`);
+  }
+  return row.storageObjectKeyCiphertext;
+}
+
+/** Mark HELD copies destroyed (a row transition, one-way — 0223). Returns what was marked. ⛔ Not exported: the exported functions below are the only ways in. */
 async function markDestroyed(
   db: Db,
   pariwarId: PariwarId,
   memberId: MemberId,
-  where: { readonly documentIds?: readonly IdentityDocumentId[]; readonly setId?: IdentityDocumentSetId },
+  where: {
+    readonly documentIds?: readonly IdentityDocumentId[];
+    readonly setId?: IdentityDocumentSetId;
+    /** Only copies of this kind — the destroy act's death-report allowance names the Aadhaar copy ONLY (I7). */
+    readonly onlyKind?: IdentityDocumentKind;
+  },
   reason: IdentityDocumentDestroyedReason,
   actorId: string | null,
 ): Promise<DestroyedCopy[]> {
@@ -231,6 +324,7 @@ async function markDestroyed(
     conditions.push(inArray(memberIdentityDocuments.documentId, [...where.documentIds]));
   }
   if (where.setId !== undefined) conditions.push(eq(memberIdentityDocuments.setId, where.setId));
+  if (where.onlyKind !== undefined) conditions.push(eq(memberIdentityDocuments.kind, where.onlyKind));
   const rows = await db
     .update(memberIdentityDocuments)
     .set({ destroyedAt: sql`clock_timestamp()`, destroyedReason: reason, destroyedByActorId: actorId })
@@ -240,14 +334,16 @@ async function markDestroyed(
       kind: memberIdentityDocuments.kind,
       storageObjectKeyCiphertext: memberIdentityDocuments.storageObjectKeyCiphertext,
     });
-  // The coherence CHECK keeps the key until the object is deleted, so a just-destroyed row always has one.
-  return rows.map((r) => ({ documentId: r.documentId, kind: r.kind, storageObjectKeyCiphertext: r.storageObjectKeyCiphertext ?? '' }));
+  return rows.map((r) => ({ documentId: r.documentId, kind: r.kind, storageObjectKeyCiphertext: keyOfHeldCopy(r) }));
 }
 
 /**
  * ⭐ The destroy act's mark and the upload's replace (DL7 (a), DL8): takes the intake lock FIRST (re-entrant), re-checks the death
- * report at execution (I7) — a standing report REFUSES every reason except `aadhaar_number_visible` (`-531` Q4 A) — then marks the
- * named HELD copies. MUST run inside the caller's Pariwar-scoped transaction.
+ * report at execution (I7) — a standing report REFUSES every reason except `aadhaar_number_visible` (`-531` Q4 A), and even
+ * then marks the AADHAAR copy only (code review R18: the allowance is for that one photo, ⛔ for whatever ids a caller names) —
+ * then marks the named HELD copies. MUST run inside the caller's Pariwar-scoped transaction.
+ * ⚠ DELIBERATE — the death-report allowance for the Aadhaar photo (`-531` Q4 A). RE-EXAMINE WHEN counsel answers Q4's legal half
+ * (Row 61 (b): an unmasked copy after a death, against `-423`) or the Panel supersedes Q4 A.
  *
  * @throws IdentityDocumentRefusedError (`death_reported`)
  */
@@ -269,7 +365,7 @@ export async function destroyIdentityDocuments(
     bindScopedDb(client),
     input.pariwarId,
     input.memberId,
-    { documentIds: input.documentIds },
+    { documentIds: input.documentIds, ...(deathReported ? { onlyKind: 'aadhaar_masked' as const } : {}) },
     input.reason,
     input.actorId,
   );
@@ -280,6 +376,10 @@ export async function destroyIdentityDocuments(
  * callers' locks and their death-report refusal — the withdrawal handler's `assertWithdrawable` (`lockAndReadDeathReport`) and
  * the two erasure callers' `acquireErasureLocks` + `resolveRtbfLegality`; it takes a drizzle `Db` (as `anonymizeMember`
  * does) and cannot take them itself. The erasure fence keeps `anonymizeMember` callable only from those two callers.
+ * ⚠ DELIBERATE (code review R47, R18 (d)) — no death-report check and no lock of its own: a withdrawal or an erasure that has
+ * already been ruled legal must destroy the held copies, and the rows are locked `FOR UPDATE` below. RE-EXAMINE WHEN a caller other
+ * than the withdrawal handler and the two erasure paths appears (the fence in `apps/api/tests/unit` should fail first), or when a
+ * ruling lets a standing death report stop an erasure or a withdrawal from destroying photos.
  */
 export async function markIdentityDocumentsForMemberExit(
   db: Db,
@@ -303,7 +403,10 @@ export async function markIdentityDocumentsForMemberExit(
         eq(memberIdentityDocuments.memberId, memberId),
         isNull(memberIdentityDocuments.destroyedAt),
       ),
-    );
+    )
+    // The rows are locked between the read and the mark (code review R18) — the callers' advisory locks are the first line,
+    // this keeps a stray writer from slipping a copy in between the two statements.
+    .for('update');
   await db
     .update(memberIdentityDocuments)
     .set({ destroyedAt: sql`clock_timestamp()`, destroyedReason: reason, destroyedByActorId: null })
@@ -314,7 +417,7 @@ export async function markIdentityDocumentsForMemberExit(
         isNull(memberIdentityDocuments.destroyedAt),
       ),
     );
-  return held.map((r) => ({ documentId: r.documentId, kind: r.kind, storageObjectKeyCiphertext: r.storageObjectKeyCiphertext ?? '' }));
+  return held.map((r) => ({ documentId: r.documentId, kind: r.kind, storageObjectKeyCiphertext: keyOfHeldCopy(r) }));
 }
 
 /**
@@ -464,32 +567,47 @@ export interface IdentityDocumentSweepCandidate {
 
 /**
  * The sets the sweep may mark — UNLOCKED (the mark re-reads under the lock — `sweepMarkIdentityDocumentSet`). Runs on the jobs'
- * BYPASSRLS login: every row carries its `pariwar_id` and the mark names it (Trap 5).
+ * BYPASSRLS login: every row carries its `pariwar_id` and the mark names it (Trap 5). ⚠ DELIBERATE — a cross-tenant read: ONE OF THE
+ * TWO places the photo tables are read without a tenant scope (the other is `selectIdentityDocumentObjectRetries` below; the jobs
+ * test pins exactly these two shapes). RE-EXAMINE WHEN the jobs login stops being BYPASSRLS, or a THIRD cross-tenant selection
+ * is added (the shape is then a pattern, and wants its own fence).
  *   (a2) `draft_abandoned`     — an UNSUBMITTED set holding a copy, whose newest copy is older than 30 days, in ANY state.
  *   (e)  `signup_not_finished` — a SUBMITTED set holding a copy, of a person still in `pending-fee`, submitted > 30 days ago.
+ * Code review R17 (footgun #68 (a)–(b)): ⛔ a set whose member has a standing death report is selected at all — the claim
+ * module's ONE set-read predicate (`noStandingDeathReportSql`), so a refused set never fills the window run after run (the mark
+ * still re-reads the report UNDER the lock and is the authority); and the order is explicit — the longest-eligible first, ⛔
+ * whatever the planner returns — so a backlog is worked off oldest-first.
  */
 export async function selectIdentityDocumentSweepCandidates(
   db: Db,
   opts: { readonly limit: number },
 ): Promise<IdentityDocumentSweepCandidate[]> {
   const result = await db.execute<{ pariwar_id: string; member_id: string; set_id: string; rule: IdentityDocumentSweepCandidate['rule'] }>(sql`
-    SELECT s.pariwar_id, s.member_id, s.set_id, 'draft_abandoned' AS rule
-      FROM member_identity_document_sets s
-     WHERE s.submitted_at IS NULL
-       AND EXISTS (SELECT 1 FROM member_identity_documents d
-                    WHERE d.pariwar_id = s.pariwar_id AND d.set_id = s.set_id AND d.destroyed_at IS NULL)
-       AND (SELECT max(d.captured_at) FROM member_identity_documents d
-             WHERE d.pariwar_id = s.pariwar_id AND d.set_id = s.set_id)
-           < now() - make_interval(days => ${IDENTITY_DOCUMENT_SWEEP_AGE_DAYS})
-    UNION ALL
-    SELECT s.pariwar_id, s.member_id, s.set_id, 'signup_not_finished' AS rule
-      FROM member_identity_document_sets s
-      JOIN members m ON m.member_id = s.member_id AND m.pariwar_id = s.pariwar_id
-     WHERE s.submitted_at IS NOT NULL
-       AND s.submitted_at < now() - make_interval(days => ${IDENTITY_DOCUMENT_SWEEP_AGE_DAYS})
-       AND m.state = 'pending-fee'
-       AND EXISTS (SELECT 1 FROM member_identity_documents d
-                    WHERE d.pariwar_id = s.pariwar_id AND d.set_id = s.set_id AND d.destroyed_at IS NULL)
+    SELECT u.pariwar_id, u.member_id, u.set_id, u.rule
+      FROM (
+        SELECT s.pariwar_id, s.member_id, s.set_id, 'draft_abandoned' AS rule,
+               (SELECT max(d.captured_at) FROM member_identity_documents d
+                 WHERE d.pariwar_id = s.pariwar_id AND d.set_id = s.set_id) AS eligible_since
+          FROM member_identity_document_sets s
+         WHERE s.submitted_at IS NULL
+           AND EXISTS (SELECT 1 FROM member_identity_documents d
+                        WHERE d.pariwar_id = s.pariwar_id AND d.set_id = s.set_id AND d.destroyed_at IS NULL)
+           AND (SELECT max(d.captured_at) FROM member_identity_documents d
+                 WHERE d.pariwar_id = s.pariwar_id AND d.set_id = s.set_id)
+               < now() - make_interval(days => ${IDENTITY_DOCUMENT_SWEEP_AGE_DAYS})
+           AND ${noStandingDeathReportSql(sql`s.pariwar_id`, sql`s.member_id`)}
+        UNION ALL
+        SELECT s.pariwar_id, s.member_id, s.set_id, 'signup_not_finished' AS rule, s.submitted_at AS eligible_since
+          FROM member_identity_document_sets s
+          JOIN members m ON m.member_id = s.member_id AND m.pariwar_id = s.pariwar_id
+         WHERE s.submitted_at IS NOT NULL
+           AND s.submitted_at < now() - make_interval(days => ${IDENTITY_DOCUMENT_SWEEP_AGE_DAYS})
+           AND m.state = 'pending-fee'
+           AND EXISTS (SELECT 1 FROM member_identity_documents d
+                        WHERE d.pariwar_id = s.pariwar_id AND d.set_id = s.set_id AND d.destroyed_at IS NULL)
+           AND ${noStandingDeathReportSql(sql`s.pariwar_id`, sql`s.member_id`)}
+      ) u
+     ORDER BY u.eligible_since ASC, u.set_id ASC
      LIMIT ${clampLimit(opts.limit, { default: 500, cap: 500 })}`);
   return result.rows.map((r) => ({
     pariwarId: r.pariwar_id as PariwarId,
@@ -546,6 +664,10 @@ export interface IdentityDocumentObjectRetry {
  * sweep), oldest first. The time between retries is the sweep's own cadence (15 minutes) — ⛔ a flat attempt count; the caller
  * passes the rows it already tried THIS run (`excludeDocumentIds`) so one always-failing row cannot block the rows behind it, and
  * reports a row still pending after a day (footgun #68 (a)–(b)).
+ * ⚠ DELIBERATE — the SECOND cross-tenant read (code review R47): no tenant scope and no `pariwar_id` predicate, on the BYPASSRLS jobs
+ * login; each row returns its `pariwar_id` and the delete / record names it (Trap 5, pinned by the jobs test). It only ever reads
+ * copies that are ALREADY destroyed. RE-EXAMINE WHEN the jobs login stops being BYPASSRLS, or this read starts to return anything
+ * but the object of an already-destroyed copy.
  */
 export async function selectIdentityDocumentObjectRetries(
   db: Db,

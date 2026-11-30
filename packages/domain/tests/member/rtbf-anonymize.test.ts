@@ -90,14 +90,28 @@ function mockClient(
   memorials: readonly { submissionId: string; photoObjectKey: string | null }[] = [
     { submissionId: randomUUID(), photoObjectKey: 'memorial/photo-1.jpg' },
   ],
+  // ⭐ Story 3.16 (code review R18 (d)): the HELD identity photos the exit-mark reads — none by default (every older leg), real rows
+  // for the leg that proves their keys come back; `lockModes` records every `.for(mode)` the read took.
+  heldPhotos: readonly { documentId: string; kind: string; storageObjectKeyCiphertext: string | null }[] = [],
+  lockModes: string[] = [],
 ): Db {
   return {
     select() {
       return {
         from(table: unknown) {
           if (table === memorialSubmissions) return { where: () => Promise.resolve(memorials) };
-          // Story 3.16 (DL7 (c)) — the held identity photos' keys are read before they are marked `erased` (none in this fake).
-          if (table === memberIdentityDocuments) return { where: () => Promise.resolve([]) };
+          // Story 3.16 (DL7 (c)) — the held identity photos' keys are read before they are marked `erased`, under a row lock
+          // (`.for('update')`, code review R18) — the callers' advisory locks are the first line, this the second.
+          if (table === memberIdentityDocuments) {
+            return {
+              where: () => ({
+                for: (mode: string) => {
+                  lockModes.push(mode);
+                  return Promise.resolve(heldPhotos);
+                },
+              }),
+            };
+          }
           if (table !== claims) throw new Error('anonymizeMember: unexpected read');
           return { where: () => Promise.resolve(claimIds.map((claimCaseId) => ({ claimCaseId }))) };
         },
@@ -388,6 +402,24 @@ describe('anonymizeMember — field-level PII overwrite (DB-free)', () => {
     const where = new PgDialect().sqlToQuery(found[0]!.where as SQL);
     expect(where.sql).toMatch(/"member_identity_documents"\."pariwar_id" = \$\d+ and "member_identity_documents"\."member_id" = \$\d+ and "member_identity_documents"\."destroyed_at" is null/i);
     expect(where.params).toContain(pariwar);
+  });
+
+  it('⭐ Story 3.16 (R18 (d)): the erased copies\' KEYS come back (one per held row), the read is ROW-LOCKED, and a held row with no key THROWS — ⛔ an empty key', async () => {
+    const memberId = toMemberId(randomUUID());
+    const pariwar = toPariwarId(randomUUID());
+    const held = [
+      { documentId: randomUUID(), kind: 'pan_card', storageObjectKeyCiphertext: 'envelope-pan' },
+      { documentId: randomUUID(), kind: 'aadhaar_masked', storageObjectKeyCiphertext: 'envelope-aadhaar' },
+    ];
+    const captured: Captured[] = [];
+    const lockModes: string[] = [];
+    const out = await anonymizeMember(mockClient(captured, undefined, undefined, held, lockModes), { kms, kekRef }, { memberId, pariwarId: pariwar });
+    expect(out.identityDocuments.map((c) => [c.documentId, c.kind, c.storageObjectKeyCiphertext])).toEqual(held.map((h) => [h.documentId, h.kind, h.storageObjectKeyCiphertext]));
+    expect(lockModes).toEqual(['update']);
+    // 0223's coherence CHECK keeps the key until the object is deleted, so a null here is a broken invariant — it THROWS where it is
+    // made (it used to become '', which the erasure, the sweep and the replaced-object callers would then try to delete, every run).
+    const broken = [{ documentId: randomUUID(), kind: 'selfie', storageObjectKeyCiphertext: null }];
+    await expect(anonymizeMember(mockClient([], undefined, undefined, broken), { kms, kekRef }, { memberId, pariwarId: pariwar })).rejects.toThrow(/has no stored key/);
   });
 
   it('⭐ Story 3.13 (DL14): the identity check\'s note → sentinel in ONE statement — ONLY the note, where present, and only the member\'s rows', async () => {

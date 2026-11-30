@@ -75,8 +75,8 @@ import {
   createLocalFsHelpdeskAttachmentStorage,
   createGcsMemorialPhotoStorage,
   createLocalFsMemorialPhotoStorage,
-  createGcsIdentityDocumentStorage,
-  createLocalFsIdentityDocumentStorage,
+  identityDocumentStorageIsUnconfigured,
+  resolveIdentityDocumentStorage,
 } from '@twt/platform-adapters';
 import { resolveDeployTriggerFromEnv } from './modules/pariwar-provisioning/deploy-trigger.js';
 import { consoleNiyamavaliAmendedHook } from './modules/rules/notification-hook.js';
@@ -444,6 +444,12 @@ export async function buildMemberStepUpDelivery(
  * and resolves the pepper. The caller owns the pool lifecycle via `deps.pool.end()`.
  */
 export async function createDeps(config: ApiConfig): Promise<AppDeps> {
+  // Code review R7 — ONE boot line: with no bucket, a production process refuses every identity-photo upload, read and delete.
+  if (identityDocumentStorageIsUnconfigured(process.env)) {
+    console.error(
+      '[api] boot: IDENTITY_DOCUMENT_BUCKET is NOT set in production — identity photo uploads, links and deletes are refused until it is (roster Row 61 (g))',
+    );
+  }
   const connectionString = await resolveConnectionString();
   const { db, pool } = createDb(connectionString);
 
@@ -620,13 +626,9 @@ export async function createDeps(config: ApiConfig): Promise<AppDeps> {
         })
       : createLocalFsMemorialPhotoStorage(),
     // ⭐ Story 3.16 (DL1 / DL6) — the uploaded identity photos' store: its OWN private bucket (`IDENTITY_DOCUMENT_BUCKET`;
-    // ⛔ Terraform — env-only; Row 61 (g) records its settings), else a shared local-disk fake (dev / CI).
-    identityDocumentStorage: process.env['IDENTITY_DOCUMENT_BUCKET']
-      ? createGcsIdentityDocumentStorage({
-          bucketName: process.env['IDENTITY_DOCUMENT_BUCKET'],
-          ...(process.env['GOOGLE_CLOUD_PROJECT'] ? { projectId: process.env['GOOGLE_CLOUD_PROJECT'] } : {}),
-        })
-      : createLocalFsIdentityDocumentStorage(),
+    // ⛔ Terraform — env-only; Row 61 (g) records its settings). Unset: a shared local-disk fake in dev / CI, and in PRODUCTION a
+    // store that refuses every call (code review R7 — one rule for this process and the jobs process, `resolveIdentityDocumentStorage`).
+    identityDocumentStorage: resolveIdentityDocumentStorage(process.env),
     // Bank-statement virus-scan seam (Story 9.3, Task 4 / architecture §3.6 "quarantine") — abstraction-
     // first: a no-op/allow-all fake in v1 (no real ClamAV vendor exists yet — the 6.5 `OcrProvider`
     // "no boundary gate until a real vendor" posture). The scan runs BEFORE store+parse in the upload core.

@@ -7,8 +7,9 @@
 // O2 (answered 2026-11-29, "Plain bytes + signed URLs"): the JPEG is stored AS IS (metadata stripped by the API first) in its
 // OWN private bucket, under the provider's at-rest encryption. Staff read a photo ONLY through a 300 s signed link, handed out
 // one AUDITED read at a time (the audit line is written BEFORE the link — the caller's job). The object carries its own
-// `Cache-Control: private, no-store` so a browser does not keep the image. The key is opaque, server-minted, Tier-1 in the DB
-// and ⛔ ever on the wire. ⚠ Deleting the object is final only because the bucket's soft-delete retention is ZERO and versioning
+// `Cache-Control: private, no-store` so a browser does not keep the image. The key is server-minted and Tier-1 in the DB, and is
+// ⛔ ever sent to a client as a key — but it is ⛔ opaque (code review R24): it is `pariwar/<id>/identity-documents/<member>/<document>`,
+// rebuildable from the row's own plaintext ids, and it is the object's name inside every signed URL staff receive. ⚠ Deleting the object is final only because the bucket's soft-delete retention is ZERO and versioning
 // is OFF (Row 61 (g)).
 
 export interface IdentityDocumentStorage {

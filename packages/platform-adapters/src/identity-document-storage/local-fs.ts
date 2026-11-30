@@ -22,7 +22,7 @@ function metaPath(objectPath: string): string {
 
 /**
  * Construct a filesystem-backed `IdentityDocumentStorage`. Object keys (always caller-minted,
- * opaque `pariwar/.../identity-documents/<member>/<document>` paths — never raw user input) map to a nested file path
+ * caller-minted `pariwar/.../identity-documents/<member>/<document>` paths — never raw user input) map to a nested file path
  * under `rootDir`; a `.meta.json` sidecar carries the content type. Writes are atomic (temp file +
  * rename).
  */
@@ -34,7 +34,7 @@ export function createLocalFsIdentityDocumentStorage(
   function resolveObjectPath(key: string): string {
     const p = normalize(join(rootDir, key));
     if (p !== rootDir && !p.startsWith(rootDir + '/')) {
-      // Defense-in-depth: keys are always caller-minted opaque paths, never raw user input, but
+      // Defense-in-depth: keys are always caller-minted paths (not opaque — they carry the ids), never raw user input, but
       // never resolve outside rootDir regardless.
       throw new Error(`[local-fs-identity-document-storage] key escapes root: '${key}'`);
     }

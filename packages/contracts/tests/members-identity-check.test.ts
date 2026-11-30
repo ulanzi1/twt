@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import {
+  IDENTITY_CHECK_UPLOAD_REVIEW_REASONS,
   IDENTITY_CHECK_DOCUMENT_KINDS,
   IDENTITY_CHECK_EVIDENCE_KINDS,
   IDENTITY_CHECK_NOT_CONFIRMED_REASONS,
@@ -26,6 +27,10 @@ describe('Story 3.13 — the identity check vocabulary', () => {
     expect([...IDENTITY_CHECK_DOCUMENT_KINDS]).toEqual([...schema.IDENTITY_VALIDATION_DOCUMENT_KINDS]);
     expect([...IDENTITY_CHECK_NOT_CONFIRMED_REASONS]).toEqual([...schema.IDENTITY_VALIDATION_NOT_CONFIRMED_REASONS]);
     expect([...IDENTITY_CHECK_QUEUE_STATES]).toEqual([...member.IDENTITY_VALIDATION_ELIGIBLE_STATES]);
+    // Code review R22 (Story 3.16) — the reasons STAFF may choose on the photo-review form: the contracts' list drives the request
+    // enum, the domain's drives the writer's `routeShapeProblem`; nothing compared them, so drift showed only as a runtime 400.
+    expect([...IDENTITY_CHECK_UPLOAD_REVIEW_REASONS]).toEqual([...schema.IDENTITY_VALIDATION_UPLOAD_REVIEW_REASONS]);
+    for (const reason of IDENTITY_CHECK_UPLOAD_REVIEW_REASONS) expect(IDENTITY_CHECK_NOT_CONFIRMED_REASONS).toContain(reason);
     expect(IDENTITY_CHECK_QUEUE_MAX_LIMIT).toBe(member.IDENTITY_CHECK_QUEUE_LIMIT.cap);
   });
 

@@ -15,6 +15,7 @@ import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 
 import type { AppDeps } from '../../context.js';
+import { perMemberKey, type RouteRateLimit } from '../../plugins/rate-limit/index.js';
 import { requireMemberSession } from '../auth/shared/member-session-guard.js';
 import { createKycDocumentsHandlers } from './handlers.js';
 
@@ -24,11 +25,21 @@ export function registerKycDocumentsRoutes(app: FastifyInstance, deps: AppDeps):
   const h = createKycDocumentsHandlers(deps);
   const r = app.withTypeProvider<ZodTypeProvider>();
   const memberSession = requireMemberSession(deps);
+  // Code review R8 — the memorial upload's own limit (`memberWrite`): a member can ⛔ loop consent / upload / submit with fresh
+  // Idempotency-Keys, each upload a 10 MiB put and a transaction. `hook: 'preHandler'` so the limit runs AFTER the member's
+  // session is read (the key is the member, not the address — [[project_rate_limit_prehandler_hook_order]]).
+  const memberWrite: RouteRateLimit = {
+    max: deps.config.writeRateMax,
+    timeWindow: '1 minute',
+    keyGenerator: perMemberKey,
+    hook: 'preHandler',
+  };
 
   r.post(
     '/api/v1/member/kyc/documents/consent',
     {
       schema: { body: KycDocumentsConsentRequest, response: { 200: KycDocumentsConsentResponse }, tags: [TAG] },
+      config: { rateLimit: memberWrite },
       preHandler: [memberSession],
     },
     h.consent,
@@ -49,6 +60,7 @@ export function registerKycDocumentsRoutes(app: FastifyInstance, deps: AppDeps):
         response: { 201: KycDocumentUploadResponse },
         tags: [TAG],
       },
+      config: { rateLimit: memberWrite },
       preHandler: [memberSession],
     },
     h.upload,
@@ -58,6 +70,7 @@ export function registerKycDocumentsRoutes(app: FastifyInstance, deps: AppDeps):
     '/api/v1/member/kyc/documents/submit',
     {
       schema: { body: KycDocumentsSubmitRequest, response: { 200: KycStatusResponse }, tags: [TAG] },
+      config: { rateLimit: memberWrite },
       preHandler: [memberSession],
     },
     h.submit,

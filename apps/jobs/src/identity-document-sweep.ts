@@ -2,8 +2,10 @@
 //   (i)  RETRIES every destroyed row whose OBJECT is not yet deleted (a failed delete after COMMIT, a withdrawal — DL7 (b) leaves
 //        its objects here, an erasure's best-effort delete). The backoff is sized in TIME — the cadence itself; ⛔ a flat attempt
 //        count — and a row tried this run is ⛔ tried again this run, so one always-failing row never blocks the rows behind it
-//        (footgun #68 (a)–(b)); a row still pending a day after it was destroyed is REPORTED. ⚠ No death-report check here: the
-//        decision to destroy was taken before any report (DL7 Mechanics).
+//        (footgun #68 (a)–(b)); a row still pending a day after it was destroyed is REPORTED. ⚠ DELIBERATE — no death-report check
+//        here: the decision to destroy was taken before any report (DL7 Mechanics), and deleting an object whose copy is already
+//        destroyed erases nothing a report protects. RE-EXAMINE WHEN the retry starts to delete anything but the object of an
+//        ALREADY-destroyed copy, or when `-502` item 3 / `-531` Q4 is superseded so that a report must stop object deletion.
 //   (ii) MARKS (a2) `draft_abandoned` and (e) `signup_not_finished` — the selection runs UNLOCKED; each mark is its OWN transaction
 //        that takes the intake lock first and re-reads the facts (`sweepMarkIdentityDocumentSet` — footgun #74 (a)); under a
 //        standing death report the mark is refused and the copy stays held. Its objects are deleted after COMMIT.
@@ -82,7 +84,8 @@ export async function runIdentityDocumentSweep(deps: IdentityDocumentSweepDeps):
   let objectsStuck = 0;
   const tried = new Set<string>();
 
-  // ── (ii) the marks — (a2) and (e) ──
+  // ── (ii) the marks — (a2) and (e) — longest-eligible first; a member with a standing death report is ⛔ selected at all
+  // (code review R17), so a set the mark can only refuse never fills the window run after run ──
   const candidates = await withPariwarScopeless(deps.pool, (db) =>
     kyc.selectIdentityDocumentSweepCandidates(db, { limit: IDENTITY_DOCUMENT_SWEEP_RUN_CAP }),
   );

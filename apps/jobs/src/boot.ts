@@ -174,10 +174,10 @@ import { createDeterministicOcrProvider } from './ocr/index.js';
 import {
   createGcsBankStatementStorage,
   createGcsClaimDocumentStorage,
-  createGcsIdentityDocumentStorage,
   createLocalFsBankStatementStorage,
   createLocalFsClaimDocumentStorage,
-  createLocalFsIdentityDocumentStorage,
+  identityDocumentStorageIsUnconfigured,
+  resolveIdentityDocumentStorage,
 } from '@twt/platform-adapters';
 // Story 8.8 — the audit sink + the PII-safe rendered-message HMAC the live fan-out dispatches through.
 import {
@@ -613,15 +613,16 @@ async function main(): Promise<void> {
     // ── The identity photos' sweep (Story 3.16 — DL7 (i), (a2), (e); `-531` Q2 A) ──
     // Retries every destroyed photo whose object is not yet deleted and marks abandoned drafts / never-finished signups after 30
     // days, each mark under the intake lock. Its OWN pool (Trap 5); its own private bucket (`IDENTITY_DOCUMENT_BUCKET`, else the
-    // shared local-disk fake the api writes — dev / CI).
+    // shared local-disk fake the api writes in dev / CI — and in PRODUCTION a store that refuses every call, code review R7: the
+    // SAME rule as the api (`resolveIdentityDocumentStorage`), so a jobs process without the bucket cannot "delete" a GCS photo by
+    // finding nothing on its own disk and mark the row deleted).
     {
-      const identityDocumentBucket = process.env['IDENTITY_DOCUMENT_BUCKET'];
-      const identityDocumentStorage = identityDocumentBucket
-        ? createGcsIdentityDocumentStorage({
-            bucketName: identityDocumentBucket,
-            ...(process.env['GOOGLE_CLOUD_PROJECT'] ? { projectId: process.env['GOOGLE_CLOUD_PROJECT'] } : {}),
-          })
-        : createLocalFsIdentityDocumentStorage();
+      if (identityDocumentStorageIsUnconfigured(process.env)) {
+        console.error(
+          '[jobs] boot: IDENTITY_DOCUMENT_BUCKET is NOT set in production — the identity-photo sweep cannot delete an object, so every destroyed photo stays pending (and alarms) until it is set (roster Row 61 (g))',
+        );
+      }
+      const identityDocumentStorage = resolveIdentityDocumentStorage(process.env);
       await registerIdentityDocumentSweepCron(
         boss,
         { pool: identityDocumentSweepPool, storage: identityDocumentStorage, encryption: jobsEncryption },

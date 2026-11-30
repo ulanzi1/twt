@@ -164,7 +164,7 @@ export function identityValidationShapeProblem(s: IdentityValidationShape): stri
     if (inPerson && s.documentKind !== null) return null;
     if (uploads && s.documentKind === null) return null;
     return uploads
-      ? 'a confirmation from uploaded photos names ⛔ ID kind — the route fixes them'
+      ? 'a confirmation from uploaded photos names no ID kind — the route fixes them'
       : 'a confirmation names how the ID was shown and which ID';
   }
   if (!isOneOf(IDENTITY_VALIDATION_NOT_CONFIRMED_REASONS, s.notConfirmedReason)) {
@@ -174,16 +174,16 @@ export function identityValidationShapeProblem(s: IdentityValidationShape): stri
   if (isOneOf(IDENTITY_VALIDATION_REASONS_WITH_DOCUMENT, s.notConfirmedReason)) {
     if (inPerson && s.documentKind !== null) return null;
     if (uploads && s.documentKind === null) return null;
-    return 'a mismatch was judged from a document — name it (or, from uploaded photos, name ⛔ ID kind)';
+    return 'a mismatch was judged from a document — name it (or, from uploaded photos, name no ID kind)';
   }
   if (isOneOf(IDENTITY_VALIDATION_UPLOAD_ONLY_REASONS, s.notConfirmedReason)) {
-    return uploads && s.documentKind === null ? null : 'this reason is recorded only from uploaded photos, ⛔ an ID kind';
+    return uploads && s.documentKind === null ? null : 'this reason is recorded only from uploaded photos, with no ID kind';
   }
   if (s.notConfirmedReason === 'no_document_shown') {
-    return inPerson && s.documentKind === null ? null : '"no ID was shown" names how the member was met, ⛔ an ID';
+    return inPerson && s.documentKind === null ? null : '"no ID was shown" names how the member was met, and no ID';
   }
   // member_not_reached
-  return s.evidenceKind === null && s.documentKind === null ? null : '"could not reach the member" names ⛔ meeting and ⛔ ID';
+  return s.evidenceKind === null && s.documentKind === null ? null : '"could not reach the member" names no meeting and no ID';
 }
 
 /**
@@ -364,7 +364,9 @@ export async function recordIdentityValidation(
  * Step (3a) — Story 3.16 DL2 (h). `uploaded_documents`: the member's strength is `documents_uploaded` and their SUBMITTED set
  * holds one copy of EVERY kind. `destroy`: the submitted set's Aadhaar copy was destroyed as `aadhaar_number_visible` by THIS
  * transaction (`destroyed_at >= now()` — `now()` is when this transaction began; a copy destroyed by an earlier transaction
- * is older; the destroy act's reach rule (DL8a) already refused a copy that is no longer held). `in_person`: nothing.
+ * is older; the destroy act's reach rule (DL8a) already refused a copy that is no longer held) AND by THIS actor
+ * (`destroyed_by_actor_id`, code review R18 — a later transaction by someone else that committed first would otherwise satisfy
+ * the timestamp alone; the intake lock serialises the two today, so this is the belt to that braces). `in_person`: nothing.
  */
 async function routeStateProblem(
   db: Db,
@@ -387,6 +389,7 @@ async function routeStateProblem(
          AND s.submitted_at IS NOT NULL
          AND d.kind = 'aadhaar_masked'
          AND d.destroyed_reason = 'aadhaar_number_visible'
+         AND d.destroyed_by_actor_id = ${input.actorId}
          AND d.destroyed_at >= now()
     ) AS ok`);
   return result.rows[0]?.ok === true ? null : 'the destroy act records only after it destroyed the Aadhaar photo';

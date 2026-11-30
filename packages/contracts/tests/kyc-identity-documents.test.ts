@@ -4,6 +4,8 @@
 import { kyc, schema } from '@twt/domain';
 import { describe, expect, it } from 'vitest';
 
+import { KycProfileSummaryResponse, KycVerificationStrength } from '../src/kyc/index.js';
+import { MemberSearchResultItem } from '../src/members/validity.js';
 import {
   IDENTITY_DOCUMENT_DESTROYED_REASONS,
   IDENTITY_DOCUMENT_KINDS,
@@ -19,6 +21,14 @@ describe('Story 3.16 — the identity-photo vocabularies (lockstep with the doma
     expect(IDENTITY_DOCUMENT_KINDS).toEqual(schema.IDENTITY_DOCUMENT_KINDS);
     expect(IDENTITY_DOCUMENT_DESTROYED_REASONS).toEqual(schema.IDENTITY_DOCUMENT_DESTROYED_REASONS);
     expect(IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION).toBe(kyc.IDENTITY_DOCUMENT_STORAGE_CONSENT_VERSION);
+  });
+
+  it('⭐ R22 — the verification-strength enum is written THREE times in the contracts (the profile, the confirm view, the member search); each equals the domain’s tuple', () => {
+    const domain = [...schema.MEMBER_KYC_VERIFICATION_STRENGTHS].sort();
+    expect([...KycVerificationStrength.options].sort()).toEqual(domain);
+    expect([...KycProfileSummaryResponse.shape.verificationStrength.options].sort()).toEqual(domain);
+    expect([...MemberSearchResultItem.shape.verificationStrength.unwrap().options].sort()).toEqual(domain);
+    expect(domain).toContain('documents_uploaded');
   });
 
   it('the cap is 10 MiB and a signed link lives 300 s (DL6)', () => {

@@ -4,12 +4,15 @@
 import { randomUUID } from 'node:crypto';
 
 import { IDENTITY_DOCUMENT_MAX_BYTES } from '@twt/contracts';
-import { ids, kyc, member as memberDomain } from '@twt/domain';
+import { audit, claim, ids, kyc, member as memberDomain } from '@twt/domain';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { authEventToAuditInput } from '../../../src/audit/audit-log-sink.js';
+import { readAfterAmbiguousCommit } from '../../../src/lib/intake-readback.js';
 import { signAccessToken } from '../../../src/modules/auth/member/tokens.js';
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
+import { failIntakeCommitOnce } from '../_commit-fault.js';
 import { createTestApp, hasDatabase, teardown, type TestApp } from '../_setup.js';
 import { jpegWithGps, memberInject, multipart, rows, type Part } from '../memorial/_fixture.js';
 
@@ -101,7 +104,7 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the member identity-photo routes (
     const before = await upload(t, m, 'pan_card');
     expect(before.status).toBe(409);
     expect(errCode(before)).toBe('kyc_documents.consent_required');
-    expect(t.identityDocumentStorage.store.size === 0 || ![...t.identityDocumentStorage.store.keys()].some((k) => k.includes(m.memberId))).toBe(true);
+    expect([...t.identityDocumentStorage.store.keys()].filter((k) => k.includes(m.memberId))).toEqual([]);
     expect((await consent(t, m)).body).toEqual({ consent_current: true });
     expect((await upload(t, m, 'pan_card')).status).toBe(201);
   });
@@ -332,18 +335,39 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the member identity-photo routes (
     // Make the overlap REAL: the FIRST submit to reach the set pauses inside its transaction (after its state read) long
     // enough for the second to arrive. With the intake lock the second waits at the lock and then sees `pending-fee`; without
     // it, both pass the gate and the second fails on the set the first stamped (red with the lock removed — mutation-checked).
+    // Code review R15 — the overlap is OBSERVED, ⛔ timed: the first submit, inside its transaction after its state read, waits
+    // until the second is either WAITING on this member's intake advisory lock (the lock held — the expected path) or has
+    // reached the writer itself (the lock gone — the mutant), and only then carries on. No fixed sleep decides the overlap.
     const realSubmit = kyc.submitIdentityDocumentSet;
+    const lockKey = claim.intakeAdvisoryLockKey(m.pariwarId, m.memberId);
+    const lockClass = String(lockKey >> 32n);
+    const lockObj = String(lockKey & 0xffffffffn);
     let calls = 0;
+    let firstInside!: () => void;
+    const firstIsInside = new Promise<void>((resolve) => {
+      firstInside = resolve;
+    });
     const spy = vi.spyOn(kyc, 'submitIdentityDocumentSet').mockImplementation(async (db, p, mid) => {
       calls += 1;
-      if (calls === 1) await new Promise((r) => setTimeout(r, 400));
+      if (calls === 1) {
+        firstInside();
+        const deadline = Date.now() + 10_000;
+        while (calls < 2 && Date.now() < deadline) {
+          const waiting = await t.pool.query(
+            `SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND classid = $1::oid AND objid = $2::oid AND objsubid = 1`,
+            [lockClass, lockObj],
+          );
+          if ((waiting.rowCount ?? 0) > 0) break;
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+      }
       return realSubmit(db, p, mid);
     });
     let a: Awaited<ReturnType<typeof submit>>;
     let b: Awaited<ReturnType<typeof submit>>;
     try {
       const first = submit(t, m);
-      await new Promise((r) => setTimeout(r, 100));
+      await firstIsInside;
       [a, b] = await Promise.all([first, submit(t, m)]);
     } finally {
       spy.mockRestore();
@@ -403,5 +427,345 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the member identity-photo routes (
     } finally {
       await teardown(off);
     }
+  });
+
+  // ── Code review R3 / R14 — the consent's audit chain, the upload's audit line, the rate limit, Z1's middle branch ──────────
+
+  it('⭐ AC 2 / R3 — the consent row carries the audit line written FIRST (`audit_id` set, a real line, a NON-PII hash); a reuse writes neither a second row nor a second line', async () => {
+    const m = await seedMember(t);
+    await consent(t, m);
+    const consents = await rows<{ audit_id: string | null }>(
+      t,
+      `SELECT audit_id FROM consent_records WHERE pariwar_id = $1 AND consent_type = 'identity_document_storage'`,
+      [m.pariwarId],
+    );
+    expect(consents).toHaveLength(1);
+    expect(consents[0]!.audit_id).not.toBeNull();
+    const line = await rows<{ action: string; request_payload_hash: string }>(
+      t,
+      `SELECT action, request_payload_hash FROM audit_log_entries WHERE audit_id = $1`,
+      [consents[0]!.audit_id],
+    );
+    expect(line).toHaveLength(1);
+    expect(line[0]!.action).toBe('member_kyc.document_consent_recorded');
+    expect(line[0]!.request_payload_hash).toMatch(/^[0-9a-f]{64}$/);
+    // ⛔ a SECOND line from the auth sink (patch review F3): in production that sink writes the table too — two rows for one consent.
+    // The test app's sink only captures, so the duplicate is invisible in the table above: it is pinned HERE.
+    expect(t.auditSink.ofType('member_kyc.document_consent_recorded')).toHaveLength(0);
+    await consent(t, m); // an open consent of the current version is reused
+    expect(
+      await rows(t, `SELECT 1 FROM consent_records WHERE pariwar_id = $1 AND consent_type = 'identity_document_storage'`, [m.pariwarId]),
+    ).toHaveLength(1);
+    expect(
+      await rows(t, `SELECT 1 FROM audit_log_entries WHERE pariwar_id = $1 AND action = 'member_kyc.document_consent_recorded'`, [m.pariwarId]),
+    ).toHaveLength(1);
+    expect(t.auditSink.ofType('member_kyc.document_consent_recorded')).toHaveLength(0);
+  });
+
+  it('⭐ R3 — a consent whose COMMIT FAILS settles the audit chain with its `_rolled_back` line: ⛔ a standing intent line for a consent that never landed; the person can consent again', async () => {
+    const m = await seedMember(t);
+    const fault = failIntakeCommitOnce(t.deps.pool, { lands: false, intakeKey: claim.intakeAdvisoryLockKey(m.pariwarId, m.memberId) });
+    let r: Awaited<ReturnType<typeof consent>>;
+    try {
+      r = await consent(t, m);
+    } finally {
+      fault.restore();
+    }
+    expect(fault.fired(), 'the injected COMMIT fault never fired').toBe(true);
+    expect(r.status).toBeGreaterThanOrEqual(500);
+    expect(await rows(t, `SELECT 1 FROM consent_records WHERE pariwar_id = $1 AND consent_type = 'identity_document_storage'`, [m.pariwarId])).toHaveLength(0);
+    const lines = await rows<{ action: string }>(
+      t,
+      `SELECT action FROM audit_log_entries WHERE pariwar_id = $1 AND action LIKE 'member_kyc.document_consent_recorded%' ORDER BY seq`,
+      [m.pariwarId],
+    );
+    expect(lines.map((l) => l.action)).toEqual(['member_kyc.document_consent_recorded', 'member_kyc.document_consent_recorded_rolled_back']);
+    expect((await consent(t, m)).status).toBe(200);
+  });
+
+  it('⭐ R29 — a consent whose COMMIT LANDS but whose acknowledgement is lost is answered as RECORDED: one row, ONE intent line, ⛔ a `_rolled_back` line for a consent that stands; the retry reuses it', async () => {
+    const m = await seedMember(t);
+    const fault = failIntakeCommitOnce(t.deps.pool, { lands: true, intakeKey: claim.intakeAdvisoryLockKey(m.pariwarId, m.memberId) });
+    let r: Awaited<ReturnType<typeof consent>>;
+    try {
+      r = await consent(t, m);
+    } finally {
+      fault.restore();
+    }
+    expect(fault.fired(), 'the injected COMMIT fault never fired').toBe(true);
+    expect(r.status).toBe(200);
+    expect(await rows(t, `SELECT 1 FROM consent_records WHERE pariwar_id = $1 AND consent_type = 'identity_document_storage'`, [m.pariwarId])).toHaveLength(1);
+    const lines = await rows<{ action: string }>(
+      t,
+      `SELECT action FROM audit_log_entries WHERE pariwar_id = $1 AND action LIKE 'member_kyc.document_consent_recorded%' ORDER BY seq`,
+      [m.pariwarId],
+    );
+    expect(lines.map((l) => l.action)).toEqual(['member_kyc.document_consent_recorded']);
+    expect((await consent(t, m)).status).toBe(200);
+    expect(await rows(t, `SELECT 1 FROM consent_records WHERE pariwar_id = $1 AND consent_type = 'identity_document_storage'`, [m.pariwarId])).toHaveLength(1);
+  });
+
+  it('⭐ R30 — a COMMIT read-back WAITS for the member\'s intake lock (an in-doubt transaction still holds it) and answers once it is released — ⛔ a bare fresh read that says "not landed" while the old transaction is about to commit', async () => {
+    const m = await seedMember(t);
+    const pariwarId = ids.pariwarId(m.pariwarId);
+    const memberId = ids.memberId(m.memberId);
+    const holder = await openScopeTx(t.deps, m.pariwarId);
+    let released = false;
+    try {
+      await claim.lockAndReadDeathReport(holder.client, pariwarId, memberId); // the "original transaction", still open
+      let settled = false;
+      const read = readAfterAmbiguousCommit(t.deps, m.pariwarId, pariwarId, memberId, async () => 'answered').then((v) => {
+        settled = true;
+        return v;
+      });
+      // OBSERVE the wait (round 2, S7): a backend is waiting on an advisory lock — ⛔ a fixed sleep, which a slow pool passes by luck.
+      const waiting = async (): Promise<boolean> => (await t.deps.pool.query(`SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted`)).rows.length > 0;
+      for (let i = 0; i < 100 && !(await waiting()); i += 1) await new Promise((r) => setTimeout(r, 20));
+      expect(await waiting(), 'no backend is waiting on the intake lock').toBe(true);
+      expect(settled, 'the read-back answered while the intake lock was still held').toBe(false);
+      released = true;
+      await closeScopeTx(holder, false); // the original transaction ends: the lock is released
+      expect(await read).toBe('answered');
+    } finally {
+      if (!released) await closeScopeTx(holder, false);
+    }
+  });
+
+  it('⭐ R30 / S1 — END TO END: a consent whose COMMIT did not land HERE while the in-doubt transaction still holds the lock and LANDS the consent a moment later — the handler\'s read-back waits, sees it landed, and answers 200 with ONE line (⛔ "not landed", a `_rolled_back` line and a 500)', async () => {
+    const m = await seedMember(t);
+    const pariwarId = ids.pariwarId(m.pariwarId);
+    const memberId = ids.memberId(m.memberId);
+    let holder: Awaited<ReturnType<typeof openScopeTx>> | undefined;
+    const fault = failIntakeCommitOnce(t.deps.pool, {
+      lands: false,
+      intakeKey: claim.intakeAdvisoryLockKey(m.pariwarId, m.memberId),
+      afterEnd: async () => {
+        // The "original backend": it takes the lock the faulted transaction just released and writes the consent — then finishes LATER.
+        const intent = await rows<{ audit_id: string }>(
+          t,
+          `SELECT audit_id FROM audit_log_entries WHERE pariwar_id = $1 AND action = 'member_kyc.document_consent_recorded' ORDER BY seq DESC LIMIT 1`,
+          [m.pariwarId],
+        );
+        holder = await openScopeTx(t.deps, m.pariwarId);
+        await claim.lockAndReadDeathReport(holder.client, pariwarId, memberId);
+        await kyc.recordIdentityDocumentStorageConsent(holder.tx, { pariwarId, memberId, locale: 'hi', auditId: intent[0]!.audit_id });
+        const h = holder;
+        setTimeout(() => void closeScopeTx(h, true), 400);
+      },
+    });
+    const started = Date.now();
+    let r: Awaited<ReturnType<typeof consent>>;
+    try {
+      r = await consent(t, m);
+    } finally {
+      fault.restore();
+    }
+    expect(fault.fired(), 'the injected COMMIT fault never fired').toBe(true);
+    expect(Date.now() - started, 'the read-back did not wait for the in-doubt transaction').toBeGreaterThanOrEqual(300);
+    expect(r.status).toBe(200);
+    const lines = await rows<{ action: string }>(
+      t,
+      `SELECT action FROM audit_log_entries WHERE pariwar_id = $1 AND action LIKE 'member_kyc.document_consent_recorded%' ORDER BY seq`,
+      [m.pariwarId],
+    );
+    expect(lines.map((l) => l.action)).toEqual(['member_kyc.document_consent_recorded']);
+    expect(await rows(t, `SELECT 1 FROM consent_records WHERE pariwar_id = $1 AND consent_type = 'identity_document_storage'`, [m.pariwarId])).toHaveLength(1);
+  });
+
+  it('⭐ R29 / S3 — the consent COMMIT did not land AND the read-back itself FAILS: the outcome is UNKNOWN — a 5xx, the intent line stands with ⛔ no `_rolled_back` (a consent may stand), and the retry still works', async () => {
+    const m = await seedMember(t);
+    const fault = failIntakeCommitOnce(t.deps.pool, { lands: false, intakeKey: claim.intakeAdvisoryLockKey(m.pariwarId, m.memberId) });
+    const spy = vi.spyOn(kyc, 'identityDocumentConsentLanded').mockRejectedValueOnce(new Error('read-back connection lost'));
+    let r: Awaited<ReturnType<typeof consent>>;
+    try {
+      r = await consent(t, m);
+    } finally {
+      fault.restore();
+      spy.mockRestore();
+    }
+    expect(fault.fired(), 'the injected COMMIT fault never fired').toBe(true);
+    expect(r.status).toBeGreaterThanOrEqual(500);
+    const lines = await rows<{ action: string }>(
+      t,
+      `SELECT action FROM audit_log_entries WHERE pariwar_id = $1 AND action LIKE 'member_kyc.document_consent_recorded%' ORDER BY seq`,
+      [m.pariwarId],
+    );
+    expect(lines.map((l) => l.action)).toEqual(['member_kyc.document_consent_recorded']); // ⛔ `_rolled_back`: the row MAY exist
+    expect((await consent(t, m)).status).toBe(200);
+  });
+
+  it('⭐ R31 — a request whose transaction BEGAN before the winner\'s still sees the winner\'s consent (⛔ `granted_at <= now()` is the transaction START: a second row and a second line)', async () => {
+    const m = await seedMember(t);
+    const pariwarId = ids.pariwarId(m.pariwarId);
+    const memberId = ids.memberId(m.memberId);
+    const loser = await openScopeTx(t.deps, m.pariwarId); // BEGIN first …
+    let winner: Awaited<ReturnType<typeof openScopeTx>> | undefined;
+    try {
+      await new Promise((r) => setTimeout(r, 40));
+      winner = await openScopeTx(t.deps, m.pariwarId); // … the winner's transaction starts LATER, takes the lock first, commits
+      const intent = await audit.writeAuditEntry(t.deps.servicePool, {
+        pariwarId: m.pariwarId,
+        actorId: m.memberId,
+        actorRole: null,
+        action: 'member_kyc.document_consent_recorded',
+        resourceLocator: `member:${m.memberId}:identity-document-consent`,
+        requestPayloadHash: 'a'.repeat(64),
+        traceId: null,
+        responseStatus: 200,
+      });
+      await kyc.recordIdentityDocumentStorageConsent(winner.tx, { pariwarId, memberId, locale: 'hi', auditId: intent.auditId });
+      const done = winner;
+      winner = undefined;
+      await closeScopeTx(done, true);
+      expect(await kyc.hasOpenIdentityDocumentStorageConsent(loser.tx, pariwarId, memberId)).toBe(true);
+    } finally {
+      if (winner !== undefined) await closeScopeTx(winner, false); // a write that threw must not leak the winner's client
+      await closeScopeTx(loser, false);
+    }
+  });
+
+  // ⚠ This leg proves the INVARIANT under real concurrency; it does not by itself catch the old `now()` bug (that needs the loser's BEGIN
+  // to land before the winner's — only the deterministic leg above guards R31).
+  it('⭐ R31 / family 2 — two consents at once (two connections): exactly ONE row and ONE line, both answered 200', async () => {
+    const m = await seedMember(t);
+    const [a, b] = await Promise.all([consent(t, m), consent(t, m)]);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    expect(await rows(t, `SELECT 1 FROM consent_records WHERE pariwar_id = $1 AND consent_type = 'identity_document_storage'`, [m.pariwarId])).toHaveLength(1);
+    expect(
+      await rows(t, `SELECT 1 FROM audit_log_entries WHERE pariwar_id = $1 AND action = 'member_kyc.document_consent_recorded'`, [m.pariwarId]),
+    ).toHaveLength(1);
+  });
+
+  it('⭐ AC 6 / R14 — an upload emits ONE `document_uploaded` line naming the id, the kind and the size — ⛔ the key, ⛔ the bytes', async () => {
+    const m = await seedMember(t);
+    await consent(t, m);
+    const r = await upload(t, m, 'pan_card');
+    expect(r.status).toBe(201);
+    const lines = t.auditSink.ofType('member_kyc.document_uploaded').filter((e) => e.actorId === m.memberId);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.context).toMatchObject({ document_id: r.body.document_id, kind: 'pan_card', replaced: 0 });
+    // R34 — `context` is only HASHED into the persisted row: the LOCATOR is what names the document there.
+    expect(lines[0]!.resourceLocator).toBe(`member:${m.memberId}:identity-document:${r.body.document_id}`);
+    // … and through the PRODUCTION mapping (code review round 2, S5): the capturing sink applies no locator-shape guard, production's
+    // does — a locator it rejects silently falls back to `user:<actor>`.
+    expect(authEventToAuditInput(lines[0]!).resourceLocator).toBe(`member:${m.memberId}:identity-document:${r.body.document_id}`);
+    expect(JSON.stringify(lines[0])).not.toContain('identity-documents/');
+  });
+
+  it('⭐ R8 — the member write routes are limited PER MEMBER: the N+1th consent / upload / submit is 429; another member and the status read are untouched', async () => {
+    const limited = await createTestApp({ env: { WRITE_RATE_MAX: '2' } });
+    try {
+      const a = await seedMember(limited);
+      const b = await seedMember(limited);
+      // Each route keeps its OWN count (the limiter is per route): the third request of each is the 429, wherever the first two went.
+      const codes = async (call: () => Promise<{ status: number }>): Promise<number[]> => [(await call()).status, (await call()).status, (await call()).status];
+      expect(await codes(() => consent(limited, a))).toEqual([200, 200, 429]);
+      expect(await codes(() => upload(limited, a, 'pan_card'))).toEqual([201, 201, 429]);
+      expect(await codes(() => submit(limited, a))).toEqual([409, 409, 429]); // an incomplete set is a 409 — it still counts
+      expect(await codes(() => status(limited, a))).toEqual([200, 200, 200]); // the read is not limited
+      expect((await consent(limited, b)).status).toBe(200); // another member's bucket is untouched
+    } finally {
+      await teardown(limited);
+    }
+  });
+
+  it('⭐ I9 / R14 — an UPLOAD that arrives while a submit is in flight WAITS for it: the submit never pairs photos from two attempts (the held copies are unchanged; the late upload is 409 `kyc.not_pending`)', async () => {
+    const m = await seedMember(t);
+    await consent(t, m);
+    for (const kind of ['pan_card', 'aadhaar_masked', 'selfie']) await upload(t, m, kind);
+    const heldBefore = (await docRows(t, m)).map((d) => d.document_id).sort();
+    // The overlap is OBSERVED (R15): the submit, inside its transaction, waits until the upload is either WAITING on this member's
+    // intake advisory lock (the lock held — the expected path) or has reached the writer itself (the lock gone — the mutant).
+    const lockKey = claim.intakeAdvisoryLockKey(m.pariwarId, m.memberId);
+    const lockClass = String(lockKey >> 32n);
+    const lockObj = String(lockKey & 0xffffffffn);
+    const realStore = kyc.storeIdentityDocumentCopy;
+    let uploadReachedWriter = false;
+    const storeSpy = vi.spyOn(kyc, 'storeIdentityDocumentCopy').mockImplementation(async (client, input) => {
+      uploadReachedWriter = true;
+      return realStore(client, input);
+    });
+    const realSubmit = kyc.submitIdentityDocumentSet;
+    let submitInside!: () => void;
+    const submitIsInside = new Promise<void>((resolve) => {
+      submitInside = resolve;
+    });
+    const submitSpy = vi.spyOn(kyc, 'submitIdentityDocumentSet').mockImplementation(async (db, p, mid) => {
+      submitInside();
+      const deadline = Date.now() + 10_000;
+      while (!uploadReachedWriter && Date.now() < deadline) {
+        const waiting = await t.pool.query(
+          `SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND classid = $1::oid AND objid = $2::oid AND objsubid = 1`,
+          [lockClass, lockObj],
+        );
+        if ((waiting.rowCount ?? 0) > 0) break;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      return realSubmit(db, p, mid);
+    });
+    let submitted: Awaited<ReturnType<typeof submit>>;
+    let retake: Awaited<ReturnType<typeof upload>>;
+    try {
+      const inFlight = submit(t, m);
+      await submitIsInside;
+      [submitted, retake] = await Promise.all([inFlight, upload(t, m, 'pan_card')]); // a re-take of the PAN, mid-submit
+    } finally {
+      submitSpy.mockRestore();
+      storeSpy.mockRestore();
+    }
+    expect(submitted.status).toBe(200);
+    expect([retake.status, errCode(retake)]).toEqual([409, 'kyc.not_pending']);
+    const after = await docRows(t, m);
+    expect(after).toHaveLength(3); // no fourth copy
+    expect(after.every((d) => d.destroyed_reason === null)).toBe(true); // the PAN was NOT replaced
+    expect(after.map((d) => d.document_id).sort()).toEqual(heldBefore);
+    expect([...t.identityDocumentStorage.store.keys()].filter((k) => k.includes(m.memberId))).toHaveLength(3); // the late object was cleaned up
+  });
+
+  it('⭐ AC 6 (a) / Trap 19 / R14 — a COMMIT that threw and whose read-back says it did NOT land deletes the new object', async () => {
+    const m = await seedMember(t);
+    await consent(t, m);
+    const realStore = kyc.storeIdentityDocumentCopy;
+    let armed = false;
+    let fired = false;
+    const storeSpy = vi.spyOn(kyc, 'storeIdentityDocumentCopy').mockImplementation(async (client, input) => {
+      const out = await realStore(client, input);
+      armed = true;
+      return out;
+    });
+    const pool = t.deps.pool;
+    const realConnect = pool.connect.bind(pool) as (...a: unknown[]) => Promise<pg.PoolClient> | undefined;
+    const patched = new Set<pg.PoolClient>();
+    const connectSpy = vi.spyOn(pool, 'connect').mockImplementation(((...args: unknown[]) => {
+      if (typeof args[0] === 'function') return realConnect(...args);
+      return (async () => {
+        const client = (await realConnect())!;
+        if (!patched.has(client)) {
+          patched.add(client);
+          const realQuery = client.query.bind(client) as (...a: unknown[]) => Promise<unknown>;
+          (client as { query: unknown }).query = async (...a: unknown[]) => {
+            if (armed && !fired && a[0] === 'COMMIT') {
+              fired = true;
+              await realQuery('ROLLBACK'); // nothing lands …
+              throw new Error('Connection terminated unexpectedly'); // … and the COMMIT reports a failure; the read-back CAN connect
+            }
+            return realQuery(...a);
+          };
+        }
+        return client;
+      })();
+    }) as never);
+    let r: Awaited<ReturnType<typeof upload>>;
+    try {
+      r = await upload(t, m, 'aadhaar_masked');
+    } finally {
+      for (const c of patched) delete (c as { query?: unknown }).query;
+      connectSpy.mockRestore();
+      storeSpy.mockRestore();
+    }
+    expect(fired).toBe(true);
+    expect(r.status).toBe(500);
+    expect(await docRows(t, m)).toEqual([]); // nothing landed
+    expect([...t.identityDocumentStorage.store.keys()].filter((k) => k.includes(m.memberId))).toEqual([]); // and the object is gone
   });
 });

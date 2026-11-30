@@ -278,6 +278,16 @@ describe('Story 3.16 — the capture step (AC 3, AC 4, AC 5)', () => {
     append.mockRestore()
   })
 
+  it('⭐ device pass 2026-11-30 (AC 16) — a refusal is SPOKEN ONCE each time it is set: one announcement, ⛔ a live region on its line (TalkBack read it twice: the announcement, then "… Alert")', async () => {
+    const gate = vi.fn().mockResolvedValue(refused('unreadable'))
+    renderCapture({ gate })
+    const before = mock.announce.mock.calls.filter((c) => c[0] === en['kyc_documents.refused_unreadable']).length
+    fireEvent.click(screen.getByTestId('identity-documents-take'))
+    await settle()
+    expect(mock.announce.mock.calls.filter((c) => c[0] === en['kyc_documents.refused_unreadable']).length - before).toBe(1)
+    expect(screen.getByRole('alert')).not.toHaveAttribute('aria-live')
+  })
+
   it('every refusal reason has its own approved line', async () => {
     for (const [reason, key] of [
       ['unreadable', 'kyc_documents.refused_unreadable'],

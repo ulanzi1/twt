@@ -165,7 +165,9 @@ export function CaptureStep({ kind, guidanceKey, facing, gated, upload, onUpload
 
   const refusalLine =
     refusal !== null ? (
-      <Text key={refusal.n} color={ERROR_COLOR} accessibilityRole="alert" accessibilityLiveRegion="assertive">
+      // ONE speech per refusal (AC 16): the `announce()` above speaks it — ⛔ a live region here as well (on the AVD TalkBack then read
+      // it twice: the announcement, then "… Alert" from the live region; [[project_android_live_region_reread_on_rerender]]).
+      <Text key={refusal.n} color={ERROR_COLOR} accessibilityRole="alert">
         {t(refusal.key)}
       </Text>
     ) : null

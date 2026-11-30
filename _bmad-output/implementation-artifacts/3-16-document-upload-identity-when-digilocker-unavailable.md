@@ -71,7 +71,7 @@ generated or consenting-volunteer faces kept OUTSIDE the repo). A fixture in the
 
 # Story 3.16: Upload a PAN, a Masked Aadhaar and a Selfie When DigiLocker Is Unavailable — and Staff Check Them
 
-Status: in-progress
+Status: review
 
 > ⭐ **The Panel no longer gates the build.** `2026-11-25-502` RULED the route (follow-up Q1 E, with A as the fallback) and the
 > holding (Q4 B). ⚠ Go-live waits on a new roster row (Row 61, Task 0.4): the Panel's answers to PQ1–PQ5, counsel's points (DL13 (b) —
@@ -1159,10 +1159,10 @@ it. It blocks ⛔ build and ⛔ merge.
 
 - [x] **Task 7 — Member notice (DL10)** (AC 12): contract enum, the app's two maps, the two reason keys (en + hi), tests.
 
-- [ ] **Task 8 — Fences, gates and records** (AC 13, 15, 17, 18)
+- [x] **Task 8 — Fences, gates and records** (AC 13, 15, 17, 18)
   - [x] 8.1 The four fences of AC 13 (with their allow-lists exactly as written there), each green at the pin and red on a planted
         violation.
-  - [ ] 8.2 All gates of AC 17 on the story's own container; `ci:local` 41 / 41 ([[project_live_db_test_gotchas]],
+  - [x] 8.2 All gates of AC 17 on the story's own container; `ci:local` 41 / 41 ([[project_live_db_test_gotchas]],
         [[project_known_livedb_test_failures]] — re-run the whole job on any domain red).
   - [x] 8.3 Roster Row 57: dated lines — (a) "E BUILT on the story branch (not landed)", (e) "the strength classified in N1a". No leg
         is marked MET by this story (Row 57's legs are the Panel's / BigDev's).
@@ -1174,7 +1174,7 @@ it. It blocks ⛔ build and ⛔ merge.
         on the capture and preview screens `adb screencap` comes out BLACK under the screenshot block (expected — use `uiautomator
         dump` there); record per screen and state the emulator's limits. The admin browser pass ([[project_admin_browser_pass_launcher]]). Both recorded as
         dated lines on Row 61 (e), (f).
-  - [ ] 8.6 Story status → `review`; sprint-status row + ledger line.
+  - [x] 8.6 Story status → `review`; sprint-status row + ledger line.
 
 ## Dev Notes
 
@@ -1543,6 +1543,9 @@ the follow-up Q1 E / Q4 item, the registration counsel list, `3.13a-G3`, `3.13-R
     alone: mobile 36 / 36, the whole admin suite 2,600 / 2,600; the unit job re-run exactly as `ci:local` runs it
     (`env -u DATABASE_URL pnpm turbo run test --concurrency=4 --force`) — 37 / 37 tasks green (mobile 2,757, admin 2,600, domain 4,388,
     api 1,251, jobs 1,563). Cause: load, by these facts — ⛔ proven. ⇒ 8.2 stays UNTICKED until one full run is 41 / 41.
+  - run 4 (HEAD `6b125d3d` — after the three device / browser-pass fixes; the emulator and Metro closed; a FRESH container, 223
+    migrations, 0 `clause_versions` rows; load ≈ 2.6, memory 54 % free) — **41 / 41 GREEN** ("ci:local PASSED — 41 job(s) green").
+    ⇒ 8.2 ticked on run 4 alone.
 - **2026-11-30 — Task 8.5, first half: the ANDROID DEVICE PASS (BigDev: "do the device pass first") — RUN on the Pixel_9 AVD; two
   defects found and fixed; the gate's PASS path ⛔ reachable on the AVD.** Recorded per screen on roster Row 61 (e) (dated line).
   - Set-up: this story's container (`:5461`) + one SQL-seeded approved T&C; the API from the worktree (`IDENTITY_DOCUMENT_BUCKET`
@@ -1582,8 +1585,159 @@ the follow-up Q1 E / Q4 item, the registration counsel list, `3.13a-G3`, `3.13-R
 - 2026-11-29 — validated (v1.1): three read-only verifiers (server code / governance / mobile, admin and test design) at `65bcded1`,
   every critical finding re-read by hand; all findings applied (BigDev: "all"). Open now: O1–O4, O6–O8 for BigDev; PQ1–PQ5 for the
   Panel; ⛔ code.
+- 2026-11-30 — dev-story COMPLETE (`bmad-dev-story 3.16`): Tasks 0–8 done. Route E built end to end — the app's photos flow with the
+  on-device Aadhaar gate (branch (a), the in-repo ML Kit module), the store and member routes, the staff review and the destroy act,
+  retention and the 15-minute sweep, the export list, the member notice, four fences. `ci:local` 41 / 41 on a fresh container (run 4,
+  `6b125d3d`); runs 1–3 recorded as run. The device pass (Pixel_9 AVD) and the admin real-browser pass RAN and found three defects,
+  each fixed with a red leg first (`17c6be54`, `f38de52f`, `6279a110`). ⚠ The gate's PASS path was ⛔ reachable on the AVD (its
+  cameras return black stills) — it rests on Task 4's run of the 108 stills through the real module. Nothing is in production;
+  go-live is held by roster Row 61 (legs a–i open; (e), (f) have dated lines, ⛔ marked met).
 
 ### File List
+
+The branch against `main` (`git diff --name-status`, at `6b125d3d`; 141 paths):
+
+- modified: `.decision-log.md`
+- modified: `_bmad-output/implementation-artifacts/3-13-trustee-validation-of-manually-entered-identity.md`
+- added: `_bmad-output/implementation-artifacts/3-16-document-upload-identity-when-digilocker-unavailable.md`
+- modified: `_bmad-output/implementation-artifacts/deferred-work.md`
+- modified: `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- modified: `_bmad-output/planning-artifacts/epics.md`
+- modified: `_bmad-output/planning-artifacts/prds/prd-TWT-2026-05-22/prd.md`
+- added: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-11-29-3-16-uploaded-identity-documents.md`
+- modified: `apps/admin/src/api/client.ts`
+- modified: `apps/admin/src/modules/claim-verification/i18n-en.ts`
+- modified: `apps/admin/src/modules/identity-checks/IdentityCheckDetailPage.tsx`
+- modified: `apps/admin/src/modules/identity-checks/IdentityChecksPage.tsx`
+- added: `apps/admin/src/modules/identity-checks/UploadedDocuments.tsx`
+- modified: `apps/admin/src/modules/identity-checks/hooks.ts`
+- modified: `apps/admin/src/modules/identity-checks/i18n-en.ts`
+- modified: `apps/admin/src/modules/member-status/MemberStatusPanel.tsx`
+- modified: `apps/admin/src/modules/member-status/i18n-en.ts`
+- modified: `apps/admin/tests/identity-checks-reason-hint.test.tsx`
+- modified: `apps/admin/tests/identity-checks.test.tsx`
+- added: `apps/admin/tests/identity-documents-review.test.tsx`
+- modified: `apps/api/src/audit/audit-sink.ts`
+- modified: `apps/api/src/context.ts`
+- modified: `apps/api/src/deps.ts`
+- modified: `apps/api/src/modules/identity-checks/handlers.ts`
+- modified: `apps/api/src/modules/identity-checks/routes.ts`
+- added: `apps/api/src/modules/kyc-documents/crypto.ts`
+- added: `apps/api/src/modules/kyc-documents/erasure.ts`
+- added: `apps/api/src/modules/kyc-documents/handlers.ts`
+- added: `apps/api/src/modules/kyc-documents/index.ts`
+- added: `apps/api/src/modules/kyc-documents/routes.ts`
+- modified: `apps/api/src/modules/kyc/index.ts`
+- modified: `apps/api/src/modules/kyc/kyc.handlers.ts`
+- modified: `apps/api/src/modules/member-data-rights/handlers.ts`
+- modified: `apps/api/src/modules/memorial/handlers.ts`
+- renamed: `apps/api/src/modules/memorial/photo-metadata.ts` → `apps/api/src/lib/photo-metadata.ts`
+- modified: `apps/api/src/modules/public-pages/memorial-photo-variant.ts`
+- modified: `apps/api/src/modules/rtbf/handlers.ts`
+- modified: `apps/api/src/modules/withdrawal/handlers.ts`
+- modified: `apps/api/tests/integration/_setup.ts`
+- added: `apps/api/tests/integration/identity-checks/identity-documents-review.spec.ts`
+- added: `apps/api/tests/integration/kyc/kyc-documents.spec.ts`
+- modified: `apps/api/tests/integration/member-data-rights/delivery-and-correction.spec.ts`
+- modified: `apps/api/tests/integration/member-home/identity-check-notice.spec.ts`
+- added: `apps/api/tests/unit/identity-documents-fence.test.ts`
+- renamed: `apps/api/tests/unit/memorial-photo-metadata.test.ts` → `apps/api/tests/unit/photo-metadata.test.ts`
+- modified: `apps/api/tests/unit/memorial-photo-variant.test.ts`
+- modified: `apps/jobs/src/boot.ts`
+- added: `apps/jobs/src/identity-document-sweep.ts`
+- modified: `apps/jobs/tests/data-export.test.ts`
+- added: `apps/jobs/tests/identity-document-sweep-live.test.ts`
+- modified: `apps/mobile/app.config.ts`
+- modified: `apps/mobile/app/(signup)/kyc.tsx`
+- modified: `apps/mobile/app/_layout.tsx`
+- modified: `apps/mobile/components/identity-check/identity-check-notice-keys.ts`
+- added: `apps/mobile/components/identity-documents/CaptureStep.tsx`
+- added: `apps/mobile/components/identity-documents/ConsentStep.tsx`
+- added: `apps/mobile/components/identity-documents/DetailsAndReview.tsx`
+- added: `apps/mobile/components/identity-documents/IdentityDocumentsFlow.tsx`
+- added: `apps/mobile/components/identity-documents/aadhaar-gate-ports.ts`
+- added: `apps/mobile/components/identity-documents/aadhaar-gate.ts`
+- added: `apps/mobile/components/identity-documents/box-mapping.ts`
+- added: `apps/mobile/components/identity-documents/capture-files.ts`
+- added: `apps/mobile/components/identity-documents/colors.ts`
+- added: `apps/mobile/modules/aadhaar-gate/expo-module.config.json`
+- added: `apps/mobile/modules/aadhaar-gate/index.ts`
+- added: `apps/mobile/modules/aadhaar-gate/package.json`
+- added: `apps/mobile/modules/aadhaar-gate/src/AadhaarGateModule.ts`
+- modified: `apps/mobile/package.json`
+- modified: `apps/mobile/tests/fixtures/app-config-prototype.json`
+- modified: `apps/mobile/tests/unit/app-config.test.ts`
+- modified: `apps/mobile/tests/unit/identity-check-notice-card.test.ts`
+- modified: `apps/mobile/tests/unit/identity-check-notice-copy.test.ts`
+- added: `apps/mobile/tests/unit/identity-documents-aadhaar-gate.test.ts`
+- added: `apps/mobile/tests/unit/identity-documents-box-mapping.test.ts`
+- added: `apps/mobile/tests/unit/identity-documents-capture-files.test.ts`
+- added: `apps/mobile/tests/unit/identity-documents-entry-points.test.ts`
+- added: `apps/mobile/tests/unit/identity-documents-flow-render.test.ts`
+- added: `apps/mobile/tests/unit/identity-documents-import-fence.test.ts`
+- modified: `docs/adr/ADR-0034-object-storage-tier-policy.md`
+- modified: `docs/knowledge-transfer/adr-index.md`
+- modified: `docs/launch-gate-inventory/inventory-roster.md`
+- modified: `friction-budget.md`
+- modified: `microcopy.yaml`
+- modified: `openapi/v1.yaml`
+- modified: `packages/api-client/src/index.ts`
+- added: `packages/api-client/tests/kyc-documents-client.test.ts`
+- modified: `packages/contracts/src/claims/membership-check.ts`
+- modified: `packages/contracts/src/consent/consent-record.ts`
+- modified: `packages/contracts/src/data-export/data-export.ts`
+- added: `packages/contracts/src/kyc/identity-document-storage.ts`
+- added: `packages/contracts/src/kyc/identity-documents.ts`
+- modified: `packages/contracts/src/kyc/index.ts`
+- modified: `packages/contracts/src/kyc/profile.ts`
+- modified: `packages/contracts/src/kyc/signup.ts`
+- modified: `packages/contracts/src/members/identity-check.ts`
+- modified: `packages/contracts/src/members/validity.ts`
+- modified: `packages/contracts/src/memorial/photo-storage.ts`
+- modified: `packages/contracts/tests/consent.test.ts`
+- added: `packages/contracts/tests/kyc-identity-documents.test.ts`
+- modified: `packages/contracts/tests/kyc.test.ts`
+- modified: `packages/contracts/tests/members-identity-check-notice.test.ts`
+- modified: `packages/contracts/tests/members-identity-check.test.ts`
+- added: `packages/domain/migrations/0222_identity-documents-enum-values.sql`
+- added: `packages/domain/migrations/0223_member-identity-documents.sql`
+- modified: `packages/domain/migrations/meta/_journal.json`
+- modified: `packages/domain/src/claim/membership-check-approval.ts`
+- modified: `packages/domain/src/data-export/assemble.ts`
+- modified: `packages/domain/src/encryption/field-classes.ts`
+- modified: `packages/domain/src/encryption/index.ts`
+- modified: `packages/domain/src/ids/index.ts`
+- added: `packages/domain/src/kyc/identity-documents.ts`
+- modified: `packages/domain/src/kyc/identity-verified.ts`
+- modified: `packages/domain/src/kyc/index.ts`
+- modified: `packages/domain/src/member/anonymize.ts`
+- modified: `packages/domain/src/member/identity-validation.ts`
+- modified: `packages/domain/src/policies/index.ts`
+- added: `packages/domain/src/policies/member-identity-document-rls.ts`
+- modified: `packages/domain/src/schema/consent_records.ts`
+- modified: `packages/domain/src/schema/index.ts`
+- added: `packages/domain/src/schema/member_identity_documents.ts`
+- modified: `packages/domain/src/schema/member_identity_validations.ts`
+- modified: `packages/domain/src/schema/member_kyc_profiles.ts`
+- modified: `packages/domain/tests/integration/member/identity-check-notice.spec.ts`
+- added: `packages/domain/tests/integration/member/identity-validation-routes.spec.ts`
+- modified: `packages/domain/tests/integration/member/identity-validation-rtbf.spec.ts`
+- modified: `packages/domain/tests/integration/member/identity-validation.spec.ts`
+- modified: `packages/domain/tests/integration/member/workplace.spec.ts`
+- added: `packages/domain/tests/integration/rls/member-identity-documents-policy-regression.spec.ts`
+- modified: `packages/domain/tests/integration/rls/member-identity-validation-policy-regression.spec.ts`
+- added: `packages/domain/tests/kyc/identity-documents-migration-text.test.ts`
+- modified: `packages/domain/tests/kyc/identity-verified.test.ts`
+- modified: `packages/domain/tests/member/rtbf-anonymize.test.ts`
+- modified: `packages/i18n/locales/en/common.json`
+- modified: `packages/i18n/locales/hi/common.json`
+- added: `packages/platform-adapters/src/identity-document-storage/gcs.ts`
+- added: `packages/platform-adapters/src/identity-document-storage/in-memory.ts`
+- added: `packages/platform-adapters/src/identity-document-storage/local-fs.ts`
+- modified: `packages/platform-adapters/src/index.ts`
+- added: `packages/platform-adapters/tests/identity-document-storage/adapters.test.ts`
+- modified: `packages/queue/src/index.ts`
+- modified: `pnpm-lock.yaml`
 
 ## Change Log
 
@@ -1592,3 +1746,4 @@ the follow-up Q1 E / Q4 item, the registration counsel list, `3.13a-G3`, `3.13-R
 | 2026-11-29 | v1.0 | Created (`bmad-create-story 3.16`, own worktree off `f6011d6b`): DL1–DL13 proposed; O1–O7 for BigDev at Task 0.2; PQ1–PQ4 for ONE Panel note at Task 0.5; the masking spike first (Task 1); go-live Row 61. ⛔ code. |
 | 2026-11-29 | v1.1 | Validated (`bmad-create-story validate 3.16`; three read-only verifiers + hand re-reads; BigDev: "all"). Critical: the destroy act and the image read get their own reach rule DL8a (O8 — 3.13's "awaiting a check" refused `pending-fee`, confirmed and terminated members); Trap 2 rewritten (drizzle runs every pending file in ONE transaction — ⛔ literal of a new pgEnum value anywhere in the run); abandoned drafts swept in any state (`draft_abandoned`, DL7 (a2)); the A route refuses E's values (DL2 (h)) and the E form gets its own route; member words no longer promise a deletion no route reaches (withdrawal / erasure unreachable until `3-14`); the typed-in button, words and test kept, a NEW documents button (O1 reworded, open to everyone); O5 → PQ5 (the Panel's). Also: `-210` cl.2 grounds none of the values (each reaches a member), each value's authority named; PQ1 re-based on `-508` (+ PQ1 (b) the unreadable-photo recourse); PQ4 quotes the note as put + counsel; DL11 (c) quoted whole; Row 61 (b) widened, (h) added; the coherence CHECK's arms written out; lockstep mirrors added (F4, F8, F21); one intake lock first (I9); binary envelope framing; consent version constant; export `identityDocuments` top-level; upload compensation guard; Trap 4 un-inverted; the image GET reads the death report without the lock (generic 409); `kind` in the query; friction-budget row; `expo-camera` config and cache folders; AC 13 fences re-keyed; AC 4's gate injected and fail-closed on QR; history and console label maps (AC 18); jsdom blob stubs; a11y mock; spike library facts (F32, F34–F37); entry points (AC 19). Then a fresh review of the PATCH diff: 2 HIGH / 7 MEDIUM / 7 LOW, all the pass's own, all applied — the destroy act's record was unwritable (DL2 (h)'s `'destroy'` rule), a person whose photo is destroyed outside a check is told nothing (now PQ1 (c)), `-504` item 1 amended by name for the copies, `documents_reviewable` narrowed, `-210` grounds none of the values, the withdrawal leaves object deletion to the sweep, sweep marks re-read under the lock, the object-deleted recorder fenced, the E route's audit, out-of-scope is a 403, the `-502` item 2 quote verbatim. ⛔ code. |
 | 2026-11-29 | v1.2 | Task 0.2 complete (O1–O8 answered; O2 "Plain bytes + signed URLs"); the Panel note written, sent and RULED (`-531`: Q1 (a) approved, Q1 (b) B → row `3-16a`, Q1 (c) A, Q2–Q5 A; Q4's "open" = the Aadhaar photo only); the author-commit renumbered `-532`; the words approved (DL12a). ⛔ code. |
+| 2026-11-30 | v1.3 | Dev-story COMPLETE (`bmad-dev-story 3.16`): Tasks 1–8 built and recorded — the gate spike and branch (a); schema `0222` / `0223`; the store, member routes, staff review, destroy act, retention, sweep, export, notice, fences. `ci:local` 41 / 41 (run 4, `6b125d3d`). Device pass (Pixel_9 AVD) and admin browser pass RUN — three defects fixed (camera asked twice, a refusal spoken twice, the selfie caption); the gate's pass path ⛔ reachable on the AVD. Status in-progress → review. |

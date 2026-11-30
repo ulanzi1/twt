@@ -1670,3 +1670,41 @@ observes these.
     and retries the same details (C1), bounds the upload the same way and keeps its Retake disabled until an answer (C4), and
     hides the typed-in link under a Submit that is out (C2). Those, and the admin destroy outcomes' move onto the hook (C5), are
     legs only — not re-run on a device or in a browser. (e) is ⛔ marked MET.
+  - **2026-11-30 — leg (f): the ADMIN BROWSER RE-RUN on the screens code review rounds 1 and 2 changed — RUN, in the Mac's Chrome,
+    on the COMMITTED tree (`0856f6e6`, clean).** The browser was already connected (macOS, `isLocal`; a probe page loaded first);
+    the admin's Vite dev server `localhost:3001` → a throwaway API launcher on `:3000` over a fresh container (Postgres 16.16, 223
+    migrations); a Pariwar Admin and a District Admin account with NO display name, signed in through the real passkey routes
+    (the fake WebAuthn provider); a stand-in for GCS signed links on `:5199`; fresh seeded members per leg. **Faults were injected,
+    and are said so:** a rejecting pool swapped in for the API's service pool (audit reads AND writes fail), the stand-in
+    answering 403 or refusing a delete, a session row deleted, the admin server stopped. **Seen:** the detail's three photos with
+    `referrerpolicy="no-referrer"` and ⛔ Referer at storage, the selfie "Photo of the member"; storage refusing every link
+    (R16) — each tile its own error line and "Show again"; a DOUBLE-click on one "Show again" = exactly ONE new
+    `identity_document_viewed` line (12 → 13) and one storage request, focus on the photo, the other tiles untouched (R41); the
+    300 s expiry measured in a tab left open — all three photos replaced by "Show again" 298.2 s after the observer was armed
+    (the links had arrived a few seconds before), ⛔ error line, ⛔ audit line written after it, and one press on the PAN tile =
+    one line (32 → 33), the photo back, focus on it; the destroy form (R21) — focus on the note on opening, an empty submit
+    "Write a note saying what happened." with `aria-invalid` and focus on the note, Escape closing it with focus back on the
+    button, a re-opened form empty with no stale alert. **The destroy's outcomes (R28, C5):** no display name → the approved line,
+    the form open with its note, nothing destroyed (database); the E form's Confirm the same line; the AUDIT STORE failing → the
+    page-held line "The photo was deleted, but the record of it could not be written. Reload the page to see where it stands."
+    (database: the Aadhaar row destroyed, the object gone, ⛔ audit line, count unchanged) — in that run the forced re-read failed
+    too (the same outage), so the page showed its load error and "Try again" over the stale detail with the deleted photo's tile
+    still on screen; with the store back, "Try again" dropped the tile and the destroy control and showed "Some of the uploaded
+    photos were deleted. Only the photos shown here are still held. Use the form below." (`photosPartlyGone`; the E form gone), and
+    the record-not-written line STAYED; a refused storage delete → "Deleted. The stored copy will be removed within a few
+    minutes." beside the history "Not confirmed by … The Aadhaar photo showed the whole number."; a confirmed member → the shorter
+    confirm line, the tile dropped, ⛔ record, ⛔ pending line, exactly one re-read (`identity_check_read` 10 → 11); a 401 on the
+    destroy and on the E form's Confirm → the sign-in page with `next` back to the member, nothing destroyed; a network failure
+    (admin server stopped) → "The check could not be saved. Try again.", the form open, the note kept, the request never reached
+    the API; the death-report member → the banner, ONLY the Aadhaar tile, the destroy act, and after it no tiles and no destroy
+    section, focus on the standing notice. **The E form:** exactly three reasons, the note's warning lead word for word, an empty
+    note → the alert and focus, a saved "could not confirm" → "Saved." with focus on the saved region and the history line exact.
+    **Not shown:** the link endpoint's own refusals (401 / 403 / 404 / 409 → one re-read; only a storage-side failure and expiry
+    were); a destroy answered 409 (a concurrent change), 403 or 404; the E form's 400 / 409 re-read; the member-status KYC-strength
+    label (jsdom); the browser CONSOLE (its tracking began mid-pass — not captured, ⛔ claimed clean); a production build (this was
+    the dev server); a real GCS link; a hidden tab; a screen reader; more than one browser and viewport (1470 × 690). **Observed,
+    ⛔ changed (BigDev's words):** a photo that fails is told "The identity check could not be loaded. Try again." (the page's
+    own load line, for one photo); a failed destroy says "The check could not be saved." (the check's words for a deletion); the
+    "Reload the page" line stays after the page has already converged; during an audit outage a destroyed photo's tile and its
+    destroy control stay until a re-read succeeds (a second destroy there was not tried). All servers, the container and the
+    launcher spec removed; the tree clean. (f) is ⛔ marked MET.

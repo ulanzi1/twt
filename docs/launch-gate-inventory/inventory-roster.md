@@ -1802,3 +1802,11 @@ observes these.
     **Observed, ⛔ changed (BigDev's call):** an upload that is out is SILENT to TalkBack — only its failure after the bound is spoken —
     while a Submit says "sending…". All servers, the emulator, the container and the harness removed (layout and `.env`
     byte-identical to their backups); the tree clean. (e) is ⛔ marked MET.
+  - **2026-11-30 — Story 3.16: the BUILD of Decision `2026-11-30-534` (items 1–3) — DONE, and what it does to (e) and (f).** The four approved staff
+    lines, the stale-tile and stale-line fixes (`07744291`), the mobile upload announcement (`f39e17ba`) and the API build's heap (`1aa97aa8`)
+    are on the branch; legs and mutants (12 red), `ci:local` with `NODE_OPTIONS` UNSET 41 / 41 (run 10). **⚠ Leg (f)** is marked MET by
+    `-534` item 4 on passes that PRE-DATE the admin change: the console now says a destroy's "already deleted", a changed held set, a photo
+    that cannot be opened and a destroy that failed in new words, and drops the Aadhaar tile at once — legs only, ⛔ a browser re-run;
+    the dated lines above stay true of the tree they ran on. **⚠ Leg (e)** (open) is unchanged but for one thing: an upload that is out is
+    now SPOKEN, which the device re-run observed as silent — legs only, ⛔ a device re-run. Neither re-run is owed by `-534`; both are
+    BigDev's to ask for. (e) is ⛔ marked MET.

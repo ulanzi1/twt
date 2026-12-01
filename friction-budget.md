@@ -70,6 +70,9 @@ deliberately accepted.
 | whoever holds the account of a member whose death has been reported (the membership can ⛔ be withdrawn — the app shows a calm *"A claim has been filed for this member's death, so the membership cannot be withdrawn"* line and points to the helpline) — Story 6.38 | the member's own agreement, given while alive — ⛔ one withdraws it on their behalf (`2026-10-31-424` Q2 (a) A; `-423` Q1 (a)'s reason). ⭐ The accepted cost, verbatim: *"A living member wrongly reported dead cannot withdraw until the report is cleared — and the "cleared" process is not built yet"* | forced |
 | whoever holds the account of a member whose death has been reported (the address, the workplace, the answer to a suggested workplace and the medical declaration can ⛔ be changed from the account — a calm line says so and asks the family to call the helpline for a correction) — Story 6.38 | the record stays as the member left it, open to see and to ask, ⛔ to change directly (`2026-10-31-424` Q2 (b) A, + the Panel's addition: a staff change never removes the old entry). ⭐ The accepted cost, verbatim: *"More work for staff and a slower fix for the family"* | forced |
 | member whose typed-in identity the Trust's staff could ⛔ confirm (reading ONE card on the home — *"We could not confirm your identity yet"*, the reason staff picked from the list, how to arrange the check, and *"Ask for help"*, which opens the help form with "KYC or verification help" chosen; shown only while they still await a check, gone once staff confirm them; ⛔ a step it gates) — Story 3.13a | a member learning their identity is unconfirmed — and why — before it costs them, instead of when their lock-in ends or their family files a claim (`2026-11-25-502` item 4, Q2 C; the words `2026-11-26-508`). ⭐ ⛔ blocks any step; ⛔ dismissible, because it goes away by itself once the check is done; in the app only | optional |
+| member who opens an offer that uses the partner's OWN page (one step before the phone's browser opens: ONLY the Panel's sentence, *"You are being directed to {partner}'s page, where {partner} may ask for your contact information."*, with *Continue* / *Go back*) — Story 12.3 | the member knowing, before leaving the Trust's app, that the partner — ⛔ the Trust — may ask for their contact details there (`-486` R5; `-484` Q1 C: *"the member sees which before going on"*) | forced |
+| member showing interest in an offer where the Trust SENDS their details (one form: the four details shown read-only — name, mobile, district, language — the line that the partner handles them under its own terms, the consent sentence and ONE *"Agree and send"*; a हिन्दी / English choice first when no language is recorded) — Story 12.3 | the member's informed agreement before their details leave the Trust, and exactly what was shown being what is sent (`-484` Q3 A; the words approved by `-537` Q3 A) | forced |
+| member withdrawing an interest (*"Withdraw my interest"*, then ONE confirmation — *Withdraw* / *Keep it*) — Story 12.3 | a withdrawal being the member's deliberate act (it cannot be undone and the place is not given back — told, `-427` QE8 / `-538`) | forced |
 
 
 **Story 11b.3b disposition (SECOND review — declaration affirmed, ⛔ no new row):** the Sahyog Vivran
@@ -3288,3 +3291,18 @@ surface the family already reads, and ⛔ anything is asked of them.
    ⭐ 2026-12-01 (later) — [`2026-12-01-536`](.decision-log.md#decision-2026-12-01-536) Q1 B: the line the card shows is now *"This claim was not approved: the
    person had not yet completed the waiting period after joining when they died. …"* — ⛔ a number; still ONE line replaced, ⛔
    added; the disposition above is otherwise unchanged.
+
+**Story 12.3 disposition (THREE new rows — the partner's-page step, the interest form, the withdraw confirmation; ⛔ row retired or
+amended; `2026-12-01-538` QE14, `2026-12-01-537` Q3 A; 2026-12-01, branch `story/12-3-member-module-shelf-eligibility-filter-scope-filter`):**
+this answers the 12.5b disposition's item 3 (*"a new or amended row if it is a forced or optional step"*).
+1. **The partner's-page step** (`apps/mobile/app/(offers)/offer/[moduleId]/partner-page.tsx`): the notice is a STEP, ⛔ a line on the
+   card — the member taps *Continue* before the browser opens (QE14). Row 1 above.
+2. **The interest form** (`apps/mobile/app/(offers)/offer/[moduleId]/interest.tsx`): one screen, one button; ⛔ "once per offer" line
+   (`-537` Q2 A). A member with no recorded language makes one extra tap (QE9 — the member chooses; ⛔ a default the Trust picks).
+   Row 2 above.
+3. **The withdraw confirmation** (`apps/mobile/components/offer-shelf/WithdrawInterest.tsx`): one button + one confirmation — *"as
+   easy as agreeing"* (counsel's Q6). Row 3 above.
+4. The shelf itself (`components/offer-shelf/OfferShelf.tsx`, mounted on the home below the Trust's own cards) is read-only: ⛔ a form,
+   ⛔ a wait; it renders nothing with no offer. The card counts are fire-and-forget (⛔ a wait). The member-app bundle facet is still a
+   no-op; `apps/public` is ⛔ touched, so the page-weight baseline is unchanged. ⛔ Live: go-live is gated on roster Row 62
+   `module-shelf-live` (and Row 54 / Row 55 by route).

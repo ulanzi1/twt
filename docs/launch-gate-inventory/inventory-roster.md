@@ -1492,6 +1492,15 @@ observes these.
     it adds no rule and moves no leg. What it does NOT settle, because neither `-527` nor this row says: whether that length is the
     clause as it stood at the member's joining (the `lock_in_days_at_join` snapshot on the joining's `member.lock_in_entered` event) or
     as it stands at the claim. That is left for row `6-39b`'s create-story, and for BigDev to confirm.
+  - **2026-12-01 — in build; the length settled by BigDev** ([Decision 2026-12-01-535](../../.decision-log.md#decision-2026-12-01-535),
+    author-commit; Story 6.39b Task 0.6): row `6-39b` is `in-progress`. The length is the member's own, fixed when they joined (the
+    `lock_in_days_at_join` snapshot) — `-535` item 5, asked to the Panel as Q3; the wait starts on the day the fee half already judges —
+    item 4, asked as Q2. (a) will be built on the branch and is MET only once the row is on `main` (a dated line with the landed SHA); it
+    is built on Q2 A / Q3 A and the draft W1-A — a Panel answer of B on any of them RE-OPENS (a). (b) OPEN — the draft words are written
+    and the Hindi is read by BigDev (2026-12-01); the Panel's approval is owed (`trustee-panel-routing-note-2026-12-01-joining-wait-family-words.md`,
+    WRITTEN, ⛔ sent). (c) OPEN — the staff half by this row's browser pass; the MEMBER half waits on row
+    `6-40-family-appeal-card-and-claimant-identity` (`backlog`, `-535` item 10). Also owed BEFORE GO-LIVE, outside (a)–(c): the
+    helpline's words before a family files (`-535` item 9). ⛔ Leg moves.
 
 
 ## Row 61 — Story 3.16: photos of ID documents when DigiLocker does not work (decision-authored, `-531` / `-532`)

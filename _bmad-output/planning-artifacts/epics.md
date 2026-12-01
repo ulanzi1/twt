@@ -4517,6 +4517,27 @@ open), or the fee half.
 > or after joining day + length (`-527` Q2 A's example the first test); new wait reasons `within_joining_wait` and `wait_not_checked`, the fee
 > half answering first; a deny code `died_within_joining_wait` in both vocabularies; the family's appeal line built on DRAFT words that
 > block go-live (Row 60 (b)), ⛔ the build. W1 (the words), PQ1 (a payer's start day) and PQ2 (which length) go in ONE note.
+>
+> ⭐ **2026-12-01 — in development** (`bmad-dev-story`; author-commit [`-535`](../../.decision-log.md#decision-2026-12-01-535)): BigDev
+> approved DL1–DL15 as proposed, the seven staff lines verbatim, and the family's draft W1-A with Hindi (ii); the Panel note
+> `trustee-panel-routing-note-2026-12-01-joining-wait-family-words.md` is written (⛔ sent).
+
+---
+
+### Story 6.40: A Family Can Open Their Own Claim's Status and the Reason It Was Refused `[SURFACE]`
+
+> ⚠ **Added 2026-12-01** — row `6-40-family-appeal-card-and-claimant-identity` (`backlog`) minted by author-commit
+> [`-535`](../../.decision-log.md#decision-2026-12-01-535) item 10 (BigDev: *"Yes — add a backlog row (Recommended)"*), from
+> `deferred-work.md`'s 6.19c item (*"The member appeal routes 404 for every production claim, and `AppealStatusCard` is mounted on ⛔ no
+> screen"*). A stub — `bmad-create-story` writes it. Before go-live: roster Row 60 (c)'s member half waits on it.
+
+As a family whose claim was decided, I want to open my claim's status in the app, so that I can read why it was refused and ask for a
+review.
+
+**Acceptance Criteria (in brief — the full set is written at create-story):** the member appeal routes answer a production claim
+(today every claim is filed with `claimant_actor_id = null`, so they answer 404 — the claimant identity is settled first, its basis the
+author's or the Panel's as the create-story finds); `AppealStatusCard` is mounted on a screen a family reaches; the refusal lines already
+built (6.39's `appeal.refused_not_member`, 6.39b's `appeal.refused_within_wait`) show through the real card; seen on a real device.
 
 ---
 

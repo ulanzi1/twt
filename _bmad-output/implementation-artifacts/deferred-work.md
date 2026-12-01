@@ -4,6 +4,26 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: Story 6.39b Task 0.6 — the joining wait at claim time (`6-39b-joining-wait-at-claim-time.md`, 2026-12-01)
+
+Recorded under [`2026-12-01-535`](../../.decision-log.md#decision-2026-12-01-535) (author-commit, BigDev) before any code. Each item has a trigger; ⛔ one blocks the merge.
+
+- **6.39b-DL13a — The helpline's words before a family files** [`-527` "does NOT cover": *"ours to draft … once Q3 is answered"* — that
+  trigger FIRED on 2026-11-28] — nothing warns a family, before they file, that a death within the joining wait will be refused; the claim
+  door stays open during the wait (6.39b N6). Owed BEFORE GO-LIVE (`-535` item 9; roster Row 60 dated line; told to the Panel as TL3).
+  Owner BigDev. **Trigger:** before go-live — a row BigDev places for the helpline's claim words.
+- **6.39b-DL13b — The appeal card is mounted on ⛔ screen and the member appeal routes 404** [the 6.19c item; 6.39b G13] — the family's
+  new line can be seen by ⛔ family. HOMED in row `6-40-family-appeal-card-and-claimant-identity` (`backlog`, `-535` item 10). Owner
+  BigDev. **Trigger:** row `6-40`.
+- **6.39b-DL13c — The member-home widget's cover date** [6.39b G17] — the same as, or later than, the claim check's first covered day;
+  ⛔ changed (N6); a dated line on 3.17 W8. Owner BigDev. **Trigger:** the next change to the lock-in widget.
+- **6.39b-DL13d — Q2's B: a bank date for a payer never held on the fee** [6.39b DL2] — a payment recorded late but BEFORE the death
+  cannot use the earlier bank day to shorten the wait (6.39a's finance-officer page lists only fee-held claims). Asked as the Panel note's
+  Q2. Owner BigDev. **Trigger:** the Panel's answer — B ⇒ a new row and roster Row 60 (a) re-opened.
+- **6.39b-Q1–Q3 — the Panel note `trustee-panel-routing-note-2026-12-01-joining-wait-family-words.md`** (WRITTEN, ⛔ sent) — Q1 the
+  family's words (blocks GO-LIVE, roster Row 60 (b)); Q2 the payer's start day, Q3 which length (built A, non-blocking). Owner BigDev
+  (sends). **Trigger:** the ruling — transcribe it; a B on any re-opens Row 60 (a).
+
 ## Deferred from: code review of 6-27f-ground-inspection-url-claim-binding-and-uuid-case.md (2026-11-30, HEAD 18e01f43, rebased onto f3a5cf3e)
 
 - **6.27f-D1 — No leg pins the id written to a LOG line or an error-constructor argument. LOW, test gap in 6.27f's own coverage (not
@@ -4267,6 +4287,9 @@ Recorded under `2026-10-03-276` (CR1–CR15). ⛔ Q1–Q4 are ⛔ not here — `
 ## Deferred from: Story 6.19c dev — the correction closure, the Super Admin's review, the re-file (2026-10-01)
 
 - **The member appeal routes 404 for every production claim, and `AppealStatusCard` is mounted on ⛔ no screen (AC7, `-273` §9) — RECORDED, ⛔ not fixed.** `getMemberStatus` (and the member initiate) match the claim's `claimantActorId` against the member session; every production claim is filed with `claimant_actor_id = null` (the v1 null-claimant policy), so the member route answers 404 for all of them. The card's `closed_no_response` leg (`deriveAppealView` — ⛔ no affordance, ⛔ no external-remedy disclosure) is correct but unreachable; what a family actually sees for a closed claim is the claim-entry gate's re-file state (`apps/mobile/app/(claim)/refile-helpline.tsx`). ⭐ Trigger: the story that mounts the appeal card or settles the claimant identity.
+  - 2026-12-01 — a SECOND set of family words now waits on this: row `6-39b`'s draft `appeal.refused_within_wait` (`-535` item 3), beside
+    6.39's `appeal.refused_not_member`. ⭐ HOMED in a new row `6-40-family-appeal-card-and-claimant-identity` (`backlog`, [`2026-12-01-535`](../../.decision-log.md#decision-2026-12-01-535)
+    item 10 — BigDev: *"Yes — add a backlog row (Recommended)"*). Roster Row 60 (c)'s member half waits on it. Still OPEN.
 - **⛔ No RTBF path reaches the 6.19c tables' Tier-1 columns (AC9c, invariant 9).** `claim_correction_closures` (four note columns), `claim_correction_directions` (text, response), `claim_refile_confirmations` (note), `claim_closure_letters` (tracking number) and `claim_correction_no_correction_records` (note) are swept by ⛔ no erasure path — the 6.19b chase tables' gap, widened. ⭐ Trigger: the RTBF story that covers the claim-correction tables.
 - **⛔ No virus scan on the closure letter's delivery screenshot (D6).** The same gap as 6.19b's correction-letter screenshot: MIME + size are checked before the port's `put`, nothing scans the bytes. And the same failed-COMMIT orphan caveat (`closeScopeTx` swallows a COMMIT failure). ⭐ Trigger: the document-scanning story.
 - **The Super Admin's direction form takes the directee's USER ID.** The API verifies the id holds the named role in this Pariwar (`direction.directee_role_invalid` otherwise), but there is ⛔ no admin-directory READ route for the form to pick from (`listAdminsByRole` is a domain reader the jobs use). Usable, not friendly. ⭐ Trigger: an admin-directory read for staff pickers.
@@ -7880,6 +7903,9 @@ on the discharge. **Owner: Story 2.2 tone sign-off. Status: OPEN.**
   - 2026-11-28 — the JOINING half RULED for CLAIMS by [`2026-11-28-527`](../../.decision-log.md#decision-2026-11-28-527) Q1 A (Trustee-ratified, DR + KB):
     a death within the joining wait is ⛔ helped — the wait applies to claims. ⚠ ⛔ ruled: whether the validity payload's `is_valid`
     should then be `false` in the joining `lock-in` (`VALID_STATES` ⛔ changed). Still OPEN for the validity read.
+  - 2026-12-01 — the CLAIM half is IN BUILD by row `6-39b-joining-wait-at-claim-time` ([`2026-12-01-535`](../../.decision-log.md#decision-2026-12-01-535); Story 6.39b Task 0.6): the
+    membership check gains a joining-wait half that holds the drive. The validity half is untouched (`VALID_STATES` ⛔ changed — 6.39b N6).
+    Still OPEN for the validity read.
 
 - **⚠ Escalation 7 — the ladder asymmetry becomes operative.** §3.1 gives R7(C) (gap **≥ 12 months**)
   a **3-month** lock-in and R7(F) (gap **6–11 months**) a **5-month** one — the longer absence draws
@@ -10253,6 +10279,9 @@ These are RUNBOOK / PROCESS obligations, NOT code. Story 3.3b shipped the code l
 - **CR-4.6-D6 — lapse-netting for `valid_membership_years` is still `gross` (carries [[CR-4.5-D2]]).** The producer derives calendar-correct GROSS tenure (join→retirement-or-eval, no lapse-netting) as a DOCUMENTED, swappable policy (`LapseNettingPolicy = 'gross'` in `producer.ts`), because the Trustee Panel has NOT resolved whether lapsed/withdrawn periods subtract (D4 `policy_review_required` on `niy.retirement-coverage.r12`). This is a genuine derivation under an explicit stated policy, NOT a placeholder. **Re-trigger:** Trustee Panel resolution of FR-12 "valid membership" lapse semantics — pin the policy by swapping the `LapseNettingPolicy` enum (a one-line producer change, ZERO engine change).
 
 - **CR-4.6-D7 — `is_valid` / `is_active` are a DOCUMENTED state-composition, not an enumerated AC.** PRD FR-12A names top-level `is_valid` ("covered for support if death today") + `is_active`, but neither the epic AC nor the PRD enumerates the exact member-state set. The service commits `VALID_STATES = [lock-in, active, active-in-grace]` + `ACTIVE_STATES = [active]` as the single mapping source (`payload.ts`), refineable in one edit with ZERO rule change. **Re-trigger:** Trustee/PRD confirmation of the precise "valid for death-benefit" state set (e.g. whether `active-in-grace` or `lapsed-unpaid` count).
+  - 2026-12-01 — the joining `lock-in`'s CLAIM half is IN BUILD by row `6-39b-joining-wait-at-claim-time` ([`2026-12-01-535`](../../.decision-log.md#decision-2026-12-01-535); `-527` Q1 A):
+    a death within the joining wait holds the claim at the membership check. `is_valid` / `VALID_STATES` ⛔ changed — still OPEN for the
+    validity read.
 
 - **[[CR-4.5-D1]] / [[CR-4.5-D3]] / [[CR-4.4-D3]] — ADDRESSED-or-CARRIED by this story's producer.** CR-4.5-D1 (never a placeholder `member.*` fact): the producer returns `null` (injects nothing → engine `rule.inputs_unavailable`) when the tenure anchor is absent — `deriveRetirementFacts` unit test + the integration spec. CR-4.5-D3 (non-retiree earns nonzero `granted_years`): the service reads `yearsOfCoverageEarned` = tenure-derived `granted_years` and projects `coverage_through` only once retired — `projectRetirementCoverage` tests. CR-4.4-D3 (concealment only once assessment complete): carried via the gated `concealmentAssessment` seam (CR-4.6-D4).
 
@@ -15493,6 +15522,9 @@ homed; owner BigDev. The story's `### Review Findings` block carries them as 3.1
 - **The dev seed's lock-in is 30 days; the Panel ruled 15** [`packages/domain/seed/niyamavali-v1-clauses.sql`, the Story 3.6b block:
   `"lock_in_days":30,"provisional":true`; `2026-11-28-525` P5 A] — left at 30 by BigDev (`-526` item 3: seven test files assume 30). Every
   REAL Pariwar's clause is provisioned at 15 days (roster Row 59 (d)). Owner BigDev. **Trigger:** the next change to the lock-in seed.
+  - 2026-12-01 — row `6-39b` reads each member's OWN length from their `member.lock_in_entered` (`-535` item 5) and its tests seed
+    the length they assert, so the seed's 30 days stays ⛔ changed (6.39b DL13 (e), TR4). The claim check will show a 30-day wait on a dev
+    seed. Still OPEN on its trigger.
 - **P4's readings R1–R3 are BUILT but ⛔ ratified** [`2026-11-28-525` "What it does NOT cover"; built per `-526` item 4] — R1 both
   directions, R2 one Pariwar at a time, R3 the audited flip is the record. Owner BigDev. **Trigger:** the Panel's next note — tell them.
   - 2026-11-28 — **Closed by** [`2026-11-28-527`](../../.decision-log.md#decision-2026-11-28-527) item 4 (Trustee-ratified): told in the
@@ -15516,6 +15548,8 @@ homed; owner BigDev. The story's `### Review Findings` block carries them as 3.1
     applies to claims (⛔ accident exception); Q2 A — covered from the 16th day (15 full days after the day of joining); Q3 A — new
     family words naming the reason, EN + HI, to the Panel before use. ⭐ The BUILD is now OWED before go-live (roster Row 60); its row
     and placement are BigDev's. Still OPEN — as a build.
+  - 2026-12-01 — IN BUILD: row `6-39b-joining-wait-at-claim-time` (`ready-for-dev → in-progress`, [`2026-12-01-535`](../../.decision-log.md#decision-2026-12-01-535)). It is
+    *"Closed by"* row `6-39b` (the claim half) only at landing; the validity half stays CR-4.6-D7.
 - **The guard's drop-one-line mutation was ⛔ run against a live database** [Story 3.17 Task 4] — the catalog pin reads the live
   function and names every column (green); the RED run of a mutant guard was refused by the session's permission classifier (DDL on the
   test container). Owner BigDev. **Trigger:** a session with the DDL permitted on a throwaway container.
@@ -15559,6 +15593,9 @@ Full-branch review, five chunks × three layers in parallel — 2 decision-neede
 - **The lock-in widget shows the payer's line to an unpaid member while the status read is loading, failed or offline** [Story 3.17 review W8] —
   "Your one-time membership fee is held … eligible for claim cover once the lock-in ends"; the I1 trade-off. The words are revisited anyway
   when `-527`'s joining wait is built (row `6-39b`). Owner BigDev. **Trigger:** row `6-39b`.
+  - 2026-12-01 — row `6-39b` is in build and does ⛔ change the widget (6.39b N6, DL13 (c)): its cover date is the same as, or LATER
+    than, the claim check's first covered day — never earlier (6.39b G17), so it is conservative and ⛔ a go-live leg. The W8 words (the
+    payer's line to an unpaid member while loading) are ⛔ addressed by 6.39b. **Trigger (re-set):** the next change to the lock-in widget.
 - **Exact-day renewal reminders are never retried after a missed or failed tick** [Story 3.17 review W9] — offsets +30 / +60 / +75 / +89 fire
   only when `floor(daysSince) === offset`; inherent to the cadence. Review item R18 rewords the alarm that says "this tick". Owner BigDev.
   **Trigger:** row `3-14` (renewal becomes real).

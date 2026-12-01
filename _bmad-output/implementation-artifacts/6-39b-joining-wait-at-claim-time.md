@@ -43,7 +43,7 @@ Panel (TL1–TL5); **TR** = traps (TR1–TR18); **AC1–AC14**. **V-** = the v1.
 
 # Story 6.39b: Before Any Drive Opens, Staff Check That the Member Had Completed the Joining Wait Before the Death
 
-Status: ready-for-dev
+Status: in-progress
 
 > **WHAT THIS STORY IS, IN ONE PARAGRAPH.** Story 6.39's membership check compares the date of death on the accepted certificate with the
 > day the member JOINED (the day the joining fee was paid — the bank's date where the finance officer recorded an earlier one, 6.39a — or,
@@ -599,20 +599,20 @@ shape — G15).
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — Governance FIRST, ⛔ code** ([[feedback_governance_commits_precede_implementation]])
-  - [ ] 0.1 `git fetch origin`; confirm `49c79179` is an ancestor of HEAD — if `origin/main` moved, REBASE (backup branch; a ledger
+- [x] **Task 0 — Governance FIRST, ⛔ code** ([[feedback_governance_commits_precede_implementation]])
+  - [x] 0.1 `git fetch origin`; confirm `49c79179` is an ancestor of HEAD — if `origin/main` moved, REBASE (backup branch; a ledger
         conflict at most — branch lines on top); `git diff --name-only 49c79179 origin/main -- apps packages scripts` — re-derive G1–G17 if
         any path this story names moved; `git log 49c79179..origin/main -- .decision-log.md _bmad-output docs/launch-gate-inventory` — read
         any new entry; re-read the NUMBERS block across EVERY branch and worktree; re-grep every name in TR13 (EMPTY). `ListAgents` + the
         branch before every commit ([[feedback_concurrent_review_agents_mutate_tree]]).
-  - [ ] 0.2 Put DL1–DL15 to BigDev — DL10's lines VERBATIM (each approvable alone, 1a–1c separately), DL2 and its cost (Q2), DL4 (Q3), DL6's
+  - [x] 0.2 Put DL1–DL15 to BigDev — DL10's lines VERBATIM (each approvable alone, 1a–1c separately), DL2 and its cost (Q2), DL4 (Q3), DL6's
         two reasons, their order and TL5's consequence, DL8's code and its closure exclusion, DL9's member value and new field, DL11's W1-A
         vs W1-B, DL13 (b) — **whether to place a row for mounting the appeal card / the claimant identity** (Row 60 (c)'s member half has
         ⛔ discharge path without one). Record the answers in the Debug Log, then AMEND N1–N9, the ACs and these Tasks to the answers as given
         — a PROPOSED default left standing in an AC gets built ([[feedback_spec_edits_must_propagate_to_tasks]]).
-  - [ ] 0.3 BigDev reads DL11's Hindi (both candidates) in session, English beside it ([[user_bigdev_reads_hindi_member_copy]]); record the
+  - [x] 0.3 BigDev reads DL11's Hindi (both candidates) in session, English beside it ([[user_bigdev_reads_hindi_member_copy]]); record the
         read (or edits) verbatim; the `$comment` says "Hindi: read by BigDev <date>" only AFTER that — ⛔ "Panel-approved".
-  - [ ] 0.4 Decision entry (AUTHOR-COMMIT, the next free number across branches — `-535` at authoring; READ LIVE): DL1–DL15 as answered;
+  - [x] 0.4 Decision entry (AUTHOR-COMMIT, the next free number across branches — `-535` at authoring; READ LIVE): DL1–DL15 as answered;
         builds `-527` under `-528`; declares DL2 against the RATIFIED text (`-515` Q1 B, `-522` F4 A, `-527` Q2 A as put and the example
         the Panel was told — a MATCH for Submit, CONSISTENT for a payer) and as consistent with / departing from the author's earlier, ⛔
         ratified reading in `-527`'s "does NOT cover" (⛔ "MATCH" or "NARROWING" against it), in member terms (more families covered); DL4
@@ -621,12 +621,12 @@ shape — G15).
         identity-wait line ⛔ shown for `within_joining_wait` or `wait_not_checked`) BY NAME; names Q1–Q3 open and the go-live consequence (a
         B re-opens Row 60 (a)); names the helpline words' commitment (before go-live — DL13 (a)); the staff words approved; ⛔ supersedes a
         ratified entry. Committed ALONE, first ([[project_decision_log_writes_user_inserted]] — stage, try, verify; ask once on a refusal).
-  - [ ] 0.5 ONE routing note from the template (by path, ⛔ copied):
+  - [x] 0.5 ONE routing note from the template (by path, ⛔ copied):
         `_bmad-output/planning-artifacts/trustee-panel-routing-note-<date>-joining-wait-family-words.md` — Q1–Q3 and TL1–TL6 as in *"The
         Panel note"* above; plain-English question first, THE ONE FACT, options with an honest cost on each (Q1's "what changes" carries the
         refuse-then-told, the one review with no time limit, and what a review can change), evidence LAST — ⛔ Niyamavali text pasted; E4
         commands run. Status WRITTEN, ⛔ sent (BigDev sends). Committed alone. Blocks GO-LIVE only.
-  - [ ] 0.6 Records: roster Row 60 — a dated line (the row is in build; (a)–(c) as DL14; Q1–Q3 built A, a B re-opens (a); the helpline
+  - [x] 0.6 Records: roster Row 60 — a dated line (the row is in build; (a)–(c) as DL14; Q1–Q3 built A, a B re-opens (a); the helpline
         words owed before go-live; (c)'s member half has ⛔ row unless Task 0.2 placed one; ⛔ leg moves); `deferred-work.md` — a section
         *"Story 6.39b Task 0.6"* with DL13 (a)–(d) each with its trigger and Q1–Q3 open (trigger: the ruling); dated lines (⛔ new items)
         under: the 6.19c appeal-card item (a second set of words now waits on it), CR-4.6-D7 / 10.23 Escalation 4 (the CLAIM half in build
@@ -785,6 +785,8 @@ copy, paraphrased).
 
 ### Agent Model Used
 
+Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 6.39b on worktree`, 2026-12-01.
+
 ### Debug Log References
 
 - **v1.1 validation (2026-12-01, `bmad-create-story` validate; BigDev: "once story is ready run validate and apply findings")** — three
@@ -793,6 +795,28 @@ copy, paraphrased).
   precedence broke the landed fee-deny path; V-D3 raw writers under-listed; V-D4 a GET 409 contradicted the preview; V-D5 audit contexts),
   9 low. API / surfaces: 1 critical (V-A1 the new trustee code auto-admitted as a Super Admin closure refusal), 12 should-fix (V-A2 `{days}`
   would throw in the card; V-A3–A13), 10 low. ALL applied — see the Change Log.
+
+- **Task 0.1 (2026-12-01)** — `git fetch origin`: `origin/main` = `49c79179`, an ancestor of HEAD (⛔ rebase); `git diff --name-only
+  49c79179 origin/main -- apps packages scripts` empty. NUMBERS re-read across every ref and worktree: decision top `-534` (⇒ `-535`),
+  migration top `0223` (⇒ `0224`). TR13's fourteen names: `git grep` over `apps packages scripts` EMPTY. `ListAgents`: no other session.
+- **Task 0.2 (2026-12-01) — BigDev's answers, in the session's question dialog (option labels verbatim):** DL1–DL9 + DL12–DL15 —
+  **"Approve all as proposed (Recommended)"**; DL10 — **"Approve all 7 verbatim (Recommended)"** (1a, 1b, 1c, 2, 3, 4, 5, 6, 7 as written in
+  DL10); DL11 — **"W1-A + Hindi (ii) (Recommended)"**; DL13 (b) — **"Yes — add a backlog row (Recommended)"**. Every answer is the PROPOSED
+  default, so N1–N9, the ACs and the Tasks stand as written; the one decision that was open — DL13 (b) — is now a row,
+  `6-40-family-appeal-card-and-claimant-identity` (`backlog`), which gives Row 60 (c)'s member half a discharge path.
+- **Task 0.3 (2026-12-01)** — BigDev read both Hindi candidates (English beside them, in the option previews) and chose **(ii)**, unedited:
+  *"यह दावा स्वीकृत नहीं हुआ, क्योंकि मृत्यु के समय तक सदस्य बनने के बाद की उनकी {days} दिन की प्रतीक्षा अवधि पूरी नहीं हुई थी। यदि आपको लगता है कि यह भूल थी, तो आप हमसे इसे फिर से देखने के लिए कह सकते हैं।"*
+  The `$comment` may say "Hindi: read by BigDev 2026-12-01" — ⛔ "Panel-approved".
+- **Task 0.4** — `2026-12-01-535` committed ALONE (`da15ae5f`), inserted above the newest `^### Decision` heading.
+- **Task 0.5** — `trustee-panel-routing-note-2026-12-01-joining-wait-family-words.md` committed alone (`f2f01030`); WRITTEN, ⛔ sent. E4 run:
+  the `lock_in|lockIn|…` grep at `49c79179` also hits `ClaimantBlockInput` (it spells "lockIn") — the note's E3 / E4 say so.
+- **Task 0.6** — `grep -n "6-39b\|F16\|CR-4.6-D7\|lock-in is 30\|AppealStatusCard" _bmad-output/implementation-artifacts/deferred-work.md`
+  (before the edits) hit: 3721 (the suspicion-refusal item naming the unmounted card — ⛔ touched), 3763 (the `ConvergenceDecisionStrip.tsx` item — its
+  "RF16" matches `F16`; unrelated, ⛔ touched), 4269 (the 6.19c appeal-card item — dated line), 7877 (10.23 Escalation 4 — dated line), 10255
+  (CR-4.6-D7 — dated line), 15493 (the dev seed's 30 days — dated line), 15512 (3.17 F16 — dated line), 15561 (3.17 W8 — dated line). New
+  section *"Story 6.39b Task 0.6"* at the top (DL13 (a)–(d) and Q1–Q3, each with a trigger). Roster Row 60: one dated line (⛔ leg moves).
+  `sprint-status.yaml`: row `6-39b` `ready-for-dev → in-progress`, row `6-40-…` added `backlog`, ledger `2026-12-01c`; `yaml.safe_load`
+  OK, rows 331 → 332. `epics.md`: a 6.39b dated note and the Story 6.40 stub.
 
 ### Completion Notes List
 

@@ -23,6 +23,7 @@ import { encryptDeathCertificateReviewField } from '../../../src/modules/claims/
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
 import { signAccessToken } from '../../../src/modules/auth/member/tokens.js';
 import { buildServer } from '../../../src/server.js';
+import { FIXTURE_JOINING_WAIT_DAYS, appendLockInEntered } from '../_joining-wait-fixture.js';
 import { ensureAcceptedDeathCertificate, insertDeathCertificate } from '../_nominee-name-check-fixture.js';
 import { buildTestDeps, hasDatabase, makeClient, type TestDeps } from '../_setup.js';
 import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
@@ -33,12 +34,18 @@ type Json = Record<string, unknown>;
 /** The date of death on the accepted certificate — a PLANTED value: it must appear in ⛔ audit line or event. */
 const DEATH = '2026-05-01';
 /** Instants on the Indian calendar days before / of / after the death (IST = UTC+05:30). */
+// ⭐ Story 6.39b (TR2) — `before_death` RE-DATED from 30 April to 1 April: with the world's 15-day joining wait (covered from
+// 16 April) the death on 1 May falls AFTER the wait, so the passing legs still pass for the reason they always did. Its
+// within-wait twin is `within_wait` (25 April: the fee before the death, the death on the wait's 7th day).
 const PAID = {
-  before_death: '2026-04-30T06:00:00.000Z', // 30 April 11:30 IST
+  before_death: '2026-04-01T06:00:00.000Z', // 1 April 11:30 IST — the wait's last day 15 April
   same_day: '2026-05-01T06:00:00.000Z', // 1 May 11:30 IST
   after_death: '2026-05-02T06:00:00.000Z', // 2 May 11:30 IST
+  within_wait: '2026-04-25T06:00:00.000Z', // 25 April 11:30 IST — the wait's last day 9 May
 } as const;
-const FEE_DATE = { before_death: '2026-04-30', same_day: '2026-05-01', after_death: '2026-05-02' } as const;
+const FEE_DATE = { before_death: '2026-04-01', same_day: '2026-05-01', after_death: '2026-05-02', within_wait: '2026-04-25' } as const;
+/** The wait's LAST day per fee date, for the world's 15-day wait (joining day + 14). */
+const WAIT_LAST_DAY = { before_death: '2026-04-15', same_day: '2026-05-15', after_death: '2026-05-16', within_wait: '2026-05-09' } as const;
 const NOTE = 'ZZ-MEMBERSHIP-NOTE-PLAINTEXT';
 const NAME = 'ZZ-PLANTED-DECEASED-NAME';
 
@@ -123,7 +130,7 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check surface — E
    * A member who joined (KYC by `kyc`, then the joining fee `fee`) and a claim for their death, driven to `target`,
    * with — unless `certificate: 'none'` — an ACCEPTED certificate dated `DEATH`.
    */
-  async function world(opts: { kyc?: Kyc; fee?: Fee; target?: Target; certificate?: 'accepted' | 'none' } = {}) {
+  async function world(opts: { kyc?: Kyc; fee?: Fee; target?: Target; certificate?: 'accepted' | 'none'; lockInDays?: number | null } = {}) {
     const kyc = opts.kyc ?? 'typed_in';
     const fee = opts.fee ?? 'before_death';
     const target = opts.target ?? 'verifier_review';
@@ -170,6 +177,9 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check surface — E
         utr: fee === 'corrected_utr' ? `UTR-CORRECTED-${randomUUID()}` : utr,
         amount_inr: 100,
       });
+      // ⭐ Story 6.39b (TR1) — the member's joining wait, right after the joining event (`enterLockIn`'s order); `null` = none.
+      const lockInDays = opts.lockInDays === undefined ? FIXTURE_JOINING_WAIT_DAYS : opts.lockInDays;
+      if (lockInDays !== null) await appendLockInEntered(s.client, pariwarId, memberId, lockInDays);
       await s.client.query(
         `INSERT INTO member_postings (member_id, pariwar_id, district, is_retirement, created_at) VALUES ($1, $2, $3, false, now())`,
         [memberId, pariwarId, district],
@@ -221,6 +231,9 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check surface — E
         [w.claimCaseId],
       )
     ).rows;
+  /** Story 6.39b — the member's `member.lock_in_entered` event id (the one the check reads its length from). */
+  const lockInEventId = async (w: World): Promise<string> =>
+    (await td.pool.query<{ event_id: string }>(`SELECT event_id FROM events_log WHERE stream_id = $1 AND event_type = 'member.lock_in_entered'`, [w.memberId])).rows[0]!.event_id;
   const checkedEvents = async (w: World) =>
     (
       await td.pool.query<{ payload: Json }>(
@@ -274,14 +287,29 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check surface — E
         fee_bank_date: null,
         // Story 3.17 — AC 13 kind (iii): the new preview field (a payer — ⛔ day of Submit).
         submitted_on: null,
+        // ⭐ Story 6.39b (DL7) — the joining wait, counted from the same day: the death is after the wait for `before_death`
+        // (re-dated, TR2); a fee on or after the death is within it, and the FEE — ⛔ the wait — is what blocks (N5).
+        joining_wait_found: true,
+        joining_wait_days: FIXTURE_JOINING_WAIT_DAYS,
+        joining_wait_last_day: WAIT_LAST_DAY[fee],
+        joining_wait_outcome: fee === 'before_death' ? 'wait_completed' : 'within_wait',
+        wait_blocks_approval: false,
       });
       // ONE read audit line — ids and the outcome code; ⛔ either date.
       const reads = auditsFor('admin_claim.membership_check_read', w.claimCaseId);
       expect(reads).toHaveLength(1);
-      expect(reads[0]!.context).toMatchObject({ fee_outcome: fee, fee_receipt_found: true, live_check_id: null });
+      expect(reads[0]!.context).toMatchObject({
+        fee_outcome: fee,
+        fee_receipt_found: true,
+        live_check_id: null,
+        // Story 6.39b (DL7, N8) — codes, the length and the lock-in event's id; ⛔ a date.
+        joining_wait_outcome: fee === 'before_death' ? 'wait_completed' : 'within_wait',
+        joining_wait_days: FIXTURE_JOINING_WAIT_DAYS,
+      });
       const line = JSON.stringify(reads[0]);
       expect(line).not.toContain(DEATH);
       expect(line).not.toContain(FEE_DATE[fee]);
+      expect(line).not.toContain(WAIT_LAST_DAY[fee]);
     },
   );
 
@@ -753,6 +781,8 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check surface — E
       identity_required: true,
       identity_outcome: 'not_confirmed',
       identity_reason: 'name_differs',
+      // Story 6.39b (DL12) — a fee ON the day of death: the death is within the wait too (N5 — the fee answers first).
+      joining_wait_outcome: 'within_wait',
     });
     expect(events[1]).toMatchObject({ check_id: j(r2).check_id, identity_outcome: 'confirmed', identity_reason: null });
 
@@ -783,6 +813,10 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check surface — E
       fee_outcome: 'same_day',
       fee_date_source: 'recorded', // Story 6.39a — AC5 kind (ii)
       fee_bank_date_id: null, // Story 6.39a — AC5 kind (ii) (code review 2026-11-27: the record considered — ⛔ one here)
+      // ⭐ Story 6.39b (DL7, AC4) — the expected edit to this pin: the wait's outcome, length and lock-in event; ⛔ a date.
+      joining_wait_outcome: 'within_wait',
+      joining_wait_days: FIXTURE_JOINING_WAIT_DAYS,
+      lock_in_entered_event_id: await lockInEventId(w),
       identity_required: true,
       identity_outcome: 'not_confirmed',
       identity_reason: 'name_differs',

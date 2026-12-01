@@ -21,6 +21,12 @@
 // counts against a family), fed to the ONE rule. The POST carries the record the staff member saw
 // (`expected_fee_bank_date_id`, compared here, then re-asserted by the writer under the lock — `bank_date_changed`); the
 // writer also refuses the person who recorded that date (`same_person`).
+// ⭐ Story 6.39b (DL2, DL4, DL7) — the JOINING WAIT: from the SAME joining day the fee half compares (N1 — the recorded or bank
+// day for a payer, the Submit day for a Submit-joiner) and the member's OWN wait length (`readJoiningWaitLength` — the
+// `lock_in_days_at_join` fixed when they joined), the ONE rule (`compareDeathWithJoiningWait`) says whether the death fell
+// within the wait. The preview SHOWS the wait's length, last day and outcome; the POST recomputes them and refuses
+// `joining_wait_unreadable` when the length cannot be read (fail closed — N4); the writer re-asserts the length under the
+// lock. ⛔ A request field (N3); ⛔ a date in an audit line (N8).
 // ⭐ EVERY refusal is audited `_rejected` with its reason code; the success and the read with ids and outcome codes
 // ONLY — ⛔ never either date, ⛔ never the note, ⛔ never a name (N7). Mutations audit AFTER the transaction closes.
 
@@ -85,6 +91,8 @@ const REFUSAL_MESSAGES: Record<RefusalReason, string> = {
   // Story 6.39a (DL11 — `2026-11-27-510`, approved word for word).
   bank_date_changed: "The finance officer recorded the bank's date since you opened this check. It has been reloaded — check again.",
   same_person: "You recorded the bank's date on this claim, so another person must record this check.",
+  // Story 6.39b (DL10 item 6 — `2026-12-01-535` item 2, approved word for word).
+  joining_wait_unreadable: "The member's joining wait could not be read. Please tell the Super Admin.",
 };
 
 /** Map a refusal onto HTTP: `membership_check.<reason>` — 404 `not_found`, 400 `invalid_outcome`, else 409. */
@@ -211,6 +219,16 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
           ? claimDomain.compareFeeCalendarDateWithDeathDate(comparedDate, deathDate.date)
           : null;
       const feeDateSource = submittedOn !== null ? 'submitted' : (chosen?.source ?? 'recorded');
+      const feeBlocks = feeOutcome !== null && claimDomain.MEMBERSHIP_CHECK_BLOCKING_FEE_OUTCOMES.includes(feeOutcome);
+
+      // ⭐ Story 6.39b (DL7) — the joining wait: read only when the joining act is known (its version pairs the lock-in event);
+      // counted from `comparedDate` — the ONE joining day (N1). ⛔ A 409 on the GET for an unreadable length (the POST's).
+      const wait = act !== null ? await claimDomain.readJoiningWaitLength(scopeTx.tx, pariwarId, claimRow.deceasedMemberId, act.eventVersion) : null;
+      const waitLastDay = wait !== null && comparedDate !== null ? claimDomain.lastDayOfJoiningWait(comparedDate, wait.lengthDays) : null;
+      const waitOutcome =
+        wait !== null && comparedDate !== null && deathDate.state === 'readable'
+          ? claimDomain.compareDeathWithJoiningWait(comparedDate, wait.lengthDays, deathDate.date)
+          : null;
 
       // ⭐ Records WHO opened the certificate's date on WHICH claim — ⛔ never the date, ⛔ never the fee's date.
       emitAuthAuditBestEffort(deps, request, 'admin_claim.membership_check_read', {
@@ -228,6 +246,10 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
           // Story 3.17 — the joining event compared for a member who joined without a payment (an id; ⛔ the date).
           joining_submitted_event_id: act?.kind === 'submitted' ? act.eventId : null,
           fee_bank_date_id: bankDate?.recordId ?? null,
+          // Story 6.39b (DL7, N8) — the wait's outcome, its length (a clause value, ⛔ personal) and the lock-in event; ⛔ a date.
+          joining_wait_outcome: waitOutcome,
+          joining_wait_days: wait?.lengthDays ?? null,
+          lock_in_entered_event_id: wait?.lockInEnteredEventId ?? null,
           live_check_id: live?.checkId ?? null,
         },
       });
@@ -252,7 +274,13 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
         // ⚠ "The receipt is what the check judges by" — not "the member holds a receipt" (R34; the contract's field doc says so).
         fee_receipt_found: receipt !== null,
         fee_outcome: feeOutcome,
-        fee_blocks_approval: feeOutcome !== null && claimDomain.MEMBERSHIP_CHECK_BLOCKING_FEE_OUTCOMES.includes(feeOutcome),
+        fee_blocks_approval: feeBlocks,
+        joining_wait_found: act === null ? null : wait !== null,
+        joining_wait_days: wait?.lengthDays ?? null,
+        joining_wait_last_day: waitLastDay,
+        joining_wait_outcome: waitOutcome,
+        // The gate's order (N5): the wait blocks only what the fee does not already block.
+        wait_blocks_approval: waitOutcome === null ? null : waitOutcome === 'within_wait' && !feeBlocks,
         identity_required: claimDomain.isIdentityCheckRequired(kyc),
         kyc_route: claimDomain.membershipCheckKycRoute(kyc),
         // The district the route's permission check resolved — the deceased's latest posting (may be absent).
@@ -261,6 +289,7 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
           ? {
               check_id: live.checkId,
               fee_outcome: live.feeOutcome,
+              joining_wait_outcome: live.joiningWaitOutcome,
               identity_required: live.identityRequired,
               identity_outcome: live.identityOutcome,
               identity_reason: live.identityReason,
@@ -330,6 +359,9 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
           const act = await claimDomain.readJoiningAct(scopeTx.tx, pariwarId, claimRow.deceasedMemberId);
           if (act === null) throw refuse('no_fee_receipt', "the member's joining act cannot be identified (no joining record, both kinds recorded, or a paid joining event whose receipt cannot be matched)");
           const receipt = act.kind === 'paid' ? act.receipt : null;
+          // ⭐ Story 6.39b (DL7, N4) — the member's joining wait: ⛔ readable length ⇒ the check cannot be recorded.
+          const wait = await claimDomain.readJoiningWaitLength(scopeTx.tx, pariwarId, claimRow.deceasedMemberId, act.eventVersion);
+          if (wait === null) throw refuse('joining_wait_unreadable', "the member's joining wait cannot be read (no readable lock-in record after the joining record)");
 
           // ⭐ Story 6.39a (DL6) — the bank-date record considered: still the one the staff member saw (a currency token).
           // ⛔ Story 3.17 — never for a member who joined without a payment (there is no payment to name, DL10).
@@ -348,6 +380,8 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
           const feeDate =
             act.kind === 'paid' ? claimDomain.chooseFeeDate(act.receipt.paidAt, bankDate).feeDate : claimDomain.feeDateOf(act.occurredAt);
           const feeOutcome = claimDomain.compareFeeCalendarDateWithDeathDate(feeDate, deathDate.date);
+          // ⭐ Story 6.39b (DL5) — the wait, counted from the SAME day (N1), for the member's own length.
+          const waitOutcome = claimDomain.compareDeathWithJoiningWait(feeDate, wait.lengthDays, deathDate.date);
 
           result = await claimDomain.recordMembershipCheck(scopeTx.client, {
             claimCaseId: cid,
@@ -360,6 +394,7 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
             expectedLiveCheckId: body.expected_live_check_id,
             computedAgainstFeeBankDateId: bankDate?.recordId ?? null,
             feeOutcome,
+            joiningWait: { outcome: waitOutcome, lengthDays: wait.lengthDays, lockInEnteredEventId: wait.lockInEnteredEventId },
             identityOutcome: body.identity_outcome,
             identityReason,
             noteCiphertext: noteCt,
@@ -415,6 +450,10 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
           // Present ONLY for a member who joined without a payment: a paid joiner's line keeps the shape 6.39 pinned (`toEqual`).
           ...(result.joiningSubmittedEventId !== null ? { joining_submitted_event_id: result.joiningSubmittedEventId } : {}),
           fee_outcome: result.feeOutcome,
+          // Story 6.39b (DL7, N8) — the wait's outcome, its length and the lock-in event it was read from; ⛔ a date.
+          joining_wait_outcome: result.joiningWaitOutcome,
+          joining_wait_days: result.joiningWaitDays,
+          lock_in_entered_event_id: result.lockInEnteredEventId,
           // Story 6.39a (DL12) — which date the outcome came from (a code).
           fee_date_source: result.feeDateSource,
           fee_bank_date_id: result.feeBankDateId,
@@ -430,6 +469,7 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
         check_id: result.checkId,
         death_certificate_review_id: result.deathCertificateReviewId,
         fee_outcome: result.feeOutcome,
+        joining_wait_outcome: result.joiningWaitOutcome,
         identity_required: result.identityRequired,
         identity_outcome: result.identityOutcome,
         identity_reason: result.identityReason,

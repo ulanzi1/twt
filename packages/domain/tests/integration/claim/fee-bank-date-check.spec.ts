@@ -34,7 +34,7 @@ import { istDateOf } from '../../../src/cycle-calendar/holiday-resolver.js';
 import { claimId as toClaimId, memberId as toMemberId, pariwarId as toPariwarId, type ClaimId, type CycleFreezeCommitId, type PariwarId } from '../../../src/ids/index.js';
 import * as schema from '../../../src/schema/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { driveClaimTo, enterAppScope, seedAcceptedDeathCertificate, seedEvent, seedNomineeNameCheck } from '../_helpers.js';
+import { driveClaimTo, enterAppScope, joiningWaitFor, seedAcceptedDeathCertificate, seedEvent, seedLockInEntered, seedNomineeNameCheck } from '../_helpers.js';
 import { asSuperuser } from './_correction-closure-fixture.js';
 
 const DA = 'd6d6d6d6-0000-4000-8000-00000039a001';
@@ -87,6 +87,8 @@ async function claimAt(
       eventVersion: 3,
       payload: { from_state: 'pending-fee', to_state: 'lock-in', trigger: 'vyawastha_shulk_paid', actor: 'member', utr, amount_inr: 110 },
     });
+    // ⭐ Story 6.39b (TR1) — the member's joining wait, right after the joining event.
+    if (opts.joiningEvent !== false) await seedLockInEntered(tx, pid, mid, { lengthDays: 15 });
     const [row] = await tx
       .insert(schema.vyawasthaShulkReceipts)
       .values({
@@ -152,6 +154,8 @@ const check = async (
     claimCaseId: ctx.cid, pariwarId: ctx.pid, computedAgainstReviewId: ctx.reviewId, feeReceiptId: ctx.receiptId,
     expectedLiveCheckId: await liveId(ctx, 'claim_membership_checks'), computedAgainstFeeBankDateId: await liveId(ctx, 'claim_fee_bank_dates'),
     feeOutcome: 'before_death', identityOutcome: 'confirmed', identityReason: null, noteCiphertext: null,
+    // Story 6.39b — the member's REAL wait as the handler would pass it (the writer re-asserts it).
+    joiningWait: await joiningWaitFor(ctx.tx, ctx.pid, ctx.mid, over.feeOutcome ?? 'before_death'),
     actorId: DA, actorDisplay: 'Anita (District Admin)', actor: 'operator', ...over,
   });
 

@@ -22,14 +22,18 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AppDeps } from '../../../src/context.js';
 import { buildServer } from '../../../src/server.js';
 import { requireJoiningFee } from '../_joining-fee-flag.js';
+import { FIXTURE_JOINING_WAIT_DAYS, appendLockInEntered } from '../_joining-wait-fixture.js';
 import { ensureAcceptedDeathCertificate } from '../_nominee-name-check-fixture.js';
 import { buildTestDeps, hasDatabase, type TestDeps } from '../_setup.js';
 import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
 import { DEATH, JOINED_AT, errCode, feeBankDateWorld, j, type FeeBankDateWorld, type Json, type Staff } from './_fee-bank-date-world.js';
 
 /** Submit instants (UTC; IST = UTC+05:30). */
+// ⭐ Story 6.39b (TR2) — `before_death` RE-DATED from 20 April to 1 April: with the world's 15-day joining wait (covered from
+// 16 April) the 1 May death is AFTER the wait, so the leg keeps its meaning (Submit at least the wait's length before the
+// death). Its within-wait twin is the AC4 (iii) leg below.
 const SUBMIT = {
-  before_death: '2026-04-20T06:00:00.000Z',
+  before_death: '2026-04-01T06:00:00.000Z',
   same_day_ist: '2026-04-30T20:00:00.000Z', // 30 April in UTC — 1 May 01:30 in India: the SAME day as the death
   after_death: '2026-05-10T06:00:00.000Z',
 } as const;
@@ -73,7 +77,7 @@ describe.skipIf(!hasDatabase)('Story 3.17 — the membership check judges a Subm
    * spec's G3 posture). The `members.state` cache stays `pending-fee`: ⛔ read by the check (the stream is). ⛔ Receipt
    * unless `paidAt` is given — a voluntary payment AFTER Submit (no event).
    */
-  async function submittedWorld(submitAt: string, opts: { paidAt?: string } = {}) {
+  async function submittedWorld(submitAt: string, opts: { paidAt?: string; lockInDays?: number | null } = {}) {
     const pariwarId = randomUUID();
     const district = `D-${randomUUID().slice(0, 8)}`;
     const memberId = randomUUID();
@@ -95,6 +99,9 @@ describe.skipIf(!hasDatabase)('Story 3.17 — the membership check judges a Subm
          VALUES ($1, 'member.joining_submitted', $2::jsonb, 3, $1, $3, $4)`,
         [memberId, JSON.stringify({ from_state: 'pending-fee', to_state: 'lock-in', trigger: 'joining_submitted', actor: 'member' }), pariwarId, submitAt],
       );
+      // ⭐ Story 6.39b (TR1) — the member's joining wait, right after the joining event (`enterLockIn`'s order). Through the
+      // projector: the stream replays to `lock-in`, so the `members.state` cache now says `lock-in` (⛔ read by the check).
+      if (opts.lockInDays !== null) await appendLockInEntered(s.client, pariwarId, memberId, opts.lockInDays ?? FIXTURE_JOINING_WAIT_DAYS);
       if (opts.paidAt !== undefined) {
         await s.client.query(
           `INSERT INTO vyawastha_shulk_receipts (receipt_id, member_id, pariwar_id, tr, utr, amount_inr, payment_method, paid_at, valid_through)
@@ -166,7 +173,7 @@ describe.skipIf(!hasDatabase)('Story 3.17 — the membership check judges a Subm
     ).rows[0];
 
   for (const [label, submitAt, outcome, blocks, submittedOn] of [
-    ['before the death', SUBMIT.before_death, 'before_death', false, '2026-04-20'],
+    ['before the death', SUBMIT.before_death, 'before_death', false, '2026-04-01'],
     ['on the day of death (the IST day — TR10)', SUBMIT.same_day_ist, 'same_day', true, '2026-05-01'],
     ['after the death', SUBMIT.after_death, 'after_death', true, '2026-05-10'],
   ] as const) {
@@ -196,6 +203,40 @@ describe.skipIf(!hasDatabase)('Story 3.17 — the membership check judges a Subm
       const after = await preview(da, w);
       expect((after['gate'] as Json)['passed']).toBe(!blocks);
       if (blocks) expect((after['gate'] as Json)['reason']).toBe('fee_after_death');
+    });
+  }
+
+  // ⭐ Story 6.39b — AC4 (iii): a Submit-joiner's wait counts from the IST day of Submit (`-515` Q1 B, `-527` Q2 A's example).
+  for (const [label, submitAt, last, outcome] of [
+    ["the death on the wait's last day (Submit 17 April, 15 days ⇒ last day 1 May)", '2026-04-17T06:00:00.000Z', '2026-05-01', 'within_wait'],
+    ['the death the day after it (Submit 16 April ⇒ last day 30 April)', '2026-04-16T06:00:00.000Z', '2026-04-30', 'wait_completed'],
+    // The IST day of Submit, ⛔ its UTC day: 16 April 18:30Z is 17 April in India.
+    ['Submit at 16 April 18:30Z — 17 April in India ⇒ last day 1 May', '2026-04-16T18:30:00.000Z', '2026-05-01', 'within_wait'],
+  ] as const) {
+    it(`⭐ Story 6.39b AC4 (iii): a Submit-joiner, ${label} ⇒ ${outcome}; the POST stores it`, async () => {
+      const w = await submittedWorld(submitAt, { lockInDays: 15 });
+      const da = await W.staff(w, ['district_admin']);
+      const p = await preview(da, w);
+      expect(p).toMatchObject({
+        fee_date_source: 'submitted',
+        fee_outcome: 'before_death',
+        fee_blocks_approval: false,
+        joining_wait_found: true,
+        joining_wait_days: 15,
+        joining_wait_last_day: last,
+        joining_wait_outcome: outcome,
+        wait_blocks_approval: outcome === 'within_wait',
+      });
+      const res = await record(da, w);
+      expect(res.statusCode, res.body).toBe(201);
+      expect(j(res)['joining_wait_outcome']).toBe(outcome);
+      const row = (
+        await td.pool.query<{ joining_wait_outcome: string; joining_wait_days: number }>(
+          `SELECT joining_wait_outcome, joining_wait_days FROM claim_membership_checks WHERE claim_case_id = $1 AND superseded_at IS NULL`,
+          [w.claimCaseId],
+        )
+      ).rows[0];
+      expect(row).toEqual({ joining_wait_outcome: outcome, joining_wait_days: 15 });
     });
   }
 
@@ -232,7 +273,8 @@ describe.skipIf(!hasDatabase)('Story 3.17 — the membership check judges a Subm
     expect((line.context as Json)['joining_submitted_event_id']).toBe(w.joiningEventId);
     expect((line.context as Json)['fee_receipt_id']).toBeNull();
     expect((line.context as Json)['fee_date_source']).toBe('submitted');
-    expect(JSON.stringify(line)).not.toContain('2026-04-20'); // ⛔ the day of Submit
+    expect(JSON.stringify(line)).not.toContain('2026-04-01'); // ⛔ the day of Submit
+    expect(JSON.stringify(line)).not.toContain('2026-04-15'); // ⛔ the wait's last day (Story 6.39b, N8)
     const read = W.auditsFor('admin_claim.membership_check_read', w.claimCaseId).at(-1)!;
     expect((read.context as Json)['joining_submitted_event_id']).toBe(w.joiningEventId);
   });

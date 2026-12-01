@@ -127,6 +127,8 @@ export const MembershipCheckWriteResponse = z
     check_id: z.string().uuid(),
     death_certificate_review_id: z.string().uuid(),
     fee_outcome: MembershipCheckFeeOutcome,
+    /** ⭐ Story 6.39b (DL7) — the joining-wait half the server computed and recorded. */
+    joining_wait_outcome: MembershipCheckJoiningWaitOutcome,
     identity_required: z.boolean(),
     identity_outcome: MembershipCheckIdentityOutcome,
     identity_reason: MembershipCheckIdentityReason.nullable(),
@@ -141,6 +143,8 @@ export const MembershipCheckLiveCheck = z
   .object({
     check_id: z.string().uuid(),
     fee_outcome: MembershipCheckFeeOutcome,
+    /** ⭐ Story 6.39b (DL7) — `null` for a check recorded before the joining wait was checked (the gate: `wait_not_checked`). */
+    joining_wait_outcome: MembershipCheckJoiningWaitOutcome.nullable(),
     identity_required: z.boolean(),
     identity_outcome: MembershipCheckIdentityOutcome,
     identity_reason: MembershipCheckIdentityReason.nullable(),
@@ -216,6 +220,24 @@ export const MembershipCheckPreviewResponse = z
      * `fee_outcome` is `null`.
      */
     fee_blocks_approval: z.boolean(),
+    /**
+     * ⭐ Story 6.39b (DL7) — the JOINING WAIT. `null` while the joining act cannot be identified (⛔ length is read then).
+     * `false` — the act is known but the member's wait cannot be read (⛔ readable `member.lock_in_entered` after it): the
+     * check cannot be recorded (the POST answers 409 `membership_check.joining_wait_unreadable`) — tell the Super Admin.
+     */
+    joining_wait_found: z.boolean().nullable(),
+    /** The member's own wait, in days — fixed when they joined (`-535` item 5). */
+    joining_wait_days: z.number().int().positive().nullable(),
+    /** The wait's LAST day, Indian calendar: the joining day (the day the fee half judges by) + the length − 1. Staff-only. */
+    joining_wait_last_day: DateShape.nullable(),
+    /** The computed comparison — `null` unless the date of death, the joining day and the length are all known. */
+    joining_wait_outcome: MembershipCheckJoiningWaitOutcome.nullable(),
+    /**
+     * Does the WAIT — ⛔ the fee — stop the drive? SERVER-computed: `within_wait` AND ⛔ `fee_blocks_approval` (the gate's
+     * order, N5: a death on or before the joining day is the fee's, though it is within the wait too). `null` iff
+     * `joining_wait_outcome` is `null`. The console's wait note keys on THIS, ⛔ on the outcome (TR11).
+     */
+    wait_blocks_approval: z.boolean().nullable(),
     /** Must the staff member judge the identity? */
     identity_required: z.boolean(),
     kyc_route: MembershipCheckKycRoute,
@@ -238,6 +260,23 @@ export const MembershipCheckPreviewResponse = z
       if (v.fee_receipt_found) issue('fee_receipt_found', 'a check judged by Submit judges by no receipt');
     } else if (v.submitted_on !== null) {
       issue('submitted_on', 'only a check judged by Submit has a day of Submit');
+    }
+    // ⭐ Story 6.39b (DL7) — the joining wait's fields, as `getPreview` builds them.
+    if (v.joining_wait_found !== true) {
+      if (v.joining_wait_days !== null) issue('joining_wait_days', 'a wait that was not found has no length');
+      if (v.joining_wait_last_day !== null) issue('joining_wait_last_day', 'a wait that was not found has no last day');
+      if (v.joining_wait_outcome !== null) issue('joining_wait_outcome', 'a wait that was not found has no outcome');
+    } else if (v.joining_wait_days === null || v.joining_wait_last_day === null) {
+      issue('joining_wait_days', 'a wait that was found names its length and its last day');
+    }
+    if ((v.joining_wait_outcome === null) !== (v.wait_blocks_approval === null)) {
+      issue('wait_blocks_approval', 'whether the wait blocks is known exactly when its outcome is');
+    }
+    if (v.wait_blocks_approval === true && (v.joining_wait_outcome !== 'within_wait' || v.fee_blocks_approval)) {
+      issue('wait_blocks_approval', 'the wait blocks only a death within it that the fee does not already block');
+    }
+    if (v.joining_wait_outcome === 'within_wait' && !v.fee_blocks_approval && v.wait_blocks_approval !== true) {
+      issue('wait_blocks_approval', 'a death within the wait that the fee does not block is blocked by the wait');
     }
   });
 export type MembershipCheckPreviewResponse = z.output<typeof MembershipCheckPreviewResponse>;

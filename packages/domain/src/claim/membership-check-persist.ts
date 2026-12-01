@@ -19,6 +19,11 @@
 //       ⭐ Story 3.17 (DL8) — re-asserted as the JOINING ACT (`readJoiningAct`, the receipt re-assert's twin): a member who
 //       joined by `member.joining_submitted` has ⛔ receipt, so the check names the joining EVENT instead, and both the
 //       compared receipt (`null`) and the compared event must still be what the handler used ⇒ else `stale`;
+//   (4b) ⭐ Story 6.39b (DL7) — the JOINING WAIT: the member's wait length is re-read (`readJoiningWaitLength`, the first
+//       `member.lock_in_entered` after the joining event); ⛔ readable ⇒ `joining_wait_unreadable` (fail closed); a different
+//       lock-in event or length than the handler computed with ⇒ `stale` (a DEFENCE — `enterLockIn` writes both events in one
+//       transaction, so it is unreachable in production; `stale`'s certificate words are untrue for it, acknowledged). The
+//       OUTCOME is the handler's, stored as passed — ⛔ recomputed here (G3: ⛔ date reaches this file);
 //   (5) the IDENTITY — re-read under the lock (DL4): an unchecked identity must be judged, a checked one must not;
 //   (5b) the LIVE CHECK — still the one the staff member saw (`expectedLiveCheckId`; `null` = none): ⛔ a re-check
 //       supersedes a check its writer never saw ⇒ `check_changed` (code review 2026-11-21); a 23505 on the
@@ -53,9 +58,11 @@ import {
   type MembershipCheckFeeOutcome,
   type MembershipCheckIdentityOutcome,
   type MembershipCheckIdentityReason,
+  type MembershipCheckJoiningWaitOutcome,
   MEMBERSHIP_CHECK_FEE_OUTCOMES,
   MEMBERSHIP_CHECK_IDENTITY_OUTCOMES,
   MEMBERSHIP_CHECK_IDENTITY_REASONS,
+  MEMBERSHIP_CHECK_JOINING_WAIT_OUTCOMES,
   claimMembershipChecks,
 } from '../schema/claim_membership_checks.js';
 import { claims } from '../schema/claims.js';
@@ -64,8 +71,12 @@ import { MembershipCheckRefusedError } from './errors.js';
 import type { ClaimEventActor } from './events.js';
 import { isSameActorId } from './approver-own-visit.js';
 import { chooseFeeDate, considerableFeeBankDate, getLiveFeeBankDate } from './fee-bank-date-read.js';
-import { isIdentityCheckRequired, readDeceasedKycStanding } from './membership-check-approval.js';
-import { readJoiningAct } from './membership-check-read.js';
+import {
+  MEMBERSHIP_CHECK_BLOCKING_FEE_OUTCOMES,
+  isIdentityCheckRequired,
+  readDeceasedKycStanding,
+} from './membership-check-approval.js';
+import { readJoiningAct, readJoiningWaitLength } from './membership-check-read.js';
 import { projectClaimState } from './project.js';
 import { CLAIM_REVIEW_WINDOW_STATES } from './review-window.js';
 
@@ -110,6 +121,15 @@ interface RecordMembershipCheckCommon {
   readonly computedAgainstFeeBankDateId: string | null;
   /** The comparison's outcome, computed by the handler (N3). ⛔ Never from the request. */
   readonly feeOutcome: MembershipCheckFeeOutcome;
+  /**
+   * ⭐ Story 6.39b (DL7) — the joining-wait half, computed by the handler (N3): the outcome, the length it used and the
+   * `member.lock_in_entered` event the length was read from — both re-asserted under the lock. ⛔ Never from the request.
+   */
+  readonly joiningWait: {
+    readonly outcome: MembershipCheckJoiningWaitOutcome;
+    readonly lengthDays: number;
+    readonly lockInEnteredEventId: string;
+  };
   /** The staff member's judgment — or `not_required` when the identity is already checked. */
   readonly identityOutcome: MembershipCheckIdentityOutcome;
   /** `not_confirmed` only. */
@@ -152,6 +172,10 @@ export interface RecordMembershipCheckResult {
   /** ⭐ Story 3.17 — the `member.joining_submitted` event compared; set iff `feeDateSource === 'submitted'`. */
   readonly joiningSubmittedEventId: string | null;
   readonly feeOutcome: MembershipCheckFeeOutcome;
+  /** ⭐ Story 6.39b — the joining-wait half as stored (ids and codes; ⛔ a date). */
+  readonly joiningWaitOutcome: MembershipCheckJoiningWaitOutcome;
+  readonly joiningWaitDays: number;
+  readonly lockInEnteredEventId: string;
   /** Story 6.39a (DL6) — which fee date the outcome came from, and the bank-date record considered (or `null`). */
   readonly feeDateSource: MembershipCheckFeeDateSource;
   readonly feeBankDateId: ClaimFeeBankDateId | null;
@@ -169,6 +193,8 @@ export type MembershipCheckShape = Pick<
 > & {
   /** Absent when the API handler runs this check BEFORE it has computed the comparison; the writer always passes it. */
   readonly feeOutcome?: MembershipCheckFeeOutcome;
+  /** ⭐ Story 6.39b — likewise absent before the comparison; the writer always passes it. */
+  readonly joiningWait?: RecordMembershipCheckCommon['joiningWait'];
 };
 
 /**
@@ -189,6 +215,25 @@ export function assertMembershipCheckShape(input: MembershipCheckShape): void {
     !(MEMBERSHIP_CHECK_IDENTITY_OUTCOMES as readonly string[]).includes(input.identityOutcome)
   ) {
     throw refuse('invalid_outcome', 'an unknown outcome');
+  }
+  // ⭐ Story 6.39b — the joining-wait half: a known outcome, a positive whole length, and N5 (a fee outcome that blocks the
+  // drive means the joining day is on or after the death — the death is within the wait; the 0224 CHECK is the backstop).
+  if (input.joiningWait !== undefined) {
+    const w = input.joiningWait;
+    if (
+      !(MEMBERSHIP_CHECK_JOINING_WAIT_OUTCOMES as readonly string[]).includes(w.outcome) ||
+      !Number.isInteger(w.lengthDays) ||
+      w.lengthDays < 1
+    ) {
+      throw refuse('invalid_outcome', 'an unknown joining-wait outcome, or a wait that is not a positive whole number of days');
+    }
+    if (
+      input.feeOutcome !== undefined &&
+      MEMBERSHIP_CHECK_BLOCKING_FEE_OUTCOMES.includes(input.feeOutcome) &&
+      w.outcome === 'wait_completed'
+    ) {
+      throw refuse('invalid_outcome', 'a fee on or after the death with a completed joining wait cannot both be true');
+    }
   }
   if (input.identityOutcome === 'not_confirmed') {
     if (
@@ -271,6 +316,18 @@ export async function recordMembershipCheck(
     throw refuse('stale', 'how the member joined changed after the check was opened — open it again');
   }
 
+  // (4b) ⭐ Story 6.39b (DL7) — the joining wait's length, re-read under the lock.
+  const wait = await readJoiningWaitLength(db, input.pariwarId, claimRow.deceasedMemberId, act.eventVersion);
+  if (wait === null) {
+    throw refuse('joining_wait_unreadable', "the member's joining wait cannot be read (no readable lock-in record after the joining record)");
+  }
+  if (
+    wait.lockInEnteredEventId.toLowerCase() !== input.joiningWait.lockInEnteredEventId.toLowerCase() ||
+    wait.lengthDays !== input.joiningWait.lengthDays
+  ) {
+    throw refuse('stale', "the member's joining wait changed after the check was opened — open it again");
+  }
+
   // (5) The identity half — re-read under the lock (DL4): judged iff nobody has checked it.
   const identityRequired = isIdentityCheckRequired(
     await readDeceasedKycStanding(db, input.pariwarId, claimRow.deceasedMemberId),
@@ -348,6 +405,9 @@ export async function recordMembershipCheck(
       feeDateSource,
       feeBankDateId,
       joiningSubmittedEventId: joiningEventId,
+      joiningWaitOutcome: input.joiningWait.outcome,
+      joiningWaitDays: wait.lengthDays,
+      lockInEnteredEventId: wait.lockInEnteredEventId,
       identityRequired,
       identityOutcome: input.identityOutcome,
       identityReason,
@@ -382,6 +442,8 @@ export async function recordMembershipCheck(
       identity_required: identityRequired,
       identity_outcome: input.identityOutcome,
       identity_reason: identityReason,
+      // ⭐ Story 6.39b (DL12) — the wait half's outcome code (⛔ the length, ⛔ a date).
+      joining_wait_outcome: input.joiningWait.outcome,
     },
     actorId: input.actorId,
     ...(input.auditId !== undefined ? { auditId: input.auditId } : {}),
@@ -393,6 +455,9 @@ export async function recordMembershipCheck(
     feeReceiptId: receipt === null ? null : receipt.receiptId,
     joiningSubmittedEventId: joiningEventId,
     feeOutcome: input.feeOutcome,
+    joiningWaitOutcome: input.joiningWait.outcome,
+    joiningWaitDays: wait.lengthDays,
+    lockInEnteredEventId: wait.lockInEnteredEventId,
     feeDateSource,
     feeBankDateId,
     identityRequired,

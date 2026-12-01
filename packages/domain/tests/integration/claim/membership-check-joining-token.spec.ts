@@ -30,7 +30,7 @@ import { MembershipCheckRefusedError, recordMembershipCheck, type RecordMembersh
 import { claimId as toClaimId, memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import * as schema from '../../../src/schema/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { driveClaimTo, enterAppScope, seedAcceptedDeathCertificate, seedEvent, seedMember } from '../_helpers.js';
+import { driveClaimTo, enterAppScope, joiningWaitFor, seedAcceptedDeathCertificate, seedEvent, seedLockInEntered, seedMember } from '../_helpers.js';
 
 const DA = 'd6d6d6d6-0000-4000-8000-0000003917a1';
 
@@ -40,6 +40,8 @@ interface World {
   readonly client: Client;
   readonly pid: string;
   readonly cid: string;
+  /** Story 6.39b — the deceased (the writer re-reads their joining wait). */
+  readonly mid: string;
   /** The joining receipt of a member who PAID (`null` for a Submit-joiner). */
   readonly receiptId: string | null;
   /** The `member.joining_submitted` event of a Submit-joiner (`null` for a payer). */
@@ -100,17 +102,20 @@ async function world(joined: 'paid' | 'submitted' | 'none' | 'both' | 'orphan'):
       .returning({ eventId: schema.eventsLog.eventId });
     eventId = row!.eventId;
   }
+  // ⭐ Story 6.39b (TR1) — the member's joining wait, after the joining event(s) (version head + 1).
+  if (joined !== 'none') await seedLockInEntered(tx, pid, mid, { lengthDays: 15 });
   await enterAppScope(client, pid);
   await driveClaimTo(client, pid, cid, mid, 'verifier_review');
   const reviewId = await seedAcceptedDeathCertificate(client, { pariwarId: pid, claimCaseId: cid });
-  return { client, pid, cid, receiptId, eventId, reviewId };
+  return { client, pid, cid, mid, receiptId, eventId, reviewId };
 }
 
 type Tokens = { readonly feeReceiptId: string | null; readonly joiningSubmittedEventId?: string | null };
 
 /** The writer, called with the given joining tokens. ⚠ Cast — see the header: the TYPE refuses the mismatched pairs. */
-const record = (w: World, tokens: Tokens) =>
+const record = async (w: World, tokens: Tokens) =>
   recordMembershipCheck(w.client, {
+    joiningWait: await joiningWaitFor(getTx().tx, w.pid, w.mid, 'before_death'), // Story 6.39b
     claimCaseId: toClaimId(w.cid),
     pariwarId: toPariwarId(w.pid),
     computedAgainstReviewId: w.reviewId,

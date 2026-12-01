@@ -1102,6 +1102,8 @@ export const verifierConsoleEn = {
       // Story 6.39a (DL11 — `2026-11-27-510`, approved word for word).
       bank_date_changed: "The finance officer recorded the bank's date since you opened this check. It has been reloaded — check again.",
       same_person: "You recorded the bank's date on this claim, so another person must record this check.",
+      // Story 6.39b (DL10 item 6 — `2026-12-01-535` item 2, approved word for word).
+      joining_wait_unreadable: "The member's joining wait could not be read. Please tell the Super Admin.",
     } as Record<string, string>,
     sessionExpired: 'Your session has ended. Sign in again, then record the check.',
     forbidden: 'You do not have permission to record the membership check on this claim.',

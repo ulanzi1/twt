@@ -37,6 +37,7 @@ import {
   MEMBERSHIP_CHECK_FEE_OUTCOMES,
   MEMBERSHIP_CHECK_IDENTITY_OUTCOMES,
   MEMBERSHIP_CHECK_IDENTITY_REASONS,
+  MEMBERSHIP_CHECK_JOINING_WAIT_OUTCOMES,
 } from '../schema/claim_membership_checks.js';
 import { FEE_BANK_DATE_REASON_CODES } from '../schema/claim_fee_bank_dates.js';
 import { SHEPHERD_ASSIGNMENT_REASONS } from '../schema/claim_shepherd_assignments.js';
@@ -833,6 +834,9 @@ export const ClaimMembershipCheckedPayloadSchema = requireIdentityTransition({
   identity_required: z.boolean(),
   identity_outcome: z.enum(MEMBERSHIP_CHECK_IDENTITY_OUTCOMES),
   identity_reason: z.enum(MEMBERSHIP_CHECK_IDENTITY_REASONS).nullable(),
+  // ⭐ Story 6.39b (DL12) — the joining-wait half's outcome (a code). OPTIONAL: an event written before 6.39b has none, and the
+  // schema is `.strict()` and replays old rows. ⛔ The length, ⛔ a date (N8).
+  joining_wait_outcome: z.enum(MEMBERSHIP_CHECK_JOINING_WAIT_OUTCOMES).optional(),
 });
 
 // ── Story 6.39a — the finance officer's bank date for a joining fee recorded after the death ─────────────────────

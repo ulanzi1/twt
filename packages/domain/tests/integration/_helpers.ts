@@ -33,6 +33,7 @@ import { recordDeathCertificateReview } from '../../src/claim/death-certificate-
 import { recordNomineeDetermination } from '../../src/claim/nominee-determination-persist.js';
 import { addCalendarDays, istDateOf } from '../../src/cycle-calendar/holiday-resolver.js';
 import { LockInEnteredPayloadSchema } from '../../src/member/events.js';
+import { readJoiningAct, readJoiningWaitLength } from '../../src/claim/membership-check-read.js';
 import { recordNomineeNameCheck } from '../../src/claim/nominee-name-check-persist.js';
 import {
   appendMemberDeclarationVersions,
@@ -1091,6 +1092,32 @@ export async function seedLockInEntered(
     })
     .returning({ eventId: schema.eventsLog.eventId });
   return { eventId: row!.eventId, eventVersion };
+}
+
+/**
+ * ⭐ Story 6.39b — the `joiningWait` a DIRECT call of `recordMembershipCheck` passes, as the handler would compute it: the
+ * member's REAL wait (the first lock-in event after the joining event — the writer re-asserts both), and an outcome that fits
+ * the fee outcome (a blocking fee ⇒ `within_wait`, N5; otherwise `wait_completed` — the writer stores the outcome it is given,
+ * ⛔ dates reach it). With ⛔ readable wait it returns a placeholder the writer refuses `joining_wait_unreadable` (a leg that
+ * expects an EARLIER refusal still gets it — the act and the review are re-asserted first).
+ */
+export async function joiningWaitFor(
+  db: Db,
+  pariwarId: string,
+  memberId: string,
+  feeOutcome: schema.MembershipCheckFeeOutcome,
+  outcome?: schema.MembershipCheckJoiningWaitOutcome,
+): Promise<{ outcome: schema.MembershipCheckJoiningWaitOutcome; lengthDays: number; lockInEnteredEventId: string }> {
+  const pid = toPariwarId(pariwarId);
+  const mid = toMemberId(memberId);
+  const act = await readJoiningAct(db, pid, mid);
+  const wait = act !== null ? await readJoiningWaitLength(db, pid, mid, act.eventVersion) : null;
+  const blocking = feeOutcome === 'after_death' || feeOutcome === 'same_day';
+  return {
+    outcome: outcome ?? (blocking ? 'within_wait' : 'wait_completed'),
+    lengthDays: wait?.lengthDays ?? 1,
+    lockInEnteredEventId: wait?.lockInEnteredEventId ?? randomUUID(),
+  };
 }
 
 // ── Story 6.39 — the membership check before any drive (DL13) ───────────────────────────────────────────────────

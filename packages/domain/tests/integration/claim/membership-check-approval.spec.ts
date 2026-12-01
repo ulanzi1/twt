@@ -65,9 +65,11 @@ import {
   driveClaimTo,
   ensurePassedMembershipCheck,
   enterAppScope,
+  joiningWaitFor,
   seedAcceptedDeathCertificate,
   seedClauseVersion,
   seedEvent,
+  seedLockInEntered,
   seedMembershipCheck,
   seedNomineeNameCheck,
   seedRoleGrant,
@@ -814,7 +816,7 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check approval gate
   // ── The writer's re-assertions under the claim lock (DL2, DL3) ───────────────────────────────────────────────
   describe('the writer re-asserts, under the claim lock, what the handler computed against', () => {
     /** A claim whose deceased has a real joining receipt (the lock-in event + its receipt). Returns the receipt id. */
-    async function withJoiningReceipt(ctx: Ctx): Promise<string> {
+    async function withJoiningReceipt(ctx: Ctx, opts: { lockInDays?: number | null } = {}): Promise<string> {
       const utr = `UTR-${randomUUID()}`;
       const receiptId = await asSuperuser(ctx.client, async () => {
         await seedEvent(ctx.tx, ctx.pid, {
@@ -823,6 +825,8 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check approval gate
           eventVersion: 3,
           payload: { from_state: 'pending-fee', to_state: 'lock-in', trigger: 'vyawastha_shulk_paid', actor: 'member', utr, amount_inr: 100 },
         });
+        // ⭐ Story 6.39b (TR1) — the member's joining wait, right after the joining event (`null` ⇒ ⛔ wait recorded).
+        if (opts.lockInDays !== null) await seedLockInEntered(ctx.tx, ctx.pid, ctx.mid, { lengthDays: opts.lockInDays ?? 15 });
         const [row] = await ctx.tx
           .insert(schema.vyawasthaShulkReceipts)
           .values({
@@ -856,6 +860,8 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check approval gate
         expectedLiveCheckId: 'expectedLiveCheckId' in over ? over.expectedLiveCheckId! : await liveCheckId(ctx),
         computedAgainstFeeBankDateId: null, // Story 6.39a — AC5 kind (i): the new required input
         feeOutcome: 'before_death', identityOutcome: 'confirmed', identityReason: null, noteCiphertext: null,
+        // Story 6.39b — the member's REAL wait as the handler would pass it (the writer re-asserts it).
+        joiningWait: await joiningWaitFor(ctx.tx, ctx.pid, ctx.mid, over.feeOutcome ?? 'before_death'),
         actorId: DA, actorDisplay: 'Anita (District Admin)', actor: 'operator', ...over,
       });
     const refused = (reason: string) => (e: unknown) => e instanceof MembershipCheckRefusedError && e.reason === reason;
@@ -922,6 +928,63 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check approval gate
       await seedKyc(ctx, 'digilocker');
       await refusesAndWritesNothing(ctx, () => record(ctx, { ...base, identityOutcome: 'confirmed' }), refused('invalid_outcome'));
       expect(await record(ctx, { ...base, identityOutcome: 'not_required' })).toMatchObject({ identityRequired: false, identityOutcome: 'not_required' });
+    });
+
+    // ── ⭐ Story 6.39b (AC5; DL7) — the joining wait, re-read under the lock ──────────────────────────────────────────
+    it('⭐ AC5 — a lock-in event or a length that is ⛔ the member\'s ⇒ `stale` (the defence), ⛔ row; the real one ⇒ recorded, the three columns stored', async () => {
+      const ctx = await claimAt('verifier_review');
+      const receiptId = await withJoiningReceipt(ctx, { lockInDays: 15 });
+      const reviewId = await currentReviewId(ctx);
+      const base = { computedAgainstReviewId: reviewId, feeReceiptId: receiptId };
+      const real = await joiningWaitFor(ctx.tx, ctx.pid, ctx.mid, 'before_death');
+      expect(real.lengthDays).toBe(15);
+      const staleWait = (e: unknown) => refused('stale')(e) && (e as Error).message.includes("the member's joining wait changed");
+      await refusesAndWritesNothing(ctx, () => record(ctx, { ...base, joiningWait: { ...real, lockInEnteredEventId: randomUUID() } }), staleWait);
+      await refusesAndWritesNothing(ctx, () => record(ctx, { ...base, joiningWait: { ...real, lengthDays: 30 } }), staleWait);
+      // The control: the member's real wait (its id in any case) is recorded — and stored as passed, ⛔ recomputed (G3).
+      const result = await record(ctx, { ...base, joiningWait: { ...real, outcome: 'within_wait', lockInEnteredEventId: real.lockInEnteredEventId.toUpperCase() } });
+      expect(result).toMatchObject({ joiningWaitOutcome: 'within_wait', joiningWaitDays: 15, lockInEnteredEventId: real.lockInEnteredEventId });
+      const row = await ctx.client.query(
+        `SELECT joining_wait_outcome, joining_wait_days, lock_in_entered_event_id FROM claim_membership_checks WHERE check_id = $1`,
+        [result.checkId],
+      );
+      expect(row.rows).toEqual([{ joining_wait_outcome: 'within_wait', joining_wait_days: 15, lock_in_entered_event_id: real.lockInEnteredEventId }]);
+      // DL12 — the event carries the outcome CODE (⛔ the length, ⛔ a date).
+      const ev = await ctx.client.query<{ payload: Record<string, unknown> }>(
+        `SELECT payload FROM events_log WHERE stream_id = $1 AND event_type = 'claim.membership_checked' ORDER BY event_version DESC LIMIT 1`,
+        [ctx.cid],
+      );
+      expect(ev.rows[0]!.payload).toMatchObject({ check_id: result.checkId, joining_wait_outcome: 'within_wait' });
+      expect(Object.keys(ev.rows[0]!.payload)).not.toContain('joining_wait_days');
+    });
+
+    it('⭐ AC5 — a stream with ⛔ readable wait at the writer ⇒ `joining_wait_unreadable` (fail closed), ⛔ row', async () => {
+      const ctx = await claimAt('verifier_review');
+      const receiptId = await withJoiningReceipt(ctx, { lockInDays: null });
+      const reviewId = await currentReviewId(ctx);
+      await refusesAndWritesNothing(
+        ctx,
+        () => record(ctx, { computedAgainstReviewId: reviewId, feeReceiptId: receiptId, joiningWait: { outcome: 'wait_completed', lengthDays: 15, lockInEnteredEventId: randomUUID() } }),
+        refused('joining_wait_unreadable'),
+      );
+    });
+
+    it('the SHAPE refuses an unknown wait outcome, a length that is not a positive whole number, and a blocking fee beside `wait_completed` (N5) — `invalid_outcome`, ⛔ row', async () => {
+      const ctx = await claimAt('verifier_review');
+      const receiptId = await withJoiningReceipt(ctx, { lockInDays: 15 });
+      const reviewId = await currentReviewId(ctx);
+      const real = await joiningWaitFor(ctx.tx, ctx.pid, ctx.mid, 'before_death');
+      const base = { computedAgainstReviewId: reviewId, feeReceiptId: receiptId };
+      for (const joiningWait of [
+        { ...real, outcome: 'nearly' as never },
+        { ...real, lengthDays: 0 },
+        { ...real, lengthDays: 1.5 },
+      ]) {
+        await refusesAndWritesNothing(ctx, () => record(ctx, { ...base, joiningWait }), refused('invalid_outcome'));
+      }
+      for (const feeOutcome of ['after_death', 'same_day'] as const) {
+        await refusesAndWritesNothing(ctx, () => record(ctx, { ...base, feeOutcome, joiningWait: { ...real, outcome: 'wait_completed' } }), refused('invalid_outcome'));
+      }
     });
   });
 });

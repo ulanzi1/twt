@@ -15,6 +15,7 @@ import type { AppDeps } from '../../../src/context.js';
 import * as service from '../../../src/modules/auth/admin/admin-auth.service.js';
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
 import type { buildServer } from '../../../src/server.js';
+import { FIXTURE_JOINING_WAIT_DAYS, appendLockInEntered } from '../_joining-wait-fixture.js';
 import { ensureAcceptedDeathCertificate } from '../_nominee-name-check-fixture.js';
 import { makeClient, type TestDeps } from '../_setup.js';
 import type { FakeWebAuthnProvider } from '../_webauthn-fake.js';
@@ -88,6 +89,10 @@ export function feeBankDateWorld(ctx: WorldCtx) {
 
   type WorldOpts = {
     readonly fee?: keyof typeof PAID;
+    /** ⭐ Story 6.39b (TR2) — an explicit recorded-payment instant, overriding `PAID[fee]`. */
+    readonly paidAt?: string;
+    /** ⭐ Story 6.39b (TR1) — the member's joining wait (`lock_in_days_at_join`); `null` = ⛔ `member.lock_in_entered`. */
+    readonly lockInDays?: number | null;
     readonly kyc?: 'digilocker' | 'typed_in';
     readonly utr?: string;
     readonly pariwarId?: string;
@@ -122,7 +127,7 @@ export function feeBankDateWorld(ctx: WorldCtx) {
       await s.client.query(
         `INSERT INTO vyawastha_shulk_receipts (receipt_id, member_id, pariwar_id, tr, utr, amount_inr, payment_method, paid_at, valid_through)
          VALUES ($1, $2, $3, $4, $5, 110, 'upi', $6, '2099-01-01T00:00:00Z')`,
-        [receiptId, memberId, pariwarId, `TR-${randomUUID()}`, utr, PAID[fee]],
+        [receiptId, memberId, pariwarId, `TR-${randomUUID()}`, utr, opts.paidAt ?? PAID[fee]],
       );
       await memberEvent('member.vyawastha_shulk_paid', {
         from_state: 'pending-fee',
@@ -132,6 +137,9 @@ export function feeBankDateWorld(ctx: WorldCtx) {
         utr,
         amount_inr: 110,
       });
+      // ⭐ Story 6.39b (TR1) — the member's joining wait, right after the joining event (`enterLockIn`'s order).
+      const lockInDays = opts.lockInDays === undefined ? FIXTURE_JOINING_WAIT_DAYS : opts.lockInDays;
+      if (lockInDays !== null) await appendLockInEntered(s.client, pariwarId, memberId, lockInDays);
       await s.client.query(
         `INSERT INTO member_postings (member_id, pariwar_id, district, is_retirement, created_at) VALUES ($1, $2, $3, false, now())`,
         [memberId, pariwarId, district],

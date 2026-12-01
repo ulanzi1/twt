@@ -1,0 +1,45 @@
+// Story 6.39b (Task 3.3; DL12; AC11) — `claim.membership_checked` carries the joining-wait half's outcome on NEW events, and
+// an OLD-shaped payload (written before 6.39b, without it) still parses: the schema is `.strict()` and replays every stored
+// row. ⛔ The length, ⛔ a date (N8).
+
+import { describe, expect, it } from 'vitest';
+
+import { CLAIM_EVENT_PAYLOAD_SCHEMAS, ClaimMembershipCheckedPayloadSchema } from '../../src/claim/events.js';
+
+const OLD = {
+  from_state: 'verifier_review',
+  to_state: 'verifier_review',
+  trigger: 'membership_check',
+  actor: 'operator',
+  check_id: '6b1f0b7e-2c56-4b55-9d0b-3a0a2b1c4d5e',
+  death_certificate_review_id: '7c2a1c8f-3d67-4c66-8e1c-4b1b3c2d5e6f',
+  fee_outcome: 'before_death',
+  identity_required: false,
+  identity_outcome: 'not_required',
+  identity_reason: null,
+} as const;
+
+describe('claim.membership_checked — the joining-wait field (Story 6.39b DL12)', () => {
+  it('⭐ a payload written BEFORE 6.39b (⛔ joining_wait_outcome) still parses — the replay leg', () => {
+    expect(ClaimMembershipCheckedPayloadSchema.parse(OLD)).toEqual(OLD);
+    expect(CLAIM_EVENT_PAYLOAD_SCHEMAS['claim.membership_checked']).toBe(ClaimMembershipCheckedPayloadSchema);
+  });
+
+  it('a NEW payload carries either outcome code', () => {
+    for (const joining_wait_outcome of ['wait_completed', 'within_wait'] as const) {
+      expect(ClaimMembershipCheckedPayloadSchema.parse({ ...OLD, joining_wait_outcome })).toMatchObject({ joining_wait_outcome });
+    }
+  });
+
+  it('⛔ an unknown code, a null, the LENGTH or a DATE is refused (N8 — `.strict()`)', () => {
+    for (const extra of [
+      { joining_wait_outcome: 'nearly' },
+      { joining_wait_outcome: null },
+      { joining_wait_days: 15 },
+      { joining_wait_last_day: '2026-05-01' },
+      { joining_day: '2026-04-17' },
+    ]) {
+      expect(ClaimMembershipCheckedPayloadSchema.safeParse({ ...OLD, ...extra }).success, JSON.stringify(extra)).toBe(false);
+    }
+  });
+});

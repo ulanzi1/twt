@@ -709,7 +709,11 @@ export class MembershipCheckRequiredError extends Error {
  *                                  claim's live one naming the joining payment (the finance officer recorded or corrected
  *                                  it since the preview) — its own code, as `check_changed` is its own;
  *   · `same_person`              — Story 6.39a (DL6, N7): the actor recorded the live bank date this check considers —
- *                                  whatever roles they hold, a Super Admin included; another person records the check. */
+ *                                  whatever roles they hold, a Super Admin included; another person records the check;
+ *   · `joining_wait_unreadable`  — ⭐ Story 6.39b (DL7, N4): the member's joining wait cannot be read — ⛔ readable
+ *                                  `member.lock_in_entered` after the joining event (fail closed; the staff line says
+ *                                  "Please tell the Super Admin."). A different length or lock-in event under the lock is
+ *                                  `stale` (a defence: `enterLockIn` writes both events in one transaction). */
 export class MembershipCheckRefusedError extends Error {
   public readonly name = 'MembershipCheckRefusedError';
   public constructor(
@@ -725,7 +729,8 @@ export class MembershipCheckRefusedError extends Error {
       | 'invalid_outcome'
       | 'missing_display'
       | 'bank_date_changed'
-      | 'same_person',
+      | 'same_person'
+      | 'joining_wait_unreadable',
     detail: string,
   ) {
     super(`[membership-check] claim ${claimCaseId}: ${reason} — ${detail}`);

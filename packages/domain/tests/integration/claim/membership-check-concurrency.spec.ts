@@ -32,7 +32,7 @@ import {
 import { bindScopedDb, setPariwarScope } from '../../../src/db.js';
 import { claimId as toClaimId, memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import type { ClaimId } from '../../../src/ids/index.js';
-import { seedAcceptedDeathCertificate, seedEvent, seedMember } from '../_helpers.js';
+import { seedAcceptedDeathCertificate, seedEvent, seedLockInEntered, seedMember } from '../_helpers.js';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
 const hasDatabase = Boolean(DATABASE_URL);
@@ -117,7 +117,7 @@ describe.skipIf(!hasDatabase)('Story 6.39 — membership check two-connection co
    * receipt) and ONE current accepted certificate review — ⛔ membership check yet. Seeded as the superuser (the
    * receipt and the member's event are ⛔ the app role's to write raw), committed.
    */
-  async function claimReadyForCheck(): Promise<{ cid: ClaimId; mid: string; reviewId: string; receiptId: string }> {
+  async function claimReadyForCheck(): Promise<{ cid: ClaimId; mid: string; reviewId: string; receiptId: string; lockInEventId: string }> {
     const cid = toClaimId(randomUUID());
     const client = await pool.connect();
     try {
@@ -134,6 +134,8 @@ describe.skipIf(!hasDatabase)('Story 6.39 — membership check two-connection co
         eventVersion: 3,
         payload: { from_state: 'pending-fee', to_state: 'lock-in', trigger: 'vyawastha_shulk_paid', actor: 'member', utr, amount_inr: 100 },
       });
+      // ⭐ Story 6.39b (TR1) — the member's joining wait, right after the joining event.
+      const lockIn = await seedLockInEntered(tx, PARIWAR, mid, { lengthDays: 15 });
       const receipt = await client.query<{ receipt_id: string }>(
         `INSERT INTO vyawastha_shulk_receipts (member_id, pariwar_id, tr, utr, amount_inr, payment_method, paid_at, valid_through)
          VALUES ($1, $2, $3, $4, 100, 'upi', '2026-01-09T06:00:00Z', '2099-01-01T00:00:00Z') RETURNING receipt_id`,
@@ -161,7 +163,7 @@ describe.skipIf(!hasDatabase)('Story 6.39 — membership check two-connection co
       await emit('verification_in_progress', 'verifier_review', 'claim.verifier_reviewing');
       const reviewId = await seedAcceptedDeathCertificate(client, { pariwarId: PARIWAR, claimCaseId: cid, date: '2026-03-10' });
       await client.query('COMMIT');
-      return { cid, mid, reviewId, receiptId: receipt.rows[0]!.receipt_id };
+      return { cid, mid, reviewId, receiptId: receipt.rows[0]!.receipt_id, lockInEventId: lockIn.eventId };
     } catch (err) {
       await client.query('ROLLBACK').catch(() => undefined);
       throw err;
@@ -171,7 +173,7 @@ describe.skipIf(!hasDatabase)('Story 6.39 — membership check two-connection co
   }
 
   const input = (
-    c: { cid: ClaimId; reviewId: string; receiptId: string },
+    c: { cid: ClaimId; reviewId: string; receiptId: string; lockInEventId: string },
     identityOutcome: 'confirmed' | 'not_confirmed',
   ): RecordMembershipCheckInput => ({
     claimCaseId: c.cid,
@@ -179,6 +181,7 @@ describe.skipIf(!hasDatabase)('Story 6.39 — membership check two-connection co
     computedAgainstReviewId: c.reviewId,
     feeReceiptId: c.receiptId,
     feeOutcome: 'before_death',
+    joiningWait: { outcome: 'wait_completed', lengthDays: 15, lockInEnteredEventId: c.lockInEventId }, // Story 6.39b
     // Each District Admin opened the check BEFORE either recorded — each saw ⛔ live check.
     expectedLiveCheckId: null,
     computedAgainstFeeBankDateId: null, // Story 6.39a — AC5 kind (i): the new required input

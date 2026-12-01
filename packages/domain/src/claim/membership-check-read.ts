@@ -37,6 +37,7 @@ import {
   type MembershipCheckFeeOutcome,
   type MembershipCheckIdentityOutcome,
   type MembershipCheckIdentityReason,
+  type MembershipCheckJoiningWaitOutcome,
   claimMembershipChecks,
 } from '../schema/claim_membership_checks.js';
 import { LockInEnteredPayloadSchema } from '../member/events.js';
@@ -217,6 +218,8 @@ export interface LiveMembershipCheckView {
   readonly checkId: ClaimMembershipCheckId;
   readonly deathCertificateReviewId: DeathCertificateReviewId;
   readonly feeOutcome: MembershipCheckFeeOutcome;
+  /** ⭐ Story 6.39b — the joining-wait half; `null` on a check recorded before 6.39b. */
+  readonly joiningWaitOutcome: MembershipCheckJoiningWaitOutcome | null;
   readonly identityRequired: boolean;
   readonly identityOutcome: MembershipCheckIdentityOutcome;
   readonly identityReason: MembershipCheckIdentityReason | null;
@@ -236,6 +239,7 @@ export async function getLiveMembershipCheck(
       checkId: claimMembershipChecks.checkId,
       deathCertificateReviewId: claimMembershipChecks.deathCertificateReviewId,
       feeOutcome: claimMembershipChecks.feeOutcome,
+      joiningWaitOutcome: claimMembershipChecks.joiningWaitOutcome,
       identityRequired: claimMembershipChecks.identityRequired,
       identityOutcome: claimMembershipChecks.identityOutcome,
       identityReason: claimMembershipChecks.identityReason,

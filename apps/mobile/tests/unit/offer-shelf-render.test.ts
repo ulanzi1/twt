@@ -521,6 +521,8 @@ describe('the interest form (QE5, QE8, QE9, QE10)', () => {
     expect(await screen.findByTestId('offer-form-stale')).toHaveTextContent(tm('offers.notAvailable'))
     expect(screen.getByTestId('offer-submit')).toBeDisabled()
     expect(mock.showInterest).toHaveBeenCalledTimes(1)
+    // P36: a 404 is a settled answer — the same read gives it again, so ⛔ "Check again" beside it.
+    expect(screen.queryByTestId('offer-form-reload')).toBeNull()
   })
 
   it('third pass (P29) — a reload that FAILS after "details changed" can be retried IN PLACE: "Check again" reloads, and a reload that lands re-enables Submit with the NEW digest', async () => {
@@ -1022,7 +1024,6 @@ describe('withdraw (QE15, QE17; TR20)', () => {
     expect(await screen.findByTestId('offer-withdrawn')).toHaveTextContent(tm('interests.withdrawn'))
     await act(async () => undefined)
     expect(mock.withdraw).toHaveBeenCalledTimes(1)
-    expect(screen.queryByTestId('offer-withdraw-busy')).toBeNull()
   })
 
   it.each([

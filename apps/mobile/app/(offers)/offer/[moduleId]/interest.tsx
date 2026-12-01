@@ -97,6 +97,11 @@ export default function OfferInterestScreen(): React.ReactElement {
   // the old data), so Submit waits for it — and a failed reload is SAID (P25), with "Check again" beside it to reload in place: nothing
   // else re-reads this form (⛔ focus, ⛔ foreground), so without it Submit stayed off until the member left (third pass, P29).
   const staleLine = outcome === 'changed' && form.isRefetchError ? readFailureLine(form.error, true) : null
+  // "Check again" only for a reload that MAY succeed next time: ⛔ beside "no longer available" / "already shown" — the same read gives
+  // the same answer (third pass re-review, P36).
+  const staleCode = offerErrorCode(form.error)
+  const reloadable =
+    staleLine !== null && staleCode !== CODES.offerNotFound && staleCode !== CODES.offerRouteMismatch && staleCode !== CODES.interestAlreadyShown
   const stale = outcome === 'changed' && (form.isFetching || form.isRefetchError)
 
   const run = async (): Promise<void> => {
@@ -229,15 +234,17 @@ export default function OfferInterestScreen(): React.ReactElement {
           {staleLine !== null ? (
             <YStack gap={8}>
               <AnnouncedText text={staleLine} fontSize="$3" testID="offer-form-stale" />
-              <Button
-                accessibilityRole="button"
-                disabled={form.isFetching}
-                accessibilityState={{ disabled: form.isFetching }}
-                onPress={() => void form.refetch()}
-                testID="offer-form-reload"
-              >
-                {t('offers.checkAgain')}
-              </Button>
+              {reloadable ? (
+                <Button
+                  accessibilityRole="button"
+                  disabled={form.isFetching}
+                  accessibilityState={{ disabled: form.isFetching }}
+                  onPress={() => void form.refetch()}
+                  testID="offer-form-reload"
+                >
+                  {t('offers.checkAgain')}
+                </Button>
+              ) : null}
             </YStack>
           ) : null}
         </YStack>

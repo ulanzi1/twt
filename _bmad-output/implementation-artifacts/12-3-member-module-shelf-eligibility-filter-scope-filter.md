@@ -56,7 +56,7 @@ branch (`-366` decision 6).
 
 # Story 12.3: Member Module Shelf — Eligibility Filter + Scope Filter `[SURFACE]`
 
-Status: in-progress
+Status: review
 
 ## ⭐⭐ WHAT THIS STORY IS, IN ONE PARAGRAPH
 
@@ -1029,7 +1029,7 @@ Each line that APPEARS ON THE CONSENT FORM is in PQ3's table, never here.
       `$comment` cite `-537` Q3 A, never DRAFT); real-`t()` legs; `microcopy.yaml` `code_globs`; Tamagui tokens only; the new offer-file fence; render tests
       (jsdom).
       Typed routes: generate `.expo/types` and run `tsc` both ways ([[project_mobile_typed_routes_worktree]]).
-- [ ] **Task 9 — docs, gates, records (AC13)** — the friction-budget rows + disposition in the root `friction-budget.md` (QE14: the
+- [x] **Task 9 — docs, gates, records (AC13)** — the friction-budget rows + disposition in the root `friction-budget.md` (QE14: the
       R5 step, the consent form, the withdraw confirmation — answering the 12.5b disposition's item 3); the fences (partner-boundary,
       marketplace module state, access-wrapper, domain-accessor, the `apps/api` unit source fence —
       [[project_source_fence_lives_in_api_unit_suite]], microcopy, i18n parity, catalog registration); `ci:local` on a FRESH
@@ -1246,6 +1246,54 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story` ("12.3 on worktree, rebase
 - **2026-12-01 — Task 0.4 deviation (recorded, not hidden).** The task asks for *"a dated pointer under Story 3.14 in `epics.md`"*
   for RD5, but `epics.md` has NO Story 3.14 section (row `3-14-lock-in-expiry-producer` exists only in `sprint-status.yaml`). The
   pointer is a dated comment beside that row instead, and RD5's own dated line says so.
+- **2026-12-01 — Task 9 device pass (Pixel_9 AVD, Android dev client, Metro from this worktree, the local API on a story container;
+  app language हिन्दी; a seeded joined member with NO stored language, KYC name "रीना कुमारी सिंह", district Patna; offers seeded
+  through the real `authorModule` / `activateModule` by an untracked `apps/api/device-seed-12-3.local.ts`, deleted after).**
+  Per screen:
+  - **Home shelf** — "सदस्यों के लिए ऑफ़र" below the fee card; each card shows the partner (Hindi name), the offer, the description and
+    one action; a `trust_sends` card after a submit shows "आपने 01-12-2026 को रुचि दिखाई।" + "मेरी रुचि वापस लें"; a withdrawn one
+    "आपने 01-12-2026 को अपनी रुचि वापस ली।" with no button; the link "जिन ऑफ़र में आपने रुचि दिखाई" below the cards. `card_shown`
+    rose by one per card per shelf LOAD (13 → 15 across a relaunch and the refetch after a submit; TR27 — not per re-render).
+  - **Interest form** — title "इस ऑफ़र में रुचि दिखाएँ"; the lead line, the four details (the name WHOLE, `+919811122233`, Patna),
+    the language question naming the partner, the partner's-terms line, the consent sentence, ONE button "सहमत हूँ, भेजें". The
+    button is OFF until a language is picked (dump: `offer-submit enabled=false` → `true` after हिन्दी — after fix 3 below). The
+    stored consent: locale `hi`, `copyVersion` `interestForm.consent@2026-12-01-537`, the Hindi text.
+  - **Submit** — returns to home and the card flips to "रुचि दिखाई" (after fixes 1–2); one lead per press (DB count +1 each time).
+  - **Withdraw** — "मेरी रुचि वापस लें" → "क्या आप इस ऑफ़र से अपनी रुचि वापस लेना चाहते हैं?" with "वापस लें" / "रहने दें" →
+    "वापस लें" → the card reads "…अपनी रुचि वापस ली।"; the DB: the lead's consent `revoked_at` set, reason
+    `member_withdrew_interest` (the lead row stays `due` for the dispatcher's `consent_revoked` tick, as designed).
+  - **Interests screen** — title from the group layout; newest first; the withdrawn interest shows both dates and no button; the
+    others keep "मेरी रुचि वापस लें".
+  - **Partner's-page step (LIC, `partner_form`)** — the notice ALONE ("आपको एलआईसी के पेज पर भेजा जा रहा है, …") with "आगे बढ़ें" /
+    "वापस जाएँ"; "वापस जाएँ" returns home and counts nothing more; "आगे बढ़ें" opened Chrome (`went_to_partner` +1) and Back to the
+    app counted `came_back` +1 (`card_opened` +1 on each open of the step).
+  - **TalkBack (TTS off, focus walked with TAB, speech read from logcat `SpeechControllerImpl`)** — home: "सदस्यता शुल्क. Heading",
+    every offer button by its Hindi text + "Button", the interests link; the form: "checked. हिन्दी. Button" / "not checked. English.
+    Button" / "सहमत हूँ, भेजें. Button" (before fix 3 it said "… Button. disabled" on a working button). A submit with TalkBack ON
+    returned home with no crash. **Second TalkBack round (fresh container, a re-signed-in member, after `cc19d637`):** the
+    withdraw press said NOTHING (the pressed button vanished, focus fell to the top, the question had no announcement) and the
+    partner's-page step said only "Navigate up. Button" (empty header title; TAB skips the notice) — fixes 4–5 below; after them
+    TalkBack logged *"क्या आप इस ऑफ़र से अपनी रुचि वापस लेना चाहते हैं?"* on the press AND on a repeated press (sent distinct by
+    `announce()`), *"आपकी रुचि वापस ले ली गई है।"* after "वापस लें" (the done line's own live region — it was already spoken before
+    the fix), and *"आपको एलआईसी के पेज पर भेजा जा रहा है, जहाँ एलआईसी आपसे संपर्क की जानकारी माँग सकता है।"* on opening the LIC
+    step; Continue → Chrome → Back with TalkBack on counted `went_to_partner` and `came_back` once each. Observations, ⛔ changed
+    (each needs new member-facing words, so approval first): the card buttons are spoken without the offer's name when reached by
+    TAB (swipe navigation reads the card's header text first); TAB reached the interests link before the card buttons; "रहने दें"
+    closes the confirmation silently (focus to the top). One launch, right after a `ci:local` run, died with a native SIGSEGV on the
+    JS thread (`mqt_v_js`) before any screen; the next launch was clean and it did ⛔ recur in the three launches after it — recorded, cause
+    unproven.
+  **Three defects found and fixed (`cc19d637`):** (1) after a recorded interest the form STAYED — `usePreventRemove` reads the
+  last render, so the `router.back()` in the resolving tick was swallowed; (2) with that fixed, the pop CRASHED react-native-screens
+  on Fabric (*"ScreenStackFragment added into a non-stack container"*, a red box; the lead was recorded) — native-stack maps the
+  prevent flag and in-screen header options to native header props updated during the pop: static options did not help; Back is now
+  held by a `beforeRemove` listener on a ref (cleared before `router.back()`), the titles moved to `(offers)/_layout.tsx`, and no
+  screen sets options; (3) TalkBack said "disabled" and `uiautomator` read `enabled=false` on a submit button that WORKED (the press
+  recorded a lead) — Tamagui's `disabled` left the native accessibility state at its mount value; every offer button that can be
+  disabled now passes `accessibilityState={{ disabled }}` explicitly, as `(signup)/tc.tsx` and the other forms do. Each has a test
+  that fails on the old code (mutant: drop the submit's explicit state ⇒ the render leg and the sources pin RED). **Two more
+  (`fd213953`, TR20 — the story's own trap, missed in Task 8):** (4) the withdraw confirmation is announced through
+  `useAnnounceOnChange` when it appears; (5) the partner's-page notice is announced when the step opens. Both reuse approved words
+  (`interests.withdrawConfirm`, `partnerForm.notice`); each render leg was RED before its fix.
 
 ### Completion Notes List
 
@@ -1318,6 +1366,17 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story` ("12.3 on worktree, rebase
   with a root dynamic segment (a planted `(offers)/[moduleId]/interest.tsx` turns it RED). Mobile suite 2956/2956; `tsc` both with and
   without `.expo/types`; microcopy gate covers the new files (a planted `#363` caught). Mutants RED: per-load count set, a fresh key on
   "Check again", the listener after the open. **Not done here:** the device pass (Task 9).
+- **Task 9 (2026-12-01).** Friction rows (three) + the Story 12.3 disposition in the root `friction-budget.md`; roster dated lines
+  Row 26, Row 54 (g), Row 54 (d) *"withdraw act built by 12.3 — copy approval is PQ3"*, Row 55 (pointer to Row 62) and Row 62 (a) /
+  (d) (built / run on the branch, ⛔ MET until landed); Row 54 (i) is left for `done`. **The device pass** (Debug Log, per screen) found
+  FIVE defects, all fixed with RED-first tests: the form stayed after a recorded interest, the pop then crashed react-native-screens,
+  TalkBack said "disabled" on a working submit (`cc19d637`), and the withdraw confirmation and the partner's-page notice were silent
+  — TR20 had named the helper and Task 8 had not used it (`fd213953`). Three observations need new member-facing words and are ⛔
+  changed. **Gates:** `ci:local` at `fd213953` on a freshly recreated postgres:16.16 container (DB `twt_dev`): **41/41 green**. Two
+  earlier full runs were red on ONE test each in packages this story does not touch, each recorded rather than hidden: at the Task 8
+  tip `platform-adapters` (a GCS test timeout; 3/3 green alone), and at `cc19d637` `validity-service`
+  `measured-validation-fr12a.spec.ts` (p95 2409 ms vs a 2000 ms budget — the AVD was running on the same Mac; green at `fd213953`
+  with the AVD off). Mobile suite 147 files / 2960 tests. The local seed file and the copied `.env` files were never committed.
 
 - 2026-12-01 — story created by `bmad-create-story 12.3` (Claude Opus 5.5): context from five read-only research passes
   (governance, prior stories, domain/API, mobile, planning docs). Ultimate context engine analysis completed — comprehensive
@@ -1357,7 +1416,10 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story` ("12.3 on worktree, rebase
 - `apps/mobile/tests/unit/{offer-shelf-sources,offer-copy,offer-shelf-render}.test.ts` (new) · `apps/mobile/tests/unit/app-link-route-map.test.ts`
 - Records: `_bmad-output/implementation-artifacts/12-3-member-module-shelf-eligibility-filter-scope-filter.md`,
   `_bmad-output/implementation-artifacts/sprint-status.yaml`, `_bmad-output/implementation-artifacts/deferred-work.md`,
-  `_bmad-output/planning-artifacts/epics.md`, `docs/launch-gate-inventory/inventory-roster.md`
+  `_bmad-output/planning-artifacts/epics.md`, `docs/launch-gate-inventory/inventory-roster.md`, `friction-budget.md`
+- Device-pass fixes (Task 9): `apps/mobile/app/(offers)/{_layout,offer-interests}.tsx`,
+  `apps/mobile/app/(offers)/offer/[moduleId]/{interest,partner-page}.tsx`, `apps/mobile/components/offer-shelf/{OfferShelf,WithdrawInterest}.tsx`,
+  `apps/mobile/tests/unit/{offer-shelf-render,offer-shelf-sources}.test.ts` (no new files)
 
 ### Change Log
 
@@ -1421,3 +1483,6 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story` ("12.3 on worktree, rebase
 - 2026-12-01 — v1.5 (dev started, `bmad-dev-story`): rebased onto `1aa4c4ae` (SHA map in the Debug Log); ledger `d` / `h` relabelled
   `l` / `m`; Task 0.1 (G1–G27 unaffected by 6.39b; numbers `0227`, Row 62; KC-2 checked) and Task 0.4 (deferred-work KC section +
   25 dated lines, roster Row 62, `epics.md` R5 note, the RD5 pointer beside row `3-14`) done; row ready-for-dev → in-progress.
+- 2026-12-01 — v1.6 (dev complete): Tasks 1–9 done. The device pass (Hindi, TalkBack) found five defects, all fixed (`cc19d637`,
+  `fd213953`); `ci:local` 41/41 at `fd213953` on a fresh container; Row 62 (a) / (d) dated (⛔ MET until landed). Status → review;
+  row in-progress → review; ledger `2026-12-01o`.

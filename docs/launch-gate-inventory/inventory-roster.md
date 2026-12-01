@@ -1901,3 +1901,14 @@ a production build, the browser console (⛔ captured), the member app.
 - **notes:** ⛔ feature flag holds the shelf (`-538` QE21 A): this row is the only hold before go-live; after go-live, withdrawing an
   offer (Story 12.2) removes it from every shelf within one request.
 - **dated lines (appended later — the criteria above are never edited, [[feedback_supersede_never_reinterpret]]):**
+  - **2026-12-01 — (a) built and (d) run on the story branch, ⛔ landed — neither is MET until this code lands unchanged** (Story 12.3,
+    `story/12-3-member-module-shelf-eligibility-filter-scope-filter` at `fd213953`; `ci:local` 41/41 on a fresh postgres:16.16
+    container). **(a):** the `-537` answers are built — Q1 A (no fee words in the app's offer copy, en or hi — a partner's own description is the partner's), Q2 A (the member's own dates only,
+    in the app and `profile.json` `partnerOfferInterests`), Q3 A (the form and withdraw words as approved, en + hi). **(d):** the
+    device pass ran on the Pixel_9 AVD in Hindi with TalkBack (TTS off, speech read from the log) over the shelf, the form, the
+    partner's-page step and withdraw — recorded per screen in the story's Debug Log. It found five defects, all fixed before this
+    line (`cc19d637`, `fd213953`): the form stayed after a recorded interest; the pop then crashed react-native-screens; TalkBack
+    said "disabled" on a working submit; the withdraw confirmation and the partner's-page notice were silent. Three observations
+    need new member-facing words and are ⛔ changed (the story's Debug Log): card buttons spoken without the offer's name under
+    TAB, TAB order reaching the interests link first, "रहने दें" closing silently. A code-review change to these screens re-opens
+    (d) for the changed screen.

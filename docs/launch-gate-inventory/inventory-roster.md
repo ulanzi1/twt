@@ -1515,6 +1515,22 @@ observes these.
     *"यह दावा स्वीकृत नहीं हुआ, क्योंकि मृत्यु के समय तक सदस्य बनने के बाद की उनकी प्रतीक्षा अवधि पूरी नहीं हुई थी। यदि आपको लगता है कि यह भूल थी, तो आप हमसे इसे फिर से देखने के लिए कह सकते हैं।"*) —
     BigDev's words: *"Hindi is fine"*. With the Panel's approval of the words ([`2026-12-01-536`](../../.decision-log.md#decision-2026-12-01-536) Q1 B), every part of (b) is met: drafted
     in English and Hindi, the Hindi reviewed by BigDev, approved by the Panel before use. (a) still owes the landing; (c) OPEN.
+  - **2026-12-01 — (c) STAFF HALF SEEN in a real browser; (c) stays OPEN** (BigDev: *"complete the browser check"*): the installed Chrome on this Mac (Claude in Chrome, `isLocal: true`), admin Vite on `localhost:3001` → the API on `:3000`
+(a throwaway, uncommitted launcher spec on the story container `twt-6-39b-pg`; sessions minted through the REAL passkey routes and set by
+a cookie helper — ⛔ passkey in the browser), ONE Pariwar with four seeded claims, the date of death tomorrow (2026-12-02):
+(1) WITHIN the wait (joined 2026-11-26, 15 days) — the console showed *"Joining wait: the member died within it (the wait was 15 days;
+its last day was 2026-12-10)."* and the approved note word for word, ⛔ the fee note; the District Admin RECORDED the check; the gate
+line became DL10 1a word for word and Approve stayed disabled; a deny with "Fee paid, or Submit pressed, after the death" was REFUSED
+in its approved words; the deny with "Died within the joining wait" (offered in its words) went through — the DB: `denied`,
+`died_within_joining_wait`. (2) WAIT OVER (joined 2026-10-22) — *"Joining wait: over before the death (the wait was 15 days; its last
+day was 2026-11-05)."*, ⛔ note; recorded ⇒ "The membership check has passed.", Approve enabled. (3) UNREADABLE (⛔ lock-in event) —
+the `role="alert"` line DL10 item 6 word for word, ⛔ wait line, ⛔ form. (4) The FINAL VOTE (cycle-freeze page, the Pariwar Admin):
+a P1-approved claim whose live check (raw) found the death within the wait — Approve answered DL10 1b word for word; the reason list
+showed "Died within the joining wait" (⛔ the raw code); the deny with it went through — the DB: `denied`, `frozen_vote`,
+`died_within_joining_wait`. The API's captured log (134 lines, 11 of them the membership-check route) and the three claims' events
+carry ⛔ planted date. ⛔ Faults injected. **Not shown:** the R9 panel's and the closure surfaces' words (component + API legs only),
+a production build, the browser console (⛔ captured), the member app.
+    (c)'s MEMBER half waits on row `6-40` (the appeal card on ⛔ screen) — ⛔ leg marked met.
 
 
 ## Row 61 — Story 3.16: photos of ID documents when DigiLocker does not work (decision-authored, `-531` / `-532`)

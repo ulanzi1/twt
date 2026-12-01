@@ -861,9 +861,24 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 6.39b on worktree`, 2026-12
   read of it is owed (Row 60 (b)).
 - **2026-12-01 — the Hindi B sentence READ by BigDev** (shown in full in session; BigDev: *"Hindi is fine, complete the browser
   check"*): the `$comment` in both `claim.json` files says so; roster Row 60 (b) MET (a dated line).
-- **Browser pass (AC10's last item) — UN-ATTESTED.** ⛔ Run in this session ([[feedback_record_unattested_no_backfill]]); the
-  component legs cover the console's lines, note and alert, and the cycle-freeze label, filter and guard words. Roster Row 60 (c)'s
-  staff half stays OPEN.
+- **Browser pass (AC10's last item) — first recorded UN-ATTESTED; then RUN 2026-12-01** (BigDev: *"complete the browser check"*):
+  the installed Chrome on this Mac (Claude in Chrome, `isLocal: true`), admin Vite on `localhost:3001` → the API on `:3000`
+  (a throwaway, uncommitted launcher spec on the story container `twt-6-39b-pg`; sessions minted through the REAL passkey routes and set by
+  a cookie helper — ⛔ passkey in the browser), ONE Pariwar with four seeded claims, the date of death tomorrow (2026-12-02):
+  (1) WITHIN the wait (joined 2026-11-26, 15 days) — the console showed *"Joining wait: the member died within it (the wait was 15 days;
+  its last day was 2026-12-10)."* and the approved note word for word, ⛔ the fee note; the District Admin RECORDED the check; the gate
+  line became DL10 1a word for word and Approve stayed disabled; a deny with "Fee paid, or Submit pressed, after the death" was REFUSED
+  in its approved words; the deny with "Died within the joining wait" (offered in its words) went through — the DB: `denied`,
+  `died_within_joining_wait`. (2) WAIT OVER (joined 2026-10-22) — *"Joining wait: over before the death (the wait was 15 days; its last
+  day was 2026-11-05)."*, ⛔ note; recorded ⇒ "The membership check has passed.", Approve enabled. (3) UNREADABLE (⛔ lock-in event) —
+  the `role="alert"` line DL10 item 6 word for word, ⛔ wait line, ⛔ form. (4) The FINAL VOTE (cycle-freeze page, the Pariwar Admin):
+  a P1-approved claim whose live check (raw) found the death within the wait — Approve answered DL10 1b word for word; the reason list
+  showed "Died within the joining wait" (⛔ the raw code); the deny with it went through — the DB: `denied`, `frozen_vote`,
+  `died_within_joining_wait`. The API's captured log (134 lines, 11 of them the membership-check route) and the three claims' events
+  carry ⛔ planted date. ⛔ Faults injected. **Not shown:** the R9 panel's and the closure surfaces' words (component + API legs only),
+  a production build, the browser console (⛔ captured), the member app.
+  One new LOW finding: 6.39b-BP-W1 (the console's "Recorded check" line omits the wait half — `deferred-work.md`). Launcher spec,
+  helper, Vite and the probe stopped and removed; ⛔ committed.
 
 ### Completion Notes List
 
@@ -1028,6 +1043,9 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 6.39b on worktree`, 2026-12
 
 - 2026-12-01 — v1.0: created by `bmad-create-story 6.39b` at `49c79179` (three read-only research passes); DL1–DL14 PROPOSED; W1 / PQ1 /
   PQ2 for one note at Task 0.5; row `backlog → ready-for-dev` (ledger `2026-12-01a`).
+- 2026-12-01 — v1.5: Row 60 (b) MET (BigDev read the Hindi B sentence); the REAL-BROWSER pass ran — the staff half of Row 60 (c)
+  seen (the console's three wait states, the deny on both surfaces); 6.39b-D1 closed; one LOW finding, 6.39b-BP-W1 (ledger
+  `2026-12-01g`, `2026-12-01h`).
 - 2026-12-01 — v1.4: the Panel ruled `-536` (Q1 B, Q2 A, Q3 A); the family's line rebuilt as option B (⛔ the number; the member
   read's `joining_wait_days` removed); records (the note's RULED block, Row 60, deferred-work, friction-budget; ledger `2026-12-01f`).
 - 2026-12-01 — v1.3: the pre-existing 6.25 time bomb (6.39b-D2) fixed on this branch at BigDev's request — two test files, `REFUSED_AT`

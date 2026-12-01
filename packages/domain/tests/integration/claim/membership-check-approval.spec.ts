@@ -570,7 +570,7 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check approval gate
   });
 
   // ── AC16 through an appeal — the reason follows the denial that MADE the claim denied (code review 2026-11-21) ──
-  // ⭐ Story 6.39b (AC8; DL9) — the SAME read names the joining-wait refusal, with the length on the claim's live check.
+  // ⭐ Story 6.39b (AC8; DL9) — the SAME read names the joining-wait refusal: the reason only (`-536` Q1 B), ⛔ a length.
   describe('Story 6.39b AC8 — `readStandingMembershipRefusal` names a refusal for a death within the joining wait', () => {
     it('the P1 denial with `died_within_joining_wait` ⇒ the reason (`-536` Q1 B: ⛔ a length); another reason ⇒ null; not yet denied ⇒ null', async () => {
       const ctx = await claimAt('verifier_review', { membershipCheck: 'skip' });

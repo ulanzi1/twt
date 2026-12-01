@@ -214,8 +214,9 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
       await emit('intake_converged', 'documents_pending', 'claim.documents_received');
       await emit('documents_pending', 'verification_in_progress', 'claim.peer_mesh_pinged', { selected_member_ids: [randomUUID()], metric_id: 'district_cohort_v1', metric_version: 1 });
       await emit('verification_in_progress', 'verifier_review', 'claim.verifier_reviewing');
-      // ⭐ Story 6.39b — a wait refusal stands on a live check that found the death within the wait (its 15-day length is what
-      // the family is told): the accepted certificate and the check, RAW, before the denial.
+      // ⭐ Story 6.39b — a PLANT (`-536` Q1 B): the claim carries a live check that found the death within a 15-day wait, although the family's
+      // read (`readStandingMembershipRefusal`) names the standing refusal from the denial event and its decision row, ⛔ from any check. The
+      // wait test's "no length, no wait code on the wire" assertions can fail ONLY if that ever changes — with no check on file they could not.
       if (reasonCode === 'died_within_joining_wait') {
         const reviewId = await ensureAcceptedDeathCertificate(deps, scopeTx, pariwarId, String(claimCaseId), { date: '2026-05-01' });
         await seedMembershipCheck(scopeTx, {

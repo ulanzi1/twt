@@ -35,17 +35,19 @@ type Json = Record<string, unknown>;
 const DEATH = '2026-05-01';
 /** Instants on the Indian calendar days before / of / after the death (IST = UTC+05:30). */
 // ⭐ Story 6.39b (TR2) — `before_death` RE-DATED from 30 April to 1 April: with the world's 15-day joining wait (covered from
-// 16 April) the death on 1 May falls AFTER the wait, so the passing legs still pass for the reason they always did. Its
-// within-wait twin is `within_wait` (25 April: the fee before the death, the death on the wait's 7th day).
+// 16 April) the death on 1 May falls AFTER the wait, so the passing legs still pass for the reason they always did. `same_day` and
+// `after_death` are within the wait too (the death is on or before the joining day) and the FEE answers first (N5) — their legs assert it.
+// ⛔ NOT in this spec: a fee paid BEFORE the death with the death INSIDE the wait (after the joining day) — `fee_blocks_approval: fee !==
+// 'before_death'` would be wrong for such a key. That case lives in `membership-check-joining-wait.spec.ts` (AC4 (i)),
+// `membership-check-submitted.spec.ts` and `fee-bank-date-check.spec.ts`.
 const PAID = {
   before_death: '2026-04-01T06:00:00.000Z', // 1 April 11:30 IST — the wait's last day 15 April
   same_day: '2026-05-01T06:00:00.000Z', // 1 May 11:30 IST
   after_death: '2026-05-02T06:00:00.000Z', // 2 May 11:30 IST
-  within_wait: '2026-04-25T06:00:00.000Z', // 25 April 11:30 IST — the wait's last day 9 May
 } as const;
-const FEE_DATE = { before_death: '2026-04-01', same_day: '2026-05-01', after_death: '2026-05-02', within_wait: '2026-04-25' } as const;
+const FEE_DATE = { before_death: '2026-04-01', same_day: '2026-05-01', after_death: '2026-05-02' } as const;
 /** The wait's LAST day per fee date, for the world's 15-day wait (joining day + 14). */
-const WAIT_LAST_DAY = { before_death: '2026-04-15', same_day: '2026-05-15', after_death: '2026-05-16', within_wait: '2026-05-09' } as const;
+const WAIT_LAST_DAY = { before_death: '2026-04-15', same_day: '2026-05-15', after_death: '2026-05-16' } as const;
 const NOTE = 'ZZ-MEMBERSHIP-NOTE-PLAINTEXT';
 const NAME = 'ZZ-PLANTED-DECEASED-NAME';
 

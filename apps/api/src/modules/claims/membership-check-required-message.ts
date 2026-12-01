@@ -32,9 +32,9 @@ export function membershipCheckRequiredMessage(reason: claim.MembershipCheckWait
 
 /** The deny-reason guard's refusal (DL9, DL12) — `<prefix>.fee_paid_after_death_not_shown`. */
 // ⭐ Story 3.17 (DL11 item 6; `-524` item 9, amending `-476`).
+export const FEE_PAID_AFTER_DEATH_NOT_SHOWN_MESSAGE =
+  'This reason can be used only when the membership check found the fee was not paid before the date of death, or — for a member judged by the day of Submit — that Submit was on or after the date of death.';
+
 /** ⭐ Story 6.39b (DL10 item 7 — `2026-12-01-535` item 2, approved word for word) — `<prefix>.died_within_joining_wait_not_shown`. */
 export const DIED_WITHIN_JOINING_WAIT_NOT_SHOWN_MESSAGE =
   'This reason can be used only while the membership check shows the member died within the joining wait.';
-
-export const FEE_PAID_AFTER_DEATH_NOT_SHOWN_MESSAGE =
-  'This reason can be used only when the membership check found the fee was not paid before the date of death, or — for a member judged by the day of Submit — that Submit was on or after the date of death.';

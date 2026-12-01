@@ -1,11 +1,12 @@
 // Story 6.39b (AC9; DL11) — the family's joining-wait line resolves through the REAL `t()`, in BOTH locales, WORD FOR WORD as the
-// Panel ruled it ([[feedback_stub_must_call_not_transcribe]] — no render harness exists, so the pure view's key stands in for the
-// screen; the card calls exactly `t(view.eligibleKey)`).
+// Panel ruled it ([[feedback_stub_must_call_not_transcribe]]). ⛔ This test does not render the card: the pure view's key stands in for
+// the screen, and that `AppealStatusCard.tsx` calls exactly `t(view.eligibleKey)` is read from source, ⛔ run here (a 6.36c render
+// harness exists — `announcement-channels-render.test.ts` and its siblings — but AC9 asks for no render leg).
 //
 // ⭐ `2026-12-01-536` Q1 B (Trustee-ratified, DR + KB): the words WITHOUT the number of days. The English is the Panel's as put; the
-// Hindi is candidate (ii) — read by BigDev on 2026-12-01 with the number — less "{days} दिन की", as the note put it (BigDev's read of
-// the full sentence is owed: Row 60 (b)). This proves the KEY resolves — ⛔ that a family sees it (the card is mounted on ⛔ screen
-// yet: row `6-40`, TR10).
+// Hindi is candidate (ii) — read by BigDev on 2026-12-01 with the number — less "{days} दिन की", as the note put it; BigDev then read
+// the full sentence the same day (roster Row 60 (b) MET). This proves the KEY resolves — ⛔ that a family sees it (the card is mounted
+// on ⛔ screen yet: row `6-40`, TR10).
 
 import { t } from '@twt/i18n'
 import { describe, expect, it } from 'vitest'
@@ -30,9 +31,9 @@ const view = deriveAppealView({
   refusal_reason: 'not_through_joining_wait',
 })
 
-describe('Story 6.39b — the family is told why: the joining wait (`-536` Q1 B)', () => {
+describe('Story 6.39b — the joining-wait key resolves to the approved words (`-536` Q1 B)', () => {
   for (const locale of ['en', 'hi'] as const) {
-    it(`[${locale}] the view's key resolves — with ⛔ params, as the card calls it — to the approved sentence exactly`, () => {
+    it(`[${locale}] the view's key resolves, with no params, to the approved sentence exactly`, () => {
       expect(view.eligibleKey).toBe(REFUSED_WITHIN_WAIT_KEY)
       expect(claimT(view.eligibleKey, locale)).toBe(APPROVED[locale])
     })

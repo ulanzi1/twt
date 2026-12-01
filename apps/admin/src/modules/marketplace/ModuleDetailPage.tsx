@@ -23,6 +23,9 @@
 // written with — the server answers 409 `module.lead_route_mismatch` otherwise, with ⛔ write). An offer that uses the partner's own
 // page shows its FIGURES — the Trust's own counts and the partner's totals, every figure below 5 as "fewer than 5" (the server never
 // sends one) — and a form to enter the partner's totals for a period. ⛔ A member anywhere on this page.
+//
+// ⭐ Story 12.3 (`2026-12-01-538` QE3 A, QE16 A): the offer's place on the members' offer list (a position the admins set) and, for an
+// offer whose details the Trust sends, the interests withdrawn after the details were sent — `ModuleShelfSection`. ⛔ A member name.
 
 import {
   MODULE_PARTNER_FORM_STAGES_MAX as TOTALS_STAGES_MAX,
@@ -56,6 +59,7 @@ import {
 } from './derive.js';
 import { focusIfUnclaimed } from './focus.js';
 import { resolveEn as t } from './i18n-en.js';
+import { ModuleShelfSection } from './ModuleShelfSection.js';
 
 export interface ModuleDetailPageProps {
   pariwarId: string;
@@ -327,6 +331,10 @@ export function ModuleDetailPage({
       <p className="text-sm" data-testid="module-detail-publication">
         {describePublication(m.publication, m.current_state)}
       </p>
+
+      {/* Story 12.3 (QE3 A, QE16 A) — the place on the members' offer list, and (for an offer whose details the Trust sends) the staff
+          list of interests withdrawn after the details were sent. */}
+      <ModuleShelfSection pariwarId={pariwarId} moduleId={m.module_id} sendsDetails={m.lead_route === 'trust_sends'} />
 
       {m.current_state === 'draft' ? (
         <div className="flex flex-col gap-2 rounded border p-3" data-testid="module-publish">

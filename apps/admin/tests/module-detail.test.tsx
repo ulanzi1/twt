@@ -18,6 +18,9 @@ const getModuleDetail = vi.fn();
 const publishModule = vi.fn();
 const withdrawModule = vi.fn();
 const requestStepUp = vi.fn();
+const getModuleShelfPosition = vi.fn();
+const setModuleShelfPosition = vi.fn();
+const listModuleWithdrawnAfterDelivery = vi.fn();
 const verifyStepUp = vi.fn();
 vi.mock('../src/api/client.js', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
@@ -28,6 +31,9 @@ vi.mock('../src/api/client.js', async (importOriginal) => {
     withdrawModule: (p: string, m: string, k: string) => withdrawModule(p, m, k),
     requestStepUp: (c: string) => requestStepUp(c),
     verifyStepUp: (o: string) => verifyStepUp(o),
+    getModuleShelfPosition: (p: string, m: string) => getModuleShelfPosition(p, m),
+    setModuleShelfPosition: (p: string, m: string, n: number, k: string) => setModuleShelfPosition(p, m, n, k),
+    listModuleWithdrawnAfterDelivery: (p: string, m: string) => listModuleWithdrawnAfterDelivery(p, m),
   };
 });
 
@@ -72,7 +78,11 @@ function detail(over: Partial<ModuleDetailResponse> = {}): ModuleDetailResponse 
 }
 
 beforeEach(() => {
-  for (const f of [getModuleDetail, publishModule, withdrawModule, requestStepUp, verifyStepUp]) f.mockReset();
+  for (const f of [getModuleDetail, publishModule, withdrawModule, requestStepUp, verifyStepUp, getModuleShelfPosition, setModuleShelfPosition, listModuleWithdrawnAfterDelivery]) {
+    f.mockReset();
+  }
+  getModuleShelfPosition.mockResolvedValue({ position: null });
+  listModuleWithdrawnAfterDelivery.mockResolvedValue({ items: [] });
 });
 
 function render(): void {
@@ -556,3 +566,74 @@ describe('withdrawModule — the fetcher sends `{}` (QE15)', () => {
     }
   });
 });
+
+// ── Story 12.3 (`2026-12-01-538` QE3 A, QE16 A; AC10, AC7) — the place on the members' offer list; the staff list ─────────────────────
+describe('ModuleDetailPage — the shelf section (Story 12.3)', () => {
+  it('QE3 A: no position yet; a non-number / 0 / 10000 keeps Save disabled with the reason; 7 saves with a fresh key and is said in the live region', async () => {
+    getModuleDetail.mockResolvedValue(detail({ current_state: 'active' }));
+    setModuleShelfPosition.mockResolvedValue({ position: 7 });
+    render();
+    expect(await screen.findByTestId('module-shelf-current')).toHaveTextContent(t('module.shelf.none'));
+    const input = screen.getByTestId('module-shelf-input');
+    const save = screen.getByTestId('module-shelf-save');
+    expect(save).toBeDisabled();
+    for (const bad of ['abc', '0', '10000', '1.5', '-3']) {
+      fireEvent.change(input, { target: { value: bad } });
+      expect(save, bad).toBeDisabled();
+      expect(screen.getByTestId('module-shelf-reason')).toHaveTextContent(t('module.shelf.invalid'));
+    }
+    fireEvent.change(input, { target: { value: '7' } });
+    expect(save).toBeEnabled();
+    expect(screen.getByTestId('module-shelf-reason')).toHaveTextContent('');
+    getModuleShelfPosition.mockResolvedValue({ position: 7 });
+    fireEvent.click(save);
+    await waitFor(() => expect(setModuleShelfPosition).toHaveBeenCalledTimes(1));
+    const [p, m, n, key] = setModuleShelfPosition.mock.calls[0] as [string, string, number, string];
+    expect([p, m, n]).toEqual([PARIWAR, MODULE, 7]);
+    expect(key).toMatch(/^[0-9a-f-]{36}$/);
+    expect(await within(screen.getByTestId('module-shelf-live')).findByText(t('module.shelf.saved'))).toBeInTheDocument();
+    expect(await screen.findByTestId('module-shelf-current')).toHaveTextContent(t('module.shelf.current', { n: 7 }));
+    // A second save is a NEW intent — a new key.
+    fireEvent.change(input, { target: { value: '8' } });
+    fireEvent.click(save);
+    await waitFor(() => expect(setModuleShelfPosition).toHaveBeenCalledTimes(2));
+    expect((setModuleShelfPosition.mock.calls[1] as string[])[3]).not.toBe(key);
+  });
+
+  it('a refused save (404 module.not_found) is an alert with the page\'s guidance; ⛔ "saved"', async () => {
+    getModuleDetail.mockResolvedValue(detail({ current_state: 'active' }));
+    setModuleShelfPosition.mockRejectedValue(new ApiError(404, 'module.not_found', 'x'));
+    render();
+    fireEvent.change(await screen.findByTestId('module-shelf-input'), { target: { value: '3' } });
+    fireEvent.click(screen.getByTestId('module-shelf-save'));
+    const { moduleErrorGuidance } = await import('../src/modules/marketplace/derive.js');
+    expect(await screen.findByTestId('module-shelf-error')).toHaveTextContent(moduleErrorGuidance('module.not_found', 'detail'));
+    expect(within(screen.getByTestId('module-shelf-live')).queryByText(t('module.shelf.saved'))).toBeNull();
+  });
+
+  it('QE16 A: a trust_sends offer lists each interest withdrawn after sending — the interest and two dates, ⛔ member name; none ⇒ "None."; a partner_form offer has ⛔ list', async () => {
+    getModuleDetail.mockResolvedValue(detail({ current_state: 'active' }));
+    const lead = '9b2e1c3a-4d5f-4a6b-8c7d-0e1f2a3b4c5d';
+    listModuleWithdrawnAfterDelivery.mockResolvedValue({ items: [{ lead_id: lead, delivered_on: '2026-11-02', withdrawn_on: '2026-11-05' }] });
+    const first = renderWithClient(<ModuleDetailPage pariwarId={PARIWAR} moduleId={MODULE} onBack={vi.fn()} onStartCorrectedCopy={vi.fn()} />);
+    const row = await screen.findByTestId(`module-withdrawn-after-send-${lead}`);
+    expect(row).toHaveTextContent(lead);
+    expect(row).toHaveTextContent('2026-11-02');
+    expect(row).toHaveTextContent('2026-11-05');
+    expect(screen.getByTestId('module-withdrawn-after-send')).toHaveTextContent(t('module.withdrawnAfterSend.note'));
+    first.unmount();
+    listModuleWithdrawnAfterDelivery.mockResolvedValue({ items: [] });
+    const second = renderWithClient(<ModuleDetailPage pariwarId={PARIWAR} moduleId={MODULE} onBack={vi.fn()} onStartCorrectedCopy={vi.fn()} />);
+    expect(await screen.findByTestId('module-withdrawn-after-send-none')).toHaveTextContent(t('module.withdrawnAfterSend.none'));
+    second.unmount();
+    listModuleWithdrawnAfterDelivery.mockClear();
+    getModuleDetail.mockResolvedValue(
+      detail({ current_state: 'active', lead_route: 'partner_form', lead_handoff_url: null, lead_handoff_signing_key_secret_name: null, partner_form_url: 'https://partner.example/a' }),
+    );
+    render();
+    expect(await screen.findByTestId('module-shelf')).toBeInTheDocument();
+    expect(screen.queryByTestId('module-withdrawn-after-send')).toBeNull();
+    expect(listModuleWithdrawnAfterDelivery).not.toHaveBeenCalled();
+  });
+});
+

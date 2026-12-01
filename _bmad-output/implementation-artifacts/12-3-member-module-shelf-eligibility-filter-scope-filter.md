@@ -1016,7 +1016,7 @@ Each line that APPEARS ON THE CONSENT FORM is in PQ3's table, never here.
       forced-pagination spec, the partner-boundary spec seeing the new routes guarded, and `login-wall.spec.ts`.
 - [x] **Task 6 — export (AC9)** — QE18: `data-export/assemble.ts` + `contracts/data-export` `ProfileSection` in ONE change; the jobs
       export test.
-- [ ] **Task 7 — admin (AC10, AC7)** — the admin app does not use `@twt/api-client`'s client FACTORIES (it
+- [x] **Task 7 — admin (AC10, AC7)** — the admin app does not use `@twt/api-client`'s client FACTORIES (it
       imports other helpers from it): add the calls in
       `apps/admin/src/api/client.ts` (beside the module calls) and the hooks in `apps/admin/src/api/hooks.ts` (beside
       `useModuleDetail` / `useRecordPartnerFormTotals`); the position field on `ModuleDetailPage` (+ QE16 A's list); `i18n-en.ts`;
@@ -1299,6 +1299,13 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story` ("12.3 on worktree, rebase
   `ProfileSection.partnerOfferInterests` in the same change. Domain spec 2/2 (delivered + withdrawn + due ⇒ three entries; none ⇒ `[]`;
   the read on a `BYPASSRLS IN ROLE twt_service` login succeeds on 0227's grants and is 42501 with the grant revoked in-transaction);
   the jobs build leg 8/8 for the file (the strict parse passes; dropping the contract field turns it RED).
+- **Task 7 (2026-12-01)** — the admin console: `get/setModuleShelfPosition` (PUT, a new Idempotency-Key per Save) and
+  `listModuleWithdrawnAfterDelivery` in `client.ts`, three hooks in `hooks.ts`, and `ModuleShelfSection` on `ModuleDetailPage`: the
+  position (whole number 1–9999, Save disabled with the reason otherwise, the result in an always-mounted live region, a refusal as an
+  alert with the page's guidance, focus back to the heading) and — for a `trust_sends` offer only — the staff list (interest id, sent
+  on, withdrawn on; ⛔ member name; the note that who tells the partner is not decided). Copy in `i18n-en.ts` (⛔ "report"). Tests:
+  module-detail +3 legs (64/64 for the two files), the admin suite 2659/2659, the microcopy gate passes; a `0`-accepting mutant RED.
+  Left as is (not this story's to change): the 12.2 line "Members cannot see offers yet…" — still true until roster Row 62 closes.
 
 - 2026-12-01 — story created by `bmad-create-story 12.3` (Claude Opus 5.5): context from five read-only research passes
   (governance, prior stories, domain/API, mobile, planning docs). Ultimate context engine analysis completed — comprehensive
@@ -1329,6 +1336,8 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story` ("12.3 on worktree, rebase
   `apps/api/tests/integration/partner-boundary.spec.ts` · `apps/api/tests/unit/modules-shelf.test.ts` (new)
 - `packages/domain/src/data-export/assemble.ts` · `packages/contracts/src/data-export/data-export.ts` (`ProfileSection.partnerOfferInterests`)
 - `packages/domain/tests/integration/data-export/partner-offer-interests.spec.ts` (new) · `apps/jobs/tests/data-export.test.ts`
+- `apps/admin/src/api/{client,hooks}.ts` · `apps/admin/src/modules/marketplace/ModuleShelfSection.tsx` (new) ·
+  `apps/admin/src/modules/marketplace/{ModuleDetailPage,i18n-en}.ts(x)` · `apps/admin/tests/{module-detail,module-partner-form}.test.tsx`
 - Records: `_bmad-output/implementation-artifacts/12-3-member-module-shelf-eligibility-filter-scope-filter.md`,
   `_bmad-output/implementation-artifacts/sprint-status.yaml`, `_bmad-output/implementation-artifacts/deferred-work.md`,
   `_bmad-output/planning-artifacts/epics.md`, `docs/launch-gate-inventory/inventory-roster.md`

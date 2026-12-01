@@ -230,6 +230,8 @@ import {
   ModuleScopeOptionsResponse,
   PublishModuleResponse,
   RecordPartnerFormTotalsResponse,
+  ModuleShelfPositionResponse,
+  ModuleWithdrawnAfterDeliveryResponse,
   WithdrawModuleResponse,
   type AuthorModuleRequest as AuthorModuleBody,
   type CreateModulePartnerRequest as CreateModulePartnerBody,
@@ -3722,6 +3724,22 @@ export function recordPartnerFormTotals(pariwarId: string, moduleId: string, bod
     body,
     idempotencyKey,
   );
+}
+/** Story 12.3 (QE3 A) — the offer's place on the members' offer list, or null (unpositioned). */
+export function getModuleShelfPosition(pariwarId: string, moduleId: string) {
+  return apiFetch(`${modulesBase(pariwarId)}/${encodeURIComponent(moduleId)}/shelf-position`, ModuleShelfPositionResponse);
+}
+/** Story 12.3 (QE3 A) — set it (a PUT; audited; each click a new Idempotency-Key). */
+export function setModuleShelfPosition(pariwarId: string, moduleId: string, position: number, idempotencyKey: string) {
+  return apiFetch(`${modulesBase(pariwarId)}/${encodeURIComponent(moduleId)}/shelf-position`, ModuleShelfPositionResponse, {
+    method: 'PUT',
+    body: JSON.stringify({ position }),
+    headers: { 'Idempotency-Key': idempotencyKey },
+  });
+}
+/** Story 12.3 (QE16 A) — this offer's interests withdrawn AFTER the details were sent: the lead and two dates, ⛔ member name. */
+export function listModuleWithdrawnAfterDelivery(pariwarId: string, moduleId: string) {
+  return apiFetch(`${modulesBase(pariwarId)}/${encodeURIComponent(moduleId)}/withdrawn-after-delivery?limit=200`, ModuleWithdrawnAfterDeliveryResponse);
 }
 /** Withdraw (archive) a module. The body is `{}` — Fastify answers 400 to an EMPTY JSON body (QE15). */
 export function withdrawModule(pariwarId: string, moduleId: string, idempotencyKey: string) {

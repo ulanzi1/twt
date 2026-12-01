@@ -3148,6 +3148,32 @@ export function useRecordPartnerFormTotals(pariwarId: string, moduleId: string) 
   });
 }
 
+// Story 12.3 (`2026-12-01-538` QE3 A, QE16 A) — the place on the members' offer list, and the staff list of interests withdrawn after the
+// details were sent (dates only — ⛔ member name).
+export const moduleShelfPositionKey = (pariwarId: string, moduleId: string) => [...modulesRoot(pariwarId), 'shelf-position', moduleId] as const;
+
+export function useModuleShelfPosition(pariwarId: string, moduleId: string) {
+  return useQuery({ queryKey: moduleShelfPositionKey(pariwarId, moduleId), queryFn: () => api.getModuleShelfPosition(pariwarId, moduleId), retry: false });
+}
+
+export function useSetModuleShelfPosition(pariwarId: string, moduleId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { position: number; idempotencyKey: string }) =>
+      api.setModuleShelfPosition(pariwarId, moduleId, input.position, input.idempotencyKey),
+    onSuccess: () => qc.invalidateQueries({ queryKey: moduleShelfPositionKey(pariwarId, moduleId) }),
+  });
+}
+
+export function useModuleWithdrawnAfterDelivery(pariwarId: string, moduleId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...modulesRoot(pariwarId), 'withdrawn-after-delivery', moduleId] as const,
+    queryFn: () => api.listModuleWithdrawnAfterDelivery(pariwarId, moduleId),
+    enabled,
+    retry: false,
+  });
+}
+
 export function useWithdrawModule(pariwarId: string, moduleId: string) {
   const qc = useQueryClient();
   return useMutation({

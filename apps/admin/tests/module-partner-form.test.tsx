@@ -34,6 +34,9 @@ vi.mock('../src/api/client.js', async (importOriginal) => {
     getModuleDetail: (p: string, m: string) => getModuleDetail(p, m),
     publishModule: (p: string, m: string, b: unknown, k: string) => publishModule(p, m, b, k),
     recordPartnerFormTotals: (p: string, m: string, b: unknown, k: string) => recordPartnerFormTotals(p, m, b, k),
+    // Story 12.3 — the detail page's shelf section reads these two (never the network in a unit test).
+    getModuleShelfPosition: async () => ({ position: null }),
+    listModuleWithdrawnAfterDelivery: async () => ({ items: [] }),
   };
 });
 

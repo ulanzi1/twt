@@ -769,6 +769,9 @@ export const verifierConsoleEn = {
     // ⭐ Story 3.17 (DL11 item 4; `-524` item 9, amending `-476`) — the label covers a member judged by the day of Submit too.
     // The reason CODE is unchanged.
     fee_paid_after_death: 'Fee paid, or Submit pressed, after the death',
+    // ⭐ Story 6.39b (DL10 item 5 — `2026-12-01-535` item 2, approved word for word) — deny only, and only while the membership
+    // check found the death within the joining wait. The ONE label map (the cycle-freeze page's `trusteeReasonCodeLabel` reads it).
+    died_within_joining_wait: 'Died within the joining wait',
     r9_routed_to_voting: 'R9 — routed to State-Trustee voting',
     other: 'Other (specify)',
   },
@@ -962,6 +965,11 @@ export const verifierConsoleEn = {
       fee_after_death:
         // Story 3.17 (DL11 items 4-5; `-524` item 9, amending `-474` item 3 / `-472` DL12).
         'The membership check found the member had not joined (paid the joining fee, or pressed Submit) before the date of death on the certificate. No drive can open for this claim — deny it with the reason "Fee paid, or Submit pressed, after the death".',
+      // ⭐ Story 6.39b (DL10 items 2 and 1a — `2026-12-01-535` item 2, approved word for word). ⚠ ⛔ compile-enforced: the
+      // `toEqual` pin in `membership-check.test.tsx` (with `unavailable`) catches a miss.
+      wait_not_checked: 'This membership check was recorded before the joining wait was checked — check again.',
+      within_joining_wait:
+        'The membership check found the member died within the joining wait. No drive can open for this claim — deny it with the reason "Died within the joining wait".',
       unavailable:
         'Whether the membership check has passed could not be checked. Reload the page — approval stays unavailable until it can be checked.',
     } as Record<string, string>,
@@ -976,6 +984,10 @@ export const verifierConsoleEn = {
       fee_after_death:
         // Story 3.17 (DL11 items 4-5).
         'The membership check found the member had not joined (paid the joining fee, or pressed Submit) before the date of death on the certificate. No drive can open for this claim — refuse it in the final vote with the reason "Fee paid, or Submit pressed, after the death".',
+      // ⭐ Story 6.39b (DL10 items 2 and 1b — `-535` item 2, approved word for word).
+      wait_not_checked: 'This membership check was recorded before the joining wait was checked — check again.',
+      within_joining_wait:
+        'The membership check found the member died within the joining wait. No drive can open for this claim — refuse it in the final vote with the reason "Died within the joining wait".',
     } as Record<string, string>,
     // The same 409 on the R9 panel — ⛔ instruction: the R9 denial does not take the reason. DL12.
     r9Gate: {
@@ -988,6 +1000,9 @@ export const verifierConsoleEn = {
       // Story 3.17 (DL11 item 5).
       fee_after_death:
         'The membership check found the member had not joined (paid the joining fee, or pressed Submit) before the date of death on the certificate. No drive can open for this claim.',
+      // ⭐ Story 6.39b (DL10 items 2 and 1c — `-535` item 2, approved word for word). ⛔ Instruction: the R9 denial does not take it.
+      wait_not_checked: 'This membership check was recorded before the joining wait was checked — check again.',
+      within_joining_wait: 'The membership check found the member died within the joining wait. No drive can open for this claim.',
     } as Record<string, string>,
     passed: 'The membership check has passed.',
     // The fee half — the comparison the system made. DL12.
@@ -1031,6 +1046,16 @@ export const verifierConsoleEn = {
     // date, so the recorded date is used. Under a blocking outcome TODAY's note shows with it (⛔ the record-first note).
     feeBankDateNotEarlier:
       "The Trust's bank statement shows the payment arrived on {date} (recorded by {name}) — not earlier than the recorded date, so the recorded date is used.",
+    // ⭐ Story 6.39b (DL10 items 3, 4, 6 — `2026-12-01-535` item 2, approved word for word). `{days}` and `{lastDay}` are VALUES
+    // (the member's own wait length; its last day, Indian calendar) — the SERVER computed both (N3).
+    joiningWaitOutcome: {
+      wait_completed: 'Joining wait: over before the death (the wait was {days} days; its last day was {lastDay}).',
+      within_wait: 'Joining wait: the member died within it (the wait was {days} days; its last day was {lastDay}).',
+    } as Record<string, string>,
+    // Shown ONLY when `wait_blocks_approval` (⛔ on the outcome — TR11: a death on the joining day is the FEE's).
+    joiningWaitNote:
+      'The system compares the two dates. You cannot change the result. Record the check; the claim then cannot be approved, and the first approver or the final voter can refuse it with the reason "Died within the joining wait".',
+    joiningWaitUnreadable: "The member's joining wait could not be read. Please tell the Super Admin.",
     // The identity half — the details on record. DL12 for the first two routes.
     identityHeading: 'Identity',
     kycRouteLabel: 'How the identity was recorded',
@@ -1112,6 +1137,8 @@ export const verifierConsoleEn = {
     // Story 3.17 (DL11 item 6; `-524` item 9, amending `-476`).
     feePaidAfterDeathNotShown:
       'This reason can be used only when the membership check found the fee was not paid before the date of death, or — for a member judged by the day of Submit — that Submit was on or after the date of death.',
+    // ⭐ Story 6.39b (DL10 item 7 — `-535` item 2, approved word for word) — the twin guard's refusal.
+    diedWithinJoiningWaitNotShown: 'This reason can be used only while the membership check shows the member died within the joining wait.',
   },
   deathCertificate: {
     heading: 'Death certificate review',

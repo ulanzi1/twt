@@ -45,6 +45,7 @@ import {
   deathAlreadyFinallyApprovedMessage,
   suspicionAppealPendingMessage,
   deathCertificateReviewErrorMessage,
+  diedWithinJoiningWaitNotShownMessage,
   feePaidAfterDeathNotShownMessage,
   membershipCheckErrorMessage,
   membershipCheckRequiredMessage,
@@ -144,6 +145,8 @@ export function decisionErrorMessage(err: unknown): string {
     if (err.code === 'verifier_decision.membership_check_required') return membershipCheckRequiredMessage(err, 'console');
     // Story 6.39 (DL9) — the deny reason "Fee paid after the death" needs a membership check that found it.
     if (err.code === 'verifier_decision.fee_paid_after_death_not_shown') return feePaidAfterDeathNotShownMessage();
+    // ⭐ Story 6.39b (DL8) — the twin guard.
+    if (err.code === 'verifier_decision.died_within_joining_wait_not_shown') return diedWithinJoiningWaitNotShownMessage();
     // Story 6.24a (RF5 — defensive: P1 is ⛔ not held, a future caller can never show a raw code) and RF13 (the revise).
     if (err.code === 'verifier_decision.suspicion_appeal_pending') return suspicionAppealPendingMessage(err);
     // Story 6.28 (OP2 — defensive: P1 is ⛔ never stopped; a future caller can never show a raw code).

@@ -118,7 +118,9 @@ export function MembershipCheckControl(props: MembershipCheckControlProps): Reac
     preview.window_open &&
     preview.expected_live_review_id !== null &&
     (preview.fee_receipt_found || submitted) &&
-    preview.fee_outcome !== null;
+    preview.fee_outcome !== null &&
+    // ⭐ Story 6.39b (DL7) — ⛔ readable joining wait ⇒ the POST is refused (`joining_wait_unreadable`): ⛔ offered.
+    preview.joining_wait_found !== false;
   const outcomeWords = submitted ? t.submitOutcome : t.feeOutcome;
 
   async function submit(): Promise<void> {
@@ -239,6 +241,26 @@ export function MembershipCheckControl(props: MembershipCheckControlProps): Reac
                     : preview.fee_bank_date === null
                       ? t.feeAfterDeathNoteRecorded
                       : t.feeAfterDeathNote}
+                </p>
+              ) : null}
+              {/* ⭐ Story 6.39b (DL7, DL10 items 3, 4, 6) — the JOINING WAIT, the SYSTEM's comparison: its length and last day and
+                  whether the death fell within it; the note ONLY when the WAIT — ⛔ the fee — holds the claim (TR11: the server's
+                  `wait_blocks_approval`, ⛔ the outcome); ⛔ readable wait ⇒ the Super Admin line and ⛔ a form. */}
+              {preview.joining_wait_found === false ? (
+                <p role="alert" data-testid="membership-check-joining-wait-unreadable">
+                  {t.joiningWaitUnreadable}
+                </p>
+              ) : preview.joining_wait_outcome !== null && preview.joining_wait_days !== null && preview.joining_wait_last_day !== null ? (
+                <p className="text-sm font-medium" data-testid="membership-check-joining-wait" data-outcome={preview.joining_wait_outcome}>
+                  {fill(t.joiningWaitOutcome[preview.joining_wait_outcome]!, {
+                    days: String(preview.joining_wait_days),
+                    lastDay: preview.joining_wait_last_day,
+                  })}
+                </p>
+              ) : null}
+              {preview.wait_blocks_approval === true ? (
+                <p className="text-sm" data-testid="membership-check-joining-wait-note">
+                  {t.joiningWaitNote}
                 </p>
               ) : null}
             </section>

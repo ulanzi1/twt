@@ -13,6 +13,7 @@ import { ApiError } from '../../api/client.js';
 import {
   claimContactRequiredMessage,
   deathAlreadyFinallyApprovedMessage,
+  diedWithinJoiningWaitNotShownMessage,
   feePaidAfterDeathNotShownMessage,
   laterApprovalWarningErrorMessage,
   membershipCheckRequiredMessage,
@@ -78,6 +79,10 @@ function errorMessage(error: unknown): string | undefined {
   // ⭐ Story 6.39 (DL9) — the deny reason "Fee paid after the death" needs a membership check that found it.
   if (error instanceof ApiError && error.code.endsWith('.fee_paid_after_death_not_shown')) {
     return feePaidAfterDeathNotShownMessage();
+  }
+  // ⭐ Story 6.39b (DL8) — the deny reason "Died within the joining wait" needs the gate to show the wait.
+  if (error instanceof ApiError && error.code.endsWith('.died_within_joining_wait_not_shown')) {
+    return diedWithinJoiningWaitNotShownMessage();
   }
   // ⭐ Story 6.24a (RF5) — the FINAL approval waits for another claim's suspicion appeal (⛔ never a refusal).
   if (error instanceof ApiError && error.code.endsWith('.suspicion_appeal_pending')) {

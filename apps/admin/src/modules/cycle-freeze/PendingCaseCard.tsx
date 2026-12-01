@@ -63,7 +63,9 @@ const tw = verifierConsoleEn.approvalWarnings;
  * words (the SAME label the District Admin's dropdown shows); every other code renders as it did before.
  */
 function trusteeReasonCodeLabel(code: string): string {
-  return code === 'fee_paid_after_death' ? verifierConsoleEn.reasonCodes.fee_paid_after_death : code;
+  // ⭐ Story 6.39b (DL10 item 5) — "Died within the joining wait" likewise (⛔ the raw code).
+  if (code === 'fee_paid_after_death' || code === 'died_within_joining_wait') return verifierConsoleEn.reasonCodes[code];
+  return code;
 }
 
 /** The reason codes valid for an outcome (drives the dropdown; from the contract compat map). */
@@ -133,7 +135,10 @@ export function PendingCaseCard({
 
   // ⭐ Story 6.39 (DL9 (b)) — "Fee paid after the death" is the FINAL VOTE's reason: offered on the freeze-ready card only
   // (an escalation's denial is ⛔ the final vote — the server refuses the reason there, so it is ⛔ offered).
-  const denyOptions = reasonCodesFor('denied').filter((code) => code !== 'fee_paid_after_death' || bucket === 'ready_to_freeze');
+  // ⭐ Story 6.39b (DL8) — "Died within the joining wait" likewise (the final vote's; ⛔ an escalation's).
+  const denyOptions = reasonCodesFor('denied').filter(
+    (code) => (code !== 'fee_paid_after_death' && code !== 'died_within_joining_wait') || bucket === 'ready_to_freeze',
+  );
   const routeOptions = reasonCodesFor('routed_to_r9');
   // Story 6.18 (AC11) — a RETURN takes exactly one code, `other`, because `-227` cl.10 asks for a
   // NOTE explaining the discrepancy rather than a category. Selecting `other` makes the rationale

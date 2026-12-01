@@ -108,6 +108,11 @@ export function membershipCheckRequiredMessage(err: ApiError, surface: 'console'
   return (isMembershipCheckWaitReason(reason) ? words[reason] : undefined) ?? words.not_checked!;
 }
 
+/** ⭐ Story 6.39b — `….died_within_joining_wait_not_shown` (DL8) — the deny reason needs the gate to show the wait. */
+export function diedWithinJoiningWaitNotShownMessage(): string {
+  return t.membershipCheck.diedWithinJoiningWaitNotShown;
+}
+
 /** `….fee_paid_after_death_not_shown` (DL9) — the deny reason needs a membership check that found it. */
 export function feePaidAfterDeathNotShownMessage(): string {
   return t.membershipCheck.feePaidAfterDeathNotShown;

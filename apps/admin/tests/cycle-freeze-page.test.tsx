@@ -177,6 +177,12 @@ describe('<CycleFreezePage> — Story 6.39 (DL5, DL9, DL12), the membership-chec
       'fee_after_death',
       'The membership check found the member had not joined (paid the joining fee, or pressed Submit) before the date of death on the certificate. No drive can open for this claim — refuse it in the final vote with the reason "Fee paid, or Submit pressed, after the death".',
     ],
+    // ⭐ Story 6.39b (DL10 items 1b and 2 — `2026-12-01-535` item 2, approved word for word).
+    [
+      'within_joining_wait',
+      'The membership check found the member died within the joining wait. No drive can open for this claim — refuse it in the final vote with the reason "Died within the joining wait".',
+    ],
+    ['wait_not_checked', 'This membership check was recorded before the joining wait was checked — check again.'],
   ] as const) {
     it(`⭐ \`cycle_freeze.membership_check_required\` (${reason}) ⇒ its approved words — ⛔ a raw code, ⛔ the server text`, async () => {
       postCycleFreezeDecision.mockRejectedValue(new ApiError(409, 'cycle_freeze.membership_check_required', 'server words', { reason }));
@@ -205,6 +211,25 @@ describe('<CycleFreezePage> — Story 6.39 (DL5, DL9, DL12), the membership-chec
     const section = await screen.findByRole('region', { name: 'Ready to freeze' });
     const option = within(section).getByRole('option', { name: 'Fee paid, or Submit pressed, after the death' }) as HTMLOptionElement;
     expect(option.value).toBe('fee_paid_after_death');
+  });
+
+  it('⭐ Story 6.39b — the reason list offers "Died within the joining wait" IN ITS WORDS (`trusteeReasonCodeLabel`, ⛔ the raw code) on a freeze-ready card', async () => {
+    mountPage();
+    const section = await screen.findByRole('region', { name: 'Ready to freeze' });
+    const option = within(section).getByRole('option', { name: 'Died within the joining wait' }) as HTMLOptionElement;
+    expect(option.value).toBe('died_within_joining_wait');
+    expect(within(section).queryByRole('option', { name: 'died_within_joining_wait' })).toBeNull();
+  });
+
+  it('⭐ Story 6.39b — `cycle_freeze.died_within_joining_wait_not_shown` ⇒ its approved words — ⛔ a raw code', async () => {
+    postCycleFreezeDecision.mockRejectedValue(new ApiError(409, 'cycle_freeze.died_within_joining_wait_not_shown', 'server words'));
+    mountPage();
+    const section = await screen.findByRole('region', { name: 'Ready to freeze' });
+    fireEvent.click(within(section).getByRole('button', { name: 'Approve' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('This reason can be used only while the membership check shows the member died within the joining wait.');
+    expect(alert.textContent).not.toContain('cycle_freeze.');
+    expect(alert.textContent).not.toContain('server words');
   });
 });
 

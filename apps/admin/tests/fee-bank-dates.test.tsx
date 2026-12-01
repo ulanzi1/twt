@@ -950,7 +950,10 @@ describe('the District Admin’s console — the new lines (DL7, DL11)', () => {
     claim_case_id: CLAIM, window_open: true, expected_live_review_id: '00000000-0000-4000-8000-0000000000ac', date_of_death: DEATH,
     fee_paid_on: '2026-05-10', submitted_on: null /* Story 3.17 — AC 13 (iii) */, fee_receipt_found: true, fee_outcome: 'after_death', fee_blocks_approval: true, identity_required: false,
     kyc_route: 'digilocker', latest_posting_district: 'Patna', live_check: null, gate: { passed: false, reason: 'fee_after_death' },
-    fee_date_source: 'recorded', fee_bank_date: null, ...over,
+    fee_date_source: 'recorded', fee_bank_date: null,
+    // Story 6.39b (DL7) — a fee after the death is within the wait too, but the FEE blocks (N5): ⛔ the wait note.
+    joining_wait_found: true, joining_wait_days: 15, joining_wait_last_day: '2026-05-24', joining_wait_outcome: 'within_wait', wait_blocks_approval: false,
+    ...over,
   });
   /** K1-P (`-513` item 1): the approved line, word for word, DIRECTLY under the outcome line and before the comparison sentence. */
   const expectBankResultNote = () => {

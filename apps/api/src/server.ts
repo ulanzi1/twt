@@ -26,6 +26,7 @@ import { registerAdminAuthModule } from './modules/auth/admin/index.js';
 import { registerMemberAuthModule } from './modules/auth/member/index.js';
 import { registerKycModule } from './modules/kyc/index.js';
 import { registerKnownPeopleModule } from './modules/known-people/index.js';
+import { registerModulesShelfModule } from './modules/modules-shelf/index.js';
 import { registerLifeEventsModule } from './modules/life-events/index.js';
 import { registerMemberAttributionModule } from './modules/member-attribution/index.js';
 import { registerMemberLanguageModule } from './modules/member-language/index.js';
@@ -328,6 +329,9 @@ export async function buildServer(deps: AppDeps, opts: BuildServerOptions = {}):
   // Story 6.36b — PEOPLE WHO KNOW ME (6.36a SW10–SW14): contact matching (positions only), asking up to three members,
   // the member's list, the requests naming the member, answering and withdrawing. `active` members only.
   registerKnownPeopleModule(app, deps);
+  // Story 12.3 (`2026-12-01-538`) — the member's partner offers: the shelf below My Pool, the interest form, the partner's page,
+  // the counts, the member's interests and withdraw. Every route member-session-gated, `logLevel: 'warn'` (QE13).
+  registerModulesShelfModule(app, deps);
   // Story 6.36e — a nominee who is also a member: the declarer's marks (Life Events) and the marked member's requests +
   // their ONE answer. The mark itself rides the Life Events nominee declare.
   registerNomineeLinksModule(app, deps);

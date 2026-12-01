@@ -194,6 +194,30 @@ async function memberStop(db: Db, client: Pick<pg.PoolClient, 'query'>, P: Pariw
   return readMemberStandingP2toP5(db, client, P, M, { fieldsGone: false });
 }
 
+/**
+ * P0 + the standing stops for an act that needs no audience (withdraw) — the route checks it BEFORE its idempotency claim, so a stored
+ * answer is never replayed to a member stopped since (the known-people R6 order), and before its audit wrapper (a refusal writes none).
+ */
+export async function readMemberOfferStop(
+  db: Db,
+  client: Pick<pg.PoolClient, 'query'>,
+  input: { readonly pariwarId: PariwarId; readonly memberId: MemberId },
+): Promise<MemberOfferStop | null> {
+  return memberStop(db, client, input.pariwarId.toLowerCase() as PariwarId, input.memberId.toLowerCase() as MemberId);
+}
+
+/** Does THIS member have a lead on THIS offer? The withdraw route's pre-check (`no_interest` writes no audit line). */
+export async function hasMemberLeadOnModule(
+  client: Pick<pg.PoolClient, 'query'>,
+  input: { readonly pariwarId: PariwarId; readonly memberId: MemberId; readonly moduleId: ModuleId },
+): Promise<boolean> {
+  const { rows } = await client.query<{ ok: boolean }>(
+    'SELECT EXISTS (SELECT 1 FROM marketplace_lead_handoffs WHERE pariwar_id = $1 AND member_id = $2 AND module_id = $3) AS ok',
+    [input.pariwarId.toLowerCase(), input.memberId.toLowerCase(), input.moduleId.toLowerCase()],
+  );
+  return rows[0]?.ok === true;
+}
+
 // ── The staff signal (QE16 A) ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** One interest withdrawn after the details were sent: the lead and two IST dates. ⛔ member name, ⛔ member id (QE16 A). */

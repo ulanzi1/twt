@@ -81,6 +81,8 @@ describe('partner boundary — rule (a): ⛔ inbound partner route (hermetic)', 
       expect(inbound).toEqual([]);
       // Not vacuous: 12.2's admin partner registry is partner-shaped, and is seen (and guarded).
       expect(guarded).toContain('POST /api/v1/p/:pariwarId/modules/partners');
+      // Story 12.3 (AC5, I10; G16) — the member's partner-page route matches the partner shape, and is SEEN guarded (the member session).
+      expect(guarded).toContain('POST /api/v1/member/offers/:moduleId/partner-page');
     } finally {
       await teardown(t);
     }

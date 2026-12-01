@@ -1008,7 +1008,7 @@ Each line that APPEARS ON THE CONSENT FORM is in PQ3's table, never here.
       clashes); `createMemberOffersClient` in `packages/api-client/src/index.ts` (the `createMemberKnownPeopleClient` shape).
       OpenAPI: optional — no test requires member routes in `openapi/v1.yaml` and the recent member modules are absent; if
       emitted, the determinism check must pass (TR25 of 12.5b — compare with anchors resolved).
-- [ ] **Task 5 — API (AC2–AC8, AC10)** — QE5, QE7, QE10–QE13: `apps/api/src/modules/modules-shelf/{routes,handlers,errors,
+- [x] **Task 5 — API (AC2–AC8, AC10)** — QE5, QE7, QE10–QE13: `apps/api/src/modules/modules-shelf/{routes,handlers,errors,
       index}.ts`, registered in `server.ts`; the position route in `apps/api/src/modules/marketplace/` (+ QE16 A's read); a NEW
       `MODULES_SHELF_ROOTS` constant in `scripts/access-wrapper-invariants/check.ts` scanned like `MARKETPLACE_ROOTS` (the
       `FIELD_WORKER_ROOTS` precedent — do NOT edit `MARKETPLACE_ROOTS`); the local `uuidV5` helper + `LEAD_ID_NAMESPACE`; a
@@ -1279,6 +1279,21 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story` ("12.3 on worktree, rebase
   twin drift-guarded against `@twt/domain` (routes, languages, kinds, page sizes, cursor bound, counts bound, position range, staff
   bound). `createMemberOffersClient` (7 calls; the key header on the two writes only; counts 204). Contracts 22/22 (suite 1915/1915),
   api-client 2/2 (suite 56/56); OpenAPI not emitted for member routes (optional — the determinism check passes, `v1.yaml` unchanged).
+- **Task 5 (2026-12-01)** — `apps/api/src/modules/modules-shelf/`: seven member routes (`logLevel: 'warn'`, per-member rate limits,
+  `private, no-store`), the server-derived lead id (`lead-id.ts`, UUIDv5 of pariwar:member:module:key), QE5's submit in order (QE4 before
+  the store; claim keyed with the module; domain pre-check + stored details in one short tx; open after commit; digest; seal with no tx;
+  two nested `withCompensatingAudit`; standing re-read, `submitModuleLead` first, consent with the real-`t()` text + `copyVersion`
+  `interestForm.consent@2026-12-01-537`, handoff with the module just written; `shown_at` after commit), the partner page, counts (one
+  check, one bump per tx, fixed order), interests, withdraw (stop + lead pre-checks BEFORE the claim and the audit wrapper); `guarded`
+  maps every error and logs only `{ route, error: <class name> }`. Admin: `GET/PUT …/shelf-position` (audited
+  `module.shelf_position_set`), `GET …/withdrawn-after-delivery`. `MODULES_SHELF_ROOTS` added (a planted direct `writeAuditEntry` is
+  caught). The marketplace catalog gains the 18 `-537`-approved keys and 15 chrome keys + five `$comment`s (parity + microcopy pass).
+  Tests: member spec 17/17 (incl. the seal with no client checked out and a death report filed DURING the seal — 404, nothing written,
+  both `_rolled_back` lines; the forced 500 via a KMS error carrying both ids — the line is written with neither); admin legs 3/3;
+  login-wall / partner-boundary (now asserting `/partner-page` is seen guarded) / forced-pagination 14/14; unit 15/15 + the API unit
+  suite 1219/1219; 6 handler mutants RED. **Interpretation recorded:** the consent text is rendered in the member's display language =
+  `members.preferred_locale`, Hindi until they pick one (Story 6.35's rule) — the API has no request-locale mechanism. **Not built as a
+  live leg:** a stream drift past 3 attempts → 503 (the namespace export cannot be stubbed in ESM) — proven by the unit mapping test only.
 
 - 2026-12-01 — story created by `bmad-create-story 12.3` (Claude Opus 5.5): context from five read-only research passes
   (governance, prior stories, domain/API, mobile, planning docs). Ultimate context engine analysis completed — comprehensive
@@ -1300,6 +1315,13 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story` ("12.3 on worktree, rebase
 - `packages/contracts/src/member-offers/{dto,index}.ts` (new) · `packages/contracts/src/index.ts` · `packages/contracts/src/modules/{dto,index}.ts`
   (the admin position + staff-list DTOs) · `packages/contracts/tests/member-offers.test.ts` (new)
 - `packages/api-client/src/index.ts` (`createMemberOffersClient`) · `packages/api-client/tests/member-offers-client.test.ts` (new)
+- `apps/api/src/modules/modules-shelf/{routes,handlers,errors,lead-id,index}.ts` (new) · `apps/api/src/server.ts`
+- `apps/api/src/modules/marketplace/{handlers,routes,errors}.ts` (the position + staff-list routes)
+- `scripts/access-wrapper-invariants/check.ts` (`MODULES_SHELF_ROOTS`)
+- `packages/i18n/locales/{en,hi}/marketplace.json` (the PQ3 keys approved by `-537` + the chrome keys; `partnerForm.notice` unchanged)
+- `packages/domain/src/marketplace/interests.ts` (`readMemberOfferStop`, `hasMemberLeadOnModule`)
+- `apps/api/tests/integration/member-offers.spec.ts` (new) · `apps/api/tests/integration/marketplace-admin.spec.ts` ·
+  `apps/api/tests/integration/partner-boundary.spec.ts` · `apps/api/tests/unit/modules-shelf.test.ts` (new)
 - Records: `_bmad-output/implementation-artifacts/12-3-member-module-shelf-eligibility-filter-scope-filter.md`,
   `_bmad-output/implementation-artifacts/sprint-status.yaml`, `_bmad-output/implementation-artifacts/deferred-work.md`,
   `_bmad-output/planning-artifacts/epics.md`, `docs/launch-gate-inventory/inventory-roster.md`

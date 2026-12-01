@@ -137,6 +137,15 @@ const FIELD_WORKER_ROOTS = ['apps/api/src/modules/field-worker', 'packages/domai
  */
 const DATA_PROTECTION_ROOTS = ['apps/api/src/modules/data-protection', 'packages/domain/src/breach'];
 
+/**
+ * Story 12.3 (Task 5; Decision `2026-12-01-538`) — the member's partner-offer surface: the interest submit (two nested
+ * `withCompensatingAudit` — `module.lead_submitted` around `module.lead_handoff_recorded`) and the withdraw
+ * (`module.lead_interest_withdrawn`). Scanned by the COMPENSATING-AUDIT invariant ONLY (its own const — ⛔ an edit of
+ * `MARKETPLACE_ROOTS`, the `FIELD_WORKER_ROOTS` precedent). Its domain half is `packages/domain/src/marketplace` (already in
+ * `MARKETPLACE_ROOTS`). ⚠ The scan proves the ABSENCE of a direct `writeAuditEntry` here — nothing more. DIRECTORIES only.
+ */
+const MODULES_SHELF_ROOTS = ['apps/api/src/modules/modules-shelf'];
+
 function collectTsFiles(absDir: string, acc: string[]): void {
   for (const entry of fs.readdirSync(absDir, { withFileTypes: true })) {
     if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
@@ -202,8 +211,8 @@ function main(): void {
     formatSecretCompareFinding,
   );
   const compensatingAudit = runInvariant(
-    'AI-5-3/6-1 compensating-audit mechanization (channel + claim + module + field-worker + data-protection surface)',
-    [...ACCESS_SURFACE_ROOTS, ...MARKETPLACE_ROOTS, ...FIELD_WORKER_ROOTS, ...DATA_PROTECTION_ROOTS],
+    'AI-5-3/6-1 compensating-audit mechanization (channel + claim + module + member-offers + field-worker + data-protection surface)',
+    [...ACCESS_SURFACE_ROOTS, ...MARKETPLACE_ROOTS, ...MODULES_SHELF_ROOTS, ...FIELD_WORKER_ROOTS, ...DATA_PROTECTION_ROOTS],
     scanCompensatingAuditInvariant,
     formatCompensatingAuditFinding,
   );

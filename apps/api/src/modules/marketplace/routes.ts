@@ -33,6 +33,10 @@ import {
   PublishModuleResponse,
   RecordPartnerFormTotalsRequest,
   RecordPartnerFormTotalsResponse,
+  ModuleShelfPositionResponse,
+  ModuleWithdrawnAfterDeliveryQuery,
+  ModuleWithdrawnAfterDeliveryResponse,
+  SetModuleShelfPositionRequest,
   WithdrawModuleRequest,
   WithdrawModuleResponse,
 } from '@twt/contracts';
@@ -156,5 +160,36 @@ export function registerMarketplaceRoutes(app: FastifyInstance, deps: AppDeps): 
       preHandler: guard,
     },
     h.recordTotals,
+  );
+
+  // Story 12.3 (`2026-12-01-538` QE3 A) — the curated shelf position. `module.manage`; ⛔ step-up (an order, ⛔ a member — the withdraw
+  // precedent); Idempotency-Key as every module write. And QE16 A — the staff signal (a read; dates only, ⛔ member name).
+  r.get(
+    '/api/v1/p/:pariwarId/modules/:moduleId/shelf-position',
+    { schema: { params: ModuleParam, response: { 200: ModuleShelfPositionResponse }, tags: [TAG] }, preHandler: guard },
+    h.getShelfPosition,
+  );
+
+  r.put(
+    '/api/v1/p/:pariwarId/modules/:moduleId/shelf-position',
+    {
+      schema: { params: ModuleParam, body: SetModuleShelfPositionRequest, response: { 200: ModuleShelfPositionResponse }, tags: [TAG] },
+      preHandler: guard,
+    },
+    h.setShelfPosition,
+  );
+
+  r.get(
+    '/api/v1/p/:pariwarId/modules/:moduleId/withdrawn-after-delivery',
+    {
+      schema: {
+        params: ModuleParam,
+        querystring: ModuleWithdrawnAfterDeliveryQuery,
+        response: { 200: ModuleWithdrawnAfterDeliveryResponse },
+        tags: [TAG],
+      },
+      preHandler: guard,
+    },
+    h.withdrawnAfterDelivery,
   );
 }

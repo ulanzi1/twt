@@ -71,7 +71,8 @@ describe.skipIf(!hasDatabase)('Story 12.2 — the admin module surface through H
       const ids = mods.rows.map((r) => r.module_id);
       await c.query('DELETE FROM marketplace_module_publications WHERE pariwar_id = ANY($1)', [createdPariwars]);
       // Story 12.5b — the partner-form figure tables reference the modules.
-      for (const t of ['marketplace_partner_form_visits', 'marketplace_partner_form_counts', 'marketplace_partner_form_totals']) {
+      // Story 12.3 — the shelf positions and the lead handoffs (the staff-list leg) reference the modules too.
+      for (const t of ['marketplace_partner_form_visits', 'marketplace_partner_form_counts', 'marketplace_partner_form_totals', 'marketplace_module_shelf_positions', 'marketplace_lead_handoffs']) {
         await c.query(`DELETE FROM ${t} WHERE pariwar_id = ANY($1)`, [createdPariwars]);
       }
       await c.query('DELETE FROM marketplace_modules WHERE pariwar_id = ANY($1)', [createdPariwars]);
@@ -1382,6 +1383,96 @@ describe.skipIf(!hasDatabase)('Story 12.2 — the admin module surface through H
     expect((await post(admin.client, `${M(p)}/${randomUUID()}/partner-form-totals`, ok)).statusCode).toBe(404);
     expect((await moduleAudit(p)).filter((a) => a.action.startsWith('module.partner_form_totals'))).toEqual([]);
   });
+
+  // ── Story 12.3 (`2026-12-01-538` QE3 A, QE16 A; AC10, AC7) — the curated shelf position and the staff signal ──────────────────────
+
+  it('Story 12.3 AC10: PUT shelf-position UPSERTs (audited module.shelf_position_set, the row carries the actor and the audit id); GET reads it; 0 / 10000 / 1.5 → 400 with ⛔ audit line; another Pariwar\'s offer → 404; a district_admin → 403', async () => {
+    const p = freshPariwar();
+    const pa = await pariwarAdmin(p);
+    const moduleId = await authored(pa.client, p, await partner(pa.client, p));
+    const url = `${M(p)}/${moduleId}/shelf-position`;
+    const put = (c: Client, payload: Json, key: string | null = randomUUID()) =>
+      c.inject({ method: 'PUT', url, payload, headers: key === null ? {} : { 'idempotency-key': key } });
+    const positionAudits = async () => (await moduleAudit(p)).filter((a) => a.action.startsWith('module.shelf_position'));
+    expect(json(await pa.client.inject({ method: 'GET', url }))).toEqual({ position: null });
+    const first = await put(pa.client, { position: 3 });
+    expect(first.statusCode, first.body).toBe(200);
+    expect(json(first)).toEqual({ position: 3 });
+    expect(json(await put(pa.client, { position: 9999 }))).toEqual({ position: 9999 });
+    expect(json(await pa.client.inject({ method: 'GET', url }))).toEqual({ position: 9999 });
+    const audits = await positionAudits();
+    expect(audits.map((a) => [a.action, a.resource_locator, a.actor_id])).toEqual([
+      ['module.shelf_position_set', `module/${moduleId}`, pa.userId],
+      ['module.shelf_position_set', `module/${moduleId}`, pa.userId],
+    ]);
+    const row = (await td.pool.query('SELECT position, set_by_actor_id, audit_id FROM marketplace_module_shelf_positions WHERE module_id = $1', [moduleId])).rows[0] as Json;
+    const lastAudit = (
+      await td.pool.query(`SELECT audit_id FROM audit_log_entries WHERE pariwar_id = $1 AND action = 'module.shelf_position_set' ORDER BY seq DESC LIMIT 1`, [p])
+    ).rows[0] as Json;
+    expect(row).toEqual({ position: 9999, set_by_actor_id: pa.userId, audit_id: lastAudit['audit_id'] });
+    for (const bad of [0, 10_000, 1.5]) {
+      const r = await put(pa.client, { position: bad });
+      expect(r.statusCode, r.body).toBe(400);
+    }
+    expect((await put(pa.client, { position: 2 }, null)).statusCode).toBe(400); // ⛔ Idempotency-Key
+    expect(await positionAudits()).toHaveLength(2);
+    // Another Pariwar's offer, through THIS Pariwar's URL → 404, ⛔ row, ⛔ audit line.
+    const q = freshPariwar();
+    const qa = await pariwarAdmin(q, 'Ravi (Q admin)');
+    const theirs = await authored(qa.client, q, await partner(qa.client, q));
+    const cross = await pa.client.inject({ method: 'PUT', url: `${M(p)}/${theirs}/shelf-position`, payload: { position: 1 }, headers: { 'idempotency-key': randomUUID() } });
+    expect(cross.statusCode, cross.body).toBe(404);
+    expect((await td.pool.query('SELECT 1 FROM marketplace_module_shelf_positions WHERE module_id = $1', [theirs])).rows).toEqual([]);
+    expect(await positionAudits()).toHaveLength(2);
+    // ⛔ module.manage → 403 on the three Story 12.3 routes.
+    const da = await actorWithId(p, 'district_admin', 'district', 'Patna', 'Dev (District Admin)');
+    expect((await da.client.inject({ method: 'GET', url })).statusCode).toBe(403);
+    expect((await put(da.client, { position: 1 })).statusCode).toBe(403);
+    expect((await da.client.inject({ method: 'GET', url: `${M(p)}/${moduleId}/withdrawn-after-delivery` })).statusCode).toBe(403);
+    expect(await positionAudits()).toHaveLength(2);
+  });
+
+  it('Story 12.3 QE16 A: GET withdrawn-after-delivery lists ONLY delivered leads withdrawn after delivery — the lead and two IST dates, ⛔ member field; bounded limit; another Pariwar\'s offer → 404', async () => {
+    const p = freshPariwar();
+    const pa = await pariwarAdmin(p);
+    const moduleId = await authored(pa.client, p, await partner(pa.client, p));
+    const lead = async (o: { delivered: boolean; revoked: 'after' | 'before' | null }) => {
+      const memberId = randomUUID();
+      const leadId = randomUUID();
+      const consentId = randomUUID();
+      await td.pool.query(`INSERT INTO members (member_id, pariwar_id, state, state_event_version) VALUES ($1, $2, 'active', 1)`, [memberId, p]);
+      await td.pool.query(
+        `INSERT INTO consent_records (consent_id, subject_id, pariwar_id, consent_type, consent_artifact_ref, granted_via_actor, consent_payload, granted_at, revoked_at, revocation_reason)
+         VALUES ($1, $2, $3, 'module_lead_handoff', $4, 'member_self', '{}', now() - interval '3 days',
+                 ${o.revoked === 'after' ? "now() - interval '1 day'" : o.revoked === 'before' ? "now() - interval '2 days' - interval '1 hour'" : 'NULL'},
+                 ${o.revoked === null ? 'NULL' : "'member_withdrew_interest'"})`,
+        [consentId, memberId, p, leadId],
+      );
+      await td.pool.query(
+        `INSERT INTO marketplace_lead_handoffs (lead_id, pariwar_id, module_id, member_id, consent_id, envelope_version, member_fields_ciphertext, audit_id,
+           status, outcome_detail, delivered_at)
+         VALUES ($1, $2, $3, $4, $5, 1, NULL, $6, $7, $8, ${o.delivered ? "now() - interval '2 days'" : 'NULL'})`,
+        [leadId, p, moduleId, memberId, consentId, randomUUID(), o.delivered ? 'delivered' : 'cancelled', o.delivered ? 'delivered:http_2xx:200' : 'cancelled:consent_revoked'],
+      );
+      return { leadId, memberId };
+    };
+    const hit = await lead({ delivered: true, revoked: 'after' });
+    const kept = await lead({ delivered: true, revoked: null });
+    const early = await lead({ delivered: true, revoked: 'before' });
+    const stopped = await lead({ delivered: false, revoked: 'after' });
+    const day = async (expr: string) =>
+      ((await td.pool.query(`SELECT to_char((${expr}) AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') AS d`)).rows[0] as { d: string }).d;
+    const r = await pa.client.inject({ method: 'GET', url: `${M(p)}/${moduleId}/withdrawn-after-delivery` });
+    expect(r.statusCode, r.body).toBe(200);
+    expect(json(r)).toEqual({
+      items: [{ lead_id: hit.leadId, delivered_on: await day("now() - interval '2 days'"), withdrawn_on: await day("now() - interval '1 day'") }],
+    });
+    expect(r.body).not.toContain(hit.memberId);
+    for (const other of [kept, early, stopped]) expect(r.body).not.toContain(other.leadId);
+    expect((await pa.client.inject({ method: 'GET', url: `${M(p)}/${moduleId}/withdrawn-after-delivery?limit=201` })).statusCode).toBe(400);
+    expect((await pa.client.inject({ method: 'GET', url: `${M(p)}/${randomUUID()}/withdrawn-after-delivery` })).statusCode).toBe(404);
+  });
+
 });
 
 // ── AC13 — the route-table leg (hermetic: the OpenAPI surface needs no DB) ─────────────────────────────────────────────────
@@ -1408,6 +1499,11 @@ describe('Story 12.2 — the module routes on the forced-pagination surface (AC1
       expect(Object.keys(doc.paths[`${base}/{moduleId}`] ?? {})).toContain('get');
       expect(Object.keys(doc.paths[`${base}/{moduleId}/publish`] ?? {})).toContain('post');
       expect(Object.keys(doc.paths[`${base}/{moduleId}/withdraw`] ?? {})).toContain('post');
+      // Story 12.3 — the position (read + write) and the staff list, which the forced-pagination gate EXAMINES (a 200 `{ items: [] }`).
+      expect(Object.keys(doc.paths[`${base}/{moduleId}/shelf-position`] ?? {}).sort()).toEqual(['get', 'put']);
+      const staff = doc.paths[`${base}/{moduleId}/withdrawn-after-delivery`]?.['get'];
+      expect(staff?.responses?.['200']?.content?.['application/json']?.schema?.properties?.['items']?.type).toBe('array');
+      expect((staff?.parameters ?? []).find((x) => x.in === 'query' && x.name === 'limit')?.schema?.maximum).toBe(200);
     } finally {
       await teardown(t);
     }

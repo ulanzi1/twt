@@ -45,6 +45,10 @@ import {
   ModuleScopeOptionsResponse,
   PublishModuleRequest,
   RecordPartnerFormTotalsRequest,
+  SetModuleShelfPositionRequest,
+  type ModuleShelfPositionResponse,
+  type ModuleWithdrawnAfterDeliveryQuery,
+  type ModuleWithdrawnAfterDeliveryResponse,
   type AuthorModuleResponse,
   type ModulePartnerFormFiguresDto,
   type PublishModuleResponse,
@@ -673,5 +677,78 @@ export function createMarketplaceHandlers(deps: AppDeps) {
     return reply.code(201).send(out);
   }
 
-  return { list, get, scopeOptions, listPartners, createPartner, author, publish, withdraw, recordTotals };
+  // ── Story 12.3 (`2026-12-01-538` QE3 A, QE16 A) — the curated shelf position, the staff signal ──────────────────────────────────
+
+  /** GET …/modules/:moduleId/shelf-position — the position, or null (unpositioned — it follows every positioned offer). */
+  async function getShelfPosition(request: FastifyRequest): Promise<ModuleShelfPositionResponse> {
+    const { pariwarId, tx } = readCtx(request);
+    const mid = toModuleId((request.params as { moduleId: string }).moduleId);
+    if ((await marketplace.getModule(tx, toPariwarId(pariwarId), mid)) === null) return mapModuleError(new marketplace.ModuleGenesisMissingError(mid), 'read');
+    const client = request.scopeTx!.client;
+    return { position: await marketplace.getModuleShelfPosition(client, { pariwarId: toPariwarId(pariwarId), moduleId: mid }) };
+  }
+
+  /**
+   * PUT …/modules/:moduleId/shelf-position (`module.manage`, Idempotency-Key, audited `module.shelf_position_set`, UPSERT) — QE3 A. The
+   * module must be this Pariwar's (404 otherwise, ⛔ audit line); any state (a position set on a draft waits for it to go live). ⚠ The
+   * control sits with `pariwar_admin` (`module.manage`), ⛔ a trustee — the epic's "partner-trustee-curated" variance, recorded in `-538`.
+   */
+  async function setShelfPosition(request: FastifyRequest): Promise<ModuleShelfPositionResponse> {
+    const mid = toModuleId((request.params as { moduleId: string }).moduleId);
+    const { position } = request.body as z.output<typeof SetModuleShelfPositionRequest>;
+    return tenantWrite(
+      request,
+      'position',
+      (p, a) => `module.shelf_position:${p}:${a}:${mid}`,
+      async (ctx): Promise<ModuleShelfPositionResponse> => {
+        if ((await marketplace.getModule(ctx.scopeTx.tx, toPariwarId(ctx.pariwarId), mid)) === null) throw new marketplace.ModuleGenesisMissingError(mid);
+        return audited(
+          ctx,
+          { action: 'module.shelf_position_set', resourceLocator: marketplace.moduleResourceLocator(mid), hashShape: { module_id: mid, position } },
+          async (auditId) => {
+            await marketplace.setModuleShelfPosition(ctx.scopeTx.client, {
+              pariwarId: toPariwarId(ctx.pariwarId),
+              moduleId: mid,
+              position,
+              actorId: ctx.actorId,
+              auditId,
+            });
+            return { position };
+          },
+        );
+      },
+    );
+  }
+
+  /**
+   * GET …/modules/:moduleId/withdrawn-after-delivery?limit — QE16 A: this offer's interests withdrawn AFTER the details were sent — the lead
+   * and two dates, ⛔ member name. WHO on staff tells the partner stays `-484` "not covered" and Row 54 (e).
+   */
+  async function withdrawnAfterDelivery(request: FastifyRequest): Promise<ModuleWithdrawnAfterDeliveryResponse> {
+    const { pariwarId, tx } = readCtx(request);
+    const mid = toModuleId((request.params as { moduleId: string }).moduleId);
+    const q = request.query as ModuleWithdrawnAfterDeliveryQuery;
+    if ((await marketplace.getModule(tx, toPariwarId(pariwarId), mid)) === null) return mapModuleError(new marketplace.ModuleGenesisMissingError(mid), 'read');
+    const rows = await marketplace.listInterestsWithdrawnAfterDelivery(request.scopeTx!.client, {
+      pariwarId: toPariwarId(pariwarId),
+      moduleId: mid,
+      ...(q.limit !== undefined ? { limit: q.limit } : {}),
+    });
+    return { items: rows.map((r) => ({ lead_id: r.leadId, delivered_on: r.deliveredOn, withdrawn_on: r.withdrawnOn })) };
+  }
+
+  return {
+    list,
+    get,
+    scopeOptions,
+    listPartners,
+    createPartner,
+    author,
+    publish,
+    withdraw,
+    recordTotals,
+    getShelfPosition,
+    setShelfPosition,
+    withdrawnAfterDelivery,
+  };
 }

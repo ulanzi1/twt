@@ -20,7 +20,7 @@ import { marketplace, ModuleStateDirectWriteError } from '@twt/domain';
 import { ApiError } from '../../http-errors.js';
 
 /** Which command an `OutsideWindow` / `IllegalTransition` came from — the same domain error maps per operation. */
-export type ModuleOperation = 'author' | 'publish' | 'withdraw' | 'read' | 'partner' | 'totals';
+export type ModuleOperation = 'author' | 'publish' | 'withdraw' | 'read' | 'partner' | 'totals' | 'position';
 
 const NOT_FOUND = (): ApiError => new ApiError(404, 'module.not_found', 'This offer was not found');
 

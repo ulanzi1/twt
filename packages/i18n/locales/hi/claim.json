@@ -105,6 +105,8 @@
   "shepherd.back_home": "होम पर वापस जाएँ",
   "appeal.eligible": "यह दावा स्वीकृत नहीं हुआ। यदि आपको लगता है कि यह भूल थी, तो आप हमसे इसे फिर से देखने के लिए कह सकते हैं।",
   "appeal.refused_not_member": "यह दावा स्वीकृत नहीं हुआ, क्योंकि मृत्यु के समय वे ट्रस्ट के सदस्य नहीं थे। यदि आपको लगता है कि यह भूल थी, तो आप हमसे इसे फिर से देखने के लिए कह सकते हैं।",
+  "appeal.refused_within_wait": "यह दावा स्वीकृत नहीं हुआ, क्योंकि मृत्यु के समय तक सदस्य बनने के बाद की उनकी {days} दिन की प्रतीक्षा अवधि पूरी नहीं हुई थी। यदि आपको लगता है कि यह भूल थी, तो आप हमसे इसे फिर से देखने के लिए कह सकते हैं।",
+  "$comment.refused_within_wait": "Story 6.39b (`2026-11-28-527` Q3 A; `2026-12-01-535` item 3): appeal.refused_within_wait is shown INSTEAD of appeal.eligible on the family's appeal card for a claim whose standing refusal is for a death within the member's joining wait (`died_within_joining_wait`); {days} is the member's own wait length. The second sentence is appeal.eligible's own, byte for byte. NOT YET PANEL-APPROVED — `-527` Q3 A; go-live gate Row 60 (b) (the note `trustee-panel-routing-note-2026-12-01-joining-wait-family-words.md`, Q1). Hindi: read by BigDev 2026-12-01 (candidate (ii)) — ⛔ Panel-approved. The card is mounted on ⛔ screen yet (row `6-40`).",
   "appeal.no_deadline": "कोई समय-सीमा नहीं है — आप जब भी तैयार हों, समीक्षा के लिए कह सकते हैं।",
   "appeal.file_button": "समीक्षा के लिए कहें",
   "appeal.status_stage1": "एक समीक्षक आपके दावे को नए सिरे से देख रहे हैं।",

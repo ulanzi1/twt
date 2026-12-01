@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { type MemberAppealStatus, REFUSED_NOT_MEMBER_KEY, deriveAppealView } from '../../lib/appeal-status'
+import { type MemberAppealStatus, REFUSED_NOT_MEMBER_KEY, REFUSED_WITHIN_WAIT_KEY, deriveAppealView } from '../../lib/appeal-status'
 
 const base: MemberAppealStatus = {
   claim_state: 'denied',
@@ -13,6 +13,7 @@ const base: MemberAppealStatus = {
   appeal_exhausted: false,
   closed_no_response: false,
   refusal_reason: null,
+  joining_wait_days: null, // Story 6.39b
 }
 
 describe('deriveAppealView (AC7)', () => {
@@ -20,7 +21,8 @@ describe('deriveAppealView (AC7)', () => {
     // Even were the server's `can_initiate` / `appeal_exhausted` true, the closure wins (the `closed_no_response`
     // precedent, same isolation): the guard must be `appeal_status`-keyed, ⛔ never riding only on those fields.
     const v = deriveAppealView({ ...base, claim_state: 'closed', appeal_status: 'closed', current_stage: '1', can_initiate: true, appeal_exhausted: true })
-    expect(v).toEqual({ showFileAffordance: false, eligibleKey: 'appeal.eligible', statusKey: null, showReversed: false, showExhausted: false, showExternalRemedy: false })
+    // Story 6.39b — the expected edit to this whole-view pin: `eligibleParams` (⛔ params for the plain line).
+    expect(v).toEqual({ showFileAffordance: false, eligibleKey: 'appeal.eligible', eligibleParams: null, statusKey: null, showReversed: false, showExhausted: false, showExternalRemedy: false })
   })
 
   it('⭐ AC16 — Story 6.39 (`-473` Q3 B): a refusal for a fee ⛔ paid before the death says the door\'s reason INSTEAD of the plain line; every other refusal keeps the plain line', () => {
@@ -29,6 +31,19 @@ describe('deriveAppealView (AC7)', () => {
     expect(told.eligibleKey).toBe(REFUSED_NOT_MEMBER_KEY)
     expect(REFUSED_NOT_MEMBER_KEY).toBe('appeal.refused_not_member')
     expect(deriveAppealView({ ...base, can_initiate: true }).eligibleKey).toBe('appeal.eligible')
+    expect(told.eligibleParams).toBeNull()
+  })
+
+  it('⭐ Story 6.39b (AC9; DL9) — a refusal for a death within the joining wait says the wait line WITH the member\'s own days; ⛔ a line with `{days}` unfilled', () => {
+    const told = deriveAppealView({ ...base, can_initiate: true, refusal_reason: 'not_through_joining_wait', joining_wait_days: 15 })
+    expect(told).toMatchObject({ showFileAffordance: true, eligibleKey: REFUSED_WITHIN_WAIT_KEY, eligibleParams: { days: 15 } })
+    expect(REFUSED_WITHIN_WAIT_KEY).toBe('appeal.refused_within_wait')
+    expect(deriveAppealView({ ...base, can_initiate: true, refusal_reason: 'not_through_joining_wait', joining_wait_days: 30 }).eligibleParams).toEqual({ days: 30 })
+    // A wait reason that arrives WITHOUT its number (the contract forbids it — a defence) falls back to the plain line.
+    expect(deriveAppealView({ ...base, can_initiate: true, refusal_reason: 'not_through_joining_wait', joining_wait_days: null })).toMatchObject({
+      eligibleKey: 'appeal.eligible',
+      eligibleParams: null,
+    })
   })
 
   it('a denied claim with no prior journey shows the file affordance (no deadline, D-E)', () => {

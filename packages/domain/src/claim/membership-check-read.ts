@@ -43,7 +43,7 @@ import {
 import { LockInEnteredPayloadSchema } from '../member/events.js';
 import { eventsLog } from '../schema/events_log.js';
 import { vyawasthaShulkReceipts } from '../schema/vyawastha_shulk_receipts.js';
-import { FEE_PAID_AFTER_DEATH_REASON_CODE } from './membership-check-approval.js';
+import { DIED_WITHIN_JOINING_WAIT_REASON_CODE, FEE_PAID_AFTER_DEATH_REASON_CODE } from './membership-check-approval.js';
 
 /**
  * The joining receipt, as the comparison needs it. `paidAt` is the SERVER instant of the member's self-attest.
@@ -258,33 +258,48 @@ export async function getLiveMembershipCheck(
   return row ? { ...row, hasNote: row.hasNote === true } : null;
 }
 
+/** ⭐ Story 6.39b (DL9) — the two deny reasons a family is TOLD about (each in its own words, ⛔ the code). */
+export type StandingMembershipRefusalReason = typeof FEE_PAID_AFTER_DEATH_REASON_CODE | typeof DIED_WITHIN_JOINING_WAIT_REASON_CODE;
+
+export interface StandingMembershipRefusal {
+  readonly reason: StandingMembershipRefusalReason;
+  /**
+   * The member's joining-wait length on the claim's LIVE membership check — set ONLY for `died_within_joining_wait` (the
+   * family's line names it, `-535` item 3); `null` for the fee reason, and `null` if the live check carries none (a raw
+   * fixture; the caller then tells the family nothing rather than a line without its number).
+   */
+  readonly waitLengthDays: number | null;
+}
+
 /**
- * ⭐ `2026-11-21-473` Q3 B (built `-474` item 4) — does the claim's refusal STAND on `fee_paid_after_death`? Feeds the
- * family's appeal card, which then shows the door's general reason (*"the person was not a member of the Trust when
- * they died"*). ⛔ The reason code itself never leaves the server. TRUE iff:
+ * ⭐ `2026-11-21-473` Q3 B (built `-474` item 4) and ⭐ Story 6.39b (`2026-11-28-527` Q3 A; DL9 — GENERALISED from
+ * the former boolean read of the fee reason alone, ⛔ a second read) — does the claim's refusal STAND on one of the two membership
+ * reasons, and which? Feeds the family's appeal card: `fee_paid_after_death` ⇒ the door's general reason (*"the person was
+ * not a member of the Trust when they died"*); `died_within_joining_wait` ⇒ the joining-wait line with the member's own
+ * number of days. ⛔ The reason code itself never leaves the server. A reason is returned iff:
  *   · the claim is `denied`, AND
  *   · the transition that MADE it `denied` (the stream's latest event into `denied` from another state — ⛔ an identity
  *     annotation such as a revise or `claim.denied_no_appeal`, ⛔ an appeal's `upheld` review, which upholds the denial
  *     it reviewed) was the P1 verifier's denial (`claim.verifier_denied`)
  *     whose LIVE verifier decision is `denied` with that reason, OR the final vote's (`claim.state_trustee_denied`)
- *     whose LIVE `frozen_vote` decision is `denied` with that reason (DL9 gives the reason to BOTH vocabularies). On
- *     the trustee side ONLY the final vote can carry it: the escalation resolution refuses the reason, the
- *     correction-closure chains write their own codes, and R9's denial is always `r9_panel_denied` — hence
- *     `phase = 'frozen_vote'`.
+ *     whose LIVE `frozen_vote` decision is `denied` with that reason (DL9 / 6.39b DL8 give each reason to BOTH
+ *     vocabularies). On the trustee side ONLY the final vote can carry either: the escalation resolution refuses both, the
+ *     correction-closure chains write their own codes (both are excluded there), and R9's denial is always
+ *     `r9_panel_denied` — hence `phase = 'frozen_vote'`.
  *   Keying on the denial that produced the CURRENT state is what `-474` item 4's "its LIVE denial" means: an allowed
  *   appeal leaves the old decision row live (the RF1 / F3 precedent), so a LATER denial for another reason ⛔ inherits
- *   its words — and a genuine fee refusal by the final vote AFTER a reversal is ⛔ blanked (code review 2026-11-21; the
- *   earlier blanket "⛔ reversed appeal" clause did both). An escalation's denial also emits `claim.verifier_denied`,
- *   but `resolveEscalation` supersedes the escalated verifier row and writes ⛔ new one, so there is ⛔ live verifier
- *   decision to match (and the reason is refused there anyway).
+ *   its words — and a genuine refusal by the final vote AFTER a reversal is ⛔ blanked (code review 2026-11-21). An
+ *   escalation's denial also emits `claim.verifier_denied`, but `resolveEscalation` supersedes the escalated verifier row
+ *   and writes ⛔ new one, so there is ⛔ live verifier decision to match (and both reasons are refused there anyway).
+ * ONE statement: the wait length rides it as a scalar subquery on the claim's live check (⛔ a second read or walk).
  * RLS-scoped with the explicit `pariwar_id` predicate on every table. ⛔ No ciphertext.
  */
-export async function isFeePaidAfterDeathRefusalStanding(
+export async function readStandingMembershipRefusal(
   db: Db,
   pariwarId: PariwarId,
   claimCaseId: ClaimId,
-): Promise<boolean> {
-  const result = await db.execute<{ standing: boolean }>(sql`
+): Promise<StandingMembershipRefusal | null> {
+  const result = await db.execute<{ reason: string | null; wait_days: number | null }>(sql`
     WITH fr_denial AS (
       -- The transition that made the claim denied: the latest event into denied from another state. An appeal
       -- review (claim.appeal_stageN_reviewed, decision upheld) also lands in denied, but it UPHOLDS the denial
@@ -299,37 +314,40 @@ export async function isFeePaidAfterDeathRefusalStanding(
        ORDER BY fr_e.event_version DESC
        LIMIT 1
     )
-    SELECT EXISTS (
-      SELECT 1 FROM claims fr_c
-       WHERE fr_c.pariwar_id = ${pariwarId}::uuid
-         AND fr_c.claim_case_id = ${claimCaseId}::uuid
-         AND fr_c.current_state = 'denied'
-         AND (
-           (
-             (SELECT event_type FROM fr_denial) = 'claim.verifier_denied'
-             AND EXISTS (
-               SELECT 1 FROM claim_verifier_decisions fr_v
-                WHERE fr_v.pariwar_id = fr_c.pariwar_id
-                  AND fr_v.claim_case_id = fr_c.claim_case_id
-                  AND fr_v.superseded_at IS NULL
-                  AND fr_v.outcome = 'denied'
-                  AND fr_v.reason_code = ${FEE_PAID_AFTER_DEATH_REASON_CODE}
-             )
-           )
-           OR (
-             (SELECT event_type FROM fr_denial) = 'claim.state_trustee_denied'
-             AND EXISTS (
-               SELECT 1 FROM claim_state_trustee_decisions fr_t
-                WHERE fr_t.pariwar_id = fr_c.pariwar_id
-                  AND fr_t.claim_case_id = fr_c.claim_case_id
-                  AND fr_t.superseded_at IS NULL
-                  AND fr_t.phase = 'frozen_vote'
-                  AND fr_t.outcome = 'denied'
-                  AND fr_t.reason_code = ${FEE_PAID_AFTER_DEATH_REASON_CODE}
-             )
-           )
-         )
-    ) AS standing
+    SELECT
+      CASE (SELECT event_type FROM fr_denial)
+        WHEN 'claim.verifier_denied' THEN (
+          SELECT fr_v.reason_code::text FROM claim_verifier_decisions fr_v
+           WHERE fr_v.pariwar_id = fr_c.pariwar_id
+             AND fr_v.claim_case_id = fr_c.claim_case_id
+             AND fr_v.superseded_at IS NULL
+             AND fr_v.outcome = 'denied'
+             AND fr_v.reason_code::text IN (${FEE_PAID_AFTER_DEATH_REASON_CODE}, ${DIED_WITHIN_JOINING_WAIT_REASON_CODE})
+           LIMIT 1)
+        WHEN 'claim.state_trustee_denied' THEN (
+          SELECT fr_t.reason_code::text FROM claim_state_trustee_decisions fr_t
+           WHERE fr_t.pariwar_id = fr_c.pariwar_id
+             AND fr_t.claim_case_id = fr_c.claim_case_id
+             AND fr_t.superseded_at IS NULL
+             AND fr_t.phase = 'frozen_vote'
+             AND fr_t.outcome = 'denied'
+             AND fr_t.reason_code::text IN (${FEE_PAID_AFTER_DEATH_REASON_CODE}, ${DIED_WITHIN_JOINING_WAIT_REASON_CODE})
+           LIMIT 1)
+      END AS reason,
+      (SELECT fr_m.joining_wait_days FROM claim_membership_checks fr_m
+        WHERE fr_m.pariwar_id = fr_c.pariwar_id
+          AND fr_m.claim_case_id = fr_c.claim_case_id
+          AND fr_m.superseded_at IS NULL) AS wait_days
+      FROM claims fr_c
+     WHERE fr_c.pariwar_id = ${pariwarId}::uuid
+       AND fr_c.claim_case_id = ${claimCaseId}::uuid
+       AND fr_c.current_state = 'denied'
   `);
-  return result.rows?.[0]?.standing === true;
+  const row = result.rows?.[0];
+  if (!row) return null;
+  if (row.reason === FEE_PAID_AFTER_DEATH_REASON_CODE) return { reason: FEE_PAID_AFTER_DEATH_REASON_CODE, waitLengthDays: null };
+  if (row.reason === DIED_WITHIN_JOINING_WAIT_REASON_CODE) {
+    return { reason: DIED_WITHIN_JOINING_WAIT_REASON_CODE, waitLengthDays: row.wait_days === null ? null : Number(row.wait_days) };
+  }
+  return null;
 }

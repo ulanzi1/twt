@@ -45,6 +45,7 @@ import { signAccessToken } from '../../../src/modules/auth/member/tokens.js';
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
 import { buildServer } from '../../../src/server.js';
 import { buildTestDeps, hasDatabase, makeClient, type TestDeps, type CapturingStepUpDelivery } from '../_setup.js';
+import { ensureAcceptedDeathCertificate, seedMembershipCheck } from '../_nominee-name-check-fixture.js';
 import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
 
 type Client = ReturnType<typeof makeClient>;
@@ -192,7 +193,7 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
     pariwarId: string,
     deceasedMemberId: ids.MemberId,
     claimantActorId: string,
-    reasonCode: 'other' | 'fee_paid_after_death' = 'other',
+    reasonCode: 'other' | 'fee_paid_after_death' | 'died_within_joining_wait' = 'other',
   ): Promise<string> {
     const claimCaseId = ids.claimId(randomUUID());
     const scopeTx = await openScopeTx(deps, pariwarId);
@@ -213,6 +214,14 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
       await emit('intake_converged', 'documents_pending', 'claim.documents_received');
       await emit('documents_pending', 'verification_in_progress', 'claim.peer_mesh_pinged', { selected_member_ids: [randomUUID()], metric_id: 'district_cohort_v1', metric_version: 1 });
       await emit('verification_in_progress', 'verifier_review', 'claim.verifier_reviewing');
+      // ⭐ Story 6.39b — a wait refusal stands on a live check that found the death within the wait (its 15-day length is what
+      // the family is told): the accepted certificate and the check, RAW, before the denial.
+      if (reasonCode === 'died_within_joining_wait') {
+        const reviewId = await ensureAcceptedDeathCertificate(deps, scopeTx, pariwarId, String(claimCaseId), { date: '2026-05-01' });
+        await seedMembershipCheck(scopeTx, {
+          pariwarId, claimCaseId: String(claimCaseId), deceasedMemberId: String(deceasedMemberId), reviewId, waitOutcome: 'within_wait',
+        });
+      }
       await emit('verifier_review', 'denied', 'claim.verifier_denied');
       await scopeTx.client.query(
         `INSERT INTO claim_verifier_decisions (claim_case_id, pariwar_id, outcome, reason_code, rationale_ciphertext, actor_id, actor_display)
@@ -397,6 +406,21 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
     const reversed = await memberInject('GET', memberUrl(fee), memberToken(owner, pariwarId));
     expect(reversed.status).toBe(200);
     expect(reversed.body['refusal_reason']).toBeNull();
+  });
+
+  it('⭐ Story 6.39b AC8 — a standing refusal for a death within the joining wait ⇒ `not_through_joining_wait` + the member\'s own `joining_wait_days`; the fee refusal keeps its value with `null` days; ⛔ the reason code on the wire', async () => {
+    const pariwarId = randomUUID();
+    const deceased = await seedDeceasedMember(pariwarId, DISTRICT);
+    const owner = randomUUID();
+    const wait = await seedDeniedClaim(pariwarId, deceased, owner, 'died_within_joining_wait');
+    const fee = await seedDeniedClaim(pariwarId, deceased, owner, 'fee_paid_after_death');
+    const other = await seedDeniedClaim(pariwarId, deceased, owner, 'other');
+    const told = await memberInject('GET', memberUrl(wait), memberToken(owner, pariwarId));
+    expect(told.status).toBe(200);
+    expect(told.body).toMatchObject({ refusal_reason: 'not_through_joining_wait', joining_wait_days: 15, can_initiate: true });
+    expect(JSON.stringify(told.body)).not.toMatch(/died_within_joining_wait|within_joining_wait|within_wait/);
+    expect((await memberInject('GET', memberUrl(fee), memberToken(owner, pariwarId))).body).toMatchObject({ refusal_reason: 'not_a_member_when_died', joining_wait_days: null });
+    expect((await memberInject('GET', memberUrl(other), memberToken(owner, pariwarId))).body).toMatchObject({ refusal_reason: null, joining_wait_days: null });
   });
 
   it('Step-up gating — Stage-2 finalize is 403 without a fresh elevation, 200 with one', async () => {

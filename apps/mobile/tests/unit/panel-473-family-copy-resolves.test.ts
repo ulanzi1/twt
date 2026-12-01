@@ -35,6 +35,7 @@ describe('Story 6.39 — the family is told (`-473` Q3 B, Q4 B)', () => {
         appeal_exhausted: false,
         closed_no_response: false,
         refusal_reason: 'not_a_member_when_died',
+        joining_wait_days: null, // Story 6.39b
       })
       expect(view.eligibleKey).toBe(REFUSED_NOT_MEMBER_KEY)
       expect(claimT(view.eligibleKey, locale)).toBe(APPROVED[locale].refused)

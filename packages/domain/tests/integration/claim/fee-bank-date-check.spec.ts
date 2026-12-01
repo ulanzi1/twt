@@ -21,7 +21,7 @@ import {
   MembershipCheckRefusedError,
   adjudicateClaim,
   commitCycleFreeze,
-  isFeePaidAfterDeathRefusalStanding,
+  readStandingMembershipRefusal,
   membershipCheckApprovalState,
   projectClaimState,
   chooseFeeDate,
@@ -327,7 +327,7 @@ describe.skipIf(!hasDatabase)('Story 6.39a — the bank date at the domain', { t
         rationaleCiphertext: 'enc:v1:deny', actorId: DA, actorDisplay: 'Anita (District Admin)', actor: 'operator',
       });
       expect(await stateOf(ctx)).toBe('denied');
-      expect(await isFeePaidAfterDeathRefusalStanding(ctx.tx, ctx.pid, ctx.cid)).toBe(true);
+      expect(await readStandingMembershipRefusal(ctx.tx, ctx.pid, ctx.cid)).toEqual({ reason: 'fee_paid_after_death', waitLengthDays: null });
       await ctx.client.query('SAVEPOINT pq1');
       await expect(bank(ctx)).rejects.toSatisfy(refusedBank('window_closed'));
       await ctx.client.query('ROLLBACK TO SAVEPOINT pq1');
@@ -368,7 +368,7 @@ describe.skipIf(!hasDatabase)('Story 6.39a — the bank date at the domain', { t
       });
       expect(voted.claimState).toBe('state_trustee_approved');
       // The family's refusal no longer stands (its `refusal_reason` reads `null` — 6.39 AC16's read).
-      expect(await isFeePaidAfterDeathRefusalStanding(ctx.tx, ctx.pid, ctx.cid)).toBe(false);
+      expect(await readStandingMembershipRefusal(ctx.tx, ctx.pid, ctx.cid)).toBeNull();
 
       // ⚠ DL5 — corrections STOP here: `state_trustee_approved` is outside the window.
       await expect(bank(ctx)).rejects.toSatisfy(refusedBank('window_closed'));

@@ -1,3 +1,12 @@
+# last_updated: 2026-12-01h (STORY 12.3 — THE PANEL RULED ITS NOTE: Decision `2026-12-01-537` (Trustee-ratified, DR + KB; relayed "by DR and KB / Q1 A,
+#   Q2 A, Q3 A") — Q1 A the offers say nothing about a fee (the policy tells it); Q2 A a member sees only the dates they showed or withdrew
+#   interest, in the app and the data download; Q3 A the trust_sends form and withdraw words approved as written, English and Hindi. Q1 / Q2
+#   are not our suggestion (C); each answer is the side the story already builds. Decision committed ALONE (7002c1d9), then the records:
+#   story v1.3 (PQ1-PQ3 RULED, `$comment` cites -537 Q3 A, copyVersion `interestForm.consent@2026-12-01-537`, KC-5 discharged; author-commit
+#   now >= -538 because -536 landed on story/6-39b); deferred-work dated lines on 12.2's commission-disclosure question (discharged for the
+#   member surface) and 12.1's `commission_terms` (re-trigger fired; staff storage still not addressed); roster Row 54 (d) consent-copy half
+#   approved, (d) stays OPEN. Row 12-3 unchanged: ready-for-dev. ⚠ LETTERS: story/6-39b has used 2026-12-01a-g; this branch's earlier entry
+#   below is also lettered `d` (written before 6-39b's d) — on merge, read both. No code.)
 # last_updated: 2026-12-01d (STORY 12.3 CREATED by `bmad-create-story 12.3 on worktree` on `story/12-3-member-module-shelf-eligibility-filter-scope-filter` in its OWN
 #   worktree (`.claude/worktrees/12-3-member-module-shelf`), cut from `origin/main` `49c79179` after `git fetch origin` (a peer session is live in the main
 #   checkout): story v1.0, then VALIDATED the same day by an independent read-only pass -> v1.1 (4 must-fix: server-derived lead id per 0193's collision

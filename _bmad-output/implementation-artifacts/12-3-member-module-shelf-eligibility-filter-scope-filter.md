@@ -11,18 +11,18 @@ claim below was re-derived at the pin on 2026-12-01 — and v1.2's own re-check 
 so treat no claim as settled (perishable — `git diff --name-only 49c79179..origin/main -- packages apps scripts` and a re-check
 of each G by function at Task 0.1). Re-locate by FUNCTION, ⛔ by line.
 
-STATUS: ready-for-dev (2026-12-01 — v1.2; created by `bmad-create-story 12.3` as v1.0, validated the same day (v1.1), and
+STATUS: ready-for-dev (2026-12-01 — v1.3 (PQ1–PQ3 ruled, `-537`); v1.2: created by `bmad-create-story 12.3` as v1.0, validated the same day (v1.1), and
 re-validated against v1.1's own output (v1.2); see Change Log). ⭐ **NO CODE BEFORE TASK 0.3.** The build
-decisions QE1–QE26 carry FOUR asks (QE3, QE12, QE16, QE21). BigDev answers them at Task 0.2; the author-commit (≥ `-536`) is
+decisions QE1–QE26 carry FOUR asks (QE3, QE12, QE16, QE21). BigDev answers them at Task 0.2; the author-commit (≥ `-538`) is
 committed ALONE before any code ([[feedback_governance_commits_precede_implementation]]). ⭐ THREE questions ARE the Panel's
 (§0 table): PQ1 commission disclosure, PQ2 what a member is told about a stopped / undelivered / sent interest (incl.
 whether the data download says the details were sent), PQ3 the `trust_sends` form's wording. PQ1 and PQ2 were PROMISED to the
 Panel for exactly this moment (see "Why now"); PQ3 is the wording `-484` and `-486` both left *"not covered"* and named 12.3
 for. That a withdrawal does not give the place back is the author's and already TOLD (Told 1 / Told 3) — the note repeats it
-as a told line, never a question. They do NOT block the build: this story
-builds the narrow side of each and the shelf's go-live waits on a NEW roster row (QE23). The routing note is written at Task 0.2
-from the template, AFTER BigDev reads the Hindi drafts ([[user_bigdev_reads_hindi_member_copy]]); until BigDev confirms it was
-sent it is "WRITTEN, ⛔ sent" ([[feedback_shown_to_panel_means_sent]]).
+as a told line, never a question. ⭐ **ALL THREE RULED 2026-12-01 — Decision `2026-12-01-537` (Trustee-ratified, DR + KB): Q1 A,
+Q2 A, Q3 A** — each on the side this story already builds (no fee line; dates only, app and download; the drafts approved as
+written, English and Hindi). The routing note `trustee-panel-routing-note-2026-12-01-12-3-member-offers.md` is RULED (its sending
+inferred from the relayed ruling). The shelf's go-live still waits on a NEW roster row (QE23).
 
 GLYPH REGISTER: `⛔` NEGATES the word or phrase it precedes (used ONLY in this header comment, the rulings and §0 tables, and the
 G / QE prose) · ⭐ = action / emphasis · ⚠ = hazard. ⭐ In Policy meaning, ACs, Invariants, Tasks, Dev Notes and Traps,
@@ -41,7 +41,8 @@ stories. ⚠ `C1`, `C5`, `C8`, `C9`, `C12`, `C13` with NO hyphen are ALWAYS Stor
 NUMBERS — re-read 2026-12-01 across every ref (heads and remotes, backups excluded) and the live sibling worktree
 (`6-39b-joining-wait-at-claim-time`). Every number is a FLOOR, never a value; the number belongs to the first COMMIT, on any
 branch (`-366` decision 6).
-- Decisions: newest on `main` is `2026-11-30-534`; `story/6-39b-…` holds `2026-12-01-535` ⇒ this story's author-commit is **≥ `-536`**.
+- Decisions: newest on `main` is `2026-11-30-534`; `story/6-39b-…` holds `-535` and `-536`; THIS branch holds the Panel's ruling
+  `2026-12-01-537` ⇒ this story's author-commit is **≥ `-538`** (re-grepped 2026-12-01 after `-536` appeared on 6-39b).
 - Migrations: highest on `main` is `0223_member-identity-documents`; `story/6-39b-…` has COMMITTED `0224`–`0226` (re-read
   2026-12-01 afternoon — the morning's "untracked `0224`" was already stale) ⇒ this story takes **≥ `0227`**. ONE file, needed
   under EITHER QE3 arm: the export's `twt_service` grants (QE18) always, plus the positions table if QE3 (A). Journal `when`
@@ -95,7 +96,7 @@ member until the shelf's own roster row (QE23), Row 54 (for `trust_sends`) and R
 | api-client | `createMemberOffersClient` + `apps/mobile/lib/offers-api.ts` |
 | Mobile | `components/offer-shelf/` (`OfferShelf.tsx`, `OfferCard.tsx`, `useOfferQueries.ts`, `offers-cache.ts`) · route group `app/(offers)/` with a REAL path segment: `offer/[moduleId]/interest.tsx` (`/offer/:moduleId/interest`), `offer/[moduleId]/partner-page.tsx`, `offer-interests.tsx` (`/offer-interests`) — a group adds NO URL segment, so `(offers)/[moduleId]/…` would be a third root dynamic route (G19b) |
 | Copy | namespace `marketplace` (exists — 12.5b) gains FLAT dotted keys `shelf.*`, `interestForm.*`, `interests.*`, `partnerPage.*` (G23); `partnerForm.notice` is UNCHANGED (R5) |
-| Decisions | `-427`, `-429`, `-433`, `-483`, `-484` (Trustee), `-485`, `-486` (Trustee), `-489`, `-519` (Trustee) · this story's author-commit ≥ `-536` · Panel note `trustee-panel-routing-note-2026-12-01-12-3-member-offers.md` (WRITTEN 2026-12-01, not sent) |
+| Decisions | `-427`, `-429`, `-433`, `-483`, `-484` (Trustee), `-485`, `-486` (Trustee), `-489`, `-519` (Trustee), `-537` (Trustee — PQ1–PQ3 ruled) · this story's author-commit ≥ `-538` · Panel note `trustee-panel-routing-note-2026-12-01-12-3-member-offers.md` (RULED by `-537`) |
 | Roster | NEW row ≥ 62 `module-shelf-live` (QE23) · dated lines on Row 54 (d) / (i), Row 55 |
 
 ## Story
@@ -213,10 +214,10 @@ here.
 
 | Edge | Whose | Why |
 |---|---|---|
-| **PQ1 — is a member shown, on or with an offer, that the Trust may earn from it?** | ⭐ **Panel** | what the Trust DISCLOSES to a member; `-433` §0 (4) *"IS the Panel's"*; one deed draft conditions partner fees on disclosure, the later one does not (Policy meaning); promised (Q2) |
-| **PQ2 — is a member told that their interest was stopped, could not be delivered, or was sent; and does their data download say so?** | ⭐ **Panel** | whether a person is told ([[feedback_told_line_must_not_carry_panel_choice]] shape 2); what a member's data download contains has gone to the Panel before (`-508` Q3, `-531` Q5); promised (Told 8). One rule for the app AND the download ([[feedback_withholding_must_be_uniform]]) |
+| **PQ1 — is a member shown, on or with an offer, that the Trust may earn from it?** | ⭐ **Panel** — RULED `-537` Q1 A | what the Trust DISCLOSES to a member; `-433` §0 (4) *"IS the Panel's"*; one deed draft conditions partner fees on disclosure, the later one does not (Policy meaning); promised (Q2) |
+| **PQ2 — is a member told that their interest was stopped, could not be delivered, or was sent; and does their data download say so?** | ⭐ **Panel** — RULED `-537` Q2 A | whether a person is told ([[feedback_told_line_must_not_carry_panel_choice]] shape 2); what a member's data download contains has gone to the Panel before (`-508` Q3, `-531` Q5); promised (Told 8). One rule for the app AND the download ([[feedback_withholding_must_be_uniform]]) |
 | That a WITHDRAWAL (the member's own act) does not give the place back and allows no second interest | author — TOLD, never asked | `-427` QE8; `-429` A7 (*"stays the author's call … a lead is ⛔ a benefit"*, edge 4); already Told 1 / Told 3 / Told 4 in the 12.5 note (its sending inferred from `-484`). The note repeats it as a told line. It AMENDS `-427` Consequence 3 BY NAME (*"cannot, until a later story adds a re-register or withdraw path"*): the withdraw path this story adds does NOT restore registering again. A lead that FAILS or is STOPPED for any other reason is `-519` T2's promised question, not this line. A re-register path would be new build AND reopen `-484` Q7 C (*"C when a way to register again exists"*) |
-| **PQ3 — the `trust_sends` form's words (consent sentence, the partner's-terms line, what a withdrawal says)** | ⭐ **Panel** | the words the Trust says to a member before their details leave — a consent basis; `-484` Not covered names *"the wording to members"* and `-486` Not covered names *"the `trust_sends` route's wording (12.3 …)"*; the Panel rewrote R5's draft itself. (Row 54 (d)'s owner is Stories 12.3 / 12.4 — the row needs the copy approved, it does not make it the Panel's) |
+| **PQ3 — the `trust_sends` form's words (consent sentence, the partner's-terms line, what a withdrawal says)** | ⭐ **Panel** — RULED `-537` Q3 A | the words the Trust says to a member before their details leave — a consent basis; `-484` Not covered names *"the wording to members"* and `-486` Not covered names *"the `trust_sends` route's wording (12.3 …)"*; the Panel rewrote R5's draft itself. (Row 54 (d)'s owner is Stories 12.3 / 12.4 — the row needs the copy approved, it does not make it the Panel's) |
 | Audience predicate, offerable rule, fail-closed (QE1, QE2) | author | carries out `-429` / C1 / C9 meanings verbatim; narrows only |
 | Server-side refusal for frozen / death-reported / gone members (QE6) | author | narrow side of Q7 A / R4 A (ratified) + C9; 12.4 owns the client absence |
 | Uniform 404 for every "you may not use this offer" reason (QE7) | author | [[feedback_withholding_must_be_uniform]]; tells less, never more |
@@ -231,7 +232,7 @@ here.
 | Visit + count routes, log level (QE11, QE13) | author | keeps R2 C's 90 days true in logs (KB-2) |
 | Counts emitted from the client, batched (QE12) | ⭐ ASK (author) | engineering + R2W2 lock cost |
 | The notice is a step, not a line (QE14) | author | Q1 C *"sees which before going on"*; R5 shown alone; friction declaration |
-| What the card / status shows before PQ2 rules (QE15) | author (narrow side of PQ2) | the dates the interest was shown / withdrawn, nothing about delivery |
+| What the card / status shows (QE15) | RULED `-537` Q2 A | the dates the interest was shown / withdrawn, nothing about delivery |
 | How staff learn of a withdrawal after delivery (QE16) | ⭐ ASK | building the signal is the author's; WHO on staff acts is `-484` *"not covered"* — BigDev says whether that half is routed |
 | Withdraw = revoke this lead's consent rows (QE17) | author (mechanism) | `-483` QE18; the transport already cancels on revocation. Its cost (the place is not given back, no re-register) is the author's and TOLD (row above) |
 | Data export lead section — the narrow side (QE18) | author (narrow side of PQ2) | offer, partner, shown / withdrawn dates; whether the details were SENT is PQ2 (iii), ⛔ built until ruled |
@@ -577,7 +578,8 @@ own terms."* — option A's description as put, carried by `-484` Q1 C; DRAFT wo
 fields are the re-read ones, never the client's — except the language when QE9 applies. `consentPayload` = `{ version: 1,
 checkboxTextShown: <the partner's-terms line + the consent sentence, rendered ON THE SERVER through `t()` in the request's
 locale with the partner's name>,
-copyVersion: 'interestForm.consent@draft-2026-12-01' (bumped when PQ3 rules), locale, details_digest }` — the house
+copyVersion: 'interestForm.consent@2026-12-01-537' (the words `-537` Q3 A approved; bumped whenever they change), locale,
+details_digest }` — the house
 `ConsentPayload` fields, so the record shows WHICH words were agreed (the wording is a DRAFT that PQ3 may change). The details
 themselves live only in the sealed envelope.
 
@@ -624,7 +626,7 @@ serializers and the production log sink's retention and records the result in KC
 QE14). Friction declarations (the root `friction-budget.md`, 12.5b's disposition asks for a row per forced step), at Task 9:
 this step, the `trust_sends` consent form, and the withdraw confirmation.
 
-**QE15 — the narrow side of PQ2 (what the member sees about an interest, until the Panel rules).**
+**QE15 — what the member sees about an interest (RULED `-537` Q2 A — dates only, app and download).**
 - A `trust_sends` card the member has shown interest in shows *"You showed interest on {date}."* and *Withdraw my interest*; after
   a withdrawal it shows *"You withdrew your interest on {date}."* and no button (no re-register exists). Nothing about delivery:
   no `pending_retry` / `delivered` / `failed_delivery` / `cancelled` word, no "your place is used". These date lines and the
@@ -633,7 +635,7 @@ this step, the `trust_sends` consent form, and the withdraw confirmation.
 - `GET /offers/interests` lists every interest (also on offers that ended), the same lines each, so a member can always
   withdraw even after an offer leaves the shelf. A home link *"Offers you showed interest in"* appears only when
   `has_interests` is true.
-- The interest form says nothing about "once per offer" until PQ2/PQ3 rule (the AC's "brief" form; the 409
+- The interest form says nothing about "once per offer" (`-537` Q2 A — option C's line was not chosen; the AC's "brief" form; the 409
   `interest_already_shown` can only arise from a second device, and the app answers it by reloading the shelf).
 - `getLeadHandoffStatus` is NOT called by any member route in this story. Variance from architecture §3.7 recorded (I8).
 
@@ -657,7 +659,7 @@ pariwarId, memberId, 'module_lead_handoff', leadId)` → revoke each OPEN row wi
 `withCompensatingAudit` (`module.lead_interest_withdrawn`). The 12.5 sweep cancels a `due` row within a tick (G12).
 ⚠ The COST is built as it stands — the author's (`-429` A7 edge 4) and already TOLD (Told 1 / Told 3 / Told 4); the note
 repeats it as a told line: the place is NOT given back and there is no re-register (`-427` QE8; `-427` Consequence 3 amended by
-name in the author-commit). The copy says nothing about either until PQ3 rules on the words.
+name in the author-commit). The copy says nothing about either (`-537` Q2 A / Q3 A — the approved words carry no such line).
 ⚠ The reason string is MEMBER-VISIBLE (the export's `consent_records.json` carries `revocationReason`, G12) — keep it a plain
 lower-case token a member can read (`member_withdrew_interest`) and list it in the PQ3 note as text the member will see.
 ⚠ Copy and tests must NOT claim "withdrawing always stops the send" (12.5 TR9: an `attempting` row may still deliver).
@@ -698,7 +700,7 @@ No section renders when the first page is empty and `has_interests` is false —
 same absence 12.4 needs; SM-C3). Loading / error render nothing (the `ActiveContributionCard` precedent).
 
 **QE23 — the shelf's own go-live row (≥ Row 62, `module-shelf-live`).** gate_name: *"No partner offer is shown to any member
-until …"*. Legs: (a) PQ1–PQ3 ruled and their answers built; (b) Story 12.4 landed (structural absence); (c) KC-2's log check
+until …"*. Legs: (a) PQ1–PQ3 ruled (✅ `-537`, 2026-12-01) and their answers built (open until this story lands); (b) Story 12.4 landed (structural absence); (c) KC-2's log check
 done in production; (d) a device pass in Hindi with TalkBack; (e) for a `trust_sends` offer, Row 54 closed; for a `partner_form`
 offer, Row 55 closed. Dated lines: Row 54 (d) *"withdraw act built by 12.3 — copy approval is PQ3"* and (i) *"12.3 landed"* only
 at `done`; Row 55 a pointer to this row. ⛔ "Closed by" before `done` ([[feedback_closure_language_precision]]).
@@ -735,6 +737,7 @@ is amended (Task 0.3b). Either way 10.4 stays the sole standing trigger — 12.3
 Each is built on the narrow side now; none blocks the merge; all three are QE23 (a).
 
 - **PQ1 — Is a member shown, on or beside an offer, that the Trust may be paid if they take up the partner's product?**
+  ⭐ **RULED `-537` Q1 A — policy only; the offers say nothing (as built).**
   *The one fact that decides it:* `-484` Q2 A already put the payment rule in *"the policy … in plain words"*; the question is
   whether the policy alone is enough, or the member must also see it where the offer is. ⚠ Say plainly in the note (our words,
   the files are private): one trust-deed draft allows partner fees only if the arrangement is disclosed, the later objects draft
@@ -743,7 +746,8 @@ Each is built on the narrow side now; none blocks the merge; all three are QE23 
   fee from {partner} if you take up this offer."*; **C** one line once, at the top of the shelf. Built: A, until ruled. The
   same answer settles where commission terms are stored (12.1's "`commission_terms` has no home", whose re-trigger fires now —
   `-433` (A1)): A ⇒ nothing stored for members; B / C ⇒ a stored per-partner fact the card reads — a later story.
-- **PQ2 — What is a member told about an interest after showing it?** Three parts, one rule for the app and the data download:
+- **PQ2 — What is a member told about an interest after showing it?** ⭐ **RULED `-537` Q2 A — dates only, app and download (as
+  built).** Three parts, one rule for the app and the data download:
   (i) that it was stopped (a death report, leaving, a withdrawn offer); (ii) that it could not be delivered; (iii) that the
   details WERE sent to the partner — in the app, and in the member's data download (QE18).
   *The one fact:* the Trust knows each of these for every interest (the sending record), and today the member would see none of
@@ -757,7 +761,7 @@ Each is built on the narrow side now; none blocks the merge; all three are QE23 
   the 12.5 note; `-427` Consequence 3 amended by name in the author-commit). A lead that fails or is stopped for any other
   reason is `-519` T2's promised question for the first partner agreement — not this line, not asked here. A re-register path
   would be new build and would reopen `-484` Q7 C (*"C when a way to register again exists"*).
-- **PQ3 — The words on the `trust_sends` form and on withdrawing.** Drafts (DRAFT — ⛔ approved by the Panel). BigDev read the
+- **PQ3 — The words on the `trust_sends` form and on withdrawing.** ⭐ **RULED `-537` Q3 A — approved as written.** Drafts (DRAFT — ⛔ approved by the Panel). BigDev read the
   Hindi on 2026-12-01 and accepted it with one change (`interests.withdrawConfirm` → *"ऑफ़र से"*); for
   `interestForm.partnerTerms` BigDev first proposed *"संभाल कर रखेगा"*, then kept *"संभालेगा"* ("keep" could read as a promise
   that the partner keeps the details safe — counsel's Q10):
@@ -786,6 +790,8 @@ Each is built on the narrow side now; none blocks the merge; all three are QE23 
   details were sent say anything about the partner deleting them (Q6 A — the duty does not exist yet; 12.5's rule: *"do NOT put
   it in member copy until it exists"*)? Also shown to the Panel: the withdrawal reason `member_withdrew_interest` appears in the
   member's data download (QE17). Built with the drafts behind QE23 (a); the keys' `$comment` says DRAFT until ruled.
+  ⭐ **RULED `-537` Q3 A — approved as written, English and Hindi** (the fifteen rows above). Each key's `$comment` says
+  "approved by `2026-12-01-537` Q3 A — do NOT reword", ⛔ DRAFT.
 
 The other new keys are chrome — house tone review (`docs/tone-review-checklist.md`), not the Panel's. BigDev read and accepted
 the Hindi as drafted on 2026-12-01 (key names indicative; the dev settles them under the flat-key rule, G23):
@@ -820,7 +826,7 @@ Each line that APPEARS ON THE CONSENT FORM is in PQ3's table, never here.
   more; consent then handoff, the handoff with the module of the lead just written; one READ COMMITTED transaction.
 - **I6 — No standing-refused member receives offer data** (QE6), and every refusal looks the same (QE7).
 - **I7 — No log line pairs a member with a module** on these routes (QE13); no audit line or event names a visit (12.5b QE9).
-- **I8 — No delivery status reaches the member's screen** until PQ2 rules (QE15).
+- **I8 — No delivery status reaches the member's screen or data download** (`-537` Q2 A; QE15, QE18).
 - **I9 — No new RBAC key or role.** `module.manage` covers the position field and QE16's read; catalog stays v67.
 - **I10 — No inbound partner path.** The partner-boundary fence and spec pass unchanged except for the new member routes they
   must see guarded.
@@ -955,7 +961,7 @@ Each line that APPEARS ON THE CONSENT FORM is in PQ3's table, never here.
         `trustee-panel-routing-note-2026-12-01-12-3-member-offers.md` (WRITTEN 2026-12-01) from the TEMPLATE (§0 first; question, the one fact,
         options with an honest cost each, our reading, what is at stake, how much to trust; evidence LAST) carrying PQ1–PQ3.
         Status "WRITTEN, not sent" until BigDev confirms it went.
-  - [ ] 0.3 Author-commit Decision ≥ `-536` ALONE on this branch: QE1–QE26 as answered; the variances it records (architecture
+  - [ ] 0.3 Author-commit Decision ≥ `-538` ALONE on this branch: QE1–QE26 as answered; the variances it records (architecture
         §3.7 status → QE15; §3.2 `has_more` → QE2; §4.5 cold-start order → QE24; the UX bottom-bar → QE22; the epic's
         *"partner-trustee-curated"* met by `pariwar_admin` → QE3; `epics.md`'s *"owed to the Panel"* for `partner_form` wording →
         ruled by `-486` R5); QE25 AMENDS `-427` QE9 and `-429`'s visibility meaning BY NAME, and QE17 AMENDS `-427`
@@ -1023,8 +1029,8 @@ Each line that APPEARS ON THE CONSENT FORM is in PQ3's table, never here.
       [moduleId]/{interest,partner-page}.tsx` + `app/(offers)/offer-interests.tsx` (+ the group in `app/_layout.tsx` and its
       `_layout.tsx`; the `app-link-route-map` test extended — G19b), `lib/offers-api.ts`, the mount in `app/(tabs)/index.tsx`, the
       interests link, `clearOffersCache` at the FOUR sites (a per-site pin, the `known-people-session.test.ts` `block()` shape),
-      the `came_back` `AppState` listener; the flat locale keys (en + hi) with `$comment.<prefix>` in BOTH files (PQ2 / PQ3 keys
-      say DRAFT); real-`t()` legs; `microcopy.yaml` `code_globs`; Tamagui tokens only; the new offer-file fence; render tests
+      the `came_back` `AppState` listener; the flat locale keys (en + hi) with `$comment.<prefix>` in BOTH files (PQ2 / PQ3 keys'
+      `$comment` cite `-537` Q3 A, never DRAFT); real-`t()` legs; `microcopy.yaml` `code_globs`; Tamagui tokens only; the new offer-file fence; render tests
       (jsdom).
       Typed routes: generate `.expo/types` and run `tsc` both ways ([[project_mobile_typed_routes_worktree]]).
 - [ ] **Task 9 — docs, gates, records (AC13)** — the friction-budget rows + disposition in the root `friction-budget.md` (QE14: the
@@ -1139,7 +1145,8 @@ Each line that APPEARS ON THE CONSENT FORM is in PQ3's table, never here.
   (KB-2).
 - **KC-3 → Story 12.6** — an offer past `valid_until` is filtered by the shelf (QE2) but stays `active` until 12.6 archives it.
 - **KC-4 → no owner — the partner logo** (`-433` QE8). Trigger: a partner supplies a logo for a live offer.
-- **KC-5 → the Panel (PQ1–PQ3)** — the built narrow sides (QE15, no commission line, the DRAFT copy) change with the rulings.
+- **KC-5 → the Panel (PQ1–PQ3)** — ✅ DISCHARGED 2026-12-01 by `-537` (Q1 A, Q2 A, Q3 A): the built sides stand unchanged. Counsel's
+  half (KC-6) stays open; if counsel requires a member to know who holds their details, Q2 returns to the Panel.
 - **KC-6 → counsel / Row 54 (b)** — whether the member's right to know who holds their data requires the download to say the
   details were sent to the partner (QE18 builds without it; PQ2 (iii)); with the counsel question already written for 12.5.
 - **KC-7 → K-13 (12.5)** — who on staff tells the partner, and the agreement's words (QE16); and K-13's other signal, an erasure
@@ -1265,3 +1272,8 @@ Each line that APPEARS ON THE CONSENT FORM is in PQ3's table, never here.
   G8 / G11 / G12 / Task 7 facts corrected and the header's blanket "re-derived" claim withdrawn; QE26 addresses the routing
   limb; the `-484` Q1 C wording; RD5 to row `3-14-lock-in-expiry-producer` with an `epics.md` pointer; counts skip an ended
   offer; the `came_back` listener order.
+- 2026-12-01 — v1.3: the Panel RULED the routing note — Decision `2026-12-01-537` (Trustee-ratified, DR + KB; relayed: *"by DR
+  and KB / Q1 A, Q2 A, Q3 A"*). Each answer is the side v1.2 already builds, so no AC / Task / Invariant changes in substance:
+  PQ1–PQ3 marked RULED; the PQ2 / PQ3 keys' `$comment` cite `-537` Q3 A instead of DRAFT; `copyVersion` →
+  `interestForm.consent@2026-12-01-537`; I8 now names the download; KC-5 DISCHARGED; QE23 (a) ruled, built-half open. Numbering:
+  `-536` appeared on `story/6-39b-…`, the ruling took `-537`, so this story's author-commit is ≥ `-538`.

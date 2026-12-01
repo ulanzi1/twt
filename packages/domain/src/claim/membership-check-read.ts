@@ -22,7 +22,7 @@
 //   · ⛔ match ⇒ `null`: the check CANNOT be recorded (fail closed — the claim waits, ⛔ a guess; the staff line says
 //     "Please tell the Super Admin." — `-475`). Unreachable through the door since `-475`; kept as the defence.
 
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 
 import type { Db } from '../db.js';
 import type {
@@ -39,6 +39,7 @@ import {
   type MembershipCheckIdentityReason,
   claimMembershipChecks,
 } from '../schema/claim_membership_checks.js';
+import { LockInEnteredPayloadSchema } from '../member/events.js';
 import { eventsLog } from '../schema/events_log.js';
 import { vyawasthaShulkReceipts } from '../schema/vyawastha_shulk_receipts.js';
 import { FEE_PAID_AFTER_DEATH_REASON_CODE } from './membership-check-approval.js';
@@ -123,10 +124,14 @@ export const JOINING_EVENT_TYPES = ['member.vyawastha_shulk_paid', 'member.joini
  *                   is serialised, I3, so the door cannot produce it).
  * The LOWEST-`event_version` joining event decides (the `readJoiningFeeReceipt` rule, kept — so two `paid` joining events
  * still resolve as today, I1).
+ *
+ * ⭐ Story 6.39b (DL3) — BOTH arms carry the joining EVENT's `eventId` and `eventVersion`: the wait's length is read from the
+ * first `member.lock_in_entered` AFTER that version (`readJoiningWaitLength`) — ONE joining reader, ⛔ a second. The writer's
+ * joining-act re-assert still compares by `receiptId` / the Submit event's id only (G3, unchanged).
  */
 export type JoiningAct =
-  | { readonly kind: 'paid'; readonly receipt: JoiningFeeReceipt }
-  | { readonly kind: 'submitted'; readonly eventId: string; readonly occurredAt: Date };
+  | { readonly kind: 'paid'; readonly receipt: JoiningFeeReceipt; readonly eventId: string; readonly eventVersion: number }
+  | { readonly kind: 'submitted'; readonly eventId: string; readonly eventVersion: number; readonly occurredAt: Date };
 
 export async function readJoiningAct(db: Db, pariwarId: PariwarId, memberId: MemberId): Promise<JoiningAct | null> {
   // ⭐ Code review 2026-11-28 (R24) — ONE row per joining TYPE: the LOWEST `event_version` of that type (`DISTINCT ON`). At most
@@ -137,6 +142,7 @@ export async function readJoiningAct(db: Db, pariwarId: PariwarId, memberId: Mem
     .selectDistinctOn([eventsLog.eventType], {
       eventId: eventsLog.eventId,
       eventType: eventsLog.eventType,
+      eventVersion: eventsLog.eventVersion,
       occurredAt: eventsLog.occurredAt,
     })
     .from(eventsLog)
@@ -155,10 +161,55 @@ export async function readJoiningAct(db: Db, pariwarId: PariwarId, memberId: Mem
   if (!first) return null;
   if (rows.length > 1) return null; // fail closed — both types are on the stream
   if (first.eventType === 'member.joining_submitted') {
-    return { kind: 'submitted', eventId: first.eventId, occurredAt: first.occurredAt };
+    return { kind: 'submitted', eventId: first.eventId, eventVersion: first.eventVersion, occurredAt: first.occurredAt };
   }
+  // `readJoiningFeeReceipt` reads the SAME event (the lowest-version joining `vyawastha_shulk_paid`) for its UTR.
   const receipt = await readJoiningFeeReceipt(db, pariwarId, memberId);
-  return receipt ? { kind: 'paid', receipt } : null;
+  return receipt ? { kind: 'paid', receipt, eventId: first.eventId, eventVersion: first.eventVersion } : null;
+}
+
+/** ⭐ Story 6.39b (DL3) — the member's joining wait, as the check reads it. */
+export interface JoiningWaitLength {
+  /** The `member.lock_in_entered` event the length was read from — stored on the check (`lock_in_entered_event_id`). */
+  readonly lockInEnteredEventId: string;
+  /** Its `lock_in_days_at_join` — the length fixed for the member when they joined (`-535` item 5). */
+  readonly lengthDays: number;
+}
+
+/**
+ * ⭐ Story 6.39b (DL3, DL4; N2, N4) — the member's OWN joining-wait length: `lock_in_days_at_join` on the FIRST
+ * `member.lock_in_entered` of the member's stream AFTER the joining event (`event_version > joiningEventVersion`). `enterLockIn`
+ * (`apps/api`) is its ONE emitter and appends it right after the joining event, in the same transaction, for a payer and a
+ * Submit-joiner alike. ⛔ The `members` read-cache column, ⛔ the clause registry at claim time (PQ2 built A), ⛔
+ * `getLockInClock` (it takes the LATEST event and carries ⛔ Pariwar predicate).
+ *
+ * `null` — fail CLOSED (the check cannot be recorded: `joining_wait_unreadable`) — when there is no such event, or its payload
+ * does not parse (`LockInEnteredPayloadSchema`, ⛔ a `->>` text cast). Paired by VERSION, ⛔ `version + 1` exactly: a stream
+ * with an event between the two still resolves (DL3 (c)). Its `from_state` is `lock-in`, so it cannot be filtered by
+ * `pending-fee` as the joining event is (G6). RLS-scoped; the explicit `pariwar_id` predicate is defence in depth.
+ */
+export async function readJoiningWaitLength(
+  db: Db,
+  pariwarId: PariwarId,
+  memberId: MemberId,
+  joiningEventVersion: number,
+): Promise<JoiningWaitLength | null> {
+  const [event] = await db
+    .select({ eventId: eventsLog.eventId, payload: eventsLog.payload })
+    .from(eventsLog)
+    .where(
+      and(
+        eq(eventsLog.streamId, memberId),
+        eq(eventsLog.pariwarId, pariwarId),
+        eq(eventsLog.eventType, 'member.lock_in_entered'),
+        gt(eventsLog.eventVersion, joiningEventVersion),
+      ),
+    )
+    .orderBy(asc(eventsLog.eventVersion))
+    .limit(1);
+  if (!event) return null;
+  const parsed = LockInEnteredPayloadSchema.safeParse(event.payload);
+  return parsed.success ? { lockInEnteredEventId: event.eventId, lengthDays: parsed.data.lock_in_days_at_join } : null;
 }
 
 /** The claim's LIVE membership check, as the staff preview shows it (⛔ the note). */

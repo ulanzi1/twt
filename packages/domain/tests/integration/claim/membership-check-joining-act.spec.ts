@@ -13,14 +13,15 @@
 
 import { randomUUID } from 'node:crypto';
 
+import { and, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
-import { readJoiningAct } from '../../../src/claim/membership-check-read.js';
+import { readJoiningAct, readJoiningWaitLength } from '../../../src/claim/membership-check-read.js';
 import type { Db } from '../../../src/db.js';
 import { memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import * as schema from '../../../src/schema/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { PARIWAR_A, enterAppScope, seedEvent, seedMember } from '../_helpers.js';
+import { PARIWAR_A, PARIWAR_B, enterAppScope, seedEvent, seedLockInEntered, seedMember } from '../_helpers.js';
 
 const uniq = (prefix: string) => `${prefix}-${randomUUID()}`;
 
@@ -80,7 +81,8 @@ describe.skipIf(!hasDatabase)('Story 3.17 — readJoiningAct (DL8)', { timeout: 
     await enterAppScope(client, PARIWAR_A);
 
     const act = await read(tx, memberId);
-    expect(act).toEqual({ kind: 'submitted', eventId, occurredAt: new Date('2026-02-10T04:00:00Z') });
+    // ⭐ Story 6.39b (DL3) — the event's VERSION too (the wait's length is read from the first lock-in event after it).
+    expect(act).toEqual({ kind: 'submitted', eventId, eventVersion: 3, occurredAt: new Date('2026-02-10T04:00:00Z') });
   });
 
   it('a joining vyawastha_shulk_paid ⇒ paid, with 6.39’s joining receipt', async () => {
@@ -94,6 +96,12 @@ describe.skipIf(!hasDatabase)('Story 3.17 — readJoiningAct (DL8)', { timeout: 
     const act = await read(tx, memberId);
     expect(act?.kind).toBe('paid');
     expect(act?.kind === 'paid' ? act.receipt.receiptId : null).toBe(receiptId);
+    // ⭐ Story 6.39b (DL3) — the paid arm names the joining EVENT too: its id and version.
+    const [joining] = await tx
+      .select({ eventId: schema.eventsLog.eventId })
+      .from(schema.eventsLog)
+      .where(and(eq(schema.eventsLog.streamId, memberId), eq(schema.eventsLog.eventType, 'member.vyawastha_shulk_paid')));
+    expect(act).toMatchObject({ kind: 'paid', eventId: joining!.eventId, eventVersion: 3 });
   });
 
   it('two joining vyawastha_shulk_paid events (a raw seed) resolve to the LOWER version, as today (I1)', async () => {
@@ -109,6 +117,7 @@ describe.skipIf(!hasDatabase)('Story 3.17 — readJoiningAct (DL8)', { timeout: 
 
     const act = await read(tx, memberId);
     expect(act?.kind === 'paid' ? act.receipt.receiptId : null).toBe(low);
+    expect(act?.kind === 'paid' ? act.eventVersion : null).toBe(3); // Story 6.39b — the LOWER event's version
   });
 
   it('⛔ one joining event of EACH type (a raw seed) ⇒ null — fail closed, in both orders', async () => {
@@ -152,7 +161,7 @@ describe.skipIf(!hasDatabase)('Story 3.17 — readJoiningAct (DL8)', { timeout: 
     const low = await seedSubmitted(tx, memberId, 3, '2026-02-10T04:00:00Z');
     await enterAppScope(client, PARIWAR_A);
 
-    expect(await read(tx, memberId)).toEqual({ kind: 'submitted', eventId: low, occurredAt: new Date('2026-02-10T04:00:00Z') });
+    expect(await read(tx, memberId)).toEqual({ kind: 'submitted', eventId: low, eventVersion: 3, occurredAt: new Date('2026-02-10T04:00:00Z') });
   });
 
   it('⭐ R24 — one of EACH type fails closed however many events of ONE type come first (twenty, then the other kind), in both orders', async () => {
@@ -173,6 +182,85 @@ describe.skipIf(!hasDatabase)('Story 3.17 — readJoiningAct (DL8)', { timeout: 
     expect(await read(tx, submittedFirst)).toBeNull();
     expect(await read(tx, paidFirst)).toBeNull();
     expect(submittedIds).toHaveLength(20);
-    expect(await read(tx, onlySubmitted)).toEqual({ kind: 'submitted', eventId: control[0], occurredAt: new Date('2026-01-08T06:00:00Z') });
+    expect(await read(tx, onlySubmitted)).toEqual({ kind: 'submitted', eventId: control[0], eventVersion: 3, occurredAt: new Date('2026-01-08T06:00:00Z') });
+  });
+});
+
+// ── Story 6.39b (DL3, DL4; AC3) — `readJoiningWaitLength`: the member's OWN wait, from the first lock-in event after joining ──
+describe.skipIf(!hasDatabase)('Story 6.39b — readJoiningWaitLength (DL3)', { timeout: 20000 }, () => {
+  setupLiveDb();
+  const length = (tx: Db, memberId: string, after: number) =>
+    readJoiningWaitLength(tx, toPariwarId(PARIWAR_A), toMemberId(memberId), after);
+
+  it('⭐ the length on the FIRST member.lock_in_entered after the joining event — and its event id', async () => {
+    const { tx, client } = getTx();
+    const memberId = await seedMember(tx, PARIWAR_A, { state: 'lock-in' });
+    await seedSubmitted(tx, memberId, 3, '2026-02-10T04:00:00Z');
+    const lockIn = await seedLockInEntered(tx, PARIWAR_A, memberId, { lengthDays: 15 });
+    await enterAppScope(client, PARIWAR_A);
+    expect(lockIn.eventVersion).toBe(4); // head + 1
+    const act = await read(tx, memberId);
+    expect(await length(tx, memberId, act!.eventVersion)).toEqual({ lockInEnteredEventId: lockIn.eventId, lengthDays: 15 });
+  });
+
+  it('⛔ no lock-in event after the joining event ⇒ null (fail closed) — one BEFORE it does not count', async () => {
+    const { tx, client } = getTx();
+    const none = await seedMember(tx, PARIWAR_A, { state: 'lock-in' });
+    await seedSubmitted(tx, none, 3, '2026-02-10T04:00:00Z');
+    const before = await seedMember(tx, PARIWAR_A, { state: 'lock-in' });
+    await seedLockInEntered(tx, PARIWAR_A, before, { lengthDays: 15 }); // version 1 — BEFORE the joining event
+    await seedSubmitted(tx, before, 5, '2026-02-10T04:00:00Z');
+    await enterAppScope(client, PARIWAR_A);
+    expect(await length(tx, none, 3)).toBeNull();
+    expect(await length(tx, before, 5)).toBeNull();
+  });
+
+  it('⛔ a malformed payload ⇒ null — a missing length, a zero, a string (⛔ a text cast)', async () => {
+    const { tx, client } = getTx();
+    const bad = [
+      { from_state: 'lock-in', to_state: 'lock-in', trigger: 'lock_in_entered', actor: 'member', lock_in_policy_version: 'v' },
+      { from_state: 'lock-in', to_state: 'lock-in', trigger: 'lock_in_entered', actor: 'member', lock_in_days_at_join: 0, lock_in_policy_version: 'v' },
+      { from_state: 'lock-in', to_state: 'lock-in', trigger: 'lock_in_entered', actor: 'member', lock_in_days_at_join: '15', lock_in_policy_version: 'v' },
+    ];
+    const members: string[] = [];
+    for (const payload of bad) {
+      const memberId = await seedMember(tx, PARIWAR_A, { state: 'lock-in' });
+      await seedSubmitted(tx, memberId, 3, '2026-02-10T04:00:00Z');
+      await seedEvent(tx, PARIWAR_A, { streamId: memberId, eventType: 'member.lock_in_entered', eventVersion: 4, payload });
+      members.push(memberId);
+    }
+    await enterAppScope(client, PARIWAR_A);
+    for (const [i, memberId] of members.entries()) expect(await length(tx, memberId, 3), JSON.stringify(bad[i])).toBeNull();
+  });
+
+  it("⛔ a lock-in event on ANOTHER Pariwar's row for the same stream id is ignored (the explicit pariwar_id predicate)", async () => {
+    const { tx, client } = getTx();
+    const memberId = await seedMember(tx, PARIWAR_A, { state: 'lock-in' });
+    await seedSubmitted(tx, memberId, 3, '2026-02-10T04:00:00Z');
+    // The unique key is (stream_id, event_version) — a DISTINCT version, under the other Pariwar.
+    await seedEvent(tx, PARIWAR_B, {
+      streamId: memberId,
+      eventType: 'member.lock_in_entered',
+      eventVersion: 4,
+      payload: { from_state: 'lock-in', to_state: 'lock-in', trigger: 'lock_in_entered', actor: 'member', lock_in_days_at_join: 1, lock_in_policy_version: 'v' },
+    });
+    const own = await seedLockInEntered(tx, PARIWAR_A, memberId, { lengthDays: 15 }); // version 5
+    // Read as the table owner (⛔ RLS), so ONLY the explicit predicate keeps PARIWAR_B's row out.
+    expect(own.eventVersion).toBe(5);
+    expect(await length(tx, memberId, 3)).toEqual({ lockInEnteredEventId: own.eventId, lengthDays: 15 });
+    await enterAppScope(client, PARIWAR_A);
+    expect(await length(tx, memberId, 3)).toEqual({ lockInEnteredEventId: own.eventId, lengthDays: 15 });
+  });
+
+  it('two lock-in events after the joining event ⇒ the FIRST (an event between joining and lock-in is tolerated)', async () => {
+    const { tx, client } = getTx();
+    const memberId = await seedMember(tx, PARIWAR_A, { state: 'lock-in' });
+    await seedSubmitted(tx, memberId, 3, '2026-02-10T04:00:00Z');
+    await seedEvent(tx, PARIWAR_A, { streamId: memberId, eventType: 'member.address_updated', eventVersion: 4, payload: {} });
+    const first = await seedLockInEntered(tx, PARIWAR_A, memberId, { lengthDays: 15 });
+    await seedLockInEntered(tx, PARIWAR_A, memberId, { lengthDays: 30 });
+    await enterAppScope(client, PARIWAR_A);
+    expect(first.eventVersion).toBe(5);
+    expect(await length(tx, memberId, 3)).toEqual({ lockInEnteredEventId: first.eventId, lengthDays: 15 });
   });
 });

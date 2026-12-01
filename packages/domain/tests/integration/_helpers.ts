@@ -32,6 +32,7 @@ import {
 import { recordDeathCertificateReview } from '../../src/claim/death-certificate-review-persist.js';
 import { recordNomineeDetermination } from '../../src/claim/nominee-determination-persist.js';
 import { addCalendarDays, istDateOf } from '../../src/cycle-calendar/holiday-resolver.js';
+import { LockInEnteredPayloadSchema } from '../../src/member/events.js';
 import { recordNomineeNameCheck } from '../../src/claim/nominee-name-check-persist.js';
 import {
   appendMemberDeclarationVersions,
@@ -1042,6 +1043,54 @@ export async function seedRejectedDeathCertificate(
     actor: 'operator',
   });
   return result.reviewId as string;
+}
+
+// ── Story 6.39b — the member's joining wait (DL3; TR1) ──────────────────────────────────────────────────────────────
+// ⭐ TEST-ONLY. `enterLockIn` (`apps/api`) is the ONE production emitter of `member.lock_in_entered`: it appends it right after
+// the joining event, in the same transaction. A domain spec cannot import it (it lives in `apps/api`), and the dated claim
+// worlds seed their joining events raw — so this appends the lock-in event at the stream's HEAD + 1 (computed, ⛔ guessed),
+// its payload parsed by the event's own strict schema. ⚠ Call it right AFTER the joining event is seeded, so it is the first
+// `lock_in_entered` after it (the pairing `readJoiningWaitLength` reads).
+
+export interface SeedLockInEnteredOptions {
+  /** `lock_in_days_at_join` — ⛔ a default: every leg states the length it asserts (TR4). */
+  readonly lengthDays: number;
+  readonly policyVersion?: string;
+  readonly occurredAt?: Date;
+}
+
+export async function seedLockInEntered(
+  tx: Db,
+  pariwarId: string,
+  memberId: string,
+  opts: SeedLockInEnteredOptions,
+): Promise<{ eventId: string; eventVersion: number }> {
+  const payload = LockInEnteredPayloadSchema.parse({
+    from_state: 'lock-in',
+    to_state: 'lock-in',
+    trigger: 'lock_in_entered',
+    actor: 'member',
+    lock_in_days_at_join: opts.lengthDays,
+    lock_in_policy_version: opts.policyVersion ?? 'fixture-lock-in-clause-version',
+  });
+  const [head] = await tx
+    .select({ v: sql<number>`coalesce(max(${schema.eventsLog.eventVersion}), 0)::int` })
+    .from(schema.eventsLog)
+    .where(eq(schema.eventsLog.streamId, memberId));
+  const eventVersion = (head?.v ?? 0) + 1;
+  const [row] = await tx
+    .insert(schema.eventsLog)
+    .values({
+      streamId: memberId,
+      eventType: 'member.lock_in_entered',
+      eventVersion,
+      payload,
+      actorId: memberId,
+      pariwarId,
+      ...(opts.occurredAt !== undefined ? { occurredAt: opts.occurredAt } : {}),
+    })
+    .returning({ eventId: schema.eventsLog.eventId });
+  return { eventId: row!.eventId, eventVersion };
 }
 
 // ── Story 6.39 — the membership check before any drive (DL13) ───────────────────────────────────────────────────

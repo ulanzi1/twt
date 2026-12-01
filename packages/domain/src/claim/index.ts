@@ -140,6 +140,7 @@ export * from './fraud-investigation-persist.js';
 // LEAF approval conjunct + the ONE state function (all six approval sites, the cycle-freeze commit's re-check, the
 // deny-reason guard, the console's packet section); the reads (the joining receipt, the live check); the writer.
 export * from './fee-death-date.js';
+export * from './joining-wait.js';
 export * from './membership-check-approval.js';
 export * from './membership-check-read.js';
 export * from './membership-check-persist.js';

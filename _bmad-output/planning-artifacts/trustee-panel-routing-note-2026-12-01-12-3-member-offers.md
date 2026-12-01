@@ -1,6 +1,10 @@
 # Trustee Panel routing note — partner offers on the member's home screen: whether a member is told the Trust may earn from an offer, what a member is told about an interest after showing it, and the words on the "send my details" form
 
-> **Status: WRITTEN 2026-12-01, ⛔ SENT.** Written from Story 12.3 (the shelf of partner offers on the member's home screen —
+> **Status: SENT and RULED 2026-12-01 — Decision `2026-12-01-537`** (Trustee-ratified, DR + KB; relayed by BigDev). ⚠ Not
+> recorded: BigDev's words on sending, the channel, the send time, and whether the text sent is identical to this file as committed
+> at `c9853458` — the sending is inferred from the relayed ruling. Owed item (3) (E4 on the sending tip) was ⛔ recorded as run before
+> sending; it was run once at authoring, when two cites were corrected. The original status line follows.
+> **Status (as written): WRITTEN 2026-12-01, ⛔ SENT.** Written from Story 12.3 (the shelf of partner offers on the member's home screen —
 > Task 0.2), which is the moment two earlier promises to you fall due (Q2 and Told 8 of the 21 November note on partner offers).
 > ⛔ No member sees any offer today. ⛔ Nothing waits on your answer to be built or merged; the shelf does ⛔ go live until you
 > have ruled (a go-live row on the launch roster).
@@ -39,11 +43,18 @@ interest they showed, and are these the right words on the form?"* These are que
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-01 — Decision `2026-12-01-537` (Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a
-> new decision id. ⭐ Everything below is then kept **unedited** as the questions **as they were put**
-> ([[feedback_supersede_never_reinterpret]]).
+> As relayed by BigDev: *"by DR and KB / Q1 A, Q2 A, Q3 A"*.
+>
+> - **Q1 — A:** policy only — the offers say nothing about a fee (⛔ our suggestion, which was C).
+> - **Q2 — A:** dates only, in the app and the data download (⛔ our suggestion, which was C).
+> - **Q3 — A:** the form and withdraw words approved as written, English and Hindi (our suggestion).
+> - The six told lines: told, ⛔ objected, ⛔ ratified.
+>
+> ⛔ NOT covered (see the decision): which deed draft governs partner fees; whether commission terms are stored for staff;
+> counsel's questions 6 and 10; a lead that fails or is stopped for another reason (`-519` T2, at the first partner agreement).
+> Everything below is **unedited** — the questions **as they were put** ([[feedback_supersede_never_reinterpret]]).
 
 ---
 

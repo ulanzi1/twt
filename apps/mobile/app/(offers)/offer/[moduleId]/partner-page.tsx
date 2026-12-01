@@ -8,7 +8,7 @@
 // seeded from `AppState.currentState`.
 
 import { useLocale } from '@twt/i18n/react'
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
 import { AppState } from 'react-native'
 import { Button, Text, XStack, YStack } from 'tamagui'
@@ -69,12 +69,11 @@ export default function OfferPartnerPageScreen(): React.ReactElement {
 
   return (
     <YStack flex={1} bg="$background" p={16} gap={16}>
-      <Stack.Screen options={{ title: '' }} />
       <Text fontFamily="$body" fontSize="$4" color="$color" testID="offer-partner-notice">
         {t('partnerForm.notice', { partner })}
       </Text>
       <XStack gap={8}>
-        <Button accessibilityRole="button" disabled={page.isPending} onPress={() => void onContinue()} testID="offer-partner-continue">
+        <Button accessibilityRole="button" disabled={page.isPending} accessibilityState={{ disabled: page.isPending }} onPress={() => void onContinue()} testID="offer-partner-continue">
           {t('partnerPage.continue')}
         </Button>
         <Button accessibilityRole="button" onPress={() => router.back()} testID="offer-partner-back">

@@ -94,7 +94,7 @@ describe('the (offers) route group (G19b)', () => {
   it('is registered in the root Stack (headerShown: false) and has its own layout', () => {
     const root = strip(raw('app/_layout.tsx'))
     expect(root).toMatch(/<Stack\.Screen\s+name="\(offers\)"\s+options=\{\{\s+headerShown: false,\s+\}\}\s+\/>/)
-    expect(strip(raw('app/(offers)/_layout.tsx'))).toContain('<Stack />')
+    expect(strip(raw('app/(offers)/_layout.tsx'))).toContain('<Stack>')
   })
 })
 
@@ -119,6 +119,39 @@ describe('the offer-file fence (G22, I11, I12, I8, TR36)', () => {
     const users = OFFER_FILES.filter((f) => strip(raw(f)).includes('openPartnerForm('))
     expect(users).toEqual(['app/(offers)/offer/[moduleId]/partner-page.tsx'])
     expect(OFFER_FILES.filter((f) => strip(raw(f)).includes('Linking'))).toEqual([])
+  })
+})
+
+describe('the interest form header is static (the 2026-12-01 device pass)', () => {
+  it('⛔ a header option toggled with the lock, ⛔ usePreventRemove (each crashed or stuck the pop); Back is held by a beforeRemove listener on a ref', () => {
+    const src = strip(raw('app/(offers)/offer/[moduleId]/interest.tsx'))
+    expect(src).not.toMatch(/headerBackVisible|gestureEnabled/)
+    // ⛔ usePreventRemove: native-stack maps it to a native header prop, and flipping it during the pop crashed (device pass).
+    expect(src).not.toContain('usePreventRemove')
+    expect(src).toContain("navigation.addListener('beforeRemove'")
+    expect(src).toContain('lockedRef.current = false')
+  })
+
+  it('every offer button that can be disabled TELLS the screen reader (an explicit accessibilityState — Tamagui left it stale on Fabric)', () => {
+    for (const f of [
+      'app/(offers)/offer/[moduleId]/interest.tsx',
+      'app/(offers)/offer/[moduleId]/partner-page.tsx',
+      'app/(offers)/offer-interests.tsx',
+      'components/offer-shelf/WithdrawInterest.tsx',
+      'components/offer-shelf/OfferShelf.tsx',
+    ]) {
+      const src = strip(raw(f))
+      const props = [...src.matchAll(/\bdisabled=\{([^{}]*)\}/g)].map((m) => m[1])
+      expect(props.length, f).toBeGreaterThan(0)
+      for (const e of props) expect(src, `${f}: ${e}`).toMatch(new RegExp(`accessibilityState=\\{\\{[^}]*\\bdisabled: ${e.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\}\\}`))
+    }
+  })
+
+  it('⛔ in-screen header options: the titles live in the group layout (a screen re-sending options while popped crashed)', () => {
+    for (const f of ['app/(offers)/offer/[moduleId]/interest.tsx', 'app/(offers)/offer/[moduleId]/partner-page.tsx', 'app/(offers)/offer-interests.tsx']) {
+      expect(strip(raw(f)), f).not.toContain('Stack.Screen')
+    }
+    expect(strip(raw('app/(offers)/_layout.tsx'))).toContain('name="offer/[moduleId]/interest"')
   })
 })
 

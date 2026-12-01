@@ -50,7 +50,7 @@ export function WithdrawInterest({ moduleId }: { moduleId: string }): React.Reac
         <Text fontFamily="$body" fontSize="$2" color="$color" accessibilityLiveRegion="polite">
           {t('offers.unknownOutcome')}
         </Text>
-        <Button onPress={() => void run()} disabled={withdraw.isPending} accessibilityRole="button" testID="offer-withdraw-check-again">
+        <Button onPress={() => void run()} disabled={withdraw.isPending} accessibilityState={{ disabled: withdraw.isPending }} accessibilityRole="button" testID="offer-withdraw-check-again">
           {t('offers.checkAgain')}
         </Button>
       </YStack>
@@ -76,10 +76,10 @@ export function WithdrawInterest({ moduleId }: { moduleId: string }): React.Reac
         {t('interests.withdrawConfirm')}
       </Text>
       <XStack gap={8}>
-        <Button onPress={() => void run()} disabled={withdraw.isPending} accessibilityRole="button" testID="offer-withdraw-yes">
+        <Button onPress={() => void run()} disabled={withdraw.isPending} accessibilityState={{ disabled: withdraw.isPending }} accessibilityRole="button" testID="offer-withdraw-yes">
           {t('interests.withdrawConfirmYes')}
         </Button>
-        <Button onPress={() => setConfirming(false)} disabled={withdraw.isPending} accessibilityRole="button" testID="offer-withdraw-no">
+        <Button onPress={() => setConfirming(false)} disabled={withdraw.isPending} accessibilityState={{ disabled: withdraw.isPending }} accessibilityRole="button" testID="offer-withdraw-no">
           {t('interests.withdrawConfirmNo')}
         </Button>
       </XStack>

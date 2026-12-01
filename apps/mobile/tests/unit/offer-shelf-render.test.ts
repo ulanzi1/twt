@@ -32,6 +32,8 @@ const mock = vi.hoisted(() => ({
   order: [] as string[],
   appStateListener: null as ((s: string) => void) | null,
   appStateCurrent: 'active',
+  beforeRemove: null as ((e: { preventDefault: () => void }) => void) | null,
+  backWhilePrevented: 0,
 }))
 
 vi.mock('../../lib/offers-api', () => ({
@@ -72,11 +74,32 @@ vi.mock('@twt/i18n/react', async () => {
     useLocale: () => ({ locale: mock.locale }),
   }
 })
-vi.mock('@react-navigation/native', () => ({ usePreventRemove: vi.fn() }))
+// The REAL contract (the device pass caught it): `back` runs every `beforeRemove` listener first; one that calls `preventDefault`
+// swallows the navigation — the mock counts a back attempted while a listener prevented it.
+vi.mock('@react-navigation/native', () => ({
+  useNavigation: () => ({
+    addListener: (_event: string, fn: (e: { preventDefault: () => void }) => void) => {
+      mock.beforeRemove = fn
+      return () => (mock.beforeRemove = null)
+    },
+  }),
+}))
 vi.mock('expo-router', async () => {
   const { createElement } = await import('react')
   return {
-    useRouter: () => ({ push: mock.push, replace: vi.fn(), back: mock.back }),
+    useRouter: () => ({
+      push: mock.push,
+      replace: vi.fn(),
+      back: (...a: unknown[]) => {
+        let prevented = false
+        mock.beforeRemove?.({ preventDefault: () => (prevented = true) })
+        if (prevented) {
+          mock.backWhilePrevented += 1
+          return undefined
+        }
+        return mock.back(...a)
+      },
+    }),
     useLocalSearchParams: () => mock.params,
     Stack: { Screen: () => createElement('span') },
   }
@@ -104,8 +127,12 @@ vi.mock('tamagui', async () => {
     YStack: box,
     XStack: box,
     Text: ({ children, testID }: { children?: React.ReactNode; testID?: string }) => createElement('p', { 'data-testid': testID }, children),
-    Button: (p: { children?: React.ReactNode; onPress?: () => void; disabled?: boolean; testID?: string; accessibilityRole?: string }) =>
-      createElement('button', { onClick: p.onPress, disabled: p.disabled, 'data-testid': p.testID, 'data-role': p.accessibilityRole }, p.children),
+    Button: (p: { children?: React.ReactNode; onPress?: () => void; disabled?: boolean; testID?: string; accessibilityRole?: string; accessibilityState?: { disabled?: boolean } }) =>
+      createElement(
+        'button',
+        { onClick: p.onPress, disabled: p.disabled, 'data-testid': p.testID, 'data-role': p.accessibilityRole, 'aria-disabled': p.accessibilityState?.disabled === true ? 'true' : 'false' },
+        p.children,
+      ),
   }
 })
 
@@ -141,6 +168,8 @@ beforeEach(() => {
   mock.order = []
   mock.appStateListener = null
   mock.appStateCurrent = 'active'
+  mock.beforeRemove = null
+  mock.backWhilePrevented = 0
   for (const f of [mock.shelf, mock.interestForm, mock.showInterest, mock.partnerPage, mock.counts, mock.interests, mock.withdraw, mock.push, mock.back, mock.open]) f.mockReset()
   mock.counts.mockResolvedValue(undefined)
 })
@@ -233,15 +262,18 @@ describe('the interest form (QE5, QE8, QE9, QE10)', () => {
     expect(screen.getByTestId('offer-consent')).toHaveTextContent(tm('interestForm.consent', { partner: 'एचडीएफसी' }))
     const submit = screen.getByTestId('offer-submit')
     expect(submit).toBeDisabled()
+    expect(submit).toHaveAttribute('aria-disabled', 'true') // what TalkBack is told — passed EXPLICITLY (device pass, 2026-12-01)
     fireEvent.click(screen.getByTestId('offer-language-en'))
     expect(submit).toBeEnabled()
+    expect(submit).toHaveAttribute('aria-disabled', 'false')
     fireEvent.click(submit)
     await waitFor(() => expect(mock.showInterest).toHaveBeenCalledTimes(1))
     const [moduleId, body, key] = mock.showInterest.mock.calls[0] as [string, Record<string, unknown>, string]
     expect(moduleId).toBe(TS)
     expect(body).toEqual({ details_digest: 'a'.repeat(64), agreed: true, preferred_language: 'en' })
     expect(key).toMatch(/[0-9a-f-]{36}/)
-    await waitFor(() => expect(mock.back).toHaveBeenCalled())
+    await waitFor(() => expect(mock.back).toHaveBeenCalledTimes(1))
+    expect(mock.backWhilePrevented).toBe(0) // the lock was lifted BEFORE leaving (device pass, 2026-12-01)
   })
 
   it('a stored language is shown, ⛔ asked; a timeout is UNKNOWN and "Check again" reuses the SAME key; details changed ⇒ said and the form reloads', async () => {
@@ -253,6 +285,10 @@ describe('the interest form (QE5, QE8, QE9, QE10)', () => {
     expect(screen.queryByTestId('offer-language-choice')).toBeNull()
     fireEvent.click(screen.getByTestId('offer-submit'))
     expect(await screen.findByTestId('offer-unknown')).toHaveTextContent(tm('offers.unknownOutcome'))
+    // While the outcome is unknown, Back is HELD (the beforeRemove listener prevents it).
+    let held = false
+    mock.beforeRemove?.({ preventDefault: () => (held = true) })
+    expect(held).toBe(true)
     const firstKey = (mock.showInterest.mock.calls[0] as string[])[2]
     expect((mock.showInterest.mock.calls[0] as unknown[])[1]).toEqual({ details_digest: 'a'.repeat(64), agreed: true })
     const { ApiError } = await import('@twt/api-client')

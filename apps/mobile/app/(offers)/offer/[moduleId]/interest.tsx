@@ -8,11 +8,11 @@
 // answered). ⛔ A lead id anywhere: the server derives it from the key. The answers: 409 details changed ⇒ the form reloads and
 // says so; 409 already shown ⇒ said; 404 ⇒ "no longer available"; 503 ⇒ try again (the same key).
 
-import { usePreventRemove } from '@react-navigation/native'
+import { useNavigation } from '@react-navigation/native'
 import type { MemberOfferLanguage } from '@twt/contracts'
 import { useLocale, useT } from '@twt/i18n/react'
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
-import { useRef, useState } from 'react'
+import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useEffect, useRef, useState } from 'react'
 import { ScrollView } from 'react-native'
 import { Button, Text, XStack, YStack } from 'tamagui'
 
@@ -35,10 +35,22 @@ export default function OfferInterestScreen(): React.ReactElement {
   const [language, setLanguage] = useState<MemberOfferLanguage | null>(null)
   const [outcome, setOutcome] = useState<Outcome>(null)
   const key = useRef<string | null>(null)
+  // Back is HELD while a write is pending or its outcome unknown — by a `beforeRemove` listener reading a REF. ⚠ The 2026-12-01 device
+  // pass: (1) `usePreventRemove` reads the last render's value, so a `router.back()` in the tick `mutateAsync` resolved was swallowed and
+  // the member stayed on the form; (2) once that was fixed, native-stack turned the prevent flag into a NATIVE header prop, and flipping
+  // it while the screen popped crashed react-native-screens on Fabric ("ScreenStackFragment added into a non-stack container"). A ref
+  // touches no native prop and is current the moment success clears it. The title is set in `(offers)/_layout.tsx` (⛔ in-screen options).
+  const navigation = useNavigation()
   const locked = submit.isPending || outcome === 'unknown'
-  usePreventRemove(locked, () => undefined)
-
-  const title = <Stack.Screen options={{ title: t('interestForm.title'), headerBackVisible: !locked, gestureEnabled: !locked }} />
+  const lockedRef = useRef(locked)
+  lockedRef.current = locked
+  useEffect(
+    () =>
+      navigation.addListener('beforeRemove', (e) => {
+        if (lockedRef.current) e.preventDefault()
+      }),
+    [navigation],
+  )
 
   if (form.data === undefined) {
     const code = offerErrorCode(form.error)
@@ -46,7 +58,6 @@ export default function OfferInterestScreen(): React.ReactElement {
       code === 'module.interest_already_shown' ? t('offers.alreadyShown') : code === 'module.offer_not_found' || code === 'module.offer_route_mismatch' ? t('offers.notAvailable') : form.isError ? t('offers.loadFailed') : null
     return (
       <YStack flex={1} bg="$background" p={16} gap={12}>
-        {title}
         {text !== null ? (
           <Text fontFamily="$body" fontSize="$3" color="$color" accessibilityLiveRegion="polite" testID="offer-form-refused">
             {text}
@@ -72,6 +83,7 @@ export default function OfferInterestScreen(): React.ReactElement {
         idempotencyKey: key.current,
       })
       key.current = null
+      lockedRef.current = false // recorded: leave now (⛔ wait for a render)
       router.back()
     } catch (err) {
       if (err instanceof CallTimeoutError) {
@@ -105,7 +117,6 @@ export default function OfferInterestScreen(): React.ReactElement {
 
   return (
     <YStack flex={1} bg="$background">
-      {title}
       <ScrollView>
         <YStack gap={16} p={16}>
           <Text fontFamily="$body" fontSize="$4" color="$color">
@@ -125,9 +136,8 @@ export default function OfferInterestScreen(): React.ReactElement {
                 {(['hi', 'en'] as const).map((l) => (
                   <Button
                     key={l}
-                   
                     accessibilityRole="radio"
-                    accessibilityState={{ checked: language === l }}
+                    accessibilityState={{ checked: language === l, disabled: locked }}
                     theme={language === l ? 'accent' : undefined}
                     onPress={() => setLanguage(l)}
                     disabled={locked}
@@ -150,12 +160,15 @@ export default function OfferInterestScreen(): React.ReactElement {
               <Text fontFamily="$body" fontSize="$3" color="$color" accessibilityLiveRegion="polite" testID="offer-unknown">
                 {t('offers.unknownOutcome')}
               </Text>
-              <Button accessibilityRole="button" disabled={submit.isPending} onPress={() => void run()} testID="offer-check-again">
+              <Button accessibilityRole="button" disabled={submit.isPending} accessibilityState={{ disabled: submit.isPending }} onPress={() => void run()} testID="offer-check-again">
                 {t('offers.checkAgain')}
               </Button>
             </YStack>
           ) : (
-            <Button accessibilityRole="button" disabled={!ready || locked} onPress={() => void run()} testID="offer-submit">
+            // ⚠ The state is passed EXPLICITLY on every offer button: Tamagui's `disabled` alone left the native accessibility state at
+            // its MOUNT value on Fabric — TalkBack said "disabled" and `uiautomator` read enabled=false on a button that worked (the
+            // 2026-12-01 device pass; a lead was recorded by that press). The app's other forms do the same (`(signup)/tc.tsx`).
+            <Button accessibilityRole="button" disabled={!ready || locked} accessibilityState={{ disabled: !ready || locked }} onPress={() => void run()} testID="offer-submit">
               {t('interestForm.submit')}
             </Button>
           )}

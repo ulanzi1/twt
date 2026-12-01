@@ -52,6 +52,7 @@ export function OfferShelf(): React.ReactElement | null {
            
             accessibilityRole="button"
             disabled={q.isFetchingNextPage}
+            accessibilityState={{ disabled: q.isFetchingNextPage }}
             onPress={() => void q.fetchNextPage()}
             testID="offer-shelf-more"
           >

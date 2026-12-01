@@ -4,7 +4,6 @@
 // withdrawn) — ⛔ a delivery word. Page by page ("Show more"); a page-2 failure is said beside the button. ⛔ Persisted (`gcTime: 0`).
 
 import { useLocale } from '@twt/i18n/react'
-import { Stack } from 'expo-router'
 import { ScrollView } from 'react-native'
 import { Button, Text, YStack } from 'tamagui'
 
@@ -20,7 +19,6 @@ export default function OfferInterestsScreen(): React.ReactElement {
   const items = q.data?.pages.flatMap((p) => p.items) ?? []
   return (
     <YStack flex={1} bg="$background">
-      <Stack.Screen options={{ title: t('interests.title') }} />
       <ScrollView>
         <YStack gap={12} p={16}>
           {q.data === undefined && q.isError ? (
@@ -50,7 +48,7 @@ export default function OfferInterestsScreen(): React.ReactElement {
           ))}
           {q.hasNextPage ? (
             <YStack gap={4}>
-              <Button accessibilityRole="button" disabled={q.isFetchingNextPage} onPress={() => void q.fetchNextPage()} testID="offer-interests-more">
+              <Button accessibilityRole="button" disabled={q.isFetchingNextPage} accessibilityState={{ disabled: q.isFetchingNextPage }} onPress={() => void q.fetchNextPage()} testID="offer-interests-more">
                 {t('shelf.showMore')}
               </Button>
               {q.isFetchNextPageError ? (

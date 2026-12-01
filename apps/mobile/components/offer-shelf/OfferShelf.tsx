@@ -8,12 +8,16 @@
 // ⛔ per re-render — TR27). The home link "Offers you showed interest in" shows only when `has_interests`.
 // ⚠ The client does not know "frozen" (G21): for a frozen / death-reported member the server answers the empty page, so this renders
 // nothing — ⛔ Story 12.4's structural absence (KC-1).
+// Code review P5 — the shelf is read again when the app returns to the foreground and when the home screen gains focus (the home tab
+// mounts once per process; see `useOfferQueries.ts`). P9 — the page-2 line is SPOKEN (`AnnouncedText`: live region on Android,
+// `announce()` on iOS), ⛔ a bare `accessibilityLiveRegion`.
 
 import { useRouter } from 'expo-router'
 import { useEffect, useRef } from 'react'
 import { Button, Text, YStack } from 'tamagui'
 
 import { useMarketplaceT } from '../../lib/marketplace-i18n'
+import { AnnouncedText } from '../peer-request/announce'
 import { OfferCard } from './OfferCard'
 import { newlyShownCards } from './offers'
 import { reportOfferCounts, useOfferShelfQuery } from './useOfferQueries'
@@ -58,11 +62,7 @@ export function OfferShelf(): React.ReactElement | null {
           >
             {t('shelf.showMore')}
           </Button>
-          {q.isFetchNextPageError ? (
-            <Text fontFamily="$body" fontSize="$2" color="$colorPress" accessibilityLiveRegion="polite" testID="offer-shelf-more-error">
-              {t('offers.loadFailed')}
-            </Text>
-          ) : null}
+          {q.isFetchNextPageError ? <AnnouncedText text={t('offers.loadFailed')} testID="offer-shelf-more-error" /> : null}
         </YStack>
       ) : null}
       {hasInterests ? (

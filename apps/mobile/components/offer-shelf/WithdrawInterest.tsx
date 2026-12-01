@@ -1,8 +1,12 @@
 // "Withdraw my interest" — one button, then ONE confirmation (Story 12.3, Task 8; `2026-12-01-538` QE15, QE17; `-537` Q3 A words).
 //
-// As easy as agreeing (counsel's Q6): a button and a confirmation. The words are the Panel's, approved as written — ⛔ a line saying
-// the place is not given back, ⛔ "withdrawing always stops the send" (12.5 TR9). One key per press; an unknown outcome (a timeout)
-// locks the buttons and offers "Check again", which reuses the SAME key (the server answers a repeat with the same 200).
+// As easy as agreeing (counsel's Q6): a button and a confirmation. The sentences are the Panel's, approved as written
+// (`interests.withdrawButton`, `.withdrawConfirm`, `.withdrawn`) — ⛔ a line saying the place is not given back, ⛔ "withdrawing always
+// stops the send" (12.5 TR9). ⚠ The two BUTTON labels, `interests.withdrawConfirmYes` ("Withdraw") and `interests.withdrawConfirmNo`
+// ("Keep it"), are CHROME — they are not in the routing note's tables and the Panel did not approve them (code review P12 (a)).
+// One key per press; an unknown outcome (a timeout) locks the buttons and offers "Check again", which reuses the SAME key (the server
+// answers a repeat with the same 200). P3 — a 404 and a busy answer are said INSIDE the confirmation: the question and both buttons stay
+// up after the answer, so a line beneath the plain Withdraw button would never be on screen.
 
 import { useRef, useState } from 'react'
 import { Button, Text, XStack, YStack } from 'tamagui'
@@ -10,7 +14,7 @@ import { Button, Text, XStack, YStack } from 'tamagui'
 import { CallTimeoutError } from '../../lib/with-timeout'
 import { newIdempotencyKey } from '../../lib/idempotency-key'
 import { useMarketplaceT } from '../../lib/marketplace-i18n'
-import { useAnnounceOnChange } from '../peer-request/announce'
+import { AnnouncedText, useAnnounceOnChange } from '../peer-request/announce'
 import { offerErrorCode, useWithdrawInterest } from './useOfferQueries'
 
 export function WithdrawInterest({ moduleId }: { moduleId: string }): React.ReactElement {
@@ -20,7 +24,8 @@ export function WithdrawInterest({ moduleId }: { moduleId: string }): React.Reac
   const [outcome, setOutcome] = useState<'unknown' | 'busy' | 'gone' | 'done' | null>(null)
   const key = useRef<string | null>(null)
   // TR20 — the confirmation is a PHASE change with no live region: the pressed button disappears and focus falls back to the top,
-  // so it is SPOKEN (the 2026-12-01 device pass: TalkBack said nothing). The done line is ⛔ here: its own live region speaks it.
+  // so it is SPOKEN (the 2026-12-01 device pass: TalkBack said nothing). The done line is ⛔ here: `AnnouncedText` speaks it ONCE (its
+  // live region on Android, `announce()` on iOS — never both).
   useAnnounceOnChange(confirming ? t('interests.withdrawConfirm') : null, { skipInitial: true })
 
   const run = async (): Promise<void> => {
@@ -42,18 +47,12 @@ export function WithdrawInterest({ moduleId }: { moduleId: string }): React.Reac
   }
 
   if (outcome === 'done') {
-    return (
-      <Text fontFamily="$body" fontSize="$2" color="$color" accessibilityLiveRegion="polite" testID="offer-withdrawn">
-        {t('interests.withdrawn')}
-      </Text>
-    )
+    return <AnnouncedText text={t('interests.withdrawn')} color="$color" testID="offer-withdrawn" />
   }
   if (outcome === 'unknown') {
     return (
       <YStack gap={8}>
-        <Text fontFamily="$body" fontSize="$2" color="$color" accessibilityLiveRegion="polite">
-          {t('offers.unknownOutcome')}
-        </Text>
+        <AnnouncedText text={t('offers.unknownOutcome')} color="$color" testID="offer-withdraw-unknown" />
         <Button onPress={() => void run()} disabled={withdraw.isPending} accessibilityState={{ disabled: withdraw.isPending }} accessibilityRole="button" testID="offer-withdraw-check-again">
           {t('offers.checkAgain')}
         </Button>
@@ -63,11 +62,19 @@ export function WithdrawInterest({ moduleId }: { moduleId: string }): React.Reac
   if (!confirming) {
     return (
       <YStack gap={4}>
-        <Button onPress={() => setConfirming(true)} accessibilityRole="button" testID="offer-withdraw">
+        <Button
+          onPress={() => {
+            setOutcome(null) // a reopened confirmation starts clean: no stale "busy" / "no longer available" from the last press
+            setConfirming(true)
+          }}
+          accessibilityRole="button"
+          testID="offer-withdraw"
+        >
           {t('interests.withdrawButton')}
         </Button>
         {outcome === 'gone' ? (
-          <Text fontFamily="$body" fontSize="$2" color="$colorPress">
+          // Already said (spoken) inside the confirmation, where the 404 arrived; this is the same line, kept after "Keep it".
+          <Text fontFamily="$body" fontSize="$2" color="$colorPress" testID="offer-withdraw-gone-kept">
             {t('offers.notAvailable')}
           </Text>
         ) : null}
@@ -87,11 +94,8 @@ export function WithdrawInterest({ moduleId }: { moduleId: string }): React.Reac
           {t('interests.withdrawConfirmNo')}
         </Button>
       </XStack>
-      {outcome === 'busy' ? (
-        <Text fontFamily="$body" fontSize="$2" color="$colorPress" accessibilityLiveRegion="polite">
-          {t('offers.busy')}
-        </Text>
-      ) : null}
+      {outcome === 'busy' ? <AnnouncedText text={t('offers.busy')} testID="offer-withdraw-busy" /> : null}
+      {outcome === 'gone' ? <AnnouncedText text={t('offers.notAvailable')} testID="offer-withdraw-gone" /> : null}
     </YStack>
   )
 }

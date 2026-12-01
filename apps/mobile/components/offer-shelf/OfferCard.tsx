@@ -4,6 +4,10 @@
 // tokens only). A `trust_sends` card opens the short form; a `partner_form` card opens the step that shows the Panel's sentence alone
 // (QE14 — R5) before the partner's page. What the member sees about their own interest is the DATES only (`-537` Q2 A): "You showed
 // interest on …", then "You withdrew your interest on …" — ⛔ a delivery word, ⛔ a place count, ⛔ urgency.
+// ⛔ The push to the partner's-page step carries the `moduleId` ALONE (code review P4): the step takes the partner's name from the
+// shelf's own cache, ⛔ from a navigation param (a crafted link could put any string inside the Panel's sentence).
+// P14 — the partner-named button is ONE label that may be long (a long Hindi name): `noTextWrap` + its own `Text`, so it wraps
+// (the `identity-documents/BigButton.tsx` recipe, [[project_tamagui_button_text_one_line]]). ⚠ Wrapping is un-attested on a device.
 
 import type { MemberOfferShelfItem } from '@twt/contracts'
 import { useLocale } from '@twt/i18n/react'
@@ -22,6 +26,7 @@ export function OfferCard({ item }: { item: MemberOfferShelfItem }): React.React
   const name = inLocale(locale, item.name_en, item.name_hi)
   const description = inLocale(locale, item.description_en, item.description_hi)
   const interest = item.interest
+  const openPartnerLabel = t('shelf.card.openPartnerPage', { partner })
 
   return (
     <YStack gap={8} px={16} py={12} borderWidth={1} borderColor="$borderColor" rounded="$4" testID={`offer-card-${item.module_id}`}>
@@ -36,21 +41,22 @@ export function OfferCard({ item }: { item: MemberOfferShelfItem }): React.React
       </Text>
       {item.lead_route === 'partner_form' ? (
         <Button
-         
+          height="auto"
+          minH={48}
+          py="$2"
+          noTextWrap
+          accessible
           accessibilityRole="button"
-          onPress={() =>
-            router.push({
-              pathname: '/offer/[moduleId]/partner-page',
-              params: { moduleId: item.module_id, partnerEn: item.partner_name_en, partnerHi: item.partner_name_hi },
-            })
-          }
+          accessibilityLabel={openPartnerLabel}
+          onPress={() => router.push({ pathname: '/offer/[moduleId]/partner-page', params: { moduleId: item.module_id } })}
           testID={`offer-open-partner-${item.module_id}`}
         >
-          {t('shelf.card.openPartnerPage', { partner })}
+          <Text shrink={1} text="center">
+            {openPartnerLabel}
+          </Text>
         </Button>
       ) : interest === null ? (
         <Button
-         
           accessibilityRole="button"
           onPress={() => router.push({ pathname: '/offer/[moduleId]/interest', params: { moduleId: item.module_id } })}
           testID={`offer-show-interest-${item.module_id}`}

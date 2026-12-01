@@ -2,6 +2,7 @@
 //
 // Every interest the member showed — also on an offer that has ended, so a withdraw is always reachable. The DATES only (shown, and
 // withdrawn) — ⛔ a delivery word. Page by page ("Show more"); a page-2 failure is said beside the button. ⛔ Persisted (`gcTime: 0`).
+// Code review P9 — the load and page-2 lines are SPOKEN (`AnnouncedText`: live region on Android, `announce()` on iOS).
 
 import { useLocale } from '@twt/i18n/react'
 import { ScrollView } from 'react-native'
@@ -10,6 +11,7 @@ import { Button, Text, YStack } from 'tamagui'
 import { inLocale, showDate } from '../../components/offer-shelf/offers'
 import { useOfferInterestsQuery } from '../../components/offer-shelf/useOfferQueries'
 import { WithdrawInterest } from '../../components/offer-shelf/WithdrawInterest'
+import { AnnouncedText } from '../../components/peer-request/announce'
 import { useMarketplaceT } from '../../lib/marketplace-i18n'
 
 export default function OfferInterestsScreen(): React.ReactElement {
@@ -21,11 +23,7 @@ export default function OfferInterestsScreen(): React.ReactElement {
     <YStack flex={1} bg="$background">
       <ScrollView>
         <YStack gap={12} p={16}>
-          {q.data === undefined && q.isError ? (
-            <Text fontFamily="$body" fontSize="$3" color="$color" accessibilityLiveRegion="polite" testID="offer-interests-error">
-              {t('offers.loadFailed')}
-            </Text>
-          ) : null}
+          {q.data === undefined && q.isError ? <AnnouncedText text={t('offers.loadFailed')} fontSize="$3" color="$color" testID="offer-interests-error" /> : null}
           {items.map((i) => (
             <YStack key={i.module_id} gap={6} px={16} py={12} borderWidth={1} borderColor="$borderColor" rounded="$4" testID={`offer-interest-${i.module_id}`}>
               <Text fontFamily="$body" fontSize="$2" color="$colorPress">
@@ -51,11 +49,7 @@ export default function OfferInterestsScreen(): React.ReactElement {
               <Button accessibilityRole="button" disabled={q.isFetchingNextPage} accessibilityState={{ disabled: q.isFetchingNextPage }} onPress={() => void q.fetchNextPage()} testID="offer-interests-more">
                 {t('shelf.showMore')}
               </Button>
-              {q.isFetchNextPageError ? (
-                <Text fontFamily="$body" fontSize="$2" color="$colorPress" accessibilityLiveRegion="polite">
-                  {t('offers.loadFailed')}
-                </Text>
-              ) : null}
+              {q.isFetchNextPageError ? <AnnouncedText text={t('offers.loadFailed')} testID="offer-interests-more-error" /> : null}
             </YStack>
           ) : null}
         </YStack>

@@ -4,23 +4,27 @@
 // Shows the four details exactly as the server would send them (the name WHOLE, a missing district as "Not recorded"), the line that
 // the partner handles them under its own terms, then the consent sentence and ONE button. A language never chosen is a REQUIRED
 // choice (हिन्दी / English, ⛔ preselected — QE9); the button stays off until one is picked. ⛔ "Once per offer" (`-537` Q2 A).
-// ONE Idempotency-Key per press, REUSED by "Check again" after a timeout (an unknown outcome — Back and the button lock until it is
-// answered). ⛔ A lead id anywhere: the server derives it from the key. The answers: 409 details changed ⇒ the form reloads and
-// says so; 409 already shown ⇒ said; 404 ⇒ "no longer available"; 503 ⇒ try again (the same key).
+// ONE Idempotency-Key per press, REUSED by "Check again" after an UNKNOWN outcome — a timeout, a dropped connection (any non-ApiError)
+// or a 409 `idempotency_in_progress` (Back and the button lock until it is answered). ⛔ A lead id anywhere: the server derives it from
+// the key. The answers (`interestFailure`, code review P1): 409 details changed ⇒ the form reloads and says so; 409 already shown ⇒
+// said; ONLY a 404 ⇒ "no longer available"; 503 / any 5xx / 429 ⇒ try again (the SAME key); any other refusal ⇒ try again (a new key).
+// P6 — the body carries `locale`, the language the screen RENDERED the consent words in: the server records that sentence, in that
+// language, as `checkboxTextShown`. P17 — a recorded interest is SPOKEN (the line the card shows) before the form leaves.
 
 import { useNavigation } from '@react-navigation/native'
-import type { MemberOfferLanguage } from '@twt/contracts'
+import { MEMBER_OFFERS_ERROR_CODES as CODES, type MemberOfferLanguage } from '@twt/contracts'
 import { useLocale, useT } from '@twt/i18n/react'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
 import { ScrollView } from 'react-native'
 import { Button, Text, XStack, YStack } from 'tamagui'
 
-import { inLocale } from '../../../../components/offer-shelf/offers'
-import { offerErrorCode, useInterestFormQuery, useShowInterest } from '../../../../components/offer-shelf/useOfferQueries'
+import { inLocale, showDate } from '../../../../components/offer-shelf/offers'
+import { interestFailure, offerErrorCode, useInterestFormQuery, useShowInterest } from '../../../../components/offer-shelf/useOfferQueries'
+import { AnnouncedText } from '../../../../components/peer-request/announce'
+import { announce } from '../../../../lib/announce'
 import { newIdempotencyKey } from '../../../../lib/idempotency-key'
 import { useMarketplaceT } from '../../../../lib/marketplace-i18n'
-import { CallTimeoutError } from '../../../../lib/with-timeout'
 
 type Outcome = 'unknown' | 'busy' | 'gone' | 'already' | 'changed' | null
 
@@ -35,13 +39,23 @@ export default function OfferInterestScreen(): React.ReactElement {
   const [language, setLanguage] = useState<MemberOfferLanguage | null>(null)
   const [outcome, setOutcome] = useState<Outcome>(null)
   const key = useRef<string | null>(null)
+  // A kept key is ONE request's identity (the server answers a repeat with the FIRST answer, and a request whose answer never came may be
+  // recorded). While one is kept the language choice is FROZEN: a different choice would either carry a different body under the same key
+  // (the first answer wins, silently) or mint a second key that races the first (409 "already shown", or 404 on a last place) — and the
+  // member's last choice would be lost either way (patch round 2, P23). A refusal that drops the key unfreezes it.
+  const [keyKept, setKeyKept] = useState(false)
+  // ONE press at a time: Tamagui's `disabled` lags on Fabric, so two presses can land in one tick (the device pass); `isPending` follows
+  // only the LATEST mutation, so a second request's 409 would unlock Back and the radios while the first was still running (P24).
+  const flight = useRef(false)
+  // Back is HELD only for a TIMEOUT (`interestFailure(...).holdBack`); see there.
+  const [held, setHeld] = useState(false)
   // Back is HELD while a write is pending or its outcome unknown — by a `beforeRemove` listener reading a REF. ⚠ The 2026-12-01 device
   // pass: (1) `usePreventRemove` reads the last render's value, so a `router.back()` in the tick `mutateAsync` resolved was swallowed and
   // the member stayed on the form; (2) once that was fixed, native-stack turned the prevent flag into a NATIVE header prop, and flipping
   // it while the screen popped crashed react-native-screens on Fabric ("ScreenStackFragment added into a non-stack container"). A ref
   // touches no native prop and is current the moment success clears it. The title is set in `(offers)/_layout.tsx` (⛔ in-screen options).
   const navigation = useNavigation()
-  const locked = submit.isPending || outcome === 'unknown'
+  const locked = submit.isPending || (outcome === 'unknown' && held)
   const lockedRef = useRef(locked)
   lockedRef.current = locked
   useEffect(
@@ -52,17 +66,23 @@ export default function OfferInterestScreen(): React.ReactElement {
     [navigation],
   )
 
+  // What a failed READ of the form says: "already shown" / "no longer available" by the server's code, "could not load" for anything else.
+  const readFailureLine = (error: unknown, isError: boolean): string | null => {
+    const code = offerErrorCode(error)
+    return code === CODES.interestAlreadyShown
+      ? t('offers.alreadyShown')
+      : code === CODES.offerNotFound || code === CODES.offerRouteMismatch
+        ? t('offers.notAvailable')
+        : isError
+          ? t('offers.loadFailed')
+          : null
+  }
+
   if (form.data === undefined) {
-    const code = offerErrorCode(form.error)
-    const text =
-      code === 'module.interest_already_shown' ? t('offers.alreadyShown') : code === 'module.offer_not_found' || code === 'module.offer_route_mismatch' ? t('offers.notAvailable') : form.isError ? t('offers.loadFailed') : null
+    const text = readFailureLine(form.error, form.isError)
     return (
       <YStack flex={1} bg="$background" p={16} gap={12}>
-        {text !== null ? (
-          <Text fontFamily="$body" fontSize="$3" color="$color" accessibilityLiveRegion="polite" testID="offer-form-refused">
-            {text}
-          </Text>
-        ) : null}
+        {text !== null ? <AnnouncedText text={text} fontSize="$3" color="$color" testID="offer-form-refused" /> : null}
       </YStack>
     )
   }
@@ -72,35 +92,54 @@ export default function OfferInterestScreen(): React.ReactElement {
   const needsLanguage = f.language_choice_required
   const languageName = (l: MemberOfferLanguage): string => tc(l === 'hi' ? 'language.option_hi' : 'language.option_en')
   const ready = !needsLanguage || language !== null
+  // After "details changed" the form is RELOADED; until that read has landed the digest on screen is the OLD one (a failed reload keeps
+  // the old data), so Submit waits for it — and a failed reload is SAID (P25).
+  const staleLine = outcome === 'changed' && form.isRefetchError ? readFailureLine(form.error, true) : null
+  const stale = outcome === 'changed' && (form.isFetching || form.isRefetchError)
 
   const run = async (): Promise<void> => {
-    if (!ready) return
-    if (key.current === null) key.current = newIdempotencyKey()
-    setOutcome(null)
+    if (!ready || stale || flight.current) return
+    flight.current = true
     try {
-      await submit.mutateAsync({
-        body: { details_digest: f.details_digest, agreed: true, ...(needsLanguage && language !== null ? { preferred_language: language } : {}) },
-        idempotencyKey: key.current,
-      })
+      if (key.current === null) key.current = newIdempotencyKey()
+      setOutcome(null)
+      setHeld(false)
+      let response: { shown_at: string }
+      try {
+        response = await submit.mutateAsync({
+          // `locale` is what THIS screen rendered the consent words in (⛔ the server's own copy of the member's language — P6).
+          body: {
+            details_digest: f.details_digest,
+            agreed: true,
+            locale,
+            ...(needsLanguage && language !== null ? { preferred_language: language } : {}),
+          },
+          idempotencyKey: key.current,
+        })
+      } catch (err) {
+        // P1 — ⛔ "no longer available" for anything but a 404; an unknown or busy answer KEEPS the key (`interestFailure`).
+        const failure = interestFailure(err)
+        if (!failure.keepKey) key.current = null
+        setKeyKept(failure.keepKey)
+        setHeld(failure.holdBack)
+        setOutcome(failure.outcome)
+        if (failure.outcome === 'changed') void form.refetch()
+        return
+      }
+      // Recorded. ⚠ OUTSIDE the inner `try`: a throw from the announce or the pop must ⛔ be reported as an unknown outcome.
       key.current = null
-      lockedRef.current = false // recorded: leave now (⛔ wait for a render)
+      setKeyKept(false)
+      lockedRef.current = false // leave now (⛔ wait for a render)
+      // P17 — the form closes with no live region beside it: say the line the card now shows (`-537` Q2 A words), once, through the
+      // shared helper (TalkBack drops an identical repeat). Never on a failure.
+      try {
+        announce(t('interests.shownOn', { date: showDate(response.shown_at) }))
+      } catch {
+        // The line is a courtesy: the interest IS recorded, and the member must still leave the form.
+      }
       router.back()
-    } catch (err) {
-      if (err instanceof CallTimeoutError) {
-        setOutcome('unknown') // ⛔ a failure — "Check again" reuses this key
-        return
-      }
-      const code = offerErrorCode(err)
-      if (code === 'module.offer_busy') {
-        setOutcome('busy') // the SAME key may be retried
-        return
-      }
-      key.current = null
-      if (code === 'module.details_changed') {
-        setOutcome('changed')
-        void form.refetch()
-      } else if (code === 'module.interest_already_shown') setOutcome('already')
-      else setOutcome('gone')
+    } finally {
+      flight.current = false
     }
   }
 
@@ -137,10 +176,10 @@ export default function OfferInterestScreen(): React.ReactElement {
                   <Button
                     key={l}
                     accessibilityRole="radio"
-                    accessibilityState={{ checked: language === l, disabled: locked }}
+                    accessibilityState={{ checked: language === l, disabled: locked || keyKept }}
                     theme={language === l ? 'accent' : undefined}
                     onPress={() => setLanguage(l)}
-                    disabled={locked}
+                    disabled={locked || keyKept}
                     testID={`offer-language-${l}`}
                   >
                     {languageName(l)}
@@ -157,9 +196,7 @@ export default function OfferInterestScreen(): React.ReactElement {
           </Text>
           {outcome === 'unknown' ? (
             <YStack gap={8}>
-              <Text fontFamily="$body" fontSize="$3" color="$color" accessibilityLiveRegion="polite" testID="offer-unknown">
-                {t('offers.unknownOutcome')}
-              </Text>
+              <AnnouncedText text={t('offers.unknownOutcome')} fontSize="$3" color="$color" testID="offer-unknown" />
               <Button accessibilityRole="button" disabled={submit.isPending} accessibilityState={{ disabled: submit.isPending }} onPress={() => void run()} testID="offer-check-again">
                 {t('offers.checkAgain')}
               </Button>
@@ -168,21 +205,26 @@ export default function OfferInterestScreen(): React.ReactElement {
             // ⚠ The state is passed EXPLICITLY on every offer button: Tamagui's `disabled` alone left the native accessibility state at
             // its MOUNT value on Fabric — TalkBack said "disabled" and `uiautomator` read enabled=false on a button that worked (the
             // 2026-12-01 device pass; a lead was recorded by that press). The app's other forms do the same (`(signup)/tc.tsx`).
-            <Button accessibilityRole="button" disabled={!ready || locked} accessibilityState={{ disabled: !ready || locked }} onPress={() => void run()} testID="offer-submit">
+            <Button accessibilityRole="button" disabled={!ready || locked || stale} accessibilityState={{ disabled: !ready || locked || stale }} onPress={() => void run()} testID="offer-submit">
               {t('interestForm.submit')}
             </Button>
           )}
           {outcome !== null && outcome !== 'unknown' ? (
-            <Text fontFamily="$body" fontSize="$3" color="$colorPress" accessibilityLiveRegion="polite" testID="offer-submit-outcome">
-              {outcome === 'changed'
-                ? t('interestForm.detailsChanged')
-                : outcome === 'already'
-                  ? t('offers.alreadyShown')
-                  : outcome === 'busy'
-                    ? t('offers.busy')
-                    : t('offers.notAvailable')}
-            </Text>
+            <AnnouncedText
+              text={
+                outcome === 'changed'
+                  ? t('interestForm.detailsChanged')
+                  : outcome === 'already'
+                    ? t('offers.alreadyShown')
+                    : outcome === 'busy'
+                      ? t('offers.busy')
+                      : t('offers.notAvailable')
+              }
+              fontSize="$3"
+              testID="offer-submit-outcome"
+            />
           ) : null}
+          {staleLine !== null ? <AnnouncedText text={staleLine} fontSize="$3" testID="offer-form-stale" /> : null}
         </YStack>
       </ScrollView>
     </YStack>

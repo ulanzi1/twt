@@ -49,7 +49,12 @@ describe('every new key, through the real t()', () => {
 
   it('exists in both locales, and every $comment is mirrored', () => {
     expect(Object.keys(CATALOG('hi')).sort()).toEqual(Object.keys(CATALOG('en')).sort())
-    expect(keys.length).toBe(32) // 20 approved (interestForm 12 + interests 8) + shelf 4 + partnerPage 2 + offers 6
+    // 32 = 18 Panel-approved (`APPROVED`: interestForm 12 + interests 6) + 14 chrome (interests.withdrawConfirmYes / .withdrawConfirmNo 2,
+    // shelf 4, partnerPage 2, offers 6) — the two withdraw BUTTON labels are chrome, ⛔ approved by the Panel (code review P12 (a)).
+    expect(keys.length).toBe(32)
+    expect(Object.keys(APPROVED)).toHaveLength(18)
+    expect(Object.keys(APPROVED)).not.toContain('interests.withdrawConfirmYes')
+    expect(Object.keys(APPROVED)).not.toContain('interests.withdrawConfirmNo')
   })
 
   it.each(keys)('%s resolves in en and hi with ⛔ stray brace', (key) => {

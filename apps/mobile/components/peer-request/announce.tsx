@@ -38,17 +38,20 @@ export function AnnouncedText({
   kind = 'status',
   color,
   fontSize = '$2',
+  testID,
 }: {
   readonly text: string
   readonly kind?: AnnouncementKind
   readonly color?: string
   readonly fontSize?: string
+  readonly testID?: string
 }): React.ReactElement {
   useEffect(() => {
     if (text) announceLine(text, kind)
   }, [text, kind])
   return (
     <Text
+      testID={testID}
       fontSize={fontSize as never}
       color={(color ?? (kind === 'error' ? '$red10' : '$colorPress')) as never}
       accessibilityRole={kind === 'error' ? 'alert' : 'text'}

@@ -6,7 +6,9 @@
 //   · the offer files fence (G22 / I11 / I12 / I8): ⛔ an in-app browser or web view, ⛔ `canOpenURL`, ⛔ branding / accent, ⛔ a
 //     delivery-status word, ⛔ a colour literal; the partner's page opens through `openPartnerForm` ONLY;
 //   · `came_back` (QE12 A): the AppState listener is attached BEFORE the page opens, `left` seeded from `AppState.currentState`;
-//   · QE24: every offer query is `gcTime: 0` and the app's dehydrate filter excludes it (⛔ persisted to MMKV).
+//   · QE24: every offer query is `gcTime: 0` and the app's dehydrate filter excludes it (⛔ persisted to MMKV);
+//   · code review 2026-12-01 — P9 ⛔ a bare `accessibilityLiveRegion` (every line is `AnnouncedText`), P4 ⛔ the partner's name on the
+//     route, P5 the shelf's foreground / focus read, P6 the body's `locale`, P14 the long-label recipe, P12 (a) (d) (e) the comments.
 
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -179,5 +181,84 @@ describe('never persisted (QE24)', () => {
     offer.setData({ pages: [] })
     const keys = dehydrate(qc, PEER_REQUEST_DEHYDRATE_OPTIONS).queries.map((q) => q.queryKey[0])
     expect(keys).toEqual(['control'])
+  })
+})
+
+describe('code review 2026-12-01 pins', () => {
+  const OUTCOME_FILES = [
+    'app/(offers)/offer/[moduleId]/interest.tsx',
+    'app/(offers)/offer/[moduleId]/partner-page.tsx',
+    'app/(offers)/offer-interests.tsx',
+    'components/offer-shelf/WithdrawInterest.tsx',
+    'components/offer-shelf/OfferShelf.tsx',
+  ]
+
+  it('P9 — ⛔ a bare accessibilityLiveRegion in any offer file: the outcome lines are AnnouncedText (live region on Android, announce on iOS)', () => {
+    for (const f of OFFER_FILES) expect(strip(raw(f)), f).not.toContain('accessibilityLiveRegion')
+    for (const f of OUTCOME_FILES) expect(strip(raw(f)), f).toContain('<AnnouncedText')
+  })
+
+  it('P4 — ⛔ the partner\'s name rides the route: the card pushes the module id alone and the step reads the shelf\'s cache', () => {
+    const card = strip(raw('components/offer-shelf/OfferCard.tsx'))
+    expect(card).toContain("params: { moduleId: item.module_id } })")
+    const step = strip(raw('app/(offers)/offer/[moduleId]/partner-page.tsx'))
+    expect(step).toContain('useShelfOffer(moduleId)')
+    expect(step).toContain('useLocalSearchParams<{ moduleId: string }>()')
+    for (const f of [card, step]) expect(f).not.toMatch(/partnerEn|partnerHi/)
+    // The passive reader is a DISABLED observer: it fetches nothing and listens to nothing.
+    const hook = strip(raw('components/offer-shelf/useOfferQueries.ts'))
+    expect(block(hook, /export function useShelfOffer\(/)).toContain('enabled: false')
+    expect(block(hook, /export function useShelfOffer\(/)).not.toMatch(/AppState|useFocusEffect/)
+  })
+
+  it('P5 — the shelf read again on foreground and on focus, joining a running read, never a disabled one', () => {
+    const hook = block(strip(raw('components/offer-shelf/useOfferQueries.ts')), /export function useOfferShelfQuery\(/)
+    expect(hook).toContain('useFocusEffect(reread)')
+    expect(hook).toContain("AppState.addEventListener('change'")
+    expect(hook).toContain("state === 'active'")
+    expect(hook).toContain('refetch({ cancelRefetch: false })')
+    expect(hook).toContain('if (ready)')
+  })
+
+  it('P6 / P1 / P17 — the form sends the rendered locale, maps a failure by CODE (⛔ a blanket "gone"), and announces a recorded interest', () => {
+    const src = strip(raw('app/(offers)/offer/[moduleId]/interest.tsx'))
+    expect(src).toMatch(/agreed: true,\s+locale,/)
+    expect(src).toContain('interestFailure(err)')
+    expect(src).not.toMatch(/setOutcome\('gone'\)/)
+    expect(src).toContain("announce(t('interests.shownOn', { date: showDate(response.shown_at) }))")
+    expect(src.indexOf('announce(t(')).toBeLessThan(src.indexOf('router.back()'))
+  })
+
+  it('P8 — Continue is one flight: an in-flight ref, a mounted ref, disabled once opened (state passed explicitly)', () => {
+    const src = strip(raw('app/(offers)/offer/[moduleId]/partner-page.tsx'))
+    expect(src).toContain('flight.current')
+    expect(src).toContain('if (!mounted.current) return')
+    expect(src).toContain('const continueOff = page.isPending || launching || isOpened')
+    expect(src.indexOf('if (!mounted.current) return')).toBeLessThan(src.indexOf("AppState.addEventListener('change'"))
+  })
+
+  it('P14 — the partner-named button is the long-label recipe: noTextWrap and its own Text', () => {
+    const card = strip(raw('components/offer-shelf/OfferCard.tsx'))
+    const at = card.search(/<Button\s+height="auto"/)
+    expect(at).toBeGreaterThan(0)
+    expect(card.slice(at, card.indexOf('</Button>', at))).toContain('<Text shrink={1} text="center">')
+    expect(card).toMatch(/<Button\s+height="auto"\s+minH=\{48\}\s+py="\$2"\s+noTextWrap/)
+  })
+
+  it('P12 (a) — the withdraw header says the two button labels are chrome, ⛔ approved', () => {
+    const src = raw('components/offer-shelf/WithdrawInterest.tsx')
+    expect(src).toMatch(/`interests\.withdrawConfirmYes`[\s\S]*`interests\.withdrawConfirmNo`[\s\S]*CHROME/)
+  })
+
+  it('P12 (d) — each root-layout comment sits on its OWN screen: (offers) under Story 12.3, (fee) under Story 3.17', () => {
+    const root = raw('app/_layout.tsx')
+    expect(root).toMatch(/\{\/\* Story 12\.3 (?:(?!\*\/)[\s\S])*\*\/\}\s*<Stack\.Screen\s+name="\(offers\)"/)
+    expect(root).toMatch(/\{\/\* Story 3\.17 \(DL6 \(a\)\) (?:(?!\*\/)[\s\S])*\*\/\}\s*<Stack\.Screen\s+name="\(fee\)"/)
+  })
+
+  it('P12 (e) — the marketplace i18n header is true: not "ONE key", not "Production caller until Story 12.3"', () => {
+    const src = raw('lib/marketplace-i18n.ts')
+    expect(src).not.toMatch(/ONE key|Production caller until/)
+    expect(src).toContain('components/offer-shelf/*')
   })
 })

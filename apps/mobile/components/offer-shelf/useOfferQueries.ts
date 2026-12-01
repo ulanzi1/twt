@@ -6,12 +6,23 @@
 // the screen locks Back / retry until it is answered, and a retry reuses the SAME Idempotency-Key (the server derives the same lead id
 // from it, so a retry can never record a second interest). `onSettled` does ⛔ RETURN its invalidate (a stalled refetch would hold the
 // button busy — the nominee-links lesson).
+// ⭐ Code review 2026-12-01 P5 — the home tab mounts ONCE per app process and the app's query client never refetches on focus or
+// reconnect (`lib/query-client.ts`), so a shelf read at launch stayed until the process died: an offer the Trust ended, and a member
+// since frozen or death-reported, kept their cards (QE6's server-side suppression never reached a screen that did not ask). The shelf
+// observer ALSO refetches when the app returns to the foreground (AppState `active`) and when its screen gains focus — the
+// `useAnnouncementChannelsQuery` shape, `cancelRefetch: false` (a second call JOINS the running fetch), a disabled read is ⛔ refetched
+// (v5's `refetch` ignores `enabled`). `useShelfOffer` is the PASSIVE reader of the same cache (the partner's-page step, P4): no fetch,
+// no listener — the home shelf's observer keeps the data alive while the step is pushed.
+
+import { useCallback, useEffect } from 'react'
+import { AppState } from 'react-native'
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '@twt/api-client'
-import type { MemberOfferInterestRequest } from '@twt/contracts'
+import { MEMBER_OFFERS_ERROR_CODES as CODES, type MemberOfferInterestRequest, type MemberOfferShelfItem } from '@twt/contracts'
+import { useFocusEffect } from 'expo-router'
 
-import { CALL_TIMEOUT_MS, withTimeout } from '../../lib/with-timeout'
+import { CALL_TIMEOUT_MS, CallTimeoutError, withTimeout } from '../../lib/with-timeout'
 import { offersApi } from '../../lib/offers-api'
 import { useSession } from '../../lib/session-context'
 import { KnownPeopleReadTimeout, withReadTimeout } from '../known-people/useKnownPeopleQueries'
@@ -37,19 +48,75 @@ export function offerErrorCode(error: unknown): string | undefined {
   return error instanceof ApiError ? error.code : undefined
 }
 
-/** The shelf, page by page (QE2) — `next_cursor: null` ends it. */
-export function useOfferShelfQuery() {
-  const { pariwarId, memberId, ready } = useIds()
-  return useInfiniteQuery({
+/** What a failed "show interest" press means, and whether the press's Idempotency-Key must be KEPT (code review 2026-12-01, P1). */
+export interface InterestFailure {
+  readonly outcome: 'unknown' | 'busy' | 'changed' | 'already' | 'gone'
+  readonly keepKey: boolean
+  /**
+   * Back is HELD — and only for a TIMEOUT, the one unknown outcome the rule names ([[feedback_timeout_is_unknown_outcome_not_failure]]).
+   * A dropped connection, a 2xx whose body is not JSON (a captive portal) or does not fit the schema is "unknown" too, so the key is kept
+   * and "Check again" is offered — but it can come back the SAME way every time, and holding Back there would trap the member on the
+   * form with no exit (second-pass review of the patch round).
+   */
+  readonly holdBack: boolean
+}
+
+/**
+ * ⛔ "No longer available" is the answer to a 404 and to NOTHING else. An answer that never came (a timeout, a dropped connection —
+ * any non-`ApiError`) and a 409 `idempotency_in_progress` (the first request with this key is still running) are UNKNOWN outcomes:
+ * the interest may be recorded, so the SAME key is kept and "Check again" reuses it. A 503 `offer_busy`, any other 5xx and a 429 are
+ * answered refusals of THIS attempt: "try again", the same key (the server answers a repeat with the first answer, never a second
+ * lead). Any other refusal (a 400, a 401) says nothing about the offer: "try again" with a fresh key.
+ */
+export function interestFailure(error: unknown): InterestFailure {
+  if (error instanceof CallTimeoutError) return { outcome: 'unknown', keepKey: true, holdBack: true }
+  if (!(error instanceof ApiError)) return { outcome: 'unknown', keepKey: true, holdBack: false }
+  if (error.code === CODES.idempotencyInProgress) return { outcome: 'unknown', keepKey: true, holdBack: false }
+  if (error.code === CODES.offerBusy || error.status === 429 || error.status >= 500) return { outcome: 'busy', keepKey: true, holdBack: false }
+  if (error.code === CODES.detailsChanged) return { outcome: 'changed', keepKey: false, holdBack: false }
+  if (error.code === CODES.interestAlreadyShown) return { outcome: 'already', keepKey: false, holdBack: false }
+  if (error.code === CODES.offerNotFound || error.code === CODES.offerRouteMismatch) return { outcome: 'gone', keepKey: false, holdBack: false }
+  return { outcome: 'busy', keepKey: false, holdBack: false }
+}
+
+function shelfQueryOptions(pariwarId: string | undefined, memberId: string | undefined) {
+  return {
     ...OFFERS_CACHE_OPTIONS,
     queryKey: offersShelfKey(pariwarId, memberId),
-    queryFn: ({ pageParam, signal }) =>
+    queryFn: ({ pageParam, signal }: { pageParam: string | undefined; signal: AbortSignal }) =>
       withReadTimeout(signal, (s) => offersApi.shelf(pageParam !== undefined ? { cursor: pageParam } : {}, { signal: s })),
     initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => last.next_cursor ?? undefined,
-    enabled: ready,
+    getNextPageParam: (last: { next_cursor: string | null }) => last.next_cursor ?? undefined,
     retry: retryOffers,
-  })
+  }
+}
+
+/** The shelf, page by page (QE2) — `next_cursor: null` ends it. Refetched on foreground and on focus (P5 — see the header). */
+export function useOfferShelfQuery() {
+  const { pariwarId, memberId, ready } = useIds()
+  const q = useInfiniteQuery({ ...shelfQueryOptions(pariwarId, memberId), enabled: ready })
+  const { refetch } = q
+  const reread = useCallback(() => {
+    if (ready) void refetch({ cancelRefetch: false })
+  }, [ready, refetch])
+  useFocusEffect(reread)
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') reread()
+    })
+    return () => sub.remove()
+  }, [reread])
+  return q
+}
+
+/**
+ * One offer as the shelf's CACHE holds it — `undefined` when the shelf is not loaded or no longer lists it (P4). ⛔ A fetch, ⛔ a
+ * listener: a disabled observer of the shelf's own query; the home shelf (mounted all the while) is what keeps the data alive.
+ */
+export function useShelfOffer(moduleId: string): MemberOfferShelfItem | undefined {
+  const { pariwarId, memberId } = useIds()
+  const q = useInfiniteQuery({ ...shelfQueryOptions(pariwarId, memberId), enabled: false })
+  return q.data?.pages.flatMap((p) => p.items).find((i) => i.module_id === moduleId)
 }
 
 /** The four details and the digest for one `trust_sends` offer — ⛔ persisted (`gcTime: 0`). */

@@ -58,17 +58,34 @@ async function lead(
   p: string,
   moduleId: string,
   memberId: string,
-  o: { status?: 'due' | 'delivered'; deliveredAtSql?: string; createdAtSql?: string } = {},
+  o: {
+    status?: 'due' | 'attempting' | 'delivered' | 'failed_delivery' | 'cancelled';
+    /** `attempt_count` (default 0 — and 1 for `delivered` / `attempting`, the states an attempt reached). */
+    attempts?: number;
+    deliveredAtSql?: string;
+    createdAtSql?: string;
+  } = {},
 ): Promise<{ leadId: string; consentId: string }> {
   const leadId = randomUUID();
   const consentId = await seedLeadConsent(client, p, { subjectId: memberId, artifactRef: leadId });
-  const delivered = o.status === 'delivered';
+  const status = o.status ?? 'due';
+  const delivered = status === 'delivered';
+  const attempts = o.attempts ?? (delivered || status === 'attempting' ? 1 : 0);
+  // The words the real transitions write (lead-handoff.ts): a `due` row after an attempt was RELEASED back by a lapse (W12's lease).
+  const detail = {
+    due: attempts > 0 ? 'lapsed:lease_expired' : null,
+    attempting: null,
+    delivered: 'delivered:http_2xx:200',
+    failed_delivery: 'failed_delivery:outcome_unknown',
+    cancelled: 'cancelled:consent_revoked',
+  }[status];
   await client.query(
     `INSERT INTO marketplace_lead_handoffs (lead_id, pariwar_id, module_id, member_id, consent_id, envelope_version, member_fields_ciphertext,
-       audit_id, status, outcome_detail, delivered_at, created_at)
-     VALUES ($1, $2, $3, $4, $5, 1, 'x', $6, $7, $8, ${delivered ? (o.deliveredAtSql ?? "now() - interval '1 day'") : 'NULL'},
-       ${o.createdAtSql ?? 'now()'})`,
-    [leadId, p, moduleId, memberId, consentId, randomUUID(), delivered ? 'delivered' : 'due', delivered ? 'delivered:http_2xx:200' : null],
+       audit_id, status, outcome_detail, delivered_at, created_at, attempt_count, claim_token, claimed_at)
+     VALUES ($1, $2, $3, $4, $5, 1, ${status === 'cancelled' ? 'NULL' : "'x'"}, $6, $7, $8,
+       ${delivered ? (o.deliveredAtSql ?? "now() - interval '1 day'") : 'NULL'}, ${o.createdAtSql ?? 'now()'}, $9,
+       ${status === 'attempting' ? "'claim-1', now()" : 'NULL, NULL'})`,
+    [leadId, p, moduleId, memberId, consentId, randomUUID(), status, detail, attempts],
   );
   return { leadId, consentId };
 }
@@ -306,5 +323,44 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the staff signal (QE16 A)', () => 
     ]);
     expect(Object.keys(rows[0]!).sort()).toEqual(['deliveredOn', 'leadId', 'withdrawnOn']);
     void notWithdrawn;
+  });
+
+  it('-540 (code review P35): a withdrawn lead whose details MAY have reached the partner is listed with deliveredOn null — an attempt was made (attempting, due after a lapse, cancelled by the sweep, failed with an unknown outcome); a never-attempted one is NOT', async () => {
+    const { client } = getTx();
+    const { p, partnerId } = await fresh(client);
+    const mod = await seedModule(client, p, partnerId);
+    const members = await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map(() => joined(client, p)));
+    const inFlight = await lead(client, p, mod, members[0]!, { status: 'attempting' });
+    const lapsed = await lead(client, p, mod, members[1]!, { status: 'due', attempts: 1 });
+    const cancelled = await lead(client, p, mod, members[2]!, { status: 'cancelled', attempts: 2 });
+    const unknown = await lead(client, p, mod, members[3]!, { status: 'failed_delivery', attempts: 7 });
+    const delivered = await lead(client, p, mod, members[4]!, { status: 'delivered', deliveredAtSql: "now() - interval '5 days'" });
+    // NOT listed: never attempted (due, and cancelled by the sweep before any attempt), and an attempted lead nobody withdrew.
+    const neverDue = await lead(client, p, mod, members[5]!, { status: 'due' });
+    const neverCancelled = await lead(client, p, mod, members[6]!, { status: 'cancelled' });
+    const attemptedKept = await lead(client, p, mod, members[7]!, { status: 'cancelled', attempts: 1 });
+    const revoke = async (consentId: string, hoursAgo: number) =>
+      client.query(`UPDATE consent_records SET revoked_at = now() - make_interval(hours => $2), revocation_reason = 'x' WHERE consent_id = $1`, [consentId, hoursAgo]);
+    // Distinct instants so the order is fixed (one transaction has one now()).
+    await revoke(inFlight.consentId, 1);
+    await revoke(lapsed.consentId, 2);
+    await revoke(cancelled.consentId, 3);
+    await revoke(unknown.consentId, 4);
+    await revoke(delivered.consentId, 5);
+    await revoke(neverDue.consentId, 6);
+    await revoke(neverCancelled.consentId, 7);
+    void attemptedKept;
+    const day = (h: number) => istDay(client, `now() - interval '${h} hours'`);
+    const deliveredOn = await istDay(client, "now() - interval '5 days'");
+    await enterAppScope(client, p);
+    const rows = await listInterestsWithdrawnAfterDelivery(client, { pariwarId: p, moduleId: toModuleId(mod) });
+    await client.query('RESET ROLE');
+    expect(rows).toEqual([
+      { leadId: inFlight.leadId, deliveredOn: null, withdrawnOn: await day(1) },
+      { leadId: lapsed.leadId, deliveredOn: null, withdrawnOn: await day(2) },
+      { leadId: cancelled.leadId, deliveredOn: null, withdrawnOn: await day(3) },
+      { leadId: unknown.leadId, deliveredOn: null, withdrawnOn: await day(4) },
+      { leadId: delivered.leadId, deliveredOn, withdrawnOn: await day(5) },
+    ]);
   });
 });

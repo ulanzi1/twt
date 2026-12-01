@@ -426,11 +426,14 @@ export const ModuleWithdrawnAfterDeliveryQuery = z
   .strict();
 export type ModuleWithdrawnAfterDeliveryQuery = z.output<typeof ModuleWithdrawnAfterDeliveryQuery>;
 
-/** One interest withdrawn after the details were sent: the lead and two IST dates — ⛔ member name, ⛔ member id (QE16 A). */
+/**
+ * One withdrawn interest whose details were, or MAY have been, sent: the lead and IST dates — ⛔ member name, ⛔ member id (QE16 A).
+ * `delivered_on` is null when the lead was never recorded as delivered but an attempt may have reached the partner (`-540`).
+ */
 export const ModuleWithdrawnAfterDeliveryItem = z
   .object({
     lead_id: UuidString,
-    delivered_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    delivered_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
     withdrawn_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   })
   .strict();

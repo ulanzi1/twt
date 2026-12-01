@@ -220,11 +220,16 @@ export async function hasMemberLeadOnModule(
 
 // ── The staff signal (QE16 A) ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** One interest withdrawn after, or while, the details were sent: the lead and two IST dates. ⛔ member name, ⛔ member id (QE16 A). */
+/**
+ * One withdrawn interest whose details were, or MAY have been, sent: the lead and IST dates. ⛔ member name, ⛔ member id (QE16 A).
+ */
 export interface WithdrawnAfterDeliveryRow {
   readonly leadId: string;
-  /** IST `YYYY-MM-DD` — the handoff's `delivered_at`. */
-  readonly deliveredOn: string;
+  /**
+   * IST `YYYY-MM-DD` — the handoff's `delivered_at`; NULL when the lead was never recorded as delivered but an attempt MAY have
+   * reached the partner (`-540`: "may have been sent").
+   */
+  readonly deliveredOn: string | null;
   /** IST `YYYY-MM-DD` — the consent's `revoked_at`. */
   readonly withdrawnOn: string;
 }
@@ -233,10 +238,15 @@ export const WITHDRAWN_AFTER_DELIVERY_DEFAULT_LIMIT = 50;
 export const WITHDRAWN_AFTER_DELIVERY_MAX_LIMIT = 200;
 
 /**
- * QE16 A, varied by `-539` item 1 — for the admin module page (`module.manage`): this offer's leads that were DELIVERED and whose
- * consent has been withdrawn, newest withdrawal first. ⚠ The rule is ⛔ `revoked_at > delivered_at`: the sweep cancels a lead whose
- * consent was withdrawn BEFORE the send starts (12.5 S6 P1, cancel word `consent_revoked`), so a delivered lead with a withdrawn
- * consent was withdrawn DURING the send (the row was `attempting`; 12.5 TR9) or after it — and the partner holds the details either
+ * QE16 A, varied by `-539` item 1 and `-540` — for the admin module page (`module.manage`): this offer's leads whose consent has been
+ * withdrawn and whose details were, or MAY have been, sent — newest withdrawal first. `-540`: a lead is listed when it was DELIVERED or
+ * when at least one attempt was made that is not known to have sent nothing (`attempt_count > 0` — it rises at the claim and is given
+ * back only by W6 / W7, a fault that DEFINITELY sent nothing), whatever its status now (`attempting`, `due` after a released / lapsed
+ * attempt, `cancelled:consent_revoked`, `failed_delivery` incl. `outcome_unknown`): a timed-out send may have reached the partner too.
+ * Such a row has `deliveredOn: null`. ⚠ Accepted limit: W13's manual requeue resets `attempt_count` to 0, so unknown attempts followed
+ * by a requeue and a cancel before any new attempt are not listed (no history column).
+ * ⚠ The rule is ⛔ `revoked_at > delivered_at`: the sweep cancels a lead whose consent was withdrawn BEFORE the send starts (12.5 S6 P1,
+ * cancel word `consent_revoked`), so a delivered lead with a withdrawn consent was withdrawn DURING the send (the row was `attempting`; 12.5 TR9) or after it — and the partner holds the details either
  * way. `delivered_at` is stamped when the 2xx settles, so a withdrawal that landed while the request was in flight sorts BEFORE it and
  * the first build left it off the list. The signal only: WHO on staff tells the partner, and the agreement's words, stay `-484` "not
  * covered" and Row 54 (e). Bounded by `limit` (⛔ cursor — a first-partner-scale list; the admin page says when the list is full).
@@ -246,13 +256,13 @@ export async function listInterestsWithdrawnAfterDelivery(
   input: { readonly pariwarId: PariwarId; readonly moduleId: ModuleId; readonly limit?: number },
 ): Promise<readonly WithdrawnAfterDeliveryRow[]> {
   const limit = clampLimit(input.limit, { default: WITHDRAWN_AFTER_DELIVERY_DEFAULT_LIMIT, cap: WITHDRAWN_AFTER_DELIVERY_MAX_LIMIT });
-  const { rows } = await client.query<{ lead_id: string; delivered_on: string; withdrawn_on: string }>(
+  const { rows } = await client.query<{ lead_id: string; delivered_on: string | null; withdrawn_on: string }>(
     `SELECT h.lead_id,
             to_char(h.delivered_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') AS delivered_on,
             to_char(c.revoked_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') AS withdrawn_on
        FROM marketplace_lead_handoffs h
        JOIN consent_records c ON c.pariwar_id = h.pariwar_id AND c.consent_id = h.consent_id
-      WHERE h.pariwar_id = $1 AND h.module_id = $2 AND h.status = 'delivered' AND h.delivered_at IS NOT NULL
+      WHERE h.pariwar_id = $1 AND h.module_id = $2 AND (h.status = 'delivered' OR h.attempt_count > 0)
         AND c.revoked_at IS NOT NULL
       ORDER BY c.revoked_at DESC, h.lead_id DESC
       LIMIT $3`,

@@ -126,6 +126,15 @@ describe('requests', () => {
     expect(SetModuleShelfPositionRequest.parse({ position: 9999 })).toEqual({ position: 9999 });
     expect(Object.keys(ModuleWithdrawnAfterDeliveryItem.shape).sort()).toEqual(['delivered_on', 'lead_id', 'withdrawn_on']);
   });
+
+  it('admin (`-540`, code review P35): `delivered_on` is null for a lead that MAY have been sent; a withdrawn day stays required', () => {
+    const lead_id = ITEM.module_id;
+    expect(ModuleWithdrawnAfterDeliveryItem.parse({ lead_id, delivered_on: null, withdrawn_on: '2026-12-01' }).delivered_on).toBeNull();
+    expect(ModuleWithdrawnAfterDeliveryItem.parse({ lead_id, delivered_on: '2026-11-30', withdrawn_on: '2026-12-01' }).delivered_on).toBe('2026-11-30');
+    expect(ModuleWithdrawnAfterDeliveryItem.safeParse({ lead_id, delivered_on: '30-11-2026', withdrawn_on: '2026-12-01' }).success).toBe(false);
+    expect(ModuleWithdrawnAfterDeliveryItem.safeParse({ lead_id, delivered_on: null, withdrawn_on: null }).success).toBe(false);
+    expect(ModuleWithdrawnAfterDeliveryItem.safeParse({ lead_id, withdrawn_on: '2026-12-01' }).success).toBe(false);
+  });
 });
 
 describe('QE7 — the error codes', () => {

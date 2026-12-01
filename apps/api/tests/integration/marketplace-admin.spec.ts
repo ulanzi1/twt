@@ -1432,11 +1432,11 @@ describe.skipIf(!hasDatabase)('Story 12.2 — the admin module surface through H
     expect(await positionAudits()).toHaveLength(2);
   });
 
-  it('Story 12.3 QE16 A (varied by -539): GET withdrawn-after-delivery lists every DELIVERED lead whose consent is withdrawn — after the delivery or while it was in flight — the lead and two IST dates, ⛔ member field; bounded limit; another Pariwar\'s offer → 404', async () => {
+  it('Story 12.3 QE16 A (varied by -539): GET withdrawn-after-delivery lists every DELIVERED lead whose consent is withdrawn — after the delivery or while it was in flight — the lead and two IST dates, ⛔ member field; -540 (P35): a cancelled lead an attempt was made for is listed with delivered_on null (the response schema passes it); bounded limit; another Pariwar\'s offer → 404', async () => {
     const p = freshPariwar();
     const pa = await pariwarAdmin(p);
     const moduleId = await authored(pa.client, p, await partner(pa.client, p));
-    const lead = async (o: { delivered: boolean; revoked: 'after' | 'before' | null }) => {
+    const lead = async (o: { delivered: boolean; revoked: 'recent' | 'after' | 'before' | null; attempts?: number }) => {
       const memberId = randomUUID();
       const leadId = randomUUID();
       const consentId = randomUUID();
@@ -1444,15 +1444,15 @@ describe.skipIf(!hasDatabase)('Story 12.2 — the admin module surface through H
       await td.pool.query(
         `INSERT INTO consent_records (consent_id, subject_id, pariwar_id, consent_type, consent_artifact_ref, granted_via_actor, consent_payload, granted_at, revoked_at, revocation_reason)
          VALUES ($1, $2, $3, 'module_lead_handoff', $4, 'member_self', '{}', now() - interval '3 days',
-                 ${o.revoked === 'after' ? "now() - interval '1 day'" : o.revoked === 'before' ? "now() - interval '2 days' - interval '1 hour'" : 'NULL'},
+                 ${o.revoked === 'recent' ? "now() - interval '12 hours'" : o.revoked === 'after' ? "now() - interval '1 day'" : o.revoked === 'before' ? "now() - interval '2 days' - interval '1 hour'" : 'NULL'},
                  ${o.revoked === null ? 'NULL' : "'member_withdrew_interest'"})`,
         [consentId, memberId, p, leadId],
       );
       await td.pool.query(
         `INSERT INTO marketplace_lead_handoffs (lead_id, pariwar_id, module_id, member_id, consent_id, envelope_version, member_fields_ciphertext, audit_id,
-           status, outcome_detail, delivered_at)
-         VALUES ($1, $2, $3, $4, $5, 1, NULL, $6, $7, $8, ${o.delivered ? "now() - interval '2 days'" : 'NULL'})`,
-        [leadId, p, moduleId, memberId, consentId, randomUUID(), o.delivered ? 'delivered' : 'cancelled', o.delivered ? 'delivered:http_2xx:200' : 'cancelled:consent_revoked'],
+           status, outcome_detail, delivered_at, attempt_count)
+         VALUES ($1, $2, $3, $4, $5, 1, NULL, $6, $7, $8, ${o.delivered ? "now() - interval '2 days'" : 'NULL'}, $9)`,
+        [leadId, p, moduleId, memberId, consentId, randomUUID(), o.delivered ? 'delivered' : 'cancelled', o.delivered ? 'delivered:http_2xx:200' : 'cancelled:consent_revoked', o.attempts ?? (o.delivered ? 1 : 0)],
       );
       return { leadId, memberId };
     };
@@ -1460,20 +1460,24 @@ describe.skipIf(!hasDatabase)('Story 12.2 — the admin module surface through H
     const kept = await lead({ delivered: true, revoked: null });
     const early = await lead({ delivered: true, revoked: 'before' });
     const stopped = await lead({ delivered: false, revoked: 'after' });
+    // -540: a send was attempted (and got no answer), then the member withdrew and the sweep cancelled the lead — the partner MAY hold it.
+    const maybe = await lead({ delivered: false, revoked: 'recent', attempts: 2 });
     const day = async (expr: string) =>
       ((await td.pool.query(`SELECT to_char((${expr}) AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') AS d`)).rows[0] as { d: string }).d;
     const r = await pa.client.inject({ method: 'GET', url: `${M(p)}/${moduleId}/withdrawn-after-delivery` });
     expect(r.statusCode, r.body).toBe(200);
     // Newest withdrawal first. `early` was withdrawn an hour BEFORE its delivery was stamped — the in-flight case (-539 item 1): listed.
-    // NOT listed: a delivered lead nobody withdrew, and a lead the sweep CANCELLED (withdrawn while due — nothing was sent).
+    // NOT listed: a delivered lead nobody withdrew, and a lead the sweep CANCELLED before any attempt (withdrawn while due — nothing was sent).
     expect(json(r)).toEqual({
       items: [
+        { lead_id: maybe.leadId, delivered_on: null, withdrawn_on: await day("now() - interval '12 hours'") },
         { lead_id: hit.leadId, delivered_on: await day("now() - interval '2 days'"), withdrawn_on: await day("now() - interval '1 day'") },
         { lead_id: early.leadId, delivered_on: await day("now() - interval '2 days'"), withdrawn_on: await day("now() - interval '2 days' - interval '1 hour'") },
       ],
     });
     expect(r.body).not.toContain(hit.memberId);
     expect(r.body).not.toContain(early.memberId);
+    expect(r.body).not.toContain(maybe.memberId);
     for (const other of [kept, stopped]) expect(r.body).not.toContain(other.leadId);
     expect((await pa.client.inject({ method: 'GET', url: `${M(p)}/${moduleId}/withdrawn-after-delivery?limit=201` })).statusCode).toBe(400);
     expect((await pa.client.inject({ method: 'GET', url: `${M(p)}/${randomUUID()}/withdrawn-after-delivery` })).statusCode).toBe(404);

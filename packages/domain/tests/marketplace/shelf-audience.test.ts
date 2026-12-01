@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { MEMBER_GEO_ABSENCE_REASONS, type MemberGeoLevel, type MemberGeoNode } from '../../src/member-geo/types.js';
 import { ModuleCursorInvalidError } from '../../src/marketplace/errors.js';
+import { EligibilityFilterV1Schema, ScopeFilterV1Schema } from '../../src/marketplace/filters.js';
 import {
   decodeShelfCursor,
   encodeShelfCursor,
@@ -142,6 +143,41 @@ describe('isMemberInModuleAudience — an unparseable stored filter reaches nobo
     const logger = { warn: vi.fn() };
     isMemberInModuleAudience(ctx(), district('Gaya'), statesIn('active'), logger);
     expect(logger.warn).not.toHaveBeenCalled();
+  });
+});
+
+// Code review P10 / P34 (third pass): the `never`-typed default arms are unreachable through the write-time schemas, but a kind or scope
+// that reaches RUNTIME some other way (a schema widened before its arm is written) must reach NOBODY. The schema's parse is stubbed to
+// hand the function such a value — the only way to construct it — and `.every` / `inScope` must answer false, ⛔ the truthy kind string
+// or scope object the arms used to return.
+describe('isMemberInModuleAudience — the fail-closed arms (P10, P34)', () => {
+  it('an eligibility clause kind with no arm reaches nobody', () => {
+    const spy = vi.spyOn(EligibilityFilterV1Schema, 'safeParse').mockReturnValue({
+      success: true,
+      data: { version: 1, clauses: [{ kind: 'a_future_kind' }] },
+    } as never);
+    try {
+      expect(isMemberInModuleAudience(ctx(), ALL, { version: 1, clauses: [{ kind: 'a_future_kind' }] }, quiet)).toBe(false);
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
+    // Control: the same member, a known clause that admits them — true (the stub, not the member, made the answer false).
+    expect(isMemberInModuleAudience(ctx(), ALL, statesIn('active'), quiet)).toBe(true);
+  });
+
+  it('a scope with no arm reaches nobody', () => {
+    const spy = vi.spyOn(ScopeFilterV1Schema, 'safeParse').mockReturnValue({
+      success: true,
+      data: { version: 1, scope: 'a_future_scope', values: ['Bihar'] },
+    } as never);
+    try {
+      expect(isMemberInModuleAudience(ctx(), { version: 1, scope: 'a_future_scope', values: ['Bihar'] }, NO_CLAUSES, quiet)).toBe(false);
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(isMemberInModuleAudience(ctx(), ALL, NO_CLAUSES, quiet)).toBe(true);
   });
 });
 

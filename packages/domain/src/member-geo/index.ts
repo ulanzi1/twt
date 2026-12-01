@@ -52,6 +52,17 @@
 //     stays off the prohibited list. ⛔ Note what a green `governance-boundary` run proved about
 //     that: nothing. The root is unlisted, so the scan was always going to pass — which is exactly
 //     why the non-firing is written HERE rather than inferred from a passing gate.
+//   · ✅ **Story 12.3 — EVALUATED 2026-12-01; DID NOT FIRE. Discharged, not pending** (Decision `2026-12-01-538` QE26; BigDev:
+//     "QE26 agree"). ⛔ The bullet is kept for the same reason as the two above. 12.3 consumes `resolveMemberGeoNode` twice, both
+//     through `marketplace/shelf.ts` `loadMemberAudienceContext`: the member's offer SHELF (who is SHOWN a partner offer — the 10.9 /
+//     10.15 class of consumer) and the C9 RE-CHECK before every act (the interest form, the submit, the partner's page, the counts),
+//     which REFUSES an act on the member's geo — so it had to be evaluated, not assumed. It does not fire. The AUTHORIZATION limb: a
+//     partner offer is not something the Trust owes (`-429` A7); the refusal grants nothing, no permission check consults it, and the
+//     routes are authorized by the member session alone — the geo read and the authorization decision never meet. The ROUTING limb:
+//     the re-check decides whether the member's OWN act (sending their details to a partner they chose) is open to them by audience;
+//     no case, queue or staff assignment follows the member's district — it is not a routing of work by geo. ⇒ no authorization or
+//     routing consumer, the obligation does not bind, this root stays off the prohibited list. ⛔ A green `governance-boundary` run
+//     proves nothing about that (the root is unlisted) — which is why the non-firing is written HERE.
 //   · ⭐ **Story 10.4** — `helpdesk_tickets.member_scope_context` geo enrichment. **THE SOLE
 //     STANDING TRIGGER.** ⛔ Do not read either discharge above as discharging this one.
 

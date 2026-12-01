@@ -992,7 +992,7 @@ Each line that APPEARS ON THE CONSENT FORM is in PQ3's table, never here.
       `policies/marketplace-module-shelf-positions-rls.ts`. The grants / policies catalog test pins all of it. `db:migrate` on a
       FRESH container (BigDev runs it if the classifier refuses). Committed WITH the migration: the Row 26 dated line and the
       Row 54 (g) line (QE18 — `twt_service` holds SELECT for the export; the sweep's own grant stays open).
-- [ ] **Task 2 — domain: audience, offerable, page, re-check (AC1–AC3, AC13)** — QE1, QE2, QE4, QE6: `marketplace/shelf.ts`
+- [x] **Task 2 — domain: audience, offerable, page, re-check (AC1–AC3, AC13)** — QE1, QE2, QE4, QE6: `marketplace/shelf.ts`
       (`loadMemberAudienceContext`, `isMemberInModuleAudience`, the offerable SQL fragment, `listShelfModulesForMember`,
       `checkMemberMayUseOffer`, `setModuleShelfPosition` — each DB function `(db, client, …)` with branded ids, G6), barrel
       exports; pure specs + live-DB specs under `packages/domain/tests/integration/marketplace/`; the QE26 bullet in
@@ -1255,6 +1255,15 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story` ("12.3 on worktree, rebase
   FORCE RLS + three per-command policies). Applied to a FRESH `postgres:16.16-alpine` container (`twt-12-3-pg`, :5448, 227 migrations).
   `member-offers-schema.spec.ts` 7/7; three committed mutants (revoke the partners grant, FORCE off, DELETE granted) turned 4 legs RED,
   restored → green. `db:check` fine; tsc + eslint clean. Row 26 and Row 54 (g) dated lines in the same commit.
+- **Task 2 (2026-12-01)** — `marketplace/shelf.ts`: `loadMemberAudienceContext` (P0 → the shared standing reader → replayed state →
+  geo at the DB clock → QE25's EXISTS), the pure `isMemberInModuleAudience` + `isOfferForMember` (QE25), `OFFERABLE_MODULE_SQL`, the
+  strict `encode/decodeShelfCursor` (reusing read.ts's timestamptz check), `listShelfModulesForMember` (keyset on `COALESCE(position,
+  10000), valid_from, module_id`, fill loop 50 × 10 batches, the member's own interest dates in IST from SQL, `hasInterests`),
+  `checkMemberMayUseOffer` (any state — TR29), `filterCountableOffers`, `set/getModuleShelfPosition`. Pure spec 47/47 (4 mutants RED);
+  live spec 16/16 in a fresh Pariwar per test (6 mutants RED: window end, one-batch cut, keyset `>=`, standing skipped, counts without
+  the offerable rule, position on another Pariwar). Live marketplace + member-geo suites 325/325; the domain-accessor, access-wrapper,
+  marketplace-module-state, partner-boundary, governance-boundary and schema-diff gates pass. QE26 bullet added in `member-geo/index.ts`.
+  Deviation: `setModuleShelfPosition` / `getModuleShelfPosition` take `(client, …)` — they call no standing reader, so no `Db` is needed.
 
 - 2026-12-01 — story created by `bmad-create-story 12.3` (Claude Opus 5.5): context from five read-only research passes
   (governance, prior stories, domain/API, mobile, planning docs). Ultimate context engine analysis completed — comprehensive
@@ -1267,6 +1276,9 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story` ("12.3 on worktree, rebase
 - `packages/domain/src/schema/marketplace_module_shelf_positions.ts` (new) · `packages/domain/src/schema/index.ts`
 - `packages/domain/src/policies/marketplace-module-shelf-positions-rls.ts` (new) · `packages/domain/src/policies/index.ts`
 - `packages/domain/tests/integration/marketplace/member-offers-schema.spec.ts` (new)
+- `packages/domain/src/marketplace/shelf.ts` (new) · `packages/domain/src/marketplace/index.ts` · `packages/domain/src/marketplace/read.ts`
+  (`isPgTimestamptzText` exported) · `packages/domain/src/member-geo/index.ts` (QE26 bullet)
+- `packages/domain/tests/marketplace/shelf-audience.test.ts` (new) · `packages/domain/tests/integration/marketplace/shelf.spec.ts` (new)
 - Records: `_bmad-output/implementation-artifacts/12-3-member-module-shelf-eligibility-filter-scope-filter.md`,
   `_bmad-output/implementation-artifacts/sprint-status.yaml`, `_bmad-output/implementation-artifacts/deferred-work.md`,
   `_bmad-output/planning-artifacts/epics.md`, `docs/launch-gate-inventory/inventory-roster.md`

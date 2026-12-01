@@ -41,3 +41,7 @@ export * from './lead-handoff.js';
 // The visit (the ONLY place the stored page URL is handed out), the Trust's own counts, the partner's totals and the floored admin read.
 // ⛔ A staff read of the visit records is exported — none exists (I5).
 export * from './partner-form.js';
+// ── Story 12.3 (`2026-12-01-538`) — the member's offer shelf ──
+// The ONE audience rule (I2), the context loader, the offerable SQL, the shelf page + cursor, the C9 re-check, the counts batch's
+// check and the curated position (QE1–QE4, QE6, QE12 A, QE25, QE3 A).
+export * from './shelf.js';

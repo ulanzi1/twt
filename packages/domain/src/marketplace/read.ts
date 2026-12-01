@@ -139,6 +139,15 @@ function createdAtInRange(m: RegExpExecArray): boolean {
 }
 
 /**
+ * Story 12.3 — true iff `s` is a Postgres `timestamptz` text (`::text`, ISO DateStyle) with every field in range: the check
+ * `decodeModuleCursor` makes on `c`, shared with the shelf cursor (`shelf.ts`) so the two can never accept different spellings.
+ */
+export function isPgTimestamptzText(s: string): boolean {
+  const match = CREATED_AT_TEXT.exec(s);
+  return match !== null && createdAtInRange(match);
+}
+
+/**
  * Decode a list cursor STRICTLY, in JS, BEFORE any SQL (QE16 as amended). Node's `Buffer.from(s, 'base64url')` is
  * LENIENT — it accepts `+` / `/`, `=` padding and a `len % 4 === 1` tail, skips junk, ignores non-zero trailing bits —
  * `toString('utf8')` turns bad UTF-8 into U+FFFD, and `JSON.parse` keeps the LAST of duplicate keys (TR25). So, in order:

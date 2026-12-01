@@ -3737,9 +3737,14 @@ export function setModuleShelfPosition(pariwarId: string, moduleId: string, posi
     headers: { 'Idempotency-Key': idempotencyKey },
   });
 }
-/** Story 12.3 (QE16 A) — this offer's interests withdrawn AFTER the details were sent: the lead and two dates, ⛔ member name. */
+/** The most rows the staff list asks for — the server's maximum. The page says so when a list reaches it (the response has no cursor). */
+export const WITHDRAWN_AFTER_DELIVERY_LIMIT = 200;
+/** Story 12.3 (QE16 A, varied by `-539`) — this offer's interests withdrawn after, or while, the details were sent: the lead and two dates, ⛔ member name. */
 export function listModuleWithdrawnAfterDelivery(pariwarId: string, moduleId: string) {
-  return apiFetch(`${modulesBase(pariwarId)}/${encodeURIComponent(moduleId)}/withdrawn-after-delivery?limit=200`, ModuleWithdrawnAfterDeliveryResponse);
+  return apiFetch(
+    `${modulesBase(pariwarId)}/${encodeURIComponent(moduleId)}/withdrawn-after-delivery?limit=${WITHDRAWN_AFTER_DELIVERY_LIMIT}`,
+    ModuleWithdrawnAfterDeliveryResponse,
+  );
 }
 /** Withdraw (archive) a module. The body is `{}` — Fastify answers 400 to an EMPTY JSON body (QE15). */
 export function withdrawModule(pariwarId: string, moduleId: string, idempotencyKey: string) {

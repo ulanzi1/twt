@@ -319,7 +319,9 @@ const EN: Record<string, string> = {
   'module.shelf.invalid': 'Enter a whole number from 1 to 9999.',
   'module.shelf.loadError': 'Could not load the position. Try refreshing the page.',
   'module.withdrawnAfterSend.heading': 'Interests withdrawn after the details were sent',
-  'module.withdrawnAfterSend.note': 'The partner already holds these details. Who on staff tells the partner is not decided yet.',
+  'module.withdrawnAfterSend.note':
+    'The partner already holds these details. A withdrawal made while the details were being sent is listed too. Who on staff tells the partner is not decided yet.',
+  'module.withdrawnAfterSend.full': 'This list shows the latest {n} withdrawals; there may be more.',
   'module.withdrawnAfterSend.none': 'None.',
   'module.withdrawnAfterSend.caption': 'Each interest, the day its details were sent and the day it was withdrawn.',
   'module.withdrawnAfterSend.col.lead': 'Interest',

@@ -3161,7 +3161,11 @@ export function useSetModuleShelfPosition(pariwarId: string, moduleId: string) {
   return useMutation({
     mutationFn: (input: { position: number; idempotencyKey: string }) =>
       api.setModuleShelfPosition(pariwarId, moduleId, input.position, input.idempotencyKey),
-    onSuccess: () => qc.invalidateQueries({ queryKey: moduleShelfPositionKey(pariwarId, moduleId) }),
+    // ⛔ RETURNED: `mutateAsync` would wait for the refetch, so a hung GET would hold Save disabled and a failed one would say "saved"
+    // beside the old position. The section shows the refetch's own failure (code review P11).
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: moduleShelfPositionKey(pariwarId, moduleId) });
+    },
   });
 }
 

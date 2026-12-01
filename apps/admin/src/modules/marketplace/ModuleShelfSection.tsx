@@ -11,7 +11,7 @@
 import type { ReactElement } from 'react';
 import { useRef, useState } from 'react';
 
-import { ApiError } from '../../api/client.js';
+import { ApiError, WITHDRAWN_AFTER_DELIVERY_LIMIT } from '../../api/client.js';
 import { newIdempotencyKey, useModuleShelfPosition, useModuleWithdrawnAfterDelivery, useSetModuleShelfPosition } from '../../api/hooks.js';
 import { moduleErrorGuidance } from './derive.js';
 import { focusIfUnclaimed } from './focus.js';
@@ -67,8 +67,10 @@ export function ModuleShelfSection({ pariwarId, moduleId, sendsDetails }: Module
         <p className="text-sm" data-testid="module-shelf-current">
           {position.data.position === null ? t('module.shelf.none') : t('module.shelf.current', { n: position.data.position })}
         </p>
-      ) : position.isError ? (
-        <p className="text-sm" data-testid="module-shelf-load-error">
+      ) : null}
+      {/* ALSO beside stale data: a refetch after Save that failed leaves the old position on screen, and "saved" must not read as its confirmation. */}
+      {position.isError ? (
+        <p role="alert" className="text-sm" data-testid="module-shelf-load-error">
           {t('module.shelf.loadError')}
         </p>
       ) : null}
@@ -97,8 +99,9 @@ export function ModuleShelfSection({ pariwarId, moduleId, sendsDetails }: Module
           {save.isPending ? t('module.shelf.saving') : t('module.shelf.save')}
         </button>
       </div>
-      {/* ALWAYS mounted: a status region inserted together with its text is usually not announced. */}
-      <p className="text-xs empty:hidden" role="status" id="module-shelf-reason" data-testid="module-shelf-reason">
+      {/* ALWAYS mounted AND always rendered: a status region inserted together with its text is usually not announced, and `display: none`
+          while empty (a Tailwind `empty:hidden`) takes it out of the accessibility tree — its text then arrives in a node that was just un-hidden. */}
+      <p className="text-xs" role="status" id="module-shelf-reason" data-testid="module-shelf-reason">
         {draft !== '' && parsed === null ? t('module.shelf.invalid') : ''}
       </p>
       <div role="status" aria-live="polite" data-testid="module-shelf-live">
@@ -123,25 +126,32 @@ export function ModuleShelfSection({ pariwarId, moduleId, sendsDetails }: Module
               {t('module.withdrawnAfterSend.none')}
             </p>
           ) : (
-            <table className="text-sm">
-              <caption className="text-left text-xs">{t('module.withdrawnAfterSend.caption')}</caption>
-              <thead>
-                <tr>
-                  <th scope="col" className="text-left">{t('module.withdrawnAfterSend.col.lead')}</th>
-                  <th scope="col" className="text-left">{t('module.withdrawnAfterSend.col.sent')}</th>
-                  <th scope="col" className="text-left">{t('module.withdrawnAfterSend.col.withdrawn')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {withdrawn.data.items.map((r) => (
-                  <tr key={r.lead_id} data-testid={`module-withdrawn-after-send-${r.lead_id}`}>
-                    <th scope="row" className="text-left font-mono text-xs">{r.lead_id}</th>
-                    <td>{r.delivered_on}</td>
-                    <td>{r.withdrawn_on}</td>
+            <>
+              {withdrawn.data.items.length >= WITHDRAWN_AFTER_DELIVERY_LIMIT ? (
+                <p className="text-xs" data-testid="module-withdrawn-after-send-full">
+                  {t('module.withdrawnAfterSend.full', { n: WITHDRAWN_AFTER_DELIVERY_LIMIT })}
+                </p>
+              ) : null}
+              <table className="text-sm">
+                <caption className="text-left text-xs">{t('module.withdrawnAfterSend.caption')}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col" className="text-left">{t('module.withdrawnAfterSend.col.lead')}</th>
+                    <th scope="col" className="text-left">{t('module.withdrawnAfterSend.col.sent')}</th>
+                    <th scope="col" className="text-left">{t('module.withdrawnAfterSend.col.withdrawn')}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {withdrawn.data.items.map((r) => (
+                    <tr key={r.lead_id} data-testid={`module-withdrawn-after-send-${r.lead_id}`}>
+                      <th scope="row" className="text-left font-mono text-xs">{r.lead_id}</th>
+                      <td>{r.delivered_on}</td>
+                      <td>{r.withdrawn_on}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
           )}
         </div>
       ) : null}

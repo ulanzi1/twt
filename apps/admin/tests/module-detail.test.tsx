@@ -635,5 +635,66 @@ describe('ModuleDetailPage — the shelf section (Story 12.3)', () => {
     expect(screen.queryByTestId('module-withdrawn-after-send')).toBeNull();
     expect(listModuleWithdrawnAfterDelivery).not.toHaveBeenCalled();
   });
+
+  // ── Code review 2026-12-01 (P11, P15) ──────────────────────────────────────────────────────────────────────────────────────────────
+  it('P11: the reason region is always rendered and ⛔ display:none while empty (`empty:hidden` took it out of the accessibility tree)', async () => {
+    getModuleDetail.mockResolvedValue(detail({ current_state: 'active' }));
+    render();
+    const reason = await screen.findByTestId('module-shelf-reason');
+    expect(reason).toHaveAttribute('role', 'status');
+    expect(reason).toBeEmptyDOMElement();
+    expect(reason.className).not.toMatch(/empty:hidden|\bhidden\b/);
+  });
+
+  it('P11: a list that reaches the 200-row limit says there may be more; a shorter list says nothing', async () => {
+    getModuleDetail.mockResolvedValue(detail({ current_state: 'active' }));
+    const rows = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({ lead_id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`, delivered_on: '2026-11-02', withdrawn_on: '2026-11-05' }));
+    listModuleWithdrawnAfterDelivery.mockResolvedValue({ items: rows(200) });
+    const full = renderWithClient(<ModuleDetailPage pariwarId={PARIWAR} moduleId={MODULE} onBack={vi.fn()} onStartCorrectedCopy={vi.fn()} />);
+    expect(await screen.findByTestId('module-withdrawn-after-send-full')).toHaveTextContent(t('module.withdrawnAfterSend.full', { n: 200 }));
+    full.unmount();
+    listModuleWithdrawnAfterDelivery.mockResolvedValue({ items: rows(199) });
+    renderWithClient(<ModuleDetailPage pariwarId={PARIWAR} moduleId={MODULE} onBack={vi.fn()} onStartCorrectedCopy={vi.fn()} />);
+    await screen.findByTestId('module-withdrawn-after-send-00000000-0000-4000-8000-000000000198');
+    expect(screen.queryByTestId('module-withdrawn-after-send-full')).toBeNull();
+  });
+
+  it('P15 (-539): the staff note says a withdrawal made while the details were being sent is listed too', async () => {
+    getModuleDetail.mockResolvedValue(detail({ current_state: 'active' }));
+    listModuleWithdrawnAfterDelivery.mockResolvedValue({ items: [] });
+    render();
+    await screen.findByTestId('module-withdrawn-after-send-none');
+    expect(screen.getByTestId('module-withdrawn-after-send')).toHaveTextContent(/while the details were being sent/);
+  });
+
+  it('P11: "saved" does NOT wait for the position refetch — a refetch that never answers must ⛔ hold the Save result (the old `return qc.invalidateQueries(...)` did)', async () => {
+    getModuleDetail.mockResolvedValue(detail({ current_state: 'active' }));
+    getModuleShelfPosition.mockResolvedValueOnce({ position: 3 });
+    setModuleShelfPosition.mockResolvedValue({ position: 7 });
+    render();
+    expect(await screen.findByTestId('module-shelf-current')).toHaveTextContent(t('module.shelf.current', { n: 3 }));
+    getModuleShelfPosition.mockReturnValueOnce(new Promise(() => undefined)); // the refetch NEVER answers
+    fireEvent.change(screen.getByTestId('module-shelf-input'), { target: { value: '7' } });
+    fireEvent.click(screen.getByTestId('module-shelf-save'));
+    expect(await within(screen.getByTestId('module-shelf-live')).findByText(t('module.shelf.saved'))).toBeInTheDocument();
+    expect(screen.getByTestId('module-shelf-current')).toHaveTextContent(t('module.shelf.current', { n: 3 })); // still the old value, ⛔ an error
+  });
+
+  it('P11: a refetch that FAILS after Save is said beside the old position — as an ALERT (a screen-reader admin hears "saved", then that the position shown is stale)', async () => {
+    getModuleDetail.mockResolvedValue(detail({ current_state: 'active' }));
+    getModuleShelfPosition.mockResolvedValueOnce({ position: 3 });
+    setModuleShelfPosition.mockResolvedValue({ position: 7 });
+    render();
+    expect(await screen.findByTestId('module-shelf-current')).toHaveTextContent(t('module.shelf.current', { n: 3 }));
+    getModuleShelfPosition.mockRejectedValueOnce(new ApiError(500, 'internal', 'x'));
+    fireEvent.change(screen.getByTestId('module-shelf-input'), { target: { value: '7' } });
+    fireEvent.click(screen.getByTestId('module-shelf-save'));
+    expect(await within(screen.getByTestId('module-shelf-live')).findByText(t('module.shelf.saved'))).toBeInTheDocument();
+    const loadError = await screen.findByTestId('module-shelf-load-error');
+    expect(loadError).toHaveTextContent(t('module.shelf.loadError'));
+    expect(loadError).toHaveAttribute('role', 'alert');
+    expect(screen.getByTestId('module-shelf-current')).toHaveTextContent(t('module.shelf.current', { n: 3 })); // the stale value is still shown — and now flagged
+  });
 });
 

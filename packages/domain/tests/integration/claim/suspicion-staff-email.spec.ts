@@ -51,7 +51,11 @@ const MIN = 60_000;
 const pid = toPariwarId(PARIWAR_A);
 const ALLOW = [PARIWAR_A, PARIWAR_B];
 /** The refusal instant every freeze leg is measured against. */
-const REFUSED_AT = new Date('2026-09-01T06:00:00.000Z');
+// ⭐ 2026-12-01 (deferred-work 6.39b-D2) — RELATIVE to today, ⛔ a fixed date: a suspicion refusal can be appealed for 90 days, so a
+// fixed `2026-09-01` made the appeal legs throw `AppealTimeLimitPassedError` from 2026-12-01 on, on every branch. 40 days before
+// today (06:00Z kept) is the age this spec had when it was written — inside the 90 days, whatever day it runs.
+const TODAY = new Date();
+const REFUSED_AT = new Date(Date.UTC(TODAY.getUTCFullYear(), TODAY.getUTCMonth(), TODAY.getUTCDate() - 40, 6));
 const BEFORE = new Date(REFUSED_AT.getTime() - 60 * MIN);
 const AFTER = new Date(REFUSED_AT.getTime() + 60 * MIN);
 

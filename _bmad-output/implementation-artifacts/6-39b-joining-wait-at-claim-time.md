@@ -847,6 +847,10 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 6.39b on worktree`, 2026-12
   is 1 December. This story touches ⛔ appeal code (`git diff --stat 49c79179 -- packages/domain/src/claim/appeal*.ts` is empty) — an
   inference from the dates, ⛔ a run on `main` (the fixed date proves it fails there too from today). ⛔ Fixed here (⛔ mapped to a
   task); recorded in `deferred-work.md` (6.39b section) with its trigger.
+- **6.39b-D2 FIXED (2026-12-01, after dev complete; BigDev: *"fix the 6.25 time bomb too"*)** — outside this story's ACs, at
+  BigDev's request: `REFUSED_AT` in `packages/domain/tests/integration/claim/suspicion-staff-email.spec.ts` and
+  `apps/jobs/tests/claim-suspicion-staff-emails-live.test.ts` is 40 days before today (06:00Z), ⛔ `2026-09-01`. RED before (the
+  `ci:local` run above: 2 + 1 legs), GREEN after: 33 / 33 and 24 / 24. Test files only — ⛔ production code.
 - **Browser pass (AC10's last item) — UN-ATTESTED.** ⛔ Run in this session ([[feedback_record_unattested_no_backfill]]); the
   component legs cover the console's lines, note and alert, and the cycle-freeze label, filter and guard words. Roster Row 60 (c)'s
   staff half stays OPEN.
@@ -931,6 +935,8 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 6.39b on worktree`, 2026-12
 
 ### File List
 
+- `apps/jobs/tests/claim-suspicion-staff-emails-live.test.ts` (6.39b-D2 fix)
+- `packages/domain/tests/integration/claim/suspicion-staff-email.spec.ts` (6.39b-D2 fix)
 - `friction-budget.md`
 - `.decision-log.md`
 - `_bmad-output/implementation-artifacts/6-39b-joining-wait-at-claim-time.md`
@@ -1012,6 +1018,8 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 6.39b on worktree`, 2026-12
 
 - 2026-12-01 — v1.0: created by `bmad-create-story 6.39b` at `49c79179` (three read-only research passes); DL1–DL14 PROPOSED; W1 / PQ1 /
   PQ2 for one note at Task 0.5; row `backlog → ready-for-dev` (ledger `2026-12-01a`).
+- 2026-12-01 — v1.3: the pre-existing 6.25 time bomb (6.39b-D2) fixed on this branch at BigDev's request — two test files, `REFUSED_AT`
+  relative to today (ledger `2026-12-01e`).
 - 2026-12-01 — v1.2: dev complete (`bmad-dev-story 6.39b on worktree`; ledger `2026-12-01c` start, `2026-12-01d` done). Task 0:
   `-535` (alone), the Panel note (WRITTEN, ⛔ sent), the records, new row `6-40` (backlog). Tasks 1–8: migrations `0224`–`0226`, the
   rule, the reads, the check, the gate, the deny code, the family's read and DRAFT words, the staff surfaces, the fences. `ci:local`

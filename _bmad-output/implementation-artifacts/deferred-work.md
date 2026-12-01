@@ -35,6 +35,10 @@ Recorded under [`2026-12-01-535`](../../.decision-log.md#decision-2026-12-01-535
   revised off, reversed on appeal, closed …" (`REFUSED_AT` fixed at `2026-09-01T06:00Z` too; `git diff --stat 49c79179 -- apps/jobs`
   is empty). Fix: date `REFUSED_AT` relative to the DB's `now()` ([[project_ist_vs_utc_test_date_window]] — read `today` from the DB).
   Owner BigDev. **Trigger:** now — every `ci:local` / CI run is red on it until fixed (a known-failure id is owed).
+  - ✅ 2026-12-01 — **FIXED on branch `story/6-39b-joining-wait-at-claim-time`** (BigDev: *"fix the 6.25 time bomb too"*): in both
+    specs `REFUSED_AT` is now 40 days before today's UTC date (06:00Z kept — the age the spec had when written, inside the 90-day
+    limit whatever day it runs); every other instant was already relative to it. Domain spec 33 / 33, jobs spec 24 / 24 on
+    `twt-6-39b-pg`. ⛔ Closed on `main` until the branch lands.
 
 ## Deferred from: code review of 6-27f-ground-inspection-url-claim-binding-and-uuid-case.md (2026-11-30, HEAD 18e01f43, rebased onto f3a5cf3e)
 

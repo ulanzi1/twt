@@ -52,7 +52,11 @@ const DA = 'd2d2d2d2-0000-4000-8000-0000000000da';
 const MIN = 60_000;
 const SEND_QUEUE = QUEUE_NAMES.CLAIM_SUSPICION_STAFF_EMAIL_SEND;
 /** The refusal instant the freeze legs are measured against. */
-const REFUSED_AT = new Date('2026-09-01T06:00:00.000Z');
+// ⭐ 2026-12-01 (deferred-work 6.39b-D2) — RELATIVE to today, ⛔ a fixed date: a suspicion refusal can be appealed for 90 days, so a
+// fixed `2026-09-01` made the appeal legs throw `AppealTimeLimitPassedError` from 2026-12-01 on, on every branch. 40 days before
+// today (06:00Z kept) is the age this spec had when it was written — inside the 90 days, whatever day it runs.
+const TODAY = new Date();
+const REFUSED_AT = new Date(Date.UTC(TODAY.getUTCFullYear(), TODAY.getUTCMonth(), TODAY.getUTCDate() - 40, 6));
 const BEFORE = new Date(REFUSED_AT.getTime() - 60 * MIN);
 const AFTER = new Date(REFUSED_AT.getTime() + 60 * MIN);
 const enc = buildJobsEncryptionDeps('claim-suspicion-staff-email-live-pepper');

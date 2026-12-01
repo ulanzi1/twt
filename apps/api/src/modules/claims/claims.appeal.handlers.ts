@@ -387,15 +387,14 @@ export function createAppealHandlers(deps: AppDeps) {
         const closedNoResponse = (await claim.readClosedClosureRow(tx.tx, pariwarId, claimCaseId)) !== null;
         // ⭐ Story 6.39 (`2026-11-21-473` Q3 B; `-474` item 4) and ⭐ Story 6.39b (`-527` Q3 A; `-535` item 7, amending `-474`
         // item 4) — the reason a family is told, as a closed value (⛔ the reason code): the fee refusal ⇒ "not a member when
-        // they died"; the joining-wait refusal ⇒ "not through the joining wait", with the member's own number of days. A wait
-        // refusal whose live check names ⛔ length (a raw fixture) tells ⛔ reason — ⛔ a line without its number.
+        // they died"; the joining-wait refusal ⇒ "not through the joining wait" (the Panel's words carry ⛔ number — `-536` Q1 B).
         const standing = await claim.readStandingMembershipRefusal(tx.tx, pariwarId, claimCaseId);
-        const told =
+        const refusalReason =
           standing?.reason === 'fee_paid_after_death'
-            ? { refusal_reason: 'not_a_member_when_died' as const, joining_wait_days: null }
-            : standing?.reason === 'died_within_joining_wait' && standing.waitLengthDays !== null
-              ? { refusal_reason: 'not_through_joining_wait' as const, joining_wait_days: standing.waitLengthDays }
-              : { refusal_reason: null, joining_wait_days: null };
+            ? ('not_a_member_when_died' as const)
+            : standing?.reason === 'died_within_joining_wait'
+              ? ('not_through_joining_wait' as const)
+              : null;
         ok = true;
         void reply.status(200);
         return {
@@ -406,7 +405,7 @@ export function createAppealHandlers(deps: AppDeps) {
           current_stage: journey?.currentStage ?? null,
           appeal_exhausted: journey?.status === 'upheld_final',
           closed_no_response: closedNoResponse,
-          ...told,
+          refusal_reason: refusalReason,
         };
       } finally {
         await closeScopeTx(tx, ok);

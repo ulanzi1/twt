@@ -408,7 +408,7 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
     expect(reversed.body['refusal_reason']).toBeNull();
   });
 
-  it('⭐ Story 6.39b AC8 — a standing refusal for a death within the joining wait ⇒ `not_through_joining_wait` + the member\'s own `joining_wait_days`; the fee refusal keeps its value with `null` days; ⛔ the reason code on the wire', async () => {
+  it('⭐ Story 6.39b AC8 — a standing refusal for a death within the joining wait ⇒ `not_through_joining_wait` (⛔ a length — `-536` Q1 B); the fee refusal keeps its value; ⛔ the reason code on the wire', async () => {
     const pariwarId = randomUUID();
     const deceased = await seedDeceasedMember(pariwarId, DISTRICT);
     const owner = randomUUID();
@@ -417,10 +417,11 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
     const other = await seedDeniedClaim(pariwarId, deceased, owner, 'other');
     const told = await memberInject('GET', memberUrl(wait), memberToken(owner, pariwarId));
     expect(told.status).toBe(200);
-    expect(told.body).toMatchObject({ refusal_reason: 'not_through_joining_wait', joining_wait_days: 15, can_initiate: true });
+    expect(told.body).toMatchObject({ refusal_reason: 'not_through_joining_wait', can_initiate: true });
+    expect(told.body).not.toHaveProperty('joining_wait_days');
     expect(JSON.stringify(told.body)).not.toMatch(/died_within_joining_wait|within_joining_wait|within_wait/);
-    expect((await memberInject('GET', memberUrl(fee), memberToken(owner, pariwarId))).body).toMatchObject({ refusal_reason: 'not_a_member_when_died', joining_wait_days: null });
-    expect((await memberInject('GET', memberUrl(other), memberToken(owner, pariwarId))).body).toMatchObject({ refusal_reason: null, joining_wait_days: null });
+    expect((await memberInject('GET', memberUrl(fee), memberToken(owner, pariwarId))).body).toMatchObject({ refusal_reason: 'not_a_member_when_died' });
+    expect((await memberInject('GET', memberUrl(other), memberToken(owner, pariwarId))).body).toMatchObject({ refusal_reason: null });
   });
 
   it('Step-up gating — Stage-2 finalize is 403 without a fresh elevation, 200 with one', async () => {

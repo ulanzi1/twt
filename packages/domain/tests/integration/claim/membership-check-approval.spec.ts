@@ -547,14 +547,14 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check approval gate
         expect(await readStandingMembershipRefusal(ctx.tx, ctx.pid, ctx.cid)).toBeNull();
       });
       await deny(ctx, 'fee_paid_after_death');
-      expect(await readStandingMembershipRefusal(ctx.tx, ctx.pid, ctx.cid)).toEqual({ reason: 'fee_paid_after_death', waitLengthDays: null });
+      expect(await readStandingMembershipRefusal(ctx.tx, ctx.pid, ctx.cid)).toEqual({ reason: 'fee_paid_after_death' });
     });
 
     it('a fee paid ON the day of death (`-473` Q1 B) refused with the reason ⇒ true', async () => {
       const ctx = await claimAt('verifier_review', { membershipCheck: 'skip' });
       await checkOf(ctx, { feeOutcome: 'same_day' });
       await deny(ctx, 'fee_paid_after_death');
-      expect(await readStandingMembershipRefusal(ctx.tx, ctx.pid, ctx.cid)).toEqual({ reason: 'fee_paid_after_death', waitLengthDays: null });
+      expect(await readStandingMembershipRefusal(ctx.tx, ctx.pid, ctx.cid)).toEqual({ reason: 'fee_paid_after_death' });
     });
 
     it('the FINAL-VOTE denial with the reason (P1 approved) ⇒ true; with another reason ⇒ false', async () => {
@@ -565,14 +565,14 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check approval gate
         expect(await readStandingMembershipRefusal(ctx.tx, ctx.pid, ctx.cid)).toBeNull();
       });
       expect((await vote(ctx, 'denied', 'fee_paid_after_death')).claimState).toBe('denied');
-      expect(await readStandingMembershipRefusal(ctx.tx, ctx.pid, ctx.cid)).toEqual({ reason: 'fee_paid_after_death', waitLengthDays: null });
+      expect(await readStandingMembershipRefusal(ctx.tx, ctx.pid, ctx.cid)).toEqual({ reason: 'fee_paid_after_death' });
     });
   });
 
   // ── AC16 through an appeal — the reason follows the denial that MADE the claim denied (code review 2026-11-21) ──
   // ⭐ Story 6.39b (AC8; DL9) — the SAME read names the joining-wait refusal, with the length on the claim's live check.
   describe('Story 6.39b AC8 — `readStandingMembershipRefusal` names a refusal for a death within the joining wait', () => {
-    it('the P1 denial with `died_within_joining_wait` ⇒ the reason + the live check\'s length; another reason ⇒ null; not yet denied ⇒ null', async () => {
+    it('the P1 denial with `died_within_joining_wait` ⇒ the reason (`-536` Q1 B: ⛔ a length); another reason ⇒ null; not yet denied ⇒ null', async () => {
       const ctx = await claimAt('verifier_review', { membershipCheck: 'skip' });
       await checkOf(ctx, { waitOutcome: 'within_wait' });
       expect(await readStandingMembershipRefusal(ctx.tx, ctx.pid, ctx.cid)).toBeNull();
@@ -581,14 +581,14 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check approval gate
         expect(await readStandingMembershipRefusal(ctx.tx, ctx.pid, ctx.cid)).toBeNull();
       });
       await deny(ctx, 'died_within_joining_wait');
-      expect(await readStandingMembershipRefusal(ctx.tx, ctx.pid, ctx.cid)).toEqual({ reason: 'died_within_joining_wait', waitLengthDays: 15 });
+      expect(await readStandingMembershipRefusal(ctx.tx, ctx.pid, ctx.cid)).toEqual({ reason: 'died_within_joining_wait' });
     });
 
-    it('the FINAL-VOTE denial with the reason ⇒ the reason + the length', async () => {
+    it('the FINAL-VOTE denial with the reason ⇒ the reason', async () => {
       const ctx = await claimAt('verifier_approved');
       await checkOf(ctx, { waitOutcome: 'within_wait' });
       await vote(ctx, 'denied', 'died_within_joining_wait');
-      expect(await readStandingMembershipRefusal(ctx.tx, ctx.pid, ctx.cid)).toEqual({ reason: 'died_within_joining_wait', waitLengthDays: 15 });
+      expect(await readStandingMembershipRefusal(ctx.tx, ctx.pid, ctx.cid)).toEqual({ reason: 'died_within_joining_wait' });
     });
   });
 
@@ -643,7 +643,7 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check approval gate
       expect(await stateOf(ctx)).toBe('reversed');
       expect(await readStandingMembershipRefusal(ctx.tx, ctx.pid, ctx.cid)).toBeNull();
       expect((await vote(ctx, 'denied', 'fee_paid_after_death')).claimState).toBe('denied');
-      expect(await readStandingMembershipRefusal(ctx.tx, ctx.pid, ctx.cid)).toEqual({ reason: 'fee_paid_after_death', waitLengthDays: null });
+      expect(await readStandingMembershipRefusal(ctx.tx, ctx.pid, ctx.cid)).toEqual({ reason: 'fee_paid_after_death' });
     });
 
     it('a P1 denial WITH the reason, reversed on appeal, then the final vote denies for another reason ⇒ false (⛔ inherited)', async () => {
@@ -708,7 +708,7 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check approval gate
       await deny(ctx, 'fee_paid_after_death');
       await appealStage1(ctx, 'upheld');
       expect(await stateOf(ctx)).toBe('denied');
-      expect(await readStandingMembershipRefusal(ctx.tx, ctx.pid, ctx.cid)).toEqual({ reason: 'fee_paid_after_death', waitLengthDays: null });
+      expect(await readStandingMembershipRefusal(ctx.tx, ctx.pid, ctx.cid)).toEqual({ reason: 'fee_paid_after_death' });
     });
   });
 

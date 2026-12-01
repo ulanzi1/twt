@@ -327,7 +327,7 @@ describe.skipIf(!hasDatabase)('Story 6.39a — the bank date at the domain', { t
         rationaleCiphertext: 'enc:v1:deny', actorId: DA, actorDisplay: 'Anita (District Admin)', actor: 'operator',
       });
       expect(await stateOf(ctx)).toBe('denied');
-      expect(await readStandingMembershipRefusal(ctx.tx, ctx.pid, ctx.cid)).toEqual({ reason: 'fee_paid_after_death', waitLengthDays: null });
+      expect(await readStandingMembershipRefusal(ctx.tx, ctx.pid, ctx.cid)).toEqual({ reason: 'fee_paid_after_death' });
       await ctx.client.query('SAVEPOINT pq1');
       await expect(bank(ctx)).rejects.toSatisfy(refusedBank('window_closed'));
       await ctx.client.query('ROLLBACK TO SAVEPOINT pq1');

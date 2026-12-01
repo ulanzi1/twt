@@ -263,20 +263,14 @@ export type StandingMembershipRefusalReason = typeof FEE_PAID_AFTER_DEATH_REASON
 
 export interface StandingMembershipRefusal {
   readonly reason: StandingMembershipRefusalReason;
-  /**
-   * The member's joining-wait length on the claim's LIVE membership check — set ONLY for `died_within_joining_wait` (the
-   * family's line names it, `-535` item 3); `null` for the fee reason, and `null` if the live check carries none (a raw
-   * fixture; the caller then tells the family nothing rather than a line without its number).
-   */
-  readonly waitLengthDays: number | null;
 }
 
 /**
  * ⭐ `2026-11-21-473` Q3 B (built `-474` item 4) and ⭐ Story 6.39b (`2026-11-28-527` Q3 A; DL9 — GENERALISED from
  * the former boolean read of the fee reason alone, ⛔ a second read) — does the claim's refusal STAND on one of the two membership
  * reasons, and which? Feeds the family's appeal card: `fee_paid_after_death` ⇒ the door's general reason (*"the person was
- * not a member of the Trust when they died"*); `died_within_joining_wait` ⇒ the joining-wait line with the member's own
- * number of days. ⛔ The reason code itself never leaves the server. A reason is returned iff:
+ * not a member of the Trust when they died"*); `died_within_joining_wait` ⇒ the joining-wait line (the Panel's words, ⛔ a
+ * number — `2026-12-01-536` Q1 B). ⛔ The reason code itself never leaves the server. A reason is returned iff:
  *   · the claim is `denied`, AND
  *   · the transition that MADE it `denied` (the stream's latest event into `denied` from another state — ⛔ an identity
  *     annotation such as a revise or `claim.denied_no_appeal`, ⛔ an appeal's `upheld` review, which upholds the denial
@@ -291,7 +285,7 @@ export interface StandingMembershipRefusal {
  *   its words — and a genuine refusal by the final vote AFTER a reversal is ⛔ blanked (code review 2026-11-21). An
  *   escalation's denial also emits `claim.verifier_denied`, but `resolveEscalation` supersedes the escalated verifier row
  *   and writes ⛔ new one, so there is ⛔ live verifier decision to match (and both reasons are refused there anyway).
- * ONE statement: the wait length rides it as a scalar subquery on the claim's live check (⛔ a second read or walk).
+ * ONE statement (⛔ a second read or walk).
  * RLS-scoped with the explicit `pariwar_id` predicate on every table. ⛔ No ciphertext.
  */
 export async function readStandingMembershipRefusal(
@@ -299,7 +293,7 @@ export async function readStandingMembershipRefusal(
   pariwarId: PariwarId,
   claimCaseId: ClaimId,
 ): Promise<StandingMembershipRefusal | null> {
-  const result = await db.execute<{ reason: string | null; wait_days: number | null }>(sql`
+  const result = await db.execute<{ reason: string | null }>(sql`
     WITH fr_denial AS (
       -- The transition that made the claim denied: the latest event into denied from another state. An appeal
       -- review (claim.appeal_stageN_reviewed, decision upheld) also lands in denied, but it UPHOLDS the denial
@@ -333,11 +327,7 @@ export async function readStandingMembershipRefusal(
              AND fr_t.outcome = 'denied'
              AND fr_t.reason_code::text IN (${FEE_PAID_AFTER_DEATH_REASON_CODE}, ${DIED_WITHIN_JOINING_WAIT_REASON_CODE})
            LIMIT 1)
-      END AS reason,
-      (SELECT fr_m.joining_wait_days FROM claim_membership_checks fr_m
-        WHERE fr_m.pariwar_id = fr_c.pariwar_id
-          AND fr_m.claim_case_id = fr_c.claim_case_id
-          AND fr_m.superseded_at IS NULL) AS wait_days
+      END AS reason
       FROM claims fr_c
      WHERE fr_c.pariwar_id = ${pariwarId}::uuid
        AND fr_c.claim_case_id = ${claimCaseId}::uuid
@@ -345,9 +335,7 @@ export async function readStandingMembershipRefusal(
   `);
   const row = result.rows?.[0];
   if (!row) return null;
-  if (row.reason === FEE_PAID_AFTER_DEATH_REASON_CODE) return { reason: FEE_PAID_AFTER_DEATH_REASON_CODE, waitLengthDays: null };
-  if (row.reason === DIED_WITHIN_JOINING_WAIT_REASON_CODE) {
-    return { reason: DIED_WITHIN_JOINING_WAIT_REASON_CODE, waitLengthDays: row.wait_days === null ? null : Number(row.wait_days) };
-  }
+  if (row.reason === FEE_PAID_AFTER_DEATH_REASON_CODE) return { reason: FEE_PAID_AFTER_DEATH_REASON_CODE };
+  if (row.reason === DIED_WITHIN_JOINING_WAIT_REASON_CODE) return { reason: DIED_WITHIN_JOINING_WAIT_REASON_CODE };
   return null;
 }

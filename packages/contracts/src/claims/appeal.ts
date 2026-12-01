@@ -319,24 +319,12 @@ export const MemberAppealStatusResponse = z
      *     (`fee_paid_after_death`, on the P1 or the final-vote denial) and ⛔ appeal reversed it: the card says the door's
      *     words (*"…the person was not a member of the Trust when they died…"*);
      *   · `not_through_joining_wait` — likewise for a death within the member's joining wait (`died_within_joining_wait`): the
-     *     card names the reason with the member's own number of days (`joining_wait_days`) — DRAFT words until the Panel
-     *     approves them (roster Row 60 (b));
+     *     card names the reason in the Panel's words — WITHOUT the number of days (`2026-12-01-536` Q1 B);
      *   · else `null`. ⛔ The reason CODE never leaves the server; every other refusal stays `null` (no reason shown).
      */
     refusal_reason: z.enum(['not_a_member_when_died', 'not_through_joining_wait']).nullable(),
-    /** ⭐ Story 6.39b — the member's joining-wait length in days; set iff `refusal_reason` is `not_through_joining_wait`. */
-    joining_wait_days: z.number().int().positive().nullable(),
   })
-  .strict()
-  .superRefine((v, ctx) => {
-    if ((v.refusal_reason === 'not_through_joining_wait') !== (v.joining_wait_days !== null)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['joining_wait_days'],
-        message: 'the joining-wait length is told with — and only with — the joining-wait reason',
-      });
-    }
-  });
+  .strict();
 export type MemberAppealStatusResponse = z.output<typeof MemberAppealStatusResponse>;
 
 // ── Admin per-claim appeal case model (the Stage surfaces read this) ───────────

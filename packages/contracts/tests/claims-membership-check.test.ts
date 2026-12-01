@@ -226,32 +226,21 @@ describe('Story 6.39 — the two member-read fields the Panel\'s ruling adds', (
     appeal_exhausted: false,
     closed_no_response: false,
     refusal_reason: 'not_a_member_when_died',
-    joining_wait_days: null, // Story 6.39b
   };
-  // ⭐ Story 6.39b (`-535` item 7 AMENDS `-474` item 4's "ONE closed value") — the leg rewritten, and renamed: TWO closed values
-  // (each its own family words), the joining-wait length beside the second only.
-  it('AC16 / 6.39b AC8 — `refusal_reason` is REQUIRED, nullable, and a CLOSED value (two) — ⛔ the reason code; `joining_wait_days` iff the wait reason', () => {
+  // ⭐ Story 6.39b (`-535` item 7 / `-536` AMEND `-474` item 4's "ONE closed value") — the leg rewritten, and renamed: TWO closed
+  // values, each its own family words; ⛔ a length (`-536` Q1 B — the words carry ⛔ number).
+  it('AC16 / 6.39b AC8 — `refusal_reason` is REQUIRED, nullable, and a CLOSED value (two) — ⛔ the reason code, ⛔ a length', () => {
     expect(MemberAppealStatusResponse.safeParse(appeal).success).toBe(true);
     expect(MemberAppealStatusResponse.safeParse({ ...appeal, refusal_reason: null }).success).toBe(true);
-    expect(MemberAppealStatusResponse.safeParse({ ...appeal, refusal_reason: 'not_through_joining_wait', joining_wait_days: 15 }).success).toBe(true);
+    expect(MemberAppealStatusResponse.safeParse({ ...appeal, refusal_reason: 'not_through_joining_wait' }).success).toBe(true);
     for (const leak of ['fee_paid_after_death', 'died_within_joining_wait', 'within_joining_wait', 'post_death_nominee_change', 'other']) {
       expect(MemberAppealStatusResponse.safeParse({ ...appeal, refusal_reason: leak }).success, leak).toBe(false);
     }
-    // The length goes with — and only with — the wait reason (the `superRefine`); a positive whole number.
-    for (const [label, over] of [
-      ['wait reason, ⛔ length', { refusal_reason: 'not_through_joining_wait', joining_wait_days: null }],
-      ['fee reason WITH a length', { refusal_reason: 'not_a_member_when_died', joining_wait_days: 15 }],
-      ['no reason WITH a length', { refusal_reason: null, joining_wait_days: 15 }],
-      ['a zero length', { refusal_reason: 'not_through_joining_wait', joining_wait_days: 0 }],
-      ['a fractional length', { refusal_reason: 'not_through_joining_wait', joining_wait_days: 1.5 }],
-    ] as const) {
-      expect(MemberAppealStatusResponse.safeParse({ ...appeal, ...over }).success, label).toBe(false);
-    }
-    for (const key of ['refusal_reason', 'joining_wait_days']) {
-      const without: Record<string, unknown> = { ...appeal };
-      delete without[key];
-      expect(MemberAppealStatusResponse.safeParse(without).success, key).toBe(false);
-    }
+    // ⛔ The wait's length on the member read (`.strict()`) — the Panel chose the words without it.
+    expect(MemberAppealStatusResponse.safeParse({ ...appeal, refusal_reason: 'not_through_joining_wait', joining_wait_days: 15 }).success).toBe(false);
+    const without: Record<string, unknown> = { ...appeal };
+    delete without['refusal_reason'];
+    expect(MemberAppealStatusResponse.safeParse(without).success).toBe(false);
   });
 
   it('AC17 — `identity_check_waiting` is a REQUIRED boolean — ⛔ the gate\'s reason', () => {

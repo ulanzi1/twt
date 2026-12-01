@@ -66,7 +66,7 @@
 // (the `2026-08-06-080` precedent). *Re-trigger:* the first counsel engagement, at which it should be
 // re-presented ([[feedback_record_unattested_no_backfill]]).
 
-import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 
 import { consentRecords } from '../schema/consent_records.js';
 import type { Db } from '../db.js';
@@ -89,6 +89,8 @@ import { workplaces } from '../schema/workplaces.js';
 // Story 12.5b (QE8) — the partner-form visit record + the offer's names, imported DIRECTLY (⛔ the `marketplace` barrel).
 import { marketplaceModules } from '../schema/marketplace_modules.js';
 import { marketplacePartnerFormVisits } from '../schema/marketplace_partner_form_visits.js';
+import { marketplaceLeadHandoffs } from '../schema/marketplace_lead_handoffs.js';
+import { marketplacePartners } from '../schema/marketplace_partners.js';
 import { memberIdentityDocuments } from '../schema/member_identity_documents.js';
 import { memberIdentityValidations } from '../schema/member_identity_validations.js';
 import { resolvePublicNamePresentationMode } from '../kyc/presentation-policy.js';
@@ -471,6 +473,48 @@ export async function assembleMemberExport(
     openedAt: v.openedAt.toISOString(),
   }));
 
+  // ── Story 12.3 (`2026-12-01-538` QE18; 12.1 C8 (b); `2026-12-01-537` Q2 A) — the partner offers the member SHOWED INTEREST in (a
+  // `trust_sends` offer: the Trust sends their four details): the offer's and the partner's names, the day the interest was shown and the
+  // day it was withdrawn (IST, computed in SQL — the same dates the app shows). ⛔ Whether the details were sent, ⛔ any delivery word:
+  // `-537` Q2 A — "dates only, app and download" (whether a member must be told who holds their data is counsel's — 12.3 KC-6). ⛔ The
+  // lead id (the member's consent rows already carry it as `consentArtifactRef` — `consent_records.json`). ⚠ The export runs as
+  // `twt_service`: migration 0227 grants it SELECT on the handoffs and the partners (TR34). ⚠ The matching
+  // `ProfileSection.partnerOfferInterests` field is in the SAME change (the jobs strict-parse — TR12).
+  const partnerOfferInterestRows = await client
+    .select({
+      moduleId: marketplaceLeadHandoffs.moduleId,
+      offerNameEn: marketplaceModules.nameEn,
+      offerNameHi: marketplaceModules.nameHi,
+      partnerNameEn: marketplacePartners.displayNameEn,
+      partnerNameHi: marketplacePartners.displayNameHi,
+      interestShownAt: sql<string>`to_char(${marketplaceLeadHandoffs.createdAt} AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD')`,
+      withdrawnAt: sql<string | null>`to_char(${consentRecords.revokedAt} AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD')`,
+    })
+    .from(marketplaceLeadHandoffs)
+    .innerJoin(
+      marketplaceModules,
+      and(eq(marketplaceModules.pariwarId, marketplaceLeadHandoffs.pariwarId), eq(marketplaceModules.moduleId, marketplaceLeadHandoffs.moduleId)),
+    )
+    .innerJoin(
+      marketplacePartners,
+      and(eq(marketplacePartners.pariwarId, marketplaceModules.pariwarId), eq(marketplacePartners.partnerId, marketplaceModules.partnerId)),
+    )
+    .leftJoin(
+      consentRecords,
+      and(eq(consentRecords.pariwarId, marketplaceLeadHandoffs.pariwarId), eq(consentRecords.consentId, marketplaceLeadHandoffs.consentId)),
+    )
+    .where(and(eq(marketplaceLeadHandoffs.pariwarId, pariwarId), eq(marketplaceLeadHandoffs.memberId, memberId)))
+    .orderBy(asc(marketplaceLeadHandoffs.createdAt), asc(marketplaceLeadHandoffs.leadId));
+  const partnerOfferInterests = partnerOfferInterestRows.map((r) => ({
+    moduleId: r.moduleId,
+    offerNameEn: r.offerNameEn,
+    offerNameHi: r.offerNameHi,
+    partnerNameEn: r.partnerNameEn,
+    partnerNameHi: r.partnerNameHi,
+    interestShownAt: r.interestShownAt,
+    withdrawnAt: r.withdrawnAt,
+  }));
+
   // ── Story 3.13 (DL14, amended by `2026-11-26-504` item 5) — the staff IDENTITY CHECKS in life: each act, oldest first.
   // ⛔ The staff NOTE (the Panel was told it "stays with staff"; `deferred-work.md` `3.13-R1-W6` holds the question) and ⛔
   // staff attribution (`decided_by_*` is the staff member's data). The columns are PICKED, ⛔ `select()`: the note's
@@ -584,6 +628,7 @@ export async function assembleMemberExport(
     knownPeople,
     nomineeLinks,
     partnerOfferVisits,
+    partnerOfferInterests,
     identityChecks,
     identityDocuments,
   };

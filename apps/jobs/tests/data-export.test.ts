@@ -368,6 +368,88 @@ describe.skipIf(!hasDatabase)('data-export build + vacuum — live DB (:5433)', 
       }
     }
   });
+  it('⭐ Story 12.3 (QE18, AC9; `-537` Q2 A) — the partner offers the member showed interest in: the strict-parsed profile lists each (oldest first) with the IST days shown / withdrawn; ⛔ sent or not, ⛔ lead id; ⛔ another member\'s', async () => {
+    const enc = fakeEncryption();
+    const { memberId, pariwarId, exportId } = await seedPendingExport();
+    const other = randomUUID();
+    const partnerId = randomUUID();
+    const moduleId = randomUUID();
+    const leads = [randomUUID(), randomUUID(), randomUUID()];
+    try {
+      await withPariwarScope(pool, pariwarId, async (_tx, client) => {
+        await client.query(
+          `INSERT INTO marketplace_partners (partner_id, pariwar_id, display_name_en, display_name_hi, created_by_actor_id, audit_id)
+           VALUES ($1, $2, 'HDFC Bank', 'एचडीएफसी बैंक', $3, $4)`,
+          [partnerId, pariwarId, randomUUID(), randomUUID()],
+        );
+        await client.query("SET LOCAL app.marketplace_module_state_writer = 'on'");
+        await client.query(
+          `INSERT INTO marketplace_modules (module_id, pariwar_id, partner_id, name_en, name_hi, description_en, description_hi, eligibility_filter,
+             scope_filter, valid_from, valid_until, slot_capacity, lead_handoff_url, lead_handoff_signing_key_secret_name, branding_bundle,
+             manifest_schema_version, lead_route, partner_form_url, current_state, state_event_version, slots_remaining, archive_reason, audit_id)
+           VALUES ($1, $2, $3, 'Home loan', 'गृह ऋण', 'd', 'द', '{"version":1,"clauses":[]}', '{"version":1,"scope":"members-all"}',
+                   now() - interval '1 hour', now() + interval '1 hour', 5, 'https://leads.partner.example/x', 'k',
+                   '{"version":1,"logo_object_key":null,"accent_color_hex":null}', 2, 'trust_sends', NULL, 'draft', 1, 5, NULL, $4)`,
+          [moduleId, pariwarId, partnerId, randomUUID()],
+        );
+        await client.query("SET LOCAL app.marketplace_module_state_writer = 'off'");
+        await client.query(`INSERT INTO members (member_id, pariwar_id, state, state_event_version) VALUES ($1, $2, 'active', 1)`, [other, pariwarId]);
+        // delivered (02 Nov IST), withdrawn (shown 03 Nov, withdrawn 05 Nov IST), due (06 Nov IST); and another member's.
+        const rows: [string, string, string, string | null, string][] = [
+          [leads[0]!, memberId, '2026-11-01T20:00:00Z', null, 'delivered'],
+          [leads[1]!, memberId, '2026-11-03T05:00:00Z', '2026-11-04T19:00:00Z', 'due'],
+          [leads[2]!, memberId, '2026-11-06T05:00:00Z', null, 'due'],
+          [randomUUID(), other, '2026-11-02T05:00:00Z', null, 'due'],
+        ];
+        for (const [leadId, who, at, revokedAt, status] of rows) {
+          const consentId = randomUUID();
+          await client.query(
+            `INSERT INTO consent_records (consent_id, subject_id, pariwar_id, consent_type, consent_artifact_ref, granted_via_actor, consent_payload, granted_at, revoked_at, revocation_reason)
+             VALUES ($1, $2, $3, 'module_lead_handoff', $4, 'member_self', '{}', $5::timestamptz, $6::timestamptz, CASE WHEN $6::timestamptz IS NULL THEN NULL ELSE 'member_withdrew_interest' END)`,
+            [consentId, who, pariwarId, leadId, at, revokedAt],
+          );
+          await client.query(
+            `INSERT INTO marketplace_lead_handoffs (lead_id, pariwar_id, module_id, member_id, consent_id, envelope_version, member_fields_ciphertext,
+               audit_id, status, outcome_detail, delivered_at, created_at)
+             VALUES ($1, $2, $3, $4, $5, 1, NULL, $6, $7, $8, $9::timestamptz, $10::timestamptz)`,
+            [leadId, pariwarId, moduleId, who, consentId, randomUUID(), status, status === 'delivered' ? 'delivered:http_2xx:200' : null, status === 'delivered' ? at : null, at],
+          );
+        }
+      });
+      // the build STRICT-parses every section against its contract — `ProfileSection.partnerOfferInterests` included (TR12)
+      expect((await runDataExportBuild({ pool, ...enc }, { requestId: randomUUID(), pariwarId, actorId: memberId, traceId: randomUUID(), payload: { exportId } })).status).toBe('ready');
+      const bytes = await encryption.decryptTier1(encryption.parseEnvelope((await row(exportId)).artifact_ciphertext!), { pariwarId, fieldClass: 'data_export' }, enc.kms, enc.kekRef);
+      const zip = await JSZip.loadAsync(Buffer.from(bytes));
+      const profile = JSON.parse(await zip.file('profile.json')!.async('string')) as { partnerOfferInterests: unknown[] };
+      const entry = (interestShownAt: string, withdrawnAt: string | null) => ({
+        moduleId,
+        offerNameEn: 'Home loan',
+        offerNameHi: 'गृह ऋण',
+        partnerNameEn: 'HDFC Bank',
+        partnerNameHi: 'एचडीएफसी बैंक',
+        interestShownAt,
+        withdrawnAt,
+      });
+      expect(profile.partnerOfferInterests).toEqual([entry('2026-11-02', null), entry('2026-11-03', '2026-11-05'), entry('2026-11-06', null)]);
+      const text = JSON.stringify(profile.partnerOfferInterests);
+      for (const word of ['delivered', 'due', 'sent', 'status']) expect(text).not.toContain(word);
+      for (const id of leads) expect(text).not.toContain(id);
+    } finally {
+      const c = await pool.connect();
+      try {
+        await c.query('BEGIN');
+        await c.query("SET LOCAL session_replication_role = 'replica'");
+        await c.query('DELETE FROM marketplace_lead_handoffs WHERE pariwar_id = $1', [pariwarId]);
+        await c.query("DELETE FROM consent_records WHERE pariwar_id = $1 AND consent_type = 'module_lead_handoff'", [pariwarId]);
+        await c.query('DELETE FROM marketplace_modules WHERE pariwar_id = $1', [pariwarId]);
+        await c.query('DELETE FROM marketplace_partners WHERE pariwar_id = $1', [pariwarId]);
+        await c.query('DELETE FROM members WHERE member_id = ANY($1::uuid[])', [[memberId, other]]);
+        await c.query('COMMIT');
+      } finally {
+        c.release();
+      }
+    }
+  });
   it('⭐ Story 3.13 (DL14 as amended by `-504` item 5, AC13) — the staff identity checks: the strict-parsed profile lists each act, oldest first; ⛔ the staff note (it stays with staff), ⛔ staff attribution', async () => {
     const enc = fakeEncryption();
     const { memberId, pariwarId, exportId } = await seedPendingExport();

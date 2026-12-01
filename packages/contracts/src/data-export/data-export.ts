@@ -283,6 +283,24 @@ export const ProfileSection = z
       })
       .strict(),
     /**
+     * Story 12.3 (`2026-12-01-538` QE18; `2026-12-01-537` Q2 A) — the partner offers the member showed interest in (the Trust sends their
+     * four details): the offer's and the partner's names and the IST days the interest was shown and withdrawn. ⛔ Whether the details were
+     * sent (dates only, app and download), ⛔ the lead id.
+     */
+    partnerOfferInterests: z.array(
+      z
+        .object({
+          moduleId: z.string(),
+          offerNameEn: z.string(),
+          offerNameHi: z.string(),
+          partnerNameEn: z.string(),
+          partnerNameHi: z.string(),
+          interestShownAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+          withdrawnAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+        })
+        .strict(),
+    ),
+    /**
      * Story 12.5b (`2026-11-22-489` QE8; `-486` R2 C) — each time the member opened a partner's own page from the app that the Trust
      * still holds a record of (each is removed 90 days after it was made): the offer and when. ⛔ Anything typed on the partner's page.
      */

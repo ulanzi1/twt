@@ -1014,7 +1014,7 @@ Each line that APPEARS ON THE CONSENT FORM is in PQ3's table, never here.
       `FIELD_WORKER_ROOTS` precedent — do NOT edit `MARKETPLACE_ROOTS`); the local `uuidV5` helper + `LEAD_ID_NAMESPACE`; a
       declared 200 schema + bounded `limit` on both list routes (G15b); integration specs incl. the log capture (AC8), the
       forced-pagination spec, the partner-boundary spec seeing the new routes guarded, and `login-wall.spec.ts`.
-- [ ] **Task 6 — export (AC9)** — QE18: `data-export/assemble.ts` + `contracts/data-export` `ProfileSection` in ONE change; the jobs
+- [x] **Task 6 — export (AC9)** — QE18: `data-export/assemble.ts` + `contracts/data-export` `ProfileSection` in ONE change; the jobs
       export test.
 - [ ] **Task 7 — admin (AC10, AC7)** — the admin app does not use `@twt/api-client`'s client FACTORIES (it
       imports other helpers from it): add the calls in
@@ -1294,6 +1294,11 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story` ("12.3 on worktree, rebase
   suite 1219/1219; 6 handler mutants RED. **Interpretation recorded:** the consent text is rendered in the member's display language =
   `members.preferred_locale`, Hindi until they pick one (Story 6.35's rule) — the API has no request-locale mechanism. **Not built as a
   live leg:** a stream drift past 3 attempts → 503 (the namespace export cannot be stubbed in ESM) — proven by the unit mapping test only.
+- **Task 6 (2026-12-01)** — `profile.json` gains `partnerOfferInterests` (offer and partner names, `interestShownAt` /
+  `withdrawnAt` as IST `YYYY-MM-DD` from SQL — the same dates the app shows; ⛔ sent / status / lead id) with
+  `ProfileSection.partnerOfferInterests` in the same change. Domain spec 2/2 (delivered + withdrawn + due ⇒ three entries; none ⇒ `[]`;
+  the read on a `BYPASSRLS IN ROLE twt_service` login succeeds on 0227's grants and is 42501 with the grant revoked in-transaction);
+  the jobs build leg 8/8 for the file (the strict parse passes; dropping the contract field turns it RED).
 
 - 2026-12-01 — story created by `bmad-create-story 12.3` (Claude Opus 5.5): context from five read-only research passes
   (governance, prior stories, domain/API, mobile, planning docs). Ultimate context engine analysis completed — comprehensive
@@ -1322,6 +1327,8 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story` ("12.3 on worktree, rebase
 - `packages/domain/src/marketplace/interests.ts` (`readMemberOfferStop`, `hasMemberLeadOnModule`)
 - `apps/api/tests/integration/member-offers.spec.ts` (new) · `apps/api/tests/integration/marketplace-admin.spec.ts` ·
   `apps/api/tests/integration/partner-boundary.spec.ts` · `apps/api/tests/unit/modules-shelf.test.ts` (new)
+- `packages/domain/src/data-export/assemble.ts` · `packages/contracts/src/data-export/data-export.ts` (`ProfileSection.partnerOfferInterests`)
+- `packages/domain/tests/integration/data-export/partner-offer-interests.spec.ts` (new) · `apps/jobs/tests/data-export.test.ts`
 - Records: `_bmad-output/implementation-artifacts/12-3-member-module-shelf-eligibility-filter-scope-filter.md`,
   `_bmad-output/implementation-artifacts/sprint-status.yaml`, `_bmad-output/implementation-artifacts/deferred-work.md`,
   `_bmad-output/planning-artifacts/epics.md`, `docs/launch-gate-inventory/inventory-roster.md`

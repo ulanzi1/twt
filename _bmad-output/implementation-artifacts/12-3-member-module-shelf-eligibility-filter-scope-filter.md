@@ -11,10 +11,10 @@ claim below was re-derived at the pin on 2026-12-01 — and v1.2's own re-check 
 so treat no claim as settled (perishable — `git diff --name-only 49c79179..origin/main -- packages apps scripts` and a re-check
 of each G by function at Task 0.1). Re-locate by FUNCTION, ⛔ by line.
 
-STATUS: ready-for-dev (2026-12-01 — v1.3 (PQ1–PQ3 ruled, `-537`); v1.2: created by `bmad-create-story 12.3` as v1.0, validated the same day (v1.1), and
-re-validated against v1.1's own output (v1.2); see Change Log). ⭐ **NO CODE BEFORE TASK 0.3.** The build
-decisions QE1–QE26 carry FOUR asks (QE3, QE12, QE16, QE21). BigDev answers them at Task 0.2; the author-commit (≥ `-538`) is
-committed ALONE before any code ([[feedback_governance_commits_precede_implementation]]). ⭐ THREE questions ARE the Panel's
+STATUS: ready-for-dev (2026-12-01 — v1.4 (QE1–QE26 answered, `-538`); v1.3 (PQ1–PQ3 ruled, `-537`); v1.2: created by `bmad-create-story 12.3` as v1.0, validated the same day (v1.1), and
+re-validated against v1.1's own output (v1.2); see Change Log). ⭐ **TASKS 0.2, 0.3 AND 0.3b ARE DONE; NEXT IS TASK 0.4 (records), THEN CODE.** The build decisions
+QE1–QE26 are ANSWERED — Decision `2026-12-01-538` (author-commit, committed ALONE before any code —
+[[feedback_governance_commits_precede_implementation]]): QE3 A, QE12 A, QE16 A (who acts: not routed), QE21 A, QE26 does not fire. ⭐ THREE questions ARE the Panel's
 (§0 table): PQ1 commission disclosure, PQ2 what a member is told about a stopped / undelivered / sent interest (incl.
 whether the data download says the details were sent), PQ3 the `trust_sends` form's wording. PQ1 and PQ2 were PROMISED to the
 Panel for exactly this moment (see "Why now"); PQ3 is the wording `-484` and `-486` both left *"not covered"* and named 12.3
@@ -42,10 +42,10 @@ NUMBERS — re-read 2026-12-01 across every ref (heads and remotes, backups excl
 (`6-39b-joining-wait-at-claim-time`). Every number is a FLOOR, never a value; the number belongs to the first COMMIT, on any
 branch (`-366` decision 6).
 - Decisions: newest on `main` is `2026-11-30-534`; `story/6-39b-…` holds `-535` and `-536`; THIS branch holds the Panel's ruling
-  `2026-12-01-537` ⇒ this story's author-commit is **≥ `-538`** (re-grepped 2026-12-01 after `-536` appeared on 6-39b).
+  `2026-12-01-537` and this story's author-commit `2026-12-01-538` (re-grepped 2026-12-01 after `-536` appeared on 6-39b).
 - Migrations: highest on `main` is `0223_member-identity-documents`; `story/6-39b-…` has COMMITTED `0224`–`0226` (re-read
-  2026-12-01 afternoon — the morning's "untracked `0224`" was already stale) ⇒ this story takes **≥ `0227`**. ONE file, needed
-  under EITHER QE3 arm: the export's `twt_service` grants (QE18) always, plus the positions table if QE3 (A). Journal `when`
+  2026-12-01 afternoon — the morning's "untracked `0224`" was already stale) ⇒ this story takes **≥ `0227`**. ONE file: the
+  export's `twt_service` grants (QE18) and the positions table (QE3 A, `-538`). Journal `when`
   above every sibling's ([[project_sibling_migration_when_order_shared_db]]).
 - ADRs: highest `ADR-0047` — this story writes ⛔ new ADR.
 - RBAC: this story adds NO key and NO role (I9). `PERMISSION_CATALOG_VERSION` = `67` at the pin.
@@ -86,7 +86,7 @@ member until the shelf's own roster row (QE23), Row 54 (for `trust_sends`) and R
 | Domain (NEW files) | `packages/domain/src/marketplace/shelf.ts` (audience predicate, member context, shelf page, the C9 re-check, positions) · `marketplace/lead-form.ts` (the four details + digest) · `marketplace/interests.ts` (the member's interests, withdraw) — ⛔ any of it in `lead-handoff.ts` (partner-boundary fence rule (c), G16) |
 | Pure predicate | `isMemberInModuleAudience(ctx, scopeFilter, eligibilityFilter): boolean` — the ONLY audience rule; list and re-check both call it (I2) |
 | Re-check | `checkMemberMayUseOffer(db, client, { pariwarId, moduleId, memberId }) → { ok: true, module } \| { ok: false, refusal }` (branded ids; `client` because the standing reader needs one — G6) |
-| Migration (NEW, ≥ `0227`) | `NNNN_marketplace-member-offers.sql` — `twt_service` SELECT on `marketplace_lead_handoffs` + `marketplace_partners` (QE18, always) and, if QE3 (A), the table `marketplace_module_shelf_positions` (`pariwar_id`, `module_id` PK, `position`, `set_by_actor_id`, `audit_id`, `updated_at`) |
+| Migration (NEW, ≥ `0227`) | `NNNN_marketplace-member-offers.sql` — `twt_service` SELECT on `marketplace_lead_handoffs` + `marketplace_partners` (QE18) and the table `marketplace_module_shelf_positions` (QE3 A) (`pariwar_id`, `module_id` PK, `position`, `set_by_actor_id`, `audit_id`, `updated_at`) |
 | API (NEW module) | `apps/api/src/modules/modules-shelf/` (architecture's name) — member routes under `/api/v1/member/offers` |
 | Member routes | `GET /offers` · `GET /offers/:moduleId/interest-form` · `POST /offers/:moduleId/interest` · `POST /offers/:moduleId/partner-page` · `POST /offers/counts` · `GET /offers/interests` · `POST /offers/interests/:moduleId/withdraw` |
 | Lead id | derived on the server: `uuidV5(LEAD_ID_NAMESPACE, "<pariwarId>:<memberId>:<moduleId>:<Idempotency-Key>")` (a local helper — G8b) — never sent to or taken from the app |
@@ -96,7 +96,7 @@ member until the shelf's own roster row (QE23), Row 54 (for `trust_sends`) and R
 | api-client | `createMemberOffersClient` + `apps/mobile/lib/offers-api.ts` |
 | Mobile | `components/offer-shelf/` (`OfferShelf.tsx`, `OfferCard.tsx`, `useOfferQueries.ts`, `offers-cache.ts`) · route group `app/(offers)/` with a REAL path segment: `offer/[moduleId]/interest.tsx` (`/offer/:moduleId/interest`), `offer/[moduleId]/partner-page.tsx`, `offer-interests.tsx` (`/offer-interests`) — a group adds NO URL segment, so `(offers)/[moduleId]/…` would be a third root dynamic route (G19b) |
 | Copy | namespace `marketplace` (exists — 12.5b) gains FLAT dotted keys `shelf.*`, `interestForm.*`, `interests.*`, `partnerPage.*` (G23); `partnerForm.notice` is UNCHANGED (R5) |
-| Decisions | `-427`, `-429`, `-433`, `-483`, `-484` (Trustee), `-485`, `-486` (Trustee), `-489`, `-519` (Trustee), `-537` (Trustee — PQ1–PQ3 ruled) · this story's author-commit ≥ `-538` · Panel note `trustee-panel-routing-note-2026-12-01-12-3-member-offers.md` (RULED by `-537`) |
+| Decisions | `-427`, `-429`, `-433`, `-483`, `-484` (Trustee), `-485`, `-486` (Trustee), `-489`, `-519` (Trustee), `-537` (Trustee — PQ1–PQ3 ruled) · this story's author-commit `-538` (QE1–QE26 answered) · Panel note `trustee-panel-routing-note-2026-12-01-12-3-member-offers.md` (RULED by `-537`) |
 | Roster | NEW row ≥ 62 `module-shelf-live` (QE23) · dated lines on Row 54 (d) / (i), Row 55 |
 
 ## Story
@@ -208,7 +208,7 @@ here.
 | KB-8 (`trust_sends` counts) | *"Story 12.3 or a partner asks for card figures on a sending offer"* | fires; stays NOT built (KC-8); dated line |
 | The external-URL CTA item (12.1) | *"Trigger: Story 12.3's shelf"* | fires; the CTA is `partner_form` via R5 + 12.5b's opener (QE11, QE14); dated line |
 | RVD1 | *"… or 12.3's load test"* | no load test in this story; dated line keeps the trigger |
-| `resolveMemberGeoNode`'s standing re-trigger (`member-geo/index.ts` header, `-103` D1): *"The first authorization or routing consumer … requires reassessment"* | QE4 refuses acts on the member's geo | **must be evaluated** ⇒ QE26 |
+| `resolveMemberGeoNode`'s standing re-trigger (`member-geo/index.ts` header, `-103` D1): *"The first authorization or routing consumer … requires reassessment"* | QE4 refuses acts on the member's geo | evaluated — **does NOT fire** (`-538` item 2; QE26) |
 
 ### §0 — whose decision is each edge (`trustee-panel-routing-note-TEMPLATE.md` §0)
 
@@ -221,7 +221,7 @@ here.
 | Audience predicate, offerable rule, fail-closed (QE1, QE2) | author | carries out `-429` / C1 / C9 meanings verbatim; narrows only |
 | Server-side refusal for frozen / death-reported / gone members (QE6) | author | narrow side of Q7 A / R4 A (ratified) + C9; 12.4 owns the client absence |
 | Uniform 404 for every "you may not use this offer" reason (QE7) | author | [[feedback_withholding_must_be_uniform]]; tells less, never more |
-| Ordering — curated positions (QE3) | ⭐ ASK (author) | the AC names it; a mutable table (C12) + an admin control is scope BigDev confirms. ⚠ The AC says *"partner-trustee-curated"*; `module.manage` is held by `pariwar_admin`, NOT `trustee_panel` / `state_trustee` (`-433` QE2) — a variance the author-commit records |
+| Ordering — curated positions (QE3) | author — ANSWERED `-538`: A | the AC names it; a mutable table (C12) + an admin control is scope BigDev confirms. ⚠ The AC says *"partner-trustee-curated"*; `module.manage` is held by `pariwar_admin`, NOT `trustee_panel` / `state_trustee` (`-433` QE2) — a variance the author-commit records |
 | Four details read on the server, shown, digest-checked, sealed (QE8) | author | carries out Q3 A; the member sees exactly what is sealed |
 | Preferred language when the member never chose one (QE9) | author | the member CHOOSES it on the form (narrow — ⛔ a default the Trust picks for them); Q3 A holds |
 | Hide `trust_sends` offers from a member with no name on record (QE25) | author | narrows only (an offer is not something the Trust owes — `-429` A7); stated in the Policy-meaning sentence; AMENDS `-427` QE9 / `-429`'s visibility meaning BY NAME in the author-commit |
@@ -230,14 +230,14 @@ here.
 | Server-minted, deterministic lead id (QE5) | author | engineering; closes the 0193 cross-tenant collision note |
 | RVD2 — no outer retry (QE10) | author | engineering |
 | Visit + count routes, log level (QE11, QE13) | author | keeps R2 C's 90 days true in logs (KB-2) |
-| Counts emitted from the client, batched (QE12) | ⭐ ASK (author) | engineering + R2W2 lock cost |
+| Counts emitted from the client, batched (QE12) | author — ANSWERED `-538`: A | engineering + R2W2 lock cost |
 | The notice is a step, not a line (QE14) | author | Q1 C *"sees which before going on"*; R5 shown alone; friction declaration |
 | What the card / status shows (QE15) | RULED `-537` Q2 A | the dates the interest was shown / withdrawn, nothing about delivery |
-| How staff learn of a withdrawal after delivery (QE16) | ⭐ ASK | building the signal is the author's; WHO on staff acts is `-484` *"not covered"* — BigDev says whether that half is routed |
+| How staff learn of a withdrawal after delivery (QE16) | author — ANSWERED `-538`: A | building the signal is the author's; WHO on staff acts is `-484` *"not covered"* — NOT routed now (`-538`; BigDev did not answer that half — the recommendation was recorded) |
 | Withdraw = revoke this lead's consent rows (QE17) | author (mechanism) | `-483` QE18; the transport already cancels on revocation. Its cost (the place is not given back, no re-register) is the author's and TOLD (row above) |
 | Data export lead section — the narrow side (QE18) | author (narrow side of PQ2) | offer, partner, shown / withdrawn dates; whether the details were SENT is PQ2 (iii), ⛔ built until ruled |
 | Logo deferred (QE19); RD5 copy unchanged (QE20) | author | — |
-| Feature flag (QE21) | ⭐ ASK (author) | a new flag is a capability-bar entry (`governance_boundary.yaml`) |
+| Feature flag (QE21) | author — ANSWERED `-538`: A (no flag) | a new flag is a capability-bar entry (`governance_boundary.yaml`) |
 | Placement below My Pool, not a tab (QE22) | author | FR-65 + the epic; the UX spec's bottom-bar line is the variance, recorded |
 | The shelf's own go-live row (QE23) | author | decision-authored row, like Rows 54 / 55 |
 
@@ -450,7 +450,7 @@ here.
   decision). 12.3 consumes it twice: the shelf list (as 10.15 did) AND QE4's re-check, which REFUSES acts (submit, the partner
   URL, counts) on the member's geo — so it must be evaluated, not assumed (QE26).
 
-## ⚖️ Build decisions QE1–QE26 (⭐ ASK = BigDev answers at Task 0.2; the rest are proposed as a set)
+## ⚖️ Build decisions QE1–QE26 — ANSWERED, Decision `2026-12-01-538` (the four asks as recommended; the rest accepted as a set)
 
 **QE1 — one audience predicate, pure.** `isMemberInModuleAudience(ctx, scope, eligibility)` in `shelf.ts`, modelled on G3:
 - `ctx` = `{ memberState, geo: MemberGeoNode, hasNameOnRecord }` resolved ONCE per request
@@ -466,7 +466,7 @@ here.
   AND (`slot_capacity IS NULL` OR `slots_remaining > 0`), joined to `marketplace_partners` (names), left-joined to the position
   table; ORDER BY `COALESCE(position, 10000) ASC, valid_from ASC, module_id ASC` and the KEYSET predicate as a row-value compare
   on that SAME triple IN SQL. Do NOT write `NULLS LAST` — it breaks a row-value keyset compare; `10000` is the sentinel above
-  the CHECK's 1–9999. (If QE3 (B): the triple's first element is dropped.)
+  the CHECK's 1–9999.
 - Fill loop: read candidates in batches (`clampLimit`, 50), filter each batch in JS with QE1 (+ QE25), stop when the page holds
   `limit + 1` items or the candidates run out, with a hard cap on batches (e.g. 10) — never a silent cut at a fixed candidate
   count (footgun #62 (e)); hitting the batch cap returns the page so far with a `next_cursor` (the next call continues).
@@ -480,8 +480,8 @@ here.
   `description_en`, `description_hi`, `interest` (`{ shown_at, withdrawn_at | null } | null`, `trust_sends` only). NOT: any URL,
   secret name, capacity, places left, branding, partner id, lead id, offer dates, `audit_id`.
 
-**QE3 — ⭐ ASK — curated order (the AC's "partner-trustee-curated relevance").**
-- **(A, recommended)** NEW table `marketplace_module_shelf_positions` (C12: mutable data in its own table): `pariwar_id`,
+**QE3 — curated order (the AC's "partner-trustee-curated relevance") — ANSWERED `-538`: A.**
+- **(A — CHOSEN)** NEW table `marketplace_module_shelf_positions` (C12: mutable data in its own table): `pariwar_id`,
   `module_id` (PK; composite FK `(pariwar_id, module_id)` → `marketplace_modules_pariwar_module_unique`), `position integer
   CHECK (position BETWEEN 1 AND 9999)`, `set_by_actor_id`, `audit_id`, `updated_at`; FORCE RLS with per-command SELECT / INSERT /
   UPDATE policies on `app.pariwar_id`; `twt_app` SELECT, INSERT, UPDATE (`position`, `set_by_actor_id`, `audit_id`,
@@ -491,8 +491,7 @@ here.
   Cost: one table in the story's migration (which exists anyway for QE18's grants), one admin control. ⚠ The control sits
   with `pariwar_admin` (`module.manage`), not a trustee — the epic's *"partner-trustee-curated"* is met by the Pariwar's admins;
   variance recorded in the author-commit.
-- **(B)** No table: order by `valid_from ASC, module_id`. Record the AC variance ("curated" deferred, KC trigger: the first
-  Pariwar with more than one live offer). Cost: the AC is not met as written. The migration still ships (QE18's grants).
+- (B — not chosen) No table: order by `valid_from ASC, module_id`.
 
 **QE4 — the C9 re-check, one function, WITHOUT the offerable rule.** `checkMemberMayUseOffer(db, client, {pariwarId, moduleId,
 memberId})`: `memberExists` → `readMemberStandingP2toP5(…, { fieldsGone: false })` (as `openPartnerFormVisit` passes) → the
@@ -598,8 +597,8 @@ the route (`-433` QE21's re-trigger answered).
 has no capacity, G17); a `PartnerFormVisitRefusedError` → 404 (QE7). The response is
 `{ url }` exactly as returned (I3 of 12.5b). The list NEVER carries the URL (KB-1) — so it is never prefetched or cached.
 
-**QE12 — ⭐ ASK — the count emitters (KB-3).**
-- **(A, recommended)** The app reports `card_shown` (a `partner_form` card RENDERED — on the first page, or on a page the
+**QE12 — the count emitters (KB-3) — ANSWERED `-538`: A.**
+- **(A — CHOSEN)** The app reports `card_shown` (a `partner_form` card RENDERED — on the first page, or on a page the
   member fetched with "Show more"; once per card per shelf load; nothing tracks on-screen visibility in the home `ScrollView`,
   and this story adds none), `card_opened` (the R5 step opened) and `came_back` (after an `'opened'`, the app goes to
   `background` and then back to `active` — once; an `inactive` blip does not count, the `(signup)/whatsapp.tsx` precedent) in
@@ -639,15 +638,14 @@ this step, the `trust_sends` consent form, and the withdraw confirmation.
   `interest_already_shown` can only arise from a second device, and the app answers it by reloading the shelf).
 - `getLeadHandoffStatus` is NOT called by any member route in this story. Variance from architecture §3.7 recorded (I8).
 
-**QE16 — ⭐ ASK — how staff learn of a withdrawal after delivery (K-13).**
-- **(A, recommended)** Build the signal, not the duty: the withdraw route, when the lead's handoff is `delivered`, does nothing
+**QE16 — how staff learn of a withdrawal after delivery (K-13) — ANSWERED `-538`: A.**
+- **(A — CHOSEN)** Build the signal, not the duty: the withdraw route, when the lead's handoff is `delivered`, does nothing
   extra; a NEW admin read on `ModuleDetailPage` (`module.manage`) lists *"Interests withdrawn after the details were sent"* —
   lead id + the two dates, no member name — from `marketplace_lead_handoffs` (`delivered`) joined to revoked consents. WHO on
   staff acts, and the partner clause's words, stay `-484` *"not covered"* and on Row 54 (e) (the partner agreement).
-- **(B)** Build nothing now; K-13 keeps its trigger "the first partner agreement drafted". Cost: when the first agreement is
-  signed there is no list to work from.
-- BigDev also says whether "who on staff" must be routed now; recommendation: no — it has no reachable case until a partner
-  agreement exists (Row 54 (e)).
+- (B — not chosen) Build nothing now.
+- "Who on staff" is NOT routed now (`-538` records the recommendation; BigDev did not answer that half) — it has no reachable
+  case until a partner agreement exists (Row 54 (e)).
 
 **QE17 — withdraw.** `withdrawLeadInterest(db, client, {pariwarId, memberId, moduleId, auditId})` in `interests.ts` — first
 `memberExists`, then `readMemberStandingP2toP5(…, { fieldsGone: false })` (QE6; NO audience check: a withdraw must work after an
@@ -685,12 +683,10 @@ owns it now and hands it on BY NAME: dated line on RD5 at Task 0.4: *"12.3's cre
 now row `3-14-lock-in-expiry-producer`, trigger: its `member.lock_in_expired` producer."* — and Task 0.4 adds a dated pointer
 under Story 3.14 in `epics.md`, because 3.14's own text never mentions RD5.
 
-**QE21 — ⭐ ASK — a kill switch.**
-- **(A, recommended)** None. Go-live is held by the roster (QE23); after go-live, Withdraw on an offer (12.2) removes it from every
+**QE21 — a kill switch — ANSWERED `-538`: A (none).**
+- **(A — CHOSEN)** None. Go-live is held by the roster (QE23); after go-live, Withdraw on an offer (12.2) removes it from every
   shelf within one request. Cost: no single switch hides the whole shelf.
-- **(B)** A flag `module_shelf` (off by default, [[project_flags_default_off_invert_for_ship_on]]), a `governance_boundary.yaml`
-  entry AND its `count: 7` → `8`, the registry test, and the list returning the empty page while off. Cost: a new capability-bar entry and its
-  governance trail.
+- (B — not chosen) A flag `module_shelf`. Do NOT add a flag: `FLAG_DEFAULTS` and `governance_boundary.yaml` stay unchanged.
 
 **QE22 — placement.** `<OfferShelf />` mounts in `app/(tabs)/index.tsx` below the My Pool card AND its lock-step siblings AND
 the Trust's own requests, notices and status widgets — i.e. after `<RenewalStatusWidget />` and before `<LifeEventsEntry />`
@@ -721,7 +717,7 @@ restriction beyond scope"*) and `-429`'s visibility meaning for the `trust_sends
 supersedes no Trustee text). The admin wizard's reach facts (`-433`) do not say that a `pending-kyc` audience on a
 `trust_sends` offer now loses members with no name on record — KC-9.
 
-**QE26 — the `resolveMemberGeoNode` re-trigger (G27).** Evaluate it and record the result as a third dated bullet in
+**QE26 — the `resolveMemberGeoNode` re-trigger (G27) — AGREED `-538`: does NOT fire.** Record the result as a third dated bullet in
 `member-geo/index.ts` and in the author-commit. Proposed: **DOES NOT FIRE** — on 10.15's ground, extended: the shelf list is
 the same class of consumer as the banner and survey audiences (who is SHOWN something); QE4's re-check refuses a member's act
 on a partner offer (which is not something the Trust owes, `-429` A7), grants nothing, is consulted by no permission check,
@@ -892,7 +888,7 @@ Each line that APPEARS ON THE CONSENT FORM is in PQ3's table, never here.
    visit row and one `went_to_partner` bump; out-of-audience or standing-refused → 404 with NO visit row and NO count; a
    `trust_sends` offer → 409. The app shows only `partnerForm.notice` + Continue / Go back, and calls `openPartnerForm` once with
    the returned URL only after Continue.
-6. **AC6 — counts (QE12).** Per BigDev's QE12 answer: each kind increments by exactly one per report; a non-UUID, unknown,
+6. **AC6 — counts (QE12 A).** Each kind increments by exactly one per report; a non-UUID, unknown,
    `trust_sends` or out-of-audience id is skipped and the rest of the batch still counts; no member id is stored or logged; two
    concurrent batches touching the same two modules in opposite order both complete (no deadlock — the R2W2 leg).
 7. **AC7 — interests and withdraw (QE15, QE17, QE16).**
@@ -906,7 +902,7 @@ Each line that APPEARS ON THE CONSENT FORM is in PQ3's table, never here.
      `withdrawn_at` and no button.
    - No member route calls `getLeadHandoffStatus`; the app shows no delivery word (source fence on mobile offer files for the
      four status words).
-   - QE16 (A) if chosen: the admin list shows a delivered-then-withdrawn lead and nothing else.
+   - QE16 A: the admin list shows a delivered-then-withdrawn lead and nothing else (no member name; dates only).
 8. **AC8 — logs (QE13).** An integration test builds the server with `buildServer(deps, { logStream })` and FIRST proves the
    capture works (a positive control: a route without `logLevel: 'warn'` does log its URL at `info`); then, for every
    `modules-shelf` route, at `info`, no captured line contains the module id or the member id; and a forced 500 (a stubbed domain
@@ -915,7 +911,7 @@ Each line that APPEARS ON THE CONSENT FORM is in PQ3's table, never here.
    due interest, with the dates and NO sent / not-sent field; the jobs strict parse passes; a member with none gets `[]`. The
    grants catalog spec pins `twt_service` SELECT on `marketplace_lead_handoffs` and `marketplace_partners` (superuser CI cannot
    prove it otherwise — TR25), and a leg runs the export's read under `SET LOCAL ROLE twt_service`.
-10. **AC10 — positions (QE3 (A)).** `PUT …/shelf-position` needs `module.manage`, is audited, UPSERTs; the CHECK refuses 0 and
+10. **AC10 — positions (QE3 A).** `PUT …/shelf-position` needs `module.manage`, is audited, UPSERTs; the CHECK refuses 0 and
     10000; another Pariwar's module → 404; the grants catalog test pins `twt_app`'s privileges and the policies (each USING /
     WITH CHECK REQUIRED, not filtered — 12.5b RP5), declared in `policies/marketplace-module-shelf-positions-rls.ts`.
 11. **AC11 — mobile.**
@@ -952,16 +948,16 @@ Each line that APPEARS ON THE CONSENT FORM is in PQ3's table, never here.
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — governance FIRST (no code before 0.3)**
+- [ ] **Task 0 — governance FIRST (no code before 0.3)** — 0.2, 0.3, 0.3b done 2026-12-01; 0.1 and 0.4 remain
   - [ ] 0.1 `git fetch origin`; `git diff --name-only 49c79179..origin/main -- packages apps scripts`; re-locate every G by
         function; re-grep the NUMBERS on every ref and worktree ([[feedback_check_story_branches_before_analysis]]); check the
         pino serializers + log sink retention for KC-2 (QE13).
-  - [ ] 0.2 BigDev answers QE3, QE12, QE16, QE21 and accepts or amends the rest as a set. BigDev reads the PQ3 Hindi drafts and
+  - [x] 0.2 (2026-12-01 — answered; Hindi read; note written, sent, RULED `-537`) BigDev answers QE3, QE12, QE16, QE21 and accepts or amends the rest as a set. BigDev reads the PQ3 Hindi drafts and
         the chrome keys' Hindi (a question dialog with the table) BEFORE the note is written. Then write
         `trustee-panel-routing-note-2026-12-01-12-3-member-offers.md` (WRITTEN 2026-12-01) from the TEMPLATE (§0 first; question, the one fact,
         options with an honest cost each, our reading, what is at stake, how much to trust; evidence LAST) carrying PQ1–PQ3.
         Status "WRITTEN, not sent" until BigDev confirms it went.
-  - [ ] 0.3 Author-commit Decision ≥ `-538` ALONE on this branch: QE1–QE26 as answered; the variances it records (architecture
+  - [x] 0.3 (2026-12-01 — `2026-12-01-538`, committed alone) Author-commit Decision ALONE on this branch: QE1–QE26 as answered; the variances it records (architecture
         §3.7 status → QE15; §3.2 `has_more` → QE2; §4.5 cold-start order → QE24; the UX bottom-bar → QE22; the epic's
         *"partner-trustee-curated"* met by `pariwar_admin` → QE3; `epics.md`'s *"owed to the Panel"* for `partner_form` wording →
         ruled by `-486` R5); QE25 AMENDS `-427` QE9 and `-429`'s visibility meaning BY NAME, and QE17 AMENDS `-427`
@@ -969,7 +965,7 @@ Each line that APPEARS ON THE CONSENT FORM is in PQ3's table, never here.
         QE26's re-trigger evaluation; the roster row (QE23); RVD2 answered (QE10). It supersedes NO Trustee-ratified text and
         quotes `-484` / `-486` / `-519` verbatim where it carries them out ([[feedback_supersede_never_reinterpret]]). Stage it in the scratchpad first; if the
         write is refused, ask once ([[project_decision_log_writes_user_inserted]]).
-  - [ ] 0.3b Amend THIS story to BigDev's answers BEFORE any code (footgun #67 (e)): rewrite each answered QE, and every AC /
+  - [x] 0.3b (2026-12-01 — v1.4) Amend THIS story to BigDev's answers BEFORE any code (footgun #67 (e)): rewrite each answered QE, and every AC /
         Task / Invariant that depends on it (AC10 / Task 1 / Task 7 on QE3; AC6 on QE12; AC7 + Task 7 on QE16; QE21 (B) adds a
         flag task), then bump the story version. An AC that forbids what a Task orders ships the Task
         ([[feedback_spec_edits_must_propagate_to_tasks]]).
@@ -991,7 +987,7 @@ Each line that APPEARS ON THE CONSENT FORM is in PQ3's table, never here.
         (Task 1); the QE26 bullet goes with the code (Task 2); Row 54 (d) / Row 55 / Row 54 (i) go in Task 9.
 - [ ] **Task 1 — migration (AC9, AC10)** — under EITHER QE3 arm: `NNNN_marketplace-member-offers.sql` (≥ `0227`; re-grep every
       branch and worktree first) + journal entry (`when` above every sibling's). Always: `GRANT SELECT` to `twt_service` on
-      `marketplace_lead_handoffs` and `marketplace_partners` (QE18, the `0217` precedent). QE3 (A) only: the positions table,
+      `marketplace_lead_handoffs` and `marketplace_partners` (QE18, the `0217` precedent). QE3 A: the positions table,
       drizzle schema `schema/marketplace_module_shelf_positions.ts` (exported) and its policies in
       `policies/marketplace-module-shelf-positions-rls.ts`. The grants / policies catalog test pins all of it. `db:migrate` on a
       FRESH container (BigDev runs it if the classifier refuses). Committed WITH the migration: the Row 26 dated line and the
@@ -1005,7 +1001,7 @@ Each line that APPEARS ON THE CONSENT FORM is in PQ3's table, never here.
       (`readLeadFormDetails`, `leadDetailsDigest`), `interests.ts` (`listMemberLeadInterests(db, client, …)` and
       `withdrawLeadInterest(db, client, …)` — each `memberExists` then the standing reader, no audience check (QE6, QE17),
       `readMemberLeadShownAt(db, { pariwarId, memberId, leadId })` — the single-lead read of the handoff's `created_at` as an IST `YYYY-MM-DD` computed in SQL, keyed by
-      the member, never naming `partner_reference` (G11), QE16's admin read if (A)); live-DB specs incl. the
+      the member, never naming `partner_reference` (G11), QE16 A's admin read); live-DB specs incl. the
       sweep-cancels-after-withdraw jobs leg.
 - [ ] **Task 4 — contracts + api-client (AC2, AC4–AC7)** — `packages/contracts/src/member-offers/` (strict DTOs, the I1 key-set
       test, `MEMBER_OFFERS_ERROR_CODES`), added to the barrel `packages/contracts/src/index.ts` (`export *` — check for name
@@ -1013,7 +1009,7 @@ Each line that APPEARS ON THE CONSENT FORM is in PQ3's table, never here.
       OpenAPI: optional — no test requires member routes in `openapi/v1.yaml` and the recent member modules are absent; if
       emitted, the determinism check must pass (TR25 of 12.5b — compare with anchors resolved).
 - [ ] **Task 5 — API (AC2–AC8, AC10)** — QE5, QE7, QE10–QE13: `apps/api/src/modules/modules-shelf/{routes,handlers,errors,
-      index}.ts`, registered in `server.ts`; the position route in `apps/api/src/modules/marketplace/` (+ QE16 (A) read); a NEW
+      index}.ts`, registered in `server.ts`; the position route in `apps/api/src/modules/marketplace/` (+ QE16 A's read); a NEW
       `MODULES_SHELF_ROOTS` constant in `scripts/access-wrapper-invariants/check.ts` scanned like `MARKETPLACE_ROOTS` (the
       `FIELD_WORKER_ROOTS` precedent — do NOT edit `MARKETPLACE_ROOTS`); the local `uuidV5` helper + `LEAD_ID_NAMESPACE`; a
       declared 200 schema + bounded `limit` on both list routes (G15b); integration specs incl. the log capture (AC8), the
@@ -1023,7 +1019,7 @@ Each line that APPEARS ON THE CONSENT FORM is in PQ3's table, never here.
 - [ ] **Task 7 — admin (AC10, AC7)** — the admin app does not use `@twt/api-client`'s client FACTORIES (it
       imports other helpers from it): add the calls in
       `apps/admin/src/api/client.ts` (beside the module calls) and the hooks in `apps/admin/src/api/hooks.ts` (beside
-      `useModuleDetail` / `useRecordPartnerFormTotals`); the position field on `ModuleDetailPage` (+ QE16 (A) list); `i18n-en.ts`;
+      `useModuleDetail` / `useRecordPartnerFormTotals`); the position field on `ModuleDetailPage` (+ QE16 A's list); `i18n-en.ts`;
       component tests extending `apps/admin/tests/module-detail.test.tsx`; microcopy gate (no "report" in `apps/admin/src/**`).
 - [ ] **Task 8 — mobile (AC5, AC11, AC12)** — QE12, QE14, QE15, QE22, QE24: `components/offer-shelf/*`, `app/(offers)/offer/
       [moduleId]/{interest,partner-page}.tsx` + `app/(offers)/offer-interests.tsx` (+ the group in `app/_layout.tsx` and its
@@ -1277,3 +1273,8 @@ Each line that APPEARS ON THE CONSENT FORM is in PQ3's table, never here.
   PQ1–PQ3 marked RULED; the PQ2 / PQ3 keys' `$comment` cite `-537` Q3 A instead of DRAFT; `copyVersion` →
   `interestForm.consent@2026-12-01-537`; I8 now names the download; KC-5 DISCHARGED; QE23 (a) ruled, built-half open. Numbering:
   `-536` appeared on `story/6-39b-…`, the ruling took `-537`, so this story's author-commit is ≥ `-538`.
+- 2026-12-01 — v1.4 (Task 0.3b): amended to Decision `2026-12-01-538` (BigDev: *"QE3 A, QE12 A, QE16 A , QE21 A, QE26 agree"*).
+  Every QE3 / QE12 / QE16 / QE21 conditional removed: the positions table is built (AC10, Task 1, Task 7), app-reported counts
+  (AC6), the staff list of interests withdrawn after sending (AC7, Tasks 3 / 5 / 7; who acts NOT routed — that half was not
+  answered, the recommendation recorded), no feature flag; QE26 does not fire (bullet lands with Task 2). Tasks 0.2 / 0.3 / 0.3b
+  checked; 0.1 and 0.4 remain.

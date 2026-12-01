@@ -1,3 +1,9 @@
+# last_updated: 2026-12-01i (STORY 12.3 — BUILD DECISIONS ANSWERED: Decision `2026-12-01-538` (author-commit, committed ALONE `f01c1060`; BigDev:
+#   "QE3 A, QE12 A, QE16 A , QE21 A, QE26 agree") — positions table for the curated order; counts reported by the app; a staff list of
+#   interests withdrawn after sending (who acts NOT routed — that half unanswered, the recommendation recorded); no feature flag; the
+#   `resolveMemberGeoNode` re-trigger does NOT fire. Amends `-427` QE9 / `-429` visibility (QE25) and `-427` Consequence 3 (QE17) BY NAME;
+#   variances recorded; a new go-live row `module-shelf-live` (Row 62 unless another branch takes it first) appended at Task 0.4. Story
+#   v1.4 (Task 0.3b): every QE conditional removed. Next: Task 0.4 records, then code. Row 12-3 unchanged: ready-for-dev. No code.)
 # last_updated: 2026-12-01h (STORY 12.3 — THE PANEL RULED ITS NOTE: Decision `2026-12-01-537` (Trustee-ratified, DR + KB; relayed "by DR and KB / Q1 A,
 #   Q2 A, Q3 A") — Q1 A the offers say nothing about a fee (the policy tells it); Q2 A a member sees only the dates they showed or withdrew
 #   interest, in the app and the data download; Q3 A the trust_sends form and withdraw words approved as written, English and Hindi. Q1 / Q2

@@ -54,6 +54,8 @@ Recorded under [`2026-12-01-535`](../../.decision-log.md#decision-2026-12-01-535
     specs `REFUSED_AT` is now 40 days before today's UTC date (06:00Z kept — the age the spec had when written, inside the 90-day
     limit whatever day it runs); every other instant was already relative to it. Domain spec 33 / 33, jobs spec 24 / 24 on
     `twt-6-39b-pg`. ⛔ Closed on `main` until the branch lands.
+  - ✅ 2026-12-01 — **LANDED: closed on `main` at `1aa4c4ae`** (PR #364). `main`'s own run `46634826980`: `integration-tests` GREEN — the job that was red on
+    `f88da410` (the 6.27f landing) for exactly this. The same run's `test` job failed once on something else — see `6.39b-LW1`.
 
 ## Deferred from: code review of 6-27f-ground-inspection-url-claim-binding-and-uuid-case.md (2026-11-30, HEAD 18e01f43, rebased onto f3a5cf3e)
 
@@ -15581,6 +15583,9 @@ homed; owner BigDev. The story's `### Review Findings` block carries them as 3.1
     and placement are BigDev's. Still OPEN — as a build.
   - 2026-12-01 — IN BUILD: row `6-39b-joining-wait-at-claim-time` (`ready-for-dev → in-progress`, [`2026-12-01-535`](../../.decision-log.md#decision-2026-12-01-535)). It is
     *"Closed by"* row `6-39b` (the claim half) only at landing; the validity half stays CR-4.6-D7.
+  - 2026-12-01 — **Closed by** row `6-39b-joining-wait-at-claim-time` (the claim half), LANDED on `main` at `1aa4c4ae` (PR #364): a death within the
+    member's joining wait now opens no drive — enforced where staff record the membership check, ⛔ at the claim door (6.39b leaves the door as it was; a
+    claim in `lock-in` is still ADMITTED). The validity half stays CR-4.6-D7. Roster Row 60 (a) MET.
 - **The guard's drop-one-line mutation was ⛔ run against a live database** [Story 3.17 Task 4] — the catalog pin reads the live
   function and names every column (green); the RED run of a mutant guard was refused by the session's permission classifier (DDL on the
   test container). Owner BigDev. **Trigger:** a session with the DDL permitted on a throwaway container.
@@ -15802,3 +15807,11 @@ only way back is the hardware Back button).
   fence and the no-comparison fence were last recorded at `e0b65415`. Owed at landing (story Task 9), ⛔ a pre-existing defect — a to-do. Owner: the landing
   session. Trigger: landing — `ci:local` on a FRESH container at the landing tip, the API build, both fences, and a live re-read of the migration numbers
   `0224`–`0226` across every ref.
+  - 2026-12-01 — ⭐ PARTLY ANSWERED at landing: `ci.yml` is green at the tip — the PR run `46628732261` 41 / 41 at `1aa4c4ae` (incl. `integration-tests`, 32 min),
+    and `main`'s run `46634826980` 41 / 41 on its second attempt (`6.39b-LW1`). ⛔ `ci:local` on a FRESH container at the landing tip is still unrun — W3 stays
+    OPEN for that, and for nothing else.
+- **6.39b-LW1 — `createDb > builds a pool with defaults` timed out once on `main`'s run, passed on the re-run (a landing observation)** [Story 6.39b
+  landing, 2026-12-01] — `main`'s run `46634826980` at `1aa4c4ae`, attempt 1: `@twt/domain#test`, `packages/domain/tests/db.test.ts`, 5,094 ms against vitest's
+  5,000 ms default (the neighbouring `createDb` test took 2,825 ms in the same run — a loaded runner, ⛔ proved). Attempt 2 of the same run: `test` green,
+  41 / 41. Not this story's code: `db.test.ts` and `db.ts` are untouched by `49c79179..1aa4c4ae`, and `test` passed on the PR at the same SHA. NEVER seen
+  before (⛔ recorded anywhere) — so ⛔ a known flake. Owner BigDev. **Trigger:** a SECOND occurrence — then give that test a longer timeout.

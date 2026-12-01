@@ -112,6 +112,12 @@ applies to claims, ⛔ no accident exception; Q2 A — covered from the 16th day
 you pressed Submit"* over-promises until that wait is built. ⛔ Not built here — row `6-39b-joining-wait-at-claim-time` (`-528`), roster
 Row 60; it must be built before go-live. Ratified ≠ built; the sentence is kept as written ([[feedback_supersede_never_reinterpret]]).
 
+⚠ Dated 2026-12-01 (Story 6.39b LANDED): the wait is now enforced on the claim side. Row `6-39b-joining-wait-at-claim-time` is on `main` at `1aa4c4ae`
+(PR #364): a death within the member's joining wait opens no drive — enforced where staff record the membership check, ⛔ at the claim door (a claim in
+`lock-in` is still admitted) — and a member who joined by pressing Submit is in the wait like a payer, counted from the day of Submit. So the
+over-promise the paragraph above warned of is closed on the claim side. ⛔ Go-live is still gated: roster Row 60 (c)'s member half (row `6-40`) and the
+helpline's words (`-535` item 9). Both paragraphs above are kept as written ([[feedback_supersede_never_reinterpret]]).
+
 **Checked against the Niyamavali:** CONFLICT — §2.1 (c) (fee a condition of membership), §2.2 (pay-upfront; lock-in counted from fee
 payment) and §2.3 (renewal on payment, then grace) all contradict the fee optional — the shipped default, so the conflict holds from
 go-live. It is the Panel's accepted cost (`-522` F5 B: *"For a time the Trust runs against its own written rulebook"*). In a Pariwar

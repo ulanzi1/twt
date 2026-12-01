@@ -1531,6 +1531,14 @@ showed "Died within the joining wait" (⛔ the raw code); the deny with it went 
 carry ⛔ planted date. ⛔ Faults injected. **Not shown:** the R9 panel's and the closure surfaces' words (component + API legs only),
 a production build, the browser console (⛔ captured), the member app.
     (c)'s MEMBER half waits on row `6-40` (the appeal card on ⛔ screen) — ⛔ leg marked met.
+  - **2026-12-01 — (a) MET: Story 6.39b is on `main`** (PR #364, fast-forwarded `49c79179..1aa4c4ae`, 21 commits, SHAs unchanged; `ci.yml` 41 / 41 on the
+    PR tip, and on `main` — run `46634826980`, 41 / 41 on its SECOND attempt: the first attempt's `test` job failed on an unrelated 5,000 ms timeout in
+    `packages/domain/tests/db.test.ts`, deferred-work `6.39b-LW1`). The claim side now compares the date of death with the end of the member's joining wait —
+    the IST day of joining (the day the fee half already judges, `-535` item 4 / `-536` Q2 A) plus the member's own length (`lock_in_days_at_join`,
+    `-536` Q3 A) — staff record the check, and a death within the wait holds the claim: no drive opens, and the first approver or the final voter can refuse it
+    with "Died within the joining wait". ⛔ Automatic denial. `-536` (Q1 B, Q2 A, Q3 A) was as built, so (a) was not re-opened. **(a) is MET by this line,
+    with `1aa4c4ae`.** (b) MET (the line above). (c) the STAFF half seen, the MEMBER half OPEN on row `6-40` — ⛔ leg marked met ⇒ **Row 60 stays open on (c)**,
+    and it is not go-live (merge ≠ go-live); also still owed before go-live: the helpline's words before a family files (`-535` item 9).
 
 
 ## Row 61 — Story 3.16: photos of ID documents when DigiLocker does not work (decision-authored, `-531` / `-532`)

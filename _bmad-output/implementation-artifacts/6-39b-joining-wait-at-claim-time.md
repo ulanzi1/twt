@@ -697,8 +697,11 @@ HI byte-equal to `-536` item 1), ⛔ a DRAFT; `$comment.refused_within_wait` no 
       met"* and, if the browser pass ran, *"(c) staff surfaces seen; (c) stays OPEN"* (only with evidence); `deferred-work.md` dispositions
       (re-run Task 0.6's grep; each item named, *"Not addressed"* items with a reason); Completion Notes, File List, Change Log; Status →
       review.
-- [ ] **Task 9 — At landing (⛔ before)** — DL15: Row 60 *"(a) MET"* with the landed SHA; the dated line under Story 3.17's Policy meaning;
+- [x] **Task 9 — At landing (⛔ before)** — DL15: Row 60 *"(a) MET"* with the landed SHA; the dated line under Story 3.17's Policy meaning;
       3.17 F16 *"Closed by"* row `6-39b` (claim half). [[feedback_closure_language_precision]].
+      ⭐ *2026-12-01, LANDED (`1aa4c4ae`, PR #364, fast-forward `49c79179..1aa4c4ae`):* done — Row 60 "(a) MET" with the SHA (`inventory-roster.md`); the dated line
+      under Story 3.17's Policy meaning; 3.17 F16 "Closed by" (`deferred-work.md`, the claim half; the validity half stays CR-4.6-D7); `6.39b-D2` closed on
+      `main`; `6.39b-W3` partly answered; the new `6.39b-LW1`; ledger `2026-12-01o`.
 
 ### Review Findings
 
@@ -763,6 +766,8 @@ migrations `0224`–`0226` are free on every local ref (`git for-each-ref` over 
   suites ran (mobile, contracts, two domain specs, the API appeal spec, i18n, microcopy, `tsc` ×5); the `@twt/api` build, the source fence and the
   no-comparison fence were last recorded at `e0b65415`. The Completion Notes word this honestly (*"stated, not claimed"*). Owed at landing, Task 9 —
   ⛔ pre-existing, a to-do. [this file: Task 9; AC14] — deferred to landing (`6.39b-W3`).
+  ⭐ *2026-12-01, LANDED:* partly answered — `ci.yml` green at the tip (PR run 41 / 41; `main`'s run 41 / 41 on attempt 2); ⛔ `ci:local` on a fresh container at
+  the landing tip is still unrun, so W3 stays open for that alone.
 
 **Dismissed (17), each read in code** — the reasoning, so a later pass does not re-raise them:
 (1) *Pre-0224 checks have no way out / no backfill* (Blind MED, Edge #1): the spec states `wait_not_checked` is for checks recorded before this story
@@ -1107,6 +1112,9 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 6.39b on worktree`, 2026-12
     826 — all green; jobs 2,426 passed / **1 failed**, `claim-suspicion-staff-emails-live.test.ts` — the SAME time bomb (6.39b-D2).
   ⇒ every red is named and is ⛔ this story's; ⛔ ONE green run of all 41 jobs exists (stated, ⛔ claimed). The no-comparison fence
   and the source fence ran inside the `@twt/api` unit suite (green).
+  ⭐ *2026-12-01, at landing:* ⛔ one green run of all 41 jobs existed here — one exists now, on `ci.yml` (not `ci:local`): the PR run `46628732261` 41 / 41 at
+  `1aa4c4ae`, and `main`'s run `46634826980` 41 / 41 on its second attempt (`6.39b-LW1`). `ci:local` on a fresh container at the landing tip is still unrun
+  (`6.39b-W3`).
 - **AC12 — every CHANGED expectation, with its reason** (⛔ assertion deleted):
   - `apps/api/…/claims/membership-check.spec.ts` — `PAID.before_death` re-dated 30 April → 1 April (TR2: the death must fall after
     the 15-day wait); the preview `toEqual` gains the five DL7 fields; the read line's `toMatchObject` gains the wait code + length
@@ -1233,6 +1241,9 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 6.39b on worktree`, 2026-12
 
 - 2026-12-01 — v1.0: created by `bmad-create-story 6.39b` at `49c79179` (three read-only research passes); DL1–DL14 PROPOSED; W1 / PQ1 /
   PQ2 for one note at Task 0.5; row `backlog → ready-for-dev` (ledger `2026-12-01a`).
+- 2026-12-01 — v1.8: LANDED — PR #364 fast-forwarded to `main` (`49c79179..1aa4c4ae`, 21 commits, SHAs unchanged); `ci.yml` 41 / 41 on the PR tip and on `main` (attempt 2;
+  attempt 1's `test` job timed out once in `db.test.ts`, `6.39b-LW1`); Task 9 done — Row 60 (a) MET, the 3.17 Policy-meaning line, 3.17 F16 "Closed by" (claim half); AC14 / W3
+  annotated (`ci:local` at the landing tip still unrun); `6.39b-D2` closed on `main`; records only (ledger `2026-12-01o`).
 - 2026-12-01 — v1.7: code review round 2 on the PATCH diff (three layers; 0 decisions, 5 patches APPLIED R6–R10, 0 deferred, 7 dismissed): R6 restores the planted check in
   `appeal.spec.ts` that round 1's R3 wrongly removed (a regression of test strength, ⛔ behaviour); R7–R8 a title and a comment; R9–R10 records only (ledger `2026-12-01k`).
 - 2026-12-01 — v1.6: code review (`bmad-code-review 6.39b on worktree`, code-only diff `49c79179...084d2a75`, 68 files): 0 decisions, 5 patches APPLIED

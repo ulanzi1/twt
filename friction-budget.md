@@ -3272,3 +3272,16 @@ and a review with Submit. It is OPTIONAL friction: the typed-in route stays one 
 the photos without a meeting (staff review them; no turnaround is promised), and a full Aadhaar number not being kept — the phone
 hides it before the photo is sent, and staff can destroy a photo that still shows it. The KYC step's existing taps,
 words and refusals are unchanged; `apps/public` is not touched, so the page-weight baseline is unchanged.
+
+**Story 6.39b disposition (declaration affirmed — ⛔ NO new row, ⛔ no row retired, ⛔ no row amended; `2026-11-28-527` Q1 A / Q3 A,
+built under `2026-12-01-535`; 2026-12-01, branch `story/6-39b-joining-wait-at-claim-time`):** ONE family-facing line is added to a
+surface the family already reads, and ⛔ anything is asked of them.
+1. **The appeal card** (`apps/mobile/components/claim/AppealStatusCard.tsx`, `apps/mobile/lib/appeal-status.ts`): for a claim refused
+   because the member died within the joining wait, the card's first line is the DRAFT *"This claim was not approved: the person had
+   not yet completed the {days}-day waiting period after joining when they died. If you believe that was a mistake, you can ask us to
+   look at it again."* INSTEAD of the plain *"This claim was not approved. …"* — ONE line replaced, ⛔ added (the 6.39 shape). The
+   appeal button, the "no time limit" line and the helpline CTA are unchanged; ⛔ a new tap, code, field or wait.
+2. ⇒ ⛔ payer: reading a sentence is ⛔ friction under UX Stance #2. The claim's refusal itself (a death within the wait opens ⛔ drive)
+   is the Panel's ruling (`-527` Q1 A), ⛔ a step the family takes; it is staff-side (`apps/admin`, `apps/api`). The member-app
+   bundle facet is still a no-op. ⛔ Dark: the card is mounted on ⛔ screen (row `6-40`), and the words are ⛔ Panel-approved (roster
+   Row 60 (b)); `apps/public` is ⛔ touched, so the page-weight baseline is unchanged.

@@ -28,6 +28,7 @@ Recorded under [`2026-12-01-535`](../../.decision-log.md#decision-2026-12-01-535
   - 2026-12-01 — **RULED** — [`2026-12-01-536`](../../.decision-log.md#decision-2026-12-01-536) (DR + KB): Q1 B (the words WITHOUT the number — built on the branch), Q2 A, Q3 A (as
     built; Row 60 (a) ⛔ re-opened). Transcribed into the note's RULED block. Still owed: BigDev's read of the full Hindi sentence
     for B (Row 60 (b)).
+  - ✅ 2026-12-01 — **Closed:** BigDev read the full Hindi B sentence (*"Hindi is fine"*) — Row 60 (b) MET. Nothing further owed here.
 - **6.39b-D1 — the staff surfaces' REAL-BROWSER pass is UN-ATTESTED** [Story 6.39b AC10, Task 6] — the console's wait line, note
   and unreadable alert, the deny on the console and on the cycle-freeze page, were proved by component legs only; ⛔ seen in a
   browser. Roster Row 60 (c)'s staff half stays OPEN on it. Owner BigDev. **Trigger:** this row's code review, or before go-live

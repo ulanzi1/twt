@@ -1511,6 +1511,10 @@ observes these.
     and Q3 A are as built ⇒ (a) is ⛔ re-opened (`-535` item 8). (b): the Panel's approval of the words is RECORDED; the English is
     the Panel's as put; the Hindi is candidate (ii) — read by BigDev WITH the number — less *"{days} दिन की"*, as the note put it:
     BigDev's read of that full sentence is the ONE thing (b) still owes. (c) unchanged (OPEN). ⛔ Leg marked met.
+  - **2026-12-01 — (b) MET.** BigDev read the full Hindi sentence as built (shown in session:
+    *"यह दावा स्वीकृत नहीं हुआ, क्योंकि मृत्यु के समय तक सदस्य बनने के बाद की उनकी प्रतीक्षा अवधि पूरी नहीं हुई थी। यदि आपको लगता है कि यह भूल थी, तो आप हमसे इसे फिर से देखने के लिए कह सकते हैं।"*) —
+    BigDev's words: *"Hindi is fine"*. With the Panel's approval of the words ([`2026-12-01-536`](../../.decision-log.md#decision-2026-12-01-536) Q1 B), every part of (b) is met: drafted
+    in English and Hindi, the Hindi reviewed by BigDev, approved by the Panel before use. (a) still owes the landing; (c) OPEN.
 
 
 ## Row 61 — Story 3.16: photos of ID documents when DigiLocker does not work (decision-authored, `-531` / `-532`)

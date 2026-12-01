@@ -859,6 +859,8 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 6.39b on worktree`, 2026-12
   words (the word-for-word test, the contract leg, the API and domain AC8 legs). Green: mobile 2,860, contracts 1,893, the two domain
   specs 56, the API appeal spec 11, i18n parity, microcopy, tsc ×5. ⚠ The full Hindi sentence for B was ⛔ shown in full — BigDev's
   read of it is owed (Row 60 (b)).
+- **2026-12-01 — the Hindi B sentence READ by BigDev** (shown in full in session; BigDev: *"Hindi is fine, complete the browser
+  check"*): the `$comment` in both `claim.json` files says so; roster Row 60 (b) MET (a dated line).
 - **Browser pass (AC10's last item) — UN-ATTESTED.** ⛔ Run in this session ([[feedback_record_unattested_no_backfill]]); the
   component legs cover the console's lines, note and alert, and the cycle-freeze label, filter and guard words. Roster Row 60 (c)'s
   staff half stays OPEN.

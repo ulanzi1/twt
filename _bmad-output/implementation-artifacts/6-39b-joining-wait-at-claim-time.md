@@ -43,7 +43,7 @@ Panel (TL1–TL5); **TR** = traps (TR1–TR18); **AC1–AC14**. **V-** = the v1.
 
 # Story 6.39b: Before Any Drive Opens, Staff Check That the Member Had Completed the Joining Wait Before the Death
 
-Status: in-progress
+Status: review
 
 > **WHAT THIS STORY IS, IN ONE PARAGRAPH.** Story 6.39's membership check compares the date of death on the accepted certificate with the
 > day the member JOINED (the day the joining fee was paid — the bank's date where the finance officer recorded an earlier one, 6.39a — or,
@@ -634,43 +634,43 @@ shape — G15).
         Find every item first: `grep -n "6-39b\|F16\|CR-4.6-D7\|lock-in is 30\|AppealStatusCard" _bmad-output/implementation-artifacts/deferred-work.md`
         (paste the command and its hits in the Debug Log — footgun #60 (a)). The row-`6-39b` dated comment in `sprint-status.yaml`; ledger
         line + row `ready-for-dev → in-progress` ([[project_sprint_status_safe_prepend]] — verify `yaml.safe_load` and the row count).
-- [ ] **Task 1 — The record (AC1)**
-  - [ ] 1.1 Migration `0224` (hand-written; the guard REPLACE from `0220`'s body, copied whole, in the same file); drizzle schema columns +
+- [x] **Task 1 — The record (AC1)**
+  - [x] 1.1 Migration `0224` (hand-written; the guard REPLACE from `0220`'s body, copied whole, in the same file); drizzle schema columns +
         `MEMBERSHIP_CHECK_JOINING_WAIT_OUTCOMES`; contracts mirror + lockstep test. ⛔ Regenerate an applied migration
         ([[project_live_db_test_gotchas]]).
-  - [ ] 1.2 Live-DB legs (AC1).
-- [ ] **Task 2 — The rule and the reads (AC2, AC3)**
-  - [ ] 2.1 `claim/joining-wait.ts` + unit tests (Q2 A's example first) + the import pin.
-  - [ ] 2.2 `readJoiningAct` widened (`eventVersion` added to the selection; both arms); `readJoiningWaitLength`; TWO test helpers that
+  - [x] 1.2 Live-DB legs (AC1).
+- [x] **Task 2 — The rule and the reads (AC2, AC3)**
+  - [x] 2.1 `claim/joining-wait.ts` + unit tests (Q2 A's example first) + the import pin.
+  - [x] 2.2 `readJoiningAct` widened (`eventVersion` added to the selection; both arms); `readJoiningWaitLength`; TWO test helpers that
         append a `member.lock_in_entered` after a seeded joining event — the DOMAIN one in `packages/domain/tests/integration/_helpers.ts`
         and the API twin beside the worlds — via `memberDomain.projectMemberState(client, { eventType: 'member.lock_in_entered', payload: {
         from_state:'lock-in', to_state:'lock-in', trigger:'lock_in_entered', actor:'member', lock_in_days_at_join: L,
         lock_in_policy_version: <fixture> } })` (it appends at head+1, so it works after both projector-built and raw-inserted joining
         events) — ⛔ `enterLockIn` for the dated worlds (it appends its own joining event at the DB clock and needs a provisioned clause and
         the four gate facts); domain live-DB legs; the REAL-PATH legs in `apps/api` (AC3).
-- [ ] **Task 3 — The check (AC4, AC5)**
-  - [ ] 3.1 Handler: GET + POST compute the wait (DL2 day, DL4 length); DL7's preview fields + `superRefine`; `live_check`;
+- [x] **Task 3 — The check (AC4, AC5)**
+  - [x] 3.1 Handler: GET + POST compute the wait (DL2 day, DL4 length); DL7's preview fields + `superRefine`; `live_check`;
         `joining_wait_unreadable` (POST refusal in the stated order; GET flag) in `MembershipCheckRefusedError`, `REFUSAL_MESSAGES`, the admin
         `refused` map; the write response; the audit contexts.
-  - [ ] 3.2 Writer: the three columns; the length re-read under the lock.
-  - [ ] 3.3 The event field (DL12) + the registry description + the replay leg.
-  - [ ] 3.4 Tests: AC4 (i)–(vii), AC5 — with `paidAt?` / `lockInDays?` added to `WorldOpts`.
-- [ ] **Task 4 — The gate and the deny (AC6, AC7)**
-  - [ ] 4.1 The leaf: `wait_not_checked` + `within_joining_wait` in DL6's order (fail closed on any other value); `MEMBERSHIP_CHECK_WAIT_REASONS`
+  - [x] 3.2 Writer: the three columns; the length re-read under the lock.
+  - [x] 3.3 The event field (DL12) + the registry description + the replay leg.
+  - [x] 3.4 Tests: AC4 (i)–(vii), AC5 — with `paidAt?` / `lockInDays?` added to `WorldOpts`.
+- [x] **Task 4 — The gate and the deny (AC6, AC7)**
+  - [x] 4.1 The leaf: `wait_not_checked` + `within_joining_wait` in DL6's order (fail closed on any other value); `MEMBERSHIP_CHECK_WAIT_REASONS`
         + contracts mirror; the API words (1c, 2); NW1 scan + runtime import; the pure gate tests.
-  - [ ] 4.2 Migrations `0225`, `0226` (ALONE each); domain lists, compat maps, contracts; `isSuperAdminRefusalReasonCode`'s exclusion;
+  - [x] 4.2 Migrations `0225`, `0226` (ALONE each); domain lists, compat maps, contracts; `isSuperAdminRefusalReasonCode`'s exclusion;
         `assertWithinJoiningWaitShown` at the three call sites + `WithinJoiningWaitNotShownError` + its arm in the two translators + message +
         code suffix; `resolveEscalation`'s refusal.
-  - [ ] 4.3 Tests: AC6, AC7; then the WHOLE 6.39 / 6.39a / 3.17 membership-check, approval-path and correction-closure suites (TR1).
-- [ ] **Task 5 — The family's read and words (AC8, AC9)** — `readStandingMembershipRefusal` (one SQL; rename the caller; the ~17 test
+  - [x] 4.3 Tests: AC6, AC7; then the WHOLE 6.39 / 6.39a / 3.17 membership-check, approval-path and correction-closure suites (TR1).
+- [x] **Task 5 — The family's read and words (AC8, AC9)** — `readStandingMembershipRefusal` (one SQL; rename the caller; the ~17 test
       assertions); the appeal handler + contract (`refusal_reason` + `joining_wait_days` + `superRefine`); `appeal-status.ts`
       (`eligibleParams`); `AppealStatusCard.tsx`; the two JSON keys + `$comment` keys; the word-for-word test; `appeal-status.test.ts`.
-- [ ] **Task 6 — The staff surfaces (AC10)** — the console lines + note (on `wait_blocks_approval`) + the unreadable line; the three reason
+- [x] **Task 6 — The staff surfaces (AC10)** — the console lines + note (on `wait_blocks_approval`) + the unreadable line; the three reason
       maps (per-surface); `reasonCodes` + `trusteeReasonCodeLabel`; the cycle-freeze filter; the guard words in `nominee-errors.ts`,
       `VerifierConsoleRoute.tsx`, `CycleFreezePage.tsx`; component tests; the browser pass (or un-attested).
-- [ ] **Task 7 — Fixtures and existing suites (AC12)** — every raw writer in G14; the worlds' `lock_in_entered`; re-date the passing legs;
+- [x] **Task 7 — Fixtures and existing suites (AC12)** — every raw writer in G14; the worlds' `lock_in_entered`; re-date the passing legs;
       the Submit spec's within-wait twin; the changed-expectation list.
-- [ ] **Task 8 — Close (AC11, AC13, AC14)** — the planted-value fence (captured log stream); the N6 diff-stat + the value pin; `ci:local` on
+- [x] **Task 8 — Close (AC11, AC13, AC14)** — the planted-value fence (captured log stream); the N6 diff-stat + the value pin; `ci:local` on
       a FRESH container; the API build; the source fence; the no-comparison fence; roster Row 60 dated lines — *"(a) built on the branch, ⛔
       met"* and, if the browser pass ran, *"(c) staff surfaces seen; (c) stays OPEN"* (only with evidence); `deferred-work.md` dispositions
       (re-run Task 0.6's grep; each item named, *"Not addressed"* items with a reason); Completion Notes, File List, Change Log; Status →
@@ -818,16 +818,205 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 6.39b on worktree`, 2026-12
   `sprint-status.yaml`: row `6-39b` `ready-for-dev → in-progress`, row `6-40-…` added `backlog`, ledger `2026-12-01c`; `yaml.safe_load`
   OK, rows 331 → 332. `epics.md`: a 6.39b dated note and the Story 6.40 stub.
 
+- **Tasks 1–7 (2026-12-01) — the build, on the story's own container `twt-6-39b-pg` (postgres:16.16-alpine, :5447, DB `twt_dev`).**
+  Every new leg was run RED first (against HEAD's file, a stub, or a migration not yet applied) and then GREEN; observable
+  mutants were applied and restored byte for byte (each restore checked with `git diff --stat`):
+  - Task 1 — the 0224 legs RED (4 failed) before `db:migrate`, 55 / 55 after; the guard mutant (drop `joining_wait_days`) ⇒ 3 legs
+    RED (incl. both whole-list catalog pins in `claim-fee-bank-date-policy-regression.spec.ts`), restored 55 / 55.
+  - Task 2 — `joining-wait.test.ts` RED (module absent), 11 / 11; the boundary mutant (`>=` → `>`) ⇒ 6 RED. `readJoiningWaitLength`
+    against HEAD's reader + a null stub ⇒ 8 RED; the `pariwar_id`-predicate mutant and the skip-the-schema-parse mutant ⇒ 1 RED each.
+  - Task 3 — the AC4 spec against HEAD's handler ⇒ 8 / 8 RED; the N1 mutant (count the POST's wait from the RECORDED day, ⛔ the
+    considered bank day) ⇒ leg (iv) RED; the writer's length re-assert dropped ⇒ the AC5 `stale` leg RED.
+  - Task 4 — the gate mutants: ⛔ fail-closed line ⇒ 2 RED; the wait BEFORE the fee ⇒ the N5 leg RED; the P1 guard call removed ⇒
+    the AC7 P1 leg RED.
+  - Task 6 — `trusteeReasonCodeLabel` reverted ⇒ the cycle-freeze label leg RED; the wait note keyed on the OUTCOME (⛔
+    `wait_blocks_approval`) ⇒ the TR11 leg RED.
+  - Task 8 — the read audit line given `joining_wait_last_day` ⇒ the AC11 fence RED (`audits carry 2026-04-24`).
+- **Deviation (stated, ⛔ hidden) — the DOMAIN lock-in helper.** Task 2.2 named `memberDomain.projectMemberState` for BOTH helpers.
+  The API twin (`apps/api/tests/integration/_joining-wait-fixture.ts`) uses it. The DOMAIN helper (`seedLockInEntered`) appends the
+  event RAW at the stream's head + 1 (computed, ⛔ guessed — TR1's concern), its payload parsed by `LockInEnteredPayloadSchema`:
+  the domain specs seed joining events raw at version 3 with ⛔ earlier events, which ⛔ replay through the projector, and the
+  projector would also rewrite `members.state`. Same pairing (`event_version` > the joining event's), same strict payload.
+- **A within-wait claim's form stays offered** (DL10 item 4: *"Record the check; the claim then cannot be approved"*); an UNREADABLE
+  wait (`joining_wait_found: false`) hides the form (the POST would refuse it — the `no_fee_receipt` precedent).
+- **The family's line** — `{days}` is filled from `joining_wait_days`; a wait refusal whose live check names ⛔ length (only a raw
+  fixture can: the 0224 coherence CHECK) tells ⛔ reason, ⛔ a line with `{days}` unfilled (the API and `appeal-status.ts` both).
+- **⚠ A red NOT caused by this story — a TIME BOMB that fired today.** `packages/domain/tests/integration/claim/suspicion-staff-email.spec.ts`
+  › "AC2 — WHEN (RE1): the refusal STANDS" — 2 legs fail with `AppealTimeLimitPassedError … could be appealed until 2026-11-30`: the
+  spec's `REFUSED_AT` is fixed at `2026-09-01T06:00Z`, the suspicion refusal's appeal limit is 90 days (until 30 November), and today
+  is 1 December. This story touches ⛔ appeal code (`git diff --stat 49c79179 -- packages/domain/src/claim/appeal*.ts` is empty) — an
+  inference from the dates, ⛔ a run on `main` (the fixed date proves it fails there too from today). ⛔ Fixed here (⛔ mapped to a
+  task); recorded in `deferred-work.md` (6.39b section) with its trigger.
+- **Browser pass (AC10's last item) — UN-ATTESTED.** ⛔ Run in this session ([[feedback_record_unattested_no_backfill]]); the
+  component legs cover the console's lines, note and alert, and the cycle-freeze label, filter and guard words. Roster Row 60 (c)'s
+  staff half stays OPEN.
+
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created (create-story, 2026-12-01, v1.0; validated v1.1).
+- **Dev complete (2026-12-01, `bmad-dev-story 6.39b on worktree`).** Governance first: `-535` (`da15ae5f`, alone), the Panel note
+  (`f2f01030`, WRITTEN, ⛔ sent), the records (`53cc9b82`); then the code — Task 1 `dc83f76e`, Task 2 `a9359d39`, Task 3 `0c1b222d`,
+  Task 4 `d05ad61e`, Task 5 `cec69eb4`, Task 6 `c6624679`, Task 8 tests `e0b65415`.
+  - **AC1** `0224` (three nullable columns, outcome / length / all-or-nothing / N5 CHECKs, the guard REPLACED whole from `0220`);
+    drizzle + contracts tuple in lockstep; live-DB legs incl. each new column frozen for `twt_app` (42501) and the owner (23000).
+  - **AC2** `claim/joining-wait.ts` — `-527` Q2 A's example first; month end, leap year, year turn, length 1 / 30; ⛔ 0, −1, 1.5;
+    the leaf import pin.
+  - **AC3** `readJoiningAct` returns the joining event's id + version on both arms; `readJoiningWaitLength` (first `lock_in_entered`
+    after it, `pariwar_id` predicate, strict parse); real-path legs through Confirm (fee required) and Submit, and a clause amendment
+    that leaves the member's length unchanged (Q3 built A).
+  - **AC4** (i)–(vii) through the real routes (`membership-check-joining-wait.spec.ts`; (iii) in the 3.17 Submit spec); **AC5**
+    the writer's re-read under the lock (`stale`, `joining_wait_unreadable`, the shape incl. N5); ⛔ recompute in the writer.
+  - **AC6** two wait reasons in DL6's order; all SIX approval sites wait on `within_joining_wait` and `wait_not_checked`; the
+    commit skips both; pure gate legs (NULL / unknown / `undefined` ⇒ `wait_not_checked`; N5 for NULL rows); the family's
+    `identity_check_waiting` false under both (TL5) with a control; NW1 scan + a runtime import; `VERIFIER_CONSOLE_MAX_READS` 36
+    unchanged.
+  - **AC7** `died_within_joining_wait` (`0225`, `0226`, alone); accepted only while the gate shows the wait (P1, revise, final vote);
+    refused otherwise and by `resolveEscalation`; excluded from Super Admin closure refusals (`correction-closure-lockstep.test.ts`
+    green UNCHANGED); `fee_paid_after_death` refused while the gate shows the wait.
+  - **AC8** `readStandingMembershipRefusal` (one statement; the old name greps empty); the member read's `not_through_joining_wait` +
+    `joining_wait_days` (P1 and final-vote domain legs, an API leg; fee legs' meaning unchanged; `null` after an upheld-and-reversed
+    appeal — the existing leg).
+  - **AC9** the EN + HI DRAFT words (byte-equal to `-535`), `$comment` "NOT YET PANEL-APPROVED"; the word-for-word test through the
+    real `t()` with the VIEW's params; i18n parity + microcopy green.
+  - **AC10** the console's lines, note (on `wait_blocks_approval`), unreadable alert; the three maps (1a–1c, 2), `approveBlocked`
+    now `toEqual` with `unavailable`; the label + filter; the guard words on both surfaces. Browser pass UN-ATTESTED (6.39b-D1).
+  - **AC11** the event field + replay leg; the planted-value fence on a captured log stream (death, joining day, last day — ⛔ in
+    events, logs, audits; positive controls). **AC13** the N6 diff-stat EMPTY:
+    `git diff --stat 49c79179 -- packages/domain/src/claim/intake-door.ts packages/validity-service/src/payload.ts packages/domain/src/member/state.ts packages/domain/src/claim/fee-bank-date-read.ts packages/domain/src/claim/fee-bank-date-persist.ts apps/api/src/modules/member-home`
+    → no output; the blocking fee outcomes pinned by value.
+- **AC14 — `ci:local` on a FRESH container (2026-12-01).** `twt-6-39b-pg` recreated (`docker rm -f` → `postgres:16.16-alpine`, 226
+  migrations, 0 rows in `clause_versions`), then `DATABASE_URL=…:5447 pnpm ci:local` at `e0b65415`: **39 / 41 jobs green** — lint,
+  typecheck, build (incl. `@twt/api`'s), the unit suites (domain 4,485, contracts 1,893, admin 2,656, mobile 2,864, api 1,256, jobs
+  1,563), the microcopy, i18n-parity, governance-boundary and every invariant gate, determinism-replay. Two reds, each named:
+  - `friction-budget` — the story touched member-facing mobile files with ⛔ disposition. FIXED: the 6.39b disposition (⛔ new row)
+    committed `friction-budget.md`; `pnpm friction:check` then **passed**.
+  - `integration-tests` — domain 9,257 passed / **2 failed**, both `suspicion-staff-email.spec.ts` (6.39b-D2 — the time bomb, ⛔ this
+    story's). The domain red stopped turbo, so the other eight packages were RE-RUN on the same container with `--continue`
+    (`--concurrency=1`): api **3,688 passed**, events 53, queue 4, niyamavali-engine 144, validity-service 284, channels 468, public
+    826 — all green; jobs 2,426 passed / **1 failed**, `claim-suspicion-staff-emails-live.test.ts` — the SAME time bomb (6.39b-D2).
+  ⇒ every red is named and is ⛔ this story's; ⛔ ONE green run of all 41 jobs exists (stated, ⛔ claimed). The no-comparison fence
+  and the source fence ran inside the `@twt/api` unit suite (green).
+- **AC12 — every CHANGED expectation, with its reason** (⛔ assertion deleted):
+  - `apps/api/…/claims/membership-check.spec.ts` — `PAID.before_death` re-dated 30 April → 1 April (TR2: the death must fall after
+    the 15-day wait); the preview `toEqual` gains the five DL7 fields; the read line's `toMatchObject` gains the wait code + length
+    and a "⛔ last day" check; the AC9 event `toEqual` gains `joining_wait_outcome` (DL12); the success-context `toEqual` gains
+    `joining_wait_outcome`, `joining_wait_days`, `lock_in_entered_event_id` (DL7 — the deliberate pin change).
+  - `…/claims/membership-check-submitted.spec.ts` — `SUBMIT.before_death` 20 April → 1 April (TR2), its `submitted_on` and "⛔ the
+    day of Submit in the line" literal with it; +3 within-wait / boundary twins (AC4 (iii)).
+  - `…/claims/fee-bank-date-check.spec.ts` — the "bank date the day before the death ⇒ the gate passes" leg re-dated to 10 April
+    (TR2), its 30 April boundary kept as a NEW within-wait twin (gate `within_joining_wait`); the AC7 leg's bank date 30 April →
+    10 April (its re-check must reach the IDENTITY wait).
+  - `…/claims/_fee-bank-date-world.ts`, `…/claims/membership-check-bank-date-routes.spec.ts`, `…/_nominee-name-check-fixture.ts` —
+    the raw check writers write the three columns (default from the fee outcome; part of the twin's reuse match) (TR3).
+  - `packages/domain/tests/integration/_helpers.ts` `seedMembershipCheck` — `waitOutcome` (default from the fee outcome) (TR3).
+  - `…/claim/membership-check-joining-act.spec.ts` — the three `toEqual` gain `eventVersion: 3` (DL3).
+  - `…/claim/membership-check-approval.spec.ts` + `…/claim/fee-bank-date-check.spec.ts` — the 15 rename assertions: `toBe(true)` →
+    `toEqual({ reason: 'fee_paid_after_death', waitLengthDays: null })`, `toBe(false)` → `toBeNull()` (DL9); a pure-resolver
+    `liveCheck` literal gains `joiningWaitOutcome: 'wait_completed'`; the describe title renamed.
+  - The five direct-writer specs (`fee-bank-date-check`, `fee-bank-date-concurrency`, `membership-check-approval`,
+    `membership-check-concurrency`, `membership-check-joining-token`) — each world seeds the lock-in event; each writer call passes the
+    member's REAL `joiningWait` (TR1); the concurrency raw holder row and `rawCheck` write the three columns.
+  - `packages/domain/tests/claim/membership-check-bank-date-gate.test.ts` — the precedence pin gains the two reasons; the `facts`
+    builder defaults `joiningWaitOutcome: 'wait_completed'`.
+  - `packages/domain/tests/claim/verifier-decision.test.ts`, `packages/contracts/tests/claims-verifier-decision.test.ts` — the
+    reason-code lists gain `died_within_joining_wait` (DL8).
+  - `packages/contracts/tests/claims-membership-check.test.ts` — the precedence pin, the preview fixtures (the DL7 fields) and the
+    "ONE closed value" leg REWRITTEN and RENAMED (two values + `joining_wait_days`, `-535` amends `-474` item 4).
+  - `apps/mobile/tests/unit/appeal-status.test.ts` — the whole-view `toEqual` gains `eligibleParams: null`; the fixture
+    `joining_wait_days: null`. `panel-473-family-copy-resolves.test.ts` — the status fixture gains `joining_wait_days: null`.
+  - `apps/admin/tests/membership-check.test.tsx` — the preview fixture re-dated (`fee_paid_on` 30 April → 1 April; the one
+    "paid on" assertion with it) and given the DL7 fields; three `live_check` fixtures gain `joining_wait_outcome`; `finalVoteGate` /
+    `r9Gate` `toEqual` gain the two reasons; `approveBlocked` moved from `toMatchObject` to `toEqual` (TR9). `fee-bank-dates.test.tsx`
+    — the preview fixture gains the DL7 fields.
 
 ### File List
+
+- `friction-budget.md`
+- `.decision-log.md`
+- `_bmad-output/implementation-artifacts/6-39b-joining-wait-at-claim-time.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/planning-artifacts/epics.md`
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-01-joining-wait-family-words.md`
+- `apps/admin/src/modules/claim-verification/MembershipCheckControl.tsx`
+- `apps/admin/src/modules/claim-verification/i18n-en.ts`
+- `apps/admin/src/modules/claim-verification/nominee-errors.ts`
+- `apps/admin/src/modules/cycle-freeze/CycleFreezePage.tsx`
+- `apps/admin/src/modules/cycle-freeze/PendingCaseCard.tsx`
+- `apps/admin/src/routes/VerifierConsoleRoute.tsx`
+- `apps/admin/tests/cycle-freeze-page.test.tsx`
+- `apps/admin/tests/fee-bank-dates.test.tsx`
+- `apps/admin/tests/membership-check.test.tsx`
+- `apps/api/src/modules/claims/claims.appeal.handlers.ts`
+- `apps/api/src/modules/claims/claims.cycle-freeze.handlers.ts`
+- `apps/api/src/modules/claims/claims.membership-check.handlers.ts`
+- `apps/api/src/modules/claims/claims.verification-decision.handlers.ts`
+- `apps/api/src/modules/claims/membership-check-required-message.ts`
+- `apps/api/tests/integration/_joining-wait-fixture.ts`
+- `apps/api/tests/integration/_nominee-name-check-fixture.ts`
+- `apps/api/tests/integration/claims/_fee-bank-date-world.ts`
+- `apps/api/tests/integration/claims/appeal.spec.ts`
+- `apps/api/tests/integration/claims/fee-bank-date-check.spec.ts`
+- `apps/api/tests/integration/claims/joining-wait-length-real-path.spec.ts`
+- `apps/api/tests/integration/claims/membership-check-bank-date-routes.spec.ts`
+- `apps/api/tests/integration/claims/membership-check-joining-wait.spec.ts`
+- `apps/api/tests/integration/claims/membership-check-required-routes.spec.ts`
+- `apps/api/tests/integration/claims/membership-check-submitted.spec.ts`
+- `apps/api/tests/integration/claims/membership-check.spec.ts`
+- `apps/mobile/components/claim/AppealStatusCard.tsx`
+- `apps/mobile/lib/appeal-status.ts`
+- `apps/mobile/tests/unit/appeal-status.test.ts`
+- `apps/mobile/tests/unit/joining-wait-family-copy-resolves.test.ts`
+- `apps/mobile/tests/unit/panel-473-family-copy-resolves.test.ts`
+- `docs/launch-gate-inventory/inventory-roster.md`
+- `packages/contracts/src/claims/appeal.ts`
+- `packages/contracts/src/claims/cycle-freeze.ts`
+- `packages/contracts/src/claims/membership-check.ts`
+- `packages/contracts/src/claims/verification-decision.ts`
+- `packages/contracts/tests/claims-membership-check.test.ts`
+- `packages/contracts/tests/claims-verifier-decision.test.ts`
+- `packages/domain/migrations/0224_claim-membership-check-joining-wait.sql`
+- `packages/domain/migrations/0225_verifier-reason-died-within-joining-wait.sql`
+- `packages/domain/migrations/0226_state-trustee-reason-died-within-joining-wait.sql`
+- `packages/domain/migrations/meta/_journal.json`
+- `packages/domain/src/claim/correction-closure.ts`
+- `packages/domain/src/claim/errors.ts`
+- `packages/domain/src/claim/events.ts`
+- `packages/domain/src/claim/index.ts`
+- `packages/domain/src/claim/joining-wait.ts`
+- `packages/domain/src/claim/membership-check-approval.ts`
+- `packages/domain/src/claim/membership-check-persist.ts`
+- `packages/domain/src/claim/membership-check-read.ts`
+- `packages/domain/src/claim/state-trustee-decision-persist.ts`
+- `packages/domain/src/claim/state-trustee-decision.ts`
+- `packages/domain/src/claim/verifier-decision-persist.ts`
+- `packages/domain/src/claim/verifier-decision.ts`
+- `packages/domain/src/schema/claim_membership_checks.ts`
+- `packages/domain/tests/claim/joining-wait.test.ts`
+- `packages/domain/tests/claim/membership-check-bank-date-gate.test.ts`
+- `packages/domain/tests/claim/membership-checked-event.test.ts`
+- `packages/domain/tests/claim/verifier-decision.test.ts`
+- `packages/domain/tests/integration/_helpers.ts`
+- `packages/domain/tests/integration/claim/fee-bank-date-check.spec.ts`
+- `packages/domain/tests/integration/claim/fee-bank-date-concurrency.spec.ts`
+- `packages/domain/tests/integration/claim/membership-check-approval.spec.ts`
+- `packages/domain/tests/integration/claim/membership-check-concurrency.spec.ts`
+- `packages/domain/tests/integration/claim/membership-check-joining-act.spec.ts`
+- `packages/domain/tests/integration/claim/membership-check-joining-token.spec.ts`
+- `packages/domain/tests/integration/rls/claim-membership-check-policy-regression.spec.ts`
+- `packages/events/src/registry.ts`
+- `packages/i18n/locales/en/claim.json`
+- `packages/i18n/locales/hi/claim.json`
 
 ## Change Log
 
 - 2026-12-01 — v1.0: created by `bmad-create-story 6.39b` at `49c79179` (three read-only research passes); DL1–DL14 PROPOSED; W1 / PQ1 /
   PQ2 for one note at Task 0.5; row `backlog → ready-for-dev` (ledger `2026-12-01a`).
+- 2026-12-01 — v1.2: dev complete (`bmad-dev-story 6.39b on worktree`; ledger `2026-12-01c` start, `2026-12-01d` done). Task 0:
+  `-535` (alone), the Panel note (WRITTEN, ⛔ sent), the records, new row `6-40` (backlog). Tasks 1–8: migrations `0224`–`0226`, the
+  rule, the reads, the check, the gate, the deny code, the family's read and DRAFT words, the staff surfaces, the fences. `ci:local`
+  39 / 41 + the re-run (every red = the pre-existing 6.25 time bomb, 6.39b-D2); browser pass UN-ATTESTED (6.39b-D1). Status →
+  review.
 - 2026-12-01 — v1.1: validated (ledger `2026-12-01b`) — every finding applied. Governance: Niyamavali paraphrased, ⛔ quoted (V-G1); TL1
   trimmed, the refuse-then-told / one review / what a review can change moved into Q1's "what changes" (V-G2, V-G14); TL5 (the identity-wait
   line under the wait — a MATCH to `-474` item 5) and `-535` amending `-474` items 4 and 5 by name (V-G3, V-G4); DL4 by analogy only (V-G5);

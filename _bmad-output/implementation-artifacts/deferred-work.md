@@ -23,6 +23,18 @@ Recorded under [`2026-12-01-535`](../../.decision-log.md#decision-2026-12-01-535
 - **6.39b-Q1–Q3 — the Panel note `trustee-panel-routing-note-2026-12-01-joining-wait-family-words.md`** (WRITTEN, ⛔ sent) — Q1 the
   family's words (blocks GO-LIVE, roster Row 60 (b)); Q2 the payer's start day, Q3 which length (built A, non-blocking). Owner BigDev
   (sends). **Trigger:** the ruling — transcribe it; a B on any re-opens Row 60 (a).
+- **6.39b-D1 — the staff surfaces' REAL-BROWSER pass is UN-ATTESTED** [Story 6.39b AC10, Task 6] — the console's wait line, note
+  and unreadable alert, the deny on the console and on the cycle-freeze page, were proved by component legs only; ⛔ seen in a
+  browser. Roster Row 60 (c)'s staff half stays OPEN on it. Owner BigDev. **Trigger:** this row's code review, or before go-live
+  (Row 60 (c)) — whichever first.
+- **6.39b-D2 — a TIME BOMB in Story 6.25's spec, ⛔ this story's** [found by Story 6.39b's run, 2026-12-01] —
+  `packages/domain/tests/integration/claim/suspicion-staff-email.spec.ts` › "AC2 — WHEN (RE1): the refusal STANDS": its `REFUSED_AT`
+  is fixed at `2026-09-01T06:00Z` and the suspicion refusal's appeal limit is 90 days, so from 2026-12-01 two legs throw
+  `AppealTimeLimitPassedError` ("could be appealed until 2026-11-30") — on `main` too (the dates decide it; ⛔ appeal code changed by
+  6.39b). ⚠ Its JOBS twin fails the same way: `apps/jobs/tests/claim-suspicion-staff-emails-live.test.ts` › "AC2 — another reason,
+  revised off, reversed on appeal, closed …" (`REFUSED_AT` fixed at `2026-09-01T06:00Z` too; `git diff --stat 49c79179 -- apps/jobs`
+  is empty). Fix: date `REFUSED_AT` relative to the DB's `now()` ([[project_ist_vs_utc_test_date_window]] — read `today` from the DB).
+  Owner BigDev. **Trigger:** now — every `ci:local` / CI run is red on it until fixed (a known-failure id is owed).
 
 ## Deferred from: code review of 6-27f-ground-inspection-url-claim-binding-and-uuid-case.md (2026-11-30, HEAD 18e01f43, rebased onto f3a5cf3e)
 

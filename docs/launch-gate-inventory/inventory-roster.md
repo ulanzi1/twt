@@ -1501,6 +1501,11 @@ observes these.
     WRITTEN, ⛔ sent). (c) OPEN — the staff half by this row's browser pass; the MEMBER half waits on row
     `6-40-family-appeal-card-and-claimant-identity` (`backlog`, `-535` item 10). Also owed BEFORE GO-LIVE, outside (a)–(c): the
     helpline's words before a family files (`-535` item 9). ⛔ Leg moves.
+  - **2026-12-01 (later) — (a) built on the branch, ⛔ met** (Story 6.39b, Task 8; branch `story/6-39b-joining-wait-at-claim-time`,
+    ⛔ on `main`): the membership check computes, stores and gates the joining wait (`0224`–`0226`), the deny reason and the
+    family's draft line are built. (a) is MET only by the landing line, with the landed SHA. (b) OPEN — the Panel's approval of the
+    words is owed. (c) OPEN — the staff surfaces' real-browser pass is UN-ATTESTED (`deferred-work.md` 6.39b-D1); the member half
+    waits on row `6-40`. ⛔ Leg moves.
 
 
 ## Row 61 — Story 3.16: photos of ID documents when DigiLocker does not work (decision-authored, `-531` / `-532`)

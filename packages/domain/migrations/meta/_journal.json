@@ -1583,6 +1583,13 @@
       "when": 1797999360000,
       "tag": "0226_state-trustee-reason-died-within-joining-wait",
       "breakpoints": true
+    },
+    {
+      "idx": 227,
+      "version": "7",
+      "when": 1797999420000,
+      "tag": "0227_marketplace-member-offers",
+      "breakpoints": true
     }
   ]
 }

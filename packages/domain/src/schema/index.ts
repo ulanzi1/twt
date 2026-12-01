@@ -534,6 +534,8 @@ export * from './marketplace_lead_handoffs.js';
 export * from './marketplace_partner_form_visits.js';
 export * from './marketplace_partner_form_counts.js';
 export * from './marketplace_partner_form_totals.js';
+// Story 12.3 (0227) — the curated order of the member's offer shelf (`-538` QE3 A; 12.1 C12: mutable data in its own table).
+export * from './marketplace_module_shelf_positions.js';
 // Story 13.2 (0199) — the field-worker attribution-code registry: one permanent Pariwar-scoped 6-digit code per field worker
 // + the durable allocation-exhaustion flags (both append-only for every role — grant + guard triggers, bypassed only by replica
 // mode or DDL; tenant-isolated).

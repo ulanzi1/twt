@@ -314,6 +314,8 @@ export * from './marketplace-lead-handoffs-rls.js';
 export * from './marketplace-partner-form-visits-rls.js';
 export * from './marketplace-partner-form-counts-rls.js';
 export * from './marketplace-partner-form-totals-rls.js';
+// Story 12.3 (0227) — the shelf positions: select / insert / update (the UPSERT). ⛔ `FOR ALL`, ⛔ DELETE.
+export * from './marketplace-module-shelf-positions-rls.js';
 // Story 13.2 (0199) — field_worker_attribution_codes + attribution_code_allocation_flags tenant-isolation policies (select /
 // insert only, ⛔ `FOR ALL` — both tables are append-only).
 export * from './field-worker-attribution-codes-rls.js';

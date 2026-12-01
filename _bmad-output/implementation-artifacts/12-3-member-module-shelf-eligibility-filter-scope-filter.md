@@ -985,7 +985,7 @@ Each line that APPEARS ON THE CONSENT FORM is in PQ3's table, never here.
         (`-486`); the roster row; a dated pointer under Story 3.14 in `epics.md` for RD5 (QE20). NOT in 0.4 (each record waits for
         its evidence — [[feedback_record_unattested_no_backfill]]): the Row 26 / Row 54 (g) lines go with the migration
         (Task 1); the QE26 bullet goes with the code (Task 2); Row 54 (d) / Row 55 / Row 54 (i) go in Task 9.
-- [ ] **Task 1 — migration (AC9, AC10)** — under EITHER QE3 arm: `NNNN_marketplace-member-offers.sql` (≥ `0227`; re-grep every
+- [x] **Task 1 — migration (AC9, AC10)** — under EITHER QE3 arm: `NNNN_marketplace-member-offers.sql` (≥ `0227`; re-grep every
       branch and worktree first) + journal entry (`when` above every sibling's). Always: `GRANT SELECT` to `twt_service` on
       `marketplace_lead_handoffs` and `marketplace_partners` (QE18, the `0217` precedent). QE3 A: the positions table,
       drizzle schema `schema/marketplace_module_shelf_positions.ts` (exported) and its policies in
@@ -1249,12 +1249,27 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story` ("12.3 on worktree, rebase
 
 ### Completion Notes List
 
+- **Task 1 (2026-12-01)** — migration `0227` (journal idx 227, `when` 1797999420000, above 6.39b's `0226`): `twt_service` SELECT on
+  `marketplace_lead_handoffs` + `marketplace_partners` (QE18) and the table `marketplace_module_shelf_positions` (QE3 A — PK
+  `module_id`, composite FK, CHECK 1–9999, INSERT narrowed to exclude `updated_at`, UPDATE on the four mutable columns, ⛔ DELETE,
+  FORCE RLS + three per-command policies). Applied to a FRESH `postgres:16.16-alpine` container (`twt-12-3-pg`, :5448, 227 migrations).
+  `member-offers-schema.spec.ts` 7/7; three committed mutants (revoke the partners grant, FORCE off, DELETE granted) turned 4 legs RED,
+  restored → green. `db:check` fine; tsc + eslint clean. Row 26 and Row 54 (g) dated lines in the same commit.
+
 - 2026-12-01 — story created by `bmad-create-story 12.3` (Claude Opus 5.5): context from five read-only research passes
   (governance, prior stories, domain/API, mobile, planning docs). Ultimate context engine analysis completed — comprehensive
   developer guide created. Task 0 is next: BigDev answers QE3 / QE12 / QE16 / QE21, reads the Hindi, and the Panel note
   (PQ1–PQ3) is written before the author-commit.
 
 ### File List
+
+- `packages/domain/migrations/0227_marketplace-member-offers.sql` (new) · `packages/domain/migrations/meta/_journal.json`
+- `packages/domain/src/schema/marketplace_module_shelf_positions.ts` (new) · `packages/domain/src/schema/index.ts`
+- `packages/domain/src/policies/marketplace-module-shelf-positions-rls.ts` (new) · `packages/domain/src/policies/index.ts`
+- `packages/domain/tests/integration/marketplace/member-offers-schema.spec.ts` (new)
+- Records: `_bmad-output/implementation-artifacts/12-3-member-module-shelf-eligibility-filter-scope-filter.md`,
+  `_bmad-output/implementation-artifacts/sprint-status.yaml`, `_bmad-output/implementation-artifacts/deferred-work.md`,
+  `_bmad-output/planning-artifacts/epics.md`, `docs/launch-gate-inventory/inventory-roster.md`
 
 ### Change Log
 

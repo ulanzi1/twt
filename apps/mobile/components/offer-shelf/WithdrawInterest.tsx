@@ -7,7 +7,13 @@
 // One key per press; an unknown outcome (a timeout) locks the buttons and offers "Check again", which reuses the SAME key (the server
 // answers a repeat with the same 200). P3 — a 404 and a busy answer are said INSIDE the confirmation: the question and both buttons stay
 // up after the answer, so a line beneath the plain Withdraw button would never be on screen.
+// Third pass: ONE press at a time (P30 — the P24 cause: Tamagui's `disabled` lags on Fabric, so two presses can land in one tick and the
+// second's 409 could turn "withdrawn" into "busy"); an answer that never came (any non-ApiError) and a 409 `idempotency_in_progress`
+// KEEP the key (P31 — the withdraw may be recorded; the next press asks with the SAME key and the server answers the first answer). Both
+// still say the busy line ("try again"): ⛔ new words (12.3-W10).
 
+import { ApiError } from '@twt/api-client'
+import { MEMBER_OFFERS_ERROR_CODES as CODES } from '@twt/contracts'
 import { useRef, useState } from 'react'
 import { Button, Text, XStack, YStack } from 'tamagui'
 
@@ -28,21 +34,30 @@ export function WithdrawInterest({ moduleId }: { moduleId: string }): React.Reac
   // live region on Android, `announce()` on iOS — never both).
   useAnnounceOnChange(confirming ? t('interests.withdrawConfirm') : null, { skipInitial: true })
 
+  const flight = useRef(false)
+
   const run = async (): Promise<void> => {
-    if (key.current === null) key.current = newIdempotencyKey()
-    setOutcome(null)
+    if (flight.current) return
+    flight.current = true
     try {
-      await withdraw.mutateAsync({ moduleId, idempotencyKey: key.current })
-      key.current = null
-      setConfirming(false)
-      setOutcome('done')
-    } catch (err) {
-      if (err instanceof CallTimeoutError) {
-        setOutcome('unknown') // ⛔ a failure: the same key is reused by "Check again"
-        return
+      if (key.current === null) key.current = newIdempotencyKey()
+      setOutcome(null)
+      try {
+        await withdraw.mutateAsync({ moduleId, idempotencyKey: key.current })
+        key.current = null
+        setConfirming(false)
+        setOutcome('done')
+      } catch (err) {
+        if (err instanceof CallTimeoutError) {
+          setOutcome('unknown') // ⛔ a failure: the same key is reused by "Check again"
+          return
+        }
+        const mayBeRecorded = !(err instanceof ApiError) || err.code === CODES.idempotencyInProgress
+        if (!mayBeRecorded) key.current = null
+        setOutcome(offerErrorCode(err) === CODES.offerNotFound ? 'gone' : 'busy')
       }
-      key.current = null
-      setOutcome(offerErrorCode(err) === 'module.offer_not_found' ? 'gone' : 'busy')
+    } finally {
+      flight.current = false
     }
   }
 

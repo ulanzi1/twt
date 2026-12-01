@@ -523,6 +523,36 @@ describe('the interest form (QE5, QE8, QE9, QE10)', () => {
     expect(mock.showInterest).toHaveBeenCalledTimes(1)
   })
 
+  it('third pass (P29) — a reload that FAILS after "details changed" can be retried IN PLACE: "Check again" reloads, and a reload that lands re-enables Submit with the NEW digest', async () => {
+    mock.params = { moduleId: TS }
+    const retry = deferred<ReturnType<typeof form>>()
+    mock.interestForm
+      .mockResolvedValueOnce(form('hi'))
+      .mockRejectedValueOnce(new ApiError(429, 'rate_limited', 'x')) // a 4xx is not retried by the query (a 5xx is, twice)
+      .mockReturnValueOnce(retry.promise)
+    mock.showInterest.mockRejectedValueOnce(new ApiError(409, 'module.details_changed', 'x'))
+    app(createElement(OfferInterestScreen))
+    await screen.findByTestId('offer-submit')
+    fireEvent.click(screen.getByTestId('offer-submit'))
+    expect(await screen.findByTestId('offer-form-stale')).toHaveTextContent(tm('offers.loadFailed'))
+    const reload = screen.getByTestId('offer-form-reload')
+    expect(reload).toHaveTextContent(tm('offers.checkAgain'))
+    expect(reload).toBeEnabled()
+    expect(screen.getByTestId('offer-submit')).toBeDisabled()
+    fireEvent.click(reload)
+    await waitFor(() => expect(mock.interestForm).toHaveBeenCalledTimes(3))
+    expect(screen.getByTestId('offer-form-reload')).toBeDisabled() // one reload at a time
+    expect(screen.getByTestId('offer-form-reload')).toHaveAttribute('aria-disabled', 'true')
+    await act(async () => retry.resolve({ ...form('hi'), details_digest: 'c'.repeat(64) }))
+    await waitFor(() => expect(screen.getByTestId('offer-submit')).toBeEnabled())
+    expect(screen.queryByTestId('offer-form-stale')).toBeNull()
+    expect(screen.queryByTestId('offer-form-reload')).toBeNull()
+    mock.showInterest.mockResolvedValueOnce({ shown_at: '2026-12-01' })
+    fireEvent.click(screen.getByTestId('offer-submit'))
+    await waitFor(() => expect(mock.showInterest).toHaveBeenCalledTimes(2))
+    expect((mock.showInterest.mock.calls[1] as [string, { details_digest: string }])[1].details_digest).toBe('c'.repeat(64))
+  })
+
   it.each(['android', 'ios'] as const)('P9 — an outcome line is SPOKEN once on %s (the live region on Android, announce() on iOS — never both)', async (os) => {
     mock.os = os
     mock.params = { moduleId: TS }
@@ -975,6 +1005,40 @@ describe('withdraw (QE15, QE17; TR20)', () => {
     expect(screen.queryByTestId('offer-withdraw-gone')).toBeNull()
     expect(screen.queryByTestId('offer-withdraw-gone-kept')).toBeNull()
     expect(mock.withdraw).toHaveBeenCalledTimes(2) // reopening called nothing
+  })
+
+  it('third pass (P30) — two presses on "Withdraw" in ONE tick send ONE request; the line says it is done', async () => {
+    const first = deferred<{ withdrawn: boolean }>()
+    mock.withdraw.mockReturnValueOnce(first.promise).mockRejectedValue(new ApiError(409, 'module.idempotency_in_progress', 'x'))
+    app(createElement(WithdrawInterest, { moduleId: TS }))
+    await confirm()
+    const yes = screen.getByTestId('offer-withdraw-yes')
+    act(() => {
+      fireEvent.click(yes)
+      fireEvent.click(yes)
+    })
+    await waitFor(() => expect(mock.withdraw).toHaveBeenCalledTimes(1))
+    await act(async () => first.resolve({ withdrawn: true }))
+    expect(await screen.findByTestId('offer-withdrawn')).toHaveTextContent(tm('interests.withdrawn'))
+    await act(async () => undefined)
+    expect(mock.withdraw).toHaveBeenCalledTimes(1)
+    expect(screen.queryByTestId('offer-withdraw-busy')).toBeNull()
+  })
+
+  it.each([
+    ['a dropped connection (no answer)', () => new TypeError('Network request failed')],
+    ['a 409 idempotency_in_progress', () => new ApiError(409, 'module.idempotency_in_progress', 'x')],
+  ])('third pass (P31) — %s may be RECORDED: the busy line, and the next press asks with the SAME key', async (_label, makeError) => {
+    mock.withdraw.mockRejectedValueOnce(makeError())
+    app(createElement(WithdrawInterest, { moduleId: TS }))
+    await confirm()
+    fireEvent.click(screen.getByTestId('offer-withdraw-yes'))
+    expect(await screen.findByTestId('offer-withdraw-busy')).toHaveTextContent(tm('offers.busy'))
+    mock.withdraw.mockResolvedValueOnce({ withdrawn: true })
+    fireEvent.click(screen.getByTestId('offer-withdraw-yes'))
+    await waitFor(() => expect(mock.withdraw).toHaveBeenCalledTimes(2))
+    expect(keyOf(1)).toBe(keyOf(0))
+    expect(await screen.findByTestId('offer-withdrawn')).toBeInTheDocument()
   })
 
   it('P3 — a timeout is UNKNOWN: "Check again" reuses the SAME key and the repeat\'s 200 says it is done', async () => {

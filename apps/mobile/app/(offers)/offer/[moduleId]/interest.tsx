@@ -5,8 +5,9 @@
 // the partner handles them under its own terms, then the consent sentence and ONE button. A language never chosen is a REQUIRED
 // choice (हिन्दी / English, ⛔ preselected — QE9); the button stays off until one is picked. ⛔ "Once per offer" (`-537` Q2 A).
 // ONE Idempotency-Key per press, REUSED by "Check again" after an UNKNOWN outcome — a timeout, a dropped connection (any non-ApiError)
-// or a 409 `idempotency_in_progress` (Back and the button lock until it is answered). ⛔ A lead id anywhere: the server derives it from
-// the key. The answers (`interestFailure`, code review P1): 409 details changed ⇒ the form reloads and says so; 409 already shown ⇒
+// or a 409 `idempotency_in_progress`. Back is held only for a TIMEOUT, until it is answered (P18 — see `held` below); the button is off
+// while a request is pending. ⛔ A lead id anywhere: the server derives it from the key. The answers (`interestFailure`, code review
+// P1): 409 details changed ⇒ the form reloads and says so; 409 already shown ⇒
 // said; ONLY a 404 ⇒ "no longer available"; 503 / any 5xx / 429 ⇒ try again (the SAME key); any other refusal ⇒ try again (a new key).
 // P6 — the body carries `locale`, the language the screen RENDERED the consent words in: the server records that sentence, in that
 // language, as `checkboxTextShown`. P17 — a recorded interest is SPOKEN (the line the card shows) before the form leaves.
@@ -93,7 +94,8 @@ export default function OfferInterestScreen(): React.ReactElement {
   const languageName = (l: MemberOfferLanguage): string => tc(l === 'hi' ? 'language.option_hi' : 'language.option_en')
   const ready = !needsLanguage || language !== null
   // After "details changed" the form is RELOADED; until that read has landed the digest on screen is the OLD one (a failed reload keeps
-  // the old data), so Submit waits for it — and a failed reload is SAID (P25).
+  // the old data), so Submit waits for it — and a failed reload is SAID (P25), with "Check again" beside it to reload in place: nothing
+  // else re-reads this form (⛔ focus, ⛔ foreground), so without it Submit stayed off until the member left (third pass, P29).
   const staleLine = outcome === 'changed' && form.isRefetchError ? readFailureLine(form.error, true) : null
   const stale = outcome === 'changed' && (form.isFetching || form.isRefetchError)
 
@@ -224,7 +226,20 @@ export default function OfferInterestScreen(): React.ReactElement {
               testID="offer-submit-outcome"
             />
           ) : null}
-          {staleLine !== null ? <AnnouncedText text={staleLine} fontSize="$3" testID="offer-form-stale" /> : null}
+          {staleLine !== null ? (
+            <YStack gap={8}>
+              <AnnouncedText text={staleLine} fontSize="$3" testID="offer-form-stale" />
+              <Button
+                accessibilityRole="button"
+                disabled={form.isFetching}
+                accessibilityState={{ disabled: form.isFetching }}
+                onPress={() => void form.refetch()}
+                testID="offer-form-reload"
+              >
+                {t('offers.checkAgain')}
+              </Button>
+            </YStack>
+          ) : null}
         </YStack>
       </ScrollView>
     </YStack>

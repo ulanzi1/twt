@@ -125,3 +125,10 @@ describe('the leaf stays a leaf (Story 6.39b AC6; TR6)', () => {
     expect(typeof leaf.resolveMembershipCheckApprovalState).toBe('function');
   });
 });
+
+describe('N6 — the fee rule is unchanged (Story 6.39b AC13)', () => {
+  it('⭐ the blocking fee outcomes are exactly `-473` Q1 B\'s two — pinned by value (this file\'s gate is edited)', async () => {
+    const { MEMBERSHIP_CHECK_BLOCKING_FEE_OUTCOMES } = await import('../../src/claim/membership-check-approval.js');
+    expect([...MEMBERSHIP_CHECK_BLOCKING_FEE_OUTCOMES]).toEqual(['after_death', 'same_day']);
+  });
+});

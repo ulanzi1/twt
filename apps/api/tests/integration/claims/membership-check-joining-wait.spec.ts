@@ -13,6 +13,8 @@
 //   (vi)  the IST boundary — a joining instant at 18:30:00Z counts as the NEXT Indian day (and 18:29:59Z as the same day);
 //   (vii) a death ON the joining day ⇒ `fee_blocks_approval: true`, `within_wait`, `wait_blocks_approval: false` (N5).
 
+import { Writable } from 'node:stream';
+
 import { FEE_BANK_DATE_STEP_UP_CONTEXT } from '@twt/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -30,12 +32,20 @@ describe.skipIf(!hasDatabase)('Story 6.39b — the membership check computes the
   let fakeWebauthn: FakeWebAuthnProvider;
   let W: FeeBankDateWorld;
   const createdUserIds: string[] = [];
+  // AC11 (footgun #73 (b)) — test servers run `logger: false` unless given a stream: capture EVERY log line of this server.
+  const logLines: string[] = [];
 
   beforeAll(async () => {
     fakeWebauthn = new FakeWebAuthnProvider();
     td = await buildTestDeps({ webauthn: fakeWebauthn });
     deps = td.deps;
-    app = await buildServer(deps);
+    const logStream = new Writable({
+      write(chunk: Buffer, _enc, done) {
+        logLines.push(chunk.toString('utf-8'));
+        done();
+      },
+    });
+    app = await buildServer(deps, { logStream });
     await app.ready();
     W = feeBankDateWorld({ td, deps, app, fakeWebauthn, createdUserIds });
   });
@@ -298,5 +308,43 @@ describe.skipIf(!hasDatabase)('Story 6.39b — the membership check computes the
     expect((await recheck(da2, over, notConfirmed)).statusCode).toBe(201);
     expect((await preview(da2, over)).gate).toEqual({ passed: false, reason: 'identity_not_confirmed' });
     expect(await family(over)).toMatchObject({ identity_check_waiting: true });
+  });
+
+  // ── ⭐ AC11 (N8) — ⛔ date in an event payload, a captured log line or an audit context ──────────────────────────────
+  it('⭐ AC11 — the planted date of death (1 May), joining day (10 April) and the wait\'s last day (24 April) reach ⛔ event, ⛔ log line, ⛔ audit — read, refusal and record', async () => {
+    const JOINING_DAY = '2026-04-10';
+    const LAST_DAY = '2026-04-24';
+    const w = await W.world({ fee: 'before_death', paidAt: `${JOINING_DAY}T06:00:00.000Z`, lockInDays: 15 });
+    const da = await W.staff(w, ['district_admin'], 'Anita (District Admin)');
+    const before = logLines.length;
+    // The read, a refusal (a stale review token), the record.
+    const p = await preview(da, w);
+    const refused = await da.client.inject({
+      method: 'POST',
+      url: checkUrl(w),
+      payload: { expected_live_review_id: '00000000-0000-4000-8000-000000000000', expected_live_check_id: null, expected_fee_bank_date_id: null, identity_outcome: 'not_required' },
+    });
+    expect(refused.statusCode).toBe(409);
+    expect((await recheck(da, w)).statusCode).toBe(201);
+
+    // ⚠ The POSITIVE controls: the planted values ARE reachable by this test (the staff-only preview shows them), and the
+    // captured stream DID record this test's requests (the claim id is in it) — so an empty search below means something.
+    expect(p).toMatchObject({ date_of_death: DEATH, joining_wait_last_day: LAST_DAY, fee_paid_on: JOINING_DAY });
+    const logs = logLines.slice(before).join('\n');
+    expect(logs.length).toBeGreaterThan(0);
+    expect(logs).toContain(w.claimCaseId);
+
+    const events = await td.pool.query<{ payload: unknown }>(`SELECT payload FROM events_log WHERE stream_id = ANY($1::uuid[])`, [[w.claimCaseId, w.memberId]]);
+    const audits = [
+      ...W.auditsFor('admin_claim.membership_check_read', w.claimCaseId),
+      ...W.auditsFor('admin_claim.membership_check_rejected', w.claimCaseId),
+      ...W.auditsFor('admin_claim.membership_checked', w.claimCaseId),
+    ];
+    expect(audits.map((a) => a.type).sort()).toEqual(['admin_claim.membership_check_read', 'admin_claim.membership_check_read', 'admin_claim.membership_check_rejected', 'admin_claim.membership_checked']);
+    // The success line DOES carry the wait (codes, the length, the lock-in id) — the control that the search is over real lines.
+    expect(audits.find((a) => a.type === 'admin_claim.membership_checked')!.context).toMatchObject({ joining_wait_outcome: 'wait_completed', joining_wait_days: 15 });
+    for (const [where, text] of [['events', JSON.stringify(events.rows)], ['logs', logs], ['audits', JSON.stringify(audits)]] as const) {
+      for (const planted of [DEATH, JOINING_DAY, LAST_DAY]) expect(text, `${where} carry ${planted}`).not.toContain(planted);
+    }
   });
 });

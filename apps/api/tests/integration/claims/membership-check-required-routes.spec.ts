@@ -148,7 +148,7 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership-check wait on every
       [claimCaseId],
     );
   /** Replace the live check with a RAW one of the given outcome, against the claim's current accepted review. */
-  const checkOf = (w: World, over: { feeOutcome?: 'before_death' | 'same_day' | 'after_death'; identityOutcome?: 'confirmed' | 'not_confirmed' } = {}) =>
+  const checkOf = (w: World, over: { feeOutcome?: 'before_death' | 'same_day' | 'after_death'; identityOutcome?: 'confirmed' | 'not_confirmed'; waitOutcome?: 'wait_completed' | 'within_wait' | null } = {}) =>
     inScope(w.pariwarId, async (s) => {
       const snap = await claim.readDeathCertificateSnapshot(s.tx, ids.pariwarId(w.pariwarId), ids.claimId(w.claimCaseId));
       return seedMembershipCheck(s, {
@@ -168,6 +168,9 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership-check wait on every
     stale: 'The certificate changed since the membership check — check again.',
     identity_not_confirmed: "The person's identity has not been confirmed.",
     fee_after_death: 'The membership check found the member had not joined (paid the joining fee, or pressed Submit) before the date of death on the certificate. No drive can open for this claim.',
+    // ⭐ Story 6.39b (DL10 items 2 and 1c — `2026-12-01-535` item 2, approved word for word).
+    wait_not_checked: 'This membership check was recorded before the joining wait was checked — check again.',
+    within_joining_wait: 'The membership check found the member died within the joining wait. No drive can open for this claim.',
   } as const;
 
   /** The ONE assertion every route makes: 409, its OWN prefix, the reason, the approved words — ⛔ a refusal. */
@@ -197,6 +200,11 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership-check wait on every
     expectWaits(await daApprove(da, w), 'verifier_decision', 'identity_not_confirmed');
     await checkOf(w, { feeOutcome: 'after_death' });
     expectWaits(await daApprove(da, w), 'verifier_decision', 'fee_after_death');
+    // ⭐ Story 6.39b (AC6) — the two new reasons, in their approved words.
+    await checkOf(w, { waitOutcome: null });
+    expectWaits(await daApprove(da, w), 'verifier_decision', 'wait_not_checked');
+    await checkOf(w, { waitOutcome: 'within_wait' });
+    expectWaits(await daApprove(da, w), 'verifier_decision', 'within_joining_wait');
     // ⛔ None of them moved the claim: it WAITS.
     expect(await stateOf(w.claimCaseId)).toBe('verification_in_progress');
     await checkOf(w);
@@ -344,6 +352,41 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership-check wait on every
     expectWaits(await cycleDecision(pa, w, { action: 'approve' }), 'cycle_freeze', 'fee_after_death');
     // …and the final-vote deny with the dedicated reason ends it.
     const ok = await feeDeny();
+    expect(ok.statusCode, ok.body).toBe(201);
+    expect(await stateOf(w.claimCaseId)).toBe('denied');
+  });
+
+  // ── ⭐ Story 6.39b (AC7; DL8) — `died_within_joining_wait`, guarded on both routes ─────────────────────────────────
+  const WAIT_NOT_SHOWN = 'This reason can be used only while the membership check shows the member died within the joining wait.';
+
+  it('⭐ Story 6.39b AC7 — P1: `died_within_joining_wait` is 409 `verifier_decision.died_within_joining_wait_not_shown` until the gate shows the wait; `fee_paid_after_death` is refused while it does; then the code ends the claim', async () => {
+    const w = await seedWorld();
+    const da = await staff(w.pariwarId, 'district_admin');
+    const waitDeny = () => daDecision(da, w, { outcome: 'denied', reason_code: 'died_within_joining_wait', rationale: 'The member died within the joining wait.' });
+    const refused = await waitDeny();
+    expect(refused.statusCode, refused.body).toBe(409);
+    expect(errOf(refused.body)).toMatchObject({ code: 'verifier_decision.died_within_joining_wait_not_shown', message: WAIT_NOT_SHOWN });
+    expect((await daDecision(da, w, { outcome: 'approved', reason_code: 'died_within_joining_wait', rationale: 'x' })).statusCode).toBe(400);
+    await checkOf(w, { waitOutcome: 'within_wait' });
+    const fee = await daDecision(da, w, { outcome: 'denied', reason_code: 'fee_paid_after_death', rationale: 'x' });
+    expect(errOf(fee.body)).toMatchObject({ code: 'verifier_decision.fee_paid_after_death_not_shown' });
+    const ok = await waitDeny();
+    expect(ok.statusCode, ok.body).toBe(201);
+    expect(await stateOf(w.claimCaseId)).toBe('denied');
+  });
+
+  it('⭐ Story 6.39b AC7 — the FINAL VOTE: 409 `cycle_freeze.died_within_joining_wait_not_shown` until a re-check finds the death within the wait; then the approve waits and the deny with the code ends it', async () => {
+    const w = await seedWorld();
+    const da = await staff(w.pariwarId, 'district_admin');
+    expect((await daApprove(da, w)).statusCode).toBe(201);
+    const pa = await staff(w.pariwarId, 'pariwar_admin');
+    const waitDeny = () => cycleDecision(pa, w, { action: 'deny', reason_code: 'died_within_joining_wait', rationale: 'The member died within the joining wait.' });
+    const refused = await waitDeny();
+    expect(refused.statusCode, refused.body).toBe(409);
+    expect(errOf(refused.body)).toMatchObject({ code: 'cycle_freeze.died_within_joining_wait_not_shown', message: WAIT_NOT_SHOWN });
+    await checkOf(w, { waitOutcome: 'within_wait' });
+    expectWaits(await cycleDecision(pa, w, { action: 'approve' }), 'cycle_freeze', 'within_joining_wait');
+    const ok = await waitDeny();
     expect(ok.statusCode, ok.body).toBe(201);
     expect(await stateOf(w.claimCaseId)).toBe('denied');
   });

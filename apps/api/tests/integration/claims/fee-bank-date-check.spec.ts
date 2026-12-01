@@ -107,10 +107,14 @@ describe.skipIf(!hasDatabase)('Story 6.39a — the membership check uses the ban
     return { w, da, fo };
   }
 
-  it('⭐ AC5 — a bank date the day BEFORE the death: the preview shows `bank`, the record and `before_death`; the re-check stores `bank` + the id; the gate passes', async () => {
+  // ⭐ Story 6.39b (TR2) — RE-DATED: the bank date was the day before the death (30 April); with the world's 15-day joining
+  // wait counted from that day (DL2), the death would now fall within the wait. 10 April keeps this leg's meaning — a bank
+  // date before the death lets the claim go ahead — with the wait over (last day 24 April). The 30 April boundary of the FEE
+  // rule is kept by the within-wait twin just below.
+  it('⭐ AC5 — a bank date BEFORE the death (10 April — the wait over too): the preview shows `bank`, the record and `before_death`; the re-check stores `bank` + the id; the gate passes', async () => {
     const { w, da, fo } = await held();
     expect((await preview(da, w)).gate).toEqual({ passed: false, reason: 'fee_after_death' });
-    const recordId = await bankDate(fo, w, '2026-04-30');
+    const recordId = await bankDate(fo, w, '2026-04-10');
     // Until the District Admin checks again, the claim WAITS on the new reason (N4).
     const p = await preview(da, w);
     expect(p.gate).toEqual({ passed: false, reason: 'bank_date_recorded' });
@@ -119,7 +123,8 @@ describe.skipIf(!hasDatabase)('Story 6.39a — the membership check uses the ban
       fee_date_source: 'bank',
       fee_outcome: 'before_death',
       fee_blocks_approval: false,
-      fee_bank_date: { record_id: recordId, bank_credit_date: '2026-04-30', reason_code: 'recorded_by_family_after_death', recorded_by_display: 'Meera (Finance Officer)' },
+      fee_bank_date: { record_id: recordId, bank_credit_date: '2026-04-10', reason_code: 'recorded_by_family_after_death', recorded_by_display: 'Meera (Finance Officer)' },
+      joining_wait_outcome: 'wait_completed', // Story 6.39b — counted from the bank day (DL2)
     });
     const res = await recheck(da, w);
     expect(res.statusCode, res.body).toBe(201);
@@ -132,7 +137,16 @@ describe.skipIf(!hasDatabase)('Story 6.39a — the membership check uses the ban
     // The READ line names the source and the record considered too (DL12; code review 2026-11-27) — codes and ids only.
     const read = W.auditsFor('admin_claim.membership_check_read', w.claimCaseId).at(-1)!;
     expect(read.context).toMatchObject({ fee_date_source: 'bank', fee_bank_date_id: recordId });
-    expect(JSON.stringify(line).includes('2026-04-30')).toBe(false);
+    expect(JSON.stringify(line).includes('2026-04-10')).toBe(false);
+  });
+
+  it('⭐ Story 6.39b — the within-wait twin: a bank date the day BEFORE the death (30 April) passes the FEE rule (`before_death`) but the death is within the wait counted from it ⇒ the gate answers `within_joining_wait`', async () => {
+    const { w, da, fo } = await held();
+    await bankDate(fo, w, '2026-04-30');
+    expect((await preview(da, w))).toMatchObject({ fee_outcome: 'before_death', fee_blocks_approval: false, joining_wait_last_day: '2026-05-14', joining_wait_outcome: 'within_wait', wait_blocks_approval: true });
+    expect((await recheck(da, w)).statusCode).toBe(201);
+    expect(await liveCheck(w)).toMatchObject({ fee_outcome: 'before_death', fee_date_source: 'bank' });
+    expect((await preview(da, w)).gate).toEqual({ passed: false, reason: 'within_joining_wait' });
   });
 
   it('⭐⭐ AC5 / PQ3 (`2026-11-27-511` Q3 A) — a bank date ON the day of death ⇒ `same_day`, and the gate answers `fee_after_death`', async () => {
@@ -255,7 +269,9 @@ describe.skipIf(!hasDatabase)('Story 6.39a — the membership check uses the ban
       });
     // The control: the gate answers `fee_after_death` (fee before identity) ⇒ ⛔ the line already; the bank date changes the reason.
     const fo = await W.staff(w, ['finance_officer']);
-    await bankDate(fo, w, '2026-04-30');
+    // Story 6.39b (TR2) — re-dated from 30 April: the re-check below must reach the IDENTITY wait, so the death must be after
+    // the joining wait counted from the bank day (10 April + 15 ⇒ last day 24 April).
+    await bankDate(fo, w, '2026-04-10');
     expect((await preview(da, w)).gate).toEqual({ passed: false, reason: 'bank_date_recorded' });
     expect(j(await family())).toMatchObject({ identity_check_waiting: false });
     const deny = await feeDeny(da, w);

@@ -1288,13 +1288,16 @@ export function isClosureReasonValidFor(decision: ClosureSuperAdminDecision, rea
  * The trustee reason codes a Super Admin REFUSAL may carry: those valid for `denied`, minus the three that belong to
  * other acts — `r9_panel_denied` (a panel VOTE's outcome), `concealment_upheld` (needs the live concealment signal
  * the vote resolves — ⛔ this surface's) and ⭐ Story 6.39's `fee_paid_after_death` (the FINAL VOTE's reason, accepted
- * there only while the live membership check says so — ⛔ this surface's: DL9 (b), DL12). Pure.
+ * there only while the live membership check says so — ⛔ this surface's: DL9 (b), DL12) — and ⭐ Story 6.39b's
+ * `died_within_joining_wait`, for the same reason (DL8; TR17: the exclusion list ADMITS a new deny-only code by default).
+ * Pure.
  */
 export function isSuperAdminRefusalReasonCode(code: string): code is StateTrusteeReasonCode {
   return (
     code !== 'r9_panel_denied' &&
     code !== 'concealment_upheld' &&
     code !== 'fee_paid_after_death' &&
+    code !== 'died_within_joining_wait' &&
     isTrusteeReasonCodeValidForOutcome('denied', code as StateTrusteeReasonCode)
   );
 }

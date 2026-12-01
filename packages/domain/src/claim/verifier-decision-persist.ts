@@ -45,7 +45,12 @@ import { assertClaimContactRecorded } from './claim-contact-check.js';
 import { SuspicionReasonLockedError, WarningReasonUngroundedError } from './errors.js';
 import { intakeAdvisoryLockKey } from './icp-lock.js';
 import { POST_DEATH_NOMINEE_CHANGE_REASON_CODE } from './suspicion-refusal.js';
-import { FEE_PAID_AFTER_DEATH_REASON_CODE, assertFeePaidAfterDeathShown } from './membership-check-approval.js';
+import {
+  DIED_WITHIN_JOINING_WAIT_REASON_CODE,
+  FEE_PAID_AFTER_DEATH_REASON_CODE,
+  assertFeePaidAfterDeathShown,
+  assertWithinJoiningWaitShown,
+} from './membership-check-approval.js';
 import { assertClaimApprovable } from './nominee-name-check.js';
 import { projectClaimState } from './project.js';
 import {
@@ -378,6 +383,10 @@ export async function adjudicateClaim(
   if (input.reasonCode === FEE_PAID_AFTER_DEATH_REASON_CODE) {
     await assertFeePaidAfterDeathShown(db, input.pariwarId, input.claimCaseId, claimRow.deceasedMemberId);
   }
+  // ⭐ Story 6.39b (DL8) — the twin: `died_within_joining_wait` only while the gate answers `within_joining_wait`.
+  if (input.reasonCode === DIED_WITHIN_JOINING_WAIT_REASON_CODE) {
+    await assertWithinJoiningWaitShown(db, input.pariwarId, input.claimCaseId, claimRow.deceasedMemberId);
+  }
 
   // (a) Enter review in the write path when still gathering signals (D-C) — approve/deny ONLY.
   if (claimRow.currentState === 'verification_in_progress') {
@@ -675,6 +684,10 @@ export async function reviseDecision(
   // so, exactly as the first decision does (a same-outcome revise can switch reason codes).
   if (input.reasonCode === FEE_PAID_AFTER_DEATH_REASON_CODE) {
     await assertFeePaidAfterDeathShown(db, input.pariwarId, input.claimCaseId, claimRow.deceasedMemberId);
+  }
+  // ⭐ Story 6.39b (DL8) — likewise for `died_within_joining_wait`.
+  if (input.reasonCode === DIED_WITHIN_JOINING_WAIT_REASON_CODE) {
+    await assertWithinJoiningWaitShown(db, input.pariwarId, input.claimCaseId, claimRow.deceasedMemberId);
   }
   // ⭐ Story 6.23a (NW7; NW18) — an APPROVAL on a warned claim is FINAL in its words: a revise would re-record an
   //    approval over a warning with ⛔ no reason channel, or replace a written note. AFTER the window / live /

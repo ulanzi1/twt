@@ -662,6 +662,11 @@ export const MEMBERSHIP_CHECK_WAIT_REASONS = [
   'stale',
   'bank_date_recorded',
   'fee_after_death',
+  // ⭐ Story 6.39b (DL6) — the joining-wait half: a check recorded before it was built (or carrying an unknown value — fail
+  // closed), then a death within the member's joining wait. AFTER the fee (N5): a death on or before the joining day answers
+  // `fee_after_death`, whatever the wait column says; BEFORE the identity: it cannot go ahead whoever died.
+  'wait_not_checked',
+  'within_joining_wait',
   'identity_not_confirmed',
 ] as const;
 export type MembershipCheckWaitReason = (typeof MEMBERSHIP_CHECK_WAIT_REASONS)[number];
@@ -678,6 +683,10 @@ export type MembershipCheckWaitReason = (typeof MEMBERSHIP_CHECK_WAIT_REASONS)[n
  *                                the District Admin checks again. ⛔ `stale` (its words say the CERTIFICATE changed);
  *   · `fee_after_death`        — the joining fee was ⛔ paid before the date of death (after it, or ON it — `-473` Q1 B):
  *                                it can never pass (N6);
+ *   · `wait_not_checked`       — ⭐ Story 6.39b (DL6, N4): the live check was recorded before the joining wait was checked
+ *                                (its `joining_wait_outcome` is NULL — or anything but the two known values): check again;
+ *   · `within_joining_wait`    — ⭐ Story 6.39b (`2026-11-28-527` Q1 A): the member died within the joining wait — it can
+ *                                never pass; a person refuses the claim with `died_within_joining_wait` (N7);
  *   · `identity_not_confirmed` — staff could not yet confirm the person who died is the member. */
 export class MembershipCheckRequiredError extends Error {
   public readonly name = 'MembershipCheckRequiredError';
@@ -734,6 +743,18 @@ export class MembershipCheckRefusedError extends Error {
     detail: string,
   ) {
     super(`[membership-check] claim ${claimCaseId}: ${reason} — ${detail}`);
+  }
+}
+
+/** ⭐ Story 6.39b (DL8) — the deny reason `died_within_joining_wait` was used on a claim whose membership check gate does ⛔
+ *  answer `within_joining_wait` (the twin of `FeePaidAfterDeathNotShownError`). → 409
+ *  `<prefix>.died_within_joining_wait_not_shown`. A GUARD on the REASON, ⛔ on the denial. */
+export class WithinJoiningWaitNotShownError extends Error {
+  public readonly name = 'WithinJoiningWaitNotShownError';
+  public constructor(public readonly claimCaseId: string) {
+    super(
+      `[membership-check] claim ${claimCaseId}: the reason 'died_within_joining_wait' needs a current membership check that found the member died within the joining wait`,
+    );
   }
 }
 

@@ -110,6 +110,9 @@ async function rawCheck(
   ctx: Ctx,
   over: { feeOutcome?: 'before_death' | 'same_day' | 'after_death'; feeDateSource?: 'recorded' | 'bank'; feeBankDateId?: string | null; feeReceiptId?: string } = {},
 ): Promise<string> {
+  // ⭐ Story 6.39b (TR3) — the joining-wait half, from the fee outcome (a blocking fee is within the wait — N5).
+  const feeOutcome = over.feeOutcome ?? 'after_death';
+  const wait = await joiningWaitFor(ctx.tx, ctx.pid, ctx.mid, feeOutcome);
   await ctx.client.query(
     `UPDATE claim_membership_checks SET superseded_at = now(), superseded_reason = 're_checked' WHERE claim_case_id = $1 AND superseded_at IS NULL`,
     [ctx.cid],
@@ -118,7 +121,8 @@ async function rawCheck(
     .insert(schema.claimMembershipChecks)
     .values({
       claimCaseId: ctx.cid, pariwarId: ctx.pid, deceasedMemberId: ctx.mid as never, deathCertificateReviewId: ctx.reviewId as never,
-      feeReceiptId: (over.feeReceiptId ?? ctx.receiptId) as never, feeOutcome: over.feeOutcome ?? 'after_death', feeDateSource: over.feeDateSource ?? 'recorded',
+      feeReceiptId: (over.feeReceiptId ?? ctx.receiptId) as never, feeOutcome, feeDateSource: over.feeDateSource ?? 'recorded',
+      joiningWaitOutcome: wait.outcome, joiningWaitDays: wait.lengthDays, lockInEnteredEventId: wait.lockInEnteredEventId,
       feeBankDateId: (over.feeBankDateId ?? null) as never, identityRequired: true, identityOutcome: 'confirmed', identityReason: null,
       noteCiphertext: null, decidedByActorId: DA, decidedByDisplay: 'Anita (District Admin)',
     })

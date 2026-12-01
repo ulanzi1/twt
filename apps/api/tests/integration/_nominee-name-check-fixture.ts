@@ -231,6 +231,11 @@ export interface SeedMembershipCheckOptions {
   readonly feeOutcome?: 'before_death' | 'same_day' | 'after_death';
   readonly identityOutcome?: 'not_required' | 'confirmed' | 'not_confirmed';
   readonly identityReason?: 'name_differs' | 'age_or_birth_date_differs' | 'document_unreadable' | 'other' | null;
+  /**
+   * ⭐ Story 6.39b (TR3) — the joining-wait half; default FROM THE FEE OUTCOME (a blocking fee ⇒ `within_wait`, N5; else
+   * `wait_completed`); `null` ⇒ the three columns NULL (a check recorded before 6.39b). Part of the reuse match.
+   */
+  readonly waitOutcome?: 'wait_completed' | 'within_wait' | null;
 }
 
 /**
@@ -244,8 +249,9 @@ export async function seedMembershipCheck(scopeTx: ScopeTx, opts: SeedMembership
   const feeOutcome = opts.feeOutcome ?? 'before_death';
   const identityOutcome = opts.identityOutcome ?? 'confirmed';
   const identityReason = identityOutcome === 'not_confirmed' ? (opts.identityReason ?? 'other') : null;
-  const live = await c.query<{ check_id: string; death_certificate_review_id: string; fee_outcome: string; identity_outcome: string; identity_reason: string | null }>(
-    `SELECT check_id, death_certificate_review_id, fee_outcome, identity_outcome, identity_reason
+  const waitOutcome = opts.waitOutcome !== undefined ? opts.waitOutcome : feeOutcome === 'before_death' ? 'wait_completed' : 'within_wait';
+  const live = await c.query<{ check_id: string; death_certificate_review_id: string; fee_outcome: string; identity_outcome: string; identity_reason: string | null; joining_wait_outcome: string | null }>(
+    `SELECT check_id, death_certificate_review_id, fee_outcome, identity_outcome, identity_reason, joining_wait_outcome
        FROM claim_membership_checks WHERE pariwar_id = $1 AND claim_case_id = $2 AND superseded_at IS NULL`,
     [opts.pariwarId, opts.claimCaseId],
   );
@@ -255,7 +261,8 @@ export async function seedMembershipCheck(scopeTx: ScopeTx, opts: SeedMembership
       row.death_certificate_review_id.toLowerCase() === opts.reviewId.toLowerCase() &&
       row.fee_outcome === feeOutcome &&
       row.identity_outcome === identityOutcome &&
-      row.identity_reason === identityReason
+      row.identity_reason === identityReason &&
+      row.joining_wait_outcome === waitOutcome
     ) {
       return row.check_id;
     }
@@ -279,8 +286,11 @@ export async function seedMembershipCheck(scopeTx: ScopeTx, opts: SeedMembership
   const inserted = await c.query<{ check_id: string }>(
     `INSERT INTO claim_membership_checks
        (claim_case_id, pariwar_id, deceased_member_id, death_certificate_review_id, fee_receipt_id, fee_outcome,
-        identity_required, identity_outcome, identity_reason, note_ciphertext, decided_by_actor_id, decided_by_display)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'Anita (District Admin)') RETURNING check_id`,
+        identity_required, identity_outcome, identity_reason, note_ciphertext, decided_by_actor_id, decided_by_display,
+        joining_wait_outcome, joining_wait_days, lock_in_entered_event_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'Anita (District Admin)', $12,
+             CASE WHEN $12::text IS NULL THEN NULL ELSE 15 END, CASE WHEN $12::text IS NULL THEN NULL ELSE gen_random_uuid() END)
+     RETURNING check_id`,
     [
       opts.claimCaseId,
       opts.pariwarId,
@@ -294,6 +304,8 @@ export async function seedMembershipCheck(scopeTx: ScopeTx, opts: SeedMembership
       identityReason,
       identityOutcome === 'not_confirmed' ? 'enc:v1:membership-check-note' : null,
       randomUUID(),
+      // Story 6.39b (TR3) — the three together (the lock-in id names ⛔ real event: a raw row tests the gate, ⛔ the writer).
+      waitOutcome,
     ],
   );
   return inserted.rows[0]!.check_id;

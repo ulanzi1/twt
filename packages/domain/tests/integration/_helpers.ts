@@ -1135,6 +1135,12 @@ export interface SeedMembershipCheckOptions {
   readonly identityOutcome?: schema.MembershipCheckIdentityOutcome;
   readonly identityReason?: schema.MembershipCheckIdentityReason | null;
   readonly noteCiphertext?: string | null;
+  /**
+   * ⭐ Story 6.39b (TR3) — the joining-wait half. Default FROM THE FEE OUTCOME: a blocking fee ⇒ `within_wait` (N5 — the 0224
+   * CHECK forbids `wait_completed` beside it), else `wait_completed`; `null` ⇒ all three columns NULL (a check recorded
+   * before 6.39b — the gate answers `wait_not_checked`, or `fee_after_death` for a blocking fee).
+   */
+  readonly waitOutcome?: schema.MembershipCheckJoiningWaitOutcome | null;
 }
 
 /**
@@ -1153,6 +1159,8 @@ export async function seedMembershipCheck(tx: Db, opts: SeedMembershipCheckOptio
   const identityReason = identityOutcome === 'not_confirmed' ? (opts.identityReason ?? 'other') : null;
   const noteCiphertext =
     opts.noteCiphertext !== undefined ? opts.noteCiphertext : identityOutcome === 'not_confirmed' ? 'enc:v1:membership-check-note' : null;
+  const waitOutcome =
+    opts.waitOutcome !== undefined ? opts.waitOutcome : feeOutcome === 'before_death' ? 'wait_completed' : 'within_wait';
 
   const [live] = await tx
     .select()
@@ -1169,7 +1177,8 @@ export async function seedMembershipCheck(tx: Db, opts: SeedMembershipCheckOptio
       (live.deathCertificateReviewId as string).toLowerCase() === opts.reviewId.toLowerCase() &&
       live.feeOutcome === feeOutcome &&
       live.identityOutcome === identityOutcome &&
-      live.identityReason === identityReason
+      live.identityReason === identityReason &&
+      live.joiningWaitOutcome === waitOutcome
     ) {
       return live.checkId as string;
     }
@@ -1220,6 +1229,11 @@ export async function seedMembershipCheck(tx: Db, opts: SeedMembershipCheckOptio
       identityOutcome,
       identityReason,
       noteCiphertext,
+      // ⭐ Story 6.39b (TR3) — the three together, or none. The lock-in event id names ⛔ real event (⛔ FK; the gate reads the
+      // OUTCOME only) — a raw row tests the gate, ⛔ the writer's re-assert.
+      joiningWaitOutcome: waitOutcome,
+      joiningWaitDays: waitOutcome === null ? null : 15,
+      lockInEnteredEventId: waitOutcome === null ? null : randomUUID(),
       decidedByActorId: randomUUID(),
       decidedByDisplay: 'Test District Admin',
     })

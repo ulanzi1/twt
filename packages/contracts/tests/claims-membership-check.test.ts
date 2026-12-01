@@ -5,6 +5,7 @@ import { claim, schema } from '@twt/domain';
 import { describe, expect, it } from 'vitest';
 
 import {
+  DIED_WITHIN_JOINING_WAIT_NOT_SHOWN_CODE_SUFFIX,
   FEE_PAID_AFTER_DEATH_NOT_SHOWN_CODE_SUFFIX,
   MEMBERSHIP_CHECK_FEE_DATE_SOURCES,
   MEMBERSHIP_CHECK_FEE_OUTCOMES,
@@ -35,16 +36,25 @@ describe('Story 6.39 — the membership check vocabulary', () => {
     expect([...MEMBERSHIP_CHECK_KYC_ROUTES]).toEqual([...claim.MEMBERSHIP_CHECK_KYC_ROUTES]);
   });
 
-  it('the wait-reason precedence is the gate\'s (DL5; Story 6.39a DL7): not_checked → stale → bank_date_recorded → fee_after_death → identity_not_confirmed', () => {
-    expect([...MEMBERSHIP_CHECK_WAIT_REASONS]).toEqual(['not_checked', 'stale', 'bank_date_recorded', 'fee_after_death', 'identity_not_confirmed']);
+  it('the wait-reason precedence is the gate\'s (DL5; Story 6.39a DL7; Story 6.39b DL6): not_checked → stale → bank_date_recorded → fee_after_death → wait_not_checked → within_joining_wait → identity_not_confirmed', () => {
+    expect([...MEMBERSHIP_CHECK_WAIT_REASONS]).toEqual([
+      'not_checked',
+      'stale',
+      'bank_date_recorded',
+      'fee_after_death',
+      'wait_not_checked',
+      'within_joining_wait',
+      'identity_not_confirmed',
+    ]);
   });
 
   it('the two code suffixes — each approval route prefixes its own (TR13)', () => {
     expect(MEMBERSHIP_CHECK_REQUIRED_CODE_SUFFIX).toBe('.membership_check_required');
     expect(FEE_PAID_AFTER_DEATH_NOT_SHOWN_CODE_SUFFIX).toBe('.fee_paid_after_death_not_shown');
+    expect(DIED_WITHIN_JOINING_WAIT_NOT_SHOWN_CODE_SUFFIX).toBe('.died_within_joining_wait_not_shown'); // Story 6.39b
   });
 
-  it('the guard admits the four reasons and nothing else', () => {
+  it('the guard admits the wait reasons and nothing else', () => {
     for (const r of MEMBERSHIP_CHECK_WAIT_REASONS) expect(isMembershipCheckWaitReason(r)).toBe(true);
     for (const r of ['passed', 'same_day', '', null, undefined, 3]) expect(isMembershipCheckWaitReason(r)).toBe(false);
   });
@@ -120,6 +130,12 @@ describe('Story 6.39 — the preview and the console section', () => {
     fee_bank_date: null,
     // Story 3.17 — AC 13 kind (iii): the new REQUIRED preview field.
     submitted_on: null,
+    // ⭐ Story 6.39b (DL7) — the joining wait (a death on the joining day: within the wait, but the FEE blocks — N5).
+    joining_wait_found: true,
+    joining_wait_days: 15,
+    joining_wait_last_day: '2026-03-24',
+    joining_wait_outcome: 'within_wait',
+    wait_blocks_approval: false,
   };
 
   it('parses a full preview, and one with no accepted certificate and no receipt', () => {
@@ -133,8 +149,50 @@ describe('Story 6.39 — the preview and the console section', () => {
         fee_receipt_found: false,
         fee_outcome: null,
         fee_blocks_approval: false,
+        // Story 6.39b — ⛔ joining act ⇒ ⛔ wait read.
+        joining_wait_found: null,
+        joining_wait_days: null,
+        joining_wait_last_day: null,
+        joining_wait_outcome: null,
+        wait_blocks_approval: null,
       }).success,
     ).toBe(true);
+  });
+
+  // ── ⭐ Story 6.39b (DL7) — the joining wait's preview fields and their cross-field rules ──────────────────────────────
+  it('⭐ Story 6.39b — each joining-wait field is REQUIRED (nullable, ⛔ optional)', () => {
+    for (const key of ['joining_wait_found', 'joining_wait_days', 'joining_wait_last_day', 'joining_wait_outcome', 'wait_blocks_approval']) {
+      const without: Record<string, unknown> = { ...preview };
+      delete without[key];
+      expect(MembershipCheckPreviewResponse.safeParse(without).success, key).toBe(false);
+    }
+  });
+
+  it("⭐ Story 6.39b — the wait's shapes: found + completed; found + within the wait that the fee does NOT block (the wait blocks); NOT found (an unreadable length: nulls); a death date unknown (outcome null)", () => {
+    const ok = [
+      { fee_outcome: 'before_death', fee_blocks_approval: false, joining_wait_outcome: 'wait_completed', wait_blocks_approval: false },
+      { fee_outcome: 'before_death', fee_blocks_approval: false, joining_wait_outcome: 'within_wait', wait_blocks_approval: true },
+      { joining_wait_found: false, joining_wait_days: null, joining_wait_last_day: null, joining_wait_outcome: null, wait_blocks_approval: null },
+      { date_of_death: null, fee_outcome: null, fee_blocks_approval: false, joining_wait_outcome: null, wait_blocks_approval: null },
+    ];
+    for (const over of ok) expect(MembershipCheckPreviewResponse.safeParse({ ...preview, ...over }).success, JSON.stringify(over)).toBe(true);
+  });
+
+  it('⭐ Story 6.39b — ⛔ incoherent wait shapes: TR11 (the wait never blocks what the fee already blocks), a within-wait death the fee does not block that does not block, a found wait without its length / last day, a missing wait with a length, a blocks flag with no outcome', () => {
+    const bad: [string, Record<string, unknown>][] = [
+      ['wait blocks while the fee blocks', { wait_blocks_approval: true }],
+      ['within, fee passes, wait not blocking', { fee_outcome: 'before_death', fee_blocks_approval: false, wait_blocks_approval: false }],
+      ['completed yet blocking', { fee_outcome: 'before_death', fee_blocks_approval: false, joining_wait_outcome: 'wait_completed', wait_blocks_approval: true }],
+      ['found without a length', { joining_wait_days: null }],
+      ['found without a last day', { joining_wait_last_day: null }],
+      ['not found, with a length', { joining_wait_found: false, joining_wait_last_day: null, joining_wait_outcome: null, wait_blocks_approval: null }],
+      ['not found, with an outcome', { joining_wait_found: null, joining_wait_days: null, joining_wait_last_day: null }],
+      ['an outcome with no blocks flag', { wait_blocks_approval: null }],
+      ['a blocks flag with no outcome', { joining_wait_outcome: null }],
+      ['a zero length', { joining_wait_days: 0 }],
+      ['an unknown outcome', { joining_wait_outcome: 'nearly' }],
+    ];
+    for (const [label, over] of bad) expect(MembershipCheckPreviewResponse.safeParse({ ...preview, ...over }).success, label).toBe(false);
   });
 
   it('the preview MUST say whether the fee stops the drive (`fee_blocks_approval` — N1: the console holds ⛔ copy of the rule)', () => {
@@ -224,6 +282,12 @@ describe('Story 3.17 (R37) — the preview of a check judged by Submit', () => {
     latest_posting_district: null,
     live_check: null,
     gate: { passed: false, reason: 'not_checked' },
+    // Story 6.39b (DL7) — Submit 20 April, 15 days ⇒ last day 4 May: the 1 May death is within the wait.
+    joining_wait_found: true,
+    joining_wait_days: 15,
+    joining_wait_last_day: '2026-05-04',
+    joining_wait_outcome: 'within_wait',
+    wait_blocks_approval: true,
   };
   const bankDate = {
     record_id: REVIEW,
@@ -250,6 +314,9 @@ describe('Story 3.17 (R37) — the preview of a check judged by Submit', () => {
         date_of_death: null,
         fee_outcome: null,
         fee_blocks_approval: false,
+        // Story 6.39b — ⛔ death date ⇒ ⛔ wait outcome (the length and the last day are still known).
+        joining_wait_outcome: null,
+        wait_blocks_approval: null,
       }).success,
     ).toBe(true);
   });

@@ -51,6 +51,10 @@ export const VERIFIER_REASON_CODES = [
   // ground must be recognisable). `denied` ONLY, and accepted ONLY while the live membership check says `after_death`
   // (`assertFeePaidAfterDeathShown`). Migration 0210 adds the pgEnum value.
   'fee_paid_after_death',
+  // ⭐ Story 6.39b (DL8, `2026-11-28-527` Q1 A) — the member died WITHIN the joining wait: ⛔ drive can open, and the District
+  // Admin ENDS the claim with this dedicated code. `denied` ONLY, and accepted ONLY while the gate answers
+  // `within_joining_wait` (`assertWithinJoiningWaitShown`). Migration 0225 adds the pgEnum value.
+  'died_within_joining_wait',
   // Escalate family.
   'r9_routed_to_voting', // routed to State-Trustee voting/discretion → escalate
   // Any-outcome escape hatch (mandatory free-text rationale).
@@ -75,6 +79,7 @@ export const REASON_CODE_OUTCOME_COMPAT: Readonly<
   concealment_flag_uphold: ['denied'],
   post_death_nominee_change: ['denied'],
   fee_paid_after_death: ['denied'],
+  died_within_joining_wait: ['denied'],
   r9_routed_to_voting: ['escalated'],
   other: ['approved', 'denied', 'escalated'],
 };

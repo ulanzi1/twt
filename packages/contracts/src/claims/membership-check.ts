@@ -64,6 +64,9 @@ export const MEMBERSHIP_CHECK_WAIT_REASONS = [
   // Story 6.39a (DL7) — the finance officer recorded the bank's date since the check: check again.
   'bank_date_recorded',
   'fee_after_death',
+  // ⭐ Story 6.39b (DL6) — a check recorded before the joining wait was checked; a death within the joining wait.
+  'wait_not_checked',
+  'within_joining_wait',
   'identity_not_confirmed',
 ] as const;
 export const MembershipCheckWaitReason = z.enum(MEMBERSHIP_CHECK_WAIT_REASONS);
@@ -78,6 +81,8 @@ export function isMembershipCheckWaitReason(value: unknown): value is Membership
 export const MEMBERSHIP_CHECK_REQUIRED_CODE_SUFFIX = '.membership_check_required';
 /** The suffix of the deny-reason guard's 409 (`verifier_decision.` / `cycle_freeze.`). */
 export const FEE_PAID_AFTER_DEATH_NOT_SHOWN_CODE_SUFFIX = '.fee_paid_after_death_not_shown';
+/** ⭐ Story 6.39b (DL8) — the twin guard's 409 suffix, for the reason `died_within_joining_wait`. */
+export const DIED_WITHIN_JOINING_WAIT_NOT_SHOWN_CODE_SUFFIX = '.died_within_joining_wait_not_shown';
 
 /** How the deceased's identity record stands — plaintext, ⛔ a name. */
 export const MEMBERSHIP_CHECK_KYC_ROUTES = [

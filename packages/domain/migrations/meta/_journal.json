@@ -1569,6 +1569,20 @@
       "when": 1797999240000,
       "tag": "0224_claim-membership-check-joining-wait",
       "breakpoints": true
+    },
+    {
+      "idx": 225,
+      "version": "7",
+      "when": 1797999300000,
+      "tag": "0225_verifier-reason-died-within-joining-wait",
+      "breakpoints": true
+    },
+    {
+      "idx": 226,
+      "version": "7",
+      "when": 1797999360000,
+      "tag": "0226_state-trustee-reason-died-within-joining-wait",
+      "breakpoints": true
     }
   ]
 }

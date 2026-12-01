@@ -73,7 +73,11 @@ import {
   underSavepoint,
 } from './later-approval-warnings.js';
 import { groundInspectionRequiredMessage } from './ground-inspection-required-message.js';
-import { FEE_PAID_AFTER_DEATH_NOT_SHOWN_MESSAGE, membershipCheckRequiredMessage } from './membership-check-required-message.js';
+import {
+  DIED_WITHIN_JOINING_WAIT_NOT_SHOWN_MESSAGE,
+  FEE_PAID_AFTER_DEATH_NOT_SHOWN_MESSAGE,
+  membershipCheckRequiredMessage,
+} from './membership-check-required-message.js';
 import { DEATH_ALREADY_FINALLY_APPROVED_MESSAGE } from './death-already-finally-approved-message.js';
 import { suspicionAppealPendingMessage } from './suspicion-appeal-pending-message.js';
 
@@ -179,6 +183,10 @@ function translateCycleFreezeError(err: unknown): never {
   // A refusal of the REASON, ⛔ of the denial: the same denial with another reason goes through.
   if (err instanceof claim.FeePaidAfterDeathNotShownError) {
     throw new ConflictError(FEE_PAID_AFTER_DEATH_NOT_SHOWN_MESSAGE, 'cycle_freeze.fee_paid_after_death_not_shown');
+  }
+  // ⭐ Story 6.39b (DL8) — the twin guard (an unmapped domain error is a 500).
+  if (err instanceof claim.WithinJoiningWaitNotShownError) {
+    throw new ConflictError(DIED_WITHIN_JOINING_WAIT_NOT_SHOWN_MESSAGE, 'cycle_freeze.died_within_joining_wait_not_shown');
   }
   // ⭐ Story 6.26a (GI11) — the claim WAITS for its ground inspection (`-263` FQ9 A) — ⛔ never a 500, ⛔ never a denial.
   if (err instanceof claim.GroundInspectionRequiredError) {

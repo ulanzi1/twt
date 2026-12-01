@@ -202,9 +202,12 @@ describe.skipIf(!hasDatabase)('Story 6.39a — `bank_date_recorded` at one site 
     await td.pool.query(`UPDATE claim_membership_checks SET superseded_at = now(), superseded_reason = 're_checked' WHERE check_id = $1`, [live]);
     await td.pool.query(
       `INSERT INTO claim_membership_checks (claim_case_id, pariwar_id, deceased_member_id, death_certificate_review_id, fee_receipt_id,
-         fee_outcome, fee_date_source, fee_bank_date_id, identity_required, identity_outcome, identity_reason, decided_by_actor_id, decided_by_display)
+         fee_outcome, fee_date_source, fee_bank_date_id, identity_required, identity_outcome, identity_reason, decided_by_actor_id, decided_by_display,
+         joining_wait_outcome, joining_wait_days, lock_in_entered_event_id)
        SELECT claim_case_id, pariwar_id, deceased_member_id, death_certificate_review_id, fee_receipt_id,
-              fee_outcome, 'recorded', $2, identity_required, identity_outcome, identity_reason, decided_by_actor_id, decided_by_display
+              fee_outcome, 'recorded', $2, identity_required, identity_outcome, identity_reason, decided_by_actor_id, decided_by_display,
+              -- Story 6.39b (TR3) — the joining-wait half copied with the rest.
+              joining_wait_outcome, joining_wait_days, lock_in_entered_event_id
          FROM claim_membership_checks WHERE check_id = $1`,
       [live, recordId],
     );

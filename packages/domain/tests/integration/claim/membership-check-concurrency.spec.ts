@@ -246,9 +246,10 @@ describe.skipIf(!hasDatabase)('Story 6.39 — membership check two-connection co
       (holder) =>
         holder.query(
           `INSERT INTO claim_membership_checks (claim_case_id, pariwar_id, deceased_member_id, death_certificate_review_id, fee_receipt_id,
-             fee_outcome, identity_required, identity_outcome, decided_by_actor_id, decided_by_display)
-           VALUES ($1, $2, $3, $4, $5, 'before_death', true, 'confirmed', $6, 'A raw writer')`,
-          [ready.cid, PARIWAR, ready.mid, ready.reviewId, ready.receiptId, randomUUID()],
+             fee_outcome, identity_required, identity_outcome, decided_by_actor_id, decided_by_display,
+             joining_wait_outcome, joining_wait_days, lock_in_entered_event_id)
+           VALUES ($1, $2, $3, $4, $5, 'before_death', true, 'confirmed', $6, 'A raw writer', 'wait_completed', 15, $7)`,
+          [ready.cid, PARIWAR, ready.mid, ready.reviewId, ready.receiptId, randomUUID(), ready.lockInEventId],
         ),
       (waiter) => recordMembershipCheck(waiter, input(ready, 'confirmed')),
     );

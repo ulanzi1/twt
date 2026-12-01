@@ -20,7 +20,7 @@
 // ⭐ ONE DEFINITION (N1). `resolveMembershipCheckApprovalState` is the only place that says what "passes":
 //   · the approval conjunct (`assertMembershipCheckedForApproval`, inside `assertClaimApprovable` — all six sites);
 //   · the cycle-freeze commit's skip-and-keep re-check (DL6);
-//   · the deny-reason guard (`assertFeePaidAfterDeathShown`, DL9);
+//   · the deny-reason guards (`assertFeePaidAfterDeathShown`, DL9; ⭐ Story 6.39b `assertWithinJoiningWaitShown`, DL8);
 //   · the verifier console's packet section (DL10).
 
 import { sql } from 'drizzle-orm';
@@ -37,12 +37,14 @@ import type {
 import type {
   MembershipCheckFeeOutcome,
   MembershipCheckIdentityOutcome,
+  MembershipCheckJoiningWaitOutcome,
 } from '../schema/claim_membership_checks.js';
 import { deathCertificateStatus, readDeathCertificateSnapshot } from './death-certificate-approval.js';
 import {
   FeePaidAfterDeathNotShownError,
   MembershipCheckRequiredError,
   type MembershipCheckWaitReason,
+  WithinJoiningWaitNotShownError,
 } from './errors.js';
 
 /**
@@ -104,6 +106,11 @@ export interface LiveMembershipCheck {
   readonly feeBankDateId: ClaimFeeBankDateId | null;
   readonly identityRequired: boolean;
   readonly identityOutcome: MembershipCheckIdentityOutcome;
+  /**
+   * ⭐ Story 6.39b (DL6) — the joining-wait half as recorded: NULL on a check recorded before 6.39b. Typed WIDE on purpose
+   * (`string | null`): the gate passes ONLY the two known values it names, so anything else fails closed (N4).
+   */
+  readonly joiningWaitOutcome: MembershipCheckJoiningWaitOutcome | string | null;
 }
 
 /** Everything the state function needs, from THREE reads (the check + its live bank-date record; the certificate snapshot; the KYC row). */
@@ -133,6 +140,14 @@ export type MembershipCheckApprovalState =
 export const FEE_PAID_AFTER_DEATH_REASON_CODE = 'fee_paid_after_death' as const;
 
 /**
+ * ⭐ Story 6.39b (DL8) — the ONE deny reason a claim whose member died within the joining wait is ended with, on BOTH denial
+ * vocabularies (`2026-11-28-527` Q1 A). Deny-only, accepted only while the gate answers `within_joining_wait`
+ * (`assertWithinJoiningWaitShown`); refused by `resolveEscalation` and EXCLUDED from Super Admin closure refusals (as the fee
+ * code is). ⛔ The family hears "not a member" for it (`-527` Q3 B's rejected cost) — their words are `-527` Q3 A's.
+ */
+export const DIED_WITHIN_JOINING_WAIT_REASON_CODE = 'died_within_joining_wait' as const;
+
+/**
  * ⭐ PQ1 (a) — the fee outcomes that STOP a drive. RULED `2026-11-21-473` Q1 B (DR + KB): *"The same day counts as
  * after — ⛔ drive"* (the Panel's own day-of-death line, as `2026-09-20-235` Y). Built `-474` item 2: a `same_day`
  * check gives the gate's `fee_after_death` answer (⛔ new wait reason), so the `fee_paid_after_death` deny is accepted
@@ -141,8 +156,14 @@ export const FEE_PAID_AFTER_DEATH_REASON_CODE = 'fee_paid_after_death' as const;
 export const MEMBERSHIP_CHECK_BLOCKING_FEE_OUTCOMES: readonly MembershipCheckFeeOutcome[] = ['after_death', 'same_day'];
 
 /**
- * ⭐ THE ONE DEFINITION of "the membership check passes" (N1). Pure. Precedence (DL5; Story 6.39a DL7): `not_checked` →
- * `stale` → `bank_date_recorded` → `fee_after_death` → `identity_not_confirmed`.
+ * ⭐ THE ONE DEFINITION of "the membership check passes" (N1). Pure. Precedence (DL5; Story 6.39a DL7; ⭐ Story 6.39b DL6):
+ * `not_checked` → `stale` → `bank_date_recorded` → `fee_after_death` → `wait_not_checked` → `within_joining_wait` →
+ * `identity_not_confirmed`.
+ *   · ⭐ Story 6.39b — `wait_not_checked`: the live check's `joining_wait_outcome` is NULL (recorded before 6.39b) or ANY value
+ *     but the two known ones (`undefined` too) — fail closed; `within_joining_wait`: the death fell within the member's joining
+ *     wait. Both AFTER `fee_after_death` (N5: a death on or before the joining day is the fee's, though within the wait too —
+ *     and the landed fee-deny path keeps working on checks recorded before 6.39b), both BEFORE the identity (a within-wait
+ *     claim can be refused without first confirming who died);
  *   · `stale` — the check names a review that is ⛔ the claim's current accepted one (N4: ANY new review, even one
  *     with the same date); OR the check recorded `not_required` while TODAY's KYC record says the identity is
  *     unchecked (N2 — a record the check called "not required" can never mask an unchecked identity);
@@ -169,6 +190,9 @@ export function resolveMembershipCheckApprovalState(facts: MembershipCheckFacts)
   if (MEMBERSHIP_CHECK_BLOCKING_FEE_OUTCOMES.includes(check.feeOutcome)) {
     return { passed: false, reason: 'fee_after_death' };
   }
+  // ⭐ Story 6.39b (DL6) — the joining wait. ⛔ A default that passes: only `wait_completed` goes on.
+  if (check.joiningWaitOutcome === 'within_wait') return { passed: false, reason: 'within_joining_wait' };
+  if (check.joiningWaitOutcome !== 'wait_completed') return { passed: false, reason: 'wait_not_checked' };
   if (identityRequiredToday && check.identityOutcome === 'not_confirmed') {
     return { passed: false, reason: 'identity_not_confirmed' };
   }
@@ -211,12 +235,15 @@ export async function readMembershipCheckFacts(
     fee_bank_date_id: string | null;
     identity_required: boolean;
     identity_outcome: MembershipCheckIdentityOutcome;
+    joining_wait_outcome: string | null;
     live_fee_bank_date_id: string | null;
   }>(sql`
     -- Story 6.39a (DL7): the claim's live bank-date record rides THIS statement as a scalar subquery (⛔ a fourth read).
     -- The subquery's alias is its own (fbd_b) and every predicate names it: ⛔ an unqualified column that could bind the
     -- outer row (the correlated-subquery trap).
+    -- Story 6.39b (DL6): the joining-wait outcome is a column of the SAME row (⛔ a fourth read).
     SELECT mc.check_id, mc.death_certificate_review_id, mc.fee_outcome, mc.fee_bank_date_id, mc.identity_required, mc.identity_outcome,
+           mc.joining_wait_outcome,
            (SELECT fbd_b.record_id
               FROM claim_fee_bank_dates fbd_b
              WHERE fbd_b.pariwar_id = ${pariwarId}::uuid
@@ -241,6 +268,7 @@ export async function readMembershipCheckFacts(
         feeBankDateId: (row.fee_bank_date_id ?? null) as ClaimFeeBankDateId | null,
         identityRequired: row.identity_required === true,
         identityOutcome: row.identity_outcome,
+        joiningWaitOutcome: row.joining_wait_outcome ?? null,
       }
     : null;
   const snapshot = await readDeathCertificateSnapshot(db, pariwarId, claimCaseId);
@@ -299,4 +327,21 @@ export async function assertFeePaidAfterDeathShown(
 ): Promise<void> {
   const state = await membershipCheckApprovalState(db, pariwarId, claimCaseId, deceasedMemberId);
   if (state.passed || state.reason !== 'fee_after_death') throw new FeePaidAfterDeathNotShownError(claimCaseId);
+}
+
+/**
+ * ⭐ Story 6.39b (DL8) — the deny reason `died_within_joining_wait` is accepted ONLY while the gate answers exactly
+ * `within_joining_wait` (the twin of `assertFeePaidAfterDeathShown` — same three call sites). A guard on the REASON, ⛔ on the
+ * denial.
+ *
+ * @throws WithinJoiningWaitNotShownError (→ 409 `<prefix>.died_within_joining_wait_not_shown`)
+ */
+export async function assertWithinJoiningWaitShown(
+  db: Db,
+  pariwarId: PariwarId,
+  claimCaseId: ClaimId,
+  deceasedMemberId: MemberId,
+): Promise<void> {
+  const state = await membershipCheckApprovalState(db, pariwarId, claimCaseId, deceasedMemberId);
+  if (state.passed || state.reason !== 'within_joining_wait') throw new WithinJoiningWaitNotShownError(claimCaseId);
 }

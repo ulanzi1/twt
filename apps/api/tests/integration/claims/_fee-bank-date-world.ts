@@ -208,8 +208,17 @@ export function feeBankDateWorld(ctx: WorldCtx) {
    */
   async function seedCheck(
     w: World,
-    over: { feeOutcome?: 'before_death' | 'same_day' | 'after_death'; feeDateSource?: 'recorded' | 'bank'; feeBankDateId?: string | null; decidedAt?: string } = {},
+    over: {
+      feeOutcome?: 'before_death' | 'same_day' | 'after_death';
+      feeDateSource?: 'recorded' | 'bank';
+      feeBankDateId?: string | null;
+      decidedAt?: string;
+      /** ⭐ Story 6.39b (TR3) — default from the fee outcome (blocking ⇒ `within_wait`, else `wait_completed`); `null` ⇒ NULL. */
+      waitOutcome?: 'wait_completed' | 'within_wait' | null;
+    } = {},
   ): Promise<string> {
+    const feeOutcome = over.feeOutcome ?? 'after_death';
+    const waitOutcome = over.waitOutcome !== undefined ? over.waitOutcome : feeOutcome === 'before_death' ? 'wait_completed' : 'within_wait';
     await td.pool.query(
       `UPDATE claim_membership_checks SET superseded_at = now(), superseded_reason = 're_checked' WHERE claim_case_id = $1 AND superseded_at IS NULL`,
       [w.claimCaseId],
@@ -217,12 +226,15 @@ export function feeBankDateWorld(ctx: WorldCtx) {
     const rid = await reviewId(w);
     const { rows } = await td.pool.query<{ check_id: string }>(
       `INSERT INTO claim_membership_checks (claim_case_id, pariwar_id, deceased_member_id, death_certificate_review_id, fee_receipt_id,
-         fee_outcome, fee_date_source, fee_bank_date_id, identity_required, identity_outcome, decided_by_actor_id, decided_by_display, decided_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, false, 'not_required', $9, 'Anita (District Admin)', $10) RETURNING check_id`,
+         fee_outcome, fee_date_source, fee_bank_date_id, identity_required, identity_outcome, decided_by_actor_id, decided_by_display, decided_at,
+         joining_wait_outcome, joining_wait_days, lock_in_entered_event_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, false, 'not_required', $9, 'Anita (District Admin)', $10, $11,
+               CASE WHEN $11::text IS NULL THEN NULL ELSE 15 END, CASE WHEN $11::text IS NULL THEN NULL ELSE gen_random_uuid() END)
+       RETURNING check_id`,
       [
         w.claimCaseId, w.pariwarId, w.memberId, rid, w.receiptId,
-        over.feeOutcome ?? 'after_death', over.feeDateSource ?? 'recorded', over.feeBankDateId ?? null,
-        randomUUID(), over.decidedAt ?? new Date().toISOString(),
+        feeOutcome, over.feeDateSource ?? 'recorded', over.feeBankDateId ?? null,
+        randomUUID(), over.decidedAt ?? new Date().toISOString(), waitOutcome,
       ],
     );
     return rows[0]!.check_id;

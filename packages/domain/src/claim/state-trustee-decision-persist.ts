@@ -86,8 +86,10 @@ import {
 import { hasLiveRoutedRow } from './r9-routing.js';
 import { groundInspectionApprovalState, readGroundInspectionApprovalFacts } from './ground-inspection-approval.js';
 import {
+  DIED_WITHIN_JOINING_WAIT_REASON_CODE,
   FEE_PAID_AFTER_DEATH_REASON_CODE,
   assertFeePaidAfterDeathShown,
+  assertWithinJoiningWaitShown,
   membershipCheckApprovalState,
 } from './membership-check-approval.js';
 import { readStandingSuspicionRefusals, suspicionAppealWaitState } from './suspicion-refusal.js';
@@ -541,6 +543,10 @@ export async function voteOnFrozenClaim(
   // current membership check says so. A guard on the REASON, ⛔ on the denial (N5). BEFORE any write below.
   if (input.reasonCode === FEE_PAID_AFTER_DEATH_REASON_CODE) {
     await assertFeePaidAfterDeathShown(db, input.pariwarId, input.claimCaseId, claimRow.deceasedMemberId);
+  }
+  // ⭐ Story 6.39b (DL8) — the twin: `died_within_joining_wait` only while the gate answers `within_joining_wait`.
+  if (input.reasonCode === DIED_WITHIN_JOINING_WAIT_REASON_CODE) {
+    await assertWithinJoiningWaitShown(db, input.pariwarId, input.claimCaseId, claimRow.deceasedMemberId);
   }
 
   // Story 6.18 (AC11) — a LIVE return blocks the vote until the claim is RESUBMITTED, and when it is,
@@ -1094,7 +1100,8 @@ export async function resolveEscalation(
   // ⭐ Story 6.39 (DL9 (b)) — `fee_paid_after_death` is the FINAL VOTE's reason, ⛔ an escalation resolution's: refused
   // here as not valid for this decision (the Pariwar Admin denies an escalated claim with another reason; the District
   // Admin's own denial carries the verifier code).
-  if (input.reasonCode === FEE_PAID_AFTER_DEATH_REASON_CODE) {
+  if (input.reasonCode === FEE_PAID_AFTER_DEATH_REASON_CODE || input.reasonCode === DIED_WITHIN_JOINING_WAIT_REASON_CODE) {
+    // ⭐ Story 6.39b (DL8) — `died_within_joining_wait` likewise.
     throw new TrusteeReasonCodeError(input.outcome, input.reasonCode, 'this reason is recorded on the final-vote denial only');
   }
   const warningReasonCode = input.warningReasonCode ?? null;

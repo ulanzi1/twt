@@ -19,6 +19,10 @@ const MEMBERSHIP_CHECK_REQUIRED_MESSAGES: Record<claim.MembershipCheckWaitReason
   // ⭐ Story 3.17 (DL11 item 5; Decision `2026-11-28-524` item 9, amending `-474` item 3) — true for a payer and a Submit-joiner.
   fee_after_death:
     'The membership check found the member had not joined (paid the joining fee, or pressed Submit) before the date of death on the certificate. No drive can open for this claim.',
+  // ⭐ Story 6.39b (DL10 items 2 and 1c — `2026-12-01-535` item 2, approved word for word). 1c carries ⛔ instruction: the R9 and
+  // closure surfaces show it as written, and neither takes the `died_within_joining_wait` reason there.
+  wait_not_checked: 'This membership check was recorded before the joining wait was checked — check again.',
+  within_joining_wait: 'The membership check found the member died within the joining wait. No drive can open for this claim.',
   identity_not_confirmed: "The person's identity has not been confirmed.",
 };
 
@@ -28,5 +32,9 @@ export function membershipCheckRequiredMessage(reason: claim.MembershipCheckWait
 
 /** The deny-reason guard's refusal (DL9, DL12) — `<prefix>.fee_paid_after_death_not_shown`. */
 // ⭐ Story 3.17 (DL11 item 6; `-524` item 9, amending `-476`).
+/** ⭐ Story 6.39b (DL10 item 7 — `2026-12-01-535` item 2, approved word for word) — `<prefix>.died_within_joining_wait_not_shown`. */
+export const DIED_WITHIN_JOINING_WAIT_NOT_SHOWN_MESSAGE =
+  'This reason can be used only while the membership check shows the member died within the joining wait.';
+
 export const FEE_PAID_AFTER_DEATH_NOT_SHOWN_MESSAGE =
   'This reason can be used only when the membership check found the fee was not paid before the date of death, or — for a member judged by the day of Submit — that Submit was on or after the date of death.';

@@ -35,6 +35,9 @@ describe('REASON_CODE_OUTCOME_COMPAT — the single domain source of truth (AC8)
       // Story 6.39 (DL9 (a), `-430` Q1 B) — the joining fee was paid after the date of death. `denied` ONLY: it is
       // ⛔ never an approval or escalation reason (and the writers accept it only while the membership check says so).
       fee_paid_after_death: ['denied'],
+      // Story 6.39b (DL8) — the member died within the joining wait. `denied` ONLY (the writers accept it only while the gate
+      // answers `within_joining_wait`).
+      died_within_joining_wait: ['denied'],
       r9_routed_to_voting: ['escalated'],
       other: ['approved', 'denied', 'escalated'],
     };

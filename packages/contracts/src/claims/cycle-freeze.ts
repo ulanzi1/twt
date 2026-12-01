@@ -72,6 +72,9 @@ export const StateTrusteeReasonCode = z.enum([
   // Story 6.39 (DL9 (b)) — the final-vote DENY's reason when the joining fee was paid after the death (the domain
   // accepts it on the final vote only, and only while the membership check says so). Mirrors the domain tuple + 0211.
   'fee_paid_after_death',
+  // ⭐ Story 6.39b (DL8) — the final-vote DENY's reason when the member died within the joining wait (the domain accepts it
+  // on the final vote only, and only while the gate answers `within_joining_wait`). Mirrors the domain tuple + 0226.
+  'died_within_joining_wait',
   'other',
 ]);
 export type StateTrusteeReasonCode = z.output<typeof StateTrusteeReasonCode>;
@@ -100,6 +103,8 @@ export const TRUSTEE_REASON_CODE_OUTCOME_COMPAT: Readonly<
   concealment_override: ['approved'],
   // Story 6.39 (DL9 (b)) — deny only.
   fee_paid_after_death: ['denied'],
+  // Story 6.39b (DL8) — deny only.
+  died_within_joining_wait: ['denied'],
   // Story 6.18 (AC11) — `other` is the ONLY code valid for a return: `-227` cl.10 asks for a NOTE
   // explaining the discrepancy, ⛔ not a category, and the Panel named no return-reason vocabulary.
   other: ['denied', 'routed_to_r9', 'returned_for_correction'],

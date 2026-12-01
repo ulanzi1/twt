@@ -17,6 +17,7 @@ import { FEE_BANK_DATE_STEP_UP_CONTEXT } from '@twt/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { AppDeps } from '../../../src/context.js';
+import { signAccessToken } from '../../../src/modules/auth/member/tokens.js';
 import { buildServer } from '../../../src/server.js';
 import { buildTestDeps, hasDatabase, type TestDeps } from '../_setup.js';
 import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
@@ -60,7 +61,7 @@ describe.skipIf(!hasDatabase)('Story 6.39b — the membership check computes the
     expect(res.statusCode, res.body).toBe(200);
     return j(res);
   };
-  async function recheck(a: Staff, w: World) {
+  async function recheck(a: Staff, w: World, over: Json = {}) {
     const p = await preview(a, w);
     return a.client.inject({
       method: 'POST',
@@ -70,9 +71,19 @@ describe.skipIf(!hasDatabase)('Story 6.39b — the membership check computes the
         expected_live_check_id: (p.live_check as Json | null)?.check_id ?? null,
         expected_fee_bank_date_id: (p.fee_bank_date as Json | null)?.record_id ?? null,
         identity_outcome: p.identity_required ? 'confirmed' : 'not_required',
+        ...over,
       },
     });
   }
+  /** The family's certificate notice — `identity_check_waiting` (`-474` item 5, amended by `-535` item 7). */
+  const family = async (w: World) =>
+    j(
+      await app.inject({
+        method: 'GET',
+        url: `/api/v1/member/claims/${w.claimCaseId}/death-certificate`,
+        headers: { authorization: `Bearer ${signAccessToken(app, { memberId: w.memberId, pariwarId: w.pariwarId, deviceId: 'test-device' }, 15 * 60 * 1000)}` },
+      }),
+    );
   async function bankDate(a: Staff, w: World, date: string) {
     await W.stepUp(a, FEE_BANK_DATE_STEP_UP_CONTEXT);
     const res = await a.client.inject({ method: 'POST', url: W.postUrl(w), payload: await W.body(w, { bank_credit_date: date }) });
@@ -253,5 +264,39 @@ describe.skipIf(!hasDatabase)('Story 6.39b — the membership check computes the
       expect(res.statusCode, JSON.stringify(extra)).toBe(400);
     }
     expect(await checkCount(w)).toBe(0);
+  });
+
+  // ── ⭐ AC6 / TL5 — the family's identity-wait line is ⛔ shown while the WAIT holds the claim (`-535` item 7 amends `-474` item 5)
+  it('⭐ AC6 — `identity_check_waiting` is FALSE under `within_joining_wait` (the identity unconfirmed too) and under `wait_not_checked`; TRUE once the wait is over (the control)', async () => {
+    const notConfirmed = { identity_outcome: 'not_confirmed', identity_reason: 'name_differs', note: 'The name differs.' };
+    // Within the wait (paid 17 April, 15 days): the gate answers the WAIT, so the family does ⛔ hear "We need to confirm…".
+    const w = await W.world({ kyc: 'typed_in', fee: 'before_death', paidAt: '2026-04-17T06:00:00.000Z', lockInDays: 15 });
+    const da = await W.staff(w, ['district_admin'], 'Anita (District Admin)');
+    expect((await recheck(da, w, notConfirmed)).statusCode).toBe(201);
+    expect((await preview(da, w)).gate).toEqual({ passed: false, reason: 'within_joining_wait' });
+    expect(await family(w)).toMatchObject({ identity_check_waiting: false });
+
+    // A check recorded before 6.39b (its wait columns NULL — a raw copy of the live one): `wait_not_checked` ⇒ ⛔ the line either.
+    await td.pool.query(
+      `WITH old AS (
+         UPDATE claim_membership_checks SET superseded_at = now(), superseded_reason = 're_checked'
+          WHERE claim_case_id = $1 AND superseded_at IS NULL RETURNING *)
+       INSERT INTO claim_membership_checks (claim_case_id, pariwar_id, deceased_member_id, death_certificate_review_id, fee_receipt_id,
+         fee_outcome, fee_date_source, fee_bank_date_id, identity_required, identity_outcome, identity_reason, note_ciphertext,
+         decided_by_actor_id, decided_by_display)
+       SELECT claim_case_id, pariwar_id, deceased_member_id, death_certificate_review_id, fee_receipt_id,
+              fee_outcome, fee_date_source, fee_bank_date_id, identity_required, identity_outcome, identity_reason, note_ciphertext,
+              decided_by_actor_id, decided_by_display FROM old`,
+      [w.claimCaseId],
+    );
+    expect((await preview(da, w)).gate).toEqual({ passed: false, reason: 'wait_not_checked' });
+    expect(await family(w)).toMatchObject({ identity_check_waiting: false });
+
+    // The control: the wait over (paid 1 April), the identity unconfirmed ⇒ the gate answers the identity and the line SHOWS.
+    const over = await W.world({ kyc: 'typed_in', fee: 'before_death', paidAt: '2026-04-01T06:00:00.000Z', lockInDays: 15 });
+    const da2 = await W.staff(over, ['district_admin'], 'Anita (District Admin)');
+    expect((await recheck(da2, over, notConfirmed)).statusCode).toBe(201);
+    expect((await preview(da2, over)).gate).toEqual({ passed: false, reason: 'identity_not_confirmed' });
+    expect(await family(over)).toMatchObject({ identity_check_waiting: true });
   });
 });

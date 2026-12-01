@@ -17,6 +17,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   FeePaidAfterDeathNotShownError,
+  WithinJoiningWaitNotShownError,
+  isSuperAdminRefusalReasonCode,
   GroundInspectionRequiredError,
   MEMBERSHIP_CHECK_BLOCKING_FEE_OUTCOMES,
   MembershipCheckRefusedError,
@@ -183,6 +185,18 @@ async function sameDayCheck(client: Client, pid: string, cid: string): Promise<s
   });
 }
 
+/** ⭐ Story 6.39b — a RAW `before_death` check with the given joining-wait outcome (`null` ⇒ a check recorded before 6.39b). */
+async function waitCheck(client: Client, pid: string, cid: string, waitOutcome: 'within_wait' | null): Promise<string> {
+  const deceased = await client.query<{ deceased_member_id: string }>('SELECT deceased_member_id FROM claims WHERE claim_case_id = $1', [cid]);
+  return seedMembershipCheck(bindScopedDb(client), {
+    pariwarId: pid,
+    claimCaseId: cid,
+    deceasedMemberId: deceased.rows[0]!.deceased_member_id,
+    reviewId: await seedAcceptedDeathCertificate(client, { pariwarId: pid, claimCaseId: cid }),
+    waitOutcome,
+  });
+}
+
 /** Give the deceased a KYC row (RAW — the placeholder ciphertext is never opened by anything under test). */
 async function seedKyc(ctx: Ctx, kind: 'digilocker' | 'typed_in' | 'unverified'): Promise<void> {
   const [strength, source] =
@@ -200,7 +214,7 @@ const approve = (ctx: Ctx) =>
     claimCaseId: ctx.cid, pariwarId: ctx.pid, outcome: 'approved', reasonCode: 'r5_d_natural_death',
     rationaleCiphertext: 'enc:v1:why', actorId: DA, actorDisplay: 'Anita (District Admin)', actor: 'operator',
   });
-const deny = (ctx: Ctx, reasonCode: 'concealment_flag_uphold' | 'other' | 'fee_paid_after_death' = 'other') =>
+const deny = (ctx: Ctx, reasonCode: 'concealment_flag_uphold' | 'other' | 'fee_paid_after_death' | 'died_within_joining_wait' = 'other') =>
   adjudicateClaim(ctx.client, {
     claimCaseId: ctx.cid, pariwarId: ctx.pid, outcome: 'denied', reasonCode,
     rationaleCiphertext: 'enc:v1:deny', actorId: DA, actorDisplay: 'Anita (District Admin)', actor: 'operator',
@@ -210,7 +224,7 @@ const escalate = (ctx: Ctx) =>
     claimCaseId: ctx.cid, pariwarId: ctx.pid, outcome: 'escalated', reasonCode: 'r9_routed_to_voting',
     rationaleCiphertext: 'enc:v1:esc', actorId: DA, actorDisplay: 'Anita (District Admin)', actor: 'operator',
   });
-const vote = (ctx: Ctx, outcome: 'approved' | 'denied' = 'approved', reasonCode: 'other' | 'fee_paid_after_death' = 'other') =>
+const vote = (ctx: Ctx, outcome: 'approved' | 'denied' = 'approved', reasonCode: 'other' | 'fee_paid_after_death' | 'died_within_joining_wait' = 'other') =>
   voteOnFrozenClaim(ctx.client, {
     claimCaseId: ctx.cid, pariwarId: ctx.pid, outcome,
     reasonCode: outcome === 'denied' ? reasonCode : null,
@@ -275,6 +289,11 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check approval gate
       // AC15 — a fee paid ON the day of death holds this site too (`-473` Q1 B; code review 2026-11-21).
       await checkOf(ctx, { feeOutcome: 'same_day' });
       await refusesAndWritesNothing(ctx, () => approve(ctx), waits('fee_after_death'));
+      // ⭐ Story 6.39b (AC6) — the joining wait holds this site too; a check recorded before 6.39b waits on a re-check.
+      await checkOf(ctx, { waitOutcome: 'within_wait' });
+      await refusesAndWritesNothing(ctx, () => approve(ctx), waits('within_joining_wait'));
+      await checkOf(ctx, { waitOutcome: null });
+      await refusesAndWritesNothing(ctx, () => approve(ctx), waits('wait_not_checked'));
       await ensurePassedMembershipCheck(ctx.client, ctx.pid, ctx.cid);
       expect((await approve(ctx)).claimState).toBe('verifier_approved');
     });
@@ -288,6 +307,11 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check approval gate
       // AC15 — a fee paid ON the day of death holds this site too (`-473` Q1 B; code review 2026-11-21).
       await checkOf(ctx, { feeOutcome: 'same_day' });
       await refusesAndWritesNothing(ctx, () => vote(ctx), waits('fee_after_death'));
+      // ⭐ Story 6.39b (AC6) — the joining wait holds this site too; a check recorded before 6.39b waits on a re-check.
+      await checkOf(ctx, { waitOutcome: 'within_wait' });
+      await refusesAndWritesNothing(ctx, () => vote(ctx), waits('within_joining_wait'));
+      await checkOf(ctx, { waitOutcome: null });
+      await refusesAndWritesNothing(ctx, () => vote(ctx), waits('wait_not_checked'));
       await ensurePassedMembershipCheck(ctx.client, ctx.pid, ctx.cid);
       expect((await vote(ctx)).claimState).toBe('state_trustee_approved');
     });
@@ -300,6 +324,11 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check approval gate
       // AC15 — a fee paid ON the day of death holds this site too (`-473` Q1 B; code review 2026-11-21).
       await checkOf(ctx, { feeOutcome: 'same_day' });
       await refusesAndWritesNothing(ctx, () => finalize(ctx), waits('fee_after_death'));
+      // ⭐ Story 6.39b (AC6) — the joining wait holds this site too; a check recorded before 6.39b waits on a re-check.
+      await checkOf(ctx, { waitOutcome: 'within_wait' });
+      await refusesAndWritesNothing(ctx, () => finalize(ctx), waits('within_joining_wait'));
+      await checkOf(ctx, { waitOutcome: null });
+      await refusesAndWritesNothing(ctx, () => finalize(ctx), waits('wait_not_checked'));
       // ⚠ `state_trustee_freeze` is IN the check's window, so a new check can still be recorded there.
       await ensurePassedMembershipCheck(ctx.client, ctx.pid, ctx.cid);
       await finalize(ctx);
@@ -323,6 +352,11 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check approval gate
         // AC15 — a fee paid ON the day of death holds this site too (`-473` Q1 B; code review 2026-11-21).
         await sameDayCheck(client, PARIWAR_A, c.cid);
         await refusesAndWritesNothing({ client, cid: c.cid }, () => saApprove(client, c, 'details_verified'), waits('fee_after_death'));
+        // ⭐ Story 6.39b (AC6) — the joining wait holds this site too; a check recorded before 6.39b waits on a re-check.
+        await waitCheck(client, PARIWAR_A, c.cid, 'within_wait');
+        await refusesAndWritesNothing({ client, cid: c.cid }, () => saApprove(client, c, 'details_verified'), waits('within_joining_wait'));
+        await waitCheck(client, PARIWAR_A, c.cid, null);
+        await refusesAndWritesNothing({ client, cid: c.cid }, () => saApprove(client, c, 'details_verified'), waits('wait_not_checked'));
         await ensurePassedMembershipCheck(client, PARIWAR_A, c.cid);
         expect((await saApprove(client, c, 'details_verified')).closure).toMatchObject({ state: 'approved' });
       });
@@ -338,6 +372,11 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check approval gate
         // AC15 — a fee paid ON the day of death holds this site too (`-473` Q1 B; code review 2026-11-21).
         await sameDayCheck(client, PARIWAR_A, c.cid);
         await refusesAndWritesNothing({ client, cid: c.cid }, () => saApprove(client, c, 'name_difference_accepted'), waits('fee_after_death'));
+        // ⭐ Story 6.39b (AC6) — the joining wait holds this site too; a check recorded before 6.39b waits on a re-check.
+        await waitCheck(client, PARIWAR_A, c.cid, 'within_wait');
+        await refusesAndWritesNothing({ client, cid: c.cid }, () => saApprove(client, c, 'name_difference_accepted'), waits('within_joining_wait'));
+        await waitCheck(client, PARIWAR_A, c.cid, null);
+        await refusesAndWritesNothing({ client, cid: c.cid }, () => saApprove(client, c, 'name_difference_accepted'), waits('wait_not_checked'));
         await ensurePassedMembershipCheck(client, PARIWAR_A, c.cid);
         expect(await saApprove(client, c, 'name_difference_accepted')).toMatchObject({ nameCheckWaived: true });
       });
@@ -364,6 +403,11 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check approval gate
         // AC15 — a fee paid ON the day of death holds this site too (`-473` Q1 B; code review 2026-11-21).
         await sameDayCheck(client, PARIWAR_A, c.cid);
         await refusesAndWritesNothing({ client, cid: c.cid }, d27, waits('fee_after_death'));
+        // ⭐ Story 6.39b (AC6) — the joining wait holds this site too; a check recorded before 6.39b waits on a re-check.
+        await waitCheck(client, PARIWAR_A, c.cid, 'within_wait');
+        await refusesAndWritesNothing({ client, cid: c.cid }, d27, waits('within_joining_wait'));
+        await waitCheck(client, PARIWAR_A, c.cid, null);
+        await refusesAndWritesNothing({ client, cid: c.cid }, d27, waits('wait_not_checked'));
         await ensurePassedMembershipCheck(client, PARIWAR_A, c.cid);
         await d27();
       });
@@ -480,7 +524,8 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check approval gate
       // The pure resolver, for each fee outcome (identity confirmed, the check current).
       const outcomeOf = (feeOutcome: schema.MembershipCheckFeeOutcome) =>
         resolveMembershipCheckApprovalState({
-          liveCheck: { checkId: 'c' as never, deathCertificateReviewId: 'r' as never, feeOutcome, feeBankDateId: null, identityRequired: true, identityOutcome: 'confirmed' },
+          // Story 6.39b — the wait over (the fee half is what this leg pins).
+          liveCheck: { checkId: 'c' as never, deathCertificateReviewId: 'r' as never, feeOutcome, feeBankDateId: null, identityRequired: true, identityOutcome: 'confirmed', joiningWaitOutcome: 'wait_completed' },
           currentAcceptedReviewId: 'R' as never,
           liveFeeBankDateId: null,
           kyc: null,
@@ -810,6 +855,103 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check approval gate
       await checkOf(ctx, { identityOutcome: 'not_confirmed' });
       expect((await commit(client, pid)).committedClaimIds).toEqual([]);
       expect(await stateOf(ctx)).toBe('state_trustee_approved');
+      // ⭐ Story 6.39b (AC6) — a death within the joining wait, and a check recorded before the wait was checked, are kept too.
+      await checkOf(ctx, { waitOutcome: 'within_wait' });
+      expect((await commit(client, pid)).committedClaimIds).toEqual([]);
+      expect(await stateOf(ctx)).toBe('state_trustee_approved');
+      await checkOf(ctx, { waitOutcome: null });
+      expect((await commit(client, pid)).committedClaimIds).toEqual([]);
+      expect(await stateOf(ctx)).toBe('state_trustee_approved');
+      // The control: the same claim with the wait over commits.
+      await checkOf(ctx, { waitOutcome: 'wait_completed' });
+      expect((await commit(client, pid)).committedClaimIds).toEqual([ctx.cid]);
+    });
+  });
+
+  // ── ⭐ Story 6.39b (AC7; DL8) — `died_within_joining_wait`: accepted ONLY while the gate answers `within_joining_wait` ──────
+  describe('Story 6.39b AC7 — the deny reason `died_within_joining_wait`', () => {
+    const notShown = (e: unknown) => e instanceof WithinJoiningWaitNotShownError;
+
+    it('`adjudicateClaim` (P1) — refused with ⛔ check, a NULL-wait check (`wait_not_checked`), a blocking FEE (`fee_after_death`), a PASSING check; accepted while the gate answers `within_joining_wait`', async () => {
+      const ctx = await claimAt('verifier_review', { membershipCheck: 'skip' });
+      await refusesAndWritesNothing(ctx, () => deny(ctx, 'died_within_joining_wait'), notShown);
+      for (const over of [{ waitOutcome: null }, { feeOutcome: 'after_death' as const }, {}]) {
+        await checkOf(ctx, over);
+        await refusesAndWritesNothing(ctx, () => deny(ctx, 'died_within_joining_wait'), notShown);
+      }
+      await checkOf(ctx, { waitOutcome: 'within_wait' });
+      expect(await gateState(ctx)).toEqual({ passed: false, reason: 'within_joining_wait' });
+      // ⭐ The fee's reason is REFUSED while the gate answers the wait (the existing guard, a new leg).
+      await refusesAndWritesNothing(ctx, () => deny(ctx, 'fee_paid_after_death'), (e) => e instanceof FeePaidAfterDeathNotShownError);
+      // ⚠ The same denial with ANOTHER reason goes through — the guard is on the reason, ⛔ on the denial.
+      await succeedsThenUndo(ctx.client, async () => expect((await deny(ctx, 'other')).claimState).toBe('denied'));
+      expect((await deny(ctx, 'died_within_joining_wait')).claimState).toBe('denied');
+      const [row] = await ctx.tx
+        .select({ reasonCode: schema.claimVerifierDecisions.reasonCode })
+        .from(schema.claimVerifierDecisions)
+        .where(eq(schema.claimVerifierDecisions.claimCaseId, ctx.cid));
+      expect(row!.reasonCode).toBe('died_within_joining_wait');
+    });
+
+    it('within the wait AND the identity not confirmed ⇒ still accepted (the wait answers before the identity)', async () => {
+      const ctx = await claimAt('verifier_review');
+      await checkOf(ctx, { waitOutcome: 'within_wait', identityOutcome: 'not_confirmed', identityReason: 'name_differs' });
+      expect(await gateState(ctx)).toEqual({ passed: false, reason: 'within_joining_wait' });
+      expect((await deny(ctx, 'died_within_joining_wait')).claimState).toBe('denied');
+    });
+
+    it('`reviseDecision` — a revise ONTO the reason needs the gate to show it; with it, the denial\'s reason is revised', async () => {
+      const ctx = await claimAt('verifier_review');
+      const first = await deny(ctx, 'other');
+      const revise = () =>
+        reviseDecision(ctx.client, {
+          claimCaseId: ctx.cid, pariwarId: ctx.pid, outcome: 'denied', reasonCode: 'died_within_joining_wait',
+          rationaleCiphertext: 'enc:v1:revised', actorId: DA, actorDisplay: 'Anita (District Admin)', actor: 'operator',
+          supersedesDecisionId: first.decision.decisionId,
+        });
+      await refusesAndWritesNothing(ctx, revise, notShown);
+      await checkOf(ctx, { waitOutcome: 'within_wait' });
+      await revise();
+      const live = await ctx.client.query<{ reason_code: string }>(
+        `SELECT reason_code FROM claim_verifier_decisions WHERE claim_case_id = $1 AND superseded_at IS NULL`,
+        [ctx.cid],
+      );
+      expect(live.rows).toEqual([{ reason_code: 'died_within_joining_wait' }]);
+    });
+
+    it('⭐ the FINAL-VOTE deny — refused while the gate does not show the wait; accepted once a re-check finds the death within it', async () => {
+      const ctx = await claimAt('verifier_approved');
+      await refusesAndWritesNothing(ctx, () => vote(ctx, 'denied', 'died_within_joining_wait'), notShown);
+      await checkOf(ctx, { waitOutcome: 'within_wait' });
+      await refusesAndWritesNothing(ctx, () => vote(ctx), waits('within_joining_wait'));
+      await refusesAndWritesNothing(ctx, () => vote(ctx, 'denied', 'fee_paid_after_death'), (e) => e instanceof FeePaidAfterDeathNotShownError);
+      expect((await vote(ctx, 'denied', 'died_within_joining_wait')).claimState).toBe('denied');
+      const rows = await ctx.client.query<{ reason_code: string; outcome: string }>(
+        `SELECT reason_code, outcome FROM claim_state_trustee_decisions WHERE claim_case_id = $1 AND phase = 'frozen_vote' AND superseded_at IS NULL`,
+        [ctx.cid],
+      );
+      expect(rows.rows).toEqual([{ reason_code: 'died_within_joining_wait', outcome: 'denied' }]);
+    });
+
+    it('DENY-ONLY in both vocabularies; ⛔ an escalation resolution\'s reason; ⛔ a Super Admin closure refusal\'s (the exclusion — TR17)', async () => {
+      const ctx = await claimAt('verifier_review');
+      await checkOf(ctx, { waitOutcome: 'within_wait' });
+      await expect(
+        adjudicateClaim(ctx.client, {
+          claimCaseId: ctx.cid, pariwarId: ctx.pid, outcome: 'approved', reasonCode: 'died_within_joining_wait',
+          rationaleCiphertext: 'enc:v1:why', actorId: DA, actorDisplay: 'Anita (District Admin)', actor: 'operator',
+        }),
+      ).rejects.toBeInstanceOf(ReasonCodeOutcomeMismatchError);
+      await escalate(ctx);
+      await expect(
+        resolveEscalation(ctx.client, {
+          claimCaseId: ctx.cid, pariwarId: ctx.pid, outcome: 'denied', reasonCode: 'died_within_joining_wait',
+          rationaleCiphertext: 'enc:v1:deny', actorId: PA, actorDisplay: 'Pariwar Admin', actor: 'trustee',
+        }),
+      ).rejects.toBeInstanceOf(TrusteeReasonCodeError);
+      expect(isSuperAdminRefusalReasonCode('died_within_joining_wait')).toBe(false);
+      expect(isSuperAdminRefusalReasonCode('fee_paid_after_death')).toBe(false);
+      expect(isSuperAdminRefusalReasonCode('standing_not_met')).toBe(true); // the control
     });
   });
 

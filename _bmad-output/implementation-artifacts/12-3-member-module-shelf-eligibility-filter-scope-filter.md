@@ -56,7 +56,7 @@ branch (`-366` decision 6).
 
 # Story 12.3: Member Module Shelf — Eligibility Filter + Scope Filter `[SURFACE]`
 
-Status: ready-for-dev
+Status: in-progress
 
 ## ⭐⭐ WHAT THIS STORY IS, IN ONE PARAGRAPH
 
@@ -948,8 +948,8 @@ Each line that APPEARS ON THE CONSENT FORM is in PQ3's table, never here.
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — governance FIRST (no code before 0.3)** — 0.2, 0.3, 0.3b done 2026-12-01; 0.1 and 0.4 remain
-  - [ ] 0.1 `git fetch origin`; `git diff --name-only 49c79179..origin/main -- packages apps scripts`; re-locate every G by
+- [x] **Task 0 — governance FIRST (no code before 0.3)** — 0.2, 0.3, 0.3b done 2026-12-01; 0.1 and 0.4 done 2026-12-01 (dev)
+  - [x] 0.1 `git fetch origin`; `git diff --name-only 49c79179..origin/main -- packages apps scripts`; re-locate every G by
         function; re-grep the NUMBERS on every ref and worktree ([[feedback_check_story_branches_before_analysis]]); check the
         pino serializers + log sink retention for KC-2 (QE13).
   - [x] 0.2 (2026-12-01 — answered; Hindi read; note written, sent, RULED `-537`) BigDev answers QE3, QE12, QE16, QE21 and accepts or amends the rest as a set. BigDev reads the PQ3 Hindi drafts and
@@ -969,7 +969,7 @@ Each line that APPEARS ON THE CONSENT FORM is in PQ3's table, never here.
         Task / Invariant that depends on it (AC10 / Task 1 / Task 7 on QE3; AC6 on QE12; AC7 + Task 7 on QE16; QE21 (B) adds a
         flag task), then bump the story version. An AC that forbids what a Task orders ships the Task
         ([[feedback_spec_edits_must_propagate_to_tasks]]).
-  - [ ] 0.4 Records (a separate commit after 0.3): `deferred-work.md` "Deferred from: story 12-3-…" with KC-1 … KC-9; dated lines
+  - [x] 0.4 Records (a separate commit after 0.3): `deferred-work.md` "Deferred from: story 12-3-…" with KC-1 … KC-9; dated lines
         (never "Closed by" before code) on 12.5 K-1, K-13 (incl. its OTHER signal — an erasure after delivery — which QE16 does
         NOT cover), 12.5b KB-1, KB-2, KB-3, KB-8 (fired; stays not built — KC-8), R2W2, 12.2 RD5 (QE20 — owner handed to
         `3-14` by name), 12.2's "The commission-disclosure question" (→ PQ1), the logo item (QE19), 12.2's build items (orphaned
@@ -1208,7 +1208,44 @@ Each line that APPEARS ON THE CONSENT FORM is in PQ3's table, never here.
 
 ### Agent Model Used
 
+Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story` ("12.3 on worktree, rebase first"), 2026-12-01.
+
 ### Debug Log References
+
+- **2026-12-01 — the rebase (before any code).** `git fetch origin`: `origin/main` had moved `49c79179` → `1aa4c4ae` (21 commits —
+  Story 6.39b landed). Backup branch `backup/12-3-pre-rebase-2026-12-01` + LOCAL annotated tag `archive/12-3-pre-rebase-2026-12-01`
+  (`4f447fc1`, the pre-rebase tip; not pushed). Conflicts only in the two newest-first ledgers: `sprint-status.yaml` (branch entries
+  on top) and `.decision-log.md` (`-537` above `-536`; the shared `---` separator restored by hand — the known trap). Verified: per
+  file, the sorted `-U0` changed-line set vs `origin/main` equals the pre-rebase set vs `49c79179`; `-537` and `-538` byte-identical to
+  the backup; YAML parses, 332 rows. ⚠ `baseline_commit: 49c79179` in the front matter is no longer the branch point (now
+  `1aa4c4ae`); kept as written. Old commit ids cited in records (`.decision-log.md` `-537` / `-538`, the routing note, the ledger)
+  now resolve only through the tag:
+
+  | old | new | what | patch-id |
+  |---|---|---|---|
+  | `a0c5c537` | `6b5df10a` | story v1.2 (created + validated) | differs (ledger context; same lines) |
+  | `c9853458` | `0f1ccea2` | the Panel routing note | identical |
+  | `7002c1d9` | `485de394` | Decision `2026-12-01-537` | differs (decision-log context; same lines) |
+  | `5fb8f92f` | `74bd0fff` | story v1.3 | identical |
+  | `f01c1060` | `77179423` | Decision `2026-12-01-538` | identical |
+  | `4f447fc1` | `d9a30ec1` | story v1.4 | identical |
+
+- **2026-12-01 — ledger letters.** 6.39b (landed first) holds `2026-12-01a`–`h`, `j`, `k`; this branch had taken `d`, `h`, `i`.
+  Whichever lands second relabels ⇒ 12.3's `d` → `l` and `h` → `m` ("RELABELLED from" in each line); `i` was free on every ref and
+  stays. Dev-start entry `2026-12-01n`.
+- **2026-12-01 — Task 0.1 results.** `git diff --name-only 49c79179..origin/main -- packages apps scripts`: only 6.39b's claims files
+  (claims API / admin / contracts / domain `claim/*`, migrations `0224`–`0226`, `events/registry.ts`, `claim.json` copy,
+  `tests/integration/_helpers.ts`). Nothing under `marketplace/`, `member-geo/`, `member/`, `consent/`, `data-export/`,
+  `known-people/`, `apps/mobile/app/(tabs)/index.tsx`, `lib/session-context.tsx` or the fences ⇒ G1–G27 stand as derived.
+  NUMBERS re-grepped on every ref: migrations highest `0226` ⇒ this story takes **`0227`** (journal `when` above `1797999360000`);
+  decisions — this branch's `-537` / `-538` are the newest; roster highest Row 61 ⇒ **Row 62**; `PERMISSION_CATALOG_VERSION` 67;
+  ADR highest `ADR-0047`. **KC-2:** `apps/api/src/server.ts` builds Fastify's DEFAULT pino logger (`{ level: LOG_LEVEL ?? 'info' }`
+  — no `redact`, no custom serializers), so an `info` request line carries `req.url` and the error mapper logs the whole `err`;
+  no production log sink or retention period is recorded anywhere in the repo (`nightly-integrity.yml`: the live sink is the
+  Category-5 graduation) ⇒ QE13's route `logLevel: 'warn'` + id-free error logs are load-bearing; the retention half is Row 62 (c).
+- **2026-12-01 — Task 0.4 deviation (recorded, not hidden).** The task asks for *"a dated pointer under Story 3.14 in `epics.md`"*
+  for RD5, but `epics.md` has NO Story 3.14 section (row `3-14-lock-in-expiry-producer` exists only in `sprint-status.yaml`). The
+  pointer is a dated comment beside that row instead, and RD5's own dated line says so.
 
 ### Completion Notes List
 
@@ -1278,3 +1315,6 @@ Each line that APPEARS ON THE CONSENT FORM is in PQ3's table, never here.
   (AC6), the staff list of interests withdrawn after sending (AC7, Tasks 3 / 5 / 7; who acts NOT routed — that half was not
   answered, the recommendation recorded), no feature flag; QE26 does not fire (bullet lands with Task 2). Tasks 0.2 / 0.3 / 0.3b
   checked; 0.1 and 0.4 remain.
+- 2026-12-01 — v1.5 (dev started, `bmad-dev-story`): rebased onto `1aa4c4ae` (SHA map in the Debug Log); ledger `d` / `h` relabelled
+  `l` / `m`; Task 0.1 (G1–G27 unaffected by 6.39b; numbers `0227`, Row 62; KC-2 checked) and Task 0.4 (deferred-work KC section +
+  25 dated lines, roster Row 62, `epics.md` R5 note, the RD5 pointer beside row `3-14`) done; row ready-for-dev → in-progress.

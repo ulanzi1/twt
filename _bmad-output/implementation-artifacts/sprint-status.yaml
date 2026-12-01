@@ -1,10 +1,11 @@
+# last_updated: 2026-12-01n (STORY 12.3 — DEV STARTED (`bmad-dev-story 12.3 on worktree, rebase first`) on `story/12-3-member-module-shelf-eligibility-filter-scope-filter`: the branch REBASED onto `origin/main` `1aa4c4ae` (21 commits — Story 6.39b landed) after `git fetch origin`; backup branch + local annotated tag `archive/12-3-pre-rebase-2026-12-01` (`4f447fc1`); conflicts only in the two newest-first ledgers (sprint-status: branch entries on top; `.decision-log.md`: `-537` on top of `-536` with the `---` separator restored by hand); verified per file (the sorted -U0 changed-line set vs `origin/main` equals the pre-rebase set vs `49c79179`), `-537` / `-538` byte-identical to the backup, 332 rows parse; four commits patch-id identical, two differ only in ledger context (same lines) — SHA map in the story's Debug Log. Ledger letters `2026-12-01d` / `h` collided with 6.39b's (landed first) ⇒ 12.3's RELABELLED to `l` / `m` (`i` was free and stays). Task 0.1 done (only 6.39b's claims code moved under packages / apps / scripts; next migration 0227, roster Row 62, RBAC v67, ADR-0047; KC-2: default pino serializers, ⛔ production log sink or retention recorded). Task 0.4 records: `deferred-work.md` section "Deferred from: story 12-3-…" (KC-1 … KC-9) + 25 dated lines (12.1 C1 / C5 / C6 / C8 / C9 / C12 / C13 / external-URL CTA / `age_band` / RVD1; 12.2 RD5 / logo / RVD2 / reach facts / partner names; 12.5 K-1 / K-13 / `-519` T2 item; 12.5b KB-1 / KB-2 / KB-3 / KB-8 / R2W2); roster Row 62 `module-shelf-live` appended (five legs, all OPEN); `epics.md` dated R5-ruled note under 12.3; the RD5 pointer beside row `3-14` (epics.md has no Story 3.14 section). Row ready-for-dev -> in-progress. Records only; ⛔ code yet. ⛔ pushed.)
 # last_updated: 2026-12-01i (STORY 12.3 — BUILD DECISIONS ANSWERED: Decision `2026-12-01-538` (author-commit, committed ALONE `f01c1060`; BigDev:
 #   "QE3 A, QE12 A, QE16 A , QE21 A, QE26 agree") — positions table for the curated order; counts reported by the app; a staff list of
 #   interests withdrawn after sending (who acts NOT routed — that half unanswered, the recommendation recorded); no feature flag; the
 #   `resolveMemberGeoNode` re-trigger does NOT fire. Amends `-427` QE9 / `-429` visibility (QE25) and `-427` Consequence 3 (QE17) BY NAME;
 #   variances recorded; a new go-live row `module-shelf-live` (Row 62 unless another branch takes it first) appended at Task 0.4. Story
 #   v1.4 (Task 0.3b): every QE conditional removed. Next: Task 0.4 records, then code. Row 12-3 unchanged: ready-for-dev. No code.)
-# last_updated: 2026-12-01h (STORY 12.3 — THE PANEL RULED ITS NOTE: Decision `2026-12-01-537` (Trustee-ratified, DR + KB; relayed "by DR and KB / Q1 A,
+# last_updated: 2026-12-01m (RELABELLED from `2026-12-01h` on 2026-12-01 at Story 12.3's rebase onto `1aa4c4ae` — Story 6.39b landed first holding `h`; the commit messages of `6b5df10a` / `74bd0fff` still say `h`) (STORY 12.3 — THE PANEL RULED ITS NOTE: Decision `2026-12-01-537` (Trustee-ratified, DR + KB; relayed "by DR and KB / Q1 A,
 #   Q2 A, Q3 A") — Q1 A the offers say nothing about a fee (the policy tells it); Q2 A a member sees only the dates they showed or withdrew
 #   interest, in the app and the data download; Q3 A the trust_sends form and withdraw words approved as written, English and Hindi. Q1 / Q2
 #   are not our suggestion (C); each answer is the side the story already builds. Decision committed ALONE (7002c1d9), then the records:
@@ -13,7 +14,7 @@
 #   member surface) and 12.1's `commission_terms` (re-trigger fired; staff storage still not addressed); roster Row 54 (d) consent-copy half
 #   approved, (d) stays OPEN. Row 12-3 unchanged: ready-for-dev. ⚠ LETTERS: story/6-39b has used 2026-12-01a-g; this branch's earlier entry
 #   below is also lettered `d` (written before 6-39b's d) — on merge, read both. No code.)
-# last_updated: 2026-12-01d (STORY 12.3 CREATED by `bmad-create-story 12.3 on worktree` on `story/12-3-member-module-shelf-eligibility-filter-scope-filter` in its OWN
+# last_updated: 2026-12-01l (RELABELLED from `2026-12-01d` on 2026-12-01 at Story 12.3's rebase onto `1aa4c4ae` — Story 6.39b landed first holding `d`; the commit messages of `6b5df10a` / `74bd0fff` still say `d`) (STORY 12.3 CREATED by `bmad-create-story 12.3 on worktree` on `story/12-3-member-module-shelf-eligibility-filter-scope-filter` in its OWN
 #   worktree (`.claude/worktrees/12-3-member-module-shelf`), cut from `origin/main` `49c79179` after `git fetch origin` (a peer session is live in the main
 #   checkout): story v1.0, then VALIDATED the same day by an independent read-only pass -> v1.1 (4 must-fix: server-derived lead id per 0193's collision
 #   note; the offerable rule no longer pre-empts a replay; "details were sent" moved out of the data download into PQ2; PQ1 / Policy meaning stop pasting
@@ -21780,6 +21781,8 @@ development_status:
   # owes the AI-10-1 Policy-meaning note: it CHANGES who is covered (an unverified member stops being covered when lock-in ends) and it is
   # what first makes renewal / grace (3.8), withdrawal (3.10), `is_active` and 6.38's `left` refusal reachable. Every live-DB fixture
   # that seeds `lock_in_expired` by hand stays valid.
+  # 2026-12-01 (Story 12.3 Task 0.4, `-538` QE20): this row also owns 12.2's RD5 (`deferred-work.md` 12.2 code review) — when its
+  # `member.lock_in_expired` producer lands, the admin console's "no member can be in these statuses yet" copy must change.
   3-14-lock-in-expiry-producer: backlog
   # ⭐ 2026-11-21 NEW ROWS (sprint-change-proposal-2026-11-21-registration; author-commit `2026-11-21-482`) — how a person registers (BigDev: "Approve"). Order after the Panel notes: 3-15 (now, ⛔ Panel
   # question); 3-16 with 3-13, then 3-14; 3-17 (built OFF); 13-3, then 13-9.
@@ -23524,7 +23527,7 @@ development_status:
   # 2026-11-01 LANDED: PR #318, `beae5116..7aed6feb` by fast-forward; GitHub CI 37 / 37 ⇒ done.
   12-1-module-manifest-schema-module-lifecycle-state-machine: done
   12-2-admin-module-targeting-wizard: done
-  12-3-member-module-shelf-eligibility-filter-scope-filter: ready-for-dev
+  12-3-member-module-shelf-eligibility-filter-scope-filter: in-progress
   12-4-grief-context-module-shelf-suppression: backlog
   # 2026-11-21t: CREATED (v1.0) on its own worktree at 90535934; six ASKs open with BigDev (QE2 consent per lead, QE3 signing
   # scheme, QE5 the four member fields, QE6 at-least-once, QE8 port/address policy, QE11 Tier-1 storage); the Panel note + counsel

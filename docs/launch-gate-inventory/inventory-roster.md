@@ -1858,3 +1858,42 @@ a production build, the browser console (⛔ captured), the member app.
     the dated lines above stay true of the tree they ran on. **⚠ Leg (e)** (open) is unchanged but for one thing: an upload that is out is
     now SPOKEN, which the device re-run observed as silent — legs only, ⛔ a device re-run. Neither re-run is owed by `-534`; both are
     BigDev's to ask for. (e) is ⛔ marked MET.
+
+## Row 62 — Story 12.3: partner offers shown to members (decision-authored, `-538` / `-537`)
+
+> **Appended 2026-12-01 by Story 12.3 (Task 0.4)** under [Decision 2026-12-01-538](../../.decision-log.md#decision-2026-12-01-538)
+> item 5 (author-commit, BigDev) — the next free row: the roster's highest is 61 on `main` and on every branch and worktree, grepped
+> 2026-12-01 after rebasing onto `1aa4c4ae` (the number belongs to the first COMMIT). Like Rows 17–61 the row has no architecture
+> source line; it cites the decisions that created it. It blocks no build and no merge — nothing is in production
+> ([[project_not_in_production_merge_is_not_golive]]).
+
+### Row 62 — `module-shelf-live`
+
+- **gate_name:** No partner offer is shown to any member until the Panel's answers are built, Story 12.4 has landed, the shelf's logs
+  are checked in production, a Hindi device pass with TalkBack is run, and the route's own go-live row is closed.
+- **architecture_source_line:** N/A — **decision-authored**: [Decision 2026-12-01-538](../../.decision-log.md#decision-2026-12-01-538)
+  item 5 (author-commit); the Panel's ruling is [Decision 2026-12-01-537](../../.decision-log.md#decision-2026-12-01-537)
+  (Trustee-ratified, DR + KB).
+- **owner:** BigDev (gate).
+- **support:** Story 12.3 (row `12-3-member-module-shelf-eligibility-filter-scope-filter`) — (a), (d); Story 12.4 (row
+  `12-4-grief-context-module-shelf-suppression`) — (b); BigDev — (c);
+  Rows 54 and 55 — (e).
+- **closure_criteria:** ALL FIVE, each recorded as a Decision or a dated line here:
+  **(a)** ⏳ OPEN — the Panel's PQ1–PQ3 ruled ([`-537`](../../.decision-log.md#decision-2026-12-01-537) ✅ Q1 A, Q2 A, Q3 A) AND their
+  answers built (open until Story 12.3 lands);
+  **(b)** ⏳ OPEN — Story 12.4 landed (the client's structural absence for a frozen / death-reported member; 12.3 KC-1);
+  **(c)** ⏳ OPEN — the production log sink's retention checked for the shelf routes (12.3 KC-2; 12.5b KB-2: a member id with a module
+  id must not outlive 90 days in any log);
+  **(d)** ⏳ OPEN — a device pass in Hindi with TalkBack over the shelf, the form, the partner's-page step and withdraw;
+  **(e)** ⏳ OPEN — for a `trust_sends` offer, Row 54 `partner-lead-handoff-live` closed; for a `partner_form` offer, Row 55
+  `partner-form-route-live` closed.
+- **target_date:** before the first partner offer is published in production (relative-to-fact).
+- **current_status:** `open` <2026-12-01 — ruled (`-537`) and decided (`-538`); ⛔ built>
+- **closure_evidence_link:** none yet. The ruling: the routing note `trustee-panel-routing-note-2026-12-01-12-3-member-offers.md`
+  (RULED block).
+- **missed_target_escalation_log:** (empty)
+- **cross_story_discharge_path:** (a) Story 12.3; (b) Story 12.4; (c) the first production log sink; (d) Story 12.3's device pass;
+  (e) Rows 54 and 55.
+- **notes:** ⛔ feature flag holds the shelf (`-538` QE21 A): this row is the only hold before go-live; after go-live, withdrawing an
+  offer (Story 12.2) removes it from every shelf within one request.
+- **dated lines (appended later — the criteria above are never edited, [[feedback_supersede_never_reinterpret]]):**

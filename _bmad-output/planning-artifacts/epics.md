@@ -7794,6 +7794,10 @@ So that I see relevant partner offers without irrelevant noise.
 >   before the link is handed out — a shelf filter is ⛔ an authorization, and a frozen member must not get the
 >   link either.
 > - **Counts only:** 12.3 emits 12.5b's per-offer counters; ⛔ member id on them.
+>
+> - **2026-12-01 — dated (Story 12.3 Task 0.4, `-538`):** the `partner_form` wording called *"owed to the Panel"*
+>   above is RULED — Decision `2026-11-22-486` R5 (the Panel's own sentence; its Hindi accepted through tone review on
+>   2026-11-22, `partnerForm.notice`). 12.3 shows it unchanged, alone, as a step before the partner's page (QE14).
 
 ### Story 12.4: Grief-Context Module Shelf Suppression — State-Machine-Enforced + Structural-Not-Cosmetic Invariant `[GOVERNANCE]`
 

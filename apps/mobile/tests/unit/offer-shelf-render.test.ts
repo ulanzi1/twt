@@ -34,6 +34,7 @@ const mock = vi.hoisted(() => ({
   appStateCurrent: 'active',
   beforeRemove: null as ((e: { preventDefault: () => void }) => void) | null,
   backWhilePrevented: 0,
+  announce: vi.fn(),
 }))
 
 vi.mock('../../lib/offers-api', () => ({
@@ -47,6 +48,7 @@ vi.mock('../../lib/offers-api', () => ({
     withdraw: (...a: unknown[]) => mock.withdraw(...a),
   },
 }))
+vi.mock('../../lib/announce', () => ({ announce: (...a: unknown[]) => mock.announce(...a) }))
 vi.mock('../../lib/session-context', () => ({ useSession: () => ({ session: { pariwarId: 'p-1', memberId: 'm-1' }, isLoading: false }) }))
 // The real modules reach expo-crypto / expo-secure-store (`__DEV__` ⛔ defined under vitest) — the house mocks.
 vi.mock('../../lib/idempotency-key', () => {
@@ -139,6 +141,7 @@ vi.mock('tamagui', async () => {
 import OfferInterestScreen from '../../app/(offers)/offer/[moduleId]/interest'
 import OfferPartnerPageScreen from '../../app/(offers)/offer/[moduleId]/partner-page'
 import { OfferShelf } from '../../components/offer-shelf/OfferShelf'
+import { WithdrawInterest } from '../../components/offer-shelf/WithdrawInterest'
 import { CallTimeoutError } from '../../lib/with-timeout'
 
 const tm = (key: string, params?: Record<string, unknown>) => realT(key, params as never, { locale: mock.locale, namespace: 'marketplace' })
@@ -170,7 +173,7 @@ beforeEach(() => {
   mock.appStateCurrent = 'active'
   mock.beforeRemove = null
   mock.backWhilePrevented = 0
-  for (const f of [mock.shelf, mock.interestForm, mock.showInterest, mock.partnerPage, mock.counts, mock.interests, mock.withdraw, mock.push, mock.back, mock.open]) f.mockReset()
+  for (const f of [mock.shelf, mock.interestForm, mock.showInterest, mock.partnerPage, mock.counts, mock.interests, mock.withdraw, mock.push, mock.back, mock.open, mock.announce]) f.mockReset()
   mock.counts.mockResolvedValue(undefined)
 })
 afterEach(() => cleanup())
@@ -320,6 +323,10 @@ describe('the step before the partner\'s page (QE11, QE12 A, QE14)', () => {
     mock.open.mockResolvedValue('opened')
     app(createElement(OfferPartnerPageScreen))
     expect(screen.getByTestId('offer-partner-notice')).toHaveTextContent(tm('partnerForm.notice', { partner: 'एलआईसी' }))
+    // TR20 — the Panel's sentence is SPOKEN when the step opens (the device pass: TalkBack landed on "Navigate up" and said nothing
+    // else — the header title is empty and TAB skips the text), once.
+    await waitFor(() => expect(mock.announce).toHaveBeenCalledWith(tm('partnerForm.notice', { partner: 'एलआईसी' })))
+    expect(mock.announce).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(mock.counts).toHaveBeenCalledWith([{ module_id: PF, kind: 'card_opened' }]))
     fireEvent.click(screen.getByTestId('offer-partner-continue'))
     await waitFor(() => expect(mock.open).toHaveBeenCalledTimes(1))
@@ -348,5 +355,24 @@ describe('the step before the partner\'s page (QE11, QE12 A, QE14)', () => {
     fireEvent.click(screen.getByTestId('offer-partner-continue'))
     await waitFor(() => expect(screen.getByTestId('offer-partner-problem')).toHaveTextContent(tm('offers.loadFailed')))
     expect(mock.appStateListener).toBeNull()
+  })
+})
+
+describe('withdraw (QE15, QE17; TR20)', () => {
+  it('withdraw: the confirmation is SPOKEN when it appears (the device pass: TalkBack was silent), then ONE key withdraws and the line says so', async () => {
+    mock.withdraw.mockResolvedValue({ withdrawn: true })
+    app(createElement(WithdrawInterest, { moduleId: TS }))
+    expect(mock.announce).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByTestId('offer-withdraw'))
+    expect(screen.getByTestId('offer-withdraw-confirm')).toHaveTextContent(tm('interests.withdrawConfirm'))
+    await waitFor(() => expect(mock.announce).toHaveBeenCalledWith(tm('interests.withdrawConfirm')))
+    expect(mock.announce).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByTestId('offer-withdraw-yes'))
+    await waitFor(() => expect(mock.withdraw).toHaveBeenCalledTimes(1))
+    const [moduleId, key] = mock.withdraw.mock.calls[0] as [string, string]
+    expect(moduleId).toBe(TS)
+    expect(key).toMatch(/[0-9a-f-]{36}/)
+    expect(await screen.findByTestId('offer-withdrawn')).toHaveTextContent(tm('interests.withdrawn')) // its own live region speaks it
+    expect(mock.announce).toHaveBeenCalledTimes(1) // ⛔ a second voice for the done line (TalkBack spoke it from the live region)
   })
 })

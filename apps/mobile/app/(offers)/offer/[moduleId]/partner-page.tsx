@@ -15,6 +15,7 @@ import { Button, Text, XStack, YStack } from 'tamagui'
 
 import { inLocale } from '../../../../components/offer-shelf/offers'
 import { offerErrorCode, reportOfferCounts, usePartnerPage } from '../../../../components/offer-shelf/useOfferQueries'
+import { useAnnounceOnChange } from '../../../../components/peer-request/announce'
 import { useMarketplaceT } from '../../../../lib/marketplace-i18n'
 import { openPartnerForm } from '../../../../lib/partner-form-link'
 
@@ -29,6 +30,10 @@ export default function OfferPartnerPageScreen(): React.ReactElement {
   const opened = useRef(false)
   const counted = useRef(false)
   const cleanup = useRef<(() => void) | null>(null)
+  const notice = t('partnerForm.notice', { partner })
+  // TR20 — the Panel's sentence is SPOKEN when the step opens: the header title is empty, TalkBack lands on "Navigate up", and a
+  // member moving by focus would reach Continue without hearing it (the 2026-12-01 device pass).
+  useAnnounceOnChange(notice)
 
   useEffect(() => {
     if (moduleId !== '') reportOfferCounts([{ module_id: moduleId, kind: 'card_opened' }])
@@ -70,7 +75,7 @@ export default function OfferPartnerPageScreen(): React.ReactElement {
   return (
     <YStack flex={1} bg="$background" p={16} gap={16}>
       <Text fontFamily="$body" fontSize="$4" color="$color" testID="offer-partner-notice">
-        {t('partnerForm.notice', { partner })}
+        {notice}
       </Text>
       <XStack gap={8}>
         <Button accessibilityRole="button" disabled={page.isPending} accessibilityState={{ disabled: page.isPending }} onPress={() => void onContinue()} testID="offer-partner-continue">

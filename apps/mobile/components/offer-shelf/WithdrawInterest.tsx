@@ -10,6 +10,7 @@ import { Button, Text, XStack, YStack } from 'tamagui'
 import { CallTimeoutError } from '../../lib/with-timeout'
 import { newIdempotencyKey } from '../../lib/idempotency-key'
 import { useMarketplaceT } from '../../lib/marketplace-i18n'
+import { useAnnounceOnChange } from '../peer-request/announce'
 import { offerErrorCode, useWithdrawInterest } from './useOfferQueries'
 
 export function WithdrawInterest({ moduleId }: { moduleId: string }): React.ReactElement {
@@ -18,6 +19,9 @@ export function WithdrawInterest({ moduleId }: { moduleId: string }): React.Reac
   const [confirming, setConfirming] = useState(false)
   const [outcome, setOutcome] = useState<'unknown' | 'busy' | 'gone' | 'done' | null>(null)
   const key = useRef<string | null>(null)
+  // TR20 — the confirmation is a PHASE change with no live region: the pressed button disappears and focus falls back to the top,
+  // so it is SPOKEN (the 2026-12-01 device pass: TalkBack said nothing). The done line is ⛔ here: its own live region speaks it.
+  useAnnounceOnChange(confirming ? t('interests.withdrawConfirm') : null, { skipInitial: true })
 
   const run = async (): Promise<void> => {
     if (key.current === null) key.current = newIdempotencyKey()

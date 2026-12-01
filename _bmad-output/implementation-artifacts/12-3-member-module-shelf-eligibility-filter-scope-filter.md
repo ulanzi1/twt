@@ -1021,7 +1021,7 @@ Each line that APPEARS ON THE CONSENT FORM is in PQ3's table, never here.
       `apps/admin/src/api/client.ts` (beside the module calls) and the hooks in `apps/admin/src/api/hooks.ts` (beside
       `useModuleDetail` / `useRecordPartnerFormTotals`); the position field on `ModuleDetailPage` (+ QE16 A's list); `i18n-en.ts`;
       component tests extending `apps/admin/tests/module-detail.test.tsx`; microcopy gate (no "report" in `apps/admin/src/**`).
-- [ ] **Task 8 — mobile (AC5, AC11, AC12)** — QE12, QE14, QE15, QE22, QE24: `components/offer-shelf/*`, `app/(offers)/offer/
+- [x] **Task 8 — mobile (AC5, AC11, AC12)** — QE12, QE14, QE15, QE22, QE24: `components/offer-shelf/*`, `app/(offers)/offer/
       [moduleId]/{interest,partner-page}.tsx` + `app/(offers)/offer-interests.tsx` (+ the group in `app/_layout.tsx` and its
       `_layout.tsx`; the `app-link-route-map` test extended — G19b), `lib/offers-api.ts`, the mount in `app/(tabs)/index.tsx`, the
       interests link, `clearOffersCache` at the FOUR sites (a per-site pin, the `known-people-session.test.ts` `block()` shape),
@@ -1306,6 +1306,18 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story` ("12.3 on worktree, rebase
   on, withdrawn on; ⛔ member name; the note that who tells the partner is not decided). Copy in `i18n-en.ts` (⛔ "report"). Tests:
   module-detail +3 legs (64/64 for the two files), the admin suite 2659/2659, the microcopy gate passes; a `0`-accepting mutant RED.
   Left as is (not this story's to change): the 12.2 line "Members cannot see offers yet…" — still true until roster Row 62 closes.
+- **Task 8 (2026-12-01)** — the member app: `OfferShelf` mounted between the renewal widget and the Life Events entry (nothing on
+  load / error / empty-with-no-interest), `OfferCard` (partner name as the brand, the member's own dates DD-MM-YYYY, ⛔ delivery word),
+  `WithdrawInterest` (one button + one confirmation, unknown outcome ⇒ "Check again" with the same key), the interest form screen
+  (the four details, the partners-terms line, the consent, a required हिन्दी / English choice when none is stored, Back locked while a
+  write is pending or unknown), the partner-page step (`partnerForm.notice` alone; `card_opened` on open; the AppState listener before
+  `openPartnerForm`, `came_back` once after background → active), the interests screen; queries `gcTime: 0` / `meta.persist: false`,
+  `clearOffersCache` at the four sites; the `(offers)` group with a real `offer/` segment. Tests: sources 21 (four sites, home mount,
+  group, opener / brand / status / colour fence, listener order, never-persisted via the app's dehydrate filter), copy 58 (the `-537`
+  words byte-equal in en + hi, every key through the real `t()`), render 8; the route-map test now refuses a multi-segment URL starting
+  with a root dynamic segment (a planted `(offers)/[moduleId]/interest.tsx` turns it RED). Mobile suite 2956/2956; `tsc` both with and
+  without `.expo/types`; microcopy gate covers the new files (a planted `#363` caught). Mutants RED: per-load count set, a fresh key on
+  "Check again", the listener after the open. **Not done here:** the device pass (Task 9).
 
 - 2026-12-01 — story created by `bmad-create-story 12.3` (Claude Opus 5.5): context from five read-only research passes
   (governance, prior stories, domain/API, mobile, planning docs). Ultimate context engine analysis completed — comprehensive
@@ -1338,6 +1350,11 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story` ("12.3 on worktree, rebase
 - `packages/domain/tests/integration/data-export/partner-offer-interests.spec.ts` (new) · `apps/jobs/tests/data-export.test.ts`
 - `apps/admin/src/api/{client,hooks}.ts` · `apps/admin/src/modules/marketplace/ModuleShelfSection.tsx` (new) ·
   `apps/admin/src/modules/marketplace/{ModuleDetailPage,i18n-en}.ts(x)` · `apps/admin/tests/{module-detail,module-partner-form}.test.tsx`
+- `apps/mobile/lib/offers-api.ts` (new) · `apps/mobile/components/offer-shelf/{OfferShelf,OfferCard,WithdrawInterest}.tsx` (new) ·
+  `apps/mobile/components/offer-shelf/{useOfferQueries,offers-cache,offers}.ts` (new)
+- `apps/mobile/app/(offers)/{_layout,offer-interests}.tsx` (new) · `apps/mobile/app/(offers)/offer/[moduleId]/{interest,partner-page}.tsx` (new)
+- `apps/mobile/app/(tabs)/index.tsx` · `apps/mobile/app/_layout.tsx` · `apps/mobile/lib/session-context.tsx` · `microcopy.yaml`
+- `apps/mobile/tests/unit/{offer-shelf-sources,offer-copy,offer-shelf-render}.test.ts` (new) · `apps/mobile/tests/unit/app-link-route-map.test.ts`
 - Records: `_bmad-output/implementation-artifacts/12-3-member-module-shelf-eligibility-filter-scope-filter.md`,
   `_bmad-output/implementation-artifacts/sprint-status.yaml`, `_bmad-output/implementation-artifacts/deferred-work.md`,
   `_bmad-output/planning-artifacts/epics.md`, `docs/launch-gate-inventory/inventory-roster.md`

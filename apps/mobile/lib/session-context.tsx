@@ -42,6 +42,7 @@ import { clearVyawasthaShulkStatusCache } from '../components/fee/useVyawasthaSh
 import { clearLockInStatusCache } from '../components/lock-in/useLockInClockQuery'
 import { clearAnnouncementCardDismissal } from './announcement-channels-dismissal'
 import { clearNomineeLinksCache } from '../components/nominee-links/nominee-links-cache'
+import { clearOffersCache } from '../components/offer-shelf/offers-cache'
 import { clearAnswerKeys } from '../components/workplace/suggestion-answer-key-cache'
 import { clearSavedNames } from './known-people-saved-names'
 // Story 3.15b code review P1 — the per-text announcement counter keys on the announced STRING, which can hold another member's name.
@@ -124,6 +125,8 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
       clearLockInStatusCache(queryClient)
       // Story 6.36e — the nominee marks (other members' names), the form session's matched contacts and pick.
       clearNomineeLinksCache(queryClient)
+      // Story 12.3 — the member's partner offers (the shelf, the four details, the interests).
+      clearOffersCache(queryClient)
       clearSavedNames()
       // Story 3.15b — the announcement repeat counter (its keys are announced strings, which can hold a name).
       resetAnnouncementRepeats()
@@ -147,6 +150,8 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
       clearLockInStatusCache(queryClient)
       // Story 6.36e — the nominee marks (other members' names), the form session's matched contacts and pick.
       clearNomineeLinksCache(queryClient)
+      // Story 12.3 — the member's partner offers (the shelf, the four details, the interests).
+      clearOffersCache(queryClient)
       clearSavedNames()
       // Story 3.15b — the announcement repeat counter (its keys are announced strings, which can hold a name).
       resetAnnouncementRepeats()
@@ -169,6 +174,8 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
     clearLockInStatusCache(queryClient)
     // Story 6.36e — the nominee marks (other members' names), the form session's matched contacts and pick.
     clearNomineeLinksCache(queryClient)
+    // Story 12.3 — the member's partner offers (the shelf, the four details, the interests).
+    clearOffersCache(queryClient)
     // Story 3.15b — the announcement repeat counter (its keys are announced strings, which can hold a name).
     resetAnnouncementRepeats()
     // Story 6.36c (fix-review) — the dismissal key is namespaced per account (`lib/home-card-dismissals`), so a
@@ -196,6 +203,8 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
     clearLockInStatusCache(queryClient)
     // Story 6.36e — the nominee marks (other members' names), the form session's matched contacts and pick.
     clearNomineeLinksCache(queryClient)
+    // Story 12.3 — the member's partner offers (the shelf, the four details, the interests).
+    clearOffersCache(queryClient)
     clearSavedNames()
     // Story 3.15b — the announcement repeat counter (its keys are announced strings, which can hold a name).
     resetAnnouncementRepeats()

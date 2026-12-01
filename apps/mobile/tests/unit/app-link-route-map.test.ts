@@ -67,6 +67,18 @@ describe('(iii) the root-level dynamic routes are pinned', () => {
     expect(rootDynamic.sort()).toEqual(['(helpdesk)/[ticketId]', '(polls)/[surveyId]'])
   })
 
+  // Story 12.3 (G19b, TR35) — the regex above sees ONE-segment URLs only, so `(offers)/[moduleId]/interest.tsx` (`/:moduleId/interest`)
+  // slipped past it while breaking its intent. ANY URL whose FIRST segment is dynamic is now judged: still exactly the two.
+  it('⛔ a multi-segment URL starting with a root dynamic segment either (the offers screens sit under a real `offer/` segment)', () => {
+    const rootDynamicAnyDepth = ROUTES.filter((route) => route.url !== null && /^\/\[[^/]+\](\/|$)/.test(route.url)).map((route) =>
+      route.file.replace(/\.tsx?$/, ''),
+    )
+    expect(rootDynamicAnyDepth.sort()).toEqual(['(helpdesk)/[ticketId]', '(polls)/[surveyId]'])
+    expect(ROUTES.filter((route) => route.url === '/offer/[moduleId]/interest').map((route) => route.file)).toEqual([
+      '(offers)/offer/[moduleId]/interest.tsx',
+    ])
+  })
+
   it('⛔ no catch-all ([...x]) route anywhere', () => {
     expect(ROUTES.filter((route) => route.file.includes('[...'))).toEqual([])
   })

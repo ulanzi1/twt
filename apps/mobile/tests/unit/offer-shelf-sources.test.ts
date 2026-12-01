@@ -1,0 +1,150 @@
+// Story 12.3 (Task 8; AC11, AC5, I11, I12, QE22, QE24) — the source pins for the member's partner offers.
+//   · the cache is cleared at the FOUR account-change sites (a brace-matched block per site — the known-people-session shape);
+//   · the shelf mounts EXACTLY once, AFTER the renewal widget and BEFORE the Life Events entry, and only it sits between them; the
+//     renewal tag still appears exactly once in the file, comments INCLUDED (`joining-fee-home-card.test.ts` counts it unstripped);
+//   · the `(offers)` group is registered in the root Stack with its own `_layout.tsx`;
+//   · the offer files fence (G22 / I11 / I12 / I8): ⛔ an in-app browser or web view, ⛔ `canOpenURL`, ⛔ branding / accent, ⛔ a
+//     delivery-status word, ⛔ a colour literal; the partner's page opens through `openPartnerForm` ONLY;
+//   · `came_back` (QE12 A): the AppState listener is attached BEFORE the page opens, `left` seeded from `AppState.currentState`;
+//   · QE24: every offer query is `gcTime: 0` and the app's dehydrate filter excludes it (⛔ persisted to MMKV).
+
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { QueryClient, dehydrate } from '@tanstack/react-query'
+import { describe, expect, it } from 'vitest'
+
+import { OFFERS_CACHE_OPTIONS, OFFERS_MUTATION_OPTIONS, clearOffersCache, offersShelfKey } from '../../components/offer-shelf/offers-cache'
+import { PEER_REQUEST_DEHYDRATE_OPTIONS } from '../../components/peer-request/peer-request-cache'
+
+const MOBILE = join(__dirname, '..', '..')
+const raw = (f: string) => readFileSync(join(MOBILE, f), 'utf8')
+const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+
+function block(src: string, opener: RegExp): string {
+  const m = opener.exec(src)
+  if (!m) return ''
+  const open = src.indexOf('{', m.index + m[0].length - 1)
+  if (open < 0) return ''
+  let depth = 0
+  for (let i = open; i < src.length; i += 1) {
+    if (src[i] === '{') depth += 1
+    else if (src[i] === '}') {
+      depth -= 1
+      if (depth === 0) return src.slice(open, i + 1)
+    }
+  }
+  return ''
+}
+
+const OFFER_FILES = [
+  ...readdirSync(join(MOBILE, 'components/offer-shelf')).map((f) => `components/offer-shelf/${f}`),
+  'app/(offers)/_layout.tsx',
+  'app/(offers)/offer-interests.tsx',
+  'app/(offers)/offer/[moduleId]/interest.tsx',
+  'app/(offers)/offer/[moduleId]/partner-page.tsx',
+  'lib/offers-api.ts',
+]
+
+describe('the four account-change sites clear the offers cache (QE24)', () => {
+  const src = strip(raw('lib/session-context.tsx'))
+  it.each([
+    ['a terminated refresh', /setTerminatedDuringRefreshHandler\(\(notice\) => \{/],
+    ['a rejected refresh', /setRefreshRejectedHandler\(\(\) => \{/],
+    ['sign-out', /async function signOut\(\)/],
+    ['sign-in', /async function signIn\(/],
+  ])('%s', (_label, opener) => {
+    const body = block(src, opener)
+    expect(body).not.toBe('')
+    expect(body).toContain('clearOffersCache(queryClient)')
+  })
+
+  it('clearOffersCache removes every offers query and mutation, and nothing else', () => {
+    const qc = new QueryClient()
+    qc.setQueryData(offersShelfKey('p', 'm'), { pages: [] })
+    qc.setQueryData(['nominee-links', 'v1', 'p', 'm', 'marks'], { x: 1 })
+    qc.getMutationCache().build(qc, { ...OFFERS_MUTATION_OPTIONS })
+    clearOffersCache(qc)
+    expect(qc.getQueryData(offersShelfKey('p', 'm'))).toBeUndefined()
+    expect(qc.getQueryData(['nominee-links', 'v1', 'p', 'm', 'marks'])).toEqual({ x: 1 })
+    expect(qc.getMutationCache().getAll()).toHaveLength(0)
+  })
+})
+
+describe('the home mount (QE22, AC11)', () => {
+  const src = strip(raw('app/(tabs)/index.tsx'))
+  const at = (tag: string) => src.indexOf(tag)
+  it('the shelf mounts exactly once, between the renewal widget and the Life Events entry — nothing else between', () => {
+    for (const tag of ['<RenewalStatusWidget />', '<OfferShelf />', '<LifeEventsEntry />']) {
+      expect(src.split(tag), tag).toHaveLength(2)
+    }
+    expect(at('<RenewalStatusWidget />')).toBeLessThan(at('<OfferShelf />'))
+    expect(at('<OfferShelf />')).toBeLessThan(at('<LifeEventsEntry />'))
+    const between = src.slice(at('<RenewalStatusWidget />') + '<RenewalStatusWidget />'.length, at('<LifeEventsEntry />'))
+    expect(between.replace(/\s+/g, '').replace(/\{\}/g, '')).toBe('<OfferShelf/>') // a stripped JSX comment leaves `{}`
+    expect(at('<ActiveContributionCard />')).toBeLessThan(at('<OfferShelf />'))
+  })
+
+  it('the renewal tag appears exactly once UNSTRIPPED (a comment quoting it fails joining-fee-home-card.test.ts — TR38)', () => {
+    expect(raw('app/(tabs)/index.tsx').split('<RenewalStatusWidget />')).toHaveLength(2)
+  })
+})
+
+describe('the (offers) route group (G19b)', () => {
+  it('is registered in the root Stack (headerShown: false) and has its own layout', () => {
+    const root = strip(raw('app/_layout.tsx'))
+    expect(root).toMatch(/<Stack\.Screen\s+name="\(offers\)"\s+options=\{\{\s+headerShown: false,\s+\}\}\s+\/>/)
+    expect(strip(raw('app/(offers)/_layout.tsx'))).toContain('<Stack />')
+  })
+})
+
+describe('the offer-file fence (G22, I11, I12, I8, TR36)', () => {
+  it('scans every offer file (not vacuous)', () => {
+    expect(OFFER_FILES.length).toBeGreaterThanOrEqual(11)
+    for (const f of OFFER_FILES) expect(raw(f).length, f).toBeGreaterThan(0)
+  })
+
+  it.each(['expo-web-browser', 'react-native-webview', 'WebBrowser', 'WebView', 'canOpenURL', 'branding', 'accent_color', 'pending_retry', 'failed_delivery', "'delivered'", "'cancelled'", 'toLocaleString', 'lead_id', 'leadId'])(
+    'no offer file contains %s',
+    (word) => {
+      for (const f of OFFER_FILES) expect(raw(f), f).not.toContain(word)
+    },
+  )
+
+  it('no colour literal (hex / rgb / hsl) in any offer file, comments included', () => {
+    for (const f of OFFER_FILES) expect(raw(f), f).not.toMatch(/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/)
+  })
+
+  it('the partner\'s page opens through openPartnerForm only, in the partner-page step', () => {
+    const users = OFFER_FILES.filter((f) => strip(raw(f)).includes('openPartnerForm('))
+    expect(users).toEqual(['app/(offers)/offer/[moduleId]/partner-page.tsx'])
+    expect(OFFER_FILES.filter((f) => strip(raw(f)).includes('Linking'))).toEqual([])
+  })
+})
+
+describe('came_back (QE12 A)', () => {
+  const src = strip(raw('app/(offers)/offer/[moduleId]/partner-page.tsx'))
+  it('the AppState listener is attached BEFORE the page opens; `left` is seeded from AppState.currentState; it needs an opened page', () => {
+    const seed = src.indexOf("let left = AppState.currentState === 'background'")
+    const listen = src.indexOf("AppState.addEventListener('change'")
+    const open = src.indexOf('await openPartnerForm(url)')
+    expect(seed).toBeGreaterThan(0)
+    expect(seed).toBeLessThan(listen)
+    expect(listen).toBeLessThan(open)
+    expect(src).toContain("next === 'active' && left && opened.current && !counted.current")
+  })
+})
+
+describe('never persisted (QE24)', () => {
+  it('every offer query is gcTime 0 / staleTime 0 and the app\'s dehydrate filter leaves it out', async () => {
+    expect(OFFERS_CACHE_OPTIONS).toEqual({ gcTime: 0, staleTime: 0, meta: { persist: false } })
+    expect(OFFERS_MUTATION_OPTIONS.meta).toEqual({ persist: false })
+    const qc = new QueryClient()
+    const kept = qc.getQueryCache().build(qc, { queryKey: ['control'], gcTime: 60_000 })
+    kept.setData('x')
+    const offer = qc.getQueryCache().build(qc, { queryKey: offersShelfKey('p', 'm'), ...OFFERS_CACHE_OPTIONS })
+    offer.setData({ pages: [] })
+    const keys = dehydrate(qc, PEER_REQUEST_DEHYDRATE_OPTIONS).queries.map((q) => q.queryKey[0])
+    expect(keys).toEqual(['control'])
+  })
+})

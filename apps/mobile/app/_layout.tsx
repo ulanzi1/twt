@@ -178,6 +178,14 @@ function RootLayoutNav() {
         />
 
         {/* Story 3.17 (DL6 (a)) — pay the joining fee at any time, OUTSIDE the signup wizard (like `(renewal)`). */}
+        {/* Story 12.3 — the member's partner offers: the interest form, the step before a partner's page, the interests list. */}
+        <Stack.Screen
+          name="(offers)"
+          options={{
+            headerShown: false,
+          }}
+        />
+
         <Stack.Screen
           name="(fee)"
           options={{

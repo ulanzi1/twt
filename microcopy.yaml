@@ -401,6 +401,13 @@ scope:
     - apps/mobile/lib/memorial-api.ts
     - apps/mobile/lib/use-memorial-send.ts
     - packages/domain/src/memorial/authorisation-copy.ts
+    # Story 12.3 (`2026-12-01-538` QE14, QE22; AC12) — the member's partner offers: the shelf, the card, the withdraw control, the
+    # three screens and the client. Colour literals are gated here too (tokens only — C5 / I12).
+    - apps/mobile/components/offer-shelf/*.tsx
+    - apps/mobile/components/offer-shelf/*.ts
+    - apps/mobile/app/(offers)/*.tsx
+    - apps/mobile/app/(offers)/offer/[moduleId]/*.tsx
+    - apps/mobile/lib/offers-api.ts
   copy_globs:
     - packages/i18n/locales/hi/niyamavali.json
     - packages/i18n/locales/en/niyamavali.json

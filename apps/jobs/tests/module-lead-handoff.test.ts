@@ -17,7 +17,7 @@ import https from 'node:https';
 import type { AddressInfo } from 'node:net';
 import tls from 'node:tls';
 
-import { claim, encryption, marketplace, withPariwarScope, type Db } from '@twt/domain';
+import { audit, claim, encryption, marketplace, withPariwarScope, type Db } from '@twt/domain';
 import { QUEUE_NAMES } from '@twt/queue';
 import pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -1093,6 +1093,40 @@ describe.skipIf(!hasDatabase)('Story 12.5 — the lead-handoff sweep (live DB, o
     await runModuleLeadHandoffTick(deps({ resolveSecret: async (n) => (n === 'absent-key' ? null : SECRET) }));
     await expectCancelled(l.leadId, w.pariwarId, 'consent_revoked');
     expect(alarmsFor(l.leadId).filter((a) => a.includes('setup_fault') || a.includes('held:'))).toHaveLength(0);
+    expect(sentFor(control.leadId)).toHaveLength(1);
+  });
+
+  // Story 12.3 (AC7, QE17; G12) — the member's WITHDRAW act, through the real domain function, is what the waiting pass reads: the due
+  // row cancels `consent_revoked` within one tick, nothing is sent, and the member's lead on ANOTHER offer (and a control) are sent.
+  it('Story 12.3: a member\'s withdraw (withdrawLeadInterest) ⇒ the next tick cancels the due row consent_revoked; their other offer\'s lead and a control are sent', async () => {
+    const w = await world();
+    const l = await lead(w);
+    const second = await world('https://partner.test/ok', { pariwarId: w.pariwarId });
+    // The same member on a second offer of the same Pariwar.
+    const otherOffer = await lead({ ...second, memberId: w.memberId });
+    const control = await lead(await world('https://other.test/ok'));
+    const line = await audit.writeAuditEntry(pool, {
+      pariwarId: w.pariwarId,
+      actorId: w.memberId,
+      actorRole: null,
+      action: 'module.lead_interest_withdrawn',
+      resourceLocator: `test/12-3/${randomUUID()}`,
+      requestPayloadHash: 'a'.repeat(64),
+      responseStatus: 200,
+      traceId: null,
+    });
+    const result = await withPariwarScope(pool, w.pariwarId, (db: Db, client: pg.PoolClient) =>
+      marketplace.withdrawLeadInterest(db, client, {
+        pariwarId: w.pariwarId as never,
+        memberId: w.memberId as never,
+        moduleId: w.moduleId as never,
+        auditId: line.auditId,
+      }),
+    );
+    expect(result).toEqual({ ok: true, revoked: 1 });
+    await runModuleLeadHandoffTick(deps());
+    await expectCancelled(l.leadId, w.pariwarId, 'consent_revoked');
+    expect(sentFor(otherOffer.leadId)).toHaveLength(1);
     expect(sentFor(control.leadId)).toHaveLength(1);
   });
 

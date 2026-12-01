@@ -45,3 +45,7 @@ export * from './partner-form.js';
 // The ONE audience rule (I2), the context loader, the offerable SQL, the shelf page + cursor, the C9 re-check, the counts batch's
 // check and the curated position (QE1–QE4, QE6, QE12 A, QE25, QE3 A).
 export * from './shelf.js';
+// The four details (read, then open after the commit) and their digest (QE8, QE9).
+export * from './lead-form.js';
+// The member's interests (dates only — `-537` Q2 A), shown_at, withdraw (QE17) and the staff signal (QE16 A).
+export * from './interests.js';

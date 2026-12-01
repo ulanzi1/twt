@@ -997,7 +997,7 @@ Each line that APPEARS ON THE CONSENT FORM is in PQ3's table, never here.
       `checkMemberMayUseOffer`, `setModuleShelfPosition` — each DB function `(db, client, …)` with branded ids, G6), barrel
       exports; pure specs + live-DB specs under `packages/domain/tests/integration/marketplace/`; the QE26 bullet in
       `member-geo/index.ts`.
-- [ ] **Task 3 — domain: the four details, interests, withdraw (AC4, AC7)** — QE8, QE9, QE15, QE17, QE16: `lead-form.ts`
+- [x] **Task 3 — domain: the four details, interests, withdraw (AC4, AC7)** — QE8, QE9, QE15, QE17, QE16: `lead-form.ts`
       (`readLeadFormDetails`, `leadDetailsDigest`), `interests.ts` (`listMemberLeadInterests(db, client, …)` and
       `withdrawLeadInterest(db, client, …)` — each `memberExists` then the standing reader, no audience check (QE6, QE17),
       `readMemberLeadShownAt(db, { pariwarId, memberId, leadId })` — the single-lead read of the handoff's `created_at` as an IST `YYYY-MM-DD` computed in SQL, keyed by
@@ -1264,6 +1264,14 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story` ("12.3 on worktree, rebase
   the offerable rule, position on another Pariwar). Live marketplace + member-geo suites 325/325; the domain-accessor, access-wrapper,
   marketplace-module-state, partner-boundary, governance-boundary and schema-diff gates pass. QE26 bullet added in `member-geo/index.ts`.
   Deviation: `setModuleShelfPosition` / `getModuleShelfPosition` take `(client, …)` — they call no standing reader, so no `Db` is needed.
+- **Task 3 (2026-12-01)** — `lead-form.ts`: `readStoredLeadFormDetails` (ciphertexts + newest-posting district + stored language, on
+  the scoped tx) → `openLeadFormDetails` (decrypt AFTER the commit — TR32) → `leadDetailsDigest` (SHA-256 over canonical JSON).
+  `interests.ts`: `listMemberLeadInterests` (newest first, keyset on `(created_at, module_id)` via the 12.2 module cursor — no lead id
+  leaves; IST dates from SQL; standing stop → empty page), `readMemberLeadShownAt`, `withdrawLeadInterest` (per artifact, reason
+  `member_withdrew_interest`, `ConsentStateError` tolerated, `no_interest`), `listInterestsWithdrawnAfterDelivery` (QE16 A — delivered
+  and revoked AFTER `delivered_at`; lead id + two dates). Pure 8/8, live 7/7, jobs leg (a real withdraw → one tick → `consent_revoked`,
+  the member's other offer and a control sent) 82/82 for the file. 6 mutants RED. Deviation from the story's names: the story's
+  single `readLeadFormDetails(db, enc, …)` is split into read + open, because TR32 requires the decrypt after the commit.
 
 - 2026-12-01 — story created by `bmad-create-story 12.3` (Claude Opus 5.5): context from five read-only research passes
   (governance, prior stories, domain/API, mobile, planning docs). Ultimate context engine analysis completed — comprehensive
@@ -1279,6 +1287,9 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story` ("12.3 on worktree, rebase
 - `packages/domain/src/marketplace/shelf.ts` (new) · `packages/domain/src/marketplace/index.ts` · `packages/domain/src/marketplace/read.ts`
   (`isPgTimestamptzText` exported) · `packages/domain/src/member-geo/index.ts` (QE26 bullet)
 - `packages/domain/tests/marketplace/shelf-audience.test.ts` (new) · `packages/domain/tests/integration/marketplace/shelf.spec.ts` (new)
+- `packages/domain/src/marketplace/lead-form.ts` (new) · `packages/domain/src/marketplace/interests.ts` (new)
+- `packages/domain/tests/marketplace/lead-form-digest.test.ts` (new) · `packages/domain/tests/integration/marketplace/interests.spec.ts` (new)
+- `apps/jobs/tests/module-lead-handoff.test.ts` (the withdraw-then-sweep leg)
 - Records: `_bmad-output/implementation-artifacts/12-3-member-module-shelf-eligibility-filter-scope-filter.md`,
   `_bmad-output/implementation-artifacts/sprint-status.yaml`, `_bmad-output/implementation-artifacts/deferred-work.md`,
   `_bmad-output/planning-artifacts/epics.md`, `docs/launch-gate-inventory/inventory-roster.md`

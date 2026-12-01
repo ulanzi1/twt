@@ -1003,7 +1003,7 @@ Each line that APPEARS ON THE CONSENT FORM is in PQ3's table, never here.
       `readMemberLeadShownAt(db, { pariwarId, memberId, leadId })` — the single-lead read of the handoff's `created_at` as an IST `YYYY-MM-DD` computed in SQL, keyed by
       the member, never naming `partner_reference` (G11), QE16 A's admin read); live-DB specs incl. the
       sweep-cancels-after-withdraw jobs leg.
-- [ ] **Task 4 — contracts + api-client (AC2, AC4–AC7)** — `packages/contracts/src/member-offers/` (strict DTOs, the I1 key-set
+- [x] **Task 4 — contracts + api-client (AC2, AC4–AC7)** — `packages/contracts/src/member-offers/` (strict DTOs, the I1 key-set
       test, `MEMBER_OFFERS_ERROR_CODES`), added to the barrel `packages/contracts/src/index.ts` (`export *` — check for name
       clashes); `createMemberOffersClient` in `packages/api-client/src/index.ts` (the `createMemberKnownPeopleClient` shape).
       OpenAPI: optional — no test requires member routes in `openapi/v1.yaml` and the recent member modules are absent; if
@@ -1272,6 +1272,13 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story` ("12.3 on worktree, rebase
   and revoked AFTER `delivered_at`; lead id + two dates). Pure 8/8, live 7/7, jobs leg (a real withdraw → one tick → `consent_revoked`,
   the member's other offer and a control sent) 82/82 for the file. 6 mutants RED. Deviation from the story's names: the story's
   single `readLeadFormDetails(db, enc, …)` is split into read + open, because TR32 requires the decrypt after the commit.
+- **Task 4 (2026-12-01)** — `@twt/contracts` `member-offers/` (snake_case, `.strict()`): the shelf query / item / page (I1 key set
+  pinned; no `has_more`), the form response, the interest request (`agreed: true`, the digest, optional language; ⛔ lead id),
+  partner page, counts (module id a bounded string — skipped, not refused), interests, withdraw, `MEMBER_OFFERS_ERROR_CODES`; the admin
+  `SetModuleShelfPositionRequest` / `ModuleShelfPositionResponse` / `ModuleWithdrawnAfterDelivery*` in `modules/dto.ts`. Every by-value
+  twin drift-guarded against `@twt/domain` (routes, languages, kinds, page sizes, cursor bound, counts bound, position range, staff
+  bound). `createMemberOffersClient` (7 calls; the key header on the two writes only; counts 204). Contracts 22/22 (suite 1915/1915),
+  api-client 2/2 (suite 56/56); OpenAPI not emitted for member routes (optional — the determinism check passes, `v1.yaml` unchanged).
 
 - 2026-12-01 — story created by `bmad-create-story 12.3` (Claude Opus 5.5): context from five read-only research passes
   (governance, prior stories, domain/API, mobile, planning docs). Ultimate context engine analysis completed — comprehensive
@@ -1290,6 +1297,9 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story` ("12.3 on worktree, rebase
 - `packages/domain/src/marketplace/lead-form.ts` (new) · `packages/domain/src/marketplace/interests.ts` (new)
 - `packages/domain/tests/marketplace/lead-form-digest.test.ts` (new) · `packages/domain/tests/integration/marketplace/interests.spec.ts` (new)
 - `apps/jobs/tests/module-lead-handoff.test.ts` (the withdraw-then-sweep leg)
+- `packages/contracts/src/member-offers/{dto,index}.ts` (new) · `packages/contracts/src/index.ts` · `packages/contracts/src/modules/{dto,index}.ts`
+  (the admin position + staff-list DTOs) · `packages/contracts/tests/member-offers.test.ts` (new)
+- `packages/api-client/src/index.ts` (`createMemberOffersClient`) · `packages/api-client/tests/member-offers-client.test.ts` (new)
 - Records: `_bmad-output/implementation-artifacts/12-3-member-module-shelf-eligibility-filter-scope-filter.md`,
   `_bmad-output/implementation-artifacts/sprint-status.yaml`, `_bmad-output/implementation-artifacts/deferred-work.md`,
   `_bmad-output/planning-artifacts/epics.md`, `docs/launch-gate-inventory/inventory-roster.md`

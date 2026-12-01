@@ -207,6 +207,17 @@ import {
   PeerRequestSaveAnswerResponse,
   PeerRequestSubmitResponse,
   KnownPeopleContactMatchResponse,
+  // Story 12.3 — the member's partner offers.
+  MemberOffersResponse,
+  MemberOfferInterestFormResponse,
+  MemberOfferInterestResponse,
+  MemberOfferPartnerPageResponse,
+  MemberOfferInterestsResponse,
+  MemberOfferWithdrawResponse,
+  MEMBER_OFFERS_PAGE_DEFAULT,
+  MEMBER_OFFER_INTERESTS_PAGE_DEFAULT,
+  MemberOfferCountsRequest,
+  type MemberOfferInterestRequest,
   KnownPersonAskResponse,
   MyKnownPeopleResponse,
   KnownPeopleWriteResponse,
@@ -1836,6 +1847,67 @@ export function createMemberKnownPeopleClient(opts: MemberAuthClientOptions) {
 }
 
 export type MemberKnownPeopleClient = ReturnType<typeof createMemberKnownPeopleClient>;
+
+/**
+ * THE MEMBER'S PARTNER OFFERS — the member client (Story 12.3, Task 4; `2026-12-01-538` QE5). Every call carries the member bearer;
+ * the two writes carry an `Idempotency-Key` HEADER (one key per press, REUSED on a retry — the server derives the lead id from it, so
+ * a retry can never record a second interest). ⛔ A lead id is sent or received. Bodyless POSTs send `{}` (a bodyless JSON POST is a
+ * Fastify 400). The reads take an `AbortSignal` (the app's read timeout).
+ */
+export function createMemberOffersClient(opts: MemberAuthClientOptions) {
+  const { call } = createApiCallers(opts);
+  const base = '/api/v1/member/offers';
+  const key = (idempotencyKey: string) => ({ 'idempotency-key': idempotencyKey });
+  const page = (limit: number, cursor: string | undefined): string => {
+    const search = new URLSearchParams({ limit: String(limit) });
+    if (cursor !== undefined) search.set('cursor', cursor);
+    return search.toString();
+  };
+  const offer = (moduleId: string): string => `${base}/${encodeURIComponent(moduleId)}`;
+
+  return {
+    /** One page of the shelf; pass the previous page's `next_cursor` for the next. */
+    shelf(params: { limit?: number; cursor?: string } = {}, o: { signal?: AbortSignal } = {}): Promise<MemberOffersResponse> {
+      return call(`${base}?${page(params.limit ?? MEMBER_OFFERS_PAGE_DEFAULT, params.cursor)}`, MemberOffersResponse, undefined, true, 'GET', undefined, undefined, o.signal);
+    },
+    /** The four details, their digest, and whether a language must be chosen (`trust_sends` only). */
+    interestForm(moduleId: string, o: { signal?: AbortSignal } = {}): Promise<MemberOfferInterestFormResponse> {
+      return call(`${offer(moduleId)}/interest-form`, MemberOfferInterestFormResponse, undefined, true, 'GET', undefined, undefined, o.signal);
+    },
+    /** Show interest — 201 `{ shown_at }` (a replay answers the same). */
+    showInterest(moduleId: string, body: MemberOfferInterestRequest, idempotencyKey: string): Promise<MemberOfferInterestResponse> {
+      return call(`${offer(moduleId)}/interest`, MemberOfferInterestResponse, body, true, 'POST', undefined, key(idempotencyKey));
+    },
+    /** The partner's page, after the server's re-check — the ONLY call that returns a URL. Never cached. */
+    partnerPage(moduleId: string): Promise<MemberOfferPartnerPageResponse> {
+      return call(`${offer(moduleId)}/partner-page`, MemberOfferPartnerPageResponse, {}, true, 'POST');
+    },
+    /** Fire-and-forget card counts — 204. */
+    async counts(events: MemberOfferCountsRequest['events']): Promise<void> {
+      // 204 — `call` short-circuits before the throwaway schema is parsed (the `reportUpiFailure` idiom).
+      await call(`${base}/counts`, MemberOfferCountsRequest.optional(), { events }, true, 'POST');
+    },
+    /** One page of the member's interests (also on ended offers). */
+    interests(params: { limit?: number; cursor?: string } = {}, o: { signal?: AbortSignal } = {}): Promise<MemberOfferInterestsResponse> {
+      return call(
+        `${base}/interests?${page(params.limit ?? MEMBER_OFFER_INTERESTS_PAGE_DEFAULT, params.cursor)}`,
+        MemberOfferInterestsResponse,
+        undefined,
+        true,
+        'GET',
+        undefined,
+        undefined,
+        o.signal,
+      );
+    },
+    /** Withdraw the interest in this offer (by module — the lead id never reaches the app). */
+    withdraw(moduleId: string, idempotencyKey: string): Promise<MemberOfferWithdrawResponse> {
+      return call(`${base}/interests/${encodeURIComponent(moduleId)}/withdraw`, MemberOfferWithdrawResponse, {}, true, 'POST', undefined, key(idempotencyKey));
+    },
+  };
+}
+
+export type MemberOffersClient = ReturnType<typeof createMemberOffersClient>;
 
 /**
  * A NOMINEE WHO IS ALSO A MEMBER — the member client (Story 6.36e, AC2 / AC4). The declarer's marks (Life Events), the marks

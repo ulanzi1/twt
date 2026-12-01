@@ -59,4 +59,13 @@ export {
   ModulePartnerFormFiguresDto,
   RecordPartnerFormTotalsRequest,
   RecordPartnerFormTotalsResponse,
+  // Story 12.3 — the curated shelf position (QE3 A) and the staff signal (QE16 A).
+  MODULE_SHELF_POSITION_MIN,
+  MODULE_SHELF_POSITION_MAX,
+  SetModuleShelfPositionRequest,
+  ModuleShelfPositionResponse,
+  MODULE_WITHDRAWN_AFTER_DELIVERY_MAX,
+  ModuleWithdrawnAfterDeliveryQuery,
+  ModuleWithdrawnAfterDeliveryItem,
+  ModuleWithdrawnAfterDeliveryResponse,
 } from './dto.js';

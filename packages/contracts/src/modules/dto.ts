@@ -400,3 +400,42 @@ export type PublishModuleResponse = z.output<typeof PublishModuleResponse>;
 /** `POST …/modules/:id/withdraw`. */
 export const WithdrawModuleResponse = z.object({ module_id: UuidString, state: z.literal('archived') }).strict();
 export type WithdrawModuleResponse = z.output<typeof WithdrawModuleResponse>;
+
+// ── Story 12.3 (`2026-12-01-538` QE3 A, QE16 A) — the curated shelf position, the staff signal ──────────────────────────────────
+
+/** The stored position range (`marketplace_module_shelf_positions_position_check`). ⚠ By-value twins of the domain's bounds. */
+export const MODULE_SHELF_POSITION_MIN = 1;
+export const MODULE_SHELF_POSITION_MAX = 9999;
+
+/** `PUT …/modules/:moduleId/shelf-position` (`module.manage`, audited, UPSERT) — 1 first; an offer with no position follows every positioned one. */
+export const SetModuleShelfPositionRequest = z
+  .object({ position: z.number().int().min(MODULE_SHELF_POSITION_MIN).max(MODULE_SHELF_POSITION_MAX) })
+  .strict();
+export type SetModuleShelfPositionRequest = z.output<typeof SetModuleShelfPositionRequest>;
+
+/** `GET` / `PUT …/modules/:moduleId/shelf-position` — the position, or null (unpositioned). */
+export const ModuleShelfPositionResponse = z.object({ position: z.number().int().min(MODULE_SHELF_POSITION_MIN).max(MODULE_SHELF_POSITION_MAX).nullable() }).strict();
+export type ModuleShelfPositionResponse = z.output<typeof ModuleShelfPositionResponse>;
+
+/** The staff list's bound. ⚠ By-value twin of the domain's `WITHDRAWN_AFTER_DELIVERY_MAX_LIMIT`. */
+export const MODULE_WITHDRAWN_AFTER_DELIVERY_MAX = 200;
+
+/** `GET …/modules/:moduleId/withdrawn-after-delivery?limit` (`module.manage`). */
+export const ModuleWithdrawnAfterDeliveryQuery = z
+  .object({ limit: z.coerce.number().int().positive().max(MODULE_WITHDRAWN_AFTER_DELIVERY_MAX).optional() })
+  .strict();
+export type ModuleWithdrawnAfterDeliveryQuery = z.output<typeof ModuleWithdrawnAfterDeliveryQuery>;
+
+/** One interest withdrawn after the details were sent: the lead and two IST dates — ⛔ member name, ⛔ member id (QE16 A). */
+export const ModuleWithdrawnAfterDeliveryItem = z
+  .object({
+    lead_id: UuidString,
+    delivered_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    withdrawn_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  })
+  .strict();
+export type ModuleWithdrawnAfterDeliveryItem = z.output<typeof ModuleWithdrawnAfterDeliveryItem>;
+
+export const ModuleWithdrawnAfterDeliveryResponse = z.object({ items: z.array(ModuleWithdrawnAfterDeliveryItem) }).strict();
+export type ModuleWithdrawnAfterDeliveryResponse = z.output<typeof ModuleWithdrawnAfterDeliveryResponse>;
+

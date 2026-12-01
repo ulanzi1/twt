@@ -320,15 +320,13 @@ const EN: Record<string, string> = {
   'module.shelf.loadError': 'Could not load the position. Try refreshing the page.',
   'module.withdrawnAfterSend.heading': 'Interests withdrawn after the details were sent',
   'module.withdrawnAfterSend.note':
-    'The partner holds these details, or may hold them: a send that got no answer from the partner is listed too. A withdrawal made while the details were being sent is listed too. Who on staff tells the partner is not decided yet.',
+    'The partner already holds these details. A withdrawal made while the details were being sent is listed too. Who on staff tells the partner is not decided yet.',
   'module.withdrawnAfterSend.full': 'This list shows the latest {n} withdrawals; there may be more.',
   'module.withdrawnAfterSend.none': 'None.',
-  'module.withdrawnAfterSend.caption': 'Each interest, the day its details were sent (or that they may have been sent) and the day it was withdrawn.',
+  'module.withdrawnAfterSend.caption': 'Each interest, the day its details were sent and the day it was withdrawn.',
   'module.withdrawnAfterSend.col.lead': 'Interest',
   'module.withdrawnAfterSend.col.sent': 'Details sent on',
   'module.withdrawnAfterSend.col.withdrawn': 'Withdrawn on',
-  // `-540` (code review P35): a lead never recorded as delivered whose send may have reached the partner — no day is known.
-  'module.withdrawnAfterSend.maybeSent': 'May have been sent (no answer from the partner)',
   'module.withdrawnAfterSend.loadError': 'Could not load this list. Try refreshing the page.',
   'module.totals.reasonPeriod': 'Enter both dates; the second must not be before the first.',
   'module.totals.reasonYear': 'Use real dates from the year 2000 on.',

@@ -325,42 +325,28 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the staff signal (QE16 A)', () => 
     void notWithdrawn;
   });
 
-  it('-540 (code review P35): a withdrawn lead whose details MAY have reached the partner is listed with deliveredOn null — an attempt was made (attempting, due after a lapse, cancelled by the sweep, failed with an unknown outcome); a never-attempted one is NOT', async () => {
+  it('-541 (superseding -540) REGRESSION: a counted attempt is NOT evidence of a send — a withdrawn lead claimed then cancelled (the usual withdraw-while-queued path), one refused before any request, one in flight and one failed are NOT listed; only the delivered one is', async () => {
     const { client } = getTx();
     const { p, partnerId } = await fresh(client);
     const mod = await seedModule(client, p, partnerId);
-    const members = await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map(() => joined(client, p)));
-    const inFlight = await lead(client, p, mod, members[0]!, { status: 'attempting' });
+    const members = await Promise.all([1, 2, 3, 4, 5].map(() => joined(client, p)));
+    const claimedThenCancelled = await lead(client, p, mod, members[0]!, { status: 'cancelled', attempts: 1 });
     const lapsed = await lead(client, p, mod, members[1]!, { status: 'due', attempts: 1 });
-    const cancelled = await lead(client, p, mod, members[2]!, { status: 'cancelled', attempts: 2 });
-    const unknown = await lead(client, p, mod, members[3]!, { status: 'failed_delivery', attempts: 7 });
+    const inFlight = await lead(client, p, mod, members[2]!, { status: 'attempting' });
+    const failed = await lead(client, p, mod, members[3]!, { status: 'failed_delivery', attempts: 7 });
     const delivered = await lead(client, p, mod, members[4]!, { status: 'delivered', deliveredAtSql: "now() - interval '5 days'" });
-    // NOT listed: never attempted (due, and cancelled by the sweep before any attempt), and an attempted lead nobody withdrew.
-    const neverDue = await lead(client, p, mod, members[5]!, { status: 'due' });
-    const neverCancelled = await lead(client, p, mod, members[6]!, { status: 'cancelled' });
-    const attemptedKept = await lead(client, p, mod, members[7]!, { status: 'cancelled', attempts: 1 });
     const revoke = async (consentId: string, hoursAgo: number) =>
       client.query(`UPDATE consent_records SET revoked_at = now() - make_interval(hours => $2), revocation_reason = 'x' WHERE consent_id = $1`, [consentId, hoursAgo]);
-    // Distinct instants so the order is fixed (one transaction has one now()).
-    await revoke(inFlight.consentId, 1);
+    await revoke(claimedThenCancelled.consentId, 1);
     await revoke(lapsed.consentId, 2);
-    await revoke(cancelled.consentId, 3);
-    await revoke(unknown.consentId, 4);
+    await revoke(inFlight.consentId, 3);
+    await revoke(failed.consentId, 4);
     await revoke(delivered.consentId, 5);
-    await revoke(neverDue.consentId, 6);
-    await revoke(neverCancelled.consentId, 7);
-    void attemptedKept;
-    const day = (h: number) => istDay(client, `now() - interval '${h} hours'`);
     const deliveredOn = await istDay(client, "now() - interval '5 days'");
+    const withdrawnOn = await istDay(client, "now() - interval '5 hours'");
     await enterAppScope(client, p);
     const rows = await listInterestsWithdrawnAfterDelivery(client, { pariwarId: p, moduleId: toModuleId(mod) });
     await client.query('RESET ROLE');
-    expect(rows).toEqual([
-      { leadId: inFlight.leadId, deliveredOn: null, withdrawnOn: await day(1) },
-      { leadId: lapsed.leadId, deliveredOn: null, withdrawnOn: await day(2) },
-      { leadId: cancelled.leadId, deliveredOn: null, withdrawnOn: await day(3) },
-      { leadId: unknown.leadId, deliveredOn: null, withdrawnOn: await day(4) },
-      { leadId: delivered.leadId, deliveredOn, withdrawnOn: await day(5) },
-    ]);
+    expect(rows).toEqual([{ leadId: delivered.leadId, deliveredOn, withdrawnOn }]);
   });
 });

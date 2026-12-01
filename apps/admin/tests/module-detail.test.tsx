@@ -668,6 +668,27 @@ describe('ModuleDetailPage — the shelf section (Story 12.3)', () => {
     expect(screen.getByTestId('module-withdrawn-after-send')).toHaveTextContent(/while the details were being sent/);
   });
 
+  it('P35 (-540): a lead never recorded as delivered (`delivered_on: null`) is shown as "may have been sent" beside a dated one; the note says a send with no answer is listed too', async () => {
+    getModuleDetail.mockResolvedValue(detail({ current_state: 'active' }));
+    const sent = '9b2e1c3a-4d5f-4a6b-8c7d-0e1f2a3b4c5d';
+    const maybe = '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
+    listModuleWithdrawnAfterDelivery.mockResolvedValue({
+      items: [
+        { lead_id: maybe, delivered_on: null, withdrawn_on: '2026-11-06' },
+        { lead_id: sent, delivered_on: '2026-11-02', withdrawn_on: '2026-11-05' },
+      ],
+    });
+    render();
+    const maybeRow = await screen.findByTestId(`module-withdrawn-after-send-${maybe}`);
+    const cells = within(maybeRow).getAllByRole('cell');
+    expect(cells[0]).toHaveTextContent(t('module.withdrawnAfterSend.maybeSent'));
+    expect(cells[1]).toHaveTextContent('2026-11-06');
+    const sentCells = within(screen.getByTestId(`module-withdrawn-after-send-${sent}`)).getAllByRole('cell');
+    expect(sentCells[0]).toHaveTextContent('2026-11-02');
+    expect(sentCells[0]).not.toHaveTextContent(t('module.withdrawnAfterSend.maybeSent'));
+    expect(screen.getByTestId('module-withdrawn-after-send')).toHaveTextContent(/a send that got no answer from the partner is listed too/);
+  });
+
   it('P11: "saved" does NOT wait for the position refetch — a refetch that never answers must ⛔ hold the Save result (the old `return qc.invalidateQueries(...)` did)', async () => {
     getModuleDetail.mockResolvedValue(detail({ current_state: 'active' }));
     getModuleShelfPosition.mockResolvedValueOnce({ position: 3 });

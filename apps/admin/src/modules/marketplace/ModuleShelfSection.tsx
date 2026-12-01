@@ -5,8 +5,10 @@
 // — the Pariwar's admins, ⛔ a trustee (the epic's "partner-trustee-curated" variance, recorded in `-538`). Each Save is a new intent
 // (a new Idempotency-Key). The result is said in an ALWAYS-mounted live region; focus returns to the section heading when the Save
 // button was disabled under it (the page's RC2 rule).
-// STAFF LIST (QE16 A, `trust_sends` offers only): the interests whose member withdrew AFTER the details were sent — the interest, the
-// day sent, the day withdrawn. ⛔ A member name. WHO on staff tells the partner is `-484` "not covered" (Row 54 (e)) — the page says so.
+// STAFF LIST (QE16 A, `trust_sends` offers only; varied by `-539` and `-540`): the interests whose member withdrew after, or while, the
+// details were sent — and those whose send got no answer, so the partner MAY hold them (`delivered_on: null`, said as "may have been
+// sent") — the interest, the day sent, the day withdrawn. ⛔ A member name. WHO on staff tells the partner is `-484` "not covered"
+// (Row 54 (e)) — the page says so.
 
 import type { ReactElement } from 'react';
 import { useRef, useState } from 'react';
@@ -145,7 +147,7 @@ export function ModuleShelfSection({ pariwarId, moduleId, sendsDetails }: Module
                   {withdrawn.data.items.map((r) => (
                     <tr key={r.lead_id} data-testid={`module-withdrawn-after-send-${r.lead_id}`}>
                       <th scope="row" className="text-left font-mono text-xs">{r.lead_id}</th>
-                      <td>{r.delivered_on}</td>
+                      <td>{r.delivered_on ?? t('module.withdrawnAfterSend.maybeSent')}</td>
                       <td>{r.withdrawn_on}</td>
                     </tr>
                   ))}

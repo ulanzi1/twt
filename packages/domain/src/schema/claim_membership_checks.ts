@@ -23,7 +23,7 @@
 //   · ⛔ Never in an event, a log line or an audit context: the note, either date, a name (N7).
 
 import { sql } from 'drizzle-orm';
-import { boolean, foreignKey, index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, foreignKey, index, pgTable, smallint, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 import { piiColumn } from '../encryption/column.js';
 import { CLAIM_MEMBERSHIP_CHECK_FIELD_CLASS } from '../encryption/field-classes.js';
@@ -67,6 +67,18 @@ export type MembershipCheckFeeOutcome = (typeof MEMBERSHIP_CHECK_FEE_OUTCOMES)[n
  */
 export const MEMBERSHIP_CHECK_FEE_DATE_SOURCES = ['recorded', 'bank', 'submitted'] as const;
 export type MembershipCheckFeeDateSource = (typeof MEMBERSHIP_CHECK_FEE_DATE_SOURCES)[number];
+
+/**
+ * ⭐ Story 6.39b (0224, DL1) — the JOINING-WAIT half's result: the accepted date of death against the end of the member's
+ * joining wait (`2026-11-28-527` Q1 A / Q2 A). `within_wait` — the death fell on or before the wait's last day (joining day
+ * + length − 1): ⛔ drive opens; `wait_completed` — on or after the first covered day (joining day + length). Computed by the
+ * SYSTEM (`claim/joining-wait.ts`), ⛔ typed by staff. NULL on a check recorded before 6.39b — the gate answers
+ * `wait_not_checked` for it (fail closed, DL6).
+ * ⚠ LOCKSTEP with migration 0224's `claim_membership_checks_joining_wait_outcome_check` and `@twt/contracts`'
+ * `MEMBERSHIP_CHECK_JOINING_WAIT_OUTCOMES` (pinned by `claims-membership-check.test.ts`).
+ */
+export const MEMBERSHIP_CHECK_JOINING_WAIT_OUTCOMES = ['wait_completed', 'within_wait'] as const;
+export type MembershipCheckJoiningWaitOutcome = (typeof MEMBERSHIP_CHECK_JOINING_WAIT_OUTCOMES)[number];
 
 /**
  * The identity half's result (DL8). `not_required` iff the deceased's identity was already checked (DL4);
@@ -127,6 +139,14 @@ export const claimMembershipChecks = pgTable(
     // ⭐ Story 3.17 (0220, DL9) — the `member.joining_submitted` event whose IST day was compared; set iff `fee_date_source =
     // 'submitted'`. ⛔ FK to `events_log` (append-only; the persist re-asserts it under its lock instead).
     joiningSubmittedEventId: uuid('joining_submitted_event_id'),
+
+    // ⭐ Story 6.39b (0224, DL1) — the joining-wait half: the outcome, the wait's length in days (the member's own
+    // `lock_in_days_at_join`, fixed when they joined — `-535` item 5) and the `member.lock_in_entered` event it was read
+    // from. All three set, or all three NULL (a check recorded before 6.39b — the coherence CHECK). ⛔ FK to `events_log`
+    // (the `joining_submitted_event_id` precedent). ⛔ A date: the row stores the outcome.
+    joiningWaitOutcome: text('joining_wait_outcome').$type<MembershipCheckJoiningWaitOutcome>(),
+    joiningWaitDays: smallint('joining_wait_days'),
+    lockInEnteredEventId: uuid('lock_in_entered_event_id'),
 
     // N2 at the time of the check. The GATE re-reads the KYC record each time — this column is the record of
     // what the staff member was asked, ⛔ the gate's source.

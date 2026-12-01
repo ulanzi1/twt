@@ -1562,6 +1562,13 @@
       "when": 1797999180000,
       "tag": "0223_member-identity-documents",
       "breakpoints": true
+    },
+    {
+      "idx": 224,
+      "version": "7",
+      "when": 1797999240000,
+      "tag": "0224_claim-membership-check-joining-wait",
+      "breakpoints": true
     }
   ]
 }

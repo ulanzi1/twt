@@ -428,3 +428,125 @@ describe.skipIf(!hasDatabase)('Story 3.17 — joining_submitted_event_id is froz
     await s.client.query(`UPDATE ${TABLE} SET note_ciphertext = '[anonymized]' WHERE check_id = $1`, [c!.checkId]);
   });
 });
+
+// ── Story 6.39b — migration 0224: the joining-wait half (AC1; DL1). The guard's whole-list catalog pin lives in
+// `claim-fee-bank-date-policy-regression.spec.ts` (it compares EVERY column, so it covers the three new ones) ───────────
+describe.skipIf(!hasDatabase)('Story 6.39b — migration 0224: the joining-wait columns', { timeout: 20000 }, () => {
+  setupLiveDb();
+  const waitCols = (over: Partial<schema.ClaimMembershipCheckInsert> = {}): Partial<schema.ClaimMembershipCheckInsert> => ({
+    joiningWaitOutcome: 'wait_completed',
+    joiningWaitDays: 15,
+    lockInEnteredEventId: randomUUID(),
+    ...over,
+  });
+
+  it('a coherent row inserts with each outcome; a row with all three NULL still inserts (a check recorded before 6.39b)', async () => {
+    const s = await seedClaimWithReviewAndReceipt();
+    for (const joiningWaitOutcome of schema.MEMBERSHIP_CHECK_JOINING_WAIT_OUTCOMES) {
+      await s.tx
+        .insert(schema.claimMembershipChecks)
+        .values(check(s, { ...waitCols({ joiningWaitOutcome }), supersededAt: new Date(), supersededReason: 're_checked' }));
+    }
+    const [legacy] = await s.tx.insert(schema.claimMembershipChecks).values(check(s)).returning();
+    expect(legacy).toMatchObject({ joiningWaitOutcome: null, joiningWaitDays: null, lockInEnteredEventId: null });
+    const rows = await s.client.query<{ joining_wait_outcome: string | null; joining_wait_days: number | null }>(
+      `SELECT joining_wait_outcome, joining_wait_days FROM ${TABLE} WHERE claim_case_id = $1 ORDER BY joining_wait_outcome NULLS LAST`,
+      [s.claimCaseId],
+    );
+    expect(rows.rows).toEqual([
+      { joining_wait_outcome: 'wait_completed', joining_wait_days: 15 },
+      { joining_wait_outcome: 'within_wait', joining_wait_days: 15 },
+      { joining_wait_outcome: null, joining_wait_days: null },
+    ]);
+  });
+
+  it('⭐ each incoherent row is refused by its OWN CHECK (23514) — an outcome without a length, a blocking fee beside `wait_completed`', async () => {
+    const s = await seedClaimWithReviewAndReceipt();
+    const COHERENCE = 'claim_membership_checks_joining_wait_coherence_check';
+    const FEE = 'claim_membership_checks_joining_wait_fee_check';
+    const legs: [string, string, Partial<schema.ClaimMembershipCheckInsert>][] = [
+      ['an unknown wait outcome', 'claim_membership_checks_joining_wait_outcome_check', waitCols({ joiningWaitOutcome: 'nearly' as never })],
+      ['a zero length', 'claim_membership_checks_joining_wait_days_check', waitCols({ joiningWaitDays: 0 })],
+      ['a negative length', 'claim_membership_checks_joining_wait_days_check', waitCols({ joiningWaitDays: -15 })],
+      ['an outcome with NO length', COHERENCE, waitCols({ joiningWaitDays: null })],
+      ['an outcome with NO lock-in event', COHERENCE, waitCols({ lockInEnteredEventId: null })],
+      ['a length with NO outcome', COHERENCE, waitCols({ joiningWaitOutcome: null })],
+      ['a lock-in event alone', COHERENCE, { lockInEnteredEventId: randomUUID() }],
+      ["fee 'after_death' beside 'wait_completed' (N5)", FEE, waitCols({ feeOutcome: 'after_death' })],
+      ["fee 'same_day' beside 'wait_completed' (N5)", FEE, waitCols({ feeOutcome: 'same_day' })],
+    ];
+    for (const [label, constraint, over] of legs) {
+      await s.client.query('SAVEPOINT ck');
+      const err = await s.tx
+        .insert(schema.claimMembershipChecks)
+        .values(check(s, over))
+        .then(
+          () => undefined,
+          (e: unknown) => e,
+        );
+      expect(pgCode(err), label).toBe('23514');
+      expect(pgConstraint(err), label).toBe(constraint);
+      await s.client.query('ROLLBACK TO SAVEPOINT ck');
+    }
+    // The positive controls of the N5 CHECK: a blocking fee beside `within_wait` (the joining-day death) is accepted, and so is
+    // a blocking fee beside NULL wait columns (every check recorded before 6.39b).
+    await s.tx
+      .insert(schema.claimMembershipChecks)
+      .values(check(s, { ...waitCols({ feeOutcome: 'same_day', joiningWaitOutcome: 'within_wait' }), supersededAt: new Date(), supersededReason: 're_checked' }));
+    await s.tx.insert(schema.claimMembershipChecks).values(check(s, { feeOutcome: 'after_death' }));
+  });
+
+  it('⛔ twt_app 42501 and the OWNER 23000 on an UPDATE of EACH new column; the supersession stamp and the note scrub still pass', async () => {
+    const s = await seedClaimWithReviewAndReceipt();
+    const [c] = await s.tx.insert(schema.claimMembershipChecks).values(check(s, waitCols({ joiningWaitOutcome: 'within_wait' }))).returning();
+    const byId = eq(schema.claimMembershipChecks.checkId, c!.checkId);
+    const appLegs: [string, Partial<schema.ClaimMembershipCheckInsert>][] = [
+      ['joining_wait_outcome', { joiningWaitOutcome: 'wait_completed' }],
+      ['joining_wait_days', { joiningWaitDays: 30 }],
+      ['lock_in_entered_event_id', { lockInEnteredEventId: randomUUID() }],
+    ];
+    for (const [label, set] of appLegs) {
+      await s.client.query('SAVEPOINT g');
+      const err = await s.tx
+        .update(schema.claimMembershipChecks)
+        .set(set)
+        .where(byId)
+        .then(
+          () => undefined,
+          (e: unknown) => e,
+        );
+      expect(pgCode(err), label).toBe('42501');
+      await s.client.query('ROLLBACK TO SAVEPOINT g');
+    }
+    await s.client.query('RESET ROLE');
+    const ownerLegs: [string, string][] = [
+      ['joining_wait_outcome', `UPDATE ${TABLE} SET joining_wait_outcome = 'wait_completed' WHERE check_id = $1`],
+      ['joining_wait_days', `UPDATE ${TABLE} SET joining_wait_days = 30 WHERE check_id = $1`],
+      ['lock_in_entered_event_id', `UPDATE ${TABLE} SET lock_in_entered_event_id = gen_random_uuid() WHERE check_id = $1`],
+    ];
+    for (const [label, text] of ownerLegs) {
+      await s.client.query('SAVEPOINT t');
+      const err = await s.client.query(text, [c!.checkId]).then(
+        () => undefined,
+        (e: unknown) => e,
+      );
+      expect(pgCode(err), label).toBe('23000');
+      await s.client.query('ROLLBACK TO SAVEPOINT t');
+    }
+    await s.client.query(`UPDATE ${TABLE} SET note_ciphertext = '[anonymized]' WHERE check_id = $1`, [c!.checkId]);
+    await s.client.query(`UPDATE ${TABLE} SET superseded_at = now(), superseded_reason = 're_checked' WHERE check_id = $1`, [c!.checkId]);
+    const after = await s.client.query(`SELECT joining_wait_outcome, joining_wait_days, superseded_reason FROM ${TABLE} WHERE check_id = $1`, [c!.checkId]);
+    expect(after.rows[0]).toEqual({ joining_wait_outcome: 'within_wait', joining_wait_days: 15, superseded_reason: 're_checked' });
+  });
+
+  it('⭐ the outcome CHECK matches the TS constant BOTH ways (`pg_get_constraintdef`); ⛔ new column grant', async () => {
+    const { client } = getTx();
+    const def = (await client.query<{ d: string }>(`SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conname = 'claim_membership_checks_joining_wait_outcome_check'`)).rows[0]!.d;
+    expect([...def.matchAll(/'([a-z_]+)'::text/g)].map((m) => m[1]!).sort()).toEqual([...schema.MEMBERSHIP_CHECK_JOINING_WAIT_OUTCOMES].sort());
+    const granted = await client.query<{ column_name: string }>(
+      `SELECT column_name FROM information_schema.column_privileges WHERE table_name = $1 AND grantee = 'twt_app' AND privilege_type = 'UPDATE' ORDER BY column_name`,
+      [TABLE],
+    );
+    expect(granted.rows.map((r) => r.column_name)).toEqual(['note_ciphertext', 'superseded_at', 'superseded_reason']);
+  });
+});

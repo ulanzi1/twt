@@ -31,6 +31,14 @@ export const MEMBERSHIP_CHECK_FEE_DATE_SOURCES = ['recorded', 'bank', 'submitted
 export const MembershipCheckFeeDateSource = z.enum(MEMBERSHIP_CHECK_FEE_DATE_SOURCES);
 export type MembershipCheckFeeDateSource = z.output<typeof MembershipCheckFeeDateSource>;
 
+/**
+ * ⭐ Story 6.39b (DL1) — the joining-wait half's result: did the death fall within the member's joining wait
+ * (`within_wait` — ⛔ drive opens) or after it (`wait_completed`)? Computed by the server; ⛔ a request field.
+ */
+export const MEMBERSHIP_CHECK_JOINING_WAIT_OUTCOMES = ['wait_completed', 'within_wait'] as const;
+export const MembershipCheckJoiningWaitOutcome = z.enum(MEMBERSHIP_CHECK_JOINING_WAIT_OUTCOMES);
+export type MembershipCheckJoiningWaitOutcome = z.output<typeof MembershipCheckJoiningWaitOutcome>;
+
 /** The identity half's result — `not_required` iff the identity was already checked. */
 export const MEMBERSHIP_CHECK_IDENTITY_OUTCOMES = ['not_required', 'confirmed', 'not_confirmed'] as const;
 export const MembershipCheckIdentityOutcome = z.enum(MEMBERSHIP_CHECK_IDENTITY_OUTCOMES);

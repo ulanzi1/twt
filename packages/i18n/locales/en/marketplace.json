@@ -14,7 +14,7 @@
   "interestForm.label.district": "District",
   "interestForm.label.language": "Language",
   "interestForm.detailsChanged": "Your details have changed. Please check them again before agreeing.",
-  "$comment.interests": "Story 12.3 — see $comment.interestForm: approved by `2026-12-01-537` Q2 A / Q3 A as written; do NOT reword. {date} is DD-MM-YYYY.",
+  "$comment.interests": "Story 12.3 — see $comment.interestForm: approved by `2026-12-01-537` Q2 A / Q3 A as written; do NOT reword — EXCEPT `interests.withdrawConfirmYes` and `interests.withdrawConfirmNo` (the two button labels), which are house chrome and were NOT shown to the Panel. {date} is DD-MM-YYYY.",
   "interests.withdrawButton": "Withdraw my interest",
   "interests.withdrawConfirm": "Withdraw your interest in this offer?",
   "interests.withdrawn": "Your interest is withdrawn.",

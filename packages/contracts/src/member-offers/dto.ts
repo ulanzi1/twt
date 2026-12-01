@@ -85,8 +85,8 @@ export type MemberOffersResponse = z.output<typeof MemberOffersResponse>;
 
 // ── The interest form and submit (QE5, QE8, QE9) ───────────────────────────────────────────────
 
-/** SHA-256 hex — the details digest. */
-export const MemberOfferDetailsDigest = z.string().regex(/^[0-9a-f]{64}$/, 'must be a SHA-256 hex digest');
+/** The details digest: an HMAC-SHA-256 (hex, 64 lower-case characters) bound to the member and the offer — Decision `2026-12-01-539` item 2. */
+export const MemberOfferDetailsDigest = z.string().regex(/^[0-9a-f]{64}$/, 'must be a 64-character lower-case hex digest');
 
 /** The four details exactly as they would be sent (the name WHOLE; a NULL district is shown as "not recorded"). */
 export const MemberOfferDetails = z
@@ -118,12 +118,15 @@ export type MemberOfferInterestFormResponse = z.output<typeof MemberOfferInteres
 /**
  * `POST …/:moduleId/interest` (Idempotency-Key header required) — ⛔ a lead id (the server derives it — G8b), ⛔ the details (the
  * server re-reads them; only the digest travels). `preferred_language` ONLY when the form said `language_choice_required` (else 400).
+ * `locale` is the language the screen RENDERED the consent words in (code review 2026-12-01, P6): the server renders the consent text
+ * it records from THIS, ⛔ from its own copy of the member's language, so the record says what the member was shown.
  */
 export const MemberOfferInterestRequest = z
   .object({
     details_digest: MemberOfferDetailsDigest,
     agreed: z.literal(true),
     preferred_language: MemberOfferLanguage.optional(),
+    locale: MemberOfferLanguage,
   })
   .strict();
 export type MemberOfferInterestRequest = z.output<typeof MemberOfferInterestRequest>;

@@ -78,8 +78,15 @@ describe('requests', () => {
   });
 
   it('the interest request: agreed must be true; ⛔ lead id; ⛔ details; the digest is 64 hex', () => {
-    const ok = { details_digest: 'a'.repeat(64), agreed: true };
+    const ok = { details_digest: 'a'.repeat(64), agreed: true, locale: 'hi' as const };
     expect(MemberOfferInterestRequest.parse(ok)).toEqual(ok);
+    // P6: the rendered locale is REQUIRED and is one of the two languages — the server records the consent words from it.
+    expect(MemberOfferInterestRequest.parse({ ...ok, locale: 'en' }).locale).toBe('en');
+    const { locale: _omitted, ...noLocale } = ok;
+    void _omitted;
+    expect(MemberOfferInterestRequest.safeParse(noLocale).success).toBe(false);
+    expect(MemberOfferInterestRequest.safeParse({ ...ok, locale: 'fr' }).success).toBe(false);
+    expect(MemberOfferInterestRequest.safeParse({ ...ok, locale: null }).success).toBe(false);
     expect(MemberOfferInterestRequest.parse({ ...ok, preferred_language: 'hi' })).toEqual({ ...ok, preferred_language: 'hi' });
     expect(MemberOfferInterestRequest.safeParse({ ...ok, agreed: false }).success).toBe(false);
     expect(MemberOfferInterestRequest.safeParse({ ...ok, lead_id: '0f8fad5b-d9cb-469f-a165-70867728950e' }).success).toBe(false);
@@ -95,7 +102,7 @@ describe('requests', () => {
     expect(MemberOfferCountsRequest.safeParse({ events: [{ module_id: 'x', kind: 'went_to_partner' }] }).success).toBe(false);
   });
 
-  it('the form response: the language may be null only together with a required choice (shape; the server sets both)', () => {
+  it('the form response is SHAPE only: a null language with a required choice parses — and so does a null language with NO required choice; the PAIRING is the server\'s (pinned live in the API spec, AC4 / QE9)', () => {
     const form = {
       module_id: ITEM.module_id,
       name_en: 'n',
@@ -107,6 +114,9 @@ describe('requests', () => {
       language_choice_required: true,
     };
     expect(MemberOfferInterestFormResponse.parse(form)).toEqual(form);
+    // The schema does NOT tie the two fields together (a refine would take `.shape` away from the drift guards), so this also parses:
+    const unpaired = { ...form, language_choice_required: false };
+    expect(MemberOfferInterestFormResponse.parse(unpaired)).toEqual(unpaired);
   });
 
   it('admin: the position is an integer 1–9999; the staff item carries the lead and two dates only', () => {

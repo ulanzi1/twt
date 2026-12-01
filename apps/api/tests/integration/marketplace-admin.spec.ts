@@ -1432,7 +1432,7 @@ describe.skipIf(!hasDatabase)('Story 12.2 — the admin module surface through H
     expect(await positionAudits()).toHaveLength(2);
   });
 
-  it('Story 12.3 QE16 A: GET withdrawn-after-delivery lists ONLY delivered leads withdrawn after delivery — the lead and two IST dates, ⛔ member field; bounded limit; another Pariwar\'s offer → 404', async () => {
+  it('Story 12.3 QE16 A (varied by -539): GET withdrawn-after-delivery lists every DELIVERED lead whose consent is withdrawn — after the delivery or while it was in flight — the lead and two IST dates, ⛔ member field; bounded limit; another Pariwar\'s offer → 404', async () => {
     const p = freshPariwar();
     const pa = await pariwarAdmin(p);
     const moduleId = await authored(pa.client, p, await partner(pa.client, p));
@@ -1464,11 +1464,17 @@ describe.skipIf(!hasDatabase)('Story 12.2 — the admin module surface through H
       ((await td.pool.query(`SELECT to_char((${expr}) AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') AS d`)).rows[0] as { d: string }).d;
     const r = await pa.client.inject({ method: 'GET', url: `${M(p)}/${moduleId}/withdrawn-after-delivery` });
     expect(r.statusCode, r.body).toBe(200);
+    // Newest withdrawal first. `early` was withdrawn an hour BEFORE its delivery was stamped — the in-flight case (-539 item 1): listed.
+    // NOT listed: a delivered lead nobody withdrew, and a lead the sweep CANCELLED (withdrawn while due — nothing was sent).
     expect(json(r)).toEqual({
-      items: [{ lead_id: hit.leadId, delivered_on: await day("now() - interval '2 days'"), withdrawn_on: await day("now() - interval '1 day'") }],
+      items: [
+        { lead_id: hit.leadId, delivered_on: await day("now() - interval '2 days'"), withdrawn_on: await day("now() - interval '1 day'") },
+        { lead_id: early.leadId, delivered_on: await day("now() - interval '2 days'"), withdrawn_on: await day("now() - interval '2 days' - interval '1 hour'") },
+      ],
     });
     expect(r.body).not.toContain(hit.memberId);
-    for (const other of [kept, early, stopped]) expect(r.body).not.toContain(other.leadId);
+    expect(r.body).not.toContain(early.memberId);
+    for (const other of [kept, stopped]) expect(r.body).not.toContain(other.leadId);
     expect((await pa.client.inject({ method: 'GET', url: `${M(p)}/${moduleId}/withdrawn-after-delivery?limit=201` })).statusCode).toBe(400);
     expect((await pa.client.inject({ method: 'GET', url: `${M(p)}/${randomUUID()}/withdrawn-after-delivery` })).statusCode).toBe(404);
   });

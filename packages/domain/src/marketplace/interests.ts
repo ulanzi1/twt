@@ -8,7 +8,7 @@
 // WITHDRAW (QE17) revokes every OPEN `module_lead_handoff` consent of THIS member's lead(s) on THIS module — per artifact, ⛔
 // `revokeOpenConsentsOfType` (it would revoke every lead of the member — TR9). The 12.5 sweep then cancels a `due` row with
 // `consent_revoked` within a tick (G12); an `attempting` row may still deliver (12.5 TR9), so nothing here says "withdrawing always
-// stops the send". ⚠ The COST is the author's and TOLD (`-429` A7 edge 4; `-427` Consequence 3 amended by name in `-538`): the place
+// stops the send" — and the staff list (`-539` item 1) names a withdrawal made while the send was in flight. ⚠ The COST is the author's and TOLD (`-429` A7 edge 4; `-427` Consequence 3 amended by name in `-538`): the place
 // is NOT given back and there is no second interest. ⚠ The reason string is MEMBER-VISIBLE (the export's `consent_records.json`
 // carries `revocationReason`) — a plain lower-case token, listed to the Panel (PQ3).
 //
@@ -220,7 +220,7 @@ export async function hasMemberLeadOnModule(
 
 // ── The staff signal (QE16 A) ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** One interest withdrawn after the details were sent: the lead and two IST dates. ⛔ member name, ⛔ member id (QE16 A). */
+/** One interest withdrawn after, or while, the details were sent: the lead and two IST dates. ⛔ member name, ⛔ member id (QE16 A). */
 export interface WithdrawnAfterDeliveryRow {
   readonly leadId: string;
   /** IST `YYYY-MM-DD` — the handoff's `delivered_at`. */
@@ -233,9 +233,13 @@ export const WITHDRAWN_AFTER_DELIVERY_DEFAULT_LIMIT = 50;
 export const WITHDRAWN_AFTER_DELIVERY_MAX_LIMIT = 200;
 
 /**
- * QE16 A — for the admin module page (`module.manage`): this offer's leads that were DELIVERED and whose consent was revoked AFTER the
- * delivery, newest withdrawal first. The signal only: WHO on staff tells the partner, and the agreement's words, stay `-484` "not
- * covered" and Row 54 (e). Bounded by `limit` (⛔ cursor — a first-partner-scale list).
+ * QE16 A, varied by `-539` item 1 — for the admin module page (`module.manage`): this offer's leads that were DELIVERED and whose
+ * consent has been withdrawn, newest withdrawal first. ⚠ The rule is ⛔ `revoked_at > delivered_at`: the sweep cancels a lead whose
+ * consent was withdrawn BEFORE the send starts (12.5 S6 P1, cancel word `consent_revoked`), so a delivered lead with a withdrawn
+ * consent was withdrawn DURING the send (the row was `attempting`; 12.5 TR9) or after it — and the partner holds the details either
+ * way. `delivered_at` is stamped when the 2xx settles, so a withdrawal that landed while the request was in flight sorts BEFORE it and
+ * the first build left it off the list. The signal only: WHO on staff tells the partner, and the agreement's words, stay `-484` "not
+ * covered" and Row 54 (e). Bounded by `limit` (⛔ cursor — a first-partner-scale list; the admin page says when the list is full).
  */
 export async function listInterestsWithdrawnAfterDelivery(
   client: Pick<pg.PoolClient, 'query'>,
@@ -249,7 +253,7 @@ export async function listInterestsWithdrawnAfterDelivery(
        FROM marketplace_lead_handoffs h
        JOIN consent_records c ON c.pariwar_id = h.pariwar_id AND c.consent_id = h.consent_id
       WHERE h.pariwar_id = $1 AND h.module_id = $2 AND h.status = 'delivered' AND h.delivered_at IS NOT NULL
-        AND c.revoked_at IS NOT NULL AND c.revoked_at > h.delivered_at
+        AND c.revoked_at IS NOT NULL
       ORDER BY c.revoked_at DESC, h.lead_id DESC
       LIMIT $3`,
     [input.pariwarId.toLowerCase(), input.moduleId.toLowerCase(), limit],

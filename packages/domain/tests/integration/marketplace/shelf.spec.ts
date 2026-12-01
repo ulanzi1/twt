@@ -347,6 +347,22 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the shelf page (AC2; QE2, QE3 A, Q
     expect([...ids(await shelf(client, p, named))].sort()).toEqual([pf, ts].sort());
   });
 
+  it('AC4 / QE25 (code review P13): the ACT path — checkMemberMayUseOffer refuses a member with no name on record on a trust_sends offer (not_in_audience) and admits them on a partner_form one; a named member is admitted on both', async () => {
+    const { client } = getTx();
+    const { p, partnerId } = await fresh(client);
+    const pf = await mod(client, p, partnerId, { route: 'partner_form' });
+    const ts = await mod(client, p, partnerId);
+    const unnamed = await member(client, p, { named: false, events: [{ type: 'member.signup_initiated' }] });
+    const named = await member(client, p);
+    await enterAppScope(client, p);
+    const db = bindScopedDb(client);
+    const check = (moduleId: string, m: string) => checkMemberMayUseOffer(db, client, { pariwarId: p, moduleId: toModuleId(moduleId), memberId: toMemberId(m) });
+    expect(await check(ts, unnamed)).toEqual({ ok: false, refusal: 'not_in_audience' });
+    expect((await check(pf, unnamed)).ok).toBe(true);
+    expect((await check(ts, named)).ok).toBe(true);
+    expect((await check(pf, named)).ok).toBe(true);
+  });
+
   it('AC2 / I1: an item carries exactly the field pick; another Pariwar\'s offer never appears', async () => {
     const { client } = getTx();
     const { p, partnerId } = await fresh(client);

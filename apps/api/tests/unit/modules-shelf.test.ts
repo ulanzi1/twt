@@ -27,6 +27,11 @@ describe('deriveLeadId (QE5)', () => {
     expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   });
 
+  it('GOLDEN VECTOR (code review P13): the id is pinned to a literal worked out by hand — a change of namespace, separator, casing or hash would pass every other leg here and break the replay of an in-flight key', () => {
+    // sha1(namespace || "<pariwar>:<member>:<module>:<key>"), version 5, RFC 4122 variant — computed independently of `lead-id.ts`.
+    expect(deriveLeadId(P, M, MOD, 'key-1')).toBe('e6fdfc19-b8b2-5b70-b2ce-ecd669a99457');
+  });
+
   it('differs when ANY of the four differs (another Pariwar, member, offer or key)', () => {
     const base = deriveLeadId(P, M, MOD, 'key-1');
     const others = [

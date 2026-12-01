@@ -133,9 +133,11 @@ export function isMemberInModuleAudience(
       case 'member_state_in':
         return (clause.states as readonly string[]).includes(ctx.memberState);
       default: {
-        // A new clause kind must add its own arm here; until it does, it reaches nobody (fail-closed).
+        // A new clause kind must add its own arm here; until it does, it reaches nobody (fail-closed). ⚠ `return false`, ⛔ the
+        // `never`-typed value (a truthy string at runtime would PASS `.every` and reach everybody — code review P10).
         const _exhaustive: never = clause.kind;
-        return _exhaustive;
+        void _exhaustive;
+        return false;
       }
     }
   });
@@ -152,8 +154,10 @@ function inScope(geo: MemberGeoNode, scope: ReturnType<typeof ScopeFilterV1Schem
       return level.available && scope.values.includes(level.value);
     }
     default: {
+      // Fail-closed: an unknown scope reaches nobody (⛔ return the `never`-typed value — a truthy object would reach everybody).
       const _exhaustive: never = scope;
-      return _exhaustive;
+      void _exhaustive;
+      return false;
     }
   }
 }

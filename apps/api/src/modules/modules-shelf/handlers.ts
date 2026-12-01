@@ -5,14 +5,14 @@
 // `requireMemberSession` sets (actorId, pariwarId) and opens ⛔ scope tx; each step opens its OWN short scoped transaction (`openScopeTx` —
 // `twt_app`, the Pariwar GUC, READ COMMITTED) and hands the domain `(scopeTx.tx, scopeTx.client)` (G6 — the standing reader needs both).
 //
-// ── The interest submit, in order (QE5; every step tested) ───────────────────────────────────────────────────────────────────────────
+// ── The interest submit, in order (QE5; the 503 `offer_busy` leg is a unit mapping of a hand-built error, ⛔ a live leg) ───────────────────────────────────────────────────────────────────────────
 //   1. the body is shape-checked by the route schema; an `Idempotency-Key` is required; the lead id is DERIVED (G8b — `lead-id.ts`);
 //   2. QE4's re-check in a short scoped tx BEFORE the key store is touched — so a member stopped since a recorded attempt gets the 404,
 //      ⛔ the old 201 (the known-people R6 order); then the claim on `member-offers.interest:<pariwar>:<member>:<module>:<key>` (the
 //      MODULE is in it: the store does ⛔ fingerprinting — TR33);
 //   3. holding the claim, `checkModuleLeadAllowed` with the derived id (a `replayed` answers 201 with ⛔ seal), and the stored details read
 //      in the SAME short tx, which COMMITS;
-//   4. the details opened (decrypted) with ⛔ transaction, the digest recomputed — a mismatch is 409 `details_changed`;
+//   4. the details opened (decrypted) with ⛔ transaction, the digest (a keyed HMAC bound to the member and the offer — `-539`) recomputed — a mismatch is 409 `details_changed`;
 //   5. the seal — ⛔ transaction open (TR6);
 //   6. `withCompensatingAudit` (`module.lead_submitted`) → inside it a second (`module.lead_handoff_recorded`) → inside that ONE scoped
 //      READ COMMITTED tx: the standing re-read (a death report between 2 and here ⇒ 404 and both `_rolled_back` lines — TR13),
@@ -63,6 +63,13 @@ import { deriveLeadId } from './lead-id.js';
 
 /** How long a write's claim is held — headroom over a seal (one KMS call) and a short write. */
 const IDEMPOTENCY_TTL_SECONDS = 300;
+/**
+ * How long a COMPLETED write's stored answer stays replayable (P2, code review 2026-12-01). The app reuses its key on an unknown outcome,
+ * and that retry can come minutes later; `claim()` reclaims only an expired PENDING row, so a completed row that had expired answered
+ * `already_claimed` with no stored result — a 409 "in progress" for a request that finished — until the hourly purge. The answer holds
+ * only `{ status, body }` (an IST date), ⛔ a detail, a name or a URL.
+ */
+const IDEMPOTENCY_REPLAY_TTL_SECONDS = 24 * 60 * 60;
 /** The consent copy's version: the words `-537` Q3 A approved. ⚠ Bump whenever `interestForm.partnerTerms` / `.consent` change. */
 export const INTEREST_CONSENT_COPY_VERSION = 'interestForm.consent@2026-12-01-537';
 /** The ONE kind order the counts bump in, each in its own transaction (R2W2). */
@@ -138,7 +145,9 @@ export function createModulesShelfHandlers(deps: AppDeps) {
     try {
       const result = await run();
       settled = true;
-      await store.recordResult(storeKey, result as unknown as Record<string, unknown>).catch(() => undefined);
+      await store
+        .recordResult(storeKey, result as unknown as Record<string, unknown>, { extendTtlSeconds: IDEMPOTENCY_REPLAY_TTL_SECONDS })
+        .catch(() => undefined);
       return result;
     } finally {
       if (!settled) await store.release(storeKey).catch(() => undefined);
@@ -214,7 +223,7 @@ export function createModulesShelfHandlers(deps: AppDeps) {
           partner_name_en: offer.partnerNameEn,
           partner_name_hi: offer.partnerNameHi,
           details,
-          details_digest: marketplace.leadDetailsDigest(details),
+          details_digest: await marketplace.leadDetailsDigest(details, { pariwarId, memberId, moduleId }, enc),
           language_choice_required: details.preferred_language === null,
         };
       });
@@ -253,12 +262,14 @@ export function createModulesShelfHandlers(deps: AppDeps) {
           if (pre.replayed) return { status: 201, body: { shown_at: pre.shownAt } };
           // (4) open after the commit; the digest; the language.
           const details = await marketplace.openLeadFormDetails(pre.stored, pariwarId, enc);
-          if (marketplace.leadDetailsDigest(details) !== body.details_digest) throw detailsChanged();
+          if ((await marketplace.leadDetailsDigest(details, { pariwarId, memberId, moduleId }, enc)) !== body.details_digest) throw detailsChanged();
           if (details.preferred_language === null && body.preferred_language === undefined) throw languageRequired();
           if (details.preferred_language !== null && body.preferred_language !== undefined) throw languageNotExpected();
           const language = details.preferred_language ?? body.preferred_language!;
-          // The member's display language: their own choice, Hindi until they pick one (Story 6.35's rule).
-          const displayLocale = details.preferred_language ?? 'hi';
+          // QE8 / P6 (code review 2026-12-01): the consent words are recorded in the language the SCREEN rendered them in — the body's
+          // `locale` — ⛔ the server's copy of the member's language (`details.preferred_language`, null until a language PUT lands),
+          // which can differ from what the phone showed. The partner's name follows the same language, as the form showed it.
+          const displayLocale = body.locale;
           const partner = displayLocale === 'hi' ? offer.partnerNameHi : offer.partnerNameEn;
           const consentPayload = {
             version: 1,
@@ -376,7 +387,8 @@ export function createModulesShelfHandlers(deps: AppDeps) {
           marketplace.filterCountableOffers(s.tx, s.client, { pariwarId, memberId, moduleIds: events.map((e) => ids.moduleId(e.module_id)) }),
         );
         for (const kind of COUNT_KIND_ORDER) {
-          const modules = events.filter((e) => e.kind === kind && countable.has(ids.moduleId(e.module_id))).map((e) => e.module_id).sort();
+          // AC6 / P7: ONE bump per (offer, kind) per report — a body naming the same pair twice counts it once.
+          const modules = [...new Set(events.filter((e) => e.kind === kind && countable.has(ids.moduleId(e.module_id))).map((e) => e.module_id))].sort();
           for (const m of modules) {
             await inScope(pariwarId, (s) => marketplace.countPartnerFormEvent(s.client, { pariwarId, moduleId: ids.moduleId(m), kind })).catch(
               () => undefined,

@@ -11,7 +11,7 @@ import { randomUUID } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
-import { assembleMemberExport } from '../../../src/data-export/assemble.js';
+import { assembleMemberExport, readPartnerOfferInterests } from '../../../src/data-export/assemble.js';
 import { createFakeKmsProvider } from '../../../src/encryption/index.js';
 import { memberId as toMemberId, pariwarId as toPariwarId, type PariwarId } from '../../../src/ids/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
@@ -67,10 +67,11 @@ const profileOf = async (client: Client, p: PariwarId, memberId: string) => {
   return sections['profile.json'] as { partnerOfferInterests: Record<string, unknown>[] };
 };
 
-const interestsQuery = `SELECT h.module_id, pr.display_name_en FROM marketplace_lead_handoffs h
-   JOIN marketplace_modules m ON m.pariwar_id = h.pariwar_id AND m.module_id = h.module_id
-   JOIN marketplace_partners pr ON pr.pariwar_id = m.pariwar_id AND pr.partner_id = m.partner_id
-  WHERE h.pariwar_id = $1 AND h.member_id = $2`;
+/** The SQLSTATE of a refusal, whether the driver or drizzle's query wrapper raised it. */
+const sqlState = (e: unknown): string | undefined => {
+  const err = e as { code?: string; cause?: { code?: string } };
+  return err.code ?? err.cause?.code;
+};
 
 describe.skipIf(!hasDatabase)('Story 12.3 — the export\'s partnerOfferInterests (AC9; QE18)', () => {
   setupLiveDb();
@@ -90,20 +91,58 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the export\'s partnerOfferInterest
     expect((await profileOf(client, w.p, w.none)).partnerOfferInterests).toEqual([]);
   });
 
-  it('TR34: the read runs on the JOBS login\'s own privileges (BYPASSRLS, IN ROLE twt_service); with 0227\'s grant revoked the same read is 42501', async () => {
+  // TR34 (code review P13) — the export's OWN read, `readPartnerOfferInterests` (the function `assembleMemberExport` calls — ⛔ a copy of
+  // its SQL, which is what this leg ran before and which left out the `consent_records` join), on the JOBS login's privileges.
+  // ⚠ Roster Row 26 (the jobs login's role posture) is OPEN: 0227's header says the production login "inherits ONLY `twt_service`", but
+  // `twt_service` holds no SELECT on `members` or `consent_records` (the existing export reads both), so under THAT posture the whole export
+  // is 42501 with or without this story. The first leg runs the read under Row 26's option (a) — a member of `twt_app` (BYPASSRLS) plus
+  // `twt_service`; the second pins the known gap so it turns red the day Row 26 settles it.
+  it('TR34: the real read runs on a login that is a member of twt_app + twt_service (Row 26 option (a)), and with the SELECT on ANY table it touches gone from BOTH roles it is 42501', async () => {
     const { client } = getTx();
     const w = await world(client);
     const login = `twt_service_login_spec_${randomUUID().replaceAll('-', '')}`;
-    await client.query(`CREATE ROLE ${login} NOLOGIN BYPASSRLS IN ROLE twt_service`);
+    await client.query(`CREATE ROLE ${login} NOLOGIN BYPASSRLS IN ROLE twt_app, twt_service`);
+    const input = { pariwarId: w.p, memberId: toMemberId(w.memberId) };
     await client.query(`SET LOCAL ROLE ${login}`);
-    const { rows } = await client.query<{ module_id: string; display_name_en: string }>(interestsQuery, [w.p, w.memberId]);
-    expect(rows.map((r) => r.module_id).sort()).toEqual([...w.modules].sort());
+    const rows = await readPartnerOfferInterests(getTx().tx, input);
+    expect(rows.map((e) => e.moduleId).sort()).toEqual([...w.modules].sort());
     await client.query('RESET ROLE');
-    // The control: the same read with the grant gone (inside this transaction — rolled back) is refused.
-    await client.query('REVOKE SELECT ON marketplace_lead_handoffs FROM twt_service');
-    await client.query(`SET LOCAL ROLE ${login}`);
+    // The controls: the SAME function with one table's SELECT revoked from every role the login holds (inside a savepoint — rolled back) is
+    // refused — so each leg proves its table is READ, and a table added to the read later without a grant fails here, ⛔ in production.
+    for (const table of ['marketplace_lead_handoffs', 'marketplace_partners', 'marketplace_modules', 'consent_records']) {
+      await client.query('SAVEPOINT grant_gone');
+      await client.query(`REVOKE SELECT ON ${table} FROM twt_service, twt_app`);
+      await client.query(`SET LOCAL ROLE ${login}`);
+      let refused: unknown;
+      try {
+        await readPartnerOfferInterests(getTx().tx, input);
+      } catch (e) {
+        refused = e;
+      }
+      expect(sqlState(refused), `${table} revoked`).toBe('42501');
+      await client.query('ROLLBACK TO SAVEPOINT grant_gone');
+      await client.query('RESET ROLE');
+    }
+  });
+
+  it('KNOWN GAP (roster Row 26 open): a login that inherits ONLY twt_service — 0227\'s header\'s premise — is refused on consent_records, which the read joins; this leg turns red when Row 26 settles the posture', async () => {
+    const { client } = getTx();
+    const w = await world(client);
+    const login = `twt_service_only_spec_${randomUUID().replaceAll('-', '')}`;
+    await client.query(`CREATE ROLE ${login} NOLOGIN BYPASSRLS IN ROLE twt_service`);
     await client.query('SAVEPOINT refused');
-    await expect(client.query(interestsQuery, [w.p, w.memberId])).rejects.toMatchObject({ code: '42501' });
+    await client.query(`SET LOCAL ROLE ${login}`);
+    let refused: unknown;
+    try {
+      await readPartnerOfferInterests(getTx().tx, { pariwarId: w.p, memberId: toMemberId(w.memberId) });
+    } catch (e) {
+      refused = e;
+    }
+    expect(sqlState(refused)).toBe('42501');
+    // The TABLE, not just the code: a refusal on any other table would also be 42501 and would pass a bare SQLSTATE check. The read joins
+    // the handoffs, the modules and the partners (all granted to twt_service) BEFORE `consent_records` (not granted).
+    const message = String((refused as { cause?: { message?: string } }).cause?.message ?? (refused as Error).message);
+    expect(message).toContain('permission denied for table consent_records');
     await client.query('ROLLBACK TO SAVEPOINT refused');
     await client.query('RESET ROLE');
   });

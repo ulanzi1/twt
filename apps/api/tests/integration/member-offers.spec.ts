@@ -103,7 +103,7 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the member\'s partner offers (HTTP
   }
 
   /** A joined (`active`) member with a mobile, a KYC name and a posting in Patna; `locale` is `members.preferred_locale`. */
-  async function member(p: string, o: { locale?: 'hi' | 'en' | null; name?: string } = {}): Promise<string> {
+  async function member(p: string, o: { locale?: 'hi' | 'en' | null; name?: string | null } = {}): Promise<string> {
     const enc = t.deps.encryption;
     const id = randomUUID();
     const locale = o.locale === undefined ? null : o.locale;
@@ -125,11 +125,14 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the member\'s partner offers (HTTP
       await encryption.encryptMobile('+919876543210', enc),
       randomUUID(),
     ]);
-    await t.pool.query(
-      `INSERT INTO member_kyc_profiles (member_id, pariwar_id, name_ciphertext, dob_ciphertext, verification_strength, source)
-       VALUES ($1, $2, $3, 'enc:v1:dob', 'aadhaar_kyc', 'digilocker')`,
-      [id, p, await encryption.encryptKycField(o.name ?? 'रीना कुमारी सिंह', p, enc)],
-    );
+    // `name: null` — a member with NO name on record (QE25): the KYC row is not written at all.
+    if (o.name !== null) {
+      await t.pool.query(
+        `INSERT INTO member_kyc_profiles (member_id, pariwar_id, name_ciphertext, dob_ciphertext, verification_strength, source)
+         VALUES ($1, $2, $3, 'enc:v1:dob', 'aadhaar_kyc', 'digilocker')`,
+        [id, p, await encryption.encryptKycField(o.name ?? 'रीना कुमारी सिंह', p, enc)],
+      );
+    }
     await t.pool.query(`INSERT INTO member_postings (member_id, pariwar_id, district) VALUES ($1, $2, 'Patna')`, [id, p]);
     return id;
   }
@@ -176,7 +179,7 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the member\'s partner offers (HTTP
     return { status: (r as unknown as { status: number }).status, error: e };
   };
 
-  async function world(o: { locale?: 'hi' | 'en' | null } = {}) {
+  async function world(o: { locale?: 'hi' | 'en' | null; name?: string | null } = {}) {
     const p = randomUUID();
     const partnerId = await partner(p);
     const ts = await offer(p, partnerId);
@@ -208,7 +211,7 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the member\'s partner offers (HTTP
 
   // ── the gate, the cache header ───────────────────────────────────────────────────────────────────────────────────────────────────
 
-  it('every route needs a member session (401) and answers `private, no-store`', async () => {
+  it('every route needs a member session (401); the cache header is pinned on all seven in the next test', async () => {
     const id = randomUUID();
     const routes: ['GET' | 'POST', string][] = [
       ['GET', BASE],
@@ -220,11 +223,28 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the member\'s partner offers (HTTP
       ['POST', `${BASE}/interests/${id}/withdraw`],
     ];
     for (const [method, url] of routes) {
-      const r = await call(method, url, { payload: url.endsWith('/counts') ? { events: [{ module_id: id, kind: 'card_shown' }] } : url.endsWith('/interest') ? { details_digest: 'a'.repeat(64), agreed: true } : {} });
+      const r = await call(method, url, { payload: url.endsWith('/counts') ? { events: [{ module_id: id, kind: 'card_shown' }] } : url.endsWith('/interest') ? { details_digest: 'a'.repeat(64), agreed: true, locale: 'hi' } : {} });
       expect(r.status, `${method} ${url}`).toBe(401);
     }
-    const w = await world();
-    expect((await call('GET', BASE, { tok: w.tok })).headers['cache-control']).toBe('private, no-store');
+  });
+
+  it('QE5 / code review P13: EVERY route answers `private, no-store` — a valid call to each of the seven (the interest form carries the decrypted name and mobile)', async () => {
+    const w = await world({ locale: 'hi' });
+    const f = await form(w);
+    const key = randomUUID();
+    const answers: [string, { headers: Record<string, unknown>; status: number }][] = [
+      ['GET shelf', await call('GET', BASE, { tok: w.tok })],
+      ['GET interest-form', await call('GET', `${BASE}/${w.ts}/interest-form`, { tok: w.tok })],
+      ['POST interest', await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key, payload: { details_digest: f.details_digest, agreed: true, locale: 'hi' } })],
+      ['POST partner-page', await call('POST', `${BASE}/${w.pf}/partner-page`, { tok: w.tok })],
+      ['POST counts', await call('POST', `${BASE}/counts`, { tok: w.tok, payload: { events: [{ module_id: w.pf, kind: 'card_shown' }] } })],
+      ['GET interests', await call('GET', `${BASE}/interests`, { tok: w.tok })],
+      ['POST withdraw', await call('POST', `${BASE}/interests/${w.ts}/withdraw`, { tok: w.tok, key: randomUUID() })],
+    ];
+    for (const [label, r] of answers) {
+      expect([label, r.status < 300]).toEqual([label, true]); // a real answer, ⛔ a refusal that skipped the handler
+      expect([label, r.headers['cache-control']]).toEqual([label, 'private, no-store']);
+    }
   });
 
   // ── AC2 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -274,7 +294,7 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the member\'s partner offers (HTTP
     const control = await member(w.p);
     // The member showed interest first (so the withdraw has a lead to find), then the freeze lands.
     const f = await form(w);
-    expect((await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key: randomUUID(), payload: { details_digest: f.details_digest, agreed: true, preferred_language: 'hi' } })).status).toBe(201);
+    expect((await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key: randomUUID(), payload: { details_digest: f.details_digest, agreed: true, locale: 'hi', preferred_language: 'hi' } })).status).toBe(201);
     await freeze(w.p, w.m);
     const notFound = refusalShape(await call('GET', `${BASE}/${randomUUID()}/interest-form`, { tok: w.tok }));
     expect(notFound).toEqual({ status: 404, error: { code: CODES.offerNotFound, message: 'This offer is not available' } });
@@ -282,7 +302,7 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the member\'s partner offers (HTTP
     expect((await call('GET', `${BASE}/interests`, { tok: w.tok })).body).toEqual({ items: [], next_cursor: null });
     const acts = [
       await call('GET', `${BASE}/${w.ts}/interest-form`, { tok: w.tok }),
-      await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key: randomUUID(), payload: { details_digest: f.details_digest, agreed: true } }),
+      await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key: randomUUID(), payload: { details_digest: f.details_digest, agreed: true, locale: 'hi' } }),
       await call('POST', `${BASE}/${w.pf}/partner-page`, { tok: w.tok }),
       await call('POST', `${BASE}/interests/${w.ts}/withdraw`, { tok: w.tok, key: randomUUID() }),
     ];
@@ -292,6 +312,8 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the member\'s partner offers (HTTP
     expect((await t.pool.query('SELECT 1 FROM marketplace_partner_form_counts WHERE module_id = $1', [w.pf])).rows).toEqual([]);
     expect((await t.pool.query('SELECT 1 FROM marketplace_partner_form_visits WHERE module_id = $1', [w.pf])).rows).toEqual([]);
     expect((await consentRows(w.m)).every((c) => c.revoked_at === null)).toBe(true);
+    // A refused withdraw writes NO audit line (the pre-checks run before the claim and the audit wrapper — code review P13).
+    expect(await auditActions(w.p)).not.toContain('module.lead_interest_withdrawn');
     // Control (TR22).
     const ct = token(control, w.p);
     expect(((await call('GET', BASE, { tok: ct })).body['items'] as Json[]).length).toBe(2);
@@ -306,7 +328,7 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the member\'s partner offers (HTTP
     expect(f.language_choice_required).toBe(false);
     expect(f.details).toEqual({ full_name: 'रीना कुमारी सिंह', mobile: '+919876543210', district: 'Patna', preferred_language: 'en' });
     const key = randomUUID();
-    const r = await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key, payload: { details_digest: f.details_digest, agreed: true } });
+    const r = await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key, payload: { details_digest: f.details_digest, agreed: true, locale: 'en' } });
     expect(r.status, r.raw).toBe(201);
     const leadId = deriveLeadId(w.p, w.m, w.ts, key);
     const today = ((await t.pool.query(`SELECT to_char(created_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') AS d FROM marketplace_lead_handoffs WHERE lead_id = $1`, [leadId])).rows[0] as { d: string }).d;
@@ -350,7 +372,7 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the member\'s partner offers (HTTP
     const other = await member(w.p, { locale: 'hi' });
     const f = await form(w);
     const key = randomUUID();
-    const body = { details_digest: f.details_digest, agreed: true };
+    const body = { details_digest: f.details_digest, agreed: true, locale: 'hi' };
     const first = await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key, payload: body });
     expect(first.status, first.raw).toBe(201);
     const again = await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key, payload: body });
@@ -363,12 +385,12 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the member\'s partner offers (HTTP
     expect(await consentRows(w.m)).toHaveLength(1);
     // The SAME key on a second offer → its own lead and 201.
     const f2 = await form(w, second);
-    const onSecond = await call('POST', `${BASE}/${second}/interest`, { tok: w.tok, key, payload: { details_digest: f2.details_digest, agreed: true } });
+    const onSecond = await call('POST', `${BASE}/${second}/interest`, { tok: w.tok, key, payload: { details_digest: f2.details_digest, agreed: true, locale: 'hi' } });
     expect(onSecond.status, onSecond.raw).toBe(201);
     // Another member, the SAME key, the first offer → their own lead.
     const ot = token(other, w.p);
     const fo = await form({ ts: w.ts, tok: ot });
-    expect((await call('POST', `${BASE}/${w.ts}/interest`, { tok: ot, key, payload: { details_digest: fo.details_digest, agreed: true } })).status).toBe(201);
+    expect((await call('POST', `${BASE}/${w.ts}/interest`, { tok: ot, key, payload: { details_digest: fo.details_digest, agreed: true, locale: 'hi' } })).status).toBe(201);
     const mine = (await leadRows(w.m)).map((l) => l.lead_id);
     const theirs = (await leadRows(other)).map((l) => l.lead_id);
     expect(mine).toEqual([deriveLeadId(w.p, w.m, w.ts, key), deriveLeadId(w.p, w.m, second, key)]);
@@ -379,8 +401,8 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the member\'s partner offers (HTTP
   it('AC4: a second interest with a NEW key → 409 interest_already_shown while places remain (the form too); after taking the LAST place the same key still answers 201 and a new key / the form 404', async () => {
     const w = await world({ locale: 'hi' });
     const f = await form(w);
-    expect((await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key: randomUUID(), payload: { details_digest: f.details_digest, agreed: true } })).status).toBe(201);
-    const twice = await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key: randomUUID(), payload: { details_digest: f.details_digest, agreed: true } });
+    expect((await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key: randomUUID(), payload: { details_digest: f.details_digest, agreed: true, locale: 'hi' } })).status).toBe(201);
+    const twice = await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key: randomUUID(), payload: { details_digest: f.details_digest, agreed: true, locale: 'hi' } });
     expect([twice.status, code(twice)]).toEqual([409, CODES.interestAlreadyShown]);
     const formAgain = await call('GET', `${BASE}/${w.ts}/interest-form`, { tok: w.tok });
     expect([formAgain.status, code(formAgain)]).toEqual([409, CODES.interestAlreadyShown]);
@@ -388,14 +410,14 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the member\'s partner offers (HTTP
     const one = await offer(w.p, w.partnerId, { capacity: 1 });
     const fl = await form(w, one);
     const key = randomUUID();
-    const took = await call('POST', `${BASE}/${one}/interest`, { tok: w.tok, key, payload: { details_digest: fl.details_digest, agreed: true } });
+    const took = await call('POST', `${BASE}/${one}/interest`, { tok: w.tok, key, payload: { details_digest: fl.details_digest, agreed: true, locale: 'hi' } });
     expect(took.status, took.raw).toBe(201);
-    const retry = await call('POST', `${BASE}/${one}/interest`, { tok: w.tok, key, payload: { details_digest: fl.details_digest, agreed: true } });
+    const retry = await call('POST', `${BASE}/${one}/interest`, { tok: w.tok, key, payload: { details_digest: fl.details_digest, agreed: true, locale: 'hi' } });
     expect([retry.status, retry.body]).toEqual([201, took.body]);
     await t.pool.query(`DELETE FROM idempotency_keys WHERE key LIKE $1`, [`member-offers.interest:${w.p}:${w.m}:${one}:${key}`]);
-    const retryLost = await call('POST', `${BASE}/${one}/interest`, { tok: w.tok, key, payload: { details_digest: fl.details_digest, agreed: true } });
+    const retryLost = await call('POST', `${BASE}/${one}/interest`, { tok: w.tok, key, payload: { details_digest: fl.details_digest, agreed: true, locale: 'hi' } });
     expect([retryLost.status, retryLost.body]).toEqual([201, took.body]); // TR29 — ⛔ 404 for a recorded interest
-    expect((await call('POST', `${BASE}/${one}/interest`, { tok: w.tok, key: randomUUID(), payload: { details_digest: fl.details_digest, agreed: true } })).status).toBe(404);
+    expect((await call('POST', `${BASE}/${one}/interest`, { tok: w.tok, key: randomUUID(), payload: { details_digest: fl.details_digest, agreed: true, locale: 'hi' } })).status).toBe(404);
     expect((await call('GET', `${BASE}/${one}/interest-form`, { tok: w.tok })).status).toBe(404);
   });
 
@@ -404,10 +426,10 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the member\'s partner offers (HTTP
     const f = await form(w);
     expect(f.language_choice_required).toBe(true);
     expect((f.details as Json)['preferred_language']).toBeNull();
-    const missing = await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key: randomUUID(), payload: { details_digest: f.details_digest, agreed: true } });
+    const missing = await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key: randomUUID(), payload: { details_digest: f.details_digest, agreed: true, locale: 'hi' } });
     expect(missing.status).toBe(400);
     const key = randomUUID();
-    const ok = await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key, payload: { details_digest: f.details_digest, agreed: true, preferred_language: 'en' } });
+    const ok = await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key, payload: { details_digest: f.details_digest, agreed: true, locale: 'hi', preferred_language: 'en' } });
     expect(ok.status, ok.raw).toBe(201);
     const leadId = deriveLeadId(w.p, w.m, w.ts, key);
     const ct = ((await t.pool.query('SELECT member_fields_ciphertext AS c FROM marketplace_lead_handoffs WHERE lead_id = $1', [leadId])).rows[0] as { c: string }).c;
@@ -416,16 +438,19 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the member\'s partner offers (HTTP
     // A stored language: sending one is refused.
     const w2 = await world({ locale: 'hi' });
     const f2 = await form(w2);
-    const extra = await call('POST', `${BASE}/${w2.ts}/interest`, { tok: w2.tok, key: randomUUID(), payload: { details_digest: f2.details_digest, agreed: true, preferred_language: 'en' } });
+    const extra = await call('POST', `${BASE}/${w2.ts}/interest`, { tok: w2.tok, key: randomUUID(), payload: { details_digest: f2.details_digest, agreed: true, locale: 'hi', preferred_language: 'en' } });
     expect(extra.status).toBe(400);
     expect(await leadRows(w2.m)).toEqual([]);
+    // Control (TR22): the same member, the same digest, no language → recorded.
+    expect((await call('POST', `${BASE}/${w2.ts}/interest`, { tok: w2.tok, key: randomUUID(), payload: { details_digest: f2.details_digest, agreed: true, locale: 'hi' } })).status).toBe(201);
+    expect((await leadRows(w2.m)).map((l) => l.module_id)).toEqual([w2.ts]);
   });
 
   it('AC4: details changed between form and submit → 409 details_changed, nothing written; a partner_form offer → 409 offer_route_mismatch with ⛔ seal (zero KMS wraps)', async () => {
     const w = await world({ locale: 'hi' });
     const f = await form(w);
     await t.pool.query('UPDATE member_kyc_profiles SET name_ciphertext = $2 WHERE member_id = $1', [w.m, await encryption.encryptKycField('रीना सिंह', w.p, t.deps.encryption)]);
-    const changed = await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key: randomUUID(), payload: { details_digest: f.details_digest, agreed: true } });
+    const changed = await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key: randomUUID(), payload: { details_digest: f.details_digest, agreed: true, locale: 'hi' } });
     expect([changed.status, code(changed)]).toEqual([409, CODES.detailsChanged]);
     expect(await leadRows(w.m)).toEqual([]);
     expect(await consentRows(w.m)).toEqual([]);
@@ -437,7 +462,7 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the member\'s partner offers (HTTP
       return real.apply(kms, a);
     };
     try {
-      const pf = await call('POST', `${BASE}/${w.pf}/interest`, { tok: w.tok, key: randomUUID(), payload: { details_digest: f.details_digest, agreed: true } });
+      const pf = await call('POST', `${BASE}/${w.pf}/interest`, { tok: w.tok, key: randomUUID(), payload: { details_digest: f.details_digest, agreed: true, locale: 'hi' } });
       expect([pf.status, code(pf)]).toEqual([409, CODES.offerRouteMismatch]);
       const pfForm = await call('GET', `${BASE}/${w.pf}/interest-form`, { tok: w.tok });
       expect([pfForm.status, code(pfForm)]).toEqual([409, CODES.offerRouteMismatch]);
@@ -446,13 +471,129 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the member\'s partner offers (HTTP
     }
     expect(wraps).toBe(0);
     expect(await leadRows(w.m)).toEqual([]);
+    // Control (TR22): after BOTH refusals the member can still show interest on the trust_sends offer (a fresh digest for the new name).
+    const fresh = await form(w);
+    expect((await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key: randomUUID(), payload: { details_digest: fresh.details_digest, agreed: true, locale: 'hi' } })).status).toBe(201);
+    expect((await leadRows(w.m)).map((l) => l.module_id)).toEqual([w.ts]);
+  });
+
+  it('AC4 / QE25 (code review P13): a member with NO name on record gets the ONE 404 on the form and the submit of a trust_sends offer, and the shelf omits it; a partner_form offer still works (control)', async () => {
+    const w = await world({ locale: 'hi', name: null });
+    const shelf = await call('GET', BASE, { tok: w.tok });
+    expect((shelf.body['items'] as Json[]).map((i) => i['module_id'])).toEqual([w.pf]);
+    const f = await call('GET', `${BASE}/${w.ts}/interest-form`, { tok: w.tok });
+    expect([f.status, code(f)]).toEqual([404, CODES.offerNotFound]);
+    const s = await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key: randomUUID(), payload: { details_digest: 'a'.repeat(64), agreed: true, locale: 'hi', preferred_language: 'hi' } });
+    expect([s.status, code(s)]).toEqual([404, CODES.offerNotFound]);
+    expect(await leadRows(w.m)).toEqual([]);
+    expect(await consentRows(w.m)).toEqual([]);
+    expect((await call('POST', `${BASE}/${w.pf}/partner-page`, { tok: w.tok })).status).toBe(200); // control (TR22)
+  });
+
+  it('AC4 (code review P2, P13): a REFUSED attempt releases its claim — the same key retried after details_changed succeeds; a completed answer is KEPT for a day (the stored expiry is pushed past the 300 s claim — what the 409 depended on) and replays; the same for withdraw', async () => {
+    const w = await world({ locale: 'hi' });
+    const stale = await form(w);
+    await t.pool.query('UPDATE member_kyc_profiles SET name_ciphertext = $2 WHERE member_id = $1', [w.m, await encryption.encryptKycField('रीना सिंह', w.p, t.deps.encryption)]);
+    const key = randomUUID();
+    const refused = await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key, payload: { details_digest: stale.details_digest, agreed: true, locale: 'hi' } });
+    expect([refused.status, code(refused)]).toEqual([409, CODES.detailsChanged]);
+    // The control write (TR22) with the SAME key: had the claim not been released this would be 409 `idempotency_in_progress` for 300 s.
+    const fresh = await form(w);
+    const ok = await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key, payload: { details_digest: fresh.details_digest, agreed: true, locale: 'hi' } });
+    expect(ok.status, ok.raw).toBe(201);
+    // The completed answer is kept for a day, ⛔ the claim's 300 s: past 300 s `claim()` would not reclaim a completed row and `getResult`
+    // would not return an expired one — a 409 "in progress" for a request that finished (P2).
+    const interestKey = `member-offers.interest:${w.p}:${w.m}:${w.ts}:${key}`;
+    const kept = async (k: string) =>
+      ((await t.pool.query(`SELECT expires_at > now() + interval '23 hours' AS long FROM idempotency_keys WHERE key = $1`, [k])).rows[0] as { long: boolean }).long;
+    expect(await kept(interestKey)).toBe(true);
+    const replay = await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key, payload: { details_digest: fresh.details_digest, agreed: true, locale: 'hi' } });
+    expect([replay.status, replay.body]).toEqual([201, ok.body]);
+    // DIRECT (patch round 2): move the stored expiry back 301 s — what the 300 s claim alone does to a completed row. `claim()` never
+    // reclaims a COMPLETED row and `getResult` ignores an expired one, so without the extension this retry is a 409 "in progress".
+    await t.pool.query(`UPDATE idempotency_keys SET expires_at = expires_at - interval '301 seconds' WHERE key = $1`, [interestKey]);
+    const afterClaimTtl = await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key, payload: { details_digest: fresh.details_digest, agreed: true, locale: 'hi' } });
+    expect([afterClaimTtl.status, afterClaimTtl.body]).toEqual([201, ok.body]);
+    const wKey = randomUUID();
+    const wd = await call('POST', `${BASE}/interests/${w.ts}/withdraw`, { tok: w.tok, key: wKey });
+    expect([wd.status, wd.body]).toEqual([200, { withdrawn: true }]);
+    expect(await kept(`member-offers.withdraw:${w.p}:${w.m}:${w.ts}:${wKey}`)).toBe(true);
+    const wdAgain = await call('POST', `${BASE}/interests/${w.ts}/withdraw`, { tok: w.tok, key: wKey });
+    expect([wdAgain.status, wdAgain.body]).toEqual([200, { withdrawn: true }]);
+  });
+
+  it('AC4 / P6 (code review): the consent words are recorded in the language the SCREEN rendered — the body\'s `locale` — ⛔ the server\'s copy of the member\'s language', async () => {
+    // (a) the server has NO language for the member (the PUT never landed) while the phone showed English: the record says English.
+    const a = await world({ locale: null });
+    const fa = await form(a);
+    expect(fa.language_choice_required).toBe(true);
+    const ra = await call('POST', `${BASE}/${a.ts}/interest`, { tok: a.tok, key: randomUUID(), payload: { details_digest: fa.details_digest, agreed: true, locale: 'en', preferred_language: 'hi' } });
+    expect(ra.status, ra.raw).toBe(201);
+    const partnerEn = ((await t.pool.query('SELECT display_name_en FROM marketplace_partners WHERE partner_id = $1', [a.partnerId])).rows[0] as { display_name_en: string }).display_name_en;
+    const [ca] = await consentRows(a.m);
+    expect(ca!.consent_payload).toMatchObject({ locale: 'en', checkboxTextShown: renderInterestConsentText('en', partnerEn) });
+    // (b) the server's stored language is English but the screen was Hindi: the record says Hindi, with the Hindi partner name.
+    const b = await world({ locale: 'en' });
+    const fb = await form(b);
+    expect((await call('POST', `${BASE}/${b.ts}/interest`, { tok: b.tok, key: randomUUID(), payload: { details_digest: fb.details_digest, agreed: true, locale: 'hi' } })).status).toBe(201);
+    const partnerHi = ((await t.pool.query('SELECT display_name_hi FROM marketplace_partners WHERE partner_id = $1', [b.partnerId])).rows[0] as { display_name_hi: string }).display_name_hi;
+    const [cb] = await consentRows(b.m);
+    expect(cb!.consent_payload).toMatchObject({ locale: 'hi', checkboxTextShown: renderInterestConsentText('hi', partnerHi) });
+    // (c) a body without `locale` is refused — ⛔ a server-side guess.
+    const c = await world({ locale: 'hi' });
+    const fc = await form(c);
+    expect((await call('POST', `${BASE}/${c.ts}/interest`, { tok: c.tok, key: randomUUID(), payload: { details_digest: fc.details_digest, agreed: true } })).status).toBe(400);
+    expect(await leadRows(c.m)).toEqual([]);
+    // Control (TR22): the same member, the same digest, WITH the locale → recorded.
+    expect((await call('POST', `${BASE}/${c.ts}/interest`, { tok: c.tok, key: randomUUID(), payload: { details_digest: fc.details_digest, agreed: true, locale: 'hi' } })).status).toBe(201);
+  });
+
+  it('AC4 / P16 (code review): the digest is BOUND to the member and the offer at BOTH call sites — another offer\'s digest and another member\'s digest (identical details) are 409 details_changed; each one\'s own is recorded', async () => {
+    const w = await world({ locale: 'hi' });
+    const second = await offer(w.p, w.partnerId);
+    const other = await member(w.p, { locale: 'hi' }); // the SAME name and mobile as w.m: only the ids differ
+    const ot = token(other, w.p);
+    const f = await form(w); // the digest of (w.m, w.ts)
+    const key = randomUUID();
+    const otherOffer = await call('POST', `${BASE}/${second}/interest`, { tok: w.tok, key, payload: { details_digest: f.details_digest, agreed: true, locale: 'hi' } });
+    expect([otherOffer.status, code(otherOffer)]).toEqual([409, CODES.detailsChanged]);
+    const otherMember = await call('POST', `${BASE}/${w.ts}/interest`, { tok: ot, key, payload: { details_digest: f.details_digest, agreed: true, locale: 'hi' } });
+    expect([otherMember.status, code(otherMember)]).toEqual([409, CODES.detailsChanged]);
+    expect(await leadRows(w.m)).toEqual([]);
+    expect(await leadRows(other)).toEqual([]);
+    // Control (TR22): each one's OWN digest is recorded, and the three digests are three different values.
+    const fSecond = await form(w, second);
+    const fOther = await form({ ts: w.ts, tok: ot });
+    expect(new Set([f.details_digest, fSecond.details_digest, fOther.details_digest]).size).toBe(3);
+    expect((await call('POST', `${BASE}/${second}/interest`, { tok: w.tok, key: randomUUID(), payload: { details_digest: fSecond.details_digest, agreed: true, locale: 'hi' } })).status).toBe(201);
+    expect((await call('POST', `${BASE}/${w.ts}/interest`, { tok: ot, key: randomUUID(), payload: { details_digest: fOther.details_digest, agreed: true, locale: 'hi' } })).status).toBe(201);
+  });
+
+  it('AC7 / checklist 2 (code review P13): FIVE concurrent withdraws with five keys — every one is 200, the consent is revoked exactly ONCE, no 500 (the OUTCOME under a live race — a mutant that removes the ConsentStateError catch SURVIVES this leg, the race rarely reaches the arm; `withdraw-concurrent-revoke.test.ts` is what pins it)', async () => {
+    const w = await world({ locale: 'hi' });
+    const f = await form(w);
+    expect((await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key: randomUUID(), payload: { details_digest: f.details_digest, agreed: true, locale: 'hi' } })).status).toBe(201);
+    const answers = await Promise.all([1, 2, 3, 4, 5].map(() => call('POST', `${BASE}/interests/${w.ts}/withdraw`, { tok: w.tok, key: randomUUID() })));
+    expect(answers.map((r) => [r.status, r.body])).toEqual(Array.from({ length: 5 }, () => [200, { withdrawn: true }]));
+    const consents = await consentRows(w.m);
+    expect(consents).toHaveLength(1);
+    expect(consents[0]!.revoked_at).not.toBeNull();
+    expect(consents[0]!.revocation_reason).toBe('member_withdrew_interest');
+  });
+
+  it('AC6 (code review P7): a report that names the same (offer, kind) twice bumps it ONCE', async () => {
+    const w = await world();
+    const ev = { module_id: w.pf, kind: 'card_shown' };
+    expect((await call('POST', `${BASE}/counts`, { tok: w.tok, payload: { events: [ev, ev, ev] } })).status).toBe(204);
+    const shown = (await t.pool.query(`SELECT sum(count)::int AS n FROM marketplace_partner_form_counts WHERE module_id = $1 AND kind = 'card_shown'`, [w.pf])).rows[0] as { n: number };
+    expect(shown.n).toBe(1); // three copies of one event: ONE bump (AC6 — "exactly one per report")
   });
 
   it('AC4: two concurrent FIRST requests with one key → one 201 and the other 409 in flight or the same stored 201; ONE lead, ONE consent', async () => {
     const w = await world({ locale: 'hi' });
     const f = await form(w);
     const key = randomUUID();
-    const body = { details_digest: f.details_digest, agreed: true };
+    const body = { details_digest: f.details_digest, agreed: true, locale: 'hi' };
     const [a, b] = await Promise.all([
       call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key, payload: body }),
       call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key, payload: body }),
@@ -467,9 +608,9 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the member\'s partner offers (HTTP
     const w = await world({ locale: 'hi' });
     const f = await form(w);
     const key = randomUUID();
-    expect((await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key, payload: { details_digest: f.details_digest, agreed: true } })).status).toBe(201);
+    expect((await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key, payload: { details_digest: f.details_digest, agreed: true, locale: 'hi' } })).status).toBe(201);
     await freeze(w.p, w.m);
-    const replay = await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key, payload: { details_digest: f.details_digest, agreed: true } });
+    const replay = await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key, payload: { details_digest: f.details_digest, agreed: true, locale: 'hi' } });
     expect([replay.status, code(replay)]).toEqual([404, CODES.offerNotFound]);
   });
 
@@ -489,7 +630,7 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the member\'s partner offers (HTTP
     };
     let r: Awaited<ReturnType<typeof call>>;
     try {
-      r = await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key: randomUUID(), payload: { details_digest: f.details_digest, agreed: true } });
+      r = await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key: randomUUID(), payload: { details_digest: f.details_digest, agreed: true, locale: 'hi' } });
     } finally {
       kms.encryptDek = real;
     }
@@ -505,7 +646,7 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the member\'s partner offers (HTTP
     const other = await member(w.p, { locale: 'hi' });
     const ot = token(other, w.p);
     const fo = await form({ ts: w.ts, tok: ot });
-    expect((await call('POST', `${BASE}/${w.ts}/interest`, { tok: ot, key: randomUUID(), payload: { details_digest: fo.details_digest, agreed: true } })).status).toBe(201);
+    expect((await call('POST', `${BASE}/${w.ts}/interest`, { tok: ot, key: randomUUID(), payload: { details_digest: fo.details_digest, agreed: true, locale: 'hi' } })).status).toBe(201);
   });
 
   // ── AC5 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -579,7 +720,7 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the member\'s partner offers (HTTP
     const second = await offer(w.p, w.partnerId);
     for (const m of [w.ts, second]) {
       const f = await form(w, m);
-      expect((await call('POST', `${BASE}/${m}/interest`, { tok: w.tok, key: randomUUID(), payload: { details_digest: f.details_digest, agreed: true } })).status).toBe(201);
+      expect((await call('POST', `${BASE}/${m}/interest`, { tok: w.tok, key: randomUUID(), payload: { details_digest: f.details_digest, agreed: true, locale: 'hi' } })).status).toBe(201);
     }
     const list = await call('GET', `${BASE}/interests`, { tok: w.tok });
     expect(list.status).toBe(200);
@@ -622,7 +763,7 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the member\'s partner offers (HTTP
     logLines.length = 0;
     const f = await form(w);
     await call('GET', BASE, { tok: w.tok });
-    await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key: randomUUID(), payload: { details_digest: f.details_digest, agreed: true } });
+    await call('POST', `${BASE}/${w.ts}/interest`, { tok: w.tok, key: randomUUID(), payload: { details_digest: f.details_digest, agreed: true, locale: 'hi' } });
     await call('POST', `${BASE}/${w.pf}/partner-page`, { tok: w.tok });
     await call('POST', `${BASE}/counts`, { tok: w.tok, payload: { events: [{ module_id: w.pf, kind: 'card_shown' }] } });
     await call('GET', `${BASE}/interests`, { tok: w.tok });

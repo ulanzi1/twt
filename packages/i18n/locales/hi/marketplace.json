@@ -14,7 +14,7 @@
   "interestForm.label.district": "ज़िला",
   "interestForm.label.language": "भाषा",
   "interestForm.detailsChanged": "आपकी जानकारी बदल गई है। सहमति देने से पहले कृपया इसे फिर से देखें।",
-  "$comment.interests": "Story 12.3 — see $comment.interestForm: approved by `2026-12-01-537` Q2 A / Q3 A as written; do NOT reword. {date} is DD-MM-YYYY.",
+  "$comment.interests": "Story 12.3 — see $comment.interestForm: approved by `2026-12-01-537` Q2 A / Q3 A as written; do NOT reword — EXCEPT `interests.withdrawConfirmYes` and `interests.withdrawConfirmNo` (the two button labels), which are house chrome and were NOT shown to the Panel. {date} is DD-MM-YYYY.",
   "interests.withdrawButton": "मेरी रुचि वापस लें",
   "interests.withdrawConfirm": "क्या आप इस ऑफ़र से अपनी रुचि वापस लेना चाहते हैं?",
   "interests.withdrawn": "आपकी रुचि वापस ले ली गई है।",

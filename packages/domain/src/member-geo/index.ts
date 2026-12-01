@@ -62,9 +62,10 @@
 //     the re-check decides whether the member's OWN act (sending their details to a partner they chose) is open to them by audience;
 //     no case, queue or staff assignment follows the member's district — it is not a routing of work by geo. ⇒ no authorization or
 //     routing consumer, the obligation does not bind, this root stays off the prohibited list. ⛔ A green `governance-boundary` run
-//     proves nothing about that (the root is unlisted) — which is why the non-firing is written HERE.
+//     proves nothing about that (the root is unlisted) — which is why the non-firing is written HERE. ⚠ 12.3 does ⛔ discharge
+//     Story 10.4's trigger below (`-538` QE26; code review 2026-12-01): it stays the sole standing trigger.
 //   · ⭐ **Story 10.4** — `helpdesk_tickets.member_scope_context` geo enrichment. **THE SOLE
-//     STANDING TRIGGER.** ⛔ Do not read either discharge above as discharging this one.
+//     STANDING TRIGGER.** ⛔ Do not read any of the three discharges above (6.17, 10.15, 12.3) as discharging this one.
 
 // The primitive, its pure half, and the audience-selection district-set read.
 export * from './resolve.js';

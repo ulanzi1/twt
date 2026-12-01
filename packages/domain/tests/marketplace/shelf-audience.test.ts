@@ -63,9 +63,14 @@ describe('isMemberInModuleAudience — scope (AC1)', () => {
     expect(isMemberInModuleAudience(ctx(), district(value), NO_CLAUSES, quiet)).toBe(false);
   });
 
-  it('byte identity: NFC vs NFD of the same Devanagari / accented name miss in both directions', () => {
-    const nfc = 'Café'.normalize('NFC');
-    const nfd = 'Café'.normalize('NFD');
+  // The Devanagari letter is built from code points (⛔ a literal — an editor may re-normalise it): NNNA (U+0929) is the precomposed NFC
+  // form of NA + NUKTA (U+0928 U+093C), so the same letter has two byte strings.
+  it.each([
+    ['accented Latin', 'Caf\u00e9'],
+    ['Devanagari NNNA', String.fromCharCode(0x0929)],
+  ])('byte identity: NFC vs NFD of the same %s name miss in both directions', (_label, name) => {
+    const nfc = name.normalize('NFC');
+    const nfd = name.normalize('NFD');
     expect(nfc).not.toBe(nfd);
     const member = ctx({ geo: geo({ district: on(nfc) }) });
     expect(isMemberInModuleAudience(member, district(nfd), NO_CLAUSES, quiet)).toBe(false);

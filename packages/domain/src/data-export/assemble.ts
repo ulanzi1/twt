@@ -189,6 +189,68 @@ function isStaffIdentityCheckEvent(eventType: string, payload: unknown): boolean
   );
 }
 
+/**
+ * Story 12.3 (`2026-12-01-538` QE18; 12.1 C8 (b); `2026-12-01-537` Q2 A) — the partner offers the member SHOWED INTEREST in (a
+ * `trust_sends` offer: the Trust sends their four details), oldest first: the offer's and the partner's names, the day the interest was
+ * shown and the day it was withdrawn (IST, computed in SQL — the same dates the app shows). ⛔ Whether the details were sent, ⛔ any
+ * delivery word: `-537` Q2 A — "dates only, app and download" (whether a member must be told who holds their data is counsel's — 12.3
+ * KC-6). ⛔ The lead id (the member's consent rows already carry it as `consentArtifactRef` — `consent_records.json`). ⚠ The export runs
+ * as `twt_service`: migration 0227 grants it SELECT on the handoffs and the partners (TR34). ⚠ `twt_service` holds NO SELECT on
+ * `consent_records` (this read's left join) or on `members`, and roster Row 26 (the jobs login's posture) is OPEN: a spec runs THIS
+ * function under a login that is a member of `twt_app` AND `twt_service` (Row 26's option (a)) with each table's SELECT revoked in turn,
+ * and a second leg pins that a `twt_service`-ONLY login is refused on `consent_records` (a known gap — `deferred-work.md` 12.3-W6).
+ */
+export async function readPartnerOfferInterests(
+  client: Db,
+  input: { readonly pariwarId: PariwarId; readonly memberId: MemberId },
+): Promise<
+  {
+    moduleId: string;
+    offerNameEn: string;
+    offerNameHi: string;
+    partnerNameEn: string;
+    partnerNameHi: string;
+    interestShownAt: string;
+    withdrawnAt: string | null;
+  }[]
+> {
+  const { pariwarId, memberId } = input;
+  const rows = await client
+    .select({
+      moduleId: marketplaceLeadHandoffs.moduleId,
+      offerNameEn: marketplaceModules.nameEn,
+      offerNameHi: marketplaceModules.nameHi,
+      partnerNameEn: marketplacePartners.displayNameEn,
+      partnerNameHi: marketplacePartners.displayNameHi,
+      interestShownAt: sql<string>`to_char(${marketplaceLeadHandoffs.createdAt} AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD')`,
+      withdrawnAt: sql<string | null>`to_char(${consentRecords.revokedAt} AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD')`,
+    })
+    .from(marketplaceLeadHandoffs)
+    .innerJoin(
+      marketplaceModules,
+      and(eq(marketplaceModules.pariwarId, marketplaceLeadHandoffs.pariwarId), eq(marketplaceModules.moduleId, marketplaceLeadHandoffs.moduleId)),
+    )
+    .innerJoin(
+      marketplacePartners,
+      and(eq(marketplacePartners.pariwarId, marketplaceModules.pariwarId), eq(marketplacePartners.partnerId, marketplaceModules.partnerId)),
+    )
+    .leftJoin(
+      consentRecords,
+      and(eq(consentRecords.pariwarId, marketplaceLeadHandoffs.pariwarId), eq(consentRecords.consentId, marketplaceLeadHandoffs.consentId)),
+    )
+    .where(and(eq(marketplaceLeadHandoffs.pariwarId, pariwarId), eq(marketplaceLeadHandoffs.memberId, memberId)))
+    .orderBy(asc(marketplaceLeadHandoffs.createdAt), asc(marketplaceLeadHandoffs.leadId));
+  return rows.map((r) => ({
+    moduleId: r.moduleId,
+    offerNameEn: r.offerNameEn,
+    offerNameHi: r.offerNameHi,
+    partnerNameEn: r.partnerNameEn,
+    partnerNameHi: r.partnerNameHi,
+    interestShownAt: r.interestShownAt,
+    withdrawnAt: r.withdrawnAt,
+  }));
+}
+
 export async function assembleMemberExport(
   client: Db,
   enc: ExportEncryption,
@@ -473,47 +535,10 @@ export async function assembleMemberExport(
     openedAt: v.openedAt.toISOString(),
   }));
 
-  // ── Story 12.3 (`2026-12-01-538` QE18; 12.1 C8 (b); `2026-12-01-537` Q2 A) — the partner offers the member SHOWED INTEREST in (a
-  // `trust_sends` offer: the Trust sends their four details): the offer's and the partner's names, the day the interest was shown and the
-  // day it was withdrawn (IST, computed in SQL — the same dates the app shows). ⛔ Whether the details were sent, ⛔ any delivery word:
-  // `-537` Q2 A — "dates only, app and download" (whether a member must be told who holds their data is counsel's — 12.3 KC-6). ⛔ The
-  // lead id (the member's consent rows already carry it as `consentArtifactRef` — `consent_records.json`). ⚠ The export runs as
-  // `twt_service`: migration 0227 grants it SELECT on the handoffs and the partners (TR34). ⚠ The matching
-  // `ProfileSection.partnerOfferInterests` field is in the SAME change (the jobs strict-parse — TR12).
-  const partnerOfferInterestRows = await client
-    .select({
-      moduleId: marketplaceLeadHandoffs.moduleId,
-      offerNameEn: marketplaceModules.nameEn,
-      offerNameHi: marketplaceModules.nameHi,
-      partnerNameEn: marketplacePartners.displayNameEn,
-      partnerNameHi: marketplacePartners.displayNameHi,
-      interestShownAt: sql<string>`to_char(${marketplaceLeadHandoffs.createdAt} AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD')`,
-      withdrawnAt: sql<string | null>`to_char(${consentRecords.revokedAt} AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD')`,
-    })
-    .from(marketplaceLeadHandoffs)
-    .innerJoin(
-      marketplaceModules,
-      and(eq(marketplaceModules.pariwarId, marketplaceLeadHandoffs.pariwarId), eq(marketplaceModules.moduleId, marketplaceLeadHandoffs.moduleId)),
-    )
-    .innerJoin(
-      marketplacePartners,
-      and(eq(marketplacePartners.pariwarId, marketplaceModules.pariwarId), eq(marketplacePartners.partnerId, marketplaceModules.partnerId)),
-    )
-    .leftJoin(
-      consentRecords,
-      and(eq(consentRecords.pariwarId, marketplaceLeadHandoffs.pariwarId), eq(consentRecords.consentId, marketplaceLeadHandoffs.consentId)),
-    )
-    .where(and(eq(marketplaceLeadHandoffs.pariwarId, pariwarId), eq(marketplaceLeadHandoffs.memberId, memberId)))
-    .orderBy(asc(marketplaceLeadHandoffs.createdAt), asc(marketplaceLeadHandoffs.leadId));
-  const partnerOfferInterests = partnerOfferInterestRows.map((r) => ({
-    moduleId: r.moduleId,
-    offerNameEn: r.offerNameEn,
-    offerNameHi: r.offerNameHi,
-    partnerNameEn: r.partnerNameEn,
-    partnerNameHi: r.partnerNameHi,
-    interestShownAt: r.interestShownAt,
-    withdrawnAt: r.withdrawnAt,
-  }));
+  // ── Story 12.3 (`2026-12-01-538` QE18; `2026-12-01-537` Q2 A) — the partner offers the member SHOWED INTEREST in: see
+  // {@link readPartnerOfferInterests} (the read lives in its own function so the TR34 leg can run EXACTLY this read on the jobs login's
+  // privileges, ⛔ a copy of its SQL). ⚠ The matching `ProfileSection.partnerOfferInterests` field is in the SAME change (TR12).
+  const partnerOfferInterests = await readPartnerOfferInterests(client, { pariwarId, memberId });
 
   // ── Story 3.13 (DL14, amended by `2026-11-26-504` item 5) — the staff IDENTITY CHECKS in life: each act, oldest first.
   // ⛔ The staff NOTE (the Panel was told it "stays with staff"; `deferred-work.md` `3.13-R1-W6` holds the question) and ⛔

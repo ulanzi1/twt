@@ -4,19 +4,20 @@
 // Two steps, never one (TR32 — the known-people step-5 shape): `readStoredLeadFormDetails` reads the CIPHERTEXTS and the plain
 // district / language inside a short scoped transaction; the caller COMMITS; then `openLeadFormDetails` decrypts (two Tier-1 decrypts,
 // each audited implicitly by the KMS hook — G13) with NO transaction open. `leadDetailsDigest` is what the form carries and the submit
-// re-computes: only an equal digest proceeds, so what is sealed is what was shown (I4).
+// re-computes: only an equal digest proceeds, so what is sealed is what was shown (I4). ⚠ It is a KEYED HMAC (Decision `2026-12-01-539`
+// item 2, superseding QE8's "SHA-256"): the digest lands in `consent_records.consent_payload`, and an unkeyed hash of a name and a
+// ten-digit mobile could be confirmed offline by anyone who can read it.
 //
 // The name is shown and sent WHOLE (⛔ shortened — [[feedback_never_mangle_member_names]]). A NULL `members.preferred_locale` stays
 // NULL here: the member CHOOSES on the form (QE9 — ⛔ a default the Trust picks), and the choice is NOT written back.
 
-import { createHash } from 'node:crypto';
-
 import type pg from 'pg';
 
 import { canonicalJsonStringify } from '../canonical-json.js';
+import { blindIndex } from '../encryption/blind-index.js';
 import type { FieldCryptoDeps } from '../encryption/field-classes.js';
 import { decryptKycField, decryptMobile } from '../encryption/member-fields.js';
-import type { MemberId, PariwarId } from '../ids/index.js';
+import type { MemberId, ModuleId, PariwarId } from '../ids/index.js';
 import type { LeadPreferredLanguage } from './lead-member-fields.js';
 
 /** What the scoped read returns: ciphertexts (opened AFTER the commit) and the two plain values. */
@@ -81,16 +82,43 @@ export async function openLeadFormDetails(
   return { full_name: fullName, mobile, district: stored.district, preferred_language: stored.preferredLanguage };
 }
 
+/** The namespace the digest's HMAC input starts with (`blindIndex` prefixes `<field-class>:`); no ":" allowed in it. */
+export const LEAD_DETAILS_DIGEST_FIELD_CLASS = 'lead_form_details';
+
+/** What a digest is bound to besides the four details: the Pariwar (KMS context), the member and the offer. */
+export interface LeadDigestBinding {
+  readonly pariwarId: PariwarId;
+  readonly memberId: MemberId;
+  readonly moduleId: ModuleId;
+}
+
 /**
- * QE8 — the digest the form carries: SHA-256 (hex) over the CANONICAL JSON of the four as stored (the language as stored, null when
- * never chosen). The submit re-reads, re-opens and re-computes; a different digest means the details changed under the member.
+ * The CANONICAL input of the digest — the four details exactly as stored (the language as stored, null when never chosen) WITH the
+ * member id and the offer id bound in, so a digest cannot be carried from one member or one offer to another. Pure and exported: the
+ * key-order test calls THIS (the HMAC itself needs a KMS).
  */
-export function leadDetailsDigest(details: LeadFormDetails): string {
-  const canonical = canonicalJsonStringify({
+export function leadDetailsDigestInput(details: LeadFormDetails, binding: Pick<LeadDigestBinding, 'memberId' | 'moduleId'>): string {
+  return canonicalJsonStringify({
+    member_id: binding.memberId.toLowerCase(),
+    module_id: binding.moduleId.toLowerCase(),
     full_name: details.full_name,
     mobile: details.mobile,
     district: details.district,
     preferred_language: details.preferred_language,
   });
-  return createHash('sha256').update(canonical, 'utf8').digest('hex');
+}
+
+/**
+ * QE8 (as superseded by `-539`) — the digest the form carries: an HMAC-SHA-256 (hex, 64 characters) through the KMS HMAC key the repo
+ * already uses for identifier hashes, over {@link leadDetailsDigestInput}. The submit re-reads, re-opens and re-computes; a different
+ * digest means the details changed under the member. One audited KMS call per computation — run it with NO transaction open.
+ */
+export async function leadDetailsDigest(details: LeadFormDetails, binding: LeadDigestBinding, enc: FieldCryptoDeps): Promise<string> {
+  return blindIndex(
+    LEAD_DETAILS_DIGEST_FIELD_CLASS,
+    leadDetailsDigestInput(details, binding),
+    { pariwarId: binding.pariwarId.toLowerCase() },
+    enc.kms,
+    enc.hmacKeyRef,
+  );
 }

@@ -136,7 +136,8 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the four details (QE8, QE9)', () =
     await enterAppScope(client, p);
     const chosen = await openLeadFormDetails((await readStoredLeadFormDetails(client, { pariwarId: p, memberId: toMemberId(m) }))!, p, enc);
     expect(chosen.preferred_language).toBe('hi');
-    expect(leadDetailsDigest(chosen)).not.toBe(leadDetailsDigest(details));
+    const binding = { pariwarId: p, memberId: toMemberId(m), moduleId: toModuleId(randomUUID()) };
+    expect(await leadDetailsDigest(chosen, binding, enc)).not.toBe(await leadDetailsDigest(details, binding, enc));
   });
 
   it('no posting ⇒ district null; no name on record ⇒ null (the QE25 member); another Pariwar\'s member ⇒ null', async () => {
@@ -274,7 +275,7 @@ describe.skipIf(!hasDatabase)('Story 12.3 — withdraw (QE17)', () => {
 describe.skipIf(!hasDatabase)('Story 12.3 — the staff signal (QE16 A)', () => {
   setupLiveDb();
 
-  it('lists only delivered leads withdrawn AFTER delivery: the lead and two IST dates, no member field', async () => {
+  it('lists every delivered lead whose consent is withdrawn — after the delivery OR while the send was in flight (-539): the lead and two IST dates, no member field', async () => {
     const { client } = getTx();
     const { p, partnerId } = await fresh(client);
     const mod = await seedModule(client, p, partnerId);
@@ -289,12 +290,21 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the staff signal (QE16 A)', () => 
       client.query(`UPDATE consent_records SET revoked_at = ${at}, revocation_reason = 'x' WHERE consent_id = $1`, [consentId]);
     await revoke(hit.consentId, "now() - interval '1 day'");
     await revoke(dueWithdrawn.consentId, "now() - interval '1 day'");
-    await revoke(before.consentId, "now() - interval '1 day'"); // withdrawn BEFORE it was delivered
+    // Withdrawn WHILE the send was in flight: the lead was `attempting`, the withdraw committed, then the 2xx settled — so `revoked_at`
+    // sorts BEFORE `delivered_at` (the first build left this one off the list). Different instants from `hit`'s: one transaction has one now().
+    await revoke(before.consentId, "now() - interval '3 hours'");
     await revoke(elsewhere.consentId, "now() - interval '1 day'");
     const [deliveredOn, withdrawnOn] = [await istDay(client, "now() - interval '2 days'"), await istDay(client, "now() - interval '1 day'")];
+    const [inFlightDeliveredOn, inFlightWithdrawnOn] = [await istDay(client, 'now()'), await istDay(client, "now() - interval '3 hours'")];
     await enterAppScope(client, p);
     const rows = await listInterestsWithdrawnAfterDelivery(client, { pariwarId: p, moduleId: toModuleId(mod) });
-    expect(rows).toEqual([{ leadId: hit.leadId, deliveredOn, withdrawnOn }]);
+    // Newest withdrawal first: the in-flight one (3 hours ago) before the after-delivery one (a day ago). NOT listed: a delivered lead
+    // nobody withdrew, a lead withdrawn while still `due` (the sweep cancels it — nothing was sent), another offer's.
+    expect(rows).toEqual([
+      { leadId: before.leadId, deliveredOn: inFlightDeliveredOn, withdrawnOn: inFlightWithdrawnOn },
+      { leadId: hit.leadId, deliveredOn, withdrawnOn },
+    ]);
+    expect(Object.keys(rows[0]!).sort()).toEqual(['deliveredOn', 'leadId', 'withdrawnOn']);
     void notWithdrawn;
   });
 });

@@ -42,7 +42,7 @@ describe('createMemberOffersClient', () => {
     const c = createMemberOffersClient({ baseUrl: 'https://api.test', getAccessToken: () => 'tok', fetchImpl: impl });
     expect((await c.shelf({ cursor: 'c/+=' })).next_cursor).toBe('c/+=');
     expect(await c.interestForm(MOD)).toEqual(form);
-    expect(await c.showInterest(MOD, { details_digest: 'a'.repeat(64), agreed: true }, 'k-interest')).toEqual({ shown_at: '2026-12-01' });
+    expect(await c.showInterest(MOD, { details_digest: 'a'.repeat(64), agreed: true, locale: 'hi' }, 'k-interest')).toEqual({ shown_at: '2026-12-01' });
     expect(await c.partnerPage(MOD)).toEqual({ url: 'https://partner.example/apply?offer=x' });
     await expect(c.counts([{ module_id: MOD, kind: 'card_shown' }])).resolves.toBeUndefined();
     expect((await c.interests({ limit: 5 })).items).toEqual([]);
@@ -58,7 +58,7 @@ describe('createMemberOffersClient', () => {
     ]);
     for (const call of calls) expect(call.headers['authorization']).toBe('Bearer tok');
     expect(calls.map((x) => x.headers['idempotency-key'])).toEqual([undefined, undefined, 'k-interest', undefined, undefined, undefined, 'k-withdraw']);
-    expect(calls[2]!.body).toEqual({ details_digest: 'a'.repeat(64), agreed: true });
+    expect(calls[2]!.body).toEqual({ details_digest: 'a'.repeat(64), agreed: true, locale: 'hi' });
     expect(calls[3]!.body).toEqual({});
     expect(calls[6]!.body).toEqual({});
     expect(JSON.stringify(calls.map((x) => x.body))).not.toMatch(/lead_id/);

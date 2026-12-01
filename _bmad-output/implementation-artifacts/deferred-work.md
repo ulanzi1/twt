@@ -15784,3 +15784,21 @@ only way back is the hardware Back button).
   fixed the glyph in five strings and left this clause unsaid; the R18 domain leg pins the channel. It is 3.13's channel for the A route too. Owner: BigDev. Trigger: the next
   change to the identity-validation error mapping.
 - **3.16-W16 — a destroy answered 409 `not_eligible` while its tile survives shows staff nothing.** The destroy form has no `onRefused`, so the 409 is silent unless the re-read that follows drops the tile; if that re-read fails too (the detail read is itself an audited disclosure that answers 503 when the audit sink is down — the case that made the destroy answer 503) the stale tile and "Destroy…" button stay. Needs a staff line for "no photo is held any more" — new words, BigDev's to approve (see W11). Owner: BigDev. Trigger: a staff member reports a Destroy that "did nothing". ⭐ 2026-11-30 — **Closed by** `07744291` (BigDev's D5: the option *"Photo already deleted (W16)"*, decision log `2026-11-30-534` items 1 and 2 (b)): the page tells it — *"That photo was already deleted. The page now shows what is still held."* — and the Aadhaar tile, its Destroy button and the uploaded-photos form leave the page at once, ⛔ waiting for a re-read the same outage can fail. Legs red against mutants; ⛔ run in a browser.
+
+## Deferred from: code review of story 6-39b-joining-wait-at-claim-time (2026-12-01, HEAD `084d2a75`, code-only diff `49c79179...084d2a75`)
+
+- **6.39b-W1 — an ESCALATED card is told to "refuse it in the final vote" with a reason the card does not offer.** `CycleFreezePage` words the
+  `membership_check_required` error with the `final_vote` map whatever the card's bucket; `PendingCaseCard` hides `fee_paid_after_death` and
+  `died_within_joining_wait` outside `ready_to_freeze`, and `resolveEscalation` refuses both. Pre-existing for the fee reason (6.39 / 3.17); 6.39b's
+  `within_joining_wait` line copies it, and the seven staff lines were approved word for word (`2026-12-01-535` item 2), so changing it changes approved
+  words. Owner: BigDev. Trigger: the next change to the cycle-freeze error mapping, or a staff report of the confusion. [apps/admin/src/modules/cycle-freeze/CycleFreezePage.tsx:73-78;
+  PendingCaseCard.tsx:139-141]
+- **6.39b-W2 — `readStandingMembershipRefusal` could name an earlier vote's reason after a non-vote trustee denial (UNPROVEN).** It picks the latest denying
+  event type, then any LIVE `frozen_vote` row with a denied outcome and either reason; a reversed claim denied again through a closure-chain refusal would
+  leave the old live row in place. Not constructed by either review layer or the triage (the one-live-row-per-phase index makes a new vote supersede; the
+  closure chain's phase differs). The 6.39 boolean read had the same shape. Owner: BigDev. Trigger: a path that reverses a claim with a live
+  `frozen_vote` denial and denies it again outside the vote. [packages/domain/src/claim/membership-check-read.ts:296-341]
+- **6.39b-W3 — AC14 PARTIAL: no single all-green `ci:local` on the post-`-536` tip.** After `15703aae` only targeted suites ran; the `@twt/api` build, the source
+  fence and the no-comparison fence were last recorded at `e0b65415`. Owed at landing (story Task 9), ⛔ a pre-existing defect — a to-do. Owner: the landing
+  session. Trigger: landing — `ci:local` on a FRESH container at the landing tip, the API build, both fences, and a live re-read of the migration numbers
+  `0224`–`0226` across every ref.

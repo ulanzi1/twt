@@ -43,7 +43,7 @@ Panel (TL1–TL5); **TR** = traps (TR1–TR18); **AC1–AC14**. **V-** = the v1.
 
 # Story 6.39b: Before Any Drive Opens, Staff Check That the Member Had Completed the Joining Wait Before the Death
 
-Status: review
+Status: done
 
 > **WHAT THIS STORY IS, IN ONE PARAGRAPH.** Story 6.39's membership check compares the date of death on the accepted certificate with the
 > day the member JOINED (the day the joining fee was paid — the bank's date where the finance officer recorded an earlier one, 6.39a — or,
@@ -57,6 +57,9 @@ Status: review
 > the final voter refuse it; the family's appeal card gets a new line, built on DRAFT words that block go-live — ⛔ the build — until the
 > Panel approves them. ⛔ Change to the claim door, the validity payload, the fee half's rule, the 6.39a finance-officer page or writer, or
 > any lifecycle state.
+>
+> ⭐ *2026-12-01, code review round 2 (R9): the family's-line clause above is SUPERSEDED by `2026-12-01-536` Q1 B (v1.4) — the line shipped is the
+> Panel's words WITHOUT the number, ⛔ a DRAFT (see N9, AC8, AC9, DL9, DL11 and their annotations). The paragraph is kept as written.*
 
 **What already ships and this story REUSES — rebuild none of it:**
 - Story 6.39's membership check, whole: `claim_membership_checks` (one LIVE row per claim, a re-check supersedes), the handler that
@@ -179,6 +182,9 @@ context — ids, outcome codes and the wait LENGTH only (a clause value, ⛔ per
 **N9 — Words before use.** The family's line ships as a DRAFT (`$comment.refused_within_wait`: "NOT YET PANEL-APPROVED — go-live gate Row
 60 (b)"), behind ⛔ flag (`governance_boundary.yaml` bars flags under `claim/`); it blocks GO-LIVE, ⛔ the build or the merge (the 3.13a
 shape — G15).
+⭐ **2026-12-01 — code review R1: SUPERSEDED in part by `2026-12-01-536` Q1 B (v1.4).** The line shipped is the Panel's words WITHOUT the number (EN +
+HI byte-equal to `-536` item 1), ⛔ a DRAFT; `$comment.refused_within_wait` no longer says NOT YET PANEL-APPROVED, and roster Row 60 (b) is recorded MET
+(`c4bc0910`: BigDev read the full Hindi sentence). The card is still on no screen (row `6-40`, TR10). The paragraph above is kept as the question put.
 
 ## Found facts (traced at `49c79179`, 2026-12-01; re-verified by the v1.1 validators)
 
@@ -432,6 +438,9 @@ shape — G15).
   view.eligibleParams ?? undefined)` — else the resolver THROWS once the card is mounted (G13, V-A2). *Not chosen:* (b) the words WITHOUT
   the number (W1-B) — always true, ⛔ param, but not the Panel's own *"15-day waiting period"*; built only if the Panel picks it (a one-key
   swap that also drops `joining_wait_days`).
+  ⭐ **2026-12-01 — code review R1: SUPERSEDED in part by `2026-12-01-536` Q1 B (v1.4) — "Not chosen (b)" above IS the built option.** The read returns
+  `{ reason }` ONLY: ⛔ `waitLengthDays`, ⛔ `joining_wait_days` on the member read, ⛔ the `superRefine`, ⛔ `eligibleParams`, and
+  `AppealStatusCard.tsx` is UNCHANGED (still `t(view.eligibleKey)`). One SQL read, the rename and the new closed `refusal_reason` value stand.
 - **DL10 — The staff words (English, admin only — BigDev approves each VERBATIM at Task 0.2).**
   1. Wait reason `within_joining_wait`, per surface (G16's pattern): (1a) console `approveBlocked`: *"The membership check found the member
      died within the joining wait. No drive can open for this claim — deny it with the reason "Died within the joining wait"."*; (1b)
@@ -462,6 +471,10 @@ shape — G15).
   until BigDev's read."* (updated at Task 0.3). The second sentence is `appeal.refused_not_member`'s own, byte for byte in both languages
   (`-474` item 4's join). ⚠ Wording note for the Panel (TL): the member-home widget calls it "Membership lock-in" / "सदस्यता लॉक-इन अवधि"
   (`common.json` `lock_in.title`), while `members.json` says "Waiting period" / "प्रतीक्षा अवधि" — the draft follows the latter.
+  ⭐ **2026-12-01 — code review R1: SUPERSEDED by `2026-12-01-536` Q1 B (v1.4).** W1-B is the shipped option: the EN and HI words WITHOUT the number
+  (byte-equal to `-536` item 1), no `{days}` slot; `$comment.refused_within_wait` was updated at `15703aae` (the `-536` build: the NOT-YET-PANEL-APPROVED text removed) and
+  again at `c4bc0910` (BigDev's read of the full sentence). The W1-A text and the `{days}` Hindi
+  candidates above are the question as put, kept unedited.
 - **DL12 — The event.** `ClaimMembershipCheckedPayloadSchema` gains `joining_wait_outcome` (`MEMBERSHIP_CHECK_JOINING_WAIT_OUTCOMES`) —
   OPTIONAL (absent on events written before this story; the schema is `.strict()` and replays old rows). ⛔ The length, ⛔ dates (N8). ⛔ New
   event type (`CLAIM_EVENT_TYPES` stays 41); the `'claim.membership_checked'` description in `packages/events/src/registry.ts` (it lists the
@@ -563,12 +576,19 @@ shape — G15).
    refusal (existing legs' meaning UNCHANGED), `null` + `null` otherwise, and `null` once an appeal upholds-and-reverses (the existing skip).
    The contract parses it (`.strict()` output + the `superRefine`; `claims-membership-check.test.ts`'s "ONE closed value" leg rewritten,
    its name too).
+   ⭐ **As built (2026-12-01, code review R1; `-536` Q1 B, v1.4):** `refusal_reason: 'not_through_joining_wait'` and ⛔ `joining_wait_days` — the member
+   read carries NO number and ⛔ the `superRefine`; the other values, the rename and the grep-empty check stand. Read against `-536`, AC8 is MET; read
+   as written above it is not — the written text is kept as the question put.
 9. **AC9 — The family's words (DL11).** `appeal.refused_within_wait` + `"$comment.refused_within_wait"` in `en/claim.json` and
    `hi/claim.json` with the W1 text as answered at Task 0.2 / 0.3; `appeal-status.ts` maps `not_through_joining_wait` to it with
    `eligibleParams: { days }`; `AppealStatusCard.tsx` passes `view.eligibleParams`; a word-for-word table test through the REAL `t()` in
    BOTH locales ([[feedback_stub_must_call_not_transcribe]]) modelled on `panel-473-family-copy-resolves.test.ts` that resolves the key WITH
    THE VIEW'S OWN params (built by `appeal-status.ts` from a status carrying `joining_wait_days: 15`) and equals the approved sentence
    exactly, carries ⛔ `{days}` unfilled, ⛔ reason code, ⛔ "fee" / "शुल्क"; `pnpm i18n:check` and `pnpm microcopy:check` green.
+   ⭐ **As built (2026-12-01, code review R1; `-536` Q1 B, v1.4):** the words WITHOUT the number — `appeal-status.ts` maps the value to
+   `appeal.refused_within_wait` with ⛔ `eligibleParams`; `AppealStatusCard.tsx` is ⛔ changed (still `t(view.eligibleKey)`); the word-for-word test
+   (`joining-wait-family-copy-resolves.test.ts`) resolves the key with no params, EN + HI equal to `-536` item 1, and carries ⛔ a digit, ⛔ a slot,
+   ⛔ the reason code, ⛔ "fee" / "शुल्क". Read against `-536`, AC9 is MET; the written text is kept as the question put.
 10. **AC10 — The staff surfaces (DL10).** The console control shows DL10 item 3's two lines from the preview and item 4's note ONLY when
     `wait_blocks_approval` (a component leg: a joining-day death shows the fee note and ⛔ the wait note); `joining_wait_found: false` shows
     item 6; the three admin reason maps carry `within_joining_wait` (per-surface variants 1a–1c) and `wait_not_checked`, each pinned —
@@ -665,6 +685,8 @@ shape — G15).
 - [x] **Task 5 — The family's read and words (AC8, AC9)** — `readStandingMembershipRefusal` (one SQL; rename the caller; the ~17 test
       assertions); the appeal handler + contract (`refusal_reason` + `joining_wait_days` + `superRefine`); `appeal-status.ts`
       (`eligibleParams`); `AppealStatusCard.tsx`; the two JSON keys + `$comment` keys; the word-for-word test; `appeal-status.test.ts`.
+      ⭐ *2026-12-01, code review R1:* ticked against the BUILT scope — per `-536` Q1 B the read returns the reason only: ⛔ `joining_wait_days`, ⛔ the
+      `superRefine`, ⛔ `eligibleParams`, ⛔ an `AppealStatusCard.tsx` change (see AC8, AC9, DL9, DL11 above).
 - [x] **Task 6 — The staff surfaces (AC10)** — the console lines + note (on `wait_blocks_approval`) + the unreadable line; the three reason
       maps (per-surface); `reasonCodes` + `trusteeReasonCodeLabel`; the cycle-freeze filter; the guard words in `nominee-errors.ts`,
       `VerifierConsoleRoute.tsx`, `CycleFreezePage.tsx`; component tests; the browser pass (or un-attested).
@@ -677,6 +699,158 @@ shape — G15).
       review.
 - [ ] **Task 9 — At landing (⛔ before)** — DL15: Row 60 *"(a) MET"* with the landed SHA; the dated line under Story 3.17's Policy meaning;
       3.17 F16 *"Closed by"* row `6-39b` (claim half). [[feedback_closure_language_precision]].
+
+### Review Findings
+
+2026-12-01 — `bmad-code-review 6.39b on worktree`, reviewed HEAD `084d2a75`; diff = `49c79179...084d2a75`, CODE ONLY (68 files, +2610 / −175;
+the eight records files — this story, the decision log, deferred-work, sprint-status, epics, the routing note, the roster, the friction budget — were
+left out at BigDev's choice: *"proceed with code-only diff"*). Three independent read-only layers in parallel (Blind Hunter on the diff alone; Edge
+Case Hunter and Acceptance Auditor with the worktree), then every finding read against the code at its location. The tree was re-checked after the
+layers finished: clean, HEAD unchanged. **0 decision-needed, 5 patch, 3 defer, 17 dismissed. No HIGH finding survived triage; R1 is the one MEDIUM
+(tolerable: the RECORD contradicts the ratified `-536`; the code is right and byte-equal to `-535` item 2 and `-536` item 1).** **No Panel question**
+(§0 gate: nothing any member, family or staff member is shown, told, owed or allowed changes — every approved word was checked equal by the
+Auditor; the rest is engineering and records). Findings were recorded before any action was chosen. Two checks of mine beyond the layers:
+migrations `0224`–`0226` are free on every local ref (`git for-each-ref` over heads and remotes), and `git status` was clean after the layers.
+
+- [x] [Review][Patch] **R1 (MEDIUM) — the story still orders option A after `-536` Q1 B, and its Completion Notes / File List name changes the tree does
+  not contain.** AC8 (`joining_wait_days` + the `superRefine`), AC9 (`eligibleParams: { days }`, `{days}` unfilled, a not-yet-approved `$comment`),
+  DL9, DL11, N9 and the ticked Task 5 still prescribe the number; only the Dev Record and Change Log v1.4 say `-536` removed it, so read literally
+  AC8 / AC9 are NOT MET (against `-536` they are MET — the Auditor and I both read the code). The Completion Notes list `appeal-status.test.ts`
+  gaining `eligibleParams: null` (`grep -c eligibleParams` there = 0) and `panel-473-family-copy-resolves.test.ts` gaining a `joining_wait_days:
+  null` fixture, and the File List names `AppealStatusCard.tsx` and `panel-473-family-copy-resolves.test.ts` — `git diff --stat 49c79179` is
+  empty for both. Fix: a dated supersession ANNOTATION at each of those items pointing at `-536` (annotate, ⛔ rewrite —
+  [[feedback_supersede_never_reinterpret]]), and a dated strike on the two false Completion-Notes entries and the two File-List names, each with
+  its reason. Checklist family 10 (closure honesty); [[feedback_spec_edits_must_propagate_to_tasks]]. [this file: AC8, AC9, DL9, DL11, N9, Task 5,
+  Completion Notes List, File List]
+- [x] [Review][Patch] **R2 (LOW) — three comments / a title that `-536` and the Row 60 (b) read made false.** (a) `joining-wait-family-copy-resolves.test.ts`
+  header: *"no render harness exists"* is false — `git ls-files apps/mobile/tests/unit | grep render` lists the 6.36c harness (`announcement-channels-render`,
+  `banner-host-render`, …); the sentence was inherited from `panel-473-family-copy-resolves.test.ts`. Say what is true: this test does not render
+  the card, and `AppealStatusCard.tsx` calling `t(view.eligibleKey)` is read from source, ⛔ run. (b) The same header says *"BigDev's read of the full
+  sentence is owed: Row 60 (b)"* — read and MET at `c4bc0910`. (c) Its `describe` title *"the family is told why"* is the claim TR10 forbids while
+  the card is on no screen — name the KEY resolving instead. (d) `membership-check-approval.spec.ts` AC8 `describe` comment: *"with the length on the
+  claim's live check"* — false since v1.4. [apps/mobile/tests/unit/joining-wait-family-copy-resolves.test.ts:2-7,33;
+  packages/domain/tests/integration/claim/membership-check-approval.spec.ts:573]
+- [x] [Review][Patch] **R3 (LOW) — dead test setup that carries a false comment.** `readStandingMembershipRefusal` reads `events_log`,
+  `claim_verifier_decisions` and `claim_state_trustee_decisions` — ⛔ `claim_membership_checks` — so `appeal.spec.ts`'s new
+  `if (reasonCode === 'died_within_joining_wait')` branch (an accepted certificate + a seeded `within_wait` check, commented *"its 15-day length is
+  what the family is told"*) seeds a row nothing reads, and the sentence is false after Q1 B. Remove the branch and, if nothing else uses them, the
+  two imports. Likewise `membership-check.spec.ts` adds `PAID.within_wait`, `FEE_DATE.within_wait` and `WAIT_LAST_DAY.within_wait` and a comment
+  naming a *"within-wait twin"* — no leg passes `fee: 'within_wait'` (the four `within_wait` hits in that file are `joining_wait_outcome` strings), and
+  `fee_blocks_approval: fee !== 'before_death'` would be WRONG for that key; the real twins are in `membership-check-joining-wait.spec.ts`,
+  `membership-check-submitted.spec.ts` and `fee-bank-date-check.spec.ts`. Remove the three keys; point the comment at those. Re-run both specs on a
+  live DB after the edit. [apps/api/tests/integration/claims/appeal.spec.ts:217-225, :48;
+  apps/api/tests/integration/claims/membership-check.spec.ts:36-48]
+- [x] [Review][Patch] **R4 (LOW) — orphaned JSDoc.** The `DIED_WITHIN_JOINING_WAIT_NOT_SHOWN_MESSAGE` block was inserted between
+  `FEE_PAID_AFTER_DEATH_NOT_SHOWN_MESSAGE`'s `/** … fee_paid_after_death_not_shown */` and the constant it documents, so the fee constant has no doc
+  and a `/**` block, a `//` comment and a second `/**` stack above the new one. Move each doc onto its own constant. Comment-only.
+  [apps/api/src/modules/claims/membership-check-required-message.ts:33-41]
+- [x] [Review][Patch] **R5 (LOW) — the console packet test enumerates only the five pre-6.39b gate reasons.** G14 names the hard-coded lists a new
+  wait reason must extend; the `membershipCheckGate.reason` cast (line 173) and the `for (const reason of [...])` parse loop (line 245) still carry the
+  original five, so no test shows the verifier-console packet accepting `wait_not_checked` or `within_joining_wait`. The contract is right BY
+  CONSTRUCTION (`MembershipCheckGateStatus.reason` is `MembershipCheckWaitReason.nullable()`), so this is a coverage gap, not a defect. Add both
+  reasons to the cast and the loop. [packages/contracts/tests/claims-verifier-console.test.ts:173,245]
+- [x] [Review][Defer] **W1 (LOW) — an ESCALATED card told to "refuse it in the final vote" with a reason the card does not offer.** `CycleFreezePage`
+  words the `membership_check_required` error with the `final_vote` map whatever the card's bucket, and `PendingCaseCard` hides `fee_paid_after_death` /
+  `died_within_joining_wait` outside `ready_to_freeze` (`resolveEscalation` refuses them). The 6.39 / 3.17 fee reason has the identical behaviour; the
+  new line copies it and the seven staff lines are BigDev-approved verbatim (`-535` item 2). Fixing it changes approved words — BigDev's call.
+  [apps/admin/src/modules/cycle-freeze/CycleFreezePage.tsx:73-78; PendingCaseCard.tsx:139-141] — deferred, pre-existing (`6.39b-W1`).
+- [x] [Review][Defer] **W2 (LOW, UNPROVEN) — `readStandingMembershipRefusal` could report an earlier vote's reason after a non-vote trustee denial.** It
+  picks the latest denying event type, then any LIVE `frozen_vote` row with a denied outcome and either reason. A reversed claim denied again through a
+  closure-chain refusal would leave the old live `frozen_vote` row in place. Neither layer nor I could construct the path (the one-live-row-per-phase
+  index makes any new vote supersede; the closure chain's phase differs); the 6.39 boolean read had the same shape. [packages/domain/src/claim/
+  membership-check-read.ts:296-341] — deferred, pre-existing shape (`6.39b-W2`).
+- [x] [Review][Defer] **W3 (LOW) — AC14 PARTIAL: no single all-green `ci:local` on the post-`-536` tip.** After `15703aae` (the `-536` build) only targeted
+  suites ran (mobile, contracts, two domain specs, the API appeal spec, i18n, microcopy, `tsc` ×5); the `@twt/api` build, the source fence and the
+  no-comparison fence were last recorded at `e0b65415`. The Completion Notes word this honestly (*"stated, not claimed"*). Owed at landing, Task 9 —
+  ⛔ pre-existing, a to-do. [this file: Task 9; AC14] — deferred to landing (`6.39b-W3`).
+
+**Dismissed (17), each read in code** — the reasoning, so a later pass does not re-raise them:
+(1) *Pre-0224 checks have no way out / no backfill* (Blind MED, Edge #1): the spec states `wait_not_checked` is for checks recorded before this story
+and **not in production** (DL6, the gate text); the re-check works in the review window, and a `state_trustee_approved` claim holding a pre-0224 check
+exists only on a database that already holds claims — none in production ([[project_not_in_production_merge_is_not_golive]]). (2) *Length not validated,
+`smallint` overflow* (Blind MED, Edge #3): the only emitter, `enter-lock-in.ts`, writes `members.lock_in_days_at_join` (`smallint`) in the SAME
+transaction, so an out-of-range event never exists; reaching it needs a raw-written event. (3) *Four hand-copied deny-only lists, one fails open*
+(Blind MED): the closure exclusion IS pinned — `correction-closure-lockstep.test.ts:43` filters the domain predicate against the contract's three-value
+list, so deleting `code !== 'died_within_joining_wait'` turns it RED, and `membership-check-approval.spec.ts:974` asserts it directly; the fee reason
+set the shape. (4) *The wait counts from the fee-judged day, not the lock-in day* (Blind MED): RULED — `-536` Q2 A, *"a payer's wait starts on the day
+the fee is judged by"*. (5) *`stale` ships words known untrue for it*: documented, and unreachable in production (one transaction writes both events).
+(6) *`REFUSED_AT` weekday / holiday dependence*: the two specs use calendar-day arithmetic only (grep for weekday / holiday / `getUTCDay`: empty); a BigDev
+request (6.39b-D2). (7) *`fee-bank-date-concurrency` fixture mishandles `same_day`*: its `feeOutcome` parameter is typed `'before_death' | 'after_death'`.
+(8) *Magic `15` and three copies of one English sentence*: test fixtures / pinned copies. (9) *`MembershipCheckJoiningWaitOutcome | string | null`*:
+typed wide on purpose, documented. (10) *The console shows a wait line beside the fee note when the fee already blocks*: the line is DL10 item 3,
+approved verbatim; only the NOTE is conditional (TR11), and N5 makes the fee outcome answer first. (11) *`$comment` keys in the locale bundles*: the
+established pattern — 16 `$comment` lines in `en/claim.json` alone, plus 14 other namespaces. (12) *Journal `when` ahead of the clock*: 0224–0226 continue the
+siblings' +60 000 ms steps from `0219` (the repo's convention, [[project_sibling_migration_when_order_shared_db]]). (13) *New `claim` → `member`
+runtime import*: `intake-door.ts` and `nominee-correction-persist.ts` already import `../member/*` at runtime, and `member/events.ts` and its direct
+imports (`moderation/events`, `restoration-discipline/events`, `audit-shape`, the identity-validations schema) import nothing from `claim` — read two levels
+down, ⛔ the full transitive closure. (14) *Revise route / API-schema docs unmapped*: `WithinJoiningWaitNotShownError` is mapped beside its fee twin in both handler files; the
+claims schemas are not in `emit-openapi.ts` (Auditor). (15) *Fee-rule boundary coverage moved out of the main spec*: TR2's re-date; the day-before
+boundary stays pinned in `membership-check-bank-date-gate.test.ts` and the 6.39a twin. (16) *AC7 has no route-level closure-refusal leg* (Auditor F6): by
+construction as in (3), the fee-code precedent. (17) *Out-of-AC fixture change* (Auditor F9, INFO): authorised, 6.39b-D2.
+
+**Patch round (2026-12-01; BigDev: "1" — apply every patch).** R1–R5 applied. Each is an annotation, a comment, a test fixture or a doc order — ⛔ behaviour.
+Files: this story (R1); `apps/api/src/modules/claims/membership-check-required-message.ts` (R4 — the fee constant back under its own doc, the 6.39b
+constant after it: against `main` that file is now a pure addition); `apps/mobile/tests/unit/joining-wait-family-copy-resolves.test.ts` (R2);
+`packages/domain/tests/integration/claim/membership-check-approval.spec.ts` (R2, one comment); `apps/api/tests/integration/claims/appeal.spec.ts` (R3 — the
+dead seed branch and its import); `apps/api/tests/integration/claims/membership-check.spec.ts` (R3 — the three dead `within_wait` keys; `PAID`, `FEE_DATE` and
+`WAIT_LAST_DAY` are only INDEXED by the fee literals the legs pass, ⛔ iterated, so no leg was lost); `packages/contracts/tests/claims-verifier-console.test.ts` (R5).
+**Checked:** `claims-verifier-console` 20/20 (the loop now parses the two wait reasons); mobile family-copy 4/4; ESLint (each package's own cwd) clean on the SIX
+code files (three API, one contracts, one mobile, one domain — "five" in the first draft of this note was a miscount, fixed in round 2, R10); `@twt/api` `tsc --noEmit` exit 0; `appeal.spec.ts` + `membership-check.spec.ts` LIVE on `twt-6-39b-pg` (`:5447`, postgres:16.16, migrated through
+`0226`; the shell's `:5432` `DATABASE_URL` untouched) — 40/40, ⛔ skipped. **⛔ NOT run:** the domain spec (one comment edited; ESLint only), a full `ci:local`
+(`6.39b-W3`), mobile `tsc` (its tests are outside it). ⚠ The patch diff was READ by the reviewer, ⛔ re-run through the three layers
+([[feedback_review_the_fix_diff_before_commit]]) — it changes no behaviour, but that is the reviewer's claim; run the layers on `git diff HEAD` before the
+commit if it should be checked. **Uncommitted.** Row `review → done` = REVIEW COMPLETE, ⛔ landed: Task 9 and `6.39b-W3` are owed at landing.
+
+### Review Findings — round 2 (the patch diff)
+
+2026-12-01 — `bmad-code-review` re-run on the PATCH diff (BigDev: "2" → "proceed as described"): `git diff HEAD` over the six code / test files (146 lines,
++28 −25) for all three layers, plus the 227-line story-file diff for the Acceptance Auditor to fact-check the R1 annotations; HEAD `084d2a75`, uncommitted. Same three
+read-only layers (Blind Hunter on the diff alone; Edge Case Hunter and Acceptance Auditor with the worktree), every finding read against the code. Tree re-checked
+after: the same nine modified files, nothing untracked. **0 decision-needed, 5 patch, 0 defer, 7 dismissed. No HIGH finding.** **No Panel question** (§0 gate: nothing
+a member, family or staff member sees or is owed changes). **⚠ The round found a regression the first patch round introduced (R6) — the "no behaviour change" claim of
+the Patch round note held for the code, ⛔ for the strength of a test.** Findings recorded before any action was chosen.
+
+- [x] [Review][Patch] **R6 (MEDIUM) — R3 over-removed: the seeded check in `appeal.spec.ts` was a PLANT, ⛔ dead setup.** Round 1 called the `died_within_joining_wait`
+  seed dead because `readStandingMembershipRefusal` never reads `claim_membership_checks` — true, and exactly why it mattered: the same test asserts
+  `not.toHaveProperty('joining_wait_days')` and `JSON.stringify(body)` `.not.toMatch(/died_within_joining_wait|within_joining_wait|within_wait/)`, and with NO check
+  on file those assertions cannot fail if the family read ever starts to copy a field from the claim's live check. A planted `within_wait` check with a 15-day length
+  makes them bite (the planted-value-fence shape of AC11). Only the COMMENT was false (*"its 15-day length is what the family is told"*, a Q1 A statement). Fix: RESTORE the
+  accepted certificate + the `within_wait` check and the import, and replace the comment with the true one — a PLANT the family read must ignore. Re-run `appeal.spec.ts` live.
+  Found by Blind Hunter (MED) and Edge Case Hunter (LOW, unproven reachability); confirmed by reading the assertions.
+  [apps/api/tests/integration/claims/appeal.spec.ts:216-217 (the comment I left), :404-415 (the assertions), :47-48 (the import)]
+- [x] [Review][Patch] **R7 (LOW) — the `it` title still says "as the card calls it".** R2 renamed the `describe` because this test never renders the card; the per-locale `it` title
+  keeps a claim about how the card calls `t()`, which is read from source (`AppealStatusCard.tsx`), ⛔ run. Reword it to what is asserted: the view's key resolves, with no
+  params, to the approved sentence exactly. [apps/mobile/tests/unit/joining-wait-family-copy-resolves.test.ts:36]
+- [x] [Review][Patch] **R8 (LOW) — R3's new comment in `membership-check.spec.ts` overstates: "within-wait twins are NOT in this spec".** They ARE: the `same_day` and `after_death` preview
+  legs assert `joining_wait_outcome: 'within_wait'` (the death is on or before the joining day, so the wait is also "within" — and the FEE answers first, N5). What is NOT here is the
+  one combination the deleted `within_wait` key stood for: paid BEFORE the death, death AFTER the joining day but inside the wait. Say that, and name where it lives
+  (`membership-check-joining-wait.spec.ts` AC4 (i), `membership-check-submitted.spec.ts`, `fee-bank-date-check.spec.ts` — all three checked by the Auditor).
+  [apps/api/tests/integration/claims/membership-check.spec.ts:37-40]
+- [x] [Review][Patch] **R9 (LOW) — R1's list was incomplete: six more option-A statements are still un-annotated.** The same class as R1, outside the items it named: the summary paragraph's
+  *"built on DRAFT words that block go-live"* (story line ~57); TR12 (*"`{days}` and key loops"* — moot, no slot); Completion Notes — *"The family's line — `{days}` is filled from
+  `joining_wait_days`"*, the AC8 bullet (*"`not_through_joining_wait` + `joining_wait_days`"*), the AC9 bullet (*"DRAFT words (byte-equal to `-535`) … `$comment` NOT YET
+  PANEL-APPROVED … with the VIEW's params"*), and the AC12 line (*`toEqual({ reason: 'fee_paid_after_death', waitLengthDays: null })`*). `git grep waitLengthDays -- apps packages` is empty;
+  `grep joining_wait_days apps/mobile` is empty. The "The Panel RULED" bullet already supersedes them, which softens it. Fix: the same dated supersession annotation, appended, ⛔ rewritten.
+  Found by the Acceptance Auditor (F1); each line confirmed by `grep`. [this file: the summary paragraph, TR12, Completion Notes List]
+- [x] [Review][Patch] **R10 (LOW) — four small inaccuracies in the patch round's own records.** (a) The File List omits `packages/contracts/tests/claims-verifier-console.test.ts` (R5) — the
+  Patch round note names it, the list does not. (b) The DL11 annotation says `$comment.refused_within_wait` *"was updated at `c4bc0910`"*: the words were changed at `15703aae` (the
+  `-536` build — the NOT-YET-PANEL-APPROVED text removed) AND the `$comment` was touched again at `c4bc0910` (BigDev's read) — name both. (c) The Patch round note and the sprint-status
+  ledger say *"ESLint clean on the five code files"*: I linted SIX (three API, one contracts, one mobile, one domain) — fix the count in both. (d) The ledger says annotations went on
+  *"the Dev Record"*; the list I annotated is the Project Structure Notes' *"Updated (mobile / i18n)"* — fix the label. Found by the Acceptance Auditor (F2–F5); each confirmed.
+  [this file: File List, DL11 annotation, Patch round note; sprint-status.yaml: the `2026-12-01j` ledger line]
+
+**Dismissed (7), each read in code:** (1) *Coverage "moved out" of `membership-check.spec.ts` on an unverifiable comment* (Blind MED): the deleted `within_wait` key was NEVER used — nothing
+moved, nothing was lost — and the Auditor confirmed the three named twins exist (`membership-check-joining-wait.spec.ts` AC4 (i); `membership-check-submitted.spec.ts` L211-214;
+`fee-bank-date-check.spec.ts` L143); R8 fixes the comment. (2) *A human-approval record in a test comment* (Blind LOW): this repo's tests carry decision ids and roster rows routinely, and
+the header already did (*"owed: Row 60 (b)"*). (3) *The `⛔` glyph reads as a prohibition* (Blind LOW): the story's own GLYPH REGISTER defines it (`⛔` negates the word it precedes);
+the `it` name with `⛔ a length` is text that was already in the diff. (4) *The console test's reason list is hand-copied from the schema* (Blind LOW): the pre-existing idiom, and Edge Case
+Hunter proved both new values are REAL members of `MEMBERSHIP_CHECK_WAIT_REASONS` and agree with the domain tuple; R5's stated gap is closed. (5) *The approval-spec change is a comment and
+pins nothing* (Blind LOW): the leg asserts `toEqual({ reason: 'died_within_joining_wait' })` — the comment is true. (6) *"Struck" has no strikethrough markup* (Auditor INFO-1): a label; the
+original text is intact as the line prefix and each carries its reason. (7) *Status `done` while Task 9 is open and AC14 PARTIAL* (Auditor INFO-2): disclosed in the Patch round note,
+Change Log v1.6, the ledger and `6.39b-W3`. (Also confirmed, not findings: the moved fee constant is byte-identical; the reorder has no TDZ or importer risk; the old `describe` title is
+selected by nothing.)
+
+**Patch round 2 (2026-12-01; BigDev: "1" — apply every patch).** R6–R10 applied. R6 RESTORES the planted check in `appeal.spec.ts`: the seed block and its import are byte-identical to `HEAD`, so that file's diff against `HEAD` is the corrected COMMENT alone. R7–R8 reword one test title and one comment; R9–R10 are records only (six option-A statements annotated, the File List, the DL11 attribution, the ESLint count, the ledger's list name). **Checked:** mobile family-copy 4/4; ESLint clean on the three touched test files; `@twt/api` `tsc --noEmit` exit 0; `appeal.spec.ts` + `membership-check.spec.ts` LIVE on `twt-6-39b-pg` (`:5447`) 40/40, ⛔ skipped. ⚠ R6's control holds BY CONSTRUCTION (a planted value for the two assertions to catch) — ⛔ mutation-proven: no mutant of the appeal handler was run. ⛔ NOT re-run through the three layers a third time: R6 restores lines already in `HEAD`, R7–R8 are a title and a comment, R9–R10 are the reviewer's own records. **Uncommitted.** Row stays `done` = REVIEW COMPLETE, ⛔ landed (Task 9 and `6.39b-W3` at landing).
 
 ## Dev Notes
 
@@ -713,6 +887,8 @@ shape — G15).
   reason the server refuses.
 - **TR12 — `{days}` and key loops.** A test that loops over every `claim.json` key calling `t()` without params now THROWS on
   `appeal.refused_within_wait` (footgun #27; `interpolate` throws) — give the loop the param or exclude by exact name, ⛔ by pattern.
+  ⭐ *2026-12-01, code review round 2 (R9): MOOT after `-536` Q1 B — the shipped `appeal.refused_within_wait` carries ⛔ a `{days}` slot (the word-for-word test
+  asserts no `{` or `}`), so a no-params loop does not throw on it. The trap is kept as written.*
 - **TR13 — Grep the new names before minting** (footgun #63 (b)): `died_within_joining_wait`, `within_joining_wait`, `wait_not_checked`,
   `not_through_joining_wait`, `joining_wait_unreadable`, `joining_wait_outcome`, `joining_wait_days`, `joining_wait_found`,
   `wait_blocks_approval`, `lock_in_entered_event_id`, `readStandingMembershipRefusal`, `readJoiningWaitLength`,
@@ -771,6 +947,8 @@ registered in `emit-openapi.ts` — `openapi/v1.yaml` and its determinism gate a
   `routes/VerifierConsoleRoute.tsx`, `cycle-freeze/{PendingCaseCard.tsx,CycleFreezePage.tsx}`.
 - Updated (mobile / i18n): `apps/mobile/lib/appeal-status.ts`, `apps/mobile/components/claim/AppealStatusCard.tsx`,
   `packages/i18n/locales/{en,hi}/claim.json`.
+  ⭐ *2026-12-01, code review R1:* `AppealStatusCard.tsx` is ⛔ in this list's truth — `git diff --stat 49c79179` is empty for it; the `-536` build left the
+  card as `t(view.eligibleKey)`. Listed here before v1.4; struck, not removed.
 - Updated (tests): the G14 writers and lists, the 6.39 / 6.39a / 3.17 specs.
 
 ### References
@@ -841,6 +1019,7 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 6.39b on worktree`, 2026-12
   wait (`joining_wait_found: false`) hides the form (the POST would refuse it — the `no_fee_receipt` precedent).
 - **The family's line** — `{days}` is filled from `joining_wait_days`; a wait refusal whose live check names ⛔ length (only a raw
   fixture can: the 0224 coherence CHECK) tells ⛔ reason, ⛔ a line with `{days}` unfilled (the API and `appeal-status.ts` both).
+  ⭐ *2026-12-01, code review round 2 (R9): SUPERSEDED by `-536` Q1 B (v1.4) — ⛔ `{days}`, ⛔ `joining_wait_days` on the member read; see the Panel-ruled bullet below.*
 - **⚠ A red NOT caused by this story — a TIME BOMB that fired today.** `packages/domain/tests/integration/claim/suspicion-staff-email.spec.ts`
   › "AC2 — WHEN (RE1): the refusal STANDS" — 2 legs fail with `AppealTimeLimitPassedError … could be appealed until 2026-11-30`: the
   spec's `REFUSED_AT` is fixed at `2026-09-01T06:00Z`, the suspicion refusal's appeal limit is 90 days (until 30 November), and today
@@ -905,8 +1084,11 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 6.39b on worktree`, 2026-12
   - **AC8** `readStandingMembershipRefusal` (one statement; the old name greps empty); the member read's `not_through_joining_wait` +
     `joining_wait_days` (P1 and final-vote domain legs, an API leg; fee legs' meaning unchanged; `null` after an upheld-and-reversed
     appeal — the existing leg).
+    ⭐ *2026-12-01, code review round 2 (R9): SUPERSEDED in part by `-536` Q1 B (v1.4) — the member read carries ⛔ `joining_wait_days`; the legs assert the reason only.*
   - **AC9** the EN + HI DRAFT words (byte-equal to `-535`), `$comment` "NOT YET PANEL-APPROVED"; the word-for-word test through the
     real `t()` with the VIEW's params; i18n parity + microcopy green.
+    ⭐ *2026-12-01, code review round 2 (R9): SUPERSEDED by `-536` Q1 B (v1.4) — the words are the Panel's APPROVED ones, ⛔ DRAFT; `$comment` no longer says NOT YET
+    PANEL-APPROVED; ⛔ view params (the test resolves the key with none).*
   - **AC10** the console's lines, note (on `wait_blocks_approval`), unreadable alert; the three maps (1a–1c, 2), `approveBlocked`
     now `toEqual` with `unavailable`; the label + filter; the guard words on both surfaces. Browser pass UN-ATTESTED (6.39b-D1).
   - **AC11** the event field + replay leg; the planted-value fence on a captured log stream (death, joining day, last day — ⛔ in
@@ -942,6 +1124,8 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 6.39b on worktree`, 2026-12
   - `…/claim/membership-check-approval.spec.ts` + `…/claim/fee-bank-date-check.spec.ts` — the 15 rename assertions: `toBe(true)` →
     `toEqual({ reason: 'fee_paid_after_death', waitLengthDays: null })`, `toBe(false)` → `toBeNull()` (DL9); a pure-resolver
     `liveCheck` literal gains `joiningWaitOutcome: 'wait_completed'`; the describe title renamed.
+    ⭐ *2026-12-01, code review round 2 (R9): the `waitLengthDays: null` half is SUPERSEDED by `-536` Q1 B (v1.4) — `readStandingMembershipRefusal` returns `{ reason }` only
+    (`git grep waitLengthDays -- apps packages` is empty); the `toBe(true)`/`toBe(false)` → `toEqual` / `toBeNull` rename stands.*
   - The five direct-writer specs (`fee-bank-date-check`, `fee-bank-date-concurrency`, `membership-check-approval`,
     `membership-check-concurrency`, `membership-check-joining-token`) — each world seeds the lock-in event; each writer call passes the
     member's REAL `joiningWait` (TR1); the concurrency raw holder row and `rawCheck` write the three columns.
@@ -951,8 +1135,13 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 6.39b on worktree`, 2026-12
     reason-code lists gain `died_within_joining_wait` (DL8).
   - `packages/contracts/tests/claims-membership-check.test.ts` — the precedence pin, the preview fixtures (the DL7 fields) and the
     "ONE closed value" leg REWRITTEN and RENAMED (two values + `joining_wait_days`, `-535` amends `-474` item 4).
+    ⭐ *2026-12-01, code review R1:* after `-536` Q1 B the member read carries ⛔ `joining_wait_days` — the leg's `joining_wait_days` half is superseded
+    (the contract test now pins a status carrying `joining_wait_days` as REFUSED); the two-values half stands.
   - `apps/mobile/tests/unit/appeal-status.test.ts` — the whole-view `toEqual` gains `eligibleParams: null`; the fixture
     `joining_wait_days: null`. `panel-473-family-copy-resolves.test.ts` — the status fixture gains `joining_wait_days: null`.
+    ⭐ *2026-12-01, code review R1 — BOTH entries struck:* `appeal-status.test.ts` gains ONE mapping leg (`REFUSED_WITHIN_WAIT_KEY`, `-536` Q1 B) and
+    ⛔ `eligibleParams` (`grep -c eligibleParams` there = 0); `panel-473-family-copy-resolves.test.ts` is ⛔ changed (`git diff --stat 49c79179` empty).
+    Both were written for option A at Task 5 (`cec69eb4`) and removed with it by the `-536` build (`15703aae`, v1.4).
   - `apps/admin/tests/membership-check.test.tsx` — the preview fixture re-dated (`fee_paid_on` 30 April → 1 April; the one
     "paid on" assertion with it) and given the DL7 fields; three `live_check` fixtures gain `joining_wait_outcome`; `finalVoteGate` /
     `r9Gate` `toEqual` gain the two reasons; `approveBlocked` moved from `toMatchObject` to `toEqual` (TR9). `fee-bank-dates.test.tsx`
@@ -994,17 +1183,18 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 6.39b on worktree`, 2026-12
 - `apps/api/tests/integration/claims/membership-check-required-routes.spec.ts`
 - `apps/api/tests/integration/claims/membership-check-submitted.spec.ts`
 - `apps/api/tests/integration/claims/membership-check.spec.ts`
-- `apps/mobile/components/claim/AppealStatusCard.tsx`
+- `apps/mobile/components/claim/AppealStatusCard.tsx` — ⭐ *struck 2026-12-01 (code review R1): ⛔ changed — `git diff --stat 49c79179` is empty*
 - `apps/mobile/lib/appeal-status.ts`
 - `apps/mobile/tests/unit/appeal-status.test.ts`
 - `apps/mobile/tests/unit/joining-wait-family-copy-resolves.test.ts`
-- `apps/mobile/tests/unit/panel-473-family-copy-resolves.test.ts`
+- `apps/mobile/tests/unit/panel-473-family-copy-resolves.test.ts` — ⭐ *struck 2026-12-01 (code review R1): ⛔ changed — `git diff --stat 49c79179` is empty*
 - `docs/launch-gate-inventory/inventory-roster.md`
 - `packages/contracts/src/claims/appeal.ts`
 - `packages/contracts/src/claims/cycle-freeze.ts`
 - `packages/contracts/src/claims/membership-check.ts`
 - `packages/contracts/src/claims/verification-decision.ts`
 - `packages/contracts/tests/claims-membership-check.test.ts`
+- `packages/contracts/tests/claims-verifier-console.test.ts` — ⭐ *added 2026-12-01 (code review R5, round 2 R10): the two wait reasons in the packet's gate-reason cast and parse loop*
 - `packages/contracts/tests/claims-verifier-decision.test.ts`
 - `packages/domain/migrations/0224_claim-membership-check-joining-wait.sql`
 - `packages/domain/migrations/0225_verifier-reason-died-within-joining-wait.sql`
@@ -1043,6 +1233,11 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 6.39b on worktree`, 2026-12
 
 - 2026-12-01 — v1.0: created by `bmad-create-story 6.39b` at `49c79179` (three read-only research passes); DL1–DL14 PROPOSED; W1 / PQ1 /
   PQ2 for one note at Task 0.5; row `backlog → ready-for-dev` (ledger `2026-12-01a`).
+- 2026-12-01 — v1.7: code review round 2 on the PATCH diff (three layers; 0 decisions, 5 patches APPLIED R6–R10, 0 deferred, 7 dismissed): R6 restores the planted check in
+  `appeal.spec.ts` that round 1's R3 wrongly removed (a regression of test strength, ⛔ behaviour); R7–R8 a title and a comment; R9–R10 records only (ledger `2026-12-01k`).
+- 2026-12-01 — v1.6: code review (`bmad-code-review 6.39b on worktree`, code-only diff `49c79179...084d2a75`, 68 files): 0 decisions, 5 patches APPLIED
+  (R1 the story's lag behind `-536` annotated; R2–R5 comments, dead test setup, an orphaned JSDoc, the console packet test), 3 deferred (6.39b-W1–W3), 17
+  dismissed; no behaviour change; row `review → done` (review complete, ⛔ landed) (ledger `2026-12-01j`).
 - 2026-12-01 — v1.5: Row 60 (b) MET (BigDev read the Hindi B sentence); the REAL-BROWSER pass ran — the staff half of Row 60 (c)
   seen (the console's three wait states, the deny on both surfaces); 6.39b-D1 closed; one LOW finding, 6.39b-BP-W1 (ledger
   `2026-12-01g`, `2026-12-01h`).

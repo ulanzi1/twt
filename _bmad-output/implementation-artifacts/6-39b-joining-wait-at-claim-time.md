@@ -851,6 +851,14 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 6.39b on worktree`, 2026-12
   BigDev's request: `REFUSED_AT` in `packages/domain/tests/integration/claim/suspicion-staff-email.spec.ts` and
   `apps/jobs/tests/claim-suspicion-staff-emails-live.test.ts` is 40 days before today (06:00Z), ⛔ `2026-09-01`. RED before (the
   `ci:local` run above: 2 + 1 legs), GREEN after: 33 / 33 and 24 / 24. Test files only — ⛔ production code.
+- **The Panel RULED (2026-12-01; BigDev: *"by DR and KB / Q1 B, Q2 A, Q3 A"*)** — `2026-12-01-536` (Trustee-ratified), committed
+  alone (`6570be94`). Q2 A and Q3 A: as built — nothing changed. Q1 B: the family's line WITHOUT the number — the one-key swap DL9
+  named: `appeal.refused_within_wait` (EN + HI, byte-equal to `-536`) carries ⛔ `{days}`; the member read's `joining_wait_days`
+  and its `superRefine`, `appeal-status.ts`'s `eligibleParams` and the card's params REMOVED (the card is back to its baseline
+  text); `readStandingMembershipRefusal` returns `{ reason }` only (the length subquery dropped). Tests rewritten to the approved
+  words (the word-for-word test, the contract leg, the API and domain AC8 legs). Green: mobile 2,860, contracts 1,893, the two domain
+  specs 56, the API appeal spec 11, i18n parity, microcopy, tsc ×5. ⚠ The full Hindi sentence for B was ⛔ shown in full — BigDev's
+  read of it is owed (Row 60 (b)).
 - **Browser pass (AC10's last item) — UN-ATTESTED.** ⛔ Run in this session ([[feedback_record_unattested_no_backfill]]); the
   component legs cover the console's lines, note and alert, and the cycle-freeze label, filter and guard words. Roster Row 60 (c)'s
   staff half stays OPEN.
@@ -1018,6 +1026,8 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 6.39b on worktree`, 2026-12
 
 - 2026-12-01 — v1.0: created by `bmad-create-story 6.39b` at `49c79179` (three read-only research passes); DL1–DL14 PROPOSED; W1 / PQ1 /
   PQ2 for one note at Task 0.5; row `backlog → ready-for-dev` (ledger `2026-12-01a`).
+- 2026-12-01 — v1.4: the Panel ruled `-536` (Q1 B, Q2 A, Q3 A); the family's line rebuilt as option B (⛔ the number; the member
+  read's `joining_wait_days` removed); records (the note's RULED block, Row 60, deferred-work, friction-budget; ledger `2026-12-01f`).
 - 2026-12-01 — v1.3: the pre-existing 6.25 time bomb (6.39b-D2) fixed on this branch at BigDev's request — two test files, `REFUSED_AT`
   relative to today (ledger `2026-12-01e`).
 - 2026-12-01 — v1.2: dev complete (`bmad-dev-story 6.39b on worktree`; ledger `2026-12-01c` start, `2026-12-01d` done). Task 0:

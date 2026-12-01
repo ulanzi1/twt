@@ -4,6 +4,12 @@
 > (Decision `2026-11-28-527`, Q3 A: *"the exact words, in English and Hindi, brought to you before they are used"*). ⛔ Nothing here
 > re-opens an answer you gave. ⛔ Member uses the system yet; nothing is live — every question is about the rule the system will follow
 > once it goes live.
+>
+> **2026-12-01 — SENT** to the Panel (inferred from the ruling BigDev relayed the same day — BigDev did ⛔ write "sent" separately).
+> ⚠ The channel, the time and the exact text sent are NOT recorded. Every line above is kept as written.
+>
+> **2026-12-01 — RULED** (Trustee-ratified, DR + KB, relayed by BigDev) — [`2026-12-01-536`](../../.decision-log.md#decision-2026-12-01-536), committed ALONE
+> (`6570be94`); the ruling block below. Every line above is kept as written.
 
 ## §0 — the gate
 
@@ -13,6 +19,23 @@ day a member who PAID counts their wait; Q3 — whether a later change to the wa
 ⛔ asked — ours:** how the check is built, the staff's screens and words, the order of the work (recorded as our decision
 `2026-12-01-535`). **Stripped of every reference:** *"what exactly do we tell the family, and do these two readings of your ruling
 match what you meant?"*
+
+---
+
+> ## ✅ RULED — 2026-12-01, Trustee-ratified (Dhiraj Rahul + Kalpana Bharti), relayed by BigDev
+>
+> **Verbatim as relayed:** *"by DR and KB / Q1 B, Q2 A, Q3 A"* — recorded as [`2026-12-01-536`](../../.decision-log.md#decision-2026-12-01-536), committed ALONE (`6570be94`).
+>
+> - **Q1 B** — the family's words WITHOUT a number: *"This claim was not approved: the person had not yet completed the waiting
+>   period after joining when they died. If you believe that was a mistake, you can ask us to look at it again."* (Hindi: the same
+>   without *"15 दिन की"*).
+> - **Q2 A** — a payer's wait starts on the same day the fee is judged by (as built).
+> - **Q3 A** — the wait fixed for the member when they joined (as built).
+> - Each option's cost, as put below, is accepted with it. ⚠ The full Hindi sentence for B was described, ⛔ shown in full; BigDev's
+>   read of it is owed (roster Row 60 (b)).
+>
+> The "awaiting" block just below is kept as written. Everything below is kept **unedited** as the questions **as they were put**
+> ([[feedback_supersede_never_reinterpret]]).
 
 ---
 

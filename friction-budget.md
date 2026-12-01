@@ -3285,3 +3285,6 @@ surface the family already reads, and ⛔ anything is asked of them.
    is the Panel's ruling (`-527` Q1 A), ⛔ a step the family takes; it is staff-side (`apps/admin`, `apps/api`). The member-app
    bundle facet is still a no-op. ⛔ Dark: the card is mounted on ⛔ screen (row `6-40`), and the words are ⛔ Panel-approved (roster
    Row 60 (b)); `apps/public` is ⛔ touched, so the page-weight baseline is unchanged.
+   ⭐ 2026-12-01 (later) — [`2026-12-01-536`](.decision-log.md#decision-2026-12-01-536) Q1 B: the line the card shows is now *"This claim was not approved: the
+   person had not yet completed the waiting period after joining when they died. …"* — ⛔ a number; still ONE line replaced, ⛔
+   added; the disposition above is otherwise unchanged.

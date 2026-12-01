@@ -20,9 +20,14 @@ Recorded under [`2026-12-01-535`](../../.decision-log.md#decision-2026-12-01-535
 - **6.39b-DL13d — Q2's B: a bank date for a payer never held on the fee** [6.39b DL2] — a payment recorded late but BEFORE the death
   cannot use the earlier bank day to shorten the wait (6.39a's finance-officer page lists only fee-held claims). Asked as the Panel note's
   Q2. Owner BigDev. **Trigger:** the Panel's answer — B ⇒ a new row and roster Row 60 (a) re-opened.
+  - 2026-12-01 — **Not addressed — RULED A:** [`2026-12-01-536`](../../.decision-log.md#decision-2026-12-01-536) Q2 A (Trustee-ratified, DR + KB): the wait starts on the day the fee is
+    judged by; ⛔ widening of the finance officer's power. The cost as put is accepted. Nothing further owed.
 - **6.39b-Q1–Q3 — the Panel note `trustee-panel-routing-note-2026-12-01-joining-wait-family-words.md`** (WRITTEN, ⛔ sent) — Q1 the
   family's words (blocks GO-LIVE, roster Row 60 (b)); Q2 the payer's start day, Q3 which length (built A, non-blocking). Owner BigDev
   (sends). **Trigger:** the ruling — transcribe it; a B on any re-opens Row 60 (a).
+  - 2026-12-01 — **RULED** — [`2026-12-01-536`](../../.decision-log.md#decision-2026-12-01-536) (DR + KB): Q1 B (the words WITHOUT the number — built on the branch), Q2 A, Q3 A (as
+    built; Row 60 (a) ⛔ re-opened). Transcribed into the note's RULED block. Still owed: BigDev's read of the full Hindi sentence
+    for B (Row 60 (b)).
 - **6.39b-D1 — the staff surfaces' REAL-BROWSER pass is UN-ATTESTED** [Story 6.39b AC10, Task 6] — the console's wait line, note
   and unreadable alert, the deny on the console and on the cycle-freeze page, were proved by component legs only; ⛔ seen in a
   browser. Roster Row 60 (c)'s staff half stays OPEN on it. Owner BigDev. **Trigger:** this row's code review, or before go-live

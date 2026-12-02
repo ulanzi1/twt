@@ -1400,6 +1400,56 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story` ("12.3 on worktree, rebase
     - **Not done:** P30 (two presses in one tick cannot be injected reliably; unit leg only), P36 on the device (unit leg only), nothing on iOS. TalkBack and TTS were restored to their arrival state (TalkBack off, Google TTS enabled).
   - **The admin browser check owed for P35 is MOOT:** P35 was reverted by `-541`, so this round leaves no admin change.
 
+- **2026-12-02 — REBASED onto `origin/main` `137f825f`** (BigDev: "rebase and open pr"). `main` had gained one records-only commit (Story 6.39b's landing record) after `git fetch origin`.
+  - **Backup:** branch `backup/12-3-pre-rebase-2026-12-02` plus a local annotated tag `archive/12-3-pre-rebase-2026-12-02`, both at `f5cd5a70`.
+  - **Conflicts:** only in `sprint-status.yaml`'s newest-first ledger, resolved branch entries first and then main's. The resolver refused any hunk with a non-ledger line.
+  - **Verified:**
+    - For all 83 files, the sorted `-U0` changed-line set against `137f825f` equals the pre-rebase set against `1aa4c4ae`.
+    - Decisions `-537` to `-541` are byte-identical to the backup.
+    - The YAML parses (332 rows).
+    - The migration journal has 227 entries with unique idx.
+    - 33 of 34 commits are patch-id identical.
+  - **The `ci:local` evidence carries over.** `977bf834` → `9bc3a559` differ only by `main`'s records commit; no file under `apps/` `packages/` `scripts/` changes.
+  - **Ledger letter:** 12.3's `2026-12-01o` collided with 6.39b's landing record on main, so it is RELABELLED `2026-12-01s`.
+  - **SHA map** (pre-rebase → post-rebase; every SHA cited above is pre-rebase):
+
+  | pre-rebase | post-rebase | patch | subject |
+  |---|---|---|---|
+  | `6b5df10a` | `87f375dc` | ledger context only | story(12.3): v1.2 - created and validated (member module she |
+  | `0f1ccea2` | `94b5879f` | identical | governance(12.3): Trustee Panel routing note 2026-12-01 - me |
+  | `485de394` | `8f9fb128` | identical | governance(12.3): Decision 2026-12-01-537 (Trustee-ratified, |
+  | `74bd0fff` | `3b938220` | identical | story(12.3): v1.3 - PQ1-PQ3 RULED by -537 (Q1 A, Q2 A, Q3 A) |
+  | `77179423` | `1c665fdb` | identical | governance(12.3): Decision 2026-12-01-538 (author-commit) -  |
+  | `d9a30ec1` | `7a40708b` | identical | story(12.3): v1.4 - Task 0.3b, amended to Decision 2026-12-0 |
+  | `97924918` | `caba19a8` | identical | story(12.3): Task 0.1 + 0.4 records - dev started after the  |
+  | `d7524c3c` | `e33d77bd` | identical | feat(12.3): Task 1 - migration 0227: twt_service SELECT on m |
+  | `07188365` | `b1be1ae6` | identical | feat(12.3): Task 2 - the shelf domain (marketplace/shelf.ts) |
+  | `387c8807` | `87514843` | identical | feat(12.3): Task 3 - the four details (read on the scoped tx |
+  | `e52ac7e1` | `9e133848` | identical | feat(12.3): Task 4 - contracts member-offers (shelf item = t |
+  | `0cf91046` | `3c6e4318` | identical | feat(12.3): Task 5 - the API: modules-shelf (seven member ro |
+  | `980ecb95` | `68c6a88a` | identical | feat(12.3): Task 6 - the data export's partnerOfferInterests |
+  | `87375716` | `781ac12f` | identical | feat(12.3): Task 7 - admin: the place on the members' offer  |
+  | `af727211` | `76091f6f` | identical | feat(12.3): Task 8 - the member app: the offer shelf below t |
+  | `2737775a` | `3f1a18ec` | identical | story(12.3): Task 9 records (part 1) - friction-budget: thre |
+  | `cc19d637` | `bb6eff80` | identical | fix(12.3): device pass - three defects found on the emulator |
+  | `fd213953` | `ed3668ef` | identical | fix(12.3): device pass (TalkBack) - the withdraw confirmatio |
+  | `2df8d25b` | `e96546c4` | identical | story(12.3): v1.6 - dev complete: Task 9 done (device pass i |
+  | `0b682d8a` | `bbecebb2` | identical | governance(12.3): Decision 2026-12-01-539 (author-commit) -  |
+  | `250409af` | `676a1eae` | identical | fix(12.3): code review - server, domain and contracts: repla |
+  | `934b9584` | `33196998` | identical | fix(12.3): code review - admin: the staff section of interes |
+  | `8ce67c88` | `108016b1` | identical | fix(12.3): code review - mobile: the interest form says what |
+  | `f3fc72fc` | `bb652e64` | identical | story(12.3): v1.7 / v1.8 - code review (bmad-code-review 12. |
+  | `dacf79a3` | `379ad955` | identical | governance(12.3): Decision 2026-12-01-540 (author-commit) -  |
+  | `be11f731` | `4f36cd02` | identical | fix(12.3): third review pass - domain, contracts, API: the s |
+  | `dc738ff7` | `c74a4523` | identical | fix(12.3): third review pass - admin: a withdrawn lead never |
+  | `a717367d` | `266fe3c5` | identical | fix(12.3): third review pass - mobile: a failed reload after |
+  | `d6e8b5e9` | `3a4397a0` | identical | story(12.3): v1.9 - code review third pass (patch round 2df8 |
+  | `dae38e80` | `9e58a0bb` | identical | governance(12.3): Decision 2026-12-01-541 (author-commit) -  |
+  | `3aed5ec7` | `9ad22880` | identical | fix(12.3): revert P35 per Decision -541 - the staff list is  |
+  | `d4ffc916` | `b5411cc6` | identical | fix(12.3): re-review of the third patch round - mobile: no " |
+  | `977bf834` | `9bc3a559` | identical | story(12.3): v1.10 - re-review of the third patch round: -54 |
+  | `f5cd5a70` | `017b5518` | identical | story(12.3): v1.11 - owed checks run on 977bf834: ci:local 4 |
+
 ### Completion Notes List
 
 - **Task 1 (2026-12-01)** — migration `0227` (journal idx 227, `when` 1797999420000, above 6.39b's `0226`): `twt_service` SELECT on
@@ -1590,7 +1640,7 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story` ("12.3 on worktree, rebase
   25 dated lines, roster Row 62, `epics.md` R5 note, the RD5 pointer beside row `3-14`) done; row ready-for-dev → in-progress.
 - 2026-12-01 — v1.6 (dev complete): Tasks 1–9 done. The device pass (Hindi, TalkBack) found five defects, all fixed (`cc19d637`,
   `fd213953`); `ci:local` 41/41 at `fd213953` on a fresh container; Row 62 (a) / (d) dated (⛔ MET until landed). Status → review;
-  row in-progress → review; ledger `2026-12-01o`.
+  row in-progress → review; ledger `2026-12-01o` (relabelled `2026-12-01s` at the 2026-12-02 rebase onto `137f825f`).
 - 2026-12-01 — v1.7 (code review): `bmad-code-review 12.3 om worktree` — 72 code / test / config files in three chunks (nine layers) and a second pass over the patch round. Decisions resolved by BigDev: D1 "Widen the list" → P15; D2 "Narrow and carry" (after a trace correction) → W5; D3 "Key it" → P16; D4 "Announce the approved line" → P17. 22 patches applied, 7 deferred (`deferred-work.md`), 39 dismissed. Decision `2026-12-01-539` (QE16 A varied, QE8's digest superseded); roster Row 26 pointer and Row 62 dated line; ledger `2026-12-01p`; committed (`0b682d8a` (Decision `-539`), `250409af` (server, domain, contracts), `934b9584` (admin), `8ce67c88` (mobile), then the records commit), ⛔ pushed. Row review → done (review complete, ⛔ landed: a fresh `ci:local` and the TalkBack device pass on the new tip are owed — Row 62 (a) / (d)).
 - 2026-12-01 — v1.8 (code review re-run): a three-layer pass over the patch round (one chunk, 38 files). No HIGH; P1–P22 all as specified, `-539` matches the code. Findings fixed: P23 (the language is FROZEN while a key is kept — P20 × P18 interaction, found twice), P24 (the form's submit is one flight), P25 (Submit waits for the "details changed" reload), P26 (admin test proves its title; the refetch failure is an alert), P27 (test and wording fidelity, incl. the keyed digest's call-site pin and a direct P2 leg), P28 (`-539` Status honest); W8, W9 deferred; 11 dismissed. Totals: 4 decisions, 28 patches, 9 deferred. Story stays `done` (review complete, ⛔ landed); ledger `2026-12-01p` updated in place; committed with the three code commits above, ⛔ pushed.
 - 2026-12-01 — v1.9 (code review, third pass): a three-layer pass over the patch round (`2df8d25b..f3fc72fc`, 38 files; the first to read P23–P28). No HIGH; the Auditor found P1–P28 as specified. D5 (the staff list missed a withdrawn lead whose send got no answer) was resolved "Widen now" → Decision `-540` (committed alone, `dacf79a3`) → P35. Also P29 (reload in place after a failed details-changed reload), P30 / P31 (withdraw: one flight; keep the key on an unknown answer), P32–P34 (comment, AC9 / Task 6 dated lines, fail-closed legs). W10–W12 deferred; 6 dismissed (one MEDIUM Blind Hunter claim was FALSE: `APPROVED` holds 18 keys). Row stays `done` (review complete, NOT landed).

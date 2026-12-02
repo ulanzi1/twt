@@ -691,7 +691,7 @@ Sahyog Drive + Sahyog Vivran + In Memoriam + memorial components + Real Data Tes
 
 ### Epic 12: Module Marketplace
 
-Module manifest + admin targeting wizard + member shelf + grief-context structural suppression (state-machine-enforced via Story 3.1 `account-frozen` derived overlay) + lead-handoff transport (partners are downstream consumers, not state co-owners) + time-bombed lifecycle. **6 stories.** ⭐ *2026-11-21: 7 with Story 12.5b, the partner's-own-form route (correct-course K-12, `-485`).* Full body and stories in §Epic 12 below.
+Module manifest + admin targeting wizard + member shelf + grief-context structural suppression (state-machine-enforced via Story 3.1 `account-frozen` derived overlay) + lead-handoff transport (partners are downstream consumers, not state co-owners) + time-bombed lifecycle. **6 stories.** ⭐ *2026-11-21: 7 with Story 12.5b, the partner's-own-form route (correct-course K-12, `-485`).* ⭐ *2026-12-02: 8 with Story 12.4b, after a death report (`-544`).* Full body and stories in §Epic 12 below.
 
 ---
 
@@ -7844,6 +7844,41 @@ So that grief-context dignity is preserved at the architectural layer, not at re
 > kinds of offer. The note above is kept as written. This story's reversal clause (*"overlay-removal policy (e.g., `claim.settled`
 > → overlay removed)"*) is VARIED by name in `-542`: the section returns only when the freeze has lifted AND the death report no
 > longer stands.
+
+### Story 12.4b: After a Death Report — the Public Directory and the Data Download `[GOVERNANCE]`
+
+> ⭐ **Added 2026-12-02** (row `12-4b-after-a-death-report-directory-and-download`; BigDev chose a new row) to build Decision `2026-12-02-544` (Trustee-ratified, DR + KB —
+> Q1 B, Q2 B of the routing note `trustee-panel-routing-note-2026-12-02-12-4-after-a-death-report.md`, written from Story 12.4).
+> Built after Story 12.4. ⛔ member-facing wording is added or changed.
+
+As **a family whose member's death has been reported to the Trust**,
+I want **the member to stay off the public directory, and the member's data download to say nothing about partner offers, for as
+long as the death report stands — also after the claim is settled**,
+so that **the Trust neither lists a member who has died nor shows partner marketing to the family, until the report is found to
+be mistaken.**
+
+**Acceptance Criteria:**
+
+**Given** a member whose death report stands (`isDeathReportStanding`; a claim naming them in any state, unless an innocent finding
+released it)
+**When** the public directory roster is read
+**Then** the member is excluded — also after the claim is `settled` / `denied_no_appeal` / `closed` (Q1 B)
+**And** `NOT_DECEASED` (`packages/domain/src/member/directory-read.ts`) gains the death-report conjunct by CALLING
+`death-report.ts`'s set form, never a copy of its SQL (the N1 fence)
+**And** `directory-read.spec.ts`'s *"a SETTLED claim releases the freeze — the member reappears"* leg is replaced: a settled claim
+keeps the member OFF; an innocent finding (through `recordFraudFinding`, which closes a closable claim) puts them back
+**And** `overlay-three-readers.spec.ts` stays true — the conjunct is added BESIDE the overlay reader, not folded into it
+**And** the `-146` member-facing sentence is unchanged.
+
+**Given** a member whose death report stands
+**When** their data export is assembled (`packages/domain/src/data-export/assemble.ts`)
+**Then** `partnerOfferInterests` and `partnerOfferVisits` are EMPTY arrays — the keys stay (the strict-parsed `ProfileSection`)
+(Q2 B; `-537` Q2 A superseded in part, for such a member only)
+**And** once the report stops standing, both sections return as for any member.
+
+**Given** roster Row 63 `directory-after-death-report-ruled`
+**When** this story lands
+**Then** Row 63 (b) is MET by a dated line, and Story 12.4's KD-1 / KD-3 get "Closed by" lines.
 
 ### Story 12.5: Module Lead-Handoff Transport + Partners-as-Downstream-Consumers Invariant `[PRIMITIVE]`
 

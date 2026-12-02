@@ -1,6 +1,10 @@
 # Trustee Panel routing note — after a member's death is reported: whether they come back onto the public directory once the claim is closed, and whether their data download still lists the partner offers they looked at
 
-> **Status: WRITTEN 2026-12-02, NOT SENT.** Written from Story 12.4 (the partner-offers section is removed entirely from a
+> **Status: SENT and RULED 2026-12-02 — Decision `2026-12-02-544`** (Trustee-ratified, DR + KB; relayed by BigDev). Sent — BigDev, verbatim: *"sent"*. ⚠ Not recorded: the channel, the send time, and whether the text sent
+> is identical to this file as committed at `24c7a713`. Owed item (1) (E4 on the sending tip) was NOT run before sending; it was
+> run at authoring and again after BigDev reported the sending, on `48ab206e` (no `packages/` or `apps/` change since `24c7a713`):
+> every command non-empty. Awaiting the ruling. The original status line follows.
+> **Status (as written): WRITTEN 2026-12-02, NOT SENT.** Written from Story 12.4 (the partner-offers section is removed entirely from a
 > member's phone once their death is reported — Task 0.2). BigDev chose to send both questions ("KD-3 send it to panel";
 > "QE8 No"). Nothing waits on your answer to be built or merged: Story 12.4 builds the same way under every option below.
 > **Before it is sent, two things are owed:**
@@ -32,11 +36,18 @@ These are questions about people, not about code.
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-02 — Decision `2026-12-02-544` (Trustee-ratified, DR + KB)
 >
-> Nothing is recorded here yet. When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new
-> decision id. Everything below is then kept **unedited** as the questions **as they were put**
-> ([[feedback_supersede_never_reinterpret]]).
+> As relayed by BigDev: *"by DR and KB / Q1 B, Q2 B"*.
+>
+> - **Q1 — B:** a member whose death report stands stays off the public directory after the claim is closed; listed again only
+>   if the report is found to be mistaken (our suggestion — a match). The `-146` sentence is unchanged.
+> - **Q2 — B:** while the death report stands, the data download leaves out both the partner offers shown interest in and the
+>   partner forms opened (our suggestion — a match). It supersedes `-537` Q2 A in part, for such a member only.
+>
+> NOT covered (see the decision): counsel's right-of-access question (if counsel says the records must be given, Q2 returns to
+> you); the 90-day visit removal; a member found guilty beyond what Q2 B does; any new member-facing wording.
+> Everything below is **unedited** — the questions **as they were put** ([[feedback_supersede_never_reinterpret]]).
 
 ---
 

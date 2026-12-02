@@ -7,7 +7,7 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 ## Deferred from: story 12-4-grief-context-module-shelf-suppression.md — the build decisions `2026-12-02-542` (2026-12-02)
 
 > Story 12.4 makes the partner-offers section structurally absent from the phone of a frozen or death-reported member, under
-> [Decision 2026-12-02-542](../../.decision-log.md#decision-2026-12-02-542) (author-commit; QE1–QE12). Two questions it surfaced are routed to the Panel in ONE note, `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-02-12-4-after-a-death-report.md` (WRITTEN, NOT SENT).
+> [Decision 2026-12-02-542](../../.decision-log.md#decision-2026-12-02-542) (author-commit; QE1–QE12). Two questions it surfaced are routed to the Panel in ONE note, `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-02-12-4-after-a-death-report.md` (WRITTEN; SENT 2026-12-02 — BigDev: "sent"; awaiting the ruling).
 > Nothing here blocks 12.4's build or merge.
 
 - **KD-1 — the data download's partner-offer records after a death report** [12.4 QE8; `-537` Q2 A; `-486` R2 C] → **the Panel's
@@ -15,6 +15,7 @@ Tracks findings deferred from code reviews and other quality gates. Each section
   BigDev answered "No" to keeping them; that narrows `-537` Q2 A, so it is the Panel's (§0). 12.4 leaves the download unchanged.
   Counsel's right-of-access question (Row 54 (b)) also reaches it. ⭐ Trigger: Q2 ruled — B ⇒ a follow-up with a ROW and an owner
   story; A ⇒ discharged; or counsel's answer.
+  - 2026-12-02 — RULED: Q2 — B, [Decision 2026-12-02-544](../../.decision-log.md#decision-2026-12-02-544) (Trustee-ratified). Owed: `assemble.ts` returns EMPTY `partnerOfferInterests` and `partnerOfferVisits` while the death report stands (the keys stay — the strict-parsed `ProfileSection`). Owner: **Story 12.4b** (row `12-4b-after-a-death-report-directory-and-download`). Counsel (Row 54 (b)) still open.
 - **KD-2 — the `module_new` push** [12.4 G13] → no owner. No emitter and no consumer exist; the FIRST emitter must check
   `readOfferSectionPresence` and the dispatcher's frozen-account suppression (architecture §3.4). ⭐ Trigger: any story that emits
   `module_new`.
@@ -25,6 +26,7 @@ Tracks findings deferred from code reviews and other quality gates. Each section
   `directory-after-death-report-ruled` ([Decision 2026-12-02-543](../../.decision-log.md#decision-2026-12-02-543); Row 17 stays
   closed). ⭐ Trigger: Q1 ruled — B or C ⇒ a
   change to `NOT_DECEASED` and its "reappears" leg, with a ROW and an owner story; A ⇒ discharged.
+  - 2026-12-02 — RULED: Q1 — B, [Decision 2026-12-02-544](../../.decision-log.md#decision-2026-12-02-544) (Trustee-ratified). Owed: `NOT_DECEASED` also excludes a standing death report (`death-report.ts`'s set form, called); the *"the member reappears"* leg flips; `overlay-three-readers.spec.ts` stays true. Owner: **Story 12.4b** (row `12-4b-after-a-death-report-directory-and-download`); roster Row 63 (b).
 - **KD-4 — cached push surfaces on a frozen account** [architecture §4.5] → no owner. *"locally queued or cached push surfaces
   are cleared on next open for accounts in frozen states"* — built nowhere, carried by no item (observed; no offer push exists to
   clear). ⭐ Trigger: the first story that queues or caches a push surface on the phone.

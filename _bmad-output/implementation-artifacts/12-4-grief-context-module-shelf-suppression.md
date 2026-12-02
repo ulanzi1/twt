@@ -8,13 +8,14 @@ is `343b63d0`). The story lives on branch `story/12-4-grief-context-module-shelf
 (`.claude/worktrees/12-4-grief-context-suppression`). Every `apps/` / `packages/` claim below was derived at the pin on
 2026-12-02 by reading the code — treat each as perishable: re-locate by FUNCTION, never by line, at Task 0.1.
 
-STATUS: ready-for-dev (2026-12-02 — v1.4: created and validated by `bmad-create-story 12.4`; Task 0.2 ANSWERED by BigDev,
+STATUS: ready-for-dev (2026-12-02 — v1.6 — the Panel RULED Q1 B, Q2 B, Decision `-544`: created and validated by `bmad-create-story 12.4`; Task 0.2 ANSWERED by BigDev,
 2026-12-02, verbatim: *"QE1 Yes, QE8 No, KD-3 send it to panel"*; Task 0.3 DONE — `-542` committed ALONE as `04d7a198`, the
-routing note committed as `24c7a713`; Task 0.4 records WRITTEN). ⭐ **NEXT IS TASK 1 (code)**, after BigDev's call on the Row 17
-the sending of the note (the Row 17 finding is resolved by `-543` / Row 63). ⭐ **Two questions go to the Panel — neither blocks this story's build:** Q1 the directory after a death claim
+routing note committed as `24c7a713`; `-543` (Row 63) as `6b675831`; Task 0.4 records committed as `48ab206e`; the note SENT
+2026-12-02 — BigDev: *"sent"*). ⭐ **NEXT IS TASK 1 (code).** ⭐ **Two questions go to the Panel — neither blocks this story's build:** Q1 the directory after a death claim
 is closed (KD-3), Q2 the data download's offer records after a death report (QE8 answered "No" ⇒ it narrows `-537` Q2 A, so it
 is the Panel's — §0). One note: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-02-12-4-after-a-death-report.md`
-— WRITTEN 2026-12-02, NOT SENT (E4 run once at authoring, all non-empty). The rulings this story builds (`-486` R4 A, with
+— WRITTEN 2026-12-02, SENT 2026-12-02 (E4 run at authoring and again on `48ab206e` after the sending, all non-empty); awaiting
+the ruling. The rulings this story builds (`-486` R4 A, with
 `-484` Q7 A for the sending side) are already Trustee-ratified.
 
 GLYPH REGISTER: `⛔` NEGATES the word or phrase it precedes (used ONLY in this header comment and in quotations of rulings that
@@ -791,12 +792,14 @@ a dated line for Q2; Q2 has no row (it holds no go-live).
 - **KD-1 → the Panel's Q2 (2026-12-02 note) — the data download's offer records after a death report** (QE8): unchanged here.
   Trigger: Q2 ruled (B ⇒ a follow-up leaves `partnerOfferInterests` AND `partnerOfferVisits` out while the death report stands —
   it needs a ROW and an owner story at that ruling; A ⇒ discharged), or counsel's answer (Row 54 (b)).
+  - 2026-12-02 — RULED Q2 — B (`-544`): the download leaves out both offer sections while the death report stands. NOT built by this story; owner: Story 12.4b (row `12-4b-after-a-death-report-directory-and-download`).
 - **KD-2 → no owner — the `module_new` push** (G13): no emitter exists; the FIRST emitter must check `readOfferSectionPresence`
   (and the dispatcher's frozen-account suppression, architecture §3.4). Trigger: any story that emits `module_new`.
 - **KD-3 → the Panel's Q1 (2026-12-02 note) — the directory after a death claim is closed** (traced REACHABLE). Not built
   here. Trigger: Q1 ruled (B or C ⇒ a change to `NOT_DECEASED` and the `directory-read.spec.ts` "reappears" leg — a ROW and an
   owner story; A ⇒ discharged). The directory's go-live waits on it: roster **Row 63** (`-543`); Row 17 stays closed and points
   to it.
+  - 2026-12-02 — RULED Q1 — B (`-544`): off the directory while the death report stands. NOT built by this story; owner: Story 12.4b (row `12-4b-after-a-death-report-directory-and-download`) (roster Row 63 (b)).
 - **KD-4 → no owner — cached push surfaces on a frozen account.** Architecture §4.5: *"locally queued or cached push surfaces are
   cleared on next open for accounts in frozen states"*. Nothing builds it and no item carries it (KD-2 covers only `module_new`).
   Observed, not this story's (no offer push exists to clear). Trigger: the first story that queues or caches a push surface on
@@ -879,3 +882,10 @@ leg RED-first against a mutant of its fix; assertions about time in SQL; refusal
   `2026-12-02-543` (author-commit, committed ALONE as `6b675831`) mints roster **Row 63** `directory-after-death-report-ruled`
   (the directory waits on Q1, ruled and built) and varies `-542` items 11 / 12 by name; Row 17 stays closed, its pointer names
   Row 63; QE12 and KD-3 updated. Records committed with this version.
+- 2026-12-02 — v1.5: the routing note SENT (BigDev, verbatim: *"sent"*; channel, time and whether the text sent equals `24c7a713`
+  not recorded). E4 re-run on `48ab206e` after the sending (not before it): every command non-empty. Row 63 (a) dated line; awaiting
+  the Panel's ruling on Q1 and Q2 — nothing in this story waits on it.
+- 2026-12-02 — v1.6: the Panel RULED (relayed: *"by DR and KB / Q1 B, Q2 B"*) — Decision `2026-12-02-544` (Trustee-ratified; both
+  MATCH our suggestions): Q1 B — off the directory while the death report stands; Q2 B — the download leaves out both offer
+  sections while it stands (supersedes `-537` Q2 A in part). This story's build is UNCHANGED. Row 63 (a) MET, (b) OPEN; KD-1 / KD-3
+  RULED, their builds owed to Story 12.4b (row `12-4b-after-a-death-report-directory-and-download`, minted 2026-12-02 by BigDev's choice).

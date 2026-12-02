@@ -5,15 +5,18 @@
 // Session-guarded → automatically covered by the Story 1.14 login-wall CI gate; NOT added to the
 // allowlist (it is NOT public).
 
-import { MemberIdentityCheckNoticeResponse, MemberLockInStatusResponse } from '@twt/contracts';
+import { MemberHomeSectionsResponse, MemberIdentityCheckNoticeResponse, MemberLockInStatusResponse } from '@twt/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 
 import type { AppDeps } from '../../context.js';
+import { perMemberKey, type RouteRateLimit } from '../../plugins/rate-limit/index.js';
 import { requireMemberSession } from '../auth/shared/member-session-guard.js';
 import { createMemberHomeHandlers } from './handlers.js';
 
 const MEMBER_HOME_TAG = 'member-home';
+/** Story 12.4 (QE10, I8) — the home-sections read logs at `warn` and above only: ⛔ an `info` line pairing a member with offers. */
+export const MEMBER_HOME_SECTIONS_LOG_LEVEL = 'warn';
 
 export function registerMemberHomeRoutes(app: FastifyInstance, deps: AppDeps): void {
   const h = createMemberHomeHandlers(deps);
@@ -38,5 +41,22 @@ export function registerMemberHomeRoutes(app: FastifyInstance, deps: AppDeps): v
       preHandler: [memberSession],
     },
     h.identityCheckNotice,
+  );
+
+  // Story 12.4 (Decision `2026-12-02-542` QE10) — is there an offers section on the member's home right now? ONE boolean. Session-
+  // guarded ⇒ the login-wall gate covers it; ⛔ on the public allowlist; ⛔ OpenAPI entry (`-509`). The three things this module did
+  // not have before: a per-member `read` rate limit (the `modules-shelf` shape — `hook: 'preHandler'` so the member id is set first),
+  // `logLevel: 'warn'` (I8), and `private, no-store` (set in the handler). ⛔ under `/api/v1/member/offers` and ⛔ in `modules-shelf/`
+  // (that module's file list is pinned — G9): the phone asks THIS before it may ask any offer route.
+  const read: RouteRateLimit = { max: deps.config.readRateMax, timeWindow: '1 minute', keyGenerator: perMemberKey, hook: 'preHandler' };
+  r.get(
+    '/api/v1/member/home-sections',
+    {
+      schema: { response: { 200: MemberHomeSectionsResponse }, tags: [MEMBER_HOME_TAG] },
+      config: { rateLimit: read },
+      preHandler: [memberSession],
+      logLevel: MEMBER_HOME_SECTIONS_LOG_LEVEL,
+    },
+    h.homeSections,
   );
 }

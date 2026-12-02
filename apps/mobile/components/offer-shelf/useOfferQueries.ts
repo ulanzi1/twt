@@ -8,19 +8,17 @@
 // button busy — the nominee-links lesson).
 // ⭐ Code review 2026-12-01 P5 — the home tab mounts ONCE per app process and the app's query client never refetches on focus or
 // reconnect (`lib/query-client.ts`), so a shelf read at launch stayed until the process died: an offer the Trust ended, and a member
-// since frozen or death-reported, kept their cards (QE6's server-side suppression never reached a screen that did not ask). The shelf
-// observer ALSO refetches when the app returns to the foreground (AppState `active`) and when its screen gains focus — the
-// `useAnnouncementChannelsQuery` shape, `cancelRefetch: false` (a second call JOINS the running fetch), a disabled read is ⛔ refetched
-// (v5's `refetch` ignores `enabled`). `useShelfOffer` is the PASSIVE reader of the same cache (the partner's-page step, P4): no fetch,
-// no listener — the home shelf's observer keeps the data alive while the step is pushed.
-
-import { useCallback, useEffect } from 'react'
-import { AppState } from 'react-native'
+// since frozen or death-reported, kept their cards (QE6's server-side suppression never reached a screen that did not ask). That reason
+// is KEPT; Story 12.4 (`2026-12-02-542` QE3 item 2) MOVED the mechanism: the GATE (`useOfferSection`) re-reads on foreground and on
+// focus, and the shelf is read again only after the gate has just answered `true` again (`OfferShelf`'s `gateUpdatedAt` effect —
+// `cancelRefetch: false`, a second call JOINS the running fetch). So the shelf observer has ⛔ listener of its own: a freeze is learned
+// by the gate BEFORE any offer call, and a `false` unmounts the shelf instead of re-reading it. `useShelfOffer` is the PASSIVE reader of
+// the same cache (the partner's-page step, P4): no fetch, no listener. ⚠ Since 12.4 the home shelf's observer MAY unmount while the step
+// is pushed (the gate said no, or did not answer); the step's own disabled observer still holds the data it read.
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '@twt/api-client'
 import { MEMBER_OFFERS_ERROR_CODES as CODES, type MemberOfferInterestRequest, type MemberOfferShelfItem } from '@twt/contracts'
-import { useFocusEffect } from 'expo-router'
 
 import { CALL_TIMEOUT_MS, CallTimeoutError, withTimeout } from '../../lib/with-timeout'
 import { offersApi } from '../../lib/offers-api'
@@ -34,6 +32,11 @@ function useIds() {
   const pariwarId = isLoading ? undefined : session?.pariwarId
   const memberId = isLoading ? undefined : session?.memberId
   return { pariwarId, memberId, ready: typeof pariwarId === 'string' && typeof memberId === 'string' }
+}
+
+/** Story 12.4 (TR2) — the session's ids are loaded: v5's `refetch` ignores `enabled`, so a refetch from outside the hook checks this. */
+export function useOffersReady(): boolean {
+  return useIds().ready
 }
 
 /** ⛔ A 4xx is retried (a refusal settles at once); ⛔ a timeout; anything else twice. */
@@ -91,27 +94,19 @@ function shelfQueryOptions(pariwarId: string | undefined, memberId: string | und
   }
 }
 
-/** The shelf, page by page (QE2) — `next_cursor: null` ends it. Refetched on foreground and on focus (P5 — see the header). */
+/**
+ * The shelf, page by page (QE2) — `next_cursor: null` ends it. ⛔ A focus or foreground listener of its own: it is re-read only after the
+ * gate's fresh `true` (Story 12.4 — see the header and `OfferShelf`).
+ */
 export function useOfferShelfQuery() {
   const { pariwarId, memberId, ready } = useIds()
-  const q = useInfiniteQuery({ ...shelfQueryOptions(pariwarId, memberId), enabled: ready })
-  const { refetch } = q
-  const reread = useCallback(() => {
-    if (ready) void refetch({ cancelRefetch: false })
-  }, [ready, refetch])
-  useFocusEffect(reread)
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') reread()
-    })
-    return () => sub.remove()
-  }, [reread])
-  return q
+  return useInfiniteQuery({ ...shelfQueryOptions(pariwarId, memberId), enabled: ready })
 }
 
 /**
  * One offer as the shelf's CACHE holds it — `undefined` when the shelf is not loaded or no longer lists it (P4). ⛔ A fetch, ⛔ a
- * listener: a disabled observer of the shelf's own query; the home shelf (mounted all the while) is what keeps the data alive.
+ * listener: a disabled observer of the shelf's own query. ⚠ Story 12.4 — the home shelf may now UNMOUNT while this step is pushed (the
+ * gate said no, or did not answer); this observer is then the one keeping the data, and a definite no clears it (`clearOffersCache`).
  */
 export function useShelfOffer(moduleId: string): MemberOfferShelfItem | undefined {
   const { pariwarId, memberId } = useIds()

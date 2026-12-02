@@ -359,6 +359,22 @@ describe('Login-wall fails-closed guard (AC-2, hermetic — no DB)', () => {
     }
   });
 
+  it('Story 12.4 (AC2) — GET /api/v1/member/home-sections is IN the walk, carries the MEMBER session guard, and is NOT allowlisted', async () => {
+    const t = await createTestApp();
+    try {
+      const route = getCollectedRoutes(t.app).find((r) => r.method === 'GET' && r.url === '/api/v1/member/home-sections');
+      expect(route, 'GET /api/v1/member/home-sections is not in the collected route table').toBeDefined();
+      expect(
+        route!.preHandlers.some(
+          (h) => typeof h === 'function' && (h as unknown as Record<symbol, unknown>)[MEMBER_SESSION_GUARD] === true,
+        ),
+      ).toBe(true);
+      expect(PUBLIC_ALLOWLIST.has('GET /api/v1/member/home-sections')).toBe(false);
+    } finally {
+      await teardown(t);
+    }
+  });
+
   it('an authenticated route returns 401 (fails closed) when called without a session', async () => {
     const t = await createTestApp();
     try {

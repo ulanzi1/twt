@@ -83,3 +83,38 @@ describe('I2 — one audience rule: the API module re-implements none of it', ()
     },
   );
 });
+
+// Story 12.4 (AC8; Decision `2026-12-02-542` QE2, I2) — the home-sections gate lives in `member-home/` (⛔ in `modules-shelf/`, whose
+// file list is pinned above), so the same token scan is widened to it: the gate handler holds ⛔ offer rule and ⛔ standing rule of its
+// own — it makes ONE domain call (`marketplace.readOfferSectionPresence`) and nothing else about offers or a death report.
+describe('Story 12.4 — I2 widened: the member-home module re-implements no offer rule and no standing rule', () => {
+  const dir = join(__dirname, '../../src/modules/member-home');
+  const files = readdirSync(dir).filter((f) => f.endsWith('.ts'));
+
+  it('scans the module (not vacuous) and the gate makes exactly ONE marketplace call — readOfferSectionPresence', () => {
+    expect(files.sort()).toEqual(['handlers.ts', 'index.ts', 'routes.ts']);
+    const handlers = readFileSync(join(dir, 'handlers.ts'), 'utf-8');
+    expect(handlers.match(/marketplace\.[A-Za-z]+/g)).toEqual(['marketplace.readOfferSectionPresence']);
+  });
+
+  it.each([
+    'scope_filter',
+    'eligibility_filter',
+    'valid_from',
+    'valid_until',
+    'slots_remaining',
+    'current_state',
+    'member_state_in',
+    'members-all',
+    'marketplace_',
+    'listShelfModulesForMember',
+    'readMemberStandingP2toP5',
+    'isDeathReportStanding',
+    'listAccountFrozenMemberIds',
+    'getMemberAccountOverlay',
+    'deceased_member_id',
+    'intake_initiated',
+  ])('no file spells %s', (word) => {
+    for (const f of files) expect(readFileSync(join(dir, f), 'utf-8'), f).not.toContain(word);
+  });
+});

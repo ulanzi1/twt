@@ -48,6 +48,7 @@ import {
   MemberValidityResponse,
   MedicalDisclosureStatusResponse,
   MemberFullSession,
+  MemberHomeSectionsResponse,
   MemberIdentityCheckNoticeResponse,
   MemberLockInStatusResponse,
   MemberLanguageResponse,
@@ -111,6 +112,7 @@ import {
   type PostingUpdateRequest,
   type MedicalDiscloseRequest,
   type MedicalDisclosureStatusResponse as MedicalStatusResult,
+  type MemberHomeSectionsResponse as MemberHomeSectionsResult,
   type MemberIdentityCheckNoticeResponse as MemberIdentityCheckNoticeResult,
   type MemberLockInStatusResponse as MemberLockInStatusResult,
   type MemberLanguageResponse as MemberLanguageResult,
@@ -677,6 +679,18 @@ export function createMemberAuthClient(opts: MemberAuthClientOptions) {
      */
     memberIdentityCheckNotice(): Promise<MemberIdentityCheckNoticeResult> {
       return call(`${MEMBER_HOME_BASE}/identity-check-notice`, MemberIdentityCheckNoticeResponse, undefined, true, 'GET');
+    },
+
+    // ── Is there an offers section on the home right now? (Story 12.4) ─────────────
+    /**
+     * Story 12.4 (Decision `2026-12-02-542` QE1 B, QE10) — `{ offers: true }` only when the member's offers section would show
+     * something; `{ offers: false }` otherwise (nothing to show, or a member the Trust shows no offers to — the same answer). The phone
+     * mounts the offers section, and calls any offer route, only on a fresh `true`. ⚠ On `memberAuth`, ⛔ on the offers client: this is
+     * the gate IN FRONT of the offer routes. The body is `.strict()`-parsed (a new key THROWS — the key set is frozen). `signal` aborts
+     * the request (the app's read timeout) (auth). ⛔ Records anything.
+     */
+    memberHomeSections(signal?: AbortSignal): Promise<MemberHomeSectionsResult> {
+      return call(`${MEMBER_HOME_BASE}/home-sections`, MemberHomeSectionsResponse, undefined, true, 'GET', undefined, undefined, signal);
     },
 
     // ── The member's chosen app language (Story 6.35) ────────────────────────────

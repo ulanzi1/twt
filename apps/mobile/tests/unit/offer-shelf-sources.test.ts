@@ -1,6 +1,7 @@
 // Story 12.3 (Task 8; AC11, AC5, I11, I12, QE22, QE24) — the source pins for the member's partner offers.
 //   · the cache is cleared at the FOUR account-change sites (a brace-matched block per site — the known-people-session shape);
-//   · the shelf mounts EXACTLY once, AFTER the renewal widget and BEFORE the Life Events entry, and only it sits between them; the
+//   · the shelf mounts EXACTLY once — since Story 12.4 as `<OfferSection />` (the gated shelf) — AFTER the renewal widget and BEFORE
+//     the Life Events entry, and only it sits between them; the
 //     renewal tag still appears exactly once in the file, comments INCLUDED (`joining-fee-home-card.test.ts` counts it unstripped);
 //   · the `(offers)` group is registered in the root Stack with its own `_layout.tsx`;
 //   · the offer files fence (G22 / I11 / I12 / I8): ⛔ an in-app browser or web view, ⛔ `canOpenURL`, ⛔ branding / accent, ⛔ a
@@ -16,6 +17,7 @@ import { join } from 'node:path'
 import { QueryClient, dehydrate } from '@tanstack/react-query'
 import { describe, expect, it } from 'vitest'
 
+import { HOME_SECTIONS_CACHE_OPTIONS, clearHomeSectionsCache, homeSectionsKey } from '../../components/offer-shelf/home-sections-cache'
 import { OFFERS_CACHE_OPTIONS, OFFERS_MUTATION_OPTIONS, clearOffersCache, offersShelfKey } from '../../components/offer-shelf/offers-cache'
 import { PEER_REQUEST_DEHYDRATE_OPTIONS } from '../../components/peer-request/peer-request-cache'
 
@@ -59,6 +61,19 @@ describe('the four account-change sites clear the offers cache (QE24)', () => {
     const body = block(src, opener)
     expect(body).not.toBe('')
     expect(body).toContain('clearOffersCache(queryClient)')
+    // Story 12.4 (QE5, I4) — the gate is cleared at the SAME four sites, sign-out included.
+    expect(body).toContain('clearHomeSectionsCache(queryClient)')
+  })
+
+  it('Story 12.4 — clearHomeSectionsCache removes the gate, and nothing else; the gate key is OUTSIDE the offers prefix', () => {
+    const qc = new QueryClient()
+    qc.setQueryData(homeSectionsKey('p', 'm'), { offers: true })
+    qc.setQueryData(offersShelfKey('p', 'm'), { pages: [] })
+    clearOffersCache(qc)
+    expect(qc.getQueryData(homeSectionsKey('p', 'm'))).toEqual({ offers: true }) // ⛔ removed by the clear it triggers
+    clearHomeSectionsCache(qc)
+    expect(qc.getQueryData(homeSectionsKey('p', 'm'))).toBeUndefined()
+    expect(homeSectionsKey('p', 'm')[0]).not.toBe('offers')
   })
 
   it('clearOffersCache removes every offers query and mutation, and nothing else', () => {
@@ -73,18 +88,33 @@ describe('the four account-change sites clear the offers cache (QE24)', () => {
   })
 })
 
-describe('the home mount (QE22, AC11)', () => {
+describe('the home mount (QE22, AC11; Story 12.4 AC8)', () => {
   const src = strip(raw('app/(tabs)/index.tsx'))
   const at = (tag: string) => src.indexOf(tag)
-  it('the shelf mounts exactly once, between the renewal widget and the Life Events entry — nothing else between', () => {
-    for (const tag of ['<RenewalStatusWidget />', '<OfferShelf />', '<LifeEventsEntry />']) {
+  it('the offers SECTION (the gated shelf) mounts exactly once, between the renewal widget and the Life Events entry — nothing else between', () => {
+    for (const tag of ['<RenewalStatusWidget />', '<OfferSection />', '<LifeEventsEntry />']) {
       expect(src.split(tag), tag).toHaveLength(2)
     }
-    expect(at('<RenewalStatusWidget />')).toBeLessThan(at('<OfferShelf />'))
-    expect(at('<OfferShelf />')).toBeLessThan(at('<LifeEventsEntry />'))
+    expect(at('<RenewalStatusWidget />')).toBeLessThan(at('<OfferSection />'))
+    expect(at('<OfferSection />')).toBeLessThan(at('<LifeEventsEntry />'))
     const between = src.slice(at('<RenewalStatusWidget />') + '<RenewalStatusWidget />'.length, at('<LifeEventsEntry />'))
-    expect(between.replace(/\s+/g, '').replace(/\{\}/g, '')).toBe('<OfferShelf/>') // a stripped JSX comment leaves `{}`
-    expect(at('<ActiveContributionCard />')).toBeLessThan(at('<OfferShelf />'))
+    expect(between.replace(/\s+/g, '').replace(/\{\}/g, '')).toBe('<OfferSection/>') // a stripped JSX comment leaves `{}`
+    expect(at('<ActiveContributionCard />')).toBeLessThan(at('<OfferSection />'))
+  })
+
+  it('Story 12.4 — `<OfferShelf` appears NOWHERE under app/ (comments included); it is mounted exactly once, inside OfferSection, behind the gate', () => {
+    const appFiles = (dir: string): string[] =>
+      readdirSync(join(MOBILE, dir), { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory() ? appFiles(`${dir}/${e.name}`) : /\.tsx?$/.test(e.name) ? [`${dir}/${e.name}`] : [],
+      )
+    const files = appFiles('app')
+    expect(files).toContain('app/(tabs)/index.tsx') // not vacuous
+    expect(files.filter((f) => raw(f).includes('<OfferShelf'))).toEqual([])
+    const section = strip(raw('components/offer-shelf/OfferSection.tsx'))
+    expect(section.split('<OfferShelf')).toHaveLength(2) // exactly once
+    const gateAt = section.indexOf("if (gate.state !== 'present') return null")
+    expect(gateAt).toBeGreaterThan(0)
+    expect(gateAt).toBeLessThan(section.indexOf('<OfferShelf')) // the first (only) mount sits AFTER the gate's return
   })
 
   it('the renewal tag appears exactly once UNSTRIPPED (a comment quoting it fails joining-fee-home-card.test.ts — TR38)', () => {
@@ -98,12 +128,51 @@ describe('the (offers) route group (G19b)', () => {
     expect(root).toMatch(/<Stack\.Screen\s+name="\(offers\)"\s+options=\{\{\s+headerShown: false,\s+\}\}\s+\/>/)
     expect(strip(raw('app/(offers)/_layout.tsx'))).toContain('<Stack>')
   })
+
+  it('Story 12.4 (QE3 item 4) — the layout sits behind the gate hook and leaves with dismissTo; NO file under app/ uses <Redirect', () => {
+    const layout = strip(raw('app/(offers)/_layout.tsx'))
+    expect(layout).toContain("from '../../components/offer-shelf/useOfferSection'")
+    expect(layout).toContain('useOfferSection()')
+    expect(layout).toContain("router.dismissTo('/')")
+    expect(layout).toContain('if (!keep) return null')
+    const appFiles = (dir: string): string[] =>
+      readdirSync(join(MOBILE, dir), { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory() ? appFiles(`${dir}/${e.name}`) : /\.tsx?$/.test(e.name) ? [`${dir}/${e.name}`] : [],
+      )
+    expect(appFiles('app').filter((f) => raw(f).includes('<Redirect'))).toEqual([])
+  })
 })
 
 describe('the offer-file fence (G22, I11, I12, I8, TR36)', () => {
   it('scans every offer file (not vacuous)', () => {
     expect(OFFER_FILES.length).toBeGreaterThanOrEqual(11)
     for (const f of OFFER_FILES) expect(raw(f).length, f).toBeGreaterThan(0)
+  })
+
+  it('Story 12.4 (AC8) — the gate files are IN the fenced set (they live in components/offer-shelf/, ⛔ lib/)', () => {
+    for (const f of ['components/offer-shelf/useOfferSection.ts', 'components/offer-shelf/OfferSection.tsx', 'components/offer-shelf/home-sections-cache.ts']) {
+      expect(OFFER_FILES).toContain(f)
+    }
+  })
+
+  it.each(['prefetchQuery', 'prefetchInfiniteQuery', 'ensureQueryData', 'ensureInfiniteQueryData', 'setQueryData'])(
+    'Story 12.4 (AC8) — no offer file and no gate file calls %s (nothing offer-related is put in the cache ahead of the gate)',
+    (word) => {
+      for (const f of OFFER_FILES) expect(strip(raw(f)), f).not.toContain(word)
+    },
+  )
+
+  it('Story 12.4 (QE7, AC8) — ⛔ a flag, an env read or a setting in the gate files: no toggle bypasses the gate', () => {
+    for (const f of ['components/offer-shelf/useOfferSection.ts', 'components/offer-shelf/OfferSection.tsx', 'components/offer-shelf/home-sections-cache.ts', 'app/(offers)/_layout.tsx']) {
+      expect(raw(f), f).not.toMatch(/useFlag|FLAG_|process\.env|EXPO_PUBLIC_/)
+    }
+  })
+
+  it('Story 12.4 (QE10, AC8) — the gate is read through memberAuth, ⛔ through the offers client', () => {
+    expect(raw('lib/offers-api.ts')).not.toContain('home-sections')
+    expect(raw('lib/offers-api.ts')).not.toContain('memberHomeSections')
+    expect(strip(raw('components/offer-shelf/useOfferSection.ts'))).toContain('memberAuth.memberHomeSections(s)')
+    expect(strip(raw('components/offer-shelf/useOfferSection.ts'))).not.toContain('offersApi')
   })
 
   it.each(['expo-web-browser', 'react-native-webview', 'WebBrowser', 'WebView', 'canOpenURL', 'branding', 'accent_color', 'pending_retry', 'failed_delivery', "'delivered'", "'cancelled'", 'toLocaleString', 'lead_id', 'leadId'])(
@@ -171,14 +240,17 @@ describe('came_back (QE12 A)', () => {
 })
 
 describe('never persisted (QE24)', () => {
-  it('every offer query is gcTime 0 / staleTime 0 and the app\'s dehydrate filter leaves it out', async () => {
+  it('every offer query AND the gate (Story 12.4, QE5) is gcTime 0 / staleTime 0 and the app\'s dehydrate filter leaves it out', async () => {
     expect(OFFERS_CACHE_OPTIONS).toEqual({ gcTime: 0, staleTime: 0, meta: { persist: false } })
+    expect(HOME_SECTIONS_CACHE_OPTIONS).toEqual({ gcTime: 0, staleTime: 0, meta: { persist: false } })
     expect(OFFERS_MUTATION_OPTIONS.meta).toEqual({ persist: false })
     const qc = new QueryClient()
     const kept = qc.getQueryCache().build(qc, { queryKey: ['control'], gcTime: 60_000 })
     kept.setData('x')
     const offer = qc.getQueryCache().build(qc, { queryKey: offersShelfKey('p', 'm'), ...OFFERS_CACHE_OPTIONS })
     offer.setData({ pages: [] })
+    const gate = qc.getQueryCache().build(qc, { queryKey: homeSectionsKey('p', 'm'), ...HOME_SECTIONS_CACHE_OPTIONS })
+    gate.setData({ offers: true })
     const keys = dehydrate(qc, PEER_REQUEST_DEHYDRATE_OPTIONS).queries.map((q) => q.queryKey[0])
     expect(keys).toEqual(['control'])
   })
@@ -211,13 +283,22 @@ describe('code review 2026-12-01 pins', () => {
     expect(block(hook, /export function useShelfOffer\(/)).not.toMatch(/AppState|useFocusEffect/)
   })
 
-  it('P5 — the shelf read again on foreground and on focus, joining a running read, never a disabled one', () => {
-    const hook = block(strip(raw('components/offer-shelf/useOfferQueries.ts')), /export function useOfferShelfQuery\(/)
-    expect(hook).toContain('useFocusEffect(reread)')
-    expect(hook).toContain("AppState.addEventListener('change'")
-    expect(hook).toContain("state === 'active'")
-    expect(hook).toContain('refetch({ cancelRefetch: false })')
-    expect(hook).toContain('if (ready)')
+  // Story 12.4 (QE3 item 2; AC8) — P5 INVERTED: the foreground / focus re-read MOVED to the gate. The shelf hook has ⛔ listener; the
+  // gate hook has both, joins a running read and never re-reads a disabled one; the shelf re-reads only on the gate's fresh `true`.
+  it('P5 (moved by 12.4) — ⛔ a listener in the shelf hook; the GATE reads again on foreground and on focus, joining a running read, never a disabled one', () => {
+    const shelfHook = block(strip(raw('components/offer-shelf/useOfferQueries.ts')), /export function useOfferShelfQuery\(/)
+    expect(shelfHook).not.toBe('')
+    expect(shelfHook).not.toContain('useFocusEffect')
+    expect(shelfHook).not.toContain('AppState')
+    const gate = block(strip(raw('components/offer-shelf/useOfferSection.ts')), /export function useOfferSection\(/)
+    expect(gate).toContain('useFocusEffect(reread)')
+    expect(gate).toContain("AppState.addEventListener('change'")
+    expect(gate).toContain("state === 'active'")
+    expect(gate).toContain('refetch({ cancelRefetch: false })')
+    expect(gate).toContain('if (enabled)')
+    const shelf = strip(raw('components/offer-shelf/OfferShelf.tsx'))
+    expect(shelf).toContain('if (!ready || gateUpdatedAt === gateAtMount.current) return')
+    expect(shelf).toContain('refetch({ cancelRefetch: false })')
   })
 
   it('P6 / P1 / P17 — the form sends the rendered locale, maps a failure by CODE (⛔ a blanket "gone"), and announces a recorded interest', () => {

@@ -5,10 +5,15 @@
 // primitives to verify the real component's hooks and handlers. Tests remain scoped to
 // `tests/unit/**` so it never picks up the Playwright web-export e2e (`tests/export.test.ts`).
 
+import { fileURLToPath } from 'node:url'
+
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   esbuild: { jsx: 'automatic' },
+  // Story 12.4 (AC5) — the home tab imports its widgets by the bare `components/…` path (tsconfig `baseUrl: "."`, resolved by Metro).
+  // This one alias lets a render test mount the WHOLE home screen (each widget mocked); it maps that prefix only.
+  resolve: { alias: [{ find: /^components\//, replacement: fileURLToPath(new URL('./components/', import.meta.url)) }] },
   test: {
     include: ['tests/unit/**/*.test.ts'],
     environment: 'node',

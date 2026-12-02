@@ -12,7 +12,8 @@
 // Code review 2026-12-01 (P1, P3, P4, P5, P6, P8, P9, P14, P17, P13 (8)): every failure of the form by CODE (⛔ "gone" for anything but a 404;
 // an unknown or busy answer KEEPS the key); the withdraw's 404 / busy / "Check again" legs; the step's name from the shelf CACHE (⛔ params;
 // ⛔ the sentence with an empty name); Continue is one flight (Back during the call, a double tap, disabled after the open); the shelf is
-// read again on foreground and on focus; the body carries the rendered `locale`; a recorded interest is announced; the outcome lines are
+// read again — since Story 12.4 only after its gate answered `true` again (the gate's own re-read is in `offer-section-render.test.ts`);
+// the body carries the rendered `locale`; a recorded interest is announced; the outcome lines are
 // SPOKEN once on each platform (`Platform.OS` is switchable, Android by default — the device pass); the interests list's second page.
 import '@testing-library/jest-dom/vitest'
 import { createElement } from 'react'
@@ -213,6 +214,10 @@ const seedShelf = (items: ReturnType<typeof item>[]) =>
 
 let client: QueryClient
 const app = (el: React.ReactElement) => render(createElement(QueryClientProvider, { client }, el))
+/** Story 12.4 — the shelf as `OfferSection` mounts it: the counted set it owns (one per test, kept across re-renders) and the gate's
+ *  `dataUpdatedAt` (a change = the gate has just answered `true` again). */
+let shownSet = new Set<string>()
+const shelfEl = (gateUpdatedAt = 0) => createElement(OfferShelf, { shown: shownSet, gateUpdatedAt })
 
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } })
@@ -229,23 +234,24 @@ beforeEach(() => {
   mock.backWhilePrevented = 0
   for (const f of [mock.shelf, mock.interestForm, mock.showInterest, mock.partnerPage, mock.counts, mock.interests, mock.withdraw, mock.push, mock.back, mock.open, mock.announce]) f.mockReset()
   mock.counts.mockResolvedValue(undefined)
+  shownSet = new Set<string>()
 })
 afterEach(() => cleanup())
 
 describe('the shelf on the home (QE22, AC11)', () => {
   it('renders NOTHING while loading, on an error, or empty with no interest', async () => {
     mock.shelf.mockImplementation(() => never())
-    const a = app(createElement(OfferShelf))
+    const a = app(shelfEl())
     expect(a.container).toBeEmptyDOMElement()
     a.unmount()
     mock.shelf.mockRejectedValue(new Error('down'))
-    const b = app(createElement(OfferShelf))
+    const b = app(shelfEl())
     await waitFor(() => expect(mock.shelf).toHaveBeenCalled())
     await act(async () => undefined)
     expect(b.container).toBeEmptyDOMElement()
     b.unmount()
     mock.shelf.mockResolvedValue({ items: [], next_cursor: null, has_interests: false })
-    const c = app(createElement(OfferShelf))
+    const c = app(shelfEl())
     await waitFor(() => expect(mock.shelf).toHaveBeenCalledTimes(3))
     await act(async () => undefined)
     expect(c.container).toBeEmptyDOMElement()
@@ -262,7 +268,7 @@ describe('the shelf on the home (QE22, AC11)', () => {
       next_cursor: 'c2',
       has_interests: true,
     })
-    const r = app(createElement(OfferShelf))
+    const r = app(shelfEl())
     expect(await screen.findByText(tm('shelf.heading'))).toBeInTheDocument()
     expect(screen.getByText('ऑफ़र 11')).toBeInTheDocument()
     expect(screen.getByTestId(`offer-shown-on-${TS}`)).toHaveTextContent(tm('interests.shownOn', { date: '03-11-2026' }))
@@ -271,7 +277,7 @@ describe('the shelf on the home (QE22, AC11)', () => {
     expect(screen.getByTestId('offer-interests-link')).toHaveTextContent(tm('interests.title'))
     await waitFor(() => expect(mock.counts).toHaveBeenCalledTimes(1))
     expect(mock.counts).toHaveBeenCalledWith([{ module_id: PF, kind: 'card_shown' }])
-    r.rerender(createElement(QueryClientProvider, { client }, createElement(OfferShelf)))
+    r.rerender(createElement(QueryClientProvider, { client }, shelfEl()))
     await act(async () => undefined)
     expect(mock.counts).toHaveBeenCalledTimes(1) // ⛔ per re-render (TR27)
     expect(JSON.stringify(document.body.innerHTML)).not.toMatch(/delivered|pending|failed/)
@@ -281,7 +287,7 @@ describe('the shelf on the home (QE22, AC11)', () => {
     const { ApiError } = await import('@twt/api-client')
     mock.shelf.mockResolvedValueOnce({ items: [item(PF, 'partner_form')], next_cursor: 'c2', has_interests: false })
     mock.shelf.mockRejectedValueOnce(new ApiError(400, 'module.cursor_invalid', 'x')) // a 4xx settles at once (retryOffers)
-    app(createElement(OfferShelf))
+    app(shelfEl())
     fireEvent.click(await screen.findByTestId('offer-shelf-more'))
     expect(await screen.findByTestId('offer-shelf-more-error')).toHaveTextContent(tm('offers.loadFailed'))
     expect(mock.shelf).toHaveBeenLastCalledWith({ cursor: 'c2' }, expect.anything())
@@ -670,7 +676,7 @@ describe('the step before the partner\'s page (QE11, QE12 A, QE14)', () => {
 
   it('P4 — the card pushes the step with the module id ALONE (⛔ the partner\'s names ride the route)', async () => {
     mock.shelf.mockResolvedValue(shelfPage([item(PF, 'partner_form')]))
-    app(createElement(OfferShelf))
+    app(shelfEl())
     fireEvent.click(await screen.findByTestId(`offer-open-partner-${PF}`))
     expect(mock.push).toHaveBeenCalledTimes(1)
     expect(mock.push).toHaveBeenCalledWith({ pathname: '/offer/[moduleId]/partner-page', params: { moduleId: PF } })
@@ -680,7 +686,7 @@ describe('the step before the partner\'s page (QE11, QE12 A, QE14)', () => {
   it('P14 — the partner-named button wraps a long Hindi name: noTextWrap, its own Text, a real label (a device look is owed)', async () => {
     const long = { ...item(PF, 'partner_form'), partner_name_hi: 'भारतीय जीवन बीमा निगम लिमिटेड (एलआईसी) की सभी शाखाएँ' }
     mock.shelf.mockResolvedValue(shelfPage([long]))
-    app(createElement(OfferShelf))
+    app(shelfEl())
     const button = await screen.findByTestId(`offer-open-partner-${PF}`)
     const label = tm('shelf.card.openPartnerPage', { partner: long.partner_name_hi })
     expect(button).toHaveTextContent(label)
@@ -797,66 +803,57 @@ describe('the step before the partner\'s page (QE11, QE12 A, QE14)', () => {
   })
 })
 
-describe('the shelf is read again (P5)', () => {
-  it('the mount and its initial focus share ONE read; foreground (active) reads again, ⛔ background / inactive; the offer the Trust ended is gone', async () => {
-    mock.shelf.mockResolvedValueOnce(shelfPage([item(PF, 'partner_form')])).mockResolvedValueOnce(shelfPage([]))
-    app(createElement(OfferShelf))
+// Story 12.4 (`2026-12-02-542` QE3 item 2; AC8) — P5's property MOVED to the gate: the shelf has ⛔ focus / foreground listener of its
+// own; it is read again only when the gate has just answered `true` again (`gateUpdatedAt` changes), ⛔ on the value current at mount
+// (TR15). The gate's own mount / focus / foreground re-read, and the order "gate first, then the shelf", are in
+// `offer-section-render.test.ts`.
+describe('the shelf is read again — after the gate\'s fresh true (P5, moved by 12.4)', () => {
+  it('⛔ a listener of its own: foreground and focus read NOTHING; ⛔ a second read at mount (the value current at mount is skipped)', async () => {
+    mock.shelf.mockResolvedValue(shelfPage([item(PF, 'partner_form')]))
+    app(shelfEl(5))
     expect(await screen.findByTestId(`offer-card-${PF}`)).toBeInTheDocument()
-    expect(mock.shelf).toHaveBeenCalledTimes(1)
-    appState('background')
-    appState('inactive')
-    expect(mock.shelf).toHaveBeenCalledTimes(1)
+    expect(mock.appStateListeners.size).toBe(0)
+    expect(mock.focus.size).toBe(0)
     appState('active')
-    await waitFor(() => expect(mock.shelf).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(screen.queryByTestId('offer-shelf')).toBeNull())
+    await focusScreen()
+    await act(async () => undefined)
+    expect(mock.shelf).toHaveBeenCalledTimes(1)
   })
 
-  it('a screen that gains focus again reads again (the home tab is ⛔ remounted); every loaded page is read', async () => {
+  it('the gate answers true AGAIN → the shelf reads again (the offer the Trust ended is gone); every loaded page is read', async () => {
     mock.shelf.mockResolvedValueOnce(shelfPage([item(PF, 'partner_form')], 'c2')).mockResolvedValueOnce(shelfPage([item(TS, 'trust_sends')]))
-    app(createElement(OfferShelf))
+    const r = app(shelfEl(1))
     fireEvent.click(await screen.findByTestId('offer-shelf-more'))
     expect(await screen.findByTestId(`offer-card-${TS}`)).toBeInTheDocument()
     expect(mock.shelf).toHaveBeenCalledTimes(2)
     mock.shelf.mockResolvedValueOnce(shelfPage([item(PF, 'partner_form')], 'c2')).mockResolvedValueOnce(shelfPage([]))
-    await focusScreen()
+    r.rerender(createElement(QueryClientProvider, { client }, shelfEl(2)))
     await waitFor(() => expect(mock.shelf).toHaveBeenCalledTimes(4)) // page 1, then page 2 — the refetch re-reads what is on screen
     await waitFor(() => expect(screen.queryByTestId(`offer-card-${TS}`)).toBeNull())
   })
 
-  it('two events while a read is running JOIN it (cancelRefetch false) — ⛔ a second read, ⛔ the first one cancelled', async () => {
+  it('two fresh gate answers while a read is running JOIN it (cancelRefetch false) — ⛔ a second read, ⛔ the first one cancelled', async () => {
     mock.shelf.mockResolvedValueOnce(shelfPage([item(PF, 'partner_form')]))
-    app(createElement(OfferShelf))
+    const r = app(shelfEl(1))
     await screen.findByTestId(`offer-card-${PF}`)
     const again = deferred<ReturnType<typeof shelfPage>>()
     mock.shelf.mockReturnValueOnce(again.promise)
-    appState('active')
+    r.rerender(createElement(QueryClientProvider, { client }, shelfEl(2)))
     await waitFor(() => expect(mock.shelf).toHaveBeenCalledTimes(2))
-    appState('active')
-    await focusScreen()
+    r.rerender(createElement(QueryClientProvider, { client }, shelfEl(3)))
+    await act(async () => undefined)
     expect(mock.shelf).toHaveBeenCalledTimes(2)
     await act(async () => again.resolve(shelfPage([item(TS, 'trust_sends')])))
     expect(await screen.findByTestId(`offer-card-${TS}`)).toBeInTheDocument()
     expect(mock.shelf).toHaveBeenCalledTimes(2)
   })
 
-  it('⛔ a shelf with no session (disabled) is read on foreground or on focus — v5\'s refetch ignores `enabled`, so the hook guards it', async () => {
+  it('⛔ a shelf with no session (disabled) is read on a fresh gate answer — v5\'s refetch ignores `enabled`, so the shelf guards it', async () => {
     mock.session = null
-    app(createElement(OfferShelf))
-    appState('active')
-    await focusScreen()
+    const r = app(shelfEl(1))
+    r.rerender(createElement(QueryClientProvider, { client }, shelfEl(2)))
     await act(async () => undefined)
     expect(mock.shelf).not.toHaveBeenCalled()
-  })
-
-  it('the listeners go when the shelf unmounts', async () => {
-    mock.shelf.mockResolvedValue(shelfPage([item(PF, 'partner_form')]))
-    const r = app(createElement(OfferShelf))
-    await screen.findByTestId(`offer-card-${PF}`)
-    expect(mock.appStateListeners.size).toBe(1)
-    expect(mock.focus.size).toBe(1)
-    r.unmount()
-    expect(mock.appStateListeners.size).toBe(0)
-    expect(mock.focus.size).toBe(0)
   })
 })
 
@@ -907,7 +904,7 @@ describe('the shelf\'s own lines (P9)', () => {
     mock.os = os
     mock.shelf.mockResolvedValueOnce(shelfPage([item(PF, 'partner_form')], 'c2'))
     mock.shelf.mockRejectedValueOnce(new ApiError(400, 'module.cursor_invalid', 'x'))
-    app(createElement(OfferShelf))
+    app(shelfEl())
     fireEvent.click(await screen.findByTestId('offer-shelf-more'))
     const line = await screen.findByTestId('offer-shelf-more-error')
     expect(line).toHaveAttribute('data-live', 'polite')

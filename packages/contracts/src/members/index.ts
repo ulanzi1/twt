@@ -23,3 +23,5 @@ export * from './assisted-code.js';
 export * from './identity-check.js';
 // Story 3.13a — the member's own "could not confirm" notice (GET /member/identity-check-notice; the reason code only).
 export * from './identity-check-notice.js';
+// Story 12.4 — is there an offers section on the member's home? (GET /member/home-sections; ONE boolean; the key set is FROZEN).
+export * from './home-sections.js';

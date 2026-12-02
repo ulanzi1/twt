@@ -9,7 +9,7 @@ import { MemorialEntry } from 'components/memorial-authorship/MemorialEntry'
 import { ClaimPointOfContactEntry } from 'components/claim/ClaimPointOfContactEntry'
 import { DataExportEntry } from 'components/data-export/DataExportEntry'
 import { LifeEventsEntry } from 'components/life-events/LifeEventsEntry'
-import { OfferShelf } from 'components/offer-shelf/OfferShelf'
+import { OfferSection } from 'components/offer-shelf/OfferSection'
 import {
   NotificationSettingsEntry,
   TelegramNotificationSettingsEntry,
@@ -100,9 +100,10 @@ export default function YogdaanTab() {
         <JoiningFeeHomeCard />
         <RenewalStatusWidget />
         {/* Story 12.3 (QE22) — the member's partner offers: AFTER the Trust's own requests, notices and status widgets (the
-            Trust's business first), above the settings-style entries; still below the My Pool card (FR-65). Renders NOTHING
-            while loading, on an error, or with no offer and no interest — ⛔ heading, ⛔ empty state. */}
-        <OfferShelf />
+            Trust's business first), above the settings-style entries; still below the My Pool card (FR-65). Story 12.4 — behind
+            its gate: the shelf exists only on a fresh "yes, there is a section"; for a frozen or death-reported member it is never
+            mounted, never asked for, never cached. Renders NOTHING otherwise — ⛔ heading, ⛔ empty state, ⛔ placeholder. */}
+        <OfferSection />
         <LifeEventsEntry />
         {/* Story 6.2 — Ravi-mode claim-filing entry (understated; opens the (claim) proxy flow). The
             ONLY entry surface in 6.2 (the helpline deep-link handover is Story 6.3). */}

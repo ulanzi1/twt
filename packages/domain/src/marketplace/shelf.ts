@@ -393,6 +393,33 @@ export async function listShelfModulesForMember(
   return { items: page.map(toShelfItem), nextCursor, hasInterests: has.rows[0]?.ok === true };
 }
 
+// ── Story 12.4 — is there an offers section for this member right now? (`2026-12-02-542` QE1 B, QE2) ─────────────────────────────
+
+/** The gate's logger: it runs on every home focus, so 12.3's per-call `console.warn` for an unparseable filter is dropped here (QE2). */
+const QUIET_SHELF_LOGGER: ShelfLogger = { warn() {} };
+
+/**
+ * QE1 B — `true` only when the member's offers section would show something: a first shelf page with an offer on it, or an interest of
+ * the member's own (any offer, ended ones too). A standing stop (erased, withdrawn, terminated, frozen, death reported — G4) answers
+ * `false` from inside {@link listShelfModulesForMember} BEFORE any `marketplace_` read (AC3), so a stopped member's answer is
+ * byte-identical to that of a member with nothing to show (uniform withholding). ONE call into 12.3 — ⛔ a second standing rule, ⛔ a
+ * direct overlay read, ⛔ a copy of the death-report SQL (I2). `nextCursor` is ⛔ counted: an empty capped first page answers `false`
+ * (12.3-W1, inherited — nothing changes on screen, the shelf already renders nothing for it). Runs on the caller's scoped transaction.
+ */
+export async function readOfferSectionPresence(
+  db: Db,
+  client: Pick<pg.PoolClient, 'query'>,
+  input: { readonly pariwarId: PariwarId; readonly memberId: MemberId; readonly logger?: ShelfLogger },
+): Promise<boolean> {
+  const page = await listShelfModulesForMember(db, client, {
+    pariwarId: input.pariwarId,
+    memberId: input.memberId,
+    limit: 1,
+    logger: input.logger ?? QUIET_SHELF_LOGGER,
+  });
+  return page.items.length > 0 || page.hasInterests;
+}
+
 function cursorOf(row: CandidateRow): ShelfCursor {
   return { position: Number(row.sort_position), validFromExact: row.valid_from_exact, moduleId: row.module_id as ModuleId };
 }

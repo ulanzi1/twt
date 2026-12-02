@@ -16,15 +16,32 @@
 // `vyawastha-shulk/handlers.ts:138-140`). `daysRemaining` uses ms subtraction between two UTC instants —
 // that is fine (ms arithmetic only breaks for *additions* spanning months, not for differences). Clamped ≥0.
 
-import { ids, member as memberDomain } from '@twt/domain';
-import type { MemberIdentityCheckNoticeResponse, MemberLockInStatusResponse } from '@twt/contracts';
+import { ids, marketplace, member as memberDomain } from '@twt/domain';
+import type {
+  MemberHomeSectionsResponse,
+  MemberIdentityCheckNoticeResponse,
+  MemberLockInStatusResponse,
+} from '@twt/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
-import { UnauthorizedError } from '../../http-errors.js';
+import { ApiError, UnauthorizedError } from '../../http-errors.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/** Story 12.4 (QE10, I8) — `GET /member/home-sections` never stores in a device or proxy cache. */
+const PRIVATE_NO_STORE = 'private, no-store';
+
+/**
+ * Story 12.4 (I8) — the home-sections read's ONE 500: the cause is logged by NAME only, so ⛔ a member id ever sits beside "offers" in
+ * a log line (the global handler would log `err` whole, message included).
+ */
+export class MemberHomeSectionsInternalError extends ApiError {
+  public constructor() {
+    super(500, 'member_home.sections_internal', 'Something went wrong');
+  }
+}
 
 export function createMemberHomeHandlers(deps: AppDeps) {
   /** Read the authenticated member's (memberId, pariwarId) or fail 401. */
@@ -116,6 +133,38 @@ export function createMemberHomeHandlers(deps: AppDeps) {
         return { notice: notice === null ? null : { reason: notice.reason } };
       } finally {
         await closeScopeTx(scopeTx, ok);
+      }
+    },
+
+    /**
+     * Story 12.4 (Decision `2026-12-02-542` QE1 B, QE10; I5, I8) — GET /api/v1/member/home-sections. Is there an offers section on the
+     * SESSION member's home right now? `true` only when it would show something; `false` for a member with nothing to show AND for a
+     * member the Trust shows no offers to (frozen, death-reported, …) — byte-identical (QE1 B). The phone mounts the offers section, and
+     * calls the offer routes at all, only on a fresh `true`. ⭐ This read is an ADDITION in front of 12.3's seven offer routes, ⛔ a
+     * replacement: they still refuse a stopped member themselves (I5). ONE call into the domain (`readOfferSectionPresence` — 12.3's
+     * own standing stop and shelf page; ⛔ an offer rule here, the AC8 token fence). Inside the member's scope transaction (RLS — the
+     * frozen read needs `app.pariwar_id`). `private, no-store`. Any failure → ONE 500, logged ⛔ with an id (I8).
+     */
+    async homeSections(request: FastifyRequest, reply: FastifyReply): Promise<MemberHomeSectionsResponse> {
+      void reply.header('cache-control', PRIVATE_NO_STORE);
+      const { memberIdStr, pariwarIdStr } = memberCtx(request);
+      try {
+        const scopeTx = await openScopeTx(deps, pariwarIdStr);
+        let ok = false;
+        try {
+          const offers = await marketplace.readOfferSectionPresence(scopeTx.tx, scopeTx.client, {
+            pariwarId: ids.pariwarId(pariwarIdStr.toLowerCase()),
+            memberId: ids.memberId(memberIdStr.toLowerCase()),
+          });
+          ok = true;
+          return { offers };
+        } finally {
+          await closeScopeTx(scopeTx, ok);
+        }
+      } catch (err) {
+        if (err instanceof ApiError) throw err;
+        request.log.error({ route: 'home-sections', error: err instanceof Error ? err.name : typeof err }, '[member-home] unexpected error');
+        throw new MemberHomeSectionsInternalError();
       }
     },
   };

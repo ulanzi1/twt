@@ -133,7 +133,9 @@ describe('the (offers) route group (G19b)', () => {
     const layout = strip(raw('app/(offers)/_layout.tsx'))
     expect(layout).toContain("from '../../components/offer-shelf/useOfferSection'")
     expect(layout).toContain('useOfferSection()')
-    expect(layout).toContain("router.dismissTo('/')")
+    // ⚠ '/(tabs)', NEVER '/': eleven groups have an index and '/' resolved to (claim)/index on the device (2026-12-02).
+    expect(layout).toContain("router.dismissTo('/(tabs)')")
+    expect(layout).not.toMatch(/dismissTo\('\/'\)/)
     expect(layout).toContain('if (!keep) return null')
     const appFiles = (dir: string): string[] =>
       readdirSync(join(MOBILE, dir), { withFileTypes: true }).flatMap((e) =>

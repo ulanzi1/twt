@@ -9,7 +9,7 @@
 //   · AC6 — the flip: present → foreground → `false` removes the cards in that tick, clears the cache, and the shelf is asked nothing
 //     more; present → failed re-read → `false` clears on the `false`; absent → `true` reads the shelf EXACTLY once; on foreground the gate
 //     is read before the shelf; a blip does not count a card twice; while present a 5xx re-read is NOT retried and the section goes;
-//   · AC7 — the `(offers)` layout: `null` + `dismissTo('/')` on a definite no (and the cache cleared); `null` and no navigation while
+//   · AC7 — the `(offers)` layout: `null` + `dismissTo('/(tabs)')` on a definite no (and the cache cleared); `null` and no navigation while
 //     never answered; `null` + leave on an error with no earlier `true`; the Stack and its three titles on `true`; a failed re-read after
 //     `true` KEEPS the Stack and a pending interest; each of the three screens, deep-linked under a `false`, calls no offer method.
 import '@testing-library/jest-dom/vitest'
@@ -487,7 +487,7 @@ describe('AC6 — the flip (QE3 items 2, 3, 5; QE4)', () => {
 // ── AC7 — the (offers) route group ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 describe('AC7 — the (offers) layout behind the gate (QE3 item 4, QE4; TR3, TR12)', () => {
-  it('a definite no → null, no Stack, the offers cache cleared, dismissTo("/") ONCE — ⛔ replace', async () => {
+  it('a definite no → null, no Stack, the offers cache cleared, dismissTo("/(tabs)") ONCE — ⛔ replace', async () => {
     mock.gate.mockResolvedValue({ offers: false })
     const r = app(createElement(OffersLayout))
     await flush()
@@ -496,7 +496,7 @@ describe('AC7 — the (offers) layout behind the gate (QE3 item 4, QE4; TR3, TR1
     expect(r.container).toBeEmptyDOMElement()
     expect(screen.queryByTestId('offers-stack')).toBeNull()
     expect(mock.dismissTo).toHaveBeenCalledTimes(1)
-    expect(mock.dismissTo).toHaveBeenCalledWith('/')
+    expect(mock.dismissTo).toHaveBeenCalledWith('/(tabs)')
     expect(mock.replace).not.toHaveBeenCalled()
     expect(mock.clear).toHaveBeenCalled()
   })
@@ -510,10 +510,10 @@ describe('AC7 — the (offers) layout behind the gate (QE3 item 4, QE4; TR3, TR1
     expect(mock.replace).not.toHaveBeenCalled()
   })
 
-  it('never answered + an error → null and dismissTo("/") (fail-closed); ⛔ the cache cleared', async () => {
+  it('never answered + an error → null and dismissTo("/(tabs)") (fail-closed); ⛔ the cache cleared', async () => {
     mock.gate.mockRejectedValue(new ApiError(404, 'x', 'x'))
     const r = app(createElement(OffersLayout))
-    await waitFor(() => expect(mock.dismissTo).toHaveBeenCalledWith('/'))
+    await waitFor(() => expect(mock.dismissTo).toHaveBeenCalledWith('/(tabs)'))
     expect(r.container).toBeEmptyDOMElement()
     expect(mock.clear).not.toHaveBeenCalled()
   })
@@ -521,7 +521,7 @@ describe('AC7 — the (offers) layout behind the gate (QE3 item 4, QE4; TR3, TR1
   it('a timeout with no earlier true → null and leave', async () => {
     mock.timeout = true
     const r = app(createElement(OffersLayout))
-    await waitFor(() => expect(mock.dismissTo).toHaveBeenCalledWith('/'))
+    await waitFor(() => expect(mock.dismissTo).toHaveBeenCalledWith('/(tabs)'))
     expect(r.container).toBeEmptyDOMElement()
   })
 
@@ -549,7 +549,7 @@ describe('AC7 — the (offers) layout behind the gate (QE3 item 4, QE4; TR3, TR1
     expect(offersMutations()).toHaveLength(1)
   })
 
-  it('true then false → null at once, dismissTo("/"), the offers cache (queries AND mutations) cleared', async () => {
+  it('true then false → null at once, dismissTo("/(tabs)"), the offers cache (queries AND mutations) cleared', async () => {
     mock.gate.mockResolvedValueOnce({ offers: true })
     const r = app(createElement(OffersLayout))
     await screen.findByTestId('offers-stack')
@@ -559,7 +559,7 @@ describe('AC7 — the (offers) layout behind the gate (QE3 item 4, QE4; TR3, TR1
     await flush()
     expect(r.container).toBeEmptyDOMElement()
     expect(mock.dismissTo).toHaveBeenCalledTimes(1)
-    expect(mock.dismissTo).toHaveBeenCalledWith('/')
+    expect(mock.dismissTo).toHaveBeenCalledWith('/(tabs)')
     expect(offersMutations()).toHaveLength(0)
   })
 
@@ -577,7 +577,7 @@ describe('AC7 — the (offers) layout behind the gate (QE3 item 4, QE4; TR3, TR1
     await appState('active')
     await flush()
     expect(offerCalls()).toBe(0)
-    expect(mock.dismissTo).toHaveBeenCalledWith('/')
+    expect(mock.dismissTo).toHaveBeenCalledWith('/(tabs)')
     // The control: under a TRUE the same deep link really mounts the screen — it renders beside the three titles (and the two screens
     // that read on mount call their offer method; the partner's-page step reads only the shelf's cache until Continue).
     cleanup()

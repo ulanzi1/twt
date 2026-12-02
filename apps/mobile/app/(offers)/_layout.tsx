@@ -20,7 +20,8 @@ import { useMarketplaceT } from '../../lib/marketplace-i18n'
 //   · never answered yet (loading)             → `null` — no child screen mounts, so no offer query fires;
 //   · 'absent' (a definite no)                 → `null` THIS render (the nested Stack and every screen unmount at once — the interest
 //     form's held Back cannot hold a screen that is gone), the offers cache cleared, and leave to the EXISTING Home with
-//     `router.dismissTo('/')` from an effect. ⛔ expo-router's Redirect: it is a `router.replace`, which on the root Stack would swap
+//     `router.dismissTo('/(tabs)')` from an effect. ⚠ NEVER `'/'`: eleven route groups have an `index`, and `'/'` resolved to
+//     `(claim)/index` on the device (2026-12-02 device pass) — the app's other "go home" calls name `'/(tabs)'` too. ⛔ expo-router's Redirect: it is a `router.replace`, which on the root Stack would swap
 //     this group for a SECOND Home;
 //   · no answer AFTER an earlier `true` (a blip) → KEEP the open screen and ⛔ clear: an interest whose outcome is unknown must survive
 //     (the server still refuses every act of a stopped member);
@@ -38,7 +39,7 @@ export default function OffersLayout() {
     if (!leave || left.current) return
     left.current = true
     if (gate.state === 'absent') clearOffersCache(client)
-    router.dismissTo('/')
+    router.dismissTo('/(tabs)')
   }, [leave, gate.state, client, router])
 
   if (!keep) return null

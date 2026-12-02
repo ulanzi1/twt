@@ -1770,6 +1770,12 @@ So that the §1.14 source-of-truth commitment (architectural freeze row 2) is en
 **Then** the lifecycle service exposes `account-frozen` as a **derived overlay state** evaluated alongside the primary lifecycle state — **NOT a directly mutable terminal state** in the member's state machine
 **And** the overlay is event-derived: `claim.intake.initiated` (this member as deceased) → `account-frozen = true`; claim-case lifecycle resolution (e.g., `claim.settled`, `claim.denied-with-no-appeal-pending`, configurable policy) → overlay removed per policy
 **And** **overlay evaluation is replay-safe and deterministic** — replaying the event stream produces identical overlay state at every point; consumers (Epic 12 Module Shelf suppression Story 12.4, future Sahyog Vivran rendering in Epic 11b, helpdesk routing in Epic 10, validity service in Epic 4) query the same overlay via `getMemberAccountOverlay(member_id, at_timestamp)` — no consumer re-implements claim-case-existence logic
+
+> ⭐ **2026-12-02 — Story 12.4 ([Decision 2026-12-02-542](../../.decision-log.md#decision-2026-12-02-542) item 2 (b)); the AC above is kept as written.** 12.4's shelf gate reaches this
+> overlay through its set twin (`listAccountFrozenMemberIds`) inside 12.3's standing reader, and ALSO stops while the durable death
+> report stands (`isDeathReportStanding`) — beyond the overlay, because `-486` R4 A keeps partner offers hidden after the claim is
+> settled, when the overlay has lifted. It re-implements no claim-case-existence logic: it calls `death-report.ts`'s one reader.
+
 **And** the architectural precision: `account-frozen` is a **derived governance overlay state emitted from claim-case lifecycle events rather than a directly mutable membership lifecycle terminal state**; the primary state machine (`pending-kyc`, `pending-fee`, ..., `withdrawn`, `anonymized`) is orthogonal to the overlay; both are queryable independently and together via the lifecycle service
 
 ### Story 3.2: Member Mobile + OTP Authentication `[SURFACE]`
@@ -7832,6 +7838,12 @@ So that grief-context dignity is preserved at the architectural layer, not at re
 >   *"only as 'the offers are not shown'"*. Whether Q7 A reaches the second route is ⛔ ruled — asked in 12.5b's
 >   routing note, ⛔ blocking.
 > - The C9 re-check that 12.3 runs before handing out a `partner_form` link includes this suppression.
+>
+> ⭐ **2026-12-02 — Story 12.4's create-story ([Decision 2026-12-02-542](../../.decision-log.md#decision-2026-12-02-542)).** *"Whether Q7 A reaches the second route"* (above) is
+> RULED: `-486` R4 A (Trustee-ratified, 2026-11-22) — hidden from the moment the death is reported, also after settlement, both
+> kinds of offer. The note above is kept as written. This story's reversal clause (*"overlay-removal policy (e.g., `claim.settled`
+> → overlay removed)"*) is VARIED by name in `-542`: the section returns only when the freeze has lifted AND the death report no
+> longer stands.
 
 ### Story 12.5: Module Lead-Handoff Transport + Partners-as-Downstream-Consumers Invariant `[PRIMITIVE]`
 

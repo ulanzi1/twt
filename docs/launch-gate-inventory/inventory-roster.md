@@ -284,6 +284,12 @@
 > ⭐ **THE DEATH/OVERLAY-EXCLUSION LIMB IS UNTOUCHED and remains owed by each surface** — ⛔ it was ⛔ never a consent question ([[project_death_is_an_overlay_not_a_state]]).
 > ⚠ **Still ⛔ no new roster rows minted**, and ⛔ this row does ⛔ not become the 11b clearance's home: that lives at `-160` cl.7.
 
+> ⭐ **Appended 2026-12-02 by Story 12.4 (Task 0.4) under [Decision 2026-12-02-542](../../.decision-log.md#decision-2026-12-02-542) — a POINTER; it does NOT reopen this row and holds
+> nothing.** The death / overlay-exclusion limb above (*"remains owed by each surface"*) has an open question: today a member whose
+> death claim is paid, denied or closed is listed on the directory again (`NOT_DECEASED` reads the overlay; `directory-read.spec.ts`
+> pins *"the member reappears"*), while partner offers stay hidden (`-486` R4 A). Routed as **Q1** of `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-02-12-4-after-a-death-report.md` (WRITTEN, NOT
+> SENT). The hold is **Row 63** `directory-after-death-report-ruled` (minted by [Decision 2026-12-02-543](../../.decision-log.md#decision-2026-12-02-543)).
+
 ## Rows 18-19 — Story 6.19 counsel gates (decision-authored, D24)
 
 > ⭐ **Appended 2026-09-28 by Story 6.19a Task 0 under [Decision 2026-09-28-265](../../.decision-log.md#decision-2026-09-28-265) §3 / D24** —
@@ -1199,6 +1205,7 @@ observes these.
   - **2026-12-01 — (d)'s consent-copy half APPROVED, [Decision 2026-12-01-537](../../.decision-log.md#decision-2026-12-01-537)** (Trustee-ratified, DR + KB; relayed: *"Q1 A, Q2 A, Q3 A"*). Q3 A approved the `trust_sends` form and withdraw words as written, English and Hindi (Story 12.3's routing note `trustee-panel-routing-note-2026-12-01-12-3-member-offers.md`). The withdraw-my-interest act is ⛔ built (Story 12.3 is `ready-for-dev`) ⇒ **(d) stays OPEN**; ⛔ "(d) MET". Q1 A (offers say nothing about a fee) and Q2 A (dates only, app and download) move no leg. (b) unchanged — if counsel requires a member to know who holds their details, Q2 returns to the Panel.
   - **2026-12-01 — (g): `twt_service` now holds SELECT on `marketplace_lead_handoffs` — for the data export's read ONLY** (Story 12.3, migration `0227`, [Decision 2026-12-01-538](../../.decision-log.md#decision-2026-12-01-538) item 7 / QE18; committed on the story branch, ⛔ landed). The transport sweep's OWN grants (its UPDATEs of the handoff row) are NOT in `0227`. **(g) stays OPEN**; ⛔ "(g) MET".
   - **2026-12-01 — (d): withdraw act built by 12.3 — copy approval is PQ3** (Story 12.3, on `story/12-3-member-module-shelf-eligibility-filter-scope-filter`, ⛔ landed): `POST /api/v1/member/offers/interests/:moduleId/withdraw` revokes every open `module_lead_handoff` consent of the member's lead on that offer (reason `member_withdrew_interest`), and the app's *"Withdraw my interest"* + one confirmation use the words [Decision 2026-12-01-537](../../.decision-log.md#decision-2026-12-01-537) Q3 A approved. **(d) stays OPEN** until the story lands; ⛔ "(d) MET". (i) is recorded only at `done`.
+  - **2026-12-02 — (b): counsel's right-of-access question now also reaches a death-reported member's download** (Story 12.4, [Decision 2026-12-02-542](../../.decision-log.md#decision-2026-12-02-542) item 8). The 2026-12-02 note's Q2 asks the Panel whether the download keeps `partnerOfferInterests` / `partnerOfferVisits` after a death report (BigDev's answer: no; it narrows `-537` Q2 A). The counsel file is amended when it is next opened, not here. (i) unchanged (OPEN until 12.3 and 12.4 land).
 
 ## Row 55 — Story 12.5b: the partner's own form — an offer that sends nothing (decision-authored, `-485`)
 
@@ -1924,3 +1931,38 @@ a production build, the browser console (⛔ captured), the member app.
     TalkBack runs the form was on screen after a recorded interest; this is consistent with a stray activation from the injected
     double tap, but NOT proven, so a HAND-driven TalkBack submit is owed, and nothing was looked at on iOS. (b), (c) and (e)
     are unchanged and OPEN. Not go-live (merge ≠ go-live).
+
+## Row 63 — Story 12.4: the public directory after a death claim is closed (decision-authored, `-543`)
+
+> **Appended 2026-12-02 by Story 12.4 (Task 0.4)** under [Decision 2026-12-02-543](../../.decision-log.md#decision-2026-12-02-543) (author-commit, BigDev) — the next free row: the roster's
+> highest is 62 on `main` and on every branch and worktree, grepped 2026-12-02 (the number belongs to the first COMMIT). Like
+> Rows 17–62 the row has no architecture source line; it cites the decision that created it. It blocks no build and no merge —
+> nothing is in production ([[project_not_in_production_merge_is_not_golive]]).
+
+### Row 63 — `directory-after-death-report-ruled`
+
+- **gate_name:** The public Member Directory is not exposed until the Panel has answered whether a member whose death is reported
+  comes back onto it once the claim is closed, and that answer is built.
+- **architecture_source_line:** N/A — **decision-authored**: [Decision 2026-12-02-543](../../.decision-log.md#decision-2026-12-02-543) (author-commit); the question is routed by [Decision 2026-12-02-542](../../.decision-log.md#decision-2026-12-02-542)
+  item 12 (Q1 of `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-02-12-4-after-a-death-report.md`).
+- **owner:** Trustee Panel ((a)); BigDev (gate, (b)).
+- **support:** Story 12.4 (row `12-4-grief-context-module-shelf-suppression`) — the trace and the question; the story that builds a
+  B or C answer — (b).
+- **closure_criteria:** BOTH, each recorded as a Decision or a dated line here:
+  **(a)** ⏳ OPEN — the Panel's ruling on Q1 of the 2026-12-02 note, recorded as a Decision (WRITTEN 2026-12-02, NOT SENT);
+  **(b)** ⏳ OPEN — the answer built and landed: under A nothing is built and (b) is MET with (a); under B or C the directory
+  roster's `NOT_DECEASED` (`packages/domain/src/member/directory-read.ts`) and its *"the member reappears"* leg
+  (`packages/domain/tests/integration/member/directory-read.spec.ts`) change, on a story with its own `sprint-status.yaml` row.
+- **target_date:** before the public Member Directory is exposed to the internet (relative-to-fact).
+- **current_status:** `open` <2026-12-02 — routed (`-542`), the note WRITTEN, NOT SENT>
+- **closure_evidence_link:** none yet. The question: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-02-12-4-after-a-death-report.md` (Q1).
+- **missed_target_escalation_log:** (empty)
+- **cross_story_discharge_path:** (a) BigDev sends → the Panel rules → a Decision, with a dated line here; (b) A ⇒ MET with (a);
+  B or C ⇒ a story (its row minted at the ruling) lands.
+- **notes:** Traced 2026-12-02 (Story 12.4): a member whose death claim is paid, denied or closed is listed again, because
+  `NOT_DECEASED` reads the account-frozen overlay, which lifts on `claim.settled` / `claim.denied_no_appeal` / `claim.closed`; a
+  `lock-in` member stays listed for good. Partner offers stay hidden after settlement (`-486` R4 A). Row 17 (the kill-switch UI)
+  stays `closed` (`-155`) — this row does not reopen it. The data-download question (Q2 of the same note) holds no go-live and has
+  no row (Story 12.4 KD-1).
+- **dated lines (appended later — the criteria above are never edited, [[feedback_supersede_never_reinterpret]]):**
+  - **2026-12-02 — minted; (a) and (b) OPEN.** Q1 is routed (`-542` item 12); the note is WRITTEN (`24c7a713`), NOT SENT. The directory is not live.

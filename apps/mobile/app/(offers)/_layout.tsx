@@ -1,3 +1,4 @@
+import { useIsFocused } from '@react-navigation/native'
 import { useQueryClient } from '@tanstack/react-query'
 import { Stack, useRouter } from 'expo-router'
 import { useEffect, useRef } from 'react'
@@ -26,21 +27,31 @@ import { useMarketplaceT } from '../../lib/marketplace-i18n'
 //   · no answer AFTER an earlier `true` (a blip) → KEEP the open screen and ⛔ clear: an interest whose outcome is unknown must survive
 //     (the server still refuses every act of a stopped member);
 //   · no answer with no earlier `true`         → `null` and leave to Home (fail-closed).
+// ⚠ The leave runs ONLY while this group is the FOCUSED route (`useIsFocused`), and it is re-armed whenever the gate stops saying leave:
+// `dismissTo` is a POP_TO and removes every route above `(tabs)`, so a group that leaves while another group (a claim flow opened from
+// a notification) is stacked above it would pop THAT screen too. Unfocused AND leaving, the group renders `null` (no offer screen is
+// mounted) and the leave waits until the screen above it is gone and this group is on top again; unfocused with a `present` gate it
+// keeps rendering its Stack (`keep` does not read `focused`). (Code review 2026-12-02, P2; its re-run, P10.)
 export default function OffersLayout() {
   const t = useMarketplaceT()
   const router = useRouter()
   const client = useQueryClient()
   const gate = useOfferSection()
+  const focused = useIsFocused()
   const left = useRef(false)
   const keep = gate.state === 'present' || (gate.state === 'no_answer' && gate.lastAnswer === 'present')
   const leave = gate.state === 'absent' || (gate.state === 'no_answer' && gate.status === 'error' && gate.lastAnswer !== 'present')
 
   useEffect(() => {
-    if (!leave || left.current) return
+    if (!leave) {
+      left.current = false
+      return
+    }
+    if (!focused || left.current) return
     left.current = true
     if (gate.state === 'absent') clearOffersCache(client)
     router.dismissTo('/(tabs)')
-  }, [leave, gate.state, client, router])
+  }, [leave, focused, gate.state, client, router])
 
   if (!keep) return null
   return (

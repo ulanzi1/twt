@@ -34,8 +34,31 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const PRIVATE_NO_STORE = 'private, no-store';
 
 /**
- * Story 12.4 (I8) — the home-sections read's ONE 500: the cause is logged by NAME only, so ⛔ a member id ever sits beside "offers" in
- * a log line (the global handler would log `err` whole, message included).
+ * Story 12.4 (code review P8; I8) — the id-free diagnostic code of an unexpected failure: the error's own `code`, else its `cause`'s (drizzle's
+ * `DrizzleQueryError` carries the driver's error on `cause` and has NO `code` — the standing readers run through `db.execute`, so a pool, RLS or
+ * connection failure there arrives wrapped; `memorial` / `rtbf` / `member-data-rights` read both levels the same way). ⚠ Only a SHORT
+ * alphanumeric / underscore string passes (a SQLSTATE such as `53300` or `42501`, an errno such as `ECONNRESET`): free text, a hyphenated UUID
+ * and anything long are refused, because the code is the one part of an unexpected error that is logged. ⛔ `cause.message`: Drizzle's message
+ * embeds the query's params, which carry the member id. Never throws — a throwing getter or Proxy trap yields no code, and the caller still
+ * answers the ONE 500.
+ */
+const SAFE_ERROR_CODE = /^[A-Za-z0-9_]{1,32}$/;
+function errorCodeOf(err: unknown): string | undefined {
+  try {
+    for (const candidate of [err, typeof err === 'object' && err !== null ? (err as { cause?: unknown }).cause : undefined]) {
+      if (typeof candidate !== 'object' || candidate === null || !('code' in candidate)) continue;
+      const code = (candidate as { code?: unknown }).code;
+      if (typeof code === 'string' && SAFE_ERROR_CODE.test(code)) return code;
+    }
+  } catch {
+    // a throwing getter / trap: no code
+  }
+  return undefined;
+}
+
+/**
+ * Story 12.4 (I8) — the home-sections read's ONE 500: the cause is logged by NAME and error CODE only (the SQLSTATE / errno — no id), so
+ * ⛔ a member id ever sits beside "offers" in a log line (the global handler would log `err` whole, message included).
  */
 export class MemberHomeSectionsInternalError extends ApiError {
   public constructor() {
@@ -163,7 +186,14 @@ export function createMemberHomeHandlers(deps: AppDeps) {
         }
       } catch (err) {
         if (err instanceof ApiError) throw err;
-        request.log.error({ route: 'home-sections', error: err instanceof Error ? err.name : typeof err }, '[member-home] unexpected error');
+        // By NAME and CODE only (I8): the message and the cause can carry a member / module id (a pg constraint message quotes the key; a Drizzle
+        // message embeds the params). The shape-checked `code` (`errorCodeOf`) carries none — and it is what tells a pool exhaustion, an RLS
+        // refusal and a plain bug apart, also when drizzle wrapped the driver error.
+        const code = errorCodeOf(err);
+        request.log.error(
+          { route: 'home-sections', error: err instanceof Error ? err.name : typeof err, ...(code === undefined ? {} : { code }) },
+          '[member-home] unexpected error',
+        );
         throw new MemberHomeSectionsInternalError();
       }
     },

@@ -154,7 +154,7 @@ describe.skipIf(!hasDatabase)('Story 12.4 — GET /api/v1/member/home-sections (
     expect((await get()).status).toBe(401);
   });
 
-  it('AC2 / QE1 B: true for the control; false — BYTE-EQUAL — for frozen, settled-but-reported and nothing-to-show; private, no-store on every answer', async () => {
+  it('AC2 / QE1 B: true for the control; false — BYTE-EQUAL — for frozen, settled-but-reported and nothing-to-show; private, no-store on every 200 answer', async () => {
     const p = randomUUID();
     await offer(p, await partner(p));
     const control = await member(p);

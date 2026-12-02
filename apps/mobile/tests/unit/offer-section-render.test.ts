@@ -11,7 +11,8 @@
 //     is read before the shelf; a blip does not count a card twice; while present a 5xx re-read is NOT retried and the section goes;
 //   · AC7 — the `(offers)` layout: `null` + `dismissTo('/(tabs)')` on a definite no (and the cache cleared); `null` and no navigation while
 //     never answered; `null` + leave on an error with no earlier `true`; the Stack and its three titles on `true`; a failed re-read after
-//     `true` KEEPS the Stack and a pending interest; each of the three screens, deep-linked under a `false`, calls no offer method.
+//     `true` KEEPS the Stack and a pending interest; each of the three screens, deep-linked under a `false`, calls no offer method;
+//     the leave waits while the group is not the focused route (P2) and is re-armed when the gate stops saying leave (P2).
 import '@testing-library/jest-dom/vitest'
 import { createElement } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -25,6 +26,8 @@ const mock = vi.hoisted(() => ({
   locale: 'hi' as 'en' | 'hi',
   gate: vi.fn(),
   timeout: false,
+  timeoutCalls: 0,
+  focused: true,
   shelf: vi.fn(),
   interestForm: vi.fn(),
   showInterest: vi.fn(),
@@ -92,9 +95,14 @@ vi.mock('../../components/known-people/useKnownPeopleQueries', () => {
   class KnownPeopleReadTimeout extends Error {}
   return {
     KnownPeopleReadTimeout,
-    // A passthrough — or, with `mock.timeout`, the timeout the real helper rejects with (G18: the template's mock never timed out).
-    withReadTimeout: <T,>(signal: AbortSignal | undefined, read: (s: AbortSignal) => Promise<T>) =>
-      mock.timeout ? Promise.reject(new KnownPeopleReadTimeout()) : read(signal ?? new AbortController().signal),
+    // A passthrough — or, with `mock.timeout`, the timeout the real helper rejects with (G18: the template's mock never timed out). Each
+    // attempt it rejects is COUNTED (`mock.timeoutCalls`): a rejected attempt never reaches `mock.gate`, so this is the only way a test sees
+    // whether a timeout was retried (code review 2026-12-02, P1).
+    withReadTimeout: <T,>(signal: AbortSignal | undefined, read: (s: AbortSignal) => Promise<T>) => {
+      if (!mock.timeout) return read(signal ?? new AbortController().signal)
+      mock.timeoutCalls += 1
+      return Promise.reject(new KnownPeopleReadTimeout())
+    },
   }
 })
 vi.mock('../../lib/partner-form-link', () => ({ openPartnerForm: vi.fn() }))
@@ -106,7 +114,11 @@ vi.mock('@twt/i18n/react', async () => {
     useLocale: () => ({ locale: mock.locale }),
   }
 })
-vi.mock('@react-navigation/native', () => ({ useNavigation: () => ({ addListener: () => () => undefined }) }))
+vi.mock('@react-navigation/native', () => ({
+  useNavigation: () => ({ addListener: () => () => undefined }),
+  // Is this route the FOCUSED one? (`mock.focused` — the `(offers)` layout leaves only while it is: code review 2026-12-02, P2.)
+  useIsFocused: () => mock.focused,
+}))
 vi.mock('expo-router', async () => {
   const { createElement, useEffect } = await import('react')
   // A Stack that RENDERS: each `Stack.Screen` as a span carrying its title, then the deep-linked screen (`mock.child`) — so a layout that
@@ -245,6 +257,8 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } })
   mock.locale = 'hi'
   mock.timeout = false
+  mock.timeoutCalls = 0
+  mock.focused = true
   mock.params = {}
   mock.order = []
   mock.appStateListeners.clear()
@@ -301,10 +315,23 @@ describe('AC5 — the section is structurally absent on anything but a fresh tru
     expect(offerCalls()).toBe(0)
   })
 
-  it('a timeout (KnownPeopleReadTimeout) — no answer, ⛔ retried', async () => {
+  it('a timeout (KnownPeopleReadTimeout) — no answer: empty, no shelf, zero offer calls after a focus and a foreground', async () => {
     mock.timeout = true
     mock.gate.mockResolvedValue({ offers: true })
     await assertAbsent()
+  })
+
+  it('a timeout is NOT retried — exactly ONE attempt, even after the retry delay has passed (QE4); a 5xx is retried once (the leg above)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    mock.timeout = true
+    mock.gate.mockResolvedValue({ offers: true })
+    const r = app(createElement(OfferSection))
+    await flush()
+    await act(async () => void vi.advanceTimersByTime(5_000)) // past TanStack's 1 s retry delay, with room
+    await flush()
+    expect(mock.timeoutCalls).toBe(1)
+    expect(r.container).toBeEmptyDOMElement()
+    expect(offerCalls()).toBe(0)
   })
 
   it('a body the .strict() contract refuses ({ offers: true, reason }) — no answer (an installed app never mounts on an unknown key)', async () => {
@@ -523,6 +550,68 @@ describe('AC7 — the (offers) layout behind the gate (QE3 item 4, QE4; TR3, TR1
     const r = app(createElement(OffersLayout))
     await waitFor(() => expect(mock.dismissTo).toHaveBeenCalledWith('/(tabs)'))
     expect(r.container).toBeEmptyDOMElement()
+  })
+
+  it('a definite no while the group is NOT focused (another group is stacked above it) → null, NO dismissTo; it leaves once it is focused again (P2)', async () => {
+    mock.focused = false
+    mock.gate.mockResolvedValue({ offers: false })
+    const el = () => createElement(QueryClientProvider, { client }, createElement(OffersLayout))
+    const r = render(el())
+    await flush()
+    expect(mock.gate).toHaveBeenCalled() // the gate DID answer — the leave is what waits
+    expect(r.container).toBeEmptyDOMElement() // no offer screen is mounted while it waits
+    expect(mock.dismissTo).not.toHaveBeenCalled() // ⛔ a POP_TO that would remove the screen above
+    // The clear waits with the leave (here the layout is the only clearer; on a real device Home's `OfferSection` clears on every definite no).
+    expect(mock.clear).not.toHaveBeenCalled()
+    mock.focused = true
+    r.rerender(el())
+    await flush()
+    expect(mock.dismissTo).toHaveBeenCalledTimes(1)
+    expect(mock.dismissTo).toHaveBeenCalledWith('/(tabs)')
+    expect(mock.clear).toHaveBeenCalledTimes(1)
+  })
+
+  it('NOT focused with a `true` answer keeps the Stack mounted and never leaves (`keep` does not read focus) (P10)', async () => {
+    mock.focused = false
+    mock.gate.mockResolvedValue({ offers: true })
+    app(createElement(OffersLayout))
+    expect(await screen.findByTestId('offers-stack')).toBeInTheDocument()
+    expect(mock.dismissTo).not.toHaveBeenCalled()
+    expect(mock.clear).not.toHaveBeenCalled()
+  })
+
+  it('a leave that is DEFERRED while unfocused and then recovers to `true` before the group is focused again fires NO dismissTo (P9)', async () => {
+    mock.focused = false
+    mock.gate.mockResolvedValueOnce({ offers: false })
+    const el = () => createElement(QueryClientProvider, { client }, createElement(OffersLayout))
+    const r = render(el())
+    await flush()
+    expect(r.container).toBeEmptyDOMElement() // leaving, unfocused: `null`, nothing fired
+    mock.gate.mockResolvedValueOnce({ offers: true })
+    await appState('active')
+    await flush()
+    expect(await screen.findByTestId('offers-stack')).toBeInTheDocument() // the answer recovered
+    mock.focused = true
+    r.rerender(el())
+    await flush()
+    expect(mock.dismissTo).not.toHaveBeenCalled() // ⛔ a leave that no longer applies
+    expect(mock.clear).not.toHaveBeenCalled()
+    expect(screen.getByTestId('offers-stack')).toBeInTheDocument()
+  })
+
+  // The router mock NEVER unmounts the group — that is what lets the latch be seen. On a device `dismissTo('/(tabs)')` removes it (the root
+  // Stack's `initialRouteName` is `(tabs)`), so this leg pins the latch's contract (per leave, not per mount), not a reachable navigation.
+  it('a leave that did not unmount the group is RE-ARMED: a later true shows the Stack again, a later false leaves a second time (P2)', async () => {
+    mock.gate.mockResolvedValueOnce({ offers: false })
+    app(createElement(OffersLayout))
+    await waitFor(() => expect(mock.dismissTo).toHaveBeenCalledTimes(1))
+    mock.gate.mockResolvedValueOnce({ offers: true })
+    await appState('active')
+    expect(await screen.findByTestId('offers-stack')).toBeInTheDocument()
+    mock.gate.mockResolvedValueOnce({ offers: false })
+    await appState('active')
+    await waitFor(() => expect(mock.dismissTo).toHaveBeenCalledTimes(2))
+    expect(screen.queryByTestId('offers-stack')).toBeNull()
   })
 
   it('true → the Stack with the three titles unchanged', async () => {

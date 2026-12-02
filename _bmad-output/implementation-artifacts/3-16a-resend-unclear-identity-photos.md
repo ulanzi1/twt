@@ -14,20 +14,37 @@ built; the governance trail) and the load-bearing ones re-read by hand: the one-
 `gate()` and `submit` in `kyc-documents/handlers.ts`, `readSubmittedIdentityDocumentSet`, `routeStateProblem` and the death lock in
 `recordIdentityValidation`, the admin's `isPhotosChanged`, the destroy act's body and reach, the notice card, the locale lines,
 `markIdentityDocumentsForMemberExit`, and decisions `-531` / `-532` in full. Re-locate by FUNCTION, not by line number — line numbers rot.
+VALIDATED v1.1 (2026-12-02): the pin is an ancestor of HEAD and `origin/main` was still `cd8cfe71` (⛔ code moved); three read-only
+verifiers (code claims, governance, design) re-traced every F / DL / AC claim at the pin; each critical finding was re-read in the repo
+before it was applied (see the Change Log).
 
 §0 GATE (the routing template's, applied FIRST — `_bmad-output/planning-artifacts/trustee-panel-routing-note-TEMPLATE.md`):
 - THAT a person whose photos were unreadable may send them again, once or more, a meeting staying open, is the Panel's and is RULED
   (`2026-11-29-531` Q1 (b) B). WHERE it is built is BigDev's and is answered (row `3-16a`, `-532` item 12).
-- ⭐ TWO questions this story meets are the Panel's and are NOT ruled — both are what a member is TOLD:
-  - PQ1 — the new "how" line for "the photos could not be read", and the words on its new button. `-531` Q1 (b) B's own cost, as put
-    and accepted: *"The "how" line changes and comes back to you."* Promised; roster Row 61 (a) holds it.
+- ⭐ FIVE questions this story meets are the Panel's and are NOT ruled — each is what a member is TOLD, what the Trust HOLDS, or
+  who may use a ratified route:
+  - PQ1 — the new "how" line for "the photos could not be read", the words on its new button, and the re-send's Submit label.
+    `-531` Q1 (b) B's own cost, as put and accepted: *"The "how" line changes and comes back to you."* Promised; roster Row 61 (a)
+    holds it.
   - PQ2 — what the Home card says while new photos wait for staff. Today the card would go on saying "could not be read" after the
     person has sent new photos (F9). Whatever it says (or stops saying) is a change to what a member is told.
-  Both go in ONE note (Task 0.5). The template's §0 test was applied to each: stripped of citations, each is "what do we tell a teacher
-  about their own identity check" — the Panel's.
+  - PQ3 — whether a person is told when staff delete an EARLIER set's Aadhaar photo while a check is still awaited. The 3.16 note told
+    the Panel *"When the person is awaiting a check, they are told through Q1 (a)'s second line. Outside a check, nothing tells them
+    today."*, and `-531` Q1 (c) A rules only *"outside a check"*. Telling a re-sending member nothing NARROWS what the Panel was told
+    ⇒ the Panel's (who is told is never a told line — [[feedback_told_line_must_not_carry_panel_choice]]).
+  - PQ4 — photos taken for a re-send but never sent, by a person who has ALREADY JOINED: deleted after 30 days (the sweep as built)?
+    `-531` Q2 (the question: *"someone who never finishes joining"*) A covers those and *"Unused photos of someone who joined another
+    way"*, ⛔ this group; `-502`
+    item 3 keeps a member's copies *"While the person is a member"*. What the Trust holds is the Panel's (`-531`'s own §0).
+  - PQ5 — whether the re-send closes where the Trust makes DigiLocker compulsory for a group (the fallback switch). `-531` Q1 (b) B
+    gave the re-send with ⛔ cohort exception; the switch over the photos route itself is the AUTHOR's (`-532` item 6: *"the
+    documents flow inside `kyc.tsx` behind the same fallback seam"*), and the 3.16 note never told the Panel of it. Closing a ruled
+    route for a group NARROWS it ⇒ the Panel's (the template's §0: a ratified clause *"narrowed"*).
+  All five go in ONE note (Task 0.5). The template's §0 test was applied to each: stripped of citations, each is "what do we tell a
+  teacher about their own identity photos, how long do we keep them, or who may send them again" — the Panel's.
 - ⭐ Everything else here is the BUILD's (stored copies, the schema, the staff screens, the routes, the camera reuse). Staff-only words
-  are the author's (`-534`'s §0 and `-529`'s precedent). FIVE build choices are put to BigDev at Task 0.2 (O1–O5). O1 (B) and O4 (B)
-  would each MOVE a question to the Panel; that is said beside them.
+  are the author's (`-534`'s §0 and `-529`'s precedent). THREE build choices are put to BigDev at Task 0.2 (O1, O2, O5; O3 became PQ5,
+  O4 became PQ3). O1 (B) would MOVE a further question to the Panel; that is said beside it.
 
 GLYPH REGISTER: in Notes, `⛔` negates the word it precedes; `⭐` emphasis; `⚠` a hazard. ⭐ The Acceptance Criteria and Tasks use PLAIN
 words ("not", "never", "stop") — no glyph there carries a negation ([[feedback_story_validate_footguns]] #67 (a)).
@@ -36,8 +53,9 @@ decision id, the item's phrase or the row key.
 
 NUMBERS — ⛔ claimed by this file. Read at the pin across EVERY ref (`git for-each-ref refs/heads refs/remotes`) on 2026-12-02: the
 decision log's newest is `-545` (so `-546` is next IF still free); the migration journal's top is `0227` (so `0228`); the ledger's newest
-letter is `2026-12-02o`; the roster's highest row is 63 (this story adds ⛔ row — Row 61 (a) and (i) already hold it);
-`PERMISSION_CATALOG_VERSION` / `SEED_PERMISSION_KEYS` unchanged (this story adds ⛔ permission key). Task 0.1 re-reads every one across
+letter is `2026-12-02p` (this story's own create commit — so `q` next); the roster's highest row is 63 (this story adds ⛔ row — Row 61 (a) and (i) already hold it);
+`PERMISSION_CATALOG_VERSION` / `SEED_PERMISSION_KEYS` unchanged (this story adds ⛔ permission key). At validate v1.1 (2026-12-02) `origin/main` had moved to `998e0cb4`: two
+test-only commits (announcement-channel specs) touching ⛔ path this story cites and ⛔ migration. Task 0.1 re-reads every one across
 every ref AND every worktree (`.claude/worktrees/*`) immediately before use, and again before each commit
 ([[feedback_story_validate_footguns]] #70 (f)).
 -->
@@ -58,13 +76,14 @@ so that I can finish the identity check without a meeting.
 |---|---|---|
 | `2026-11-29-531` Q1 (b) B | ⭐⭐ Trustee-ratified (DR + KB) | *"The person may send the photos again (our suggestion), once or more; a meeting stays open as well."* — cost as put, accepted: *"New work to build; an impostor whose forged card was too blurry gets another try (they learn only that it was unclear, which they already knew). The "how" line changes and comes back to you."* ⇒ PQ1. |
 | `-531` Q1 (a) | ⭐⭐ Trustee-ratified | The reason line *"Reason: the photos you sent could not be read clearly."* / *"कारण: आपकी भेजी गई फ़ोटो साफ़ पढ़ी नहीं जा सकीं।"* — approved; ⛔ changed here. |
-| `-531` Q1 (c) A | ⭐⭐ Trustee-ratified | *"Told nothing"* when staff delete an Aadhaar photo outside a check. DL7 / O4 lean on it for an EARLIER set's Aadhaar photo — OUR reading, put to the Panel as told line T3. |
-| `-531` Q2 A, Q3 A, Q4 A, Q5 A | ⭐⭐ Trustee-ratified | Retention (30 days for an unused set; kept while a member, a terminated member included); the Aadhaar exception after a death report; the download lists every photo. ⛔ changed here — an earlier set is kept as for a member (O1 (A)). |
-| `2026-11-25-502` items 2–3 | ⭐⭐ Trustee-ratified | E (uploaded photos, a meeting as fallback); copies kept while a member. |
-| `2026-11-26-508` item 2 + Consequence 1 | ⭐⭐ Trustee-ratified | A "how" line PER REASON; *"a later change to any approved line is a new Panel question."* ⇒ PQ1. |
+| `-531` Q1 (c) A | ⭐⭐ Trustee-ratified | Heading: *"⛔ MESSAGE WHEN STAFF DELETE AN AADHAAR PHOTO OUTSIDE A CHECK"*. The note told the Panel *"When the person is awaiting a check, they are told through Q1 (a)'s second line. Outside a check, nothing tells them today."* A re-sending member is still awaiting a check ⇒ deleting an EARLIER set's Aadhaar while they wait is ⛔ covered by A ⇒ PQ3. |
+| `-531` Q2 A, Q3 A, Q4 A, Q5 A | ⭐⭐ Trustee-ratified | Q2 (the question: the photos of *"someone who never finishes joining"*) A: 30 days, and *"Unused photos of someone who joined another way"* (⛔ a joined member's never-sent re-send draft ⇒ PQ4); Q3 A a terminated member's photos kept as for a member; Q4 A the Aadhaar exception after a death report; Q5 A the download lists every photo. |
+| `2026-11-25-502` item 2 (Follow-up Q1 E), item 3 (Q4 B) as superseded in part by `-531`, item 4 (Q2 C) | ⭐⭐ Trustee-ratified | E (uploaded photos, a meeting as fallback); copies kept *"While the person is a member"* (`-531` supersedes item 3 in part: the Aadhaar after a death report) — the authority for keeping an earlier set (O1 (A)); Q2 C *"the member is also told the reason staff recorded"* — PQ2 A and B each stop showing that reason. |
+| `2026-11-26-508` items 1, 2, 3 | ⭐⭐ Trustee-ratified | Item 1 (Q1 A): *"Both ways: "Staff may phone you to arrange it, or you can ask for help here." …"*; item 2 (Q2 (ii)): a "how" line PER REASON, *"the photo and no-ID reasons keep the line in (i)"*; item 3: the words approved, by reading. ⇒ PQ1's draft keeps item 1's tail for this photo reason. |
+| `-508` Consequence 1 | The author's consequence inside the Trustee-ratified `-508` (*"Consequences (the author's, ⛔ ratified)"*) | *"a later change to any approved line is a new Panel question."* — the author's; the RATIFIED basis for PQ1 is `-531` Q1 (b) B's cost line above. |
 | `2026-11-29-532` items 2, 9, 11, 12 | Author-commit | The values' authority (each on its own, ⛔ `-210` cl.2); DL8a staff reach; DL10 "the member is told"; ⭐ item 12 mints THIS row: *"a second submitted set, uploads by a member already joined, a fresh review"*. |
 | `2026-11-30-534` item 1 (b) | Author-commit | The staff line `uploads.reviewPhotosChanged` — *"The photos changed while you were reading, so nothing was saved. The page now shows what is still held."* — approved verbatim; DL6 reuses it, ⛔ a new word. |
-| `deferred-work.md` 3.16-W5 | Carried | *"A re-send after a destroy or an unreadable photo is not constructible … must supersede or replace the submitted set. Owner: row 3-16a. Trigger: that row's create-story."* — ⭐ FIRED by this file; closed by AC 2 / AC 5 (the "destroy" half stays out: `-531` scopes the re-send to "could not be read" — see "What this story does NOT do"). |
+| `deferred-work.md` 3.16-W5 | Carried | *"a re-send after a destroy or an unreadable photo is not constructible. … which must supersede or replace the submitted set. Owner: row 3-16a. Trigger: that row's create-story."* — ⭐ FIRED by this file; to be "Closed by" the commit that meets AC 2 / AC 5 (the "destroy" half: "not addressed" — no ruling covers a re-send after a deletion; widening it is the Panel's — see "What this story does NOT do"). |
 | `deferred-work.md` 3.16-DL11a | Carried | Owner row `3-16a`; *"open until `3-16a` is built"*. |
 | Roster Row 61 (a), (i) | Go-live | (a) *"the new "how" line for "the photos could not be read" … approved by the Panel in English and Hindi"*; (i) *"row `3-16a-resend-unclear-identity-photos` on `main`"*. |
 | `epics.md` Story 3.16a (stub) | Brief | *"⛔ Re-send after any other reason"*; *"the earlier set kept or deleted as Story 3.16's retention says"*; *"approved by the Panel BEFORE it is used"*. |
@@ -85,12 +104,14 @@ way."*
 (read 2026-12-02 in the main checkout's git-ignored copy; section number cited only — [[project_legal_corpus_private_repo_split]]).
 ⚠ The Niyamavali is a rulebook, ⛔ a ratified spec ([[feedback_niyamavali_rulebook_not_spec]]); the check is recorded, ⛔ a blocker.
 
-**Deliberately NOT in that sentence (each is the build's or another row's):** a suspended member may re-send exactly as they may be
+**Deliberately NOT in that sentence (each is the build's, another row's, or an open Panel question):** a suspended member may re-send exactly as they may be
 checked (3.13's rule admits `suspended`, ⛔ `terminated` — DL3 reuses it, ⛔ a copy); the Trust's DigiLocker-only switch, when ON for a
-cohort, closes the re-send as it closes the photos route (O3); a person still joining (`pending-kyc`) uses Story 3.16's flow, ⛔ this one.
+cohort, closes the re-send as it closes the photos route (PQ5 A, PROPOSED — the Panel's); a person still joining (`pending-kyc`) uses
+Story 3.16's flow, ⛔ this one.
 
-⚠ **If BigDev's answers at Task 0.2 change any of O1–O5, Task 0.3 re-writes this sentence to match BEFORE the author-commit**
-([[feedback_story_validate_footguns]] #67 (e)).
+⚠ **If BigDev's answers at Task 0.2 change any of O1, O2 or O5, Task 0.3 re-writes this sentence to match BEFORE the author-commit**
+([[feedback_story_validate_footguns]] #67 (e)). ⚠ The sentence ASSUMES PQ1 A or B (a button exists) and T1 as told; if the Panel
+picks PQ1 C, Task 0.7 re-writes it ("sending new photos is not offered" for every reason) before Task 5.
 
 ## ⭐ THE INVARIANTS
 
@@ -99,8 +120,10 @@ cohort, closes the re-send as it closes the photos route (O3); a person still jo
 - **I2 — the re-send never touches the member's lifecycle or typed identity.** ⛔ `member.kyc_manual_fallback`, ⛔ any member event, ⛔
   `upsertMemberKycProfile`; `verification_strength` stays `documents_uploaded`, `trustee_verified` stays `false`, name and date of
   birth stay as typed at joining.
-- **I3 — ONE rule for "may re-send".** One pure function in `packages/domain`, called by every member route, by the notice read and by
-  the staff queue's signal — ⛔ a second copy anywhere. It calls 3.13's `identityValidationIneligibility` (⛔ re-implements it).
+- **I3 — ONE rule for "may re-send".** One pure function in `packages/domain/src/member/identity-validation.ts` (beside 3.13's rule —
+  ⛔ in `kyc/`, which `identity-validation.ts` already imports: a runtime import cycle), called by every member route, by the notice
+  read, by the staff queue's signal and by the staff detail — ⛔ a second copy anywhere. It calls 3.13's `identityValidationIneligibility` (⛔ re-implements
+  it).
 - **I4 — a staff decision lands only on the photos staff saw.** The documents-review act names the set it reviewed; a different current
   set refuses with the existing "photos changed" answer.
 - **I5 — the signup path is byte-for-byte unchanged in behaviour** for a `pending-kyc` person, and every refusal a non-`pending-kyc`
@@ -108,7 +131,7 @@ cohort, closes the re-send as it closes the photos route (O3); a person still jo
 - **I6 — the intake lock FIRST** (`claim.lockAndReadDeathReport`, the same advisory lock 3.13's writer takes at its step (1)) on every
   re-send write, THEN the unbounded re-read of every fact DL3 needs ([[feedback_story_validate_footguns]] #74 (a)).
 - **I7 — no member word before the Panel's.** The PQ1 / PQ2 lines enter the locale files only after the ruling, as ruled, both
-  languages; until then the story cannot move to `review`.
+  languages; the PQ3 / PQ4 / PQ5 behaviours are built as ruled; until all five are ruled the story cannot move to `review`.
 
 ## Found facts (traced at `cd8cfe71`, 2026-12-02)
 
@@ -121,44 +144,67 @@ cohort, closes the re-send as it closes the photos route (O3); a person still jo
   *"Only a submit moves the person out of `pending-kyc`, so a second submitted set cannot arise today."*
 - **F2 — the member gate.** `apps/api/src/modules/kyc-documents/handlers.ts`, `gate()`: the manual-fallback seam
   (`isManualFallbackEnabled`, inverted polarity, takes `memberState` as a cohort dimension) → 409 `kyc.manual_fallback_disabled`; then
-  `state !== 'pending-kyc'` → 409 `kyc.not_pending`; then a DigiLocker profile → 409 `kyc.digilocker_profile_exists`. Every route
-  (consent, status, upload, submit) runs `lockIntake` (= `claim.lockAndReadDeathReport`, 409 death) then `gate()`.
+  `state !== 'pending-kyc'` → 409 `kyc.not_pending`; then a DigiLocker profile → 409 `kyc.digilocker_profile_exists`. Consent, upload
+  and submit run `lockIntake` (= `claim.lockAndReadDeathReport`, 409 `kyc_documents.not_available` on a death report) then `gate()`;
+  upload ALSO runs an unlocked pre-check `gate()` first. ⚠ `status` calls `gate()` with ⛔ intake lock, so it has never answered the
+  death code. `gate()` reads the lifecycle state only (⛔ overlays). The seam is `apps/api/src/modules/kyc/manual-fallback-seam.ts`
+  (`isManualFallbackEnabled(deps, tx, { pariwarId, memberState, … })`) — it needs `AppDeps`, so ⛔ `packages/domain` code can call it.
+  None of the four routes is in `openapi/v1.yaml`: each is a Fastify route schema in `kyc-documents/routes.ts` with
+  `preHandler: [memberSession]`; consent, upload and submit also carry `config: { rateLimit: memberWrite }` (status has the member
+  session only). The CODES map: `incomplete: 'kyc_documents.incomplete'`
+  (⛔ `kyc.incomplete`), thrown as `ConflictError('Send all three photos first', CODES.incomplete, { missing })`.
 - **F3 — the signup submit.** Same file, `submit`: `submitIdentityDocumentSet` (stamps `submitted_at = clock_timestamp()` where it is
   null), then `upsertMemberKycProfile` with the body's NEW name and date of birth (its ON CONFLICT overwrites every column —
   `packages/domain/src/kyc/profile-write.ts`), then projects `member.kyc_manual_fallback` `pending-kyc → pending-fee` (hard-coded).
   A second submitted set raises 23505 inside `submitIdentityDocumentSet`'s UPDATE; ⛔ mapping catches it (only the state gate keeps it
   unreachable today).
 - **F4 — "the" submitted set is read unordered.** `packages/domain/src/kyc/identity-documents.ts`, `readSubmittedIdentityDocumentSet`:
-  `WHERE submitted_at IS NOT NULL … .limit(1)` with ⛔ ORDER BY. Callers: `routeStateProblem` (3.13's writer), the staff detail
-  (`getDetail`), the signed photo link (`getDocumentLink` by `documentId`, searching that one set) and the destroy act — all in
-  `apps/api/src/modules/identity-checks/handlers.ts` and `packages/domain/src/member/identity-validation.ts`. With two submitted sets
-  each would pick one arbitrarily.
+  `WHERE submitted_at IS NOT NULL … .limit(1)` with ⛔ ORDER BY. FOUR callers (`git grep -n "readSubmittedIdentityDocumentSet(" --
+  apps packages ':!*tests*'`): `routeStateProblem` (3.13's writer, `identity-validation.ts`), and in
+  `apps/api/src/modules/identity-checks/handlers.ts` the staff detail (`getDetail`), the signed photo link (`getDocumentLink` by
+  `documentId`, searching that one set) and the destroy act (`postAadhaarDestroy`). With two submitted sets each would pick one
+  arbitrarily. RAW-SQL readers of submitted sets (⛔ callers): `routeStateProblem`'s `destroy` EXISTS, the queue's `documents_held`
+  EXISTS (`listIdentityCheckQueuePage`), the sweep's `signup_not_finished` selection and `sweepMarkIdentityDocumentSet`'s facts.
 - **F5 — after "could not be read" the member is still awaited and the old set still reviewable.** `recordIdentityValidation`
   (`identity-validation.ts`): (1) the death lock FIRST; (3a) `routeStateProblem` — for `uploaded_documents`, strength
   `documents_uploaded` AND the submitted set holds every kind; (4) supersede the live row (`re_checked`) and insert; only `confirmed`
   flips `trusteeVerified`. "Awaited" = `identityValidationIneligibility(facts) === null`: a KYC row; a staff-checkable strength; ⛔
-  verified; state in `IDENTITY_VALIDATION_ELIGIBLE_STATES` (`['lock-in','pending-valid']`); ⛔ `terminated`. `documents_unreadable` is in
-  `UPLOAD_REVIEW_REASONS` with `details_do_not_match` and `photo_does_not_match`; the `0223`-rebuilt CHECK ties it to
-  `evidence_kind = 'uploaded_documents'`. Both stamps are `clock_timestamp()` (code review R3-P13).
+  verified; state in `IDENTITY_VALIDATION_ELIGIBLE_STATES` (`['lock-in','pending-valid']`); ⛔ `terminated` (an overlay; `suspended`
+  is a moderation overlay 3.13 does ⛔ refuse). `documents_unreadable` is in `IDENTITY_VALIDATION_UPLOAD_REVIEW_REASONS` (domain) /
+  `IDENTITY_CHECK_UPLOAD_REVIEW_REASONS` (contracts) with `details_do_not_match` and `photo_does_not_match`; the `0223`-rebuilt CHECK
+  ties it to `evidence_kind = 'uploaded_documents'`. Both stamps are `clock_timestamp()` (code review R3-P13). The writer takes the
+  intake lock FIRST, before `routeStateProblem` reads the set ⇒ a staff save and a re-send serialise.
+  `RecordIdentityValidationInput` carries ⛔ set id; `postDocumentsReview` builds the act from `outcome` / `not_confirmed_reason` /
+  `note` only.
 - **F6 — the "photos changed" refusal cannot see a NEW set.** `IdentityCheckDocumentsReviewRequest` (`packages/contracts/src/members/
   identity-check.ts`) is `{ outcome, not_confirmed_reason?, note? }` — ⛔ set id. The admin's `isPhotosChanged`
-  (`apps/admin/src/modules/identity-checks/hooks.ts`) is `400 identity_validation.invalid_shape`, which the writer raises only when the
-  submitted set no longer holds every kind. ⇒ once a member can send a NEW complete set, a staff decision made while looking at the
-  OLD photos would land on the new ones (I4).
+  (`apps/admin/src/modules/identity-checks/hooks.ts`) matches ANY `400 identity_validation.invalid_shape` — raised when the submitted
+  set no longer holds every kind, and also by the handler's `routeShapeProblem`, an empty actor display name and "this member did not
+  send photos". ⇒ once a member can send a NEW complete set, a staff decision made while looking at the OLD photos would land on the
+  new ones (I4). `packages/domain/tests/member/identity-validation-shape-messages.test.ts` scans `identity-validation.ts`'s code
+  strings for the no-entry glyph (U+26D4).
 - **F7 — the destroy act names no photo.** `IdentityCheckAadhaarDestroyRequest = { note }`; `postAadhaarDestroy` destroys the held
   Aadhaar copy of "the" submitted set (F4), applies DL8a's `identityDocumentAccessIneligibility`, writes 3.13's record (`route:
   'destroy'`, reason `aadhaar_number_visible`) only while the member is awaited and no death report stands; else ⛔ record (`-531` Q1 (c)
-  A). `routeStateProblem`'s `destroy` branch is an EXISTS over every submitted set — it already tolerates more than one.
+  A). `routeStateProblem`'s `destroy` branch is an EXISTS over every submitted set — it already tolerates more than one. DL8a's rule
+  refuses only `anonymized`, or a non-Aadhaar copy under a death report ⇒ an earlier set's Aadhaar stays destroyable after the member
+  is confirmed (⛔ backstop gap). The idempotency key is `identity_validation.aadhaar_destroy:${p}:${member}:${actor}:${key}` —
+  ⛔ document id.
 - **F8 — the staff queue has no "new photos" signal.** `listIdentityCheckQueuePage` (`identity-validation.ts`): listed when state is
   eligible, strength staff-checkable, `trustee_verified = false`, ⛔ terminated, ⛔ standing death report; `documents_held` (any submitted
-  set holds a copy) drives `route: 'documents' | 'typed'`; `attempt_count` counts every validation row.
+  set holds a copy, superseded sets included once they exist) drives `route: 'documents' | 'typed'`; `attempt_count` counts every
+  validation row.
 - **F9 — the card would keep saying "could not be read" after a re-send.** `readMemberIdentityCheckNotice` (`identity-validation.ts`)
   returns `{ reason }` while the live row is `not_confirmed`, the member is awaited and no death report stands; served at `GET
   /api/v1/member/identity-check-notice` (`apps/api/src/modules/member-home/`); contract
   `MemberIdentityCheckNoticeResponse = { notice: MemberIdentityCheckNotice.nullable() }.strict()`
   (`packages/contracts/src/members/identity-check-notice.ts`). The card `apps/mobile/components/identity-check/IdentityCheckNoticeCard.tsx`
-  is ONE button (3.13a DL10) that opens `/(helpdesk)/new` with `kyc-trouble`; its label is `title. reason how action`. The hook re-reads
-  on focus and foreground with `gcTime: 0` / `staleTime: 0`.
+  is ONE button (3.13a DL10) that opens `/(helpdesk)/new` with `kyc-trouble`; its label is `title. reason how action`. The hook
+  (`apps/mobile/components/identity-check/useIdentityCheckNoticeQuery.ts`; `identityCheckNoticeReason` returns the reason only)
+  re-reads on focus and foreground with `gcTime: 0` / `staleTime: 0`. The api-client (`packages/api-client/src/index.ts`) parses the
+  notice with the `.strict()` schema. `apps/api/src/modules/member-home/handlers.ts` maps the field by hand:
+  `{ notice: notice === null ? null : { reason: notice.reason } }`; the contract's header says the wire carries the closed reason code
+  ONLY. The read's live-row select names `outcome` + `not_confirmed_reason` only (its doc comment says so).
 - **F10 — the reason → "how" map.** `apps/mobile/components/identity-check/identity-check-notice-keys.ts`:
   `IDENTITY_CHECK_HOW_KEY_BY_REASON` maps `documents_unreadable` → `identity_check.notice.how` (the meeting line), with the comment
   *"'Could not be read' changes with row `3-16a` … its new how-line goes back to the Panel first."*; pinned LITERALLY by
@@ -169,20 +215,59 @@ cohort, closes the re-send as it closes the photos route (O3); a person still jo
   (gated) → selfie → details → review`; props `onUseTypedRoute`, `onSubmitted`). On a `kyc.not_pending` answer to the status read,
   consent, upload or submit the flow calls `onSubmitted()` (*"they are already past every step"*). ⛔ route from Home or a tab reaches it.
   Captures live in `Paths.cache/identity-documents/`, deleted after upload / retake / unmount, and swept at start-up
-  (`sweepIdentityDocumentCaches`, called from `apps/mobile/app/_layout.tsx`).
+  (`sweepIdentityDocumentCaches`, called from `apps/mobile/app/_layout.tsx`). Sites a "skip the details step" must touch:
+  `nextStep` returns `'details'` after the last capture AND on resume; the hardware Back on the review does `setStep('details')`; the
+  review (`DetailsAndReview.tsx`) renders the typed name and date rows and labels Submit `kyc.manual_submit` (*"Submit my details"*);
+  its `submit()` catches ANY throw from `onSubmit` and shows `kyc_documents.upload_failed` with a retry, except what the flow's
+  `onSubmit` handles first: `kyc.not_pending` (⇒ `onSubmitted`), `kyc_documents.consent_required` (⇒ consent) and
+  `kyc_documents.incomplete` (⇒ capture). `CaptureStep.tsx` passes up only `kyc_documents.consent_required` and
+  `kyc.not_pending`; every other code (incl. the death code and `kyc.manual_fallback_disabled`) shows the retry line; an upload timeout
+  retries the same photo under the same key. The typed-route link `kyc_documents.consent_alternative_link` shows on FIVE surfaces:
+  consent, the camera-denied screen, two capture refusals, and the review's failure; `ConsentStep`'s `onUseTypedRoute` prop and
+  `IdentityDocumentsFlowProps.onUseTypedRoute` are REQUIRED; the consent screen also shows `kyc_documents.consent_alternative`
+  (*"You can type your details instead …"* — false for a joined member). The Back lock is hardware-only (`BackHandler`); the signup
+  host hides the header (`(signup)/_layout.tsx`: `headerShown: false`). The flow's `api` prop is a `Pick` of
+  `kycDocumentsStatus | kycDocumentsConsent | kycDocumentUpload | kycDocumentsSubmit`.
 - **F12 — consent is reused.** `consent` reuses an open `identity_document_storage` consent of the CURRENT version (⛔ new row); every
   upload re-checks it.
-- **F13 — retention as built already fits.** The sweep (`apps/jobs/src/identity-document-sweep.ts` → `identity-documents.ts`):
-  `draft_abandoned` = an UNSUBMITTED set whose newest copy is over 30 days old, in ANY member state (⇒ an abandoned re-send draft is
-  deleted on the ruled clock); `signup_not_finished` = a submitted set of a `pending-fee` person over 30 days (⇒ never a joined member's).
-  `markIdentityDocumentsForMemberExit` marks EVERY held copy of the member (any set) on withdrawal / erasure.
+- **F13 — retention as built.** The sweep (`apps/jobs/src/identity-document-sweep.ts` → `identity-documents.ts`):
+  `draft_abandoned` = an UNSUBMITTED set whose newest copy is over 30 days old, in ANY member state (`-532` item 8's *"any unsubmitted
+  draft in any state"* — author text, written when no joined member could have a draft) ⇒ an abandoned re-send draft of a JOINED
+  member is deleted after 30 days. ⚠ That is OUR reading — `-531` Q2 A's clock applied to a group it does ⛔ name ⇒ PQ4. The sweep
+  marks the copies and leaves the open set row; the next upload reuses it (`readOpenIdentityDocumentSetId`). `signup_not_finished` = a
+  submitted set of a `pending-fee` person over 30 days (⇒ never a joined member's). `markIdentityDocumentsForMemberExit` marks EVERY
+  held copy of the member (any set) on withdrawal / erasure; ⛔ erasure path UPDATEs the sets table.
 - **F14 — the download lists every copy.** `packages/domain/src/data-export/assemble.ts` (the identity-documents section): `{ kind,
   capturedAt, status, destroyedReason }` per copy, oldest first, ⛔ set grouping — an earlier set's photos are listed as `held`.
 - **F15 — 6.39 never reads the sets or the validations.** `packages/domain/src/claim/membership-check-approval.ts`
   (`membershipCheckKycRoute`, `isIdentityCheckRequired`, `readDeceasedKycStanding`) reads `verification_strength` and `trustee_verified`
   only ⇒ unaffected (I2 keeps both).
-- **F16 — fences.** `apps/api/tests/unit/identity-documents-fence.test.ts` pins every caller of the mark functions;
-  `packages/domain/tests/kyc/identity-documents-migration-text.test.ts` pins `0222`'s enum values to one appearance each.
+- **F16 — fences, gates and pins this story meets.**
+  - `apps/api/tests/unit/identity-documents-fence.test.ts`: pins every caller of the mark functions; `SETS_WRITE` allows writes to the
+    sets table ONLY in `packages/domain/src/kyc/identity-documents.ts`; `STORAGE_REACHERS` lists `kyc-documents/handlers.ts`.
+  - `packages/domain/tests/kyc/identity-documents-migration-text.test.ts`: `0222`'s enum values one appearance each.
+  - `packages/domain/tests/integration/rls/member-identity-documents-policy-regression.spec.ts`: pins the sets table's UPDATE columns
+    `['submitted_at']`, the 23505 constraint name `member_identity_document_sets_one_submitted_per_member_uq`, and the guard's RAISE
+    messages by regex (*"member_identity_document_sets is append-only — only the submit stamp may change"*, *"… submit is
+    one-way"*, *"… a set is never deleted"* — each with an em dash).
+  - `apps/mobile/tests/unit/identity-documents-import-fence.test.ts`: seeds `components/identity-documents`, `modules/aadhaar-gate`
+    and `app/(signup)/kyc.tsx`.
+  - `apps/mobile/tests/unit/identity-check-notice-copy.test.ts`: the map pinned literally, and `identity_check.notice.*` EXACTLY the
+    approved key set. `apps/mobile/tests/unit/identity-check-notice-card.test.ts` builds `{ notice: { reason } }` (⛔ `resend`); the
+    card reads `q.data` without a parse.
+  - 16 exact-equality notice assertions: 12 in `packages/domain/tests/integration/member/identity-check-notice.spec.ts`, 4 in
+    `apps/api/tests/integration/member-home/identity-check-notice.spec.ts`; one more in
+    `apps/api/tests/integration/identity-checks/identity-documents-review.spec.ts`
+    (`toEqual({ notice: { reason: 'aadhaar_number_visible' } })`); the member-home spec's privacy leg pins the body's keys
+    `['notice', 'reason']`; `packages/contracts/tests/members-identity-check-notice.test.ts` parses `{ notice: { reason } }`, and its
+    N3 extra-key leg and unknown-reason leg would, once `resend` is required, fail for the MISSING field instead of their own reason.
+  - `apps/api/tests/unit/intake-readback-wired.test.ts` pins exactly two `readAfterAmbiguousCommit(` calls in
+    `kyc-documents/handlers.ts`. `packages/api-client/tests/kyc-documents-client.test.ts` pins the KYC document paths.
+  - The friction-budget gate (`scripts/friction-budget/`, `MEMBER_FACING_PREFIXES = ['apps/mobile/', 'apps/public/']`): any committed
+    `apps/mobile/` change needs a `friction-budget.md` row or a disposition, or `ci:local` / `ci.yml` goes red (12.4's 40/41).
+- **F20 — the mobile root layout.** `apps/mobile/app/_layout.tsx` registers 15 of 19 groups with
+  `<Stack.Screen name="(x)" options={{ headerShown: false }}>`; an unregistered group with its own header shows two headers.
+  `dismissTo('/(tabs)')` has a precedent in `(offers)/_layout.tsx`; Home's card re-reads on `useFocusEffect` when Home regains focus.
 - **F17 — RBAC.** The review, detail, photo link and destroy routes need `member.validate_identity` (`pariwar_admin`,
   `district_admin`); the queue `member.reveal_mobile_for_identity_check` (also `verifier`, `helpline_operator`). Member routes use the
   member session only.
@@ -202,19 +287,43 @@ cohort, closes the re-send as it closes the photos route (O3); a person still jo
   member_identity_document_sets_one_current_submitted_per_member_uq ON member_identity_document_sets (member_id) WHERE submitted_at IS
   NOT NULL AND superseded_at IS NULL` (I1).
   (c) `GRANT UPDATE (superseded_at)` to the app role — the same role and form as `0223`'s `submitted_at` grant.
-  (d) `CREATE OR REPLACE FUNCTION member_identity_document_sets_reject_mutation()` — EVERY existing rule kept byte-for-byte in meaning,
-  plus: `superseded_at` may go `NULL → a value` once, only when `submitted_at IS NOT NULL` on both OLD and NEW, and never changes after
-  ([[project_append_only_guard_names_erasure_columns]] — a new column needs the FUNCTION replaced, ⛔ just a grant).
+  (d) `CREATE OR REPLACE FUNCTION member_identity_document_sets_reject_mutation()` — EVERY existing rule kept, and every existing
+  RAISE message kept BYTE FOR BYTE (the regression spec pins them by regex, F16; each holds an em dash — write the real character,
+  ⛔ an escape, and check the added lines, [[project_unicode_escapes_written_raw]]), plus ONE new rule with its OWN new message:
+  `superseded_at` may go `NULL → a value` once, only when `submitted_at IS NOT NULL` on both OLD and NEW, and never changes after
+  ([[project_append_only_guard_names_erasure_columns]] — a new column needs the FUNCTION replaced, ⛔ just a grant). ⚠ The guard is a
+  BEFORE UPDATE trigger, so on an UPDATE it fires BEFORE (a)'s CHECK: an UPDATE superseding an open set is refused by the guard
+  (23000, its message); (a)'s CHECK is reachable only through an INSERT (`twt_app` holds INSERT; ⛔ trigger runs on INSERT).
   (e) The drizzle table in `packages/domain/src/schema/member_identity_documents.ts` gains the column and the renamed index.
-- **DL2 — "the current set" and "the earlier sets".** `readSubmittedIdentityDocumentSet` gains `superseded_at IS NULL` (its name and
-  every current caller keep their meaning: "the set under check"). NEW `readEarlierIdentityDocumentSets(db, pariwarId, memberId)` —
-  superseded sets, `ORDER BY submitted_at DESC, set_id`, with their copies. NEW `supersedeAndSubmitIdentityDocumentSet(db, …)` —
-  marks the current set `superseded_at = clock_timestamp()` THEN stamps the open draft (refuses `incomplete` exactly as
-  `submitIdentityDocumentSet` does; refuses `no_current_set` if there is none to supersede — a re-send always follows a submitted set).
+- **DL2 — "the current set" and "the earlier sets".** All three functions live in `packages/domain/src/kyc/identity-documents.ts`
+  (the `SETS_WRITE` fence allows sets-table writes ONLY there, F16).
+  (a) `readSubmittedIdentityDocumentSet` gains `superseded_at IS NULL` (its name keeps its meaning: "the set under check").
+  (b) NEW `readEarlierIdentityDocumentSets(db, pariwarId, memberId)` — superseded sets, `ORDER BY submitted_at DESC, set_id`, with
+  their copies.
+  (c) NEW `supersedeAndSubmitIdentityDocumentSet(db, …)`, in this ORDER: read the open draft and check it holds every kind FIRST
+  (returns `{ ok: false, missing }` exactly as `submitIdentityDocumentSet` does — before anything is written); refuse `no_current_set`
+  if there is no current submitted set (a re-send always follows one); THEN mark the current set `superseded_at = clock_timestamp()`;
+  THEN stamp the open draft.
+  (d) Per caller (F4): `routeStateProblem` and `getDetail`'s documents read the CURRENT set only; `getDocumentLink` and
+  `postAadhaarDestroy` search the current AND the earlier sets (DL7). Raw SQL: the `destroy` EXISTS gains the current-set conjunct only
+  as PQ3 rules (DL7 (d)); the queue's `documents_held` stays over EVERY submitted set (an earlier set's held copies are still photos
+  the member sent, so the row stays on the documents route); the sweep's two selections need ⛔ change.
 - **DL3 — ONE rule for "may re-send" (I3).** `identityDocumentResendIneligibility(facts): null | reason` — pure, in
-  `packages/domain/src/kyc/`, beside `identityDocumentAccessIneligibility`. Facts: the fallback seam's answer; the KYC profile;
-  3.13's `identityValidationIneligibility(...)` result (called, ⛔ copied); the live validation row; the current set's `submitted_at`;
-  whether a death report stands. Order of refusal and every population ([[feedback_story_validate_footguns]] #75 (a)):
+  `packages/domain/src/member/identity-validation.ts`, beside 3.13's `identityValidationIneligibility`, which it CALLS on the 3.13 facts
+  it is given (⛔ copied; ⛔ passed in pre-computed — AC 4's pin is on this call). Facts: the member's lifecycle state and the
+  `terminated` overlay (as `recordIdentityValidation` assembles them for 3.13's rule); the KYC profile (strength, DigiLocker, verified);
+  the live validation row (`outcome`, `not_confirmed_reason`, `decided_at`); the current set's `submitted_at`; whether a death report
+  stands; and `routeClosed: boolean | undefined` — the fallback seam's answer, resolved by the API (F2: the seam needs `AppDeps`) and
+  PASSED IN; `undefined` where the caller has none (the queue, which needs only `awaiting_review`). The checks run in THIS ORDER, the
+  first that applies wins ([[feedback_story_validate_footguns]] #75 (a)):
+  1. `pending-kyc` ⇒ `not_joined`. 2. a standing death report ⇒ `death_reported`. 3. a DigiLocker profile, or strength ≠
+  `documents_uploaded` ⇒ `not_documents_route` (BEFORE 3.13's rule, so a DigiLocker member always gets this reason). 4. 3.13's rule
+  non-null ⇒ `already_verified` when its reason is the verified one, else `not_awaited`. 5. ⛔ live row, or the live row is not
+  `not_confirmed` ⇒ `not_awaited` (a `confirmed` row reaches here only in a pure unit leg — in the database step 4 answers first);
+  `not_confirmed` with any reason other than `documents_unreadable` ⇒ `other_reason`. 6. the current set was submitted AFTER the live row was decided ⇒ `awaiting_review`.
+  7. `routeClosed === true` ⇒ `route_closed`. 8. else `null`.
+  ⭐ Step 6 precedes step 7 on purpose: the switch closes what may be SENT NEXT, ⛔ photos already held — a member who re-sent before
+  the switch turned on keeps the "sent" card and staff keep the "New photos to check" signal. The populations:
 
   | Population | Result |
   |---|---|
@@ -222,59 +331,97 @@ cohort, closes the re-send as it closes the photos route (O3); a person still jo
   | `pending-fee` (photos sent, joining not finished — ⛔ checked yet) | `not_awaited` (3.13's rule: `state_not_eligible`) |
   | `lock-in` / `pending-valid`, live row `not_confirmed` + `documents_unreadable`, no newer set | ⭐ **`null` — may re-send** |
   | the same, `suspended` | ⭐ `null` (3.13 checks a suspended member) |
-  | the same, but the current set was submitted AFTER the live row was decided | `awaiting_review` (one set at a time) |
-  | live row `not_confirmed` with ANY other reason (incl. `aadhaar_number_visible`) | `other_reason` |
-  | no live row, or live row `confirmed` / verified | `not_awaited` / `already_verified` |
+  | the same, but the current set was submitted AFTER the live row was decided | `awaiting_review` (one set at a time) — whatever the seam says |
+  | live row `not_confirmed` with ANY other reason (incl. `aadhaar_number_visible`, `member_not_reached`, `no_document_shown`) | `other_reason` |
+  | no live row (never reviewed) | `not_awaited` (step 5) |
+  | verified (incl. a `confirmed` live row — the writer sets both in one transaction) | `already_verified` (step 4) |
   | `terminated`, `active`, any later state | `not_awaited` |
   | a standing death report | `death_reported` (read under the intake lock on writes) |
   | a DigiLocker profile, or strength ≠ `documents_uploaded` | `not_documents_route` |
-  | the seam says the photos route is closed for the cohort | `route_closed` (O3) |
+  | the seam says the photos route is closed for the cohort, ⛔ new photos waiting | `route_closed` (PQ5 A) |
+  | the seam answer not supplied (`undefined`) | as if open — only the queue passes none, and it reads only `awaiting_review` |
 
   "AFTER" is compared IN SQL or on the two `clock_timestamp()` values as read, strictly (`>`) — ⛔ a JS `Date` re-stamp
   ([[project_db_clock_ordering_tests_tie]]).
 - **DL4 — the member routes.** `gate()` keeps its order and returns a MODE: (1) the fallback seam closed ⇒ 409
   `kyc.manual_fallback_disabled` FOR EVERYONE, first, exactly as today (so DL3's `route_closed` is never reached through the gate — it
-  matters to the notice and the queue); (2) `pending-kyc` ⇒ the DigiLocker check as today, then `'signup'`; (3) else DL3 `null` ⇒
-  `'resend'`; (4) else the SAME 409 `kyc.not_pending` as today (I5 — a `pending-fee` person who already submitted still gets exactly
-  what 3.16's flow reads as "done"). Consent, status and upload accept
-  both modes (the same handlers). The signup `submit` REFUSES `'resend'` mode with `kyc.not_pending` (it would overwrite the typed
-  identity and project a lifecycle event — I2). ⭐ NEW `POST /api/v1/member/kyc/documents/resend` (member session; empty `.strict()`
-  body): intake lock → `gate()` must be `'resend'` → `supersedeAndSubmitIdentityDocumentSet` → COMMIT → best-effort audit
-  `member_kyc.documents_resent` (NEW action in `audit-sink.ts`, `context: { source: 'documents' }`, ⛔ PII) → `200` with the documents
-  status. ⛔ `upsertMemberKycProfile`, ⛔ `projectMemberState` (I2). A 23505 on the new index (cannot arise under the lock — belt) maps
-  to 409 `kyc.not_pending`. Registered in OpenAPI the way the other three are.
+  matters to the notice); (2) `pending-kyc` ⇒ the DigiLocker check as today, then `'signup'`; (3) else DL3 (given `routeClosed: false`,
+  and the facts it needs — `gate()` gains the reads of the `terminated` overlay, the live validation row and the current set, the
+  same way `recordIdentityValidation` assembles 3.13's facts) `null` ⇒ `'resend'`; (4) else the SAME 409 `kyc.not_pending` as today
+  (I5 — a `pending-fee` person who already submitted still gets exactly what 3.16's flow reads as "done"). Consent, status and upload
+  accept both modes (the same handlers; upload's unlocked pre-check and its locked check both use the mode). `gate()` reads whether a
+  death report stands (an unlocked read; under the lock, the value `lockIntake` already read) and passes it to DL3. Codes for a death
+  report on a NON-`pending-kyc` person: consent, submit and resend ⇒ `kyc_documents.not_available` (`lockIntake` throws before
+  `gate()`), as today; status AND upload ⇒ `kyc.not_pending` (status takes ⛔ lock; upload's unlocked pre-check `gate()` refuses
+  before its lock — F2; DL3's `death_reported` folds into step (4)). A `pending-kyc` person's codes are unchanged (I5). The signup
+  `submit` REFUSES `'resend'` mode with `kyc.not_pending` (it would overwrite the typed identity and project a lifecycle event — I2).
+  ⭐ NEW `POST /api/v1/member/kyc/documents/resend`: intake lock → `gate()` must be `'resend'` (mode `'signup'` — a `pending-kyc`
+  person — ⇒ 409 `kyc.not_pending`; they use Story 3.16's submit) → `supersedeAndSubmitIdentityDocumentSet` (an incomplete draft ⇒ 409 `kyc_documents.incomplete` with `details.missing`,
+  the same `ConflictError` as submit) → COMMIT → best-effort audit `member_kyc.documents_resent` (NEW action in `audit-sink.ts`,
+  `context: { source: 'documents' }`, ⛔ PII) → `200` with the documents status. ⛔ `upsertMemberKycProfile`, ⛔ `projectMemberState`
+  (I2). A 23505 on the new index (cannot arise under the lock — belt) maps to 409 `kyc.not_pending`. Registered like the other four:
+  a Fastify route schema `{ body: <empty .strict()>, response: { 200: … } }` in `kyc-documents/routes.ts`, `config: { rateLimit:
+  memberWrite }`, `preHandler: [memberSession]` — ⛔ `openapi/v1.yaml` / `emit-openapi.ts` entry (none of the four has one). ⛔
+  `Idempotency-Key` (submit has none; a replayed resend is refused `kyc.not_pending` by DL3 step 6). ⛔ ambiguous-COMMIT read-back (⛔
+  object store is written) ⇒ `intake-readback-wired.test.ts`'s pin of two stays as is. The api-client gains `kycDocumentsResend`
+  beside `kycDocumentsSubmit`.
 - **DL5 / O2 — the typed name and date are NOT re-asked.** The re-send skips the flow's `details` step; the profile is untouched (I2).
   The reason is unreadable PHOTOS, and staff compare the photos with what was typed at joining; correcting a typed detail is
   `3.13a-G1`'s gap, ⛔ this row's.
 - **DL6 — the staff decision binds to the set (I4).** `IdentityCheckDocumentsReviewRequest` gains a REQUIRED `set_id` (uuid); the
-  detail response gains `documents_set_id` and `documents_sent_at` (the current set). `routeStateProblem` (`uploaded_documents` branch)
-  refuses with the SAME shape refusal (`invalid_shape`, why: *"the photos to review changed"*) when `set_id` is not the current set ⇒
-  the admin's existing `isPhotosChanged` → the existing approved line `uploads.reviewPhotosChanged` + `refresh()`. ⛔ new staff word.
+  detail response gains `documents_set_id` and `documents_sent_at` (the current set). In the domain, `RecordIdentityValidationInput`
+  becomes discriminated on `route`: `{ route: 'uploaded_documents'; reviewedSetId: string; … }` — REQUIRED by type there, absent on
+  `in_person` and `destroy` (so an omitted id cannot silently skip the check). `postDocumentsReview` maps `body.set_id →
+  reviewedSetId` into the act `recordAct` passes on. `routeStateProblem` (`uploaded_documents` branch, under the intake lock the writer
+  already takes first, F5) refuses with the SAME shape refusal (`invalid_shape`, why: *"the photos to review changed"* — ⛔ glyph in the
+  string, F6's scan) when `reviewedSetId` is not the current set ⇒ the admin's existing `isPhotosChanged` → the existing approved line
+  `uploads.reviewPhotosChanged` + `refresh()`. ⛔ new staff word.
   The idempotency key's scope is unchanged (a replay of a stored answer returns it — the house envelope's order: caller check → claim
   → stored result, [[feedback_story_validate_footguns]] #76 (a)).
-- **DL7 / O1 / O4 — the earlier sets: KEPT (O1 (A)), reachable by staff, never "under check".**
-  (a) An earlier set's photos stay HELD as for a member (`-502` item 3, `-531` Q3 A) — ⛔ destroyed at the re-send.
+- **DL7 / O1 / PQ3 — the earlier sets: KEPT (O1 (A)), reachable by staff, never "under check".**
+  (a) An earlier set's photos stay HELD as for a member (`-502` item 3, as superseded in part by `-531`) — ⛔ destroyed at the
+  re-send.
   (b) The staff detail lists them under a heading (O5) with the same view link per photo; `getDocumentLink` searches the current AND
   the earlier sets (DL8a's reach rule unchanged, applied to the copy found).
   (c) `IdentityCheckAadhaarDestroyRequest` gains a REQUIRED `document_id`; the act destroys THAT copy if it is a held
   `aadhaar_masked` copy of a submitted set (current or earlier) admitted by DL8a's rule; else 409 `not_eligible` (the existing "already
-  gone" line).
-  (d) O4 (A): 3.13's record (`route: 'destroy'`) is written ONLY when the destroyed copy is in the CURRENT set (and, as today, the
-  member is awaited and no death report stands). An earlier set's Aadhaar destroyed ⇒ ⛔ record, the member told nothing — OUR reading
-  of `-531` Q1 (c) A (a deletion outside the check under way), TOLD to the Panel as T3. (Without (d), destroying an old photo would
-  supersede a "could not be read" row with "we deleted your Aadhaar", end the re-send, and tell the member about a photo they replaced.)
-  `routeStateProblem`'s `destroy` branch gains `AND s.superseded_at IS NULL`.
-  (e) The admin's destroy button sends the `document_id` of the tile it sits on.
+  gone" line). The idempotency key stays as built (⛔ `document_id` in it): a replay of a stored answer under the same key returns that
+  answer even with a different `document_id` — the house envelope's behaviour, intended; a leg pins it.
+  (d) ⭐ PQ3 decides it (the Panel's, ⛔ an author option). A destroyed CURRENT-set copy writes 3.13's record (`route: 'destroy'`) as
+  today. For an EARLIER set's copy, while the member is awaited:
+  - PQ3 **A (our suggestion)** — ⛔ record, the member told nothing: `postAadhaarDestroy` calls `recordIdentityValidation` ONLY when
+    the destroyed copy belongs to the CURRENT set (and, as today, the member is awaited and no death report stands); `routeStateProblem`'s
+    `destroy` branch ALSO gains `AND s.superseded_at IS NULL` (a belt). ⚠ The conjunct ALONE is wrong: today the handler records
+    whenever the member is awaited, so the EXISTS would refuse, `invalid_shape` would roll the transaction back, and the photo would
+    NOT be deleted. Cost: unlike what the Panel was told for a person awaiting a check.
+  - PQ3 **B** — the record as today (⛔ handler condition, ⛔ conjunct). Cost: the record supersedes the "could not be read" row with
+    Q1 (a)'s second reason line, ENDS the re-send offer (DL3 step 5 ⇒ `other_reason`), tells the person about a photo they already
+    replaced, and staff lose "New photos to check" on photos already sent.
+  The author-commit NAMES `-532` item 9 (*"3.13's record is written only while a check is awaited"*) and AMENDS it only if PQ3 is A
+  (the entry states both branches; under B item 9 holds unchanged).
+  (e) The admin's destroy button sends the `document_id` of the tile it sits on. The reused tile's confirm text follows what the act
+  will do: today `IdentityCheckDetailPage` passes `recordWillBeWritten={awaiting}`, which shows `destroyConfirmRecord` (*"… The member
+  is told their identity could not be confirmed."*). An EARLIER-set tile passes `recordWillBeWritten = awaiting` only if PQ3 is B;
+  under PQ3 A it passes `false` (⇒ the existing `uploads.destroyConfirm`). ⛔ new staff word.
 - **DL8 / O5 — the staff signal.** The queue row gains `new_photos: boolean` = DL3's `awaiting_review` (a current set submitted after
-  the live "could not be read" row), computed by the SAME function over the page's facts (bounded: one query for the page,
-  [[project_domain_limit_clamp_and_savepoint_retry]]). The admin shows a label on such a row and on the detail. Staff words (O5),
-  drafted: **"New photos to check"** (queue + detail) and **"Earlier photos"** (the detail heading for superseded sets) and, under it,
-  **"Sent before the photos above. Kept while the person is a member."**
-- **DL9 — the notice read.** `MemberIdentityCheckNotice` gains `resend: 'available' | 'sent' | null` — `available` when DL3 is
-  `null`; `sent` when DL3 is `awaiting_review`; `null` otherwise (every other reason; route closed). Computed in
-  `readMemberIdentityCheckNotice` by DL3's function (I3). ⚠ The contract is `.strict()` and the app parses it: ⛔ installed app exists
-  (3.16's DL10 finding; `3.13a-G3`'s trigger is "the first production release") ⇒ ⛔ compatibility shim — re-check at Task 0.1 that
-  no production release has happened since.
+  the live "could not be read" row), computed by the SAME function over the page's facts with `routeClosed: undefined` (step 6
+  precedes the seam — ⛔ seam read per row); the page's query gains the live row's `not_confirmed_reason` (it already selects
+  `v.outcome AS latest_outcome` and `v.decided_at AS latest_decided_at`) and the current set's `submitted_at` as columns (bounded: one
+  query for the page, ⛔ per-row read, [[project_domain_limit_clamp_and_savepoint_retry]]). The staff detail response ALSO gains
+  `new_photos`, computed by DL3 in `getDetail` from the same facts. The admin shows a label on such a row and on the detail. ⚠ Accepted limit: if staff record a different reason after the re-send (e.g.
+  `member_not_reached` / `no_document_shown` in person), the new set is held and reviewable but `new_photos` is false — DL3 step 5
+  answers `other_reason` first. Staff words (O5), drafted: **"New photos to check"** (queue + detail) and **"Earlier photos"** (the
+  detail heading for superseded sets) and, under it, **"Sent before the photos above. Kept as the person's other ID photos are."**
+- **DL9 — the notice read.** `MemberIdentityCheckNotice` gains a REQUIRED `resend: 'available' | 'sent' | null` — `available` when
+  DL3 is `null`; `sent` when DL3 is `awaiting_review`; `null` otherwise (every other reason; route closed). Computed in
+  `readMemberIdentityCheckNotice` by DL3's function (I3), with `routeClosed` resolved by the member-home handler through the seam (one
+  lookup per read) and passed in; the read's live-row select gains `decided_at` and it reads the current set's `submitted_at` (⛔ on
+  the wire; its doc comment updated). `member-home/handlers.ts`'s hand mapping gains `resend`; the contract's header ("the closed
+  reason code ONLY") is updated to name `resend`. Required ⇒ the fixtures change: the 16 exact-equality notice assertions, the
+  contracts test, the card fixture (F16). ⚠ The contract is `.strict()` and the api-client parses it: ⛔ installed app exists (3.16's
+  DL10 finding; `3.13a-G3`'s trigger is "the first production release") ⇒ ⛔ compatibility shim — re-check at Task 0.1 that no
+  production release has happened since (by procedure: `apps/mobile/eas.json` has a `production` profile; the repo holds ⛔ release
+  record — ask BigDev).
 - **DL10 — the card.** Unchanged, byte for byte, for every case except `documents_unreadable` with `resend !== null`:
   (a) `available`: a container (⛔ one big button) holding the title, the reason line, the NEW how line (PQ1) and TWO buttons —
   **[send new photos]** (PQ1's words) → the re-send route, and the existing **"Ask for help"** → the same help form. The text is read
@@ -282,20 +429,44 @@ cohort, closes the re-send as it closes the photos route (O3); a person still jo
   (b) `sent`: as PQ2 rules (drafted under PQ2).
   (c) `null` with `documents_unreadable` (e.g. the route closed): today's card — the meeting how line `identity_check.notice.how`.
   The how-line choice becomes `(reason, resend)` → key: the existing map stays the default; ONE exported override
-  `IDENTITY_CHECK_HOW_KEY_WHEN_RESEND = { available: …, sent: … }` beside it (⛔ a second map of reasons).
-- **DL11 — the mobile route.** NEW group `apps/mobile/app/(identity)/` with `_layout.tsx` (Stack, header title from an existing key or
-  PQ1's button words) and `send-photos.tsx`, hosting `IdentityDocumentsFlow` with a NEW prop `mode: 'signup' | 'resend'` (default
-  `'signup'` ⇒ `kyc.tsx` untouched in behaviour). In `'resend'`: the consent step as built (the server reuses an open consent, F12);
-  the three captures as built (all three — a set is complete or it is not reviewable); the `details` step SKIPPED; the review step's
-  Submit calls the new resend route; the consent screen's typed-route link is NOT shown (the typed route is a way to JOIN). On success
-  and on ANY refusal (`kyc.not_pending`, death, route closed) the flow leaves with `router.dismissTo('/(tabs)')` — ⛔ `'/'`
-  ([[project_expo_router_slash_resolves_to_claim_index]]) — and the card's focus re-read tells the truth; ⛔ new error word. A timeout
-  is an UNKNOWN outcome ([[feedback_timeout_is_unknown_outcome_not_failure]]): Back and Submit stay locked until answered; on a timeout
-  the flow leaves Home the same way (the card says `sent` or `available`). Screenshots are blocked on the camera and preview screens as
-  built (3.16's O4). The capture cache rules are unchanged.
-- **DL12 — the words.** NEW keys only after the ruling (I7): `identity_check.notice.how_resend`, `identity_check.notice.send_photos`
-  and PQ2's key (if B: `identity_check.notice.photos_sent`), in `en` and `hi`. ⛔ existing approved line edited. The microcopy gate
-  ([[project_microcopy_gate_scans_admin_code]]) and the new keys' `t()` legs ([[feedback_stub_must_call_not_transcribe]]).
+  `IDENTITY_CHECK_HOW_KEY_WHEN_RESEND = { available: …, sent: … }` beside it (⛔ a second map of reasons). A MISSING `resend`
+  (`undefined` — the card reads `q.data` without a parse) is treated exactly as `null`, so the existing per-reason one-button legs
+  stay meaningful; the hook returns `resend` beside the reason.
+- **DL11 — the mobile route.** NEW group `apps/mobile/app/(identity)/` with `_layout.tsx` and `send-photos.tsx` (URL `/send-photos`;
+  ⛔ existing route resolves it), hosting `IdentityDocumentsFlow` with a NEW prop `mode: 'signup' | 'resend'` (default `'signup'` ⇒
+  `kyc.tsx` untouched in behaviour). The group is registered in `apps/mobile/app/_layout.tsx` with `headerShown: false` like `(fee)` /
+  `(helpdesk)` (F20), and its own Stack hides the header too (`screenOptions={{ headerShown: false }}`, as `(signup)`), so ⛔ header
+  back arrow exists; the swipe-back gesture is disabled (`gestureEnabled: false`); the flow's hardware-Back lock is the only Back, as in
+  signup. If a header is ever wanted, a `beforeRemove` listener on a ref guards it — ⛔ `usePreventRemove`
+  ([[project_use_prevent_remove_fabric_pop_crash]]). In `'resend'` mode, at EVERY site F11 lists:
+  (a) Consent: as built (the server reuses an open consent, F12; after a consent version bump the screen shows) — but WITHOUT the
+  alternative block: ⛔ `kyc_documents.consent_alternative`, ⛔ `kyc_documents.consent_alternative_link`.
+  (b) Captures: all three as built (a set is complete or it is not reviewable); photo-level refusals stay in the flow as built
+  (`kyc_documents.unsupported_type`, `too_large`, `empty`, `unreadable`, `field_not_allowed` ⇒ retake; `consent_required` ⇒ consent);
+  an upload TIMEOUT keeps 3.16's same-key retry of the same photo.
+  (c) The typed-route link is absent on all FIVE surfaces: `onUseTypedRoute` becomes OPTIONAL on `IdentityDocumentsFlowProps` and
+  `ConsentStep` (it is already optional on `CaptureStep` and the review, which already render the link only when it is given), and is
+  omitted in resend mode. A
+  member who denies the camera sees the camera-denied screen without the link; hardware Back there (⛔ request out) pops the screen
+  back to Home, which sits under the group.
+  (d) ⛔ details step anywhere: `nextStep` returns `'review'` (⛔ `'details'`) after the last capture AND on resume; hardware Back on the
+  review does nothing while a request is out and otherwise returns to the last capture (⛔ `setStep('details')`); the review hides the
+  typed name and date rows; its Submit label is PQ1's re-send Submit words (⛔ `kyc.manual_submit`, "Submit my details" — no details
+  are sent).
+  (e) The review's Submit calls `api.kycDocumentsResend` (the flow's `api` `Pick` gains it). The flow's resend `onSubmit` handles the
+  answer ITSELF, before anything reaches the review's catch-all: `kyc_documents.incomplete` ⇒ back to capture as built; success, and
+  the "leave" refusals — `kyc.not_pending`, `kyc_documents.not_available` (death), `kyc.manual_fallback_disabled`,
+  `kyc.digilocker_profile_exists` — ⇒ `router.dismissTo('/(tabs)')` (⛔ `'/'`, [[project_expo_router_slash_resolves_to_claim_index]]);
+  the card's focus re-read tells the truth; ⛔ new error word; ⛔ `onSubmitted` reused for a refusal (Trap 4). The same "leave" codes
+  from status, consent or upload in resend mode also leave Home (⛔ the retry line).
+  (f) A Submit TIMEOUT is an UNKNOWN outcome ([[feedback_timeout_is_unknown_outcome_not_failure]]): Back and Submit stay locked until
+  the request is answered or times out; on a timeout the flow leaves Home the same way (the card then says `sent` or `available`).
+  Screenshots are blocked on the camera and preview screens as built (Story 3.16's own O4). The capture cache rules are unchanged.
+- **DL12 — the words.** NEW keys only after the ruling (I7): `identity_check.notice.how_resend`, `identity_check.notice.send_photos`,
+  `kyc_documents.resend_submit` (the re-send Submit label) and PQ2's key (if B: `identity_check.notice.photos_sent`), in `en` and
+  `hi`. ⛔ existing approved line edited. The notice-copy test's EXACT approved key set gains the ruled `identity_check.notice.*` keys
+  in both locales (F16). The microcopy gate ([[project_microcopy_gate_scans_admin_code]]) and the new keys' `t()` legs
+  ([[feedback_stub_must_call_not_transcribe]]). The O5 staff words go in the admin's `i18n-en` (author's, ⛔ Panel).
 - **DL13 — out of scope, each with an owner** — see "What this story does NOT do".
 - **DL14 — go-live.** Roster Row 61 (a) (PQ1 ruled and built) and (i) (this row on `main`) — ⛔ new row. ⛔ build or merge waits on
   go-live ([[project_not_in_production_merge_is_not_golive]]); the MERGE waits on I7.
@@ -310,149 +481,241 @@ cohort, closes the re-send as it closes the photos route (O3); a person still jo
 - **O2 — the typed name and date on a re-send.** **(A, recommended)** not asked again (DL5) — cost: a person who typed a detail wrong
   still cannot fix it here (`3.13a-G1`, unchanged). **(B)** asked again — cost: a re-send could overwrite the identity staff already
   compared, and changes what is checked (closer to the Panel's ground).
-- **O3 — the DigiLocker-only switch.** **(A, recommended)** the re-send follows the same switch as the photos route (one rule) — cost:
-  in a cohort where the switch is ON, a person with unreadable photos has only a meeting. **(B)** the re-send ignores the switch —
-  cost: two rules for one route.
-- **O4 — deleting an EARLIER set's Aadhaar photo.** **(A, recommended)** ⛔ record, the member told nothing (DL7 (d); told to the Panel
-  as T3) — cost: the member never learns an old photo was deleted (as `-531` Q1 (c) A already accepts for a deletion outside a check).
-  **(B)** a record as today — cost: it ends the re-send and tells the member about a photo they already replaced ⇒ the Panel would
-  need to be asked.
+- **O3 — moved to PQ5.** Whether the DigiLocker-only switch closes the re-send narrows a ratified route for a group ⇒ the Panel's
+  (§0 in the header); ⛔ BigDev's option. The build follows PQ5 A (our suggestion) until ruled; under B the resend route skips the
+  seam in `gate()` step (1) for `'resend'` mode only.
+- **O4 — moved to PQ3.** Whether a person awaiting a check is told when an EARLIER set's Aadhaar photo is deleted is the Panel's (see
+  §0 in the header); ⛔ BigDev's option.
 - **O5 — the staff words** (DL8): approve as drafted / change.
 
 ## Panel questions (ONE note at Task 0.5) — words DRAFTED, ⛔ approved; BigDev reads the Hindi first ([[user_bigdev_reads_hindi_member_copy]])
 
-- **PQ1 — the new "how" line for "could not be read", and its button** (`-531` Q1 (b) B: *"comes back to you"*).
+- **PQ1 — the new "how" line for "could not be read", its button, and the re-send Submit label** (`-531` Q1 (b) B: *"comes back to
+  you"*). The draft keeps `-508` item 1's ruled tail for this photo reason (`-508` item 2: *"the photo and no-ID reasons keep the line
+  in (i)"*) — the tail is the approved `identity_check.notice.how`'s last sentence, byte for byte in both languages.
   - How (en, draft): *"To finish this, take new photos of your PAN card, your Aadhaar (showing only its last four digits) and your face,
     and send them here. Or show an original government photo ID (for example your Aadhaar card, PAN card or voter ID card) to the
-    Trust's staff, in person or on a video call — you can ask for help here to arrange it."*
+    Trust's staff, in person or on a video call. Staff may phone you to arrange it, or you can ask for help here."*
   - How (hi, draft): *"इसे पूरा करने के लिए, अपने पैन कार्ड, अपने आधार (जिसमें केवल आख़िरी चार अंक दिखें) और अपने चेहरे की नई फ़ोटो
     लेकर यहाँ भेजें। या अपना कोई मूल सरकारी फ़ोटो पहचान पत्र (जैसे आधार कार्ड, पैन कार्ड या वोटर आईडी कार्ड) ट्रस्ट के कर्मचारियों को
-    आमने-सामने या वीडियो कॉल पर दिखाएँ — इसे तय करने के लिए आप यहाँ मदद माँग सकते हैं।"*
-  - Button (en / hi, draft): *"Send new photos"* / *"नई फ़ोटो भेजें"*.
+    आमने-सामने या वीडियो कॉल पर दिखाएँ। कर्मचारी समय तय करने के लिए आपको फ़ोन कर सकते हैं, या आप यहाँ मदद माँग सकते हैं।"*
+  - Card button (en / hi, draft): *"Send new photos"* / *"नई फ़ोटो भेजें"*.
+  - Re-send Submit label on the review screen (en / hi, draft): *"Send these photos"* / *"ये फ़ोटो भेजें"* (signup's "Submit my
+    details" is false here — no details are sent).
   - Options for the note: **A** approve as written; **B** approve with changes (the Panel's words); **C** keep today's meeting line
     and build no button — cost: `-531` Q1 (b) B is built but no member is told of it.
-- **PQ2 — what the card says while new photos wait for staff.**
-  - **A** — the card disappears until staff decide; the "sent" screen of the flow is the last thing the person saw — cost: the person
-    sees nothing on Home for days and may think the problem is gone or the photos lost.
+- **PQ2 — what the card says while new photos wait for staff.** Evidence: `-502` item 4 (Q2 C) ruled *"the member is also told the
+  reason staff recorded"*; `-508` item 6 (shown for information): *"the message shows the reason only"*; `-531` Q1 (b) B: *"a meeting
+  stays open as well"*.
+  - **A** — the card disappears until staff decide — cost: the re-send flow has ⛔ "sent" screen (it returns straight to Home), so the
+    person presses Send and lands on a Home with nothing, for days, and may think the problem is gone or the photos lost; it stops
+    showing the reason the Panel ruled the member is told and the meeting line.
   - **B (our suggestion)** — the card stays with one line in place of the reason and the how line: *"We have your new photos. Staff will
     check them."* / *"हमें आपकी नई फ़ोटो मिल गई हैं। कर्मचारी उन्हें जाँचेंगे।"* and the "Ask for help" button — cost: one more line to
-    approve; it names no time (staff have no deadline — ⛔ promise one).
+    approve; it names no time (staff have no deadline — ⛔ promise one); it stops showing the recorded reason (already acted on) and the
+    meeting line (the "Ask for help" button still reaches a person).
   - **C** — the card stays as it is ("could not be read" + the how line) — cost: it tells the person something that is no longer the
     position, and invites a second set the app will refuse (one set at a time).
-- **Told lines (TOLD, ⛔ asked):** T1 — one set at a time: a new set cannot be sent while staff have not yet looked at the last one.
-  T2 — the earlier photos are kept as for a member (O1 (A)) and listed in the person's data download. T3 — if staff delete an EARLIER
-  set's Aadhaar photo because it shows the whole number, the person is told nothing (our reading of `-531` Q1 (c) A). T4 — a re-send
-  is offered only for "could not be read" (as ruled); the name and date typed when joining are not asked again (O2 (A)).
+- **PQ3 — deleting an EARLIER set's Aadhaar photo while the person still awaits a check** (DL7 (d)). What the Panel was told: *"When
+  the person is awaiting a check, they are told through Q1 (a)'s second line. Outside a check, nothing tells them today."*; `-531` Q1
+  (c) A rules *"outside a check"* only.
+  - **A (our suggestion)** — told nothing: the photo is one the person already replaced — cost: unlike what you were told for a person
+    awaiting a check; the person never learns an old photo was deleted (it shows in their data download as deleted, `-531` Q5 A).
+  - **B** — told, as for the photos under check: Q1 (a)'s second reason line — cost: the line replaces "could not be read", the offer
+    to send new photos ENDS (that reason is not one the re-send answers), and it tells the person about a photo they already replaced.
+- **PQ4 — photos taken for a re-send but never sent, by a person who has already joined.** `-531` Q2 (asked about *"someone who never
+  finishes joining"*) A set 30 days for them and for *"Unused photos of someone who joined another way"*; `-502` item 3 keeps a member's photos *"While the person is a
+  member"*.
+  - **A (our suggestion; what is built)** — deleted 30 days after the last photo was taken, as for an unfinished joining — cost: a
+    person who comes back after a month starts the photos again.
+  - **B** — kept while the person is a member, as their other photos are — cost: the Trust holds photos the person never sent, for
+    years; the deletion job needs changing.
+- **PQ5 — sending new photos where the Trust makes DigiLocker compulsory for a group.** `-531` Q1 (b) B gave the re-send with no
+  exception; the switch over the photos route is ours (`-532` item 6) and was not in the 3.16 note.
+  - **A (our suggestion)** — not offered there either, as the photos route is not; a meeting stays open; photos already sent are still
+    checked (DL3 step 6 precedes step 7) — cost: in such a group a person with unreadable photos has only a meeting. ⚠ The switch's
+    group can be set by membership stage, so a switch aimed only at people still joining leaves the re-send open for members unless
+    the group names them.
+  - **B** — offered regardless of the switch — cost: a DigiLocker-only group still receives uploaded photos from members; two rules
+    for one route.
+- **Told lines (TOLD, ⛔ asked):** T1 — one set at a time: the ruled trigger is staff finding the photos too unclear, so a new set can
+  be sent after each such finding, as often as it happens, but not while staff have not yet looked at the last one. T2 — the earlier
+  photos are kept as for a member (O1 (A)) and listed in the person's data download. T4 — a re-send is offered only for "could not be
+  read" (as ruled); the name and date typed when joining are not asked again (O2 (A)). (T3 became PQ3; the draft T5 became PQ5.)
 
 ## Acceptance Criteria
 
-1. **Governance first.** Before ANY code: BigDev's O1–O5 answers recorded verbatim; the author-commit (`-546` if free) committed
-   ALONE, carrying DL1–DL14 as answered, the Policy-meaning sentence as amended, and the O5 staff words; the routing note written from
-   the template (PQ1, PQ2, T1–T4), its Hindi shown to BigDev first, then committed alone. If O1 (B) or O4 (B) is chosen, the note
-   carries that question too and the story re-plans the affected ACs before code.
+1. **Governance first.** Before ANY code: BigDev's O1, O2, O5 answers recorded verbatim; the author-commit (`-546` if free)
+   committed ALONE, carrying DL1–DL14 as answered, the Policy-meaning sentence as amended, the O5 staff words, naming `-532` item 9
+   (amended only if PQ3 is A, both branches stated — DL7 (d)) and the wider trigger of `-534` item 1 (b)'s line (DL6 — staff-only, no
+   new words); the routing note written from the template (PQ1–PQ5, T1, T2, T4), its Hindi shown to BigDev first, then committed
+   alone. If O1 (B) is chosen, the note carries that question too and the story re-plans the affected ACs before code.
 2. **Schema (DL1).** Migration `0228` (hand-written, journal entry hand-added) makes a second submitted set constructible while at most
-   one CURRENT one exists. Live-DB legs: two current submitted sets for one member → 23505 on the new index; a superseded + a current →
-   allowed; superseding an UNSUBMITTED set → refused by the CHECK; re-stamping or clearing `superseded_at` → refused by the guard; every
-   pre-existing guard leg in the 3.16 specs still passes unchanged. The migration names no `0222` enum value (the migration-text test
-   stays green).
+   one CURRENT one exists. Live-DB legs: two current submitted sets for one member → 23505 naming
+   `member_identity_document_sets_one_current_submitted_per_member_uq`; a superseded + a current → allowed; an UPDATE setting
+   `superseded_at` on an OPEN set → refused by the guard (23000, the new rule's message); an INSERT of an open set with `superseded_at`
+   set → 23514 naming the CHECK; re-stamping or clearing `superseded_at` → refused by the guard. Every pre-existing leg of
+   `member-identity-documents-policy-regression.spec.ts` passes with exactly TWO expected edits: the column-grant leg expects
+   `['submitted_at', 'superseded_at']`, and the second-submitted leg names the new index; the guard-message regexes pass UNCHANGED
+   (the messages are kept byte for byte). The migration names no `0222` enum value (the migration-text test stays green).
 3. **Reads (DL2).** `readSubmittedIdentityDocumentSet` returns the current set only; `readEarlierIdentityDocumentSets` returns the
    superseded sets newest first. A leg seeds an earlier and a current set (separate transactions, [[project_db_clock_ordering_tests_tie]])
-   and shows every caller in F4 reads the current one.
-4. **One rule (DL3).** `identityDocumentResendIneligibility` exists ONCE, is pure, and every row of DL3's table is a unit leg (each
-   population, its exact reason). A source pin shows the member gate, the resend route, the notice read and the queue signal all call
-   it and that it calls `identityValidationIneligibility` (no copy of 3.13's rule).
+   and shows, per caller: `routeStateProblem` and `getDetail`'s documents use the CURRENT set; `getDocumentLink` opens a photo of
+   either set; `postAadhaarDestroy` finds a copy in either set; the queue's `documents_held` stays true when only the earlier set holds
+   copies. `supersedeAndSubmitIdentityDocumentSet` on an incomplete draft returns `missing` and leaves the current set NOT superseded.
+4. **One rule (DL3).** `identityDocumentResendIneligibility` exists ONCE, in `member/identity-validation.ts`, is pure, and every row of
+   DL3's table is a unit leg (each population, its exact reason, under DL3's order), plus a leg that `awaiting_review` comes back the
+   same with `routeClosed` true, false and `undefined`. A source pin shows the member gate, the resend route, the notice read, the
+   queue signal and the staff detail all call it and that it calls `identityValidationIneligibility` (no copy of 3.13's rule).
 5. **Member routes (DL4).** (a) A `pending-kyc` person: consent, status, upload, submit behave exactly as before (the 3.16 API specs
    pass with no assertion changed). (b) A resend-eligible member: consent (reused, no new row), status, upload work; the signup submit
    answers 409 `kyc.not_pending`; `POST …/kyc/documents/resend` with all three photos held → 200, the earlier set superseded and the new
    one current in ONE transaction, no member event appended (count `events_log` rows for the member before/after), the KYC profile row
-   byte-identical before/after (name and date ciphertexts, strength, `trusteeVerified`). (c) Missing a photo → 409 `kyc.incomplete`
-   with `missing`. (d) A second resend while the first awaits review → 409 `kyc.not_pending`. (e) Each non-eligible population of DL3
-   → 409 `kyc.not_pending` on all four routes (a standing death report → the death code, as today; the seam closed →
-   `kyc.manual_fallback_disabled` for every state, as today — DL4 (1)). (f) Two concurrent resend submits → one 200, one 409, never a 500 (the intake lock).
+   byte-identical before/after (name and date ciphertexts, strength, `trusteeVerified`). (c) Missing a photo → 409
+   `kyc_documents.incomplete` with `details.missing`, and the current set NOT superseded. (d) A second resend while the first awaits
+   review → 409 `kyc.not_pending`. (e) Each DL3 population other than `null`, `not_joined`, `route_closed` and `death_reported` → 409
+   `kyc.not_pending` on consent, status, upload and resend; a `pending-kyc` person on resend → 409 `kyc.not_pending`; a standing death
+   report on a joined member → `kyc_documents.not_available` on consent and resend (under the intake lock, as today) and
+   `kyc.not_pending` on status and upload (status takes no lock; upload's unlocked pre-check refuses first — DL4); the seam closed →
+   `kyc.manual_fallback_disabled` for every state, as today (DL4 (1)). (f) Two concurrent resend submits → one 200, one 409, never a 500 (the intake lock). (g) The resend route is a Fastify
+   schema route with the `memberWrite` rate limit and the member session (no OpenAPI entry); `intake-readback-wired.test.ts` stays at
+   two.
 6. **Identity untouched (I2).** A leg asserts the member's lifecycle state, `verification_strength`, `trusteeVerified` and the typed
    name/date are unchanged by a re-send; 6.39's `readDeceasedKycStanding` answers the same before and after.
-7. **The staff decision binds to the set (DL6).** The review request requires `set_id`. A save naming the earlier set after a re-send →
-   400 `identity_validation.invalid_shape`, no row written; the admin shows `uploads.reviewPhotosChanged` and re-reads (component leg).
-   A save naming the current set → 201 as today. A replay of a stored answer returns it unchanged.
+7. **The staff decision binds to the set (DL6).** The review request requires `set_id`; `RecordIdentityValidationInput` requires
+   `reviewedSetId` for `route: 'uploaded_documents'` (a typecheck-level fact; the `in_person` and `destroy` paths pass none and their
+   specs are unchanged). A save naming the earlier set after a re-send → 400 `identity_validation.invalid_shape`, no row written; the
+   admin shows `uploads.reviewPhotosChanged` and re-reads (component leg). A save naming the current set → 201 as today. A replay of a
+   stored answer returns it unchanged. The shape-messages glyph test stays green.
 8. **Earlier photos (DL7).** The detail lists the earlier sets' held photos under the O5 heading; each opens through the signed link
-   (audited as today); the destroy act deletes the `document_id` named, for current or earlier Aadhaar photos, under DL8a's rule; a
-   destroyed EARLIER copy writes no 3.13 record (O4 (A)) and leaves the member's notice and re-send state unchanged; a destroyed
-   CURRENT copy writes the record as today. Every refusal keeps its existing code and staff line.
+   (audited as today); the destroy act deletes the `document_id` named, for current or earlier Aadhaar photos, under DL8a's rule,
+   including after the member is confirmed; a destroyed CURRENT copy writes the record as today; a destroyed EARLIER copy while the
+   member awaits a check does exactly what PQ3 rules (A: no 3.13 record, the notice and re-send state unchanged; B: the record as
+   today, the notice's reason changes and `resend` becomes `null`); under A the photo IS deleted (a leg asserts the copy's status, so
+   a rolled-back transaction cannot pass). A component leg: an earlier-set tile's confirm shows `uploads.destroyConfirm` under PQ3 A
+   and `destroyConfirmRecord` (when awaited) under B; a current-set tile as today. A replay under a stored key with a different
+   `document_id` returns the stored answer. Every refusal keeps its existing code and staff line.
 9. **The staff signal (DL8).** The queue row and the detail carry `new_photos`, true exactly when DL3 says `awaiting_review`; the label
    shows; the queue stays one bounded query (no per-row read).
-10. **The notice (DL9).** The notice carries `resend: 'available' | 'sent' | null` per DL9; a leg per value; every other reason's
-    response is unchanged apart from `resend: null`.
+10. **The notice (DL9).** The notice carries a required `resend: 'available' | 'sent' | null` per DL9; a leg per value, and a leg
+    that a member who re-sent before the seam closed still gets `sent`; every other reason's response is unchanged apart from
+    `resend: null`. The expected fixture edits are exactly: the 16 exact-equality assertions (F16) and
+    `identity-documents-review.spec.ts`'s notice assertion gain `resend`; the member-home key-set leg becomes
+    `['notice', 'reason', 'resend']`; in the contracts test the two-reason parse leg adds `resend: null`, and the N3 extra-key leg and
+    the unknown-reason leg add `resend: null` to their base object so each still fails for ITS OWN reason (shown red against a
+    mutant); each edit is named in the Completion Notes.
 11. **The card (DL10).** For `documents_unreadable` + `available`: the text, the PQ1 how line and two buttons; "Send new photos" opens
     `/(identity)/send-photos`; "Ask for help" opens the help form as today. For `sent`: as PQ2 is ruled. Every other case renders
-    exactly as before (the 3.13a card tests pass unchanged except the map pin, which gains the override constant, named here).
-12. **The mobile flow (DL11).** `IdentityDocumentsFlow mode="resend"`: no details step; the resend route on Submit; the typed-route link
-    absent; success, any refusal and a timeout each leave with `router.dismissTo('/(tabs)')`; Back/Submit locked while a request is
-    out. `mode="signup"` (and `kyc.tsx`) unchanged — its tests pass with no assertion changed. A source pin forbids `'/'` as a target in
-    the new group.
+    exactly as before, and a notice with NO `resend` field renders as `null`. The 3.13a card tests pass unchanged except: the map pin
+    gains `IDENTITY_CHECK_HOW_KEY_WHEN_RESEND`, and the card fixture gains `resend` where a new leg needs it.
+12. **The mobile flow (DL11).** `IdentityDocumentsFlow mode="resend"`: no details step after the last capture, on resume, or on Back
+    from the review; the review shows no name/date rows and the PQ1 Submit label; the resend route on Submit; the typed-route link and
+    the consent alternative block absent on all five surfaces (F11); photo-level refusals stay in the flow; success, the "leave"
+    refusals (DL11 (e)) from any step, and a Submit timeout each leave with `router.dismissTo('/(tabs)')`; Back/Submit locked while a
+    request is out; the `(identity)` group shows no header and no swipe-back (a layout leg). `mode="signup"` (and `kyc.tsx`) unchanged —
+    its tests pass with no assertion changed. A source pin forbids `'/'` as a target in the new group.
 13. **Words (DL12, I7).** The PQ1/PQ2 keys exist in `en` and `hi` with the RULED words byte for byte (a test reads them from the locale
-    files against the ruling's text), each called through `t()`; no existing `identity_check.notice.*` value changed (diff of the block).
-14. **Retention and download unchanged.** The sweep, the exit marks and the download need no change: a live-DB leg shows an abandoned
-    re-send draft swept as `draft_abandoned` after 30 days; a joined member's earlier set is NOT swept; the download lists the earlier
-    set's photos as `held`; withdrawal / erasure marks every set's copies.
-15. **Fences.** The mark-function fence lists `supersedeAndSubmitIdentityDocumentSet` (if it marks anything; it stamps sets only — state
-    which) and stays green; the reach fence and the microcopy gate pass; no new permission key.
+    files against the ruling's text), each called through `t()`; the notice-copy test's exact key set gains the new
+    `identity_check.notice.*` keys and nothing else; no existing `identity_check.notice.*` value changed (diff of the block).
+14. **Retention and download.** The sweep, the exit marks and the download need no change for PQ4 A: a live-DB leg shows an abandoned
+    re-send draft of a joined member swept as `draft_abandoned` after 30 days (if PQ4 B: NOT swept, and the sweep's selection changes
+    — re-plan before Task 2.5); a joined member's earlier set is NOT swept; the download lists the earlier set's photos as `held`;
+    withdrawal / erasure marks every set's copies.
+15. **Fences.** `identity-documents-fence.test.ts` stays green: `SETS_WRITE` still lists only `kyc/identity-documents.ts` (where
+    `supersedeAndSubmitIdentityDocumentSet` lives); the mark-function list is unchanged (the new function stamps sets and marks no
+    copy); `STORAGE_REACHERS` unchanged. `identity-documents-import-fence.test.ts` gains `app/(identity)/send-photos.tsx` as a seed. The
+    microcopy gate passes; no new permission key.
 16. **Accessibility and device pass (Android, Hindi).** On the emulator: a member whose live row is "could not be read" sees the card
     with two buttons, sends three new photos through the gate, lands on Home with the PQ2 card; a staff save on the OLD photos in the
     admin is refused with the changed line; a second card state after staff record "could not be read" again offers the re-send again.
     TalkBack reads the card's text once and each button by its label. Recorded per screen ([[feedback_run_emulator_pass_without_asking]]).
-17. **Gates.** Typecheck, eslint, unit and live-DB suites green; `ci:local` on a FRESH container; the PR's GitHub `ci.yml` run is the
-    proof (ADR-0047). Every new behavioural test is shown RED against a mutant before it is trusted.
-18. **Records.** `deferred-work.md` 3.16-W5 and 3.16-DL11a get "Closed by" lines naming the commit (W5's "destroy" half recorded as NOT
-    built and why); Row 61 (a) and (i) dated lines; the `epics.md` stub a dated line; the sprint-status row and ledger.
+17. **Gates.** Typecheck, eslint, unit and live-DB suites green; the friction-budget declaration for the new and changed
+    `apps/mobile/` files (a `friction-budget.md` row or a recorded disposition) committed BEFORE `ci:local`; `ci:local` on a FRESH
+    container; the PR's GitHub `ci.yml` run is the proof (ADR-0047). Every new behavioural test is shown RED against a mutant before it
+    is trusted.
+18. **Records.** `deferred-work.md` 3.16-W5 and 3.16-DL11a get "Closed by" lines naming the commit (W5's "destroy" half recorded as
+    "not addressed" and why); `3.13a-G3` a dated line (the new `resend` field meets the same strict-contract hazard); Row 61 (a) a dated
+    line (PQ1 ruled and built; PQ2–PQ4 ride on I7 and (i), named); Row 61 (i) a dated line; Row 61 (f) a dated line "re-run OWED" for
+    the changed admin screens (3.16's R50 rule), then the re-run's line; the `epics.md` stub a dated line; the sprint-status row and
+    ledger.
 
 ## Tasks / Subtasks
 
 - [ ] **Task 0 — governance FIRST (AC: 1)** ([[feedback_governance_commits_precede_implementation]])
   - [ ] 0.1 `git fetch origin`; re-read every number in the header across every ref AND worktree (decision, migration, ledger letter,
-        roster); confirm no production mobile release (DL9); rebase onto `origin/main` if it moved and re-check F1–F19 by FUNCTION.
-  - [ ] 0.2 Put O1–O5 to BigDev (question dialogs, recommendation first); record the answers verbatim in the Debug Log.
+        roster); confirm with BigDev no production mobile release (DL9); rebase onto `origin/main` if it moved and re-check F1–F20 by
+        FUNCTION.
+  - [ ] 0.2 Put O1, O2 and O5 to BigDev (question dialogs, recommendation first; O3 is PQ5 and O4 is PQ3 now); record the answers
+        verbatim in the Debug Log.
   - [ ] 0.3 Amend DLs, ACs, the Policy-meaning sentence and the told lines to the answers; grep the OLD wording of any changed
         decision across the whole file ([[feedback_story_validate_footguns]] #71 (a)).
-  - [ ] 0.4 Write the author-commit (`-546` if free) — DL1–DL14 as answered, O5's staff words verbatim, "Supersedes no ratified text",
-        Policy meaning — commit it ALONE, before any record it governs.
-  - [ ] 0.5 Show BigDev the Hindi of PQ1/PQ2; then write `trustee-panel-routing-note-2026-12-0X-3-16a-resend-unclear-photos.md` from the
-        template (question, the one deciding fact, options with honest costs, at-stake, trust, plain English, EVIDENCE with E4 commands
+  - [ ] 0.4 Write the author-commit (`-546` if free) — DL1–DL14 as answered, O5's staff words verbatim, Policy meaning; "Supersedes
+        no ratified text", and NAMES `-532` item 9 (the destroy record's scope, DL7 (d) — amended only if PQ3 is A; the entry states
+        both branches) and widens WHEN `-534` item 1 (b)'s line fires (staff-only, no new words) — commit it
+        ALONE, before any record it governs.
+  - [ ] 0.5 Show BigDev the Hindi of PQ1 (how line, button, Submit label), PQ2, PQ3, PQ4 and PQ5; then write
+        `trustee-panel-routing-note-2026-12-0X-3-16a-resend-unclear-photos.md` from the template (PQ1–PQ5 each: question, the one
+        deciding fact, options with honest costs, at-stake, trust, plain English; told lines T1, T2, T4; EVIDENCE with E4 commands
         RUN and non-empty); commit it alone; BigDev sends it ("Shown to Panel" = sent, [[feedback_shown_to_panel_means_sent]]).
-  - [ ] 0.6 Records (additive, dated): Row 61 (a) dated line (the note sent); `deferred-work.md` 3.16-W5 "trigger fired — owned by
-        row 3-16a, story file …"; the `epics.md` 3.16a stub a dated line naming the story file.
+  - [ ] 0.6 Records (additive, dated): Row 61 (a) dated line (the note sent; PQ2–PQ4 named as riding on I7 and (i));
+        `deferred-work.md` 3.16-W5 "trigger fired — owned by row 3-16a, story file …"; the `epics.md` 3.16a stub a dated line naming
+        the story file.
   - [ ] 0.7 When the Panel rules: a Trustee-ratified entry committed alone; the note's ruling block filled; any change to PQ1/PQ2 words
-        carried into DL12 / AC 13 before Task 6.
+        carried into DL12 / AC 13 before Task 6; PQ3's answer into DL7 (d) / (e) / AC 8 before Task 2.3 / 3.3 / 4.2, PQ4's into F13 /
+        AC 14 before Task 2.5, PQ5's into DL3 / DL4 before Task 3.2
+        (grep the old wording across the file, #71 (a)); PQ1 C ⇒ the Policy-meaning sentence re-written.
 - [ ] **Task 1 — schema (AC: 2)**
-  - [ ] 1.1 `0228` per DL1 (hand-written; journal entry added by hand; never `drizzle-kit generate`); the drizzle table mirrors it.
-  - [ ] 1.2 Live-DB legs of AC 2 (raw SQL for the guard legs; never `ALTER` a shared table in a test — [[project_test_only_ddl_use_pg_temp_clone]]).
+  - [ ] 1.1 `0228` per DL1 (hand-written; journal entry added by hand; never `drizzle-kit generate`; the replaced guard keeps every
+        existing RAISE message byte for byte — scan the added lines for escapes); the drizzle table
+        (`packages/domain/src/schema/member_identity_documents.ts`) gains the column and the renamed index.
+  - [ ] 1.2 Live-DB legs of AC 2 (raw SQL for the guard legs; the CHECK leg by INSERT; never `ALTER` a shared table in a test —
+        [[project_test_only_ddl_use_pg_temp_clone]]); the regression spec's two expected edits (AC 2), nothing else.
 - [ ] **Task 2 — domain (AC: 3, 4, 6, 14)**
-  - [ ] 2.1 DL2's read filter, `readEarlierIdentityDocumentSets`, `supersedeAndSubmitIdentityDocumentSet` (supersede FIRST).
-  - [ ] 2.2 DL3's `identityDocumentResendIneligibility` + one unit leg per table row; export through the package index.
-  - [ ] 2.3 `routeStateProblem`: the `set_id` check (DL6) and the `destroy` branch's current-set conjunct (DL7 (d)).
-  - [ ] 2.4 `readMemberIdentityCheckNotice` + the queue page read compute DL3 (bounded; one query for the page).
-  - [ ] 2.5 AC 14's retention legs.
-- [ ] **Task 3 — contracts + API (AC: 5, 7, 8, 9, 10)**
+  - [ ] 2.1 In `kyc/identity-documents.ts`: DL2's read filter, `readEarlierIdentityDocumentSets`, `supersedeAndSubmitIdentityDocumentSet`
+        (completeness check, then supersede, then stamp).
+  - [ ] 2.2 In `member/identity-validation.ts`: DL3's `identityDocumentResendIneligibility` (order as DL3) + one unit leg per table row
+        and the `routeClosed` legs; export through the package index.
+  - [ ] 2.3 `RecordIdentityValidationInput` discriminated with `reviewedSetId` (DL6); `routeStateProblem`: the set check (DL6) and the
+        `destroy` branch's current-set conjunct only if PQ3 is A (DL7 (d)); the destroy HANDLER's current-set condition is Task 3.3.
+  - [ ] 2.4 `readMemberIdentityCheckNotice` (takes `routeClosed`; selects `decided_at`; doc comment updated) + the queue page read
+        (`decided_at` and the current `submitted_at` as columns; `routeClosed: undefined`) compute DL3 (bounded; one query for the page).
+  - [ ] 2.5 AC 14's retention legs (per PQ4's ruling).
+- [ ] **Task 3 — contracts + API (AC: 3, 5, 6, 7, 8, 9, 10)**
   - [ ] 3.1 Contracts: `set_id` (review, required), `document_id` (destroy, required), detail `documents_set_id` / `documents_sent_at` /
-        earlier sets, queue `new_photos`, notice `resend`; contract tests updated by name ([[project_contracts_tests_outside_tsc]] —
-        new required fields break fixtures; grep every fixture).
-  - [ ] 3.2 `gate()` → mode (DL4), the signup submit's refusal of `'resend'`, the NEW resend route + OpenAPI + audit action.
-  - [ ] 3.3 The review, link and destroy handlers per DL6 / DL7; the notice and queue handlers per DL8 / DL9.
-  - [ ] 3.4 API integration legs of AC 5 (a)–(f), 7, 8, 9, 10; 3.16's specs pass unchanged except the fixtures the new required
+        earlier sets, detail `new_photos`, queue `new_photos`, notice `resend` (and its header comment); contract tests updated by name
+        ([[project_contracts_tests_outside_tsc]] — new required fields break fixtures; grep every fixture).
+  - [ ] 3.2 `gate()` → mode (DL4, with the facts DL3 needs), the signup submit's refusal of `'resend'`, the NEW resend route (Fastify
+        schema, `memberWrite`, member session — no OpenAPI) + audit action; `packages/api-client` gains `kycDocumentsResend` and its
+        path in `kyc-documents-client.test.ts`.
+  - [ ] 3.3 The review (`body.set_id → reviewedSetId`), link and destroy handlers per DL6 / DL7 (under PQ3 A: record only for a
+        CURRENT-set copy); the notice handler resolves the seam
+        and maps `resend` by hand (`member-home/handlers.ts`); the queue handler per DL8.
+  - [ ] 3.4 API integration legs of AC 3 (per caller), 5 (a)–(g), 6 (identity untouched), 7, 8, 9, 10; 3.16's specs pass unchanged except the fixtures the new required
         fields force (each named in the Completion Notes).
 - [ ] **Task 4 — admin (AC: 7, 8, 9)**
   - [ ] 4.1 Send `set_id` on the review save; send the tile's `document_id` on destroy.
-  - [ ] 4.2 The "Earlier photos" section (O5 words) reusing the photo tile; the "New photos to check" label on the queue row and detail.
-  - [ ] 4.3 Component legs; a real-browser pass of the changed screens (Row 61 (f) was MET on the old screens — record the re-run).
-- [ ] **Task 5 — mobile, words-free parts (AC: 11, 12)**
-  - [ ] 5.1 `IdentityDocumentsFlow` `mode` prop (DL11); the `(identity)` group, `_layout.tsx`, `send-photos.tsx`.
-  - [ ] 5.2 The card's `documents_unreadable` + `resend` branches (DL10) and the override constant; the map pin test gains it.
-  - [ ] 5.3 Unit legs (flow in both modes; card per state; `'/'` forbidden in the new group).
+  - [ ] 4.2 The "Earlier photos" section (O5 words) reusing the photo tile (its `recordWillBeWritten` per DL7 (e)); the "New photos to check" label on the queue row and detail.
+  - [ ] 4.3 Component legs; Row 61 (f) dated line "re-run OWED" when the admin screens change, then a real-browser pass of the
+        changed screens and its dated line (AC 18).
+- [ ] **Task 5 — mobile, words-free parts (AC: 11, 12, 15)**
+  - [ ] 5.1 `IdentityDocumentsFlow` `mode` prop and every DL11 site: `nextStep`, the review's Back, the review's rows and Submit
+        label, `onUseTypedRoute` optional on the flow, `ConsentStep`, `CaptureStep` and the review, the consent alternative block, the
+        resend `onSubmit` and the "leave" codes at every step; the `api` `Pick` gains `kycDocumentsResend`.
+  - [ ] 5.2 The `(identity)` group: `_layout.tsx` (header hidden, swipe-back off), `send-photos.tsx`; registered with
+        `headerShown: false` in `apps/mobile/app/_layout.tsx`; the import fence gains the new seed.
+  - [ ] 5.3 The card's `documents_unreadable` + `resend` branches (DL10; a missing `resend` = `null`), the hook returns `resend`, and
+        the override constant; the map pin test gains it.
+  - [ ] 5.4 Unit legs (flow in both modes incl. resume and Back; card per state; the layout's header/gesture; `'/'` forbidden in the
+        new group).
 - [ ] **Task 6 — the ruled words (AC: 13) — ONLY after Task 0.7**
-  - [ ] 6.1 The new keys in `en` and `hi`, as ruled; the locale-vs-ruling leg; the microcopy gate.
+  - [ ] 6.1 The new keys in `en` and `hi`, as ruled; the notice-copy test's exact key set; the locale-vs-ruling leg; the microcopy
+        gate.
 - [ ] **Task 7 — device pass + gates (AC: 16, 17)**
   - [ ] 7.1 The Android pass in Hindi (TalkBack on and off), per screen; record what was NOT reached and why.
-  - [ ] 7.2 `ci:local` on a fresh container; the PR's `ci.yml`.
-- [ ] **Task 8 — records (AC: 18)** — W5 / DL11a "Closed by", Row 61 dated lines, the stub, the row and the ledger.
+  - [ ] 7.2 The friction-budget declaration for the `apps/mobile/` changes (a `friction-budget.md` row or a disposition), committed.
+  - [ ] 7.3 `ci:local` on a fresh container; the PR's `ci.yml`.
+- [ ] **Task 8 — records (AC: 18)** — W5 / DL11a "Closed by", `3.13a-G3` dated line, Row 61 (a) / (i) / (f) dated lines, the stub,
+  the row and the ledger.
 
 ## Dev Notes
 
@@ -466,11 +729,15 @@ cohort, closes the re-send as it closes the photos route (O3); a person still jo
    `submitted_at`; it does not know `superseded_at`, so on its own it would let the column be cleared or re-stamped. Two things are
    needed and neither alone is enough: the GRANT (today the app role may UPDATE `submitted_at` only — without
    `GRANT UPDATE (superseded_at)` the supersede is a permission error) and the RULE in a `CREATE OR REPLACE FUNCTION` that restates every
-   existing rule plus DL1 (d). ⛔ a second trigger. Test both directions (allowed once on a submitted set; refused otherwise).
+   existing rule plus DL1 (d), each existing RAISE message byte for byte (the regression spec's regexes, F16). ⛔ a second trigger.
+   Test both directions (allowed once on a submitted set; refused otherwise). The guard fires BEFORE the CHECK on an UPDATE — the
+   CHECK's own leg is an INSERT.
 4. **The signup flow's "not_pending ⇒ done".** In `'resend'` mode that reading is WRONG (it would show "sent" for a refused re-send).
-   DL11 routes every refusal Home; do not reuse `onSubmitted` for a refusal.
-5. **`readSubmittedIdentityDocumentSet` has five callers** (F4 + the destroy EXISTS). Read each after the change; the link route must
-   search earlier sets too, the review must not.
+   DL11 routes the "leave" refusals Home from the flow's own `onSubmit` (the review's catch-all would otherwise show a retry); do not
+   reuse `onSubmitted` for a refusal.
+5. **`readSubmittedIdentityDocumentSet` has FOUR callers** (F4), plus raw-SQL readers (the destroy EXISTS, `documents_held`, the
+   sweep). Read each after the change; per DL2 (d), the link and destroy routes search earlier sets too, the review and the detail's
+   current documents do not.
 6. **Clock ties.** `awaiting_review` compares two `clock_timestamp()` stamps. Seed the validation and the re-sent set in SEPARATE
    transactions; compare in SQL ([[project_db_clock_ordering_tests_tie]]); read `today` from the DB ([[project_ist_vs_utc_test_date_window]]).
 7. **Contracts tests are outside `tsc`.** New REQUIRED fields (`set_id`, `document_id`) break fixtures silently until the suite runs
@@ -486,17 +753,26 @@ cohort, closes the re-send as it closes the photos route (O3); a person still jo
     [[project_installed_debug_apk_cannot_reach_metro]]) — the AVD camera gives black stills, so the Aadhaar gate refuses on the AVD;
     3.16's device pass recorded how it reached the gate — reuse it.
 12. **vitest `-t` with parentheses** matches nothing and passes ([[project_vitest_t_filter_regex_false_green]]).
+13. **Import cycle.** `member/identity-validation.ts` imports `kyc/identity-documents.ts`; put DL3 in `identity-validation.ts`, never
+    the other way — a runtime ESM cycle typecheck cannot see ([[project_type_only_import_cycle_trap]]).
+14. **The header back arrow.** The flow's Back lock is hardware-only; a visible header or the swipe gesture pops the screen mid-Submit.
+    DL11 hides both; if a header is ever added, guard it with `beforeRemove` on a ref, never `usePreventRemove`.
+15. **Friction budget.** Any committed `apps/mobile/` change without a `friction-budget.md` row or disposition turns `ci:local` red
+    (12.4 went 40/41 on exactly this) — Task 7.2 before 7.3.
+16. **The seam lives in `apps/api`.** `packages/domain` cannot call `isManualFallbackEnabled`; the API resolves it and passes
+    `routeClosed` in (DL3). ⛔ seam read per queue row.
 
 ### What this story does NOT do
 
 - **A re-send after ANY other reason** — incl. `aadhaar_number_visible` (W5's "destroy" half). `-531` Q1 (b) B rules the re-send for
-  "could not be read" only; widening it is a Panel question. W5's destroy half is recorded as NOT built, with this reason, in its
-  "Closed by" line — ⛔ silently dropped.
+  "could not be read" only; widening it is a Panel question. W5's destroy half is recorded as "not addressed", with this reason, in
+  its "Closed by" line — ⛔ silently dropped.
 - **Correcting a typed name or date** (`3.13a-G1`, unchanged).
 - **The field worker's capture** (row `13-9`), **the at-death and fraud readers of the copies** (3.16-DL11c), **consent withdrawal
   alone** (3.16-DL11d), **a PDF / gallery pick** (3.16-DL11e).
 - **Any change to who counts as confirmed**, the N1a map, 3.13's awaited rule, or 6.39.
-- **A message when staff delete an earlier photo** (O4 (A); `-531` Q1 (c) A).
+- **A NEW message when staff delete an earlier photo** — PQ3 chooses between no message (A) and the existing reason line (B); no new
+  line is drafted either way.
 
 ### Previous story intelligence (3.16, 3.13a)
 
@@ -523,16 +799,19 @@ and 3.13a built on, unchanged at the pin. The relevant behaviours are in the mem
 
 ### Project Structure Notes
 
-- Domain: `packages/domain/src/kyc/identity-documents.ts` (reads, supersede-and-submit, DL3 beside the access rule),
-  `packages/domain/src/member/identity-validation.ts` (writer, notice, queue), `packages/domain/src/schema/member_identity_documents.ts`,
-  `packages/domain/migrations/0228_*.sql`.
+- Domain: `packages/domain/src/kyc/identity-documents.ts` (reads, supersede-and-submit — the only file allowed to write the sets
+  table), `packages/domain/src/member/identity-validation.ts` (DL3 beside 3.13's rule; writer, notice, queue),
+  `packages/domain/src/schema/member_identity_documents.ts`, `packages/domain/migrations/0228_*.sql` + the journal.
 - Contracts: `packages/contracts/src/kyc/identity-documents.ts`, `packages/contracts/src/members/identity-check.ts`,
   `packages/contracts/src/members/identity-check-notice.ts`.
+- API client: `packages/api-client/src/index.ts` (`kycDocumentsResend`; the notice parse) + `packages/api-client/tests/kyc-documents-client.test.ts`.
 - API: `apps/api/src/modules/kyc-documents/{routes,handlers}.ts`, `apps/api/src/modules/identity-checks/{routes,handlers}.ts`,
-  `apps/api/src/modules/member-home/handlers.ts`, `apps/api/src/audit/audit-sink.ts`.
+  `apps/api/src/modules/member-home/handlers.ts`, `apps/api/src/audit/audit-sink.ts` (the seam: `apps/api/src/modules/kyc/manual-fallback-seam.ts`, read only).
 - Admin: `apps/admin/src/modules/identity-checks/{IdentityCheckDetailPage,IdentityChecksPage,UploadedDocuments,hooks,i18n-en}.ts(x)`.
-- Mobile: `apps/mobile/app/(identity)/{_layout,send-photos}.tsx` (NEW), `apps/mobile/components/identity-documents/IdentityDocumentsFlow.tsx`,
-  `apps/mobile/components/identity-check/{IdentityCheckNoticeCard.tsx,identity-check-notice-keys.ts}`.
+- Mobile: `apps/mobile/app/(identity)/{_layout,send-photos}.tsx` (NEW), `apps/mobile/app/_layout.tsx` (register the group),
+  `apps/mobile/components/identity-documents/{IdentityDocumentsFlow,ConsentStep,CaptureStep,DetailsAndReview}.tsx`,
+  `apps/mobile/components/identity-check/{IdentityCheckNoticeCard.tsx,identity-check-notice-keys.ts,useIdentityCheckNoticeQuery.ts}`.
+- Tests named by the ACs: F16's list. `friction-budget.md` (Task 7.2).
 - Words: `packages/i18n/locales/{en,hi}/common.json` (Task 6 only).
 
 ### References
@@ -566,3 +845,4 @@ and 3.13a built on, unchanged at the pin. The relevant behaviours are in the mem
 | Version | Date | Change |
 |---|---|---|
 | v1.0 | 2026-12-02 | Created (`bmad-create-story 3.16a`): backlog → ready-for-dev. DL1–DL14 PROPOSED; O1–O5 for BigDev at Task 0.2; PQ1 / PQ2 drafted for ONE Panel note (Task 0.5); 3.16-W5's trigger fired. ⛔ code. |
+| v1.1 | 2026-12-02 | Validated (`bmad-create-story validate 3.16a`; three read-only verifiers — code claims, governance, design — each critical spot-checked in the repo; BigDev: "all"). Governance: T3 / O4 → **PQ3** (the note told the Panel a person awaiting a check IS told; telling a re-sending member nothing narrows it); the 30-day sweep of a joined member's never-sent re-send draft → **PQ4** (`-531` Q2 A does not name the group; F13 relabelled "our reading"); PQ1 draft restores `-508` item 1's ruled tail ("Staff may phone you …") and gains the re-send Submit label; PQ2's options corrected (no "sent" screen exists; A and B stop showing the `-502` Q2 C reason and the meeting line); O3 → **PQ5** (the switch narrows a ratified route for a group; `-532` item 6 is the author's); `-508` row split (Consequence 1 is the author's); the author-commit names `-532` item 9 and `-534` item 1 (b); O5's line "Kept as the person's other ID photos are."; O1 (A) cited to `-502` item 3. Code: AC 2 names the regression spec's two expected edits and keeps the guard messages byte for byte, the CHECK leg by INSERT; `kyc.incomplete` → `kyc_documents.incomplete`; DL3 ordered (photos already sent before the switch), placed in `member/identity-validation.ts` (import cycle), the seam passed in by the API; DL4 corrected (no OpenAPI, status takes no lock, per-route codes); DL6 `reviewedSetId`; DL2 order and per-caller reach; DL9 required `resend` + named fixture edits; DL11 rewritten per site (details step, Back, review rows, Submit label, five typed-route surfaces, the alternative block, "leave" codes, header and swipe-back hidden, root-layout registration); F2, F4 (four callers), F5, F6, F7, F11, F13, F16 (fences, pins, friction budget), F20 corrected or added; Traps 13–16; AC 17 / Task 7.2 friction budget; AC 18 / Task 8 add `3.13a-G3` and Row 61 (f). Then a fresh-context review of this patch found 20 more (2 HIGH, both this pass's own): PQ3 A's conjunct ALONE would have rolled back the deletion (the destroy handler records whenever the member is awaited — DL7 (d) now conditions the handler); upload's unlocked pre-check makes a death report answer `kyc.not_pending` there (DL4 / AC 5 (e)); AC 5 (e) excludes `not_joined` / `route_closed`, resend in `'signup'` mode named; AC 10 names two more broken assertions and keeps the contracts legs failing for their own reason; DL7 (e) the earlier tile's confirm text; detail `new_photos`; the queue's existing columns; DL3 table split; Task tags; F2 / F11 / DL11 (c) precision; header numbers; `-508` Consequence 1's type; Q2's quote attribution. ⛔ code. |

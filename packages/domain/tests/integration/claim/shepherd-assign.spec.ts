@@ -10,7 +10,7 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { claimId as toClaimId, memberId as toMemberId } from '../../../src/ids/index.js';
@@ -112,7 +112,10 @@ async function shepherdEvents(tx: ReturnType<typeof getTx>['tx'], streamId: stri
   return tx
     .select()
     .from(schema.eventsLog)
-    .where(and(eq(schema.eventsLog.streamId, streamId), eq(schema.eventsLog.eventType, 'claim.shepherd_assigned')));
+    .where(and(eq(schema.eventsLog.streamId, streamId), eq(schema.eventsLog.eventType, 'claim.shepherd_assigned')))
+    // ORDERED: the reassign test reads `events[1]` as the re-emit. An unordered SELECT returns rows in no guaranteed order, and a CI run
+    // once returned the first assignment there (`previous_shepherd_actor_id` null). `(stream_id, event_version)` is unique.
+    .orderBy(asc(schema.eventsLog.eventVersion));
 }
 
 describe.skipIf(!hasDatabase)('shepherd assignment (PARIWAR_A scope)', () => {

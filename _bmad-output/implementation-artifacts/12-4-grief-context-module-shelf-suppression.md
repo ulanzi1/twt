@@ -43,7 +43,7 @@ the first COMMIT on any branch (`-366` decision 6).
 
 # Story 12.4: Grief-Context Module Shelf Suppression — State-Machine-Enforced + Structural-Not-Cosmetic Invariant `[GOVERNANCE]`
 
-Status: ready-for-dev
+Status: in-progress
 
 ## ⭐⭐ WHAT THIS STORY IS, IN ONE PARAGRAPH
 
@@ -637,8 +637,8 @@ a dated line for Q2; Q2 has no row (it holds no go-live).
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — governance FIRST (no code before 0.3)**
-  - [ ] 0.1 `git fetch origin`; `git diff --name-only 343b63d0..origin/main -- packages apps scripts`; re-locate G1–G20 by
+- [x] **Task 0 — governance FIRST (no code before 0.3)**
+  - [x] 0.1 `git fetch origin`; `git diff --name-only 343b63d0..origin/main -- packages apps scripts`; re-locate G1–G20 by
         function; re-grep the NUMBERS on every ref and worktree ([[feedback_check_story_branches_before_analysis]]). Re-confirm
         G3 (the three producers) and the directory trace (REACHABLE, above) by function — if either moved, record what changed.
   - [x] 0.2 ANSWERED 2026-12-02 (BigDev, verbatim: *"QE1 Yes, QE8 No, KD-3 send it to panel"*): QE1 B; QE8 "No" ⇒ §0 ⇒
@@ -679,51 +679,51 @@ a dated line for Q2; Q2 has no row (it holds no go-live).
           finding above). Roster Row 54 (b): a dated line — counsel's right-of-access question now also covers Q2 (leaving the offer
           records out of a death-reported member's download); the counsel file is amended only when it is next opened, not
           here.
-- [ ] **Task 1 — domain (AC1, AC3)**
-  - [ ] 1.1 `readOfferSectionPresence` in `marketplace/shelf.ts` — one `listShelfModulesForMember(…, { limit: 1, logger })`
+- [x] **Task 1 — domain (AC1, AC3)**
+  - [x] 1.1 `readOfferSectionPresence` in `marketplace/shelf.ts` — one `listShelfModulesForMember(…, { limit: 1, logger })`
         call (`items.length > 0 || hasInterests`; `nextCursor` NOT counted — QE2); a stop returns before any module read. A
         quiet logger (QE2). Exported via `marketplace/index.ts` (it re-exports `shelf.js`).
-  - [ ] 1.2 Live-DB spec (AC1) and the query-capture leg (AC3). Every leg RED against a mutant (drop the stop check; swap P5
+  - [x] 1.2 Live-DB spec (AC1) and the query-capture leg (AC3). Every leg RED against a mutant (drop the stop check; swap P5
         for the overlay only — the settled leg must go red; drop P4 — the approved-claim innocent leg must go red; drop the
         interests half).
-- [ ] **Task 2 — contracts + API + client (AC2, AC4)**
-  - [ ] 2.1 `MemberHomeSectionsResponse` (`.strict()`, `{ offers: z.boolean() }`) in `packages/contracts/src/members/`, exported
+- [x] **Task 2 — contracts + API + client (AC2, AC4)**
+  - [x] 2.1 `MemberHomeSectionsResponse` (`.strict()`, `{ offers: z.boolean() }`) in `packages/contracts/src/members/`, exported
         through `members/index.ts`; the file header carries QE10's frozen-key rule; contract key-set test. ⚠ contracts tests run
         outside tsc ([[project_contracts_tests_outside_tsc]]).
-  - [ ] 2.2 `member-home/routes.ts` + `handlers.ts`: the route per QE10 — `logLevel: 'warn'`, the per-member `read` rate limit
+  - [x] 2.2 `member-home/routes.ts` + `handlers.ts`: the route per QE10 — `logLevel: 'warn'`, the per-member `read` rate limit
         (new imports), `Cache-Control: private, no-store`, `openScopeTx` / `closeScopeTx` as the module's handlers do. Do NOT
         touch `modules-shelf/` (G9).
-  - [ ] 2.3 `memberHomeSections(signal?)` in `createMemberAuthClient` beside `memberLockInStatus()` (`call(...)` takes the signal
+  - [x] 2.3 `memberHomeSections(signal?)` in `createMemberAuthClient` beside `memberLockInStatus()` (`call(...)` takes the signal
         as its 8th argument); the phone reaches it through the existing `lib/member-api.ts` `memberAuth` — NOT through
         `offersApi`.
-  - [ ] 2.4 API integration spec (AC2, incl. the 429 and the login-wall membership assertion) + log capture (AC4); extend
+  - [x] 2.4 API integration spec (AC2, incl. the 429 and the login-wall membership assertion) + log capture (AC4); extend
         `modules-shelf.test.ts`'s token scan to `member-home/` (AC8).
-- [ ] **Task 3 — mobile gate (AC5, AC6, AC7)**
-  - [ ] 3.1 `components/offer-shelf/useOfferSection.ts` on the G20 template (`useIdentityCheckNoticeQuery`): the query (QE5
+- [x] **Task 3 — mobile gate (AC5, AC6, AC7)**
+  - [x] 3.1 `components/offer-shelf/useOfferSection.ts` on the G20 template (`useIdentityCheckNoticeQuery`): the query (QE5
         options, `withReadTimeout`, G20's retry rule — QE4), mount / focus / foreground re-read (`cancelRefetch: false`),
         fail-closed mapping (`'present'` = `status === 'success' && data.offers` — QE4, TR13), the header comment (QE9 — no
         word "report", TR14). `clearHomeSectionsCache(client)` beside it (or in `components/offer-shelf/home-sections-cache.ts`
         — NOT in `lib/`, G19).
-  - [ ] 3.2 `OfferSection.tsx`: `null` unless `'present'`; on EVERY definite `'absent'` run `clearOffersCache` and reset the
+  - [x] 3.2 `OfferSection.tsx`: `null` unless `'present'`; on EVERY definite `'absent'` run `clearOffersCache` and reset the
         `shown` set (QE3 items 3, 5); hold the `shown` set and pass it to `OfferShelf`; expose the gate's `dataUpdatedAt` so the
         shelf refetches only after a fresh `'present'`, skipping the value current at the shelf's mount (QE3 item 2).
-  - [ ] 3.3 `useOfferQueries.ts`: remove `useOfferShelfQuery`'s `useFocusEffect` and `AppState` listener; refetch driven by the
+  - [x] 3.3 `useOfferQueries.ts`: remove `useOfferShelfQuery`'s `useFocusEffect` and `AppState` listener; refetch driven by the
         gate (QE3 item 2). Update its header comment (P5's reason kept, the mechanism moved) and `useShelfOffer`'s header (the
         home observer may now unmount — G12). `OfferShelf.tsx`: take the `shown` set as a prop.
-  - [ ] 3.4 `app/(tabs)/index.tsx`: `<OfferSection />` replaces `<OfferShelf />` (no comment quoting `<RenewalStatusWidget />` —
+  - [x] 3.4 `app/(tabs)/index.tsx`: `<OfferSection />` replaces `<OfferShelf />` (no comment quoting `<RenewalStatusWidget />` —
         TR38).
-  - [ ] 3.5 `app/(offers)/_layout.tsx`: the gate (QE3 item 4) — `null` + `router.dismissTo('/')` from an effect, never
+  - [x] 3.5 `app/(offers)/_layout.tsx`: the gate (QE3 item 4) — `null` + `router.dismissTo('/')` from an effect, never
         `<Redirect>`; titles stay in the layout.
-  - [ ] 3.6 `lib/session-context.tsx`: `clearHomeSectionsCache(queryClient)` at the four sites.
-  - [ ] 3.7 Tests AC5–AC8. ⚠ INVERT or MOVE the two existing P5 tests that go red (G18: the source pin in
+  - [x] 3.6 `lib/session-context.tsx`: `clearHomeSectionsCache(queryClient)` at the four sites.
+  - [x] 3.7 Tests AC5–AC8. ⚠ INVERT or MOVE the two existing P5 tests that go red (G18: the source pin in
         `offer-shelf-sources.test.ts`, `describe('the shelf is read again (P5)')` in `offer-shelf-render.test.ts`) — their
         property now lives in the gate; update the existing home-mount pin; widen the `expo-router` and `withReadTimeout`
         mocks (G18). Every new leg RED against a mutant (render `<OfferShelf />` unconditionally; leave the shelf's focus
         listener in; drop the layout gate; drop one clear site; clear only on a transition; derive `'present'` from
         `data?.offers`; keep `shown` inside `OfferShelf`).
-- [ ] **Task 4 — the philosophy (AC10)** — architecture §4.15 dated annotation (QE9).
+- [x] **Task 4 — the philosophy (AC10)** — architecture §4.15 dated annotation (QE9).
 - [ ] **Task 5 — verification**
-  - [ ] 5.1 Typecheck, eslint (per-package cwd — [[project_eslint_config_per_package_cwd]]), the microcopy gate (the
+  - [x] 5.1 Typecheck, eslint (per-package cwd — [[project_eslint_config_per_package_cwd]]), the microcopy gate (the
         `components/offer-shelf/*` glob covers the new files — G19; no copy is added by this story), mobile, API unit (the
         source fences live in the API unit suite — [[project_source_fence_lives_in_api_unit_suite]]), the partner-boundary and
         access-wrapper invariant scripts (QE11), API + domain live specs, and 12.3's server suppression legs.
@@ -847,13 +847,119 @@ leg RED-first against a mutant of its fix; assertions about time in SQL; refusal
 
 ### Agent Model Used
 
+Claude Opus 5.5 (`claude-opus-5-5`) — `bmad-dev-story 12.4`, 2026-12-02, in the story's own worktree.
+
 ### Debug Log References
+
+- **2026-12-02 — Task 0.1 re-run.** `git fetch origin`: `origin/main` is still `343b63d0` (the pin); `git diff 343b63d0..HEAD -- packages
+  apps scripts` is EMPTY, so every G fact derived at the pin holds unchanged. Re-located by function: `isDeathReportStanding`
+  (`claim/death-report.ts`), `ACCOUNT_FREEZE_EVENT_TYPE` / `ACCOUNT_UNFREEZE_EVENT_TYPES` / `getMemberAccountOverlay` /
+  `listAccountFrozenMemberIds` (`member/overlay.ts`), the `claim.intake_initiated` producers (two emits in `claim/icp.ts` —
+  `tryConverge` and `overrideIntakeAttempt` — both through `projectClaimState`), `NOT_DECEASED` (`member/directory-read.ts`) and the
+  "a SETTLED claim releases the freeze — the member reappears" leg (`directory-read.spec.ts`). Numbers: decisions newest `-544` (this
+  branch; `-541` on main), migrations newest `0227` (none added), ledger next `2026-12-02j`.
+- **Live DB.** A fresh `postgres:16.16-alpine` (`twt-pg-124`, :5461, DB `twt_dev`), migrated (227); the worktree needed `pnpm install
+  --frozen-lockfile` first (no `node_modules`).
+- **Mutants (every one RED, sources restored and byte-compared after):**
+  - domain (AC1 / AC3 spec, 6 legs): drop the stop check in `loadMemberAudienceContext` → 5 red; drop P5 (`isDeathReportStanding`) → the
+    settled / denied_no_appeal / closed leg red; drop P4 (`listAccountFrozenMemberIds`) → the approved-claim innocent leg red; drop the
+    interests half → the ended-offer-interest leg red.
+  - contract: drop `.strict()` → the key-set leg red.
+  - API (route spec + login wall): no `logLevel` → AC4 red; no rate limit → the 429 leg red; no session guard → 5 red (incl. the
+    login-wall walk and the new membership leg); no `Cache-Control` → AC2 red; no error mapping → AC4's forced-500 leg red. The
+    widened I2 token fence: forbidden tokens appended to `member-home/handlers.ts` → 3 red.
+  - mobile (`offer-section-render` + `offer-shelf-render` + `offer-shelf-sources`, 138 legs): `<OfferShelf />` unconditional → 17 red;
+    the shelf's focus / AppState listener left in → 4; the layout gate dropped → 8; the sign-out `clearHomeSectionsCache` dropped → 1;
+    clear only on a present → absent transition → 2; `'present'` from `data` alone → 3; `shown` kept inside `OfferShelf` → 1; retry
+    while `'present'` → 3; the shelf's `ready` guard dropped → 2; the skip-at-mount dropped → 1; the layout leaving on ANY error → 1;
+    `router.replace` for `dismissTo` → 8; clear on `'no_answer'` too → 2.
+- **Test-harness facts found (recorded, not story defects):** TanStack notifies observers on a `setTimeout(0)`, so a microtask-only
+  `act` never lands an answer — the new render test's `flush()` advances macrotasks; an IDLE `gcTime: 0` mutation is gc-removed on its
+  own, so "a pending interest survives" uses a really PENDING mutation (`execute` on a never-settling `mutationFn`) — which also makes
+  its removal proof of the explicit `clearOffersCache`, not of gc (TR1). The home tab imports widgets by the bare `components/…` path,
+  which vitest could not resolve (no test rendered the home tab before): `apps/mobile/vitest.config.ts` gains ONE alias (`^components/`
+  only) so AC5 can render the whole home screen.
+- **Microcopy gate:** first run flagged a COMMENT in `OfferSection.tsx` ("not counted" — the tone rule); reworded ("never counted
+  twice"); re-run clean. `access-wrapper`, `marketplace-module-state` and `partner-boundary` checks pass (QE11 — nothing tripped).
+  `turbo typecheck lint` for domain, contracts, api-client, api, mobile: 36/36.
+- **Task 5.2 — `ci:local` on a FRESH container** (`postgres:16.16-alpine`, :5461, recreated and migrated just before): **40/41** —
+  every job green incl. `integration-tests`, EXCEPT `test (unit)`: (1) `offer-section-render.test.ts` threw an UNCAUGHT `[i18n] missing
+  interpolation param 'partner'` — my own defect: the deep-link control leg answered the interest-form read with a generic body, so under
+  load the form rendered with no partner name (locally the read landed after the test ended); FIXED — the control holds every offer
+  read open (the screens mount and ask, render no answer); 3/3 clean runs after. (2) `wa-signup-step-render.test.ts` (an untouched file)
+  — one iOS announce leg red under load; 80/80 alone. Turbo stopped the other packages' unit tasks when mobile failed, so the WHOLE
+  job command was re-run (`env -u DATABASE_URL pnpm turbo run test --concurrency=4 --force`) after the fix: **37/37 tasks green**
+  (mobile 148 files / 3,059 tests). Recorded as a red run followed by a green re-run of that one job, not as one green run.
 
 ### Completion Notes List
 
 - 2026-12-02 — Ultimate context engine analysis completed - comprehensive developer guide created (`bmad-create-story 12.4`).
+- 2026-12-02 — **Task 1 (domain).** `readOfferSectionPresence(db, client, { pariwarId, memberId, logger? })` in `marketplace/shelf.ts`: ONE
+  `listShelfModulesForMember(…, { limit: 1 })` call, `items.length > 0 || hasInterests` (`nextCursor` not counted — W1 inherited), a
+  quiet default logger (the gate runs on every home focus). No second standing rule, no overlay or death-report SQL (I2). Live spec
+  `packages/domain/tests/integration/marketplace/offer-section-presence.spec.ts` (6 legs): QE1 B (offer / nothing / an interest on an
+  ENDED offer), frozen, settled / denied_no_appeal / closed each with `accountFrozen === false` beside a `false` gate, the innocent
+  finding through `recordFraudFinding` on a closable claim (true, unfrozen), on an approved claim (false, frozen), settled then innocent
+  (true), guilty open and guilty after settlement (false), withdrawn / anonymized / terminated (false), suspended (true), another
+  Pariwar (false); AC3 — a `client.query` spy sees NO `marketplace_` statement for a frozen member and sees them for the control.
+- 2026-12-02 — **Task 2 (contracts + API + client).** `MemberHomeSectionsResponse` (`{ offers: boolean }`, `.strict()`, the frozen-key
+  rule in its header) + contract test; `GET /api/v1/member/home-sections` in `member-home` — `requireMemberSession`, the per-member
+  `read` rate limit (`hook: 'preHandler'`), `logLevel: 'warn'`, `Cache-Control: private, no-store`, the member scope transaction, ONE
+  domain call, and any non-`ApiError` failure → ONE 500 `member_home.sections_internal` logged by error NAME only (the global handler
+  would log the message, which can carry ids). `memberHomeSections(signal?)` on `createMemberAuthClient` (+ client test, incl. "the
+  offers client has no such method"). API spec `member-home-sections.spec.ts` (401; true for the control; `false` BYTE-EQUAL for frozen,
+  settled-but-reported and nothing-to-show; `private, no-store` on every answer; 429 at `READ_RATE_MAX=2` with another member
+  unaffected; AC4 log capture with its positive control and a forced 500 carrying both ids); `login-wall.spec.ts` asserts the route is
+  in the walk, carries `MEMBER_SESSION_GUARD` and is not allowlisted; `modules-shelf.test.ts`'s I2 token scan widened to
+  `member-home/` (plus the standing-rule names, and "the gate makes exactly one marketplace call").
+- 2026-12-02 — **Task 3 (mobile).** `components/offer-shelf/useOfferSection.ts` (the gate: `'present' | 'absent' | 'no_answer'` from the
+  LATEST outcome — TR13; `withReadTimeout`; no retry while `true` is held, else one, never on a 4xx / timeout; mount / focus /
+  foreground re-read with `cancelRefetch: false`; the philosophy in its header, with no "report" word) + `home-sections-cache.ts` (key
+  `['home-sections','v1',p,m]`, `gcTime: 0`, `clearHomeSectionsCache` — a file of its own so `session-context` imports no hook);
+  `OfferSection.tsx` (`null` unless `'present'`; clears the offers cache and the counted set on EVERY definite `'absent'`, never on
+  `'no_answer'`; owns the counted set; resets it on an account change); `OfferShelf.tsx` takes `shown` + `gateUpdatedAt` and re-reads
+  only on a NEW gate value (skipping the mount value; guarded by `useOffersReady` — TR2); `useOfferShelfQuery` lost its focus / AppState
+  listener (headers updated, incl. `useShelfOffer`'s); home mounts `<OfferSection />` in the same slot; `(offers)/_layout.tsx` renders
+  `null` while unanswered, leaves with `router.dismissTo('/')` (+ clears) on a definite no or on an error with no earlier `true`, and
+  KEEPS the Stack after an earlier `true` on a failed re-read; `clearHomeSectionsCache` at the four session sites. Tests: new
+  `offer-section-render.test.ts` (30 legs — AC5 incl. the whole home screen in hi and en with a positive control, AC6, AC7 incl. the
+  three deep-linked screens with a control, and the gate's own re-read moved from 12.3 P5); `offer-shelf-render.test.ts` — the P5
+  describe INVERTED (no listener of its own; re-read on a fresh gate value, joining a running read, never when disabled);
+  `offer-shelf-sources.test.ts` — the AC8 fences. Mobile suite: 148 files / 3,059 tests.
+- 2026-12-02 — **Task 4.** Architecture §4.15 "Surface composition": a dated, additive annotation (the philosophy + the mechanism).
 
 ### File List
+
+New:
+- `packages/domain/tests/integration/marketplace/offer-section-presence.spec.ts`
+- `packages/contracts/src/members/home-sections.ts`
+- `packages/contracts/tests/members-home-sections.test.ts`
+- `packages/api-client/tests/member-home-sections-client.test.ts`
+- `apps/api/tests/integration/member-home-sections.spec.ts`
+- `apps/mobile/components/offer-shelf/useOfferSection.ts`
+- `apps/mobile/components/offer-shelf/OfferSection.tsx`
+- `apps/mobile/components/offer-shelf/home-sections-cache.ts`
+- `apps/mobile/tests/unit/offer-section-render.test.ts`
+
+Modified:
+- `packages/domain/src/marketplace/shelf.ts`
+- `packages/contracts/src/members/index.ts`
+- `packages/api-client/src/index.ts`
+- `apps/api/src/modules/member-home/handlers.ts`
+- `apps/api/src/modules/member-home/routes.ts`
+- `apps/api/tests/integration/login-wall.spec.ts`
+- `apps/api/tests/unit/modules-shelf.test.ts`
+- `apps/mobile/components/offer-shelf/OfferShelf.tsx`
+- `apps/mobile/components/offer-shelf/useOfferQueries.ts`
+- `apps/mobile/app/(tabs)/index.tsx`
+- `apps/mobile/app/(offers)/_layout.tsx`
+- `apps/mobile/lib/session-context.tsx`
+- `apps/mobile/tests/unit/offer-shelf-render.test.ts`
+- `apps/mobile/tests/unit/offer-shelf-sources.test.ts`
+- `apps/mobile/vitest.config.ts`
+- `_bmad-output/planning-artifacts/architecture.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/implementation-artifacts/12-4-grief-context-module-shelf-suppression.md`
 
 ### Change Log
 

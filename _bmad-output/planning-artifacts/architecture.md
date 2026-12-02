@@ -3254,6 +3254,15 @@ copy, durability surfaces remain horizontal in their own sections; the actor-cla
   - **Surface composition** — Module Shelf suppression in frozen-account states for
     member-class; nominee-class console emphasizes reconciliation surfaces; admin-class
     emphasizes decision surfaces.
+    - *2026-12-02 — Story 12.4 (Decision `2026-12-02-542` QE9; additive, the text above
+      unchanged):* **the Trust does not market to grieving families; absence is the
+      architectural commitment, not cosmetic concealment.** Mechanism: one member read
+      outside the offer routes (`GET /api/v1/member/home-sections` → `{ offers }`) decides
+      whether the offers section EXISTS on the phone — the shelf, its reads and counts, and
+      the `(offers)` screens are mounted only on a fresh `true`; for a frozen or
+      death-reported member nothing offer-related is mounted, asked for or cached, and it
+      stays absent after the claim is settled (`-486` R4 A). The offer routes' own server
+      refusal stays the authority (12.3).
   - **Interaction tone** — nominee uses witness-not-bailiff cadence; member uses
     neutral-action cadence.
 - **Durable nominee-facing access path.** A nominee-facing surface (e.g., long-term

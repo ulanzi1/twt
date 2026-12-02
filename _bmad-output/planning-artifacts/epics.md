@@ -2261,6 +2261,8 @@ changes how an identity counts as verified — and so who passes Story 6.39's id
 > `ready-for-dev`). The earlier set is KEPT (BigDev, O1 A — Story 3.16's retention); the build is author-commit
 > [`-546`](../../.decision-log.md#decision-2026-12-02-546). The new "how" line went to the Panel with four further questions in
 > `trustee-panel-routing-note-2026-12-02-3-16a-resend-unclear-photos.md` — SENT 2026-12-02, ⏳ ruled. The text below is kept as written.
+> **2026-12-02 — RULED:** [`-547`](../../.decision-log.md#decision-2026-12-02-547) (Trustee-ratified, DR + KB) — the "how" line approved
+> (Q1 A), and Q2 B, Q3 A, Q4 A, Q5 A; the brief's "approved by the Panel BEFORE it is used" is met for the words.
 
 As a member whose identity photos staff could not read, I want to send them again from my phone, so that I can finish the identity check
 without a meeting.

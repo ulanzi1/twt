@@ -35,10 +35,21 @@ Everything else — how the photos are stored, the staff screens, the database, 
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-02 — Decision `2026-12-02-547` (Trustee-ratified, DR + KB)
 >
-> **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new
-> decision id. Everything below is then kept **unedited** as the questions **as they were put**
+> As relayed by BigDev: *"by DR and KB / Q1 A, Q2 B, Q3 A, Q4 A, Q5 A"* — all our suggestions.
+>
+> - **Q1 — A:** the new "how" line, the "Send new photos" button and the "Send these photos" label approved as written, English and
+>   Hindi.
+> - **Q2 — B:** while new photos wait, the card says *"We have your new photos. Staff will check them."* with the "Ask for help"
+>   button; no time is promised.
+> - **Q3 — A:** told nothing when staff delete an OLDER set's Aadhaar photo while the person awaits a check.
+> - **Q4 — A:** a member's never-sent re-send photos are deleted 30 days after the last one was taken (what the deletion job does).
+> - **Q5 — A:** the re-send is not offered where the Trust makes DigiLocker the only way; a meeting stays open; photos already sent
+>   are still checked.
+>
+> NOT covered (see the decision): roster Row 61 (a)'s "reflected" half (the build) and the consent screen's 30-day sentence
+> (BigDev's); every legal half (counsel's, Row 61 (b)). Everything below is **unedited** — the questions **as they were put**
 > ([[feedback_supersede_never_reinterpret]]).
 
 ---

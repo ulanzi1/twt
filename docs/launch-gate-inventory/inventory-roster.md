@@ -1883,6 +1883,10 @@ a production build, the browser console (⛔ captured), the member app.
     and the send-screen label). It also asks Q2 (the card while new photos wait), Q3 (told when an OLDER Aadhaar photo is deleted
     during a check), Q4 (a member's never-sent re-send photos) and Q5 (the DigiLocker-only switch) — ⛔ in (a)'s text: they ride on
     (i) and on Story 3.16a's merge gate (its I7). (a) stays ⏳ OPEN — ⛔ ruled. ⛔ criterion is edited.
+  - **2026-12-02 — leg (a): the new "how" line APPROVED by the Panel in English and Hindi** —
+    [Decision 2026-12-02-547](../../.decision-log.md#decision-2026-12-02-547) Q1 A (Trustee-ratified, DR + KB), with its button and the
+    send-screen label; Q2 B, Q3 A, Q4 A, Q5 A ruled in the same entry (Story 3.16a builds each). (a) is ⛔ marked MET: its "reflected"
+    half needs the build (row `3-16a` on `main`, which is (i)), and the consent screen's 30-day sentence is BigDev's to add or not.
 
 ## Row 62 — Story 12.3: partner offers shown to members (decision-authored, `-538` / `-537`)
 

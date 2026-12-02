@@ -122,11 +122,13 @@ describe.skipIf(!hasDatabase)('Story 5.14 — the announcement channel poster, l
       for (let i = 0; i < (o.pools ?? 1); i += 1) {
         const poolId = randomUUID();
         poolIds.push(poolId);
+        // The WHOLE pool id: `(pariwar_id, pool_canonical_identifier)` is unique and three random hex characters collide (the same fix as `apps/api`'s
+        // announcement-channels spec).
         await c.query(
           `INSERT INTO pools (pool_id, pariwar_id, cycle_id, claim_case_id, pool_index, pool_canonical_identifier, support_category,
                               benefit_mechanism, fixed_amount, current_state, state_event_version, public_token)
            VALUES ($1, $2, $3, $4, $5, $6, 'death_support', 'pool', 500, 'spawned', 1, $7)`,
-          [poolId, pid, cycleId, claimCaseId, i + (o.firstPoolIndex ?? 0), `P-2026-10-${poolId.slice(0, 3)}`, poolDomain.mintPoolPublicToken()],
+          [poolId, pid, cycleId, claimCaseId, i + (o.firstPoolIndex ?? 0), `P-2026-10-${poolId}`, poolDomain.mintPoolPublicToken()],
         );
       }
       await c.query('COMMIT');

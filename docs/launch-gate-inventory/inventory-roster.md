@@ -1207,6 +1207,8 @@ observes these.
   - **2026-12-01 — (d): withdraw act built by 12.3 — copy approval is PQ3** (Story 12.3, on `story/12-3-member-module-shelf-eligibility-filter-scope-filter`, ⛔ landed): `POST /api/v1/member/offers/interests/:moduleId/withdraw` revokes every open `module_lead_handoff` consent of the member's lead on that offer (reason `member_withdrew_interest`), and the app's *"Withdraw my interest"* + one confirmation use the words [Decision 2026-12-01-537](../../.decision-log.md#decision-2026-12-01-537) Q3 A approved. **(d) stays OPEN** until the story lands; ⛔ "(d) MET". (i) is recorded only at `done`.
   - **2026-12-02 — (b): counsel's right-of-access question now also reaches a death-reported member's download** (Story 12.4, [Decision 2026-12-02-542](../../.decision-log.md#decision-2026-12-02-542) item 8). The 2026-12-02 note's Q2 asks the Panel whether the download keeps `partnerOfferInterests` / `partnerOfferVisits` after a death report (BigDev's answer: no; it narrows `-537` Q2 A). The counsel file is amended when it is next opened, not here. (i) unchanged (OPEN until 12.3 and 12.4 land).
   - **2026-12-02 — (b): Q2 RULED — B, [Decision 2026-12-02-544](../../.decision-log.md#decision-2026-12-02-544)**: while a death report stands, the member's download leaves out `partnerOfferInterests` and `partnerOfferVisits` (supersedes `-537` Q2 A in part, for such a member only). Counsel's right-of-access question stays OPEN; if counsel says the records must be given, Q2 returns to the Panel. Not yet built.
+  - **2026-12-02 — (i) MET: Stories 12.3 and 12.4 are both on `main`** (12.3: PR #365, `b3c85cc2`; 12.4: PR #366, `651f10e2`; both fast-forwarded, SHAs
+    unchanged). The criterion is that they landed, and they have. (a)–(h), (j) and (k) are unchanged. Not go-live (merge ≠ go-live).
 
 ## Row 55 — Story 12.5b: the partner's own form — an offer that sends nothing (decision-authored, `-485`)
 
@@ -1236,6 +1238,9 @@ observes these.
   - **2026-11-22 — Story 12.5b code review round 2 ([Decision 2026-11-22-491](../../.decision-log.md#decision-2026-11-22-491) for W15, [Decision 2026-11-22-492](../../.decision-log.md#decision-2026-11-22-492) for the totals overlap rule; ⛔ landed).** ⛔ leg moves: (c) and (d) stay open. What it changes for go-live: the visit purge (W15) runs on every tick whose role check is not refused, even when the `trust_sends` lapse or lead-fields purge threw — so a fault in that half of the sweep no longer holds the 90-day removal (the `twt_service` SELECT + DELETE grants on the visits are unchanged). Partner totals now refuse a period that overlaps a different one (409; `-492`), so a below-5 figure cannot be worked out by subtraction; the same period stays a correction. ⛔ new migration, ⛔ new grant.
   - **2026-11-22 — Story 12.5b `done`, LANDED on `main` by fast-forward (PR #335, `4db122e0..42e0202f`; `ci:local` 41/41 and GitHub CI green after one re-run of a timeout flake in `packages/domain/tests/db.test.ts`).** **(d)** — MET: the route marker (manifest v2, `lead_route` / `partner_form_url`; migrations `0216`, `0217`); the send guard (the lead, seal, handoff and projector paths refuse a `partner_form` offer, a database trigger backs them, the sweep cancels a stray row `partner_form_route`); the opener (`partner-form-link.ts`, `Linking.openURL` — ⛔ web view, ⛔ in-app browser tab); per-offer counts and staff-entered partner totals only (below 5 never shown; periods may not overlap — `-492`). Evidence: the story's Review Findings and Completion Notes (rounds 1–3), Decisions `-489`–`-492`. **(a), (b)** — MET (2026-11-22 line above). **(c)** — ⏳ OPEN: an agreement per partner (Q2 A; the totals, advisory). **The row stays `open`.** ⚠ "12-5b `done`" ≠ "an offer of this kind may be shown to members": nothing calls the opener yet (Story 12.3's shelf, KB-1), and the privacy policy must describe the 90-day visit record and its basis before go-live (counsel `lc-1`, KB-6). ⚠ Stated residual: the visit purge and member erasure can deadlock in a narrow window (no fixed lock order; the jobs login cannot take a row lock — `-490` (2)); W15 alarms and retries.
   - **2026-12-01 — pointer: a `partner_form` offer also waits on roster Row 62 `module-shelf-live`** ([Decision 2026-12-01-538](../../.decision-log.md#decision-2026-12-01-538) item 5): Story 12.3 builds the card, the R5 step (`partnerForm.notice` alone, then 12.5b's opener after the server's re-check) and the three card counts. ⛔ A leg of this row moves.
+  - **2026-12-02 — note (1): Story 12.4 is on `main`** (PR #366, `651f10e2`). The phone-side build of R4 is landed: the offers section is structurally
+    absent for a frozen / death-reported member, `partner_form` offers included, also after settlement ([`-486`](../../.decision-log.md#decision-2026-11-22-486)
+    R4 A). 12.5b built the narrow side (`openPartnerFormVisit` refuses both). No leg moves; nothing here is live.
 
 ## Row 56 — ADR-0047: GitHub's run record becomes the Trust's proof that the checks ran, and the written record is signed and applied (decision-authored, `-498`)
 
@@ -1932,6 +1937,17 @@ a production build, the browser console (⛔ captured), the member app.
     TalkBack runs the form was on screen after a recorded interest; this is consistent with a stray activation from the injected
     double tap, but NOT proven, so a HAND-driven TalkBack submit is owed, and nothing was looked at on iOS. (b), (c) and (e)
     are unchanged and OPEN. Not go-live (merge ≠ go-live).
+  - **2026-12-02 — (b) MET: Story 12.4 is on `main`** (PR #366, fast-forwarded `343b63d0..651f10e2`, 15 commits, SHAs unchanged; `ci.yml` on the PR tip,
+    run `46870447382`: 41 / 41 on attempt 2 — attempt 1 was 40 / 41, `integration-tests` red on ONE test of 9,366, an unordered read in
+    `shepherd-assign.spec.ts` that nothing on this branch touches, fixed by its own PR #367 — and on `main`, run `46898118800`: 41 / 41 on attempt 2 — attempt 1 was 40 / 41, `integration-tests` red on ONE test of 3,765, a unique-key collision in the seed of `announcement-channels.spec.ts` (three random hex characters named each pool), unrelated to this story and fixed by its own PR #368). The client's
+    structural absence is built: the shelf, its interests link, its queries, its counts and the three `(offers)` screens exist only behind a
+    fresh `true` from `GET /api/v1/member/home-sections`; for a frozen / death-reported member the answer is `false` and none of them is
+    mounted, asked for or cached, also after settlement ([`-486`](../../.decision-log.md#decision-2026-11-22-486) R4 A; the build is
+    [`-542`](../../.decision-log.md#decision-2026-12-02-542), varied by name in [`-545`](../../.decision-log.md#decision-2026-12-02-545)). The server
+    is unchanged and still the authority. **(b) is MET by this line, with `651f10e2`.** **(a)** was MET on 2026-12-02 (`b3c85cc2`). **(d) stays OPEN:**
+    BigDev ran a hand-driven TalkBack pass on a staged emulator for 12.4 and reported "all good" with no per-step detail, but it did not cover
+    the interest form's submit — 12.3's hand-driven submit is still owed — and nothing was looked at on iOS. (c) and (e) are unchanged and
+    OPEN. Not go-live (merge ≠ go-live).
 
 ## Row 63 — Story 12.4: the public directory after a death claim is closed (decision-authored, `-543`)
 

@@ -649,15 +649,15 @@ picks PQ1 C, Task 0.7 re-writes it ("sending new photos is not offered" for ever
         verbatim in the Debug Log.
   - [ ] 0.3 Amend DLs, ACs, the Policy-meaning sentence and the told lines to the answers; grep the OLD wording of any changed
         decision across the whole file ([[feedback_story_validate_footguns]] #71 (a)).
-  - [ ] 0.4 Write the author-commit (`-546` if free) — DL1–DL14 as answered, O5's staff words verbatim, Policy meaning; "Supersedes
+  - [x] 0.4 Write the author-commit (`-546` if free) — DL1–DL14 as answered, O5's staff words verbatim, Policy meaning; "Supersedes
         no ratified text", and NAMES `-532` item 9 (the destroy record's scope, DL7 (d) — amended only if PQ3 is A; the entry states
         both branches) and widens WHEN `-534` item 1 (b)'s line fires (staff-only, no new words) — commit it
         ALONE, before any record it governs.
-  - [ ] 0.5 Show BigDev the Hindi of PQ1 (how line, button, Submit label), PQ2, PQ3, PQ4 and PQ5; then write
+  - [x] 0.5 Show BigDev the Hindi of PQ1 (how line, button, Submit label), PQ2, PQ3, PQ4 and PQ5; then write
         `trustee-panel-routing-note-2026-12-0X-3-16a-resend-unclear-photos.md` from the template (PQ1–PQ5 each: question, the one
         deciding fact, options with honest costs, at-stake, trust, plain English; told lines T1, T2, T4; EVIDENCE with E4 commands
         RUN and non-empty); commit it alone; BigDev sends it ("Shown to Panel" = sent, [[feedback_shown_to_panel_means_sent]]).
-  - [ ] 0.6 Records (additive, dated): Row 61 (a) dated line (the note sent; PQ2–PQ4 named as riding on I7 and (i));
+  - [x] 0.6 Records (additive, dated): Row 61 (a) dated line (the note sent; PQ2–PQ4 named as riding on I7 and (i));
         `deferred-work.md` 3.16-W5 "trigger fired — owned by row 3-16a, story file …"; the `epics.md` 3.16a stub a dated line naming
         the story file.
   - [ ] 0.7 When the Panel rules: a Trustee-ratified entry committed alone; the note's ruling block filled; any change to PQ1/PQ2 words
@@ -841,6 +841,13 @@ and 3.13a built on, unchanged at the pin. The relevant behaviours are in the mem
   - Task 0.1 / DL9 — *"No release yet"* ⇒ ⛔ installed production app; `resend` is built required, ⛔ compatibility shim.
   - Every answer matches the PROPOSED text ⇒ Task 0.3 amends ⛔ DL, AC, the Policy-meaning sentence or a told line; O1 (B) was ⛔
     chosen ⇒ ⛔ sixth Panel question.
+- 2026-12-02 — Task 0.3: ⛔ amendment (every answer matched). Task 0.4: author-commit `2026-12-02-546` committed ALONE (`b364b197`).
+- 2026-12-02 — Task 0.5: BigDev read the Hindi (PQ1 how line, button, Submit label; PQ2 B; PQ3 B's existing line) — *"Hindi is fine"*;
+  the note `trustee-panel-routing-note-2026-12-02-3-16a-resend-unclear-photos.md` (Q1–Q5 = PQ1–PQ5; told lines T1, T2, T4) committed
+  ALONE (`b6596777`); E4 run at writing, every command returned results; two errors it caught were fixed before the commit (a
+  dropped glyph in the `-531` heading quote; a claim that the switch is off). BigDev: *"sent"* (channel and time ⛔ recorded).
+- 2026-12-02 — Task 0.6: dated lines — the note's status (SENT), roster Row 61 (a), `deferred-work.md` 3.16-W5 (trigger fired), the
+  `epics.md` 3.16a stub. Task 0.7 waits on the ruling.
 
 ### Completion Notes List
 

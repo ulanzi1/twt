@@ -2257,6 +2257,11 @@ changes how an identity counts as verified — and so who passes Story 6.39's id
 > comes back to you."* A stub — `bmad-create-story` writes it. Builds on Story 3.16 (its store, capture, gate and staff review). A go-live
 > leg of roster Row 61.
 
+> **2026-12-02 — story file written:** `_bmad-output/implementation-artifacts/3-16a-resend-unclear-identity-photos.md` (v1.1, validated;
+> `ready-for-dev`). The earlier set is KEPT (BigDev, O1 A — Story 3.16's retention); the build is author-commit
+> [`-546`](../../.decision-log.md#decision-2026-12-02-546). The new "how" line went to the Panel with four further questions in
+> `trustee-panel-routing-note-2026-12-02-3-16a-resend-unclear-photos.md` — SENT 2026-12-02, ⏳ ruled. The text below is kept as written.
+
 As a member whose identity photos staff could not read, I want to send them again from my phone, so that I can finish the identity check
 without a meeting.
 

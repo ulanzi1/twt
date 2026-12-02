@@ -1876,6 +1876,13 @@ a production build, the browser console (⛔ captured), the member app.
     the dated lines above stay true of the tree they ran on. **⚠ Leg (e)** (open) is unchanged but for one thing: an upload that is out is
     now SPOKEN, which the device re-run observed as silent — legs only, ⛔ a device re-run. Neither re-run is owed by `-534`; both are
     BigDev's to ask for. (e) is ⛔ marked MET.
+  - **2026-12-02 — leg (a): the note carrying the new "how" line SENT** (Story 3.16a, Tasks 0.5 / 0.6; BigDev: *"sent"*; the channel
+    and time ⛔ recorded). The note is `trustee-panel-routing-note-2026-12-02-3-16a-resend-unclear-photos.md`, committed alone at
+    `b6596777` on `story/3-16a-resend-unclear-identity-photos`; the build it serves is author-commit
+    [Decision 2026-12-02-546](../../.decision-log.md#decision-2026-12-02-546). Its Q1 is (a)'s line (English and Hindi, with its button
+    and the send-screen label). It also asks Q2 (the card while new photos wait), Q3 (told when an OLDER Aadhaar photo is deleted
+    during a check), Q4 (a member's never-sent re-send photos) and Q5 (the DigiLocker-only switch) — ⛔ in (a)'s text: they ride on
+    (i) and on Story 3.16a's merge gate (its I7). (a) stays ⏳ OPEN — ⛔ ruled. ⛔ criterion is edited.
 
 ## Row 62 — Story 12.3: partner offers shown to members (decision-authored, `-538` / `-537`)
 

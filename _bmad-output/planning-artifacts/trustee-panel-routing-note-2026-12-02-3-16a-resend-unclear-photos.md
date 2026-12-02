@@ -1,5 +1,8 @@
 # Trustee Panel routing note — sending new ID photos after staff could not read them: the new words a member sees, what the card says while new photos wait, whether a person is told when an older photo is deleted, how long unsent photos are kept, and whether the DigiLocker-only switch closes the way
 
+> **Status: SENT 2026-12-02** (BigDev: *"sent"*). Not recorded: the channel, the send time, and whether the text sent is identical
+> to this file as committed at `b6596777`. The E4 commands were run at writing on that commit (all returned results). ⏳ Awaiting
+> the ruling. The original status line follows.
 > **Status: WRITTEN 2026-12-02, NOT SENT.** Written from Story 3.16a (Task 0.5), which builds what you ruled on 29 November
 > (Q1 (b) B: a person whose photos were too unclear to check may send them again, once or more; a meeting stays open as well). You
 > said then that the new "how" line would come back to you; this is that note, with four further questions the build met. No member

@@ -15865,6 +15865,11 @@ Source: `bmad-code-review 3.16 on worktree`, round 1 — the findings and the 27
 - **3.16-W5 — a re-send after a destroy or an unreadable photo is not constructible.** The old submitted set stays and a second submit would hit the
   one-submitted-per-member unique index (23505, uncaught). Unreachable until row `3-16a-resend-unclear-identity-photos` (`-531` Q1 (b) B), which must
   supersede or replace the submitted set. Owner: row 3-16a. Trigger: that row's create-story.
+  - **2026-12-02 — trigger FIRED; owned by row 3-16a.** `bmad-create-story 3.16a` wrote
+    `_bmad-output/implementation-artifacts/3-16a-resend-unclear-identity-photos.md` (validated v1.1): migration `0228` makes ONE CURRENT
+    submitted set per member, the earlier set superseded and kept ([Decision 2026-12-02-546](../../.decision-log.md#decision-2026-12-02-546)
+    item 1). ⛔ Closed: the "Closed by" line waits for the commit that builds it. The "destroy" half (a re-send after a deletion) is
+    "not addressed" — no ruling covers it; widening the re-send is the Panel's.
 - **3.16-W6 — a missing staff display name blocks the destroy act even when no 3.13 record is written** (`pending-fee`, confirmed, a standing death
   report). Family 8 says a missing name blocks; DL8 is silent on the no-record paths. Owner: BigDev. Trigger: a staff member reports a blocked destroy.
 - **3.16-W7 — contract hygiene.** The A-route request schema accepts `uploaded_documents` and the two upload-only reasons, then always answers 400 from

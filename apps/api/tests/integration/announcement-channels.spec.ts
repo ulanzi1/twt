@@ -175,10 +175,12 @@ describe.skipIf(!hasDatabase)('Story 5.14 — the announcement channels API (AC2
       for (const [i, claimCaseId] of claimIds.entries()) {
         const poolId = randomUUID();
         poolIds.push(poolId);
+        // The canonical identifier carries the pool's WHOLE id: `(pariwar_id, pool_canonical_identifier)` is unique, and the first three hex
+        // characters of a random UUID collide about 0.15% of the time across the four pools of one Pariwar (a CI run died on it: 23505).
         await c.query(
           `INSERT INTO pools (pool_id, pariwar_id, cycle_id, claim_case_id, pool_index, pool_canonical_identifier, support_category, benefit_mechanism, fixed_amount, current_state, state_event_version, public_token)
            VALUES ($1, $2, $3, $4, $5, $6, 'death_support', 'pool', 500, 'spawned', 1, $7)`,
-          [poolId, pariwarId, cycleId, claimCaseId, o.poolIndexes?.[i] ?? i, `P-2026-10-${poolId.slice(0, 3)}`, poolDomain.mintPoolPublicToken()],
+          [poolId, pariwarId, cycleId, claimCaseId, o.poolIndexes?.[i] ?? i, `P-2026-10-${poolId}`, poolDomain.mintPoolPublicToken()],
         );
       }
       await c.query('COMMIT');

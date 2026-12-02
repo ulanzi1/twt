@@ -645,7 +645,7 @@ picks PQ1 C, Task 0.7 re-writes it ("sending new photos is not offered" for ever
   - [ ] 0.1 `git fetch origin`; re-read every number in the header across every ref AND worktree (decision, migration, ledger letter,
         roster); confirm with BigDev no production mobile release (DL9); rebase onto `origin/main` if it moved and re-check F1–F20 by
         FUNCTION.
-  - [ ] 0.2 Put O1, O2 and O5 to BigDev (question dialogs, recommendation first; O3 is PQ5 and O4 is PQ3 now); record the answers
+  - [x] 0.2 Put O1, O2 and O5 to BigDev (question dialogs, recommendation first; O3 is PQ5 and O4 is PQ3 now); record the answers
         verbatim in the Debug Log.
   - [ ] 0.3 Amend DLs, ACs, the Policy-meaning sentence and the told lines to the answers; grep the OLD wording of any changed
         decision across the whole file ([[feedback_story_validate_footguns]] #71 (a)).
@@ -832,6 +832,15 @@ and 3.13a built on, unchanged at the pin. The relevant behaviours are in the mem
 ### Agent Model Used
 
 ### Debug Log References
+
+- 2026-12-02 — Task 0.2 answers (BigDev, question dialog, verbatim):
+  - O1 — *"Keep them (Recommended)"* ⇒ O1 (A): the earlier set is kept as for a member (DL7 (a)).
+  - O2 — *"Not asked again (Recommended)"* ⇒ O2 (A): the re-send asks no name or date (DL5).
+  - O5 — *"Approve as drafted (Recommended)"* ⇒ the three staff lines verbatim: "New photos to check"; "Earlier photos"; "Sent before
+    the photos above. Kept as the person's other ID photos are."
+  - Task 0.1 / DL9 — *"No release yet"* ⇒ ⛔ installed production app; `resend` is built required, ⛔ compatibility shim.
+  - Every answer matches the PROPOSED text ⇒ Task 0.3 amends ⛔ DL, AC, the Policy-meaning sentence or a told line; O1 (B) was ⛔
+    chosen ⇒ ⛔ sixth Panel question.
 
 ### Completion Notes List
 

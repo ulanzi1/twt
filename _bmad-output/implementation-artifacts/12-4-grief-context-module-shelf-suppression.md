@@ -43,7 +43,7 @@ the first COMMIT on any branch (`-366` decision 6).
 
 # Story 12.4: Grief-Context Module Shelf Suppression — State-Machine-Enforced + Structural-Not-Cosmetic Invariant `[GOVERNANCE]`
 
-Status: in-progress
+Status: review
 
 ## ⭐⭐ WHAT THIS STORY IS, IN ONE PARAGRAPH
 
@@ -722,13 +722,13 @@ a dated line for Q2; Q2 has no row (it holds no go-live).
         listener in; drop the layout gate; drop one clear site; clear only on a transition; derive `'present'` from
         `data?.offers`; keep `shown` inside `OfferShelf`).
 - [x] **Task 4 — the philosophy (AC10)** — architecture §4.15 dated annotation (QE9).
-- [ ] **Task 5 — verification**
+- [x] **Task 5 — verification**
   - [x] 5.1 Typecheck, eslint (per-package cwd — [[project_eslint_config_per_package_cwd]]), the microcopy gate (the
         `components/offer-shelf/*` glob covers the new files — G19; no copy is added by this story), mobile, API unit (the
         source fences live in the API unit suite — [[project_source_fence_lives_in_api_unit_suite]]), the partner-boundary and
         access-wrapper invariant scripts (QE11), API + domain live specs, and 12.3's server suppression legs.
-  - [ ] 5.2 `ci:local` on a FRESH container ([[project_live_db_test_gotchas]]).
-  - [ ] 5.3 The device pass (AC9), recorded per screen.
+  - [x] 5.2 `ci:local` on a FRESH container ([[project_live_db_test_gotchas]]).
+  - [x] 5.3 The device pass (AC9), recorded per screen.
 - [ ] **Task 6 — landing records (at `done` only)** — AC11's dated lines and "Closed by" lines; sprint-status ledger entry.
 
 ## Dev Notes
@@ -890,6 +890,50 @@ Claude Opus 5.5 (`claude-opus-5-5`) — `bmad-dev-story 12.4`, 2026-12-02, in th
   — one iOS announce leg red under load; 80/80 alone. Turbo stopped the other packages' unit tasks when mobile failed, so the WHOLE
   job command was re-run (`env -u DATABASE_URL pnpm turbo run test --concurrency=4 --force`) after the fix: **37/37 tasks green**
   (mobile 148 files / 3,059 tests). Recorded as a red run followed by a green re-run of that one job, not as one green run.
+- **Task 5.3 — device pass, 2026-12-02 (AC9).** Pixel_9 AVD; a dev client BUILT from this worktree (`expo prebuild` + `run:android
+  --no-bundler`, installed 13:11); Metro from this worktree, the served bundle grepped for `memberHomeSections`, `home-sections-cache`,
+  `gateAtMount` and the layout's exit call before the legs that depended on them; the dev API on its OWN fresh container (:5462, not the
+  CI one) behind a throwaway logging / fault proxy on :3000; app language हिन्दी. Seeded by an untracked `apps/api/device-seed-12-4.local.ts`
+  through the real `authorModule` / `activateModule`, `projectClaimState` and the staff `recordFraudFinding` (deleted after, with the
+  copied `.env` files): one `partner_form` offer (LIC), one `trust_sends` offer, members A and B with OPEN claims (verifier_review), a
+  control. Real OTP sign-in. curl first: control `{"offers":true}`, A `{"offers":false}`, both `private, no-store`.
+  - **Home, frozen A** — the fee card, then "जीवन की घटनाएँ": NO offers section. Proxy: the gate (`home-sections`) and NO
+    `/member/offers` request across launch, background → foreground, and a tab switch back (home focus) — each re-read the gate only.
+  - ⚠ **DEFECT FOUND AND FIXED — the layout's exit route.** The deep links `twtp05://offer-interests` and `…/offer/<id>/interest` made no
+    offer request, but the app landed on the `(claim)` proxy screen ("क्या आप सदस्य A के परिजन हैं?…"), not Home: `router.dismissTo('/')`
+    — the story's QE3 item 4 / TR3 spelling — is AMBIGUOUS in expo-router (eleven route groups have an `index`) and resolved to
+    `(claim)/index`. The app's other "go home" calls name `'/(tabs)'`. FIXED: `router.dismissTo('/(tabs)')` (header comment says why);
+    the render legs and the sources fence now require `'/(tabs)'` and forbid `'/'` (mutant `'/'` → 8 legs RED). Metro's watcher missed
+    the edit (the bundle still held the old line) — restarted with `-c`, re-grepped (new line 2, old 0), and every later leg ran on it.
+    (After that relaunch the dev client first showed the `(claim)` screen left on the stack by the old bundle; Back → Home.)
+  - **Deep links on the fixed bundle, frozen A** — `offer-interests` and `offer/<id>/interest` with the app RUNNING: each lands on Home,
+    zero `/member/offers` requests; system Back from Home leaves the app (launcher on top) ⇒ ONE Home. COLD start (`am force-stop`, then
+    the link): each lands on Home, the gate read twice (home + the group layout), zero offer requests, Back leaves the app ⇒ ONE Home.
+  - **Settled (R4 A)** — `claim.settled` seeded on A's claim (DB `settled`), foreground: still NO section, gate only.
+  - **Innocent finding after settlement** — the staff path on A's settled claim, next foreground: the section RETURNS ("सदस्यों के लिए
+    ऑफ़र", both LIC cards); proxy order: `home-sections`, then `offers?limit=10`, then one `counts` (card_shown).
+  - **Leave-while-open, idle (TR12)** — A opens the interest form (title from the group layout), A is frozen server-side (a new open
+    claim), foreground: the form LEAVES to Home, the section gone, no crash (logcat: no FATAL / ScreenStackFragment / SIGSEGV), Back
+    leaves the app ⇒ ONE Home.
+  - **Innocent finding on an OPEN claim** — the staff path on A's new verifier_review claim: DB `closed` in the same transaction; next
+    foreground the section RETURNS. (Repeated for member B below.)
+  - **Leave-while-open, submit HELD on an unknown outcome** — Hindi picked, the proxy HOLDS `POST …/interest`, Agree and send; after
+    15 s the form shows "अभी तक जवाब नहीं आया…" + "फिर से जाँचें" and system Back is HELD (stays on the form — 12.3's lock). A frozen
+    server-side, foreground: the form LEAVES to Home anyway, no crash, Back leaves the app ⇒ ONE Home. Hold released: the held POST was
+    answered 404 by the server (12.3's refusal — I5), nothing recorded.
+  - **Member B (frozen, open claim), TalkBack ON** (TTS off; focus walked with 40 × TAB; speech from logcat): the home reading order is
+    "सदस्यता शुल्क. Heading" → "शुल्क का भुगतान करें. Button…" → "जीवन की घटनाएँ. Button…" → … → the four tabs, twice round — NO offers
+    heading, no "एलआईसी", no offer words. Then the innocent finding on B's OPEN claim (DB `closed`), foreground: the section returns
+    (gate, then shelf); with TalkBack on, the walk reaches it.
+  - **OBSERVATION (pre-existing, NOT changed here): a fresh OTP sign-in leaves TWO Home screens stacked** — after B signed in (no
+    relaunch), Back from Home showed a second Home and only the second Back left the app. Each Home mounts its own offers section, so
+    that load sent `card_shown` TWICE (DB `card_shown` 4 = A 1 + A 1 + B 2). Cold launches and deep links gave ONE Home. This story
+    did not touch the sign-in navigation (`app/_layout.tsx`, `(auth)`; `session-context.tsx` only gains the four clear calls); the 12.3
+    shelf (a counted set per mount) would count twice the same way. Raised to BigDev — not built, not deferred in a record yet.
+  - Every one of the 15 `/member/offers` requests in the proxy log falls in a window where the section was PRESENT (after an innocent
+    finding, before the next freeze); in every frozen window: none (the one 404 is the HELD submit sent while present).
+  - Teardown: TalkBack off / Google TTS re-enabled (arrival state), the API, proxy, Metro and AVD stopped, the device container removed.
+  - ⚠ NOT seen: a HAND-driven TalkBack pass (adb TAB walk only); an iOS device.
 
 ### Completion Notes List
 
@@ -927,6 +971,15 @@ Claude Opus 5.5 (`claude-opus-5-5`) — `bmad-dev-story 12.4`, 2026-12-02, in th
   describe INVERTED (no listener of its own; re-read on a fresh gate value, joining a running read, never when disabled);
   `offer-shelf-sources.test.ts` — the AC8 fences. Mobile suite: 148 files / 3,059 tests.
 - 2026-12-02 — **Task 4.** Architecture §4.15 "Surface composition": a dated, additive annotation (the philosophy + the mechanism).
+- 2026-12-02 — **Task 5.** `ci:local` 40/41 on a fresh container, `test (unit)` green on a full re-run after fixing my own test's
+  uncaught error (Debug Log). Device pass in Hindi (Debug Log, per screen): absent for frozen / settled-but-reported members across
+  launch, focus, foreground and deep links (running and cold), returns after the innocent finding (settled and open claims), the open
+  form — idle and with a held submit — leaves to ONE Home without a crash, TalkBack reads no offer on a frozen member's home. ONE defect
+  found and fixed: the layout's exit `dismissTo('/')` resolved to `(claim)/index` → now `dismissTo('/(tabs)')` (a VARIANCE from the
+  story's QE3 item 4 / TR3 spelling, same intent: the existing Home). One pre-existing observation raised (two Homes after a fresh
+  sign-in ⇒ a double `card_shown` for that load).
+- **Task 6 is NOT done by design** — its records are written only at `done` (merge ≠ go-live): Row 62 (b), Row 54 (i), Row 55 note (1),
+  and the "Closed by" lines for 12.1 C4 / C9, 12.3 KC-1, 12.5b KB-4, 12.5 K-7.
 
 ### File List
 
@@ -995,3 +1048,10 @@ Modified:
   MATCH our suggestions): Q1 B — off the directory while the death report stands; Q2 B — the download leaves out both offer
   sections while it stands (supersedes `-537` Q2 A in part). This story's build is UNCHANGED. Row 63 (a) MET, (b) OPEN; KD-1 / KD-3
   RULED, their builds owed to Story 12.4b (row `12-4b-after-a-death-report-directory-and-download`, minted 2026-12-02 by BigDev's choice).
+- 2026-12-02 — v1.7 (`bmad-dev-story 12.4`): Tasks 0.1–5.1 — the domain read, the contract, the member-home route, the client method,
+  the mobile gate (home section + `(offers)` layout), the shelf's re-read moved to the gate, the four clear sites, the §4.15
+  annotation; tests and fences, every new leg RED against a mutant. Code `62b1c6ae`, records `89dff274`.
+- 2026-12-02 — v1.8: Task 5.2 (`ci:local` 40/41 on a fresh container; `test (unit)` green on re-run after a test fix) and Task 5.3
+  (device pass in Hindi, recorded per screen). Defect found on the device and FIXED: the `(offers)` layout's exit now names
+  `'/(tabs)'` (`'/'` resolved to `(claim)/index`). Pre-existing observation raised: two Homes after a fresh sign-in. Status
+  in-progress → review. Task 6 (landing records) waits for `done`.

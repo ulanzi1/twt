@@ -289,6 +289,7 @@ Story 3.16's flow, ⛔ this one.
   (b) `DROP INDEX member_identity_document_sets_one_submitted_per_member_uq`; `CREATE UNIQUE INDEX
   member_identity_document_sets_one_current_submitted_per_member_uq ON member_identity_document_sets (member_id) WHERE submitted_at IS
   NOT NULL AND superseded_at IS NULL` (I1).
+  ⚠ 2026-12-03: built as `member_identity_document_sets_one_current_per_member_uq` (63-character limit) — see AC 2's dated line.
   (c) `GRANT UPDATE (superseded_at)` to the app role — the same role and form as `0223`'s `submitted_at` grant.
   (d) `CREATE OR REPLACE FUNCTION member_identity_document_sets_reject_mutation()` — EVERY existing rule kept, and every existing
   RAISE message kept BYTE FOR BYTE (the regression spec pins them by regex, F16; each holds an em dash — write the real character,
@@ -346,6 +347,10 @@ Story 3.16's flow, ⛔ this one.
 
   "AFTER" is compared IN SQL or on the two `clock_timestamp()` values as read, strictly (`>`) — ⛔ a JS `Date` re-stamp
   ([[project_db_clock_ordering_tests_tie]]).
+  ⚠ 2026-12-03 (code review P9): step 3 ALSO answers a member with NO KYC profile at all (`facts.kyc === null` ⇒ `not_documents_route`),
+  BEFORE 3.13's `no_kyc` could at step 4 — as built, and pinned by a unit leg (`rule({ kyc: null })`). No wire effect (both reasons are
+  409 `kyc.not_pending` on the routes and `resend: null` in the notice) and unreachable for a `lock-in` member, who always has a profile:
+  the code stands, this line is the spec catching up.
 - **DL4 — the member routes.** `gate()` keeps its order and returns a MODE: (1) the fallback seam closed ⇒ 409
   `kyc.manual_fallback_disabled` FOR EVERYONE, first, exactly as today (so DL3's `route_closed` is never reached through the gate — it
   matters to the notice); (2) `pending-kyc` ⇒ the DigiLocker check as today, then `'signup'`; (3) else DL3 (given `routeClosed: false`,
@@ -415,6 +420,7 @@ Story 3.16's flow, ⛔ this one.
   `member_not_reached` / `no_document_shown` in person), the new set is held and reviewable but `new_photos` is false — DL3 step 5
   answers `other_reason` first. Staff words (O5), drafted: **"New photos to check"** (queue + detail) and **"Earlier photos"** (the
   detail heading for superseded sets) and, under it, **"Sent before the photos above. Kept as the person's other ID photos are."**
+  ⚠ 2026-12-03 (code review P9): the field is `new_set_to_check` on both responses — see AC 9's dated line.
 - **DL9 — the notice read.** `MemberIdentityCheckNotice` gains a REQUIRED `resend: 'available' | 'sent' | null` — `available` when
   DL3 is `null`; `sent` when DL3 is `awaiting_review`; `null` otherwise (every other reason; route closed). Computed in
   `readMemberIdentityCheckNotice` by DL3's function (I3), with `routeClosed` resolved by the member-home handler through the seam (one
@@ -564,6 +570,9 @@ Story 3.16's flow, ⛔ this one.
    `member-identity-documents-policy-regression.spec.ts` passes with exactly TWO expected edits: the column-grant leg expects
    `['submitted_at', 'superseded_at']`, and the second-submitted leg names the new index; the guard-message regexes pass UNCHANGED
    (the messages are kept byte for byte). The migration names no `0222` enum value (the migration-text test stays green).
+   ⚠ 2026-12-03 (code review P9): the BUILT index name is `member_identity_document_sets_one_current_per_member_uq` (55 characters) — the
+   65-character name above is past Postgres's 63 and would be stored truncated. Found on the first migrate; recorded in the Debug Log
+   (2026-12-03). The 23505 leg names the built one; `-546` item 1 (a committed decision) is ⛔ edited — this line is the correction.
 3. **Reads (DL2).** `readSubmittedIdentityDocumentSet` returns the current set only; `readEarlierIdentityDocumentSets` returns the
    superseded sets newest first. A leg seeds an earlier and a current set (separate transactions, [[project_db_clock_ordering_tests_tie]])
    and shows, per caller: `routeStateProblem` and `getDetail`'s documents use the CURRENT set; `getDocumentLink` opens a photo of
@@ -602,6 +611,9 @@ Story 3.16's flow, ⛔ this one.
    `document_id` returns the stored answer. Every refusal keeps its existing code and staff line.
 9. **The staff signal (DL8).** The queue row and the detail carry `new_photos`, true exactly when DL3 says `awaiting_review`; the label
    shows; the queue stays one bounded query (no per-row read).
+   ⚠ 2026-12-03 (code review P9): the BUILT wire field is `new_set_to_check` on the queue row AND the detail, ⛔ `new_photos` — 3.13's
+   DL11 PII guard (a wire key matching `/photo/`) refused the draft name; Debug Log 2026-12-03. Wherever this story (DL8, AC 9, Tasks)
+   says `new_photos`, read `new_set_to_check`; `-546` item 8 (a committed decision) is ⛔ edited — this line is the correction.
 10. **The notice (DL9).** The notice carries a required `resend: 'available' | 'sent' | null` per DL9; a leg per value, and a leg
     that a member who re-sent before the seam closed still gets `sent`; every other reason's response is unchanged apart from
     `resend: null`. The expected fixture edits are exactly: the 16 exact-equality assertions (F16) and
@@ -722,6 +734,224 @@ Story 3.16's flow, ⛔ this one.
         "move to review now"), see the Completion Notes.
 - [x] **Task 8 — records (AC: 18)** — W5 / DL11a "Closed by", `3.13a-G3` dated line, Row 61 (a) / (i) / (f) dated lines, the stub,
   the row and the ledger.
+
+### Review Findings
+
+2026-12-03 — `bmad-code-review 3.16a` on the story worktree, branch diff `main...HEAD` (`main` = `215b4f2b`), reviewed HEAD `8bd495dc`;
+CODE-ONLY diff (51 files, +2,670 / −202, 4,394 unified lines — the 8 records files excluded; the Auditor read them on demand). One
+pass, NOT chunked (BigDev: "Y" — the invariants cross layers), three independent read-only layers launched in parallel (Blind Hunter,
+Edge Case Hunter, Acceptance Auditor with the AI-6-5 checklist lens): none failed. 34 raw findings (Blind: 5 medium + 14 low; Edge: 6;
+Auditor: 4 medium + 5 low) → 29 distinct after merging duplicates → **1 decision-needed (D1 — answered the same day: the TalkBack leg was run, see its entry), 9 patch, 3 defer, 16 dismissed. No high.** The tree was clean and on the story
+branch before and after the layers. Severity is the triage's, not a layer's. **Verified by reading source or grepping at triage
+(stated per item): D1, P1–P9, W1–W3, and the dismissals of the card refresh, the audit, the idempotency key, the queue facts and the
+`readSubmittedIdentityDocumentSet` callers. Layer-reported, not re-read: the rest of the dismissals — the earlier-set shared line,
+the unbounded earlier-set read (reasoned, not measured), the guard / CHECK / schema, `RESEND_LEAVE_CODES`, the sleeps, `locked`, the two
+Edge races.** ⛔ None of these
+is the Panel's — each is a test, an engineering choice or a staff-only screen — so no routing note was written.
+
+- [x] [Review][Decision] **D1 — AC 16's TalkBack leg was never reached on a device (checklist family 13 (d), disclosed).** ⭐ RESOLVED
+  2026-12-03 — BigDev chose (A), *"1"*: the leg RAN on the Pixel_9 AVD and is recorded in the Completion Notes below (the card's text is
+  ONE focus stop and each button is read by its label, in both card states; the TEXT is read from TalkBack's log with TTS off — ⛔ heard
+  aloud, ⛔ a physical phone). What follows is the finding as it was raised. AC 16 says "TalkBack reads
+  the card's text once and each button by its label". The Completion Notes (Task 7.1) record: *"NOT reached: TalkBack's speech, an Aadhaar
+  capture through the gate, a physical phone"*; only the accessibility TREE was read (one text group, two labelled buttons) and jsdom pins
+  `accessible` as a prop. Task 7.1 is ticked because its text says "record what was NOT reached" — and it did. Severity: medium (the
+  family is un-mechanized by ruling, so a missed check leaves no trace). It is BigDev's call, not the Panel's: (A) run the TalkBack leg
+  on the Pixel_9 AVD now by the recipe in memory (TAB / D-pad focus + TTS off — 3.17) and record it, closing AC 16 before the PR; (B)
+  carry it to the PR as it stands, AC 16 staying open and named so in the PR body. Recommend A — the AVD is already set up and
+  BigDev's standing rule is to run the emulator pass rather than ask. Cost of A: one session on the AVD; cost of B: AC 16 lands "partly met".
+  The Aadhaar capture through the real gate and a physical phone stay un-reachable on the AVD either way (black camera).
+  [`apps/mobile/components/identity-check/IdentityCheckNoticeCard.tsx`; Completion Notes ~l.924]
+- [x] [Review][Patch] **P1 — the Home notice read lost its early return: every member's Home focus now runs the full facts read (medium; blind + edge).**
+  On `main`, `readMemberIdentityCheckNotice` read the ONE indexed live-validation row and returned `null` before touching the member's
+  event stream. It now calls `isDeathReportStanding` and `readIdentityDocumentResendFacts` first — a full `getCurrentMemberState` replay, the
+  moderation-overlay fold, a KYC select, then the live row — and only then tests `live === null`. The card renders for everyone and re-reads
+  on every Home focus and every foreground (`useFocusEffect` + `AppState`, `staleTime: 0`), so nearly every member now pays two stream
+  replays and three queries per read instead of one. The unknown-KYC-strength throw also now fires for a member with no live row (it
+  fired only after a live `not_confirmed` row before; unreachable while the enum holds). Fix: read the live row first and return `null`
+  when it is absent or not `not_confirmed`, THEN assemble the rest — keeping `identityDocumentResendIneligibility` the one rule. A leg
+  that counts statements (or a source pin on the order) for a member with no live row.
+  [`packages/domain/src/member/identity-validation.ts`:930-955, :188-250]
+- [x] [Review][Patch] **P2 — an open "Delete the Aadhaar photo" form keeps its note and now points at a NEW photo when the current set changes under it (medium; edge).**
+  `DestroyAadhaar` is mounted with no `key`; its `open` / `note` state survives a re-read that swaps the current set's Aadhaar from `a1` to
+  `b1` (the page re-reads on its own actions — an earlier-tile destroy, a route-A save, Retry — and never on focus, so this needs a member
+  re-send and one such re-read while the form is open). Submit then sends `{ document_id: b1, note: <text written about a1> }`: the server
+  finds `b1` in the CURRENT set, destroys it, writes a live `not_confirmed` / `aadhaar_number_visible` record, tells the member and closes
+  their re-send (`other_reason`) — for a photo staff never looked at. Irreversible if hit; rare to hit. Fix: `key={aadhaar.document_id}`
+  on the mount (a new photo is a fresh form) + a leg that re-renders with a new `document_id` and shows the form closed and the note empty.
+  [`apps/admin/src/modules/identity-checks/UploadedDocuments.tsx`:171-181]
+- [x] [Review][Patch] **P3 — `aadhaarGone` is a bare boolean that outlives a change of current set (medium; edge + blind).**
+  The story fixed this exact class for `photosChanged` (now `photosChangedOn`, by set id) and for earlier sets (`earlierGone`, by document
+  id) but left the CURRENT Aadhaar's flag bare. `onAlreadyGone` / `onDestroyFailed` set it for good; after a re-send the re-read shows the
+  NEW set with its Aadhaar tile filtered out and "Check the uploaded photos" hidden, under "photos partly gone" / "already deleted" —
+  false for the new set — until a reload. Reachable with a stale second tab (its 409 "already gone" lands after the member re-sent). Fix:
+  hold `aadhaarGoneOn: string | null` (the set id) and compare with `d.documents_set_id`, exactly as `photosChangedOn`; a leg that
+  re-reads a NEW set after the flag was set and shows its tile and form.
+  [`apps/admin/src/modules/identity-checks/IdentityCheckDetailPage.tsx`:91, :233, :241, :308-311]
+- [x] [Review][Patch] **P4 — checklist families 3 / 12 (a): the two NEW client-supplied ids and the new route have no negative legs (medium; auditor).**
+  The code is right by construction (`postAadhaarDestroy` searches only this member's current + earlier sets; `routeStateProblem` compares
+  `set_id` to this member's current set; every read carries `member_id`). But no leg names ANOTHER member's real Aadhaar `document_id` for
+  the destroy or ANOTHER member's / Pariwar's current `set_id` for the review — the destroy legs use the same member's PAN and a random uuid;
+  the one existing cross-member leg (`:300`) is the link route. And `POST …/kyc/documents/resend` is denied only for "no token ⇒ 401": no
+  staff / admin / system-actor token (`memberWrite` + `memberSession`). Add the legs: destroy with another member's held Aadhaar (409,
+  nothing destroyed, the other member's copy intact) and one across Pariwars; review with another member's `set_id` (refused, nothing
+  written); resend with a non-member token (refused, no set superseded). Each shown RED against a mutant (a lookup by `document_id` alone).
+  [`apps/api/tests/integration/identity-checks/identity-documents-review.spec.ts`:970-976;
+  `apps/api/tests/integration/kyc/kyc-documents-resend.spec.ts`:292]
+- [x] [Review][Patch] **P5 — AC 3's `documents_held` leg is missing (medium; auditor).** AC 3: "the queue's `documents_held` stays true when only the
+  earlier set holds copies". The EXISTS at `identity-validation.ts`:675-678 is right (it spans every submitted set), but no test seeds an
+  earlier set holding copies with the current set swept or destroyed and asserts the queue route stays `'documents'`; the one route leg
+  (`:749-763`) is 3.16's, one set. Someone narrowing that EXISTS to the current set "for consistency" flips such a member to `'typed'`
+  in the staff queue and nothing fails. Add the leg (and show it RED against that narrowing).
+  [`apps/api/tests/integration/identity-checks/identity-documents-review.spec.ts`:749-763; `packages/domain/src/member/identity-validation.ts`:675-678]
+- [x] [Review][Patch] **P6 — no leg pins `set_id` / `document_id` REQUIRED on the wire, and the test helper masks an omission (low; auditor + blind).**
+  `withSeededIds` (`identity-documents-review.spec.ts`:206-217) injects the seeded id into every review post that lacks one, so no leg can
+  post without it; no contract test omits them (`members-identity-check.test.ts` has no `set_id` / `document_id` at all). Loosening either
+  to optional is caught by TypeScript only; an old admin client's post would stop getting a clean 400. Add contract legs (omitted ⇒
+  rejected) and one raw-`inject` API leg that bypasses the helper.
+  [`packages/contracts/tests/members-identity-check.test.ts`; `apps/api/tests/integration/identity-checks/identity-documents-review.spec.ts`:209-217]
+- [x] [Review][Patch] **P7 — the API half of AC 4's source pin is whole-file and sits in the wrong package (low; auditor + blind).** The
+  only domain test that reads `apps/` source by relative path; `toContain('identityDocumentResendIneligibility(')` on the WHOLE
+  `kyc-documents/handlers.ts` is satisfied by a comment, and does not pin that the `gate` or the `resend` route calls it. Source fences
+  live in `apps/api` (the domain suite never runs them). Move that assertion to an `apps/api` unit test and pin it to the `gate` function
+  body (and the `resend` handler), leaving the domain test the three domain call sites.
+  [`packages/domain/tests/member/identity-document-resend-ineligibility.test.ts`:118-121]
+- [x] [Review][Patch] **P8 — AC 17's "shown RED against a mutant" is not recorded for the mobile flow and card legs (low; auditor).** The Completion
+  Notes list mutants for DL3, the domain spec, the API resend spec, the staff and admin legs, and "the mobile pins (swipe-back, `'/'`, a
+  ruled word)". The resend-mode flow legs (`identity-documents-flow-render.test.ts`) and the card `available` / `sent` legs
+  (`identity-check-notice-card.test.ts`) are not named. Run a mutant against each (e.g. the card offers the button when `resend` is
+  `null`; the flow keeps the typed-route button in resend mode) and record it, or say they were not done.
+  [Completion Notes ~l.894-898]
+- [x] [Review][Patch] **P9 — the story's own AC / DL text and `-546` still name two identifiers the build changed; and DL3 step 3's `kyc === null` answer differs (low; auditor).**
+  The index is `…_one_current_per_member_uq` (63-character limit; the migration header says so) but AC 2 (l.561), DL1 (b) (l.290) and `-546`
+  item 1 (`.decision-log.md`:80) still name `…_one_current_submitted_per_member_uq`; the queue's wire field is `new_set_to_check`
+  (the 3.13 PII guard) but AC 9 (l.603), DL8 and `-546` item 8 still say `new_photos`. Both ARE recorded — in the Debug Log (l.870-875)
+  — but a reader of the AC cannot satisfy it literally. Add a dated line under AC 2 / AC 9 / DL1 / DL8 pointing at the Debug Log; ⛔ do
+  not edit `-546` (a committed decision). Also `identityDocumentResendIneligibility` returns `not_documents_route` for `facts.kyc === null`
+  where DL3's table would give `not_awaited` via `no_kyc`: no wire effect (both map to 409 `kyc.not_pending` / `resend: null`; unreachable
+  for a lock-in member) — either align the code with DL3 or write the difference into DL3.
+  [`_bmad-output/implementation-artifacts/3-16a-resend-unclear-identity-photos.md`:290, :561, :603; `packages/domain/src/member/identity-validation.ts`:176-182]
+- [x] [Review][Defer] **W1 — a stale "current" tile's destroy, after the member re-sent, deletes the photo but the confirm line said "the member is told" (low; edge).**
+  `recordWillBeWritten` is `awaiting`; once the member re-sent, that photo is in an EARLIER set and the server writes no record (`record_written:
+  false`) — which is what PQ3 A rules ("told nothing" for an older Aadhaar). The page ignores `record_written` and just re-reads. Only staff's
+  belief is wrong; the page is never auto-refreshed (3.16's "no longer awaiting" mismatch has the same shape). A fix is a new staff word
+  (BigDev's to approve). — deferred, pre-existing in shape [`apps/admin/src/modules/identity-checks/UploadedDocuments.tsx`:313-315;
+  `IdentityCheckDetailPage.tsx`:297-313; `apps/api/src/modules/identity-checks/handlers.ts`:656-684]
+- [x] [Review][Defer] **W2 — the re-send flow has no visible exit on a platform without a hardware Back (low; blind).** `(identity)/_layout.tsx` sets
+  `headerShown: false, gestureEnabled: false` and resend mode drops the typed-route button, so the only way out of the consent screen is the
+  hardware Back (`BackHandler`) — the SAME pattern as the signup photos flow (`gestureEnabled: false` at the root layout), written down
+  there as Trap 14. Matters only if the app ships on iOS. — deferred, pre-existing pattern [`apps/mobile/app/(identity)/_layout.tsx`:11-13;
+  `apps/mobile/components/identity-documents/ConsentStep.tsx`:103-112]
+- [x] [Review][Defer] **W3 — staff cannot tell the earlier photo sets apart; `sent_at` / `documents_sent_at` ship on the wire and nothing reads them (low; blind).**
+  After two or more re-sends staff see unlabelled blocks of three tiles under one "Earlier photos" heading. No AC or DL asks for a date; a
+  date label is a staff word (BigDev's to approve). — deferred, not in the spec [`apps/admin/src/modules/identity-checks/IdentityCheckDetailPage.tsx`:312-353;
+  `packages/contracts/src/members/identity-check.ts`:204]
+
+**Dismissed as noise (16), each with its reason:** the Home card "may not refresh after a send" (blind — `staleTime: 0` + `useFocusEffect` +
+`AppState`, and the Android pass saw Send turn into the "sent" card); the resend audit is best-effort and carries no set ids (DL4 specifies
+exactly that, ⛔ PII); "same Idempotency-Key, another `document_id` returns the stored answer" (the admin's `attemptKey` derives the key from
+the body, `document_id` included; "the server replays the first result for a key" is the platform's convention, Story 12.2 RP18); optional
+mode callbacks with no-op defaults (two hosts, both pass them); an earlier-set destroy sharing the page's "record not written" line (an
+audit-unavailable failure is exactly that line's meaning); `readSubmittedIdentityDocumentSet` "changed meaning" (all three API callers and the
+domain caller are inside this diff and enumerated by AC 3); `readEarlierIdentityDocumentSets` unbounded (each further set needs a staff
+"could not read" decision between sends); the guard / CHECK / drizzle-schema mismatch (needs a stray `UPDATE` by the app role — theoretical);
+`RESEND_LEAVE_CODES` listing a code the server cannot emit in resend mode, and a `pending-kyc` deep link into `send-photos` (the card is never
+offered to them); two sleeps in tests; `⛔` as a mixed marker; queue facts hard-coded beside the SQL (the WHERE excludes verified, terminated
+and death-reported members — read); `locked` a caller-asserted boolean; `getDetail`'s two reads at different statement times (loses only the
+"New photos" label on a race; decisions stay bound to the set id); `onPhotosChanged` recording the latest render's set id (edge: unproven);
+and the Auditor's AC 5 (e) populations partly driven over HTTP (covered by the pure DL3 unit legs and 3.13a's notice legs).
+
+**Checklist verdicts (Auditor):** 1 covered-by-test · 2 covered-by-test + construction · **3 REAL GAP (tests) → P4** · 4, 7 not touched · 5 covered-by-test
+(`member-identity-document-sets-supersede.spec.ts`) · 6, 8, 9 covered · 10 covered, with the AC 16 / 17 openness disclosed · 11 covered · **12 (a) REAL
+GAP (tests) → P4** · **13 (d) REAL GAP (disclosed) → D1**. The member-facing words: all 8 strings byte-equal to `-547` (the Auditor's `python3 -I` check).
+
+**Patches APPLIED 2026-12-03 (BigDev: *"1"* — apply every patch)** — uncommitted on the story branch. Each new test was shown RED against a
+mutant, the file restored byte for byte and the tree re-checked after; ⛔ the mobile SOURCE changed (the TalkBack evidence above stands).
+- **P1** — `readLiveValidationFact` extracted; the notice reads the live row FIRST and returns `null` before the facts; the facts reader
+  takes the pre-read row (`opts.live`). Leg: `identity-check-notice.spec.ts` — a member with no live row costs ONE statement, with the
+  control that a live `not_confirmed` runs the stream, KYC and death reads. Mutant: an extra read ahead of the early return ⇒ RED
+  (*"expected length 1 but got 2"*).
+- **P2** — `key={aadhaar.document_id}` on `DestroyAadhaar`. Leg: a re-send swaps the current Aadhaar under an OPEN form (another act's
+  re-read) ⇒ the form is closed and its note empty, one request sent. Mutant: no `key` ⇒ that leg RED, nothing else.
+- **P3** — one id-keyed "known gone" set for the current AND the earlier sets (the bare `aadhaarGone` flag and `earlierGone` are gone);
+  the destroy hook now tells the page WHICH photo the act named, from the mutation's own variables (exact even when a re-read lands
+  first). Legs: "already deleted" for the old photo then a re-send ⇒ the NEW set's tile and form are shown; the control — the same
+  answer for a still-current photo hides tile and form at once (R54). Mutant: a bare, id-less flag ⇒ the new leg RED, and an existing
+  earlier-photo leg with it.
+- **P4** — three API legs: a destroy and a review that name ANOTHER member's Aadhaar / current set — the same Pariwar, BOTH WAYS ROUND, and
+  another Pariwar — are 409 / 400 and change nothing; the resend route refuses a sign-up continuation, a Pariwar-select token and a
+  garbage bearer (401, nothing superseded). ⚠ The first version (one direction) SURVIVED the mutant "the current-set read forgets the
+  member" — a predicate-less `LIMIT 1` returns ONE set of the Pariwar — so both directions are driven. Now: the review leg is RED on that
+  mutant in every run (3 of 3); the destroy leg was RED in 1 of 3 runs on that mutant alone (it depends on row order — `destroyIdentityDocuments`
+  filters by member itself, a second belt) and RED in every run (2 of 2) once the WRITER's member predicate is dropped too, so it is a
+  backstop, ⛔ the first line. The resend leg is RED with the session guard removed.
+- **P5** — queue leg: "documents" while only an EARLIER set holds copies, "typed" once none is held. Mutant: `documents_held` narrowed to the
+  current set ⇒ RED.
+- **P6** — two contract legs (`set_id`, `document_id` required) and one RAW-`inject` API leg (no helper). Mutant: both optional ⇒ RED (both
+  contract legs; the API leg).
+- **P7** — the API half of the AC 4 pin moved to `apps/api/tests/unit/identity-document-resend-rule-fence.test.ts`: `gate`'s body calls the
+  rule exactly once and re-derives nothing; `resend` reaches it through the gate in order (lock → gate → mode check → new set); a positive
+  control for the body slicer. The domain test no longer reads `apps/`. Mutant: the call replaced by a COMMENT ⇒ the new pin RED while the old
+  whole-file `toContain` stayed green.
+- **P8** — mutants run: **card** — the button offered in `sent`, every reason honouring `resend`, the button opening the help form, `sent`
+  reading the `available` line, the text group not explicitly `accessible`: all five RED by the intended legs. **flow** — a re-send going
+  to the details step, a re-send leaving only on `kyc.not_pending`, a successful send not leaving, a timeout as a retry, an incomplete
+  draft as the generic retry line: all RED. ⚠ **One SURVIVED: "a re-send keeps the typed-in link"** — the tests' re-send host never passed
+  `onUseTypedRoute` (the real host does not either), so `&& !resend` was never exercised; two legs added (a host that passes it, on the
+  consent and the camera-denied screens) ⇒ now RED.
+- **P9** — dated correction lines under AC 2, AC 9, DL1 (b), DL8 and DL3 (the built index name, `new_set_to_check`, step 3 and a missing
+  profile); `-546` is ⛔ edited.
+- **Verification** (the story's own container, `127.0.0.1:5434`): ESLint clean on every changed file; `tsc --noEmit` 0 in domain, contracts, api
+  and admin; admin 2,675 / 2,675; contracts 1,921 / 1,921; API unit + the identity-checks, kyc and member-home integration specs 1,411
+  (104 files); domain identity + member 576 (41 files); mobile identity 239 (13 files). ⛔ NOT run: the full `ci:local`, the PR's `ci.yml`
+  (Task 7.3 stays open).
+
+**Round 2 — 2026-12-03 (BigDev: *"2"*, re-run)** — the round-1 PATCH delta only (uncommitted working tree vs the reviewed HEAD `8bd495dc`, code only,
+12 files, 737 diff lines), three fresh read-only layers in parallel (Blind Hunter, Edge Case Hunter, Acceptance Auditor with the AI-6-5 lens and the
+Applied block handed over as CLAIMS to check): none failed. 24 raw findings (Blind 16, Edge 2, Auditor 6) → 18 distinct → **0 decision-needed, 5 patch,
+0 defer, 13 dismissed. No high.** The Edge Case Hunter traced the P1 refactor for members with a live row and found nothing; the Auditor found no
+regression of AC 3 / 7 / 8 / 9 / 10 / 16, I1 – I7 or 3.13a's N1 – N4, and P1, P2, P5 – P9 delivered. Verified by reading source at triage: the unkeyed
+`UploadReviewForm` (its `reason` / `note` / `keyRef` are local state, mounted without a `key`, and `send` uses the `setId` prop at click time) and the
+guard's `typ` branch against `memberCtx` (a wrong-typed token with no `pariwar_id` is 401 by `memberCtx` whatever its type).
+- [x] [Review][Patch] **R2-P1 — `UploadReviewForm` is not keyed by set: the P2 class, left open on the sibling form (medium; edge + auditor).** A re-send
+  that makes another set current under a form already holding a typed reason and note kept the text; "could not confirm" then recorded it, with the
+  member told its reason, against photos staff never opened. Fix: `key={d.documents_set_id}`. Legs: the text is gone after the swap; the control — a
+  re-read of the SAME set keeps it. Mutant: no `key` ⇒ the swap leg RED (the control stays green).
+  [`apps/admin/src/modules/identity-checks/IdentityCheckDetailPage.tsx`:389-402]
+- [x] [Review][Patch] **R2-P2 — the resend route's wrong-token leg could not fail on the check it names (medium, test-weak; auditor + blind).** The
+  wrong-typed tokens carried no `pariwar_id`, so `memberCtx` refused them whatever the guard did — deleting the guard's `typ` check left every negative
+  leg green (the round-1 note "RED with the session guard removed" was true only through the 200 control). Rewritten: a sign-up continuation and a
+  Pariwar-select token that carry THIS member and Pariwar, a tampered access token (the precedent's `memorial/actor-denial.spec.ts`) and a garbage
+  bearer are each 401 `auth.session_required`, nothing superseded. Mutant: the `typ` check removed ⇒ that leg RED. ⛔ A staff cookie-session leg: the
+  shared guard reads a bearer only and `memorial/actor-denial.spec.ts` + `login-wall.spec.ts` pin it. [`apps/api/tests/integration/kyc/kyc-documents-resend.spec.ts`]
+- [x] [Review][Patch] **R2-P3 — checklist 12 (b): `sentAfter`'s member predicate had no cross-member leg (low; auditor).** If `s.member_id` were dropped,
+  a neighbour's later-submitted current set would flip THIS member to `awaiting_review` — the card "sent", the re-send route 409, the staff signal wrong.
+  Leg: a neighbour re-sends AFTER this member's live decision ⇒ the facts, the notice (`available`), the queue and the detail all say ⛔ new photos.
+  Mutants: the facts' `sentAfter` forgetting the member ⇒ RED; the queue's twin `sent_after` forgetting it ⇒ RED.
+  [`packages/domain/tests/integration/member/identity-document-resend.spec.ts`; `identity-validation.ts`]
+- [x] [Review][Patch] **R2-P4 — P3's "exact even when a re-read lands first" was not exercised (low; auditor).** Both P3 legs had the old photo still current
+  when the 409 landed. Leg: the current tile's destroy is in flight, an earlier tile's act re-reads the page to the NEW set, then the 409 for the OLD photo
+  lands ⇒ the NEW set's Aadhaar tile and form stay. Mutant: the hook marking "the current Aadhaar at answer time" (from the query cache) ⇒ that leg RED.
+- [x] [Review][Patch] **R2-P5 — hygiene (low / nit; blind + auditor).** The two mobile P8 legs' `expect(out).not.toHaveBeenCalled()` (nothing is pressed) is
+  gone — the `queryByTestId(…).toBeNull()` pairs are the discriminators and the signup-mode legs are their positive controls; the P3 control now asserts
+  the stale page is still shown (the PAN tile); the notice's JSDoc names `readLiveValidationFact`; the P1 count leg also pins a `confirmed` member (most
+  members after a check) to ONE statement. Mutant: a read before the outcome check ⇒ RED.
+- **Round-2 verification** (the story's container): ESLint clean, `tsc` 0 (domain, api, admin); admin 2,678 / 2,678; API unit + identity-checks / kyc /
+  member-home 1,411 (104 files); domain identity + member 577 (41 files); mobile identity 239 (13 files). ⛔ the full `ci:local`, the PR's `ci.yml`.
+- ⚠ Process: these five were applied on BigDev's round-1 choice (*"apply every patch"*) ⛔ asked again — the workflow's HALT before patches was skipped.
+  Uncommitted; BigDev may have any of them reverted.
+
+**Round 2 dismissed (13):** the fence's "calls the rule" pin accepting a call whose result is discarded, its body slicers reaching a neighbour or matching `gate(`
+inside another word, its `//`-without-space stripping and its describe-time parse (Blind 1 – 4: the gate's BEHAVIOUR is proved by the AC 5 integration legs —
+the round-1 "gate admits all" mutant was RED — so the source pin is a belt; the stripper follows the repo's other fences); a 409 `not_eligible` marking a photo
+gone for the life of the page though a re-read may list it held (Blind 5 / 6: the R54 "leave at once" design, unchanged by P3 — every `not_eligible` path
+means "not held" or an access refusal, either way staff cannot act on it); the form closing under `key` with no word (Blind 7: by design, P2); the notice
+reading the raw row and no longer hitting the unknown-KYC-strength throw for a member with none (Blind 8: traced by the Edge Case Hunter — an incidental
+fail-loud, no behaviour for a member WITH a live row changed); `DestroyListeners` accepting zero-argument callbacks (Blind 9: the page is the one consumer);
+P2's test passing for another reason (Blind 12: the no-`key` mutant is RED); the P6 raw destroy leg asserting 400 without a code (Blind 13: the
+optional-fields mutant is RED); shallow malformed-uuid cases (Blind 16); a destroy repeated from the earlier tile after the remount (Edge 2: it needs a
+re-send, a re-read and a deliberate second press and ends in a 409 and a misleading "already deleted" line — no data harm; the earlier tile mounts a NEW
+instance with or without the `key`); the P4 destroy leg as a backstop (Auditor 5: disclosed in round 1).
 
 ## Dev Notes
 
@@ -927,6 +1157,22 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.16a` (2026-12-03), in the
   read" again → the offer again; the a11y tree checked (one text group + two labelled buttons). NOT reached: TalkBack's speech, an
   Aadhaar capture through the gate, a physical phone. The first try failed on sign-in — the app strips a leading `91` from a 10-digit
   number (pre-existing; `deferred-work.md` 3.16a-DP1), not the emulator. AC 16's staff leg is the admin browser pass below.
+- Task 7.1, the TalkBack leg (code review D1; BigDev: *"1"* — run it now): RAN on the Pixel_9 AVD (Android 15, Hindi) with TalkBack ON and
+  Google TTS DISABLED, so TalkBack logs the text it would speak (read from logcat `text:`). Staged on a FRESH throwaway Postgres (:5436), the
+  API and Metro from this worktree at `8bd495dc` and a dev client built from this branch; the member signed up through the REAL OTP +
+  `signup/create` routes and signed in to the app by OTP, then SEEDED to `lock-in` with three submitted photos and a staff "could not be
+  read" (the notice route answered `{"reason":"documents_unreadable","resend":"available"}` before the pass). **Card, `available`:** the whole
+  text is ONE focus stop — *"आपकी पहचान की पुष्टि अभी नहीं हो सकी. कारण: आपकी भेजी गई फ़ोटो साफ़ पढ़ी नहीं जा सकीं। … या आप यहाँ मदद माँग
+  सकते हैं।"* (title + reason + the how line, one utterance) — then *"नई फ़ोटो भेजें. Button"*, then *"मदद माँगें. Button"*. **Card, `sent`**
+  (the member's re-send seeded as `…/resend` leaves it — one superseded set, one current; ⛔ walked through the app): *"आपकी पहचान की पुष्टि
+  अभी नहीं हो सकी. हमें आपकी नई फ़ोटो मिल गई हैं। कर्मचारी उन्हें जाँचेंगे।"* as ONE stop, then *"मदद माँगें. Button"* — ⛔ "नई फ़ोटो भेजें" in
+  the order. Nothing further was spoken in the 3 s after any stop (no live-region re-read, DL10 (a)). TalkBack queues TWO speak items per
+  focus stop, 4 ms apart, the second flushing the first; every element on the screen does it (the "सदस्यता शुल्क" heading too), so it is
+  TalkBack's own pattern, ⛔ the card reading twice — but that is read from the log, ⛔ heard. **Not reached:** speech heard aloud (TTS off),
+  the consent / camera / review screens under TalkBack, the second `available` state after staff record "could not be read" AGAIN (v1.5
+  walked it with the tree), English, a camera capture through the Aadhaar gate (the AVD), a physical phone. The AVD was restored to its
+  arrival state (TalkBack off, Google TTS enabled, font scale 1.0); the throwaway container, the dev-client build and the seed spec were
+  removed, and the tree held only this review's records.
 - Task 4.3, re-run on a PRODUCTION build (BigDev: *"do the browser pass"*): `vite build` + `vite preview` at `79f212cd`, the Mac's
   Chrome — every leg green and checked in the DB, plus an earlier Aadhaar deleted after the member was confirmed (⛔ record). Roster
   Row 61 (f) dated line. The launcher was deleted after.
@@ -958,6 +1204,12 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.16a` (2026-12-03), in the
 - `apps/mobile/tests/unit/identity-resend-route.test.ts` (new),
   `apps/mobile/tests/unit/{identity-check-notice-card,identity-check-notice-copy,identity-documents-flow-render,identity-documents-import-fence}.test.ts`
 - `packages/i18n/locales/{en,hi}/common.json`, `friction-budget.md`
+- Code review patches (2026-12-03): `packages/domain/src/member/identity-validation.ts`, `apps/admin/src/modules/identity-checks/{hooks.ts,UploadedDocuments.tsx,IdentityCheckDetailPage.tsx}`;
+  tests: `packages/domain/tests/integration/member/identity-check-notice.spec.ts`, `packages/domain/tests/member/identity-document-resend-ineligibility.test.ts`,
+  `apps/admin/tests/identity-documents-review.test.tsx`, `apps/api/tests/integration/identity-checks/identity-documents-review.spec.ts`,
+  `apps/api/tests/integration/kyc/kyc-documents-resend.spec.ts`, `apps/api/tests/unit/identity-document-resend-rule-fence.test.ts` (new),
+  `packages/contracts/tests/members-identity-check.test.ts`, `apps/mobile/tests/unit/identity-documents-flow-render.test.ts`
+  Round 2: also `packages/domain/tests/integration/member/identity-document-resend.spec.ts` and `apps/admin/src/modules/identity-checks/IdentityCheckDetailPage.tsx` (the review form's `key`).
 - Records: this file, `_bmad-output/implementation-artifacts/sprint-status.yaml`, `_bmad-output/implementation-artifacts/deferred-work.md`,
   `docs/launch-gate-inventory/inventory-roster.md`, `_bmad-output/planning-artifacts/epics.md`
 
@@ -967,6 +1219,8 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.16a` (2026-12-03), in the
 |---|---|---|
 | v1.0 | 2026-12-02 | Created (`bmad-create-story 3.16a`): backlog → ready-for-dev. DL1–DL14 PROPOSED; O1–O5 for BigDev at Task 0.2; PQ1 / PQ2 drafted for ONE Panel note (Task 0.5); 3.16-W5's trigger fired. ⛔ code. |
 | v1.2 | 2026-12-02 | Task 0 complete: O1 A / O2 A / O5 / no release (BigDev); `-546` (`b364b197`); the note (`b6596777`) SENT; the Panel RULED `-547` (`774d437c`): Q1 A, Q2 B, Q3 A, Q4 A, Q5 A — carried into DL7 (d) / (e), DL10 (b), DL12, F13, O3, AC 8 / 11 / 14, Tasks 2.3 / 2.5 / 3.3; the B branches kept only as the options put. ⛔ code. |
+| v1.8 | 2026-12-03 | **Code review round 2** (the round-1 patch delta; three layers): 5 patch, ALL APPLIED (R2-P1 the review form keyed by set, R2-P2 the resend wrong-token leg that could not fail, R2-P3 `sentAfter`'s member predicate, R2-P4 P3's re-read-lands-first leg, R2-P5 hygiene; six mutants RED), 0 decision-needed, 0 defer, 13 dismissed. Uncommitted. ⏳ Owed: the PR's `ci.yml` (Task 7.3). |
+| v1.7 | 2026-12-03 | **Code review** (`bmad-code-review 3.16a`; three layers, one pass, code-only diff `main...HEAD`): 1 decision-needed (D1 — the TalkBack leg, RAN on the AVD: the card is ONE focus stop, each button by its label, both states; text read from TalkBack's log, ⛔ heard aloud), 9 patch — ALL APPLIED (P1 the notice read's early return, P2 / P3 the admin page's stale destroy form and bare flag, P4 – P6 the missing negative / queue / required-field legs, P7 the source pin's package and body, P8 mutant proof — one SURVIVED and was killed, P9 the spec's renamed identifiers), 3 defer (`deferred-work.md` 3.16a-RW1 – RW3), 16 dismissed. Roster Row 61 (e) dated line. Uncommitted. ⏳ Owed: the PR's `ci.yml` (Task 7.3). |
 | v1.6 | 2026-12-03 | → **review** (BigDev: *"1"*): `ci:local` 40 / 41 at `fd24a933` (the one red known flake #13, green alone); Tasks 0–8 done but 7.3's `ci.yml` half, owed at the PR. Records only. |
 | v1.5 | 2026-12-03 | Task 7.1 — the Android pass RAN (emulator, Hindi; Row 61 (e) dated line; TalkBack speech, the gate capture and a physical phone not reached); a pre-existing sign-in defect found and escalated (3.16a-DP1). ⏳ Owed: the PR's `ci.yml` (Task 7.3). Records only. |
 | v1.4 | 2026-12-03 | Task 4.3's browser pass re-run on a PRODUCTION build (Row 61 (f) dated line); every leg green. ⏳ Still owed: Task 7.1 (Android) and the PR's `ci.yml`. Records only. |

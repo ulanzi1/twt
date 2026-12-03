@@ -1929,6 +1929,14 @@ a production build, the browser console (⛔ captured), the member app.
     spoken output), a camera capture through the Aadhaar gate (the AVD), English (Hindi only), a physical phone. **Found, not this
     story's:** sign-in refuses a 10-digit number starting `91` (`deferred-work.md` 3.16a-DP1). (e) stays ⏳ OPEN (a physical phone and
     the gallery check are its own criteria).
+   - **2026-12-03 — leg (e), Story 3.16a's Home card under TalkBack (code review D1; BigDev: "1"):** RAN on the Pixel_9 AVD (Android 15, Hindi;
+     ⛔ a physical phone), TalkBack ON with Google TTS DISABLED, so what TalkBack would speak is read from its log (⛔ heard aloud); a dev client
+     from the story branch at `8bd495dc` on Metro, a fresh throwaway database, a member signed up by the real OTP routes and SEEDED to "could not be
+     read". **`available`:** the card's whole text (title + reason + the how line) is ONE focus stop, then "नई फ़ोटो भेजें. Button", then "मदद
+     माँगें. Button". **`sent`** (seeded as the re-send leaves it): the title + "हमें आपकी नई फ़ोटो मिल गई हैं। कर्मचारी उन्हें जाँचेंगे।" as ONE
+     stop, then "मदद माँगें. Button" only. Nothing further spoken after a stop (no live-region re-read). **Not reached:** speech heard aloud,
+     the consent / camera / review screens under TalkBack, English, a physical phone. The AVD's arrival state was restored. (e) stays ⏳ OPEN
+     (a physical phone and the gallery check are its own criteria).
 
 ## Row 62 — Story 12.3: partner offers shown to members (decision-authored, `-538` / `-537`)
 

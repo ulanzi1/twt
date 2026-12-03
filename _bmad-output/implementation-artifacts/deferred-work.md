@@ -15963,3 +15963,22 @@ Observed during the pass, OUTSIDE this story's code; escalated, ⛔ planned or h
   Pre-existing (not touched by 3.16a). Owner: BigDev. **Trigger:** before the first member signs in in production — strip `91` only
   when more than 10 digits remain.
 
+
+## Deferred from: code review of story 3-16a-resend-unclear-identity-photos (2026-12-03, HEAD `8bd495dc`, code-only diff `main...HEAD`, `main` = `215b4f2b`)
+
+- **3.16a-RW1 — a stale "current" tile's destroy, after the member re-sent, deletes the photo while the confirm line says "the member is told".** The admin
+  detail page is never auto-refreshed (`refetchOnWindowFocus: false`); once the member re-sends, a photo still shown as current is in an EARLIER set
+  server-side, so `postAadhaarDestroy` writes no record (`record_written: false` — PQ3 A, `2026-12-02-547`: told nothing for an older Aadhaar) while the
+  confirm line (`recordWillBeWritten = awaiting`) promised one. Only staff's belief is wrong; the page ignores `record_written` and re-reads. Same shape as
+  3.16's "no longer awaiting" mismatch. A fix is a NEW staff word (BigDev's to approve). Owner: BigDev. Trigger: a staff report of the confusion, or the
+  next change to the destroy confirm lines. [apps/admin/src/modules/identity-checks/UploadedDocuments.tsx:313-315; IdentityCheckDetailPage.tsx:297-313;
+  apps/api/src/modules/identity-checks/handlers.ts:656-684]
+- **3.16a-RW2 — the re-send flow has no visible exit on a platform without a hardware Back.** `(identity)/_layout.tsx` sets `headerShown: false,
+  gestureEnabled: false` and resend mode drops the typed-route button (`onUseTypedRoute` undefined), so the consent screen's only way out is the hardware
+  Back (`BackHandler`). The signup photos flow is the same (`gestureEnabled: false` at the root layout; "Trap 14" — a visible arrow would pop mid-Submit).
+  Matters only if the app ships on iOS. Owner: BigDev. Trigger: the first iOS build, or a visible-Back design for the photos flow (guard it with a
+  `beforeRemove` listener on a ref, never `usePreventRemove`). [apps/mobile/app/(identity)/_layout.tsx:11-13; apps/mobile/components/identity-documents/ConsentStep.tsx:103-112]
+- **3.16a-RW3 — staff cannot tell the earlier photo sets apart.** The detail ships `documents_sent_at` and `earlier_documents[].sent_at` and nothing in
+  `apps/admin` reads them, so after two or more re-sends staff see several unlabelled blocks of three tiles under one "Earlier photos" heading. No AC or
+  DL asks for a date; a date label is a staff word (BigDev's to approve). Owner: BigDev. Trigger: a staff report, or the first member with more than one
+  earlier set. [apps/admin/src/modules/identity-checks/IdentityCheckDetailPage.tsx:312-353; packages/contracts/src/members/identity-check.ts:204]

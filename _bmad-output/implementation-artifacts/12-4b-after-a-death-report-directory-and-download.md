@@ -764,6 +764,7 @@ Claude Opus 5.5 (`claude-opus-5-5`), in Claude Code, on the story's own worktree
 - `apps/api/tests/integration/data-export/death-report-hold.spec.ts` (new)
 - `apps/api/tests/integration/member-data-rights/delivery-and-correction.spec.ts`
 - `apps/jobs/tests/data-export.test.ts`
+- `apps/api/package.json` (`typecheck` with a 4 GB heap — `0b95cd1c`, 12.4b-O2)
 - Records: `.decision-log.md` (`-548`, `-549`, `-550`), `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-03-12-4b-download-after-a-death-report.md`,
   `_bmad-output/implementation-artifacts/deferred-work.md`, `_bmad-output/planning-artifacts/epics.md`,
   `_bmad-output/implementation-artifacts/sprint-status.yaml`, this story file.
@@ -806,6 +807,8 @@ Claude Opus 5.5 (`claude-opus-5-5`), in Claude Code, on the story's own worktree
   decrypted only at the app download and the member-direct redeem; a staff-mediated grant's hand-over is its issuance; ⚠ a held
   `ready` export would block every new request for up to 24 h (the active-export rule) — QE14. QE11–QE16 PROPOSED; G17; I8;
   AC9–AC11; Tasks 0.6–0.8, 3b, 4b; AC8 adds 12.4b-PQ2's "Closed by". No code.
+- 2026-12-03 — v1.8: 12.4b-O2 CLOSED (BigDev: *"add 4GB no issue"*) — `apps/api`'s `typecheck` runs tsc with a 4 GB heap, as its
+  `build` does (`0b95cd1c`); verified uncached with `NODE_OPTIONS` unset, 16/16.
 - 2026-12-03 — v1.7: dev-story — Tasks 1–6 DONE (`4a94277f` the directory, `898058fa` the download gate, `4d2a0ae2` the hold);
   mutant runs recorded per AC; the 6.38 N8 delivery leg re-seeded (an export built AFTER the claim); `12.4b-O1` (a late member-direct
   delivery, pre-existing) and `12.4b-O2` (the API typecheck heap) observed; `ci:local` 40/41 + the typecheck job re-run 20/20 at 4 GB.

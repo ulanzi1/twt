@@ -112,7 +112,17 @@ function sources(dir: string, acc: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
     if (SKIP.has(entry)) continue
     const full = join(dir, entry)
-    if (statSync(full).isDirectory()) sources(full, acc)
+    // An entry can vanish between the listing and the stat: vitest writes `vitest.config.ts.timestamp-*.mjs` beside a package's config while it loads
+    // it and deletes it at once, and a sibling package's run (turbo `--concurrency=4`) can do that mid-walk — `ENOENT`, a red CI job. A vanished entry
+    // (or a dangling link) is not a source file, so it is skipped; every other error still throws.
+    let isDirectory: boolean
+    try {
+      isDirectory = statSync(full).isDirectory()
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') continue
+      throw e
+    }
+    if (isDirectory) sources(full, acc)
     else if (/\.(ts|tsx|astro)$/.test(entry) && !isTestModule(entry)) acc.push(full)
   }
   return acc

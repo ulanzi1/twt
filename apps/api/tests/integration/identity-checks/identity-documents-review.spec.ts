@@ -982,4 +982,78 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the staff review of uploaded photo
     expect(j(replay)).toEqual(j(r));
     expect(await docStatus(sent.docs.aadhaar_masked)).toEqual({ destroyed_reason: null });
   });
+
+  // ── Story 3.16a code review P4 / P5 / P6 — the new client-supplied ids, the queue, the required fields ────────────────────
+
+  it('⭐ code review P4 / checklist 12 (a) — a destroy that names ANOTHER member’s held Aadhaar (the same Pariwar, BOTH ways round, or another Pariwar) is the generic 409 and destroys nothing — ⛔ a lookup by `document_id` alone', async () => {
+    const w = await seedE();
+    const neighbour = await seedE({ pariwarId: w.pariwarId, district: w.district });
+    const elsewhere = await seedE();
+    const { client } = await pa(w);
+    // BOTH ways round: a lookup that forgot the member returns ONE set of the Pariwar — whichever it is, one direction names ITS photo.
+    for (const [label, acting, documentId] of [
+      ['the member names the neighbour’s', w, neighbour.docs.aadhaar_masked],
+      ['the neighbour names the member’s', neighbour, w.docs.aadhaar_masked],
+      ['another Pariwar’s', w, elsewhere.docs.aadhaar_masked],
+    ] as const) {
+      const r = await post(client, destroyUrl(acting), { document_id: documentId, note: 'x' });
+      expect([r.statusCode, errCode(j(r))], `${label}: ${r.body}`).toEqual([409, 'identity_validation.not_eligible']);
+      expect((await docRow(documentId)).destroyed_at, label).toBeNull();
+    }
+    expect((await docRow(w.docs.aadhaar_masked)).destroyed_at).toBeNull();
+    const ok = await post(client, destroyUrl(w), { document_id: w.docs.aadhaar_masked, note: 'Whole number' }); // the control: the same act on their OWN photo
+    expect(ok.statusCode, ok.body).toBe(200);
+    expect((await docRow(w.docs.aadhaar_masked)).destroyed_at).not.toBeNull();
+    expect((await docRow(neighbour.docs.aadhaar_masked)).destroyed_at).toBeNull();
+  });
+
+  it('⭐ code review P4 / checklist 12 (a) — a review that names ANOTHER member’s current set (the same Pariwar, BOTH ways round, or another Pariwar) is 400 `invalid_shape` and writes nothing', async () => {
+    const w = await seedE();
+    const neighbour = await seedE({ pariwarId: w.pariwarId, district: w.district });
+    const elsewhere = await seedE();
+    const { client } = await pa(w);
+    const rows = async () =>
+      (await td.pool.query(`SELECT 1 FROM member_identity_validations WHERE member_id = ANY($1)`, [[w.memberId, neighbour.memberId, elsewhere.memberId]])).rows.length;
+    const n = await rows();
+    for (const [label, acting, setId] of [
+      ['the member names the neighbour’s', w, neighbour.setId],
+      ['the neighbour names the member’s', neighbour, w.setId],
+      ['another Pariwar’s', w, elsewhere.setId],
+    ] as const) {
+      const r = await post(client, reviewUrl(acting), { set_id: setId, outcome: 'confirmed' });
+      expect([r.statusCode, errCode(j(r))], `${label}: ${r.body}`).toEqual([400, 'identity_validation.invalid_shape']);
+    }
+    expect(await rows()).toBe(n);
+    const ok = await post(client, reviewUrl(w), { set_id: w.setId, outcome: 'confirmed' }); // the control: their OWN current set
+    expect(ok.statusCode, ok.body).toBe(201);
+    expect(await rows()).toBe(n + 1);
+  });
+
+  it('⭐ code review P5 / AC 3 — the queue says "documents" while ONLY an EARLIER set still holds copies (the current set’s are gone), and "typed" once none is held', async () => {
+    const w = await seedE();
+    const sent = await resendE(w);
+    const { client } = await da(w);
+    const route = async () =>
+      ((j(await client.inject({ method: 'GET', url: `${base(w)}/identity-checks` })).entries as Json[]).find((e) => e.member_id === w.memberId) as Json | undefined)?.route;
+    expect(await route()).toBe('documents');
+    await td.pool.query(`UPDATE member_identity_documents SET destroyed_at = now(), destroyed_reason = 'erased' WHERE set_id = $1`, [sent.setId]);
+    expect(await route()).toBe('documents'); // ⛔ "typed" — the EARLIER set still holds all three copies
+    await td.pool.query(`UPDATE member_identity_documents SET destroyed_at = now(), destroyed_reason = 'erased' WHERE member_id = $1 AND destroyed_at IS NULL`, [w.memberId]); // ⛔ re-stamping a destroyed copy: the one-way guard refuses it
+    expect(await route()).toBe('typed');
+  });
+
+  it('⭐ code review P6 / AC 7 — the wire REQUIRES `set_id` (the review) and `document_id` (the destroy): a body without them is 400 and writes nothing — sent RAW, ⛔ through `post`’s helper that fills them in', async () => {
+    const w = await seedE();
+    const { client } = await pa(w);
+    const raw = (url: string, payload: Json) => client.inject({ method: 'POST', url, payload, headers: { 'idempotency-key': randomUUID() } });
+    const validations = async () => (await td.pool.query(`SELECT 1 FROM member_identity_validations WHERE member_id = $1`, [w.memberId])).rows.length;
+    const noSet = await raw(reviewUrl(w), { outcome: 'confirmed' });
+    expect(noSet.statusCode, noSet.body).toBe(400);
+    const noDocument = await raw(destroyUrl(w), { note: 'Whole number' });
+    expect(noDocument.statusCode, noDocument.body).toBe(400);
+    expect(await validations()).toBe(0);
+    expect((await docRow(w.docs.aadhaar_masked)).destroyed_at).toBeNull();
+    const ok = await raw(reviewUrl(w), { set_id: w.setId, outcome: 'confirmed' }); // the control: the same raw call WITH the field
+    expect(ok.statusCode, ok.body).toBe(201);
+  });
 });

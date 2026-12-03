@@ -9,6 +9,7 @@ import { claim, ids, member as memberDomain } from '@twt/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { signAccessToken } from '../../../src/modules/auth/member/tokens.js';
+import { PARIWAR_SELECT_TYP, SIGNUP_CONTINUATION_TYP } from '../../../src/plugins/jwt/index.js';
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
 import { createTestApp, hasDatabase, teardown, type TestApp } from '../_setup.js';
 import { jpegWithGps, memberInject, multipart, rows } from '../memorial/_fixture.js';
@@ -292,5 +293,31 @@ describe.skipIf(!hasDatabase)('Story 3.16a — the re-send over HTTP (live DB)',
   it('AC 5 (g) — the resend route is a member-session route: ⛔ token ⇒ 401', async () => {
     const r = await t.app.inject({ method: 'POST', url: `${BASE}/resend`, payload: {}, headers: { origin: 'http://localhost:3001' } });
     expect(r.statusCode).toBe(401);
+  });
+
+  it('⭐ code review P4 (round 2) / checklist 3 — the resend route admits ONLY a member access token: a sign-up continuation or a Pariwar-select token that carries THIS member and Pariwar, a tampered access token and a garbage bearer are each 401 `auth.session_required` and supersede nothing (the control: the member’s own token is 200)', async () => {
+    const m = await joined(t);
+    await sendAll(t, m);
+    const superseded = async () =>
+      (await rows<{ n: number }>(t, `SELECT count(*)::int AS n FROM member_identity_document_sets WHERE pariwar_id = $1 AND superseded_at IS NOT NULL`, [m.pariwarId]))[0]!.n;
+    const before = await superseded();
+    // ⭐ The wrong-typed tokens carry the member id and the Pariwar: ⛔ a token with no `pariwar_id` is refused by `memberCtx` whatever its
+    // type, which would leave the guard's `typ` check unproven. With these, only that check stands between them and the route.
+    const signed = (typ: string, extra: Record<string, unknown>): string =>
+      t.app.jwt.sign({ typ, sub: m.memberId, pariwar_id: m.pariwarId, device_id: 'test-device', ...extra } as never, { expiresIn: 900 });
+    const wrong = {
+      'a sign-up continuation naming this member and Pariwar': signed(SIGNUP_CONTINUATION_TYP, { intent: 'signup', jti: randomUUID() }),
+      'a Pariwar-select token naming this member and Pariwar': signed(PARIWAR_SELECT_TYP, { jti: randomUUID() }),
+      'a tampered access token': `${m.token.slice(0, -8)}AAAAAAAA`,
+      'a garbage bearer': 'not-a-jwt',
+    };
+    expect(wrong['a tampered access token']).not.toBe(m.token);
+    for (const [label, token] of Object.entries(wrong)) {
+      const r = await memberInject(t, 'POST', `${BASE}/resend`, { payload: {}, token });
+      expect([r.status, errCode(r)], label).toEqual([401, 'auth.session_required']);
+    }
+    expect(await superseded()).toBe(before);
+    expect((await resend(t, m)).status).toBe(200);
+    expect(await superseded()).toBe(before + 1);
   });
 });

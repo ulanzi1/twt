@@ -1120,13 +1120,13 @@ describe('Story 3.16 — round 2 of the review: the capture and review steps', (
 
 // ── Story 3.16a (DL11; AC 12) — `mode="resend"`: a joined member sends the photos again ───────────────────────────────────────
 
-function renderResend(locale: 'en' | 'hi' = 'en') {
+function renderResend(locale: 'en' | 'hi' = 'en', props: { onUseTypedRoute?: () => void } = {}) {
   const onLeave = vi.fn()
   const utils = render(
     createElement(
       LocaleProvider,
       { initialLocale: locale },
-      createElement(IdentityDocumentsFlow, { mode: 'resend', onLeave, api: api() as never, statusRetryDelaysMs: [0, 0] }),
+      createElement(IdentityDocumentsFlow, { mode: 'resend', onLeave, api: api() as never, statusRetryDelaysMs: [0, 0], ...props }),
     ),
   )
   return { ...utils, onLeave }
@@ -1287,6 +1287,29 @@ describe('Story 3.16a — the photos flow in `mode="resend"` (DL11)', () => {
     mock.status.mockResolvedValue({ held: [], consent_current: true })
     mock.permission = { granted: false, canAskAgain: false, status: 'denied' }
     renderResend()
+    await settle()
+    expect(screen.getByRole('alert')).toHaveTextContent(en['kyc_documents.camera_denied']!) // the denied screen IS showing
+    expect(screen.queryByTestId('identity-documents-capture-alternative')).toBeNull()
+    expect(screen.queryByText(en['kyc_documents.consent_alternative_link']!)).toBeNull()
+  })
+
+  // Story 3.16a code review P8 — the guard is on the FLOW, ⛔ only on the one host that happens not to pass the prop: `send-photos.tsx`
+  // never passes `onUseTypedRoute`, so the legs above never reached `&& !resend`. A host that DOES pass it still gets no typed-in route.
+  it('⭐ code review P8 — a host that PASSES `onUseTypedRoute` to a re-send still gets ⛔ the typed-in alternative on the consent screen', async () => {
+    const out = vi.fn()
+    mock.status.mockResolvedValue({ held: [], consent_current: false })
+    renderResend('en', { onUseTypedRoute: out })
+    await settle()
+    expect(screen.getByRole('heading')).toHaveTextContent(en['kyc_documents.consent_title']!) // the consent IS showing
+    expect(screen.queryByTestId('identity-documents-consent-alternative')).toBeNull()
+    expect(screen.queryByText(en['kyc_documents.consent_alternative_link']!)).toBeNull()
+  })
+
+  it('⭐ code review P8 — a host that PASSES `onUseTypedRoute` to a re-send still gets ⛔ the typed-in link on the camera-denied screen', async () => {
+    const out = vi.fn()
+    mock.status.mockResolvedValue({ held: [], consent_current: true })
+    mock.permission = { granted: false, canAskAgain: false, status: 'denied' }
+    renderResend('en', { onUseTypedRoute: out })
     await settle()
     expect(screen.getByRole('alert')).toHaveTextContent(en['kyc_documents.camera_denied']!) // the denied screen IS showing
     expect(screen.queryByTestId('identity-documents-capture-alternative')).toBeNull()

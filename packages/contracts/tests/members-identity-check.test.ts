@@ -228,3 +228,24 @@ describe('Story 3.13 — DL14 (as amended by `-504` item 5): the data export\'s 
     expect(item.safeParse({ ...ok, [key]: value }).success).toBe(false);
   });
 });
+
+describe('Story 3.16a code review P6 — the two NEW ids are REQUIRED on the wire (AC 7, I4)', () => {
+  const SET = '00000000-0000-4000-8000-0000000000a1';
+  const DOC = '00000000-0000-4000-8000-000000000002';
+  const review = identityCheckContract.IdentityCheckDocumentsReviewRequest;
+  const destroy = identityCheckContract.IdentityCheckAadhaarDestroyRequest;
+
+  it('the review names the set staff saw (`set_id`): with it, it parses (the control); without it, or with a malformed one, it is refused', () => {
+    expect(review.safeParse({ set_id: SET, outcome: 'confirmed' }).success).toBe(true);
+    expect(review.safeParse({ outcome: 'confirmed' }).success).toBe(false);
+    expect(review.safeParse({ set_id: 'not-a-uuid', outcome: 'confirmed' }).success).toBe(false);
+    expect(review.safeParse({ set_id: null, outcome: 'confirmed' }).success).toBe(false);
+  });
+
+  it('the destroy names the photo (`document_id`): with it, it parses (the control); without it, or with a malformed one, it is refused', () => {
+    expect(destroy.safeParse({ document_id: DOC, note: 'Showed all twelve digits' }).success).toBe(true);
+    expect(destroy.safeParse({ note: 'Showed all twelve digits' }).success).toBe(false);
+    expect(destroy.safeParse({ document_id: 'not-a-uuid', note: 'Showed all twelve digits' }).success).toBe(false);
+    expect(destroy.safeParse({ document_id: null, note: 'Showed all twelve digits' }).success).toBe(false);
+  });
+});

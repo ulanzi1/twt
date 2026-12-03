@@ -114,8 +114,6 @@ describe('Story 3.16a DL3 — ONE rule (I3), a source pin', () => {
     }
   });
 
-  it('the member gate (and so the resend route) calls it — apps/api/src/modules/kyc-documents/handlers.ts', () => {
-    const handlers = read('../../../../apps/api/src/modules/kyc-documents/handlers.ts');
-    expect(handlers).toContain('identityDocumentResendIneligibility(');
-  });
+  // The member gate's half (and so the resend route's) is pinned in the apps/api unit suite — `identity-document-resend-rule-fence.test.ts`
+  // (code review P7): this suite ⛔ reads an `apps/` file.
 });

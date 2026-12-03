@@ -221,6 +221,25 @@ describe.skipIf(!hasDatabase)('Story 3.16a — the re-send in the domain (live D
     expect((await queueRow())?.newPhotos).toBe(false);
   });
 
+  it('⭐ code review round 2 / checklist 12 (b) — a NEIGHBOUR in the same Pariwar who sends a set AFTER this member’s live decision does ⛔ make THIS member "sent": the comparison is on the member’s OWN current set (the facts, the notice, the queue, the detail)', async () => {
+    const { tx, client } = getTx();
+    const a = await seedJoined(tx);
+    const b = await seedJoined(tx); // the neighbour: their own set, a day old
+    await enterAppScope(client, PARIWAR_A);
+    await recordUnreadable(client, a.memberId, a.setId); // THIS member's live decision — now
+    await resend(tx, b.memberId); // the neighbour's NEW current set is submitted AFTER it
+    const at = new Date(Date.now() + 60_000);
+    const queueRow = async (id: MemberId) => (await listIdentityCheckQueuePage(tx, PARIWAR_A, { at, district: null, limit: 200 })).entries.find((e) => e.memberId === id);
+    const facts = await readIdentityDocumentResendFacts(tx, PARIWAR_A, a.memberId, { deathReported: false, routeClosed: false });
+    expect(facts.currentSetSentAfterLiveDecision).toBe(false); // ⛔ true — the neighbour's set is newer than the decision
+    expect(identityDocumentResendIneligibility(facts)).toBeNull();
+    expect(await readMemberIdentityCheckNotice(tx, PARIWAR_A, a.memberId, { resolveRouteClosed: async () => false })).toEqual({ reason: 'documents_unreadable', resend: 'available' });
+    expect((await queueRow(a.memberId))?.newPhotos).toBe(false);
+    expect((await readIdentityCheckDetail(tx, PARIWAR_A, a.memberId, at))?.newPhotos).toBe(false);
+    // The control: the neighbour has no decision of their own, so nothing about THEIR set reads as "sent" either.
+    expect((await queueRow(b.memberId))?.newPhotos).toBe(false);
+  });
+
   it('AC 10 — another reason ⇒ `resend: null` and the seam is ⛔ asked; ⛔ resolver given ⇒ treated as closed', async () => {
     const { tx, client } = getTx();
     const { memberId, setId } = await seedJoined(tx);

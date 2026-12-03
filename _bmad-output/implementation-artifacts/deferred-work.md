@@ -4,6 +4,14 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: code review of 12-4b-after-a-death-report-directory-and-download.md (2026-12-03, round 2, working tree over HEAD 709ae255, merge-base bad19ca7)
+
+> One item from the review's triage (the story's `### Review Findings — round 2`: 1 decision-needed (resolved), 5 patch, 1 defer, 11 dismissed — one patch was withdrawn at the apply step). The item is LOW and pre-existing; it is not a defect against the spec.
+
+- **12.4b-W1 — a COMMIT that lands server-side but errors on the client is recorded as a rolled-back cancellation. LOW.** In `cancelHeldExports` (`apps/api/src/modules/data-export/death-report-hold.ts`), `closeScopeTx(commit = true)` rethrows a failed COMMIT, and the nested `withCompensatingAudit` then writes `member_data_export.held_after_report_rolled_back` for every recorded intent. If the COMMIT had in fact landed, the artifact is destroyed, the chain says "rolled back", and a retry finds nothing `ready` — so the cancellation is never re-attested. It is a property of the shared `closeScopeTx` / `withCompensatingAudit` (ADR-0030) pairing, which the staff routes' own comments already concede, and this story reuses it unchanged. Needs either a shared-helper answer (a COMMIT-outcome probe) or an accepted-trade-off line at the helper; neither belongs to 12.4b.
+
+---
+
 ## Deferred from: story 12-4b-after-a-death-report-directory-and-download.md — the build decisions `2026-12-03-548` (2026-12-03)
 
 > Story 12.4b builds [Decision 2026-12-02-544](../../.decision-log.md#decision-2026-12-02-544) (Trustee-ratified — Q1 B the public directory, Q2 B the download's two offer sections) under [Decision 2026-12-03-548](../../.decision-log.md#decision-2026-12-03-548) (author-commit). Two questions `-544` did not cover are ROUTED to the Panel in ONE note (`_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-03-12-4b-download-after-a-death-report.md`, WRITTEN 2026-12-03, NOT SENT — ⭐ SENT 2026-12-03, dated lines below). Neither blocks the build.

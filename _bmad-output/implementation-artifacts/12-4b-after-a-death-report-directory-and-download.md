@@ -13,6 +13,9 @@ QE11–QE16 accepted (*"all proposed"*) — author-commit `2026-12-03-550` (`557
 (code `4a94277f`, `898058fa`, `4d2a0ae2`); row in-progress → review; `ci:local` 40/41 (the one red: `@twt/api` typecheck OUT OF
 MEMORY at the default heap — pre-existing, the base needs more — re-run with a 4 GB heap 20/20). NEXT: code review; then the PR;
 Task 7 at landing.
+[2026-12-03 — NOT CURRENT after v1.8: the row is `in-progress`. Two code-review rounds added migration `0229`, a job change and a
+different audit mechanism, recorded in Decision `2026-12-03-551` (`69b95a75`); the review fixes are UNCOMMITTED. See "Review
+Findings" and "Review Findings — round 2" below; the pointers in this file mark each passage `-551` supersedes.]
 Earlier: Task 0 DONE: QE1–QE10 accepted as proposed and ASK-1 / ASK-2 ROUTED (BigDev:
 *"proposal accepted, build note for panel"*); author-commit `2026-12-03-548` (`a09badfa`) and the routing note (`16c40d6a`) each
 committed ALONE; the note SENT 2026-12-03 and RULED — Decision `2026-12-03-549` (`bf58c0c9`; DR + KB: *"Q1 A, Q2 B"*): the consent
@@ -36,7 +39,8 @@ first COMMIT on any branch (`-366` decision 6).
 - Decisions: newest on every ref was `2026-12-02-547` ⇒ this story's author-commit is **`2026-12-03-548`** (`a09badfa`). Any later
   entry (e.g. the PQ1 / PQ2 ruling) is **≥ `-549`** — re-grep every ref first.
 - Migrations: newest is `0228_identity-document-sets-superseded` (3.16a). ⭐ This story needs NO migration (no table, no grant, no
-  column, no index — G9).
+  column, no index — G9). [2026-12-03 — SUPERSEDED by `-551` item 1: migration `0229_data-export-offer-gate-verdict` adds the
+  nullable `data_exports.offer_sections_withheld`; no new grant and no new policy was needed.]
 - Roster: highest row is Row 63. ⭐ This story adds NO row: it is Row 63 leg (b) (and a dated line on Row 54 (b)).
 - RBAC: no key, no role. Contracts: no change (G13). Member-facing wording: none (I6).
 - Ledger: `main` holds `2026-12-03a`..`d`; this story's creation and validation entries hold `2026-12-03e` and `f` ⇒ its next entries are **≥ `2026-12-03l`** (`g` Task 0, `h` the sending, `i` the ruling, `j` the hold added, `k` `-550`). Next decision ≥ `-551`.
@@ -44,7 +48,7 @@ first COMMIT on any branch (`-366` decision 6).
 
 # Story 12.4b: After a Death Report — the Public Directory and the Data Download `[GOVERNANCE]`
 
-Status: review
+Status: in-progress
 
 ## ⭐⭐ WHAT THIS STORY IS, IN ONE PARAGRAPH
 
@@ -366,6 +370,10 @@ this story as its owner (*"Add it to Story 12.4b"*, 2026-12-03).
   at its cap (`STANDING_DEATH_REPORTS_LIMIT`), treat as HELD (fail closed). A claim filed DURING a build ⇒ held (over-cancels;
   safe). Do NOT read it as "held whenever the report stands": an export built AFTER the report already leaves both sections out, and holding it
   would mean the family could never collect any download while the report stands — so that reading is NOT taken.
+  [2026-12-03 — the RULE is SUPERSEDED by `-551` item 3: while a report stands an export is held if its persisted offer-gate verdict
+  is false or NULL, or its build instant is NULL, or the list is at its cap, or a standing claim was filed at or after `ready_at`;
+  the over-cancel and cap sentences above are KEPT. The helper is pure with a third argument:
+  `isExportHeldByDeathReport(readyAt, standing, offerSectionsWithheld)`.]
 - **QE12 — Checked at every point a download is handed over or authorised:** (1) the app's download; (2) the member-direct redeem;
   (3) issuing a member-direct or staff-mediated grant (a staff-mediated grant is handed over administratively — issuing it IS the
   hand-over, G17). And at both REQUEST routes (member and staff) and the active-export reads — see QE14.
@@ -375,6 +383,9 @@ this story as its owner (*"Add it to Story 12.4b"*, 2026-12-03).
   `member_data_rights.grant_not_found`; grant issuance → the existing 409 for an export that is not `ready`. ⚠ Every one of these
   routes rolls its scope transaction back on a throw — the flip must commit first (commit, then answer), or it is undone.
   No job change: a held export nobody tries to collect lingers encrypted until the vacuum, and is never handed over.
+  [2026-12-03 — "No job change" is SUPERSEDED by `-551` item 2: the build job persists the gate verdict in the same UPDATE as the
+  artifact. `cancelHeldExport` was built as `cancelHeldExportsForMember`. "Never handed over" holds except inside the window
+  `-551` item 5 accepts.]
 - **QE14 — A new download can be prepared at once.** In both request routes and the active-export reads, a held active export is
   cancelled (QE13) before the route decides "already active": the request then creates a NEW export (built under `-544` Q2 B's
   gate), and the reads report the held one as `expired`, never `ready`. Without this the held file is handed back on every new
@@ -383,9 +394,13 @@ this story as its owner (*"Add it to Story 12.4b"*, 2026-12-03).
   NON-PII context `{ export_id }`, actor the system (NOT the member — `audit_history.json` reads only lines whose actor is the
   member, so it never reaches the family). Staff can see why a download ended early; the member-facing message gives no reason
   (`-549` Q2 B's cost, as put). ⚠ The microcopy gate does not scan `apps/api`; the action name is not member-facing.
+  [2026-12-03 — the MECHANISM is SUPERSEDED by `-551` item 4: the cancellation commits only after a durable system audit intent
+  exists (`withCompensatingAudit`, ADR-0030), so it is one line per COMMITTED cancellation, and possibly one more for a
+  cancellation that did not complete. Action, context and actor are unchanged.]
 - **QE16 — Released reports and the rest stay as ruled.** A cancelled download stays cancelled if the report is later released
   (`-549` Not covered — no restoration); a new one is prepared under the ordinary rule. No contract change, no migration, no new
   wording, no `apps/mobile` / `apps/public` / `apps/admin` change.
+  [2026-12-03 — "no migration" is SUPERSEDED by `-551` item 1. The rest of QE16 stands.]
 
 ### ❓ ASKs for BigDev at Task 0.2 (the build of Q1 B / Q2 B does NOT wait on either)
 
@@ -435,6 +450,9 @@ this story as its owner (*"Add it to Story 12.4b"*, 2026-12-03).
   from any other omission (no new field, no count of omissions).
 - **I8 — A held download never leaves the system** (`-549` Q2 B): no route decrypts, grants or reports as `ready` an export built
   before a standing death report; a download built AFTER the report is never held; a new one can always be prepared at once.
+  [2026-12-03 — REWORDED by `-551` items 5 and 6: no route decrypts, grants or reports as `ready` an export built before a standing
+  death report, EXCEPT inside the pre-step-to-read window `-551` item 5 accepts; and an export whose verdict is false or NULL is held
+  while a report stands whenever it was built (the cost of never backfilling a verdict).]
 
 ## Acceptance Criteria
 
@@ -461,13 +479,13 @@ this story as its owner (*"Add it to Story 12.4b"*, 2026-12-03).
    Title for (a), e.g. *"⭐ a SETTLED claim keeps the member OFF while the death report stands"* (no parentheses — TR7). The
    existing events-only as-of leg stays and keeps passing. Seed with DB timestamps ([[project_db_clock_ordering_tests_tie]]); never
    `ALTER` a shared table ([[project_test_only_ddl_use_pg_temp_clone]]). ⭐ RED-first: with the conjunct removed, EXACTLY (a), (b),
-   (c), (g) go RED; (d), (e), (f), (h) stay green — record the mutant run. A different red set means a leg is mis-seeded (most
+   (c), (g) go RED; (d), (e), (f), (h) stay green — record the mutant run. [2026-12-03 — (h) was RED too under the mutant (Completion Notes, Task 2): the leg carries its own control, the claim naming `other` DOES hide `other`. The "green" for (h) here is the pre-build prediction, kept as written.] A different red set means a leg is mis-seeded (most
    likely a lifting event without `deceased_member_id` — TR12), not that the table is wrong.
    - (i) **Through the route** — one leg in `apps/api/tests/integration/public-pages/member-directory.spec.ts`: a member with a real
      `settled` claim is absent from `GET /api/v1/p/:pariwarId/public-pages/member-directory` and from its total, beside a present
      control member. This is the only leg that runs the conjunct under the route's own `openScopeTx` (`SET LOCAL ROLE twt_app` +
      the Pariwar scope) — if the scope were missing, `claims` RLS would return no rows and the conjunct would pass everyone
-     silently. RED under the same mutant.
+     silently. RED under the same mutant. [2026-12-03 — the built leg drives the claim to `closed` (`closeClaimNaming`, `claim.closed`), not `settled`; both keep the member off while the report stands.]
 3. **AC3 — `overlay-three-readers.spec.ts` stays green, expected values unchanged** (QE4); its header and the two source headers
    reworded as QE4 says.
 4. **AC4 — the export gate (QE5).** In `assembleMemberExport`: one `isDeathReportStanding` read; standing ⇒
@@ -505,14 +523,16 @@ this story as its owner (*"Add it to Story 12.4b"*, 2026-12-03).
    (the directory half) get "Closed by" lines; Row 54 (b) a dated line (Q2 B built; counsel's question still open); the epics stub
    a dated line; `deferred-work.md` 12.4b-PQ2 "Closed by" the landing. Nothing is recorded ahead of its evidence
    ([[feedback_record_unattested_no_backfill]]).
-9. **AC9 — the hold (QE11–QE13).** `isExportHeldByDeathReport` is true exactly when the report stands AND a standing claim was filed
-   at or after `ready_at`; at each hand-over point (G17 (1)–(3)) a held export is flipped to `expired` with its artifact nulled
+9. **AC9 — the hold (QE11–QE13, refined by the review amendment below).** `isExportHeldByDeathReport` is true while the report stands if the persisted offer-gate verdict is false/unknown, or a standing claim was filed at/after `ready_at` (also fail closed for a null build instant or the standing-list cap); at each hand-over point (G17 (1)–(3)) a held export is flipped to `expired` with its artifact nulled
    (COMMITTED), the existing refusal answers, and one QE15 audit line is written. A non-held export behaves exactly as today.
 10. **AC10 — the hold's specs (live DB), each RED-first against the hold removed, each beside a positive control:**
    - (a) domain (`packages/domain/tests/integration/data-export/`): held ⇔ (report stands AND filed ≥ `ready_at`) — legs: no claim
      → not held; claim filed BEFORE `ready_at` → not held (built after the report — the ⭐ guard against holding every
      download); claim filed AFTER `ready_at` → held; that claim released by an innocent finding → not held; a GUILTY finding →
      still held; another member's claim / another Pariwar's → not held; at the cap → held;
+     [2026-12-03 — the biconditional is REWORDED by `-551` item 6: held ⇔ the report stands AND (verdict not `true` OR no build instant
+     OR the list is at its cap OR a standing claim was filed at or after `ready_at`). The built spec adds the verdict legs and leg
+     (11), the consume guard (review round 2, P1).]
    - (b) the app download (`apps/api/tests/integration/data-export/…`): held → 410 `data_export.expired`, the row is `expired`
      with a null artifact AFTER the response (the flip committed — query it from a fresh connection), one audit line; a
      non-held export of a death-reported member (built after the report) → 200, and its `profile.json` offer sections `[]`;
@@ -571,6 +591,8 @@ this story as its owner (*"Add it to Story 12.4b"*, 2026-12-03).
   - [x] 3b.1 `packages/domain/src/data-export/`: `isExportHeldByDeathReport` (calls `listStandingDeathReports` — re-grep the N1
         fence's import pin for `data-export/` first) and `cancelHeldExport` (flip + null artifact, returns whether it flipped);
         export them through the package index the routes use.
+        [2026-12-03 — built as the pure `isExportHeldByDeathReport(readyAt, standing, offerSectionsWithheld)` and
+        `cancelHeldExportsForMember(db, {pariwarId, memberId})`; see `-551` items 3 and 4.]
   - [x] 3b.2 The app download (`data-export/handlers.ts` `download`): after the existing consumed / expired / ready guards and
         BEFORE the decrypt — held ⇒ cancel, commit, audit, 410 `data_export.expired`.
   - [x] 3b.3 The redeem (`member-data-rights/handlers.ts` `redeemDelivery`): BEFORE the decrypt — held ⇒ cancel, commit, audit,
@@ -595,6 +617,39 @@ this story as its owner (*"Add it to Story 12.4b"*, 2026-12-03).
       roster for any OPEN row that still holds the directory's go-live — if none remains once Row 63 closes, RECORD that as an
       observation for BigDev (Row 17 is closed; the kill switch defaults enabled — G7); do not plan it
       ([[feedback_gap_analysis_observational]]).
+
+### Review Findings
+
+Code review 2026-12-03 against `bad19ca7..709ae255`: Blind Hunter, Edge Case Hunter and Acceptance Auditor completed; duplicate timestamp findings merged. Three patch findings, no decision-needed or deferred items. These are engineering corrections under the existing rulings; no Panel routing is needed.
+
+- [x] [Review][Patch] **High — An overlapping claim transaction permanently bypasses the download hold.** [`packages/domain/src/data-export/death-report-hold.ts:43`] `claims.created_at` defaults to PostgreSQL `now()` (transaction start), and `projectClaimState` does not override it. If intake begins at t0, the worker starts at t1 and reads no committed report, and intake commits at t2, the artifact contains offers but every later hold check sees `filedAt=t0 < readyAt=t1` and permits it. This violates I8 / the hand-over intent of AC9 and `-549` Q2 B; it persists after the report is committed, beyond the accepted single-read ordering window. Timestamp ordering does not prove that assembly observed a report. Couple assembly/hand-over to intake visibility or retain authoritative build-gate evidence, and add a two-connection regression for this schedule. Source-traced; the overlapping schedule was not reproduced live in this review.
+- [x] [Review][Patch] **Medium — Cancellation can permanently lose its required audit line.** [`apps/api/src/modules/data-export/death-report-hold.ts:48`] Cancellation commits before the separate `writeAuditEntry`, whose errors are swallowed at lines 63–64. A service-pool failure or process exit between these operations destroys the artifact without the QE15 audit line. Retries cannot repair it because the domain helper selects only `ready` rows. Violates AC9, `-550` QE15 and invariant family 8. Durably couple cancellation and its audit obligation, preserving system attribution and cancellation before refusal; verify failure and retry behavior.
+- [x] [Review][Patch] **Medium — AC10(b)'s successful-download control does not verify the downloaded content.** [`apps/api/tests/integration/data-export/death-report-hold.spec.ts:88`] `seedReadyExport` encrypts literal text (`the-zip-built-at-ready_at`, line 32), and the after-report control asserts only 200, ZIP content type and no hold audit. It cannot open `profile.json` or establish that both offer arrays are `[]`, as AC10(b) expressly requires. Build a real artifact through the production worker for a member with seeded offer records, download it, open the ZIP and assert both keys and empty arrays. Domain/job content tests support the content rule but do not supply this required hand-over proof.
+
+Verification before fixes: focused domain **47/47** and API/fence **87/87** passed; these existing tests did not cover the defects. The new live two-connection overlap test failed with **200 instead of 410**, and the audit-failure test failed because the original helper resolved after destroying the artifact. After fixes: affected API **61/61**, affected domain/migration policy **35/35**, and all three package typechecks and changed-file eslint checks pass. Full fresh-container `ci:local` is running; closure awaits its result. [2026-12-03, round 2 — no `ci:local` result for this tree was seen by any later review; a result is recorded only when a run exists.]
+
+### Review implementation amendment — 2026-12-03
+
+BigDev selected **1 — Apply every patch**. These engineering corrections refine the implementation of the existing rulings; they do not change the member-facing rule, wording, consent/activity history, or either decision's recorded text.
+
+- **QE11 / AC9 refinement:** `claims.created_at` is a transaction-start instant, so comparing it with `ready_at` alone cannot prove that assembly saw the claim. Migration **0229_data-export-offer-gate-verdict** adds nullable `data_exports.offer_sections_withheld`. The common assembler core (`assembleMemberExportWithPolicy`, also called by the unchanged sections-only API) returns the exact gate result; the worker persists it in the same UPDATE/transaction as the artifact. With a standing report, false or unknown means held, in addition to the existing timestamp/null-ready-at/cap safeguards. Legacy NULL is never backfilled with an invented verdict: its download is cancelled once while a report stands, and a newly built copy can be collected. This supersedes the earlier engineering claims that no migration/job change is needed and that filing/build timestamps alone establish the hold; those earlier passages describe the pre-review plan.
+- **QE15 implementation:** the cancellation UPDATE remains uncommitted until each winning cancellation has a system audit intent through `withCompensatingAudit` (ADR-0030). The actual COMMIT is inside every enclosing `mutate` callback. Audit failure rolls the cancellation back and fails the request; retry can complete it. COMMIT failure compensates the recorded intents. A crash before COMMIT can leave a recorded intent without a completed cancellation; it cannot leave a committed cancellation without intent. The app/audit role split is preserved, with no new grants and no change to the shared audit writer. This replaces the earlier best-effort, post-commit audit description.
+- **AC10(b) proof:** the successful control seeds an offer interest and a visit, builds with `runDataExportBuild`, downloads the real ZIP and opens `profile.json`; both offer keys are explicitly `[]`. The overlap regression proves the same seeds produce non-empty sections when the claim is still invisible before committing that claim and asserting the later download is cancelled.
+- Additional coverage: unknown/false/true verdicts for an older claim timestamp; migration default NULL and tenant-scoped updates in the existing RLS regression suite; audit failure followed by two concurrent retries yields one committed cancellation and one system audit intent. The three reviewers rechecked the patch and found no remaining implementation defect. [2026-12-03, round 2 — the author's statement; no artifact for that recheck is in the repository, so it is not evidence. Round 2 found P1 in the same code.]
+- **Task 7 remains landing-only.** No landing commit, roster closure or deferred-item discharge is asserted by these fixes.
+
+### Review Findings — round 2
+
+Code review round 2, 2026-12-03, of the WORKING TREE against `bad19ca7`: the committed tip `709ae255`, the round-1 fixes (still uncommitted) and the untracked migration `0229` — 3,287 diff lines, 30 files. Blind Hunter, Edge Case Hunter and Acceptance Auditor all completed; the last two were interrupted once by a session restart and resumed on the same diff (the tree was byte-identical on resume, and again after the layers finished). Every layer was read-only. Triage re-read the code at each location before rating. **This review did not see the `ci:local` result for this tree and asserts nothing about it.** Triage as first written: 1 decision-needed, 6 patch, 1 defer, 10 dismissed. ⚠ **Corrected at the apply step (BigDev: "1. Apply every patch"):** P5 was WITHDRAWN on re-reading `redeemDelivery` (its item says why), so the settled count is 1 decision-needed (resolved), 5 patch, 1 defer, 11 dismissed. No Panel routing is needed: the one decision is BigDev's (stripped of citations it asks "may a sub-second race stay open" — a risk call on BigDev's own `-550` invariant I8), and every other item is engineering or records.
+
+- [x] [Review][Decision] ⭐ RESOLVED 2026-12-03 — BigDev chose "1. Accept and record" (the reviewer's reading, A): the window is accepted and becomes part of P2 (a clause in `-551`; the code header re-cited to `-551`, not QE6; I8 and AC9 gain an "except"); no code change beyond P1; recorded as item 5 of Decision `2026-12-03-551` (`69b95a75`). **Medium — the pre-step-to-read window is recorded as "accepted (the QE6 class)", but QE6 accepted only the build-side window.** [`apps/api/src/modules/data-export/death-report-hold.ts:12`; reads at `apps/api/src/modules/data-export/handlers.ts:251`–`282` and `apps/api/src/modules/member-data-rights/handlers.ts:751`–`803`] — `cancelHeldExports` commits in its own transaction BEFORE each route opens its own, so a hand-over can still go out with offers in three shapes: (i) a claim filed after the pre-step and before the route's decrypt (download: the KMS decrypt; redeem: the KMS decrypt plus the OTP call on another pool); (ii) a `pending` export that turns `ready` between the pre-step and the route's SELECT while a claim already stands (a verdict-false copy; `status` corrects itself on its next call, `download` and `redeem` do not); (iii) a cancellation committed inside the window is overwritten (P1 below fixes this one outright). `-550` I8 has no exception ("no route decrypts, grants or reports as `ready` an export built before a standing death report"); `-548` QE6 reads, verbatim: *"the ordering window accepted: a claim filed while a download is being built is not seen by that build; the next build obeys the rule"* — the build side only. **A — accept and record:** a clause in the `-551` supersession (P2) names shapes (i) and (ii) as accepted; the header cites `-551`, not QE6; I8 and AC9 gain "except …". Cost: I8 stops being unconditional, and (ii) hands over a copy with offers while a claim already stands (narrow, but not "filed during"). **B — close it:** each hand-over route re-evaluates the hold INSIDE its own transaction after its read (read-only; refuses as `expired`; the next request commits the cancellation, as today). Cost: one extra standing-claims read per hand-over of a ready export, code plus a two-connection test at download, redeem and both grant routes, and in redeem the check must run after `verifyOtp` or shape (i) stays open there. **Reviewer's reading: A, with P1** — the window is the QE6 shape, milliseconds wide, and P1 removes the only part that corrupts state; if BigDev rejects A, B is a clean fit. Not the Panel's (§0: nothing a person is told or owed changes beyond a race). Sources: Auditor F3 (family 2 REAL GAP), Edge Case 1 and 3, Blind 3.
+- [x] [Review][Patch] ⭐ APPLIED 2026-12-03 — `eq(dataExports.status, 'ready')` added to `markExportConsumed` (`packages/domain/src/data-export/store.ts`, with its doc comment); new domain leg (11) in `packages/domain/tests/integration/data-export/death-report-hold.spec.ts` with a positive control. RED proven live: with the guard removed, leg (11) fails `expected true to be false` (the cancelled row WAS consumed) and only that leg fails; with it, domain 12/12, `data-export.spec.ts` 9/9 and API 61/61 pass. The route still answers 410 `data_export.consumed` (not `expired`) in this ms-wide race — the member sees "already downloaded" for a cancelled download; accepted, no data leaves. **P1 — Medium — `markExportConsumed` overwrites a cancelled download with `consumed`, and the decrypted ZIP (both offer sections) streams.** [`packages/domain/src/data-export/store.ts:109`; caller `apps/api/src/modules/data-export/handlers.ts:282`] — the UPDATE's WHERE has no `status = 'ready'`, and the cancel leaves `consumed_at` NULL. If another request's pre-step commits the cancellation (`expired`, artifact NULL) during this request's KMS decrypt, the consume still matches under READ COMMITTED, flips `expired` to `consumed`, and the already-decrypted artifact is sent while the audit line says `held_after_report`. Add `eq(dataExports.status, 'ready')` (the cancel's own guard) and a two-connection leg: cancellation committed between the route's read and its consume gives 410 and the row stays `expired` with a NULL artifact. Source-traced, not reproduced live (read-only review). Redeem is NOT affected (its consume touches the grant row only; that is shape (i) of the Decision). The function predates this change; the new cancel is what makes the missing guard reachable.
+- [x] [Review][Patch] ⭐ APPLIED 2026-12-03 — BigDev accepted the draft (*"draft accepted"*); the id was minted after `git fetch origin` and a scan of 291 refs and every worktree (highest `-550`; none held `-551`); Decision `2026-12-03-551` is committed ALONE as `69b95a75`. The stale passages are NOT rewritten: each carries a dated bracketed pointer to the `-551` item that supersedes it (header STATUS, NUMBERS, QE11, QE13, QE15, QE16, I8, AC10 (a), AC2 (h) and (i), Task 3b.1, Project Structure Notes, the Completion Notes' audit sentence, the two un-attested round-1 claims), and the Change Log has v1.9. Code: the header of `apps/api/src/modules/data-export/death-report-hold.ts` and the domain spec header now cite `-551`. Still conditional, not done: the `ci:local` result is recorded only when a run exists. **P2 — High (closure honesty; checklist family 10 REAL GAP, same ladder as an AC violation) — the ratified `-550` and the shipped code disagree, and no decision supersedes it.** [`.decision-log.md` `-550` QE11, QE13, QE15, QE16 and its title "NO SUPERSESSION"; this story: header comment, Project Structure Notes, QE13, I8, AC10(a), Names-at-a-glance, AC2 (h) and (i), Completion Notes] — `-550` says, verbatim, QE13 "⛔ job change" and QE16 "⛔ contract change, ⛔ migration". The tree adds migration `0229_data-export-offer-gate-verdict`, the `offer_sections_withheld` column, a changed job (`assembleMemberExportWithPolicy`), a verdict-first hold rule (QE11 says held when filed at or after `ready_at`), and `withCompensatingAudit` in place of QE15's best-effort audit (a crash can leave an intent for a cancellation that never completed, and the retry writes a second line; QE15 says one line per cancellation). The "Review implementation amendment" above exists only in this file. Governance first: draft author-commit `-551` (mint the id after `git fetch origin` and a re-grep of every ref, never before), BigDev accepts it, commit it ALONE before any code commit; it carries the Decision's answer and the deploy-order line of P6. Then bring the stale text into line and record only what is evidenced: the Status line (`in-progress` here, row `review`); the header STATUS and NEXT text (still v1.7, "ready-for-dev", "NEXT: code review"); the Change Log (no round-1 or round-2 entry; v1.8 sits above v1.7); the ledger (no entry after `2026-12-03m`); I8 and AC10(a) ("a download built after the report is never held" against a hold that also cancels a NULL- or false-verdict export); the domain spec header ("HELD <=> ... filed at or after the export's `ready_at`"); Names-at-a-glance and Task 3b.1 (`isExportHeldByDeathReport(db, {...})`, `cancelHeldExport`; the code has the pure `(readyAt, standing, verdict)` and `cancelHeldExportsForMember`); the Completion Notes (best-effort post-commit audit); AC2's table ((h) green under the mutant, the notes say RED) and AC2 (i) ("settled" against `closed`). Re-word "closure awaits `ci:local`" and "the three reviewers rechecked the patch and found no remaining implementation defect" to what has an artifact, and add the `ci:local` result only when it exists.
+- [x] [Review][Patch] ⭐ APPLIED 2026-12-03 — leg (g) in `packages/domain/tests/integration/data-export/partner-offer-interests.spec.ts` now seeds one member-actor `module.lead_submitted` line (a rolled-back raw INSERT; the table takes an INSERT, its triggers cover only UPDATE / DELETE / TRUNCATE), asserts the activity log is non-empty in BOTH builds, then compares. Proven not vacuous with a mutant: with the assembler returning no audit rows while a report stands, the OLD test passes (two empty lists) and the new one fails `expected [] to deeply equal ['module.lead_submitted']`; mutant removed, file restored byte-for-byte; offer spec 11/11. **P3 — Medium — AC5(g)'s `audit_history.json` half compares two empty lists.** [`packages/domain/tests/integration/data-export/partner-offer-interests.spec.ts:271`–`281`] — the Completion Notes admit the member has no audit lines in this fixture, so `expect(after['audit_history.json']).toEqual(before['audit_history.json'])` cannot fail; the title still claims "audit_history.json deep-equal" and it is the only test of `-549` Q1 A's "the activity log stays complete". Seed a member-actor audit line (e.g. `module.lead_submitted`) before the first build, assert it is present in both builds, then compare. Constructible, so not a closure-honesty exemption.
+- [x] [Review][Patch] ⭐ APPLIED 2026-12-03 — a DELIBERATE block above the pre-step in `redeemDelivery` (`apps/api/src/modules/member-data-rights/handlers.ts`): rationale (the cancellation depends on state alone, never on caller input), the one exception (an audit-write fault surfaces as a 500), the reason it must stay BEFORE the artifact read (`redeemDelivery` checks the artifact, not `expires_at`), and the re-examination triggers. Comment only; the API unit suite (95 files, 1,252 tests) and the API/domain ESLint pass. **P4 — Low — the pre-step runs before the OTP on the unauthenticated redeem route with no DELIBERATE block.** [`apps/api/src/modules/member-data-rights/handlers.ts:751`] — it needs only the grant id (secret one of two), commits a cancellation and writes audit lines before the OTP is checked, and an audit failure there returns 500 where every other failure returns the uniform 404 (needs a valid grant id plus an infrastructure fault, so not an existence oracle). The cancellation depends only on state (a report stands), never on caller input, which is the rationale to record. Add a DELIBERATE block (rationale; re-examine if the pre-step ever takes caller input or the route gains a second effect) per family 9.
+- [x] [Review][Patch] ⚠ WITHDRAWN 2026-12-03, at the apply step — NOT a fix and NOT applied: the premise was wrong. The reviewers said such a row "would have answered 410 expired anyway"; that is true of `download` (it checks `expires_at`) and FALSE of `redeemDelivery`, which checks only `artifact_ciphertext` (lines 780–786; `-550` item 8; `12.4b-O1` — a member-direct grant can outlast its download's window). With the filter, a held, past-window, not-yet-vacuumed download would be skipped by the pre-step and then handed over, with offers, through redeem. The cancel is therefore PROTECTIVE and its `held_after_report` label is right. The change was made, then reverted before any test ran; `cancelHeldExportsForMember` now carries a DELIBERATE note so the next review does not re-file it. Reclassified: dismissed. **P5 — Low — the pre-step cancels and audits `ready` rows that are already past `expires_at`.** [`packages/domain/src/data-export/death-report-hold.ts:63`–`73`] — the SELECT has no window filter, so an unvacuumed row past its 24 hours gets a `member_data_export.held_after_report` line and its artifact destroyed, where the route would have answered 410 expired anyway; the audit label is wrong and each such line costs an audit-chain write. Pass the route's `now` and leave past-window rows to the route's own expiry check and the vacuum; add a leg.
+- [x] [Review][Patch] ⭐ APPLIED 2026-12-03 — the deploy order (jobs worker first, or together) is item 7 of Decision `-551`. **P6 — Low — record the deploy order for migration `0229`.** [story go-live notes and `-551`; not the SQL] — exports built by a worker that predates this change carry a NULL verdict, and a NULL verdict is cancelled on every touch while a report stands. If the API deploys before the jobs worker, every export built for a member under a standing report is cancelled again until the worker is updated. Write "jobs worker first, or together" next to the migration's go-live line. Merge is not go-live, so nothing is blocked.
+- [x] [Review][Defer] **Low — a COMMIT that lands server-side but errors on the client is recorded as `..._rolled_back` for a cancellation that did commit; a retry finds nothing `ready`, so it is never re-attested.** [`apps/api/src/modules/data-export/death-report-hold.ts:48`] — deferred, pre-existing: a property of the shared `closeScopeTx` / `withCompensatingAudit` (ADR-0030) pairing, which the staff routes' own comments already concede; this change reuses it unchanged. Logged as `12.4b-W1`.
 
 ## Dev Notes
 
@@ -667,7 +722,7 @@ assertions on MEMBERSHIP of ids the test seeded, not global counts — except co
   `apps/api/src/modules/member-data-rights/handlers.ts`, their integration specs, a new domain spec.
 - Records: `.decision-log.md` (`-548`, `-549`, ≥ `-550`), `deferred-work.md`, `docs/launch-gate-inventory/inventory-roster.md` (Rows 63, 54, 26
   pointer), `_bmad-output/planning-artifacts/epics.md` (Story 12.4b dated lines), `sprint-status.yaml`.
-- Not touched: `death-report.ts`, contracts, api-client, `apps/public`, `apps/mobile`, migrations.
+- Not touched: `death-report.ts`, contracts, api-client, `apps/public`, `apps/mobile`, migrations. [2026-12-03 — migrations and `apps/jobs/src/data-export.ts` / `index.ts` ARE touched: `-551` items 1 and 2.]
 
 ### References
 
@@ -719,7 +774,7 @@ Claude Opus 5.5 (`claude-opus-5-5`), in Claude Code, on the story's own worktree
   db-reading signature) plus `cancelHeldExportsForMember(db, {pariwarId, memberId})` (the story's `cancelHeldExport`). ⚠ A `ready`
   row with NO `ready_at` (only a hand-made row) is HELD while a report stands — fail closed, beyond QE11's text. Audit: one
   `member_data_export.held_after_report` line per cancellation via `audit.writeAuditEntry(servicePool, { actorId: null })` —
-  ⛔ `emitAuthAudit`, whose `actorId: null` falls back to the request's actor (the member).
+  ⛔ `emitAuthAudit`, whose `actorId: null` falls back to the request's actor (the member). [2026-12-03 — the best-effort, post-commit `writeAuditEntry` described here is SUPERSEDED by `-551` item 4 (`withCompensatingAudit`, intent before the commit); the domain helper also gained its third argument (`-551` item 3).]
 - **Task 3b.6 — trace (`-549` Not covered), recorded, NOT fixed:** grant issuance checks the export's `status === 'ready'` only
   (not `expires_at`), and the redeem checks only that the artifact is present; the vacuum runs hourly (`15 * * * *`). So between an
   export's `expires_at` and the next vacuum (up to ~1 h), a member-direct grant can still be ISSUED and REDEEMED, and a grant
@@ -747,6 +802,24 @@ Claude Opus 5.5 (`claude-opus-5-5`), in Claude Code, on the story's own worktree
   NOT one green run — both recorded. `deferred-work.md` `12.4b-O2`; the fix (the same 4 GB flag on `typecheck`) is BigDev's call.
 
 ### File List
+
+Review-fix additions:
+- `packages/domain/migrations/0229_data-export-offer-gate-verdict.sql`
+- `packages/domain/migrations/meta/_journal.json`
+- `packages/domain/src/schema/data_exports.ts`
+- `apps/jobs/src/data-export.ts`
+- `apps/jobs/src/index.ts` (exports the production builder for API hand-over tests)
+- `apps/api/tests/integration/data-export/data-export.spec.ts` (post-report fixture verdict)
+- `packages/domain/tests/integration/rls/data-exports-policy-regression.spec.ts`
+
+Round-2 review-fix additions (2026-12-03; all uncommitted):
+- `packages/domain/src/data-export/store.ts` (`markExportConsumed` requires `status = 'ready'` — P1)
+- `packages/domain/src/data-export/death-report-hold.ts` (a DELIBERATE note only: no `expires_at` filter — P5 withdrawn)
+- `apps/api/src/modules/member-data-rights/handlers.ts` (a DELIBERATE block on the redeem pre-step — P4)
+- `packages/domain/tests/integration/data-export/death-report-hold.spec.ts` (leg (11) — P1)
+- `packages/domain/tests/integration/data-export/partner-offer-interests.spec.ts` (leg (g) non-vacuous — P3)
+
+Original implementation files (also including the reviewed files amended above):
 
 - `packages/domain/src/member/directory-read.ts`
 - `packages/domain/src/member/overlay.ts` (comments)
@@ -815,3 +888,14 @@ Claude Opus 5.5 (`claude-opus-5-5`), in Claude Code, on the story's own worktree
   Row in-progress → review. Task 7 waits for the landing.
 - 2026-12-03 — v1.6: QE11–QE16 accepted (BigDev: *"all proposed"*); author-commit `2026-12-03-550` (`5579e2d9`) committed ALONE.
   Task 0 DONE (0.6–0.8). deferred-work 12.4b-PQ2 dated line; ledger `2026-12-03k`. Next: Task 1.
+- 2026-12-03 — v1.9: CODE REVIEW, two rounds, and the supersession. Round 1 (against `709ae255`; 3 patches) — fixes applied, UNCOMMITTED:
+  migration `0229`, the persisted offer-gate verdict, `withCompensatingAudit`, a real-worker AC10 (b) proof. Round 2 (the working tree
+  against `bad19ca7`; 1 decision, 5 patch, 1 defer, 11 dismissed) — the window accepted (BigDev: *"1. Accept and record"*); P1, P3, P4
+  applied; P5 withdrawn (a past-window filter would have let a held export out through redeem); P2 and P6 recorded by Decision
+  `2026-12-03-551` (`69b95a75`, committed ALONE; BigDev: *"draft accepted"*) and the dated pointers in this file. Row `review` →
+  `in-progress`. `12.4b-W1` deferred. NOT pushed; no `ci:local` run on this tree. (v1.6–v1.8 above stand in reverse order; left as
+  written.)
+- 2026-12-03 — v1.10: the review fixes COMMITTED (BigDev, typed: *"commit, record, ci:local, open pr, wait fir gitgub ci, land it."*):
+  code `0e24a628` (17 files, +286/−65, incl. migration `0229`) on top of Decision `-551` (`69b95a75`), then this records commit.
+  Every "UNCOMMITTED" in the entries above was true when written and is no longer. OWED, not asserted: `ci:local` on this tip, the
+  PR, its `ci.yml` run at the exact tip, the landing, and Task 7's landing records.

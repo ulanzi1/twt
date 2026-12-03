@@ -15,13 +15,27 @@
 // ⚠ Assert MEMBERSHIP, not global counts, per [[project_live_db_test_gotchas]] — EXCEPT where the
 // assertion is explicitly scoped to ids this test seeded.
 
+import { randomUUID } from 'node:crypto';
+
 import { describe, expect, it } from 'vitest';
 
-import { memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
+import {
+  flagClaimForFraudInvestigation,
+  recordFraudFinding,
+  type FraudFindingOutcome,
+} from '../../../src/claim/index.js';
+import {
+  claimFraudInvestigationStepId as toStepId,
+  claimNomineeFindingId as toFindingId,
+  memberId as toMemberId,
+  pariwarId as toPariwarId,
+  type ClaimId,
+} from '../../../src/ids/index.js';
 import {
   countPublicDirectoryMembers,
   listPublicDirectoryMembers,
 } from '../../../src/member/index.js';
+import { getMemberAccountOverlay } from '../../../src/member/overlay.js';
 import { memberModerationActions } from '../../../src/schema/member_moderation_actions.js';
 import * as schema from '../../../src/schema/index.js';
 import type { MemberLifecycleState } from '../../../src/member/state.js';
@@ -29,11 +43,14 @@ import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integra
 import {
   PARIWAR_A,
   PARIWAR_B,
+  driveClaimTo,
   enterAppScope,
+  seedClaim,
   seedEvent,
   seedMember,
   seedMemberPosting,
 } from '../_helpers.js';
+import { claimAt, emitClaim } from '../claim/_one-payment-fixtures.js';
 import type { Db } from '../../../src/db.js';
 
 const TRUSTEE = 'aaaaaaaa-0000-4000-8000-0000000000a1';
@@ -357,9 +374,13 @@ describe.skipIf(!hasDatabase)('directory read is transport-free (:5433)', () => 
 // full legal name decrypted from Tier-1, status pill reading "Active", for as long as the claim
 // stayed open. ⛔ No test could have caught it, because none existed.
 //
-// ⚠ These drive the SET-BASED `NOT_DECEASED` form, which must stay observationally equivalent to
+// ⚠ These drive the SET-BASED `NOT_ACCOUNT_FROZEN` half, which must stay observationally equivalent to
 // `evaluateAccountOverlay` — including the Story 6.4 AGGREGATE rule (frozen iff ANY claim stream is
 // currently frozen). ⭐ "Change one, check the other."
+// ⚠ Story 12.4b: they seed `events_log` ONLY (no `claims` row), so the death-report half — which reads
+// `claims` — never sees them. They pin the OVERLAY half; the death-report half is pinned by the next
+// describe, with REAL claims. The old "a SETTLED claim releases the freeze — the member reappears" leg
+// is gone: under `2026-12-02-544` Q1 B a settled claim keeps the member OFF (the next describe, (a)).
 describe.skipIf(!hasDatabase)('public directory roster — the account-frozen half', () => {
   setupLiveDb();
 
@@ -396,27 +417,6 @@ describe.skipIf(!hasDatabase)('public directory roster — the account-frozen ha
     await openClaim(tx, PARIWAR_A, deceased, new Date('2026-06-01T00:00:00Z'));
     const after = await countPublicDirectoryMembers(tx, toPariwarId(PARIWAR_A));
     expect(after).toBe(before - 1);
-  });
-
-  it('a SETTLED claim releases the freeze — the member reappears', async () => {
-    // ⛔ NEGATIVE CONTROL for the conjunct: if `NOT_DECEASED` were written as "has any claim event",
-    // this member would stay hidden forever and every assertion above would still pass.
-    const { tx, client } = getTx();
-    await enterAppScope(client, PARIWAR_A);
-    const member = await seedDirectoryMember(tx, PARIWAR_A);
-    const stream = await openClaim(tx, PARIWAR_A, member, new Date('2026-06-01T00:00:00Z'));
-    await seedEvent(tx, PARIWAR_A, {
-      streamId: stream,
-      eventVersion: 2,
-      eventType: 'claim.settled',
-      payload: { deceased_member_id: member },
-      occurredAt: new Date('2026-06-10T00:00:00Z'),
-    });
-
-    const ids = (await listPublicDirectoryMembers(tx, toPariwarId(PARIWAR_A), { limit: 50 })).map(
-      (r) => r.memberId as string,
-    );
-    expect(ids).toContain(member);
   });
 
   it('⭐ AGGREGATE over claims (Story 6.4) — one claim settling does NOT unfreeze while another is open', async () => {
@@ -482,5 +482,161 @@ describe.skipIf(!hasDatabase)('public directory roster — the account-frozen ha
     );
     expect(ids).toContain(bystander);
     expect(ids).not.toContain(deceased);
+  });
+});
+
+// ═════════════════════════════════════════════════════════════════════════════════════════════
+// ⭐ THE DEATH-REPORT CONJUNCT — Story 12.4b (`2026-12-02-544` Q1 B, Trustee-ratified):
+// *"Stay off while the death report stands: listed again only if the report is found to be mistaken."*
+// ═════════════════════════════════════════════════════════════════════════════════════════════
+// `NOT_DECEASED` = `NOT_ACCOUNT_FROZEN` (the overlay, pinned above) AND `death-report.ts`'s set form.
+// ⚠ REAL claims only (TR1): the death-report half reads `claims`, so every leg goes through the
+// projector (`claimAt` / `emitClaim` / `driveClaimTo`) or `seedClaim`. Every leg also asserts the
+// overlay verdict, which proves WHICH half holds the member (AC2's table):
+//
+//   leg | seed                                   | listed | accountFrozen | held by          | conjunct removed
+//   (a) | claim settled                          | OFF    | false         | death report     | RED
+//   (b) | claim denied_no_appeal                 | OFF    | false         | death report     | RED
+//   (c) | claim closed, no finding               | OFF    | false         | death report     | RED
+//   (d) | innocent finding on a CLOSABLE claim   | ON     | false         | neither (control)| green
+//   (e) | innocent finding on an APPROVED claim  | OFF    | true          | overlay (6-22c)  | green
+//   (f) | settled, then a GUILTY finding         | OFF    | true          | both (sticky)    | green
+//   (g) | a real claim, read as of BEFORE it     | OFF    | false         | death report     | RED
+//   (h) | claims naming another member / Pariwar | ON     | false         | neither          | green — but the leg's own
+//       |   control (the claim naming `other` DOES hide `other`) is death-report only, so the LEG goes RED (mutant run, 2026-12-03)
+//
+// The count moves with the page in every leg (the page and the count share the predicate).
+describe.skipIf(!hasDatabase)('public directory roster — the death-report half (Story 12.4b, -544 Q1 B)', { timeout: 60000 }, () => {
+  setupLiveDb();
+
+  const OPERATOR = 'a6a6a6a6-0000-4000-8000-0000000000aa';
+  const DA = 'd6d6d6d6-0000-4000-8000-0000000000bb';
+  type Client = ReturnType<typeof getTx>['client'];
+
+  /** Flag the claim, then record the finding (`recordFraudFinding` closes a CLOSABLE claim in the same transaction). */
+  async function investigate(client: Client, cid: ClaimId, outcome: FraudFindingOutcome): Promise<void> {
+    const base = { claimCaseId: cid, pariwarId: toPariwarId(PARIWAR_A), noteCiphertext: 'enc:v1:note', actor: 'operator' as const };
+    await flagClaimForFraudInvestigation(client, { ...base, stepId: toStepId(randomUUID()), actorId: OPERATOR, actorDisplay: 'Helpline Operator' });
+    await recordFraudFinding(client, {
+      ...base,
+      outcome,
+      aliveConfirmation: 'in_person',
+      stepId: toStepId(randomUUID()),
+      findingId: toFindingId(randomUUID()),
+      actorId: DA,
+      actorDisplay: 'District Admin',
+    });
+  }
+
+  /** The member's place on the roster at `now`, the roster count at `now`, and the overlay verdict at `now`. */
+  async function read(tx: Db, member: string, now: Date) {
+    const ids = (await listPublicDirectoryMembers(tx, toPariwarId(PARIWAR_A), { limit: 50, now })).map((r) => String(r.memberId).toLowerCase());
+    return {
+      listed: ids.includes(member.toLowerCase()),
+      count: await countPublicDirectoryMembers(tx, toPariwarId(PARIWAR_A), { now }),
+      accountFrozen: (await getMemberAccountOverlay(tx, toMemberId(member), now)).accountFrozen,
+    };
+  }
+
+  /** Seed a listed member, assert it is listed (the per-leg POSITIVE CONTROL), and return it with the count before. */
+  async function listedMember(tx: Db, client: Client): Promise<{ member: string; countBefore: number }> {
+    await enterAppScope(client, PARIWAR_A);
+    const member = await seedDirectoryMember(tx, PARIWAR_A);
+    const before = await read(tx, member, new Date());
+    expect(before.listed).toBe(true);
+    return { member, countBefore: before.count };
+  }
+
+  it('⭐ (a) a SETTLED claim keeps the member OFF while the death report stands — the overlay has lifted', async () => {
+    const { tx, client } = getTx();
+    const { member, countBefore } = await listedMember(tx, client);
+    await claimAt(client, PARIWAR_A, member, 'settled', { bare: true });
+    const after = await read(tx, member, new Date());
+    expect(after.accountFrozen).toBe(false); // the overlay half has lifted …
+    expect(after.listed).toBe(false); // … and the death-report half holds the member off
+    expect(after.count).toBe(countBefore - 1);
+  });
+
+  it('⭐ (b) a claim DENIED with no appeal keeps the member OFF', async () => {
+    const { tx, client } = getTx();
+    const { member, countBefore } = await listedMember(tx, client);
+    const cid = await claimAt(client, PARIWAR_A, member, 'denied', { bare: true });
+    // TR12: `claimAt('denied')` stops at `claim.verifier_denied`; the lifting event is emitted by hand, WITH the member id.
+    await emitClaim(client, PARIWAR_A, cid, member, 'denied', 'denied', 'claim.denied_no_appeal', { deceased_member_id: member });
+    const after = await read(tx, member, new Date());
+    expect(after.accountFrozen).toBe(false);
+    expect(after.listed).toBe(false);
+    expect(after.count).toBe(countBefore - 1);
+  });
+
+  it('⭐ (c) a CLOSED claim with no finding keeps the member OFF', async () => {
+    const { tx, client } = getTx();
+    const { member, countBefore } = await listedMember(tx, client);
+    await claimAt(client, PARIWAR_A, member, 'closed', { bare: true });
+    const after = await read(tx, member, new Date());
+    expect(after.accountFrozen).toBe(false);
+    expect(after.listed).toBe(false);
+    expect(after.count).toBe(countBefore - 1);
+  });
+
+  it('⭐ (d) POSITIVE CONTROL — an innocent finding on a closable claim puts the member back ON', async () => {
+    // Without this leg every OFF leg above would pass for a predicate that hides anyone ever named in a claim.
+    const { tx, client } = getTx();
+    const { member, countBefore } = await listedMember(tx, client);
+    const cid = randomUUID() as ClaimId;
+    await driveClaimTo(client, PARIWAR_A, cid, member, 'verifier_review');
+    expect((await read(tx, member, new Date())).listed).toBe(false); // hidden while the claim is open
+    await investigate(client, cid, 'innocent');
+    const after = await read(tx, member, new Date());
+    expect(after.accountFrozen).toBe(false);
+    expect(after.listed).toBe(true);
+    expect(after.count).toBe(countBefore);
+  });
+
+  it('(e) an innocent finding on an APPROVED claim — the report is released but the overlay holds the member OFF (row 6-22c)', async () => {
+    const { tx, client } = getTx();
+    const { member, countBefore } = await listedMember(tx, client);
+    await investigate(client, await claimAt(client, PARIWAR_A, member, 'approved', { bare: true }), 'innocent');
+    const after = await read(tx, member, new Date());
+    expect(after.accountFrozen).toBe(true);
+    expect(after.listed).toBe(false);
+    expect(after.count).toBe(countBefore - 1);
+  });
+
+  it('(f) a settled claim, then a GUILTY finding — OFF (held by both halves: the guilty finding is the sticky freeze)', async () => {
+    const { tx, client } = getTx();
+    const { member, countBefore } = await listedMember(tx, client);
+    await investigate(client, await claimAt(client, PARIWAR_A, member, 'settled', { bare: true }), 'guilty');
+    const after = await read(tx, member, new Date());
+    expect(after.accountFrozen).toBe(true);
+    expect(after.listed).toBe(false);
+    expect(after.count).toBe(countBefore - 1);
+  });
+
+  it('⭐ (g) the death-report half is NOT as-of now — a real claim hides the member even read as of before it (QE2)', async () => {
+    const { tx, client } = getTx();
+    const { member } = await listedMember(tx, client);
+    const past = new Date('2000-01-01T00:00:00Z');
+    const countBefore = (await read(tx, member, past)).count;
+    await driveClaimTo(client, PARIWAR_A, randomUUID(), member, 'verifier_review');
+    const asOfPast = await read(tx, member, past);
+    expect(asOfPast.accountFrozen).toBe(false); // the overlay half is as-of: the claim's events are after `past`
+    expect(asOfPast.listed).toBe(false); // the death-report half is not
+    expect(asOfPast.count).toBe(countBefore - 1);
+  });
+
+  it("(h) a claim naming ANOTHER member, and one in ANOTHER Pariwar naming this member's id, do not hide this member", async () => {
+    const { tx, client } = getTx();
+    const { member, countBefore } = await listedMember(tx, client);
+    const other = await seedDirectoryMember(tx, PARIWAR_A);
+    await seedClaim(tx, PARIWAR_A, { deceasedMemberId: other });
+    // The other Pariwar's row is written as the superuser (RLS would refuse it in Pariwar A's scope), then the scope returns.
+    await client.query('RESET ROLE');
+    await seedClaim(tx, PARIWAR_B, { deceasedMemberId: member });
+    await enterAppScope(client, PARIWAR_A);
+    const after = await read(tx, member, new Date());
+    expect(after.listed).toBe(true);
+    expect((await read(tx, other, new Date())).listed).toBe(false); // the claim that names `other` does hide `other`
+    expect(after.count).toBe(countBefore); // `other` was added and hidden: the count is unchanged
   });
 });

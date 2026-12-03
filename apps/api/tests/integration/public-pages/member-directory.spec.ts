@@ -20,7 +20,7 @@ import { PublicDirectoryResponse } from '@twt/contracts';
 // claiming "the route schema and the tests share ONE horizon" — a coupling that did not exist.
 // ⚠ That is the exact defect 11a.2's review found, reproduced one story later.
 import { PUBLIC_DIRECTORY_PAGE_HORIZON } from '../../../src/modules/public-pages/handlers.js';
-import { encryption, ids, kyc, member as memberDomain, schema } from '@twt/domain';
+import { claim as claimDomain, encryption, ids, kyc, member as memberDomain, schema } from '@twt/domain';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
@@ -113,6 +113,51 @@ async function setDirectoryEnabled(t: TestApp, pariwarId: string, enabled: boole
       changedByDisplay: null,
       rationale: 'test fixture — exercising the code-review D3 kill switch',
       auditId: randomUUID(),
+    });
+    await closeScopeTx(scopeTx, true);
+  } catch (err) {
+    await closeScopeTx(scopeTx, false);
+    throw err;
+  }
+}
+
+/**
+ * ⭐ Story 12.4b — a REAL claim naming `memberId`, driven through the projector to `closed` (no finding), inside the Pariwar's
+ * scope. The `claims` row is what the death-report half reads; the `claim.closed` event (carrying `deceased_member_id`) is
+ * what LIFTS the account-frozen overlay — so after this only the death report holds the member off the directory.
+ */
+async function closeClaimNaming(t: TestApp, pariwarId: string, memberId: string): Promise<void> {
+  const scopeTx = await openScopeTx(t.deps, pariwarId);
+  const cid = randomUUID();
+  const emit = (from: string | null, to: string, eventType: string, extra: Record<string, unknown> = {}) =>
+    claimDomain.projectClaimState(scopeTx.client, {
+      claimCaseId: ids.claimId(cid),
+      pariwarId: ids.pariwarId(pariwarId),
+      deceasedMemberId: ids.memberId(memberId),
+      intakeChannels: ['member_app'],
+      claimantActorId: null,
+      eventType: eventType as never,
+      payload: { from_state: from, to_state: to, trigger: 'test', actor: 'system', ...extra } as never,
+      actorId: null,
+    });
+  try {
+    await emit(null, 'intake_pending', 'claim.intake_initiated', {
+      deceased_member_id: memberId,
+      intake_channel: 'member_app',
+      claimant_actor_id: null,
+    });
+    await emit('intake_pending', 'intake_converged', 'claim.intake_converged');
+    await emit('intake_converged', 'documents_pending', 'claim.documents_received');
+    await emit('documents_pending', 'verification_in_progress', 'claim.peer_mesh_pinged', {
+      selected_member_ids: [randomUUID()],
+      metric_id: 'district_cohort_v1',
+      metric_version: 1,
+    });
+    await emit('verification_in_progress', 'verifier_review', 'claim.verifier_reviewing');
+    await emit('verifier_review', 'closed', 'claim.closed', {
+      trigger: 'suspicion_appeal_allowed',
+      held_by_claim_case_id: randomUUID(),
+      deceased_member_id: memberId,
     });
     await closeScopeTx(scopeTx, true);
   } catch (err) {
@@ -420,6 +465,29 @@ describe.skipIf(!hasDatabase)('public Member Directory route (:5433)', { timeout
       };
       expect(body.items).toHaveLength(1);
       expect(body.items[0]?.district).toBeNull();
+    } finally {
+      await teardown(t);
+    }
+  });
+
+  it('⭐ Story 12.4b (-544 Q1 B, AC2 (i)) — a member whose death claim is CLOSED stays off the route and its total, through the route\'s own scope', async () => {
+    // The only leg that runs the death-report conjunct under `openScopeTx` (SET LOCAL ROLE twt_app + the Pariwar scope): if the
+    // scope were missing, `claims` RLS would return no rows and the conjunct would let everyone through, silently.
+    const t = await createTestApp();
+    try {
+      const { pariwarId, seeded } = await seedDirectory(t, [
+        { legalName: 'Present Member', district: 'Lucknow' },
+        { legalName: 'Reported Member', district: 'Kanpur' },
+      ]);
+      const before = (await t.app.inject({ method: 'GET', url: ROUTE(pariwarId) })).json() as { items: Array<{ name: string }>; total: number };
+      expect(before.total).toBe(2); // the positive control: both listed before the claim
+      await closeClaimNaming(t, pariwarId, seeded[1]!.memberId);
+
+      const res = await t.app.inject({ method: 'GET', url: ROUTE(pariwarId) });
+      expect(res.statusCode).toBe(200);
+      const body = res.json() as { items: Array<{ name: string }>; total: number };
+      expect(body.items.map((i) => i.name)).toEqual(['Present Member']);
+      expect(body.total).toBe(1);
     } finally {
       await teardown(t);
     }

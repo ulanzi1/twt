@@ -35,9 +35,14 @@
 // ⚠ THE THREE READERS THAT MUST STAY OBSERVATIONALLY EQUIVALENT (corrected 2026-11-01, Story 6.22 — G20):
 //   · `evaluateAccountOverlay` / `getMemberAccountOverlay` below — the per-member evaluator. ⚠ `getMemberAccountOverlay` has
 //     ⛔ production caller today (tests only); the Module Shelf (12.4) is unbuilt.
-//   · `member/directory-read.ts` → `NOT_DECEASED` (the set-based form, for ONE query over a whole page — the PUBLIC Member
-//     Directory; it cannot call this per-member evaluator without an N+1).
-//   · `listAccountFrozenMemberIds` below (Story 5.8b, FS4 (d)) — the SAME set-based fold as `NOT_DECEASED`, over an explicit
+//   · `member/directory-read.ts` → `NOT_ACCOUNT_FROZEN` (the set-based form, for ONE query over a whole page — the PUBLIC
+//     Member Directory; it cannot call this per-member evaluator without an N+1).
+//     ⚠ Story 12.4b (`2026-12-02-544` Q1 B; `2026-12-03-548` QE4): the directory's exclusion `NOT_DECEASED` is now
+//     `NOT_ACCOUNT_FROZEN` AND the claim module's death-report rule. ONLY its `NOT_ACCOUNT_FROZEN` half is the twin that must stay
+//     equivalent; the DIRECTORY as a whole also hides a member whose death report stands after the overlay lifted (a settled /
+//     denied / closed claim). So a ruling that unfroze a guilty row (6.22 PQ1 A) would flip the evaluator and the frozen list,
+//     ⛔ the directory, while that report stands.
+//   · `listAccountFrozenMemberIds` below (Story 5.8b, FS4 (d)) — the SAME set-based fold as `NOT_ACCOUNT_FROZEN`, over an explicit
 //     member list: the degraded-mode bridge's cycle-open child omits the text for a member whose death has been reported.
 //   (`pool/sahyog-vivran-read.ts` only cites the constant in a comment.) ONE test runs all three over the same members
 //   (`packages/domain/tests/integration/member/overlay-three-readers.spec.ts`).
@@ -85,7 +90,7 @@ const OVERLAY_EVENT_TYPES = [...FREEZE_FOLD_EVENT_TYPES, ACCOUNT_STICKY_FREEZE_E
 /**
  * ⭐ Story 6.22 (DL13) — the set-based STICKY leg, ONCE: does a `claim.member_found_guilty` event at or before `at` name the
  * member (`memberIdText` — a text SQL expression)? `scope` adds a tenant predicate on the alias `sticky_e` where the caller's
- * reader needs one (`listAccountFrozenMemberIds` — its pool bypasses RLS). OR-ed into `NOT_DECEASED` and
+ * reader needs one (`listAccountFrozenMemberIds` — its pool bypasses RLS). OR-ed into `NOT_ACCOUNT_FROZEN` and
  * `listAccountFrozenMemberIds`; the evaluator's per-stream flag is its pure twin.
  */
 export function stickyFrozenMemberSql(memberIdText: SQL, at: Date, scope?: SQL): SQL {
@@ -220,7 +225,7 @@ export async function getMemberAccountOverlay(
  * ⭐ Story 5.8b (FS4 (d), `2026-10-28-415`; I10) — the SET-BASED form over an explicit member list: which of `memberIds` are under
  * the `account-frozen` overlay at `at`. ONE query (the bridge's cycle-open child calls it once per job, ⛔ per member).
  *
- * ⛔ A SECOND POLICY: it is `directory-read.ts`'s `NOT_DECEASED` fold — per (deceased member, claim stream) the LATEST overlay
+ * ⛔ A SECOND POLICY: it is `directory-read.ts`'s `NOT_ACCOUNT_FROZEN` fold — per (deceased member, claim stream) the LATEST overlay
  * event wins (`DISTINCT ON` led by its own expression, else 42P10), and a member is frozen iff ANY of their streams' latest event
  * is the freeze — observationally equivalent to {@link evaluateAccountOverlay} ("change one, check the other"). Returned ids are
  * lower-cased. ⚠ TENANT PREDICATE IN THE SQL (code review 2026-10-28 (second pass)): the bridge's caller runs on the jobs pool,

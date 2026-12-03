@@ -64,9 +64,19 @@
 // from Tier-1, status pill reading "Active", for as long as their claim stayed open.
 // ⛔ Before adding a fourth read here, ask what a member's ABSENCE from this page would mean
 // to them — that question is what this conjunct cost us ([[feedback_niyamavali_rulebook_not_spec]]).
+//
+// ── ⭐ AND A FOURTH READ, RULED: THE DEATH REPORT (Story 12.4b, `2026-12-02-544` Q1 B) ──────
+// The account-frozen overlay LIFTS when a claim is settled, denied with no appeal, or closed — so
+// a member whose death claim was PAID was listed again. The Panel ruled that a member whose death
+// report stands stays off the directory, also after the claim ends, until the report is found to
+// be mistaken (an innocent finding). `NOT_DECEASED` is therefore the overlay half
+// (`NOT_ACCOUNT_FROZEN`, unchanged) AND the claim module's ONE death-report rule, CALLED
+// (`claim/death-report.ts` `noStandingDeathReportSql`) — ⛔ a copy of its SQL (the N1 fence).
+// Recorded in `2026-12-03-548` (QE1).
 
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 
+import { noStandingDeathReportSql } from '../claim/death-report.js';
 import type { Db } from '../db.js';
 import type { MemberId, PariwarId } from '../ids/index.js';
 import { clampLimit } from '../pagination.js';
@@ -133,8 +143,11 @@ export const DIRECTORY_EXCLUDED_MODERATION_ACTIONS = ['suspend', 'terminate'] as
  * their own death stays OFF the directory whatever followed the finding on that claim (`overlay.ts`
  * `stickyFrozenMemberSql` — the same leg `listAccountFrozenMemberIds` ORs in; `-147` cl. 3 re-examined in
  * `2026-11-01-438`).
+ *
+ * ⚠ Story 12.4b (`2026-12-03-548` QE1): this fold was named `NOT_DECEASED` until the death-report
+ * conjunct arrived. It is renamed, its SQL UNCHANGED, so the sentence above stays true of it alone.
  */
-const NOT_DECEASED = (now: Date) => sql`(NOT ${stickyFrozenMemberSql(sql`"members"."member_id"::text`, now)}
+const NOT_ACCOUNT_FROZEN = (now: Date) => sql`(NOT ${stickyFrozenMemberSql(sql`"members"."member_id"::text`, now)}
   AND NOT EXISTS (
     SELECT 1 FROM (
       SELECT DISTINCT ON (e.stream_id) e.event_type AS latest_type
@@ -149,6 +162,27 @@ const NOT_DECEASED = (now: Date) => sql`(NOT ${stickyFrozenMemberSql(sql`"member
     ) latest_per_claim
     WHERE latest_per_claim.latest_type = ${ACCOUNT_FREEZE_EVENT_TYPE}
   ))`;
+
+/**
+ * The death half of the roster predicate: the account-frozen overlay ({@link NOT_ACCOUNT_FROZEN})
+ * AND no standing death report — `2026-12-02-544` Q1 B (Trustee-ratified): *"Stay off while the
+ * death report stands: listed again only if the report is found to be mistaken."*
+ *
+ * ⭐ The death-report conjunct is ADDED BESIDE the overlay reader, ⛔ folded into it (`-544`): only
+ * the `NOT_ACCOUNT_FROZEN` half is the set twin of `evaluateAccountOverlay`. This one is ⛔ a second
+ * policy of the overlay — it is the claim module's rule, CALLED, so the directory, the offer
+ * refusal and the identity-check list share ONE definition of "a death report stands".
+ *
+ * ⚠ The two halves differ in exactly two places: (1) after a claim is settled / denied / closed
+ * with no innocent finding — the overlay has lifted, the report still stands ⇒ OFF (the ruling);
+ * (2) an innocent finding on an APPROVED claim — the report is released, the overlay has not lifted
+ * (the finding does not close an approved claim) ⇒ OFF until a lifting event (`-146`, kept).
+ *
+ * ⚠ The death-report half is ⛔ as-of `now` (`-548` QE2): `death-report.ts` reads `claims` (any
+ * state) with no time bound. `now` bounds the overlay half only.
+ */
+const NOT_DECEASED = (now: Date) =>
+  sql`(${NOT_ACCOUNT_FROZEN(now)} AND ${noStandingDeathReportSql(sql`"members"."pariwar_id"`, sql`"members"."member_id"`)})`;
 
 /** One public-directory row, as the substrate holds it. ⛔ The name is CIPHERTEXT, not a name. */
 export interface DirectoryRosterEntry {
@@ -169,6 +203,8 @@ export interface ListDirectoryMembersOptions {
   /**
    * The as-of instant for the latest-posting resolution, matching the precedents'
    * `created_at <= <now>` bound. Injected rather than read from the clock so a test can pin it.
+   * ⚠ It also bounds the account-frozen overlay half, but ⛔ the death-report half: a claim on
+   * record hides the member whatever `now` says (Story 12.4b, `2026-12-03-548` QE2).
    */
   now?: Date;
 }
@@ -221,7 +257,8 @@ const NOT_UNDER_SANCTION = sql`COALESCE((
   )})`;
 
 /**
- * The FULL ruled roster predicate — ⭐ all THREE halves — shared by the page read and the count so
+ * The FULL ruled roster predicate — ⭐ all THREE halves (the third, {@link NOT_DECEASED}, is the
+ * overlay AND the death report since Story 12.4b) — shared by the page read and the count so
  * the two cannot drift into two different rosters. ⛔ Never re-spell any half at a call site.
  *
  * ⚠ `now` is REQUIRED, ⛔ not defaulted here: both callers must resolve the roster as of ONE

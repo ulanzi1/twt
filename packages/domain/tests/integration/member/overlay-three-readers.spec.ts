@@ -1,12 +1,20 @@
 // The account-frozen overlay's THREE readers agree (Story 6.22, AC7; DL13 — the sticky freeze; N7; TR15). Live DB.
 //
 // `member/overlay.ts`'s header: the three readers *"MUST STAY OBSERVATIONALLY EQUIVALENT"* — `getMemberAccountOverlay`
-// (the per-member evaluator), the PUBLIC Member Directory's `NOT_DECEASED` (`listPublicDirectoryMembers`) and
+// (the per-member evaluator), the PUBLIC Member Directory's `NOT_DECEASED` (`listPublicDirectoryMembers` — since Story 12.4b
+// its overlay half, `NOT_ACCOUNT_FROZEN`, plus the death report) and
 // `listAccountFrozenMemberIds` (the cycle-open text). Until this spec ⛔ test ran all three over the same members. The
 // 11a.3 incident (reported-dead members published as "Active") is the cost of one reader drifting.
 //
 // ⭐ Named for the Panel's Q1: the GUILTY rows read frozen (built B). If Q1 is ruled A, the sticky constant goes and those
-// rows flip — visibly — in all three readers at once.
+// rows flip — visibly — in the evaluator and the frozen list; the DIRECTORY stays off while the death report stands.
+//
+// ⚠ Story 12.4b (`2026-12-02-544` Q1 B; `2026-12-03-548` QE4): the directory's `NOT_DECEASED` is now the overlay twin
+// (`NOT_ACCOUNT_FROZEN`) AND the claim module's death-report rule. "Absent from the directory" below is therefore the
+// overlay verdict OR a standing report. Every row here agrees anyway (innocentClosed: the report released AND the overlay
+// lifted; every other row is already frozen), so the expected values are unchanged. A row where the two halves DIFFER — a
+// settled claim with no finding — would break this spec's "all three agree" shape by design; it lives in
+// `directory-read.spec.ts` (the death-report describe).
 //
 // Seeding: each member `active` WITH a `member_kyc_profiles` row (the directory INNER-JOINs it), no suspension; the claims
 // through the projector; the innocent-closed member is the POSITIVE CONTROL (present in the directory — else "absent"

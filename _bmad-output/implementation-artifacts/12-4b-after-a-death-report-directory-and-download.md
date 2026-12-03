@@ -48,7 +48,7 @@ first COMMIT on any branch (`-366` decision 6).
 
 # Story 12.4b: After a Death Report — the Public Directory and the Data Download `[GOVERNANCE]`
 
-Status: in-progress
+Status: review
 
 ## ⭐⭐ WHAT THIS STORY IS, IN ONE PARAGRAPH
 
@@ -899,3 +899,9 @@ Original implementation files (also including the reviewed files amended above):
   code `0e24a628` (17 files, +286/−65, incl. migration `0229`) on top of Decision `-551` (`69b95a75`), then this records commit.
   Every "UNCOMMITTED" in the entries above was true when written and is no longer. OWED, not asserted: `ci:local` on this tip, the
   PR, its `ci.yml` run at the exact tip, the landing, and Task 7's landing records.
+- 2026-12-04 — v1.11: `ci:local` PASSED, **41/41 green on the FIRST run**, on tip `00cbdc64` (the code `0e24a628` plus the v1.10 records),
+  a clean tree, against a FRESH `postgres:16.16-alpine` on `127.0.0.1:5436` (empty before the run; the integration job applied 229
+  migrations including `0229`; `DATABASE_URL` named on the command line, never `:5432` / `:5433`). The log's own exit line is
+  `ci:local exit code: 0`. Status `review`, row `review` (BigDev's instruction, above, is to open the PR and land it). STILL OWED, not
+  asserted: the PR, its `ci.yml` run at the exact tip, the landing, and Task 7's landing records. `ci:local` is the local mirror; GitHub's
+  run at the landed tip is the proof ADR-0047 requires.

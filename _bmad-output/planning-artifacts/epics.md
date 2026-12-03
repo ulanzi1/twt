@@ -7863,6 +7863,9 @@ So that grief-context dignity is preserved at the architectural layer, not at re
 > ⭐ **Added 2026-12-02** (row `12-4b-after-a-death-report-directory-and-download`; BigDev chose a new row) to build Decision `2026-12-02-544` (Trustee-ratified, DR + KB —
 > Q1 B, Q2 B of the routing note `trustee-panel-routing-note-2026-12-02-12-4-after-a-death-report.md`, written from Story 12.4).
 > Built after Story 12.4. ⛔ member-facing wording is added or changed.
+> ⭐ *2026-12-03:* build decisions recorded — Decision `2026-12-03-548` (author-commit; QE1–QE10). Two questions `-544` did not cover
+> (the download's consent record and activity log; a download prepared before the report) ROUTED to the Panel in one note
+> (`trustee-panel-routing-note-2026-12-03-12-4b-download-after-a-death-report.md`, not yet sent); the build does not wait on them.
 
 As **a family whose member's death has been reported to the Trust**,
 I want **the member to stay off the public directory, and the member's data download to say nothing about partner offers, for as

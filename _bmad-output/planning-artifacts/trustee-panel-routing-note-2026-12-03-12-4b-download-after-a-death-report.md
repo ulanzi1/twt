@@ -1,6 +1,11 @@
 # Trustee Panel routing note — after a member's death is reported: the lines about partner offers still in their data download's consent record and activity log, and a download prepared before the report but collected after it
 
-> **Status: WRITTEN 2026-12-03, NOT SENT.** Written from Story 12.4b, which builds your 2 December answers (Decision
+> **Status: SENT 2026-12-03 — awaiting the ruling.** Sent — BigDev, verbatim: *"Hindi is fine and sent"* (BigDev read the Hindi of
+> Q2 B's reused message before sending — owed item (2) MET). ⚠ Not recorded: the channel, the send time, and whether the text sent
+> is identical to this file as committed at `16c40d6a`. Owed item (1): E4 re-run after BigDev reported the sending, on `54b06a5f`
+> (the note unchanged since `16c40d6a`; no `packages/` or `apps/` change since; `origin/main` still `bad19ca7`): all 14 commands
+> non-empty. The original status line follows.
+> **Status (as written): WRITTEN 2026-12-03, NOT SENT.** Written from Story 12.4b, which builds your 2 December answers (Decision
 > `2026-12-02-544`, Q1 B and Q2 B). BigDev chose to send both questions (*"proposal accepted, build note for panel"* — Decision
 > `2026-12-03-548` items 13 and 14). Nothing waits on your answer to be built or merged: Story 12.4b builds your 2 December answers
 > the same way under every option below.

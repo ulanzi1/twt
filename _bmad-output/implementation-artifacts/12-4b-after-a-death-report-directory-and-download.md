@@ -10,7 +10,7 @@ re-locate by FUNCTION, never by line, at Task 0.1.
 
 STATUS: ready-for-dev (2026-12-03 — v1.2). Task 0 DONE: QE1–QE10 accepted as proposed and ASK-1 / ASK-2 ROUTED (BigDev:
 *"proposal accepted, build note for panel"*); author-commit `2026-12-03-548` (`a09badfa`) and the routing note (`16c40d6a`) each
-committed ALONE; the note is WRITTEN, NOT SENT. NEXT IS TASK 1 (the build does not wait on PQ1 / PQ2).
+committed ALONE; the note SENT 2026-12-03 (BigDev: *"Hindi is fine and sent"*), awaiting the ruling. NEXT IS TASK 1 (the build does not wait on PQ1 / PQ2).
 
 GLYPH REGISTER: ⭐ = action / emphasis · ⚠ = hazard. Negations are written in PLAIN WORDS ("No …", "Do NOT …", "is NOT …"), so a
 skim cannot invert them. (`⛔` appears only inside quotations of rulings and code comments that use it.)
@@ -32,7 +32,7 @@ first COMMIT on any branch (`-366` decision 6).
   column, no index — G9).
 - Roster: highest row is Row 63. ⭐ This story adds NO row: it is Row 63 leg (b) (and a dated line on Row 54 (b)).
 - RBAC: no key, no role. Contracts: no change (G13). Member-facing wording: none (I6).
-- Ledger: `main` holds `2026-12-03a`..`d`; this story's creation and validation entries hold `2026-12-03e` and `f` ⇒ its next entries are **≥ `2026-12-03h`** (`g` = Task 0's records).
+- Ledger: `main` holds `2026-12-03a`..`d`; this story's creation and validation entries hold `2026-12-03e` and `f` ⇒ its next entries are **≥ `2026-12-03i`** (`g` = Task 0's records, `h` = the sending).
 -->
 
 # Story 12.4b: After a Death Report — the Public Directory and the Data Download `[GOVERNANCE]`
@@ -603,3 +603,7 @@ assertions on MEMBERSHIP of ids the test seeded, not global counts — except co
   SENT. Found at Task 0.1: the consent and audit lines carry NO offer or partner name, so ASK-1's draft option C was replaced
   (`-548` item 15); a partner-form visit writes no member audit line; a built download is collectable once for 24 h. Records:
   `deferred-work.md` 12.4b-PQ1 / PQ2 + a dated line under 12.3-W6; epics dated line; ledger `2026-12-03g`.
+- 2026-12-03 — v1.3: the routing note SENT — BigDev, verbatim: *"Hindi is fine and sent"* (the Hindi of Q2 B's reused
+  `dataExport.expired` message read before sending). Channel, time and text-identity not recorded. E4 re-run on `54b06a5f` (note
+  unchanged since `16c40d6a`, no code change, `origin/main` still `bad19ca7`): 14/14 non-empty. Awaiting the ruling; the build
+  does not wait on it.

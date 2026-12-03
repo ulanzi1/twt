@@ -1,6 +1,6 @@
 # Trustee Panel routing note — after a member's death is reported: the lines about partner offers still in their data download's consent record and activity log, and a download prepared before the report but collected after it
 
-> **Status: SENT 2026-12-03 — awaiting the ruling.** Sent — BigDev, verbatim: *"Hindi is fine and sent"* (BigDev read the Hindi of
+> **Status: SENT and RULED 2026-12-03 — Decision `2026-12-03-549`** (Trustee-ratified, DR + KB; relayed by BigDev). The sending: Sent — BigDev, verbatim: *"Hindi is fine and sent"* (BigDev read the Hindi of
 > Q2 B's reused message before sending — owed item (2) MET). ⚠ Not recorded: the channel, the send time, and whether the text sent
 > is identical to this file as committed at `16c40d6a`. Owed item (1): E4 re-run after BigDev reported the sending, on `54b06a5f`
 > (the note unchanged since `16c40d6a`; no `packages/` or `apps/` change since; `origin/main` still `bad19ca7`): all 14 commands
@@ -34,11 +34,21 @@ reported, should the family still be given it?"* These are questions about peopl
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-03 — Decision `2026-12-03-549` (Trustee-ratified, DR + KB)
 >
-> Nothing is recorded here yet. When the Panel rules, the ruling is transcribed into this block **and** into `.decision-log.md`
-> as a new decision id. Everything below is then kept **unedited** as the questions **as they were put**
-> ([[feedback_supersede_never_reinterpret]]).
+> As relayed by BigDev: *"by DR and KB / Q1 A, Q2 B"*.
+>
+> - **Q1 — A:** the consent record and the activity log stay complete (our suggestion — a match). The 2 December description is
+>   corrected: the download leaves out which offers and which forms, but the member's consent record and activity log stay
+>   complete. Nothing is built.
+> - **Q2 — B:** a download prepared before the death was reported and not yet collected is cancelled; a new one can be prepared at
+>   once and follows the rule (our suggestion — a match). The existing expired message is reused. To be built at both delivery
+>   paths.
+>
+> NOT covered (see the decision): counsel's right-of-access question (Row 54 (b)) — it does not widen under Q1 A; a cancelled
+> download whose report is later released stays cancelled (a new one is prepared as usual); whether a staff re-issued link can
+> outlast 24 hours (the build traces it).
+> Everything below is **unedited** — the questions **as they were put** ([[feedback_supersede_never_reinterpret]]).
 
 ---
 

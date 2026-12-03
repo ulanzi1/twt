@@ -10,7 +10,9 @@ re-locate by FUNCTION, never by line, at Task 0.1.
 
 STATUS: ready-for-dev (2026-12-03 — v1.2). Task 0 DONE: QE1–QE10 accepted as proposed and ASK-1 / ASK-2 ROUTED (BigDev:
 *"proposal accepted, build note for panel"*); author-commit `2026-12-03-548` (`a09badfa`) and the routing note (`16c40d6a`) each
-committed ALONE; the note SENT 2026-12-03 (BigDev: *"Hindi is fine and sent"*), awaiting the ruling. NEXT IS TASK 1 (the build does not wait on PQ1 / PQ2).
+committed ALONE; the note SENT 2026-12-03 and RULED — Decision `2026-12-03-549` (`bf58c0c9`; DR + KB: *"Q1 A, Q2 B"*): the consent
+record and activity log stay complete (description corrected, nothing built); a download prepared before the report and not yet
+collected is cancelled (TO BUILD — owner BigDev's choice: this story grown, or a new row). NEXT IS TASK 1 (the build does not wait on PQ1 / PQ2).
 
 GLYPH REGISTER: ⭐ = action / emphasis · ⚠ = hazard. Negations are written in PLAIN WORDS ("No …", "Do NOT …", "is NOT …"), so a
 skim cannot invert them. (`⛔` appears only inside quotations of rulings and code comments that use it.)
@@ -32,7 +34,7 @@ first COMMIT on any branch (`-366` decision 6).
   column, no index — G9).
 - Roster: highest row is Row 63. ⭐ This story adds NO row: it is Row 63 leg (b) (and a dated line on Row 54 (b)).
 - RBAC: no key, no role. Contracts: no change (G13). Member-facing wording: none (I6).
-- Ledger: `main` holds `2026-12-03a`..`d`; this story's creation and validation entries hold `2026-12-03e` and `f` ⇒ its next entries are **≥ `2026-12-03i`** (`g` = Task 0's records, `h` = the sending).
+- Ledger: `main` holds `2026-12-03a`..`d`; this story's creation and validation entries hold `2026-12-03e` and `f` ⇒ its next entries are **≥ `2026-12-03j`** (`g` = Task 0's records, `h` = the sending, `i` = the ruling).
 -->
 
 # Story 12.4b: After a Death Report — the Public Directory and the Data Download `[GOVERNANCE]`
@@ -84,7 +86,9 @@ to be mistaken and your account is no longer frozen."*
 
 **In a member's terms (the download):** *"Once a claim is opened saying you have died, your data download leaves out the partner
 offers you showed interest in and the partner forms you opened, and stays that way after the claim is settled — until the report
-is found to be mistaken."*
+is found to be mistaken."* ⭐ As corrected by `-549` Q1 A (Trustee-ratified): it leaves out WHICH offers and WHICH forms, but your
+consent record and activity log stay complete. And `-549` Q2 B: a copy prepared before the claim was opened, and not yet
+collected, is cancelled; a new copy follows this rule.
 
 Each part is ratified, not new:
 - "off … after the claim is paid, refused or closed … listed again only once the report is found to be mistaken" = `-544` Q1 B,
@@ -364,7 +368,8 @@ the directory after a death and on partner-offer records in the download; Part 1
   AND the overlay lifted do.
 - **I4 — The download's two offer sections are `[]`, never a missing key,** while the report stands, and return as for any member
   once it does not.
-- **I5 — Every other section of the download is unchanged** for a death-reported member (ASK-1 is NOT built ahead of its answer).
+- **I5 — Every other section of the download is unchanged** for a death-reported member — RULED (`-549` Q1 A: the consent record
+  and activity log stay complete).
 - **I6 — No member-facing word changes.** No i18n key, no copy, no `apps/public` / `apps/mobile` file.
 - **I7 — The directory discloses no reason for an omission** (`-146`): a death-reported member is simply absent, indistinguishable
   from any other omission (no new field, no count of omissions).
@@ -607,3 +612,9 @@ assertions on MEMBERSHIP of ids the test seeded, not global counts — except co
   `dataExport.expired` message read before sending). Channel, time and text-identity not recorded. E4 re-run on `54b06a5f` (note
   unchanged since `16c40d6a`, no code change, `origin/main` still `bad19ca7`): 14/14 non-empty. Awaiting the ruling; the build
   does not wait on it.
+- 2026-12-03 — v1.4: the Panel RULED — Decision `2026-12-03-549` (`bf58c0c9`, Trustee-ratified, DR + KB, relayed: *"by DR and KB /
+  Q1 A, Q2 B"*), both our suggestions. Q1 A: the consent record and activity log stay complete; `-544`'s description corrected
+  (supersedes its descriptions in part, not its rule); nothing built; Policy meaning and I5 updated. Q2 B: an uncollected download
+  built before a standing report is cancelled at both delivery paths, the existing `dataExport.expired` message reused — TO BUILD;
+  its owner (this story grown, or a new row) is BigDev's choice. Note's ⏳ block → RULED; deferred-work 12.4b-PQ1 Closed by,
+  12.4b-PQ2 RULED / OPEN; ledger `2026-12-03i`.

@@ -816,4 +816,31 @@ describe('Story 3.16a — the earlier photos and the new-photos label (DL7 (b), 
     await waitFor(() => expect(getIdentityCheckDetail).toHaveBeenCalledTimes(2));
     expect(recordIdentityDocumentsReview.mock.calls[0]![2]).toEqual({ set_id: SET_ID, outcome: 'confirmed' });
   });
+
+  it('⭐ browser pass 2026-12-03 — a save refused because the member RE-SENT: the line stays, and the re-read’s NEW set brings the form back (⛔ a reload)', async () => {
+    const NEW_SET = '00000000-0000-4000-8000-0000000000c1';
+    getIdentityCheckDetail.mockResolvedValueOnce(detail()).mockResolvedValue(detail({ documents_set_id: NEW_SET, new_set_to_check: true }));
+    recordIdentityDocumentsReview.mockRejectedValueOnce(new ApiError(400, 'identity_validation.invalid_shape', 'x'));
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    fireEvent.click(await screen.findByTestId('upload-review-confirm'));
+    expect(await screen.findByTestId('identity-check-photos-changed')).toHaveTextContent(t.uploads.reviewPhotosChanged);
+    await waitFor(() => expect(getIdentityCheckDetail).toHaveBeenCalledTimes(2));
+    recordIdentityDocumentsReview.mockResolvedValue({ validation_id: DOC(9), outcome: 'confirmed', superseded_validation_id: null, state: 'lock-in', kyc_completed: false });
+    fireEvent.click(await screen.findByTestId('upload-review-confirm'));
+    await waitFor(() => expect(recordIdentityDocumentsReview).toHaveBeenCalledTimes(2));
+    expect(recordIdentityDocumentsReview.mock.calls[1]![2]).toEqual({ set_id: NEW_SET, outcome: 'confirmed' });
+    expect(await screen.findByTestId('identity-check-saved')).toHaveTextContent(t.form.savedConfirmed);
+    expect(screen.queryByTestId('identity-check-photos-changed')).toBeNull(); // the old refusal's line went with the new attempt
+  });
+
+  it('3.16’s case unchanged — a refusal on the SAME set (photos deleted under the reader) keeps the form hidden', async () => {
+    getIdentityCheckDetail.mockResolvedValueOnce(detail()).mockResolvedValue(detail({ documents_reviewable: true }));
+    recordIdentityDocumentsReview.mockRejectedValueOnce(new ApiError(400, 'identity_validation.invalid_shape', 'x'));
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    fireEvent.click(await screen.findByTestId('upload-review-confirm'));
+    await screen.findByTestId('identity-check-photos-changed');
+    await waitFor(() => expect(getIdentityCheckDetail).toHaveBeenCalledTimes(2));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByTestId('identity-check-upload-review')).toBeNull();
+  });
 });

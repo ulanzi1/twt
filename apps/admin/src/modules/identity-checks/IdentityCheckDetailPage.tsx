@@ -83,7 +83,11 @@ export function IdentityCheckDetailView({ pariwarId, memberId }: { pariwarId: st
   // because the held photos CHANGED; and that the Aadhaar photo is GONE — its tile, its Destroy button and the uploaded-photos form leave the
   // page at ONCE, ⛔ waiting for a re-read that the same outage can fail (a stale tile beside "that photo was already deleted").
   const [destroyAlreadyGone, setDestroyAlreadyGone] = useState(false);
-  const [photosChanged, setPhotosChanged] = useState(false);
+  // Story 3.16a (found on the browser pass): WHICH set the save was refused on, ⛔ a bare flag. 3.16's "changed" meant photos
+  // DELETED (the same set, no longer complete — the form stays hidden); a re-send makes a NEW complete set, and once the re-read
+  // shows it the form comes back for it. The line stays either way (nothing was saved).
+  const [photosChangedOn, setPhotosChangedOn] = useState<string | null | undefined>(undefined);
+  const photosChanged = photosChangedOn !== undefined;
   const [aadhaarGone, setAadhaarGone] = useState(false);
   // Story 3.16a (DL7 (b)) — the EARLIER sets' Aadhaar photos known gone (by id): the same "leave at once" rule as `aadhaarGone`, per
   // photo — an earlier set's destroy must never hide the CURRENT set's Aadhaar photo or its review form.
@@ -234,7 +238,7 @@ export function IdentityCheckDetailView({ pariwarId, memberId }: { pariwarId: st
   const goneEarlier = (documentId: string | undefined): void => {
     if (documentId !== undefined) setEarlierGone((prev) => new Set([...prev, documentId]));
   };
-  const reviewable = d.documents_reviewable && !aadhaarGone && !photosChanged;
+  const reviewable = d.documents_reviewable && !aadhaarGone && !(photosChanged && photosChangedOn === d.documents_set_id);
   // A CONFIRMATION that went through ends the check AT ONCE: the member is not awaiting one, whatever the stale data still says.
   const confirmedNow = saved === 'confirmed';
   const deathReported = d.death_reported || refusal === 'death_reported';
@@ -390,9 +394,13 @@ export function IdentityCheckDetailView({ pariwarId, memberId }: { pariwarId: st
           pariwarId={pariwarId}
           memberId={memberId}
           setId={d.documents_set_id}
-          onSaved={setSaved}
+          onSaved={(outcome) => {
+            setSaved(outcome);
+            // A NEW attempt starts (`null`): the last refusal's "nothing was saved" is no longer the news (browser pass 2026-12-03).
+            if (outcome === null) setPhotosChangedOn(undefined);
+          }}
           onRefused={setRefusal}
-          onPhotosChanged={() => setPhotosChanged(true)}
+          onPhotosChanged={() => setPhotosChangedOn(d.documents_set_id)}
           onSignedOut={signIn}
         />
       ) : null}

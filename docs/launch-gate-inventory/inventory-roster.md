@@ -1914,6 +1914,21 @@ a production build, the browser console (⛔ captured), the member app.
     row, the form back for the new set (the `cd5618a6` fix), confirmed (`trustee_verified` true), the old line gone. **Also:** the
     EARLIER Aadhaar deleted AFTER the member was confirmed — deleted, ⛔ record (DL8a). **Not shown:** real GCS, the console, TalkBack.
     ⇒ for 3.16a's changed screens (f)'s evidence matches what 3.16 recorded for its own (the last run on a production build).
+  - **2026-12-03 — leg (e), Story 3.16a's screens: the ANDROID pass RAN on an EMULATOR** (Pixel_9 AVD, Android 15, arm64; ⛔ a physical
+    phone; the installed dev client — 3.16a adds ⛔ native code — on Metro from the branch at `4c9fca80`; Hindi). A member signed in by
+    OTP, then SEEDED to joined-with-photos and "could not be read" (a fresh DB has ⛔ T&C, so signup was not walked). Per screen:
+    **Home** — the card with the ruled how line, "नई फ़ोटो भेजें" and "मदद माँगें"; **consent** — ⛔ header, ⛔ typed-in alternative
+    line or button; **PAN** — taken and sent (201); **Aadhaar** — ⚠ the AVD camera's stills are black, so the gate refuses (fail-closed,
+    as 3.16 recorded) and the copy was SEEDED into the draft; **Back** from the camera → Home, the offer still shown; **reopened** — resumed
+    at the selfie (consent current, PAN + Aadhaar held); **selfie** taken and sent; **review** — ⛔ name/date step or rows, "ये फ़ोटो
+    भेजें"; hardware **Back** from the review → the selfie camera (⛔ details); **Send** → one `…/resend`, Home with "हमें आपकी नई फ़ोटो
+    मिल गई हैं। कर्मचारी उन्हें जाँचेंगे।" and only "मदद माँगें" (DB: the earlier set superseded and KEPT, the new one current with three
+    photos, the member still `lock-in`); staff record "could not be read" AGAIN → back in the foreground the card offers the re-send
+    again. **Accessibility** (`uiautomator dump`): the card's text is ONE focusable group labelled title + reason + how line (or + the
+    sent line), then each button focusable by its own label. **Not reached:** TalkBack's SPEECH (the tree it reads was checked, ⛔
+    spoken output), a camera capture through the Aadhaar gate (the AVD), English (Hindi only), a physical phone. **Found, not this
+    story's:** sign-in refuses a 10-digit number starting `91` (`deferred-work.md` 3.16a-DP1). (e) stays ⏳ OPEN (a physical phone and
+    the gallery check are its own criteria).
 
 ## Row 62 — Story 12.3: partner offers shown to members (decision-authored, `-538` / `-537`)
 

@@ -15951,3 +15951,15 @@ only way back is the hardware Back button).
   5,000 ms default (the neighbouring `createDb` test took 2,825 ms in the same run — a loaded runner, ⛔ proved). Attempt 2 of the same run: `test` green,
   41 / 41. Not this story's code: `db.test.ts` and `db.ts` are untouched by `49c79179..1aa4c4ae`, and `test` passed on the PR at the same SHA. NEVER seen
   before (⛔ recorded anywhere) — so ⛔ a known flake. Owner BigDev. **Trigger:** a SECOND occurrence — then give that test a longer timeout.
+
+## Deferred from: dev-story 3-16a-resend-unclear-identity-photos — the Android pass (2026-12-03)
+
+Observed during the pass, OUTSIDE this story's code; escalated, ⛔ planned or homed. Owner BigDev.
+
+- **3.16a-DP1 — the app's sign-in refuses every 10-digit mobile number that begins with `91`.** `apps/mobile/app/(auth)/login.tsx`
+  strips separators, then a country / trunk prefix with `/^(?:91|0)/` BEFORE keeping the last 10 digits — so a 10-digit number typed
+  WITHOUT a country code but starting `91` (e.g. `9123456701`) loses its first two digits, leaves 8, and is refused "कृपया एक मान्य
+  10-अंकीय मोबाइल नंबर दर्ज करें।" — a member with such a number cannot sign in or join. Seen on the Pixel_9 AVD; `9812345670` passed.
+  Pre-existing (not touched by 3.16a). Owner: BigDev. **Trigger:** before the first member signs in in production — strip `91` only
+  when more than 10 digits remain.
+

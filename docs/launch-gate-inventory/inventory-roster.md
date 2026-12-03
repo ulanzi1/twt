@@ -1905,6 +1905,15 @@ a production build, the browser console (⛔ captured), the member app.
     re-run in the browser: refused, the form back for the new set, confirmed (DB: `trustee_verified` true), the line gone. **Not shown:**
     a production build, real GCS, the console, TalkBack. (f) was MET 2026-11-30 for 3.16's screens; for the changed screens this dev-build
     run is the evidence until a production-build run is recorded.
+  - **2026-12-03 (later) — leg (f): the re-run RAN on a PRODUCTION build** (`vite build` of `apps/admin` at `79f212cd`, served by `vite
+    preview` on :3001 proxying the API; the API from the same tree; a throwaway Postgres; an env-guarded launcher spec — deleted after;
+    the Mac's Chrome). Every dev-build leg again, each checked in the DB: the queue label on the member who re-sent and ⛔ on the one who
+    did not; the detail's label, current photos and "Earlier photos" (the earlier tiles showing the EARLIER set's images); the current
+    tile's confirm saying the member is told, the earlier tile's only "deleted"; the earlier Aadhaar deleted with ⛔ record and the
+    current one kept. **Faults were injected:** a re-send behind an open page — the old-photos save refused with the approved line and ⛔
+    row, the form back for the new set (the `cd5618a6` fix), confirmed (`trustee_verified` true), the old line gone. **Also:** the
+    EARLIER Aadhaar deleted AFTER the member was confirmed — deleted, ⛔ record (DL8a). **Not shown:** real GCS, the console, TalkBack.
+    ⇒ for 3.16a's changed screens (f)'s evidence matches what 3.16 recorded for its own (the last run on a production build).
 
 ## Row 62 — Story 12.3: partner offers shown to members (decision-authored, `-538` / `-537`)
 

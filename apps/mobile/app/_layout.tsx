@@ -274,6 +274,16 @@ function RootLayoutNav() {
           }}
         />
 
+        {/* Story 3.16a (DL11) — send the identity photos again, from Home's card. ⛔ Header, ⛔ swipe-back (the flow's Back lock is the
+            hardware Back only). */}
+        <Stack.Screen
+          name="(identity)"
+          options={{
+            headerShown: false,
+            gestureEnabled: false,
+          }}
+        />
+
         {/* Story 6.30 (AL16) — the app-link route shell for `/peer-request` (6.27a fills it). */}
         <Stack.Screen
           name="(peer-request)"

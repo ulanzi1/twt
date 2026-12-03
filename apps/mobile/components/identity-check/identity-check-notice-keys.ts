@@ -18,6 +18,20 @@ export const IDENTITY_CHECK_HOW_KEY_BY_REASON = {
   aadhaar_number_visible: 'identity_check.notice.how',
 } as const satisfies Record<IdentityCheckNotConfirmedReason, string>
 
+/**
+ * Story 3.16a (DL10; `2026-12-02-547` Q1 A, Q2 B) — the ONE override of the map above, for "the photos could not be read" only:
+ *   · `available` — the member may send new photos: the ruled new how line (photos OR an original ID to staff);
+ *   · `sent`      — new photos wait for staff: ONE line in place of the reason AND the how line.
+ * A `resend` of `null` (or missing) keeps the map above — today's meeting line. ⛔ A second map of reasons.
+ */
+export const IDENTITY_CHECK_HOW_KEY_WHEN_RESEND = {
+  available: 'identity_check.notice.how_resend',
+  sent: 'identity_check.notice.photos_sent',
+} as const
+
+/** Story 3.16a (DL10 (a), `-547` Q1 A) — the card's second button, "Send new photos". */
+export const IDENTITY_CHECK_SEND_PHOTOS_KEY = 'identity_check.notice.send_photos'
+
 /** One full sentence per reason (⛔ a `{reason}` interpolation — `t()` throws on a missing param, and Hindi word order differs). */
 export const IDENTITY_CHECK_REASON_KEY_BY_REASON = {
   details_do_not_match: 'identity_check.notice.reason.details_do_not_match',

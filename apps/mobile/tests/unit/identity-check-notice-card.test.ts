@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { t as realT } from '@twt/i18n'
 import { IDENTITY_CHECK_NOT_CONFIRMED_REASONS } from '@twt/contracts'
 
-type Notice = { notice: { reason: string } | null }
+type Notice = { notice: { reason: string; resend?: 'available' | 'sent' | null } | null }
 
 const mock = vi.hoisted(() => ({
   session: { memberId: 'm-1', pariwarId: 'p-1' } as { memberId: string; pariwarId: string } | null,
@@ -50,7 +50,9 @@ vi.mock('expo-router', () => ({
 }))
 vi.mock('tamagui', async () => {
   const { createElement } = await import('react')
-  const container = ({ children, testID }: { children?: React.ReactNode; testID?: string }) => createElement('div', { 'data-testid': testID }, children)
+  // Story 3.16a — the container ALSO forwards `accessible` / `accessibilityLabel` (the re-send card's text group is ONE accessible element).
+  const container = ({ children, testID, accessible, accessibilityLabel }: { children?: React.ReactNode; testID?: string; accessible?: boolean; accessibilityLabel?: string }) =>
+    createElement('div', { 'data-testid': testID, 'data-accessible': accessible === undefined ? undefined : String(accessible), 'aria-label': accessibilityLabel }, children)
   return {
     Text: ({ children }: { children?: React.ReactNode }) => createElement('p', null, children),
     YStack: container,
@@ -69,7 +71,11 @@ vi.mock('tamagui', async () => {
   }
 })
 
-import { IDENTITY_CHECK_HELP_HREF, IdentityCheckNoticeCard } from '../../components/identity-check/IdentityCheckNoticeCard'
+import {
+  IDENTITY_CHECK_HELP_HREF,
+  IDENTITY_CHECK_SEND_PHOTOS_HREF,
+  IdentityCheckNoticeCard,
+} from '../../components/identity-check/IdentityCheckNoticeCard'
 import {
   IDENTITY_CHECK_NOTICE_CACHE_OPTIONS,
   clearIdentityCheckNoticeCache,
@@ -380,3 +386,80 @@ describe('the cache (N6, F7) and the action (DL8)', () => {
   })
 })
 
+// ── Story 3.16a (DL10; AC 11) — "the photos could not be read" while a re-send is offered or waits ─────────────────────────────
+
+describe('Story 3.16a — the re-send card (DL10)', () => {
+  const withResend = (reason: string, resend: 'available' | 'sent' | null): Notice => ({ notice: { reason, resend } })
+  const texts = () => [...(card()?.querySelectorAll('p') ?? [])].map((p) => p.textContent)
+
+  for (const locale of ['en', 'hi'] as const) {
+    it(`⭐ [${locale}] \`available\`: the title, the reason, the RULED new how line — read ONCE as one group — then TWO buttons, each by its label`, async () => {
+      mock.locale = locale
+      mock.get.mockResolvedValueOnce(withResend('documents_unreadable', 'available'))
+      app()
+      await waitFor(() => expect(card()).not.toBeNull())
+      const title = tr('identity_check.notice.title', locale)
+      const reason = tr('identity_check.notice.reason.documents_unreadable', locale)
+      const how = tr('identity_check.notice.how_resend', locale)
+      const group = screen.getByTestId('identity-check-notice-text')
+      expect(group).toHaveAttribute('data-accessible', 'true')
+      expect(group).toHaveAttribute('aria-label', `${title}. ${reason} ${how}`)
+      expect(texts().slice(0, 3)).toEqual([title, reason, how])
+      expect(texts()).not.toContain(tr('identity_check.notice.how', locale)) // ⛔ the meeting line
+      expect(screen.getAllByRole('button')).toHaveLength(2)
+      expect(screen.getByTestId('identity-check-notice-send-photos')).toHaveAttribute('aria-label', tr('identity_check.notice.send_photos', locale))
+      expect(screen.getByTestId('identity-check-notice-ask-help')).toHaveAttribute('aria-label', tr('identity_check.notice.ask_help', locale))
+    })
+
+    it(`⭐ [${locale}] \`sent\` (PQ2 B): the title, ONE line in place of the reason and the how line, and "Ask for help" only`, async () => {
+      mock.locale = locale
+      mock.get.mockResolvedValueOnce(withResend('documents_unreadable', 'sent'))
+      app()
+      await waitFor(() => expect(card()).not.toBeNull())
+      const title = tr('identity_check.notice.title', locale)
+      const sent = tr('identity_check.notice.photos_sent', locale)
+      expect(screen.getByTestId('identity-check-notice-text')).toHaveAttribute('aria-label', `${title}. ${sent}`)
+      expect(texts()).toEqual([title, sent, tr('identity_check.notice.ask_help', locale)])
+      expect(screen.getAllByRole('button')).toHaveLength(1)
+      expect(screen.queryByTestId('identity-check-notice-send-photos')).toBeNull()
+    })
+  }
+
+  it('⭐ "Send new photos" opens the re-send route; "Ask for help" opens the help form as today', async () => {
+    mock.get.mockResolvedValueOnce(withResend('documents_unreadable', 'available'))
+    app()
+    await waitFor(() => expect(card()).not.toBeNull())
+    fireEvent.click(screen.getByTestId('identity-check-notice-send-photos'))
+    expect(mock.push).toHaveBeenLastCalledWith(IDENTITY_CHECK_SEND_PHOTOS_HREF)
+    expect(IDENTITY_CHECK_SEND_PHOTOS_HREF).toBe('/(identity)/send-photos')
+    fireEvent.click(screen.getByTestId('identity-check-notice-ask-help'))
+    expect(mock.push).toHaveBeenLastCalledWith(IDENTITY_CHECK_HELP_HREF)
+  })
+
+  it('⭐ `resend: null` and a notice with NO `resend` field render "could not be read" EXACTLY as before — the ONE-button card, the meeting line', async () => {
+    for (const n of [withResend('documents_unreadable', null), notice('documents_unreadable')]) {
+      mock.get.mockReset()
+      mock.get.mockResolvedValueOnce(n)
+      const r = app()
+      await waitFor(() => expect(card()).not.toBeNull())
+      expect(screen.getAllByRole('button')).toHaveLength(1)
+      expect(card()).toHaveAttribute('aria-label', `${tr('identity_check.notice.title', 'en')}. ${tr('identity_check.notice.reason.documents_unreadable', 'en')} ${tr('identity_check.notice.how', 'en')} ${tr('identity_check.notice.ask_help', 'en')}`)
+      r.unmount()
+      client.clear()
+    }
+  })
+
+  it('⭐ every OTHER reason ignores `resend` (even a wrong `available`): the one-button card with its own how line', async () => {
+    for (const reason of REASONS.filter((r) => r !== 'documents_unreadable')) {
+      mock.get.mockReset()
+      mock.get.mockResolvedValueOnce(withResend(reason, 'available'))
+      const r = app()
+      await waitFor(() => expect(card()).not.toBeNull())
+      expect(screen.getAllByRole('button'), reason).toHaveLength(1)
+      expect(screen.queryByTestId('identity-check-notice-send-photos')).toBeNull()
+      expect(texts()).toContain(tr(HOW_KEY[reason], 'en'))
+      r.unmount()
+      client.clear()
+    }
+  })
+})

@@ -13,16 +13,30 @@
 // this names what a library default currently does. The test asserts only that the card PASSES the prop (to a stub of `Button`),
 // ⛔ what Tamagui does with it; only AC9's TalkBack pass proves the reading on a device.
 // ⭐ DL8 — pressing it opens the help form with `kyc-trouble` PRESELECTED (`new.tsx` applies it once its list has loaded).
+// ⭐ Story 3.16a (DL10) — ONE exception to the one-button card: "the photos could not be read" with `resend` set.
+//   (a) `available`: a container with the title, the reason, the ruled NEW how line (`-547` Q1 A) and TWO buttons — "Send new
+//       photos" (the re-send route) and the existing "Ask for help". The text is ONE labelled accessible group, read once; then
+//       each button by its own label. ⛔ Live region.
+//   (b) `sent` (`-547` Q2 B): the title, ONE line in place of the reason and the how line, and "Ask for help" — the same shape.
+//   Every other case, `resend: null` and a notice with NO `resend` field render EXACTLY as before.
 
 import { useRouter } from 'expo-router'
 import { useT } from '@twt/i18n/react'
 import { Button, Text, YStack } from 'tamagui'
 
-import { IDENTITY_CHECK_HOW_KEY_BY_REASON, IDENTITY_CHECK_REASON_KEY_BY_REASON } from './identity-check-notice-keys'
-import { identityCheckNoticeReason, useIdentityCheckNoticeQuery } from './useIdentityCheckNoticeQuery'
+import {
+  IDENTITY_CHECK_HOW_KEY_BY_REASON,
+  IDENTITY_CHECK_HOW_KEY_WHEN_RESEND,
+  IDENTITY_CHECK_REASON_KEY_BY_REASON,
+  IDENTITY_CHECK_SEND_PHOTOS_KEY,
+} from './identity-check-notice-keys'
+import { identityCheckNoticeReason, identityCheckNoticeResend, useIdentityCheckNoticeQuery } from './useIdentityCheckNoticeQuery'
 
 /** The help-form route the card opens (DL8) — `kyc-trouble` is the helpdesk's "KYC or verification help" category. */
 export const IDENTITY_CHECK_HELP_HREF = { pathname: '/(helpdesk)/new', params: { category: 'kyc-trouble' } } as const
+
+/** Story 3.16a (DL10 (a), DL11) — the re-send route "Send new photos" opens. */
+export const IDENTITY_CHECK_SEND_PHOTOS_HREF = '/(identity)/send-photos' as const
 
 export function IdentityCheckNoticeCard(): React.ReactElement | null {
   const t = useT()
@@ -30,6 +44,8 @@ export function IdentityCheckNoticeCard(): React.ReactElement | null {
   const q = useIdentityCheckNoticeQuery()
   const reason = identityCheckNoticeReason(q)
   if (reason === null) return null
+  const resend = reason === 'documents_unreadable' ? identityCheckNoticeResend(q) : null
+  if (resend !== null) return <ResendCard resend={resend} />
   const title = t('identity_check.notice.title')
   const reasonLine = t(IDENTITY_CHECK_REASON_KEY_BY_REASON[reason])
   const how = t(IDENTITY_CHECK_HOW_KEY_BY_REASON[reason])
@@ -60,5 +76,60 @@ export function IdentityCheckNoticeCard(): React.ReactElement | null {
         </Text>
       </YStack>
     </Button>
+  )
+}
+
+/** Story 3.16a (DL10 (a), (b)) — the card for "could not be read" while a re-send is offered (`available`) or waits (`sent`). */
+function ResendCard({ resend }: { resend: 'available' | 'sent' }): React.ReactElement {
+  const t = useT()
+  const router = useRouter()
+  const title = t('identity_check.notice.title')
+  // `sent` — ONE line in place of the reason and the how line (`-547` Q2 B).
+  const lines =
+    resend === 'available'
+      ? [t(IDENTITY_CHECK_REASON_KEY_BY_REASON.documents_unreadable), t(IDENTITY_CHECK_HOW_KEY_WHEN_RESEND.available)]
+      : [t(IDENTITY_CHECK_HOW_KEY_WHEN_RESEND.sent)]
+  return (
+    <YStack px={16} py={12} gap={8} testID="identity-check-notice-card">
+      {/* ONE accessible group, read ONCE (Family 13 (a): a label on a container that is not an accessibility element is never
+          announced — so `accessible` is explicit), then each button by its own label. */}
+      <YStack gap={4} accessible={true} accessibilityLabel={[`${title}.`, ...lines].join(' ')} testID="identity-check-notice-text">
+        <Text fontFamily="$body" fontSize="$4" fontWeight="500" color="$color">
+          {title}
+        </Text>
+        {lines.map((line, i) => (
+          <Text key={i} fontFamily="$body" fontSize="$2" color={i === lines.length - 1 && resend === 'available' ? '$colorPress' : '$color'}>
+            {line}
+          </Text>
+        ))}
+      </YStack>
+      {resend === 'available' ? (
+        <Button
+          onPress={() => router.push(IDENTITY_CHECK_SEND_PHOTOS_HREF)}
+          accessibilityRole="button"
+          accessibilityLabel={t(IDENTITY_CHECK_SEND_PHOTOS_KEY)}
+          noTextWrap
+          minH={48}
+          testID="identity-check-notice-send-photos"
+        >
+          <Text fontFamily="$body" fontSize="$3" fontWeight="500" color="$color">
+            {t(IDENTITY_CHECK_SEND_PHOTOS_KEY)}
+          </Text>
+        </Button>
+      ) : null}
+      <Button
+        unstyled
+        onPress={() => router.push(IDENTITY_CHECK_HELP_HREF)}
+        accessibilityRole="button"
+        accessibilityLabel={t('identity_check.notice.ask_help')}
+        minH={48}
+        justify="center"
+        testID="identity-check-notice-ask-help"
+      >
+        <Text fontFamily="$body" fontSize="$3" fontWeight="500" color="$color" textDecorationLine="underline">
+          {t('identity_check.notice.ask_help')}
+        </Text>
+      </Button>
+    </YStack>
   )
 }

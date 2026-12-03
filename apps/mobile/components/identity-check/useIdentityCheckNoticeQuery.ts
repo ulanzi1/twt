@@ -41,6 +41,19 @@ export function clearIdentityCheckNoticeCache(client: QueryClient): void {
   client.removeQueries({ queryKey: ['identity-check-notice'] })
 }
 
+/**
+ * Story 3.16a (DL9, DL10) — the notice's `resend` from a SUCCESSFUL read, or `null`. A MISSING field (the card reads `q.data`
+ * without a parse) is treated exactly as `null`, so a notice without it renders as today.
+ */
+export function identityCheckNoticeResend(q: {
+  readonly isSuccess: boolean
+  readonly data: MemberIdentityCheckNoticeResponse | undefined
+}): 'available' | 'sent' | null {
+  if (!q.isSuccess || q.data === undefined || q.data.notice === null) return null
+  const r = (q.data.notice as { resend?: unknown }).resend
+  return r === 'available' || r === 'sent' ? r : null
+}
+
 /** ⭐ DL6's render rule: the reason to show, or `null` — a notice ONLY from a SUCCESSFUL read (⛔ `data` alone). */
 export function identityCheckNoticeReason(q: {
   readonly isSuccess: boolean

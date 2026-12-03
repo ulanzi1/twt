@@ -48,6 +48,8 @@ function flowFiles(): string[] {
     ...walk(join(ROOT, 'components/identity-documents')),
     ...walk(join(ROOT, 'modules/aadhaar-gate')),
     join(ROOT, 'app/(signup)/kyc.tsx'),
+    // Story 3.16a (DL11; AC 15) — the re-send host.
+    join(ROOT, 'app/(identity)/send-photos.tsx'),
   ]
   const seen = new Set<string>()
   const queue = [...seeds]

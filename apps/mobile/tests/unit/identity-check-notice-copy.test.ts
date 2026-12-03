@@ -11,7 +11,9 @@ import { describe, expect, it } from 'vitest'
 
 import {
   IDENTITY_CHECK_HOW_KEY_BY_REASON,
+  IDENTITY_CHECK_HOW_KEY_WHEN_RESEND,
   IDENTITY_CHECK_REASON_KEY_BY_REASON,
+  IDENTITY_CHECK_SEND_PHOTOS_KEY,
 } from '../../components/identity-check/identity-check-notice-keys'
 
 const ROOT = resolve(__dirname, '../..')
@@ -44,6 +46,14 @@ const APPROVED = {
       "To finish this, show the Trust's staff an original government photo ID whose details match the ones you gave when you joined (for example your Aadhaar card, PAN card or voter ID card), in person or on a video call. You can ask for help here to arrange it. If a detail you gave was wrong, ask for help here too.",
     "identity_check.notice.ask_help":
       "Ask for help",
+    // Story 3.16a — RULED by `2026-12-02-547` (Q1 A: the new how line and its button; Q2 B: the card while new photos wait), word for
+    // word as the 3.16a note put them (`trustee-panel-routing-note-2026-12-02-3-16a-resend-unclear-photos.md`, Q1 and Q2 B).
+    "identity_check.notice.how_resend":
+      "To finish this, take new photos of your PAN card, your Aadhaar (showing only its last four digits) and your face, and send them here. Or show an original government photo ID (for example your Aadhaar card, PAN card or voter ID card) to the Trust's staff, in person or on a video call. Staff may phone you to arrange it, or you can ask for help here.",
+    "identity_check.notice.send_photos":
+      "Send new photos",
+    "identity_check.notice.photos_sent":
+      "We have your new photos. Staff will check them.",
   },
   hi: {
     "identity_check.notice.title":
@@ -68,6 +78,13 @@ const APPROVED = {
       "इसे पूरा करने के लिए, ट्रस्ट के कर्मचारियों को आमने-सामने या वीडियो कॉल पर अपना कोई ऐसा मूल सरकारी फ़ोटो पहचान पत्र (जैसे आधार कार्ड, पैन कार्ड या वोटर आईडी कार्ड) दिखाएँ, जिसका विवरण जुड़ते समय दिए गए आपके विवरण से मेल खाता हो। समय तय करने के लिए आप यहाँ मदद माँग सकते हैं। अगर आपका दिया कोई विवरण गलत था, तो उसके लिए भी यहाँ मदद माँगें।",
     "identity_check.notice.ask_help":
       "मदद माँगें",
+    // Story 3.16a — RULED by `2026-12-02-547` (Q1 A, Q2 B), word for word as the note put them (BigDev read the Hindi first).
+    "identity_check.notice.how_resend":
+      "इसे पूरा करने के लिए, अपने पैन कार्ड, अपने आधार (जिसमें केवल आख़िरी चार अंक दिखें) और अपने चेहरे की नई फ़ोटो लेकर यहाँ भेजें। या अपना कोई मूल सरकारी फ़ोटो पहचान पत्र (जैसे आधार कार्ड, पैन कार्ड या वोटर आईडी कार्ड) ट्रस्ट के कर्मचारियों को आमने-सामने या वीडियो कॉल पर दिखाएँ। कर्मचारी समय तय करने के लिए आपको फ़ोन कर सकते हैं, या आप यहाँ मदद माँग सकते हैं।",
+    "identity_check.notice.send_photos":
+      "नई फ़ोटो भेजें",
+    "identity_check.notice.photos_sent":
+      "हमें आपकी नई फ़ोटो मिल गई हैं। कर्मचारी उन्हें जाँचेंगे।",
   },
 } as const
 
@@ -81,6 +98,15 @@ const HOW_KEY = {
   documents_unreadable: 'identity_check.notice.how',
   aadhaar_number_visible: 'identity_check.notice.how',
 }
+
+/** ⭐ Story 3.16a (DL10; `-547` Q1 A, Q2 B) — the ONE override for "could not be read" while a re-send is offered / waits. A LITERAL. */
+const HOW_KEY_WHEN_RESEND = {
+  available: 'identity_check.notice.how_resend',
+  sent: 'identity_check.notice.photos_sent',
+}
+
+/** ⭐ Story 3.16a (`-547` Q1 A) — the re-send's Submit label on the review screen, word for word as the note put it. */
+const RULED_RESEND_SUBMIT = { en: 'Send these photos', hi: 'ये फ़ोटो भेजें' } as const
 
 describe('AC6 — the words are the approved words, through the real `t()`', () => {
   for (const locale of ['en', 'hi'] as const) {
@@ -100,6 +126,23 @@ describe('AC6 — the words are the approved words, through the real `t()`', () 
       expect(IDENTITY_CHECK_REASON_KEY_BY_REASON[reason as keyof typeof HOW_KEY]).toBe(`identity_check.notice.reason.${reason}`)
     }
     expect(Object.keys(IDENTITY_CHECK_REASON_KEY_BY_REASON).sort()).toEqual(Object.keys(HOW_KEY).sort())
+  })
+
+  it('⭐ Story 3.16a — the re-send override is the ruled one, and the button / Submit keys resolve to the ruled words', () => {
+    expect(IDENTITY_CHECK_HOW_KEY_WHEN_RESEND).toEqual(HOW_KEY_WHEN_RESEND)
+    expect(IDENTITY_CHECK_SEND_PHOTOS_KEY).toBe('identity_check.notice.send_photos')
+    for (const locale of ['en', 'hi'] as const) {
+      expect(commonT('kyc_documents.resend_submit', locale)).toBe(RULED_RESEND_SUBMIT[locale])
+    }
+  })
+
+  it('⭐ Story 3.16a — the new how line keeps `-508` item 1’s ruled tail, byte for byte, in both languages', () => {
+    for (const locale of ['en', 'hi'] as const) {
+      const old = commonT('identity_check.notice.how', locale)
+      const tail = old.slice(old.lastIndexOf(locale === 'en' ? '. ' : '। ') + 2)
+      expect(tail.length).toBeGreaterThan(20)
+      expect(commonT('identity_check.notice.how_resend', locale).endsWith(tail)).toBe(true)
+    }
   })
 
   // ⛔ a promise nothing builds (Trap 5): ⛔ "submit again", ⛔ lock-in / cover (row 3-14's), ⛔ a time limit or a number.

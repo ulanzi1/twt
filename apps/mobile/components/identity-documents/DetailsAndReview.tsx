@@ -93,8 +93,13 @@ export function DetailsStep({ name, dob, onChange, onContinue }: DetailsStepProp
 }
 
 export interface ReviewStepProps {
-  readonly name: string
-  readonly dob: string
+  /** The typed name and date — shown in signup; a re-send sends none (`showDetails={false}`). */
+  readonly name?: string
+  readonly dob?: string
+  /** Story 3.16a (DL11 (d)) — `false` in a re-send: ⛔ name and date rows (none is sent). Default `true`. */
+  readonly showDetails?: boolean
+  /** Story 3.16a (DL11 (d), `-547` Q1 A) — the Submit label's key; default the signup's `kyc.manual_submit`. */
+  readonly submitLabelKey?: string
   readonly onSubmit: () => Promise<void>
   /** The typed-in route (D4, BigDev: A; code review R52) — offered ONLY while a failure line shows. */
   readonly onUseTypedRoute?: () => void
@@ -106,7 +111,14 @@ export const REVIEW_ROW_KEYS = [
   'kyc_documents.review_selfie_sent',
 ] as const
 
-export function ReviewStep({ name, dob, onSubmit, onUseTypedRoute }: ReviewStepProps) {
+export function ReviewStep({
+  name = '',
+  dob = '',
+  showDetails = true,
+  submitLabelKey = 'kyc.manual_submit',
+  onSubmit,
+  onUseTypedRoute,
+}: ReviewStepProps) {
   const t = useT()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<{ key: string; n: number } | null>(null)
@@ -147,8 +159,12 @@ export function ReviewStep({ name, dob, onSubmit, onUseTypedRoute }: ReviewStepP
         <Paragraph key={k}>{t(k)}</Paragraph>
       ))}
       {/* Each row says WHICH field it is (patch review F3) — the approved field names, ⛔ a new word; the visible text stays the value. */}
-      <Paragraph accessibilityLabel={`${t('kyc.manual_name')}: ${name}`}>{name}</Paragraph>
-      <Paragraph accessibilityLabel={`${t('kyc.manual_dob')}: ${dob}`}>{dob}</Paragraph>
+      {showDetails ? (
+        <>
+          <Paragraph accessibilityLabel={`${t('kyc.manual_name')}: ${name}`}>{name}</Paragraph>
+          <Paragraph accessibilityLabel={`${t('kyc.manual_dob')}: ${dob}`}>{dob}</Paragraph>
+        </>
+      ) : null}
       {failed !== null ? (
         <Text key={failed.n} color={ERROR_COLOR} accessibilityRole="alert">
           {t(failed.key)}
@@ -156,7 +172,7 @@ export function ReviewStep({ name, dob, onSubmit, onUseTypedRoute }: ReviewStepP
       ) : null}
       <BigButton
         testID="identity-documents-submit"
-        label={busy ? t('kyc_documents.review_busy') : t('kyc.manual_submit')}
+        label={busy ? t('kyc_documents.review_busy') : t(submitLabelKey)}
         busy={busy}
         onPress={() => void submit()}
         accent

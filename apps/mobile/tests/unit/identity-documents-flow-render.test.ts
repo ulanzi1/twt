@@ -33,6 +33,7 @@ const mock = vi.hoisted(() => ({
   consent: vi.fn(),
   upload: vi.fn(),
   submit: vi.fn(),
+  resend: vi.fn(),
 }))
 
 // A SHORT call timeout (the real one is 15 s): the Submit's and the upload's bounds (code review R36, round 2 C4) are exercised for real — long enough (300 ms) that a slow machine cannot fire it before a leg's first assertions (round 2, C7).
@@ -127,7 +128,7 @@ import { ApiError } from '@twt/api-client'
 import type { AadhaarGateResult } from '../../components/identity-documents/aadhaar-gate'
 import type { GateImage } from '../../components/identity-documents/aadhaar-gate-ports'
 import { CaptureStep, PICTURE_OPTIONS } from '../../components/identity-documents/CaptureStep'
-import { IdentityDocumentsFlow } from '../../components/identity-documents/IdentityDocumentsFlow'
+import { IdentityDocumentsFlow, RESEND_LEAVE_CODES, nextStep } from '../../components/identity-documents/IdentityDocumentsFlow'
 
 const en = getCatalog('en', 'common')!
 const hi = getCatalog('hi', 'common')!
@@ -139,6 +140,7 @@ const api = () => ({
   kycDocumentsConsent: mock.consent,
   kycDocumentUpload: mock.upload,
   kycDocumentsSubmit: mock.submit,
+  kycDocumentsResend: mock.resend,
 })
 
 function renderFlow(locale: 'en' | 'hi' = 'en', props: { onUseTypedRoute?: () => void; onSubmitted?: () => void } = {}) {
@@ -199,6 +201,7 @@ const refused = (reason: 'no_qr' | 'unreadable' | 'check_failed'): AadhaarGateRe
 
 beforeEach(() => {
   mock.submit.mockReset() // a rejection set by one test must not leak into the next (code review R44)
+  mock.resend.mockReset()
   mock.moveThrows = false
   mock.native = null
   mock.back = []
@@ -1113,4 +1116,180 @@ describe('Story 3.16 — round 2 of the review: the capture and review steps', (
       expect(out).toHaveBeenCalledTimes(1)
     })
   }
+})
+
+// ── Story 3.16a (DL11; AC 12) — `mode="resend"`: a joined member sends the photos again ───────────────────────────────────────
+
+function renderResend(locale: 'en' | 'hi' = 'en') {
+  const onLeave = vi.fn()
+  const utils = render(
+    createElement(
+      LocaleProvider,
+      { initialLocale: locale },
+      createElement(IdentityDocumentsFlow, { mode: 'resend', onLeave, api: api() as never, statusRetryDelaysMs: [0, 0] }),
+    ),
+  )
+  return { ...utils, onLeave }
+}
+const ALL_HELD = { held: ['pan_card', 'aadhaar_masked', 'selfie'], consent_current: true }
+
+describe('Story 3.16a — the photos flow in `mode="resend"` (DL11)', () => {
+  it('⭐ nextStep: the review follows the last capture in a re-send, the details in signup (⛔ details step anywhere in a re-send)', () => {
+    expect(nextStep(['pan_card', 'aadhaar_masked', 'selfie'], 'resend')).toBe('review')
+    expect(nextStep(['pan_card', 'aadhaar_masked', 'selfie'])).toBe('details')
+    expect(nextStep(['pan_card'], 'resend')).toBe('aadhaar_masked')
+  })
+
+  for (const locale of ['en', 'hi'] as const) {
+    it(`⭐ [${locale}] RESUME with every photo held opens the REVIEW: ⛔ name or date rows, the RULED Submit label, ⛔ the typed-in link`, async () => {
+      mock.status.mockResolvedValue(ALL_HELD)
+      renderResend(locale)
+      await settle()
+      const cat = locale === 'en' ? en : hi
+      expect(screen.getByRole('heading')).toHaveTextContent(cat['kyc_documents.review_title']!)
+      expect(screen.queryByLabelText(new RegExp(`^${cat['kyc.manual_name']!}`))).toBeNull()
+      expect(screen.queryByLabelText(new RegExp(`^${cat['kyc.manual_dob']!}`))).toBeNull()
+      expect(screen.getByTestId('identity-documents-submit')).toHaveTextContent(cat['kyc_documents.resend_submit']!)
+      expect(screen.queryByText(cat['kyc.manual_submit']!)).toBeNull()
+      expect(screen.queryByText(cat['kyc_documents.consent_alternative_link']!)).toBeNull()
+    })
+  }
+
+  it('⭐ the consent screen WITHOUT the typed-in alternative (⛔ its line, ⛔ its button) — every other line as built', async () => {
+    renderResend()
+    await settle()
+    expect(screen.getByRole('heading')).toHaveTextContent(en['kyc_documents.consent_title']!)
+    for (const k of ['consent_kept', 'consent_why', 'consent_who', 'consent_how_long', 'consent_aadhaar']) {
+      expect(screen.getByText(en[`kyc_documents.${k}`]!)).toBeInTheDocument()
+    }
+    expect(screen.queryByText(en['kyc_documents.consent_alternative']!)).toBeNull()
+    expect(screen.queryByTestId('identity-documents-consent-alternative')).toBeNull()
+  })
+
+  it('⭐ Submit calls the RESEND route (⛔ the signup submit) and LEAVES on success', async () => {
+    mock.status.mockResolvedValue(ALL_HELD)
+    mock.resend.mockResolvedValue({ held: [], consent_current: true })
+    const { onLeave } = renderResend()
+    await settle()
+    fireEvent.click(screen.getByTestId('identity-documents-submit'))
+    await settle()
+    expect(mock.resend).toHaveBeenCalledTimes(1)
+    expect(mock.submit).not.toHaveBeenCalled()
+    expect(onLeave).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(RESEND_LEAVE_CODES)('⭐ a Submit refused `%s` LEAVES for Home — ⛔ the retry line', async (code) => {
+    mock.status.mockResolvedValue(ALL_HELD)
+    mock.resend.mockRejectedValue(new ApiError(409, code, 'x'))
+    const { onLeave } = renderResend()
+    await settle()
+    fireEvent.click(screen.getByTestId('identity-documents-submit'))
+    await settle()
+    expect(onLeave).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('⭐ a Submit TIMEOUT is an unknown outcome: Back stays locked while it is out, then the flow LEAVES (⛔ a retry from here)', async () => {
+    mock.status.mockResolvedValue(ALL_HELD)
+    mock.resend.mockReturnValue(new Promise(() => undefined))
+    const { onLeave } = renderResend()
+    await settle()
+    fireEvent.click(screen.getByTestId('identity-documents-submit'))
+    await settle()
+    act(() => {
+      mock.back[0]!()
+    })
+    await settle()
+    expect(screen.getByRole('heading')).toHaveTextContent(en['kyc_documents.review_title']!) // ⛔ back while out
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 400))
+    })
+    expect(onLeave).toHaveBeenCalledTimes(1)
+  })
+
+  it('⭐ an incomplete draft (409 `kyc_documents.incomplete`) goes back to the MISSING photo; any other failure is the review’s retry line', async () => {
+    mock.status.mockResolvedValue(ALL_HELD)
+    mock.resend.mockRejectedValueOnce(new ApiError(409, 'kyc_documents.incomplete', 'x', { missing: ['selfie'] }))
+    const { onLeave } = renderResend()
+    await settle()
+    fireEvent.click(screen.getByTestId('identity-documents-submit'))
+    await settle()
+    expect(screen.getByRole('heading')).toHaveTextContent(en['kyc_documents.camera_selfie']!)
+    expect(onLeave).not.toHaveBeenCalled()
+    cleanup()
+    mock.resend.mockRejectedValueOnce(new ApiError(500, 'internal', 'x'))
+    const second = renderResend()
+    await settle()
+    fireEvent.click(screen.getByTestId('identity-documents-submit'))
+    await settle()
+    expect(screen.getByRole('alert')).toHaveTextContent(en['kyc_documents.upload_failed']!)
+    expect(second.onLeave).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('identity-documents-review-alternative')).toBeNull() // ⛔ the typed-in link beside the failure
+  })
+
+  it('⭐ the system Back on the review returns to the LAST photo (⛔ a details step)', async () => {
+    mock.status.mockResolvedValue(ALL_HELD)
+    renderResend()
+    await settle()
+    let handled = false
+    act(() => {
+      handled = mock.back[0]!()
+    })
+    expect(handled).toBe(true)
+    await settle()
+    expect(screen.getByRole('heading')).toHaveTextContent(en['kyc_documents.camera_selfie']!)
+  })
+
+  it('⭐ the status read refused `kyc.not_pending` LEAVES (⛔ `onSubmitted`, ⛔ the consent)', async () => {
+    mock.status.mockRejectedValue(new ApiError(409, 'kyc.not_pending', 'x'))
+    const { onLeave } = renderResend()
+    await settle()
+    expect(onLeave).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('heading')).toBeNull()
+  })
+
+  it('⭐ a consent refused `kyc.manual_fallback_disabled` LEAVES (⛔ the consent screen’s failure line)', async () => {
+    mock.consent.mockRejectedValue(new ApiError(409, 'kyc.manual_fallback_disabled', 'x'))
+    const { onLeave } = renderResend()
+    await settle()
+    fireEvent.click(screen.getByRole('checkbox', { name: en['kyc_documents.consent_tick'] }))
+    fireEvent.click(screen.getByTestId('identity-documents-consent-continue'))
+    await settle()
+    expect(onLeave).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('⭐ an upload refused with a "leave" code LEAVES; a photo-level refusal stays in the flow WITHOUT the typed-in link', async () => {
+    mock.status.mockResolvedValue({ held: [], consent_current: true })
+    mock.upload.mockRejectedValueOnce(new ApiError(409, 'kyc_documents.not_available', 'x'))
+    const { onLeave } = renderResend()
+    await settle()
+    expect(screen.getByRole('heading')).toHaveTextContent(en['kyc_documents.camera_pan']!)
+    fireEvent.click(screen.getByTestId('identity-documents-take'))
+    await settle()
+    fireEvent.click(screen.getByTestId('identity-documents-use'))
+    await settle()
+    expect(onLeave).toHaveBeenCalledTimes(1)
+    cleanup()
+    mock.upload.mockRejectedValueOnce(new ApiError(415, 'kyc_documents.unsupported_type', 'x'))
+    const second = renderResend()
+    await settle()
+    fireEvent.click(screen.getByTestId('identity-documents-take'))
+    await settle()
+    fireEvent.click(screen.getByTestId('identity-documents-use'))
+    await settle()
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(second.onLeave).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('identity-documents-capture-alternative')).toBeNull()
+  })
+
+  it('⭐ the camera-denied screen in a re-send shows NO typed-in link', async () => {
+    mock.status.mockResolvedValue({ held: [], consent_current: true })
+    mock.permission = { granted: false, canAskAgain: false, status: 'denied' }
+    renderResend()
+    await settle()
+    expect(screen.getByRole('alert')).toHaveTextContent(en['kyc_documents.camera_denied']!) // the denied screen IS showing
+    expect(screen.queryByTestId('identity-documents-capture-alternative')).toBeNull()
+    expect(screen.queryByText(en['kyc_documents.consent_alternative_link']!)).toBeNull()
+  })
 })

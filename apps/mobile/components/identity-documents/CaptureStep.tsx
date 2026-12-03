@@ -52,6 +52,8 @@ export interface CaptureStepProps {
   readonly onConsentRequired?: () => void
   /** The server says the person is no longer `pending-kyc` (409 `kyc.not_pending`) — they are already past this step. */
   readonly onNotPending?: () => void
+  /** Story 3.16a (DL11 (e)) — a re-send's "leave" refusals: any of `codes` from the upload ⇒ `leave()` (⛔ the retry line). */
+  readonly leaveOn?: { readonly codes: readonly string[]; readonly leave: () => void }
 }
 
 /** Failures that retrying the SAME photo can never mend (a type, a size, an unreadable file): a retake, ⛔ "check your connection". */
@@ -76,6 +78,7 @@ export function CaptureStep({
   onUseTypedRoute,
   onConsentRequired,
   onNotPending,
+  leaveOn,
 }: CaptureStepProps) {
   const t = useT()
   usePreventScreenCapture(`identity-documents-${kind}`)
@@ -263,7 +266,10 @@ export function CaptureStep({
     } catch (e) {
       setUnknownOutcome(e instanceof CallTimeoutError)
       const code = e instanceof ApiError ? e.code : null
-      if (code === 'kyc_documents.consent_required' && onConsentRequired !== undefined) {
+      if (code !== null && leaveOn !== undefined && leaveOn.codes.includes(code)) {
+        deleteFiles()
+        leaveOn.leave()
+      } else if (code === 'kyc_documents.consent_required' && onConsentRequired !== undefined) {
         onConsentRequired()
       } else if (code === 'kyc.not_pending' && onNotPending !== undefined) {
         onNotPending()

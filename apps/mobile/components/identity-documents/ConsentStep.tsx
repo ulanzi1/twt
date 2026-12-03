@@ -28,8 +28,11 @@ export const CONSENT_LINE_KEYS = [
 export interface ConsentStepProps {
   /** Record the tick (`POST …/documents/consent`). */
   readonly onConsent: () => Promise<void>
-  /** The alternative — the typed-in step, open to everyone. */
-  readonly onUseTypedRoute: () => void
+  /**
+   * The alternative — the typed-in step, open to everyone. Story 3.16a (DL11 (a), (c)): OPTIONAL — a joined member re-sending
+   * photos cannot type their details instead, so without it the alternative line and its button are not shown.
+   */
+  readonly onUseTypedRoute?: () => void
 }
 
 export function ConsentStep({ onConsent, onUseTypedRoute }: ConsentStepProps) {
@@ -39,6 +42,9 @@ export function ConsentStep({ onConsent, onUseTypedRoute }: ConsentStepProps) {
   const [failed, setFailed] = useState(0)
   const inFlight = useRef(false)
   const title = t('kyc_documents.consent_title')
+  // Story 3.16a (DL11 (a)) — "you can type your details instead" is false for a joined member re-sending photos: without the
+  // typed-in route the line is not shown (nor its button below).
+  const shown = (k: (typeof CONSENT_LINE_KEYS)[number]): boolean => onUseTypedRoute !== undefined || k !== 'kyc_documents.consent_alternative'
 
   useEffect(() => {
     announce(title)
@@ -66,9 +72,7 @@ export function ConsentStep({ onConsent, onUseTypedRoute }: ConsentStepProps) {
         <H2 accessibilityRole="header" fontSize="$7">
           {title}
         </H2>
-        {CONSENT_LINE_KEYS.map((k) => (
-          <Paragraph key={k}>{t(k)}</Paragraph>
-        ))}
+        {CONSENT_LINE_KEYS.map((k) => (shown(k) ? <Paragraph key={k}>{t(k)}</Paragraph> : null))}
         <Pressable
           testID="identity-documents-consent-tick"
           accessibilityRole="checkbox"
@@ -99,11 +103,13 @@ export function ConsentStep({ onConsent, onUseTypedRoute }: ConsentStepProps) {
           disabled={!ticked}
           accent
         />
-        <BigButton
-          testID="identity-documents-consent-alternative"
-          label={t('kyc_documents.consent_alternative_link')}
-          onPress={onUseTypedRoute}
-        />
+        {onUseTypedRoute !== undefined ? (
+          <BigButton
+            testID="identity-documents-consent-alternative"
+            label={t('kyc_documents.consent_alternative_link')}
+            onPress={onUseTypedRoute}
+          />
+        ) : null}
       </YStack>
     </ScrollView>
   )

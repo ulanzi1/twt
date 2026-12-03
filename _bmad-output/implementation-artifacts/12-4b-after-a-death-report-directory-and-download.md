@@ -48,7 +48,7 @@ first COMMIT on any branch (`-366` decision 6).
 
 # Story 12.4b: After a Death Report — the Public Directory and the Data Download `[GOVERNANCE]`
 
-Status: review
+Status: done
 
 ## ⭐⭐ WHAT THIS STORY IS, IN ONE PARAGRAPH
 
@@ -611,12 +611,17 @@ this story as its owner (*"Add it to Story 12.4b"*, 2026-12-03).
       `marketplace/partner-form-visit.spec.ts` + 12.3's shelf specs that call `isDeathReportStanding` (unchanged; a smoke run);
       `ci:local` on a FRESH `postgres:16.16` container, never `:5432` ([[project_prepush_hook_inherits_5432]],
       [[project_live_db_test_gotchas]]). Record every red with its job, and each re-run ([[project_ci_flakes_seen_2026_12_02]]).
-- [ ] **Task 7 — records at landing (AC8)** — after the fast-forward (`scripts/land.sh --dry-run <pr>` first —
+- [x] **Task 7 — records at landing (AC8)** — DONE 2026-12-04 (see v1.12): after the fast-forward (`scripts/land.sh --dry-run <pr>` first —
       [[feedback_land_prs_by_fast_forward]]) and `main`'s `ci.yml` result: Row 63 (b) MET (and the row closed if its rule says so);
       KD-1 / KD-3 / 12.1 C4 (directory half) "Closed by"; Row 54 (b) dated line; epics stub dated line; ledger. ⚠ Then re-read the
       roster for any OPEN row that still holds the directory's go-live — if none remains once Row 63 closes, RECORD that as an
       observation for BigDev (Row 17 is closed; the kill switch defaults enabled — G7); do not plan it
       ([[feedback_gap_analysis_observational]]).
+      **Done 2026-12-04:** Row 63 (b) MET and the row CLOSED (its rule: both (a) and (b)); KD-1, KD-3, 12.1 C4 (the directory half) and
+      12.4b-PQ2 "Closed by"; Row 54 (b) a dated line (counsel's question stays OPEN); the epics stub; the pointer in Row 17's notes;
+      the ledger. The roster re-read: with Row 63 closed no OPEN row names the directory as its gate (63 row units scanned) — recorded
+      as an observation, and as a fact about the roster ONLY (exposure authorisation lives in decision text, not re-traced). The
+      "kill switch defaults enabled — G7" clause was NOT re-verified here.
 
 ### Review Findings
 
@@ -905,3 +910,10 @@ Original implementation files (also including the reviewed files amended above):
   `ci:local exit code: 0`. Status `review`, row `review` (BigDev's instruction, above, is to open the PR and land it). STILL OWED, not
   asserted: the PR, its `ci.yml` run at the exact tip, the landing, and Task 7's landing records. `ci:local` is the local mirror; GitHub's
   run at the landed tip is the proof ADR-0047 requires.
+- 2026-12-04 — v1.12: LANDED, and Task 7 done (BigDev, typed: *"complete open items"*, after the landing). PR #371 → `main` `a844678b` by
+  `scripts/land.sh` (every check passed; no squash, no force; `bad19ca7..a844678b`, 19 commits, SHAs unchanged). `ci.yml`: run
+  `47178574866` on the PR tip 41/41, run `47184416823` on `main` 41/41, each on attempt 1 — no flake to record. `code-escrow-mirror`
+  was red on that push: the pre-existing unset `MIRROR_DESTINATION_URL` (Story 0.3 Task 8), re-verified from the run's own log, not
+  this story's. Records: roster Row 63 (b) MET and CLOSED, Row 54 (b) dated line, Row 17's pointer; deferred-work KD-1, KD-3, 12.1 C4
+  (directory half) and 12.4b-PQ2 "Closed by"; the epics stub; ledger `2026-12-04b`. Status `done`, row `done`. Still open, not this
+  story's to close: `12.4b-O1`, `12.4b-W1`, counsel's right-of-access question (Row 54 (b)). Not go-live (merge ≠ go-live).

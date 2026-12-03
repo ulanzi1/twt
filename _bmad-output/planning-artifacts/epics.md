@@ -7869,6 +7869,9 @@ So that grief-context dignity is preserved at the architectural layer, not at re
 > ⭐ *2026-12-03:* the note SENT and RULED — Decision `2026-12-03-549` (Trustee-ratified): Q1 A (the consent record and activity log
 > stay complete; nothing built); Q2 B (a download prepared before the report and not yet collected is cancelled) — built IN this
 > story (BigDev's choice).
+> ⭐ *2026-12-04:* LANDED — PR #371, fast-forwarded to `main` as `a844678b` (19 commits, SHAs unchanged). Code review (two rounds) added
+> migration `0229` and changed how the download hold is carried; recorded in Decision `2026-12-03-551`, which supersedes `2026-12-03-550`
+> QE11, QE13, QE15 and QE16 by name. Roster Row 63 is closed. Not go-live (merge ≠ go-live).
 
 As **a family whose member's death has been reported to the Trust**,
 I want **the member to stay off the public directory, and the member's data download to say nothing about partner offers, for as

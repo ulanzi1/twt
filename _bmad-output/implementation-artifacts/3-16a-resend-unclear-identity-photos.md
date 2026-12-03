@@ -64,7 +64,7 @@ every ref AND every worktree (`.claude/worktrees/*`) immediately before use, and
 
 # Story 3.16a: A Person Whose ID Photos Were Too Unclear to Check Can Send Them Again
 
-Status: in-progress
+Status: review
 
 ## Story
 
@@ -717,8 +717,10 @@ Story 3.16's flow, ⛔ this one.
 - [ ] **Task 7 — device pass + gates (AC: 16, 17)**
   - [x] 7.1 The Android pass in Hindi (TalkBack on and off), per screen; record what was NOT reached and why.
   - [x] 7.2 The friction-budget declaration for the `apps/mobile/` changes (a `friction-budget.md` row or a disposition), committed.
-  - [ ] 7.3 `ci:local` on a fresh container; the PR's `ci.yml`.
-- [ ] **Task 8 — records (AC: 18)** — W5 / DL11a "Closed by", `3.13a-G3` dated line, Row 61 (a) / (i) / (f) dated lines, the stub,
+  - [ ] 7.3 `ci:local` on a fresh container; the PR's `ci.yml`. — ⏳ the LOCAL half run (40 / 41 at `fd24a933`, the one red known flake
+        #13, green alone); the PR's `ci.yml` OWED at landing. Moved to `review` with this open by BigDev's choice (2026-12-03: *"1"* —
+        "move to review now"), see the Completion Notes.
+- [x] **Task 8 — records (AC: 18)** — W5 / DL11a "Closed by", `3.13a-G3` dated line, Row 61 (a) / (i) / (f) dated lines, the stub,
   the row and the ledger.
 
 ## Dev Notes
@@ -912,6 +914,13 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.16a` (2026-12-03), in the
   DATABASE_URL) 37 / 37. A red run followed by a green re-run is NOT one green run — the PR's `ci.yml` is the proof (ADR-0047), owed.
 - Task 4.3: the admin real-browser pass RAN on the dev build (roster Row 61 (f) dated lines) — it found one defect, fixed in
   `cd5618a6`. The agent's browser was first a Windows Chrome that cannot reach the Mac's localhost; BigDev: *"open chrome in Mac"*.
+- 2026-12-03 — `ci:local` on the TIP (`fd24a933`, a FRESH container `127.0.0.1:5435`, the audit-chain file first — #17 — then a quiet
+  machine): **40 / 41**. Every static job and gate GREEN (lint, typecheck, build, unit, the 30+ gates); `integration-tests` RED on ONE
+  leg — `apps/api/tests/integration/claims/cycle-freeze.spec.ts:871` (Story 6.19b AC16), *"canceling statement due to lock timeout"* on
+  the test's own DDL: known intermittent failure #13 (seen 2026-10-11 on a docs-only push); the file alone on the same DB right after:
+  27 / 27; this branch changes ⛔ claims file. Integration otherwise: domain 9395 / 9396, API 3776 / 3778, jobs 2429 / 2429. A red run
+  plus a green re-run of the file is ⛔ one green run. BigDev chose (*"1"*) to move to `review` now, the PR's `ci.yml` (ADR-0047) being
+  the merge gate — owed.
 - Task 7.1 (BigDev: *"do the device pass"*): the Android pass RAN on the Pixel_9 AVD in Hindi — every AC 16 screen (roster Row 61 (e)
   dated line): the card with two buttons → consent without the alternative → PAN → (Aadhaar seeded: the AVD camera is black) → resume
   at the selfie → review without name/date and with "ये फ़ोटो भेजें" (Back → the selfie) → Send → the "sent" card → staff "could not be
@@ -958,6 +967,7 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.16a` (2026-12-03), in the
 |---|---|---|
 | v1.0 | 2026-12-02 | Created (`bmad-create-story 3.16a`): backlog → ready-for-dev. DL1–DL14 PROPOSED; O1–O5 for BigDev at Task 0.2; PQ1 / PQ2 drafted for ONE Panel note (Task 0.5); 3.16-W5's trigger fired. ⛔ code. |
 | v1.2 | 2026-12-02 | Task 0 complete: O1 A / O2 A / O5 / no release (BigDev); `-546` (`b364b197`); the note (`b6596777`) SENT; the Panel RULED `-547` (`774d437c`): Q1 A, Q2 B, Q3 A, Q4 A, Q5 A — carried into DL7 (d) / (e), DL10 (b), DL12, F13, O3, AC 8 / 11 / 14, Tasks 2.3 / 2.5 / 3.3; the B branches kept only as the options put. ⛔ code. |
+| v1.6 | 2026-12-03 | → **review** (BigDev: *"1"*): `ci:local` 40 / 41 at `fd24a933` (the one red known flake #13, green alone); Tasks 0–8 done but 7.3's `ci.yml` half, owed at the PR. Records only. |
 | v1.5 | 2026-12-03 | Task 7.1 — the Android pass RAN (emulator, Hindi; Row 61 (e) dated line; TalkBack speech, the gate capture and a physical phone not reached); a pre-existing sign-in defect found and escalated (3.16a-DP1). ⏳ Owed: the PR's `ci.yml` (Task 7.3). Records only. |
 | v1.4 | 2026-12-03 | Task 4.3's browser pass re-run on a PRODUCTION build (Row 61 (f) dated line); every leg green. ⏳ Still owed: Task 7.1 (Android) and the PR's `ci.yml`. Records only. |
 | v1.3 | 2026-12-03 | BUILT on the story branch (`bmad-dev-story 3.16a`): Tasks 0–6 and 7.2 done; Task 4.3's browser pass RAN (one defect found and fixed, `cd5618a6`); records (W5 / DL11a "Closed by" the branch commits, 3.13a-G3, Row 61 (a) / (i) / (f), the epics stub). ⏳ Owed: Task 7.1 (Android — the emulator starved: disk 99 % full, `ci:local` running), Task 7.3 (`ci:local` re-run of two machine-state reds; the PR's `ci.yml`). Status stays `in-progress`. |

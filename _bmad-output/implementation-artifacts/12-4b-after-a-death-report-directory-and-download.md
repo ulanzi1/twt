@@ -9,7 +9,10 @@ Every `apps/` / `packages/` claim below was derived at the pin on 2026-12-03 by 
 re-locate by FUNCTION, never by line, at Task 0.1.
 
 STATUS: ready-for-dev (2026-12-03 — v1.5). ⭐ `-549` Q2 B's build ADDED to this story (BigDev: *"Add it to Story 12.4b"*):
-QE11–QE16 accepted (*"all proposed"*) — author-commit `2026-12-03-550` (`5579e2d9`), committed ALONE. Task 0 DONE. NEXT IS TASK 1.
+QE11–QE16 accepted (*"all proposed"*) — author-commit `2026-12-03-550` (`5579e2d9`), committed ALONE. ⭐ v1.7: Tasks 0–6 DONE
+(code `4a94277f`, `898058fa`, `4d2a0ae2`); row in-progress → review; `ci:local` 40/41 (the one red: `@twt/api` typecheck OUT OF
+MEMORY at the default heap — pre-existing, the base needs more — re-run with a 4 GB heap 20/20). NEXT: code review; then the PR;
+Task 7 at landing.
 Earlier: Task 0 DONE: QE1–QE10 accepted as proposed and ASK-1 / ASK-2 ROUTED (BigDev:
 *"proposal accepted, build note for panel"*); author-commit `2026-12-03-548` (`a09badfa`) and the routing note (`16c40d6a`) each
 committed ALONE; the note SENT 2026-12-03 and RULED — Decision `2026-12-03-549` (`bf58c0c9`; DR + KB: *"Q1 A, Q2 B"*): the consent
@@ -41,7 +44,7 @@ first COMMIT on any branch (`-366` decision 6).
 
 # Story 12.4b: After a Death Report — the Public Directory and the Data Download `[GOVERNANCE]`
 
-Status: ready-for-dev
+Status: review
 
 ## ⭐⭐ WHAT THIS STORY IS, IN ONE PARAGRAPH
 
@@ -523,7 +526,7 @@ this story as its owner (*"Add it to Story 12.4b"*, 2026-12-03).
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — governance FIRST (no code before 0.3)**
+- [x] **Task 0 — governance FIRST (no code before 0.3)**
   - [x] 0.1 `git fetch origin`; `git diff --name-only bad19ca7..origin/main -- packages apps scripts`; re-locate G1–G16 by function;
         re-grep the NUMBERS on every ref and worktree ([[feedback_check_story_branches_before_analysis]],
         [[feedback_git_fetch_before_remote_reasoning]]). Re-enumerate G11 (every ZIP file that names an offer, a partner or a lead).
@@ -546,43 +549,43 @@ this story as its owner (*"Add it to Story 12.4b"*, 2026-12-03).
   - [x] 0.5 Records (additive only, `git diff --numstat` shows 0 deletions): `deferred-work.md` — a new section "Deferred from:
         story 12-4b-…" carrying `12.4b-KD1` / `12.4b-KD2` per ASK-1 / ASK-2's answers; a dated line under 12.3-W6 (QE7); epics.md a
         dated line under Story 12.4b naming the author-commit. Do NOT write any "Closed by" line yet.
-- [ ] **Task 1 — the directory predicate (AC1)**
-  - [ ] 1.1 `directory-read.ts`: rename the fold to `NOT_ACCOUNT_FROZEN(now)` (SQL unchanged — diff it); add `NOT_DECEASED(now)` as
+- [x] **Task 1 — the directory predicate (AC1)**
+  - [x] 1.1 `directory-read.ts`: rename the fold to `NOT_ACCOUNT_FROZEN(now)` (SQL unchanged — diff it); add `NOT_DECEASED(now)` as
         QE1; import `noStandingDeathReportSql` from `../claim/death-report.js` (check how `member/identity-validation.ts` imports it and
         match). Update both JSDocs and the `now` option's JSDoc (QE2).
-  - [ ] 1.2 Reword `overlay.ts`'s and `directory-read.ts`'s "three readers … equivalent" sentences (QE4). No logic change in
+  - [x] 1.2 Reword `overlay.ts`'s and `directory-read.ts`'s "three readers … equivalent" sentences (QE4). No logic change in
         `overlay.ts`.
-- [ ] **Task 2 — directory specs (AC2, AC3)**
-  - [ ] 2.1 Replace the "reappears" leg; add legs (a)–(h) per AC2's table (seed recipe TR12); update the describe header to say
+- [x] **Task 2 — directory specs (AC2, AC3)**
+  - [x] 2.1 Replace the "reappears" leg; add legs (a)–(h) per AC2's table (seed recipe TR12); update the describe header to say
         the events-only legs pin the overlay half. RED-first against the conjunct removed — the red set must be EXACTLY (a), (b),
         (c), (g); record it.
-  - [ ] 2.2 `overlay-three-readers.spec.ts`: header only (QE4); run it.
-  - [ ] 2.3 `apps/api/tests/integration/public-pages/member-directory.spec.ts`: add leg (i) (AC2); every existing leg green
+  - [x] 2.2 `overlay-three-readers.spec.ts`: header only (QE4); run it.
+  - [x] 2.3 `apps/api/tests/integration/public-pages/member-directory.spec.ts`: add leg (i) (AC2); every existing leg green
         unchanged; (i) RED under the mutant.
-- [ ] **Task 3 — the export gate (AC4)**
-  - [ ] 3.1 `assemble.ts`: import `isDeathReportStanding` from `../claim/death-report.js`; gate both sections as QE5; a short
+- [x] **Task 3 — the export gate (AC4)**
+  - [x] 3.1 `assemble.ts`: import `isDeathReportStanding` from `../claim/death-report.js`; gate both sections as QE5; a short
         comment citing `-544` Q2 B and the author-commit — and NOT the words "death report" in any file the microcopy gate scans
         (this file is not scanned; TR5).
-  - [ ] 3.2 Amend the comment in `apps/api/src/modules/data-export/handlers.ts` (QE5, dated).
-- [ ] **Task 3b — the download hold (AC9; QE11–QE15)**
-  - [ ] 3b.1 `packages/domain/src/data-export/`: `isExportHeldByDeathReport` (calls `listStandingDeathReports` — re-grep the N1
+  - [x] 3.2 Amend the comment in `apps/api/src/modules/data-export/handlers.ts` (QE5, dated).
+- [x] **Task 3b — the download hold (AC9; QE11–QE15)**
+  - [x] 3b.1 `packages/domain/src/data-export/`: `isExportHeldByDeathReport` (calls `listStandingDeathReports` — re-grep the N1
         fence's import pin for `data-export/` first) and `cancelHeldExport` (flip + null artifact, returns whether it flipped);
         export them through the package index the routes use.
-  - [ ] 3b.2 The app download (`data-export/handlers.ts` `download`): after the existing consumed / expired / ready guards and
+  - [x] 3b.2 The app download (`data-export/handlers.ts` `download`): after the existing consumed / expired / ready guards and
         BEFORE the decrypt — held ⇒ cancel, commit, audit, 410 `data_export.expired`.
-  - [ ] 3b.3 The redeem (`member-data-rights/handlers.ts` `redeemDelivery`): BEFORE the decrypt — held ⇒ cancel, commit, audit,
+  - [x] 3b.3 The redeem (`member-data-rights/handlers.ts` `redeemDelivery`): BEFORE the decrypt — held ⇒ cancel, commit, audit,
         the existing 404.
-  - [ ] 3b.4 Grant issuance (`grantMemberDirectDelivery`, `grantStaffMediatedDelivery`): where the export row is read — held ⇒
+  - [x] 3b.4 Grant issuance (`grantMemberDirectDelivery`, `grantStaffMediatedDelivery`): where the export row is read — held ⇒
         cancel, commit, audit, the existing 409; no grant row.
-  - [ ] 3b.5 QE14: both request routes (`data-export` `request`, `member-data-rights` `requestExport`) and the active-export reads
+  - [x] 3b.5 QE14: both request routes (`data-export` `request`, `member-data-rights` `requestExport`) and the active-export reads
         cancel a held active export before deciding "already active". Keep the existing concurrency path (the unique-index
         winner) intact — re-read its comment.
-  - [ ] 3b.6 Trace (record in Completion Notes; do NOT fix unless it lets a HELD export out): can a member-direct grant be redeemed
+  - [x] 3b.6 Trace (record in Completion Notes; do NOT fix unless it lets a HELD export out): can a member-direct grant be redeemed
         after its export's `expires_at`? (`-549` Not covered.)
-- [ ] **Task 4b — the hold's specs (AC10, AC11)** — RED-first against the hold removed in each route; record the mutant runs.
-- [ ] **Task 4 — export specs (AC5, AC6)** — legs (a)–(h) of AC5, the jobs leg of AC6. RED-first; record the mutant.
-- [ ] **Task 5 — fences** — run the apps/api unit suite (N1); confirm the expected-count map is unchanged.
-- [ ] **Task 6 — verification** — typecheck; eslint on changed files; the domain live specs above + `data-export.spec.ts` +
+- [x] **Task 4b — the hold's specs (AC10, AC11)** — RED-first against the hold removed in each route; record the mutant runs.
+- [x] **Task 4 — export specs (AC5, AC6)** — legs (a)–(h) of AC5, the jobs leg of AC6. RED-first; record the mutant.
+- [x] **Task 5 — fences** — run the apps/api unit suite (N1); confirm the expected-count map is unchanged.
+- [x] **Task 6 — verification** — typecheck; eslint on changed files; the domain live specs above + `data-export.spec.ts` +
       `marketplace/partner-form-visit.spec.ts` + 12.3's shelf specs that call `isDeathReportStanding` (unchanged; a smoke run);
       `ci:local` on a FRESH `postgres:16.16` container, never `:5432` ([[project_prepush_hook_inherits_5432]],
       [[project_live_db_test_gotchas]]). Record every red with its job, and each re-run ([[project_ci_flakes_seen_2026_12_02]]).
@@ -680,11 +683,90 @@ assertions on MEMBERSHIP of ids the test seeded, not global counts — except co
 
 ### Agent Model Used
 
+Claude Opus 5.5 (`claude-opus-5-5`), in Claude Code, on the story's own worktree.
+
 ### Debug Log References
+
+- Live DB: a fresh `postgres:16.16-alpine` on `127.0.0.1:5471` (container `twt-12-4b-pg`), 228 migrations; recreated fresh before
+  `ci:local`. Never `:5432` / `:5433`.
+- `apps/api` `tsc --noEmit` aborts (SIGABRT) at the default heap — run with `NODE_OPTIONS=--max-old-space-size=4096`
+  ([[project_api_build_tsc_at_default_heap_edge_8gb_mac]]); rc 0.
+- Jobs leg first failures, fixed in the test: a lead on a `partner_form` offer is refused by a DB guard (12.5b I2) — the leg seeds a
+  `trust_sends` offer for the interest; `claims.intake_channels` needs `::claim_intake_channel[]`.
 
 ### Completion Notes List
 
+- **Task 1 (`4a94277f`).** `NOT_ACCOUNT_FROZEN(now)` = the old fold, renamed — its SQL diffed BYTE-IDENTICAL; `NOT_DECEASED(now)` =
+  it AND `noStandingDeathReportSql("members"."pariwar_id", "members"."member_id")`, called. JSDoc on both halves, the `now` option
+  (QE2), the module header; `overlay.ts` comments only (QE4).
+- **Task 2 (`4a94277f`).** The "reappears" leg removed; a new describe with REAL claims, legs (a)–(h), each asserting the overlay
+  verdict and the count; leg (i) in `member-directory.spec.ts` through the route's own scope. **Mutant (conjunct → TRUE):** (a)
+  (b) (c) (g) RED, and **(h) RED too** — the leg carries its own control (the claim naming `other` DOES hide `other`, a
+  death-report-only fact); its "does not hide this member" half stays green. Recorded in the spec's table; AC2's table listed (h)
+  green. (d) (e) (f) green as predicted. (i) RED. `overlay-three-readers.spec.ts` green, expected values unchanged.
+- **Task 3 (`898058fa`).** `assembleMemberExport`: one `isDeathReportStanding` read (`offerSectionsWithheld`); standing ⇒ both
+  sections `[]`, neither offer read runs. Handler comment dated (QE5).
+- **Task 4 (`898058fa`).** AC5 (a)–(h) in `partner-offer-interests.spec.ts` (real claims and findings; (g) before/after in one
+  test — the consent file non-empty so the comparison is not vacuous; ⚠ the member has NO audit lines in this fixture, so the
+  `audit_history.json` half of (g) compares two empty lists — the gate never touches that section's code); AC6 in
+  `apps/jobs/tests/data-export.test.ts` with an interest + a visit seeded. **Mutant (gate = false):** AC5 (b) (c) (f) (h) RED and
+  (g) RED (its "the claim was seen" assertion); (a) (d) (e) green; AC6 RED.
+- **Task 3b (`4d2a0ae2`).** ⚠ **Shape, versus the story's wording:** one pre-step, `cancelHeldExports` (apps/api), in its OWN
+  committed transaction, BEFORE each of the eight routes (app request / status / download; staff request / active read; both grant
+  issuances; the redeem) — instead of a check inside each route. Each route's EXISTING code then answers (410 / 404 / 409; a new
+  request finds no active export). Reason: the routes roll back on a throw, and the grant routes hold an idempotency key that a
+  committed-then-refused act must not keep. Domain: `isExportHeldByDeathReport(readyAt, standing)` is PURE (the story named a
+  db-reading signature) plus `cancelHeldExportsForMember(db, {pariwarId, memberId})` (the story's `cancelHeldExport`). ⚠ A `ready`
+  row with NO `ready_at` (only a hand-made row) is HELD while a report stands — fail closed, beyond QE11's text. Audit: one
+  `member_data_export.held_after_report` line per cancellation via `audit.writeAuditEntry(servicePool, { actorId: null })` —
+  ⛔ `emitAuthAudit`, whose `actorId: null` falls back to the request's actor (the member).
+- **Task 3b.6 — trace (`-549` Not covered), recorded, NOT fixed:** grant issuance checks the export's `status === 'ready'` only
+  (not `expires_at`), and the redeem checks only that the artifact is present; the vacuum runs hourly (`15 * * * *`). So between an
+  export's `expires_at` and the next vacuum (up to ~1 h), a member-direct grant can still be ISSUED and REDEEMED, and a grant
+  issued just before expiry is redeemable for its own TTL after it. It does NOT let a HELD export out (the hold selects `ready`,
+  uncollected rows with no expiry bound). Pre-existing (Story 10.21's surface) — `deferred-work.md` `12.4b-O1`.
+- **Task 4b (`4d2a0ae2`).** Domain `death-report-hold.spec.ts` (10 legs); API `data-export/death-report-hold.spec.ts` ((b), (b2)
+  control, (e1) request, (e2) status, AC11 through a real `assembleMemberExport`); `delivery-and-correction.spec.ts` ((c) redeem,
+  (d) both issuances, (e) active read, (e) staff request). **Mutants:** helper always-false → 5 domain legs RED; pre-step no-op →
+  all 6 route legs RED; EACH of the 8 call sites removed alone → exactly its own leg RED (a first draft ran a read before the
+  request in the same leg, which would have hidden the request route's pre-step — split before the mutant runs).
+  ⚠ **An existing leg changed:** `6.38 N8 — SEE stays open: the member-direct DELIVERY…` seeded a ready export (no `ready_at`)
+  BEFORE filing the claim — exactly the sequence `-549` Q2 B cancels. Its intent (a member whose report stands can still be given
+  their data) is kept with an export built AFTER the claim.
+- **Task 5.** `apps/api` unit suite (`env -u DATABASE_URL`): 95 files, 1,252 passed / 1 skipped; the whole package: 108 files
+  passed, 167 skipped (DB-gated). The N1 fence's expected-count map is unchanged (nothing copies the release SQL or names the
+  finding kind).
+- **Task 6.** Typecheck `@twt/domain`, `@twt/jobs`, `@twt/api` rc 0; eslint on every changed file rc 0. Domain smoke (data-export,
+  member, death-report, release-rule-agreement, marketplace): 57 files, 698 passed.
+  **`ci:local`** at `4d2a0ae2` on a FRESH `postgres:16.16-alpine` (:5471, 228 migrations), `NODE_OPTIONS` unset: **40 / 41** —
+  `integration-tests` and every gate GREEN; the ONE red is `typecheck`: `@twt/api:typecheck` "JavaScript heap out of memory"
+  (exit 137) at Node's ~2 GB default on this 8 GB Mac. ⚠ NOT this story's code — measured with `tsc --noEmit
+  --extendedDiagnostics`: this branch 2,136,846 K, the base `bad19ca7` 2,469,195 K (the base is HEAVIER; both over the default).
+  The API's `typecheck` script carries no heap flag (its `build` got 4 GB in 3.16-W12); `main` has stayed green on turbo cache
+  hits. Re-run of the typecheck job alone with `NODE_OPTIONS=--max-old-space-size=4096`: **20 / 20**. A red followed by a green is
+  NOT one green run — both recorded. `deferred-work.md` `12.4b-O2`; the fix (the same 4 GB flag on `typecheck`) is BigDev's call.
+
 ### File List
+
+- `packages/domain/src/member/directory-read.ts`
+- `packages/domain/src/member/overlay.ts` (comments)
+- `packages/domain/src/data-export/assemble.ts`
+- `packages/domain/src/data-export/death-report-hold.ts` (new)
+- `packages/domain/src/data-export/index.ts`
+- `apps/api/src/modules/data-export/death-report-hold.ts` (new)
+- `apps/api/src/modules/data-export/handlers.ts`
+- `apps/api/src/modules/member-data-rights/handlers.ts`
+- `packages/domain/tests/integration/member/directory-read.spec.ts`
+- `packages/domain/tests/integration/member/overlay-three-readers.spec.ts` (header)
+- `packages/domain/tests/integration/data-export/partner-offer-interests.spec.ts`
+- `packages/domain/tests/integration/data-export/death-report-hold.spec.ts` (new)
+- `apps/api/tests/integration/public-pages/member-directory.spec.ts`
+- `apps/api/tests/integration/data-export/death-report-hold.spec.ts` (new)
+- `apps/api/tests/integration/member-data-rights/delivery-and-correction.spec.ts`
+- `apps/jobs/tests/data-export.test.ts`
+- Records: `.decision-log.md` (`-548`, `-549`, `-550`), `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-03-12-4b-download-after-a-death-report.md`,
+  `_bmad-output/implementation-artifacts/deferred-work.md`, `_bmad-output/planning-artifacts/epics.md`,
+  `_bmad-output/implementation-artifacts/sprint-status.yaml`, this story file.
 
 ### Change Log
 
@@ -724,5 +806,9 @@ assertions on MEMBERSHIP of ids the test seeded, not global counts — except co
   decrypted only at the app download and the member-direct redeem; a staff-mediated grant's hand-over is its issuance; ⚠ a held
   `ready` export would block every new request for up to 24 h (the active-export rule) — QE14. QE11–QE16 PROPOSED; G17; I8;
   AC9–AC11; Tasks 0.6–0.8, 3b, 4b; AC8 adds 12.4b-PQ2's "Closed by". No code.
+- 2026-12-03 — v1.7: dev-story — Tasks 1–6 DONE (`4a94277f` the directory, `898058fa` the download gate, `4d2a0ae2` the hold);
+  mutant runs recorded per AC; the 6.38 N8 delivery leg re-seeded (an export built AFTER the claim); `12.4b-O1` (a late member-direct
+  delivery, pre-existing) and `12.4b-O2` (the API typecheck heap) observed; `ci:local` 40/41 + the typecheck job re-run 20/20 at 4 GB.
+  Row in-progress → review. Task 7 waits for the landing.
 - 2026-12-03 — v1.6: QE11–QE16 accepted (BigDev: *"all proposed"*); author-commit `2026-12-03-550` (`5579e2d9`) committed ALONE.
   Task 0 DONE (0.6–0.8). deferred-work 12.4b-PQ2 dated line; ledger `2026-12-03k`. Next: Task 1.

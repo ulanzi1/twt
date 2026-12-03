@@ -237,8 +237,11 @@ export function createIdentityCheckHandlers(deps: AppDeps) {
       readonly documentKind: memberDomain.IdentityValidationShape['documentKind'];
       readonly notConfirmedReason: memberDomain.IdentityValidationShape['notConfirmedReason'];
       readonly note: string | undefined;
-      readonly route: memberDomain.IdentityValidationRoute;
-    },
+    } & (
+      | { readonly route: 'in_person' | 'destroy' }
+      // Story 3.16a DL6 (I4) — the review names the set staff saw.
+      | { readonly route: 'uploaded_documents'; readonly reviewedSetId: string }
+    ),
   ): Promise<IdentityCheckRecordResponse> {
       const { actorId, p, pariwarId } = scopeOf(request);
       const { memberId } = request.params as { memberId: string };
@@ -279,15 +282,13 @@ export function createIdentityCheckHandlers(deps: AppDeps) {
           const scopeTx = await openScopeTx(deps, p);
           let ok = false;
           try {
-            result = await memberDomain.recordIdentityValidation(scopeTx.client, {
-              ...shape,
-              noteCiphertext,
-              pariwarId,
-              memberId: ids.memberId(memberId),
-              actorId,
-              actorDisplay: display,
-              route: act.route,
-            });
+            const common = { ...shape, noteCiphertext, pariwarId, memberId: ids.memberId(memberId), actorId, actorDisplay: display };
+            result = await memberDomain.recordIdentityValidation(
+              scopeTx.client,
+              act.route === 'uploaded_documents'
+                ? { ...common, route: 'uploaded_documents', reviewedSetId: act.reviewedSetId }
+                : { ...common, route: act.route },
+            );
             ok = true;
           } finally {
             await closeScopeTx(scopeTx, ok);
@@ -386,6 +387,7 @@ export function createIdentityCheckHandlers(deps: AppDeps) {
           latest_decided_at: r.latestDecidedAt?.toISOString() ?? null,
           attempt_count: r.attemptCount,
           route: r.documentsHeld ? 'documents' : 'typed',
+          new_set_to_check: r.newPhotos,
         })),
         can_check: await holdsAnywhereHere(request, VALIDATE_IDENTITY_KEY),
         has_more: page.hasMore,
@@ -461,12 +463,17 @@ export function createIdentityCheckHandlers(deps: AppDeps) {
       // Story 3.16 (DL9 (a), DL8a) — the HELD photos of the SUBMITTED set the reach rule admits (any state but `anonymized`;
       // under a standing death report the Aadhaar photo only), ⛔ bytes; and whether the E form is shown.
       const set = anonymized ? null : await kyc.readSubmittedIdentityDocumentSet(scopeTx.tx, pariwarId, mid);
-      const reachable =
-        set === null
-          ? []
-          : kyc
-              .heldCopies(set)
-              .filter((c) => kyc.identityDocumentAccessIneligibility({ state: d.state, deathReported: d.deathReported, kind: c.kind }) === null);
+      const reachableOf = (s: { readonly documents: readonly kyc.IdentityDocumentCopy[] }) =>
+        kyc
+          .heldCopies(s)
+          .filter((c) => kyc.identityDocumentAccessIneligibility({ state: d.state, deathReported: d.deathReported, kind: c.kind }) === null)
+          .map((c) => ({ document_id: c.documentId, kind: c.kind, captured_at: c.capturedAt.toISOString() }));
+      const reachable = set === null ? [] : reachableOf(set);
+      // Story 3.16a (DL7 (b)) — the EARLIER sets' held photos under the same reach rule; a set with none to show is left out.
+      const earlier = anonymized ? [] : await kyc.readEarlierIdentityDocumentSets(scopeTx.tx, pariwarId, mid);
+      const earlierDocuments = earlier
+        .map((e) => ({ set_id: e.setId, sent_at: e.submittedAt.toISOString(), documents: reachableOf(e) }))
+        .filter((e) => e.documents.length > 0);
       const documentsReviewable =
         awaited && d.kyc?.verificationStrength === 'documents_uploaded' && set !== null && kyc.holdsEveryKind(set);
 
@@ -484,10 +491,11 @@ export function createIdentityCheckHandlers(deps: AppDeps) {
         death_reported: d.deathReported,
         eligible: awaited,
         history,
-        documents:
-          reachable.length === 0
-            ? null
-            : reachable.map((c) => ({ document_id: c.documentId, kind: c.kind, captured_at: c.capturedAt.toISOString() })),
+        documents: reachable.length === 0 ? null : reachable,
+        documents_set_id: set?.setId ?? null,
+        documents_sent_at: set?.submittedAt.toISOString() ?? null,
+        earlier_documents: earlierDocuments,
+        new_set_to_check: d.newPhotos,
         documents_reviewable: documentsReviewable,
         sent_photos: d.kyc?.verificationStrength === 'documents_uploaded',
       };
@@ -538,8 +546,11 @@ export function createIdentityCheckHandlers(deps: AppDeps) {
         });
         throw err;
       };
+      // Story 3.16a (DL2 (d), DL7 (b)) — the photo may be in the CURRENT set or an EARLIER one (both kept, both reachable).
       const set = await kyc.readSubmittedIdentityDocumentSet(scopeTx.tx, pariwarId, mid);
-      const copy = set?.documents.find((d) => d.documentId === docId && d.destroyedAt === null) ?? null;
+      const earlier = await kyc.readEarlierIdentityDocumentSets(scopeTx.tx, pariwarId, mid);
+      const copy =
+        [...(set?.documents ?? []), ...earlier.flatMap((e) => e.documents)].find((d) => d.documentId === docId && d.destroyedAt === null) ?? null;
       if (copy === null || copy.storageObjectKeyCiphertext === null) {
         return refuse('not_found', new NotFoundError('Photo not found', CODES.notFound));
       }
@@ -581,13 +592,16 @@ export function createIdentityCheckHandlers(deps: AppDeps) {
         notConfirmedReason: body.not_confirmed_reason ?? null,
         note: body.note,
         route: 'uploaded_documents',
+        // Story 3.16a DL6 (I4) — a decision lands only on the photos staff saw; a set re-sent since ⇒ "the photos changed".
+        reviewedSetId: body.set_id,
       });
     },
 
     /**
      * Story 3.16 (DL8, DL8a) — destroy the Aadhaar photo that shows the whole number. ONE transaction: the intake lock FIRST (a
-     * standing death report does NOT refuse this act — `-531` Q4 A); the reach rule (⛔ `anonymized`; the SUBMITTED set must
-     * hold an Aadhaar photo — else 409); the copy marked `aadhaar_number_visible`; THEN — only while the member is awaiting a check
+     * standing death report does NOT refuse this act — `-531` Q4 A); the reach rule (⛔ `anonymized`; the NAMED `document_id` must
+     * be a held Aadhaar photo of a SUBMITTED set — the current one or, Story 3.16a DL7 (c), an earlier one — else 409); the copy
+     * marked `aadhaar_number_visible`; THEN — only for a CURRENT-set photo (PQ3 A), while the member is awaiting a check
      * and ⛔ death report stands — 3.13's record `not_confirmed` / `uploaded_documents` / `aadhaar_number_visible` (`route:
      * 'destroy'`); otherwise ⛔ record (the member is told nothing — `-531` Q1 (c) A). After COMMIT the object is deleted at once;
      * a failure leaves it to the sweep (`object_deleted: false`). The audit line (⛔ the note, ⛔ the bytes) is awaited after COMMIT —
@@ -625,6 +639,7 @@ export function createIdentityCheckHandlers(deps: AppDeps) {
         if (display == null || display.trim() === '') throw new AdminDisplayNameMissingError(actorId);
         let destroyed: kyc.DestroyedCopy | undefined;
         let recordWritten = false;
+        let inEarlierSet = false;
         const scopeTx = await openScopeTx(deps, p);
         let ok = false;
         let commitError: unknown;
@@ -635,8 +650,18 @@ export function createIdentityCheckHandlers(deps: AppDeps) {
             throw new NotFoundError('Member not found', CODES.notFound);
           }
           const state = await memberDomain.getCurrentMemberState(scopeTx.tx, mid);
+          // Story 3.16a (DL7 (c)) — the NAMED Aadhaar photo, HELD in the current set or an EARLIER one (⛔ a draft's).
+          const docId = body.document_id.toLowerCase();
           const set = await kyc.readSubmittedIdentityDocumentSet(scopeTx.tx, pariwarId, mid);
-          const aadhaar = set === null ? undefined : kyc.heldCopies(set).find((c) => c.kind === 'aadhaar_masked');
+          const inCurrent = set === null ? undefined : kyc.heldCopies(set).find((c) => c.documentId === docId && c.kind === 'aadhaar_masked');
+          const inEarlier =
+            inCurrent !== undefined
+              ? undefined
+              : (await kyc.readEarlierIdentityDocumentSets(scopeTx.tx, pariwarId, mid))
+                  .flatMap((e) => kyc.heldCopies(e))
+                  .find((c) => c.documentId === docId && c.kind === 'aadhaar_masked');
+          const aadhaar = inCurrent ?? inEarlier;
+          inEarlierSet = inEarlier !== undefined;
           const why = aadhaar === undefined ? 'no_held_aadhaar' : kyc.identityDocumentAccessIneligibility({ state, deathReported, kind: aadhaar.kind });
           if (aadhaar === undefined || why !== null) {
             rejected(why ?? 'no_held_aadhaar');
@@ -653,8 +678,10 @@ export function createIdentityCheckHandlers(deps: AppDeps) {
             rejected('no_held_aadhaar');
             throw new ConflictError(REFUSAL_MESSAGES.not_eligible, CODES.notEligible);
           }
-          // 3.13's record ONLY while the member is awaiting a check (its eligibility rule, ⛔ a death report standing).
-          const detail = await memberDomain.readIdentityCheckDetail(scopeTx.tx, pariwarId, mid, deps.clock());
+          // 3.13's record ONLY while the member is awaiting a check (its eligibility rule, ⛔ a death report standing) — and,
+          // Story 3.16a PQ3 A (`2026-12-02-547` item 3; `-532` item 9 as amended), ONLY for a photo of the CURRENT set: an EARLIER
+          // set's Aadhaar deleted during a check tells the member nothing (the writer's `destroy` EXISTS is the belt).
+          const detail = inCurrent === undefined ? null : await memberDomain.readIdentityCheckDetail(scopeTx.tx, pariwarId, mid, deps.clock());
           if (detail !== null && detail.ineligibility === null && !deathReported) {
             await memberDomain.recordIdentityValidation(scopeTx.client, {
               outcome: 'not_confirmed',
@@ -738,6 +765,7 @@ export function createIdentityCheckHandlers(deps: AppDeps) {
             member_id: memberId.toLowerCase(),
             document_id: destroyed.documentId,
             reason: 'aadhaar_number_visible',
+            earlier_set: inEarlierSet,
             record_written: recordWritten,
             object_deleted: objectDeleted,
           },

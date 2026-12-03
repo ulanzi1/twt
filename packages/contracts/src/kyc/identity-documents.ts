@@ -57,3 +57,11 @@ export const KycDocumentsSubmitRequest = z
   .object({ name: EnglishScriptName, dob: z.string().trim().min(1).max(40) })
   .strict();
 export type KycDocumentsSubmitRequest = z.output<typeof KycDocumentsSubmitRequest>;
+
+/**
+ * Story 3.16a (DL4) — `POST /api/v1/member/kyc/documents/resend`: a JOINED member whose photos staff could not read sends the
+ * three photos already held in their open set. ⛔ A name or date (they are not asked again — `-546` O2 (A)); ⛔ an
+ * Idempotency-Key (a replayed resend is refused `kyc.not_pending` — one set at a time). 200 with the documents status.
+ */
+export const KycDocumentsResendRequest = z.object({}).strict();
+export type KycDocumentsResendRequest = z.output<typeof KycDocumentsResendRequest>;

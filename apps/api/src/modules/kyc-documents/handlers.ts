@@ -1,7 +1,8 @@
 // Story 3.16 (DL5, DL6, AC 2, AC 5, AC 6) — the member's identity photos when DigiLocker does not work: the storage consent, one
 // photo at a time, what is held, and Submit. Every route: the member's session; the SAME fallback seam as the typed-in route
 // (`isManualFallbackEnabled` — 409 `kyc.manual_fallback_disabled`), the member `pending-kyc`, ⛔ a DigiLocker profile (the
-// manual route's codes).
+// manual route's codes). Story 3.16a (DL4): a JOINED member whose photos staff could not read is admitted too (the gate's
+// `'resend'` mode, by the one re-send rule) to consent, status, upload and the NEW resend route — never to the signup submit.
 //
 // ⭐ I9 — the member's INTAKE key FIRST in every write transaction (`claim.lockAndReadDeathReport`, re-entrant), THEN an
 // UNBOUNDED state re-read, THEN the gates — so two submits produce exactly one event and a submit cannot pair a PAN from one
@@ -110,14 +111,22 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
 
   /**
    * The gates every route shares — run AFTER the intake lock in a write transaction. Returns the state read (unbounded — the
-   * replay of the member's whole stream, ⛔ an as-of read).
+   * replay of the member's whole stream, ⛔ an as-of read) and the MODE (Story 3.16a DL4), in this order:
+   *   (1) the fallback seam closed ⇒ 409 `kyc.manual_fallback_disabled` FOR EVERYONE, first, as before;
+   *   (2) `pending-kyc` ⇒ the DigiLocker check as before, then `'signup'` (Story 3.16's flow — I5, byte for byte);
+   *   (3) else the ONE re-send rule (`identityDocumentResendIneligibility`, DL3 — given `routeClosed: false`, step (1) having
+   *       answered the seam) `null` ⇒ `'resend'`;
+   *   (4) else the SAME 409 `kyc.not_pending` as before (a `pending-fee` person who already submitted reads it as "done").
+   * `locked`: the caller holds the intake lock and `lockIntake` already refused a standing death report; else the report is
+   * read unlocked here (status and upload's pre-check — DL3's `death_reported` folds into (4)).
    */
   async function gate(
     scopeTx: ScopeTx,
     request: FastifyRequest,
     pariwarId: ids.PariwarId,
     memberId: ids.MemberId,
-  ): Promise<string> {
+    opts: { readonly locked: boolean },
+  ): Promise<{ readonly state: string; readonly mode: 'signup' | 'resend' }> {
     const state = await memberDomain.getCurrentMemberState(scopeTx.tx, memberId);
     const enabled = await isManualFallbackEnabled(deps, scopeTx.tx, {
       pariwarId,
@@ -125,12 +134,17 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
       onError: (err) => request.log.warn({ err }, 'kyc-documents: manual-fallback flag lookup failed, using config default'),
     });
     if (!enabled) throw new ConflictError('Sending photos is not available', 'kyc.manual_fallback_disabled');
-    if (state !== 'pending-kyc') throw new ConflictError('Member is not pending-kyc', 'kyc.not_pending');
-    const profile = await kyc.getMemberKycProfile(scopeTx.tx, pariwarId, memberId);
-    if (profile?.source === 'digilocker') {
-      throw new ConflictError('A DigiLocker-verified profile already exists', 'kyc.digilocker_profile_exists');
+    if (state === 'pending-kyc') {
+      const profile = await kyc.getMemberKycProfile(scopeTx.tx, pariwarId, memberId);
+      if (profile?.source === 'digilocker') {
+        throw new ConflictError('A DigiLocker-verified profile already exists', 'kyc.digilocker_profile_exists');
+      }
+      return { state, mode: 'signup' };
     }
-    return state;
+    const deathReported = opts.locked ? false : await claim.isDeathReportStanding(scopeTx.tx, pariwarId, memberId);
+    const facts = await memberDomain.readIdentityDocumentResendFacts(scopeTx.tx, pariwarId, memberId, { deathReported, routeClosed: false });
+    if (memberDomain.identityDocumentResendIneligibility(facts) === null) return { state, mode: 'resend' };
+    throw new ConflictError('Member is not pending-kyc', 'kyc.not_pending');
   }
 
   async function lockIntake(scopeTx: ScopeTx, pariwarId: ids.PariwarId, memberId: ids.MemberId): Promise<void> {
@@ -193,7 +207,7 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
       let closed = false; // the scope transaction was already closed (COMMITTED) inside the audit chain
       try {
         await lockIntake(scopeTx, pariwarId, memberId);
-        await gate(scopeTx, request, pariwarId, memberId);
+        await gate(scopeTx, request, pariwarId, memberId, { locked: true });
         // An open consent of the CURRENT version is REUSED: no new row, so no grant to audit (the first grant carries its line).
         if (!(await kyc.hasOpenIdentityDocumentStorageConsent(scopeTx.tx, pariwarId, memberId))) {
           // Code review R3 (AC 2; ADR-0030): the audit-or-throw chain every other member consent runs — the intent line is written
@@ -264,7 +278,7 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
       const pariwarId = ids.pariwarId(pariwarIdStr);
       const scopeTx = await openScopeTx(deps, pariwarIdStr);
       try {
-        await gate(scopeTx, request, pariwarId, memberId);
+        await gate(scopeTx, request, pariwarId, memberId, { locked: false });
         return {
           held: await kyc.readHeldKindsInOpenSet(scopeTx.tx, pariwarId, memberId),
           consent_current: await kyc.hasOpenIdentityDocumentStorageConsent(scopeTx.tx, pariwarId, memberId),
@@ -317,7 +331,7 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
         {
           const pre = await openScopeTx(deps, pariwarIdStr);
           try {
-            await gate(pre, request, pariwarId, memberId);
+            await gate(pre, request, pariwarId, memberId, { locked: false });
             if (!(await kyc.hasOpenIdentityDocumentStorageConsent(pre.tx, pariwarId, memberId))) {
               throw new ConflictError('Agree to the Trust keeping the photos first', CODES.consentRequired);
             }
@@ -339,7 +353,7 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
           let ok = false;
           try {
             await lockIntake(tx, pariwarId, memberId);
-            await gate(tx, request, pariwarId, memberId);
+            await gate(tx, request, pariwarId, memberId, { locked: true });
             if (!(await kyc.hasOpenIdentityDocumentStorageConsent(tx.tx, pariwarId, memberId))) {
               throw new ConflictError('Agree to the Trust keeping the photos first', CODES.consentRequired);
             }
@@ -415,7 +429,10 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
         // I9 — the intake key FIRST, then the UNBOUNDED state read (footgun #74 (a)): a second submit waits here and then
         // finds the member in `pending-fee` (409 `kyc.not_pending`) — ⛔ a second event.
         await lockIntake(scopeTx, pariwarId, memberId);
-        const state = await gate(scopeTx, request, pariwarId, memberId);
+        const { state, mode } = await gate(scopeTx, request, pariwarId, memberId, { locked: true });
+        // Story 3.16a DL4 (I2) — a JOINED member re-sends through `…/resend`: this submit would overwrite the typed identity and
+        // project a lifecycle event. The same code a non-`pending-kyc` person always got here.
+        if (mode !== 'signup') throw new ConflictError('Member is not pending-kyc', 'kyc.not_pending');
         const submitted = await kyc.submitIdentityDocumentSet(scopeTx.tx, pariwarId, memberId);
         if (!submitted.ok) {
           throw new ConflictError('Send all three photos first', CODES.incomplete, { missing: submitted.missing });
@@ -445,6 +462,55 @@ export function createKycDocumentsHandlers(deps: AppDeps) {
         await closeScopeTx(scopeTx, ok);
       }
       emitAuthAudit(deps, request, 'member_kyc.documents_submitted', {
+        actorId: memberIdStr,
+        pariwarId: pariwarIdStr,
+        context: { source: 'documents' },
+      });
+      return status;
+    },
+
+    /**
+     * Story 3.16a (DL4; `2026-11-29-531` Q1 (b) B) — POST /api/v1/member/kyc/documents/resend: a JOINED member whose photos staff
+     * could not read sends the three photos held in their open set. The intake key FIRST (I6), then the gate's UNBOUNDED re-read —
+     * it must answer `'resend'` (a `pending-kyc` person uses Story 3.16's submit ⇒ 409 `kyc.not_pending`); then, in ONE
+     * transaction, the current set SUPERSEDED and the draft stamped (`supersedeAndSubmitIdentityDocumentSet`). ⛔ The KYC profile,
+     * ⛔ a lifecycle event (I2): name, date of birth, strength and `trustee_verified` stay as they are. ⛔ Idempotency-Key — a
+     * replay finds the new set awaiting review (DL3 step 6) and is refused `kyc.not_pending`. ⛔ Object store written, so ⛔
+     * ambiguous-COMMIT read-back. The audit line is best effort after COMMIT (the submit's convention).
+     */
+    async resend(request: FastifyRequest): Promise<KycDocumentsStatusResponse> {
+      const { memberIdStr, pariwarIdStr } = memberCtx(request);
+      const memberId = ids.memberId(memberIdStr);
+      const pariwarId = ids.pariwarId(pariwarIdStr);
+      const scopeTx = await openScopeTx(deps, pariwarIdStr);
+      let ok = false;
+      let status: KycDocumentsStatusResponse;
+      try {
+        await lockIntake(scopeTx, pariwarId, memberId);
+        const { mode } = await gate(scopeTx, request, pariwarId, memberId, { locked: true });
+        if (mode !== 'resend') throw new ConflictError('Member is not pending-kyc', 'kyc.not_pending');
+        let sent: Awaited<ReturnType<typeof kyc.supersedeAndSubmitIdentityDocumentSet>>;
+        try {
+          sent = await kyc.supersedeAndSubmitIdentityDocumentSet(scopeTx.tx, pariwarId, memberId);
+        } catch (err) {
+          // The one-CURRENT index (0228) — unreachable under the intake lock; the belt maps it to the "already sent" code.
+          const code = (err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code;
+          if (code === '23505') throw new ConflictError('Member is not pending-kyc', 'kyc.not_pending');
+          throw err;
+        }
+        if (!sent.ok) {
+          if ('missing' in sent) throw new ConflictError('Send all three photos first', CODES.incomplete, { missing: sent.missing });
+          throw new ConflictError('Member is not pending-kyc', 'kyc.not_pending');
+        }
+        status = {
+          held: await kyc.readHeldKindsInOpenSet(scopeTx.tx, pariwarId, memberId),
+          consent_current: await kyc.hasOpenIdentityDocumentStorageConsent(scopeTx.tx, pariwarId, memberId),
+        };
+        ok = true;
+      } finally {
+        await closeScopeTx(scopeTx, ok);
+      }
+      emitAuthAudit(deps, request, 'member_kyc.documents_resent', {
         actorId: memberIdStr,
         pariwarId: pariwarIdStr,
         context: { source: 'documents' },

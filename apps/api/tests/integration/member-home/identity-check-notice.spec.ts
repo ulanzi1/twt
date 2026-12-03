@@ -132,7 +132,7 @@ describe.skipIf(!hasDatabase)('Story 3.13a — GET /api/v1/member/identity-check
 
       const mine = await get(t, { token: token(t, told, pariwarId) });
       expect(mine.status).toBe(200);
-      expect(mine.body).toEqual({ notice: { reason: 'details_do_not_match' } });
+      expect(mine.body).toEqual({ notice: { reason: 'details_do_not_match', resend: null } });
       expect(mine.headers['cache-control']).toBe('no-store'); // R2-P4 — the reason is personal data: ⛔ an HTTP cache
 
       const theirs = await get(t, { token: token(t, neighbour, pariwarId) });
@@ -142,8 +142,8 @@ describe.skipIf(!hasDatabase)('Story 3.13a — GET /api/v1/member/identity-check
 
       // Each member sees their OWN reason once both have one.
       await recordNotConfirmed(t, pariwarId, neighbour, 'member_not_reached');
-      expect((await get(t, { token: token(t, neighbour, pariwarId) })).body).toEqual({ notice: { reason: 'member_not_reached' } });
-      expect((await get(t, { token: token(t, told, pariwarId) })).body).toEqual({ notice: { reason: 'details_do_not_match' } });
+      expect((await get(t, { token: token(t, neighbour, pariwarId) })).body).toEqual({ notice: { reason: 'member_not_reached', resend: null } });
+      expect((await get(t, { token: token(t, told, pariwarId) })).body).toEqual({ notice: { reason: 'details_do_not_match', resend: null } });
     } finally {
       await teardown(t);
     }
@@ -166,7 +166,8 @@ describe.skipIf(!hasDatabase)('Story 3.13a — GET /api/v1/member/identity-check
 
       const res = await get(t, { token: token(t, memberId, pariwarId) });
       expect(res.status).toBe(200);
-      expect(allKeys(res.body).sort()).toEqual(['notice', 'reason']);
+      // Story 3.16a (AC 10 — an EXPECTED edit): the notice carries the closed `resend` code beside the reason.
+      expect(allKeys(res.body).sort()).toEqual(['notice', 'reason', 'resend']);
       expect(res.raw).not.toContain(NOTE_MARKER);
       expect(res.raw).not.toContain(RECORDER_MARKER);
       expect(res.raw).not.toMatch(/ciphertext|decided|validation|evidence|document/i);
@@ -181,7 +182,7 @@ describe.skipIf(!hasDatabase)('Story 3.13a — GET /api/v1/member/identity-check
       const pariwarId = randomUUID();
       const memberId = await seedMember(t, pariwarId);
       await recordNotConfirmed(t, pariwarId, memberId, 'details_do_not_match');
-      expect((await get(t, { token: token(t, memberId, pariwarId) })).body).toEqual({ notice: { reason: 'details_do_not_match' } });
+      expect((await get(t, { token: token(t, memberId, pariwarId) })).body).toEqual({ notice: { reason: 'details_do_not_match', resend: null } });
       await inScope(t, pariwarId, (s) =>
         memberDomain.recordIdentityValidation(s.client, {
           pariwarId: ids.pariwarId(pariwarId),

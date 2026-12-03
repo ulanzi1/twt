@@ -104,7 +104,16 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the staff review of uploaded photo
     readonly memberId: string;
     readonly docs: Record<Kind, string>;
     readonly keys: Record<Kind, string>;
+    /** Story 3.16a — the seeded set (the review names it, DL6). */
+    readonly setId: string;
   }
+
+  /**
+   * Story 3.16a (AC 7, AC 8 — the FORCED edit, confined to this helper): the review now names the set staff saw (`set_id`) and the
+   * destroy act the photo (`document_id`), both REQUIRED. A body that names neither gets the SEEDED member's set / Aadhaar photo, so
+   * every 3.16 leg below sends what the admin would have sent and keeps its own assertions unchanged.
+   */
+  const seeded = new Map<string, { setId: string; aadhaarId: string }>();
 
   /**
    * A member who sent all three photos and submitted them: `lock-in` (awaiting a check) by default; `pending-fee` (not yet
@@ -116,6 +125,7 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the staff review of uploaded photo
     const memberId = randomUUID();
     const docs = {} as Record<Kind, string>;
     const keys = {} as Record<Kind, string>;
+    let setIdOut = '';
     await inScope(pariwarId, async (s) => {
       const mid = ids.memberId(memberId);
       const pid = ids.pariwarId(pariwarId);
@@ -145,6 +155,7 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the staff review of uploaded photo
         `INSERT INTO member_identity_document_sets (pariwar_id, member_id, submitted_at) VALUES ($1, $2, $3) RETURNING set_id`,
         [pariwarId, memberId, opts.submitted === false ? null : new Date()],
       );
+      setIdOut = set.rows[0]!.set_id;
       for (const kind of KINDS) {
         const documentId = randomUUID();
         const key = identityDocumentObjectKey(pariwarId, memberId, documentId);
@@ -169,7 +180,8 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the staff review of uploaded photo
         }
       });
     }
-    return { pariwarId, district, memberId, docs, keys };
+    seeded.set(memberId, { setId: setIdOut, aadhaarId: docs.aadhaar_masked });
+    return { pariwarId, district, memberId, docs, keys, setId: setIdOut };
   }
 
   async function fileClaim(w: { pariwarId: string; memberId: string }) {
@@ -194,8 +206,15 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the staff review of uploaded photo
   const destroyUrl = (w: Seed) => `${base(w)}/${w.memberId}/identity-check/aadhaar-destroy`;
   const j = (r: { json(): unknown }) => r.json() as Json;
   const errCode = (b: Json) => String((b.error as Json | undefined)?.code);
+  const withSeededIds = (url: string, payload: Json): Json => {
+    const m = url.match(/\/admin\/members\/([0-9a-f-]+)\/identity-check\/(documents-review|aadhaar-destroy)$/);
+    const seed = m === null ? undefined : seeded.get(m[1]!);
+    if (m === null || seed === undefined) return payload;
+    if (m[2] === 'documents-review') return 'set_id' in payload ? payload : { set_id: seed.setId, ...payload };
+    return 'document_id' in payload ? payload : { document_id: seed.aadhaarId, ...payload };
+  };
   const post = (client: Client, url: string, payload: Json, key: string | null = randomUUID()) =>
-    client.inject({ method: 'POST', url, payload, headers: key === null ? {} : { 'idempotency-key': key } });
+    client.inject({ method: 'POST', url, payload: withSeededIds(url, payload), headers: key === null ? {} : { 'idempotency-key': key } });
   const pa = (w: Seed) => actor(w.pariwarId, 'pariwar_admin', 'pariwar', w.pariwarId);
   const da = (w: Seed) => actor(w.pariwarId, 'district_admin', 'district', w.district);
   const persisted = async (type: string, memberId: string) =>
@@ -403,7 +422,7 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the staff review of uploaded photo
     expect(events).toContain('member.identity_validation_recorded');
     const token = signAccessToken(app, { memberId: w.memberId, pariwarId: w.pariwarId, deviceId: 'test-device' }, 15 * 60 * 1000);
     const notice = await app.inject({ method: 'GET', url: '/api/v1/member/identity-check-notice', headers: { authorization: `Bearer ${token}`, origin: 'http://localhost:3001' } });
-    expect(j(notice)).toEqual({ notice: { reason: 'aadhaar_number_visible' } });
+    expect(j(notice)).toEqual({ notice: { reason: 'aadhaar_number_visible', resend: null } }); // Story 3.16a (AC 10): `resend` required
     expect(await persisted('admin_identity_check.identity_document_destroyed', w.memberId)).toHaveLength(1);
     // idempotent on the key; a second destroy finds no held Aadhaar photo (409)
     expect(j(await post(client, destroyUrl(w), { note: 'again' }, key))).toEqual(j(r));
@@ -836,5 +855,131 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the staff review of uploaded photo
       return record(a.userId, s);
     });
     expect((await td.pool.query(`SELECT 1 FROM member_identity_validations WHERE member_id = $1`, [w.memberId])).rows).toHaveLength(1);
+  });
+
+  // ── Story 3.16a (AC 7, AC 8, AC 9; DL6, DL7, DL8) — after a member RE-SENT their photos ────────────────────────────────────
+
+  /** Staff find `w`'s current photos unreadable, then the member re-sends: the seeded set becomes EARLIER, a new one current. */
+  async function resendE(w: Seed): Promise<{ setId: string; docs: Record<Kind, string> }> {
+    await inScope(w.pariwarId, (s) =>
+      memberDomain.recordIdentityValidation(s.client, {
+        outcome: 'not_confirmed',
+        evidenceKind: 'uploaded_documents',
+        documentKind: null,
+        notConfirmedReason: 'documents_unreadable',
+        noteCiphertext: 'note-ciphertext',
+        pariwarId: ids.pariwarId(w.pariwarId),
+        memberId: ids.memberId(w.memberId),
+        actorId: randomUUID(),
+        actorDisplay: 'Ravi (Staff)',
+        route: 'uploaded_documents',
+        reviewedSetId: w.setId,
+      }),
+    );
+    const docs = {} as Record<Kind, string>;
+    let setId = '';
+    await inScope(w.pariwarId, async (s) => {
+      const draft = await s.client.query<{ set_id: string }>(
+        `INSERT INTO member_identity_document_sets (pariwar_id, member_id) VALUES ($1, $2) RETURNING set_id`,
+        [w.pariwarId, w.memberId],
+      );
+      setId = draft.rows[0]!.set_id;
+      for (const kind of KINDS) {
+        const documentId = randomUUID();
+        const key = identityDocumentObjectKey(w.pariwarId, w.memberId, documentId);
+        await s.client.query(
+          `INSERT INTO member_identity_documents (document_id, pariwar_id, member_id, set_id, kind, storage_object_key_ciphertext, byte_size)
+           VALUES ($1, $2, $3, $4, $5, $6, 100)`,
+          [documentId, w.pariwarId, w.memberId, setId, kind, await encryptIdentityDocumentKey(key, w.pariwarId, deps.encryption)],
+        );
+        await td.identityDocumentStorage.put(key, new Uint8Array([0xff, 0xd8, 0xff]), { contentType: 'image/jpeg' });
+        docs[kind] = documentId;
+      }
+      const r = await kyc.supersedeAndSubmitIdentityDocumentSet(s.tx, ids.pariwarId(w.pariwarId), ids.memberId(w.memberId));
+      expect(r.ok).toBe(true);
+    });
+    return { setId, docs };
+  }
+  const memberToken = (w: Seed) => signAccessToken(app, { memberId: w.memberId, pariwarId: w.pariwarId, deviceId: 'test-device' }, 15 * 60 * 1000);
+  const noticeOf = async (w: Seed) =>
+    j(await app.inject({ method: 'GET', url: '/api/v1/member/identity-check-notice', headers: { authorization: `Bearer ${memberToken(w)}` } }));
+  const docStatus = async (documentId: string) =>
+    (await td.pool.query<{ destroyed_reason: string | null }>(`SELECT destroyed_reason FROM member_identity_documents WHERE document_id = $1`, [documentId])).rows[0];
+
+  it('⭐ Story 3.16a AC 7 / AC 9 — the detail names the CURRENT set; after a re-send the queue and the detail say new photos, a save naming the EARLIER set is refused 400 `invalid_shape` (no row) and the current set’s save is 201', async () => {
+    const w = await seedE();
+    const { client } = await pa(w);
+    const before = j(await client.inject({ method: 'GET', url: detailUrl(w) }));
+    expect(before.documents_set_id).toBe(w.setId);
+    expect(typeof before.documents_sent_at).toBe('string');
+    expect(before.new_set_to_check).toBe(false);
+    expect(before.earlier_documents).toEqual([]);
+    const sent = await resendE(w);
+    const after = j(await client.inject({ method: 'GET', url: detailUrl(w) }));
+    expect(after.documents_set_id).toBe(sent.setId);
+    expect(after.new_set_to_check).toBe(true);
+    const q = j(await client.inject({ method: 'GET', url: `${base(w)}/identity-checks` }));
+    expect((q.entries as Json[]).find((e) => e.member_id === w.memberId)?.new_set_to_check).toBe(true);
+    const rows = async () => (await td.pool.query(`SELECT 1 FROM member_identity_validations WHERE member_id = $1`, [w.memberId])).rows.length;
+    const n = await rows();
+    const stale = await post(client, reviewUrl(w), { set_id: w.setId, outcome: 'confirmed' });
+    expect(stale.statusCode).toBe(400);
+    expect(errCode(j(stale))).toBe('identity_validation.invalid_shape');
+    expect(await rows()).toBe(n);
+    const key = randomUUID();
+    const ok = await post(client, reviewUrl(w), { set_id: sent.setId, outcome: 'confirmed' }, key);
+    expect(ok.statusCode, ok.body).toBe(201);
+    expect(await rows()).toBe(n + 1);
+    const replay = await post(client, reviewUrl(w), { set_id: sent.setId, outcome: 'confirmed' }, key);
+    expect(j(replay)).toEqual(j(ok)); // a replay of the stored answer returns it unchanged
+    const done = j(await client.inject({ method: 'GET', url: detailUrl(w) }));
+    expect(done.new_set_to_check).toBe(false);
+  });
+
+  it('⭐ Story 3.16a AC 8 — the detail lists the EARLIER photos; each opens through the audited link; deleting an EARLIER Aadhaar while a check is awaited writes NO record and leaves the notice as it was (PQ3 A) — the photo IS deleted', async () => {
+    const w = await seedE();
+    const sent = await resendE(w);
+    const { client } = await pa(w);
+    const d = j(await client.inject({ method: 'GET', url: detailUrl(w) }));
+    const earlier = d.earlier_documents as { set_id: string; documents: { document_id: string; kind: string }[] }[];
+    expect(earlier).toHaveLength(1);
+    expect(earlier[0]!.set_id).toBe(w.setId);
+    expect(earlier[0]!.documents.map((x) => x.kind).sort()).toEqual([...KINDS].sort());
+    const link = await client.inject({ method: 'GET', url: linkUrl(w, w.docs.pan_card) });
+    expect(link.statusCode, link.body).toBe(200);
+    const before = td.identityDocumentStorage.signedUrlCalls.length;
+    expect((await client.inject({ method: 'GET', url: linkUrl(w, w.docs.selfie) })).statusCode).toBe(200);
+    expect(td.identityDocumentStorage.signedUrlCalls.slice(before)).toEqual([{ key: w.keys.selfie, ttlSeconds: 300 }]); // the EARLIER set's object
+    expect(await persisted('admin_identity_check.identity_document_viewed', w.memberId)).toHaveLength(2); // audited as today
+    expect(await noticeOf(w)).toEqual({ notice: { reason: 'documents_unreadable', resend: 'sent' } });
+    const validations = async () => (await td.pool.query(`SELECT 1 FROM member_identity_validations WHERE member_id = $1`, [w.memberId])).rows.length;
+    const n = await validations();
+    const r = await post(client, destroyUrl(w), { document_id: w.docs.aadhaar_masked, note: 'The old photo showed the whole number' });
+    expect(r.statusCode, r.body).toBe(200);
+    expect(j(r)).toMatchObject({ document_id: w.docs.aadhaar_masked, record_written: false });
+    expect(await docStatus(w.docs.aadhaar_masked)).toEqual({ destroyed_reason: 'aadhaar_number_visible' });
+    expect(await docStatus(sent.docs.aadhaar_masked)).toEqual({ destroyed_reason: null }); // the CURRENT Aadhaar is untouched
+    expect(await validations()).toBe(n);
+    expect(await noticeOf(w)).toEqual({ notice: { reason: 'documents_unreadable', resend: 'sent' } });
+    // the control: the CURRENT set's Aadhaar writes the record, as before
+    const cur = await post(client, destroyUrl(w), { document_id: sent.docs.aadhaar_masked, note: 'Whole number' });
+    expect(j(cur)).toMatchObject({ record_written: true });
+    expect(await validations()).toBe(n + 1);
+  });
+
+  it('⭐ Story 3.16a AC 8 — an earlier Aadhaar stays deletable after the member is CONFIRMED; a named photo that is not a held Aadhaar is 409; a replay under a stored key with ANOTHER `document_id` returns the stored answer', async () => {
+    const w = await seedE();
+    const sent = await resendE(w);
+    const { client } = await pa(w);
+    expect((await post(client, reviewUrl(w), { set_id: sent.setId, outcome: 'confirmed' })).statusCode).toBe(201);
+    expect((await post(client, destroyUrl(w), { document_id: w.docs.pan_card, note: 'x' })).statusCode).toBe(409);
+    expect((await post(client, destroyUrl(w), { document_id: randomUUID(), note: 'x' })).statusCode).toBe(409);
+    const key = randomUUID();
+    const r = await post(client, destroyUrl(w), { document_id: w.docs.aadhaar_masked, note: 'Whole number' }, key);
+    expect(r.statusCode, r.body).toBe(200);
+    expect(j(r)).toMatchObject({ document_id: w.docs.aadhaar_masked, record_written: false });
+    const replay = await post(client, destroyUrl(w), { document_id: sent.docs.aadhaar_masked, note: 'Whole number' }, key);
+    expect(j(replay)).toEqual(j(r));
+    expect(await docStatus(sent.docs.aadhaar_masked)).toEqual({ destroyed_reason: null });
   });
 });

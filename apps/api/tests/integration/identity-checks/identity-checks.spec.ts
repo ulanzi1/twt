@@ -259,7 +259,16 @@ describe.skipIf(!hasDatabase)('Story 3.13 — the identity check surface — E2E
               : route === 'destroy'
                 ? `${detailUrl(w, w.memberId)}/aadhaar-destroy`
                 : detailUrl(w, w.memberId);
-    const payload = route === 'record' ? confirmBody : route === 'review' ? { outcome: 'confirmed' } : route === 'destroy' ? { note: 'x' } : undefined;
+    // Story 3.16a (AC 7 / AC 8 — the FORCED edit): the body schema runs BEFORE the session check, so each body carries the field
+    // that became required (`set_id`, `document_id`) — a random one: the chain under test refuses before any handler reads it.
+    const payload =
+      route === 'record'
+        ? confirmBody
+        : route === 'review'
+          ? { set_id: randomUUID(), outcome: 'confirmed' }
+          : route === 'destroy'
+            ? { document_id: randomUUID(), note: 'x' }
+            : undefined;
     const idempotent = route === 'record' || route === 'review' || route === 'destroy';
     const headers: Record<string, string> = idempotent ? { 'idempotency-key': randomUUID() } : {};
     const anon = await app.inject({ method, url, ...(payload ? { payload } : {}), headers });

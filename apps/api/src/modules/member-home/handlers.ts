@@ -26,6 +26,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
 import { ApiError, UnauthorizedError } from '../../http-errors.js';
+import { isManualFallbackEnabled } from '../kyc/manual-fallback-seam.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -135,7 +136,7 @@ export function createMemberHomeHandlers(deps: AppDeps) {
 
     /**
      * Story 3.13a (DL5, N3, N4) — GET /api/v1/member/identity-check-notice. The SESSION's member, read inside the session's
-     * Pariwar scope (0218's RLS is Pariwar-wide; the domain read filters `member_id`). `{ notice: { reason } }` while staff
+     * Pariwar scope (0218's RLS is Pariwar-wide; the domain read filters `member_id`). `{ notice: { reason, resend } }` while staff
      * could ⛔ confirm them and they still await a check; else `{ notice: null }`. A read failure THROWS (⇒ 500) — ⛔
      * fail-soft to `null`: a silent `null` would hide a real message (the app hides the card on an error, DL6). ⛔ write.
      * `Cache-Control: no-store` (R2-P4) — the reason is the member's own data and must not sit in a device or proxy HTTP cache
@@ -147,13 +148,20 @@ export function createMemberHomeHandlers(deps: AppDeps) {
       const scopeTx = await openScopeTx(deps, pariwarIdStr);
       let ok = false;
       try {
-        const notice = await memberDomain.readMemberIdentityCheckNotice(
-          scopeTx.tx,
-          ids.pariwarId(pariwarIdStr),
-          ids.memberId(memberIdStr),
-        );
+        const pariwarId = ids.pariwarId(pariwarIdStr);
+        const notice = await memberDomain.readMemberIdentityCheckNotice(scopeTx.tx, pariwarId, ids.memberId(memberIdStr), {
+          // Story 3.16a DL9 — the fallback seam (the DigiLocker-only switch, PQ5 A) is the API's; the domain asks it only when
+          // nothing else has already decided `resend`, so a read costs at most one lookup.
+          resolveRouteClosed: async (memberState) =>
+            !(await isManualFallbackEnabled(deps, scopeTx.tx, {
+              pariwarId,
+              memberState,
+              onError: (err) => request.log.warn({ err }, 'identity-check-notice: manual-fallback flag lookup failed, using config default'),
+            })),
+        });
         ok = true;
-        return { notice: notice === null ? null : { reason: notice.reason } };
+        // N3 — mapped BY HAND: the closed reason and the closed `resend` code, ⛔ anything else the domain object might grow.
+        return { notice: notice === null ? null : { reason: notice.reason, resend: notice.resend } };
       } finally {
         await closeScopeTx(scopeTx, ok);
       }

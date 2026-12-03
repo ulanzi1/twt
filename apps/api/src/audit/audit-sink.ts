@@ -97,6 +97,9 @@ export type AuthAuditEventType =
   | 'member_kyc.document_consent_recorded'
   | 'member_kyc.document_uploaded'
   | 'member_kyc.documents_submitted'
+  // Story 3.16a (DL4) — a JOINED member whose photos staff could not read sent a new set (`POST …/kyc/documents/resend`). After
+  // COMMIT, best effort; `context: { source: 'documents' }` — ⛔ PII.
+  | 'member_kyc.documents_resent'
   // Story 3.4 — signup nominee declaration. NON-PII context only (nominee_count + split);
   // NEVER nominee name/mobile/address. Emitted once per declare (and re-declare via 3.9).
   //   declared — 1–2 nominees were declared with a server-derived 75/25 (or sole) split.

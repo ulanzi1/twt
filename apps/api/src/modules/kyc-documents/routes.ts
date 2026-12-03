@@ -5,6 +5,7 @@
 import {
   KycDocumentsConsentRequest,
   KycDocumentsConsentResponse,
+  KycDocumentsResendRequest,
   KycDocumentsStatusResponse,
   KycDocumentsSubmitRequest,
   KycDocumentUploadQuery,
@@ -74,5 +75,17 @@ export function registerKycDocumentsRoutes(app: FastifyInstance, deps: AppDeps):
       preHandler: [memberSession],
     },
     h.submit,
+  );
+
+  // Story 3.16a (DL4) — a joined member's NEW set after "the photos could not be read". The same session and rate limit as submit;
+  // ⛔ OpenAPI entry (none of the four has one); ⛔ Idempotency-Key.
+  r.post(
+    '/api/v1/member/kyc/documents/resend',
+    {
+      schema: { body: KycDocumentsResendRequest, response: { 200: KycDocumentsStatusResponse }, tags: [TAG] },
+      config: { rateLimit: memberWrite },
+      preHandler: [memberSession],
+    },
+    h.resend,
   );
 }

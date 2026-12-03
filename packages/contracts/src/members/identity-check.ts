@@ -111,6 +111,12 @@ export const IdentityCheckQueueEntry = z
      * which would say "Photos" after the copies were deleted); else `typed`.
      */
     route: z.enum(['documents', 'typed']),
+    /**
+     * Story 3.16a (DL8) — the member sent NEW photos after staff found the last ones unreadable, and staff have not looked at
+     * them yet (the domain's one re-send rule answers `awaiting_review`). The admin shows "New photos to check". (Named for the
+     * SET, ⛔ "photos": DL11's guard below refuses any queue key that reads like a photo field.)
+     */
+    new_set_to_check: z.boolean(),
   })
   .strict();
 export type IdentityCheckQueueEntry = z.output<typeof IdentityCheckQueueEntry>;
@@ -142,6 +148,9 @@ export const IdentityCheckHistoryEntry = z
   })
   .strict();
 export type IdentityCheckHistoryEntry = z.output<typeof IdentityCheckHistoryEntry>;
+
+/** One held photo staff may open (⛔ bytes, ⛔ keys). */
+const IdentityCheckDocumentTile = z.object({ document_id: z.string().uuid(), kind: IdentityDocumentKind, captured_at: IsoDateTime }).strict();
 
 /** `GET …/admin/members/:memberId/identity-check` — the detail (DL8). ⛔ The full mobile (DL6a's press only). */
 export const IdentityCheckDetailResponse = z
@@ -180,9 +189,21 @@ export const IdentityCheckDetailResponse = z
      * read), whatever the member's state except `anonymized`; under a standing death report the AADHAAR photo only (`-531` Q4 A).
      * `null` when there are none to show.
      */
-    documents: z
-      .array(z.object({ document_id: z.string().uuid(), kind: IdentityDocumentKind, captured_at: IsoDateTime }).strict())
-      .nullable(),
+    documents: z.array(IdentityCheckDocumentTile).nullable(),
+    /**
+     * Story 3.16a (DL6) — the CURRENT submitted set the photos above belong to, and when it was sent; `null` when the member has
+     * no submitted set. The "Check the uploaded photos" save sends `documents_set_id` back as `set_id`: a re-send after the page
+     * loaded makes it an earlier set, and the save is refused as "the photos changed".
+     */
+    documents_set_id: z.string().uuid().nullable(),
+    documents_sent_at: IsoDateTime.nullable(),
+    /**
+     * Story 3.16a (DL7 (b)) — the member's EARLIER sets (superseded by a re-send), newest first, each with its HELD photos under
+     * DL8a's rule (as `documents`); a set with none to show is left out. Never "under check": staff may open and delete them.
+     */
+    earlier_documents: z.array(z.object({ set_id: z.string().uuid(), sent_at: IsoDateTime, documents: z.array(IdentityCheckDocumentTile) }).strict()),
+    /** Story 3.16a (DL8) — new photos wait for staff (the queue's `new_set_to_check`, for this member). */
+    new_set_to_check: z.boolean(),
     /** Story 3.16 — the "Check the uploaded photos" form is shown: a check is awaited AND every photo is held. */
     documents_reviewable: z.boolean(),
     /** Story 3.16 (DL9 (d)) — the member sent photos (strength `documents_uploaded`), whether or not they are still held. */
@@ -240,6 +261,11 @@ export const IDENTITY_CHECK_UPLOAD_REVIEW_REASONS = ['details_do_not_match', 'ph
 /** Story 3.16 (DL9 (d)) — `POST …/identity-check/documents-review` (`Idempotency-Key`). The evidence kind is fixed by the route. */
 export const IdentityCheckDocumentsReviewRequest = z
   .object({
+    /**
+     * Story 3.16a (DL6, I4) — the set staff reviewed (the detail's `documents_set_id`), REQUIRED: a decision lands only on the
+     * photos staff saw. A set that is no longer the current one ⇒ 400 `identity_validation.invalid_shape` ("the photos changed").
+     */
+    set_id: z.string().uuid(),
     outcome: IdentityCheckOutcome,
     not_confirmed_reason: z.enum(IDENTITY_CHECK_UPLOAD_REVIEW_REASONS).nullable().optional(),
     note: IdentityCheckNote.optional(),
@@ -247,8 +273,11 @@ export const IdentityCheckDocumentsReviewRequest = z
   .strict();
 export type IdentityCheckDocumentsReviewRequest = z.output<typeof IdentityCheckDocumentsReviewRequest>;
 
-/** Story 3.16 (DL8) — `POST …/identity-check/aadhaar-destroy` (`Idempotency-Key`). The note is REQUIRED (⛔ the number in it). */
-export const IdentityCheckAadhaarDestroyRequest = z.object({ note: IdentityCheckNote }).strict();
+/**
+ * Story 3.16 (DL8) — `POST …/identity-check/aadhaar-destroy` (`Idempotency-Key`). The note is REQUIRED (⛔ the number in it).
+ * Story 3.16a (DL7 (c)) — `document_id`, REQUIRED: the Aadhaar photo to delete, of the current set OR an earlier one.
+ */
+export const IdentityCheckAadhaarDestroyRequest = z.object({ document_id: z.string().uuid(), note: IdentityCheckNote }).strict();
 export type IdentityCheckAadhaarDestroyRequest = z.output<typeof IdentityCheckAadhaarDestroyRequest>;
 
 export const IdentityCheckAadhaarDestroyResponse = z

@@ -505,6 +505,15 @@ export function createMemberAuthClient(opts: MemberAuthClientOptions) {
       return call(`${KYC_BASE}/documents/submit`, KycStatusResponse, input, true);
     },
 
+    /**
+     * Story 3.16a (DL4) — a JOINED member whose photos staff could not read sends the three photos held in the open set (auth).
+     * ⛔ Name or date. 200 with the documents status; 409 `kyc_documents.incomplete` lists the missing kinds; 409 `kyc.not_pending`
+     * when a re-send is not (or no longer) open to them.
+     */
+    kycDocumentsResend() {
+      return call(`${KYC_BASE}/documents/resend`, KycDocumentsStatusResponse, {}, true);
+    },
+
     /** Fetch the stored KYC profile for the confirm screen (decrypted name/dob; auth). */
     kycProfileSummary(): Promise<KycProfileSummaryResult> {
       return call(`${KYC_BASE}/profile-summary`, KycProfileSummaryResponse, undefined, true, 'GET');

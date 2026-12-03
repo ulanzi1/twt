@@ -8,7 +8,8 @@ import { IDENTITY_CHECK_NOT_CONFIRMED_REASONS, MemberIdentityCheckNoticeResponse
 
 describe('Story 3.13a — MemberIdentityCheckNoticeResponse', () => {
   it.each(IDENTITY_CHECK_NOT_CONFIRMED_REASONS)('a notice with the reason `%s` parses', (reason) => {
-    expect(MemberIdentityCheckNoticeResponse.parse({ notice: { reason } })).toEqual({ notice: { reason } });
+    // Story 3.16a (AC 10 — an EXPECTED edit): `resend` is REQUIRED; `null` here.
+    expect(MemberIdentityCheckNoticeResponse.parse({ notice: { reason, resend: null } })).toEqual({ notice: { reason, resend: null } });
   });
 
   it('`notice: null` parses (⛔ card)', () => {
@@ -21,7 +22,8 @@ describe('Story 3.13a — MemberIdentityCheckNoticeResponse', () => {
 
   it('⭐ N3 — an extra key is REFUSED on the notice (a note, a date, who checked) and on the envelope', () => {
     for (const extra of [{ note: 'x' }, { decidedAt: '2026-11-20T00:00:00.000Z' }, { decidedByDisplay: 'Asha' }]) {
-      expect(MemberIdentityCheckNoticeResponse.safeParse({ notice: { reason: 'photo_does_not_match', ...extra } }).success).toBe(
+      // Story 3.16a (AC 10 — an EXPECTED edit): the base carries `resend: null`, so the leg fails for the EXTRA key, ⛔ the missing one.
+      expect(MemberIdentityCheckNoticeResponse.safeParse({ notice: { reason: 'photo_does_not_match', resend: null, ...extra } }).success).toBe(
         false,
       );
     }
@@ -31,10 +33,20 @@ describe('Story 3.13a — MemberIdentityCheckNoticeResponse', () => {
   // Story 3.16 (AC 15 — an EXPECTED edit): `documents_unreadable` is now a KNOWN reason (`-532` DL2 (e); its words `-531`
   // Q1 (a)), so the unknown-reason leg moves to another value; the two new reasons parse.
   it('an unknown reason is refused (`3.13a-G3`), and a missing `notice` is refused', () => {
-    expect(MemberIdentityCheckNoticeResponse.safeParse({ notice: { reason: 'photo_too_old' } }).success).toBe(false);
+    // Story 3.16a (AC 10 — an EXPECTED edit): `resend: null` in each base, so each fails (or parses) for its OWN reason.
+    expect(MemberIdentityCheckNoticeResponse.safeParse({ notice: { reason: 'photo_too_old', resend: null } }).success).toBe(false);
     for (const reason of ['documents_unreadable', 'aadhaar_number_visible']) {
-      expect(MemberIdentityCheckNoticeResponse.safeParse({ notice: { reason } }).success).toBe(true);
+      expect(MemberIdentityCheckNoticeResponse.safeParse({ notice: { reason, resend: null } }).success).toBe(true);
     }
     expect(MemberIdentityCheckNoticeResponse.safeParse({}).success).toBe(false);
+  });
+
+  // Story 3.16a (DL9; AC 10) — `resend` is REQUIRED and closed: `available` | `sent` | `null`.
+  it('⭐ resend: `available`, `sent` and `null` parse; a missing `resend` and an unknown value are refused', () => {
+    for (const resend of ['available', 'sent', null]) {
+      expect(MemberIdentityCheckNoticeResponse.safeParse({ notice: { reason: 'documents_unreadable', resend } }).success, String(resend)).toBe(true);
+    }
+    expect(MemberIdentityCheckNoticeResponse.safeParse({ notice: { reason: 'documents_unreadable' } }).success).toBe(false);
+    expect(MemberIdentityCheckNoticeResponse.safeParse({ notice: { reason: 'documents_unreadable', resend: 'pending' } }).success).toBe(false);
   });
 });

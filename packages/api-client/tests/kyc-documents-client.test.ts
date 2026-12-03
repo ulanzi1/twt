@@ -58,6 +58,14 @@ describe('Story 3.16 — the identity-photo member client', () => {
     expect(JSON.parse(String(calls[2]!.body))).toEqual({ name: 'Asha Devi', dob: '1980-01-18' });
   });
 
+  it('Story 3.16a — resend: POST to its own path with an EMPTY JSON object (⛔ name, ⛔ date), parsed as the documents status', async () => {
+    const { calls, impl } = fakeFetch([{ status: 200, body: { held: [], consent_current: true } }]);
+    const c = createMemberAuthClient({ baseUrl: 'https://api.test', getAccessToken: () => 'tok', fetchImpl: impl });
+    expect(await c.kycDocumentsResend()).toEqual({ held: [], consent_current: true });
+    expect(calls.map((x) => [new URL(x.url).pathname, x.method])).toEqual([['/api/v1/member/kyc/documents/resend', 'POST']]);
+    expect(JSON.parse(String(calls[0]!.body))).toEqual({});
+  });
+
   it('a refusal is a typed ApiError carrying the server code (the app keys its lines on it)', async () => {
     const { impl } = fakeFetch([{ status: 409, body: { error: { code: 'kyc_documents.consent_required', message: 'x' } } }]);
     const c = createMemberAuthClient({ baseUrl: 'https://api.test', getAccessToken: () => 'tok', fetchImpl: impl });

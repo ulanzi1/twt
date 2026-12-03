@@ -85,6 +85,9 @@ export function IdentityCheckDetailView({ pariwarId, memberId }: { pariwarId: st
   const [destroyAlreadyGone, setDestroyAlreadyGone] = useState(false);
   const [photosChanged, setPhotosChanged] = useState(false);
   const [aadhaarGone, setAadhaarGone] = useState(false);
+  // Story 3.16a (DL7 (b)) — the EARLIER sets' Aadhaar photos known gone (by id): the same "leave at once" rule as `aadhaarGone`, per
+  // photo — an earlier set's destroy must never hide the CURRENT set's Aadhaar photo or its review form.
+  const [earlierGone, setEarlierGone] = useState<ReadonlySet<string>>(() => new Set());
   // "…Reload the page to see where it stands." is advice for a page that could not re-read. When a re-read that FAILED has RECOVERED the
   // page shows where it stands, and the line goes (R54). ⛔ When the FIRST re-read succeeds the line stays: it also says the record is missing.
   const sawRereadFail = useRef(false);
@@ -225,6 +228,12 @@ export function IdentityCheckDetailView({ pariwarId, memberId }: { pariwarId: st
   // What is still held, as far as this page knows: the server's list, less the Aadhaar photo once it is known gone (R54).
   const photosShown = d.documents === null ? null : (aadhaarGone ? d.documents.filter((x) => x.kind !== 'aadhaar_masked') : d.documents);
   const heldPhotos = photosShown !== null && photosShown.length > 0 ? photosShown : null;
+  const earlierShown = d.earlier_documents
+    .map((e) => ({ ...e, documents: e.documents.filter((x) => !earlierGone.has(x.document_id)) }))
+    .filter((e) => e.documents.length > 0);
+  const goneEarlier = (documentId: string | undefined): void => {
+    if (documentId !== undefined) setEarlierGone((prev) => new Set([...prev, documentId]));
+  };
   const reviewable = d.documents_reviewable && !aadhaarGone && !photosChanged;
   // A CONFIRMATION that went through ends the check AT ONCE: the member is not awaiting one, whatever the stale data still says.
   const confirmedNow = saved === 'confirmed';
@@ -248,6 +257,12 @@ export function IdentityCheckDetailView({ pariwarId, memberId }: { pariwarId: st
       <h1 ref={headingRef} tabIndex={-1} className="mt-2 text-lg font-semibold outline-none" data-testid="identity-check-heading">
         {t.title} · {t.queue.member} {d.short_member_id}
       </h1>
+      {/* Story 3.16a (DL8) — the member sent new photos after the last ones could not be read, and no one has looked yet. */}
+      {d.new_set_to_check ? (
+        <p className="mt-2 inline-block rounded bg-blue-50 px-2 py-0.5 text-sm font-medium" data-testid="identity-check-new-photos">
+          {t.uploads.newPhotos}
+        </p>
+      ) : null}
       {/* The lead says "This member typed in their identity details…" — true only of a member whose check is awaited (R3-P6). */}
       {awaiting ? (
         <p className="mt-2 text-sm" data-testid="identity-check-lead">
@@ -293,6 +308,42 @@ export function IdentityCheckDetailView({ pariwarId, memberId }: { pariwarId: st
           onSignedOut={signIn}
         />
       ) : null}
+      {/* Story 3.16a (DL7 (b), (e)) — the EARLIER sets (superseded by a re-send): kept, opened and deleted as the current photos are,
+          but never "under check" — deleting one writes no record and tells the member nothing (PQ3 A), so its confirm is the plain one. */}
+      {earlierShown.length > 0 ? (
+        <section className="mt-6" data-testid="identity-check-earlier-photos" aria-labelledby="identity-check-earlier-photos-heading">
+          <h2 id="identity-check-earlier-photos-heading" className="text-sm font-semibold">
+            {t.uploads.earlierHeading}
+          </h2>
+          <p className="text-sm" data-testid="identity-check-earlier-photos-lead">
+            {t.uploads.earlierLead}
+          </p>
+          {earlierShown.map((e) => {
+            const aadhaarId = e.documents.find((x) => x.kind === 'aadhaar_masked')?.document_id;
+            return (
+              <div key={e.set_id} data-testid={`identity-check-earlier-set-${e.set_id}`}>
+                <UploadedDocuments
+                  pariwarId={pariwarId}
+                  memberId={memberId}
+                  documents={e.documents}
+                  earlier
+                  recordWillBeWritten={false}
+                  onDestroyed={setDestroyed}
+                  onDestroyFailed={() => {
+                    setDestroyRecordFailed(true);
+                    goneEarlier(aadhaarId);
+                  }}
+                  onAlreadyGone={() => {
+                    setDestroyAlreadyGone(true);
+                    goneEarlier(aadhaarId);
+                  }}
+                  onSignedOut={signIn}
+                />
+              </div>
+            );
+          })}
+        </section>
+      ) : null}
       {/* ALWAYS mounted: the destroy act's own line (DL12 (f)) — "Deleted. The stored copy will be removed within a few minutes." —
           shown only when the immediate delete did not land (the sweep retries it). Held here, ⛔ in the destroy control. */}
       <div role="status" data-testid="identity-document-destroy-status">
@@ -334,10 +385,11 @@ export function IdentityCheckDetailView({ pariwarId, memberId }: { pariwarId: st
         {saved !== null ? <p data-testid="identity-check-saved">{saved === 'confirmed' ? t.form.savedConfirmed : t.form.savedNotConfirmed}</p> : null}
       </div>
       {/* Story 3.16 (DL9 (d)) — "Check the uploaded photos" FIRST; route A's forms stay below it (the ruled fallback). */}
-      {awaiting && reviewable ? (
+      {awaiting && reviewable && d.documents_set_id !== null ? (
         <UploadReviewForm
           pariwarId={pariwarId}
           memberId={memberId}
+          setId={d.documents_set_id}
           onSaved={setSaved}
           onRefused={setRefusal}
           onPhotosChanged={() => setPhotosChanged(true)}

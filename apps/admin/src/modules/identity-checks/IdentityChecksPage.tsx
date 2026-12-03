@@ -143,6 +143,15 @@ export function IdentityChecksView({ pariwarId }: { pariwarId: string }): ReactE
                 {/* Story 3.16 (DL9 (e), DL12 (h)) — how the identity came: "Photos" only while photos are HELD. */}
                 {' · '}
                 <span data-testid={`identity-checks-route-${e.member_id}`}>{t.queue.route[e.route]}</span>
+                {/* Story 3.16a (DL8) — new photos wait for staff after the last ones could not be read. */}
+                {e.new_set_to_check ? (
+                  <>
+                    {' · '}
+                    <span className="font-semibold" data-testid={`identity-checks-new-photos-${e.member_id}`}>
+                      {t.uploads.newPhotos}
+                    </span>
+                  </>
+                ) : null}
               </p>
               <p className="text-xs">
                 {t.queue.signedUp} {formatIstDate(e.signed_up_at)} · {t.queue.district}: {e.district ?? t.queue.noDistrict}

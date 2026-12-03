@@ -45,6 +45,11 @@ const detail = (over: Record<string, unknown> = {}) => ({
   documents: null,
   documents_reviewable: false,
   sent_photos: false,
+  // Story 3.16a (the contract grew): no submitted set, no earlier sets, nothing new to check.
+  documents_set_id: null,
+  documents_sent_at: null,
+  earlier_documents: [] as unknown[],
+  new_set_to_check: false,
   ...over,
 });
 

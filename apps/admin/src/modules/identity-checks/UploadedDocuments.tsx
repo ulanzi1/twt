@@ -131,6 +131,7 @@ export function UploadedDocuments({
   pariwarId,
   memberId,
   documents,
+  earlier = false,
   recordWillBeWritten,
   onDestroyed,
   onDestroyFailed,
@@ -140,6 +141,8 @@ export function UploadedDocuments({
   pariwarId: string;
   memberId: string;
   documents: readonly Doc[];
+  /** Story 3.16a (DL7 (b)) — an EARLIER set's photos (superseded by a re-send): the same tiles and destroy act, its own test id. */
+  earlier?: boolean;
   /** The member is awaiting a check — destroying the Aadhaar photo also records "could not confirm" and tells them. */
   recordWillBeWritten: boolean;
   /**
@@ -159,7 +162,7 @@ export function UploadedDocuments({
 }): ReactElement {
   const aadhaar = documents.find((d) => d.kind === 'aadhaar_masked');
   return (
-    <section className="mt-4 flex flex-col gap-3" data-testid="identity-documents">
+    <section className="mt-4 flex flex-col gap-3" data-testid={earlier ? 'identity-documents-earlier' : 'identity-documents'}>
       <div className="flex flex-wrap gap-4">
         {documents.map((d) => (
           <DocumentImage key={d.document_id} pariwarId={pariwarId} memberId={memberId} doc={d} />
@@ -169,6 +172,7 @@ export function UploadedDocuments({
         <DestroyAadhaar
           pariwarId={pariwarId}
           memberId={memberId}
+          documentId={aadhaar.document_id}
           recordWillBeWritten={recordWillBeWritten}
           onDestroyed={onDestroyed}
           onDestroyFailed={onDestroyFailed}
@@ -183,6 +187,7 @@ export function UploadedDocuments({
 function DestroyAadhaar({
   pariwarId,
   memberId,
+  documentId,
   recordWillBeWritten,
   onDestroyed,
   onDestroyFailed,
@@ -191,6 +196,8 @@ function DestroyAadhaar({
 }: {
   pariwarId: string;
   memberId: string;
+  /** Story 3.16a (DL7 (c), (e)) — the photo this button sits on: the act deletes THAT one (current set or earlier). */
+  documentId: string;
   recordWillBeWritten: boolean;
   onDestroyed: (r: IdentityCheckAadhaarDestroyResponse) => void;
   onDestroyFailed: () => void;
@@ -226,7 +233,7 @@ function DestroyAadhaar({
     }
     busy.current = true;
     setFailed(null);
-    const body = { note: note.trim() };
+    const body = { document_id: documentId, note: note.trim() };
     destroy.mutate(
       { body, idempotencyKey: attemptKey(keyRef, body) },
       {
@@ -336,6 +343,7 @@ export const UPLOAD_REVIEW_REASON_OPTIONS: readonly string[] = IDENTITY_CHECK_UP
 export function UploadReviewForm({
   pariwarId,
   memberId,
+  setId,
   onSaved,
   onRefused,
   onPhotosChanged,
@@ -343,6 +351,8 @@ export function UploadReviewForm({
 }: {
   pariwarId: string;
   memberId: string;
+  /** Story 3.16a (DL6, I4) — the set whose photos this page shows (`documents_set_id`): the save lands only on those photos. */
+  setId: string;
   onSaved: (outcome: IdentityCheckDocumentsReviewRequest['outcome'] | null) => void;
   onRefused: (r: StandingRefusal) => void;
   /** The held photos changed under the form (a 400) — the PAGE tells it; this form says nothing of its own (story R53). */
@@ -387,7 +397,7 @@ export function UploadReviewForm({
   };
   const confirm = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
-    send({ outcome: 'confirmed' });
+    send({ set_id: setId, outcome: 'confirmed' });
   };
   const couldNotConfirm = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
@@ -400,7 +410,7 @@ export function UploadReviewForm({
       e.currentTarget.querySelector<HTMLElement>('#upload-review-note')?.focus();
       return;
     }
-    send({ outcome: 'not_confirmed', not_confirmed_reason: reason as never, note: note.trim() });
+    send({ set_id: setId, outcome: 'not_confirmed', not_confirmed_reason: reason as never, note: note.trim() });
   };
   return (
     <section className="mt-6 flex flex-col gap-4 rounded border p-3" data-testid="identity-check-upload-review" aria-labelledby="upload-review-title">

@@ -4,7 +4,7 @@
 // confirm line, and the label maps iterate the contract's enums (a route or a strength with no label is a silent blank).
 
 import { focusManager, onlineManager } from '@tanstack/react-query';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import {
   IDENTITY_CHECK_DOCUMENT_KINDS,
@@ -53,6 +53,7 @@ const { KYC_STRENGTH_LABELS } = await import('../src/modules/member-status/i18n-
 const PARIWAR = '44444444-4444-4444-8444-444444444444';
 const M = '11111111-1111-4111-8111-111111111111';
 const DOC = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+const SET_ID = '00000000-0000-4000-8000-0000000000a1';
 const docs = [
   { document_id: DOC(1), kind: 'pan_card', captured_at: '2026-11-29T05:30:00.000Z' },
   { document_id: DOC(2), kind: 'aadhaar_masked', captured_at: '2026-11-29T05:31:00.000Z' },
@@ -75,6 +76,11 @@ function detail(over: Record<string, unknown> = {}) {
     documents: docs,
     documents_reviewable: true,
     sent_photos: true,
+    // Story 3.16a (AC 7 / AC 8 — the contract grew): the current set, the earlier sets, the new-photos signal.
+    documents_set_id: SET_ID,
+    documents_sent_at: '2026-11-29T05:33:00.000Z',
+    earlier_documents: [] as unknown[],
+    new_set_to_check: false,
     ...over,
   };
 }
@@ -131,7 +137,8 @@ describe('Story 3.16 — the A form keeps 3.13’s lists; the E form its three (
     renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
     fireEvent.click(await screen.findByTestId('upload-review-confirm'));
     await waitFor(() => expect(recordIdentityDocumentsReview).toHaveBeenCalledTimes(1));
-    expect(recordIdentityDocumentsReview.mock.calls[0]![2]).toEqual({ outcome: 'confirmed' });
+    // Story 3.16a (AC 7 — the forced edit): the save names the set the page showed.
+    expect(recordIdentityDocumentsReview.mock.calls[0]![2]).toEqual({ set_id: SET_ID, outcome: 'confirmed' });
     expect(typeof recordIdentityDocumentsReview.mock.calls[0]![3]).toBe('string');
   });
 });
@@ -158,6 +165,7 @@ describe('Story 3.16 — the E form’s could-not-confirm path and its failures 
     fireEvent.click(screen.getByTestId('upload-review-could-not-confirm'));
     await waitFor(() => expect(recordIdentityDocumentsReview).toHaveBeenCalledTimes(1));
     expect(recordIdentityDocumentsReview.mock.calls[0]![2]).toEqual({
+      set_id: SET_ID,
       outcome: 'not_confirmed',
       not_confirmed_reason: 'photo_does_not_match',
       note: 'The selfie is someone else',
@@ -211,7 +219,7 @@ describe('Story 3.16 — the E form’s could-not-confirm path and its failures 
   it('⭐ R53 — the held photos CHANGED (a 400 `invalid_shape`): the FORM says nothing of its own (⛔ a try-again line — a retry mends nothing) and tells the page ONCE', async () => {
     recordIdentityDocumentsReview.mockRejectedValue(new ApiError(400, 'identity_validation.invalid_shape', 'x'));
     const onPhotosChanged = vi.fn();
-    renderWithClient(<UploadReviewForm pariwarId={PARIWAR} memberId={M} onSaved={vi.fn()} onRefused={vi.fn()} onPhotosChanged={onPhotosChanged} onSignedOut={vi.fn()} />);
+    renderWithClient(<UploadReviewForm pariwarId={PARIWAR} memberId={M} onSaved={vi.fn()} onRefused={vi.fn()} onPhotosChanged={onPhotosChanged} onSignedOut={vi.fn()} setId={SET_ID} />);
     fireEvent.change(await screen.findByTestId('upload-review-reason'), { target: { value: 'documents_unreadable' } });
     fireEvent.change(screen.getByTestId('upload-review-note'), { target: { value: 'Blurred' } });
     fireEvent.click(screen.getByTestId('upload-review-could-not-confirm'));
@@ -254,7 +262,7 @@ describe('Story 3.16 — the E form’s could-not-confirm path and its failures 
     // The FORM alone: inside the page it unmounts the moment the refusal lands, so "no try-again line" could never fail there.
     recordIdentityDocumentsReview.mockRejectedValue(new ApiError(409, 'identity_validation.death_reported', 'x'));
     const onRefused = vi.fn();
-    renderWithClient(<UploadReviewForm pariwarId={PARIWAR} memberId={M} onSaved={vi.fn()} onRefused={onRefused} onPhotosChanged={vi.fn()} onSignedOut={vi.fn()} />);
+    renderWithClient(<UploadReviewForm pariwarId={PARIWAR} memberId={M} onSaved={vi.fn()} onRefused={onRefused} onPhotosChanged={vi.fn()} onSignedOut={vi.fn()} setId={SET_ID} />);
     fireEvent.change(await screen.findByTestId('upload-review-reason'), { target: { value: 'documents_unreadable' } });
     fireEvent.change(screen.getByTestId('upload-review-note'), { target: { value: 'Blurred' } });
     fireEvent.click(screen.getByTestId('upload-review-could-not-confirm'));
@@ -453,7 +461,8 @@ describe('Story 3.16 — the destroy act (AC 10, DL12 (d), (f))', () => {
     fireEvent.change(screen.getByTestId('identity-document-destroy-note'), { target: { value: 'Showed all twelve digits' } });
     fireEvent.click(screen.getByTestId('identity-document-destroy-submit'));
     await waitFor(() => expect(destroyIdentityDocumentAadhaar).toHaveBeenCalledTimes(1));
-    expect(destroyIdentityDocumentAadhaar.mock.calls[0]![2]).toEqual({ note: 'Showed all twelve digits' });
+    // Story 3.16a (AC 8 — the forced edit): the act names the photo the button sits on.
+    expect(destroyIdentityDocumentAadhaar.mock.calls[0]![2]).toEqual({ document_id: DOC(2), note: 'Showed all twelve digits' });
     expect(await screen.findByTestId('identity-document-object-pending')).toHaveTextContent(t.uploads.objectPending);
   });
 
@@ -731,5 +740,80 @@ describe('Story 3.16 — every destroy outcome is told, each in its own words (c
     fireEvent.keyDown(screen.getByTestId('identity-document-destroy-form'), { key: 'Escape' });
     fireEvent.click(await screen.findByTestId('identity-document-destroy-open'));
     expect(screen.getByTestId('identity-document-destroy-note')).toHaveValue(''); // C11: ⛔ the old text under "a fresh form"
+  });
+});
+
+describe('Story 3.16a — the earlier photos and the new-photos label (DL7 (b), (e), DL8; AC 8, AC 9)', () => {
+  const EARLIER_SET = '00000000-0000-4000-8000-0000000000b1';
+  const E = (n: number) => `00000000-0000-4000-8000-0000000000e${n}`;
+  const earlier = {
+    set_id: EARLIER_SET,
+    sent_at: '2026-11-20T05:33:00.000Z',
+    documents: [
+      { document_id: E(1), kind: 'pan_card', captured_at: '2026-11-20T05:30:00.000Z' },
+      { document_id: E(2), kind: 'aadhaar_masked', captured_at: '2026-11-20T05:31:00.000Z' },
+      { document_id: E(3), kind: 'selfie', captured_at: '2026-11-20T05:32:00.000Z' },
+    ],
+  };
+
+  it('⭐ the earlier set shows under "Earlier photos" with its lead; the label shows while new photos wait', async () => {
+    getIdentityCheckDetail.mockResolvedValue(detail({ earlier_documents: [earlier], new_set_to_check: true }));
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    const section = await screen.findByTestId('identity-check-earlier-photos');
+    expect(within(section).getByRole('heading')).toHaveTextContent(/^Earlier photos$/);
+    expect(within(section).getByTestId('identity-check-earlier-photos-lead')).toHaveTextContent(
+      "Sent before the photos above. Kept as the person's other ID photos are.",
+    );
+    expect(within(section).getAllByRole('figure')).toHaveLength(3);
+    expect(screen.getByTestId('identity-check-new-photos')).toHaveTextContent(/^New photos to check$/);
+  });
+
+  it('⛔ no earlier sets ⇒ no section; nothing new ⇒ no label', async () => {
+    getIdentityCheckDetail.mockResolvedValue(detail());
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    await screen.findByTestId('identity-documents');
+    expect(screen.queryByTestId('identity-check-earlier-photos')).toBeNull();
+    expect(screen.queryByTestId('identity-check-new-photos')).toBeNull();
+  });
+
+  it('⭐ PQ3 A — an EARLIER tile’s confirm is the plain "deleted" line while the CURRENT tile’s says the member is told; the act names the earlier photo', async () => {
+    getIdentityCheckDetail.mockResolvedValue(detail({ earlier_documents: [earlier] }));
+    destroyIdentityDocumentAadhaar.mockResolvedValue({ document_id: E(2), record_written: false, object_deleted: true });
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    const current = await screen.findByTestId('identity-documents');
+    fireEvent.click(within(current).getByTestId('identity-document-destroy-open'));
+    expect(within(current).getByTestId('identity-document-destroy-confirm-line')).toHaveTextContent(t.uploads.destroyConfirmRecord);
+    const old = screen.getByTestId(`identity-check-earlier-set-${EARLIER_SET}`);
+    fireEvent.click(within(old).getByTestId('identity-document-destroy-open'));
+    expect(within(old).getByTestId('identity-document-destroy-confirm-line')).toHaveTextContent(new RegExp(`^${t.uploads.destroyConfirm}$`));
+    fireEvent.change(within(old).getByTestId('identity-document-destroy-note'), { target: { value: 'Old photo showed all twelve digits' } });
+    fireEvent.click(within(old).getByTestId('identity-document-destroy-submit'));
+    await waitFor(() => expect(destroyIdentityDocumentAadhaar).toHaveBeenCalledTimes(1));
+    expect(destroyIdentityDocumentAadhaar.mock.calls[0]![2]).toEqual({ document_id: E(2), note: 'Old photo showed all twelve digits' });
+  });
+
+  it('⭐ an earlier photo already gone leaves the CURRENT Aadhaar photo and the review form in place', async () => {
+    getIdentityCheckDetail.mockResolvedValue(detail({ earlier_documents: [earlier] }));
+    destroyIdentityDocumentAadhaar.mockRejectedValue(new ApiError(409, 'identity_validation.not_eligible', 'x'));
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    const old = await screen.findByTestId(`identity-check-earlier-set-${EARLIER_SET}`);
+    fireEvent.click(within(old).getByTestId('identity-document-destroy-open'));
+    fireEvent.change(within(old).getByTestId('identity-document-destroy-note'), { target: { value: 'Whole number' } });
+    fireEvent.click(within(old).getByTestId('identity-document-destroy-submit'));
+    await waitFor(() => expect(destroyIdentityDocumentAadhaar).toHaveBeenCalledTimes(1));
+    expect(await screen.findByTestId('identity-document-destroy-already-gone')).toBeInTheDocument();
+    const current = screen.getByTestId('identity-documents');
+    expect(within(current).getByTestId('identity-document-aadhaar_masked')).toBeInTheDocument();
+    expect(screen.getByTestId('identity-check-upload-review')).toBeInTheDocument();
+  });
+
+  it('⭐ AC 7 — a save after a re-send (400 `invalid_shape`) shows the approved "photos changed" line and re-reads the detail', async () => {
+    getIdentityCheckDetail.mockResolvedValue(detail());
+    recordIdentityDocumentsReview.mockRejectedValue(new ApiError(400, 'identity_validation.invalid_shape', 'x'));
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    fireEvent.click(await screen.findByTestId('upload-review-confirm'));
+    expect(await screen.findByTestId('identity-check-photos-changed')).toHaveTextContent(t.uploads.reviewPhotosChanged);
+    await waitFor(() => expect(getIdentityCheckDetail).toHaveBeenCalledTimes(2));
+    expect(recordIdentityDocumentsReview.mock.calls[0]![2]).toEqual({ set_id: SET_ID, outcome: 'confirmed' });
   });
 });

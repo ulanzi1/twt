@@ -87,6 +87,8 @@ const entry = {
   attempt_count: 0,
   // Story 3.16 (DL9 (e)) — required by the contract; the fixture had none, so the route cell rendered `undefined` unnoticed (R13).
   route: 'typed' as const,
+  // Story 3.16a (DL8) — required by the contract.
+  new_set_to_check: false,
 };
 
 function detail(over: Record<string, unknown> = {}) {
@@ -106,6 +108,11 @@ function detail(over: Record<string, unknown> = {}) {
     documents: null,
     documents_reviewable: false,
     sent_photos: false,
+    // Story 3.16a (the contract grew): no submitted set, no earlier sets, nothing new to check.
+    documents_set_id: null,
+    documents_sent_at: null,
+    earlier_documents: [] as unknown[],
+    new_set_to_check: false,
     ...over,
   };
 }
@@ -131,6 +138,14 @@ describe('the queue', () => {
     expect(screen.getByTestId(`identity-checks-route-${photos.member_id}`)).toHaveTextContent(/^Photos$/);
     // The cell reads the contract's enum: a route added there with no label here is a failing leg, not a blank cell.
     for (const route of IdentityCheckQueueEntry.shape.route.options) expect(identityCheckEn.queue.route[route], route).toBeTruthy();
+  });
+
+  it('⭐ Story 3.16a (DL8; AC 9) — "New photos to check" shows on a row exactly when `new_set_to_check` is true', async () => {
+    const sent = { ...entry, member_id: '33333333-3333-4333-8333-333333333333', short_member_id: '33333333', route: 'documents' as const, new_set_to_check: true };
+    getIdentityCheckQueue.mockResolvedValue({ entries: [entry, sent], can_check: true, has_more: false });
+    renderWithClient(<IdentityChecksView pariwarId={PARIWAR} />);
+    expect(await screen.findByTestId(`identity-checks-new-photos-${sent.member_id}`)).toHaveTextContent(/^New photos to check$/);
+    expect(screen.queryByTestId(`identity-checks-new-photos-${M}`)).toBeNull();
   });
 
   it('a District / Pariwar Admin (can_check) opens a row for the detail; ⛔ a name or a mobile on the row', async () => {

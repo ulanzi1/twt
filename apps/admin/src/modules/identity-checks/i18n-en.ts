@@ -141,6 +141,10 @@ export const identityCheckEn = {
     // The selfie tile's caption — BigDev, 2026-11-30 (the browser pass found the selfie captioned "Photo on record", the DigiLocker
     // row's words; DL12 approved no caption for it).
     selfieCaption: 'Photo of the member',
+    // Story 3.16a (DL8; `2026-12-02-546` O5 — BigDev: "Approve as drafted"), verbatim. Staff-only words (the author's, ⛔ the Panel's).
+    newPhotos: 'New photos to check',
+    earlierHeading: 'Earlier photos',
+    earlierLead: "Sent before the photos above. Kept as the person's other ID photos are.",
   },
   reasons: {
     details_do_not_match: 'Details do not match the ID',

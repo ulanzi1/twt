@@ -134,7 +134,7 @@ describe.skipIf(!hasDatabase)('migration 0223 — the identity-document tables: 
         .then((r) => r.rows.map((x) => x.column_name).sort());
     expect(await tableGrants(SETS)).toEqual(['INSERT', 'SELECT']);
     expect(await tableGrants(DOCS)).toEqual(['INSERT', 'SELECT']);
-    expect(await updateColumns(SETS)).toEqual(['submitted_at']);
+    expect(await updateColumns(SETS)).toEqual(['submitted_at', 'superseded_at']);
     expect(await updateColumns(DOCS)).toEqual([
       'destroyed_at',
       'destroyed_by_actor_id',
@@ -284,7 +284,7 @@ describe.skipIf(!hasDatabase)('migration 0223 — the identity-document tables: 
     await openSet(s, { submittedAt: new Date() });
     const secondSubmitted = await attempt(s, () => openSet(s, { submittedAt: new Date() }));
     expect(pgCode(secondSubmitted)).toBe('23505');
-    expect(pgConstraint(secondSubmitted)).toBe('member_identity_document_sets_one_submitted_per_member_uq');
+    expect(pgConstraint(secondSubmitted)).toBe('member_identity_document_sets_one_current_per_member_uq');
   });
 
   it('⭐ ONE held copy per (set, kind) (23505); once the first is destroyed a re-take is accepted (the replace path)', async () => {

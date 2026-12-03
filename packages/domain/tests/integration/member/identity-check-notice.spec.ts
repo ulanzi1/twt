@@ -18,7 +18,7 @@ import {
   readIdentityCheckDetail,
   readMemberIdentityCheckNotice,
   recordIdentityValidation,
-  type RecordIdentityValidationInput,
+  type RecordOtherRouteIdentityValidationInput,
 } from '../../../src/member/index.js';
 import * as schema from '../../../src/schema/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
@@ -78,7 +78,7 @@ async function seedTypedInMember(tx: Tx, opts: SeedOpts = {}): Promise<MemberId>
   return toMemberId(memberId);
 }
 
-const NOT_CONFIRMED: Omit<RecordIdentityValidationInput, 'memberId' | 'pariwarId'> = {
+const NOT_CONFIRMED: Omit<RecordOtherRouteIdentityValidationInput, 'memberId' | 'pariwarId'> = {
   outcome: 'not_confirmed',
   evidenceKind: 'photo_id_in_person',
   documentKind: 'voter_id',
@@ -88,13 +88,13 @@ const NOT_CONFIRMED: Omit<RecordIdentityValidationInput, 'memberId' | 'pariwarId
   actorDisplay: 'Asha District Admin',
   route: 'in_person',
 };
-const CONFIRM: Omit<RecordIdentityValidationInput, 'memberId' | 'pariwarId'> = {
+const CONFIRM: Omit<RecordOtherRouteIdentityValidationInput, 'memberId' | 'pariwarId'> = {
   ...NOT_CONFIRMED,
   outcome: 'confirmed',
   notConfirmedReason: null,
   noteCiphertext: null,
 };
-const NOT_REACHED: Omit<RecordIdentityValidationInput, 'memberId' | 'pariwarId'> = {
+const NOT_REACHED: Omit<RecordOtherRouteIdentityValidationInput, 'memberId' | 'pariwarId'> = {
   ...NOT_CONFIRMED,
   notConfirmedReason: 'member_not_reached',
   evidenceKind: null,
@@ -120,7 +120,7 @@ async function streamLength(client: pg.PoolClient, memberId: string): Promise<nu
 async function recordNotConfirmed(
   client: pg.PoolClient,
   memberId: MemberId,
-  over: Partial<RecordIdentityValidationInput> = {},
+  over: Partial<RecordOtherRouteIdentityValidationInput> = {},
   pariwarId: PariwarId = PARIWAR_A,
 ): Promise<void> {
   await recordIdentityValidation(client, { ...NOT_CONFIRMED, pariwarId, memberId, ...over });
@@ -145,7 +145,7 @@ describe.skipIf(!hasDatabase)('Story 3.13a — readMemberIdentityCheckNotice (li
     const memberId = await seedTypedInMember(tx);
     await enterAppScope(client, PARIWAR_A);
     await recordNotConfirmed(client, memberId);
-    expect(await readMemberIdentityCheckNotice(tx, PARIWAR_A, memberId)).toEqual({ reason: 'details_do_not_match' });
+    expect(await readMemberIdentityCheckNotice(tx, PARIWAR_A, memberId)).toEqual({ reason: 'details_do_not_match', resend: null });
   });
 
   // ── (a) / (b) — the outcome check ─────────────────────────────────────────────────────────────────────────────────
@@ -157,7 +157,7 @@ describe.skipIf(!hasDatabase)('Story 3.13a — readMemberIdentityCheckNotice (li
     await enterAppScope(client, PARIWAR_A);
     await recordNotConfirmed(client, control);
     expect(await readMemberIdentityCheckNotice(tx, PARIWAR_A, memberId)).toBeNull();
-    expect(await readMemberIdentityCheckNotice(tx, PARIWAR_A, control)).toEqual({ reason: 'details_do_not_match' });
+    expect(await readMemberIdentityCheckNotice(tx, PARIWAR_A, control)).toEqual({ reason: 'details_do_not_match', resend: null });
   });
 
   it('(b) a live `confirmed` through the writer, superseding a `not_confirmed` ⇒ null (the outcome check)', async () => {
@@ -165,7 +165,7 @@ describe.skipIf(!hasDatabase)('Story 3.13a — readMemberIdentityCheckNotice (li
     const memberId = await seedTypedInMember(tx);
     await enterAppScope(client, PARIWAR_A);
     await recordNotConfirmed(client, memberId);
-    expect(await readMemberIdentityCheckNotice(tx, PARIWAR_A, memberId)).toEqual({ reason: 'details_do_not_match' });
+    expect(await readMemberIdentityCheckNotice(tx, PARIWAR_A, memberId)).toEqual({ reason: 'details_do_not_match', resend: null });
     await recordIdentityValidation(client, { ...CONFIRM, pariwarId: PARIWAR_A, memberId });
     expect(await readMemberIdentityCheckNotice(tx, PARIWAR_A, memberId)).toBeNull();
   });
@@ -242,7 +242,7 @@ describe.skipIf(!hasDatabase)('Story 3.13a — readMemberIdentityCheckNotice (li
         recordedByDisplay: 'Investigator',
       }),
     );
-    expect(await readMemberIdentityCheckNotice(tx, PARIWAR_A, memberId)).toEqual({ reason: 'details_do_not_match' });
+    expect(await readMemberIdentityCheckNotice(tx, PARIWAR_A, memberId)).toEqual({ reason: 'details_do_not_match', resend: null });
   });
 
   // ── (h) — N2: the LIVE row, ⛔ the latest ───────────────────────────────────────────────────────────────────────
@@ -278,7 +278,7 @@ describe.skipIf(!hasDatabase)('Story 3.13a — readMemberIdentityCheckNotice (li
       },
     ]);
     await enterAppScope(client, PARIWAR_A);
-    expect(await readMemberIdentityCheckNotice(tx, PARIWAR_A, memberId)).toEqual({ reason: 'member_not_reached' });
+    expect(await readMemberIdentityCheckNotice(tx, PARIWAR_A, memberId)).toEqual({ reason: 'member_not_reached', resend: null });
   });
 
   it('(h) through the writer: a second `not_confirmed` with another reason ⇒ the NEW reason', async () => {
@@ -287,7 +287,7 @@ describe.skipIf(!hasDatabase)('Story 3.13a — readMemberIdentityCheckNotice (li
     await enterAppScope(client, PARIWAR_A);
     await recordNotConfirmed(client, memberId);
     await recordIdentityValidation(client, { ...NOT_REACHED, pariwarId: PARIWAR_A, memberId });
-    expect(await readMemberIdentityCheckNotice(tx, PARIWAR_A, memberId)).toEqual({ reason: 'member_not_reached' });
+    expect(await readMemberIdentityCheckNotice(tx, PARIWAR_A, memberId)).toEqual({ reason: 'member_not_reached', resend: null });
   });
 
   // ── Positive legs ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -297,7 +297,7 @@ describe.skipIf(!hasDatabase)('Story 3.13a — readMemberIdentityCheckNotice (li
     const memberId = await seedTypedInMember(tx, { moderation: ['suspended'] });
     await enterAppScope(client, PARIWAR_A);
     await recordNotConfirmed(client, memberId, { notConfirmedReason: 'photo_does_not_match' });
-    expect(await readMemberIdentityCheckNotice(tx, PARIWAR_A, memberId)).toEqual({ reason: 'photo_does_not_match' });
+    expect(await readMemberIdentityCheckNotice(tx, PARIWAR_A, memberId)).toEqual({ reason: 'photo_does_not_match', resend: null });
   });
 
   it('POSITIVE — a hand-seeded `pending-valid` member (⛔ production producer until row 3-14) ⇒ `{ reason }`', async () => {
@@ -308,7 +308,7 @@ describe.skipIf(!hasDatabase)('Story 3.13a — readMemberIdentityCheckNotice (li
       notConfirmedReason: 'no_document_shown',
       documentKind: null,
     });
-    expect(await readMemberIdentityCheckNotice(tx, PARIWAR_A, memberId)).toEqual({ reason: 'no_document_shown' });
+    expect(await readMemberIdentityCheckNotice(tx, PARIWAR_A, memberId)).toEqual({ reason: 'no_document_shown', resend: null });
   });
 
   // ── Scope: the `member_id` predicate and the Pariwar ─────────────────────────────────────────────────────────────
@@ -321,8 +321,8 @@ describe.skipIf(!hasDatabase)('Story 3.13a — readMemberIdentityCheckNotice (li
     await enterAppScope(client, PARIWAR_A);
     await recordNotConfirmed(client, a);
     await recordIdentityValidation(client, { ...NOT_REACHED, pariwarId: PARIWAR_A, memberId: b });
-    expect(await readMemberIdentityCheckNotice(tx, PARIWAR_A, a)).toEqual({ reason: 'details_do_not_match' });
-    expect(await readMemberIdentityCheckNotice(tx, PARIWAR_A, b)).toEqual({ reason: 'member_not_reached' });
+    expect(await readMemberIdentityCheckNotice(tx, PARIWAR_A, a)).toEqual({ reason: 'details_do_not_match', resend: null });
+    expect(await readMemberIdentityCheckNotice(tx, PARIWAR_A, b)).toEqual({ reason: 'member_not_reached', resend: null });
     expect(await readMemberIdentityCheckNotice(tx, PARIWAR_A, none)).toBeNull();
   });
 
@@ -331,7 +331,7 @@ describe.skipIf(!hasDatabase)('Story 3.13a — readMemberIdentityCheckNotice (li
     const other = await seedTypedInMember(tx, { pariwarId: PARIWAR_B });
     await enterAppScope(client, PARIWAR_B);
     await recordNotConfirmed(client, other, {}, PARIWAR_B);
-    expect(await readMemberIdentityCheckNotice(tx, PARIWAR_B, other)).toEqual({ reason: 'details_do_not_match' });
+    expect(await readMemberIdentityCheckNotice(tx, PARIWAR_B, other)).toEqual({ reason: 'details_do_not_match', resend: null });
     await enterAppScope(client, PARIWAR_A);
     expect(await readMemberIdentityCheckNotice(tx, PARIWAR_A, other)).toBeNull();
   });
@@ -354,7 +354,7 @@ describe.skipIf(!hasDatabase)('Story 3.13a — readMemberIdentityCheckNotice (li
     } finally {
       spy.mockRestore();
     }
-    expect(notice).toEqual({ reason: 'details_do_not_match' }); // the read ran to the end (every statement issued)
+    expect(notice).toEqual({ reason: 'details_do_not_match', resend: null }); // the read ran to the end (every statement issued)
     const validationReads = texts.filter((t) => /member_identity_validations/.test(t));
     expect(validationReads.length).toBeGreaterThanOrEqual(1);
     const ALLOWED = new Set(['outcome', 'not_confirmed_reason', 'pariwar_id', 'member_id', 'superseded_at']);

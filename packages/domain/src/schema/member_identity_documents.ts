@@ -4,7 +4,8 @@
 //
 // ── Shape ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 //   · A SET is one attempt: uploads land in the member's OPEN set; Submit stamps `submitted_at` (one-way). At most one
-//     open and one submitted set per member (partial-unique indexes).
+//     open and one CURRENT submitted set per member (partial-unique indexes). A re-send (Story 3.16a) stamps the earlier
+//     set's `superseded_at` in the same transaction that submits the new one; the earlier set stays held.
 //   · A DOCUMENT is one stored photo, HELD until DESTROYED. A destruction is a one-way row transition (`destroyed_at`,
 //     `destroyed_reason`, `destroyed_by_actor_id` — NULL for a system mark); deleting the OBJECT happens after commit and is
 //     recorded by `object_deleted_at` + the key NULLed (`recordIdentityDocumentObjectDeleted`, the ONLY writer — a fence).
@@ -62,6 +63,9 @@ export const memberIdentityDocumentSets = pgTable(
       .default(sql`clock_timestamp()`),
     // NULL = the OPEN set (uploads land here). One-way once stamped.
     submittedAt: timestamp('submitted_at', { withTimezone: true, mode: 'date' }),
+    // NULL = the CURRENT submitted set (or still open). Stamped once, when a newer set is submitted in the same transaction
+    // (Story 3.16a, migration 0228; a CHECK keeps it on submitted sets only).
+    supersededAt: timestamp('superseded_at', { withTimezone: true, mode: 'date' }),
   },
   (t) => [
     index('member_identity_document_sets_pariwar_id_idx').on(t.pariwarId),
@@ -69,9 +73,9 @@ export const memberIdentityDocumentSets = pgTable(
     uniqueIndex('member_identity_document_sets_one_open_per_member_uq')
       .on(t.memberId)
       .where(sql`submitted_at IS NULL`),
-    uniqueIndex('member_identity_document_sets_one_submitted_per_member_uq')
+    uniqueIndex('member_identity_document_sets_one_current_per_member_uq')
       .on(t.memberId)
-      .where(sql`submitted_at IS NOT NULL`),
+      .where(sql`submitted_at IS NOT NULL AND superseded_at IS NULL`),
   ],
 );
 

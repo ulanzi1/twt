@@ -14,7 +14,7 @@ import { memberId as toMemberId, type MemberId } from '../../../src/ids/index.js
 import {
   IdentityValidationRefusedError,
   recordIdentityValidation,
-  type RecordIdentityValidationInput,
+  type RecordUploadReviewIdentityValidationInput,
 } from '../../../src/member/index.js';
 import * as schema from '../../../src/schema/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
@@ -77,7 +77,8 @@ async function seedUploader(tx: Tx, opts: SeedOpts = {}): Promise<{ memberId: Me
   return { memberId: toMemberId(memberId), setId: set!.setId };
 }
 
-const E_CONFIRM: Omit<RecordIdentityValidationInput, 'memberId' | 'pariwarId'> = {
+// Story 3.16a DL6 — the E review names the set staff saw (`reviewedSetId`, required by type): each call passes the seeded set's id.
+const E_CONFIRM: Omit<RecordUploadReviewIdentityValidationInput, 'memberId' | 'pariwarId' | 'reviewedSetId'> = {
   outcome: 'confirmed',
   evidenceKind: 'uploaded_documents',
   documentKind: null,
@@ -125,9 +126,9 @@ describe.skipIf(!hasDatabase)('Story 3.16 — recordIdentityValidation’s route
 
   it('⭐ the E review records a confirmation for a member whose photos are all held (the control) — and flips `trustee_verified`', async () => {
     const { tx, client } = getTx();
-    const { memberId } = await seedUploader(tx);
+    const { memberId, setId } = await seedUploader(tx);
     await enterAppScope(client, PARIWAR_A);
-    const result = await recordIdentityValidation(client, { ...E_CONFIRM, pariwarId: PARIWAR_A, memberId });
+    const result = await recordIdentityValidation(client, { ...E_CONFIRM, pariwarId: PARIWAR_A, memberId, reviewedSetId: setId });
     expect(result.outcome).toBe('confirmed');
     const kyc = await client.query(`SELECT trustee_verified FROM member_kyc_profiles WHERE member_id = $1`, [memberId]);
     expect(kyc.rows[0]).toEqual({ trustee_verified: true });
@@ -152,9 +153,9 @@ describe.skipIf(!hasDatabase)('Story 3.16 — recordIdentityValidation’s route
 
   it('⭐ `aadhaar_number_visible` is the destroy act’s alone — the E review refuses it, and refuses A evidence', async () => {
     const { tx, client } = getTx();
-    const { memberId } = await seedUploader(tx);
+    const { memberId, setId } = await seedUploader(tx);
     await enterAppScope(client, PARIWAR_A);
-    expect((await refusal(recordIdentityValidation(client, { ...DESTROY, route: 'uploaded_documents', pariwarId: PARIWAR_A, memberId }))).reason).toBe(
+    expect((await refusal(recordIdentityValidation(client, { ...DESTROY, route: 'uploaded_documents', pariwarId: PARIWAR_A, memberId, reviewedSetId: setId }))).reason).toBe(
       'invalid_shape',
     );
     expect(
@@ -166,12 +167,13 @@ describe.skipIf(!hasDatabase)('Story 3.16 — recordIdentityValidation’s route
             documentKind: 'voter_id',
             pariwarId: PARIWAR_A,
             memberId,
+            reviewedSetId: setId,
           }),
         )
       ).reason,
     ).toBe('invalid_shape');
     // the control: the same member, the E review's own value
-    await recordIdentityValidation(client, { ...E_UNREADABLE, pariwarId: PARIWAR_A, memberId });
+    await recordIdentityValidation(client, { ...E_UNREADABLE, pariwarId: PARIWAR_A, memberId, reviewedSetId: setId });
     expect(await validationCount(client, memberId)).toBe(1);
   });
 
@@ -182,9 +184,9 @@ describe.skipIf(!hasDatabase)('Story 3.16 — recordIdentityValidation’s route
   ] as const) {
     it(`⭐ the E review refuses ${label} (invalid_shape, read under the intake lock)`, async () => {
       const { tx, client } = getTx();
-      const { memberId } = await seedUploader(tx, opts);
+      const { memberId, setId } = await seedUploader(tx, opts);
       await enterAppScope(client, PARIWAR_A);
-      expect((await refusal(recordIdentityValidation(client, { ...E_CONFIRM, pariwarId: PARIWAR_A, memberId }))).reason).toBe('invalid_shape');
+      expect((await refusal(recordIdentityValidation(client, { ...E_CONFIRM, pariwarId: PARIWAR_A, memberId, reviewedSetId: setId }))).reason).toBe('invalid_shape');
       expect(await validationCount(client, memberId)).toBe(0);
     });
   }

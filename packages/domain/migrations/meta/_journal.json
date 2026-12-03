@@ -1590,6 +1590,13 @@
       "when": 1797999420000,
       "tag": "0227_marketplace-member-offers",
       "breakpoints": true
+    },
+    {
+      "idx": 228,
+      "version": "7",
+      "when": 1797999480000,
+      "tag": "0228_identity-document-sets-superseded",
+      "breakpoints": true
     }
   ]
 }

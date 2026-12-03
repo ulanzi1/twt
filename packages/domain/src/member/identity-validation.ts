@@ -31,7 +31,6 @@ import type pg from 'pg';
 
 import { lockAndReadDeathReport } from '../claim/death-report-lock.js';
 import { isDeathReportStanding, noStandingDeathReportSql } from '../claim/death-report.js';
-import { readDeceasedKycStanding } from '../claim/membership-check-approval.js';
 import { bindScopedDb, type Db } from '../db.js';
 import type { MemberId, MemberIdentityValidationId, PariwarId } from '../ids/index.js';
 import {
@@ -111,6 +110,134 @@ export function identityValidationIneligibility(
   if (!(IDENTITY_VALIDATION_ELIGIBLE_STATES as readonly string[]).includes(facts.state)) return 'state_not_eligible';
   if (facts.moderationStatus === 'terminated') return 'terminated';
   return null;
+}
+
+// ── Story 3.16a — ONE rule for "may send the photos again" (DL3, I3) ─────────────────────────────────────────────────
+
+/**
+ * Why a member may ⛔ send new photos (Story 3.16a DL3). The wire never carries it: the member routes answer 409
+ * `kyc.not_pending` (DL4), the notice maps it to `resend` (DL9), the staff queue / detail read `awaiting_review` (DL8).
+ */
+export type IdentityDocumentResendIneligibility =
+  | 'not_joined'
+  | 'death_reported'
+  | 'not_documents_route'
+  | 'already_verified'
+  | 'not_awaited'
+  | 'other_reason'
+  | 'awaiting_review'
+  | 'route_closed';
+
+/** The facts DL3 decides on — 3.13's facts (CALLED, ⛔ copied) plus the re-send's own. */
+export interface IdentityDocumentResendFacts extends IdentityValidationEligibilityFacts {
+  /** The KYC row was written by DigiLocker (`source = 'digilocker'`). */
+  readonly digilockerProfile: boolean;
+  /** The member's LIVE validation row (`superseded_at IS NULL`), or `null` — never reviewed. */
+  readonly live: {
+    readonly outcome: IdentityValidationOutcome;
+    readonly notConfirmedReason: IdentityValidationNotConfirmedReason | null;
+  } | null;
+  /**
+   * The CURRENT submitted set was submitted strictly AFTER the live row was decided. Compared IN SQL on the two
+   * `clock_timestamp()` stamps — ⛔ two JS `Date`s (millisecond truncation ties; [[project_db_clock_ordering_tests_tie]]).
+   */
+  readonly currentSetSentAfterLiveDecision: boolean;
+  /** A death report stands — under the intake lock on a write (the value `lockAndReadDeathReport` read), unlocked on a read. */
+  readonly deathReported: boolean;
+  /**
+   * The fallback seam's answer — `true` when the photos route is CLOSED for the member's cohort (the DigiLocker-only switch,
+   * PQ5 A — `2026-12-02-547` item 5). The seam lives in `apps/api` (it needs `AppDeps`), so the API resolves it and passes it in;
+   * `undefined` where the caller has none (the staff queue — it reads only `awaiting_review`, which step 6 answers first).
+   */
+  readonly routeClosed: boolean | undefined;
+}
+
+/**
+ * ⭐ Story 3.16a DL3 — THE "may send the photos again" rule, ONE definition (I3): the member routes' gate, the notice read, the
+ * staff queue's signal and the staff detail all call it. Pure. `null` ⇒ may re-send. In THIS order, the first that applies wins
+ * (footgun #75 (a)):
+ *   1. `pending-kyc` ⇒ `not_joined` (Story 3.16's own flow);
+ *   2. a standing death report ⇒ `death_reported`;
+ *   3. a DigiLocker profile, or a strength other than `documents_uploaded` ⇒ `not_documents_route` (BEFORE 3.13's rule);
+ *   4. 3.13's `identityValidationIneligibility` (CALLED — ⛔ a copy) non-null ⇒ `already_verified` for its verified reason, else
+ *      `not_awaited`;
+ *   5. ⛔ live row, or a live row that is not `not_confirmed` ⇒ `not_awaited`; `not_confirmed` for any reason other than
+ *      `documents_unreadable` ⇒ `other_reason` (`2026-11-29-531` Q1 (b) B rules the re-send for "could not be read" only);
+ *   6. the current set was sent AFTER the live row was decided ⇒ `awaiting_review` (one set at a time);
+ *   7. the route closed for the cohort ⇒ `route_closed` (PQ5 A). Step 6 precedes it on purpose: the switch closes what may be
+ *      SENT NEXT, ⛔ photos already held;
+ *   8. else `null`.
+ */
+export function identityDocumentResendIneligibility(facts: IdentityDocumentResendFacts): IdentityDocumentResendIneligibility | null {
+  if (facts.state === 'pending-kyc') return 'not_joined';
+  if (facts.deathReported) return 'death_reported';
+  if (facts.digilockerProfile || facts.kyc === null || facts.kyc.verificationStrength !== 'documents_uploaded') {
+    return 'not_documents_route';
+  }
+  const awaited = identityValidationIneligibility(facts);
+  if (awaited !== null) return awaited === 'already_verified' ? 'already_verified' : 'not_awaited';
+  if (facts.live === null || facts.live.outcome !== 'not_confirmed') return 'not_awaited';
+  if (facts.live.notConfirmedReason !== 'documents_unreadable') return 'other_reason';
+  if (facts.currentSetSentAfterLiveDecision) return 'awaiting_review';
+  if (facts.routeClosed === true) return 'route_closed';
+  return null;
+}
+
+/**
+ * Assemble DL3's facts for ONE member (Story 3.16a). The lifecycle state is the UNBOUNDED replay and the moderation overlay is
+ * folded as `recordIdentityValidation` reads them for 3.13's rule; the KYC standing is the plaintext columns only (⛔ ciphertext
+ * — the notice read's N3); the live row and the "sent after" comparison are ONE statement (the comparison in SQL). ⛔ Lock: a
+ * write calls it AFTER the intake lock and passes the death report it read there. Throws on a KYC strength outside the enum.
+ */
+export async function readIdentityDocumentResendFacts(
+  db: Db,
+  pariwarId: PariwarId,
+  memberId: MemberId,
+  opts: { readonly deathReported: boolean; readonly routeClosed: boolean | undefined },
+): Promise<IdentityDocumentResendFacts> {
+  const state = await getCurrentMemberState(db, memberId);
+  const overlay = await getCurrentMemberModerationOverlay(db, memberId);
+  const kycRows = await db.execute<{ verification_strength: string; trustee_verified: boolean; digilocker: boolean }>(sql`
+    SELECT k.verification_strength::text AS verification_strength, k.trustee_verified, (k.source = 'digilocker') AS digilocker
+      FROM member_kyc_profiles k
+     WHERE k.pariwar_id = ${pariwarId} AND k.member_id = ${memberId}`);
+  const k = kycRows.rows[0];
+  if (k !== undefined && !(MEMBER_KYC_VERIFICATION_STRENGTHS as readonly string[]).includes(k.verification_strength)) {
+    throw new Error(`[identity-validation] member ${memberId}: unknown KYC strength ${k.verification_strength}`);
+  }
+  // The live row: `outcome` + `not_confirmed_reason` selected (Story 3.13a N3's allow-list), and ONE boolean — the current set was
+  // sent strictly after this row was decided — compared IN SQL (`decided_at` is a predicate, ⛔ a selected value).
+  const [live] = await db
+    .select({
+      outcome: memberIdentityValidations.outcome,
+      notConfirmedReason: memberIdentityValidations.notConfirmedReason,
+      sentAfter: sql<boolean>`EXISTS (SELECT 1 FROM member_identity_document_sets s
+                    WHERE s.pariwar_id = ${pariwarId} AND s.member_id = ${memberId}
+                      AND s.submitted_at IS NOT NULL AND s.superseded_at IS NULL
+                      AND s.submitted_at > ${memberIdentityValidations.decidedAt})`,
+    })
+    .from(memberIdentityValidations)
+    .where(
+      and(
+        eq(memberIdentityValidations.pariwarId, pariwarId),
+        eq(memberIdentityValidations.memberId, memberId),
+        isNull(memberIdentityValidations.supersededAt),
+      ),
+    )
+    .limit(1);
+  return {
+    state,
+    moderationStatus: overlay.status,
+    kyc:
+      k === undefined
+        ? null
+        : { verificationStrength: k.verification_strength as MemberKycVerificationStrength, trusteeVerified: k.trustee_verified === true },
+    digilockerProfile: k?.digilocker === true,
+    live: live === undefined ? null : { outcome: live.outcome, notConfirmedReason: live.notConfirmedReason },
+    currentSetSentAfterLiveDecision: live?.sentAfter === true,
+    deathReported: opts.deathReported,
+    routeClosed: opts.routeClosed,
+  };
 }
 
 // ── Errors ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -220,15 +347,30 @@ export function routeShapeProblem(route: IdentityValidationRoute, s: IdentityVal
 
 // ── The writer ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export interface RecordIdentityValidationInput extends IdentityValidationShape {
-  /** Which writer called (Story 3.16 DL2 (h)) — REQUIRED, ⛔ default. */
-  readonly route: IdentityValidationRoute;
+interface RecordIdentityValidationCommon extends IdentityValidationShape {
   readonly pariwarId: PariwarId;
   readonly memberId: MemberId;
   /** The staff member — the events' `actor_id` and the row's `decided_by_actor_id`. */
   readonly actorId: string;
   /** Snapshotted server-side by the caller — ⛔ never email-derived, ⛔ never from the request. */
   readonly actorDisplay: string;
+}
+
+/**
+ * Which writer called (Story 3.16 DL2 (h)) — REQUIRED, ⛔ default. Story 3.16a DL6 (I4): the review of uploaded photos NAMES the
+ * set staff saw (`reviewedSetId`, REQUIRED by type there — an omitted id cannot silently skip the check); a different CURRENT
+ * set refuses with the shape refusal the admin reads as "the photos changed". `in_person` and `destroy` carry none.
+ */
+export type RecordIdentityValidationInput = RecordOtherRouteIdentityValidationInput | RecordUploadReviewIdentityValidationInput;
+/** 3.13's in-person record and the destroy act — ⛔ set id. */
+export interface RecordOtherRouteIdentityValidationInput extends RecordIdentityValidationCommon {
+  readonly route: 'in_person' | 'destroy';
+  readonly reviewedSetId?: never;
+}
+/** The staff review of uploaded photos — the set staff saw, REQUIRED (Story 3.16a DL6). */
+export interface RecordUploadReviewIdentityValidationInput extends RecordIdentityValidationCommon {
+  readonly route: 'uploaded_documents';
+  readonly reviewedSetId: string;
 }
 
 export interface RecordIdentityValidationResult {
@@ -367,6 +509,9 @@ export async function recordIdentityValidation(
  * is older; the destroy act's reach rule (DL8a) already refused a copy that is no longer held) AND by THIS actor
  * (`destroyed_by_actor_id`, code review R18 — a later transaction by someone else that committed first would otherwise satisfy
  * the timestamp alone; the intake lock serialises the two today, so this is the belt to that braces). `in_person`: nothing.
+ * Story 3.16a: `uploaded_documents` also needs the CURRENT set to be the one staff reviewed (DL6); `destroy` needs the destroyed
+ * copy to be of the CURRENT set (`s.superseded_at IS NULL` — PQ3 A, `2026-12-02-547` item 3: an EARLIER set's Aadhaar deleted
+ * while a check is awaited writes no record; the destroy handler records only for a current-set copy, this is its belt).
  */
 async function routeStateProblem(
   db: Db,
@@ -377,7 +522,9 @@ async function routeStateProblem(
   if (input.route === 'uploaded_documents') {
     if (kyc.verificationStrength !== 'documents_uploaded') return 'this member did not send photos';
     const set = await readSubmittedIdentityDocumentSet(db, input.pariwarId, input.memberId);
-    return set !== null && holdsEveryKind(set) ? null : 'the photos to review are not all held';
+    if (set === null || !holdsEveryKind(set)) return 'the photos to review are not all held';
+    // Story 3.16a DL6 (I4) — the decision lands only on the photos staff saw: a re-send made the reviewed set an EARLIER one.
+    return set.setId.toLowerCase() === input.reviewedSetId.toLowerCase() ? null : 'the photos to review changed';
   }
   const result = await db.execute<{ ok: boolean }>(sql`
     SELECT EXISTS (
@@ -387,6 +534,7 @@ async function routeStateProblem(
        WHERE d.pariwar_id = ${input.pariwarId}
          AND d.member_id = ${input.memberId}
          AND s.submitted_at IS NOT NULL
+         AND s.superseded_at IS NULL
          AND d.kind = 'aadhaar_masked'
          AND d.destroyed_reason = 'aadhaar_number_visible'
          AND d.destroyed_by_actor_id = ${input.actorId}
@@ -445,6 +593,11 @@ export interface IdentityCheckQueueEntry {
   readonly attemptCount: number;
   /** Story 3.16 (DL9 (e)) — the member's SUBMITTED set still HOLDS a photo (⛔ the strength, which outlives deleted copies). */
   readonly documentsHeld: boolean;
+  /**
+   * Story 3.16a DL8 — the member sent NEW photos after staff found the last ones unreadable, and staff have not looked yet:
+   * `identityDocumentResendIneligibility` (DL3, CALLED) answers `awaiting_review` over the page's own facts.
+   */
+  readonly newPhotos: boolean;
 }
 
 export interface ListIdentityCheckQueueOptions {
@@ -470,6 +623,11 @@ interface QueueSqlRow extends Record<string, unknown> {
   latest_decided_at: string | Date | null;
   attempt_count: string | number;
   documents_held: boolean;
+  latest_reason: string | null;
+  verification_strength: string;
+  digilocker: boolean;
+  suspended: boolean;
+  sent_after: boolean;
 }
 
 const toDate = (v: string | Date): Date => (v instanceof Date ? v : new Date(v));
@@ -517,7 +675,23 @@ export async function listIdentityCheckQueuePage(
            EXISTS (SELECT 1 FROM member_identity_document_sets ds
                      JOIN member_identity_documents dd ON dd.pariwar_id = ds.pariwar_id AND dd.set_id = ds.set_id
                     WHERE ds.pariwar_id = m.pariwar_id AND ds.member_id = m.member_id
-                      AND ds.submitted_at IS NOT NULL AND dd.destroyed_at IS NULL) AS documents_held
+                      AND ds.submitted_at IS NOT NULL AND dd.destroyed_at IS NULL) AS documents_held,
+           -- Story 3.16a DL8 — DL3's facts for the "new photos" signal, read in THIS one query (never a read per row). "Sent after"
+           -- compares the two clock_timestamp() stamps IN SQL. A listed row is never terminated and has no death report (the WHERE).
+           v.not_confirmed_reason AS latest_reason,
+           k.verification_strength::text AS verification_strength,
+           (k.source = 'digilocker') AS digilocker,
+           COALESCE((
+             SELECT e.event_type FROM events_log e
+              WHERE e.pariwar_id = m.pariwar_id AND e.stream_id = m.member_id
+                AND e.event_type IN (${sqlList(MODERATION_EVENT_TYPES)})
+              ORDER BY e.event_version DESC
+              LIMIT 1), 'none') = ${MODERATION_ACTION_EVENT_TYPES.suspend} AS suspended,
+           (v.validation_id IS NOT NULL AND EXISTS (
+              SELECT 1 FROM member_identity_document_sets cs
+               WHERE cs.pariwar_id = m.pariwar_id AND cs.member_id = m.member_id
+                 AND cs.submitted_at IS NOT NULL AND cs.superseded_at IS NULL
+                 AND cs.submitted_at > v.decided_at)) AS sent_after
       FROM members m
       JOIN member_kyc_profiles k ON k.pariwar_id = m.pariwar_id AND k.member_id = m.member_id
       LEFT JOIN LATERAL (
@@ -552,6 +726,23 @@ export async function listIdentityCheckQueuePage(
     latestDecidedAt: r.latest_decided_at === null ? null : toDate(r.latest_decided_at),
     attemptCount: Number(r.attempt_count),
     documentsHeld: r.documents_held === true,
+    newPhotos:
+      identityDocumentResendIneligibility({
+        state: r.state as MemberLifecycleState,
+        moderationStatus: r.suspended === true ? 'suspended' : 'none',
+        kyc: { verificationStrength: r.verification_strength as MemberKycVerificationStrength, trusteeVerified: false },
+        digilockerProfile: r.digilocker === true,
+        live:
+          r.latest_outcome === null
+            ? null
+            : {
+                outcome: r.latest_outcome as IdentityValidationOutcome,
+                notConfirmedReason: (r.latest_reason as IdentityValidationNotConfirmedReason | null) ?? null,
+              },
+        currentSetSentAfterLiveDecision: r.sent_after === true,
+        deathReported: false,
+        routeClosed: undefined,
+      }) === 'awaiting_review',
   }));
   return { entries: rows.slice(0, limit), hasMore: rows.length > limit };
 }
@@ -596,6 +787,8 @@ export interface IdentityCheckDetail {
   readonly deathReported: boolean;
   /** DL4 (`null` = eligible). */
   readonly ineligibility: IdentityValidationIneligibility | null;
+  /** Story 3.16a DL8 — new photos wait for staff: DL3 (`identityDocumentResendIneligibility`, CALLED) says `awaiting_review`. */
+  readonly newPhotos: boolean;
 }
 
 /** The DL8 detail of one member, or `null` when there is no such member in this Pariwar. Tenant-scoped. */
@@ -639,6 +832,30 @@ export async function readIdentityCheckDetail(
       desc(memberIdentityValidations.validationId),
     );
   const live = rows.find((r) => r.supersededAt === null) ?? null;
+  const deathReported = await isDeathReportStanding(db, pariwarId, memberId);
+  // Story 3.16a DL8 — "sent after" compared IN SQL on the two clock_timestamp() stamps (⛔ the JS Dates above).
+  const sentAfter =
+    live === null
+      ? false
+      : (
+          await db.execute<{ ok: boolean }>(sql`
+            SELECT EXISTS (SELECT 1 FROM member_identity_document_sets s
+                            WHERE s.pariwar_id = ${pariwarId} AND s.member_id = ${memberId}
+                              AND s.submitted_at IS NOT NULL AND s.superseded_at IS NULL
+                              AND s.submitted_at > (SELECT v.decided_at FROM member_identity_validations v
+                                                     WHERE v.pariwar_id = ${pariwarId} AND v.validation_id = ${live.validationId})) AS ok`)
+        ).rows[0]?.ok === true;
+  const newPhotos =
+    identityDocumentResendIneligibility({
+      state,
+      moderationStatus: overlay.status,
+      kyc,
+      digilockerProfile: kyc?.source === 'digilocker',
+      live: live === null ? null : { outcome: live.outcome, notConfirmedReason: live.notConfirmedReason },
+      currentSetSentAfterLiveDecision: sentAfter,
+      deathReported,
+      routeClosed: undefined,
+    }) === 'awaiting_review';
   return {
     memberId,
     state,
@@ -668,16 +885,23 @@ export async function readIdentityCheckDetail(
       live: r.supersededAt === null,
     })),
     liveNoteCiphertext: live?.noteCiphertext ?? null,
-    deathReported: await isDeathReportStanding(db, pariwarId, memberId),
+    deathReported,
     ineligibility: identityValidationIneligibility({ state, moderationStatus: overlay.status, kyc }),
+    newPhotos,
   };
 }
 
 // ── The member's own notice (Story 3.13a — DL4; N1–N4) ─────────────────────────────────────────────────────────────
 
-/** What the member's app is told (`2026-11-25-502` item 4, Q2 C): the closed reason ONLY (N3 — ⛔ note, ⛔ recorder, ⛔ date). */
+/**
+ * What the member's app is told (`2026-11-25-502` item 4, Q2 C): the closed reason (N3 — ⛔ note, ⛔ recorder, ⛔ date), and —
+ * Story 3.16a DL9 — whether new photos may be sent (`available`, DL3 `null`), have been sent and wait for staff (`sent`, DL3
+ * `awaiting_review`), or neither (`null` — every other DL3 reason, incl. the route closed for the cohort).
+ */
+export type MemberIdentityCheckNoticeResend = 'available' | 'sent' | null;
 export interface MemberIdentityCheckNotice {
   readonly reason: IdentityValidationNotConfirmedReason;
+  readonly resend: MemberIdentityCheckNoticeResend;
 }
 
 /**
@@ -690,8 +914,13 @@ export interface MemberIdentityCheckNotice {
  *   · ⛔ death report stands (`isDeathReportStanding` CALLED — ⛔ its SQL copied).
  *
  * N3 — the live-row select names `outcome` + `not_confirmed_reason` ONLY (⛔ note ciphertext, ⛔ `decided_by_*`, ⛔
- * evidence / document kind, ⛔ `validation_id`); the KYC standing is the two plaintext columns (`readDeceasedKycStanding` —
- * despite its name it takes any member id), ⛔ `getMemberKycProfile` (its select loads the identity ciphertext).
+ * evidence / document kind, ⛔ `validation_id`) — Story 3.16a adds ONE boolean beside them, "the current set was sent after
+ * this row was decided" (compared IN SQL on `decided_at` and the current set's `submitted_at`; neither leaves the database);
+ * the KYC standing is plaintext columns only (strength, verified, whether DigiLocker wrote it), ⛔ `getMemberKycProfile` (its
+ * select loads the identity ciphertext). All of it is `readIdentityDocumentResendFacts`.
+ * Story 3.16a DL9 — `resend` is DL3's answer (`identityDocumentResendIneligibility`, CALLED); the fallback seam is resolved
+ * by the caller (`resolveRouteClosed` — the API holds it; omitted ⇒ treated as closed) and asked ONLY when DL3's steps 1–6 have not already answered, so
+ * a read costs at most one lookup.
  * N4 — ⛔ lock, ⛔ write. The `member_id` predicate is load-bearing: 0218's RLS is Pariwar-wide (⛔ member-self policy).
  * MUST run inside the member's Pariwar-scoped transaction. Transport-free.
  *
@@ -702,39 +931,25 @@ export async function readMemberIdentityCheckNotice(
   db: Db,
   pariwarId: PariwarId,
   memberId: MemberId,
+  opts: { readonly resolveRouteClosed?: (state: MemberLifecycleState) => Promise<boolean> } = {},
 ): Promise<MemberIdentityCheckNotice | null> {
-  const [live] = await db
-    .select({
-      outcome: memberIdentityValidations.outcome,
-      notConfirmedReason: memberIdentityValidations.notConfirmedReason,
-    })
-    .from(memberIdentityValidations)
-    .where(
-      and(
-        eq(memberIdentityValidations.pariwarId, pariwarId),
-        eq(memberIdentityValidations.memberId, memberId),
-        isNull(memberIdentityValidations.supersededAt),
-      ),
-    )
-    .limit(1);
-  if (live === undefined || live.outcome !== 'not_confirmed') return null;
+  const facts = await readIdentityDocumentResendFacts(db, pariwarId, memberId, {
+    deathReported: await isDeathReportStanding(db, pariwarId, memberId),
+    routeClosed: undefined,
+  });
+  const live = facts.live;
+  if (live === null || live.outcome !== 'not_confirmed') return null;
   if (live.notConfirmedReason === null) {
     throw new Error(`[identity-validation] member ${memberId}: a live not_confirmed act carries no reason`);
   }
-  const state = await getCurrentMemberState(db, memberId);
-  const overlay = await getCurrentMemberModerationOverlay(db, memberId);
-  const standing = await readDeceasedKycStanding(db, pariwarId, memberId);
-  let kyc: Pick<MemberKycProfileRow, 'verificationStrength' | 'trusteeVerified'> | null = null;
-  if (standing !== null) {
-    if (!(MEMBER_KYC_VERIFICATION_STRENGTHS as readonly string[]).includes(standing.verificationStrength)) {
-      throw new Error(`[identity-validation] member ${memberId}: unknown KYC strength ${standing.verificationStrength}`);
-    }
-    kyc = {
-      verificationStrength: standing.verificationStrength as MemberKycVerificationStrength,
-      trusteeVerified: standing.trusteeVerified,
-    };
+  if (identityValidationIneligibility(facts) !== null) return null;
+  if (facts.deathReported) return null;
+  // DL3 first WITHOUT the seam — only a member DL3 would otherwise admit needs it (steps 1–6 answer everyone else).
+  let why = identityDocumentResendIneligibility(facts);
+  // ⚠ No resolver ⇒ treated as CLOSED (fail closed — ⛔ an offer the seam was never asked about); the API always passes one.
+  if (why === null) {
+    const routeClosed = opts.resolveRouteClosed === undefined ? true : await opts.resolveRouteClosed(facts.state);
+    why = identityDocumentResendIneligibility({ ...facts, routeClosed });
   }
-  if (identityValidationIneligibility({ state, moderationStatus: overlay.status, kyc }) !== null) return null;
-  if (await isDeathReportStanding(db, pariwarId, memberId)) return null;
-  return { reason: live.notConfirmedReason };
+  return { reason: live.notConfirmedReason, resend: why === null ? 'available' : why === 'awaiting_review' ? 'sent' : null };
 }

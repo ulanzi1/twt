@@ -20,7 +20,7 @@ import {
   listIdentityCheckQueuePage,
   readIdentityCheckDetail,
   recordIdentityValidation,
-  type RecordIdentityValidationInput,
+  type RecordOtherRouteIdentityValidationInput,
 } from '../../../src/member/index.js';
 import * as schema from '../../../src/schema/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
@@ -102,7 +102,7 @@ async function seedTypedInMember(tx: Tx, opts: SeedOpts = {}): Promise<MemberId>
   return toMemberId(memberId);
 }
 
-const CONFIRM: Omit<RecordIdentityValidationInput, 'memberId' | 'pariwarId'> = {
+const CONFIRM: Omit<RecordOtherRouteIdentityValidationInput, 'memberId' | 'pariwarId'> = {
   outcome: 'confirmed',
   evidenceKind: 'photo_id_in_person',
   documentKind: 'voter_id',
@@ -113,7 +113,7 @@ const CONFIRM: Omit<RecordIdentityValidationInput, 'memberId' | 'pariwarId'> = {
   route: 'in_person',
 };
 
-const NOT_CONFIRMED: Omit<RecordIdentityValidationInput, 'memberId' | 'pariwarId'> = {
+const NOT_CONFIRMED: Omit<RecordOtherRouteIdentityValidationInput, 'memberId' | 'pariwarId'> = {
   ...CONFIRM,
   outcome: 'not_confirmed',
   notConfirmedReason: 'details_do_not_match',

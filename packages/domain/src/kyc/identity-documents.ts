@@ -10,7 +10,7 @@
 // ⭐ The ONLY writers of the destruction columns are in this file, and its mark functions are called only from the upload
 // handler, the withdrawal handler, `anonymizeMember`, the destroy act's domain function and the sweep (a source fence, AC 13 (b)).
 
-import { and, asc, eq, inArray, isNotNull, isNull, notInArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, notInArray, sql } from 'drizzle-orm';
 import type pg from 'pg';
 
 import { noStandingDeathReportSql } from '../claim/death-report.js';
@@ -206,7 +206,12 @@ async function copiesOfSet(db: Db, pariwarId: PariwarId, setId: IdentityDocument
     .orderBy(asc(memberIdentityDocuments.capturedAt), asc(memberIdentityDocuments.documentId));
 }
 
-/** The member's SUBMITTED set and its copies, or `null`. Reads only — the caller holds whatever lock its decision needs. */
+/**
+ * The member's CURRENT submitted set — the set under check — and its copies, or `null`. Story 3.16a (DL2 (a)): a member may hold
+ * earlier, SUPERSEDED sets too (a re-send after "could not be read"); at most one submitted set is current (0228's index), so
+ * this is deterministic. The earlier sets are `readEarlierIdentityDocumentSets`. Reads only — the caller holds whatever lock its
+ * decision needs.
+ */
 export async function readSubmittedIdentityDocumentSet(
   db: Db,
   pariwarId: PariwarId,
@@ -220,11 +225,79 @@ export async function readSubmittedIdentityDocumentSet(
         eq(memberIdentityDocumentSets.pariwarId, pariwarId),
         eq(memberIdentityDocumentSets.memberId, memberId),
         isNotNull(memberIdentityDocumentSets.submittedAt),
+        isNull(memberIdentityDocumentSets.supersededAt),
       ),
     )
     .limit(1);
   if (!set || set.submittedAt === null) return null;
   return { setId: set.setId, submittedAt: set.submittedAt, documents: await copiesOfSet(db, pariwarId, set.setId) };
+}
+
+/** An EARLIER submitted set — superseded by a re-send (Story 3.16a). Kept as for a member (`-546` O1 (A)). */
+export interface EarlierIdentityDocumentSet extends SubmittedIdentityDocumentSet {
+  readonly supersededAt: Date;
+}
+
+/**
+ * The member's EARLIER (superseded) submitted sets, newest first, each with every copy, held and destroyed, oldest first (DL2
+ * (b)). TWO queries — the sets, then every copy of them — ⛔ one per set. Never "under check": staff may open and destroy their
+ * photos (DL7), nothing decides on them.
+ */
+export async function readEarlierIdentityDocumentSets(
+  db: Db,
+  pariwarId: PariwarId,
+  memberId: MemberId,
+): Promise<EarlierIdentityDocumentSet[]> {
+  const sets = await db
+    .select({
+      setId: memberIdentityDocumentSets.setId,
+      submittedAt: memberIdentityDocumentSets.submittedAt,
+      supersededAt: memberIdentityDocumentSets.supersededAt,
+    })
+    .from(memberIdentityDocumentSets)
+    .where(
+      and(
+        eq(memberIdentityDocumentSets.pariwarId, pariwarId),
+        eq(memberIdentityDocumentSets.memberId, memberId),
+        isNotNull(memberIdentityDocumentSets.submittedAt),
+        isNotNull(memberIdentityDocumentSets.supersededAt),
+      ),
+    )
+    .orderBy(desc(memberIdentityDocumentSets.submittedAt), asc(memberIdentityDocumentSets.setId));
+  if (sets.length === 0) return [];
+  const copies = await db
+    .select({ ...COPY_COLUMNS, setId: memberIdentityDocuments.setId })
+    .from(memberIdentityDocuments)
+    .where(
+      and(
+        eq(memberIdentityDocuments.pariwarId, pariwarId),
+        inArray(
+          memberIdentityDocuments.setId,
+          sets.map((x) => x.setId),
+        ),
+      ),
+    )
+    .orderBy(asc(memberIdentityDocuments.capturedAt), asc(memberIdentityDocuments.documentId));
+  return sets.map((x) => {
+    if (x.submittedAt === null || x.supersededAt === null) throw new Error('[readEarlierIdentityDocumentSets] filtered columns came back null');
+    return {
+      setId: x.setId,
+      submittedAt: x.submittedAt,
+      supersededAt: x.supersededAt,
+      documents: copies
+        .filter((c) => c.setId === x.setId)
+        .map((c) => ({
+          documentId: c.documentId,
+          kind: c.kind,
+          capturedAt: c.capturedAt,
+          byteSize: c.byteSize,
+          storageObjectKeyCiphertext: c.storageObjectKeyCiphertext,
+          destroyedAt: c.destroyedAt,
+          destroyedReason: c.destroyedReason,
+          objectDeletedAt: c.objectDeletedAt,
+        })),
+    };
+  });
 }
 
 /** The HELD copies of a set. */
@@ -531,6 +604,60 @@ export async function submitIdentityDocumentSet(
     .returning({ setId: memberIdentityDocumentSets.setId });
   if (stamped.length !== 1) throw new Error('[submitIdentityDocumentSet] the open set was not stamped — check session scope');
   return { ok: true, setId };
+}
+
+/**
+ * ⭐ The RE-SEND's submit (Story 3.16a, DL2 (c); `-531` Q1 (b) B): the member already holds a CURRENT submitted set; the open
+ * draft replaces it as the set under check. In THIS order (Trap 1 — 0228's one-current index is not deferrable):
+ *   1. the open draft holds one HELD copy of every kind — else `{ ok: false, missing }` exactly as `submitIdentityDocumentSet`,
+ *      BEFORE anything is written;
+ *   2. a current submitted set exists — else `{ ok: false, reason: 'no_current_set' }` (a re-send always follows one);
+ *   3. the current set is SUPERSEDED (`superseded_at = clock_timestamp()`);
+ *   4. the draft is STAMPED (`submitted_at = clock_timestamp()`).
+ * The earlier set's photos stay HELD (`-546` O1 (A)). The caller holds the intake lock and has decided, under it, that the member
+ * may re-send (`identityDocumentResendIneligibility`). ⛔ Touches the KYC profile or the lifecycle (I2).
+ */
+export async function supersedeAndSubmitIdentityDocumentSet(
+  db: Db,
+  pariwarId: PariwarId,
+  memberId: MemberId,
+): Promise<
+  | { readonly ok: true; readonly setId: IdentityDocumentSetId; readonly supersededSetId: IdentityDocumentSetId }
+  | { readonly ok: false; readonly missing: IdentityDocumentKind[] }
+  | { readonly ok: false; readonly reason: 'no_current_set' }
+> {
+  const draftId = await readOpenIdentityDocumentSetId(db, pariwarId, memberId);
+  if (draftId === null) return { ok: false, missing: [...IDENTITY_DOCUMENT_KINDS] };
+  const held = new Set(heldCopies({ documents: await copiesOfSet(db, pariwarId, draftId) }).map((d) => d.kind));
+  const missing = IDENTITY_DOCUMENT_KINDS.filter((k) => !held.has(k));
+  if (missing.length > 0) return { ok: false, missing };
+  const superseded = await db
+    .update(memberIdentityDocumentSets)
+    .set({ supersededAt: sql`clock_timestamp()` })
+    .where(
+      and(
+        eq(memberIdentityDocumentSets.pariwarId, pariwarId),
+        eq(memberIdentityDocumentSets.memberId, memberId),
+        isNotNull(memberIdentityDocumentSets.submittedAt),
+        isNull(memberIdentityDocumentSets.supersededAt),
+      ),
+    )
+    .returning({ setId: memberIdentityDocumentSets.setId });
+  if (superseded.length === 0) return { ok: false, reason: 'no_current_set' };
+  if (superseded.length !== 1) throw new Error('[supersedeAndSubmitIdentityDocumentSet] more than one current set — 0228 forbids it');
+  const stamped = await db
+    .update(memberIdentityDocumentSets)
+    .set({ submittedAt: sql`clock_timestamp()` })
+    .where(
+      and(
+        eq(memberIdentityDocumentSets.pariwarId, pariwarId),
+        eq(memberIdentityDocumentSets.setId, draftId),
+        isNull(memberIdentityDocumentSets.submittedAt),
+      ),
+    )
+    .returning({ setId: memberIdentityDocumentSets.setId });
+  if (stamped.length !== 1) throw new Error('[supersedeAndSubmitIdentityDocumentSet] the open set was not stamped — check session scope');
+  return { ok: true, setId: draftId, supersededSetId: superseded[0]!.setId };
 }
 
 // ── DL8a — which held copies staff may view and destroy ─────────────────────────────────────────────────────────────────

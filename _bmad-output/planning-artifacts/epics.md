@@ -7866,6 +7866,9 @@ So that grief-context dignity is preserved at the architectural layer, not at re
 > ⭐ *2026-12-03:* build decisions recorded — Decision `2026-12-03-548` (author-commit; QE1–QE10). Two questions `-544` did not cover
 > (the download's consent record and activity log; a download prepared before the report) ROUTED to the Panel in one note
 > (`trustee-panel-routing-note-2026-12-03-12-4b-download-after-a-death-report.md`, not yet sent); the build does not wait on them.
+> ⭐ *2026-12-03:* the note SENT and RULED — Decision `2026-12-03-549` (Trustee-ratified): Q1 A (the consent record and activity log
+> stay complete; nothing built); Q2 B (a download prepared before the report and not yet collected is cancelled) — built IN this
+> story (BigDev's choice).
 
 As **a family whose member's death has been reported to the Trust**,
 I want **the member to stay off the public directory, and the member's data download to say nothing about partner offers, for as

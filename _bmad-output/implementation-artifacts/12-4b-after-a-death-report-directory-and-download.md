@@ -8,11 +8,13 @@ PINNED: `bad19ca7` = `origin/main` (2026-12-03, after `git fetch origin`; Story 
 Every `apps/` / `packages/` claim below was derived at the pin on 2026-12-03 by reading the code — treat each as perishable:
 re-locate by FUNCTION, never by line, at Task 0.1.
 
-STATUS: ready-for-dev (2026-12-03 — v1.2). Task 0 DONE: QE1–QE10 accepted as proposed and ASK-1 / ASK-2 ROUTED (BigDev:
+STATUS: ready-for-dev (2026-12-03 — v1.5). ⭐ `-549` Q2 B's build ADDED to this story (BigDev: *"Add it to Story 12.4b"*):
+QE11–QE16 PROPOSED, AC9–AC11, Tasks 0.6–0.8 / 3b / 4b. NEXT IS TASK 0.6 (BigDev answers QE11–QE16), then the author-commit `-550`.
+Earlier: Task 0 DONE: QE1–QE10 accepted as proposed and ASK-1 / ASK-2 ROUTED (BigDev:
 *"proposal accepted, build note for panel"*); author-commit `2026-12-03-548` (`a09badfa`) and the routing note (`16c40d6a`) each
 committed ALONE; the note SENT 2026-12-03 and RULED — Decision `2026-12-03-549` (`bf58c0c9`; DR + KB: *"Q1 A, Q2 B"*): the consent
 record and activity log stay complete (description corrected, nothing built); a download prepared before the report and not yet
-collected is cancelled (TO BUILD — owner BigDev's choice: this story grown, or a new row). NEXT IS TASK 1 (the build does not wait on PQ1 / PQ2).
+collected is cancelled (TO BUILD — owner: this story, BigDev's choice).
 
 GLYPH REGISTER: ⭐ = action / emphasis · ⚠ = hazard. Negations are written in PLAIN WORDS ("No …", "Do NOT …", "is NOT …"), so a
 skim cannot invert them. (`⛔` appears only inside quotations of rulings and code comments that use it.)
@@ -34,7 +36,7 @@ first COMMIT on any branch (`-366` decision 6).
   column, no index — G9).
 - Roster: highest row is Row 63. ⭐ This story adds NO row: it is Row 63 leg (b) (and a dated line on Row 54 (b)).
 - RBAC: no key, no role. Contracts: no change (G13). Member-facing wording: none (I6).
-- Ledger: `main` holds `2026-12-03a`..`d`; this story's creation and validation entries hold `2026-12-03e` and `f` ⇒ its next entries are **≥ `2026-12-03j`** (`g` = Task 0's records, `h` = the sending, `i` = the ruling).
+- Ledger: `main` holds `2026-12-03a`..`d`; this story's creation and validation entries hold `2026-12-03e` and `f` ⇒ its next entries are **≥ `2026-12-03k`** (`g` Task 0, `h` the sending, `i` the ruling, `j` the hold added).
 -->
 
 # Story 12.4b: After a Death Report — the Public Directory and the Data Download `[GOVERNANCE]`
@@ -64,6 +66,7 @@ download prepared BEFORE the report can be fetched after it (ASK-2).
 | Export gate (EXISTING file) | `packages/domain/src/data-export/assemble.ts` `assembleMemberExport` — one `isDeathReportStanding(client, pariwarId, memberId)` read; when it is `true`, both sections are `[]` and neither offer read runs (QE5) |
 | Specs | `packages/domain/tests/integration/member/directory-read.spec.ts` (the "reappears" leg replaced + new legs); `…/member/overlay-three-readers.spec.ts` (header only); `packages/domain/tests/integration/data-export/partner-offer-interests.spec.ts` (new describe); `apps/jobs/tests/data-export.test.ts` (one strict-parse leg, offer rows seeded); `apps/api/tests/integration/public-pages/member-directory.spec.ts` (one route leg) |
 | Decisions built on | `-146` / `-147` (Trustee), `-438` item 6, `-486` R4 A, `-537` Q2 A, `-542`, `-543`, **`-544`** (Trustee — Q1 B, Q2 B) · this story's author-commit **≥ `-548`** |
+| Download hold (`-549` Q2 B — QE11–QE16, PROPOSED) | `packages/domain/src/data-export/` — `isExportHeldByDeathReport` (calls `listStandingDeathReports`) and `cancelHeldExport`; checked at every hand-over point and both request routes (G17) |
 | Roster | Row 63 leg (b) (MET at landing) · Row 54 (b) dated line · Row 17 untouched (closed) |
 
 ## Story
@@ -284,6 +287,26 @@ the directory after a death and on partner-offer records in the download; Part 1
 - **G16 — friction budget.** AC-4 fires only on `apps/mobile/` / `apps/public/` (`scripts/friction-budget/lib.ts`
   `MEMBER_FACING_PREFIXES`). This story touches neither ⇒ no disposition ([[project_friction_budget_baseline_ratchet]]). ⚠ If any
   task drifts into `apps/public/`, a disposition is owed.
+- **G17 — where a download leaves the system** (traced 2026-12-03 at `bad19ca7`, for `-549` Q2 B). The ZIP is decrypted in EXACTLY
+  two places (`decryptExportArtifact`): the app's `GET /api/v1/member/data-export/:id/download` (`data-export/handlers.ts`
+  `download`) and the member-direct grant's `POST /api/v1/member-data-rights/delivery/:grantId/redeem`
+  (`member-data-rights/handlers.ts` `redeemDelivery`). A STAFF-MEDIATED grant is never decrypted in code (`redeemDelivery`:
+  *"A staff-mediated grant is handed over through the administrative process, not pulled down here"*) — its hand-over point is
+  ISSUING it (`grantStaffMediatedDelivery`; likewise `grantMemberDirectDelivery`). Both already refuse an export whose `status`
+  is not `ready` (409).
+  - **The build instant.** The job sets `ready_at = now`, its `now` taken BEFORE `assembleMemberExport` reads the gate
+    (`apps/jobs/src/data-export.ts`); `expires_at = now + DOWNLOAD_WINDOW_MS` (24 h); the vacuum flips past-window rows to
+    `expired` and nulls the artifact. A claim's `created_at` is its filing instant (`listStandingDeathReports` → `filedAt`).
+  - ⚠ **A held download BLOCKS a new one.** The member's `POST /api/v1/member/data-export` returns the ACTIVE export
+    (`findActiveExport`: `pending` / `ready`-unconsumed) instead of creating one (a unique index backs it). So a held `ready`
+    export, merely refused at download, would be handed back on every new request until its 24 h ran out — contradicting
+    `-549` Q2 B's *"a new one can be prepared at once"*. The staff request route (`member-data-rights` `requestExport`) and the
+    active-export reads (`GET …/data-export/:id`, `…/member-data-rights/export/active`) read the same active row.
+  - **The redeem route has no client** (no page in `apps/public` / `apps/mobile` / `apps/admin` reads its errors); the app maps
+    `data_export.expired` → `dataExport.expired` (en / hi, existing).
+  - Untraced (`-549` Not covered): whether a member-direct grant issued late can be redeemed after the export's `expires_at`
+    (`redeemDelivery` checks the artifact, not `expires_at`) — Task 3b.6 traces and records it; it is NOT this story's to fix
+    unless it lets a HELD export out.
 
 ## ⚖️ Build decisions QE1–QE10 — PROPOSED (BigDev answers at Task 0.2; recorded in the author-commit ≥ `-548`)
 
@@ -326,6 +349,40 @@ the directory after a death and on partner-offer records in the download; Part 1
   change. The `-146` sentence and the directory's "no reason for any omission" stay.
 - **QE9 — The `-147` cl.3 re-examination** is recorded as written above, with its result.
 - **QE10 — The routing note's E3 correction** (G14) is recorded in the author-commit; the note body stays unedited.
+
+## ⚖️ Build decisions QE11–QE16 — the download hold (`-549` Q2 B) — PROPOSED (BigDev answers at Task 0.6; author-commit ≥ `-550`)
+
+Ruled (`-549` Q2 B, Trustee): *"Hold it back: once a death is reported, a download prepared earlier and not yet collected is
+cancelled; a new one can be prepared at once and follows the rule."* The person sees the existing expired message. BigDev chose
+this story as its owner (*"Add it to Story 12.4b"*, 2026-12-03).
+
+- **QE11 — "Prepared earlier" = built before a claim that still stands was filed.** An export is HELD when the member's death
+  report stands AND some standing claim was filed at or after the export's `ready_at` (the job's build instant, taken before the
+  gate read — G17). One domain helper, `isExportHeldByDeathReport(db, { pariwarId, memberId, readyAt })`, in
+  `packages/domain/src/data-export/`, CALLING `listStandingDeathReports` (`death-report.ts` unchanged — N1). If the list comes back
+  at its cap (`STANDING_DEATH_REPORTS_LIMIT`), treat as HELD (fail closed). A claim filed DURING a build ⇒ held (over-cancels;
+  safe). Do NOT read it as "held whenever the report stands": an export built AFTER the report already leaves both sections out, and holding it
+  would mean the family could never collect any download while the report stands — so that reading is NOT taken.
+- **QE12 — Checked at every point a download is handed over or authorised:** (1) the app's download; (2) the member-direct redeem;
+  (3) issuing a member-direct or staff-mediated grant (a staff-mediated grant is handed over administratively — issuing it IS the
+  hand-over, G17). And at both REQUEST routes (member and staff) and the active-export reads — see QE14.
+- **QE13 — The cancellation is persisted, then the EXISTING refusal answers.** `cancelHeldExport` flips the row to
+  `status = 'expired'` and nulls the artifact (what the 24 h vacuum does) and that change COMMITS before the route answers:
+  the app → 410 `data_export.expired` (the app shows `dataExport.expired`, en / hi — no new words); the redeem → the existing 404
+  `member_data_rights.grant_not_found`; grant issuance → the existing 409 for an export that is not `ready`. ⚠ Every one of these
+  routes rolls its scope transaction back on a throw — the flip must commit first (commit, then answer), or it is undone.
+  No job change: a held export nobody tries to collect lingers encrypted until the vacuum, and is never handed over.
+- **QE14 — A new download can be prepared at once.** In both request routes and the active-export reads, a held active export is
+  cancelled (QE13) before the route decides "already active": the request then creates a NEW export (built under `-544` Q2 B's
+  gate), and the reads report the held one as `expired`, never `ready`. Without this the held file is handed back on every new
+  request for up to 24 h (G17 ⚠).
+- **QE15 — One audit line per cancellation, never in a member's download.** Action `member_data_export.held_after_report`,
+  NON-PII context `{ export_id }`, actor the system (NOT the member — `audit_history.json` reads only lines whose actor is the
+  member, so it never reaches the family). Staff can see why a download ended early; the member-facing message gives no reason
+  (`-549` Q2 B's cost, as put). ⚠ The microcopy gate does not scan `apps/api`; the action name is not member-facing.
+- **QE16 — Released reports and the rest stay as ruled.** A cancelled download stays cancelled if the report is later released
+  (`-549` Not covered — no restoration); a new one is prepared under the ordinary rule. No contract change, no migration, no new
+  wording, no `apps/mobile` / `apps/public` / `apps/admin` change.
 
 ### ❓ ASKs for BigDev at Task 0.2 (the build of Q1 B / Q2 B does NOT wait on either)
 
@@ -373,6 +430,8 @@ the directory after a death and on partner-offer records in the download; Part 1
 - **I6 — No member-facing word changes.** No i18n key, no copy, no `apps/public` / `apps/mobile` file.
 - **I7 — The directory discloses no reason for an omission** (`-146`): a death-reported member is simply absent, indistinguishable
   from any other omission (no new field, no count of omissions).
+- **I8 — A held download never leaves the system** (`-549` Q2 B): no route decrypts, grants or reports as `ready` an export built
+  before a standing death report; a download built AFTER the report is never held; a new one can always be prepared at once.
 
 ## Acceptance Criteria
 
@@ -441,7 +500,26 @@ the directory after a death and on partner-offer records in the download; Part 1
 8. **AC8 — records at landing (Task 7).** Roster Row 63 (b) MET by a dated line naming the landing commit (and the row's
    `current_status` closed if (a) and (b) are both met — read its closing rule first); Story 12.4's KD-1 and KD-3 and Story 12.1's C4
    (the directory half) get "Closed by" lines; Row 54 (b) a dated line (Q2 B built; counsel's question still open); the epics stub
-   a dated line. Nothing is recorded ahead of its evidence ([[feedback_record_unattested_no_backfill]]).
+   a dated line; `deferred-work.md` 12.4b-PQ2 "Closed by" the landing. Nothing is recorded ahead of its evidence
+   ([[feedback_record_unattested_no_backfill]]).
+9. **AC9 — the hold (QE11–QE13).** `isExportHeldByDeathReport` is true exactly when the report stands AND a standing claim was filed
+   at or after `ready_at`; at each hand-over point (G17 (1)–(3)) a held export is flipped to `expired` with its artifact nulled
+   (COMMITTED), the existing refusal answers, and one QE15 audit line is written. A non-held export behaves exactly as today.
+10. **AC10 — the hold's specs (live DB), each RED-first against the hold removed, each beside a positive control:**
+   - (a) domain (`packages/domain/tests/integration/data-export/`): held ⇔ (report stands AND filed ≥ `ready_at`) — legs: no claim
+     → not held; claim filed BEFORE `ready_at` → not held (built after the report — the ⭐ guard against holding every
+     download); claim filed AFTER `ready_at` → held; that claim released by an innocent finding → not held; a GUILTY finding →
+     still held; another member's claim / another Pariwar's → not held; at the cap → held;
+   - (b) the app download (`apps/api/tests/integration/data-export/…`): held → 410 `data_export.expired`, the row is `expired`
+     with a null artifact AFTER the response (the flip committed — query it from a fresh connection), one audit line; a
+     non-held export of a death-reported member (built after the report) → 200, and its `profile.json` offer sections `[]`;
+   - (c) the member-direct redeem: held → 404 `member_data_rights.grant_not_found`, row flipped; control → the ZIP;
+   - (d) grant issuance, both channels: held → the existing 409, row flipped, NO grant row written; control → a grant;
+   - (e) QE14 — with a held `ready` export, the member's `POST /api/v1/member/data-export` creates a NEW export (a different id,
+     `pending`) and the held one is `expired`; the same for the staff request route; `GET …/data-export/:id` on the held id reports
+     `expired`. ⭐ RED without QE14: the POST returns the held id.
+11. **AC11 — the audit line never reaches the download.** For the member of AC10 (b), a later export's `audit_history.json` holds
+   NO `member_data_export.held_after_report` line (actor ≠ member).
 
 ## Tasks / Subtasks
 
@@ -461,6 +539,10 @@ the directory after a death and on partner-offer records in the download; Part 1
         costs on every option, "How much to trust" disclosing G14; run its E4 commands (an EMPTY result is a finding). Commit it ALONE,
         after the author-commit. BigDev sends it; record the sending in words when it happens ([[feedback_shown_to_panel_means_sent]]).
         Build NOTHING for PQ1 / PQ2.
+  - [ ] 0.6 BigDev answers QE11–QE16 (the download hold, `-549` Q2 B). Record the answers verbatim.
+  - [ ] 0.7 Author-commit ≥ `2026-12-03-550`: QE11–QE16 as answered; BigDev's owner choice (*"Add it to Story 12.4b"*); the G17
+        finding that a held download blocks a new one (QE14); the redeem's late-grant question carried to Task 3b.6. Commit it ALONE.
+  - [ ] 0.8 Records: `deferred-work.md` 12.4b-PQ2 a dated line (owner Story 12.4b, `-550`); epics dated line; ledger.
   - [x] 0.5 Records (additive only, `git diff --numstat` shows 0 deletions): `deferred-work.md` — a new section "Deferred from:
         story 12-4b-…" carrying `12.4b-KD1` / `12.4b-KD2` per ASK-1 / ASK-2's answers; a dated line under 12.3-W6 (QE7); epics.md a
         dated line under Story 12.4b naming the author-commit. Do NOT write any "Closed by" line yet.
@@ -482,6 +564,22 @@ the directory after a death and on partner-offer records in the download; Part 1
         comment citing `-544` Q2 B and the author-commit — and NOT the words "death report" in any file the microcopy gate scans
         (this file is not scanned; TR5).
   - [ ] 3.2 Amend the comment in `apps/api/src/modules/data-export/handlers.ts` (QE5, dated).
+- [ ] **Task 3b — the download hold (AC9; QE11–QE15)**
+  - [ ] 3b.1 `packages/domain/src/data-export/`: `isExportHeldByDeathReport` (calls `listStandingDeathReports` — re-grep the N1
+        fence's import pin for `data-export/` first) and `cancelHeldExport` (flip + null artifact, returns whether it flipped);
+        export them through the package index the routes use.
+  - [ ] 3b.2 The app download (`data-export/handlers.ts` `download`): after the existing consumed / expired / ready guards and
+        BEFORE the decrypt — held ⇒ cancel, commit, audit, 410 `data_export.expired`.
+  - [ ] 3b.3 The redeem (`member-data-rights/handlers.ts` `redeemDelivery`): BEFORE the decrypt — held ⇒ cancel, commit, audit,
+        the existing 404.
+  - [ ] 3b.4 Grant issuance (`grantMemberDirectDelivery`, `grantStaffMediatedDelivery`): where the export row is read — held ⇒
+        cancel, commit, audit, the existing 409; no grant row.
+  - [ ] 3b.5 QE14: both request routes (`data-export` `request`, `member-data-rights` `requestExport`) and the active-export reads
+        cancel a held active export before deciding "already active". Keep the existing concurrency path (the unique-index
+        winner) intact — re-read its comment.
+  - [ ] 3b.6 Trace (record in Completion Notes; do NOT fix unless it lets a HELD export out): can a member-direct grant be redeemed
+        after its export's `expires_at`? (`-549` Not covered.)
+- [ ] **Task 4b — the hold's specs (AC10, AC11)** — RED-first against the hold removed in each route; record the mutant runs.
 - [ ] **Task 4 — export specs (AC5, AC6)** — legs (a)–(h) of AC5, the jobs leg of AC6. RED-first; record the mutant.
 - [ ] **Task 5 — fences** — run the apps/api unit suite (N1); confirm the expected-count map is unchanged.
 - [ ] **Task 6 — verification** — typecheck; eslint on changed files; the domain live specs above + `data-export.spec.ts` +
@@ -499,12 +597,14 @@ the directory after a death and on partner-offer records in the download; Part 1
 
 ### Current state (what this story changes, what must be preserved)
 
-- **Changes:** one predicate in `directory-read.ts` (split + one conjunct); one gate in `assemble.ts`; comments in `overlay.ts`,
-  `directory-read.ts`, `overlay-three-readers.spec.ts`, the export handler; specs.
+- **Changes:** one predicate in `directory-read.ts` (split + one conjunct); one gate in `assemble.ts`; the download hold (a domain
+  helper + checks in the two export route modules — G17); comments in `overlay.ts`, `directory-read.ts`,
+  `overlay-three-readers.spec.ts`, the export handler; specs.
 - **Must be preserved:** the directory's state / moderation / KYC-join / district / paging behaviour (every other leg of
   `directory-read.spec.ts`); the overlay half exactly (the Story 6.4 aggregate, the sticky guilty leg, as-of `now`); the count and
   the page agreeing; every export section other than the two; `readPartnerOfferInterests` and its TR34 legs; `death-report.ts`
-  byte-for-byte.
+  byte-for-byte; every existing download / grant / request behaviour for a member with no standing report (one-time, 24 h,
+  step-up, the three-part staff gate, the active-export idempotency and its unique-index race path).
 
 ### Traps (TR)
 
@@ -559,8 +659,10 @@ assertions on MEMBERSHIP of ids the test seeded, not global counts — except co
   `packages/domain/src/data-export/assemble.ts`, `apps/api/src/modules/data-export/handlers.ts` (comment),
   `packages/domain/tests/integration/member/{directory-read,overlay-three-readers}.spec.ts`,
   `packages/domain/tests/integration/data-export/partner-offer-interests.spec.ts`, `apps/jobs/tests/data-export.test.ts`,
-  `apps/api/tests/integration/public-pages/member-directory.spec.ts`.
-- Records: `.decision-log.md` (≥ `-548`), `deferred-work.md`, `docs/launch-gate-inventory/inventory-roster.md` (Rows 63, 54, 26
+  `apps/api/tests/integration/public-pages/member-directory.spec.ts`; the hold: `packages/domain/src/data-export/` (a new
+  helper file + the package index), `apps/api/src/modules/data-export/handlers.ts`,
+  `apps/api/src/modules/member-data-rights/handlers.ts`, their integration specs, a new domain spec.
+- Records: `.decision-log.md` (`-548`, `-549`, ≥ `-550`), `deferred-work.md`, `docs/launch-gate-inventory/inventory-roster.md` (Rows 63, 54, 26
   pointer), `_bmad-output/planning-artifacts/epics.md` (Story 12.4b dated lines), `sprint-status.yaml`.
 - Not touched: `death-report.ts`, contracts, api-client, `apps/public`, `apps/mobile`, migrations.
 
@@ -618,3 +720,7 @@ assertions on MEMBERSHIP of ids the test seeded, not global counts — except co
   built before a standing report is cancelled at both delivery paths, the existing `dataExport.expired` message reused — TO BUILD;
   its owner (this story grown, or a new row) is BigDev's choice. Note's ⏳ block → RULED; deferred-work 12.4b-PQ1 Closed by,
   12.4b-PQ2 RULED / OPEN; ledger `2026-12-03i`.
+- 2026-12-03 — v1.5: `-549` Q2 B's build ADDED to this story (BigDev: *"Add it to Story 12.4b"*). Traced at `bad19ca7`: the ZIP is
+  decrypted only at the app download and the member-direct redeem; a staff-mediated grant's hand-over is its issuance; ⚠ a held
+  `ready` export would block every new request for up to 24 h (the active-export rule) — QE14. QE11–QE16 PROPOSED; G17; I8;
+  AC9–AC11; Tasks 0.6–0.8, 3b, 4b; AC8 adds 12.4b-PQ2's "Closed by". No code.

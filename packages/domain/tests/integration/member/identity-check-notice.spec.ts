@@ -160,6 +160,38 @@ describe.skipIf(!hasDatabase)('Story 3.13a — readMemberIdentityCheckNotice (li
     expect(await readMemberIdentityCheckNotice(tx, PARIWAR_A, control)).toEqual({ reason: 'details_do_not_match', resend: null });
   });
 
+  it('⭐ Story 3.16a code review P1 — a member with ⛔ live row costs ONE statement (the live-row select): the event stream, the KYC row and the death-report standing are never read — with the control that a live `not_confirmed` runs them', async () => {
+    const { tx, client } = getTx();
+    const memberId = await seedTypedInMember(tx);
+    const control = await seedTypedInMember(tx);
+    await enterAppScope(client, PARIWAR_A);
+    await recordNotConfirmed(client, control);
+    const db = bindScopedDb(client);
+    const statementsOf = async (id: MemberId): Promise<{ notice: unknown; texts: string[] }> => {
+      const spy = vi.spyOn(client, 'query');
+      try {
+        const notice = await readMemberIdentityCheckNotice(db, PARIWAR_A, id);
+        return { notice, texts: sqlTexts(spy) };
+      } finally {
+        spy.mockRestore();
+      }
+    };
+    const none = await statementsOf(memberId);
+    expect(none.notice).toBeNull();
+    expect(none.texts).toHaveLength(1);
+    expect(none.texts[0]).toMatch(/member_identity_validations/);
+    // ⭐ A member CONFIRMED by staff — most members after a check — is the same one statement: the outcome is tested before any fact is read.
+    await recordIdentityValidation(client, { ...CONFIRM, pariwarId: PARIWAR_A, memberId });
+    const confirmed = await statementsOf(memberId);
+    expect(confirmed.notice).toBeNull();
+    expect(confirmed.texts).toHaveLength(1);
+    const held = await statementsOf(control);
+    expect(held.notice).toEqual({ reason: 'details_do_not_match', resend: null });
+    expect(held.texts.length).toBeGreaterThan(1); // the control: the rest of the read DOES run for a member who has a live row
+    expect(held.texts.some((t) => /events_log/.test(t))).toBe(true);
+    expect(held.texts.some((t) => /member_kyc_profiles/.test(t))).toBe(true);
+  });
+
   it('(b) a live `confirmed` through the writer, superseding a `not_confirmed` ⇒ null (the outcome check)', async () => {
     const { tx, client } = getTx();
     const memberId = await seedTypedInMember(tx);

@@ -88,10 +88,12 @@ export function IdentityCheckDetailView({ pariwarId, memberId }: { pariwarId: st
   // shows it the form comes back for it. The line stays either way (nothing was saved).
   const [photosChangedOn, setPhotosChangedOn] = useState<string | null | undefined>(undefined);
   const photosChanged = photosChangedOn !== undefined;
-  const [aadhaarGone, setAadhaarGone] = useState(false);
-  // Story 3.16a (DL7 (b)) — the EARLIER sets' Aadhaar photos known gone (by id): the same "leave at once" rule as `aadhaarGone`, per
-  // photo — an earlier set's destroy must never hide the CURRENT set's Aadhaar photo or its review form.
-  const [earlierGone, setEarlierGone] = useState<ReadonlySet<string>>(() => new Set());
+  // The Aadhaar photos known gone, BY ID — the same "leave at once" rule, per photo, for the current set AND the earlier ones (DL7 (b)): an
+  // earlier set's destroy must never hide the CURRENT set's Aadhaar photo or its review form. Story 3.16a code review P3: ⛔ a bare "the
+  // Aadhaar is gone" flag — a re-send changes WHICH photo is current and the flag outlived it, hiding the NEW set's tile and form until a
+  // reload. The destroy hook names the photo the act was for (its own variables), so a new set's Aadhaar is never marked by an old answer.
+  const [goneAadhaarIds, setGoneAadhaarIds] = useState<ReadonlySet<string>>(() => new Set());
+  const markAadhaarGone = (documentId: string): void => setGoneAadhaarIds((prev) => new Set([...prev, documentId]));
   // "…Reload the page to see where it stands." is advice for a page that could not re-read. When a re-read that FAILED has RECOVERED the
   // page shows where it stands, and the line goes (R54). ⛔ When the FIRST re-read succeeds the line stays: it also says the record is missing.
   const sawRereadFail = useRef(false);
@@ -230,15 +232,13 @@ export function IdentityCheckDetailView({ pariwarId, memberId }: { pariwarId: st
 
   const d = detail.data;
   // What is still held, as far as this page knows: the server's list, less the Aadhaar photo once it is known gone (R54).
-  const photosShown = d.documents === null ? null : (aadhaarGone ? d.documents.filter((x) => x.kind !== 'aadhaar_masked') : d.documents);
+  const photosShown = d.documents === null ? null : d.documents.filter((x) => !(x.kind === 'aadhaar_masked' && goneAadhaarIds.has(x.document_id)));
+  const currentAadhaarGone = d.documents !== null && d.documents.some((x) => x.kind === 'aadhaar_masked' && goneAadhaarIds.has(x.document_id));
   const heldPhotos = photosShown !== null && photosShown.length > 0 ? photosShown : null;
   const earlierShown = d.earlier_documents
-    .map((e) => ({ ...e, documents: e.documents.filter((x) => !earlierGone.has(x.document_id)) }))
+    .map((e) => ({ ...e, documents: e.documents.filter((x) => !goneAadhaarIds.has(x.document_id)) }))
     .filter((e) => e.documents.length > 0);
-  const goneEarlier = (documentId: string | undefined): void => {
-    if (documentId !== undefined) setEarlierGone((prev) => new Set([...prev, documentId]));
-  };
-  const reviewable = d.documents_reviewable && !aadhaarGone && !(photosChanged && photosChangedOn === d.documents_set_id);
+  const reviewable = d.documents_reviewable && !currentAadhaarGone && !(photosChanged && photosChangedOn === d.documents_set_id);
   // A CONFIRMATION that went through ends the check AT ONCE: the member is not awaiting one, whatever the stale data still says.
   const confirmedNow = saved === 'confirmed';
   const deathReported = d.death_reported || refusal === 'death_reported';
@@ -301,13 +301,13 @@ export function IdentityCheckDetailView({ pariwarId, memberId }: { pariwarId: st
           documents={heldPhotos}
           recordWillBeWritten={awaiting}
           onDestroyed={setDestroyed}
-          onDestroyFailed={() => {
+          onDestroyFailed={(documentId) => {
             setDestroyRecordFailed(true);
-            setAadhaarGone(true);
+            markAadhaarGone(documentId);
           }}
-          onAlreadyGone={() => {
+          onAlreadyGone={(documentId) => {
             setDestroyAlreadyGone(true);
-            setAadhaarGone(true);
+            markAadhaarGone(documentId);
           }}
           onSignedOut={signIn}
         />
@@ -322,30 +322,27 @@ export function IdentityCheckDetailView({ pariwarId, memberId }: { pariwarId: st
           <p className="text-sm" data-testid="identity-check-earlier-photos-lead">
             {t.uploads.earlierLead}
           </p>
-          {earlierShown.map((e) => {
-            const aadhaarId = e.documents.find((x) => x.kind === 'aadhaar_masked')?.document_id;
-            return (
-              <div key={e.set_id} data-testid={`identity-check-earlier-set-${e.set_id}`}>
-                <UploadedDocuments
-                  pariwarId={pariwarId}
-                  memberId={memberId}
-                  documents={e.documents}
-                  earlier
-                  recordWillBeWritten={false}
-                  onDestroyed={setDestroyed}
-                  onDestroyFailed={() => {
-                    setDestroyRecordFailed(true);
-                    goneEarlier(aadhaarId);
-                  }}
-                  onAlreadyGone={() => {
-                    setDestroyAlreadyGone(true);
-                    goneEarlier(aadhaarId);
-                  }}
-                  onSignedOut={signIn}
-                />
-              </div>
-            );
-          })}
+          {earlierShown.map((e) => (
+            <div key={e.set_id} data-testid={`identity-check-earlier-set-${e.set_id}`}>
+              <UploadedDocuments
+                pariwarId={pariwarId}
+                memberId={memberId}
+                documents={e.documents}
+                earlier
+                recordWillBeWritten={false}
+                onDestroyed={setDestroyed}
+                onDestroyFailed={(documentId) => {
+                  setDestroyRecordFailed(true);
+                  markAadhaarGone(documentId);
+                }}
+                onAlreadyGone={(documentId) => {
+                  setDestroyAlreadyGone(true);
+                  markAadhaarGone(documentId);
+                }}
+                onSignedOut={signIn}
+              />
+            </div>
+          ))}
         </section>
       ) : null}
       {/* ALWAYS mounted: the destroy act's own line (DL12 (f)) — "Deleted. The stored copy will be removed within a few minutes." —
@@ -390,7 +387,11 @@ export function IdentityCheckDetailView({ pariwarId, memberId }: { pariwarId: st
       </div>
       {/* Story 3.16 (DL9 (d)) — "Check the uploaded photos" FIRST; route A's forms stay below it (the ruled fallback). */}
       {awaiting && reviewable && d.documents_set_id !== null ? (
+        // Story 3.16a code review round 2 — ⭐ `key` = the set, as `DestroyAadhaar`'s is the photo (P2): a re-send can make ANOTHER set
+        // current under a form that already holds a typed reason and note about the photos staff were looking at; "could not
+        // confirm" would then record that text against photos staff never opened.
         <UploadReviewForm
+          key={d.documents_set_id}
           pariwarId={pariwarId}
           memberId={memberId}
           setId={d.documents_set_id}

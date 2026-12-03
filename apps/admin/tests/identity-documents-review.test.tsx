@@ -807,6 +807,152 @@ describe('Story 3.16a — the earlier photos and the new-photos label (DL7 (b), 
     expect(screen.getByTestId('identity-check-upload-review')).toBeInTheDocument();
   });
 
+  // ── Story 3.16a code review P2 / P3 — a re-send swaps the CURRENT set's Aadhaar photo under a page that is already open ───────────────
+  const NEW_SET_RS = '00000000-0000-4000-8000-0000000000c2';
+  const N = (n: number) => `00000000-0000-4000-8000-0000000000d${n}`;
+  const newCurrent = [
+    { document_id: N(1), kind: 'pan_card', captured_at: '2026-12-03T05:30:00.000Z' },
+    { document_id: N(2), kind: 'aadhaar_masked', captured_at: '2026-12-03T05:31:00.000Z' },
+    { document_id: N(3), kind: 'selfie', captured_at: '2026-12-03T05:32:00.000Z' },
+  ];
+
+  it('⭐ code review P3 — "already deleted" for the OLD Aadhaar photo, then a re-send: the NEW set\'s Aadhaar tile and its review form are NOT hidden by it (⛔ a bare flag that outlives the set)', async () => {
+    getIdentityCheckDetail.mockResolvedValueOnce(detail());
+    // After the act the re-read shows the member's RE-SEND: a new current set, the old Aadhaar photo (DOC 2) gone from every set.
+    getIdentityCheckDetail.mockResolvedValue(
+      detail({
+        documents: newCurrent,
+        documents_set_id: NEW_SET_RS,
+        new_set_to_check: true,
+        earlier_documents: [{ set_id: SET_ID, sent_at: '2026-11-29T05:33:00.000Z', documents: [docs[0], docs[2]] }],
+      }),
+    );
+    destroyIdentityDocumentAadhaar.mockRejectedValue(new ApiError(409, 'identity_validation.not_eligible', 'x'));
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    fireEvent.click(await screen.findByTestId('identity-document-destroy-open'));
+    fireEvent.change(screen.getByTestId('identity-document-destroy-note'), { target: { value: 'Showed all twelve digits' } });
+    fireEvent.click(screen.getByTestId('identity-document-destroy-submit'));
+    expect(await screen.findByTestId('identity-document-destroy-already-gone')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('identity-check-new-photos')).toBeInTheDocument()); // the re-read of the NEW set has landed
+    // The OLD photo is gone and told so; the NEW set is shown whole and checkable.
+    expect(destroyIdentityDocumentAadhaar.mock.calls[0]![2]).toEqual({ document_id: DOC(2), note: 'Showed all twelve digits' });
+    const current = screen.getByTestId('identity-documents');
+    expect(within(current).getByTestId('identity-document-aadhaar_masked')).toBeInTheDocument();
+    expect(within(current).getAllByRole('figure')).toHaveLength(3);
+    expect(screen.getByTestId('identity-check-upload-review')).toBeInTheDocument();
+    expect(screen.queryByTestId('identity-check-photos-gone')).toBeNull(); // ⛔ "photos partly gone" — false for the new set
+  });
+
+  it('⭐ code review P3 control — the SAME answer for a photo that is still the current one hides its tile and the form AT ONCE (R54 holds)', async () => {
+    getIdentityCheckDetail.mockResolvedValueOnce(detail());
+    getIdentityCheckDetail.mockRejectedValue(new ApiError(503, 'identity_validation.audit_unavailable', 'x')); // the re-read fails too
+    destroyIdentityDocumentAadhaar.mockRejectedValue(new ApiError(409, 'identity_validation.not_eligible', 'x'));
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    fireEvent.click(await screen.findByTestId('identity-document-destroy-open'));
+    fireEvent.change(screen.getByTestId('identity-document-destroy-note'), { target: { value: 'Showed all twelve digits' } });
+    fireEvent.click(screen.getByTestId('identity-document-destroy-submit'));
+    expect(await screen.findByTestId('identity-document-destroy-already-gone')).toBeInTheDocument();
+    expect(await screen.findByTestId('identity-check-refresh-error')).toBeInTheDocument();
+    expect(screen.queryByTestId('identity-document-aadhaar_masked')).toBeNull();
+    expect(screen.queryByTestId('identity-check-upload-review')).toBeNull();
+    expect(screen.getByTestId('identity-document-pan_card')).toBeInTheDocument(); // the stale page is still shown — it was ⛔ replaced by an error view
+  });
+
+  it('⭐ code review P2 — an OPEN destroy form belongs to the photo it was opened on: when a re-send swaps the current Aadhaar, the form closes and its note is gone (⛔ a note about one photo sent against another)', async () => {
+    getIdentityCheckDetail.mockResolvedValueOnce(detail({ earlier_documents: [earlier] }));
+    getIdentityCheckDetail.mockResolvedValue(
+      detail({
+        documents: newCurrent,
+        documents_set_id: NEW_SET_RS,
+        new_set_to_check: true,
+        earlier_documents: [{ ...earlier, documents: [earlier.documents[0], earlier.documents[2]] }],
+      }),
+    );
+    destroyIdentityDocumentAadhaar.mockResolvedValue({ document_id: E(2), record_written: false, object_deleted: true });
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    const current = await screen.findByTestId('identity-documents');
+    fireEvent.click(within(current).getByTestId('identity-document-destroy-open'));
+    fireEvent.change(within(current).getByTestId('identity-document-destroy-note'), { target: { value: 'About the OLD photo' } });
+    // A re-read arrives from another act on the page (an EARLIER tile's destroy) while the current form is open: the member has re-sent.
+    const old = screen.getByTestId(`identity-check-earlier-set-${EARLIER_SET}`);
+    fireEvent.click(within(old).getByTestId('identity-document-destroy-open'));
+    fireEvent.change(within(old).getByTestId('identity-document-destroy-note'), { target: { value: 'Old photo showed the number' } });
+    fireEvent.click(within(old).getByTestId('identity-document-destroy-submit'));
+    await waitFor(() => expect(screen.getByTestId('identity-check-new-photos')).toBeInTheDocument());
+    const swapped = screen.getByTestId('identity-documents');
+    expect(within(swapped).queryByTestId('identity-document-destroy-form')).toBeNull(); // the form for the OLD photo did not follow to the new one
+    fireEvent.click(within(swapped).getByTestId('identity-document-destroy-open'));
+    expect(within(swapped).getByTestId('identity-document-destroy-note')).toHaveValue(''); // ⛔ "About the OLD photo"
+    expect(destroyIdentityDocumentAadhaar).toHaveBeenCalledTimes(1); // only the earlier tile's act was sent
+  });
+
+  const swappedDetail = () =>
+    detail({
+      documents: newCurrent,
+      documents_set_id: NEW_SET_RS,
+      new_set_to_check: true,
+      earlier_documents: [{ ...earlier, documents: [earlier.documents[0], earlier.documents[2]] }],
+    });
+
+  it('⭐ code review round 2 — an OPEN review form belongs to the set staff were looking at: when a re-send makes another set current, its typed reason and note are gone (⛔ a decision about one set’s photos recorded against another’s)', async () => {
+    getIdentityCheckDetail.mockResolvedValueOnce(detail({ earlier_documents: [earlier] }));
+    getIdentityCheckDetail.mockResolvedValue(swappedDetail());
+    destroyIdentityDocumentAadhaar.mockResolvedValue({ document_id: E(2), record_written: false, object_deleted: true });
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    fireEvent.change(await screen.findByTestId('upload-review-reason'), { target: { value: 'documents_unreadable' } });
+    fireEvent.change(screen.getByTestId('upload-review-note'), { target: { value: 'About the OLD photos' } });
+    // A re-read arrives from another act on the page (an EARLIER tile's destroy) while the review form holds typed text: the member has re-sent.
+    const old = screen.getByTestId(`identity-check-earlier-set-${EARLIER_SET}`);
+    fireEvent.click(within(old).getByTestId('identity-document-destroy-open'));
+    fireEvent.change(within(old).getByTestId('identity-document-destroy-note'), { target: { value: 'Old photo showed the number' } });
+    fireEvent.click(within(old).getByTestId('identity-document-destroy-submit'));
+    await waitFor(() => expect(screen.getByTestId('identity-check-new-photos')).toBeInTheDocument());
+    expect(screen.getByTestId('upload-review-reason')).toHaveValue(''); // ⛔ "documents_unreadable"
+    expect(screen.getByTestId('upload-review-note')).toHaveValue(''); // ⛔ "About the OLD photos"
+    fireEvent.click(screen.getByTestId('upload-review-could-not-confirm'));
+    expect(recordIdentityDocumentsReview).not.toHaveBeenCalled(); // a reason is asked for again — nothing about the new photos was decided
+  });
+
+  it('⭐ code review round 2 control — a re-read that shows the SAME current set keeps what staff typed (the key is the set, ⛔ the render)', async () => {
+    getIdentityCheckDetail.mockResolvedValue(detail({ earlier_documents: [earlier] }));
+    destroyIdentityDocumentAadhaar.mockResolvedValue({ document_id: E(2), record_written: false, object_deleted: true });
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    fireEvent.change(await screen.findByTestId('upload-review-reason'), { target: { value: 'photo_does_not_match' } });
+    fireEvent.change(screen.getByTestId('upload-review-note'), { target: { value: 'The selfie is someone else' } });
+    const old = screen.getByTestId(`identity-check-earlier-set-${EARLIER_SET}`);
+    fireEvent.click(within(old).getByTestId('identity-document-destroy-open'));
+    fireEvent.change(within(old).getByTestId('identity-document-destroy-note'), { target: { value: 'Old photo showed the number' } });
+    fireEvent.click(within(old).getByTestId('identity-document-destroy-submit'));
+    await waitFor(() => expect(getIdentityCheckDetail).toHaveBeenCalledTimes(2)); // the re-read ran
+    expect(screen.getByTestId('upload-review-reason')).toHaveValue('photo_does_not_match');
+    expect(screen.getByTestId('upload-review-note')).toHaveValue('The selfie is someone else');
+  });
+
+  it('⭐ code review round 2 — a 409 "already deleted" for the OLD photo that lands AFTER a re-read already showed the NEW set marks the OLD photo (the one the act named), ⛔ the new set’s Aadhaar', async () => {
+    getIdentityCheckDetail.mockResolvedValueOnce(detail({ earlier_documents: [earlier] }));
+    getIdentityCheckDetail.mockResolvedValue(swappedDetail());
+    let rejectCurrent: (e: unknown) => void = () => undefined;
+    destroyIdentityDocumentAadhaar
+      .mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectCurrent = reject; })) // the CURRENT tile's act (photo DOC 2): in flight
+      .mockResolvedValueOnce({ document_id: E(2), record_written: false, object_deleted: true }); // an EARLIER tile's act
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    const current = await screen.findByTestId('identity-documents');
+    fireEvent.click(within(current).getByTestId('identity-document-destroy-open'));
+    fireEvent.change(within(current).getByTestId('identity-document-destroy-note'), { target: { value: 'Showed all twelve digits' } });
+    fireEvent.click(within(current).getByTestId('identity-document-destroy-submit'));
+    await waitFor(() => expect(destroyIdentityDocumentAadhaar).toHaveBeenCalledTimes(1));
+    const old = screen.getByTestId(`identity-check-earlier-set-${EARLIER_SET}`);
+    fireEvent.click(within(old).getByTestId('identity-document-destroy-open'));
+    fireEvent.change(within(old).getByTestId('identity-document-destroy-note'), { target: { value: 'Old photo showed the number' } });
+    fireEvent.click(within(old).getByTestId('identity-document-destroy-submit'));
+    await waitFor(() => expect(screen.getByTestId('identity-check-new-photos')).toBeInTheDocument()); // the page already shows the NEW set ...
+    rejectCurrent(new ApiError(409, 'identity_validation.not_eligible', 'x')); // ... when the answer for the OLD photo lands
+    expect(await screen.findByTestId('identity-document-destroy-already-gone')).toBeInTheDocument();
+    const swapped = screen.getByTestId('identity-documents');
+    expect(within(swapped).getByTestId('identity-document-aadhaar_masked')).toBeInTheDocument(); // ⛔ hidden: it is the NEW set's photo
+    expect(screen.getByTestId('identity-check-upload-review')).toBeInTheDocument();
+  });
+
   it('⭐ AC 7 — a save after a re-send (400 `invalid_shape`) shows the approved "photos changed" line and re-reads the detail', async () => {
     getIdentityCheckDetail.mockResolvedValue(detail());
     recordIdentityDocumentsReview.mockRejectedValue(new ApiError(400, 'identity_validation.invalid_shape', 'x'));

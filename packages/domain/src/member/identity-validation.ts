@@ -184,29 +184,11 @@ export function identityDocumentResendIneligibility(facts: IdentityDocumentResen
 }
 
 /**
- * Assemble DL3's facts for ONE member (Story 3.16a). The lifecycle state is the UNBOUNDED replay and the moderation overlay is
- * folded as `recordIdentityValidation` reads them for 3.13's rule; the KYC standing is the plaintext columns only (⛔ ciphertext
- * — the notice read's N3); the live row and the "sent after" comparison are ONE statement (the comparison in SQL). ⛔ Lock: a
- * write calls it AFTER the intake lock and passes the death report it read there. Throws on a KYC strength outside the enum.
+ * The member's LIVE validation row as DL3 reads it: `outcome` + `not_confirmed_reason` (Story 3.13a N3's allow-list) and ONE
+ * boolean — the current set was sent strictly after this row was decided — compared IN SQL (`decided_at` is a predicate, ⛔ a
+ * selected value). One indexed statement; `undefined` when the member has no live row (nearly every member).
  */
-export async function readIdentityDocumentResendFacts(
-  db: Db,
-  pariwarId: PariwarId,
-  memberId: MemberId,
-  opts: { readonly deathReported: boolean; readonly routeClosed: boolean | undefined },
-): Promise<IdentityDocumentResendFacts> {
-  const state = await getCurrentMemberState(db, memberId);
-  const overlay = await getCurrentMemberModerationOverlay(db, memberId);
-  const kycRows = await db.execute<{ verification_strength: string; trustee_verified: boolean; digilocker: boolean }>(sql`
-    SELECT k.verification_strength::text AS verification_strength, k.trustee_verified, (k.source = 'digilocker') AS digilocker
-      FROM member_kyc_profiles k
-     WHERE k.pariwar_id = ${pariwarId} AND k.member_id = ${memberId}`);
-  const k = kycRows.rows[0];
-  if (k !== undefined && !(MEMBER_KYC_VERIFICATION_STRENGTHS as readonly string[]).includes(k.verification_strength)) {
-    throw new Error(`[identity-validation] member ${memberId}: unknown KYC strength ${k.verification_strength}`);
-  }
-  // The live row: `outcome` + `not_confirmed_reason` selected (Story 3.13a N3's allow-list), and ONE boolean — the current set was
-  // sent strictly after this row was decided — compared IN SQL (`decided_at` is a predicate, ⛔ a selected value).
+async function readLiveValidationFact(db: Db, pariwarId: PariwarId, memberId: MemberId) {
   const [live] = await db
     .select({
       outcome: memberIdentityValidations.outcome,
@@ -225,6 +207,38 @@ export async function readIdentityDocumentResendFacts(
       ),
     )
     .limit(1);
+  return live;
+}
+type LiveValidationFact = NonNullable<Awaited<ReturnType<typeof readLiveValidationFact>>>;
+
+/**
+ * Assemble DL3's facts for ONE member (Story 3.16a). The lifecycle state is the UNBOUNDED replay and the moderation overlay is
+ * folded as `recordIdentityValidation` reads them for 3.13's rule; the KYC standing is the plaintext columns only (⛔ ciphertext
+ * — the notice read's N3); the live row and the "sent after" comparison are ONE statement (the comparison in SQL). ⛔ Lock: a
+ * write calls it AFTER the intake lock and passes the death report it read there. Throws on a KYC strength outside the enum.
+ */
+export async function readIdentityDocumentResendFacts(
+  db: Db,
+  pariwarId: PariwarId,
+  memberId: MemberId,
+  opts: {
+    readonly deathReported: boolean;
+    readonly routeClosed: boolean | undefined;
+    /** The live row, when the caller has ALREADY read it with {@link readLiveValidationFact} (the notice does, to return early) — read here otherwise. */
+    readonly live?: LiveValidationFact;
+  },
+): Promise<IdentityDocumentResendFacts> {
+  const state = await getCurrentMemberState(db, memberId);
+  const overlay = await getCurrentMemberModerationOverlay(db, memberId);
+  const kycRows = await db.execute<{ verification_strength: string; trustee_verified: boolean; digilocker: boolean }>(sql`
+    SELECT k.verification_strength::text AS verification_strength, k.trustee_verified, (k.source = 'digilocker') AS digilocker
+      FROM member_kyc_profiles k
+     WHERE k.pariwar_id = ${pariwarId} AND k.member_id = ${memberId}`);
+  const k = kycRows.rows[0];
+  if (k !== undefined && !(MEMBER_KYC_VERIFICATION_STRENGTHS as readonly string[]).includes(k.verification_strength)) {
+    throw new Error(`[identity-validation] member ${memberId}: unknown KYC strength ${k.verification_strength}`);
+  }
+  const live = opts.live ?? (await readLiveValidationFact(db, pariwarId, memberId));
   return {
     state,
     moderationStatus: overlay.status,
@@ -917,7 +931,8 @@ export interface MemberIdentityCheckNotice {
  * evidence / document kind, ⛔ `validation_id`) — Story 3.16a adds ONE boolean beside them, "the current set was sent after
  * this row was decided" (compared IN SQL on `decided_at` and the current set's `submitted_at`; neither leaves the database);
  * the KYC standing is plaintext columns only (strength, verified, whether DigiLocker wrote it), ⛔ `getMemberKycProfile` (its
- * select loads the identity ciphertext). All of it is `readIdentityDocumentResendFacts`.
+ * select loads the identity ciphertext). The live row is `readLiveValidationFact` (read FIRST — a member with none, or a
+ * `confirmed` one, costs that ONE statement and returns: code review P1); the rest is `readIdentityDocumentResendFacts`.
  * Story 3.16a DL9 — `resend` is DL3's answer (`identityDocumentResendIneligibility`, CALLED); the fallback seam is resolved
  * by the caller (`resolveRouteClosed` — the API holds it; omitted ⇒ treated as closed) and asked ONLY when DL3's steps 1–6 have not already answered, so
  * a read costs at most one lookup.
@@ -933,15 +948,18 @@ export async function readMemberIdentityCheckNotice(
   memberId: MemberId,
   opts: { readonly resolveRouteClosed?: (state: MemberLifecycleState) => Promise<boolean> } = {},
 ): Promise<MemberIdentityCheckNotice | null> {
-  const facts = await readIdentityDocumentResendFacts(db, pariwarId, memberId, {
-    deathReported: await isDeathReportStanding(db, pariwarId, memberId),
-    routeClosed: undefined,
-  });
-  const live = facts.live;
-  if (live === null || live.outcome !== 'not_confirmed') return null;
+  // ⭐ Code review P1 — the LIVE ROW FIRST, then return: it is ONE indexed statement and nearly every member has none, while the facts
+  // below replay the member's event stream twice and read three more tables. This route answers every Home focus and foreground.
+  const live = await readLiveValidationFact(db, pariwarId, memberId);
+  if (live === undefined || live.outcome !== 'not_confirmed') return null;
   if (live.notConfirmedReason === null) {
     throw new Error(`[identity-validation] member ${memberId}: a live not_confirmed act carries no reason`);
   }
+  const facts = await readIdentityDocumentResendFacts(db, pariwarId, memberId, {
+    deathReported: await isDeathReportStanding(db, pariwarId, memberId),
+    routeClosed: undefined,
+    live,
+  });
   if (identityValidationIneligibility(facts) !== null) return null;
   if (facts.deathReported) return null;
   // DL3 first WITHOUT the seam — only a member DL3 would otherwise admit needs it (steps 1–6 answer everyone else).

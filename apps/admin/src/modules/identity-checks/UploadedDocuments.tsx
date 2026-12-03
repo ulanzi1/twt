@@ -152,11 +152,11 @@ export function UploadedDocuments({
   onDestroyed: (r: IdentityCheckAadhaarDestroyResponse) => void;
   /**
    * The destroy act's RECORD could not be written AFTER the photo was deleted (a 503) — handed UP for the same reason (code review
-   * R28): the forced re-read drops the photo and unmounts this section with the failure line inside it.
+   * R28): the forced re-read drops the photo and unmounts this section with the failure line inside it. Told WHICH photo (code review P3).
    */
-  onDestroyFailed: () => void;
-  /** The destroy found the Aadhaar photo ALREADY gone (a 409) — handed UP for the same reason: the re-read may drop the tile and the form (story R53). */
-  onAlreadyGone: () => void;
+  onDestroyFailed: (documentId: string) => void;
+  /** The destroy found the Aadhaar photo ALREADY gone (a 409) — handed UP for the same reason: the re-read may drop the tile and the form (story R53). Told WHICH photo (code review P3). */
+  onAlreadyGone: (documentId: string) => void;
   /** A destroy answered 401 — the session ended: sign in again (route A's and the E form's do the same). */
   onSignedOut: () => void;
 }): ReactElement {
@@ -169,7 +169,10 @@ export function UploadedDocuments({
         ))}
       </div>
       {aadhaar !== undefined ? (
+        // Story 3.16a code review P2 — ⭐ `key` = the photo: a re-send can swap the current set's Aadhaar under an OPEN form, and the
+        // form (its note, its idempotency key) belongs to the photo staff were looking at when they opened it, ⛔ to "the current one".
         <DestroyAadhaar
+          key={aadhaar.document_id}
           pariwarId={pariwarId}
           memberId={memberId}
           documentId={aadhaar.document_id}
@@ -200,8 +203,8 @@ function DestroyAadhaar({
   documentId: string;
   recordWillBeWritten: boolean;
   onDestroyed: (r: IdentityCheckAadhaarDestroyResponse) => void;
-  onDestroyFailed: () => void;
-  onAlreadyGone: () => void;
+  onDestroyFailed: (documentId: string) => void;
+  onAlreadyGone: (documentId: string) => void;
   onSignedOut: () => void;
 }): ReactElement {
   // The PAGE's outcomes ride on the HOOK (code review round 2, C5): per-call callbacks are dropped once this form unmounts, and a re-read

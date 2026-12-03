@@ -252,10 +252,16 @@ export function useRecordIdentityDocumentsReview(
 export interface DestroyListeners {
   /** The act went through: its outcome. */
   readonly onDestroyed?: (r: IdentityCheckAadhaarDestroyResponse) => void;
-  /** The photo IS deleted but the RECORD of it could not be written (a 503). */
-  readonly onRecordNotWritten?: () => void;
-  /** The act found the Aadhaar photo already gone — another staff member deleted it first (a 409 `not_eligible`; 3.16-W16, story R53). */
-  readonly onAlreadyGone?: () => void;
+  /**
+   * The photo IS deleted but the RECORD of it could not be written (a 503). Story 3.16a code review P3 — told WHICH photo (the one the
+   * act named, from the mutation's own variables), so the page marks THAT photo gone ⛔ "the current Aadhaar", which a re-send can change.
+   */
+  readonly onRecordNotWritten?: (documentId: string) => void;
+  /**
+   * The act found the Aadhaar photo already gone — another staff member deleted it first (a 409 `not_eligible`; 3.16-W16, story R53).
+   * Told which photo, as above.
+   */
+  readonly onAlreadyGone?: (documentId: string) => void;
   /** The session ended (a 401): sign in again. */
   readonly onSignedOut?: () => void;
 }
@@ -284,7 +290,7 @@ export function useDestroyIdentityDocumentAadhaar(
       onDestroyed?.(r);
       refresh();
     },
-    onError: (err) => {
+    onError: (err, { body }) => {
       if (!(err instanceof api.ApiError)) return;
       // Code review R28 / round 2 C8 (patch-diff review F8's rule, here too): every detail read is an AUDITED one, so only an answer
       // that CHANGES what the page may show re-reads — ⛔ a 401 (a sign-in), a missing display name, a 429, a 400, a 5xx.
@@ -292,8 +298,8 @@ export function useDestroyIdentityDocumentAadhaar(
         onSignedOut?.();
         return;
       }
-      if (err.status === 503 && err.code === 'identity_validation.audit_unavailable') onRecordNotWritten?.();
-      if (isAlreadyGone(err)) onAlreadyGone?.();
+      if (err.status === 503 && err.code === 'identity_validation.audit_unavailable') onRecordNotWritten?.(body.document_id);
+      if (isAlreadyGone(err)) onAlreadyGone?.(body.document_id);
       if (destroyFailureChangesThePage(err)) refresh();
     },
   });

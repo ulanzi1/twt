@@ -2266,6 +2266,9 @@ changes how an identity counts as verified — and so who passes Story 6.39's id
 > **2026-12-03 — BUILT on the story branch, ⛔ landed** (`bmad-dev-story 3.16a`; `fb562d91` schema + domain, `9872a32a` contracts + API,
 > `ec9c8e20` + `cd5618a6` admin, `07080be4` mobile + the ruled words). The earlier set is kept and staff can open and delete its photos;
 > a meeting stays open on the card. ⏳ Owed before `review`: the Android pass (Task 7.1) and the PR's `ci.yml` run. Row stays `in-progress`.
+>
+> **2026-12-03 — LANDED** (PR #370, fast-forwarded to `main`, `215b4f2b..522e3998`, 21 commits; `ci.yml` 41 / 41 on the PR tip and on `main`; code review ran two
+> rounds before it). Row `3-16a-resend-unclear-identity-photos` → `done`. ⛔ Not go-live: roster Row 61 holds it (its (i) is MET by this landing).
 
 As a member whose identity photos staff could not read, I want to send them again from my phone, so that I can finish the identity check
 without a meeting.

@@ -15840,6 +15840,7 @@ blocks the build or the merge; go-live of the uploads is held by roster Row 61 `
     photos staff could not read is offered "Send new photos" on Home's card with the new how line `2026-12-02-547` Q1 A approved (both
     languages), sends three new photos from `(identity)/send-photos`, and the card then says "We have your new photos. Staff will check
     them." (Q2 B); staff see "New photos to check" and the earlier photos. Go-live stays held by roster Row 61 (a) and (i).
+  - **2026-12-03 — LANDED:** the commits above are on `main` (PR #370, `215b4f2b..522e3998`, SHAs unchanged). Roster Row 61 (i) is MET by it; go-live is ⛔ moved (Row 61 (a), (e) and the rest stay open).
 - **3.16-DL11c — the fraud process and the at-death identity check cannot see the copies.** The Panel was told of Q4 B: *"The member's
   documents are there if staff, the fraud process or the after-death check need them."* Only STAFF (the identity-check console) are
   built; BOTH other readers are missing — a fraud-register reader (owner: the fraud register's owner) and a claim-console reader in
@@ -15884,6 +15885,7 @@ Source: `bmad-code-review 3.16 on worktree`, round 1 — the findings and the 27
     the commits reach `main`. The "destroy" half (a re-send after staff deleted an Aadhaar photo that showed the whole number) is **not
     addressed**: `-531` Q1 (b) B rules the re-send for "could not be read" only, so after `aadhaar_number_visible` the re-send rule
     answers `other_reason` and the member is offered a meeting; widening it is the Panel's.
+  - **2026-12-03 — LANDED:** the "unreadable photo" half's commits are on `main` (PR #370, `522e3998`); the "destroy" half is ⛔ addressed, as above.
 - **3.16-W6 — a missing staff display name blocks the destroy act even when no 3.13 record is written** (`pending-fee`, confirmed, a standing death
   report). Family 8 says a missing name blocks; DL8 is silent on the no-record paths. Owner: BigDev. Trigger: a staff member reports a blocked destroy.
 - **3.16-W7 — contract hygiene.** The A-route request schema accepts `uploaded_documents` and the two upload-only reasons, then always answers 400 from
@@ -15982,3 +15984,10 @@ Observed during the pass, OUTSIDE this story's code; escalated, ⛔ planned or h
   `apps/admin` reads them, so after two or more re-sends staff see several unlabelled blocks of three tiles under one "Earlier photos" heading. No AC or
   DL asks for a date; a date label is a staff word (BigDev's to approve). Owner: BigDev. Trigger: a staff report, or the first member with more than one
   earlier set. [apps/admin/src/modules/identity-checks/IdentityCheckDetailPage.tsx:312-353; packages/contracts/src/members/identity-check.ts:204]
+
+- **3.16a-CF1 — two unrelated flaky tests on `main`, seen at the 3.16a landing (`ci.yml` run `47084007477`, attempts 1 and 2; attempt 3 green).** (1)
+  `apps/admin/tests/field-worker-register-page.test.tsx` — *"a 201 shows the returned field_worker_id and 'registered, awaiting approval'; the heading takes
+  focus"*: the focus assertion saw the `<h2 tabindex="-1">` instead of `document.body` (jsdom focus timing). (2) `apps/mobile/tests/unit/wa-signup-step-render.test.ts`
+  AC8 (Platform.OS = android) — *"the box appearing and the reminder opening are each spoken once"*: the announcement spy was called 0 times instead of 1. Neither file,
+  nor the code under it, is touched by 3.16a; both passed on the PR run at the SAME commit `522e3998` (admin 2,678 / 2,678). ⛔ Fixed here. Owner: BigDev. **Trigger:**
+  the next red `test` job on `main` or a PR that names either file; fix each by `waitFor` on the effect it asserts (the 12.4 flakes' shape, PRs #367 / #368).

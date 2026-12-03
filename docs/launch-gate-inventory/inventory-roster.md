@@ -1600,7 +1600,7 @@ a production build, the browser console (⛔ captured), the member app.
   **(h)** ⏳ OPEN — the member words promise deletion on withdrawal or erasure only once row `3-14` makes those routes reachable;
   **(i)** ⏳ OPEN — row `3-16a-resend-unclear-identity-photos` on `main` (the re-send `-531` Q1 (b) B ruled).
 - **target_date:** before the first member joins in production (relative-to-fact).
-- **current_status:** `open` <2026-11-29 — ruled (`-531`) and decided (`-532`); ⛔ built> <2026-11-30 — condition **(f)** MET (Closed by [Decision 2026-11-30-534](../../.decision-log.md#decision-2026-11-30-534)); (a)–(e), (g)–(i) open>
+- **current_status:** `open` <2026-11-29 — ruled (`-531`) and decided (`-532`); ⛔ built> <2026-11-30 — condition **(f)** MET (Closed by [Decision 2026-11-30-534](../../.decision-log.md#decision-2026-11-30-534)); (a)–(e), (g)–(i) open> <2026-12-03 — condition **(i)** MET (row `3-16a` on `main`: PR #370, `522e3998`); (f) MET earlier; (a)–(e), (g), (h) open>
 - **closure_evidence_link:** none yet. The ruling: the routing note `trustee-panel-routing-note-2026-11-29-3-16-uploaded-identity-documents.md`
   (RULED block).
 - **missed_target_escalation_log:** (empty)
@@ -1929,6 +1929,10 @@ a production build, the browser console (⛔ captured), the member app.
     spoken output), a camera capture through the Aadhaar gate (the AVD), English (Hindi only), a physical phone. **Found, not this
     story's:** sign-in refuses a 10-digit number starting `91` (`deferred-work.md` 3.16a-DP1). (e) stays ⏳ OPEN (a physical phone and
     the gallery check are its own criteria).
+   - **2026-12-03 — leg (i) MET: Story 3.16a is on `main`** (PR #370, fast-forwarded `215b4f2b..522e3998`, 21 commits, SHAs unchanged; `ci.yml` on the PR tip `522e3998`, run `47079190112`: 41 / 41; and on `main`, run `47084007477`: 41 / 41 on attempt 3 — attempt 1 was 40 / 41 (`test` red: `apps/admin/tests/field-worker-register-page.test.tsx`, *"a 201 shows the returned field_worker_id … the heading takes focus"*, a focus assertion in a file this landing did not touch and that passed on the PR run) and attempt 2 was 40 / 41 (`test` red: `apps/mobile/tests/unit/wa-signup-step-render.test.ts`, AC8, an announcement spy called 0 times instead of 1, a file this landing did not touch and that passed on the PR run); each re-run only the failed job, `integration-tests` green on attempt 1.
+     The criterion is that row `3-16a-resend-unclear-identity-photos` is on `main`, and it is. **(a):** its "reflected" half is now met — the build is on `main`, the
+     `-547` words are in `en` and `hi` byte for byte — and it waits only on BigDev's call on the consent screen's 30-day sentence (add it, or record that it is not
+     added); ⛔ marked MET. **(e)** stays ⏳ OPEN: a physical phone, the gallery check, speech heard aloud. (b)–(d), (g), (h) unchanged. Not go-live (merge ≠ go-live).
    - **2026-12-03 — leg (e), Story 3.16a's Home card under TalkBack (code review D1; BigDev: "1"):** RAN on the Pixel_9 AVD (Android 15, Hindi;
      ⛔ a physical phone), TalkBack ON with Google TTS DISABLED, so what TalkBack would speak is read from its log (⛔ heard aloud); a dev client
      from the story branch at `8bd495dc` on Metro, a fresh throwaway database, a member signed up by the real OTP routes and SEEDED to "could not be

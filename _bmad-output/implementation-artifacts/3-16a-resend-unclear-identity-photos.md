@@ -64,7 +64,7 @@ every ref AND every worktree (`.claude/worktrees/*`) immediately before use, and
 
 # Story 3.16a: A Person Whose ID Photos Were Too Unclear to Check Can Send Them Again
 
-Status: review
+Status: done
 
 ## Story
 
@@ -729,9 +729,10 @@ Story 3.16's flow, ⛔ this one.
 - [ ] **Task 7 — device pass + gates (AC: 16, 17)**
   - [x] 7.1 The Android pass in Hindi (TalkBack on and off), per screen; record what was NOT reached and why.
   - [x] 7.2 The friction-budget declaration for the `apps/mobile/` changes (a `friction-budget.md` row or a disposition), committed.
-  - [ ] 7.3 `ci:local` on a fresh container; the PR's `ci.yml`. — ⏳ the LOCAL half run (40 / 41 at `fd24a933`, the one red known flake
-        #13, green alone); the PR's `ci.yml` OWED at landing. Moved to `review` with this open by BigDev's choice (2026-12-03: *"1"* —
-        "move to review now"), see the Completion Notes.
+  - [x] 7.3 `ci:local` on a fresh container; the PR's `ci.yml`. — the LOCAL half run (40 / 41 at `fd24a933`, the one red known flake
+        #13, green alone); the PR's `ci.yml` run `47079190112`: 41 / 41 at the tip `522e3998` (PR #370); and on `main` after the landing,
+        run `47084007477`: 41 / 41 on attempt 3 (see the Completion Notes — "Landed"). Moved to `review` with this open by BigDev's
+        choice (2026-12-03: *"1"* — "move to review now"); closed at the landing, ⛔ re-run locally on the final tip.
 - [x] **Task 8 — records (AC: 18)** — W5 / DL11a "Closed by", `3.13a-G3` dated line, Row 61 (a) / (i) / (f) dated lines, the stub,
   the row and the ledger.
 
@@ -1176,6 +1177,11 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.16a` (2026-12-03), in the
 - Task 4.3, re-run on a PRODUCTION build (BigDev: *"do the browser pass"*): `vite build` + `vite preview` at `79f212cd`, the Mac's
   Chrome — every leg green and checked in the DB, plus an earlier Aadhaar deleted after the member was confirmed (⛔ record). Roster
   Row 61 (f) dated line. The launcher was deleted after.
+- **Landed 2026-12-03** (BigDev: *"land it"*; `scripts/land.sh 370`, every check passed first): PR #370 fast-forwarded to `main`, `215b4f2b..522e3998`, 21 commits,
+  SHAs unchanged; merge commit `522e3998`. `ci.yml` on the PR tip `522e3998`, run `47079190112`: 41 / 41; and on `main`, run `47084007477`: 41 / 41 on attempt 3 — attempt 1 was 40 / 41 (`test` red: `apps/admin/tests/field-worker-register-page.test.tsx`, *"a 201 shows the returned field_worker_id … the heading takes focus"*, a focus assertion in a file this landing did not touch and that passed on the PR run) and attempt 2 was 40 / 41 (`test` red: `apps/mobile/tests/unit/wa-signup-step-render.test.ts`, AC8, an announcement spy called 0 times instead of 1, a file this landing did not touch and that passed on the PR run); each re-run only the failed job, `integration-tests` green on attempt 1.
+  Roster Row 61 **(i) MET** by the landing; **(a)** — its "reflected" half is now met (the build is on `main`) — waits only on BigDev's call on the consent
+  screen's 30-day sentence, ⛔ marked MET; **(e)** stays ⏳ OPEN (a physical phone, the gallery check, speech heard aloud). ⛔ Not go-live (merge ≠ go-live).
+  Two unrelated flaky tests on `main` are ⛔ fixed here (`deferred-work.md` 3.16a-CF1).
 
 ### File List
 
@@ -1219,6 +1225,7 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.16a` (2026-12-03), in the
 |---|---|---|
 | v1.0 | 2026-12-02 | Created (`bmad-create-story 3.16a`): backlog → ready-for-dev. DL1–DL14 PROPOSED; O1–O5 for BigDev at Task 0.2; PQ1 / PQ2 drafted for ONE Panel note (Task 0.5); 3.16-W5's trigger fired. ⛔ code. |
 | v1.2 | 2026-12-02 | Task 0 complete: O1 A / O2 A / O5 / no release (BigDev); `-546` (`b364b197`); the note (`b6596777`) SENT; the Panel RULED `-547` (`774d437c`): Q1 A, Q2 B, Q3 A, Q4 A, Q5 A — carried into DL7 (d) / (e), DL10 (b), DL12, F13, O3, AC 8 / 11 / 14, Tasks 2.3 / 2.5 / 3.3; the B branches kept only as the options put. ⛔ code. |
+| v1.9 | 2026-12-03 | **LANDED** — PR #370 fast-forwarded to `main` (`215b4f2b..522e3998`, 21 commits, SHAs unchanged); `ci.yml` 41 / 41 on the PR tip (run `47079190112`) and on `main` (run `47084007477`, attempt 3 — attempts 1 and 2 each hit an unrelated flake, re-run failed job only); Task 7.3 done; **→ done**; roster Row 61 (i) MET, (a) waits only on BigDev's 30-day-sentence call, (e) open; deferred-work "Closed by" lines landed, 3.16a-CF1 added. Records only. |
 | v1.8 | 2026-12-03 | **Code review round 2** (the round-1 patch delta; three layers): 5 patch, ALL APPLIED (R2-P1 the review form keyed by set, R2-P2 the resend wrong-token leg that could not fail, R2-P3 `sentAfter`'s member predicate, R2-P4 P3's re-read-lands-first leg, R2-P5 hygiene; six mutants RED), 0 decision-needed, 0 defer, 13 dismissed. Uncommitted. ⏳ Owed: the PR's `ci.yml` (Task 7.3). |
 | v1.7 | 2026-12-03 | **Code review** (`bmad-code-review 3.16a`; three layers, one pass, code-only diff `main...HEAD`): 1 decision-needed (D1 — the TalkBack leg, RAN on the AVD: the card is ONE focus stop, each button by its label, both states; text read from TalkBack's log, ⛔ heard aloud), 9 patch — ALL APPLIED (P1 the notice read's early return, P2 / P3 the admin page's stale destroy form and bare flag, P4 – P6 the missing negative / queue / required-field legs, P7 the source pin's package and body, P8 mutant proof — one SURVIVED and was killed, P9 the spec's renamed identifiers), 3 defer (`deferred-work.md` 3.16a-RW1 – RW3), 16 dismissed. Roster Row 61 (e) dated line. Uncommitted. ⏳ Owed: the PR's `ci.yml` (Task 7.3). |
 | v1.6 | 2026-12-03 | → **review** (BigDev: *"1"*): `ci:local` 40 / 41 at `fd24a933` (the one red known flake #13, green alone); Tasks 0–8 done but 7.3's `ci.yml` half, owed at the PR. Records only. |

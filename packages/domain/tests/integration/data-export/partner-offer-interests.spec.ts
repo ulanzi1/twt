@@ -6,17 +6,34 @@
 //   · TR34 — the export's read on a role shaped as the production JOBS login (0007 DD-3: BYPASSRLS, `IN ROLE twt_service`, created in
 //     this transaction): it must read the handoffs and the partners on 0227's grants alone. A control proves the leg can fail: with the
 //     grant revoked inside the transaction the same read is 42501.
+// Story 12.4b (`2026-12-02-544` Q2 B; `2026-12-03-548` QE5; AC5) — while the member's death report stands, `partnerOfferInterests` AND
+// `partnerOfferVisits` are `[]` (keys kept), neither offer read runs, and every other file is unchanged (`2026-12-03-549` Q1 A).
 
 import { randomUUID } from 'node:crypto';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import {
+  flagClaimForFraudInvestigation,
+  recordFraudFinding,
+  type FraudFindingOutcome,
+} from '../../../src/claim/index.js';
 import { assembleMemberExport, readPartnerOfferInterests } from '../../../src/data-export/assemble.js';
+import { bindScopedDb } from '../../../src/db.js';
 import { createFakeKmsProvider } from '../../../src/encryption/index.js';
-import { memberId as toMemberId, pariwarId as toPariwarId, type PariwarId } from '../../../src/ids/index.js';
+import {
+  claimFraudInvestigationStepId as toStepId,
+  claimNomineeFindingId as toFindingId,
+  memberId as toMemberId,
+  pariwarId as toPariwarId,
+  type ClaimId,
+  type PariwarId,
+} from '../../../src/ids/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import { seedPartner } from '../marketplace/_fixtures.js';
 import { seedLeadConsent, seedMemberRow, seedModule } from '../marketplace/_lead-handoff-fixtures.js';
+import { driveClaimTo, enterAppScope, seedClaim } from '../_helpers.js';
+import { claimAt } from '../claim/_one-payment-fixtures.js';
 
 type Client = ReturnType<typeof getTx>['client'];
 
@@ -145,5 +162,147 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the export\'s partnerOfferInterest
     expect(message).toContain('permission denied for table consent_records');
     await client.query('ROLLBACK TO SAVEPOINT refused');
     await client.query('RESET ROLE');
+  });
+});
+
+describe.skipIf(!hasDatabase)('Story 12.4b — while the death report stands the download leaves out both offer sections (-544 Q2 B; AC5)', { timeout: 60000 }, () => {
+  setupLiveDb();
+
+  const OPERATOR = 'a6a6a6a6-0000-4000-8000-0000000000aa';
+  const DA = 'd6d6d6d6-0000-4000-8000-0000000000bb';
+  type Profile = { partnerOfferInterests: unknown[]; partnerOfferVisits: unknown[] } & Record<string, unknown>;
+
+  /** A member of a fresh Pariwar with ONE interest and ONE partner-form visit (as the superuser). */
+  async function offerWorld(client: Client): Promise<{ p: PariwarId; memberId: string }> {
+    const p = toPariwarId(randomUUID());
+    const partnerId = await seedPartner(client, p);
+    const moduleId = await seedModule(client, p, partnerId);
+    const memberId = await seedMemberRow(client, p);
+    await lead(client, p, moduleId, memberId, { status: 'delivered', createdAt: '2026-11-01T20:00:00Z' });
+    await client.query(
+      `INSERT INTO marketplace_partner_form_visits (visit_id, pariwar_id, module_id, member_id, opened_at) VALUES ($1, $2, $3, $4, $5::timestamptz)`,
+      [randomUUID(), p, moduleId, memberId, '2026-11-02T05:00:00Z'],
+    );
+    return { p, memberId };
+  }
+
+  /** Build the export as the superuser (the job's local posture) and return every section. */
+  async function build(client: Client, p: PariwarId, memberId: string): Promise<Record<string, unknown>> {
+    await client.query('RESET ROLE');
+    return assembleMemberExport(bindScopedDb(client), { kms, kekRef }, { exportId: randomUUID(), memberId: toMemberId(memberId), pariwarId: p, now: NOW });
+  }
+  const profile = (sections: Record<string, unknown>): Profile => sections['profile.json'] as Profile;
+
+  /** Flag, then record the finding — through the real writer, in the Pariwar's scope (it closes a CLOSABLE claim). */
+  async function investigate(client: Client, p: PariwarId, cid: ClaimId, outcome: FraudFindingOutcome): Promise<void> {
+    const base = { claimCaseId: cid, pariwarId: p, noteCiphertext: 'enc:v1:note', actor: 'operator' as const };
+    await flagClaimForFraudInvestigation(client, { ...base, stepId: toStepId(randomUUID()), actorId: OPERATOR, actorDisplay: 'Helpline Operator' });
+    await recordFraudFinding(client, {
+      ...base,
+      outcome,
+      aliveConfirmation: 'in_person',
+      stepId: toStepId(randomUUID()),
+      findingId: toFindingId(randomUUID()),
+      actorId: DA,
+      actorDisplay: 'District Admin',
+    });
+  }
+
+  const expectWithheld = (pr: Profile): void => {
+    expect('partnerOfferInterests' in pr).toBe(true); // the KEY stays (the strict ProfileSection)
+    expect('partnerOfferVisits' in pr).toBe(true);
+    expect(pr.partnerOfferInterests).toEqual([]);
+    expect(pr.partnerOfferVisits).toEqual([]);
+  };
+  const expectPresent = (pr: Profile): void => {
+    expect(pr.partnerOfferInterests).toHaveLength(1);
+    expect(pr.partnerOfferVisits).toHaveLength(1);
+  };
+
+  it('⭐ (a) POSITIVE CONTROL — with no claim, the member\'s interest and visit are both in the download', async () => {
+    const { client } = getTx();
+    const w = await offerWorld(client);
+    expectPresent(profile(await build(client, w.p, w.memberId)));
+  });
+
+  it('⭐ (b) a claim naming the member (open) — both sections [] and both keys present', async () => {
+    const { client, tx } = getTx();
+    const w = await offerWorld(client);
+    await seedClaim(tx, w.p, { deceasedMemberId: w.memberId });
+    expectWithheld(profile(await build(client, w.p, w.memberId)));
+  });
+
+  it('⭐ (c) the claim SETTLED (the overlay lifted) — still both []', async () => {
+    const { client } = getTx();
+    const w = await offerWorld(client);
+    await enterAppScope(client, w.p);
+    await claimAt(client, w.p, w.memberId, 'settled', { bare: true });
+    expectWithheld(profile(await build(client, w.p, w.memberId)));
+  });
+
+  it('(d) an innocent finding on a CLOSABLE claim — both sections come back', async () => {
+    const { client } = getTx();
+    const w = await offerWorld(client);
+    await enterAppScope(client, w.p);
+    const cid = randomUUID() as ClaimId;
+    await driveClaimTo(client, w.p, cid, w.memberId, 'verifier_review');
+    await investigate(client, w.p, cid, 'innocent');
+    expectPresent(profile(await build(client, w.p, w.memberId)));
+  });
+
+  it('(e) an innocent finding on an APPROVED claim — both come back although the account stays frozen (Q2 B has no freeze conjunct)', async () => {
+    const { client } = getTx();
+    const w = await offerWorld(client);
+    await enterAppScope(client, w.p);
+    await investigate(client, w.p, await claimAt(client, w.p, w.memberId, 'approved', { bare: true }), 'innocent');
+    expectPresent(profile(await build(client, w.p, w.memberId)));
+  });
+
+  it('⭐ (f) a GUILTY finding — both stay []', async () => {
+    const { client } = getTx();
+    const w = await offerWorld(client);
+    await enterAppScope(client, w.p);
+    const cid = randomUUID() as ClaimId;
+    await driveClaimTo(client, w.p, cid, w.memberId, 'verifier_review');
+    await investigate(client, w.p, cid, 'guilty');
+    expectWithheld(profile(await build(client, w.p, w.memberId)));
+  });
+
+  it('⭐ (g) every other file is unchanged by the report — consent_records.json and audit_history.json deep-equal before and after (-549 Q1 A)', async () => {
+    const { client, tx } = getTx();
+    const w = await offerWorld(client);
+    const before = await build(client, w.p, w.memberId);
+    await seedClaim(tx, w.p, { deceasedMemberId: w.memberId }); // a bare row: the claim path writes no consent and no member audit line
+    const after = await build(client, w.p, w.memberId);
+    expectWithheld(profile(after)); // the claim WAS seen …
+    // … and the consent record (which holds the member's offer consent — not empty, so the comparison is not vacuous) is untouched.
+    expect((before['consent_records.json'] as { records: unknown[] }).records.length).toBeGreaterThan(0);
+    expect(after['consent_records.json']).toEqual(before['consent_records.json']);
+    expect(after['audit_history.json']).toEqual(before['audit_history.json']);
+  });
+
+  it('⭐ (h) while the report stands NEITHER offer table is queried — with the control that the same spy sees both without it', async () => {
+    const { client, tx } = getTx();
+    const texts = async (w: { p: PariwarId; memberId: string }): Promise<string> => {
+      await client.query('RESET ROLE');
+      const spy = vi.spyOn(client, 'query');
+      try {
+        await assembleMemberExport(bindScopedDb(client), { kms, kekRef }, { exportId: randomUUID(), memberId: toMemberId(w.memberId), pariwarId: w.p, now: NOW });
+        return spy.mock.calls.map(([q]) => (typeof q === 'string' ? q : String((q as { text?: string }).text ?? ''))).join('\n');
+      } finally {
+        spy.mockRestore();
+      }
+    };
+    const control = await offerWorld(client);
+    const controlSql = await texts(control);
+    expect(controlSql).toContain('marketplace_lead_handoffs');
+    expect(controlSql).toContain('marketplace_partner_form_visits');
+
+    const w = await offerWorld(client);
+    await seedClaim(tx, w.p, { deceasedMemberId: w.memberId });
+    const withheldSql = await texts(w);
+    expect(withheldSql).toContain('claim_nominee_findings'); // the gate's read ran
+    expect(withheldSql).not.toContain('marketplace_lead_handoffs');
+    expect(withheldSql).not.toContain('marketplace_partner_form_visits');
   });
 });

@@ -92,6 +92,9 @@ export function createDataExportHandlers(deps: AppDeps) {
         //
         // ⛔ The guard goes in the CALLER, never in `assemble.ts` — the assembler is shared and must
         // not learn lifecycle rules (the same WS-D shape that moved RTBF legality out of the reducer).
+        // ⚠ 2026-12-03 (Story 12.4b, `2026-12-03-548` QE5): this governs a REFUSAL on lifecycle. A ruled CONTENT rule for a
+        // section lives with the section — `assemble.ts` empties the two partner-offer sections while a death report stands
+        // (`2026-12-02-544` Q2 B), because the ZIP is built there, later than this request.
         // ⛔ And it goes on BOTH enqueue callers: guarding only the new off-portal route would leave
         // this older, already-reachable one open.
         const state = await memberDomain.getMemberStateAt(scopeTx.tx, memberId, now);

@@ -69,6 +69,7 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 
 import { consentRecords } from '../schema/consent_records.js';
+import { isDeathReportStanding } from '../claim/death-report.js';
 import type { Db } from '../db.js';
 import { decryptTier1, parseEnvelope } from '../encryption/envelope.js';
 import type { KmsKeyRef, KmsProvider } from '../encryption/kms-provider.js';
@@ -510,24 +511,36 @@ export async function assembleMemberExport(
   }
   const knownPeople = { named, namedBy };
 
+  // ── ⭐ Story 12.4b (`2026-12-02-544` Q2 B, Trustee-ratified: *"Leave both out while the death report stands."*; built per
+  // `2026-12-03-548` QE5) — while the member's death report stands, BOTH offer sections below are EMPTY: the partner forms they
+  // opened and the partner offers they showed interest in. ONE read, at BUILD time (the ZIP is assembled here, later than the
+  // request), through the claim module's ONE rule — ⛔ a copy of its SQL (N1). When it stands, ⛔ neither offer read runs, so
+  // nothing about the offers enters the build. The KEYS stay (`ProfileSection` is strict-parsed by the job — an empty array,
+  // ⛔ a missing key). Every other section is unchanged (`2026-12-03-549` Q1 A: the consent record and the activity log stay
+  // complete). ⚠ This is a CONTENT rule for two sections, so it lives with the sections — the export handler's "never in
+  // `assemble.ts`" comment governs lifecycle REFUSALS (`-548` QE5 records the departure by name).
+  const offerSectionsWithheld = await isDeathReportStanding(client, pariwarId, memberId);
+
   // ── Story 12.5b (`2026-11-22-489` QE8; `-486` R2 C) — the record that the member opened a partner's own page: each opening the
   // Trust still holds (it removes each one 90 days after it was made — W15), with the offer's two names and when. ⛔ Anything the
   // member typed on the partner's page — the Trust never sees it. An export lists them "like any other member record" (`-486`).
   // ⚠ The matching `ProfileSection.partnerOfferVisits` field is in the SAME change (the jobs strict-parse — G19, TR12).
-  const partnerOfferVisitRows = await client
-    .select({
-      moduleId: marketplacePartnerFormVisits.moduleId,
-      offerNameEn: marketplaceModules.nameEn,
-      offerNameHi: marketplaceModules.nameHi,
-      openedAt: marketplacePartnerFormVisits.openedAt,
-    })
-    .from(marketplacePartnerFormVisits)
-    .innerJoin(
-      marketplaceModules,
-      and(eq(marketplaceModules.pariwarId, marketplacePartnerFormVisits.pariwarId), eq(marketplaceModules.moduleId, marketplacePartnerFormVisits.moduleId)),
-    )
-    .where(and(eq(marketplacePartnerFormVisits.pariwarId, pariwarId), eq(marketplacePartnerFormVisits.memberId, memberId)))
-    .orderBy(asc(marketplacePartnerFormVisits.openedAt), asc(marketplacePartnerFormVisits.visitId));
+  const partnerOfferVisitRows = offerSectionsWithheld
+    ? []
+    : await client
+        .select({
+          moduleId: marketplacePartnerFormVisits.moduleId,
+          offerNameEn: marketplaceModules.nameEn,
+          offerNameHi: marketplaceModules.nameHi,
+          openedAt: marketplacePartnerFormVisits.openedAt,
+        })
+        .from(marketplacePartnerFormVisits)
+        .innerJoin(
+          marketplaceModules,
+          and(eq(marketplaceModules.pariwarId, marketplacePartnerFormVisits.pariwarId), eq(marketplaceModules.moduleId, marketplacePartnerFormVisits.moduleId)),
+        )
+        .where(and(eq(marketplacePartnerFormVisits.pariwarId, pariwarId), eq(marketplacePartnerFormVisits.memberId, memberId)))
+        .orderBy(asc(marketplacePartnerFormVisits.openedAt), asc(marketplacePartnerFormVisits.visitId));
   const partnerOfferVisits = partnerOfferVisitRows.map((v) => ({
     moduleId: v.moduleId,
     offerNameEn: v.offerNameEn,
@@ -538,7 +551,7 @@ export async function assembleMemberExport(
   // ── Story 12.3 (`2026-12-01-538` QE18; `2026-12-01-537` Q2 A) — the partner offers the member SHOWED INTEREST in: see
   // {@link readPartnerOfferInterests} (the read lives in its own function so the TR34 leg can run EXACTLY this read on the jobs login's
   // privileges, ⛔ a copy of its SQL). ⚠ The matching `ProfileSection.partnerOfferInterests` field is in the SAME change (TR12).
-  const partnerOfferInterests = await readPartnerOfferInterests(client, { pariwarId, memberId });
+  const partnerOfferInterests = offerSectionsWithheld ? [] : await readPartnerOfferInterests(client, { pariwarId, memberId });
 
   // ── Story 3.13 (DL14, amended by `2026-11-26-504` item 5) — the staff IDENTITY CHECKS in life: each act, oldest first.
   // ⛔ The staff NOTE (the Panel was told it "stays with staff"; `deferred-work.md` `3.13-R1-W6` holds the question) and ⛔

@@ -31,6 +31,7 @@ import {
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import { decryptExportArtifact } from './data-export-crypto.js';
+import { cancelHeldExports } from './death-report-hold.js';
 
 /**
  * Lifecycle states in which an export request is refused (Story 10.21, AC12).
@@ -69,6 +70,9 @@ export function createDataExportHandlers(deps: AppDeps) {
       // Branded IDs declared before the scope-tx so the 23505 retry block can use them.
       const memberId = ids.memberId(memberIdStr);
       const pariwarId = ids.pariwarId(pariwarIdStr);
+      // ⭐ Story 12.4b (`-549` Q2 B; `-550` QE14) — a download built before a standing death report is cancelled FIRST, so the
+      // active-export read below no longer hands it back and a new one is prepared at once.
+      await cancelHeldExports(deps, { pariwarId: pariwarIdStr, memberId: memberIdStr, traceId: traceId ?? null });
 
       // `concurrent` is set when two simultaneous POSTs both read "no active export" and both
       // attempt INSERT — the second hits the partial unique index (23505). We abort the tx and
@@ -201,6 +205,8 @@ export function createDataExportHandlers(deps: AppDeps) {
     async status(request: FastifyRequest): Promise<DataExportStatusResponse> {
       const { memberIdStr, pariwarIdStr } = memberCtx(request);
       const exportId = ids.dataExportId((request.params as { id: string }).id);
+      // ⭐ Story 12.4b (`-550` QE14) — a held download reports `expired`, ⛔ `ready`.
+      await cancelHeldExports(deps, { pariwarId: pariwarIdStr, memberId: memberIdStr, traceId: request.requestContext.traceId ?? null });
 
       const scopeTx = await openScopeTx(deps, pariwarIdStr);
       let ok = false;
@@ -240,6 +246,9 @@ export function createDataExportHandlers(deps: AppDeps) {
       const { memberIdStr, pariwarIdStr } = memberCtx(request);
       const exportId = ids.dataExportId((request.params as { id: string }).id);
       const now = deps.clock();
+      // ⭐ Story 12.4b (`-549` Q2 B; `-550` QE12, QE13) — a download built before a standing death report is cancelled (committed)
+      // BEFORE this read, which then answers 410 `data_export.expired` as for any expired download.
+      await cancelHeldExports(deps, { pariwarId: pariwarIdStr, memberId: memberIdStr, traceId: request.requestContext.traceId ?? null });
 
       const scopeTx = await openScopeTx(deps, pariwarIdStr);
       let ok = false;

@@ -21,3 +21,5 @@ export {
 } from './store.js';
 // Story 10.21 AC-R1 — delivery grants + the three-part fallback gate.
 export * from './delivery.js';
+// Story 12.4b (`2026-12-03-549` Q2 B; `-550`) — the download hold: a download prepared before a death report is cancelled.
+export { cancelHeldExportsForMember, isExportHeldByDeathReport } from './death-report-hold.js';

@@ -1811,13 +1811,23 @@ describe.skipIf(!hasDatabase)('Story 10.21 AC-R1/AC-R2 — delivery + correction
     expect(rows).toEqual([{ export_id: built, status: 'pending' }]); // ONE row, the one the route created, queued
   });
 
-  it('⭐ 6.38 N8 — SEE stays open: the member-direct DELIVERY is issued for a member with a standing claim', async () => {
+  it('⭐ 6.38 N8 — SEE stays open: the member-direct DELIVERY is issued for a member with a standing claim (an export built AFTER the report)', async () => {
+    // ⚠ Story 12.4b (`2026-12-03-549` Q2 B): an export built BEFORE the report is now cancelled at delivery (the hold —
+    // `data-export/death-report-hold.spec.ts`). This leg keeps its intent — a member whose death report stands can still be given
+    // their data — with an export the job would build AFTER the claim (its offer sections already empty): the claim is filed
+    // FIRST, then the ready export is stamped `ready_at = now()`.
     const p = randomUUID();
     const a = await authenticate('Operator See Delivery');
     await grant(a.userId, p, 'pariwar_admin');
     await elevate(a.client);
-    const s = await seedSubject(a.client, p, { replayed: true });
+    const s = await seedSubject(a.client, p, { replayed: true, status: 'none' });
     await fileClaim(td, p, s.memberId);
+    const ct = await encryption.encryptTier1(Buffer.from('fake zip bytes'), { pariwarId: p, fieldClass: 'data_export' }, deps.encryption.kms, deps.encryption.kekRef);
+    await td.pool.query(
+      `INSERT INTO data_exports (export_id, member_id, pariwar_id, status, requested_at, ready_at, artifact_ciphertext, requested_via, expires_at)
+       VALUES ($1,$2,$3,'ready', now(), now(), $4, 'off_portal_admin', now() + interval '1 day')`,
+      [s.exportId, s.memberId, p, encryption.serializeEnvelope(ct)],
+    );
 
     const res = await a.client.inject({
       method: 'POST',
@@ -1827,6 +1837,127 @@ describe.skipIf(!hasDatabase)('Story 10.21 AC-R1/AC-R2 — delivery + correction
     });
     expect(res.statusCode).toBe(200);
     expect((res.json() as { channel: string }).channel).toBe('member_direct');
+  });
+
+  // ── Story 12.4b — the download HOLD (`2026-12-03-549` Q2 B; `-550` QE12–QE15; AC10 (c), (d), (e)) ──────────────────────────
+  // An export BUILT before a still-standing claim was filed is cancelled (expired, artifact nulled — committed) before the route
+  // reads it, and the route answers as for any expired / not-ready export. The controls are the legs above with NO claim (the
+  // full redeem, the issuances, the reuse) and the 6.38 N8 delivery leg (an export built AFTER the report is delivered).
+  /** Stamp the subject's ready export as built an hour ago — before the claim the leg files next. */
+  async function builtBefore(exportId: string): Promise<void> {
+    await td.pool.query(`UPDATE data_exports SET ready_at = now() - interval '1 hour' WHERE export_id = $1`, [exportId]);
+  }
+  async function exportState(exportId: string): Promise<{ status: string; artifact_ciphertext: string | null }> {
+    return (await td.pool.query('SELECT status, artifact_ciphertext FROM data_exports WHERE export_id = $1', [exportId])).rows[0];
+  }
+  async function heldAuditLines(exportId: string): Promise<Array<{ actor_id: string | null }>> {
+    return (
+      await td.pool.query(
+        `SELECT actor_id FROM audit_log_entries WHERE action = 'member_data_export.held_after_report' AND resource_locator = $1`,
+        [`data-export/${exportId.toLowerCase()}`],
+      )
+    ).rows;
+  }
+
+  it('⭐ Story 12.4b AC10 (c) — a member-direct grant on an export built BEFORE the report is NOT redeemed: the existing 404, the export cancelled, one system audit line', async () => {
+    const p = randomUUID();
+    const a = await authenticate('Operator Hold Redeem');
+    await grant(a.userId, p, 'pariwar_admin');
+    await elevate(a.client);
+    const s = await seedSubject(a.client, p, { replayed: true });
+    await builtBefore(s.exportId);
+    const granted = await a.client.inject({
+      method: 'POST',
+      url: `${base(p)}/delivery/member-direct`,
+      headers: { 'idempotency-key': randomUUID() },
+      payload: { export_id: s.exportId, member_id: s.memberId, helpdesk_ticket_id: s.ticketId },
+    });
+    expect(granted.statusCode).toBe(200); // issued while no report stands
+    const grantId = (granted.json() as { grant_id: string }).grant_id;
+    const code = td.stepUpDelivery.last?.code as string;
+    await fileClaim(td, p, s.memberId); // … then the death is reported
+
+    const res = await app.inject({ method: 'POST', url: `/api/v1/member-data-rights/delivery/${grantId}/redeem`, payload: { otp: code } });
+    expect(res.statusCode).toBe(404);
+    expect((res.json() as { error: { code: string } }).error.code).toBe('member_data_rights.grant_not_found');
+    expect(await exportState(s.exportId)).toEqual({ status: 'expired', artifact_ciphertext: null });
+    expect(await heldAuditLines(s.exportId)).toEqual([{ actor_id: null }]); // the SYSTEM — ⛔ the member (QE15)
+  });
+
+  it('⭐ Story 12.4b AC10 (d) — issuing a member-direct OR a staff-mediated grant on an export built BEFORE the report: the existing 409, the export cancelled, ⛔ grant row', async () => {
+    for (const channel of ['member-direct', 'staff-mediated'] as const) {
+      const p = randomUUID();
+      const a = await authenticate(`Operator Hold ${channel}`);
+      await grant(a.userId, p, 'pariwar_admin');
+      await elevate(a.client);
+      const s = await seedSubject(a.client, p, { replayed: true, memberRequestedStaffMediation: true });
+      await builtBefore(s.exportId);
+      if (channel === 'staff-mediated') await primaryTriedAndLapsed(a.client, p, s); // the fallback's own gate, met before the report
+      const grantsBefore = Number(
+        (await td.pool.query('SELECT count(*)::int AS n FROM data_export_delivery_grants WHERE export_id = $1', [s.exportId])).rows[0].n,
+      );
+      await fileClaim(td, p, s.memberId);
+
+      const res = await a.client.inject({
+        method: 'POST',
+        url: `${base(p)}/delivery/${channel}`,
+        headers: { 'idempotency-key': randomUUID() },
+        payload: {
+          export_id: s.exportId,
+          member_id: s.memberId,
+          helpdesk_ticket_id: s.ticketId,
+          ...(channel === 'staff-mediated' ? { attestation: 'Caller states the registered handset was lost; identity confirmed by read-back.' } : {}),
+        },
+      });
+      expect(res.statusCode, channel).toBe(409);
+      expect((res.json() as { error: { code: string } }).error.code, channel).toBe('member_data_rights.export_not_ready');
+      expect(await exportState(s.exportId), channel).toEqual({ status: 'expired', artifact_ciphertext: null });
+      const grantsAfter = Number(
+        (await td.pool.query('SELECT count(*)::int AS n FROM data_export_delivery_grants WHERE export_id = $1', [s.exportId])).rows[0].n,
+      );
+      expect(grantsAfter, channel).toBe(grantsBefore); // ⛔ a grant row written
+    }
+  });
+
+  it('⭐ Story 12.4b AC10 (e) — the active-export read never reports a held export', async () => {
+    const p = randomUUID();
+    const a = await authenticate('Operator Hold Active');
+    await grant(a.userId, p, 'pariwar_admin');
+    await elevate(a.client);
+    const s = await seedSubject(a.client, p, { replayed: true });
+    await builtBefore(s.exportId);
+    const control = await a.client.inject({ method: 'GET', url: `${base(p)}/export/active?member_id=${s.memberId}` });
+    expect(JSON.stringify(control.json())).toContain(s.exportId); // CONTROL — no report yet: it IS the active export
+    await fileClaim(td, p, s.memberId);
+
+    const active = await a.client.inject({ method: 'GET', url: `${base(p)}/export/active?member_id=${s.memberId}` });
+    expect(active.statusCode).toBe(200);
+    expect(JSON.stringify(active.json())).not.toContain(s.exportId); // the held export is cancelled, ⛔ reported as active
+    expect(await exportState(s.exportId)).toEqual({ status: 'expired', artifact_ciphertext: null });
+  });
+
+  it('⭐ Story 12.4b AC10 (e) — the staff REQUEST with a held export creates a NEW export at once (QE14)', async () => {
+    // The control is "the build REUSES an existing off-portal export" above: with no report, the same request returns the fixture's id.
+    // ⚠ The request is the FIRST route after the report — a read before it would cancel the held export for it.
+    const p = randomUUID();
+    const a = await authenticate('Operator Hold Request');
+    await grant(a.userId, p, 'pariwar_admin');
+    await elevate(a.client);
+    const s = await seedSubject(a.client, p, { replayed: true });
+    await builtBefore(s.exportId);
+    await fileClaim(td, p, s.memberId);
+
+    const res = await a.client.inject({
+      method: 'POST',
+      url: `${base(p)}/export`,
+      headers: { 'idempotency-key': randomUUID() },
+      payload: { member_id: s.memberId, helpdesk_ticket_id: s.ticketId },
+    });
+    expect(res.statusCode).toBe(200);
+    const built = (res.json() as { export_id: string }).export_id;
+    expect(built).not.toBe(s.exportId); // ⭐ RED without QE14: the held export's id comes back
+    expect(await exportState(s.exportId)).toEqual({ status: 'expired', artifact_ciphertext: null });
+    expect((await td.pool.query('SELECT status FROM data_exports WHERE export_id = $1', [built])).rows[0].status).toBe('pending');
   });
 
   it('⭐ 6.38 N8 / AC15 — ASK stays open: the staff correction is recorded for a member with a standing claim', async () => {

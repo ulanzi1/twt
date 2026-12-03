@@ -69,6 +69,7 @@ import { getDisplayName } from '../auth/admin/admin-auth.repo.js';
 import * as memberAuthRepo from '../auth/member/member-auth.repo.js';
 import * as otpService from '../auth/member/member-otp.service.js';
 import { decryptExportArtifact } from '../data-export/data-export-crypto.js';
+import { cancelHeldExports } from '../data-export/death-report-hold.js';
 import { deleteIdentityDocumentsAfterErasure } from '../kyc-documents/erasure.js';
 import { deleteMemorialPhotosAfterErasure } from '../memorial/erasure.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
@@ -294,6 +295,9 @@ export function createMemberDataRightsHandlers(deps: AppDeps) {
       // Attribution resolves FIRST, before any write — a missing name must fail closed with no row
       // and no audit, not after a partial mutation.
       await requireAttribution(actorId);
+      // ⭐ Story 12.4b (`2026-12-03-549` Q2 B; `-550` QE12–QE14) — a download built before a standing death report is cancelled
+      // (committed, in its own transaction) BEFORE this route reads it; the route then answers as for any expired download.
+      await cancelHeldExports(deps, { pariwarId: pariwarIdStr, memberId: body.member_id, traceId: traceId ?? null });
       const idemKey = await claimIdempotency(request, 'export', body.member_id);
 
       // The audit DIGEST — inputs only, NEVER the raw payload. ⛔ The originating ticket id rides the
@@ -478,6 +482,9 @@ export function createMemberDataRightsHandlers(deps: AppDeps) {
       const memberId = ids.memberId(query.member_id);
       const pariwarId = ids.pariwarId(pariwarIdStr);
       const now = deps.clock();
+      // ⭐ Story 12.4b (`2026-12-03-549` Q2 B; `-550` QE12–QE14) — a download built before a standing death report is cancelled
+      // (committed, in its own transaction) BEFORE this route reads it; the route then answers as for any expired download.
+      await cancelHeldExports(deps, { pariwarId: pariwarIdStr, memberId: query.member_id, traceId: request.requestContext.traceId ?? null });
 
       const scopeTx = await openScopeTx(deps, pariwarIdStr);
       let ok = false;
@@ -515,6 +522,9 @@ export function createMemberDataRightsHandlers(deps: AppDeps) {
       const ticketId = ids.helpdeskTicketId(body.helpdesk_ticket_id);
 
       await requireAttribution(actorId);
+      // ⭐ Story 12.4b (`2026-12-03-549` Q2 B; `-550` QE12–QE14) — a download built before a standing death report is cancelled
+      // (committed, in its own transaction) BEFORE this route reads it; the route then answers as for any expired download.
+      await cancelHeldExports(deps, { pariwarId: pariwarIdStr, memberId: body.member_id, traceId: request.requestContext.traceId ?? null });
       const idemKey = await claimIdempotency(request, 'delivery_member_direct', body.member_id);
 
       const requestPayloadHash = sha256Hex(
@@ -735,6 +745,10 @@ export function createMemberDataRightsHandlers(deps: AppDeps) {
 
       const blindIndex = await memberAuthRepo.getMemberMobileBlindIndex(deps.servicePool, grant.memberId);
       if (!blindIndex) throw notFound;
+      // ⭐ Story 12.4b (`2026-12-03-549` Q2 B; `-550` QE12–QE14) — a download built before a standing death report is cancelled
+      // (committed, in its own transaction) BEFORE this route reads it; the export's artifact is then gone and the
+      // route answers its existing 404.
+      await cancelHeldExports(deps, { pariwarId: grant.pariwarId, memberId: grant.memberId, traceId: request.requestContext.traceId ?? null });
 
       const scopeTx = await openScopeTx(deps, grant.pariwarId);
       let ok = false;
@@ -825,6 +839,9 @@ export function createMemberDataRightsHandlers(deps: AppDeps) {
       const ticketId = ids.helpdeskTicketId(body.helpdesk_ticket_id);
 
       await requireAttribution(actorId);
+      // ⭐ Story 12.4b (`2026-12-03-549` Q2 B; `-550` QE12–QE14) — a download built before a standing death report is cancelled
+      // (committed, in its own transaction) BEFORE this route reads it; the route then answers as for any expired download.
+      await cancelHeldExports(deps, { pariwarId: pariwarIdStr, memberId: body.member_id, traceId: request.requestContext.traceId ?? null });
       const idemKey = await claimIdempotency(request, 'delivery_staff_mediated', body.member_id);
 
       // ⚠ The digest is computed BEFORE the scope tx opens, so it cannot name element 1's instant —

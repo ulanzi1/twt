@@ -21898,7 +21898,7 @@ development_status:
   # (23505, uncaught); the row must supersede or replace the submitted set. Its create-story starts from that line.
   # ⭐ 2026-12-02p — CREATED (`bmad-create-story 3.16a`, own worktree off `cd8cfe71`): backlog -> ready-for-dev. W5 fired (0228: one CURRENT
   # submitted set); DL1–DL14 proposed; O1–O5 for BigDev; PQ1 / PQ2 for ONE Panel note (words drafted, NOT approved). ⛔ code.
-  3-16a-resend-unclear-identity-photos: ready-for-dev
+  3-16a-resend-unclear-identity-photos: in-progress
   # 3-17 — a per-Pariwar switch, default "fee required" (today's ruled state). ON: payment skippable; submission enters lock-in (15
   # days); renewal never graces; the door admits a submitted non-payer; 6.39's fee half becomes a submission-date check. Turned ON
   # only after the Panel rules (it would replace -424 Q1 (b), -430 Q1, -473 Q1). AI-10-1 Policy meaning mandatory.

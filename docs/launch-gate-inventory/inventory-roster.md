@@ -1887,6 +1887,24 @@ a production build, the browser console (⛔ captured), the member app.
     [Decision 2026-12-02-547](../../.decision-log.md#decision-2026-12-02-547) Q1 A (Trustee-ratified, DR + KB), with its button and the
     send-screen label; Q2 B, Q3 A, Q4 A, Q5 A ruled in the same entry (Story 3.16a builds each). (a) is ⛔ marked MET: its "reflected"
     half needs the build (row `3-16a` on `main`, which is (i)), and the consent screen's 30-day sentence is BigDev's to add or not.
+  - **2026-12-03 — legs (a) and (i): Story 3.16a BUILT on the story branch, ⛔ landed** (`bmad-dev-story 3.16a`; branch
+    `story/3-16a-resend-unclear-identity-photos`: `fb562d91` schema + domain, `9872a32a` contracts + API, `ec9c8e20` + `cd5618a6` admin,
+    `07080be4` mobile + the ruled words). The `-547` words are in `en` and `hi` byte for byte (a test reads them against the ruling); Q2 B,
+    Q3 A, Q4 A, Q5 A are built as ruled. (a) stays ⏳ OPEN (the build is not on `main`; the 30-day consent sentence is BigDev's); (i) stays
+    ⏳ OPEN until the row is on `main`. ⛔ criterion is edited.
+  - **2026-12-03 — leg (f): the admin screens CHANGED (Story 3.16a: the review save names its set, the destroy names its photo, "Earlier
+    photos", "New photos to check") ⇒ a re-run is OWED** (3.16's R50 rule: a change to the screens (f) covers re-opens its evidence).
+  - **2026-12-03 — leg (f): the re-run RAN on the dev build** (Vite dev server, Story 3.16a Task 4.3; the API from the branch at `07080be4`
+    + the uncommitted fix below, a throwaway Postgres, an env-guarded launcher spec — deleted after; the Mac's Chrome). Seen: the queue
+    labels the member who re-sent "New photos to check" and ⛔ the one who did not; the detail shows the label, the current photos and
+    "Earlier photos" with its lead (the earlier tiles open the EARLIER set's images — each photo was a labelled image); the current
+    tile's destroy confirm says the member is told, the earlier tile's only "deleted"; deleting the EARLIER Aadhaar deleted it, kept the
+    current one and wrote ⛔ record (checked in the DB). **Faults were injected:** a re-send landed behind an open page — the save on
+    the old photos was refused with the approved "photos changed" line and ⛔ row (DB). **Found and fixed during the pass:** the form
+    then stayed hidden until a reload, and the old line stayed beside "Identity confirmed." — fixed in `cd5618a6` (red first) and
+    re-run in the browser: refused, the form back for the new set, confirmed (DB: `trustee_verified` true), the line gone. **Not shown:**
+    a production build, real GCS, the console, TalkBack. (f) was MET 2026-11-30 for 3.16's screens; for the changed screens this dev-build
+    run is the evidence until a production-build run is recorded.
 
 ## Row 62 — Story 12.3: partner offers shown to members (decision-authored, `-538` / `-537`)
 

@@ -64,7 +64,7 @@ every ref AND every worktree (`.claude/worktrees/*`) immediately before use, and
 
 # Story 3.16a: A Person Whose ID Photos Were Too Unclear to Check Can Send Them Again
 
-Status: ready-for-dev
+Status: in-progress
 
 ## Story
 
@@ -645,13 +645,13 @@ Story 3.16's flow, ⛔ this one.
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — governance FIRST (AC: 1)** ([[feedback_governance_commits_precede_implementation]])
-  - [ ] 0.1 `git fetch origin`; re-read every number in the header across every ref AND worktree (decision, migration, ledger letter,
+- [x] **Task 0 — governance FIRST (AC: 1)** ([[feedback_governance_commits_precede_implementation]])
+  - [x] 0.1 `git fetch origin`; re-read every number in the header across every ref AND worktree (decision, migration, ledger letter,
         roster); confirm with BigDev no production mobile release (DL9); rebase onto `origin/main` if it moved and re-check F1–F20 by
         FUNCTION.
   - [x] 0.2 Put O1, O2 and O5 to BigDev (question dialogs, recommendation first; O3 is PQ5 and O4 is PQ3 now); record the answers
         verbatim in the Debug Log.
-  - [ ] 0.3 Amend DLs, ACs, the Policy-meaning sentence and the told lines to the answers; grep the OLD wording of any changed
+  - [x] 0.3 Amend DLs, ACs, the Policy-meaning sentence and the told lines to the answers; grep the OLD wording of any changed
         decision across the whole file ([[feedback_story_validate_footguns]] #71 (a)).
   - [x] 0.4 Write the author-commit (`-546` if free) — DL1–DL14 as answered, O5's staff words verbatim, Policy meaning; "Supersedes
         no ratified text", and NAMES `-532` item 9 (the destroy record's scope, DL7 (d) — amended only if PQ3 is A; the entry states
@@ -668,55 +668,55 @@ Story 3.16's flow, ⛔ this one.
         carried into DL12 / AC 13 before Task 6; PQ3's answer into DL7 (d) / (e) / AC 8 before Task 2.3 / 3.3 / 4.2, PQ4's into F13 /
         AC 14 before Task 2.5, PQ5's into DL3 / DL4 before Task 3.2
         (grep the old wording across the file, #71 (a)); PQ1 C ⇒ the Policy-meaning sentence re-written.
-- [ ] **Task 1 — schema (AC: 2)**
-  - [ ] 1.1 `0228` per DL1 (hand-written; journal entry added by hand; never `drizzle-kit generate`; the replaced guard keeps every
+- [x] **Task 1 — schema (AC: 2)**
+  - [x] 1.1 `0228` per DL1 (hand-written; journal entry added by hand; never `drizzle-kit generate`; the replaced guard keeps every
         existing RAISE message byte for byte — scan the added lines for escapes); the drizzle table
         (`packages/domain/src/schema/member_identity_documents.ts`) gains the column and the renamed index.
-  - [ ] 1.2 Live-DB legs of AC 2 (raw SQL for the guard legs; the CHECK leg by INSERT; never `ALTER` a shared table in a test —
+  - [x] 1.2 Live-DB legs of AC 2 (raw SQL for the guard legs; the CHECK leg by INSERT; never `ALTER` a shared table in a test —
         [[project_test_only_ddl_use_pg_temp_clone]]); the regression spec's two expected edits (AC 2), nothing else.
-- [ ] **Task 2 — domain (AC: 3, 4, 6, 14)**
-  - [ ] 2.1 In `kyc/identity-documents.ts`: DL2's read filter, `readEarlierIdentityDocumentSets`, `supersedeAndSubmitIdentityDocumentSet`
+- [x] **Task 2 — domain (AC: 3, 4, 6, 14)**
+  - [x] 2.1 In `kyc/identity-documents.ts`: DL2's read filter, `readEarlierIdentityDocumentSets`, `supersedeAndSubmitIdentityDocumentSet`
         (completeness check, then supersede, then stamp).
-  - [ ] 2.2 In `member/identity-validation.ts`: DL3's `identityDocumentResendIneligibility` (order as DL3) + one unit leg per table row
+  - [x] 2.2 In `member/identity-validation.ts`: DL3's `identityDocumentResendIneligibility` (order as DL3) + one unit leg per table row
         and the `routeClosed` legs; export through the package index.
-  - [ ] 2.3 `RecordIdentityValidationInput` discriminated with `reviewedSetId` (DL6); `routeStateProblem`: the set check (DL6) and the
+  - [x] 2.3 `RecordIdentityValidationInput` discriminated with `reviewedSetId` (DL6); `routeStateProblem`: the set check (DL6) and the
         `destroy` branch's current-set conjunct (DL7 (d), PQ3 A); the destroy HANDLER's current-set condition is Task 3.3.
-  - [ ] 2.4 `readMemberIdentityCheckNotice` (takes `routeClosed`; selects `decided_at`; doc comment updated) + the queue page read
+  - [x] 2.4 `readMemberIdentityCheckNotice` (takes `routeClosed`; selects `decided_at`; doc comment updated) + the queue page read
         (`decided_at` and the current `submitted_at` as columns; `routeClosed: undefined`) compute DL3 (bounded; one query for the page).
-  - [ ] 2.5 AC 14's retention legs (PQ4 A).
-- [ ] **Task 3 — contracts + API (AC: 3, 5, 6, 7, 8, 9, 10)**
-  - [ ] 3.1 Contracts: `set_id` (review, required), `document_id` (destroy, required), detail `documents_set_id` / `documents_sent_at` /
+  - [x] 2.5 AC 14's retention legs (PQ4 A).
+- [x] **Task 3 — contracts + API (AC: 3, 5, 6, 7, 8, 9, 10)**
+  - [x] 3.1 Contracts: `set_id` (review, required), `document_id` (destroy, required), detail `documents_set_id` / `documents_sent_at` /
         earlier sets, detail `new_photos`, queue `new_photos`, notice `resend` (and its header comment); contract tests updated by name
         ([[project_contracts_tests_outside_tsc]] — new required fields break fixtures; grep every fixture).
-  - [ ] 3.2 `gate()` → mode (DL4, with the facts DL3 needs), the signup submit's refusal of `'resend'`, the NEW resend route (Fastify
+  - [x] 3.2 `gate()` → mode (DL4, with the facts DL3 needs), the signup submit's refusal of `'resend'`, the NEW resend route (Fastify
         schema, `memberWrite`, member session — no OpenAPI) + audit action; `packages/api-client` gains `kycDocumentsResend` and its
         path in `kyc-documents-client.test.ts`.
-  - [ ] 3.3 The review (`body.set_id → reviewedSetId`), link and destroy handlers per DL6 / DL7 (PQ3 A: record only for a
+  - [x] 3.3 The review (`body.set_id → reviewedSetId`), link and destroy handlers per DL6 / DL7 (PQ3 A: record only for a
         CURRENT-set copy); the notice handler resolves the seam
         and maps `resend` by hand (`member-home/handlers.ts`); the queue handler per DL8.
-  - [ ] 3.4 API integration legs of AC 3 (per caller), 5 (a)–(g), 6 (identity untouched), 7, 8, 9, 10; 3.16's specs pass unchanged except the fixtures the new required
+  - [x] 3.4 API integration legs of AC 3 (per caller), 5 (a)–(g), 6 (identity untouched), 7, 8, 9, 10; 3.16's specs pass unchanged except the fixtures the new required
         fields force (each named in the Completion Notes).
-- [ ] **Task 4 — admin (AC: 7, 8, 9)**
-  - [ ] 4.1 Send `set_id` on the review save; send the tile's `document_id` on destroy.
-  - [ ] 4.2 The "Earlier photos" section (O5 words) reusing the photo tile (its `recordWillBeWritten` per DL7 (e)); the "New photos to check" label on the queue row and detail.
-  - [ ] 4.3 Component legs; Row 61 (f) dated line "re-run OWED" when the admin screens change, then a real-browser pass of the
+- [x] **Task 4 — admin (AC: 7, 8, 9)**
+  - [x] 4.1 Send `set_id` on the review save; send the tile's `document_id` on destroy.
+  - [x] 4.2 The "Earlier photos" section (O5 words) reusing the photo tile (its `recordWillBeWritten` per DL7 (e)); the "New photos to check" label on the queue row and detail.
+  - [x] 4.3 Component legs; Row 61 (f) dated line "re-run OWED" when the admin screens change, then a real-browser pass of the
         changed screens and its dated line (AC 18).
-- [ ] **Task 5 — mobile, words-free parts (AC: 11, 12, 15)**
-  - [ ] 5.1 `IdentityDocumentsFlow` `mode` prop and every DL11 site: `nextStep`, the review's Back, the review's rows and Submit
+- [x] **Task 5 — mobile, words-free parts (AC: 11, 12, 15)**
+  - [x] 5.1 `IdentityDocumentsFlow` `mode` prop and every DL11 site: `nextStep`, the review's Back, the review's rows and Submit
         label, `onUseTypedRoute` optional on the flow, `ConsentStep`, `CaptureStep` and the review, the consent alternative block, the
         resend `onSubmit` and the "leave" codes at every step; the `api` `Pick` gains `kycDocumentsResend`.
-  - [ ] 5.2 The `(identity)` group: `_layout.tsx` (header hidden, swipe-back off), `send-photos.tsx`; registered with
+  - [x] 5.2 The `(identity)` group: `_layout.tsx` (header hidden, swipe-back off), `send-photos.tsx`; registered with
         `headerShown: false` in `apps/mobile/app/_layout.tsx`; the import fence gains the new seed.
-  - [ ] 5.3 The card's `documents_unreadable` + `resend` branches (DL10; a missing `resend` = `null`), the hook returns `resend`, and
+  - [x] 5.3 The card's `documents_unreadable` + `resend` branches (DL10; a missing `resend` = `null`), the hook returns `resend`, and
         the override constant; the map pin test gains it.
-  - [ ] 5.4 Unit legs (flow in both modes incl. resume and Back; card per state; the layout's header/gesture; `'/'` forbidden in the
+  - [x] 5.4 Unit legs (flow in both modes incl. resume and Back; card per state; the layout's header/gesture; `'/'` forbidden in the
         new group).
-- [ ] **Task 6 — the ruled words (AC: 13) — ONLY after Task 0.7**
-  - [ ] 6.1 The new keys in `en` and `hi`, as ruled; the notice-copy test's exact key set; the locale-vs-ruling leg; the microcopy
+- [x] **Task 6 — the ruled words (AC: 13) — ONLY after Task 0.7**
+  - [x] 6.1 The new keys in `en` and `hi`, as ruled; the notice-copy test's exact key set; the locale-vs-ruling leg; the microcopy
         gate.
 - [ ] **Task 7 — device pass + gates (AC: 16, 17)**
   - [ ] 7.1 The Android pass in Hindi (TalkBack on and off), per screen; record what was NOT reached and why.
-  - [ ] 7.2 The friction-budget declaration for the `apps/mobile/` changes (a `friction-budget.md` row or a disposition), committed.
+  - [x] 7.2 The friction-budget declaration for the `apps/mobile/` changes (a `friction-budget.md` row or a disposition), committed.
   - [ ] 7.3 `ci:local` on a fresh container; the PR's `ci.yml`.
 - [ ] **Task 8 — records (AC: 18)** — W5 / DL11a "Closed by", `3.13a-G3` dated line, Row 61 (a) / (i) / (f) dated lines, the stub,
   the row and the ledger.
@@ -834,6 +834,8 @@ and 3.13a built on, unchanged at the pin. The relevant behaviours are in the mem
 
 ### Agent Model Used
 
+Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.16a` (2026-12-03), in the worktree `.claude/worktrees/3-16a-resend-unclear-photos`.
+
 ### Debug Log References
 
 - 2026-12-02 — Task 0.2 answers (BigDev, question dialog, verbatim):
@@ -855,13 +857,91 @@ and 3.13a built on, unchanged at the pin. The relevant behaviours are in the mem
   `2026-12-02-547` committed ALONE (`774d437c`); its two option transcriptions were byte-checked against the note (two dropped
   "(our suggestion)" fixed before the commit). Carried into the story: DL7 (d) / (e), DL10 (b), DL12, F13, O3, AC 8 / 11 / 14, Tasks
   2.3 / 2.5 / 3.3, the Policy meaning (stands — PQ1 A); the note's ruling block filled; Row 61 (a) dated line. Task 6 may proceed.
+- 2026-12-03 — Task 0.1 (dev-story): `git fetch origin`; the branch REBASED onto `origin/main` `215b4f2b` (8 commits, clean; one commit
+  behind before — an i18n test fix touching ⛔ path this story cites). `git log cd8cfe71..origin/main` over every path in "Git
+  intelligence" ⇒ empty (⛔ code moved). Numbers re-read across every ref AND worktree: migration journal top `0227` ⇒ `0228` free;
+  ⛔ `0228`–`0239` on any ref or worktree. DL9's "no production release" stands on BigDev's 2026-12-02 answer (Debug Log above).
+  Task 0.3: ⛔ amendment (every Task 0.2 answer matched — recorded 2026-12-02).
+- 2026-12-03 — the live DB: the auto-mode classifier refused `docker run` + `db:migrate`; BigDev (question dialog): *"Allow docker +
+  db:migrate (Recommended)"* ⇒ the story's OWN container `twt-test-pg-316a` (postgres:16.16-alpine, `127.0.0.1:5434`, DB `twt_dev`),
+  migrated fresh (228 migrations).
+- 2026-12-03 — ⚠ FOUND on the first migrate: DL1 (b)'s index name `member_identity_document_sets_one_current_submitted_per_member_uq`
+  is 65 characters; Postgres stores 63 and TRUNCATED it silently (`…_per_member_`). Renamed
+  `member_identity_document_sets_one_current_per_member_uq` (55) in the migration (applied only to the throwaway container, which was
+  then RECREATED and migrated again — ⛔ an in-place edit of a shared DB), the drizzle table, the regression spec's edit and the new
+  spec. The CHECK name (62) fits. DL1 / AC 2 keep their draft wording (the story's DLs are not edited here); this line is the record.
+- 2026-12-03 — the queue's wire field is `new_set_to_check`, ⛔ DL8's `new_photos`: 3.13's DL11 guard
+  (`packages/contracts/tests/members-identity-check.test.ts`, "a queue row has ⛔ name, ⛔ mobile") refuses ANY queue key matching
+  `/photo/`; renaming the field keeps that PII guard intact (⛔ a weakened regex). The detail uses the same name. The domain field
+  stays `newPhotos`.
+- 2026-12-03 — DL3's "AFTER" is a SQL boolean (`currentSetSentAfterLiveDecision`), ⛔ two `Date`s passed in: every reader computes
+  `s.submitted_at > v.decided_at` IN SQL ([[project_db_clock_ordering_tests_tie]] — a `Date` truncates to the millisecond). The
+  notice's live-row read stays a drizzle select (`outcome`, `not_confirmed_reason` + the boolean) so 3.13a's N3 allow-list scanner
+  still reads it — a first raw-SQL version slipped past the scanner (0 columns seen) and was caught red by that leg.
+- 2026-12-03 — the notice takes `resolveRouteClosed` (a function), ⛔ a value: the seam is asked ONLY when DL3's steps 1–6 have not
+  answered (a leg proves it is ⛔ asked for another reason or for photos already sent); omitted ⇒ treated as CLOSED (fail closed).
 
 ### Completion Notes List
 
 - Story created 2026-12-02 by `bmad-create-story 3.16a` (two read-only research passes + hand re-reads at `cd8cfe71`). Ultimate
   context engine analysis completed - comprehensive developer guide created.
+- 2026-12-03 — BUILT (`bmad-dev-story 3.16a`), on the story branch, ⛔ landed: `fb562d91` schema + domain, `9872a32a` contracts + API +
+  api-client, `ec9c8e20` admin, `07080be4` mobile + the ruled words + the friction-budget row, `cd5618a6` the admin fix the browser pass
+  found. Every DL built as answered; the deviations, each in the Debug Log: the index name (63-character limit), the wire field
+  `new_set_to_check` (3.13's PII-name guard), "sent after" as a SQL boolean, the notice's `resolveRouteClosed` function.
+- Proof, each new behavioural leg shown RED against a mutant before it was trusted: DL3 (order mutants); the domain live-DB spec (the
+  destroy conjunct, the set binding, the current-set filter); the API resend spec (gate admits all, submit accepts resend, the unlocked
+  death read, no intake lock); the staff legs (record for an earlier copy, link current-only, the queue signal, the review ignoring
+  `set_id`); the admin (earlier tile's confirm, the destroy's `document_id`, the re-send refusal's form); the mobile pins (swipe-back,
+  `'/'`, a ruled word).
+- Suites on the story's own fresh container: domain 9394 / 9396 (the one red — a glyph in a SQL comment of `identity-validation.ts`,
+  caught by 3.16's scan — fixed and re-run green), API 3777 / 3779 (2 skipped), jobs 2428 / 2429 (the one red is known failure #17, the
+  audit chain's genesis row on a FRESH database — 11 / 11 alone on a second fresh DB). Unit: contracts 1919, admin 2670, mobile 3093
+  (one consent-pin leg red until the source kept its pinned `CONSENT_LINE_KEYS.map((k) => … t(k))` shape — no test edited), i18n 130,
+  api-client 60, API unit 1249. Repo typecheck 20 / 20; lint, microcopy and friction-budget gates green.
+- The named fixture edits (AC 10 / AC 7 / AC 8): the 12 domain notice assertions and the 4 member-home ones gain `resend: null`; the
+  member-home key set becomes `['notice', 'reason', 'resend']`; the review spec's notice assertion; the contracts test's three legs
+  (each with `resend: null` in its base so it fails for ITS OWN reason) plus a new `resend` leg; the AC12 table's review / destroy
+  bodies (the schema runs before the session check); the review spec's `post` helper fills the seeded `set_id` / `document_id` (no
+  3.16 assertion changed); 3.13 / 3.16 domain specs' fixture TYPES (`RecordOtherRouteIdentityValidationInput`; the routes spec passes
+  `reviewedSetId`); admin fixtures gain the new required detail fields and the review / destroy bodies their ids.
+- `ci:local` (Task 7.3, local half) on a SECOND fresh container (`127.0.0.1:5435`, the audit-chain file run first — #17): 39 / 41 at
+  `07080be4` — `integration-tests` GREEN (every package); `typecheck` (the API's tsc ran out of heap) and `test (unit)` (bank-parsers:
+  `ENOSPC`, the disk at 99 %) RED from machine state while a browser launcher, Vite and the emulator ran beside it. Re-run alone after
+  freeing memory and disk (BigDev approved pruning unused Docker images): `turbo run typecheck` 20 / 20, `turbo run test` (unit, no
+  DATABASE_URL) 37 / 37. A red run followed by a green re-run is NOT one green run — the PR's `ci.yml` is the proof (ADR-0047), owed.
+- Task 4.3: the admin real-browser pass RAN on the dev build (roster Row 61 (f) dated lines) — it found one defect, fixed in
+  `cd5618a6`. The agent's browser was first a Windows Chrome that cannot reach the Mac's localhost; BigDev: *"open chrome in Mac"*.
 
 ### File List
+
+- `packages/domain/migrations/0228_identity-document-sets-superseded.sql` (new), `packages/domain/migrations/meta/_journal.json`
+- `packages/domain/src/schema/member_identity_documents.ts`, `packages/domain/src/kyc/identity-documents.ts`,
+  `packages/domain/src/member/identity-validation.ts`
+- `packages/domain/tests/member/identity-document-resend-ineligibility.test.ts` (new),
+  `packages/domain/tests/integration/rls/member-identity-document-sets-supersede.spec.ts` (new),
+  `packages/domain/tests/integration/member/identity-document-resend.spec.ts` (new),
+  `packages/domain/tests/integration/rls/member-identity-documents-policy-regression.spec.ts`,
+  `packages/domain/tests/integration/member/{identity-check-notice,identity-validation-routes,identity-validation}.spec.ts`
+- `packages/contracts/src/kyc/identity-documents.ts`, `packages/contracts/src/members/identity-check.ts`,
+  `packages/contracts/src/members/identity-check-notice.ts`, `packages/contracts/tests/members-identity-check-notice.test.ts`
+- `packages/api-client/src/index.ts`, `packages/api-client/tests/kyc-documents-client.test.ts`
+- `apps/api/src/audit/audit-sink.ts`, `apps/api/src/modules/kyc-documents/{handlers,routes}.ts`,
+  `apps/api/src/modules/identity-checks/handlers.ts`, `apps/api/src/modules/member-home/handlers.ts`
+- `apps/api/tests/integration/kyc/kyc-documents-resend.spec.ts` (new),
+  `apps/api/tests/integration/identity-checks/{identity-checks,identity-documents-review}.spec.ts`,
+  `apps/api/tests/integration/member-home/identity-check-notice.spec.ts`
+- `apps/admin/src/modules/identity-checks/{IdentityCheckDetailPage,IdentityChecksPage,UploadedDocuments}.tsx`,
+  `apps/admin/src/modules/identity-checks/i18n-en.ts`,
+  `apps/admin/tests/{identity-documents-review,identity-checks,identity-checks-reason-hint}.test.tsx`
+- `apps/mobile/app/(identity)/_layout.tsx` (new), `apps/mobile/app/(identity)/send-photos.tsx` (new), `apps/mobile/app/_layout.tsx`
+- `apps/mobile/components/identity-check/{IdentityCheckNoticeCard.tsx,identity-check-notice-keys.ts,useIdentityCheckNoticeQuery.ts}`
+- `apps/mobile/components/identity-documents/{IdentityDocumentsFlow,ConsentStep,CaptureStep,DetailsAndReview}.tsx`
+- `apps/mobile/tests/unit/identity-resend-route.test.ts` (new),
+  `apps/mobile/tests/unit/{identity-check-notice-card,identity-check-notice-copy,identity-documents-flow-render,identity-documents-import-fence}.test.ts`
+- `packages/i18n/locales/{en,hi}/common.json`, `friction-budget.md`
+- Records: this file, `_bmad-output/implementation-artifacts/sprint-status.yaml`, `_bmad-output/implementation-artifacts/deferred-work.md`,
+  `docs/launch-gate-inventory/inventory-roster.md`, `_bmad-output/planning-artifacts/epics.md`
 
 ## Change Log
 
@@ -869,4 +949,5 @@ and 3.13a built on, unchanged at the pin. The relevant behaviours are in the mem
 |---|---|---|
 | v1.0 | 2026-12-02 | Created (`bmad-create-story 3.16a`): backlog → ready-for-dev. DL1–DL14 PROPOSED; O1–O5 for BigDev at Task 0.2; PQ1 / PQ2 drafted for ONE Panel note (Task 0.5); 3.16-W5's trigger fired. ⛔ code. |
 | v1.2 | 2026-12-02 | Task 0 complete: O1 A / O2 A / O5 / no release (BigDev); `-546` (`b364b197`); the note (`b6596777`) SENT; the Panel RULED `-547` (`774d437c`): Q1 A, Q2 B, Q3 A, Q4 A, Q5 A — carried into DL7 (d) / (e), DL10 (b), DL12, F13, O3, AC 8 / 11 / 14, Tasks 2.3 / 2.5 / 3.3; the B branches kept only as the options put. ⛔ code. |
+| v1.3 | 2026-12-03 | BUILT on the story branch (`bmad-dev-story 3.16a`): Tasks 0–6 and 7.2 done; Task 4.3's browser pass RAN (one defect found and fixed, `cd5618a6`); records (W5 / DL11a "Closed by" the branch commits, 3.13a-G3, Row 61 (a) / (i) / (f), the epics stub). ⏳ Owed: Task 7.1 (Android — the emulator starved: disk 99 % full, `ci:local` running), Task 7.3 (`ci:local` re-run of two machine-state reds; the PR's `ci.yml`). Status stays `in-progress`. |
 | v1.1 | 2026-12-02 | Validated (`bmad-create-story validate 3.16a`; three read-only verifiers — code claims, governance, design — each critical spot-checked in the repo; BigDev: "all"). Governance: T3 / O4 → **PQ3** (the note told the Panel a person awaiting a check IS told; telling a re-sending member nothing narrows it); the 30-day sweep of a joined member's never-sent re-send draft → **PQ4** (`-531` Q2 A does not name the group; F13 relabelled "our reading"); PQ1 draft restores `-508` item 1's ruled tail ("Staff may phone you …") and gains the re-send Submit label; PQ2's options corrected (no "sent" screen exists; A and B stop showing the `-502` Q2 C reason and the meeting line); O3 → **PQ5** (the switch narrows a ratified route for a group; `-532` item 6 is the author's); `-508` row split (Consequence 1 is the author's); the author-commit names `-532` item 9 and `-534` item 1 (b); O5's line "Kept as the person's other ID photos are."; O1 (A) cited to `-502` item 3. Code: AC 2 names the regression spec's two expected edits and keeps the guard messages byte for byte, the CHECK leg by INSERT; `kyc.incomplete` → `kyc_documents.incomplete`; DL3 ordered (photos already sent before the switch), placed in `member/identity-validation.ts` (import cycle), the seam passed in by the API; DL4 corrected (no OpenAPI, status takes no lock, per-route codes); DL6 `reviewedSetId`; DL2 order and per-caller reach; DL9 required `resend` + named fixture edits; DL11 rewritten per site (details step, Back, review rows, Submit label, five typed-route surfaces, the alternative block, "leave" codes, header and swipe-back hidden, root-layout registration); F2, F4 (four callers), F5, F6, F7, F11, F13, F16 (fences, pins, friction budget), F20 corrected or added; Traps 13–16; AC 17 / Task 7.2 friction budget; AC 18 / Task 8 add `3.13a-G3` and Row 61 (f). Then a fresh-context review of this patch found 20 more (2 HIGH, both this pass's own): PQ3 A's conjunct ALONE would have rolled back the deletion (the destroy handler records whenever the member is awaited — DL7 (d) now conditions the handler); upload's unlocked pre-check makes a death report answer `kyc.not_pending` there (DL4 / AC 5 (e)); AC 5 (e) excludes `not_joined` / `route_closed`, resend in `'signup'` mode named; AC 10 names two more broken assertions and keeps the contracts legs failing for their own reason; DL7 (e) the earlier tile's confirm text; detail `new_photos`; the queue's existing columns; DL3 table split; Task tags; F2 / F11 / DL11 (c) precision; header numbers; `-508` Consequence 1's type; Q2's quote attribution. ⛔ code. |

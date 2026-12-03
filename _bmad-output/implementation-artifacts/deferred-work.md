@@ -15617,6 +15617,10 @@ Observed and escalated, ⛔ planned here ([[feedback_gap_analysis_observational]
     The older installed app: ⛔ installed app exists (nothing is in production) and the app and the API ship together at go-live ⇒ ⛔
     compatibility shim. Built on the story branch, ⛔ landed. Stays OPEN for the next reason: trigger — the first production release;
     any reason added after it needs a tolerant parse in the app first.
+  - 2026-12-03 (row `3-16a`): the SAME hazard for a new FIELD — the notice gains a REQUIRED `resend` (`available` | `sent` | null) on
+    its `.strict()` contract, which an older installed app's parse would refuse (the card would hide). ⛔ Installed production app (BigDev,
+    2026-12-02) ⇒ ⛔ shim, as for the reasons. Built on the story branch (`9872a32a`), ⛔ landed. Stays OPEN: after the first production
+    release a new notice field needs a tolerant parse in the app first, exactly as a new reason does.
 
 ---
 
@@ -15832,6 +15836,10 @@ blocks the build or the merge; go-live of the uploads is held by roster Row 61 `
   stays open) ⇒ built by row `3-16a-resend-unclear-identity-photos` (backlog), a go-live leg of Row 61 (i). Until it ships the member's
   card shows the meeting how-line for `documents_unreadable`; the new how-line goes back to the Panel (Row 61 (a)). Owner: row `3-16a`.
   Trigger: PQ1 (b) — fired by `-531`; open until `3-16a` is built.
+  - **2026-12-03 — Closed by `fb562d91`, `9872a32a`, `ec9c8e20`, `07080be4`, `cd5618a6` (story branch, ⛔ landed).** A member whose
+    photos staff could not read is offered "Send new photos" on Home's card with the new how line `2026-12-02-547` Q1 A approved (both
+    languages), sends three new photos from `(identity)/send-photos`, and the card then says "We have your new photos. Staff will check
+    them." (Q2 B); staff see "New photos to check" and the earlier photos. Go-live stays held by roster Row 61 (a) and (i).
 - **3.16-DL11c — the fraud process and the at-death identity check cannot see the copies.** The Panel was told of Q4 B: *"The member's
   documents are there if staff, the fraud process or the after-death check need them."* Only STAFF (the identity-check console) are
   built; BOTH other readers are missing — a fraud-register reader (owner: the fraud register's owner) and a claim-console reader in
@@ -15870,6 +15878,12 @@ Source: `bmad-code-review 3.16 on worktree`, round 1 — the findings and the 27
     submitted set per member, the earlier set superseded and kept ([Decision 2026-12-02-546](../../.decision-log.md#decision-2026-12-02-546)
     item 1). ⛔ Closed: the "Closed by" line waits for the commit that builds it. The "destroy" half (a re-send after a deletion) is
     "not addressed" — no ruling covers it; widening the re-send is the Panel's.
+  - **2026-12-03 — Closed by `fb562d91` (schema + domain: migration `0228`, one CURRENT submitted set; `supersedeAndSubmitIdentityDocumentSet`
+    supersedes the current set and stamps the draft in one transaction — AC 2 / AC 3) and `9872a32a` (`POST …/kyc/documents/resend` — AC 5),
+    the "unreadable photo" half.** Built on the story branch `story/3-16a-resend-unclear-identity-photos`, ⛔ landed: the closure holds once
+    the commits reach `main`. The "destroy" half (a re-send after staff deleted an Aadhaar photo that showed the whole number) is **not
+    addressed**: `-531` Q1 (b) B rules the re-send for "could not be read" only, so after `aadhaar_number_visible` the re-send rule
+    answers `other_reason` and the member is offered a meeting; widening it is the Panel's.
 - **3.16-W6 — a missing staff display name blocks the destroy act even when no 3.13 record is written** (`pending-fee`, confirmed, a standing death
   report). Family 8 says a missing name blocks; DL8 is silent on the no-record paths. Owner: BigDev. Trigger: a staff member reports a blocked destroy.
 - **3.16-W7 — contract hygiene.** The A-route request schema accepts `uploaded_documents` and the two upload-only reasons, then always answers 400 from

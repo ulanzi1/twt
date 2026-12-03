@@ -56,7 +56,7 @@ async function seedReadyExport(
   memberId: string,
   pariwarId: string,
   plaintext: Buffer,
-  opts: { expiresAt?: Date } = {},
+  opts: { expiresAt?: Date; offerSectionsWithheld?: boolean } = {},
 ): Promise<string> {
   const ct = await encryption.encryptTier1(
     plaintext,
@@ -67,9 +67,9 @@ async function seedReadyExport(
   const serialized = encryption.serializeEnvelope(ct);
   const expiresAt = opts.expiresAt ?? new Date(Date.now() + 86_400_000);
   const res = await t.pool.query<{ export_id: string }>(
-    `INSERT INTO data_exports (member_id, pariwar_id, status, requested_at, ready_at, expires_at, artifact_ciphertext, artifact_bytes)
-     VALUES ($1, $2, 'ready', now(), now(), $3, $4, $5) RETURNING export_id`,
-    [memberId, pariwarId, expiresAt.toISOString(), serialized, plaintext.length],
+    `INSERT INTO data_exports (member_id, pariwar_id, status, requested_at, ready_at, expires_at, artifact_ciphertext, artifact_bytes, offer_sections_withheld)
+     VALUES ($1, $2, 'ready', now(), now(), $3, $4, $5, $6) RETURNING export_id`,
+    [memberId, pariwarId, expiresAt.toISOString(), serialized, plaintext.length, opts.offerSectionsWithheld ?? null],
   );
   return res.rows[0]!.export_id;
 }
@@ -390,7 +390,7 @@ describe.skipIf(!hasDatabase)('Story 6.38 — the in-app export after a death is
       expect(created.body.status).toBe('pending');
 
       const plaintext = Buffer.from('the-record-as-the-member-left-it');
-      const id = await seedReadyExport(t, memberId, pariwarId, plaintext);
+      const id = await seedReadyExport(t, memberId, pariwarId, plaintext, { offerSectionsWithheld: true });
       await elevate(t, memberId, 'data_export');
       const ok = await injectRaw(t, `${BASE}/${id}/download`, tok);
       expect(ok.status).toBe(200);

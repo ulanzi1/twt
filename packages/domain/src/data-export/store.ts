@@ -103,8 +103,14 @@ export async function getExportForMember(
 
 /**
  * Stamp `consumed_at = now` + `status = 'consumed'` for a `ready`, unconsumed export — the ONE-TIME
- * guard (AC3). Conditional UPDATE (`WHERE consumed_at IS NULL`): a concurrent second download that
+ * guard (AC3). Conditional UPDATE (`WHERE status = 'ready' AND consumed_at IS NULL`): a concurrent second download that
  * wins no row returned lost the race and must be told `410 consumed`. Returns TRUE iff THIS call won.
+ *
+ * ⭐ Story 12.4b (code review round 2, P1) — `status = 'ready'` is part of the condition. A death-report cancellation
+ * (`cancelHeldExportsForMember`) flips the row to `expired` and nulls the artifact but leaves `consumed_at` NULL; without this
+ * guard, a download that had already read the row `ready` and was waiting on the KMS decrypt would still match here, overwrite the
+ * committed cancellation with `consumed`, and the route would stream the artifact it had decrypted — under an audit line saying
+ * the download was held.
  */
 export async function markExportConsumed(
   client: Db,
@@ -119,6 +125,7 @@ export async function markExportConsumed(
       and(
         eq(dataExports.exportId, exportId),
         eq(dataExports.memberId, memberId),
+        eq(dataExports.status, 'ready'),
         isNull(dataExports.consumedAt),
       ),
     )

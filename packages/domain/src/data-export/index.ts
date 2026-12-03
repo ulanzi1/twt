@@ -5,6 +5,7 @@
 
 export {
   assembleMemberExport,
+  assembleMemberExportWithPolicy,
   listMemberEvents,
   emptySection,
   EXPORT_FILENAMES,

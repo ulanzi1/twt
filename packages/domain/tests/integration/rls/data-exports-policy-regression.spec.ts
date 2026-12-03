@@ -43,6 +43,20 @@ async function seedExportAsSuperuser(
 describe.skipIf(!hasDatabase)('data_exports RLS + constraint policy regression', () => {
   setupLiveDb();
 
+  it('0229: the offer gate verdict defaults to unknown; tenant scope controls its update', async () => {
+    const { tx, client } = getTx();
+    const aMember = await seedMember(tx, PARIWAR_A);
+    const bMember = await seedMember(tx, PARIWAR_B);
+    const a = await seedExportAsSuperuser(client as never, PARIWAR_A, aMember as string);
+    const b = await seedExportAsSuperuser(client as never, PARIWAR_B, bMember as string);
+    expect((await client.query('SELECT offer_sections_withheld FROM data_exports WHERE export_id = $1', [a])).rows).toEqual([{ offer_sections_withheld: null }]);
+    await enterAppScope(client, PARIWAR_A);
+    const changed = await client.query('UPDATE data_exports SET offer_sections_withheld = true WHERE export_id IN ($1,$2) RETURNING export_id', [a, b]);
+    expect(changed.rows).toEqual([{ export_id: a }]);
+    await client.query('RESET ROLE');
+    expect((await client.query('SELECT offer_sections_withheld FROM data_exports WHERE export_id = $1', [b])).rows).toEqual([{ offer_sections_withheld: null }]);
+  });
+
   it('positive: SELECT under scope A returns only A export rows', async () => {
     const { tx, client } = getTx();
     const aMember = await seedMember(tx, PARIWAR_A);

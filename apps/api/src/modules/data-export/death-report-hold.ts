@@ -9,13 +9,16 @@
 //   · a new request no longer finds it as the ACTIVE download, so a new one is prepared at once (QE14);
 //   · ⛔ cancel-then-throw INSIDE a route's transaction: the routes roll back on a throw (the cancellation would be undone), and the
 //     grant routes hold an idempotency key that a committed-then-refused act must not keep.
-// ⚠ A claim filed between this pre-step and the route's own read is not seen by that request (the QE6 class — accepted); the next
-// request cancels it.
+// ⚠ A claim filed between this pre-step and the route's own read is not seen by that request, and a `pending` export that turns
+// `ready` in that gap is not cancelled by it — ACCEPTED by `2026-12-03-551` item 5 (⛔ `-548` QE6, which accepted the BUILD side only);
+// the next request cancels it. `markExportConsumed` requires `status = 'ready'`, so a cancellation that commits inside the window is
+// never overwritten.
 //
-// ⭐ ONE AUDIT LINE PER CANCELLATION (QE15), actor the SYSTEM (`actorId: null`) — ⛔ the member: `audit_history.json` reads only
-// lines whose actor is the member, so this line never reaches a family's download. ⛔ `emitAuthAudit` (a null actor there falls back
-// to the request's actor — the member). The `writeAppealReversalDisclosureAudit` shape: a failed audit write is logged loudly and
-// ⛔ breaks the request (the cancellation is already committed and is the thing that matters).
+// Audit intent is durable BEFORE cancellation commits (ADR-0030). The actual COMMIT is inside
+// withCompensatingAudit's mutate callback, so both a statement failure and a COMMIT failure
+// produce a compensating line. An audit failure rolls cancellation back and fails the request;
+// retry can then cancel and audit it. A crash cannot leave a committed cancellation with no intent.
+// System attribution keeps these lines out of the member's audit_history.json.
 
 import { createHash } from 'node:crypto';
 
@@ -29,40 +32,45 @@ export const HELD_AFTER_REPORT_AUDIT_ACTION = 'member_data_export.held_after_rep
 
 /**
  * Cancel the member's downloads that are HELD by a standing death report (built before a still-standing claim was filed), COMMIT,
- * then write one system audit line per cancellation. Returns the cancelled ids. Cheap when the member has no `ready` download.
+ * with one durable system audit intent per cancellation. Returns the cancelled ids. Cheap when the member has no `ready` download.
  */
 export async function cancelHeldExports(
   deps: AppDeps,
   input: { readonly pariwarId: string; readonly memberId: string; readonly traceId: string | null },
 ): Promise<string[]> {
   const scopeTx = await openScopeTx(deps, input.pariwarId);
-  let ok = false;
-  let cancelled: string[] = [];
   try {
-    cancelled = await dataExport.cancelHeldExportsForMember(scopeTx.tx, {
+    const cancelled = await dataExport.cancelHeldExportsForMember(scopeTx.tx, {
       pariwarId: ids.pariwarId(input.pariwarId),
       memberId: ids.memberId(input.memberId),
     });
-    ok = true;
-  } finally {
-    await closeScopeTx(scopeTx, ok);
-  }
 
-  for (const exportId of cancelled) {
-    try {
-      await audit.writeAuditEntry(deps.servicePool, {
-        pariwarId: input.pariwarId,
-        actorId: null, // the SYSTEM — ⛔ the member (QE15)
-        actorRole: null,
-        action: HELD_AFTER_REPORT_AUDIT_ACTION,
-        resourceLocator: `data-export/${exportId.toLowerCase()}`,
-        requestPayloadHash: createHash('sha256').update(JSON.stringify({ export_id: exportId })).digest('hex'),
-        responseStatus: 200,
-        traceId: input.traceId,
+    // The conditional UPDATE serializes cancellation winners. Record every winner's intent
+    // before the ONE commit; nest the protocol so a failure compensates all earlier intents.
+    async function commitAudited(index: number): Promise<void> {
+      const exportId = cancelled[index];
+      if (exportId === undefined) {
+        await closeScopeTx(scopeTx, true);
+        return;
+      }
+      await audit.withCompensatingAudit(deps.servicePool, {
+        auditIntent: {
+          pariwarId: input.pariwarId,
+          actorId: null,
+          actorRole: null,
+          action: HELD_AFTER_REPORT_AUDIT_ACTION,
+          resourceLocator: `data-export/${exportId.toLowerCase()}`,
+          requestPayloadHash: createHash('sha256').update(JSON.stringify({ export_id: exportId })).digest('hex'),
+          traceId: input.traceId,
+        },
+        mutate: () => commitAudited(index + 1),
       });
-    } catch (err) {
-      console.error('[data-export] hold: the download was cancelled, but its audit line FAILED', { exportId }, err);
     }
+    await commitAudited(0);
+    return cancelled;
+  } finally {
+    // A committed scope is already closed. Every audit/mutation failure rolls the pending
+    // cancellation back, retaining the artifact for a later audited cancellation, never delivery.
+    await closeScopeTx(scopeTx, false);
   }
-  return cancelled;
 }

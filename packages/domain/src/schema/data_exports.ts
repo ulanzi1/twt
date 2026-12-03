@@ -39,7 +39,7 @@
 // Naming discipline per architecture L3663-3677: DB columns snake_case, TS camelCase.
 // Header style mirrors member_withdrawals.ts / vyawastha_shulk_receipts.ts.
 
-import { index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 import { piiColumn } from '../encryption/column.js';
 import type { DataExportId, HelpdeskTicketId, MemberId, PariwarId } from '../ids/index.js';
@@ -70,8 +70,12 @@ export const dataExports = pgTable(
     // When the member requested the export (clock-injected at the request handler).
     requestedAt: timestamp('requested_at', { withTimezone: true, mode: 'date' }).notNull(),
 
-    // When the job finished assembling the artifact. NULLABLE until `ready`.
+    // The job's build-start instant, persisted when the artifact becomes ready. NULLABLE until `ready`.
     readyAt: timestamp('ready_at', { withTimezone: true, mode: 'date' }),
+
+    // The actual assembler gate verdict, persisted with the artifact. NULL on legacy/unbuilt rows;
+    // timestamps alone cannot establish which concurrent claim transaction the build observed.
+    offerSectionsWithheld: boolean('offer_sections_withheld'),
 
     // When the one-time download window closes (= ready_at + 24h). NULLABLE until `ready`.
     expiresAt: timestamp('expires_at', { withTimezone: true, mode: 'date' }),

@@ -5,13 +5,11 @@
 // sections out (`assemble.ts`, `2026-12-02-544` Q2 B); one built BEFORE it still holds them, and may wait up to 24 hours to be
 // collected. This module decides which downloads are "prepared earlier" and cancels them.
 //
-// ⭐ "PREPARED EARLIER" (QE11) = the member's death report stands AND some STANDING claim was filed at or after the export's
-// `ready_at` — the job's build instant, taken BEFORE `assembleMemberExport` reads the gate. So:
-//   · built before the claim was filed        ⇒ HELD (it may hold the offers);
-//   · built after the claim was filed         ⇒ NOT held (its offer sections are already empty) — ⛔ "held whenever the report
-//     stands", which would leave the family unable to collect ANY download while the report stands;
-//   · a claim filed DURING a build             ⇒ held (it over-cancels; safe — a new one is prepared under the gate);
-//   · a second standing claim filed after a build that a first claim already gated ⇒ held too (over-cancels; safe).
+// A download is held while a report stands if its persisted offer gate verdict is false/unknown,
+// or a standing claim was filed at/after ready_at. A true verdict proves assembly withheld both
+// sections; timestamps alone cannot prove visibility because created_at is transaction-start time.
+// The timestamp check also keeps the existing conservative cancellation for a later second claim.
+// Legacy artifacts have an unknown verdict and are cancelled once; a newly built download can be collected.
 // The standing claims come from the claim module's ONE rule, CALLED (`listStandingDeathReports` — ⛔ a copy of its SQL, N1).
 // At its cap (`STANDING_DEATH_REPORTS_LIMIT`) the list may miss the newest claim, so a full list is treated as HELD (fail closed).
 //
@@ -36,8 +34,16 @@ import { dataExports } from '../schema/data_exports.js';
  * standing claims (`listStandingDeathReports`). ⚠ `readyAt === null` on a READY row (the job always stamps it — only a hand-made row
  * lacks it) cannot be shown to postdate the report ⇒ HELD while a report stands (fail closed).
  */
-export function isExportHeldByDeathReport(readyAt: Date | null, standing: readonly StandingDeathReport[]): boolean {
+export function isExportHeldByDeathReport(
+  readyAt: Date | null,
+  standing: readonly StandingDeathReport[],
+  offerSectionsWithheld: boolean | null = null,
+): boolean {
   if (standing.length === 0) return false;
+  // A claim can be invisible during assembly yet carry an earlier transaction-start created_at.
+  // Only the persisted gate verdict proves the artifact was built with both offer sections withheld.
+  // Legacy artifacts have no such evidence and are cancelled while a report stands.
+  if (offerSectionsWithheld !== true) return true;
   if (readyAt === null) return true; // no build instant — cannot be shown to postdate the report: fail closed
   if (standing.length >= STANDING_DEATH_REPORTS_LIMIT) return true; // the list may be truncated — fail closed
   return standing.some((r) => r.filedAt.getTime() >= readyAt.getTime());
@@ -46,16 +52,20 @@ export function isExportHeldByDeathReport(readyAt: Date | null, standing: readon
 /**
  * Cancel every download of the member that is HELD (QE11, QE13): `ready`, not yet collected, and built before a standing claim was
  * filed. Returns the ids it cancelled (empty when none). Runs under the caller's Pariwar scope; the caller COMMITS before it
- * answers, then writes one audit line per id (QE15).
+ * answers, with a durable system audit intent for every id (QE15 / ADR-0030).
  *
  * ⭐ Cheap on the ordinary path: a member with no `ready`, uncollected download costs ONE read, and the claims are ⛔ read.
+ * ⚠ DELIBERATE — NO `expires_at` filter (code review round 2 looked at one and WITHDREW it). A `ready` row past its 24 hours that the
+ * vacuum has not yet reached still holds its artifact, and `redeemDelivery` checks the ARTIFACT, ⛔ `expires_at` (`12.4b-O1`: a
+ * member-direct grant can outlast its download's window). Skipping such a row here would leave a HELD download collectable through
+ * redeem. Re-examine only if `redeemDelivery` (and grant issuance) start checking `expires_at`.
  */
 export async function cancelHeldExportsForMember(
   db: Db,
   input: { readonly pariwarId: PariwarId; readonly memberId: MemberId },
 ): Promise<DataExportId[]> {
   const ready = await db
-    .select({ exportId: dataExports.exportId, readyAt: dataExports.readyAt })
+    .select({ exportId: dataExports.exportId, readyAt: dataExports.readyAt, offerSectionsWithheld: dataExports.offerSectionsWithheld })
     .from(dataExports)
     .where(
       and(
@@ -68,7 +78,7 @@ export async function cancelHeldExportsForMember(
   if (ready.length === 0) return [];
 
   const standing = await listStandingDeathReports(db, input.pariwarId, input.memberId);
-  const held = ready.filter((r) => isExportHeldByDeathReport(r.readyAt, standing)).map((r) => r.exportId);
+  const held = ready.filter((r) => isExportHeldByDeathReport(r.readyAt, standing, r.offerSectionsWithheld)).map((r) => r.exportId);
   if (held.length === 0) return [];
 
   const cancelled = await db

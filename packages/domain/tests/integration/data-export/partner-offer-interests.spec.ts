@@ -268,9 +268,17 @@ describe.skipIf(!hasDatabase)('Story 12.4b — while the death report stands the
     expectWithheld(profile(await build(client, w.p, w.memberId)));
   });
 
-  it('⭐ (g) every other file is unchanged by the report — consent_records.json and audit_history.json deep-equal before and after (-549 Q1 A)', async () => {
+  it('⭐ (g) every other file is unchanged by the report — consent_records.json and audit_history.json deep-equal before and after, BOTH non-empty (-549 Q1 A)', async () => {
     const { client, tx } = getTx();
     const w = await offerWorld(client);
+    // The activity log must HOLD a line, or the comparison below cannot fail (code review round 2, P3: this half used to compare two
+    // empty lists). One member-actor `module.lead_submitted` line, written as the superuser: the table is append-only but takes an
+    // INSERT, and `audit_hash` need only be unique. Rolled back with the test.
+    await client.query(
+      `INSERT INTO audit_log_entries (pariwar_id, actor_id, actor_role, action, resource_locator, request_payload_hash, response_status, audit_hash)
+       VALUES ($1, $2, 'member', 'module.lead_submitted', $3, $4, 200, $5)`,
+      [w.p, w.memberId, `marketplace-module/${randomUUID()}`, 'a'.repeat(64), randomUUID().replaceAll('-', '').padEnd(64, 'b')],
+    );
     const before = await build(client, w.p, w.memberId);
     await seedClaim(tx, w.p, { deceasedMemberId: w.memberId }); // a bare row: the claim path writes no consent and no member audit line
     const after = await build(client, w.p, w.memberId);
@@ -278,6 +286,10 @@ describe.skipIf(!hasDatabase)('Story 12.4b — while the death report stands the
     // … and the consent record (which holds the member's offer consent — not empty, so the comparison is not vacuous) is untouched.
     expect((before['consent_records.json'] as { records: unknown[] }).records.length).toBeGreaterThan(0);
     expect(after['consent_records.json']).toEqual(before['consent_records.json']);
+    // … and so is the activity log, which holds the member's own line in BOTH builds (⭐ non-empty — the other half of "not vacuous").
+    const actions = (s: Record<string, unknown>): string[] => (s['audit_history.json'] as { records: { action: string }[] }).records.map((r) => r.action);
+    expect(actions(before)).toEqual(['module.lead_submitted']);
+    expect(actions(after)).toEqual(['module.lead_submitted']);
     expect(after['audit_history.json']).toEqual(before['audit_history.json']);
   });
 

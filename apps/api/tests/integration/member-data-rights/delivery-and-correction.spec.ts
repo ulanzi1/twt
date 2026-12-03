@@ -1824,8 +1824,8 @@ describe.skipIf(!hasDatabase)('Story 10.21 AC-R1/AC-R2 — delivery + correction
     await fileClaim(td, p, s.memberId);
     const ct = await encryption.encryptTier1(Buffer.from('fake zip bytes'), { pariwarId: p, fieldClass: 'data_export' }, deps.encryption.kms, deps.encryption.kekRef);
     await td.pool.query(
-      `INSERT INTO data_exports (export_id, member_id, pariwar_id, status, requested_at, ready_at, artifact_ciphertext, requested_via, expires_at)
-       VALUES ($1,$2,$3,'ready', now(), now(), $4, 'off_portal_admin', now() + interval '1 day')`,
+      `INSERT INTO data_exports (export_id, member_id, pariwar_id, status, requested_at, ready_at, artifact_ciphertext, requested_via, expires_at, offer_sections_withheld)
+       VALUES ($1,$2,$3,'ready', now(), now(), $4, 'off_portal_admin', now() + interval '1 day', true)`,
       [s.exportId, s.memberId, p, encryption.serializeEnvelope(ct)],
     );
 

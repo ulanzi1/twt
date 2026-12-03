@@ -115,3 +115,6 @@ export {
 // no pg-boss/GCS/aws4fetch pulled in) so apps/api's admin-email relocation cross-check test can decrypt
 // under the EXACT deps the staff-email child uses, rather than a hand-rolled equivalent that could drift.
 export { buildJobsEncryptionDeps, type JobsEncryptionDeps } from './deps.js';
+
+// The production data-export builder is also used by API hand-over integration tests.
+export { runDataExportBuild } from './data-export.js';

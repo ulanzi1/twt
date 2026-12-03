@@ -748,6 +748,17 @@ export function createMemberDataRightsHandlers(deps: AppDeps) {
       // ⭐ Story 12.4b (`2026-12-03-549` Q2 B; `-550` QE12–QE14) — a download built before a standing death report is cancelled
       // (committed, in its own transaction) BEFORE this route reads it; the export's artifact is then gone and the
       // route answers its existing 404.
+      //
+      // DELIBERATE (code review round 2, P4; checklist family 9) — this pre-step WRITES (it commits a cancellation and writes system
+      // audit lines) BEFORE the second secret, the OTP, is checked; the only credential the caller has shown is the grant id.
+      // That is safe because the cancellation is a function of STATE alone — a standing death report on THIS member — and of nothing
+      // the caller supplies: a caller who guesses nothing causes exactly what the member's own next request would cause, and a
+      // held and a non-held export answer the same uniform 404. The ONE exception is an infrastructure fault in the audit write,
+      // which surfaces as a 500 (it needs a valid grant id AND a held export AND a failing audit writer, so it is no existence oracle
+      // for a grant). It must stay BEFORE the artifact read: `redeemDelivery` checks the artifact, ⛔ `expires_at` (`12.4b-O1`), so
+      // the cancellation is what keeps a held, past-window, not-yet-vacuumed download from being handed over.
+      // Re-examine if `cancelHeldExports` ever takes caller-supplied input, if this route gains a second effect before the OTP, or
+      // if the failure mode above starts to differ from the 404.
       await cancelHeldExports(deps, { pariwarId: grant.pariwarId, memberId: grant.memberId, traceId: request.requestContext.traceId ?? null });
 
       const scopeTx = await openScopeTx(deps, grant.pariwarId);

@@ -8,8 +8,12 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { dataExport, encryption, ids } from '@twt/domain';
+import { claim, dataExport, encryption, ids } from '@twt/domain';
+import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
+
+import { runDataExportBuild } from '@twt/jobs';
+import { cancelHeldExports } from '../../../src/modules/data-export/death-report-hold.js';
 
 import * as memberAuthRepo from '../../../src/modules/auth/member/member-auth.repo.js';
 import { signAccessToken } from '../../../src/modules/auth/member/tokens.js';
@@ -65,6 +69,46 @@ async function heldAuditLines(t: TestApp, exportId: string): Promise<Array<{ act
   ).rows;
 }
 
+/** Real offer records make the absence assertions meaningful. */
+async function seedOffers(t: TestApp, memberId: string, pariwarId: string): Promise<void> {
+  const c = await t.pool.connect();
+  try {
+    await c.query('BEGIN');
+    const partner = randomUUID();
+    const offer = randomUUID();
+    const lead = randomUUID();
+    const consent = randomUUID();
+    await c.query(`INSERT INTO marketplace_partners (partner_id, pariwar_id, display_name_en, display_name_hi, created_by_actor_id, audit_id)
+      VALUES ($1,$2,$3,'पार्टनर',$4,$5)`, [partner, pariwarId, `Partner ${partner}`, randomUUID(), randomUUID()]);
+    await c.query("SET LOCAL app.marketplace_module_state_writer = 'on'");
+    await c.query(`INSERT INTO marketplace_modules (module_id, pariwar_id, partner_id, name_en, name_hi, description_en, description_hi, eligibility_filter,
+      scope_filter, valid_from, valid_until, slot_capacity, lead_handoff_url, lead_handoff_signing_key_secret_name, branding_bundle,
+      manifest_schema_version, lead_route, current_state, state_event_version, slots_remaining, audit_id)
+      VALUES ($1,$2,$3,'Offer','ऑफ़र','d','द','{"version":1,"clauses":[]}','{"version":1,"scope":"members-all"}',
+      now() - interval '1 hour', now() + interval '1 hour',5,'https://partner.example/lead','k',
+      '{"version":1,"logo_object_key":null,"accent_color_hex":null}',2,'trust_sends','draft',1,5,$4)`, [offer, pariwarId, partner, randomUUID()]);
+    await c.query(`INSERT INTO consent_records (consent_id, subject_id, pariwar_id, consent_type, consent_artifact_ref, granted_via_actor, consent_payload, granted_at)
+      VALUES ($1,$2,$3,'module_lead_handoff',$4,'member_self','{}',now())`, [consent, memberId, pariwarId, lead]);
+    await c.query(`INSERT INTO marketplace_lead_handoffs (lead_id, pariwar_id, module_id, member_id, consent_id, envelope_version, member_fields_ciphertext, audit_id, status)
+      VALUES ($1,$2,$3,$4,$5,1,NULL,$6,'due')`, [lead, pariwarId, offer, memberId, consent, randomUUID()]);
+    await c.query('INSERT INTO marketplace_partner_form_visits (visit_id, pariwar_id, module_id, member_id) VALUES ($1,$2,$3,$4)', [randomUUID(), pariwarId, offer, memberId]);
+    await c.query('COMMIT');
+  } catch (err) {
+    await c.query('ROLLBACK');
+    throw err;
+  } finally {
+    c.release();
+  }
+}
+
+async function buildExport(t: TestApp, memberId: string, pariwarId: string, now = new Date()): Promise<string> {
+  const id = (await t.pool.query(`INSERT INTO data_exports (member_id, pariwar_id, status, requested_at) VALUES ($1,$2,'pending',now()) RETURNING export_id`, [memberId, pariwarId])).rows[0].export_id as string;
+  expect((await runDataExportBuild({ pool: t.pool, kms: t.deps.encryption.kms, kekRef: t.deps.encryption.kekRef, now: () => now }, {
+    requestId: randomUUID(), pariwarId, actorId: memberId, traceId: randomUUID(), payload: { exportId: id },
+  })).status).toBe('ready');
+  return id;
+}
+
 describe.skipIf(!hasDatabase)('Story 12.4b — the download hold on the member routes (-549 Q2 B; AC10 (b), (e); AC11)', { timeout: 30000 }, () => {
   it('⭐ (b) a download built BEFORE the report: 410 data_export.expired, the export cancelled (committed), ONE system audit line', async () => {
     const t = await createTestApp();
@@ -85,18 +129,72 @@ describe.skipIf(!hasDatabase)('Story 12.4b — the download hold on the member r
     }
   });
 
-  it('(b2) CONTROL — a download built AFTER the report is handed over (its offer sections were already left out at build)', async () => {
+  it('(b2) CONTROL — a real build AFTER the report downloads a ZIP with both offer sections empty', async () => {
     const t = await createTestApp();
     try {
       const { memberId, pariwarId } = await seedLifecycleMember(t);
+      await seedOffers(t, memberId, pariwarId);
       await fileClaim(t, pariwarId, memberId);
-      const id = await seedReadyExport(t, memberId, pariwarId, { builtBefore: false });
+      const id = await buildExport(t, memberId, pariwarId);
       await elevate(t, memberId);
-
-      const res = await inject(t, 'GET', `${BASE}/${id}/download`, token(t, memberId, pariwarId));
-      expect(res.status).toBe(200);
-      expect(res.contentType).toContain('application/zip');
+      const res = await t.app.inject({ method: 'GET', url: `${BASE}/${id}/download`, headers: { authorization: `Bearer ${token(t, memberId, pariwarId)}` } });
+      expect(res.statusCode).toBe(200);
+      const zip = await JSZip.loadAsync(res.rawPayload);
+      const profile = JSON.parse(await zip.file('profile.json')!.async('string'));
+      expect(profile.partnerOfferInterests).toEqual([]);
+      expect(profile.partnerOfferVisits).toEqual([]);
       expect(await heldAuditLines(t, id)).toEqual([]);
+    } finally {
+      await teardown(t);
+    }
+  });
+
+  it('an intake begun BEFORE the build but committed AFTER it cannot release an offer-containing artifact', async () => {
+    const t = await createTestApp();
+    const intake = await t.pool.connect();
+    try {
+      const { memberId, pariwarId } = await seedLifecycleMember(t);
+      await seedOffers(t, memberId, pariwarId);
+      await intake.query('BEGIN');
+      const began = (await intake.query('SELECT now() AS at')).rows[0].at as Date;
+      await claim.projectClaimState(intake, {
+        claimCaseId: ids.claimId(randomUUID()), pariwarId: ids.pariwarId(pariwarId), deceasedMemberId: ids.memberId(memberId),
+        intakeChannels: ['helpline'], claimantActorId: null, actorId: null, eventType: 'claim.intake_initiated',
+        payload: { from_state: null, to_state: 'intake_pending', trigger: 'seed', actor: 'system', deceased_member_id: memberId, intake_channel: 'helpline', claimant_actor_id: null },
+      });
+      const id = await buildExport(t, memberId, pariwarId, new Date(began.getTime() + 1000));
+      const row = (await t.pool.query('SELECT artifact_ciphertext, ready_at FROM data_exports WHERE export_id = $1', [id])).rows[0];
+      const bytes = await encryption.decryptTier1(encryption.parseEnvelope(row.artifact_ciphertext), { pariwarId, fieldClass: 'data_export' }, t.deps.encryption.kms, t.deps.encryption.kekRef);
+      const zip = await JSZip.loadAsync(Buffer.from(bytes));
+      const profile = JSON.parse(await zip.file('profile.json')!.async('string'));
+      expect(profile.partnerOfferInterests).toHaveLength(1);
+      expect(profile.partnerOfferVisits).toHaveLength(1);
+      expect(row.ready_at.getTime()).toBeGreaterThan(began.getTime());
+      await intake.query('COMMIT'); // the report is now visible, despite its earlier created_at
+      await elevate(t, memberId);
+      expect((await inject(t, 'GET', `${BASE}/${id}/download`, token(t, memberId, pariwarId))).status).toBe(410);
+      expect(await exportState(t, id)).toEqual({ status: 'expired', artifact_ciphertext: null });
+    } finally {
+      await intake.query('ROLLBACK');
+      intake.release();
+      await teardown(t);
+    }
+  });
+
+  it('an audit failure rolls cancellation back; retry commits cancellation with exactly one system audit', async () => {
+    const t = await createTestApp();
+    try {
+      const { memberId, pariwarId } = await seedLifecycleMember(t);
+      const id = await seedReadyExport(t, memberId, pariwarId, { builtBefore: true });
+      await fileClaim(t, pariwarId, memberId);
+      // Exercise the real writer's validation failure, without replacing the database or writer.
+      await expect(cancelHeldExports(t.deps, { pariwarId, memberId, traceId: 'x'.repeat(257) })).rejects.toThrow();
+      expect((await exportState(t, id)).status).toBe('ready');
+      expect((await exportState(t, id)).artifact_ciphertext).not.toBeNull();
+      expect(await heldAuditLines(t, id)).toEqual([]);
+      await Promise.all([cancelHeldExports(t.deps, { pariwarId, memberId, traceId: null }), cancelHeldExports(t.deps, { pariwarId, memberId, traceId: null })]);
+      expect(await exportState(t, id)).toEqual({ status: 'expired', artifact_ciphertext: null });
+      expect(await heldAuditLines(t, id)).toEqual([{ actor_id: null }]);
     } finally {
       await teardown(t);
     }

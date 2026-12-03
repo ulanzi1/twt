@@ -130,7 +130,7 @@ export async function runDataExportBuild(
         return;
       }
 
-      const sections = await dataExport.assembleMemberExport(
+      const { sections, offerSectionsWithheld } = await dataExport.assembleMemberExportWithPolicy(
         client,
         { kms: deps.kms, kekRef: deps.kekRef },
         { exportId, memberId: row.memberId, pariwarId: row.pariwarId, now },
@@ -169,6 +169,7 @@ export async function runDataExportBuild(
           artifactCiphertext: serialized,
           artifactBytes,
           readyAt: now,
+          offerSectionsWithheld,
           expiresAt,
         })
         .where(

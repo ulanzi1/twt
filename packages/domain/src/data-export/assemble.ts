@@ -257,6 +257,15 @@ export async function assembleMemberExport(
   enc: ExportEncryption,
   params: AssembleMemberExportParams,
 ): Promise<Record<string, unknown>> {
+  return (await assembleMemberExportWithPolicy(client, enc, params)).sections;
+}
+
+/** Build output and the exact gate verdict that produced it, for atomic persistence by the worker. */
+export async function assembleMemberExportWithPolicy(
+  client: Db,
+  enc: ExportEncryption,
+  params: AssembleMemberExportParams,
+): Promise<{ sections: Record<string, unknown>; offerSectionsWithheld: boolean }> {
   const { exportId, memberId, pariwarId, now } = params;
 
   // ── profile.json ────────────────────────────────────────────────────────────────────────────────
@@ -756,7 +765,7 @@ export async function assembleMemberExport(
     ],
   };
 
-  return {
+  const sections = {
     [EXPORT_FILENAMES.PROFILE]: profile,
     [EXPORT_FILENAMES.CONSENT]: consentRecordsSection,
     [EXPORT_FILENAMES.PAYMENT]: paymentReceiptsSection,
@@ -767,6 +776,7 @@ export async function assembleMemberExport(
     [EXPORT_FILENAMES.CLAIM]: emptySection('Epic 6'),
     [EXPORT_FILENAMES.MANIFEST]: manifest,
   };
+  return { sections, offerSectionsWithheld };
 }
 
 /**

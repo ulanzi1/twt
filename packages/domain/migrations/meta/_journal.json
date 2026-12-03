@@ -1597,6 +1597,13 @@
       "when": 1797999480000,
       "tag": "0228_identity-document-sets-superseded",
       "breakpoints": true
+    },
+    {
+      "idx": 229,
+      "version": "7",
+      "when": 1797999540000,
+      "tag": "0229_data-export-offer-gate-verdict",
+      "breakpoints": true
     }
   ]
 }

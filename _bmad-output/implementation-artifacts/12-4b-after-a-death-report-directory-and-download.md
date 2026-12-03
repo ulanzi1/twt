@@ -9,7 +9,7 @@ Every `apps/` / `packages/` claim below was derived at the pin on 2026-12-03 by 
 re-locate by FUNCTION, never by line, at Task 0.1.
 
 STATUS: ready-for-dev (2026-12-03 — v1.5). ⭐ `-549` Q2 B's build ADDED to this story (BigDev: *"Add it to Story 12.4b"*):
-QE11–QE16 PROPOSED, AC9–AC11, Tasks 0.6–0.8 / 3b / 4b. NEXT IS TASK 0.6 (BigDev answers QE11–QE16), then the author-commit `-550`.
+QE11–QE16 accepted (*"all proposed"*) — author-commit `2026-12-03-550` (`5579e2d9`), committed ALONE. Task 0 DONE. NEXT IS TASK 1.
 Earlier: Task 0 DONE: QE1–QE10 accepted as proposed and ASK-1 / ASK-2 ROUTED (BigDev:
 *"proposal accepted, build note for panel"*); author-commit `2026-12-03-548` (`a09badfa`) and the routing note (`16c40d6a`) each
 committed ALONE; the note SENT 2026-12-03 and RULED — Decision `2026-12-03-549` (`bf58c0c9`; DR + KB: *"Q1 A, Q2 B"*): the consent
@@ -36,7 +36,7 @@ first COMMIT on any branch (`-366` decision 6).
   column, no index — G9).
 - Roster: highest row is Row 63. ⭐ This story adds NO row: it is Row 63 leg (b) (and a dated line on Row 54 (b)).
 - RBAC: no key, no role. Contracts: no change (G13). Member-facing wording: none (I6).
-- Ledger: `main` holds `2026-12-03a`..`d`; this story's creation and validation entries hold `2026-12-03e` and `f` ⇒ its next entries are **≥ `2026-12-03k`** (`g` Task 0, `h` the sending, `i` the ruling, `j` the hold added).
+- Ledger: `main` holds `2026-12-03a`..`d`; this story's creation and validation entries hold `2026-12-03e` and `f` ⇒ its next entries are **≥ `2026-12-03l`** (`g` Task 0, `h` the sending, `i` the ruling, `j` the hold added, `k` `-550`). Next decision ≥ `-551`.
 -->
 
 # Story 12.4b: After a Death Report — the Public Directory and the Data Download `[GOVERNANCE]`
@@ -350,7 +350,7 @@ the directory after a death and on partner-offer records in the download; Part 1
 - **QE9 — The `-147` cl.3 re-examination** is recorded as written above, with its result.
 - **QE10 — The routing note's E3 correction** (G14) is recorded in the author-commit; the note body stays unedited.
 
-## ⚖️ Build decisions QE11–QE16 — the download hold (`-549` Q2 B) — PROPOSED (BigDev answers at Task 0.6; author-commit ≥ `-550`)
+## ⚖️ Build decisions QE11–QE16 — the download hold (`-549` Q2 B) — ACCEPTED as proposed (`-550`)
 
 Ruled (`-549` Q2 B, Trustee): *"Hold it back: once a death is reported, a download prepared earlier and not yet collected is
 cancelled; a new one can be prepared at once and follows the rule."* The person sees the existing expired message. BigDev chose
@@ -539,10 +539,10 @@ this story as its owner (*"Add it to Story 12.4b"*, 2026-12-03).
         costs on every option, "How much to trust" disclosing G14; run its E4 commands (an EMPTY result is a finding). Commit it ALONE,
         after the author-commit. BigDev sends it; record the sending in words when it happens ([[feedback_shown_to_panel_means_sent]]).
         Build NOTHING for PQ1 / PQ2.
-  - [ ] 0.6 BigDev answers QE11–QE16 (the download hold, `-549` Q2 B). Record the answers verbatim.
-  - [ ] 0.7 Author-commit ≥ `2026-12-03-550`: QE11–QE16 as answered; BigDev's owner choice (*"Add it to Story 12.4b"*); the G17
+  - [x] 0.6 BigDev answers QE11–QE16 (the download hold, `-549` Q2 B). Record the answers verbatim. — *"all proposed"*.
+  - [x] 0.7 Author-commit `2026-12-03-550` (`5579e2d9`): QE11–QE16 as answered; BigDev's owner choice (*"Add it to Story 12.4b"*); the G17
         finding that a held download blocks a new one (QE14); the redeem's late-grant question carried to Task 3b.6. Commit it ALONE.
-  - [ ] 0.8 Records: `deferred-work.md` 12.4b-PQ2 a dated line (owner Story 12.4b, `-550`); epics dated line; ledger.
+  - [x] 0.8 Records: `deferred-work.md` 12.4b-PQ2 a dated line (owner Story 12.4b, `-550`); epics dated line; ledger.
   - [x] 0.5 Records (additive only, `git diff --numstat` shows 0 deletions): `deferred-work.md` — a new section "Deferred from:
         story 12-4b-…" carrying `12.4b-KD1` / `12.4b-KD2` per ASK-1 / ASK-2's answers; a dated line under 12.3-W6 (QE7); epics.md a
         dated line under Story 12.4b naming the author-commit. Do NOT write any "Closed by" line yet.
@@ -724,3 +724,5 @@ assertions on MEMBERSHIP of ids the test seeded, not global counts — except co
   decrypted only at the app download and the member-direct redeem; a staff-mediated grant's hand-over is its issuance; ⚠ a held
   `ready` export would block every new request for up to 24 h (the active-export rule) — QE14. QE11–QE16 PROPOSED; G17; I8;
   AC9–AC11; Tasks 0.6–0.8, 3b, 4b; AC8 adds 12.4b-PQ2's "Closed by". No code.
+- 2026-12-03 — v1.6: QE11–QE16 accepted (BigDev: *"all proposed"*); author-commit `2026-12-03-550` (`5579e2d9`) committed ALONE.
+  Task 0 DONE (0.6–0.8). deferred-work 12.4b-PQ2 dated line; ledger `2026-12-03k`. Next: Task 1.

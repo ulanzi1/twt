@@ -15,6 +15,7 @@ Tracks findings deferred from code reviews and other quality gates. Each section
   - 2026-12-03 — the note SENT (BigDev: *"Hindi is fine and sent"*); awaiting the ruling.
   - **2026-12-03 — RULED B by [Decision 2026-12-03-549](../../.decision-log.md#decision-2026-12-03-549)** (Trustee-ratified, DR + KB): cancel an uncollected download built before a standing report, at both delivery paths; the existing `dataExport.expired` message. **OPEN until built** — owner: BigDev's choice (Story 12.4b grown, or a new row), recorded at the next step.
   - 2026-12-03 — **owner: Story 12.4b** (BigDev: *"Add it to Story 12.4b"*). Its build decisions QE11–QE16 are proposed in the story (v1.5) and recorded at its next author-commit (≥ `-550`). Found while tracing: a held `ready` download would block every new request for up to 24 h (the active-export rule) — QE14.
+  - 2026-12-03 — build decisions recorded: [Decision 2026-12-03-550](../../.decision-log.md#decision-2026-12-03-550) (QE11–QE16, BigDev: *"all proposed"*). OPEN until Story 12.4b lands.
 
 ## Deferred from: code review of 12-4-grief-context-module-shelf-suppression.md (2026-12-02, HEAD f81ca00a, merge-base 343b63d0)
 

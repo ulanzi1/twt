@@ -10,9 +10,9 @@ then hand re-reads of `state.ts`, `commands.ts`, `activation-sweep.ts`, `module-
 `lead-handoff.ts`, `0193`'s guard function and the admin copy). Treat each as perishable: re-locate by FUNCTION, never by line,
 at Task 0.1.
 
-STATUS: ready-for-dev (2026-12-04 — v1.1). Created by `bmad-create-story 12.6`; validated the same day. Eleven build decisions
-are PROPOSED (QE1–QE11); three of them are ASKs for BigDev at Task 0.2 (QE6 restore, QE7 the analytics half, QE11 the staff stop
-after an offer ends). No code before the author-commit (Task 0.3, >= `-552`), committed ALONE.
+STATUS: ready-for-dev (2026-12-04 — v1.2). Created by `bmad-create-story 12.6`; validated the same day. Task 0 COMPLETE: QE1–QE11
+answered (all as recommended) and decided by Decision `2026-12-04-552` (committed ALONE, `25d4e273`); records done (Task 0.4).
+Next: Task 1.
 
 GLYPH REGISTER: ⭐ = action / emphasis · ⚠ = hazard. Negations are written in PLAIN WORDS ("No …", "Do NOT …", "is NOT …"), so a
 skim cannot invert them. (`⛔` appears only inside quotations of rulings and code comments that use it.)
@@ -269,7 +269,13 @@ blocker ([[feedback_niyamavali_rulebook_not_spec]]).
   (`assemble.ts` — no state filter). No public page, dashboard or aggregate counts offers. ⇒ the epic's clause "archived modules
   don't appear in member-facing aggregates as active (Story 9.5 / 11b.3 canonical-truth patterns)" is covered in full by AC6.
 
-## ⚖️ Build decisions QE1–QE11 — PROPOSED (BigDev answers at Task 0.2; recorded in the author-commit ≥ `-552`)
+## ⚖️ Build decisions QE1–QE11 — ANSWERED 2026-12-04 (Task 0.2); recorded in the author-commit ≥ `-552`
+
+> **Task 0.2 — BigDev's answers, 2026-12-04, as selected:** QE11 *"B: wait for sends (Recommended)"* · QE6 *"B: don't build
+> (Recommended)"* · QE7 *"A: reason on detail page (Recommended)"* · QE1 (A), QE2, QE3, QE4, QE5 (A), QE8, QE9, QE10 *"Accept as a
+> set"*. ⇒ every decision below stands as recommended; `archived` stays terminal (QE8 (f) lands); no restore ACs; no report
+> template; both QE3 arms carry QE11's pending-send condition. ⛔ Panel note (§0: under QE6 (B) and QE11 (B) nothing anyone sees or
+> is owed changes).
 
 - **QE1 — Cadence: every 5 minutes, its own queue.** (C2's "daily"; the epic's "daily".)
   - **(A) Recommended: `*/5 * * * *` IST**, queue `module.archive`, its own job file, own pool `max: 3`, `localConcurrency: 1` —
@@ -461,15 +467,17 @@ button, the 7-day bound, and "a cancelled lead stays cancelled" — and the Pane
         and re-verify G1–G20 BY FUNCTION; re-quote every decision in "The decisions this story builds on" from `.decision-log.md` by
         id. Re-take the number floors across EVERY ref and worktree (decision, migration, ledger letter). For QE8: grep every
         `UPDATE marketplace_modules` and projector caller to confirm nothing writes an archived row.
-  - [ ] 0.2 BigDev answers QE1–QE11 (ASKs: QE6, QE7, QE11). Record the answers verbatim in this file. If QE11 (A), drop the
+  - [x] 0.2 BigDev answers QE1–QE11 (ASKs: QE6, QE7, QE11). Record the answers verbatim in this file. If QE11 (A), drop the
         pending-send condition from QE3's arms, AC2's two QE11 legs and the I5 parenthesis; if QE11 (B), nothing to remove.
-  - [ ] 0.3 The author-commit `2026-12-04-552` (or the next free id) — QE1–QE11 as answered; the variances BY NAME (the epic's
+  - [x] 0.3 (Done 2026-12-04: Decision `2026-12-04-552`, committed ALONE `25d4e273`.) The author-commit `2026-12-04-552` (or the next free id) — QE1–QE11 as answered; the variances BY NAME (the epic's
         "daily" if QE1 (A); the epic's AC (iii) if QE6 (B); the epic's "Story 10.7 reports library" if QE7 (A); `-483` QE22 (A)'s
         reach narrowed if QE11 (A)); the epic's "Story 9.5 / 11b.3" clause as met by AC6 (G22); C2 (a), (c), the
         `(valid_until)` index and the precedence rule, C3, RVD4, RVD5 (archive leg), RD4, KC-3, KB-5, K-2 each "Closed by" or
         "Accepted" with its re-trigger; Supersessions: none (or name each). Committed ALONE ([[feedback_governance_commits_precede_implementation]]).
         ⚠ If the decision-log write is refused, ask once; anchor the insert on `^### Decision` ([[project_decision_log_writes_user_inserted]]).
-  - [ ] 0.4 Records: `deferred-work.md` dated lines under each carried item's heading (C2, C3, RVD4, RVD5, RD4, KC-3, KB-5, K-2) —
+  - [x] 0.4 (Done 2026-12-04: dated lines under C2, C3, the RVD4 and RVD5 items, RD4, the 12.2 activation item, KC-3, KB-5,
+        K-2 — "decided" / "accepted" / "confirmed", C3 closed by the decision itself (⛔ code); a new 12.6 block (KD1–KD3, RD1/RVD2);
+        the `epics.md` notes; story v1.2.) Records: `deferred-work.md` dated lines under each carried item's heading (C2, C3, RVD4, RVD5, RD4, KC-3, KB-5, K-2) —
         "Closed by `-552`" / "Accepted, re-trigger …" ([[feedback_closure_language_precision]]); `epics.md` — a dated note under
         Story 12.6 recording the variances and the missing INHERITED-FROM-12.3 (KC-3) / 12.5b (KB-5) notes; this story → v1.2.
         If QE6 (A): write the restore ACs + Tasks here, and the Panel note from the template (written, NOT sent).
@@ -588,10 +596,10 @@ button, the 7-day bound, and "a cancelled lead stays cancelled" — and the Pane
 
 ### Carried to other owners (KD)
 
-- **12.6-KD1 — a mistaken withdraw is corrected only by a corrected copy** (if QE6 (B)) — re-trigger: an admin asks to undo a
+- **12.6-KD3 — a staff-side stop for a single lead** (`-552` Not covered) — ⛔ needed while the sweep waits for pending sends;
+  re-trigger: staff need to stop one member's send without withdrawing the offer.
+- **12.6-KD1 — a mistaken withdraw is corrected only by a corrected copy** (QE6 (B) chosen) — re-trigger: an admin asks to undo a
   withdraw in practice, or a partner agreement requires the same offer id to continue.
-- **12.6-KD3 — (only if QE11 (A)) staff cannot stop an ended offer's pending sends** — re-trigger: the first time staff need to
-  stop one; owner: whoever builds a staff-side per-lead stop.
 - **12.6-KD2 — `module.detail.membersCannotSee` is stale since 12.3** (G15) — admin copy, no owner; re-trigger: the next admin
   marketplace copy change, or Row 62 go-live.
 - **RD1 / RVD2 (unchanged, no owner)** — a drifted module is logged `failed` by this sweep on every tick, as by the activation sweep.
@@ -650,3 +658,4 @@ button, the 7-day bound, and "a cancelled lead stays cancelled" — and the Pane
 |---|---|---|
 | 2026-12-04 | v1.0 | Created (`bmad-create-story 12.6`) on its own worktree at `eae6f7f2`; QE1–QE10 PROPOSED (ASKs QE6, QE7); row backlog → ready-for-dev; ledger `2026-12-04f`. |
 | 2026-12-04 | v1.1 | Validated (`bmad-create-story validate 12.6`, BigDev: "all"): G21 + QE11 ASK + §0 row 10 + policy-meaning line (an archived offer can no longer be withdrawn, so staff lose the stop of its pending sends — (B) recommended: the sweep waits for them); AC1 proves each new guard rule by its own text, with controls; AC5 + the row-equals-fold check moved to a domain spec (jobs tests import no domain test fixtures); AC2 plants past-end rows directly, plus QE11 legs; G22 (the epic's 9.5 / 11b.3 clause met by AC6); TR13 settled (`--concurrency=1`); TR14 names the real breaks (`projector-trigger.spec.ts` 23514 leg, `shelf.spec.ts` `mod()`); G15 withdraw race; tidy-ups. |
+| 2026-12-04 | v1.2 | Task 0 complete. Task 0.2: BigDev selected QE11 B, QE6 B, QE7 A, the rest "Accept as a set". Task 0.3: Decision `2026-12-04-552`, ALONE (`25d4e273`). Task 0.4: `deferred-work.md` dated lines (C2, C3 closed by the decision itself, RVD4, RVD5, RD4, the 12.2 activation item, KC-3 accepted, KB-5, K-2 confirmed) + a new 12.6 block (KD1–KD3, RD1/RVD2); `epics.md` notes under Story 12.6 (V1–V3; the 9.5 / 11b.3 clause met; the missing KC-3 / KB-5 INHERITED note); ledger `2026-12-04g`. ⛔ code. |

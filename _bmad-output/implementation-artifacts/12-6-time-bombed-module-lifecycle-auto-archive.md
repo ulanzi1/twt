@@ -10,9 +10,9 @@ then hand re-reads of `state.ts`, `commands.ts`, `activation-sweep.ts`, `module-
 `lead-handoff.ts`, `0193`'s guard function and the admin copy). Treat each as perishable: re-locate by FUNCTION, never by line,
 at Task 0.1.
 
-STATUS: ready-for-dev (2026-12-04 — v1.0). Created by `bmad-create-story 12.6`. Ten build decisions are PROPOSED (QE1–QE10);
-two of them are ASKs for BigDev at Task 0.2 (QE6 restore, QE7 the analytics half). No code before the author-commit (Task 0.3,
->= `-552`), committed ALONE.
+STATUS: ready-for-dev (2026-12-04 — v1.1). Created by `bmad-create-story 12.6`; validated the same day. Eleven build decisions
+are PROPOSED (QE1–QE11); three of them are ASKs for BigDev at Task 0.2 (QE6 restore, QE7 the analytics half, QE11 the staff stop
+after an offer ends). No code before the author-commit (Task 0.3, >= `-552`), committed ALONE.
 
 GLYPH REGISTER: ⭐ = action / emphasis · ⚠ = hazard. Negations are written in PLAIN WORDS ("No …", "Do NOT …", "is NOT …"), so a
 skim cannot invert them. (`⛔` appears only inside quotations of rulings and code comments that use it.)
@@ -49,13 +49,15 @@ already wrote, modelled one-for-one on 12.2's activation sweep. It settles the d
 the `(valid_until)` index, which reason wins, RVD5's archive leg, RD4, C3 restore) and shows the reason to the admin. The epic's
 "restore within a grace window" is put to BigDev as an ASK (QE6), with a recommendation NOT to build it: two of the three reasons
 cannot be meaningfully restored (the manifest is immutable), and the third (a withdraw) is already corrected by "Start a
-corrected copy", which — unlike a restore — lets earlier registrants register again.
+corrected copy", which — unlike a restore — lets earlier registrants register again. One side effect needs BigDev's word (QE11):
+an archived offer can no longer be WITHDRAWN, and a withdraw is the Trust's only way to cancel its pending sends — so the
+recommendation is that the sweep waits until none of an offer's sends is still pending.
 
 ## ⭐ Names at a glance
 
 | Thing | Name (proposed — QE) |
 |---|---|
-| Domain scan + classifier (NEW file) | `packages/domain/src/marketplace/archive-sweep.ts` — `selectDueArchiveModules(q: Queryable, opts?: { asOf?: Date; limit?: number })` (a pool in the job; a client in the scan specs — TR3), `MODULE_ARCHIVE_SCAN_LIMIT = { default: 500, cap: 500 }`, `DueArchiveModule = { pariwarId, moduleId, reason }`, pure `classifyArchiveOutcome(err): 'skipped' \| 'failed'` (QE3, QE4) |
+| Domain scan + classifier (NEW file) | `packages/domain/src/marketplace/archive-sweep.ts` — `selectDueArchiveModules(q: Queryable, opts?: { asOf?: Date; limit?: number })` (a pool in the job; a client in the scan specs — TR3; `Queryable` declared locally as `Pick<pg.Pool, 'query'> \| Pick<pg.PoolClient, 'query'>`, the `lead-handoff.ts` alias — do not import it across modules), `MODULE_ARCHIVE_SCAN_LIMIT = { default: 500, cap: 500 }`, `DueArchiveModule = { pariwarId, moduleId, reason }`, pure `classifyArchiveOutcome(err): 'skipped' \| 'failed'` (QE3, QE4, QE11) |
 | The command called (EXISTING, unchanged) | `packages/domain/src/marketplace/commands.ts` `archiveModule` — `actor: 'system'`, `actorId: null`, reason from the scan |
 | Job (NEW file) | `apps/jobs/src/scheduler/module-archive.ts` — `DEFAULT_MODULE_ARCHIVE_CRON = '*/5 * * * *'`, `MODULE_ARCHIVE_TZ = 'Asia/Kolkata'`, `MODULE_ARCHIVED_ACTION = 'module.archived'`, `archiveDueModule(deps, candidate)`, `runModuleArchiveTick(deps)`, `registerModuleArchiveCron(boss, deps, opts)` (QE1, QE9) |
 | Queue | `QUEUE_NAMES.MODULE_ARCHIVE = 'module.archive'` (`packages/queue/src/index.ts`) |
@@ -87,6 +89,14 @@ take that interest back; that stops a sending that has not happened yet, and doe
 adds, in the same terms: *"When an offer's end date passes or its last place goes, the Trust records that it has ended. If you
 registered interest before then, your details are still sent as you agreed."* — the second sentence is `-483` QE22 (A) as built
 (an archive for `valid_until_reached` / `slot_capacity_exhausted` cancels nothing), NOT new.
+
+**The Trust's own stop (QE11) — in the member's terms:** today the Trust can stop a sending that has not happened yet by
+withdrawing the offer, at any time, because an ended offer is never archived. Once an offer is archived it can no longer be
+withdrawn. Under QE11 (B) (recommended) the sentence stays true: *"Until your details have been sent, or the sending has finally
+failed, the Trust can still stop it by withdrawing the offer — even after the offer has ended."* Under QE11 (A) it becomes:
+*"Once an offer has ended, only you can stop a sending that has not happened yet, by taking your interest back."* Neither choice
+changes who sees an offer, who may register, or what is sent; the member's own stop (taking interest back — P1 `consent_revoked`)
+is untouched either way. Checked against the Niyamavali: SILENT (same grep as below).
 
 ⚠ **If BigDev chooses QE6 (A) (build restore), this note must be re-written before code:** a restore puts a withdrawn offer BACK
 on members' shelves, and the members whose leads the withdraw cancelled can then NOT register again (one place per member per
@@ -139,6 +149,7 @@ blocker ([[feedback_niyamavali_rulebook_not_spec]]).
 | 7 | Restore (C3, QE6) | ⭐ BigDev (an epic AC is dropped or built) — **the Panel's only under (A)** | (B) changes nothing anyone sees or is owed vs today ⇒ author-commit. (A) puts a withdrawn offer back on shelves while its earlier registrants are locked out with cancelled leads — "what the Trust owes a member" (told? may register again?) ⇒ a Panel question (`-429` A7) |
 | 8 | Archived counts in admin analytics (QE7) | author | admin-only display; no member sees it |
 | 9 | Trigger terminality (QE8) | author | defence in depth for a rule already decided (`-427` QE6) |
+| 10 | The staff stop of an ended offer's pending sends (QE11) | ⭐ BigDev (ASK) — author-commit | the stop is `-483` QE22 (A) (author-commit): "a lead whose offer the Trust WITHDREW is cancelled". `-484` (Trustee-ratified) does NOT rule on the Trust's withdraw — its Q6 is about telling the partner after a MEMBER's withdrawal — so neither option narrows a ratified rule. Under (B) nothing anyone sees or is owed changes; under (A) the Trust loses a stop it has today, but the member's own stop stays and `-483` QE22 already says an ended offer's lead is delivered. Re-check at Task 0.1 by quoting `-483` QE22 and `-484` Q6 verbatim; if either reads otherwise, apply the template's §0 before choosing |
 
 ## FOUND FACTS (G) — derived at `eae6f7f2`, 2026-12-04 (re-verify each by FUNCTION at Task 0.1)
 
@@ -220,6 +231,10 @@ blocker ([[feedback_niyamavali_rulebook_not_spec]]).
   (`apps/admin/src/modules/marketplace/i18n-en.ts`). `module.detail.correctedCopyHint`: *"An offer cannot be edited. To correct it,
   withdraw it and start a corrected copy, which is a new draft."* ⚠ Found, not this story's: `module.detail.membersCannotSee`
   (*"Members cannot see offers yet. The member offer shelf comes in a later release."*) is stale since 12.3 landed (KD-2).
+  The Withdraw button shows only while `current_state !== 'archived'` (`canWithdraw`); "Start a corrected copy" shows in every
+  state. An admin who presses Withdraw just after the sweep archived the offer gets 409 `module.illegal_transition` →
+  `module.error.illegal_transition` (*"This offer cannot be withdrawn from its current state. Reload the page."*) — accepted
+  as is; no new copy.
 - **G16 — roster.** `docs/launch-gate-inventory/inventory-roster.md` (append-only; dated lines never edit criteria). No row's
   closure depends on archive or restore. Row 26 `jobs-db-role` carries a 2026-11-01 dated line naming 12.2's activation sweep's
   cross-tenant read: *"⛔ a new closure leg here, ⛔ a new row."* — the archive sweep joins on the same footing (a dated line).
@@ -237,8 +252,24 @@ blocker ([[feedback_niyamavali_rulebook_not_spec]]).
   ([[project_jobs_pool_two_connection_starvation]]); the audited sweeps each own a pool.
 - **G20 — audit actor role for system lines is MIXED** in apps/jobs (`actorRole: null` in module-activation; `'system'` in
   module-lead-handoff, field-worker sweeps, claim-shepherd). QE9 mirrors module-activation.
+- **G21 — the withdraw is the Trust's ONLY stop for a pending send, and an archive ends it.** The withdraw handler
+  (`handlers.ts` `withdraw`) has NO window check: today an admin can withdraw an `active` offer long after its end, and the
+  transport then cancels every pending row `module_withdrawn` (G8). Once the sweep archives the offer (`valid_until_reached` /
+  `slot_capacity_exhausted`), `archived` is terminal (G3; DB-enforced under QE8 (f)), so the offer can never be withdrawn and its
+  pending sends can no longer be cancelled by staff. How long a send can stay pending: retries
+  `LEAD_HANDOFF_RETRY_SCHEDULE_MS` (6 waits, ≈ 32.6 h end to end), holds up to `LEAD_HANDOFF_MAX_HOLD_MS` (24 h) then
+  `failed_delivery:hold_expired:*`. Pending = `status IN ('due', 'attempting')` (`LEAD_HANDOFF_STATUSES`; the final three are
+  `delivered`, `failed_delivery`, `cancelled`). Sharpest case: the lead that takes an offer's LAST place is usually still `due`
+  when the next tick sees 0 places. The member's own stop is unaffected: taking interest back revokes the consent and the
+  transport cancels `consent_revoked` (P1) whatever the module's state. Index for a per-module pending check:
+  `marketplace_lead_handoffs_pariwar_module_idx (pariwar_id, module_id)`. ⇒ QE11.
+- **G22 — the member-side readers of `marketplace_modules` are exactly these** (grep of `packages/*/src`, `apps/*/src` outside
+  `marketplace/` and `schema/`): `shelf.ts`'s three (`listShelfModulesForMember`, `filterCountableOffers`,
+  `readOfferSectionPresence`), the member's interests list (`interests.ts` — no state column selected) and the data export
+  (`assemble.ts` — no state filter). No public page, dashboard or aggregate counts offers. ⇒ the epic's clause "archived modules
+  don't appear in member-facing aggregates as active (Story 9.5 / 11b.3 canonical-truth patterns)" is covered in full by AC6.
 
-## ⚖️ Build decisions QE1–QE10 — PROPOSED (BigDev answers at Task 0.2; recorded in the author-commit ≥ `-552`)
+## ⚖️ Build decisions QE1–QE11 — PROPOSED (BigDev answers at Task 0.2; recorded in the author-commit ≥ `-552`)
 
 - **QE1 — Cadence: every 5 minutes, its own queue.** (C2's "daily"; the epic's "daily".)
   - **(A) Recommended: `*/5 * * * *` IST**, queue `module.archive`, its own job file, own pool `max: 3`, `localConcurrency: 1` —
@@ -257,6 +288,7 @@ blocker ([[feedback_niyamavali_rulebook_not_spec]]).
   - arm 2 (`slot_capacity_exhausted`): `current_state = 'active' AND slots_remaining = 0 AND valid_until > <at>` (the `> <at>` makes
     the arms disjoint, so a module in BOTH is selected once, with `valid_until_reached` — the precedence rule);
   - `ORDER BY valid_until, module_id` over the union (oldest end first), `LIMIT $1`; `<at>` = `now()` or the test-only `asOf`.
+  - Under QE11 (B), each arm also carries the pending-send `NOT EXISTS` (QE11); the precedence rule is unchanged.
   - Indexes (migration 0230): `marketplace_modules_unarchived_valid_until_idx ON marketplace_modules (valid_until) WHERE
     current_state <> 'archived'` (C2 (d)'s own wording) and `marketplace_modules_active_no_places_idx ON marketplace_modules
     (module_id) WHERE current_state = 'active' AND slots_remaining = 0`.
@@ -326,6 +358,21 @@ blocker ([[feedback_niyamavali_rulebook_not_spec]]).
 - **QE10 — The shelf's own window + places filter STAYS (I1).** The sweep is not the member-facing gate: between ticks (and while
   the jobs login is RLS-bound, or a module is drifted) an ended offer is still `active`. `OFFERABLE_MODULE_SQL` and `decideLead`
   are UNCHANGED; only the KC-3 comment is re-worded (the filter now covers the gap between an end and the next tick).
+- **QE11 — ❓ ASK (BigDev): the staff stop of an ended offer's pending sends (G21).**
+  - **(B) Recommended: the sweep does NOT archive an offer while any of its sends is pending.** Both arms of QE3's scan gain
+    `AND NOT EXISTS (SELECT 1 FROM marketplace_lead_handoffs h WHERE h.pariwar_id = m.pariwar_id AND h.module_id = m.module_id
+    AND h.status IN ('due', 'attempting'))` (served by `marketplace_lead_handoffs_pariwar_module_idx`; no new index). The offer is
+    archived on the first tick after its last pending send settles (delivered, finally failed or cancelled) — so Withdraw, and the
+    cancel it brings, stays available exactly as long as there is something to stop. Bounded: ≈ 33 h after the last lead (G21);
+    a `partner_form` offer never has a handoff row, so it is never deferred. Recorded cost: an ended or full offer reads "Live" to
+    admins until its sends settle (usually about a minute; at most ≈ 33 h); members are unaffected (G7). Precedence (QE3) is
+    unchanged — a deferred module is selected later with the same reason rule. The scan stays ONE statement.
+  - (A) Archive at once (QE3 as written, no pending check). Cost: within 5 minutes of an offer's end — or of its last place going
+    — staff can no longer stop any of its pending sends; a problem with the partner found in that window can only be raised with
+    the partner (the member can still take their interest back). Recorded in the author-commit as a narrowing of `-483` QE22 (A)'s
+    reach, with re-trigger: the first time staff need to stop an ended offer's sends.
+  - Not offered: letting a withdraw re-label an archived offer `trustee_archived` — it needs an `archived → archived` arm, which
+    QE8 (f) and `-427` QE6 (terminal) both refuse.
 
 ## Invariants (I)
 
@@ -337,7 +384,9 @@ blocker ([[feedback_niyamavali_rulebook_not_spec]]).
 - **I4 — One module per transaction, READ COMMITTED,** in `withPariwarScope` on the tick's own pool; the row lock first (`-429`
   A1). No SKIP LOCKED; the lock serialises a racing withdraw or lead.
 - **I5 — An automatic archive cancels nothing.** No handoff write; a `due` lead of an offer archived `valid_until_reached` /
-  `slot_capacity_exhausted` stays `due` and deliverable (`-483` QE22, K-2).
+  `slot_capacity_exhausted` stays `due` and deliverable (`-483` QE22, K-2). (Under QE11 (B) such an archive happens only once no
+  send is pending, so this holds trivially in production; the test still archives with a `due` row present to pin the transport's
+  reading.)
 - **I6 — No member-facing wording is added or changed.** The admin reason lines (QE7) are staff copy.
 - **I7 — `trustee_archived` is never recorded by the sweep** (G1: refused twice, in the command and the payload schema).
 - **I8 — Ids and counts only** in alarms, logs and audit payloads (no partner names, no URLs, no messages).
@@ -347,34 +396,53 @@ blocker ([[feedback_niyamavali_rulebook_not_spec]]).
 1. **AC1 — migration 0230.** Creates `marketplace_modules_unarchived_valid_until_idx (valid_until) WHERE current_state <>
    'archived'` and `marketplace_modules_active_no_places_idx (module_id) WHERE current_state = 'active' AND slots_remaining = 0`,
    and REPLACES the guard function with rules (f) and (g) (QE8), every earlier rule byte-identical. A test asserts both index
-   definitions via `pg_indexes.indexdef`, and — in a transaction rolled back, with `app.marketplace_module_state_writer = 'on'` — a
-   guarded UPDATE of an archived row and a slot drop on a non-active row each raise `P0001` with the shared prefix, while a lead on
-   an active row still passes (the existing lead specs stay green). The drizzle schema declares both indexes. ⚠ The function body
-   is copied, never re-typed ([[project_append_only_guard_names_erasure_columns]]'s REPLACE discipline).
+   definitions via `pg_indexes.indexdef`, and — in a transaction rolled back, with `app.marketplace_module_state_writer = 'on'` —
+   each new rule is proven to be the one that fired:
+   - **(f):** a guarded UPDATE of an `archived` row that every earlier rule allows (manifest unchanged, `state_event_version + 1`,
+     slots unchanged — e.g. `SET updated_at = now(), state_event_version = state_event_version + 1`) raises `P0001` AND its
+     message contains (f)'s own text (*"is terminal"*), not just the shared prefix;
+   - **(g):** a slot drop by exactly 1 on a `draft` row (and on a `scheduled` row), state unchanged, version + 1, raises `P0001`
+     with (g)'s own text (*"only on an active module"*);
+   - **control, same spec:** the identical slot-drop UPDATE on an `active` row PASSES (so the (g) leg can fail), and the
+     identical touch on a non-archived row PASSES (so the (f) leg can fail).
+   Asserting only `P0001` + the shared prefix is NOT enough — rules (a)–(e) raise the same code and prefix, so a malformed UPDATE
+   would pass the leg for the wrong reason ([[feedback_gate_scope_semantic_coverage]]). The drizzle schema declares both
+   indexes. ⚠ The function body is copied, never re-typed ([[project_append_only_guard_names_erasure_columns]]'s REPLACE
+   discipline).
 2. **AC2 — the scan.** `selectDueArchiveModules` returns, at DB `now()`: a `draft`, a `scheduled` and an `active` module past
    `valid_until` (each `valid_until_reached`); an `active` capped module at 0 places inside its window (`slot_capacity_exhausted`);
    a module in BOTH conditions ONCE, as `valid_until_reached`. It does NOT return: an `archived` module; an `active` module inside
-   its window with places left; an uncapped module; a `partner_form` offer inside its window (KB-5); a module whose `valid_until`
-   equals a future instant. Ordered `valid_until, module_id`; `limit` clamped to 500. `asOf` legs are used ONLY for "not selected"
-   cases (the 12.2 `asOf` trap, TR3).
+   its window with places left; an uncapped module; a `partner_form` offer inside its window (KB-5); a module still inside its
+   window with places left. Under QE11 (B) also: a past-end module and a 0-place module, each with ONE `due` handoff row, are NOT
+   returned, and each IS returned once that row is `delivered` (a planted handoff — `insertHandoffRaw` in
+   `_lead-handoff-fixtures.ts`). Ordered `valid_until, module_id`; `limit` clamped to 500. Every leg asserts on the spec's own ids
+   only. Past-end rows are PLANTED with a past `valid_until` (TR3); `asOf` is used ONLY for "not selected" cases (the 12.2 `asOf`
+   trap).
 3. **AC3 — the tick.** Live legs (`apps/jobs/tests/module-archive.test.ts`): one tick archives each due module with the scan's
    reason — the row is `archived` with that `archive_reason`, the event is `module.archived` with `payload.actor = 'system'`,
    `payload.reason`, `trigger = 'module.archive:<reason>'`, `events_log.actor_id` NULL, and the audit rows for the module are exactly
-   `[{ action: 'module.archived', actor_id: null }]`; `expectRowMatchesStream` holds. A second tick selects nothing and writes
-   nothing. A withdraw BETWEEN selection and `archiveDueModule` gives `'skipped'` and audit `['module.archived',
+   `[{ action: 'module.archived', actor_id: null }]`. (The row-equals-fold check, `expectRowMatchesStream`, is a DOMAIN helper —
+   it is asserted in the domain spec of AC5, NOT here; no `apps/jobs` test imports `packages/domain/tests/…`.) A second tick
+   archives none of the file's ids again and writes no event or audit row for them (other files' committed leftovers may be
+   archived by it — never assert on totals). A withdraw BETWEEN selection and `archiveDueModule` gives `'skipped'` and audit `['module.archived',
    'module.archived_rolled_back']`, the row keeping `trustee_archived` (RVD5). A module not yet due is untouched. An RLS-bound pool
    refuses with ONE `module_archive.rls_bound_role` alarm and `{ refused: true }`. Unit legs: registration args (`module.archive`,
    `localConcurrency: 1`, cron, IST), boot wiring (own `max: 3` pool, `end()` on shutdown, the 5-field check), a stubbed `failed`
    path that logs the SQLSTATE found by walking `cause` and continues to the next candidate.
 4. **AC4 — `classifyArchiveOutcome`.** Unit: `ModuleIllegalTransitionError` → `'skipped'`; `ModuleArchiveReasonNotSatisfiedError`,
    `ModuleStreamConcurrencyError`, a pg error, a plain `Error` → `'failed'`.
-5. **AC5 — leads are untouched by an automatic archive (I5).** A module with a `due` handoff is archived by the tick for each
-   automatic reason; afterwards `listWaitingLeadHandoffs` reports `moduleWithdrawn: false` for it and the handoff row is still
-   `due`; the member's `listMemberLeadInterests` still lists the offer. Control: a `trustee_archived` module's row reads
-   `moduleWithdrawn: true` (so the leg can fail).
-6. **AC6 — no member surface counts an archived offer.** After the tick archives an offer, `listShelfModulesForMember`,
+5. **AC5 — leads are untouched by an automatic archive (I5), and the record equals its stream.** A DOMAIN spec
+   (`packages/domain/tests/integration/marketplace/archive-sweep.spec.ts`) — the tick adds nothing to I5 beyond calling
+   `archiveModule`, so this is proven where the fixtures live. For each automatic reason, a REAL-stream module (TR3) with a `due`
+   handoff row (`insertHandoffRaw` + `SEALED_PLACEHOLDER`, `_lead-handoff-fixtures.ts`) is archived by `archiveModule({ actor:
+   'system', actorId: null, reason })`; afterwards `expectRowMatchesStream` holds, `listWaitingLeadHandoffs` reports
+   `moduleWithdrawn: false` for it, the handoff row is still `due`, and the member's `listMemberLeadInterests` still lists the
+   offer. Control: a `trustee_archived` module's row reads `moduleWithdrawn: true` (so the leg can fail).
+6. **AC6 — no member surface counts an archived offer.** After an offer is archived, `listShelfModulesForMember`,
    `readOfferSectionPresence` and `filterCountableOffers` exclude it (they already exclude it while it is merely past its end — the
-   leg shows the result is the same either side of the archive). No edit to `shelf.ts` beyond its comment (I1).
+   leg shows the result is the same either side of the archive). No edit to `shelf.ts` beyond its comment (I1). These three are
+   the ONLY member-side counters of offers (G22), so this AC covers the epic's "Story 9.5 / 11b.3 canonical-truth" clause in full
+   — recorded as met in the author-commit.
 7. **AC7 — the admin sees why (QE7 (A)).** `ModuleDetailPage` renders, for an archived offer, the reason line for each of the three
    reasons, and nothing for a non-archived one; `apps/admin/tests/module-detail.test.tsx` legs per reason + the absent case. The
    strings pass the admin microcopy gate.
@@ -393,15 +461,17 @@ button, the 7-day bound, and "a cancelled lead stays cancelled" — and the Pane
         and re-verify G1–G20 BY FUNCTION; re-quote every decision in "The decisions this story builds on" from `.decision-log.md` by
         id. Re-take the number floors across EVERY ref and worktree (decision, migration, ledger letter). For QE8: grep every
         `UPDATE marketplace_modules` and projector caller to confirm nothing writes an archived row.
-  - [ ] 0.2 BigDev answers QE1–QE10 (ASKs: QE6, QE7). Record the answers verbatim in this file.
-  - [ ] 0.3 The author-commit `2026-12-04-552` (or the next free id) — QE1–QE10 as answered; the variances BY NAME (the epic's
-        "daily" if QE1 (A); the epic's AC (iii) if QE6 (B); the epic's "Story 10.7 reports library" if QE7 (A)); C2 (a), (c), the
+  - [ ] 0.2 BigDev answers QE1–QE11 (ASKs: QE6, QE7, QE11). Record the answers verbatim in this file. If QE11 (A), drop the
+        pending-send condition from QE3's arms, AC2's two QE11 legs and the I5 parenthesis; if QE11 (B), nothing to remove.
+  - [ ] 0.3 The author-commit `2026-12-04-552` (or the next free id) — QE1–QE11 as answered; the variances BY NAME (the epic's
+        "daily" if QE1 (A); the epic's AC (iii) if QE6 (B); the epic's "Story 10.7 reports library" if QE7 (A); `-483` QE22 (A)'s
+        reach narrowed if QE11 (A)); the epic's "Story 9.5 / 11b.3" clause as met by AC6 (G22); C2 (a), (c), the
         `(valid_until)` index and the precedence rule, C3, RVD4, RVD5 (archive leg), RD4, KC-3, KB-5, K-2 each "Closed by" or
         "Accepted" with its re-trigger; Supersessions: none (or name each). Committed ALONE ([[feedback_governance_commits_precede_implementation]]).
         ⚠ If the decision-log write is refused, ask once; anchor the insert on `^### Decision` ([[project_decision_log_writes_user_inserted]]).
   - [ ] 0.4 Records: `deferred-work.md` dated lines under each carried item's heading (C2, C3, RVD4, RVD5, RD4, KC-3, KB-5, K-2) —
         "Closed by `-552`" / "Accepted, re-trigger …" ([[feedback_closure_language_precision]]); `epics.md` — a dated note under
-        Story 12.6 recording the variances and the missing INHERITED-FROM-12.3 (KC-3) / 12.5b (KB-5) notes; this story → v1.1.
+        Story 12.6 recording the variances and the missing INHERITED-FROM-12.3 (KC-3) / 12.5b (KB-5) notes; this story → v1.2.
         If QE6 (A): write the restore ACs + Tasks here, and the Panel note from the template (written, NOT sent).
 - [ ] **Task 1 — Migration 0230 (AC1; QE3, QE8).**
   - [ ] 1.1 `packages/domain/migrations/0230_marketplace-module-archive-sweep.sql` + `meta/_journal.json` entry (hand-authored; the
@@ -411,28 +481,33 @@ button, the 7-day bound, and "a cancelled lead stays cancelled" — and the Pane
   - [ ] 1.3 `schema/marketplace_modules.ts`: declare both partial indexes beside `marketplace_modules_scheduled_valid_from_idx`.
   - [ ] 1.4 Spec `packages/domain/tests/integration/marketplace/archive-guard.spec.ts` (AC1) — rolled-back transactions only;
         never ALTER the shared table ([[project_test_only_ddl_use_pg_temp_clone]]).
-  - [ ] 1.5 TR14 — run every suite with a guarded seeder; reorder any seeder that (f) or (g) now refuses; flip
-        `projector-trigger.spec.ts`'s RVD4 gap leg (if it pins one) to a refusal. Record each file changed and why.
-- [ ] **Task 2 — Domain scan + classifier (AC2, AC4; QE3, QE4).**
+  - [ ] 1.5 TR14 — run every suite with a guarded seeder; reorder any seeder that (f) or (g) now refuses. Known breaks:
+        `projector-trigger.spec.ts` "⚠ a guarded slots_remaining 0 → −1 PASSES the trigger and is refused by
+        marketplace_modules_slots_range (23514)" (activate the row first, keep asserting 23514) and `shelf.spec.ts` `mod()` (walk
+        places while `active`, then change state). Record each file changed and why.
+- [ ] **Task 2 — Domain scan + classifier (AC2, AC4, AC5; QE3, QE4, QE11).**
   - [ ] 2.1 `packages/domain/src/marketplace/archive-sweep.ts` — the activation-sweep file's shape (header naming `-552`, C2,
-        RVD5, KB-5; `clampLimit`; DB `now()` or `$2::timestamptz`). Export from `marketplace/index.ts`.
-  - [ ] 2.2 Specs: `tests/integration/marketplace/archive-select.spec.ts` (AC2); `tests/marketplace/archive-outcome.test.ts` (AC4).
+        RVD5, KB-5, QE11; `clampLimit`; DB `now()` or `$2::timestamptz`; the local `Queryable` alias). Export from
+        `marketplace/index.ts`.
+  - [ ] 2.2 Specs: `tests/integration/marketplace/archive-select.spec.ts` (AC2); `tests/marketplace/archive-outcome.test.ts` (AC4);
+        `tests/integration/marketplace/archive-sweep.spec.ts` (AC5 — real streams, the `_lead-handoff-fixtures.ts` handoff seed).
 - [ ] **Task 3 — Job + boot (AC3; QE1, QE9).**
   - [ ] 3.1 `packages/queue/src/index.ts`: `MODULE_ARCHIVE: 'module.archive'` with a doc comment (cron tick, empty payload, class C).
   - [ ] 3.2 `apps/jobs/src/scheduler/module-archive.ts` — copy the activation job's structure: header, constants, deps/result types,
         exported `archiveDueModule`, `runModuleArchiveTick`, `registerModuleArchiveCron`.
   - [ ] 3.3 `apps/jobs/src/boot.ts`: env `MODULE_ARCHIVE_CRON` + the 5-field check; `moduleArchivePool` (`max: 3`) with the
         starvation comment; registration; `end()` in shutdown.
-  - [ ] 3.4 `apps/jobs/tests/module-archive.test.ts` — unit + live legs (AC3, AC5); file-owned ids; cleanup as the activation test.
+  - [ ] 3.4 `apps/jobs/tests/module-archive.test.ts` — unit + live legs (AC3); file-owned ids; cleanup as the activation test.
+        No import from `packages/domain/tests/…` (the jobs convention is a local twin — `apps/jobs/tests/_code-only.ts`). The
+        0-place leg needs a real `submitModuleLead`: copy the minimal member + consent seed from `_lead-handoff-fixtures.ts`
+        (`seedMemberRow`, `seedLeadConsent`) into the test file, and add the member / consent ids to the cleanup.
 - [ ] **Task 4 — Member-surface pin (AC6).** A leg in `packages/domain/tests/integration/marketplace/shelf.spec.ts` (or a new
       `archive-shelf.spec.ts`) — the archived offer excluded by all three readers.
 - [ ] **Task 5 — Admin reason line (AC7; QE7 (A)).** Three keys in `i18n-en.ts`; render under the state line in
       `ModuleDetailPage.tsx` from `m.archive_reason`; tests in `module-detail.test.tsx`.
 - [ ] **Task 6 — Stale texts (AC8; G18).** Comments only, plus the `state.test.ts` test name and the registry description.
 - [ ] **Task 7 — Gate (AC9).** `ci:local` on a FRESH container with `DATABASE_URL` named on the command line (never :5432/:5433 —
-      [[project_prepush_hook_inherits_5432]]). Record every red and every re-run. (`Queryable` is a local alias in
-      `lead-handoff.ts` — `Pick<pg.Pool, 'query'> | Pick<pg.PoolClient, 'query'>`; declare the same locally, do not import across
-      modules for it.)
+      [[project_prepush_hook_inherits_5432]]). Record every red and every re-run.
 - [ ] **Task 8 — Records at landing.** Row 26 dated line (the archive sweep's cross-tenant read; no new leg, no new row); the
       ledger row → done; this file's Change Log; `deferred-work.md` lines for any new deferral.
 
@@ -461,6 +536,10 @@ button, the 7-day bound, and "a cancelled lead stays cancelled" — and the Pane
     rolled-back transaction. ⇒ `selectDueArchiveModules` takes a `Queryable` (a pool OR a client — the `lead-handoff.ts`
     `listWaitingLeadHandoffs(q: Queryable, …)` shape), NOT `pg.Pool` like `selectDueScheduledModules`, so the scan legs can run on
     the transaction that planted the rows. ⚠ A planted row has NO event stream.
+    The genesis INSERT guard checks only draft / version 1 / `slots_remaining = slot_capacity` / no reason, and the table's CHECK
+    only `valid_until > valid_from` — so a planted row may carry a PAST `valid_until` directly (no `asOf`, no waiting). Plant it
+    FAR in the past (e.g. `valid_from = '1999-01-01'`, `valid_until = '2000-01-01'`): the scan is global and ordered oldest end
+    first under `LIMIT 500`, so an old planted end sorts ahead of any committed leftovers in the database.
   - **Archive legs (AC3, AC5) need a REAL stream** — `archiveModule` checks the stream head against the row
     (`ModuleStreamConcurrencyError` on a planted row). `authorModule` refuses `valid_until <= now()` (`-429` A5), so a past-end
     module cannot be authored: author it with `valid_until` ~1–2 s ahead and wait it out in real time — the
@@ -486,27 +565,33 @@ button, the 7-day bound, and "a cancelled lead stays cancelled" — and the Pane
   the source, add an exactly-once pin.
 - **TR11 — Markdown in JSDoc:** `**cl.3**`-style emphasis contains `**/` and closes the comment
   ([[project_markdown_emphasis_closes_jsdoc]]).
-- **TR13 — The tick is GLOBAL.** A live tick archives every due module in the database, of every Pariwar — including committed
-  modules other test files left behind. Assert only on the file's own ids (the activation test's TR20 discipline), and check
-  whether any committed-seed spec (e.g. `activation-select.spec.ts`, `apps/jobs/tests/module-activation.test.ts`) can run against
-  the same database at the same time as this tick in `ci:local` ([[project_ci_local_concurrency_oversubscription]]); if so, its
-  past-end modules may flip to `archived` under it. The activation sweep already carries the same exposure in the other direction.
-- **TR14 — QE8's two rules will break test SEEDERS, not production.** Twenty test files write guarded rows directly (`grep -rl
-  marketplace_module_state_writer packages apps | grep -v /src/` — `_fixtures.ts`, `_lead-handoff-fixtures.ts`, `shelf.spec.ts`,
-  `projector-trigger.spec.ts`, the RLS regression specs, `apps/jobs/tests/module-lead-handoff.test.ts`,
-  `apps/jobs/tests/data-export.test.ts`, `apps/api/tests/integration/data-export/death-report-hold.spec.ts`, …). Example:
-  `shelf.spec.ts`'s `mod()` sets the state FIRST and then walks `slots_remaining` down — under rule (g) a `draft` / `scheduled` /
-  `archived` module with fewer places than capacity now raises, and under (f) any walk after `archived` raises. Fix each seeder by
-  ORDER (walk the places while `active`, then change state), never by weakening the rule. `projector-trigger.spec.ts` may PIN
-  today's gap (RVD4: *"a guarded `archived → active` … pass[es]"*) — that leg flips to a refusal, and its name says why (QE8). Run
-  the whole marketplace domain suite + the three named app suites after 0230, before anything else.
 - **TR12 — Shared worktree tree:** check the branch before every commit ([[feedback_concurrent_review_agents_mutate_tree]]); hand-format
   (Prettier is not enforced — no `--write`).
+- **TR13 — The tick is GLOBAL.** A live tick archives every due module in the database, of every Pariwar — including committed
+  modules other test files left behind. Assert only on the file's own ids (the activation test's TR20 discipline). No test runs
+  CONCURRENTLY with the tick: `ci:local`'s `integration-tests` runs its packages with `--concurrency=1` (load-bearing, AI-10-5,
+  mirrors `ci.yml`) and the jobs suite is `fileParallelism: false`. What remains: earlier files' committed past-end leftovers are
+  archived by this file's tick — harmless to them (they have finished), but never assert on a tick's totals.
+- **TR14 — QE8's two rules will break test SEEDERS, not production.** Nineteen test files write guarded rows directly (`grep -rl
+  marketplace_module_state_writer packages apps --include='*.ts' --exclude-dir=node_modules | grep -v /src/` — `_fixtures.ts`,
+  `_lead-handoff-fixtures.ts`, `shelf.spec.ts`, `projector-trigger.spec.ts`, the partner-form specs, the RLS regression specs,
+  `apps/jobs/tests/module-lead-handoff.test.ts`, `apps/jobs/tests/data-export.test.ts`,
+  `apps/api/tests/integration/data-export/death-report-hold.spec.ts`, …). Known breaks:
+  - `shelf.spec.ts`'s `mod()` sets the state FIRST and then walks `slots_remaining` down — under (g) a `draft` / `scheduled` /
+    `archived` module with fewer places than capacity now raises, and under (f) any walk after `archived` raises.
+  - `projector-trigger.spec.ts` "⚠ a guarded slots_remaining 0 → −1 PASSES the trigger and is refused by
+    marketplace_modules_slots_range (23514)" drops a place on a `draft` (`seed(1)`), so (g) raises `P0001` on the first UPDATE,
+    before the CHECK can answer `23514`. Activate the row first; the leg still proves the CHECK.
+  No test pins the RVD4 gap itself (0 hits for `RVD4` under `packages` / `apps`). Fix each seeder by ORDER (walk the places
+  while `active`, then change state), never by weakening the rule. Run the whole marketplace domain suite + the three named app
+  suites after 0230, before anything else.
 
 ### Carried to other owners (KD)
 
 - **12.6-KD1 — a mistaken withdraw is corrected only by a corrected copy** (if QE6 (B)) — re-trigger: an admin asks to undo a
   withdraw in practice, or a partner agreement requires the same offer id to continue.
+- **12.6-KD3 — (only if QE11 (A)) staff cannot stop an ended offer's pending sends** — re-trigger: the first time staff need to
+  stop one; owner: whoever builds a staff-side per-lead stop.
 - **12.6-KD2 — `module.detail.membersCannotSee` is stale since 12.3** (G15) — admin copy, no owner; re-trigger: the next admin
   marketplace copy change, or Row 62 go-live.
 - **RD1 / RVD2 (unchanged, no owner)** — a drifted module is logged `failed` by this sweep on every tick, as by the activation sweep.
@@ -523,7 +608,8 @@ button, the 7-day bound, and "a cancelled lead stays cancelled" — and the Pane
 ### Project Structure Notes
 
 - New: `packages/domain/src/marketplace/archive-sweep.ts`, `packages/domain/migrations/0230_marketplace-module-archive-sweep.sql`,
-  `apps/jobs/src/scheduler/module-archive.ts`, `apps/jobs/tests/module-archive.test.ts`, domain specs as listed.
+  `apps/jobs/src/scheduler/module-archive.ts`, `apps/jobs/tests/module-archive.test.ts`, domain specs `archive-guard.spec.ts`,
+  `archive-select.spec.ts`, `archive-sweep.spec.ts` (integration) and `archive-outcome.test.ts` (unit).
 - Updated: `packages/domain/src/marketplace/index.ts`, `schema/marketplace_modules.ts`, `migrations/meta/_journal.json`,
   `packages/queue/src/index.ts`, `apps/jobs/src/boot.ts`, `apps/admin/src/modules/marketplace/{ModuleDetailPage.tsx,i18n-en.ts}`,
   comments in G18's files, `packages/events/src/registry.ts` (description only).
@@ -563,3 +649,4 @@ button, the 7-day bound, and "a cancelled lead stays cancelled" — and the Pane
 | Date | Version | Change |
 |---|---|---|
 | 2026-12-04 | v1.0 | Created (`bmad-create-story 12.6`) on its own worktree at `eae6f7f2`; QE1–QE10 PROPOSED (ASKs QE6, QE7); row backlog → ready-for-dev; ledger `2026-12-04f`. |
+| 2026-12-04 | v1.1 | Validated (`bmad-create-story validate 12.6`, BigDev: "all"): G21 + QE11 ASK + §0 row 10 + policy-meaning line (an archived offer can no longer be withdrawn, so staff lose the stop of its pending sends — (B) recommended: the sweep waits for them); AC1 proves each new guard rule by its own text, with controls; AC5 + the row-equals-fold check moved to a domain spec (jobs tests import no domain test fixtures); AC2 plants past-end rows directly, plus QE11 legs; G22 (the epic's 9.5 / 11b.3 clause met by AC6); TR13 settled (`--concurrency=1`); TR14 names the real breaks (`projector-trigger.spec.ts` 23514 leg, `shelf.spec.ts` `mod()`); G15 withdraw race; tidy-ups. |

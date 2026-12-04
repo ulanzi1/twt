@@ -238,6 +238,10 @@ const EN: Record<string, string> = {
   'module.detail.refreshError': 'Could not refresh this offer. What you see may be out of date.',
   'module.detail.membersCannotSee': 'Members cannot see offers yet. The member offer shelf comes in a later release.',
   'module.detail.state': 'State: {state}',
+  // Story 12.6 (`2026-12-04-552` QE7 (A)) — why an archived offer ended, under the state line (staff copy; `archive_reason`).
+  'module.detail.archiveReason.trustee_archived': 'Withdrawn by an admin.',
+  'module.detail.archiveReason.valid_until_reached': 'Ended: its end date passed.',
+  'module.detail.archiveReason.slot_capacity_exhausted': 'Ended: all places were taken.',
   'module.detail.author': 'Written by {name}',
   // The Hindi name follows this text in its own `lang="hi"` element (RC18), so it is not a token here.
   'module.detail.partner': 'Partner: {en} /',

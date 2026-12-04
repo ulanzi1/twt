@@ -572,6 +572,12 @@ export const QUEUE_NAMES = {
    */
   MODULE_ACTIVATION: 'module.activation',
   /**
+   * The 5-minute partner-module ARCHIVE sweep (Story 12.6, `2026-12-04-552` QE1 (A), QE3, QE11 (B); 12.1 C2 (a), (c)): archives
+   * each module whose end date has passed (`valid_until_reached`) or whose last place went (`slot_capacity_exhausted`), actor
+   * `system`, once none of its sends is pending. A cron tick with an empty payload — the activation sweep's twin. Job class C.
+   */
+  MODULE_ARCHIVE: 'module.archive',
+  /**
    * The per-minute partner LEAD HANDOFF sweep (Story 12.5, `2026-11-21-483` QE13, QE17): delivers each `due` row of
    * `marketplace_lead_handoffs` to its module's partner endpoint — at least once, after the member-side checks P0–P5. A cron tick
    * with an empty payload — ⛔ a per-lead job (the row is the outbox: a job lost between COMMIT and enqueue would lose the lead).

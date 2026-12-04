@@ -183,8 +183,8 @@ export const ModuleScheduledPayloadSchema = z
   .strict();
 export type ModuleScheduledPayload = z.infer<typeof ModuleScheduledPayloadSchema>;
 
-/** `module.activated`: `draft` | `scheduled` → `active` (inside the window). Owner: Story 12.2 / 12.6
- *  (⚠ nothing activates a `scheduled` module yet — carried item C2 (b)). */
+/** `module.activated`: `draft` | `scheduled` → `active` (inside the window). Owner: Story 12.2 — the admin's
+ *  activation, and the 5-minute activation sweep (`system`) that turns a `scheduled` module live (`-433` QE7 (A); C2 (b)). */
 export const ModuleActivatedPayloadSchema = z
   .object({
     from_state: z.enum(['draft', 'scheduled']),
@@ -214,8 +214,10 @@ export const ModuleLeadSubmittedPayloadSchema = z
   .strict();
 export type ModuleLeadSubmittedPayload = z.infer<typeof ModuleLeadSubmittedPayloadSchema>;
 
-/** `module.archived`: `draft` | `scheduled` | `active` → `archived`, terminal in 12.1 (C3). Owner: Story
- *  12.2 (a trustee archive) / 12.6 (the `system` sweep). `trustee_archived` is a person's decision, so it is
+/** `module.archived`: `draft` | `scheduled` | `active` → `archived`, TERMINAL — Story 12.6 QE6 (B) builds ⛔ restore
+ *  (`2026-12-04-552`; C3 closed), and migration 0230's guard rule (f) refuses any write to an archived row. Owner: Story
+ *  12.2 (a trustee archive — the admin's withdraw) / 12.6 (the 5-minute `system` sweep: `valid_until_reached`,
+ *  `slot_capacity_exhausted`). `trustee_archived` is a person's decision, so it is
  *  refused under the `system` actor HERE as well as in `archiveModule` (RV8) — the projector parses with this
  *  schema, so a direct projector call cannot record it either (review R3-2). ⚠ The registry only CARRIES it:
  *  `@twt/events` `appendEvent` validates a payload only when its caller passes `payloadSchema`, so a raw append

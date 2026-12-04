@@ -154,6 +154,7 @@ import {
   MODULE_ACTIVATION_TZ,
   registerModuleActivationCron,
 } from './scheduler/module-activation.js';
+import { DEFAULT_MODULE_ARCHIVE_CRON, MODULE_ARCHIVE_TZ, registerModuleArchiveCron } from './scheduler/module-archive.js';
 import {
   DEFAULT_MODULE_LEAD_HANDOFF_CRON,
   MODULE_LEAD_HANDOFF_TZ,
@@ -204,6 +205,8 @@ const VACUUM_TZ = 'Asia/Kolkata';
 const CERT_REFRESH_CRON = process.env['DIGILOCKER_CERT_REFRESH_CRON'] ?? DEFAULT_CERT_REFRESH_CRON;
 // Story 12.2 (QE7 (A)) — the 5-minute partner-module activation sweep.
 const MODULE_ACTIVATION_CRON = process.env['MODULE_ACTIVATION_CRON'] ?? DEFAULT_MODULE_ACTIVATION_CRON;
+// Story 12.6 (`2026-12-04-552` QE1 (A)) — the 5-minute partner-module archive sweep.
+const MODULE_ARCHIVE_CRON = process.env['MODULE_ARCHIVE_CRON'] ?? DEFAULT_MODULE_ARCHIVE_CRON;
 // Story 12.5 (QE13) — the per-minute partner lead-handoff sweep.
 const MODULE_LEAD_HANDOFF_CRON = process.env['MODULE_LEAD_HANDOFF_CRON'] ?? DEFAULT_MODULE_LEAD_HANDOFF_CRON;
 const FIELD_WORKER_CODE_SMS_CRON = process.env['FIELD_WORKER_CODE_SMS_CRON'] ?? DEFAULT_FIELD_WORKER_CODE_SMS_CRON;
@@ -305,6 +308,9 @@ async function main(): Promise<void> {
       `[jobs] MODULE_ACTIVATION_CRON must be a 5-field cron expression (got "${MODULE_ACTIVATION_CRON}")`,
     );
   }
+  if (!/^(\S+\s+){4}\S+$/.test(MODULE_ARCHIVE_CRON.trim())) {
+    throw new RangeError(`[jobs] MODULE_ARCHIVE_CRON must be a 5-field cron expression (got "${MODULE_ARCHIVE_CRON}")`);
+  }
   if (!/^(\S+\s+){4}\S+$/.test(MODULE_LEAD_HANDOFF_CRON.trim())) {
     throw new RangeError(
       `[jobs] MODULE_LEAD_HANDOFF_CRON must be a 5-field cron expression (got "${MODULE_LEAD_HANDOFF_CRON}")`,
@@ -387,6 +393,10 @@ async function main(): Promise<void> {
   // its audit intent / compensating line commits on another ([[project_jobs_pool_two_connection_starvation]]); max 3 leaves
   // the scan headroom. ⛔ The shared max-2 pool above.
   const { pool: moduleActivationPool } = createDb(connectionString, { max: 3, logger: false });
+  // Story 12.6 (`2026-12-04-552` QE1 (A)) — the module-archive sweep's OWN pool, for the same reason: a candidate's scope
+  // transaction holds one connection while its audit intent / compensating line commits on another
+  // ([[project_jobs_pool_two_connection_starvation]]). ⛔ The shared max-2 pool, ⛔ the activation sweep's pool.
+  const { pool: moduleArchivePool } = createDb(connectionString, { max: 3, logger: false });
   // Story 12.5 (QE13, TR8) — the lead-handoff sweep's OWN pool: the claim, each scope transaction and the audit lines run here,
   // sequentially, and ⛔ connection is held across a KMS, Secret Manager, DNS or HTTP call. ⛔ The shared max-2 pool above.
   const { pool: moduleLeadHandoffPool } = createDb(connectionString, { max: 3, logger: false });
@@ -453,6 +463,7 @@ async function main(): Promise<void> {
     await pool.end().catch((err: unknown) => logError('pool-end', err));
     await waWebhookPool.end().catch((err: unknown) => logError('wa-webhook-pool-end', err));
     await moduleActivationPool.end().catch((err: unknown) => logError('module-activation-pool-end', err));
+    await moduleArchivePool.end().catch((err: unknown) => logError('module-archive-pool-end', err));
     await moduleLeadHandoffPool.end().catch((err: unknown) => logError('module-lead-handoff-pool-end', err));
     await fieldWorkerCodeSmsPool.end().catch((err: unknown) => logError('field-worker-code-sms-pool-end', err));
     await fieldWorkerMoveRequestEscalationPool.end().catch((err: unknown) => logError('field-worker-move-request-escalation-pool-end', err));
@@ -578,6 +589,12 @@ async function main(): Promise<void> {
       { pool: moduleActivationPool },
       { cron: MODULE_ACTIVATION_CRON, tz: MODULE_ACTIVATION_TZ },
     );
+
+    // ── Partner-module archive sweep (Story 12.6, `2026-12-04-552` QE1 (A), QE3, QE11 (B)) ──
+    // Every 5 minutes: a module past its end (`valid_until_reached`) or at 0 places (`slot_capacity_exhausted`) is archived
+    // (actor system) once none of its sends is pending. Refuses — with ONE `module_archive.rls_bound_role` alarm — when the
+    // pool's role cannot read across Pariwars (roster Row 26).
+    await registerModuleArchiveCron(boss, { pool: moduleArchivePool }, { cron: MODULE_ARCHIVE_CRON, tz: MODULE_ARCHIVE_TZ });
 
     // ── Partner lead-handoff sweep (Story 12.5, `2026-11-21-483` QE13, QE17) ──
     // Every minute: each `due` lead is checked on the member's side (P0–P5) and sent, signed, to its module's partner endpoint, at
@@ -1072,6 +1089,7 @@ async function main(): Promise<void> {
     await pool.end().catch(() => undefined);
     await waWebhookPool.end().catch(() => undefined);
     await moduleActivationPool.end().catch(() => undefined);
+    await moduleArchivePool.end().catch(() => undefined);
     await moduleLeadHandoffPool.end().catch(() => undefined);
     await fieldWorkerCodeSmsPool.end().catch(() => undefined);
     await fieldWorkerMoveRequestEscalationPool.end().catch(() => undefined);

@@ -690,7 +690,7 @@ export const EVENT_TYPE_REGISTRY = {
   'module.archived': {
     type: 'module.archived',
     description:
-      '`module.archived` (draft | scheduled | active → archived) on the MODULE stream (stream_id = module_id) (Story 12.1). Terminal in 12.1; carries the archive reason. No production emitter in 12.1 (I6); the emitting surface is 12.2 / 12.3 / 12.6 (unverified until built).',
+      '`module.archived` (draft | scheduled | active → archived) on the MODULE stream (stream_id = module_id) (Story 12.1). Terminal — Story 12.6 QE6 (B) builds no restore (`2026-12-04-552`); carries the archive reason. No production emitter in 12.1 (I6); the emitters since: the admin\'s withdraw (Story 12.2, `trustee_archived`, actor operator) and the 5-minute archive sweep (Story 12.6, `valid_until_reached` / `slot_capacity_exhausted`, actor system).',
     schema: marketplace.ModuleArchivedPayloadSchema,
   },
   // ── Story 13.1 — field_worker.* vocabulary (the SEVENTH event-derived-state primitive's own stream) ──

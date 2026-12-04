@@ -6,7 +6,9 @@
 //
 // ── The meaning evaluated (Policy meaning, AI-10-1; the story's member sentence) ─────────────────────────────────────────────────────
 //   · Offerable (12.1 C1, `-427` QE7): `active`, `valid_from <= now() < valid_until` (half-open — the DB's `now()`, TR5), and uncapped
-//     or `slots_remaining > 0`. 12.6 has not landed, so an offer past `valid_until` stays `active` and is filtered HERE (KC-3).
+//     or `slots_remaining > 0`. This filter STAYS the member-facing gate (Story 12.6 QE10, I1): the archive sweep archives an
+//     ended or full offer only on its next 5-minute tick, waits while a send is pending (QE11 (B)), and refuses under an RLS-bound
+//     login — so between an offer's end and its archive it is still `active`, and is filtered HERE (KC-3).
 //   · Audience (`-429`'s visibility meanings): `members-all` is the whole Pariwar; `state` / `district` match the member's level BYTE FOR
 //     BYTE (⛔ trim, ⛔ case fold, ⛔ normalisation — TR4) and any typed absence denies; zero clauses restrict nothing beyond scope; each
 //     `member_state_in` clause must hold; an unparseable stored filter reaches NOBODY (fail-closed, one warning, ⛔ member id).

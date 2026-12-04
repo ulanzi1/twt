@@ -5,7 +5,8 @@
 // projector (I1) and judges its guards against DB `now()` (⛔ `new Date()` — TR4).
 //
 // ⛔ PRODUCTION CALLER IN 12.1 (I6). The callers are Story 12.2's wizard (author / schedule / activate /
-// archive), 12.3's lead route (pre-check + submit) and 12.6's sweep (archive). Each caller:
+// archive), 12.3's lead route (pre-check + submit) and 12.6's archive sweep (`apps/jobs/src/scheduler/module-archive.ts`).
+// Each caller:
 //   1. mints `moduleId` / `leadId`;
 //   2. runs `checkModuleLeadAllowed` BEFORE the audit wrapper (a refused pre-check writes ⛔ audit line);
 //   3. calls `audit.withCompensatingAudit(servicePool, { auditIntent, mutate: ({ auditId }) =>
@@ -261,11 +262,13 @@ export async function activateModule(client: pg.PoolClient, i: ModuleCommandBase
 }
 
 /**
- * `draft | scheduled | active → archived` (terminal in 12.1). The reason's own rule (QE6):
+ * `draft | scheduled | active → archived` (terminal — Story 12.6 QE6 (B), ⛔ restore). The reason's own rule (QE6):
  *   - `trustee_archived`        — from any non-archived state, ⛔ under the `system` actor (a person's decision);
  *   - `valid_until_reached`     — `now() ≥ valid_until`;
  *   - `slot_capacity_exhausted` — only when `active`, capped and `slots_remaining = 0`.
- * ⛔ Automatic archive at zero: a capped module stays `active` at 0 places until this is called (C2).
+ * A capped module stays `active` at 0 places until this is called — by the 5-minute archive sweep (Story 12.6, actor
+ * `system`), which also archives a module past its end; ⛔ in the lead's own transaction (`-552` QE2). The sweep waits while
+ * any of the module's sends is pending (QE11 (B)), since an archived module can no longer be withdrawn.
  *
  * @throws ModuleArchiveReasonNotSatisfiedError (+ the shared guards).
  */

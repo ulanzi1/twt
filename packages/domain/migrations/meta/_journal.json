@@ -1604,6 +1604,13 @@
       "when": 1797999540000,
       "tag": "0229_data-export-offer-gate-verdict",
       "breakpoints": true
+    },
+    {
+      "idx": 230,
+      "version": "7",
+      "when": 1797999600000,
+      "tag": "0230_marketplace-module-archive-sweep",
+      "breakpoints": true
     }
   ]
 }

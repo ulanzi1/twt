@@ -80,8 +80,8 @@ import { marketplacePartners } from './marketplace_partners.js';
 
 /**
  * The module lifecycle (QE6) — the pgEnum source (`CREATE TYPE marketplace_module_state`).
- * `draft → scheduled → active → archived`; `draft → active` is legal too, and `archived` is terminal in
- * 12.1 (a `module.restored` is Story 12.6's, carried item C3).
+ * `draft → scheduled → active → archived`; `draft → active` is legal too, and `archived` is terminal — Story 12.6
+ * QE6 (B) builds ⛔ `module.restored` (`2026-12-04-552`, C3 closed); migration 0230's guard rule (f) enforces it.
  */
 export const MARKETPLACE_MODULE_STATES = ['draft', 'scheduled', 'active', 'archived'] as const;
 export const marketplaceModuleStateEnum = pgEnum('marketplace_module_state', MARKETPLACE_MODULE_STATES);
@@ -188,6 +188,13 @@ export const marketplaceModules = pgTable(
     }),
     // The 5-minute activation sweep's due scan (QE7 (A); 12.1 C2 (d)).
     index('marketplace_modules_scheduled_valid_from_idx').on(t.validFrom).where(sql`current_state = 'scheduled'`),
+    // ── Story 12.6 (`2026-12-04-552` QE3; migration 0230) — the 5-minute ARCHIVE sweep's due scan, one index per arm ──
+    // Arm 1 `valid_until_reached`: any non-archived offer past its end (12.1 C2 (c), (d)).
+    index('marketplace_modules_unarchived_valid_until_idx').on(t.validUntil).where(sql`current_state <> 'archived'`),
+    // Arm 2 `slot_capacity_exhausted`: an active offer at 0 places (normally empty between ticks).
+    index('marketplace_modules_active_no_places_idx')
+      .on(t.moduleId)
+      .where(sql`current_state = 'active' AND slots_remaining = 0`),
     // ── The DB-side content rules (QE5) ──
     check('marketplace_modules_window', sql`${t.validUntil} > ${t.validFrom}`),
     check('marketplace_modules_capacity_positive', sql`${t.slotCapacity} > 0`),

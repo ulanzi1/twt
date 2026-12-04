@@ -11,8 +11,9 @@
 // partial index `marketplace_modules_scheduled_valid_from_idx (valid_from) WHERE current_state = 'scheduled'`.
 // ⚠ Under an RLS-bound (⛔ BYPASSRLS) jobs login this scan returns ZERO rows with NO error — the job checks
 // `smsDelivery.canReadAcrossPariwars` FIRST (roster Row 26 `jobs-db-role`; TR23).
-// ⚠ A `scheduled` module whose `valid_until` already passed is ⛔ selected: it stays `scheduled` until Story 12.6 archives
-// it (C2 (c), unchanged). Cost: an offer goes live up to 5 minutes after its start time.
+// ⚠ A `scheduled` module whose `valid_until` already passed is ⛔ selected: it stays `scheduled` until the archive sweep
+// (Story 12.6, `archive-sweep.ts` arm 1) archives it `valid_until_reached` (C2 (c)). Cost: an offer goes live up to 5 minutes
+// after its start time.
 
 import type pg from 'pg';
 

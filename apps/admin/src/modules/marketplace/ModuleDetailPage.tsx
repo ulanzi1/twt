@@ -274,6 +274,12 @@ export function ModuleDetailPage({
       <p className="text-sm" data-testid="module-detail-state">
         {t('module.detail.state', { state: stateLabel(m) })}
       </p>
+      {/* Story 12.6 (QE7 (A)) — an archived offer says why: withdrawn by an admin, or ended by the sweep (its end date, or its places). */}
+      {m.current_state === 'archived' && m.archive_reason !== null ? (
+        <p className="text-sm" data-testid="module-detail-archive-reason">
+          {t(`module.detail.archiveReason.${m.archive_reason}`)}
+        </p>
+      ) : null}
       <p className="text-sm" data-testid="module-detail-author">
         {t('module.detail.author', { name: m.author_display_name })}
       </p>

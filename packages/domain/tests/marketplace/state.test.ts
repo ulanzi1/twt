@@ -97,7 +97,7 @@ describe('arms', () => {
     expect(moduleStateMachine.fold([{ type: 'module.authored', payload: null }])).toBe('draft');
   });
 
-  it('archived is terminal in 12.1 (C3)', () => {
+  it('archived is terminal — Story 12.6 QE6 (B) builds no restore (`2026-12-04-552`; C3 closed)', () => {
     for (const t of MODULE_EVENT_TYPES) expect(nextModuleState('archived', t)).toBeNull();
   });
 

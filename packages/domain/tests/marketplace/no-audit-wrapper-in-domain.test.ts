@@ -30,8 +30,10 @@ function callsAuditWrapper(source: string): boolean {
 describe('QE22 — no audit wrapper in the marketplace domain', () => {
   const files = readdirSync(MARKETPLACE_SRC).filter((f) => f.endsWith('.ts'));
 
-  it('scans a non-empty set that includes the 12.2 files', () => {
-    expect(files).toEqual(expect.arrayContaining(['commands.ts', 'activation-sweep.ts', 'partners.ts', 'publication.ts']));
+  it('scans a non-empty set that includes the 12.2 files and 12.6\'s archive sweep (I3)', () => {
+    expect(files).toEqual(
+      expect.arrayContaining(['commands.ts', 'activation-sweep.ts', 'archive-sweep.ts', 'partners.ts', 'publication.ts']),
+    );
   });
 
   it('⛔ marketplace source file calls withCompensatingAudit( outside a comment', () => {

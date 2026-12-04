@@ -71,7 +71,7 @@ export async function listModulesForPariwar(
  *
  * ⚠ `module.lead_submitted` is left out of the read: a lead is a same-state event (`active → active`), so it
  * cannot change the answer, and an uncapped module accumulates one per lead. What remains is at most the
- * genesis plus one event per transition (four today; `module.restored` in 12.6 adds more) — a small stream.
+ * genesis plus one event per transition (at most four — `archived` is terminal, Story 12.6 QE6 (B)) — a small stream.
  *
  * ⚠ CLOCK DOMAIN: `occurred_at` is DB time; an `at` taken from the APP clock can disagree with it by the
  * skew between them (the `getCurrentMemberState` caveat). Pass a DB-sourced instant when it matters.

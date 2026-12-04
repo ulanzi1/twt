@@ -698,3 +698,29 @@ describe('ModuleDetailPage — the shelf section (Story 12.3)', () => {
   });
 });
 
+
+// Story 12.6 (`2026-12-04-552` QE7 (A); AC7) — an archived offer says WHY under its state line: withdrawn by an admin, or ended by
+// the 5-minute sweep (its end date passed, or its places were all taken). Nothing is shown for an offer that has not ended.
+describe('ModuleDetailPage — the archive reason (Story 12.6 AC7)', () => {
+  it.each([
+    ['trustee_archived', 'Withdrawn by an admin.'],
+    ['valid_until_reached', 'Ended: its end date passed.'],
+    ['slot_capacity_exhausted', 'Ended: all places were taken.'],
+  ] as const)('archived for %s: "%s", directly under the state line', { timeout: 20_000 }, async (reason, text) => {
+    getModuleDetail.mockResolvedValue(detail({ current_state: 'archived', archive_reason: reason }));
+    render();
+    const line = await screen.findByTestId('module-detail-archive-reason');
+    // The literal staff text — a missing key would resolve to itself and pass a `t()`-only comparison.
+    expect(line).toHaveTextContent(text);
+    expect(t(`module.detail.archiveReason.${reason}`)).toBe(text);
+    expect(screen.getByTestId('module-detail-state')).toHaveTextContent(t('module.detail.state', { state: t('module.state.archived') }));
+    expect(screen.getByTestId('module-detail-state').nextElementSibling).toBe(line);
+  });
+
+  it.each(['draft', 'scheduled', 'active'] as const)('%s: no reason line', { timeout: 20_000 }, async (state) => {
+    getModuleDetail.mockResolvedValue(detail({ current_state: state, archive_reason: null }));
+    render();
+    expect(await screen.findByTestId('module-detail-state')).toHaveTextContent(t('module.detail.state', { state: t(`module.state.${state}`) }));
+    expect(screen.queryByTestId('module-detail-archive-reason')).toBeNull();
+  });
+});

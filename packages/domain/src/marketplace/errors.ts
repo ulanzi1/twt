@@ -313,7 +313,7 @@ export class ModuleOutsideWindowError extends Error {
   }
 }
 
-/** A capped module has no places left. It stays `active` until an archive is emitted (QE7, C2). */
+/** A capped module has no places left. It stays `active` until the archive sweep archives it `slot_capacity_exhausted` (Story 12.6; QE7, C2). */
 export class ModuleSlotsExhaustedError extends Error {
   public readonly name = 'ModuleSlotsExhaustedError';
   public constructor(public readonly moduleId: string) {

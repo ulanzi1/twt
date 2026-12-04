@@ -19,6 +19,7 @@ import {
   filterCountableOffers,
   getModuleShelfPosition,
   listShelfModulesForMember,
+  readOfferSectionPresence,
   setModuleShelfPosition,
   type ShelfPage,
 } from '../../../src/marketplace/shelf.js';
@@ -558,3 +559,72 @@ describe.skipIf(!hasDatabase)('Story 12.3 — the curated position (AC10 domain 
   });
 });
 
+
+// Story 12.6 (`2026-12-04-552` QE10; AC6; I1; G22) — ⛔ member surface counts an ARCHIVED offer. The three readers below are the ONLY
+// member-side counters of offers, so this covers the epic's "archived modules don't appear in member-facing aggregates as active (Story
+// 9.5 / 11b.3)" clause in full. Each reader's answer is the SAME either side of the archive: the shelf's own rule (KC-3) already hides an
+// offer that ended or is full while it is still `active` — the sweep only makes the record agree (I1: `shelf.ts` unchanged).
+describe.skipIf(!hasDatabase)('Story 12.6 — an archived offer on the member surfaces (AC6)', () => {
+  setupLiveDb();
+
+  /** The guarded UPDATE the projector issues for `module.archived` (the sweep's two automatic reasons). */
+  async function archive(client: Client, moduleId: string, reason: 'valid_until_reached' | 'slot_capacity_exhausted'): Promise<void> {
+    await client.query("SET LOCAL app.marketplace_module_state_writer = 'on'");
+    await client.query(
+      `UPDATE marketplace_modules SET current_state = 'archived', archive_reason = $2::marketplace_module_archive_reason,
+              state_event_version = state_event_version + 1 WHERE module_id = $1`,
+      [moduleId, reason],
+    );
+    await client.query("SET LOCAL app.marketplace_module_state_writer = 'off'");
+  }
+
+  it('the shelf, the section presence and the counts check exclude an ended and a full offer — before AND after the archive', async () => {
+    const { client } = getTx();
+    const { p, partnerId } = await fresh(client);
+    // The counts check counts ONLY `partner_form` offers (KB-8), and a `partner_form` offer has no places (KB-5) — so the ended
+    // offer is a `partner_form` one (else the counts leg would pass on the route alone), and the full one is `trust_sends`.
+    const ended = await mod(client, p, partnerId, {
+      route: 'partner_form',
+      from: "now() - interval '2 hours'",
+      until: "now() - interval '1 second'",
+    });
+    const full = await mod(client, p, partnerId, { capacity: 2, slots: 0 });
+    const m = await member(client, p);
+    // Control (so each leg can fail): the same member's shelf in ANOTHER Pariwar holds one open offer.
+    const { p: q, partnerId: partnerQ } = await fresh(client);
+    const open = await mod(client, q, partnerQ, { route: 'partner_form' });
+    const mq = await member(client, q);
+
+    const read = async (): Promise<{ shelf: string[]; present: boolean; countable: ReadonlySet<string> }> => {
+      await enterAppScope(client, p);
+      const db = bindScopedDb(client);
+      const out = {
+        shelf: ids(await shelf(client, p, m)),
+        present: await readOfferSectionPresence(db, client, { pariwarId: p, memberId: toMemberId(m) }),
+        countable: await filterCountableOffers(db, client, {
+          pariwarId: p,
+          memberId: toMemberId(m),
+          moduleIds: [toModuleId(ended)],
+        }),
+      };
+      await client.query('RESET ROLE');
+      return out;
+    };
+    const hidden = { shelf: [], present: false, countable: new Set() };
+
+    expect(await read()).toEqual(hidden); // still `active` — the shelf's own rule hides both (KC-3)
+    await archive(client, ended, 'valid_until_reached');
+    await archive(client, full, 'slot_capacity_exhausted');
+    const rows = await client.query('SELECT module_id, current_state FROM marketplace_modules WHERE module_id = ANY($1::uuid[])', [[ended, full]]);
+    expect(rows.rows.map((r: { current_state: string }) => r.current_state)).toEqual(['archived', 'archived']);
+    expect(await read()).toEqual(hidden); // archived — the same answer
+
+    await enterAppScope(client, q);
+    const db = bindScopedDb(client);
+    expect(ids(await shelf(client, q, mq))).toEqual([open]);
+    expect(await readOfferSectionPresence(db, client, { pariwarId: q, memberId: toMemberId(mq) })).toBe(true);
+    expect(await filterCountableOffers(db, client, { pariwarId: q, memberId: toMemberId(mq), moduleIds: [toModuleId(open)] })).toEqual(
+      new Set([open]),
+    );
+  });
+});

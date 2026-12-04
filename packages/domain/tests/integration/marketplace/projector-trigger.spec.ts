@@ -88,7 +88,8 @@ describe.skipIf(!hasDatabase)('marketplace_modules — table shape (AC1)', () =>
 
   // Story 12.2 (QE3 / QE4 / QE7 (A)) added ONE unique, ONE composite FK and ONE partial index — ⛔ a CHECK.
   // Story 12.5b (0216) REPLACED the v1 CHECK by two and added the route-pairing CHECK and the route unique.
-  it('carries exactly the eight named CHECKs, the PK, the two uniques + partner FK, and the six indexes', async () => {
+  // Story 12.6 (0230, `-552` QE3) added the archive sweep's two partial indexes (defined in archive-guard.spec.ts).
+  it('carries exactly the eight named CHECKs, the PK, the two uniques + partner FK, and the eight indexes', async () => {
     const { client } = getTx();
     const cons = await client.query<{ conname: string; contype: string }>(
       `SELECT conname, contype FROM pg_constraint WHERE conrelid = 'marketplace_modules'::regclass ORDER BY conname`,
@@ -122,12 +123,14 @@ describe.skipIf(!hasDatabase)('marketplace_modules — table shape (AC1)', () =>
       `SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'marketplace_modules' ORDER BY indexname`,
     );
     expect(idx.rows.map((i) => i.indexname)).toEqual([
+      'marketplace_modules_active_no_places_idx',
       'marketplace_modules_pariwar_id_idx',
       'marketplace_modules_pariwar_module_route_unique',
       'marketplace_modules_pariwar_module_unique',
       'marketplace_modules_pariwar_state_idx',
       'marketplace_modules_pkey',
       'marketplace_modules_scheduled_valid_from_idx',
+      'marketplace_modules_unarchived_valid_until_idx',
     ]);
     const partial = idx.rows.find((i) => i.indexname === 'marketplace_modules_scheduled_valid_from_idx')!;
     expect(partial.indexdef).toMatch(/USING btree \(valid_from\) WHERE \(current_state = 'scheduled'::marketplace_module_state\)$/);
@@ -397,15 +400,18 @@ describe.skipIf(!hasDatabase)('marketplace_modules — the whole-row write guard
     expect(r.rows[0]).toEqual({ current_state: 'active', state_event_version: '3', slots_remaining: 4 });
   });
 
+  // Story 12.6 (0230, QE8 rule (g)): a place is taken only on an ACTIVE module, so the row is activated first — on a
+  // draft the first drop would be refused P0001 by (g) before the CHECK could answer (TR14).
   it('⚠ a guarded slots_remaining 0 → −1 PASSES the trigger and is refused by marketplace_modules_slots_range (23514)', async () => {
     const { client } = getTx();
     await enterAppScope(client, PARIWAR_A);
     const id = await seed(1);
-    await client.query('UPDATE marketplace_modules SET slots_remaining = 0, state_event_version = 2 WHERE module_id = $1', [id]);
+    await client.query("UPDATE marketplace_modules SET current_state = 'active', state_event_version = 2 WHERE module_id = $1", [id]);
+    await client.query('UPDATE marketplace_modules SET slots_remaining = 0, state_event_version = 3 WHERE module_id = $1', [id]);
     await client.query('SAVEPOINT range');
     let err: { code?: string; constraint?: string } | null = null;
     try {
-      await client.query('UPDATE marketplace_modules SET slots_remaining = -1, state_event_version = 3 WHERE module_id = $1', [id]);
+      await client.query('UPDATE marketplace_modules SET slots_remaining = -1, state_event_version = 4 WHERE module_id = $1', [id]);
     } catch (e) {
       err = e as { code?: string; constraint?: string };
     }

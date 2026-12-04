@@ -30,6 +30,8 @@ export * from './publication.js';
 export * from './scope-options.js';
 // The activation sweep's SCAN + CLASSIFIER only — ⛔ an audit wrapper in the domain (QE7 (A), I11).
 export * from './activation-sweep.js';
+// Story 12.6 (`2026-12-04-552`) — the archive sweep's SCAN + CLASSIFIER only — ⛔ an audit wrapper in the domain (QE3, QE4).
+export * from './archive-sweep.js';
 // ── Story 12.5 (`2026-11-21-483`) — the lead-handoff transport's domain half ──
 // The v1 member-field allow-list + the seal / open (QE5 (A), QE11 (A)).
 export * from './lead-member-fields.js';

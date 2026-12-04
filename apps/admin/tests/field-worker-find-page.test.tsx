@@ -791,7 +791,8 @@ describe('CR6 — the digits, the live region, the focus and the names', () => {
     expect(live.textContent).toBe(t('fw.code.liveShown', { name: 'Ramesh Kumar', seconds: 60 }));
     expect(live.textContent).not.toMatch(/0\D*4\D*2\D*7\D*1\D*9/);
     const hide = screen.getByRole('button', { name: hideName('Ramesh Kumar') });
-    expect(document.activeElement).toBe(hide); // focus moved to Hide when the code appeared
+    // Focus moves to Hide in an effect after the digits commit, which can run after this line: wait for it (3.16a-CF1 sibling).
+    await waitFor(() => expect(document.activeElement).toBe(hide));
 
     await user.click(hide);
     expect(digits()).toBeNull();
@@ -834,7 +835,9 @@ describe('CR6 — the digits, the live region, the focus and the names', () => {
     await waitFor(() => expect(digits()).toBe('042719'));
     act(() => setVisibility('hidden'));
     expect(liveOf(W1).textContent).toBe(t('fw.code.liveHidden'));
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: showName('Ramesh Kumar') }));
+    // The tab can hide right after the code appears. The return to Show is an effect after the idle commit and `act` can return before it has
+    // run, so a read at once saw `<body>` (3.16a-CF1 sibling). The focus does arrive: wait for it.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: showName('Ramesh Kumar') })));
     setVisibility('visible');
 
     pressShow(W1);

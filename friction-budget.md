@@ -3318,3 +3318,11 @@ this answers the 12.5b disposition's item 3 (*"a new or amended row if it is a f
 1. **The Home card** (`apps/mobile/components/identity-check/IdentityCheckNoticeCard.tsx`): for "the photos could not be read" ONLY, while a re-send is open, the card's how line is the ruled new one and it carries TWO buttons — *"Send new photos"* and the existing *"Ask for help"* — in place of the one-button card. While new photos wait for staff it shows ONE line, *"We have your new photos. Staff will check them."*, and *"Ask for help"*. Every other reason and state renders exactly as before.
 2. **The re-send** (`apps/mobile/app/(identity)/send-photos.tsx`, the Story 3.16 flow in `mode="resend"`): the consent screen only when the consent text has changed since the member ticked it (the server reuses a current one), the three camera steps as built, and a review with *"Send these photos"* — ⛔ the name and date step (`-546` O2 (A)), ⛔ the typed-in link (a joined member cannot type their details instead). Every way out returns to Home. It is OPTIONAL friction: a meeting with staff stays open (the card's "Ask for help" and the ruled how line say so), so `event_type: optional`. The payer is the member; what it protects is the identity confirmed from readable photos without a meeting, one set at a time.
 3. ⇒ ⛔ new wait: the card's read is the 3.13a read it already makes (one more closed field). The member-app bundle facet is still a no-op; `apps/public` is ⛔ touched, so the page-weight baseline is unchanged. ⛔ Live: go-live is gated on roster Row 61 (a) and (i).
+
+**Story 3.16a-CF1 disposition (declaration affirmed — ⛔ NO new row, ⛔ no row retired, ⛔ no row amended; TEST-ONLY; 2026-12-04, branch
+`fix/3-16a-cf1-followups-announce-and-focus-flakes`):** the only `apps/mobile/` path this change touches is a unit test,
+`apps/mobile/tests/unit/wa-signup-step-render.test.ts` — the AC8 test now waits for the announcement the signup WhatsApp step already
+speaks. ⛔ A screen, component, copy string, route or wait changes, so nothing a member sees, taps or waits for is different, and there
+is no payer to name. AC-4 fires on the path touch (conservative by design — it classifies every path under `apps/mobile/`, tests
+included); this affirms the ledger was reviewed and no row is warranted. The member-app bundle facet is still a no-op; `apps/public` is
+⛔ touched.

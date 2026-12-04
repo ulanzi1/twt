@@ -16,7 +16,7 @@ import '@testing-library/jest-dom/vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createElement, type ReactNode } from 'react'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { ApiError } from '@twt/api-client'
 import { WaOptInStateSchema } from '@twt/contracts'
 import { getCatalog } from '@twt/i18n'
@@ -585,7 +585,8 @@ describe.each(['ios', 'android'])('AC8 — accessible (Platform.OS = %s)', (os) 
   it('the box appearing and the reminder opening are each spoken once, on both platforms; the box announces its checked state', async () => {
     await ask()
     // Second review P5: focus was on the loading spinner, which unmounts — the box's arrival is spoken.
-    expect(mock.announce).toHaveBeenCalledTimes(1)
+    // By an effect after the commit that shows the box, so `ask()` can resolve before it: wait for it (3.16a-CF1 (2); `settle()` does not cover this).
+    await waitFor(() => expect(mock.announce).toHaveBeenCalledTimes(1))
     expect(mock.announce).toHaveBeenLastCalledWith(words['waSignup.title'])
     expect(box()).toHaveAttribute('aria-checked', 'false')
     fireEvent.click(box())

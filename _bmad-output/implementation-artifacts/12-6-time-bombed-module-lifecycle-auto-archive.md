@@ -10,9 +10,8 @@ then hand re-reads of `state.ts`, `commands.ts`, `activation-sweep.ts`, `module-
 `lead-handoff.ts`, `0193`'s guard function and the admin copy). Treat each as perishable: re-locate by FUNCTION, never by line,
 at Task 0.1.
 
-STATUS: ready-for-dev (2026-12-04 — v1.2). Created by `bmad-create-story 12.6`; validated the same day. Task 0 COMPLETE: QE1–QE11
-answered (all as recommended) and decided by Decision `2026-12-04-552` (committed ALONE, `25d4e273`); records done (Task 0.4).
-Next: Task 1.
+STATUS: review (2026-12-04 — v1.3). Built by `bmad-dev-story 12.6`: Tasks 0–7 done; `ci:local` 41/41 green on a fresh container.
+Task 8 (records at landing) stays open until the fast-forward, by its own title (the 12.4b precedent).
 
 GLYPH REGISTER: ⭐ = action / emphasis · ⚠ = hazard. Negations are written in PLAIN WORDS ("No …", "Do NOT …", "is NOT …"), so a
 skim cannot invert them. (`⛔` appears only inside quotations of rulings and code comments that use it.)
@@ -35,7 +34,7 @@ a number belongs to the first COMMIT on any branch (`-366` decision 6).
 
 # Story 12.6: Time-Bombed Module Lifecycle + Auto-Archive `[CONSUMER]`
 
-Status: ready-for-dev
+Status: review
 
 ## ⭐⭐ WHAT THIS STORY IS, IN ONE PARAGRAPH
 
@@ -462,8 +461,8 @@ button, the 7-day bound, and "a cancelled lead stays cancelled" — and the Pane
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — Preflight and governance (no code before 0.3).**
-  - [ ] 0.1 `git fetch origin`; if `origin/main` moved past `eae6f7f2`, `git diff eae6f7f2..origin/main -- packages apps scripts`
+- [x] **Task 0 — Preflight and governance (no code before 0.3).**
+  - [x] 0.1 (Done 2026-12-04 at `bmad-dev-story 12.6` start: `origin/main` = `eae6f7f2` unmoved; `-552` newest decision on every ref; `0230` free on every ref and worktree; ledger `g` newest; the projector `project.ts` is the ONLY writer of `marketplace_modules` — callers `runLockedTransition` and `submitModuleLead`.) `git fetch origin`; if `origin/main` moved past `eae6f7f2`, `git diff eae6f7f2..origin/main -- packages apps scripts`
         and re-verify G1–G20 BY FUNCTION; re-quote every decision in "The decisions this story builds on" from `.decision-log.md` by
         id. Re-take the number floors across EVERY ref and worktree (decision, migration, ledger letter). For QE8: grep every
         `UPDATE marketplace_modules` and projector caller to confirm nothing writes an archived row.
@@ -481,40 +480,40 @@ button, the 7-day bound, and "a cancelled lead stays cancelled" — and the Pane
         "Closed by `-552`" / "Accepted, re-trigger …" ([[feedback_closure_language_precision]]); `epics.md` — a dated note under
         Story 12.6 recording the variances and the missing INHERITED-FROM-12.3 (KC-3) / 12.5b (KB-5) notes; this story → v1.2.
         If QE6 (A): write the restore ACs + Tasks here, and the Panel note from the template (written, NOT sent).
-- [ ] **Task 1 — Migration 0230 (AC1; QE3, QE8).**
-  - [ ] 1.1 `packages/domain/migrations/0230_marketplace-module-archive-sweep.sql` + `meta/_journal.json` entry (hand-authored; the
+- [x] **Task 1 — Migration 0230 (AC1; QE3, QE8).**
+  - [x] 1.1 `packages/domain/migrations/0230_marketplace-module-archive-sweep.sql` + `meta/_journal.json` entry (hand-authored; the
         drizzle snapshot is frozen at 0020). Header: why each index, why the two rules. `CREATE INDEX` (not CONCURRENTLY — the
         migration runner is transactional; the table is small).
-  - [ ] 1.2 `CREATE OR REPLACE FUNCTION marketplace_modules_reject_unguarded_state_write()` — 0193's body verbatim + (f), (g).
-  - [ ] 1.3 `schema/marketplace_modules.ts`: declare both partial indexes beside `marketplace_modules_scheduled_valid_from_idx`.
-  - [ ] 1.4 Spec `packages/domain/tests/integration/marketplace/archive-guard.spec.ts` (AC1) — rolled-back transactions only;
+  - [x] 1.2 `CREATE OR REPLACE FUNCTION marketplace_modules_reject_unguarded_state_write()` — 0193's body verbatim + (f), (g).
+  - [x] 1.3 `schema/marketplace_modules.ts`: declare both partial indexes beside `marketplace_modules_scheduled_valid_from_idx`.
+  - [x] 1.4 Spec `packages/domain/tests/integration/marketplace/archive-guard.spec.ts` (AC1) — rolled-back transactions only;
         never ALTER the shared table ([[project_test_only_ddl_use_pg_temp_clone]]).
-  - [ ] 1.5 TR14 — run every suite with a guarded seeder; reorder any seeder that (f) or (g) now refuses. Known breaks:
+  - [x] 1.5 TR14 — run every suite with a guarded seeder; reorder any seeder that (f) or (g) now refuses. Known breaks:
         `projector-trigger.spec.ts` "⚠ a guarded slots_remaining 0 → −1 PASSES the trigger and is refused by
         marketplace_modules_slots_range (23514)" (activate the row first, keep asserting 23514) and `shelf.spec.ts` `mod()` (walk
         places while `active`, then change state). Record each file changed and why.
-- [ ] **Task 2 — Domain scan + classifier (AC2, AC4, AC5; QE3, QE4, QE11).**
-  - [ ] 2.1 `packages/domain/src/marketplace/archive-sweep.ts` — the activation-sweep file's shape (header naming `-552`, C2,
+- [x] **Task 2 — Domain scan + classifier (AC2, AC4, AC5; QE3, QE4, QE11).**
+  - [x] 2.1 `packages/domain/src/marketplace/archive-sweep.ts` — the activation-sweep file's shape (header naming `-552`, C2,
         RVD5, KB-5, QE11; `clampLimit`; DB `now()` or `$2::timestamptz`; the local `Queryable` alias). Export from
         `marketplace/index.ts`.
-  - [ ] 2.2 Specs: `tests/integration/marketplace/archive-select.spec.ts` (AC2); `tests/marketplace/archive-outcome.test.ts` (AC4);
+  - [x] 2.2 Specs: `tests/integration/marketplace/archive-select.spec.ts` (AC2); `tests/marketplace/archive-outcome.test.ts` (AC4);
         `tests/integration/marketplace/archive-sweep.spec.ts` (AC5 — real streams, the `_lead-handoff-fixtures.ts` handoff seed).
-- [ ] **Task 3 — Job + boot (AC3; QE1, QE9).**
-  - [ ] 3.1 `packages/queue/src/index.ts`: `MODULE_ARCHIVE: 'module.archive'` with a doc comment (cron tick, empty payload, class C).
-  - [ ] 3.2 `apps/jobs/src/scheduler/module-archive.ts` — copy the activation job's structure: header, constants, deps/result types,
+- [x] **Task 3 — Job + boot (AC3; QE1, QE9).**
+  - [x] 3.1 `packages/queue/src/index.ts`: `MODULE_ARCHIVE: 'module.archive'` with a doc comment (cron tick, empty payload, class C).
+  - [x] 3.2 `apps/jobs/src/scheduler/module-archive.ts` — copy the activation job's structure: header, constants, deps/result types,
         exported `archiveDueModule`, `runModuleArchiveTick`, `registerModuleArchiveCron`.
-  - [ ] 3.3 `apps/jobs/src/boot.ts`: env `MODULE_ARCHIVE_CRON` + the 5-field check; `moduleArchivePool` (`max: 3`) with the
+  - [x] 3.3 `apps/jobs/src/boot.ts`: env `MODULE_ARCHIVE_CRON` + the 5-field check; `moduleArchivePool` (`max: 3`) with the
         starvation comment; registration; `end()` in shutdown.
-  - [ ] 3.4 `apps/jobs/tests/module-archive.test.ts` — unit + live legs (AC3); file-owned ids; cleanup as the activation test.
+  - [x] 3.4 `apps/jobs/tests/module-archive.test.ts` — unit + live legs (AC3); file-owned ids; cleanup as the activation test.
         No import from `packages/domain/tests/…` (the jobs convention is a local twin — `apps/jobs/tests/_code-only.ts`). The
         0-place leg needs a real `submitModuleLead`: copy the minimal member + consent seed from `_lead-handoff-fixtures.ts`
         (`seedMemberRow`, `seedLeadConsent`) into the test file, and add the member / consent ids to the cleanup.
-- [ ] **Task 4 — Member-surface pin (AC6).** A leg in `packages/domain/tests/integration/marketplace/shelf.spec.ts` (or a new
+- [x] **Task 4 — Member-surface pin (AC6).** A leg in `packages/domain/tests/integration/marketplace/shelf.spec.ts` (or a new
       `archive-shelf.spec.ts`) — the archived offer excluded by all three readers.
-- [ ] **Task 5 — Admin reason line (AC7; QE7 (A)).** Three keys in `i18n-en.ts`; render under the state line in
+- [x] **Task 5 — Admin reason line (AC7; QE7 (A)).** Three keys in `i18n-en.ts`; render under the state line in
       `ModuleDetailPage.tsx` from `m.archive_reason`; tests in `module-detail.test.tsx`.
-- [ ] **Task 6 — Stale texts (AC8; G18).** Comments only, plus the `state.test.ts` test name and the registry description.
-- [ ] **Task 7 — Gate (AC9).** `ci:local` on a FRESH container with `DATABASE_URL` named on the command line (never :5432/:5433 —
+- [x] **Task 6 — Stale texts (AC8; G18).** Comments only, plus the `state.test.ts` test name and the registry description.
+- [x] **Task 7 — Gate (AC9).** `ci:local` on a FRESH container with `DATABASE_URL` named on the command line (never :5432/:5433 —
       [[project_prepush_hook_inherits_5432]]). Record every red and every re-run.
 - [ ] **Task 8 — Records at landing.** Row 26 dated line (the archive sweep's cross-tenant read; no new leg, no new row); the
       ledger row → done; this file's Change Log; `deferred-work.md` lines for any new deferral.
@@ -643,14 +642,94 @@ button, the 7-day bound, and "a cancelled lead stays cancelled" — and the Pane
 
 ### Agent Model Used
 
+Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 12.6`, 2026-12-04.
+
 ### Debug Log References
+
+- Throwaway DB: `postgres:16.16-alpine` container `twt-12-6-pg` on `127.0.0.1:5446` (never :5432 / :5433), migrated to 230; rebuilt FRESH
+  before the gate.
+- `ci:local` (Task 7): ONE run, `DATABASE_URL` named on the command line → **41 job(s) green, rc 0** — first attempt, no re-run. The log
+  shows a few `typecheck` lines carrying the 12-4b worktree's path: turbo replaying cached logs for unchanged packages (`tokens`,
+  `edge`, `i18n`) whose input hash equals a run made there — not a cross-worktree run.
+- Reds met and fixed during the build (each in the leg's own file, none in production code): AC2's handoff seed (the 0215
+  `_status_detail_check` grammar; `due → delivered` is not a legal edge — settled by `due → cancelled` and `due → attempting →
+  delivered`); AC6's counts leg passed VACUOUSLY at first — `filterCountableOffers` counts only `partner_form` offers, and the control
+  caught it (the ended offer is now `partner_form`); the 12.1 registry template pins "No production emitter in 12.1 (I6)" on every
+  `module.*` description (kept, the emitters since appended); a `ReadonlySet` type in AC6.
 
 ### Completion Notes List
 
 - 2026-12-04 — Ultimate context engine analysis completed - comprehensive developer guide created (`bmad-create-story 12.6`,
   three read-only research passes at `eae6f7f2` + hand re-reads).
+- 2026-12-04 — **Task 0.1** re-verified at start: `origin/main` = `eae6f7f2` unmoved; `-552` newest decision on every ref; `0230` free on
+  every ref and worktree; the projector (`project.ts`) is the ONLY writer of `marketplace_modules` (callers `runLockedTransition`,
+  `submitModuleLead`) — nothing writes an archived row (QE8).
+- **Task 1 (AC1).** `0230_marketplace-module-archive-sweep.sql` + journal (`when` 1797999600000): the two partial indexes and
+  `CREATE OR REPLACE FUNCTION` — 0193's body extracted MECHANICALLY (asserted identical before writing) plus (f) and (g) after (e).
+  `archive-guard.spec.ts`: both `indexdef`s; (f) and (g) each proven by its OWN text with a control that passes; all nine RAISE texts,
+  nine `P0001`, nine prefixes. TR14: `projector-trigger.spec.ts` changed twice (the index pin six → eight; the 23514 leg activates the
+  row first). ⚠ TR14's predicted `shelf.spec.ts` `mod()` break did NOT occur: every call site walks places only on an `active` module,
+  so the seeder was left unchanged (latent order, recorded here). Domain marketplace + RLS suites 126 files / 2500 tests, jobs
+  `module-lead-handoff` / `data-export` / `module-activation` 98, api `death-report-hold` 7 — all green after 0230.
+- **Task 2 (AC2, AC4, AC5).** `archive-sweep.ts`: ONE `UNION ALL` statement, each arm ordered + limited by its own index, the QE11 (B)
+  `NOT EXISTS` on both arms, `Queryable` alias local, `classifyArchiveOutcome` (`ModuleIllegalTransitionError` the only skip).
+  `archive-select.spec.ts` (6 legs, planted rows, far-past ends): the five due shapes + precedence; seven not-due shapes; KB-5; QE11
+  (`due`, `attempting`, a mix → not selected; settled → selected; every final status → selected); `asOf` not-selected legs; limit.
+  ⭐ Proven able to fail: two mutants of the scan (no pending check; arms not disjoint) each turned exactly one leg red.
+  `archive-outcome.test.ts` (7). `archive-sweep.spec.ts` (AC5): one committed module ending 2 s later, everything else in a
+  rolled-back transaction — row = stream for both reasons, the waiting pass reads `moduleWithdrawn: false` (control `true`), both sends
+  still `due` and sealed, the member's interests still list each offer.
+- **Task 3 (AC3).** `QUEUE_NAMES.MODULE_ARCHIVE`, `module-archive.ts` (the activation job's shape; per-reason counts; the failed log
+  carries the reason and the SQLSTATE under `cause`, never a message), boot wiring (env + 5-field check, own `max: 3` pool, `end()`
+  twice). `module-archive.test.ts`: 5 unit legs (incl. the registered handler IS the tick) + 3 live legs. Whole jobs suite 103 files /
+  2437 tests green.
+- **Task 4 (AC6).** A `shelf.spec.ts` block: the shelf, the section presence and the counts check answer the SAME before and after the
+  archive (an ended `partner_form` offer, a full `trust_sends` offer), with a control Pariwar where each reader answers non-empty.
+  `shelf.ts` code unchanged (I1).
+- **Task 5 (AC7).** Three staff-copy keys; the reason line directly under the state line, only when archived; 6 new legs assert the
+  LITERAL text (a missing key would echo itself); microcopy gate green.
+- **Task 6 (AC8).** G18's comments corrected (`events.ts` ×2, `activation-sweep.ts`, `commands.ts` ×2, `errors.ts`, `shelf.ts`,
+  `schema/marketplace_modules.ts`, `read.ts`), the registry description (12.1's template phrase kept), the `state.test.ts` name; and
+  `no-audit-wrapper-in-domain.test.ts` now names `archive-sweep.ts` among the scanned files (I3).
+- **Task 7 (AC9).** `ci:local` 41/41 green, first run, fresh container.
+- **Task 8 — OPEN by design** ("Records at landing"): the Row 26 dated line, the ledger row → done and any deferral lines are written
+  after the fast-forward (12.4b's Task 7 precedent), never ahead of it.
+- Not done here: no real-browser pass of the admin reason line (jsdom only). Code committed `9dbb7f2c`, these records the next commit; not pushed.
 
 ### File List
+
+New:
+- `packages/domain/migrations/0230_marketplace-module-archive-sweep.sql`
+- `packages/domain/src/marketplace/archive-sweep.ts`
+- `packages/domain/tests/integration/marketplace/archive-guard.spec.ts`
+- `packages/domain/tests/integration/marketplace/archive-select.spec.ts`
+- `packages/domain/tests/integration/marketplace/archive-sweep.spec.ts`
+- `packages/domain/tests/marketplace/archive-outcome.test.ts`
+- `apps/jobs/src/scheduler/module-archive.ts`
+- `apps/jobs/tests/module-archive.test.ts`
+
+Modified:
+- `packages/domain/migrations/meta/_journal.json`
+- `packages/domain/src/schema/marketplace_modules.ts`
+- `packages/domain/src/marketplace/index.ts`
+- `packages/domain/src/marketplace/activation-sweep.ts` (comment)
+- `packages/domain/src/marketplace/commands.ts` (comments)
+- `packages/domain/src/marketplace/errors.ts` (comment)
+- `packages/domain/src/marketplace/events.ts` (comments)
+- `packages/domain/src/marketplace/read.ts` (comment)
+- `packages/domain/src/marketplace/shelf.ts` (comment)
+- `packages/domain/tests/integration/marketplace/projector-trigger.spec.ts`
+- `packages/domain/tests/integration/marketplace/shelf.spec.ts`
+- `packages/domain/tests/marketplace/no-audit-wrapper-in-domain.test.ts`
+- `packages/domain/tests/marketplace/state.test.ts`
+- `packages/events/src/registry.ts` (description)
+- `packages/queue/src/index.ts`
+- `apps/jobs/src/boot.ts`
+- `apps/admin/src/modules/marketplace/ModuleDetailPage.tsx`
+- `apps/admin/src/modules/marketplace/i18n-en.ts`
+- `apps/admin/tests/module-detail.test.tsx`
+- `_bmad-output/implementation-artifacts/12-6-time-bombed-module-lifecycle-auto-archive.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
 
 ### Change Log
 
@@ -658,4 +737,5 @@ button, the 7-day bound, and "a cancelled lead stays cancelled" — and the Pane
 |---|---|---|
 | 2026-12-04 | v1.0 | Created (`bmad-create-story 12.6`) on its own worktree at `eae6f7f2`; QE1–QE10 PROPOSED (ASKs QE6, QE7); row backlog → ready-for-dev; ledger `2026-12-04f`. |
 | 2026-12-04 | v1.1 | Validated (`bmad-create-story validate 12.6`, BigDev: "all"): G21 + QE11 ASK + §0 row 10 + policy-meaning line (an archived offer can no longer be withdrawn, so staff lose the stop of its pending sends — (B) recommended: the sweep waits for them); AC1 proves each new guard rule by its own text, with controls; AC5 + the row-equals-fold check moved to a domain spec (jobs tests import no domain test fixtures); AC2 plants past-end rows directly, plus QE11 legs; G22 (the epic's 9.5 / 11b.3 clause met by AC6); TR13 settled (`--concurrency=1`); TR14 names the real breaks (`projector-trigger.spec.ts` 23514 leg, `shelf.spec.ts` `mod()`); G15 withdraw race; tidy-ups. |
+| 2026-12-04 | v1.3 | Built (`bmad-dev-story 12.6`): Tasks 0.1, 1–7 — migration 0230 (two partial indexes; guard rules (f), (g)), the domain scan + classifier, the 5-minute `module.archive` job + boot wiring, the AC6 member-surface pin, the admin reason line, G18's stale texts. `ci:local` 41/41 green (fresh container, first run). Task 8 open until landing. Row → review; ledger `2026-12-04h`. |
 | 2026-12-04 | v1.2 | Task 0 complete. Task 0.2: BigDev selected QE11 B, QE6 B, QE7 A, the rest "Accept as a set". Task 0.3: Decision `2026-12-04-552`, ALONE (`25d4e273`). Task 0.4: `deferred-work.md` dated lines (C2, C3 closed by the decision itself, RVD4, RVD5, RD4, the 12.2 activation item, KC-3 accepted, KB-5, K-2 confirmed) + a new 12.6 block (KD1–KD3, RD1/RVD2); `epics.md` notes under Story 12.6 (V1–V3; the 9.5 / 11b.3 clause met; the missing KC-3 / KB-5 INHERITED note); ledger `2026-12-04g`. ⛔ code. |

@@ -135,7 +135,11 @@ describe('the outcomes (AC11 (a))', () => {
     submit();
     await screen.findByTestId('fw-register-done');
     expect(screen.getByTestId('fw-register-done-id').textContent).toBe(t('fw.register.doneId', { id: ID }));
-    expect(screen.getByText(t('fw.register.done'))).toBe(document.activeElement);
+    // The heading takes focus in an EFFECT that runs after the commit, so `findBy…` can resolve before it: read at once, `activeElement` was `<body>`
+    // (3.16a-CF1 (1); with every core busy 2 of 3 runs of 150 repeats failed, idle 400 of 400 passed). The cause - the effect running after `findBy`
+    // resolves - is inferred from that, not traced in React. Wait for the focus, as field-worker-register-previous.test.tsx does; it still fails when
+    // focus never arrives or lands elsewhere.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByText(t('fw.register.done'))));
   });
 
   it.each([

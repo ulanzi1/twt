@@ -8521,7 +8521,11 @@ So that I can work effectively without a desktop or back-office tools.
 > - **"my pending + earned" money** → COUNTS only (*joined with your code · identity checked · fee paid · first contribution*) and *"This is
 >   not a payment statement."*; ⛔ ₹ until Story 13.5 (`-554` item 7). FR-53's "commission pipeline view" likewise.
 > - **`<FieldWorkerDispatchScheduler>`** → the worker's own visit plan, built as `<FieldWorkerVisitPlanner>`; UX-DR48's name keeps its
->   helpline meaning (a next-available-worker scheduler for a claimant visit), unbuilt, ⛔ owner (`-554` item 8).
+>   helpline meaning (a next-available-worker scheduler for a claimant visit — a visit by the claim's INSPECTOR, a District or Block
+>   Admin, ⛔ a field worker), unbuilt, ⛔ owner (`-554` item 8).
+> - **13.1 C8 in the INHERITED block above (*"a field worker's second job"* — visiting claimants) is WITHDRAWN** (BigDev, 2026-12-06:
+>   *"they are different people"*): claim verification visits are District and Block Admins' work, built by Stories 6.7 / 6.17
+>   (`claim.conduct_ground_inspection`); the field workers of Epic 13 bring in members only. The block's text is kept as written.
 > - **"locations"** → the worker's reporting district only, as a snapshot; ⛔ place name, ⛔ GPS, ⛔ free text (`-554` item 11, QE7 (A)).
 > - **"copy / share"** → the phone's share sheet (its own Copy target); ⛔ new native library. If the device pass finds no Copy target,
 >   "copy" is DROPPED by name in a dated line here (`-554` item 11, QE11 (A)).

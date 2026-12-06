@@ -52,7 +52,8 @@ three different jobs under one title: **(A)** give an `active` worker a principa
 attribution code; **(B)** show them the people who joined with that code and how far each has got; **(C)** let them plan their visits.
 Five facts shape all three. **First**, the epic's own ACs outrun the record: there is no commission to show (13.5 is unbuilt), no ruling
 lets a worker see a person's name, and the epic's "dispatch scheduler" has **no PRD or UX source** — UX-DR48 `<FieldWorkerDispatchScheduler>` is
-a different thing (the helpline's next-available-worker scheduler for a claimant visit). **Second**, FR-53 asks for two things the epic
+a different thing (the helpline's next-available-worker scheduler for a claimant visit — a visit by the claim's INSPECTOR, a District or
+Block Admin, NOT a field worker: G25). **Second**, FR-53 asks for two things the epic
 AC leaves out — a push when a person crosses a step and a "no longer reachable" flag — and both are put to BigDev (QE9) rather than built
 silently. **Third**, Story 13.9 (a field worker starts a registration) needs the worker's login AND the progress view `-516` Q3 A rules
 (Part B), and Story 13.4 is ordered "after `13-3`" too (`-523` item 4) — so a split (QE1) must re-point both. **Fourth**, the one place this
@@ -280,8 +281,8 @@ Clauses below were read verbatim from `.decision-log.md` on 2026-12-06 by bare-n
   dispatch interface. PRD FR-53 does NOT mention a scheduler; the PRD persona (§2.4) gives Vikram *"a target list of teacher meet-ups, school visits, and union halls in
   his block"*. The epic's "plan visits (dates, locations, expected outreach); records dispatch activity" has no PRD, UX or decision-log source (grep: 0 hits for
   "dispatch activity", "expected outreach", "plan visits"). The UX spec's journey appendix does list `<FieldWorkerDispatchScheduler>` under UJ-5 *"Vikram recruits
-  Sushil and gets paid (field-worker)"*, *"resolved via explicit deferral"* — a name, not a design. 6.7's deferred ground-inspection dispatch ("to Epic 12") was
-  never built and has no owner (KD6).
+  Sushil and gets paid (field-worker)"*, *"resolved via explicit deferral"* — a name, not a design. 6.7's deferred ground-inspection DISPATCH (scheduling an
+  inspector; "to Epic 12") was never built and has no owner (KD6) — it concerns inspectors, NOT field workers (G25).
 - **G16** [H, P] **There is no commission.** Case-insensitive grep for `commission` over `packages/`, `apps/`, `scripts/` (non-test) finds no table, ledger, read or
   route — only unrelated text (a bank-charge regex, two comments that FORBID commission data in a partner lead and a module DTO, the word "commissioned") [H]. There is
   no payee account, PAN or TDS home (13.1 C3) and the rate is a PRD assumption (OQ-5) [P]. Honest today: COUNTS of people per step.
@@ -329,6 +330,13 @@ Clauses below were read verbatim from `.decision-log.md` on 2026-12-06 by bare-n
   `role_grants` row in their Pariwar (dimension `self`), so if any of these routes ever drops `requireAdminSession`, the worker passes it — Task 2.3's 401
   assertions are the guard (TR3, TR4).
 - **G24** [H] Counters: newest migration `0230`, newest decision `2026-12-05-553` (all 302 refs), `PERMISSION_CATALOG_VERSION = 67`, highest roster row 63.
+- **G25** [H — BigDev, 2026-12-06, verbatim: *"they are different people"*] **The field workers who bring in members and the people who visit a family for claim verification are DIFFERENT
+  people.** Claim visits are BUILT and are officers' work: `claim.conduct_ground_inspection` is held by `district_admin` and `block_admin`
+  (`packages/domain/src/rbac/roles.ts`; Stories 6.7 and 6.17, `2026-08-13-104`); `field_worker` holds no key. ⇒ 13.1's G17 / C8 premise
+  (*"a field worker's second job"*, visiting claimants) is WITHDRAWN. The UX spec's fallback line *"Field worker will visit you"* and
+  UX-DR48's *"next-available-worker"* scheduler name a claim VISITOR — an inspector — NOT the recruiter; the ground-inspection loop-node
+  doc (`docs/fallback-handler-ledger/loop-nodes/ground-inspection.md`, author-committed 2026-05-30) assumed the recruiter and carries a
+  dated correction. Nothing in Epic 13 dispatches an inspection.
 
 ## ⚖️ Build decisions QE1–QE16 — ANSWERED by BigDev at Task 0.2 (2026-12-06); recorded in the author-commit `2026-12-06-554` (Task 0.3)
 
@@ -436,7 +444,7 @@ and what an ending does to earned money is 13.1 C3's, unruled; a rupee figure is
 `-522` F1 A — and is 13.5's to apply.) The four counts are computed SERVER-side over ALL of the worker's rows (`countAttributedForCode`), never over one page.
 
 ⭐ **QE6 — ASK: which scheduler does the epic mean?** (A) **the epic AC's reading — the worker's own visit plan — built as `<FieldWorkerVisitPlanner>`, leaving UX-DR48's
-`<FieldWorkerDispatchScheduler>` name to its helpline reading — recommended.** (B) UX-DR48's claimant-visit scheduler (a helpline assigns a worker to visit a claimant). (C) both.
+`<FieldWorkerDispatchScheduler>` name to its helpline reading — recommended.** (B) UX-DR48's claimant-visit scheduler (a helpline books the next available INSPECTOR — a District or Block Admin, NOT a field worker (G25) — to visit a claimant's family). (C) both.
 *Fairly put:* the UX spec's journey appendix ALSO lists `<FieldWorkerDispatchScheduler>` under UJ-5 *"Vikram recruits Sushil and gets paid (field-worker)"* (*"resolved via explicit
 deferral"*), so the name touches Vikram's journey too — it is the component's BODY (UX-DR48: claimant visits, helpline-triggered) that points to (B).
 *(A) cost:* a name variance against the epic and `epics.md` UX-DR48; the helpline scheduler stays unbuilt with no owner row (KD6 — observed, not planned). *(B) against:* it
@@ -712,7 +720,7 @@ Re-read the exact code strings the member OTP uses at Task 0.1 and reuse them; t
 - **KD3** — the officers' per-person REPORT (`-522` F3) → **13.4**; it does not authorise a worker view.
 - **KD4** — the officers' "members onboarded: Not counted yet" (`-460`, until 13.8) — Part B's index now makes a count computable; OBSERVATION only, the display stays as ruled.
 - **KD5** — Story **13.9** needs `13-3a` AND `13-3b` if QE1 (B) (it builds `-516` Q3 A, Part B's view); its create-story must RE-OPEN the sign-in factor, because it carries other people's PAN, masked Aadhaar and selfie over QE4's one-factor session. Story **13.4** needs `13-3a`.
-- **KD6** — UX-DR48's claimant-visit scheduler and 6.7's deferred ground-inspection dispatch have **no owner** (observation, not a plan).
+- **KD6** — UX-DR48's claimant-visit scheduler and 6.7's deferred ground-inspection dispatch have **no owner** (observation, not a plan). Both concern the claim's INSPECTOR (a District or Block Admin, who already conducts inspections — G25), NOT a field worker; neither belongs to Epic 13.
 - **KD7** — the high-contrast toggle (UX-DR68), offline visit notes (UX spec) — no owner.
 - **KD8** — counsel's list (data processor; privacy-policy notice; the form's purposes; retention).
 - **KD9** — the worker's full-number reveal → deferred-work PQ3a (QE10); NO owner row — observed, not planned. Row 57 (b2) does not wait on it (`-503`).
@@ -767,3 +775,4 @@ Re-read the exact code strings the member OTP uses at Task 0.1 and reuse them; t
 - **v1.4 — 2026-12-06 — Task 0.4 DONE** (under `-554`): rows `13-3a` / `13-3b` / `13-3c` minted (`backlog`) with `epics.md` Stories 13.3a / 13.3b / 13.3c and a SPLIT note under 13.3; 13-4 → after `13-3a`, 13-9 → after `13-3a` + `13-3b` (dated notes); this row → `in-progress` as the parent record. Roster Row 64 `field-worker-app-go-live` minted with four legs ((a) PQ1, (b) and (c) counsel / the form, (d) landed) — the v1.1 list's "PQ-K confirmed" and "QE4 recorded" dropped as duplicates; dated lines under Rows 30, 32, 48 (i), 53 (a). Ledger 2026-12-06g. Next: Task 0.5 (the Panel note, written not sent; Hindi drafts to BigDev first) and 0.6. No code.
 - **v1.5 — 2026-12-06 — Task 0.5 DONE (WRITTEN, ⛔ SENT).** The Panel note `trustee-panel-routing-note-2026-12-06-13-3-field-worker-app.md`: Q1 / Q2 / Q3 (= PQ1 / PQ2 / PQ-K) and told lines T1–T4 (T3 is new: `-554` item 4's reading of ADR-0009, told with its cost so the Panel may object). Hindi drafts (the fee, identity and contribution steps; the neutral refusal) await BigDev's read. Ledger 2026-12-06h. Next: Task 0.6. No code.
 - **v1.6 — 2026-12-06 — Task 0.6 DONE; Task 0 COMPLETE; Status → done (the PARENT record).** BigDev read the note's Hindi lines: *"Hindi lines are fine"* (recorded in the note's owed item (1); the not-yet-Submitted fee line left as written). `epics.md` variances under 13.3 + lines under 13.1e and 13.6; `deferred-work.md` eleven dated lines (see Task 0.6). Row `13-3` → `done`; rows `13-3a` / `13-3b` / `13-3c` stay `backlog` for their own create-story. Ledger 2026-12-06i. No code.
+- **v1.7 — 2026-12-06 — a premise corrected.** BigDev: *"they are different people"* — the field workers who bring in members are not the people who visit a family for claim verification. New G25 (claim visits are District / Block Admins', `claim.conduct_ground_inspection`, built by 6.7 / 6.17; 13.1's G17 / C8 "second job" premise WITHDRAWN); the opening paragraph, G15, QE6 (B) and KD6 say the claimant-visit scheduler is about INSPECTORS. Dated corrections: `deferred-work.md` 13.1 C8 (this story's line rewritten; the item's own text kept), `epics.md` (the 13.3 variances; a note at the inherited C8), 13.1's G17, and the ground-inspection loop-node doc. Decision `-554` item 8 is neutral (it names the scheduler's purpose and leaves it unbuilt) and is not changed. Ledger 2026-12-06j. No code.

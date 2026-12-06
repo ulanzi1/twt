@@ -381,6 +381,10 @@ electronically while they are employed and removes them 8 years after the date o
   an empty `apps/admin/modules/field-worker-dispatch/` and `apps/api/src/modules/field-worker/`; ARCH §4.1 says the field-worker
   surface placement is "Scope deferred". Story 13.6 says termination routes "via Story 10.10", which is member-scoped
   (`member.moderate`, events on the member stream). Story 5.1 (the notification primitive 13.5 will call) requires a `member_id`.
+> ⚠ **Dated note 2026-12-06 (Story 13.3; the text below is kept as written):** G17's premise is WITHDRAWN — BigDev, verbatim: *"they are
+> different people"*. The field workers who bring in members do not visit claimants; claim verification visits are District and Block
+> Admins' work (`claim.conduct_ground_inspection`, Stories 6.7 / 6.17). C8's "second job" half falls with it.
+
 - **G17 — A field worker's second job.** The recruiter is not the worker's only role. The UX spec routes failures to "Field worker
   will visit you" and its flow schedules "next available worker in claimant's district";
   `docs/fallback-handler-ledger/loop-nodes/ground-inspection.md` has the dispatch system "select nearest field-worker per

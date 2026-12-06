@@ -4,6 +4,13 @@
 
 **Ledger row:** [`ledger.md` §3 Row 3: ground-inspection](../ledger.md#row-3-ground-inspection).
 
+> ⚠ **Dated note 2026-12-06 (Story 13.3; ⛔ a word below is edited):** this node's PRIMARY ACTOR premise is WRONG. BigDev, verbatim: *"they
+> are different people"* — the field workers who bring in members (Epic 13, Story 13.3's app) do NOT conduct ground inspections. As built,
+> inspections are conducted by the **District Admin** and the **Block Admin** (`claim.conduct_ground_inspection`, `packages/domain/src/rbac/roles.ts`;
+> Stories 6.7 / 6.17, `2026-08-13-104`), and Story 13.3 builds ⛔ inspection dispatch (`2026-12-06-554` item 8). Everything below that names a
+> "field-worker", "Vikram-class" or the "field-worker dispatch app" as the inspector, its failure modes or its fallback actor is NOT
+> reconciled with that — an OBSERVATION for this ledger's owner, ⛔ a plan.
+
 ## §1 Loop node identity
 
 - **Canonical slug:** `ground-inspection`

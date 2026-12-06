@@ -8505,6 +8505,61 @@ So that I can work effectively without a desktop or back-office tools.
 
 > 📝 **2026-11-21** (sprint change proposal [`2026-11-21-registration`](sprint-change-proposal-2026-11-21-registration.md); author-commit [`2026-11-21-482`](../../.decision-log.md#decision-2026-11-21-482)): this story is a PREREQUISITE of Story 13.9 (a field worker starting a registration needs their own login and app).
 
+> ⭐ **2026-12-06 — SPLIT** (author-commit [`2026-12-06-554`](../../.decision-log.md#decision-2026-12-06-554) item 1; BigDev at Story 13.3's Task 0.2: *"Split into 3 (Recommended)"*). Story 13.3 is
+> the PARENT RECORD of three rows and is ⛔ built: `13-3a` (sign-in, own code, app shell), `13-3b` (the people who joined, counts only),
+> `13-3c` (the worker's own visit plan). The story file (`_bmad-output/implementation-artifacts/13-3-field-worker-mobile-first-dispatch-app-field-worker-dispatch-scheduler.md`, v1.4) carries the found facts, build decisions QE1–QE16, invariants
+> I1–I11 and ACs AC1–AC15 the three rows are built from; the variances from the criteria above are dated lines here (13.3's Task 0.6).
+> The criteria above are kept as written.
+
+### Story 13.3a: A Field Worker Signs In on Their Own Phone and Sees Their Own Code `[SURFACE]`
+
+> ⚠ **Added 2026-12-06** by BigDev (*"Split into 3 (Recommended)"*, Story 13.3's QE1), under [`2026-12-06-554`](../../.decision-log.md#decision-2026-12-06-554). The row is
+> `13-3a-field-worker-sign-in-and-own-code` (`backlog`). Source: Story 13.3 v1.4 — QE2, QE3, QE4, QE11–QE16, I1–I5, I7–I9, AC1–AC6,
+> AC6a, AC12, AC13 (the code only), AC15, Tasks 1.1, 1.2, 2, 3.1, 3.2 (`/me` only), 3.3, 4, 5, 8, 9 (the split table in QE1). Needs nothing
+> unbuilt. **Go-live:** roster Row 64 (c), (d); Row 48 (i) (the three keys' confirm); Rows 30 (b) / 32 (template 15).
+
+As a field worker, I want to sign in on my own phone with a code sent to my mobile and see my attribution code, so that I can share it
+without asking an officer.
+
+**Acceptance Criteria (in brief):** an `active` worker signs in with a one-time code to their registered mobile on a separate worker
+login (reached from the member login by a visible link); a number that is not an active worker's gets the same answer and no text; the
+worker's registration is found through a login index outside any Pariwar, with a select-Pariwar step if the number is live in more than
+one; the first sign-in creates a `users` row (`identity_type = 'field_worker'`), a login link and a `self` grant in one transaction; the
+token (`typ: 'field_worker_access'`) is refused by the member and admin guards and refreshes through its own route and table; one session
+per phone. The worker's state is checked on every request: a suspended or ended worker is refused with one neutral line. The home shows
+the worker's district and code (13.2's door), with Share; nothing about the worker is decrypted. Three keys (`field_worker.self_read`,
+`.self_read_members`, `.self_plan`), catalog 68, built on the default, confirmed by the Panel before go-live. Hindi first, 360 dp, TalkBack,
+offline view of the code. **Decided** (`-554`) — no open design question for create-story beyond re-verifying Story 13.3's facts.
+
+### Story 13.3b: A Field Worker Sees How Far Each Person Who Joined With Their Code Has Got `[SURFACE]`
+
+> ⚠ **Added 2026-12-06** under [`2026-12-06-554`](../../.decision-log.md#decision-2026-12-06-554) (Story 13.3's QE1). The row is `13-3b-field-worker-people-who-joined` (`backlog`). Source:
+> Story 13.3 v1.4 — QE5, G10–G13, I6, I8, I11, AC7–AC10, AC12, AC13, Tasks 1.3, 3.2 (`/me/members`, the counts), 6. **After 13-3a.**
+> **Go-live:** roster Row 64 (a) — the Panel's ruling on Story 13.3's PQ1 — (b) counsel, (d).
+
+As a field worker, I want to see, for each person who joined with my code, whether their identity is checked, their fee paid and their
+first contribution made, so that I know whom to help next.
+
+**Acceptance Criteria (in brief):** one row per person whose recorded code is the worker's, in the worker's Pariwar — three steps only
+(`-516` Q3 A; ⛔ name, ⛔ phone, ⛔ date, ⛔ anything in `-522` F3's withheld list) unless the Panel rules otherwise (PQ1); the fee step has
+three states (paid · not paid · not paid, optional — judged at the person's Submit); the home gains four counts computed over all rows
+and *"This is not a payment statement."* — ⛔ money (QE5; the epic's commission summary varied by name, waiting for 13.5); the people read
+is audited before anything is released; the index on `member_attribution (pariwar_id, attribution_source)` (13.2 D2, taken from 13.5 by
+`-554`).
+
+### Story 13.3c: A Field Worker Plans Their Own Visits `[SURFACE]`
+
+> ⚠ **Added 2026-12-06** under [`2026-12-06-554`](../../.decision-log.md#decision-2026-12-06-554) (Story 13.3's QE1, QE6). The row is `13-3c-field-worker-visit-plan` (`backlog`). Source: Story 13.3
+> v1.4 — QE6, QE7, QE8, I10, AC11–AC13, Tasks 1.4, 3.2 (`/me/visits`), 7. **After 13-3a.** **Go-live:** roster Row 64 (c), (d).
+
+As a field worker, I want to plan my visits — a school, a teachers' meeting, a union hall — and mark them done, so that I can organise
+my week.
+
+**Acceptance Criteria (in brief):** `<FieldWorkerVisitPlanner>` (the epic's reading — UX-DR48's `<FieldWorkerDispatchScheduler>` keeps its
+helpline meaning, unbuilt); a plan holds a date (today to today + 90, IST), a kind, expected people, and on completion the people met —
+⛔ free text, ⛔ a person's name, ⛔ GPS; the worker's district is a snapshot; done and cancelled are final; writes need a network; events
+on the plan's own record, ⛔ the worker's lifecycle; ⛔ reader other than the worker.
+
 ### Story 13.4: Attribution Analytics Dashboard `[SURFACE]`
 
 > ⭐ **2026-11-27 — the Panel's report is HOMED here** (author-commit [`2026-11-27-523`](../../.decision-log.md#decision-2026-11-27-523) item 2,
@@ -8533,6 +8588,9 @@ So that field-worker effectiveness is visible without exposing per-member PII in
 > ⭐ **INHERITED FROM 13.1 (2026-11-03, `bmad-create-story 13.1`; story `13-1-field-worker-identity-lifecycle-state-machine`; `deferred-work.md` "Deferred from: story 13-1-…"; C6).** HOMED here, ⛔ closed. 13.1 (created, ready-for-dev — ⛔ built yet; its build decisions QE1–QE22 and its answers Q-2, Q-3 and Q-4 are recorded in the author-commit `2026-11-03-442`; Q-1 and Q-5 were RULED by the Panel in `2026-11-03-441`; the Panel questions Q-6…Q-9 are RULED in `2026-11-03-443` (Q1 A, Q2 C, Q3 A, Q4 A — each the build default except Q2 C, which adds a later link: 13.1 C11); the counsel question is DRAFTED, not sent (three questions: the contractor-or-employee classification, whether 8 years is sound, and erasure before it), so a claim in this block that rests on one of those says so) builds the `field_workers` table and lifecycle (see the block under Story 13.3).
 > - **C6 — the worker list read.** Per-worker identity (name, mobile) is Tier-1 ciphertext in `field_workers`; the dashboard's aggregates are operator-tier and its drill-down decrypts on read — that decrypt policy is THIS story's (13.1 builds `listFieldWorkersForPariwar` returning ciphertext-free columns only). The 13.2 allocation-flag list (its C3 / D3) is rendered here too.
 > - **C8 (cont.) — "field workers by Pariwar/district".** `field_workers` carries the worker's REPORTING `district` (13.1 QE17: the district whose District Admin manages them, NOT a work area — a code works anywhere in the Pariwar; changed only by `field_worker.posted`, and the history is in the worker's event stream) — this dashboard's "by district" grouping reads it (so it groups workers by who manages them, not by where their sign-ups came from), and a per-district history reads the stream; a BLOCK column does not exist, and adding one means `CREATE OR REPLACE` of 13.1's guard function.
+
+> ⭐ **2026-12-06** ([`2026-12-06-554`](../../.decision-log.md#decision-2026-12-06-554) amends [`-523`](../../.decision-log.md#decision-2026-11-27-523) item 4 BY NAME): this story is built after row
+> `13-3a` (the field workers' login), ⛔ after the whole of `13-3`.
 
 ### Story 13.5: Commission Payment Trigger — Qualified-Acquisition-Gated + TDS §194H Deduction `[CONSUMER]`
 
@@ -8698,6 +8756,11 @@ without paying), and presses Submit — only Submit makes them a member. After s
 
 > **2026-11-28 (row `3-17`):** read *"if Story 3.17's switch is on"* as **"while the joining fee is optional"** — the built switch is
 > `joining_fee_required`, whose OFF (the default) is the fee optional: its meaning is the inverse of this text's.
+
+> ⭐ **2026-12-06** ([`2026-12-06-554`](../../.decision-log.md#decision-2026-12-06-554) amends [`-516`](../../.decision-log.md#decision-2026-11-27-516) consequence 1 and [`-523`](../../.decision-log.md#decision-2026-11-27-523) item 4 BY NAME):
+> this story needs rows `13-3a` AND `13-3b` — it builds `-516` Q3 A's "the worker sees only how far the person has got", which is `13-3b`'s view.
+> Its create-story must RE-OPEN the sign-in factor: `13-3a`'s is ONE factor (`-554` item 3), and this story carries other people's PAN,
+> masked Aadhaar and selfie over it.
 
 
 ---

@@ -1408,6 +1408,8 @@ registration list.
 staff (Anita, Priya, Vikram-class field-worker dispatch, Auditor role, trustees). No
 opt-in tier — admin access requires both factors.
 
+> ⚠ *Dated note (2026-12-06, Story 13.3 — [Decision 2026-12-06-554](../../.decision-log.md#decision-2026-12-06-554), author-commit; ⛔ no word above is edited):* the clause *"Vikram-class field-worker dispatch"* is SUPERSEDED for field workers only. A field worker signs in to their own app (a role-gated group in `apps/mobile/`) with a one-time code by SMS to their registered mobile — one factor, cost accepted in `-554` item 3 — and gets ⛔ admin session and ⛔ `admin_credentials` row. ADR-0009 is read as ⛔ reaching a worker's login (`-554` item 4). Everything else in this section stands.
+
 **Implementation discipline:**
 - Password hashing: Argon2id (current best practice).
 - WebAuthn via SimpleWebAuthn library (FIDO-conformant, TS-first, Fastify-compatible).
@@ -2836,6 +2838,8 @@ The frontend layer spans runnable surfaces sharing a TS-everywhere foundation:
 | `apps/admin/` (with `modules/helpline/`) | Vite + React + Tailwind + Radix | Heavy data tables; verifier console at ₹50L stakes; helpline CTI host |
 | Member-responsive web | Expo-router-web from `apps/mobile/` | Code reuse with native; split criteria per Step 3 |
 | Field-worker dispatch | Scope deferred | Surface placement (within `apps/mobile/` with role gating, or separate workspace) committed when field-worker network operations begin |
+
+> ⚠ *Dated note (2026-12-06, Story 13.3 — [Decision 2026-12-06-554](../../.decision-log.md#decision-2026-12-06-554) item 2, author-commit; ⛔ no word of the row is edited):* the placement is COMMITTED to the row's first option — a role-gated route group `(field-worker)` inside `apps/mobile/` (one binary; a separate surface and sign-in), built by rows `13-3a` / `13-3b` / `13-3c`. The reserved `apps/admin/src/modules/field-worker-dispatch/` is ⛔ used.
 
 Shared layer: `packages/tokens/`, `packages/i18n/`, `packages/contracts/`,
 `packages/api-client/` (generated), `packages/platform-adapters/`.

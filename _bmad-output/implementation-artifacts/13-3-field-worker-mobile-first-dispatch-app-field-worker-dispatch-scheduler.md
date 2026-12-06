@@ -13,10 +13,10 @@ the client surface). Facts marked [H] were then RE-READ BY HAND in this session 
 `-553` as the newest on every ref, no commission code, the verbatim ruling clauses quoted in this file. Facts marked [P] come from a
 research pass only. Treat every `apps/` / `packages/` claim as perishable: re-locate by FUNCTION, never by line, at Task 0.1.
 
-STATUS: done (v1.6 — Task 0 COMPLETE 2026-12-06). This is the PARENT RECORD of rows `13-3a` / `13-3b` / `13-3c` and is ⛔ built: ⛔ dev-story
-on this file. Each row gets its own create-story built from this file (the split table in QE1). Task 0.3: `2026-12-06-554` (`e89e5f5a`).
+STATUS: done (v1.6 — Task 0 COMPLETE 2026-12-06). This is the PARENT RECORD of rows `13-3a` / `13-3b` / `13-3c` and is NOT built: do NOT run
+dev-story on this file. Each row gets its own create-story built from this file (the split table in QE1). Task 0.3: `2026-12-06-554` (`e89e5f5a`).
 The Panel note `trustee-panel-routing-note-2026-12-06-13-3-field-worker-app.md` is WRITTEN and its Hindi lines read by BigDev; it is
-⛔ SENT until BigDev sends it (E4 re-run on the sending tip). Tasks 1–10 below are the three rows' work, ⛔ this row's.
+NOT SENT until BigDev sends it (E4 re-run on the sending tip). Tasks 1–10 below are the three rows' work, NOT this row's.
 
 GLYPH REGISTER: ⭐ = action / emphasis · ⚠ = hazard. Negations are written in PLAIN WORDS ("No …", "Do NOT …", "is NOT …"), so a
 skim cannot invert them. (`⛔` appears only inside quotations of rulings and code comments that use it, where it means NOT.)

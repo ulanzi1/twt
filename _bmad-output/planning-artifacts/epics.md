@@ -8576,6 +8576,13 @@ and *"This is not a payment statement."* — ⛔ money (QE5; the epic's commissi
 is audited before anything is released; the index on `member_attribution (pariwar_id, attribution_source)` (13.2 D2, taken from 13.5 by
 `-554`).
 
+> ⭐ **2026-12-06 — the Panel RULED the people line, [`2026-12-06-555`](../../.decision-log.md#decision-2026-12-06-555)** (Trustee-ratified, DR + KB):
+> for four calendar months from the day a person pressed Submit, the worker sees their NAME, the DATE they joined and the three steps;
+> after that, the date and the three steps only; the fee words as put. The "three steps only, ⛔ name, ⛔ date" in the criteria above is
+> SUPERSEDED by that ruling (kept as written). ⚠ A person who has not pressed Submit: BigDev reads the ruling as showing the name from code
+> entry — wider than its words; built, switched off in production until the Panel confirms (Row 64 (a)). The name is Tier-1: each named
+> line is a KMS decrypt, and the phone's snapshot drops a name whose window has closed.
+
 ### Story 13.3c: A Field Worker Plans Their Own Visits `[SURFACE]`
 
 > ⚠ **Added 2026-12-06** under [`2026-12-06-554`](../../.decision-log.md#decision-2026-12-06-554) (Story 13.3's QE1, QE6). The row is `13-3c-field-worker-visit-plan` (`backlog`). Source: Story 13.3

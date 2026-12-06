@@ -13,10 +13,9 @@ the client surface). Facts marked [H] were then RE-READ BY HAND in this session 
 `-553` as the newest on every ref, no commission code, the verbatim ruling clauses quoted in this file. Facts marked [P] come from a
 research pass only. Treat every `apps/` / `packages/` claim as perishable: re-locate by FUNCTION, never by line, at Task 0.1.
 
-STATUS: done (v1.6 — Task 0 COMPLETE 2026-12-06). This is the PARENT RECORD of rows `13-3a` / `13-3b` / `13-3c` and is NOT built: do NOT run
+STATUS: done (v1.8 — Task 0 COMPLETE 2026-12-06; records LANDED on `main` (PR #377); the Panel RULED, `2026-12-06-555`). This is the PARENT RECORD of rows `13-3a` / `13-3b` / `13-3c` and is NOT built: do NOT run
 dev-story on this file. Each row gets its own create-story built from this file (the split table in QE1). Task 0.3: `2026-12-06-554` (`e89e5f5a`).
-The Panel note `trustee-panel-routing-note-2026-12-06-13-3-field-worker-app.md` is WRITTEN and its Hindi lines read by BigDev; it is
-NOT SENT until BigDev sends it (E4 re-run on the sending tip). Tasks 1–10 below are the three rows' work, NOT this row's.
+The Panel note `trustee-panel-routing-note-2026-12-06-13-3-field-worker-app.md` was SENT and RULED (`2026-12-06-555`). Tasks 1–10 below are the three rows' work, NOT this row's.
 
 GLYPH REGISTER: ⭐ = action / emphasis · ⚠ = hazard. Negations are written in PLAIN WORDS ("No …", "Do NOT …", "is NOT …"), so a
 skim cannot invert them. (`⛔` appears only inside quotations of rulings and code comments that use it, where it means NOT.)
@@ -106,6 +105,12 @@ It is NOT yet ruled for people who joined by typing a code at signup: `-516` Q3 
 consequence 3 (the author's words) calls it *"already what FR-53 specifies"*, but `-494` DL13 put *"showing the worker anything"* out of
 scope for signup, and signup tells the person nothing about the worker (G17). So Part B builds on the default and its go-live waits on
 the Panel (PQ1; Row 64 (a)).
+
+> ⭐ **2026-12-06 — the Panel RULED this disclosure, `2026-12-06-555`** (Trustee-ratified, DR + KB — Q1: *"B + the date person joined for 4 calendar
+> months, after 4 months old data will show A′"*). The member's sentence is now: *"When you join with a field worker's code, that worker's app
+> shows them your name, the date you joined, and whether your identity has been checked, your joining fee paid and your first contribution
+> made — your name only for the first four months after you joined; after that, the date and the three steps only. It never shows your
+> phone number, your ID, your documents, your nominee or your health answers."* The sentence above is kept as the question as put.
 
 **Checked against the Niyamavali:** 2026-12-06, grep of `niyamavali.md` and `niyamavali.hi.md` (main checkout, absolute path
 `/Users/dev/Developer/projects/TWT/docs/legal/`) for field worker / attribution / recruit / referral (English) and फील्ड / क्षेत्र कार्यकर्ता /
@@ -512,6 +517,13 @@ signed-in worker who is suspended mid-session is refused on the next request wit
 `field_worker.self_read_members` (the people rows), `field_worker.self_plan` (create / change / complete / cancel a visit). Each at scope `self`; the target id comes from the grant
 (I3). The `field_worker` role gets exactly these three and nothing else. `PERMISSION_CATALOG_VERSION` 67 → 68. The confirm note PQ-K is written at Task 0.5 (written, not sent).
 
+> ⭐ **2026-12-06 — RULED, `2026-12-06-555`** (Trustee-ratified, DR + KB; the note SENT, inferred from the relay). **PQ1:** B with A′'s date for four
+> calendar months from Submit, then A′ (NOT as put; NOT our suggestion, which was A) — name + join date + three steps, then date + steps; the fee words as put.
+> ⚠ Before Submit: BigDev's reading *"Name from code entry"* — wider than the ruling's words; built by `13-3b`, switched off in production
+> until the Panel confirms (Row 64 (a)). **PQ2:** A. **PQ-K:** A — the three keys confirmed (Row 48 (i) — 13.3's contribution discharged).
+> Told T1–T4: not objected. The sign-in stays one factor (BigDev: *"Keep OTP only (Recommended)"*; `-554` item 3) — its cost now includes the
+> names of people who joined in the last four months. Everything below is the questions as they were put.
+
 ## ❓ Panel questions (PLANNED — written at Task 0.5 from `trustee-panel-routing-note-TEMPLATE.md`; written, NOT sent; BigDev sends them)
 
 ⚠ Every question below passed §0 above ("the Panel's"). The two engineering edges that look like governance (the login factor; the visit-plan fields) did NOT and are the author's — unless §0 edge 2's STOP fires (the conditional question below) or QE7 (B) is chosen (PQ5).
@@ -565,8 +577,14 @@ their progress; whether the recruitment form's purposes reach app login, activit
   firstContribution }` per person (PQ1 (A); `joinedOn` is added ONLY if the Panel rules (A′)). Never: name, phone, any ID number, document, nominee, health answer (`-522` F3's
   list; `-516` consequence 2), nor UTR, amount, date of birth, address, photo, masked Aadhaar, member id, join date (G12). A contracts test pins the schema as `.strict()`; a source
   test pins that the read selects no such column.
+  ⭐ **2026-12-06 — SUPERSEDED for `13-3b` by `2026-12-06-555` Q1:** the strict shape is `{ attributionId, name, joinedOn, identityChecked, fee, firstContribution }`
+  — `name` present only while `today_IST < joinedOn + 4 calendar months` (and, before Submit, from code entry — switched off in production
+  until the Panel confirms), `joinedOn` = the Submit day (null before Submit). The withheld list stands (NO phone, ID, document, nominee,
+  health answer, UTR, amount, member id); the mutant tests of AC10 now also fail a name shown OUTSIDE its window.
 - **I7 — no Tier-1 decrypt on a worker route.** A KMS spy asserts zero DECRYPT calls on every `/api/v1/field-worker/…` route; the only KMS touch is the login lookup's HMAC(s)
   (QE15). QE15 (A)'s one-off backfill decrypts — it is a script, never a route.
+  ⭐ **2026-12-06 — NO LONGER HOLDS for the people read (`13-3b`), `2026-12-06-555` Q1:** each named line decrypts the member's name (Tier-1) — batched,
+  inside the read's compensating audit (I8), shown whole ([[feedback_never_mangle_member_names]]). I7 still holds for every OTHER worker route.
 - **I8 — audited, on this module's own precedent.** The session start (first verify AND each later verify) is a chained audit WRITE. The worker's read of the people rows is a
   DISCLOSURE about other people, so it follows the module's `withCompensatingAudit` shape (13.1a AD7 / `-447`: nothing is released before a durable audit line) — NOT a
   fire-and-forget emit. The home and plan-list reads (the worker's OWN data) are `emit`s. Each visit write is chained. NEVER both a chain line and an emit for one act
@@ -597,6 +615,8 @@ their progress; whether the recruitment form's purposes reach app login, activit
    - **fee** = `paid` if a `vyawastha_shulk_receipts` row exists (wins — the table has no kind column; a renewal receipt is unreachable today because lock-in never ends, and if renewals become reachable `paid` must mean the JOINING receipt — Task 0.1 re-checks); else `not_paid_optional` if the fee was OPTIONAL AT THE PERSON'S SUBMIT; else `not_paid` (G13). "Optional at Submit" is read SET-BASED from a per-member fact recorded at Submit: the first joining event is `member.joining_submitted` ONLY when the fee was not required (`vyawastha-shulk/handlers.ts`, `enter-lock-in.ts`), and `member.vyawastha_shulk_paid` on the fee path, where a receipt always exists so `paid` wins; `JOINING_EVENT_TYPES` (`packages/domain/src/claim/membership-check-read.ts`) already holds the pair — reuse it. NEVER the flag's value today (it would turn every earlier joiner "not paid" the day the flag is switched on), and NEVER a per-row `readJoiningFeeRequired(deps, pariwarId, now)` (each call is an AUDITED flag resolution, and it answers for an instant, not from the flag's history). A person who has not pressed Submit has no Submit instant: their fee step is `not_paid` and the other two `false`;
    - **first contribution** = a `member_contribution_ledger` row with `reversed_at IS NULL` (a reversal walks a confirmation back — never read raw `contribution.confirmed` events).
    **Who is listed:** every attribution row that still exists — so an ERASED member (FK cascade) disappears; a withdrawn, terminated or deceased member stays listed with their steps as recorded (the app says nothing about their status). **Order and paging:** `captured_at DESC, attribution_id DESC`, page size 25, an opaque keyset cursor, the page clamped (TR19); the date itself is NOT returned under PQ1 (A). *(epic AC "per-member qualification state")*
+   ⭐ **2026-12-06 —** the line also carries the NAME (four calendar months from Submit; before Submit per BigDev's reading, gated) and the
+   JOIN DATE — `2026-12-06-555` Q1; I6 as superseded. The phone's offline snapshot must drop a name whose window has closed.
 8. **Counts, not money.** The home shows four counts (joined · identity checked · fee paid · first contribution), computed server-side over ALL the worker's rows, and the line *"This is not a payment statement."* — and no rupee figure, "pending", "earned" or "qualified" (I11; QE5). The epic's "pending + earned commission summary" and FR-53's "commission pipeline" are VARIED BY NAME (AC14).
 9. **Joined, not credited.** Copy says "joined with your code"; no DTO field or copy key contains "credit", "earned" or "qualified" (G11; I11).
 10. **Withheld.** The strict-schema and source tests of I6 are RED against a mutant that adds a name, a phone, a UTR or a member id.
@@ -776,3 +796,4 @@ Re-read the exact code strings the member OTP uses at Task 0.1 and reuse them; t
 - **v1.5 — 2026-12-06 — Task 0.5 DONE (WRITTEN, ⛔ SENT).** The Panel note `trustee-panel-routing-note-2026-12-06-13-3-field-worker-app.md`: Q1 / Q2 / Q3 (= PQ1 / PQ2 / PQ-K) and told lines T1–T4 (T3 is new: `-554` item 4's reading of ADR-0009, told with its cost so the Panel may object). Hindi drafts (the fee, identity and contribution steps; the neutral refusal) await BigDev's read. Ledger 2026-12-06h. Next: Task 0.6. No code.
 - **v1.6 — 2026-12-06 — Task 0.6 DONE; Task 0 COMPLETE; Status → done (the PARENT record).** BigDev read the note's Hindi lines: *"Hindi lines are fine"* (recorded in the note's owed item (1); the not-yet-Submitted fee line left as written). `epics.md` variances under 13.3 + lines under 13.1e and 13.6; `deferred-work.md` eleven dated lines (see Task 0.6). Row `13-3` → `done`; rows `13-3a` / `13-3b` / `13-3c` stay `backlog` for their own create-story. Ledger 2026-12-06i. No code.
 - **v1.7 — 2026-12-06 — a premise corrected.** BigDev: *"they are different people"* — the field workers who bring in members are not the people who visit a family for claim verification. New G25 (claim visits are District / Block Admins', `claim.conduct_ground_inspection`, built by 6.7 / 6.17; 13.1's G17 / C8 "second job" premise WITHDRAWN); the opening paragraph, G15, QE6 (B) and KD6 say the claimant-visit scheduler is about INSPECTORS. Dated corrections: `deferred-work.md` 13.1 C8 (this story's line rewritten; the item's own text kept), `epics.md` (the 13.3 variances; a note at the inherited C8), 13.1's G17, and the ground-inspection loop-node doc. Decision `-554` item 8 is neutral (it names the scheduler's purpose and leaves it unbuilt) and is not changed. Ledger 2026-12-06j. No code.
+- **v1.8 — 2026-12-06 — LANDED and RULED.** **Landed:** the 13.3 records (v1.0–v1.7, decision `-554`, rows 13-3a/b/c, Row 64, the note) on `main` by fast-forward — PR #377, `4001696e..b1313203`, 11 commits, SHAs unchanged, `scripts/land.sh 377`; `ci.yml` 41/41 on the PR at `b1313203` (run `47680323736`, attempt 1). The earlier tip `e7135b58` (run `47676321891`): attempt 1 red on `test` only — `wa-signup-step-render.test.ts` AC8 (iOS) announce, the known flake `3.16a-CF1`; attempt 2 green 41/41. **Ruled:** the Panel note — `2026-12-06-555` (Trustee-ratified, DR + KB): Q1 B with the join date for four calendar months, then A′; Q2 A; Q3 A; BigDev's readings (four months from Submit; the name from code entry before Submit — gated; the fee words accepted as put; the sign-in stays OTP). Dated pointers at the Policy meaning, the Panel questions, I6, I7 and AC7. Ledger 2026-12-06k. No code.

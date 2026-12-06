@@ -1,6 +1,9 @@
 # Trustee Panel routing note — a field worker's own app: what it shows them about the people who joined with their code, what it tells them about themselves, and three new permissions
 
-> **Status: WRITTEN 2026-12-06, ⛔ SENT.** Written from Story 13.3 (the field worker's own app — Task 0.5), under
+> **Status: SENT and RULED 2026-12-06 — [Decision 2026-12-06-555](../../.decision-log.md#decision-2026-12-06-555)** (Trustee-ratified, DR + KB; relayed by BigDev). ⚠ Not recorded:
+> BigDev's words on sending, the channel, the send time, whether the text sent is identical to this file as on `main` at `b1313203`, and
+> whether owed item (2) (E4 on the sending tip) was run — the sending is inferred from the relayed ruling. The original status line follows.
+> **Status (as written): WRITTEN 2026-12-06, ⛔ SENT.** Written from Story 13.3 (the field worker's own app — Task 0.5), under
 > [Decision 2026-12-06-554](../../.decision-log.md#decision-2026-12-06-554) (BigDev's build decisions for it). ⛔ No field worker can sign
 > in to anything today. ⛔ Nothing waits on your answers to be built or merged: each part is built on the suggestion below, and goes live
 > only after you have answered (launch roster Row 64 and Row 48 (i)).
@@ -35,10 +38,21 @@ worker bad news about themselves, and do you confirm the three permissions?"* Th
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-06 — Decision `2026-12-06-555` (Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new
-> decision id. ⭐ Everything below is then kept **unedited** as the questions **as they were put** ([[feedback_supersede_never_reinterpret]]).
+> As relayed by BigDev: *"by DR and KB / Q1 B + the date person joined for 4 calendar months, after 4 months old data will show A′ / Q2 A, Q3 A"*.
+>
+> - **Q1 — B with A′'s date for four calendar months, then A′** (⛔ as put; ⛔ our suggestion, which was A): the worker sees the person's
+>   name, the date they joined and the three steps for four calendar months from the day they pressed Submit (BigDev's reading); after
+>   that, the date and the three steps only. The fee words as put (BigDev: *"Yes, accepted as put"*).
+> - **Q2 — A** (our suggestion): the app says only *"You cannot sign in. Please ask your District Admin."*
+> - **Q3 — A** (our suggestion): the three permissions confirmed.
+> - Told T1–T4: told, ⛔ objected, ⛔ ratified.
+>
+> ⚠ ⛔ NOT covered (see the decision): the name of a person who has not yet pressed Submit — BigDev reads the ruling as *"Name from code
+> entry"*, which is WIDER than its words; it is built, and its go-live waits on the Panel's confirm (Row 64 (a)). How long the name shows
+> for someone who never presses Submit; counsel's questions (Row 64 (b), now about names).
+> Everything below is **unedited** — the questions **as they were put** ([[feedback_supersede_never_reinterpret]]).
 
 ---
 

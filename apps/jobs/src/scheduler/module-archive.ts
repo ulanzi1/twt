@@ -19,11 +19,14 @@
 //      `audit.withCompensatingAudit(auditPool, { intent: 'module.archived', actorId: null, … }, mutate)` where `mutate` is
 //      `withPariwarScope(tickPool, pariwarId, (_db, client) => marketplace.archiveModule(client, { actor: 'system', reason }))`
 //      — BEGIN (READ COMMITTED) + `setPariwarScope` (⛔ `SET LOCAL ROLE twt_app` — 12.2 G13), COMMITTED inside the callback,
-//      i.e. inside `mutate`. ⛔ `closeScopeTx` (apps/api only). The row lock comes first (`-429` A1), so a racing withdraw or
-//      lead is serialised.
+//      i.e. inside `mutate`. ⛔ `closeScopeTx` (apps/api only). Lock the module FIRST, then recheck pending sends in a NEW
+//      statement (READ COMMITTED sees a lead that committed while the lock waited; R12.6-1), then call `archiveModule`
+//      under that same lock. The unlocked scan alone cannot enforce QE11 (B).
 //   An already-archived row (a racing withdraw, or an earlier tick — `ModuleIllegalTransitionError`) is `skipped`
 //   (`marketplace.classifyArchiveOutcome`) — thrown inside `mutate`, so it leaves the intent + `module.archived_rolled_back`
-//   lines (accepted: the activation precedent; a skipped row is never re-selected). Anything else — a reason the DB refuses
+//   lines (accepted: the activation precedent; an archived row is never re-selected). A pending send found under the lock
+//   is also `skipped`, with the same audit compensation; the scan selects it again only once its sends settle.
+//   Anything else — a reason the DB refuses
 //   included (unreachable in production: a bug) — is `failed`: logged, the next candidate runs, the next tick retries it.
 //
 // ── Pools ───────────────────────────────────────────────────────────────────────────────────────────
@@ -74,6 +77,9 @@ function alarmOf(deps: Pick<ModuleArchiveDeps, 'onAlarm'>): (m: string) => void 
   return deps.onAlarm ?? ((m: string): void => console.warn(m));
 }
 
+/** A racing lead committed after selection: abort the attempt so the audit intent is compensated. */
+class ModuleArchivePendingSendError extends Error {}
+
 /**
  * Archive ONE due module, with the scan's reason, in its own audited transaction. EXPORTED so a test can withdraw a module
  * BETWEEN selection and archive (AC3, RVD5). Never throws: `'archived' | 'skipped' | 'failed'`.
@@ -97,13 +103,24 @@ export async function archiveDueModule(
         traceId: null,
       },
       mutate: ({ auditId }) =>
-        withPariwarScope(deps.pool, pariwarId, (_db: Db, client: pg.PoolClient) =>
-          marketplace.archiveModule(client, { pariwarId, moduleId, auditId, actor: 'system', actorId: null, reason }),
-        ),
+        withPariwarScope(deps.pool, pariwarId, async (_db: Db, client: pg.PoolClient) => {
+          await client.query(
+            'SELECT module_id FROM marketplace_modules WHERE pariwar_id = $1 AND module_id = $2 FOR UPDATE',
+            [pariwarId, moduleId],
+          );
+          // Keep this a SEPARATE statement after the lock: a query's snapshot is taken BEFORE it waits on a row lock.
+          const pending = await client.query<{ pending: boolean }>(
+            `SELECT EXISTS (SELECT 1 FROM marketplace_lead_handoffs
+              WHERE pariwar_id = $1 AND module_id = $2 AND status IN ('due', 'attempting')) AS pending`,
+            [pariwarId, moduleId],
+          );
+          if (pending.rows[0]!.pending) throw new ModuleArchivePendingSendError();
+          return marketplace.archiveModule(client, { pariwarId, moduleId, auditId, actor: 'system', actorId: null, reason });
+        }),
     });
     return 'archived';
   } catch (err) {
-    const outcome = marketplace.classifyArchiveOutcome(err);
+    const outcome = err instanceof ModuleArchivePendingSendError ? 'skipped' : marketplace.classifyArchiveOutcome(err);
     if (outcome === 'failed') {
       // The SQLSTATE found by walking `cause` (12.2 review RB6): pg's `DatabaseError.name` is `"error"` and drizzle wraps it,
       // so `err.name` alone says nothing. Ids, the reason and a code only (⛔ the message — it can carry bound values).

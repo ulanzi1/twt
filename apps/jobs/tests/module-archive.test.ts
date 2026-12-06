@@ -15,7 +15,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-import { createDb, ids, marketplace, withPariwarScope } from '@twt/domain';
+import { createDb, encryption, ids, marketplace, withPariwarScope } from '@twt/domain';
 import { QUEUE_NAMES } from '@twt/queue';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -161,6 +161,9 @@ describe.skipIf(!hasDatabase)('module-archive — live ticks (own pool, own comm
   const pariwar = ids.pariwarId(randomUUID());
   let partnerId: string;
   const mine: string[] = [];
+  const members: string[] = [];
+  const consents: string[] = [];
+  const leads: string[] = [];
 
   beforeAll(async () => {
     created = createDb(DATABASE_URL as string, { max: 3, logger: false });
@@ -179,8 +182,11 @@ describe.skipIf(!hasDatabase)('module-archive — live ticks (own pool, own comm
     try {
       await admin.query('BEGIN');
       await admin.query("SET LOCAL session_replication_role = 'replica'");
+      await admin.query('DELETE FROM marketplace_lead_handoffs WHERE lead_id = ANY($1)', [leads]);
+      await admin.query('DELETE FROM consent_records WHERE consent_id = ANY($1)', [consents]);
       await admin.query('DELETE FROM marketplace_modules WHERE module_id = ANY($1)', [mine]);
       await admin.query('DELETE FROM events_log WHERE stream_id = ANY($1)', [mine]);
+      await admin.query('DELETE FROM members WHERE member_id = ANY($1)', [members]);
       await admin.query('DELETE FROM marketplace_partners WHERE partner_id = $1', [partnerId]);
       await admin.query('COMMIT');
     } catch (e) {
@@ -316,6 +322,87 @@ describe.skipIf(!hasDatabase)('module-archive — live ticks (own pool, own comm
     expect(await archivedEvents(full)).toHaveLength(1); // the withdraw's only
     expect((await auditActions(full)).map((a) => a.action)).toEqual(['module.archived', 'module.archived_rolled_back']);
   });
+
+  it.each(['due', 'attempting'] as const)(
+    'a lead committing across expiry with a %s send makes the waiting archive skip, preserving staff withdrawal (R12.6-1)',
+    async (status) => {
+      const ended = await live({ endInMs: 2_000, capacity: 2 });
+      const member = ids.memberId(randomUUID());
+      const leadId = ids.moduleLeadId(randomUUID());
+      const consentId = randomUUID();
+      members.push(member);
+      leads.push(leadId);
+      consents.push(consentId);
+      const leadClient = await pool.connect();
+      let archiving: Promise<'archived' | 'skipped' | 'failed'> | undefined;
+      try {
+        await leadClient.query('BEGIN');
+        await leadClient.query("SELECT set_config('app.pariwar_id', $1, true)", [pariwar]);
+        await leadClient.query(
+          "INSERT INTO members (member_id, pariwar_id, state, state_event_version) VALUES ($1, $2, 'active', 1)",
+          [member, pariwar],
+        );
+        await marketplace.submitModuleLead(leadClient, {
+          pariwarId: pariwar, moduleId: ended, memberId: member, leadId,
+          auditId: randomUUID(), actor: 'member', actorId: member,
+        });
+        await leadClient.query(
+          `INSERT INTO consent_records (consent_id, subject_id, pariwar_id, consent_type, consent_artifact_ref, granted_via_actor, consent_payload)
+           VALUES ($1, $2, $3, 'module_lead_handoff', $4, 'member_self', '{}')`,
+          [consentId, member, pariwar, leadId],
+        );
+        await marketplace.recordLeadHandoff(leadClient, {
+          pariwarId: pariwar, moduleId: ended, memberId: member, leadId, consentId, auditId: randomUUID(),
+          sealedFields: encryption.serializeEnvelope({
+            kekRef: 'projects/p/locations/l/keyRings/r/cryptoKeys/k', encryptedDek: new Uint8Array([1]),
+            iv: new Uint8Array(12).fill(2), ciphertext: new Uint8Array([3]), authTag: new Uint8Array(16).fill(4), aadShape: 'v1',
+          }),
+        });
+        if (status === 'attempting') {
+          await leadClient.query(
+            "UPDATE marketplace_lead_handoffs SET status = 'attempting', claim_token = $2, claimed_at = now() WHERE lead_id = $1",
+            [leadId, randomUUID()],
+          );
+        }
+        const holderPid = (await leadClient.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
+        // The member transaction began in-window; keep its real lead, handoff and module lock uncommitted across expiry.
+        for (let i = 0; i < 500; i += 1) {
+          const expired = await pool.query<{ expired: boolean }>(
+            'SELECT valid_until <= clock_timestamp() AS expired FROM marketplace_modules WHERE module_id = $1', [ended],
+          );
+          if (expired.rows[0]!.expired) break;
+          await sleep(10);
+        }
+        const candidate = (await marketplace.selectDueArchiveModules(pool)).find((d) => d.moduleId === ended);
+        expect(candidate).toEqual({ pariwarId: pariwar, moduleId: ended, reason: 'valid_until_reached' });
+        archiving = archiveDueModule({ pool }, candidate!);
+        let blocked = false;
+        for (let i = 0; i < 500; i += 1) {
+          const waiting = await pool.query<{ blocked: boolean }>(
+            'SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))) AS blocked', [holderPid],
+          );
+          if (waiting.rows[0]!.blocked) { blocked = true; break; }
+          await sleep(10);
+        }
+        expect(blocked).toBe(true); // prove an actual two-connection wait, rather than relying on a timed interleaving
+        await leadClient.query('COMMIT');
+        expect(await archiving).toBe('skipped');
+        expect(await rowOf(ended)).toEqual({ current_state: 'active', archive_reason: null });
+        expect(await archivedEvents(ended)).toHaveLength(0);
+        expect((await pool.query('SELECT status FROM marketplace_lead_handoffs WHERE lead_id = $1', [leadId])).rows).toEqual([{ status }]);
+        expect((await auditActions(ended)).map((a) => a.action)).toEqual(['module.archived', 'module.archived_rolled_back']);
+        // The staff stop is still available after the skipped automatic archive.
+        await withPariwarScope(pool, pariwar, (_db, client) => marketplace.archiveModule(client, {
+          pariwarId: pariwar, moduleId: ended, auditId: randomUUID(), actor: 'operator', actorId: randomUUID(), reason: 'trustee_archived',
+        }));
+        expect(await rowOf(ended)).toEqual({ current_state: 'archived', archive_reason: 'trustee_archived' });
+      } finally {
+        await leadClient.query('ROLLBACK');
+        leadClient.release();
+        await archiving;
+      }
+    },
+  );
 
   it('under an RLS-bound role the tick refuses with ONE alarm and archives nothing', async () => {
     const full = await live({ capacity: 1, taken: 1 });

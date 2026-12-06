@@ -7,6 +7,8 @@
 // does not cover PASSES — so the leg can fail. Rolled-back transactions only (`setupLiveDb`); ⛔ ALTER of the table.
 
 import { randomUUID } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 import type pg from 'pg';
 import { describe, expect, it } from 'vitest';
@@ -139,7 +141,9 @@ describe.skipIf(!hasDatabase)('migration 0230 — the guard’s rules (f) and (g
     expect(r.rows[0]).toEqual({ slots_remaining: 4 });
   });
 
-  it('every earlier RAISE is byte-identical to 0193’s (TR6): the eight message texts are all still in the function', async () => {
+  // What the DEPLOYED function holds — message TEXTS only (seven earlier rules + (f) + (g) = nine). That the earlier rules'
+  // CONDITIONS are untouched is the next test's job: a fragment check cannot see a weakened condition (12.6 review R12.6-6).
+  it('the deployed function holds all nine message texts (seven earlier rules + (f) and (g)), one ERRCODE and one prefix', async () => {
     const { client } = getTx();
     const fn = await client.query<{ def: string }>(
       `SELECT pg_get_functiondef('marketplace_modules_reject_unguarded_state_write'::regproc) AS def`,
@@ -162,5 +166,56 @@ describe.skipIf(!hasDatabase)('migration 0230 — the guard’s rules (f) and (g
     expect(def.match(/RAISE EXCEPTION/g)).toHaveLength(9);
     expect(def.match(/USING ERRCODE = 'P0001'/g)).toHaveLength(9);
     expect(def.match(/'marketplace_modules direct write rejected — /g)).toHaveLength(9);
+  });
+
+});
+
+// TR6, made true — and ⛔ DB-gated: it reads the migration FILES only, so it runs in every lane (a plain `pnpm test` with no
+// Postgres too). 0230 REPLACES the guard function, so a weakened earlier CONDITION would pass every message-text check above;
+// the files are compared instead — 0193's whole body, minus its closing `RETURN NEW;`, is the exact PREFIX of 0230's body, the
+// function header is identical, and what follows is (f), (g) and the same closing. (Files, not the catalog: this proves what
+// 0230 SHIPPED to change.)
+describe('migration 0230 — the guard function’s lineage (TR6; reads the migration files, no database)', () => {
+  const migrationsDir = fileURLToPath(new URL('../../../migrations/', import.meta.url));
+  const read = (file: string): string => readFileSync(`${migrationsDir}${file}`, 'utf-8').replace(/\r\n/g, '\n');
+  // The DDL in any spelling — case, `OR REPLACE`, a schema qualifier, quotes, an indent — at the START of a line, so a header
+  // comment that quotes it (0230's own does, on a `--` line) is not a definition. ⛔ the `EXECUTE FUNCTION` of a trigger, a
+  // DROP, or a differently named function (0200's `field_workers_reject_unguarded_state_write`).
+  const DDL = /^[ \t]*create\s+(?:or\s+replace\s+)?function\s+(?:"?public"?\s*\.\s*)?"?marketplace_modules_reject_unguarded_state_write"?\s*\(/im;
+  const partsOf = (sql: string): { header: string; body: string } => {
+    const m = DDL.exec(sql);
+    expect(m, 'the migration defines the guard function').not.toBeNull();
+    const afterName = m!.index + m![0].length;
+    const open = sql.indexOf('AS $$\n', afterName);
+    expect(open, 'the function body opens with AS $$').toBeGreaterThan(afterName);
+    const from = open + 'AS $$\n'.length;
+    const to = sql.indexOf('\n$$;', from);
+    expect(to, 'the function body closes with $$;').toBeGreaterThan(from);
+    return { header: sql.slice(afterName, open), body: sql.slice(from, to) };
+  };
+
+  // A later migration that redefined the function and weakened an earlier CONDITION without changing any message text would
+  // pass every check that reads these two files only — so a third definition must fail HERE and be added to the comparison on
+  // purpose.
+  it('ONLY 0193 and 0230 define the guard function', () => {
+    const definers = readdirSync(migrationsDir)
+      .filter((f) => f.endsWith('.sql') && DDL.test(read(f)))
+      .sort();
+    expect(definers).toEqual(['0193_marketplace-modules.sql', '0230_marketplace-module-archive-sweep.sql']);
+  });
+
+  it('every earlier rule is byte-identical to 0193’s (TR6): same header, 0193’s body is the exact prefix of 0230’s, only (f) and (g) follow', () => {
+    const closing = '  RETURN NEW;\nEND;';
+    const a = partsOf(read('0193_marketplace-modules.sql'));
+    const b = partsOf(read('0230_marketplace-module-archive-sweep.sql'));
+    expect(b.header).toBe(a.header); // `)` + RETURNS TRIGGER LANGUAGE plpgsql — a SECURITY DEFINER / SET search_path would differ
+    expect(a.body.endsWith(closing)).toBe(true);
+    const earlier = a.body.slice(0, a.body.length - closing.length);
+    expect(b.body.startsWith(earlier)).toBe(true);
+    const added = b.body.slice(earlier.length);
+    expect(added).toContain(RULE_F_TEXT);
+    expect(added).toContain(RULE_G_TEXT);
+    expect(added.match(/RAISE EXCEPTION/g)).toHaveLength(2);
+    expect(added.endsWith(closing)).toBe(true);
   });
 });

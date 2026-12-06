@@ -15,7 +15,7 @@ import {
 } from '../../../src/schema/marketplace_modules.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import { PARIWAR_A, enterAppScope } from '../_helpers.js';
-import { RAW_INSERT_SQL, expectSqlRejected, rawInsertParams, seedPartner, rawInsertSqlWith } from './_fixtures.js';
+import { RAW_INSERT_SQL, expectGuardRuleRefused, expectSqlRejected, rawInsertParams, seedPartner, rawInsertSqlWith } from './_fixtures.js';
 import {
   MODULE_STATE_DIRECT_WRITE_MESSAGE_PREFIX,
   ModuleStateDirectWriteError,
@@ -287,16 +287,39 @@ describe.skipIf(!hasDatabase)('marketplace_modules — the whole-row write guard
     );
   });
 
-  it('a GUARDED UPDATE that moves slots_remaining by anything but 0 / −1 is rejected', async () => {
+  // Rules (d) and (e) are asserted by their OWN text (12.6 review R12.6-6). Every rule of the guard raises the same ERRCODE and
+  // the same prefix, and since 0230 rule (g) ALSO refuses a slot move on any write that is not active → active (it comes
+  // after (d) and (e) in the function) — so a leg that checked only P0001 would stay green with (d) or (e) deleted. ⚠ These
+  // texts depend on the rules' ORDER in the function (d → e → f → g): a statement two rules refuse reports the first.
+  const RULE_D_TEXT = 'slots_remaining may only stay or drop by 1';
+  const RULE_E_TEXT = 'a state change must not move slots_remaining';
+
+  it('a GUARDED UPDATE that moves slots_remaining by anything but 0 / −1 is rejected — by rule (d)', async () => {
     const { client } = getTx();
     await enterAppScope(client, PARIWAR_A);
     const id = await seed(5);
-    await expectSqlRejected(client, 'UPDATE marketplace_modules SET slots_remaining = 3, state_event_version = 2 WHERE module_id = $1', [id], 'P0001');
-    await expectSqlRejected(client, 'UPDATE marketplace_modules SET slots_remaining = 6, state_event_version = 2 WHERE module_id = $1', [id], 'P0001');
-    await expectSqlRejected(client, 'UPDATE marketplace_modules SET slots_remaining = NULL, state_event_version = 2 WHERE module_id = $1', [id], 'P0001');
+    await expectGuardRuleRefused(client, 'UPDATE marketplace_modules SET slots_remaining = 3, state_event_version = 2 WHERE module_id = $1', [id], RULE_D_TEXT);
+    await expectGuardRuleRefused(client, 'UPDATE marketplace_modules SET slots_remaining = 6, state_event_version = 2 WHERE module_id = $1', [id], RULE_D_TEXT);
+    await expectGuardRuleRefused(client, 'UPDATE marketplace_modules SET slots_remaining = NULL, state_event_version = 2 WHERE module_id = $1', [id], RULE_D_TEXT);
     // An uncapped module can never gain a capacity count.
     const uncapped = await seed(null);
-    await expectSqlRejected(client, 'UPDATE marketplace_modules SET slots_remaining = 0, state_event_version = 2 WHERE module_id = $1', [uncapped], 'P0001');
+    await expectGuardRuleRefused(client, 'UPDATE marketplace_modules SET slots_remaining = 0, state_event_version = 2 WHERE module_id = $1', [uncapped], RULE_D_TEXT);
+  });
+
+  // The ONE path where (d) is the only rule between a lead's write and a wrong count: active → active (rule (g) allows it,
+  // rule (e) is not in play — no state change). A draft-row leg cannot show that (d) bites HERE.
+  it('on an ACTIVE module a guarded drop of more than one place, a rise, or a NULL is rejected by rule (d) alone', async () => {
+    const { client } = getTx();
+    await enterAppScope(client, PARIWAR_A);
+    const id = await seed(5);
+    await client.query("UPDATE marketplace_modules SET current_state = 'active', state_event_version = 2 WHERE module_id = $1", [id]);
+    await expectGuardRuleRefused(client, 'UPDATE marketplace_modules SET slots_remaining = 3, state_event_version = 3 WHERE module_id = $1', [id], RULE_D_TEXT);
+    await expectGuardRuleRefused(client, 'UPDATE marketplace_modules SET slots_remaining = 6, state_event_version = 3 WHERE module_id = $1', [id], RULE_D_TEXT);
+    await expectGuardRuleRefused(client, 'UPDATE marketplace_modules SET slots_remaining = NULL, state_event_version = 3 WHERE module_id = $1', [id], RULE_D_TEXT);
+    // Control: the one place a lead takes passes on the same row — and is the value read back.
+    await client.query('UPDATE marketplace_modules SET slots_remaining = 4, state_event_version = 3 WHERE module_id = $1', [id]);
+    const after = await client.query('SELECT slots_remaining FROM marketplace_modules WHERE module_id = $1', [id]);
+    expect(after.rows[0]).toEqual({ slots_remaining: 4 });
   });
 
   // RP14 — the trigger compares the WHOLE row minus an exclusion chain. Pin the chain from the function's own
@@ -375,15 +398,17 @@ describe.skipIf(!hasDatabase)('marketplace_modules — the whole-row write guard
     expect(err.message).not.toMatch(/^[^:]+: [—–-]/); // no stray separator left behind by the strip
   });
 
-  it('a GUARDED UPDATE that changes state AND moves slots_remaining is rejected', async () => {
+  it('a GUARDED UPDATE that changes state AND moves slots_remaining is rejected — by rule (e)', async () => {
     const { client } = getTx();
     await enterAppScope(client, PARIWAR_A);
     const id = await seed(5);
-    await expectSqlRejected(
+    // draft → active with a one-place drop: (d) allows the −1, so (e) is the rule that fires (rule (g) would refuse it too,
+    // but it comes later and its text differs).
+    await expectGuardRuleRefused(
       client,
       "UPDATE marketplace_modules SET current_state = 'active', slots_remaining = 4, state_event_version = 2 WHERE module_id = $1",
       [id],
-      'P0001',
+      RULE_E_TEXT,
     );
   });
 

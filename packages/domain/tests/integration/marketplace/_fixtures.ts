@@ -135,6 +135,12 @@ export async function expectSqlRejected(
   code: string,
   /** For a 23514: the name of the CHECK that must have fired (RP2 — a CHECK is tripped BY NAME, not by code alone). */
   constraint?: string,
+  /**
+   * For a P0001: a fragment of the guard RULE's OWN message. Every rule of the whole-row guard raises the same ERRCODE and
+   * the same message prefix, so a code-only check cannot tell WHICH rule fired — and once a later rule also refuses the
+   * statement, deleting the rule under test leaves the leg green (12.6 review R12.6-6).
+   */
+  messageIncludes?: string,
 ): Promise<void> {
   await client.query('SAVEPOINT expect_rejected');
   let caught: { code?: string; message?: string; constraint?: string } | null = null;
@@ -149,6 +155,22 @@ export async function expectSqlRejected(
   expect(caught!.code).toBe(code);
   if (code === 'P0001') expect(caught!.message!.startsWith(MODULE_STATE_DIRECT_WRITE_MESSAGE_PREFIX)).toBe(true);
   if (constraint !== undefined) expect(caught!.constraint).toBe(constraint);
+  if (messageIncludes !== undefined) expect(caught!.message).toContain(messageIncludes);
+}
+
+/**
+ * Assert the whole-row guard refused `text` BY the rule whose OWN message contains `ruleText` — the form to use for a rule
+ * leg (12.6 review R12.6-6): `expectSqlRejected`'s sixth parameter does the work, but a caller had to write
+ * `'P0001', undefined, <text>` and could swap or blank the two strings. What it REJECTS is an empty or very short fragment
+ * and one inside the prefix every rule shares; that the fragment is unique to ONE rule (not a phrase several rules repeat,
+ * like `(Story 12.1 I3)` or `attempted`) is the CALLER's job — pass a whole rule-specific clause, as the `RULE_*_TEXT`
+ * constants do. ⚠ It depends on RULE ORDER in the function (a statement two rules would refuse reports the first), so a
+ * later migration that reorders the rules must revisit these legs.
+ */
+export async function expectGuardRuleRefused(client: pg.PoolClient, text: string, params: unknown[], ruleText: string): Promise<void> {
+  expect(ruleText.trim().length, 'a rule fragment must be a whole rule-specific clause, not a few words').toBeGreaterThanOrEqual(20);
+  expect(MODULE_STATE_DIRECT_WRITE_MESSAGE_PREFIX.includes(ruleText), 'a rule fragment must not be inside the shared prefix').toBe(false);
+  await expectSqlRejected(client, text, params, 'P0001', undefined, ruleText);
 }
 
 /** A raw `marketplace_modules` INSERT (every column) — the trigger / RLS specs drive it directly. */

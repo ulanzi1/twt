@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { describe, expect, it } from 'vitest';
 
-import { selectDueArchiveModules, type DueArchiveModule } from '../../../src/marketplace/archive-sweep.js';
+import { MODULE_ARCHIVE_SCAN_LIMIT, selectDueArchiveModules, type DueArchiveModule } from '../../../src/marketplace/archive-sweep.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import { RAW_INSERT_SQL, rawInsertParams, rawInsertSqlWith, seedPartner } from './_fixtures.js';
 import { insertHandoffRaw, seedLeadConsent, seedMemberRow } from './_lead-handoff-fixtures.js';
@@ -189,13 +189,27 @@ describe.skipIf(!hasDatabase)('selectDueArchiveModules — the due scan (AC2)', 
     expect(only(await selectDueArchiveModules(client), [ended, open]).map((d) => d.moduleId)).toEqual([ended]);
   });
 
-  it('limit: clamped to 500; a small limit keeps the OLDEST ends', async () => {
+  // ~2,000 round trips (3 + 501 plants, four queries each): an explicit timeout, as the sibling live specs set (the 5 s default is
+  // for one-statement legs, and a loaded runner must not turn a slow plant loop into a "clamp regression").
+  it('limit: clamped to 500; a small limit keeps the OLDEST ends', { timeout: 30_000 }, async () => {
     const { client } = getTx();
     const P = randomUUID();
     const first = await plant(client, P, { state: 'draft', window: [`'1998-01-01'::timestamptz`, `'1998-06-01'::timestamptz`] });
     const second = await plant(client, P, { state: 'draft', window: [`'1998-01-01'::timestamptz`, `'1998-07-01'::timestamptz`] });
-    await plant(client, P, { state: 'draft', window: [`'1998-01-01'::timestamptz`, `'1998-08-01'::timestamptz`] });
+    const third = await plant(client, P, { state: 'draft', window: [`'1998-01-01'::timestamptz`, `'1998-08-01'::timestamptz`] });
     expect((await selectDueArchiveModules(client, { limit: 2 })).map((d) => d.moduleId)).toEqual([first, second]);
-    expect((await selectDueArchiveModules(client, { limit: 10_000 })).length).toBeLessThanOrEqual(500);
+    // The CLAMP — not the amount of data — is what stops a bigger limit (12.6 review R12.6-7): a `limit: 10_000` over fewer
+    // rows than the cap passes with the clamp removed. So plant PAST the cap; every row is 1998-dated, so the 500 returned
+    // are all this spec's (they sort ahead of anything real). ⚠ The 500 is a LITERAL here, on purpose: the contract is "at
+    // most 500 a tick", so a changed `cap` constant must fail this test, not move it (the constant is pinned beside it).
+    expect(MODULE_ARCHIVE_SCAN_LIMIT).toEqual({ default: 500, cap: 500 });
+    const planted = new Set<string>([first, second, third]);
+    for (let i = 0; i < 501; i += 1) {
+      planted.add(await plant(client, P, { state: 'draft', window: [`'1998-01-01'::timestamptz`, `'1998-09-01'::timestamptz`] }));
+    }
+    const all = await selectDueArchiveModules(client, { limit: 10_000 });
+    expect(all).toHaveLength(500);
+    // Ids, not a boolean: a row that is not this spec's (an older committed leftover) names itself in the failure.
+    expect(all.filter((d) => !planted.has(d.moduleId)).map((d) => d.moduleId)).toEqual([]);
   });
 });

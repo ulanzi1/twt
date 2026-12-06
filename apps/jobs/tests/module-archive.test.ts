@@ -69,6 +69,15 @@ describe('module-archive — registration and pool (unit)', () => {
     expect(boot).toMatch(/MODULE_ARCHIVE_CRON must be a 5-field cron expression/);
   });
 
+  it('the recheck under the module lock reads the scan’s OWN pending-status list, not a second literal (R12.6-8)', () => {
+    // Comments removed first: a comment that quotes the code must neither satisfy nor trip the pin.
+    const src = readFileSync(new URL('../src/scheduler/module-archive.ts', import.meta.url), 'utf-8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/(^|\s)\/\/.*$/gm, '$1'); // whole-line AND trailing comments; `https://…` has no whitespace before `//`
+    expect(src).toContain('status IN (${marketplace.PENDING_SEND_STATUS_SQL_LIST})');
+    expect(src).not.toMatch(/\bIN\s*\(\s*'(?:due|attempting)'/i);
+  });
+
   it('⛔ BYPASSRLS ⇒ ONE `module_archive.rls_bound_role` alarm and ⛔ scan (the scan would see ⛔ row, silently)', async () => {
     const statements: string[] = [];
     const pool = {

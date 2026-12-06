@@ -1,5 +1,5 @@
 // The 5-minute partner-module ARCHIVE sweep — Story 12.6 (`2026-12-04-552` QE1 (A), QE3, QE4, QE9, QE11 (B); 12.1 C2 (a),
-// (c); RVD5's archive leg).
+// (c); RVD5's archive leg; the under-lock recheck and its second skip: `2026-12-05-553`).
 //
 // An offer ENDS when its end date passes or its last place goes; this cron records it — the admin's OWN end date and
 // capacity, executed (§0 edges 1–2: author). Members never depended on it: the shelf's own rule already hides an offer
@@ -25,7 +25,8 @@
 //   An already-archived row (a racing withdraw, or an earlier tick — `ModuleIllegalTransitionError`) is `skipped`
 //   (`marketplace.classifyArchiveOutcome`) — thrown inside `mutate`, so it leaves the intent + `module.archived_rolled_back`
 //   lines (accepted: the activation precedent; an archived row is never re-selected). A pending send found under the lock
-//   is also `skipped`, with the same audit compensation; the scan selects it again only once its sends settle.
+//   is also `skipped`, with the same audit compensation; the scan selects it again only once its sends settle (`-553`: a second
+//   skip of the JOB, raised by its own error — ⛔ `classifyArchiveOutcome` is not widened).
 //   Anything else — a reason the DB refuses
 //   included (unreachable in production: a bug) — is `failed`: logged, the next candidate runs, the next tick retries it.
 //
@@ -111,7 +112,7 @@ export async function archiveDueModule(
           // Keep this a SEPARATE statement after the lock: a query's snapshot is taken BEFORE it waits on a row lock.
           const pending = await client.query<{ pending: boolean }>(
             `SELECT EXISTS (SELECT 1 FROM marketplace_lead_handoffs
-              WHERE pariwar_id = $1 AND module_id = $2 AND status IN ('due', 'attempting')) AS pending`,
+              WHERE pariwar_id = $1 AND module_id = $2 AND status IN (${marketplace.PENDING_SEND_STATUS_SQL_LIST})) AS pending`,
             [pariwarId, moduleId],
           );
           if (pending.rows[0]!.pending) throw new ModuleArchivePendingSendError();

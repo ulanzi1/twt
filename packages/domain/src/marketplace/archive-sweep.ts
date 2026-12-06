@@ -3,7 +3,8 @@
 //
 // An offer ENDS when its end date passes (`valid_until_reached`) or its last place goes (`slot_capacity_exhausted`); a
 // 5-minute pg-boss cron (`apps/jobs/src/scheduler/module-archive.ts`) records it through 12.1's `archiveModule`, actor
-// `system`. This file holds ONLY the two pieces the job needs from the domain: the due SCAN and the outcome CLASSIFIER —
+// `system`. This file holds ONLY the pieces the job needs from the domain: the due SCAN, the outcome CLASSIFIER and the one
+// list of PENDING send statuses both the scan and the job's recheck read (`PENDING_SEND_STATUSES`) —
 // the activation sweep's twin (`activation-sweep.ts`). ⛔ `withCompensatingAudit` here (I3 / `-427` QE15): the audit
 // pairing — and the per-candidate `withPariwarScope` transaction that calls `archiveModule` — are the job's.
 //
@@ -35,7 +36,20 @@ import type pg from 'pg';
 
 import { moduleId as toModuleId, pariwarId as toPariwarId, type ModuleId, type PariwarId } from '../ids/index.js';
 import { clampLimit } from '../pagination.js';
+import type { LeadHandoffStatus } from '../schema/marketplace_lead_handoffs.js';
 import { ModuleIllegalTransitionError } from './errors.js';
+
+/**
+ * The handoff statuses that make a send PENDING (QE11 (B)) — one the Trust can still stop by withdrawing the offer. The
+ * other three (`delivered`, `failed_delivery`, `cancelled`) are settled — ⚠ `failed_delivery` is "finally failed" by
+ * `-552` item 4, yet staff `requeueLeadHandoff` can re-drive it to `due` (no production caller yet; carried to K-3). ONE
+ * list for BOTH readers of the rule: the scan
+ * below and the job's recheck under the module lock (`apps/jobs/src/scheduler/module-archive.ts`) — a status added to one
+ * copy only would make the two disagree, and nothing would say so (12.6 review R12.6-8).
+ */
+export const PENDING_SEND_STATUSES = ['due', 'attempting'] as const satisfies readonly LeadHandoffStatus[];
+/** The same list as an SQL `IN (…)` body. Built from the constant above — ⛔ any input — so it is safe to interpolate. */
+export const PENDING_SEND_STATUS_SQL_LIST = PENDING_SEND_STATUSES.map((s) => `'${s}'`).join(', ');
 
 /** A pool (the job) or a client (a spec's rolled-back transaction that PLANTED the rows — story TR3). */
 type Queryable = Pick<pg.Pool, 'query'> | Pick<pg.PoolClient, 'query'>;
@@ -69,7 +83,7 @@ export async function selectDueArchiveModules(
   // of its arms' top Ns.
   const noPendingSend = `NOT EXISTS (
             SELECT 1 FROM marketplace_lead_handoffs h
-             WHERE h.pariwar_id = m.pariwar_id AND h.module_id = m.module_id AND h.status IN ('due', 'attempting'))`;
+             WHERE h.pariwar_id = m.pariwar_id AND h.module_id = m.module_id AND h.status IN (${PENDING_SEND_STATUS_SQL_LIST}))`;
   const res = await q.query<{ pariwar_id: string; module_id: string; reason: AutomaticArchiveReason }>(
     `SELECT pariwar_id, module_id, reason FROM (
        (SELECT m.pariwar_id, m.module_id, m.valid_until, 'valid_until_reached'::text AS reason

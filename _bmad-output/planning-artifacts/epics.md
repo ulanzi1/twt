@@ -8360,6 +8360,11 @@ losing the history the Panel asked to keep (`-441`: "Keep the full log of field 
 
 > 📝 **POINTER (2026-11-16, Story 13.1f C2).** 13.1f's migration `0207` replaces the guard's terminal rule (t) by (t') (an undo-shaped UPDATE only): this story's guard replacement must copy `0207`'s body, not `0201`'s; it must not scrub a worker with an OPEN ending appeal; and a scrubbed record must not be undone (it adds the marker and narrows (t')). See `deferred-work.md` (13.1f C2). Annotation only.
 
+> ⭐ **2026-12-06** (Story 13.3, under [`2026-12-06-554`](../../.decision-log.md#decision-2026-12-06-554) — 13.3 KD10): the eight-year removal must also reach what Story 13.3's rows add for a
+> worker — the worker's `users` row, `field_worker_logins` link, worker refresh tokens, `field_worker_login_index` row and
+> `field_worker_visit_plans` rows (built by `13-3a` / `13-3c`). The link table's keys cascade from both `field_workers` and `users`. This
+> story's create-story decides what each becomes.
+
 ### Story 13.1f: A Mistaken Ending Is Undone, a Disputed One Is Appealed, and a Returning Field Worker Is Linked to Their Old Record — the Registering Officer Is Shown an Ended Worker's Number `[SURFACE]`
 
 > ⚠ **Added 2026-11-07** by BigDev (*"yes, apply the split"*), recorded in decision `2026-11-07-455`, to build what the Panel ruled in `2026-11-07-454`
@@ -8510,6 +8515,26 @@ So that I can work effectively without a desktop or back-office tools.
 > `13-3c` (the worker's own visit plan). The story file (`_bmad-output/implementation-artifacts/13-3-field-worker-mobile-first-dispatch-app-field-worker-dispatch-scheduler.md`, v1.4) carries the found facts, build decisions QE1–QE16, invariants
 > I1–I11 and ACs AC1–AC15 the three rows are built from; the variances from the criteria above are dated lines here (13.3's Task 0.6).
 > The criteria above are kept as written.
+
+> ⭐ **2026-12-06 — VARIANCES from the criteria above, each BY NAME** (Story 13.3 AC14; author-commit [`2026-12-06-554`](../../.decision-log.md#decision-2026-12-06-554); Story 13.3's Task 0.6). The
+> criteria above are kept as written; build to these:
+> - **"my pending + earned" money** → COUNTS only (*joined with your code · identity checked · fee paid · first contribution*) and *"This is
+>   not a payment statement."*; ⛔ ₹ until Story 13.5 (`-554` item 7). FR-53's "commission pipeline view" likewise.
+> - **`<FieldWorkerDispatchScheduler>`** → the worker's own visit plan, built as `<FieldWorkerVisitPlanner>`; UX-DR48's name keeps its
+>   helpline meaning (a next-available-worker scheduler for a claimant visit), unbuilt, ⛔ owner (`-554` item 8).
+> - **"locations"** → the worker's reporting district only, as a snapshot; ⛔ place name, ⛔ GPS, ⛔ free text (`-554` item 11, QE7 (A)).
+> - **"copy / share"** → the phone's share sheet (its own Copy target); ⛔ new native library. If the device pass finds no Copy target,
+>   "copy" is DROPPED by name in a dated line here (`-554` item 11, QE11 (A)).
+> - **"offline-tolerant"** → view-only offline (the last good view, ≤ 24 hours, with "last updated"); every write needs a network (QE8 (A)).
+> - **FR-53's push** to a worker when one of their people crosses a step → a new row after `13-3b` (⛔ minted yet); **FR-53's "no longer
+>   reachable" flag** → Story 13.6 (`-554` item 9).
+> - **Surface** → a role-gated route group in `apps/mobile`, ⛔ a separate app and ⛔ `apps/admin` (`-554` item 2; ARCH's surface row
+>   committed).
+> - **Sign-in** → a one-time code to the worker's mobile (one factor), superseding ARCH §2.3's "Vikram-class" clause for field workers
+>   (`-554` items 3–4).
+> - **The `member_attribution` index by code** → built by `13-3b`, earlier than `-494` DL14 placed it (with 13.5).
+> - **"per-member qualification state"** → three steps only, ⛔ name, ⛔ date — the Panel's Q1 (note
+>   `trustee-panel-routing-note-2026-12-06-13-3-field-worker-app.md`, WRITTEN, ⛔ SENT) decides; `13-3b`'s go-live waits (Row 64 (a)).
 
 ### Story 13.3a: A Field Worker Signs In on Their Own Phone and Sees Their Own Code `[SURFACE]`
 
@@ -8668,6 +8693,10 @@ So that legitimate field workers are not silently suppressed and all consequenti
 > - **C4 — ✅ RECORDED 2026-11-07 by decision `2026-11-07-454`** (Trustee-ratified, DR + KB: *"by DR and KB / Q1 A, Q2 B, Q3 A, Q4 A, Q5 A, Q6 C, Q7 A"*). **Reversibility and appeal (Q1 A):** an ending made by mistake is undone by the Pariwar Admin (same code; both acts in the history); a disputed ending may be appealed — to the Pariwar Admin, or to the Trustee Panel if a Pariwar Admin ended the worker. **Coming back (Q2 B):** a new registration and a new code, linked to the old record. **A returning number (Q3 A):** shown to the registering officer, information only, inside one Pariwar. Also ruled: a silent worker is warned about and ended only after an officer tries to reach them (Q4 A); a death is recorded as "died" with its date (Q5 A). **This story no longer asks C4.** Still this story's: the labelling reasons and their review, and whether a worker ended for CONDUCT may return or appeal — Q1 A's appeal was put for the three neutral reasons; whether it reaches a conduct ending is NOT ruled.
 
 > 📝 **POINTER (2026-11-16, Story 13.1f C3).** Whether an undo or an appeal (Story 13.1f) reaches an ending for CONDUCT, and who hears it, is this story's (`-454` "does NOT cover"); its new reasons would also reach 13.1f's shown-number line (a second officer is told the reason) — whether a conduct reason is shown there is the Panel's when this story adds them. See `deferred-work.md` (13.1f C3). Annotation only.
+
+> ⭐ **2026-12-06** (Story 13.3, under [`2026-12-06-554`](../../.decision-log.md#decision-2026-12-06-554) item 9): PRD FR-53's *"Field worker can flag a member account as "this person is no longer
+> reachable" — admin-side action: investigate / disable attribution from this worker."* is CARRIED here BY NAME, ⛔ built by 13.3. Its
+> "disable attribution" arm is punitive and this story is assistive-not-auto-punitive; any effect on a person's credit is the Panel's.
 
 ### Story 13.7: `<InviteShareSheet>` with v1 Caps + FR-87 v1-M Promotion + No-Dark-Pattern-Virality Invariant `[SURFACE]`
 

@@ -5,7 +5,9 @@
 > in to anything today. ⛔ Nothing waits on your answers to be built or merged: each part is built on the suggestion below, and goes live
 > only after you have answered (launch roster Row 64 and Row 48 (i)).
 > **Before it is sent, two things are owed:**
-> (1) BigDev reads every Hindi line below ([[user_bigdev_reads_hindi_member_copy]]) — ⏳ NOT YET.
+> (1) BigDev reads every Hindi line below ([[user_bigdev_reads_hindi_member_copy]]). **2026-12-06 — DONE:** *"Hindi lines are fine"*
+> (all nine drafts, as written). This is BigDev's read of the drafts, ⛔ your approval of the words. The "Still uncertain" point on the
+> not-yet-Submitted line was shown to BigDev and left as written.
 > (2) The commands in E4 are run on the tip the note is sent from; an empty result is a finding.
 
 ## §0 — the gate

@@ -934,7 +934,7 @@ export function permissionKey(value: string): PermissionKey {
 //     number in the line), ONLY while the member is awaiting a check ("for this purpose" — `-502` Q3 B, widened by the Panel to
 //     field workers, verifiers, helpline operators and Block Admins). Also READS the queue (⛔ PII on it). `district_admin`,
 //     `pariwar_admin`, `verifier` (district ceiling) and `helpline_operator` (pariwar ceiling) (+ derived super_admin).
-//     ⛔ `field_worker` (⛔ console login yet — Story 13.3) and ⛔ `block_admin` (a member has ⛔ block — `member-geo/resolve.ts`
+//     ⛔ `field_worker` (no worker login when this was written; Story 13.3a's worker app holds `self` keys only) and ⛔ `block_admin` (a member has ⛔ block — `member-geo/resolve.ts`
 //     `no-member-attribute`, permanent; a block grant could never satisfy a district or pariwar check) — an INERT grant is
 //     refused (the house rule); both DEFERRED (`deferred-work.md` PQ3a / PQ3b) and the Panel TOLD (`-503`, R3).
 // "Trustee" is the PRD's word; WHICH staff is the author's (`-501` DL6) — the Panel saw who checks in the note it ruled. `-210`
@@ -957,7 +957,16 @@ export function permissionKey(value: string): PermissionKey {
 // review, 9.8 — a different statement and a different act), ⛔ `claim.check_membership` (the District Admin's DECISION — the
 // same hand would type the date AND decide), ⛔ `helpdesk.respond` (a ticket reply). 66 / 98 READ LIVE at `6536b8bb`.
 // `defaultRoleBundles` stays 13 — ⛔ no new role.
-export const PERMISSION_CATALOG_VERSION = 67 as const;
+//
+// ⭐ Story 13.3a (author-commit `2026-12-06-554` item 1 / QE14; CONFIRMED by the Panel, `2026-12-06-555` Q3 A: *"Confirm all three, as
+// being built, each limited to the worker's OWN data and held by field workers only"* — under `-059` B(3)) — 67 → 68, THREE keys
+// (99 → 102), ONE bump: `field_worker.self_read` (the worker reads their OWN home — district and code, `GET /api/v1/field-worker/me`),
+// `field_worker.self_read_members` (the people who joined with their code — row 13-3b; NO route in 13.3a) and `field_worker.self_plan`
+// (their own visit plan — row 13-3c; NO route in 13.3a). All `self`-dimension (the worker's own registration id); the `field_worker`
+// role ONLY (ceiling `self`) (+ derived super_admin, harmless — an admin cannot present a worker token). REUSE CHECK — ⛔
+// `field_worker.read_code` / `.view` (officers' reads of OTHER people's records, district-dimension). 67 / 99 READ LIVE at `d113a879`.
+// `defaultRoleBundles` stays 13 — ⛔ no new role.
+export const PERMISSION_CATALOG_VERSION = 68 as const;
 
 /**
  * The grounded v1 seed keys (architecture + epic + PRD references only — see file
@@ -1656,6 +1665,12 @@ export const SEED_PERMISSION_KEYS = [
   // matched to the joining payment by its reference (`-473` Q2 B). The list (pariwar) and the record (district, step-up).
   // `finance_officer` ONLY (+ derived super_admin); ⛔ any role that decides the claim (N7).
   'claim.record_fee_bank_date',
+  // Story 13.3a (`2026-12-06-554` QE14; the Panel's `-555` Q3 A) — the FIELD WORKER's own data, `self`-dimension, the `field_worker`
+  // role ONLY (+ derived super_admin). `self_read`: the worker's own home (district + code). `self_read_members`: the people who joined
+  // with their code (row 13-3b). `self_plan`: their own visit plan (row 13-3c). Only `self_read` has a route in 13.3a.
+  'field_worker.self_read',
+  'field_worker.self_read_members',
+  'field_worker.self_plan',
 ] as const;
 
 /** The literal union of the v1 seed keys (extends per-epic as keys are added). */

@@ -1996,6 +1996,70 @@ components:
             - signupContinuationToken
             - expiresAt
           additionalProperties: false
+        - type: object
+          properties:
+            sessionType:
+              type: string
+              enum:
+                - field_worker_session
+            accessToken:
+              type: string
+              minLength: 1
+            accessTokenExpiresAt:
+              type: string
+              format: date-time
+            refreshToken:
+              type: string
+              minLength: 1
+            deviceId:
+              type: string
+              minLength: 1
+            fieldWorkerId:
+              type: string
+              format: uuid
+            pariwarId:
+              type: string
+              format: uuid
+          required:
+            - sessionType
+            - accessToken
+            - accessTokenExpiresAt
+            - refreshToken
+            - deviceId
+            - fieldWorkerId
+            - pariwarId
+          additionalProperties: false
+        - type: object
+          properties:
+            sessionType:
+              type: string
+              enum:
+                - field_worker_pariwar_select
+            registrations:
+              type: array
+              items:
+                type: object
+                properties:
+                  pariwarId:
+                    type: string
+                    format: uuid
+                  pariwarName:
+                    type: string
+                  district:
+                    type: string
+                required:
+                  - pariwarId
+                  - pariwarName
+                  - district
+                additionalProperties: false
+            selectToken:
+              type: string
+              minLength: 1
+          required:
+            - sessionType
+            - registrations
+            - selectToken
+          additionalProperties: false
     MemberSelectPariwarRequest:
       type: object
       properties:
@@ -6699,6 +6763,74 @@ components:
         - pariwarCount
         - total
         - byState
+      additionalProperties: false
+    FieldWorkerFullSession:
+      type: object
+      properties:
+        sessionType:
+          type: string
+          enum:
+            - field_worker_session
+        accessToken:
+          type: string
+          minLength: 1
+        accessTokenExpiresAt:
+          type: string
+          format: date-time
+        refreshToken:
+          type: string
+          minLength: 1
+        deviceId:
+          type: string
+          minLength: 1
+        fieldWorkerId:
+          type: string
+          format: uuid
+        pariwarId:
+          type: string
+          format: uuid
+      required:
+        - sessionType
+        - accessToken
+        - accessTokenExpiresAt
+        - refreshToken
+        - deviceId
+        - fieldWorkerId
+        - pariwarId
+      additionalProperties: false
+    FieldWorkerSelectPariwarRequest:
+      type: object
+      properties:
+        selectToken:
+          type: string
+          minLength: 1
+        pariwarId:
+          type: string
+          format: uuid
+      required:
+        - selectToken
+        - pariwarId
+      additionalProperties: false
+    FieldWorkerTokenRefreshRequest:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+          minLength: 1
+      required:
+        - refreshToken
+      additionalProperties: false
+    FieldWorkerSelfHome:
+      type: object
+      properties:
+        district:
+          type: string
+        code:
+          type: string
+          pattern: ^\d{6}$
+      required:
+        - district
+        - code
       additionalProperties: false
     HelpdeskTicket:
       type: object
@@ -23996,6 +24128,114 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "403":
           description: Forbidden — requires breach.manage at global scope (super_admin)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/field-worker/auth/otp/select-pariwar:
+    post:
+      summary: Field worker login — pick one of the worker’s active registrations → a worker session
+      tags: &a109
+        - field-worker-auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FieldWorkerSelectPariwarRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FieldWorkerFullSession"
+        "400":
+          description: Request validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: auth.invalid_select_token · auth.invalid_select · auth.select_token_consumed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: field_worker.not_active — the worker (or their principal) is not active; no state, no reason
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/field-worker/auth/token/refresh:
+    post:
+      summary: Field worker session — rotate the refresh token (the worker’s state re-checked; reuse revokes the chain)
+      tags: *a109
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FieldWorkerTokenRefreshRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FieldWorkerFullSession"
+        "400":
+          description: Request validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: auth.invalid_refresh · auth.refresh_concurrent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: field_worker.not_active — the worker (or their principal) is not active; no state, no reason
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/field-worker/me:
+    get:
+      summary: Field worker home — the worker’s own district and 6-digit code
+      description: "The worker’s bearer (`typ: field_worker_access`); the target is the worker registration the token names, checked against the link and the worker’s `self` grant on every request (never an id from the path, query or body). `field_worker.self_read` on the `self` dimension. The state is re-read on every request."
+      tags:
+        - field-worker-self
+      responses:
+        "200":
+          description: The worker’s home
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FieldWorkerSelfHome"
+        "401":
+          description: auth.session_required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: field_worker.not_active · authz.forbidden
           content:
             application/json:
               schema:

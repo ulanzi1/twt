@@ -24,7 +24,7 @@ import type {
   MemberTokenRefreshRequest,
   MemberTokenRefreshResponse,
 } from '@twt/contracts';
-import { ids, member as memberDomain } from '@twt/domain';
+import { encryption, ids, member as memberDomain } from '@twt/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../../context.js';
@@ -32,6 +32,8 @@ import { BadRequestError, ForbiddenError, UnauthorizedError } from '../../../htt
 import { PARIWAR_SELECT_TYP } from '../../../plugins/jwt/index.js';
 import type { PariwarSelectClaims } from '../../../plugins/jwt/index.js';
 import { emitAuthAudit } from '../shared/audit.js';
+import * as fieldWorkerAuthRepo from '../field-worker/field-worker-auth.repo.js';
+import { completeFieldWorkerLogin } from '../field-worker/field-worker-auth.service.js';
 import { hmacOtpAuditCorrelation } from '../shared/otp.js';
 import { maskMobile, mobileBlindIndex, normalizeMobile } from '../shared/mobile-index.js';
 import type { StepUpDeliveryResult, StepUpOtpDelivery } from '../shared/step-up-delivery.js';
@@ -40,7 +42,7 @@ import * as authService from './member-auth.service.js';
 import * as repo from './member-auth.repo.js';
 import * as otpService from './member-otp.service.js';
 import * as terminationBlock from './termination-block-seam.js';
-import { signPariwarSelect, signSignupContinuation } from './tokens.js';
+import { signFieldWorkerPariwarSelect, signPariwarSelect, signSignupContinuation } from './tokens.js';
 
 const secs = (ms: number): number => Math.max(1, Math.floor(ms / 1000));
 
@@ -300,6 +302,65 @@ export function createMemberAuthHandlers(deps: AppDeps) {
           context: { masked_mobile: masked, reason: 'membership_lookup_error', otp_audit_tag: otpAuditTag },
         });
         throw err;
+      }
+
+      // ⭐ Story 13.3a (`2026-12-07-558` item 2 as narrowed by `-560`, `-561`) — ONLY a number with NO membership row in ANY state is looked
+      // up as a FIELD WORKER (TR39: after the code is accepted and the member hash resolved; every member branch below is untouched — I6).
+      // One more keyed hash (I7 — the worker LOGIN hash of the SAME canonical number, TR37) and the `active` registrations it names:
+      // exactly one ⇒ a worker session; more than one ⇒ the worker's Pariwar choice; none ⇒ today's signup, UNCHANGED (incl. a number whose
+      // worker rows are all waiting / suspended / ended — the INTERIM of `-558` item 4 until row 13-3d). A lookup failure after the code is
+      // consumed answers as today's membership-lookup failure.
+      if (memberships.length === 0) {
+        let registrations: fieldWorkerAuthRepo.ActiveWorkerRegistration[];
+        let loginBlindIndex: string;
+        try {
+          loginBlindIndex = await encryption.fieldWorkerLoginIndex(canonical as string, deps.encryption);
+          registrations = await fieldWorkerAuthRepo.resolveActiveWorkerRegistrations(deps.servicePool, loginBlindIndex);
+        } catch (err) {
+          emitAuthAudit(deps, request, 'member_login.failure', {
+            context: { masked_mobile: masked, reason: 'membership_lookup_error', otp_audit_tag: otpAuditTag },
+          });
+          throw err;
+        }
+        if (registrations.length === 1) {
+          const only = registrations[0]!;
+          const session = await completeFieldWorkerLogin(deps, request, only, { deviceId: body.deviceId, maskedMobile: masked });
+          emitAuthAudit(deps, request, 'member_login.otp_consume', {
+            pariwarId: only.pariwarId,
+            context: { masked_mobile: masked, result: 'field_worker_session', otp_audit_tag: otpAuditTag },
+          });
+          return session;
+        }
+        if (registrations.length > 1) {
+          const now = deps.clock();
+          const selectJti = randomUUID();
+          await repo.insertPariwarSelect(deps.pool, {
+            jti: selectJti,
+            mobileBlindIndex: loginBlindIndex,
+            expiresAt: new Date(now.getTime() + deps.config.pariwarSelectTtlMs),
+          });
+          const selectToken = signFieldWorkerPariwarSelect(
+            request.server,
+            { loginBlindIndex, deviceId: body.deviceId, jti: selectJti, deviceLabel: body.deviceLabel, maskedMobile: masked },
+            deps.config.pariwarSelectTtlMs,
+          );
+          emitAuthAudit(deps, request, 'member_login.otp_consume', {
+            context: {
+              masked_mobile: masked,
+              result: 'field_worker_pariwar_select',
+              registration_count: registrations.length,
+              otp_audit_tag: otpAuditTag,
+            },
+          });
+          emitAuthAudit(deps, request, 'field_worker_login.pariwar_select_issued', {
+            context: { masked_mobile: masked, registration_count: registrations.length },
+          });
+          return {
+            sessionType: 'field_worker_pariwar_select',
+            registrations: registrations.map((r) => ({ pariwarId: r.pariwarId, pariwarName: r.pariwarName, district: r.district })),
+            selectToken,
+          };
+        }
       }
 
       // First signup (R5) — no member yet → single-use continuation seam.

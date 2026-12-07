@@ -483,7 +483,13 @@ function doorViolations(text: string): string[] {
 
 // ── (iv) the writer pin ──────────────────────────────────────────────────────────────────────────────────────────────
 
-const PARIWAR_WRITERS = ['apps/api/src/middleware/scope-resolution/index.ts', 'apps/api/src/modules/auth/shared/member-session-guard.ts'];
+// Story 13.3a (TR1) — the ONE reviewed fence edit: the field worker's session guard sets the Pariwar context from the worker token
+// (checked against the link and the `self` grant), as the member guard does from the member token.
+const PARIWAR_WRITERS = [
+  'apps/api/src/middleware/scope-resolution/index.ts',
+  'apps/api/src/modules/auth/shared/member-session-guard.ts',
+  'apps/api/src/modules/auth/shared/field-worker-session-guard.ts',
+];
 const CONTEXT_ASSIGNER = 'apps/api/src/middleware/request-context/index.ts';
 const ASSIGN_OPS = new Set([
   ts.SyntaxKind.EqualsToken,

@@ -72,6 +72,8 @@ const RESOURCE_LOCATOR_PATTERN = /^[a-z0-9][a-z0-9:_.-]{0,127}$/;
 /** HTTP-equivalent status for an auth event type. */
 function statusForAuthEvent(type: AuthAuditEvent['type']): number {
   if (type === 'authz.denied') return 403;
+  // Story 13.3a — a field worker who is not `active` is refused with 403 `field_worker.not_active` (I8).
+  if (type === 'field_worker.session_refused') return 403;
   if (type === 'login.lockout') return 429;
   // A tripped rate limit maps to its HTTP-equivalent 429 (Story 1.14, AC-5).
   if (type === 'rate_limit.exceeded') return 429;

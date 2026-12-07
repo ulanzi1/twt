@@ -15,6 +15,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { MEMBER_SESSION_GUARD } from '../../src/modules/auth/shared/member-session-guard.js';
+import { FIELD_WORKER_SESSION_GUARD } from '../../src/modules/auth/shared/field-worker-session-guard.js';
 import { SAHYOG_VIVRAN_APPLICABLE_CONTROLS } from '../../src/modules/public-pages/sahyog-vivran-controls.js';
 import { ADMIN_SESSION_GUARD } from '../../src/modules/auth/shared/session-guard.js';
 import type { TurnstileVerifier } from '../../src/modules/auth/shared/turnstile.js';
@@ -48,6 +49,11 @@ const PUBLIC_ALLOWLIST = new Set<string>([
   'POST /api/v1/member/auth/otp/verify',
   'POST /api/v1/member/auth/otp/select-pariwar',
   'POST /api/v1/member/auth/token/refresh',
+  // ── Story 13.3a — the FIELD WORKER's pre-session surfaces (the sign-in itself is the member verify above — `-558`): the Pariwar
+  // choice (holds a worker select token) and the refresh (holds an opaque refresh token). Logout and `/me` are guarded
+  // (FIELD_WORKER_SESSION_GUARD), so they are NOT allowlisted.
+  'POST /api/v1/field-worker/auth/otp/select-pariwar',
+  'POST /api/v1/field-worker/auth/token/refresh',
   // ── Story 10.21 AC-R1 — the member-direct export DELIVERY redemption ─────────
   // ⛔ DELIBERATELY UNAUTHENTICATED, and this allowlist entry is where that decision is
   // visible. The subject is a TERMINATED member: Niyamavali §8.4 ends authenticated
@@ -325,7 +331,9 @@ function hasSessionGuard(preHandlers: readonly unknown[]): boolean {
     (h) =>
       typeof h === 'function' &&
       ((h as unknown as Record<symbol, unknown>)[ADMIN_SESSION_GUARD] === true ||
-        (h as unknown as Record<symbol, unknown>)[MEMBER_SESSION_GUARD] === true),
+        (h as unknown as Record<symbol, unknown>)[MEMBER_SESSION_GUARD] === true ||
+        // Story 13.3a — the field worker's two gates (`requireFieldWorkerSession`, and the token-only `requireFieldWorkerToken` on logout).
+        (h as unknown as Record<symbol, unknown>)[FIELD_WORKER_SESSION_GUARD] === true),
   );
 }
 

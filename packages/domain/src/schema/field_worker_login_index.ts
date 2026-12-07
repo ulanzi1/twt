@@ -9,7 +9,7 @@
 // Tenant-isolated (select + insert, ⛔ update / delete); the pre-scope lookup reads on the BYPASSRLS service login. GRANTs in 0232.
 
 import { sql } from 'drizzle-orm';
-import { foreignKey, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { foreignKey, index, pgTable, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 import { piiColumn } from '../encryption/column.js';
 import type { FieldWorkerId, PariwarId } from '../ids/index.js';

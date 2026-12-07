@@ -75,6 +75,34 @@ export const MemberSignupContinuation = z
   .strict();
 export type MemberSignupContinuation = z.output<typeof MemberSignupContinuation>;
 
+// ── Story 13.3a — the field worker's two answers on the ONE login (`2026-12-07-558`, `-560`) ─────────────────────────────────────────
+// Only for a number with NO membership in any state (`-560`, `-561`) that is the number of an `active` worker registration. The worker's
+// select / refresh / logout / home DTOs live in `../field-workers/self.ts`; these two are here because the member verify answers them.
+
+/** A field worker's full session (one `active` registration). The access token is `typ: 'field_worker_access'`. */
+export const FieldWorkerFullSession = z
+  .object({
+    sessionType: z.literal('field_worker_session'),
+    accessToken: z.string().min(1),
+    accessTokenExpiresAt: Iso8601Datetime,
+    refreshToken: z.string().min(1),
+    deviceId: z.string().min(1),
+    fieldWorkerId: UuidString,
+    pariwarId: UuidString,
+  })
+  .strict();
+export type FieldWorkerFullSession = z.output<typeof FieldWorkerFullSession>;
+
+/** More than one `active` registration — the worker picks one; POST `/api/v1/field-worker/auth/otp/select-pariwar`. */
+export const FieldWorkerPariwarSelect = z
+  .object({
+    sessionType: z.literal('field_worker_pariwar_select'),
+    registrations: z.array(z.object({ pariwarId: UuidString, pariwarName: z.string(), district: z.string() }).strict()),
+    selectToken: z.string().min(1),
+  })
+  .strict();
+export type FieldWorkerPariwarSelect = z.output<typeof FieldWorkerPariwarSelect>;
+
 export const MemberOtpVerifyRequest = z
   .object({
     mobile: MobileNumber,
@@ -90,6 +118,9 @@ export const MemberOtpVerifyResponse = z.discriminatedUnion('sessionType', [
   MemberFullSession,
   MemberPariwarSelect,
   MemberSignupContinuation,
+  // Story 13.3a — the field worker's two answers (`-558`, `-560`).
+  FieldWorkerFullSession,
+  FieldWorkerPariwarSelect,
 ]);
 export type MemberOtpVerifyResponse = z.output<typeof MemberOtpVerifyResponse>;
 

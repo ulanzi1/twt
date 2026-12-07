@@ -12,6 +12,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 
 import {
+  FIELD_WORKER_PARIWAR_SELECT_TYP,
   MEMBER_ACCESS_TYP,
   PARIWAR_SELECT_TYP,
   SIGNUP_CONTINUATION_TYP,
@@ -88,6 +89,28 @@ export function signPariwarSelect(
     {
       typ: PARIWAR_SELECT_TYP,
       sub: args.mobileBlindIndex,
+      device_id: args.deviceId,
+      jti: args.jti,
+      ...(args.deviceLabel ? { device_label: args.deviceLabel } : {}),
+      ...(args.maskedMobile ? { masked_mobile: args.maskedMobile } : {}),
+    },
+    { expiresIn: ms2s(ttlMs) },
+  );
+}
+
+/**
+ * Story 13.3a — sign a FIELD WORKER's Pariwar-choice token (more than one `active` registration). The member select token's shape with
+ * its own `typ` (neither select route accepts the other's token) and `sub` = the worker's LOGIN hash. Single-use by `jti`.
+ */
+export function signFieldWorkerPariwarSelect(
+  app: FastifyInstance,
+  args: { loginBlindIndex: string; deviceId: string; jti: string; deviceLabel?: string; maskedMobile?: string },
+  ttlMs: number,
+): string {
+  return app.jwt.sign(
+    {
+      typ: FIELD_WORKER_PARIWAR_SELECT_TYP,
+      sub: args.loginBlindIndex,
       device_id: args.deviceId,
       jti: args.jti,
       ...(args.deviceLabel ? { device_label: args.deviceLabel } : {}),

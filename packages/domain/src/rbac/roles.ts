@@ -135,7 +135,7 @@ const CLAIM_CHECK_MEMBERSHIP = permissionKey('claim.check_membership');
 const CLAIM_RECORD_FEE_BANK_DATE = permissionKey('claim.record_fee_bank_date');
 // Story 3.13 (`2026-11-25-501` DL6; `-503` DL6a) — staff check a typed-in identity in life (district_admin at the member's
 // current posting district, pariwar_admin at any), and the audited number reveal to arrange it (those two + verifier +
-// helpline_operator). See permissions.ts. ⛔ field_worker (no login yet) / block_admin (a member has no block) — an inert
+// helpline_operator). See permissions.ts. ⛔ field_worker (its keys are `self` only — Story 13.3a) / block_admin (a member has no block) — an inert
 // grant is refused; both deferred, the Panel told.
 const MEMBER_VALIDATE_IDENTITY = permissionKey('member.validate_identity');
 const MEMBER_REVEAL_MOBILE_FOR_IDENTITY_CHECK = permissionKey('member.reveal_mobile_for_identity_check');
@@ -346,6 +346,11 @@ const MODULE_MANAGE = permissionKey('module.manage');
 // trustee_panel / the `field_worker` role. Both holders may always act (the fill-in is ⛔ enforced — `-443` Q3 A); the
 // genesis event's `authorization` snapshot records which grant passed (QE18).
 const FIELD_WORKER_REGISTER = permissionKey('field_worker.register');
+// Story 13.3a (`2026-12-06-554` QE14; CONFIRMED `-555` Q3 A) — the field worker's OWN data, `self`-dimension, the `field_worker` role
+// ONLY (+ super_admin auto). ⛔ every officer role: these read nobody else's records.
+const FIELD_WORKER_SELF_READ = permissionKey('field_worker.self_read');
+const FIELD_WORKER_SELF_READ_MEMBERS = permissionKey('field_worker.self_read_members');
+const FIELD_WORKER_SELF_PLAN = permissionKey('field_worker.self_plan');
 // Story 13.1a (`2026-11-04-446` AD6) — approve a registered worker (district-dimension). Granted to pariwar_admin ONLY (the
 // Panel's `-443` Q4 A: the Pariwar Admin approves) (+ super_admin auto). ⛔ district_admin (it registers; a second officer approves).
 const FIELD_WORKER_APPROVE = permissionKey('field_worker.approve');
@@ -747,8 +752,9 @@ export const defaultRoleBundles: readonly RoleBundle[] = [
   },
   {
     role: 'field_worker',
-    // Dispatch keys land Epic 12; scope `self` = `field_worker_self` (FR-53).
-    permissions: [],
+    // Story 13.3a (`2026-12-06-554` QE14; the Panel's `-555` Q3 A) — the worker's OWN data, exactly these three, `self` ceiling
+    // (`field_worker_self`, FR-53): their home (13.3a), the people who joined with their code (13-3b), their visit plan (13-3c).
+    permissions: [FIELD_WORKER_SELF_READ, FIELD_WORKER_SELF_READ_MEMBERS, FIELD_WORKER_SELF_PLAN],
     scopeCeiling: 'self',
   },
   {

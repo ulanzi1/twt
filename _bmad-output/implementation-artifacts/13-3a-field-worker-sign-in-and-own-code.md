@@ -639,8 +639,8 @@ suspended worker who is not a member is offered member signup like anyone else (
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — preflight and records (NO code before 0.1)** (AC: 1, 8)
-  - [ ] 0.1 `git fetch origin`; re-run the NUMBERS scan over every ref and worktree (decisions — next free `-562`; migrations + journal `when`;
+- [x] **Task 0 — preflight and records (NO code before 0.1)** (AC: 1, 8)
+  - [x] 0.1 `git fetch origin`; re-run the NUMBERS scan over every ref and worktree (decisions — next free `-562`; migrations + journal `when`;
     catalog; ledger label — the `07e` collision in the header); re-grep `.decision-log.md` from `-561` on for "13.3" / "13-3" / "field worker".
     Re-verify F4, F5, F9, F10, F14, F19, F22, F23, F24 by FUNCTION (the ones that shape the design). Confirm `FIELD_WORKER_LOGIN_NAMESPACE`'s
     sentinel is unused (`grep -rn "00000000-0000-0000-0000-00000000000"` over `packages/` and `apps/` src; the `…0002` hits in
@@ -655,8 +655,8 @@ suspended worker who is not a member is offered member signup like anyone else (
   - [x] 0.5 Author-commit `2026-12-07-558` (one login) committed ALONE (`8071671b`); story v1.2; the `epics.md` 13.3a dated line.
   - [x] 0.6 Author-commits `2026-12-07-560` (`71f91a68`, no role choice / switch) and `2026-12-07-561` (`10188d2c`, any membership counts; the
     member sign-out entry), each committed ALONE; story v1.5 / v1.6.
-- [ ] **Task 1 — migrations and the domain** (AC: 1, 3, 7, 8; I5)
-  - [ ] 1.1 `0231_field-worker-identity-type.sql`: `ALTER TYPE "identity_type" ADD VALUE IF NOT EXISTS 'field_worker';` ALONE (TR23); and
+- [x] **Task 1 — migrations and the domain** (AC: 1, 3, 7, 8; I5)
+  - [x] 1.1 `0231_field-worker-identity-type.sql`: `ALTER TYPE "identity_type" ADD VALUE IF NOT EXISTS 'field_worker';` ALONE (TR23); and
     `packages/domain/src/schema/users.ts` `identityTypeEnum = pgEnum('identity_type', ['admin', 'field_worker'])`.
     `0232_field-worker-login.sql`:
     `field_worker_login_index (field_worker_id uuid PK, pariwar_id uuid NOT NULL, blind_index text NOT NULL, created_at)` + a non-unique index
@@ -672,22 +672,22 @@ suspended worker who is not a member is offered member signup like anyone else (
     `ENABLE` + `FORCE ROW LEVEL SECURITY` on all three. NO SQL in the run names `'field_worker'` as an `identity_type` value (TR23). Journal
     entries by hand (F9). `piiColumn(2, 'field_worker_login')` on `blind_index`. Drizzle schemas exported from `schema/index.ts`, policies from
     `policies/index.ts`; one RLS regression spec per table.
-  - [ ] 1.2 `FIELD_WORKER_LOGIN_FIELD_CLASS` + `FIELD_WORKER_LOGIN_NAMESPACE` in `encryption/field-classes.ts`, exported through
+  - [x] 1.2 `FIELD_WORKER_LOGIN_FIELD_CLASS` + `FIELD_WORKER_LOGIN_NAMESPACE` in `encryption/field-classes.ts`, exported through
     `encryption/index.ts` and the `encryptionRuntime` re-export (F19); domain helpers `fieldWorkerLoginIndex(e164, enc)` and
     `fieldWorkerLoginIndexMany(e164s, enc, audit: { pariwarId, purpose })` — the FIXED namespace is passed INSIDE both (the `mobileBlindIndex` /
     `mobileBlindIndexMany` shape); a caller can NEVER pass a Pariwar into the hash (the real Pariwar goes only in `audit.pariwarId`). Tests:
     differs from `fieldWorkerMobileIndex` and `mobileBlindIndex` for the same number; `fieldWorkerLoginIndexMany([x])[0] ===
     fieldWorkerLoginIndex(x)` with two different `audit.pariwarId`s (footgun #78).
-  - [ ] 1.3 `mayUseWorkerApp(state)` in `field-worker/state.ts` with its own comment and test (`active` only); `acceptsNewAttributions`
+  - [x] 1.3 `mayUseWorkerApp(state)` in `field-worker/state.ts` with its own comment and test (`active` only); `acceptsNewAttributions`
     untouched (I5); one test asserts the two are DISTINCT symbols that agree on every state today.
-  - [ ] 1.4 The index WRITER (`-557`): a domain writer `fieldWorker.insertLoginIndex(client, { fieldWorkerId, pariwarId, blindIndex })`; in
+  - [x] 1.4 The index WRITER (`-557`): a domain writer `fieldWorker.insertLoginIndex(client, { fieldWorkerId, pariwarId, blindIndex })`; in
     `field-worker/handlers.ts` register's `run`, AFTER `assertDistrictRecorded`, compute `fieldWorkerLoginIndex` from the SAME normalised E.164
     `sealFieldWorkerIdentity` receives (TR37) — beside it, not inside it, through a NEW export `fieldWorkerLoginIndexFor(e164, enc)` in `field-worker-crypto.ts` that
     wraps the domain helper (TR35) — and insert the row inside the same `withCompensatingAudit`
     `mutate` as `registerFieldWorker` + the code allocation (both or neither). `approval-handlers.ts` is NOT edited. ON PURPOSE:
     `registration.spec.ts` (h)'s control `toHaveBeenCalledTimes(1)` → `2` (the unlisted-district leg stays `not.toHaveBeenCalled()`, proving the
     hash is after `assertDistrictRecorded`); `field-worker-crypto.ts`'s header *"TR5: three per registration"* → four.
-  - [ ] 1.5 The BACKFILL `apps/jobs/src/field-worker-login-index-backfill.ts` (+ a `package.json` script), the
+  - [x] 1.5 The BACKFILL `apps/jobs/src/field-worker-login-index-backfill.ts` (+ a `package.json` script), the
     `contribution-projection-backfill.ts` structure (`SERVICE_DATABASE_URL ?? resolveConnectionString()`, `--all`), but enumerating Pariwars with
     `SELECT DISTINCT pariwar_id FROM field_workers`. **The KMS audit hook:** `apps/jobs` has none (F19) — build one for jobs (a by-value copy of
     `createKmsAuditHook` + its event mapper, which need only `audit.writeAuditEntry` from `@twt/domain`, OR move them into `@twt/domain`
@@ -696,14 +696,14 @@ suspended worker who is not a member is offered member signup like anyone else (
     `withCompensatingAudit` line (`field_worker.login_index_backfill_mobile_decrypted`, locator `field_worker/<id>` — the jobs-sweep shape,
     `-557` item 3's *"one audited Tier-1 decrypt … per worker"*), then `fieldWorkerLoginIndexMany` OUTSIDE any transaction (one audit line per
     batch), then insert `ON CONFLICT (field_worker_id) DO NOTHING`. Print the per-Pariwar counts and the check query's result.
-- [ ] **Task 2 — the one login, the principal, the guard** (AC: 1, 2, 3, 5, 7; I1–I4, I6–I8). All identity queries live in
+- [x] **Task 2 — the one login, the principal, the guard** (AC: 1, 2, 3, 5, 7; I1–I4, I6–I8). All identity queries live in
   `apps/api/src/modules/auth/` (TR38).
-  - [ ] 2.1 `apps/api/src/modules/auth/field-worker/`: `field-worker-auth.repo.ts` (resolve `active` registrations by login hash on
+  - [x] 2.1 `apps/api/src/modules/auth/field-worker/`: `field-worker-auth.repo.ts` (resolve `active` registrations by login hash on
     `servicePool` joined to `field_workers` + `pariwar_passport` for `pariwarName` — F4's derivation — and `district`; the principal reads and
     writes; refresh rows), `field-worker-auth.service.ts` (`completeFieldWorkerLogin`, `issueFieldWorkerSession`, `rotateFieldWorkerRefresh`),
     `field-worker-auth.handlers.ts` + `field-worker-auth.routes.ts` (`otp/select-pariwar`, `token/refresh`, `logout`), mounted in
     `apps/api/src/server.ts` (F34).
-  - [ ] 2.2 The member verify EXTENSION (`member-auth.handlers.ts` `otpVerify`, I6): after the code is accepted and the member hash resolved,
+  - [x] 2.2 The member verify EXTENSION (`member-auth.handlers.ts` `otpVerify`, I6): after the code is accepted and the member hash resolved,
     and ONLY when the number has NO membership row in any state (`-560`, `-561`), compute `fieldWorkerLoginIndex` and resolve `active` registrations; branch per AC1's
     table; every row with a membership, and 0/0, falls through to today's code UNCHANGED. `field_worker_pariwar_select`: `deviceId` required
     (the body schema already requires it), a jti in `member_pariwar_selects` (its `mobile_blind_index` column holds the worker login hash), JWT 5 min
@@ -713,17 +713,17 @@ suspended worker who is not a member is offered member signup like anyone else (
     `result: 'field_worker_session' | 'field_worker_pariwar_select'` and the `otp_audit_tag` (I8); a lookup failure follows today's
     `membership_lookup_error` path (I6). The worker select step's repo function reads and consumes `member_pariwar_selects` (name it in the
     member auth repo beside `consumePariwarSelect`, which it reuses).
-  - [ ] 2.3 **Complete** (`completeFieldWorkerLogin`, TR28): `openScopeTx(deps, pariwarId)`; `SELECT pg_advisory_xact_lock(hashtext('field_worker_login:'
+  - [x] 2.3 **Complete** (`completeFieldWorkerLogin`, TR28): `openScopeTx(deps, pariwarId)`; `SELECT pg_advisory_xact_lock(hashtext('field_worker_login:'
     || $fieldWorkerId))`; read `field_workers.current_state` (`mayUseWorkerApp`, else 403) and the link; inside `withCompensatingAudit`'s `mutate`
     (I8): if no link — insert `users` (explicit `identity_type`), the link, and the grant (insert the grant only if no `self` grant exists for that
     user and worker); COMMIT as the LAST statement of `mutate` (the registration
     pattern); the `users.id` is minted BEFORE `withCompensatingAudit` so its intent line can carry `actorId`; `closeScopeTx(…, false)` in a
     `finally` (a no-op after the commit). Then `issueFieldWorkerSession` (refresh row on `deps.pool`, AC7; its failure emit per AC7). Do NOT set `requestContext.pariwarId` or assign
     `.pariwarId` anywhere here — pass `pariwarId` explicitly to `emitAuthAudit`, as `completeMemberLogin` does (the fence — TR1).
-  - [ ] 2.4 `token/refresh` — rotate per F5 in `field_worker_refresh_tokens`; I2 re-check via `deps.serviceDb`; refused ⇒ revoke the chain + 403.
+  - [x] 2.4 `token/refresh` — rotate per F5 in `field_worker_refresh_tokens`; I2 re-check via `deps.serviceDb`; refused ⇒ revoke the chain + 403.
     `logout` — `preHandler: [requireFieldWorkerToken(deps)]` (Task 2.5), revoke by (user, `device_id`), 204; empty body accepted (TR18). Both
     public routes (`select-pariwar`, `refresh`) carry the per-IP limit (AC2).
-  - [ ] 2.5 `requireFieldWorkerSession` (`auth/shared/field-worker-session-guard.ts`, tagged `FIELD_WORKER_SESSION_GUARD` exactly as the member
+  - [x] 2.5 `requireFieldWorkerSession` (`auth/shared/field-worker-session-guard.ts`, tagged `FIELD_WORKER_SESSION_GUARD` exactly as the member
     guard tags itself): verify; `typ === 'field_worker_access'` else 401; `openScopeTx(deps, token.pariwar_id)`; in that transaction read the
     link row, `field_workers.current_state`, `users.status` and the worker's `role_grants` (I2, I3); refuse per I2 / I3 (the refusal is an emit
     `field_worker.session_refused`); set `request.scopeTx`, `request.scopeGrants`, `requestContext.actorId` (= user id),
@@ -732,23 +732,23 @@ suspended worker who is not a member is offered member signup like anyone else (
     guard `requireFieldWorkerToken`: verify + `typ === 'field_worker_access'` only — no scope transaction, no state read — tagged with the
     SAME `FIELD_WORKER_SESSION_GUARD` symbol, used by logout only; teach `login-wall.spec.ts`'s `hasSessionGuard` and `partner-boundary.spec.ts`'s
     copy the tag. It assigns no `.pariwarId` (the fence).
-  - [ ] 2.6 Tests (AC1, AC2, AC5, AC7): every AC1 row incl. 0/0 with only waiting / suspended / ended worker rows ⇒ `signup_continuation`
+  - [x] 2.6 Tests (AC1, AC2, AC5, AC7): every AC1 row incl. 0/0 with only waiting / suspended / ended worker rows ⇒ `signup_continuation`
     byte-identical to a stranger's (⚠ an INTERIM pin for waiting / suspended — name `13-3d` in the test title; `13-3d` inverts it); a number
     with a WITHDRAWN or TERMINATED membership that is also an `active` worker's ⇒ today's member answer (`-561`); the member suites unedited (I6); every row of I4; the five F7 routes; the two-worker / two-Pariwar adversarial test with AC5's
     two mutants; TR28's two-connection race; a worker `users` row has no `admin_credentials` row and the admin login refuses it (assert, do not
     assume); TR31's reader sweep; I7's HMAC counts (KMS spy).
-- [ ] **Task 3 — keys and `/me`** (AC: 4, 5, 6; I7, I9, I11)
-  - [ ] 3.1 Mint the three keys in `SEED_PERMISSION_KEYS` with the header note block (F18); the `field_worker` bundle gets exactly the three;
+- [x] **Task 3 — keys and `/me`** (AC: 4, 5, 6; I7, I9, I11)
+  - [x] 3.1 Mint the three keys in `SEED_PERMISSION_KEYS` with the header note block (F18); the `field_worker` bundle gets exactly the three;
     `PERMISSION_CATALOG_VERSION` 68. Edit ON PURPOSE: `permissions.test.ts` (68, 102), the THREE `roles.test.ts` pins (F18), the `scope.ts`
     comment at rule (4) (this row is the live requirement — name it, change no logic), the stale comments of F18 and F35. Leave historic-version
     fixtures alone.
-  - [ ] 3.2 `apps/api/src/modules/field-worker-self/` (mounted in `server.ts`): `GET /api/v1/field-worker/me`: `preHandler: [fieldWorkerSession,
+  - [x] 3.2 `apps/api/src/modules/field-worker-self/` (mounted in `server.ts`): `GET /api/v1/field-worker/me`: `preHandler: [fieldWorkerSession,
     requirePermissionHook(deps, 'field_worker.self_read', { dimension: 'self', resolveValue: (req) => req.fieldWorker.fieldWorkerId })]`; the door
     call; strict response `FieldWorkerSelfHome = z.object({ district: z.string(), code: z.string().regex(/^\d{6}$/) }).strict()`; emit audit.
     Contracts: the two verify variants in `members/auth.ts`; the worker select / refresh / logout / `/me` DTOs in
     `field-workers/self.ts`; OpenAPI registered and `openapi/v1.yaml` re-emitted (F12). Contracts tests sit outside `tsc` — a new required
     field breaks fixtures (memory).
-  - [ ] 3.3 KMS-spy test (I7). I11's scan over this row's keys, values, routes, DTO fields and test ids.
+  - [x] 3.3 KMS-spy test (I7). I11's scan over this row's keys, values, routes, DTO fields and test ids.
 - [ ] **Task 4 — mobile session, guard, client** (AC: 2, 3, 7, 10, 11, 12)
   - [ ] 4.1 `lib/worker-session.ts` (no React; the `session.ts` shape): SecureStore keys `twt.fw.accessToken`, `twt.fw.accessTokenExpiresAt`,
     `twt.fw.refreshToken`, `twt.fw.fieldWorkerId`, `twt.fw.pariwarId`; `loadWorkerSession()` null unless all present; `getWorkerAccessToken({

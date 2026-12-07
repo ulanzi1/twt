@@ -172,7 +172,7 @@ describe('hasPermission — fail-closed matrix (every uncertain path denies)', (
     expect(hasPermission(grants, 'claim.approve', resource({ dimension: 'block', value: 'Block-1' }))).toBe(false);
   });
 
-  it('empty-bundle role (Field Worker) carries no permissions → deny', () => {
+  it('the Field Worker role holds only its `self` keys → an officer key is denied', () => {
     const grants: EffectiveGrant[] = [
       { pariwarId: PARIWAR_A, role: 'field_worker', scopeDimension: 'self', scopeValue: ACTOR },
     ];
@@ -1332,5 +1332,35 @@ describe('Story 13.1 — `authorize(` is called only by check.ts, the two field-
     expect(scanned).toBeGreaterThan(1500); // non-vacuity: the walk reached the trees
     expect(hits.filter((f) => !allowed(f))).toEqual([]);
     expect(hits).toContain('packages/domain/src/rbac/check.ts'); // the fence sees the real caller
+  });
+});
+
+// ── Story 13.3a — a REAL `self` grant (AC6; scope.ts rules (2) and (4), both directions) ───────────────────────────────────────
+
+describe('hasPermission — Story 13.3a, the field worker’s own `self` keys', () => {
+  const WORKER = '0b6f6f3e-1c1d-4d3a-9a51-4f6c3b0e9a01';
+  const OTHER = '0b6f6f3e-1c1d-4d3a-9a51-4f6c3b0e9a02';
+  const worker: EffectiveGrant[] = [{ pariwarId: PARIWAR_A, role: 'field_worker', scopeDimension: 'self', scopeValue: WORKER }];
+
+  it('rule (2): a `self` grant reaches its OWN `self` target — and only its own', () => {
+    expect(hasPermission(worker, 'field_worker.self_read', resource({ dimension: 'self', value: WORKER }))).toBe(true);
+    expect(hasPermission(worker, 'field_worker.self_read', resource({ dimension: 'self', value: OTHER }))).toBe(false);
+  });
+
+  it('rule (2), the other direction: a `self` grant reaches NO district / pariwar target, even for its own key', () => {
+    expect(hasPermission(worker, 'field_worker.self_read', resource({ dimension: 'district', value: 'Patna' }))).toBe(false);
+    expect(hasPermission(worker, 'field_worker.self_read', resource({ dimension: 'pariwar', value: PARIWAR_A }))).toBe(false);
+  });
+
+  it('rule (4): a `self` target is reached by a `pariwar` grant holding the key (super_admin derives it) — never by a district one', () => {
+    const superAdmin: EffectiveGrant[] = [{ pariwarId: PARIWAR_A, role: 'super_admin', scopeDimension: 'pariwar', scopeValue: PARIWAR_A }];
+    expect(hasPermission(superAdmin, 'field_worker.self_read', resource({ dimension: 'self', value: WORKER }))).toBe(true);
+    const districtAdmin: EffectiveGrant[] = [{ pariwarId: PARIWAR_A, role: 'district_admin', scopeDimension: 'district', scopeValue: 'Patna' }];
+    expect(hasPermission(districtAdmin, 'field_worker.self_read', resource({ dimension: 'self', value: WORKER }))).toBe(false);
+  });
+
+  it('a worker grant in ANOTHER Pariwar reaches nothing here', () => {
+    const elsewhere: EffectiveGrant[] = [{ pariwarId: PARIWAR_B, role: 'field_worker', scopeDimension: 'self', scopeValue: WORKER }];
+    expect(hasPermission(elsewhere, 'field_worker.self_read', resource({ dimension: 'self', value: WORKER }))).toBe(false);
   });
 });

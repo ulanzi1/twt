@@ -302,7 +302,8 @@ export function registerFieldWorkerRoutes(app: FastifyInstance, deps: AppDeps): 
   // anything a key could gate on (AD4(c), AC8, decision `-446` item 4). No worker, mobile or count is in the response, so there
   // is nothing to audit or withhold. RE-EXAMINE when: (a) the response gains a per-district count or anything about a worker;
   // (b) a role whose holders must not see the district list gets a grant in a Pariwar (the floor is "any grant here", so it
-  // admits every role — Story 13.3 gives the field-worker role a Pariwar grant); (c) a district name can be member-typed.
+  // admits every role — Story 13.3a gave the field-worker role a `self` grant in a Pariwar, but this route requires an ADMIN session,
+  // which a worker never holds, so a worker still cannot reach it); (c) a district name can be member-typed.
   r.get(
     '/api/v1/p/:pariwarId/field-workers/districts',
     {

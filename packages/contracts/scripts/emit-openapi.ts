@@ -6201,6 +6201,72 @@ registry.registerPath({
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 
+// ── Story 13.3a — the FIELD WORKER's own app (`2026-12-06-554`; `2026-12-07-558`) ─────────────────────────────────────────────────────
+// The sign-in is the MEMBER verify above (its response union gains `field_worker_session` / `field_worker_pariwar_select`). Here: the
+// worker's Pariwar choice and refresh (PUBLIC, pre-session), logout (hidden — a token-only gate) and the worker's home (`/me`, the
+// worker's bearer, `field_worker.self_read` on the `self` dimension). The ONE new error code is 403 `field_worker.not_active` (no state,
+// no reason — the Panel's `-555` Q2 A).
+const {
+  FieldWorkerSelectPariwarRequest: FieldWorkerSelectPariwarRequestSchema,
+  FieldWorkerTokenRefreshRequest: FieldWorkerTokenRefreshRequestSchema,
+  FieldWorkerSelfHome: FieldWorkerSelfHomeSchema,
+} = await import('../src/field-workers/index.js');
+const { FieldWorkerFullSession: FieldWorkerFullSessionSchema } = await import('../src/members/auth.js');
+const fieldWorkerSelfComponents = {
+  FieldWorkerFullSession: FieldWorkerFullSessionSchema.openapi('FieldWorkerFullSession'),
+  FieldWorkerSelectPariwarRequest: FieldWorkerSelectPariwarRequestSchema.openapi('FieldWorkerSelectPariwarRequest'),
+  FieldWorkerTokenRefreshRequest: FieldWorkerTokenRefreshRequestSchema.openapi('FieldWorkerTokenRefreshRequest'),
+  FieldWorkerSelfHome: FieldWorkerSelfHomeSchema.openapi('FieldWorkerSelfHome'),
+} as const;
+for (const [name, schema] of Object.entries(fieldWorkerSelfComponents)) {
+  registry.register(name, schema);
+}
+const fieldWorkerSelfTags = ['field-worker-auth'];
+const fieldWorkerNotActive = errorResponse('field_worker.not_active — the worker (or their principal) is not active; no state, no reason');
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/field-worker/auth/otp/select-pariwar',
+  summary: 'Field worker login — pick one of the worker’s active registrations → a worker session',
+  tags: fieldWorkerSelfTags,
+  request: { body: { content: jsonOf(fieldWorkerSelfComponents.FieldWorkerSelectPariwarRequest), required: true } },
+  responses: {
+    200: { description: 'OK', content: jsonOf(fieldWorkerSelfComponents.FieldWorkerFullSession) },
+    400: memberValidation,
+    401: errorResponse('auth.invalid_select_token · auth.invalid_select · auth.select_token_consumed'),
+    403: fieldWorkerNotActive,
+    429: errorResponse('Rate limited'),
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/field-worker/auth/token/refresh',
+  summary: 'Field worker session — rotate the refresh token (the worker’s state re-checked; reuse revokes the chain)',
+  tags: fieldWorkerSelfTags,
+  request: { body: { content: jsonOf(fieldWorkerSelfComponents.FieldWorkerTokenRefreshRequest), required: true } },
+  responses: {
+    200: { description: 'OK', content: jsonOf(fieldWorkerSelfComponents.FieldWorkerFullSession) },
+    400: memberValidation,
+    401: errorResponse('auth.invalid_refresh · auth.refresh_concurrent'),
+    403: fieldWorkerNotActive,
+    429: errorResponse('Rate limited'),
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/field-worker/me',
+  summary: 'Field worker home — the worker’s own district and 6-digit code',
+  description:
+    'The worker’s bearer (`typ: field_worker_access`); the target is the worker registration the token names, checked against the link ' +
+    'and the worker’s `self` grant on every request (never an id from the path, query or body). `field_worker.self_read` on the `self` ' +
+    'dimension. The state is re-read on every request.',
+  tags: ['field-worker-self'],
+  responses: {
+    200: { description: 'The worker’s home', content: jsonOf(fieldWorkerSelfComponents.FieldWorkerSelfHome) },
+    401: errorResponse('auth.session_required'),
+    403: errorResponse('field_worker.not_active · authz.forbidden'),
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+
 const generator = new OpenApiGeneratorV31(registry.definitions);
 
 const doc = generator.generateDocument({

@@ -53,6 +53,9 @@ declare module 'fastify' {
      *  key. Created per request on the first gate (`??= {}`), ⛔ a decorated default. A handler that records who authorized
      *  an act passes `request.authorizations[key]` on unchanged — ⛔ never a recomputation from `scopeGrants` (TR13). */
     authorizations?: Record<string, rbac.VerifiedAuthorization>;
+    /** Story 13.3a — the signed-in FIELD WORKER's registration, set ONLY by `requireFieldWorkerSession` from the token checked against
+     *  the link and the `self` grant (I3). A worker route reads its target from HERE — ⛔ a path, query or body id. */
+    fieldWorker?: { readonly fieldWorkerId: string };
     /** Story 1.18 — the active Pariwar's in-force GEO TREE, loaded ONCE by scope-resolution
      *  alongside `scopeGrants` and consumed SYNCHRONOUSLY by every downstream permission gate.
      *  ⭐ `null` means this Pariwar has published NO tree — a first-class answer, not a degraded

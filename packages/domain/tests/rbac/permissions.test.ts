@@ -264,9 +264,12 @@ describe('PERMISSION_CATALOG', () => {
     // after the death, the list pariwar and the record district + step-up; `2026-11-27-510` DL8, under `-473` Q2 B; 98 -> 99
     // keys. Reuse-check: not reconciliation.review (the pool's statement), not claim.check_membership (the decision). 66 / 98
     // READ LIVE at 6536b8bb).
-    expect(PERMISSION_CATALOG_VERSION).toBe(67);
+    // 68 at Story 13.3a +3 (field_worker.self_read / .self_read_members / .self_plan — the `field_worker` role ONLY, `self`
+    // dimension; `2026-12-06-554` QE14, CONFIRMED by the Panel `-555` Q3 A; ONE bump for the three; 99 -> 102 keys. Reuse-check: not
+    // field_worker.read_code / .view (officers reading other people's records). 67 / 99 READ LIVE at d113a879).
+    expect(PERMISSION_CATALOG_VERSION).toBe(68);
     expect(PERMISSION_CATALOG.catalogVersion).toBe(PERMISSION_CATALOG_VERSION);
-    expect(PERMISSION_CATALOG.keys).toHaveLength(99);
+    expect(PERMISSION_CATALOG.keys).toHaveLength(102);
     expect([...PERMISSION_CATALOG.keys].sort()).toEqual(
       [...SEED_PERMISSION_KEYS].sort(),
     );

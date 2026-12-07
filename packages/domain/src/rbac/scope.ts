@@ -268,6 +268,13 @@ export function scopeContains(
   // live consumers, zero backlog consumers and no FR behind it. If a `self`-scoped
   // actor ever becomes real (`field_worker`, `scopeCeiling: 'self'`, permissions
   // currently empty), that story raises it WITH a live requirement attached.
+  // ⭐ Story 13.3a IS that story: the `field_worker` role now holds three `self` keys
+  // (`field_worker.self_read` / `.self_read_members` / `.self_plan` — `-555` Q3 A) and
+  // `GET /api/v1/field-worker/me` checks `self_read` against a `self` target (the
+  // worker's own registration id), which a worker's `self` grant passes by rule (2).
+  // This rule (4) is UNCHANGED and still reachable only by a `pariwar` grant holding
+  // a `self` key — today only `super_admin` (derived), who cannot present a worker
+  // token. ⛔ No logic changed here; `tests/rbac/scope.test.ts` covers both directions.
   if (target.dimension === 'self') {
     return grant.dimension === 'pariwar';
   }

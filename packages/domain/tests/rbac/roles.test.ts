@@ -95,11 +95,11 @@ describe('defaultRoleBundles — the seeded roles (FR-46)', () => {
     expect(bundleForRole('block_admin')?.scopeCeiling).toBe('block');
   });
 
-  it('sparse/empty bundles are allowed (media_comms, field_worker)', () => {
+  it('sparse/empty bundles are allowed (media_comms)', () => {
     // helpline_operator gained member.view_validity at Story 4.6; finance_officer gained
-    // reconciliation.review at Story 9.8 (the FR-50 "designated reconciliation reviewer"); the
-    // remaining two keep empty bundles at v1.
-    for (const role of ['media_comms', 'field_worker'] as const) {
+    // reconciliation.review at Story 9.8 (the FR-50 "designated reconciliation reviewer"); field_worker gained its
+    // three `self` keys at Story 13.3a (edited ON PURPOSE — `-555` Q3 A); media_comms keeps an empty bundle at v1.
+    for (const role of ['media_comms'] as const) {
       expect(bundleForRole(role)?.permissions).toEqual([]);
     }
   });
@@ -1115,8 +1115,12 @@ describe('Story 13.1 — `field_worker.register` (`2026-11-03-441` Q1 A; `-442` 
     }
   });
 
-  it('the `field_worker` bundle stays EMPTY (I14) — its own-read key is Story 13.3’s', () => {
-    expect(bundleForRole('field_worker')!.permissions).toEqual([]);
+  it('the `field_worker` bundle holds EXACTLY its three `self` keys (Story 13.3a — edited ON PURPOSE from 13.1’s “stays EMPTY (I14)”)', () => {
+    expect((bundleForRole('field_worker')!.permissions as readonly string[]).slice().sort()).toEqual([
+      'field_worker.self_plan',
+      'field_worker.self_read',
+      'field_worker.self_read_members',
+    ]);
     expect(bundleForRole('field_worker')!.scopeCeiling).toBe('self');
   });
 
@@ -1170,7 +1174,8 @@ describe('Story 13.1a — `field_worker.approve` / `.read_code` / `.view` (`2026
         expect((bundleForRole(role)!.permissions as readonly string[]).includes(key), `${role} ${key}`).toBe(false);
       }
     }
-    expect(bundleForRole('field_worker')!.permissions).toEqual([]);
+    // Story 13.3a (ON PURPOSE): the `field_worker` bundle is no longer empty — it holds ONLY its three `self` keys.
+    expect((bundleForRole('field_worker')!.permissions as readonly string[]).every((k) => k.startsWith('field_worker.self_'))).toBe(true);
     expect(defaultRoleBundles).toHaveLength(13);
   });
 
@@ -1474,5 +1479,19 @@ describe('Story 14.3 — `breach.manage` (`2026-11-20-467` DL3): the trust-wide 
     expect(hasPermission([{ pariwarId: P, role: 'pariwar_admin', scopeDimension: 'pariwar', scopeValue: P }], key, resource)).toBe(false);
     expect(hasPermission([{ pariwarId: P, role: 'auditor', scopeDimension: 'global', scopeValue: null }], key, resource)).toBe(false);
     expect(hasPermission([{ ...sa, scopeDimension: 'pariwar', scopeValue: P }], key, resource)).toBe(false);
+  });
+});
+
+describe('Story 13.3a — the field worker’s three `self` keys (AC6; `-555` Q3 A)', () => {
+  const holders = (key: string) =>
+    defaultRoleBundles
+      .filter((b) => (b.permissions as readonly string[]).includes(key))
+      .map((b) => b.role as string)
+      .sort();
+
+  it('each is held by the `field_worker` role ONLY (super_admin derives every key)', () => {
+    for (const key of ['field_worker.self_read', 'field_worker.self_read_members', 'field_worker.self_plan']) {
+      expect(holders(key).filter((r) => r !== 'super_admin'), key).toEqual(['field_worker']);
+    }
   });
 });

@@ -21,6 +21,7 @@ import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 
 import { MEMBER_SESSION_GUARD } from '../../src/modules/auth/shared/member-session-guard.js';
+import { FIELD_WORKER_SESSION_GUARD } from '../../src/modules/auth/shared/field-worker-session-guard.js';
 import { ADMIN_SESSION_GUARD } from '../../src/modules/auth/shared/session-guard.js';
 import { collectRoutes, getCollectedRoutes, type CollectedRoute } from '../../src/route-registry.js';
 import { createTestApp, teardown } from './_setup.js';
@@ -44,13 +45,15 @@ const KNOWN_INBOUND_WEBHOOKS: readonly string[] = [
 ];
 const BODY_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-/** Copied from login-wall.spec.ts: guarded ⇔ the admin-session OR the member-session guard is among the preHandlers. */
+/** Copied from login-wall.spec.ts: guarded ⇔ the admin-session, the member-session OR (Story 13.3a) a field-worker guard is among the preHandlers. */
 function hasSessionGuard(preHandlers: readonly unknown[]): boolean {
   return preHandlers.some(
     (h) =>
       typeof h === 'function' &&
       ((h as unknown as Record<symbol, unknown>)[ADMIN_SESSION_GUARD] === true ||
-        (h as unknown as Record<symbol, unknown>)[MEMBER_SESSION_GUARD] === true),
+        (h as unknown as Record<symbol, unknown>)[MEMBER_SESSION_GUARD] === true ||
+        // Story 13.3a — the field worker's two gates (`requireFieldWorkerSession`, and the token-only `requireFieldWorkerToken` on logout).
+        (h as unknown as Record<symbol, unknown>)[FIELD_WORKER_SESSION_GUARD] === true),
   );
 }
 

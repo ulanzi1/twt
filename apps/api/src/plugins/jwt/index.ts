@@ -22,6 +22,10 @@ import type { AppDeps } from '../../context.js';
 export const MEMBER_ACCESS_TYP = 'access';
 export const SIGNUP_CONTINUATION_TYP = 'signup_continuation';
 export const PARIWAR_SELECT_TYP = 'pariwar_select';
+/** Story 13.3a — a FIELD WORKER's access token (TR26: isolation is by `typ`; ⛔ `aud` anywhere). */
+export const FIELD_WORKER_ACCESS_TYP = 'field_worker_access';
+/** Story 13.3a — a field worker's Pariwar-choice token (more than one `active` registration). */
+export const FIELD_WORKER_PARIWAR_SELECT_TYP = 'field_worker_pariwar_select';
 
 /** Access-token claims (the member session bearer). */
 export interface MemberAccessClaims {
@@ -60,7 +64,41 @@ export interface PariwarSelectClaims {
   readonly jti: string;
 }
 
-export type MemberJwtClaims = MemberAccessClaims | SignupContinuationClaims | PariwarSelectClaims;
+/**
+ * Story 13.3a (`2026-12-06-554` item 3) — a FIELD WORKER's access token, signed by the member key. `sub` is the worker's PRINCIPAL
+ * (`users.id`), ⛔ a member id. `field_worker_id` and `pariwar_id` name the registration; the guard re-checks both against the grant and
+ * the link on every request (I3) — the token alone never decides. `device_id` scopes logout to this phone's refresh chain.
+ * ⛔ Accepted by `requireMemberSession` (its `typ` check) and by every admin route (a cookie session).
+ */
+export interface FieldWorkerAccessClaims {
+  readonly typ: typeof FIELD_WORKER_ACCESS_TYP;
+  /** users.id of the worker's principal. */
+  readonly sub: string;
+  readonly field_worker_id: string;
+  readonly pariwar_id: string;
+  readonly device_id: string;
+}
+
+/**
+ * Story 13.3a — a field worker's Pariwar-choice token: the member `PariwarSelectClaims` shape, but `sub` is the worker's LOGIN hash
+ * (`field_worker_login_index.blind_index`) and its own `typ`, so neither select route accepts the other's token. Single-use by `jti` in
+ * `member_pariwar_selects` (the worker reuses that registry).
+ */
+export interface FieldWorkerPariwarSelectClaims {
+  readonly typ: typeof FIELD_WORKER_PARIWAR_SELECT_TYP;
+  readonly sub: string;
+  readonly device_id: string;
+  readonly device_label?: string;
+  readonly masked_mobile?: string;
+  readonly jti: string;
+}
+
+export type MemberJwtClaims =
+  | MemberAccessClaims
+  | SignupContinuationClaims
+  | PariwarSelectClaims
+  | FieldWorkerAccessClaims
+  | FieldWorkerPariwarSelectClaims;
 
 declare module '@fastify/jwt' {
   interface FastifyJWT {

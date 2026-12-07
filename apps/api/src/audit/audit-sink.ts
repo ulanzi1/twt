@@ -70,6 +70,22 @@ export type AuthAuditEventType =
   | 'member_step_up.failure'
   | 'member_device.bound'
   | 'member_device.dropped'
+  // ── Story 13.3a — the FIELD WORKER's own sign-in (I8). AUDIT actions only — ⛔ ever `events_log` types (F10). The sign-in itself is
+  // ONE chained `field_worker.session_started` line written by `withCompensatingAudit` (⛔ in this emit union); everything else emits.
+  // Locators are `field_worker:<id>` (the sink's locator pattern has ⛔ `/`). ⛔ A mobile in any context (masked only).
+  //   pariwar_select_issued — the verify found more than one `active` registration and issued the Pariwar-choice token.
+  //   failure               — a worker select / issuance failure, or a guard mismatch (401). Ends in `.failure` ⇒ recorded as 401.
+  //   refresh / refresh.failure / reuse_revoked / logout — the worker's refresh chain.
+  //   session_refused       — the worker (or their principal) is not `active` (403 `field_worker.not_active` — `-555` Q2 A).
+  //   self_home_read        — the worker read their own district and code (`GET /api/v1/field-worker/me`).
+  | 'field_worker_login.pariwar_select_issued'
+  | 'field_worker_login.failure'
+  | 'field_worker_session.refresh'
+  | 'field_worker_session.refresh.failure'
+  | 'field_worker_session.reuse_revoked'
+  | 'field_worker_session.logout'
+  | 'field_worker.session_refused'
+  | 'field_worker.self_home_read'
   // ── Member first-signup creation surface (Story 3.6a, FR-1) ──────────────────
   // The signup-create endpoint that finally mints the member from the signup_continuation seam
   // (the FIRST production member.signup_initiated). Context carries masked-mobile (last-4) ONLY —

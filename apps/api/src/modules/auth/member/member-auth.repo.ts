@@ -578,3 +578,16 @@ export async function consumePariwarSelect(
   const exists = await pool.query(`SELECT 1 FROM member_pariwar_selects WHERE jti = $1 LIMIT 1`, [jti]);
   return (exists.rowCount ?? 0) === 0 ? 'unknown' : 'already';
 }
+
+/**
+ * Story 13.3a (Task 2.2) — the FIELD WORKER's Pariwar-choice jti lives in the SAME single-use registry (`member_pariwar_selects` — its
+ * `mobile_blind_index` column holds the worker's LOGIN hash for these rows). Named here, beside the member's, because this repo is the
+ * table's only reader; it IS `consumePariwarSelect` (the jti is unique across both kinds — a `randomUUID`).
+ */
+export async function consumeFieldWorkerPariwarSelect(
+  pool: pg.Pool,
+  jti: string,
+  now: Date,
+): Promise<'consumed' | 'already' | 'unknown'> {
+  return consumePariwarSelect(pool, jti, now);
+}

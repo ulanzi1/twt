@@ -24,6 +24,8 @@ import { requestContextHook } from './middleware/request-context/index.js';
 import { registerAuditLogModule } from './modules/audit-log/index.js';
 import { registerAdminAuthModule } from './modules/auth/admin/index.js';
 import { registerMemberAuthModule } from './modules/auth/member/index.js';
+import { registerFieldWorkerAuthRoutes } from './modules/auth/field-worker/index.js';
+import { registerFieldWorkerSelfModule } from './modules/field-worker-self/index.js';
 import { registerKycModule } from './modules/kyc/index.js';
 import { registerKnownPeopleModule } from './modules/known-people/index.js';
 import { registerModulesShelfModule } from './modules/modules-shelf/index.js';
@@ -423,6 +425,10 @@ export async function buildServer(deps: AppDeps, opts: BuildServerOptions = {}):
   registerMarketplaceModule(app, deps);
   // Story 13.1 — register a field worker (`field_worker.register`, district dimension) + allocate their attribution code.
   registerFieldWorkerModule(app, deps);
+  // Story 13.3a — the field worker's OWN app: the Pariwar choice, refresh and logout (the sign-in is the member login — `-558`) and
+  // the worker's home (`GET /api/v1/field-worker/me` — district + code, through 13.2's door).
+  registerFieldWorkerAuthRoutes(app, deps);
+  registerFieldWorkerSelfModule(app, deps);
   // Story 14.3 — the personal data breach register (`/api/v1/data-protection/…`; GLOBAL, `breach.manage`; decision `2026-11-20-467`).
   registerDataProtectionModule(app, deps);
   registerSurveyModule(app, deps);

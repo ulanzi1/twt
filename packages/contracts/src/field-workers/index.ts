@@ -111,3 +111,12 @@ export {
   FieldWorkerEndingAppealsOfQuery,
   FieldWorkerEndingAppealsOf,
 } from './dto.js';
+
+// Story 13.3a — the worker's OWN app (the Pariwar choice, refresh, home; logout has no body).
+export {
+  FieldWorkerSelectPariwarRequest,
+  FieldWorkerSelectPariwarResponse,
+  FieldWorkerTokenRefreshRequest,
+  FieldWorkerTokenRefreshResponse,
+  FieldWorkerSelfHome,
+} from './self.js';

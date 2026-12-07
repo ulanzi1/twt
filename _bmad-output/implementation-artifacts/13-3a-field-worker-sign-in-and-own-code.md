@@ -23,7 +23,7 @@ client); the governance record read by hand. v1.2: `bmad-create-story validate 1
 re-checked by hand. Facts marked [H] were re-read by hand; [V] come from a verifier's verbatim report. Treat every `apps/` / `packages/`
 claim as perishable: re-locate by FUNCTION, never by line, at Task 0.1.
 
-STATUS: in-progress (v1.13 — the device re-pass found one OPEN defect, D1, so the row went back from `review`; implemented at v1.8, the code review's patches applied at v1.9 and v1.10, committed at v1.11, `ci:local` 41 of 41 at v1.12; it was ready-for-dev at v1.7) — QA1 ANSWERED (`-557`, `f6959f57`); the one login ANSWERED (`-558`, `8071671b`); NO role choice / switch (`-560`, `71f91a68`); any membership counts + a member sign-out entry (`-561`, `10188d2c`). Open: Task 0.1 (the dev's
+STATUS: review (v1.14 — D1, the one defect the device re-pass found, is FIXED and re-checked on the device, and `ci:local` is 41 of 41 on the final code; F2 stays open as a deferral; implemented at v1.8, the code review's patches applied at v1.9 and v1.10, committed at v1.11, `ci:local` 41 of 41 at v1.12; it was ready-for-dev at v1.7) — QA1 ANSWERED (`-557`, `f6959f57`); the one login ANSWERED (`-558`, `8071671b`); NO role choice / switch (`-560`, `71f91a68`); any membership counts + a member sign-out entry (`-561`, `10188d2c`). Open: Task 0.1 (the dev's
 own preflight re-check). Task 0.4's Panel note is RULED (`-559`, Trustee-ratified, option A) — built by a NEW row `13-3d`, not here.
 
 GLYPH REGISTER: ⭐ = action / emphasis · ⚠ = hazard. Negations are written in PLAIN WORDS ("No …", "Do NOT …", "is NOT …"). (`⛔` appears
@@ -54,7 +54,7 @@ a FLOOR; a number belongs to the first COMMIT on any branch.
 
 # Story 13.3a: A Field Worker Signs In on Their Own Phone and Sees Their Own Code `[SURFACE]`
 
-Status: in-progress
+Status: review
 
 ## ⭐⭐ WHAT THIS STORY IS, IN ONE PARAGRAPH
 
@@ -848,7 +848,8 @@ suspended worker who is not a member is offered member signup like anyone else (
     signs in ⇒ member signup (INTERIM, as today; `13-3d` will refuse it) — then `adb shell pm clear <pkg>` (record that it wipes the stored
     language and `twt.deviceId`). TalkBack text via TAB / D-pad focus + TTS off; enabled state by `uiautomator dump`
     ([[project_installed_debug_apk_cannot_reach_metro]]).
-  - [ ] 8.2 (device re-pass, 2026-12-07) **D1:** fix the Pariwar choice rows so a two-line label grows the button at font 2.0 / 360 dp (e.g. `height="auto"` with a 56 dp `minHeight` and vertical padding — the Tamagui Button's own height is what `style={{ minHeight }}` fails to override), a render / source pin, then a DEVICE re-check of the choice at font 2.0 / 360 dp and at the default size. **F2:** decide — leave the loading cue as it is (it is not an AC-ratified state), make the spinner node a live region, or drop the cue; if it is kept, re-check it on a device with TalkBack ON. Re-run `ci:local` after any code change.
+  - [x] 8.2a (device re-pass, 2026-12-07) **D1 — FIXED** (`3e79bc60`) and RE-CHECKED on the device (Completion Notes, "D1 fixed and re-checked"): the Pariwar choice rows are `height="auto"` + a 56 dp `minH` + vertical padding, pinned by `worker-pariwar-select-layout.test.ts`; at font 2.0 / 360 dp a row is now 258 px tall where the defect was a fixed 168 px.
+  - [x] 8.2b **F2 — DEFERRED, not closed, not fixed:** the bare loading spinner's announcement is emitted but was not spoken under TalkBack in two cold starts (cause unproven). The cue is an addition of the code review, not an AC-ratified state; BigDev's "fix it" answered "fix D1 and re-check it", with F2 to be left as it is. Carried as deferral R13.3a-10; a re-check on a device with TalkBack ON is the way to reopen it.
 - [ ] **Task 9 — records at landing** (written AFTER the fast-forward, the 12.4b / 12.6 / 13.3 precedent)
   - [ ] 9.1 Roster: Row 64 (d) dated line (`13-3a` landed); Row 64 (c) stays OPEN (the form's purposes vs sign-in, the audit, AND the login index
     — a fixed-namespace hash of EVERY worker's number incl. never-approved and ended ones, the backfill decrypting each once — BigDev with counsel);
@@ -1299,7 +1300,7 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story`, 2026-12-07, worktree `.cl
   204 after the API returned. A suspended worker who is not signed in and not a member reaches member signup (the ratified interim). **M3** `pm clear` wiped the stored language, `twt.deviceId`, every session and the worker copy; the app then opened on the Hindi login.
   **DEFECT D1 (OPEN; AC9 / Task 8 — max font at 360 dp):** the Pariwar choice rows overflow at font 2.0 and 360 dp — the two-line label (name + district) fills the whole 56 dp button, flush to the top edge with the second line on the bottom edge (button
   bounds 168 px = 56 dp fixed; the triager viewed the screenshot). Cause, by reading: `WorkerPariwarSelect.tsx` sets `style={{ minHeight }}` on a Tamagui Button, which does not override the Button's own fixed height. The first pass never checked this screen at
-  that size. NOT fixed — Task 8.2. **FINDING F2 (OPEN; family 13 (d); cause UNPROVEN):** the bare loading spinner is labelled and the app DID emit its announcement (proved with TalkBack off through `uiautomator events`: one TYPE_ANNOUNCEMENT "लोड हो रहा है…",
+  that size. NOT fixed at that time — FIXED afterwards (`3e79bc60`); see "D1 fixed and re-checked" below (Task 8.2a). **FINDING F2 (OPEN; family 13 (d); cause UNPROVEN):** the bare loading spinner is labelled and the app DID emit its announcement (proved with TalkBack off through `uiautomator events`: one TYPE_ANNOUNCEMENT "लोड हो रहा है…",
   ~5.5 s after the window appeared), but with TalkBack ON it was not spoken in two cold starts with the API frozen; the spinner is a labelled non-focusable node (not a TAB stop); in the real-500 run (W4) it WAS spoken, ~1 s after launch. The loading cue is an
   addition of the review, not an AC-ratified state; the error and offline lines and the Try-again press were all spoken. **OBSERVATIONS (not 13.3a defects; for BigDev):** O1 the phone fires member endpoints (`pool-contributors` about every 60 s, plus a burst of five at a
   cold start) that answer 401 — also at the signed-OUT login screen, so not worker-specific and not in this branch's diff; O2 at a TalkBack cold start the app first speaks "TWT P0-5 Prototype / Navigate up / (claim)" before the worker heading — a member route briefly
@@ -1308,6 +1309,20 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story`, 2026-12-07, worktree `.cl
   `--rm`, so stopping it removed it and its seed — recovery after an API return is attested only by W3 and W6); what TalkBack SPEAKS for the busy "हाँ" button (Enter and D-pad-centre did not activate it, and after a rapid double-tap TAB skipped both disabled buttons);
   the optional "Last updated" with a DATE after midnight (not attempted); the OTP local-save-failure screen and the TypeError offline arm (out of scope — covered by tests). The pass did not follow Task 8's order (a `pm clear` came before the last worker legs).
   CLEANUP: seed spec deleted; API, Metro and the emulator stopped; the container removed; the `.env` copies the pass made removed (byte-identical to main's); `apps/mobile/android` (1.2 GB, git-ignored) left. This supersedes owed item (b) above, except D1, F2 and the not-attested legs.
+
+- **D1 fixed and re-checked (2026-12-07 23:59 – 2026-12-08 00:31; `3e79bc60`).** THE FIX: `WorkerPariwarSelect.tsx`'s registration rows are `height="auto"` + `minH={FIELD_TOUCH_TARGET}` + `py="$2"` (they were `style={{ minHeight }}`, which a Tamagui
+  Button's own fixed height overrides) — the recipe already shipped in `NomineeMarkControl.tsx`; a comment says why. A new source pin, `worker-pariwar-select-layout.test.ts` (4 tests), keeps the props from being tidied back (the render harness mocks
+  Tamagui, so the layout itself is proved on a device): with the old style planted, 2 of its 4 went red, and the file was restored byte-identical. Full mobile suite 160 files / 3,251 tests; typecheck, ESLint, microcopy and friction green; no copy, no i18n key.
+  THE DEVICE RE-CHECK (HEAD `3e79bc60`, Pixel_9, Hindi; the implementer's notes re-read, the 2x screenshot viewed and the row bounds read from the dumps by the triager): this worktree's debug APK reinstalled (native deps unchanged), a throwaway PostgreSQL 16.16
+  on :5471 (232 migrations) seeded through the real routes (one worker active in Alpha / Gaya and Beta / Nalanda). The served bundle was proved to hold the fix (the row Button's props `height: "auto"`, `minH`, `py: "$2"`, no `minHeight`, no `style`; the previous
+  pass's bundle held `style: { minHeight }`). **R1 default size:** rows 147 px (56 dp) with ~22 px above and below the two lines; choosing Beta called `select-pariwar` (200) and showed Nalanda's home with the seeded code. **R2 font 2.0 and 360 dp:** each row 258 px
+  tall (the defect was a FIXED 168 px), 24 px of padding above the first line and below the second on both rows, "Gaya" and "Nalanda" fully inside their buttons; tapping a row selected it. **R3 TalkBack (TTS off, logcat):** TAB 1 "Alpha Pariwar, Gaya. Button",
+  TAB 2 "Beta Pariwar, Nalanda. Button"; the inner name and district lines are not separate stops. **R4 reset:** the bounds are identical to R1. Two small observations, neither a defect against the fix: each stop logs two speech lines (the label, then the label
+  with "Button") naming the same node; the dev client's "Open debugger to view warnings" toast is a focus stop (dev-build chrome). The AVD's arrival state was restored, the container removed, the seed spec deleted, the `.env` copies removed (byte-identical to main's);
+  `apps/mobile/android` left. The screenshots and notes are in the session scratchpad, NOT the repo. THE SECOND `ci:local`: **41 of 41 green on `3e79bc60`, attempt 1**, 2026-12-08 00:16:20 – 00:31:41 (15 min 21 s), against a FRESH container (PostgreSQL 16.16, 232
+  migrations); the live-DB phase gave the same per-package numbers as at `8841df6e` (domain 9,492, api 3,863, jobs 2,466, public 826, channels 468, validity-service 284, niyamavali-engine 144, events 53, queue 4; the same two skipped tests, still not identified), the D1 pin
+  ran, no field-worker file was skipped, and the run left the worktree unchanged. STILL OWED before landing: BigDev's reads (the third reused line `loading`; the Hindi "Last updated" with the Latin "pm"); Task 9; a first push with an explicit refspec. Open and tracked, not fixed:
+  F2 (R13.3a-10), and the observations R13.3a-11 / -12 (deferred-work.md); the not-attested legs stay not attested.
 
 ### File List
 - `_bmad-output/implementation-artifacts/13-3a-field-worker-sign-in-and-own-code.md`
@@ -1472,6 +1487,12 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story`, 2026-12-07, worktree `.cl
 - `apps/mobile/tests/unit/member-sign-out-bounded.test.ts` (new)
 - `packages/domain/tests/integration/rls/_field-worker-login-shared.ts`
 
+
+#### D1 fix (2026-12-07, `3e79bc60`) — files
+
+- `apps/mobile/components/field-worker/WorkerPariwarSelect.tsx` (edited again)
+- `apps/mobile/tests/unit/worker-pariwar-select-layout.test.ts` (new)
+
 ### Change Log
 
 - **v1.0 — 2026-12-07 — CREATED** by `bmad-create-story 13.3a` on `story/13-3a-field-worker-sign-in-and-own-code` in its own worktree, cut
@@ -1572,3 +1593,8 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story`, 2026-12-07, worktree `.cl
   login at ~1 s, logout 401 → refresh 200 → logout 204, every refresh row revoked, no theft line), decision B2 (the member's logout bounded: the login ~15–17 s after the tap with the server frozen), an unreachable refresh read as OFFLINE with the saved code and the session kept, the offline "Try again",
   and the error and loading announcements (the error line, the offline line and the Try-again press were spoken). FOUND: **D1** — the Pariwar choice overflows at font 2.0 / 360 dp (Task 8.2, OPEN); **F2** — the bare loading spinner's announcement is emitted but was not spoken under TalkBack in two cold starts (cause unproven; Task 8.2).
   Not attested: the W4 recovery press, what TalkBack speaks for the busy "हाँ" button, the "Last updated" date form. Observations O1–O5 for BigDev. The code is unchanged since `5eabc487`; this is a records commit. Ledger 2026-12-07t. Records only.
+
+- **v1.14 — 2026-12-08 — D1 FIXED, RE-CHECKED ON THE DEVICE, `ci:local` 41 of 41 AGAIN; the story goes back to `review`.** The Pariwar choice rows now grow with their two-line label (`3e79bc60`, committed 2026-12-07 23:59): at font 2.0 / 360 dp a row is 258 px tall where the
+  defect was a fixed 168 px, with even padding, the whole label inside, selection and the TalkBack stops unchanged (Completion Notes, "D1 fixed and re-checked"). Task 8.2 is split: 8.2a (D1) checked; 8.2b (F2, the loading announcement not spoken under TalkBack, cause unproven) DEFERRED — not
+  fixed, not closed — as R13.3a-10, with two of the pass's observations carried as R13.3a-11 (a member route briefly focused at a TalkBack cold start) and R13.3a-12 (member endpoints polled with no bearer, also at the login screen; pre-existing). `ci:local` attempt 1 on `3e79bc60`: 41 of 41,
+  15 min 21 s, a fresh PostgreSQL 16.16 container. STILL OWED before landing: BigDev's reads (`loading`; the Hindi "Last updated" with the Latin "pm"), Task 9, a first push with an explicit refspec. Ledger 2026-12-08a. Records only.

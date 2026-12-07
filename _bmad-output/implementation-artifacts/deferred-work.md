@@ -4,6 +4,14 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: device re-pass of 13-3a-field-worker-sign-in-and-own-code.md (2026-12-07 / 12-08, HEAD aeddb218 and 3e79bc60)
+
+> The device re-pass (Task 8) found one defect (D1 — fixed, not here) and the items below, which are NOT fixed. Evidence: the session scratchpad, not the repo.
+
+- **R13.3a-10 — F2: the bare loading spinner's announcement is emitted but was not spoken under TalkBack** [`apps/mobile/app/(field-worker)/field-worker/index.tsx` — the `loadingBare` effect and the labelled `Spinner`] → owner: this story's reopening, or the accessibility audit (11b.8). The app DID emit one TYPE_ANNOUNCEMENT "लोड हो रहा है…" (proved with TalkBack off, ~5.5 s after the window appeared), but with TalkBack ON it was not spoken in two cold starts with the API frozen; in a real-500 run it WAS spoken (~1 s after launch). The spinner is a labelled non-focusable node (not a TAB stop). The cause is UNPROVEN (a competing focus announcement at cold start is a guess). The cue is an addition of the code review, not an AC-ratified state; the error line, the offline line and the Try-again press were all spoken. Possible fixes, none tried: a polite live region on the spinner node; making the node a focus stop; dropping the cue. Trigger: an accessibility audit, or a TalkBack user who reports no sign of progress.
+- **R13.3a-11 — O2: at a TalkBack cold start the app first speaks a MEMBER route before a signed-in worker's heading** [`apps/mobile/app/_layout.tsx` `useRootGuard`; the initial route `/` resolves to `(claim)/index`] → owner: the root-guard owner. Observed: "TWT P0-5 Prototype / Navigate up. Button / (claim) / Navigate up. Button" BEFORE "नमस्ते. Heading". A member route is briefly focused before the guard redirects the worker home; NOT traced whether anything of the claim screen is VISIBLE to a worker for that moment (AC11 says a worker is sent to their own home). Trigger: a worker reports seeing a claim screen, or the accessibility audit (11b.8).
+- **R13.3a-12 — O1: the phone calls member endpoints with no bearer, about every 60 s and in a burst of five at a cold start, and they answer 401** [`pool-contributors`, `lock-in-status`, `active-contribution`, `vyawastha-shulk`; seen in the API log] → no owner (pre-existing; the member app; ALSO at the signed-OUT login screen, so not worker-specific, and not in this branch's diff). Trigger: API log noise, or a rate-limit hit on the member routes.
+
 ## Deferred from: code review of 13-3a-field-worker-sign-in-and-own-code.md (2026-12-07, round 2 — the patch diff over HEAD 54eec53f)
 
 > Second round, over the patches the first round's findings produced. Two items are new; one extends R13.3a-1 (below). The decision-needed and the 15 patch findings are in the story's `### Review Findings — round 2`.

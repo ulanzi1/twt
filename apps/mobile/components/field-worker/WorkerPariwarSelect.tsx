@@ -89,9 +89,15 @@ export function WorkerPariwarSelect({
     <YStack gap="$4" testID="worker-pariwar-select">
       <H2 accessibilityRole="header">{t('select.title')}</H2>
       {registrations.map((r) => (
+        // A row is TWO lines (the Pariwar's name, then the worker's district), so it must GROW with the text: `height="auto"` plus a 56 dp
+        // `minH`. `style={{ minHeight }}` did NOT — a Tamagui Button's own fixed height wins — and on the device at font 2.0 / 360 dp the two
+        // lines filled the whole 56 dp button, flush to both edges (the 2026-12-07 device re-pass, Task 8.2 D1). The render harness mocks
+        // Tamagui, so the layout is proved on a device, not by a test (`worker-pariwar-select-layout.test.ts` pins only that the props stay).
         <Button
           key={r.pariwarId}
-          style={{ minHeight: FIELD_TOUCH_TARGET }}
+          height="auto"
+          minH={FIELD_TOUCH_TARGET}
+          py="$2"
           noTextWrap
           disabled={locked}
           accessibilityRole="button"

@@ -8587,6 +8587,11 @@ is audited before anything is released; the index on `member_attribution (pariwa
 > 2026-12-07, ⏳ ruled (A from code entry for four calendar months — suggested; B no name before Submit; C not listed). Until the ruling,
 > the name before Submit stays switched off in production (Row 64 (a)). The text above is kept as written.
 
+> ⭐ **2026-12-07 — RULED, [`2026-12-07-556`](../../.decision-log.md#decision-2026-12-07-556)** (Trustee-ratified, DR + KB): Q1 A — before
+> Submit, the worker sees the person's name once it is recorded, for four calendar months from the day the code was entered
+> (`member_attribution.captured_at`); on Submit, `-555`'s window applies. BigDev's reading confirmed; ⛔ longer switched off pending the
+> Panel (Row 64 (a) MET). The text above is kept as written.
+
 ### Story 13.3c: A Field Worker Plans Their Own Visits `[SURFACE]`
 
 > ⚠ **Added 2026-12-06** under [`2026-12-06-554`](../../.decision-log.md#decision-2026-12-06-554) (Story 13.3's QE1, QE6). The row is `13-3c-field-worker-visit-plan` (`backlog`). Source: Story 13.3

@@ -520,7 +520,8 @@ signed-in worker who is suspended mid-session is refused on the next request wit
 > ⭐ **2026-12-06 — RULED, `2026-12-06-555`** (Trustee-ratified, DR + KB; the note SENT, inferred from the relay). **PQ1:** B with A′'s date for four
 > calendar months from Submit, then A′ (NOT as put; NOT our suggestion, which was A) — name + join date + three steps, then date + steps; the fee words as put.
 > ⚠ Before Submit: BigDev's reading *"Name from code entry"* — wider than the ruling's words; built by `13-3b`, switched off in production
-> until the Panel confirms (Row 64 (a)). **PQ2:** A. **PQ-K:** A — the three keys confirmed (Row 48 (i) — 13.3's contribution discharged).
+> until the Panel confirms (Row 64 (a)). **2026-12-07 — CONFIRMED, `2026-12-07-556`** (DR + KB, Q1 A): the name before Submit once it is
+> recorded, for four calendar months from the day the code was entered; no longer switched off pending the Panel. **PQ2:** A. **PQ-K:** A — the three keys confirmed (Row 48 (i) — 13.3's contribution discharged).
 > Told T1–T4: not objected. The sign-in stays one factor (BigDev: *"Keep OTP only (Recommended)"*; `-554` item 3) — its cost now includes the
 > names of people who joined in the last four months. Everything below is the questions as they were put.
 
@@ -581,6 +582,9 @@ their progress; whether the recruitment form's purposes reach app login, activit
   — `name` present only while `today_IST < joinedOn + 4 calendar months` (and, before Submit, from code entry — switched off in production
   until the Panel confirms), `joinedOn` = the Submit day (null before Submit). The withheld list stands (NO phone, ID, document, nominee,
   health answer, UTR, amount, member id); the mutant tests of AC10 now also fail a name shown OUTSIDE its window.
+  ⭐ **2026-12-07 — `2026-12-07-556` (Q1 A):** before Submit, `name` is present once recorded and while `today_IST < codeEnteredOn + 4 calendar
+  months` (`codeEnteredOn` = `member_attribution.captured_at`, IST); not switched off in production pending the Panel. The mutant tests also
+  fail a before-Submit name shown outside that window.
 - **I7 — no Tier-1 decrypt on a worker route.** A KMS spy asserts zero DECRYPT calls on every `/api/v1/field-worker/…` route; the only KMS touch is the login lookup's HMAC(s)
   (QE15). QE15 (A)'s one-off backfill decrypts — it is a script, never a route.
   ⭐ **2026-12-06 — NO LONGER HOLDS for the people read (`13-3b`), `2026-12-06-555` Q1:** each named line decrypts the member's name (Tier-1) — batched,
@@ -800,3 +804,4 @@ Re-read the exact code strings the member OTP uses at Task 0.1 and reuse them; t
 - **2026-12-07 — the ruling LANDED.** Decision `2026-12-06-555` and its records on `main` by fast-forward — PR #378, `b1313203..0d278f28`, 2 commits, SHAs unchanged, `scripts/land.sh 378`; `ci.yml` 41/41 on the PR at `0d278f28` (run `47685546387`, attempt 1). `main`'s own run for the PR #377 landing (`b1313203`, run `47683797015`): 41/41. `code-escrow-mirror` red on `b1313203`, as on every `main` push (its secret is unset — pre-existing). `main`'s own run for `0d278f28` (run `47688243489`): 41/41; `code-escrow-mirror` red there too, same cause. Ledger 2026-12-07a. No code.
 - **2026-12-07 — a follow-up Panel note WRITTEN, ⛔ SENT:** `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-07-13-3b-name-before-submit.md` — whether the worker's app names a person who entered the code but has not pressed Submit, and for how long (A: from code entry, four calendar months — suggested, BigDev's reading of `-555`; B: no name before Submit — as built until ruled; C: not listed before Submit). The deciding fact: an unfinished registration is never removed on its own (only its ID photos, after 30 days). Gates Row 64 (a)'s open half. Ledger 2026-12-07b. No code.
 - **2026-12-07 — the follow-up note SENT** (BigDev: *"panel note sent"*; the channel and the time not recorded). It was committed at `270ca727`; the E4 commands were run after sending, on that commit, and all eight returned results. Dated lines: the note's status, roster Row 64, the `epics.md` 13.3b ruling block. Awaiting the ruling; until then the name before Submit stays switched off in production. Ledger 2026-12-07c. No code.
+- **2026-12-07 — the follow-up RULED.** Decision `2026-12-07-556` (Trustee-ratified, DR + KB; *"Q1 option A"*), committed alone (`57ac60f2`): before Submit, the worker sees the name once recorded, for four calendar months from the day the code was entered; on Submit, `-555`'s window. BigDev's reading of `-555` confirmed. Dated lines: the note's ruling block, the decision pointer (PQ1 ruling) and AC7, roster Row 64 (a) MET, the `epics.md` 13.3b block, the `13-3b` row comment. Ledger 2026-12-07d. No code.

@@ -1,5 +1,7 @@
 # Trustee Panel routing note — a field worker's app: whose name it shows before a person has finished joining, and for how long
 
+> **Status: SENT and RULED 2026-12-07 — [Decision 2026-12-07-556](../../.decision-log.md#decision-2026-12-07-556)** (Trustee-ratified,
+> DR + KB; relayed by BigDev). The SENT line below is kept.
 > **Status: SENT 2026-12-07** (BigDev: *"panel note sent"*). Not recorded: the channel, the send time, and whether the text sent is
 > identical to this file as committed at `270ca727`. The E4 commands were run AFTER sending, on `270ca727`: all eight returned results
 > (`identity-document-sweep.ts` among the last command's hits). ⏳ Awaiting the ruling. The original status line follows.
@@ -26,10 +28,18 @@ and for how long?"* That is a question about people, ⛔ about code.
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-07 — Decision `2026-12-07-556` (Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new
-> decision id. ⭐ Everything below is then kept **unedited** as the question **as it was put** ([[feedback_supersede_never_reinterpret]]).
+> As relayed by BigDev: *"by DR and KB / Q1 option A"*.
+>
+> - **Q1 — A** (our suggestion — a match): the worker sees the name of a person who has entered their code but has not pressed Submit,
+>   once the name is recorded, for four calendar months from the day the code was entered; on Submit, the name follows the 6 December
+>   rule (four months from Submit). The starting day is the code-entry day, as put (the "Still uncertain" alternative was not chosen).
+> - This confirms BigDev's reading of `-555` (*"Name from code entry"*). Roster Row 64 (a) is MET in full.
+>
+> ⚠ ⛔ NOT covered (see the decision): counsel's questions (Row 64 (b)); how long an unfinished registration is KEPT; whether the code
+> step should tell the person the worker will see their name.
+> Everything below is **unedited** — the question **as it was put** ([[feedback_supersede_never_reinterpret]]).
 
 ---
 

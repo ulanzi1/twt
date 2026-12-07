@@ -1611,6 +1611,20 @@
       "when": 1797999600000,
       "tag": "0230_marketplace-module-archive-sweep",
       "breakpoints": true
+    },
+    {
+      "idx": 231,
+      "version": "7",
+      "when": 1797999660000,
+      "tag": "0231_field-worker-identity-type",
+      "breakpoints": true
+    },
+    {
+      "idx": 232,
+      "version": "7",
+      "when": 1797999720000,
+      "tag": "0232_field-worker-login",
+      "breakpoints": true
     }
   ]
 }

@@ -309,6 +309,9 @@ export const MEMBER_IDENTITY_DOCUMENT_FIELD_CLASS = encryptionRuntime.MEMBER_IDE
  */
 export const FIELD_WORKER_FIELD_CLASS = encryptionRuntime.FIELD_WORKER_FIELD_CLASS;
 export const FIELD_WORKER_MOBILE_FIELD_CLASS = encryptionRuntime.FIELD_WORKER_MOBILE_FIELD_CLASS;
+/** Story 13.3a — the field worker's LOGIN hash class and its fixed namespace (re-exported; declared in @twt/domain). */
+export const FIELD_WORKER_LOGIN_FIELD_CLASS = encryptionRuntime.FIELD_WORKER_LOGIN_FIELD_CLASS;
+export const FIELD_WORKER_LOGIN_NAMESPACE = encryptionRuntime.FIELD_WORKER_LOGIN_NAMESPACE;
 
 /**
  * Story 6.23a (NW13, NW14) — the APPROVAL-OVER-WARNING record's Tier-1 field class. The late-warning reason's note

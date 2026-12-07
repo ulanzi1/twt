@@ -9,7 +9,8 @@
 //     which is the MEMBER login key (`member_mobile` under `MEMBER_IDENTITY_NAMESPACE`): reusing it would make a worker row
 //     joinable to a member's login hash.
 // Normalisation (`normalizeMobile`) and the name rules are the handler's content checks and run BEFORE this module; it
-// takes the already-normalised values. Each call fires one KMS audit line (TR5: three per registration, asynchronous).
+// takes the already-normalised values. Each call fires one KMS audit line (TR5: three per registration, asynchronous — FOUR since
+// Story 13.3a: the registration route also computes the worker's LOGIN hash through `fieldWorkerLoginIndexFor`, BESIDE the seal — `-557`).
 //
 // ⛔ NEVER log a plaintext or a decrypted value; ⛔ never put one in an event payload, an audit line or an error body (I8).
 // Story 13.1a added the DECRYPT (`decryptFieldWorkerField`) for its audited reads (AD9) — called only AFTER the caller has
@@ -44,6 +45,15 @@ export async function encryptFieldWorkerField(value: string, pariwarId: string, 
 /** The keyed hash of a NORMALISED E.164 mobile (`normalizeMobile`'s output), bound to the worker's REAL Pariwar. */
 export function fieldWorkerMobileIndex(e164: string, pariwarId: string, enc: EncryptionDeps): Promise<string> {
   return encryption.blindIndex(FIELD_WORKER_MOBILE_FIELD_CLASS, e164, { pariwarId }, enc.kms, enc.hmacKeyRef);
+}
+
+/**
+ * Story 13.3a (`2026-12-07-557` item 1; TR35, TR37) — the worker's LOGIN hash: the keyed hash of the SAME normalised E.164 the seal
+ * receives, under the class `field_worker_login` and its FIXED namespace (the domain helper sets it — a caller cannot pass a Pariwar).
+ * Computed BESIDE `sealFieldWorkerIdentity`, ⛔ inside it (13.1's handler unit test mocks this module export by export). One KMS HMAC.
+ */
+export function fieldWorkerLoginIndexFor(e164: string, enc: EncryptionDeps): Promise<string> {
+  return encryption.fieldWorkerLoginIndex(e164, enc);
 }
 
 /**

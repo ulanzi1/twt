@@ -257,12 +257,13 @@ describe.skipIf(!hasDatabase)('Story 13.1 — register a field worker through HT
       expect(encrypt).not.toHaveBeenCalled();
       expect(hmac).not.toHaveBeenCalled();
       await expectNothingWritten(p);
-      // CONTROL (review R3-5): the SAME spies see a LISTED district's two encrypts and one keyed hash — so "not called" above means
-      // the check ran first, not that the spies are deaf.
+      // CONTROL (review R3-5): the SAME spies see a LISTED district's two encrypts and TWO keyed hashes — so "not called" above means
+      // the check ran first, not that the spies are deaf. ⭐ 1 → 2 ON PURPOSE (Story 13.3a, `2026-12-07-557` item 1): the per-Pariwar
+      // mobile index AND the worker's LOGIN hash, both computed after the district check.
       const ok = await h.register(client, p, body('Patna'));
       expect(ok.statusCode, ok.body).toBe(201);
       expect(encrypt).toHaveBeenCalledTimes(2);
-      expect(hmac).toHaveBeenCalledTimes(1);
+      expect(hmac).toHaveBeenCalledTimes(2);
     } finally {
       encrypt.mockRestore();
       hmac.mockRestore();

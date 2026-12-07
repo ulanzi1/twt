@@ -39,6 +39,8 @@ vi.mock('@twt/domain', async (importOriginal) => {
         calls.register.push(input);
         return { eventId: 'e', eventVersion: 1, state: 'pending_kyc', kycStatus: 'pending' };
       }),
+      // Story 13.3a (TR35) — the login index row, written in the registration's own transaction.
+      insertLoginIndex: vi.fn(async () => undefined),
     },
     audit: {
       ...actual.audit,
@@ -65,6 +67,8 @@ vi.mock('../../src/modules/multi-tenant/scope-tx.js', () => ({
 vi.mock('../../src/modules/auth/admin/admin-auth.repo.js', () => ({ getDisplayName: vi.fn(async () => 'Asha Verma') }));
 vi.mock('../../src/modules/field-worker/field-worker-crypto.js', () => ({
   sealFieldWorkerIdentity: vi.fn(async () => ({ nameCiphertext: 'enc:v1:n', mobileCiphertext: 'enc:v1:m', mobileBlindIndex: 'idx' })),
+  // Story 13.3a (TR35) — the login hash, computed BESIDE the seal.
+  fieldWorkerLoginIndexFor: vi.fn(async () => 'login-idx'),
 }));
 vi.mock('../../src/modules/field-worker/attribution-code-access.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/modules/field-worker/attribution-code-access.js')>();

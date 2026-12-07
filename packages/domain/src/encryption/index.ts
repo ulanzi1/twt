@@ -82,8 +82,13 @@ export {
   // Story 13.1 (QE4) — the field worker's Tier-1 class (name, mobile) and its disjoint mobile blind-index class.
   FIELD_WORKER_FIELD_CLASS,
   FIELD_WORKER_MOBILE_FIELD_CLASS,
+  // Story 13.3a — the field worker's LOGIN hash class and its fixed namespace (`-557`).
+  FIELD_WORKER_LOGIN_FIELD_CLASS,
+  FIELD_WORKER_LOGIN_NAMESPACE,
   type FieldCryptoDeps,
 } from './field-classes.js';
+// Story 13.3a — the field worker's LOGIN index (fixed namespace inside both helpers).
+export { fieldWorkerLoginIndex, fieldWorkerLoginIndexMany } from './field-worker-login.js';
 export {
   encryptDeviceToken,
   decryptDeviceToken,

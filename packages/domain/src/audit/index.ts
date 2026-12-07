@@ -22,3 +22,5 @@ export {
   type AuditChainContent,
   type ChainVerificationResult,
 } from './hash-chain.js';
+// Story 13.3a — the KMS audit hook, moved here from apps/api so apps/jobs can install the same one (D10-1.5).
+export { createKmsAuditHook, kmsEventToAuditInput } from './kms-audit-hook.js';

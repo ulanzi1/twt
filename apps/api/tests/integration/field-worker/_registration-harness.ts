@@ -235,6 +235,15 @@ export async function createHarness(): Promise<Harness> {
       // Code review CB51: `reads.spec.ts` seeds `fw` delivery reports for its send rows; they go with them, never as orphans.
       await c.query(`DELETE FROM sms_send_deliveries WHERE send_kind = 'fw' AND pariwar_id = ANY($1)`, [createdPariwars]);
       await c.query('DELETE FROM field_worker_code_sms_sends WHERE pariwar_id = ANY($1)', [createdPariwars]);
+      // Story 13.3a — the worker's login rows go before the workers (replica mode disables their FKs; an orphan index row would
+      // still answer a later sign-in lookup): the refresh tokens, the role grants and the `users` row of each linked principal, the
+      // link, and the login index (written by every registration through the route — `-557`).
+      const workerUsers = (await c.query<{ id: string }>('SELECT user_id AS id FROM field_worker_logins WHERE pariwar_id = ANY($1)', [createdPariwars])).rows.map((r) => r.id);
+      await c.query('DELETE FROM field_worker_refresh_tokens WHERE pariwar_id = ANY($1)', [createdPariwars]);
+      await c.query('DELETE FROM role_grants WHERE user_id = ANY($1::uuid[])', [workerUsers]);
+      await c.query('DELETE FROM field_worker_logins WHERE pariwar_id = ANY($1)', [createdPariwars]);
+      await c.query('DELETE FROM users WHERE id = ANY($1::uuid[])', [workerUsers]);
+      await c.query('DELETE FROM field_worker_login_index WHERE pariwar_id = ANY($1)', [createdPariwars]);
       await c.query('DELETE FROM field_workers WHERE pariwar_id = ANY($1)', [createdPariwars]);
       await c.query('DELETE FROM events_log WHERE pariwar_id = ANY($1) AND stream_id = ANY($2)', [createdPariwars, streams]);
       await c.query('DELETE FROM geo_tree_versions WHERE pariwar_id = ANY($1)', [createdPariwars]);

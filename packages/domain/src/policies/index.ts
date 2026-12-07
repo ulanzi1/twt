@@ -335,3 +335,5 @@ export * from './field-worker-notice-emails-rls.js';
 // Story 13.1f (0207) — field_worker_ending_appeals tenant-isolation policies (select / insert / update, ⛔ `FOR ALL`, ⛔ DELETE). The
 // appeal's write guard (0207's trigger) is ORTHOGONAL.
 export * from './field-worker-ending-appeals-rls.js';
+// Story 13.3a (0232) — the login index and the link (tenant select + insert) and the worker refresh tokens (global carve-out).
+export * from './field-worker-login-rls.js';

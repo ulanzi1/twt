@@ -32,8 +32,11 @@ import type { UserId } from '../ids/index.js';
 // no guard at all). The pattern is written LITERALLY in each `check()` template (not interpolated
 // via `${}`, which drizzle would bind as a query parameter — invalid inside DDL).
 
-/** §3.13 extensible identity discriminator. v1 seeds `admin`; others extend later. */
-export const identityTypeEnum = pgEnum('identity_type', ['admin']);
+/**
+ * §3.13 extensible identity discriminator. v1 seeds `admin`; Story 13.3a adds `field_worker` (migration 0231 — a worker's principal,
+ * written at the worker's first sign-in with the value SET EXPLICITLY: the column DEFAULTs to `admin`, TR24).
+ */
+export const identityTypeEnum = pgEnum('identity_type', ['admin', 'field_worker']);
 
 /** Account lifecycle. `suspended` is the FR-56 hostile-admin / off-boarding state. */
 export const userStatusEnum = pgEnum('user_status', ['active', 'suspended', 'disabled']);
@@ -45,7 +48,7 @@ export const users = pgTable(
     // `UserId` at the TS layer (compile-time only; the column is a plain pg `uuid`).
     id: uuid('id').defaultRandom().primaryKey().$type<UserId>(),
 
-    // The identity discriminator (v1: every row is `admin`).
+    // The identity discriminator (`admin`; since Story 13.3a also `field_worker` — always written explicitly for a worker).
     identityType: identityTypeEnum('identity_type').notNull().default('admin'),
 
     // Account lifecycle (default active). FR-56 suspension flips this + cascades

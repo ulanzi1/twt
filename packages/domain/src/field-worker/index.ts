@@ -54,3 +54,5 @@ export * from './ending-appeal-events.js';
 export * from './ending-appeal-state.js';
 export * from './ending-appeal-commands.js';
 export * from './ending-appeal-read.js';
+// Story 13.3a — the LOGIN index writer (registration's own transaction, `-557`).
+export * from './login-index.js';

@@ -43,7 +43,7 @@ import {
   flagAllocationExhaustedForRequest,
 } from './attribution-code-access.js';
 import { numberPreviouslyEndedError } from './errors.js';
-import { sealFieldWorkerIdentity } from './field-worker-crypto.js';
+import { fieldWorkerLoginIndexFor, sealFieldWorkerIdentity } from './field-worker-crypto.js';
 import { createFieldWorkerWriteSupport, payloadHash } from './write-support.js';
 
 /** The ONE permission key this surface gates on (QE10, catalog v59). ⚠ Also the genesis event's `trigger` value. */
@@ -209,6 +209,9 @@ export function createFieldWorkerHandlers(deps: AppDeps) {
         await fieldWorker.assertDistrictRecorded(ctx.scopeTx.tx, pariwarId, body.district, at);
 
         const sealed = await sealFieldWorkerIdentity({ name, mobileE164 }, ctx.pariwarId, deps.encryption);
+        // Story 13.3a (`2026-12-07-557` item 1) — the worker's LOGIN hash, from the SAME normalised number (TR37), AFTER the district
+        // check (an unlisted district still costs no KMS call), BESIDE the seal; its row is written in `mutate` below (both or neither).
+        const loginBlindIndex = await fieldWorkerLoginIndexFor(mobileE164, deps.encryption);
 
         // The duplicate-mobile PRE-CHECK (⛔ audit line on a refusal); the concurrent loser is caught by the index, by name.
         const live = await fieldWorker.findLiveFieldWorkerByMobileIndex(ctx.scopeTx.tx, pariwarId, sealed.mobileBlindIndex);
@@ -276,6 +279,9 @@ export function createFieldWorkerHandlers(deps: AppDeps) {
               authorization,
               ...(previousFieldWorkerId === undefined ? {} : { previousFieldWorkerId }),
             });
+            // Story 13.3a (`-557` item 1) — the login index row, in the SAME transaction as the registration and the code (both or
+            // neither). ⛔ `ON CONFLICT`: a new worker id has no row.
+            await fieldWorker.insertLoginIndex(ctx.scopeTx.client, { fieldWorkerId, pariwarId, blindIndex: loginBlindIndex });
             try {
               // The SAME transaction (I11). The returned code is ⛔ copied anywhere (QE22).
               await allocateAttributionCodeForRequest(request, ctx.scopeTx, { fieldWorkerId });

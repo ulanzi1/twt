@@ -13,6 +13,7 @@
     "audit:mirror": "tsx src/audit/cli.ts",
     "audit:verify-integrity": "tsx src/audit/integrity-cli.ts",
     "contribution:backfill": "tsx src/contribution-projection-backfill.ts",
+    "field-worker:login-index-backfill": "tsx src/field-worker-login-index-backfill-cli.ts",
     "sms:preflight": "tsx src/sms-otp-preflight-cli.ts"
   },
   "dependencies": {

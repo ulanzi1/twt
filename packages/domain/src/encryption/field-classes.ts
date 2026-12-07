@@ -188,3 +188,22 @@ export const FIELD_WORKER_FIELD_CLASS = 'field_worker';
  * `CLAIM_CONTACT_MOBILE_FIELD_CLASS` precedent). ⛔ Never re-declare it.
  */
 export const FIELD_WORKER_MOBILE_FIELD_CLASS = 'field_worker_mobile';
+
+/**
+ * ⭐ NEW (Story 13.3a, `2026-12-06-554` item 5 as amended by `2026-12-07-557`) — the keyed-hash class of a field worker's
+ * LOGIN index (`field_worker_login_index.blind_index`): the worker's NORMALISED E.164 mobile, found at sign-in BEFORE any
+ * Pariwar is known. ⛔ `FIELD_WORKER_MOBILE_FIELD_CLASS` (that one is bound to the worker's REAL Pariwar and cannot be looked
+ * up without one) and ⛔ `MEMBER_MOBILE_FIELD_CLASS` (the member login key). Always hashed under
+ * {@link FIELD_WORKER_LOGIN_NAMESPACE}. ⛔ Never re-declare it.
+ */
+export const FIELD_WORKER_LOGIN_FIELD_CLASS = 'field_worker_login';
+
+/**
+ * ⭐ NEW (Story 13.3a) — the FIXED namespace the field-worker LOGIN hash is bound to (the member-login pattern: sign-in runs
+ * before any Pariwar is known). `…0002` collides with ⛔ namespace constant: `…0000` is {@link ADMIN_GLOBAL_NAMESPACE},
+ * `…0001` is {@link MEMBER_IDENTITY_NAMESPACE}; the only other `…0002` in the repo is a `streamId` fixture in
+ * `packages/contracts/tests/type-assignability.test.ts`, which is ⛔ a namespace. ⚠ Because it is fixed, one number registered
+ * in two Pariwars has the SAME login hash in both (cross-Pariwar linkable — the per-Pariwar hash is not); recorded for roster
+ * Row 53 (a). A caller can NEVER pass a Pariwar into this hash: the helpers (`field-worker-login.ts`) set it inside.
+ */
+export const FIELD_WORKER_LOGIN_NAMESPACE = '00000000-0000-0000-0000-000000000002';

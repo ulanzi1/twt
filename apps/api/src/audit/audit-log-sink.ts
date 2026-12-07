@@ -149,93 +149,13 @@ export function createAuditLogSink(servicePool: pg.Pool): AuthAuditSink {
   };
 }
 
-type KmsOp = 'encryptDek' | 'decryptDek' | 'computeHmac';
-type KmsKeyRef = import('@twt/domain').encryption.KmsKeyRef;
-type KmsAuditContext = import('@twt/domain').encryption.KmsAuditContext;
-
-const KMS_OP_ACTION: Record<KmsOp, string> = {
-  encryptDek: 'kms.encrypt_dek',
-  decryptDek: 'kms.decrypt_dek',
-  computeHmac: 'kms.compute_hmac',
-};
-
-const BATCH_PURPOSE = /^[a-z][a-z0-9_]{0,63}$/;
-
-/**
- * The row key a line carries. A BATCH of HMACs (Story 6.36b — `blindIndexMany`, 6.36a SW12) writes ONE line whose
- * purpose and count ride the row key (`contact_match:n=1000`): an audit row has ⛔ no context column — the context only
- * feeds the payload hash. A malformed batch context THROWS (the hook logs and drops it) rather than write a misleading line.
- */
-function kmsRowKey(ctx: KmsAuditContext): string | undefined {
-  if (ctx.count === undefined && ctx.purpose === undefined) return ctx.rowKey;
-  if (ctx.purpose === undefined || !BATCH_PURPOSE.test(ctx.purpose)) {
-    throw new Error('kmsEventToAuditInput: a batch line needs a plain lower-case purpose');
-  }
-  if (ctx.count === undefined || !Number.isInteger(ctx.count) || ctx.count < 0) {
-    throw new Error('kmsEventToAuditInput: a batch line needs a non-negative integer count');
-  }
-  return `${ctx.purpose}:n=${String(ctx.count)}`;
-}
-
-/** Map a KMS operation onto the canonical audit-row input (system actor). */
-export function kmsEventToAuditInput(
-  op: KmsOp,
-  kekRef: KmsKeyRef,
-  ctx: KmsAuditContext,
-): AuditEntryInput {
-  const rowKey = kmsRowKey(ctx);
-  // Throw early on over-length locators (consistent with runAsCrossTenant P5 invariant):
-  // silent truncation would corrupt the hash-chain record of which key was used.
-  const resourceLocator = `kms:${kekRef.resourceName}/${ctx.fieldClass}${
-    rowKey ? `/${rowKey}` : ''
-  }`;
-  if (resourceLocator.length > 1024) {
-    throw new Error(
-      `kmsEventToAuditInput: resourceLocator would be ${resourceLocator.length} chars (max 1024) — shorten kekRef.resourceName or ctx.rowKey`,
-    );
-  }
-  return {
-    pariwarId: ctx.pariwarId,
-    actorId: null, // system-level crypto op
-    actorRole: null,
-    action: KMS_OP_ACTION[op],
-    resourceLocator,
-    requestPayloadHash: hashContext({
-      op,
-      fieldClass: ctx.fieldClass,
-      rowKey: rowKey ?? null,
-    }),
-    responseStatus: 200, // hook fires only on the success path
-    traceId: null,
-  };
-}
-
-/**
- * Populate KmsProvider.auditHook (D10-1.5). Every KEK wrap/unwrap + blind-index
- * HMAC emits a system-actor audit line. Optional/injected — unit tests of
- * envelope/blind-index construct providers without it, so they stay sink-free.
- * Returns a synchronous, never-throwing hook (fire-and-forget on the service pool).
- */
-export function createKmsAuditHook(
-  servicePool: pg.Pool,
-): NonNullable<import('@twt/domain').encryption.KmsProvider['auditHook']> {
-  return (op, kekRef, ctx): void => {
-    try {
-      const input = kmsEventToAuditInput(op, kekRef, ctx);
-      void writeAuditEntry(servicePool, input).catch((err: unknown) => {
-        console.error(
-          '[kms-audit-hook] failed to persist kms audit line',
-          JSON.stringify({ op, error: errMessage(err) }),
-        );
-      });
-    } catch (err) {
-      console.error(
-        '[kms-audit-hook] failed to map kms audit event',
-        JSON.stringify({ op, error: errMessage(err) }),
-      );
-    }
-  };
-}
+// ── The KMS audit hook (D10-1.5) — MOVED to `@twt/domain` `audit` by Story 13.3a (Task 1.5) ───────────────────────────────────────
+// `apps/jobs` had NO KMS audit hook (a jobs decrypt / HMAC wrote no system line), and apps cannot import apps; the field worker's
+// login-index backfill must audit every decrypt and HMAC. A by-value copy would be a silent-drift hazard on the audit chain, so the
+// mapper and the hook moved down VERBATIM (`packages/domain/src/audit/kms-audit-hook.ts`) and are re-exported here under their old
+// names — every apps/api import is unchanged.
+export const kmsEventToAuditInput = audit.kmsEventToAuditInput;
+export const createKmsAuditHook = audit.createKmsAuditHook;
 
 function errMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);

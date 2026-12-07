@@ -247,3 +247,14 @@ export function replayFieldWorkerState(rows: readonly EventRow[]): FieldWorkerSt
 export function acceptsNewAttributions(state: FieldWorkerState): boolean {
   return state === 'active';
 }
+
+/**
+ * ⭐ Story 13.3a (`2026-12-06-554`; I2, I5) — "may this field worker use their OWN app right now?" (sign in, refresh, read their own
+ * screen). `active` ONLY. A suspended or ended worker who is signed in is refused on the next request with the Panel's neutral line
+ * (`2026-12-06-555` Q2 A — no state, no reason). ⛔ An alias of `acceptsNewAttributions`: that one is the FR-85 CREDITING predicate
+ * and answers a different question; the two agree today and may part later (each has its own test). Story 13.3c adds its own
+ * `mayPlanVisits`.
+ */
+export function mayUseWorkerApp(state: FieldWorkerState): boolean {
+  return state === 'active';
+}

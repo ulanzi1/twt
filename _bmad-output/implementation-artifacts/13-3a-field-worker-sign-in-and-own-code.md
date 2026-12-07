@@ -22,7 +22,7 @@ re-checked by hand. Facts marked [H] were re-read by hand; [V] come from a verif
 claim as perishable: re-locate by FUNCTION, never by line, at Task 0.1.
 
 STATUS: ready-for-dev (v1.3) — QA1 ANSWERED (`-557`, `f6959f57`); the one login ANSWERED (`-558`, `8071671b`). Open: Task 0.1 (the dev's
-own preflight re-check). Task 0.4's Panel note is WRITTEN, NOT SENT (Hindi read by BigDev first) — it does NOT block Tasks 1–8.
+own preflight re-check). Task 0.4's Panel note is SENT (2026-12-07), awaiting the ruling — it does NOT block Tasks 1–8.
 
 GLYPH REGISTER: ⭐ = action / emphasis · ⚠ = hazard. Negations are written in PLAIN WORDS ("No …", "Do NOT …", "is NOT …"). (`⛔` appears
 only inside quotations of rulings and code comments that use it, where it means NOT.)
@@ -172,7 +172,7 @@ speak to. The Niyamavali is a rulebook, never a blocker.
 |---|---|---|---|
 | 1 | Where the login index is written (QA1) | author — **decided** `-557` | an implementation moment inside `-554`; nobody is told anything new |
 | 2 | One login vs a separate worker login (QA2) | author — **decided** `-558` | engineering shape of a sign-in already decided; the member path is unchanged once chosen |
-| 3 | Whether a field worker's mobile number may be used to join as a member, and for how long (widened from "a suspended / ended worker who is not a member" — Task 0.4) | the PANEL — **open**, note WRITTEN not sent | it gates who may JOIN (AI-10-1); interim builds NO new rule beyond the one disclosed in the note (an active worker's number opens the worker app) |
+| 3 | Whether a field worker's mobile number may be used to join as a member, and for how long (widened from "a suspended / ended worker who is not a member" — Task 0.4) | the PANEL — **open**, note SENT 2026-12-07 | it gates who may JOIN (AI-10-1); interim builds NO new rule beyond the one disclosed in the note (an active worker's number opens the worker app) |
 | 4 | The neutral refusal's words | the PANEL — **already ruled** (`-555` Q2 A) | use verbatim |
 | 5 | The three keys | the PANEL — **already ruled** (`-555` Q3 A) | — |
 | 6 | ADR-0009 §5 — where the identity queries live | author's reading — **recorded** `-558` item 5 (a MATCH) | a third path would be a new ADR; none is opened |
@@ -596,7 +596,8 @@ a member is offered member signup like anyone else.
     the const's comment). Re-read the member verify's error strings (the Errors table).
   - [x] 0.2 QA1 put to BigDev — **DONE 2026-12-07:** *"At registration (Recommended)"*.
   - [x] 0.3 Author-commit `2026-12-07-557` committed ALONE (`f6959f57`); story v1.1; the `epics.md` 13.3a dated line.
-  - [x] 0.4 **The Panel note — WRITTEN 2026-12-07, NOT SENT:**
+  - [x] 0.4 **The Panel note — SENT 2026-12-07** (BigDev: *"panel note sent"*; channel, time and the Hindi read not recorded; E4 run after
+    sending on `32e457c6`: all ten returned results; ⏳ awaiting the ruling). As written:
     `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-07-13-3a-worker-member-same-number.md`. Widened from `-558` item 4's
     question on BigDev's words (*"First of all a worker can become member but he needs different mobile number …"*; corrected by BigDev:
     *"Worker cannot register/signup himself on app, a worker can only be registered by admin and this flow already exists"* — verified; then

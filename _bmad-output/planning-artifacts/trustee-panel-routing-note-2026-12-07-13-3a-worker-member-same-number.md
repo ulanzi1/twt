@@ -1,5 +1,9 @@
 # Trustee Panel routing note — can a field worker's mobile number also be used to join as a member?
 
+> **Status: SENT 2026-12-07** (BigDev: *"panel note sent"*). Not recorded: the channel, the send time, whether the text sent is identical
+> to this file as committed at `32e457c6`, and whether BigDev read the Hindi lines before sending (not stated). The E4 commands were run
+> AFTER sending, on `32e457c6`: all ten returned results (the five decision headings found; `signup.handlers.ts` counts 0 field-worker
+> references, as expected). ⏳ Awaiting the ruling. The original status line follows.
 > **Status: WRITTEN 2026-12-07, ⛔ SENT.** Written for Story 13.3a (a field worker signs in on their own phone), its Task 0.4. Nothing
 > is live: ⛔ field worker can sign in anywhere yet, and the sign-in text message (template 15) is not yet registered for production.
 > ⛔ Nothing waits on your answer to be built or merged.

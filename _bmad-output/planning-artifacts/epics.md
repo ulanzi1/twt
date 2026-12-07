@@ -8581,6 +8581,9 @@ offline view of the code. **Decided** (`-554`) — no open design question for c
 >
 > ⭐ **2026-12-07 — [`2026-12-07-560`](../../.decision-log.md#decision-2026-12-07-560)** (author-commit, BigDev): ⛔ role choice and ⛔ Home switch in
 > 13.3a; a number with a membership takes today's member path; the worker lookup at verify runs only for a number with no membership. Story v1.5.
+>
+> ⭐ **2026-12-07 — re-validated; [`2026-12-07-561`](../../.decision-log.md#decision-2026-12-07-561)** (author-commit, BigDev): "a membership" = any
+> membership in ANY state (withdrawn / ended included); every member gets a plain "Sign out" entry on Home (asks first). Story v1.6.
 
 ### Story 13.3b: A Field Worker Sees How Far Each Person Who Joined With Their Code Has Got `[SURFACE]`
 
@@ -8654,6 +8657,11 @@ REPORTED, never changed. Each ratified line character for character.
 > ⭐ **2026-12-07 — item (v) STRUCK by [`2026-12-07-560`](../../.decision-log.md#decision-2026-12-07-560)** (author-commit, BigDev: *"drop the role choice and
 > switch from 13.3a"*): Story 13.3a no longer builds the "member / field worker" choice or the Home switch, so there is nothing to remove. A number
 > that is both opens the member app (13.3a); this row reports any found ((vi)). The ruling `-559` is unchanged.
+>
+> ⭐ **2026-12-07 — two items for this row's create-story ([`2026-12-07-561`](../../.decision-log.md#decision-2026-12-07-561); Story 13.3a KD16, KD17):**
+> (1) whether `-559` (ii)'s "a member's number" covers a WITHDRAWN or ENDED member's number (a reading of ratified text — BigDev's or the
+> Panel's); (2) TOLD lines OWED to the Panel, to carry in this row's note: the `-555` Q2 A narrow (a worker who is not signed in is never
+> shown the refusal line at sign-in), the two-Pariwar edge, and that a person who is both now gets the member app with no choice (`-560`).
 
 ### Story 13.4: Attribution Analytics Dashboard `[SURFACE]`
 

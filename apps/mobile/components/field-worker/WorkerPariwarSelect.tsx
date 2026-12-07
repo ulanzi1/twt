@@ -3,8 +3,10 @@
 // Shown when the verify answers `field_worker_pariwar_select` (the worker's number is `active` in more than one Pariwar). Each row is the
 // Pariwar's name AND the worker's district there (TR36 — a raw id is never the only thing shown). The select token lives in the PARENT's
 // state only (⛔ params, ⛔ storage). A choice locks the list; on success the worker is signed in and the ROOT GUARD navigates (TR30 — ⛔
-// navigation here). A timeout is an UNKNOWN outcome (TR13): the list stays locked and "Try again" resends the SAME choice. A 403
-// `field_worker.not_active` goes to the refusal screen; a used / expired token or any other answer offers "Back to sign in".
+// navigation here). A timeout is an UNKNOWN outcome (TR13): the list stays locked and "Try again" resends the SAME choice — as does a 408 /
+// 429 / 500 / 502 / 503 / 504 (nothing was spent, or the outcome is unknown, like a timeout). A 403 `field_worker.not_active` goes to the refusal screen; a used / expired token
+// or any other answer offers "Back to sign in". The phone's OWN save of the session is a separate step (code review 2026-12-07): if it
+// fails the server has already spent the token, so "Try again" would only meet 401 `select_token_consumed` — it offers "Back to sign in".
 
 import { useState } from 'react'
 
@@ -17,11 +19,22 @@ import { fieldWorkerApi, isWorkerNotActive } from '../../lib/field-worker-api'
 import { useFieldWorkerT } from '../../lib/field-worker-i18n'
 import { FIELD_TOUCH_TARGET } from '../../lib/touch-targets'
 import { CallTimeoutError } from '../../lib/with-timeout'
+import { clearWorkerSession } from '../../lib/worker-session'
 
 export interface WorkerRegistrationChoice {
   readonly pariwarId: string
   readonly pariwarName: string
   readonly district: string
+}
+
+/**
+ * An answer that proves nothing was spent, OR an UNKNOWN outcome (no answer, a gateway or server failure — like a timeout, the token may
+ * have been spent and the answer lost): the SAME choice may be sent again. A retry that meets a spent token costs one extra
+ * "token used" screen; a start-over costs an SMS (code review round 2).
+ */
+function isRetryable(e: unknown): boolean {
+  if (e instanceof CallTimeoutError || e instanceof TypeError || !(e instanceof ApiError)) return true
+  return e.status === 408 || e.status === 429 || e.status === 500 || e.status === 502 || e.status === 503 || e.status === 504
 }
 
 export function WorkerPariwarSelect({
@@ -44,16 +57,28 @@ export function WorkerPariwarSelect({
     setBusy(true)
     setFailure(null)
     try {
-      const session = await fieldWorkerApi.selectPariwar(selectToken, pariwarId)
-      await onSignedIn(session)
-    } catch (e) {
-      if (isWorkerNotActive(e)) {
-        router.replace('/(auth)/field-worker-refused')
+      let session: FieldWorkerSession
+      try {
+        session = await fieldWorkerApi.selectPariwar(selectToken, pariwarId)
+      } catch (e) {
+        if (isWorkerNotActive(e)) {
+          router.replace('/(auth)/field-worker-refused')
+          return
+        }
+        // A timeout (or a dropped connection) may have committed: lock the choice, retry the SAME payload.
+        setFailure(isRetryable(e) ? 'retry' : 'start_over')
+        announce(t('error_generic'))
         return
       }
-      // A timeout (or a dropped connection) may have committed: lock the choice, retry the SAME payload.
-      setFailure(e instanceof CallTimeoutError || e instanceof TypeError || !(e instanceof ApiError) ? 'retry' : 'start_over')
-      announce(t('error_generic'))
+      try {
+        await onSignedIn(session)
+      } catch {
+        // The server answered and SPENT the token; only this phone's own save failed. ⛔ "Try again" (it would resend a used token). A
+        // save that failed part-way leaves some `twt.fw.*` keys behind: clear them (best effort), so no half-written session survives.
+        await clearWorkerSession().catch(() => undefined)
+        setFailure('start_over')
+        announce(t('error_generic'))
+      }
     } finally {
       setBusy(false)
     }

@@ -42,6 +42,14 @@ describe('field worker snapshot (Story 13.3a)', () => {
     expect(s.readFieldWorkerSnapshot('w-1', NOW, storage)).toBeNull()
   })
 
+  it.each(['null', '123', '"text"', 'true', '[]'])('a stored JSON value that is not a snapshot (%s) ⇒ null and removed, ⛔ a throw (a literal null used to crash the home on every launch)', (raw) => {
+    const { map, storage } = memory()
+    map.set('field-worker-home:w-1', raw)
+    expect(() => s.readFieldWorkerSnapshot('w-1', NOW, storage)).not.toThrow()
+    expect(s.readFieldWorkerSnapshot('w-1', NOW, storage)).toBeNull()
+    expect(map.size).toBe(0)
+  })
+
   it('clear removes it', () => {
     const { map, storage } = memory()
     s.writeFieldWorkerSnapshot('w-1', { district: 'Patna', code: '123456' }, new Date(NOW), storage)
@@ -63,6 +71,30 @@ describe('field worker snapshot (Story 13.3a)', () => {
       expect(out, locale).toMatch(/[0-9]/)
       expect(out, locale).not.toMatch(/[०-९]/)
     }
+  })
+
+  it('a snapshot from an EARLIER calendar day shows the date as well as the time; one from today shows the time only', () => {
+    // Local calendar dates (the worker reads "today" on the phone's clock): built from parts, so the test is timezone-independent.
+    const written = new Date(2026, 11, 7, 10, 0)
+    const sameDay = new Date(2026, 11, 7, 18, 30)
+    const nextMorning = new Date(2026, 11, 8, 9, 0)
+    for (const locale of ['hi', 'en']) {
+      const today = s.formatUpdatedAt(written, locale, sameDay)
+      const earlier = s.formatUpdatedAt(written, locale, nextMorning)
+      expect(today, locale).not.toMatch(/Dec|दिस/)
+      expect(earlier, locale).toMatch(/7/)
+      expect(earlier.length, locale).toBeGreaterThan(today.length)
+      expect(earlier, locale).not.toMatch(/[०-९]/)
+      expect(today, locale).not.toMatch(/[०-९]/)
+    }
+    expect(s.formatUpdatedAt(written, 'en', nextMorning)).toMatch(/Dec/)
+  })
+
+  it('a snapshot from the day BEFORE crosses midnight: 23:30 read at 00:10 carries the date', () => {
+    const written = new Date(2026, 11, 7, 23, 30)
+    const justAfterMidnight = new Date(2026, 11, 8, 0, 10)
+    expect(s.formatUpdatedAt(written, 'en', justAfterMidnight)).toMatch(/Dec/)
+    expect(s.formatUpdatedAt(written, 'en', new Date(2026, 11, 7, 23, 59))).not.toMatch(/Dec/)
   })
 
   it('the query key is the worker’s own', () => {

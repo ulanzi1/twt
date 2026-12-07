@@ -3,28 +3,50 @@
 // `expo-router` and BOTH session hooks mocked (the `language-screen-render.test.ts` pattern). One case per row of AC11's table, plus
 // the two the story names: a worker on `(tabs)` or on `(field-worker)` is NEVER sent to the login. The literal `router.replace(…)` calls
 // stay in the layout's effect, where the F22 / F23 source pins read them.
+// Code review 2026-12-07: the worker-session mock is STATEFUL (a subscribed store), so ONE mounted guard really re-renders when the
+// refused screen clears the notice — the device-pass race is exercised on a single mounted tree, not a fresh mount per call; and a worker
+// sign-out that rejects no longer stalls the guard on the both-sessions branch. Round 2: the "sign-out failed" marker belongs to the
+// stored worker session it failed for — a worker who signs in LATER is routed as a worker (a plain boolean was never reset).
 import { createElement } from 'react'
-import { cleanup, render } from '@testing-library/react'
+import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mock = vi.hoisted(() => ({
-  replace: vi.fn(),
-  record: vi.fn(),
-  signOutWorker: vi.fn(async () => undefined),
-  clearTerminationNotice: vi.fn(),
-  clearWorkerRefusalNotice: vi.fn(),
-  segments: ['(tabs)'] as string[],
-  member: {
-    session: null as { memberId: string } | null,
-    isLoading: false,
-    terminationNotice: null as { hasFurtherCommunication: boolean } | null,
-  },
-  worker: {
+const mock = vi.hoisted(() => {
+  const listeners = new Set<() => void>()
+  const store = { version: 0 }
+  const worker = {
     workerSession: null as { fieldWorkerId: string } | null,
     isLoading: false,
     workerRefusalNotice: false,
-  },
-}))
+  }
+  return {
+    replace: vi.fn(),
+    record: vi.fn(),
+    signOutWorker: vi.fn(async (): Promise<void> => undefined),
+    clearTerminationNotice: vi.fn(),
+    clearWorkerRefusalNotice: vi.fn(),
+    segments: ['(tabs)'] as string[],
+    member: {
+      session: null as { memberId: string } | null,
+      isLoading: false,
+      terminationNotice: null as { hasFurtherCommunication: boolean } | null,
+    },
+    worker,
+    store,
+    listeners,
+    /** What the real provider does: flip the notice AND re-render every mounted guard. */
+    clearNoticeForReal(): void {
+      worker.workerRefusalNotice = false
+      store.version += 1
+      for (const l of listeners) l()
+    },
+    /** Any change the real providers would make to the stored sessions: re-render every mounted guard. */
+    notify(): void {
+      store.version += 1
+      for (const l of listeners) l()
+    },
+  }
+})
 
 vi.mock('../../tamagui.generated.css', () => ({}))
 vi.mock('expo-router', () => ({
@@ -50,14 +72,26 @@ vi.mock('../../lib/session-context', () => ({
   SessionProvider: () => null,
   useSession: () => ({ ...mock.member, clearTerminationNotice: mock.clearTerminationNotice }),
 }))
-vi.mock('../../lib/worker-session-context', () => ({
-  WorkerSessionProvider: () => null,
-  useWorkerSession: () => ({
-    ...mock.worker,
-    clearWorkerRefusalNotice: mock.clearWorkerRefusalNotice,
-    signOutWorker: mock.signOutWorker,
-  }),
-}))
+vi.mock('../../lib/worker-session-context', async () => {
+  const { useSyncExternalStore } = await import('react')
+  return {
+    WorkerSessionProvider: () => null,
+    useWorkerSession: () => {
+      useSyncExternalStore(
+        (cb) => {
+          mock.listeners.add(cb)
+          return () => void mock.listeners.delete(cb)
+        },
+        () => mock.store.version,
+      )
+      return {
+        ...mock.worker,
+        clearWorkerRefusalNotice: mock.clearWorkerRefusalNotice,
+        signOutWorker: mock.signOutWorker,
+      }
+    },
+  }
+})
 vi.mock('../../lib/link-target', () => ({ recordLinkTarget: mock.record }))
 vi.mock('../../lib/loop-timing-session', () => ({ markLoopPhase: vi.fn() }))
 vi.mock('../../lib/app-language', () => ({ readStoredLanguage: () => null }))
@@ -77,7 +111,7 @@ function run(o: {
   workerLoading?: boolean
   termination?: boolean
   refusal?: boolean
-}): void {
+}) {
   mock.segments = o.segments
   mock.member.session = o.member ?? null
   mock.member.isLoading = o.memberLoading ?? false
@@ -85,7 +119,7 @@ function run(o: {
   mock.worker.workerSession = o.worker ?? null
   mock.worker.isLoading = o.workerLoading ?? false
   mock.worker.workerRefusalNotice = o.refusal ?? false
-  render(createElement(Guard))
+  return render(createElement(Guard))
 }
 
 const MEMBER = { memberId: 'm-1' }
@@ -98,6 +132,11 @@ beforeEach(() => {
   mock.signOutWorker.mockClear()
   mock.clearTerminationNotice.mockReset()
   mock.clearWorkerRefusalNotice.mockReset()
+  // The real provider's `clearWorkerRefusalNotice`: flips the notice and re-renders every mounted guard.
+  mock.clearWorkerRefusalNotice.mockImplementation(() => mock.clearNoticeForReal())
+  mock.signOutWorker.mockReset()
+  mock.signOutWorker.mockResolvedValue(undefined)
+  mock.store.version = 0
 })
 afterEach(() => cleanup())
 
@@ -116,12 +155,33 @@ describe('Story 13.3a — the root guard (AC11)', () => {
     expect(mock.record).not.toHaveBeenCalled()
   })
 
-  it('the device-pass race: while the notice stands and the segments still say (field-worker), ⛔ login replace — only the refused one', () => {
-    // No session of either kind (both cleared by the refusal), the router not yet moved: the old code cleared the notice and the
-    // re-run sent "nobody" to the login.
-    run({ segments: ['(field-worker)', 'field-worker'], refusal: true })
-    run({ segments: ['(field-worker)', 'field-worker'], refusal: true })
-    expect(targets()).toEqual(['/(auth)/field-worker-refused', '/(auth)/field-worker-refused'])
+  it('the device-pass race on ONE mounted guard: the notice stands while the segments LAG, every run stops at the refused screen (⛔ the login), then the segments move and the refused screen clears it', () => {
+    // Both sessions are gone (the refusal cleared them); the router has not moved; the notice stands. The old guard cleared the notice in
+    // ITS OWN effect: the state flipped, the effect re-ran while `useSegments()` still said (field-worker) — "nobody outside (auth)" — and
+    // the login replace landed LAST. The guard is now a LATCH: it never clears, and it stops at the refused screen on EVERY run.
+    const view = run({ segments: ['(field-worker)', 'field-worker'], refusal: true })
+    expect(targets()).toEqual(['/(auth)/field-worker-refused'])
+    // The router has not moved (the segments LAG) and the guard re-runs — twice, as it does on every state flip: the same decision, never the login.
+    act(() => mock.notify())
+    act(() => mock.notify())
+    expect(targets()).toEqual(['/(auth)/field-worker-refused', '/(auth)/field-worker-refused', '/(auth)/field-worker-refused'])
+    expect(mock.clearWorkerRefusalNotice).not.toHaveBeenCalled() // ⛔ the guard clearing the latch is the whole bug
+    expect(mock.worker.workerRefusalNotice).toBe(true)
+    // The router moves; the refused screen mounts: nothing more to do — and still nothing cleared by the guard.
+    mock.segments = ['(auth)', 'field-worker-refused']
+    act(() => mock.notify())
+    expect(targets()).toHaveLength(3)
+    // The refused screen clears the notice (its mount effect), on THIS mounted guard: "nobody" INSIDE (auth) ⇒ stays.
+    act(() => mock.clearWorkerRefusalNotice())
+    expect(mock.worker.workerRefusalNotice).toBe(false)
+    expect(targets()).toHaveLength(3)
+    // "Back to sign in" lands on the login (inside (auth)): still nothing.
+    mock.segments = ['(auth)', 'login']
+    act(() => mock.notify())
+    expect(targets()).toHaveLength(3)
+    expect(targets()).not.toContain('/(auth)/login')
+    expect(mock.record).not.toHaveBeenCalled()
+    view.unmount()
   })
 
   it('already on the refused screen with the notice still set ⇒ nothing', () => {
@@ -139,6 +199,48 @@ describe('Story 13.3a — the root guard (AC11)', () => {
     run({ segments: ['(tabs)'], member: MEMBER, worker: WORKER })
     expect(mock.signOutWorker).toHaveBeenCalledTimes(1)
     expect(mock.replace).not.toHaveBeenCalled()
+  })
+
+  it('both sessions found and the worker sign-out REJECTS ⇒ the stored worker session is ignored for routing: the member goes where a member goes, ⛔ a stall', async () => {
+    mock.signOutWorker.mockRejectedValueOnce(new Error('secure store delete failed'))
+    run({ segments: ['(auth)', 'login'], member: MEMBER, worker: WORKER })
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(mock.signOutWorker).toHaveBeenCalledTimes(1)
+    expect(targets()).toEqual(['/(tabs)'])
+  })
+
+  it('a worker who signs in AFTER a failed both-sessions sign-out is routed as a WORKER — the failure marker belongs to the OLD session (round 2)', async () => {
+    mock.signOutWorker.mockRejectedValueOnce(new Error('secure store delete failed'))
+    const view = run({ segments: ['(auth)', 'login'], member: MEMBER, worker: WORKER })
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(targets()).toEqual(['/(tabs)']) // the stored worker session is ignored for routing; the member goes where a member goes
+    // The member signs out; a (different) worker signs in on the OTP screen: a NEW stored session object.
+    mock.member.session = null
+    mock.worker.workerSession = { fieldWorkerId: 'w-2' }
+    mock.segments = ['(auth)', 'otp']
+    act(() => mock.notify())
+    expect(targets()).toEqual(['/(tabs)', '/(field-worker)/field-worker']) // ⛔ stranded on the OTP screen as "nobody"
+    expect(mock.signOutWorker).toHaveBeenCalledTimes(1) // ⛔ the new worker was never "signed out" as a leftover
+    view.unmount()
+  })
+
+  it('the SAME stored session whose sign-out failed stays ignored on later runs (the marker is not forgotten while it stands)', async () => {
+    mock.signOutWorker.mockRejectedValue(new Error('secure store delete failed'))
+    const view = run({ segments: ['(auth)', 'login'], member: MEMBER, worker: WORKER })
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(targets()).toEqual(['/(tabs)'])
+    mock.segments = ['(tabs)']
+    act(() => mock.notify())
+    // Still ignored: not routed to the worker home, and not signed out a second time on every run.
+    expect(targets()).toEqual(['/(tabs)'])
+    expect(mock.signOutWorker).toHaveBeenCalledTimes(1)
+    view.unmount()
   })
 
   it('nobody, outside (auth) ⇒ the login, the link target recorded', () => {

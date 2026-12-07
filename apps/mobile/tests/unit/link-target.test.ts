@@ -155,8 +155,12 @@ describe('(ii) otp.tsx is the ONE consumer, and takes BEFORE signIn', () => {
     expect(ROOT_LAYOUT).toContain("const onOtpScreen = inAuthGroup && (segments as readonly string[])[1] === 'otp'")
     // ⭐ Edited ON PURPOSE by Story 13.3a (AC11): the member branch ALSO sends a member who lands in the worker group home — the opener
     // gains `|| inWorkerGroup`; the `(auth)/otp` skip it pins is unchanged.
-    const branch = ROOT_LAYOUT.slice(at(ROOT_LAYOUT, '} else if (session && ((inAuthGroup && !onOtpScreen) || inWorkerGroup)) {'))
-    expect(branch.slice(0, at(branch, '\n    }\n'))).toContain("router.replace('/(tabs)')")
+    const fromMember = ROOT_LAYOUT.slice(at(ROOT_LAYOUT, '} else if (session && ((inAuthGroup && !onOtpScreen) || inWorkerGroup)) {'))
+    // The member branch ends where the WORKER branch opens (`} else if (workerSession …` shares the closing brace's line, so a bare "\n    }\n"
+    // would run on through the worker branch): the member's `/(tabs)` replace is INSIDE the member branch, and ⛔ in the worker's.
+    const workerAt = at(fromMember, '} else if (workerSession && !inWorkerGroup) {')
+    expect(fromMember.slice(0, workerAt)).toContain("router.replace('/(tabs)')")
+    expect(fromMember.slice(workerAt)).not.toContain("router.replace('/(tabs)')")
     expect(ROOT_LAYOUT.match(/router\.replace\('\/\(tabs\)'\)/g)).toHaveLength(1)
   })
 })

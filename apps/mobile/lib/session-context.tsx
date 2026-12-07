@@ -11,6 +11,10 @@
 // (sign-out and the two refresh handlers below) do NOT clear the language keys (`app-language.v1`, `app-language.pending.v1`):
 // they are a PHONE setting, like the OS language, and are kept DELIBERATELY — a pending choice tagged with another member
 // is dropped by `syncAppLanguage` itself.
+//
+// Story 13.3a code review round 2 (decision B2, BigDev 2026-12-07; Task 4.2's "this file is NOT edited" amended BY NAME) — ONE edit:
+// `signOut()` bounds its server logout with `withTimeout(…, CALL_TIMEOUT_MS)` inside the existing best-effort `try`, so the local clear
+// that follows always happens within the bound. Nothing else in this file changed.
 
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -50,6 +54,7 @@ import { clearSavedNames } from './known-people-saved-names'
 import { resetAnnouncementRepeats } from './announce-repeat'
 import { clearHomeCardDismissals, clearSessionSuggestionDismissals } from './home-card-dismissals'
 import { queryClient } from './query-client'
+import { CALL_TIMEOUT_MS, withTimeout } from './with-timeout'
 
 interface SessionContextValue {
   session: StoredSession | null
@@ -226,7 +231,11 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
     // Purge member-scoped drafts before clearing the session so the memberId is still available.
     if (session?.memberId) clearAllMemberDrafts(session.memberId)
     try {
-      await memberAuth.logout()
+      // Story 13.3a code review round 2 (decision B2, BigDev 2026-12-07) — BOUNDED. React Native's fetch has no timeout of its own, and
+      // everything above has already cleared the drafts and the caches: a logout that never settled held this sign-out suspended with
+      // the member still signed in and nothing left to sign out of. A timeout is the same swallowed failure as any other: the local
+      // clear below always happens (the member's own "Sign out" entry relies on it — it has no timeout of its own).
+      await withTimeout(memberAuth.logout(), CALL_TIMEOUT_MS)
     } catch {
       // Best-effort server revoke; clear locally regardless.
     }

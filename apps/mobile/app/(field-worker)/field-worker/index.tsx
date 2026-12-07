@@ -6,8 +6,11 @@
 // OFFLINE (AC10): the home query runs with `retry: false` and `gcTime: 0` (TR6 — the shared persister would keep nothing useful and is
 // plaintext). While it is in flight the worker's OWN snapshot (if fresh — 24 h) is shown with its "last updated" line, then replaced by
 // the answer, which is written back to the snapshot. A load that failed OFFLINE (`TypeError` | `CallTimeoutError`) keeps the snapshot with
-// the offline line; Share and Sign out stay available. Any other failure is the ERROR state (a line and "Try again"); a 401 / 403 never is
-// — the client wrapper has already routed it (the refusal or the sign-in). The home fetches on mount only.
+// the offline line AND a "Try again" (a worker who walks back into coverage must not have to kill the app); Share and Sign out stay
+// available. Any other failure is the ERROR state (a line and "Try again"); a 401 / 403 never is — the client wrapper has already routed it
+// (the refusal or the sign-in). The home fetches on mount, and again on "Try again". EVERY state a worker can reach is ANNOUNCED
+// (checklist family 13 (d)): the bare loading spinner (the common "Loading…"), the offline line, the error line, a failed sign-out, and a
+// "Try again" pressed with the SAVED code on screen (no spinner shows then — the line and the button unmount, so the retry is announced).
 // ⛔ A list (TR7 — every state is a plain stack). Touch targets are `FIELD_TOUCH_TARGET` (56). Announcements only through `lib/announce.ts`.
 
 import { useEffect, useState } from 'react'
@@ -15,7 +18,7 @@ import { ScrollView } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useQuery } from '@tanstack/react-query'
-import { useLocale } from '@twt/i18n/react'
+import { useLocale, useT } from '@twt/i18n/react'
 import { Button, H1, H2, Paragraph, Spinner, Text, YStack } from 'tamagui'
 
 import { announce } from '../../../lib/announce'
@@ -43,9 +46,14 @@ export default function FieldWorkerHomeScreen() {
   const t = useFieldWorkerT()
   const { locale } = useLocale()
   const { workerSession, signOutWorker } = useWorkerSession()
+  const tCommon = useT()
   const fieldWorkerId = workerSession?.fieldWorkerId ?? null
   const [snapshot] = useState<FieldWorkerSnapshot | null>(() => (fieldWorkerId ? readFieldWorkerSnapshot(fieldWorkerId) : null))
   const [signingOut, setSigningOut] = useState(false)
+  const [signOutFailed, setSignOutFailed] = useState(false)
+  // A "Try again" pressed while the saved code is showing (the offline state): the offline line and the button unmount at once and no
+  // spinner shows (a snapshot is on screen), so a screen-reader user would hear nothing — the retry is announced instead.
+  const [retryingOffline, setRetryingOffline] = useState(false)
   // The worker group has ⛔ header, so the home clears the status bar itself (device pass: the greeting sat under it).
   const insets = useSafeAreaInsets()
 
@@ -63,19 +71,41 @@ export default function FieldWorkerHomeScreen() {
 
   const offline = home.isError && isOfflineFailure(home.error)
   const failed = home.isError && !offline
-  useEffect(() => {
-    if (offline && snapshot) announce(t('home.offline'))
-    // Keyed on the state only — ⛔ `t` (a fresh closure each render: it would re-announce on every render).
-  }, [offline, snapshot])
 
   // The live answer wins; the snapshot covers the load and an offline failure.
   const shown = home.data ?? (home.isPending || offline ? (snapshot?.data ?? null) : null)
   const fromSnapshot = home.data === undefined && shown !== null
+  const loadingBare = shown === null && home.isPending && fieldWorkerId !== null
+
+  useEffect(() => {
+    // Offline with a saved code ⇒ the offline line; a failed load, or offline with nothing saved ⇒ the error line (both are on screen).
+    if (offline && snapshot) announce(t('home.offline'))
+    else if (failed || offline) announce(t('error_generic'))
+    // Keyed on the state only — ⛔ `t` (a fresh closure each render: it would re-announce on every render).
+  }, [offline, failed, snapshot])
+  useEffect(() => {
+    if (loadingBare) announce(tCommon('loading'))
+    // Keyed on the state only — ⛔ `tCommon` (the same fresh closure).
+  }, [loadingBare])
+  useEffect(() => {
+    if (retryingOffline) announce(tCommon('loading'))
+    // Keyed on the boolean only — ⛔ `tCommon` (the same fresh closure).
+  }, [retryingOffline])
+
+  function onRetryOffline(): void {
+    setRetryingOffline(true)
+    void home.refetch().finally(() => setRetryingOffline(false))
+  }
 
   async function onSignOut(): Promise<void> {
     setSigningOut(true)
+    setSignOutFailed(false)
     try {
       await signOutWorker()
+    } catch {
+      // The phone could not clear its own session (a SecureStore failure): say so and keep the button usable — ⛔ a silent no-op.
+      setSignOutFailed(true)
+      announce(t('error_generic'))
     } finally {
       setSigningOut(false)
     }
@@ -94,6 +124,8 @@ export default function FieldWorkerHomeScreen() {
             </YStack>
             <YStack gap="$1" accessible accessibilityLabel={`${t('home.code_label')}: ${codeForReader(shown.code)}`}>
               <Text color="$colorPress">{t('home.code_label')}</Text>
+              {/* 44 / 52 is no token in the type scale: `$10` is 36 / 44 (smaller than the hero the device pass attested at font 2.0 and
+                  360 dp) and `$11` is 48 / 56 (wider, not attested). AC9 asks for tokens; the numbers stay until a device pass re-attests one. */}
               <Text fontFamily="$body" fontSize={44} lineHeight={52} letterSpacing={4} testID="field-worker-code">
                 {shown.code}
               </Text>
@@ -104,6 +136,17 @@ export default function FieldWorkerHomeScreen() {
               </Text>
             ) : null}
             {offline ? <Paragraph testID="field-worker-offline">{t('home.offline')}</Paragraph> : null}
+            {offline ? (
+              <Button
+                style={{ minHeight: FIELD_TOUCH_TARGET }}
+                noTextWrap
+                accessibilityRole="button"
+                onPress={onRetryOffline}
+                testID="field-worker-retry"
+              >
+                <Text>{t('retry')}</Text>
+              </Button>
+            ) : null}
             <Button
               theme="accent"
               style={{ minHeight: FIELD_TOUCH_TARGET }}
@@ -118,7 +161,7 @@ export default function FieldWorkerHomeScreen() {
           </YStack>
         ) : null}
 
-        {shown === null && home.isPending && fieldWorkerId !== null ? <Spinner testID="field-worker-loading" /> : null}
+        {loadingBare ? <Spinner testID="field-worker-loading" accessibilityLabel={tCommon('loading')} /> : null}
 
         {shown === null && (failed || offline) ? (
           <YStack gap="$3" testID="field-worker-error">
@@ -148,6 +191,7 @@ export default function FieldWorkerHomeScreen() {
         >
           <Text>{t('home.sign_out')}</Text>
         </Button>
+        {signOutFailed ? <Paragraph testID="field-worker-sign-out-failed">{t('error_generic')}</Paragraph> : null}
       </YStack>
     </ScrollView>
   )

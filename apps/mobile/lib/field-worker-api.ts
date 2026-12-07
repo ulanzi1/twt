@@ -1,15 +1,24 @@
 // The field worker's API client — Story 13.3a (Task 4.4; AC3, AC10, AC12). The `@twt/api-client` worker client on the worker's OWN
 // bearer (`getWorkerAccessToken` — a worker 401 can never call the member refresh), every call WRAPPED:
 //   · 403 `field_worker.not_active` ⇒ `raiseWorkerNotActive()` (clear + the refusal notice — the Panel's neutral line, `-555` Q2 A);
-//   · 401 ⇒ ONE `getWorkerAccessToken({ force: true })` and ONE retry; still 401 (or no token) ⇒ `raiseWorkerSessionLost()` (back to the
-//     sign-in, ⛔ the ratified line — it is ONLY for 403 `field_worker.not_active`);
+//   · 401 ⇒ ONE `resolveWorkerAccessToken({ force: true })` (bounded) and ONE retry. What the forced refresh found decides:
+//       · a new token ⇒ the retry; the retry still 401 ⇒ `raiseWorkerSessionLost()` (back to the sign-in, ⛔ the ratified line — it is
+//         ONLY for 403 `field_worker.not_active`);
+//       · the session is DEAD (the refresh itself raised the matching handler) ⇒ the original 401 is rethrown, ⛔ a second raise;
+//       · only TRANSIENTLY unrefreshable (a network error, a 5xx, a timeout) ⇒ the session is KEPT and a NETWORK-CLASS error is thrown
+//         (a `TypeError`; a refresh that outlasts its bound throws the `CallTimeoutError`) — so the home reads it as OFFLINE and shows the
+//         worker's SAVED code with the offline line and "Try again" (code review 2026-12-07: this used to sign the worker out and wipe the
+//         saved code on a flaky link; round 2: rethrowing the 401 hid the saved code — the very case the snapshot exists for). AC10's
+//         "a 401 is never offline" is AMENDED BY NAME: a 401 whose recovery refresh was ANSWERED is never offline; one whose refresh could
+//         not be REACHED is;
+//       · no stored session at all ⇒ `raiseWorkerSessionLost()`;
 //   · everything else (offline, a timeout, a schema mismatch) passes through unchanged — the caller decides (AC10).
-// Every call is bounded by `withTimeout(…, CALL_TIMEOUT_MS)` (the transport has none).
+// Every call is bounded by `withTimeout(…, CALL_TIMEOUT_MS)` (the transport has none); so is the forced refresh.
 
 import { ApiError, createFieldWorkerClient, type FieldWorkerClient, type FieldWorkerHome, type FieldWorkerSession } from '@twt/api-client'
 
-import { CALL_TIMEOUT_MS, withTimeout } from './with-timeout'
-import { getWorkerAccessToken, raiseWorkerNotActive, raiseWorkerSessionLost } from './worker-session'
+import { CALL_TIMEOUT_MS, CallTimeoutError, withTimeout } from './with-timeout'
+import { getWorkerAccessToken, raiseWorkerNotActive, raiseWorkerSessionLost, resolveWorkerAccessToken } from './worker-session'
 
 const baseUrl = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000').replace(/\/$/, '')
 
@@ -31,8 +40,19 @@ export async function workerCall<T>(fn: (c: FieldWorkerClient) => Promise<T>): P
       throw e
     }
     if (!(e instanceof ApiError) || e.status !== 401) throw e
-    const token = await getWorkerAccessToken({ force: true })
-    if (token === null) {
+    let renewed: Awaited<ReturnType<typeof resolveWorkerAccessToken>>
+    try {
+      renewed = await withTimeout(resolveWorkerAccessToken({ force: true }), CALL_TIMEOUT_MS)
+    } catch (refreshErr) {
+      // The refresh outlasted its bound: the outcome is UNKNOWN and the session is kept — an offline-class error (`CallTimeoutError`; the
+      // refresh itself is NOT aborted, so a late answer still saves the rotated pair). Anything else (the store failed): the 401 stands.
+      throw refreshErr instanceof CallTimeoutError ? refreshErr : e
+    }
+    // DEAD: the refresh itself raised the matching handler — the original 401 is rethrown, ⛔ a second raise.
+    if (renewed.kind === 'dead') throw e
+    // TRANSIENT: the session is kept, the refresh could not be reached — a network-class error, so the home shows the saved code.
+    if (renewed.kind === 'transient') throw new TypeError('worker refresh unreachable')
+    if (renewed.kind === 'none') {
       await raiseWorkerSessionLost()
       throw e
     }

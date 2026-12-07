@@ -1,0 +1,344 @@
+// @vitest-environment jsdom
+// Story 13.3a (Task 4.2, Task 6.1; AC3, AC10, AC12) — the REAL `<WorkerSessionProvider>` EXECUTED (code review 2026-12-07: the two earlier
+// suites mocked it, so nothing proved any of this). Mocked: the SecureStore, the MMKV store and `fieldWorkerApi.logout` — the module
+// boundaries. REAL: the provider, `worker-session.ts` (so the refresh and the epoch run), the snapshot module and the shared `queryClient`.
+//   · sign-out CLEARS THE PHONE FIRST (round 2, patch 5), then ends the server login in the BACKGROUND with the STORED token — ⛔ a
+//     refresh to find one: a logout that never settles, or an app killed mid-way, leaves the phone signed out;
+//   · a logout that fails (offline, a timeout, a 5xx) still clears locally;
+//   · decision B: a logout answered 401 (the stored access token EXPIRED) ⇒ ONE silent refresh and the logout retried with the new token;
+//     whatever the refresh does — refused, dead, unreachable — the phone is cleared, NO refusal notice is set (the REAL not-active handler
+//     the provider registered on mount is left in place, so a regression that raised it shows as the real notice), the session-lost
+//     handler is a spy, and the rotated pair is NOT saved;
+//   · round 2, patch 2: ONE sign-out at a time (overlapping calls JOIN), and a refresh already in flight is waited for (BOUNDED) first;
+//   · every exit forgets the worker: sign-out, a refused refresh (the notice IS set), a lost session (the notice is NOT), a DIFFERENT worker
+//     signing in (the same worker keeps their snapshot);
+//   · a refresh still in flight cannot undo a sign-out.
+import { act, cleanup, render, waitFor } from '@testing-library/react'
+import { createElement, type ReactNode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const mock = vi.hoisted(() => ({
+  secure: new Map<string, string>(),
+  mmkv: new Map<string, string>(),
+  logout: vi.fn(),
+}))
+
+vi.mock('expo-secure-store', () => ({
+  getItemAsync: async (k: string) => mock.secure.get(k) ?? null,
+  setItemAsync: async (k: string, v: string) => {
+    mock.secure.set(k, v)
+  },
+  deleteItemAsync: async (k: string) => {
+    mock.secure.delete(k)
+  },
+}))
+vi.mock('../../lib/mmkv', () => ({
+  mmkvStorage: {
+    getItem: (k: string) => mock.mmkv.get(k) ?? null,
+    setItem: (k: string, v: string) => void mock.mmkv.set(k, v),
+    removeItem: (k: string) => void mock.mmkv.delete(k),
+  },
+}))
+vi.mock('../../lib/field-worker-api', () => ({ fieldWorkerApi: { logout: mock.logout } }))
+
+const { ApiError } = await import('@twt/api-client')
+const ws = await import('../../lib/worker-session')
+const { WorkerSessionProvider, useWorkerSession } = await import('../../lib/worker-session-context')
+const { queryClient } = await import('../../lib/query-client')
+const { writeFieldWorkerSnapshot, fieldWorkerHomeQueryKey } = await import('../../lib/field-worker-snapshot')
+
+type Ctx = ReturnType<typeof useWorkerSession>
+let ctx!: Ctx
+function Probe(): ReactNode {
+  ctx = useWorkerSession()
+  return null
+}
+
+const NEAR = new Date(Date.now() + 5_000).toISOString() // within the 30 s skew: `getWorkerAccessToken` WOULD refresh on it
+const FAR = new Date(Date.now() + 10 * 60_000).toISOString()
+const stored = (over: Partial<ws.StoredWorkerSession> = {}): ws.StoredWorkerSession => ({
+  accessToken: 'at-1',
+  accessTokenExpiresAt: NEAR,
+  refreshToken: 'rt-1',
+  fieldWorkerId: 'w-1',
+  pariwarId: 'p-1',
+  ...over,
+})
+const json = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, json: async () => body }) as unknown as Response
+const api = (status: number, code: string) => new ApiError(status, code, 'x')
+
+const SNAPSHOT_KEY = (id: string) => `field-worker-home:${id}`
+const workerKeys = () => [...mock.secure.keys()].filter((k) => k.startsWith('twt.fw.'))
+const queryKey = (id: string) => fieldWorkerHomeQueryKey(id)
+
+/** Seed a signed-in worker (SecureStore + snapshot + a cached query), mount the REAL provider and wait for the load. */
+async function mount(session: ws.StoredWorkerSession = stored()): Promise<void> {
+  await ws.saveWorkerSession(session)
+  writeFieldWorkerSnapshot(session.fieldWorkerId, { district: 'Patna', code: '123456' })
+  queryClient.setQueryData(queryKey(session.fieldWorkerId), { district: 'Patna', code: '123456' })
+  render(createElement(WorkerSessionProvider, null, createElement(Probe)))
+  await waitFor(() => expect(ctx.isLoading).toBe(false))
+  expect(ctx.workerSession?.fieldWorkerId).toBe(session.fieldWorkerId)
+}
+
+function expectForgotten(id: string): void {
+  expect(mock.mmkv.has(SNAPSHOT_KEY(id))).toBe(false)
+  expect(queryClient.getQueryData(queryKey(id))).toBeUndefined()
+}
+
+beforeEach(() => {
+  mock.secure.clear()
+  mock.mmkv.clear()
+  mock.logout.mockReset()
+  mock.logout.mockResolvedValue(undefined)
+  queryClient.clear()
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+describe('sign-out (AC12)', () => {
+  it('sends the STORED token — ⛔ a refresh to find one, even on a token near expiry — and clears the phone, the snapshot and the queries', async () => {
+    const fetchSpy = vi.fn()
+    vi.stubGlobal('fetch', fetchSpy)
+    await mount()
+    await act(async () => ctx.signOutWorker())
+    expect(mock.logout).toHaveBeenCalledTimes(1)
+    expect(mock.logout).toHaveBeenCalledWith('at-1')
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(workerKeys()).toEqual([])
+    expect(ctx.workerSession).toBeNull()
+    expectForgotten('w-1')
+  })
+
+  it.each([
+    ['offline', () => new TypeError('Network request failed')],
+    ['a 503', () => api(503, 'server.unavailable')],
+    ['a refusal', () => api(403, 'field_worker.not_active')],
+  ])('a logout that fails (%s) still clears locally — and asks for ⛔ a refresh', async (_name, failure) => {
+    const fetchSpy = vi.fn()
+    vi.stubGlobal('fetch', fetchSpy)
+    mock.logout.mockRejectedValueOnce(failure())
+    await mount()
+    await act(async () => ctx.signOutWorker())
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(workerKeys()).toEqual([])
+    expect(ctx.workerSession).toBeNull()
+    expect(ctx.workerRefusalNotice).toBe(false)
+    expectForgotten('w-1')
+  })
+})
+
+describe('sign-out with an EXPIRED access token — decision B (code review 2026-12-07)', () => {
+  it('a 401 from the logout ⇒ ONE silent refresh, the logout RETRIED with the new token, then cleared; the rotated pair is ⛔ saved; ⛔ a handler', async () => {
+    const fetchSpy = vi.fn(async () => json(200, { ...stored({ accessTokenExpiresAt: FAR }), accessToken: 'at-2', refreshToken: 'rt-2' }))
+    vi.stubGlobal('fetch', fetchSpy)
+    mock.logout.mockRejectedValueOnce(api(401, 'auth.session_required'))
+    await mount()
+    // ⛔ `setWorkerNotActiveHandler` is NOT replaced: the provider's own handler stays, so `ctx.workerRefusalNotice` below is the REAL notice.
+    const lost = vi.fn()
+    ws.setWorkerSessionLostHandler(lost)
+    await act(async () => ctx.signOutWorker())
+    await waitFor(() => expect(mock.logout.mock.calls).toEqual([['at-1'], ['at-2']]))
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(String(((fetchSpy.mock.calls[0] as unknown[])[1] as { body: string }).body))).toEqual({ refreshToken: 'rt-1' })
+    expect(workerKeys()).toEqual([])
+    expect(ctx.workerSession).toBeNull()
+    expect(ctx.workerRefusalNotice).toBe(false)
+    expect(lost).not.toHaveBeenCalled()
+    expectForgotten('w-1')
+  })
+
+  it.each([
+    ['refused 403 not_active', () => json(403, { error: { code: 'field_worker.not_active' } })],
+    ['dead 401', () => json(401, { error: { code: 'auth.invalid_refresh' } })],
+    ['dead 429', () => json(429, { error: { code: 'rate_limit.exceeded' } })],
+    ['unavailable 500', () => json(500, {})],
+    ['unreachable', () => {
+      throw new TypeError('Network request failed')
+    }],
+  ])('the refresh is %s ⇒ the phone is STILL cleared, the logout is not retried, NO handler fires, NO notice is set', async (_name, answer) => {
+    vi.stubGlobal('fetch', vi.fn(async () => answer()))
+    mock.logout.mockRejectedValueOnce(api(401, 'auth.session_required'))
+    await mount()
+    // The REAL not-active handler stays registered: a regression that raised the refusal on the way out would set the real notice.
+    const lost = vi.fn()
+    ws.setWorkerSessionLostHandler(lost)
+    const fetchSpy = vi.mocked(globalThis.fetch)
+    await act(async () => ctx.signOutWorker())
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1)) // the background leg has run to its refresh
+    await act(async () => undefined)
+    expect(mock.logout).toHaveBeenCalledTimes(1)
+    expect(workerKeys()).toEqual([])
+    expect(ctx.workerSession).toBeNull()
+    expect(ctx.workerRefusalNotice).toBe(false)
+    expect(lost).not.toHaveBeenCalled()
+    expectForgotten('w-1')
+  })
+
+  it('the retried logout failing too (401 again) still clears', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json(200, { ...stored({ accessTokenExpiresAt: FAR }), accessToken: 'at-2' })))
+    mock.logout.mockRejectedValue(api(401, 'auth.session_required'))
+    await mount()
+    await act(async () => ctx.signOutWorker())
+    await waitFor(() => expect(mock.logout).toHaveBeenCalledTimes(2))
+    expect(workerKeys()).toEqual([])
+    expectForgotten('w-1')
+  })
+})
+
+describe('every way out forgets the worker (AC10)', () => {
+  it('a refused refresh (the not-active handler): the phone, the snapshot and the queries go AND the refusal notice is SET', async () => {
+    await mount()
+    await act(async () => ws.raiseWorkerNotActive())
+    expect(ctx.workerSession).toBeNull()
+    expect(ctx.workerRefusalNotice).toBe(true)
+    expect(workerKeys()).toEqual([])
+    expectForgotten('w-1')
+  })
+
+  it('a lost session (the session-lost handler): the same exit WITHOUT the notice (⛔ the ratified line)', async () => {
+    await mount()
+    await act(async () => ws.raiseWorkerSessionLost())
+    expect(ctx.workerSession).toBeNull()
+    expect(ctx.workerRefusalNotice).toBe(false)
+    expect(workerKeys()).toEqual([])
+    expectForgotten('w-1')
+  })
+
+  it('a DIFFERENT worker signing in forgets the previous worker; the same worker keeps their snapshot; a sign-in clears a standing notice', async () => {
+    await mount()
+    writeFieldWorkerSnapshot('w-2', { district: 'Gaya', code: '654321' })
+    const full = (id: string) => ({ ...stored({ fieldWorkerId: id, accessTokenExpiresAt: FAR }) }) as never
+    await act(async () => ctx.signInWorker(full('w-1')))
+    expect(mock.mmkv.has(SNAPSHOT_KEY('w-1'))).toBe(true)
+    expect(queryClient.getQueryData(queryKey('w-1'))).toBeDefined()
+    await act(async () => ctx.signInWorker(full('w-2')))
+    expectForgotten('w-1')
+    expect(mock.mmkv.has(SNAPSHOT_KEY('w-2'))).toBe(true)
+    expect(ctx.workerSession?.fieldWorkerId).toBe('w-2')
+    await act(async () => ws.raiseWorkerNotActive())
+    expect(ctx.workerRefusalNotice).toBe(true)
+    await act(async () => ctx.signInWorker(full('w-3')))
+    expect(ctx.workerRefusalNotice).toBe(false)
+  })
+})
+
+describe('sign-out order and single-flight (code review round 2, patches 2 and 5)', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('the phone is cleared BEFORE the server logout resolves — a logout that NEVER settles does not hold the sign-out, and the phone stays signed out', async () => {
+    mock.logout.mockReturnValue(new Promise(() => undefined))
+    await mount()
+    await act(async () => ctx.signOutWorker()) // resolves although the logout never will
+    expect(workerKeys()).toEqual([])
+    expect(ctx.workerSession).toBeNull()
+    expectForgotten('w-1')
+    await waitFor(() => expect(mock.logout).toHaveBeenCalledWith('at-1')) // the background leg DID start, with the STORED token
+    // The app "killed" now = nothing else runs: a cold start finds no session.
+    expect(await ws.loadWorkerSession()).toBeNull()
+  })
+
+  it('the server login is ended with the credentials loaded BEFORE the clear (the clear cannot starve the background leg)', async () => {
+    let seenAtLogout: string[] = []
+    mock.logout.mockImplementation(async () => {
+      seenAtLogout = workerKeys() // by now the phone is already clear
+    })
+    await mount()
+    await act(async () => ctx.signOutWorker())
+    await waitFor(() => expect(mock.logout).toHaveBeenCalledWith('at-1'))
+    expect(seenAtLogout).toEqual([])
+  })
+
+  it('ONE sign-out at a time: two overlapping calls JOIN — one logout leg, one silent refresh, one clear', async () => {
+    const fetchSpy = vi.fn(async () => json(200, { ...stored({ accessTokenExpiresAt: FAR }), accessToken: 'at-2', refreshToken: 'rt-2' }))
+    vi.stubGlobal('fetch', fetchSpy)
+    mock.logout.mockRejectedValueOnce(api(401, 'auth.session_required'))
+    await mount()
+    let a!: Promise<void>
+    let b!: Promise<void>
+    await act(async () => {
+      a = ctx.signOutWorker()
+      b = ctx.signOutWorker()
+      await Promise.all([a, b])
+    })
+    expect(a).toBe(b)
+    await waitFor(() => expect(mock.logout.mock.calls).toEqual([['at-1'], ['at-2']]))
+    expect(fetchSpy).toHaveBeenCalledTimes(1) // ⛔ two silent refreshes presenting the same rt-1
+    expect(workerKeys()).toEqual([])
+    // A LATER sign-out is a new one (the in-flight slot was released).
+    await mount(stored({ fieldWorkerId: 'w-9', accessToken: 'at-9', refreshToken: 'rt-9' }))
+    mock.logout.mockResolvedValueOnce(undefined)
+    await act(async () => ctx.signOutWorker())
+    await waitFor(() => expect(mock.logout).toHaveBeenLastCalledWith('at-9'))
+  })
+
+  it('a refresh IN FLIGHT is waited for: the sign-out loads the ROTATED pair and never presents the token that refresh is rotating', async () => {
+    let settle!: (r: Response) => void
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((r) => (settle = r))))
+    await mount()
+    const refresh = ws.resolveWorkerAccessToken({ force: true })
+    await waitFor(() => expect(vi.mocked(globalThis.fetch)).toHaveBeenCalled())
+    let done = false
+    let signOut!: Promise<void>
+    await act(async () => {
+      signOut = ctx.signOutWorker().then(() => {
+        done = true
+      })
+    })
+    expect(done).toBe(false) // waiting for the refresh
+    expect(mock.logout).not.toHaveBeenCalled()
+    await act(async () => {
+      settle(json(200, { ...stored({ accessTokenExpiresAt: FAR }), accessToken: 'at-rotated', refreshToken: 'rt-rotated' }))
+      await refresh
+      await signOut
+    })
+    await waitFor(() => expect(mock.logout).toHaveBeenCalledWith('at-rotated')) // the freshest pair, not at-1
+    expect(mock.logout.mock.calls).toEqual([['at-rotated']])
+    expect(workerKeys()).toEqual([])
+  })
+
+  it('a PINNED refresh never holds the sign-out longer than 15 s; its late answer then saves nothing and raises nothing', async () => {
+    let settle!: (r: Response) => void
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((r) => (settle = r))))
+    await mount()
+    vi.useFakeTimers()
+    const pending = ws.resolveWorkerAccessToken({ force: true })
+    await vi.advanceTimersByTimeAsync(0)
+    let done = false
+    let signOut!: Promise<void>
+    await act(async () => {
+      signOut = ctx.signOutWorker().then(() => {
+        done = true
+      })
+      await vi.advanceTimersByTimeAsync(14_999)
+    })
+    expect(done).toBe(false)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1)
+      await signOut
+    })
+    expect(done).toBe(true)
+    expect(workerKeys()).toEqual([])
+    expect(ctx.workerSession).toBeNull()
+    // The pinned refresh finally answers: the epoch has moved (the sign-out cleared) — nothing is saved, nothing is raised.
+    settle(json(200, { ...stored({ accessTokenExpiresAt: FAR }), accessToken: 'at-late', refreshToken: 'rt-late' }))
+    expect(await pending).toEqual({ kind: 'dead' })
+    expect(workerKeys()).toEqual([])
+    expect(await ws.loadWorkerSession()).toBeNull()
+    expect(ctx.workerRefusalNotice).toBe(false)
+  })
+
+  it('a refresh landing AFTER the clear cannot undo it (the session epoch)', async () => {
+    let settle!: (r: Response) => void
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((r) => (settle = r))))
+    await mount()
+    const pending = ws.resolveWorkerAccessToken({ force: true })
+    await waitFor(() => expect(vi.mocked(globalThis.fetch)).toHaveBeenCalled())
+    await ws.clearWorkerSession() // the clear lands first (as when the refresh was pinned past the sign-out's bound)
+    settle(json(200, { ...stored({ accessTokenExpiresAt: FAR }), accessToken: 'at-late', refreshToken: 'rt-late' }))
+    expect(await pending).toEqual({ kind: 'dead' })
+    expect(workerKeys()).toEqual([])
+  })
+})

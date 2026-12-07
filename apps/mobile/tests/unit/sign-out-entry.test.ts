@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 // Story 13.3a (Task 5.4; AC12; `2026-12-07-561` (2)) — every member's "Sign out" entry on Home: placed directly above withdrawal (which
 // stays last); it ASKS FIRST with BigDev's approved line; Yes ⇒ the member's existing `signOut()`; a throw keeps the member here with a
-// line; No closes the question. EXECUTED with the REAL `t()` inside a REAL `<LocaleProvider>`.
+// line; No closes the question. EXECUTED with the REAL `t()` inside a REAL `<LocaleProvider>`. Code review 2026-12-07: the busy "Yes"
+// button keeps its accessible name while its text is a spinner. Round 2 (decision B2): the entry has NO timeout of its own — the bound is
+// inside the member `signOut()` around the server logout (`member-sign-out-bounded.test.ts`), so the entry never claims a failure for a
+// sign-out that is still running.
 import '@testing-library/jest-dom/vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -47,7 +50,11 @@ describe('SignOutEntry (Story 13.3a)', () => {
     const home = readFileSync(join(__dirname, '../../app/(tabs)/index.tsx'), 'utf8').replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
     expect(home).toMatch(/<DataExportEntry \/>\s*<SignOutEntry \/>\s*<WithdrawalEntry \/>\s*<\/YStack>/)
     const entry = readFileSync(join(__dirname, '../../components/settings/SignOutEntry.tsx'), 'utf8')
-    expect(entry).toContain('await signOut()')
+    // Round 2 (decision B2): a plain `await signOut()` — ⛔ a timeout of the entry's own (it would show "failed" for a sign-out whose
+    // destructive steps had already run and which could still finish; the bound lives inside `signOut()`).
+    const code = entry.replace(/^\s*\/\/.*$/gm, '') // the header explains the removed timeout BY NAME — read the code, ⛔ the comments
+    expect(code).toContain('await signOut()')
+    expect(code).not.toMatch(/withTimeout|CALL_TIMEOUT_MS/)
   })
 
   it.each(['hi', 'en'] as const)('[%s] asks first with the approved line; No closes the question; ⛔ sign-out', (locale) => {
@@ -74,6 +81,35 @@ describe('SignOutEntry (Story 13.3a)', () => {
     fireEvent.click(screen.getByTestId('sign-out-yes'))
     await settle()
     expect(mock.signOut).toHaveBeenCalledTimes(1)
+  })
+
+  it('while busy the "Yes" button keeps its ACCESSIBLE NAME (its text is a bare spinner)', async () => {
+    mock.signOut.mockReturnValueOnce(new Promise(() => undefined))
+    renderIn('en')
+    fireEvent.click(screen.getByTestId('sign-out-entry'))
+    fireEvent.click(screen.getByTestId('sign-out-yes'))
+    expect(screen.getByTestId('spinner')).toBeInTheDocument()
+    expect(screen.getByTestId('sign-out-yes')).toHaveAttribute('aria-label', c('settings.sign_out.yes', 'en'))
+    expect(screen.getByTestId('sign-out-yes')).toBeDisabled()
+  })
+
+  it('a sign-out that is STILL RUNNING is never reported as failed by the entry itself (the bound is inside signOut())', async () => {
+    vi.useFakeTimers()
+    try {
+      mock.signOut.mockReturnValueOnce(new Promise(() => undefined))
+      renderIn()
+      fireEvent.click(screen.getByTestId('sign-out-entry'))
+      fireEvent.click(screen.getByTestId('sign-out-yes'))
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(120_000)
+      })
+      // Two minutes on: still busy, ⛔ a "failed" line (the member is still signed in until `signOut()` itself says otherwise).
+      expect(screen.queryByTestId('sign-out-failed')).toBeNull()
+      expect(screen.getByTestId('sign-out-yes')).toBeDisabled()
+      expect(mock.announce).not.toHaveBeenCalledWith(c('lifeEvents.error_generic', 'hi'))
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('a throw ⇒ stays here and says so', async () => {

@@ -1,6 +1,6 @@
 import '../tamagui.generated.css'
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useColorScheme } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native'
@@ -128,9 +128,13 @@ function RootLayoutNav() {
  * The phone's ONE root guard (Story 13.3a AC11 — exported so `tests/unit/root-guard-worker.test.ts` renders it; the routing literals stay
  * in this effect, where every source pin reads them). Who is signed in decides where they may be:
  *   · either session still loading ⇒ nothing;
- *   · the member's termination notice, then the WORKER's refusal notice (`/(auth)/field-worker-refused` — the Panel's neutral line), each
- *     routed and cleared at once;
- *   · BOTH sessions found ⇒ the worker is signed out (the member wins — `2026-12-07-560`);
+ *   · the member's termination notice — routed and cleared at once — then the WORKER's refusal notice (`/(auth)/field-worker-refused`, the
+ *     Panel's neutral line): a LATCH, ⛔ cleared here. The refused screen clears it on mount, and until then every run of this effect stops
+ *     at the refused screen (a recorded variance from the termination pattern, found on the device pass: clearing it in this run re-ran
+ *     the effect while `useSegments()` still said `(field-worker)` and the login replace landed last);
+ *   · BOTH sessions found ⇒ the worker is signed out (the member wins — `2026-12-07-560`); if that sign-out cannot clear the phone, THAT
+ *     stored worker session is ignored for ROUTING (the member goes where a member goes) and the clear is retried on the next launch — a
+ *     worker who signs in LATER is a new session and is routed as a worker;
  *   · nobody ⇒ the login (the link target recorded, as today) — `session` is the MEMBER session, so a signed-in worker is not "nobody";
  *   · a member ⇒ anything a member may reach today; `/(tabs)` for any other `(auth)` screen AND for the worker group;
  *   · a worker ⇒ the worker group only; `/(field-worker)/field-worker` for anything else, `(tabs)` and `(auth)/otp` included (the guard is
@@ -139,12 +143,18 @@ function RootLayoutNav() {
 export function useRootGuard(): void {
   const { session, isLoading, terminationNotice, clearTerminationNotice } = useSession()
   const {
-    workerSession,
+    workerSession: storedWorkerSession,
     isLoading: workerIsLoading,
     workerRefusalNotice,
     clearWorkerRefusalNotice,
     signOutWorker,
   } = useWorkerSession()
+  // The stored worker session whose sign-out FAILED (the member wins, and the clear was rejected): it is ignored for routing, so a rejected
+  // clear cannot stall the guard on the both-sessions branch for ever. Keyed to THAT session object, so it never outlives it — a worker
+  // who signs in later is a NEW session object and is routed as a worker (code review round 2: a plain boolean was never reset, and
+  // stranded that worker on the OTP screen until the app restarted).
+  const [signOutFailedFor, setSignOutFailedFor] = useState<typeof storedWorkerSession>(null)
+  const workerSession = storedWorkerSession !== null && signOutFailedFor === storedWorkerSession ? null : storedWorkerSession
   const segments = useSegments()
   // Story 6.30 AL6 (ii) — `useSegments()` carries ⛔ no query and keeps group names, so the screen a link
   // asked for is read from the pathname + the GLOBAL search params (this layout is above the leaf).
@@ -183,7 +193,7 @@ export function useRootGuard(): void {
     }
     // Story 13.3a — both kinds signed in on one phone (found at load): the member wins, the worker is signed out (`-560`).
     if (session && workerSession) {
-      void signOutWorker()
+      void signOutWorker().catch(() => setSignOutFailedFor(workerSession))
       return
     }
     const inAuthGroup = segments[0] === '(auth)'

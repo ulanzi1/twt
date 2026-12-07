@@ -5,6 +5,12 @@
 // be lost."* — the member's existing `signOut()` clears unsent drafts, caches and the link target and calls the server logout. Yes ⇒ busy
 // ⇒ `await signOut()` (on a throw: stay, say so, ⛔ navigate) ⇒ the ROOT guard shows the login. No ⇒ the question closes. The confirm is
 // an inline question, ⛔ a native alert. ⛔ A role choice, ⛔ a phone flag (`2026-12-07-560`).
+//
+// ⭐ NO timeout of its own here (code review round 2, decision B2, BigDev 2026-12-07). A first patch wrapped `signOut()` in `withTimeout`,
+// but `signOut()` clears the drafts and the caches BEFORE it awaits the server logout, so a logout slower than the bound showed "failed"
+// while the member stayed signed in with their drafts already gone — and the abandoned `signOut()` could still finish later. The bound
+// lives INSIDE `signOut()` (`session-context.tsx`) around the server logout alone, so the local clear always happens and this entry only
+// ever sees a throw from the local clear itself.
 
 import { useState } from 'react'
 
@@ -65,6 +71,7 @@ export function SignOutEntry() {
               noTextWrap
               disabled={busy}
               accessibilityRole="button"
+              accessibilityLabel={t('settings.sign_out.yes')}
               accessibilityState={{ disabled: busy }}
               onPress={() => void confirm()}
               testID="sign-out-yes"

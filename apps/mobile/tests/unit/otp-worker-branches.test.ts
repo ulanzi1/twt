@@ -23,6 +23,28 @@ describe('otp.tsx — the worker branches (Story 13.3a)', () => {
     expect(branch).not.toMatch(/router\.(replace|push|navigate)/)
   })
 
+  it('a failed LOCAL save of the worker session has its OWN catch inside the branch — ⛔ "invalid code" (the code was right and is spent)', () => {
+    const branch = OTP.slice(at(OTP, "res.sessionType === 'field_worker_session'"), at(OTP, "res.sessionType === 'field_worker_pariwar_select'"))
+    const open = at(branch, 'try {')
+    const save = at(branch, 'await signInWorker(res)')
+    const close = at(branch, '} catch {')
+    expect(open).toBeLessThan(save)
+    expect(save).toBeLessThan(close)
+    expect(branch.slice(close)).toContain("tWorker('error_generic')")
+    expect(branch.slice(close)).toContain('announce(')
+    // The branch slice ENDS before the outer catch (where `otp_error_invalid` lives), so the key cannot be asserted absent here: what keeps
+    // the failure OUT of the outer catch is that the inner one never RETHROWS (the rendered test pins the behaviour end to end).
+    expect(branch.slice(close)).not.toMatch(/\bthrow\b/)
+  })
+
+  it('the failed save also clears the half-written session keys and the spent code (round 2)', () => {
+    const branch = OTP.slice(at(OTP, "res.sessionType === 'field_worker_session'"), at(OTP, "res.sessionType === 'field_worker_pariwar_select'"))
+    const inner = branch.slice(at(branch, '} catch {'))
+    expect(inner).toContain('await clearWorkerSession().catch(() => undefined)')
+    expect(inner).toContain("setOtp('')")
+    expect(OTP).toContain("import { clearWorkerSession } from '../../lib/worker-session'")
+  })
+
   it('the worker branches come AFTER the member full-session and signup branches', () => {
     expect(at(OTP, "res.sessionType === 'field_worker_session'")).toBeGreaterThan(at(OTP, "res.sessionType === 'signup_continuation'"))
     expect(at(OTP, "res.sessionType === 'signup_continuation'")).toBeGreaterThan(at(OTP, "res.sessionType === 'full_session'"))

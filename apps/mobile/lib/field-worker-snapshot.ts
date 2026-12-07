@@ -65,6 +65,12 @@ export function readFieldWorkerSnapshot(fieldWorkerId: string, nowMs: number = D
     clearFieldWorkerSnapshot(fieldWorkerId, storage)
     return null
   }
+  // `JSON.parse('null')` (or a number, a string) is valid JSON and not a snapshot: cleared here, not read as one (a `null` would throw below,
+  // during render, on every launch — the clear would never be reached).
+  if (typeof parsed !== 'object' || parsed === null) {
+    clearFieldWorkerSnapshot(fieldWorkerId, storage)
+    return null
+  }
   const s = parsed as { writtenAt?: unknown; data?: { district?: unknown; code?: unknown } }
   if (typeof s.writtenAt !== 'string' || typeof s.data?.district !== 'string' || typeof s.data?.code !== 'string') {
     clearFieldWorkerSnapshot(fieldWorkerId, storage)
@@ -91,13 +97,23 @@ export function isOfflineFailure(e: unknown): boolean {
   return e instanceof TypeError || e instanceof CallTimeoutError
 }
 
+/** Same calendar day in the phone's own time zone (the worker reads "today" on the phone's clock). */
+function sameLocalDay(a: Date, b: Date): boolean {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+}
+
 /**
  * The "last updated" time — Latin digits in both languages (`hi-IN-u-nu-latn`), in try/catch (an engine without the locale data falls
- * back to the ISO time). ⛔ Inline in a screen (the microcopy gate flags inline `Intl` / `toLocaleString('hi…')`).
+ * back to the ISO time). A snapshot written on an EARLIER calendar day (it lives up to 24 hours) carries the date as well as the time,
+ * so "10:00" is never read as this morning. ⛔ Inline in a screen (the microcopy gate flags inline `Intl` / `toLocaleString('hi…')`).
  */
-export function formatUpdatedAt(date: Date, locale: string): string {
+export function formatUpdatedAt(date: Date, locale: string, now: Date = new Date()): string {
+  const tag = locale === 'hi' ? 'hi-IN-u-nu-latn' : 'en-IN'
   try {
-    return date.toLocaleTimeString(locale === 'hi' ? 'hi-IN-u-nu-latn' : 'en-IN', { hour: 'numeric', minute: '2-digit' })
+    if (!sameLocalDay(date, now)) {
+      return date.toLocaleString(tag, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+    }
+    return date.toLocaleTimeString(tag, { hour: 'numeric', minute: '2-digit' })
   } catch {
     return date.toISOString().slice(11, 16)
   }

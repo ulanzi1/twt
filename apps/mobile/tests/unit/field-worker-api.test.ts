@@ -1,10 +1,16 @@
 // Story 13.3a (Task 4.4; AC3) — the worker client wrapper: 403 `field_worker.not_active` ⇒ the refusal path (the ratified line); a 401 ⇒
-// ONE forced refresh and ONE retry, then the lost path (⛔ the ratified line); anything else passes through untouched.
+// ONE forced refresh and ONE retry, then the lost path (⛔ the ratified line); anything else passes through untouched. Code review
+// 2026-12-07: what the forced refresh FOUND decides — a dead session was already raised by the refresh (⛔ a second raise); a TRANSIENT
+// failure (network, 5xx) keeps the session and throws a NETWORK-CLASS error (round 2: the home then shows the SAVED code with the offline
+// line — ⛔ a sign-out, ⛔ a wipe, ⛔ the original 401, which the home reads as "failed, never offline"); a refresh that outlasts its bound
+// throws the `CallTimeoutError` (the refresh itself is not aborted). The REAL `fieldWorkerApi.logout` is bounded at 15 s too.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const m = vi.hoisted(() => ({
   me: vi.fn(),
+  logout: vi.fn(),
   getToken: vi.fn(),
+  resolve: vi.fn(),
   notActive: vi.fn(async () => undefined),
   lost: vi.fn(async () => undefined),
 }))
@@ -20,23 +26,27 @@ vi.mock('@twt/api-client', async () => {
   }
   return {
     ApiError,
-    createFieldWorkerClient: () => ({ me: m.me, selectPariwar: vi.fn(), logout: vi.fn() }),
+    createFieldWorkerClient: () => ({ me: m.me, selectPariwar: vi.fn(), logout: m.logout }),
   }
 })
 vi.mock('../../lib/worker-session', () => ({
   getWorkerAccessToken: m.getToken,
+  resolveWorkerAccessToken: m.resolve,
   raiseWorkerNotActive: m.notActive,
   raiseWorkerSessionLost: m.lost,
 }))
 
 const { ApiError } = await import('@twt/api-client')
 const { fieldWorkerApi } = await import('../../lib/field-worker-api')
+const { CallTimeoutError } = await import('../../lib/with-timeout')
 
 const err = (status: number, code: string) => new (ApiError as unknown as new (s: number, c: string) => Error)(status, code)
 
 beforeEach(() => {
   m.me.mockReset()
+  m.logout.mockReset()
   m.getToken.mockReset()
+  m.resolve.mockReset()
   m.notActive.mockClear()
   m.lost.mockClear()
 })
@@ -58,27 +68,92 @@ describe('field-worker-api (Story 13.3a)', () => {
 
   it('401 ⇒ ONE forced refresh and ONE retry that succeeds', async () => {
     m.me.mockRejectedValueOnce(err(401, 'auth.session_required')).mockResolvedValueOnce({ district: 'Patna', code: '123456' })
-    m.getToken.mockResolvedValueOnce('fresh')
+    m.resolve.mockResolvedValueOnce({ kind: 'token', token: 'fresh' })
     await expect(fieldWorkerApi.me()).resolves.toEqual({ district: 'Patna', code: '123456' })
-    expect(m.getToken).toHaveBeenCalledWith({ force: true })
+    expect(m.resolve).toHaveBeenCalledWith({ force: true })
     expect(m.me).toHaveBeenCalledTimes(2)
     expect(m.lost).not.toHaveBeenCalled()
   })
 
   it('401, the retry 401 too ⇒ the lost path (⛔ the ratified line)', async () => {
     m.me.mockRejectedValue(err(401, 'auth.session_required'))
-    m.getToken.mockResolvedValueOnce('fresh')
+    m.resolve.mockResolvedValueOnce({ kind: 'token', token: 'fresh' })
     await expect(fieldWorkerApi.me()).rejects.toMatchObject({ status: 401 })
     expect(m.lost).toHaveBeenCalledTimes(1)
     expect(m.notActive).not.toHaveBeenCalled()
   })
 
-  it('401 and no token after the forced refresh ⇒ the lost path, ⛔ a retry', async () => {
+  it('401 and NO stored session at all ⇒ the lost path, ⛔ a retry', async () => {
     m.me.mockRejectedValueOnce(err(401, 'auth.session_required'))
-    m.getToken.mockResolvedValueOnce(null)
+    m.resolve.mockResolvedValueOnce({ kind: 'none' })
     await expect(fieldWorkerApi.me()).rejects.toMatchObject({ status: 401 })
     expect(m.lost).toHaveBeenCalledTimes(1)
     expect(m.me).toHaveBeenCalledTimes(1)
+  })
+
+  it('401 and the forced refresh found the session DEAD ⇒ the original 401, ⛔ a second raise (the refresh already raised), ⛔ a retry', async () => {
+    m.me.mockRejectedValueOnce(err(401, 'auth.session_required'))
+    m.resolve.mockResolvedValueOnce({ kind: 'dead' })
+    await expect(fieldWorkerApi.me()).rejects.toMatchObject({ status: 401 })
+    expect(m.lost).not.toHaveBeenCalled()
+    expect(m.notActive).not.toHaveBeenCalled()
+    expect(m.me).toHaveBeenCalledTimes(1)
+  })
+
+  it('401 and the forced refresh only TRANSIENTLY failed (network, 5xx) ⇒ a NETWORK-CLASS error (the home shows the SAVED code), the session KEPT — ⛔ a sign-out, ⛔ the 401', async () => {
+    m.me.mockRejectedValueOnce(err(401, 'auth.session_required'))
+    m.resolve.mockResolvedValueOnce({ kind: 'transient' })
+    const e = await fieldWorkerApi.me().then(
+      () => null,
+      (x: unknown) => x,
+    )
+    expect(e).toBeInstanceOf(TypeError) // what `isOfflineFailure` reads as offline
+    expect((e as { status?: number }).status).toBeUndefined() // ⛔ the original ApiError(401), which the home reads as "failed, never offline"
+    expect(m.lost).not.toHaveBeenCalled()
+    expect(m.notActive).not.toHaveBeenCalled()
+    expect(m.me).toHaveBeenCalledTimes(1)
+  })
+
+  it('401 and the forced refresh HANGS ⇒ bounded at 15 s: the CallTimeoutError (offline-class), the session kept', async () => {
+    vi.useFakeTimers()
+    try {
+      m.me.mockRejectedValueOnce(err(401, 'auth.session_required'))
+      m.resolve.mockReturnValueOnce(new Promise(() => undefined))
+      const result = fieldWorkerApi.me().then(
+        () => 'resolved',
+        (e: unknown) => e,
+      )
+      await vi.advanceTimersByTimeAsync(15_000)
+      expect(await result).toBeInstanceOf(CallTimeoutError)
+      expect(m.lost).not.toHaveBeenCalled()
+      expect(m.me).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('401 and the refresh itself FAILS (the store threw) ⇒ the original 401 stands, the session kept', async () => {
+    m.me.mockRejectedValueOnce(err(401, 'auth.session_required'))
+    m.resolve.mockRejectedValueOnce(new Error('secure store read failed'))
+    await expect(fieldWorkerApi.me()).rejects.toMatchObject({ status: 401 })
+    expect(m.lost).not.toHaveBeenCalled()
+  })
+
+  it('the REAL logout is bounded at 15 s: a client that never settles ⇒ a CallTimeoutError, with the STORED token passed through', async () => {
+    vi.useFakeTimers()
+    try {
+      m.logout.mockReturnValueOnce(new Promise(() => undefined))
+      const result = fieldWorkerApi.logout('stored-token').then(
+        () => 'resolved',
+        (e: unknown) => e,
+      )
+      await vi.advanceTimersByTimeAsync(14_999)
+      expect(m.logout).toHaveBeenCalledWith('stored-token')
+      await vi.advanceTimersByTimeAsync(1)
+      expect(await result).toBeInstanceOf(CallTimeoutError)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('a network failure passes through untouched (the caller decides offline)', async () => {

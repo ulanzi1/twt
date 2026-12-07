@@ -13,15 +13,19 @@ import { useT } from '@twt/i18n/react'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { Button, H2, Input, Paragraph, Spinner, Text, YStack } from 'tamagui'
 
+import { announce } from '../../lib/announce'
+import { useFieldWorkerT } from '../../lib/field-worker-i18n'
 import { memberAuth } from '../../lib/member-api'
 import { clearLinkTarget, recordLinkTarget, takeLinkTarget } from '../../lib/link-target'
 import { getDeviceId } from '../../lib/session'
 import { useSession } from '../../lib/session-context'
+import { clearWorkerSession } from '../../lib/worker-session'
 import { useWorkerSession } from '../../lib/worker-session-context'
 import { WorkerPariwarSelect, type WorkerRegistrationChoice } from '../../components/field-worker/WorkerPariwarSelect'
 
 export default function OtpScreen() {
   const t = useT()
+  const tWorker = useFieldWorkerT()
   const router = useRouter()
   const { signIn } = useSession()
   // Story 13.3a — the field worker's sign-in (`2026-12-07-558`): the verify answers a worker session or the worker's Pariwar choice.
@@ -90,7 +94,19 @@ export default function OtpScreen() {
         }
       } else if (res.sessionType === 'field_worker_session') {
         // Story 13.3a — a field worker. ⛔ Navigation here: the ROOT guard sends a signed-in worker to their home (TR30).
-        await signInWorker(res)
+        // The server call is DONE and the code is spent: a failure of THIS phone's own save is ⛔ "invalid code" (the code was right), so it
+        // has its own catch, ahead of the outer one (code review 2026-12-07; round 2: it also clears the half-written keys and the field).
+        try {
+          await signInWorker(res)
+        } catch {
+          // A save that failed part-way leaves some `twt.fw.*` keys behind: clear them (best effort), and clear the field — the code is
+          // SPENT, so a second tap with it would only show "invalid code", the very mislabel this catch exists to avoid.
+          await clearWorkerSession().catch(() => undefined)
+          setOtp('')
+          const line = tWorker('error_generic')
+          setError(line)
+          announce(line)
+        }
       } else if (res.sessionType === 'field_worker_pariwar_select') {
         // Story 13.3a — the worker is active in more than one Pariwar: the choice renders INLINE (the token stays in this state only).
         setWorkerChoice({ selectToken: res.selectToken, registrations: res.registrations })

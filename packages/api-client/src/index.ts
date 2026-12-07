@@ -430,7 +430,11 @@ export function createMemberAuthClient(opts: MemberAuthClientOptions) {
       return call(`${MEMBER_BASE}/otp/request`, MemberOtpRequestResponse, { mobile });
     },
 
-    /** Verify the OTP → full session / pariwar-select / signup-continuation. */
+    /**
+     * Verify the OTP → one of five answers, discriminated on `sessionType`: a member `full_session`, the member's `pariwar_select`,
+     * a `signup_continuation`, or — Story 13.3a (`2026-12-07-558`, ONE login) — a `field_worker_session` or the worker's
+     * `field_worker_pariwar_select`.
+     */
     verifyOtp(args: MemberOtpVerifyRequest): Promise<OtpVerifyResult> {
       return call(`${MEMBER_BASE}/otp/verify`, MemberOtpVerifyResponse, args);
     },
@@ -1232,18 +1236,6 @@ export function createMemberAuthClient(opts: MemberAuthClientOptions) {
 
 export type MemberAuthClient = ReturnType<typeof createMemberAuthClient>;
 
-/**
- * The member-app claim-filing client (Story 6.2, Ravi-mode) — a focused, STANDALONE client
- * over the three claim endpoints, sharing only the `call` fetch/error/validation machinery
- * with `createMemberAuthClient` (via `createApiCallers`), not the full auth-client surface.
- * The mobile app wires one instance in `lib/claim-api.ts`.
- *
- * The FIRST live caller of the claim primitive. Send the handover-trust OTP to the nominee's
- * mobile, verify it (establishing the elevation the intake requires), then relationship-confirm
- * → intake (mints claim_case_id + freezes the deceased's account). A 403 on initiateIntake
- * carries `error.code === 'auth.step_up_required'` — the app routes back to the handover-OTP
- * step (the 3.9/3.10 step-up lesson: key on the CODE).
- */
 // ── Story 13.3a — the FIELD WORKER's own app ──────────────────────────────────────────────────────────────────────────────────────
 // The sign-in is the MEMBER verify (`createMemberAuthClient().verifyOtp` — its union carries the two worker answers). This client takes
 // its OWN `getAccessToken` (the worker session's — a worker 401 can never call the member refresh). Refresh is the session module's raw
@@ -1261,8 +1253,8 @@ export function createFieldWorkerClient(opts: MemberAuthClientOptions) {
       return call(`${FIELD_WORKER_AUTH_BASE}/otp/select-pariwar`, FieldWorkerFullSession, { selectToken, pariwarId });
     },
     /**
-     * Revoke THIS phone's refresh chain with the token passed in (the STORED access token — ⛔ `getAccessToken`, which could refresh
-     * first and raise a refusal; AC12). 204.
+     * Revoke THIS phone's refresh chain with the token passed in — ⛔ `getAccessToken` (which could raise a refusal on the way out; AC12).
+     * The caller passes the STORED access token, or, after a 401 (it has expired), one silent refresh's (`worker-session-context.tsx`). 204.
      */
     async logout(accessToken: string): Promise<void> {
       await call(`${FIELD_WORKER_AUTH_BASE}/logout`, FieldWorkerFullSession.optional(), {}, false, 'POST', accessToken);
@@ -1276,6 +1268,18 @@ export function createFieldWorkerClient(opts: MemberAuthClientOptions) {
 
 export type FieldWorkerClient = ReturnType<typeof createFieldWorkerClient>;
 
+/**
+ * The member-app claim-filing client (Story 6.2, Ravi-mode) — a focused, STANDALONE client
+ * over the three claim endpoints, sharing only the `call` fetch/error/validation machinery
+ * with `createMemberAuthClient` (via `createApiCallers`), not the full auth-client surface.
+ * The mobile app wires one instance in `lib/claim-api.ts`.
+ *
+ * The FIRST live caller of the claim primitive. Send the handover-trust OTP to the nominee's
+ * mobile, verify it (establishing the elevation the intake requires), then relationship-confirm
+ * → intake (mints claim_case_id + freezes the deceased's account). A 403 on initiateIntake
+ * carries `error.code === 'auth.step_up_required'` — the app routes back to the handover-OTP
+ * step (the 3.9/3.10 step-up lesson: key on the CODE).
+ */
 export function createMemberClaimClient(opts: MemberAuthClientOptions) {
   const { call, callMultipart } = createApiCallers(opts);
 

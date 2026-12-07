@@ -8,6 +8,11 @@
 //   · the worker home — the live answer (district, code, the digit-by-digit label); the fresh snapshot while loading with its "last
 //     updated" line; offline keeps the snapshot with the offline line and Share; any other failure is the error state with "Try
 //     again"; Share sends the worker's own words with the code; Sign out calls `signOutWorker`.
+// Code review 2026-12-07: every state a worker can reach is ANNOUNCED (the bare loading spinner, the error line, offline with nothing
+// saved); offline WITH a saved code also offers "Try again"; a failed sign-out says so; a failed LOCAL save of the session is not a retry
+// of a spent select token (and it clears the half-written `twt.fw.*` keys); a 408 / 429 / 500 / 502 / 503 / 504 is an UNKNOWN outcome
+// (nothing was spent, or the answer was lost — like a timeout), so it is retried. Round 2: a "Try again" pressed with the SAVED code on
+// screen is ANNOUNCED (no spinner shows then).
 // Native layout, TalkBack and the share sheet itself still need the device (Task 8).
 import '@testing-library/jest-dom/vitest'
 import { createElement, type ReactNode } from 'react'
@@ -26,6 +31,7 @@ const mock = vi.hoisted(() => ({
   announce: vi.fn(),
   signOutWorker: vi.fn(async () => undefined),
   clearNotice: vi.fn(),
+  clearWorker: vi.fn(async () => undefined),
   workerSession: { fieldWorkerId: 'w-1' } as { fieldWorkerId: string } | null,
 }))
 
@@ -37,6 +43,8 @@ vi.mock('../../lib/mmkv', () => ({
   },
 }))
 vi.mock('../../lib/announce', () => ({ announce: mock.announce }))
+// `WorkerPariwarSelect` clears the half-written session keys after a failed local save: the SecureStore-backed module is a boundary.
+vi.mock('../../lib/worker-session', () => ({ clearWorkerSession: mock.clearWorker }))
 vi.mock('../../lib/trust-name', () => ({ configuredTrustName: () => 'Test Trust' }))
 vi.mock('../../lib/worker-session-context', () => ({
   useWorkerSession: () => ({ workerSession: mock.workerSession, signOutWorker: mock.signOutWorker, clearWorkerRefusalNotice: mock.clearNotice }),
@@ -77,7 +85,7 @@ vi.mock('tamagui', async () => {
     Text: container,
     H1: container,
     H2: container,
-    Spinner: () => createElement('div', { 'data-testid': 'spinner' }),
+    Spinner: (p: P) => createElement('div', { 'data-testid': p.testID ?? 'spinner', 'aria-label': p.accessibilityLabel }),
     Button: (p: P) => createElement('button', { ...attrs(p), role: undefined, disabled: p.disabled }, p.children),
   }
 })
@@ -98,7 +106,8 @@ function renderIn(node: ReactNode, locale: 'hi' | 'en' = 'hi') {
 
 beforeEach(() => {
   mock.store.clear()
-  for (const f of [mock.replace, mock.me, mock.selectPariwar, mock.share, mock.announce, mock.signOutWorker]) f.mockClear()
+  for (const f of [mock.replace, mock.me, mock.selectPariwar, mock.share, mock.announce, mock.signOutWorker, mock.clearWorker]) f.mockClear()
+  mock.clearWorker.mockResolvedValue(undefined)
   mock.me.mockReset()
   mock.selectPariwar.mockReset()
   mock.workerSession = { fieldWorkerId: 'w-1' }
@@ -177,6 +186,75 @@ describe('the inline Pariwar choice (AC1; TR13, TR36)', () => {
     expect(screen.queryByTestId('worker-pariwar-retry')).toBeNull()
     fireEvent.click(screen.getByTestId('worker-pariwar-start-over'))
     expect(mock.replace).toHaveBeenCalledWith('/(auth)/login')
+  })
+})
+
+describe('the inline Pariwar choice — failures (code review 2026-12-07)', () => {
+  const regs = [
+    { pariwarId: 'p-a', pariwarName: 'Alpha Pariwar', district: 'Patna' },
+    { pariwarId: 'p-b', pariwarName: 'Beta Pariwar', district: 'Gaya' },
+  ]
+
+  it('the phone’s OWN save failing (onSignedIn rejects) after the server spent the token ⇒ "Back to sign in", ⛔ a retry of the spent token', async () => {
+    mock.selectPariwar.mockResolvedValueOnce({ sessionType: 'field_worker_session' })
+    const onSignedIn = vi.fn(async () => {
+      throw new Error('secure store write failed')
+    })
+    renderIn(createElement(WorkerPariwarSelect, { selectToken: 'tok', registrations: regs, onSignedIn }))
+    fireEvent.click(screen.getByTestId('worker-pariwar-p-a'))
+    await settle()
+    expect(screen.queryByTestId('worker-pariwar-retry')).toBeNull()
+    expect(screen.getByTestId('worker-pariwar-start-over')).toBeInTheDocument()
+    expect(mock.announce).toHaveBeenCalledWith(fw('error_generic', 'hi'))
+    expect(mock.selectPariwar).toHaveBeenCalledTimes(1)
+    // A save that failed part-way leaves some `twt.fw.*` keys behind: they are cleared, once.
+    expect(mock.clearWorker).toHaveBeenCalledTimes(1)
+  })
+
+  it('…and a clear that ALSO fails is swallowed: the same "Back to sign in", ⛔ an unhandled rejection', async () => {
+    mock.selectPariwar.mockResolvedValueOnce({ sessionType: 'field_worker_session' })
+    mock.clearWorker.mockRejectedValueOnce(new Error('secure store delete failed'))
+    const onSignedIn = vi.fn(async () => {
+      throw new Error('secure store write failed')
+    })
+    renderIn(createElement(WorkerPariwarSelect, { selectToken: 'tok', registrations: regs, onSignedIn }))
+    fireEvent.click(screen.getByTestId('worker-pariwar-p-a'))
+    await settle()
+    expect(screen.getByTestId('worker-pariwar-start-over')).toBeInTheDocument()
+    expect(mock.clearWorker).toHaveBeenCalledTimes(1)
+  })
+
+  it('a SERVER answer that fails the select (not a local save) does ⛔ clear the session keys', async () => {
+    mock.selectPariwar.mockRejectedValueOnce(new ApiError(401, 'auth.select_token_consumed', 'x'))
+    renderIn(createElement(WorkerPariwarSelect, { selectToken: 'tok', registrations: regs, onSignedIn: vi.fn() }))
+    fireEvent.click(screen.getByTestId('worker-pariwar-p-a'))
+    await settle()
+    expect(mock.clearWorker).not.toHaveBeenCalled()
+  })
+
+  it.each([408, 429, 500, 502, 503, 504])('an ApiError %i (nothing spent, or the answer lost — an UNKNOWN outcome like a timeout) ⇒ "Try again" resends the SAME choice', async (status) => {
+    mock.selectPariwar.mockRejectedValueOnce(new ApiError(status, 'x.transient', 'x')).mockResolvedValueOnce({})
+    const onSignedIn = vi.fn(async () => undefined)
+    renderIn(createElement(WorkerPariwarSelect, { selectToken: 'tok', registrations: regs, onSignedIn }))
+    fireEvent.click(screen.getByTestId('worker-pariwar-p-b'))
+    await settle()
+    expect(screen.queryByTestId('worker-pariwar-start-over')).toBeNull()
+    fireEvent.click(screen.getByTestId('worker-pariwar-retry'))
+    await settle()
+    expect(mock.selectPariwar.mock.calls).toEqual([
+      ['tok', 'p-b'],
+      ['tok', 'p-b'],
+    ])
+    expect(onSignedIn).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([400, 401, 404, 409, 422])('an ApiError %i is a verdict ⇒ still "Back to sign in", ⛔ a retry', async (status) => {
+    mock.selectPariwar.mockRejectedValueOnce(new ApiError(status, 'x.verdict', 'x'))
+    renderIn(createElement(WorkerPariwarSelect, { selectToken: 'tok', registrations: regs, onSignedIn: vi.fn() }))
+    fireEvent.click(screen.getByTestId('worker-pariwar-p-a'))
+    await settle()
+    expect(screen.queryByTestId('worker-pariwar-retry')).toBeNull()
+    expect(screen.getByTestId('worker-pariwar-start-over')).toBeInTheDocument()
   })
 })
 
@@ -260,6 +338,98 @@ describe('the worker home (AC4, AC9, AC10, AC12)', () => {
     fireEvent.click(screen.getByTestId('field-worker-sign-out'))
     await settle()
     expect(mock.signOutWorker).toHaveBeenCalledTimes(1)
+  })
+
+  it('the bare loading spinner is NAMED and ANNOUNCED with the common "Loading…" (family 13 (d))', async () => {
+    mock.me.mockReturnValueOnce(new Promise(() => undefined))
+    renderIn(createElement(HomeScreen))
+    const loading = t('loading', undefined, { locale: 'hi', namespace: 'common' })
+    expect(screen.getByTestId('field-worker-loading')).toHaveAttribute('aria-label', loading)
+    expect(mock.announce).toHaveBeenCalledWith(loading)
+  })
+
+  it('a loading spinner with a snapshot already on screen is ⛔ announced (the saved code is the content)', async () => {
+    writeSnapshot(new Date(Date.now() - 60_000))
+    mock.me.mockReturnValueOnce(new Promise(() => undefined))
+    renderIn(createElement(HomeScreen))
+    expect(screen.queryByTestId('field-worker-loading')).toBeNull()
+    expect(mock.announce).not.toHaveBeenCalled()
+  })
+
+  it('a failed load (the error block) is ANNOUNCED with the error line (family 13 (d))', async () => {
+    mock.me.mockRejectedValueOnce(new SyntaxError('Unexpected token <'))
+    renderIn(createElement(HomeScreen))
+    await settle()
+    expect(screen.getByTestId('field-worker-error')).toBeInTheDocument()
+    expect(mock.announce).toHaveBeenCalledWith(fw('error_generic', 'hi'))
+  })
+
+  it('offline with NOTHING saved is the error block — also ANNOUNCED with the error line, ⛔ the offline line', async () => {
+    mock.me.mockRejectedValueOnce(new TypeError('Network request failed'))
+    renderIn(createElement(HomeScreen))
+    await settle()
+    expect(screen.getByTestId('field-worker-error')).toBeInTheDocument()
+    expect(mock.announce).toHaveBeenCalledWith(fw('error_generic', 'hi'))
+    expect(mock.announce).not.toHaveBeenCalledWith(fw('home.offline', 'hi'))
+  })
+
+  it('offline WITH a saved code offers "Try again"; pressing it fetches again and the live answer replaces the snapshot', async () => {
+    writeSnapshot(new Date(Date.now() - 60_000))
+    mock.me.mockRejectedValueOnce(new TypeError('Network request failed'))
+    renderIn(createElement(HomeScreen))
+    await settle()
+    expect(screen.getByTestId('field-worker-offline')).toBeInTheDocument()
+    expect(screen.getByTestId('field-worker-code')).toHaveTextContent('111111')
+    mock.me.mockResolvedValueOnce({ district: 'Patna', code: '123456' })
+    fireEvent.click(screen.getByTestId('field-worker-retry'))
+    await settle()
+    expect(mock.me).toHaveBeenCalledTimes(2)
+    expect(screen.getByTestId('field-worker-code')).toHaveTextContent('123456')
+    expect(screen.queryByTestId('field-worker-offline')).toBeNull()
+    expect(screen.queryByTestId('field-worker-retry')).toBeNull()
+  })
+
+  it('offline WITH a saved code: pressing "Try again" is ANNOUNCED (the common "Loading…") — no spinner shows then; a settled retry is ⛔ announced again', async () => {
+    writeSnapshot(new Date(Date.now() - 60_000))
+    mock.me.mockRejectedValueOnce(new TypeError('Network request failed'))
+    renderIn(createElement(HomeScreen))
+    await settle()
+    const loading = t('loading', undefined, { locale: 'hi', namespace: 'common' })
+    expect(mock.announce).not.toHaveBeenCalledWith(loading) // nothing before the press (mounting with a snapshot announces no "Loading…")
+    let resolve!: (v: unknown) => void
+    mock.me.mockReturnValueOnce(new Promise((r) => (resolve = r)))
+    fireEvent.click(screen.getByTestId('field-worker-retry'))
+    await settle()
+    expect(screen.queryByTestId('field-worker-loading')).toBeNull() // the saved code is the content, so no bare spinner
+    expect(mock.announce.mock.calls.filter((c) => c[0] === loading)).toHaveLength(1)
+    await act(async () => resolve({ district: 'Patna', code: '123456' }))
+    await settle()
+    expect(screen.getByTestId('field-worker-code')).toHaveTextContent('123456')
+    expect(mock.announce.mock.calls.filter((c) => c[0] === loading)).toHaveLength(1)
+  })
+
+  it('no "Try again" while the live answer is on screen', async () => {
+    mock.me.mockResolvedValueOnce({ district: 'Patna', code: '123456' })
+    renderIn(createElement(HomeScreen))
+    await settle()
+    expect(screen.queryByTestId('field-worker-retry')).toBeNull()
+  })
+
+  it('a FAILED sign-out says so (announced), keeps the worker here, and the button is usable again — ⛔ an unhandled rejection', async () => {
+    mock.me.mockResolvedValueOnce({ district: 'Patna', code: '123456' })
+    renderIn(createElement(HomeScreen))
+    await settle()
+    mock.signOutWorker.mockRejectedValueOnce(new Error('secure store delete failed'))
+    fireEvent.click(screen.getByTestId('field-worker-sign-out'))
+    await settle()
+    expect(screen.getByTestId('field-worker-sign-out-failed')).toHaveTextContent(fw('error_generic', 'hi'))
+    expect(mock.announce).toHaveBeenCalledWith(fw('error_generic', 'hi'))
+    expect(screen.getByTestId('field-worker-sign-out')).not.toBeDisabled()
+    // The line clears on the next try.
+    fireEvent.click(screen.getByTestId('field-worker-sign-out'))
+    await settle()
+    expect(screen.queryByTestId('field-worker-sign-out-failed')).toBeNull()
+    expect(mock.signOutWorker).toHaveBeenCalledTimes(2)
   })
 
   it('I11 — nothing money on the home (no ₹, commission, earned, payment, credit, qualified)', async () => {

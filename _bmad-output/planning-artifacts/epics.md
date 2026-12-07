@@ -8574,6 +8574,10 @@ offline view of the code. **Decided** (`-554`) — no open design question for c
 > should change is the Panel's (a note is written at the story's Task 0.4; ⛔ new bar is built). Go-live: 13.3's contribution to Row 48 (i)
 > was discharged by `-555` Q3 A (the "confirmed by the Panel before go-live" above is met); worker sign-in has ⛔ off-switch of its own — it
 > rides the member login (Rows 30 (b) / 32) unless Row 64 (c) closes first.
+>
+> ⭐ **2026-12-07 — the Panel RULED, [`2026-12-07-559`](../../.decision-log.md#decision-2026-12-07-559)** (Trustee-ratified, DR + KB: *"go with option A"*):
+> a field worker may also be a member, but on a DIFFERENT mobile number while they are a field worker (waiting for approval, active or
+> suspended); once their work has ended the number may be used to join. Built by Story 13.3d (below), ⛔ here.
 
 ### Story 13.3b: A Field Worker Sees How Far Each Person Who Joined With Their Code Has Got `[SURFACE]`
 
@@ -8619,6 +8623,30 @@ my week.
 helpline meaning, unbuilt); a plan holds a date (today to today + 90, IST), a kind, expected people, and on completion the people met —
 ⛔ free text, ⛔ a person's name, ⛔ GPS; the worker's district is a snapshot; done and cancelled are final; writes need a network; events
 on the plan's own record, ⛔ the worker's lifecycle; ⛔ reader other than the worker.
+
+### Story 13.3d: A Field Worker's Mobile Number Cannot Also Be Used to Join as a Member While They Are a Field Worker `[PRIMITIVE]`
+
+> ⚠ **Added 2026-12-07** under [`2026-12-07-559`](../../.decision-log.md#decision-2026-12-07-559) (Trustee-ratified, DR + KB — option A of Story 13.3a's
+> Panel note `trustee-panel-routing-note-2026-12-07-13-3a-worker-member-same-number.md`). The row is
+> `13-3d-field-worker-and-member-different-numbers` (`backlog`). **After 13-3a** (it reuses the field-worker login index of `-557` and the one
+> login of `-558`). **Go-live:** roster Row 64 (e).
+
+As the Trust, I want a field worker's mobile number kept apart from membership while they are a field worker, so that one number is one
+role — as the Panel ruled.
+
+**Acceptance Criteria (in brief):** (i) a number that belongs to a field worker in state `pending_kyc`, `active` or `suspended`, in ANY
+Pariwar, cannot start joining as a member — the person sees the ratified lines:
+- *"This number belongs to a field worker. To join as a member, please use a different mobile number."*
+- *"यह नंबर एक फील्ड वर्कर का है। सदस्य बनने के लिए कृपया कोई दूसरा मोबाइल नंबर इस्तेमाल करें।"*
+
+(ii) an officer cannot register a field worker on a member's number — the officer sees the ratified lines:
+- *"This mobile number belongs to a member. Please register the field worker with a different mobile number."*
+- *"यह मोबाइल नंबर एक सदस्य का है। कृपया फील्ड वर्कर को किसी दूसरे मोबाइल नंबर से रजिस्टर करें।"*
+
+(iii) a `terminated` worker's number may be used to join; (iv) while a number belongs to a member, an undo of an ending on it, and an
+allowed appeal, cannot restore the worker (the officer is told to register them again on a different number); (v) Story 13.3a's
+"member / field worker" choice and Home switch are REMOVED (unreachable under (ii)); (vi) any number found to be both when this lands is
+REPORTED, never changed. Each ratified line character for character.
 
 ### Story 13.4: Attribution Analytics Dashboard `[SURFACE]`
 

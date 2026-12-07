@@ -1,5 +1,7 @@
 # Trustee Panel routing note — can a field worker's mobile number also be used to join as a member?
 
+> **Status: SENT and RULED 2026-12-07 — [Decision 2026-12-07-559](../../.decision-log.md#decision-2026-12-07-559)** (Trustee-ratified,
+> DR + KB; relayed by BigDev). The SENT line below is kept.
 > **Status: SENT 2026-12-07** (BigDev: *"panel note sent"*). Not recorded: the channel, the send time, whether the text sent is identical
 > to this file as committed at `32e457c6`, and whether BigDev read the Hindi lines before sending (not stated). The E4 commands were run
 > AFTER sending, on `32e457c6`: all ten returned results (the five decision headings found; `signup.handlers.ts` counts 0 field-worker
@@ -27,10 +29,20 @@ stops working for us, may that number be used to join?"* That is a question abou
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-07 — Decision `2026-12-07-559` (Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new
-> decision id. Everything below is then kept **unedited** as the question **as it was put**.
+> As relayed by BigDev: *"by DR and KB / go with option A"*.
+>
+> - **A** (our suggestion — a match): a field worker may also be a member, but on a DIFFERENT mobile number while they are a field worker
+>   (waiting for approval, active or suspended); once their work has ended the same number may be used to join. The person refused at joining
+>   and the officer refused at registration are told the four lines as put (EN + HI — ratified copy). While a number belongs to a member, an
+>   ending on it cannot be undone and an allowed appeal cannot restore the worker; they come back by a new registration on a different number.
+> - The "Still uncertain" line: A as put — a SUSPENDED worker is refused.
+> - Built by a NEW row `13-3d-field-worker-and-member-different-numbers`; roster Row 64 gains leg (e).
+>
+> ⚠ ⛔ NOT covered (see the decision): removal before eight years (counsel's question 3); the eight years themselves (unaffected); a number
+> found to be both when the check is built (reported, not changed).
+> Everything below is **unedited** — the question **as it was put** ([[feedback_supersede_never_reinterpret]]).
 
 ---
 

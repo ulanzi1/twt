@@ -1,0 +1,16 @@
+{
+  "select.title": "अपना परिवार चुनें",
+  "refused.line": "आप लॉग इन नहीं कर सकते। कृपया अपने ज़िला एडमिन से पूछें।",
+  "refused.back": "लॉग इन पर वापस जाएँ",
+  "home.greeting": "नमस्ते",
+  "home.district_label": "आपका ज़िला",
+  "home.code_label": "आपका फील्ड वर्कर कोड",
+  "home.share": "शेयर करें",
+  "home.sign_out": "साइन आउट करें",
+  "home.share_message": "मेरा {trustName} फील्ड वर्कर कोड {code} है।",
+  "home.share_message_no_name": "मेरा फील्ड वर्कर कोड {code} है।",
+  "home.offline": "आप ऑफ़लाइन हैं। आपका सेव किया हुआ कोड दिखाया जा रहा है।",
+  "home.last_updated": "आख़िरी बार अपडेट: {time}",
+  "error_generic": "कुछ काम नहीं आया। कृपया थोड़ी देर बाद फिर से प्रयास करें।",
+  "retry": "पुनः प्रयास करें"
+}

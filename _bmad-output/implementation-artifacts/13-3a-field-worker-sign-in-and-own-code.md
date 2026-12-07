@@ -749,54 +749,54 @@ suspended worker who is not a member is offered member signup like anyone else (
     `field-workers/self.ts`; OpenAPI registered and `openapi/v1.yaml` re-emitted (F12). Contracts tests sit outside `tsc` — a new required
     field breaks fixtures (memory).
   - [x] 3.3 KMS-spy test (I7). I11's scan over this row's keys, values, routes, DTO fields and test ids.
-- [ ] **Task 4 — mobile session, guard, client** (AC: 2, 3, 7, 10, 11, 12)
-  - [ ] 4.1 `lib/worker-session.ts` (no React; the `session.ts` shape): SecureStore keys `twt.fw.accessToken`, `twt.fw.accessTokenExpiresAt`,
+- [x] **Task 4 — mobile session, guard, client** (AC: 2, 3, 7, 10, 11, 12)
+  - [x] 4.1 `lib/worker-session.ts` (no React; the `session.ts` shape): SecureStore keys `twt.fw.accessToken`, `twt.fw.accessTokenExpiresAt`,
     `twt.fw.refreshToken`, `twt.fw.fieldWorkerId`, `twt.fw.pariwarId`; `loadWorkerSession()` null unless all present; `getWorkerAccessToken({
     force?: boolean })` with its OWN `refreshInFlight` (force ⇒ refresh even if not near expiry), raw `fetch` to
     `/api/v1/field-worker/auth/token/refresh`, a 403 `field_worker.not_active` ⇒ clear + the refusal notice; any other 4xx ⇒ clear (no notice); a module-level
     `setWorkerNotActiveHandler(fn)` (the `setTerminatedDuringRefreshHandler` shape) is the ONE way the notice is raised — by refresh AND by the
     client wrapper (Task 4.4);
     `twt.deviceId` reused via `getDeviceId()`. The member `session.ts` is NOT edited.
-  - [ ] 4.2 `lib/worker-session-context.tsx`: `WorkerSessionProvider` (between `SessionProvider` and `Provider`; it imports the `queryClient`
+  - [x] 4.2 `lib/worker-session-context.tsx`: `WorkerSessionProvider` (between `SessionProvider` and `Provider`; it imports the `queryClient`
     singleton as `session-context.tsx` does), `useWorkerSession()` → `{ workerSession, isLoading, signInWorker(full), signOutWorker(),
     workerRefusalNotice, clearWorkerRefusalNotice }`; `signInWorker` calls `clearLinkTarget()`; `signOutWorker`
     (AC12 — stored token, `withTimeout`, clear regardless) and both refusal paths call `clearFieldWorkerSnapshot(fieldWorkerId)` and remove `['field-worker', …]` queries.
     `session-context.tsx` is NOT edited (F22's pins stay untouched).
-  - [ ] 4.3 `app/_layout.tsx`: AC11's table — the exact member branch line, the loading line, the refusal notice right after `terminationNotice`
+  - [x] 4.3 `app/_layout.tsx`: AC11's table — the exact member branch line, the loading line, the refusal notice right after `terminationNotice`
     (same pattern), the both-sessions rule, the CHANGED nobody condition, the order, the deps; register `(field-worker)` as a `Stack.Screen`
     with `headerShown: false` (NOT between the 12.3 / 3.17 comments and their screens — F23); `(auth)/field-worker-refused.tsx` needs no
     registration (F25). **Test method:** export a `useRootGuard()` hook (or `RootLayoutNav`) from `_layout.tsx` — the literal
     `router.replace(…)` calls stay in its effect, so every pin still finds them — and render it in `tests/unit/root-guard-worker.test.ts`
     (`.test.ts`, NEVER `.tsx`; `// @vitest-environment jsdom`; `createElement`; mock `expo-router` and both session hooks — the
     `language-screen-render.test.ts` pattern), one case per AC11 row. Edit `link-target.test.ts`'s branch-opener string ON PURPOSE with the reason.
-  - [ ] 4.4 `createFieldWorkerClient(opts)` in `packages/api-client/src/index.ts` (selectPariwar, logout, me) on `createApiCallers`, and the member
+  - [x] 4.4 `createFieldWorkerClient(opts)` in `packages/api-client/src/index.ts` (selectPariwar, logout, me) on `createApiCallers`, and the member
     auth client's `verifyOtp` typed with the widened union; `lib/field-worker-api.ts` wiring `getWorkerAccessToken` and WRAPPING every call. Client
     rule (in that wrapper): a 403 `field_worker.not_active` ⇒ the refusal path (the ratified line); a 401 ⇒ ONE `getWorkerAccessToken({ force: true })` retry, then
     `signOutWorker()` to the login WITHOUT the ratified line. The ratified line is ONLY for 403 `field_worker.not_active`. A 403
     `field_worker.not_active` calls the not-active handler (Task 4.1). No comment in these files uses the word "report" (the microcopy gate).
-- [ ] **Task 5 — the screens** (AC: 1, 3, 9, 10, 11, 12)
-  - [ ] 5.1 `(auth)/otp.tsx` (edited): `field_worker_session` ⇒ `await signInWorker(res)` and NO navigation (the guard sends the worker home —
+- [x] **Task 5 — the screens** (AC: 1, 3, 9, 10, 11, 12)
+  - [x] 5.1 `(auth)/otp.tsx` (edited): `field_worker_session` ⇒ `await signInWorker(res)` and NO navigation (the guard sends the worker home —
     TR30); `field_worker_pariwar_select` ⇒ render `WorkerPariwarSelect` inline (each row `pariwarName` + `district` — TR36; the select token held
     in component state, never in params or storage). The member branches (`full_session`, `signup_continuation`, `pariwar_select`) are
     UNCHANGED. The outer catch gains ONE branch AHEAD of the generic ternary: `e.code === 'field_worker.not_active'` ⇒
     `router.replace('/(auth)/field-worker-refused')` (the `terminated-surface.test.ts` style); `WorkerPariwarSelect`'s 403 does the same.
     `otp.tsx` stays the ONE `takeLinkTarget` consumer (F24). No raw hex beyond its existing `#1E8E3E` / `#C0392B`; new copy lives in the components (namespace `field_worker_app`).
-  - [ ] 5.2 `(auth)/field-worker-refused.tsx`: the RATIFIED line verbatim (AC3) and one button back to `/(auth)/login`. Nothing else.
-  - [ ] 5.3 `(field-worker)/_layout.tsx` + `(field-worker)/field-worker/index.tsx` — the home: *"Namaste"* (no name — QE12), district, the code in
+  - [x] 5.2 `(auth)/field-worker-refused.tsx`: the RATIFIED line verbatim (AC3) and one button back to `/(auth)/login`. Nothing else.
+  - [x] 5.3 `(field-worker)/_layout.tsx` + `(field-worker)/field-worker/index.tsx` — the home: *"Namaste"* (no name — QE12), district, the code in
     large Latin digits with an accessible label that reads the digits one by one, **Share** (`lib/field-worker-share.ts` — COPY `invite-share.ts`'s
     guard, do not import it; the message is the worker's own words with the Trust's name from `configuredTrustName()` and a `_no_name` variant
     — e.g. *"My {trustName} field worker code is 123456."* / *"My field worker code is 123456."* — Hindi by BigDev), sign-out, the "last
     updated" line (a NEW pure helper `formatUpdatedAt(date, locale)` in `lib/field-worker-snapshot.ts`: `toLocaleTimeString(locale === 'hi' ?
     'hi-IN-u-nu-latn' : 'en-IN', …)` in try/catch, Latin digits — not inline in a screen, F31). Empty / loading states OUTSIDE any list (TR7).
-  - [ ] 5.4 `components/settings/SignOutEntry.tsx` on member Home (AC12, `-561`): directly above `<WithdrawalEntry />`; an understated row in the
+  - [x] 5.4 `components/settings/SignOutEntry.tsx` on member Home (AC12, `-561`): directly above `<WithdrawalEntry />`; an understated row in the
     house style of the other settings entries (no raw hex); its confirm; `await signOut()`; copy in `common.json` (hi, en) under
     `settings.sign_out.*` (member-facing); a source test pinning `<DataExportEntry />\s*<SignOutEntry />\s*<WithdrawalEntry />` and that it calls
     `signOut(`; re-run Home's existing pins (F25). (The v1.5 member Home SWITCH stays removed — `-560`.)
-  - [ ] 5.5 `lib/field-worker-snapshot.ts` per AC10 (`mmkvStorage` behind an injectable `SyncStorage` seam — the `app-language.ts` shape; key
+  - [x] 5.5 `lib/field-worker-snapshot.ts` per AC10 (`mmkvStorage` behind an injectable `SyncStorage` seam — the `app-language.ts` shape; key
     `field-worker-home:<fieldWorkerId>`, `{ writtenAt, data }`, the death-certificate TTL guard); the query key `['field-worker', fieldWorkerId,
     'me']` with `gcTime: 0`, `retry: false` (TR6); `lib/touch-targets.ts` exports `FIELD_TOUCH_TARGET = 56` (the private copies are NOT
     refactored — KD14).
-  - [ ] 5.6 Copy: `field_worker_app.json` (hi, en) registered in `catalog.ts` (two imports, two map entries, `KNOWN_NAMESPACES`) with a test
+  - [x] 5.6 Copy: `field_worker_app.json` (hi, en) registered in `catalog.ts` (two imports, two map entries, `KNOWN_NAMESPACES`) with a test
     resolving a real key; `lib/field-worker-i18n.ts` `useFieldWorkerT()`; the RATIFIED refusal lines verbatim; `microcopy.yaml`: the namespace in
     `copy_globs`, every new screen / component / lib in `code_globs` FILE BY FILE (a glob ending in `**` matches nothing — F31) — prove the
     gate has teeth by planting a hex once and seeing it fail (TR14); no fursat-pressure word; Latin digits only. ⭐ Show BigDev every Hindi
@@ -822,7 +822,7 @@ suspended worker who is not a member is offered member signup like anyone else (
     The sign-out confirm (member Home) keys go in `common.json` (`settings.sign_out.*`); every worker line in `field_worker_app.json`.
     The Share line's e.g. in Task 5.3 is superseded by this table.
 - [ ] **Task 6 — tests and gates** (AC: 2, 5, 6, 13)
-  - [ ] 6.1 Stubs call the real `t()` for every new key ([[feedback_stub_must_call_not_transcribe]]); `login-wall` + `partner-boundary`; the fence
+  - [x] 6.1 Stubs call the real `t()` for every new key ([[feedback_stub_must_call_not_transcribe]]); `login-wall` + `partner-boundary`; the fence
     (one edit); the door pin (unchanged); microcopy; `catalog-registration`; the F22 / F23 source pins (green, or edited on purpose with a
     reason — only `link-target.test.ts`'s opener); the root-guard test of Task 4.3 (one case per AC11 row); AC12's two sign-outs; the snapshot TTL incl. a future
     `writtenAt`; `otp.tsx`'s new branches (incl. that a worker session never navigates from `otp.tsx`); **friction budget:** add a

@@ -531,5 +531,9 @@
   "announcementChannels.entry_label": "Trust announcement channels",
   "announcementChannels.entry_hint": "Where the Trust also posts pool openings and last days",
   "announcementChannels.screen_title": "Announcement channels",
-  "announcementChannels.link_error": "This link could not be opened on your phone."
+  "announcementChannels.link_error": "This link could not be opened on your phone.",
+  "settings.sign_out.entry": "Sign out",
+  "settings.sign_out.confirm": "Sign out? Anything you have not sent on this phone will be lost.",
+  "settings.sign_out.yes": "Yes, sign out",
+  "settings.sign_out.no": "No"
 }

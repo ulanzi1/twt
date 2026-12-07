@@ -47,6 +47,9 @@ import {
   type WorkplaceSearchResponse as WorkplaceSearchResult,
   MemberValidityResponse,
   MedicalDisclosureStatusResponse,
+  // Story 13.3a — the field worker's own app.
+  FieldWorkerFullSession,
+  FieldWorkerSelfHome,
   MemberFullSession,
   MemberHomeSectionsResponse,
   MemberIdentityCheckNoticeResponse,
@@ -1241,6 +1244,38 @@ export type MemberAuthClient = ReturnType<typeof createMemberAuthClient>;
  * carries `error.code === 'auth.step_up_required'` — the app routes back to the handover-OTP
  * step (the 3.9/3.10 step-up lesson: key on the CODE).
  */
+// ── Story 13.3a — the FIELD WORKER's own app ──────────────────────────────────────────────────────────────────────────────────────
+// The sign-in is the MEMBER verify (`createMemberAuthClient().verifyOtp` — its union carries the two worker answers). This client takes
+// its OWN `getAccessToken` (the worker session's — a worker 401 can never call the member refresh). Refresh is the session module's raw
+// fetch (`apps/mobile/lib/worker-session.ts`), as for members.
+const FIELD_WORKER_AUTH_BASE = '/api/v1/field-worker/auth';
+
+export type FieldWorkerSession = z.output<typeof FieldWorkerFullSession>;
+export type FieldWorkerHome = z.output<typeof FieldWorkerSelfHome>;
+
+export function createFieldWorkerClient(opts: MemberAuthClientOptions) {
+  const { call } = createApiCallers(opts);
+  return {
+    /** Pick one of the worker's `active` registrations → a worker session (public; the select token is the credential). */
+    selectPariwar(selectToken: string, pariwarId: string): Promise<FieldWorkerSession> {
+      return call(`${FIELD_WORKER_AUTH_BASE}/otp/select-pariwar`, FieldWorkerFullSession, { selectToken, pariwarId });
+    },
+    /**
+     * Revoke THIS phone's refresh chain with the token passed in (the STORED access token — ⛔ `getAccessToken`, which could refresh
+     * first and raise a refusal; AC12). 204.
+     */
+    async logout(accessToken: string): Promise<void> {
+      await call(`${FIELD_WORKER_AUTH_BASE}/logout`, FieldWorkerFullSession.optional(), {}, false, 'POST', accessToken);
+    },
+    /** The worker's own district and code (the worker's bearer). */
+    me(): Promise<FieldWorkerHome> {
+      return call('/api/v1/field-worker/me', FieldWorkerSelfHome, undefined, true, 'GET');
+    },
+  };
+}
+
+export type FieldWorkerClient = ReturnType<typeof createFieldWorkerClient>;
+
 export function createMemberClaimClient(opts: MemberAuthClientOptions) {
   const { call, callMultipart } = createApiCallers(opts);
 

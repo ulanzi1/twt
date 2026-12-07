@@ -408,6 +408,21 @@ scope:
     - apps/mobile/app/(offers)/*.tsx
     - apps/mobile/app/(offers)/offer/[moduleId]/*.tsx
     - apps/mobile/lib/offers-api.ts
+    # ⭐ Story 13.3a (Task 5.6; TR14) — the field worker's app and the member "Sign out" entry, EACH FILE BY NAME (a glob ending in `**`
+    # matches nothing — F31). Tokens only (⛔ raw hex); `report` / `receipt` / `invoice` fail even in their comments. ⛔ `otp.tsx`
+    # (it holds two pre-existing raw colours and stays out, as before) and ⛔ `_layout.tsx` / `(tabs)/index.tsx` (mount / plumbing only).
+    - apps/mobile/app/(auth)/field-worker-refused.tsx
+    - apps/mobile/app/(field-worker)/_layout.tsx
+    - apps/mobile/app/(field-worker)/field-worker/index.tsx
+    - apps/mobile/components/field-worker/WorkerPariwarSelect.tsx
+    - apps/mobile/components/settings/SignOutEntry.tsx
+    - apps/mobile/lib/worker-session.ts
+    - apps/mobile/lib/worker-session-context.tsx
+    - apps/mobile/lib/field-worker-api.ts
+    - apps/mobile/lib/field-worker-snapshot.ts
+    - apps/mobile/lib/field-worker-share.ts
+    - apps/mobile/lib/field-worker-i18n.ts
+    - apps/mobile/lib/touch-targets.ts
   copy_globs:
     - packages/i18n/locales/hi/niyamavali.json
     - packages/i18n/locales/en/niyamavali.json
@@ -606,6 +621,11 @@ scope:
     # flags it, do NOT reword ratified text and do NOT allow-list it silently: raise it with BigDev (the story's QE14).
     - packages/i18n/locales/hi/marketplace.json
     - packages/i18n/locales/en/marketplace.json
+    # ⭐ Story 13.3a (Task 5.6) — the `field_worker_app` namespace: the field worker's own screens. Its `refused.line` is the Trustee
+    # Panel's (`2026-12-06-555` Q2 A), VERBATIM — if a rule here ever flags it, do NOT reword ratified text and do NOT allow-list it
+    # silently: raise it with BigDev. (The member "Sign out" keys live in `common.json`, already scanned.)
+    - packages/i18n/locales/hi/field_worker_app.json
+    - packages/i18n/locales/en/field_worker_app.json
 
 # Allow-list — a finding is suppressed when an entry's `pattern` (regex, case-insensitive)
 # matches the finding's line AND (if `file` is set) the file path ends with it. GENUINE

@@ -88,4 +88,19 @@ describe('⭐ catalog registration — the registry and the filesystem cannot dr
       expect(getCatalog(locale, 'members')?.['page_title']).toBeTruthy();
     }
   });
+
+  it('Story 13.3a — the `field_worker_app` namespace resolves a REAL key, and carries the Panel’s ratified refusal line verbatim', () => {
+    for (const locale of LOCALES) {
+      expect(getCatalog(locale, 'field_worker_app')?.['home.code_label']).toBeTruthy();
+    }
+    expect(getCatalog('en', 'field_worker_app')?.['refused.line']).toBe('You cannot sign in. Please ask your District Admin.');
+    expect(getCatalog('hi', 'field_worker_app')?.['refused.line']).toBe(
+      String.fromCodePoint(
+        ...[0x0906, 0x092a, 0x0020, 0x0932, 0x0949, 0x0917, 0x0020, 0x0907, 0x0928, 0x0020, 0x0928, 0x0939, 0x0940, 0x0902, 0x0020, 0x0915,
+          0x0930, 0x0020, 0x0938, 0x0915, 0x0924, 0x0947, 0x0964, 0x0020, 0x0915, 0x0943, 0x092a, 0x092f, 0x093e, 0x0020, 0x0905, 0x092a,
+          0x0928, 0x0947, 0x0020, 0x091c, 0x093c, 0x093f, 0x0932, 0x093e, 0x0020, 0x090f, 0x0921, 0x092e, 0x093f, 0x0928, 0x0020, 0x0938,
+          0x0947, 0x0020, 0x092a, 0x0942, 0x091b, 0x0947, 0x0902, 0x0964],
+      ),
+    );
+  });
 });

@@ -33,6 +33,8 @@ deliberately accepted.
 | Anita (verifier, over-payment recovery judgment) | Pool Engine                                | forced     |
 | Sunita (nominee bank-statement upload)           | facilitator-not-intermediary trust posture | forced     |
 | member (mobile + OTP at login; fresh OTP at step-up) | Account & session security (DLT-OTP auth + step-up gate) | forced |
+| field worker (mobile + the same one-time code at sign-in, on the member login — Story 13.3a disposition below) | Session security for the worker's own app (the code goes only to the number the officer registered; one factor, cost accepted at `2026-12-06-554` item 3 and `-555` consequence 2) | forced |
+| member (a question before signing out on Home — *"Sign out? Anything you have not sent on this phone will be lost."* — Story 13.3a disposition below) | The member's unsent work on the phone (drafts, a half-filled form): signing out clears it, so the member is told BEFORE it goes (`2026-12-07-561` (2)) | optional |
 | member (opting in to WhatsApp notifications; sends a pre-filled "Send Hello" WhatsApp message to confirm) | Explicit, member-initiated consent provenance (AC4 — no inferred/passive consent for a new communication channel) | optional |
 | member (opting in to Telegram notifications; taps a t.me deep-link to /start the bot) | Explicit member-initiated consent for a new channel | optional |
 | member/nominee (claim-time dual bank-account entry — a SECOND full account, not just one) | Multi-channel payment resilience (a second bank channel if one fails or the donor prefers it — Story 9.9 reframed this row's rationale from an RBI per-payee-cap failover to donor CHOICE; the friction itself is unchanged) | forced |
@@ -3326,3 +3328,17 @@ speaks. ⛔ A screen, component, copy string, route or wait changes, so nothing 
 is no payer to name. AC-4 fires on the path touch (conservative by design — it classifies every path under `apps/mobile/`, tests
 included); this affirms the ledger was reviewed and no row is warranted. The member-app bundle facet is still a no-op; `apps/public` is
 ⛔ touched.
+
+**Story 13.3a disposition (TWO new rows — the field worker's sign-in and the member's sign-out question; ⛔ row retired or amended;
+`2026-12-06-554`, `2026-12-07-557`, `-558`, `-560`, `-561`; 2026-12-07, branch `story/13-3a-field-worker-sign-in-and-own-code`):**
+1. **The field worker's sign-in** (`apps/mobile/app/(auth)/otp.tsx`, `components/field-worker/WorkerPariwarSelect.tsx`): a worker signs in on
+   the MEMBER login with the member one-time code (⛔ a new screen, ⛔ a new field). A worker active in more than one Pariwar picks one —
+   each row the Pariwar's name and their district — inline on the code screen. ⇒ the first new row (payer: field worker; forced).
+2. **The worker's home** (`apps/mobile/app/(field-worker)/field-worker/index.tsx`): read-only — their district, their code, Share, Sign
+   out. ⛔ A form, ⛔ a confirm on the worker's sign-out (it is one tap; nothing unsent lives in the worker app). Offline it shows the saved
+   code with a line saying so. ⛔ New friction.
+3. **The refusal** (`apps/mobile/app/(auth)/field-worker-refused.tsx`): the Panel's one line and one button. It REMOVES a path (a worker who
+   is no longer active cannot continue) rather than adding a step — ⛔ a row.
+4. **The member's "Sign out"** (`apps/mobile/components/settings/SignOutEntry.tsx`, on Home above withdrawal): a NEW optional action that asks
+   first with the approved line. ⇒ the second new row (payer: member; optional — nobody has to sign out). Nothing a member already does
+   gains a step. The member-app bundle facet is still a no-op; `apps/public` is ⛔ touched.

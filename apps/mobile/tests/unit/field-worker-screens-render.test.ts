@@ -1,0 +1,261 @@
+// @vitest-environment jsdom
+// Story 13.3a (Tasks 5.1–5.3, 5.5, 6.1; AC1, AC3, AC9, AC10, AC12) — the worker's three surfaces EXECUTED in React DOM inside a REAL
+// `<LocaleProvider>` with the REAL `t()` (⛔ a stubbed one — every copy assertion resolves the real key), the language-screen scaffold's
+// tamagui / react-native mocks, and the worker API, session and share sheet mocked:
+//   · the refusal screen — the Panel's RATIFIED line, verbatim, in both languages; one button back to the login;
+//   · the inline Pariwar choice — each row the Pariwar's name AND the district; a choice signs in and ⛔ navigates; a 403 goes to the
+//     refusal; a timeout locks the list and "Try again" resends the SAME choice; a used token offers "Back to sign in";
+//   · the worker home — the live answer (district, code, the digit-by-digit label); the fresh snapshot while loading with its "last
+//     updated" line; offline keeps the snapshot with the offline line and Share; any other failure is the error state with "Try
+//     again"; Share sends the worker's own words with the code; Sign out calls `signOutWorker`.
+// Native layout, TalkBack and the share sheet itself still need the device (Task 8).
+import '@testing-library/jest-dom/vitest'
+import { createElement, type ReactNode } from 'react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { t } from '@twt/i18n'
+import { LocaleProvider } from '@twt/i18n/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const mock = vi.hoisted(() => ({
+  store: new Map<string, string>(),
+  replace: vi.fn(),
+  me: vi.fn(),
+  selectPariwar: vi.fn(),
+  share: vi.fn(async () => ({})),
+  announce: vi.fn(),
+  signOutWorker: vi.fn(async () => undefined),
+  workerSession: { fieldWorkerId: 'w-1' } as { fieldWorkerId: string } | null,
+}))
+
+vi.mock('../../lib/mmkv', () => ({
+  mmkvStorage: {
+    getItem: (k: string) => mock.store.get(k) ?? null,
+    setItem: (k: string, v: string) => void mock.store.set(k, v),
+    removeItem: (k: string) => void mock.store.delete(k),
+  },
+}))
+vi.mock('../../lib/announce', () => ({ announce: mock.announce }))
+vi.mock('../../lib/trust-name', () => ({ configuredTrustName: () => 'Test Trust' }))
+vi.mock('../../lib/worker-session-context', () => ({
+  useWorkerSession: () => ({ workerSession: mock.workerSession, signOutWorker: mock.signOutWorker }),
+}))
+vi.mock('../../lib/field-worker-api', async () => {
+  const { ApiError } = await import('@twt/api-client')
+  return {
+    fieldWorkerApi: { me: mock.me, selectPariwar: mock.selectPariwar },
+    isWorkerNotActive: (e: unknown) => e instanceof ApiError && e.status === 403 && e.code === 'field_worker.not_active',
+  }
+})
+vi.mock('expo-router', () => ({ useRouter: () => ({ replace: mock.replace, push: vi.fn() }) }))
+vi.mock('react-native', async () => {
+  const { createElement } = await import('react')
+  return {
+    ScrollView: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
+    Share: { share: mock.share },
+  }
+})
+vi.mock('tamagui', async () => {
+  const { createElement } = await import('react')
+  type P = {
+    children?: ReactNode
+    testID?: string
+    onPress?: () => void
+    disabled?: boolean
+    accessibilityRole?: string
+    accessibilityLabel?: string
+    accessible?: boolean
+  }
+  const attrs = (p: P) => ({ 'data-testid': p.testID, onClick: p.onPress, role: p.accessibilityRole, 'aria-label': p.accessibilityLabel })
+  const container = (p: P) => createElement('div', attrs(p), p.children)
+  return {
+    YStack: container,
+    XStack: container,
+    Paragraph: container,
+    Text: container,
+    H1: container,
+    H2: container,
+    Spinner: () => createElement('div', { 'data-testid': 'spinner' }),
+    Button: (p: P) => createElement('button', { ...attrs(p), role: undefined, disabled: p.disabled }, p.children),
+  }
+})
+
+const { ApiError } = await import('@twt/api-client')
+const { CallTimeoutError } = await import('../../lib/with-timeout')
+const { default: RefusedScreen } = await import('../../app/(auth)/field-worker-refused')
+const { WorkerPariwarSelect } = await import('../../components/field-worker/WorkerPariwarSelect')
+const { default: HomeScreen } = await import('../../app/(field-worker)/field-worker/index')
+
+const fw = (key: string, locale: 'hi' | 'en', params?: Record<string, string>) => t(key, params, { locale, namespace: 'field_worker_app' })
+const settle = () => act(() => new Promise((r) => setTimeout(r, 20)))
+
+function renderIn(node: ReactNode, locale: 'hi' | 'en' = 'hi') {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(createElement(QueryClientProvider, { client: qc }, createElement(LocaleProvider, { initialLocale: locale }, node)))
+}
+
+beforeEach(() => {
+  mock.store.clear()
+  for (const f of [mock.replace, mock.me, mock.selectPariwar, mock.share, mock.announce, mock.signOutWorker]) f.mockClear()
+  mock.me.mockReset()
+  mock.selectPariwar.mockReset()
+  mock.workerSession = { fieldWorkerId: 'w-1' }
+})
+afterEach(() => cleanup())
+
+describe('the refusal screen (AC3)', () => {
+  it.each(['hi', 'en'] as const)('[%s] shows ONLY the ratified line and one button back to the login', (locale) => {
+    renderIn(createElement(RefusedScreen), locale)
+    expect(screen.getByTestId('field-worker-refused-line')).toHaveTextContent(fw('refused.line', locale))
+    fireEvent.click(screen.getByTestId('field-worker-refused-back'))
+    expect(mock.replace).toHaveBeenCalledWith('/(auth)/login')
+  })
+
+  it('the English line is the Panel’s, character for character', () => {
+    expect(fw('refused.line', 'en')).toBe('You cannot sign in. Please ask your District Admin.')
+  })
+})
+
+describe('the inline Pariwar choice (AC1; TR13, TR36)', () => {
+  const regs = [
+    { pariwarId: 'p-a', pariwarName: 'Alpha Pariwar', district: 'Patna' },
+    { pariwarId: 'p-b', pariwarName: 'Beta Pariwar', district: 'Gaya' },
+  ]
+
+  it('each row is the Pariwar name AND the district; a choice signs in and does NOT navigate', async () => {
+    const onSignedIn = vi.fn(async () => undefined)
+    mock.selectPariwar.mockResolvedValueOnce({ sessionType: 'field_worker_session' })
+    renderIn(createElement(WorkerPariwarSelect, { selectToken: 'tok', registrations: regs, onSignedIn }))
+    expect(screen.getByText(fw('select.title', 'hi'))).toBeInTheDocument()
+    expect(screen.getByTestId('worker-pariwar-p-a')).toHaveAttribute('aria-label', 'Alpha Pariwar, Patna')
+    fireEvent.click(screen.getByTestId('worker-pariwar-p-b'))
+    await settle()
+    expect(mock.selectPariwar).toHaveBeenCalledWith('tok', 'p-b')
+    expect(onSignedIn).toHaveBeenCalledTimes(1)
+    expect(mock.replace).not.toHaveBeenCalled()
+  })
+
+  it('403 field_worker.not_active ⇒ the refusal screen', async () => {
+    mock.selectPariwar.mockRejectedValueOnce(new ApiError(403, 'field_worker.not_active', 'x'))
+    renderIn(createElement(WorkerPariwarSelect, { selectToken: 'tok', registrations: regs, onSignedIn: vi.fn() }))
+    fireEvent.click(screen.getByTestId('worker-pariwar-p-a'))
+    await settle()
+    expect(mock.replace).toHaveBeenCalledWith('/(auth)/field-worker-refused')
+  })
+
+  it('a timeout locks the list; "Try again" resends the SAME choice', async () => {
+    mock.selectPariwar.mockRejectedValueOnce(new CallTimeoutError()).mockResolvedValueOnce({})
+    const onSignedIn = vi.fn(async () => undefined)
+    renderIn(createElement(WorkerPariwarSelect, { selectToken: 'tok', registrations: regs, onSignedIn }))
+    fireEvent.click(screen.getByTestId('worker-pariwar-p-a'))
+    await settle()
+    expect(screen.getByTestId('worker-pariwar-p-b')).toBeDisabled()
+    expect(screen.getByText(fw('error_generic', 'hi'))).toBeInTheDocument()
+    expect(mock.announce).toHaveBeenCalledWith(fw('error_generic', 'hi'))
+    fireEvent.click(screen.getByTestId('worker-pariwar-retry'))
+    await settle()
+    expect(mock.selectPariwar.mock.calls).toEqual([
+      ['tok', 'p-a'],
+      ['tok', 'p-a'],
+    ])
+    expect(onSignedIn).toHaveBeenCalledTimes(1)
+  })
+
+  it('a used token (401) ⇒ "Back to sign in", ⛔ a retry', async () => {
+    mock.selectPariwar.mockRejectedValueOnce(new ApiError(401, 'auth.select_token_consumed', 'x'))
+    renderIn(createElement(WorkerPariwarSelect, { selectToken: 'tok', registrations: regs, onSignedIn: vi.fn() }))
+    fireEvent.click(screen.getByTestId('worker-pariwar-p-a'))
+    await settle()
+    expect(screen.queryByTestId('worker-pariwar-retry')).toBeNull()
+    fireEvent.click(screen.getByTestId('worker-pariwar-start-over'))
+    expect(mock.replace).toHaveBeenCalledWith('/(auth)/login')
+  })
+})
+
+describe('the worker home (AC4, AC9, AC10, AC12)', () => {
+  const writeSnapshot = (writtenAt: Date) =>
+    mock.store.set('field-worker-home:w-1', JSON.stringify({ writtenAt: writtenAt.toISOString(), data: { district: 'Saved District', code: '111111' } }))
+
+  it('the live answer: greeting, district, the code with a digit-by-digit label; the snapshot is written', async () => {
+    mock.me.mockResolvedValueOnce({ district: 'Patna', code: '123456' })
+    renderIn(createElement(HomeScreen))
+    await settle()
+    expect(screen.getByText(fw('home.greeting', 'hi'))).toBeInTheDocument()
+    expect(screen.getByTestId('field-worker-district')).toHaveTextContent('Patna')
+    expect(screen.getByTestId('field-worker-code')).toHaveTextContent('123456')
+    expect(screen.getByLabelText(`${fw('home.code_label', 'hi')}: 1 2 3 4 5 6`)).toBeInTheDocument()
+    expect(screen.queryByTestId('field-worker-last-updated')).toBeNull()
+    expect(JSON.parse(mock.store.get('field-worker-home:w-1')!).data).toEqual({ district: 'Patna', code: '123456' })
+  })
+
+  it('while loading, a FRESH snapshot shows with its "last updated" line, then the answer replaces it', async () => {
+    writeSnapshot(new Date(Date.now() - 60_000))
+    let resolve!: (v: unknown) => void
+    mock.me.mockReturnValueOnce(new Promise((r) => (resolve = r)))
+    renderIn(createElement(HomeScreen))
+    expect(screen.getByTestId('field-worker-code')).toHaveTextContent('111111')
+    expect(screen.getByTestId('field-worker-last-updated')).toBeInTheDocument()
+    await act(async () => resolve({ district: 'Patna', code: '123456' }))
+    await settle()
+    expect(screen.getByTestId('field-worker-code')).toHaveTextContent('123456')
+    expect(screen.queryByTestId('field-worker-last-updated')).toBeNull()
+  })
+
+  it('OFFLINE (TypeError) keeps the snapshot with the offline line; Share stays', async () => {
+    writeSnapshot(new Date(Date.now() - 60_000))
+    mock.me.mockRejectedValueOnce(new TypeError('Network request failed'))
+    renderIn(createElement(HomeScreen))
+    await settle()
+    expect(screen.getByTestId('field-worker-code')).toHaveTextContent('111111')
+    expect(screen.getByTestId('field-worker-offline')).toHaveTextContent(fw('home.offline', 'hi'))
+    expect(screen.getByTestId('field-worker-share')).toBeInTheDocument()
+    expect(mock.announce).toHaveBeenCalledWith(fw('home.offline', 'hi'))
+  })
+
+  it('a STALE snapshot (older than 24 h) is not shown; offline with nothing fresh ⇒ the error state', async () => {
+    writeSnapshot(new Date(Date.now() - 25 * 3600_000))
+    mock.me.mockRejectedValueOnce(new CallTimeoutError())
+    renderIn(createElement(HomeScreen))
+    await settle()
+    expect(screen.queryByTestId('field-worker-code')).toBeNull()
+    expect(screen.getByTestId('field-worker-error')).toBeInTheDocument()
+  })
+
+  it('any other failure (a SyntaxError from a captive portal) is the ERROR state, never offline — even with a snapshot', async () => {
+    writeSnapshot(new Date(Date.now() - 60_000))
+    mock.me.mockRejectedValueOnce(new SyntaxError('Unexpected token <'))
+    renderIn(createElement(HomeScreen))
+    await settle()
+    expect(screen.queryByTestId('field-worker-offline')).toBeNull()
+    expect(screen.getByTestId('field-worker-error')).toHaveTextContent(fw('error_generic', 'hi'))
+    mock.me.mockResolvedValueOnce({ district: 'Patna', code: '123456' })
+    fireEvent.click(screen.getByTestId('field-worker-retry'))
+    await settle()
+    expect(screen.getByTestId('field-worker-code')).toHaveTextContent('123456')
+  })
+
+  it.each(['hi', 'en'] as const)('[%s] Share sends the worker’s own words with the Trust name and the code', async (locale) => {
+    mock.me.mockResolvedValueOnce({ district: 'Patna', code: '123456' })
+    renderIn(createElement(HomeScreen), locale)
+    await settle()
+    fireEvent.click(screen.getByTestId('field-worker-share'))
+    await settle()
+    expect(mock.share).toHaveBeenCalledWith({ message: fw('home.share_message', locale, { trustName: 'Test Trust', code: '123456' }) })
+  })
+
+  it('Sign out calls signOutWorker', async () => {
+    mock.me.mockResolvedValueOnce({ district: 'Patna', code: '123456' })
+    renderIn(createElement(HomeScreen))
+    await settle()
+    fireEvent.click(screen.getByTestId('field-worker-sign-out'))
+    await settle()
+    expect(mock.signOutWorker).toHaveBeenCalledTimes(1)
+  })
+
+  it('I11 — nothing money on the home (no ₹, commission, earned, payment, credit, qualified)', async () => {
+    mock.me.mockResolvedValueOnce({ district: 'Patna', code: '123456' })
+    const { container } = renderIn(createElement(HomeScreen), 'en')
+    await settle()
+    expect(container.textContent).not.toMatch(/₹|commission|earned|payment|credit|qualified/i)
+  })
+})

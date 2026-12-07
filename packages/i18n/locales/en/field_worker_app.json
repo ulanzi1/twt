@@ -1,0 +1,16 @@
+{
+  "select.title": "Choose your Pariwar",
+  "refused.line": "You cannot sign in. Please ask your District Admin.",
+  "refused.back": "Back to sign in",
+  "home.greeting": "Namaste",
+  "home.district_label": "Your district",
+  "home.code_label": "Your field worker code",
+  "home.share": "Share",
+  "home.sign_out": "Sign out",
+  "home.share_message": "My {trustName} field worker code is {code}.",
+  "home.share_message_no_name": "My field worker code is {code}.",
+  "home.offline": "You are offline. Showing your saved code.",
+  "home.last_updated": "Last updated {time}",
+  "error_generic": "Something didn't work. Please try again in a little while.",
+  "retry": "Try again"
+}

@@ -531,5 +531,9 @@
   "announcementChannels.entry_label": "ट्रस्ट के सूचना चैनल",
   "announcementChannels.entry_hint": "जहाँ ट्रस्ट पूल खुलने और अंतिम दिन की सूचनाएँ भी देता है",
   "announcementChannels.screen_title": "सूचना चैनल",
-  "announcementChannels.link_error": "यह लिंक आपके फ़ोन पर नहीं खुल सका।"
+  "announcementChannels.link_error": "यह लिंक आपके फ़ोन पर नहीं खुल सका।",
+  "settings.sign_out.entry": "साइन आउट करें",
+  "settings.sign_out.confirm": "साइन आउट करें? इस फ़ोन पर जो भी आपने अभी तक नहीं भेजा है, वह मिट जाएगा।",
+  "settings.sign_out.yes": "हाँ, साइन आउट करें",
+  "settings.sign_out.no": "नहीं"
 }

@@ -21,6 +21,8 @@ import { LockInClockWidget } from 'components/lock-in/LockInClockWidget'
 import { JoiningFeeHomeCard } from 'components/fee/JoiningFeeHomeCard'
 import { RenewalStatusWidget } from 'components/renewal/RenewalStatusWidget'
 import { WithdrawalEntry } from 'components/withdrawal/WithdrawalEntry'
+// Story 13.3a (`2026-12-07-561`) — every member's understated "Sign out" entry, directly above the withdrawal entry (it asks first).
+import { SignOutEntry } from 'components/settings/SignOutEntry'
 import { YogdaanBahiEntry } from 'components/yogdaan-bahi/YogdaanBahiEntry'
 import { PeerRequestEntry } from 'components/peer-request/PeerRequestEntry'
 import { KnownPeopleRequestEntry } from 'components/known-people/KnownPeopleRequestEntry'
@@ -131,6 +133,7 @@ export default function YogdaanTab() {
         <AnnouncementChannelsEntry />
         {/* Story 3.11 — understated DPDPA data-export entry (a member right, framed neutrally). */}
         <DataExportEntry />
+        <SignOutEntry />
         {/* Story 3.10 — understated voluntary-withdrawal entry at the very bottom (deliberate, not encouraged). */}
         <WithdrawalEntry />
       </YStack>

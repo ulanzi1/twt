@@ -17,11 +17,16 @@ import { memberAuth } from '../../lib/member-api'
 import { clearLinkTarget, recordLinkTarget, takeLinkTarget } from '../../lib/link-target'
 import { getDeviceId } from '../../lib/session'
 import { useSession } from '../../lib/session-context'
+import { useWorkerSession } from '../../lib/worker-session-context'
+import { WorkerPariwarSelect, type WorkerRegistrationChoice } from '../../components/field-worker/WorkerPariwarSelect'
 
 export default function OtpScreen() {
   const t = useT()
   const router = useRouter()
   const { signIn } = useSession()
+  // Story 13.3a — the field worker's sign-in (`2026-12-07-558`): the verify answers a worker session or the worker's Pariwar choice.
+  const { signInWorker } = useWorkerSession()
+  const [workerChoice, setWorkerChoice] = useState<{ selectToken: string; registrations: WorkerRegistrationChoice[] } | null>(null)
   const { mobile } = useLocalSearchParams<{ mobile?: string }>()
   const [otp, setOtp] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -83,6 +88,12 @@ export default function OtpScreen() {
             setError(t('signup.error_generic'))
           }
         }
+      } else if (res.sessionType === 'field_worker_session') {
+        // Story 13.3a — a field worker. ⛔ Navigation here: the ROOT guard sends a signed-in worker to their home (TR30).
+        await signInWorker(res)
+      } else if (res.sessionType === 'field_worker_pariwar_select') {
+        // Story 13.3a — the worker is active in more than one Pariwar: the choice renders INLINE (the token stays in this state only).
+        setWorkerChoice({ selectToken: res.selectToken, registrations: res.registrations })
       } else {
         // Multi-Pariwar — the Passport scope-selection UI defers (R2).
         setNotice(t('auth.otp_sent', { mobile }))
@@ -130,6 +141,12 @@ export default function OtpScreen() {
         })
         return
       }
+      // Story 13.3a (AC3) — a worker whose registration left `active` under the sign-in lock: the refusal screen (the Panel's line),
+      // ⛔ "invalid code" (their code was right).
+      if (e instanceof ApiError && e.code === 'field_worker.not_active') {
+        router.replace('/(auth)/field-worker-refused')
+        return
+      }
       setError(
         e instanceof ApiError && e.status === 429
           ? t('auth.otp_error_rate_limit')
@@ -149,6 +166,18 @@ export default function OtpScreen() {
     } catch {
       setError(t('auth.otp_error_rate_limit'))
     }
+  }
+
+  if (workerChoice !== null) {
+    return (
+      <YStack flex={1} justify="center" gap="$4" px="$6" bg="$background">
+        <WorkerPariwarSelect
+          selectToken={workerChoice.selectToken}
+          registrations={workerChoice.registrations}
+          onSignedIn={signInWorker}
+        />
+      </YStack>
+    )
   }
 
   return (

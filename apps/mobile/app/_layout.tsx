@@ -10,6 +10,7 @@ import { SplashScreen, Stack, useGlobalSearchParams, usePathname, useRouter, use
 import { Provider } from 'components/Provider'
 import { useTheme } from 'tamagui'
 import { SessionProvider, useSession } from '../lib/session-context'
+import { WorkerSessionProvider, useWorkerSession } from '../lib/worker-session-context'
 import { recordLinkTarget } from '../lib/link-target'
 import { markLoopPhase } from '../lib/loop-timing-session'
 import { readStoredLanguage } from '../lib/app-language'
@@ -104,7 +105,10 @@ const Providers = ({ children }: { children: React.ReactNode }) => {
   return (
     <LocaleProvider initialLocale={readStoredLanguage() ?? undefined}>
       <SessionProvider>
-        <Provider>{children}</Provider>
+        {/* Story 13.3a — the field worker's session, beside the member's (⛔ the member SessionProvider edited). */}
+        <WorkerSessionProvider>
+          <Provider>{children}</Provider>
+        </WorkerSessionProvider>
       </SessionProvider>
     </LocaleProvider>
   )
@@ -113,7 +117,34 @@ const Providers = ({ children }: { children: React.ReactNode }) => {
 function RootLayoutNav() {
   const colorScheme = useColorScheme()
   const theme = useTheme()
+  useRootGuard()
+
+  return (
+    <RootStack colorScheme={colorScheme} backgroundColor={theme.background.val} />
+  )
+}
+
+/**
+ * The phone's ONE root guard (Story 13.3a AC11 — exported so `tests/unit/root-guard-worker.test.ts` renders it; the routing literals stay
+ * in this effect, where every source pin reads them). Who is signed in decides where they may be:
+ *   · either session still loading ⇒ nothing;
+ *   · the member's termination notice, then the WORKER's refusal notice (`/(auth)/field-worker-refused` — the Panel's neutral line), each
+ *     routed and cleared at once;
+ *   · BOTH sessions found ⇒ the worker is signed out (the member wins — `2026-12-07-560`);
+ *   · nobody ⇒ the login (the link target recorded, as today) — `session` is the MEMBER session, so a signed-in worker is not "nobody";
+ *   · a member ⇒ anything a member may reach today; `/(tabs)` for any other `(auth)` screen AND for the worker group;
+ *   · a worker ⇒ the worker group only; `/(field-worker)/field-worker` for anything else, `(tabs)` and `(auth)/otp` included (the guard is
+ *     the worker's only navigator after sign-in — TR30). The worker home is reached by its path, ⛔ `'/'` (TR9).
+ */
+export function useRootGuard(): void {
   const { session, isLoading, terminationNotice, clearTerminationNotice } = useSession()
+  const {
+    workerSession,
+    isLoading: workerIsLoading,
+    workerRefusalNotice,
+    clearWorkerRefusalNotice,
+    signOutWorker,
+  } = useWorkerSession()
   const segments = useSegments()
   // Story 6.30 AL6 (ii) — `useSegments()` carries ⛔ no query and keeps group names, so the screen a link
   // asked for is read from the pathname + the GLOBAL search params (this layout is above the leaf).
@@ -125,7 +156,7 @@ function RootLayoutNav() {
   // and authenticated users out of it. The (auth) group is NOT inherently protected
   // — this guard, in the root layout, is what enforces the login wall.
   useEffect(() => {
-    if (isLoading) return
+    if (isLoading || workerIsLoading) return
     // Story 10.19 (AC5) — a background token refresh discovered the member was terminated. Routes to
     // the SAME termination surface the OTP-verify path reaches (`otp.tsx`), carrying the same AC4
     // payload fields, instead of falling through to the bare `/(auth)/login` redirect below.
@@ -141,24 +172,56 @@ function RootLayoutNav() {
       clearTerminationNotice()
       return
     }
+    // Story 13.3a (AC3) — the server refused the signed-in worker as not active: the refusal screen (its only text is the ratified
+    // line, so it takes no param), then the notice is cleared at once (the termination pattern above).
+    if (workerRefusalNotice) {
+      router.replace('/(auth)/field-worker-refused')
+      clearWorkerRefusalNotice()
+      return
+    }
+    // Story 13.3a — both kinds signed in on one phone (found at load): the member wins, the worker is signed out (`-560`).
+    if (session && workerSession) {
+      void signOutWorker()
+      return
+    }
     const inAuthGroup = segments[0] === '(auth)'
     // Read as a plain array: without generated typed routes (`.expo/types` — absent in CI) `useSegments()` is typed `[string]`.
     const onOtpScreen = inAuthGroup && (segments as readonly string[])[1] === 'otp'
-    if (!session && !inAuthGroup) {
+    const inWorkerGroup = segments[0] === '(field-worker)'
+    if (!session && !workerSession && !inAuthGroup) {
       // Story 6.30 AL6 (ii) — record the requested screen IN MEMORY (an app-link path + its `c` only;
       // anything else records ⛔ no target) so `otp.tsx` can return to it after the login.
       recordLinkTarget(pathname, searchParams)
       router.replace('/(auth)/login')
-    } else if (session && inAuthGroup && !onOtpScreen) {
+    } else if (session && ((inAuthGroup && !onOtpScreen) || inWorkerGroup)) {
       // ⛔ Never reads the link-target holder — `otp.tsx` is its ONE consumer (AL6 (iii)). ⛔ Skipped on
       // `(auth)/otp` (code review 2026-10-11): `otp.tsx` routes itself on EVERY success branch (the target,
       // `/(tabs)`, `/(signup)/tc`), and its `signIn` → `router.replace(…)` commit in ONE render while
       // `useSegments()` still says `(auth)` (the router store updates in the navigation container's effect,
       // which runs AFTER this one) — so a replace from here would land LAST and send the member home.
       router.replace('/(tabs)')
+    } else if (workerSession && !inWorkerGroup) {
+      // Story 13.3a — a worker anywhere else (the member tabs, the login, the code screen) is sent to their own home.
+      router.replace('/(field-worker)/field-worker')
     }
-  }, [session, isLoading, segments, pathname, searchParams, router, terminationNotice, clearTerminationNotice])
+  }, [
+    session,
+    isLoading,
+    segments,
+    pathname,
+    searchParams,
+    router,
+    terminationNotice,
+    clearTerminationNotice,
+    workerSession,
+    workerIsLoading,
+    workerRefusalNotice,
+    clearWorkerRefusalNotice,
+    signOutWorker,
+  ])
+}
 
+function RootStack({ colorScheme, backgroundColor }: { colorScheme: ReturnType<typeof useColorScheme>; backgroundColor: string }) {
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
@@ -284,6 +347,14 @@ function RootLayoutNav() {
           }}
         />
 
+        {/* Story 13.3a — the field worker's own app (its home, `/field-worker`). Reached only through the root guard. */}
+        <Stack.Screen
+          name="(field-worker)"
+          options={{
+            headerShown: false,
+          }}
+        />
+
         {/* Story 6.30 (AL16) — the app-link route shell for `/peer-request` (6.27a fills it). */}
         <Stack.Screen
           name="(peer-request)"
@@ -301,7 +372,7 @@ function RootLayoutNav() {
             gestureEnabled: true,
             gestureDirection: 'horizontal',
             contentStyle: {
-              backgroundColor: theme.background.val,
+              backgroundColor,
             },
           }}
         />

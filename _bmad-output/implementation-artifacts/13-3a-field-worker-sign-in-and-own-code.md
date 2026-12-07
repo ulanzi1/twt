@@ -23,7 +23,7 @@ client); the governance record read by hand. v1.2: `bmad-create-story validate 1
 re-checked by hand. Facts marked [H] were re-read by hand; [V] come from a verifier's verbatim report. Treat every `apps/` / `packages/`
 claim as perishable: re-locate by FUNCTION, never by line, at Task 0.1.
 
-STATUS: review (v1.11 — implemented at v1.8; the code review's patches applied at v1.9 and v1.10 and COMMITTED at v1.11; it was ready-for-dev at v1.7) — QA1 ANSWERED (`-557`, `f6959f57`); the one login ANSWERED (`-558`, `8071671b`); NO role choice / switch (`-560`, `71f91a68`); any membership counts + a member sign-out entry (`-561`, `10188d2c`). Open: Task 0.1 (the dev's
+STATUS: review (v1.12 — implemented at v1.8; the code review's patches applied at v1.9 and v1.10, COMMITTED at v1.11, and `ci:local` 41 of 41 at v1.12; it was ready-for-dev at v1.7) — QA1 ANSWERED (`-557`, `f6959f57`); the one login ANSWERED (`-558`, `8071671b`); NO role choice / switch (`-560`, `71f91a68`); any membership counts + a member sign-out entry (`-561`, `10188d2c`). Open: Task 0.1 (the dev's
 own preflight re-check). Task 0.4's Panel note is RULED (`-559`, Trustee-ratified, option A) — built by a NEW row `13-3d`, not here.
 
 GLYPH REGISTER: ⭐ = action / emphasis · ⚠ = hazard. Negations are written in PLAIN WORDS ("No …", "Do NOT …", "is NOT …"). (`⛔` appears
@@ -1260,8 +1260,7 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story`, 2026-12-07, worktree `.cl
   announcements, the offline "Try again", the sign-out failure line), the Pariwar choice, and the member sign-out confirm — on TalkBack, at font 2.0 and 360 dp:
   the Pariwar choice and the member confirm were never attested at all. (c) The code's type size (`fontSize={44}`) stays a raw number until that re-pass can
   attest a token. (d) Not covered by any test: the `field_worker_login.failure` emit with reason `session_issuance_error` (no fault-injection seam). (e) The admin
-  login's refusal of the worker principal is structural only. (f) The full `ci:local` mirror was not re-run on the patched tree (the targeted runs are in the
-  Review Findings header). The TR14 probe (Task 5.6) WAS run — see the Review Findings. (g) Round 2 adds to the owed copy reads the Hindi "Last updated" rendering for a snapshot from an earlier day ("7 दिस॰, 10:00 am" — it fills the approved `{time}` slot; no key changed), and an open copy question: after a failed local save with a spent OTP the screen shows only `error_generic` — a "request a new code" line was NOT built (it needs new copy).
+  login's refusal of the worker principal is structural only. (f) RESOLVED 2026-12-07 (Change Log v1.12): the full `ci:local` mirror was run on the committed tip `8841df6e` against a fresh container — 41 of 41 green on attempt 1. The TR14 probe (Task 5.6) WAS run — see the Review Findings. (g) Round 2 adds to the owed copy reads the Hindi "Last updated" rendering for a snapshot from an earlier day ("7 दिस॰, 10:00 am" — it fills the approved `{time}` slot; no key changed), and an open copy question: after a failed local save with a spent OTP the screen shows only `error_generic` — a "request a new code" line was NOT built (it needs new copy).
 - **The reviewers' own limits.** Two layers read only a diff; the severity above is the triager's, after reading the code at each location. Two findings were
   weaker than the layers rated them and were deferred, not patched: the refresh route's reuse-on-lost-response and its absolute cap are the member code's shape,
   which AC7 orders (R13.3a-1, -2).
@@ -1529,3 +1528,12 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story`, 2026-12-07, worktree `.cl
   packages/api-client — no i18n key); this records commit is last. The story's amendments (AC10, AC11, AC12, AC13, Tasks 4.2 and 4.4), the builds-on section and the review's two decision lines now cite `-562`.
   The "NOT committed" / "NOTHING is committed" statements in v1.9, v1.10 and the two Review Findings headers were true when written. STILL NOT DONE: the full `ci:local` mirror on a fresh container; the device re-pass
   of the changed screens; BigDev's reads (the three reused lines, the Hindi "Last updated" rendering); Task 9. NOT pushed: the branch has no upstream, so the first push needs an explicit refspec. Ledger 2026-12-07r. Records only.
+
+- **v1.12 — 2026-12-07 — `ci:local` PASSED 41 of 41 on the committed tip.** The full mirror (`pnpm ci:local`, ATTEMPT 1 — no re-run, no flake) on `8841df6e` with a clean tree (the code is `dfb776c4` + `5eabc487`; the records commit
+  changes no code), 22:36:27 – 23:00:52 (24 min 25 s), against a FRESH container `twt-ci-13-3a` (PostgreSQL 16.16, the image CI uses; 0 tables at the start; all 232 migrations applied, 0231 / 0232 among them; `DATABASE_URL` pinned to
+  that container's port — never the native dev DB, never `twt-test-pg`). The container was removed afterwards; the log is in the session scratchpad, not the repo. The live-DB phase ran at the load-bearing `--concurrency=1`:
+  domain 600 files / 9,492 tests, api 281 / 3,863, jobs 106 / 2,466, public 38 / 826, channels 21 / 468, validity-service 21 / 284, niyamavali-engine 13 / 144, events 12 / 53, queue 1 / 4. This branch's specs ran for real
+  (sign-in 25, registration 11, the three RLS specs, the backfill live test, refresh-rotation 19, issuance-failure 4, backfill-run 14; no field-worker file skipped) and the run left the worktree with zero changes (so the
+  OpenAPI-determinism and schema gates found no drift). SKIPS, said exactly: one test skipped in domain and one in api; they are NOT from this branch's specs (every `skipIf(!hasDatabase)` describe this branch added ran) and they
+  have NOT been identified — the earlier "pre-existing" wording was not shown. `ci:local` is advisory (ADR-0047); GitHub's `ci.yml` is the gate at landing, and its `code-escrow-mirror` job is red on every push (its secret is unset).
+  STILL NOT DONE: the device re-pass of the changed screens; BigDev's reads (the three reused lines, the Hindi "Last updated" rendering); Task 9; a first push (no upstream — an explicit refspec). Ledger 2026-12-07s. Records only.

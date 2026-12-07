@@ -9,7 +9,19 @@ import { describe, expect, it } from 'vitest';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import { seedFieldWorker } from '../attribution-code/_fixtures.js';
 import { PARIWAR_A, PARIWAR_B, enterAppRoleNoScope, enterAppScope } from '../_helpers.js';
-import { DENIED, RLS_DENIED, expectAccepted, expectPgError, forceRls, policyCommands, tableGrants, type Client } from './_field-worker-login-shared.js';
+import {
+  DENIED,
+  RLS_DENIED,
+  expectAccepted,
+  expectPgError,
+  forceRls,
+  onFreshBackend,
+  policyCommands,
+  scopeGuc,
+  tableGrants,
+  weakenedPolicyAdmits,
+  type Client,
+} from './_field-worker-login-shared.js';
 
 const TABLE = 'field_worker_login_index';
 
@@ -34,6 +46,34 @@ describe.skipIf(!hasDatabase)('field_worker_login_index — migration 0232 + RLS
     await client.query("SELECT set_config('app.pariwar_id', '', true)");
     await enterAppRoleNoScope(client);
     expect((await client.query(`SELECT 1 FROM ${TABLE}`)).rows).toHaveLength(0);
+  });
+
+  // Code review 2026-12-07, tightened in round 2 — the select leg above proves "no scope ⇒ no rows"; nothing proved the INSERT half, and
+  // the first INSERT leg's "unset" case was not unset: on a pooled backend that an earlier test had scoped, `app.pariwar_id` reads '' (not
+  // NULL), so it was the empty-string case twice. Two DIFFERENT cases now, and a proof that the NULL one is the only one that sees the
+  // mutation `… OR current_setting('app.pariwar_id', true) IS NULL`.
+  it('FAIL-CLOSED INSERT (NULL scope): a FRESH backend where app.pariwar_id was NEVER set cannot insert — the WITH CHECK is NULL, not true', async () => {
+    await onFreshBackend(async (fresh) => {
+      expect(await scopeGuc(fresh)).toBeNull();
+      await fresh.query('SET LOCAL ROLE twt_app');
+      // A random worker id: the RLS check refuses the row before any FK is looked at (a weakened policy would fail here with 23503 instead).
+      await expectPgError(fresh, () => insert(fresh, { pariwar_id: PARIWAR_A, field_worker_id: randomUUID(), blind_index: 'h-null' }), RLS_DENIED);
+    });
+  });
+
+  it('FAIL-CLOSED INSERT (empty-string scope): twt_app on the pooled client with app.pariwar_id = \'\' cannot insert — a different case from NULL', async () => {
+    const { client } = getTx();
+    const a = await seedFieldWorker(client, PARIWAR_A);
+    await enterAppRoleNoScope(client);
+    await client.query("SELECT set_config('app.pariwar_id', '', true)");
+    expect(await scopeGuc(client)).toBe('');
+    await expectPgError(client, () => insert(client, { pariwar_id: PARIWAR_A, field_worker_id: a, blind_index: 'h-emptyscope' }), RLS_DENIED);
+  });
+
+  it('the NULL leg BITES: on a pg_temp clone with `… OR current_setting(…) IS NULL` added, NULL is admitted and the empty string is not', async () => {
+    const r = await weakenedPolicyAdmits(TABLE, ['pariwar_id', 'field_worker_id', 'blind_index'], [PARIWAR_A, randomUUID(), 'h-weakened']);
+    // ONLY the fresh-backend NULL leg can see this mutation; the empty-string leg stays green under it (the old "unset" leg was that one).
+    expect(r).toEqual({ nullScopeAdmitted: true, emptyScopeAdmitted: false });
   });
 
   it('FORCE RLS; per-command SELECT + INSERT policies only; grants: twt_app and twt_service SELECT + INSERT', async () => {

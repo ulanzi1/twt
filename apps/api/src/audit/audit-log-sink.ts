@@ -74,6 +74,10 @@ function statusForAuthEvent(type: AuthAuditEvent['type']): number {
   if (type === 'authz.denied') return 403;
   // Story 13.3a — a field worker who is not `active` is refused with 403 `field_worker.not_active` (I8).
   if (type === 'field_worker.session_refused') return 403;
+  // Story 13.3a code review — a replayed rotated / revoked worker refresh token is ANSWERED 401 `auth.invalid_refresh`; without this the
+  // theft-class line fell through to 200, so a query on `response_status >= 400` missed every worker token-reuse signal. (The member
+  // `member_session.reuse_revoke` line has the same gap — pre-existing, not changed here.)
+  if (type === 'field_worker_session.reuse_revoked') return 401;
   if (type === 'login.lockout') return 429;
   // A tripped rate limit maps to its HTTP-equivalent 429 (Story 1.14, AC-5).
   if (type === 'rate_limit.exceeded') return 429;

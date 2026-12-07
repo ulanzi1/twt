@@ -2,7 +2,9 @@
 // (`2026-12-07-558`): ⛔ a worker OTP request route, ⛔ a worker verify route.
 //   · PUBLIC (pre-session; on the login-wall allow-list): `otp/select-pariwar` (holds a worker select token) and `token/refresh` (holds an
 //     opaque refresh token). Both carry the member OTP routes' per-IP limit (the `MEMBER_OTP_IP_RATE` shape).
-//   · `logout` — `requireFieldWorkerToken` (signature + `typ` only), empty body accepted (TR18), 204.
+//   · `logout` — `requireFieldWorkerToken` (signature + `typ` only), 204. It declares NO body schema, so a request with no content-type and
+//     no body is accepted (TR18) — ⚠ but a JSON content-type with an EMPTY body is Fastify's own 400 (`FST_ERR_CTP_EMPTY_JSON_BODY`, before
+//     any hook; code review 2026-12-07). The shipped client sends `{}`. `field-worker-sign-in.spec.ts` ("TR18") pins all three shapes.
 
 import {
   FieldWorkerSelectPariwarRequest,

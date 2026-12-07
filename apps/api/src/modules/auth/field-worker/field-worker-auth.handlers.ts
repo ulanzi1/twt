@@ -9,6 +9,7 @@ import type {
   FieldWorkerTokenRefreshRequest,
   FieldWorkerTokenRefreshResponse,
 } from '@twt/contracts';
+import { ids } from '@twt/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../../context.js';
@@ -36,14 +37,18 @@ export function createFieldWorkerAuthHandlers(deps: AppDeps) {
         throw new UnauthorizedError('Invalid selection token', 'auth.invalid_select_token');
       }
       // The chosen Pariwar comes from the BODY and is re-checked against the set RE-RESOLVED from the token's hash (I3) — `active` now.
+      // ⭐ BRANDED ONCE, here (code review 2026-12-07): the body's `UuidString` accepts an UPPER-CASE uuid, SQL compares uuids case-
+      // insensitively, and the audit writer hashes the id AS TYPED while Postgres stores it lower-case — so an unbranded upper-case id
+      // wrote a chained row the integrity job could never verify. `ids.pariwarId` validates the shape and lower-cases it.
+      const requestedPariwarId = ids.pariwarId(body.pariwarId);
       const registrations = await repo.resolveActiveWorkerRegistrations(deps.servicePool, claims.sub);
-      const chosen = registrations.find((r) => r.pariwarId === body.pariwarId);
+      const chosen = registrations.find((r) => r.pariwarId === requestedPariwarId);
       if (!chosen) {
         // Not in the live set: never listed, or it left `active` since the verify. The jti is NOT burned (a retry may pick another).
-        const listedButNotActive = await repo.isListedButNotActive(deps.servicePool, claims.sub, body.pariwarId);
+        const listedButNotActive = await repo.isListedButNotActive(deps.servicePool, claims.sub, requestedPariwarId);
         if (listedButNotActive) {
           emitAuthAudit(deps, request, 'field_worker.session_refused', {
-            pariwarId: body.pariwarId,
+            pariwarId: requestedPariwarId,
             context: { stage: 'select' },
           });
           throw notActiveError();

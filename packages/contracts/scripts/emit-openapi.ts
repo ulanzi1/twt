@@ -1316,10 +1316,15 @@ const MEMBER_PATHS: {
   },
   {
     path: '/api/v1/member/auth/otp/verify',
-    summary: 'Member login — verify OTP → full session / pariwar-select / signup-continuation',
+    summary:
+      'Member login — verify OTP → full session / pariwar-select / signup-continuation; for a number with no membership and an active field worker registration, a field worker session / Pariwar choice instead (Story 13.3a — one login, the server decides)',
     body: memberComponents.MemberOtpVerifyRequest,
     ok: memberComponents.MemberOtpVerifyResponse,
-    errors: { 401: 'Invalid code', 403: 'Member is withdrawn', 429: 'Rate limited' },
+    errors: {
+      401: 'Invalid code',
+      403: 'Member is withdrawn — or a field worker who is no longer active (error code field_worker.not_active; the same neutral refusal on the worker routes)',
+      429: 'Rate limited',
+    },
   },
   {
     path: '/api/v1/member/auth/otp/select-pariwar',

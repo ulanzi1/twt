@@ -1352,11 +1352,42 @@ describe('hasPermission — Story 13.3a, the field worker’s own `self` keys', 
     expect(hasPermission(worker, 'field_worker.self_read', resource({ dimension: 'pariwar', value: PARIWAR_A }))).toBe(false);
   });
 
-  it('rule (4): a `self` target is reached by a `pariwar` grant holding the key (super_admin derives it) — never by a district one', () => {
+  it('rule (4): a `self` target is reached by a `pariwar` grant holding the key (super_admin derives it)', () => {
     const superAdmin: EffectiveGrant[] = [{ pariwarId: PARIWAR_A, role: 'super_admin', scopeDimension: 'pariwar', scopeValue: PARIWAR_A }];
     expect(hasPermission(superAdmin, 'field_worker.self_read', resource({ dimension: 'self', value: WORKER }))).toBe(true);
-    const districtAdmin: EffectiveGrant[] = [{ pariwarId: PARIWAR_A, role: 'district_admin', scopeDimension: 'district', scopeValue: 'Patna' }];
-    expect(hasPermission(districtAdmin, 'field_worker.self_read', resource({ dimension: 'self', value: WORKER }))).toBe(false);
+  });
+
+  // Code review 2026-12-07 — the old "…never by a district one" leg used the SEEDED `district_admin`, which does not hold the key: it was
+  // denied by the missing KEY, before `scopeContains` ran, so rule (4) could have been `return true` and the leg stayed green. These
+  // synthetic bundles HOLD `field_worker.self_read` at a district / block / state ceiling, so the only thing left to deny is the
+  // SCOPE. The control (the same key at a pariwar ceiling) proves the mechanics allow when the scope does.
+  describe('rule (4) — a geo grant that HOLDS the key is still denied a `self` target (synthetic bundles)', () => {
+    const heldAt = (ceiling: string): Partial<AuthzContext> => ({
+      bundles: [
+        { role: `test_self_read_at_${ceiling}`, permissions: ['field_worker.self_read'], scopeCeiling: ceiling },
+      ] as unknown as AuthzContext['bundles'],
+    });
+    const selfTarget = resource({ dimension: 'self', value: WORKER });
+
+    it.each([
+      ['district', 'Patna'],
+      ['block', 'Danapur'],
+      ['state', 'Bihar'],
+    ])('a %s grant holding the key is DENIED a self target', (dimension, value) => {
+      const grants: EffectiveGrant[] = [
+        { pariwarId: PARIWAR_A, role: `test_self_read_at_${dimension}`, scopeDimension: dimension, scopeValue: value } as unknown as EffectiveGrant,
+      ];
+      // The resolver says the geo node CONTAINS everything — rule (4) must still deny (a self target is not a node in the tree).
+      const ctx: Partial<AuthzContext> = { ...heldAt(dimension), resolver: { contains: () => true } };
+      expect(hasPermission(grants, 'field_worker.self_read', selfTarget, ctx)).toBe(false);
+    });
+
+    it('control: the SAME key held at a pariwar ceiling reaches the self target', () => {
+      const grants: EffectiveGrant[] = [
+        { pariwarId: PARIWAR_A, role: 'test_self_read_at_pariwar', scopeDimension: 'pariwar', scopeValue: PARIWAR_A } as unknown as EffectiveGrant,
+      ];
+      expect(hasPermission(grants, 'field_worker.self_read', selfTarget, heldAt('pariwar'))).toBe(true);
+    });
   });
 
   it('a worker grant in ANOTHER Pariwar reaches nothing here', () => {

@@ -14793,7 +14793,7 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
   /api/v1/member/auth/otp/verify:
     post:
-      summary: Member login — verify OTP → full session / pariwar-select / signup-continuation
+      summary: Member login — verify OTP → full session / pariwar-select / signup-continuation; for a number with no membership and an active field worker registration, a field worker session / Pariwar choice instead (Story 13.3a — one login, the server decides)
       tags: *a85
       requestBody:
         required: true
@@ -14821,7 +14821,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "403":
-          description: Member is withdrawn
+          description: Member is withdrawn — or a field worker who is no longer active (error code field_worker.not_active; the same neutral refusal on the worker routes)
           content:
             application/json:
               schema:

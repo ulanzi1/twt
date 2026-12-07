@@ -274,7 +274,9 @@ export function scopeContains(
   // worker's own registration id), which a worker's `self` grant passes by rule (2).
   // This rule (4) is UNCHANGED and still reachable only by a `pariwar` grant holding
   // a `self` key — today only `super_admin` (derived), who cannot present a worker
-  // token. ⛔ No logic changed here; `tests/rbac/scope.test.ts` covers both directions.
+  // token. ⛔ No logic changed here. Pinned both ways in `tests/rbac/scope.test.ts` ("rule (4)": a district / block / state grant never
+  // contains a self target, resolver or not; a pariwar and a global grant do) and, on the key side, in `tests/rbac/check.test.ts` (a
+  // synthetic bundle that HOLDS the key at a geo ceiling is still denied).
   if (target.dimension === 'self') {
     return grant.dimension === 'pariwar';
   }

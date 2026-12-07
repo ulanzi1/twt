@@ -10,6 +10,14 @@
 //     under a per-worker ADVISORY lock (TR28 — ⛔ `FOR UPDATE`: `field_worker_logins` has no UPDATE grant);
 //   · the refresh tokens are a GLOBAL carve-out on `deps.pool` (the `member_refresh_tokens` posture); the refresh's state re-check reads
 //     on the BYPASSRLS `servicePool` (a plain read on `deps.pool` sees no tenant row).
+// ⭐ DELIBERATE (code review 2026-12-07; checklist family 9) — the BYPASSRLS `servicePool` reads (`resolveActiveWorkerRegistrations`,
+// `isListedButNotActive`, `readWorkerSessionStanding`) cross tenants on purpose: the sign-in lookup runs before any Pariwar is known and
+// the refresh re-check runs on a global route, so no `app.pariwar_id` can be set. Each read is keyed by an opaque value (a login hash, a
+// token's own ids) and returns ids, a Pariwar name, a district or a state only; the one client-supplied Pariwar id
+// (`isListedButNotActive`) only picks which refusal is answered, never grants anything. The `twt_service` GRANTs these reads need are NOT
+// in migration 0232 (roster Row 26 `jobs-db-role` — the member lookup has the same gap). ⛔ Re-examine when Row 26 closes (the grants
+// and the role posture are then known), or if any read here is ever keyed by something a client chose as authority, or returns a column
+// beyond ids / a name / a district / a state.
 // ⛔ A mobile, a hash or a token in any log line.
 
 import type pg from 'pg';
@@ -25,7 +33,8 @@ export interface ActiveWorkerRegistration {
 
 /**
  * The worker registrations a login hash names that are `active` AT THIS MOMENT (`-557` item 2). Across tenants (BYPASSRLS
- * `servicePool`). Ordered by Pariwar name then id, so the select step lists them stably.
+ * `servicePool`). Ordered by Pariwar name then id, so the select step lists them stably. ⭐ `w.current_state = 'active'` here is the SQL
+ * TWIN of `fieldWorker.mayUseWorkerApp` (as is `isListedButNotActive`'s `<> 'active'`): change the predicate and these statements together.
  */
 export async function resolveActiveWorkerRegistrations(servicePool: pg.Pool, loginBlindIndex: string): Promise<ActiveWorkerRegistration[]> {
   const res = await servicePool.query<{ field_worker_id: string; pariwar_id: string; display_name_en: string | null; district: string }>(

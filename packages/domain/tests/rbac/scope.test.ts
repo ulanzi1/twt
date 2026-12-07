@@ -143,6 +143,29 @@ describe('scopeContains — pariwar ceiling', () => {
   });
 });
 
+// Story 13.3a code review (2026-12-07) — rule (4): a `self` TARGET is reached by a `pariwar` grant (and `global`, rule (1)) and by NO
+// geo grant, resolver or not. The seeded `district_admin` does not hold the worker keys, so `check.test.ts` could not prove this by
+// asking for a permission; this pins the scope rule itself.
+describe('scopeContains — rule (4): a self target is never inside a geo node', () => {
+  const selfTarget = { dimension: 'self', value: 'worker-1' } as const;
+  const everythingResolver: GeoTreeResolver = { contains: () => true };
+
+  it.each([
+    [{ dimension: 'district', value: 'Patna' }],
+    [{ dimension: 'block', value: 'Danapur' }],
+    [{ dimension: 'state', value: 'Bihar' }],
+  ] as const)('a %j grant does NOT contain a self target', (grant) => {
+    expect(scopeContains(grant, selfTarget)).toBe(false);
+    // …and a resolver that claims to contain everything cannot change that: the geo tree has no self nodes.
+    expect(scopeContains(grant, selfTarget, everythingResolver)).toBe(false);
+  });
+
+  it('control: a pariwar grant contains it, and so does global', () => {
+    expect(scopeContains({ dimension: 'pariwar', value: 'P' }, selfTarget)).toBe(true);
+    expect(scopeContains({ dimension: 'global', value: null }, selfTarget)).toBe(true);
+  });
+});
+
 describe('scopeContains — self grant (own records only)', () => {
   it('self ⊇ own self target (matching owner value)', () => {
     expect(

@@ -16,6 +16,7 @@
 // Both are tagged `FIELD_WORKER_SESSION_GUARD` so `login-wall.spec.ts` (and `partner-boundary.spec.ts`'s copy) recognise them.
 // ⛔ A feature flag (`governance_boundary.yaml`).
 
+import { fieldWorker } from '@twt/domain';
 import type { rbac } from '@twt/domain';
 import type { FastifyRequest, preHandlerHookHandler } from 'fastify';
 
@@ -81,7 +82,10 @@ export function requireFieldWorkerSession(deps: AppDeps): preHandlerHookHandler 
         });
         throw new UnauthorizedError('Authentication required', 'auth.session_required');
       }
-      if (facts.workerState !== 'active' || facts.userStatus !== 'active') {
+      // Decided through `mayUseWorkerApp` — the SAME predicate sign-in and refresh use (`field-worker-auth.service.ts`), so the three
+      // gates cannot drift (code review 2026-12-07). The lookup SQL's `current_state = 'active'` (`field-worker-auth.repo.ts`) is the
+      // SQL TWIN of that predicate: change the predicate and change those statements in the same commit.
+      if (!fieldWorker.mayUseWorkerApp(facts.workerState as fieldWorker.FieldWorkerState) || facts.userStatus !== 'active') {
         emitAuthAudit(deps, request, 'field_worker.session_refused', {
           actorId: token.sub,
           pariwarId: token.pariwar_id,
@@ -108,7 +112,16 @@ export function requireFieldWorkerSession(deps: AppDeps): preHandlerHookHandler 
   });
 }
 
-/** Logout's gate: a valid WORKER access token, nothing more (a suspended worker can still sign out — AC7). */
+/**
+ * Logout's gate: a valid WORKER access token, nothing more (a suspended worker can still sign out — AC7).
+ *
+ * ⭐ DELIBERATE (code review 2026-12-07; checklist family 9): NO scope transaction, NO state read, NO link / grant check — the one
+ * worker route that skips the full guard. A worker who is suspended or ended must still be able to end their own login, and the
+ * route does one thing (revokes the token's own (user, device) chain) that needs no tenant read. ⛔ Not a pattern for any other route:
+ * a data route that copied this `preHandler` would serve a suspended worker, and `login-wall.spec.ts` cannot tell the two gates apart
+ * (both carry `FIELD_WORKER_SESSION_GUARD`). Re-examine if ANY other route is given this gate, or if logout ever needs to read or write
+ * a tenant row (an audit line carrying the worker's state, a notification) — it must then take the full guard or its own scope.
+ */
 export function requireFieldWorkerToken(deps: AppDeps): preHandlerHookHandler {
   void deps;
   return tag(async function preHandler(request: FastifyRequest): Promise<void> {

@@ -201,9 +201,10 @@ export const FIELD_WORKER_LOGIN_FIELD_CLASS = 'field_worker_login';
 /**
  * ⭐ NEW (Story 13.3a) — the FIXED namespace the field-worker LOGIN hash is bound to (the member-login pattern: sign-in runs
  * before any Pariwar is known). `…0002` collides with ⛔ namespace constant: `…0000` is {@link ADMIN_GLOBAL_NAMESPACE},
- * `…0001` is {@link MEMBER_IDENTITY_NAMESPACE}; the only other `…0002` in the repo is a `streamId` fixture in
- * `packages/contracts/tests/type-assignability.test.ts`, which is ⛔ a namespace. ⚠ Because it is fixed, one number registered
- * in two Pariwars has the SAME login hash in both (cross-Pariwar linkable — the per-Pariwar hash is not); recorded for roster
- * Row 53 (a). A caller can NEVER pass a Pariwar into this hash: the helpers (`field-worker-login.ts`) set it inside.
+ * `…0001` is {@link MEMBER_IDENTITY_NAMESPACE}; no other NAMESPACE constant uses `…0002` (the same uuid also appears as a plain test
+ * fixture id in `packages/contracts/tests/` and `packages/domain/tests/contribution/intent.test.ts` — grep it before adding another
+ * namespace). ⚠ Because it is fixed, one number registered in two Pariwars has the SAME login hash in both (cross-Pariwar linkable —
+ * the per-Pariwar hash is not); to be restated at roster Row 53 (a) when Story 13.3a lands (its Task 9.1) — until then the record is
+ * only the story's own text. A caller can NEVER pass a Pariwar into this hash: the helpers (`field-worker-login.ts`) set it inside.
  */
 export const FIELD_WORKER_LOGIN_NAMESPACE = '00000000-0000-0000-0000-000000000002';

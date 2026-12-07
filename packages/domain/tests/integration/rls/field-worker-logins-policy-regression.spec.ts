@@ -15,9 +15,12 @@ import {
   expectAccepted,
   expectPgError,
   forceRls,
+  onFreshBackend,
   policyCommands,
+  scopeGuc,
   seedWorkerUser,
   tableGrants,
+  weakenedPolicyAdmits,
   type Client,
 } from './_field-worker-login-shared.js';
 
@@ -44,6 +47,33 @@ describe.skipIf(!hasDatabase)('field_worker_logins — migration 0232 + RLS poli
     await client.query("SELECT set_config('app.pariwar_id', '', true)");
     await enterAppRoleNoScope(client);
     expect((await client.query(`SELECT 1 FROM ${TABLE}`)).rows).toHaveLength(0);
+  });
+
+  // Code review 2026-12-07, tightened in round 2 — the INSERT half of fail-closed (see the login-index spec for the full reasoning): an
+  // unscoped `twt_app` must not write a link. The first leg's "unset" case was the empty-string case on a pooled backend (PostgreSQL keeps
+  // a custom setting's placeholder once it was set), so NULL and '' are now two separate legs and the NULL one is proved to bite.
+  it('FAIL-CLOSED INSERT (NULL scope): a FRESH backend where app.pariwar_id was NEVER set cannot insert — the WITH CHECK is NULL, not true', async () => {
+    await onFreshBackend(async (fresh) => {
+      expect(await scopeGuc(fresh)).toBeNull();
+      await fresh.query('SET LOCAL ROLE twt_app');
+      // Random ids: the RLS check refuses the row before any FK is looked at (a weakened policy would fail here with 23503 instead).
+      await expectPgError(fresh, () => insert(fresh, { pariwar_id: PARIWAR_A, field_worker_id: randomUUID(), user_id: randomUUID() }), RLS_DENIED);
+    });
+  });
+
+  it('FAIL-CLOSED INSERT (empty-string scope): twt_app on the pooled client with app.pariwar_id = \'\' cannot insert — a different case from NULL', async () => {
+    const { client } = getTx();
+    const a = await seedFieldWorker(client, PARIWAR_A);
+    const user = await seedWorkerUser(client);
+    await enterAppRoleNoScope(client);
+    await client.query("SELECT set_config('app.pariwar_id', '', true)");
+    expect(await scopeGuc(client)).toBe('');
+    await expectPgError(client, () => insert(client, { pariwar_id: PARIWAR_A, field_worker_id: a, user_id: user }), RLS_DENIED);
+  });
+
+  it('the NULL leg BITES: on a pg_temp clone with `… OR current_setting(…) IS NULL` added, NULL is admitted and the empty string is not', async () => {
+    const r = await weakenedPolicyAdmits(TABLE, ['pariwar_id', 'field_worker_id', 'user_id'], [PARIWAR_A, randomUUID(), randomUUID()]);
+    expect(r).toEqual({ nullScopeAdmitted: true, emptyScopeAdmitted: false });
   });
 
   it('FORCE RLS; SELECT + INSERT policies only; twt_app holds SELECT + INSERT only', async () => {

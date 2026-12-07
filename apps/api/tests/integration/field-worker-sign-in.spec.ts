@@ -8,9 +8,13 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { encryption } from '@twt/domain';
+import { audit, encryption, featureFlags } from '@twt/domain';
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { authEventToAuditInput } from '../../src/audit/audit-log-sink.js';
+import * as workerRepo from '../../src/modules/auth/field-worker/field-worker-auth.repo.js';
+import { generateRefreshToken } from '../../src/modules/auth/member/tokens.js';
 import { encryptMobile, mobileBlindIndex, normalizeMobile } from '../../src/modules/auth/shared/mobile-index.js';
 import { createTestApp, hasDatabase, teardown, type TestApp } from './_setup.js';
 
@@ -488,6 +492,315 @@ describe.skipIf(!hasDatabase)('Story 13.3a — field worker sign-in, session and
     expect(code(await call('POST', '/api/v1/field-worker/auth/token/refresh', { payload: { refreshToken: sB.refreshToken } }))).toBe('auth.invalid_refresh');
     // Logout with no token ⇒ 401 (the token-only gate).
     expect((await t.app.inject({ method: 'POST', url: '/api/v1/field-worker/auth/logout' })).statusCode).toBe(401);
+  });
+
+  // ── Code review 2026-12-07 — the legs the three layers found missing ──────────────────────────────────────────────────────────
+
+  it('code review (HIGH): an UPPER-CASE Pariwar id in the select body is branded once — the refusal line carries it lower-case and its CHAINED hash verifies; an upper-case ACTIVE id selects', async () => {
+    const a = await freshPariwar('Case Alpha');
+    const b = await freshPariwar('Case Beta');
+    const c = await freshPariwar('Case Gamma');
+    expect(c.toUpperCase()).not.toBe(c); // the fixture would prove nothing with a digits-only uuid
+    const mobile = randomMobile();
+    const wa = await seedWorker(a, mobile);
+    await seedWorker(b, mobile);
+    const wc = await seedWorker(c, mobile);
+    const v = await verify(mobile, 'phone-case');
+    expect(v.body.sessionType).toBe('field_worker_pariwar_select');
+    await setWorkerState(c, wc.id, 'suspended'); // listed at the verify, no longer active
+
+    // The refused leg: SQL matches the upper-case id (a uuid column compares case-insensitively), so the refusal path runs.
+    t.auditSink.events.length = 0;
+    const refused = await call('POST', '/api/v1/field-worker/auth/otp/select-pariwar', { payload: { selectToken: v.body.selectToken, pariwarId: c.toUpperCase() } });
+    expect(refused.status, JSON.stringify(refused.body)).toBe(403);
+    expect(code(refused)).toBe('field_worker.not_active');
+    const [refusal] = t.auditSink.ofType('field_worker.session_refused');
+    expect(refusal).toBeDefined();
+    // The event carries the id as Postgres stores it, not as the client typed it…
+    expect(refusal!.pariwarId).toBe(c);
+    // …so the REAL writer's hash over it agrees with the stored row: persist it through the sink's own mapping and verify the row. (The
+    // audit writer hashes the id AS TYPED; Postgres stores a uuid lower-case — an unbranded upper-case id wrote a row that never verified.)
+    const row = await audit.writeAuditEntry(t.pool, authEventToAuditInput(refusal!));
+    expect(row.pariwarId).toBe(c);
+    expect(audit.verifyChainSegment([row]).chainValid).toBe(true);
+
+    // The accepted leg: an upper-case id for an ACTIVE registration selects it (it used to answer 401 invalid_select on the strict compare).
+    // The refused select did not burn the token, so the same one is used.
+    const ok = await call('POST', '/api/v1/field-worker/auth/otp/select-pariwar', { payload: { selectToken: v.body.selectToken, pariwarId: a.toUpperCase() } });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(ok.body).toMatchObject({ sessionType: 'field_worker_session', fieldWorkerId: wa.id, pariwarId: a });
+  });
+
+  it('I8 (code review): the worker audit emits no other test asserts — select issued, the .failure variants, refresh, reuse_revoked, logout, session_mismatch — carry actor / Pariwar / a lower-case locator and no mobile or token', async () => {
+    const a = await freshPariwar('Emit Alpha');
+    const b = await freshPariwar('Emit Beta');
+    const mobile = randomMobile();
+    const wa = await seedWorker(a, mobile);
+    await seedWorker(b, mobile);
+    const other = await seedWorker(a, randomMobile());
+    const locator = `field_worker:${wa.id}`;
+    const SELECT = '/api/v1/field-worker/auth/otp/select-pariwar';
+    const REFRESH = '/api/v1/field-worker/auth/token/refresh';
+
+    t.auditSink.events.length = 0;
+    const v = await verify(mobile, 'emit-phone');
+    const issued = t.auditSink.ofType('field_worker_login.pariwar_select_issued');
+    expect(issued).toHaveLength(1);
+    expect(issued[0]!.context).toMatchObject({ registration_count: 2 });
+
+    // A Pariwar not in the set ⇒ the failure variant `invalid_pariwar_selection`.
+    await call('POST', SELECT, { payload: { selectToken: v.body.selectToken, pariwarId: randomUUID() } });
+    // The pick, then its replay ⇒ `pariwar_select_replayed`.
+    const s = await call('POST', SELECT, { payload: { selectToken: v.body.selectToken, pariwarId: a } });
+    expect(s.status).toBe(200);
+    await call('POST', SELECT, { payload: { selectToken: v.body.selectToken, pariwarId: a } });
+    const reasons = t.auditSink.ofType('field_worker_login.failure').map((e) => (e.context as { reason?: string } | undefined)?.reason);
+    expect(reasons).toEqual(expect.arrayContaining(['invalid_pariwar_selection', 'pariwar_select_replayed']));
+
+    const userId = t.app.jwt.decode<Json>(s.body.accessToken as string)!.sub as string;
+
+    // A refresh, then the same (now rotated) token again, then a token nobody issued.
+    const r1 = await call('POST', REFRESH, { payload: { refreshToken: s.body.refreshToken } });
+    expect(r1.status).toBe(200);
+    const refreshed = t.auditSink.ofType('field_worker_session.refresh');
+    expect(refreshed).toHaveLength(1);
+    expect(refreshed[0]).toMatchObject({ actorId: userId, pariwarId: a, resourceLocator: locator, context: { device_id: 'emit-phone' } });
+
+    expect((await call('POST', REFRESH, { payload: { refreshToken: s.body.refreshToken } })).status).toBe(401);
+    const reuse = t.auditSink.ofType('field_worker_session.reuse_revoked');
+    expect(reuse).toHaveLength(1);
+    expect(reuse[0]).toMatchObject({ actorId: userId, pariwarId: a, resourceLocator: locator, context: { device_id: 'emit-phone' } });
+
+    expect((await call('POST', REFRESH, { payload: { refreshToken: 'nobody-issued-this-token' } })).status).toBe(401);
+    const refreshFailed = t.auditSink.ofType('field_worker_session.refresh.failure');
+    expect(refreshFailed).toHaveLength(1);
+    expect(refreshFailed[0]!.context).toMatchObject({ reason: 'unknown' });
+
+    // A forged token that names another worker of the same Pariwar ⇒ `session_mismatch`, naming THAT worker.
+    const forged = t.app.jwt.sign({ typ: 'field_worker_access', sub: userId, field_worker_id: other.id, pariwar_id: a, device_id: 'emit-phone' } as never);
+    expect((await call('GET', '/api/v1/field-worker/me', { token: forged })).status).toBe(401);
+    const mismatch = t.auditSink.ofType('field_worker_login.failure').filter((e) => (e.context as { reason?: string } | undefined)?.reason === 'session_mismatch');
+    expect(mismatch).toHaveLength(1);
+    expect(mismatch[0]).toMatchObject({ actorId: userId, pariwarId: a, resourceLocator: `field_worker:${other.id}` });
+
+    // Logout (the token is still a valid JWT — the chain was revoked, the bearer was not).
+    const out = await t.app.inject({ method: 'POST', url: '/api/v1/field-worker/auth/logout', headers: { authorization: `Bearer ${s.body.accessToken as string}` } });
+    expect(out.statusCode).toBe(204);
+    const loggedOut = t.auditSink.ofType('field_worker_session.logout');
+    expect(loggedOut).toHaveLength(1);
+    expect(loggedOut[0]).toMatchObject({ actorId: userId, pariwarId: a, resourceLocator: locator, context: { device_id: 'emit-phone' } });
+
+    // ⛔ Every locator is lower-case and shaped `field_worker:<id>`; ⛔ no mobile and no token in anything emitted.
+    for (const e of t.auditSink.events.filter((x) => x.type.startsWith('field_worker'))) {
+      if (e.resourceLocator !== undefined) expect(e.resourceLocator).toMatch(/^field_worker:[0-9a-f-]{36}$/);
+    }
+    const everything = JSON.stringify(t.auditSink.events);
+    expect(everything).not.toContain(mobile);
+    expect(everything).not.toContain(s.body.refreshToken as string);
+    expect(everything).not.toContain(s.body.accessToken as string);
+    // Not asserted HERE: `field_worker_login.failure` with reason `session_issuance_error` needs a fault after the principal's COMMIT; the
+    // seam is the repo module, mocked in `tests/unit/field-worker-issuance-failure.test.ts` (code review round 2), which pins the emit.
+  });
+
+  it('I2 (code review): the PRINCIPAL’s own status counts at all three gates — users.status ≠ active ⇒ /me 403, refresh refused (chain revoked), a fresh verify refused; back to active ⇒ it signs in again', async () => {
+    const pid = await freshPariwar();
+    const mobile = randomMobile();
+    const w = await seedWorker(pid, mobile);
+    const s = await signIn(mobile, 'phone-1');
+    const userId = t.app.jwt.decode<Json>(s.accessToken as string)!.sub as string;
+    await t.pool.query("UPDATE users SET status = 'suspended' WHERE id = $1", [userId]);
+    try {
+      t.auditSink.events.length = 0;
+      const me = await call('GET', '/api/v1/field-worker/me', { token: s.accessToken as string });
+      expect(me.status).toBe(403);
+      expect(code(me)).toBe('field_worker.not_active');
+      expect(JSON.stringify(me.body)).not.toMatch(/suspended|disabled|status/);
+
+      const ref = await call('POST', '/api/v1/field-worker/auth/token/refresh', { payload: { refreshToken: s.refreshToken } });
+      expect(ref.status).toBe(403);
+      expect(code(ref)).toBe('field_worker.not_active');
+      expect((await t.pool.query('SELECT 1 FROM field_worker_refresh_tokens WHERE field_worker_id = $1 AND revoked_at IS NULL', [w.id])).rows).toHaveLength(0);
+
+      const verifyRes = await verify(mobile, 'phone-2');
+      expect(verifyRes.status).toBe(403);
+      expect(code(verifyRes)).toBe('field_worker.not_active');
+      expect(verifyRes.body['accessToken']).toBeUndefined();
+
+      const stages = t.auditSink.ofType('field_worker.session_refused').map((e) => (e.context as { stage?: string }).stage);
+      expect(stages).toEqual(expect.arrayContaining(['request', 'refresh', 'sign_in']));
+    } finally {
+      await t.pool.query("UPDATE users SET status = 'active' WHERE id = $1", [userId]);
+    }
+    // Control: with the principal active again, the SAME worker signs in (nothing else was holding it out).
+    const again = await signIn(mobile, 'phone-3');
+    expect(again.fieldWorkerId).toBe(w.id);
+  });
+
+  it('Task 2.6 (code review round 2; STRUCTURAL): no field_worker principal has an admin_credentials row — the only way the admin login can find a user', async () => {
+    const pid = await freshPariwar();
+    const mobile = randomMobile();
+    await seedWorker(pid, mobile);
+    const s = await signIn(mobile);
+    const userId = t.app.jwt.decode<Json>(s.accessToken as string)!.sub as string;
+    // The admin login resolves a user only through `admin_credentials JOIN users` (`findAdminByEmailIndex`): a worker principal is findable
+    // iff such a row exists — assert that over the whole table, not just this principal. ⚠ This is DATA, not behaviour: admin login does
+    // not read `users.identity_type`, so the refusal rests entirely on the missing credentials row. (Round one also POSTed an invented
+    // email to `/auth/login` and expected 401 — which every login route answers whatever the code does, so it proved nothing and is gone.)
+    const joined = await t.pool.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM admin_credentials c JOIN users u ON u.id = c.user_id WHERE u.identity_type = 'field_worker'`,
+    );
+    expect(joined.rows[0]!.n).toBe(0);
+    expect((await t.pool.query('SELECT 1 FROM admin_credentials WHERE user_id = $1', [userId])).rows).toHaveLength(0);
+  });
+
+  /**
+   * A member who is ACTIVE in the lifecycle stream and then SUSPENDED and TERMINATED by the moderation overlay (the events and the
+   * `member_moderation_actions` rows the termination-access spec writes). The block that refuses such a member at sign-in is a per-Pariwar
+   * flag, default OFF — the caller decides.
+   */
+  async function seedTerminatedMember(pid: string, mobile: string): Promise<string> {
+    const memberId = await seedMember(pid, mobile);
+    let v = 1;
+    // Active in the lifecycle stream (lock_in_expired MUST carry kyc_verified), then suspended and terminated by the moderation overlay.
+    for (const e of [
+      { type: 'member.signup_initiated', payload: {} },
+      { type: 'member.kyc_completed', payload: {} },
+      { type: 'member.vyawastha_shulk_paid', payload: {} },
+      { type: 'member.lock_in_expired', payload: { kyc_verified: true } },
+    ]) {
+      await t.pool.query(
+        `INSERT INTO events_log (stream_id, event_type, payload, event_version, occurred_at, pariwar_id) VALUES ($1, $2, $3, $4, now() - interval '1 day', $5)`,
+        [memberId, e.type, JSON.stringify(e.payload), v++, pid],
+      );
+    }
+    for (const [version, action] of [[5, 'suspend'], [6, 'terminate']] as const) {
+      await t.pool.query(
+        `INSERT INTO events_log (stream_id, event_type, payload, event_version, occurred_at, pariwar_id) VALUES ($1, $2, $3, $4, now() - interval '1 hour', $5)`,
+        [memberId, action === 'suspend' ? 'member.moderation.suspended' : 'member.moderation.terminated', JSON.stringify({ reason_code: 'r14-forgery' }), version, pid],
+      );
+      await t.pool.query(
+        `INSERT INTO member_moderation_actions
+           (pariwar_id, member_id, action, reason_code, decision_note_ciphertext, actor_id, actor_display, rejoin_permitted_at, acted_at,
+            escalation_inadequacy_ciphertext, escalation_proportionality_ciphertext)
+           VALUES ($1, $2, $3::moderation_action, 'r14-forgery', 'enc:v1:test', $4, 'A Trustee', $5, now() - interval '1 hour' + ($6 || ' seconds')::interval,
+            CASE WHEN $3 = 'terminate' THEN 'enc:v1:inadequacy' END, CASE WHEN $3 = 'terminate' THEN 'enc:v1:proportionality' END)`,
+        [pid, memberId, action, randomUUID(), action === 'terminate' ? new Date(Date.now() + 300 * 24 * 60 * 60 * 1000).toISOString() : null, String(version)],
+      );
+    }
+    return memberId;
+  }
+
+  it('AC1 ≥1 membership (`-561`, Task 2.6): a TERMINATED member who is also an active worker gets today’s terminated answer — never a worker session', async () => {
+    const pid = await freshPariwar();
+    const mobile = randomMobile();
+    await seedTerminatedMember(pid, mobile);
+    // The block is a per-Pariwar flag, default OFF — written directly, as the termination-access spec does (a fresh Pariwar: the flag cache is keyed by it).
+    await t.pool.query(
+      `INSERT INTO feature_flag_versions
+         (flag_key, pariwar_id, version, cohort_definition, state, fallback_default, owner, dead_by, effective_from, effective_until, rationale)
+       VALUES ('termination_access_block', $1, $2, '{"clauses":[]}'::jsonb, 'full', false, 'trustee-panel', '2027-06-30', now() - interval '1 minute', NULL,
+               'Story 13.3a review: a terminated member who is also a worker')`,
+      [pid, featureFlags.DEFAULT_FLAG_VERSION + 1],
+    );
+    await seedWorker(pid, mobile);
+    const r = await verify(mobile);
+    expect(r.status).toBe(403);
+    expect(code(r)).toBe('auth.member_terminated');
+    expect(r.body['accessToken']).toBeUndefined();
+    expect(r.body['sessionType']).toBeUndefined();
+  });
+
+  it('AC1 ≥1 membership (`-561`, round 2): the SAME terminated member with the block flag OFF (the default) takes today’s MEMBER path — and still never a worker session', async () => {
+    const pid = await freshPariwar();
+    const mobile = randomMobile();
+    const memberId = await seedTerminatedMember(pid, mobile);
+    const w = await seedWorker(pid, mobile);
+    t.auditSink.events.length = 0;
+    const r = await verify(mobile);
+    // No flag row exists for this Pariwar ⇒ `termination_access_block` is OFF ⇒ the block does not apply and the member signs in as a MEMBER
+    // does today. What matters for the worker row: the answer is NEVER a worker kind, and no worker principal is created for them.
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body['sessionType']).toBeDefined();
+    expect(['field_worker_session', 'field_worker_pariwar_select']).not.toContain(r.body['sessionType']);
+    expect(r.body['sessionType']).toBe('full_session');
+    expect(r.body).toMatchObject({ memberId });
+    expect(await principalOf(w.id)).toHaveLength(0);
+    expect(t.auditSink.ofType('field_worker.session_refused')).toHaveLength(0);
+    expect(t.auditSink.ofType('member_login.otp_consume')[0]!.context).not.toMatchObject({ result: 'field_worker_session' });
+  });
+
+  it('TR18 (code review): logout takes no body — no content-type and no body is 204; a JSON content-type with NO body is Fastify’s 400 (the shipped client sends `{}`); `{}` is 204', async () => {
+    const pid = await freshPariwar();
+    const mobile = randomMobile();
+    await seedWorker(pid, mobile);
+    const bearer = async (device: string) => ({ authorization: `Bearer ${(await signIn(mobile, device)).accessToken as string}` });
+    const logout = (headers: Record<string, string>, payload?: string) =>
+      t.app.inject({ method: 'POST', url: '/api/v1/field-worker/auth/logout', headers, ...(payload !== undefined ? { payload } : {}) });
+
+    expect((await logout(await bearer('lo-1'))).statusCode).toBe(204);
+    expect((await logout({ ...(await bearer('lo-2')), 'content-type': 'application/json' }, '{}')).statusCode).toBe(204);
+    // The trap, pinned so the route's comment stays honest: a JSON content-type with an EMPTY body never reaches the route.
+    expect((await logout({ ...(await bearer('lo-3')), 'content-type': 'application/json' })).statusCode).toBe(400);
+  });
+
+  // ── family 2 (code review round 2) — the atomic rotate under a REAL two-connection race ────────────────────────────────────────────
+
+  it('family 2 (round 2): two CONNECTIONS racing `markWorkerRefreshTokenRotated` on one row — exactly ONE rotates it, over 12 rows, both parked on the row lock first', async () => {
+    const pid = await freshPariwar();
+    const mobile = randomMobile();
+    const w = await seedWorker(pid, mobile);
+    const s = await signIn(mobile, 'race-seed');
+    const userId = t.app.jwt.decode<Json>(s.accessToken as string)!.sub as string;
+    // Two SEPARATE pools of one connection each — two backends, not one pool serialising its own queue.
+    const a = new pg.Pool({ connectionString: process.env['DATABASE_URL'], max: 1 });
+    const b = new pg.Pool({ connectionString: process.env['DATABASE_URL'], max: 1 });
+    try {
+      for (let i = 0; i < 12; i++) {
+        const { tokenHash } = generateRefreshToken();
+        await workerRepo.insertWorkerRefreshToken(t.pool, {
+          userId,
+          fieldWorkerId: w.id,
+          pariwarId: pid,
+          deviceId: `race-${i}`,
+          tokenHash,
+          expiresAt: new Date(Date.now() + 3_600_000),
+        });
+        const row = (await workerRepo.findWorkerRefreshTokenByHash(t.pool, tokenHash))!;
+        // PARK both contenders on the row: a third connection holds `FOR UPDATE`, both UPDATEs queue behind it (waited for in
+        // `pg_stat_activity`, not slept for), the lock is released, and the two race for it. The loser re-evaluates the WHERE and matches nothing.
+        const holder = await t.pool.connect();
+        let results: boolean[] = [];
+        try {
+          await holder.query('BEGIN');
+          await holder.query('SELECT 1 FROM field_worker_refresh_tokens WHERE id = $1 FOR UPDATE', [row.id]);
+          const now = new Date();
+          const racing = Promise.all([workerRepo.markWorkerRefreshTokenRotated(a, row.id, now), workerRepo.markWorkerRefreshTokenRotated(b, row.id, now)]);
+          let parked = false;
+          for (let waited = 0; waited < 100 && !parked; waited++) {
+            const n = (
+              await t.pool.query<{ n: number }>(
+                `SELECT count(*)::int AS n FROM pg_stat_activity
+                  WHERE wait_event_type = 'Lock' AND query LIKE 'UPDATE field_worker_refresh_tokens SET rotated_at%'`,
+              )
+            ).rows[0]!.n;
+            parked = n >= 2;
+            if (!parked) await new Promise((r) => setTimeout(r, 50));
+          }
+          expect(parked, `row ${i}: both contenders were waiting on the row lock before it was released`).toBe(true);
+          await holder.query('COMMIT');
+          results = await racing;
+        } finally {
+          await holder.query('ROLLBACK').catch(() => undefined);
+          holder.release();
+        }
+        expect(results.filter(Boolean), `row ${i}: exactly one winner`).toHaveLength(1);
+        const after = await workerRepo.findWorkerRefreshTokenByHash(t.pool, tokenHash);
+        expect(after!.rotatedAt, `row ${i}: rotated once`).not.toBeNull();
+      }
+    } finally {
+      await a.end();
+      await b.end();
+    }
   });
 
   // ── TR28 — two first sign-ins at once ────────────────────────────────────────────────────────────────────────────────────────────

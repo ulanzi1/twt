@@ -63,6 +63,17 @@ describe('authEventToAuditInput', () => {
     expect(authEventToAuditInput(evt({ type: 'passkey.auth.failure' })).responseStatus).toBe(401);
   });
 
+  it('Story 13.3a — the field worker lines carry the status the route answered (403 refused, 401 token reuse, 200 the rest)', () => {
+    expect(authEventToAuditInput(evt({ type: 'field_worker.session_refused' })).responseStatus).toBe(403);
+    // The replayed refresh token is answered 401 `auth.invalid_refresh` — the line must not say 200.
+    expect(authEventToAuditInput(evt({ type: 'field_worker_session.reuse_revoked' })).responseStatus).toBe(401);
+    expect(authEventToAuditInput(evt({ type: 'field_worker_login.failure' })).responseStatus).toBe(401);
+    expect(authEventToAuditInput(evt({ type: 'field_worker_session.refresh.failure' })).responseStatus).toBe(401);
+    for (const ok of ['field_worker_session.refresh', 'field_worker_session.logout', 'field_worker.self_home_read'] as const) {
+      expect(authEventToAuditInput(evt({ type: ok })).responseStatus).toBe(200);
+    }
+  });
+
   it('every AuthAuditEventType maps to a dotted action the writer accepts', () => {
     const types: AuthAuditEvent['type'][] = [
       'login.success', 'login.failure', 'login.lockout', 'login.logout',

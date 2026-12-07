@@ -378,6 +378,8 @@ work, and an 800-line story with three go-live gates is the shape that cost 13.1
 | `13-3b` | 7–10, 12, 13, 14 (its own lines) | the `member_attribution` index, 1.3, `/me/members`, counts added to `/me`, 6 | `+ counts` |
 | `13-3c` | 11, 12, 13, 14 (its own lines) | the visit table, `mayPlanVisits`, 1.4, `/me/visits`, 7 | `+ nextVisits` |
 
+> ⭐ **2026-12-07 — pointer (13-3a):** in the `13-3a` row above, "the approve-route HMAC if (A)" is superseded by `-557` (the index is written at REGISTRATION) and the sign-in routes by `-558` (one login).
+
 Each widening of `/me` is a deliberate edit of its `.strict()` schema and its contracts test. ⭐ If (B): this file STOPS after Task 0.4 and stays as the parent record;
 each row gets its own create-story built from it; 13-9 is re-pointed to `13-3a` + `13-3b` and 13-4 to `13-3a`, amending `-516` consequence 1 and `-523` item 4 BY NAME
 in the author-commit (both are the author's words, not ratified).
@@ -407,6 +409,8 @@ shown to the new one, and the old link is left in place (its worker can no longe
 worker's PII; this story adds a `users` row, a link row, refresh tokens and visit plans that it must also reach — carried to 13.1e by name (KD10), and the link
 table's FKs are `ON DELETE CASCADE` from both `field_workers` and `users` so a later delete cannot strand a login.
 
+> ⭐ **2026-12-07 — pointer (13-3a):** QE4 (A)'s "separate routes and a separate login screen" and QE16 (A)'s "asks first" while a member is signed in are SUPERSEDED by [`2026-12-07-558`](../../.decision-log.md#decision-2026-12-07-558) — ONE login: the member login and code; the server decides at verify (a role choice for someone who is both). `13-3a` v1.2 builds that, not this text.
+
 ⭐ **QE4 — ASK: the sign-in factor.** (A) **OTP to the worker's registered mobile, a bearer JWT with `typ: 'field_worker_access'`, on separate routes and a separate login
 screen — recommended.** (B) email + password + passkey, as ARCH §2.3 says. (C) OTP + a worker-chosen PIN. *(A) cost, stated plainly:* ONE factor (the SIM); a SIM-swap on a
 worker's phone exposes that worker's code, counts, the people rows and visit plans. **And it reaches beyond 13.3:** Story 13.9 will carry OTHER people's PAN, masked Aadhaar and
@@ -422,6 +426,8 @@ per-IP `config.rateLimit`, per-phone and global buckets in `otp_rate_buckets` (e
 `OTP_MAX_ATTEMPTS = 5` then the code is burned. There is no captcha on the member OTP and none is added. The request route answers IDENTICALLY for a number that is not an
 active worker's and sends nothing (I1).
 
+> ⭐ **2026-12-07 — pointer (13-3a):** the "at approval" clause of QE15 (A) / `-554` item 5 is SUPERSEDED by [`2026-12-07-557`](../../.decision-log.md#decision-2026-12-07-557) — the login index is written at REGISTRATION (13.1's route) and the backfill covers every worker row. `13-3a` v1.2 builds that, not this text.
+
 ⭐ **QE15 — ASK: how a worker's number finds their registration before any Pariwar is known.** `field_workers.mobile_blind_index` is `fieldWorkerMobileIndex(e164, pariwarId,
 …)` — the Pariwar is INSIDE the hash — and `field_workers_pariwar_mobile_live_uq` lets one number be live in two Pariwars. Member login solved the same problem with a fixed
 `MEMBER_IDENTITY_NAMESPACE` index and a select-Pariwar step. (A) **a login index in a fixed namespace — recommended:** a NEW table `field_worker_login_index (blind_index,
@@ -432,6 +438,8 @@ client-readable list of Pariwars exists (`field_workers.ts` notes there is no `p
 Pariwar**, always all N for uniform timing. *Cost:* N KMS HMACs and N audit lines per login under the global lock (TR15) — it grows with every Pariwar. Under every option:
 more than one live registration for one number ⇒ a **select-Pariwar step** after verify (the member `otp/select-pariwar` flow is the template); the token then carries
 `fieldWorkerId` and `pariwarId`.
+
+> ⭐ **2026-12-07 — pointer (13-3a):** QE4 (A)'s "separate routes and a separate login screen" and QE16 (A)'s "asks first" while a member is signed in are SUPERSEDED by [`2026-12-07-558`](../../.decision-log.md#decision-2026-12-07-558) — ONE login: the member login and code; the server decides at verify (a role choice for someone who is both). `13-3a` v1.2 builds that, not this text.
 
 ⭐ **QE16 — ASK: the session's life and one session per phone.** (A) **recommended:** the worker access token lives as long as the member's (`memberAccessTtlMs`, 15 min);
 an opaque rotating refresh token in a NEW `field_worker_refresh_tokens` table (NEVER `member_refresh_tokens` — its refresh route mints a MEMBER token); `POST
@@ -684,6 +692,7 @@ their progress; whether the recruitment form's purposes reach app login, activit
 
 ### Current state (what this story changes, what it must preserve)
 
+- ⭐ **2026-12-07 (13-3a):** the "approve route" index writer below is superseded by `-557` (REGISTRATION); the separate worker login by `-558` (one login). For `13-3a`, its own story file v1.2 governs.
 - **Today:** the officers' screens (`apps/admin/src/modules/field-workers/`) and routes (`apps/api/src/modules/field-worker/`) exist and are untouched by this story — except, if QE15 = (A), one more HMAC in 13.1a's approve route. The worker has no principal (G1).
 - **Changes:** a new principal kind, a new guard, a new route module, three keys, a `users` enum value, a login link table, a worker refresh-token table, (QE15 (A)) a login index table, one visit-plan table, an index on `member_attribution`, a worker session beside the member session on the phone, a role-gated mobile route group, a worker copy namespace, a link on the member login screen.
 - **Preserves:** 13.1's lifecycle and its guard (no new column on `field_workers`); `acceptsNewAttributions`; 13.2's registry (append-only), its door's eleven exports and its reach fence (one reviewed `PARIWAR_WRITERS` edit); 13.1a's by-hand read and 13.1b's SMS; the member login, its refresh route and its `signup_continuation`; every member screen's `useSession()` (the member session is untouched); `-522` F3's withheld list; the officers' "Not counted yet" display (`-460`, until 13.8 — KD4).

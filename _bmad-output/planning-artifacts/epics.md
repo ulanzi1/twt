@@ -8565,6 +8565,15 @@ offline view of the code. **Decided** (`-554`) — no open design question for c
 > found that the approve route never holds the worker's plain mobile, so the login index is written at REGISTRATION (13.1's route), ⛔ at
 > approval as `-554` item 5 said — that clause superseded BY NAME; the login admits only a worker whose registration is `active` at that
 > moment, and the backfill covers every worker row. The "Decided … no open design question" line above is kept as written.
+>
+> ⭐ **2026-12-07 — VALIDATED and ONE LOGIN, [`2026-12-07-558`](../../.decision-log.md#decision-2026-12-07-558)** (author-commit, BigDev:
+> *"unified, show the ratified line, apply all"*, then *"Signup as today + Panel Q (Recommended)"*). Story v1.2. A field worker signs in on the
+> MEMBER login with the member code; the server decides at verify which home opens (a choice only for someone who is both a member and an
+> active worker; a Home entry lets them switch) — ⛔ separate worker login (`-554` item 3's clause and item 6's "asks first" superseded BY
+> NAME). A number with a suspended or ended worker registration and ⛔ membership goes to member signup EXACTLY as today — whether that
+> should change is the Panel's (a note is written at the story's Task 0.4; ⛔ new bar is built). Go-live: 13.3's contribution to Row 48 (i)
+> was discharged by `-555` Q3 A (the "confirmed by the Panel before go-live" above is met); worker sign-in has ⛔ off-switch of its own — it
+> rides the member login (Rows 30 (b) / 32) unless Row 64 (c) closes first.
 
 ### Story 13.3b: A Field Worker Sees How Far Each Person Who Joined With Their Code Has Got `[SURFACE]`
 

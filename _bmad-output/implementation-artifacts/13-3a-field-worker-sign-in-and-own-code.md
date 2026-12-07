@@ -21,8 +21,8 @@ client); the governance record read by hand. v1.2: `bmad-create-story validate 1
 re-checked by hand. Facts marked [H] were re-read by hand; [V] come from a verifier's verbatim report. Treat every `apps/` / `packages/`
 claim as perishable: re-locate by FUNCTION, never by line, at Task 0.1.
 
-STATUS: ready-for-dev (v1.2) — QA1 ANSWERED (`-557`, `f6959f57`); the one login ANSWERED (`-558`, `8071671b`). Open: Task 0.1 (the dev's
-own preflight re-check) and Task 0.4 (a Panel note, WRITTEN not sent — it does NOT block Tasks 1–8).
+STATUS: ready-for-dev (v1.3) — QA1 ANSWERED (`-557`, `f6959f57`); the one login ANSWERED (`-558`, `8071671b`). Open: Task 0.1 (the dev's
+own preflight re-check). Task 0.4's Panel note is WRITTEN, NOT SENT (Hindi read by BigDev first) — it does NOT block Tasks 1–8.
 
 GLYPH REGISTER: ⭐ = action / emphasis · ⚠ = hazard. Negations are written in PLAIN WORDS ("No …", "Do NOT …", "is NOT …"). (`⛔` appears
 only inside quotations of rulings and code comments that use it, where it means NOT.)
@@ -172,7 +172,7 @@ speak to. The Niyamavali is a rulebook, never a blocker.
 |---|---|---|---|
 | 1 | Where the login index is written (QA1) | author — **decided** `-557` | an implementation moment inside `-554`; nobody is told anything new |
 | 2 | One login vs a separate worker login (QA2) | author — **decided** `-558` | engineering shape of a sign-in already decided; the member path is unchanged once chosen |
-| 3 | Whether a suspended / ended worker who is NOT a member may start a member signup, and what they are told | the PANEL — **open**, Task 0.4 | it would gate who may JOIN (AI-10-1); interim builds NO new rule |
+| 3 | Whether a field worker's mobile number may be used to join as a member, and for how long (widened from "a suspended / ended worker who is not a member" — Task 0.4) | the PANEL — **open**, note WRITTEN not sent | it gates who may JOIN (AI-10-1); interim builds NO new rule beyond the one disclosed in the note (an active worker's number opens the worker app) |
 | 4 | The neutral refusal's words | the PANEL — **already ruled** (`-555` Q2 A) | use verbatim |
 | 5 | The three keys | the PANEL — **already ruled** (`-555` Q3 A) | — |
 | 6 | ADR-0009 §5 — where the identity queries live | author's reading — **recorded** `-558` item 5 (a MATCH) | a third path would be a new ADR; none is opened |
@@ -596,13 +596,17 @@ a member is offered member signup like anyone else.
     the const's comment). Re-read the member verify's error strings (the Errors table).
   - [x] 0.2 QA1 put to BigDev — **DONE 2026-12-07:** *"At registration (Recommended)"*.
   - [x] 0.3 Author-commit `2026-12-07-557` committed ALONE (`f6959f57`); story v1.1; the `epics.md` 13.3a dated line.
-  - [ ] 0.4 **Write the Panel note** for `-558` item 4 from `_bmad-output/planning-artifacts/trustee-panel-routing-note-TEMPLATE.md` (§0 gate
-    first; the plain-English question, THE ONE FACT THAT DECIDES IT, options with an honest cost each, evidence LAST): *may a person whose
-    field-worker registration is suspended or ended, and who is not a member, start a member signup on the app, and what are they told?*
-    (options e.g. A — signup as today, as built; B — the ratified refusal line, no signup on the app; C — signup, with a note to their District
-    Admin). TOLD lines: the NARROW of `-555` Q2 A (a not-signed-in suspended worker is never shown the line) and the two-Pariwar edge. Hindi of any
-    new line shown to BigDev first. File `_bmad-output/planning-artifacts/trustee-panel-routing-note-<date>-13-3a-ex-worker-signup.md`, status
-    WRITTEN, NOT SENT; BigDev sends it. It does NOT block Tasks 1–8 (the interim builds no new rule).
+  - [x] 0.4 **The Panel note — WRITTEN 2026-12-07, NOT SENT:**
+    `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-07-13-3a-worker-member-same-number.md`. Widened from `-558` item 4's
+    question on BigDev's words (*"First of all a worker can become member but he needs different mobile number …"*; corrected by BigDev:
+    *"Worker cannot register/signup himself on app, a worker can only be registered by admin and this flow already exists"* — verified; then
+    *"what do you suggest ?"* → *"agree, write the note"*). It asks the Panel to confirm (A, suggested): a field worker may also be a member,
+    but on a DIFFERENT mobile number while they are a worker (waiting for approval, active or suspended); once their work has ended the number
+    is free; a person refused at joining and an officer refused at registration are told why (four new lines, EN + HI). B: until the 8-year
+    removal; C: the same number may be both (today). It DISCLOSES that this row already sends an ACTIVE worker's number to the worker app,
+    never to joining (part of A, before the ruling). **Owed before sending:** BigDev reads the Hindi lines; E4 re-run on the sending tip
+    (run at writing — all ten returned results after one fix: `-464` is `2026-11-16-464`). BigDev sends it. It does NOT block Tasks 1–8:
+    the number check of A / B is a NEW row after the ruling (KD15).
   - [x] 0.5 Author-commit `2026-12-07-558` (one login) committed ALONE (`8071671b`); story v1.2; the `epics.md` 13.3a dated line.
 - [ ] **Task 1 — migrations and the domain** (AC: 1, 3, 7, 8; I5)
   - [ ] 1.1 `0231_field-worker-identity-type.sql`: `ALTER TYPE "identity_type" ADD VALUE IF NOT EXISTS 'field_worker';` ALONE (TR23); and
@@ -868,8 +872,10 @@ There is no error-code registry (F11) — reuse the strings exactly; re-read the
 - **KD11** — telling a worker the app exists / how to install it: a NEW text, `-518`'s own question; no owner.
 - **KD13** — the MEMBER select-Pariwar screen (F24: deferred since R2) is NOT built here; observed, not planned.
 - **KD14** — `MIN_TOUCH_TARGET` is copied privately into three files (F29); consolidating it is no one's row; observed.
-- **KD15 (NEW)** — the Panel's answer to Task 0.4's note: if it bars member signup for a non-active worker, that is a NEW change (a new row or a
-  correct-course), never a silent edit of this row's verify.
+- **KD15 (NEW)** — the Panel's answer to Task 0.4's note: if A or B, the number check (joining refuses a current worker's number; worker
+  registration refuses a member's number; an undo / allowed appeal refused while the number is a member's) is a NEW row, and it makes this
+  row's role choice and Home switch unreachable (remove them there, by name); if C, this row must add a "join as a member" step for an active
+  worker's number. Never a silent edit of this row's verify.
 
 ### Testing standards
 
@@ -958,3 +964,6 @@ There is no error-code registry (F11) — reuse the strings exactly; re-read the
   missing edited files (`users.ts`, `server.ts`, …); seeding and the dev OTP; the Share line uses `configuredTrustName()`; `-557` / `-558` quoted
   and `-554` items 3 / 5 / 6 marked superseded in place; Task 9.1 gains the 13.1e line, the conditional Copy line, the 13.1 C8 state half, the
   Row 53 (a) linkability and the Row 64 no-off-switch line; the ledger-letter collision with `48c0b9a2`. Ledger 2026-12-07g. No code.
+- **v1.3 — 2026-12-07 — Task 0.4: the Panel note WRITTEN, NOT SENT** (`…-2026-12-07-13-3a-worker-member-same-number.md`), widened on
+  BigDev's words to "a field worker may be a member only on a different number while a worker; free once ended" (A, agreed). Edge 3 and KD15
+  re-worded. Ledger 2026-12-07h. No code.

@@ -23,7 +23,7 @@ client); the governance record read by hand. v1.2: `bmad-create-story validate 1
 re-checked by hand. Facts marked [H] were re-read by hand; [V] come from a verifier's verbatim report. Treat every `apps/` / `packages/`
 claim as perishable: re-locate by FUNCTION, never by line, at Task 0.1.
 
-STATUS: review (v1.12 — implemented at v1.8; the code review's patches applied at v1.9 and v1.10, COMMITTED at v1.11, and `ci:local` 41 of 41 at v1.12; it was ready-for-dev at v1.7) — QA1 ANSWERED (`-557`, `f6959f57`); the one login ANSWERED (`-558`, `8071671b`); NO role choice / switch (`-560`, `71f91a68`); any membership counts + a member sign-out entry (`-561`, `10188d2c`). Open: Task 0.1 (the dev's
+STATUS: in-progress (v1.13 — the device re-pass found one OPEN defect, D1, so the row went back from `review`; implemented at v1.8, the code review's patches applied at v1.9 and v1.10, committed at v1.11, `ci:local` 41 of 41 at v1.12; it was ready-for-dev at v1.7) — QA1 ANSWERED (`-557`, `f6959f57`); the one login ANSWERED (`-558`, `8071671b`); NO role choice / switch (`-560`, `71f91a68`); any membership counts + a member sign-out entry (`-561`, `10188d2c`). Open: Task 0.1 (the dev's
 own preflight re-check). Task 0.4's Panel note is RULED (`-559`, Trustee-ratified, option A) — built by a NEW row `13-3d`, not here.
 
 GLYPH REGISTER: ⭐ = action / emphasis · ⚠ = hazard. Negations are written in PLAIN WORDS ("No …", "Do NOT …", "is NOT …"). (`⛔` appears
@@ -54,7 +54,7 @@ a FLOOR; a number belongs to the first COMMIT on any branch.
 
 # Story 13.3a: A Field Worker Signs In on Their Own Phone and Sees Their Own Code `[SURFACE]`
 
-Status: review
+Status: in-progress
 
 ## ⭐⭐ WHAT THIS STORY IS, IN ONE PARAGRAPH
 
@@ -836,7 +836,7 @@ suspended worker who is not a member is offered member signup like anyone else (
   one number live in both and one number that is also a member's — made MEMBER-FIRST (an active worker-only number can never reach
   signup), or by signing up while that worker is still `pending_kyc` and then approving (it must open the MEMBER app — `-560`); to exercise the backfill, delete the index rows the registrations wrote in the
   dev DB (dev only), run it, record the counts, the audit lines it wrote and the check query (0).
-- [x] **Task 8 — device pass (run it yourself, record per screen — [[feedback_run_emulator_pass_without_asking]])** (AC: 3, 9, 10, 11, 12) ⭐ The per-screen attestations below describe the PRE-PATCH worker screens: the code review (2026-12-07) changed the worker home (announcements, the offline "Try again", the sign-out failure line, the sign-out order), the Pariwar choice, `otp.tsx`'s save failure and the member sign-out confirm — a device re-pass of those on TalkBack, at font 2.0 and 360 dp, is OWED and is not recorded here
+- [x] **Task 8 — device pass (run it yourself, record per screen — [[feedback_run_emulator_pass_without_asking]])** (AC: 3, 9, 10, 11, 12) ⭐ The per-screen attestations below describe the PRE-PATCH worker screens: the code review (2026-12-07) changed the worker home (announcements, the offline "Try again", the sign-out failure line, the sign-out order), the Pariwar choice, `otp.tsx`'s save failure and the member sign-out confirm — the re-pass was RUN on 2026-12-07 at `aeddb218` and is recorded in the Completion Notes ("Device re-pass") — it found one OPEN defect (D1, the Pariwar choice at font 2.0 / 360 dp — Task 8.2)
   - [x] 8.1 Rebuild the debug APK first if the native tree is stale; the AVD reaches the API by `adb reverse tcp:3000 tcp:3000` (or
     `EXPO_PUBLIC_API_URL` = `10.0.2.2`); read each code from the API's stdout (`devCode` — F37). Pixel_9 AVD, Hindi, TalkBack. **Worker legs
     FIRST:** member login with a worker-only number → code → home → (a number live in two Pariwars ⇒ the inline select) → Share (confirm Android
@@ -848,6 +848,7 @@ suspended worker who is not a member is offered member signup like anyone else (
     signs in ⇒ member signup (INTERIM, as today; `13-3d` will refuse it) — then `adb shell pm clear <pkg>` (record that it wipes the stored
     language and `twt.deviceId`). TalkBack text via TAB / D-pad focus + TTS off; enabled state by `uiautomator dump`
     ([[project_installed_debug_apk_cannot_reach_metro]]).
+  - [ ] 8.2 (device re-pass, 2026-12-07) **D1:** fix the Pariwar choice rows so a two-line label grows the button at font 2.0 / 360 dp (e.g. `height="auto"` with a 56 dp `minHeight` and vertical padding — the Tamagui Button's own height is what `style={{ minHeight }}` fails to override), a render / source pin, then a DEVICE re-check of the choice at font 2.0 / 360 dp and at the default size. **F2:** decide — leave the loading cue as it is (it is not an AC-ratified state), make the spinner node a live region, or drop the cue; if it is kept, re-check it on a device with TalkBack ON. Re-run `ci:local` after any code change.
 - [ ] **Task 9 — records at landing** (written AFTER the fast-forward, the 12.4b / 12.6 / 13.3 precedent)
   - [ ] 9.1 Roster: Row 64 (d) dated line (`13-3a` landed); Row 64 (c) stays OPEN (the form's purposes vs sign-in, the audit, AND the login index
     — a fixed-namespace hash of EVERY worker's number incl. never-approved and ended ones, the backfill decrypting each once — BigDev with counsel);
@@ -1279,6 +1280,35 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story`, 2026-12-07, worktree `.cl
   committed) and saw each go red; round 2's: 21 on the mobile side, ten TR38 probe forms, eight CLI exit-branch plants, four issuance-failure plants, plus the race and the flag-OFF mutations
   on the server side. None of these lists is kept in the repo — the claim rests on the implementers' reports and on the triager's re-run of the suites, not on a committed mutation list.
 
+- **Device re-pass (Task 8; 2026-12-07, 23:07 – 23:52; `aeddb218`; Pixel_9 AVD, Hindi).** Run by a delegated implementer; the triager re-read its notes, looked at the D1 screenshot himself and checked the cleanup. The screenshots and the
+  running log are in the session scratchpad, NOT the repo. SETUP: the debug APK built from THIS worktree (`expo prebuild` + `run:android --no-bundler`; the app already on the AVD was replaced); the served bundle proved to hold the review's
+  code before any leg (grep counts: `refreshWorkerAccessTokenSilently` 9, `resolveWorkerAccessToken` 11, `settleWorkerRefresh` 9, `signOutInFlight` 4, `field-worker-retry` 2, `field-worker-sign-out-failed` 1); a throwaway PostgreSQL 16.16 on
+  :5471 seeded THROUGH THE REAL ROUTES (two Pariwars Alpha / Gaya and Beta / Nalanda; a worker-only number; a number active in both; a member who is also a worker; a worker suspended mid-pass); the API run with
+  `MEMBER_ACCESS_TTL_MS=120000` (a 2-minute access token, so the expired-token legs are reachable in minutes); TalkBack read with TTS disabled from logcat. The AVD's arrival state was restored (TalkBack off, font 1.0, 420 dpi, Google TTS
+  enabled, auto time on). PER LEG — PASS: **W1** sign-in → home (Patna, the seeded code, Share, Sign out). **W3** OFFLINE with a saved copy: the snapshot with "आख़िरी बार अपडेट: 11:13 pm" while in flight, then after ~23 s the offline line + the
+  code + Share + the NEW "पुनः प्रयास करें" + Sign out; with TalkBack the offline line was spoken once and pressing Try again spoke "लोड हो रहा है…" once, and the live answer replaced the saved copy. **W4** a REAL HTTP 500 (the DB container stopped
+  under the running API): the error line + Try again; TalkBack spoke the loading line once, then the error line once. **W5 — DECISION B on the device:** with the stored token EXPIRED, Sign out showed the login ~1 s later (clear-first) and the API log read
+  logout 401 → refresh 200 → logout 204; both refresh rows revoked in the DB; zero `reuse_revoked` lines. **W6** an unreachable refresh reads as OFFLINE: expired token + frozen API + cold start ⇒ the saved code with the offline line, the session kept;
+  after the API returned, the late refresh answer rotated once with no `reuse_revoked`, and Try again showed the live answer. **W7** two Pariwars: "अपना परिवार चुनें" with Alpha / Gaya and Beta / Nalanda, Beta ⇒ Nalanda's code; with the API frozen the list
+  locked and after 15 s showed the error line + Try again; after the API returned the held select had been SERVED (a lost answer), so Try again resent the same payload, got 401, and the button became "लॉग इन पर वापस जाएँ" — as designed, and it leaves a LIVE
+  refresh row for that worker that the phone never saw (the lost-answer class of R13.3a-1). **W8** suspension through the real route ⇒ the refused screen with the ratified line and "लॉग इन पर वापस जाएँ". **W9** at 360 dp (`wm density 480`) and font 2.0 the
+  worker home online and offline (the offline line wraps to 3 lines; Try again full width ~55 dp) and the refused screen (the ratified line wraps to 3 lines, fully visible) hold. **W10** TalkBack: home "आपका ज़िला: Patna" · the code read digit by digit ·
+  "शेयर करें. Button" · "साइन आउट करें. Button"; the Pariwar rows "Alpha Pariwar, Gaya. Button" / "Beta Pariwar, Nalanda. Button"; the refused screen's first focus is the ratified line as a Heading, then "लॉग इन पर वापस जाएँ. Button". **M1** a number that is
+  both a member's and a worker's opens the MEMBER app with no choice; Home bottom "मेरा डेटा डाउनलोड करें" → "साइन आउट करें" → "TWT छोड़ें"; the confirm "साइन आउट करें? इस फ़ोन पर जो भी आपने अभी तक नहीं भेजा है, वह मिट जाएगा।"; "नहीं" closes it with no logout call;
+  the busy "हाँ" button is a spinner-only black button, still NAMED "हाँ, साइन आउट करें" in the accessibility tree. **M2 — DECISION B2 on the device:** with the API frozen the member's Yes showed the login ~15–17 s after the tap, and the held logout was served
+  204 after the API returned. A suspended worker who is not signed in and not a member reaches member signup (the ratified interim). **M3** `pm clear` wiped the stored language, `twt.deviceId`, every session and the worker copy; the app then opened on the Hindi login.
+  **DEFECT D1 (OPEN; AC9 / Task 8 — max font at 360 dp):** the Pariwar choice rows overflow at font 2.0 and 360 dp — the two-line label (name + district) fills the whole 56 dp button, flush to the top edge with the second line on the bottom edge (button
+  bounds 168 px = 56 dp fixed; the triager viewed the screenshot). Cause, by reading: `WorkerPariwarSelect.tsx` sets `style={{ minHeight }}` on a Tamagui Button, which does not override the Button's own fixed height. The first pass never checked this screen at
+  that size. NOT fixed — Task 8.2. **FINDING F2 (OPEN; family 13 (d); cause UNPROVEN):** the bare loading spinner is labelled and the app DID emit its announcement (proved with TalkBack off through `uiautomator events`: one TYPE_ANNOUNCEMENT "लोड हो रहा है…",
+  ~5.5 s after the window appeared), but with TalkBack ON it was not spoken in two cold starts with the API frozen; the spinner is a labelled non-focusable node (not a TAB stop); in the real-500 run (W4) it WAS spoken, ~1 s after launch. The loading cue is an
+  addition of the review, not an AC-ratified state; the error and offline lines and the Try-again press were all spoken. **OBSERVATIONS (not 13.3a defects; for BigDev):** O1 the phone fires member endpoints (`pool-contributors` about every 60 s, plus a burst of five at a
+  cold start) that answer 401 — also at the signed-OUT login screen, so not worker-specific and not in this branch's diff; O2 at a TalkBack cold start the app first speaks "TWT P0-5 Prototype / Navigate up / (claim)" before the worker heading — a member route briefly
+  focused before the guard redirects; O3 the time in "आख़िरी बार अपडेट: 11:35 pm" renders "pm" in Latin (the time-only form — BigDev to read it with the date form); O4 the member login's number field clips its hint at font 2.0 (not edited by this branch); O5 on the fresh
+  seeded DB the member signup screen's `GET /member/terms` and `/member/language` answered 503 (an environment gap on a fresh DB — cause not traced). **NOT ATTESTED:** the "Try again" press after the database returned in the W4 leg (the throwaway container was started with
+  `--rm`, so stopping it removed it and its seed — recovery after an API return is attested only by W3 and W6); what TalkBack SPEAKS for the busy "हाँ" button (Enter and D-pad-centre did not activate it, and after a rapid double-tap TAB skipped both disabled buttons);
+  the optional "Last updated" with a DATE after midnight (not attempted); the OTP local-save-failure screen and the TypeError offline arm (out of scope — covered by tests). The pass did not follow Task 8's order (a `pm clear` came before the last worker legs).
+  CLEANUP: seed spec deleted; API, Metro and the emulator stopped; the container removed; the `.env` copies the pass made removed (byte-identical to main's); `apps/mobile/android` (1.2 GB, git-ignored) left. This supersedes owed item (b) above, except D1, F2 and the not-attested legs.
+
 ### File List
 - `_bmad-output/implementation-artifacts/13-3a-field-worker-sign-in-and-own-code.md`
 - `_bmad-output/implementation-artifacts/sprint-status.yaml`
@@ -1537,3 +1567,8 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story`, 2026-12-07, worktree `.cl
   OpenAPI-determinism and schema gates found no drift). SKIPS, said exactly: one test skipped in domain and one in api; they are NOT from this branch's specs (every `skipIf(!hasDatabase)` describe this branch added ran) and they
   have NOT been identified — the earlier "pre-existing" wording was not shown. `ci:local` is advisory (ADR-0047); GitHub's `ci.yml` is the gate at landing, and its `code-escrow-mirror` job is red on every push (its secret is unset).
   STILL NOT DONE: the device re-pass of the changed screens; BigDev's reads (the three reused lines, the Hindi "Last updated" rendering); Task 9; a first push (no upstream — an explicit refspec). Ledger 2026-12-07s. Records only.
+
+- **v1.13 — 2026-12-07 — DEVICE RE-PASS RUN (Task 8); one OPEN defect, so the story goes back to `in-progress`.** The pass ran on `aeddb218` on the Pixel_9 AVD in Hindi (Completion Notes, "Device re-pass"). It attests, for the first time on a device: decision B (an expired token, Sign out: the
+  login at ~1 s, logout 401 → refresh 200 → logout 204, every refresh row revoked, no theft line), decision B2 (the member's logout bounded: the login ~15–17 s after the tap with the server frozen), an unreachable refresh read as OFFLINE with the saved code and the session kept, the offline "Try again",
+  and the error and loading announcements (the error line, the offline line and the Try-again press were spoken). FOUND: **D1** — the Pariwar choice overflows at font 2.0 / 360 dp (Task 8.2, OPEN); **F2** — the bare loading spinner's announcement is emitted but was not spoken under TalkBack in two cold starts (cause unproven; Task 8.2).
+  Not attested: the W4 recovery press, what TalkBack speaks for the busy "हाँ" button, the "Last updated" date form. Observations O1–O5 for BigDev. The code is unchanged since `5eabc487`; this is a records commit. Ledger 2026-12-07t. Records only.

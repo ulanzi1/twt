@@ -19,8 +19,8 @@ governance record (decisions `-554`, `-555`, `-556`; roster Rows 30, 32, 48 (i),
 hand. Facts marked [H] were re-read by hand in this session; [V] come from a verifier's verbatim report. Treat every `apps/` / `packages/`
 claim as perishable: re-locate by FUNCTION, never by line, at Task 0.1.
 
-STATUS: ready-for-dev (v1.0) — BUT Task 0 carries ONE question for BigDev (QA1, where the login index is written) and an author-commit
-before any code. Do NOT start Task 1 until Task 0.3 is committed.
+STATUS: ready-for-dev (v1.1) — QA1 ANSWERED 2026-12-07 (*"At registration (Recommended)"*) and recorded in the author-commit
+`2026-12-07-557` (`f6959f57`), committed alone. Task 0.1 (the dev's own preflight re-check) remains; Tasks 0.2 and 0.3 are DONE.
 
 GLYPH REGISTER: ⭐ = action / emphasis · ⚠ = hazard. Negations are written in PLAIN WORDS ("No …", "Do NOT …", "is NOT …"). (`⛔` appears
 only inside quotations of rulings and code comments that use it, where it means NOT.)
@@ -67,7 +67,7 @@ reveal.
 | Thing | Name |
 |---|---|
 | Principal | a `users` row with `identity_type = 'field_worker'` SET EXPLICITLY (the column DEFAULTs to `'admin'` — TR24) + `field_worker_logins (field_worker_id PK, user_id UNIQUE, pariwar_id)` + `role_grants (pariwar_id, user_id, role='field_worker', scope_dimension='self', scope_value=<field_worker_id>)` — all three in ONE transaction at the worker's first successful verify |
-| Login index | NEW table `field_worker_login_index (blind_index, field_worker_id, pariwar_id)` — PK `(field_worker_id)`, a NON-unique index on `blind_index` (one number may be live in two Pariwars and may sit on an ended row plus a new one — F7); NEW field class `FIELD_WORKER_LOGIN_FIELD_CLASS = 'field_worker_login'` in `encryption/field-classes.ts`; NEW fixed namespace sentinel `FIELD_WORKER_LOGIN_NAMESPACE` (distinct from `…0000` / `…0001`); written WHERE QA1 decides |
+| Login index | NEW table `field_worker_login_index (blind_index, field_worker_id, pariwar_id)` — PK `(field_worker_id)`, a NON-unique index on `blind_index` (one number may be live in two Pariwars and may sit on an ended row plus a new one — F7); NEW field class `FIELD_WORKER_LOGIN_FIELD_CLASS = 'field_worker_login'` in `encryption/field-classes.ts`; NEW fixed namespace sentinel `FIELD_WORKER_LOGIN_NAMESPACE` (distinct from `…0000` / `…0001`); written at REGISTRATION (`-557`) |
 | OTP rows | the EXISTING `member_auth_otps`, intent `'login'`, `mobile_blind_index` = the worker LOGIN-class hash, `member_id` NULL (nullable — F3) |
 | Select step | the EXISTING `member_pariwar_selects` for the single-use `jti` (its only reader is the member auth repo — F4), with a NEW token `typ: 'field_worker_pariwar_select'` the member select route refuses |
 | Refresh | NEW table `field_worker_refresh_tokens` (the `member_refresh_tokens` shape: opaque 32 bytes, SHA-256 hex, rotate, reuse ⇒ revoke the (user, device) chain) |
@@ -335,7 +335,11 @@ SILENT on field workers; this row adds nothing it could speak to. The Niyamavali
 | G4 / I4: a member token on the worker guard ⇒ 401 | holds; also `requireAdminSession` has a second 401 code `auth.session_expired` (F6) | I4 accepts either admin 401 code |
 | AC6: *"the Panel confirm note (PQ-K) is WRITTEN, not sent"* | RULED `-555` Q3 A | AC6 is the keys only; no note |
 
-## ❓ QA1 — ASK BigDev at Task 0.2: where is the login index written?
+## ❓ QA1 — where is the login index written? — ANSWERED: (A) at REGISTRATION
+
+> ⭐ **2026-12-07 — ANSWERED and RECORDED.** BigDev, question dialog, verbatim: *"At registration (Recommended)"*. Author-commit
+> [`2026-12-07-557`](../../.decision-log.md#decision-2026-12-07-557) (`f6959f57`, committed alone) supersedes `-554` item 5's "at APPROVAL" clause BY NAME.
+> Build (A) below; (B) is kept as the record of what was put.
 
 **The one fact that decides it:** the worker's plaintext mobile exists in exactly ONE live route — REGISTRATION, which already hashes it for
 the per-Pariwar index (F14). Approval never sees it (13.1b's SMS row carries ids; the jobs sweep decrypts later), and approval is not the only
@@ -397,8 +401,8 @@ the login answers from live state rather than one the index must be kept in step
 (Parent numbering in brackets.)
 
 1. **[AC1] Sign-in.** Given an `active` worker, when they request a code on the worker login screen with their registered mobile, an OTP
-   (template 15, unchanged) reaches that mobile; on verify the worker's registrations are found through `field_worker_login_index` (as QA1
-   rules where it is written) joined to `field_workers` with `current_state = 'active'`; exactly one ⇒ a session; more than one ⇒
+   (template 15, unchanged) reaches that mobile; on verify the worker's registrations are found through `field_worker_login_index` (written at
+   REGISTRATION — `-557`) joined to `field_workers` with `current_state = 'active'`; exactly one ⇒ a session; more than one ⇒
    `{ sessionType: 'pariwar_select', registrations: [{ pariwarId, pariwarName, district }], selectToken }` and a select step (F4's flow,
    `typ: 'field_worker_pariwar_select'`, `deviceId` required). Completing a sign-in, in ONE transaction scoped to the worker's Pariwar,
    creates — if absent — the `users` row (`identity_type = 'field_worker'` SET EXPLICITLY, `display_name` NULL), the `field_worker_logins`
@@ -428,8 +432,9 @@ the login answers from live state rather than one the index must be kept in step
    `POST …/logout` (guarded) revokes the chain and answers 204. The refresh family is (user, device). The member login's device cap (a third
    device drops the oldest — `member_device.dropped`) is a MEMBER rule and is NOT copied: a worker may be signed in on more than one phone, each
    with its own chain, and suspension still bites on every phone's next request (I2). The phone holds ONE session (QE16, AC11).
-8. **[AC1, QE15] The login index is complete.** Every worker row has exactly one `field_worker_login_index` row after the backfill
-   (QA1's scope); a NEW registration (or approval, if QA1 (B)) writes it in the same transaction; the backfill script is idempotent
+8. **[AC1, QE15] The login index is complete.** Every worker row, in every state, has exactly one `field_worker_login_index` row after the
+   backfill (`-557` items 1, 3); a NEW registration writes it in the same transaction as the registration (both or neither — a test
+   forces the insert to fail and finds no worker row); the backfill script is idempotent
    (`ON CONFLICT (field_worker_id) DO NOTHING`), batched, audited (TR15), and refuses to run without its audit hook.
 9. **[AC12] Mobile-first.** Built from the Story 1.17 design system (Tamagui; no new primitives). Hindi is the default; the worker login's
    language switch saves on the phone ONLY with no pending record (TR34); operational numbers and the code are Latin digits; the layout holds
@@ -468,13 +473,14 @@ the login answers from live state rather than one the index must be kept in step
     FUNCTION (the ones that changed the design). Confirm `FIELD_WORKER_LOGIN_NAMESPACE`'s sentinel is unused (`grep -rn
     "00000000-0000-0000-0000-00000000000"` over `packages/` and `apps/` src; the `…0002` hits in `contracts/tests/type-assignability.test.ts` are
     `streamId` fixtures, not a namespace — pick a value that collides with no namespace constant and say so in the const's comment).
-  - [ ] 0.2 Put **QA1** to BigDev (one question dialog, options as written, (A) recommended). Record the answer VERBATIM here (v1.1).
-  - [ ] 0.3 Author-commit (>= `-557`), committed ALONE before any other file ([[feedback_governance_commits_precede_implementation]]):
+  - [x] 0.2 Put **QA1** to BigDev (one question dialog, options as written, (A) recommended). Record the answer VERBATIM here (v1.1). — **DONE 2026-12-07:** *"At registration (Recommended)"*.
+  - [x] 0.3 Author-commit (>= `-557`), committed ALONE before any other file ([[feedback_governance_commits_precede_implementation]]):
     if (A) — supersedes `-554` item 5's *"written for each worker at APPROVAL (one more keyed hash in Story 13.1a's landed approve route — an
     edit to a landed route, named here) and by a one-off batched backfill for workers already `active`"* BY NAME, replacing it with "at
     REGISTRATION (13.1's route), and a backfill over every worker row"; names the four paths into `active` (F15); Policy meaning: no member
     predicate. If (B) — NO entry is needed (item 5 stands); record the answer in this file only. Then the records: this file v1.1; the
-    `epics.md` 13.3a block gets a dated line naming QA1's answer; `deferred-work.md` NOTHING (no item is closed until landing).
+    `epics.md` 13.3a block gets a dated line naming QA1's answer; `deferred-work.md` NOTHING (no item is closed until landing). — **DONE 2026-12-07:** (A); `2026-12-07-557` committed ALONE (`f6959f57`);
+    then this file v1.1 and the `epics.md` 13.3a dated line.
 - [ ] **Task 1 — migrations and the domain** (AC: 1, 3, 7, 8; I5)
   - [ ] 1.1 `0231_field-worker-identity-type.sql`: `ALTER TYPE "identity_type" ADD VALUE IF NOT EXISTS 'field_worker';` ALONE (TR23).
     `0232_field-worker-login.sql`: `field_worker_login_index (field_worker_id uuid PK, pariwar_id uuid NOT NULL, blind_index text NOT NULL,
@@ -492,8 +498,9 @@ the login answers from live state rather than one the index must be kept in step
     the `mobileBlindIndex` shape) with a test that it differs from `fieldWorkerMobileIndex` and from `mobileBlindIndex` for the same number.
   - [ ] 1.3 `mayUseWorkerApp(state)` in `field-worker/state.ts` with its own comment and test (`active` only; the other three states refused);
     `acceptsNewAttributions` untouched (I5); one test asserts the two functions are DISTINCT symbols that agree on every state today.
-  - [ ] 1.4 The index WRITER per QA1: (A) in `field-worker/handlers.ts`'s prepare step beside `fieldWorkerMobileIndex`, inserted inside the
-    same `withCompensatingAudit` `mutate`; (B) in `approval-handlers.ts` with an audited decrypt. Plus the BACKFILL script
+  - [ ] 1.4 The index WRITER (`-557`): in `field-worker/handlers.ts`'s prepare step beside `fieldWorkerMobileIndex` (the same normalised
+    E.164 — TR37), the row inserted inside the same `withCompensatingAudit` `mutate` as `registerFieldWorker` + the code allocation (both or
+    neither). `approval-handlers.ts` is NOT edited. Plus the BACKFILL script over EVERY worker row
     (`apps/jobs/src/field-worker-login-index-backfill.ts`, the `contribution-projection-backfill.ts` structure: per Pariwar, BYPASSRLS service
     login, `--all`): decrypt each worker's mobile with a compensating audit line per batch (the jobs-sweep shape), compute the index with
     `blindIndexMany` (one audit line per batch, OUTSIDE a transaction — F19), insert `ON CONFLICT (field_worker_id) DO NOTHING`. It refuses to
@@ -592,7 +599,7 @@ the login answers from live state rather than one the index must be kept in step
 ### Current state (what this story changes, what it must preserve)
 
 - **Today:** the worker has no principal (F8: `identity_type` = `admin` only); officers' routes and screens exist and are untouched except the
-  ONE index-writer edit QA1 names (registration or approval).
+  ONE index-writer edit in 13.1's registration route (`-557`).
 - **Changes:** an enum value; three tables; a field class + namespace; a guard; a route module; three keys; a JWT claims union; an audit
   event union; contracts + OpenAPI; an API client; a worker session + context beside the member one; the root guard; four screens; a link on the
   member login; a copy namespace; the microcopy config; a backfill script.
@@ -669,6 +676,8 @@ There is no error-code registry (F11) — reuse the strings exactly; re-read the
 - **TR35 (NEW) — wholesale mocks of the edited modules.** `field-worker-handler-identity.test.ts` mocks `field-worker-crypto.js` with ONE export
   and `field-worker-approval-handler.test.ts` mocks `@twt/domain` wholesale; a new export used by the edited handler breaks them — extend the
   mocks, do not weaken them.
+- **TR37 (NEW) — one normalisation for both hashes.** The registration hash and the login hash must be computed from the SAME canonical E.164
+  (`encryption.normalizeMobile`); a test registers `98765 43210` / `+91 9876543210` / `09876543210` forms and signs in with each.
 - **TR36 (NEW) — the select step's Pariwar name.** `pariwar_passport.display_name_en ?? pariwar_id` is the member repo's derivation; the worker
   select line pairs it with the worker's `district` so a raw id is never the only thing shown.
 
@@ -699,8 +708,8 @@ There is no error-code registry (F11) — reuse the strings exactly; re-read the
   `packages/contracts/src/field-workers/self.ts`; `apps/mobile/app/(field-worker)/…`, `(auth)/field-worker-{login,otp,select}.tsx`;
   `apps/mobile/lib/{worker-session, worker-session-context, field-worker-api, field-worker-snapshot, field-worker-share, field-worker-i18n,
   touch-targets}.ts(x)`; `packages/i18n/locales/{hi,en}/field_worker_app.json`.
-- **Edited:** `encryption/field-classes.ts`, `encryption/index.ts`, `apps/api/src/context.ts`; `field-worker/state.ts`; the QA1 writer
-  (`field-worker/handlers.ts` or `approval-handlers.ts`); `otp-rate-limit.ts` (one export); `plugins/jwt/index.ts`; `audit/audit-sink.ts`;
+- **Edited:** `encryption/field-classes.ts`, `encryption/index.ts`, `apps/api/src/context.ts`; `field-worker/state.ts`; the index writer
+  `field-worker/handlers.ts` (registration — `-557`); `otp-rate-limit.ts` (one export); `plugins/jwt/index.ts`; `audit/audit-sink.ts`;
   `apps/api/src/types.ts`; `rbac/permissions.ts`, `rbac/roles.ts`, `rbac/scope.ts` (comment only) and their tests; the fence test; `login-wall` +
   `partner-boundary` specs; `emit-openapi.ts`, `openapi/v1.yaml`; `packages/api-client/src/index.ts`; `apps/mobile/app/_layout.tsx`,
   `(auth)/login.tsx`, `lib/app-language.ts`; `packages/i18n/src/catalog.ts`, `common.json` (hi, en); `microcopy.yaml`.
@@ -742,3 +751,7 @@ There is no error-code registry (F11) — reuse the strings exactly; re-read the
   (TR34); the parent's 24-hour snapshot and offline-definition precedents were wrong (F28, AC10); no shared touch constant (F29); 13.1e must
   clear the new rows explicitly (KD10). `-555` Q2 A's refusal lines and Q3 A's keys carried as ratified. Row `13-3a` backlog → ready-for-dev.
   No code.
+- **v1.1 — 2026-12-07 — QA1 ANSWERED; Task 0.2 and 0.3 DONE.** BigDev: *"At registration (Recommended)"*. Author-commit `2026-12-07-557`
+  (`f6959f57`) committed ALONE — supersedes `-554` item 5's "at APPROVAL" clause by name; the backfill covers every worker row. AC1, AC8,
+  Task 1.4, Names, Dev Notes rewritten to registration in this same commit ([[feedback_spec_edits_must_propagate_to_tasks]]); TR37 added. Ledger
+  2026-12-07f. No code.

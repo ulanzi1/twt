@@ -8560,6 +8560,12 @@ the worker's district and code (13.2's door), with Share; nothing about the work
 `.self_read_members`, `.self_plan`), catalog 68, built on the default, confirmed by the Panel before go-live. Hindi first, 360 dp, TalkBack,
 offline view of the code. **Decided** (`-554`) — no open design question for create-story beyond re-verifying Story 13.3's facts.
 
+> ⭐ **2026-12-07 — created and QA1 RULED by the author, [`2026-12-07-557`](../../.decision-log.md#decision-2026-12-07-557)** (author-commit, BigDev:
+> *"At registration (Recommended)"*). Story file `13-3a-field-worker-sign-in-and-own-code.md` (v1.1, `ready-for-dev`). Re-verifying 13.3's facts
+> found that the approve route never holds the worker's plain mobile, so the login index is written at REGISTRATION (13.1's route), ⛔ at
+> approval as `-554` item 5 said — that clause superseded BY NAME; the login admits only a worker whose registration is `active` at that
+> moment, and the backfill covers every worker row. The "Decided … no open design question" line above is kept as written.
+
 ### Story 13.3b: A Field Worker Sees How Far Each Person Who Joined With Their Code Has Got `[SURFACE]`
 
 > ⚠ **Added 2026-12-06** under [`2026-12-06-554`](../../.decision-log.md#decision-2026-12-06-554) (Story 13.3's QE1). The row is `13-3b-field-worker-people-who-joined` (`backlog`). Source:

@@ -173,10 +173,12 @@ export function useRootGuard(): void {
       return
     }
     // Story 13.3a (AC3) — the server refused the signed-in worker as not active: the refusal screen (its only text is the ratified
-    // line, so it takes no param), then the notice is cleared at once (the termination pattern above).
+    // line, so it takes no param). ⚠ The notice is ⛔ cleared here (a recorded variance from the termination pattern above, found on the
+    // device pass): clearing it in this run re-ran the effect while `useSegments()` still said `(field-worker)` — "nobody" outside
+    // `(auth)` — and the login replace landed LAST ([[project_expo_router_guard_race]]). The refused screen clears it on mount; until
+    // then every run of this effect stops here.
     if (workerRefusalNotice) {
-      router.replace('/(auth)/field-worker-refused')
-      clearWorkerRefusalNotice()
+      if ((segments as readonly string[])[1] !== 'field-worker-refused') router.replace('/(auth)/field-worker-refused')
       return
     }
     // Story 13.3a — both kinds signed in on one phone (found at load): the member wins, the worker is signed out (`-560`).

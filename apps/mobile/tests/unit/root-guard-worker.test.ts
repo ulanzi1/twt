@@ -109,10 +109,24 @@ describe('Story 13.3a — the root guard (AC11)', () => {
     expect(mock.signOutWorker).not.toHaveBeenCalled()
   })
 
-  it('a worker refusal notice ⇒ the refused screen, then the notice is cleared at once', () => {
+  it('a worker refusal notice ⇒ the refused screen; the guard does NOT clear it (the refused screen does, on mount) and sends ⛔ one to the login', () => {
     run({ segments: ['(field-worker)', 'field-worker'], refusal: true })
     expect(targets()).toEqual(['/(auth)/field-worker-refused'])
-    expect(mock.clearWorkerRefusalNotice).toHaveBeenCalledTimes(1)
+    expect(mock.clearWorkerRefusalNotice).not.toHaveBeenCalled()
+    expect(mock.record).not.toHaveBeenCalled()
+  })
+
+  it('the device-pass race: while the notice stands and the segments still say (field-worker), ⛔ login replace — only the refused one', () => {
+    // No session of either kind (both cleared by the refusal), the router not yet moved: the old code cleared the notice and the
+    // re-run sent "nobody" to the login.
+    run({ segments: ['(field-worker)', 'field-worker'], refusal: true })
+    run({ segments: ['(field-worker)', 'field-worker'], refusal: true })
+    expect(targets()).toEqual(['/(auth)/field-worker-refused', '/(auth)/field-worker-refused'])
+  })
+
+  it('already on the refused screen with the notice still set ⇒ nothing', () => {
+    run({ segments: ['(auth)', 'field-worker-refused'], refusal: true })
+    expect(mock.replace).not.toHaveBeenCalled()
   })
 
   it('the member termination notice still comes FIRST', () => {

@@ -12,6 +12,7 @@
 
 import { useEffect, useState } from 'react'
 import { ScrollView } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useQuery } from '@tanstack/react-query'
 import { useLocale } from '@twt/i18n/react'
@@ -45,6 +46,8 @@ export default function FieldWorkerHomeScreen() {
   const fieldWorkerId = workerSession?.fieldWorkerId ?? null
   const [snapshot] = useState<FieldWorkerSnapshot | null>(() => (fieldWorkerId ? readFieldWorkerSnapshot(fieldWorkerId) : null))
   const [signingOut, setSigningOut] = useState(false)
+  // The worker group has ⛔ header, so the home clears the status bar itself (device pass: the greeting sat under it).
+  const insets = useSafeAreaInsets()
 
   const home = useQuery({
     queryKey: fieldWorkerHomeQueryKey(fieldWorkerId ?? 'none'),
@@ -80,12 +83,12 @@ export default function FieldWorkerHomeScreen() {
 
   return (
     <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
-      <YStack flex={1} gap="$5" px="$5" py="$6" bg="$background" testID="field-worker-home">
+      <YStack flex={1} gap="$5" px="$5" pt={insets.top + 24} pb={insets.bottom + 24} bg="$background" testID="field-worker-home">
         <H1 accessibilityRole="header">{t('home.greeting')}</H1>
 
         {shown !== null ? (
           <YStack gap="$4">
-            <YStack gap="$1">
+            <YStack gap="$1" accessible accessibilityLabel={`${t('home.district_label')}: ${shown.district}`}>
               <Text color="$colorPress">{t('home.district_label')}</Text>
               <H2 testID="field-worker-district">{shown.district}</H2>
             </YStack>

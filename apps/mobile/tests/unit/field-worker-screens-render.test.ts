@@ -25,6 +25,7 @@ const mock = vi.hoisted(() => ({
   share: vi.fn(async () => ({})),
   announce: vi.fn(),
   signOutWorker: vi.fn(async () => undefined),
+  clearNotice: vi.fn(),
   workerSession: { fieldWorkerId: 'w-1' } as { fieldWorkerId: string } | null,
 }))
 
@@ -38,7 +39,7 @@ vi.mock('../../lib/mmkv', () => ({
 vi.mock('../../lib/announce', () => ({ announce: mock.announce }))
 vi.mock('../../lib/trust-name', () => ({ configuredTrustName: () => 'Test Trust' }))
 vi.mock('../../lib/worker-session-context', () => ({
-  useWorkerSession: () => ({ workerSession: mock.workerSession, signOutWorker: mock.signOutWorker }),
+  useWorkerSession: () => ({ workerSession: mock.workerSession, signOutWorker: mock.signOutWorker, clearWorkerRefusalNotice: mock.clearNotice }),
 }))
 vi.mock('../../lib/field-worker-api', async () => {
   const { ApiError } = await import('@twt/api-client')
@@ -48,6 +49,7 @@ vi.mock('../../lib/field-worker-api', async () => {
   }
 })
 vi.mock('expo-router', () => ({ useRouter: () => ({ replace: mock.replace, push: vi.fn() }) }))
+vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }))
 vi.mock('react-native', async () => {
   const { createElement } = await import('react')
   return {
@@ -109,6 +111,12 @@ describe('the refusal screen (AC3)', () => {
     expect(screen.getByTestId('field-worker-refused-line')).toHaveTextContent(fw('refused.line', locale))
     fireEvent.click(screen.getByTestId('field-worker-refused-back'))
     expect(mock.replace).toHaveBeenCalledWith('/(auth)/login')
+  })
+
+  it('clears the root guard’s refusal notice on mount', () => {
+    mock.clearNotice.mockClear()
+    renderIn(createElement(RefusedScreen))
+    expect(mock.clearNotice).toHaveBeenCalledTimes(1)
   })
 
   it('the English line is the Panel’s, character for character', () => {
@@ -184,6 +192,8 @@ describe('the worker home (AC4, AC9, AC10, AC12)', () => {
     expect(screen.getByTestId('field-worker-district')).toHaveTextContent('Patna')
     expect(screen.getByTestId('field-worker-code')).toHaveTextContent('123456')
     expect(screen.getByLabelText(`${fw('home.code_label', 'hi')}: 1 2 3 4 5 6`)).toBeInTheDocument()
+    // Device pass (TalkBack): the district is ONE focusable group, read with its label, as the code is.
+    expect(screen.getByLabelText(`${fw('home.district_label', 'hi')}: Patna`)).toBeInTheDocument()
     expect(screen.queryByTestId('field-worker-last-updated')).toBeNull()
     expect(JSON.parse(mock.store.get('field-worker-home:w-1')!).data).toEqual({ district: 'Patna', code: '123456' })
   })

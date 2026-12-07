@@ -54,7 +54,7 @@ a FLOOR; a number belongs to the first COMMIT on any branch.
 
 # Story 13.3a: A Field Worker Signs In on Their Own Phone and Sees Their Own Code `[SURFACE]`
 
-Status: in-progress
+Status: review
 
 ## ⭐⭐ WHAT THIS STORY IS, IN ONE PARAGRAPH
 
@@ -821,7 +821,7 @@ suspended worker who is not a member is offered member signup like anyone else (
 
     The sign-out confirm (member Home) keys go in `common.json` (`settings.sign_out.*`); every worker line in `field_worker_app.json`.
     The Share line's e.g. in Task 5.3 is superseded by this table.
-- [ ] **Task 6 — tests and gates** (AC: 2, 5, 6, 13)
+- [x] **Task 6 — tests and gates** (AC: 2, 5, 6, 13)
   - [x] 6.1 Stubs call the real `t()` for every new key ([[feedback_stub_must_call_not_transcribe]]); `login-wall` + `partner-boundary`; the fence
     (one edit); the door pin (unchanged); microcopy; `catalog-registration`; the F22 / F23 source pins (green, or edited on purpose with a
     reason — only `link-target.test.ts`'s opener); the root-guard test of Task 4.3 (one case per AC11 row); AC12's two sign-outs; the snapshot TTL incl. a future
@@ -830,14 +830,14 @@ suspended worker who is not a member is offered member signup like anyone else (
     confirm) or a `**Story 13.3a disposition
     (…)**` block (F36), hand-formatted ([[project_prettier_not_enforced]]); typed routes generated and `tsc` run both with and without
     `.expo/types` ([[project_mobile_typed_routes_worktree]]); `contracts:check-openapi-determinism`.
-  - [ ] 6.2 `ci:local` on a FRESH container; record every attempt ([[project_live_db_test_gotchas]], [[project_known_livedb_test_failures]]).
-- [ ] **Task 7 — seed, then run the backfill once locally** (AC: 8): there is no worker seed (F37) — register and approve workers THROUGH THE API
+  - [x] 6.2 `ci:local` on a FRESH container; record every attempt ([[project_live_db_test_gotchas]], [[project_known_livedb_test_failures]]).
+- [x] **Task 7 — seed, then run the backfill once locally** (AC: 8): there is no worker seed (F37) — register and approve workers THROUGH THE API
   with an admin session (the admin browser-pass launcher / cookie helper; ask for the `db:migrate` permission rule FIRST), in two Pariwars incl.
   one number live in both and one number that is also a member's — made MEMBER-FIRST (an active worker-only number can never reach
   signup), or by signing up while that worker is still `pending_kyc` and then approving (it must open the MEMBER app — `-560`); to exercise the backfill, delete the index rows the registrations wrote in the
   dev DB (dev only), run it, record the counts, the audit lines it wrote and the check query (0).
-- [ ] **Task 8 — device pass (run it yourself, record per screen — [[feedback_run_emulator_pass_without_asking]])** (AC: 3, 9, 10, 11, 12)
-  - [ ] 8.1 Rebuild the debug APK first if the native tree is stale; the AVD reaches the API by `adb reverse tcp:3000 tcp:3000` (or
+- [x] **Task 8 — device pass (run it yourself, record per screen — [[feedback_run_emulator_pass_without_asking]])** (AC: 3, 9, 10, 11, 12)
+  - [x] 8.1 Rebuild the debug APK first if the native tree is stale; the AVD reaches the API by `adb reverse tcp:3000 tcp:3000` (or
     `EXPO_PUBLIC_API_URL` = `10.0.2.2`); read each code from the API's stdout (`devCode` — F37). Pixel_9 AVD, Hindi, TalkBack. **Worker legs
     FIRST:** member login with a worker-only number → code → home → (a number live in two Pariwars ⇒ the inline select) → Share (confirm Android
     offers a **Copy** target; if NOT, record it — Task 9.1's conditional line) → hardware Back on the worker home → network off, cold start
@@ -1036,11 +1036,212 @@ There is no error-code registry (F11) — reuse the strings exactly; re-read the
 
 ### Agent Model Used
 
+Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story`, 2026-12-07, worktree `.claude/worktrees/13-3a-field-worker-sign-in`.
+
 ### Debug Log References
+
+- `ci:local` attempt 1 (fresh `postgres:16.16-alpine` on :5433, 232 migrations): **2 jobs red — neither in this row's code.** (a) `test (unit)`:
+  `apps/admin` `neighbours-answers-panel.test.tsx` S10 (*"Loading the neighbours' answers…"* where *"Temporarily unavailable"* was expected) —
+  `apps/admin` is untouched by this branch; 3/3 green alone. (b) `integration-tests`: `packages/domain`
+  `data-export.spec.ts` (Story 6.36b) — `member_known_people_lapse_date_check`: the fixture builds `asked_at` and `ended_at` from two separate
+  `ago()` calls (`Date.now()` each), so a millisecond tick between them breaks `ended_at = asked_at + 30 days` — a FIXTURE race, also on
+  `main`; 3/3 green alone; not fixed here (not this row's file). Turbo then aborted the api / jobs / domain suites, so attempt 1 is NOT a
+  full run.
+- `ci:local` attempt 2 (a NEW fresh container): **41/41 green**, every job incl. `integration-tests`.
+- Device pass (Task 8) — see Completion Notes. Three defects found on the device and fixed; each fix re-proved on the device with the
+  bundle grepped first (Metro's watcher missed two edits — restarted `expo start -c` each time).
 
 ### Completion Notes List
 
+**Built (Tasks 0.1–8).** Commits on `story/13-3a-field-worker-sign-in-and-own-code`: `14bf5c5c` (Task 1), `91b6ef0f` (Tasks 2–3), `9659cb82`
+(Tasks 4–6.1), and the device-pass fixes + records commit after it.
+
+- **Preflight (0.1):** `git fetch origin` — `origin/main` = `d113a879`; next decision `-562`; migrations `0231` / `0232` free on every ref and
+  worktree; journal last `idx 230`, `when 1797999600000` ⇒ `0231` = `1797999660000`, `0232` = `1797999720000`; catalog 67 / 99 ⇒ 68 / 102. The
+  facts F4, F5, F9, F10, F14, F19, F22–F24 re-read by function and held. `FIELD_WORKER_LOGIN_NAMESPACE` = `…0002` (the only other `…0002` in
+  the repo is a contracts test `streamId` fixture — not a namespace; said in the const's comment).
+- **The jobs KMS audit hook (Task 1.5) — MOVED, not copied:** `createKmsAuditHook` + `kmsEventToAuditInput` now live in `@twt/domain`
+  `audit/kms-audit-hook.ts` (verbatim) and apps/api re-exports them under the old names (no apps/api import moved; `audit-log-sink.test.ts`
+  green). Why: both apps must write the SAME system line for the same KMS act, and a by-value copy would drift silently on the audit chain
+  (the Story 8.8 relocation precedent). The backfill refuses to start without the hook.
+- **Task 7 (throwaway :5471; ⛔ :5432):** a launcher registered and approved workers THROUGH THE ROUTES with a pariwar_admin passkey session
+  (A "Alpha Pariwar", B "Beta Pariwar"): one worker-only number, one number live in A AND B, one number that is a MEMBER FIRST (seeded member
+  row, then registered as a worker), one waiting-for-approval worker, one to suspend, one more single worker — 7 registrations. The 7 index
+  rows were saved, DELETED (dev only), and the CLI run `--all` with the API's fake-KMS pepper: per Pariwar `{missing:2,inserted:2}` and
+  `{missing:5,inserted:5}`, `unreadable 0`, check query **0**. The 7 recomputed hashes are BYTE-IDENTICAL to the ones the registration
+  wrote (TR37). Audit lines written: `field_worker.login_index_backfill_mobile_decrypted` ×7 (`field_worker/<id>`), `kms.decrypt_dek` ×7,
+  `kms.compute_hmac` ×2 (`…/field_worker_login/field_worker_login_index_backfill:n=2` and `:n=5` — one per batch). A second run: `0 / 0`.
+  curl through the live server: the worker-only number ⇒ `field_worker_session`; the two-Pariwar number ⇒ `field_worker_pariwar_select`
+  (Alpha/Gaya, Beta/Nalanda); the member-first number ⇒ `full_session`; the waiting worker ⇒ `signup_continuation`.
+- **Task 8 — device pass, Pixel_9 AVD, Hindi, a fresh dev client** (`expo prebuild` + `run:android --no-bundler`; the only APK on disk was
+  July's). Bundle proven before each leg (grep). Per screen:
+  - *Login → code → worker home* (9811100001): नमस्ते, आपका ज़िला **Patna**, the code **542874** (= the seeded code), Share, Sign out. The
+    code group's label reads *"आपका फील्ड वर्कर कोड: 5 4 2 8 7 4"*.
+  - *Share*: the Android sheet opened with *"मेरा फील्ड वर्कर कोड 542874 है।"* (the `_no_name` line — `EXPO_PUBLIC_TRUST_NAME` is unset in this
+    build) and offers **Copy to clipboard** ⇒ the conditional Task 9.1 "drop copy" line is NOT needed.
+  - *Hardware Back on the worker home*: the worker stays on their home (the login under it is bounced by the guard) — ⛔ a member screen.
+    Recorded: Back does not background the app from there.
+  - *Offline*: with `svc wifi/data disable` a dev client cannot load its JS bundle at all (red box — a dev-build artifact; a release
+    build bundles it), so the offline leg was run with the API process FROZEN (`kill -STOP`) — the `CallTimeoutError` arm of AC10's offline
+    rule: cold start ⇒ the fresh snapshot with *"आख़िरी बार अपडेट: 6:39 pm"* (Latin digits) while in flight, then after the 15 s timeout the
+    offline line *"आप ऑफ़लाइन हैं। आपका सेव किया हुआ कोड दिखाया जा रहा है।"* + the code + Share (the sheet opened, the code in it) + Sign out.
+    The `TypeError` arm is covered by the render test only (NOT shown on the device).
+  - *360 dp (`wm density 480`) and font 2.0 (the AVD's largest)*: the worker home and the refused screen hold — no clipping, buttons full
+    width ≥ 56 dp; reset after.
+  - *Suspension*: an officer suspended the worker (9811100005) through the real route; cold start ⇒ the refused screen with the RATIFIED line
+    *"आप लॉग इन नहीं कर सकते। कृपया अपने ज़िला एडमिन से पूछें।"* and *"लॉग इन पर वापस जाएँ"* (→ the login).
+  - *Two Pariwars* (9811100002): the inline choice *"अपना परिवार चुनें"* with *Alpha Pariwar / Gaya* and *Beta Pariwar / Nalanda*; Beta ⇒ home
+    Nalanda **999840** (= Beta's code).
+  - *Worker sign-out*: back to the login; THIS phone's refresh chain revoked (the curl session's chain for the same worker untouched — per
+    phone).
+  - *Member + worker number* (9811100003): the MEMBER app, ⛔ a choice (`-560`). Home bottom: *मेरा डेटा डाउनलोड करें* → **साइन आउट करें** →
+    *TWT छोड़ें* (withdrawal last). The question shows the approved line; *नहीं* closes it; *हाँ, साइन आउट करें* ⇒ the login, the member's chain
+    for this device revoked.
+  - *Waiting-for-approval worker, not a member* (9811100004): verify ⇒ `signup_continuation` (INTERIM, as today); the app went into its
+    signup step, whose `signup/create` then answered `auth.signup_pariwar_unconfigured` — the launcher's config has no default signup
+    Pariwar (an environment gap, not this row; the branch the row owns — today's path — was taken).
+  - *TalkBack* (TTS off, speech read from logcat, focus moved with TAB): *"नमस्ते. Heading"*, *"आपका ज़िला: Nalanda"*, *"आपका फील्ड वर्कर कोड:
+    2 3 1 6 5 5"*, *"शेयर करें. Button"*, *"साइन आउट करें. Button"* — every item labelled and spoken. ⚠ Under TAB the district was reached
+    only after wrapping (keyboard order); the accessibility tree order (what swipe navigation follows) is heading → district → code →
+    Share → Sign out, but swipe navigation could NOT be driven from adb — NOT attested on the device.
+  - Then `pm clear` (it wipes the phone's stored language and `twt.deviceId`); the AVD restored to its arrival state (font 1.0, density
+    420, TalkBack off, Google TTS enabled).
+  - **Three defects found and FIXED on the device:** (1) the worker home sat under the status bar (⇒ `useSafeAreaInsets` top/bottom
+    padding, the `(signup)/whatsapp.tsx` pattern); (2) **the refusal landed on the LOGIN**, not the refused screen — the guard cleared the
+    notice in the same run, re-ran while `useSegments()` still said `(field-worker)` and sent "nobody" to the login (the expo-router guard
+    race) ⇒ the guard now HOLDS the notice and stops until the refused screen shows, and the refused screen clears it on mount — ⚠ a
+    RECORDED VARIANCE from AC11's *"router.replace then clear at once"*; two new root-guard cases pin it; (3) the district was not one
+    focusable group (TalkBack) ⇒ `accessible` + a label built from the existing key and the value (no new copy).
+  - Typing via `adb input` dropped the FIRST keystroke into an autofocused field twice — a test-driver artifact, worked around.
+- **TR31 reader sweep (re-run):** every read of `users` / `role_grants` in `apps/*/src` and `packages/*/src` filters by an admin role, joins
+  `admin_credentials`, or is keyed on a known actor: `scope-resolution` (`loadActorGrants` by the session actor), `admin-auth.repo.ts`,
+  `admin-session.handler.ts`, `rbac/index.ts`, `pool-fixed-amount/handlers.ts` (comment only), `reports/handlers.ts` + `apps/jobs`
+  `reports-export.ts` (by actor id), `field-worker/notices.ts` (`role = 'district_admin'` / `'pariwar_admin'`), `notice-email-eligibility-read.ts`
+  (`admin_credentials` EXISTS + admin roles), `claim/admin-directory.ts` (role + display name), `shepherd-assign-persist.ts`,
+  `fixed-amount-panel.ts`, `staff-email-identity-read.ts`, `takedown-approver-email-read.ts`, `r9-voting-persist.ts`,
+  `appeal-panel-persist.ts`, `scripts/provision-admin.ts`; the new `modules/auth/field-worker/*` and the guard are this row's own.
+- **On-purpose test edits (AC13):** `registration.spec.ts` (h) HMAC 1 → 2; `field-worker-handler-identity.test.ts` mock + two exports;
+  `login-wall.spec.ts` + `partner-boundary.spec.ts` know `FIELD_WORKER_SESSION_GUARD` (allow-list + the two public worker routes only);
+  `attribution-code-reach-fence.test.ts` `PARIWAR_WRITERS` + the guard file (the ONE fence edit); `permissions.test.ts` (68 / 102);
+  `roles.test.ts` (the three `field_worker` pins); `check.test.ts` (a title); `link-target.test.ts` (the branch opener, the reason in the
+  test). The member auth suites are UNEDITED and green (I6). The registration harness's cleanup gained the new tables.
+- **Copy:** the twelve approved lines used character for character (extracted from Task 5.6's table, not retyped); the ratified refusal
+  pinned by code point. ⚠ **Owed to BigDev before landing:** two keys of `field_worker_app.json` whose values are BYTE-IDENTICAL to lines
+  already approved elsewhere — `error_generic` (= `common` `lifeEvents.error_generic`, *"Something didn't work. Please try again in a little
+  while."* / *"कुछ काम नहीं आया। कृपया थोड़ी देर बाद फिर से प्रयास करें।"*) and `retry` (= `medical.retry`, *"Try again"* / *"पुनः प्रयास करें"*),
+  used for the worker home's error state and the Pariwar choice's retry; the member sign-out failure line reuses `lifeEvents.error_generic`
+  directly.
+- **Noted, not changed:** the pre-scope worker lookup reads `field_workers` / `pariwar_passport` on the service login — as the member lookup
+  already reads `member_identities` — with no `twt_service` GRANT on those tables (only on `field_worker_login_index`, 0232); production's
+  service-login grants are the same gap the member path already has.
+- **Task 9 is OPEN by its own wording** (*"written AFTER the fast-forward"*): Row 64 (c)/(d)/(e) lines, Row 53 (a), `deferred-work.md`
+  (13.1 C1, 13.2 C5, 13.1a C3 → BUILT; 13.1 C8; KD16's told lines), the `epics.md` 13.3a / 13.1e lines, row `review` → `done`. The Task 9.1
+  "drop copy" line is NOT needed (Copy was offered).
+
 ### File List
+- `_bmad-output/implementation-artifacts/13-3a-field-worker-sign-in-and-own-code.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `apps/api/src/audit/audit-log-sink.ts`
+- `apps/api/src/audit/audit-sink.ts`
+- `apps/api/src/context.ts`
+- `apps/api/src/modules/auth/field-worker/field-worker-auth.handlers.ts` (new)
+- `apps/api/src/modules/auth/field-worker/field-worker-auth.repo.ts` (new)
+- `apps/api/src/modules/auth/field-worker/field-worker-auth.routes.ts` (new)
+- `apps/api/src/modules/auth/field-worker/field-worker-auth.service.ts` (new)
+- `apps/api/src/modules/auth/field-worker/index.ts` (new)
+- `apps/api/src/modules/auth/member/member-auth.handlers.ts`
+- `apps/api/src/modules/auth/member/member-auth.repo.ts`
+- `apps/api/src/modules/auth/member/tokens.ts`
+- `apps/api/src/modules/auth/shared/field-worker-session-guard.ts` (new)
+- `apps/api/src/modules/field-worker-self/index.ts` (new)
+- `apps/api/src/modules/field-worker/field-worker-crypto.ts`
+- `apps/api/src/modules/field-worker/handlers.ts`
+- `apps/api/src/modules/field-worker/routes.ts`
+- `apps/api/src/plugins/jwt/index.ts`
+- `apps/api/src/server.ts`
+- `apps/api/src/types.ts`
+- `apps/api/tests/integration/field-worker-sign-in.spec.ts` (new)
+- `apps/api/tests/integration/field-worker/_registration-harness.ts`
+- `apps/api/tests/integration/field-worker/login-index-atomicity.spec.ts` (new)
+- `apps/api/tests/integration/field-worker/login-index-registration.spec.ts` (new)
+- `apps/api/tests/integration/field-worker/registration.spec.ts`
+- `apps/api/tests/integration/login-wall.spec.ts`
+- `apps/api/tests/integration/partner-boundary.spec.ts`
+- `apps/api/tests/unit/attribution-code-reach-fence.test.ts`
+- `apps/api/tests/unit/field-worker-handler-identity.test.ts`
+- `apps/api/tests/unit/field-worker-identity-query-path.test.ts` (new)
+- `apps/jobs/package.json`
+- `apps/jobs/src/field-worker-login-index-backfill-cli.ts` (new)
+- `apps/jobs/src/field-worker-login-index-backfill.ts` (new)
+- `apps/jobs/tests/field-worker-login-index-backfill-live.test.ts` (new)
+- `apps/mobile/app/(auth)/field-worker-refused.tsx` (new)
+- `apps/mobile/app/(auth)/otp.tsx`
+- `apps/mobile/app/(field-worker)/_layout.tsx` (new)
+- `apps/mobile/app/(field-worker)/field-worker/index.tsx` (new)
+- `apps/mobile/app/(tabs)/index.tsx`
+- `apps/mobile/app/_layout.tsx`
+- `apps/mobile/components/field-worker/WorkerPariwarSelect.tsx` (new)
+- `apps/mobile/components/settings/SignOutEntry.tsx` (new)
+- `apps/mobile/lib/field-worker-api.ts` (new)
+- `apps/mobile/lib/field-worker-i18n.ts` (new)
+- `apps/mobile/lib/field-worker-share.ts` (new)
+- `apps/mobile/lib/field-worker-snapshot.ts` (new)
+- `apps/mobile/lib/touch-targets.ts` (new)
+- `apps/mobile/lib/worker-session-context.tsx` (new)
+- `apps/mobile/lib/worker-session.ts` (new)
+- `apps/mobile/tests/unit/field-worker-api.test.ts` (new)
+- `apps/mobile/tests/unit/field-worker-screens-render.test.ts` (new)
+- `apps/mobile/tests/unit/field-worker-snapshot.test.ts` (new)
+- `apps/mobile/tests/unit/link-target.test.ts`
+- `apps/mobile/tests/unit/otp-worker-branches.test.ts` (new)
+- `apps/mobile/tests/unit/root-guard-worker.test.ts` (new)
+- `apps/mobile/tests/unit/sign-out-entry.test.ts` (new)
+- `apps/mobile/tests/unit/worker-session.test.ts` (new)
+- `friction-budget.md`
+- `microcopy.yaml`
+- `openapi/v1.yaml`
+- `packages/api-client/src/index.ts`
+- `packages/contracts/scripts/emit-openapi.ts`
+- `packages/contracts/src/field-workers/index.ts`
+- `packages/contracts/src/field-workers/self.ts` (new)
+- `packages/contracts/src/members/auth.ts`
+- `packages/contracts/tests/field-worker-self.test.ts` (new)
+- `packages/domain/migrations/0231_field-worker-identity-type.sql` (new)
+- `packages/domain/migrations/0232_field-worker-login.sql` (new)
+- `packages/domain/migrations/meta/_journal.json`
+- `packages/domain/src/audit/index.ts`
+- `packages/domain/src/audit/kms-audit-hook.ts` (new — moved from apps/api)
+- `packages/domain/src/encryption/field-classes.ts`
+- `packages/domain/src/encryption/field-worker-login.ts` (new)
+- `packages/domain/src/encryption/index.ts`
+- `packages/domain/src/field-worker/index.ts`
+- `packages/domain/src/field-worker/login-index.ts` (new)
+- `packages/domain/src/field-worker/state.ts`
+- `packages/domain/src/policies/field-worker-login-rls.ts` (new)
+- `packages/domain/src/policies/index.ts`
+- `packages/domain/src/rbac/permissions.ts`
+- `packages/domain/src/rbac/roles.ts`
+- `packages/domain/src/rbac/scope.ts` (comment only)
+- `packages/domain/src/schema/field_worker_login_index.ts` (new)
+- `packages/domain/src/schema/field_worker_logins.ts` (new)
+- `packages/domain/src/schema/field_worker_refresh_tokens.ts` (new)
+- `packages/domain/src/schema/index.ts`
+- `packages/domain/src/schema/users.ts`
+- `packages/domain/tests/encryption/field-worker-login-index.test.ts` (new)
+- `packages/domain/tests/field-worker/may-use-worker-app.test.ts` (new)
+- `packages/domain/tests/integration/rls/_field-worker-login-shared.ts` (new)
+- `packages/domain/tests/integration/rls/field-worker-login-index-policy-regression.spec.ts` (new)
+- `packages/domain/tests/integration/rls/field-worker-logins-policy-regression.spec.ts` (new)
+- `packages/domain/tests/integration/rls/field-worker-refresh-tokens-policy-regression.spec.ts` (new)
+- `packages/domain/tests/rbac/check.test.ts`
+- `packages/domain/tests/rbac/permissions.test.ts`
+- `packages/domain/tests/rbac/roles.test.ts`
+- `packages/i18n/locales/en/common.json`
+- `packages/i18n/locales/en/field_worker_app.json` (new)
+- `packages/i18n/locales/hi/common.json`
+- `packages/i18n/locales/hi/field_worker_app.json` (new)
+- `packages/i18n/src/catalog.ts`
+- `packages/i18n/tests/catalog-registration.test.ts`
 
 ### Change Log
 
@@ -1096,3 +1297,12 @@ There is no error-code registry (F11) — reuse the strings exactly; re-read the
   meant in the sign-out confirm (the one-time SMS code — ambiguous beside a worker's own 6-digit code), then: *"Just use "Sign out? Anything
   you have not sent on this phone will be lost.""*. The twelve lines are fixed in Task 5.6's table; AC12 points at it. Ledger 2026-12-07m.
   No code.
+- **v1.8 — 2026-12-07 — IMPLEMENTED (`bmad-dev-story`), Tasks 0.1–8 done; status `review`; Task 9 open by its own wording (after the
+  fast-forward).** Migrations 0231 / 0232; the login index written at registration and the jobs backfill (with the KMS audit hook moved to
+  `@twt/domain`); the one login's two worker kinds, the principal under an advisory lock, the worker guards, select / refresh / logout,
+  the three `self` keys (catalog 68), `/me`; the worker session, the one root guard, the worker client, `otp.tsx`'s branches, the refusal
+  screen, the worker home, the member "Sign out" entry; copy, microcopy, friction budget, OpenAPI. `ci:local` attempt 1 red on two
+  unrelated flakes (recorded), attempt 2 41/41 on a fresh container. Device pass run and recorded per screen; three defects found and fixed
+  on the device — the top inset, the refusal guard race (a recorded variance from AC11's "clear at once"), the district's TalkBack group.
+  Owed before landing: BigDev's read of the two reused-line keys (`error_generic`, `retry`).
+

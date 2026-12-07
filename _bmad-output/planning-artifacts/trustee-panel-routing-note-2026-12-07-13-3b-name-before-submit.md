@@ -1,5 +1,8 @@
 # Trustee Panel routing note — a field worker's app: whose name it shows before a person has finished joining, and for how long
 
+> **Status: SENT 2026-12-07** (BigDev: *"panel note sent"*). Not recorded: the channel, the send time, and whether the text sent is
+> identical to this file as committed at `270ca727`. The E4 commands were run AFTER sending, on `270ca727`: all eight returned results
+> (`identity-document-sweep.ts` among the last command's hits). ⏳ Awaiting the ruling. The original status line follows.
 > **Status: WRITTEN 2026-12-07, ⛔ SENT.** A follow-up to your ruling of 6 December on the field worker's own app
 > ([Decision 2026-12-06-555](../../.decision-log.md#decision-2026-12-06-555)). Written for row `13-3b` (the field worker's list of the people
 > who joined with their code), which is ⛔ yet built. ⛔ Nothing waits on your answer to be built or merged; the part this question covers

@@ -23,7 +23,7 @@ client); the governance record read by hand. v1.2: `bmad-create-story validate 1
 re-checked by hand. Facts marked [H] were re-read by hand; [V] come from a verifier's verbatim report. Treat every `apps/` / `packages/`
 claim as perishable: re-locate by FUNCTION, never by line, at Task 0.1.
 
-STATUS: ready-for-dev (v1.6) — QA1 ANSWERED (`-557`, `f6959f57`); the one login ANSWERED (`-558`, `8071671b`); NO role choice / switch (`-560`, `71f91a68`); any membership counts + a member sign-out entry (`-561`, `10188d2c`). Open: Task 0.1 (the dev's
+STATUS: ready-for-dev (v1.7) — QA1 ANSWERED (`-557`, `f6959f57`); the one login ANSWERED (`-558`, `8071671b`); NO role choice / switch (`-560`, `71f91a68`); any membership counts + a member sign-out entry (`-561`, `10188d2c`). Open: Task 0.1 (the dev's
 own preflight re-check). Task 0.4's Panel note is RULED (`-559`, Trustee-ratified, option A) — built by a NEW row `13-3d`, not here.
 
 GLYPH REGISTER: ⭐ = action / emphasis · ⚠ = hazard. Negations are written in PLAIN WORDS ("No …", "Do NOT …", "is NOT …"). (`⛔` appears
@@ -625,8 +625,8 @@ suspended worker who is not a member is offered member signup like anyone else (
     (`signOutWorker`: the server logout with the STORED token — never through `getWorkerAccessToken`, which could refresh first and raise a
     refusal — wrapped in `withTimeout(…, CALL_TIMEOUT_MS)`, then clear locally regardless, so it works offline); the guard then sends nobody to
     the login. **Every member** gets an understated "Sign out" entry on member Home (`components/settings/SignOutEntry.tsx`, `-561`), placed
-    directly ABOVE `<WithdrawalEntry />` (withdrawal stays last; after `<DataExportEntry />`). Tapping it asks first (*"Sign out? Anything you
-    have not sent on this phone will be lost. You will need a new code to sign in again."* — author's words, BigDev reads the Hindi); Yes ⇒ a
+    directly ABOVE `<WithdrawalEntry />` (withdrawal stays last; after `<DataExportEntry />`). Tapping it asks first with the APPROVED line (Task 5.6's
+    table): *"Sign out? Anything you have not sent on this phone will be lost."*; Yes ⇒ a
     busy state ⇒ `await signOut()` (the member's existing function — it clears drafts, caches and the link target and calls the server logout;
     on a throw: stay, show an error, do not navigate) ⇒ the guard shows the login. No ⇒ the dialog closes. There is NO role choice and NO phone
     flag (`-560`).
@@ -800,7 +800,27 @@ suspended worker who is not a member is offered member signup like anyone else (
     resolving a real key; `lib/field-worker-i18n.ts` `useFieldWorkerT()`; the RATIFIED refusal lines verbatim; `microcopy.yaml`: the namespace in
     `copy_globs`, every new screen / component / lib in `code_globs` FILE BY FILE (a glob ending in `**` matches nothing — F31) — prove the
     gate has teeth by planting a hex once and seeing it fail (TR14); no fursat-pressure word; Latin digits only. ⭐ Show BigDev every Hindi
-    line before landing ([[user_bigdev_reads_hindi_member_copy]]) — the refusal lines are ratified and NOT re-asked.
+    line before landing ([[user_bigdev_reads_hindi_member_copy]]) — the refusal lines are ratified and NOT re-asked. ⭐ **APPROVED COPY
+    (BigDev, 2026-12-07: *"Hindi is fine"*, then for the confirm: *"Just use "Sign out? Anything you have not sent on this phone will be
+    lost.""*)** — use character for character; any OTHER new line still goes to BigDev before landing:
+
+    | Where | English | Hindi |
+    |---|---|---|
+    | Member Home entry | Sign out | साइन आउट करें |
+    | Sign-out confirm | Sign out? Anything you have not sent on this phone will be lost. | साइन आउट करें? इस फ़ोन पर जो भी आपने अभी तक नहीं भेजा है, वह मिट जाएगा। |
+    | Confirm buttons | Yes, sign out / No | हाँ, साइन आउट करें / नहीं |
+    | Worker Pariwar choice | Choose your Pariwar | अपना परिवार चुनें |
+    | Refused screen button | Back to sign in | लॉग इन पर वापस जाएँ |
+    | Worker home greeting | Namaste | नमस्ते |
+    | Worker home labels | Your district / Your field worker code | आपका ज़िला / आपका फील्ड वर्कर कोड |
+    | Worker home buttons | Share / Sign out | शेयर करें / साइन आउट करें |
+    | Share message | My {trustName} field worker code is {code}. | मेरा {trustName} फील्ड वर्कर कोड {code} है। |
+    | Share message (no Trust name yet) | My field worker code is {code}. | मेरा फील्ड वर्कर कोड {code} है। |
+    | Offline line | You are offline. Showing your saved code. | आप ऑफ़लाइन हैं। आपका सेव किया हुआ कोड दिखाया जा रहा है। |
+    | Last updated | Last updated {time} | आख़िरी बार अपडेट: {time} |
+
+    The sign-out confirm (member Home) keys go in `common.json` (`settings.sign_out.*`); every worker line in `field_worker_app.json`.
+    The Share line's e.g. in Task 5.3 is superseded by this table.
 - [ ] **Task 6 — tests and gates** (AC: 2, 5, 6, 13)
   - [ ] 6.1 Stubs call the real `t()` for every new key ([[feedback_stub_must_call_not_transcribe]]); `login-wall` + `partner-boundary`; the fence
     (one edit); the door pin (unchanged); microcopy; `catalog-registration`; the F22 / F23 source pins (green, or edited on purpose with a
@@ -1072,3 +1092,7 @@ There is no error-code registry (F11) — reuse the strings exactly; re-read the
   audit `.failure` names and the worker OTP-consume emit; Row 64 (e) in Task 9.1; `twt_service` grants; rate limits on the new public routes;
   completion details (pre-minted user id, `finally`, issuance-failure emit); the stale numbers (next decision `-562`); Task 0.4 collapsed to
   history; the false "(v1.6)" in v1.5's entry removed. Ledger 2026-12-07l. No code.
+- **v1.7 — 2026-12-07 — the new copy APPROVED.** BigDev read the drafts (English + Hindi): *"Hindi is fine"*; asked what "a new code"
+  meant in the sign-out confirm (the one-time SMS code — ambiguous beside a worker's own 6-digit code), then: *"Just use "Sign out? Anything
+  you have not sent on this phone will be lost.""*. The twelve lines are fixed in Task 5.6's table; AC12 points at it. Ledger 2026-12-07m.
+  No code.

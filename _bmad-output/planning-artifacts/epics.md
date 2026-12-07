@@ -8578,6 +8578,9 @@ offline view of the code. **Decided** (`-554`) — no open design question for c
 > ⭐ **2026-12-07 — the Panel RULED, [`2026-12-07-559`](../../.decision-log.md#decision-2026-12-07-559)** (Trustee-ratified, DR + KB: *"go with option A"*):
 > a field worker may also be a member, but on a DIFFERENT mobile number while they are a field worker (waiting for approval, active or
 > suspended); once their work has ended the number may be used to join. Built by Story 13.3d (below), ⛔ here.
+>
+> ⭐ **2026-12-07 — [`2026-12-07-560`](../../.decision-log.md#decision-2026-12-07-560)** (author-commit, BigDev): ⛔ role choice and ⛔ Home switch in
+> 13.3a; a number with a membership takes today's member path; the worker lookup at verify runs only for a number with no membership. Story v1.5.
 
 ### Story 13.3b: A Field Worker Sees How Far Each Person Who Joined With Their Code Has Got `[SURFACE]`
 
@@ -8647,6 +8650,10 @@ Pariwar, cannot start joining as a member — the person sees the ratified lines
 allowed appeal, cannot restore the worker (the officer is told to register them again on a different number); (v) Story 13.3a's
 "member / field worker" choice and Home switch are REMOVED (unreachable under (ii)); (vi) any number found to be both when this lands is
 REPORTED, never changed. Each ratified line character for character.
+
+> ⭐ **2026-12-07 — item (v) STRUCK by [`2026-12-07-560`](../../.decision-log.md#decision-2026-12-07-560)** (author-commit, BigDev: *"drop the role choice and
+> switch from 13.3a"*): Story 13.3a no longer builds the "member / field worker" choice or the Home switch, so there is nothing to remove. A number
+> that is both opens the member app (13.3a); this row reports any found ((vi)). The ruling `-559` is unchanged.
 
 ### Story 13.4: Attribution Analytics Dashboard `[SURFACE]`
 

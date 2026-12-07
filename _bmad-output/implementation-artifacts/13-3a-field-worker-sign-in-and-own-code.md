@@ -21,7 +21,7 @@ client); the governance record read by hand. v1.2: `bmad-create-story validate 1
 re-checked by hand. Facts marked [H] were re-read by hand; [V] come from a verifier's verbatim report. Treat every `apps/` / `packages/`
 claim as perishable: re-locate by FUNCTION, never by line, at Task 0.1.
 
-STATUS: ready-for-dev (v1.4) — QA1 ANSWERED (`-557`, `f6959f57`); the one login ANSWERED (`-558`, `8071671b`). Open: Task 0.1 (the dev's
+STATUS: ready-for-dev (v1.5) — QA1 ANSWERED (`-557`, `f6959f57`); the one login ANSWERED (`-558`, `8071671b`); NO role choice / switch (`-560`, `71f91a68`). Open: Task 0.1 (the dev's
 own preflight re-check). Task 0.4's Panel note is RULED (`-559`, Trustee-ratified, option A) — built by a NEW row `13-3d`, not here.
 
 GLYPH REGISTER: ⭐ = action / emphasis · ⚠ = hazard. Negations are written in PLAIN WORDS ("No …", "Do NOT …", "is NOT …"). (`⛔` appears
@@ -58,11 +58,11 @@ Status: ready-for-dev
 Today a field worker has no account, no login and no screen. This row gives an `active` worker exactly three things: **a principal**
 (a `users` row of a new kind, linked to their registration, holding one `self` grant), **a way in** — the SAME login as a member
 (`-558`): they type their number on the member login, get the same one-time code, and the server decides at verify which home to open
-(a short choice only for someone who is both a member and an active worker) — and **one screen** (their district, their 6-digit code with
+(a number that has a membership always opens the member app — `-560`) — and **one screen** (their district, their 6-digit code with
 Share, viewable offline). The decisions are `-554` (the parent's), `-555` (the Panel: the neutral refusal line, the three keys), `-557`
-(the login index is written at REGISTRATION) and `-558` (one login). A number with no membership and no `active` worker registration goes
-to member signup EXACTLY as today — including a suspended or ended worker who is not a member; whether that should change is the Panel's
-question (Task 0.4), and this row builds NO new bar. **What this row does NOT do:** show anything about any other person (`13-3b`), visit
+(the login index is written at REGISTRATION), `-558` (one login), `-559` (the Panel: a field worker may be a member only on a different
+number while a worker) and `-560` (no role choice, no switch). A number with no membership and no `active` worker registration goes to member
+signup EXACTLY as today in THIS row; the refusal of a current worker's number at joining (`-559`) is row `13-3d`'s, NOT built here. **What this row does NOT do:** show anything about any other person (`13-3b`), visit
 plans (`13-3c`), money, push, or the full-number reveal.
 
 ## ⭐ Names at a glance
@@ -71,19 +71,19 @@ plans (`13-3c`), money, push, or the full-number reveal.
 |---|---|
 | Principal | a `users` row with `identity_type = 'field_worker'` SET EXPLICITLY (the column DEFAULTs to `'admin'` — TR24) + `field_worker_logins (field_worker_id PK, user_id UNIQUE, pariwar_id)` + `role_grants (pariwar_id, user_id, role='field_worker', scope_dimension='self', scope_value=<field_worker_id>)` — all three in ONE transaction at the worker's first successful sign-in, under a per-worker advisory lock (TR28) |
 | Login index | NEW table `field_worker_login_index (blind_index, field_worker_id, pariwar_id)` — PK `(field_worker_id)`, a NON-unique index on `blind_index` (one number may be live in two Pariwars and may sit on an ended row plus a new one — F13); NEW field class `FIELD_WORKER_LOGIN_FIELD_CLASS = 'field_worker_login'`; NEW fixed namespace sentinel `FIELD_WORKER_LOGIN_NAMESPACE` (distinct from `…0000` / `…0001`); written at REGISTRATION (`-557`) |
-| The login | the EXISTING member login screen, the EXISTING `POST /api/v1/member/auth/otp/request` (unchanged), the EXISTING `POST /api/v1/member/auth/otp/verify` EXTENDED with three new response kinds (`-558`) |
-| New verify kinds | `field_worker_session` (a worker full session) · `field_worker_pariwar_select` (more than one `active` registration) · `role_select` (both a member and an active worker) |
-| Select steps (NEW routes) | `POST /api/v1/member/auth/otp/select-role` (token `typ: 'role_select'`) · `POST /api/v1/field-worker/auth/otp/select-pariwar` (token `typ: 'field_worker_pariwar_select'`) — both single-use `jti`s in the EXISTING `member_pariwar_selects` (its only reader is the member auth repo — F4) |
+| The login | the EXISTING member login screen, the EXISTING `POST /api/v1/member/auth/otp/request` (unchanged), the EXISTING `POST /api/v1/member/auth/otp/verify` EXTENDED with two new response kinds (`-558`, `-560`) — the member auth ROUTES file is not edited |
+| New verify kinds | `field_worker_session` (a worker full session) · `field_worker_pariwar_select` (more than one `active` registration) — ONLY for a number with NO membership (`-560`) |
+| Select step (NEW route) | `POST /api/v1/field-worker/auth/otp/select-pariwar` (token `typ: 'field_worker_pariwar_select'`) — a single-use `jti` in the EXISTING `member_pariwar_selects` (its only reader is the member auth repo — F4) |
 | Refresh / logout (NEW routes) | `POST /api/v1/field-worker/auth/token/refresh` · `POST /api/v1/field-worker/auth/logout`; NEW table `field_worker_refresh_tokens` (the `member_refresh_tokens` shape: opaque 32 bytes, SHA-256 hex, rotate, reuse ⇒ revoke the (user, device) chain) |
 | Token | bearer JWT signed by the member key (`registerMemberJwt`, ES256), NEW `typ: 'field_worker_access'`, claims `sub` = user id, `field_worker_id`, `pariwar_id`, `device_id`; NO `aud` (none exists anywhere — F2) |
 | Home route (NEW) | `GET /api/v1/field-worker/me` — NO `/p/:pariwarId/` prefix |
 | Guard (NEW) | `requireFieldWorkerSession`, tagged `FIELD_WORKER_SESSION_GUARD` (`apps/api/src/modules/auth/shared/field-worker-session-guard.ts`, beside the member guard) |
 | Keys (NEW, CONFIRMED `-555` Q3 A) | `field_worker.self_read`, `field_worker.self_read_members`, `field_worker.self_plan` — the role holds all three from this row; ONLY `self_read` has a route here |
 | Domain | `mayUseWorkerApp(state)` in `packages/domain/src/field-worker/state.ts` (`mayPlanVisits` is `13-3c`'s); `fieldWorkerLoginIndex(e164, enc)` + `fieldWorkerLoginIndexMany(e164s, enc, audit)` (fixed namespace INSIDE both); the index writer `fieldWorker.insertLoginIndex(client, …)` |
-| Server modules | `apps/api/src/modules/auth/field-worker/` (the worker's auth service + repo: sign-in completion, the two select steps, refresh, logout — the identity queries, `-558` item 5) · `apps/api/src/modules/field-worker-self/` (`/me` only) |
-| Contracts | the member verify union in `packages/contracts/src/members/auth.ts` (three new variants + the select-role DTOs); NEW `packages/contracts/src/field-workers/self.ts` (worker select, refresh, logout, `/me`); OpenAPI registered in `packages/contracts/scripts/emit-openapi.ts`, `openapi/v1.yaml` re-emitted and committed |
+| Server modules | `apps/api/src/modules/auth/field-worker/` (the worker's auth service + repo: sign-in completion, the select step, refresh, logout — the identity queries, `-558` item 5) · `apps/api/src/modules/field-worker-self/` (`/me` only) |
+| Contracts | the member verify union in `packages/contracts/src/members/auth.ts` (two new variants); NEW `packages/contracts/src/field-workers/self.ts` (worker select, refresh, logout, `/me`); OpenAPI registered in `packages/contracts/scripts/emit-openapi.ts`, `openapi/v1.yaml` re-emitted and committed |
 | Client | `createFieldWorkerClient` in `packages/api-client/src/index.ts` (the `createMemberClaimClient` pattern) + `apps/mobile/lib/field-worker-api.ts` |
-| Mobile | `(auth)/otp.tsx` EXTENDED (the role choice and the worker's Pariwar choice render INLINE — components `components/field-worker/RoleChoice.tsx`, `components/field-worker/WorkerPariwarSelect.tsx`); `(auth)/field-worker-refused.tsx`; `(field-worker)/_layout.tsx` + `(field-worker)/field-worker/index.tsx` (URL `/field-worker`); `components/field-worker/SwitchToFieldWorkerEntry.tsx` on member Home; `lib/worker-session.ts`, `lib/worker-session-context.tsx`, `lib/field-worker-snapshot.ts`, `lib/field-worker-share.ts`, `lib/field-worker-i18n.ts`, `lib/touch-targets.ts` |
+| Mobile | `(auth)/otp.tsx` EXTENDED (the worker's Pariwar choice renders INLINE — `components/field-worker/WorkerPariwarSelect.tsx`); `(auth)/field-worker-refused.tsx`; `(field-worker)/_layout.tsx` + `(field-worker)/field-worker/index.tsx` (URL `/field-worker`); NO member Home edit; `lib/worker-session.ts`, `lib/worker-session-context.tsx`, `lib/field-worker-snapshot.ts`, `lib/field-worker-share.ts`, `lib/field-worker-i18n.ts`, `lib/touch-targets.ts` |
 | Copy | NEW namespace `packages/i18n/locales/{hi,en}/field_worker_app.json` (the components and worker screens); NO new key in `common.json` and NO edit to `login.tsx` |
 
 ## Story
@@ -99,9 +99,11 @@ so that **I can share my code with the people I meet without asking an officer t
 `mayUseWorkerApp(state)` (`state === 'active'`), which gates a WORKER's own sign-in and screen; it does not decide whether anyone's join is
 credited — `acceptsNewAttributions` stays the crediting predicate, unchanged and still with no caller (I5). In a worker's terms: *"You can
 use your field-worker app only while your registration is active; if you are signed in and it is suspended or ended, the app says only
-"You cannot sign in. Please ask your District Admin.""* The one login (`-558`) changes NO member's path: every number that reaches member
-signup today still does — **including a suspended or ended worker who is not a member** (`-558` item 4). Barring such a person from member
-signup WOULD be a member-eligibility predicate; it is NOT built, and is the Panel's question (Task 0.4). Nothing a member receives, is
+"You cannot sign in. Please ask your District Admin.""* The one login (`-558`, `-560`) changes NO member's path: a number with a membership
+takes today's path. It CHANGES one thing for joining, disclosed and RATIFIED: the number of an ACTIVE field worker with no membership opens
+the worker app and never reaches member signup — part of the Panel's rule `-559` (*"a field worker may also be a member, but on a different
+mobile number while they are a field worker"*), accepted with it. The rest of `-559` (refusing a waiting-for-approval or suspended worker's
+number at joining, with the ratified words) is row `13-3d`'s; in THIS row such a number reaches signup as today (`-558` item 4). Nothing a member receives, is
 eligible for, or is told changes, and this row shows a worker nothing about any member. **Checked against the Niyamavali:** the parent's
 grep (2026-12-06, English and Hindi, by absolute path in the main checkout) found it SILENT on field workers; this row adds nothing it could
 speak to. The Niyamavali is a rulebook, never a blocker.
@@ -147,15 +149,21 @@ speak to. The Niyamavali is a rulebook, never a blocker.
   also looks the number up in the field-worker login index (`-557`) and counts only registrations `active` at that moment …: ⛔ membership
   and ⛔ `active` registration ⇒ today's member path (signup); membership only ⇒ today's member path; `active` registration(s) only ⇒ a
   field-worker session (more than one ⇒ the select-Pariwar step of `-554` item 5); BOTH ⇒ the person chooses "member" or "field worker"
-  first, then that path continues. The member path's behaviour and words are unchanged from the point it is chosen."* Item 3: the switch
-  for someone who is both (asks first, says unsent work is lost, signs the member out). Item 4: *"⚠ Interim, pending the Panel: a number
+  first, then that path continues. …"* — ⚠ the BOTH clause is **SUPERSEDED by `-560`** (a number with a membership takes today's member
+  path). Item 3: the switch for someone who is both — **SUPERSEDED by `-560`** except its last two sentences (the worker's sign-out; one
+  session per phone). Item 4: *"⚠ Interim, pending the Panel: a number
   with a suspended or ended worker registration and ⛔ membership goes to member signup EXACTLY as today — ⛔ refusal line at sign-in, ⛔ new
   bar."* Item 5: the worker's identity queries live in `apps/api/src/modules/auth/` — BigDev's reading of ADR-0009 §5 / ADR-0040, a MATCH.
 - **`2026-12-07-559`** (Trustee-ratified, DR + KB — option A of Task 0.4's note): a field worker may also be a member, but on a DIFFERENT
   mobile number while they are a field worker (waiting for approval, active or suspended); once their work has ended the number may be used
   to join; the refused person and officer are told the ratified lines. ⇒ THIS row's verify already sends an ACTIVE worker's number to the
-  worker app (part of A, accepted with it); the joining / registration / undo checks and the removal of the role choice + Home switch are row
-  `13-3d`'s — NOT built here.
+  worker app (part of A, accepted with it); the joining / registration / undo checks are row `13-3d`'s — NOT built
+  here. BigDev: *"Hindi is fine"* (recorded in `-560`).
+- **`2026-12-07-560`** (author-commit, BigDev): *"drop the role choice and switch from 13.3a"* — no `role_select`, no select-role route, no
+  role screen, no Home switch; *"A number with a membership takes today's member path, unchanged — whether or not it is also an `active`
+  worker's. The worker login index is consulted at verify ONLY when the number has ⛔ membership."* **Cost, accepted:** a person who is a
+  member on one number and a worker on ANOTHER, on ONE phone, cannot go from the member app to the worker app (no member sign-out; one session
+  per phone) — the other way works.
 - **`-442` QE3** — *"no login is created (13.3's)"* — superseded BY NAME for the login only by `-554`; the `field_workers` record stays
   standalone (no `user_id` column — TR2).
 - **`-442` QE11** — the field-worker crediting rule is *"`state === 'active'` — … CONFIRMED by the Panel (`-441`)"*; `-554` and the code
@@ -176,13 +184,13 @@ speak to. The Niyamavali is a rulebook, never a blocker.
 | # | Edge | Whose | Why |
 |---|---|---|---|
 | 1 | Where the login index is written (QA1) | author — **decided** `-557` | an implementation moment inside `-554`; nobody is told anything new |
-| 2 | One login vs a separate worker login (QA2) | author — **decided** `-558` | engineering shape of a sign-in already decided; the member path is unchanged once chosen |
-| 3 | Whether a field worker's mobile number may be used to join as a member, and for how long (widened from "a suspended / ended worker who is not a member" — Task 0.4) | the PANEL — **RULED** `-559` (A): a different number while a worker; free once ended — built by row `13-3d` | it gates who may JOIN (AI-10-1); interim builds NO new rule beyond the one disclosed in the note (an active worker's number opens the worker app) |
+| 2 | One login vs a separate worker login (QA2); no role choice / switch | author — **decided** `-558`, `-560` | engineering shape of a sign-in already decided; a number with a membership takes today's path |
+| 3 | Whether a field worker's mobile number may be used to join as a member, and for how long (widened from "a suspended / ended worker who is not a member" — Task 0.4) | the PANEL — **RULED** `-559` (A): a different number while a worker; free once ended — the checks built by row `13-3d` | it gates who may JOIN (AI-10-1); this row builds only the part disclosed and accepted (an active worker's number opens the worker app) |
 | 4 | The neutral refusal's words | the PANEL — **already ruled** (`-555` Q2 A) | use verbatim |
 | 5 | The three keys | the PANEL — **already ruled** (`-555` Q3 A) | — |
 | 6 | ADR-0009 §5 — where the identity queries live | author's reading — **recorded** `-558` item 5 (a MATCH) | a third path would be a new ADR; none is opened |
-| 7 | Every other choice in this file (guard shape, select table reuse, the lock, the mobile guard, the snapshot) | author — within `-554` / `-557` / `-558` | engineering shape of decided items |
-| 8 | New copy beyond the ratified refusal (the role choice, the switch entry and its confirm, the worker home, the Share message) | author; Hindi read by BigDev before landing | chrome; the role choice and the switch are seen by MEMBERS who are also workers — they disclose only the person's own roles; the Share message is the WORKER's own words |
+| 7 | Every other choice in this file (guard shape, select table reuse, the lock, the mobile guard, the snapshot) | author — within `-554` / `-557` / `-558` / `-560` | engineering shape of decided items |
+| 8 | New copy beyond the ratified refusal (the worker's Pariwar choice, the worker home, the Share message) | author; Hindi read by BigDev before landing | worker-facing chrome; the Share message is the WORKER's own words |
 
 ## 🔎 Facts re-verified for this row (F) — re-check each by FUNCTION at Task 0.1
 
@@ -347,8 +355,8 @@ speak to. The Niyamavali is a rulebook, never a blocker.
   = '(tabs)'` (its widgets already handle no session). Provider order: `LocaleProvider` > `SessionProvider` > `Provider` > `RootLayoutNav`.
 - **F24** [V] There is NO member select-Pariwar SCREEN: on `pariwar_select`, `otp.tsx` shows `auth.otp_sent` and stops. `otp.tsx` is the ONE
   consumer of `takeLinkTarget` (pinned by `link-target.test.ts` (ii): it takes BEFORE `signIn`; the guard's `/(tabs)` branch skips
-  `(auth)/otp` so `otp.tsx`'s own replace lands last). ⇒ the role choice and the worker's Pariwar choice render INLINE on `otp.tsx`, so the
-  member path's link-target handling stays in its one consumer.
+  `(auth)/otp` so `otp.tsx`'s own replace lands last). ⇒ the worker's Pariwar choice renders INLINE on `otp.tsx`; the member path's
+  link-target handling stays in its one consumer, untouched.
 - **F25** [V] `login.tsx`: `/^[6-9]\d{9}$/` on a cleaned number; `memberAuth.requestOtp(core)` → `router.push('/(auth)/otp', { mobile })`;
   ONE raw colour `#C0392B` (its microcopy allow entry). `otp.tsx`: `full_session` ⇒ `takeLinkTarget()` → `await signIn(res)` →
   `router.replace(target ?? '/(tabs)')`; `signup_continuation` ⇒ `memberAuth.signupCreate(…)` AT ONCE → `/(signup)/tc`; raw colour
@@ -437,11 +445,14 @@ the per-Pariwar index (F14). Approval never sees it, and approval is not the onl
 > refusing at sign-in would bar a member signup, the Panel's under AI-10-1) the dialog selection *"Signup as today + Panel Q
 > (Recommended)"*. Author-commit [`2026-12-07-558`](../../.decision-log.md#decision-2026-12-07-558) (`8071671b`, committed alone)
 > supersedes `-554` item 3's "separate routes … and a separate login screen" clause and item 6's "asks first" trigger BY NAME.
+> ⭐ **2026-12-07 — narrowed by [`2026-12-07-560`](../../.decision-log.md#decision-2026-12-07-560)** (BigDev: *"drop the role choice and switch from
+> 13.3a"*): no role choice, no Home switch; a number with a membership takes today's member path; the worker lookup runs only without one.
 
 **The one fact that decided it:** a signed-in member is sent away from every `(auth)` screen and the app has no member sign-out except
 withdrawal (F22, F23), so a separate worker login could not offer `-554` item 6's "asks first". **Costs as put and accepted:** the member
-verify (landed, source-pinned) is edited — one more keyed hash and KMS audit row on every member verify after the code is accepted, three new
-response kinds; a person who is both pays a sign-out and a new code to switch; until the Panel rules, a suspended or ended worker who is not
+verify (landed, source-pinned) is edited — one more keyed hash and KMS audit row on a verify whose number has NO membership (`-560`; v1.2 had
+it on every verify), two new response kinds; (`-560`'s cost) a member on one number and a worker on another, on one phone, cannot go from
+the member app to the worker app; until the Panel rules, a suspended or ended worker who is not
 a member is offered member signup like anyone else.
 
 ## Invariants (I) — this row's
@@ -449,34 +460,34 @@ a member is offered member signup like anyone else.
 - **I1 — the request says nothing.** `POST /api/v1/member/auth/otp/request` is NOT edited: it answers and sends the same for every well-formed
   number (F2). No worker lookup happens at request; the worker login hash is computed only at VERIFY, after the code is accepted.
 - **I2 — state on every request.** `requireFieldWorkerSession` reads `field_workers.current_state` and `users.status` on EVERY request inside its
-  scope transaction — no cache, no token claim; verify, the role choice, the worker select and refresh check the same through `mayUseWorkerApp`.
+  scope transaction — no cache, no token claim; verify, the worker select and refresh check the same through `mayUseWorkerApp`.
   At VERIFY a non-`active` registration is simply not counted (`-557` item 2; `-558` item 2) — a number whose only registrations are
-  non-`active` and which has no membership takes today's member path (signup) — NO refusal there (`-558` item 4). Everywhere else (the role
-  choice "field worker", the worker select, refresh, any guarded route): not `active`, or the user not `active` ⇒ ONE neutral refusal, 403
+  non-`active` and which has no membership takes today's member path (signup) — NO refusal there (`-558` item 4). Everywhere else (the worker
+  select, refresh, any guarded route): not `active`, or the user not `active` ⇒ ONE neutral refusal, 403
   `field_worker.not_active`, a body with NO state and NO reason code.
 - **I3 — the target comes from the token AND the grant.** No GUARDED worker route takes a worker id, Pariwar id or member id from a path,
   query or body. The guard loads the single `self` grant for `(user_id = token.sub, role = 'field_worker')` in the token's Pariwar and the
   `field_worker_logins` row; the worker id is the grant's `scope_value` and must equal the token's `field_worker_id` and the link row's — any
-  mismatch is 401 `auth.session_required`. The two SELECT steps take the chosen `role` / `pariwarId` from the body and re-check it against the
-  set re-resolved from the select token's hash.
+  mismatch is 401 `auth.session_required`. The SELECT step takes the chosen `pariwarId` from the body and re-checks it against the set
+  re-resolved from the select token's hash.
 - **I4 — a worker token opens nothing else.** `typ: 'field_worker_access'` is refused by `requireMemberSession` (401 `auth.session_required`) and
   every admin route answers 401 (`auth.session_required` or `auth.session_expired`) to it — including the five of F7; a member access token is
-  refused by `requireFieldWorkerSession` (401); `role_select` and `field_worker_pariwar_select` tokens are refused everywhere but their own
-  select route, and the member `pariwar_select` token is refused at both new select routes. A worker never gets `request.session.userId`, an
+  refused by `requireFieldWorkerSession` (401); a `field_worker_pariwar_select` token is refused everywhere but its own select route, and
+  the member `pariwar_select` token is refused there. A worker never gets `request.session.userId`, an
   admin cookie or an `admin_credentials` row.
 - **I5 — `acceptsNewAttributions` is unchanged** — same body, same comment, still no caller; `mayUseWorkerApp` is its own function, its own
   comment, its own test, NOT an alias.
-- **I6 — the member path is unchanged once it is taken.** For a number with no `active` worker registration, and for a person who chooses
-  "member", the member verify / select responses, audits, device cap, words and codes are exactly today's. The existing member auth suites
-  stay green unedited; the only additions are the three new kinds.
+- **I6 — the member path is unchanged.** For a number with a membership (`-560`), and for a number with neither a membership nor an `active`
+  worker registration, the member verify / select responses, audits, device cap, words and codes are exactly today's. The existing member
+  auth suites stay green unedited; the only additions are the two new kinds.
 - **I7 — KMS on the login.** Zero Tier-1 decrypts on every route this row adds or edits. HMACs: member request — 1 (unchanged); member verify —
-  2 once the code is accepted (the member hash, as today, + ONE worker login hash), 1 when the code is rejected (as today); the role choice and
-  the worker select — 0 (the select token carries both hashes, as the member select token already carries the member hash as `sub`);
+  1 as today, + ONE worker login hash ONLY when the code is accepted AND the number has no membership (`-560`); the worker select — 0 (the
+  select token carries the login hash as `sub`, as the member select token carries the member hash);
   refresh, logout, `/me` — 0. (The backfill decrypts; it is a script, never a route.)
 - **I8 — audited, mechanism named.** The session start is `audit.withCompensatingAudit(deps.servicePool, { auditIntent:
   'field_worker.session_started', locator `field_worker/<id>`, mutate })` where `mutate` inserts the principal rows and COMMITs the scope
   transaction (the registration pattern) — ONE chained line per sign-in. Everything else is `emitAuthAudit` with NEW `AuthAuditEventType`
-  members (list them in `audit-sink.ts`): `field_worker_login.role_select_issued`, `field_worker_login.pariwar_select_issued`,
+  members (list them in `audit-sink.ts`): `field_worker_login.pariwar_select_issued`,
   `field_worker_login.select_failure`, `field_worker_session.refresh`, `field_worker_session.refresh_failure`, `field_worker_session.reuse_revoked`,
   `field_worker_session.logout`, `field_worker.session_refused`, `field_worker.self_home_read`; emit locators are `field_worker:<id>` (the
   sink's regex has no `/` — F10); `statusForAuthEvent` maps `field_worker.session_refused` to 403. The member verify's own OTP-consume emit is
@@ -494,21 +505,18 @@ a member is offered member signup like anyone else.
 (Parent numbering in brackets.)
 
 1. **[AC1] Sign-in — one login (`-558`).** A person types their number on the member login and requests a code (the member request,
-   unchanged — I1). At `POST /api/v1/member/auth/otp/verify`, once the code is accepted, the server resolves memberships (as today) AND
-   `active` worker registrations through `field_worker_login_index` (written at REGISTRATION — `-557`) joined to `field_workers` with
+   unchanged — I1). At `POST /api/v1/member/auth/otp/verify`, once the code is accepted, the server resolves memberships (as today); ONLY
+   if there are none (`-560`) does it resolve `active` worker registrations through `field_worker_login_index` (written at REGISTRATION — `-557`) joined to `field_workers` with
    `current_state = 'active'`:
 
    | Memberships | `active` worker registrations | Response |
    |---|---|---|
    | 0 | 0 (incl. a number whose worker rows are all suspended / ended — `-558` item 4) | `signup_continuation` — today's, unchanged |
-   | ≥ 1 | 0 | today's (`full_session` / `pariwar_select`), unchanged |
+   | ≥ 1 | (not looked up — `-560`) | today's (`full_session` / `pariwar_select`), unchanged — also for a number that is an `active` worker's too (none in production; row `13-3d` stops new ones and reports any found) |
    | 0 | 1 | `{ sessionType: 'field_worker_session', accessToken, accessTokenExpiresAt, refreshToken, deviceId, fieldWorkerId, pariwarId }` |
    | 0 | ≥ 2 | `{ sessionType: 'field_worker_pariwar_select', registrations: [{ pariwarId, pariwarName, district }], selectToken }` (`deviceId` required) |
-   | ≥ 1 | ≥ 1 | `{ sessionType: 'role_select', roles: ['member', 'field_worker'], selectToken }` (`deviceId` required) |
 
-   `POST /api/v1/member/auth/otp/select-role` `{ selectToken, role, deviceId }` consumes the jti once and continues: `member` ⇒ exactly the
-   member verify's continuation (`full_session` / `pariwar_select`); `field_worker` ⇒ re-resolve `active` registrations: 0 ⇒ 403
-   `field_worker.not_active`, 1 ⇒ `field_worker_session`, ≥ 2 ⇒ `field_worker_pariwar_select`. `POST /api/v1/field-worker/auth/otp/select-pariwar`
+   `POST /api/v1/field-worker/auth/otp/select-pariwar`
    `{ selectToken, pariwarId }` consumes once, re-checks the chosen registration is in the re-resolved set and `active`, completes.
    **Completing a worker sign-in**, in ONE scope transaction for the worker's Pariwar, under `pg_advisory_xact_lock` for that worker (TR28):
    creates — if absent — the `users` row (`identity_type = 'field_worker'` SET EXPLICITLY, `display_name` NULL), the `field_worker_logins` row
@@ -517,14 +525,15 @@ a member is offered member signup like anyone else.
    worker, and one grant (TR28 — a two-connection test counts them).
 2. **[AC2] Isolation of principals.** I4 holds by test: a worker token on `requireMemberSession`, on `requireAdminSession` and on each of F7's
    five routes ⇒ 401; a member token on `requireFieldWorkerSession` ⇒ 401; a worker refresh token at the member refresh route and a member one
-   at the worker refresh route ⇒ 401 `auth.invalid_refresh`; each select token at every other select route ⇒ refused. `login-wall.spec.ts`
+   at the worker refresh route ⇒ 401 `auth.invalid_refresh`; the worker select token at the member select route and the member one at the worker select route ⇒
+   refused. `login-wall.spec.ts`
    (and `partner-boundary.spec.ts`'s copy) know `FIELD_WORKER_SESSION_GUARD`; the allow-list gains ONLY `POST
-   /api/v1/member/auth/otp/select-role`, `POST /api/v1/field-worker/auth/otp/select-pariwar` and `POST /api/v1/field-worker/auth/token/refresh`.
+   /api/v1/field-worker/auth/otp/select-pariwar` and `POST /api/v1/field-worker/auth/token/refresh`.
 3. **[AC3] State on every request.** A signed-in worker who becomes suspended or terminated is refused on the very NEXT request (or refresh)
    with 403 `field_worker.not_active` (I2). The app then clears the worker session and snapshot and shows `(auth)/field-worker-refused` with
    the RATIFIED line *"You cannot sign in. Please ask your District Admin."* / *"आप लॉग इन नहीं कर सकते। कृपया अपने ज़िला एडमिन से पूछें।"*
-   (`-555` Q2 A) — no state, no reason — and one button back to the login. A worker choice at the role step that is no longer `active` shows
-   the same. A number whose worker rows are all non-`active` and which has no membership gets today's signup (`-558` item 4 — NOT a refusal).
+   (`-555` Q2 A) — no state, no reason — and one button back to the login. A worker's Pariwar choice that is no longer `active` shows the same. A number whose worker rows are all non-`active` and which has no membership gets today's signup in THIS row (`-558` item 4); its refusal at joining
+   is row `13-3d`'s (`-559`).
 4. **[AC4] Own code.** `GET /api/v1/field-worker/me` (key `field_worker.self_read`, `dimension: 'self'`, value from I3) returns the strict
    shape `{ district, code }` — `district` from `field_workers` (plaintext), `code` from the door (I9). A `null` from the door is an
    invariant breach (every registered worker has a code — F14) ⇒ 500 with a logged error, never a fake. The read is an emit
@@ -575,14 +584,9 @@ a member is offered member signup like anyone else.
     in the test; every other F23 pin stays as is. No comment quotes `router.replace('/(tabs)')` or `router.replace('/(auth)/login')` (the pins
     read the raw file). The worker home is reached by its path, never `'/'` (TR9). The effect's deps gain `workerSession`, `workerIsLoading`,
     `workerRefusalNotice`, `clearWorkerRefusalNotice` — never `t`.
-12. **[AC12, `-558` item 3] Switching, for someone who is both.** When a person chose "member" at the role step, the app remembers it on the
-    phone (`twt.fw.alsoWorker = '1'`, set by the role choice; cleared when a later member verify answers a plain `full_session`, and on any
-    worker sign-in). While it is set, member Home shows `SwitchToFieldWorkerEntry` (placed AFTER `<NotificationSettingsEntry />`, never between
-    it and `<LanguageSettingsEntry />` — that adjacency is pinned). Tapping it asks first (*"To use your field worker app you will be signed
-    out as a member. Anything you have not sent will be lost. Continue?"* — author's words, BigDev reads the Hindi); Yes ⇒ a busy state ⇒
-    `await signOut()` (the member's existing function; on a throw: stay, show an error, do not navigate) ⇒ the guard sends nobody to the login.
-    No ⇒ the dialog closes, nothing else. The worker home has sign-out (`signOutWorker`, which wraps the server logout in `withTimeout(…,
-    CALL_TIMEOUT_MS)` and clears locally regardless, so it works offline).
+12. **[AC12, `-558` item 3 as narrowed by `-560`] Sign-out, no switch.** The worker home has sign-out (`signOutWorker`, which wraps the server
+    logout in `withTimeout(…, CALL_TIMEOUT_MS)` and clears locally regardless, so it works offline); the guard then sends nobody to the login.
+    There is NO role choice and NO member Home entry (`-560`): member Home and `(tabs)/index.tsx` are NOT edited, and no phone flag is stored.
 13. **[AC15] Nothing else moves.** The reach fence passes with exactly ONE reviewed edit (the worker guard's file added to `PARIWAR_WRITERS`)
     — no other code of this row assigns `.pariwarId` (TR1); the door file and its eleven exports are unchanged; `acceptsNewAttributions` and
     the `field_workers` guard function are untouched; 13.1–13.2 behaviours and tests are green with exactly these ON-PURPOSE edits:
@@ -662,13 +666,11 @@ a member is offered member signup like anyone else.
     `field-worker-auth.handlers.ts` + `field-worker-auth.routes.ts` (`otp/select-pariwar`, `token/refresh`, `logout`), mounted in
     `apps/api/src/server.ts` (F34).
   - [ ] 2.2 The member verify EXTENSION (`member-auth.handlers.ts` `otpVerify`, I6): after the code is accepted and the member hash resolved,
-    compute `fieldWorkerLoginIndex` and resolve `active` registrations; branch per AC1's table; the 0/0 and ≥1/0 rows fall through to today's
-    code UNCHANGED. `role_select` / `field_worker_pariwar_select`: `deviceId` required (`auth.device_id_required`), a jti in
-    `member_pariwar_selects` (its `mobile_blind_index` column holds the member hash for `role_select`, the worker login hash for the worker
-    select), JWT 5 min (`pariwarSelectTtlMs`) with claims `{ typ, sub: <member hash> | <login hash>, fw_sub?: <login hash> (role_select only),
-    device_id, device_label?, masked_mobile?, jti }`. `select-role` in `member-auth.routes.ts` (a new handler; `member` ⇒ hand to the existing
-    member continuation — re-resolve memberships by `sub`, then `completeMemberLogin` / today's `pariwar_select` — with no change to them).
-    Extend `MemberJwtClaims` with `RoleSelectClaims`, `FieldWorkerAccessClaims` (incl. `device_id`) and `FieldWorkerPariwarSelectClaims`.
+    and ONLY when the number has NO membership (`-560`), compute `fieldWorkerLoginIndex` and resolve `active` registrations; branch per AC1's
+    table; every row with a membership, and 0/0, falls through to today's code UNCHANGED. `field_worker_pariwar_select`: `deviceId` required
+    (`auth.device_id_required`), a jti in `member_pariwar_selects` (its `mobile_blind_index` column holds the worker login hash), JWT 5 min
+    (`pariwarSelectTtlMs`) with claims `{ typ, sub: <login hash>, device_id, device_label?, masked_mobile?, jti }`. `member-auth.routes.ts` is
+    NOT edited. Extend `MemberJwtClaims` with `FieldWorkerAccessClaims` (incl. `device_id`) and `FieldWorkerPariwarSelectClaims`.
     Every new kind's failure codes reuse the member strings (Errors table).
   - [ ] 2.3 **Complete** (`completeFieldWorkerLogin`, TR28): `openScopeTx(deps, pariwarId)`; `SELECT pg_advisory_xact_lock(hashtext('field_worker_login:'
     || $fieldWorkerId))`; read `field_workers.current_state` (`mayUseWorkerApp`, else 403) and the link; inside `withCompensatingAudit`'s `mutate`
@@ -695,7 +697,7 @@ a member is offered member signup like anyone else.
   - [ ] 3.2 `apps/api/src/modules/field-worker-self/` (mounted in `server.ts`): `GET /api/v1/field-worker/me`: `preHandler: [fieldWorkerSession,
     requirePermissionHook(deps, 'field_worker.self_read', { dimension: 'self', resolveValue: (req) => req.fieldWorker.fieldWorkerId })]`; the door
     call; strict response `FieldWorkerSelfHome = z.object({ district: z.string(), code: z.string().regex(/^\d{6}$/) }).strict()`; emit audit.
-    Contracts: the three verify variants + select-role DTOs in `members/auth.ts`; the worker select / refresh / logout / `/me` DTOs in
+    Contracts: the two verify variants in `members/auth.ts`; the worker select / refresh / logout / `/me` DTOs in
     `field-workers/self.ts`; OpenAPI registered and `openapi/v1.yaml` re-emitted (F12). Contracts tests sit outside `tsc` — a new required
     field breaks fixtures (memory).
   - [ ] 3.3 KMS-spy test (I7). I11's scan over this row's keys, values, routes, DTO fields and test ids.
@@ -707,23 +709,21 @@ a member is offered member signup like anyone else.
     `twt.deviceId` reused via `getDeviceId()`. The member `session.ts` is NOT edited.
   - [ ] 4.2 `lib/worker-session-context.tsx`: `WorkerSessionProvider` (between `SessionProvider` and `Provider`; it imports the `queryClient`
     singleton as `session-context.tsx` does), `useWorkerSession()` → `{ workerSession, isLoading, signInWorker(full), signOutWorker(),
-    workerRefusalNotice, clearWorkerRefusalNotice }`; `signInWorker` calls `clearLinkTarget()` and clears `twt.fw.alsoWorker`; `signOutWorker`
+    workerRefusalNotice, clearWorkerRefusalNotice }`; `signInWorker` calls `clearLinkTarget()`; `signOutWorker`
     (AC12) and both refusal paths call `clearFieldWorkerSnapshot(fieldWorkerId)` and remove `['field-worker', …]` queries.
     `session-context.tsx` is NOT edited (F22's pins stay untouched).
   - [ ] 4.3 `app/_layout.tsx`: AC11's table — the exact member branch line, the loading line, the refusal notice right after `terminationNotice`
     (same pattern), the both-sessions rule, the deps; register `(field-worker)` as a `Stack.Screen` with `headerShown: false` and
     `(auth)/field-worker-refused` inside the `(auth)` group. Edit `link-target.test.ts`'s branch-opener string ON PURPOSE with the reason.
   - [ ] 4.4 `createFieldWorkerClient(opts)` in `packages/api-client/src/index.ts` (selectPariwar, logout, me) on `createApiCallers`, and the member
-    auth client's `verifyOtp` / new `selectRole` typed with the widened union; `lib/field-worker-api.ts` wiring `getWorkerAccessToken`. Client
+    auth client's `verifyOtp` typed with the widened union; `lib/field-worker-api.ts` wiring `getWorkerAccessToken`. Client
     rule: a 403 `field_worker.not_active` ⇒ the refusal path (the ratified line); a 401 ⇒ ONE `getWorkerAccessToken({ force: true })` retry, then
     `signOutWorker()` to the login WITHOUT the ratified line. The ratified line is ONLY for 403 `field_worker.not_active`.
 - [ ] **Task 5 — the screens** (AC: 1, 3, 9, 10, 11, 12)
   - [ ] 5.1 `(auth)/otp.tsx` (edited): `field_worker_session` ⇒ `await signInWorker(res)` and NO navigation (the guard sends the worker home —
     TR30); `field_worker_pariwar_select` ⇒ render `WorkerPariwarSelect` inline (each row `pariwarName` + `district` — TR36; the select token held
-    in component state, never in params or storage); `role_select` ⇒ render `RoleChoice` inline ("Member" / "Field worker"): Member ⇒
-    `memberAuth.selectRole(…, 'member')` then the SAME `full_session` handling as today (`takeLinkTarget()` BEFORE `signIn`, then `router.replace(target
-    ?? '/(tabs)')`) and set `twt.fw.alsoWorker = '1'`; Field worker ⇒ `selectRole(…, 'field_worker')` then as above. `full_session` from a
-    plain verify also clears `twt.fw.alsoWorker`. `otp.tsx` stays the ONE `takeLinkTarget` consumer (F24). No raw hex beyond its existing
+    in component state, never in params or storage). The member branches (`full_session`, `signup_continuation`, `pariwar_select`) are
+    UNCHANGED. `otp.tsx` stays the ONE `takeLinkTarget` consumer (F24). No raw hex beyond its existing
     `#1E8E3E`; new copy lives in the components (namespace `field_worker_app`).
   - [ ] 5.2 `(auth)/field-worker-refused.tsx`: the RATIFIED line verbatim (AC3) and one button back to `/(auth)/login`. Nothing else.
   - [ ] 5.3 `(field-worker)/_layout.tsx` + `(field-worker)/field-worker/index.tsx` — the home: *"Namaste"* (no name — QE12), district, the code in
@@ -731,7 +731,7 @@ a member is offered member signup like anyone else.
     guard, do not import it; the message is the worker's own words with the Trust's name from `configuredTrustName()` and a `_no_name` variant
     — e.g. *"My {trustName} field worker code is 123456."* / *"My field worker code is 123456."* — Hindi by BigDev), sign-out, the "last
     updated" line (format the time with the app's existing date helper, never inline `Intl` — F31). Empty / loading states OUTSIDE any list (TR7).
-  - [ ] 5.4 `components/field-worker/SwitchToFieldWorkerEntry.tsx` on member Home (AC12) — placement per AC12; re-read Home's source pins first.
+  - [x] 5.4 ~~The member Home switch~~ — REMOVED by `-560` (no member Home edit).
   - [ ] 5.5 `lib/field-worker-snapshot.ts` per AC10 (`mmkvStorage` behind an injectable `SyncStorage` seam — the `app-language.ts` shape; key
     `field-worker-home:<fieldWorkerId>`, `{ writtenAt, data }`, the death-certificate TTL guard); the query key `['field-worker', fieldWorkerId,
     'me']` with `gcTime: 0`, `retry: false` (TR6); `lib/touch-targets.ts` exports `FIELD_TOUCH_TARGET = 56` (the private copies are NOT
@@ -743,7 +743,7 @@ a member is offered member signup like anyone else.
 - [ ] **Task 6 — tests and gates** (AC: 2, 5, 6, 13)
   - [ ] 6.1 Stubs call the real `t()` for every new key ([[feedback_stub_must_call_not_transcribe]]); `login-wall` + `partner-boundary`; the fence
     (one edit); the door pin (unchanged); microcopy; `catalog-registration`; the F22 / F23 source pins (green, or edited on purpose with a
-    reason — only `link-target.test.ts`'s opener); a mobile test for each row of AC11's table and AC12's switch; the snapshot TTL incl. a future
+    reason — only `link-target.test.ts`'s opener); a mobile test for each row of AC11's table and AC12's sign-out; the snapshot TTL incl. a future
     `writtenAt`; `otp.tsx`'s new branches (incl. that a worker session never navigates from `otp.tsx`); **friction budget:** add a
     `friction-budget.md` row (payer: field worker — mobile + OTP at sign-in; protects: session security; forced) or a `**Story 13.3a disposition
     (…)**` block (F36), hand-formatted ([[project_prettier_not_enforced]]); typed routes generated and `tsc` run both with and without
@@ -751,14 +751,14 @@ a member is offered member signup like anyone else.
   - [ ] 6.2 `ci:local` on a FRESH container; record every attempt ([[project_live_db_test_gotchas]], [[project_known_livedb_test_failures]]).
 - [ ] **Task 7 — seed, then run the backfill once locally** (AC: 8): there is no worker seed (F37) — register and approve workers THROUGH THE API
   with an admin session (the admin browser-pass launcher / cookie helper; ask for the `db:migrate` permission rule FIRST), in two Pariwars incl.
-  one number live in both and one number that is also a member; to exercise the backfill, delete the index rows the registrations wrote in the
+  one number live in both and one number that is also a member's (it must open the MEMBER app — `-560`); to exercise the backfill, delete the index rows the registrations wrote in the
   dev DB (dev only), run it, record the counts, the audit lines it wrote and the check query (0).
 - [ ] **Task 8 — device pass (run it yourself, record per screen — [[feedback_run_emulator_pass_without_asking]])** (AC: 3, 9, 10, 11, 12)
   - [ ] 8.1 Rebuild the debug APK first if the native tree is stale; the AVD reaches the API by `adb reverse tcp:3000 tcp:3000` (or
     `EXPO_PUBLIC_API_URL` = `10.0.2.2`); read each code from the API's stdout (`devCode` — F37). Pixel_9 AVD, Hindi, TalkBack: member login with a
     worker-only number → code → home → (a number live in two Pariwars ⇒ the inline select) → Share (confirm Android offers a **Copy** target; if
     NOT, record it — Task 9.1's conditional line) → network off, cold start TWICE (the snapshot shows; Share works) → sign-out → a number that is
-    both ⇒ the role choice ⇒ "Member" ⇒ Home shows the switch ⇒ the confirm ⇒ signed out → "Field worker" ⇒ worker home → an officer suspends the
+    both a member's and a worker's ⇒ the MEMBER app opens (no choice — `-560`) → a worker-only number again ⇒ worker home → an officer suspends the
     worker ⇒ the next action shows the refused screen with the ratified line → a suspended worker who is not a member signs in ⇒ member signup (as
     today) → maximum font size; 360 dp by `wm size` / `wm density` (reset after). TalkBack text via TAB / D-pad focus + TTS off; enabled state by
     `uiautomator dump` ([[project_installed_debug_apk_cannot_reach_metro]]).
@@ -780,13 +780,12 @@ a member is offered member signup like anyone else.
 
 - **Today:** the worker has no principal (F8: `identity_type` = `admin` only); officers' routes and screens exist and are untouched except the
   ONE index-writer edit in 13.1's registration route (`-557`). The member login serves members only.
-- **Changes:** an enum value; three tables; a field class + namespace; the member verify (three new kinds) and one new member route
-  (`select-role`); a worker auth module (select, refresh, logout) and a guard; `/me`; three keys; a JWT claims union; an audit event union;
+- **Changes:** an enum value; three tables; a field class + namespace; the member verify (two new kinds); a worker auth module (select, refresh, logout) and a guard; `/me`; three keys; a JWT claims union; an audit event union;
   contracts + OpenAPI; an API client; a worker session + context beside the member one; the root guard; `otp.tsx`'s new branches; one new
-  `(auth)` screen; the worker home; a Home entry; a copy namespace; the microcopy config; a jobs KMS audit hook and the backfill script.
+  `(auth)` screen; the worker home; a copy namespace; the microcopy config; a jobs KMS audit hook and the backfill script.
 - **Preserves:** `field_workers` (no column — TR2) and its guard function; 13.2's door file and its eleven exports (TR1); `acceptsNewAttributions`
   (I5); the member OTP REQUEST (not edited); the member verify / select / refresh paths for members (I6); `login.tsx`, `session.ts` and
-  `session-context.tsx` (not edited); every member screen except Home's added entry; 13.1a's code read and 13.1b's SMS; template 15's words.
+  `session-context.tsx` (not edited); every member screen (member Home included); 13.1a's code read and 13.1b's SMS; template 15's words.
 
 ### Errors (routes this row adds or edits)
 
@@ -794,8 +793,8 @@ a member is offered member signup like anyone else.
 |---|---|---|
 | 401 | `auth.session_required` (existing) | no / wrong-`typ` / expired worker token; I3 mismatch |
 | 401 | `auth.invalid_otp` (existing) | the member verify's bad-code cases, unchanged |
-| 401 | `auth.device_id_required` (existing) | `role_select` / `field_worker_pariwar_select` without `deviceId` |
-| 401 | `auth.invalid_select_token` / `auth.invalid_select` / `auth.select_token_consumed` (existing) | the two new select steps reuse the member select's codes |
+| 401 | `auth.device_id_required` (existing) | `field_worker_pariwar_select` without `deviceId` |
+| 401 | `auth.invalid_select_token` / `auth.invalid_select` / `auth.select_token_consumed` (existing) | the new select step reuses the member select's codes |
 | 401 | `auth.invalid_refresh` / `auth.refresh_concurrent` (existing) | the member refresh codes, reused |
 | 403 | `field_worker.not_active` (NEW — the only new code) | I2 — never at the member request or at verify |
 | 403 | `authz.forbidden` (existing) | the permission hook refuses |
@@ -837,8 +836,8 @@ There is no error-code registry (F11) — reuse the strings exactly; re-read the
 - **TR23 — an added enum value cannot be used in the run that added it** (55P04): `0231` alone; nothing in `0232` names `'field_worker'` as an
   `identity_type`; rows are written at runtime only.
 - **TR24 — `identity_type` DEFAULTs to `'admin'`** — set it explicitly; a test pins a worker's row is `field_worker`.
-- **TR26 — isolation is by `typ`** (no `aud` anywhere) — exactly three NEW typ values (`field_worker_access`,
-  `field_worker_pariwar_select`, `role_select`); no new key.
+- **TR26 — isolation is by `typ`** (no `aud` anywhere) — exactly two NEW typ values (`field_worker_access`,
+  `field_worker_pariwar_select`); no new key.
 - **TR27 — the member `session` stays member-only** — `loadSession()` drops a session without `memberId`; never store a worker in it.
 - **TR28 — two first sign-ins at once.** Take `pg_advisory_xact_lock(hashtext('field_worker_login:' || field_worker_id))` FIRST in the scope
   transaction, then read the link; insert `users` + link + grant only if absent. Do NOT use `SELECT … FOR UPDATE` on `field_worker_logins` (no
@@ -881,7 +880,8 @@ There is no error-code registry (F11) — reuse the strings exactly; re-read the
 - **KD14** — `MIN_TOUCH_TARGET` is copied privately into three files (F29); consolidating it is no one's row; observed.
 - **KD15 (NEW)** — ⭐ RULED `-559` **A** ⇒ row **`13-3d-field-worker-and-member-different-numbers`** (backlog, after `13-3a`). As put: if A or B, the number check (joining refuses a current worker's number; worker
   registration refuses a member's number; an undo / allowed appeal refused while the number is a member's) is a NEW row, and it makes this
-  row's role choice and Home switch unreachable (remove them there, by name); if C, this row must add a "join as a member" step for an active
+  row's role choice and Home switch unreachable (remove them there, by name) — ⭐ moot: `-560` removed them from THIS row before any
+  build; `13-3d` reports any number found to be both; if C, this row must add a "join as a member" step for an active
   worker's number. Never a silent edit of this row's verify.
 
 ### Testing standards
@@ -900,19 +900,19 @@ There is no error-code registry (F11) — reuse the strings exactly; re-read the
   `apps/api/src/modules/auth/field-worker/` (repo, service, handlers, routes); `apps/api/src/modules/auth/shared/field-worker-session-guard.ts`;
   `apps/api/src/modules/field-worker-self/`; `apps/jobs/src/field-worker-login-index-backfill.ts` (+ the jobs KMS audit hook, or its domain move);
   `packages/contracts/src/field-workers/self.ts`; `apps/mobile/app/(field-worker)/…`, `(auth)/field-worker-refused.tsx`;
-  `apps/mobile/components/field-worker/{RoleChoice, WorkerPariwarSelect, SwitchToFieldWorkerEntry}.tsx`; `apps/mobile/lib/{worker-session,
+  `apps/mobile/components/field-worker/WorkerPariwarSelect.tsx`; `apps/mobile/lib/{worker-session,
   worker-session-context, field-worker-api, field-worker-snapshot, field-worker-share, field-worker-i18n, touch-targets}.ts(x)`;
   `packages/i18n/locales/{hi,en}/field_worker_app.json`.
 - **Edited:** `packages/domain/src/schema/users.ts`; `encryption/field-classes.ts`, `encryption/index.ts`, `apps/api/src/context.ts`;
-  `field-worker/state.ts`; `field-worker/handlers.ts` (registration — `-557`) and `field-worker-crypto.ts` (header); `member-auth.handlers.ts`,
-  `member-auth.routes.ts` (`-558`); `plugins/jwt/index.ts`; `audit/audit-sink.ts`, `audit/audit-log-sink.ts` (`statusForAuthEvent`);
+  `field-worker/state.ts`; `field-worker/handlers.ts` (registration — `-557`) and `field-worker-crypto.ts` (header); `member-auth.handlers.ts` (`-558`, `-560`); `plugins/jwt/index.ts`; `audit/audit-sink.ts`, `audit/audit-log-sink.ts` (`statusForAuthEvent`);
   `apps/api/src/types.ts`; `apps/api/src/server.ts`; `field-worker/routes.ts` (comment); `rbac/permissions.ts`, `rbac/roles.ts`, `rbac/scope.ts`
   (comment only) and their tests (+ `check.test.ts` titles); the fence test; `login-wall` + `partner-boundary` specs;
   `registration.spec.ts`, `field-worker-handler-identity.test.ts` (mock); `packages/contracts/src/members/auth.ts`; `emit-openapi.ts`,
   `openapi/v1.yaml`; `packages/api-client/src/index.ts`; `apps/jobs/package.json` (+ jobs deps if the hook lives there);
-  `apps/mobile/app/_layout.tsx`, `(auth)/otp.tsx`, `(tabs)/index.tsx`, `tests/unit/link-target.test.ts`; `packages/i18n/src/catalog.ts`;
+  `apps/mobile/app/_layout.tsx`, `(auth)/otp.tsx`, `tests/unit/link-target.test.ts`; `packages/i18n/src/catalog.ts`;
   `microcopy.yaml`; `friction-budget.md`.
-- **NOT edited:** `apps/mobile/lib/session.ts`, `lib/session-context.tsx`, `lib/app-language.ts`, `(auth)/login.tsx`, `common.json`; the member
+- **NOT edited:** `apps/mobile/lib/session.ts`, `lib/session-context.tsx`, `lib/app-language.ts`, `(auth)/login.tsx`, `(tabs)/index.tsx`,
+  `common.json`; `member-auth.routes.ts`; the member
   OTP request and its throttles; `approval-handlers.ts`; the door file; `field_workers`' schema and guard function; `acceptsNewAttributions`;
   `apps/admin/**` (the reserved `field-worker-dispatch/` name stays unused).
 
@@ -977,3 +977,8 @@ There is no error-code registry (F11) — reuse the strings exactly; re-read the
 - **v1.4 — 2026-12-07 — Task 0.4 RULED: [`2026-12-07-559`](../../.decision-log.md#decision-2026-12-07-559)** (Trustee-ratified, DR + KB: *"by DR and KB /
   go with option A"*): a different number while a worker; free once ended. Row `13-3d` minted to build the check (KD15). This row's build is
   unchanged. Ledger 2026-12-07j. No code.
+- **v1.5 — 2026-12-07 — the role choice and the Home switch DROPPED: [`2026-12-07-560`](../../.decision-log.md#decision-2026-12-07-560)**
+  (author-commit, BigDev: *"drop the role choice and switch from 13.3a. Hindi is fine."*). A number with a membership takes today's member
+  path; the worker lookup runs only without one; no `role_select`, no select-role route, no `RoleChoice`, no `SwitchToFieldWorkerEntry`, no
+  member Home edit, no phone flag. Cost recorded: a member on one number and a worker on another, on one phone, cannot go member → worker.
+  BigDev's *"Hindi is fine"* recorded for `-559`'s four lines. Then re-validated (v1.6). Ledger 2026-12-07k. No code.

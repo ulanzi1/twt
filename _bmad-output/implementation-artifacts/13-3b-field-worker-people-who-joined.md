@@ -384,12 +384,12 @@ Niyamavali is a rulebook, never a blocker ([[feedback_niyamavali_rulebook_not_sp
 | I7: *"no Tier-1 decrypt on a worker route"* | superseded for this read by `-555` consequence 1 | the people read decrypts; I7 holds for every other worker route (I6 here) |
 | 13.3a I11 *"its allow-list is EMPTY here — `13-3b` adds `home.notAPaymentStatement` by name"* | the mobile render scan has no allow-list mechanism at all, and the house key style is snake_case (F3, F25) | the key is `home.not_a_payment_statement` (the parent's name, re-spelled to the house style — named); Task 6.4 adds an English JSON scan with exactly ONE allow-listed key, and the render test, given a counts fixture, strips exactly that one rendered line |
 
-## ❓ Build decisions QB1–QB6 — PROPOSED; BigDev answers at Task 0.2; recorded in the author-commit (>= `-563`)
+## ❓ Build decisions QB1–QB6 — BigDev's ANSWERED 2026-12-08 and recorded in [`2026-12-08-563`] (committed alone, `d7ca2f3a`); QB1 (ii) and QB6 OWED to the Panel
 
 ⭐ **QB1 — an erased person.** Built: **not listed and not counted** — the read joins `members` and excludes `state = 'anonymized'`; no
 decrypt is attempted. Two halves, two owners (see Policy meaning): **(i) not Submitted — ANSWERED 2026-12-08, BigDev: *"confirmed."*
 (after the explanation that it builds what the `-556` note's decisive fact told the Panel, records it as a correction in the
-author-commit, and TELLS the Panel — not asks; cost: the count can drop unexplained):** what the Panel was shown
+author-commit, and TELLS the Panel — not asks; cost: the count can drop unexplained); recorded in `-563` item 1:** what the Panel was shown
 (the 2026-12-07 note's decisive fact: *"nothing in the system deletes their unfinished registration or the code they entered unless they
 ask to be forgotten"*), built true by a predicate because the premise is false (F6) — a CORRECTION, TOLD (KD3). **(ii) joined, then
 erased — the PANEL's (a question, KD3):** (A) left out — built, recommended to put (the person asked to be forgotten; a recruiter keeps
@@ -399,7 +399,7 @@ flag stays `off` in production until (ii) is answered. *Cost of the build, eithe
 erasure, with no explanation (any explanation would tell the worker someone erased their data). A withdrawn (not yet erased), terminated
 or deceased member stays listed, their steps as recorded, nothing said about their status (parent AC7).
 
-⭐ **QB2 — the go-live switch.** 13.3a has no off-switch: worker sign-in goes live with the member login (roster Row 64's 2026-12-08 line).
+⭐ **QB2 — the go-live switch. ANSWERED 2026-12-08, BigDev: *"QB2 A, QB3-QB5 as recommended"* ⇒ (A), recorded in `-563` item 2.** 13.3a has no off-switch: worker sign-in goes live with the member login (roster Row 64's 2026-12-08 line).
 This row's go-live waits on Row 64 (b) (counsel on names), (d) and the (e) dated line (row `13-3d` landed before any worker signs in).
 ⚠ A feature flag is a CAPABILITY-BAR entry (F17): it needs a Trustee attestation. (A) **a feature flag `field_worker_people_list`,
 default OFF, per Pariwar, `flipAuthority: 'super_admin'` — recommended:** admitted by the author-commit UN-ATTESTED (the `-524` item 1
@@ -416,16 +416,16 @@ a flag to walk `off → canary → rollout → full` per Pariwar at go-live (an 
 records that the member login cannot go live in production until (b) is met. *Cost:* couples every member's login to a counsel answer
 about field workers; no Panel question. An env-var or config switch outside the registry is NOT an option — it defeats the bar's purpose.
 
-**QB3 — identity before Submit.** (A) **from the data — recommended** (the correction table); the fee step before Submit is `not_paid` as
+**QB3 — identity before Submit. ANSWERED (A), as recommended (`-563` item 3).** (A) **from the data — recommended** (the correction table); the fee step before Submit is `not_paid` as
 ruled. (B) the parent's default (`false` until Submit). *Cost of (B):* a worker is told "Identity checked: not yet" about a person whose
 identity IS checked — a false statement.
 
-**QB4 — "four calendar months", computed in SQL on the DB clock:** the name is shown while `today_IST < start_IST + make_interval(months
+**QB4 — "four calendar months", computed in SQL on the DB clock. ANSWERED as recommended (`-563` item 4):** the name is shown while `today_IST < start_IST + make_interval(months
 => 4)`, where `today_IST = (now() AT TIME ZONE 'Asia/Kolkata')::date` and `start_IST` is the Submit day (after Submit) or the code-entry
 day (before). Postgres clamps a month-end (a Submit on 31 October shows the name through 27 February in a common year — the window ends ON
 28 February). Recorded as the author's reading of `-555`'s *"calendar months from that day (IST)"*.
 
-**QB5 — a decrypt failure.** (A) **the whole page fails — recommended** (the module's own `list` precedent, F13), with the module's two
+**QB5 — a decrypt failure. ANSWERED (A), as recommended (`-563` item 5).** (A) **the whole page fails — recommended** (the module's own `list` precedent, F13), with the module's two
 CODES kept apart (`-447` item 4): the key service unavailable ⇒ 503 `field_worker.decrypt_unavailable` (retry helps); a stored name that
 cannot be read ⇒ 500 `field_worker.identity_unreadable` (logged by class and stage only). The codes are reused; the field-worker CLASSES
 and messages are NOT — they are thrown only by `decryptFieldWorkerField` (the field-worker key class) and the 500's message speaks of
@@ -595,15 +595,15 @@ NOT built (QE10).
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — preflight, BigDev's answers, the records (NO code before 0.3)** (AC: all)
+- [ ] **Task 0 — preflight, BigDev's answers, the records (NO code before 0.3)** (AC: all) — 0.2 and 0.3 DONE 2026-12-08 (during the validation); 0.1 and 0.4 remain for the dev
   - [ ] 0.1 `git fetch origin`; re-verify F1–F26 by FUNCTION at the tip; re-run the number scan over every ref and worktree (decision,
     migration + journal `when`, ledger letter, capability-bar `count`); re-grep `.decision-log.md` from `-562` on for "13.3b" / "13-3b" /
     "field worker". Confirm no new writer of `member_attribution` and no new erasure path. Re-trace QB6's reachability by function (a
     receipt committed with no joining event — F9 [H]); if unreachable, record why and drop QB6.
-  - [ ] 0.2 Put QB1 (i) (confirm — ANSWERED 2026-12-08: *"confirmed."*), QB2 (ASK) and QB3–QB5 (as a set) to BigDev; record each answer VERBATIM in this file (next version),
+  - [x] 0.2 Put QB1 (i) (confirm — ANSWERED 2026-12-08: *"confirmed."*), QB2 (ASK — ANSWERED: *"QB2 A, QB3-QB5 as recommended"*) and QB3–QB5 (as a set) to BigDev; record each answer VERBATIM in this file (next version),
     with the Names / ACs / Tasks rewritten to the answers in the SAME commit ([[feedback_spec_edits_must_propagate_to_tasks]]) — e.g. QB2
     (B) strikes AC8, Task 2.3 and the QB2 attestation question. QB1 (ii) and QB6 are NOT BigDev's: they are put to the Panel (KD3); build the recommended default meanwhile, go-live waits.
-  - [ ] 0.3 The author-commit (>= `-563`), committed ALONE, `.decision-log.md` first ([[feedback_governance_commits_precede_implementation]]):
+  - [x] 0.3 The author-commit — DONE: `2026-12-08-563`, committed ALONE as `d7ca2f3a` (>= `-563`), committed ALONE, `.decision-log.md` first ([[feedback_governance_commits_precede_implementation]]):
     QB1–QB5 as answered; under QB2 (A), the flag's UN-ATTESTED admission (the `-524` item 1 shape) and the attestation question owed;
     `-554` item 7's first-count label and parent AC9 SUPERSEDED BY NAME ("Used your code", counting people before Submit); `-555`
     consequence 1's "batched" read as bounded concurrency (F5); the parent corrections table by name (the erasure premise, identity before
@@ -903,6 +903,9 @@ Task 0.1; `field_worker.people_unavailable` is the only new one.
   are answered.
 - 2026-12-08 — QB1 (i) ANSWERED, BigDev: *"confirmed."* Still open at Task 0.2: QB2 (ASK), QB3–QB5 (set). No author-commit yet (Task
   0.3 records every answer together); no code.
+- 2026-12-08 — QB2 and QB3–QB5 ANSWERED, BigDev: *"QB2 A, QB3-QB5 as recommended"*. Author-commit `2026-12-08-563` committed ALONE
+  (`d7ca2f3a`). Task 0.2 and 0.3 done. The build already follows every answer (no AC or Task changes). OWED to the Panel (KD3): QB1 (ii),
+  QB6, the flag's attestation; the TOLD lines. The dev's Task 0.1 re-checks `-563`'s numbering on any rebase. No code.
 
 ### File List
 
@@ -936,3 +939,7 @@ Task 0.1; `field_worker.people_unavailable` is the only new one.
 - **v1.2 — 2026-12-08 —** QB1 (i) answered (BigDev: *"confirmed."*), recorded verbatim at QB1 and Task 0.2. Nothing else changes: the
   build already excludes `anonymized` members (I1, AC5, Task 1.2); the correction line is already in KD3. To the author-commit at Task
   0.3 with the other answers. No code.
+- **v1.3 — 2026-12-08 —** QB2 (A) and QB3–QB5 answered (BigDev: *"QB2 A, QB3-QB5 as recommended"*), recorded verbatim; author-commit
+  `2026-12-08-563` committed ALONE (`d7ca2f3a`) — QB1 (i), QB2 (A) UN-ATTESTED-PENDING, QB3–QB5, the first count's label superseding
+  `-554` item 7 by name, the recorded readings (`-556` consequence 1; `-555` consequence 1's "batched"; the split ruled strings; the
+  corrections table). Tasks 0.2 / 0.3 checked. No AC or Task text changes — v1.1 was already written to the recommended answers. No code.

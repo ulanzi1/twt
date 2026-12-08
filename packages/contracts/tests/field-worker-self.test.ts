@@ -76,7 +76,8 @@ describe('Story 13.3b — the people page (I2, I8)', () => {
     for (const fee of ['paid', 'not_paid', 'not_paid_optional']) expect(FieldWorkerSelfPersonLine.parse({ ...line, fee }).fee).toBe(fee);
     expect(() => FieldWorkerSelfPersonLine.parse({ ...line, fee: 'waived' })).toThrow();
     expect(() => FieldWorkerSelfPersonLine.parse({ ...line, joinedOn: '2026-12-01T10:00:00Z' })).toThrow();
-    const { name: _n, ...missing } = line;
+    const missing: Record<string, unknown> = { ...line };
+    delete missing['name'];
     expect(() => FieldWorkerSelfPersonLine.parse(missing)).toThrow();
   });
 

@@ -608,6 +608,12 @@ export interface AppDeps {
    */
   readonly joiningFeeFlagRead?: typeof featureFlags.resolveFlagAudited;
   /**
+   * Story 13.3b (a NAMED test seam, OPTIONAL) — the `field_worker_people_list` read the `field-worker-self` module's switch seam makes.
+   * Absent (production): `featureFlags.resolveFlagAudited`. A spec injects a THROWING read to prove both readers fail CLOSED (`/me` →
+   * `counts: null`, `/me/members` → 404 `field_worker.people_unavailable`) — a real lookup failure cannot be timed against a live DB.
+   */
+  readonly fieldWorkerPeopleFlagRead?: typeof featureFlags.resolveFlagAudited;
+  /**
    * Member access-token + signup-continuation JWT signing keypair (Story 3.2,
    * §2.4). Asymmetric (ES256/RS256). Resolved from Secret Manager in prod; an
    * ephemeral ES256 keypair in dev/test/CI. The `plugins/jwt` plugin registers

@@ -1,16 +1,20 @@
-// The field worker's OWN home — Story 13.3a (Task 3.2; AC4, AC5; I3, I7, I9). ONE route:
-//   `GET /api/v1/field-worker/me` → `{ district, code }` — the worker's district (plaintext on `field_workers`) and their 6-digit code,
-//   read ONLY through Story 13.2's door (`readAttributionCodeForRequest` — I9; the field is `code`).
+// The field worker's OWN app — Story 13.3a (Task 3.2; AC4, AC5; I3, I7, I9) and Story 13.3b (Task 2.2; AC2, AC7, AC8). TWO routes:
+//   `GET /api/v1/field-worker/me` → `{ district, code, counts }` — the worker's district (plaintext on `field_workers`), their 6-digit
+//     code, read ONLY through Story 13.2's door (`readAttributionCodeForRequest` — I9; the field is `code`), and (13.3b) the four counts
+//     over every person who entered that code — `null` while the Pariwar's `field_worker_people_list` switch is off or unreadable (fail
+//     closed, QB2 (A)). Zero decrypts, zero HMACs (13.3a I7; 13.3b I6).
+//   `GET /api/v1/field-worker/me/members?cursor=` → the people page (`people.ts` — the first worker route that decrypts; 13.3b).
 // Gates: `requireFieldWorkerSession` (the worker's scope transaction, the state re-checked — I2; the target from the token checked
-// against the link and the `self` grant — I3), then `field_worker.self_read` on the `self` dimension with the guard's worker id. ⛔ No
-// `/p/:pariwarId/` prefix and ⛔ any id from the path, query or body. A `null` from the door is an INVARIANT BREACH (every registered
-// worker has a code — the registration allocates it in its own transaction) ⇒ 500 with a logged error, ⛔ a fake. The read is an emit
-// `field_worker.self_home_read`. ⛔ Any query of `users` / `role_grants` / `field_worker_logins` here (TR38 — they live in modules/auth).
-// Zero decrypts, zero HMACs (I7).
+// against the link and the `self` grant — I3), then the route's key on the `self` dimension with the guard's worker id
+// (`field_worker.self_read` / `field_worker.self_read_members`). ⛔ No `/p/:pariwarId/` prefix and ⛔ any id from the path, query or
+// body. A `null` from the door on `/me` is an INVARIANT BREACH (every registered worker has a code — the registration allocates it in its
+// own transaction) ⇒ 500 with a logged error, ⛔ a fake. `/me` is an emit `field_worker.self_home_read` (counts included — ONE emit); the
+// people read is ONE chained line. ⛔ Any query of `users` / `role_grants` / `field_worker_logins` here (TR38 — they live in
+// modules/auth). Both answers carry `Cache-Control: no-store` (13.3b — a named edit of 13.3a's `/me`).
 
-import { FieldWorkerSelfHome } from '@twt/contracts';
-import { fieldWorker, ids } from '@twt/domain';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { FieldWorkerSelfHome, FieldWorkerSelfPeoplePage, FieldWorkerSelfPeopleQuery } from '@twt/contracts';
+import { fieldWorker, ids, memberAttribution } from '@twt/domain';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 
 import type { AppDeps } from '../../context.js';
@@ -18,26 +22,25 @@ import { emitAuthAudit } from '../auth/shared/audit.js';
 import { requireFieldWorkerSession } from '../auth/shared/field-worker-session-guard.js';
 import { readAttributionCodeForRequest } from '../field-worker/attribution-code-access.js';
 import { requirePermissionHook } from '../rbac/index.js';
+import { createPeopleHandler } from './people.js';
+import { peopleListOnOrClosed } from './people-switch.js';
 
 export const FIELD_WORKER_SELF_READ_KEY = 'field_worker.self_read';
+/** Story 13.3b — the people who entered the worker's code (`-555` Q3 A; minted and on the role since 13.3a). */
+export const FIELD_WORKER_SELF_READ_MEMBERS_KEY = 'field_worker.self_read_members';
 
 export function registerFieldWorkerSelfModule(app: FastifyInstance, deps: AppDeps): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
   const session = requireFieldWorkerSession(deps);
+  const selfTarget = { dimension: 'self' as const, resolveValue: (req: FastifyRequest) => req.fieldWorker!.fieldWorkerId };
 
   r.get(
     '/api/v1/field-worker/me',
     {
       schema: { response: { 200: FieldWorkerSelfHome }, tags: ['field-worker-self'] },
-      preHandler: [
-        session,
-        requirePermissionHook(deps, FIELD_WORKER_SELF_READ_KEY, {
-          dimension: 'self',
-          resolveValue: (req: FastifyRequest) => req.fieldWorker!.fieldWorkerId,
-        }),
-      ],
+      preHandler: [session, requirePermissionHook(deps, FIELD_WORKER_SELF_READ_KEY, selfTarget)],
     },
-    async (request: FastifyRequest): Promise<FieldWorkerSelfHome> => {
+    async (request: FastifyRequest, reply: FastifyReply) => {
       const scopeTx = request.scopeTx!;
       const fieldWorkerId = ids.fieldWorkerId(request.fieldWorker!.fieldWorkerId);
       const pariwarId = ids.pariwarId(scopeTx.pariwarId);
@@ -47,8 +50,22 @@ export function registerFieldWorkerSelfModule(app: FastifyInstance, deps: AppDep
         request.log.error({ fieldWorkerId, missing: view === null ? 'worker' : 'code' }, '[field-worker-self] invariant breach: a signed-in worker without a row or a code');
         throw new Error('field-worker-self: invariant breach');
       }
+      // 13.3b — the switch on `serviceDb` (fail closed), then the counts in the scope transaction, BEFORE the emit.
+      const counts = (await peopleListOnOrClosed(deps, pariwarId, request.log))
+        ? await memberAttribution.countAttributedForCode(scopeTx.client, { pariwarId, code: held.code })
+        : null;
       emitAuthAudit(deps, request, 'field_worker.self_home_read', { resourceLocator: `field_worker:${fieldWorkerId}` });
-      return { district: view.district, code: held.code };
+      const body: FieldWorkerSelfHome = { district: view.district, code: held.code, counts };
+      return reply.header('Cache-Control', 'no-store').send(body);
     },
+  );
+
+  r.get(
+    '/api/v1/field-worker/me/members',
+    {
+      schema: { querystring: FieldWorkerSelfPeopleQuery, response: { 200: FieldWorkerSelfPeoplePage }, tags: ['field-worker-self'] },
+      preHandler: [session, requirePermissionHook(deps, FIELD_WORKER_SELF_READ_MEMBERS_KEY, selfTarget)],
+    },
+    createPeopleHandler(deps),
   );
 }

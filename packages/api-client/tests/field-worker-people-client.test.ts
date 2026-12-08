@@ -1,0 +1,51 @@
+// Story 13.3b (Task 2.4) — the field worker client's `people(cursor?)` and the widened `me()`: the path, the GET, the worker bearer, the
+// cursor URL-encoded in the query string; the strict page parsed; the switch's 404 a typed ApiError carrying its code.
+
+import { describe, expect, it } from 'vitest';
+
+import { ApiError, createFieldWorkerClient } from '../src/index';
+
+const ID = '33333333-3333-4333-8333-333333333333';
+
+function fakeFetch(responses: { status: number; body: unknown }[]) {
+  const calls: { url: string; method: string; headers: Record<string, string> }[] = [];
+  const impl = (async (url: string, init: RequestInit) => {
+    calls.push({ url, method: init.method ?? 'GET', headers: init.headers as Record<string, string> });
+    const r = responses.shift()!;
+    return new Response(JSON.stringify(r.body), { status: r.status, headers: { 'content-type': 'application/json' } });
+  }) as unknown as typeof fetch;
+  return { calls, impl };
+}
+
+describe('createFieldWorkerClient — people() and me()', () => {
+  it('pages with and without a cursor; me() carries counts', async () => {
+    const line = { attributionId: ID, name: null, joinedOn: null, identityChecked: false, fee: 'not_paid', firstContribution: false };
+    const { calls, impl } = fakeFetch([
+      { status: 200, body: { items: [line], nextCursor: 'eyJhIjoiMyJ9' } },
+      { status: 200, body: { items: [], nextCursor: null } },
+      { status: 200, body: { district: 'Patna', code: '123456', counts: { usedCode: 1, identityChecked: 0, feePaid: 0, firstContribution: 0 } } },
+    ]);
+    const c = createFieldWorkerClient({ baseUrl: 'https://api.test', getAccessToken: () => 'tok', fetchImpl: impl });
+    expect(await c.people()).toEqual({ items: [line], nextCursor: 'eyJhIjoiMyJ9' });
+    expect(await c.people('a/+=')).toEqual({ items: [], nextCursor: null });
+    expect((await c.me()).counts).toEqual({ usedCode: 1, identityChecked: 0, feePaid: 0, firstContribution: 0 });
+    expect(calls.map((x) => `${x.method} ${x.url}`)).toEqual([
+      'GET https://api.test/api/v1/field-worker/me/members',
+      'GET https://api.test/api/v1/field-worker/me/members?cursor=a%2F%2B%3D',
+      'GET https://api.test/api/v1/field-worker/me',
+    ]);
+    for (const x of calls) expect(x.headers['Authorization'] ?? x.headers['authorization']).toBe('Bearer tok');
+  });
+
+  it('the switch off ⇒ ApiError with code field_worker.people_unavailable; an extra key on a line fails the strict parse', async () => {
+    const { impl } = fakeFetch([
+      { status: 404, body: { error: { code: 'field_worker.people_unavailable', message: 'x' } } },
+      { status: 200, body: { items: [{ attributionId: ID, name: 'A', joinedOn: null, identityChecked: false, fee: 'paid', firstContribution: false, mobile: '9' }], nextCursor: null } },
+    ]);
+    const c = createFieldWorkerClient({ baseUrl: 'https://api.test', getAccessToken: () => 'tok', fetchImpl: impl });
+    const err = await c.people().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).code).toBe('field_worker.people_unavailable');
+    await expect(c.people()).rejects.toThrow();
+  });
+});

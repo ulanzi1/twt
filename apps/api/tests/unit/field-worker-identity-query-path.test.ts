@@ -254,7 +254,16 @@ describe('I11 — nothing money in this row’s server code and DTOs', () => {
     ...walk(join(API_SRC, 'modules/auth/field-worker')),
     join(API_SRC, 'modules/auth/shared/field-worker-session-guard.ts'),
     join(ROOT, 'packages/contracts/src/field-workers/self.ts'),
+    // Story 13.3b (AC14; I10) — the people reads. `modules/field-worker-self` above already holds the people route and its switch.
+    ...walk(join(ROOT, 'packages/domain/src/member-attribution')),
   ];
+
+  it('Story 13.3b — the scan reaches the people reads (the route, the switch, the domain directory)', () => {
+    const names = ROW_FILES.map(rel);
+    for (const f of ['modules/field-worker-self/people.ts', 'modules/field-worker-self/people-switch.ts', 'packages/domain/src/member-attribution/read.ts', 'packages/domain/src/member-attribution/cursor.ts']) {
+      expect(names.some((n) => n.endsWith(f)), f).toBe(true);
+    }
+  });
 
   it('no money word in code (comments stripped); the allow-list is EMPTY', () => {
     const offenders = ROW_FILES.filter((f) => MONEY.test(code(f))).map(rel);

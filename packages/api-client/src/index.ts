@@ -50,6 +50,7 @@ import {
   // Story 13.3a — the field worker's own app.
   FieldWorkerFullSession,
   FieldWorkerSelfHome,
+  FieldWorkerSelfPeoplePage,
   MemberFullSession,
   MemberHomeSectionsResponse,
   MemberIdentityCheckNoticeResponse,
@@ -1244,6 +1245,9 @@ const FIELD_WORKER_AUTH_BASE = '/api/v1/field-worker/auth';
 
 export type FieldWorkerSession = z.output<typeof FieldWorkerFullSession>;
 export type FieldWorkerHome = z.output<typeof FieldWorkerSelfHome>;
+/** Story 13.3b — one page of the worker's people, and one line of it. */
+export type FieldWorkerPeoplePage = z.output<typeof FieldWorkerSelfPeoplePage>;
+export type FieldWorkerPersonLine = FieldWorkerPeoplePage['items'][number];
 
 export function createFieldWorkerClient(opts: MemberAuthClientOptions) {
   const { call } = createApiCallers(opts);
@@ -1259,9 +1263,19 @@ export function createFieldWorkerClient(opts: MemberAuthClientOptions) {
     async logout(accessToken: string): Promise<void> {
       await call(`${FIELD_WORKER_AUTH_BASE}/logout`, FieldWorkerFullSession.optional(), {}, false, 'POST', accessToken);
     },
-    /** The worker's own district and code (the worker's bearer). */
+    /** The worker's own district and code, and (Story 13.3b) the four counts — `null` while the people list is off (the worker's bearer). */
     me(): Promise<FieldWorkerHome> {
       return call('/api/v1/field-worker/me', FieldWorkerSelfHome, undefined, true, 'GET');
+    },
+    /**
+     * Story 13.3b — one page of the people who entered the worker's code (25 at most; `cursor` = the previous page's `nextCursor`).
+     * A 404 `field_worker.people_unavailable` (the list is off in this Pariwar) surfaces as `ApiError` — key on the CODE.
+     */
+    people(cursor?: string): Promise<FieldWorkerPeoplePage> {
+      const search = new URLSearchParams();
+      if (cursor !== undefined) search.set('cursor', cursor);
+      const qs = search.toString();
+      return call(`/api/v1/field-worker/me/members${qs === '' ? '' : `?${qs}`}`, FieldWorkerSelfPeoplePage, undefined, true, 'GET');
     },
   };
 }

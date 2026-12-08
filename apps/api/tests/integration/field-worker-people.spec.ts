@@ -1,0 +1,527 @@
+// Story 13.3b — the field worker's people page and the counts on the home (Task 2.5; AC2–AC9; I1–I7; QB1–QB6).
+// Live DB; skips without DATABASE_URL. Own-committing (the read writes through `withCompensatingAudit` on the service pool): every test
+// uses fresh Pariwars and asserts by its own ids, ⛔ counts across a table. Workers are seeded as 13.3a's sign-in spec seeds them (the
+// registration route's three writes) and sign in through the real OTP; people are seeded in the shape signup leaves them, with REAL
+// Tier-1 names (`encryptKycField` under the test KMS) so the decrypt runs for real. The switch is a Pariwar-scoped
+// `field_worker_people_list` version written directly (the `_joining-fee-flag.ts` precedent — the flip API's ladder tests the flip).
+// ⚠ The flag cache (5 s per Pariwar): a version is seeded BEFORE the first read of its Pariwar; every test mints fresh Pariwars.
+
+import { randomUUID } from 'node:crypto';
+
+import { encryption, featureFlags } from '@twt/domain';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { normalizeMobile } from '../../src/modules/auth/shared/mobile-index.js';
+import { createTestApp, hasDatabase, teardown, type TestApp } from './_setup.js';
+
+type Json = Record<string, unknown>;
+type WorkerState = 'pending_kyc' | 'active' | 'suspended' | 'terminated';
+
+function randomMobile(): string {
+  let n = String(6 + Math.floor(Math.random() * 4));
+  for (let i = 0; i < 9; i++) n += Math.floor(Math.random() * 10);
+  return n;
+}
+const randomCode = (): string => String(100000 + Math.floor(Math.random() * 900000));
+const PEOPLE = '/api/v1/field-worker/me/members';
+const ME = '/api/v1/field-worker/me';
+
+interface PersonSeed {
+  readonly code: string;
+  readonly name?: string;
+  readonly strength?: 'aadhaar_kyc' | 'self_declared';
+  /** Days before today (IST) the code was entered. Default 0. */
+  readonly enteredDaysAgo?: number;
+  /** Submit: the event and days before today. */
+  readonly joined?: { type: 'member.vyawastha_shulk_paid' | 'member.joining_submitted'; daysAgo?: number };
+  readonly receipt?: boolean;
+  readonly contribution?: boolean;
+}
+
+describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and counts (live DB)', { timeout: 60_000 }, () => {
+  let t: TestApp;
+  const pariwars: string[] = [];
+
+  beforeAll(async () => {
+    t = await createTestApp();
+  });
+
+  afterAll(async () => {
+    const c = await t.pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query("SET LOCAL session_replication_role = 'replica'");
+      const users = (await c.query<{ id: string }>('SELECT user_id AS id FROM field_worker_logins WHERE pariwar_id::text = ANY($1)', [pariwars])).rows.map((r) => r.id);
+      await c.query('DELETE FROM field_worker_refresh_tokens WHERE pariwar_id::text = ANY($1)', [pariwars]);
+      await c.query('DELETE FROM role_grants WHERE user_id = ANY($1::uuid[])', [users]);
+      await c.query('DELETE FROM field_worker_logins WHERE pariwar_id::text = ANY($1)', [pariwars]);
+      await c.query('DELETE FROM users WHERE id = ANY($1::uuid[])', [users]);
+      await c.query('DELETE FROM field_worker_login_index WHERE pariwar_id::text = ANY($1)', [pariwars]);
+      await c.query('DELETE FROM field_worker_attribution_codes WHERE pariwar_id::text = ANY($1)', [pariwars]);
+      await c.query('DELETE FROM field_workers WHERE pariwar_id::text = ANY($1)', [pariwars]);
+      for (const table of ['member_contribution_ledger', 'vyawastha_shulk_receipts', 'member_kyc_profiles', 'member_attribution', 'member_identities', 'events_log', 'members', 'feature_flag_versions', 'pariwar_passport']) {
+        await c.query(`DELETE FROM ${table} WHERE pariwar_id::text = ANY($1)`, [pariwars]);
+      }
+      await c.query('COMMIT');
+    } catch (e) {
+      await c.query('ROLLBACK').catch(() => undefined);
+      throw e;
+    } finally {
+      c.release();
+    }
+    await teardown(t);
+  }, 60_000);
+
+  async function freshPariwar(o: { list?: 'full' | 'off' | 'rolled_back' | 'canary' } = {}): Promise<string> {
+    const pid = randomUUID();
+    pariwars.push(pid);
+    await t.pool.query(
+      `INSERT INTO pariwar_passport (pariwar_id, display_name_en, display_name_hi, legal_name, branding_bundle, locale_default)
+         VALUES ($1, 'People Pariwar', 'People Pariwar', 'People Trust', $2, 'hi')`,
+      [pid, JSON.stringify({ logo_url: 'https://x/l.png', primary_color: '#0A3D62', secondary_color: '#FFFFFF' })],
+    );
+    if (o.list !== undefined) {
+      await t.pool.query(
+        `INSERT INTO feature_flag_versions (flag_key, pariwar_id, version, cohort_definition, state, fallback_default, owner, dead_by, effective_from, effective_until, rationale)
+           VALUES ('field_worker_people_list', $1, $2, '{"clauses":[]}'::jsonb, $3, false, 'solo-builder', '2027-12-31', now() - interval '1 minute', NULL, 'Story 13.3b test')`,
+        [pid, featureFlags.DEFAULT_FLAG_VERSION + 1, o.list],
+      );
+    }
+    return pid;
+  }
+
+  async function seedWorker(pid: string, mobile: string, o: { state?: WorkerState; district?: string; code?: string } = {}): Promise<{ id: string; code: string }> {
+    const id = randomUUID();
+    const code = o.code ?? randomCode();
+    const state = o.state ?? 'active';
+    const c = await t.pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query("SET LOCAL session_replication_role = 'replica'");
+      await c.query(
+        `INSERT INTO field_workers (field_worker_id, pariwar_id, name_ciphertext, mobile_ciphertext, mobile_blind_index, registered_by_user_id,
+                                    registered_by_display, current_state, state_event_version, kyc_status, district, audit_id,
+                                    state_reason_code, ended_on, approved_by_display)
+           VALUES ($1, $2, 'enc:v1:seed-name', 'enc:v1:seed-mobile', $3, $4, 'Seed Admin', $5::field_worker_state, 1, $6, $7, $8, $9, $10,
+                   CASE WHEN $5::text = 'pending_kyc' THEN NULL ELSE 'Seed Approver' END)`,
+        [
+          id,
+          pid,
+          `seed-${id}`,
+          randomUUID(),
+          state,
+          state === 'pending_kyc' ? 'pending' : 'completed',
+          o.district ?? 'Patna',
+          randomUUID(),
+          state === 'suspended' ? 'under_review' : state === 'terminated' ? 'left_voluntarily' : null,
+          state === 'terminated' ? '2026-12-01' : null,
+        ],
+      );
+      await c.query("SET LOCAL session_replication_role = 'origin'");
+      await c.query('INSERT INTO field_worker_attribution_codes (pariwar_id, field_worker_id, code, allocation_attempts) VALUES ($1, $2, $3, 1)', [pid, id, code]);
+      const hash = await encryption.fieldWorkerLoginIndex(normalizeMobile(mobile) as string, t.deps.encryption);
+      await c.query('INSERT INTO field_worker_login_index (field_worker_id, pariwar_id, blind_index) VALUES ($1, $2, $3)', [id, pid, hash]);
+      await c.query('COMMIT');
+    } catch (e) {
+      await c.query('ROLLBACK').catch(() => undefined);
+      throw e;
+    } finally {
+      c.release();
+    }
+    return { id, code };
+  }
+
+  async function setWorkerState(pid: string, id: string, state: WorkerState): Promise<void> {
+    const c = await t.pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query("SET LOCAL session_replication_role = 'replica'");
+      await c.query(
+        `UPDATE field_workers SET current_state = $3, state_event_version = state_event_version + 1, state_reason_code = $4, ended_on = $5
+          WHERE pariwar_id = $1 AND field_worker_id = $2`,
+        [pid, id, state, state === 'suspended' ? 'under_review' : state === 'terminated' ? 'left_voluntarily' : null, state === 'terminated' ? '2026-12-01' : null],
+      );
+      await c.query('COMMIT');
+    } finally {
+      c.release();
+    }
+  }
+
+  /** A person who entered `code`, in the shape signup leaves them; the name is a REAL Tier-1 envelope. */
+  async function seedPerson(pid: string, o: PersonSeed): Promise<{ memberId: string; attributionId: string }> {
+    const memberId = randomUUID();
+    const attributionId = randomUUID();
+    const c = await t.pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query(`INSERT INTO members (member_id, pariwar_id, state, state_event_version) VALUES ($1, $2, 'pending-fee', 1)`, [memberId, pid]);
+      await c.query(
+        `INSERT INTO member_attribution (attribution_id, member_id, pariwar_id, attribution_source, captured_at)
+           VALUES ($1, $2, $3, $4, now() - make_interval(days => $5::int))`,
+        [attributionId, memberId, pid, o.code, o.enteredDaysAgo ?? 0],
+      );
+      if (o.name !== undefined) {
+        await c.query(
+          `INSERT INTO member_kyc_profiles (member_id, pariwar_id, name_ciphertext, dob_ciphertext, verification_strength, source, trustee_verified)
+             VALUES ($1, $2, $3, 'enc:v1:dob', $4, 'manual', false)`,
+          [memberId, pid, await encryption.encryptKycField(o.name, pid, t.deps.encryption), o.strength ?? 'self_declared'],
+        );
+      }
+      await c.query(`INSERT INTO events_log (stream_id, event_type, payload, event_version, pariwar_id) VALUES ($1, 'member.signup_initiated', '{}', 1, $2)`, [memberId, pid]);
+      if (o.joined) {
+        await c.query(
+          `INSERT INTO events_log (stream_id, event_type, payload, event_version, pariwar_id, occurred_at)
+             VALUES ($1, $2, '{"from_state":"pending-fee","to_state":"lock-in"}', 2, $3, now() - make_interval(days => $4::int))`,
+          [memberId, o.joined.type, pid, o.joined.daysAgo ?? 0],
+        );
+      }
+      if (o.receipt) {
+        await c.query(
+          `INSERT INTO vyawastha_shulk_receipts (member_id, pariwar_id, tr, utr, amount_inr, payment_method, valid_through)
+             VALUES ($1, $2, $3, $4, 110, 'upi_intent', now() + interval '1 year')`,
+          [memberId, pid, `seed-${randomUUID()}`, `${Math.floor(1e11 + Math.random() * 9e11)}`],
+        );
+      }
+      if (o.contribution) {
+        await c.query(
+          `INSERT INTO member_contribution_ledger (confirmed_event_id, pariwar_id, member_id, pool_id, confirmed_at) VALUES ($1, $2, $3, $4, now())`,
+          [randomUUID(), pid, memberId, randomUUID()],
+        );
+      }
+      await c.query('COMMIT');
+    } catch (e) {
+      await c.query('ROLLBACK').catch(() => undefined);
+      throw e;
+    } finally {
+      c.release();
+    }
+    return { memberId, attributionId };
+  }
+
+  /** An erasure as the projector and `anonymize.ts` leave it: state `anonymized`, the KYC name a real `[anonymized]` envelope. */
+  async function erase(pid: string, memberId: string): Promise<void> {
+    const c = await t.pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query(`SET LOCAL app.member_state_writer = 'on'`);
+      await c.query(`UPDATE members SET state = 'anonymized', state_event_version = state_event_version + 1 WHERE member_id = $1`, [memberId]);
+      await c.query(`UPDATE member_kyc_profiles SET name_ciphertext = $2 WHERE member_id = $1`, [memberId, await encryption.encryptKycField('[anonymized]', pid, t.deps.encryption)]);
+      await c.query('COMMIT');
+    } finally {
+      c.release();
+    }
+  }
+
+  async function call(url: string, token?: string): Promise<{ status: number; body: Json; headers: Record<string, unknown> }> {
+    const res = await t.app.inject({ method: 'GET', url, headers: { origin: 'http://localhost:3001', ...(token ? { authorization: `Bearer ${token}` } : {}) } });
+    let body: Json = {};
+    try {
+      body = res.json();
+    } catch {
+      body = {};
+    }
+    return { status: res.statusCode, body, headers: res.headers as Record<string, unknown> };
+  }
+  const code = (r: { body: Json }) => (r.body['error'] as { code?: string } | undefined)?.code;
+
+  async function signIn(mobile: string): Promise<string> {
+    const r = await t.app.inject({ method: 'POST', url: '/api/v1/member/auth/otp/request', payload: { mobile }, headers: { origin: 'http://localhost:3001' } });
+    expect(r.statusCode).toBe(200);
+    const v = await t.app.inject({
+      method: 'POST',
+      url: '/api/v1/member/auth/otp/verify',
+      payload: { mobile, otp: t.stepUpDelivery.last!.code, deviceId: `phone-${randomUUID()}` },
+      headers: { origin: 'http://localhost:3001' },
+    });
+    const body = v.json() as Json;
+    expect(body.sessionType, JSON.stringify(body)).toBe('field_worker_session');
+    return body.accessToken as string;
+  }
+
+  const auditRows = async (pid: string, action: string) =>
+    (
+      await t.pool.query<{ actor_id: string; actor_role: string; resource_locator: string; response_status: number }>(
+        'SELECT actor_id, actor_role, resource_locator, response_status FROM audit_log_entries WHERE pariwar_id = $1 AND action = $2 ORDER BY seq',
+        [pid, action],
+      )
+    ).rows;
+  const userOf = async (fieldWorkerId: string) =>
+    (await t.pool.query<{ user_id: string }>('SELECT user_id FROM field_worker_logins WHERE field_worker_id = $1', [fieldWorkerId])).rows[0]!.user_id;
+
+  // ── AC8 — the switch ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  it('AC8: OFF (no version, off, rolled_back, canary with an empty cohort) ⇒ /me counts null and /me/members 404 people_unavailable — no read, no decrypt, no people line', async () => {
+    for (const list of [undefined, 'off', 'rolled_back', 'canary'] as const) {
+      const pid = await freshPariwar(list === undefined ? {} : { list });
+      const mobile = randomMobile();
+      const w = await seedWorker(pid, mobile);
+      await seedPerson(pid, { code: w.code, name: 'Sita Devi' });
+      const token = await signIn(mobile);
+      const dek = vi.spyOn(t.deps.encryption.kms, 'decryptDek');
+      try {
+        const me = await call(ME, token);
+        expect(me.status).toBe(200);
+        expect(me.body).toEqual({ district: 'Patna', code: w.code, counts: null });
+        const r = await call(PEOPLE, token);
+        expect(r.status, `${list}`).toBe(404);
+        expect(code(r)).toBe('field_worker.people_unavailable');
+        expect(dek).not.toHaveBeenCalled();
+      } finally {
+        dek.mockRestore();
+      }
+      expect(await auditRows(pid, 'field_worker.self_members_read')).toEqual([]);
+    }
+  });
+
+  it('AC8 / fail closed: a switch read that THROWS ⇒ /me counts null and /me/members 404, both', async () => {
+    const t2 = await createTestApp({
+      fieldWorkerPeopleFlagRead: async () => {
+        throw new Error('flag store unreachable (test)');
+      },
+    });
+    try {
+      const pid = randomUUID();
+      pariwars.push(pid);
+      await t2.pool.query(
+        `INSERT INTO pariwar_passport (pariwar_id, display_name_en, display_name_hi, legal_name, branding_bundle, locale_default) VALUES ($1, 'P', 'P', 'P Trust', $2, 'hi')`,
+        [pid, JSON.stringify({ logo_url: 'https://x/l.png', primary_color: '#0A3D62', secondary_color: '#FFFFFF' })],
+      );
+      await t2.pool.query(
+        `INSERT INTO feature_flag_versions (flag_key, pariwar_id, version, cohort_definition, state, fallback_default, owner, dead_by, effective_from, effective_until, rationale)
+           VALUES ('field_worker_people_list', $1, $2, '{"clauses":[]}'::jsonb, 'full', false, 'solo-builder', '2027-12-31', now() - interval '1 minute', NULL, 'test')`,
+        [pid, featureFlags.DEFAULT_FLAG_VERSION + 1],
+      );
+      const mobile = randomMobile();
+      const saved = t;
+      t = t2;
+      try {
+        const w = await seedWorker(pid, mobile);
+        const token = await signIn(mobile);
+        expect((await call(ME, token)).body).toEqual({ district: 'Patna', code: w.code, counts: null });
+        const r = await call(PEOPLE, token);
+        expect(r.status).toBe(404);
+        expect(code(r)).toBe('field_worker.people_unavailable');
+      } finally {
+        t = saved;
+      }
+    } finally {
+      await teardown(t2);
+    }
+  });
+
+  it('AC8: per Pariwar — ON in Pariwar A does not open Pariwar B', async () => {
+    const a = await freshPariwar({ list: 'full' });
+    const b = await freshPariwar();
+    const ma = randomMobile();
+    const mb = randomMobile();
+    await seedWorker(a, ma);
+    await seedWorker(b, mb);
+    expect((await call(PEOPLE, await signIn(ma))).status).toBe(200);
+    expect((await call(PEOPLE, await signIn(mb))).status).toBe(404);
+  });
+
+  // ── AC2–AC7 — the page, the steps, the windows, erasure, the audit, the counts ───────────────────────────────────────────────
+
+  it('AC2–AC7: the strict page — named / not-joined / out-of-window / erased lines; zero decrypts outside the window; ONE chained line naming the released ids; counts on /me with zero decrypts', async () => {
+    const pid = await freshPariwar({ list: 'full' });
+    const mobile = randomMobile();
+    const w = await seedWorker(pid, mobile);
+    const named = await seedPerson(pid, { code: w.code, name: '  Sita   Devi ', strength: 'aadhaar_kyc', enteredDaysAgo: 3 });
+    const joined = await seedPerson(pid, {
+      code: w.code,
+      name: 'Ram Prasad',
+      enteredDaysAgo: 2,
+      joined: { type: 'member.vyawastha_shulk_paid', daysAgo: 1 },
+      receipt: true,
+      contribution: true,
+    });
+    const optional = await seedPerson(pid, { code: w.code, enteredDaysAgo: 1, joined: { type: 'member.joining_submitted' } });
+    const old = await seedPerson(pid, { code: w.code, name: 'Old Name', enteredDaysAgo: 200 });
+    const erasedJoined = await seedPerson(pid, { code: w.code, name: 'Gone Joined', enteredDaysAgo: 4, joined: { type: 'member.joining_submitted' } });
+    const erasedEarly = await seedPerson(pid, { code: w.code, name: 'Gone Early', enteredDaysAgo: 5 });
+    await seedPerson(pid, { code: randomCode(), name: 'Someone Else' });
+    await erase(pid, erasedJoined.memberId);
+    await erase(pid, erasedEarly.memberId);
+    const token = await signIn(mobile);
+    const userId = await userOf(w.id);
+
+    const dek = vi.spyOn(t.deps.encryption.kms, 'decryptDek');
+    const emitsBefore = t.auditSink.events.length;
+    let r: Awaited<ReturnType<typeof call>>;
+    try {
+      r = await call(PEOPLE, token);
+      // I6 — one decrypt per NAMED line (Sita, Ram), zero for the rest (no KYC row, out of window, erased).
+      expect(dek).toHaveBeenCalledTimes(2);
+    } finally {
+      dek.mockRestore();
+    }
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.headers['cache-control']).toBe('no-store');
+    expect(r.body.nextCursor).toBeNull();
+    const items = r.body.items as Json[];
+    // Newest code entry first; the erased-before-Submit person and the other code's person absent.
+    expect(items.map((i) => i.attributionId)).toEqual([optional.attributionId, joined.attributionId, named.attributionId, erasedJoined.attributionId, old.attributionId]);
+    const today = (await t.pool.query<{ d: string }>(`SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date::text AS d`)).rows[0]!.d;
+    const yesterday = (await t.pool.query<{ d: string }>(`SELECT ((now() - interval '1 day') AT TIME ZONE 'Asia/Kolkata')::date::text AS d`)).rows[0]!.d;
+    expect(items[0]).toEqual({ attributionId: optional.attributionId, name: null, joinedOn: today, identityChecked: false, fee: 'not_paid_optional', firstContribution: false });
+    expect(items[1]).toEqual({ attributionId: joined.attributionId, name: 'Ram Prasad', joinedOn: yesterday, identityChecked: false, fee: 'paid', firstContribution: true });
+    // I5 — the stored name whole, display whitespace collapsed.
+    expect(items[2]).toEqual({ attributionId: named.attributionId, name: 'Sita Devi', joinedOn: null, identityChecked: true, fee: 'not_paid', firstContribution: false });
+    // `-564` Q1 B — erased after joining: listed, no name.
+    expect(items[3]).toEqual({ attributionId: erasedJoined.attributionId, name: null, joinedOn: today, identityChecked: false, fee: 'not_paid_optional', firstContribution: false });
+    expect(items[4]).toMatchObject({ attributionId: old.attributionId, name: null, joinedOn: null });
+
+    // I7 — ONE chained line, the worker's user id, role field_worker, the RELEASED ids in page order; no emit for the same act.
+    const lines = await auditRows(pid, 'field_worker.self_members_read');
+    expect(lines).toEqual([
+      { actor_id: userId, actor_role: 'field_worker', resource_locator: `field_worker/${w.id}/member_attribution/${joined.attributionId},${named.attributionId}`, response_status: 200 },
+    ]);
+    expect(t.auditSink.events.length).toBe(emitsBefore);
+
+    // AC7 — the counts over every line (5), zero decrypts, ONE self_home_read emit.
+    const dek2 = vi.spyOn(t.deps.encryption.kms, 'decryptDek');
+    try {
+      const me = await call(ME, token);
+      expect(me.headers['cache-control']).toBe('no-store');
+      expect(me.body).toEqual({ district: 'Patna', code: w.code, counts: { usedCode: 5, identityChecked: 1, feePaid: 1, firstContribution: 1 } });
+      expect(dek2).not.toHaveBeenCalled();
+    } finally {
+      dek2.mockRestore();
+    }
+    expect(t.auditSink.events.slice(emitsBefore).map((e) => e.type)).toEqual(['field_worker.self_home_read']);
+  });
+
+  it('AC2 / I7: a full named page (25) — the locator under 1,024; the cursor walks to page 2; a foreign or malformed cursor is the SAME 400; an unknown parameter 400', async () => {
+    const pid = await freshPariwar({ list: 'full' });
+    const other = await freshPariwar({ list: 'full' });
+    const mobile = randomMobile();
+    const w = await seedWorker(pid, mobile);
+    const ids: string[] = [];
+    for (let i = 0; i < 27; i += 1) ids.push((await seedPerson(pid, { code: w.code, name: `Person ${i}`, enteredDaysAgo: i })).attributionId);
+    const otherMobile = randomMobile();
+    const ow = await seedWorker(other, otherMobile);
+    await seedPerson(other, { code: ow.code, name: 'Other' });
+    await seedPerson(other, { code: ow.code, name: 'Other 2' });
+    const token = await signIn(mobile);
+    const p1 = await call(PEOPLE, token);
+    expect(p1.status).toBe(200);
+    expect((p1.body.items as Json[]).map((i) => i.attributionId)).toEqual(ids.slice(0, 25));
+    const [line] = await auditRows(pid, 'field_worker.self_members_read');
+    expect(line!.resource_locator.length).toBeLessThan(1024);
+    expect(line!.resource_locator).toBe(`field_worker/${w.id}/member_attribution/${ids.slice(0, 25).join(',')}`);
+    const p2 = await call(`${PEOPLE}?cursor=${encodeURIComponent(p1.body.nextCursor as string)}`, token);
+    expect((p2.body.items as Json[]).map((i) => i.attributionId)).toEqual(ids.slice(25));
+    expect(p2.body.nextCursor).toBeNull();
+
+    // A cursor from the OTHER worker's page, and a malformed one: one status, one code, one body.
+    const otherToken = await signIn(otherMobile);
+    const op = await call(`${PEOPLE}?limit=1`, otherToken);
+    expect(op.status).toBe(400);
+    expect(code(op)).toBe('request.validation');
+    const foreignCursor = Buffer.from(JSON.stringify({ a: (await t.pool.query<{ id: string }>('SELECT attribution_id AS id FROM member_attribution WHERE pariwar_id = $1 LIMIT 1', [other])).rows[0]!.id })).toString('base64url');
+    const f = await call(`${PEOPLE}?cursor=${foreignCursor}`, token);
+    const m = await call(`${PEOPLE}?cursor=not-a-cursor`, token);
+    expect(f.status).toBe(400);
+    expect(m.status).toBe(400);
+    // The same body but for the per-request id (no oracle: a foreign anchor reads exactly as garbage).
+    const sans = (b: Json) => ({ ...(b.error as Json), request_id: undefined });
+    expect(sans(f.body)).toEqual(sans(m.body));
+    expect(code(f)).toBe('field_worker.cursor_invalid');
+    // A refused cursor writes no line (13.1's convention — the refusal is before the wrapper).
+    expect(await auditRows(pid, 'field_worker.self_members_read')).toHaveLength(2);
+  });
+
+  it('QB5 (A): the key service down ⇒ 503 decrypt_unavailable; a stored name KMS rejects ⇒ 500 identity_unreadable; each writes the _rolled_back line', async () => {
+    const pid = await freshPariwar({ list: 'full' });
+    const mobile = randomMobile();
+    const w = await seedWorker(pid, mobile);
+    await seedPerson(pid, { code: w.code, name: 'Sita Devi' });
+    const token = await signIn(mobile);
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const dek = vi.spyOn(t.deps.encryption.kms, 'decryptDek');
+    try {
+      dek.mockRejectedValueOnce(Object.assign(new Error('unavailable'), { code: 14 }));
+      const a = await call(PEOPLE, token);
+      expect(a.status).toBe(503);
+      expect(code(a)).toBe('field_worker.decrypt_unavailable');
+      dek.mockRejectedValueOnce(Object.assign(new Error('bad envelope'), { code: 3 }));
+      const b = await call(PEOPLE, token);
+      expect(b.status).toBe(500);
+      expect(code(b)).toBe('field_worker.identity_unreadable');
+      expect(JSON.stringify(b.body)).not.toContain('Sita');
+    } finally {
+      dek.mockRestore();
+      err.mockRestore();
+    }
+    expect((await auditRows(pid, 'field_worker.self_members_read')).map((l) => l.response_status)).toEqual([200, 200]);
+    expect((await auditRows(pid, 'field_worker.self_members_read_rolled_back')).map((l) => l.response_status)).toEqual([500, 500]);
+  });
+
+  it('I2: a worker whose door has no code ⇒ an empty page, no member_attribution read, still one line naming no id', async () => {
+    const pid = await freshPariwar({ list: 'full' });
+    const mobile = randomMobile();
+    const w = await seedWorker(pid, mobile);
+    await seedPerson(pid, { code: w.code, name: 'Sita Devi' });
+    const token = await signIn(mobile);
+    const c = await t.pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query("SET LOCAL session_replication_role = 'replica'");
+      await c.query('DELETE FROM field_worker_attribution_codes WHERE pariwar_id = $1 AND field_worker_id = $2', [pid, w.id]);
+      await c.query('COMMIT');
+    } finally {
+      c.release();
+    }
+    const r = await call(PEOPLE, token);
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({ items: [], nextCursor: null });
+    expect((await auditRows(pid, 'field_worker.self_members_read')).map((l) => l.resource_locator)).toEqual([`field_worker/${w.id}`]);
+  });
+
+  // ── AC9 — own people only ───────────────────────────────────────────────────────────────────────────────────────────────────
+
+  it('AC9: two workers, two districts, two Pariwars, and a worker taken back (old code ended, new code) — each sees only their own current code', async () => {
+    const pa = await freshPariwar({ list: 'full' });
+    const pb = await freshPariwar({ list: 'full' });
+    const m1 = randomMobile();
+    const m2 = randomMobile();
+    const m3 = randomMobile();
+    const w1 = await seedWorker(pa, m1, { district: 'Patna' });
+    const w2 = await seedWorker(pa, m2, { district: 'Gaya' });
+    const w3 = await seedWorker(pb, m3);
+    // The same number taken back in Pariwar A: an ENDED registration (old code) and a NEW one (new code) — 13.1f.
+    const m4 = randomMobile();
+    const oldReg = await seedWorker(pa, m4, { state: 'terminated' });
+    const newReg = await seedWorker(pa, m4);
+    const p1 = await seedPerson(pa, { code: w1.code, name: 'A1' });
+    const p2 = await seedPerson(pa, { code: w2.code, name: 'B1' });
+    const p3 = await seedPerson(pb, { code: w3.code, name: 'C1' });
+    await seedPerson(pa, { code: oldReg.code, name: 'Old reg person' });
+    const p5 = await seedPerson(pa, { code: newReg.code, name: 'New reg person' });
+    const idsOf = async (m: string) => ((await call(PEOPLE, await signIn(m))).body.items as Json[]).map((i) => i.attributionId);
+    expect(await idsOf(m1)).toEqual([p1.attributionId]);
+    expect(await idsOf(m2)).toEqual([p2.attributionId]);
+    expect(await idsOf(m3)).toEqual([p3.attributionId]);
+    expect(await idsOf(m4)).toEqual([p5.attributionId]);
+    // A query id is ignored (the id is the guard's; the strict query refuses it outright).
+    const q = await call(`${PEOPLE}?fieldWorkerId=${w2.id}`, await signIn(m1));
+    expect(q.status).toBe(400);
+    expect(code(q)).toBe('request.validation');
+  });
+
+  // ── Refusals on the new route (13.3a I4 pattern) ────────────────────────────────────────────────────────────────────────────
+
+  it('refusals: no token / a garbage token ⇒ 401; a suspended worker ⇒ 403 field_worker.not_active', async () => {
+    const pid = await freshPariwar({ list: 'full' });
+    const mobile = randomMobile();
+    const w = await seedWorker(pid, mobile);
+    expect((await call(PEOPLE)).status).toBe(401);
+    expect((await call(PEOPLE, 'not-a-jwt')).status).toBe(401);
+    const token = await signIn(mobile);
+    expect((await call(PEOPLE, token)).status).toBe(200);
+    await setWorkerState(pid, w.id, 'suspended');
+    const r = await call(PEOPLE, token);
+    expect(r.status).toBe(403);
+    expect(code(r)).toBe('field_worker.not_active');
+  });
+});

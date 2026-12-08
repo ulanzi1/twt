@@ -311,6 +311,8 @@ export interface TestDepsOverrides {
   waOptInActivate?: AppDeps['waOptInActivate'];
   /** Story 3.17 — the `joining_fee_required` read (default: absent ⇒ the production `featureFlags.resolveFlagAudited`). */
   joiningFeeFlagRead?: AppDeps['joiningFeeFlagRead'];
+  /** Story 13.3b — the `field_worker_people_list` read (default: absent ⇒ the production `featureFlags.resolveFlagAudited`). */
+  fieldWorkerPeopleFlagRead?: AppDeps['fieldWorkerPeopleFlagRead'];
   /** Story 6.37b (DR1) — MSG91's delivery-report webhook tokens (default: disabled — 403 to everything). */
   smsReportWebhook?: SmsReportWebhookAuth;
   clock?: () => Date;
@@ -563,6 +565,7 @@ export function buildTestDeps(overrides: TestDepsOverrides = {}): TestDeps {
     waCodeTransport: waCodeFetch.transport,
     waOptInActivate: overrides.waOptInActivate ?? waOptIn.activateOptIn,
     ...(overrides.joiningFeeFlagRead ? { joiningFeeFlagRead: overrides.joiningFeeFlagRead } : {}),
+    ...(overrides.fieldWorkerPeopleFlagRead ? { fieldWorkerPeopleFlagRead: overrides.fieldWorkerPeopleFlagRead } : {}),
     smsReportWebhook: overrides.smsReportWebhook ?? SMS_REPORT_WEBHOOK_DISABLED,
     clock: overrides.clock ?? ((): Date => new Date()),
   };

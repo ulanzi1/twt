@@ -1619,4 +1619,4 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story`, 2026-12-07, worktree `.cl
   47981841821: success, 41/41 on attempt 1. BigDev's two owed copy reads were given AFTER the fast-forward (both *"Fine as is"*; the dated line above the
   "NOT evidenced" note). Task 9.1's records written after the landing, never ahead of it: roster Rows 64 / 26 / 49 / 53; `deferred-work.md`
   13.1 C1 / C8, 13.2 C5, 13.1a C3 and KD16; `epics.md` 13.3a and 13.1e. Open and NOT closed: R13.3a-1 .. -12; KD16 (row `13-3d`'s note);
-  KD17. Ledger 2026-12-08b. Records only.
+  KD17. `main`'s run for the records push (`4b707426`, run 47986101675): success, 41/41 on attempt 1. Ledger 2026-12-08b. Records only.

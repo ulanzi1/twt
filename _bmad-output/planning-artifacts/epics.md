@@ -8630,6 +8630,14 @@ is audited before anything is released; the index on `member_attribution (pariwa
 > (`member_attribution.captured_at`); on Submit, `-555`'s window applies. BigDev's reading confirmed; ⛔ longer switched off pending the
 > Panel (Row 64 (a) MET). The text above is kept as written.
 
+> ⭐ **2026-12-08 — create-story, then RULED, [`2026-12-08-563`](../../.decision-log.md#decision-2026-12-08-563) (author-commit) +
+> [`2026-12-08-564`](../../.decision-log.md#decision-2026-12-08-564)** (Trustee-ratified, DR + KB; *"Q1 B, Q2 A, Q3 A"*). Story file
+> `13-3b-field-worker-people-who-joined.md` (v1.4, ready-for-dev). A person erased before Submit leaves the list and counts (a correction —
+> erasure is a soft delete); a person who JOINED and is later erased keeps the line with the join day and the three steps, no name (Q1 B);
+> a person who paid but has not pressed Submit shows "Fee: paid" (Q2 A); the first count reads "Used your code" (`-554` item 7's label
+> superseded by name); the list has its own switch, `field_worker_people_list`, attested (Q3 A), OFF in production until Row 64 (b), (d),
+> (e). ⛔ built yet. The text above is kept as written.
+
 ### Story 13.3c: A Field Worker Plans Their Own Visits `[SURFACE]`
 
 > ⚠ **Added 2026-12-06** under [`2026-12-06-554`](../../.decision-log.md#decision-2026-12-06-554) (Story 13.3's QE1, QE6). The row is `13-3c-field-worker-visit-plan` (`backlog`). Source: Story 13.3

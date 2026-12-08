@@ -97,7 +97,9 @@ your name once you have given it, whether your identity has been checked, whethe
 contribution is made. Before you finish joining, your name shows for four months from the day you entered the code; once you press
 Submit, the app also shows the day you joined, and your name shows for four months from that day. After that, the app shows the day and
 the three steps only. It never shows your phone number, your ID, your documents, your nominee or your health answers. If you ask the
-Trust to erase your data, you disappear from the worker's list and counts."*
+Trust to erase your data before you finish joining, you disappear from the worker's list and counts. If you ask after you have joined,
+your name disappears from the worker's app, but the day you joined and the three steps stay on it. If you paid but did not finish
+joining, the app shows your fee as paid."*
 
 The last sentence has TWO halves (QB1). **(i) A person who has NOT pressed Submit:** the 2026-12-07 note's decisive fact — the part the
 Panel read — told them *"nothing in the system deletes their unfinished registration or the code they entered unless they ask to be
@@ -107,7 +109,8 @@ world the Panel was shown, built true by a predicate — a CORRECTION, recorded 
 **(ii) A person who JOINED and is later erased:** `-555` item 1 rules the date and the three steps *"for each person who joined"*, with no
 erasure exception — leaving them out NARROWS that ruling for a cohort, which is the Panel's (template §0; footgun #77(b)). Built as
 "left out" (the erasure-respecting default; whether a dated line may outlive an erasure is also counsel's, Row 64 (b)) and put to the
-Panel as a QUESTION (QB1 (ii), KD3); the switch stays `off` in production until it is answered. Reachability today: erasure is legal only from
+Panel as a QUESTION (QB1 (ii), KD3). ⭐ **RULED 2026-12-08 — [`2026-12-08-564`] Q1 B** (⛔ our suggestion): such a person STAYS — the
+day they joined and the three steps, no name, still counted; the person-words above are rewritten to it. Reachability today: erasure is legal only from
 `withdrawn` (unreachable while lock-in never ends — [[project_lock_in_never_ends_no_active_members]]) or for a `terminated` overlay
 (`member/rtbf-legality.ts`), so the sentence describes a route only a terminated member can take today.
 
@@ -153,10 +156,10 @@ Niyamavali is a rulebook, never a blocker ([[feedback_niyamavali_rulebook_not_sp
 | # | Edge | Whose | Why |
 |---|---|---|---|
 | 1 | What a line shows, and for how long | the PANEL — RULED (`-555`, `-556`) | a disclosure about a person |
-| 2 | An erased person (QB1) | (i) NOT Submitted: author, a TOLD correction · (ii) JOINED, then erased: the PANEL (a question; built "left out", go-live waits) | (i) the note's decisive fact told the Panel erasure removes the code; leaving them out builds that world · (ii) `-555` item 1 lists *"each person who joined"* with no erasure exception — leaving them out is a narrowing for a cohort |
-| 3 | The go-live switch (QB2) | author chooses (A) / (B); (A) then needs a TRUSTEE ATTESTATION | `governance_boundary.yaml` ADMISSION WORKFLOW: every new flag behaviour needs a Trustee attestation in `.decision-log.md`, an `allow` entry, a `count` bump and a `FLAG_DEFAULTS` key; precedent `joining_fee_required` — author-admitted un-attested (`-524` item 1), attested by the Panel (`-525` P6 A) |
+| 2 | An erased person (QB1) | (i) NOT Submitted: author, a TOLD correction (`-563` item 1) · (ii) JOINED, then erased: the PANEL — RULED `-564` Q1 B (the line stays, no name) | (i) the note's decisive fact told the Panel erasure removes the code; leaving them out builds that world · (ii) `-555` item 1 lists *"each person who joined"* with no erasure exception — leaving them out is a narrowing for a cohort |
+| 3 | The go-live switch (QB2) | author chose (A) (`-563` item 2); ATTESTED by the Panel (`-564` Q3 A) | `governance_boundary.yaml` ADMISSION WORKFLOW: every new flag behaviour needs a Trustee attestation in `.decision-log.md`, an `allow` entry, a `count` bump and a `FLAG_DEFAULTS` key; precedent `joining_fee_required` — author-admitted un-attested (`-524` item 1), attested by the Panel (`-525` P6 A) |
 | 4 | Identity checked before Submit (QB3) | author | a correction of the parent's build default to the data; the 2026-12-07 note's PREAMBLE (not option A) said the steps are *"mostly "not yet""* before Submit — so a "yes" is within what the Panel was shown |
-| 4b | A person who PAID but has not pressed Submit (QB6) | the PANEL — a non-blocking confirm | two ruled rows of the `-555` fee table overlap for this group ("not yet Submitted → Fee: not paid" vs "paid → Fee: paid"); choosing between ruled rows is not the author's |
+| 4b | A person who PAID but has not pressed Submit (QB6) | the PANEL — RULED `-564` Q2 A ("Fee: paid") | two ruled rows of the `-555` fee table overlap for this group ("not yet Submitted → Fee: not paid" vs "paid → Fee: paid"); choosing between ruled rows is not the author's |
 | 5 | Month-end arithmetic for "four calendar months" (QB4) | author, recorded | an implementation of ratified words; named so a reader can object |
 | 6 | Pre-3.15 rows (F4) | author, recorded | `-556` consequence 1 hands it to this create-story |
 | 7 | New worker-facing words (the counts, "See the people", the empty / offline lines, "has not finished joining") | author; Hindi read by BigDev before landing; "Has not finished joining" and the first count's new label also TOLD (KD3) | worker-facing chrome, NOT member-facing words; no new fact about a person beyond the ruling (a missing join date already says it) — but "Has not finished joining" is a NEW author line in the join-date slot (the 2026-12-06 note's "Still uncertain" offered a *"Not yet joined"* line as a REPLACEMENT for the fee step — a different thing; this row shows both), and the first count's label supersedes `-554` item 7's words |
@@ -374,7 +377,7 @@ Niyamavali is a rulebook, never a blocker ([[feedback_niyamavali_rulebook_not_sp
 
 | Parent says | Found | This row does |
 |---|---|---|
-| AC7: *"an ERASED member (FK cascade) disappears"* | erasure is a soft delete; both rows stay; the name becomes an encrypted `[anonymized]` (F6) | QB1: exclude `members.state = 'anonymized'` from lines AND counts, by an explicit predicate; never decrypt such a row |
+| AC7: *"an ERASED member (FK cascade) disappears"* | erasure is a soft delete; both rows stay; the name becomes an encrypted `[anonymized]` (F6) | QB1: an erased person who had NOT pressed Submit is left out of lines AND counts (`-563` item 1); one who had JOINED keeps the line — date and steps, `name: null`, counted (`-564` Q1 B); never decrypt an `anonymized` member |
 | AC7: *"A person who has not pressed Submit … the other two `false`"* | DigiLocker identity is checked at the identity step, before Submit (F7) | QB3: each step from the data, before and after Submit; first contribution before Submit is unreachable and simply reads the ledger |
 | AC7 / Names: `listAttributedForCode` with an opaque keyset cursor on `captured_at DESC, attribution_id DESC` | a cursor carrying `captured_at` hands the worker a code-entry timestamp (TR1) | the cursor carries the `attribution_id` ONLY; the server checks the anchor EXISTS within the worker's own rows (no state filter), then re-reads its `captured_at` |
 | AC9 / `-554` item 7: the first count is *"joined with your code"* | `-555` defines "joined" as pressing Submit; the count includes people before Submit (I9) | the field is `usedCode`, the label *"Used your code"*; `-554` item 7's label and parent AC9 SUPERSEDED BY NAME in the author-commit; TOLD (KD3) |
@@ -384,7 +387,7 @@ Niyamavali is a rulebook, never a blocker ([[feedback_niyamavali_rulebook_not_sp
 | I7: *"no Tier-1 decrypt on a worker route"* | superseded for this read by `-555` consequence 1 | the people read decrypts; I7 holds for every other worker route (I6 here) |
 | 13.3a I11 *"its allow-list is EMPTY here — `13-3b` adds `home.notAPaymentStatement` by name"* | the mobile render scan has no allow-list mechanism at all, and the house key style is snake_case (F3, F25) | the key is `home.not_a_payment_statement` (the parent's name, re-spelled to the house style — named); Task 6.4 adds an English JSON scan with exactly ONE allow-listed key, and the render test, given a counts fixture, strips exactly that one rendered line |
 
-## ❓ Build decisions QB1–QB6 — BigDev's ANSWERED 2026-12-08 and recorded in [`2026-12-08-563`] (committed alone, `d7ca2f3a`); QB1 (ii) and QB6 OWED to the Panel
+## ❓ Build decisions QB1–QB6 — ALL ANSWERED 2026-12-08: BigDev's in [`2026-12-08-563`] (alone, `d7ca2f3a`); the Panel's (QB1 (ii), QB6, the QB2 attestation) in [`2026-12-08-564`] (alone, `74a06faa`)
 
 ⭐ **QB1 — an erased person.** Built: **not listed and not counted** — the read joins `members` and excludes `state = 'anonymized'`; no
 decrypt is attempted. Two halves, two owners (see Policy meaning): **(i) not Submitted — ANSWERED 2026-12-08, BigDev: *"confirmed."*
@@ -392,7 +395,9 @@ decrypt is attempted. Two halves, two owners (see Policy meaning): **(i) not Sub
 author-commit, and TELLS the Panel — not asks; cost: the count can drop unexplained); recorded in `-563` item 1:** what the Panel was shown
 (the 2026-12-07 note's decisive fact: *"nothing in the system deletes their unfinished registration or the code they entered unless they
 ask to be forgotten"*), built true by a predicate because the premise is false (F6) — a CORRECTION, TOLD (KD3). **(ii) joined, then
-erased — the PANEL's (a question, KD3):** (A) left out — built, recommended to put (the person asked to be forgotten; a recruiter keeps
+erased — the PANEL's — ⭐ RULED `-564` Q1 B (*"by DR and KB / Q1 B, Q2 A, Q3 A"*; ⛔ our suggestion, which was A): the line STAYS
+with the day they joined and the three steps, NO name, still counted (the counts reading is the session's, `-564` item 1). The options as
+put:** (A) left out — built, recommended to put (the person asked to be forgotten; a recruiter keeps
 no dated line about them); (B) the date and the three steps stay, no name (`-555` item 1 as worded); *cost of (B):* a dated progress
 line about a person who asked to be forgotten, and a nameless line among named ones tells the worker that person erased their data. The
 flag stays `off` in production until (ii) is answered. *Cost of the build, either half:* the worker's count can go DOWN after an
@@ -405,8 +410,8 @@ This row's go-live waits on Row 64 (b) (counsel on names), (d) and the (e) dated
 default OFF, per Pariwar, `flipAuthority: 'super_admin'` — recommended:** admitted by the author-commit UN-ATTESTED (the `-524` item 1
 shape: the `allow` entry as `kind: member_flow` with a rationale that names the classification as the closest fit and itself a
 governance act, `count` 7 → 8, `EXPECTED_BAR_HASH` re-pinned, `adr:` citing the author-commit), with a Panel ATTESTATION question carried
-in the next note (the `-525` P6 shape); in PRODUCTION the flag may not leave `off` in any Pariwar until that attestation, the Panel's
-answers to QB1 (ii) and QB6, and Row 64 (b), (d) and (e) are recorded (a throwaway dev / device-pass DB may walk it — Task 7.1); and, as
+in the next note (the `-525` P6 shape) — ⭐ ATTESTED 2026-12-08, `-564` Q3 A (*"Attested; a Super Admin turns it on"*); in PRODUCTION the flag may not leave `off` in any Pariwar until that attestation, the Panel's
+answers to QB1 (ii) and QB6 (those three RECORDED in `-564` — what remains is Row 64 (b), (d) and (e)), and Row 64 (b), (d) and (e) are recorded (a throwaway dev / device-pass DB may walk it — Task 7.1); and, as
 `-524` item 1's rule (c) says for `joining_fee_required`, a GLOBAL version in any state but `off` / `rolled_back` is a violation (a
 global flip route exists: `POST /api/v1/global/feature-flags/:flagKey/versions`) — the rationale and description say so.
 While OFF (or unreadable — fail closed): `/me` returns `counts: null`, `/me/members` answers 404 `field_worker.people_unavailable` (NEW)
@@ -437,7 +442,7 @@ and messages are NOT — they are thrown only by `decryptFieldWorkerField` (the 
 KMS outage would look like a ruling. A decrypted value equal to `ANONYMIZED_SENTINEL` (a race with an erasure between the page read and
 the decrypt) is NOT a failure: that line's name is `null` (defence in depth behind QB1).
 
-⭐ **QB6 — a person who PAID but has not pressed Submit (the PANEL's — a non-blocking confirm).** Reachable (F9 [H]): a receipt committed,
+⭐ **QB6 — a person who PAID but has not pressed Submit (the PANEL's) — ⭐ RULED `-564` Q2 A: "Fee: paid".** Reachable (F9 [H]): a receipt committed,
 no joining event. Two ruled rows of `-555`'s fee table overlap: *"has not yet pressed Submit → Fee: not paid"* and *"Fee: paid"*. (A)
 **"Fee: paid" — recommended to put:** it is true, and the line already says "Has not finished joining"; *cost:* a ruled row read
 narrowly. (B) "Fee: not paid" (the not-yet-Submitted row, literally); *cost:* tells the worker something false about a person who paid.
@@ -452,8 +457,11 @@ NOT built (QE10).
 ## Invariants (I) — this row's
 
 - **I1 — one line per person who entered the worker's code, in the worker's Pariwar, and nobody else.** Lines are `member_attribution`
-  rows with `pariwar_id = <the guard's Pariwar>` AND `attribution_source = <the code the door returned>` AND the member NOT `anonymized`
-  (QB1). The code comes ONLY from `readAttributionCodeForRequest(request, scopeTx, { fieldWorkerId })` with the guard's id — never a
+  rows with `pariwar_id = <the guard's Pariwar>` AND `attribution_source = <the code the door returned>`, LEAVING OUT a member who is
+  `anonymized` AND has NO first joining event (erased before Submit — QB1 (i), `-563` item 1) and KEEPING an `anonymized` member who HAS one
+  (erased after joining — `-564` Q1 B; the events log, receipts, ledger and identity columns survive erasure: events are append-only,
+  `anonymize.ts` scrubs only PII columns). One predicate, shared by the page and the counts: `NOT (m.state = 'anonymized' AND NOT EXISTS
+  (<the first-joining-event probe>))` — the probe served by `events_log (pariwar_id, stream_id, event_version)`. The code comes ONLY from `readAttributionCodeForRequest(request, scopeTx, { fieldWorkerId })` with the guard's id — never a
   parameter (parent I3). A 13.1f "taken back" worker has a NEW id and a NEW code, so their old code's people are NOT theirs (unchanged).
 - **I2 — the strict line.** Each line is EXACTLY `{ attributionId, name: string | null, joinedOn: 'YYYY-MM-DD' | null, identityChecked:
   boolean, fee: 'paid' | 'not_paid' | 'not_paid_optional', firstContribution: boolean }` (`.strict()`); the page is EXACTLY `{ items,
@@ -466,9 +474,11 @@ NOT built (QE10).
 - **I3 — the windows, server-side, before any decrypt.** `joinedOn` = the IST date of the FIRST joining event (`from_state =
   'pending-fee'`), `null` before Submit. `name` is decrypted and returned ONLY when a KYC row exists AND `today_IST < start_IST + 4 calendar
   months` (QB4) — `start_IST` = `joinedOn` if not null, else the IST date of `captured_at`. A row outside its window is NEVER decrypted
-  (the KMS spy proves zero decrypts for it). After Submit only the Submit window applies (`-556`: *"the name then follows"* `-555`).
-- **I4 — the fee step.** `paid` if any receipt exists for the member (wins — INCLUDING a person who paid but has not pressed Submit, QB6
-  (A), pending the Panel's confirm); else `not_paid_optional` if the first joining event is `member.joining_submitted`; else `not_paid`
+  (the KMS spy proves zero decrypts for it). After Submit only the Submit window applies (`-556`: *"the name then follows"* `-555`). An
+  `anonymized` member's `name` is ALWAYS `null` and their ciphertext is never selected (`-564` Q1 B: *"no name"*) — decided in SQL, not by
+  decrypting the sentinel.
+- **I4 — the fee step.** `paid` if any receipt exists for the member (wins — INCLUDING a person who paid but has not pressed Submit, RULED
+  `-564` Q2 A); else `not_paid_optional` if the first joining event is `member.joining_submitted`; else `not_paid`
   (every other person who has not pressed Submit). NEVER the flag's value today, NEVER a per-row `readJoiningFeeRequired` (parent AC7).
 - **I5 — the name shown whole and uniform.** The stored KYC name, display whitespace collapsed, for EVERY line alike — never shortened,
   never initialled ([[feedback_never_mangle_member_names]]), and NEVER passed through the deceased presentation transform (F16): a line
@@ -486,8 +496,8 @@ NOT built (QE10).
   `field_worker.self_home_read` emit (counts included). With the switch OFF, no people audit line is written (no read happens).
 - **I8 — withheld, and red against mutants.** The contracts and source tests of I2 are RED against a mutant that adds a phone, a UTR, a
   member id or `captured_at`, and the window tests are RED against a mutant that shows a name outside its window (after Submit AND before).
-- **I9 — counts are over ALL lines, server-side.** `countAttributedForCode` returns the four numbers over every non-anonymized row for the
-  code (never one page): `usedCode` = all lines (people who entered the code — before Submit included; the 2026-12-07 note only IMPLIED
+- **I9 — counts are over ALL lines, server-side.** `countAttributedForCode` returns the four numbers over every LINE of I1 for the code —
+  an erased JOINED person counted, an erased not-Submitted person not (`-564` item 1) — never one page: `usedCode` = all lines (people who entered the code — before Submit included; the 2026-12-07 note only IMPLIED
   this, in option C's cost *"the counts on their home leave such people out"* — so the label supersedes `-554` item 7's *"joined with your
   code"* BY NAME and is TOLD, KD3); `identityChecked`, `feePaid` (= `fee === 'paid'`), `firstContribution`. One statement, using the SAME
   step definitions as the page (a shared SQL fragment); because one statement must compute identity IN SQL, the LOCKSTEP test SQL ⇔
@@ -501,7 +511,9 @@ NOT built (QE10).
   todayInIst(new Date(writtenAt))` (the existing `lib/peer-request.ts` helper), judged at RENDER time and in the READER (so an open screen
   drops names at IST midnight); otherwise the saved lines render WITHOUT names (date and steps only). The rule trusts the phone's clock —
   a skewed clock can show a name up to the skew past the server's midnight; recorded, not fixed. Cleared at every `forgetWorker` site, on
-  a 404 `field_worker.people_unavailable`, and whenever `/me` answers `counts: null`.
+  a 404 `field_worker.people_unavailable`, and whenever `/me` answers `counts: null`. Residual, recorded (`-564` "Not covered"): a phone
+  that saved page 1 before a person's erasure shows that name offline until the end of that IST day at most — the same-day rule bounds
+  it; nothing pushes an erasure to the phone.
 - **I12 — the widened `/me` and installed 13.3a clients.** `createFieldWorkerClient.me` parses with the strict `FieldWorkerSelfHome`, so a
   13.3a build fails on ANY new key (even `counts: null`). Premise recorded in Row 64 (Task 8): no 13.3a mobile build reaches a worker in
   production before this row's build (nothing is in production — [[project_not_in_production_merge_is_not_golive]]). Row 13-3c's
@@ -527,13 +539,15 @@ NOT built (QE10).
    yet, fee `not_paid`); a DigiLocker person before Submit (name, identity yes); a fee-optional Submit without paying
    (`not_paid_optional`, `joinedOn` set); the flag switched ON after that Submit (still `not_paid_optional`); a payer (`paid`); a reversed
    contribution (`false`); a renewal `member.vyawastha_shulk_paid` with another `from_state` does NOT change `joinedOn`; a person with a
-   receipt and NO joining event (paid, not Submitted — QB6) reads `fee: 'paid'`, `joinedOn: null` (or as the Panel answers).
+   receipt and NO joining event (paid, not Submitted — RULED `-564` Q2 A) reads `fee: 'paid'`, `joinedOn: null`.
 4. **The windows.** Live-DB legs with `today` read from the DB ([[project_ist_vs_utc_test_date_window]]): after Submit — the name on
    `start + 4 months − 1 day`, gone on `start + 4 months`; before Submit — the same from the code-entry day; a person who presses Submit
    inside the code-entry window moves to the Submit window; a month-end start (31 Oct) ends on 28 Feb (QB4). A KMS spy proves ZERO
    decrypts for every out-of-window line and for every line with no KYC row (I3, I6).
-5. **Erased, withdrawn, deceased.** An anonymized member (erased from `withdrawn` AND erased as a `terminated` overlay) is in no page and
-   no count and is never decrypted (QB1 — (ii) as the Panel answers); a withdrawn / terminated / deceased member is listed with their steps, and the deceased line's name is the stored name, not a
+5. **Erased, withdrawn, deceased.** An `anonymized` member WITHOUT a first joining event (erased before Submit) is in no page and no
+   count (`-563` item 1); an `anonymized` member WITH one (erased after joining — legs for BOTH erasure routes, `withdrawn` and a
+   `terminated` overlay) is listed with `joinedOn` and the three steps as recorded, `name: null` even inside the four months, and counted
+   (`-564` Q1 B); NO `anonymized` member is ever decrypted (KMS spy: zero); a withdrawn / terminated / deceased member is listed with their steps, and the deceased line's name is the stored name, not a
    shielded form (I5).
 6. **Audited.** One chained `field_worker.self_members_read` line per people read, written BEFORE the response, locator and payload hash
    per I7 (a full named page's locator under 1024 chars); a forced KMS-unavailable decrypt answers 503 `field_worker.decrypt_unavailable`
@@ -599,10 +613,11 @@ NOT built (QE10).
   - [ ] 0.1 `git fetch origin`; re-verify F1–F26 by FUNCTION at the tip; re-run the number scan over every ref and worktree (decision,
     migration + journal `when`, ledger letter, capability-bar `count`); re-grep `.decision-log.md` from `-562` on for "13.3b" / "13-3b" /
     "field worker". Confirm no new writer of `member_attribution` and no new erasure path. Re-trace QB6's reachability by function (a
-    receipt committed with no joining event — F9 [H]); if unreachable, record why and drop QB6.
+    receipt committed with no joining event — F9 [H]) and record it; RULED `-564` Q2 A either way. Confirm erasure still keeps the
+    events log, receipts, ledger and identity columns (the `-564` Q1 B line depends on it).
   - [x] 0.2 Put QB1 (i) (confirm — ANSWERED 2026-12-08: *"confirmed."*), QB2 (ASK — ANSWERED: *"QB2 A, QB3-QB5 as recommended"*) and QB3–QB5 (as a set) to BigDev; record each answer VERBATIM in this file (next version),
     with the Names / ACs / Tasks rewritten to the answers in the SAME commit ([[feedback_spec_edits_must_propagate_to_tasks]]) — e.g. QB2
-    (B) strikes AC8, Task 2.3 and the QB2 attestation question. QB1 (ii) and QB6 are NOT BigDev's: they are put to the Panel (KD3); build the recommended default meanwhile, go-live waits.
+    (B) strikes AC8, Task 2.3 and the QB2 attestation question. QB1 (ii) and QB6 are NOT BigDev's: they were put to the Panel (KD3) and RULED `-564` (Q1 B, Q2 A, Q3 A).
   - [x] 0.3 The author-commit — DONE: `2026-12-08-563`, committed ALONE as `d7ca2f3a` (>= `-563`), committed ALONE, `.decision-log.md` first ([[feedback_governance_commits_precede_implementation]]):
     QB1–QB5 as answered; under QB2 (A), the flag's UN-ATTESTED admission (the `-524` item 1 shape) and the attestation question owed;
     `-554` item 7's first-count label and parent AC9 SUPERSEDED BY NAME ("Used your code", counting people before Submit); `-555`
@@ -633,8 +648,9 @@ NOT built (QE10).
     runs an explicit anchor-EXISTS check restricted to `pariwar_id = $p AND attribution_source = $code` with NO state filter (an erased
     anchor stays valid) and throws the same error when it finds nothing; only then the keyset page on the anchor's `(captured_at,
     attribution_id)` (TR1). A NULL anchor must never reach the row comparison (it would yield an empty 200).
-  - [ ] 1.4 Domain tests: the window boundaries (QB4) with `today` from the DB; the fee states incl. paid-not-Submitted (QB6); renewal
-    events ignored; the anonymized exclusion (both erasure routes); a foreign anchor and an erased anchor; the counts equal to a full scan
+  - [ ] 1.4 Domain tests: the window boundaries (QB4) with `today` from the DB; the fee states incl. paid-not-Submitted (`-564` Q2 A); renewal
+    events ignored; erasure (both routes): an erased not-Submitted person absent from page and counts, an erased JOINED person present
+    with `name: null` inside the window and counted (`-564` Q1 B), zero decrypts for either; a foreign anchor and an erased anchor; the counts equal to a full scan
     of the page function (lockstep, I9); the MANDATORY LOCKSTEP test SQL identity ⇔ `isKycIdentityVerified` over every
     `member_kyc_verification_strength` value × `trusteeVerified` (I9, F7); a SOURCE test that the reads select none of I2's withheld
     columns (`tr`, `utr`, `amount_inr`, `payment_method`, `paid_at`, phone / ID columns), RED against a planted mutant (I8); the EXPLAIN
@@ -660,13 +676,13 @@ NOT built (QE10).
     `/me`: counts via `countAttributedForCode` (in the scope tx, BEFORE its existing emit) when the switch is ON; `null` when OFF or the
     flag read throws.
   - [ ] 2.3 The switch (QB2 (A) only), in ONE commit: `field_worker_people_list` in `FLAG_DEFAULTS` (`state: 'off'`, `fallbackDefault:
-    false`, `owner: 'solo-builder'`, a `deadBy`, a ≤ 512-char description naming Row 64 (b) and the owed attestation, `flipAuthority:
+    false`, `owner: 'solo-builder'`, a `deadBy`, a ≤ 512-char description naming Row 64 (b) and the attestation (`-564` Q3 A), `flipAuthority:
     'super_admin'`); `governance_boundary.yaml` — a new `allow` entry `{ kind: member_flow, artifact: field_worker_people_list, rationale,
-    adr: <the author-commit id> }` whose rationale says what it toggles, why that is safe without a code review, that `member_flow` is
-    the closest fit and itself a governance act (the `restoration_discipline_imposition` wording), that it is UN-ATTESTED-PENDING (the
-    `-069` / `-524` item 1 shape — a recorded departure from the yaml's "MUST carry … Trustee attestation", no backfill), and that a
-    global version is a violation; `count: 7` → `8`; `capability-bar.test.ts` `EXPECTED_BAR_HASH` re-pinned (its comment says how; the
-    attestation will need a SECOND re-pin when the rationale records it). `feature_flag.flip` is held by `pariwar_admin` today
+    adr: Decision 2026-12-08-563 (admission) + Decision 2026-12-08-564 Q3 A (attestation) }` whose rationale says what it toggles, why
+    that is safe without a code review, that `member_flow` is the closest fit and itself a governance act (the
+    `restoration_discipline_imposition` wording), that it was admitted un-attested-pending by `-563` and ATTESTED by `-564` Q3 A (*"a
+    Super Admin turns it on"*), and that a global version is a violation; `count: 7` → `8`; `capability-bar.test.ts` `EXPECTED_BAR_HASH`
+    re-pinned ONCE (its comment says how — the flag is not yet built, so the attested rationale goes in at first write). `feature_flag.flip` is held by `pariwar_admin` today
     (`-525`'s consequence for `joining_fee_required`: how its Super-Admin-only rule is enforced was left to BigDev): enforce `flipAuthority: 'super_admin'` the way that flag does — re-read at Task 0.1; the reader beside the handlers in the
     `joining-fee-seam.ts` shape (`deps.serviceDb`, outside the scope tx, context `{ pariwarId }`, a deps test seam); the NEW error
     `ApiError(404, 'field_worker.people_unavailable', …)` and its OpenAPI `errorResponse(...)` (there is no central catalogue). Run the
@@ -750,7 +766,7 @@ NOT built (QE10).
     `/p/$pariwarId/feature-flags` as a super_admin (rationale mandatory); OFF = `rolled_back`. API with `MEMBER_ACCESS_TTL_MS=120000` so a
     401 refresh lands mid-list. Pixel_9 AVD, Hindi, TalkBack:
     sign in as a worker → home with counts and the not-a-payment line → See the people → a named line, a not-joined line, a line past its
-    window → Show more (and a Show more with the API frozen — pages kept) → offline cold start (twice) → the next IST day offline (names
+    window, an erased joined person's line (no name — erase through the real route on the throwaway DB) → Show more (and a Show more with the API frozen — pages kept) → offline cold start (twice) → the next IST day offline (names
     gone) → a suspended worker with both queries in flight (the refused screen once; Back stays on login) → sign-out clears both
     snapshots. Then the switch `rolled_back`: no counts, no button, the people snapshot cleared, the unavailable view if opened. Maximum font
     size; 360 dp by `wm size` / `wm density` (reset after). TalkBack text via TAB / D-pad focus with TTS off; announcements proved with
@@ -833,7 +849,10 @@ Task 0.1; `field_worker.people_unavailable` is the only new one.
 
 - **KD1** — FR-53's push when a person crosses a step: a later row (parent QE9); NOT built.
 - **KD2** — counsel (Row 64 (b)): the worker as a data processor of NAMES, before and after joining; the privacy-policy notice. Go-live waits.
-- **KD3** — owed to the Panel — 2026-12-08: SENT as its own note (BigDev: *"Hindi is fine, note sent"*; ⏳ awaiting the ruling) (`_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-08-13-3b-people-list-open-points.md`: Q1 = QB1 (ii), Q2 = QB6, Q3 = the attestation, T1–T4 the told lines; 13.3a's KD16 stays with row `13-3d`'s note) — each in its own lane
+- **KD3** — owed to the Panel — 2026-12-08: SENT as its own note (BigDev: *"Hindi is fine, note sent"*) and RULED the same day,
+  `2026-12-08-564` (*"by DR and KB / Q1 B, Q2 A, Q3 A"*): Q1 B (an erased joined person stays, no name), Q2 A, Q3 A (attested); T1–T4
+  drew no objection (silence, ⛔ approval). DISCHARGED, except two new TOLD-owed items for the NEXT note: the counts reading of Q1 B (an
+  erased joined person stays counted — `-564` item 1) and the phone's same-day residual (I11). (`_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-08-13-3b-people-list-open-points.md`: Q1 = QB1 (ii), Q2 = QB6, Q3 = the attestation, T1–T4 the told lines; 13.3a's KD16 stays with row `13-3d`'s note) — each in its own lane
   ([[feedback_told_line_must_not_carry_panel_choice]]). TOLD (corrections / author lines): QB1 (i) — *"we told you that nothing removes
   an unfinished registration or its code unless the person asks to be forgotten; erasure in fact keeps the records and blanks the name — so
   we built what you were told: a person who erases their data before pressing Submit leaves the worker's list and counts"*; the first
@@ -909,6 +928,10 @@ Task 0.1; `field_worker.people_unavailable` is the only new one.
 - 2026-12-08 — the KD3 Panel note SENT (BigDev: *"Hindi is fine, note sent"* — the T2 / T3 Hindi drafts read and accepted as written):
   `trustee-panel-routing-note-2026-12-08-13-3b-people-list-open-points.md`; E4 re-run after sending on `e1b17cea`, all nine returned
   results. ⏳ Awaiting the ruling on Q1 (QB1 (ii)), Q2 (QB6), Q3 (the attestation). The build is unaffected; go-live waits.
+- 2026-12-08 — RULED, `2026-12-08-564` (Trustee-ratified, DR + KB; *"by DR and KB / Q1 B, Q2 A, Q3 A"*), committed ALONE (`74a06faa`).
+  Q1 B is ⛔ our suggestion: an erased person who had JOINED keeps the line (date + steps, no name, counted) — I1, I3, I9, AC5, Tasks 1.4,
+  7.1 rewritten to it in v1.4; Q2 A and Q3 A match the build. The flag's production go-live now waits on roster Row 64 (b), (d), (e)
+  only. No code.
 
 ### File List
 
@@ -946,3 +969,8 @@ Task 0.1; `field_worker.people_unavailable` is the only new one.
   `2026-12-08-563` committed ALONE (`d7ca2f3a`) — QB1 (i), QB2 (A) UN-ATTESTED-PENDING, QB3–QB5, the first count's label superseding
   `-554` item 7 by name, the recorded readings (`-556` consequence 1; `-555` consequence 1's "batched"; the split ruled strings; the
   corrections table). Tasks 0.2 / 0.3 checked. No AC or Task text changes — v1.1 was already written to the recommended answers. No code.
+- **v1.4 — 2026-12-08 —** the Panel's ruling `2026-12-08-564` (Q1 B, Q2 A, Q3 A) built into the spec: Policy meaning (the person's
+  words), the §0 table, QB1 (ii) / QB2 / QB6 marked RULED; I1 (one shared predicate — leave out `anonymized` WITHOUT a first joining
+  event, keep it WITH one), I3 (`name: null` for every `anonymized` member, decided in SQL), I4, I9 (counted), I11 (the same-day residual),
+  AC3, AC5, the corrections table, Tasks 0.1, 0.2, 1.4, 2.3 (the attested rationale, one pin), 7.1; KD3 discharged, two new told items
+  owed. The note's ruling block filled. No code.

@@ -1,5 +1,7 @@
 # Trustee Panel routing note — a field worker's list of the people who used their code: a person who is erased after joining, a person who paid but has not finished joining, and the switch that keeps the list off
 
+> **Status: SENT and RULED 2026-12-08 — [Decision 2026-12-08-564](../../.decision-log.md#decision-2026-12-08-564)** (Trustee-ratified,
+> DR + KB; relayed by BigDev). The SENT line below is kept.
 > **Status: SENT 2026-12-08** (BigDev: *"Hindi is fine, note sent"*). Not recorded: the channel, the send time, and whether the text sent
 > is identical to this file as committed at `e1b17cea`. Owed item (1) DONE — BigDev: *"Hindi is fine"* (both drafts, T2 and T3, as written;
 > BigDev's read of the drafts, ⛔ your approval of the words). Owed item (2): the E4 commands were run AFTER sending, on `e1b17cea`: all nine
@@ -41,10 +43,19 @@ They are questions about people, ⛔ about code.
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-08 — Decision `2026-12-08-564` (Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new
-> decision id. Everything below is then kept **unedited** as the questions **as they were put** ([[feedback_supersede_never_reinterpret]]).
+> As relayed by BigDev: *"by DR and KB / Q1 B, Q2 A, Q3 A"*.
+>
+> - **Q1 — B** (⛔ our suggestion, which was A): a person who joined and is later erased keeps their line — the day they joined and the
+>   three steps, no name. Read as still counted (the line stays) — the session's reading, to be told.
+> - **Q2 — A** (our suggestion — a match): a person who paid but has not finished joining shows *"Fee: paid"*.
+> - **Q3 — A** (our suggestion — a match): the switch is attested; a Super Admin turns it on, Pariwar by Pariwar, with a written reason.
+> - T1–T4 drew no objection (silence, ⛔ approval of the words).
+>
+> ⚠ ⛔ NOT covered (see the decision): counsel's questions (Row 64 (b)), now including whether a dated line may outlive an erasure; a
+> phone's offline copy keeping an erased person's name until the end of that day.
+> Everything below is **unedited** — the questions **as they were put** ([[feedback_supersede_never_reinterpret]]).
 
 ---
 

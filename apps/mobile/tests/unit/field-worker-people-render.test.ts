@@ -4,11 +4,13 @@
 // the worker API and session mocked, MMKV a Map):
 //   · each line: the name WHOLE when sent, the joined day (Latin digits, the locale's month) or "Has not finished joining", the three steps
 //     with the Panel's RULED words (each ROW one labelled unit — V6, BigDev's F-TB1 ruling); empty, loading, error, 404 unavailable (the
-//     copy cleared) — each announced;
+//     copy cleared, `counts: null` written into the home's cached `/me`, ⛔ a refetch) — each announced (the empty one since code review round 4: it was claimed here and
+//     not asserted);
 //   · "Show more" appends the next page and announces it; a failed "Show more" KEEPS the pages, says so, retries only the next page, and
 //     never swaps in the offline copy;
 //   · OFFLINE with no live pages: page 1 from the copy, "last updated", the offline line, NO "Show more"; names only on the copy's IST day
-//     — hidden the next IST day, and DROPPED on an OPEN screen when IST midnight passes;
+//     — hidden the next IST day, and DROPPED on an OPEN screen when IST midnight passes; an EMPTY copy shows the empty line; "Try again"
+//     keeps the copy on screen while it retries, and announces the retry (code review round 4);
 //   · the copy is written from a successful page 1 only; the settled people query is never dehydrated (`gcTime: 0` — TR9);
 //   · nothing money in the rendered English with all three fee states.
 // jsdom cannot prove focus, layout at font 2.0 or TalkBack — the device pass does (Task 7).
@@ -187,7 +189,7 @@ describe('the people page — lines (AC11)', () => {
     spy.mockRestore()
   })
 
-  it('empty ⇒ the empty line (outside the list); loading ⇒ the spinner, announced', async () => {
+  it('empty ⇒ the empty line (outside the list), ANNOUNCED; loading ⇒ the spinner, announced', async () => {
     let resolve!: (v: unknown) => void
     mock.people.mockReturnValueOnce(new Promise((r) => (resolve = r)))
     renderIn()
@@ -198,6 +200,16 @@ describe('the people page — lines (AC11)', () => {
     await settle()
     expect(screen.getByTestId('field-worker-people-empty')).toHaveTextContent(fw('people.empty', 'hi'))
     expect(screen.queryByTestId('field-worker-people-list')).toBeNull()
+    // AC11 / checklist 13 (d) — the empty state is SPOKEN, once (code review round 4: "Loading", then silence).
+    expect(mock.announce.mock.calls.filter(([m]) => m === fw('people.empty', 'hi'))).toHaveLength(1)
+  })
+
+  it('a non-empty page 1 does NOT announce the empty line (the control)', async () => {
+    mock.people.mockResolvedValueOnce({ items: [line(1)], nextCursor: null })
+    renderIn()
+    await settle()
+    expect(screen.queryByTestId('field-worker-people-empty')).toBeNull()
+    expect(mock.announce).not.toHaveBeenCalledWith(fw('people.empty', 'hi'))
   })
 
   it('a failed first page (not offline) ⇒ the error line, announced; "Try again" fetches page 1 again', async () => {
@@ -216,11 +228,17 @@ describe('the people page — lines (AC11)', () => {
     writeCopy(new Date(), [line(1)])
     mock.people.mockRejectedValueOnce(new ApiError(404, 'field_worker.people_unavailable', 'x'))
     renderIn()
+    qc.setQueryData(['field-worker', 'w-1', 'me'], { district: 'Patna', code: 'ABC123', counts: { usedCode: 1, identityChecked: 0, feePaid: 0, firstContribution: 0 } })
     await settle()
     expect(screen.getByTestId('field-worker-people-unavailable')).toHaveTextContent(fw('people.unavailable', 'hi'))
     expect(screen.queryByTestId('field-worker-people-error')).toBeNull()
     expect(mock.announce).toHaveBeenCalledWith(fw('people.unavailable', 'hi'))
     expect(mock.store.has('field-worker-people:w-1')).toBe(false)
+    // Code review round 4 — the home's cached `/me` (which showed the counts and "See the people") now carries `counts: null`, with the
+    // district and the code untouched; ⛔ a refetch (the mocked API has no `me` — a refetch would put the query in error) and ⛔ invalidated.
+    expect(qc.getQueryData(['field-worker', 'w-1', 'me'])).toEqual({ district: 'Patna', code: 'ABC123', counts: null })
+    expect(qc.getQueryState(['field-worker', 'w-1', 'me'])?.status).toBe('success')
+    expect(qc.getQueryState(['field-worker', 'w-1', 'me'])?.isInvalidated).toBe(false)
     fireEvent.click(screen.getByTestId('field-worker-people-back'))
     expect(mock.back).toHaveBeenCalledTimes(1)
     mock.canGoBack = false
@@ -316,6 +334,54 @@ describe('Show more failures (code review 2026-12-08)', () => {
 })
 
 describe('offline (AC12; I11)', () => {
+  // Code review round 4 — a "Try again" from the copy: the query has no data, so a v5 `refetch()` resets it to `pending`; the copy must
+  // stay on screen (⛔ a bare spinner for up to 15 s), the offline line and the button go, and the retry is announced.
+  it('"Try again" from the offline copy KEEPS the copy on screen while it retries, announces it, and shows no spinner; a failed retry is offline again', async () => {
+    writeCopy(new Date(Date.now() - 60_000), [line(1, { name: 'Saved Name' })])
+    let fail!: (e: unknown) => void
+    mock.people.mockRejectedValueOnce(new TypeError('Network request failed')).mockReturnValueOnce(new Promise((_r, j) => (fail = j)))
+    renderIn()
+    await settle()
+    expect(screen.getByTestId('field-worker-people-offline')).toBeInTheDocument()
+    mock.announce.mockClear()
+    fireEvent.click(screen.getByTestId('field-worker-people-retry'))
+    await settle()
+    expect(screen.getByTestId('field-worker-person-0-name')).toHaveTextContent('Saved Name')
+    expect(screen.queryByTestId('field-worker-people-loading')).toBeNull()
+    expect(screen.queryByTestId('field-worker-people-retry')).toBeNull()
+    expect(screen.queryByTestId('field-worker-people-offline')).toBeNull()
+    expect(mock.announce.mock.calls.map(([m]) => m)).toEqual([t('loading', undefined, { locale: 'hi' })])
+    await act(async () => fail(new TypeError('Network request failed')))
+    await settle()
+    expect(screen.getByTestId('field-worker-people-offline')).toBeInTheDocument()
+    expect(screen.getByTestId('field-worker-people-retry')).toBeInTheDocument()
+    expect(mock.announce).toHaveBeenLastCalledWith(fw('people.offline', 'hi'))
+  })
+
+  // A CONTROL (it passed before round 4 too): the retry's success path still swaps the copy for the live page.
+  it('control — "Try again" from the copy that SUCCEEDS replaces the copy with the live page', async () => {
+    writeCopy(new Date(Date.now() - 60_000), [line(1, { name: 'Saved Name' })])
+    mock.people.mockRejectedValueOnce(new TypeError('Network request failed')).mockResolvedValueOnce({ items: [line(2, { name: 'Live Name' })], nextCursor: null })
+    renderIn()
+    await settle()
+    fireEvent.click(screen.getByTestId('field-worker-people-retry'))
+    await settle()
+    expect(screen.getByTestId('field-worker-person-0-name')).toHaveTextContent('Live Name')
+    expect(screen.queryByText('Saved Name')).toBeNull()
+    expect(screen.queryByTestId('field-worker-people-offline')).toBeNull()
+  })
+
+  it('an EMPTY offline copy shows the empty line under the offline line (⛔ "Showing your saved list" over nothing) — and SAYS it, in one announcement', async () => {
+    writeCopy(new Date(Date.now() - 60_000), [])
+    mock.people.mockRejectedValueOnce(new TypeError('Network request failed'))
+    renderIn()
+    await settle()
+    expect(screen.getByTestId('field-worker-people-offline')).toBeInTheDocument()
+    expect(screen.getByTestId('field-worker-people-empty')).toHaveTextContent(fw('people.empty', 'hi'))
+    expect(mock.announce).toHaveBeenCalledWith(`${fw('people.offline', 'hi')} ${fw('people.empty', 'hi')}`)
+    expect(mock.announce).not.toHaveBeenCalledWith(fw('people.empty', 'hi'))
+  })
+
   it('no live pages + an OFFLINE failure ⇒ page 1 from the copy, "last updated", the offline line (announced), NO "Show more"; names on the SAME IST day', async () => {
     writeCopy(new Date(Date.now() - 60_000), [line(1, { name: 'Saved Name' }), line(2, { name: null })])
     mock.people.mockRejectedValueOnce(new TypeError('Network request failed'))

@@ -20,16 +20,18 @@
 // (`isFetchNextPageError`) KEEPS the live pages and says so beside them, with a retry — announced on EVERY failure; it never swaps in the
 // copy. 404 `field_worker.people_unavailable` (the list is off in this Pariwar) on ANY page: a neutral line and the way back, the list
 // withdrawn and the copy cleared.
-// Every state is ANNOUNCED through `lib/announce.ts` only (loading, error, offline, unavailable, "Show more"'s result), keyed on state —
-// ⛔ on `t` (a fresh closure each render, TR8). Touch targets `FIELD_TOUCH_TARGET`; the buttons grow with their text (the D1 recipe).
+// Every state is ANNOUNCED through `lib/announce.ts` only (loading, empty, error, offline, unavailable, "Try again", "Show more"'s result),
+// keyed on state — ⛔ on `t` (a fresh closure each render, TR8). "Try again" from the offline copy KEEPS the copy on screen while it
+// retries (a v5 `refetch()` with no data puts the query back to `pending` — the home's `retryingOffline` recipe) and says so; the list
+// going OFF also writes `counts: null` into the home's cached `/me`, so Back shows no counts for a list that is gone (code review round 4). Touch targets `FIELD_TOUCH_TARGET`; the buttons grow with their text (the D1 recipe).
 
 import { useEffect, useState } from 'react'
 import { AppState, ScrollView } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { CheckCircle, Circle } from '@tamagui/lucide-icons-2'
-import { useInfiniteQuery } from '@tanstack/react-query'
-import { ApiError, type FieldWorkerPersonLine } from '@twt/api-client'
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
+import { ApiError, type FieldWorkerHome, type FieldWorkerPersonLine } from '@twt/api-client'
 import { useLocale, useT } from '@twt/i18n/react'
 import { useRouter } from 'expo-router'
 import { Button, H1, Paragraph, Spinner, Text, XStack, YStack } from 'tamagui'
@@ -45,7 +47,7 @@ import {
   readFieldWorkerPeopleSnapshot,
   writeFieldWorkerPeopleSnapshot,
 } from '../../../lib/field-worker-people-snapshot'
-import { formatUpdatedAt, isOfflineFailure } from '../../../lib/field-worker-snapshot'
+import { fieldWorkerHomeQueryKey, formatUpdatedAt, isOfflineFailure } from '../../../lib/field-worker-snapshot'
 import { FIELD_TOUCH_TARGET } from '../../../lib/touch-targets'
 import { useWorkerSession } from '../../../lib/worker-session-context'
 
@@ -117,6 +119,7 @@ export default function FieldWorkerPeopleScreen() {
   const tCommon = useT()
   const { locale } = useLocale()
   const router = useRouter()
+  const queryClient = useQueryClient()
   const insets = useSafeAreaInsets()
   const { workerSession } = useWorkerSession()
   const fieldWorkerId = workerSession?.fieldWorkerId ?? null
@@ -130,6 +133,9 @@ export default function FieldWorkerPeopleScreen() {
   // Each "Show more" attempt that FAILED, counted where the worker pressed — the key of the failure announcement. ⛔ TanStack's
   // `errorUpdateCount` (cumulative: a later background refetch failing would re-announce a state nobody changed).
   const [moreFailures, setMoreFailures] = useState(0)
+  // A "Try again" pressed while the offline copy is showing (code review round 4): a v5 `refetch()` on a query with NO data resets it to
+  // `pending` (query-core `fetchState`), so without this the copy would vanish behind a bare spinner for the whole retry.
+  const [retryingOffline, setRetryingOffline] = useState(false)
 
   useEffect(() => {
     const timer = setTimeout(() => setTick((n) => n + 1), msUntilNextIstMidnight(new Date()))
@@ -166,24 +172,49 @@ export default function FieldWorkerPeopleScreen() {
   // the page again is the retry, as it already is for page 1.
   const unavailable = error instanceof ApiError && error.status === 404 && error.code === UNAVAILABLE
   useEffect(() => {
-    if (unavailable && fieldWorkerId) clearFieldWorkerPeopleSnapshot(fieldWorkerId)
-  }, [unavailable, fieldWorkerId])
+    if (unavailable && fieldWorkerId) {
+      clearFieldWorkerPeopleSnapshot(fieldWorkerId)
+      // The home under this page (still MOUNTED — `router.push`) holds the `/me` that showed the counts and "See the people". Write what
+      // this 404 has just proved into its cache — `counts: null`, the server's own reading of "off" — so Back shows neither and the home
+      // rewrites its snapshot. ⛔ `invalidateQueries` (patch review, round 4): with the home's observer active it refetches AT ONCE, and a
+      // failed refetch would make the hidden home announce "offline" over this page while keeping the old counts. No network, no announce.
+      queryClient.setQueryData<FieldWorkerHome>(fieldWorkerHomeQueryKey(fieldWorkerId), (old) => (old === undefined ? old : { ...old, counts: null }))
+    }
+  }, [unavailable, fieldWorkerId, queryClient])
 
   const offline = pages === undefined && people.isError && isOfflineFailure(error)
   const failed = pages === undefined && people.isError && !offline && !unavailable
-  const loadingBare = pages === undefined && people.isPending && fieldWorkerId !== null
+  const retryingFromCopy = retryingOffline && pages === undefined && people.isPending
   // The copy is READ AT RENDER (`now` included), never held in state — an open screen drops the names at IST midnight.
-  const snapshot = offline && fieldWorkerId !== null ? readFieldWorkerPeopleSnapshot(fieldWorkerId, now) : null
+  const snapshot = (offline || retryingFromCopy) && fieldWorkerId !== null ? readFieldWorkerPeopleSnapshot(fieldWorkerId, now) : null
+  // The offline line and "Try again" belong to the settled offline state; while a retry runs the copy stays up WITHOUT them.
+  const offlineCopy = offline && snapshot !== null
+  const retryingWithCopy = retryingFromCopy && snapshot !== null
+  const loadingBare = pages === undefined && people.isPending && fieldWorkerId !== null && !retryingWithCopy
   const moreFailed = pages !== undefined && people.isFetchNextPageError && !unavailable
   const lines: readonly FieldWorkerPersonLine[] = unavailable ? [] : pages ? pages.flatMap((p) => p.items) : (snapshot?.items ?? [])
+  // Empty: a live page 1 with nobody on it, or a copy saved when there was nobody (code review round 4 — the copy said "Showing your saved
+  // list" over nothing). The LIVE empty list is announced on its own; an empty copy inside the offline announcement (one utterance).
+  const liveEmpty = pages !== undefined && !unavailable && lines.length === 0
+  const copyEmpty = pages === undefined && snapshot !== null && lines.length === 0
 
   useEffect(() => {
     if (loadingBare) announce(tCommon('loading'))
     // Keyed on the state only — ⛔ `tCommon` (a fresh closure each render).
   }, [loadingBare])
   useEffect(() => {
+    // The copy stays on screen and no spinner shows, so the retry is announced instead (the home's recipe).
+    if (retryingWithCopy) announce(tCommon('loading'))
+  }, [retryingWithCopy])
+  useEffect(() => {
+    // AC11 "every empty … state … announced" — checklist 13 (d) (code review round 4: a screen-reader worker heard "Loading", then nothing).
+    if (liveEmpty) announce(t('people.empty'))
+    // Keyed on the state only — ⛔ `t`.
+  }, [liveEmpty])
+  useEffect(() => {
     if (unavailable) announce(t('people.unavailable'))
-    else if (offline && snapshot !== null) announce(t('people.offline'))
+    // An EMPTY copy says so in the SAME announcement (two back-to-back announcements: the second cuts the first off — patch review).
+    else if (offline && snapshot !== null) announce(snapshot.items.length === 0 ? `${t('people.offline')} ${t('people.empty')}` : t('people.offline'))
     else if (failed || offline) announce(t('error_generic'))
     // Keyed on the state only — ⛔ `t`.
   }, [unavailable, offline, failed, snapshot !== null])
@@ -199,6 +230,15 @@ export default function FieldWorkerPeopleScreen() {
   function goBack(): void {
     if (router.canGoBack()) router.back()
     else router.replace('/(field-worker)/field-worker')
+  }
+
+  function retry(): void {
+    if (!offline) {
+      void people.refetch()
+      return
+    }
+    setRetryingOffline(true)
+    void people.refetch().finally(() => setRetryingOffline(false))
   }
 
   function showMore(): void {
@@ -231,7 +271,7 @@ export default function FieldWorkerPeopleScreen() {
 
         {unavailable ? <Paragraph testID="field-worker-people-unavailable">{t('people.unavailable')}</Paragraph> : null}
 
-        {offline && snapshot !== null ? (
+        {offlineCopy ? (
           <YStack gap="$2">
             <Text color="$colorPress" testID="field-worker-people-last-updated">
               {t('people.last_updated', { time: formatUpdatedAt(new Date(snapshot.writtenAt), locale, now) })}
@@ -250,14 +290,14 @@ export default function FieldWorkerPeopleScreen() {
             py="$2"
             noTextWrap
             accessibilityRole="button"
-            onPress={() => void people.refetch()}
+            onPress={retry}
             testID="field-worker-people-retry"
           >
             <Text>{t('retry')}</Text>
           </Button>
         ) : null}
 
-        {pages !== undefined && !unavailable && lines.length === 0 ? <Paragraph testID="field-worker-people-empty">{t('people.empty')}</Paragraph> : null}
+        {liveEmpty || copyEmpty ? <Paragraph testID="field-worker-people-empty">{t('people.empty')}</Paragraph> : null}
 
         {lines.length > 0 ? (
           <YStack testID="field-worker-people-list">

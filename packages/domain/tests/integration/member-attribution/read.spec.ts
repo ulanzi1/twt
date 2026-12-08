@@ -416,7 +416,9 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
     }
   });
 
-  it('AC1: the page and the counts are served by member_attribution_pariwar_source_idx — Index Cond on both leading columns, no Sort (≥ 600 rows a code, 12,000 in other Pariwars, ANALYZE first)', async () => {
+  // Code review round 4 — the title used to say "the page and the counts"; only the two PAGE statements are captured and planned (the spy
+  // keeps SQL with the keyset ORDER BY). AC1 asks for the page query; the counts' plan is not asserted here (its time is 13.3b-CR-O3).
+  it('AC1: the page (page 1 and a cursor page) is served by member_attribution_pariwar_source_idx — Index Cond on both leading columns, no Sort (≥ 600 rows a code, 12,000 in other Pariwars, ANALYZE first)', async () => {
     const { client } = getTx();
     const p = randomUUID();
     const code = '700009';

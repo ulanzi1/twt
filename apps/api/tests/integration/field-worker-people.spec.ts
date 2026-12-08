@@ -327,6 +327,48 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
     }
   });
 
+  // Code review round 4 (BigDev "1", 2026-12-08) — `governance_boundary.yaml` rule (b): only THIS Pariwar's own version turns the list
+  // on. The injected read reports an ENABLED decision from a GLOBAL version (a real global row would turn the list on for every Pariwar
+  // in the shared test database, so the source is injected, ⛔ seeded); the Pariwar carries NO version of its own.
+  it('AC8 / rule (b): an ENABLED decision from a GLOBAL version ⇒ /me counts null and /me/members 404, no decrypt, no read line', async () => {
+    const t2 = await createTestApp({
+      fieldWorkerPeopleFlagRead: async (_db, flagKey, _p, _c, _at, _d, options) => {
+        const d = { flagKey, flagVersion: featureFlags.DEFAULT_FLAG_VERSION + 1, enabled: true, matchedClauseIndex: null, reason: 'state_full' as const };
+        options?.onAccess?.(d, 'global');
+        return d;
+      },
+    });
+    const dek = vi.spyOn(t2.deps.encryption.kms, 'decryptDek');
+    try {
+      const pid = randomUUID();
+      pariwars.push(pid);
+      await t2.pool.query(
+        `INSERT INTO pariwar_passport (pariwar_id, display_name_en, display_name_hi, legal_name, branding_bundle, locale_default) VALUES ($1, 'P', 'P', 'P Trust', $2, 'hi')`,
+        [pid, JSON.stringify({ logo_url: 'https://x/l.png', primary_color: '#0A3D62', secondary_color: '#FFFFFF' })],
+      );
+      const mobile = randomMobile();
+      const saved = t;
+      t = t2;
+      try {
+        const w = await seedWorker(pid, mobile);
+        // A person with a name ON the code (patch review): with no one seeded, "no decrypt" would hold even if the list were wrongly on.
+        await seedPerson(pid, { code: w.code, name: 'Sita Devi' });
+        const token = await signIn(mobile);
+        expect((await call(ME, token)).body).toEqual({ district: 'Patna', code: w.code, counts: null });
+        const r = await call(PEOPLE, token);
+        expect(r.status).toBe(404);
+        expect(code(r)).toBe('field_worker.people_unavailable');
+        expect(dek).not.toHaveBeenCalled();
+        expect(await auditRows(pid, 'field_worker.self_members_read')).toEqual([]);
+      } finally {
+        t = saved;
+      }
+    } finally {
+      dek.mockRestore();
+      await teardown(t2);
+    }
+  });
+
   // Code review 2026-12-08 — the counts are an OPTIONAL aggregate on a home whose whole purpose is the worker's own code. The injected
   // read runs a REAL failing statement on the scope transaction's client (22012, division by zero) — the exception that used to propagate
   // as a 500 with no code. Now: 200, the district AND the code, `counts: null`, the emit written, one logged error naming only the class

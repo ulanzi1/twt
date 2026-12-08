@@ -11,7 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { encryption, featureFlags } from '@twt/domain';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { normalizeMobile } from '../../src/modules/auth/shared/mobile-index.js';
+import { encryptMobile, mobileBlindIndex, normalizeMobile } from '../../src/modules/auth/shared/mobile-index.js';
 import { createTestApp, hasDatabase, teardown, type TestApp } from './_setup.js';
 
 type Json = Record<string, unknown>;
@@ -511,7 +511,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
 
   // ── Refusals on the new route (13.3a I4 pattern) ────────────────────────────────────────────────────────────────────────────
 
-  it('refusals: no token / a garbage token ⇒ 401; a suspended worker ⇒ 403 field_worker.not_active', async () => {
+  it('refusals: no token / a garbage token / a MEMBER token ⇒ 401; a suspended worker ⇒ 403 field_worker.not_active', async () => {
     const pid = await freshPariwar({ list: 'full' });
     const mobile = randomMobile();
     const w = await seedWorker(pid, mobile);
@@ -519,6 +519,26 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
     expect((await call(PEOPLE, 'not-a-jwt')).status).toBe(401);
     const token = await signIn(mobile);
     expect((await call(PEOPLE, token)).status).toBe(200);
+    // A MEMBER's access token on the worker route ⇒ 401 (`typ` is not `field_worker_access` — 13.3a I4).
+    const memberMobile = randomMobile();
+    const memberId = randomUUID();
+    await t.pool.query(`INSERT INTO members (member_id, pariwar_id, state, state_event_version) VALUES ($1, $2, 'active', 1)`, [memberId, pid]);
+    await t.pool.query(`INSERT INTO member_identities (member_id, pariwar_id, mobile_ciphertext, mobile_blind_index) VALUES ($1, $2, $3, $4)`, [
+      memberId,
+      pid,
+      await encryptMobile(normalizeMobile(memberMobile) as string, t.deps.encryption),
+      await mobileBlindIndex(memberMobile, t.deps.encryption),
+    ]);
+    await t.app.inject({ method: 'POST', url: '/api/v1/member/auth/otp/request', payload: { mobile: memberMobile }, headers: { origin: 'http://localhost:3001' } });
+    const mv = await t.app.inject({
+      method: 'POST',
+      url: '/api/v1/member/auth/otp/verify',
+      payload: { mobile: memberMobile, otp: t.stepUpDelivery.last!.code, deviceId: 'member-phone' },
+      headers: { origin: 'http://localhost:3001' },
+    });
+    const memberToken = (mv.json() as Json).accessToken as string;
+    expect(typeof memberToken).toBe('string');
+    expect((await call(PEOPLE, memberToken)).status).toBe(401);
     await setWorkerState(pid, w.id, 'suspended');
     const r = await call(PEOPLE, token);
     expect(r.status).toBe(403);

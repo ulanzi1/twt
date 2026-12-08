@@ -27,6 +27,7 @@ import type { ReactNode } from 'react'
 import { ApiError, type FieldWorkerSession } from '@twt/api-client'
 
 import { fieldWorkerApi } from './field-worker-api'
+import { clearFieldWorkerPeopleSnapshot } from './field-worker-people-snapshot'
 import { clearFieldWorkerSnapshot } from './field-worker-snapshot'
 import { clearLinkTarget } from './link-target'
 import { queryClient } from './query-client'
@@ -53,9 +54,12 @@ interface WorkerSessionContextValue {
 
 const WorkerSessionContext = createContext<WorkerSessionContextValue | null>(null)
 
-/** Drop everything this phone holds for `fieldWorkerId` (the snapshot and the worker's queries). */
+/** Drop everything this phone holds for `fieldWorkerId` (BOTH snapshots — the home's and, 13.3b, the people page's — and the queries). */
 function forgetWorker(fieldWorkerId: string | null): void {
-  if (fieldWorkerId !== null) clearFieldWorkerSnapshot(fieldWorkerId)
+  if (fieldWorkerId !== null) {
+    clearFieldWorkerSnapshot(fieldWorkerId)
+    clearFieldWorkerPeopleSnapshot(fieldWorkerId)
+  }
   queryClient.removeQueries({ queryKey: ['field-worker'] })
 }
 

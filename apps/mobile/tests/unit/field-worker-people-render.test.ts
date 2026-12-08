@@ -1,0 +1,315 @@
+// @vitest-environment jsdom
+// Story 13.3b (Tasks 3.4, 6.1, 6.2, 6.4; AC11, AC12, AC14; I11; TR9) — the worker's PEOPLE screen EXECUTED in React DOM inside a REAL
+// `<LocaleProvider>` with the REAL `t()` and a REAL TanStack `useInfiniteQuery` (the 13.3a render harness: tamagui / react-native mocked,
+// the worker API and session mocked, MMKV a Map):
+//   · each line: the name WHOLE when sent, the joined day (Latin digits, the locale's month) or "Has not finished joining", the three steps
+//     with the Panel's RULED words (each step one labelled unit); empty, loading, error, 404 unavailable (the copy cleared) — each
+//     announced;
+//   · "Show more" appends the next page and announces it; a failed "Show more" KEEPS the pages, says so, retries only the next page, and
+//     never swaps in the offline copy;
+//   · OFFLINE with no live pages: page 1 from the copy, "last updated", the offline line, NO "Show more"; names only on the copy's IST day
+//     — hidden the next IST day, and DROPPED on an OPEN screen when IST midnight passes;
+//   · the copy is written from a successful page 1 only; the settled people query is never dehydrated (`gcTime: 0` — TR9);
+//   · nothing money in the rendered English with all three fee states.
+// jsdom cannot prove focus, layout at font 2.0 or TalkBack — the device pass does (Task 7).
+import '@testing-library/jest-dom/vitest'
+import { createElement, type ReactNode } from 'react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { t } from '@twt/i18n'
+import { LocaleProvider } from '@twt/i18n/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const mock = vi.hoisted(() => ({
+  store: new Map<string, string>(),
+  people: vi.fn(),
+  announce: vi.fn(),
+  back: vi.fn(),
+  replace: vi.fn(),
+  canGoBack: true,
+  workerSession: { fieldWorkerId: 'w-1' } as { fieldWorkerId: string } | null,
+}))
+
+vi.mock('../../lib/mmkv', () => ({
+  mmkvStorage: {
+    getItem: (k: string) => mock.store.get(k) ?? null,
+    setItem: (k: string, v: string) => void mock.store.set(k, v),
+    removeItem: (k: string) => void mock.store.delete(k),
+  },
+}))
+vi.mock('../../lib/announce', () => ({ announce: mock.announce }))
+vi.mock('../../lib/worker-session-context', () => ({ useWorkerSession: () => ({ workerSession: mock.workerSession }) }))
+vi.mock('../../lib/field-worker-api', () => ({ fieldWorkerApi: { people: mock.people } }))
+vi.mock('expo-router', () => ({ useRouter: () => ({ back: mock.back, replace: mock.replace, canGoBack: () => mock.canGoBack }) }))
+vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }))
+vi.mock('@tamagui/lucide-icons-2', async () => {
+  const { createElement } = await import('react')
+  return {
+    CheckCircle: () => createElement('span', { 'data-icon': 'check' }),
+    Circle: () => createElement('span', { 'data-icon': 'circle' }),
+  }
+})
+vi.mock('react-native', async () => {
+  const { createElement } = await import('react')
+  return { ScrollView: ({ children }: { children?: ReactNode }) => createElement('div', null, children) }
+})
+vi.mock('tamagui', async () => {
+  const { createElement } = await import('react')
+  type P = { children?: ReactNode; testID?: string; onPress?: () => void; disabled?: boolean; accessibilityRole?: string; accessibilityLabel?: string }
+  const attrs = (p: P) => ({ 'data-testid': p.testID, onClick: p.onPress, role: p.accessibilityRole, 'aria-label': p.accessibilityLabel })
+  const container = (p: P) => createElement('div', attrs(p), p.children)
+  return {
+    YStack: container,
+    XStack: container,
+    Paragraph: container,
+    Text: container,
+    H1: container,
+    Spinner: (p: P) => createElement('div', { 'data-testid': p.testID ?? 'spinner', 'aria-label': p.accessibilityLabel }),
+    Button: (p: P) => createElement('button', { ...attrs(p), role: undefined, disabled: p.disabled }, p.children),
+  }
+})
+
+const { ApiError } = await import('@twt/api-client')
+const { PEER_REQUEST_DEHYDRATE_OPTIONS } = await import('../../components/peer-request/peer-request-cache')
+const { default: PeopleScreen } = await import('../../app/(field-worker)/field-worker/people')
+
+const fw = (key: string, locale: 'hi' | 'en', params?: Record<string, string>) => t(key, params, { locale, namespace: 'field_worker_app' })
+const settle = () => act(() => new Promise((r) => setTimeout(r, 20)))
+
+type Line = { attributionId: string; name: string | null; joinedOn: string | null; identityChecked: boolean; fee: 'paid' | 'not_paid' | 'not_paid_optional'; firstContribution: boolean }
+const line = (n: number, over: Partial<Line> = {}): Line => ({
+  attributionId: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+  name: `Person ${n}`,
+  joinedOn: null,
+  identityChecked: false,
+  fee: 'not_paid',
+  firstContribution: false,
+  ...over,
+})
+
+let qc: QueryClient
+function renderIn(locale: 'hi' | 'en' = 'hi') {
+  qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(createElement(QueryClientProvider, { client: qc }, createElement(LocaleProvider, { initialLocale: locale }, createElement(PeopleScreen))))
+}
+
+const writeCopy = (writtenAt: Date, items: Line[]) => mock.store.set('field-worker-people:w-1', JSON.stringify({ writtenAt: writtenAt.toISOString(), items }))
+
+beforeEach(() => {
+  mock.store.clear()
+  mock.people.mockReset()
+  mock.announce.mockClear()
+  mock.back.mockClear()
+  mock.replace.mockClear()
+  mock.canGoBack = true
+  mock.workerSession = { fieldWorkerId: 'w-1' }
+})
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
+
+describe('the people page — lines (AC11)', () => {
+  it.each(['hi', 'en'] as const)('[%s] the name whole; the joined day (Latin digits) or "Has not finished joining"; the three steps in the RULED words, each one labelled unit', async (locale) => {
+    mock.people.mockResolvedValueOnce({
+      items: [
+        line(1, { name: 'Sita Kumari Devi Prasad Singh', joinedOn: '2026-12-01', identityChecked: true, fee: 'paid', firstContribution: true }),
+        line(2, { name: null, joinedOn: null, fee: 'not_paid_optional' }),
+        line(3, { name: 'Ram', fee: 'not_paid' }),
+      ],
+      nextCursor: null,
+    })
+    renderIn(locale)
+    await settle()
+    expect(mock.people).toHaveBeenCalledWith(undefined)
+    expect(screen.getByTestId('field-worker-person-0-name')).toHaveTextContent('Sita Kumari Devi Prasad Singh')
+    expect(screen.getByTestId('field-worker-person-0-joined').textContent).toMatch(/1 .*2026|December 2026|दिसंबर 2026/)
+    expect(screen.getByTestId('field-worker-person-0-joined').textContent).not.toMatch(/[०-९]/)
+    expect(screen.getByTestId('field-worker-person-0-identity')).toHaveAttribute('aria-label', fw('people.identity_yes', locale))
+    expect(screen.getByTestId('field-worker-person-0-fee')).toHaveAttribute('aria-label', fw('people.fee_paid', locale))
+    expect(screen.getByTestId('field-worker-person-0-first-contribution')).toHaveAttribute('aria-label', fw('people.first_contribution_made', locale))
+    // A line with no name shows no name slot at all; before Submit — the unfinished line.
+    expect(screen.queryByTestId('field-worker-person-1-name')).toBeNull()
+    expect(screen.getByTestId('field-worker-person-1-joined')).toHaveTextContent(fw('people.not_joined', locale))
+    expect(screen.getByTestId('field-worker-person-1-fee')).toHaveAttribute('aria-label', fw('people.fee_not_paid_optional', locale))
+    expect(screen.getByTestId('field-worker-person-2-fee')).toHaveAttribute('aria-label', fw('people.fee_not_paid', locale))
+    expect(screen.getByTestId('field-worker-person-2-identity')).toHaveAttribute('aria-label', fw('people.identity_not_yet', locale))
+    expect(screen.getByTestId('field-worker-person-2-first-contribution')).toHaveAttribute('aria-label', fw('people.first_contribution_not_yet', locale))
+    expect(screen.queryByTestId('field-worker-people-more')).toBeNull()
+  })
+
+  it('the joined day is the CALENDAR day sent (formatted as UTC — a phone behind UTC never shows the day before)', async () => {
+    mock.people.mockResolvedValueOnce({ items: [line(1, { joinedOn: '2026-01-01' })], nextCursor: null })
+    renderIn('en')
+    await settle()
+    expect(screen.getByTestId('field-worker-person-0-joined').textContent).toMatch(/1 January 2026/)
+  })
+
+  it('empty ⇒ the empty line (outside the list); loading ⇒ the spinner, announced', async () => {
+    let resolve!: (v: unknown) => void
+    mock.people.mockReturnValueOnce(new Promise((r) => (resolve = r)))
+    renderIn()
+    expect(screen.getByTestId('field-worker-people-loading')).toBeInTheDocument()
+    await settle()
+    expect(mock.announce).toHaveBeenCalledWith(t('loading', undefined, { locale: 'hi' }))
+    await act(async () => resolve({ items: [], nextCursor: null }))
+    await settle()
+    expect(screen.getByTestId('field-worker-people-empty')).toHaveTextContent(fw('people.empty', 'hi'))
+    expect(screen.queryByTestId('field-worker-people-list')).toBeNull()
+  })
+
+  it('a failed first page (not offline) ⇒ the error line, announced; "Try again" fetches page 1 again', async () => {
+    mock.people.mockRejectedValueOnce(new ApiError(500, 'internal', 'x')).mockResolvedValueOnce({ items: [line(1)], nextCursor: null })
+    renderIn()
+    await settle()
+    expect(screen.getByTestId('field-worker-people-error')).toHaveTextContent(fw('error_generic', 'hi'))
+    expect(mock.announce).toHaveBeenCalledWith(fw('error_generic', 'hi'))
+    fireEvent.click(screen.getByTestId('field-worker-people-retry'))
+    await settle()
+    expect(mock.people).toHaveBeenLastCalledWith(undefined)
+    expect(screen.getByTestId('field-worker-person-0')).toBeInTheDocument()
+  })
+
+  it('404 people_unavailable ⇒ the neutral line (⛔ the generic error), announced; the offline copy CLEARED; Back goes back (or home)', async () => {
+    writeCopy(new Date(), [line(1)])
+    mock.people.mockRejectedValueOnce(new ApiError(404, 'field_worker.people_unavailable', 'x'))
+    renderIn()
+    await settle()
+    expect(screen.getByTestId('field-worker-people-unavailable')).toHaveTextContent(fw('people.unavailable', 'hi'))
+    expect(screen.queryByTestId('field-worker-people-error')).toBeNull()
+    expect(mock.announce).toHaveBeenCalledWith(fw('people.unavailable', 'hi'))
+    expect(mock.store.has('field-worker-people:w-1')).toBe(false)
+    fireEvent.click(screen.getByTestId('field-worker-people-back'))
+    expect(mock.back).toHaveBeenCalledTimes(1)
+    mock.canGoBack = false
+    fireEvent.click(screen.getByTestId('field-worker-people-back'))
+    expect(mock.replace).toHaveBeenCalledWith('/(field-worker)/field-worker')
+  })
+})
+
+describe('Show more (AC11, AC12)', () => {
+  it('appends the next page with the cursor and announces it; the copy keeps page 1 only', async () => {
+    mock.people
+      .mockResolvedValueOnce({ items: [line(1), line(2)], nextCursor: 'c-2' })
+      .mockResolvedValueOnce({ items: [line(3)], nextCursor: null })
+    renderIn()
+    await settle()
+    const copy1 = mock.store.get('field-worker-people:w-1')
+    expect(JSON.parse(copy1!).items).toHaveLength(2)
+    fireEvent.click(screen.getByTestId('field-worker-people-more'))
+    await settle()
+    expect(mock.people).toHaveBeenLastCalledWith('c-2')
+    expect(screen.getByTestId('field-worker-person-2')).toBeInTheDocument()
+    expect(mock.announce).toHaveBeenCalledWith(fw('people.more_loaded', 'hi'))
+    expect(screen.queryByTestId('field-worker-people-more')).toBeNull()
+    expect(mock.store.get('field-worker-people:w-1')).toBe(copy1)
+  })
+
+  it('a FAILED "Show more" (offline) KEEPS the live pages, says so, retries only the next page — and never swaps in the copy', async () => {
+    writeCopy(new Date(), [line(9, { name: 'From the copy' })])
+    mock.people
+      .mockResolvedValueOnce({ items: [line(1)], nextCursor: 'c-2' })
+      .mockRejectedValueOnce(new TypeError('Network request failed'))
+      .mockResolvedValueOnce({ items: [line(2)], nextCursor: null })
+    renderIn()
+    await settle()
+    fireEvent.click(screen.getByTestId('field-worker-people-more'))
+    await settle()
+    expect(screen.getByTestId('field-worker-person-0-name')).toHaveTextContent('Person 1')
+    expect(screen.getByTestId('field-worker-people-more-offline')).toHaveTextContent(fw('people.more_offline', 'hi'))
+    expect(mock.announce).toHaveBeenCalledWith(fw('people.more_offline', 'hi'))
+    expect(screen.queryByText('From the copy')).toBeNull()
+    expect(screen.queryByTestId('field-worker-people-offline')).toBeNull()
+    fireEvent.click(screen.getByTestId('field-worker-people-more'))
+    await settle()
+    expect(mock.people).toHaveBeenCalledTimes(3)
+    expect(mock.people).toHaveBeenLastCalledWith('c-2')
+    expect(screen.getByTestId('field-worker-person-1')).toBeInTheDocument()
+    expect(screen.queryByTestId('field-worker-people-more-offline')).toBeNull()
+  })
+})
+
+describe('offline (AC12; I11)', () => {
+  it('no live pages + an OFFLINE failure ⇒ page 1 from the copy, "last updated", the offline line (announced), NO "Show more"; names on the SAME IST day', async () => {
+    writeCopy(new Date(Date.now() - 60_000), [line(1, { name: 'Saved Name' }), line(2, { name: null })])
+    mock.people.mockRejectedValueOnce(new TypeError('Network request failed'))
+    renderIn()
+    await settle()
+    expect(screen.getByTestId('field-worker-person-0-name')).toHaveTextContent('Saved Name')
+    expect(screen.getByTestId('field-worker-people-last-updated')).toBeInTheDocument()
+    expect(screen.getByTestId('field-worker-people-offline')).toHaveTextContent(fw('people.offline', 'hi'))
+    expect(mock.announce).toHaveBeenCalledWith(fw('people.offline', 'hi'))
+    expect(screen.queryByTestId('field-worker-people-more')).toBeNull()
+    expect(screen.getByTestId('field-worker-people-retry')).toBeInTheDocument()
+  })
+
+  it('the NEXT IST day ⇒ the saved lines WITHOUT names (the day and the steps stay)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date'] })
+    // Written late on 8 December (IST), read the next IST morning — 11 hours later, well inside the 24 h life of the copy.
+    vi.setSystemTime(new Date('2026-12-09T10:00:00+05:30'))
+    writeCopy(new Date('2026-12-08T23:00:00+05:30'), [line(1, { name: 'Saved Name', joinedOn: '2026-12-01' })])
+    mock.people.mockRejectedValueOnce(new TypeError('Network request failed'))
+    renderIn('en')
+    await settle()
+    expect(screen.getByTestId('field-worker-person-0')).toBeInTheDocument()
+    expect(screen.queryByTestId('field-worker-person-0-name')).toBeNull()
+    expect(screen.getByTestId('field-worker-person-0-joined').textContent).toMatch(/1 December 2026/)
+  })
+
+  it('an OPEN screen drops the names when IST midnight passes (the copy is read at render, the screen re-renders at midnight)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(new Date('2026-12-08T23:59:58+05:30'))
+    writeCopy(new Date('2026-12-08T23:00:00+05:30'), [line(1, { name: 'Saved Name' })])
+    mock.people.mockRejectedValueOnce(new TypeError('Network request failed'))
+    renderIn()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50)
+    })
+    expect(screen.getByTestId('field-worker-person-0-name')).toHaveTextContent('Saved Name')
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3_000)
+    })
+    expect(screen.queryByTestId('field-worker-person-0-name')).toBeNull()
+    expect(screen.getByTestId('field-worker-person-0')).toBeInTheDocument()
+  })
+
+  it('offline with NO copy ⇒ the error line and "Try again" (⛔ an empty list)', async () => {
+    mock.people.mockRejectedValueOnce(new TypeError('Network request failed'))
+    renderIn()
+    await settle()
+    expect(screen.getByTestId('field-worker-people-error')).toBeInTheDocument()
+    expect(screen.queryByTestId('field-worker-people-empty')).toBeNull()
+  })
+})
+
+describe('the query and the copy (TR9; AC12)', () => {
+  it('the settled people query is NEVER dehydrated by the shared persister (gcTime 0); its key is the worker’s', async () => {
+    mock.people.mockResolvedValueOnce({ items: [line(1)], nextCursor: null })
+    renderIn()
+    await settle()
+    const q = qc.getQueryCache().find({ queryKey: ['field-worker', 'w-1', 'people'] })
+    expect(q).toBeDefined()
+    expect(q!.state.status).toBe('success')
+    expect(PEER_REQUEST_DEHYDRATE_OPTIONS.shouldDehydrateQuery!(q!)).toBe(false)
+  })
+
+  it('a failed first page writes NO copy', async () => {
+    mock.people.mockRejectedValueOnce(new ApiError(500, 'internal', 'x'))
+    renderIn()
+    await settle()
+    expect(mock.store.has('field-worker-people:w-1')).toBe(false)
+  })
+})
+
+describe('nothing money (AC14; I10)', () => {
+  it('the rendered English with all three fee states holds no money word', async () => {
+    mock.people.mockResolvedValueOnce({
+      items: [line(1, { fee: 'paid' }), line(2, { fee: 'not_paid' }), line(3, { fee: 'not_paid_optional', joinedOn: '2026-12-01' })],
+      nextCursor: 'c',
+    })
+    const { container } = renderIn('en')
+    await settle()
+    expect(screen.getByTestId('field-worker-person-2')).toBeInTheDocument()
+    expect(container.textContent).not.toMatch(/₹|commission|earned|payment|credit|qualified/i)
+  })
+})

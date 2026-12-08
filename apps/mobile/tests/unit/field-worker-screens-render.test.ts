@@ -25,6 +25,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mock = vi.hoisted(() => ({
   store: new Map<string, string>(),
   replace: vi.fn(),
+  push: vi.fn(),
   me: vi.fn(),
   selectPariwar: vi.fn(),
   share: vi.fn(async () => ({})),
@@ -56,7 +57,7 @@ vi.mock('../../lib/field-worker-api', async () => {
     isWorkerNotActive: (e: unknown) => e instanceof ApiError && e.status === 403 && e.code === 'field_worker.not_active',
   }
 })
-vi.mock('expo-router', () => ({ useRouter: () => ({ replace: mock.replace, push: vi.fn() }) }))
+vi.mock('expo-router', () => ({ useRouter: () => ({ replace: mock.replace, push: mock.push }) }))
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }))
 vi.mock('react-native', async () => {
   const { createElement } = await import('react')
@@ -106,7 +107,7 @@ function renderIn(node: ReactNode, locale: 'hi' | 'en' = 'hi') {
 
 beforeEach(() => {
   mock.store.clear()
-  for (const f of [mock.replace, mock.me, mock.selectPariwar, mock.share, mock.announce, mock.signOutWorker, mock.clearWorker]) f.mockClear()
+  for (const f of [mock.replace, mock.push, mock.me, mock.selectPariwar, mock.share, mock.announce, mock.signOutWorker, mock.clearWorker]) f.mockClear()
   mock.clearWorker.mockResolvedValue(undefined)
   mock.me.mockReset()
   mock.selectPariwar.mockReset()
@@ -273,7 +274,8 @@ describe('the worker home (AC4, AC9, AC10, AC12)', () => {
     // Device pass (TalkBack): the district is ONE focusable group, read with its label, as the code is.
     expect(screen.getByLabelText(`${fw('home.district_label', 'hi')}: Patna`)).toBeInTheDocument()
     expect(screen.queryByTestId('field-worker-last-updated')).toBeNull()
-    expect(JSON.parse(mock.store.get('field-worker-home:w-1')!).data).toEqual({ district: 'Patna', code: '123456' })
+    // Story 13.3b — EDITED BY NAME: the snapshot carries `counts` (null — this answer has none).
+    expect(JSON.parse(mock.store.get('field-worker-home:w-1')!).data).toEqual({ district: 'Patna', code: '123456', counts: null })
   })
 
   it('while loading, a FRESH snapshot shows with its "last updated" line, then the answer replaces it', async () => {
@@ -437,5 +439,58 @@ describe('the worker home (AC4, AC9, AC10, AC12)', () => {
     const { container } = renderIn(createElement(HomeScreen), 'en')
     await settle()
     expect(container.textContent).not.toMatch(/₹|commission|earned|payment|credit|qualified/i)
+  })
+
+  // ── Story 13.3b (Task 3.1, Task 6.4; AC10, AC14) ──
+  const COUNTS = { usedCode: 1234, identityChecked: 7, feePaid: 3, firstContribution: 0 }
+
+  it('13.3b AC14 — WITH counts: the allowed line "This is not a payment statement." occurs EXACTLY once; stripped, nothing money remains', async () => {
+    mock.me.mockResolvedValueOnce({ district: 'Patna', code: '123456', counts: COUNTS })
+    const { container } = renderIn(createElement(HomeScreen), 'en')
+    await settle()
+    // The fixture really renders the counts block (⛔ a vacuous scan over a home without it).
+    expect(screen.getByTestId('field-worker-counts')).toBeInTheDocument()
+    const allowed = fw('home.not_a_payment_statement', 'en')
+    const text = container.textContent ?? ''
+    expect(text.split(allowed).length - 1).toBe(1)
+    expect(text.replace(allowed, '')).not.toMatch(/₹|commission|earned|payment|credit|qualified/i)
+  })
+
+  it.each(['hi', 'en'] as const)('13.3b AC10 [%s] — counts: the four counts (Latin digits, en-IN grouping), each one labelled unit; the not-a-payment line; "See the people" opens the people page', async (locale) => {
+    mock.me.mockResolvedValueOnce({ district: 'Patna', code: '123456', counts: COUNTS })
+    renderIn(createElement(HomeScreen), locale)
+    await settle()
+    expect(screen.getByLabelText(`${fw('home.counts_used_code', locale)}: 1,234`)).toBeInTheDocument()
+    expect(screen.getByLabelText(`${fw('home.counts_identity_checked', locale)}: 7`)).toBeInTheDocument()
+    expect(screen.getByLabelText(`${fw('home.counts_fee_paid', locale)}: 3`)).toBeInTheDocument()
+    expect(screen.getByLabelText(`${fw('home.counts_first_contribution', locale)}: 0`)).toBeInTheDocument()
+    expect(screen.getByTestId('field-worker-not-a-payment-statement')).toHaveTextContent(fw('home.not_a_payment_statement', locale))
+    fireEvent.click(screen.getByTestId('field-worker-see-people'))
+    expect(mock.push).toHaveBeenCalledWith('/(field-worker)/field-worker/people')
+    expect(JSON.parse(mock.store.get('field-worker-home:w-1')!).data.counts).toEqual(COUNTS)
+  })
+
+  it('13.3b AC10 / I11 — counts NULL (the list is off): none of the three, and the people page’s offline copy is CLEARED', async () => {
+    mock.store.set('field-worker-people:w-1', JSON.stringify({ writtenAt: new Date().toISOString(), items: [] }))
+    mock.me.mockResolvedValueOnce({ district: 'Patna', code: '123456', counts: null })
+    renderIn(createElement(HomeScreen))
+    await settle()
+    expect(screen.queryByTestId('field-worker-counts')).toBeNull()
+    expect(screen.queryByTestId('field-worker-not-a-payment-statement')).toBeNull()
+    expect(screen.queryByTestId('field-worker-see-people')).toBeNull()
+    expect(mock.store.has('field-worker-people:w-1')).toBe(false)
+  })
+
+  it('13.3b — the counts come back from a SNAPSHOT while loading (a 13.3a-shaped snapshot shows none)', async () => {
+    mock.store.set('field-worker-home:w-1', JSON.stringify({ writtenAt: new Date(Date.now() - 60_000).toISOString(), data: { district: 'Saved', code: '111111', counts: COUNTS } }))
+    mock.me.mockReturnValueOnce(new Promise(() => undefined))
+    renderIn(createElement(HomeScreen))
+    expect(screen.getByTestId('field-worker-counts')).toBeInTheDocument()
+    cleanup()
+    mock.store.set('field-worker-home:w-1', JSON.stringify({ writtenAt: new Date(Date.now() - 60_000).toISOString(), data: { district: 'Saved', code: '111111' } }))
+    mock.me.mockReturnValueOnce(new Promise(() => undefined))
+    renderIn(createElement(HomeScreen))
+    expect(screen.getByTestId('field-worker-code')).toHaveTextContent('111111')
+    expect(screen.queryByTestId('field-worker-counts')).toBeNull()
   })
 })

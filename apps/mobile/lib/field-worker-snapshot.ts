@@ -2,7 +2,9 @@
 //
 // The shared query persister is plaintext and keeps only successful queries (F28); the worker's home query runs with `gcTime: 0` and
 // `retry: false`, so the offline view is the worker's OWN snapshot: `{ writtenAt, data: { district, code } }` in MMKV under
-// `field-worker-home:<fieldWorkerId>` — the district and the code only (⛔ a token, ⛔ a name, ⛔ anything about another person).
+// `field-worker-home:<fieldWorkerId>` — the district and the code only (⛔ a token, ⛔ a name, ⛔ anything about another person). Story
+// 13.3b adds the four COUNTS (numbers only — `null` while the people list is off); a 13.3a-shaped entry without them reads as
+// `counts: null`, ⛔ malformed. The people page has its OWN snapshot (`field-worker-people-snapshot.ts`).
 // It lives 24 hours (the `death-certificate-view.ts` TTL and its negative-age guard: a `writtenAt` in the future is expired) and is
 // cleared on sign-out, on a refused refresh, on the neutral refusal and when the worker id changes. Behind an injectable `SyncStorage`
 // seam (the `app-language.ts` shape) so the rules run in node.
@@ -19,9 +21,33 @@ export interface SyncStorage {
   removeItem(key: string): void
 }
 
+/** Story 13.3b — the four counts on the home (numbers only). */
+export interface FieldWorkerHomeCounts {
+  readonly usedCode: number
+  readonly identityChecked: number
+  readonly feePaid: number
+  readonly firstContribution: number
+}
+
 export interface FieldWorkerHomeData {
   readonly district: string
   readonly code: string
+  /** Story 13.3b — `null` while the people list is off (or for a 13.3a-shaped snapshot). */
+  readonly counts: FieldWorkerHomeCounts | null
+}
+
+const COUNT_KEYS = ['usedCode', 'identityChecked', 'feePaid', 'firstContribution'] as const
+
+/** The four counts copied FIELD BY FIELD (extra keys dropped); anything but four non-negative integers ⇒ `undefined` (malformed). */
+function countsOf(v: unknown): FieldWorkerHomeCounts | null | undefined {
+  if (v === undefined || v === null) return null
+  if (typeof v !== 'object') return undefined
+  const r = v as Record<string, unknown>
+  for (const k of COUNT_KEYS) {
+    const n = r[k]
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 0) return undefined
+  }
+  return { usedCode: r.usedCode as number, identityChecked: r.identityChecked as number, feePaid: r.feePaid as number, firstContribution: r.firstContribution as number }
 }
 
 export interface FieldWorkerSnapshot {
@@ -43,7 +69,8 @@ export function writeFieldWorkerSnapshot(
   storage: SyncStorage = mmkvStorage,
 ): void {
   try {
-    storage.setItem(keyOf(fieldWorkerId), JSON.stringify({ writtenAt: now.toISOString(), data: { district: data.district, code: data.code } }))
+    const counts = countsOf(data.counts) ?? null
+    storage.setItem(keyOf(fieldWorkerId), JSON.stringify({ writtenAt: now.toISOString(), data: { district: data.district, code: data.code, counts } }))
   } catch {
     // A failed write leaves the previous snapshot (or none) — the live answer is still on screen.
   }
@@ -71,8 +98,9 @@ export function readFieldWorkerSnapshot(fieldWorkerId: string, nowMs: number = D
     clearFieldWorkerSnapshot(fieldWorkerId, storage)
     return null
   }
-  const s = parsed as { writtenAt?: unknown; data?: { district?: unknown; code?: unknown } }
-  if (typeof s.writtenAt !== 'string' || typeof s.data?.district !== 'string' || typeof s.data?.code !== 'string') {
+  const s = parsed as { writtenAt?: unknown; data?: { district?: unknown; code?: unknown; counts?: unknown } }
+  const counts = countsOf(s.data?.counts)
+  if (typeof s.writtenAt !== 'string' || typeof s.data?.district !== 'string' || typeof s.data?.code !== 'string' || counts === undefined) {
     clearFieldWorkerSnapshot(fieldWorkerId, storage)
     return null
   }
@@ -81,7 +109,7 @@ export function readFieldWorkerSnapshot(fieldWorkerId: string, nowMs: number = D
     clearFieldWorkerSnapshot(fieldWorkerId, storage)
     return null
   }
-  return { writtenAt: s.writtenAt, data: { district: s.data.district, code: s.data.code } }
+  return { writtenAt: s.writtenAt, data: { district: s.data.district, code: s.data.code, counts } }
 }
 
 export function clearFieldWorkerSnapshot(fieldWorkerId: string, storage: SyncStorage = mmkvStorage): void {

@@ -1,0 +1,255 @@
+// The field worker's PEOPLE — Story 13.3b (Task 3.4; AC11, AC12; I2, I11; decisions `2026-12-06-555` item 1, `2026-12-07-556` item 1,
+// `2026-12-08-564` Q1 B / Q2 A).
+//
+// One row per person who entered the worker's code: the NAME when the server sent one (whole — ⛔ `numberOfLines`, ⛔ an ellipsis), the
+// day they joined (Latin digits, the locale's month, formatted as a UTC calendar day — `lib/field-worker-people-format.ts`) or the line
+// "Has not finished joining", and the three steps as icon + text with the Panel's RULED words (each step one accessible unit; colour is
+// supplementary — token colours only). ⛔ A phone, an ID, a document, a status, a reason: the line is exactly what the server sends.
+//
+// Paging: keyset "Show more" over a ScrollView `.map` (the `nominee-link-requests.tsx` / `known-people.tsx` shape — ⛔ a FlatList, TR7);
+// every empty / loading / error / offline / unavailable state is OUTSIDE the list. `useInfiniteQuery` with `retry: false` and `gcTime: 0`
+// (TR9 — the shared persister never holds a name; the people snapshot is the ONLY offline copy). ⚠ Each visit re-fetches page 1 (the pages
+// go on `router.back()`), and a v5 `refetch()` re-fetches EVERY loaded page — one audit line and up to 25 decrypts each — so a retry from a
+// failed FIRST page has no other page to re-fetch, and a failed "Show more" retries only the next page (`fetchNextPage`).
+//
+// OFFLINE (AC12; I11): only when there are NO live pages and the last fetch failed OFFLINE (`isOfflineFailure`), page 1 is shown from the
+// people snapshot with "last updated" and the offline line — names only on the same IST day as the copy, judged at RENDER time (the
+// reader applies it; a timer re-renders at IST midnight so an open screen drops them) — and NO "Show more" (the copy holds no cursor). A
+// failed "Show more" (`isFetchNextPageError`) KEEPS the live pages and says so beside them, with a retry; it never swaps in the copy.
+// 404 `field_worker.people_unavailable` (the list is off in this Pariwar): a neutral line and the way back, and the copy is cleared.
+// Every state is ANNOUNCED through `lib/announce.ts` only (loading, error, offline, unavailable, "Show more"'s result), keyed on state —
+// ⛔ on `t` (a fresh closure each render, TR8). Touch targets `FIELD_TOUCH_TARGET`; the buttons grow with their text (the D1 recipe).
+
+import { useEffect, useState } from 'react'
+import { ScrollView } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+
+import { CheckCircle, Circle } from '@tamagui/lucide-icons-2'
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { ApiError, type FieldWorkerPersonLine } from '@twt/api-client'
+import { useLocale, useT } from '@twt/i18n/react'
+import { useRouter } from 'expo-router'
+import { Button, H1, Paragraph, Spinner, Text, XStack, YStack } from 'tamagui'
+
+import { announce } from '../../../lib/announce'
+import { fieldWorkerApi } from '../../../lib/field-worker-api'
+import { useFieldWorkerT } from '../../../lib/field-worker-i18n'
+import { formatJoinedOn } from '../../../lib/field-worker-people-format'
+import {
+  clearFieldWorkerPeopleSnapshot,
+  fieldWorkerPeopleQueryKey,
+  msUntilNextIstMidnight,
+  readFieldWorkerPeopleSnapshot,
+  writeFieldWorkerPeopleSnapshot,
+} from '../../../lib/field-worker-people-snapshot'
+import { formatUpdatedAt, isOfflineFailure } from '../../../lib/field-worker-snapshot'
+import { FIELD_TOUCH_TARGET } from '../../../lib/touch-targets'
+import { useWorkerSession } from '../../../lib/worker-session-context'
+
+const UNAVAILABLE = 'field_worker.people_unavailable'
+
+/** The step words: each a WHOLE ruled string (`-555` item 1), keyed by the step's state. */
+function stepsOf(line: FieldWorkerPersonLine): Array<{ key: string; done: boolean; id: string }> {
+  return [
+    { id: 'identity', done: line.identityChecked, key: line.identityChecked ? 'people.identity_yes' : 'people.identity_not_yet' },
+    {
+      id: 'fee',
+      done: line.fee === 'paid',
+      key: line.fee === 'paid' ? 'people.fee_paid' : line.fee === 'not_paid_optional' ? 'people.fee_not_paid_optional' : 'people.fee_not_paid',
+    },
+    {
+      id: 'first-contribution',
+      done: line.firstContribution,
+      key: line.firstContribution ? 'people.first_contribution_made' : 'people.first_contribution_not_yet',
+    },
+  ]
+}
+
+function PersonRow({ line, index, t, locale }: { line: FieldWorkerPersonLine; index: number; t: ReturnType<typeof useFieldWorkerT>; locale: string }) {
+  return (
+    <YStack gap="$2" py="$3" borderBottomWidth={1} borderColor="$borderColor" testID={`field-worker-person-${index}`}>
+      {line.name !== null ? (
+        <Text fontSize="$6" fontWeight="600" testID={`field-worker-person-${index}-name`}>
+          {line.name}
+        </Text>
+      ) : null}
+      <Text color="$colorPress" testID={`field-worker-person-${index}-joined`}>
+        {line.joinedOn !== null ? t('people.joined_on', { date: formatJoinedOn(line.joinedOn, locale) }) : t('people.not_joined')}
+      </Text>
+      {stepsOf(line).map((s) => {
+        const Icon = s.done ? CheckCircle : Circle
+        return (
+          <XStack
+            key={s.id}
+            gap="$2"
+            items="center"
+            accessible
+            accessibilityRole="text"
+            accessibilityLabel={t(s.key)}
+            testID={`field-worker-person-${index}-${s.id}`}
+          >
+            <Icon size={18} color={s.done ? '$green11' : '$gray11'} />
+            <Text shrink={1}>{t(s.key)}</Text>
+          </XStack>
+        )
+      })}
+    </YStack>
+  )
+}
+
+export default function FieldWorkerPeopleScreen() {
+  const t = useFieldWorkerT()
+  const tCommon = useT()
+  const { locale } = useLocale()
+  const router = useRouter()
+  const insets = useSafeAreaInsets()
+  const { workerSession } = useWorkerSession()
+  const fieldWorkerId = workerSession?.fieldWorkerId ?? null
+  // The render clock for the offline copy's name rule — re-set at every IST midnight while the screen is open (I11).
+  const [now, setNow] = useState(() => new Date())
+  const [moreLoaded, setMoreLoaded] = useState(0)
+
+  useEffect(() => {
+    const timer = setTimeout(() => setNow(new Date()), msUntilNextIstMidnight(now))
+    return () => clearTimeout(timer)
+  }, [now])
+
+  const people = useInfiniteQuery({
+    queryKey: fieldWorkerPeopleQueryKey(fieldWorkerId ?? 'none'),
+    queryFn: ({ pageParam }) => fieldWorkerApi.people(pageParam ?? undefined),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    enabled: fieldWorkerId !== null,
+    retry: false,
+    gcTime: 0,
+  })
+
+  const pages = people.data?.pages
+  const firstPage = pages?.[0]
+  // Page 1 is saved only when it was fetched successfully (a later "Show more" leaves page 1's object as it was).
+  useEffect(() => {
+    if (firstPage && fieldWorkerId) writeFieldWorkerPeopleSnapshot(fieldWorkerId, firstPage.items)
+  }, [firstPage, fieldWorkerId])
+
+  const error = people.error
+  const unavailable = pages === undefined && error instanceof ApiError && error.status === 404 && error.code === UNAVAILABLE
+  useEffect(() => {
+    if (unavailable && fieldWorkerId) clearFieldWorkerPeopleSnapshot(fieldWorkerId)
+  }, [unavailable, fieldWorkerId])
+
+  const offline = pages === undefined && people.isError && isOfflineFailure(error)
+  const failed = pages === undefined && people.isError && !offline && !unavailable
+  const loadingBare = pages === undefined && people.isPending && fieldWorkerId !== null
+  // The copy is READ AT RENDER (`now` included), never held in state — an open screen drops the names at IST midnight.
+  const snapshot = offline && fieldWorkerId !== null ? readFieldWorkerPeopleSnapshot(fieldWorkerId, now) : null
+  const moreFailed = pages !== undefined && people.isFetchNextPageError
+  const lines: readonly FieldWorkerPersonLine[] = pages ? pages.flatMap((p) => p.items) : (snapshot?.items ?? [])
+
+  useEffect(() => {
+    if (loadingBare) announce(tCommon('loading'))
+    // Keyed on the state only — ⛔ `tCommon` (a fresh closure each render).
+  }, [loadingBare])
+  useEffect(() => {
+    if (unavailable) announce(t('people.unavailable'))
+    else if (offline && snapshot !== null) announce(t('people.offline'))
+    else if (failed || offline) announce(t('error_generic'))
+    // Keyed on the state only — ⛔ `t`.
+  }, [unavailable, offline, failed, snapshot !== null])
+  useEffect(() => {
+    if (moreFailed) announce(t('people.more_offline'))
+  }, [moreFailed])
+  useEffect(() => {
+    if (moreLoaded > 0) announce(t('people.more_loaded'))
+  }, [moreLoaded])
+
+  function goBack(): void {
+    if (router.canGoBack()) router.back()
+    else router.replace('/(field-worker)/field-worker')
+  }
+
+  function showMore(): void {
+    void people.fetchNextPage({ cancelRefetch: false }).then((r) => {
+      if (!r.isFetchNextPageError && !r.isError) setMoreLoaded((n) => n + 1)
+    })
+  }
+
+  return (
+    <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
+      <YStack flex={1} gap="$4" px="$5" pt={insets.top + 24} pb={insets.bottom + 24} bg="$background" testID="field-worker-people">
+        <Button
+          chromeless
+          self="flex-start"
+          height="auto"
+          minH={FIELD_TOUCH_TARGET}
+          py="$2"
+          noTextWrap
+          accessibilityRole="button"
+          accessibilityLabel={t('people.back')}
+          onPress={goBack}
+          testID="field-worker-people-back"
+        >
+          <Text>{t('people.back')}</Text>
+        </Button>
+        <H1 accessibilityRole="header">{t('people.title')}</H1>
+
+        {loadingBare ? <Spinner testID="field-worker-people-loading" accessibilityLabel={tCommon('loading')} /> : null}
+
+        {unavailable ? <Paragraph testID="field-worker-people-unavailable">{t('people.unavailable')}</Paragraph> : null}
+
+        {offline && snapshot !== null ? (
+          <YStack gap="$2">
+            <Text color="$colorPress" testID="field-worker-people-last-updated">
+              {t('people.last_updated', { time: formatUpdatedAt(new Date(snapshot.writtenAt), locale, now) })}
+            </Text>
+            <Paragraph testID="field-worker-people-offline">{t('people.offline')}</Paragraph>
+          </YStack>
+        ) : null}
+
+        {(failed || (offline && snapshot === null)) ? (
+          <Paragraph testID="field-worker-people-error">{t('error_generic')}</Paragraph>
+        ) : null}
+        {failed || offline ? (
+          <Button
+            height="auto"
+            minH={FIELD_TOUCH_TARGET}
+            py="$2"
+            noTextWrap
+            accessibilityRole="button"
+            onPress={() => void people.refetch()}
+            testID="field-worker-people-retry"
+          >
+            <Text>{t('retry')}</Text>
+          </Button>
+        ) : null}
+
+        {pages !== undefined && lines.length === 0 ? <Paragraph testID="field-worker-people-empty">{t('people.empty')}</Paragraph> : null}
+
+        {lines.length > 0 ? (
+          <YStack testID="field-worker-people-list">
+            {lines.map((line, i) => (
+              <PersonRow key={line.attributionId} line={line} index={i} t={t} locale={locale} />
+            ))}
+          </YStack>
+        ) : null}
+
+        {moreFailed ? <Paragraph testID="field-worker-people-more-offline">{t('people.more_offline')}</Paragraph> : null}
+        {pages !== undefined && people.hasNextPage ? (
+          <Button
+            height="auto"
+            minH={FIELD_TOUCH_TARGET}
+            py="$2"
+            noTextWrap
+            disabled={people.isFetchingNextPage}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: people.isFetchingNextPage }}
+            onPress={showMore}
+            testID="field-worker-people-more"
+          >
+            <Text>{moreFailed ? t('retry') : t('people.more')}</Text>
+          </Button>
+        ) : null}
+        {people.isFetchingNextPage ? <Spinner testID="field-worker-people-more-loading" accessibilityLabel={tCommon('loading')} /> : null}
+      </YStack>
+    </ScrollView>
+  )
+}

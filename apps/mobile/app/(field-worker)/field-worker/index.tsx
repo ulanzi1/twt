@@ -1,7 +1,10 @@
 // The field worker's HOME — Story 13.3a (Task 5.3; AC4, AC9, AC10, AC12).
 //
 // "Namaste" (⛔ a name — QE12), the worker's district, their 6-digit code in large Latin digits (its accessible label reads the digits one
-// by one), Share (the worker's own words — `lib/field-worker-share.ts`) and Sign out. ⛔ Money, ⛔ anyone else (13-3b), ⛔ visit plans (13-3c).
+// by one), Share (the worker's own words — `lib/field-worker-share.ts`) and Sign out. ⛔ Money, ⛔ visit plans (13-3c).
+// Story 13.3b (Task 3.1; AC10): while `/me` (or its snapshot) carries `counts`, the FOUR COUNTS (Latin digits, `formatCount`), the line
+// "This is not a payment statement." and "See the people" (the people page); while `counts` is `null` (the people list is off in this
+// Pariwar) none of the three — and the people page's offline copy is cleared. ⛔ Anyone else's name or details on THIS screen.
 //
 // OFFLINE (AC10): the home query runs with `retry: false` and `gcTime: 0` (TR6 — the shared persister would keep nothing useful and is
 // plaintext). While it is in flight the worker's OWN snapshot (if fresh — 24 h) is shown with its "last updated" line, then replaced by
@@ -19,11 +22,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useQuery } from '@tanstack/react-query'
 import { useLocale, useT } from '@twt/i18n/react'
-import { Button, H1, H2, Paragraph, Spinner, Text, YStack } from 'tamagui'
+import { useRouter } from 'expo-router'
+import { Button, H1, H2, Paragraph, Spinner, Text, XStack, YStack } from 'tamagui'
 
 import { announce } from '../../../lib/announce'
 import { fieldWorkerApi } from '../../../lib/field-worker-api'
 import { useFieldWorkerT } from '../../../lib/field-worker-i18n'
+import { clearFieldWorkerPeopleSnapshot } from '../../../lib/field-worker-people-snapshot'
 import { shareFieldWorkerCode } from '../../../lib/field-worker-share'
 import {
   fieldWorkerHomeQueryKey,
@@ -33,6 +38,7 @@ import {
   writeFieldWorkerSnapshot,
   type FieldWorkerSnapshot,
 } from '../../../lib/field-worker-snapshot'
+import { formatCount } from '../../../lib/format-count'
 import { FIELD_TOUCH_TARGET } from '../../../lib/touch-targets'
 import { configuredTrustName } from '../../../lib/trust-name'
 import { useWorkerSession } from '../../../lib/worker-session-context'
@@ -47,6 +53,7 @@ export default function FieldWorkerHomeScreen() {
   const { locale } = useLocale()
   const { workerSession, signOutWorker } = useWorkerSession()
   const tCommon = useT()
+  const router = useRouter()
   const fieldWorkerId = workerSession?.fieldWorkerId ?? null
   const [snapshot] = useState<FieldWorkerSnapshot | null>(() => (fieldWorkerId ? readFieldWorkerSnapshot(fieldWorkerId) : null))
   const [signingOut, setSigningOut] = useState(false)
@@ -67,6 +74,8 @@ export default function FieldWorkerHomeScreen() {
 
   useEffect(() => {
     if (home.data && fieldWorkerId) writeFieldWorkerSnapshot(fieldWorkerId, home.data)
+    // 13.3b (I11) — the list is off in this Pariwar: the people page's offline copy goes too.
+    if (home.data && (home.data.counts ?? null) === null && fieldWorkerId) clearFieldWorkerPeopleSnapshot(fieldWorkerId)
   }, [home.data, fieldWorkerId])
 
   const offline = home.isError && isOfflineFailure(home.error)
@@ -75,6 +84,8 @@ export default function FieldWorkerHomeScreen() {
   // The live answer wins; the snapshot covers the load and an offline failure.
   const shown = home.data ?? (home.isPending || offline ? (snapshot?.data ?? null) : null)
   const fromSnapshot = home.data === undefined && shown !== null
+  // 13.3b — the four counts, or `null` (the list is off; a 13.3a-shaped snapshot reads as `null` too).
+  const counts = shown?.counts ?? null
   const loadingBare = shown === null && home.isPending && fieldWorkerId !== null
 
   useEffect(() => {
@@ -146,6 +157,47 @@ export default function FieldWorkerHomeScreen() {
               >
                 <Text>{t('retry')}</Text>
               </Button>
+            ) : null}
+            {counts !== null ? (
+              <YStack gap="$2" testID="field-worker-counts">
+                {(
+                  [
+                    ['home.counts_used_code', counts.usedCode, 'used-code'],
+                    ['home.counts_identity_checked', counts.identityChecked, 'identity-checked'],
+                    ['home.counts_fee_paid', counts.feePaid, 'fee-paid'],
+                    ['home.counts_first_contribution', counts.firstContribution, 'first-contribution'],
+                  ] as const
+                ).map(([key, n, id]) => (
+                  <XStack
+                    key={id}
+                    gap="$3"
+                    items="center"
+                    accessible
+                    accessibilityLabel={`${t(key)}: ${formatCount(n)}`}
+                    testID={`field-worker-count-${id}`}
+                  >
+                    <Text fontSize="$7" fontWeight="700" minW={48}>
+                      {formatCount(n)}
+                    </Text>
+                    <Text shrink={1}>{t(key)}</Text>
+                  </XStack>
+                ))}
+                <Paragraph color="$colorPress" testID="field-worker-not-a-payment-statement">
+                  {t('home.not_a_payment_statement')}
+                </Paragraph>
+                <Button
+                  height="auto"
+                  minH={FIELD_TOUCH_TARGET}
+                  py="$2"
+                  noTextWrap
+                  accessibilityRole="button"
+                  accessibilityLabel={t('home.people')}
+                  onPress={() => router.push('/(field-worker)/field-worker/people')}
+                  testID="field-worker-see-people"
+                >
+                  <Text>{t('home.people')}</Text>
+                </Button>
+              </YStack>
             ) : null}
             <Button
               theme="accent"

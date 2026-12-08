@@ -16,17 +16,18 @@ function memory() {
 const NOW = Date.parse('2026-12-07T10:00:00.000Z')
 
 describe('field worker snapshot (Story 13.3a)', () => {
-  it('writes the district and the code only, under the worker’s own key', () => {
+  // Story 13.3b — EDITED BY NAME: the snapshot now also carries `counts` (null when the answer has none).
+  it('writes the district, the code and the counts only, under the worker’s own key', () => {
     const { map, storage } = memory()
     s.writeFieldWorkerSnapshot('w-1', { district: 'Patna', code: '123456', extra: 'x' } as never, new Date(NOW), storage)
     expect([...map.keys()]).toEqual(['field-worker-home:w-1'])
-    expect(JSON.parse(map.get('field-worker-home:w-1')!)).toEqual({ writtenAt: '2026-12-07T10:00:00.000Z', data: { district: 'Patna', code: '123456' } })
+    expect(JSON.parse(map.get('field-worker-home:w-1')!)).toEqual({ writtenAt: '2026-12-07T10:00:00.000Z', data: { district: 'Patna', code: '123456', counts: null } })
   })
 
   it('fresh for 24 hours, expired at 24 h, and a FUTURE writtenAt is expired (the negative-age guard); stale ones are removed', () => {
     const { map, storage } = memory()
     s.writeFieldWorkerSnapshot('w-1', { district: 'Patna', code: '123456' }, new Date(NOW), storage)
-    expect(s.readFieldWorkerSnapshot('w-1', NOW + 23 * 3600_000, storage)?.data).toEqual({ district: 'Patna', code: '123456' })
+    expect(s.readFieldWorkerSnapshot('w-1', NOW + 23 * 3600_000, storage)?.data).toEqual({ district: 'Patna', code: '123456', counts: null }) // 13.3b: counts
     expect(s.readFieldWorkerSnapshot('w-1', NOW + 24 * 3600_000, storage)).toBeNull()
     expect(map.size).toBe(0)
     s.writeFieldWorkerSnapshot('w-1', { district: 'Patna', code: '123456' }, new Date(NOW + 60_000), storage)
@@ -99,5 +100,28 @@ describe('field worker snapshot (Story 13.3a)', () => {
 
   it('the query key is the worker’s own', () => {
     expect(s.fieldWorkerHomeQueryKey('w-1')).toEqual(['field-worker', 'w-1', 'me'])
+  })
+
+  // ── Story 13.3b (Task 3.2; AC10) ──
+  it('13.3b — the counts are copied FIELD BY FIELD (extra keys dropped); a 13.3a-shaped entry (no counts) reads as counts: null, ⛔ malformed', () => {
+    const { map, storage } = memory()
+    const counts = { usedCode: 3, identityChecked: 2, feePaid: 1, firstContribution: 0 }
+    s.writeFieldWorkerSnapshot('w-1', { district: 'Patna', code: '123456', counts: { ...counts, earned: 9 } } as never, new Date(NOW), storage)
+    expect(JSON.parse(map.get('field-worker-home:w-1')!).data.counts).toEqual(counts)
+    expect(s.readFieldWorkerSnapshot('w-1', NOW, storage)?.data.counts).toEqual(counts)
+    map.set('field-worker-home:w-1', JSON.stringify({ writtenAt: new Date(NOW).toISOString(), data: { district: 'Patna', code: '123456' } }))
+    expect(s.readFieldWorkerSnapshot('w-1', NOW, storage)?.data).toEqual({ district: 'Patna', code: '123456', counts: null })
+  })
+
+  it.each([
+    ['a negative count', { usedCode: -1, identityChecked: 0, feePaid: 0, firstContribution: 0 }],
+    ['a fraction', { usedCode: 1.5, identityChecked: 0, feePaid: 0, firstContribution: 0 }],
+    ['a missing count', { usedCode: 1, identityChecked: 0, feePaid: 0 }],
+    ['a string', 'three'],
+  ])('13.3b — counts that are not four non-negative integers (%s) ⇒ the snapshot is malformed: null and removed', (_name, counts) => {
+    const { map, storage } = memory()
+    map.set('field-worker-home:w-1', JSON.stringify({ writtenAt: new Date(NOW).toISOString(), data: { district: 'Patna', code: '123456', counts } }))
+    expect(s.readFieldWorkerSnapshot('w-1', NOW, storage)).toBeNull()
+    expect(map.size).toBe(0)
   })
 })

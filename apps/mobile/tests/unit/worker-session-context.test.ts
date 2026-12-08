@@ -68,13 +68,17 @@ const json = (status: number, body: unknown) => ({ ok: status >= 200 && status <
 const api = (status: number, code: string) => new ApiError(status, code, 'x')
 
 const SNAPSHOT_KEY = (id: string) => `field-worker-home:${id}`
+// Story 13.3b (AC12) — the people page's offline copy: every way out forgets it too (a named edit — `mount` seeds it, `expectForgotten`
+// checks it, so EVERY exit leg below pins both keys).
+const PEOPLE_KEY = (id: string) => `field-worker-people:${id}`
 const workerKeys = () => [...mock.secure.keys()].filter((k) => k.startsWith('twt.fw.'))
 const queryKey = (id: string) => fieldWorkerHomeQueryKey(id)
 
 /** Seed a signed-in worker (SecureStore + snapshot + a cached query), mount the REAL provider and wait for the load. */
 async function mount(session: ws.StoredWorkerSession = stored()): Promise<void> {
   await ws.saveWorkerSession(session)
-  writeFieldWorkerSnapshot(session.fieldWorkerId, { district: 'Patna', code: '123456' })
+  writeFieldWorkerSnapshot(session.fieldWorkerId, { district: 'Patna', code: '123456', counts: null })
+  mock.mmkv.set(PEOPLE_KEY(session.fieldWorkerId), JSON.stringify({ writtenAt: new Date().toISOString(), items: [] }))
   queryClient.setQueryData(queryKey(session.fieldWorkerId), { district: 'Patna', code: '123456' })
   render(createElement(WorkerSessionProvider, null, createElement(Probe)))
   await waitFor(() => expect(ctx.isLoading).toBe(false))
@@ -83,6 +87,7 @@ async function mount(session: ws.StoredWorkerSession = stored()): Promise<void> 
 
 function expectForgotten(id: string): void {
   expect(mock.mmkv.has(SNAPSHOT_KEY(id))).toBe(false)
+  expect(mock.mmkv.has(PEOPLE_KEY(id))).toBe(false)
   expect(queryClient.getQueryData(queryKey(id))).toBeUndefined()
 }
 
@@ -339,6 +344,65 @@ describe('sign-out order and single-flight (code review round 2, patches 2 and 5
     await ws.clearWorkerSession() // the clear lands first (as when the refresh was pinned past the sign-out's bound)
     settle(json(200, { ...stored({ accessTokenExpiresAt: FAR }), accessToken: 'at-late', refreshToken: 'rt-late' }))
     expect(await pending).toEqual({ kind: 'dead' })
+    expect(workerKeys()).toEqual([])
+  })
+})
+
+// ── Story 13.3b (Task 4.1; AC13) — the refusal LATCH (R13.3a-5), on the REAL provider ────────────────────────────────────────────
+// The home and the people queries can be in flight together; each captured the session epoch when it STARTED (`workerCall`). The
+// first refusal clears the session (the epoch moves) and sets the notice; a second refusal — together with it, or after the refused
+// screen cleared the notice ("Back to sign in") — finds the epoch moved and raises NOTHING. A late refusal from an OLD worker never
+// clears a NEW worker's stored session.
+describe('the refusal latch (Story 13.3b, AC13; R13.3a-5)', () => {
+  it('raise → the refused screen clears the notice → the SECOND query’s refusal (the same epoch) ⇒ the notice stays false', async () => {
+    await mount()
+    const epoch = ws.currentWorkerSessionEpoch()
+    await act(async () => ws.raiseWorkerNotActive(epoch))
+    expect(ctx.workerRefusalNotice).toBe(true)
+    expect(workerKeys()).toEqual([])
+    act(() => ctx.clearWorkerRefusalNotice())
+    expect(ctx.workerRefusalNotice).toBe(false)
+    await act(async () => ws.raiseWorkerNotActive(epoch))
+    expect(ctx.workerRefusalNotice).toBe(false)
+  })
+
+  it('two refusals TOGETHER (both queries refused at once) ⇒ the session cleared and the notice set exactly once', async () => {
+    await mount()
+    const epoch = ws.currentWorkerSessionEpoch()
+    const before = epoch
+    await act(async () => {
+      await Promise.all([ws.raiseWorkerNotActive(epoch), ws.raiseWorkerNotActive(epoch)])
+    })
+    expect(ctx.workerRefusalNotice).toBe(true)
+    // ONE clear: the epoch moved once (each clear bumps it).
+    expect(ws.currentWorkerSessionEpoch()).toBe(before + 1)
+    act(() => ctx.clearWorkerRefusalNotice())
+    expect(ctx.workerRefusalNotice).toBe(false)
+  })
+
+  it('a LATE refusal (and a late lost-session) from the OLD worker, after a NEW worker signed in ⇒ the new worker’s session is kept', async () => {
+    await mount()
+    const oldEpoch = ws.currentWorkerSessionEpoch()
+    await act(async () => ctx.signOutWorker())
+    await act(async () =>
+      ctx.signInWorker({
+        sessionType: 'field_worker_session',
+        accessToken: 'at-2',
+        accessTokenExpiresAt: FAR,
+        refreshToken: 'rt-2',
+        deviceId: 'd',
+        fieldWorkerId: 'w-2',
+        pariwarId: 'p-1',
+      } as never),
+    )
+    await act(async () => ws.raiseWorkerNotActive(oldEpoch))
+    await act(async () => ws.raiseWorkerSessionLost(oldEpoch))
+    expect(ctx.workerRefusalNotice).toBe(false)
+    expect(ctx.workerSession?.fieldWorkerId).toBe('w-2')
+    expect(mock.secure.get('twt.fw.accessToken')).toBe('at-2')
+    // The CURRENT epoch still raises (the guard is not a blanket mute).
+    await act(async () => ws.raiseWorkerNotActive(ws.currentWorkerSessionEpoch()))
+    expect(ctx.workerRefusalNotice).toBe(true)
     expect(workerKeys()).toEqual([])
   })
 })

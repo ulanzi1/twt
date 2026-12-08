@@ -119,4 +119,10 @@ export {
   FieldWorkerTokenRefreshRequest,
   FieldWorkerTokenRefreshResponse,
   FieldWorkerSelfHome,
+  // Story 13.3b — the counts on the home and the people page.
+  FieldWorkerSelfCounts,
+  FieldWorkerSelfFeeStep,
+  FieldWorkerSelfPersonLine,
+  FieldWorkerSelfPeoplePage,
+  FieldWorkerSelfPeopleQuery,
 } from './self.js';

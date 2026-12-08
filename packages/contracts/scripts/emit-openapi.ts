@@ -3710,7 +3710,7 @@ registry.registerPath({
     'be audit-logged with actor + rationale, and a §1.5 hash-chain audit line is written on every ' +
     'flip. A concurrent double-flip loses the unique-constraint race and gets 409. Requires ' +
     'feature_flag.flip (narrower than feature_flag.view by design). A flag whose registry entry carries ' +
-    '`flipAuthority: super_admin` (today only `joining_fee_required`, Story 3.17 — Decision 2026-11-28-526) may be ' +
+    '`flipAuthority: super_admin` (today `joining_fee_required`, Story 3.17 — Decision 2026-11-28-526; and `field_worker_people_list`, Story 13.3b — Decision 2026-12-08-564 Q3 A) may be ' +
     'flipped per Pariwar ONLY by a Super Admin (the same check as the global flip): a Pariwar Admin holding ' +
     'feature_flag.flip is refused 403 `feature_flag.super_admin_only` and nothing is written; every other flag is unchanged. ' +
     'Send an optional ' +
@@ -3726,7 +3726,7 @@ registry.registerPath({
     200: { description: 'The new flag version', content: { 'application/json': { schema: FeatureFlagFlipResponseComponent } } },
     400: errorResponse('Request validation failed / malformed cohort definition / invalid dead_by / a staged state (canary|rollout) with no cohort clause / a future effective_from (scheduled flips are not supported)'),
     401: errorResponse('Authentication required'),
-    403: errorResponse('Forbidden — feature_flag.flip is required; OR the flag carries flipAuthority super_admin (joining_fee_required) and the actor is not a Super Admin (feature_flag.super_admin_only)'),
+    403: errorResponse('Forbidden — feature_flag.flip is required; OR the flag carries flipAuthority super_admin (joining_fee_required, field_worker_people_list) and the actor is not a Super Admin (feature_flag.super_admin_only)'),
     404: errorResponse('Unknown feature flag key'),
     409: errorResponse('A concurrent flip won the race; OR an illegal state transition under the staged-rollout ladder (off → canary → rollout → full, rollback from any serving state); OR a flag key not admitted to the capability bar; OR the acting admin has no display_name recorded; OR a flip with this Idempotency-Key is already in progress'),
     503: errorResponse('The governance capability bar (governance_boundary.yaml) is unavailable or invalid on this deploy — no flip can be published until it is fixed'),
@@ -6215,6 +6215,10 @@ const {
   FieldWorkerSelectPariwarRequest: FieldWorkerSelectPariwarRequestSchema,
   FieldWorkerTokenRefreshRequest: FieldWorkerTokenRefreshRequestSchema,
   FieldWorkerSelfHome: FieldWorkerSelfHomeSchema,
+  FieldWorkerSelfCounts: FieldWorkerSelfCountsSchema,
+  FieldWorkerSelfPersonLine: FieldWorkerSelfPersonLineSchema,
+  FieldWorkerSelfPeoplePage: FieldWorkerSelfPeoplePageSchema,
+  FieldWorkerSelfPeopleQuery: FieldWorkerSelfPeopleQuerySchema,
 } = await import('../src/field-workers/index.js');
 const { FieldWorkerFullSession: FieldWorkerFullSessionSchema } = await import('../src/members/auth.js');
 const fieldWorkerSelfComponents = {
@@ -6222,6 +6226,10 @@ const fieldWorkerSelfComponents = {
   FieldWorkerSelectPariwarRequest: FieldWorkerSelectPariwarRequestSchema.openapi('FieldWorkerSelectPariwarRequest'),
   FieldWorkerTokenRefreshRequest: FieldWorkerTokenRefreshRequestSchema.openapi('FieldWorkerTokenRefreshRequest'),
   FieldWorkerSelfHome: FieldWorkerSelfHomeSchema.openapi('FieldWorkerSelfHome'),
+  // Story 13.3b — the counts on the home and the people page.
+  FieldWorkerSelfCounts: FieldWorkerSelfCountsSchema.openapi('FieldWorkerSelfCounts'),
+  FieldWorkerSelfPersonLine: FieldWorkerSelfPersonLineSchema.openapi('FieldWorkerSelfPersonLine'),
+  FieldWorkerSelfPeoplePage: FieldWorkerSelfPeoplePageSchema.openapi('FieldWorkerSelfPeoplePage'),
 } as const;
 for (const [name, schema] of Object.entries(fieldWorkerSelfComponents)) {
   registry.register(name, schema);
@@ -6259,16 +6267,43 @@ registry.registerPath({
 registry.registerPath({
   method: 'get',
   path: '/api/v1/field-worker/me',
-  summary: 'Field worker home — the worker’s own district and 6-digit code',
+  summary: 'Field worker home — the worker’s own district and 6-digit code, and the four counts',
   description:
     'The worker’s bearer (`typ: field_worker_access`); the target is the worker registration the token names, checked against the link ' +
     'and the worker’s `self` grant on every request (never an id from the path, query or body). `field_worker.self_read` on the `self` ' +
-    'dimension. The state is re-read on every request.',
+    'dimension. The state is re-read on every request. Story 13.3b: `counts` — over every person who entered the worker’s code (before ' +
+    'Submit included) — or `null` while the Pariwar’s `field_worker_people_list` switch is off or cannot be read. `Cache-Control: no-store`.',
   tags: ['field-worker-self'],
   responses: {
     200: { description: 'The worker’s home', content: jsonOf(fieldWorkerSelfComponents.FieldWorkerSelfHome) },
     401: errorResponse('auth.session_required'),
     403: errorResponse('field_worker.not_active · authz.forbidden'),
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+// Story 13.3b — the people who entered the worker's code (`-555`, `-556`, `-563`, `-564`). The ONE new error code is 404
+// `field_worker.people_unavailable` (the switch). The decrypt codes are the field-worker module's (`-447` item 4 keeps them apart).
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/field-worker/me/members',
+  summary: 'Field worker people — everyone who entered the worker’s code: the name inside its window, the day they joined, three steps',
+  description:
+    'The worker’s bearer; `field_worker.self_read_members` on the `self` dimension with the guard’s worker id; then the Pariwar’s ' +
+    '`field_worker_people_list` switch (off or unreadable ⇒ 404, no read). A keyset page of 25, newest code entry first; `cursor` is the ' +
+    'previous page’s `nextCursor` (opaque — a malformed one and one that is not this worker’s get the same 400). Each line: the stored ' +
+    'name only inside four calendar months of Submit (or, before Submit, of the code entry) and never for a person who asked to be ' +
+    'erased; the IST day of Submit; identity checked, the fee step, first contribution. Never a phone, an identity number, a document, ' +
+    'a nominee, a health answer or a receipt detail. One chained audit line per read, written before any name is decrypted. ' +
+    '`Cache-Control: no-store`.',
+  tags: ['field-worker-self'],
+  request: { query: FieldWorkerSelfPeopleQuerySchema },
+  responses: {
+    200: { description: 'A page of the worker’s people', content: jsonOf(fieldWorkerSelfComponents.FieldWorkerSelfPeoplePage) },
+    400: errorResponse('field_worker.cursor_invalid · request.validation'),
+    401: errorResponse('auth.session_required'),
+    403: errorResponse('field_worker.not_active · authz.forbidden'),
+    404: errorResponse('field_worker.people_unavailable — the people list is not switched on in this Pariwar'),
+    500: errorResponse('field_worker.identity_unreadable — a stored name cannot be read (an integrity incident)'),
+    503: errorResponse('field_worker.decrypt_unavailable — the key service is unavailable; retry'),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 

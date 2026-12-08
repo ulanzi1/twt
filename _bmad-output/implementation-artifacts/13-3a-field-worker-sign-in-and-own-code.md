@@ -54,7 +54,7 @@ a FLOOR; a number belongs to the first COMMIT on any branch.
 
 # Story 13.3a: A Field Worker Signs In on Their Own Phone and Sees Their Own Code `[SURFACE]`
 
-Status: review
+Status: done
 
 ## ⭐⭐ WHAT THIS STORY IS, IN ONE PARAGRAPH
 
@@ -850,8 +850,8 @@ suspended worker who is not a member is offered member signup like anyone else (
     ([[project_installed_debug_apk_cannot_reach_metro]]).
   - [x] 8.2a (device re-pass, 2026-12-07) **D1 — FIXED** (`3e79bc60`) and RE-CHECKED on the device (Completion Notes, "D1 fixed and re-checked"): the Pariwar choice rows are `height="auto"` + a 56 dp `minH` + vertical padding, pinned by `worker-pariwar-select-layout.test.ts`; at font 2.0 / 360 dp a row is now 258 px tall where the defect was a fixed 168 px.
   - [x] 8.2b **F2 — DEFERRED, not closed, not fixed:** the bare loading spinner's announcement is emitted but was not spoken under TalkBack in two cold starts (cause unproven). The cue is an addition of the code review, not an AC-ratified state; BigDev's "fix it" answered "fix D1 and re-check it", with F2 to be left as it is. Carried as deferral R13.3a-10; a re-check on a device with TalkBack ON is the way to reopen it.
-- [ ] **Task 9 — records at landing** (written AFTER the fast-forward, the 12.4b / 12.6 / 13.3 precedent)
-  - [ ] 9.1 Roster: Row 64 (d) dated line (`13-3a` landed); Row 64 (c) stays OPEN (the form's purposes vs sign-in, the audit, AND the login index
+- [x] **Task 9 — records at landing** (written AFTER the fast-forward, the 12.4b / 12.6 / 13.3 precedent)
+  - [x] 9.1 Roster: Row 64 (d) dated line (`13-3a` landed); Row 64 (c) stays OPEN (the form's purposes vs sign-in, the audit, AND the login index
     — a fixed-namespace hash of EVERY worker's number incl. never-approved and ended ones, the backfill decrypting each once — BigDev with counsel);
     a Row 64 dated line: *13-3a has NO off-switch of its own — worker sign-in rides the member login and goes live in production with it
     (template 15 DLT-registered, Rows 30 (b) / 32); Row 64 legs (c) and (e) (`13-3d` landed) must be met BEFORE then, or the member login held*; Rows 30 (b) / 32 unchanged (template 15 not
@@ -862,6 +862,14 @@ suspended worker who is not a member is offered member signup like anyone else (
     dated line under 13.1e (KD10 — correcting its *"The link table's keys cascade from both `field_workers` and `users`"*: the two composite worker FKs are `ON DELETE no action` (the 0200 / 0202 precedent), so deleting a worker row is BLOCKED while its link or index row exists and 13.1e's clear order matters; only the `users` FKs cascade — recorded by the 2026-12-07 code review);
     IF the device pass found no Copy target, a dated line under Story 13.3's VARIANCES dropping "copy" BY NAME. `deferred-work.md`: the
     told lines owed to the Panel (KD16), until a note carries them. Row `review` → `done`.
+    ⭐ DONE 2026-12-08, after the fast-forward (PR #380, `d113a879..b55bf873`): Row 64 three dated lines ((d) `13-3a` landed, (d) stays
+    open; ⛔ off-switch of its own, (c) and (e) before the member login goes live, (c) now covering the login index; pointers); Row 26 the
+    service-login reads with ⛔ `twt_service` grant, each read from the migrations at `b55bf873`; Row 49 (f) a pointer; Row 53 the observation
+    re-stated (the index is a fixed-namespace KMS HMAC, so one number links across Pariwars; the snapshot holds the code and the district only);
+    Rows 30 (b) / 32 unchanged. `deferred-work.md`: 13.1 C1, 13.2 C5, 13.1a C3 → BUILT; 13.1 C8 → `mayUseWorkerApp` BUILT and the state half
+    RULED by `-555` Q2 A and BUILT, `mayPlanVisits` still `13-3c`'s; KD16's three told lines in a new top section. `epics.md`: the 13.3a block
+    → built and landed; the 13.1e correction (the worker FKs are `ON DELETE no action`, read from `0232`). The conditional "drop copy" line
+    is NOT written: the device pass found a Copy target. Row `review` → `done`.
 
 ### Review Findings
 
@@ -1257,6 +1265,13 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story`, 2026-12-07, worktree `.cl
 - **FK `ON DELETE` choice, recorded (it was not).** The two composite worker FKs (`field_worker_login_index_worker_fk`, `field_worker_logins_worker_fk`) are
   `ON DELETE no action` (the 0200 / 0202 precedent), so deleting a worker row is BLOCKED while a link or index row exists; only the two `users` FKs cascade.
   The parent's KD10 said "cascade from both"; Task 9.1's 13.1e dated line says what is true.
+- ⭐ **2026-12-08 — the copy reads in (a) and (g) GIVEN, AFTER the landing.** The branch was landed (PR #380) before BigDev's two
+  remaining reads, which this note and the v1.14 entry listed as owed BEFORE landing — the session's slip, not BigDev's choice. Asked
+  right after, BigDev selected *"Fine as is"* for both: the common `loading` (EN *"Loading…"*, HI *"लोड हो रहा है…"*) as the home's
+  spinner label and announcement; and the Hindi "Last updated" with Latin digits and a Latin am / pm, time-only on the same day and with
+  the date for an earlier day (*"आख़िरी बार अपडेट: 11:35 pm"*, *"आख़िरी बार अपडेट: 7 दिस॰, 10:00 am"*). No copy changed. Still NOT
+  evidenced below and not closed by this: (c) the raw `fontSize={44}`, (d) the `session_issuance_error` emit, (e) the admin login's
+  structural refusal, and (g)'s open copy question (no "request a new code" line after a failed local save).
 - **NOT evidenced, and not backfilled — owed before landing.** (a) BigDev's read of the THREE reused lines: `error_generic`, `retry` (v1.8) and the common
   `loading` (new — the home's spinner label and announcement). (b) A device re-pass of what the review changed — the worker home (the loading and error
   announcements, the offline "Try again", the sign-out failure line), the Pariwar choice, and the member sign-out confirm — on TalkBack, at font 2.0 and 360 dp:
@@ -1598,3 +1613,10 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story`, 2026-12-07, worktree `.cl
   defect was a fixed 168 px, with even padding, the whole label inside, selection and the TalkBack stops unchanged (Completion Notes, "D1 fixed and re-checked"). Task 8.2 is split: 8.2a (D1) checked; 8.2b (F2, the loading announcement not spoken under TalkBack, cause unproven) DEFERRED — not
   fixed, not closed — as R13.3a-10, with two of the pass's observations carried as R13.3a-11 (a member route briefly focused at a TalkBack cold start) and R13.3a-12 (member endpoints polled with no bearer, also at the login screen; pre-existing). `ci:local` attempt 1 on `3e79bc60`: 41 of 41,
   15 min 21 s, a fresh PostgreSQL 16.16 container. STILL OWED before landing: BigDev's reads (`loading`; the Hindi "Last updated" with the Latin "pm"), Task 9, a first push with an explicit refspec. Ledger 2026-12-08a. Records only.
+
+- **v1.15 — 2026-12-08 — LANDED; Task 9 DONE; Status `done`.** `scripts/land.sh 380` fast-forwarded `main` `d113a879..b55bf873` (26 commits,
+  SHAs unchanged) after a dry run that passed every check; `ci.yml` on the PR tip, run 47905792229: 41/41; `main`'s own run for the push,
+  47981841821: success, 41/41 on attempt 1. BigDev's two owed copy reads were given AFTER the fast-forward (both *"Fine as is"*; the dated line above the
+  "NOT evidenced" note). Task 9.1's records written after the landing, never ahead of it: roster Rows 64 / 26 / 49 / 53; `deferred-work.md`
+  13.1 C1 / C8, 13.2 C5, 13.1a C3 and KD16; `epics.md` 13.3a and 13.1e. Open and NOT closed: R13.3a-1 .. -12; KD16 (row `13-3d`'s note);
+  KD17. Ledger 2026-12-08b. Records only.

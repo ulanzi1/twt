@@ -8364,6 +8364,13 @@ losing the history the Panel asked to keep (`-441`: "Keep the full log of field 
 > worker — the worker's `users` row, `field_worker_logins` link, worker refresh tokens, `field_worker_login_index` row and
 > `field_worker_visit_plans` rows (built by `13-3a` / `13-3c`). The link table's keys cascade from both `field_workers` and `users`. This
 > story's create-story decides what each becomes.
+>
+> ⭐ **2026-12-08 — a CORRECTION to the 2026-12-06 line above** (Story 13.3a's code review, 2026-12-07; recorded at its landing, PR #380,
+> `b55bf873`; the line above is not edited). *"The link table's keys cascade from both `field_workers` and `users`"* is not what was built:
+> migration `0232`'s two composite worker FKs (`field_worker_logins_worker_fk`, `field_worker_login_index_worker_fk`, onto
+> `field_workers (pariwar_id, field_worker_id)`) are `ON DELETE no action` (the 0200 / 0202 precedent), so deleting a `field_workers` row is
+> BLOCKED while its link or index row exists. Only the two `users` FKs cascade (`field_worker_logins_user_fk`,
+> `field_worker_refresh_tokens_user_fk`). This story's clear order therefore matters: the link and the index row go before the worker row.
 
 ### Story 13.1f: A Mistaken Ending Is Undone, a Disputed One Is Appealed, and a Returning Field Worker Is Linked to Their Old Record — the Registering Officer Is Shown an Ended Worker's Number `[SURFACE]`
 
@@ -8584,6 +8591,12 @@ offline view of the code. **Decided** (`-554`) — no open design question for c
 >
 > ⭐ **2026-12-07 — re-validated; [`2026-12-07-561`](../../.decision-log.md#decision-2026-12-07-561)** (author-commit, BigDev): "a membership" = any
 > membership in ANY state (withdrawn / ended included); every member gets a plain "Sign out" entry on Home (asks first). Story v1.6.
+>
+> 🔨 **2026-12-08 — BUILT and LANDED on `main`** by fast-forward (PR #380, `d113a879..b55bf873`, 26 commits, `scripts/land.sh 380`; `ci.yml`
+> 41/41 on the PR tip). Story v1.15, row `done`. The code review's choices are [`2026-12-07-562`](../../.decision-log.md#decision-2026-12-07-562)
+> (author-commit). Merged ≠ live: worker sign-in has ⛔ off-switch of its own and goes live with the member login; roster Row 64 (c) and (e)
+> must be met before then, or the member login held. Open and NOT closed here: R13.3a-1 .. -12 (`deferred-work.md`), incl. R13.3a-10 (F2,
+> the loading announcement not spoken under TalkBack); KD16's told lines, owed to the Panel in row `13-3d`'s note.
 
 ### Story 13.3b: A Field Worker Sees How Far Each Person Who Joined With Their Code Has Got `[SURFACE]`
 

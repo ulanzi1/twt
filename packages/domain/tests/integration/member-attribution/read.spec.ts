@@ -466,5 +466,8 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
       expect(plan, plan).toMatch(/Index Cond: \(\(pariwar_id = \$1\) AND \(attribution_source = \$2\)|Index Cond: \(\(pariwar_id = '[0-9a-f-]+'::uuid\) AND \(attribution_source = '700009'::text\)/);
       expect(plan, plan).not.toMatch(/\bSort\b/);
     }
-  });
+    // Its own budget: the seed (13,300 rows), two ANALYZEs and two EXPLAINs ran 0.8 s for the whole file locally but exceeded vitest's
+    // 5 s default on a loaded CI runner — `main`'s run 48053106288 (the 13.3b landing, 2026-12-08) failed here on attempt 1 with
+    // "Test timed out in 5000ms". The domain package sets no `testTimeout`; the house per-test form is the third argument.
+  }, 60_000);
 });

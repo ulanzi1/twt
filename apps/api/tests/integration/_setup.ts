@@ -313,6 +313,8 @@ export interface TestDepsOverrides {
   joiningFeeFlagRead?: AppDeps['joiningFeeFlagRead'];
   /** Story 13.3b — the `field_worker_people_list` read (default: absent ⇒ the production `featureFlags.resolveFlagAudited`). */
   fieldWorkerPeopleFlagRead?: AppDeps['fieldWorkerPeopleFlagRead'];
+  /** Story 13.3b code review — the counts read `GET /me` makes (default: absent ⇒ the production domain read). */
+  fieldWorkerPeopleCountsRead?: AppDeps['fieldWorkerPeopleCountsRead'];
   /** Story 6.37b (DR1) — MSG91's delivery-report webhook tokens (default: disabled — 403 to everything). */
   smsReportWebhook?: SmsReportWebhookAuth;
   clock?: () => Date;
@@ -566,6 +568,7 @@ export function buildTestDeps(overrides: TestDepsOverrides = {}): TestDeps {
     waOptInActivate: overrides.waOptInActivate ?? waOptIn.activateOptIn,
     ...(overrides.joiningFeeFlagRead ? { joiningFeeFlagRead: overrides.joiningFeeFlagRead } : {}),
     ...(overrides.fieldWorkerPeopleFlagRead ? { fieldWorkerPeopleFlagRead: overrides.fieldWorkerPeopleFlagRead } : {}),
+    ...(overrides.fieldWorkerPeopleCountsRead ? { fieldWorkerPeopleCountsRead: overrides.fieldWorkerPeopleCountsRead } : {}),
     smsReportWebhook: overrides.smsReportWebhook ?? SMS_REPORT_WEBHOOK_DISABLED,
     clock: overrides.clock ?? ((): Date => new Date()),
   };

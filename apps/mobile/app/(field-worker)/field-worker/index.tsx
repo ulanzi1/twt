@@ -28,7 +28,7 @@ import { Button, H1, H2, Paragraph, Spinner, Text, XStack, YStack } from 'tamagu
 import { announce } from '../../../lib/announce'
 import { fieldWorkerApi } from '../../../lib/field-worker-api'
 import { useFieldWorkerT } from '../../../lib/field-worker-i18n'
-import { clearFieldWorkerPeopleSnapshot } from '../../../lib/field-worker-people-snapshot'
+import { clearFieldWorkerPeopleSnapshot, purgeStaleFieldWorkerPeopleSnapshots } from '../../../lib/field-worker-people-snapshot'
 import { shareFieldWorkerCode } from '../../../lib/field-worker-share'
 import {
   fieldWorkerHomeQueryKey,
@@ -77,6 +77,13 @@ export default function FieldWorkerHomeScreen() {
     // 13.3b (I11) — the list is off in this Pariwar: the people page's offline copy goes too.
     if (home.data && (home.data.counts ?? null) === null && fieldWorkerId) clearFieldWorkerPeopleSnapshot(fieldWorkerId)
   }, [home.data, fieldWorkerId])
+
+  // Code review 2026-12-08 — one of THREE sweep points for the people copy's 24 hours (the guarantee is the session provider's, at every
+  // launch whose session read succeeds and every foreground return — a phone with no session never mounts this screen): a copy that is
+  // stale, or whose worker id this phone has forgotten, is purged on every home open.
+  useEffect(() => {
+    purgeStaleFieldWorkerPeopleSnapshots(fieldWorkerId)
+  }, [fieldWorkerId])
 
   const offline = home.isError && isOfflineFailure(home.error)
   const failed = home.isError && !offline
@@ -182,7 +189,7 @@ export default function FieldWorkerHomeScreen() {
                     <Text shrink={1}>{t(key)}</Text>
                   </XStack>
                 ))}
-                <Paragraph color="$colorPress" testID="field-worker-not-a-payment-statement">
+                <Paragraph color="$colorPress" testID="field-worker-counts-note">
                   {t('home.not_a_payment_statement')}
                 </Paragraph>
                 <Button

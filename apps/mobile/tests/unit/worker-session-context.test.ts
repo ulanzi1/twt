@@ -21,10 +21,21 @@ const mock = vi.hoisted(() => ({
   secure: new Map<string, string>(),
   mmkv: new Map<string, string>(),
   logout: vi.fn(),
+  // The app-foreground seam (code review round 2): the handlers the provider registered, so a test can bring the app back to the front.
+  foreground: new Set<() => void>(),
+  // Can the storage LIST its keys? (A leg turns it off, so the sweep must name the worker it purges — the ref, ⛔ a stale closure.)
+  listKeys: true,
+  // When set, a SecureStore READ captures its value immediately and RESOLVES only when the gate opens — a slow keychain: the provider's
+  // load can then finish AFTER a sign-in that happened while it was pending, with the value it read BEFORE (`null`).
+  gate: null as Promise<void> | null,
 }))
 
 vi.mock('expo-secure-store', () => ({
-  getItemAsync: async (k: string) => mock.secure.get(k) ?? null,
+  getItemAsync: async (k: string) => {
+    const value = mock.secure.get(k) ?? null
+    if (mock.gate) await mock.gate
+    return value
+  },
   setItemAsync: async (k: string, v: string) => {
     mock.secure.set(k, v)
   },
@@ -37,9 +48,19 @@ vi.mock('../../lib/mmkv', () => ({
     getItem: (k: string) => mock.mmkv.get(k) ?? null,
     setItem: (k: string, v: string) => void mock.mmkv.set(k, v),
     removeItem: (k: string) => void mock.mmkv.delete(k),
+    getAllKeys: () => {
+      if (!mock.listKeys) throw new Error('this storage cannot list keys')
+      return [...mock.mmkv.keys()]
+    },
   },
 }))
 vi.mock('../../lib/field-worker-api', () => ({ fieldWorkerApi: { logout: mock.logout } }))
+vi.mock('../../lib/app-foreground', () => ({
+  onAppForeground: (fn: () => void) => {
+    mock.foreground.add(fn)
+    return () => void mock.foreground.delete(fn)
+  },
+}))
 
 const { ApiError } = await import('@twt/api-client')
 const ws = await import('../../lib/worker-session')
@@ -94,6 +115,9 @@ function expectForgotten(id: string): void {
 beforeEach(() => {
   mock.secure.clear()
   mock.mmkv.clear()
+  mock.foreground.clear()
+  mock.listKeys = true
+  mock.gate = null
   mock.logout.mockReset()
   mock.logout.mockResolvedValue(undefined)
   queryClient.clear()
@@ -212,6 +236,22 @@ describe('every way out forgets the worker (AC10)', () => {
     expectForgotten('w-1')
   })
 
+  // Code review 2026-12-08 — a session that ends with NO worker id to clear by (a wiped SecureStore): the people copy's key carries the
+  // worker id, so by-id clearing can never find it; with no signed-in worker no copy has an owner, so EVERY copy goes.
+  it('a lost session with NO worker id on the phone clears every people copy (the key carries an id nobody can name)', async () => {
+    render(createElement(WorkerSessionProvider, null, createElement(Probe))) // nothing in SecureStore: no worker id is known
+    await waitFor(() => expect(ctx.isLoading).toBe(false))
+    expect(ctx.workerSession).toBeNull()
+    // Seeded AFTER the launch's own sweep (a launch with no session clears every copy — below), so only `forgetWorker(null)` can clear these.
+    mock.mmkv.set(PEOPLE_KEY('w-orphan'), JSON.stringify({ writtenAt: new Date().toISOString(), items: [] }))
+    mock.mmkv.set(PEOPLE_KEY('w-other'), JSON.stringify({ writtenAt: new Date().toISOString(), items: [] }))
+    mock.mmkv.set('some-other-key', 'kept')
+    await act(async () => ws.raiseWorkerSessionLost())
+    expect(mock.mmkv.has(PEOPLE_KEY('w-orphan'))).toBe(false)
+    expect(mock.mmkv.has(PEOPLE_KEY('w-other'))).toBe(false)
+    expect(mock.mmkv.get('some-other-key')).toBe('kept')
+  })
+
   it('a DIFFERENT worker signing in forgets the previous worker; the same worker keeps their snapshot; a sign-in clears a standing notice', async () => {
     await mount()
     writeFieldWorkerSnapshot('w-2', { district: 'Gaya', code: '654321' })
@@ -227,6 +267,82 @@ describe('every way out forgets the worker (AC10)', () => {
     expect(ctx.workerRefusalNotice).toBe(true)
     await act(async () => ctx.signInWorker(full('w-3')))
     expect(ctx.workerRefusalNotice).toBe(false)
+  })
+})
+
+// Code review 2026-12-08, round 2 — the people copy's 24 hours are enforced at EVERY launch and foreground return, not only where the
+// home mounts: a phone with no worker session never mounts the home, and a process the OS keeps alive for days never remounts it.
+describe('the people copy sweep — launch, foreground, sign-in (code review round 2)', () => {
+  const copy = (hoursAgo: number) => JSON.stringify({ writtenAt: new Date(Date.now() - hoursAgo * 3_600_000).toISOString(), items: [] })
+
+  it('a LAUNCH with NO session clears every people copy — fresh ones too (no copy has an owner) — and nothing else', async () => {
+    mock.mmkv.set(PEOPLE_KEY('w-a'), copy(1))
+    mock.mmkv.set(PEOPLE_KEY('w-b'), copy(30))
+    mock.mmkv.set('field-worker-home:w-a', 'a home snapshot — not a people copy')
+    render(createElement(WorkerSessionProvider, null, createElement(Probe)))
+    await waitFor(() => expect(ctx.isLoading).toBe(false))
+    expect(ctx.workerSession).toBeNull()
+    expect(mock.mmkv.has(PEOPLE_KEY('w-a'))).toBe(false)
+    expect(mock.mmkv.has(PEOPLE_KEY('w-b'))).toBe(false)
+    expect(mock.mmkv.get('field-worker-home:w-a')).toBe('a home snapshot — not a people copy')
+  })
+
+  it('a LAUNCH with a session purges what has aged out, whichever worker id it carries, and keeps what is fresh', async () => {
+    await ws.saveWorkerSession(stored())
+    mock.mmkv.set(PEOPLE_KEY('w-1'), copy(25)) // the signed-in worker's, expired
+    mock.mmkv.set(PEOPLE_KEY('w-gone'), copy(48)) // a worker this phone has forgotten, expired
+    mock.mmkv.set(PEOPLE_KEY('w-fresh'), copy(1)) // fresh — not the launch's to remove
+    render(createElement(WorkerSessionProvider, null, createElement(Probe)))
+    await waitFor(() => expect(ctx.isLoading).toBe(false))
+    expect(mock.mmkv.has(PEOPLE_KEY('w-1'))).toBe(false)
+    expect(mock.mmkv.has(PEOPLE_KEY('w-gone'))).toBe(false)
+    expect(mock.mmkv.has(PEOPLE_KEY('w-fresh'))).toBe(true)
+  })
+
+  it('the app returning to the FOREGROUND purges a copy that aged out while the process stayed alive; the listener is removed on unmount', async () => {
+    await mount() // seeds a FRESH copy for w-1
+    expect(mock.foreground.size).toBe(1)
+    mock.mmkv.set(PEOPLE_KEY('w-1'), copy(26)) // the same warm process, a day later
+    mock.mmkv.set(PEOPLE_KEY('w-fresh'), copy(1))
+    for (const f of mock.foreground) f()
+    expect(mock.mmkv.has(PEOPLE_KEY('w-1'))).toBe(false)
+    expect(mock.mmkv.has(PEOPLE_KEY('w-fresh'))).toBe(true)
+    cleanup()
+    expect(mock.foreground.size).toBe(0)
+  })
+
+  it('the foreground sweep NAMES the signed-in worker (the ref, read NOW) — proved with a storage that cannot list keys, where only the id finds the copy', async () => {
+    await mount() // worker w-1 signed in
+    mock.listKeys = false
+    mock.mmkv.set(PEOPLE_KEY('w-1'), copy(26)) // the signed-in worker's, aged out
+    mock.mmkv.set(PEOPLE_KEY('w-other'), copy(26)) // aged out too, but unlistable and unnamed: out of reach by design
+    for (const f of mock.foreground) f()
+    expect(mock.mmkv.has(PEOPLE_KEY('w-1'))).toBe(false)
+    expect(mock.mmkv.has(PEOPLE_KEY('w-other'))).toBe(true)
+  })
+
+  it('a slow keychain: the load read NO session, a worker signed in while it was pending, and it resolves `null` afterwards — that worker’s own copy is NOT cleared (the ref, ⛔ "no session")', async () => {
+    let open!: () => void
+    mock.gate = new Promise<void>((resolve) => { open = resolve })
+    mock.mmkv.set(PEOPLE_KEY('w-1'), copy(1)) // written after the sign-in in real life; here it is simply present
+    render(createElement(WorkerSessionProvider, null, createElement(Probe)))
+    await act(async () => ctx.signInWorker({ ...stored({ fieldWorkerId: 'w-1', accessTokenExpiresAt: FAR }) } as never)) // the load is still pending, holding `null`
+    mock.mmkv.set(PEOPLE_KEY('w-1'), copy(1))
+    mock.mmkv.set(PEOPLE_KEY('w-old'), copy(30)) // aged out — the purge (by the ref's worker) still sweeps it
+    await act(async () => { open(); await Promise.resolve() })
+    await waitFor(() => expect(ctx.isLoading).toBe(false))
+    expect(mock.mmkv.has(PEOPLE_KEY('w-1'))).toBe(true)
+    expect(mock.mmkv.has(PEOPLE_KEY('w-old'))).toBe(false)
+  })
+
+  it('a SIGN-IN keeps only the incoming worker’s own copy — another worker’s fresh orphan goes, whatever the phone remembers', async () => {
+    render(createElement(WorkerSessionProvider, null, createElement(Probe)))
+    await waitFor(() => expect(ctx.isLoading).toBe(false))
+    mock.mmkv.set(PEOPLE_KEY('w-orphan'), copy(1)) // left by a worker the in-memory state no longer knows
+    mock.mmkv.set(PEOPLE_KEY('w-1'), copy(1))
+    await act(async () => ctx.signInWorker({ ...stored({ fieldWorkerId: 'w-1', accessTokenExpiresAt: FAR }) } as never))
+    expect(mock.mmkv.has(PEOPLE_KEY('w-orphan'))).toBe(false)
+    expect(mock.mmkv.has(PEOPLE_KEY('w-1'))).toBe(true) // the same worker keeps their own copy
   })
 })
 

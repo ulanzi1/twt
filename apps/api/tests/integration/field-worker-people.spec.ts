@@ -7,11 +7,15 @@
 // ⚠ The flag cache (5 s per Pariwar): a version is seeded BEFORE the first read of its Pariwar; every test mints fresh Pariwars.
 
 import { randomUUID } from 'node:crypto';
+import { Writable } from 'node:stream';
 
-import { encryption, featureFlags } from '@twt/domain';
+import { encryption, featureFlags, member as memberDomain, memberAttribution } from '@twt/domain';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { encryptMobile, mobileBlindIndex, normalizeMobile } from '../../src/modules/auth/shared/mobile-index.js';
+import { peopleCountsOrNull } from '../../src/modules/field-worker-self/people-counts.js';
+import { ADMIN_SESSION_COOKIE } from '../../src/plugins/session/index.js';
+import { fileClaim } from './_death-report-fixture.js';
 import { createTestApp, hasDatabase, teardown, type TestApp } from './_setup.js';
 
 type Json = Record<string, unknown>;
@@ -36,6 +40,10 @@ interface PersonSeed {
   readonly joined?: { type: 'member.vyawastha_shulk_paid' | 'member.joining_submitted'; daysAgo?: number };
   readonly receipt?: boolean;
   readonly contribution?: boolean;
+  /** The lifecycle label the member is seeded in (default `pending-fee`). */
+  readonly state?: string;
+  /** A moderation TERMINATED overlay on the member's own stream — orthogonal to the lifecycle label (10.16–10.23). */
+  readonly terminated?: boolean;
 }
 
 describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and counts (live DB)', { timeout: 60_000 }, () => {
@@ -154,7 +162,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
     const c = await t.pool.connect();
     try {
       await c.query('BEGIN');
-      await c.query(`INSERT INTO members (member_id, pariwar_id, state, state_event_version) VALUES ($1, $2, 'pending-fee', 1)`, [memberId, pid]);
+      await c.query(`INSERT INTO members (member_id, pariwar_id, state, state_event_version) VALUES ($1, $2, $3, 1)`, [memberId, pid, o.state ?? 'pending-fee']);
       await c.query(
         `INSERT INTO member_attribution (attribution_id, member_id, pariwar_id, attribution_source, captured_at)
            VALUES ($1, $2, $3, $4, now() - make_interval(days => $5::int))`,
@@ -174,6 +182,9 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
              VALUES ($1, $2, '{"from_state":"pending-fee","to_state":"lock-in"}', 2, $3, now() - make_interval(days => $4::int))`,
           [memberId, o.joined.type, pid, o.joined.daysAgo ?? 0],
         );
+      }
+      if (o.terminated) {
+        await c.query(`INSERT INTO events_log (stream_id, event_type, payload, event_version, pariwar_id) VALUES ($1, 'member.moderation.terminated', '{}', $3, $2)`, [memberId, pid, o.joined ? 3 : 2]);
       }
       if (o.receipt) {
         await c.query(
@@ -198,13 +209,20 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
     return { memberId, attributionId };
   }
 
-  /** An erasure as the projector and `anonymize.ts` leave it: state `anonymized`, the KYC name a real `[anonymized]` envelope. */
-  async function erase(pid: string, memberId: string): Promise<void> {
+  /**
+   * An erasure as the projector and `anonymize.ts` leave it: the state the REAL reducer gives `member.rtbf_anonymized` from `from`
+   * (code review 2026-12-08 — ⛔ a hand-typed `'anonymized'`: F6's "the state covers BOTH erasure routes" is then the reducer's answer,
+   * asserted, not assumed), the KYC name a real `[anonymized]` envelope. `from` is `withdrawn` (the member's own request) or any other
+   * label under a TERMINATED overlay (the off-portal route).
+   */
+  async function erase(pid: string, memberId: string, from: string = 'withdrawn'): Promise<void> {
+    const after = memberDomain.memberStateMachine.step(from as memberDomain.MemberLifecycleState, { type: 'member.rtbf_anonymized', payload: {} });
+    expect(after).toBe('anonymized');
     const c = await t.pool.connect();
     try {
       await c.query('BEGIN');
       await c.query(`SET LOCAL app.member_state_writer = 'on'`);
-      await c.query(`UPDATE members SET state = 'anonymized', state_event_version = state_event_version + 1 WHERE member_id = $1`, [memberId]);
+      await c.query(`UPDATE members SET state = $2, state_event_version = state_event_version + 1 WHERE member_id = $1`, [memberId, after]);
       await c.query(`UPDATE member_kyc_profiles SET name_ciphertext = $2 WHERE member_id = $1`, [memberId, await encryption.encryptKycField('[anonymized]', pid, t.deps.encryption)]);
       await c.query('COMMIT');
     } finally {
@@ -212,8 +230,8 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
     }
   }
 
-  async function call(url: string, token?: string): Promise<{ status: number; body: Json; headers: Record<string, unknown> }> {
-    const res = await t.app.inject({ method: 'GET', url, headers: { origin: 'http://localhost:3001', ...(token ? { authorization: `Bearer ${token}` } : {}) } });
+  async function call(url: string, token?: string, extra: Record<string, string> = {}): Promise<{ status: number; body: Json; headers: Record<string, unknown> }> {
+    const res = await t.app.inject({ method: 'GET', url, headers: { origin: 'http://localhost:3001', ...(token ? { authorization: `Bearer ${token}` } : {}), ...extra } });
     let body: Json = {};
     try {
       body = res.json();
@@ -309,6 +327,106 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
     }
   });
 
+  // Code review 2026-12-08 — the counts are an OPTIONAL aggregate on a home whose whole purpose is the worker's own code. The injected
+  // read runs a REAL failing statement on the scope transaction's client (22012, division by zero) — the exception that used to propagate
+  // as a 500 with no code. Now: 200, the district AND the code, `counts: null`, the emit written, one logged error naming only the class
+  // and the SQLSTATE, and the very next home is healthy. (The SAVEPOINT's own rollback is pinned by the unit test's SQL order: nothing
+  // in `/me` queries after the counts, so this leg cannot tell it apart.)
+  it('GET /me with the counts read FAILING in the database ⇒ 200 with the worker’s district and code, counts null, the emit written, one logged error; the next home is healthy', async () => {
+    const pid = await freshPariwar({ list: 'full' });
+    const mobile = randomMobile();
+    let fail = true;
+    const logged: string[] = [];
+    const t2 = await createTestApp({
+      fieldWorkerPeopleCountsRead: async (client, input) => {
+        if (fail) await client.query('SELECT 1 / 0');
+        return memberAttribution.countAttributedForCode(client, input);
+      },
+      logStream: new Writable({ write: (chunk, _enc, done) => { logged.push(String(chunk)); done(); } }),
+    });
+    const saved = t;
+    t = t2;
+    try {
+      const w = await seedWorker(pid, mobile);
+      await seedPerson(pid, { code: w.code, name: 'Sita Devi' });
+      const token = await signIn(mobile);
+      const emitsBefore = t.auditSink.events.length;
+      const me = await call(ME, token);
+      expect(me.status, JSON.stringify(me.body)).toBe(200);
+      expect(me.body).toEqual({ district: 'Patna', code: w.code, counts: null });
+      expect(t.auditSink.events.slice(emitsBefore).map((e) => e.type)).toEqual(['field_worker.self_home_read']);
+      const errors = logged.filter((l) => l.includes('the people counts failed'));
+      expect(errors).toHaveLength(1);
+      // The line carries the class and the SQLSTATE and the request logger's own bookkeeping — ⛔ the code, ⛔ a name, ⛔ a member id.
+      const line = JSON.parse(errors[0]!) as Record<string, unknown>;
+      expect(line).toMatchObject({ error: 'error', sqlstate: '22012' });
+      const bookkeeping = ['level', 'time', 'pid', 'hostname', 'reqId', 'msg', 'error', 'sqlstate'];
+      expect(Object.keys(line).filter((k) => !bookkeeping.includes(k))).toEqual([]);
+      fail = false;
+      expect((await call(ME, token)).body).toEqual({ district: 'Patna', code: w.code, counts: { usedCode: 1, identityChecked: 0, feePaid: 0, firstContribution: 0 } });
+    } finally {
+      t = saved;
+      await teardown(t2);
+    }
+  });
+
+  // Code review 2026-12-08 (round 2) — the helper against a REAL aborted transaction and a REAL timeout. The route-level test above
+  // cannot tell the SAVEPOINT's rollback from a plain one (nothing in `/me` queries after the counts), so this is where it is pinned.
+  describe('peopleCountsOrNull on a real transaction (helper level)', () => {
+    const NO_INPUT = { pariwarId: randomUUID(), code: '123456' } as unknown as Parameters<typeof peopleCountsOrNull>[1];
+    const quiet = { error: () => undefined };
+    const COUNTS = { usedCode: 1, identityChecked: 0, feePaid: 0, firstContribution: 0 };
+    const timeoutOf = async (c: { query: (q: string) => Promise<{ rows: Array<{ v: string }> }> }) =>
+      (await c.query(`SELECT current_setting('statement_timeout') AS v`)).rows[0]!.v;
+
+    it('a failed statement leaves the transaction USABLE: `SELECT 1` on the same client works (RED without `ROLLBACK TO` — 25P02)', async () => {
+      const c = await t.pool.connect();
+      try {
+        await c.query('BEGIN');
+        const logged: object[] = [];
+        const out = await peopleCountsOrNull(c as never, NO_INPUT, { error: (o) => void logged.push(o) }, async (cl) => { await cl.query('SELECT 1 / 0'); return COUNTS; });
+        expect(out).toBeNull();
+        expect(logged).toEqual([{ error: 'error', sqlstate: '22012' }]);
+        expect((await c.query('SELECT 1 AS one')).rows).toEqual([{ one: 1 }]);
+        await c.query('COMMIT');
+      } finally {
+        await c.query('ROLLBACK').catch(() => undefined);
+        c.release();
+      }
+    });
+
+    it('a SLOW read is cancelled at its budget (57014), degrades to null, and the budget does not outlive the call — on the failure path and on the success path', async () => {
+      const c = await t.pool.connect();
+      try {
+        await c.query('BEGIN');
+        const before = await timeoutOf(c as never);
+        const logged: object[] = [];
+        const started = Date.now();
+        const out = await peopleCountsOrNull(c as never, NO_INPUT, { error: (o) => void logged.push(o) }, async (cl) => { await cl.query('SELECT pg_sleep(30)'); return COUNTS; }, 150);
+        expect(Date.now() - started).toBeLessThan(5_000); // cancelled at ~150 ms, ⛔ 30 s
+        expect(out).toBeNull();
+        expect(logged).toEqual([{ error: 'error', sqlstate: '57014' }]);
+        expect(await timeoutOf(c as never)).toBe(before); // reverted by ROLLBACK TO
+        // The success path sees the budget INSIDE the read, and puts it back.
+        let inside = '';
+        const ok = await peopleCountsOrNull(c as never, NO_INPUT, quiet, async (cl) => { inside = await timeoutOf(cl as never); return COUNTS; }, 2_500);
+        expect(ok).toEqual(COUNTS);
+        expect(['2500ms', '2.5s']).toContain(inside); // Postgres prints the setting in the unit it prefers
+        expect(await timeoutOf(c as never)).toBe(before);
+        // A cap ALREADY in force is never loosened: 200 ms stays 200 ms under a 2.5 s budget, and is put back afterwards.
+        await c.query(`SET LOCAL statement_timeout = '200ms'`);
+        let capped = '';
+        await peopleCountsOrNull(c as never, NO_INPUT, quiet, async (cl) => { capped = await timeoutOf(cl as never); return COUNTS; }, 2_500);
+        expect(capped).toBe('200ms');
+        expect(await timeoutOf(c as never)).toBe('200ms');
+        await c.query('COMMIT');
+      } finally {
+        await c.query('ROLLBACK').catch(() => undefined);
+        c.release();
+      }
+    });
+  });
+
   it('AC8: per Pariwar — ON in Pariwar A does not open Pariwar B', async () => {
     const a = await freshPariwar({ list: 'full' });
     const b = await freshPariwar();
@@ -389,6 +507,60 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
       dek2.mockRestore();
     }
     expect(t.auditSink.events.slice(emitsBefore).map((e) => e.type)).toEqual(['field_worker.self_home_read']);
+  });
+
+  // Code review 2026-12-08 (AC5, AC6, I5; checklist family 10) — the legs the first pass lacked. `erase` asks the REAL reducer what
+  // `member.rtbf_anonymized` does from the member's label — `withdrawn` (the member's own request) and a non-withdrawn label under a
+  // TERMINATED overlay (the off-portal route) — and asserts `anonymized`: the routes are asserted AT THE STATE LEVEL (the reducer is
+  // unconditional, so both calls are the same transition; legality — `resolveRtbfLegality`, `anonymizeMember` — is NOT exercised here,
+  // and the seeded `member.moderation.terminated` event is read by nothing in this route: it pins that an overlay hides nothing). A
+  // terminated-overlay and a withdrawn member are listed with their stored name; a name that is still the `[anonymized]` sentinel on a
+  // member whose state is NOT `anonymized` (an erasure racing the read) is `null` — ⛔ a failure, ⛔ the placeholder on a worker's
+  // screen; and a Pariwar in `shielded_name` mode still shows the stored name WHOLE (I5: the people line has no deceased /
+  // public-directory presentation, so a death cannot be read from the shape of a name) — including for a member with a STANDING death
+  // report (`fileClaim`, the shared 6.38 fixture). The handler reads neither the claims table nor the presentation mode (pinned by
+  // source in `field-worker-people-name-whole.test.ts`).
+  it('AC5 / AC6 / I5 (review): a joined person erased from either label (the reducer sends both to `anonymized`) is listed and nameless; withdrawn, terminated-overlay and deceased members show the stored name whole in a shielded Pariwar; a sentinel name is null, not a failure', async () => {
+    const pid = await freshPariwar({ list: 'full' });
+    await t.pool.query(`INSERT INTO pariwar_public_name_presentation (pariwar_id, mode) VALUES ($1, 'shielded_name')`, [pid]);
+    const mobile = randomMobile();
+    const w = await seedWorker(pid, mobile);
+    const joinedSubmit = { type: 'member.joining_submitted' as const, daysAgo: 1 };
+    const racing = await seedPerson(pid, { code: w.code, name: '[anonymized]', enteredDaysAgo: 1 });
+    const erasedTerminated = await seedPerson(pid, { code: w.code, name: 'Gone Terminated', state: 'lock-in', terminated: true, joined: joinedSubmit, enteredDaysAgo: 2 });
+    const erasedWithdrawn = await seedPerson(pid, { code: w.code, name: 'Gone Withdrawn', state: 'withdrawn', joined: joinedSubmit, enteredDaysAgo: 3 });
+    const terminated = await seedPerson(pid, { code: w.code, name: 'Tara  Kumari Devi', state: 'lock-in', terminated: true, joined: joinedSubmit, enteredDaysAgo: 4 });
+    const withdrawn = await seedPerson(pid, { code: w.code, name: 'Wid Kumari Devi', state: 'withdrawn', enteredDaysAgo: 5 });
+    const deceased = await seedPerson(pid, { code: w.code, name: 'Dev Kumari Devi', state: 'lock-in', joined: joinedSubmit, enteredDaysAgo: 6 });
+    await fileClaim(t, pid, deceased.memberId); // a STANDING death report for this member
+    await erase(pid, erasedTerminated.memberId, 'lock-in'); // the off-portal route: a terminated member from a non-withdrawn label
+    await erase(pid, erasedWithdrawn.memberId, 'withdrawn'); // the member's own route
+    const token = await signIn(mobile);
+
+    const dek = vi.spyOn(t.deps.encryption.kms, 'decryptDek');
+    let r: Awaited<ReturnType<typeof call>>;
+    try {
+      r = await call(PEOPLE, token);
+      // Decrypted: the sentinel (state not `anonymized` — the SQL cannot know), the terminated, the withdrawn, the deceased. NEVER the two erased.
+      expect(dek).toHaveBeenCalledTimes(4);
+    } finally {
+      dek.mockRestore();
+    }
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    const items = r.body.items as Json[];
+    expect(items.map((i) => i.attributionId)).toEqual([racing.attributionId, erasedTerminated.attributionId, erasedWithdrawn.attributionId, terminated.attributionId, withdrawn.attributionId, deceased.attributionId]);
+    expect(items[0]).toMatchObject({ attributionId: racing.attributionId, name: null }); // AC6 — a sentinel decrypt is `null`, not a 500
+    expect(items[1]).toMatchObject({ attributionId: erasedTerminated.attributionId, name: null }); // `-564` Q1 B, the terminated route
+    expect(items[1]!.joinedOn).not.toBeNull();
+    expect(items[2]).toMatchObject({ attributionId: erasedWithdrawn.attributionId, name: null }); // `-564` Q1 B, the withdrawn route
+    expect(items[2]!.joinedOn).not.toBeNull();
+    // I5 — the stored name whole (whitespace collapsed), ⛔ "Tara K." — in a Pariwar whose presentation mode is `shielded_name`.
+    expect(items[3]).toMatchObject({ attributionId: terminated.attributionId, name: 'Tara Kumari Devi' });
+    expect(items[4]).toMatchObject({ attributionId: withdrawn.attributionId, name: 'Wid Kumari Devi' });
+    // The deceased member's line: the stored name whole, ⛔ "Dev K." — nothing on the line shows that a death was reported.
+    expect(items[5]).toEqual({ attributionId: deceased.attributionId, name: 'Dev Kumari Devi', joinedOn: expect.any(String), identityChecked: false, fee: 'not_paid_optional', firstContribution: false });
+    // Counted: every line is a line (6), erased-after-joining included.
+    expect((await call(ME, token)).body).toMatchObject({ counts: { usedCode: 6 } });
   });
 
   it('AC2 / I7: a full named page (25) — the locator under 1,024; the cursor walks to page 2; a foreign or malformed cursor is the SAME 400; an unknown parameter 400', async () => {
@@ -523,6 +695,12 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
     const w = await seedWorker(pid, mobile);
     expect((await call(PEOPLE)).status).toBe(401);
     expect((await call(PEOPLE, 'not-a-jwt')).status).toBe(401);
+    // An ADMIN session cookie is no credential here (Task 2.5): the worker routes read the bearer only, so a request carrying the admin
+    // session cookie and no bearer is the no-token refusal, and the cookie does not turn a garbage bearer into anything else.
+    // (A real admin session is not minted: the guard never reads the cookie, which is the property under test.)
+    const adminCookie = { cookie: `${ADMIN_SESSION_COOKIE}=s%3Aforged.signature` };
+    expect((await call(PEOPLE, undefined, adminCookie)).status).toBe(401);
+    expect((await call(PEOPLE, 'not-a-jwt', adminCookie)).status).toBe(401);
     const token = await signIn(mobile);
     expect((await call(PEOPLE, token)).status).toBe(200);
     // A MEMBER's access token on the worker route ⇒ 401 (`typ` is not `field_worker_access` — 13.3a I4).

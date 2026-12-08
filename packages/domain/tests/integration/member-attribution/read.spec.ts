@@ -20,6 +20,7 @@ import {
   pageAttributedForCode,
   type AttributedLine,
 } from '../../../src/member-attribution/index.js';
+import { memberStateMachine, type MemberLifecycleState } from '../../../src/member/state.js';
 import { MEMBER_KYC_VERIFICATION_STRENGTHS } from '../../../src/schema/member_kyc_profiles.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import { enterAppScope } from '../_helpers.js';
@@ -39,6 +40,8 @@ interface Person {
   readonly later?: ReadonlyArray<readonly [string, string, string]>;
   readonly receipt?: boolean;
   readonly contribution?: 'none' | 'made' | 'reversed';
+  /** A moderation TERMINATED overlay on the member's own stream — orthogonal to the lifecycle label (10.16–10.23; `members.state` is untouched). */
+  readonly terminated?: boolean;
 }
 
 async function seedPerson(client: pg.PoolClient, p: string, o: Person): Promise<{ memberId: string; attributionId: string }> {
@@ -74,6 +77,12 @@ async function seedPerson(client: pg.PoolClient, p: string, o: Person): Promise<
       [memberId, type, JSON.stringify({ from_state: from, kind: 'renewal' }), v++, p, at],
     );
   }
+  if (o.terminated) {
+    await client.query(
+      `INSERT INTO events_log (stream_id, event_type, payload, event_version, pariwar_id) VALUES ($1, 'member.moderation.terminated', '{}', $2, $3)`,
+      [memberId, v++, p],
+    );
+  }
   if (o.receipt) {
     await client.query(
       `INSERT INTO vyawastha_shulk_receipts (member_id, pariwar_id, tr, utr, amount_inr, payment_method, valid_through)
@@ -91,10 +100,19 @@ async function seedPerson(client: pg.PoolClient, p: string, o: Person): Promise<
   return { memberId, attributionId };
 }
 
-/** An erasure, as the projector leaves it: the state `anonymized` (the guard needs the writer flag). The KYC name → a sentinel. */
-async function erase(client: pg.PoolClient, memberId: string): Promise<void> {
+/**
+ * An erasure, as the projector leaves it (the guard needs the writer flag). The new state is what the REAL reducer gives
+ * `member.rtbf_anonymized` from `from` — ⛔ a typed literal (code review 2026-12-08: F6's "`anonymized` covers BOTH erasure routes" is then
+ * asserted against the reducer, not assumed): `withdrawn` is the member's own request, any other label is where the off-portal route
+ * under a TERMINATED overlay starts. ⚠ The reducer is unconditional — both calls are the same transition — and legality
+ * (`resolveRtbfLegality`, `anonymizeMember`) is NOT exercised: the routes are asserted at the STATE level, which is all this read keys on.
+ * The KYC name → a sentinel.
+ */
+async function erase(client: pg.PoolClient, memberId: string, from: MemberLifecycleState = 'withdrawn'): Promise<void> {
+  const after = memberStateMachine.step(from, { type: 'member.rtbf_anonymized', payload: {} });
+  expect(after).toBe('anonymized');
   await client.query(`SET LOCAL app.member_state_writer = 'on'`);
-  await client.query(`UPDATE members SET state = 'anonymized', state_event_version = state_event_version + 1 WHERE member_id = $1`, [memberId]);
+  await client.query(`UPDATE members SET state = $2, state_event_version = state_event_version + 1 WHERE member_id = $1`, [memberId, after]);
   await client.query(`SET LOCAL app.member_state_writer = 'off'`);
   await client.query(`UPDATE member_kyc_profiles SET name_ciphertext = 'enc:v1:sentinel' WHERE member_id = $1`, [memberId]);
 }
@@ -272,7 +290,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
     expect(r.rows[0]).toEqual({ a: true, b: false });
   });
 
-  it('AC5 / QB1 / `-564` Q1 B: erased before Submit ⇒ in no page and no count; erased after joining ⇒ listed, counted, NO name even in its window; withdrawn / terminated-overlay members listed', async () => {
+  it('AC5 / QB1 / `-564` Q1 B: erased before Submit ⇒ in no page and no count; erased after joining ⇒ listed, counted, NO name even in its window; a withdrawn member listed', async () => {
     const { client } = getTx();
     const p = randomUUID();
     const code = '700005';
@@ -304,6 +322,32 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
     expect(byId.get(withdrawn.attributionId as never)!.nameCiphertext).not.toBeNull();
     expect(byId.has(kept.attributionId as never)).toBe(true);
     expect(await countAttributedForCode(client, { pariwarId: toPariwarId(p), code })).toEqual({ usedCode: 3, identityChecked: 1, feePaid: 1, firstContribution: 1 });
+  });
+
+  // Code review 2026-12-08 (AC5; checklist family 10) — the first pass's title claimed a terminated-overlay leg it did not have. Here: a
+  // joined person erased from `withdrawn` (the member's own request) or from `lock-in` under a TERMINATED overlay (the off-portal route —
+  // the lifecycle label is whatever it was) is listed, counted, nameless. ⚠ Asserted at the STATE level: the real reducer maps both to
+  // `anonymized` (`erase`), and nothing here runs `anonymizeMember` or the legality predicate. A terminated overlay on its own hides
+  // nothing — the seeded `member.moderation.terminated` event is read by nothing in this route, so that leg fails only if someone adds
+  // overlay logic to the read (which is the regression it guards).
+  it('AC5 (review): a joined person erased from `withdrawn` or from a terminated member’s label (the reducer sends both to `anonymized`) is listed, counted and nameless; a terminated overlay alone hides nothing', async () => {
+    const { client } = getTx();
+    const p = randomUUID();
+    const code = '700013';
+    const today = await sqlText(client, `(now() AT TIME ZONE 'Asia/Kolkata')::date`);
+    const at = istNoon(today);
+    const viaWithdrawn = await seedPerson(client, p, { code, state: 'withdrawn', kyc: {}, joined: { type: 'member.joining_submitted', at } });
+    const viaTerminated = await seedPerson(client, p, { code, state: 'lock-in', terminated: true, kyc: {}, joined: { type: 'member.vyawastha_shulk_paid', at }, receipt: true });
+    const terminatedOnly = await seedPerson(client, p, { code, state: 'lock-in', terminated: true, kyc: {}, joined: { type: 'member.joining_submitted', at } });
+    await erase(client, viaWithdrawn.memberId, 'withdrawn');
+    await erase(client, viaTerminated.memberId, 'lock-in');
+    await asApp(client, p);
+    const byId = new Map((await walk(client, p, code)).map((l) => [l.attributionId, l]));
+    expect(byId.get(viaWithdrawn.attributionId as never)).toMatchObject({ nameCiphertext: null, joinedOn: today, fee: 'not_paid_optional' });
+    expect(byId.get(viaTerminated.attributionId as never)).toMatchObject({ nameCiphertext: null, joinedOn: today, fee: 'paid' });
+    expect(byId.get(terminatedOnly.attributionId as never)!.nameCiphertext).not.toBeNull();
+    expect(byId.size).toBe(3);
+    expect(await countAttributedForCode(client, { pariwarId: toPariwarId(p), code })).toMatchObject({ usedCode: 3, feePaid: 1 });
   });
 
   it('AC2 / TR1: a cursor anchor that is not this code’s (another code, another Pariwar, unknown) is the SAME error as a malformed one; an anchor erased between pages stays valid', async () => {

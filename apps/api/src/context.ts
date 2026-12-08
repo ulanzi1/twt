@@ -21,7 +21,7 @@ import type {
   StatementScanner,
 } from '@twt/contracts';
 import type { BankIfscLookup } from '@twt/platform-adapters';
-import type { Db, encryption, featureFlags, waOptIn } from '@twt/domain';
+import type { Db, encryption, featureFlags, memberAttribution, waOptIn } from '@twt/domain';
 // Value import (Story 8.8, Task 1): the member PII field-class constants relocated to @twt/domain are
 // RE-EXPORTED from here so every existing apps/api importer keeps working unchanged.
 import { encryption as encryptionRuntime } from '@twt/domain';
@@ -613,6 +613,14 @@ export interface AppDeps {
    * `counts: null`, `/me/members` → 404 `field_worker.people_unavailable`) — a real lookup failure cannot be timed against a live DB.
    */
   readonly fieldWorkerPeopleFlagRead?: typeof featureFlags.resolveFlagAudited;
+  /**
+   * Story 13.3b code review (a NAMED test seam, OPTIONAL) — the counts read `GET /me` makes (`people-counts.ts`). Absent (production):
+   * `memberAttribution.countAttributedForCode`. A spec injects a read that runs a FAILING statement on the scope transaction's client, to
+   * prove the HOME still answers with the worker's code (200, `counts: null`, the emit, one logged error) — a real statement timeout or
+   * lock wait cannot be timed against a live DB. ⚠ That route-level spec cannot tell the SAVEPOINT's rollback from a plain one (nothing in
+   * `/me` queries after the counts); the helper-level live spec in `field-worker-people.spec.ts` is what proves the transaction usable.
+   */
+  readonly fieldWorkerPeopleCountsRead?: typeof memberAttribution.countAttributedForCode;
   /**
    * Member access-token + signup-continuation JWT signing keypair (Story 3.2,
    * §2.4). Asymmetric (ES256/RS256). Resolved from Secret Manager in prod; an

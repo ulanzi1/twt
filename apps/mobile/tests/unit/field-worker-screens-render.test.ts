@@ -41,6 +41,7 @@ vi.mock('../../lib/mmkv', () => ({
     getItem: (k: string) => mock.store.get(k) ?? null,
     setItem: (k: string, v: string) => void mock.store.set(k, v),
     removeItem: (k: string) => void mock.store.delete(k),
+    getAllKeys: () => [...mock.store.keys()],
   },
 }))
 vi.mock('../../lib/announce', () => ({ announce: mock.announce }))
@@ -464,7 +465,7 @@ describe('the worker home (AC4, AC9, AC10, AC12)', () => {
     expect(screen.getByLabelText(`${fw('home.counts_identity_checked', locale)}: 7`)).toBeInTheDocument()
     expect(screen.getByLabelText(`${fw('home.counts_fee_paid', locale)}: 3`)).toBeInTheDocument()
     expect(screen.getByLabelText(`${fw('home.counts_first_contribution', locale)}: 0`)).toBeInTheDocument()
-    expect(screen.getByTestId('field-worker-not-a-payment-statement')).toHaveTextContent(fw('home.not_a_payment_statement', locale))
+    expect(screen.getByTestId('field-worker-counts-note')).toHaveTextContent(fw('home.not_a_payment_statement', locale))
     fireEvent.click(screen.getByTestId('field-worker-see-people'))
     expect(mock.push).toHaveBeenCalledWith('/(field-worker)/field-worker/people')
     expect(JSON.parse(mock.store.get('field-worker-home:w-1')!).data.counts).toEqual(COUNTS)
@@ -476,9 +477,25 @@ describe('the worker home (AC4, AC9, AC10, AC12)', () => {
     renderIn(createElement(HomeScreen))
     await settle()
     expect(screen.queryByTestId('field-worker-counts')).toBeNull()
-    expect(screen.queryByTestId('field-worker-not-a-payment-statement')).toBeNull()
+    expect(screen.queryByTestId('field-worker-counts-note')).toBeNull()
     expect(screen.queryByTestId('field-worker-see-people')).toBeNull()
     expect(mock.store.has('field-worker-people:w-1')).toBe(false)
+  })
+
+  // Code review 2026-12-08 — the home's mount is one of three sweep points for the people copy's 24 h (the provider's launch and foreground
+  // sweeps are the guarantee): opening the home PURGES a stale copy, the
+  // current worker's AND one whose worker id this phone no longer knows; a fresh copy stays (the reader, not the home, decides to show it).
+  it('13.3b review — opening the home purges a STALE people copy (any worker id), and keeps a fresh one', async () => {
+    const aged = (hours: number) => JSON.stringify({ writtenAt: new Date(Date.now() - hours * 3_600_000).toISOString(), items: [] })
+    mock.store.set('field-worker-people:w-1', aged(25)) // the current worker's, past 24 h
+    mock.store.set('field-worker-people:w-gone', aged(30)) // a worker id this phone has forgotten
+    mock.store.set('field-worker-people:w-other', aged(1)) // fresh — not the home's to remove
+    mock.me.mockResolvedValueOnce({ district: 'Patna', code: '123456', counts: COUNTS })
+    renderIn(createElement(HomeScreen))
+    await settle()
+    expect(mock.store.has('field-worker-people:w-1')).toBe(false)
+    expect(mock.store.has('field-worker-people:w-gone')).toBe(false)
+    expect(mock.store.has('field-worker-people:w-other')).toBe(true)
   })
 
   it('13.3b — the counts come back from a SNAPSHOT while loading (a 13.3a-shaped snapshot shows none)', async () => {

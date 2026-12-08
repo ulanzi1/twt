@@ -1,8 +1,18 @@
 // The field worker's OFFLINE copy of their people page — Story 13.3b (Task 3.3; AC12; I11; TR2, TR9).
 //
 // ⚠ PLAINTEXT. MMKV here is UNENCRYPTED (`lib/mmkv.ts` — no key; the same instance as the query persister), so this holds members' NAMES
-// in plaintext on the worker's phone for at most 24 hours (recorded as a roster Row 53 observation; Android backup unexamined). It is the
-// ONLY offline copy of the list: every worker query runs with `gcTime: 0`, so the shared persister never holds a name (TR9).
+// in plaintext on the worker's phone (recorded as a roster Row 53 observation; Android backup unexamined). It is the ONLY offline copy
+// of the list: every worker query runs with `gcTime: 0`, so the shared persister never holds a name (TR9).
+// ⭐ HOW LONG — what the code does, not what a TTL would suggest (code review 2026-12-08, three rounds): a copy older than 24 hours is
+// never SHOWN (the reader) and is PURGED — by the reader; by `purgeStaleFieldWorkerPeopleSnapshots` at every app launch whose session
+// read succeeds and every return to the foreground (the worker session provider — it runs whatever screen is up, signed in or not),
+// and every time the worker's home mounts (one more sweep point, ⛔ the guarantee: a phone with no session never mounts it); it also
+// sweeps a copy whose worker id this phone no longer knows; by `clearAllFieldWorkerPeopleSnapshots` at a launch that finds NO session,
+// and by `clearOtherFieldWorkerPeopleSnapshots` when a worker signs in (no other worker's copy outlives the sign-in); and at every clear
+// site below. ⚠ The IST-day rule below is a DISPLAY rule (the reader returns the lines without names; it does not rewrite the stored
+// value), so the stored bytes — names included — live to the TTL, not to the IST day. Residuals, all the platform's: a phone switched
+// off and never opened again keeps the bytes until the app next runs; a launch whose SecureStore read FAILS (it rejects) sweeps
+// nothing that launch; an app held in the foreground for more than 24 h with no `AppState` change is not swept until it next is.
 //
 // The rules:
 //   · ONE key per worker, `field-worker-people:<fieldWorkerId>`; the value `{ writtenAt, items }` — PAGE 1 only (no cursor: offline shows
@@ -13,11 +23,16 @@
 //     (`todayInIst`, the existing helper — a fixed +5:30, ⛔ `Intl`); otherwise the lines render WITHOUT names (the date and the steps). The
 //     rule lives in the READER, so no caller can skip it, and the screen calls the reader at render time, so an open screen drops the names
 //     at IST midnight. ⛔ A per-line "name until" date (TR2 — it would let the worker compute the day a person who has not pressed Submit
-//     entered the code). The rule trusts the phone's clock: a skewed clock can show a name up to the skew past the server's midnight —
-//     recorded, not fixed. A person erased after the copy was saved keeps their name offline until the end of that IST day at most
-//     (`-564` "Not covered") — nothing pushes an erasure to the phone;
-//   · cleared at every `forgetWorker` site (sign-out, a refusal, a lost session, a different worker), on its own expiry, on a 404
-//     `field_worker.people_unavailable`, and whenever `/me` answers `counts: null` (the list is off).
+//     entered the code). The residual is bounded by the TTL, ⛔ by the clock's skew (corrected 2026-12-08, twice — this header first said "up
+//     to the skew past the server's midnight", then blamed a skewed phone alone): the server judges the window on its transaction-start
+//     clock and the phone stamps the copy WHEN THE ANSWER ARRIVES, so ANY stamp on the far side of the server's midnight — a slow
+//     decrypt, network latency, a render delay, or a skewed clock — makes the copy read as the next IST day: the names then show until
+//     the phone's following midnight, about a day past the ruled window, and the stored bytes live to the 24 h TTL either way. Recorded,
+//     not fixed — closing it needs the server's day on the wire (a contract change, ⛔ this patch). A person erased after the copy was saved keeps their name
+//     offline until the end of that IST day at most (`-564` "Not covered") — nothing pushes an erasure to the phone;
+//   · cleared at every `forgetWorker` site (sign-out, a refusal, a lost session, a different worker — and, when no worker id is known,
+//     EVERY copy), on its own expiry, on a 404 `field_worker.people_unavailable`, and whenever `/me` answers `counts: null` (the list is
+//     off).
 
 import type { FieldWorkerPersonLine } from '@twt/api-client'
 
@@ -27,12 +42,19 @@ import { todayInIst } from './peer-request'
 
 export const FIELD_WORKER_PEOPLE_SNAPSHOT_TTL_MS = 24 * 60 * 60 * 1000
 
+/** A storage that can also LIST its keys (MMKV's `getAllKeys`); a fake without it still works — the sweep is then a no-op. */
+export interface KeyedStorage extends SyncStorage {
+  getAllKeys?(): string[]
+}
+
+const KEY_PREFIX = 'field-worker-people:'
+
 export interface FieldWorkerPeopleSnapshot {
   readonly writtenAt: string
   readonly items: readonly FieldWorkerPersonLine[]
 }
 
-const keyOf = (fieldWorkerId: string): string => `field-worker-people:${fieldWorkerId}`
+const keyOf = (fieldWorkerId: string): string => `${KEY_PREFIX}${fieldWorkerId}`
 
 /** The worker's people query key (`useInfiniteQuery`, `gcTime: 0`, `retry: false` at the call site). */
 export const fieldWorkerPeopleQueryKey = (fieldWorkerId: string) => ['field-worker', fieldWorkerId, 'people'] as const
@@ -130,6 +152,70 @@ export function readFieldWorkerPeopleSnapshot(
     writtenAt: s.writtenAt,
     items: (items as FieldWorkerPersonLine[]).map((l) => (sameIstDay ? l : { ...l, name: null })),
   }
+}
+
+/** The worker ids this phone holds a people copy for (by key). A storage that cannot list keys, or one that throws, yields none. */
+function heldWorkerIds(storage: KeyedStorage): string[] {
+  try {
+    return (storage.getAllKeys?.() ?? []).filter((k) => k.startsWith(KEY_PREFIX)).map((k) => k.slice(KEY_PREFIX.length))
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Should the SWEEP remove this stored value? What is genuinely stale or unusable: unparseable, off-shape, a malformed line, an age of
+ * the TTL or more. ⛔ NOT a copy that merely looks future-dated: after a reboot a phone's clock can read EARLIER than `writtenAt` until
+ * the network time arrives, and the sweep runs at every launch and foreground return — it must not delete a fresh copy over a clock that
+ * will correct itself. (The READER still refuses to SHOW a future-dated copy and removes it when the page is read.)
+ */
+function sweepShouldRemove(raw: string, now: Date): boolean {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return true
+  }
+  if (typeof parsed !== 'object' || parsed === null) return true
+  const s = parsed as { writtenAt?: unknown; items?: unknown }
+  if (typeof s.writtenAt !== 'string' || !Array.isArray(s.items)) return true
+  const ageMs = now.getTime() - Date.parse(s.writtenAt)
+  if (Number.isNaN(ageMs) || ageMs >= FIELD_WORKER_PEOPLE_SNAPSHOT_TTL_MS) return true
+  return s.items.some((i) => lineOf(i) === null)
+}
+
+/**
+ * Code review 2026-12-08 — the 24 hours are enforced by SWEEPS, not only where the copy is read: the worker session
+ * provider calls this at every launch whose session read succeeds and at every return to the foreground, and the worker's home on
+ * mount. It removes every held copy the sweep considers stale (`sweepShouldRemove`) and keeps the rest, so a copy whose page is never
+ * opened offline again — or whose worker id this phone has forgotten — does not outlive its day. `fieldWorkerId` (when known) is
+ * checked even if the storage cannot list keys.
+ */
+export function purgeStaleFieldWorkerPeopleSnapshots(
+  fieldWorkerId: string | null,
+  now: Date = new Date(),
+  storage: KeyedStorage = mmkvStorage,
+): void {
+  const ids = new Set(heldWorkerIds(storage))
+  if (fieldWorkerId !== null) ids.add(fieldWorkerId)
+  for (const id of ids) {
+    try {
+      const raw = storage.getItem(keyOf(id))
+      if (raw !== null && sweepShouldRemove(raw, now)) clearFieldWorkerPeopleSnapshot(id, storage)
+    } catch {
+      // A storage that throws on read: nothing to do here — the reader's own guards and the next sweep still apply.
+    }
+  }
+}
+
+/** Remove EVERY people copy on this phone — for a launch or a session end with no worker (no copy then has an owner). */
+export function clearAllFieldWorkerPeopleSnapshots(storage: KeyedStorage = mmkvStorage): void {
+  for (const id of heldWorkerIds(storage)) clearFieldWorkerPeopleSnapshot(id, storage)
+}
+
+/** Remove every people copy EXCEPT `keepFieldWorkerId`'s — at a sign-in: no other worker's names stay on a phone a worker just signed in on. */
+export function clearOtherFieldWorkerPeopleSnapshots(keepFieldWorkerId: string, storage: KeyedStorage = mmkvStorage): void {
+  for (const id of heldWorkerIds(storage)) if (id !== keepFieldWorkerId) clearFieldWorkerPeopleSnapshot(id, storage)
 }
 
 const IST_OFFSET_MS = 330 * 60 * 1000

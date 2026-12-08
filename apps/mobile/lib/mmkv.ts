@@ -29,4 +29,7 @@ export const mmkvStorage = {
   removeItem: (key: string): void => {
     mmkv.remove(key)
   },
+  // Story 13.3b (review patch) — the keys, for the one caller that must find a copy it cannot name (the field worker's people copy,
+  // whose key carries the worker id: a lost session leaves no id to clear by). ⛔ A reader of values.
+  getAllKeys: (): string[] => mmkv.getAllKeys(),
 }

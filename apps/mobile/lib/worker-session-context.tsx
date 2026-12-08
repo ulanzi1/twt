@@ -27,7 +27,13 @@ import type { ReactNode } from 'react'
 import { ApiError, type FieldWorkerSession } from '@twt/api-client'
 
 import { fieldWorkerApi } from './field-worker-api'
-import { clearFieldWorkerPeopleSnapshot } from './field-worker-people-snapshot'
+import { onAppForeground } from './app-foreground'
+import {
+  clearAllFieldWorkerPeopleSnapshots,
+  clearFieldWorkerPeopleSnapshot,
+  clearOtherFieldWorkerPeopleSnapshots,
+  purgeStaleFieldWorkerPeopleSnapshots,
+} from './field-worker-people-snapshot'
 import { clearFieldWorkerSnapshot } from './field-worker-snapshot'
 import { clearLinkTarget } from './link-target'
 import { queryClient } from './query-client'
@@ -59,6 +65,10 @@ function forgetWorker(fieldWorkerId: string | null): void {
   if (fieldWorkerId !== null) {
     clearFieldWorkerSnapshot(fieldWorkerId)
     clearFieldWorkerPeopleSnapshot(fieldWorkerId)
+  } else {
+    // Code review 2026-12-08: a session that ended with NO worker id to clear by (a wiped SecureStore) leaves no owner for a people copy
+    // either, and its key carries the id — so every copy goes; names never wait for a worker who may not come back.
+    clearAllFieldWorkerPeopleSnapshots()
   }
   queryClient.removeQueries({ queryKey: ['field-worker'] })
 }
@@ -98,6 +108,13 @@ export function WorkerSessionProvider({ children }: { children: ReactNode }): Re
     loadWorkerSession()
       .then((s) => {
         if (active) {
+          // Code review 2026-12-08 (rounds 2–3) — the people copy's 24 hours are enforced at every launch whose session read SUCCEEDS
+          // (`loadWorkerSession` rejects on a storage error — no sweep then — and resolves `null` only when a stored value is missing),
+          // signed in or not (the worker's home is not on screen when the session is gone, so nothing else would sweep): no session ⇒ no
+          // copy has an owner, so all go; a session ⇒ whatever has aged out goes, whichever worker id it carries. A sign-in that finished
+          // while this read was pending is respected (the ref): its worker is never "no session".
+          if (s === null && workerIdRef.current === null) clearAllFieldWorkerPeopleSnapshots()
+          else purgeStaleFieldWorkerPeopleSnapshots(s?.fieldWorkerId ?? workerIdRef.current)
           workerIdRef.current = s?.fieldWorkerId ?? null
           setWorkerSession(s)
         }
@@ -109,6 +126,10 @@ export function WorkerSessionProvider({ children }: { children: ReactNode }): Re
       active = false
     }
   }, [])
+
+  // …and at every return to the foreground: a process the OS keeps alive for days never remounts the home, so without this a copy
+  // written on day 1 would sit in plaintext on day 4. Reads the worker NOW (the ref), ⛔ a closure.
+  useEffect(() => onAppForeground(() => purgeStaleFieldWorkerPeopleSnapshots(workerIdRef.current)), [])
 
   useEffect(() => {
     setWorkerNotActiveHandler(() => {
@@ -140,6 +161,9 @@ export function WorkerSessionProvider({ children }: { children: ReactNode }): Re
     }
     // A different worker on this phone than the last one ⇒ the last one's snapshot goes.
     if (workerIdRef.current !== null && workerIdRef.current !== s.fieldWorkerId) forgetWorker(workerIdRef.current)
+    // …and NO other worker's people copy outlives this sign-in — the previous worker may be one this phone has already forgotten (a
+    // launch that found no session cleared them, a wiped store did not): only the incoming worker's own copy may stay.
+    clearOtherFieldWorkerPeopleSnapshots(s.fieldWorkerId)
     await saveWorkerSession(s)
     workerIdRef.current = s.fieldWorkerId
     setWorkerRefusalNotice(false)

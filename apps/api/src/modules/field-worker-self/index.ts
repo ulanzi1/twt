@@ -2,7 +2,8 @@
 //   `GET /api/v1/field-worker/me` → `{ district, code, counts }` — the worker's district (plaintext on `field_workers`), their 6-digit
 //     code, read ONLY through Story 13.2's door (`readAttributionCodeForRequest` — I9; the field is `code`), and (13.3b) the four counts
 //     over every person who entered that code — `null` while the Pariwar's `field_worker_people_list` switch is off or unreadable (fail
-//     closed, QB2 (A)). Zero decrypts, zero HMACs (13.3a I7; 13.3b I6).
+//     closed, QB2 (A)), and `null` when the counts statement itself fails in the database (`people-counts.ts`: a SAVEPOINT, logged — the
+//     optional aggregate never hides the worker's code). Zero decrypts, zero HMACs (13.3a I7; 13.3b I6).
 //   `GET /api/v1/field-worker/me/members?cursor=` → the people page (`people.ts` — the first worker route that decrypts; 13.3b).
 // Gates: `requireFieldWorkerSession` (the worker's scope transaction, the state re-checked — I2; the target from the token checked
 // against the link and the `self` grant — I3), then the route's key on the `self` dimension with the guard's worker id
@@ -13,7 +14,7 @@
 // modules/auth). Both answers carry `Cache-Control: no-store` (13.3b — a named edit of 13.3a's `/me`).
 
 import { FieldWorkerSelfHome, FieldWorkerSelfPeoplePage, FieldWorkerSelfPeopleQuery } from '@twt/contracts';
-import { fieldWorker, ids, memberAttribution } from '@twt/domain';
+import { fieldWorker, ids } from '@twt/domain';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 
@@ -23,6 +24,7 @@ import { requireFieldWorkerSession } from '../auth/shared/field-worker-session-g
 import { readAttributionCodeForRequest } from '../field-worker/attribution-code-access.js';
 import { requirePermissionHook } from '../rbac/index.js';
 import { createPeopleHandler } from './people.js';
+import { peopleCountsOrNull } from './people-counts.js';
 import { peopleListOnOrClosed } from './people-switch.js';
 
 export const FIELD_WORKER_SELF_READ_KEY = 'field_worker.self_read';
@@ -50,9 +52,10 @@ export function registerFieldWorkerSelfModule(app: FastifyInstance, deps: AppDep
         request.log.error({ fieldWorkerId, missing: view === null ? 'worker' : 'code' }, '[field-worker-self] invariant breach: a signed-in worker without a row or a code');
         throw new Error('field-worker-self: invariant breach');
       }
-      // 13.3b — the switch on `serviceDb` (fail closed), then the counts in the scope transaction, BEFORE the emit.
+      // 13.3b — the switch on `serviceDb` (fail closed), then the counts in the scope transaction, BEFORE the emit. The counts are an
+      // optional aggregate: a DATABASE failure there (under a SAVEPOINT) answers `counts: null`, never a 500 that hides the worker's code.
       const counts = (await peopleListOnOrClosed(deps, pariwarId, request.log))
-        ? await memberAttribution.countAttributedForCode(scopeTx.client, { pariwarId, code: held.code })
+        ? await peopleCountsOrNull(scopeTx.client, { pariwarId, code: held.code }, request.log, deps.fieldWorkerPeopleCountsRead)
         : null;
       emitAuthAudit(deps, request, 'field_worker.self_home_read', { resourceLocator: `field_worker:${fieldWorkerId}` });
       const body: FieldWorkerSelfHome = { district: view.district, code: held.code, counts };

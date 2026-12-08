@@ -14,15 +14,17 @@
 // failed FIRST page has no other page to re-fetch, and a failed "Show more" retries only the next page (`fetchNextPage`).
 //
 // OFFLINE (AC12; I11): only when there are NO live pages and the last fetch failed OFFLINE (`isOfflineFailure`), page 1 is shown from the
-// people snapshot with "last updated" and the offline line — names only on the same IST day as the copy, judged at RENDER time (the
-// reader applies it; a timer re-renders at IST midnight so an open screen drops them) — and NO "Show more" (the copy holds no cursor). A
-// failed "Show more" (`isFetchNextPageError`) KEEPS the live pages and says so beside them, with a retry; it never swaps in the copy.
-// 404 `field_worker.people_unavailable` (the list is off in this Pariwar): a neutral line and the way back, and the copy is cleared.
+// people snapshot with "last updated" and the offline line — names only on the same IST day as the copy, judged at RENDER time against
+// the clock read AT render (the reader applies it; a timer at IST midnight and the app's return to the foreground re-render, so an open
+// screen drops them even after the phone slept) — and NO "Show more" (the copy holds no cursor). A failed "Show more"
+// (`isFetchNextPageError`) KEEPS the live pages and says so beside them, with a retry — announced on EVERY failure; it never swaps in the
+// copy. 404 `field_worker.people_unavailable` (the list is off in this Pariwar) on ANY page: a neutral line and the way back, the list
+// withdrawn and the copy cleared.
 // Every state is ANNOUNCED through `lib/announce.ts` only (loading, error, offline, unavailable, "Show more"'s result), keyed on state —
 // ⛔ on `t` (a fresh closure each render, TR8). Touch targets `FIELD_TOUCH_TARGET`; the buttons grow with their text (the D1 recipe).
 
 import { useEffect, useState } from 'react'
-import { ScrollView } from 'react-native'
+import { AppState, ScrollView } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { CheckCircle, Circle } from '@tamagui/lucide-icons-2'
@@ -118,14 +120,27 @@ export default function FieldWorkerPeopleScreen() {
   const insets = useSafeAreaInsets()
   const { workerSession } = useWorkerSession()
   const fieldWorkerId = workerSession?.fieldWorkerId ?? null
-  // The render clock for the offline copy's name rule — re-set at every IST midnight while the screen is open (I11).
-  const [now, setNow] = useState(() => new Date())
+  // The render clock for the offline copy's name rule (I11) is READ AT RENDER (`new Date()`), ⛔ held in state: a value frozen in state
+  // goes stale the moment the phone sleeps across IST midnight, and a "Try again" would judge the copy against yesterday. `tick` only
+  // asks for a fresh render — at the next IST midnight (re-armed from the REAL clock each time) and when the app returns to the
+  // foreground (a timer a sleeping device fired late, or not at all, is not trusted).
+  const [tick, setTick] = useState(0)
+  const now = new Date()
   const [moreLoaded, setMoreLoaded] = useState(0)
+  // Each "Show more" attempt that FAILED, counted where the worker pressed — the key of the failure announcement. ⛔ TanStack's
+  // `errorUpdateCount` (cumulative: a later background refetch failing would re-announce a state nobody changed).
+  const [moreFailures, setMoreFailures] = useState(0)
 
   useEffect(() => {
-    const timer = setTimeout(() => setNow(new Date()), msUntilNextIstMidnight(now))
+    const timer = setTimeout(() => setTick((n) => n + 1), msUntilNextIstMidnight(new Date()))
     return () => clearTimeout(timer)
-  }, [now])
+  }, [tick])
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setTick((n) => n + 1)
+    })
+    return () => sub.remove()
+  }, [])
 
   const people = useInfiniteQuery({
     queryKey: fieldWorkerPeopleQueryKey(fieldWorkerId ?? 'none'),
@@ -145,7 +160,11 @@ export default function FieldWorkerPeopleScreen() {
   }, [firstPage, fieldWorkerId])
 
   const error = people.error
-  const unavailable = pages === undefined && error instanceof ApiError && error.status === 404 && error.code === UNAVAILABLE
+  // The switch can go OFF while the list is open: a 404 `people_unavailable` on ANY page — page 1, or a later "Show more" — is the
+  // neutral line, the copy cleared and the list withdrawn (the ruled reading of "off" is "no names"). The server answers the SAME 404
+  // for an unreadable switch (fail closed, QB2), so a blip on a later page withdraws the list too — accepted: the way back and opening
+  // the page again is the retry, as it already is for page 1.
+  const unavailable = error instanceof ApiError && error.status === 404 && error.code === UNAVAILABLE
   useEffect(() => {
     if (unavailable && fieldWorkerId) clearFieldWorkerPeopleSnapshot(fieldWorkerId)
   }, [unavailable, fieldWorkerId])
@@ -155,8 +174,8 @@ export default function FieldWorkerPeopleScreen() {
   const loadingBare = pages === undefined && people.isPending && fieldWorkerId !== null
   // The copy is READ AT RENDER (`now` included), never held in state — an open screen drops the names at IST midnight.
   const snapshot = offline && fieldWorkerId !== null ? readFieldWorkerPeopleSnapshot(fieldWorkerId, now) : null
-  const moreFailed = pages !== undefined && people.isFetchNextPageError
-  const lines: readonly FieldWorkerPersonLine[] = pages ? pages.flatMap((p) => p.items) : (snapshot?.items ?? [])
+  const moreFailed = pages !== undefined && people.isFetchNextPageError && !unavailable
+  const lines: readonly FieldWorkerPersonLine[] = unavailable ? [] : pages ? pages.flatMap((p) => p.items) : (snapshot?.items ?? [])
 
   useEffect(() => {
     if (loadingBare) announce(tCommon('loading'))
@@ -169,8 +188,10 @@ export default function FieldWorkerPeopleScreen() {
     // Keyed on the state only — ⛔ `t`.
   }, [unavailable, offline, failed, snapshot !== null])
   useEffect(() => {
-    if (moreFailed) announce(t('people.more_offline'))
-  }, [moreFailed])
+    if (moreFailures > 0 && moreFailed) announce(t('people.more_offline'))
+    // Keyed on the attempts that failed: while a retry is in flight the query keeps its error status (it has data), so `moreFailed` never
+    // flips between two failures — without the count a second failed retry would be silent (checklist 13 (d)). ⛔ `t`.
+  }, [moreFailures])
   useEffect(() => {
     if (moreLoaded > 0) announce(t('people.more_loaded'))
   }, [moreLoaded])
@@ -183,6 +204,7 @@ export default function FieldWorkerPeopleScreen() {
   function showMore(): void {
     void people.fetchNextPage({ cancelRefetch: false }).then((r) => {
       if (!r.isFetchNextPageError && !r.isError) setMoreLoaded((n) => n + 1)
+      else setMoreFailures((n) => n + 1)
     })
   }
 
@@ -235,7 +257,7 @@ export default function FieldWorkerPeopleScreen() {
           </Button>
         ) : null}
 
-        {pages !== undefined && lines.length === 0 ? <Paragraph testID="field-worker-people-empty">{t('people.empty')}</Paragraph> : null}
+        {pages !== undefined && !unavailable && lines.length === 0 ? <Paragraph testID="field-worker-people-empty">{t('people.empty')}</Paragraph> : null}
 
         {lines.length > 0 ? (
           <YStack testID="field-worker-people-list">
@@ -246,7 +268,7 @@ export default function FieldWorkerPeopleScreen() {
         ) : null}
 
         {moreFailed ? <Paragraph testID="field-worker-people-more-offline">{t('people.more_offline')}</Paragraph> : null}
-        {pages !== undefined && people.hasNextPage ? (
+        {pages !== undefined && !unavailable && people.hasNextPage ? (
           <Button
             height="auto"
             minH={FIELD_TOUCH_TARGET}

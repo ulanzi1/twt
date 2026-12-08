@@ -82,6 +82,67 @@ describe('the people offline copy (Story 13.3b)', () => {
     expect(() => p.clearFieldWorkerPeopleSnapshot('w-1', broken)).not.toThrow()
   })
 
+  // ── Code review 2026-12-08 — the 24 h is enforced by SWEEPS (the provider's launch and foreground, the home's mount), not only where the copy is read ──
+  function keyed() {
+    const m = memory()
+    return { ...m, storage: { ...m.storage, getAllKeys: () => [...m.map.keys()] } }
+  }
+  const AT = new Date('2026-12-08T10:00:00+05:30')
+  const hoursAgo = (h: number) => new Date(AT.getTime() - h * 3_600_000)
+
+  it('purge — removes an EXPIRED copy of any worker id (incl. one the phone has forgotten), keeps a fresh one, touches no other key', () => {
+    const { map, storage } = keyed()
+    p.writeFieldWorkerPeopleSnapshot('w-old', [line()] as never, hoursAgo(25), storage)
+    p.writeFieldWorkerPeopleSnapshot('w-gone', [line()] as never, hoursAgo(48), storage)
+    p.writeFieldWorkerPeopleSnapshot('w-fresh', [line()] as never, hoursAgo(1), storage)
+    map.set('field-worker-home:w-old', 'not a people copy')
+    p.purgeStaleFieldWorkerPeopleSnapshots('w-old', AT, storage)
+    expect([...map.keys()].sort()).toEqual(['field-worker-home:w-old', 'field-worker-people:w-fresh'])
+  })
+
+  it('purge — a malformed copy goes; a FUTURE-dated one STAYS (a clock that stepped back after a reboot must not cost a fresh copy — the READER still refuses to show it); the home’s own copy is checked even with no key listing', () => {
+    const { map, storage } = keyed()
+    p.writeFieldWorkerPeopleSnapshot('w-future', [line()] as never, new Date(AT.getTime() + 3_600_000), storage)
+    map.set('field-worker-people:w-bad', '{not json')
+    map.set('field-worker-people:w-offshape', JSON.stringify({ writtenAt: AT.toISOString(), items: 'x' }))
+    map.set('field-worker-people:w-badline', JSON.stringify({ writtenAt: AT.toISOString(), items: [{ nope: true }] }))
+    map.set('field-worker-people:w-nodate', JSON.stringify({ writtenAt: 'yesterday', items: [] }))
+    p.purgeStaleFieldWorkerPeopleSnapshots(null, AT, storage)
+    expect([...map.keys()]).toEqual(['field-worker-people:w-future'])
+    expect(p.readFieldWorkerPeopleSnapshot('w-future', AT, storage)).toBeNull() // …and the reader, asked, does refuse to show it
+    const plain = memory() // a storage that cannot list keys: the named worker is still purged, nothing throws
+    p.writeFieldWorkerPeopleSnapshot('w-1', [line()] as never, hoursAgo(26), plain.storage)
+    p.writeFieldWorkerPeopleSnapshot('w-2', [line()] as never, hoursAgo(26), plain.storage)
+    expect(() => p.purgeStaleFieldWorkerPeopleSnapshots('w-1', AT, plain.storage)).not.toThrow()
+    expect([...plain.map.keys()]).toEqual(['field-worker-people:w-2'])
+  })
+
+  it('purge — a storage that throws on listing never throws out', () => {
+    const broken = { ...memory().storage, getAllKeys: () => { throw new Error('x') } }
+    expect(() => p.purgeStaleFieldWorkerPeopleSnapshots('w-1', AT, broken)).not.toThrow()
+    expect(() => p.clearAllFieldWorkerPeopleSnapshots(broken)).not.toThrow()
+  })
+
+  it('clear-all — every people copy goes, fresh or not, and nothing else', () => {
+    const { map, storage } = keyed()
+    p.writeFieldWorkerPeopleSnapshot('w-1', [line()] as never, hoursAgo(1), storage)
+    p.writeFieldWorkerPeopleSnapshot('w-2', [line()] as never, hoursAgo(2), storage)
+    map.set('field-worker-home:w-1', 'x')
+    p.clearAllFieldWorkerPeopleSnapshots(storage)
+    expect([...map.keys()]).toEqual(['field-worker-home:w-1'])
+  })
+
+  it('clear-other — every copy but the named worker’s goes, and nothing else', () => {
+    const { map, storage } = keyed()
+    p.writeFieldWorkerPeopleSnapshot('w-1', [line()] as never, hoursAgo(1), storage)
+    p.writeFieldWorkerPeopleSnapshot('w-2', [line()] as never, hoursAgo(1), storage)
+    p.writeFieldWorkerPeopleSnapshot('w-3', [line()] as never, hoursAgo(50), storage)
+    map.set('field-worker-home:w-2', 'x')
+    p.clearOtherFieldWorkerPeopleSnapshots('w-2', storage)
+    expect([...map.keys()].sort()).toEqual(['field-worker-home:w-2', 'field-worker-people:w-2'])
+    expect(() => p.clearOtherFieldWorkerPeopleSnapshots('w-2', { ...memory().storage })).not.toThrow() // no key listing: a no-op
+  })
+
   it('msUntilNextIstMidnight — counts to 00:00 IST', () => {
     expect(p.msUntilNextIstMidnight(new Date('2026-12-08T23:59:59+05:30'))).toBe(1000)
     expect(p.msUntilNextIstMidnight(new Date('2026-12-08T00:00:00+05:30'))).toBe(24 * 3600_000)

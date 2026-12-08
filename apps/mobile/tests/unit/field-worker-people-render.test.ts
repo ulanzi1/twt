@@ -3,8 +3,8 @@
 // `<LocaleProvider>` with the REAL `t()` and a REAL TanStack `useInfiniteQuery` (the 13.3a render harness: tamagui / react-native mocked,
 // the worker API and session mocked, MMKV a Map):
 //   · each line: the name WHOLE when sent, the joined day (Latin digits, the locale's month) or "Has not finished joining", the three steps
-//     with the Panel's RULED words (each step one labelled unit); empty, loading, error, 404 unavailable (the copy cleared) — each
-//     announced;
+//     with the Panel's RULED words (each ROW one labelled unit — V6, BigDev's F-TB1 ruling); empty, loading, error, 404 unavailable (the
+//     copy cleared) — each announced;
 //   · "Show more" appends the next page and announces it; a failed "Show more" KEEPS the pages, says so, retries only the next page, and
 //     never swaps in the offline copy;
 //   · OFFLINE with no live pages: page 1 from the copy, "last updated", the offline line, NO "Show more"; names only on the copy's IST day
@@ -28,6 +28,8 @@ const mock = vi.hoisted(() => ({
   replace: vi.fn(),
   canGoBack: true,
   workerSession: { fieldWorkerId: 'w-1' } as { fieldWorkerId: string } | null,
+  // `AppState` — the foreground listener the screen registers (code review 2026-12-08), so a test can bring the app back to the front.
+  appStateListeners: new Set<(state: string) => void>(),
 }))
 
 vi.mock('../../lib/mmkv', () => ({
@@ -51,7 +53,15 @@ vi.mock('@tamagui/lucide-icons-2', async () => {
 })
 vi.mock('react-native', async () => {
   const { createElement } = await import('react')
-  return { ScrollView: ({ children }: { children?: ReactNode }) => createElement('div', null, children) }
+  return {
+    ScrollView: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
+    AppState: {
+      addEventListener: (_type: string, listener: (state: string) => void) => {
+        mock.appStateListeners.add(listener)
+        return { remove: () => void mock.appStateListeners.delete(listener) }
+      },
+    },
+  }
 })
 vi.mock('tamagui', async () => {
   const { createElement } = await import('react')
@@ -103,6 +113,7 @@ beforeEach(() => {
   mock.replace.mockClear()
   mock.canGoBack = true
   mock.workerSession = { fieldWorkerId: 'w-1' }
+  mock.appStateListeners.clear()
 })
 afterEach(() => {
   cleanup()
@@ -123,7 +134,8 @@ describe('the people page — lines (AC11)', () => {
     await settle()
     expect(mock.people).toHaveBeenCalledWith(undefined)
     expect(screen.getByTestId('field-worker-person-0-name')).toHaveTextContent('Sita Kumari Devi Prasad Singh')
-    expect(screen.getByTestId('field-worker-person-0-joined').textContent).toMatch(/1 .*2026|December 2026|दिसंबर 2026/)
+    // 2026-12-01: day "1" (⛔ 11, 21, 31 — the digit before it is not a digit), the locale's month name, the year.
+    expect(screen.getByTestId('field-worker-person-0-joined').textContent).toMatch(locale === 'hi' ? /(^|\D)1 दिसंबर 2026/ : /(^|\D)1 December 2026/)
     expect(screen.getByTestId('field-worker-person-0-joined').textContent).not.toMatch(/[०-९]/)
     expect(screen.getByTestId('field-worker-person-0-identity')).toHaveTextContent(fw('people.identity_yes', locale))
     expect(screen.getByTestId('field-worker-person-0-fee')).toHaveTextContent(fw('people.fee_paid', locale))
@@ -164,10 +176,15 @@ describe('the people page — lines (AC11)', () => {
   })
 
   it('the joined day is the CALENDAR day sent (formatted as UTC — a phone behind UTC never shows the day before)', async () => {
+    // The runner's zone (UTC on CI, IST on a laptop) is AHEAD of or AT UTC, where dropping `timeZone: 'UTC'` still prints the right day —
+    // so the text alone cannot catch it: the OPTION is asserted as well (a phone behind UTC, e.g. the Americas, prints 31 December).
+    const spy = vi.spyOn(Date.prototype, 'toLocaleDateString')
     mock.people.mockResolvedValueOnce({ items: [line(1, { joinedOn: '2026-01-01' })], nextCursor: null })
     renderIn('en')
     await settle()
-    expect(screen.getByTestId('field-worker-person-0-joined').textContent).toMatch(/1 January 2026/)
+    expect(screen.getByTestId('field-worker-person-0-joined').textContent).toMatch(/(^|\D)1 January 2026/)
+    expect(spy).toHaveBeenCalledWith('en-IN', expect.objectContaining({ timeZone: 'UTC' }))
+    spy.mockRestore()
   })
 
   it('empty ⇒ the empty line (outside the list); loading ⇒ the spinner, announced', async () => {
@@ -254,6 +271,50 @@ describe('Show more (AC11, AC12)', () => {
   })
 })
 
+describe('Show more failures (code review 2026-12-08)', () => {
+  it('EVERY failed "Show more" is announced — a second failed retry too (the query keeps its error status while it retries)', async () => {
+    mock.people
+      .mockResolvedValueOnce({ items: [line(1)], nextCursor: 'c-2' })
+      .mockRejectedValueOnce(new TypeError('Network request failed'))
+      .mockRejectedValueOnce(new TypeError('Network request failed'))
+      .mockResolvedValueOnce({ items: [line(2)], nextCursor: null })
+    renderIn()
+    await settle()
+    const said = () => mock.announce.mock.calls.filter(([m]) => m === fw('people.more_offline', 'hi')).length
+    fireEvent.click(screen.getByTestId('field-worker-people-more'))
+    await settle()
+    expect(said()).toBe(1)
+    fireEvent.click(screen.getByTestId('field-worker-people-more'))
+    await settle()
+    expect(screen.getByTestId('field-worker-people-more-offline')).toBeInTheDocument()
+    expect(said()).toBe(2) // ⛔ silent the second time
+    fireEvent.click(screen.getByTestId('field-worker-people-more'))
+    await settle()
+    expect(screen.queryByTestId('field-worker-people-more-offline')).toBeNull()
+    expect(said()).toBe(2)
+  })
+
+  it('404 people_unavailable on a LATER page (the switch went off while the list was open) ⇒ the neutral line, the list withdrawn, the copy cleared — ⛔ "More could not be loaded"', async () => {
+    mock.people
+      .mockResolvedValueOnce({ items: [line(1), line(2)], nextCursor: 'c-2' })
+      .mockRejectedValueOnce(new ApiError(404, 'field_worker.people_unavailable', 'x'))
+    renderIn()
+    await settle()
+    expect(screen.getByTestId('field-worker-people-list')).toBeInTheDocument()
+    expect(mock.store.has('field-worker-people:w-1')).toBe(true)
+    fireEvent.click(screen.getByTestId('field-worker-people-more'))
+    await settle()
+    expect(screen.getByTestId('field-worker-people-unavailable')).toHaveTextContent(fw('people.unavailable', 'hi'))
+    expect(mock.announce).toHaveBeenCalledWith(fw('people.unavailable', 'hi'))
+    expect(screen.queryByTestId('field-worker-people-list')).toBeNull()
+    expect(screen.queryByTestId('field-worker-people-more-offline')).toBeNull()
+    expect(screen.queryByTestId('field-worker-people-more')).toBeNull()
+    expect(screen.queryByTestId('field-worker-people-empty')).toBeNull()
+    expect(mock.announce).not.toHaveBeenCalledWith(fw('people.more_offline', 'hi'))
+    expect(mock.store.has('field-worker-people:w-1')).toBe(false)
+  })
+})
+
 describe('offline (AC12; I11)', () => {
   it('no live pages + an OFFLINE failure ⇒ page 1 from the copy, "last updated", the offline line (announced), NO "Show more"; names on the SAME IST day', async () => {
     writeCopy(new Date(Date.now() - 60_000), [line(1, { name: 'Saved Name' }), line(2, { name: null })])
@@ -278,7 +339,7 @@ describe('offline (AC12; I11)', () => {
     await settle()
     expect(screen.getByTestId('field-worker-person-0')).toBeInTheDocument()
     expect(screen.queryByTestId('field-worker-person-0-name')).toBeNull()
-    expect(screen.getByTestId('field-worker-person-0-joined').textContent).toMatch(/1 December 2026/)
+    expect(screen.getByTestId('field-worker-person-0-joined').textContent).toMatch(/(^|\D)1 December 2026/)
   })
 
   it('an OPEN screen drops the names when IST midnight passes (the copy is read at render, the screen re-renders at midnight)', async () => {
@@ -296,6 +357,45 @@ describe('offline (AC12; I11)', () => {
     })
     expect(screen.queryByTestId('field-worker-person-0-name')).toBeNull()
     expect(screen.getByTestId('field-worker-person-0')).toBeInTheDocument()
+  })
+
+  // Code review 2026-12-08 — the clock is read AT render, ⛔ held in state. Only `Date` is faked, so the midnight timer never fires in
+  // these two legs (the shape of a phone that slept through it): the screen must still judge the copy against the REAL clock.
+  it('a stale screen after the phone slept past IST midnight: "Try again" re-judges the copy against NOW — the names are gone', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-08T23:59:00+05:30'))
+    writeCopy(new Date('2026-12-08T23:00:00+05:30'), [line(1, { name: 'Saved Name' })])
+    mock.people.mockRejectedValue(new TypeError('Network request failed'))
+    renderIn()
+    await settle()
+    expect(screen.getByTestId('field-worker-person-0-name')).toHaveTextContent('Saved Name')
+    vi.setSystemTime(new Date('2026-12-09T00:30:00+05:30')) // the timer never fired
+    fireEvent.click(screen.getByTestId('field-worker-people-retry'))
+    await settle()
+    expect(screen.queryByTestId('field-worker-person-0-name')).toBeNull()
+    expect(screen.getByTestId('field-worker-person-0')).toBeInTheDocument()
+  })
+
+  it('the app returning to the FOREGROUND re-judges the copy: past IST midnight, the names go with no other trigger', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-08T23:59:00+05:30'))
+    writeCopy(new Date('2026-12-08T23:00:00+05:30'), [line(1, { name: 'Saved Name' })])
+    mock.people.mockRejectedValueOnce(new TypeError('Network request failed'))
+    renderIn()
+    await settle()
+    expect(screen.getByTestId('field-worker-person-0-name')).toHaveTextContent('Saved Name')
+    expect(mock.appStateListeners.size).toBe(1)
+    vi.setSystemTime(new Date('2026-12-09T00:30:00+05:30'))
+    act(() => {
+      for (const l of mock.appStateListeners) l('background') // not the foreground: nothing re-renders
+    })
+    expect(screen.getByTestId('field-worker-person-0-name')).toHaveTextContent('Saved Name')
+    act(() => {
+      for (const l of mock.appStateListeners) l('active')
+    })
+    expect(screen.queryByTestId('field-worker-person-0-name')).toBeNull()
+    cleanup()
+    expect(mock.appStateListeners.size).toBe(0) // the listener is removed on unmount
   })
 
   it('offline with NO copy ⇒ the error line and "Try again" (⛔ an empty list)', async () => {

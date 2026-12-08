@@ -15,7 +15,7 @@
 import { FieldWorkerCursorInvalidError } from '../field-worker/errors.js';
 import type { MemberAttributionId } from '../ids/index.js';
 
-/** The longest cursor `decodeAttributedCursor` accepts (a server-built one is 56 characters). */
+/** The longest cursor `decodeAttributedCursor` accepts (a server-built one is 59 characters: `{"a":"<uuid>"}` is 44 bytes of JSON, 59 characters of base64url). */
 export const ATTRIBUTED_CURSOR_MAX_LENGTH = 128;
 
 const LOWER_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

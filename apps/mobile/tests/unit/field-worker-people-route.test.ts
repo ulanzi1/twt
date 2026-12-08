@@ -28,6 +28,16 @@ describe('the people page routes (Story 13.3b)', () => {
     expect(people).not.toMatch(/import[^\n]*\bFlatList\b/) // ⛔ a FlatList (TR7) — the header comment names it, so the IMPORT is pinned
   })
 
+  // Code review 2026-12-08 (checklist 13 (a)): the home's four COUNT rows are accessibility elements too — a label on a container that is
+  // not `accessible` is never announced, and the jsdom mock ignores the prop (`getByLabelText` passes without it), so the source carries it.
+  it('each count row is ONE `accessible` unit with its "label: count" label; nothing inside it is a second unit', () => {
+    const block = home.slice(home.indexOf('testID="field-worker-counts"'), home.indexOf('testID="field-worker-counts-note"'))
+    expect((block.match(/<XStack/g) ?? []).length).toBe(1) // ONE row template (a nested XStack would end the slice early and hide the rest)
+    const row = block.slice(block.indexOf('<XStack'), block.indexOf('</XStack>'))
+    expect(row).toMatch(/key=\{id\}[\s\S]*?\baccessible\b\s+accessibilityLabel=\{`\$\{t\(key\)\}: \$\{formatCount\(n\)\}`\}/)
+    expect((row.match(/\baccessible\b/g) ?? []).length).toBe(1)
+  })
+
   // F-TB1 (BigDev, 2026-12-08): the ROW is the one accessible unit; a step must not become a separate one again (the jsdom tamagui mock
   // drops `accessible`, so this source pin carries it; the device pass proves the focus).
   it('the row is `accessible` with the row label; no step carries `accessible`', () => {

@@ -387,7 +387,9 @@ Niyamavali is a rulebook, never a blocker ([[feedback_niyamavali_rulebook_not_sp
 ## ❓ Build decisions QB1–QB6 — PROPOSED; BigDev answers at Task 0.2; recorded in the author-commit (>= `-563`)
 
 ⭐ **QB1 — an erased person.** Built: **not listed and not counted** — the read joins `members` and excludes `state = 'anonymized'`; no
-decrypt is attempted. Two halves, two owners (see Policy meaning): **(i) not Submitted — confirm (author):** what the Panel was shown
+decrypt is attempted. Two halves, two owners (see Policy meaning): **(i) not Submitted — ANSWERED 2026-12-08, BigDev: *"confirmed."*
+(after the explanation that it builds what the `-556` note's decisive fact told the Panel, records it as a correction in the
+author-commit, and TELLS the Panel — not asks; cost: the count can drop unexplained):** what the Panel was shown
 (the 2026-12-07 note's decisive fact: *"nothing in the system deletes their unfinished registration or the code they entered unless they
 ask to be forgotten"*), built true by a predicate because the premise is false (F6) — a CORRECTION, TOLD (KD3). **(ii) joined, then
 erased — the PANEL's (a question, KD3):** (A) left out — built, recommended to put (the person asked to be forgotten; a recruiter keeps
@@ -598,7 +600,7 @@ NOT built (QE10).
     migration + journal `when`, ledger letter, capability-bar `count`); re-grep `.decision-log.md` from `-562` on for "13.3b" / "13-3b" /
     "field worker". Confirm no new writer of `member_attribution` and no new erasure path. Re-trace QB6's reachability by function (a
     receipt committed with no joining event — F9 [H]); if unreachable, record why and drop QB6.
-  - [ ] 0.2 Put QB1 (i) (confirm), QB2 (ASK) and QB3–QB5 (as a set) to BigDev; record each answer VERBATIM in this file (next version),
+  - [ ] 0.2 Put QB1 (i) (confirm — ANSWERED 2026-12-08: *"confirmed."*), QB2 (ASK) and QB3–QB5 (as a set) to BigDev; record each answer VERBATIM in this file (next version),
     with the Names / ACs / Tasks rewritten to the answers in the SAME commit ([[feedback_spec_edits_must_propagate_to_tasks]]) — e.g. QB2
     (B) strikes AC8, Task 2.3 and the QB2 attestation question. QB1 (ii) and QB6 are NOT BigDev's: they are put to the Panel (KD3); build the recommended default meanwhile, go-live waits.
   - [ ] 0.3 The author-commit (>= `-563`), committed ALONE, `.decision-log.md` first ([[feedback_governance_commits_precede_implementation]]):
@@ -899,6 +901,8 @@ Task 0.1; `field_worker.people_unavailable` is the only new one.
 - 2026-12-08 — v1.1 validated (BigDev: "All"). Open at Task 0.2: QB1 (i) (confirm), QB2 (ASK), QB3–QB5 (set). Owed to the Panel (KD3):
   QB1 (ii), QB6 and, under QB2 (A), the flag's attestation; the TOLD correction lines. The flag stays `off` in production until those
   are answered.
+- 2026-12-08 — QB1 (i) ANSWERED, BigDev: *"confirmed."* Still open at Task 0.2: QB2 (ASK), QB3–QB5 (set). No author-commit yet (Task
+  0.3 records every answer together); no code.
 
 ### File List
 
@@ -929,3 +933,6 @@ Task 0.1; `field_worker.people_unavailable` is the only new one.
   error classes nothing throws for a member name (now the KYC outage classifier); plus the go-live conditions ((d), (e), rule (c)), the
   un-attested-pending rationale and its second re-pin, "Has not finished joining" mis-attributed, a glyph slip, the querystring
   format check, and ledger wording ahead of evidence. No code.
+- **v1.2 — 2026-12-08 —** QB1 (i) answered (BigDev: *"confirmed."*), recorded verbatim at QB1 and Task 0.2. Nothing else changes: the
+  build already excludes `anonymized` members (I1, AC5, Task 1.2); the correction line is already in KD3. To the author-commit at Task
+  0.3 with the other answers. No code.

@@ -1,7 +1,8 @@
 // The people who entered the worker's code — Story 13.3b (Task 2.2; AC2, AC5, AC6, AC8, AC9; I1–I7; QB2 (A), QB5 (A); decisions
 // `2026-12-06-555` item 1 + consequence 1, `2026-12-07-556` item 1, `2026-12-08-563`, `2026-12-08-564`).
 //
-//   `GET /api/v1/field-worker/me/members?cursor=` — the worker's people page: a keyset page of 25, each line `{ attributionId, name,
+//   `GET /api/v1/field-worker/me/members?cursor=&limit=` — the worker's people page: a keyset page of 25 (`limit` 1–25, the repo's
+//   forced-pagination invariant — a variance from the story's AC2 "cursor only", recorded), each line `{ attributionId, name,
 //   joinedOn, identityChecked, fee, firstContribution }` (the strict contract). The FIRST worker route that DECRYPTS.
 //
 // The order (each step before the next):
@@ -28,7 +29,7 @@
 // ⛔ A name, a code or a member id in any log line, error or audit field other than the locator's attribution ids.
 
 import type { FieldWorkerSelfPeoplePage, FieldWorkerSelfPeopleQuery } from '@twt/contracts';
-import { audit, encryption, fieldWorker, ids, member, memberAttribution } from '@twt/domain';
+import { audit, encryption, fieldWorker, ids, member as memberDomain, memberAttribution } from '@twt/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
@@ -79,7 +80,7 @@ export function mapPeopleError(err: unknown): never {
 
 /** I5 — the stored name, display whitespace collapsed; the erasure placeholder is `null`. */
 function displayName(stored: string): string | null {
-  if (stored === member.ANONYMIZED_SENTINEL) return null;
+  if (stored === memberDomain.ANONYMIZED_SENTINEL) return null;
   return stored.trim().replace(/\s+/g, ' ');
 }
 
@@ -104,6 +105,7 @@ export function createPeopleHandler(deps: AppDeps) {
               pariwarId,
               code: held.code,
               ...(q.cursor === undefined ? {} : { cursor: q.cursor }),
+              ...(q.limit === undefined ? {} : { limit: q.limit }),
             });
 
       // 5 — end the scope transaction before any KMS call.
@@ -123,7 +125,7 @@ export function createPeopleHandler(deps: AppDeps) {
           // (≤ 25 UUIDs — 993 characters with the prefix, under the 1,024 cap). The suffix is omitted when no name is released.
           resourceLocator: named.length === 0 ? `field_worker/${fieldWorkerId}` : `field_worker/${fieldWorkerId}/member_attribution/${named.join(',')}`,
           // ⛔ `undefined` anywhere in the shape (one constant hash).
-          requestPayloadHash: payloadHash({ cursor: q.cursor ?? null, attribution_ids: allIds, named }),
+          requestPayloadHash: payloadHash({ cursor: q.cursor ?? null, limit: q.limit ?? null, attribution_ids: allIds, named }),
           traceId,
         },
         mutate: async (): Promise<FieldWorkerSelfPeoplePage> => {

@@ -22,7 +22,7 @@
   "people.title": "जिन्होंने आपका कोड इस्तेमाल किया",
   "people.back": "वापस जाएँ",
   "people.not_joined": "जुड़ना अभी पूरा नहीं हुआ",
-  "people.joined_on": "जुड़े: {date}",
+  "people.joined_on": "जुड़ने की तिथि: {date}",
   "people.identity_yes": "पहचान की जाँच: हो गई",
   "people.identity_not_yet": "पहचान की जाँच: अभी नहीं",
   "people.fee_paid": "सदस्यता शुल्क: भुगतान हो गया",
@@ -33,7 +33,7 @@
   "people.empty": "अभी तक किसी ने आपका कोड इस्तेमाल नहीं किया है।",
   "people.more": "और दिखाएँ",
   "people.more_loaded": "और लोग दिखाए गए।",
-  "people.offline": "आप ऑफ़लाइन हैं। आपकी सेव की हुई सूची दिखाई जा रही है।",
+  "people.offline": "आप ऑफ़लाइन हैं। आपकी सहेजी हुई सूची दिखाई जा रही है।",
   "people.more_offline": "और नहीं दिखाए जा सके। कृपया फिर से प्रयास करें।",
   "people.unavailable": "यह सूची अभी उपलब्ध नहीं है।",
   "people.last_updated": "आख़िरी बार अपडेट: {time}"

@@ -415,9 +415,15 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
 
     // A cursor from the OTHER worker's page, and a malformed one: one status, one code, one body.
     const otherToken = await signIn(otherMobile);
-    const op = await call(`${PEOPLE}?limit=1`, otherToken);
+    // An unknown parameter ⇒ 400; `limit` is bounded 1–25 (forced pagination — the recorded variance from AC2).
+    const op = await call(`${PEOPLE}?page=2`, otherToken);
     expect(op.status).toBe(400);
     expect(code(op)).toBe('request.validation');
+    expect((await call(`${PEOPLE}?limit=26`, otherToken)).status).toBe(400);
+    const small = await call(`${PEOPLE}?limit=1`, otherToken);
+    expect(small.status).toBe(200);
+    expect(small.body.items as Json[]).toHaveLength(1);
+    expect(small.body.nextCursor).not.toBeNull();
     const foreignCursor = Buffer.from(JSON.stringify({ a: (await t.pool.query<{ id: string }>('SELECT attribution_id AS id FROM member_attribution WHERE pariwar_id = $1 LIMIT 1', [other])).rows[0]!.id })).toString('base64url');
     const f = await call(`${PEOPLE}?cursor=${foreignCursor}`, token);
     const m = await call(`${PEOPLE}?cursor=not-a-cursor`, token);

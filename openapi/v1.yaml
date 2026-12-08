@@ -24374,6 +24374,13 @@ paths:
           required: false
           name: cursor
           in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 25
+          required: false
+          name: limit
+          in: query
       responses:
         "200":
           description: A page of the worker’s people

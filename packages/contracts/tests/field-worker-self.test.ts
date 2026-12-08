@@ -99,9 +99,12 @@ describe('Story 13.3b — the people page (I2, I8)', () => {
     expect(() => FieldWorkerSelfPeoplePage.parse({ items: [], nextCursor: null, total: 3 })).toThrow();
   });
 
-  it('the query takes `cursor` only, with NO format check (the codec decides — one body for malformed and foreign)', () => {
+  it('the query takes `cursor` (NO format check — the codec decides, one body for malformed and foreign) and a bounded `limit`', () => {
     expect(FieldWorkerSelfPeopleQuery.parse({})).toEqual({});
     expect(FieldWorkerSelfPeopleQuery.parse({ cursor: '!!not base64!!' })).toEqual({ cursor: '!!not base64!!' });
     expect(() => FieldWorkerSelfPeopleQuery.parse({ cursor: 'a', fieldWorkerId: UUID })).toThrow();
+    // `limit` (forced pagination, Story 1.14 AC-3): 1–25, coerced from the query string; 26, 0, a fraction and `all` refused.
+    expect(FieldWorkerSelfPeopleQuery.parse({ limit: '10' })).toEqual({ limit: 10 });
+    for (const bad of ['26', '0', '1.5', 'all']) expect(() => FieldWorkerSelfPeopleQuery.parse({ limit: bad })).toThrow();
   });
 });

@@ -89,8 +89,12 @@ export const FieldWorkerSelfPeoplePage = z
 export type FieldWorkerSelfPeoplePage = z.output<typeof FieldWorkerSelfPeoplePage>;
 
 /**
- * Story 13.3b — the people page's query: `cursor` only (strict keys). ⛔ A format check here — the codec alone decides, so a malformed
- * and a foreign cursor get the SAME `field_worker.cursor_invalid` body (AC2 — no oracle).
+ * Story 13.3b — the people page's query (strict keys): `cursor` with ⛔ format check here — the codec alone decides, so a malformed and
+ * a foreign cursor get the SAME `field_worker.cursor_invalid` body (AC2 — no oracle); and `limit`, 1–25 (default 25) — the repo's
+ * forced-pagination invariant (Story 1.14 AC-3: every collection GET declares a bounded `limit`), a recorded variance from AC2's
+ * "cursor only". 25 stays the ceiling (a bulk-PII guard).
  */
-export const FieldWorkerSelfPeopleQuery = z.object({ cursor: z.string().optional() }).strict();
+export const FieldWorkerSelfPeopleQuery = z
+  .object({ cursor: z.string().optional(), limit: z.coerce.number().int().min(1).max(25).optional() })
+  .strict();
 export type FieldWorkerSelfPeopleQuery = z.output<typeof FieldWorkerSelfPeopleQuery>;

@@ -15,8 +15,9 @@ record of WHAT 13-3b builds. Where they differ, THIS file wins for 13-3b and say
 Rulings this row builds to: `2026-12-06-555` (the people line, the fee words, the keys) and `2026-12-07-556` (the name before Submit).
 
 PROVENANCE. v1.0: two fresh read-only research passes at `4b707426` (server + DB + crypto + audit + fences; the mobile client), the
-governance record and the hazards marked [H] re-read by hand in this session. Treat every `apps/` / `packages/` claim as perishable:
-re-locate by FUNCTION, never by line, at Task 0.1.
+governance record and the hazards marked [H] re-read by hand in this session. v1.1 (validate, 2026-12-08): three fresh read-only
+verifiers (server + DB + governance; mobile; adversarial consistency + the footgun classes), every critical re-checked by hand; BigDev:
+"All". Treat every `apps/` / `packages/` claim as perishable: re-locate by FUNCTION, never by line, at Task 0.1.
 
 GLYPH REGISTER: ⭐ = action / emphasis · ⚠ = hazard. Negations are written in PLAIN WORDS ("No …", "Do NOT …", "is NOT …"). (`⛔`
 appears only inside quotations of rulings and code comments that use it, where it means NOT.)
@@ -35,6 +36,8 @@ Each is a FLOOR; a number belongs to the first COMMIT on any branch.
 - Permission catalog: `PERMISSION_CATALOG_VERSION = 68`; `field_worker.self_read_members` is ALREADY minted and ALREADY on the
   `field_worker` role (13.3a minted all three) ⇒ **NO catalog bump, NO new key** in this row.
 - Roster: highest row is 64 ⇒ this row mints NO row.
+- Capability bar: `governance_boundary.yaml` `count: 7` ⇒ QB2 (A) makes it **8** (re-check at Task 0.1; another branch may admit a flag
+  first).
 - Ledger: newest label is `2026-12-08b` ⇒ this creation is **`2026-12-08c`**; later entries >= `2026-12-08d`.
 -->
 
@@ -53,8 +56,10 @@ document, nominee, health answer, receipt detail or member id. Four facts shape 
 this is the first worker route that DECRYPTS — each named line is one KMS decrypt inside a compensating audit, and only names inside
 their window are ever decrypted. **Second**, the parent's "an erased person disappears by FK cascade" is FALSE: erasure is a soft delete
 that keeps the `members` and `member_attribution` rows and overwrites the name with an encrypted `[anonymized]` placeholder — built as the
-parent wrote it, the list would decrypt and SHOW that placeholder (F6, QB1). **Third**, 13.3a has no off-switch of its own (it goes live
-with the member login), but this row's go-live still waits on counsel (Row 64 (b)) — so this row needs its own switch (QB2). **Fourth**,
+parent wrote it, the list would decrypt and SHOW that placeholder (F6, QB1) — and the Panel was told erasure removes the code, so for a person who has
+not pressed Submit QB1 is a correction; for a person who joined it is a narrowing, the Panel's. **Third**, 13.3a has no off-switch of its own (it goes live with the member login), but this row's go-live still waits on
+counsel (Row 64 (b)) — and a feature flag here is a CAPABILITY-BAR entry that needs a Trustee attestation (`governance_boundary.yaml`), so
+the switch is QB2's open question. **Fourth**,
 dates leak through side channels: a keyset cursor built on `captured_at` hands the worker a code-entry timestamp the Panel never ruled
 on, and an offline "name until" date would do the same — both are designed out (TR1, TR2).
 
@@ -63,16 +68,16 @@ on, and an offline "name until" date would do the same — both are designed out
 | Thing | Name |
 |---|---|
 | People route (NEW) | `GET /api/v1/field-worker/me/members?cursor=` — key `field_worker.self_read_members` at `dimension: 'self'` (already minted, already on the role); NO `/p/:pariwarId/` prefix; worker id and Pariwar from the guard (I3) |
-| Home route (EDITED) | `GET /api/v1/field-worker/me` gains `counts: { joined, identityChecked, feePaid, firstContribution } \| null` (`null` while the switch is OFF — QB2) |
-| Switch (NEW, QB2) | feature flag `field_worker_people_list` — default OFF (`state: 'off'`, `fallbackDefault: false`), per Pariwar, `flipAuthority: 'super_admin'` — the `joining_fee_required` registry shape |
+| Home route (EDITED) | `GET /api/v1/field-worker/me` gains `counts: { usedCode, identityChecked, feePaid, firstContribution } \| null` (`null` while the switch is OFF or unreadable — QB2); see I12 for the installed-13.3a-client premise |
+| Switch (NEW, QB2 (A) only) | feature flag `field_worker_people_list` — default OFF (`state: 'off'`, `fallbackDefault: false`), per Pariwar, `flipAuthority: 'super_admin'` — the `joining_fee_required` shape, INCLUDING its capability-bar admission (`governance_boundary.yaml` `allow` entry, `count` 7 → 8, `EXPECTED_BAR_HASH` re-pinned) and a Trustee attestation |
 | Index (NEW) | migration `0233_member-attribution-by-code.sql`: `CREATE INDEX member_attribution_pariwar_source_idx ON member_attribution (pariwar_id, attribution_source, captured_at DESC, attribution_id DESC)` — 13.2 D2 |
 | Domain (NEW directory) | `packages/domain/src/member-attribution/` — `pageAttributedForCode`, `countAttributedForCode`, the cursor codec; one set-based read per step |
 | Contracts | `packages/contracts/src/field-workers/self.ts` — `FieldWorkerSelfHome` widened (strict); NEW `FieldWorkerSelfPeoplePage` + `FieldWorkerSelfPersonLine` (strict) |
-| Audit | the people read: `audit.withCompensatingAudit`, action `field_worker.self_members_read` (chained; NOT an `AuthAuditEventType`); the home stays the `field_worker.self_home_read` emit |
-| Mobile (NEW) | `apps/mobile/app/(field-worker)/field-worker/people.tsx` (URL `/field-worker/people`); `lib/field-worker-people-snapshot.ts` |
+| Audit | the people read: `audit.withCompensatingAudit`, action `field_worker.self_members_read` (chained; NOT an `AuthAuditEventType`), locator names the attribution ids whose name was released (I7); the home stays the `field_worker.self_home_read` emit. The two locator spellings (`field_worker:` on 13.3a's emits, `/` on chained lines) are deliberate per family — do NOT harmonise |
+| Mobile (NEW) | `apps/mobile/app/(field-worker)/field-worker/people.tsx` (URL `/field-worker/people`); `lib/field-worker-people-snapshot.ts`; IST day = the EXISTING `todayInIst` (`apps/mobile/lib/peer-request.ts`) |
 | Mobile (EDITED) | the worker home (counts + the not-a-payment line + a "See the people" button), `lib/field-worker-api.ts`, `lib/field-worker-snapshot.ts` (counts), `lib/worker-session-context.tsx` (`forgetWorker`, the latch — R13.3a-5) |
 | Client | `createFieldWorkerClient` gains `people(cursor?)` |
-| Copy | `packages/i18n/locales/{hi,en}/field_worker_app.json` — new `home.counts.*`, `home.notAPaymentStatement`, `home.people`, `people.*` keys; the RULED step and fee words byte-pinned |
+| Copy | `packages/i18n/locales/{hi,en}/field_worker_app.json` — new flat snake_case keys (`home.counts_*`, `home.not_a_payment_statement`, `home.people`, `people.*`); the SEVEN ruled step and fee strings byte-pinned |
 
 ## Story
 
@@ -94,9 +99,17 @@ Submit, the app also shows the day you joined, and your name shows for four mont
 the three steps only. It never shows your phone number, your ID, your documents, your nominee or your health answers. If you ask the
 Trust to erase your data, you disappear from the worker's list and counts."*
 
-The last sentence is THIS row's, not the Panel's (QB1 (A)): it NARROWS the ruled disclosure for one group (erased people), in favour of
-the person's own erasure. It is recorded in the author-commit and carried as a TOLD line (KD16-style) to the next Panel note — never as
-a choice ([[feedback_told_line_must_not_carry_panel_choice]]).
+The last sentence has TWO halves (QB1). **(i) A person who has NOT pressed Submit:** the 2026-12-07 note's decisive fact — the part the
+Panel read — told them *"nothing in the system deletes their unfinished registration or the code they entered unless they ask to be
+forgotten"*, i.e. that erasure removes the code. That premise is false (F6: erasure is a soft delete), so leaving such a person out is the
+world the Panel was shown, built true by a predicate — a CORRECTION, recorded in the author-commit and TOLD (KD3). (The note's E3
+*"FK cascade"* sentence says the same, but sits under *"EVIDENCE — for the record, ⛔ not for the meeting"* — cite the decisive fact.)
+**(ii) A person who JOINED and is later erased:** `-555` item 1 rules the date and the three steps *"for each person who joined"*, with no
+erasure exception — leaving them out NARROWS that ruling for a cohort, which is the Panel's (template §0; footgun #77(b)). Built as
+"left out" (the erasure-respecting default; whether a dated line may outlive an erasure is also counsel's, Row 64 (b)) and put to the
+Panel as a QUESTION (QB1 (ii), KD3); the switch stays `off` in production until it is answered. Reachability today: erasure is legal only from
+`withdrawn` (unreachable while lock-in never ends — [[project_lock_in_never_ends_no_active_members]]) or for a `terminated` overlay
+(`member/rtbf-legality.ts`), so the sentence describes a route only a terminated member can take today.
 
 **Checked against the Niyamavali:** the parent's grep (2026-12-06, English and Hindi, by absolute path in the main checkout) found it
 SILENT on field workers and what they may see; `-555` and `-556` repeat that result. This row adds nothing it could speak to. The
@@ -106,8 +119,9 @@ Niyamavali is a rulebook, never a blocker ([[feedback_niyamavali_rulebook_not_sp
 
 - **`2026-12-06-555` item 1** (Trustee-ratified, DR + KB): *"for each person who joined with the worker's code, the worker's app shows the
   person's NAME, the DATE they joined and the three steps, for four calendar months; after four months the line shows the date and the
-  three steps only"*; *"**"The date person joined"** = the day the person pressed Submit"*; *"The four months are calendar months from
-  that day (IST)."* The fee words, accepted as put (EN / HI): *"Fee: paid"* / *"सदस्यता शुल्क: भुगतान हो गया"*; *"Fee: not paid"* /
+  three steps only"*. Inside the same entry, labelled there as **BigDev's reading** (not ratified text): *"**"The date person joined"** =
+  the day the person pressed Submit"*; *"The four months are calendar months from that day (IST)."* — `-556` (A: four months from Submit
+  once Submitted) confirms the reading in effect. The fee words, accepted as put (EN / HI): *"Fee: paid"* / *"सदस्यता शुल्क: भुगतान हो गया"*; *"Fee: not paid"* /
   *"सदस्यता शुल्क: भुगतान नहीं हुआ"*; *"Fee: not paid (optional)"* / *"सदस्यता शुल्क: भुगतान नहीं हुआ (वैकल्पिक)"*; the not-yet-Submitted
   line *"Fee: not paid"*; *"Identity checked: yes / not yet"* — *"पहचान की जाँच: हो गई / अभी नहीं"*; *"First contribution: made / not
   yet"* — *"पहला योगदान: हो गया / अभी नहीं"*. Withheld at any time: phone, ID, document, nominee, health answer.
@@ -119,13 +133,16 @@ Niyamavali is a rulebook, never a blocker ([[feedback_niyamavali_rulebook_not_sp
   refusal is that one line (13.3a's `refused.line`).
 - **`-555` item 3 (Q3 A)**: `field_worker.self_read_members` CONFIRMED — *"see the people who joined with my code (in the shape you choose
   in Q1)"*.
-- **`2026-12-07-556` item 1** (Trustee-ratified, DR + KB): *"for a person whose code is recorded but who has not pressed Submit, the
+- **`2026-12-07-556` item 1** (Trustee-ratified, DR + KB; the entry's "As ruled" wording, which paraphrases option A as put — quote the
+  OPTION from the 2026-12-07 note when the exact words matter): *"for a person whose code is recorded but who has not pressed Submit, the
   worker's line shows the three steps and — from the moment the name is recorded (the identity step, after the code step) — the
   person's NAME, until four calendar months after the day the code was entered (IST). After that, without Submit, the line shows the
   three steps only. When the person presses Submit, the name follows [`-555`] item 1"*.
 - **`-556` consequence 1**: *"The day the code was entered is `member_attribution.captured_at` … a row written by the 3.6b payment step
   before 3.15 carries the payment time instead — `13-3b`'s create-story to say how such a row counts."* ⇒ answered in F4.
-- **`-554`** (author-commit): the split (item 1), counts only, no money (item 7), the index taken from 13.5 (amends `-494` DL14 by name).
+- **`-554`** (author-commit): the split (item 1), counts only, no money (item 7 — whose label is *"joined with your code · identity
+  checked · fee paid · first contribution"*, the same words TOLD to the Panel as T4 of the 2026-12-06 note; `-555` consequence 1: *"The
+  counts are unchanged."*), the index taken from 13.5 (amends `-494` DL14 by name). ⇒ this row's first count is SUPERSEDED BY NAME (I9).
 - **`-516` Q3 A**, as narrowed / widened: the worker never sees documents or answers; *"⛔ health question"* (consequence 2) — unchanged.
 - **`-522` F3**: the officers' report's withheld list is the FLOOR of this row's (parent I6).
 - **`-515` Q4 / `-522` F1 A**: a fee paid within 30 days of Submit decides whether the worker is paid (13.5's rule, NOT shown here) — the
@@ -136,12 +153,13 @@ Niyamavali is a rulebook, never a blocker ([[feedback_niyamavali_rulebook_not_sp
 | # | Edge | Whose | Why |
 |---|---|---|---|
 | 1 | What a line shows, and for how long | the PANEL — RULED (`-555`, `-556`) | a disclosure about a person |
-| 2 | An erased person (QB1) | author (BigDev), with a TOLD line | the ruling is a CEILING on what may be shown; showing less to honour the person's own erasure narrows nothing the person is owed; TOLD so the Panel may object |
-| 3 | The go-live switch (QB2) | author | how a ruled + counsel-gated disclosure is held back; no person's entitlement moves |
-| 4 | Identity checked before Submit (QB3) | author | a correction of the parent's build default to the data; `-556` A as put said the steps are *"mostly "not yet""* before Submit — so a "yes" is within it |
+| 2 | An erased person (QB1) | (i) NOT Submitted: author, a TOLD correction · (ii) JOINED, then erased: the PANEL (a question; built "left out", go-live waits) | (i) the note's decisive fact told the Panel erasure removes the code; leaving them out builds that world · (ii) `-555` item 1 lists *"each person who joined"* with no erasure exception — leaving them out is a narrowing for a cohort |
+| 3 | The go-live switch (QB2) | author chooses (A) / (B); (A) then needs a TRUSTEE ATTESTATION | `governance_boundary.yaml` ADMISSION WORKFLOW: every new flag behaviour needs a Trustee attestation in `.decision-log.md`, an `allow` entry, a `count` bump and a `FLAG_DEFAULTS` key; precedent `joining_fee_required` — author-admitted un-attested (`-524` item 1), attested by the Panel (`-525` P6 A) |
+| 4 | Identity checked before Submit (QB3) | author | a correction of the parent's build default to the data; the 2026-12-07 note's PREAMBLE (not option A) said the steps are *"mostly "not yet""* before Submit — so a "yes" is within what the Panel was shown |
+| 4b | A person who PAID but has not pressed Submit (QB6) | the PANEL — a non-blocking confirm | two ruled rows of the `-555` fee table overlap for this group ("not yet Submitted → Fee: not paid" vs "paid → Fee: paid"); choosing between ruled rows is not the author's |
 | 5 | Month-end arithmetic for "four calendar months" (QB4) | author, recorded | an implementation of ratified words; named so a reader can object |
 | 6 | Pre-3.15 rows (F4) | author, recorded | `-556` consequence 1 hands it to this create-story |
-| 7 | New worker-facing words (the counts, "See the people", the empty / offline lines, "has not finished joining") | author; Hindi read by BigDev before landing | worker-facing chrome, NOT member-facing words; no new fact about a person beyond the ruling |
+| 7 | New worker-facing words (the counts, "See the people", the empty / offline lines, "has not finished joining") | author; Hindi read by BigDev before landing; "Has not finished joining" and the first count's new label also TOLD (KD3) | worker-facing chrome, NOT member-facing words; no new fact about a person beyond the ruling (a missing join date already says it) — but "Has not finished joining" is a NEW author line in the join-date slot (the 2026-12-06 note's "Still uncertain" offered a *"Not yet joined"* line as a REPLACEMENT for the fee step — a different thing; this row shows both), and the first count's label supersedes `-554` item 7's words |
 | 8 | Counsel: the worker as a data processor of names; the privacy notice | COUNSEL — Row 64 (b) | unasked; go-live waits |
 
 ## 🔎 Facts re-verified for this row (F) — re-check each by FUNCTION at Task 0.1
@@ -167,6 +185,10 @@ Niyamavali is a rulebook, never a blocker ([[feedback_niyamavali_rulebook_not_sp
   `apps/mobile/tests/unit/field-worker-screens-render.test.ts` — the rendered EN home must not match
   `/₹|commission|earned|payment|credit|qualified/i`, NO allow-list. ⚠ `vyawastha_shulk_receipts` has a `payment_method` column — never
   name it in a scanned file. There is NO scan over the `field_worker_app` JSON keys/values themselves (parent I11 asked for one — Task 6.4).
+  ⚠ The mobile scan's fixture is `{ district, code }` (no `counts`) — "strip one line, otherwise unchanged" would never render the counts
+  block, so the scan would pass vacuously (Task 6.4 gives it a counts fixture). ⚠ Both regexes are ENGLISH; the RULED Hindi fee words
+  contain भुगतान ("payment") — a Hindi money scan would turn the ruled keys red, so the JSON scan is English over EN values and keys of both
+  locales, and says so in its header.
 
 **The people and their steps.**
 - **F4** `member_attribution` (`packages/domain/src/schema/member_attribution.ts`): `attribution_id` PK, `member_id` (FK → `members`,
@@ -186,11 +208,17 @@ Niyamavali is a rulebook, never a blocker ([[feedback_niyamavali_rulebook_not_sp
   enc)` (`packages/domain/src/encryption/member-fields.ts`; re-exported by `apps/api/src/modules/kyc/kyc-crypto.ts`). EACH decrypt writes
   its own `kms.decrypt_dek` audit line (`packages/domain/src/audit/kms-audit-hook.ts`); batched audit exists only for HMACs. Bounded
   concurrency: `mapWithConcurrency(items, DIRECTORY_DECRYPT_CONCURRENCY /* 8 */, fn)` (`apps/api/src/modules/kyc/bounded-decrypt.ts`;
-  keeps order; one rejection fails the batch).
+  keeps order; one rejection fails the batch). ⚠ COST: a full page writes up to 25 `kms.decrypt_dek` audit lines, serialised on the
+  audit writer's global lock ([[project_kms_audit_per_hmac_global_lock]] — the batch exists only for HMACs). `-555` consequence 1's
+  *"batched"* is met here as BOUNDED CONCURRENCY in one compensating audit, not one KMS call — record that reading in the author-commit.
+  `decryptKycField` throws raw KMS / crypto errors: the handler maps them itself (F13).
 - **F6** ⚠ **Erasure is a SOFT delete** [H]: `packages/domain/src/member/anonymize.ts` (Story 3.12) overwrites the KYC name with an encrypted
   `ANONYMIZED_SENTINEL = '[anonymized]'`, RETAINS the `members` row (state projected `withdrawn → anonymized`) and RETAINS
   `member_attribution` (its header lists it among the kept history rows). The FK cascade never fires for an erasure. A display seam
-  exists: `resolveMemberDisplayName` (`packages/domain/src/member/display-name.ts`) maps `anonymized` → a marker. ⇒ QB1.
+  exists: `resolveMemberDisplayName` (`packages/domain/src/member/display-name.ts`) maps `anonymized` → a marker. `members.state` is a REAL
+  cached column (the projector writes it), so a join on it works. Erasure is legal from `withdrawn` OR for a `terminated` overlay from
+  ANY lifecycle state (`member/rtbf-legality.ts`; `member/state.ts` accepts `member.rtbf_anonymized` from every state but `anonymized`) —
+  `state = 'anonymized'` covers both. ⇒ QB1.
 - **F7** Identity: `isKycIdentityVerified(standing)` (`packages/domain/src/kyc/identity-verified.ts`) = `verificationStrength ===
   'aadhaar_kyc' || trusteeVerified`; `null` (no KYC row) ⇒ `false`. A DigiLocker identity is `aadhaar_kyc` AT THE IDENTITY STEP — i.e.
   identity can be checked BEFORE Submit [H] ⇒ QB3. A raw-SQL reader of both columns: `member/identity-validation.ts`. Do not re-implement
@@ -206,11 +234,17 @@ Niyamavali is a rulebook, never a blocker ([[feedback_niyamavali_rulebook_not_sp
   columns: `stream_id` (= member id), `event_type`, `payload jsonb`, `event_version`, `occurred_at` (transaction-start clock),
   `pariwar_id`; index `(pariwar_id, stream_id, event_version)`. ⚠ `payload->>'from_state'` is TEXT (footgun #2 is about numbers; here the
   comparison is text-to-text and correct).
-- **F9** Fee: `vyawastha_shulk_receipts` (`receipt_id`, `member_id`, `pariwar_id`, `utr`, `amount_inr`, `payment_method`, `paid_at`,
-  `valid_through`, `created_at`; index `(pariwar_id, member_id)`). NO kind column; a renewal receipt is unreachable while lock-in never
-  ends ([[project_lock_in_never_ends_no_active_members]]) — so "a receipt exists" = the joining fee is paid TODAY; if renewals become
-  reachable, `paid` must mean the JOINING receipt (KD-R1). A worker read selects existence only — never `utr`, `amount_inr`,
+- **F9** Fee: `vyawastha_shulk_receipts` (`receipt_id`, `member_id`, `pariwar_id`, `tr` (UNIQUE), `utr`, `amount_inr`, `payment_method`,
+  `paid_at`, `valid_through`, `created_at`; index `(pariwar_id, member_id)`). NO kind column; a renewal receipt is unreachable while
+  lock-in never ends ([[project_lock_in_never_ends_no_active_members]]) — so "a receipt exists" = the joining fee is paid TODAY; if
+  renewals become reachable, `paid` must mean the JOINING receipt (KD-R1; `readJoiningFeeReceipt` in `claim/membership-check-read.ts`
+  finds it by the joining event's UTR — but only on the fee-REQUIRED path: a payer's Confirm while the fee is optional emits
+  `member.joining_submitted`, which carries no UTR). A worker read selects existence only — never `tr`, `utr`, `amount_inr`,
   `payment_method`, `paid_at`.
+  ⚠ **[H] PAID BUT NOT SUBMITTED is reachable** (QB6): the joining confirm (`vyawastha-shulk/handlers.ts`) COMMITs the receipt in tx-1
+  ("receipt always retained"); tx-2's `enterLockIn` emits the joining event only when the lock-in gate is satisfied — it can return
+  `outstanding` (kyc / nominees / medical / tc) or 503 on an unprovisioned policy, leaving the person `pending-fee` WITH a receipt and NO
+  joining event. Task 0.1 re-traces this by function.
 - **F10** First contribution: `member_contribution_ledger` (`confirmed_event_id` PK, `pariwar_id`, `member_id`, `confirmed_at`,
   `reversed_at` NULLABLE timestamptz; index `(pariwar_id, member_id, confirmed_at DESC)`). "Made" ⇔ a row with `reversed_at IS NULL`.
   Never raw `contribution.confirmed` events.
@@ -220,16 +254,24 @@ Niyamavali is a rulebook, never a blocker ([[feedback_niyamavali_rulebook_not_sp
 - **F12** Paging precedent: `packages/domain/src/field-worker/read.ts` — `pageFieldWorkersForPariwar` (keyset `(created_at, id) <
   ($c::timestamptz, $w::uuid)` on the exact `::text` stamp, over-fetch by one, `{ items, nextCursor }`, default 20 / max 25 "a bulk-PII
   guard") and its strict codec `encodeFieldWorkerCursor` / `decodeFieldWorkerCursor` (length cap, canonical base64url, fatal UTF-8, exact
-  keys, lower-case uuid, `FieldWorkerCursorInvalidError`). `clampLimit` (`packages/domain/src/pagination.ts`) is REQUIRED by the
-  `domain-accessor-invariants` gate; ⚠ `clampLimit(NaN)` is NaN (13.2 D1) — reject a non-integer before calling it.
+  keys, lower-case uuid, `FieldWorkerCursorInvalidError`). `clampLimit` (`packages/domain/src/pagination.ts`): the
+  `domain-accessor-invariants` gate sees only Drizzle `.limit(` — a raw-SQL `LIMIT $n` is invisible to it, so clamp ANYWAY; ⚠
+  `clampLimit(NaN)` is NaN (13.2 D1) — reject a non-integer before calling it. The door-family reads call `assertTxBoundScope` first,
+  but it is MODULE-PRIVATE to `attribution-code/` and importing that path from `member-attribution/` is REACH (the fence goes red, AC15)
+  — the new reads instead call the exported `assertPariwarScopeSet(client)` (`packages/domain/src/db.ts`) and compare its answer to
+  `pariwarId`, plus an explicit `pariwar_id = $p` predicate in every statement.
 - **F13** The closest whole precedent — a paged, audited, decrypted name list in THIS module family: `apps/api/src/modules/field-worker/
   read-handlers.ts` `list` — reads ciphertexts in the scope tx, `releaseHookTx(request)`, then `audit.withCompensatingAudit(deps.servicePool,
   { auditIntent: { action: 'field_worker.list_viewed', resourceLocator, requestPayloadHash: payloadHash({…}) }, mutate: () =>
   mapWithConcurrency(…decrypt…) })`; page cap 25; one decrypt failure fails the whole response. `withCompensatingAudit`
   (`packages/domain/src/audit/compensating.ts`) writes `${action}_rolled_back` (status 500) on failure. `payloadHash` / `releaseHookTx`:
-  `apps/api/src/modules/field-worker/write-support.ts` — ⚠ Task 0.1 checks that `releaseHookTx` works on the WORKER guard's scope tx (it was
-  written for `scopeResolutionHook`'s); if not, the people handler reads, COMMITs / releases its own scope tx exactly as `releaseHookTx` does
-  and the multi-tenant `onSend` close must stay a no-op (TR18 of the parent).
+  `apps/api/src/modules/field-worker/write-support.ts`. VERIFIED (v1.1): `releaseHookTx` works on the WORKER guard's scope tx — the guard
+  opens it with `openScopeTx` (`scopeSet: true`); `releaseHookTx` clears the flag, COMMITs, releases and sets `request.scopeTx =
+  undefined`, and the root `onSend` / `onResponse` hooks then no-op. ⇒ read the door AND the page BEFORE release; never touch
+  `request.scopeTx` after it. Errors: the module maps its own (`field-worker/errors.ts`): 400 `field_worker.cursor_invalid`
+  (`FieldWorkerCursorInvalidError`), 500 `field_worker.identity_unreadable` (an integrity incident, logged by class and stage only), 503
+  `field_worker.decrypt_unavailable` (the key service is down; retry helps) — `-447` item 4 keeps the last two apart. The self module has
+  NO error mapper today — Task 2.2 adds one (or reuses this one by import, named).
 - **F14** IST + months: `istToday(client)` (`packages/domain/src/field-worker/commands.ts`) = `(now() AT TIME ZONE 'Asia/Kolkata')::date`
   on the transaction-start clock. Month arithmetic in SQL: `make_interval(months => n)` (Postgres clamps a month-end: 31 Oct + 4 months =
   28 / 29 Feb) — precedent `member/restoration-discipline/write.ts`. No IST-aware TS month helper exists ⇒ compute the window IN SQL.
@@ -244,9 +286,21 @@ Niyamavali is a rulebook, never a blocker ([[feedback_niyamavali_rulebook_not_sp
   (parent AC7) — applying that transform to deceased lines ONLY would reveal a death by the name's shape
   ([[feedback_withholding_must_be_uniform]]). ⇒ I5.
 - **F17** Feature flags: `packages/domain/src/feature-flags/registry.ts` `FLAG_DEFAULTS` (e.g. `joining_fee_required`: `state: 'off'`,
-  `fallbackDefault: false`, `owner`, `deadBy`, `description` ≤ 512 chars, `flipAuthority: 'super_admin'`); the reader pattern is
-  `apps/api/src/modules/vyawastha-shulk/joining-fee-seam.ts` (an AUDITED flag resolution per call, per Pariwar, at an instant). A
-  registry test pins defaults off ([[project_flags_default_off_invert_for_ship_on]] — name the flag for the non-default, i.e. ON = shown).
+  `fallbackDefault: false`, `owner`, `deadBy`, `description` ≤ 512 chars, `flipAuthority: 'super_admin'`). ⚠ **The capability bar**
+  [H]: `governance_boundary.yaml` (ADMISSION WORKFLOW) requires, for ANY new flag, a Trustee attestation in `.decision-log.md`, an
+  `allow` entry `{ kind, artifact, rationale, adr }`, a `count` bump (today 7) in the SAME commit, and the `FLAG_DEFAULTS` key; the CI job
+  `governance-boundary` (leg (a)) and `packages/domain/tests/feature-flags/capability-bar.test.ts` (registry ≡ allowlist, and a pinned
+  `EXPECTED_BAR_HASH`) fail otherwise. The kinds are `member_flow | provider_selection | channel_routing` — none fits a worker-facing
+  disclosure; precedents classify an ill-fitting flag as `member_flow` and say the classification is itself a governance act; a NEW kind
+  is a bar expansion. 13.3a's guard says *"⛔ A feature flag (`governance_boundary.yaml`)."* `registry.test.ts` has NO pinned list (it
+  loops `FLAG_KEYS`). There is NO "on" state: the ladder is `off → canary → rollout → full`, and from `full` only `rolled_back`
+  (`LEGAL_FLAG_STATE_TRANSITIONS`); `canary` / `rollout` with an empty cohort serve nobody (3.17 F1) — "ON" in this file means `full`,
+  "OFF" means `off` or `rolled_back`. The reader pattern is `apps/api/src/modules/vyawastha-shulk/joining-fee-seam.ts`: read on
+  `deps.serviceDb` OUTSIDE the scope tx (a SQL failure inside a scope tx leaves the connection at 25P02 — 3.17 TR14), context `{ pariwarId
+  }` only; "audited" = `resolveFlagAudited`'s `onAccess` debug line (`feature-flags/cache.ts`) — NO `audit_log` row, no actor; a failed
+  read THROWS; test seam `deps.joiningFeeFlagRead`. Flip surface: admin `/p/$pariwarId/feature-flags` (`FeatureFlagsPage.tsx`) → `POST
+  /api/v1/p/:pariwarId/feature-flags/:flagKey/versions` — super_admin, rationale mandatory. Name the flag for the non-default
+  ([[project_flags_default_off_invert_for_ship_on]] — ON = shown).
 
 **The phone.**
 - **F18** The worker home `apps/mobile/app/(field-worker)/field-worker/index.tsx` is a plain `YStack` in a `ScrollView` ("⛔ A list (TR7 —
@@ -260,14 +314,27 @@ Niyamavali is a rulebook, never a blocker ([[feedback_niyamavali_rulebook_not_sp
 - **F19** `lib/field-worker-snapshot.ts`: ONE key `field-worker-home:<id>`, value `{ writtenAt, data: { district, code } }` with the two
   fields COPIED explicitly (extra fields dropped, tested), 24 h TTL, negative-age guard, malformed ⇒ cleared, every storage call in
   try/catch; `isOfflineFailure(e) = e instanceof TypeError || e instanceof CallTimeoutError`. NO slot design — a people snapshot needs its
-  own key, reader, writer and validator.
+  own key, reader, writer and validator. ⚠ `formatUpdatedAt` judges "today" by the phone's LOCAL day (`sameLocalDay`), NOT IST — the
+  people snapshot's name rule must use IST: the EXISTING `todayInIst(now: Date): string` in `apps/mobile/lib/peer-request.ts` (a fixed
+  +330 min offset + `toISOString().slice(0, 10)`, no Intl — safe on Hermes; its only import is type-only; used by `WorkplacePicker.tsx`).
+  Do NOT re-implement it with `Intl` / `timeZone`. The home reads its snapshot ONCE in `useState` — copying that would keep names across
+  IST midnight on an open screen. MMKV is UNENCRYPTED (`lib/mmkv.ts`, `createMMKV({ id: 'twt-p0-5' })`, no key; the same instance as the
+  query persister); `app.config.ts` sets no `allowBackup`. 13.3a's snapshot reader class: `JSON.parse('null')` must read as malformed,
+  not crash.
 - **F20** `lib/worker-session-context.tsx` `forgetWorker(id)` clears ONLY `clearFieldWorkerSnapshot(id)` + `removeQueries(['field-worker'])`
   — at four sites (not-active handler, session-lost handler, a different worker signing in, `signOutWorker`). A new snapshot key MUST be
   cleared there. `tests/unit/worker-session-context.test.ts` pins `SNAPSHOT_KEY`.
 - **F21** ⚠ **R13.3a-5 (owner: this row)** — the refusal notice is a LATCH: the root guard (`app/_layout.tsx` `useRootGuard`) holds a worker
   on `/(auth)/field-worker-refused` while `workerRefusalNotice` is set; the refused screen clears it on MOUNT. A SECOND
   `raiseWorkerNotActive` (a second worker query failing 403 while the refused screen shows) sets it again with nothing to clear it, and
-  "Back to sign in" is bounced back. Unreachable in 13.3a (one query); REACHABLE in this row (home + people queries in flight together).
+  "Back to sign in" is bounced back. Unreachable in 13.3a (one query); REACHABLE in this row (home + people queries in flight together —
+  the home snapshot's "See the people" can be tapped while `/me` is still pending). Facts for the fix: EVERY `raiseWorkerNotActive`
+  caller runs with a worker session loaded (`field-worker-api.ts` `workerCall`, and the refresh in `worker-session.ts`); refusals before a
+  session exists route directly (`otp.tsx`, `WorkerPariwarSelect.tsx`). `raiseWorkerNotActive` calls `clearWorkerSession` UNCONDITIONALLY
+  — so a late 403 from the OLD worker can also clear a NEW worker's stored session. `refreshWorkerAccessToken` already captures
+  `sessionEpoch` and ignores a stale result — the pattern to copy. `root-guard-worker.test.ts` MOCKS `useWorkerSession` (a stateful
+  fake) and cannot drive the real `raiseWorkerNotActive`; only `worker-session-context.test.ts` runs the REAL provider (it already has
+  `raiseWorkerNotActive` legs).
 - **F22** `lib/field-worker-api.ts` `workerCall(fn)`: `withTimeout(…, CALL_TIMEOUT_MS = 15_000)`; 403 `field_worker.not_active` ⇒
   `raiseWorkerNotActive()` then rethrow; 401 ⇒ forced refresh, then `dead` rethrow / `transient` ⇒ `TypeError` (reads as offline) / `none`
   ⇒ `raiseWorkerSessionLost()` / a token ⇒ one retry. `fieldWorkerApi = { me, selectPariwar, logout }`.
@@ -276,16 +343,32 @@ Niyamavali is a rulebook, never a blocker ([[feedback_niyamavali_rulebook_not_sp
   `known-people.tsx`; the cursor hook shape `components/workplace/useWorkplaceQueries.ts` (`getNextPageParam: (last) => last.nextCursor ??
   undefined`). A step row with icon + text, not colour-only: `components/status-pill/StatusPill.tsx` (copy its RENDER, not the component —
   it is tied to `ContributionStatus`). Dates in a Hindi UI with Latin digits: `toLocaleDateString(locale === 'hi' ? 'hi-IN-u-nu-latn' :
-  'en-IN', { day: 'numeric', month: 'long', year: 'numeric' })` in a try/catch — `components/withdrawal/format-date.ts`; keep formatters
-  out of the screen file (the microcopy inline-locale rule, `scripts/microcopy/lib.ts`).
+  'en-IN', { day: 'numeric', month: 'long', year: 'numeric' })` in a try/catch — `components/withdrawal/format-date.ts`. ⚠ That helper does
+  `new Date(iso)` and formats in the DEVICE zone: a date-only `YYYY-MM-DD` shows the PREVIOUS day on any device behind UTC — pass
+  `timeZone: 'UTC'` for `joinedOn` (precedent for the option: `components/nominee-console/console-view.ts`). Counts: `lib/format-count.ts`
+  `formatCount` (Latin digits, en-IN grouping). Keep formatters out of the screen file — a house convention; the microcopy inline-locale
+  rule (`scripts/microcopy/lib.ts`) only catches a LITERAL `'hi…'` tag in `toLocaleString` / `Intl.NumberFormat`, not this. A failed
+  `fetchNextPage` in TanStack v5 sets `isError` while KEEPING the pages (`isFetchNextPageError`); a v5 `refetch()` on an infinite query
+  re-fetches EVERY loaded page in sequence; `known-people.tsx` shows the Show-more retry (`fetchNextPage({ cancelRefetch: false })`). The
+  query persister's only guard for names is the dehydrate filter `success && gcTime !== 0`
+  (`components/peer-request/peer-request-cache.ts`, `PEER_REQUEST_DEHYDRATE_OPTIONS`) — it covers infinite queries; no test pins the worker
+  queries' `gcTime: 0` today.
 - **F24** Routes: a static `app/(field-worker)/field-worker/people.tsx` needs NO root `Stack.Screen` and NO entry in
-  `app-link-route-map.test.ts`; a `[x].tsx` there WOULD fail it (a third root dynamic route). The guard admits any screen whose
-  `segments[0] === '(field-worker)'`. Never route to `'/'` (TR9 of the parent).
+  `app-link-route-map.test.ts` (its regexes judge only URLs whose FIRST segment is dynamic — `(field-worker)/[x].tsx` would fail it,
+  `(field-worker)/field-worker/[x].tsx` would not). The guard admits any screen whose `segments[0] === '(field-worker)'`; `typedRoutes:
+  true`. The group layout sets `headerShown: false` — the screen pads with `useSafeAreaInsets` itself, as the home does. Never route to
+  `'/'` (TR9 of the parent).
 - **F25** `microcopy.yaml` `scope.code_globs` lists the worker files EACH BY NAME (a glob ending in `**` matches nothing); `copy_globs`
   already holds both `field_worker_app.json` files. "report" / "receipt" / "invoice" / "passbook" fail in copy, test ids AND comments.
   i18n: namespace `field_worker_app` (registered in `packages/i18n/src/catalog.ts`); `refused.line` is byte-pinned by
   `packages/i18n/tests/catalog-registration.test.ts`. Hook: `useFieldWorkerT()` (`lib/field-worker-i18n.ts`). Render tests use the REAL
-  `t` inside a real `LocaleProvider` (`field-worker-screens-render.test.ts` pattern).
+  `t` inside a real `LocaleProvider` (`field-worker-screens-render.test.ts` pattern). Existing keys are FLAT DOTTED snake_case
+  (`home.district_label`, `home.sign_out`, `home.last_updated`, `error_generic`); interpolation is single-brace `{date}`; `common` has no
+  `back` key. Microcopy rules that bite Hindi drafts: the "not counted" tone rule (`microcopy.yaml` — no "नहीं गिन…" / "गिन… नहीं") and
+  `flag_devanagari_digits`; raw colour values fail `flag_color_literals` (use tokens like StatusPill's `$green4`).
+- **F26** Dev data: there is NO dev seed for field workers or attributions (`packages/domain/seed/dev/` is `.gitkeep`); 13.3a seeded its
+  device pass through the real routes. `events_log.occurred_at` is `DEFAULT now()` with no trigger, so a back-dated joining event is
+  insertable by SQL for a device-pass "past its window" line.
 
 ## ⚠ Corrections to the parent (13.3 v1.8) — by name, for this row
 
@@ -293,30 +376,43 @@ Niyamavali is a rulebook, never a blocker ([[feedback_niyamavali_rulebook_not_sp
 |---|---|---|
 | AC7: *"an ERASED member (FK cascade) disappears"* | erasure is a soft delete; both rows stay; the name becomes an encrypted `[anonymized]` (F6) | QB1: exclude `members.state = 'anonymized'` from lines AND counts, by an explicit predicate; never decrypt such a row |
 | AC7: *"A person who has not pressed Submit … the other two `false`"* | DigiLocker identity is checked at the identity step, before Submit (F7) | QB3: each step from the data, before and after Submit; first contribution before Submit is unreachable and simply reads the ledger |
-| AC7 / Names: `listAttributedForCode` with an opaque keyset cursor on `captured_at DESC, attribution_id DESC` | a cursor carrying `captured_at` hands the worker a code-entry timestamp (TR1) | the cursor carries the `attribution_id` ONLY; the server re-reads that row's `captured_at` WITHIN the worker's own rows |
+| AC7 / Names: `listAttributedForCode` with an opaque keyset cursor on `captured_at DESC, attribution_id DESC` | a cursor carrying `captured_at` hands the worker a code-entry timestamp (TR1) | the cursor carries the `attribution_id` ONLY; the server checks the anchor EXISTS within the worker's own rows (no state filter), then re-reads its `captured_at` |
+| AC9 / `-554` item 7: the first count is *"joined with your code"* | `-555` defines "joined" as pressing Submit; the count includes people before Submit (I9) | the field is `usedCode`, the label *"Used your code"*; `-554` item 7's label and parent AC9 SUPERSEDED BY NAME in the author-commit; TOLD (KD3) |
 | QE8 / AC13: the snapshot "drops a name whose window has closed" | needs a per-line end date on the phone, which leaks the code-entry day before Submit (TR2) | names in the people snapshot are shown only while the phone's IST day equals the snapshot's IST day; else the offline view shows no names |
 | `0232` was to hold the index | 13.3a took `0231` / `0232` for the login | the index is `0233` |
 | Task 3.1: mint keys, catalog 68 | done by 13.3a (F2 / numbers) | nothing |
 | I7: *"no Tier-1 decrypt on a worker route"* | superseded for this read by `-555` consequence 1 | the people read decrypts; I7 holds for every other worker route (I6 here) |
-| 13.3a I11 *"its allow-list is EMPTY here — `13-3b` adds `home.notAPaymentStatement` by name"* | the mobile render scan has no allow-list mechanism at all (F3) | Task 6.4 adds a JSON scan with exactly ONE allow-listed key, and the render test strips exactly that one rendered line before matching |
+| 13.3a I11 *"its allow-list is EMPTY here — `13-3b` adds `home.notAPaymentStatement` by name"* | the mobile render scan has no allow-list mechanism at all, and the house key style is snake_case (F3, F25) | the key is `home.not_a_payment_statement` (the parent's name, re-spelled to the house style — named); Task 6.4 adds an English JSON scan with exactly ONE allow-listed key, and the render test, given a counts fixture, strips exactly that one rendered line |
 
-## ❓ Build decisions QB1–QB5 — PROPOSED; BigDev answers at Task 0.2; recorded in the author-commit (>= `-563`)
+## ❓ Build decisions QB1–QB6 — PROPOSED; BigDev answers at Task 0.2; recorded in the author-commit (>= `-563`)
 
-⭐ **QB1 — an erased person.** (A) **not listed and not counted — recommended:** the read joins `members` and excludes `state =
-'anonymized'`; no decrypt is attempted. Matches the parent's stated intent ("disappears") and the person's erasure; *cost:* the worker's
-"joined" count can go DOWN after an erasure, with no explanation (any explanation would tell the worker someone erased their data), and the
-ruled disclosure is narrowed for this group — TOLD to the Panel (KD3). (B) listed without a name (the date and the steps stay; the name
-slot shows the display seam's "an anonymous member"). *Cost:* a recruiter keeps a dated progress line about a person who asked to be
-forgotten, and "an anonymous member" itself tells the worker that person erased their data. A withdrawn (not yet erased), terminated or
-deceased member stays listed under either option, their steps as recorded, nothing said about their status (parent AC7).
+⭐ **QB1 — an erased person.** Built: **not listed and not counted** — the read joins `members` and excludes `state = 'anonymized'`; no
+decrypt is attempted. Two halves, two owners (see Policy meaning): **(i) not Submitted — confirm (author):** what the Panel was shown
+(the 2026-12-07 note's decisive fact: *"nothing in the system deletes their unfinished registration or the code they entered unless they
+ask to be forgotten"*), built true by a predicate because the premise is false (F6) — a CORRECTION, TOLD (KD3). **(ii) joined, then
+erased — the PANEL's (a question, KD3):** (A) left out — built, recommended to put (the person asked to be forgotten; a recruiter keeps
+no dated line about them); (B) the date and the three steps stay, no name (`-555` item 1 as worded); *cost of (B):* a dated progress
+line about a person who asked to be forgotten, and a nameless line among named ones tells the worker that person erased their data. The
+flag stays `off` in production until (ii) is answered. *Cost of the build, either half:* the worker's count can go DOWN after an
+erasure, with no explanation (any explanation would tell the worker someone erased their data). A withdrawn (not yet erased), terminated
+or deceased member stays listed, their steps as recorded, nothing said about their status (parent AC7).
 
 ⭐ **QB2 — the go-live switch.** 13.3a has no off-switch: worker sign-in goes live with the member login (roster Row 64's 2026-12-08 line).
-This row's go-live waits on Row 64 (b) (counsel on names) and (d). (A) **a feature flag `field_worker_people_list`, default OFF, per
-Pariwar, `flipAuthority: 'super_admin'` — recommended:** while OFF, `/me` returns `counts: null`, `/me/members` answers 404
-`field_worker.people_unavailable` (NEW) with no read, no decrypt and no audit line beyond the guard's, and the home shows neither counts nor
-"See the people". *Cost:* one audited flag resolution per `/me` and per people read; a flag to flip per Pariwar at go-live (an operator
-step, recorded in Row 64). (B) no switch; Row 64 records that the member login cannot go live in production until (b) is met. *Cost:*
-couples every member's login to a counsel answer about field workers.
+This row's go-live waits on Row 64 (b) (counsel on names), (d) and the (e) dated line (row `13-3d` landed before any worker signs in).
+⚠ A feature flag is a CAPABILITY-BAR entry (F17): it needs a Trustee attestation. (A) **a feature flag `field_worker_people_list`,
+default OFF, per Pariwar, `flipAuthority: 'super_admin'` — recommended:** admitted by the author-commit UN-ATTESTED (the `-524` item 1
+shape: the `allow` entry as `kind: member_flow` with a rationale that names the classification as the closest fit and itself a
+governance act, `count` 7 → 8, `EXPECTED_BAR_HASH` re-pinned, `adr:` citing the author-commit), with a Panel ATTESTATION question carried
+in the next note (the `-525` P6 shape); in PRODUCTION the flag may not leave `off` in any Pariwar until that attestation, the Panel's
+answers to QB1 (ii) and QB6, and Row 64 (b), (d) and (e) are recorded (a throwaway dev / device-pass DB may walk it — Task 7.1); and, as
+`-524` item 1's rule (c) says for `joining_fee_required`, a GLOBAL version in any state but `off` / `rolled_back` is a violation (a
+global flip route exists: `POST /api/v1/global/feature-flags/:flagKey/versions`) — the rationale and description say so.
+While OFF (or unreadable — fail closed): `/me` returns `counts: null`, `/me/members` answers 404 `field_worker.people_unavailable` (NEW)
+with no read, no decrypt and no audit line beyond the guard's; the home shows neither counts nor "See the people"; the phone clears its
+people snapshot. *Cost:* a Panel question; one flag resolution per `/me` and per people read (a `serviceDb` read outside the scope tx);
+a flag to walk `off → canary → rollout → full` per Pariwar at go-live (an operator step, recorded in Row 64). (B) no switch; Row 64
+records that the member login cannot go live in production until (b) is met. *Cost:* couples every member's login to a counsel answer
+about field workers; no Panel question. An env-var or config switch outside the registry is NOT an option — it defeats the bar's purpose.
 
 **QB3 — identity before Submit.** (A) **from the data — recommended** (the correction table); the fee step before Submit is `not_paid` as
 ruled. (B) the parent's default (`false` until Submit). *Cost of (B):* a worker is told "Identity checked: not yet" about a person whose
@@ -327,11 +423,25 @@ identity IS checked — a false statement.
 day (before). Postgres clamps a month-end (a Submit on 31 October shows the name through 27 February in a common year — the window ends ON
 28 February). Recorded as the author's reading of `-555`'s *"calendar months from that day (IST)"*.
 
-**QB5 — a decrypt failure.** (A) **the whole page fails — recommended** (the module's own `list` precedent, F13): 500, the compensating
-audit writes `field_worker.self_members_read_rolled_back`, the phone shows its error / offline line. (B) fail soft (the line without a
-name). *Cost of (B):* a nameless line reads as "the window has closed" — a silently wrong answer; and a KMS outage would look like a
-ruling. A decrypted value equal to `ANONYMIZED_SENTINEL` (a race with an erasure between the page read and the decrypt) is NOT a failure:
-that line's name is `null` (defence in depth behind QB1).
+**QB5 — a decrypt failure.** (A) **the whole page fails — recommended** (the module's own `list` precedent, F13), with the module's two
+CODES kept apart (`-447` item 4): the key service unavailable ⇒ 503 `field_worker.decrypt_unavailable` (retry helps); a stored name that
+cannot be read ⇒ 500 `field_worker.identity_unreadable` (logged by class and stage only). The codes are reused; the field-worker CLASSES
+and messages are NOT — they are thrown only by `decryptFieldWorkerField` (the field-worker key class) and the 500's message speaks of
+"this field worker's stored details … Do not approve". A member-name failure is classified the KYC way: wrap the decrypt deps with
+`withKmsOutageClassification(enc)` (`apps/api/src/modules/kyc/name-render.ts`) — `KmsOutageError` ⇒ 503; gRPC `code === 3`
+(INVALID_ARGUMENT, this envelope rejected) or a post-unwrap fault ⇒ 500 — with this row's own worker-facing messages. Either way the compensating audit writes
+`field_worker.self_members_read_rolled_back` and the phone shows its error line (a 503 is NOT offline — `isOfflineFailure` is false).
+(B) fail soft (the line without a name). *Cost of (B):* a nameless line reads as "the window has closed" — a silently wrong answer; and a
+KMS outage would look like a ruling. A decrypted value equal to `ANONYMIZED_SENTINEL` (a race with an erasure between the page read and
+the decrypt) is NOT a failure: that line's name is `null` (defence in depth behind QB1).
+
+⭐ **QB6 — a person who PAID but has not pressed Submit (the PANEL's — a non-blocking confirm).** Reachable (F9 [H]): a receipt committed,
+no joining event. Two ruled rows of `-555`'s fee table overlap: *"has not yet pressed Submit → Fee: not paid"* and *"Fee: paid"*. (A)
+**"Fee: paid" — recommended to put:** it is true, and the line already says "Has not finished joining"; *cost:* a ruled row read
+narrowly. (B) "Fee: not paid" (the not-yet-Submitted row, literally); *cost:* tells the worker something false about a person who paid.
+Build (A) as the default (I4) and carry the question in the next Panel note (KD3) — the `-517` precedent: build on the decided shape,
+GO-LIVE WAITS (the flag stays `off` in production until answered — QB2); if the Panel answers (B), I4 and the AC3 leg change by name. Task 0.1 re-traces reachability by function first — if it proves UNREACHABLE (a DB constraint or a code path), record that and drop
+the question ([[feedback_trace_reachability_before_escalating]]).
 
 **Not asked — taken as the parent's answered decisions** (`-554`, all "as recommended"): counts only, no money (QE5); view-only offline
 (QE8); the push to the worker when a person crosses a step is NOT built (a later row — QE9 / KD2 of the parent); the full-number reveal is
@@ -346,15 +456,18 @@ NOT built (QE10).
 - **I2 — the strict line.** Each line is EXACTLY `{ attributionId, name: string | null, joinedOn: 'YYYY-MM-DD' | null, identityChecked:
   boolean, fee: 'paid' | 'not_paid' | 'not_paid_optional', firstContribution: boolean }` (`.strict()`); the page is EXACTLY `{ items,
   nextCursor: string | null }`. Never: phone, any ID or masked ID, document, photo, nominee, health answer, address, date of birth, UTR,
-  amount, receipt or payment method, member id, `captured_at`, state, reason, KYC strength. A contracts test pins both schemas; a source
-  test pins that the domain read SELECTs none of the withheld columns (parent AC10's mutants — I8).
+  `tr`, amount, receipt or payment method, member id, `captured_at`, state, reason, KYC strength. A contracts test pins both schemas; a
+  source test pins that the domain read SELECTs none of the withheld columns (parent AC10's mutants — I8). `name` is `z.string()` with NO
+  `.min(1)` (responses are parsed — an empty stored name would become a 500). When the door returns NO code for the worker, the page is
+  `{ items: [], nextCursor: null }` and the counts are all zero — no `member_attribution` read and no decrypt (the read's one audit line
+  is still written, naming no id).
 - **I3 — the windows, server-side, before any decrypt.** `joinedOn` = the IST date of the FIRST joining event (`from_state =
   'pending-fee'`), `null` before Submit. `name` is decrypted and returned ONLY when a KYC row exists AND `today_IST < start_IST + 4 calendar
   months` (QB4) — `start_IST` = `joinedOn` if not null, else the IST date of `captured_at`. A row outside its window is NEVER decrypted
   (the KMS spy proves zero decrypts for it). After Submit only the Submit window applies (`-556`: *"the name then follows"* `-555`).
-- **I4 — the fee step.** `paid` if any receipt exists for the member (wins); else `not_paid_optional` if the first joining event is
-  `member.joining_submitted`; else `not_paid` (incl. every person who has not pressed Submit). NEVER the flag's value today, NEVER a per-row
-  `readJoiningFeeRequired` (parent AC7).
+- **I4 — the fee step.** `paid` if any receipt exists for the member (wins — INCLUDING a person who paid but has not pressed Submit, QB6
+  (A), pending the Panel's confirm); else `not_paid_optional` if the first joining event is `member.joining_submitted`; else `not_paid`
+  (every other person who has not pressed Submit). NEVER the flag's value today, NEVER a per-row `readJoiningFeeRequired` (parent AC7).
 - **I5 — the name shown whole and uniform.** The stored KYC name, display whitespace collapsed, for EVERY line alike — never shortened,
   never initialled ([[feedback_never_mangle_member_names]]), and NEVER passed through the deceased presentation transform (F16): a line
   must not reveal a death by the shape of its name.
@@ -362,22 +475,35 @@ NOT built (QE10).
   bounded by `DIRECTORY_DECRYPT_CONCURRENCY`; zero HMACs. On `/me` (with counts): ZERO decrypts. Every other worker route: unchanged (13.3a I7).
 - **I7 — audited before release.** The people read runs its decrypts INSIDE `audit.withCompensatingAudit(deps.servicePool, { auditIntent:
   { pariwarId, actorId: <the worker's user id>, actorRole: 'field_worker', action: 'field_worker.self_members_read', resourceLocator:
-  \`field_worker/${fieldWorkerId}\`, requestPayloadHash: payloadHash({ cursor, attribution_ids: <the page's ids, in order>, named: <the ids
-  whose name is released> }), traceId }, mutate })` — nothing leaves before the durable line; ONE chained line per read and NO
+  \`field_worker/${fieldWorkerId}/member_attribution/${<the NAMED attribution ids, comma-joined, in page order>}\` (so "who saw this
+  person's name" is answerable from the row — the F13 `list` precedent puts its subject ids in the locator (`field_workers/${ids}`); the
+  suffix is omitted when no name is released; `audit/write.ts` caps the locator at 1024 chars — 25 uuids + the prefix is ~994, so a test
+  pins a full named page under the cap), requestPayloadHash: payloadHash({ cursor, attribution_ids: <the page's ids, in order>,
+  named: <the ids whose name is released> }), traceId }, mutate })` — nothing leaves before the durable line; ONE chained line per read and NO
   `emitAuthAudit` for the same act ([[project_compensating_audit_plus_emit_writes_two_prod_rows]] — pin the sink count). `/me` stays ONE
   `field_worker.self_home_read` emit (counts included). With the switch OFF, no people audit line is written (no read happens).
 - **I8 — withheld, and red against mutants.** The contracts and source tests of I2 are RED against a mutant that adds a phone, a UTR, a
   member id or `captured_at`, and the window tests are RED against a mutant that shows a name outside its window (after Submit AND before).
 - **I9 — counts are over ALL lines, server-side.** `countAttributedForCode` returns the four numbers over every non-anonymized row for the
-  code (never one page): `joined` = all lines (people who entered the code — before Submit included, as `-556`'s note told the Panel the
-  counts would); `identityChecked`, `feePaid` (= `fee === 'paid'`), `firstContribution`. One statement, using the SAME step definitions as
-  the page (a shared SQL fragment or a lockstep test — never two spellings).
+  code (never one page): `usedCode` = all lines (people who entered the code — before Submit included; the 2026-12-07 note only IMPLIED
+  this, in option C's cost *"the counts on their home leave such people out"* — so the label supersedes `-554` item 7's *"joined with your
+  code"* BY NAME and is TOLD, KD3); `identityChecked`, `feePaid` (= `fee === 'paid'`), `firstContribution`. One statement, using the SAME
+  step definitions as the page (a shared SQL fragment); because one statement must compute identity IN SQL, the LOCKSTEP test SQL ⇔
+  `isKycIdentityVerified` over every `member_kyc_verification_strength` value × `trusteeVerified` is MANDATORY (F7).
 - **I10 — nothing money.** No `₹`, "commission", "earned", "pending payment", "qualified", "credit" or "payment" in any route, DTO field,
-  domain identifier, test id or copy key/value of this row — with exactly ONE allow-listed key, `home.notAPaymentStatement`. "Joined with
-  your code" — never "credited" / "earned" (parent G11).
-- **I11 — offline never extends a window.** The people snapshot is the worker's page 1, 24 h, its own MMKV key per worker; a snapshot's
-  names render only while `todayInIst(now) === todayInIst(writtenAt)`; otherwise the saved lines render WITHOUT names (date and steps
-  only). Cleared at every `forgetWorker` site.
+  domain identifier, test id or English copy key/value of this row — with exactly ONE allow-listed key, `home.not_a_payment_statement`.
+  "Used your code" — never "credited" / "earned" (parent G11). The scans are English (F3): the ruled Hindi fee words contain भुगतान and are
+  ruled text, not a breach.
+- **I11 — offline never extends a window.** The people snapshot is the worker's page 1, written only on a SUCCESSFUL page-1 fetch, 24 h,
+  its own MMKV key per worker, PLAINTEXT (MMKV is unencrypted — F19); a snapshot's names render only while `todayInIst(new Date()) ===
+  todayInIst(new Date(writtenAt))` (the existing `lib/peer-request.ts` helper), judged at RENDER time and in the READER (so an open screen
+  drops names at IST midnight); otherwise the saved lines render WITHOUT names (date and steps only). The rule trusts the phone's clock —
+  a skewed clock can show a name up to the skew past the server's midnight; recorded, not fixed. Cleared at every `forgetWorker` site, on
+  a 404 `field_worker.people_unavailable`, and whenever `/me` answers `counts: null`.
+- **I12 — the widened `/me` and installed 13.3a clients.** `createFieldWorkerClient.me` parses with the strict `FieldWorkerSelfHome`, so a
+  13.3a build fails on ANY new key (even `counts: null`). Premise recorded in Row 64 (Task 8): no 13.3a mobile build reaches a worker in
+  production before this row's build (nothing is in production — [[project_not_in_production_merge_is_not_golive]]). Row 13-3c's
+  `nextVisits` meets the same premise.
 
 ## Acceptance Criteria
 
@@ -389,70 +515,98 @@ NOT built (QE10).
 2. **The people route.** `GET /api/v1/field-worker/me/members?cursor=` — guard `requireFieldWorkerSession`, then
    `requirePermissionHook(deps, 'field_worker.self_read_members', { dimension: 'self', resolveValue: (req) => req.fieldWorker!.fieldWorkerId })`,
    then the switch (QB2). It returns the strict page of I2, 25 lines max, ordered `captured_at DESC, attribution_id DESC`, each line by
-   I1–I5. A missing cursor = page 1; a malformed cursor, or one whose `attributionId` is not one of THIS worker's lines, = 400
-   `request.validation` (the same answer for both — no oracle). No query parameter other than `cursor` is accepted (strict querystring).
+   I1–I5. A missing cursor = page 1; a malformed cursor, or one whose `attributionId` is not one of THIS worker's rows, = 400
+   `field_worker.cursor_invalid` (the module's existing code and class; the SAME status, code and body for both — no oracle). The anchor
+   is checked by an explicit EXISTS scoped to `(pariwar_id, attribution_source)` with NO state filter, BEFORE the page query (a NULL anchor
+   subquery would otherwise return an empty 200); a person erased between pages leaves their cursor valid (leg). Any query parameter other
+   than `cursor` = 400 `request.validation` (strict zod querystring).
 3. **The steps** (each from existing data, never re-implemented): identity = `isKycIdentityVerified` over the KYC row (QB3); fee = I4;
    first contribution = a ledger row with `reversed_at IS NULL`. Live-DB legs: a person before the identity step (no name, all three not
    yet, fee `not_paid`); a DigiLocker person before Submit (name, identity yes); a fee-optional Submit without paying
    (`not_paid_optional`, `joinedOn` set); the flag switched ON after that Submit (still `not_paid_optional`); a payer (`paid`); a reversed
-   contribution (`false`); a renewal `member.vyawastha_shulk_paid` with another `from_state` does NOT change `joinedOn`.
+   contribution (`false`); a renewal `member.vyawastha_shulk_paid` with another `from_state` does NOT change `joinedOn`; a person with a
+   receipt and NO joining event (paid, not Submitted — QB6) reads `fee: 'paid'`, `joinedOn: null` (or as the Panel answers).
 4. **The windows.** Live-DB legs with `today` read from the DB ([[project_ist_vs_utc_test_date_window]]): after Submit — the name on
    `start + 4 months − 1 day`, gone on `start + 4 months`; before Submit — the same from the code-entry day; a person who presses Submit
    inside the code-entry window moves to the Submit window; a month-end start (31 Oct) ends on 28 Feb (QB4). A KMS spy proves ZERO
    decrypts for every out-of-window line and for every line with no KYC row (I3, I6).
-5. **Erased, withdrawn, deceased.** An anonymized member is in no page and no count and is never decrypted (QB1 (A) — or as BigDev
-   answers); a withdrawn / terminated / deceased member is listed with their steps, and the deceased line's name is the stored name, not a
+5. **Erased, withdrawn, deceased.** An anonymized member (erased from `withdrawn` AND erased as a `terminated` overlay) is in no page and
+   no count and is never decrypted (QB1 — (ii) as the Panel answers); a withdrawn / terminated / deceased member is listed with their steps, and the deceased line's name is the stored name, not a
    shielded form (I5).
-6. **Audited.** One chained `field_worker.self_members_read` line per people read, written BEFORE the response, payload hash per I7; a
-   forced decrypt failure answers 500 and writes `field_worker.self_members_read_rolled_back` (QB5 (A)); the sink count is pinned (no emit
-   for the same act). A sentinel decrypt yields `name: null`, not a failure.
-7. **Counts on the home.** `/me` returns `{ district, code, counts }` — `counts` per I9 while the switch is ON, `null` while OFF; ZERO
+6. **Audited.** One chained `field_worker.self_members_read` line per people read, written BEFORE the response, locator and payload hash
+   per I7 (a full named page's locator under 1024 chars); a forced KMS-unavailable decrypt answers 503 `field_worker.decrypt_unavailable`
+   and an unreadable stored name 500 `field_worker.identity_unreadable`, each writing `field_worker.self_members_read_rolled_back` (QB5
+   (A)); the sink count is pinned (no emit for the same act). A sentinel decrypt yields `name: null`, not a failure.
+7. **Counts on the home.** `/me` returns `{ district, code, counts }` — `counts` (`{ usedCode, identityChecked, feePaid,
+   firstContribution }`) per I9 while the switch is ON, `null` while OFF or when the flag read throws (fail closed); ZERO
    decrypts on `/me` (KMS spy); still one `field_worker.self_home_read` emit. `FieldWorkerSelfHome` stays `.strict()`; its contracts test
    and every fixture are updated in the same commit ([[project_contracts_tests_outside_tsc]]).
-8. **The switch.** Flag `field_worker_people_list` registered OFF by default (the registry test pins it); OFF ⇒ `/me/members` 404
-   `field_worker.people_unavailable` with no `member_attribution` read and no decrypt; ON ⇒ AC2. Per Pariwar: ON in Pariwar A does not
-   open Pariwar B. *(QB2 (A) — if BigDev answers (B), this AC is struck and Row 64 carries the member-login hold.)*
+8. **The switch.** Flag `field_worker_people_list` registered OFF by default (the registry test's `FLAG_KEYS` loop covers it) AND
+   admitted to the capability bar in the SAME commit (`governance_boundary.yaml` `allow` entry, `count` 7 → 8, `EXPECTED_BAR_HASH`
+   re-pinned; the `governance-boundary` gate and `capability-bar.test.ts` green); OFF (`off` / `rolled_back` / `canary` or `rollout` with
+   an empty cohort) or an unreadable flag ⇒ `/me/members` 404 `field_worker.people_unavailable` with no `member_attribution` read and no
+   decrypt; `full` ⇒ AC2. Per Pariwar: ON in Pariwar A does not open Pariwar B. The flag read runs on `serviceDb` outside the scope tx,
+   behind a deps seam (the `joiningFeeFlagRead` shape). *(QB2 (A) — if BigDev answers (B), this AC is struck and Row 64 carries the
+   member-login hold.)*
 9. **Own people only.** The parent's adversarial test, for this route: two workers, two districts, two Pariwars, plus a worker taken back
    (13.1f) with an old and a new code — each sees only their own current code's lines; a cursor taken from another worker's page is a
    400; a mutant that takes the worker id or the code from a parameter is RED.
-10. **The phone — home.** While `counts` is not null the home shows the four counts (Latin digits), the line *"This is not a payment
-    statement."* and a "See the people" button (`router.push('/(field-worker)/field-worker/people')`); while `null` it shows none of the
+10. **The phone — home.** While `counts` is not null the home shows the four counts (Latin digits, `formatCount`), the line *"This is not
+    a payment statement."* and a "See the people" button (`router.push('/(field-worker)/field-worker/people')`); while `null` it shows none of the
     three. The `/me` snapshot carries `counts` (copied field by field; old 13.3a snapshots without `counts` read as `null`, not malformed).
-11. **The phone — people.** `people.tsx`: one row per line — the name when present (whole), the joined date when present (Latin digits,
-    the locale's month name) or the line *"Has not finished joining"* when `joinedOn` is null, and the three steps as icon + text with
-    the RULED words (EN and HI byte-identical to `-555` item 1); keyset "Show more" (the `nominee-link-requests.tsx` shape), every
-    empty / loading / error / offline state OUTSIDE the list; announcements only through `lib/announce.ts`; touch targets
-    `FIELD_TOUCH_TARGET`, two-line buttons by the D1 recipe; holds at 360 dp and at the maximum font size. Query key
-    `['field-worker', workerId, 'people']`, `useInfiniteQuery`, `retry: false`, `gcTime: 0`.
-12. **Offline.** When the people query's last fetch failed with an offline failure (F19's rule), page 1 shows from the people snapshot with
-    "last updated", names only per I11; "Show more" is disabled offline with a plain line. The people snapshot is cleared at all four
-    `forgetWorker` sites and on its own 24 h expiry; the `worker-session-context` test pins both keys.
+11. **The phone — people.** `people.tsx`: one row per line — the name when present (whole; no `numberOfLines`, no ellipsis), the joined
+    date when present (Latin digits, the locale's month name, formatted with `timeZone: 'UTC'` — F23) or the line *"Has not finished
+    joining"* when `joinedOn` is null, and the three steps as icon + text with the SEVEN RULED strings (EN and HI byte-identical to
+    `-555` item 1); keyset "Show more" (the `nominee-link-requests.tsx` shape), every empty / loading / error / offline state OUTSIDE the
+    list, each announced (loading, error, offline, Try again, Show more's result) only through `lib/announce.ts`; touch targets
+    `FIELD_TOUCH_TARGET`, two-line buttons by the D1 recipe; a labelled back control (`people.back`); safe-area padding by
+    `useSafeAreaInsets`; colours by token only; holds at 360 dp and at the maximum font size. Query key `['field-worker', workerId,
+    'people']`, `useInfiniteQuery`, `retry: false`, `gcTime: 0` — and a test pins that `PEER_REQUEST_DEHYDRATE_OPTIONS.shouldDehydrateQuery`
+    is false for the settled people query (TR9). A 404 `field_worker.people_unavailable` shows a neutral line (`people.unavailable`) and a
+    way back, never the generic error.
+12. **Offline.** Only when there are NO live pages and the people query's last fetch failed with an offline failure (F19's rule), page 1
+    shows from the people snapshot with "last updated", names only per I11 (judged at render), and "Show more" hidden (the snapshot holds
+    no cursor). A failed "Show more" (`isFetchNextPageError`) KEEPS the live pages and shows `people.more_offline` with a retry
+    (`fetchNextPage({ cancelRefetch: false })` — the `known-people.tsx` shape); it never swaps in the snapshot. The people snapshot is
+    written only on a successful page-1 fetch, and cleared at all four `forgetWorker` sites, on its own 24 h expiry, on a 404
+    `people_unavailable`, and when `/me` answers `counts: null`; the `worker-session-context` test pins both keys.
 13. **The refusal latch (R13.3a-5).** With the home and people queries BOTH failing 403 `field_worker.not_active` (in either order, or
-    together), the worker lands on the refused screen exactly once, "Back to sign in" reaches the login and STAYS there; a test drives two
-    `raiseWorkerNotActive` calls around the refused screen's mount. Closes R13.3a-5 at landing.
-14. **Nothing money (I10).** The server I11 scan's `ROW_FILES` gains `packages/domain/src/member-attribution/`; a NEW test scans every
-    `field_worker_app` key and value (EN and HI) with exactly one allow-listed key; the mobile render test strips exactly the rendered
-    `home.notAPaymentStatement` line before matching and is otherwise unchanged.
+    together, or one arriving AFTER "Back to sign in"), the worker lands on the refused screen exactly once, "Back to sign in" reaches the
+    login and STAYS there, and a late 403 from an old worker never clears a NEW worker's stored session. Tests in
+    `worker-session-context.test.ts` (the REAL provider — `root-guard-worker.test.ts` mocks the hook): raise → `clearWorkerRefusalNotice()`
+    → raise again ⇒ the notice stays false; a late raise after a new worker signs in ⇒ that worker's session kept. Closes R13.3a-5 at
+    landing.
+14. **Nothing money (I10).** The server I11 scan's `ROW_FILES` gains `packages/domain/src/member-attribution/`; a NEW English scan (home:
+    `packages/i18n/tests/`) over every `field_worker_app` KEY (EN and HI) and every EN value, with exactly one allow-listed key (its
+    header states why Hindi values are not scanned — I10); the mobile render test renders the home WITH a non-null counts fixture, asserts
+    the allowed line occurs exactly once, strips exactly that line, and runs the same scan over `people.tsx` rendered with all three fee
+    states. No money word in a mobile test id (no scan catches those — review by hand).
 15. **Nothing else moves.** The reach fence passes with NO edit (F15); the door's eleven exports unchanged; `acceptsNewAttributions`
     untouched; 13.3a's sign-in, refusal and home tests green (edited only where `/me`'s shape or the latch changes, each edit named in the
     Completion Notes); `ci:local` green on a FRESH container.
 16. **Records at landing.** `epics.md` dated line under 13.3b (built; the variances: counts include people before Submit; the switch;
-    QB1–QB5 as answered); `deferred-work.md` 13.2 D2 and R13.3a-5 closed in their own words ("BUILT … closed at landing" only after the
-    fast-forward — [[feedback_closure_language_precision]]); roster Row 64 (d) dated line for `13-3b`, and the switch flip as the go-live
-    step; Row 53 (a) dated line (member NAMES on a worker's phone, ≤ 24 h).
+    the first count's label; QB1–QB6 as answered); `deferred-work.md` 13.2 D2 and R13.3a-5 closed in their own words ("BUILT … closed at landing" only after the
+    fast-forward — [[feedback_closure_language_precision]]); roster Row 64 (d) dated line for `13-3b`, the switch walk to `full` as the
+    go-live step (after the Panel's attestation and Row 64 (b)), and I12's installed-client premise; a Row 53 dated OBSERVATION line (not a
+    leg): member NAMES on a worker's phone in PLAINTEXT MMKV, ≤ 24 h, same IST day only; Android backup (`allowBackup` unset) named as
+    unexamined.
 
 ## Tasks / Subtasks
 
 - [ ] **Task 0 — preflight, BigDev's answers, the records (NO code before 0.3)** (AC: all)
-  - [ ] 0.1 `git fetch origin`; re-verify F1–F25 by FUNCTION at the tip; re-run the number scan over every ref and worktree (decision,
-    migration + journal `when`, ledger letter); re-grep `.decision-log.md` from `-562` on for "13.3b" / "13-3b" / "field worker". Confirm
-    `releaseHookTx` on the worker guard's scope tx (F13); confirm no new writer of `member_attribution` and no new erasure path.
-  - [ ] 0.2 Put QB1, QB2 (ASKs) and QB3–QB5 (as a set) to BigDev; record each answer VERBATIM in this file (v1.1), with the Names / ACs /
-    Tasks rewritten to the answers in the SAME commit ([[feedback_spec_edits_must_propagate_to_tasks]]) — e.g. QB2 (B) strikes AC8 and
-    Task 2.3, QB1 (B) rewrites AC5 and I1.
+  - [ ] 0.1 `git fetch origin`; re-verify F1–F26 by FUNCTION at the tip; re-run the number scan over every ref and worktree (decision,
+    migration + journal `when`, ledger letter, capability-bar `count`); re-grep `.decision-log.md` from `-562` on for "13.3b" / "13-3b" /
+    "field worker". Confirm no new writer of `member_attribution` and no new erasure path. Re-trace QB6's reachability by function (a
+    receipt committed with no joining event — F9 [H]); if unreachable, record why and drop QB6.
+  - [ ] 0.2 Put QB1 (i) (confirm), QB2 (ASK) and QB3–QB5 (as a set) to BigDev; record each answer VERBATIM in this file (next version),
+    with the Names / ACs / Tasks rewritten to the answers in the SAME commit ([[feedback_spec_edits_must_propagate_to_tasks]]) — e.g. QB2
+    (B) strikes AC8, Task 2.3 and the QB2 attestation question. QB1 (ii) and QB6 are NOT BigDev's: they are put to the Panel (KD3); build the recommended default meanwhile, go-live waits.
   - [ ] 0.3 The author-commit (>= `-563`), committed ALONE, `.decision-log.md` first ([[feedback_governance_commits_precede_implementation]]):
-    QB1–QB5 as answered; the parent corrections table by name (the erasure premise, identity before Submit, the cursor, the snapshot
-    rule); `-556` consequence 1 answered (F4); QB1's narrowing marked TOLD-owed (KD3). Then the records: ledger, this file's status line.
+    QB1–QB5 as answered; under QB2 (A), the flag's UN-ATTESTED admission (the `-524` item 1 shape) and the attestation question owed;
+    `-554` item 7's first-count label and parent AC9 SUPERSEDED BY NAME ("Used your code", counting people before Submit); `-555`
+    consequence 1's "batched" read as bounded concurrency (F5); the parent corrections table by name (the erasure premise, identity before
+    Submit, the cursor, the snapshot rule); `-556` consequence 1 answered (F4); KD3's TOLD lines and Panel questions listed as owed. Then
+    the records: ledger, this file's status line.
   - [ ] 0.4 BigDev reads the Hindi of every NEW `field_worker_app` value before landing ([[user_bigdev_reads_hindi_member_copy]]); the RULED
     lines are NOT drafts — copy them byte for byte from `-555` item 1.
 - [ ] **Task 1 — migration `0233` and the domain reads** (AC: 1, 3, 4, 5, 9; I1–I4, I9)
@@ -462,80 +616,141 @@ NOT built (QE10).
   - [ ] 1.2 NEW `packages/domain/src/member-attribution/` (NOT inside `attribution-code/` — F15): `pageAttributedForCode(client, { pariwarId,
     code, cursor, limit })` → `{ lines, nextCursor }` where each line carries `{ attributionId, memberId, nameCiphertext | null (only when
     inside its window), joinedOn, identityStanding, fee, firstContribution }` — `memberId` and the ciphertext NEVER leave the API handler;
-    `countAttributedForCode(client, { pariwarId, code })`. Implementation: one keyset query on the index (join `members` for the QB1
-    predicate), then ONE set-based read per step over the page's member ids (`= ANY($ids::uuid[])`): KYC columns + the window decision in
-    SQL; the first joining event per member (`DISTINCT ON (stream_id) … ORDER BY stream_id, event_version` with `event_type = ANY(…)` and
-    `payload->>'from_state' = 'pending-fee'`, plus `pariwar_id`); receipt existence; unreversed ledger existence. `clampLimit` with a
-    non-integer guard first (F12); default and max 25.
+    `countAttributedForCode(client, { pariwarId, code })`. Each read first proves its scope with `assertPariwarScopeSet(client) ===
+    pariwarId` — NOT `assertTxBoundScope` (module-private to the fenced `attribution-code/`; importing it breaks AC15 — F12).
+    Implementation, in THIS order (the window needs `joinedOn`, so the KYC read cannot decide it alone): (1) one keyset query on the index
+    (join `members` for the QB1 predicate) → the page's `(attribution_id, member_id, captured_at)`; (2) the first joining event per member
+    over the page's ids (`= ANY($ids::uuid[])`; `DISTINCT ON (stream_id) … ORDER BY stream_id, event_version` with `event_type = ANY(…)`,
+    `payload->>'from_state' = 'pending-fee'` and `pariwar_id`) → `joinedOn` + which event; (3) the KYC read, passed per-member start dates
+    as `unnest($ids::uuid[], $starts::date[])`, returning the two identity columns and the ciphertext ONLY where `today_IST < start +
+    make_interval(months => 4)`; (4) receipt existence; (5) unreversed ledger existence. (Or ONE CTE doing the same — never
+    decrypt-then-drop, TR3.) `clampLimit` with a non-integer guard first, and clamp even though the gate cannot see a raw `LIMIT` (F12);
+    default and max 25. The counts need no window: one statement over all rows for the code.
   - [ ] 1.3 The cursor codec: `{ a: <attributionId> }` ONLY, base64url, the `decodeFieldWorkerCursor` strictness (length cap, canonical
-    base64url, fatal UTF-8, exact key, lower-case uuid); the page query resolves the anchor's `(captured_at, attribution_id)` by a
-    subquery restricted to `pariwar_id = $p AND attribution_source = $code` — a foreign anchor finds nothing and throws the codec's invalid
-    error (TR1).
-  - [ ] 1.4 Domain tests: the window boundaries (QB4) with `today` from the DB; the fee states; renewal events ignored; the anonymized
-    exclusion; the counts equal to a full scan of the page function (lockstep, I9); `isKycIdentityVerified` used, not re-spelled (or a
-    LOCKSTEP test over every `member_kyc_verification_strength` value if SQL computes it — F7); the EXPLAIN proof (AC1).
+    base64url, fatal UTF-8, exact key, lower-case uuid), throwing `FieldWorkerCursorInvalidError` (reuse the class). The page read first
+    runs an explicit anchor-EXISTS check restricted to `pariwar_id = $p AND attribution_source = $code` with NO state filter (an erased
+    anchor stays valid) and throws the same error when it finds nothing; only then the keyset page on the anchor's `(captured_at,
+    attribution_id)` (TR1). A NULL anchor must never reach the row comparison (it would yield an empty 200).
+  - [ ] 1.4 Domain tests: the window boundaries (QB4) with `today` from the DB; the fee states incl. paid-not-Submitted (QB6); renewal
+    events ignored; the anonymized exclusion (both erasure routes); a foreign anchor and an erased anchor; the counts equal to a full scan
+    of the page function (lockstep, I9); the MANDATORY LOCKSTEP test SQL identity ⇔ `isKycIdentityVerified` over every
+    `member_kyc_verification_strength` value × `trusteeVerified` (I9, F7); a SOURCE test that the reads select none of I2's withheld
+    columns (`tr`, `utr`, `amount_inr`, `payment_method`, `paid_at`, phone / ID columns), RED against a planted mutant (I8); the EXPLAIN
+    proof (AC1).
 - [ ] **Task 2 — routes, contracts, client** (AC: 2, 6, 7, 8, 9; I2, I6, I7)
-  - [ ] 2.1 Contracts: `FieldWorkerSelfPersonLine` + `FieldWorkerSelfPeoplePage` (strict, I2) and the `cursor` querystring schema (strict);
-    `FieldWorkerSelfHome` + `counts` (strict; `z.object({ joined, identityChecked, feePaid, firstContribution }).strict().nullable()`,
-    non-negative integers); contracts tests incl. the I8 mutants; OpenAPI in the 13.3a block; `openapi/v1.yaml` re-emitted (compare with
-    anchors resolved — [[project_openapi_yaml_anchor_renumbering]]).
+  - [ ] 2.1 Contracts: `FieldWorkerSelfPersonLine` + `FieldWorkerSelfPeoplePage` (strict, I2) and the querystring schema (`.strict()` on KEYS, but
+    `cursor: z.string().optional()` with NO format check — the codec alone decides, so a malformed and a foreign cursor get the same
+    `field_worker.cursor_invalid` body, AC2);
+    `FieldWorkerSelfHome` + `counts` (strict; `z.object({ usedCode, identityChecked, feePaid, firstContribution }).strict().nullable()`,
+    non-negative integers); `name: z.string().nullable()` with NO `.min(1)` (I2); contracts tests incl. the I8 mutants — with every
+    required field present in the base object, so an "extra key must fail" leg fails for the extra key and not for a missing one; OpenAPI
+    in the 13.3a block; `openapi/v1.yaml` re-emitted (compare with anchors resolved — [[project_openapi_yaml_anchor_renumbering]]).
   - [ ] 2.2 `apps/api/src/modules/field-worker-self/`: split into `index.ts` (registration) + a handlers file if it grows; the people
-    handler: guard → permission hook → switch (QB2) → door read of the code → `pageAttributedForCode` in the scope tx → release the scope
-    tx (F13) → `withCompensatingAudit` with the decrypts in `mutate` (`mapWithConcurrency`, `decryptKycField`, the sentinel ⇒ `null`, the
-    whitespace collapse — I5) → the strict page. Add `Cache-Control: no-store` to BOTH `/me` and `/me/members` (13.1a's `readCode` does;
-    13.3a's `/me` did not — named edit). `/me`: counts via `countAttributedForCode` when the switch is ON.
-  - [ ] 2.3 The switch: `field_worker_people_list` in `FLAG_DEFAULTS` (`state: 'off'`, `fallbackDefault: false`, `owner: 'solo-builder'`,
-    a `deadBy`, a ≤ 512-char description naming Row 64 (b), `flipAuthority: 'super_admin'`) + its reader beside the handlers (the
-    `joining-fee-seam.ts` shape); the registry test's pinned list updated; the NEW error code `field_worker.people_unavailable` (404) in
-    the API error catalogue and OpenAPI.
+    handler: guard → permission hook → switch (QB2; fail closed) → door read of the code (none ⇒ the empty page, I2) → the anchor check +
+    `pageAttributedForCode` in the scope tx → `releaseHookTx` (F13; never touch `request.scopeTx` after) → `withCompensatingAudit` with
+    the I7 intent exactly (actor = the worker's user id, `actorRole: 'field_worker'`, the locator naming the released attribution ids, the
+    payload hash over `{ cursor, attribution_ids, named }`) and the decrypts in `mutate` (`mapWithConcurrency`, `decryptKycField`, the
+    sentinel ⇒ `null`, the whitespace collapse — I5) → the strict page. An error mapper for the module: `FieldWorkerCursorInvalidError` ⇒
+    400 `field_worker.cursor_invalid`; `KmsOutageError` (the decrypt deps wrapped by `withKmsOutageClassification`) ⇒ 503
+    `field_worker.decrypt_unavailable`; any other decrypt fault ⇒ 500 `field_worker.identity_unreadable` (QB5) — the CODES reused, the
+    field-worker classes and messages NOT (they are the field-worker key class's and say "Do not approve"); this row's own messages. Add
+    `Cache-Control: no-store` to BOTH `/me` and `/me/members` (the `field-worker` list precedent; 13.3a's `/me` did not — named edit).
+    `/me`: counts via `countAttributedForCode` (in the scope tx, BEFORE its existing emit) when the switch is ON; `null` when OFF or the
+    flag read throws.
+  - [ ] 2.3 The switch (QB2 (A) only), in ONE commit: `field_worker_people_list` in `FLAG_DEFAULTS` (`state: 'off'`, `fallbackDefault:
+    false`, `owner: 'solo-builder'`, a `deadBy`, a ≤ 512-char description naming Row 64 (b) and the owed attestation, `flipAuthority:
+    'super_admin'`); `governance_boundary.yaml` — a new `allow` entry `{ kind: member_flow, artifact: field_worker_people_list, rationale,
+    adr: <the author-commit id> }` whose rationale says what it toggles, why that is safe without a code review, that `member_flow` is
+    the closest fit and itself a governance act (the `restoration_discipline_imposition` wording), that it is UN-ATTESTED-PENDING (the
+    `-069` / `-524` item 1 shape — a recorded departure from the yaml's "MUST carry … Trustee attestation", no backfill), and that a
+    global version is a violation; `count: 7` → `8`; `capability-bar.test.ts` `EXPECTED_BAR_HASH` re-pinned (its comment says how; the
+    attestation will need a SECOND re-pin when the rationale records it). `feature_flag.flip` is held by `pariwar_admin` today
+    (`-525`'s consequence for `joining_fee_required`: how its Super-Admin-only rule is enforced was left to BigDev): enforce `flipAuthority: 'super_admin'` the way that flag does — re-read at Task 0.1; the reader beside the handlers in the
+    `joining-fee-seam.ts` shape (`deps.serviceDb`, outside the scope tx, context `{ pariwarId }`, a deps test seam); the NEW error
+    `ApiError(404, 'field_worker.people_unavailable', …)` and its OpenAPI `errorResponse(...)` (there is no central catalogue). Run the
+    `governance-boundary` gate (`scripts/governance-boundary/`) locally — leg (b) must stay green: no flag import inside a governance
+    module.
   - [ ] 2.4 `createFieldWorkerClient.people(cursor?)` (`URLSearchParams`, the `postingHistory` pattern); `fieldWorkerApi.people`.
   - [ ] 2.5 API tests: the AC2–AC9 legs (live DB), the KMS spy (decrypt counts per line class; zero on `/me`), the sink-count pin, the
-    two-worker adversarial test (AC9), the 401 / 403 refusals on the new route (a member token, an admin cookie, a not-active worker —
-    13.3a's I4 pattern), and `login-wall.spec.ts` green (the route carries the guard symbol).
+    locator-length pin, the 503 / 500 decrypt legs, the flag-read-throws leg (fail closed on both routes), the no-code leg, the two-worker
+    adversarial test (AC9), the 401 / 403 refusals on the new route (a member token, an admin cookie, a not-active worker — 13.3a's I4
+    pattern), and `login-wall.spec.ts` green (the route carries the guard symbol). R13.3a-8's trigger (a client-supplied id reaching the
+    audit writer) does not fire here — every id comes from the token and the page; keep it so.
 - [ ] **Task 3 — the phone: home, people, snapshot** (AC: 10, 11, 12; I11)
-  - [ ] 3.1 Home: the counts block, `home.notAPaymentStatement`, the "See the people" button — rendered only while `counts !== null`
-    (from data or snapshot); copy the existing button recipe; the header comment's "⛔ anyone else (13-3b)" updated.
+  - [ ] 3.1 Home: the counts block (`formatCount`), `home.not_a_payment_statement`, the "See the people" button — rendered only while
+    `counts !== null` (from data or snapshot); copy the existing button recipe; the header comment's "⛔ anyone else (13-3b)" updated.
+    When `/me` answers `counts: null`, clear the people snapshot (I11).
   - [ ] 3.2 `lib/field-worker-snapshot.ts`: `FieldWorkerHomeData` gains `counts` (validated field by field: four non-negative integers or
-    `null`); a 13.3a-shaped entry (no `counts`) reads as `counts: null`.
+    `null`); a 13.3a-shaped entry (no `counts`) reads as `counts: null`. Its exact-shape pins in `field-worker-snapshot.test.ts` are edited
+    BY NAME (AC15).
   - [ ] 3.3 NEW `lib/field-worker-people-snapshot.ts`: key `field-worker-people:<id>`, page-1 lines copied field by field (I2's six fields
-    only), 24 h, negative-age and malformed guards, every storage call in try/catch; `readFieldWorkerPeopleSnapshot` returns the lines with
-    `name` set to `null` unless the IST day of `writtenAt` equals today's (I11 — the rule lives in the READER, so no caller can skip it).
-    Clear it in `forgetWorker` (all four sites) and extend `worker-session-context.test.ts`.
-  - [ ] 3.4 `app/(field-worker)/field-worker/people.tsx` per AC11 + a back affordance to the home (`router.back()`, falling back to
-    `router.replace('/(field-worker)/field-worker')` — never `'/'`); a date formatter module beside the snapshot (no inline locale in the
-    screen); step row rendered like `StatusPill` (icon + text + one accessibility label per step, not colour-only).
+    only), WRITTEN only on a successful page-1 fetch, 24 h, negative-age and malformed guards (`JSON.parse('null')` ⇒ malformed, cleared),
+    every storage call in try/catch; a header naming it PLAINTEXT MMKV; `readFieldWorkerPeopleSnapshot(id, now = new Date())` returns
+    the lines with `name` set to `null` unless `todayInIst(new Date(writtenAt)) === todayInIst(now)` — import `todayInIst` from
+    `lib/peer-request.ts` (do NOT re-implement it with `Intl`) — the rule lives in the READER, so no caller can skip it, and the screen
+    calls the reader at render (not once in `useState`) so an open screen drops names at IST midnight. Clear it in `forgetWorker` (all
+    four sites), on a 404 `people_unavailable`, and on `counts: null`; extend `worker-session-context.test.ts`.
+  - [ ] 3.4 `app/(field-worker)/field-worker/people.tsx` per AC11 and AC12 + a labelled back affordance to the home (`router.back()`,
+    falling back to `router.replace('/(field-worker)/field-worker')` — never `'/'`); `useSafeAreaInsets` padding; a date formatter module
+    beside the snapshot (`timeZone: 'UTC'` for the date-only `joinedOn`; no inline locale in the screen); step row rendered like
+    `StatusPill` (icon + text + one accessibility label per step, not colour-only, token colours); the offline view only with no live
+    pages; a Show-more failure keeps the pages; the 404 view (`people.unavailable`). Note the cost: each visit re-fetches page 1
+    (`gcTime: 0` drops pages on `router.back()`), and "Try again" via `refetch()` re-fetches EVERY loaded page — one audit line and up to
+    25 decrypts each; prefer resetting to page 1 on a retry from a failed page 1.
   - [ ] 3.5 `microcopy.yaml` `code_globs`: add `people.tsx`, `lib/field-worker-people-snapshot.ts` and any new component / formatter file
     BY NAME (F25).
 - [ ] **Task 4 — the refusal latch (R13.3a-5)** (AC: 13)
-  - [ ] 4.1 Make a second not-active signal unable to re-latch after the session is cleared (e.g. the not-active handler latches only
-    while a worker session is loaded, or the refused screen clears on "Back" rather than on mount — the dev chooses and records why); the
-    two-query test of AC13 in `root-guard-worker.test.ts` / `worker-session-context.test.ts`; `link-target.test.ts`'s pinned guard strings
-    updated only if the guard text changes (named).
+  - [ ] 4.1 Make a stale not-active signal a no-op, REQUIRED shape: `raiseWorkerNotActive` takes the `sessionEpoch` its caller captured
+    at the START of the call (`workerCall`; the refresh at `worker-session.ts` already captures one) and does NOTHING — no
+    `clearWorkerSession`, no notice — when the epoch has moved (the `refreshWorkerAccessToken` pattern; `sessionEpoch` is a module-private
+    `let`, so expose it by a named getter, e.g. `currentWorkerSessionEpoch()`, or pass the epoch through). This alone meets both AC13
+    clauses: a second 403 after the first cleared the session finds the epoch moved; a late 403 from an old worker cannot clear a NEW
+    worker's session. A "latch only while a session is loaded" guard (`workerIdRef.current !== null`) is NOT enough on its own — a new
+    worker is loaded, so the old worker's late 403 would forget them. Do NOT move the clear to "Back" instead of mount — a late 403 after
+    Back would re-latch. The
+    AC13 tests in `worker-session-context.test.ts` (the real provider); `root-guard-worker.test.ts` only if the guard changes;
+    `link-target.test.ts`'s pinned guard strings updated only if the guard text changes (named).
 - [ ] **Task 5 — copy** (AC: 10, 11, 14)
-  - [ ] 5.1 `field_worker_app.json` EN + HI: `home.counts.joined` (*"Used your code"*), `home.counts.identityChecked`, `home.counts.feePaid`,
-    `home.counts.firstContribution`, `home.notAPaymentStatement` (*"This is not a payment statement."*), `home.people` (*"See the
-    people"*), `people.title`, `people.not_joined` (*"Has not finished joining"*), `people.joined_on` (*"Joined {date}"*), the three steps'
-    RULED words (six values incl. the three fee states), `people.empty`, `people.more`, `people.offline`, `people.more_offline`,
-    `people.last_updated`. Hindi drafts for the NEW (unruled) keys go to BigDev (Task 0.4); the RULED Hindi is copied byte for byte and
-    PINNED by code points in `catalog-registration.test.ts` (the `refused.line` pattern). ⚠ None contains "report" / "receipt" / "invoice"
-    / "passbook" or a member-only term.
+  - [ ] 5.1 `field_worker_app.json` EN + HI, flat dotted snake_case (F25): `home.counts_used_code` (*"Used your code"*),
+    `home.counts_identity_checked`, `home.counts_fee_paid`, `home.counts_first_contribution`, `home.not_a_payment_statement` (*"This is
+    not a payment statement."*), `home.people` (*"See the people"*), `people.title`, `people.back`, `people.not_joined` (*"Has not finished
+    joining"*), `people.joined_on` (*"Joined {date}"* — single-brace), the SEVEN RULED strings, each a WHOLE string (identity: *"Identity
+    checked: yes"* / *"Identity checked: not yet"*, HI *"पहचान की जाँच: हो गई"* / *"पहचान की जाँच: अभी नहीं"*; fee: the three fee states; first
+    contribution: *"First contribution: made"* / *"First contribution: not yet"*, HI *"पहला योगदान: हो गया"* / *"पहला योगदान: अभी नहीं"* —
+    the split of the ruled "yes / not yet" pairs is recorded in the author-commit), `people.empty`, `people.more`, `people.offline`,
+    `people.more_offline`, `people.unavailable`, `people.last_updated`. Hindi drafts for the NEW (unruled) keys go to BigDev (Task 0.4) —
+    no "not counted" tone, no Devanagari digits (F25); the RULED Hindi is copied byte for byte from the log (जाँच = U+091C U+093E U+0901 U+091A)
+    and PINNED by code points in `catalog-registration.test.ts` (the `refused.line` pattern; build the expected strings with
+    `String.fromCharCode` — TR13). ⚠ None contains "report" / "receipt" / "invoice" / "passbook" or a member-only term.
 - [ ] **Task 6 — gates and tests** (AC: 14, 15)
   - [ ] 6.1 Render tests (the `field-worker-screens-render.test.ts` pattern — REAL `t`, real `LocaleProvider`): home with / without counts;
-    people: named, unnamed, not-joined, each fee state, empty, loading, error, offline (names shown same IST day, hidden next day), Show
-    more; Hindi run. jsdom cannot prove focus — the device pass does ([[project_jsdom_disabled_button_keeps_focus]]).
-  - [ ] 6.2 Snapshot unit tests (both modules), including the midnight crossing for I11.
+    people: named, unnamed, not-joined, each fee state, empty, loading, error, offline (names shown same IST day, hidden next day — and
+    dropped on an OPEN screen when IST midnight passes), Show more, a Show-more failure keeping the pages, the 404 unavailable view; each
+    state's announcement (`waitFor` it — [[project_mobile_announce_after_heading_race]]); Hindi run. jsdom cannot prove focus — the device
+    pass does ([[project_jsdom_disabled_button_keeps_focus]]).
+  - [ ] 6.2 Snapshot unit tests (both modules), including the midnight crossing for I11 (IST, not the device zone), `JSON.parse('null')`,
+    the 13.3a-shaped home entry, and the clear-on-404 / clear-on-`counts: null` legs; a test that the people query is NOT dehydrated
+    (`PEER_REQUEST_DEHYDRATE_OPTIONS.shouldDehydrateQuery` false for it — TR9).
   - [ ] 6.3 The fence and the door pin unchanged; `microcopy`; `catalog-registration`; `app-link-route-map`; `login-wall`;
-    `domain-accessor-invariants`; friction budget (hand-format — [[project_prettier_not_enforced]]); typed routes generated and `tsc` run
+    `domain-accessor-invariants`; `governance-boundary` (both legs) + `capability-bar.test.ts` (QB2 (A)); friction budget (hand-format — [[project_prettier_not_enforced]]); typed routes generated and `tsc` run
     with and without `.expo/types` ([[project_mobile_typed_routes_worktree]]); the API `tsc` at its 4 GB heap (`--force` to measure).
-  - [ ] 6.4 I10: `ROW_FILES` + `packages/domain/src/member-attribution/`; the NEW JSON scan (keys + values, EN + HI, one allow-listed key);
-    the mobile render scan strips exactly the one allowed line.
+  - [ ] 6.4 I10 (AC14): `ROW_FILES` + `packages/domain/src/member-attribution/`; the NEW English JSON scan in `packages/i18n/tests/` (keys
+    of both locales + EN values, one allow-listed key, its header naming why HI values are not scanned); the mobile render scan given a
+    non-null counts fixture, the allowed line asserted exactly once then stripped, and the same scan over `people.tsx` with all three fee
+    states.
   - [ ] 6.5 `ci:local` on a FRESH PostgreSQL 16.16 container; record every attempt ([[project_live_db_test_gotchas]],
     [[project_ci_flakes_seen_2026_12_02]]).
 - [ ] **Task 7 — device pass (run it yourself, record per screen — [[feedback_run_emulator_pass_without_asking]])** (AC: 10–13)
-  - [ ] 7.1 Rebuild the debug APK first if the native tree is stale. Pixel_9 AVD, Hindi, TalkBack, the switch ON for the seed Pariwar:
+  - [ ] 7.1 Rebuild the debug APK first if the native tree is stale. Data (F26 — no dev seed): register and approve a worker through the
+    real routes (the 13.3a recipe), sign people up with the worker's code through the member app, and add by SQL on the throwaway DB only:
+    a `member_attribution` row with `captured_at` more than 4 months back and no joining event, a back-dated joining event, and enough rows
+    for "Show more" (> 25). The switch ON = walk the flag `off → canary → rollout → full` for the seed Pariwar on admin
+    `/p/$pariwarId/feature-flags` as a super_admin (rationale mandatory); OFF = `rolled_back`. API with `MEMBER_ACCESS_TTL_MS=120000` so a
+    401 refresh lands mid-list. Pixel_9 AVD, Hindi, TalkBack:
     sign in as a worker → home with counts and the not-a-payment line → See the people → a named line, a not-joined line, a line past its
-    window → Show more → offline cold start (twice) → the next IST day offline (names gone) → a suspended worker with both queries in flight
-    (the refused screen once; Back stays on login) → sign-out clears both snapshots. Then the switch OFF: no counts, no button. Maximum font
+    window → Show more (and a Show more with the API frozen — pages kept) → offline cold start (twice) → the next IST day offline (names
+    gone) → a suspended worker with both queries in flight (the refused screen once; Back stays on login) → sign-out clears both
+    snapshots. Then the switch `rolled_back`: no counts, no button, the people snapshot cleared, the unavailable view if opened. Maximum font
     size; 360 dp by `wm size` / `wm density` (reset after). TalkBack text via TAB / D-pad focus with TTS off; announcements proved with
     `uiautomator events` ([[project_installed_debug_apk_cannot_reach_metro]], [[project_talkback_drops_identical_announcement]]).
 - [ ] **Task 8 — records at landing** (AC: 16)
@@ -547,7 +762,8 @@ NOT built (QE10).
 
 - **Today:** a signed-in worker sees their district and code (`/me`), offline up to 24 h. No route reads `member_attribution` by code;
   no worker route decrypts.
-- **Changes:** one index; a new domain directory; one new route; `/me`'s shape (+ `counts`); one flag; one error code; two mobile
+- **Changes:** one index; a new domain directory; one new route; `/me`'s shape (+ `counts`); one flag + its capability-bar entry (QB2
+  (A)); one error code; two mobile
   screens' worth of UI (a home edit + `people.tsx`); one new snapshot module; the latch fix; copy.
 - **Preserves:** the reach fence and the door (no edit); 13.2's allocator (its probe only gets faster); `member_attribution`'s one
   writer; the sign-in, refresh, logout and guard of 13.3a; the member app; `acceptsNewAttributions`; every officer screen; the officers'
@@ -560,11 +776,15 @@ NOT built (QE10).
 | 401 | `auth.session_required` (existing) | no / wrong-`typ` / expired token; a member token; a guard mismatch |
 | 403 | `field_worker.not_active` (existing) | the worker or user is not `active` (the guard) — the ONE neutral line |
 | 403 | `authz.forbidden` (existing) | the permission hook refuses |
-| 404 | `field_worker.people_unavailable` (NEW, QB2 (A)) | the switch is OFF for the worker's Pariwar |
-| 400 | `request.validation` (existing) | a bad / foreign cursor, an unknown query parameter |
-| 500 | (existing internal) | a decrypt or audit failure (QB5 (A)); the compensating line is written |
+| 404 | `field_worker.people_unavailable` (NEW, QB2 (A)) | the switch is OFF for the worker's Pariwar, or the flag read failed (fail closed) |
+| 400 | `field_worker.cursor_invalid` (existing, `field-worker/errors.ts`) | a malformed cursor, or one whose anchor is not this worker's (same body) |
+| 400 | `request.validation` (existing, zod) | an unknown query parameter |
+| 503 | `field_worker.decrypt_unavailable` (existing) | the key service is unavailable (QB5 (A)); the compensating line is written |
+| 500 | `field_worker.identity_unreadable` (existing) | a stored name cannot be read (QB5 (A)); the compensating line is written |
+| 500 | (existing internal) | an audit write failure |
 
-Re-read the exact code strings at Task 0.1; the ONE new code is the only new one.
+There is no central error catalogue: a code is an `ApiError` plus its OpenAPI `errorResponse(...)`. Re-read the exact code strings at
+Task 0.1; `field_worker.people_unavailable` is the only new one.
 
 ### Traps (TR)
 
@@ -587,8 +807,10 @@ Re-read the exact code strings at Task 0.1; the ONE new code is the only new one
 - **TR8 — `useT()` is a fresh closure every render;** effects that announce depend on state, never on `t` ([[project_uset_fresh_closure_memo_trap]]).
 - **TR9 — `gcTime: 0` on every worker query** so the shared persister never holds names; the people snapshot is the only offline copy
   ([[project_query_gctime_blinds_removal_tests]] — assert removal in the press tick).
-- **TR10 — `useInfiniteQuery` + TanStack v5:** a refetch resets pending without data; mutate callbacks only fire for the latest call; a
-  refetch joins a hung fetch ([[project_tanstack_refetch_resets_pending_without_data]], [[project_tanstack_refetch_rejoins_hung_fetch]]).
+- **TR10 — `useInfiniteQuery` + TanStack v5:** a refetch resets pending without data; a refetch joins a hung fetch; a `refetch()`
+  re-fetches EVERY loaded page in sequence (each an audit line + decrypts here); a failed `fetchNextPage` sets `isError` with the pages
+  KEPT (`isFetchNextPageError`) — never treat it as "offline, show the snapshot"
+  ([[project_tanstack_refetch_resets_pending_without_data]], [[project_tanstack_refetch_rejoins_hung_fetch]]).
 - **TR11 — Tamagui Button:** `noTextWrap` + own `Text`; explicit `accessibilityState={{ disabled }}`; a two-line button needs `height="auto"`
   + `minH` + `py` — `style={{ minHeight }}` does not grow it ([[project_tamagui_button_text_one_line]], [[project_tamagui_disabled_a11y_state_stale]]).
 - **TR12 — TalkBack drops an identical announcement;** only `lib/announce.ts` ([[project_talkback_drops_identical_announcement]]).
@@ -609,8 +831,16 @@ Re-read the exact code strings at Task 0.1; the ONE new code is the only new one
 
 - **KD1** — FR-53's push when a person crosses a step: a later row (parent QE9); NOT built.
 - **KD2** — counsel (Row 64 (b)): the worker as a data processor of NAMES, before and after joining; the privacy-policy notice. Go-live waits.
-- **KD3** — TOLD-owed to the Panel (carry in row `13-3d`'s note, beside 13.3a's KD16): QB1 as answered (erased people leave the worker's
-  list and counts); the counts include people who have not pressed Submit (as `-556`'s note implied).
+- **KD3** — owed to the Panel (carry in row `13-3d`'s note, beside 13.3a's KD16), each in its own lane
+  ([[feedback_told_line_must_not_carry_panel_choice]]). TOLD (corrections / author lines): QB1 (i) — *"we told you that nothing removes
+  an unfinished registration or its code unless the person asks to be forgotten; erasure in fact keeps the records and blanks the name — so
+  we built what you were told: a person who erases their data before pressing Submit leaves the worker's list and counts"*; the first
+  count is *"Used your code"* and includes people who have not pressed Submit (the note only implied it; T4's *"joined with your code"* is
+  replaced); a line without a join date reads *"Has not finished joining"* (a new author line); `-555` consequence 1's "batched" is met as
+  bounded concurrency. QUESTIONS (the Panel's; the flag stays `off` in production until each is answered): QB1 (ii) — a person who JOINED
+  and is later erased: left out (built) or the date and steps without a name; QB6 — a person who paid but has not pressed Submit:
+  *"Fee: paid"* (built) or *"Fee: not paid"*; under QB2 (A), the capability-bar ATTESTATION for `field_worker_people_list` (the `-525` P6
+  shape).
 - **KD-R1** — if renewals ever become reachable, the fee step must read the JOINING receipt only (the receipts table has no kind column) —
   the renewal story's.
 - **KD4** — the officers' per-person report (`-522` F3) and their count stay 13.4 / 13.5's; this row's index makes the count computable
@@ -634,12 +864,16 @@ Re-read the exact code strings at Task 0.1; the ONE new code is the only new one
   `apps/mobile/app/(field-worker)/field-worker/people.tsx`; `apps/mobile/lib/field-worker-people-snapshot.ts` (+ a formatter module if
   needed).
 - Edited: `packages/domain/src/schema/member_attribution.ts` (index); `packages/domain/migrations/meta/_journal.json`;
-  `packages/domain/src/feature-flags/registry.ts` (+ its test); `packages/contracts/src/field-workers/self.ts` (+ tests,
-  `emit-openapi.ts`, `openapi/v1.yaml`); `apps/api/src/modules/field-worker-self/`; the API error catalogue;
+  `packages/domain/src/feature-flags/registry.ts`, `governance_boundary.yaml` and `packages/domain/tests/feature-flags/capability-bar.test.ts`
+  (QB2 (A) only); `packages/contracts/src/field-workers/self.ts` (+ tests, `emit-openapi.ts`, `openapi/v1.yaml`);
+  `apps/api/src/modules/field-worker-self/` (+ its error mapper; the new 404 as an `ApiError` + OpenAPI `errorResponse`);
   `apps/api/tests/unit/field-worker-identity-query-path.test.ts` (`ROW_FILES`); `packages/api-client/src/index.ts`;
   `apps/mobile/app/(field-worker)/field-worker/index.tsx`; `apps/mobile/lib/field-worker-api.ts`, `field-worker-snapshot.ts`,
   `worker-session-context.tsx` (and, per Task 4, possibly `worker-session.ts` / the refused screen / `_layout.tsx`);
-  `packages/i18n/locales/{en,hi}/field_worker_app.json` + `catalog-registration.test.ts`; `microcopy.yaml`.
+  `packages/i18n/locales/{en,hi}/field_worker_app.json` + `catalog-registration.test.ts` + the NEW English money scan in
+  `packages/i18n/tests/`; `microcopy.yaml`; `apps/mobile/tests/unit/field-worker-screens-render.test.ts` (counts fixture) and
+  `field-worker-snapshot.test.ts` (named shape edits). Reused, NOT edited: `apps/mobile/lib/peer-request.ts` (`todayInIst`),
+  `lib/format-count.ts`, `apps/api/src/modules/field-worker/errors.ts`'s classes.
 - NOT edited: the reach fence; the door; `packages/domain/src/attribution-code/`; `member_attribution`'s writer; the member app.
 
 ### References
@@ -662,6 +896,9 @@ Re-read the exact code strings at Task 0.1; the ONE new code is the only new one
 
 - 2026-12-08 — Ultimate context engine analysis completed - comprehensive developer guide created (create-story v1.0). Task 0.2's ASKs
   (QB1, QB2) and the set (QB3–QB5) are OPEN; no code before the author-commit (Task 0.3).
+- 2026-12-08 — v1.1 validated (BigDev: "All"). Open at Task 0.2: QB1 (i) (confirm), QB2 (ASK), QB3–QB5 (set). Owed to the Panel (KD3):
+  QB1 (ii), QB6 and, under QB2 (A), the flag's attestation; the TOLD correction lines. The flag stays `off` in production until those
+  are answered.
 
 ### File List
 
@@ -672,3 +909,23 @@ Re-read the exact code strings at Task 0.1; the ONE new code is the only new one
   false (soft delete — F6, QB1); identity can be checked before Submit (F7, QB3); 13.3a has no off-switch (QB2); the cursor and an offline
   end date would leak code-entry dates (TR1, TR2); R13.3a-5 is this row's (AC13). `-556` consequence 1 answered (F4). No catalog bump
   (13.3a minted the key). Row `13-3b` backlog → ready-for-dev. No code.
+- **v1.1 — 2026-12-08 — VALIDATED** (`bmad-create-story validate 13.3b`; BigDev: "All"). Three fresh read-only verifiers (server + DB +
+  governance; mobile; adversarial + the footgun classes), each critical re-checked by hand. (1) QB2: a flag is a capability-bar entry
+  (`governance_boundary.yaml` — Trustee attestation, `allow` entry, `count` 7 → 8, `EXPECTED_BAR_HASH`); edge 3, QB2, AC8, Task 2.3, F17
+  rewritten; flag ladder (`full` / `rolled_back`), the `serviceDb` reader, fail closed. (2) NEW QB6 + edge 4b: paid but not Submitted is
+  reachable (F9 [H]); I4, AC3. (3) QB1 re-framed as a correction of the -556 note's FK-cascade premise; (B) withdrawn as an author option;
+  Policy meaning, edge 2, KD3. (4) AC13 / Task 4.1: "clear on Back" struck; session-loaded or epoch guard; tests in the real provider.
+  (5) Cursor: explicit anchor EXISTS (no state filter), 400 `field_worker.cursor_invalid`. Also: `usedCode` superseding `-554` item 7's
+  label by name; Task 1.2 read order; QB5 503 / 500; I7 locator names the released ids (≤ 1024 chars); I11 via the existing `todayInIst`,
+  judged at render, cleared on 404 / `counts: null`; AC12 Show-more failure keeps pages; AC14 counts fixture + English-only JSON scan;
+  snake_case keys, seven ruled strings (split, byte-checked), `people.back` / `people.unavailable`; the gcTime dehydrate pin; plaintext
+  MMKV in Row 53's observation; I12 installed-client premise; quote labels (BigDev's reading; "As ruled"; preamble); KMS cost; F24, F26,
+  device-pass recipe (no dev seed; flag walk; `MEMBER_ACCESS_TTL_MS`); smaller facts (termination erasure, `tr`, `assertTxBoundScope`,
+  `formatCount`, safe area, UTC date). A review of the PATCH itself then found 1 HIGH + 4 MEDIUM + 6 LOW, all fixed in v1.1: the
+  patch had told the new reads to call `assertTxBoundScope` (module-private to the fenced `attribution-code/` — a fence breach; now
+  `assertPariwarScopeSet`); QB1 framed wholly as a correction (only the not-Submitted half is; the joined-then-erased half narrows `-555`
+  ⇒ QB1 (ii), the Panel's) citing E3 (evidence "not for the meeting") instead of the decisive fact; QB6 able to go live unanswered
+  (go-live now waits); Task 4.1's session-loaded guard unable to meet AC13's new clause (now an epoch guard); QB5 reusing field-worker
+  error classes nothing throws for a member name (now the KYC outage classifier); plus the go-live conditions ((d), (e), rule (c)), the
+  un-attested-pending rationale and its second re-pin, "Has not finished joining" mis-attributed, a glyph slip, the querystring
+  format check, and ledger wording ahead of evidence. No code.

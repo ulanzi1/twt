@@ -326,6 +326,23 @@ export const FLAG_DEFAULTS: Readonly<Record<string, FlagDefault>> = {
       'Off (the default) = the joining fee is optional: a member may finish joining without paying (Story 3.17). On = the joining fee is required in this Pariwar. Until a grace counted from that moment is built, a member whose renewal grace would have ended while the fee was optional is graced and lapsed on two days in a row. Only the Super Admin may change it, one Pariwar at a time (Decision 2026-11-28-525 P4); a global version is a governance violation.',
     flipAuthority: 'super_admin',
   },
+  // Story 13.3b (QB2 A — author-admitted by Decision `2026-12-08-563` item 2; ATTESTED by `2026-12-08-564` Q3 A: "Attested; a Super
+  // Admin turns it on") — NAMED FOR THE NON-DEFAULT: ON (`full`) in a Pariwar = its active field workers see the people who entered
+  // their code (`GET /api/v1/field-worker/me/members`) and the four counts on their home; OFF (the default, and every degraded path —
+  // the readers fail CLOSED on a lookup error) = neither: the route answers 404 `field_worker.people_unavailable` with no read and no
+  // decrypt, `/me` answers `counts: null`. The production go-live also waits on roster Row 64 (b), (d), (e) (`-564` item 2).
+  field_worker_people_list: {
+    state: 'off',
+    cohortDefinition: { clauses: [] },
+    fallbackDefault: false,
+    owner: 'solo-builder',
+    // A review date only (the `joining_fee_required` shape).
+    deadBy: '2027-12-31',
+    // ⚠ ≤ 512 chars (the inventory caps `description`).
+    description:
+      "Off (the default) = a field worker's app shows no list of the people who entered their code and no counts. On = in this Pariwar, each active worker sees those people (the name for four months, the day they joined, three steps) and four counts (Story 13.3b). Only the Super Admin may change it, one Pariwar at a time (Decision 2026-12-08-564 Q3 A); a global version is a governance violation. Production go-live also waits on counsel (roster Row 64 (b)), (d) and (e).",
+    flipAuthority: 'super_admin',
+  },
   // FR-73 — Telegram mirror. Recorded-but-UNWIRED (Decision 8).
   telegram_mirror: {
     state: 'off',

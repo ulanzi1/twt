@@ -214,7 +214,16 @@ describe('the SHIPPED governance_boundary.yaml', () => {
 // them after the entry was written; the clause now names `-527` and the `adr:` line carries it. ⛔ No
 // rule, count, root or behaviour changed.
 // Prior hash: 923636c67fba7602fd54ebb65f665271c9970a50a2dc3318e5c03d0f95c07a14.
-const EXPECTED_BAR_HASH = '4237543de6caaf14b40c2ce61006597744d719b097835efad02343a1cfa9a477';
+// ⚖ UPDATED by Story 13.3b (2026-12-08) — a DELIBERATE bar change, admitted through the workflow:
+//   · new `allow` entry `member_flow` / `field_worker_people_list` (a field worker's app shows the people who entered their code,
+//     per Pariwar, when on; the default, off, shows nothing), with its rationale and adr;
+//   · `count` bumped 7 → 8 in the SAME commit;
+//   · admitted un-attested-pending by Decision `2026-12-08-563` item 2 and ATTESTED by `2026-12-08-564` Q3 A BEFORE the flag was
+//     built — so ONE pin, with the attested rationale written at first write (the story's Task 2.3).
+// ⛔ Its rationale states the enablement authority — the Super Admin only, enforced in code by the registry's `flipAuthority` — that
+// a global version is a violation, and that production go-live waits on roster Row 64 (b), (d), (e).
+// Prior hash: 4237543de6caaf14b40c2ce61006597744d719b097835efad02343a1cfa9a477 (7 allow entries).
+const EXPECTED_BAR_HASH = 'cbcaff9dfb0ade8282df2faa7f39f67ff2b037780351341b56e80d07987f7b7b';
 
 describe('governance_boundary.yaml golden hash', () => {
   it('matches the frozen hash — a bar change requires deliberate attestation', () => {
@@ -287,7 +296,11 @@ describe('governance_boundary.yaml golden hash', () => {
 // `joining_fee_required` default. ⛔ NAMED FOR THE NON-DEFAULT: `fallbackDefault: false` = the fee
 // OPTIONAL (the shipped state), separately asserted below with its `flipAuthority`.
 // Prior hash: d5b6d3bb6f98ab882900e053030b427d292f82b8ad67f611b8343adff242b4e8.
-const EXPECTED_FLAG_DEFAULTS_HASH = '66cea6bc1833c3b1d4eadb880e198534283ebdb3e537d25ebaeb7813a0d99ea9';
+// ⚖ UPDATED by Story 13.3b (2026-12-08) — the paired half of the bar change above: the new `field_worker_people_list` default.
+// ⛔ NAMED FOR THE NON-DEFAULT: `fallbackDefault: false` = NO list and NO counts on a worker's app (the shipped state), separately
+// asserted below with its `flipAuthority`.
+// Prior hash: 66cea6bc1833c3b1d4eadb880e198534283ebdb3e537d25ebaeb7813a0d99ea9.
+const EXPECTED_FLAG_DEFAULTS_HASH = '975bb633986c19bc9fda400c3b9bbe67785b5b1410a641d8b778e260af3301f2';
 
 describe('FLAG_DEFAULTS golden hash', () => {
   it('matches the frozen hash — a seeded flag default cannot change unnoticed', () => {
@@ -379,11 +392,24 @@ describe('FLAG_DEFAULTS golden hash', () => {
     );
   });
 
-  it('⛔ `flipAuthority` is set on joining_fee_required ONLY — every other flip is unchanged (Story 3.17 DL1)', () => {
+  // Story 13.3b — EDITED BY NAME: `field_worker_people_list` joins it (`-564` Q3 A, "a Super Admin turns it on").
+  it('⛔ `flipAuthority` is set on joining_fee_required and field_worker_people_list ONLY — every other flip is unchanged (Story 3.17 DL1; Story 13.3b)', () => {
     const restricted = Object.entries(FLAG_DEFAULTS)
       .filter(([, d]) => d.flipAuthority !== undefined)
-      .map(([k]) => k);
-    expect(restricted).toEqual(['joining_fee_required']);
+      .map(([k]) => k)
+      .sort();
+    expect(restricted).toEqual(['field_worker_people_list', 'joining_fee_required']);
+  });
+
+  it('⛔ field_worker_people_list DEFAULTS OFF = no list and no counts on a worker’s app, and only the Super Admin may flip it (Story 13.3b)', () => {
+    // Named for the NON-default: `enabled: false` (no version row, `off`, `rolled_back`, every degraded path) shows nothing.
+    const flag = FLAG_DEFAULTS['field_worker_people_list'];
+    expect(flag).toBeDefined();
+    expect(flag?.state).toBe('off');
+    expect(flag?.fallbackDefault).toBe(false);
+    expect(flag?.cohortDefinition).toEqual({ clauses: [] });
+    expect(flag?.flipAuthority).toBe('super_admin');
+    expect(flag?.description).toContain('a global version is a governance violation');
   });
 
   it('⚠ every description fits the WIRE cap — an overrun blanks the WHOLE inventory, not one flag', () => {

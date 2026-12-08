@@ -30,9 +30,9 @@
 // AC4 visibility argument above extends to authoring it.
 //
 // ── A per-key FLIP AUTHORITY on the per-Pariwar flip (Story 3.17 DL1; Decision `2026-11-28-526`) ──
-// A flag whose registry entry carries `flipAuthority: 'super_admin'` (today only
+// A flag whose registry entry carries `flipAuthority: 'super_admin'` (today
 // `joining_fee_required` — the Panel gave making the fee required again, and optional again, to the
-// Super Admin, `2026-11-28-525` P4) may be flipped per Pariwar only by an actor who passes the SAME
+// Super Admin, `2026-11-28-525` P4 — and, Story 13.3b, `field_worker_people_list`, `2026-12-08-564` Q3 A) may be flipped per Pariwar only by an actor who passes the SAME
 // check the global flip runs. `feature_flag.flip` in the Pariwar (a `pariwar_admin`) is not enough:
 // the chain's `canFlip` passes, then `flipAuthority` refuses 403 `feature_flag.super_admin_only` and
 // nothing is written. Every other key's flip is unchanged (the hook returns at once). ⚠ It lives HERE,

@@ -73,7 +73,7 @@ version: 1
 
 # The exact number of allowlisted behaviours. The gate asserts the registry and
 # this list both equal this count (revert-sanity teeth — flipping it fails CI).
-count: 7
+count: 8
 
 # The permitted behaviour kinds. A new kind is itself a bar expansion and needs
 # the same attestation as a new entry (the parser rejects an unknown kind).
@@ -234,6 +234,42 @@ allow:
       a row; a free member has no renewal date at all (-515 Q3 A is not built).
       Attested by 2026-11-28-525 P6 A (the -069 / -070 shape).
     adr: Story 3.17 / Decision 2026-11-27-515 (Q1 B) + 2026-11-27-522 (F5 B) + 2026-11-28-524 + 2026-11-28-525 (P4, P6) + 2026-11-28-526 + 2026-11-28-527 (Part B)
+  - kind: member_flow
+    artifact: field_worker_people_list
+    rationale: >-
+      ⚠ NAMED FOR THE NON-DEFAULT. Toggles, per Pariwar, whether a FIELD WORKER's app shows
+      the people who entered that worker's code at signup (Story 13.3b): ON in a Pariwar —
+      each active worker sees, for each such person, the name (only for four calendar months
+      from Submit, or before Submit from the day the code was entered; never for a person who
+      asked to be erased), the day they joined and three steps (identity checked, fee,
+      first contribution), and four counts on their home — exactly the disclosure the Panel
+      ruled (Decisions 2026-12-06-555 item 1, 2026-12-07-556 item 1, 2026-12-08-564 Q1 B /
+      Q2 A). OFF (the default, and every degraded path: no version in force, a malformed
+      cohort rule; a read error fails CLOSED in both readers): the people route answers 404
+      with no read and no decrypt, and the home carries no counts. Classified `member_flow`
+      as the closest fit of the three declared kinds — it changes what a WORKER's screen
+      shows about members, not a member's own flow — and that classification is itself a
+      small governance act, named here so a future auditor does not have to reverse-engineer
+      why a recruiter-facing disclosure carries a member-flow flag. Safe to toggle without a
+      code review because both branches are reviewed code: the flag decides only WHETHER the
+      ruled list is shown, never what a line holds (fixed in code and contracts). Safe to
+      ADMIT because its default is off and no worker could see anyone at admission.
+      ⛔ ENABLEMENT RULES. (a) Only the Super Admin turns it on or off, one Pariwar at a time,
+      each change recorded with a written reason (Decision 2026-12-08-564 Q3 A, "Attested; a
+      Super Admin turns it on"), ENFORCED IN CODE: the registry entry carries `flipAuthority:
+      super_admin` and the per-Pariwar flip route refuses anyone without `feature_flag.flip`
+      at the global scope, 403 `feature_flag.super_admin_only`. (b) It is ON only through a
+      Pariwar-scoped version at `full` — a GLOBAL version in any state but `off` /
+      `rolled_back` is a GOVERNANCE VIOLATION, not a configuration change (the
+      `joining_fee_required` rule (c), Decision 2026-11-28-524 item 1). (c) In PRODUCTION it
+      may not leave `off` in any Pariwar until roster Row 64 (b) (counsel on the worker as a
+      processor of members' names), (d) and (e) are recorded (Decision 2026-12-08-563 item 2,
+      as discharged in part by 2026-12-08-564). ⚠ COST, accepted by the Panel as put: "One
+      person's act, recorded with a reason, opens a recruiter's view of members' names in a
+      Pariwar." Admitted un-attested-pending by Decision 2026-12-08-563 item 2 (the -069 /
+      -524 item 1 shape) and ATTESTED by 2026-12-08-564 Q3 A before the flag was built, so
+      this entry is written once, attested.
+    adr: Story 13.3b / Decision 2026-12-08-563 (item 2, admission) + 2026-12-08-564 (Q3 A, attestation) + 2026-12-06-555 + 2026-12-07-556
   - kind: channel_routing
     artifact: telegram_mirror
     rationale: >-

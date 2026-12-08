@@ -3342,3 +3342,16 @@ included); this affirms the ledger was reviewed and no row is warranted. The mem
 4. **The member's "Sign out"** (`apps/mobile/components/settings/SignOutEntry.tsx`, on Home above withdrawal): a NEW optional action that asks
    first with the approved line. ⇒ the second new row (payer: member; optional — nobody has to sign out). Nothing a member already does
    gains a step. The member-app bundle facet is still a no-op; `apps/public` is ⛔ touched.
+
+**Story 13.3b disposition (⛔ new row, ⛔ row retired or amended; `2026-12-06-555`, `2026-12-07-556`, `2026-12-08-563`, `-564`; 2026-12-08,
+branch `story/13-3b-field-worker-people-who-joined`):**
+1. **The worker's home** (`apps/mobile/app/(field-worker)/field-worker/index.tsx`): while the Pariwar's `field_worker_people_list` switch
+   is on, four READ-ONLY counts, the line "This is not a payment statement." and a "See the people" button. ⛔ A form, ⛔ a confirm, ⛔ a
+   step added to anything the worker already does. ⛔ New friction.
+2. **The people page** (`apps/mobile/app/(field-worker)/field-worker/people.tsx`): read-only lines (the name in its window, the day the
+   person joined, three steps), a "Show more" for the next 25, a Back button; offline it shows the saved first page with a line saying so.
+   ⛔ A form, ⛔ a step a worker must pass. ⛔ New friction.
+3. **The refusal latch fix** (`apps/mobile/lib/worker-session.ts`, `lib/field-worker-api.ts`, `lib/worker-session-context.tsx`): it REMOVES
+   a trap (a stale refusal could bounce "Back to sign in" back to the refusal) — ⛔ a row.
+4. **Members:** nothing a member does changes (the list is the worker's; the member's signup, Submit and payment screens are ⛔ touched).
+   The snapshot and test files listed by the gate are the worker app's plumbing. ⛔ Payer, ⛔ row.

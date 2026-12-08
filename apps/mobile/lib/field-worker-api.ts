@@ -15,10 +15,23 @@
 //   · everything else (offline, a timeout, a schema mismatch) passes through unchanged — the caller decides (AC10).
 // Every call is bounded by `withTimeout(…, CALL_TIMEOUT_MS)` (the transport has none); so is the forced refresh.
 
-import { ApiError, createFieldWorkerClient, type FieldWorkerClient, type FieldWorkerHome, type FieldWorkerSession } from '@twt/api-client'
+import {
+  ApiError,
+  createFieldWorkerClient,
+  type FieldWorkerClient,
+  type FieldWorkerHome,
+  type FieldWorkerPeoplePage,
+  type FieldWorkerSession,
+} from '@twt/api-client'
 
 import { CALL_TIMEOUT_MS, CallTimeoutError, withTimeout } from './with-timeout'
-import { getWorkerAccessToken, raiseWorkerNotActive, raiseWorkerSessionLost, resolveWorkerAccessToken } from './worker-session'
+import {
+  currentWorkerSessionEpoch,
+  getWorkerAccessToken,
+  raiseWorkerNotActive,
+  raiseWorkerSessionLost,
+  resolveWorkerAccessToken,
+} from './worker-session'
 
 const baseUrl = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000').replace(/\/$/, '')
 
@@ -32,11 +45,14 @@ export function isWorkerNotActive(e: unknown): boolean {
 
 /** Run a guarded worker call with the 403 / 401 rules above. */
 export async function workerCall<T>(fn: (c: FieldWorkerClient) => Promise<T>): Promise<T> {
+  // Story 13.3b (R13.3a-5, AC13) — the session this call is made FOR: a refusal answered after it ended (another query's refusal already
+  // cleared it, or a different worker signed in) raises nothing (`worker-session.ts`).
+  const epoch = currentWorkerSessionEpoch()
   try {
     return await withTimeout(fn(client), CALL_TIMEOUT_MS)
   } catch (e) {
     if (isWorkerNotActive(e)) {
-      await raiseWorkerNotActive()
+      await raiseWorkerNotActive(epoch)
       throw e
     }
     if (!(e instanceof ApiError) || e.status !== 401) throw e
@@ -53,22 +69,24 @@ export async function workerCall<T>(fn: (c: FieldWorkerClient) => Promise<T>): P
     // TRANSIENT: the session is kept, the refresh could not be reached — a network-class error, so the home shows the saved code.
     if (renewed.kind === 'transient') throw new TypeError('worker refresh unreachable')
     if (renewed.kind === 'none') {
-      await raiseWorkerSessionLost()
+      await raiseWorkerSessionLost(epoch)
       throw e
     }
     try {
       return await withTimeout(fn(client), CALL_TIMEOUT_MS)
     } catch (e2) {
-      if (isWorkerNotActive(e2)) await raiseWorkerNotActive()
-      else if (e2 instanceof ApiError && e2.status === 401) await raiseWorkerSessionLost()
+      if (isWorkerNotActive(e2)) await raiseWorkerNotActive(epoch)
+      else if (e2 instanceof ApiError && e2.status === 401) await raiseWorkerSessionLost(epoch)
       throw e2
     }
   }
 }
 
 export const fieldWorkerApi = {
-  /** The worker's own district and code. */
+  /** The worker's own district and code, and (13.3b) the four counts — `null` while the people list is off. */
   me: (): Promise<FieldWorkerHome> => workerCall((c) => c.me()),
+  /** Story 13.3b — one page of the people who entered the worker's code (`cursor` = the previous page's `nextCursor`). */
+  people: (cursor?: string): Promise<FieldWorkerPeoplePage> => workerCall((c) => c.people(cursor)),
   /** The worker's Pariwar choice (public — the select token; ⛔ the 401 retry: there is no session yet). */
   selectPariwar: (selectToken: string, pariwarId: string): Promise<FieldWorkerSession> =>
     withTimeout(client.selectPariwar(selectToken, pariwarId), CALL_TIMEOUT_MS),

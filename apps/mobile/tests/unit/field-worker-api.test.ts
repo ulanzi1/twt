@@ -13,6 +13,8 @@ const m = vi.hoisted(() => ({
   resolve: vi.fn(),
   notActive: vi.fn(async () => undefined),
   lost: vi.fn(async () => undefined),
+  people: vi.fn(),
+  epoch: 7,
 }))
 
 vi.mock('@twt/api-client', async () => {
@@ -26,7 +28,7 @@ vi.mock('@twt/api-client', async () => {
   }
   return {
     ApiError,
-    createFieldWorkerClient: () => ({ me: m.me, selectPariwar: vi.fn(), logout: m.logout }),
+    createFieldWorkerClient: () => ({ me: m.me, people: m.people, selectPariwar: vi.fn(), logout: m.logout }),
   }
 })
 vi.mock('../../lib/worker-session', () => ({
@@ -34,6 +36,8 @@ vi.mock('../../lib/worker-session', () => ({
   resolveWorkerAccessToken: m.resolve,
   raiseWorkerNotActive: m.notActive,
   raiseWorkerSessionLost: m.lost,
+  // Story 13.3b (AC13) — the epoch a guarded call captures at its START.
+  currentWorkerSessionEpoch: () => m.epoch,
 }))
 
 const { ApiError } = await import('@twt/api-client')
@@ -161,5 +165,26 @@ describe('field-worker-api (Story 13.3a)', () => {
     await expect(fieldWorkerApi.me()).rejects.toBeInstanceOf(TypeError)
     expect(m.notActive).not.toHaveBeenCalled()
     expect(m.lost).not.toHaveBeenCalled()
+  })
+
+  // ── Story 13.3b (Task 4.1; AC13) — the epoch captured at the START of the call rides every raise ──
+  it('13.3b — a refusal raises WITH the epoch captured when the call started (a stale one is a no-op in worker-session)', async () => {
+    m.epoch = 7
+    m.me.mockImplementationOnce(async () => {
+      m.epoch = 8 // another query's refusal cleared the session while this call was in flight
+      throw err(403, 'field_worker.not_active')
+    })
+    await expect(fieldWorkerApi.me()).rejects.toMatchObject({ code: 'field_worker.not_active' })
+    expect(m.notActive).toHaveBeenCalledWith(7)
+    m.epoch = 7
+  })
+
+  it('13.3b — people(cursor) runs through the same wrapper (the cursor passed through; a 403 raises with the epoch)', async () => {
+    m.people.mockResolvedValueOnce({ items: [], nextCursor: null })
+    await expect(fieldWorkerApi.people('c-2')).resolves.toEqual({ items: [], nextCursor: null })
+    expect(m.people).toHaveBeenCalledWith('c-2')
+    m.people.mockRejectedValueOnce(err(403, 'field_worker.not_active'))
+    await expect(fieldWorkerApi.people()).rejects.toMatchObject({ code: 'field_worker.not_active' })
+    expect(m.notActive).toHaveBeenLastCalledWith(7)
   })
 })

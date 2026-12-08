@@ -120,8 +120,24 @@ export function setWorkerSessionLostHandler(handler: (() => void) | null): void 
   onSessionLost = handler
 }
 
-/** The worker was refused as not active (403 `field_worker.not_active`): clear, then the refusal notice. */
-export async function raiseWorkerNotActive(): Promise<void> {
+/**
+ * Story 13.3b (R13.3a-5, AC13) — the session epoch NOW. A guarded caller captures it at the START of its call and hands it to
+ * `raiseWorkerNotActive` / `raiseWorkerSessionLost`, so an answer that arrives after the session it was made for has ended (the first
+ * refusal already cleared it, or a different worker has signed in since) raises NOTHING.
+ */
+export function currentWorkerSessionEpoch(): number {
+  return sessionEpoch
+}
+
+/**
+ * The worker was refused as not active (403 `field_worker.not_active`): clear, then the refusal notice.
+ * ⭐ Story 13.3b (R13.3a-5, AC13): with `epoch` (captured when the refused call STARTED), a STALE refusal is a no-op — ⛔ a clear, ⛔ the
+ * notice — when the epoch has moved. That closes the latch (two worker queries refused together: the first clears and bumps the epoch, the
+ * second finds it moved and cannot set the notice again behind the refused screen's back), and a late 403 from an OLD worker can never
+ * clear a NEW worker's stored session. Without `epoch` (a caller that holds none) it behaves as before.
+ */
+export async function raiseWorkerNotActive(epoch?: number): Promise<void> {
+  if (epoch !== undefined && epoch !== sessionEpoch) return
   try {
     await clearWorkerSession()
   } finally {
@@ -129,8 +145,12 @@ export async function raiseWorkerNotActive(): Promise<void> {
   }
 }
 
-/** The worker's session is dead for any other reason (a refused refresh, a 401 after the forced refresh): clear, then sign-in. */
-export async function raiseWorkerSessionLost(): Promise<void> {
+/**
+ * The worker's session is dead for any other reason (a refused refresh, a 401 after the forced refresh): clear, then sign-in.
+ * Story 13.3b — the same `epoch` rule as `raiseWorkerNotActive` (a late 401 from an old worker never signs a new one out).
+ */
+export async function raiseWorkerSessionLost(epoch?: number): Promise<void> {
+  if (epoch !== undefined && epoch !== sessionEpoch) return
   try {
     await clearWorkerSession()
   } finally {
@@ -271,8 +291,8 @@ async function refreshWorkerAccessToken(): Promise<RefreshOutcome> {
   if (answer.status >= 400 && answer.status < 500) {
     const code =
       typeof answer.body === 'object' && answer.body !== null ? (answer.body as { error?: { code?: string } }).error?.code : undefined
-    if (answer.status === 403 && code === NOT_ACTIVE) await raiseWorkerNotActive()
-    else await raiseWorkerSessionLost()
+    if (answer.status === 403 && code === NOT_ACTIVE) await raiseWorkerNotActive(epoch)
+    else await raiseWorkerSessionLost(epoch)
     return { kind: 'dead' }
   }
   return { kind: 'transient' }

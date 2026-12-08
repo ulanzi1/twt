@@ -262,7 +262,10 @@ plans. The Niyamavali is a rulebook, not a spec, and never a blocker ([[feedback
 - **C6 — offline "plan list".** The parent's AC13 snapshots "the plan list"; under QC2 that is **page 1 of the `upcoming` view**, plus
   `nextVisits` inside the home snapshot (whose writer AND reader copy field by field — F20 — so both change).
 
-## ❓ Build decisions — QC1 ASKED, QC2 as a set (answer at Task 0.2; record in the author-commit `>= 2026-12-08-565` at Task 0.3)
+## ❓ Build decisions — ANSWERED 2026-12-08 (BigDev, verbatim: QC1 *"No switch (Recommended)"*; QC2 *"Accept all (Recommended)"*); recorded in [`2026-12-08-565`](../../.decision-log.md#decision-2026-12-08-565) (author-commit, alone, `a270ef0f`)
+
+> ⭐ **QC1 = (A), QC2 = the set as written below, C1–C6 as written above.** No STOP fires: no flag, no capability-bar edit, no Panel question.
+
 
 ⭐ **QC1 — ASK: does the visit plan get its own go-live switch?** (A) **No switch — recommended.** Row 64 (c) — *"the recruitment form's
 purposes … re-checked against the worker's app sign-in, the activity audit and visit plans, and how long visit plans are kept"* — is ONE
@@ -393,10 +396,11 @@ anything about anyone.
   - [ ] 0.1 `git fetch origin`; re-read every F by FUNCTION at the current `origin/main`; re-grep the decision floor (`>= -565`), the
     migration floor (`0234`), the catalog (68) and `governance_boundary.yaml` (`count: 8`) on every ref; re-quote the decisions above by id.
     `git log ed2001e1..origin/main -- packages apps` and read any sibling diff touching `field-worker*` (footgun #24).
-  - [ ] 0.2 Put **QC1** to BigDev (AskUserQuestion; (A) recommended) and **QC2** as a set. Record each answer verbatim here.
-  - [ ] 0.3 Author-commit `>= 2026-12-08-565` ALONE, before any code ([[feedback_governance_commits_precede_implementation]]): QC1, QC2,
+  - [x] 0.2 Put **QC1** to BigDev (AskUserQuestion; (A) recommended) and **QC2** as a set. Record each answer verbatim here.
+  - [x] 0.3 Author-commit `>= 2026-12-08-565` ALONE, before any code ([[feedback_governance_commits_precede_implementation]]): QC1, QC2,
     and C1–C6 as variances from the parent by name. If QC1 = (B): STOP — add the capability-bar admission and write the Panel attestation
     question from the template before Task 1.
+    ✅ 2026-12-08: QC1 (A), QC2 accepted — recorded in `2026-12-08-565` (`a270ef0f`), committed alone. Task 0.1 still runs at dev start.
 - [ ] **Task 1 — migration `0234` and the domain** (AC 1, 2, 5, 7; I1, I4, I5)
   - [ ] 1.1 `0234_field-worker-visit-plans.sql` + journal (`when` > 1797999780000): the table per I1; PK `visit_id`; UNIQUE `(pariwar_id,
     visit_id)`; composite FK `(pariwar_id, field_worker_id)` → `field_workers` `ON DELETE no action` (0232); GRANT SELECT, INSERT, UPDATE
@@ -592,3 +596,5 @@ The four NEW codes are the only new ones (footgun #78(c)); the phone maps each t
   Six corrections to the parent (C1 event prefix, C2 POST action routes, C3 own 409, C4 paged views, C5 state re-check in the write, C6
   the offline copy); QC1 (switch) ASKED and QC2 (the set) at Task 0.2; owns 13.3b-F-R4-1. No Panel question planned. Status
   `ready-for-dev`. Ultimate context engine analysis completed - comprehensive developer guide created.
+- **v1.1 — 2026-12-08 — Task 0.2 / 0.3 DONE.** BigDev: QC1 *"No switch (Recommended)"*, QC2 *"Accept all (Recommended)"*; author-commit
+  `2026-12-08-565` (alone, `a270ef0f`). Status stays `ready-for-dev`.

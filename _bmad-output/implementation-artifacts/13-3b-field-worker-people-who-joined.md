@@ -43,7 +43,7 @@ Each is a FLOOR; a number belongs to the first COMMIT on any branch.
 
 # Story 13.3b: A Field Worker Sees How Far Each Person Who Joined With Their Code Has Got `[SURFACE]`
 
-Status: review
+Status: done
 
 ## ⭐⭐ WHAT THIS STORY IS, IN ONE PARAGRAPH
 
@@ -828,8 +828,13 @@ NOT built (QE10).
     snapshots. Then the switch `rolled_back`: no counts, no button, the people snapshot cleared, the unavailable view if opened. Maximum font
     size; 360 dp by `wm size` / `wm density` (reset after). TalkBack text via TAB / D-pad focus with TTS off; announcements proved with
     `uiautomator events` ([[project_installed_debug_apk_cannot_reach_metro]], [[project_talkback_drops_identical_announcement]]).
-- [ ] **Task 8 — records at landing** (AC: 16)
-  - [ ] 8.1 Written AFTER the fast-forward (the 13.3a precedent): the AC16 lines; row `review` → `done`.
+- [x] **Task 8 — records at landing** (AC: 16)
+  - [x] 8.1 Written AFTER the fast-forward (the 13.3a precedent): the AC16 lines; row `review` → `done`.
+    ⭐ *Done 2026-12-08, after the fast-forward (PR #381, `da325d0e..9021153c`):* `epics.md` dated line under 13.3b (built; the
+    variances by name); `deferred-work.md` 13.2 D2 and R13.3a-5 CLOSED in their own words ("Closed by `9021153c`"), plus a landing
+    section (13.3b-F-R4-1, 13.3b-CI1); roster Row 64 — (d) `13-3b` landed, the switch's walk to `full` as the go-live step (after (b) and
+    (e); the attestation is given, `-564` Q3 A), the I12 installed-client premise; Row 53 a dated OBSERVATION written from AC16's
+    annotation, with Android backup (`allowBackup` unset) named as unexamined; row `review` → `done`; ledger `2026-12-08l`.
 
 ### Review Findings
 
@@ -1056,6 +1061,61 @@ records already cite; rebase once, at landing).
   under the CI load; relaunched. A `uiautomator dump` taken while `uiautomator events` ran was STALE (it showed the home under the
   refused screen) — re-checked by screenshot (the known trap).
 
+- **Device pass (code review rounds 1–4, CR-O1), 2026-12-08 18:25–18:52 IST, Pixel_9 AVD (Android 15), Hindi.** ⚠ Run AFTER the
+  landing: PR #381 was fast-forwarded to `main` at `9021153c` before this pass (BigDev asked to land on green CI; this pass was the PR's
+  stated landing condition). The tree tested is that same `9021153c` (worktree HEAD unchanged). Staging: a throwaway PostgreSQL 16.16 on
+  :5448 (233 migrations), seeded by an untracked script using the dev API's own encryption deps — P1 (its own `full` version) with W1
+  (code 613301, 30 people) and W2 (613302, nobody); P2 with NO version of its own and W3 (613303, 3 people); a GLOBAL
+  `field_worker_people_list` version at `full`. API on that DB (`tsx src/index.ts`), Metro `-c`, a fresh `expo prebuild` + `run:android
+  --no-bundler` (1 m 11 s), the served bundle proved (21.8 MB, `retryingWithCopy` ×4), `adb reverse` :8081 / :3000. Offline = the API
+  frozen with `kill -STOP` (each request times out at the 15 s bound, an offline-class failure). Announcements from `uiautomator events`
+  (TalkBack off); TalkBack text by TAB focus with Google TTS disabled, from logcat. Arrival state recorded and restored.
+  - **A — the home's four count rows under TalkBack: PASS.** TAB walk (W1): "आपका ज़िला: Patna" → "आपका फील्ड वर्कर कोड: 6 1 3 3 0 1" →
+    "आपका कोड इस्तेमाल किया: 30" → "पहचान की जाँच हो गई: 15" → "सदस्यता शुल्क का भुगतान हो गया: 8" → "पहला योगदान हो गया: 5" → "लोगों को
+    देखें. Button" — each count row ONE stop, "label: count" (checklist 13 (a)). Observation: a TAB walk does not stop on "यह भुगतान का
+    विवरण नहीं है।" (plain text, not a focus stop); swipe navigation not attested.
+  - **B — an empty list (W2): PASS.** "अभी तक किसी ने आपका कोड इस्तेमाल नहीं किया है।" shown; announced ONCE, after "लोड हो रहा है…".
+  - **C — "Try again" from the offline copy: PASS.** Offline (W1): the copy with names, "आख़िरी बार अपडेट: 6:33 pm", the offline line,
+    "पुनः प्रयास करें". Pressed while still frozen: 3 s in, the named lines STAY, no spinner, no offline line, no button; "लोड हो रहा है…"
+    announced; at the 15 s bound the offline line and the button return, the offline line announced again. Thawed, "Try again" → the live
+    list (with "और दिखाएँ").
+  - **D — an empty saved copy offline (W2): PASS.** The offline line AND the empty line shown; ONE announcement carrying both: "आप ऑफ़लाइन
+    हैं। आपकी सहेजी हुई सूची दिखाई जा रही है। अभी तक किसी ने आपका कोड इस्तेमाल नहीं किया है।"
+  - **E — the switch off while the list is open: PASS.** W1's list open (page 1 + "और दिखाएँ"); P1 set `rolled_back` (version 3); "Show
+    more" → "यह सूची अभी उपलब्ध नहीं है।" (announced; the list withdrawn). Back → the home with NO counts, no "लोगों को देखें", no "not a
+    payment statement" line — with NO `/me` request (the API log's GET `/me` count 4 before Back, 4 after) and no announcement from the
+    hidden home (the only announcement in the capture was the unavailable line).
+  - **F — a GLOBAL version only (P2): PASS.** Server: W3's `/me` answered `counts: null`, `/me/members` 404 (curl). Device: W3's home has
+    no counts and no "See the people"; the people route by deep link shows "यह सूची अभी उपलब्ध नहीं है।". P2's own version at `full`
+    added → after the flag cache's 5 s, a cold launch shows 3 / 3 / 0 / 0 and "लोगों को देखें".
+  - **G — "Show more" failure announced on EVERY attempt: PASS.** API frozen; two presses past the 15 s bound: "और नहीं दिखाए जा सके। कृपया
+    फिर से प्रयास करें।" announced TWICE (the second with the `announce.ts` distinct-repeat suffix); page 1 kept, the button reads "पुनः
+    प्रयास करें".
+  - **H — the open offline screen re-judged on the foreground: PASS.** W1's offline copy open with names (written 18:34); app to the
+    background; the phone clock set to 9 Dec 10:00 IST (Settings — the shell has no `SUGGEST_MANUAL_TIME_AND_ZONE`); foreground: every
+    NAME gone, the lines and steps kept, "आख़िरी बार अपडेट: 8 दिस॰, 6:34 pm".
+  - **I — the people copy swept: PASS (foreground and cold launch).** Foreground: clock to 10 Dec 10:00 IST, foreground (the open screen
+    showed the error line, zero lines), then auto time back on (8 Dec 18:39) and foreground again — STILL the error line and zero lines,
+    so the copy was DELETED, not just filtered by the reader (at 18:39 it would have been valid again). Cold launch: a fresh copy written
+    online (18:39), API frozen, clock to 10 Dec 18:40, cold launch, clock restored to 18:41, the people route opened offline (deep link)
+    → the error line and zero lines. (The MMKV key itself was not inspected — MMKV is an append log; the evidence is behavioural.)
+  - **J — font 2.0 at 360 dp (density 480): PASS.** The offline view with the empty line (D), the retry state with the empty copy, and
+    the retry state with named lines (W3): every line wraps whole, nothing clipped; the home's count rows wrap whole too.
+  - **FINDING F-R4-1 (recorded, NOT fixed; pre-existing home behaviour, not this round's code):** with a signed-in worker and the API
+    unreachable, changing the system font scale (the activity is re-created) showed the HOME as a bare spinner, then the generic error
+    "कुछ काम नहीं आया…" — NOT its saved home, although the saved home was valid in MMKV (written 18:42:40, read at 18:44). A plain cold
+    launch in the same state (font 2.0, API frozen) showed the saved home correctly ("आख़िरी बार अपडेट: 6:42 pm", the offline line, the
+    counts). Repro: sign in (W2), go to the people page, freeze the API, `settings put system font_scale 2.0` + `wm density 480`, wait
+    for the re-created home. Cause NOT proven (an inference: the home reads its snapshot once, in a `useState` initializer, and the
+    re-created screen may mount before the session's worker id is known).
+  - **Observations:** O1 (scrolled content under the translucent status bar) seen again on the long list; the home's own snapshot also
+    expires at 24 h, so a cold launch two days ahead with the API frozen shows the home's generic error (13.3a's TTL, as designed).
+  - **NOT ATTESTED:** TalkBack SPEECH and swipe navigation (TTS off; TAB focus only); the count rows' TalkBack walk at font 2.0; the 401
+    refresh mid-list; the MMKV bytes of a swept key (behavioural proof only).
+  - **CLEANUP:** the seed script, the pass-only `apps/api/.env` and `apps/mobile/.env`, and `apps/mobile/android` removed; API, Metro,
+    emulator and Gradle daemons stopped; the :5448 container removed; TalkBack off, Google TTS re-enabled, font 1.0, density / size
+    reset, auto time on (all equal to the arrival state). `git status --short` empty before these records.
+
 ### Completion Notes List
 
 - 2026-12-08 — Ultimate context engine analysis completed - comprehensive developer guide created (create-story v1.0). Task 0.2's ASKs
@@ -1165,6 +1225,23 @@ records already cite; rebase once, at landing).
     Cleanup as before (launcher, pass-only `.env`, API, Metro, emulator, container; accessibility settings restored).
   - ⚠ `ci:local` last ran on `7a27b7ea`; `6498a6dd` changed one mobile screen and its tests (mobile suite, eslint, tsc and the
     microcopy gate re-run green) — a full `ci:local` is owed again before landing.
+
+- 2026-12-08 — **LANDED on `main` by fast-forward** (BigDev: *"land it once CI is green"*): PR #381, `scripts/land.sh 381`,
+  `da325d0e..9021153c`, 27 commits, SHAs unchanged, after a dry run that passed every check. Before it: code review round 4 (v1.9), and
+  `ci:local` 41/41 on `9021153c`, attempt 1 (a fresh PostgreSQL 16.16 container, 233 migrations, 16:30–16:54 IST); `ci.yml` on the PR tip,
+  run 48048237708: 41/41.
+  - **`main`'s run for the push, 48053106288 — RED on attempt 1, GREEN on attempt 2.** Attempt 1: ONE test, this story's AC1 EXPLAIN proof
+    (`member-attribution/read.spec.ts`), "Test timed out in 5000ms" — a heavy test (13,300 seeded rows, two ANALYZEs, two EXPLAINs) with no
+    budget of its own under `packages/domain`'s default; it had passed on the PR's run and in `ci:local` (the file 0.8 s). Attempt 2 (only the
+    failed job re-run): 41/41. ⚠ A red followed by a green re-run is recorded as both, NOT "one green run".
+  - **Follow-ups, each its own PR, both LANDED:** PR #382 (`bd64a7fd`) — the AC1 test declares a 60 s budget; its run 48057512705 was red on
+    attempt 1 on two tests it does not touch (a Story 6.36b `data-export.spec.ts` clock flake; the known `3.16a-CF1` announce-spy flake) and
+    green on attempt 2; `main`'s run for it 48065964755 green. PR #383 (`b4d6cfa2`) — the data-export fixture reads one clock (an EXACT
+    30-day CHECK refused two `Date.now()` reads a millisecond apart); rebased onto `bd64a7fd`, green on its new tip (run 48066025337).
+  - **The device pass (code review rounds 1–4, CR-O1) ran AFTER the landing**, on the same tree — see the Debug Log entry: 10 of 10 legs
+    PASS; one defect in 13.3a's home (13.3b-F-R4-1, deferred). The PR had named the pass a landing condition; BigDev asked to land on green CI.
+  - **Task 8** written after the fast-forward (see Task 8.1). Production go-live still waits on roster Row 64 (b) and (e); the switch stays
+    OFF in every Pariwar until then.
 
 ### File List
 
@@ -1292,3 +1369,9 @@ Modified: `packages/domain/migrations/meta/_journal.json`; `packages/domain/src/
   invalidation refetched under the people page — fixed with `setQueryData`; four LOWs fixed). AC2 / Task 2.1 annotated for V1. No Panel
   question. Status stays `review`: the two live-DB files touched are NOT run here — owed to `ci:local` on a fresh container before landing,
   with the device pass (13.3b-CR-O1) and Task 8 after the fast-forward.
+- **v1.10 — 2026-12-08 — LANDED, Status done.** PR #381 fast-forwarded `da325d0e..9021153c` (`scripts/land.sh 381`; the PR's `ci.yml` run
+  48048237708 41/41; `ci:local` 41/41 on the tip). `main`'s run for the push red on attempt 1 (this story's AC1 test timed out at 5 s), green
+  on attempt 2; fixed by PR #382 (`bd64a7fd`), and a 6.36b fixture flake met on the way by PR #383 (`b4d6cfa2`) — both landed. The device
+  pass for CR-O1 and round 4 ran after the landing: 10/10 PASS, defect 13.3b-F-R4-1 (13.3a's home) deferred. Task 8 done: roster Rows 64 /
+  53, deferred-work (13.2 D2 and R13.3a-5 CLOSED; F-R4-1; CI1), epics, sprint-status (`review` → `done`, ledger `2026-12-08l`). Open:
+  13.3b-CR-D1 (fee half), -O1 (TalkBack speech and swipe), -O2, -O3, -F-R4-1; KD3's told lines (row 13-3d's note).

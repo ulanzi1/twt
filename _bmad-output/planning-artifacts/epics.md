@@ -8638,6 +8638,16 @@ is audited before anything is released; the index on `member_attribution (pariwa
 > superseded by name); the list has its own switch, `field_worker_people_list`, attested (Q3 A), OFF in production until Row 64 (b), (d),
 > (e). ⛔ built yet. The text above is kept as written.
 
+> ⭐ **2026-12-08 — BUILT and LANDED on `main`** (PR #381, `da325d0e..9021153c`, 27 commits, `scripts/land.sh 381`; `ci.yml` 41/41 on the PR tip, run 48048237708). Built: migration `0233` (the
+> `member_attribution` index by code — 13.2 D2); `GET /api/v1/field-worker/me/members` (the first worker route that decrypts; one chained
+> audit line naming the released ids); `/me` with four counts; the switch `field_worker_people_list` (capability bar 7 → 8, attested);
+> the phone's counts, people page and same-IST-day offline copy; the R13.3a-5 latch fixed. Variances from this block, each by name in the
+> story: the counts include people who have not pressed Submit (one line rule for the list and the counts, `-563` item 1 / `-564` Q1 B);
+> the list has its OWN switch, and since the code review only a Pariwar's own version turns it on; the first count reads "Used your code"
+> (`-554` item 7's label superseded by name); the route takes a bounded `limit` (1–25, V1, accepted); each person row is ONE labelled
+> unit for a screen reader (F-TB1). QB1–QB6 as answered in `-563` / `-564`. Go-live: roster Row 64 (b), (e) — (d) is met for this row.
+> The text above is kept as written.
+
 ### Story 13.3c: A Field Worker Plans Their Own Visits `[SURFACE]`
 
 > ⚠ **Added 2026-12-06** under [`2026-12-06-554`](../../.decision-log.md#decision-2026-12-06-554) (Story 13.3's QE1, QE6). The row is `13-3c-field-worker-visit-plan` (`backlog`). Source: Story 13.3

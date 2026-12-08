@@ -57,6 +57,8 @@ export const memberAttribution = pgTable(
   },
   (t) => [
     index('member_attribution_pariwar_member_idx').on(t.pariwarId, t.memberId),
+    // Story 13.3b (0233; 13.2 D2; `-554`) — the read BY CODE: the field worker's people page and counts, and 13.2's allocator probe.
+    index('member_attribution_pariwar_source_idx').on(t.pariwarId, t.attributionSource, t.capturedAt.desc(), t.attributionId.desc()),
     // One capture per member at signup (Epic 13 attribution chain assumes one row).
     unique('member_attribution_member_uq').on(t.memberId),
   ],

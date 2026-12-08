@@ -373,6 +373,10 @@ export * as attributionCode from './attribution-code/index.js';
 // Its production callers are the registration route (`POST /api/v1/p/:pariwarId/field-workers`, Story 13.1) and Story 13.1a's
 // approval and reads (`…/:fieldWorkerId/approve`, the list, the identity, the code); the other lifecycle routes are 13.1c / 13.1d.
 export * as fieldWorker from './field-worker/index.js';
+// Story 13.3b — the people who entered a field worker's code (the worker's people page and the four counts on their home), read BY
+// CODE over `member_attribution` (0233's index). ⚠ Outside `attribution-code/` on purpose: the caller passes the code it read through
+// 13.2's API door. Its production caller is `apps/api/src/modules/field-worker-self/`.
+export * as memberAttribution from './member-attribution/index.js';
 // Story 10.5 — the News/Blog `[SURFACE]` workflow module: a mutable-`status` post lifecycle
 // (Decision 1 — NOT event-derived-state) wired to the shipped tone-review gate (approve), the
 // Story 1.10 audit, and the `alert_published` dispatch fan-out (publish). Full module under the

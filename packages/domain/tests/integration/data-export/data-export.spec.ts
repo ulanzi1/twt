@@ -266,7 +266,11 @@ describe.skipIf(!hasDatabase)('data_exports store + assemble — RLS + cascade +
     const asked = await withName('Sunita Rao');
     const declined = await withName('Rekha Singh');
     const namer = await withName('Ramesh Prasad');
-    const ago = (d: number) => new Date(Date.now() - d * 86_400_000);
+    // ONE clock for every fixture date: `member_known_people_lapse_date_check` demands `ended_at = asked_at + 30 days` EXACTLY, and two
+    // `Date.now()` reads a millisecond apart broke the `lapsed` row below (PR #382's ci.yml run 48057512705, attempt 1, 2026-12-08:
+    // 23514 on the `hiddenRecorded` insert). `known-people.spec.ts` takes its `now` once for the same reason.
+    const now = Date.now();
+    const ago = (d: number) => new Date(now - d * 86_400_000);
     const link = `INSERT INTO member_known_people (pariwar_id, namer_member_id, named_member_id, found_by, state, asked_at, responded_at, ended_at)
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`;
     await client.query(link, [pid, me, accepted, 'contacts', 'accepted', ago(3), ago(2), null]);

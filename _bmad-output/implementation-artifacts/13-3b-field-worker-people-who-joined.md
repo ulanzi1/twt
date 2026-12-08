@@ -1041,6 +1041,21 @@ records already cite; rebase once, at landing).
   fast-forward — the 13.3a precedent: `review` with the landing task open). Rebase onto `origin/main` at landing (one records-only
   commit today) with a SHA-map if cited SHAs change. Production go-live still waits on roster Row 64 (b), (d), (e) (`-564` item 2).
 
+- 2026-12-08 — **BigDev on the two owed items, verbatim:** *"accept V1, make each row one labelled unit for F-TB1"*.
+  - **V1 ACCEPTED** — the people route's bounded `limit` (1–25, default 25) stands; AC2 / I2's "cursor only" is SUPERSEDED BY NAME for
+    `limit` by that answer (an unknown parameter is still 400; the cursor's no-oracle rule unchanged).
+  - **F-TB1 FIXED (`6498a6dd`) — V6:** each person row is ONE accessible unit labelled name (when sent), join line, the three RULED step
+    strings, in screen order, joined by ", " (`personRowLabel`); the steps are no longer separate units. AC11's "one accessibility
+    label per step" is SUPERSEDED BY NAME by BigDev's answer. Tests: a row-label leg (hi + en, named and nameless), a no-step-label leg,
+    a source pin (one `accessible` in PersonRow) — a planted mutant (a step `accessible` again) turned 3 legs red; mobile suite
+    163 files / 3301 tests green; microcopy green. **Device re-check** (Pixel_9, Hindi, a fresh DB and app data, the same staging as
+    the pass): the native tree carries one `content-desc` per row, and the TalkBack focus walk (TAB, TTS off) spoke "वापस जाएँ" → then
+    ONE line per person — e.g. *"राम प्रसाद शर्मा वर्मा सिंह, जुड़ने की तिथि: 5 दिसंबर 2026, पहचान की जाँच: हो गई, सदस्यता शुल्क: भुगतान हो
+    गया, पहला योगदान: हो गया"*; a nameless row starts with its join line. PASS. Swipe navigation and speech still not attested.
+    Cleanup as before (launcher, pass-only `.env`, API, Metro, emulator, container; accessibility settings restored).
+  - ⚠ `ci:local` last ran on `7a27b7ea`; `6498a6dd` changed one mobile screen and its tests (mobile suite, eslint, tsc and the
+    microcopy gate re-run green) — a full `ci:local` is owed again before landing.
+
 ### File List
 
 New: `packages/domain/migrations/0233_member-attribution-by-code.sql`; `packages/domain/src/member-attribution/{cursor,index,read}.ts`;
@@ -1105,3 +1120,6 @@ Modified: `packages/domain/migrations/meta/_journal.json`; `packages/domain/src/
   `cycle-freeze.spec.ts`), that job re-run 24/24 green. Device pass on the Pixel_9 in Hindi — every leg PASS except as recorded
   (F-TB1, O1–O3, not-attested list). Variances V1–V5 by name; V1 (the bounded `limit` parameter) and F-TB1 owed to review / BigDev.
   BigDev's Hindi read applied (two lines changed).
+- **v1.6 — 2026-12-08 —** BigDev: *"accept V1, make each row one labelled unit for F-TB1"*. V1 accepted (AC2's cursor-only superseded
+  for `limit` by name); F-TB1 fixed in `6498a6dd` (V6 — one labelled unit per row; AC11's per-step label superseded by name), re-checked
+  with TalkBack on the device (PASS). Status stays review; a full `ci:local` owed before landing.

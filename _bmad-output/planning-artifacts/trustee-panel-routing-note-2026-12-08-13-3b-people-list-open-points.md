@@ -1,6 +1,10 @@
 # Trustee Panel routing note — a field worker's list of the people who used their code: a person who is erased after joining, a person who paid but has not finished joining, and the switch that keeps the list off
 
-> **Status: WRITTEN 2026-12-08, ⛔ SENT.** A follow-up to your rulings of 6 and 7 December on the field worker's own app
+> **Status: SENT 2026-12-08** (BigDev: *"Hindi is fine, note sent"*). Not recorded: the channel, the send time, and whether the text sent
+> is identical to this file as committed at `e1b17cea`. Owed item (1) DONE — BigDev: *"Hindi is fine"* (both drafts, T2 and T3, as written;
+> BigDev's read of the drafts, ⛔ your approval of the words). Owed item (2): the E4 commands were run AFTER sending, on `e1b17cea`: all nine
+> returned results. ⏳ Awaiting the ruling. The original status line follows.
+> **Status (as written): WRITTEN 2026-12-08, ⛔ SENT.** A follow-up to your rulings of 6 and 7 December on the field worker's own app
 > ([Decision 2026-12-06-555](../../.decision-log.md#decision-2026-12-06-555), [Decision 2026-12-07-556](../../.decision-log.md#decision-2026-12-07-556)),
 > written for row `13-3b` (the worker's list and the counts on their home), which is ⛔ yet built. BigDev's build decisions for it are
 > [Decision 2026-12-08-563](../../.decision-log.md#decision-2026-12-08-563). ⛔ Nothing waits on your answers to be built or merged: each part is

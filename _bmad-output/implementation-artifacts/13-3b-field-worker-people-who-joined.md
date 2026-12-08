@@ -833,7 +833,7 @@ Task 0.1; `field_worker.people_unavailable` is the only new one.
 
 - **KD1** — FR-53's push when a person crosses a step: a later row (parent QE9); NOT built.
 - **KD2** — counsel (Row 64 (b)): the worker as a data processor of NAMES, before and after joining; the privacy-policy notice. Go-live waits.
-- **KD3** — owed to the Panel — 2026-12-08: WRITTEN as its own note, ⛔ SENT (`_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-08-13-3b-people-list-open-points.md`: Q1 = QB1 (ii), Q2 = QB6, Q3 = the attestation, T1–T4 the told lines; 13.3a's KD16 stays with row `13-3d`'s note) — each in its own lane
+- **KD3** — owed to the Panel — 2026-12-08: SENT as its own note (BigDev: *"Hindi is fine, note sent"*; ⏳ awaiting the ruling) (`_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-08-13-3b-people-list-open-points.md`: Q1 = QB1 (ii), Q2 = QB6, Q3 = the attestation, T1–T4 the told lines; 13.3a's KD16 stays with row `13-3d`'s note) — each in its own lane
   ([[feedback_told_line_must_not_carry_panel_choice]]). TOLD (corrections / author lines): QB1 (i) — *"we told you that nothing removes
   an unfinished registration or its code unless the person asks to be forgotten; erasure in fact keeps the records and blanks the name — so
   we built what you were told: a person who erases their data before pressing Submit leaves the worker's list and counts"*; the first
@@ -906,6 +906,9 @@ Task 0.1; `field_worker.people_unavailable` is the only new one.
 - 2026-12-08 — QB2 and QB3–QB5 ANSWERED, BigDev: *"QB2 A, QB3-QB5 as recommended"*. Author-commit `2026-12-08-563` committed ALONE
   (`d7ca2f3a`). Task 0.2 and 0.3 done. The build already follows every answer (no AC or Task changes). OWED to the Panel (KD3): QB1 (ii),
   QB6, the flag's attestation; the TOLD lines. The dev's Task 0.1 re-checks `-563`'s numbering on any rebase. No code.
+- 2026-12-08 — the KD3 Panel note SENT (BigDev: *"Hindi is fine, note sent"* — the T2 / T3 Hindi drafts read and accepted as written):
+  `trustee-panel-routing-note-2026-12-08-13-3b-people-list-open-points.md`; E4 re-run after sending on `e1b17cea`, all nine returned
+  results. ⏳ Awaiting the ruling on Q1 (QB1 (ii)), Q2 (QB6), Q3 (the attestation). The build is unaffected; go-live waits.
 
 ### File List
 

@@ -1214,3 +1214,45 @@ Modified: `packages/domain/migrations/meta/_journal.json`; `packages/domain/src/
   (`deferred-work.md`): 13.3b-CR-O1 a device pass, -O2 a real-erasure leg, -O3 the counts budget measured. Corrections to my own earlier
   claims are recorded where they were made (the SAVEPOINT's consequence; "where the app always passes"). Status stays review; a full
   `ci:local` on this tip and a device pass are owed before landing; Task 8 after the fast-forward.
+- **v1.8 — 2026-12-08 — REBASED onto `origin/main` `da325d0e`, with the SHA map below.** The branch's base moved from `4b707426` to
+  `da325d0e` (one records-only commit: the 13.3a landing's CI result). One conflict, in the `sprint-status.yaml` ledger on the first
+  commit — a pure prepend, resolved as this branch's `2026-12-08c` line then main's updated `2026-12-08b` line; every later commit applied
+  cleanly. Verified: the rebased tip differs from the pre-rebase tip `45ec4add` by exactly main's commit (the 13.3a story file and one
+  ledger line); the changed-line set of all 65 files is identical against the old base and the new one; `sprint-status.yaml` parses (337
+  rows); the migration journal's `idx` is unique and its `when` strictly increasing (last `0233`). ⚠ **Every branch SHA cited BEFORE this
+  entry — in this story (17 distinct ones above this entry), in `.decision-log.md` (`279dc30c`, `3e00f694`, `e1b17cea`) and in the `sprint-status.yaml` ledger
+  (`6498a6dd`, `74a06faa`, `7a27b7ea`, `d7ca2f3a`, `e1b17cea`) — is the OLD SHA, and resolves through the table below.** Those records are
+  NOT rewritten (a ratified record is never edited — [[feedback_supersede_never_reinterpret]]); this table is the supersession, by name.
+  The commit messages carry the same words, so the table is checkable: `git log --format='%h %s' origin/main..HEAD` against it. The
+  pre-rebase tip is kept only on a LOCAL branch, `backup/13-3b-pre-rebase-2026-12-08` (not pushed). Landing is a fast-forward, so these
+  new SHAs are the final ones unless the branch is rebased again — in which case this table is extended, not replaced. The commit that
+  adds this entry is the 25th and is not in the table.
+
+  **SHA map, rebase of 2026-12-08** (oldest first; base `4b707426` → `da325d0e`):
+
+  | old | new | commit |
+  |---|---|---|
+  | `d7383610` | `fdee3b5b` | records(13.3b): create-story v1.0 - story file on its own branch, pinned … |
+  | `46784d0c` | `d1c3e680` | records(13.3b): validate - story v1.0 -> v1.1 (BigDev: "All"); three read-only … |
+  | `279dc30c` | `7493d00a` | records(13.3b): QB1 (i) ANSWERED - BigDev: "confirmed." (a person who erases their … |
+  | `d7ca2f3a` | `474db274` | decision(13.3b): 2026-12-08-563 author-commit (BigDev) - QB1 (i) a person erased … |
+  | `bf1d20d3` | `863fa5bf` | records(13.3b): QB2 A, QB3-QB5 as recommended (BigDev) recorded verbatim … |
+  | `e1b17cea` | `bd52f98d` | records(13.3b): Panel note WRITTEN, NOT SENT … |
+  | `3e00f694` | `3b4bf5a2` | records(13.3b): Panel note SENT (BigDev: "Hindi is fine, note sent") … |
+  | `74a06faa` | `5819ba98` | decision(13.3b): 2026-12-08-564 Trustee-ratified (DR + KB, "Q1 B, Q2 A, Q3 A") - a … |
+  | `12447bf5` | `92415495` | records(13.3b): RULED 2026-12-08-564 (DR + KB, "Q1 B, Q2 A, Q3 A") - the note's … |
+  | `a33ede76` | `1f6aaaed` | feat(13.3b): Task 1 - migration 0233 (member_attribution read BY CODE, 13.2 D2) and … |
+  | `6f13a968` | `e86431be` | feat(13.3b): Task 2.3 - the switch field_worker_people_list, admitted to the … |
+  | `fbc9bd24` | `0483675b` | feat(13.3b): Task 2.1 - contracts: the home gains counts (strict, nullable); the … |
+  | `3a5d315e` | `e43bccb7` | feat(13.3b): Tasks 2.2, 2.4, 2.5 - GET /api/v1/field-worker/me/members (the people … |
+  | `81a39e90` | `3332e2a9` | test(13.3b): Task 2.5 - a MEMBER's access token on GET … |
+  | `0d40728e` | `d9b4e65c` | fix(13.3b): Task 4.1 - the refusal LATCH (R13.3a-5, AC13): a stale not-active / … |
+  | `bcb5c9c6` | `d44b6b4c` | feat(13.3b): Task 5.1 / 6.4 - field_worker_app copy for the counts and the people … |
+  | `d32e16ac` | `42bb723b` | feat(13.3b): Task 3 / 6.1 / 6.2 - the phone: the home's four counts and "See the … |
+  | `988377e9` | `bed5f94c` | docs(13.3b): friction-budget - Story 13.3b disposition (no new row: the counts and … |
+  | `7a27b7ea` | `ab3caca5` | fix(13.3b): ci:local attempt 1 findings - the people route declares a bounded limit … |
+  | `68c374ba` | `d05499ed` | records(13.3b): IMPLEMENTED - story v1.5, Status review (Tasks 0.1, 0.4, 1-7; Task … |
+  | `6498a6dd` | `f00e0cd6` | fix(13.3b): F-TB1 - each person row on the people page is ONE labelled unit for a … |
+  | `d5b993fa` | `6851ca85` | records(13.3b): BigDev - "accept V1, make each row one labelled unit for F-TB1": V1 … |
+  | `de4f8e06` | `60fbd705` | fix(13.3b): code review - the counts never hide the worker's code; names on the … |
+  | `45ec4add` | `61ed011c` | records(13.3b): code review - the Review Findings (8 patches applied in de4f8e06, 1 … |

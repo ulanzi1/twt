@@ -110,7 +110,7 @@ afterEach(() => {
 })
 
 describe('the people page — lines (AC11)', () => {
-  it.each(['hi', 'en'] as const)('[%s] the name whole; the joined day (Latin digits) or "Has not finished joining"; the three steps in the RULED words, each one labelled unit', async (locale) => {
+  it.each(['hi', 'en'] as const)('[%s] the name whole; the joined day (Latin digits) or "Has not finished joining"; the three steps in the RULED words', async (locale) => {
     mock.people.mockResolvedValueOnce({
       items: [
         line(1, { name: 'Sita Kumari Devi Prasad Singh', joinedOn: '2026-12-01', identityChecked: true, fee: 'paid', firstContribution: true }),
@@ -125,17 +125,42 @@ describe('the people page — lines (AC11)', () => {
     expect(screen.getByTestId('field-worker-person-0-name')).toHaveTextContent('Sita Kumari Devi Prasad Singh')
     expect(screen.getByTestId('field-worker-person-0-joined').textContent).toMatch(/1 .*2026|December 2026|दिसंबर 2026/)
     expect(screen.getByTestId('field-worker-person-0-joined').textContent).not.toMatch(/[०-९]/)
-    expect(screen.getByTestId('field-worker-person-0-identity')).toHaveAttribute('aria-label', fw('people.identity_yes', locale))
-    expect(screen.getByTestId('field-worker-person-0-fee')).toHaveAttribute('aria-label', fw('people.fee_paid', locale))
-    expect(screen.getByTestId('field-worker-person-0-first-contribution')).toHaveAttribute('aria-label', fw('people.first_contribution_made', locale))
+    expect(screen.getByTestId('field-worker-person-0-identity')).toHaveTextContent(fw('people.identity_yes', locale))
+    expect(screen.getByTestId('field-worker-person-0-fee')).toHaveTextContent(fw('people.fee_paid', locale))
+    expect(screen.getByTestId('field-worker-person-0-first-contribution')).toHaveTextContent(fw('people.first_contribution_made', locale))
     // A line with no name shows no name slot at all; before Submit — the unfinished line.
     expect(screen.queryByTestId('field-worker-person-1-name')).toBeNull()
     expect(screen.getByTestId('field-worker-person-1-joined')).toHaveTextContent(fw('people.not_joined', locale))
-    expect(screen.getByTestId('field-worker-person-1-fee')).toHaveAttribute('aria-label', fw('people.fee_not_paid_optional', locale))
-    expect(screen.getByTestId('field-worker-person-2-fee')).toHaveAttribute('aria-label', fw('people.fee_not_paid', locale))
-    expect(screen.getByTestId('field-worker-person-2-identity')).toHaveAttribute('aria-label', fw('people.identity_not_yet', locale))
-    expect(screen.getByTestId('field-worker-person-2-first-contribution')).toHaveAttribute('aria-label', fw('people.first_contribution_not_yet', locale))
+    expect(screen.getByTestId('field-worker-person-1-fee')).toHaveTextContent(fw('people.fee_not_paid_optional', locale))
+    expect(screen.getByTestId('field-worker-person-2-fee')).toHaveTextContent(fw('people.fee_not_paid', locale))
+    expect(screen.getByTestId('field-worker-person-2-identity')).toHaveTextContent(fw('people.identity_not_yet', locale))
+    expect(screen.getByTestId('field-worker-person-2-first-contribution')).toHaveTextContent(fw('people.first_contribution_not_yet', locale))
     expect(screen.queryByTestId('field-worker-people-more')).toBeNull()
+  })
+
+  it.each(['hi', 'en'] as const)('[%s] F-TB1 (BigDev) — each ROW is ONE labelled unit: name, join line, the three steps, in screen order; a nameless row has no name part; the steps are NOT separate units', async (locale) => {
+    mock.people.mockResolvedValueOnce({
+      items: [
+        line(1, { name: 'Sita Devi', joinedOn: '2026-12-01', identityChecked: true, fee: 'paid', firstContribution: true }),
+        line(2, { name: null, joinedOn: null, fee: 'not_paid_optional' }),
+      ],
+      nextCursor: null,
+    })
+    renderIn(locale)
+    await settle()
+    const row0 = screen.getByTestId('field-worker-person-0')
+    const joined0 = screen.getByTestId('field-worker-person-0-joined').textContent
+    expect(row0).toHaveAttribute(
+      'aria-label',
+      ['Sita Devi', joined0, fw('people.identity_yes', locale), fw('people.fee_paid', locale), fw('people.first_contribution_made', locale)].join(', '),
+    )
+    expect(screen.getByTestId('field-worker-person-1')).toHaveAttribute(
+      'aria-label',
+      [fw('people.not_joined', locale), fw('people.identity_not_yet', locale), fw('people.fee_not_paid_optional', locale), fw('people.first_contribution_not_yet', locale)].join(', '),
+    )
+    for (const part of ['identity', 'fee', 'first-contribution']) {
+      expect(screen.getByTestId(`field-worker-person-0-${part}`)).not.toHaveAttribute('aria-label')
+    }
   })
 
   it('the joined day is the CALENDAR day sent (formatted as UTC — a phone behind UTC never shows the day before)', async () => {

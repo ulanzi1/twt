@@ -3,8 +3,9 @@
 //
 // One row per person who entered the worker's code: the NAME when the server sent one (whole — ⛔ `numberOfLines`, ⛔ an ellipsis), the
 // day they joined (Latin digits, the locale's month, formatted as a UTC calendar day — `lib/field-worker-people-format.ts`) or the line
-// "Has not finished joining", and the three steps as icon + text with the Panel's RULED words (each step one accessible unit; colour is
-// supplementary — token colours only). ⛔ A phone, an ID, a document, a status, a reason: the line is exactly what the server sends.
+// "Has not finished joining", and the three steps as icon + text with the Panel's RULED words (colour is
+// supplementary — token colours only). Each ROW is ONE labelled unit for a screen reader (name, join line, steps — BigDev, F-TB1).
+// ⛔ A phone, an ID, a document, a status, a reason: the line is exactly what the server sends.
 //
 // Paging: keyset "Show more" over a ScrollView `.map` (the `nominee-link-requests.tsx` / `known-people.tsx` shape — ⛔ a FlatList, TR7);
 // every empty / loading / error / offline / unavailable state is OUTSIDE the list. `useInfiniteQuery` with `retry: false` and `gcTime: 0`
@@ -65,9 +66,29 @@ function stepsOf(line: FieldWorkerPersonLine): Array<{ key: string; done: boolea
   ]
 }
 
+/**
+ * ONE labelled unit per person (BigDev 2026-12-08, F-TB1 of the device pass: "make each row one labelled unit"): a screen reader stops
+ * once per row and hears WHOSE line it is with its steps — the name (when sent), the join line, then the three steps in the RULED words,
+ * in screen order. The parts inside are not separately focusable (the steps used to be, and a focus walk skipped the name and the join
+ * line, so a step was heard without its person). Icons are decorative; the words carry the meaning.
+ */
+export function personRowLabel(line: FieldWorkerPersonLine, t: ReturnType<typeof useFieldWorkerT>, locale: string): string {
+  const joined = line.joinedOn !== null ? t('people.joined_on', { date: formatJoinedOn(line.joinedOn, locale) }) : t('people.not_joined')
+  return [...(line.name !== null ? [line.name] : []), joined, ...stepsOf(line).map((s) => t(s.key))].join(', ')
+}
+
 function PersonRow({ line, index, t, locale }: { line: FieldWorkerPersonLine; index: number; t: ReturnType<typeof useFieldWorkerT>; locale: string }) {
   return (
-    <YStack gap="$2" py="$3" borderBottomWidth={1} borderColor="$borderColor" testID={`field-worker-person-${index}`}>
+    <YStack
+      gap="$2"
+      py="$3"
+      borderBottomWidth={1}
+      borderColor="$borderColor"
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={personRowLabel(line, t, locale)}
+      testID={`field-worker-person-${index}`}
+    >
       {line.name !== null ? (
         <Text fontSize="$6" fontWeight="600" testID={`field-worker-person-${index}-name`}>
           {line.name}
@@ -79,15 +100,7 @@ function PersonRow({ line, index, t, locale }: { line: FieldWorkerPersonLine; in
       {stepsOf(line).map((s) => {
         const Icon = s.done ? CheckCircle : Circle
         return (
-          <XStack
-            key={s.id}
-            gap="$2"
-            items="center"
-            accessible
-            accessibilityRole="text"
-            accessibilityLabel={t(s.key)}
-            testID={`field-worker-person-${index}-${s.id}`}
-          >
+          <XStack key={s.id} gap="$2" items="center" testID={`field-worker-person-${index}-${s.id}`}>
             <Icon size={18} color={s.done ? '$green11' : '$gray11'} />
             <Text shrink={1}>{t(s.key)}</Text>
           </XStack>

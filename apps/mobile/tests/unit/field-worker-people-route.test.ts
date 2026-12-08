@@ -27,4 +27,12 @@ describe('the people page routes (Story 13.3b)', () => {
     expect(people).toMatch(/useInfiniteQuery\(\{[\s\S]*?retry: false,[\s\S]*?gcTime: 0,/)
     expect(people).not.toMatch(/import[^\n]*\bFlatList\b/) // ⛔ a FlatList (TR7) — the header comment names it, so the IMPORT is pinned
   })
+
+  // F-TB1 (BigDev, 2026-12-08): the ROW is the one accessible unit; a step must not become a separate one again (the jsdom tamagui mock
+  // drops `accessible`, so this source pin carries it; the device pass proves the focus).
+  it('the row is `accessible` with the row label; no step carries `accessible`', () => {
+    const row = people.slice(people.indexOf('function PersonRow('), people.indexOf('export default function'))
+    expect(row).toMatch(/accessible\s+accessibilityRole="text"\s+accessibilityLabel=\{personRowLabel\(line, t, locale\)\}/)
+    expect((row.match(/\baccessible\b/g) ?? []).length).toBe(1)
+  })
 })

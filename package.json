@@ -69,6 +69,8 @@
     "field-worker-move-request:test": "vitest run scripts/field-worker-move-request-invariant",
     "field-worker-ending-appeal:check": "tsx scripts/field-worker-ending-appeal-invariant/check.ts",
     "field-worker-ending-appeal:test": "vitest run scripts/field-worker-ending-appeal-invariant",
+    "field-worker-visit-plan:check": "tsx scripts/field-worker-visit-plan-invariant/check.ts",
+    "field-worker-visit-plan:test": "vitest run scripts/field-worker-visit-plan-invariant",
     "survey-advisory:check": "tsx scripts/survey-advisory-invariant/check.ts",
     "survey-advisory:test": "vitest run scripts/survey-advisory-invariant",
     "governance-boundary:check": "tsx scripts/governance-boundary/check.ts",

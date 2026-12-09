@@ -42,7 +42,7 @@ NUMBERS — read 2026-12-08 across every local and `origin` ref. Each is a FLOOR
 
 # Story 13.3c: A Field Worker Plans Their Own Visits
 
-Status: review
+Status: done
 
 ## ⭐⭐ WHAT THIS STORY IS, IN ONE PARAGRAPH
 
@@ -705,9 +705,10 @@ of the in-write 403, 404, 409 and 422. The list
     offline; the result decides AC11's "Closed by") → TalkBack: the offline line spoken once → sign out (copies gone); font 2.0 and 360 dp
     (`wm size` / `wm density`, reset after); BigDev reads the Hindi.
   - **Pass 2, 2026-12-09 (the committed round-3 build): run, per leg in the Debug Log below ("Task 8 — device pass 2"); every leg run PASSED, two observations and three legs NOT run on the device are named there.**
-- [ ] **Task 9 — records at landing** (AC 13) — written AFTER the fast-forward (the 13.3a / 13.3b precedent): Row 64 (d) + the QC1 (A)
+- [x] **Task 9 — records at landing** (AC 13) — written AFTER the fast-forward (the 13.3a / 13.3b precedent): Row 64 (d) + the QC1 (A)
   line + the I10 premise; Row 53 (a); `epics.md` 13.3c → built, C1–C7 named, the 13.3 VARIANCES "analytics" line, the 13.1e correction;
   deferred-work 13.1 C8 (`mayPlanVisits` built) and 13.3b-F-R4-1 (per AC11); KD lines; row `review` → `done`.
+  > ⭐ **DONE 2026-12-09, after the fast-forward (PR #384, `ed2001e1..54909b9a`, 16 commits, `scripts/land.sh 384`; `ci.yml` 42/42 on the PR tip, run 48256832112); `main`'s own run for the push, 48261913729: GREEN 42/42 on attempt 1 (completed 09:05 UTC, 32 min).** Written: roster Row 53 (a) (a fourth place — the visit plans, their events, the phone's `field-worker-visits:<id>` copy) and Row 64 (d) ✅ MET with the no-off-switch line (QC1 (A)) and the I10 premise restated; `epics.md` 13.3c → BUILT with C1–C7 and `-567` named, the Story 13.3 VARIANCES "analytics" line (KD2), the 13.1e dated line (KD1: `13-3c` only); deferred-work 13.1 C8 (`mayPlanVisits` BUILT, `8257bf7a`) and 13.3b-F-R4-1 — **Closed by `23dffef3`** with its caveat stated there (the device repro ran on the build before the code review's rounds and was NOT re-run on the landed tip; the cause stayed unproven); KD3 stays Row 64 (c), KD4 / KD5 have no owner (unchanged). Row `13-3c` `review` → `done`.
 
 ## Dev Notes
 
@@ -1157,6 +1158,7 @@ HEAD `4ef007b1`, NOT committed — the tree is the working copy; nothing pushed)
 
 - **v1.6 — 2026-12-09 — CODE REVIEW ROUND 3.** BigDev: *"yes, run the review on the round-2 patches"*, then *"apply all the patches"*. Three fresh read-only layers over the round-2 diff (24 files, 1,234 lines): no HIGH, no regression, D1 matches `-567` clause by clause, and the counts guard's EXTRACTION is behaviour-preserving (all three layers, against the committed BEFORE). The reviewer RAN the claimed survivors and reproduced both "Show more" defects. 9 patches (3 MEDIUM), 7 dismissed, 0 decisions — ALL applied. ⚠ Corrections to the record: the round-2 notes' "every leg proven RED" and "64 files linted", the 2026-12-09c ledger line, the five / six / seven counts. Status `review`; owed: `ci:local`, a device pass, the commit of the build, an independent review of the round-3 patch diff.
 - **v1.7 — 2026-12-09 — DEVICE PASS 2 (the committed round-3 build).** BigDev: *"do the device pass"*. Pixel_9 AVD, Hindi, run by the session; recorded per leg in the Debug Log (Task 8, pass 2). PASS on every leg run; two things OBSERVED and not diagnosed (the TalkBack-only ~3 min "loading" after a dropped list GET; the stock H1 title clipping a reph at font 2.0) and three legs NOT run on the device (IST midnight, the 404 / 409 closed-visit invalidation, TalkBack heading navigation) are said so. No code or copy changed in this pass. Row stays `review`.
+- **v1.8 — 2026-12-09 — LANDED and Task 9.** BigDev: *"fast-forward main once CI is green"*, then *"yes, write the Task 9 records"*. PR #384, `ed2001e1..54909b9a`, 16 commits, `scripts/land.sh 384`; `ci.yml` 42/42 on the PR tip, run 48256832112 (the decision `-568` and the ledger lines rode the same push). `main`'s own run for the push, 48261913729: GREEN 42/42 on attempt 1 (completed 09:05 UTC, 32 min). Records: Row 53 (a), Row 64 (d) ✅ MET, `epics.md` (BUILT, the VARIANCES line, 13.1e), deferred-work (13.1 C8; 13.3b-F-R4-1 Closed by `23dffef3`, caveat stated), the ledger. Status `done`. Owed, unchanged: `ci:local` on a fresh container; the optional independent look at the round-3 patch diff; the pre-launch accessibility audit is ⛔ scheduled by anything here.
 
 ### Review Findings
 

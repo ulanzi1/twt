@@ -8371,6 +8371,8 @@ losing the history the Panel asked to keep (`-441`: "Keep the full log of field 
 > `field_workers (pariwar_id, field_worker_id)`) are `ON DELETE no action` (the 0200 / 0202 precedent), so deleting a `field_workers` row is
 > BLOCKED while its link or index row exists. Only the two `users` FKs cascade (`field_worker_logins_user_fk`,
 > `field_worker_refresh_tokens_user_fk`). This story's clear order therefore matters: the link and the index row go before the worker row.
+>
+> ⭐ **2026-12-09 — a CORRECTION to the 2026-12-06 line above, by name** (Story 13.3c, KD1; recorded at its landing, PR #384, `54909b9a`; the line above is not edited). *"`field_worker_visit_plans` rows (built by `13-3a` / `13-3c`)"* → built by **`13-3c` only** (`13-3a` builds no visit table). What the removal must reach for visit plans, as built: the rows of `field_worker_visit_plans` (migration `0234`) AND the `field_worker_visit.*` events on each visit's own stream in the append-only `events_log`. The table's worker FK is `ON DELETE no action` and a no-delete / no-truncate trigger pair refuses any delete — so deleting a worker row is BLOCKED while a plan exists, and this story's guard replacement must replace that trigger for these rows, and say what the events become, before the removal can run. A visit plan holds no third party's name or number. This story's create-story decides.
 
 ### Story 13.1f: A Mistaken Ending Is Undone, a Disputed One Is Appealed, and a Returning Field Worker Is Linked to Their Old Record — the Registering Officer Is Shown an Ended Worker's Number `[SURFACE]`
 
@@ -8547,6 +8549,8 @@ So that I can work effectively without a desktop or back-office tools.
 > - **"per-member qualification state"** → three steps only, ⛔ name, ⛔ date — the Panel's Q1 (note
 >   `trustee-panel-routing-note-2026-12-06-13-3-field-worker-app.md`, WRITTEN, ⛔ SENT) decides; `13-3b`'s go-live waits (Row 64 (a)).
 
+> ⭐ **2026-12-09 — one more VARIANCE, by name** (Story 13.3c, KD2; recorded at its landing, PR #384, `ed2001e1..54909b9a`, 16 commits, `scripts/land.sh 384`). The epic's *"records dispatch activity for analytics"* is NOT BUILT by `13-3c`: a worker's plans are read by the worker alone (⛔ an officer view, ⛔ an activity-analytics reader — the Panel's §0 edge 2) and the `field_worker_visit.*` events are the worker's own record, ⛔ a reporting feed. Owner: none (observed, ⛔ planned); Story 13.4's create-story should know it. The block's text is kept as written.
+
 ### Story 13.3a: A Field Worker Signs In on Their Own Phone and Sees Their Own Code `[SURFACE]`
 
 > ⚠ **Added 2026-12-06** by BigDev (*"Split into 3 (Recommended)"*, Story 13.3's QE1), under [`2026-12-06-554`](../../.decision-log.md#decision-2026-12-06-554). The row is
@@ -8660,6 +8664,8 @@ my week.
 helpline meaning, unbuilt); a plan holds a date (today to today + 90, IST), a kind, expected people, and on completion the people met —
 ⛔ free text, ⛔ a person's name, ⛔ GPS; the worker's district is a snapshot; done and cancelled are final; writes need a network; events
 on the plan's own record, ⛔ the worker's lifecycle; ⛔ reader other than the worker.
+
+> ⭐ **2026-12-09 — BUILT and LANDED on `main`** (PR #384, `ed2001e1..54909b9a`, 16 commits, `scripts/land.sh 384`; `ci.yml` 42/42 on the PR tip, run 48256832112). Built: migration `0234` (`field_worker_visit_plans`, projector-only — a guard trigger and a no-delete / no-truncate pair); the four events `field_worker_visit.planned / changed / completed / cancelled` on each visit's own stream; five routes under `field_worker.self_plan` (plan, the list with two keyset views, change, complete, cancel) with a per-worker write rate limit; `/me` with `nextVisits`; the phone's "Your visits" on the home, the visits screen and the plan / change / mark-done / cancel form; the `field-worker-visit-plan-invariant` gate; the fix of 13.3b-F-R4-1. Variances from this block, each by name in the story (C1–C7): C1 the events are `field_worker_visit.*` (the parent's `field_worker.visit_*` would break the lifecycle coverage); C2 one POST route per act, ⛔ PATCH; C3 a closed visit is 409 `field_worker.visit_closed`; C4 a bounded `limit` and two keyset views; C5 each write re-reads the worker's state inside its own transaction; C6 the offline list is page 1 of `upcoming` plus `nextVisits` in the home copy; C7 a malformed request is 400, ⛔ 422 (`-566`). And `-567`: when the visits read fails, `/me` answers 200 with `nextVisits: null`, superseding `-565` QC2 (g)'s "never null" by name. No off-switch of its own (QC1 (A)). Go-live: roster Row 64 (c), (e) — (d) is MET (all three rows landed). The text above is kept as written.
 
 ### Story 13.3d: A Field Worker's Mobile Number Cannot Also Be Used to Join as a Member While They Are a Field Worker `[PRIMITIVE]`
 

@@ -51,6 +51,8 @@ import {
   FieldWorkerFullSession,
   FieldWorkerSelfHome,
   FieldWorkerSelfPeoplePage,
+  FieldWorkerVisitResponse,
+  FieldWorkerVisitsPage,
   MemberFullSession,
   MemberHomeSectionsResponse,
   MemberIdentityCheckNoticeResponse,
@@ -1248,6 +1250,18 @@ export type FieldWorkerHome = z.output<typeof FieldWorkerSelfHome>;
 /** Story 13.3b — one page of the worker's people, and one line of it. */
 export type FieldWorkerPeoplePage = z.output<typeof FieldWorkerSelfPeoplePage>;
 export type FieldWorkerPersonLine = FieldWorkerPeoplePage['items'][number];
+/** Story 13.3c — the worker's own visit plan. */
+export type FieldWorkerVisitsPageResult = z.output<typeof FieldWorkerVisitsPage>;
+export type FieldWorkerVisitItem = FieldWorkerVisitsPageResult['items'][number];
+export type FieldWorkerNextVisitItem = NonNullable<FieldWorkerHome['nextVisits']>[number];
+export type FieldWorkerVisitView = 'upcoming' | 'past';
+export type FieldWorkerVisitKindName = FieldWorkerVisitItem['kind'];
+/** The body of a plan or a change — all three closed fields (Story 13.3c QC2 (h)). */
+export interface FieldWorkerVisitFields {
+  readonly plannedOn: string;
+  readonly kind: FieldWorkerVisitKindName;
+  readonly expectedPeople: number;
+}
 
 export function createFieldWorkerClient(opts: MemberAuthClientOptions) {
   const { call } = createApiCallers(opts);
@@ -1276,6 +1290,35 @@ export function createFieldWorkerClient(opts: MemberAuthClientOptions) {
       if (cursor !== undefined) search.set('cursor', cursor);
       const qs = search.toString();
       return call(`/api/v1/field-worker/me/members${qs === '' ? '' : `?${qs}`}`, FieldWorkerSelfPeoplePage, undefined, true, 'GET');
+    },
+    /** Story 13.3c — one page of one view of the worker's own visits (`cursor` = the previous page's `nextCursor`). */
+    visits(view: FieldWorkerVisitView, cursor?: string): Promise<FieldWorkerVisitsPageResult> {
+      const search = new URLSearchParams({ view });
+      if (cursor !== undefined) search.set('cursor', cursor);
+      return call(`/api/v1/field-worker/me/visits?${search.toString()}`, FieldWorkerVisitsPage, undefined, true, 'GET');
+    },
+    /**
+     * Story 13.3c — the four writes. POST action routes (C2 — this client has no PATCH); the `Idempotency-Key` rides `extraHeaders`. The
+     * caller mints ONE key per payload and resends the SAME key with the SAME payload after an unknown outcome (TR4, TR13). A refusal
+     * surfaces as `ApiError` — key on the CODE (`field_worker.visit_closed`, `.visit_not_found`, `.visit_invalid`, `.visit_limit`).
+     */
+    planVisit(body: FieldWorkerVisitFields, idempotencyKey: string): Promise<{ visit: FieldWorkerVisitItem }> {
+      return call('/api/v1/field-worker/me/visits', FieldWorkerVisitResponse, body, true, 'POST', undefined, { 'idempotency-key': idempotencyKey });
+    },
+    changeVisit(visitId: string, body: FieldWorkerVisitFields, idempotencyKey: string): Promise<{ visit: FieldWorkerVisitItem }> {
+      return call(`/api/v1/field-worker/me/visits/${encodeURIComponent(visitId)}/change`, FieldWorkerVisitResponse, body, true, 'POST', undefined, {
+        'idempotency-key': idempotencyKey,
+      });
+    },
+    completeVisit(visitId: string, body: { readonly metPeople: number }, idempotencyKey: string): Promise<{ visit: FieldWorkerVisitItem }> {
+      return call(`/api/v1/field-worker/me/visits/${encodeURIComponent(visitId)}/complete`, FieldWorkerVisitResponse, body, true, 'POST', undefined, {
+        'idempotency-key': idempotencyKey,
+      });
+    },
+    cancelVisit(visitId: string, idempotencyKey: string): Promise<{ visit: FieldWorkerVisitItem }> {
+      return call(`/api/v1/field-worker/me/visits/${encodeURIComponent(visitId)}/cancel`, FieldWorkerVisitResponse, {}, true, 'POST', undefined, {
+        'idempotency-key': idempotencyKey,
+      });
     },
   };
 }

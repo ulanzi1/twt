@@ -283,6 +283,18 @@ describe('Story 13.1c DTOs', () => {
 });
 
 // ── Story 13.1d — the move request and the notices (`2026-11-08-458` AD6, AD7, AD9; `-460`) ──────────────────────────────────────
+describe('Story 13.3c — the visit plan contract ↔ domain sync-guard (Task 1.6, LOCKSTEP)', () => {
+  it('the kinds, statuses, people bound and page caps equal their @twt/domain sources, in order', async () => {
+    const c = await import('../src/field-workers/index.js');
+    expect([...c.FIELD_WORKER_VISIT_KINDS]).toEqual([...schema.FIELD_WORKER_VISIT_KINDS]);
+    expect([...c.FIELD_WORKER_VISIT_STATUSES]).toEqual([...schema.FIELD_WORKER_VISIT_STATUSES]);
+    expect([...c.FieldWorkerVisitKind.options]).toEqual([...fieldWorker.FIELD_WORKER_VISIT_KINDS]);
+    expect(c.FIELD_WORKER_VISIT_PEOPLE_MAX).toBe(fieldWorker.FIELD_WORKER_VISIT_PEOPLE_MAX);
+    expect(c.FIELD_WORKER_VISIT_LIST_MAX_LIMIT).toBe(fieldWorker.LIST_VISITS_MAX_LIMIT);
+    expect(c.FIELD_WORKER_NEXT_VISITS_MAX).toBe(fieldWorker.NEXT_VISITS_MAX);
+  });
+});
+
 describe('Story 13.1d — contract ↔ domain sync-guard and DTO shapes', () => {
   it('every re-declared tuple equals its @twt/domain source, in order; the list cap is the domain’s', async () => {
     const c = await import('../src/field-workers/index.js');

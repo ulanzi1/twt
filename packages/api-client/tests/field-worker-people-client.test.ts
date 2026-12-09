@@ -23,7 +23,7 @@ describe('createFieldWorkerClient — people() and me()', () => {
     const { calls, impl } = fakeFetch([
       { status: 200, body: { items: [line], nextCursor: 'eyJhIjoiMyJ9' } },
       { status: 200, body: { items: [], nextCursor: null } },
-      { status: 200, body: { district: 'Patna', code: '123456', counts: { usedCode: 1, identityChecked: 0, feePaid: 0, firstContribution: 0 } } },
+      { status: 200, body: { district: 'Patna', code: '123456', counts: { usedCode: 1, identityChecked: 0, feePaid: 0, firstContribution: 0 }, nextVisits: [] } },
     ]);
     const c = createFieldWorkerClient({ baseUrl: 'https://api.test', getAccessToken: () => 'tok', fetchImpl: impl });
     expect(await c.people()).toEqual({ items: [line], nextCursor: 'eyJhIjoiMyJ9' });
@@ -47,5 +47,21 @@ describe('createFieldWorkerClient — people() and me()', () => {
     expect(err).toBeInstanceOf(ApiError);
     expect((err as ApiError).code).toBe('field_worker.people_unavailable');
     await expect(c.people()).rejects.toThrow();
+  });
+
+  it('I10 (code review 2026-12-09) — a 13.3a / 13.3b-shaped /me body (NO nextVisits) fails the client’s parse: the installed-client premise, from the client’s side', async () => {
+    const counts = { usedCode: 1, identityChecked: 0, feePaid: 0, firstContribution: 0 };
+    const { impl } = fakeFetch([
+      { status: 200, body: { district: 'Patna', code: '123456', counts } },
+      { status: 200, body: { district: 'Patna', code: '123456', counts: null } },
+      { status: 200, body: { district: 'Patna', code: '123456', counts, nextVisits: [] } },
+      { status: 200, body: { district: 'Patna', code: '123456', counts, nextVisits: null } },
+    ]);
+    const c = createFieldWorkerClient({ baseUrl: 'https://api.test', getAccessToken: () => 'tok', fetchImpl: impl });
+    await expect(c.me()).rejects.toThrow();
+    await expect(c.me()).rejects.toThrow();
+    expect((await c.me()).nextVisits).toEqual([]);
+    // Decision `2026-12-09-567` — `null` ("could not be read just now") parses and stays `null`; it is ⛔ turned into `[]`.
+    expect((await c.me()).nextVisits).toBeNull();
   });
 });

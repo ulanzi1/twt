@@ -6219,6 +6219,16 @@ const {
   FieldWorkerSelfPersonLine: FieldWorkerSelfPersonLineSchema,
   FieldWorkerSelfPeoplePage: FieldWorkerSelfPeoplePageSchema,
   FieldWorkerSelfPeopleQuery: FieldWorkerSelfPeopleQuerySchema,
+  FieldWorkerVisit: FieldWorkerVisitSchema,
+  FieldWorkerNextVisit: FieldWorkerNextVisitSchema,
+  FieldWorkerVisitParams: FieldWorkerVisitParamsSchema,
+  FieldWorkerVisitPlanBody: FieldWorkerVisitPlanBodySchema,
+  FieldWorkerVisitChangeBody: FieldWorkerVisitChangeBodySchema,
+  FieldWorkerVisitCompleteBody: FieldWorkerVisitCompleteBodySchema,
+  FieldWorkerVisitCancelBody: FieldWorkerVisitCancelBodySchema,
+  FieldWorkerVisitResponse: FieldWorkerVisitResponseSchema,
+  FieldWorkerVisitsQuery: FieldWorkerVisitsQuerySchema,
+  FieldWorkerVisitsPage: FieldWorkerVisitsPageSchema,
 } = await import('../src/field-workers/index.js');
 const { FieldWorkerFullSession: FieldWorkerFullSessionSchema } = await import('../src/members/auth.js');
 const fieldWorkerSelfComponents = {
@@ -6230,6 +6240,15 @@ const fieldWorkerSelfComponents = {
   FieldWorkerSelfCounts: FieldWorkerSelfCountsSchema.openapi('FieldWorkerSelfCounts'),
   FieldWorkerSelfPersonLine: FieldWorkerSelfPersonLineSchema.openapi('FieldWorkerSelfPersonLine'),
   FieldWorkerSelfPeoplePage: FieldWorkerSelfPeoplePageSchema.openapi('FieldWorkerSelfPeoplePage'),
+  // Story 13.3c — the worker's own visit plan.
+  FieldWorkerVisit: FieldWorkerVisitSchema.openapi('FieldWorkerVisit'),
+  FieldWorkerNextVisit: FieldWorkerNextVisitSchema.openapi('FieldWorkerNextVisit'),
+  FieldWorkerVisitPlanBody: FieldWorkerVisitPlanBodySchema.openapi('FieldWorkerVisitPlanBody'),
+  FieldWorkerVisitChangeBody: FieldWorkerVisitChangeBodySchema.openapi('FieldWorkerVisitChangeBody'),
+  FieldWorkerVisitCompleteBody: FieldWorkerVisitCompleteBodySchema.openapi('FieldWorkerVisitCompleteBody'),
+  FieldWorkerVisitCancelBody: FieldWorkerVisitCancelBodySchema.openapi('FieldWorkerVisitCancelBody'),
+  FieldWorkerVisitResponse: FieldWorkerVisitResponseSchema.openapi('FieldWorkerVisitResponse'),
+  FieldWorkerVisitsPage: FieldWorkerVisitsPageSchema.openapi('FieldWorkerVisitsPage'),
 } as const;
 for (const [name, schema] of Object.entries(fieldWorkerSelfComponents)) {
   registry.register(name, schema);
@@ -6272,7 +6291,10 @@ registry.registerPath({
     'The worker’s bearer (`typ: field_worker_access`); the target is the worker registration the token names, checked against the link ' +
     'and the worker’s `self` grant on every request (never an id from the path, query or body). `field_worker.self_read` on the `self` ' +
     'dimension. The state is re-read on every request. Story 13.3b: `counts` — over every person who entered the worker’s code (before ' +
-    'Submit included) — or `null` while the Pariwar’s `field_worker_people_list` switch is off or cannot be read. `Cache-Control: no-store`.',
+    'Submit included) — or `null` while the Pariwar’s `field_worker_people_list` switch is off or cannot be read. Story 13.3c: ' +
+    '`nextVisits` — up to 3 of the worker’s own planned visits dated on or after today (IST), soonest first; `[]` is none planned, and ' +
+    '`null` means the list could not be read just now (the code, the district and the counts are still answered). ' +
+    '`Cache-Control: no-store`.',
   tags: ['field-worker-self'],
   responses: {
     200: { description: 'The worker’s home', content: jsonOf(fieldWorkerSelfComponents.FieldWorkerSelfHome) },
@@ -6306,6 +6328,99 @@ registry.registerPath({
     503: errorResponse('field_worker.decrypt_unavailable — the key service is unavailable; retry'),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
+
+// Story 13.3c — the worker's OWN visit plan (`2026-12-06-554` item 11; `2026-12-08-565` C1–C6, QC2; `2026-12-08-566` C7). Closed fields
+// only. The FOUR new error codes: 404 `field_worker.visit_not_found`, 409 `field_worker.visit_closed`, 422 `field_worker.visit_invalid`
+// (the IST window, or complete before the date — ONLY those), 422 `field_worker.visit_limit`. Every malformed request is 400
+// `request.validation` (C7). Each route: `field_worker.self_plan` on `self` and a per-worker rate limit.
+const fieldWorkerVisitTags = ['field-worker-self'];
+const fieldWorkerVisitAuth = {
+  401: errorResponse('auth.session_required'),
+  403: errorResponse('field_worker.not_active (also re-checked inside the write) · authz.forbidden'),
+  429: errorResponse('Rate limited (per worker)'),
+};
+// The READ has no write to re-check inside: its 403 says only what it is.
+const fieldWorkerVisitReadAuth = {
+  ...fieldWorkerVisitAuth,
+  403: errorResponse('field_worker.not_active · authz.forbidden'),
+};
+const fieldWorkerVisitWrite400 = errorResponse('request.validation · field_worker.idempotency_key_required');
+const fieldWorkerVisitActOn = (act: string, summary: string, description: string, body: Parameters<typeof jsonOf>[0], invalid422: string | null) => {
+  registry.registerPath({
+    method: 'post',
+    path: `/api/v1/field-worker/me/visits/{visitId}/${act}`,
+    summary,
+    description,
+    tags: fieldWorkerVisitTags,
+    request: { params: FieldWorkerVisitParamsSchema, body: { content: jsonOf(body), required: true } },
+    responses: {
+      200: { description: 'The visit as it now stands', content: jsonOf(fieldWorkerSelfComponents.FieldWorkerVisitResponse) },
+      400: fieldWorkerVisitWrite400,
+      ...fieldWorkerVisitAuth,
+      404: errorResponse('field_worker.visit_not_found — not this worker’s visit, or none (never 403, never "closed")'),
+      409: errorResponse('field_worker.visit_closed — the visit is already done or cancelled · field_worker.idempotency_in_progress'),
+      ...(invalid422 === null ? {} : { 422: errorResponse(invalid422) }),
+    } as Parameters<typeof registry.registerPath>[0]['responses'],
+  });
+};
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/field-worker/me/visits',
+  summary: 'Field worker visits — one view of the worker’s own visit plan (upcoming or past), a keyset page',
+  description:
+    'The worker’s bearer; `field_worker.self_plan` on the `self` dimension with the guard’s worker id. `view=upcoming`: planned visits, ' +
+    'date-passed first, then today, then later; `view=past`: done or cancelled, newest date first. `view` is required. A keyset page of ' +
+    'at most 25 (`limit` 1–25); `cursor` is the previous page’s `nextCursor` (opaque). Nobody but the worker reads a plan’s content. ' +
+    '`Cache-Control: no-store`.',
+  tags: fieldWorkerVisitTags,
+  request: { query: FieldWorkerVisitsQuerySchema },
+  responses: {
+    200: { description: 'A page of the worker’s visits', content: jsonOf(fieldWorkerSelfComponents.FieldWorkerVisitsPage) },
+    400: errorResponse('field_worker.cursor_invalid · request.validation'),
+    ...fieldWorkerVisitReadAuth,
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/field-worker/me/visits',
+  summary: 'Field worker visits — plan a visit (a date in the next 90 days, a kind, the people expected)',
+  description:
+    '`Idempotency-Key` required (a replay answers the first visit and writes nothing). The worker’s district at this moment is kept on ' +
+    'the visit. The date must be today to today + 90 (IST); at most 100 planned visits are held at once. Records ' +
+    '`field_worker_visit.planned` on the visit’s own stream and one audit line (ids only). 201.',
+  tags: fieldWorkerVisitTags,
+  request: { body: { content: jsonOf(fieldWorkerSelfComponents.FieldWorkerVisitPlanBody), required: true } },
+  responses: {
+    201: { description: 'The planned visit', content: jsonOf(fieldWorkerSelfComponents.FieldWorkerVisitResponse) },
+    400: fieldWorkerVisitWrite400,
+    ...fieldWorkerVisitAuth,
+    409: errorResponse('field_worker.idempotency_in_progress'),
+    422: errorResponse('field_worker.visit_invalid — the date is outside today … today + 90 (IST) · field_worker.visit_limit — 100 planned visits are held'),
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+fieldWorkerVisitActOn(
+  'change',
+  'Field worker visits — change a planned visit (a new date in the window, the kind, the people expected)',
+  '`Idempotency-Key` required. All three fields are sent; a change that changes nothing is allowed and recorded. Records ' +
+    '`field_worker_visit.changed`. A visit already done or cancelled is 409.',
+  fieldWorkerSelfComponents.FieldWorkerVisitChangeBody,
+  'field_worker.visit_invalid — the new date is outside today … today + 90 (IST)',
+);
+fieldWorkerVisitActOn(
+  'complete',
+  'Field worker visits — mark a planned visit done, with the people met',
+  '`Idempotency-Key` required. Only on or after the visit’s date (IST). Records `field_worker_visit.completed`. A visit already done ' +
+    'or cancelled is 409.',
+  fieldWorkerSelfComponents.FieldWorkerVisitCompleteBody,
+  'field_worker.visit_invalid — the visit’s date (IST) has not come yet',
+);
+fieldWorkerVisitActOn(
+  'cancel',
+  'Field worker visits — cancel a planned visit',
+  '`Idempotency-Key` required; the body is `{}`. Records `field_worker_visit.cancelled`. A visit already done or cancelled is 409.',
+  fieldWorkerSelfComponents.FieldWorkerVisitCancelBody,
+  null,
+);
 
 const generator = new OpenApiGeneratorV31(registry.definitions);
 

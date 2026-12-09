@@ -1,5 +1,9 @@
 # Trustee Panel routing note — bringing a field worker back on a new number: an undo after a mistake, what the worker is sent, who may do it, and the credit while they wait
 
+> **Status: SENT and RULED 2026-12-09 — [Decision 2026-12-09-573](../../.decision-log.md#decision-2026-12-09-573)** (Trustee-ratified, DR + KB;
+> relayed by BigDev). The SENT line below is kept.
+> **Status: SENT 2026-12-09** (BigDev: *"Sent, not recorded"*). Not recorded: the channel and the send time. The text sent is this file as
+> committed at `3f54264b`. The original status line follows.
 > **Status (as written): WRITTEN 2026-12-09, ⛔ SENT.** A follow-up to your ruling of 9 December on the appeal of a field worker whose mobile
 > number now belongs to a member ([Decision 2026-12-09-571](../../.decision-log.md#decision-2026-12-09-571), Q2), written for row `13-3e`
 > (which builds that ruling) — ⛔ yet built. BigDev's build decisions for it are
@@ -42,10 +46,19 @@ They are questions about people, ⛔ about code.
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-09 — Decision `2026-12-09-573` (Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new decision
-> id. ⭐ Everything below is then kept **unedited** as the questions **as they were put** ([[feedback_supersede_never_reinterpret]]).
+> As relayed by BigDev: *"by DR and KB / Q1 A, Q2 A, Q3 B, Q A"* — the fourth answer read as **Q4** on BigDev's confirmation (*"Yes, Q4 A"*).
+>
+> - **Q1 — A** (⛔ our suggestion, which was B): the undo stays refused; the worker appeals, and an allowed appeal brings them back on a new number.
+> - **Q2 — A** (our suggestion — a match): nothing is sent; the officer tells the worker.
+> - **Q3 — B** (⛔ our suggestion, which was A): a super admin may also enter the new number — widens your 9 December words "Pariwar Admin".
+> - **Q4 — A** (our suggestion — a match): teachers who joined with the code are credited from the day the appeal is allowed — extends your
+>   17 November credit ruling to an appeal allowed while the worker is not brought back. Nothing is built for it yet (the credit work).
+> - **T1** drew no objection (silence, ⛔ approval of the words).
+>
+> ⚠ ⛔ NOT covered (see the decision): what the credit work pays and how; whether a worker is told of the credit.
+> Everything below is **unedited** — the questions **as they were put** ([[feedback_supersede_never_reinterpret]]).
 
 ---
 

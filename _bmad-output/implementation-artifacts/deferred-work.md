@@ -4,6 +4,21 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: create-story and the Panel ruling of 13-3e-field-worker-number-change-after-allowed-appeal.md (2026-12-09, `2026-12-09-572` / `-573`)
+
+- **13.3e-KD1 — row `13-1e` (the eight-year removal) meets the new number.** Story 13.3e's migration `0235` REPLACES `0207`'s guard
+  (`field_workers_reject_unguarded_state_write()`, rule (b′) — the number changes on the restoring write only): `13-1e`'s own `CREATE OR REPLACE` must copy
+  `0235`'s body, ⛔ `0207`'s. AND a worker with an `allowed` appeal that waits for a new number (`-571` Q2) must be treated like one with an OPEN appeal
+  (no scrub) — the new-number route never reads the old number (13.3e QE5), so a scrubbed record would otherwise be restorable. Owner: row `13-1e`.
+  Not closed by anything yet.
+
+- **13.3e-KD2 — credit while an allowed appeal waits for a number (`2026-12-09-573` Q4 A, Trustee-ratified).** Teachers who joined with a worker's code
+  while the worker was ended are credited from the day the appeal is ALLOWED — whether or not the worker is ever brought back (extends `-465` Q1 B). An
+  awaiting appeal is `state = 'allowed'` with `undone_event_id: null` (`restore: 'awaits_new_number'`); a later restore is an `ending_undone` with cause
+  `appeal_allowed_new_number`, an undo on appeal. Nothing is built by 13.3e. Owner: the credit rows `13-5` / `13-8` (the hold). Not closed by anything yet.
+
+---
+
 ## Deferred from: the landing of 13-3d-field-worker-and-member-different-numbers.md (2026-12-09, PR #385, `09f0a0db..812c0987`)
 
 > Story 13.3d Task 9.4, written after the landing and after `main`'s run for the push (48327694530) finished green. The code review's own items are the
@@ -15,6 +30,8 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 - **13.3d-KD2 — row `13-1e` (the eight-year removal).** A scrubbed worker's number cannot be decrypted, so the undo and the allowed-appeal check FAIL CLOSED
   (500 `identity_unreadable`, AC7); `13-1e` must keep treating undo and appeal consistently (13.1f C2). Owner: row `13-1e`. Not closed by anything yet.
+  ⭐ 2026-12-09 (Story 13.3e): the new-number route (13.3e) never decrypts the old number, so it does NOT fail closed on a scrubbed record — see
+  `13.3e-KD1` (an allowed appeal that waits for a number is treated like an OPEN one; copy `0235`'s guard body).
 
 - **13.3d-KD3 — a future member "change mobile" (AR-24).** It must take `lockNumberRole` and check `numberHeldByCurrentWorker` — observed, not planned.
   Owner: whoever builds it.
@@ -106,7 +123,8 @@ Tracks findings deferred from code reviews and other quality gates. Each section
   appeal"; an ending made by MISTAKE whose worker has since joined as a member cannot be undone (`-559` (iv) first half stands). BigDev's
   suggestion, to be asked as a non-blocking question: a Super Admin may undo the Pariwar Admin's mistaken ending by entering a new number on the
   same record — it changes WHO undoes (`2026-11-07-454` Q1 A: "The Pariwar Admin may undo"), so it is the Panel's. → owner: row `13-3e`'s
-  create-story note. Not closed by anything yet.
+  create-story note. ✅ **Closed by `2026-12-09-573` Q1 A** (Trustee-ratified, DR + KB, 2026-12-09): the undo on a member's number stays refused; the
+  worker appeals (⛔ BigDev's B, which the note recommended). Nothing to build.
 
 ## Deferred from: device re-pass of 13-3a-field-worker-sign-in-and-own-code.md (2026-12-07 / 12-08, HEAD aeddb218 and 3e79bc60)
 
@@ -1091,7 +1109,7 @@ Carried items C1–C7 of Story 13.1f (created ready-for-dev 2026-11-12, story v1
 
 - **C1 — Stories 13.8 / 13.5: credit for the window a worker was wrongly ended.** `-454` did not rule it and sent it back "with the work that builds the undo"; 13.1f puts it to the Panel (its note, Question 1; roster Row 52 (c)). As built, the as-of read folds a capture inside the ended window to `terminated` — not credited. Trigger: the first attribution recorder's create-story — read the ruling first.
   - **2026-11-23 — the trigger's "first attribution recorder" is Story 3.15 (create-story 2026-11-21), and it builds no credit (3.15 DL11; code review round 2, P8 l).** This item is not addressed by 3.15: it captures and resolves the code and stores neither a held credit nor a window. The trigger passes to Story 13.5's create-story (6-digit signup captures) and Story 13.8's (usernames / eHRMS); owner unchanged.
-- **C2 — Story 13.1e: the undo and the appeal meet the 8-year scrub.** 13.1f's migration `0207` replaces the guard's rule (t) with (t') (only the undo leaves `terminated`). 13.1e's own `CREATE OR REPLACE` must copy `0207`'s body (never `0200` / `0201`), must not scrub a worker with an OPEN appeal, and must stop a scrubbed record from being undone. Trigger: 13.1e create-story.
+- **C2 — Story 13.1e: the undo and the appeal meet the 8-year scrub.** 13.1f's migration `0207` replaces the guard's rule (t) with (t') (only the undo leaves `terminated`). 13.1e's own `CREATE OR REPLACE` must copy `0207`'s body (never `0200` / `0201`), must not scrub a worker with an OPEN appeal, and must stop a scrubbed record from being undone. Trigger: 13.1e create-story. ⭐ 2026-12-09 (Story 13.3e, `-572`): copy `0235`'s body (it replaces `0207`'s), and treat an `allowed` appeal that waits for a new number like an OPEN one — `13.3e-KD1`.
 - **C3 — Story 13.6: endings for conduct.** Whether an undo or an appeal reaches an ending for conduct, and who hears it (`-454`, "does NOT cover"); and whether a conduct reason is shown to a second officer on 13.1f's shown-number line (the Panel's when 13.6 adds the reasons). Trigger: 13.6 create-story.
 - **C4 — Notices of an undo or an appeal's outcome to the officers.** 13.1f writes none (an in-app kind would need 13.1d's notice CHECK widened and, for email, a 13.1g kind under ADR-0045). Trigger: an officer asks, or the Panel's answer to 13.1f's note Question 3 needs one.
 - **C5 — Story 13.3: a worker's own view** of their appeal and of the link to their earlier record (no login today). Trigger: 13.3 create-story.

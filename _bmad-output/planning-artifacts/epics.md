@@ -8360,6 +8360,10 @@ losing the history the Panel asked to keep (`-441`: "Keep the full log of field 
 
 > 📝 **POINTER (2026-11-16, Story 13.1f C2).** 13.1f's migration `0207` replaces the guard's terminal rule (t) by (t') (an undo-shaped UPDATE only): this story's guard replacement must copy `0207`'s body, not `0201`'s; it must not scrub a worker with an OPEN ending appeal; and a scrubbed record must not be undone (it adds the marker and narrows (t')). See `deferred-work.md` (13.1f C2). Annotation only.
 
+> 📝 **POINTER (2026-12-09, Story 13.3e KD1; annotation only — nothing above is edited).** Story 13.3e's migration `0235` REPLACES `0207`'s guard
+> (rule (b′): the mobile changes on the restoring write only): this story's guard replacement must copy `0235`'s body, not `0207`'s; and a worker with an
+> `allowed` appeal waiting for a new number (`2026-12-09-571` Q2) must be treated like one with an OPEN appeal (no scrub). `deferred-work.md` `13.3e-KD1`.
+
 > ⭐ **2026-12-06** (Story 13.3, under [`2026-12-06-554`](../../.decision-log.md#decision-2026-12-06-554) — 13.3 KD10): the eight-year removal must also reach what Story 13.3's rows add for a
 > worker — the worker's `users` row, `field_worker_logins` link, worker refresh tokens, `field_worker_login_index` row and
 > `field_worker_visit_plans` rows (built by `13-3a` / `13-3c`). The link table's keys cascade from both `field_workers` and `users`. This
@@ -8735,6 +8739,13 @@ belongs to a member, refused if a live worker of the Pariwar holds it — under 
 number; (v) appeals left open by row `13-3d`'s interim can be allowed once this lands. Not covered (its create-story's Panel note): an UNDO on a
 member's number — BigDev's suggestion that a Super Admin may undo the Pariwar Admin's mistaken ending with a new number; whether the worker is
 told of the new number or sent their code on it.
+
+> 📝 **CREATE-STORY (2026-12-09, `bmad-create-story 13.3e`; story `13-3e-field-worker-number-change-after-allowed-appeal` v1.0–v1.3, row
+> `ready-for-dev`; annotation only — nothing above is edited).** Built decisions: [`2026-12-09-572`](../../.decision-log.md#decision-2026-12-09-572)
+> (QE1–QE9). The "Not covered" points were put to the Panel and RULED [`2026-12-09-573`](../../.decision-log.md#decision-2026-12-09-573): the UNDO on a
+> member's number stays refused (Q1 A); nothing is sent on the new number (Q2 A); a super admin may ALSO enter the new number (Q3 B — widens (ii)'s
+> "Pariwar Admin only"); credit from the day the appeal is allowed (Q4 A — the credit rows). The old number's sign-in entry is replaced and saved sign-ins
+> deleted (`-572`). Migration `0235`; catalog 68 → 69.
 
 ### Story 13.4: Attribution Analytics Dashboard `[SURFACE]`
 

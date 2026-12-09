@@ -33,13 +33,14 @@ acceptance criteria · TR = traps · KD = carried to other owners · PQ = a Pane
 ("13.3d QD5", "13.1f AC6", "13.3d-KD2").
 
 NUMBERS — read 2026-12-09 across every local and `origin` ref (after `git fetch origin`). Each is a FLOOR; a number belongs to the first COMMIT on any branch.
-- Decisions: the newest on every ref is `2026-12-09-571` ⇒ this row's author-commit (Task 0.3) is **>= `2026-12-09-572`** — re-grep every ref and worktree first.
+- Decisions: the newest on every ref is `2026-12-09-571` ⇒ this row's author-commit (Task 0.3) is **>= `2026-12-09-572`** — re-grep every ref and worktree first. **v1.3:** `-572` (`9a08af84`) and `-573`
+  (`c5339d34`) are this row's ⇒ any later decision is **>= `2026-12-09-574`**.
 - Migrations: newest is `0234_field-worker-visit-plans` (journal idx 234; no branch holds 0235+) ⇒ this row takes **`0235`** (I10).
 - Permission catalog: `PERMISSION_CATALOG_VERSION = 68`, 102 keys ⇒ this row bumps to **69 / 103** (ONE new key, `-571` item 2).
 - Roster: highest row is 64 ⇒ this row mints NO row and NO leg; its landing MEETS Row 64 leg (g).
 - Capability bar: `governance_boundary.yaml` `count: 8` ⇒ unchanged (no flag; a permission key is NOT a capability-bar entry).
 - Ledger: `2026-12-09y` is 13.3d's landing (on `origin/main`) ⇒ this row's creation / validation line is **`2026-12-09z`** — the LAST single letter
-  of the day: any later 2026-12-09 line takes `2026-12-09za` … or the next day's `a` ([[project_sprint_status_ledger]]). Re-read the top line on
+  of the day: any later 2026-12-09 line takes `2026-12-09aa` (the `2026-11-21ac` precedent) … or the next day's `a` ([[project_sprint_status_ledger]]). Re-read the top line on
   EVERY ref immediately before each commit.
 -->
 
@@ -53,24 +54,26 @@ The Panel ruled (`2026-12-09-571` Q2, DR + KB): *"The appeal is recorded as allo
 will be able to edit the number in case of appeal and number is being allocated to member."* Today (13.3d's interim, AC6) an appeal hearer who
 presses **Allow** on a worker whose mobile number now belongs to a member gets 409 `field_worker.number_belongs_to_member` and the appeal stays
 OPEN. This row builds the ruling in TWO acts. **(1) The hearer's Allow is RECORDED**: the appeal moves `open → allowed`, the worker STAYS
-`terminated`, and nothing about the worker changes. **(2) A Pariwar Admin — and only a Pariwar Admin — gives the worker a NEW number on the SAME
+`terminated`, and nothing about the worker changes. **(2) A Pariwar Admin — or a super admin (`-573` Q3 B) — gives the worker a NEW number on the SAME
 record**: a new route takes the new number, runs every check a registration runs on a number (the ratified member line; a live worker of this
 Pariwar; under the number-role lock), and in ONE transaction writes the new number, restores the worker exactly as an allowed appeal always did
 (same record, same code, same history — the undo core), moves their sign-in to the new number and deletes every saved sign-in of theirs. It needs
-ONE migration (the identity guard and the sign-in index today forbid a number from ever changing), ONE new permission key (Pariwar Admin; a super
-admin's global grant is refused at the route), and a Panel note with the four questions the ruling left open (Task 0.4).
+ONE migration (the identity guard and the sign-in index today forbid a number from ever changing), ONE new permission key (Pariwar Admin, and a
+super admin by derivation — `-573` Q3 B), and a Panel note with the four questions the ruling left open — SENT and RULED (`-573`).
 
 ## ⭐⭐ Open governance (read first)
+
+⭐⭐ **SENT and RULED 2026-12-09 — `2026-12-09-573`** (Trustee-ratified, DR + KB): *"by DR and KB / Q1 A, Q2 A, Q3 B, Q A"* ("Q A" = Q4 A, BigDev).
 
 | Item | What | State | What THIS row does |
 |---|---|---|---|
 | `-571` Q2 | allowed appeal on a member's number; the PA's number edit | **RULED** (B, widened) | builds it (AC1–AC10) |
-| BigDev's readings of Q2 (`-571`) | "Same record, back on save"; "PA only" = the key's confirm under `-059` B(3); "New row, gates go-live" | **BigDev's, ⛔ the Panel's words** | built as read — **PA only, a MATCH** (BigDev 2026-12-09: *"PA only"*): the route refuses a `global` grant |
-| **PQ1** (was deferred-work `13.3d-PQ5`) | an UNDO (mistake) when the number now belongs to a member | ⏳ OPEN — the Panel's (changes WHO undoes, `-454` Q1 A) | **NOT built.** The undo stays refused (13.3d AC5; `-571` "until ruled"). The note recommends **BigDev's answer B** (a Super Admin undoes with a new number). Non-blocking |
-| **PQ2** | is the worker sent anything on the new number (their code by text), or told only by the officer (`-465` Q3 A)? | ⏳ OPEN — the Panel's | build default: NO text; the officer is reminded "Tell the worker." Non-blocking |
-| **PQ3** | should a super admin ALSO be able to give a new number (as for the four 13.1f keys, `-465` Q5 A)? | ⏳ OPEN — non-blocking | build default: NO (a MATCH of "Pariwar Admin") — nothing widened, so no go-live leg |
-| **PQ4** | credit when an appeal is allowed but the worker is NOT (yet, or ever) brought back (`-465` Q1 B) | ⏳ OPEN — the Panel's ("who is paid") | NOTHING built (no credit code exists — the credit row 13.5 / 13.8 builds the hold); asked now, non-blocking |
-| T1 | the worker's mobile number for the worker app becomes the new one at the save; the old number no longer opens it; every saved sign-in is deleted | told | — |
+| BigDev's readings of Q2 (`-571`) | "Same record, back on save"; "PA only" = the key's confirm under `-059` B(3); "New row, gates go-live" | **BigDev's, ⛔ the Panel's words** | built as read — EXCEPT "PA only", superseded by the Panel's own Q3 B (`-573`) |
+| **PQ1** | an UNDO (mistake) when the number now belongs to a member | ✅ **RULED `-573` Q1 A** (⛔ our suggestion, which was B): the undo stays refused; the worker appeals | nothing to build — 13.3d AC5 stands; I12 |
+| **PQ2** | is the worker sent anything on the new number? | ✅ **RULED Q2 A**: nothing sent; the officer tells the worker | as built |
+| **PQ3** | may a super admin also give a new number? | ✅ **RULED Q3 B** (⛔ our suggestion, which was A): a super admin too | **v1.3:** the key is held by `super_admin` by derivation; ⛔ global-grant refusal (C6, AC4, AC9) |
+| **PQ4** | credit while an allowed appeal waits for a number | ✅ **RULED Q4 A**: credited from the day the appeal is allowed | nothing built here — the credit row builds it (KD2) |
+| T1 | the worker's number for the worker app becomes the new one at the save; the old number no longer opens it; every saved sign-in is deleted | told — no objection | — |
 
 **Go-live:** roster Row 64 leg (g) is MET when this row lands on `main` (dated line at Task 8). PQ1–PQ4 do NOT block go-live: each build default
 restores, sends, widens and credits nothing the ruling did not give.
@@ -79,7 +82,7 @@ restores, sends, widens and credits nothing the ruling did not give.
 
 | Thing | Name |
 |---|---|
-| New key | `field_worker.give_new_number` — granted to `pariwar_admin`; `super_admin` derives it from the catalog, but the route REFUSES a `global` grant (AC9 — the `assertNotGlobalPanel` pattern); catalog 68 → **69** (102 → 103 keys); recorded under `-059` B(3) as `-571` item 2 confirms it, for `pariwar_admin` |
+| New key | `field_worker.give_new_number` — granted to `pariwar_admin`; held by `super_admin` by derivation, like every key (`-573` Q3 B — ⛔ a global-grant refusal); catalog 68 → **69** (102 → 103 keys); `-059` B(3) satisfied for both holders by `-573` Q3 B |
 | New route | `POST /api/v1/p/:pariwarId/field-workers/:fieldWorkerId/new-number` — body `{ mobile, expected_ending_version }`, `Idempotency-Key` required, namespace `field_worker.give_new_number:${p}:${a}:${fieldWorkerId}`; 200 `FieldWorkerLifecycleResult` (no name, no number, no code) |
 | Handler | `apps/api/src/modules/field-worker/new-number-handlers.ts` (new) — `FIELD_WORKER_GIVE_NEW_NUMBER_KEY` |
 | Domain commands | `allowFieldWorkerEndingAppealAwaitingNumber(client, input)` (act 1) and `restoreFieldWorkerOnNewNumber(client, input)` (act 2), both in `packages/domain/src/field-worker/commands.ts`, beside `allowFieldWorkerEndingAppeal` |
@@ -91,7 +94,7 @@ restores, sends, widens and credits nothing the ruling did not give.
 | Sessions | `deleteAllWorkerRefreshTokens(client, fieldWorkerId)` in `apps/api/src/modules/auth/field-worker/field-worker-auth.repo.ts` — `DELETE FROM field_worker_refresh_tokens WHERE field_worker_id = $1` (the member precedent `revokeAllMemberSessions`, which DELETEs) |
 | Migration | `0235_field-worker-new-number-after-appeal.sql`: REPLACE `field_workers_reject_unguarded_state_write()` (0207's body + rule (b′)); `GRANT UPDATE (blind_index)` + an UPDATE policy on `field_worker_login_index` |
 | Writer variable | `app.field_worker_number_writer` — set ONLY by the projector's undo arm for cause `appeal_allowed_new_number`, nested inside the undo writer |
-| New errors | 409 `field_worker.new_number_not_awaited` (a terminated worker with no allowed appeal on their CURRENT ending waiting for a number); 403 `field_worker.give_new_number_pariwar_admin_only` (a `global` grant) |
+| New error | 409 `field_worker.new_number_not_awaited` (a terminated worker with no allowed appeal on their CURRENT ending waiting for a number) |
 | Audit | `field_worker.give_new_number` (the act's intent line); a member refusal writes ONE `field_worker.member_number_refused` line (13.3d QD4's shape; locator `field_worker/<id>`) |
 | Admin | `NewNumberForm.tsx` (new), mounted by `WorkerAppeals.tsx` (Find a worker) on an `allowed` row with `awaits_new_number`; `newNumberGuidance(err)` in `derive.ts`; copy in `i18n-en.ts` (English only, `-571` Q4 A) |
 | Mobile | ⛔ no change (F14) |
@@ -112,7 +115,10 @@ saves the new number the worker stays ended: they cannot sign in to the worker a
 attribution door answers every code alike — `member-attribution/handlers.ts`, "⛔ `acceptsNewAttributions` here"); **whether and from when the
 worker is credited for them is NOT decided here** — `-465` Q1 B says *"Held, and credited if the ending is undone — by mistake or on appeal"* (*"The
 worker loses nothing for an officer's mistake"*), and an appeal allowed but not undone is a new outcome that ruling did not see ⇒ **PQ4** (the
-Panel's; non-blocking — nothing credits anyone until the credit row builds the hold).
+Panel's; non-blocking — nothing credits anyone until the credit row builds the hold). **RULED (`-573` Q4 A): credited from the day the appeal is
+allowed, whether or not the worker comes back** — in the worker's words: *"If your appeal against the end of your work is allowed, the teachers who
+joined with your code while you were ended are credited to you from the day the appeal is allowed, even if you are not brought back."* Built by the
+credit row, not here (KD2).
 
 **Checked against the Niyamavali:** 2026-12-09, `niyamavali.md` and `niyamavali.hi.md` (main checkout, absolute path
 `/Users/dev/Developer/projects/TWT/docs/legal/` — absent from worktrees by design), `grep -ciE`: mobile / phone / मोबाइल / फ़ोन / फोन — **0 and 0**;
@@ -122,6 +128,11 @@ worker's. **Result: SILENT** on field workers, their appeals and mobile numbers.
 
 ## The decisions this story builds on (quoted — re-quote at Task 0.1 by decision id)
 
+- **`2026-12-09-573`** (Trustee-ratified, DR + KB — this row's note) — **Q1 A** the undo on a member's number stays refused, the worker appeals (⛔ our
+  suggestion B); **Q2 A** nothing is sent on the new number, the officer tells the worker; **Q3 B** *"A super admin too, as for the four undo and appeal
+  permissions"* (⛔ our suggestion A) — widens `-571` item 2's "Pariwar Admin", supersedes `-572` item 10 by name; **Q4 A** *"Credited from the day the
+  appeal is allowed"* — extends `-465` Q1 B (the credit row builds it).
+- **`2026-12-09-572`** (author-commit, BigDev) — QE1–QE9 (all A), C1–C6, the supersessions by name; item 10 superseded by `-573` Q3 B.
 - **`2026-12-09-571`** (Trustee-ratified, DR + KB) — **item 2 (Q2)**, as ruled: *"an appeal on a worker whose number now belongs to a member is
   RECORDED AS ALLOWED; the worker needs a NEW number to be brought back; **the Pariwar Admin may edit the worker's number** — only when the appeal is
   allowed and the number belongs to a member."* **BigDev's reading (⛔ the Panel's words):** *"the worker comes back on the SAME record (same code, same
@@ -249,7 +260,7 @@ worker's. **Result: SILENT** on field workers, their appeals and mobile numbers.
 - **F17 — the attribution code** is keyed by worker id (composite FK, 0200) ⇒ "same code" holds with no work.
 - **F18 — `super_admin` derives every key** (`roles.ts`: `permissions: PERMISSION_CATALOG.keys`, `scopeCeiling: 'global'` — the only global role).
   The appeal module already refuses a `global` grant for the Panel's key: `assertNotGlobalPanel` (`ending-appeal-handlers.ts`), and the eligible list
-  filters `scopeDimension !== 'global'` ⇒ "PA only" is buildable by one handler check (AC9).
+  filters `scopeDimension !== 'global'` ⇒ "PA only" was buildable by one handler check — NOT built: the Panel chose a super admin too (`-573` Q3 B).
 - **F19 — the console cannot see Pariwar-level grants.** `GET /auth/session` returns `nationalGrants` only; every field-worker act is shown by STATE and
   the server's 403 shows that act's "no access" line (13.1a C5). `fieldWorkerGuidance(err, surface)` (`Surface` is a closed 7-member union with a
   `NO_ACCESS_KEY: Record<Surface, string>`, pinned by `field-worker-derive.test.ts` "size 7"); `actGuidance` (a `WorkerAct` union feeding
@@ -285,8 +296,9 @@ worker's. **Result: SILENT** on field workers, their appeals and mobile numbers.
   deleted (QE4).
 - **C5 — "(v) appeals left open by 13-3d's interim can be allowed once this lands"** — needs nothing extra: an open appeal is decided through the normal
   `decide` after the landing (AC1). Row 64 leg (g) kept the interim out of production.
-- **C6 — "one new permission … Pariwar Admin"**: a super admin derives every key (F18); "PA only" is built by refusing a `global` grant at the route (the
-  `assertNotGlobalPanel` precedent) — a MATCH of the ruled words (BigDev: *"PA only"*). Whether a super admin should ALSO be able to is PQ3.
+- **C6 — "one new permission … Pariwar Admin"**: a super admin derives every key (F18) and, by the Panel's answer (`-573` Q3 B), KEEPS this one: the key
+  is granted to `pariwar_admin` and held by `super_admin` by derivation; ⛔ a global-grant refusal (v1.1–v1.2 planned one on BigDev's "PA only" — the
+  Panel superseded it).
 
 ## ❓ Build decisions — ANSWERED 2026-12-09 at Task 0.2 (BigDev, one dialog, every answer the recommended (A)); to be recorded in ONE author-commit (Task 0.3), alone, before any code
 
@@ -336,7 +348,7 @@ worker's. **Result: SILENT** on field workers, their appeals and mobile numbers.
   lives with, stated here. Pinned in `number-role-order.test.ts` as a fifth block.
 - **I9 — no number, no hash, in any event payload, audit context or error body** (13.3d I8). The new number reaches the DB only as ciphertext and two keyed
   hashes. (Logs: the existing posture; this row adds no log line carrying the number and does not claim a log-capture test.)
-- **I10 — what moves, and only that.** Migration 0235; catalog 68 → 69; ONE new route; TWO new error codes; the causes tuple 2 → 3; the appeal payload
+- **I10 — what moves, and only that.** Migration 0235; catalog 68 → 69; ONE new route; ONE new error code; the causes tuple 2 → 3; the appeal payload
   widened; the appeal DTO + `awaits_new_number`. ⛔ new table, ⛔ flag, ⛔ new event TYPE, ⛔ scheduled job, ⛔ mobile change, ⛔ roster leg. Capability bar 8.
 - **I11 — fail closed.** A KMS failure (HMAC / encrypt — the unmapped 500), a failing service-pool member read, a guard refusal: nothing is written, the
   worker stays ended, the appeal stays `allowed` / awaiting. Never "restored on doubt".
@@ -367,8 +379,7 @@ shows the read and the command import the SAME export; a mutant of that export t
 **AC4 — the new-number route.** `POST /api/v1/p/:pariwarId/field-workers/:fieldWorkerId/new-number`, `preHandler: perWorker(FIELD_WORKER_GIVE_NEW_NUMBER_KEY)`,
 `Idempotency-Key` required, through `tenantWrite` with namespace `field_worker.give_new_number:${p}:${a}:${fieldWorkerId}`. Order:
 1. `prepare` (no tx): `normalizeMobile(body.mobile)` ⇒ 422 `field_worker.mobile_invalid`.
-2. `run` pre-reads (reads only, no row lock, no audit, no KMS): `authorization.grant.dimension === 'global'` ⇒ 403
-   `field_worker.give_new_number_pariwar_admin_only` (C6); worker exists (403 / 404 as `fieldWorkerActWrite` documents); district not stale (as the
+2. `run` pre-reads (reads only, no row lock, no audit, no KMS; ⛔ a global-grant refusal — `-573` Q3 B): worker exists (403 / 404 as `fieldWorkerActWrite` documents); district not stale (as the
    undo's pre-read); `terminated` (409 `illegal_transition`); `stateEventVersion === expected_ending_version` (409 `ending_changed`); the awaiting appeal
    (I5; 409 `field_worker.new_number_not_awaited`).
 3. `memberHoldsNumber(deps, ctx.scopeTx.client, newE164)` — member HMAC → **`lockNumberRole`** → `memberNumberHeld`; held ⇒ ONE
@@ -409,11 +420,11 @@ of the two columns changes; every 0207 rule still refuses what it refused (copy 
 `appeal_already_decided`; the worker is absent from the eligible list; the admin's "Record an appeal" is hidden. A worker restored then ended AGAIN may
 appeal the NEW ending (positive control).
 
-**AC9 — the permission: Pariwar Admin only.** `field_worker.give_new_number` appended to `SEED_PERMISSION_KEYS` (the field-worker block) with a dated note:
-the REUSE CHECK (no existing key fits — `undo_ending` is a different act), the basis (`-571` item 2, BigDev's reading under `-059` B(3)) — **B(3) satisfied
-for `pariwar_admin` only**; PQ3 open. Catalog 69 / 103 keys (pins move ON PURPOSE). Granted to `pariwar_admin` only in `roles.ts`; `roles.test.ts` holder
-row `['pariwar_admin','super_admin']` (the catalog derivation — unchanged mechanism) PLUS a live route leg: a super admin (global grant) ⇒ 403
-`give_new_number_pariwar_admin_only`, nothing written, no KMS call; `district_admin`, `trustee_panel`, `block_admin` ⇒ 403.
+**AC9 — the permission: the Pariwar Admin and a super admin (`-573` Q3 B).** `field_worker.give_new_number` appended to `SEED_PERMISSION_KEYS` (the
+field-worker block) with a dated note: the REUSE CHECK (no existing key fits — `undo_ending` is a different act), the basis (`-571` item 2 as widened by
+`-573` Q3 B) — **`-059` B(3) satisfied for `pariwar_admin` and `super_admin`** by `-573`. Catalog 69 / 103 keys (pins move ON PURPOSE). Granted to
+`pariwar_admin` in `roles.ts`; `super_admin` by the catalog derivation (unchanged mechanism); `roles.test.ts` holder row `['pariwar_admin','super_admin']`.
+Live route legs: a super admin (global grant) SUCCEEDS; `district_admin`, `trustee_panel`, `block_admin` ⇒ 403, nothing written, no KMS call.
 
 **AC10 — the admin console (English only; curly apostrophes ’ in every value — TR13).**
 - **Decide** (`AppealActions.tsx`): after `allowed`, branch on `r.appeal.awaits_new_number === true`: the done line is `fw.appeals.done.allowedAwaitsNumber`
@@ -471,8 +482,7 @@ under the row lock (pinned); (new-number × registration of the same number in t
 re-worded (*"`null` when refused, or when allowed on a member's number (`appeal.awaits_new_number`)"*). `emit-openapi.ts`: the new route via
 `fieldWorkerActWrite('field_worker.give_new_number', ' · field_worker.ending_changed · field_worker.new_number_not_awaited ·
 field_worker.number_belongs_to_member · field_worker.mobile_already_registered')` (it already documents `illegal_transition`, `authorization_stale`,
-`idempotency_in_progress`, 403 / 404) + 422 `mobile_invalid`; ONE 403 description — the helper's text + `· field_worker.give_new_number_pariwar_admin_only
-(a global grant)` (a second `403:` key after the spread would REPLACE the helper's); the decide route's 409 list DROPS
+`idempotency_in_progress`, 403 / 404) + 422 `mobile_invalid` (⛔ an extra `403:` key — the helper's stands; no global-grant refusal, `-573` Q3 B); the decide route's 409 list DROPS
 `number_belongs_to_member` and its "undoes the ending in the same transaction" description is re-worded; the lodge description's "a refused one bars
 another" re-worded to "a heard one bars another". Admin client `giveFieldWorkerNewNumber` in `apps/admin/src/api/client.ts` + a leg in
 `field-worker-lifecycle-client.test.ts` (path, body, `Idempotency-Key`). `pnpm contracts:emit-openapi` + `contracts:check-openapi-determinism` green; the diff
@@ -497,11 +507,11 @@ HMAC counts (1 / 2), registration's 3, the undo's 1 + 1 decrypt unchanged; capab
     the SAME transaction"* for an allowed appeal on a member's number; `-557` item 2's *"an allowed appeal need ⛔ change"* to the login and 0232's header
     sentence *"⛔ UPDATE, ⛔ DELETE: the number and the Pariwar of a worker never change"* (the row is REPLACED, QE3); 0207's header instruction that row
     13-1e copy 0207's body (now 0235's). ⛔ ratified text superseded. Commit it ALONE before any code. Its §0 line: the author's.
-  - [ ] 0.4 Write the Panel note `_bmad-output/planning-artifacts/trustee-panel-routing-note-<date>-13-3e-new-number-open-points.md` FROM THE TEMPLATE
+  - [x] 0.4 Write the Panel note `_bmad-output/planning-artifacts/trustee-panel-routing-note-<date>-13-3e-new-number-open-points.md` FROM THE TEMPLATE
     (`trustee-panel-routing-note-TEMPLATE.md` — section order, §0, "how much to trust", E1–E4; ⛔ a second note shape) carrying PQ1–PQ4 and T1 as planned
     in Dev Notes. Run every told line through §0 again. Run E4 on the sending tip ("a command that returns EMPTY is a finding"). ⛔ Send it — BigDev sends;
     record "SENT" only once BigDev says so ([[feedback_shown_to_panel_means_sent]]). No new Hindi is planned; if any is added, BigDev reads it first.
-  - [ ] 0.5 `deferred-work.md`: dated lines — `13.3d-PQ5` "owner moved to the 13.3e note (PQ1); not closed"; `13.3d-KD2` "an allowed appeal waiting for a
+  - [x] 0.5 `deferred-work.md`: dated lines — `13.3d-PQ5` "owner moved to the 13.3e note (PQ1); not closed"; `13.3d-KD2` "an allowed appeal waiting for a
     number must be treated like an OPEN one by 13-1e (KD1)"; `13.1f C2` and the `epics.md` 13.1e POINTER: "copy 0235's guard body, not 0207's". Ledger line
     + the row's dated line.
 
@@ -529,8 +539,8 @@ HMAC counts (1 / 2), registration's 3, the undo's 1 + 1 decrypt unchanged; capab
   - [ ] 2.3 `commands.ts`: `allowFieldWorkerEndingAppealAwaitingNumber` (calls `lockAppealForDecision`; asserts `terminated` at `appeal.endingEventVersion`;
     writes only the appeal event — I1) and `restoreFieldWorkerOnNewNumber` (I2, I5: worker row lock → IN ORDER: not `terminated` ⇒ illegal transition;
     version ≠ expected ⇒ ending changed; I5's predicate false ⇒ not awaited — the order AC4 step 6 / AC11 pin → `undoEndingLocked` with the new cause and
-    the sealed pair). `FieldWorkerNewNumberNotAwaitedError` + `FieldWorkerGiveNewNumberGlobalGrantError` + their
-    `mapFieldWorkerError` rows (`apps/api/src/modules/field-worker/errors.ts`).
+    the sealed pair). `FieldWorkerNewNumberNotAwaitedError` + its
+    `mapFieldWorkerError` row (`apps/api/src/modules/field-worker/errors.ts`).
   - [ ] 2.4 Thread an OPTIONAL `newMobile: { ciphertext, blindIndex }` through `undoEndingLocked` → `runLockedTransition` opts →
     `ProjectFieldWorkerTransitionInput`; the projector REQUIRES it for `appeal_allowed_new_number` and REFUSES it for every other event / cause (the
     `approvedByDisplay` guard pattern — a unit leg each way); sets `app.field_worker_number_writer = 'on'` nested inside the undo writer (try / finally
@@ -555,7 +565,7 @@ HMAC counts (1 / 2), registration's 3, the undo's 1 + 1 decrypt unchanged; capab
   - [ ] 3.6 Tests: `number-role.spec.ts` (AC1 flipped legs; the route's member / live-dup / self-exclusion / fail-closed legs; KMS 3 + 1 + 0; no KMS before the
     pre-reads); `number-role-race.spec.ts` (AC11; the mutant); `number-role-order.test.ts` — a fifth block (I8), the "allowed appeal" block REWRITTEN on purpose (it expects `await assertStoredNumberNotAMembers(` in
     `decide`, which becomes `storedNumberHeldByMember`), and `field-worker/new-number-handlers.ts` added to its "no path takes `lockWorkerLogin(`" list; `new-number.spec.ts` (new: AC5, AC6 through the
-    real verify / refresh routes, AC8, AC9's global grant, idempotency); `field-worker-errors.test.ts` (the two codes); the identity-query-path fence green.
+    real verify / refresh routes, AC8, AC9's super admin (allowed) and the refused roles, idempotency); `field-worker-errors.test.ts` (the two codes); the identity-query-path fence green.
 
 - [ ] **Task 4 — contracts + OpenAPI** (AC3, AC12)
   - [ ] 4.1 `dto.ts` (request; `awaits_new_number`; the response docstring), `enums.ts`, `index.ts`. Fixtures outside tsc that FAIL at runtime on the new
@@ -586,12 +596,14 @@ HMAC counts (1 / 2), registration's 3, the undo's 1 + 1 decrypt unchanged; capab
 
 - [ ] **Task 8 — records at landing** (after the fast-forward, [[feedback_land_prs_by_fast_forward]])
   - [ ] 8.1 Roster Row 64: a dated line — leg **(g) MET** (`13-3e` landed, PR / range / run ids); PQ1–PQ4's state in words (non-blocking). Row 26: the new
-    route's cross-Pariwar `member_identities` read joins 13.3d-CR-D1's gap. Row 48 (i) (or wherever keys are tracked): the new key, B(3) for `pariwar_admin`.
+    route's cross-Pariwar `member_identities` read joins 13.3d-CR-D1's gap. Row 48 (i) (or wherever keys are tracked): the new key, B(3) for `pariwar_admin` and `super_admin` (`-573` Q3 B).
   - [ ] 8.2 `epics.md` 13.3e "built"; `deferred-work.md`: KD items; Change Log; row → `done`; ledger.
 
 ## Dev Notes
 
 ### The note's contents — questions (PQ) and told lines (T) (Task 0.4 writes it from the TEMPLATE)
+
+> ✅ **SENT and RULED 2026-12-09 (`-573`): Q1 A, Q2 A, Q3 B, Q4 A.** The text below is the plan as it was written — kept unedited.
 
 - **PQ1 — an undo on a member's number (deferred-work 13.3d-PQ5; non-blocking).** Plain: *"A Pariwar Admin ends a worker by mistake; before it is put
   right, someone joins the Trust as a member on that worker's mobile number. The mistake cannot be undone today. Should someone be able to undo it by giving
@@ -646,7 +658,6 @@ HMAC counts (1 / 2), registration's 3, the undo's 1 + 1 decrypt unchanged; capab
 | `POST …/field-workers/:id/new-number` | 400 `request.validation` | malformed body |
 | | 422 `field_worker.mobile_invalid` | not a 10-digit Indian mobile |
 | | 403 (no access) | the key is not held at the worker's district, or an unknown worker / another Pariwar's (as `fieldWorkerActWrite` documents) |
-| | 403 `field_worker.give_new_number_pariwar_admin_only` (NEW) | a `global` grant (a super admin) |
 | | 404 `field_worker.not_found` | a lost race only (as `fieldWorkerActWrite` documents) |
 | | 409 `field_worker.illegal_transition` | not `terminated` — incl. a second save after the first committed, and the loser of a race |
 | | 409 `field_worker.ending_changed` / `authorization_stale` | stale version / district |
@@ -659,7 +670,7 @@ HMAC counts (1 / 2), registration's 3, the undo's 1 + 1 decrypt unchanged; capab
 
 ### Traps (TR)
 
-- **TR1 — the officer's refusals are 409, never 403** (the console turns every 403 into "no access") — except the two 403s that ARE "no access".
+- **TR1 — the officer's refusals are 409, never 403** (the console turns every 403 into "no access") — except the 403 that IS "no access" (the key not held).
 - **TR2 — copy 0207's guard body, not 0200's or 0201's**; never edit an applied migration ([[project_append_only_guard_names_erasure_columns]]).
 - **TR3 — two advisory locks in one path deadlock** (40P01) — ONE lock, the new number's.
 - **TR4 — the identity-query-path fence** (`apps/api/tests/unit/field-worker-identity-query-path.test.ts`): the login tables may be named only under
@@ -686,9 +697,10 @@ HMAC counts (1 / 2), registration's 3, the undo's 1 + 1 decrypt unchanged; capab
 - **KD1 — row 13-1e (the eight-year scrub)**: copy **0235's** guard body; AND treat a worker with an `allowed` appeal waiting for a number like one with an
   OPEN appeal (no scrub) — this route never reads the old number (QE5), so a scrubbed record would otherwise be restorable. → deferred-work, owner 13-1e;
   dated lines on 13.3d-KD2, 13.1f C2 and the `epics.md` 13.1e POINTER (Task 0.5).
-- **KD2 — credit (PQ4)**: owed to the Panel; the credit row (13.5 / 13.8) builds whatever it rules, and must recognise `appeal_allowed_new_number` as an undo on
-  appeal.
-- **KD3 — PQ1–PQ4 answers**: a LATER entry and, for any (B), a new row.
+- **KD2 — credit (`-573` Q4 A, RULED)**: teachers who joined with the code are credited from the day the appeal is ALLOWED, whether or not the worker comes
+  back; the credit row (13.5 / 13.8) builds it (an awaiting appeal: `state = 'allowed'`, `undone_event_id: null`) and recognises `appeal_allowed_new_number` as
+  an undo on appeal. → deferred-work `13.3e-KD2`.
+- **KD3 — PQ1–PQ4 RULED** (`-573`): Q1 A (nothing to build — the undo stays refused), Q2 A (as built), Q3 B (this story, v1.3), Q4 A (KD2). No new row.
 - **KD4 — Row 26 / 13.3d-CR-D1**: the new route's cross-Pariwar member read in production.
 - **KD5 — a pre-13.3a worker with no index row** (13.3d-CR-D2): `replaceLoginIndex` INSERTs when none exists; a race with the backfill's INSERT gives an
   unmapped PK 23505 → 500, fail closed (recorded).
@@ -757,7 +769,11 @@ test-only DDL on a `pg_temp` clone ([[project_test_only_ddl_use_pg_temp_clone]])
 - Task 0.2 (2026-12-09): QE1–QE9 answered, every one (A) — see the QE section.
 - Task 0.3 (2026-12-09): `2026-12-09-572` committed ALONE as `9a08af84`.
 - Task 0.4 (2026-12-09): the note WRITTEN — `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-09-13-3e-new-number-open-points.md`
-  (Q1–Q4 = PQ1–PQ4, T1); E4 run at writing, all results; BigDev read it (*"note read"*, no change); ⛔ SENT (BigDev sends).
+  (Q1–Q4 = PQ1–PQ4, T1); E4 run at writing, all results; BigDev read it (*"note read"*, no change). SENT 2026-12-09 (channel and time not recorded; the
+  text = `3f54264b`) and RULED: `2026-12-09-573` committed ALONE as `c5339d34` — Q1 A, Q2 A, Q3 B, Q4 A.
+- Task 0.5 (2026-12-09): `deferred-work.md` — `13.3d-PQ5` Closed by `-573` Q1 A; dated lines on `13.3d-KD2` and `13.1f C2`; NEW `13.3e-KD1` (row 13-1e) and
+  `13.3e-KD2` (the credit rows); the `epics.md` 13.1e POINTER and a 13.3e create-story annotation; ledger `2026-12-09aa`.
+- v1.3 (2026-12-09): Q3 B applied — the global-grant refusal and its 403 REMOVED (C6, Names, AC4, AC9, AC12, I10, TR1, the Errors table, Tasks 2.3 / 3.6 / 8.1).
 
 ### File List
 
@@ -778,3 +794,7 @@ test-only DDL on a `pg_temp` clone ([[project_test_only_ddl_use_pg_temp_clone]])
   (it duplicated B or contradicted `-465` Q1 B); the order pin's "allowed appeal" block and `lockWorkerLogin` list; the `trigger` enum and the three-arm
   refinement; ONE 403 OpenAPI description; the undo-line pin's file; AC3's pin instead of an unbuildable "diverge" leg; only the "signup first" race leg
   rewritten; T1's renewal wording; the unindexed DELETE recorded. No code.
+- **v1.3 — 2026-12-09** — the Panel note SENT and RULED (`2026-12-09-573`, DR + KB: Q1 A, Q2 A, Q3 B, Q4 A). Q3 B (⛔ our suggestion A): a super admin
+  may also give a new number — the global-grant refusal, its 403 and its error class REMOVED (C6, Names, AC4, AC9, AC12, I10, TR1, Errors, Tasks 2.3 / 3.6 /
+  8.1); Q1 A: nothing to build (the undo stays refused); Q2 A: as built; Q4 A: KD2 → the credit rows. Tasks 0.4 and 0.5 done. The ledger's next letter
+  corrected (`aa`, not `za`). No code.

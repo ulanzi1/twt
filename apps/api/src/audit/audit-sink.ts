@@ -86,6 +86,8 @@ export type AuthAuditEventType =
   | 'field_worker_session.logout'
   | 'field_worker.session_refused'
   | 'field_worker.self_home_read'
+  // Story 13.3c — the worker read one page of their OWN visit plan (`GET /api/v1/field-worker/me/visits`); ONE emit, ⛔ a chained line.
+  | 'field_worker.self_visits_read'
   // ── Member first-signup creation surface (Story 3.6a, FR-1) ──────────────────
   // The signup-create endpoint that finally mints the member from the signup_continuation seam
   // (the FIRST production member.signup_initiated). Context carries masked-mobile (last-4) ONLY —

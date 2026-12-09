@@ -9,7 +9,7 @@
 import { randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 
-import { encryption, featureFlags, member as memberDomain, memberAttribution } from '@twt/domain';
+import { encryption, featureFlags, fieldWorker, member as memberDomain, memberAttribution } from '@twt/domain';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { encryptMobile, mobileBlindIndex, normalizeMobile } from '../../src/modules/auth/shared/mobile-index.js';
@@ -66,6 +66,9 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
       await c.query('DELETE FROM users WHERE id = ANY($1::uuid[])', [users]);
       await c.query('DELETE FROM field_worker_login_index WHERE pariwar_id::text = ANY($1)', [pariwars]);
       await c.query('DELETE FROM field_worker_attribution_codes WHERE pariwar_id::text = ANY($1)', [pariwars]);
+      // Story 13.3c — the workers' visit plans and each visit's own stream go before the workers (replica mode disables the FK).
+      await c.query('DELETE FROM events_log WHERE stream_id IN (SELECT visit_id FROM field_worker_visit_plans WHERE pariwar_id::text = ANY($1))', [pariwars]);
+      await c.query('DELETE FROM field_worker_visit_plans WHERE pariwar_id::text = ANY($1)', [pariwars]);
       await c.query('DELETE FROM field_workers WHERE pariwar_id::text = ANY($1)', [pariwars]);
       for (const table of ['member_contribution_ledger', 'vyawastha_shulk_receipts', 'member_kyc_profiles', 'member_attribution', 'member_identities', 'events_log', 'members', 'feature_flag_versions', 'pariwar_passport']) {
         await c.query(`DELETE FROM ${table} WHERE pariwar_id::text = ANY($1)`, [pariwars]);
@@ -279,7 +282,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
       try {
         const me = await call(ME, token);
         expect(me.status).toBe(200);
-        expect(me.body).toEqual({ district: 'Patna', code: w.code, counts: null });
+        expect(me.body).toEqual({ district: 'Patna', code: w.code, counts: null, nextVisits: [] });
         const r = await call(PEOPLE, token);
         expect(r.status, `${list}`).toBe(404);
         expect(code(r)).toBe('field_worker.people_unavailable');
@@ -315,7 +318,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
       try {
         const w = await seedWorker(pid, mobile);
         const token = await signIn(mobile);
-        expect((await call(ME, token)).body).toEqual({ district: 'Patna', code: w.code, counts: null });
+        expect((await call(ME, token)).body).toEqual({ district: 'Patna', code: w.code, counts: null, nextVisits: [] });
         const r = await call(PEOPLE, token);
         expect(r.status).toBe(404);
         expect(code(r)).toBe('field_worker.people_unavailable');
@@ -354,7 +357,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
         // A person with a name ON the code (patch review): with no one seeded, "no decrypt" would hold even if the list were wrongly on.
         await seedPerson(pid, { code: w.code, name: 'Sita Devi' });
         const token = await signIn(mobile);
-        expect((await call(ME, token)).body).toEqual({ district: 'Patna', code: w.code, counts: null });
+        expect((await call(ME, token)).body).toEqual({ district: 'Patna', code: w.code, counts: null, nextVisits: [] });
         const r = await call(PEOPLE, token);
         expect(r.status).toBe(404);
         expect(code(r)).toBe('field_worker.people_unavailable');
@@ -395,7 +398,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
       const emitsBefore = t.auditSink.events.length;
       const me = await call(ME, token);
       expect(me.status, JSON.stringify(me.body)).toBe(200);
-      expect(me.body).toEqual({ district: 'Patna', code: w.code, counts: null });
+      expect(me.body).toEqual({ district: 'Patna', code: w.code, counts: null, nextVisits: [] });
       expect(t.auditSink.events.slice(emitsBefore).map((e) => e.type)).toEqual(['field_worker.self_home_read']);
       const errors = logged.filter((l) => l.includes('the people counts failed'));
       expect(errors).toHaveLength(1);
@@ -405,7 +408,53 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
       const bookkeeping = ['level', 'time', 'pid', 'hostname', 'reqId', 'msg', 'error', 'sqlstate'];
       expect(Object.keys(line).filter((k) => !bookkeeping.includes(k))).toEqual([]);
       fail = false;
-      expect((await call(ME, token)).body).toEqual({ district: 'Patna', code: w.code, counts: { usedCode: 1, identityChecked: 0, feePaid: 0, firstContribution: 0 } });
+      expect((await call(ME, token)).body).toEqual({ district: 'Patna', code: w.code, counts: { usedCode: 1, identityChecked: 0, feePaid: 0, firstContribution: 0 }, nextVisits: [] });
+    } finally {
+      t = saved;
+      await teardown(t2);
+    }
+  });
+
+  // Code review round 3 (2026-12-09) — TWO guarded reads on ONE scope transaction: the counts, then the next visits (`-567`). The counts-only
+  // leg above reaches only "counts fails, visits healthy". A failed read leaves its SAVEPOINT until the transaction ends and the next guard's
+  // own SAVEPOINT nests inside it; each read's budget is reverted by its own `ROLLBACK TO`.
+  it.each([
+    ['the counts HEALTHY and the next visits FAILING', false],
+    ['BOTH reads FAILING', true],
+  ] as const)('GET /me with %s ⇒ 200 with the worker’s district and code, the healthy part intact, null for each failed part, ONE emit, one logged error per failed read; the next home is healthy', async (_what, countsFail) => {
+    const pid = await freshPariwar({ list: 'full' });
+    const mobile = randomMobile();
+    let failCounts = countsFail;
+    let failVisits = true;
+    const logged: string[] = [];
+    const t2 = await createTestApp({
+      fieldWorkerPeopleCountsRead: async (client, input) => {
+        if (failCounts) await client.query('SELECT 1 / 0');
+        return memberAttribution.countAttributedForCode(client, input);
+      },
+      fieldWorkerNextVisitsRead: async (client, input) => {
+        if (failVisits) await client.query('SELECT 1 / 0');
+        return fieldWorker.nextVisitsForHome(client, input);
+      },
+      logStream: new Writable({ write: (chunk, _enc, done) => { logged.push(String(chunk)); done(); } }),
+    });
+    const saved = t;
+    t = t2;
+    try {
+      const w = await seedWorker(pid, mobile);
+      await seedPerson(pid, { code: w.code, name: 'Sita Devi' });
+      const token = await signIn(mobile);
+      const COUNTS = { usedCode: 1, identityChecked: 0, feePaid: 0, firstContribution: 0 };
+      const emitsBefore = t.auditSink.events.length;
+      const me = await call(ME, token);
+      expect(me.status, JSON.stringify(me.body)).toBe(200);
+      expect(me.body).toEqual({ district: 'Patna', code: w.code, counts: countsFail ? null : COUNTS, nextVisits: null });
+      expect(t.auditSink.events.slice(emitsBefore).map((e) => e.type)).toEqual(['field_worker.self_home_read']);
+      expect(logged.filter((l) => l.includes('the people counts failed'))).toHaveLength(countsFail ? 1 : 0);
+      expect(logged.filter((l) => l.includes('the next visits failed'))).toHaveLength(1);
+      failCounts = false;
+      failVisits = false;
+      expect((await call(ME, token)).body).toEqual({ district: 'Patna', code: w.code, counts: COUNTS, nextVisits: [] });
     } finally {
       t = saved;
       await teardown(t2);
@@ -543,7 +592,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
     try {
       const me = await call(ME, token);
       expect(me.headers['cache-control']).toBe('no-store');
-      expect(me.body).toEqual({ district: 'Patna', code: w.code, counts: { usedCode: 5, identityChecked: 1, feePaid: 1, firstContribution: 1 } });
+      expect(me.body).toEqual({ district: 'Patna', code: w.code, counts: { usedCode: 5, identityChecked: 1, feePaid: 1, firstContribution: 1 }, nextVisits: [] });
       expect(dek2).not.toHaveBeenCalled();
     } finally {
       dek2.mockRestore();

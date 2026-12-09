@@ -256,11 +256,33 @@ describe('I11 — nothing money in this row’s server code and DTOs', () => {
     join(ROOT, 'packages/contracts/src/field-workers/self.ts'),
     // Story 13.3b (AC14; I10) — the people reads. `modules/field-worker-self` above already holds the people route and its switch.
     ...walk(join(ROOT, 'packages/domain/src/member-attribution')),
+    // Story 13.3c (I7) — the visit plan's domain files (`modules/field-worker-self/visits.ts` is reached by the walk above), the table and
+    // the migration's sibling schema. A new domain file is not scanned unless added here (F12).
+    ...walk(join(ROOT, 'packages/domain/src/field-worker')).filter((f) => /\/visit-plan-[a-z]+\.ts$/.test(f)),
+    join(ROOT, 'packages/domain/src/schema/field_worker_visit_plans.ts'),
+    join(ROOT, 'packages/domain/src/policies/field-worker-visit-plans-rls.ts'),
   ];
 
   it('Story 13.3b — the scan reaches the people reads (the route, the switch, the domain directory)', () => {
     const names = ROW_FILES.map(rel);
     for (const f of ['modules/field-worker-self/people.ts', 'modules/field-worker-self/people-switch.ts', 'packages/domain/src/member-attribution/read.ts', 'packages/domain/src/member-attribution/cursor.ts']) {
+      expect(names.some((n) => n.endsWith(f)), f).toBe(true);
+    }
+  });
+
+  it('Story 13.3c — the scan reaches the visit plan (the routes, the six domain files, the schema, the policy module)', () => {
+    const names = ROW_FILES.map(rel);
+    for (const f of [
+      'modules/field-worker-self/visits.ts',
+      'packages/domain/src/field-worker/visit-plan-events.ts',
+      'packages/domain/src/field-worker/visit-plan-state.ts',
+      'packages/domain/src/field-worker/visit-plan-commands.ts',
+      'packages/domain/src/field-worker/visit-plan-project.ts',
+      'packages/domain/src/field-worker/visit-plan-read.ts',
+      'packages/domain/src/field-worker/visit-plan-cursor.ts',
+      'packages/domain/src/schema/field_worker_visit_plans.ts',
+      'packages/domain/src/policies/field-worker-visit-plans-rls.ts',
+    ]) {
       expect(names.some((n) => n.endsWith(f)), f).toBe(true);
     }
   });

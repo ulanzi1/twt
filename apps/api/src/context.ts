@@ -21,7 +21,7 @@ import type {
   StatementScanner,
 } from '@twt/contracts';
 import type { BankIfscLookup } from '@twt/platform-adapters';
-import type { Db, encryption, featureFlags, memberAttribution, waOptIn } from '@twt/domain';
+import type { Db, encryption, featureFlags, fieldWorker, memberAttribution, waOptIn } from '@twt/domain';
 // Value import (Story 8.8, Task 1): the member PII field-class constants relocated to @twt/domain are
 // RE-EXPORTED from here so every existing apps/api importer keeps working unchanged.
 import { encryption as encryptionRuntime } from '@twt/domain';
@@ -621,6 +621,12 @@ export interface AppDeps {
    * `/me` queries after the counts); the helper-level live spec in `field-worker-people.spec.ts` is what proves the transaction usable.
    */
   readonly fieldWorkerPeopleCountsRead?: typeof memberAttribution.countAttributedForCode;
+  /**
+   * Story 13.3c, code review D1 (decision `2026-12-09-567`) — test seam for the home's next visits, the twin of the counts' above: the route
+   * reads them through `nextVisitsOrNull` (a SAVEPOINT and a 2 s budget; a DATABASE failure answers `nextVisits: null`, never a 500 that
+   * hides the worker's code). A spec injects a read that runs a FAILING statement on the scope transaction's client.
+   */
+  readonly fieldWorkerNextVisitsRead?: typeof fieldWorker.nextVisitsForHome;
   /**
    * Member access-token + signup-continuation JWT signing keypair (Story 3.2,
    * §2.4). Asymmetric (ES256/RS256). Resolved from Secret Manager in prod; an

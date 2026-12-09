@@ -74,6 +74,10 @@ describe('authEventToAuditInput', () => {
     }
   });
 
+  it('Story 13.3c — the worker’s visit-plan read is recorded with the status it answered (200)', () => {
+    expect(authEventToAuditInput(evt({ type: 'field_worker.self_visits_read' })).responseStatus).toBe(200);
+  });
+
   it('every AuthAuditEventType maps to a dotted action the writer accepts', () => {
     const types: AuthAuditEvent['type'][] = [
       'login.success', 'login.failure', 'login.lockout', 'login.logout',

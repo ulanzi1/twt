@@ -5,6 +5,11 @@
 //     closed, QB2 (A)), and `null` when the counts statement itself fails in the database (`people-counts.ts`: a SAVEPOINT, logged — the
 //     optional aggregate never hides the worker's code). Zero decrypts, zero HMACs (13.3a I7; 13.3b I6).
 //   `GET /api/v1/field-worker/me/members?cursor=` → the people page (`people.ts` — the first worker route that decrypts; 13.3b).
+//   Story 13.3c — `/me` widens by `nextVisits` (a deliberate schema edit, `-554` item 1): up to 3 of the worker's OWN `planned` visits dated
+//     on or after the IST day, soonest first, read in the same scope transaction under `field_worker.self_read` (parent QE14);
+//     `[]` is none planned and `null` (decision `2026-12-09-567`, code review D1) means the read FAILED in the database
+//     (`next-visits.ts`: a SAVEPOINT and a 2 s budget — the optional list never hides the worker's code, like the counts above); ⛔ an
+//     extra audit line (the home's ONE emit covers it — QC2 (g)). The visit plan's own five routes are `visits.ts`.
 // Gates: `requireFieldWorkerSession` (the worker's scope transaction, the state re-checked — I2; the target from the token checked
 // against the link and the `self` grant — I3), then the route's key on the `self` dimension with the guard's worker id
 // (`field_worker.self_read` / `field_worker.self_read_members`). ⛔ No `/p/:pariwarId/` prefix and ⛔ any id from the path, query or
@@ -24,8 +29,10 @@ import { requireFieldWorkerSession } from '../auth/shared/field-worker-session-g
 import { readAttributionCodeForRequest } from '../field-worker/attribution-code-access.js';
 import { requirePermissionHook } from '../rbac/index.js';
 import { createPeopleHandler } from './people.js';
+import { nextVisitsOrNull } from './next-visits.js';
 import { peopleCountsOrNull } from './people-counts.js';
 import { peopleListOnOrClosed } from './people-switch.js';
+import { registerFieldWorkerVisitRoutes } from './visits.js';
 
 export const FIELD_WORKER_SELF_READ_KEY = 'field_worker.self_read';
 /** Story 13.3b — the people who entered the worker's code (`-555` Q3 A; minted and on the role since 13.3a). */
@@ -57,8 +64,17 @@ export function registerFieldWorkerSelfModule(app: FastifyInstance, deps: AppDep
       const counts = (await peopleListOnOrClosed(deps, pariwarId, request.log))
         ? await peopleCountsOrNull(scopeTx.client, { pariwarId, code: held.code }, request.log, deps.fieldWorkerPeopleCountsRead)
         : null;
+      // 13.3c — the next visits, the worker's own (scoped by the guard's worker id — I2), in the same scope transaction. Like the counts, an
+      // OPTIONAL list on a home whose whole purpose is the worker's own code: a DATABASE failure (under a SAVEPOINT and a 2 s budget)
+      // answers `nextVisits: null` — "could not be read just now", ⛔ "none planned" (`[]`) — never a 500 that hides the code (`-567`).
+      const next = await nextVisitsOrNull(scopeTx.client, { pariwarId, fieldWorkerId }, request.log, deps.fieldWorkerNextVisitsRead);
       emitAuthAudit(deps, request, 'field_worker.self_home_read', { resourceLocator: `field_worker:${fieldWorkerId}` });
-      const body: FieldWorkerSelfHome = { district: view.district, code: held.code, counts };
+      const body: FieldWorkerSelfHome = {
+        district: view.district,
+        code: held.code,
+        counts,
+        nextVisits: next === null ? null : next.map((v) => ({ visitId: v.visitId, plannedOn: v.plannedOn, kind: v.kind, expectedPeople: v.expectedPeople })),
+      };
       return reply.header('Cache-Control', 'no-store').send(body);
     },
   );
@@ -71,4 +87,7 @@ export function registerFieldWorkerSelfModule(app: FastifyInstance, deps: AppDep
     },
     createPeopleHandler(deps),
   );
+
+  // Story 13.3c — the worker's own visit plan (five routes, `field_worker.self_plan`).
+  registerFieldWorkerVisitRoutes(app, deps);
 }

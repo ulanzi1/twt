@@ -244,6 +244,9 @@ export async function createHarness(): Promise<Harness> {
       await c.query('DELETE FROM field_worker_logins WHERE pariwar_id = ANY($1)', [createdPariwars]);
       await c.query('DELETE FROM users WHERE id = ANY($1::uuid[])', [workerUsers]);
       await c.query('DELETE FROM field_worker_login_index WHERE pariwar_id = ANY($1)', [createdPariwars]);
+      // Story 13.3c — the workers' visit plans and each visit's own stream go before the workers (replica mode disables the FK).
+      await c.query('DELETE FROM events_log WHERE stream_id IN (SELECT visit_id FROM field_worker_visit_plans WHERE pariwar_id = ANY($1))', [createdPariwars]);
+      await c.query('DELETE FROM field_worker_visit_plans WHERE pariwar_id = ANY($1)', [createdPariwars]);
       await c.query('DELETE FROM field_workers WHERE pariwar_id = ANY($1)', [createdPariwars]);
       await c.query('DELETE FROM events_log WHERE pariwar_id = ANY($1) AND stream_id = ANY($2)', [createdPariwars, streams]);
       await c.query('DELETE FROM geo_tree_versions WHERE pariwar_id = ANY($1)', [createdPariwars]);

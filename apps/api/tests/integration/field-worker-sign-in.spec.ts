@@ -49,6 +49,9 @@ describe.skipIf(!hasDatabase)('Story 13.3a — field worker sign-in, session and
       await c.query('DELETE FROM users WHERE id = ANY($1::uuid[])', [users]);
       await c.query('DELETE FROM field_worker_login_index WHERE pariwar_id::text = ANY($1)', [pariwars]);
       await c.query('DELETE FROM field_worker_attribution_codes WHERE pariwar_id::text = ANY($1)', [pariwars]);
+      // Story 13.3c — the workers' visit plans and each visit's own stream go before the workers (replica mode disables the FK).
+      await c.query('DELETE FROM events_log WHERE stream_id IN (SELECT visit_id FROM field_worker_visit_plans WHERE pariwar_id::text = ANY($1))', [pariwars]);
+      await c.query('DELETE FROM field_worker_visit_plans WHERE pariwar_id::text = ANY($1)', [pariwars]);
       await c.query('DELETE FROM field_workers WHERE pariwar_id::text = ANY($1)', [pariwars]);
       await c.query('DELETE FROM member_identities WHERE pariwar_id::text = ANY($1)', [pariwars]);
       await c.query('DELETE FROM events_log WHERE pariwar_id::text = ANY($1)', [pariwars]);
@@ -361,7 +364,7 @@ describe.skipIf(!hasDatabase)('Story 13.3a — field worker sign-in, session and
     t.auditSink.events.length = 0;
     const r = await call('GET', '/api/v1/field-worker/me', { token: s.accessToken as string });
     expect(r.status, JSON.stringify(r.body)).toBe(200);
-    expect(r.body).toEqual({ district: 'Nalanda', code: w.code, counts: null });
+    expect(r.body).toEqual({ district: 'Nalanda', code: w.code, counts: null, nextVisits: [] });
     const read = t.auditSink.ofType('field_worker.self_home_read');
     expect(read).toHaveLength(1);
     expect(read[0]!.resourceLocator).toBe(`field_worker:${w.id}`);
@@ -376,8 +379,8 @@ describe.skipIf(!hasDatabase)('Story 13.3a — field worker sign-in, session and
     const wb = await seedWorker(b, mb, { district: 'Gaya' });
     const sa = await signIn(ma);
     const sb = await signIn(mb);
-    expect((await call('GET', '/api/v1/field-worker/me', { token: sa.accessToken as string })).body).toEqual({ district: 'Patna', code: wa.code, counts: null });
-    expect((await call('GET', '/api/v1/field-worker/me', { token: sb.accessToken as string })).body).toEqual({ district: 'Gaya', code: wb.code, counts: null });
+    expect((await call('GET', '/api/v1/field-worker/me', { token: sa.accessToken as string })).body).toEqual({ district: 'Patna', code: wa.code, counts: null, nextVisits: [] });
+    expect((await call('GET', '/api/v1/field-worker/me', { token: sb.accessToken as string })).body).toEqual({ district: 'Gaya', code: wb.code, counts: null, nextVisits: [] });
 
     // Mutant 1 — a guard that trusted the token's worker id without the grant would answer B's code here.
     const claimsA = t.app.jwt.decode<Json>(sa.accessToken as string)!;
@@ -393,7 +396,7 @@ describe.skipIf(!hasDatabase)('Story 13.3a — field worker sign-in, session and
 
     // Mutant 2 — a route that read an id from a parameter: the id in the query is ignored, A still reads A.
     const q = await call('GET', `/api/v1/field-worker/me?fieldWorkerId=${wb.id}&field_worker_id=${wb.id}`, { token: sa.accessToken as string });
-    expect(q.body).toEqual({ district: 'Patna', code: wa.code, counts: null }); // 13.3b: `counts` (the switch off)
+    expect(q.body).toEqual({ district: 'Patna', code: wa.code, counts: null, nextVisits: [] }); // 13.3b: `counts` (the switch off)
   });
 
   // ── AC2 / I4 — isolation of principals ──────────────────────────────────────────────────────────────────────────────────────────

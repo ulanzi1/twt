@@ -9,7 +9,9 @@
 // `statement_timeout`, no pool `query_timeout`), a BUDGET: a slow count that never throws would hold `/me` past the phone's 15 s call
 // timeout just the same.
 //
-// ⭐ BUDGET. `PEOPLE_COUNTS_BUDGET_MS` (5 s — leaves the rest of `/me` and the phone's 15 s `CALL_TIMEOUT_MS` ten seconds of room) is set
+// ⭐ BUDGET. `PEOPLE_COUNTS_BUDGET_MS` (5 s — leaves the rest of `/me` and the phone's 15 s `CALL_TIMEOUT_MS` ten seconds of room ⚠ AS OF
+//   13.3b; since 2026-12-09 `/me` carries a second guarded read, `next-visits.ts`, with its own 2 s budget, so the two sum to 14 s of
+//   guarded budget — see the arithmetic there; the realistic worst case is about 7 s) is set
 //   as `statement_timeout` LOCAL to a SAVEPOINT — but never LOOSER than a cap already in force (the smaller of the two; an existing 0
 //   means "off", so the budget applies). It is PER STATEMENT, and the read runs two (the scope check and the one count): the worst
 //   case is two budgets, not an unbounded wait. The read is either completed or cancelled (57014) and degrades like any other database
@@ -34,31 +36,21 @@
 //   "off": accepted, recorded at AC7 / I11).
 // ⛔ Everything else is NOT swallowed: `AttributedPeopleScopeMismatchError` (the connection is scoped to another Pariwar — a tenancy
 //   bug), a scope-unset error, a `TypeError`, a Node errno — an error in OUR code stays loud (500).
+//
+// ⭐ 2026-12-09 (Story 13.3c, code review D1) — the MECHANISM above (the savepoint, the budget, the shape test, the log-before-rollback
+//   order) now lives in `guarded-read.ts`, extracted when a SECOND consumer arrived (`next-visits.ts`: the home's next visits). Nothing
+//   about it changed: this file keeps the counts' own budget, savepoint name and log line, and `field-worker-people-counts.test.ts` still
+//   pins the exact SQL order.
 
 import { memberAttribution } from '@twt/domain';
+
+import { guardedRead } from './guarded-read.js';
 
 type Client = Parameters<typeof memberAttribution.countAttributedForCode>[0];
 type CountInput = Parameters<typeof memberAttribution.countAttributedForCode>[1];
 
-const SAVEPOINT = 'field_worker_people_counts';
-const SQLSTATE = /^[0-9A-Z]{5}$/;
-
 /** The counts read's own time budget (see above). */
 export const PEOPLE_COUNTS_BUDGET_MS = 5_000;
-
-/** A `pg` DatabaseError, by shape: a SQLSTATE `code` AND a `severity` (⛔ a Node errno — `EPIPE`, `EBUSY`, … — which has no severity). */
-function sqlstateOf(err: unknown): string | null {
-  if (typeof err !== 'object' || err === null) return null;
-  const { code, severity } = err as { code?: unknown; severity?: unknown };
-  return typeof code === 'string' && SQLSTATE.test(code) && typeof severity === 'string' ? code : null;
-}
-
-/** The budget as SQL: the smaller of `$1` (ms) and the cap already in force (`pg_settings.setting` is in ms; 0 = off). */
-const SET_BUDGET_SQL = `SELECT set_config(
-    'statement_timeout',
-    (CASE WHEN s.v = 0 THEN $1::int ELSE LEAST(s.v, $1::int) END)::text || 'ms',
-    true)
-  FROM (SELECT setting::int AS v FROM pg_settings WHERE name = 'statement_timeout') s`;
 
 export async function peopleCountsOrNull(
   client: Client,
@@ -67,22 +59,10 @@ export async function peopleCountsOrNull(
   count: typeof memberAttribution.countAttributedForCode = memberAttribution.countAttributedForCode,
   budgetMs: number = PEOPLE_COUNTS_BUDGET_MS,
 ): Promise<memberAttribution.AttributedCounts | null> {
-  // A programming error, before any SQL: 0 would switch the cap off, NaN / Infinity would be an invalid setting (22023) swallowed on every request.
-  if (!Number.isInteger(budgetMs) || budgetMs <= 0) throw new RangeError(`peopleCountsOrNull: budgetMs must be a positive integer, got ${String(budgetMs)}`);
-  await client.query(`SAVEPOINT ${SAVEPOINT}`);
-  let counts: memberAttribution.AttributedCounts;
-  try {
-    await client.query(SET_BUDGET_SQL, [budgetMs]);
-    counts = await count(client, input);
-  } catch (err) {
-    const sqlstate = sqlstateOf(err);
-    if (sqlstate === null) throw err;
-    // Logged FIRST: a dead connection makes the rollback below throw, and that must not take the only trace of the real failure with it.
-    log.error({ error: err instanceof Error ? err.name : 'unknown', sqlstate }, '[field-worker-self] the people counts failed; the home answers without them');
-    await client.query(`ROLLBACK TO SAVEPOINT ${SAVEPOINT}`);
-    return null;
-  }
-  await client.query(`ROLLBACK TO SAVEPOINT ${SAVEPOINT}`); // reverts the budget; the read wrote nothing
-  await client.query(`RELEASE SAVEPOINT ${SAVEPOINT}`);
-  return counts;
+  return guardedRead(client, (c) => count(c, input), log, {
+    savepoint: 'field_worker_people_counts',
+    budgetMs,
+    failureMessage: '[field-worker-self] the people counts failed; the home answers without them',
+    name: 'peopleCountsOrNull',
+  });
 }

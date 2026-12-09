@@ -61,6 +61,9 @@ describe.skipIf(!hasDatabase)('Story 3.15 — the signup assisted-code routes (l
           await c.query(`DELETE FROM sms_send_deliveries WHERE send_kind = 'fw' AND pariwar_id = ANY($1)`, [pariwars]);
           await c.query('DELETE FROM field_worker_code_sms_sends WHERE pariwar_id = ANY($1)', [pariwars]);
           await c.query('DELETE FROM field_worker_attribution_codes WHERE pariwar_id = ANY($1)', [pariwars]);
+          // Story 13.3c — the workers' visit plans and each visit's own stream go before the workers (replica mode disables the FK).
+          await c.query('DELETE FROM events_log WHERE stream_id IN (SELECT visit_id FROM field_worker_visit_plans WHERE pariwar_id = ANY($1))', [pariwars]);
+          await c.query('DELETE FROM field_worker_visit_plans WHERE pariwar_id = ANY($1)', [pariwars]);
           await c.query('DELETE FROM field_workers WHERE pariwar_id = ANY($1)', [pariwars]);
           await c.query('DELETE FROM members WHERE pariwar_id = ANY($1)', [pariwars]);
           await c.query('DELETE FROM events_log WHERE pariwar_id = ANY($1)', [pariwars]);

@@ -704,6 +704,7 @@ of the in-write 403, 404, 409 and 422. The list
     meanwhile, then Try again ⇒ the neutral line, never stuck on the form (AC9) → 13.3b-F-R4-1's repro (font 2.0 + `wm density 480`
     offline; the result decides AC11's "Closed by") → TalkBack: the offline line spoken once → sign out (copies gone); font 2.0 and 360 dp
     (`wm size` / `wm density`, reset after); BigDev reads the Hindi.
+  - **Pass 2, 2026-12-09 (the committed round-3 build): run, per leg in the Debug Log below ("Task 8 — device pass 2"); every leg run PASSED, two observations and three legs NOT run on the device are named there.**
 - [ ] **Task 9 — records at landing** (AC 13) — written AFTER the fast-forward (the 13.3a / 13.3b precedent): Row 64 (d) + the QC1 (A)
   line + the I10 premise; Row 53 (a); `epics.md` 13.3c → built, C1–C7 named, the 13.3 VARIANCES "analytics" line, the 13.1e correction;
   deferred-work 13.1 C8 (`mayPlanVisits` built) and 13.3b-F-R4-1 (per AC11); KD lines; row `review` → `done`.
@@ -923,6 +924,72 @@ HEAD `4ef007b1`, NOT committed — the tree is the working copy; nothing pushed)
     "Show more" on a device (fewer than 26 visits seeded). **BigDev read the Hindi (2026-12-08, after the pass), verbatim: *"hindi is fine"*** — the 56
     new keys stay as written ([[user_bigdev_reads_hindi_member_copy]]).
 
+- **Task 8 — device pass 2 (the COMMITTED round-3 build), 2026-12-09 11:2x–12:20 IST, Pixel_9 AVD (Android 15), Hindi, run by the session**
+  (BigDev: *"do the device pass"*). Why a second pass: the 2026-12-08 pass above ran the PRE-review build; rounds 1–3 changed the visit
+  form (named visit, locks, kept payload), the list (Try again, "Show more" errors) and the home (`nextVisits: null`), and D1 (`-567`) is
+  new. Staging: a fresh throwaway PostgreSQL (`twt-13-3c-pass2`, :5476, migrated), the dev API on it (the main checkout's git-ignored
+  `.env` files copied in for the pass and REMOVED after), seeded by an UNTRACKED script with the API's own encryption deps (deleted):
+  W (9876500313, code 731118, Patna) + 30 visits; sign-in through the real OTP routes; a fault proxy :3000 → :3010 (pass / status /
+  reset / hold per rule); Metro `-c` from this worktree with the bundle proved to contain the new test ids and keys. Announcements were
+  read as `TYPE_ANNOUNCEMENT` events with TalkBack OFF; TalkBack speech with TalkBack ON, Google TTS disabled, from the logcat
+  `SpeechControllerImpl` text. Full per-leg log: scratchpad `dev/results.md`; screenshots `dev/shots/01…31`.
+  - **A home — PASS.** "आपके दौरे" outside any counts block; the next three planned visits soonest first (09, 10, 11-12; the overdue 07-12
+    left out); entry "दौरे तय करें और देखें"; code 731118, district Patna.
+  - **E0/E1/E2/E3 "Show more" — PASS.** 30 visits = 25 + 5: the cursor request loads the rest, announced "और दौरे दिखाए गए।" once. A real
+    500 on the cursor request ⇒ "और नहीं दिखाए जा सके। कृपया फिर से प्रयास करें।" announced, the Show-more button relabelled
+    "पुनः प्रयास करें", NO screen-level Try again. After that failure, a write whose plain refetch is HELD in flight (inside the 15 s call
+    window): announced only "सेव हो रहा है…" / "सेव हो गया।", NO phantom list error, the Show-more error still the standing one. A stale LIST
+    error (a 500 on the refetch) then "Show more" held in flight: the button's own spinner "लोड हो रहा है…", NO "could not load more"
+    paragraph, NO list-level line; released as a 500 ⇒ the Show-more error only.
+  - **D1/D2/D3 a write, then the list refetch fails — PASS.** Dropped (offline-class): "सेव हो रहा है…" → "सेव हो गया।" → "दौरे बदलने के
+    लिए नेटवर्क चाहिए।"; the OLD list kept, Plan disabled, "पुनः प्रयास करें". Try again held in flight: "लोड हो रहा है…" announced ONCE, the
+    spinner shown, the button disabled; a second failure announced again. 500 (not offline-class): the generic line + Try again, Plan
+    ENABLED, announced.
+  - **F/F2 the form names the visit — PASS.** Mark done and Cancel each show `field-worker-visit-which` as ONE accessible unit
+    ("09-12-2026, शिक्षकों की बैठक, 12 लोगों के आने की उम्मीद"); Cancel asks first ("क्या यह दौरा रद्द करें? इसे वापस नहीं किया जा सकता।", "हाँ…" / "नहीं, रहने दें").
+  - **F1–F4 unknown outcome → busy — PASS.** A POST held past the 15 s call timeout ⇒ "पता नहीं चल सका कि यह सेव हुआ या नहीं। …" announced; date / kind /
+    count / Back disabled, hardware BACK held. Try again answered 503 ⇒ ONE string "सेवा अभी व्यस्त है। … पता नहीं चल सका …", still locked, NO
+    "Leave without saving", Back still held. Released ⇒ 201 with the SAME Idempotency-Key on all three attempts: exactly ONE row and ONE
+    `field_worker_visit.planned` event, the form left. A plain 503 on a FIRST attempt ⇒ only the busy line, "सेव किए बिना वापस जाएँ" offered
+    and it leaves with 0 rows saved.
+  - **G/G2 the date window — PASS.** Today (IST, read from the DB) 09-12-2026 and +90 (09-03-2027) accepted (Save enabled once kind and
+    count are in); +91 (10-03-2027) and yesterday refused with the date error, Save disabled; a date-passed visit's Change opens with the
+    prefilled date refused and the error announced ONCE.
+  - **H/H2/H3 D1 (`-567`) — PASS.** With `field_worker_visit_plans` renamed in the pass DB (SQLSTATE 42P01 on the visits read) `/me` answered
+    200 and the home showed the greeting, district, code 731118 and the entry only — NO next-visit rows, NO "no visits planned"; the API log
+    carried ONE error-level "[field-worker-self] the next visits failed; the home answers without them" with `sqlstate: 42P01` (no id, no
+    name). The list screen, reading the same table, showed its OWN generic error + Try again (a 500). Table restored ⇒ the list loads and the
+    home shows the three visits again.
+  - **I1/I2 offline cold start — PASS.** Every request reset, app force-stopped and relaunched (token still valid): the home shows the saved
+    code and district, "आप ऑफ़लाइन हैं। आपका सेव किया हुआ कोड दिखाया जा रहा है।" and the SAVED three visits; the visits list shows the saved
+    first page with "आप ऑफ़लाइन हैं। आपके सहेजे हुए दौरे दिखाए जा रहे हैं।", the needs-network line, Try again; Plan / Change / Mark done / Cancel
+    disabled.
+  - **J1–J5 font 2.0 + `wm density 480` (360 dp) — PASS with one observation.** Home (visits wrap to two lines, entry and Share intact), list
+    (chips, Plan, groups; row actions wrap, nothing clipped), Plan form (kind buttons one line each, Save one line) and Mark done (the named
+    unit on three lines) all lay out. OBSERVATION: the stock Tamagui `H1` title "दौरा पूरा हुआ दर्ज करें" wraps to two lines at 2.0 and the reph
+    over "ज" of "दर्ज" is clipped at the top; at font 1.0 it is one line and intact. Not checked on other screens' Hindi titles — an
+    app-wide `H1` pattern, no 13.3c-specific cause found; recorded, not fixed here.
+  - **K1/K2/K4 TalkBack ON — PASS (speech from logcat; focus by TAB; activation by a quick double tap, `ENTER` / `DPAD_CENTER` do not
+    activate a focused Pressable).** Mark done: Back → the named unit as ONE stop ("07-12-2026, स्कूल का दौरा, 15 लोगों के आने की उम्मीद") →
+    "Editing. आप कितने लोगों से मिले?. Edit box" → "सेव करें. Button. disabled" (the disabled state IS spoken). Home: the district, the code
+    "7 3 1 1 1 8", each next visit ONE stop, "दौरे तय करें और देखें. Button". List (offline, saved copy): "दौरा तय करें. Button. disabled" →
+    "पुनः प्रयास करें. Button" → each visit ONE stop; the disabled row actions are not TAB stops.
+  - **K3 / K3b / K3c — OBSERVED, NOT DIAGNOSED.** With TalkBack ON the list sat on "लोड हो रहा है…" for ≈ 3 minutes after a dropped list GET
+    (the proxy logged ONE reset, no retry; the query client has `retry: 1`) before the needs-network + saved-copy state appeared; the SAME step
+    with TalkBack OFF took 7 s. The emulator under TalkBack plus ~40 s uiautomator dumps was very slow, so this is NOT read as a 13.3c
+    defect — but its cause (starved timers vs an app-focus-paused retry) was not found. A cold start with every request reset and an
+    EXPIRED access token lands on the claim-entry "checking" gate (the session cannot be restored offline) — the existing bootstrap, not a
+    13.3c screen.
+  - **NOT RUN ON THE DEVICE (stated, not claimed).** The IST-midnight crossing (no `adb root`, so no clock change — covered by the jsdom
+    clock legs only); the 404 / 409 "visit already closed" invalidation (live API + jsdom legs only); heading navigation under TalkBack; the
+    busy / unknown speech with TalkBack ON (captured as `TYPE_ANNOUNCEMENT` events with TalkBack OFF); the Hindi of the Plan form was not
+    re-read by BigDev this pass (the one new line, `visit.error_not_yet`, was: *"Hindi is fine"*).
+  - **Dev-client noise.** The "Open debugger to view warnings" toast is two pre-existing "Require cycle" warnings in `lib/session-context.tsx`
+    — none from the 13.3c files.
+  - **Restored / torn down.** font 1.0, density reset (420), `accessibility_enabled 0`, services null, Google TTS enabled — the arrival state
+    recorded at the start; API, proxy, Metro and the emulator stopped; the pass container removed; the seed script and the copied `.env`
+    files deleted; the worktree clean.
+
 ### Completion Notes List
 
 - **Server (Tasks 1–3).** Migration `0234` (I1's exact column set; kinds / statuses as CHECKs; the 0205-shape guard trigger — opening
@@ -1089,6 +1156,7 @@ HEAD `4ef007b1`, NOT committed — the tree is the working copy; nothing pushed)
 - **v1.5 — 2026-12-09 — CODE REVIEW ROUND 2 + D1.** BigDev: *"run the adversarial review on patches applied"*, then *"1"* (apply every patch). Three fresh read-only layers over the 18 patches' diff (19 files, 1,194 lines): no HIGH, no regression against any AC or trap, P7's disposition judged honest; the reviewer's own mutants showed three legs could not fail and the notes overclaimed. 9 patches + D1 — ALL applied and built the same day (D1 = option 2: `GET /me` answers `nextVisits: null` when the visits read fails; decision `2026-12-09-567`, which supersedes QC2 (g)'s "never null" BY NAME; COMMITTED ALONE as `e1a77da4`; the 13.3b counts guard EXTRACTED into `guarded-read.ts`). 12 dismissed. AC8, AC9, AC10, I10, AC6, QC2 (g), Tasks 3.2 and 5.2 annotated by name. Status `review` (every finding is closed; what is owed is a device pass, `ci:local`, the commit of the build and an independent review of the round-2 patch diff).
 
 - **v1.6 — 2026-12-09 — CODE REVIEW ROUND 3.** BigDev: *"yes, run the review on the round-2 patches"*, then *"apply all the patches"*. Three fresh read-only layers over the round-2 diff (24 files, 1,234 lines): no HIGH, no regression, D1 matches `-567` clause by clause, and the counts guard's EXTRACTION is behaviour-preserving (all three layers, against the committed BEFORE). The reviewer RAN the claimed survivors and reproduced both "Show more" defects. 9 patches (3 MEDIUM), 7 dismissed, 0 decisions — ALL applied. ⚠ Corrections to the record: the round-2 notes' "every leg proven RED" and "64 files linted", the 2026-12-09c ledger line, the five / six / seven counts. Status `review`; owed: `ci:local`, a device pass, the commit of the build, an independent review of the round-3 patch diff.
+- **v1.7 — 2026-12-09 — DEVICE PASS 2 (the committed round-3 build).** BigDev: *"do the device pass"*. Pixel_9 AVD, Hindi, run by the session; recorded per leg in the Debug Log (Task 8, pass 2). PASS on every leg run; two things OBSERVED and not diagnosed (the TalkBack-only ~3 min "loading" after a dropped list GET; the stock H1 title clipping a reph at font 2.0) and three legs NOT run on the device (IST midnight, the 404 / 409 closed-visit invalidation, TalkBack heading navigation) are said so. No code or copy changed in this pass. Row stays `review`.
 
 ### Review Findings
 

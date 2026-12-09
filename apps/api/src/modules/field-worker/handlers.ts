@@ -11,7 +11,8 @@
 //   has connections, each would hold one and wait for another until the connect timeout (review R3). A refused body now opens
 //   no transaction at all.
 // `run`, in order (QE9): mint the id → `assertDistrictRecorded` at the transaction's own
-//   `now()` (422 — BEFORE the KMS calls, so an unlisted district costs no encrypt) → seal name + mobile and the mobile index
+//   `now()` (422 — BEFORE the KMS calls, so an unlisted district costs no encrypt) → Story 13.3d: the member-number check (the
+//   typed number's member hash, the number-role lock, the membership read — 409 `number_belongs_to_member`) → seal name + mobile and the mobile index
 //   (the transaction is open and idle meanwhile — accepted) → the duplicate-mobile PRE-CHECK (409, ⛔ audit line) →
 //   `audit.withCompensatingAudit` whose `mutate` runs `registerFieldWorker` THEN `allocateAttributionCodeForRequest` on the
 //   SAME transaction and COMMITS inside `mutate` (I11 — both or neither).
@@ -44,10 +45,14 @@ import {
 } from './attribution-code-access.js';
 import { numberPreviouslyEndedError } from './errors.js';
 import { fieldWorkerLoginIndexFor, sealFieldWorkerIdentity } from './field-worker-crypto.js';
+import { memberHoldsNumber } from './member-number-check.js';
 import { createFieldWorkerWriteSupport, payloadHash } from './write-support.js';
 
 /** The ONE permission key this surface gates on (QE10, catalog v59). ⚠ Also the genesis event's `trigger` value. */
 export const FIELD_WORKER_REGISTER_KEY = 'field_worker.register';
+
+/** Story 13.3d (QD4 A) — the audit action of a registration refused because the number belongs to a member. */
+export const FIELD_WORKER_MEMBER_NUMBER_REFUSED_ACTION = 'field_worker.member_number_refused';
 
 /** A worker's name, as stored (QE9, as amended by review R6, R2-1, R3-1 / R3-10 and R4-2 / R4-3 / R4-15): NFC, trimmed, 1–120 characters, at least one letter, nothing invisible. */
 export const FIELD_WORKER_NAME_MAX_LENGTH = 120;
@@ -207,6 +212,29 @@ export function createFieldWorkerHandlers(deps: AppDeps) {
         // QE17 — a LISTED district at THIS transaction's now(), compared byte for byte; BEFORE the KMS calls.
         const at = (await ctx.scopeTx.client.query<{ now: Date }>('SELECT now() AS now')).rows[0]!.now;
         await fieldWorker.assertDistrictRecorded(ctx.scopeTx.tx, pariwarId, body.district, at);
+
+        // Story 13.3d (`2026-12-07-559` (ii), Trustee-ratified; the extent `-571` Q1 A — ANY membership, ever, any Pariwar; AC4) — a
+        // member's number cannot be registered as a worker's. AFTER the district check (an unlisted district still costs no KMS call) and
+        // BEFORE the seal: the typed number's MEMBER hash (one HMAC — 2 → 3 per registration, I7), the number-role lock on THIS
+        // transaction (before the duplicate pre-check, the link's `FOR SHARE` and every write — I9), then the membership read on the
+        // service pool. Refused ⇒ 409 `number_belongs_to_member`, nothing written; QD4 A — ONE audit line (WHO was refused, WHEN, in WHICH
+        // Pariwar; ⛔ the number or any hash of it — I8) through the sanctioned wrapper on the SERVICE pool (it survives the rollback), its
+        // `mutate` only building the error, thrown after the wrapper returns (the `previous_endings_shown` shape — no `_rolled_back` twin).
+        if (await memberHoldsNumber(deps, ctx.scopeTx.client, mobileE164)) {
+          const refused = await audit.withCompensatingAudit(deps.servicePool, {
+            auditIntent: {
+              pariwarId: ctx.pariwarId,
+              actorId: ctx.actorId,
+              actorRole: authorization.role,
+              action: FIELD_WORKER_MEMBER_NUMBER_REFUSED_ACTION,
+              resourceLocator: 'field_worker_registration',
+              requestPayloadHash: payloadHash({ pariwar_id: ctx.pariwarId, refused: 'member_number' }),
+              traceId: ctx.traceId,
+            },
+            mutate: async () => new fieldWorker.FieldWorkerNumberBelongsToMemberError(),
+          });
+          throw refused;
+        }
 
         const sealed = await sealFieldWorkerIdentity({ name, mobileE164 }, ctx.pariwarId, deps.encryption);
         // Story 13.3a (`2026-12-07-557` item 1) — the worker's LOGIN hash, from the SAME normalised number (TR37), AFTER the district

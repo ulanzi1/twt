@@ -89,6 +89,9 @@ const BY_CODE: Record<string, () => Guidance> = {
   'field_worker.appeal_date_invalid': () => ({ text: t('fw.err.appealDateInvalid') }),
   'field_worker.appeal_not_found': () => ({ text: t('fw.err.appealNotFound'), stale: true }),
   'field_worker.link_invalid': () => ({ text: t('fw.err.linkInvalid') }),
+  // Story 13.3d (`2026-12-07-559` (ii), the officer's RATIFIED English line — the console is English-only, `-571` Q4 A): the register
+  // form's refusal, shown on the mobile field. The undo and the appeal word it for themselves (`actGuidance`, `appealGuidance`).
+  'field_worker.number_belongs_to_member': () => ({ text: t('fw.err.mobileBelongsToMember'), field: 'mobile' }),
 };
 
 /** Story 13.1d — the acts on a move request (AD10). */
@@ -162,6 +165,9 @@ export function actGuidance(error: unknown, act: WorkerAct): Guidance {
     if (error.status === 403) return { text: t(`fw.actions.noAccess.${act}`), noAccess: true };
     if (error.code === 'field_worker.authorization_stale') return { text: t('fw.actions.moved'), stale: true };
     if (error.code === 'field_worker.illegal_transition') return { text: t('fw.actions.stateChanged'), stale: true };
+    // Story 13.3d (`-559` (iv); AC5) — an undo on a number that now belongs to a member: the worker page's own words (the shared row is the
+    // register form's line, on a `mobile` field the worker page does not have).
+    if (act === 'undo' && error.code === 'field_worker.number_belongs_to_member') return { text: t('fw.err.numberBelongsToMemberUndo') };
   }
   return fieldWorkerGuidance(error);
 }
@@ -201,6 +207,10 @@ export function appealGuidance(error: unknown, ctx: { act: AppealAct; heardBy?: 
         return { text: `${t('fw.err.appealAlreadyDecided')} ${t('fw.err.listRefreshed')}`, stale: true };
       case 'field_worker.number_registered_again':
         return { text: t('fw.err.appealNumberRegisteredAgain') };
+      // Story 13.3d (`-559` (iv) as superseded for an allowed appeal by `-571` Q2; AC6) — THE INTERIM until row 13-3e: the appeal cannot be
+      // allowed yet and stays open. ONE line for both hearers; it never says "undo" and promises no remedy it cannot give.
+      case 'field_worker.number_belongs_to_member':
+        return { text: t('fw.err.appealNumberBelongsToMember') };
     }
   }
   return fieldWorkerGuidance(error, 'appeals');

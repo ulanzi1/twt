@@ -58,6 +58,9 @@ export * from './rtbf-legality.js';
 export * from './identity-validation.js';
 export * from './display-name.js';
 export * from './errors.js';
+// Story 13.3d — "is this number a member's?" (any membership, any state, any Pariwar — `-571` Q1 A): ONE predicate for the API's officer
+// routes and the jobs number-overlap check.
+export * from './number-held.js';
 // Story 10.10 — member moderation (suspend / terminate / restore). A NESTED namespace
 // (`member.moderation.*`), not a flat re-export: it is a SECOND, orthogonal event-derived state
 // machine on the member's own stream (Decision 1), and keeping it namespaced makes that separation

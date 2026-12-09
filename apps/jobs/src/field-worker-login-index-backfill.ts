@@ -48,17 +48,18 @@ export type BackfillArgs =
  * `ids.pariwarId` — validated AND lower-cased, because an id is hashed into the audit chain as typed while Postgres stores `uuid`
  * lower-case (an upper-case argv id wrote a row the integrity job could never verify). `--all` takes no ids; any other `-…` option
  * is refused (`--dry-run` used to be read as a Pariwar id, then failed later at a `::uuid[]` cast, outside the guarded loop). A bare
- * `--` (a runner that passes it through) is ignored. Pure — no I/O.
+ * `--` (a runner that passes it through) is ignored. Pure — no I/O. Story 13.3d: `usage` lets the number-overlap report share this parser
+ * with its own usage line.
  */
-export function parseBackfillArgs(argv: readonly string[]): BackfillArgs {
+export function parseBackfillArgs(argv: readonly string[], usage: string = BACKFILL_USAGE): BackfillArgs {
   const args = argv.filter((a) => a.length > 0 && a !== '--');
-  if (args.length === 0) return { ok: false, message: BACKFILL_USAGE };
+  if (args.length === 0) return { ok: false, message: usage };
   const flags = args.filter((a) => a.startsWith('-'));
   const positional = args.filter((a) => !a.startsWith('-'));
   const unknown = flags.filter((f) => f !== '--all');
-  if (unknown.length > 0) return { ok: false, message: `unknown option ${unknown.map((f) => JSON.stringify(f)).join(' ')}\n${BACKFILL_USAGE}` };
+  if (unknown.length > 0) return { ok: false, message: `unknown option ${unknown.map((f) => JSON.stringify(f)).join(' ')}\n${usage}` };
   if (flags.length > 0) {
-    if (positional.length > 0) return { ok: false, message: `--all cannot be combined with Pariwar ids\n${BACKFILL_USAGE}` };
+    if (positional.length > 0) return { ok: false, message: `--all cannot be combined with Pariwar ids\n${usage}` };
     return { ok: true, all: true };
   }
   const branded: string[] = [];
@@ -66,7 +67,7 @@ export function parseBackfillArgs(argv: readonly string[]): BackfillArgs {
     try {
       branded.push(ids.pariwarId(raw));
     } catch {
-      return { ok: false, message: `not a Pariwar id (a uuid): ${JSON.stringify(raw)}\n${BACKFILL_USAGE}` };
+      return { ok: false, message: `not a Pariwar id (a uuid): ${JSON.stringify(raw)}\n${usage}` };
     }
   }
   return { ok: true, all: false, pariwarIds: [...new Set(branded)] };

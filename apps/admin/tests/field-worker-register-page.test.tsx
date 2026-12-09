@@ -146,6 +146,8 @@ describe('the outcomes (AC11 (a))', () => {
     ['field_worker.name_invalid', 422, 'fw-register-name', 'fw.err.nameInvalid'],
     ['field_worker.mobile_invalid', 422, 'fw-register-mobile', 'fw.err.mobileInvalid'],
     ['field_worker.mobile_already_registered', 409, 'fw-register-mobile', 'fw.err.mobileTaken'],
+    // Story 13.3d (`-559` (ii)) — a member's number: the officer's ratified line, on the mobile field.
+    ['field_worker.number_belongs_to_member', 409, 'fw-register-mobile', 'fw.err.mobileBelongsToMember'],
     ['field_worker.district_unknown', 422, 'fw-register-district', 'fw.err.districtUnknown'],
   ])('%s ⇒ its words, on ITS field (aria-invalid + aria-describedby)', async (code, status, field, key) => {
     renderPage();

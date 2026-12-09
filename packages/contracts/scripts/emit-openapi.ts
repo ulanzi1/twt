@@ -1322,7 +1322,7 @@ const MEMBER_PATHS: {
     ok: memberComponents.MemberOtpVerifyResponse,
     errors: {
       401: 'Invalid code',
-      403: 'Member is withdrawn — or a field worker who is no longer active (error code field_worker.not_active; the same neutral refusal on the worker routes)',
+      403: 'Member is withdrawn — or a field worker who is no longer active (error code field_worker.not_active; the same neutral refusal on the worker routes) — or (Story 13.3d) a number with no membership that belongs to a field worker waiting for approval or suspended, in any Pariwar: auth.number_belongs_to_field_worker (no details; the code is spent)',
       429: 'Rate limited',
     },
   },
@@ -1362,6 +1362,7 @@ const MEMBER_PATHS: {
     ok: memberComponents.MemberFullSession,
     errors: {
       401: 'Invalid/expired continuation token, or the mobile does not match the token',
+      403: 'auth.rejoin_locked (a withdrawn or terminated identity inside its rejoin window; details carry the dates) · auth.number_belongs_to_field_worker (Story 13.3d — a field worker waiting, active or suspended in any Pariwar holds the number; no member is created, no details)',
       409: 'Continuation already consumed, or a member already exists for this mobile',
       503: 'The v1 default signup Pariwar is not configured',
     },
@@ -5462,7 +5463,8 @@ registry.registerPath({
     409: errorResponse(
       'field_worker.mobile_already_registered · field_worker.number_previously_ended (Story 13.1f: ENDED records of this Pariwar hold the ' +
         'number — `details.previous_endings[]` = their id, end date and reason, information only; re-submit with `previous_endings_seen: ' +
-        'true`, and optionally `link_to` one of them) · admin.display_name_missing · field_worker.idempotency_in_progress',
+        'true`, and optionally `link_to` one of them) · admin.display_name_missing · field_worker.idempotency_in_progress · ' +
+        'field_worker.number_belongs_to_member (Story 13.3d: the number belongs to a member — any membership, any state, any Pariwar; no details)',
     ),
     422: errorResponse('field_worker.name_invalid · field_worker.mobile_invalid · field_worker.district_unknown · field_worker.link_invalid'),
     503: errorResponse('field_worker.code_allocation_exhausted'),
@@ -5943,7 +5945,7 @@ registry.registerPath({
     200: { description: 'Undone', content: jsonOf(FieldWorkerLifecycleComponent) },
     ...fieldWorkerActWrite(
       'field_worker.undo_ending',
-      ' · field_worker.ending_changed · field_worker.number_registered_again · field_worker.appeal_refused_by_panel',
+      ' · field_worker.ending_changed · field_worker.number_registered_again · field_worker.appeal_refused_by_panel · field_worker.number_belongs_to_member (Story 13.3d: the worker\'s number now belongs to a member)',
     ),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
@@ -5977,7 +5979,7 @@ registry.registerPath({
   request: { params: FieldWorkerEndingAppealParamsSchema, body: { content: jsonOf(DecideFieldWorkerEndingAppealRequestSchema), required: true } },
   responses: {
     200: { description: 'Decided', content: jsonOf(DecideFieldWorkerEndingAppealResponseSchema.openapi('DecideFieldWorkerEndingAppealResult')) },
-    ...appealWrite(' · field_worker.appeal_not_open · field_worker.appeal_decider_is_ender · field_worker.number_registered_again'),
+    ...appealWrite(' · field_worker.appeal_not_open · field_worker.appeal_decider_is_ender · field_worker.number_registered_again · field_worker.number_belongs_to_member (Story 13.3d: an allowed decision while the worker\'s number belongs to a member; the appeal stays open)'),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 registry.registerPath({

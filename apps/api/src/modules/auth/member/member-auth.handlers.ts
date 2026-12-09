@@ -307,15 +307,24 @@ export function createMemberAuthHandlers(deps: AppDeps) {
       // ⭐ Story 13.3a (`2026-12-07-558` item 2 as narrowed by `-560`, `-561`) — ONLY a number with NO membership row in ANY state is looked
       // up as a FIELD WORKER (TR39: after the code is accepted and the member hash resolved; every member branch below is untouched — I6).
       // One more keyed hash (I7 — the worker LOGIN hash of the SAME canonical number, TR37) and the `active` registrations it names:
-      // exactly one ⇒ a worker session; more than one ⇒ the worker's Pariwar choice; none ⇒ today's signup, UNCHANGED (incl. a number whose
-      // worker rows are all waiting / suspended / ended — the INTERIM of `-558` item 4 until row 13-3d). A lookup failure after the code is
-      // consumed answers as today's membership-lookup failure.
+      // exactly one ⇒ a worker session; more than one ⇒ the worker's Pariwar choice; none ⇒ Story 13.3d (below), then today's signup. A
+      // lookup failure after the code is consumed answers as today's membership-lookup failure.
+      // ⭐ Story 13.3d (`2026-12-07-559` (i) / (iii), Trustee-ratified; AC1) — the `-558` item 4 INTERIM ENDS here: a number with no
+      // membership and no `active` worker, but a worker WAITING (`pending_kyc`) or SUSPENDED in ANY Pariwar, cannot be used to join —
+      // 403 `auth.number_belongs_to_field_worker`, the ratified joining line on the phone; no continuation row, no token; the code is spent.
+      // A number whose worker rows are all ENDED (`terminated`), or a stranger's, still reaches signup exactly as before (iii). One more
+      // read on the service pool, ⛔ another HMAC (I6 — the counts stay 1 / 2); ⛔ a second sleep (TR3 — the refusal comes AFTER the code
+      // is proven and tells only the holder). ⛔ Ever at `otpRequest` (I1 — an enumeration oracle).
       if (memberships.length === 0) {
         let registrations: fieldWorkerAuthRepo.ActiveWorkerRegistration[];
         let loginBlindIndex: string;
+        let heldByCurrentWorker = false;
         try {
           loginBlindIndex = await encryption.fieldWorkerLoginIndex(canonical as string, deps.encryption);
           registrations = await fieldWorkerAuthRepo.resolveActiveWorkerRegistrations(deps.servicePool, loginBlindIndex);
+          if (registrations.length === 0) {
+            heldByCurrentWorker = await fieldWorkerAuthRepo.numberHeldByCurrentWorker(deps.servicePool, loginBlindIndex);
+          }
         } catch (err) {
           emitAuthAudit(deps, request, 'member_login.failure', {
             context: { masked_mobile: masked, reason: 'membership_lookup_error', otp_audit_tag: otpAuditTag },
@@ -360,6 +369,12 @@ export function createMemberAuthHandlers(deps: AppDeps) {
             registrations: registrations.map((r) => ({ pariwarId: r.pariwarId, pariwarName: r.pariwarName, district: r.district })),
             selectToken,
           };
+        }
+        if (heldByCurrentWorker) {
+          emitAuthAudit(deps, request, 'member_login.failure', {
+            context: { masked_mobile: masked, reason: 'number_belongs_to_field_worker', otp_audit_tag: otpAuditTag },
+          });
+          throw new ForbiddenError('This number belongs to a field worker', 'auth.number_belongs_to_field_worker');
         }
       }
 

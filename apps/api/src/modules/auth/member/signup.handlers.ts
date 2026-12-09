@@ -21,7 +21,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { MemberFullSession, MemberSignupCreateRequest } from '@twt/contracts';
-import { ids, member as memberDomain } from '@twt/domain';
+import { encryption, ids, member as memberDomain } from '@twt/domain';
 import type { FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../../context.js';
@@ -31,8 +31,10 @@ import {
   ServiceUnavailableError,
   UnauthorizedError,
 } from '../../../http-errors.js';
+import * as fieldWorkerAuthRepo from '../field-worker/field-worker-auth.repo.js';
 import { emitAuthAudit } from '../shared/audit.js';
 import { encryptMobile, maskMobile, mobileBlindIndex, normalizeMobile } from '../shared/mobile-index.js';
+import { lockNumberRole } from '../shared/number-role-lock.js';
 import { closeScopeTx, openScopeTx } from '../../multi-tenant/scope-tx.js';
 import { completeMemberLogin } from './member-auth.handlers.js';
 import * as repo from './member-auth.repo.js';
@@ -77,6 +79,11 @@ export function createSignupHandlers(deps: AppDeps) {
         throw new UnauthorizedError('Mobile does not match the continuation', 'auth.signup_mobile_mismatch');
       }
       const masked = maskMobile(canonical as string);
+
+      // 2b. Story 13.3d (`2026-12-07-559` (i), Trustee-ratified; AC3) — the number's worker LOGIN hash (one KMS HMAC, I7), for the
+      //     current-worker check under the number-role lock in step 7. Here — after the binding, BEFORE the jti is consumed — so a KMS
+      //     failure burns no continuation. ⛔ Logged, stored or audited (I8).
+      const loginBlindIndex = await encryption.fieldWorkerLoginIndex(canonical as string, deps.encryption);
 
       // 3. Resolve the v1 default Pariwar (D1). A missing config is a SERVER gap (503), checked
       //    BEFORE the single-use jti is burned — burning a one-shot token on a server
@@ -175,23 +182,33 @@ export function createSignupHandlers(deps: AppDeps) {
       // 7. ONE scope-tx: emit member.signup_initiated (creates members + the stream — the FIRST
       //    production projectMemberState call) THEN insert member_identities. Same tx so a member
       //    can never exist without its identity row (R1).
+      //    Story 13.3d (AC3; QD3 A; I2, I9) — FIRST in this path's own statements, BEFORE any row lock or write: the number-role lock
+      //    (keyed on the member hash — the token's `sub`), then whether a CURRENT worker (`pending_kyc` / `active` / `suspended`, any
+      //    Pariwar) holds the number — a NEW statement on the service pool after the lock, so it sees an officer's registration that
+      //    committed while this signup waited. Held ⇒ roll back, 403 `auth.number_belongs_to_field_worker`: no member, no identity, no
+      //    event; the jti stays consumed (the person redoes the code and is refused at verify — TR16).
       const scopeTx = await openScopeTx(deps, pariwarIdStr);
       let ok = false;
+      let heldByCurrentWorker = false;
       try {
-        await memberDomain.projectMemberState(scopeTx.client, {
-          memberId,
-          pariwarId,
-          eventType: 'member.signup_initiated',
-          payload: { from_state: null, to_state: 'pending-kyc', trigger: 'signup', actor: 'member' },
-          actorId: memberIdStr,
-        });
-        await memberDomain.insertMemberIdentity(scopeTx.tx, {
-          memberId,
-          pariwarId,
-          mobileCiphertext,
-          mobileBlindIndex: blindIndex,
-        });
-        ok = true;
+        await lockNumberRole(scopeTx.client, blindIndex);
+        heldByCurrentWorker = await fieldWorkerAuthRepo.numberHeldByCurrentWorker(deps.servicePool, loginBlindIndex);
+        if (!heldByCurrentWorker) {
+          await memberDomain.projectMemberState(scopeTx.client, {
+            memberId,
+            pariwarId,
+            eventType: 'member.signup_initiated',
+            payload: { from_state: null, to_state: 'pending-kyc', trigger: 'signup', actor: 'member' },
+            actorId: memberIdStr,
+          });
+          await memberDomain.insertMemberIdentity(scopeTx.tx, {
+            memberId,
+            pariwarId,
+            mobileCiphertext,
+            mobileBlindIndex: blindIndex,
+          });
+          ok = true;
+        }
       } catch (err) {
         // A duplicate-signup race (both passed the step-5 pre-check) surfaces here as the unique
         // violation — map it to the same clean 409 rather than a raw 500.
@@ -204,6 +221,12 @@ export function createSignupHandlers(deps: AppDeps) {
         throw err;
       } finally {
         await closeScopeTx(scopeTx, ok);
+      }
+      if (heldByCurrentWorker) {
+        emitAuthAudit(deps, request, 'member_signup.failure', {
+          context: { reason: 'number_belongs_to_field_worker', masked_mobile: masked },
+        });
+        throw new ForbiddenError('This number belongs to a field worker', 'auth.number_belongs_to_field_worker');
       }
 
       // 8. The member is durably created — record it, then upgrade to a full session (trusted-device

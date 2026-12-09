@@ -305,18 +305,32 @@ describe.skipIf(!hasDatabase)('Story 13.3a — field worker sign-in, session and
     expect(JSON.stringify(r.body)).not.toMatch(/suspended|under_review/);
   });
 
-  it('AC1 0/0 — INTERIM until row 13-3d (`-558` item 4): a number whose worker rows are all waiting / suspended / ended ⇒ today’s signup, the same shape as a stranger’s', async () => {
-    const pid = await freshPariwar();
-    const stranger = await verify(randomMobile());
-    expect(stranger.status).toBe(200);
-    for (const state of ['pending_kyc', 'suspended', 'terminated'] as const) {
+  // Story 13.3d (`2026-12-07-559` (i) / (iii); AC1) — the `-558` item 4 INTERIM ended: the old single leg is SPLIT. A WAITING or SUSPENDED
+  // worker's number is refused (the ratified joining line); an ENDED-only number still reaches today's signup. (The full refusal legs —
+  // no continuation, the audit, the code spent, both Pariwars — are in `field-worker/number-role.spec.ts`.)
+  it('AC1 0/0 (13.3d): a number whose worker rows are all WAITING or SUSPENDED ⇒ 403 auth.number_belongs_to_field_worker, no details — in any Pariwar', async () => {
+    const a = await freshPariwar();
+    const b = await freshPariwar();
+    for (const [state, pid] of [['pending_kyc', a], ['suspended', b]] as const) {
       const mobile = randomMobile();
       await seedWorker(pid, mobile, { state });
       const v = await verify(mobile);
-      expect(v.status, state).toBe(200);
-      expect(Object.keys(v.body).sort(), state).toEqual(Object.keys(stranger.body).sort());
-      expect(v.body.sessionType, state).toBe('signup_continuation');
+      expect(v.status, state).toBe(403);
+      expect(code(v), state).toBe('auth.number_belongs_to_field_worker');
+      expect(v.body.error, state).not.toHaveProperty('details');
     }
+  });
+
+  it('AC1 0/0 (13.3d, `-559` (iii)): a number whose worker rows are all ENDED ⇒ today’s signup, the same shape as a stranger’s (unchanged)', async () => {
+    const pid = await freshPariwar();
+    const stranger = await verify(randomMobile());
+    expect(stranger.status).toBe(200);
+    const mobile = randomMobile();
+    await seedWorker(pid, mobile, { state: 'terminated' });
+    const v = await verify(mobile);
+    expect(v.status).toBe(200);
+    expect(Object.keys(v.body).sort()).toEqual(Object.keys(stranger.body).sort());
+    expect(v.body.sessionType).toBe('signup_continuation');
   });
 
   it('AC1 ≥1 membership (`-560`, `-561`): a number that is a member’s AND an active worker’s takes today’s member path — a full member session', async () => {

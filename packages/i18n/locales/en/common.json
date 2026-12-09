@@ -19,6 +19,8 @@
   "auth.terminated_further_communication": "To obtain your records or exercise your rights over your data, please call our helpline. Your request will be taken forward once your identity is verified.",
   "auth.terminated_public_site": "Read the Trust's public information",
   "auth.terminated_back": "Back to login",
+  "auth.field_worker_number_line": "This number belongs to a field worker. To join as a member, please use a different mobile number.",
+  "auth.field_worker_number_back": "Back to sign in",
   "auth.otp_error_invalid": "That code isn't right. Please check and try again.",
   "auth.otp_error_expired": "That code has expired. Please request a new one.",
   "auth.otp_error_rate_limit": "Too many attempts. Please wait a little and try again.",

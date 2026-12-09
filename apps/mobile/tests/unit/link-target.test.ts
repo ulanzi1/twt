@@ -180,6 +180,13 @@ describe('(iii) the clears', () => {
     expect(route).toBeGreaterThan(clear)
   })
 
+  it("13.3d: otp.tsx's field-worker-number branch (the VERIFY refusal) clears before routing to the joining-refusal screen", () => {
+    const branch = OTP.slice(at(OTP, "e.code === 'auth.number_belongs_to_field_worker'"))
+    const clear = at(branch, 'clearLinkTarget()')
+    const route = at(branch, "router.replace('/(auth)/field-worker-number')")
+    expect(route).toBeGreaterThan(clear)
+  })
+
   it('signOut() and the refresh termination handler clear', () => {
     const signOut = SESSION_CONTEXT.slice(at(SESSION_CONTEXT, 'async function signOut()'))
     expect(signOut.slice(0, at(signOut, '\n  }\n'))).toContain('clearLinkTarget()')

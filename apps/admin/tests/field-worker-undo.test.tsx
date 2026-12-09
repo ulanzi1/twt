@@ -476,6 +476,19 @@ describe('Story 13.1f — the remaining screen legs (AC12; 13.1d CR48)', () => {
     expect(screen.getByTestId('fw-act-undo').getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('Story 13.3d (AC5): a 409 number_belongs_to_member shows the worker page’s own undo line — ⛔ the register form’s line', async () => {
+    version = 4;
+    await openWorker('terminated');
+    undoFieldWorkerEnding.mockRejectedValue(new ApiError(409, 'field_worker.number_belongs_to_member', 'member'));
+    fireEvent.click(screen.getByTestId('fw-act-undo'));
+    await confirmReady();
+    fireEvent.click(screen.getByTestId('fw-act-confirm'));
+    const err = await screen.findByTestId('fw-act-error');
+    expect(err).toHaveTextContent(t('fw.err.numberBelongsToMemberUndo'));
+    expect(err.textContent).not.toContain(t('fw.err.mobileBelongsToMember'));
+    expect(err.textContent).toMatch(/cannot be undone/);
+  });
+
   it('a 409 number_registered_again shows its line', async () => {
     version = 4;
     await openWorker('terminated');

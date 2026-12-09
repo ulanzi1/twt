@@ -3369,3 +3369,16 @@ branch `story/13-3b-field-worker-people-who-joined`):**
    mode rather than adding a step — ⛔ a row.
 4. **The home** (`apps/mobile/app/(field-worker)/field-worker/index.tsx`): a read-only "Your visits" section and one entry button. ⛔ New
    friction. **Members:** nothing a member does changes. ⛔ Payer, ⛔ row.
+
+**Story 13.3d disposition (⛔ new row, ⛔ row retired or amended; `2026-12-07-559` (i)–(iv), `2026-12-09-569`, `-570`, `-571`; 2026-12-09,
+branch `story/13-3d-field-worker-and-member-different-numbers`):**
+1. **The joining refusal** (`apps/mobile/app/(auth)/field-worker-number.tsx`, reached from `apps/mobile/app/(auth)/otp.tsx`): a number that
+   belongs to a field worker who is waiting, working or suspended cannot be used to join; the person sees the Panel's ratified line and one
+   button back to the sign-in. The payer is the person whose number is a worker's. It is a READ-ONLY refusal screen — ⛔ a form, ⛔ a
+   code, ⛔ a wait, ⛔ a step added to any path that succeeds — the category of Story 3.10's `rejoin-locked.tsx` ("read-only enforcement
+   gate, not friction"). The cost it carries (a worker with one phone needs a second number to join while they work; a suspended worker
+   waits) is the Panel's, put and ACCEPTED in `-559` and recorded there — ⛔ an author's added step. ⇒ ⛔ a row.
+2. **`otp.tsx`'s two branches**: a refused code check or a refused creation now lands on that screen instead of "That code isn't right" or
+   the generic signup failure — it REMOVES a mislabel (the code was right). ⛔ A row.
+3. **Members and field workers otherwise:** a member's sign-in, a stranger's signup, an ended worker's number and an active worker's sign-in
+   are unchanged (`-559` (iii), I12). The officer's refusals are in the admin console (⛔ a mobile surface). ⛔ Payer, ⛔ row.

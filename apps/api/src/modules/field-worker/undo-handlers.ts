@@ -18,6 +18,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
 import { closeScopeTx } from '../multi-tenant/scope-tx.js';
+import { assertStoredNumberNotAMembers } from './member-number-check.js';
 import { createFieldWorkerWriteSupport, payloadHash } from './write-support.js';
 
 /** The key the undo gates on (AD10, catalog v63) — `pariwar_admin` only (`-454` Q1 A; confirmed `-465` Q5 A). */
@@ -64,6 +65,12 @@ export function createFieldWorkerUndoHandlers(deps: AppDeps) {
             traceId: ctx.traceId,
           },
           mutate: async ({ auditId }) => {
+            // Story 13.3d (`2026-12-07-559` (iv), Trustee-ratified; AC5; QD5 A) — an ending cannot be undone while the worker's number
+            // belongs to a member (any membership, ever, any Pariwar — `-571` Q1 A). Inside `mutate`, BEFORE the command's row lock and
+            // write: the stored number decrypted (the intent line is already written; a recorded variance from the decrypt helper's
+            // placement note), the number-role lock, the membership read. Refused ⇒ 409, the worker stays `terminated`, the wrapper writes
+            // the `_rolled_back` twin. An undo on a member's number is still refused (the next note — row 13-3e — asks the Panel).
+            await assertStoredNumberNotAMembers(deps, ctx.scopeTx, pariwarId, { fieldWorkerId, district: worker.district });
             const r = await fieldWorker.undoFieldWorkerEnding(ctx.scopeTx.client, {
               pariwarId,
               fieldWorkerId,

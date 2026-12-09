@@ -412,6 +412,8 @@ scope:
     # matches nothing — F31). Tokens only (⛔ raw hex); `report` / `receipt` / `invoice` fail even in their comments. ⛔ `otp.tsx`
     # (it holds two pre-existing raw colours and stays out, as before) and ⛔ `_layout.tsx` / `(tabs)/index.tsx` (mount / plumbing only).
     - apps/mobile/app/(auth)/field-worker-refused.tsx
+    # Story 13.3d (Task 7.2) — the joining refusal on a field worker's number (BY NAME).
+    - apps/mobile/app/(auth)/field-worker-number.tsx
     - apps/mobile/app/(field-worker)/_layout.tsx
     - apps/mobile/app/(field-worker)/field-worker/index.tsx
     # Story 13.3b (Task 3.5) — the people page, its offline copy and its formatter (each BY NAME — a `**` glob matches nothing here).

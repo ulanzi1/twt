@@ -54,6 +54,24 @@ export async function resolveActiveWorkerRegistrations(servicePool: pg.Pool, log
   }));
 }
 
+/**
+ * ⭐ Story 13.3d (`2026-12-07-559` (i), Trustee-ratified; I3) — does a CURRENT worker (`pending_kyc`, `active` or `suspended`, in ANY
+ * Pariwar) hold this login hash? A yes / no, across tenants (BYPASSRLS `servicePool`, the `resolveActiveWorkerRegistrations` posture).
+ * The state is read from `field_workers.current_state`, ⛔ from the presence of an index row (a terminated worker's row persists — TR6).
+ * ⭐ `current_state IN ('pending_kyc','active','suspended')` is the SQL TWIN of `fieldWorker.CURRENT_WORKER_STATES` /
+ * `holdsWorkerNumber` (a live-DB test pins them equal): change them together. Used by the member sign-in's verify and signup/create.
+ */
+export async function numberHeldByCurrentWorker(servicePool: pg.Pool, loginBlindIndex: string): Promise<boolean> {
+  const res = await servicePool.query(
+    `SELECT 1 FROM field_worker_login_index i
+       JOIN field_workers w ON w.pariwar_id = i.pariwar_id AND w.field_worker_id = i.field_worker_id
+      WHERE i.blind_index = $1 AND w.current_state IN ('pending_kyc', 'active', 'suspended')
+      LIMIT 1`,
+    [loginBlindIndex],
+  );
+  return (res.rowCount ?? 0) > 0;
+}
+
 // ── The principal — inside the worker's scope transaction (twt_app + the Pariwar) ───────────────────────────────────────────────────
 
 /** TR28 — serialise a worker's first sign-ins: a transaction-scoped advisory lock keyed on the worker id. FIRST in the transaction. */

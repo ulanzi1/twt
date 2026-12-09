@@ -15169,7 +15169,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "403":
-          description: Member is withdrawn — or a field worker who is no longer active (error code field_worker.not_active; the same neutral refusal on the worker routes)
+          description: "Member is withdrawn — or a field worker who is no longer active (error code field_worker.not_active; the same neutral refusal on the worker routes) — or (Story 13.3d) a number with no membership that belongs to a field worker waiting for approval or suspended, in any Pariwar: auth.number_belongs_to_field_worker (no details; the code is spent)"
           content:
             application/json:
               schema:
@@ -15321,6 +15321,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: auth.rejoin_locked (a withdrawn or terminated identity inside its rejoin window; details carry the dates) · auth.number_belongs_to_field_worker (Story 13.3d — a field worker waiting, active or suspended in any Pariwar holds the number; no member is created, no details)
           content:
             application/json:
               schema:
@@ -22464,7 +22470,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: "field_worker.mobile_already_registered · field_worker.number_previously_ended (Story 13.1f: ENDED records of this Pariwar hold the number — `details.previous_endings[]` = their id, end date and reason, information only; re-submit with `previous_endings_seen: true`, and optionally `link_to` one of them) · admin.display_name_missing · field_worker.idempotency_in_progress"
+          description: "field_worker.mobile_already_registered · field_worker.number_previously_ended (Story 13.1f: ENDED records of this Pariwar hold the number — `details.previous_endings[]` = their id, end date and reason, information only; re-submit with `previous_endings_seen: true`, and optionally `link_to` one of them) · admin.display_name_missing · field_worker.idempotency_in_progress · field_worker.number_belongs_to_member (Story 13.3d: the number belongs to a member — any membership, any state, any Pariwar; no details)"
           content:
             application/json:
               schema:
@@ -23790,7 +23796,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: field_worker.illegal_transition · field_worker.authorization_stale · field_worker.idempotency_in_progress · field_worker.ending_changed · field_worker.number_registered_again · field_worker.appeal_refused_by_panel
+          description: "field_worker.illegal_transition · field_worker.authorization_stale · field_worker.idempotency_in_progress · field_worker.ending_changed · field_worker.number_registered_again · field_worker.appeal_refused_by_panel · field_worker.number_belongs_to_member (Story 13.3d: the worker's number now belongs to a member)"
           content:
             application/json:
               schema:
@@ -24004,7 +24010,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: field_worker.appeal_wrong_hearer · field_worker.idempotency_in_progress · field_worker.appeal_not_open · field_worker.appeal_decider_is_ender · field_worker.number_registered_again
+          description: "field_worker.appeal_wrong_hearer · field_worker.idempotency_in_progress · field_worker.appeal_not_open · field_worker.appeal_decider_is_ender · field_worker.number_registered_again · field_worker.number_belongs_to_member (Story 13.3d: an allowed decision while the worker's number belongs to a member; the appeal stays open)"
           content:
             application/json:
               schema:

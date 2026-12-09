@@ -40,6 +40,7 @@ import { DIRECTORY_DECRYPT_CONCURRENCY, mapWithConcurrency } from '../kyc/bounde
 import { closeScopeTx } from '../multi-tenant/scope-tx.js';
 import { mapFieldWorkerError } from './errors.js';
 import { decryptFieldWorkerField } from './field-worker-crypto.js';
+import { assertStoredNumberNotAMembers } from './member-number-check.js';
 import { assertNumberFree, lifecycleResultOfUndo } from './undo-handlers.js';
 import { createFieldWorkerWriteSupport, payloadHash, releaseHookTx, type WriteCtx } from './write-support.js';
 
@@ -205,6 +206,11 @@ export function createFieldWorkerEndingAppealHandlers(deps: AppDeps) {
             const input = { pariwarId, appealId, auditId, actor, actorId: ctx.actorId, authorization, decidedOn: body.decided_on };
             let worker: DecideFieldWorkerEndingAppealResponse['worker'] = null;
             if (body.outcome === 'allowed') {
+              // Story 13.3d (`2026-12-07-559` (iv); AC6; QD5 A) — the SAME check as the undo, inside `mutate` before the command, `allowed`
+              // only (a refusal decrypts nothing). The district is the worker's, from the gate row (an appeal hearer has no district grant —
+              // F22). ⭐ THE INTERIM under `-571`: the Panel ruled such an appeal IS recorded as allowed and the Pariwar Admin may give the
+              // worker a new number — row 13-3e builds it; until then the act is refused and the appeal stays OPEN (Row 64 leg (g)).
+              await assertStoredNumberNotAMembers(deps, ctx.scopeTx, pariwarId, { fieldWorkerId: row.fieldWorkerId, district: row.district });
               const r = await fieldWorker.allowFieldWorkerEndingAppeal(ctx.scopeTx.client, input);
               worker = lifecycleResultOfUndo(r.worker.fieldWorkerId, r.worker);
             } else {

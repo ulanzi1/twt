@@ -165,6 +165,17 @@ describe('mapFieldWorkerError — Story 13.1d, the move request', () => {
   });
 });
 
+// Story 13.3d (`2026-12-07-559` (ii) / (iv); AC4–AC6; TR2, I4) — ONE code for registration, undo and allowed appeal: 409 (⛔ 403, which the
+// console shows as "no access"), the officer's ratified English line, no `details`, nothing naming a worker, a Pariwar or a state.
+describe('mapFieldWorkerError — Story 13.3d, a member’s number', () => {
+  it('FieldWorkerNumberBelongsToMemberError ⇒ 409 field_worker.number_belongs_to_member, the ratified line, no details', () => {
+    const e = mapped(new fieldWorker.FieldWorkerNumberBelongsToMemberError());
+    expect([e.statusCode, e.code]).toEqual([409, 'field_worker.number_belongs_to_member']);
+    expect(e.message).toBe('This mobile number belongs to a member. Please register the field worker with a different mobile number.');
+    expect(e.details).toBeUndefined();
+  });
+});
+
 // Story 13.1f (the "Errors" table; `-465` Q6 B) — the undo, the appeal and the link. Code review round 2, R2C-9: Task 5.1 was checked and this file
 // was untouched, so a dropped row answered 500 and nothing went red. ⛔ An id, a hearer or a name in any message: ids, states and codes only.
 describe('mapFieldWorkerError — Story 13.1f, the undo, the appeal and the link', () => {

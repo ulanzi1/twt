@@ -104,6 +104,30 @@ describe('⭐ catalog registration — the registry and the filesystem cannot dr
     );
   });
 
+  // Story 13.3d (Task 7.3; AC10; I11) — the Panel's RATIFIED joining line (`2026-12-07-559`, the joining pair), English as a literal and
+  // Hindi by CODE POINT (derived from the decision log's text, ⛔ typed); and the screen's back button: the SAME words as 13.3a's
+  // `refused.back` (which BigDev read), in both languages, so the two sources cannot drift. (`auth.terminated_back` — "Back to login" — is a
+  // different wording on purpose and is NOT reused.)
+  it('Story 13.3d — the ratified joining line (English and Hindi) and the back key equal to `refused.back`', () => {
+    expect(getCatalog('en', 'common')?.['auth.field_worker_number_line']).toBe(
+      'This number belongs to a field worker. To join as a member, please use a different mobile number.',
+    );
+    expect(getCatalog('hi', 'common')?.['auth.field_worker_number_line']).toBe(
+      String.fromCodePoint(
+        ...[0x092f, 0x0939, 0x0020, 0x0928, 0x0902, 0x092c, 0x0930, 0x0020, 0x090f, 0x0915, 0x0020, 0x092b, 0x0940, 0x0932, 0x094d, 0x0921,
+          0x0020, 0x0935, 0x0930, 0x094d, 0x0915, 0x0930, 0x0020, 0x0915, 0x093e, 0x0020, 0x0939, 0x0948, 0x0964, 0x0020, 0x0938, 0x0926,
+          0x0938, 0x094d, 0x092f, 0x0020, 0x092c, 0x0928, 0x0928, 0x0947, 0x0020, 0x0915, 0x0947, 0x0020, 0x0932, 0x093f, 0x090f, 0x0020,
+          0x0915, 0x0943, 0x092a, 0x092f, 0x093e, 0x0020, 0x0915, 0x094b, 0x0908, 0x0020, 0x0926, 0x0942, 0x0938, 0x0930, 0x093e, 0x0020,
+          0x092e, 0x094b, 0x092c, 0x093e, 0x0907, 0x0932, 0x0020, 0x0928, 0x0902, 0x092c, 0x0930, 0x0020, 0x0907, 0x0938, 0x094d, 0x0924,
+          0x0947, 0x092e, 0x093e, 0x0932, 0x0020, 0x0915, 0x0930, 0x0947, 0x0902, 0x0964],
+      ),
+    );
+    for (const locale of LOCALES) {
+      expect(getCatalog(locale, 'common')?.['auth.field_worker_number_back'], locale).toBe(getCatalog(locale, 'field_worker_app')?.['refused.back']);
+      expect(getCatalog(locale, 'common')?.['auth.field_worker_number_back'], locale).toBeTruthy();
+    }
+  });
+
   // Story 13.3b (Task 5.1; AC11) — the SEVEN step and fee strings the Panel RULED (`2026-12-06-555` item 1, accepted as put — English and
   // Hindi), each a WHOLE string (the ruled "yes / not yet" pairs split into their two lines — recorded in `-563`). Hindi pinned by CODE
   // POINT (TR13 — a Unicode escape lands raw; जाँच = U+091C U+093E U+0901 U+091A).

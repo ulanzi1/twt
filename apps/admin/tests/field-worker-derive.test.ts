@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '../src/api/client.js';
 import {
   actGuidance,
+  appealGuidance,
   codeSmsLine,
   codeUnavailableText,
   fieldWorkerGuidance,
@@ -112,6 +113,8 @@ describe('fieldWorkerGuidance — every code of AC11 (a), (b), (c)', () => {
     [409, 'field_worker.kyc_already_completed', 'fw.approvals.alreadyDone', undefined, false],
     [409, 'field_worker.kyc_not_completed', 'fw.err.kycNotDone', undefined, false],
     [400, 'field_worker.cursor_invalid', 'fw.err.cursorInvalid', undefined, false],
+    // Story 13.3d (`-559` (ii)) — the register form's refusal: the officer's RATIFIED line, on the mobile field.
+    [409, 'field_worker.number_belongs_to_member', 'fw.err.mobileBelongsToMember', 'mobile', false],
     // A 429 carries the rate limiter's own code (or `http.429`): the STATUS decides, and it is retryable.
     [429, 'http.429', 'fw.err.rateLimited', undefined, true],
     [429, 'rate_limit.exceeded', 'fw.err.rateLimited', undefined, true],
@@ -120,6 +123,19 @@ describe('fieldWorkerGuidance — every code of AC11 (a), (b), (c)', () => {
     expect(out.text).toBe(t(key));
     expect(out.field).toBe(field);
     expect(out.retryable === true).toBe(retryable);
+  });
+
+  it('Story 13.3d — the register line is the Panel’s English, character for character (`-559` (ii)); the undo and appeal lines are their own', () => {
+    expect(t('fw.err.mobileBelongsToMember')).toBe('This mobile number belongs to a member. Please register the field worker with a different mobile number.');
+    expect(actGuidance(new ApiError(409, 'field_worker.number_belongs_to_member', 'x'), 'undo').text).toBe(t('fw.err.numberBelongsToMemberUndo'));
+    expect(actGuidance(new ApiError(409, 'field_worker.number_belongs_to_member', 'x'), 'undo').field).toBeUndefined();
+    for (const heardBy of ['pariwar_admin', 'trustee_panel', null] as const) {
+      const g2 = appealGuidance(new ApiError(409, 'field_worker.number_belongs_to_member', 'x'), { act: 'decide', heardBy });
+      expect(g2.text).toBe(t('fw.err.appealNumberBelongsToMember'));
+      expect(g2.text).not.toMatch(/undo/i);
+    }
+    // ⛔ the undo line promises a LINK: a worker registered again on a different number is a NEW record (C3).
+    expect(t('fw.err.numberBelongsToMemberUndo')).not.toMatch(/link|same record|restore/i);
   });
 
   it('403 ⇒ the no-access line; 401 ⇒ sign in; an unknown code names itself; a network failure is retryable', () => {

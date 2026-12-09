@@ -404,6 +404,19 @@ export class FieldWorkerNumberRegisteredAgainError extends Error {
   }
 }
 
+/**
+ * Story 13.3d (`2026-12-07-559` (ii) / (iv), Trustee-ratified; the extent `2026-12-09-571` Q1 A) — the number belongs to a MEMBER (any
+ * membership, any state, any Pariwar): a worker cannot be registered on it, an ending on it cannot be undone, an appeal on it cannot be
+ * allowed. Raised by the API's officer routes (the check is API-side — TR9). ⛔ An id, a Pariwar or a state: the same refusal whoever holds
+ * the number (I4). → 409 `field_worker.number_belongs_to_member`.
+ */
+export class FieldWorkerNumberBelongsToMemberError extends Error {
+  public readonly name = 'FieldWorkerNumberBelongsToMemberError';
+  public constructor() {
+    super('the mobile number belongs to a member');
+  }
+}
+
 /** Register: `link_to` is not a TERMINATED record of this Pariwar holding the same number (AD12). → 422 `field_worker.link_invalid`. */
 export class FieldWorkerLinkInvalidError extends Error {
   public readonly name = 'FieldWorkerLinkInvalidError';

@@ -88,6 +88,10 @@ export default function OtpScreen() {
                 ...(d.rejoin_permitted_at ? { rejoinDate: d.rejoin_permitted_at } : {}),
               },
             })
+          } else if (createErr instanceof ApiError && createErr.code === 'auth.number_belongs_to_field_worker') {
+            // Story 13.3d (AC11; `2026-12-07-559` (i)) — the number was registered as a field worker's between the code and the creation:
+            // the ratified joining line, ⛔ the generic signup failure. (The link target was already cleared above.)
+            router.replace('/(auth)/field-worker-number')
           } else {
             setError(t('signup.error_generic'))
           }
@@ -161,6 +165,14 @@ export default function OtpScreen() {
       // ⛔ "invalid code" (their code was right).
       if (e instanceof ApiError && e.code === 'field_worker.not_active') {
         router.replace('/(auth)/field-worker-refused')
+        return
+      }
+      // Story 13.3d (AC11; `2026-12-07-559` (i), `-571` Q3 A) — the VERIFY refused to start a membership on a number that belongs to a field
+      // worker (waiting, working or suspended): the ratified joining line, ⛔ "invalid code" (the code was right). No session; the link
+      // target is cleared, as for the terminated member above.
+      if (e instanceof ApiError && e.code === 'auth.number_belongs_to_field_worker') {
+        clearLinkTarget()
+        router.replace('/(auth)/field-worker-number')
         return
       }
       setError(

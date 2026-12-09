@@ -259,11 +259,13 @@ describe.skipIf(!hasDatabase)('Story 13.1 — register a field worker through HT
       await expectNothingWritten(p);
       // CONTROL (review R3-5): the SAME spies see a LISTED district's two encrypts and TWO keyed hashes — so "not called" above means
       // the check ran first, not that the spies are deaf. ⭐ 1 → 2 ON PURPOSE (Story 13.3a, `2026-12-07-557` item 1): the per-Pariwar
-      // mobile index AND the worker's LOGIN hash, both computed after the district check.
+      // mobile index AND the worker's LOGIN hash, both computed after the district check. ⭐ 2 → 3 ON PURPOSE (Story 13.3d, `2026-12-07-559`
+      // (ii); I7): the typed number's MEMBER hash for the number-role check, also after the district check — so an unlisted district
+      // above still costs no KMS call.
       const ok = await h.register(client, p, body('Patna'));
       expect(ok.statusCode, ok.body).toBe(201);
       expect(encrypt).toHaveBeenCalledTimes(2);
-      expect(hmac).toHaveBeenCalledTimes(2);
+      expect(hmac).toHaveBeenCalledTimes(3);
     } finally {
       encrypt.mockRestore();
       hmac.mockRestore();

@@ -50,7 +50,7 @@ NUMBERS — read 2026-12-09 across every local and `origin` ref (after `git fetc
 
 # Story 13.3d: A Field Worker's Mobile Number and a Member's Mobile Number Stay Apart
 
-Status: ready-for-dev
+Status: review
 
 ## ⭐⭐ WHAT THIS STORY IS, IN ONE PARAGRAPH
 
@@ -421,8 +421,8 @@ every earlier verify, signup, registration, undo and appeal test passes unedited
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — preflight and governance** (all ACs; BEFORE any code — [[feedback_governance_commits_precede_implementation]])
-  - [ ] 0.1 `git fetch origin`; re-read every F by FUNCTION at the current `origin/main`; re-grep the decision floor (`-569` is this row's; any later one `>= -570`), the migration floor
+- [x] **Task 0 — preflight and governance** (all ACs; BEFORE any code — [[feedback_governance_commits_precede_implementation]])
+  - [x] 0.1 `git fetch origin`; re-read every F by FUNCTION at the current `origin/main`; re-grep the decision floor (`-569` is this row's; any later one `>= -570`), the migration floor
     (none planned), the catalog (68) and `governance_boundary.yaml` (`count: 8`) on EVERY ref; re-quote `-559`, `-557`, `-558` item 4, `-560`, `-561`,
     `-555` Q2 A by id; `git log 09f0a0db..origin/main -- packages apps` and read any sibling diff touching `field-worker*`, `auth/member*` or
     `signup*` (footgun #24). Re-check by hand what PROVENANCE says was not: the gate mechanics, the OpenAPI sites, the fence lists, the error-mapper
@@ -462,96 +462,96 @@ every earlier verify, signup, registration, undo and appeal test passes unedited
     roster) in ONE records commit.
     ✅ 2026-12-09: BigDev *"yes, commit -571 alone then the records"*; `-571` committed ALONE as `b10f46d2` (one file, 29 insertions; after `git fetch
     origin`: `origin/main` `09f0a0db`, newest `-568`); the records follow in the next commit. Nothing pushed.
-- [ ] **Task 1 — the predicate and the two reads** (AC1, AC3; I3, I6)
-  - [ ] 1.1 `packages/domain/src/field-worker/state.ts`: `CURRENT_WORKER_STATES` and `holdsWorkerNumber(state)` (a `ReadonlyArray`, an explicit set — I3),
+- [x] **Task 1 — the predicate and the two reads** (AC1, AC3; I3, I6)
+  - [x] 1.1 `packages/domain/src/field-worker/state.ts`: `CURRENT_WORKER_STATES` and `holdsWorkerNumber(state)` (a `ReadonlyArray`, an explicit set — I3),
     exported through the barrel; a test that the set equals the three states and that `mayUseWorkerApp` / `acceptsNewAttributions` / `mayPlanVisits` are
     unchanged; a note naming the SQL twins.
-  - [ ] 1.2 `field-worker-auth.repo.ts`: `numberHeldByCurrentWorker(servicePool, loginBlindIndex): Promise<boolean>` — `SELECT 1 FROM
+  - [x] 1.2 `field-worker-auth.repo.ts`: `numberHeldByCurrentWorker(servicePool, loginBlindIndex): Promise<boolean>` — `SELECT 1 FROM
     field_worker_login_index i JOIN field_workers w ON (pariwar, worker) WHERE i.blind_index = $1 AND w.current_state IN
     ('pending_kyc','active','suspended') LIMIT 1`; the header comment names it as the SQL twin of `holdsWorkerNumber` (change both together). A live-DB
     test per state (each of the four, in two Pariwars) and a test that fails if the SQL set and the tuple drift (read the SQL text, or seed each state).
     I3's other two pins: the partial unique index's `<> 'terminated'` (read from the migration / `pg_indexes`) and
     `findLiveFieldWorkerByMobileIndex`'s `<> 'terminated'` both select exactly `CURRENT_WORKER_STATES`.
-  - [ ] 1.3 NEW `packages/domain/src/member/number-held.ts` (exported through the `member` barrel; F21): `memberNumberHeld(pool, memberBlindIndex):
+  - [x] 1.3 NEW `packages/domain/src/member/number-held.ts` (exported through the `member` barrel; F21): `memberNumberHeld(pool, memberBlindIndex):
     Promise<boolean>` — `SELECT 1 FROM member_identities WHERE mobile_blind_index = $1 LIMIT 1` — and `memberNumbersHeld(pool, indexes):
     Promise<Set<string>>` — `… WHERE mobile_blind_index = ANY($1::text[])`, bounded batches (no state filter — `-561`; across Pariwars). The API's
     routes and the jobs report both call these; nothing else duplicates the SQL. A live-DB test: a member in each lifecycle state, an erased member
     (the blind index kept), another Pariwar's member; the batch form agrees with the single form.
-- [ ] **Task 2 — the lock** (AC3–AC6, AC12; I2, I9)
-  - [ ] 2.1 `apps/api/src/modules/auth/shared/number-role-lock.ts`: `lockNumberRole(client, memberBlindIndex)`; a unit test that the statement is the
+- [x] **Task 2 — the lock** (AC3–AC6, AC12; I2, I9)
+  - [x] 2.1 `apps/api/src/modules/auth/shared/number-role-lock.ts`: `lockNumberRole(client, memberBlindIndex)`; a unit test that the statement is the
     `pg_advisory_xact_lock(hashtext('number_role:' || $1::text))` form and that the key is NOT the worker-login key (`field_worker_login:`).
-  - [ ] 2.2 The ordering pins (AC12): a live-DB spec forcing both interleavings with two connections (hold the lock in one through `lockNumberRole`,
+  - [x] 2.2 The ordering pins (AC12): a live-DB spec forcing both interleavings with two connections (hold the lock in one through `lockNumberRole`,
     start the other, release); the lock-removed mutant for (registration × signup/create) shown RED, then restored; per path, the I9 order pin.
-- [ ] **Task 3 — verify and signup/create** (AC1, AC2, AC3, AC8; I1, I5, I6, I7)
-  - [ ] 3.1 `member-auth.handlers.ts` `otpVerify`: inside `if (memberships.length === 0)`, after `registrations.length === 0` is established and BEFORE the
+- [x] **Task 3 — verify and signup/create** (AC1, AC2, AC3, AC8; I1, I5, I6, I7)
+  - [x] 3.1 `member-auth.handlers.ts` `otpVerify`: inside `if (memberships.length === 0)`, after `registrations.length === 0` is established and BEFORE the
     `signup_continuation` branch, `numberHeldByCurrentWorker(deps.servicePool, loginBlindIndex)`; held ⇒ `emitAuthAudit(deps, request,
     'member_login.failure', { context: { reason: 'number_belongs_to_field_worker', masked_mobile } })` (the real signature — copy an existing denial's
     call) and `throw new ForbiddenError('…', 'auth.number_belongs_to_field_worker')` with no `details`. A
     failure of the read is the existing `membership_lookup_error` path. Rewrite the INTERIM comment (it now says what is refused and what is not). No
     extra sleep (TR3).
-  - [ ] 3.2 `signup.handlers.ts` `signupCreate`: the worker login hash after the mobile-to-token binding (HMAC +1, before any transaction); inside the
+  - [x] 3.2 `signup.handlers.ts` `signupCreate`: the worker login hash after the mobile-to-token binding (HMAC +1, before any transaction); inside the
     scope transaction of step 7, FIRST `lockNumberRole(scopeTx.client, blindIndex)`, then `numberHeldByCurrentWorker`; held ⇒ `closeScopeTx(scopeTx,
     false)` and the same 403; `emitAuthAudit(deps, request, 'member_signup.failure', { context: { reason: 'number_belongs_to_field_worker',
     masked_mobile } })` (`member_signup.failure` exists in `audit-sink.ts`).
-  - [ ] 3.3 Tests: split `field-worker-sign-in.spec.ts` "INTERIM" into the refusal legs (`pending_kyc`, `suspended`, two Pariwars, one `active` + one
+  - [x] 3.3 Tests: split `field-worker-sign-in.spec.ts` "INTERIM" into the refusal legs (`pending_kyc`, `suspended`, two Pariwars, one `active` + one
     `pending_kyc` ⇒ worker session) and the unchanged leg (`terminated`); the verify HMAC counts (1 / 2) re-asserted; AC2's request legs; AC3's create
     legs (a worker registered between verify and create; a `terminated`-only number creating a member — AC8); the enumeration-safe pin.
-- [ ] **Task 4 — registration** (AC4, AC7; I4, I5, I7)
-  - [ ] 4.1 `field-worker-crypto.ts`: `memberNumberIndexFor(e164, enc)` (one HMAC) AND amend the file header's "⛔ never `mobileBlindIndex`" to say
+- [x] **Task 4 — registration** (AC4, AC7; I4, I5, I7)
+  - [x] 4.1 `field-worker-crypto.ts`: `memberNumberIndexFor(e164, enc)` (one HMAC) AND amend the file header's "⛔ never `mobileBlindIndex`" to say
     the member hash is COMPUTED here for the role check and never stored on a worker row (the reason it gives — joinability — still holds for storage);
     `handlers.ts` `register`: after `assertDistrictRecorded` and BEFORE `sealFieldWorkerIdentity`, the member hash → `lockNumberRole(ctx.scopeTx.client,
     …)` → `memberNumberHeld(deps.servicePool, …)` (from `@twt/domain`); held ⇒ (QD4 A) the
     one audit line through `withCompensatingAudit` whose `mutate` builds the 409, thrown after the wrapper returns (the `previous_endings_shown`
     shape), else the plain 409. `FieldWorkerNumberBelongsToMemberError` + the `mapFieldWorkerError` row + the unit table row.
-  - [ ] 4.2 Edit the pins on purpose: `registration.spec.ts` (h) 2 → 3 HMACs, still no KMS before the district; `field-worker-handler-identity.test.ts`
+  - [x] 4.2 Edit the pins on purpose: `registration.spec.ts` (h) 2 → 3 HMACs, still no KMS before the district; `field-worker-handler-identity.test.ts`
     mock gains the third export AND the member read is mocked (`memberNumberHeld` → false — the test passes `servicePool: {}`, so a real call throws;
     re-check its `calls.intent` count); `login-index-*` specs untouched; add the member-number legs (a member in this Pariwar; another Pariwar; a withdrawn
     member; an erased member — each ⇒ 409, nothing written, no code).
-- [ ] **Task 5 — undo and allowed appeal** (AC5, AC6, AC7; I4, I5, I7)
-  - [ ] 5.1 A shared `assertNumberNotAMembers(ctx, pariwarId, worker)` in the field-worker module, taking the worker row the pre-read already loaded
+- [x] **Task 5 — undo and allowed appeal** (AC5, AC6, AC7; I4, I5, I7)
+  - [x] 5.1 A shared `assertNumberNotAMembers(ctx, pariwarId, worker)` in the field-worker module, taking the worker row the pre-read already loaded
     (its `district` feeds `getFieldWorkerSealedIdentity`'s `{ district }` — F22; an appeal hearer has no district grant): `getFieldWorkerSealedIdentity` →
     `decryptFieldWorkerField` → `normalizeMobile` → `memberNumberIndexFor` → `lockNumberRole` → `memberNumberHeld`; called inside `mutate` BEFORE the
     domain command in `undo-handlers.ts` and (for `allowed` only) `ending-appeal-handlers.ts`. The scrubbed / unreadable case is the existing
     classified error. The variance from the decrypt helper's placement note is commented and named in the author-commit (QD5).
-  - [ ] 5.2 Tests: live-DB — undo refused while a member holds the number (the worker stays `terminated`, no event, a `_rolled_back` twin); undo
+  - [x] 5.2 Tests: live-DB — undo refused while a member holds the number (the worker stays `terminated`, no event, a `_rolled_back` twin); undo
     allowed once no member holds it (the POSITIVE control of AC5); a Panel hearer's allowed appeal refused too (the Panel's key); allowed appeal refused and the appeal still open; refused outcome untouched (no decrypt — spy); unreadable ⇒ the
     classified error and nothing written; domain statement-order pins (`commands-guards.test.ts`) unchanged because the check lives in the API.
-- [ ] **Task 6 — the report** (AC9; I8)
-  - [ ] 6.1 `apps/jobs/src/field-worker-number-overlap-report{,-run,-cli}.ts` on the backfill's scaffolding (F19) and its argument parser's shape
+- [x] **Task 6 — the report** (AC9; I8)
+  - [x] 6.1 `apps/jobs/src/field-worker-number-overlap-report{,-run,-cli}.ts` on the backfill's scaffolding (F19) and its argument parser's shape
     (bare ids or `--all`): the same refusals, the per-decrypt audited call, `mobileBlindIndexMany` in bounded batches outside any transaction (ONE
     audit line per batch), `@twt/domain`'s `memberNumbersHeld` in batches on the service pool, reading `field_workers` only (never the login table —
     the fence's `apps/jobs/src` list is exactly the backfill), JSON lines of ids and counts only; `package.json` script `field-worker:number-overlap-report`. Tests: args,
     run (fakes), live (one overlap, one clean, one terminated-and-member that is NOT reported).
-- [ ] **Task 7 — mobile** (AC10, AC11; I11)
-  - [ ] 7.1 `common.json` en + hi: `auth.field_worker_number_line` (the ratified lines, copied from the decision log byte for byte — build every
+- [x] **Task 7 — mobile** (AC10, AC11; I11)
+  - [x] 7.1 `common.json` en + hi: `auth.field_worker_number_line` (the ratified lines, copied from the decision log byte for byte — build every
     Devanagari string with `String.fromCodePoint` in tests and scan added lines with `python3 -I`, [[project_unicode_escapes_written_raw]]) and
     `auth.field_worker_number_back` (= `refused.back`'s two strings). Parity green.
-  - [ ] 7.2 `app/(auth)/field-worker-number.tsx` (the `field-worker-refused.tsx` LAYOUT: a header-role paragraph with a test id, one button to
+  - [x] 7.2 `app/(auth)/field-worker-number.tsx` (the `field-worker-refused.tsx` LAYOUT: a header-role paragraph with a test id, one button to
     `/(auth)/login` — but NOT its button, which is `style={{ minHeight }}` and not two-line safe, and NOT its `clearWorkerRefusalNotice` effect (tied
     to the worker guard). The button is the 13.3a D1 recipe in `components/field-worker/WorkerPariwarSelect.tsx` (`height="auto"` + `minH` + `py` +
     `noTextWrap` + its own `<Text>`, pinned by `worker-pariwar-select-layout.test.ts`) — [[project_tamagui_button_text_one_line]]; run it at font
     2.0); name the file in `microcopy.yaml` `code_globs`; `otp.tsx`: the branch in BOTH catches per AC11 (outer ahead of `auth.otp_error_invalid`,
     inner ahead of `signup.error_generic`), the verify branch clearing the link target.
-  - [ ] 7.3 Tests: the Hindi code-point pin and the English literal in `catalog-registration.test.ts`; a REAL-`t()` render test in both locales
+  - [x] 7.3 Tests: the Hindi code-point pin and the English literal in `catalog-registration.test.ts`; a REAL-`t()` render test in both locales
     ([[feedback_stub_must_call_not_transcribe]]) — the `field-worker-screens-render.test.ts` scaffold; the AC11 per-catch order pins (the
     `otp-worker-branches.test.ts` needle shape, exactly-twice); the `link-target.test.ts` leg; the `auth.field_worker_number_back` = `refused.back`
     equality pin; a test that a refusal at verify and at create both land on the screen.
-  - [ ] 7.4 `friction-budget.md`: a `**Story 13.3d disposition …**` block beside the 13.3a / b / c blocks at the END of the file (placement is not
+  - [x] 7.4 `friction-budget.md`: a `**Story 13.3d disposition …**` block beside the 13.3a / b / c blocks at the END of the file (placement is not
     gated) (the payer: the person whose number is a worker's;
     a refusal that removes a path, so not a new row — decide at the write and say why); COMMIT, then `pnpm friction:check`.
-- [ ] **Task 8 — admin** (AC4–AC6, AC10; I4)
-  - [ ] 8.1 `derive.ts`: the `BY_CODE` row for `field_worker.number_belongs_to_member` (the ratified English line, `field: 'mobile'`); `actGuidance`
+- [x] **Task 8 — admin** (AC4–AC6, AC10; I4)
+  - [x] 8.1 `derive.ts`: the `BY_CODE` row for `field_worker.number_belongs_to_member` (the ratified English line, `field: 'mobile'`); `actGuidance`
     has NO per-code override today — add a branch on `act === 'undo'` for this code, or the `BY_CODE` registration line (field `mobile`) would show on
     the worker page; ONE `appealGuidance` override for both hearers (AC6); `i18n-en.ts` the three keys (Names table); the register page's stale-refusal guard covers
     the new `mobile` refusal. Words avoid the microcopy gate's banned vocabulary in copy, test ids AND comments.
-  - [ ] 8.2 Tests: the derive table rows (status 409), the register page row, the undo and appeal legs (the appeal line never says "undo"), the key walk.
+  - [x] 8.2 Tests: the derive table rows (status 409), the register page row, the undo and appeal legs (the appeal line never says "undo"), the key walk.
 - [ ] **Task 9 — contracts, gates, device, records** (AC13, AC14)
-  - [ ] 9.1 `emit-openapi.ts` descriptions; regenerate `openapi/v1.yaml`; determinism green; anchors resolved compare.
-  - [ ] 9.2 The gates: `pnpm microcopy:test && microcopy:check`, `friction:test && friction:check` (after the commit), `i18n:check`, `--filter
+  - [x] 9.1 `emit-openapi.ts` descriptions; regenerate `openapi/v1.yaml`; determinism green; anchors resolved compare.
+  - [x] 9.2 The gates: `pnpm microcopy:test && microcopy:check`, `friction:test && friction:check` (after the commit), `i18n:check`, `--filter
     @twt/contracts test` (there is NO root `contracts:test`), `--filter @twt/domain test` (the new `member/number-held.ts`),
     `--filter @twt/api test` (the fence, the error table, the sign-in spec), `--filter @twt/mobile test`, `--filter @twt/admin test`, `--filter
     @twt/jobs test`, `governance-boundary:check`; the live-DB suites on a FRESH container ([[project_live_db_test_gotchas]]).
-  - [ ] 9.3 Device: the new screen at font 2.0 in Hindi on the emulator (a refused sign-in and a refused create); TalkBack is non-blocking (`-568`) —
+  - [x] 9.3 Device: the new screen at font 2.0 in Hindi on the emulator (a refused sign-in and a refused create); TalkBack is non-blocking (`-568`) —
     record "not run" if it is not.
   - [ ] 9.4 Records at landing: roster Row 64 leg (e) a dated line (MET; the criteria are not edited); leg (f) is already MET (`-571`); leg (g)
     stays OPEN until row `13-3e` lands — say so in the line; Row 26 a dated line (the new service-login reads: `numberHeldByCurrentWorker` on
@@ -712,13 +712,162 @@ already uses; the two new reads compare `text = text` on indexed columns (no cas
 
 ### Agent Model Used
 
-(create-story v1.0: Claude Sonnet 5.5 — claude-sonnet-5-5)
+(create-story v1.0: Claude Sonnet 5.5 — claude-sonnet-5-5) · dev-story v1.9: Claude Opus 5.5 — claude-opus-5-5
 
 ### Debug Log References
 
+- Task 0.1 (2026-12-09): `git fetch origin` — `origin/main` still `09f0a0db`; `git log 09f0a0db..origin/main -- packages apps` empty (no sibling code
+  since the pin). Every F re-read by FUNCTION in the code before the build; the gate mechanics, the OpenAPI sites, the fence lists and the error
+  table were re-located by running them (all green below), not by reading their source line by line.
+- The shared `twt-test-pg` (:5433) was BEHIND migration 0234 (`field_worker_visit_plans` missing ⇒ the harness cleanup failed); migrated forward
+  with `pnpm db:migrate` (additive). The full live-DB job ran on a FRESH `postgres:16.16-alpine` container (`twt-13-3d-pg`, :5434, 234 migrations).
+- Test-only snags fixed in the spec (no code change): `audit_log_entries` orders by `seq` (it has no `created_at`); a local helper named `member`
+  shadowed `@twt/domain`'s `member` namespace; error bodies carry a per-request id, so bodies are compared by code + message + key set;
+  `vi.spyOn` cannot spy an ESM namespace export, so the AC7 read failure is a FILTERED spy on the service pool's `query`.
+- A zsh trap in the mutant runner (an unquoted `$T` holding two spec paths is NOT word-split ⇒ vitest found no file ⇒ a silent "no result");
+  the two affected mutants were re-run with the paths passed separately — both RED.
+
 ### Completion Notes List
 
+**What was built (AC1–AC14):**
+- **The predicate (Task 1.1):** `CURRENT_WORKER_STATES` (frozen `['pending_kyc','active','suspended']`) + `holdsWorkerNumber` in
+  `packages/domain/src/field-worker/state.ts`, through the barrel; a test that the three `active`-only predicates are unchanged and that every
+  schema state is placed on purpose.
+- **The two reads (1.2, 1.3):** `numberHeldByCurrentWorker(servicePool, loginBlindIndex)` in the auth repo (`current_state IN (…)` — the SQL
+  twin, pinned against the tuple by seeding each state in two Pariwars); `memberNumberHeld` / `memberNumbersHeld` in NEW
+  `packages/domain/src/member/number-held.ts` (any membership, any state, any Pariwar — `-571` Q1 A; batches of 500), ONE predicate for the API
+  and the jobs report. I3's other two twins pinned live: the partial unique index's `indexdef` and `findLiveFieldWorkerByMobileIndex` per state.
+- **The lock (2.1):** `lockNumberRole(client, memberBlindIndex)` in `apps/api/src/modules/auth/shared/number-role-lock.ts` —
+  `pg_advisory_xact_lock(hashtext('number_role:' || $1::text))`; unit-pinned (statement, transaction scope, ≠ `field_worker_login:`).
+- **Verify (3.1, AC1):** inside `memberships.length === 0`, after `registrations.length === 0`, ONE read on the service pool (no HMAC, no
+  sleep); held ⇒ `member_login.failure` `reason: 'number_belongs_to_field_worker'` + 403 `auth.number_belongs_to_field_worker`, no `details`,
+  no continuation; a read failure is the existing `membership_lookup_error` path. The INTERIM comment rewritten.
+- **Signup/create (3.2, AC3):** the worker login hash after the mobile binding and BEFORE the jti is consumed (a KMS failure burns no
+  continuation); in the scope transaction, the lock then the read; held ⇒ rollback, `member_signup.failure` + the same 403; guard order unchanged.
+- **Registration (4.1, AC4):** `memberNumberIndexFor` (crypto header AMENDED: computed, never stored); after `assertDistrictRecorded`, BEFORE the
+  seal: member hash → lock → `memberNumberHeld`; held ⇒ QD4 A's ONE `field_worker.member_number_refused` line (locator
+  `field_worker_registration`, payload hash over the Pariwar + a constant, no number / hash) via `withCompensatingAudit` on the service pool,
+  then 409 `field_worker.number_belongs_to_member`. `FieldWorkerNumberBelongsToMemberError` + its mapper row (the ratified English line, no
+  details). HMAC pin 2 → 3 ON PURPOSE; still no KMS call before the district check.
+- **Undo / allowed appeal (5.1, AC5–AC7):** NEW `apps/api/src/modules/field-worker/member-number-check.ts` — `memberHoldsNumber` (hash → lock →
+  read) and `assertStoredNumberNotAMembers` (sealed read with the district from the worker row / the appeal gate row — F22; decrypt;
+  normalise; a non-normalising value ⇒ `identity_unreadable`). Called inside `mutate` before `undoFieldWorkerEnding` and, `allowed` only,
+  before `allowFieldWorkerEndingAppeal` (QD5 A — the recorded variance is commented in the file). A refused outcome decrypts nothing.
+- **The report (6.1, AC9):** `apps/jobs/src/field-worker-number-overlap-report{,-run,-cli}.ts` + script `field-worker:number-overlap-report`.
+  Reads `field_workers` only, `CURRENT_WORKER_STATES` passed as a PARAMETER (no SQL twin to drift); audited decrypt per worker; ONE member-hash
+  batch per page (`mobileBlindIndexMany`, one KMS line); `member.memberNumbersHeld`. Prints one JSON line per overlap (ids + state) and one
+  summary; exit 0 with or without overlaps, 1 only when it could not run. `parseBackfillArgs` gained a `usage` parameter (default unchanged).
+- **Mobile (7.1–7.3, AC10, AC11):** `auth.field_worker_number_line` (the ratified EN / HI, copied PROGRAMMATICALLY from the `-559` entry — no
+  Devanagari typed; the Hindi code points derived from the log text) and `auth.field_worker_number_back` (= `refused.back`, pinned equal in both
+  languages); NEW `app/(auth)/field-worker-number.tsx` (header-role line, ONE D1 two-line-safe button to `/(auth)/login`, `t()` at render);
+  `otp.tsx` branches in BOTH catches (outer: clears the link target, ahead of the invalid-code ternary; inner: after `rejoin_locked`, ahead of
+  `signup.error_generic`); the screen named in `microcopy.yaml`. Since `tsc` cannot prove a group route literal, a source pin asserts the target
+  file exists and the literal appears exactly twice.
+- **Admin (8.1, 8.2):** `BY_CODE` row (`fw.err.mobileBelongsToMember`, field `mobile` — the register page's stale-refusal guard covers it), an
+  `act === 'undo'` branch (`fw.err.numberBelongsToMemberUndo` — promises no link, C3), one `appealGuidance` case for both hearers
+  (`fw.err.appealNumberBelongsToMember` — AC6's interim words verbatim; never "undo").
+- **Contracts (9.1, AC13):** no schema change; OpenAPI descriptions for verify's 403, signup/create's NEW 403 (naming `auth.rejoin_locked` too),
+  register's, undo's and decide's 409 lists; regenerated; determinism green (forced, not a cache replay); the anchors-RESOLVED diff is exactly
+  those five sites.
+- **Friction (7.4):** the `Story 13.3d disposition` block appended — ⛔ a row (a read-only refusal surface, the `rejoin-locked.tsx` category;
+  the cost of a second number is the Panel's, accepted in `-559`). `pnpm friction:check` run AFTER the commit (TR14): PASSED — "member-facing surface touched and a new story disposition was recorded (13.3d) — declaration affirmed with no new row".
+
+**Device pass (Task 9.3, 2026-12-09, Pixel_9 AVD — run by a fork; two screenshots re-checked by hand):** a fresh `CI=1 expo prebuild` +
+`run:android --no-bundler` (9m27s); the served bundle proven to hold `field-worker-number` before the pass; the API on :3010 behind a throwaway
+proxy on :3000, against `twt-test-pg`. (1) VERIFY refusal, Hindi, font 2.0, a `pending_kyc` worker: 403 `auth.number_belongs_to_field_worker`;
+the line (dumped, byte-equal to `hi/common.json`) wraps to four lines, nothing clipped; ONE button "लॉग इन पर वापस जाएँ", untruncated; it
+returns to the login — PASS. (2) English, font 1.0, a `suspended` worker — PASS. (3) CREATE refusal: the proxy seeded a waiting worker between
+verify (200 `signup_continuation`) and create (403) — the same screen, ⛔ the generic signup line — PASS. (4) CONTROL: a stranger reaches the
+signup wizard's step 1 — PASS. **TalkBack: NOT RUN** (non-blocking, `-568`; the header role and the button label are built and unit-pinned).
+Observed, not this story's: at font 2.0 the LOGIN screen's placeholder "98765 43210" is clipped inside the mobile field. Left behind on the
+shared `twt-test-pg`: five seeded workers (each its own throwaway Pariwar) and leg 4's member (committed fixtures, the shared-DB convention).
+AVD restored (font 1.0, TalkBack off, emulator shut down).
+
+**Tests and gates (this session):**
+- New live-DB specs: `field-worker/number-role.spec.ts` (16 legs) and `field-worker/number-role-race.spec.ts` (6 legs — both interleavings of
+  registration × signup, undo × signup, allowed appeal × signup, forced through `pg_locks`); `apps/jobs/tests/field-worker-number-overlap-report-live.test.ts`.
+- Unit: `number-role-lock.test.ts`, `number-role-order.test.ts` (I9 per path, comment-stripped, exactly-once needles),
+  `holds-worker-number.test.ts`, `field-worker-number-screen.test.ts` (real `t()`, both locales), `otp-field-worker-number-render.test.ts`
+  (both catches, rendered), the report's run / args test; edits to the handler-identity mock (+ a refused-registration leg), the error table,
+  the derive / register / undo / appeals admin tests, `otp-worker-branches`, `link-target`, `catalog-registration`.
+- Unit suites (`env -u DATABASE_URL`): api 1412 · domain 4643 · jobs 1600 · mobile 3448 · admin 2689 · contracts 1944 · i18n 136 — all pass.
+  typecheck + lint 38/38. microcopy test + check, i18n check, friction test, governance-boundary check, OpenAPI determinism: green.
+- **The live-DB job** (`ci:local`'s `integration-tests` command, `--concurrency=1`, nine packages) on a FRESH `postgres:16.16-alpine` (:5434,
+  234 migrations), run TWICE — both attempts recorded, ⛔ "one green run":
+  · attempt 1 (no `--continue`): `@twt/domain` RED — 2 legs of `tests/integration/field-worker/log.spec.ts` (13.1c's worker log; a 5 s vitest
+    timeout, then the next leg in the same file) — while the device pass loaded the host; the red STOPPED the other eight packages. The file
+    alone on the same DB: 4/4.
+  · attempt 2 (a re-created fresh container, `--continue`): domain 9570 passed / **1 failed** — `tests/integration/claim/ground-inspection.spec.ts:982`
+    (a `reversed:` ordering assertion — the same-`now()` tie class, [[project_db_clock_ordering_tests_tie]]); alone on the same DB: 28/28. Every
+    other package GREEN: api 3995 (incl. `number-role.spec.ts`, `number-role-race.spec.ts`, the split sign-in legs, registration / undo-appeal),
+    jobs 2478 (incl. the overlap report), events 56, queue 4, niyamavali-engine 144, channels 468, public 826, validity-service 284.
+  · Neither domain red is in a file or a code path this story touches (13.3d's domain change is the predicate, the member read and an error
+    class — no live-DB domain spec of this story). The cause of each is UNPROVEN beyond "passes alone"; the exact-tip GitHub `ci.yml` run
+    (ADR-0047) is the proof owed at landing.
+- **Mutants actually run (each RED, each file restored byte for byte):** verify refusal removed; signup check removed; registration check
+  removed; undo check removed; appeal check removed; the SQL twin dropping `suspended`; the lock made a no-op (registration × signup legs);
+  the lock moved AFTER the other side's read in registration AND signup (registration × signup: the number ended BOTH — a full session AND a
+  201); the signup and registration reorders against the I9 order pins; the report scanning ended workers; the outer `otp.tsx` branch dropped;
+  its `clearLinkTarget()` dropped; the screen showing the wrong key; the admin undo branch, appeal case and register row each dropped.
+- **NOT mutated (say so):** the undo × signup and appeal × signup race legs (they share the lock helper the registration legs proved);
+  the AC2 OTP-request shape leg; the AC7 unreadable-identity leg; the I7 undo HMAC / decrypt counts; the `number_role:` vs
+  `field_worker_login:` unit pin. AC2 is pinned in the new spec (a stranger, a member, a worker in each of the four states), not by editing
+  `member-auth.spec.ts`'s enumeration test.
+
 ### File List
+
+- `_bmad-output/implementation-artifacts/13-3d-field-worker-and-member-different-numbers.md` (this file)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `apps/admin/src/modules/field-workers/derive.ts`
+- `apps/admin/src/modules/field-workers/i18n-en.ts`
+- `apps/admin/tests/field-worker-appeals.test.tsx`
+- `apps/admin/tests/field-worker-derive.test.ts`
+- `apps/admin/tests/field-worker-register-page.test.tsx`
+- `apps/admin/tests/field-worker-undo.test.tsx`
+- `apps/api/src/modules/auth/field-worker/field-worker-auth.repo.ts`
+- `apps/api/src/modules/auth/member/member-auth.handlers.ts`
+- `apps/api/src/modules/auth/member/signup.handlers.ts`
+- `apps/api/src/modules/auth/shared/number-role-lock.ts` (new)
+- `apps/api/src/modules/field-worker/ending-appeal-handlers.ts`
+- `apps/api/src/modules/field-worker/errors.ts`
+- `apps/api/src/modules/field-worker/field-worker-crypto.ts`
+- `apps/api/src/modules/field-worker/handlers.ts`
+- `apps/api/src/modules/field-worker/member-number-check.ts` (new)
+- `apps/api/src/modules/field-worker/undo-handlers.ts`
+- `apps/api/tests/integration/field-worker-sign-in.spec.ts`
+- `apps/api/tests/integration/field-worker/_registration-harness.ts`
+- `apps/api/tests/integration/field-worker/number-role-race.spec.ts` (new)
+- `apps/api/tests/integration/field-worker/number-role.spec.ts` (new)
+- `apps/api/tests/integration/field-worker/registration.spec.ts`
+- `apps/api/tests/unit/field-worker-errors.test.ts`
+- `apps/api/tests/unit/field-worker-handler-identity.test.ts`
+- `apps/api/tests/unit/number-role-lock.test.ts` (new)
+- `apps/api/tests/unit/number-role-order.test.ts` (new)
+- `apps/jobs/package.json`
+- `apps/jobs/src/field-worker-login-index-backfill.ts`
+- `apps/jobs/src/field-worker-number-overlap-report.ts` (new)
+- `apps/jobs/src/field-worker-number-overlap-report-cli.ts` (new)
+- `apps/jobs/src/field-worker-number-overlap-report-run.ts` (new)
+- `apps/jobs/tests/field-worker-number-overlap-report-live.test.ts` (new)
+- `apps/jobs/tests/field-worker-number-overlap-report-run.test.ts` (new)
+- `apps/mobile/app/(auth)/field-worker-number.tsx` (new)
+- `apps/mobile/app/(auth)/otp.tsx`
+- `apps/mobile/tests/unit/field-worker-number-screen.test.ts` (new)
+- `apps/mobile/tests/unit/link-target.test.ts`
+- `apps/mobile/tests/unit/otp-field-worker-number-render.test.ts` (new)
+- `apps/mobile/tests/unit/otp-worker-branches.test.ts`
+- `friction-budget.md`
+- `microcopy.yaml`
+- `openapi/v1.yaml`
+- `packages/contracts/scripts/emit-openapi.ts`
+- `packages/domain/src/field-worker/errors.ts`
+- `packages/domain/src/field-worker/state.ts`
+- `packages/domain/src/member/index.ts`
+- `packages/domain/src/member/number-held.ts` (new)
+- `packages/domain/tests/field-worker/holds-worker-number.test.ts` (new)
+- `packages/i18n/locales/en/common.json`
+- `packages/i18n/locales/hi/common.json`
+- `packages/i18n/tests/catalog-registration.test.ts`
 
 ### Change Log
 
@@ -759,3 +908,11 @@ already uses; the two new reads compare `text = text` on indexed columns (no cas
   0.6 done; 0.7 (commit `-571` alone, then the records) owed.
 - **v1.8 (2026-12-09)** — Task 0.7 DONE: `-571` committed ALONE as `b10f46d2`; this file and the other records committed together in the next commit
   (records only). Task 0 is complete; the row is ready for `bmad-dev-story` (Task 0.1's re-checks run at the dev start). Next decision `>= -572`.
+- **v1.9 (2026-12-09)** — BUILT (`bmad-dev-story 13.3d`, Claude Opus 5.5) in the row's own worktree; row ready-for-dev → in-progress → review.
+  Tasks 0.1–9.3 done: the predicate and the two reads; the number-role lock in all four paths (I9 pinned per path; both interleavings forced
+  for three pairs); verify and signup/create refuse a current worker's number (403); registration, undo and allowed appeal refuse a member's
+  number (409, QD4 A's audit line on registration); the read-only overlap report in `apps/jobs`; the joining-refusal screen and both `otp.tsx`
+  catches; the admin lines; the OpenAPI descriptions. Gates green; unit suites green; the live-DB job ran twice on a fresh container — every
+  package green except ONE unrelated domain leg per attempt, each green alone (recorded, cause unproven); device pass 4/4 legs (TalkBack not
+  run, `-568`). No migration, no flag, no key, no event type; capability bar 8; catalog 68. Task 9.4 (the roster / epics / deferred-work
+  records) is AT LANDING, by its own words — open. `:5433` was migrated forward to 0234 (it was behind).

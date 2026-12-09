@@ -5,12 +5,14 @@
 //   · the Tier-1 envelope — `claims/claim-contact-crypto.ts` (keyed on the worker's REAL `pariwarId`, class
 //     `field_worker`, matching `piiColumn(1, 'field_worker')`);
 //   · the keyed hash — `@twt/domain` `claim/correction-crypto.ts` (`correctionNumberHash`): `blindIndex` of the NORMALISED
-//     E.164 number under the NEW class `field_worker_mobile`, bound to the REAL `pariwarId` — ⛔ never `mobileBlindIndex`,
-//     which is the MEMBER login key (`member_mobile` under `MEMBER_IDENTITY_NAMESPACE`): reusing it would make a worker row
-//     joinable to a member's login hash.
+//     E.164 number under the NEW class `field_worker_mobile`, bound to the REAL `pariwarId` — ⛔ never STORE `mobileBlindIndex`
+//     on a worker row: it is the MEMBER login key (`member_mobile` under `MEMBER_IDENTITY_NAMESPACE`), and storing it would make a
+//     worker row joinable to a member's login hash. Story 13.3d (`-559` (ii) / (iv)) COMPUTES it here (`memberNumberIndexFor`) for
+//     the number-role check only — to ask "is this number a member's?" and to key the number-role lock — and never writes it anywhere.
 // Normalisation (`normalizeMobile`) and the name rules are the handler's content checks and run BEFORE this module; it
 // takes the already-normalised values. Each call fires one KMS audit line (TR5: three per registration, asynchronous — FOUR since
-// Story 13.3a: the registration route also computes the worker's LOGIN hash through `fieldWorkerLoginIndexFor`, BESIDE the seal — `-557`).
+// Story 13.3a: the registration route also computes the worker's LOGIN hash through `fieldWorkerLoginIndexFor`, BESIDE the seal — `-557`; FIVE since Story 13.3d: the MEMBER hash of the typed number,
+// `memberNumberIndexFor`, for the number-role check, AFTER the district check and BEFORE the seal).
 //
 // ⛔ NEVER log a plaintext or a decrypted value; ⛔ never put one in an event payload, an audit line or an error body (I8).
 // Story 13.1a added the DECRYPT (`decryptFieldWorkerField`) for its audited reads (AD9) — called only AFTER the caller has
@@ -54,6 +56,18 @@ export function fieldWorkerMobileIndex(e164: string, pariwarId: string, enc: Enc
  */
 export function fieldWorkerLoginIndexFor(e164: string, enc: EncryptionDeps): Promise<string> {
   return encryption.fieldWorkerLoginIndex(e164, enc);
+}
+
+/**
+ * Story 13.3d (`2026-12-07-559` (ii) / (iv); TR12) — the MEMBER blind index of a NORMALISED E.164 (`member_mobile`, the fixed member
+ * namespace — the key `member_identities` is looked up by). ⛔ STORED on a worker row, logged, or put in an event or audit payload (I8):
+ * it is computed for the number-role check and its lock only. One KMS HMAC (registration 2 → 3; undo / allowed appeal +1 — I7).
+ */
+export async function memberNumberIndexFor(e164: string, enc: EncryptionDeps): Promise<string> {
+  const index = await encryption.mobileBlindIndex(e164, enc);
+  // The callers pass `normalizeMobile`'s output, which always normalises again — a null here is a programming error.
+  if (index === null) throw new Error('[field-worker] memberNumberIndexFor was given a number that does not normalise');
+  return index;
 }
 
 /**

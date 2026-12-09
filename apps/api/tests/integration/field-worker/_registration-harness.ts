@@ -18,7 +18,7 @@ import { expect } from 'vitest';
 import type { AppDeps } from '../../../src/context.js';
 import * as service from '../../../src/modules/auth/admin/admin-auth.service.js';
 import { buildServer } from '../../../src/server.js';
-import { buildTestDeps, makeClient, type TestDeps } from '../_setup.js';
+import { buildTestDeps, makeClient, type TestDeps, type TestDepsOverrides } from '../_setup.js';
 import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
 
 export type Client = ReturnType<typeof makeClient>;
@@ -68,9 +68,10 @@ export interface Harness {
   cleanup: () => Promise<void>;
 }
 
-export async function createHarness(): Promise<Harness> {
+/** Story 13.3d — `overrides` (e.g. `env`) reach `buildTestDeps`; the passkey fake is always the harness's own. */
+export async function createHarness(overrides: Omit<TestDepsOverrides, 'webauthn'> = {}): Promise<Harness> {
   const fakeWebauthn = new FakeWebAuthnProvider();
-  const td = buildTestDeps({ webauthn: fakeWebauthn });
+  const td = buildTestDeps({ ...overrides, webauthn: fakeWebauthn });
   const deps = td.deps;
   const logStream = new PassThrough();
   let logged = '';

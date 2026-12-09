@@ -42,6 +42,12 @@ vi.mock('@twt/domain', async (importOriginal) => {
       // Story 13.3a (TR35) — the login index row, written in the registration's own transaction.
       insertLoginIndex: vi.fn(async () => undefined),
     },
+    // Story 13.3d (Task 4.2) — the membership read: no member holds the number (the deps' `servicePool` is `{}`, so a real call would
+    // throw). Per-leg overridable.
+    member: {
+      ...actual.member,
+      memberNumberHeld: vi.fn(async () => false),
+    },
     audit: {
       ...actual.audit,
       withCompensatingAudit: vi.fn(async (_pool: unknown, args: { auditIntent: unknown; mutate: (a: { auditId: string }) => Promise<unknown> }) => {
@@ -69,6 +75,10 @@ vi.mock('../../src/modules/field-worker/field-worker-crypto.js', () => ({
   sealFieldWorkerIdentity: vi.fn(async () => ({ nameCiphertext: 'enc:v1:n', mobileCiphertext: 'enc:v1:m', mobileBlindIndex: 'idx' })),
   // Story 13.3a (TR35) — the login hash, computed BESIDE the seal.
   fieldWorkerLoginIndexFor: vi.fn(async () => 'login-idx'),
+  // Story 13.3d (Task 4.2) — the typed number's MEMBER hash for the number-role check, AFTER the district check, BEFORE the seal; and the
+  // decrypt the undo / appeal check imports through the same module (unused by the registration).
+  memberNumberIndexFor: vi.fn(async () => 'member-idx'),
+  decryptFieldWorkerField: vi.fn(async () => '+919876543210'),
 }));
 vi.mock('../../src/modules/field-worker/attribution-code-access.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/modules/field-worker/attribution-code-access.js')>();
@@ -166,6 +176,22 @@ describe('the registration handler hands on the gate’s VERIFIED result (AC8 (g
   it('no stored authorization (the route forgot its gate) ⇒ a loud 500-class Error, and the command is never called', async () => {
     await expect(createFieldWorkerHandlers(deps).register(fakeRequest(undefined), fakeReply())).rejects.toThrow(/without the field_worker.register gate/);
     expect(calls.register).toEqual([]);
+  });
+});
+
+// Story 13.3d (AC4; QD4 A) — a member's number: the refusal's ONE audit intent (WHO, WHEN, WHICH Pariwar — ⛔ the number or a hash of it),
+// the 409, and NO registration. The member read is the mocked `member.memberNumberHeld` (true for this leg only).
+describe('a member’s number (Story 13.3d)', () => {
+  it('⇒ 409 field_worker.number_belongs_to_member, ONE `member_number_refused` intent on the `field_worker_registration` locator with the gate’s role, nothing registered', async () => {
+    const { member } = await import('@twt/domain');
+    vi.mocked(member.memberNumberHeld).mockResolvedValueOnce(true);
+    const err = await rejection(fakeRequest({ [KEY]: storedAuthorization() }));
+    expect(err).toMatchObject({ statusCode: 409, code: 'field_worker.number_belongs_to_member' });
+    expect(calls.register).toEqual([]);
+    expect(calls.intent).toEqual([
+      expect.objectContaining({ action: 'field_worker.member_number_refused', resourceLocator: 'field_worker_registration', actorRole: 'pariwar_admin' }),
+    ]);
+    expect(JSON.stringify(calls.intent)).not.toMatch(/member-idx|login-idx|9876543210/);
   });
 });
 

@@ -148,6 +148,16 @@ export function mapFieldWorkerError(err: unknown): never {
       'This number now belongs to another registration. End that registration first, if it was made in error, then undo this ending.',
     );
   }
+  if (err instanceof fieldWorker.FieldWorkerNumberBelongsToMemberError) {
+    // Story 13.3d (`-559` (ii), the officer's ratified English line; (iv) for an undo / allowed appeal). ONE code for the three routes:
+    // the admin console words each surface itself (the `number_registered_again` shape). 409, ⛔ 403 — the console turns every 403 into
+    // "no access" (TR2). No `details`, the same body whichever membership holds the number (I4).
+    throw new ApiError(
+      409,
+      'field_worker.number_belongs_to_member',
+      'This mobile number belongs to a member. Please register the field worker with a different mobile number.',
+    );
+  }
   if (err instanceof fieldWorker.FieldWorkerAppealRefusedByPanelError) {
     throw new ApiError(
       409,

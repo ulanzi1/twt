@@ -4,6 +4,29 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: the landing of 13-3d-field-worker-and-member-different-numbers.md (2026-12-09, PR #385, `09f0a0db..812c0987`)
+
+> Story 13.3d Task 9.4, written after the landing and after `main`'s run for the push (48327694530) finished green. The code review's own items are the
+> section below (`13.3d-CR-D1` .. `-D3`). KD5 is the Row 26 dated line (roster), not an entry here; KD7 was closed when the Panel note was SENT
+> (`13.3a-KD16`'s lines).
+
+- **13.3d-KD1 — row `13-1h` (PAN match) widens the returning-worker link.** Until then a worker re-registered on a different number is unlinked (a new
+  code) — story C3 / PQ2. Owner: row `13-1h`. Not closed by anything yet.
+
+- **13.3d-KD2 — row `13-1e` (the eight-year removal).** A scrubbed worker's number cannot be decrypted, so the undo and the allowed-appeal check FAIL CLOSED
+  (500 `identity_unreadable`, AC7); `13-1e` must keep treating undo and appeal consistently (13.1f C2). Owner: row `13-1e`. Not closed by anything yet.
+
+- **13.3d-KD3 — a future member "change mobile" (AR-24).** It must take `lockNumberRole` and check `numberHeldByCurrentWorker` — observed, not planned.
+  Owner: whoever builds it.
+
+- **13.3d-KD4 — rows `13-9`, `13-7`, `13-8`.** Any new path that creates a member, or a registration draft on a number, must call the same check and take the
+  same lock — observed, not planned. Owner: those rows.
+
+- **13.3d-KD6 — `auth.member_withdrawn` has no mobile mapping.** A withdrawn member who signs in sees "invalid code". Pre-existing, untouched by 13.3d,
+  observed, not planned.
+
+---
+
 ## Deferred from: code review of 13-3d-field-worker-and-member-different-numbers.md (2026-12-09, HEAD 5dd23cc1, baseline 09f0a0db)
 
 - **13.3d-CR-D1 — the new cross-Pariwar reads on `member_identities` join Row 26's open list.** `memberNumberHeld` / `memberNumbersHeld`

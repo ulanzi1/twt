@@ -50,7 +50,7 @@ NUMBERS — read 2026-12-09 across every local and `origin` ref (after `git fetc
 
 # Story 13.3d: A Field Worker's Mobile Number and a Member's Mobile Number Stay Apart
 
-Status: review
+Status: done
 
 ## ⭐⭐ WHAT THIS STORY IS, IN ONE PARAGRAPH
 
@@ -556,12 +556,15 @@ every earlier verify, signup, registration, undo and appeal test passes unedited
     @twt/jobs test`, `governance-boundary:check`; the live-DB suites on a FRESH container ([[project_live_db_test_gotchas]]).
   - [x] 9.3 Device: the new screen at font 2.0 in Hindi on the emulator (a refused sign-in and a refused create); TalkBack is non-blocking (`-568`) —
     record "not run" if it is not.
-  - [ ] 9.4 Records at landing: roster Row 64 leg (e) a dated line (MET; the criteria are not edited); leg (f) is already MET (`-571`); leg (g)
+  - [x] 9.4 Records at landing: roster Row 64 leg (e) a dated line (MET; the criteria are not edited); leg (f) is already MET (`-571`); leg (g)
     stays OPEN until row `13-3e` lands — say so in the line; Row 26 a dated line (the new service-login reads: `numberHeldByCurrentWorker` on
     create, `memberNumberHeld` from the officer's routes, `memberNumbersHeld` from the report — ⛔ Row 49 (f), which is the jobs login's grants for
     13.1b's code SMS); Row 64 (c)'s backfill step named as what the verify refusal depends on (F24); the `epics.md` 13.3d block "built";
     `deferred-work.md` (the new KD lines; ⭐ the code review's `13.3d-CR-D1` / `-D2` / `-D3` are ALREADY written — `-D3` is the font-2.0 clip of the LOGIN
     screen's placeholder observed by the device pass, an existing screen's defect that is not this story's); the story's Change Log; sprint-status row and ledger.
+    ✅ 2026-12-09, AFTER the landing and after `main`'s run for the push finished green (48327694530, success, 42/42): roster Row 64 — (e) MET, (g) stays OPEN, the no-off-switch
+    line naming the backfill and the report; Row 26 the new service-login reads (the grants read from the migrations; `servicePool` in production UNVERIFIED); `epics.md` 13.3d
+    built; `deferred-work.md` `13.3d-KD1` / `-KD2` / `-KD3` / `-KD4` / `-KD6` (KD5 is the Row 26 line; KD7 was closed when the note was sent).
 
 ## Dev Notes
 
@@ -970,3 +973,8 @@ AVD restored (font 1.0, TalkBack off, emulator shut down).
   v1.11 and ledger `2026-12-09w`: "no behaviour change in any source file" → true of behaviour, not of those two strings; "verified on the final tree" → re-run after this round's edits (see
   Review Findings, Round 2). WITHDRAWS v1.9's "ONE unrelated domain leg per attempt": the two domain reds are not shown to be related or unrelated, cause unproven. Row stays `review`;
   Task 9.4 still open (at landing). The round-2 patches have had no third review.
+- **v1.13 (2026-12-09)** — LANDED on `main` by fast-forward (BigDev: *"land it"*): PR #385, `09f0a0db..812c0987`, 6 commits, `scripts/land.sh 385`, SHAs unchanged, after a dry run that passed every blocking check
+  (one ADVISORY: `main`'s previous run, 48267325538 at `5fe78fbc`, was red on one job — `integration-tests (RLS + multi-tenant + events_log)` — on a records-only commit with
+  the same code as the green `54909b9a`; the same job passed on this landing's run; the cause of that red is UNPROVEN). `ci.yml` on the PR tip, run 48318548716: 42/42; `main`'s own run for the push, 48327694530: success, 42/42 on attempt 1. Task 9.4 DONE (above); Status `done`; row
+  review → done. The round-2 patches landed with the PR's green CI and have still had no third review. Open: `13.3d-CR-D1` .. `-D3`, `13.3d-KD1` .. `-KD4`, `-KD6`, `13.3d-PQ5`
+  (row `13-3e`'s note). Go-live still waits on Row 64 (c), (g) and Row 26; this landing is not go-live.

@@ -51,6 +51,18 @@ Tracks findings deferred from code reviews and other quality gates. Each section
   a member and an active worker on one number now gets the member app with no choice (the note had said they "choose each time"). → owner: row
   `13-3d`'s Panel note. Telling ⛔ ruling: each is a narrow of what was put, so the Panel is told, not asked
   ([[feedback_told_line_must_not_carry_panel_choice]] — if writing the note shows any of them turns on who is told, it becomes a question).
+  - **2026-12-09 — carried in row `13-3d`'s Panel note, SENT** (`_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-09-13-3d-worker-member-number-reach.md`;
+    BigDev: *"note sent"*; the file was UNCOMMITTED when sent — whether the text sent is identical to the file is ⛔ recorded). **(b)** told as T2 and
+    **(c)** told as T3 (with the correction of the "choose each time" line) — **Closed by** the note as sent. **(a)** became a QUESTION, not a told line
+    (`2026-12-09-570` item 4 — two ruled lines meet one person): asked as **Q3**, a non-blocking confirm, build default the `-559` joining line —
+    **routed, ⏳ awaiting the ruling; NOT closed.**
+  - **2026-12-09 — (a) Closed by [`2026-12-09-571`](../../.decision-log.md#decision-2026-12-09-571)** (Trustee-ratified, DR + KB): Q3 A — a waiting or
+    suspended worker who types their own number at the member sign-in is shown the `-559` joining line. 13.3a-KD16 is now closed in full.
+- **13.3d-PQ5 — OWED to the Panel: an UNDO on a member's number** (`2026-12-09-571` Not covered). The ruling gave the number edit "in case of
+  appeal"; an ending made by MISTAKE whose worker has since joined as a member cannot be undone (`-559` (iv) first half stands). BigDev's
+  suggestion, to be asked as a non-blocking question: a Super Admin may undo the Pariwar Admin's mistaken ending by entering a new number on the
+  same record — it changes WHO undoes (`2026-11-07-454` Q1 A: "The Pariwar Admin may undo"), so it is the Panel's. → owner: row `13-3e`'s
+  create-story note. Not closed by anything yet.
 
 ## Deferred from: device re-pass of 13-3a-field-worker-sign-in-and-own-code.md (2026-12-07 / 12-08, HEAD aeddb218 and 3e79bc60)
 

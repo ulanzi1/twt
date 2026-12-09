@@ -8699,6 +8699,40 @@ REPORTED, never changed. Each ratified line character for character.
 > (1) whether `-559` (ii)'s "a member's number" covers a WITHDRAWN or ENDED member's number (a reading of ratified text — BigDev's or the
 > Panel's); (2) TOLD lines OWED to the Panel, to carry in this row's note: the `-555` Q2 A narrow (a worker who is not signed in is never
 > shown the refusal line at sign-in), the two-Pariwar edge, and that a person who is both now gets the member app with no choice (`-560`).
+>
+> ⭐ **2026-12-09 — CREATED** (`bmad-create-story 13.3d`; story file `13-3d-field-worker-and-member-different-numbers.md`, v1.0, ready-for-dev; branch
+> `story/13-3d-field-worker-and-member-different-numbers`). Variances from the stub, each by name in the story (C1–C5): (i) is built at the OTP **verify**
+> and at **signup/create**, never at the OTP request (which stays uniform); (v) is struck (`-560`); (iv)'s remedy produces an UNLINKED record (the
+> returning-worker link needs the same number); the officer's side needs the member hash (a third keyed space — a plaintext HMAC at registration, an
+> audited decrypt at undo and appeal); (vi) is a read-only CLI in the login-index backfill's family. Open at Task 0.2: QD1–QD5 (QD1 is the reading of
+> "a member's number" — a withdrawn, ended or erased member; a member of another Pariwar). No migration, no key, no flag. The text above is kept as written.
+>
+> ⭐ **2026-12-09 — the build decisions, the validation and the Panel's ruling.** QD1–QD5 answered ([`2026-12-09-569`](../../.decision-log.md#decision-2026-12-09-569));
+> validated ([`2026-12-09-570`](../../.decision-log.md#decision-2026-12-09-570): the lock before the other side's read; Row 64 leg (f); PQ2–PQ4 asked, not told).
+> The note `trustee-panel-routing-note-2026-12-09-13-3d-worker-member-number-reach.md` SENT and RULED ([`2026-12-09-571`](../../.decision-log.md#decision-2026-12-09-571),
+> Trustee-ratified, DR + KB): Q1 A (any membership, ever, in any Pariwar — leg (f) MET), Q3 A, Q4 A, and **Q2** — an appeal on a member's number is
+> RECORDED AS ALLOWED and the Pariwar Admin may edit the worker's number to bring them back — which SUPERSEDES item (iv)'s "allowed appeal" half by
+> name and is built by row `13-3e` (below), not here. This row keeps refusing the "allowed" act meanwhile; Row 64 leg (g) keeps that off production.
+> An UNDO on a member's number stays refused (the next note asks whether a Super Admin may undo with a new number).
+
+### Story 13.3e: A Pariwar Admin Brings Back a Field Worker Whose Appeal Was Allowed, on a New Number `[SURFACE]`
+
+> ⚠ **Added 2026-12-09** under [`2026-12-09-571`](../../.decision-log.md#decision-2026-12-09-571) (Trustee-ratified, DR + KB — Q2 of Story 13.3d's
+> Panel note `trustee-panel-routing-note-2026-12-09-13-3d-worker-member-number-reach.md`). The row is
+> `13-3e-field-worker-number-change-after-allowed-appeal` (`backlog`). **After 13-3d** (it reuses the number-role lock and the member check).
+> **Go-live:** roster Row 64 (g).
+
+As the Trust, I want an appeal that is right to be recorded as allowed even when the worker's number now belongs to a member, and the
+Pariwar Admin able to bring the worker back by giving them a new number, so that a wrongly ended worker is not lost — as the Panel ruled.
+
+**Acceptance Criteria (in brief):** (i) an appeal on a worker whose number belongs to a member is RECORDED AS ALLOWED; the worker stays ended;
+(ii) the Pariwar Admin (only — one new permission, confirmed by the ruling as BigDev read it) may then enter a NEW number on the SAME record
+(same code, same history) — only when the appeal is allowed and the number belongs to a member; saving it brings the worker back (BigDev's
+reading: "same record, back on save"); (iii) the new number passes every registration check — refused with the ratified officer line if it
+belongs to a member, refused if a live worker of the Pariwar holds it — under the number-role lock; (iv) the worker's sign-in follows the new
+number; (v) appeals left open by row `13-3d`'s interim can be allowed once this lands. Not covered (its create-story's Panel note): an UNDO on a
+member's number — BigDev's suggestion that a Super Admin may undo the Pariwar Admin's mistaken ending with a new number; whether the worker is
+told of the new number or sent their code on it.
 
 ### Story 13.4: Attribution Analytics Dashboard `[SURFACE]`
 

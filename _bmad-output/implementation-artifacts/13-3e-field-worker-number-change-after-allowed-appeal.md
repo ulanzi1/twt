@@ -288,7 +288,10 @@ worker's. **Result: SILENT** on field workers, their appeals and mobile numbers.
 - **C6 — "one new permission … Pariwar Admin"**: a super admin derives every key (F18); "PA only" is built by refusing a `global` grant at the route (the
   `assertNotGlobalPanel` precedent) — a MATCH of the ruled words (BigDev: *"PA only"*). Whether a super admin should ALSO be able to is PQ3.
 
-## ❓ Build decisions — OPEN at Task 0.2 (the author's; ask BigDev in ONE dialog, recommended first; record the answers in ONE author-commit, alone, before any code)
+## ❓ Build decisions — ANSWERED 2026-12-09 at Task 0.2 (BigDev, one dialog, every answer the recommended (A)); to be recorded in ONE author-commit (Task 0.3), alone, before any code
+
+> **Answers, verbatim:** QE1–QE3 *"All three (A) (Recommended)"*; QE4–QE5 *"Both (A) (Recommended)"*; QE6–QE8 *"All three (A) (Recommended)"*; QE9 *"A:
+> from allowed date (Recommended)"*. No answer is non-(A) ⇒ no site needs amending.
 
 | QE | Recommended (A) | Cost | Not chosen |
 |---|---|---|---|
@@ -488,8 +491,8 @@ HMAC counts (1 / 2), registration's 3, the undo's 1 + 1 decrypt unchanged; capab
     the catalog (68 / 102), `governance_boundary.yaml` (`count: 8`), the ledger's newest letter on every ref; re-quote `-571` item 2 + Not covered, `-559`
     (ii) / (iv), `-570` item 1, `-465` Q1 B / Q2 A / Q3 A / Q5 A / Q6 B / Q7 A, `-454` Q1 A, `-464` AD2 / AD9, `-557` items 1–2 by id. ⚠ STOP if any sibling
     has changed `decide`, the undo core, 0207's guard or the login index.
-  - [ ] 0.2 Ask BigDev QE1–QE9 in ONE dialog (recommended first). ⚠ A flag ⇒ STOP (footgun #80). ⚠ Any non-(A) answer ⇒ STOP and amend every site first.
-  - [ ] 0.3 Write ONE author-commit (`2026-12-09-572` or the next free) recording QE1–QE9 verbatim, BigDev's validation answers (key holders "PA only"; PQ1
+  - [x] 0.2 Ask BigDev QE1–QE9 in ONE dialog (recommended first). ⚠ A flag ⇒ STOP (footgun #80). ⚠ Any non-(A) answer ⇒ STOP and amend every site first.
+  - [x] 0.3 Write ONE author-commit (`2026-12-09-572` or the next free) recording QE1–QE9 verbatim, BigDev's validation answers (key holders "PA only"; PQ1
     reading "Your answer, B"; credit "Add PQ4"), C1–C6 by name, and the supersessions BY NAME (author text only): `-464` AD9's *"Allowed undoes the ending in
     the SAME transaction"* for an allowed appeal on a member's number; `-557` item 2's *"an allowed appeal need ⛔ change"* to the login and 0232's header
     sentence *"⛔ UPDATE, ⛔ DELETE: the number and the Pariwar of a worker never change"* (the row is REPLACED, QE3); 0207's header instruction that row
@@ -751,6 +754,10 @@ test-only DDL on a `pg_temp` clone ([[project_test_only_ddl_use_pg_temp_clone]])
 - v1.1 (validate, 2026-12-09): three fresh verifiers; every HIGH re-read by hand; BigDev's four answers applied.
 - v1.2 (2026-12-09): a fresh review of the v1.1 patch, every finding applied. QE1–QE9 OPEN (Task 0.2); the Panel note PLANNED (PQ1–PQ4, T1), not written,
   not sent.
+- Task 0.2 (2026-12-09): QE1–QE9 answered, every one (A) — see the QE section.
+- Task 0.3 (2026-12-09): `2026-12-09-572` committed ALONE as `9a08af84`.
+- Task 0.4 (2026-12-09): the note WRITTEN — `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-09-13-3e-new-number-open-points.md`
+  (Q1–Q4 = PQ1–PQ4, T1); E4 run at writing, all results; BigDev read it (*"note read"*, no change); ⛔ SENT (BigDev sends).
 
 ### File List
 

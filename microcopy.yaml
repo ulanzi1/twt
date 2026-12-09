@@ -418,6 +418,13 @@ scope:
     - apps/mobile/app/(field-worker)/field-worker/people.tsx
     - apps/mobile/lib/field-worker-people-snapshot.ts
     - apps/mobile/lib/field-worker-people-format.ts
+    # Story 13.3c (Task 6.5) — the visit plan: the visits screen, the form, their libs (each BY NAME — a `**` glob matches nothing here).
+    - apps/mobile/app/(field-worker)/field-worker/visits.tsx
+    - apps/mobile/app/(field-worker)/field-worker/visit.tsx
+    - apps/mobile/lib/field-worker-visits-snapshot.ts
+    - apps/mobile/lib/field-worker-visits-cache.ts
+    - apps/mobile/lib/field-worker-visit-form.ts
+    - apps/mobile/lib/future-date.ts
     - apps/mobile/components/field-worker/WorkerPariwarSelect.tsx
     - apps/mobile/components/settings/SignOutEntry.tsx
     - apps/mobile/lib/worker-session.ts

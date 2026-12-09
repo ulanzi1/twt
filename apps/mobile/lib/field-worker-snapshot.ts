@@ -4,7 +4,8 @@
 // `retry: false`, so the offline view is the worker's OWN snapshot: `{ writtenAt, data: { district, code } }` in MMKV under
 // `field-worker-home:<fieldWorkerId>` — the district and the code only (⛔ a token, ⛔ a name, ⛔ anything about another person). Story
 // 13.3b adds the four COUNTS (numbers only — `null` while the people list is off); a 13.3a-shaped entry without them reads as
-// `counts: null`, ⛔ malformed. The people page has its OWN snapshot (`field-worker-people-snapshot.ts`).
+// `counts: null`, ⛔ malformed. Story 13.3c adds `nextVisits` (the worker's own next ≤ 3 visits, closed fields only); a 13.3b-shaped entry
+// without them reads them as ABSENT (I10), ⛔ malformed; present but off-shape ⇒ the whole entry is malformed. The people page has its OWN snapshot (`field-worker-people-snapshot.ts`).
 // It lives 24 hours (the `death-certificate-view.ts` TTL and its negative-age guard: a `writtenAt` in the future is expired) and is
 // cleared on sign-out, on a refused refresh, on the neutral refusal and when the worker id changes. Behind an injectable `SyncStorage`
 // seam (the `app-language.ts` shape) so the rules run in node.
@@ -12,6 +13,9 @@
 // `CallTimeoutError`. Every other non-`ApiError` (a schema mismatch, a captive portal's HTML) is the ERROR state, never offline (the app
 // has no `zod` to test against); a 401 / 403 is NEVER offline.
 
+import type { FieldWorkerNextVisitItem } from '@twt/api-client'
+
+import { NEXT_VISITS_MAX, nextVisitOf } from './field-worker-visits-snapshot'
 import { mmkvStorage } from './mmkv'
 import { CallTimeoutError } from './with-timeout'
 
@@ -34,6 +38,25 @@ export interface FieldWorkerHomeData {
   readonly code: string
   /** Story 13.3b — `null` while the people list is off (or for a 13.3a-shaped snapshot). */
   readonly counts: FieldWorkerHomeCounts | null
+  /**
+   * Story 13.3c (I10) — the worker's next visits (≤ 3). ABSENT (⛔ an empty list) for a SAVED copy written before 13.3c: the home then shows
+   * only the visits entry, never "No visits planned". A present but malformed list makes the WHOLE copy malformed (cleared).
+   */
+  readonly nextVisits?: readonly FieldWorkerNextVisitItem[] | null
+  /**
+   * Code review 2026-12-09 — the IN-MEMORY marker `withVisit` sets on the cached answer (`nextVisitsPartial`: the list may hide LATER visits).
+   * ⛔ Never saved as such: a SHORT list that carries it is left out of the saved copy (the entry only, when offline), because it would
+   * read back as complete and a day-old copy that filters to nothing would then say "No visits planned".
+   */
+  readonly nextVisitsPartial?: boolean
+}
+
+/** Story 13.3c — the next visits copied FIELD BY FIELD: `undefined` ⇒ absent; anything but ≤ 3 well-formed visits ⇒ `false` (malformed). */
+function nextVisitsOf(v: unknown): readonly FieldWorkerNextVisitItem[] | undefined | false {
+  if (v === undefined) return undefined
+  if (!Array.isArray(v) || v.length > NEXT_VISITS_MAX) return false
+  const items = v.map(nextVisitOf)
+  return items.some((i) => i === null) ? false : (items as FieldWorkerNextVisitItem[])
 }
 
 const COUNT_KEYS = ['usedCode', 'identityChecked', 'feePaid', 'firstContribution'] as const
@@ -70,7 +93,15 @@ export function writeFieldWorkerSnapshot(
 ): void {
   try {
     const counts = countsOf(data.counts) ?? null
-    storage.setItem(keyOf(fieldWorkerId), JSON.stringify({ writtenAt: now.toISOString(), data: { district: data.district, code: data.code, counts } }))
+    // 13.3c — written only when well-formed; absent otherwise (the reader then shows the entry only).
+    // `null` (the live answer's "could not be read just now" — decision `2026-12-09-567`) is ⛔ saved: absent, like a copy that never had one.
+    const next = data.nextVisits === null ? undefined : nextVisitsOf(data.nextVisits)
+    const shortAndPartial = data.nextVisitsPartial === true && Array.isArray(next) && next.length < NEXT_VISITS_MAX
+    const nextVisits = next === false || next === undefined || shortAndPartial ? {} : { nextVisits: next }
+    storage.setItem(
+      keyOf(fieldWorkerId),
+      JSON.stringify({ writtenAt: now.toISOString(), data: { district: data.district, code: data.code, counts, ...nextVisits } }),
+    )
   } catch {
     // A failed write leaves the previous snapshot (or none) — the live answer is still on screen.
   }
@@ -98,9 +129,16 @@ export function readFieldWorkerSnapshot(fieldWorkerId: string, nowMs: number = D
     clearFieldWorkerSnapshot(fieldWorkerId, storage)
     return null
   }
-  const s = parsed as { writtenAt?: unknown; data?: { district?: unknown; code?: unknown; counts?: unknown } }
+  const s = parsed as { writtenAt?: unknown; data?: { district?: unknown; code?: unknown; counts?: unknown; nextVisits?: unknown } }
   const counts = countsOf(s.data?.counts)
-  if (typeof s.writtenAt !== 'string' || typeof s.data?.district !== 'string' || typeof s.data?.code !== 'string' || counts === undefined) {
+  const next = nextVisitsOf(s.data?.nextVisits)
+  if (
+    typeof s.writtenAt !== 'string' ||
+    typeof s.data?.district !== 'string' ||
+    typeof s.data?.code !== 'string' ||
+    counts === undefined ||
+    next === false
+  ) {
     clearFieldWorkerSnapshot(fieldWorkerId, storage)
     return null
   }
@@ -109,7 +147,7 @@ export function readFieldWorkerSnapshot(fieldWorkerId: string, nowMs: number = D
     clearFieldWorkerSnapshot(fieldWorkerId, storage)
     return null
   }
-  return { writtenAt: s.writtenAt, data: { district: s.data.district, code: s.data.code, counts } }
+  return { writtenAt: s.writtenAt, data: { district: s.data.district, code: s.data.code, counts, ...(next === undefined ? {} : { nextVisits: next }) } }
 }
 
 export function clearFieldWorkerSnapshot(fieldWorkerId: string, storage: SyncStorage = mmkvStorage): void {

@@ -522,3 +522,69 @@ describe('the refusal latch (Story 13.3b, AC13; R13.3a-5)', () => {
     expect(workerKeys()).toEqual([])
   })
 })
+
+// ── Story 13.3c (Task 6.4; AC10; I9) — the VISITS copy has its OWN sweep at every people-sweep call site, every way out forgets it, and
+// `forgetWorker` removes the worker's MUTATIONS too (`removeQueries` does not reach them). The HOME copy's null-branch survival is unchanged.
+describe('Story 13.3c — the visits copy and the visit mutations', () => {
+  const VISITS_KEY = (id: string) => `field-worker-visits:${id}`
+  const vcopy = (hoursAgo: number) => JSON.stringify({ writtenAt: new Date(Date.now() - hoursAgo * 3_600_000).toISOString(), items: [] })
+  const seedMutation = () =>
+    queryClient
+      .getMutationCache()
+      .build(queryClient, { mutationKey: ['field-worker', 'visit'], mutationFn: async () => undefined, gcTime: Infinity })
+
+  it('every way out (sign-out, refusal, lost session) forgets the worker’s visits copy AND removes the field-worker mutations — ⛔ another key', async () => {
+    for (const exit of ['sign-out', 'refused', 'lost'] as const) {
+      cleanup()
+      mock.mmkv.clear()
+      mock.secure.clear()
+      queryClient.clear()
+      await mount()
+      mock.mmkv.set(VISITS_KEY('w-1'), vcopy(1))
+      seedMutation()
+      queryClient.getMutationCache().build(queryClient, { mutationKey: ['offers'], mutationFn: async () => undefined, gcTime: Infinity })
+      if (exit === 'sign-out') await act(async () => ctx.signOutWorker())
+      if (exit === 'refused') await act(async () => ws.raiseWorkerNotActive())
+      if (exit === 'lost') await act(async () => ws.raiseWorkerSessionLost())
+      expect(mock.mmkv.has(VISITS_KEY('w-1')), exit).toBe(false)
+      expect(queryClient.getMutationCache().getAll().map((m) => m.options.mutationKey), exit).toEqual([['offers']])
+    }
+  })
+
+  it('a lost session with NO worker id clears EVERY visits copy (the null branch) — and, unchanged, NOT the home copy', async () => {
+    render(createElement(WorkerSessionProvider, null, createElement(Probe)))
+    await waitFor(() => expect(ctx.isLoading).toBe(false))
+    mock.mmkv.set(VISITS_KEY('w-orphan'), vcopy(1))
+    mock.mmkv.set('field-worker-home:w-orphan', 'a home snapshot')
+    await act(async () => ws.raiseWorkerSessionLost())
+    expect(mock.mmkv.has(VISITS_KEY('w-orphan'))).toBe(false)
+    expect(mock.mmkv.get('field-worker-home:w-orphan')).toBe('a home snapshot')
+  })
+
+  it('a LAUNCH with no session clears every visits copy; a launch with a session purges what aged out and keeps what is fresh', async () => {
+    mock.mmkv.set(VISITS_KEY('w-a'), vcopy(1))
+    render(createElement(WorkerSessionProvider, null, createElement(Probe)))
+    await waitFor(() => expect(ctx.isLoading).toBe(false))
+    expect(mock.mmkv.has(VISITS_KEY('w-a'))).toBe(false)
+    cleanup()
+    await ws.saveWorkerSession(stored())
+    mock.mmkv.set(VISITS_KEY('w-1'), vcopy(25))
+    mock.mmkv.set(VISITS_KEY('w-fresh'), vcopy(1))
+    render(createElement(WorkerSessionProvider, null, createElement(Probe)))
+    await waitFor(() => expect(ctx.isLoading).toBe(false))
+    expect(mock.mmkv.has(VISITS_KEY('w-1'))).toBe(false)
+    expect(mock.mmkv.has(VISITS_KEY('w-fresh'))).toBe(true)
+  })
+
+  it('the FOREGROUND sweep purges an aged-out visits copy; a SIGN-IN keeps only the incoming worker’s', async () => {
+    await mount()
+    mock.mmkv.set(VISITS_KEY('w-1'), vcopy(26))
+    for (const f of mock.foreground) f()
+    expect(mock.mmkv.has(VISITS_KEY('w-1'))).toBe(false)
+    mock.mmkv.set(VISITS_KEY('w-orphan'), vcopy(1))
+    mock.mmkv.set(VISITS_KEY('w-1'), vcopy(1))
+    await act(async () => ctx.signInWorker({ ...stored({ fieldWorkerId: 'w-1', accessTokenExpiresAt: FAR }) } as never))
+    expect(mock.mmkv.has(VISITS_KEY('w-orphan'))).toBe(false)
+    expect(mock.mmkv.has(VISITS_KEY('w-1'))).toBe(true)
+  })
+})

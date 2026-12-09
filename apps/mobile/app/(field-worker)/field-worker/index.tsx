@@ -1,7 +1,13 @@
 // The field worker's HOME — Story 13.3a (Task 5.3; AC4, AC9, AC10, AC12).
 //
 // "Namaste" (⛔ a name — QE12), the worker's district, their 6-digit code in large Latin digits (its accessible label reads the digits one
-// by one), Share (the worker's own words — `lib/field-worker-share.ts`) and Sign out. ⛔ Money, ⛔ visit plans (13-3c).
+// by one), Share (the worker's own words — `lib/field-worker-share.ts`) and Sign out. ⛔ Money.
+// Story 13.3c (Task 5.2; AC8; I10): "Your visits" — OUTSIDE the counts block (it shows whether or not the people list is on): the
+// worker's next ≤ 3 planned visits from `/me`'s `nextVisits` (or the snapshot's), filtered AT RENDER to `plannedOn >= todayInIst(now)`
+// (an offline copy may be a day old), each ONE labelled line (date `DD-MM-YYYY`, kind, people expected — Latin digits); "No visits
+// planned" ONLY when the list cannot be hiding a later visit — a list that was cut at three (or derived from one after a write: the
+// phone's `nextVisitsPartial` marker) and now filters to nothing says nothing; only the entry when `nextVisits` is `null` (the server
+// could not read it — `-567`) or a SAVED copy has none (a 13.3b-era copy — I10); and the entry "Plan and see visits" (the visits screen).
 // Story 13.3b (Task 3.1; AC10): while `/me` (or its snapshot) carries `counts`, the FOUR COUNTS (Latin digits, `formatCount`), the line
 // "This is not a payment statement." and "See the people" (the people page); while `counts` is `null` (the people list is off in this
 // Pariwar) none of the three — and the people page's offline copy is cleared. ⛔ Anyone else's name or details on THIS screen.
@@ -16,7 +22,7 @@
 // "Try again" pressed with the SAVED code on screen (no spinner shows then — the line and the button unmount, so the retry is announced).
 // ⛔ A list (TR7 — every state is a plain stack). Touch targets are `FIELD_TOUCH_TARGET` (56). Announcements only through `lib/announce.ts`.
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ScrollView } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -29,7 +35,9 @@ import { announce } from '../../../lib/announce'
 import { fieldWorkerApi } from '../../../lib/field-worker-api'
 import { useFieldWorkerT } from '../../../lib/field-worker-i18n'
 import { clearFieldWorkerPeopleSnapshot, purgeStaleFieldWorkerPeopleSnapshots } from '../../../lib/field-worker-people-snapshot'
+import { purgeStaleFieldWorkerVisitsSnapshots } from '../../../lib/field-worker-visits-snapshot'
 import { shareFieldWorkerCode } from '../../../lib/field-worker-share'
+import { nextVisitsPartial } from '../../../lib/field-worker-visit-form'
 import {
   fieldWorkerHomeQueryKey,
   formatUpdatedAt,
@@ -39,6 +47,7 @@ import {
   type FieldWorkerSnapshot,
 } from '../../../lib/field-worker-snapshot'
 import { formatCount } from '../../../lib/format-count'
+import { toDisplayDate, todayInIst } from '../../../lib/peer-request'
 import { FIELD_TOUCH_TARGET } from '../../../lib/touch-targets'
 import { configuredTrustName } from '../../../lib/trust-name'
 import { useWorkerSession } from '../../../lib/worker-session-context'
@@ -55,7 +64,11 @@ export default function FieldWorkerHomeScreen() {
   const tCommon = useT()
   const router = useRouter()
   const fieldWorkerId = workerSession?.fieldWorkerId ?? null
-  const [snapshot] = useState<FieldWorkerSnapshot | null>(() => (fieldWorkerId ? readFieldWorkerSnapshot(fieldWorkerId) : null))
+  // Story 13.3c (AC11; 13.3b-F-R4-1) — the saved copy is read WHENEVER the worker id becomes known (⛔ once, in a `useState` initialiser: a
+  // home mounted before the id was known never read it again). `useMemo`, ⛔ a plain read at render: a fresh object each render would
+  // re-fire the announce effect below on every render.
+  const snapshot = useMemo<FieldWorkerSnapshot | null>(() => (fieldWorkerId ? readFieldWorkerSnapshot(fieldWorkerId) : null), [fieldWorkerId])
+  const hasSnapshot = snapshot !== null
   const [signingOut, setSigningOut] = useState(false)
   const [signOutFailed, setSignOutFailed] = useState(false)
   // A "Try again" pressed while the saved code is showing (the offline state): the offline line and the button unmount at once and no
@@ -83,6 +96,7 @@ export default function FieldWorkerHomeScreen() {
   // stale, or whose worker id this phone has forgotten, is purged on every home open.
   useEffect(() => {
     purgeStaleFieldWorkerPeopleSnapshots(fieldWorkerId)
+    purgeStaleFieldWorkerVisitsSnapshots(fieldWorkerId) // 13.3c (AC10) — the visits copy's own sweep, beside the people copy's
   }, [fieldWorkerId])
 
   const offline = home.isError && isOfflineFailure(home.error)
@@ -94,13 +108,21 @@ export default function FieldWorkerHomeScreen() {
   // 13.3b — the four counts, or `null` (the list is off; a 13.3a-shaped snapshot reads as `null` too).
   const counts = shown?.counts ?? null
   const loadingBare = shown === null && home.isPending && fieldWorkerId !== null
+  // 13.3c — the next visits, filtered at render by the IST day (an offline copy may be a day old); `undefined` ⇒ a saved copy without
+  // them (I10): the entry only.
+  const todayIst = todayInIst(new Date())
+  const nextVisits = shown?.nextVisits?.filter((v) => v.plannedOn >= todayIst)
+  // Code review 2026-12-09 — a list that was cut at three (or derived from one after a write) and now filters to NOTHING is ⛔ "none": a
+  // later visit may exist (the app kept alive past IST midnight; an offline copy up to a day old). The entry alone then, as for no list.
+  const visitsUnknown = nextVisits !== undefined && nextVisits.length === 0 && nextVisitsPartial(shown)
 
   useEffect(() => {
     // Offline with a saved code ⇒ the offline line; a failed load, or offline with nothing saved ⇒ the error line (both are on screen).
-    if (offline && snapshot) announce(t('home.offline'))
+    if (offline && hasSnapshot) announce(t('home.offline'))
     else if (failed || offline) announce(t('error_generic'))
-    // Keyed on the state only — ⛔ `t` (a fresh closure each render: it would re-announce on every render).
-  }, [offline, failed, snapshot])
+    // Keyed on the state only — ⛔ `t` (a fresh closure each render: it would re-announce on every render). 13.3c — on the snapshot's
+    // PRESENCE, ⛔ its object (the `people.tsx` shape).
+  }, [offline, failed, hasSnapshot])
   useEffect(() => {
     if (loadingBare) announce(tCommon('loading'))
     // Keyed on the state only — ⛔ `tCommon` (the same fresh closure).
@@ -206,6 +228,39 @@ export default function FieldWorkerHomeScreen() {
                 </Button>
               </YStack>
             ) : null}
+            <YStack gap="$2" testID="field-worker-visits">
+              <Text fontSize="$6" fontWeight="700" accessibilityRole="header">
+                {t('home.visits_title')}
+              </Text>
+              {nextVisits === undefined || visitsUnknown ? null : nextVisits.length === 0 ? (
+                <Paragraph testID="field-worker-visits-none">{t('home.visits_none')}</Paragraph>
+              ) : (
+                nextVisits.map((v) => {
+                  const line = t('home.visit_line', {
+                    date: toDisplayDate(v.plannedOn),
+                    kind: t(`visit.kind_${v.kind}`),
+                    count: formatCount(v.expectedPeople),
+                  })
+                  return (
+                    <YStack key={v.visitId} accessible accessibilityLabel={line} testID={`field-worker-next-visit-${v.visitId}`}>
+                      <Text>{line}</Text>
+                    </YStack>
+                  )
+                })
+              )}
+              <Button
+                height="auto"
+                minH={FIELD_TOUCH_TARGET}
+                py="$2"
+                noTextWrap
+                accessibilityRole="button"
+                accessibilityLabel={t('home.visits_open')}
+                onPress={() => router.push('/(field-worker)/field-worker/visits')}
+                testID="field-worker-open-visits"
+              >
+                <Text>{t('home.visits_open')}</Text>
+              </Button>
+            </YStack>
             <Button
               theme="accent"
               style={{ minHeight: FIELD_TOUCH_TARGET }}

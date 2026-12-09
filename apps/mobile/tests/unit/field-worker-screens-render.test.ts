@@ -442,6 +442,160 @@ describe('the worker home (AC4, AC9, AC10, AC12)', () => {
     expect(container.textContent).not.toMatch(/₹|commission|earned|payment|credit|qualified/i)
   })
 
+  // ── Story 13.3c (Task 5.1; AC11) — 13.3b-F-R4-1: the saved copy is read WHENEVER the worker id becomes known, not once ──
+  function renderHomeTree(locale: 'hi' | 'en' = 'hi') {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const tree = () => createElement(QueryClientProvider, { client: qc }, createElement(LocaleProvider, { initialLocale: locale }, createElement(HomeScreen)))
+    const r = render(tree())
+    return { ...r, rerenderTree: () => r.rerender(tree()) }
+  }
+
+  it('13.3c AC11 (a) — mounted before the worker id is known, then given it (offline): the SAVED code is shown', async () => {
+    writeSnapshot(new Date(Date.now() - 60_000))
+    mock.workerSession = null
+    mock.me.mockRejectedValue(new TypeError('Network request failed'))
+    const r = renderHomeTree()
+    await settle()
+    expect(screen.queryByTestId('field-worker-code')).toBeNull()
+    mock.workerSession = { fieldWorkerId: 'w-1' }
+    r.rerenderTree()
+    await settle()
+    expect(screen.getByTestId('field-worker-code')).toHaveTextContent('111111')
+    expect(screen.getByTestId('field-worker-offline')).toBeInTheDocument()
+  })
+
+  it('13.3c AC11 (c) — offline with the saved code, the offline line is announced EXACTLY ONCE across re-renders', async () => {
+    writeSnapshot(new Date(Date.now() - 60_000))
+    mock.me.mockRejectedValue(new TypeError('Network request failed'))
+    const r = renderHomeTree()
+    await settle()
+    r.rerenderTree()
+    await settle()
+    r.rerenderTree()
+    await settle()
+    expect(mock.announce.mock.calls.filter((c) => c[0] === fw('home.offline', 'hi'))).toHaveLength(1)
+  })
+
+  // ── Story 13.3c (Task 5.2; AC8; I10) — "Your visits", OUTSIDE the counts block ──
+  const istToday = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10)
+  const dayOffset = (n: number) => {
+    const d = new Date(`${istToday()}T00:00:00Z`)
+    d.setUTCDate(d.getUTCDate() + n)
+    return d.toISOString().slice(0, 10)
+  }
+  const dmy = (iso: string) => iso.split('-').reverse().join('-')
+  const NV = (n: number, day: number) => ({ visitId: `00000000-0000-4000-8000-00000000000${n}`, plannedOn: dayOffset(day), kind: 'union_hall', expectedPeople: 3 })
+
+  it.each(['hi', 'en'] as const)('13.3c AC8 [%s] — the next visits (filtered AT RENDER to today or later), each ONE labelled line; the entry opens the visits screen — with the counts OFF', async (locale) => {
+    mock.me.mockResolvedValueOnce({ district: 'Patna', code: '123456', counts: null, nextVisits: [NV(1, -1), NV(2, 0), NV(3, 5)] })
+    renderIn(createElement(HomeScreen), locale)
+    await settle()
+    expect(screen.queryByTestId('field-worker-counts')).toBeNull()
+    expect(screen.getByTestId('field-worker-visits')).toHaveTextContent(fw('home.visits_title', locale))
+    expect(screen.queryByTestId(`field-worker-next-visit-${NV(1, -1).visitId}`)).toBeNull() // a day old (an offline copy may be)
+    const line = fw('home.visit_line', locale, { date: dmy(dayOffset(0)), kind: fw('visit.kind_union_hall', locale), count: '3' })
+    expect(screen.getByLabelText(line)).toBeInTheDocument()
+    expect(screen.getByTestId(`field-worker-next-visit-${NV(3, 5).visitId}`)).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('field-worker-open-visits'))
+    expect(mock.push).toHaveBeenCalledWith('/(field-worker)/field-worker/visits')
+    expect(JSON.parse(mock.store.get('field-worker-home:w-1')!).data.nextVisits).toHaveLength(3)
+  })
+
+  it('13.3c AC8 — none planned ⇒ "No visits planned"; a SAVED 13.3b-era copy (no nextVisits) ⇒ the entry ONLY (I10)', async () => {
+    mock.me.mockResolvedValueOnce({ district: 'Patna', code: '123456', counts: null, nextVisits: [] })
+    renderIn(createElement(HomeScreen))
+    await settle()
+    expect(screen.getByTestId('field-worker-visits-none')).toHaveTextContent(fw('home.visits_none', 'hi'))
+    cleanup()
+    writeSnapshot(new Date(Date.now() - 60_000))
+    mock.me.mockReturnValueOnce(new Promise(() => undefined))
+    renderIn(createElement(HomeScreen))
+    expect(screen.getByTestId('field-worker-code')).toHaveTextContent('111111')
+    expect(screen.getByTestId('field-worker-open-visits')).toBeInTheDocument()
+    expect(screen.queryByTestId('field-worker-visits-none')).toBeNull()
+  })
+
+  it('13.3c review (P11) — a list cut at three that now filters to NOTHING is ⛔ "No visits planned" (a later visit may exist): the entry only; a SHORT list that filters to nothing IS "none"', async () => {
+    // The app kept alive past IST midnight: the three soonest visits are a day old — a 4th may exist that the answer never carried.
+    mock.me.mockResolvedValueOnce({ district: 'Patna', code: '123456', counts: null, nextVisits: [NV(1, -1), NV(2, -1), NV(3, -1)] })
+    renderIn(createElement(HomeScreen))
+    await settle()
+    expect(screen.queryByTestId('field-worker-visits-none')).toBeNull()
+    expect(screen.getByTestId('field-worker-open-visits')).toBeInTheDocument()
+    cleanup()
+    // Two, a day old: the server said there were only two — nothing is hidden.
+    mock.me.mockResolvedValueOnce({ district: 'Patna', code: '123456', counts: null, nextVisits: [NV(1, -1), NV(2, -1)] })
+    renderIn(createElement(HomeScreen))
+    await settle()
+    expect(screen.getByTestId('field-worker-visits-none')).toHaveTextContent(fw('home.visits_none', 'hi'))
+    cleanup()
+    // A list that SHRANK from three after a write (the phone's marker): short, but ⛔ complete.
+    mock.me.mockResolvedValueOnce({ district: 'Patna', code: '123456', counts: null, nextVisits: [NV(1, -1)], nextVisitsPartial: true })
+    renderIn(createElement(HomeScreen))
+    await settle()
+    expect(screen.queryByTestId('field-worker-visits-none')).toBeNull()
+    // …and the SAVED copy of that short, marked list carries ⛔ the list (it would read back as complete) and ⛔ the marker — the home's
+    // effect → the writer, end to end (round 2: a hand-built object that dropped the marker left every test green).
+    const saved = JSON.parse(mock.store.get('field-worker-home:w-1')!).data as Record<string, unknown>
+    expect(saved).toEqual({ district: 'Patna', code: '123456', counts: null })
+    cleanup()
+    mock.store.clear()
+    // An OFFLINE copy of three, all a day old.
+    mock.store.set('field-worker-home:w-1', JSON.stringify({ writtenAt: new Date(Date.now() - 60_000).toISOString(), data: { district: 'Saved', code: '111111', counts: null, nextVisits: [NV(1, -1), NV(2, -1), NV(3, -1)] } }))
+    mock.me.mockRejectedValue(new TypeError('Network request failed'))
+    renderIn(createElement(HomeScreen))
+    await settle()
+    expect(screen.getByTestId('field-worker-code')).toHaveTextContent('111111')
+    expect(screen.queryByTestId('field-worker-visits-none')).toBeNull()
+    expect(screen.getByTestId('field-worker-open-visits')).toBeInTheDocument()
+  })
+
+  it('decision -567 — a live /me whose next visits are `null` ("could not be read just now") shows the code and the visits ENTRY only — ⛔ "No visits planned", ⛔ a list; the saved copy has no list', async () => {
+    // a good saved copy exists; the live answer wins and replaces it
+    mock.store.set('field-worker-home:w-1', JSON.stringify({ writtenAt: new Date(Date.now() - 60_000).toISOString(), data: { district: 'Saved', code: '111111', counts: null, nextVisits: [NV(4, 2)] } }))
+    mock.me.mockResolvedValueOnce({ district: 'Patna', code: '123456', counts: null, nextVisits: null })
+    renderIn(createElement(HomeScreen))
+    await settle()
+    expect(screen.getByTestId('field-worker-code')).toHaveTextContent('123456')
+    expect(screen.getByTestId('field-worker-open-visits')).toBeInTheDocument()
+    expect(screen.queryByTestId('field-worker-visits-none')).toBeNull()
+    expect(screen.queryByTestId(`field-worker-next-visit-${NV(4, 2).visitId}`)).toBeNull()
+    expect(JSON.parse(mock.store.get('field-worker-home:w-1')!).data).toEqual({ district: 'Patna', code: '123456', counts: null })
+  })
+
+  it('13.3c AC10 — opening the home purges a STALE visits copy (any worker id), and keeps a fresh one', async () => {
+    const aged = (hours: number) => JSON.stringify({ writtenAt: new Date(Date.now() - hours * 3_600_000).toISOString(), items: [] })
+    mock.store.set('field-worker-visits:w-1', aged(25)) // the current worker's, past 24 h
+    mock.store.set('field-worker-visits:w-gone', aged(30)) // a worker id this phone has forgotten
+    mock.store.set('field-worker-visits:w-other', aged(1)) // fresh — not the home's to remove
+    mock.me.mockResolvedValueOnce({ district: 'Patna', code: '123456', counts: null, nextVisits: [] })
+    renderIn(createElement(HomeScreen))
+    await settle()
+    expect(mock.store.has('field-worker-visits:w-1')).toBe(false)
+    expect(mock.store.has('field-worker-visits:w-gone')).toBe(false)
+    expect(mock.store.has('field-worker-visits:w-other')).toBe(true)
+  })
+
+  it('13.3c AC11 (b) — after the widening: mounted before the worker id is known, then given it (offline), the SAVED next visits are shown', async () => {
+    mock.store.set('field-worker-home:w-1', JSON.stringify({ writtenAt: new Date(Date.now() - 60_000).toISOString(), data: { district: 'Saved', code: '111111', counts: null, nextVisits: [NV(4, 2)] } }))
+    mock.workerSession = null
+    mock.me.mockRejectedValue(new TypeError('Network request failed'))
+    const r = renderHomeTree()
+    await settle()
+    mock.workerSession = { fieldWorkerId: 'w-1' }
+    r.rerenderTree()
+    await settle()
+    expect(screen.getByTestId(`field-worker-next-visit-${NV(4, 2).visitId}`)).toBeInTheDocument()
+  })
+
+  it('13.3c I7 — nothing money on the home with the visits section showing (English)', async () => {
+    mock.me.mockResolvedValueOnce({ district: 'Patna', code: '123456', counts: null, nextVisits: [NV(2, 0)] })
+    const { container } = renderIn(createElement(HomeScreen), 'en')
+    await settle()
+    expect(screen.getByTestId('field-worker-visits')).toBeInTheDocument()
+    expect(container.textContent).not.toMatch(/₹|commission|earned|payment|credit|qualified/i)
+  })
+
   // ── Story 13.3b (Task 3.1, Task 6.4; AC10, AC14) ──
   const COUNTS = { usedCode: 1234, identityChecked: 7, feePaid: 3, firstContribution: 0 }
 

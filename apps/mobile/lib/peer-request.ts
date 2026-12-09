@@ -71,14 +71,22 @@ export function asciiDigits(input: string): string {
   return input.replace(/[\u0966-\u096F]/g, (d) => String(d.charCodeAt(0) - 0x0966))
 }
 
-/** `DD-MM-YYYY` (what the member types — ASCII or Devanagari digits) → `YYYY-MM-DD`, or `null` when it is not a real date /
- *  is in the future / is before 1900. `todayIst` is `YYYY-MM-DD`. */
-export function parseDisplayDate(input: string, todayIst: string): string | null {
+/** `DD-MM-YYYY` (ASCII or Devanagari digits; `-`, `/` or `.` between) → `YYYY-MM-DD` when it is a REAL calendar date, else `null`. No
+ *  bound on the date — each caller applies its own (Story 13.3c shares it with `lib/future-date.ts`). */
+export function displayDateToIso(input: string): string | null {
   const m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(asciiDigits(input.trim()))
   if (!m) return null
   const iso = `${m[3]}-${m[2]!.padStart(2, '0')}-${m[1]!.padStart(2, '0')}`
   const ms = Date.parse(`${iso}T00:00:00Z`)
   if (!Number.isFinite(ms) || new Date(ms).toISOString().slice(0, 10) !== iso) return null
+  return iso
+}
+
+/** `DD-MM-YYYY` (what the member types — ASCII or Devanagari digits) → `YYYY-MM-DD`, or `null` when it is not a real date /
+ *  is in the future / is before 1900. `todayIst` is `YYYY-MM-DD`. */
+export function parseDisplayDate(input: string, todayIst: string): string | null {
+  const iso = displayDateToIso(input)
+  if (iso === null) return null
   if (iso > todayIst || iso < '1900-01-01') return null
   return iso
 }

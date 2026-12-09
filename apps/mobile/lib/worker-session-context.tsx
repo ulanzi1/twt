@@ -35,6 +35,12 @@ import {
   purgeStaleFieldWorkerPeopleSnapshots,
 } from './field-worker-people-snapshot'
 import { clearFieldWorkerSnapshot } from './field-worker-snapshot'
+import {
+  clearAllFieldWorkerVisitsSnapshots,
+  clearFieldWorkerVisitsSnapshot,
+  clearOtherFieldWorkerVisitsSnapshots,
+  purgeStaleFieldWorkerVisitsSnapshots,
+} from './field-worker-visits-snapshot'
 import { clearLinkTarget } from './link-target'
 import { queryClient } from './query-client'
 import {
@@ -60,17 +66,26 @@ interface WorkerSessionContextValue {
 
 const WorkerSessionContext = createContext<WorkerSessionContextValue | null>(null)
 
-/** Drop everything this phone holds for `fieldWorkerId` (BOTH snapshots — the home's and, 13.3b, the people page's — and the queries). */
+/**
+ * Drop everything this phone holds for `fieldWorkerId` (the home's snapshot, 13.3b's people copy, 13.3c's visits copy, the queries — and,
+ * 13.3c I9, every `['field-worker', …]` MUTATION: `removeQueries` does not reach mutations, so a visit write must not outlive the worker).
+ */
 function forgetWorker(fieldWorkerId: string | null): void {
   if (fieldWorkerId !== null) {
     clearFieldWorkerSnapshot(fieldWorkerId)
     clearFieldWorkerPeopleSnapshot(fieldWorkerId)
+    clearFieldWorkerVisitsSnapshot(fieldWorkerId)
   } else {
     // Code review 2026-12-08: a session that ended with NO worker id to clear by (a wiped SecureStore) leaves no owner for a people copy
-    // either, and its key carries the id — so every copy goes; names never wait for a worker who may not come back.
+    // either, and its key carries the id — so every copy goes; names never wait for a worker who may not come back. 13.3c (AC10): the
+    // visits copies too. ⚠ The HOME copy is NOT cleared here (unchanged — its 24 h TTL bounds it; an accepted residual).
     clearAllFieldWorkerPeopleSnapshots()
+    clearAllFieldWorkerVisitsSnapshots()
   }
   queryClient.removeQueries({ queryKey: ['field-worker'] })
+  // 13.3c (I9) — the `clearOffersCache` walk: the mutations whose key starts `'field-worker'`.
+  const mutations = queryClient.getMutationCache()
+  for (const m of mutations.getAll()) if (m.options.mutationKey?.[0] === 'field-worker') mutations.remove(m)
 }
 
 /**
@@ -113,8 +128,14 @@ export function WorkerSessionProvider({ children }: { children: ReactNode }): Re
           // signed in or not (the worker's home is not on screen when the session is gone, so nothing else would sweep): no session ⇒ no
           // copy has an owner, so all go; a session ⇒ whatever has aged out goes, whichever worker id it carries. A sign-in that finished
           // while this read was pending is respected (the ref): its worker is never "no session".
-          if (s === null && workerIdRef.current === null) clearAllFieldWorkerPeopleSnapshots()
-          else purgeStaleFieldWorkerPeopleSnapshots(s?.fieldWorkerId ?? workerIdRef.current)
+          // 13.3c (AC10) — the visits copy's OWN sweep, beside the people copy's (there is no shared one).
+          if (s === null && workerIdRef.current === null) {
+            clearAllFieldWorkerPeopleSnapshots()
+            clearAllFieldWorkerVisitsSnapshots()
+          } else {
+            purgeStaleFieldWorkerPeopleSnapshots(s?.fieldWorkerId ?? workerIdRef.current)
+            purgeStaleFieldWorkerVisitsSnapshots(s?.fieldWorkerId ?? workerIdRef.current)
+          }
           workerIdRef.current = s?.fieldWorkerId ?? null
           setWorkerSession(s)
         }
@@ -129,7 +150,14 @@ export function WorkerSessionProvider({ children }: { children: ReactNode }): Re
 
   // …and at every return to the foreground: a process the OS keeps alive for days never remounts the home, so without this a copy
   // written on day 1 would sit in plaintext on day 4. Reads the worker NOW (the ref), ⛔ a closure.
-  useEffect(() => onAppForeground(() => purgeStaleFieldWorkerPeopleSnapshots(workerIdRef.current)), [])
+  useEffect(
+    () =>
+      onAppForeground(() => {
+        purgeStaleFieldWorkerPeopleSnapshots(workerIdRef.current)
+        purgeStaleFieldWorkerVisitsSnapshots(workerIdRef.current) // 13.3c (AC10)
+      }),
+    [],
+  )
 
   useEffect(() => {
     setWorkerNotActiveHandler(() => {
@@ -164,6 +192,7 @@ export function WorkerSessionProvider({ children }: { children: ReactNode }): Re
     // …and NO other worker's people copy outlives this sign-in — the previous worker may be one this phone has already forgotten (a
     // launch that found no session cleared them, a wiped store did not): only the incoming worker's own copy may stay.
     clearOtherFieldWorkerPeopleSnapshots(s.fieldWorkerId)
+    clearOtherFieldWorkerVisitsSnapshots(s.fieldWorkerId) // 13.3c (AC10)
     await saveWorkerSession(s)
     workerIdRef.current = s.fieldWorkerId
     setWorkerRefusalNotice(false)

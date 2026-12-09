@@ -22,6 +22,10 @@ import {
   type FieldWorkerHome,
   type FieldWorkerPeoplePage,
   type FieldWorkerSession,
+  type FieldWorkerVisitFields,
+  type FieldWorkerVisitItem,
+  type FieldWorkerVisitView,
+  type FieldWorkerVisitsPageResult,
 } from '@twt/api-client'
 
 import { CALL_TIMEOUT_MS, CallTimeoutError, withTimeout } from './with-timeout'
@@ -87,6 +91,19 @@ export const fieldWorkerApi = {
   me: (): Promise<FieldWorkerHome> => workerCall((c) => c.me()),
   /** Story 13.3b — one page of the people who entered the worker's code (`cursor` = the previous page's `nextCursor`). */
   people: (cursor?: string): Promise<FieldWorkerPeoplePage> => workerCall((c) => c.people(cursor)),
+  /** Story 13.3c — one page of one view of the worker's own visits. */
+  visits: (view: FieldWorkerVisitView, cursor?: string): Promise<FieldWorkerVisitsPageResult> => workerCall((c) => c.visits(view, cursor)),
+  /**
+   * Story 13.3c — the four writes (AC9). One key per payload, minted by the form; the SAME key and payload after an unknown outcome. The
+   * 401 path's one retry resends the same key (the server replays the recorded answer). ⛔ Wrapped in `withTimeout` again — `workerCall`
+   * already bounds each call (F18).
+   */
+  planVisit: (body: FieldWorkerVisitFields, key: string): Promise<{ visit: FieldWorkerVisitItem }> => workerCall((c) => c.planVisit(body, key)),
+  changeVisit: (visitId: string, body: FieldWorkerVisitFields, key: string): Promise<{ visit: FieldWorkerVisitItem }> =>
+    workerCall((c) => c.changeVisit(visitId, body, key)),
+  completeVisit: (visitId: string, metPeople: number, key: string): Promise<{ visit: FieldWorkerVisitItem }> =>
+    workerCall((c) => c.completeVisit(visitId, { metPeople }, key)),
+  cancelVisit: (visitId: string, key: string): Promise<{ visit: FieldWorkerVisitItem }> => workerCall((c) => c.cancelVisit(visitId, key)),
   /** The worker's Pariwar choice (public — the select token; ⛔ the 401 retry: there is no session yet). */
   selectPariwar: (selectToken: string, pariwarId: string): Promise<FieldWorkerSession> =>
     withTimeout(client.selectPariwar(selectToken, pariwarId), CALL_TIMEOUT_MS),

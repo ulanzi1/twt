@@ -15,6 +15,12 @@ const m = vi.hoisted(() => ({
   lost: vi.fn(async () => undefined),
   people: vi.fn(),
   epoch: 7,
+  // Story 13.3c — the visit calls (a mock EXTENSION, Task 4.1).
+  visits: vi.fn(),
+  planVisit: vi.fn(),
+  changeVisit: vi.fn(),
+  completeVisit: vi.fn(),
+  cancelVisit: vi.fn(),
 }))
 
 vi.mock('@twt/api-client', async () => {
@@ -28,7 +34,17 @@ vi.mock('@twt/api-client', async () => {
   }
   return {
     ApiError,
-    createFieldWorkerClient: () => ({ me: m.me, people: m.people, selectPariwar: vi.fn(), logout: m.logout }),
+    createFieldWorkerClient: () => ({
+      me: m.me,
+      people: m.people,
+      selectPariwar: vi.fn(),
+      logout: m.logout,
+      visits: m.visits,
+      planVisit: m.planVisit,
+      changeVisit: m.changeVisit,
+      completeVisit: m.completeVisit,
+      cancelVisit: m.cancelVisit,
+    }),
   }
 })
 vi.mock('../../lib/worker-session', () => ({
@@ -186,5 +202,44 @@ describe('field-worker-api (Story 13.3a)', () => {
     m.people.mockRejectedValueOnce(err(403, 'field_worker.not_active'))
     await expect(fieldWorkerApi.people()).rejects.toMatchObject({ code: 'field_worker.not_active' })
     expect(m.notActive).toHaveBeenLastCalledWith(7)
+  })
+})
+
+describe('field-worker-api — the visit plan (Story 13.3c, Task 4.1; AC9)', () => {
+  const visit = { visitId: 'v-1', plannedOn: '2026-12-10', kind: 'other', expectedPeople: 1, status: 'planned', metPeople: null }
+  beforeEach(() => {
+    for (const f of [m.visits, m.planVisit, m.changeVisit, m.completeVisit, m.cancelVisit]) f.mockReset()
+  })
+
+  it('each call reaches the client with its arguments, through workerCall', async () => {
+    m.visits.mockResolvedValueOnce({ items: [visit], nextCursor: null })
+    m.planVisit.mockResolvedValueOnce({ visit })
+    m.changeVisit.mockResolvedValueOnce({ visit })
+    m.completeVisit.mockResolvedValueOnce({ visit: { ...visit, status: 'done', metPeople: 4 } })
+    m.cancelVisit.mockResolvedValueOnce({ visit: { ...visit, status: 'cancelled' } })
+    const fields = { plannedOn: '2026-12-10', kind: 'other', expectedPeople: 1 } as const
+    await fieldWorkerApi.visits('past', 'c-1')
+    await fieldWorkerApi.planVisit(fields, 'k-1')
+    await fieldWorkerApi.changeVisit('v-1', fields, 'k-2')
+    await fieldWorkerApi.completeVisit('v-1', 4, 'k-3')
+    await fieldWorkerApi.cancelVisit('v-1', 'k-4')
+    expect(m.visits).toHaveBeenCalledWith('past', 'c-1')
+    expect(m.planVisit).toHaveBeenCalledWith(fields, 'k-1')
+    expect(m.changeVisit).toHaveBeenCalledWith('v-1', fields, 'k-2')
+    expect(m.completeVisit).toHaveBeenCalledWith('v-1', { metPeople: 4 }, 'k-3')
+    expect(m.cancelVisit).toHaveBeenCalledWith('v-1', 'k-4')
+  })
+
+  it('a write answered 401 is refreshed ONCE and resent with the SAME key (the server replays a recorded answer)', async () => {
+    m.planVisit.mockRejectedValueOnce(err(401, 'auth.session_required')).mockResolvedValueOnce({ visit })
+    m.resolve.mockResolvedValueOnce({ kind: 'token', token: 'fresh' })
+    await fieldWorkerApi.planVisit({ plannedOn: '2026-12-10', kind: 'other', expectedPeople: 1 }, 'k-same')
+    expect(m.planVisit.mock.calls.map((c) => c[1])).toEqual(['k-same', 'k-same'])
+  })
+
+  it('a write answered 403 not_active takes the refusal path (13.3a’s, unchanged)', async () => {
+    m.cancelVisit.mockRejectedValueOnce(err(403, 'field_worker.not_active'))
+    await expect(fieldWorkerApi.cancelVisit('v-1', 'k')).rejects.toMatchObject({ code: 'field_worker.not_active' })
+    expect(m.notActive).toHaveBeenCalledTimes(1)
   })
 })

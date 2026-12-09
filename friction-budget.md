@@ -35,6 +35,7 @@ deliberately accepted.
 | member (mobile + OTP at login; fresh OTP at step-up) | Account & session security (DLT-OTP auth + step-up gate) | forced |
 | field worker (mobile + the same one-time code at sign-in, on the member login — Story 13.3a disposition below) | Session security for the worker's own app (the code goes only to the number the officer registered; one factor, cost accepted at `2026-12-06-554` item 3 and `-555` consequence 2) | forced |
 | member (a question before signing out on Home — *"Sign out? Anything you have not sent on this phone will be lost."* — Story 13.3a disposition below) | The member's unsent work on the phone (drafts, a half-filled form): signing out clears it, so the member is told BEFORE it goes (`2026-12-07-561` (2)) | optional |
+| field worker (a question before cancelling one of their own visits — *"Cancel this visit? This cannot be undone."* — Story 13.3c disposition below) | The worker's own visit plan: a cancelled visit is final (`2026-12-08-565` QC2 (a)), so the worker confirms before it goes | optional |
 | member (opting in to WhatsApp notifications; sends a pre-filled "Send Hello" WhatsApp message to confirm) | Explicit, member-initiated consent provenance (AC4 — no inferred/passive consent for a new communication channel) | optional |
 | member (opting in to Telegram notifications; taps a t.me deep-link to /start the bot) | Explicit member-initiated consent for a new channel | optional |
 | member/nominee (claim-time dual bank-account entry — a SECOND full account, not just one) | Multi-channel payment resilience (a second bank channel if one fails or the donor prefers it — Story 9.9 reframed this row's rationale from an RBI per-payee-cap failover to donor CHOICE; the friction itself is unchanged) | forced |
@@ -3355,3 +3356,16 @@ branch `story/13-3b-field-worker-people-who-joined`):**
    a trap (a stale refusal could bounce "Back to sign in" back to the refusal) — ⛔ a row.
 4. **Members:** nothing a member does changes (the list is the worker's; the member's signup, Submit and payment screens are ⛔ touched).
    The snapshot and test files listed by the gate are the worker app's plumbing. ⛔ Payer, ⛔ row.
+
+**Story 13.3c disposition (ONE new row — the worker's cancel question; ⛔ row retired or amended; `2026-12-06-554` item 11, `2026-12-08-565`,
+`-566`; 2026-12-08, branch `story/13-3c-field-worker-visit-plan`):**
+1. **The visit form** (`apps/mobile/app/(field-worker)/field-worker/visit.tsx`): plan / change / mark done — a date, a kind (four choices), a
+   count. It is the worker's OWN optional tool, new in this row; it adds ⛔ a step to anything the worker already did (nobody has to plan a
+   visit, and nothing else waits on one). ⛔ A row.
+2. **The cancel question** (the same form, `mode=cancel`): *"Cancel this visit? This cannot be undone."* with "Yes, cancel the visit" / "No,
+   keep it" — a deliberate extra tap before an act that is final. ⇒ the new row (payer: field worker; optional — nobody has to cancel).
+3. **Writes need a network** (the visits screen and the form, AC9 — parent QE8 (A)): while the last read failed offline, the write controls
+   are off with a plain line saying why. ⛔ A queued write, so nothing is lost silently; the saved plan stays viewable. It removes a failure
+   mode rather than adding a step — ⛔ a row.
+4. **The home** (`apps/mobile/app/(field-worker)/field-worker/index.tsx`): a read-only "Your visits" section and one entry button. ⛔ New
+   friction. **Members:** nothing a member does changes. ⛔ Payer, ⛔ row.

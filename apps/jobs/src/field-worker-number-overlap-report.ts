@@ -17,6 +17,11 @@
 //   (3) `member.memberNumbersHeld` — the SAME predicate the API's officer routes use (`@twt/domain`; `apps/jobs` cannot import the API).
 // It writes NO row except the audit lines. The KMS audit hook is REQUIRED (the run refuses to start without it). The service login
 // (`SERVICE_DATABASE_URL`, BYPASSRLS in production); the CLI refuses a login that cannot read across Pariwars (every read would be empty).
+// ⭐ DELIBERATE (code review 2026-12-09; checklist family 9) — this scan crosses Pariwars on the BYPASSRLS service login and decrypts EVERY
+// current worker's number, on purpose: `-559`'s "Not covered" asks the build to REPORT any number already both, and that cannot be found one
+// Pariwar at a time. Each decrypt is inside its own audited line, the member-hash batch is ONE KMS audit line, and the output is ids, states
+// and counts only. ⛔ Re-examine when: it is run on a schedule or by anyone but the operator at go-live (it is a one-off), or its output ever
+// carries more than ids / a state / counts.
 // ⛔ NEVER log a mobile, a ciphertext or a hash — only ids, states and counts.
 
 import { createHash } from 'node:crypto';

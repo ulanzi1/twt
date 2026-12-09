@@ -4,6 +4,27 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: code review of 13-3d-field-worker-and-member-different-numbers.md (2026-12-09, HEAD 5dd23cc1, baseline 09f0a0db)
+
+- **13.3d-CR-D1 — the new cross-Pariwar reads on `member_identities` join Row 26's open list.** `memberNumberHeld` / `memberNumbersHeld`
+  (`packages/domain/src/member/number-held.ts`) read `member_identities` across Pariwars on the service login. Deferred, pre-existing: Row 26's 13.3a
+  dated line records that `twt_service` holds no grant on `member_identities` / `members` ("The member path has the same gap … Row 26 closes it"), and a
+  login with the grants but without BYPASSRLS reads NOTHING, silently. Until Row 26 closes, the registration, undo and allowed-appeal routes fail closed
+  (500) in production; the API has no `canReadAcrossPariwars` guard of its own (the overlap report CLI has), so a mis-set login would answer "no"
+  silently on those routes. Owner: Row 26. Row 13-3d's Task 9.4 owes the Row 26 dated line at landing. Not closed by anything yet.
+
+- **13.3d-CR-D2 — a worker with no `field_worker_login_index` row is invisible to the joining check.** `numberHeldByCurrentWorker`
+  (`apps/api/src/modules/auth/field-worker/field-worker-auth.repo.ts`) keys on the login index; a worker registered before 13.3a has a row only once
+  the login-index backfill has run, and until then their number passes verify and signup/create. Recorded as the story's F24 and Row 64 leg (c); a
+  go-live prerequisite, not a code defect. Owner: Row 64 (c); Task 9.4 names the backfill step. Not closed by anything yet.
+
+- **13.3d-CR-D3 — at font scale 2.0 the member LOGIN screen's phone-number placeholder ("98765 43210") is clipped inside its field.** Observed by
+  row 13-3d's device pass (the story's Debug Log); the screen (`apps/mobile/app/(auth)/login.tsx:75`, `placeholder="98765 43210"`) is not in the story's diff, so the defect is an
+  existing screen's, not 13.3d's. Deferred, pre-existing. Owner: whoever next works on the login screen. Not re-checked since the device pass, and
+  no fix proposed here. Not closed by anything yet.
+
+---
+
 ## Deferred from: the landing of 13-3b-field-worker-people-who-joined.md (2026-12-08, PR #381, `da325d0e..9021153c`)
 
 > Story 13.3b Task 8.1, written after the fast-forward. The device pass (code review rounds 1–4, CR-O1) ran AFTER the landing, on the

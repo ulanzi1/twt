@@ -276,9 +276,10 @@ export function mayPlanVisits(state: FieldWorkerState): boolean {
  * suspended, in any Pariwar) your number cannot be used to join as a member; once your work has ended it can. An EXPLICIT set, ⛔ derived
  * as "not terminated": a fifth state must be placed here on purpose (F14).
  * SQL TWINS — change them together: `numberHeldByCurrentWorker` (`apps/api/src/modules/auth/field-worker/field-worker-auth.repo.ts`,
- * `current_state IN (…)`), the jobs number-overlap check (`apps/jobs`), and — the same set TODAY, by a different spelling — the partial
+ * `current_state IN (…)`) and — the same set TODAY, by a different spelling — the partial
  * unique index `field_workers_pariwar_mobile_live_uq`'s `<> 'terminated'` and `findLiveFieldWorkerByMobileIndex`'s `<> 'terminated'` (each
- * pinned equal to this set by a test). ⛔ An alias of `mayUseWorkerApp` (sign-in): that one is `active` only.
+ * pinned equal to this set by a test). The jobs number-overlap report binds this constant as a PARAMETER — it has no SQL twin.
+ * ⛔ An alias of `mayUseWorkerApp` (sign-in): that one is `active` only.
  */
 export const CURRENT_WORKER_STATES: ReadonlyArray<FieldWorkerState> = Object.freeze(['pending_kyc', 'active', 'suspended'] as const);
 

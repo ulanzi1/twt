@@ -16,7 +16,8 @@ import { encryption, fieldWorker, ids, member } from '@twt/domain';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { numberHeldByCurrentWorker } from '../../../src/modules/auth/field-worker/field-worker-auth.repo.js';
-import { fieldWorkerMobileIndex } from '../../../src/modules/field-worker/field-worker-crypto.js';
+import { encryptFieldWorkerField, fieldWorkerMobileIndex } from '../../../src/modules/field-worker/field-worker-crypto.js';
+import { payloadHash } from '../../../src/modules/field-worker/write-support.js';
 import { hasDatabase } from '../_setup.js';
 import { createHarness, errOf, json, type Client, type Harness, type Json } from './_registration-harness.js';
 
@@ -96,6 +97,80 @@ describe.skipIf(!hasDatabase)('Story 13.3d — one number, one role (live DB)', 
     return memberId;
   }
   const dropMembership = (mobile: string) => memberHash(mobile).then((x) => h.td.pool.query('DELETE FROM member_identities WHERE mobile_blind_index = $1', [x]));
+
+  /**
+   * Fails ONLY the service-pool statements that start with `prefix`, as a database outage on that one read would (in tests the service
+   * pool IS the app pool, so every other statement passes through). `failed()` counts the statements it refused.
+   */
+  function failServicePoolRead(prefix: string): { failed: () => number; restore: () => void } {
+    const pool = h.deps.servicePool;
+    const real = pool.query.bind(pool) as (...a: unknown[]) => unknown;
+    let n = 0;
+    const spy = vi.spyOn(pool, 'query').mockImplementation(((...a: unknown[]) => {
+      if (typeof a[0] === 'string' && a[0].trimStart().startsWith(prefix)) {
+        n += 1;
+        return Promise.reject(new Error('service pool down'));
+      }
+      return real(...a);
+    }) as never);
+    return { failed: () => n, restore: () => spy.mockRestore() };
+  }
+  /**
+   * Makes the `n`th (1-based) `computeHmac` call from now on reject, as a KMS outage would; every other call passes through. The legs
+   * that use it name WHICH hash is `n`th (an order the handlers fix); `fired()` proves the fault was reached at all.
+   */
+  function failNthHmac(n: number): { fired: () => boolean; restore: () => void } {
+    const kms = h.deps.encryption.kms;
+    const real = kms.computeHmac.bind(kms);
+    let seen = 0;
+    let fired = false;
+    const spy = vi.spyOn(kms, 'computeHmac').mockImplementation(async (...a: Parameters<typeof kms.computeHmac>) => {
+      seen += 1;
+      if (seen === n) {
+        fired = true;
+        throw new Error('kms unavailable');
+      }
+      return real(...a);
+    });
+    return { fired: () => fired, restore: () => spy.mockRestore() };
+  }
+  /**
+   * Everything written to the console while armed — the handlers log THROUGH the console, which `h.logs()` (the Fastify logger) does not
+   * see. An Error anywhere in an argument is rendered with its message and stack, and a cycle is cut, so a number inside either shows.
+   */
+  function captureConsole(): { text: () => string; restore: () => void } {
+    const lines: string[] = [];
+    const show = (x: unknown): string => {
+      if (x instanceof Error) return `${x.name}: ${x.message}\n${x.stack ?? ''}`;
+      if (typeof x === 'string') return x;
+      const seen = new WeakSet<object>();
+      try {
+        return JSON.stringify(x, (_k, v: unknown) => {
+          if (v instanceof Error) return `${v.name}: ${v.message}\n${v.stack ?? ''}`;
+          if (typeof v === 'object' && v !== null) {
+            if (seen.has(v)) return '[cycle]';
+            seen.add(v);
+          }
+          return v;
+        });
+      } catch {
+        return String(x);
+      }
+    };
+    const spies = (['debug', 'log', 'info', 'warn', 'error'] as const).map((m) =>
+      vi.spyOn(console, m).mockImplementation((...a: unknown[]) => {
+        lines.push(a.map(show).join(' '));
+      }),
+    );
+    return {
+      text: () => lines.join('\n'),
+      restore: () => {
+        for (const s of spies) s.mockRestore();
+      },
+    };
+  }
+  const MEMBER_READ = 'SELECT 1 FROM member_identities WHERE mobile_blind_index';
+  const WORKER_READ = 'SELECT 1 FROM field_worker_login_index';
 
   interface World {
     p: string;
@@ -281,9 +356,11 @@ describe.skipIf(!hasDatabase)('Story 13.3d — one number, one role (live DB)', 
       }
     });
 
-    it('AC2: the OTP request answers the same status and shape for a stranger, a member and a worker in each of the four states', async () => {
+    it('AC2: the OTP request answers the same status and shape for a stranger, a member and a worker in each of the four states — with the SAME NUMBER of keyed hashes and the SAME statements, and no read of a worker or member index', async () => {
       const w = await world();
       const shapes: string[] = [];
+      const hmacCounts: number[] = [];
+      const profiles: string[] = [];
       const numbers = [randomMobile(), randomMobile()];
       await seedMember(w.p, numbers[1]!);
       for (const state of fieldWorker.FIELD_WORKER_STATES) {
@@ -291,12 +368,131 @@ describe.skipIf(!hasDatabase)('Story 13.3d — one number, one role (live DB)', 
         await workerIn(w, m, state);
         numbers.push(m);
       }
+      const pools = [...new Set([h.deps.servicePool, h.deps.pool])];
       for (const m of numbers) {
-        const r = await call('POST', `${BASE}/otp/request`, { mobile: m });
-        expect(r.status).toBe(200);
-        shapes.push(JSON.stringify(Object.keys(r.body).sort()) + JSON.stringify(r.body['sent']));
+        const hmac = vi.spyOn(h.deps.encryption.kms, 'computeHmac');
+        const statements: string[] = [];
+        const reads = pools.map((pool) => {
+          const real = pool.query.bind(pool) as (...a: unknown[]) => unknown;
+          return vi.spyOn(pool, 'query').mockImplementation(((...a: unknown[]) => {
+            if (typeof a[0] === 'string') statements.push(a[0].replace(/\s+/g, ' ').trim());
+            return real(...a);
+          }) as never);
+        });
+        try {
+          const r = await call('POST', `${BASE}/otp/request`, { mobile: m });
+          expect(r.status).toBe(200);
+          shapes.push(JSON.stringify(Object.keys(r.body).sort()) + JSON.stringify(r.body['sent']));
+          hmacCounts.push(hmac.mock.calls.length);
+        } finally {
+          for (const read of reads) read.mockRestore();
+          hmac.mockRestore();
+        }
+        profiles.push(JSON.stringify(statements));
       }
       expect(new Set(shapes).size).toBe(1);
+      // ONE keyed hash whoever holds the number — a worker LOGIN hash computed on top would make it two. (The COUNT is what is pinned, not
+      // which hash it is.)
+      expect([...new Set(hmacCounts)]).toEqual([1]);
+      // The same statements for every number — and a NON-EMPTY list (the OTP request does issue pool statements, so an empty capture would
+      // mean the spy saw nothing and the two checks below proved nothing) — and none of them reads a worker or a member index.
+      expect(new Set(profiles).size).toBe(1);
+      expect((JSON.parse(profiles[0]!) as string[]).length).toBeGreaterThan(0);
+      expect(profiles.join('')).not.toMatch(/field_worker_login_index|field_workers|member_identities/);
+    });
+
+    it('I7: signup/create makes ONE more keyed hash than before (the worker LOGIN hash) — two in all, the member hash and the login hash', async () => {
+      const mobile = randomMobile();
+      const v = await verify(mobile);
+      expect(v.body.sessionType).toBe('signup_continuation');
+      const hmac = vi.spyOn(h.deps.encryption.kms, 'computeHmac');
+      try {
+        const r = await create(mobile, v.body.signupContinuationToken as string);
+        expect(r.status, JSON.stringify(r.body)).toBe(200);
+        expect(hmac).toHaveBeenCalledTimes(2);
+      } finally {
+        hmac.mockRestore();
+      }
+    });
+
+    it('AC1 / I5: the worker read failing at VERIFY ⇒ the lookup stops (500) with the `membership_lookup_error` failure audit, no continuation; CONTROL: the read restored, a fresh code ⇒ the signup continuation', async () => {
+      const mobile = randomMobile();
+      const code = await otp(mobile);
+      h.td.auditSink.events.length = 0;
+      const read = failServicePoolRead(WORKER_READ);
+      try {
+        const r = await verify(mobile, code);
+        expect(r.status, JSON.stringify(r.body)).toBe(500);
+        expect(read.failed()).toBe(1);
+      } finally {
+        read.restore();
+      }
+      expect(h.td.auditSink.ofType('member_login.failure').map((e) => e.context?.['reason'])).toEqual(['membership_lookup_error']);
+      expect(await continuations(mobile)).toBe(0);
+      const ok = await verify(mobile);
+      expect([ok.status, ok.body.sessionType]).toEqual([200, 'signup_continuation']);
+    });
+
+    it('AC1 / I5: a KMS failure on the worker LOGIN hash at VERIFY ⇒ the lookup stops (500) with the `membership_lookup_error` failure audit, no continuation; CONTROL: a fresh code ⇒ the signup continuation', async () => {
+      const mobile = randomMobile();
+      const code = await otp(mobile);
+      h.td.auditSink.events.length = 0;
+      // verify's keyed hashes, in order: 1 = the member hash, 2 = the worker login hash (taken only for a number with no membership).
+      const fail = failNthHmac(2);
+      try {
+        const r = await verify(mobile, code);
+        expect(r.status, JSON.stringify(r.body)).toBe(500);
+        expect(fail.fired()).toBe(true);
+      } finally {
+        fail.restore();
+      }
+      expect(h.td.auditSink.ofType('member_login.failure').map((e) => e.context?.['reason'])).toEqual(['membership_lookup_error']);
+      expect(await continuations(mobile)).toBe(0);
+      const ok = await verify(mobile);
+      expect([ok.status, ok.body.sessionType]).toEqual([200, 'signup_continuation']);
+    });
+
+    it('AC3 / I5: the worker read failing at CREATE ⇒ 500, no member, no identity — never created on doubt (the continuation is spent); CONTROL: a fresh code and the read restored ⇒ the member is created', async () => {
+      const mobile = randomMobile();
+      const v = await verify(mobile);
+      const countMembers = async () => Number((await q<{ n: string }>('SELECT count(*)::text AS n FROM members WHERE pariwar_id = $1', [SIGNUP_P]))[0]!.n);
+      const before = await countMembers();
+      const read = failServicePoolRead(WORKER_READ);
+      try {
+        const r = await create(mobile, v.body.signupContinuationToken as string);
+        expect(r.status, JSON.stringify(r.body)).toBe(500);
+        expect(read.failed()).toBe(1);
+      } finally {
+        read.restore();
+      }
+      expect(await memberRows(mobile)).toEqual([]);
+      expect(await countMembers()).toBe(before);
+      // The failure came AFTER the continuation was spent (the opposite of the KMS-hash leg below, which fails before it): the same token is refused.
+      const replay = await create(mobile, v.body.signupContinuationToken as string);
+      expect([replay.status, errCode(replay)]).toEqual([409, 'auth.signup_continuation_consumed']);
+      const again = await verify(mobile);
+      const ok = await create(mobile, again.body.signupContinuationToken as string);
+      expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+      expect(await memberRows(mobile)).toHaveLength(1);
+    });
+
+    it('AC3 / I5: a KMS failure on the worker LOGIN hash at CREATE ⇒ 500 BEFORE the continuation is spent — the SAME token, retried, creates the member', async () => {
+      const mobile = randomMobile();
+      const v = await verify(mobile);
+      const token = v.body.signupContinuationToken as string;
+      // create's keyed hashes, in order: 1 = the member hash (step 2), 2 = the worker login hash (step 2b).
+      const fail = failNthHmac(2);
+      try {
+        const r = await create(mobile, token);
+        expect(r.status, JSON.stringify(r.body)).toBe(500);
+        expect(fail.fired()).toBe(true);
+      } finally {
+        fail.restore();
+      }
+      expect(await memberRows(mobile)).toEqual([]);
+      const retry = await create(mobile, token);
+      expect(retry.status, JSON.stringify(retry.body)).toBe(200);
+      expect(await memberRows(mobile)).toHaveLength(1);
     });
 
     it('AC3: a number registered as a worker BETWEEN verify and create ⇒ create 403 number_belongs_to_field_worker — no member, no identity, no event; the jti stays consumed; the signup failure audit', async () => {
@@ -310,7 +506,7 @@ describe.skipIf(!hasDatabase)('Story 13.3d — one number, one role (live DB)', 
       const r = await create(mobile, v.body.signupContinuationToken as string);
       expect(r.status, JSON.stringify(r.body)).toBe(403);
       expect(r.body['error']).toMatchObject({ code: JOIN_CODE });
-        expect(r.body['error']).not.toHaveProperty('details');
+      expect(r.body['error']).not.toHaveProperty('details');
       expect(await memberRows(mobile)).toEqual([]);
       expect(Number((await q<{ n: string }>('SELECT count(*)::text AS n FROM members WHERE pariwar_id = $1', [SIGNUP_P]))[0]!.n)).toBe(before);
       expect(h.td.auditSink.ofType('member_signup.failure').map((e) => e.context?.['reason'])).toEqual(['number_belongs_to_field_worker']);
@@ -370,7 +566,10 @@ describe.skipIf(!hasDatabase)('Story 13.3d — one number, one role (live DB)', 
         const lines = await auditLines(w.p, 'field_worker.member_number_refused');
         expect(lines, label).toEqual([{ action: 'field_worker.member_number_refused', resource_locator: 'field_worker_registration', actor_id: w.pa.userId }]);
         const stored = await q<{ request_payload_hash: string }>("SELECT request_payload_hash FROM audit_log_entries WHERE pariwar_id = $1 AND action = 'field_worker.member_number_refused'", [w.p]);
-        expect(stored[0]!.request_payload_hash).not.toBe(await memberHash(mobile));
+        // The stored hash is the CONSTANT one the handler builds from the Pariwar alone (I8) — equal to it exactly, so a number (or any hash
+        // of it) folded into the payload changes it and goes red. (`not.toBe(memberHash)` could never fail: a sha256 of a JSON is never an HMAC.)
+        expect(stored).toHaveLength(1);
+        expect(stored[0]!.request_payload_hash, label).toBe(payloadHash({ pariwar_id: w.p, refused: 'member_number' }));
         if (label === 'erased') {
           await dropMembership(mobile);
           const ok = await h.register(w.pa.client, w.p, { name: NAME, mobile, district: 'Patna' });
@@ -420,6 +619,22 @@ describe.skipIf(!hasDatabase)('Story 13.3d — one number, one role (live DB)', 
       await expectNothingWritten(w.p, mobile);
       expect((await h.register(w.pa.client, w.p, { name: NAME, mobile, district: 'Patna' })).statusCode).toBe(201);
     });
+
+    it('AC7: a KMS failure on the member hash ⇒ the act stops (500), nothing written — never registered on doubt; CONTROL: the KMS restored ⇒ 201', async () => {
+      const w = await world();
+      const mobile = randomMobile();
+      // After the district check the member hash is the registration's FIRST keyed hash (I7: no KMS call before the district check).
+      const fail = failNthHmac(1);
+      try {
+        const r = await h.register(w.pa.client, w.p, { name: NAME, mobile, district: 'Patna' });
+        expect(r.statusCode, r.body).toBe(500);
+        expect(fail.fired()).toBe(true);
+      } finally {
+        fail.restore();
+      }
+      await expectNothingWritten(w.p, mobile);
+      expect((await h.register(w.pa.client, w.p, { name: NAME, mobile, district: 'Patna' })).statusCode).toBe(201);
+    });
   });
 
   // ── AC5 / AC6 / AC7 — undo and allowed appeal ──────────────────────────────────────────────────────────────────────────────────────
@@ -431,12 +646,23 @@ describe.skipIf(!hasDatabase)('Story 13.3d — one number, one role (live DB)', 
       const ended = await workerIn(w, mobile, 'terminated');
       await seedMember(randomUUID(), mobile, 'withdrawn');
       const before = await events(ended.id);
-      const r = await h.undoEnding(w.pa.client, w.p, ended.id, ended.v);
-      expect([r.statusCode, errOf(r).code]).toEqual([409, OFFICER_CODE]);
-      expect(json(r)['error']).not.toHaveProperty('details');
-      expect((await workerRow(ended.id)).current_state).toBe('terminated');
-      expect(await events(ended.id)).toEqual(before);
-      expect((await auditLines(w.p, 'field_worker.ending_undone')).map((l) => l.action)).toEqual(['field_worker.ending_undone', 'field_worker.ending_undone_rolled_back']);
+      // The console stays armed until the state reads below are done, so a log line written after the response settles is still seen.
+      const con = captureConsole();
+      try {
+        const r = await h.undoEnding(w.pa.client, w.p, ended.id, ended.v);
+        expect([r.statusCode, errOf(r).code]).toEqual([409, OFFICER_CODE]);
+        expect(json(r)['error']).not.toHaveProperty('details');
+        expect((await workerRow(ended.id)).current_state).toBe('terminated');
+        expect(await events(ended.id)).toEqual(before);
+        expect((await auditLines(w.p, 'field_worker.ending_undone')).map((l) => l.action)).toEqual(['field_worker.ending_undone', 'field_worker.ending_undone_rolled_back']);
+        // I8: the REFUSED undo decrypted the stored number and read it against the members — and the number is in no log line (the Fastify
+        // logger AND the console, which is where the handlers log; the refused path writes nothing to the console today, so the console half
+        // is a guard against a future log line, proven by a mutant that adds one).
+        expect(h.logs()).not.toContain(mobile);
+        expect(con.text()).not.toContain(mobile);
+      } finally {
+        con.restore();
+      }
       // POSITIVE CONTROL — the same worker, the member removed: the undo goes through.
       await dropMembership(mobile);
       const ok = await h.undoEnding(w.pa.client, w.p, ended.id, ended.v);
@@ -502,7 +728,146 @@ describe.skipIf(!hasDatabase)('Story 13.3d — one number, one role (live DB)', 
       expect(await events(ended.id)).toEqual(before);
     });
 
-    it('I7: an undo makes ONE more keyed hash and ONE decrypt than before (the member check); a refused undo leaks no number into the log', async () => {
+    it('AC7: the other side unreadable — the membership read down, the key service down (503), a KMS failure on the member hash, a stored value that decrypts but is not a number — ⇒ the undo stops, still terminated, no event; CONTROL: nothing injected ⇒ 200', async () => {
+      const w = await world();
+      const mobile = randomMobile();
+      const ended = await workerIn(w, mobile, 'terminated');
+      const before = await events(ended.id);
+      const attempt = async (label: string, status: number, code?: string) => {
+        const r = await h.undoEnding(w.pa.client, w.p, ended.id, ended.v);
+        expect(r.statusCode, `${label}: ${r.body}`).toBe(status);
+        if (code !== undefined) expect(errOf(r).code, label).toBe(code);
+        expect((await workerRow(ended.id)).current_state, label).toBe('terminated');
+        expect(await events(ended.id), label).toEqual(before);
+      };
+      const setCiphertext = async (value: string) => {
+        const c = await h.td.pool.connect();
+        try {
+          await c.query('BEGIN');
+          await c.query("SET LOCAL session_replication_role = 'replica'");
+          await c.query('UPDATE field_workers SET mobile_ciphertext = $2 WHERE field_worker_id = $1', [ended.id, value]);
+          await c.query('COMMIT');
+        } finally {
+          c.release();
+        }
+      };
+
+      // (1) the membership read — the statement that asks whether a member holds the number — is down.
+      const read = failServicePoolRead(MEMBER_READ);
+      try {
+        await attempt('membership read down', 500);
+        expect(read.failed()).toBe(1);
+      } finally {
+        read.restore();
+      }
+      // (2) the key service is down while the stored number is decrypted: the existing 503 for that class.
+      const dek = vi.spyOn(h.deps.encryption.kms, 'decryptDek');
+      try {
+        dek.mockRejectedValueOnce(Object.assign(new Error('unavailable'), { code: 14 }));
+        await attempt('key service down', 503, 'field_worker.decrypt_unavailable');
+      } finally {
+        dek.mockRestore();
+      }
+      // (3) the KMS keyed hash of the number (the member form) fails — the undo's only keyed hash.
+      const hmac = failNthHmac(1);
+      try {
+        await attempt('kms hash down', 500);
+        expect(hmac.fired()).toBe(true);
+      } finally {
+        hmac.restore();
+      }
+      // (4) the stored value opens (a validly sealed value) but is not a number: never restored on doubt. The stored ciphertext is put back
+      // even if the attempt's assertions throw, so a failure here cannot leave a tampered row behind for the control.
+      const original = (await q<{ mobile_ciphertext: string }>('SELECT mobile_ciphertext FROM field_workers WHERE field_worker_id = $1', [ended.id]))[0]!.mobile_ciphertext;
+      await setCiphertext(await encryptFieldWorkerField('not-a-mobile-number', w.p, h.deps.encryption));
+      try {
+        await attempt('not a number', 500, 'field_worker.identity_unreadable');
+      } finally {
+        await setCiphertext(original);
+      }
+      // CONTROL: nothing injected, the stored value back — the SAME undo goes through (so each refusal above was the injected fault).
+      const ok = await h.undoEnding(w.pa.client, w.p, ended.id, ended.v);
+      expect(ok.statusCode, ok.body).toBe(200);
+      expect((await workerRow(ended.id)).current_state).toBe('active');
+    });
+
+    /** A District-Admin-ended worker whose appeal a Pariwar Admin hears (lodged by `w.pa`, decided by the other Pariwar Admin, `w.pa2`). */
+    async function lodgedAppeal(w: World, mobile: string): Promise<{ id: string; appealId: string }> {
+      const ended = await workerIn(w, mobile, 'terminated', 'da');
+      const lodged = await h.lodgeAppeal(w.pa.client, w.p, ended.id, { expected_ending_version: ended.v, received_on: await istDay(), received_via: 'phone' });
+      expect(lodged.statusCode, lodged.body).toBe(201);
+      return { id: ended.id, appealId: String(json(lodged)['appeal_id']) };
+    }
+
+    it('AC7: the membership read down ⇒ the ALLOWED appeal stops (500), the appeal stays OPEN, the worker stays terminated, no event; CONTROL: the read restored ⇒ 200', async () => {
+      const w = await world();
+      const { id, appealId } = await lodgedAppeal(w, randomMobile());
+      const before = await events(id);
+      const read = failServicePoolRead(MEMBER_READ);
+      try {
+        const r = await h.decideAppeal(w.pa2.client, w.p, appealId, { outcome: 'allowed', decided_on: await istDay() });
+        expect(r.statusCode, r.body).toBe(500);
+        expect(read.failed()).toBe(1);
+      } finally {
+        read.restore();
+      }
+      expect((await q<{ state: string }>('SELECT state FROM field_worker_ending_appeals WHERE appeal_id = $1', [appealId]))[0]!.state).toBe('open');
+      expect((await workerRow(id)).current_state).toBe('terminated');
+      expect(await events(id)).toEqual(before);
+      const ok = await h.decideAppeal(w.pa2.client, w.p, appealId, { outcome: 'allowed', decided_on: await istDay() });
+      expect(ok.statusCode, ok.body).toBe(200);
+      expect((await workerRow(id)).current_state).toBe('active');
+    });
+
+    it('AC7: the key service down (503) and a KMS failure on the member hash (500) ⇒ the ALLOWED appeal stops, the appeal stays OPEN, the worker stays terminated, no event; CONTROL: nothing injected ⇒ 200', async () => {
+      const w = await world();
+      const { id, appealId } = await lodgedAppeal(w, randomMobile());
+      const before = await events(id);
+      const attempt = async (label: string, status: number, code?: string) => {
+        const r = await h.decideAppeal(w.pa2.client, w.p, appealId, { outcome: 'allowed', decided_on: await istDay() });
+        expect(r.statusCode, `${label}: ${r.body}`).toBe(status);
+        if (code !== undefined) expect(errOf(r).code, label).toBe(code);
+        expect((await q<{ state: string }>('SELECT state FROM field_worker_ending_appeals WHERE appeal_id = $1', [appealId]))[0]!.state, label).toBe('open');
+        expect((await workerRow(id)).current_state, label).toBe('terminated');
+        expect(await events(id), label).toEqual(before);
+      };
+      const dek = vi.spyOn(h.deps.encryption.kms, 'decryptDek');
+      try {
+        dek.mockRejectedValueOnce(Object.assign(new Error('unavailable'), { code: 14 }));
+        await attempt('key service down', 503, 'field_worker.decrypt_unavailable');
+      } finally {
+        dek.mockRestore();
+      }
+      const hmac = failNthHmac(1);
+      try {
+        await attempt('kms hash down', 500);
+        expect(hmac.fired()).toBe(true);
+      } finally {
+        hmac.restore();
+      }
+      const ok = await h.decideAppeal(w.pa2.client, w.p, appealId, { outcome: 'allowed', decided_on: await istDay() });
+      expect(ok.statusCode, ok.body).toBe(200);
+      expect((await workerRow(id)).current_state).toBe('active');
+    });
+
+    it('I7: an ALLOWED appeal makes ONE more keyed hash and ONE decrypt than before (the member check) — one of each in all', async () => {
+      const w = await world();
+      const { id, appealId } = await lodgedAppeal(w, randomMobile());
+      const hmac = vi.spyOn(h.deps.encryption.kms, 'computeHmac');
+      const dek = vi.spyOn(h.deps.encryption.kms, 'decryptDek');
+      try {
+        const ok = await h.decideAppeal(w.pa2.client, w.p, appealId, { outcome: 'allowed', decided_on: await istDay() });
+        expect(ok.statusCode, ok.body).toBe(200);
+        expect(hmac).toHaveBeenCalledTimes(1);
+        expect(dek).toHaveBeenCalledTimes(1);
+      } finally {
+        hmac.mockRestore();
+        dek.mockRestore();
+      }
+      expect((await workerRow(id)).current_state).toBe('active');
+    });
+
+    it('I7: an undo makes ONE more keyed hash and ONE decrypt than before (the member check) — one of each in all — and the Fastify log never holds the number', async () => {
       const w = await world();
       const mobile = randomMobile();
       const ended = await workerIn(w, mobile, 'terminated');

@@ -18,6 +18,10 @@
 // in migration 0232 (roster Row 26 `jobs-db-role` — the member lookup has the same gap). ⛔ Re-examine when Row 26 closes (the grants
 // and the role posture are then known), or if any read here is ever keyed by something a client chose as authority, or returns a column
 // beyond ids / a name / a district / a state.
+// ⭐ Story 13.3d (code review 2026-12-09) extends the same DELIBERATE block to `numberHeldByCurrentWorker`: a cross-Pariwar read on the
+// `servicePool`, keyed by the login hash, answering a yes / no only (`2026-12-07-559` (i): a current worker's number, in ANY Pariwar,
+// cannot join as a member). ⛔ ALSO re-examine it when `CURRENT_WORKER_STATES` changes (its SQL twin is the `IN (…)` list); and BEFORE GO-LIVE
+// confirm that the login-index backfill (Row 64 (c)) has run — a worker with no `field_worker_login_index` row is invisible to it (F24).
 // ⛔ A mobile, a hash or a token in any log line.
 
 import type pg from 'pg';

@@ -1,6 +1,6 @@
 // Story 13.3d (Task 1.1; I3) — `CURRENT_WORKER_STATES` / `holdsWorkerNumber`: the states in which a worker's number is held against
 // membership (`2026-12-07-559` (i)). An EXPLICIT set; the three other `active`-only predicates are unchanged. DB-free. The SQL twins are
-// pinned against this set by the live-DB specs (`apps/api/tests/integration/field-worker-number-role.spec.ts`).
+// pinned against this set by the live-DB specs (`apps/api/tests/integration/field-worker/number-role.spec.ts`).
 
 import { describe, expect, it } from 'vitest';
 

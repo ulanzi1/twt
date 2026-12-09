@@ -11,6 +11,15 @@
 // ⭐ A RECORDED VARIANCE (QD5 A, `2026-12-09-569`): the undo / appeal decrypt runs INSIDE the audited `mutate` with the scope transaction
 // held — the decrypt helper's placement note (`packages/domain/src/field-worker/crypto.ts`) says "after … released any transaction".
 // Accepted: a rare officer act, its intent line already written, and the registration route already holds its transaction across KMS calls.
+// ⭐ DELIBERATE (code review 2026-12-09; checklist family 9) — three departures from the normal posture, all on purpose: (1) the membership
+// read crosses Pariwars on the service pool (the reason and the re-examination triggers are in `packages/domain/src/member/number-held.ts`);
+// (2) the decrypt runs with the scope transaction held (above). Why (2): QD5 chose it over decrypting in `prepare` (option B), which would
+// duplicate the pre-read chain or decrypt for an officer outside the district; the cost it accepted is that a KMS round trip holds a pooled
+// connection. ⛔ Re-examine (2) when: a KMS decrypt on this path is seen holding the transaction long enough to show as a lock wait on the
+// number-role lock or the worker row, or the decrypt helper's placement note (`packages/domain/src/field-worker/crypto.ts`) is revised.
+// (3) an appeal HEARER (a Pariwar Admin or the Trustee Panel — a Pariwar-level grant, not a district: F22) causes the worker's stored number
+// to be decrypted, with the district taken from the worker's OWN row; the hearer is never shown it. ⛔ Re-examine (3) when a response, a log
+// line or an audit line on the appeal path could carry that number or a hash of it.
 // ⛔ A worker login table here (the identity-query-path fence, TR7): `member_identities` is read through `@twt/domain` only.
 
 import { encryption, fieldWorker, member, type ids } from '@twt/domain';
@@ -47,6 +56,8 @@ export async function assertStoredNumberNotAMembers(
   if (sealed === null) throw new fieldWorker.FieldWorkerGenesisMissingError(worker.fieldWorkerId);
   const plain = await decryptFieldWorkerField(sealed.mobileCiphertext, pariwarId, deps.encryption);
   const e164 = encryption.normalizeMobile(plain);
+  // 'envelope' is the closest stage in the union: a malformed or tampered envelope fails EARLIER, in the decrypt helper; only a validly sealed
+  // value that is not a number reaches here.
   if (e164 === null) throw new fieldWorker.FieldWorkerIdentityUnreadableError('envelope');
   if (await memberHoldsNumber(deps, scopeTx.client, e164)) throw new fieldWorker.FieldWorkerNumberBelongsToMemberError();
 }

@@ -11,6 +11,14 @@
 //
 // The pool is the cross-Pariwar SERVICE login (BYPASSRLS in production; `member_identities` is FORCE-RLS per Pariwar, so an RLS-bound
 // connection would read nothing and answer "no"). The production `twt_service` grant for this read is roster Row 26's open gap.
+// ⭐ DELIBERATE (code review 2026-12-09; checklist family 9) — this read bypasses the per-Pariwar tenant check on purpose: an officer's
+// registration, undo or allowed appeal in ONE Pariwar learns a yes / no about a number held in ANY Pariwar. Why: `2026-12-09-571` Q1 A
+// (Trustee-ratified) rules "a member's number" as ANY membership, ever, in any Pariwar, and "one number, one role" cannot be kept by
+// reading one Pariwar; the Panel accepted the cost that an officer learns the number belongs or belonged to a member. The answer is a
+// boolean (I4): no name, no Pariwar, no state, no id. ⛔ Re-examine when: Row 26 settles the service login's posture (a login that has
+// the grants but is not BYPASSRLS answers "no" SILENTLY here — the overlap report CLI refuses such a login, this API path has no such
+// guard); a consumer needs more than a yes / no (today both consumers — the API's officer routes and the jobs overlap report — ask only that);
+// or the Panel narrows `-571` Q1 A.
 // ⛔ A mobile, a hash or a result in any log line.
 
 import type pg from 'pg';

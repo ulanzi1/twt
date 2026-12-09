@@ -71,6 +71,9 @@ describe.skipIf(!hasDatabase)('Story 13.2 — allocateAttributionCode two-connec
       // Codes FIRST (they reference the workers), then the workers this suite seeded — `field_workers_no_delete` is bypassed by
       // replica mode only.
       await c.query('DELETE FROM field_worker_attribution_codes WHERE pariwar_id = $1', [PARIWAR]);
+      // Story 13.3c — the workers' visit plans and each visit's own stream go before the workers (replica mode disables the FK).
+      await c.query('DELETE FROM events_log WHERE stream_id IN (SELECT visit_id FROM field_worker_visit_plans WHERE pariwar_id = $1 AND field_worker_id = ANY($2::uuid[]))', [PARIWAR, seededWorkers]);
+      await c.query('DELETE FROM field_worker_visit_plans WHERE pariwar_id = $1 AND field_worker_id = ANY($2::uuid[])', [PARIWAR, seededWorkers]);
       await c.query('DELETE FROM field_workers WHERE pariwar_id = $1 AND field_worker_id = ANY($2::uuid[])', [PARIWAR, seededWorkers]);
       await c.query('COMMIT');
     } finally {

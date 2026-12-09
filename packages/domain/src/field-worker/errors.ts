@@ -524,3 +524,71 @@ export class FieldWorkerAppealPersistError extends Error {
     this.sqlstate = pgSqlstateOf(cause);
   }
 }
+
+// ── Story 13.3c — the worker's OWN visit plan (decisions `2026-12-08-565`, `2026-12-08-566`; I3) ─────────────────────────────────────
+// Each is refused by `checkVisitAct` BEFORE the audit wrapper (I3's order) — no row, no event, no chained visit line. ⛔ A date, a kind
+// or a count in any message (I6: the content has no reader but the worker).
+
+/** The worker is not `active` (`mayPlanVisits`) under the row lock inside the write (C5). → 403 `field_worker.not_active`, the guard's body. */
+export class FieldWorkerVisitPlannerNotActiveError extends Error {
+  public readonly name = 'FieldWorkerVisitPlannerNotActiveError';
+  public constructor(public readonly fieldWorkerId: string) {
+    super(`field worker ${fieldWorkerId} may not plan visits in their current state`);
+  }
+}
+
+/** No visit with this id for THIS worker — another worker's, another Pariwar's, or none (I2). → 404 `field_worker.visit_not_found`. */
+export class FieldWorkerVisitNotFoundError extends Error {
+  public readonly name = 'FieldWorkerVisitNotFoundError';
+  public constructor(public readonly visitId: string) {
+    super(`visit ${visitId} not found for this field worker`);
+  }
+}
+
+/** The visit is already `done` or `cancelled` (C3). → 409 `field_worker.visit_closed`. */
+export class FieldWorkerVisitClosedError extends Error {
+  public readonly name = 'FieldWorkerVisitClosedError';
+  public constructor(public readonly visitId: string) {
+    super(`visit ${visitId} is already done or cancelled`);
+  }
+}
+
+/** The date is outside the IST window (plan / change), or a completion comes before the stored date (C7). → 422 `field_worker.visit_invalid`. */
+export class FieldWorkerVisitInvalidError extends Error {
+  public readonly name = 'FieldWorkerVisitInvalidError';
+  public constructor(public readonly reason: 'outside_window' | 'before_planned_date') {
+    super(`visit act refused: ${reason}`);
+  }
+}
+
+/** The worker already holds the cap of `planned` visits (QC2 (d)). → 422 `field_worker.visit_limit`. */
+export class FieldWorkerVisitLimitError extends Error {
+  public readonly name = 'FieldWorkerVisitLimitError';
+  public constructor(public readonly cap: number) {
+    super(`at most ${String(cap)} planned visits are held at once`);
+  }
+}
+
+/** The visit's stream head ≠ its locked row's version, or a 23505 on the version slot — a backstop, unreachable under I3's lock. → 409. */
+export class FieldWorkerVisitStreamConcurrencyError extends Error {
+  public readonly name = 'FieldWorkerVisitStreamConcurrencyError';
+  public constructor(
+    public readonly visitId: string,
+    public readonly attemptedVersion: number,
+  ) {
+    super(`visit stream ${visitId} concurrency conflict at event_version ${String(attemptedVersion)}`);
+  }
+}
+
+/** The visit row write failed or matched no row. The message carries the pg text only. */
+export class FieldWorkerVisitPersistError extends Error {
+  public readonly name = 'FieldWorkerVisitPersistError';
+  public readonly sqlstate: string | null;
+  public constructor(
+    public readonly visitId: string,
+    public readonly cause: unknown,
+  ) {
+    super(`failed to persist visit ${visitId}: ${pgMessageOf(cause)}`);
+    this.sqlstate = pgSqlstateOf(cause);
+  }
+}

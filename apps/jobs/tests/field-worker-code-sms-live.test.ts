@@ -66,6 +66,9 @@ describe.skipIf(!hasDatabase)('Story 13.1b — the code SMS sweep (live DB, own-
       await c.query("SET LOCAL session_replication_role = 'replica'");
       await c.query(`DELETE FROM ${TABLE} WHERE pariwar_id::text = ANY($1)`, [pariwars]);
       await c.query('DELETE FROM field_worker_attribution_codes WHERE pariwar_id::text = ANY($1)', [pariwars]);
+      // Story 13.3c — the workers' visit plans and each visit's own stream go before the workers (replica mode disables the FK).
+      await c.query('DELETE FROM events_log WHERE stream_id IN (SELECT visit_id FROM field_worker_visit_plans WHERE pariwar_id::text = ANY($1))', [pariwars]);
+      await c.query('DELETE FROM field_worker_visit_plans WHERE pariwar_id::text = ANY($1)', [pariwars]);
       await c.query('DELETE FROM field_workers WHERE pariwar_id::text = ANY($1)', [pariwars]);
       await c.query('DELETE FROM events_log WHERE pariwar_id::text = ANY($1)', [pariwars]);
       await c.query('DELETE FROM pariwar_passport WHERE pariwar_id::text = ANY($1)', [pariwars]);

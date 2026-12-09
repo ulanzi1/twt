@@ -337,3 +337,6 @@ export * from './field-worker-notice-emails-rls.js';
 export * from './field-worker-ending-appeals-rls.js';
 // Story 13.3a (0232) — the login index and the link (tenant select + insert) and the worker refresh tokens (global carve-out).
 export * from './field-worker-login-rls.js';
+// Story 13.3c (0234) — field_worker_visit_plans tenant-isolation policies (select / insert / update, ⛔ `FOR ALL`, ⛔ DELETE). The visit's
+// write guard (0234's trigger) is ORTHOGONAL; the worker-id predicate lives in the domain reads (RLS separates Pariwars, not workers).
+export * from './field-worker-visit-plans-rls.js';

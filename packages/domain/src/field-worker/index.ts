@@ -18,6 +18,8 @@
 // exported undo writers are `undoFieldWorkerEnding` and `allowFieldWorkerEndingAppeal`. `export * from './commands.js'` also carries
 // three helpers the appeal commands import from `./commands.js` directly: `istToday` (a clock read), `lockAppealForDecision` (two locks
 // and the decide checks — no write) and `verifiedSnapshot` (pure). None writes.
+// Story 13.3c — ⛔ re-exported either: the visit plan's projector (visit-plan-project.ts — `projectVisitPlanned` / `projectVisitTransition`).
+// The public writers are visit-plan-commands.ts's APPLY functions, which take the OPAQUE token only `checkVisitAct` mints (I3).
 // ⛔ Anything from `attribution-code` (I9): the code is read only through 13.2's door, and by Story 13.1b's one reviewed job.
 
 // The field_worker.* vocabulary + .strict() payload schemas (consumed by packages/events' registry + the projector).
@@ -56,3 +58,10 @@ export * from './ending-appeal-commands.js';
 export * from './ending-appeal-read.js';
 // Story 13.3a — the LOGIN index writer (registration's own transaction, `-557`).
 export * from './login-index.js';
+// Story 13.3c — the worker's OWN visit plan: its vocabulary (`field_worker_visit.*`, its own stream — C1), its state table and window /
+// cap constants, the CHECK + APPLY commands (I3), the (date, id) cursor and the worker-scoped reads (I2). ⛔ The projector (above).
+export * from './visit-plan-events.js';
+export * from './visit-plan-state.js';
+export * from './visit-plan-commands.js';
+export * from './visit-plan-cursor.js';
+export * from './visit-plan-read.js';

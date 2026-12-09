@@ -252,9 +252,20 @@ export function acceptsNewAttributions(state: FieldWorkerState): boolean {
  * ⭐ Story 13.3a (`2026-12-06-554`; I2, I5) — "may this field worker use their OWN app right now?" (sign in, refresh, read their own
  * screen). `active` ONLY. A suspended or ended worker who is signed in is refused on the next request with the Panel's neutral line
  * (`2026-12-06-555` Q2 A — no state, no reason). ⛔ An alias of `acceptsNewAttributions`: that one is the FR-85 CREDITING predicate
- * and answers a different question; the two agree today and may part later (each has its own test). Story 13.3c adds its own
- * `mayPlanVisits`.
+ * and answers a different question; the two agree today and may part later (each has its own test). Story 13.3c's own
+ * `mayPlanVisits` is BUILT (below).
  */
 export function mayUseWorkerApp(state: FieldWorkerState): boolean {
+  return state === 'active';
+}
+
+/**
+ * ⭐ Story 13.3c (`2026-12-06-554` item 11, parent QE13; I5) — "may this field worker plan, change, complete or cancel their OWN visits
+ * right now?" `active` ONLY. In the worker's terms: while you are an active field worker you can plan your own visits; while you are
+ * suspended or your work has ended, nothing can be planned. Re-checked INSIDE each visit write's transaction, under the worker-row lock
+ * (C5, I3) — the guard's own check ran in a transaction that has committed by then. ⛔ An alias of `mayUseWorkerApp` (sign-in) or
+ * `acceptsNewAttributions` (FR-85 crediting): each answers its own question and has its own test; the three agree today and may part.
+ */
+export function mayPlanVisits(state: FieldWorkerState): boolean {
   return state === 'active';
 }

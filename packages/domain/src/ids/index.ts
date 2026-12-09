@@ -956,6 +956,15 @@ export type FieldWorkerEndingAppealId = Brand<'FieldWorkerEndingAppealId'>;
 /** Smart constructor: validates UUID shape, returns a branded `FieldWorkerEndingAppealId`. */
 export const fieldWorkerEndingAppealId = uuidBrand('FieldWorkerEndingAppealId');
 
+// ── Story 13.3c — a field worker's OWN visit plan ──
+// A visit is its OWN event stream (`events_log.stream_id = visit_id`, server-minted in the plan route — C1) and the primary key of
+// `field_worker_visit_plans`. Branding is mandatory on a new ID's first PR; this is that PR for `FieldWorkerVisitId`.
+
+/** One planned visit of one field worker — `field_worker_visit_plans.visit_id` and its stream id. */
+export type FieldWorkerVisitId = Brand<'FieldWorkerVisitId'>;
+/** Smart constructor: validates UUID shape, returns a branded, lower-cased `FieldWorkerVisitId`. */
+export const fieldWorkerVisitId = uuidBrand('FieldWorkerVisitId');
+
 /** Per-row address of a permanent attribution code (`field_worker_attribution_codes.attribution_code_id`). */
 export type AttributionCodeId = Brand<'AttributionCodeId'>;
 /** Smart constructor: validates UUID shape, returns a branded `AttributionCodeId`. */

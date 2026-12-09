@@ -566,6 +566,9 @@ export * from './field_worker_ending_appeals.js';
 export * from './field_worker_login_index.js';
 export * from './field_worker_logins.js';
 export * from './field_worker_refresh_tokens.js';
+// Story 13.3c (0234) — a field worker's OWN visit plan: the projection of each visit's own `events_log` stream (`field_worker_visit.*`),
+// projector-only, guarded by a whole-row trigger; closed fields only (a date, a kind, two counts, the district copied at planning).
+export * from './field_worker_visit_plans.js';
 // Story 14.3 (0208) — `breach_incidents` + `breach_incident_entries`: the personal data breach register (decision -467 DL4).
 // GLOBAL, append-only, RLS forced with ZERO policies, no `twt_app` grant; the kind / source tuples live in the same file.
 export * from './breach_incidents.js';

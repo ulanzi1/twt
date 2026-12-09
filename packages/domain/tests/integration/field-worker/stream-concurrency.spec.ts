@@ -95,6 +95,9 @@ describe.skipIf(!hasDatabase)('field-worker stream — two-connection concurrenc
       await admin.query("SET LOCAL session_replication_role = 'replica'");
       // Story 13.1b — first: replica mode disables the FK, so a worker's `due` row would outlive them for a later sweep to find.
       await admin.query('DELETE FROM field_worker_code_sms_sends WHERE pariwar_id = $1', [PARIWAR]);
+      // Story 13.3c — the workers' visit plans and each visit's own stream go before the workers (replica mode disables the FK).
+      await admin.query('DELETE FROM events_log WHERE stream_id IN (SELECT visit_id FROM field_worker_visit_plans WHERE pariwar_id = $1 AND field_worker_id = ANY($2))', [PARIWAR, created]);
+      await admin.query('DELETE FROM field_worker_visit_plans WHERE pariwar_id = $1 AND field_worker_id = ANY($2)', [PARIWAR, created]);
       await admin.query('DELETE FROM field_workers WHERE pariwar_id = $1 AND field_worker_id = ANY($2)', [PARIWAR, created]);
       await admin.query('DELETE FROM events_log WHERE pariwar_id = $1 AND stream_id = ANY($2)', [PARIWAR, created]);
       await admin.query('COMMIT');

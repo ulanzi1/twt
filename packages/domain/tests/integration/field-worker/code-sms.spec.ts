@@ -205,6 +205,9 @@ describe.skipIf(!hasDatabase)('the claim, the backoff and the lapse (own-committ
       await admin.query('BEGIN');
       await admin.query("SET LOCAL session_replication_role = 'replica'");
       await admin.query(`DELETE FROM ${TABLE} WHERE pariwar_id = $1`, [PARIWAR]);
+      // Story 13.3c — the workers' visit plans and each visit's own stream go before the workers (replica mode disables the FK).
+      await admin.query('DELETE FROM events_log WHERE stream_id IN (SELECT visit_id FROM field_worker_visit_plans WHERE pariwar_id = $1)', [PARIWAR]);
+      await admin.query('DELETE FROM field_worker_visit_plans WHERE pariwar_id = $1', [PARIWAR]);
       await admin.query('DELETE FROM field_workers WHERE pariwar_id = $1', [PARIWAR]);
       await admin.query('COMMIT');
     } catch (e) {

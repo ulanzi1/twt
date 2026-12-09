@@ -830,4 +830,29 @@ export const EVENT_TYPE_REGISTRY = {
       '`field_worker_ending_appeal.superseded` (open → superseded) on the APPEAL stream (stream_id = appeal_id) (Story 13.1f). A slip\'s undo restored the worker, so the open appeal is no longer needed; written in the undo\'s transaction with its verified field_worker.undo_ending snapshot and undone_event_id. NO PII (I6). Emitted by the Story 13.1f undo route (POST /api/v1/p/:pariwarId/field-workers/:fieldWorkerId/undo-ending).',
     schema: fieldWorker.FieldWorkerEndingAppealSupersededPayloadSchema,
   },
+  // ── Story 13.3c — field_worker_visit.* vocabulary (a field worker's OWN visit plan, on the visit's OWN stream — C1) ──
+  'field_worker_visit.planned': {
+    type: 'field_worker_visit.planned',
+    description:
+      '`field_worker_visit.planned` ((none) → planned) on the VISIT stream (stream_id = visit_id) (Story 13.3c). A field worker plans their OWN visit: the IST date (within the next 90 days), one of four kinds, the people expected (0–999) and their district copied at planning time. Closed fields only — no place, name or free text (I1). NO PII (I6). Read by the worker alone (I8). Emitted by the Story 13.3c plan route (POST /api/v1/field-worker/me/visits).',
+    schema: fieldWorker.FieldWorkerVisitPlannedPayloadSchema,
+  },
+  'field_worker_visit.changed': {
+    type: 'field_worker_visit.changed',
+    description:
+      '`field_worker_visit.changed` (planned → planned) on the VISIT stream (stream_id = visit_id) (Story 13.3c). The worker changes their own visit: the new IST date (within the window), kind and people expected, all three sent. Closed fields only (I1). NO PII (I6). Read by the worker alone (I8). Emitted by the Story 13.3c change route (POST /api/v1/field-worker/me/visits/:visitId/change).',
+    schema: fieldWorker.FieldWorkerVisitChangedPayloadSchema,
+  },
+  'field_worker_visit.completed': {
+    type: 'field_worker_visit.completed',
+    description:
+      '`field_worker_visit.completed` (planned → done) on the VISIT stream (stream_id = visit_id) (Story 13.3c). The worker marks their own visit done, on or after its date, with the people met (0–999). Closed fields only (I1). NO PII (I6). Read by the worker alone (I8). Emitted by the Story 13.3c complete route (POST /api/v1/field-worker/me/visits/:visitId/complete).',
+    schema: fieldWorker.FieldWorkerVisitCompletedPayloadSchema,
+  },
+  'field_worker_visit.cancelled': {
+    type: 'field_worker_visit.cancelled',
+    description:
+      '`field_worker_visit.cancelled` (planned → cancelled) on the VISIT stream (stream_id = visit_id) (Story 13.3c). The worker cancels their own visit. NO PII (I6). Read by the worker alone (I8). Emitted by the Story 13.3c cancel route (POST /api/v1/field-worker/me/visits/:visitId/cancel).',
+    schema: fieldWorker.FieldWorkerVisitCancelledPayloadSchema,
+  },
 } as const satisfies Readonly<Record<string, EventTypeRegistryEntry>>;

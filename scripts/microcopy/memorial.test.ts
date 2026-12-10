@@ -301,7 +301,8 @@ const FAMILY_SCREEN = 'apps/mobile/app/(memorial)/family.tsx';
  * every screen): copy K-1 / K-2 / K-9 / K-10 (APPROVED by BigDev 2026-12-10; key names as the story's KR11 table set them) are READ-ONLY
  * LINES that TELL the family a named relative's own name was removed by the HELPLINE at that person's request (`-428` PC1 A: "the
  * family is told in the app which entry and why"). ⛔ None labels a control — the leg below proves no Button anywhere is built from
- * one. ⏳ Recorded in the story's Completion Notes for BigDev to confirm (the 11b.5a precedent: a gate exception is BigDev's).
+ * one, and a PLANTED leg proves each whose text speaks of removal (K-1, K-2, K-10 — ⛔ not K-9, a heading) IS flagged on a Button.
+ * ✅ CONFIRMED by BigDev 2026-12-10 (*"yes, add the planted check and record it"* — keep the exception, ⛔ no renaming of the keys `-574` minted).
  */
 const REMOVAL_NOTICE_KEYS: ReadonlySet<string> = new Set([
   'family.start_from_sent_removed',
@@ -470,6 +471,31 @@ describe('no memorial Button offers a take-down — by role and by VALUE, in en 
 
     it('a dynamic key inside a Button is reported (it could hide a take-down label)', () => {
       expect(buttonLabelKeys(`const A = () => <Button>{t(someKey)}</Button>`).dynamic).toBe(1);
+    });
+
+    it('Story 11b.5b (KD6) — the removal NOTICE keys are exempt from the key-NAME check ONLY: each whose text speaks of removal is FLAGGED when built into a Button, in BOTH locales, through the real t() — on any screen, family.tsx included', () => {
+      // Which notice texts speak of removal — PINNED, so a copy change that alters this fails here. K-9 (the heading "On the page now
+      // (an earlier version):") names no removal in either locale: on a button it would offer nothing to take down, so the value scan
+      // rightly leaves it alone.
+      const speaksOfRemoval = [...REMOVAL_NOTICE_KEYS].filter((k) => TAKE_DOWN_VALUE.en.test(realCopy(k, 'en')) && TAKE_DOWN_VALUE.hi.test(realCopy(k, 'hi')));
+      expect(speaksOfRemoval.sort()).toEqual(['family.start_from_sent_removed', 'outcome.kinship_removed_on_request', 'outcome.kinship_removed_unavailable']);
+      for (const key of speaksOfRemoval) {
+        for (const src of [
+          `export const A = () => <Button onPress={go}>{t('${key}', { relation, name })}</Button>`,
+          `export const A = () => <Pressable accessibilityRole="button">{t('${key}', { relation, name })}</Pressable>`,
+          `export const A = () => <Button accessibilityLabel={t('${key}', { relation, name })} />`,
+        ]) {
+          const hits = takeDownButtons(src, realCopy);
+          expect(hits.some((h) => h.startsWith(`en:${key} = `)), `en ${key}: ${src}`).toBe(true);
+          expect(hits.some((h) => h.startsWith(`hi:${key} = `)), `hi ${key}: ${src}`).toBe(true);
+        }
+      }
+      for (const key of REMOVAL_NOTICE_KEYS) {
+        // The (e) exemption is the 11b.5a row keys' alone — ⛔ never these, ⛔ not even on the family screen.
+        expect(FAMILY_LIST_ROW_KEYS.has(key), key).toBe(false);
+        // …and as the line each really is (a Paragraph), ⛔ none is flagged.
+        expect(takeDownButtons(`export const A = () => <Paragraph>{t('${key}', { relation, name })}</Paragraph>`, realCopy)).toEqual([]);
+      }
     });
 
     it('the real "taken down" sentence exists and is NOT a button label (the scan is not simply blind to it)', () => {

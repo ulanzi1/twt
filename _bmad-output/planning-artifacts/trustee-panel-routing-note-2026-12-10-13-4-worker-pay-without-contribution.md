@@ -1,6 +1,10 @@
 # Trustee Panel routing note — a correction: a field worker's pay should not depend on the member's contributions
 
-> **Status: WRITTEN 2026-12-10, ⛔ SENT.** A correction, written for row `13-4` (the officers' "members brought in" page) after your ruling of
+> **Status: SENT 2026-12-10** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent is identical to this
+> file as committed at `6412fb7e` (its only version). Owed item (1) — BigDev's read — is not separately recorded; item (2) — E4 on the sending
+> tip — was not re-run: the run at writing was on the same decision log and code (`6412fb7e` added only records files). The original status
+> line follows.
+> **Status (as written): WRITTEN 2026-12-10, ⛔ SENT.** A correction, written for row `13-4` (the officers' "members brought in" page) after your ruling of
 > 10 December ([Decision 2026-12-10-577](../../.decision-log.md#decision-2026-12-10-577)). BigDev pointed out the same day that a field
 > worker's job ends when the member is approved: the member's contributions have nothing to do with the worker. The condition you have ruled
 > on twice came from **our** reading of an old plan, not from you — this note asks you to take it out.

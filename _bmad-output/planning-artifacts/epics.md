@@ -8769,6 +8769,19 @@ told of the new number or sent their code on it.
 >
 > ⭐ **2026-12-10 — BUILT and LANDED on `main`** (PR #386, `5af5d54d..22fd678a`, 8 commits, `scripts/land.sh 386`; `ci.yml` on the PR tip, run 48484682075: 42/42; `main`'s own run for the push, 48488843235: success, 42/42 on attempt 1). Built: migration `0235` (the guard's rule (b') — the mobile columns change only on the restoring write — plus `UPDATE (blind_index)` and a Pariwar-scoped UPDATE policy on `field_worker_login_index`); the key `field_worker.give_new_number` (`pariwar_admin`; `super_admin` by derivation; catalog 68 → 69); `POST …/field-workers/:fieldWorkerId/new-number`; the appeal decision recorded as allowed with `undone_event_id: null` and `restore: 'awaits_new_number'`; the restore as ONE `field_worker.ending_undone` with the cause `appeal_allowed_new_number`; `replaceLoginIndex` and `deleteAllWorkerRefreshTokens`; `awaits_new_number` on every appeal read (one predicate); one appeal per ending now counts an allowed one; 409 `field_worker.new_number_not_awaited`; Find a worker's "Waiting for a new mobile number" and a form that takes the number twice (English only). Variances from this block: the story's "Corrections to the stub" (C1–C6). NOT built here, by ruling: the credit from the day the appeal is allowed (`-573` Q4 A — rows `13-5` / `13-8`, `13.3e-KD2`); the eight-year removal meeting the new number (row `13-1e`, `13.3e-KD1`); an undo on a member's number (`-573` Q1 A: stays refused). Code review: a chunked three-layer pass — 0 decision-needed, 19 patch (all applied), 13 defer (`13.3e-CR-D1..D13`).
 
+### Story 13.3f: The Field Worker Sees a Joining Checklist for Each Person — and No Longer Sees Their Contributions `[SURFACE]`
+
+> ⚠ **Added 2026-12-10** (BigDev: "yes, create it"). Story file `13-3f-field-worker-joining-checklist.md`. Governed by
+> `2026-12-10-579` (Q1–Q4 A) and `2026-12-10-578` Q2 C (Trustee-ratified; recorded on the 13.4 branch).
+
+As a field worker helping a teacher finish joining, I want to see which joining steps each person has done, so that I help with the one
+they are stuck on and gently ask for the joining fee while there is time.
+
+**Acceptance Criteria (in brief):** the worker's people list shows a checklist that ticks green — terms, identity (checked / not yet /
+waiting for the Trust's check / new photos needed), workplace, nominees, health form (whether filled only), Submit, fee with the days
+left of the 30; the first-contribution line and home count are removed (the officers' list keeps it); every step reads the same record
+as Story 3.18's next-step rule and the lock-in gate; existence only — ⛔ who the nominees are, ⛔ any health answer, document, phone or ID.
+
 ### Story 13.4: Attribution Analytics Dashboard `[SURFACE]`
 
 > ⭐ **2026-11-27 — the Panel's report is HOMED here** (author-commit [`2026-11-27-523`](../../.decision-log.md#decision-2026-11-27-523) item 2,

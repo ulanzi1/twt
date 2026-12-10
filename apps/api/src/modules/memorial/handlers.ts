@@ -359,12 +359,15 @@ export function createMemorialHandlers(deps: AppDeps) {
       let ok = false;
       let resolved: memorial.ResolvedMemorialDrive | null;
       let chain: memorial.MemorialChainLink[] = [];
+      // Story 11b.5b — the helpline's kinship removal markers of the pool (positions only — ⛔ no name).
+      let removals: Awaited<ReturnType<typeof memorial.readMemorialKinshipRemovals>> = [];
       let nameCiphertext: string | null = null;
       let presentationMode: Awaited<ReturnType<typeof resolvePoolNamePresentationModeForRequest>> | null = null;
       try {
         resolved = await memorial.resolveMemorialDrive(scopeTx.tx, { pariwarId, memberId });
         if (resolved !== null) {
           chain = await memorial.readMemorialChain(scopeTx.tx, { pariwarId, poolId: resolved.drive.poolId });
+          removals = await memorial.readMemorialKinshipRemovals(scopeTx.tx, { pariwarId, poolId: resolved.drive.poolId });
           nameCiphertext = (await kycDomain.getMemberKycProfile(scopeTx.tx, pariwarId, memberId))?.nameCiphertext ?? null;
           presentationMode = await resolvePoolNamePresentationModeForRequest(scopeTx.tx, pariwarId);
         }
@@ -419,6 +422,40 @@ export function createMemorialHandlers(deps: AppDeps) {
           unavailable = memorial.MEMORIAL_UNAVAILABLE_NOW;
         }
       }
+      // ── Story 11b.5b (KR7) — what the helpline removed from the version SHOWN (⚠ ⛔ not the head: `[A, pending]` shows v1). ──
+      // `-428` PC1 A: "the family is told in the app which entry and why". When the shown version IS the head, its list is the one
+      // decrypted above (11b.5a's whole-view rule applies unchanged); otherwise the shown list is decrypted too, and ITS failure blanks
+      // only these lines (`kinshipRemovedUnavailable` — copy K-10): the head's words, Send and Withdraw are untouched (BigDev, KR7).
+      const shownLink = memorial.shownMemorialLink(chain);
+      const shownRemoved = shownLink === null ? [] : memorial.kinshipRemovedIndexesOf(removals, shownLink.submission.submissionId);
+      let kinshipRemovedOnRequest: { relation: MemorialKinshipEntry['relation']; name: string }[] = [];
+      let kinshipRemovedUnavailable = false;
+      if (shownLink !== null && shownRemoved.length > 0) {
+        let shownList: MemorialKinshipEntry[] | null = null;
+        if (shownLink === latest) {
+          shownList = kinship;
+        } else if (shownLink.submission.kinshipCiphertext !== null) {
+          try {
+            const plain = await decryptMemorialField(shownLink.submission.kinshipCiphertext, ctx.pariwarIdStr, deps.encryption);
+            fieldsDecrypted += 1;
+            shownList = parseMemorialKinship(plain);
+            if (shownList === null) throw new Error('memorial: the shown family list did not parse');
+          } catch (err) {
+            request.log.warn({ errorName: err instanceof Error ? err.name : typeof err }, 'memorial: shown family list unreadable — removal lines unavailable');
+            kinshipRemovedUnavailable = true;
+          }
+        }
+        if (shownList !== null) {
+          kinshipRemovedOnRequest = shownRemoved.flatMap((i) => {
+            const e = shownList![i];
+            return e === undefined ? [] : [{ relation: e.relation, name: e.name }];
+          });
+        }
+      }
+      // KR8 — the HEAD's own removed positions: "Start from the list I sent" copies the head and must omit them, also after a
+      // take-down or a withdraw-approval (which leave nothing shown — `kinshipRemovedOnRequest` is then `[]`).
+      const kinshipRemovedFromHead = latest === null ? [] : memorial.kinshipRemovedIndexesOf(removals, latest.submission.submissionId);
+
       const photoKey = latest?.submission.photoObjectKey ?? null;
       const photoUrl =
         latest !== null && photoKey !== null ? await signedPhotoUrl(request, ctx, latest.submission.submissionId, photoKey) : null;
@@ -448,6 +485,9 @@ export function createMemorialHandlers(deps: AppDeps) {
         photoLeftOut: decision?.photoLeftOutReason ? { reason: decision.photoLeftOutReason } : null,
         kinship,
         kinshipLeftOut: decision?.kinshipOmissions.map((k) => ({ index: k.index, reason: k.reason })) ?? [],
+        kinshipRemovedOnRequest,
+        kinshipRemovedUnavailable,
+        kinshipRemovedFromHead,
         // KL16 — the registry's flag for the latest version (⛔ a version-id match); an unknown id ⇒ false.
         guardianDeclaration: latest !== null && memorial.memorialVersionCarriesGuardianDeclaration(latest.submission.authorisationCopyVersion),
         // Under `taken_down` (11b.4a MP9) ⛔ no Trust reason rides beside it — the head may carry an older `trust` withdrawal.

@@ -296,19 +296,33 @@ describe('the no-deadline scan (AC2 / AC14)', () => {
 const FAMILY_LIST_ROW_KEYS: ReadonlySet<string> = new Set(['family.remove', 'family.remove_a11y', 'family.remove_empty_a11y']);
 const FAMILY_SCREEN = 'apps/mobile/app/(memorial)/family.tsx';
 
+/**
+ * ⚠ Story 11b.5b — a SECOND named exception, to the key-NAME check (d) ONLY (⛔ to the by-VALUE button scan (e), which still runs over
+ * every screen): copy K-1 / K-2 / K-9 / K-10 (APPROVED by BigDev 2026-12-10; key names as the story's KR11 table set them) are READ-ONLY
+ * LINES that TELL the family a named relative's own name was removed by the HELPLINE at that person's request (`-428` PC1 A: "the
+ * family is told in the app which entry and why"). ⛔ None labels a control — the leg below proves no Button anywhere is built from
+ * one. ⏳ Recorded in the story's Completion Notes for BigDev to confirm (the 11b.5a precedent: a gate exception is BigDev's).
+ */
+const REMOVAL_NOTICE_KEYS: ReadonlySet<string> = new Set([
+  'family.start_from_sent_removed',
+  'outcome.kinship_removed_on_request',
+  'outcome.kinship_removed_shown_heading',
+  'outcome.kinship_removed_unavailable',
+]);
+
 describe('the namespace holds ⛔ take-down / remove / delete button key', () => {
   it.each([EN_FILE, HI_FILE])('%s', (file) => {
     for (const [key] of copyEntries(file)) {
-      if (FAMILY_LIST_ROW_KEYS.has(key)) continue;
+      if (FAMILY_LIST_ROW_KEYS.has(key) || REMOVAL_NOTICE_KEYS.has(key)) continue;
       expect(key).not.toMatch(/take[_-]?down|remove|delete|unpublish/i);
     }
   });
 
-  it('the exception is exactly the three family-list row keys (a fourth "remove" key fails)', () => {
+  it('the exceptions are exactly the three family-list row keys and the four 11b.5b notice lines (a further "remove" key fails)', () => {
     const removeKeys = copyEntries(EN_FILE)
       .map(([k]) => k)
       .filter((k) => /take[_-]?down|remove|delete|unpublish/i.test(k));
-    expect(removeKeys.sort()).toEqual([...FAMILY_LIST_ROW_KEYS].sort());
+    expect(removeKeys.sort()).toEqual([...FAMILY_LIST_ROW_KEYS, ...REMOVAL_NOTICE_KEYS].sort());
   });
 });
 
@@ -420,6 +434,14 @@ describe('no memorial Button offers a take-down — by role and by VALUE, in en 
     for (const hit of takeDownButtons(readRepo(FAMILY_SCREEN), realCopy)) {
       expect(FAMILY_LIST_ROW_KEYS.has(hit.slice(3, hit.indexOf(' = '))), hit).toBe(true);
     }
+  });
+
+  it('Story 11b.5b — ⛔ no Button on any memorial screen is labelled by a removal NOTICE key (they are lines the family reads, ⛔ never controls)', () => {
+    const buttonKeys = new Set(SCREEN_AND_COMPONENT_FILES.flatMap((f) => buttonLabelKeys(readRepo(f)).keys));
+    for (const key of REMOVAL_NOTICE_KEYS) expect(buttonKeys.has(key), key).toBe(false);
+    // …and the screens DO use them (the exception is not for dead keys).
+    const used = SCREEN_AND_COMPONENT_FILES.map((f) => readRepo(f)).join('\n');
+    for (const key of REMOVAL_NOTICE_KEYS) expect(used.includes(`'${key}'`), key).toBe(true);
   });
 
   describe('PLANTED — the scan can fail', () => {

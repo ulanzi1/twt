@@ -285,6 +285,7 @@ export * from './claim-suspicion-notice-rls.js';
 export * from './claim-suspicion-staff-email-rls.js';
 // Story 11b.4 (0182) — the family memorial's three tables. Per command; ⛔ no DELETE leg and ⛔ no `FOR ALL`; each UPDATE
 // leg is narrowed by 0182's column-level grant to the Tier-1 ciphertext columns (MA15 — the RTBF scrub only).
+// Story 11b.5b (0236) adds the kinship removal markers' SELECT / INSERT legs to the same file (append-only; the purpose pin).
 export * from './memorial-rls.js';
 // Story 11b.4a (0187) — the memorial take-down's requests / outcomes (append-only) and its approver email outbox (6.25's UPDATE leg).
 export * from './memorial-takedown-rls.js';

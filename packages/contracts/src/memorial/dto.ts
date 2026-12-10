@@ -15,7 +15,12 @@
 
 import { z } from 'zod';
 
-import { MemorialKinshipEntryOutput, MemorialKinshipOmissionInput, MemorialKinshipOmissionOutput } from './kinship.js';
+import {
+  MemorialKinshipEntryOutput,
+  MemorialKinshipOmissionInput,
+  MemorialKinshipOmissionOutput,
+  MemorialKinshipRelationSchema,
+} from './kinship.js';
 import { MEMORIAL_KINSHIP_MAX_ENTRIES } from './text-classes.js';
 import { MEMORIAL_OMISSION_FIELDS, MEMORIAL_REVIEW_ACTIONS, MEMORIAL_REVIEW_REASONS, MEMORIAL_STATES, MEMORIAL_WITHDRAWAL_ACTORS } from './vocab.js';
 
@@ -46,6 +51,11 @@ export const MemorialAuthorisationDto = z
     copyVersion: z.string(),
     text: z.object({ hi: z.string(), en: z.string() }).strict(),
   })
+  .strict();
+
+/** Story 11b.5b — one entry the helpline removed, as the family (K-1) or the reviewer's fall-back warning (K-13) names it: relation and name only, ⛔ no position. */
+export const MemorialKinshipRemovedEntryOutput = z
+  .object({ relation: MemorialKinshipRelationSchema, name: z.string() })
   .strict();
 
 export const MemorialMemberView = z
@@ -82,6 +92,25 @@ export const MemorialMemberView = z
     kinship: z.array(MemorialKinshipEntryOutput).nullable(),
     /** The entries the Trust left out, by index into {@link kinship}, each with its own reason. */
     kinshipLeftOut: z.array(MemorialKinshipOmissionOutput),
+    /**
+     * Story 11b.5b (KR7; `-428` PC1 A: "the family is told in the app which entry and why") — the entries the helpline removed at
+     * the named person's own request from the version SHOWN on the page (⚠ ⛔ not the head — the version shown may be an older one).
+     * `[]` when ⛔ nothing is shown (a take-down, or a withdraw-approval with ⛔ no older approval) or ⛔ none was removed. ⛔ Never
+     * through `reasonCode` / a review reason — a removal has ⛔ no reviewer reason.
+     */
+    kinshipRemovedOnRequest: z.array(MemorialKinshipRemovedEntryOutput),
+    /**
+     * KR7 — the SHOWN version (⛔ the head) carries removals but its list could ⛔ not be decrypted: {@link kinshipRemovedOnRequest}
+     * is `[]` and the outcome screen says so (copy K-10). The head's words, `canSend` and `canWithdraw` are untouched. `false`
+     * otherwise (when the shown version IS the head, 11b.5a's whole-view rule applies unchanged).
+     */
+    kinshipRemovedUnavailable: z.boolean(),
+    /**
+     * KR8 — the positions in the HEAD's own list ({@link kinship}) that carry a removal marker: "Start from the list I sent" omits
+     * them, so a take-down or a withdraw-approval (which leave ⛔ nothing shown) cannot revive a removed name. Positions, ⛔ not
+     * names. `[]` when ⛔ nothing was sent or ⛔ none was removed.
+     */
+    kinshipRemovedFromHead: z.array(z.number().int()),
     /**
      * KL16 — the latest version's permission carried the guardian declaration (`carriesGuardianDeclaration`, ⛔ a version-id
      * match): the outcome screen then shows copy 4.3 for `identifies_a_child`. `false` when nothing was sent.
@@ -192,6 +221,19 @@ const MemorialWithdrawalOutput = z
   })
   .strict();
 
+/** Story 11b.5b (KR9) — a review entry: as sent (`inPhoto` included, KL15), plus whether it names again a person removed earlier. */
+const MemorialReviewKinshipEntryOutput = MemorialKinshipEntryOutput.extend({ sameAsRemoved: z.boolean() }).strict();
+
+/** Story 11b.5b (KR9) — one removal on an older version, as the reviewer is told of it (copy K-3). */
+const MemorialReviewKinshipRemovedEntry = z
+  .object({
+    relation: MemorialKinshipRelationSchema,
+    name: z.string(),
+    removedAt: z.string(),
+    fromSubmissionId: z.string(),
+  })
+  .strict();
+
 export const MemorialReviewVersion = z
   .object({
     submissionId: z.string(),
@@ -203,8 +245,24 @@ export const MemorialReviewVersion = z
      * Story 11b.5a (KL6 / KL12) — the family list VERBATIM, `inPhoto` ticks included (KL15 — shown to the reviewer beside the
      * photo); `null` when the version carried ⛔ no list or on a decrypt failure (`unavailable` set).
      */
-    kinship: z.array(MemorialKinshipEntryOutput).nullable(),
+    kinship: z.array(MemorialReviewKinshipEntryOutput).nullable(),
     unavailable: z.literal('memorial.unavailable_now').nullable(),
+    /**
+     * Story 11b.5b (KR9; `-428` PQ2 B's cost: "the reviewer must be told"; `-575` Q1 A — told ONLY) — every removal the helpline
+     * made on an OLDER version of the chain (one row per removal; the same relation + name removed more than once shown once, with
+     * the earliest `removedAt`). `[]` for the oldest version and whenever ⛔ none. The entries of {@link kinship} that match one
+     * (relation + name, code-point equal) carry `sameAsRemoved: true`.
+     */
+    kinshipRemovedOnRequest: z.array(MemorialReviewKinshipRemovedEntry),
+    /** KR9 — the positions of THIS version's own list the helpline removed (its card marks them, copy K-11). */
+    kinshipRemovedHere: z.array(z.number().int()),
+    /**
+     * KR9 (c) — `-575` Q2 A: ONLY on the version a withdraw-approval would withdraw (the chain's `withdrawApprovalTargetId`): the
+     * names removed at the person's own request (on the target or a newer version) that the version which would come BACK still
+     * lists visibly — the form warns before the withdrawal (copy K-13). `[]` on every other version, or when ⛔ no older approval
+     * would return or it lists ⛔ none of them.
+     */
+    kinshipReturnsOnFallback: z.array(MemorialKinshipRemovedEntryOutput),
     hasPhoto: z.boolean(),
     photoUrl: z.string().nullable(),
     /**

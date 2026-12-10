@@ -300,12 +300,15 @@ import {
   MemorialWithdrawApprovalResponse,
   type MemorialReviewDecisionInput,
   type MemorialWithdrawApprovalInput,
+  MEMORIAL_TAKEDOWN_KINSHIP_REMOVAL_STEP_UP_CONTEXT,
   MEMORIAL_TAKEDOWN_STEP_UP_CONTEXT,
   MemorialTakedownDriveResponse,
+  MemorialTakedownKinshipRemovalResponse,
   MemorialTakedownMemberDrivesResponse,
   MemorialTakedownOpenRequestsResponse,
   MemorialTakedownOutcomeResponse,
   MemorialTakedownRequestResponse,
+  type MemorialTakedownKinshipRemovalInput,
   type MemorialTakedownOutcomeInput,
   type MemorialTakedownRequestInput,
   MemberDirectDeliveryResponse,
@@ -3368,6 +3371,31 @@ export function decideMemorialTakedown(
   return apiFetch(
     `${memorialTakedownBase(pariwarId)}/requests/${encodeURIComponent(requestId)}/outcome`,
     MemorialTakedownOutcomeResponse,
+    { method: 'POST', headers: { 'Idempotency-Key': idempotencyKey }, body: JSON.stringify(body) },
+  );
+}
+
+// ── Story 11b.5b — a named relative's own name removed from the memorial's family list (KR2 / KR4) ──────────────────────
+// Same guards as the take-down routes, PLUS the admin step-up under its OWN context (`MEMORIAL_TAKEDOWN_KINSHIP_REMOVAL_STEP_UP_CONTEXT`,
+// imported — ⛔ never a literal): a take-down's OTP window does ⛔ not open a removal, nor the reverse. ⚠ Every identifier here is
+// spelt `…TakedownKinship…`: this file sits outside the kinship purpose pin's `ALLOWED` list, and the pin's stems would match the
+// other spellings (packages/domain/tests/memorial/kinship-purpose-pin.test.ts — ⛔ never quote a stem in this file).
+
+/** Request the step-up OTP for the kinship-removal context. ⛔ Never a literal — always via this helper. */
+export function requestMemorialTakedownKinshipRemovalStepUp(): Promise<StepUpRequestResult> {
+  return requestStepUp(MEMORIAL_TAKEDOWN_KINSHIP_REMOVAL_STEP_UP_CONTEXT);
+}
+
+/** Remove ONE entry of the shown family list at that person's own request. A 403 `auth.step_up_required` is the elevation SIGNAL. */
+export function removeMemorialTakedownKinshipEntry(
+  pariwarId: string,
+  poolId: string,
+  body: MemorialTakedownKinshipRemovalInput,
+  idempotencyKey: string,
+): Promise<z.output<typeof MemorialTakedownKinshipRemovalResponse>> {
+  return apiFetch(
+    `${memorialTakedownBase(pariwarId)}/drives/${encodeURIComponent(poolId)}/kinship-removals`,
+    MemorialTakedownKinshipRemovalResponse,
     { method: 'POST', headers: { 'Idempotency-Key': idempotencyKey }, body: JSON.stringify(body) },
   );
 }

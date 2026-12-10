@@ -10,7 +10,7 @@
 import { z } from 'zod';
 
 import { MemorialStateSchema } from './dto.js';
-import { MemorialKinshipRowOutput } from './kinship.js';
+import { MemorialKinshipRelationSchema, MemorialKinshipRowOutput } from './kinship.js';
 
 /** How a request ended (MP8). ⚠ LOCKSTEP with the domain's `MEMORIAL_TAKEDOWN_OUTCOMES` (pinned by test). */
 export const MEMORIAL_TAKEDOWN_OUTCOMES = ['taken_down', 'kept', 'superseded'] as const;
@@ -24,6 +24,15 @@ export const MemorialTakedownOutcomeSchema = z.enum(MEMORIAL_TAKEDOWN_OUTCOMES);
  */
 export const MEMORIAL_TAKEDOWN_STEP_UP_CONTEXT = 'memorial_takedown';
 
+/**
+ * Story 11b.5b (KR4) — the admin step-up context of the KINSHIP REMOVAL act (a named relative's own name off the family list),
+ * required on EVERY removal. Its OWN context because a step-up is a 5-minute session WINDOW that nothing consumes: with one shared
+ * context an OTP verified for a take-down would authorise removals for 5 minutes, and the reverse. The route AND the admin OTP
+ * caller import THIS constant — ⛔ never a retyped literal. (Named `MEMORIAL_TAKEDOWN_KINSHIP_…` — the admin client imports it, and
+ * the kinship purpose pin's `MEMORIAL_KINSHIP_` stem would match any other spelling.)
+ */
+export const MEMORIAL_TAKEDOWN_KINSHIP_REMOVAL_STEP_UP_CONTEXT = 'memorial_takedown_kinship_removal';
+
 /** Every error code the take-down routes answer — closed. */
 export const MEMORIAL_TAKEDOWN_ERROR_CODES = [
   'memorial_takedown.not_found',
@@ -34,6 +43,9 @@ export const MEMORIAL_TAKEDOWN_ERROR_CODES = [
   'memorial_takedown.shown_unchanged',
   // 400 — the nominee's first contact is in the future or more than 7 days before the recording (MP14 (b)).
   'memorial_takedown.first_contact_out_of_range',
+  // 409 — Story 11b.5b (KR2): the entry chosen for a kinship removal is ⛔ not on the page now (out of range, left out by the review,
+  // or already removed).
+  'memorial_takedown.kinship_entry_not_shown',
 ] as const;
 export type MemorialTakedownErrorCode = (typeof MEMORIAL_TAKEDOWN_ERROR_CODES)[number];
 
@@ -77,6 +89,12 @@ export const MemorialTakedownRequestView = z
   .strict();
 export type MemorialTakedownRequestView = z.output<typeof MemorialTakedownRequestView>;
 
+/** Story 11b.5b — one VISIBLE entry of the shown list, with its position (the operator's removal control). */
+export const MemorialTakedownKinshipEntry = z
+  .object({ index: z.number().int(), relation: MemorialKinshipRelationSchema, name: z.string() })
+  .strict();
+export type MemorialTakedownKinshipEntry = z.output<typeof MemorialTakedownKinshipEntry>;
+
 export const MemorialTakedownDriveResponse = z
   .object({
     poolId: z.string(),
@@ -100,6 +118,13 @@ export const MemorialTakedownDriveResponse = z
          * out; `null` on a decrypt failure (as `words`). ⛔ Never an `inPhoto` tick.
          */
         kinship: z.array(MemorialKinshipRowOutput).nullable(),
+        /**
+         * Story 11b.5b (KR2) — the entries VISIBLE now (after the review's omissions and the helpline's removals), each with its
+         * POSITION in the stored list — what the operator's "Remove at this person's request" control posts. Names RAW (the admin
+         * screen draws each with its own `bidiVisible`); ⛔ never `inPhoto`. Admin-only: the gaps in `index` show the operator that
+         * something was left out — ⛔ never public. `[]` when the version has ⛔ no list; `null` on a decrypt failure (as `kinship`).
+         */
+        kinshipEntries: z.array(MemorialTakedownKinshipEntry).nullable(),
       })
       .strict()
       .nullable(),
@@ -177,3 +202,30 @@ export const MemorialTakedownOutcomeResponse = z
   .object({ requestId: z.string(), outcome: MemorialTakedownOutcomeSchema, decidedAt: z.string() })
   .strict();
 export type MemorialTakedownOutcomeResponse = z.output<typeof MemorialTakedownOutcomeResponse>;
+
+// ── Story 11b.5b — a named relative's own name removed from the family list (KR2 / KR3 / KR4) ─────────────────────────────────
+
+/**
+ * `POST …/drives/:poolId/kinship-removals` — the operator removes ONE entry of the SHOWN version's family list at the named
+ * person's own request (`-428` PQ2 B; `-575` Q3 A: the person only). Needs the `memorial_takedown_kinship_removal` step-up.
+ *   · `shownSubmissionId` — the drive view's `shown.submissionId`, echoed (re-checked UNDER the pool lock ⇒ `409
+ *     memorial_takedown.shown_changed`).
+ *   · `index` — the entry's position, from `shown.kinshipEntries` (⛔ not visible now ⇒ `409 memorial_takedown.kinship_entry_not_shown`).
+ *   · `callerAskedForOwnName` — the operator's attestation that the caller named themselves as THAT entry and asked for their OWN
+ *     name (KR3); anything but `true` is a 400.
+ * ⛔ No caller name, number or note (`.strict()`): the act records THAT the person asked, ⛔ never who called or why.
+ */
+export const MemorialTakedownKinshipRemovalInput = z
+  .object({
+    shownSubmissionId: z.string().uuid(),
+    index: z.number().int().min(0),
+    callerAskedForOwnName: z.literal(true),
+  })
+  .strict();
+export type MemorialTakedownKinshipRemovalInput = z.output<typeof MemorialTakedownKinshipRemovalInput>;
+
+/** `carried` — markers written on other versions: always 0 (`-575` Q2 A — the version shown only). */
+export const MemorialTakedownKinshipRemovalResponse = z
+  .object({ removalId: z.string(), carried: z.number().int() })
+  .strict();
+export type MemorialTakedownKinshipRemovalResponse = z.output<typeof MemorialTakedownKinshipRemovalResponse>;

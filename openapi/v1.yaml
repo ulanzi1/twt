@@ -11337,7 +11337,7 @@ components:
                 - "null"
             memorialState:
               type: string
-              enum: &a66
+              enum: &a67
                 - none
                 - with_the_trust
                 - approved
@@ -11421,7 +11421,7 @@ components:
                 properties:
                   relation:
                     type: string
-                    enum: &a67
+                    enum: &a66
                       - wife
                       - husband
                       - son
@@ -11460,6 +11460,26 @@ components:
                   - index
                   - reason
                 additionalProperties: false
+            kinshipRemovedOnRequest:
+              type: array
+              items:
+                type: object
+                properties:
+                  relation:
+                    type: string
+                    enum: *a66
+                  name:
+                    type: string
+                required:
+                  - relation
+                  - name
+                additionalProperties: false
+            kinshipRemovedUnavailable:
+              type: boolean
+            kinshipRemovedFromHead:
+              type: array
+              items:
+                type: integer
             guardianDeclaration:
               type: boolean
             reasonCode:
@@ -11519,6 +11539,9 @@ components:
             - photoLeftOut
             - kinship
             - kinshipLeftOut
+            - kinshipRemovedOnRequest
+            - kinshipRemovedUnavailable
+            - kinshipRemovedFromHead
             - guardianDeclaration
             - reasonCode
             - earlierApprovalWithdrawn
@@ -11601,7 +11624,7 @@ components:
                 format: date-time
               memorialState:
                 type: string
-                enum: *a66
+                enum: *a67
             required:
               - submissionId
               - deceasedName
@@ -11626,7 +11649,7 @@ components:
             - "null"
         memorialState:
           type: string
-          enum: *a66
+          enum: *a67
         chain:
           type: array
           items:
@@ -11653,16 +11676,19 @@ components:
                   properties:
                     relation:
                       type: string
-                      enum: *a67
+                      enum: *a66
                     name:
                       type: string
                     inPhoto:
                       type: boolean
                       enum:
                         - true
+                    sameAsRemoved:
+                      type: boolean
                   required:
                     - relation
                     - name
+                    - sameAsRemoved
                   additionalProperties: false
               unavailable:
                 type:
@@ -11670,6 +11696,44 @@ components:
                   - "null"
                 enum:
                   - memorial.unavailable_now
+              kinshipRemovedOnRequest:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    relation:
+                      type: string
+                      enum: *a66
+                    name:
+                      type: string
+                    removedAt:
+                      type: string
+                    fromSubmissionId:
+                      type: string
+                  required:
+                    - relation
+                    - name
+                    - removedAt
+                    - fromSubmissionId
+                  additionalProperties: false
+              kinshipRemovedHere:
+                type: array
+                items:
+                  type: integer
+              kinshipReturnsOnFallback:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    relation:
+                      type: string
+                      enum: *a66
+                    name:
+                      type: string
+                  required:
+                    - relation
+                    - name
+                  additionalProperties: false
               hasPhoto:
                 type: boolean
               photoUrl:
@@ -11804,6 +11868,9 @@ components:
               - altText
               - kinship
               - unavailable
+              - kinshipRemovedOnRequest
+              - kinshipRemovedHere
+              - kinshipReturnsOnFallback
               - hasPhoto
               - photoUrl
               - guardianDeclaration
@@ -11837,7 +11904,7 @@ components:
           type: string
         memorialState:
           type: string
-          enum: *a66
+          enum: *a67
       required:
         - submissionId
         - memorialState
@@ -11886,7 +11953,7 @@ components:
           type: string
         memorialState:
           type: string
-          enum: *a66
+          enum: *a67
         shown:
           type:
             - object
@@ -11921,7 +11988,7 @@ components:
                 properties:
                   relation:
                     type: string
-                    enum: *a67
+                    enum: *a66
                   names:
                     type: array
                     items:
@@ -11929,6 +11996,25 @@ components:
                 required:
                   - relation
                   - names
+                additionalProperties: false
+            kinshipEntries:
+              type:
+                - array
+                - "null"
+              items:
+                type: object
+                properties:
+                  index:
+                    type: integer
+                  relation:
+                    type: string
+                    enum: *a66
+                  name:
+                    type: string
+                required:
+                  - index
+                  - relation
+                  - name
                 additionalProperties: false
           required:
             - submissionId
@@ -11938,6 +12024,7 @@ components:
             - photoUrl
             - altText
             - kinship
+            - kinshipEntries
           additionalProperties: false
         nomineeToCallBack:
           type:
@@ -12099,6 +12186,17 @@ components:
         - requestId
         - outcome
         - decidedAt
+      additionalProperties: false
+    MemorialTakedownKinshipRemoval:
+      type: object
+      properties:
+        removalId:
+          type: string
+        carried:
+          type: integer
+      required:
+        - removalId
+        - carried
       additionalProperties: false
     ModuleList:
       type: object
@@ -21756,6 +21854,78 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
           description: memorial_takedown.already_decided · shown_changed · shown_unchanged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/p/{pariwarId}/memorial-takedowns/drives/{poolId}/kinship-removals:
+    post:
+      summary: Remove one name from the memorial's family list at that person's own request
+      description: "`memorial.takedown`; admin step-up `memorial_takedown_kinship_removal` (its own context — a take-down's step-up does not open it, nor the reverse); `Idempotency-Key` (the index is part of the key's scope). `shownSubmissionId` — the version the operator was looking at; `index` — the entry's position as the drive view lists it; `callerAskedForOwnName: true`. Removes ONE entry of the version shown (a marker — the stored list is never rewritten); the name leaves the page within about 5 minutes, with no trace. Nothing about the caller is recorded."
+      tags:
+        - memorial-takedown
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: pariwarId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: poolId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                shownSubmissionId:
+                  type: string
+                  format: uuid
+                index:
+                  type: integer
+                  minimum: 0
+                callerAskedForOwnName:
+                  type: boolean
+                  enum:
+                    - true
+              required:
+                - shownSubmissionId
+                - index
+                - callerAskedForOwnName
+              additionalProperties: false
+      responses:
+        "201":
+          description: Removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemorialTakedownKinshipRemoval"
+        "400":
+          description: Invalid input — `callerAskedForOwnName` not `true`, or an extra key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Missing memorial.takedown, or the step-up
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: memorial_takedown.not_found — nothing shown, or the member erased
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: memorial_takedown.shown_changed · memorial_takedown.kinship_entry_not_shown
           content:
             application/json:
               schema:

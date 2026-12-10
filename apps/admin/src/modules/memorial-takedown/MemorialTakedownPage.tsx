@@ -28,6 +28,8 @@ import {
 import { kinshipLabel } from '../memorial-review/i18n-en.js';
 import { openRequestOf, operatorScript, requestStatus, toLocalInput } from './derive.js';
 import { errorSentence, recordErrorSentence, resolveEn as t } from './i18n-en.js';
+import { KinshipRemovalSection } from './KinshipRemovalSection.js';
+import { StepUpPanel } from './StepUpPanel.js';
 
 function isNoAccess(err: unknown): boolean {
   return err instanceof ApiError && err.status === 403;
@@ -169,7 +171,6 @@ export function MemorialTakedownDrivePage({ pariwarId, poolId }: { pariwarId: st
   const [calledBackFor, setCalledBackFor] = useState<string | null>(null);
   const [firstContact, setFirstContact] = useState(() => toLocalInput(new Date()));
   const [confirming, setConfirming] = useState(false);
-  const [otp, setOtp] = useState('');
   // ONE Idempotency-Key per user-initiated attempt — a retry of the SAME attempt (after a step-up) reuses it.
   const recordKey = useRef(newIdempotencyKey());
   const decideKey = useRef<{ outcome: string; key: string } | null>(null);
@@ -210,7 +211,6 @@ export function MemorialTakedownDrivePage({ pariwarId, poolId }: { pariwarId: st
     // for the NEXT prompt and "Request recorded." must not stand beside this decision; the confirm step is disarmed when the decision lands.
     stepUp.reset();
     verify.reset();
-    setOtp('');
     record.reset();
     if (decideKey.current === null || decideKey.current.outcome !== outcome) decideKey.current = { outcome, key: newIdempotencyKey() };
     decide.mutate(
@@ -290,6 +290,16 @@ export function MemorialTakedownDrivePage({ pariwarId, poolId }: { pariwarId: st
                 ))}
               </dl>
             )
+          )}
+          {/* Story 11b.5b (KR2) — a named relative's own name off the list, one entry per act, under its own step-up. */}
+          {d.shown.kinshipEntries !== null && d.shown.kinshipEntries.length > 0 && (
+            <KinshipRemovalSection
+              key={d.shown.submissionId}
+              pariwarId={pariwarId}
+              poolId={poolId}
+              shownSubmissionId={d.shown.submissionId}
+              entries={d.shown.kinshipEntries}
+            />
           )}
           {d.shown.photoUrl !== null && (
             <figure className="mt-2">
@@ -408,34 +418,16 @@ export function MemorialTakedownDrivePage({ pariwarId, poolId }: { pariwarId: st
               {t('takedown.action.superseded')}
             </button>
           </p>
+          {/* Story 11b.5b — the panel is PARAMETERISED by the act it confirms: here, the take-down (its own context and prompt). */}
           {needsStepUp && (
-            <div role="alert" data-testid="takedown-step-up">
-              <p>
-                {t('takedown.stepUp.needed')}{' '}
-                <button
-                  type="button"
-                  onClick={() => {
-                    verify.reset();
-                    stepUp.mutate();
-                  }}
-                >
-                  {t('takedown.stepUp.send')}
-                </button>
-              </p>
-              <label>
-                {t('takedown.stepUp.code')} <input value={otp} onChange={(e) => setOtp(e.target.value)} inputMode="numeric" />
-              </label>{' '}
-              <button
-                type="button"
-                disabled={otp.trim() === '' || verify.isPending}
-                onClick={() => verify.mutate(otp.trim(), { onSuccess: () => decideWith('taken_down') })}
-              >
-                {t('takedown.stepUp.verify')}
-              </button>
-            </div>
+            <StepUpPanel
+              neededKey="takedown.stepUp.needed"
+              testId="takedown-step-up"
+              request={stepUp}
+              verify={verify}
+              onVerified={() => decideWith('taken_down')}
+            />
           )}
-          {needsStepUp && stepUp.isError && <p role="alert">{t('takedown.stepUp.sendError')}</p>}
-          {needsStepUp && verify.isError && <p role="alert">{t('takedown.stepUp.verifyError')}</p>}
         </section>
       )}
       {/* A decision's REFUSAL sits right AFTER the decide section, ⛔ inside it (reviews RT4, RU5): an `already_decided` refetch shows the

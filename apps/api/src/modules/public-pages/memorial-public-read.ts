@@ -82,6 +82,8 @@ export async function resolvePublicFamilyMemorial(
   const words = text.words;
   const photo = shown.photo === null ? null : { altText: text.altText ?? '' };
   if (words.length === 0 && photo === null) return null;
-  const kinship = publicMemorialKinship(entries, shown.kinshipOmissions.map((k) => k.index));
+  // Story 11b.5b (KR5) — the helpline's removals join the review's omissions: a removed entry is indistinguishable from one never
+  // listed (⛔ no index, count or flag reaches the wire).
+  const kinship = publicMemorialKinship(entries, [...shown.kinshipOmissions.map((k) => k.index), ...shown.kinshipRemovedIndexes]);
   return { words, photo, kinship };
 }

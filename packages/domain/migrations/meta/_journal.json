@@ -1646,6 +1646,13 @@
       "when": 1797999900000,
       "tag": "0235_field-worker-new-number-after-appeal",
       "breakpoints": true
+    },
+    {
+      "idx": 236,
+      "version": "7",
+      "when": 1797999960000,
+      "tag": "0236_memorial-kinship-removals",
+      "breakpoints": true
     }
   ]
 }

@@ -83,6 +83,9 @@ const EN: Record<string, string> = {
   'memorial.withdraw.reason': 'Reason',
   'memorial.withdraw.internalNote': 'Internal note — optional; never shown to the family',
   'memorial.withdraw.submit': 'Withdraw approval',
+  // Story 11b.5b (KR9 (c); `-575` Q2 A — the reviewer is warned before the page falls back to an older version).
+  'memorial.withdraw.kinshipReturns':
+    'If you withdraw this approval, the page goes back to an earlier version that still shows these names, removed at the person\'s own request:',
   // The two answers of a withdrawal NAME the version they are about ("{n}"): the page can hold the answer for one version
   // beside the form for the next (v1 and v2 both approved — the target moves to v1 once v2's is gone), so an answer that
   // named no version could be read as being about the form beside it. The un-numbered texts are the fallback for a version
@@ -113,6 +116,10 @@ const EN: Record<string, string> = {
   'memorial.detail.kinshipInPhoto': 'In the photo (ticked by the family)',
   'memorial.detail.inPhoto': 'Ticked as in the photo',
   'memorial.detail.kinshipLeftOut': 'Left out of the family list',
+  // ── Story 11b.5b (KR9; BigDev approved K-3, K-4, K-11, K-13, 2026-12-10) — the helpline's removals at a named person's own request.
+  'memorial.detail.kinshipRemovedEarlier': 'Earlier, at their own request, the helpline removed these names from the family list:',
+  'memorial.detail.kinshipSameAsRemoved': 'Asked to be removed earlier',
+  'memorial.detail.kinshipRemovedHere': 'Removed by the helpline at this person\'s request',
   'memorial.detail.declaration':
     'The sender has declared they are the parent or guardian of every child named or shown, or have that person’s agreement, and that every adult named has agreed.',
   'memorial.decide.kinship': 'The family list',

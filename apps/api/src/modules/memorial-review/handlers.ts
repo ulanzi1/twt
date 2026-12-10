@@ -16,6 +16,7 @@ import { createHash } from 'node:crypto';
 import {
   MEMORIAL_PHOTO_URL_TTL_SECONDS,
   validateMemorialDecision,
+  type MemorialKinshipEntry,
   type MemorialReviewDecisionInput,
   type MemorialReviewDecisionResponse,
   type MemorialReviewDetailResponse,
@@ -35,6 +36,7 @@ import { decryptKycField } from '../kyc/kyc-crypto.js';
 import { normalisePublicName } from '../kyc/name-render.js';
 import { decryptMemorialField, encryptMemorialField } from '../memorial/memorial-crypto.js';
 import { parseMemorialKinship } from '../memorial/memorial-kinship.js';
+import { reviewKinshipRemovalFields } from './kinship-removals.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 
 export const MEMORIAL_REVIEW_DECIDE_ACTION = 'memorial.review.decide';
@@ -112,8 +114,10 @@ export function createMemorialReviewHandlers(deps: AppDeps) {
       }
       const chain = await memorial.readMemorialChain(tx.tx, { pariwarId, poolId: at.poolId });
       const nameCiphertext = (await kycDomain.getMemberKycProfile(tx.tx, pariwarId, at.deceasedMemberId))?.nameCiphertext ?? null;
+      // Story 11b.5b (KR9) — the helpline's kinship removal markers of the pool (positions only).
+      const removals = await memorial.readMemorialKinshipRemovals(tx.tx, { pariwarId, poolId: at.poolId });
       ok = true;
-      return { at, chain, nameCiphertext };
+      return { at, chain, nameCiphertext, removals };
     } finally {
       await closeScopeTx(tx, ok);
     }
@@ -186,7 +190,7 @@ export function createMemorialReviewHandlers(deps: AppDeps) {
       const { submissionId } = request.params as { submissionId: string };
       const read = await readChainFor(who.pariwarIdStr, submissionId);
       if (read === null) throw reviewNotFound();
-      const { chain, nameCiphertext } = read;
+      const { chain, nameCiphertext, removals } = read;
       if (memorial.memorialReviewTargetIndex(chain, submissionId, 'detail') === null) throw reviewNotFound();
 
       let decrypted = 0;
@@ -201,7 +205,9 @@ export function createMemorialReviewHandlers(deps: AppDeps) {
           return { value: null, failed: true };
         }
       };
-      const versions: MemorialReviewVersion[] = [];
+      const versions: (Omit<MemorialReviewVersion, 'kinship' | 'kinshipRemovedOnRequest' | 'kinshipRemovedHere' | 'kinshipReturnsOnFallback'> & {
+        kinship: MemorialKinshipEntry[] | null;
+      })[] = [];
       for (const link of chain) {
         const s = link.submission;
         const body = await dec(s.bodyCiphertext);
@@ -253,6 +259,33 @@ export function createMemorialReviewHandlers(deps: AppDeps) {
                 },
         });
       }
+      // MA16 — the chain's withdraw target is named from ANY version opened: with v1 approved and v2 pending / declined the
+      // head is what the queue links to, and v1 is the version the Trust withdraws (`withdraw-approval` validates it).
+      const withdrawApprovalTargetId = memorial.memorialWithdrawApprovalTargetId(chain);
+      // Story 11b.5b (KR9) — the reviewer is told of the helpline's removals: on older versions (K-3 / K-4), on this version's own
+      // list (K-11), and — on the withdraw target only — the names the returning version would show again (K-13). From the lists
+      // already decrypted above (⛔ no extra decrypt).
+      const removalFields = reviewKinshipRemovalFields(
+        chain.map((link, i) => ({
+          submissionId: link.submission.submissionId,
+          list: versions[i]!.kinship,
+          omittedIndexes: (link.decision?.kinshipOmissions ?? []).map((k) => k.index),
+          standingApproval:
+            link.withdrawal === null && (link.decision?.action === 'approved' || link.decision?.action === 'approved_with_omissions'),
+        })),
+        removals,
+        withdrawApprovalTargetId === null ? -1 : chain.findIndex((l) => l.submission.submissionId === withdrawApprovalTargetId),
+      );
+      const fullVersions: MemorialReviewVersion[] = versions.map((v, i) => {
+        const f = removalFields[i]!;
+        return {
+          ...v,
+          kinship: v.kinship === null ? null : v.kinship.map((e, k) => ({ ...e, sameAsRemoved: f.sameAsRemoved[k] ?? false })),
+          kinshipRemovedOnRequest: f.kinshipRemovedOnRequest,
+          kinshipRemovedHere: f.kinshipRemovedHere,
+          kinshipReturnsOnFallback: f.kinshipReturnsOnFallback,
+        };
+      });
       const deceasedName = await staffName(request, who.pariwarIdStr, nameCiphertext);
       if (nameCiphertext !== null) decrypted += 1;
       emitAuthAudit(deps, request, 'memorial.review.read', {
@@ -261,14 +294,11 @@ export function createMemorialReviewHandlers(deps: AppDeps) {
         context: { submission_id: submissionId, versions: chain.length, fields_decrypted: decrypted },
         resourceLocator: `memorial:${submissionId}`,
       });
-      // MA16 — the chain's withdraw target is named from ANY version opened: with v1 approved and v2 pending / declined the
-      // head is what the queue links to, and v1 is the version the Trust withdraws (`withdraw-approval` validates it).
-      const withdrawApprovalTargetId = memorial.memorialWithdrawApprovalTargetId(chain);
       return {
         submissionId,
         deceasedName,
         memorialState: memorial.deriveMemorialChainState(chain), // Story 11b.4a — the chain rule (Trap 18)
-        chain: versions,
+        chain: fullVersions,
         canDecide: memorial.memorialReviewTargetIndex(chain, submissionId, 'decision') !== null,
         canWithdrawApproval: withdrawApprovalTargetId !== null,
         withdrawApprovalTargetId,

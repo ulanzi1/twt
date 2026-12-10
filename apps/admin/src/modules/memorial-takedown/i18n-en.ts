@@ -89,6 +89,20 @@ const EN: Record<string, string> = {
   'error.record.shown_changed':
     'The memorial on the page changed while you were on the call, so nothing was recorded. Reload this drive, check who the nominee is now, and call them back before recording.',
   'error.unknown': 'Could not record this. Please reload and try again.',
+  // ── Story 11b.5b — a named relative's own name removed from the family list (KR2 / KR3 / KR11; BigDev approved K-1…K-16,
+  //    2026-12-10). ⛔ No guardian clause in the script (`-575` Q3 A: the person only). The word "immediately" ⛔ nowhere (Trap 11).
+  'takedown.kinship.remove': 'Remove at this person\'s request',
+  'takedown.kinship.script':
+    'Ask the caller to say their own name and how they are related to the member. Do not read the list out. Remove a name only if the caller is that person. This removes the name from the family list only — not from the family\'s words or the photo.',
+  'takedown.kinship.confirm':
+    'Remove {relation} — {name} from the page? It leaves the page within about 5 minutes. The family will be told in the app that it was removed at that person\'s request.',
+  'takedown.kinship.done': 'That name has been removed.',
+  'takedown.kinship.sameNameAlsoListed':
+    'The list also has another {relation} — {name}. Ask the caller whether that entry is also them; if it is, remove it separately.',
+  'takedown.kinship.stepUpNeeded': 'Removing a name needs a fresh verification.',
+  'error.memorial_takedown.kinship_entry_not_shown': 'That name is no longer on the page. Reload to see what the page shows now.',
+  'error.kinship.shown_changed': 'The page now shows a different version. Reload to see what it shows before removing a name.',
+  'error.kinship.not_found': 'There is no family list on the page to remove a name from.',
 };
 
 export function resolveEn(key: string): string {
@@ -103,4 +117,19 @@ export function errorSentence(code: string | undefined): string {
 /** The record form's refusals: `errorSentence`, except `shown_changed`, which at record time has no request to close. */
 export function recordErrorSentence(code: string | undefined): string {
   return code === 'memorial_takedown.shown_changed' ? EN['error.record.shown_changed']! : errorSentence(code);
+}
+
+/** A copy line with `{placeholder}` values filled in (the values are the family's own text — rendered as plain text, ⛔ never HTML). */
+export function formatEn(key: string, values: Record<string, string>): string {
+  return resolveEn(key).replace(/\{(\w+)\}/g, (whole, name: string) => values[name] ?? whole);
+}
+
+/**
+ * Story 11b.5b — the kinship removal's refusals: its OWN sentences for `shown_changed` and `not_found` (⛔ never `errorSentence`'s,
+ * which talk about closing a take-down request); `kinship_entry_not_shown` and anything else through `errorSentence`.
+ */
+export function kinshipErrorSentence(code: string | undefined): string {
+  if (code === 'memorial_takedown.shown_changed') return EN['error.kinship.shown_changed']!;
+  if (code === 'memorial_takedown.not_found') return EN['error.kinship.not_found']!;
+  return errorSentence(code);
 }

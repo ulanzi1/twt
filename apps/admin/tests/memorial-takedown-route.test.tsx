@@ -43,6 +43,7 @@ function drive(poolId: string, identifier: string): MemorialTakedownDriveRespons
       photoUrl: null,
       altText: null,
       kinship: [],
+      kinshipEntries: [],
     },
     nomineeToCallBack: { name: 'Asha Devi', mobile: '+919876543210' },
     smallerFix: 'send_now',

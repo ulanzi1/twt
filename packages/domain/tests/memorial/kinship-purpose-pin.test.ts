@@ -25,6 +25,12 @@ import { describe, expect, it } from 'vitest';
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 
 /**
+ * Story 11b.5b (AC9) — the helpline's removal markers join the guarded set: the table `memorial_kinship_removals` (its Drizzle name
+ * `memorialKinshipRemovals` is already a `memorialKinship` stem match) and every wire / domain field that carries a removal
+ * (`kinshipRemovedIndexes`, `kinshipRemovedOnRequest`, `kinshipRemovedFromHead`, `kinshipRemovedHere`, `kinshipRemovedUnavailable`,
+ * `kinshipReturnsOnFallback`) or the operator's position-bearing entries (`kinshipEntries`). `ALLOWED` is ⛔ not widened: the admin
+ * client and the OpenAPI emitter name only `MemorialTakedownKinship…` identifiers, and the RLS mirror lives in `memorial-rls.ts`.
+ *
  * The guarded identifiers (AC10): the column, the domain property and the table as whole words; RP28 — and ANY identifier that
  * CONTAINS one of the list's own stems, ⛔ a hand-picked few: `MemorialKinship` (the entry and row schemas — a re-parse with
  * `MemorialKinshipEntrySchema.array()` is the same reuse — and `parse…` / `group…` / `public…` / `useMemorialKinship…`),
@@ -34,7 +40,7 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..',
  * component name `KinshipLattice`: it names a component, ⛔ the data (11a's `shradhanjali/` sample shares it).
  */
 const GUARDED =
-  /\b(kinship_ciphertext|kinshipCiphertext|kinshipLeftOut|kinship_omissions|kinshipOmissions|memorialSubmissions|memorial_submissions)\b|MemorialKinship|memorialKinship|MEMORIAL_KINSHIP_|KinshipRow|kinshipLatticeRows|KinshipLatticeRow|familyMemorialKinship/;
+  /\b(kinship_ciphertext|kinshipCiphertext|kinshipLeftOut|kinship_omissions|kinshipOmissions|memorialSubmissions|memorial_submissions|memorial_kinship_removals|kinshipRemovedIndexes|kinshipRemovedOnRequest|kinshipRemovedFromHead|kinshipRemovedHere|kinshipRemovedUnavailable|kinshipReturnsOnFallback|kinshipEntries)\b|MemorialKinship|memorialKinship|MEMORIAL_KINSHIP_|KinshipRow|kinshipLatticeRows|KinshipLatticeRow|familyMemorialKinship/;
 
 /** The memorial's own paths — repo-relative, `**` = any depth. */
 const ALLOWED: readonly string[] = [

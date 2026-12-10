@@ -31,6 +31,9 @@ vi.mock('../src/api/client.js', async () => {
     requestMemorialTakedownStepUp: vi.fn(),
     verifyStepUp: vi.fn(),
     searchMembers: vi.fn(),
+    // Story 11b.5b
+    removeMemorialTakedownKinshipEntry: vi.fn(),
+    requestMemorialTakedownKinshipRemovalStepUp: vi.fn(),
   };
 });
 
@@ -77,6 +80,7 @@ function drive(over: Partial<MemorialTakedownDriveResponse> = {}): MemorialTaked
       photoUrl: null,
       altText: null,
       kinship: [],
+      kinshipEntries: [],
     },
     nomineeToCallBack: { name: 'Asha Devi', mobile: '+919876543210' },
     smallerFix: 'send_now',
@@ -133,6 +137,8 @@ beforeEach(() => {
     api.requestMemorialTakedownStepUp,
     api.verifyStepUp,
     api.searchMembers,
+    api.removeMemorialTakedownKinshipEntry,
+    api.requestMemorialTakedownKinshipRemovalStepUp,
   ]) {
     vi.mocked(fn).mockReset();
   }
@@ -1100,5 +1106,130 @@ describe('Story 11b.5a — the family list on the drive view', () => {
     vi.mocked(api.getMemorialTakedownDrive).mockResolvedValue(drive({ shown: { ...shown, kinship: null } }));
     renderWithClient(<MemorialTakedownDrivePage pariwarId={PARIWAR} poolId={POOL} />);
     expect(await screen.findByText('The family list could not be read just now.')).toBeInTheDocument();
+  });
+});
+
+// ─── Story 11b.5b — a named relative's own name off the family list (AC7; KR2 / KR3 / KR4 / KR11) ───────────────────────────
+describe('Story 11b.5b — "Remove at this person\'s request" on the drive view', () => {
+  /** An UNTERMINATED right-to-left override — built from its code point so this file holds no invisible character. */
+  const RLO = String.fromCharCode(0x202e);
+  const SHOWN = '77777777-7777-4777-8777-777777777777';
+  const A = { relation: 'son' as const, name: 'परीक्षा-पुत्र एक' };
+  const B = { relation: 'son' as const, name: `परीक्षा${RLO}दो` };
+  const W = { relation: 'wife' as const, name: 'परीक्षा-पत्नी' };
+  const withEntries = (entries: { index: number; relation: 'son' | 'wife'; name: string }[]) =>
+    drive({
+      requests: [],
+      shown: {
+        submissionId: SHOWN,
+        sentAt: '2026-10-20T10:00:00.000Z',
+        words: ['माँ।'],
+        hasPhoto: false,
+        photoUrl: null,
+        altText: null,
+        kinship: [{ relation: 'son', names: entries.filter((e) => e.relation === 'son').map((e) => e.name) }],
+        kinshipEntries: entries,
+      },
+    });
+  const removeCalls = () => vi.mocked(api.removeMemorialTakedownKinshipEntry).mock.calls;
+
+  async function openConfirmFor(index: number): Promise<HTMLElement> {
+    renderWithClient(<MemorialTakedownDrivePage pariwarId={PARIWAR} poolId={POOL} />);
+    fireEvent.click(await screen.findByTestId(`takedown-kinship-remove-${index}`));
+    return screen.getByTestId('takedown-kinship-confirm');
+  }
+
+  it('the script (K-6), one row per VISIBLE entry with its own control (K-5), a bidi control made visible, ⛔ no tick, ⛔ no free-text field', async () => {
+    serve(withEntries([{ index: 0, ...A }, { index: 2, ...W }, { index: 3, ...B }]));
+    renderWithClient(<MemorialTakedownDrivePage pariwarId={PARIWAR} poolId={POOL} />);
+    const section = await screen.findByTestId('takedown-kinship-removal');
+    expect(within(section).getByTestId('takedown-kinship-script')).toHaveTextContent(
+      'Ask the caller to say their own name and how they are related to the member. Do not read the list out. Remove a name only if the caller is that person. This removes the name from the family list only — not from the family\'s words or the photo.',
+    );
+    expect(within(section).getAllByRole('button', { name: "Remove at this person's request" })).toHaveLength(3);
+    expect(screen.getByTestId('takedown-kinship-entry-2')).toHaveTextContent(`${resolveEn('takedown.kinship.remove')}`);
+    expect(within(screen.getByTestId('takedown-kinship-entry-3')).getByTestId('takedown-kinship-bidi-marker')).toHaveTextContent('U+202E');
+    expect(screen.queryByTestId('takedown-kinship-entry-1')).toBeNull();
+    expect(section.querySelectorAll('textarea, input:not([type="checkbox"])')).toHaveLength(0);
+    expect(section).not.toHaveTextContent('photo:');
+  });
+
+  it('the confirm names the entry through the real resolver (K-7); an identical entry is pointed out (K-12); confirming posts ONE position with the attestation', async () => {
+    serve(withEntries([{ index: 0, ...A }, { index: 1, ...W }, { index: 3, ...A }]));
+    vi.mocked(api.removeMemorialTakedownKinshipEntry).mockResolvedValue({ removalId: 'r1', carried: 0 });
+    const confirm = await openConfirmFor(0);
+    expect(confirm).toHaveTextContent(
+      `Remove Son — ${A.name} from the page? It leaves the page within about 5 minutes. The family will be told in the app that it was removed at that person's request.`,
+    );
+    expect(within(confirm).getByTestId('takedown-kinship-same-name')).toHaveTextContent(
+      `The list also has another Son — ${A.name}. Ask the caller whether that entry is also them; if it is, remove it separately.`,
+    );
+    fireEvent.click(within(confirm).getByTestId('takedown-kinship-confirm-remove'));
+    await waitFor(() => expect(removeCalls()).toHaveLength(1));
+    expect(removeCalls()[0]!.slice(0, 3)).toEqual([PARIWAR, POOL, { shownSubmissionId: SHOWN, index: 0, callerAskedForOwnName: true }]);
+    expect(typeof removeCalls()[0]![3]).toBe('string');
+    expect(await screen.findByText('That name has been removed.')).toHaveAttribute('role', 'status');
+    expect(api.decideMemorialTakedown).not.toHaveBeenCalled();
+  });
+
+  it('⛔ no K-12 line when the chosen entry has no twin; Cancel posts nothing', async () => {
+    serve(withEntries([{ index: 0, ...A }, { index: 1, ...W }]));
+    const confirm = await openConfirmFor(1);
+    expect(within(confirm).queryByTestId('takedown-kinship-same-name')).toBeNull();
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByTestId('takedown-kinship-confirm')).toBeNull();
+    expect(removeCalls()).toHaveLength(0);
+  });
+
+  it('⭐ the step-up is the REMOVAL\'s (K-14, its own OTP request): verifying retries the REMOVAL with the same key — ⛔ never the take-down', async () => {
+    serve(withEntries([{ index: 0, ...A }, { index: 1, ...W }]));
+    let elevated = false;
+    vi.mocked(api.removeMemorialTakedownKinshipEntry).mockImplementation(async () => {
+      if (!elevated) throw new ApiError(403, 'auth.step_up_required', 'x');
+      return { removalId: 'r1', carried: 0 };
+    });
+    vi.mocked(api.requestMemorialTakedownKinshipRemovalStepUp).mockResolvedValue({ sent: true, expiresInSeconds: 300 });
+    vi.mocked(api.verifyStepUp).mockImplementation(async () => {
+      elevated = true;
+      return { elevated: true, elevatedUntil: '2026-12-10T09:10:00.000Z' };
+    });
+    const confirm = await openConfirmFor(1);
+    fireEvent.click(within(confirm).getByTestId('takedown-kinship-confirm-remove'));
+    const panel = await screen.findByTestId('takedown-kinship-step-up');
+    expect(panel).toHaveTextContent('Removing a name needs a fresh verification.');
+    expect(panel).not.toHaveTextContent('Taking a memorial down');
+    expect(screen.queryByTestId('takedown-step-up')).toBeNull();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Send me a code' }));
+    await waitFor(() => expect(api.requestMemorialTakedownKinshipRemovalStepUp).toHaveBeenCalledTimes(1));
+    expect(api.requestMemorialTakedownStepUp).not.toHaveBeenCalled();
+    expect(await screen.findByText('Code sent. Enter it below.')).toBeInTheDocument();
+    fireEvent.change(within(panel).getByLabelText('Code'), { target: { value: '123456' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Verify' }));
+    await waitFor(() => expect(removeCalls()).toHaveLength(2));
+    expect(removeCalls()[1]).toEqual(removeCalls()[0]);
+    expect(api.decideMemorialTakedown).not.toHaveBeenCalled();
+    expect(await screen.findByText('That name has been removed.')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['memorial_takedown.kinship_entry_not_shown', 'That name is no longer on the page. Reload to see what the page shows now.'],
+    ['memorial_takedown.shown_changed', 'The page now shows a different version. Reload to see what it shows before removing a name.'],
+    ['memorial_takedown.not_found', 'There is no family list on the page to remove a name from.'],
+  ])('a refusal `%s` is the removal\'s OWN sentence (⛔ never the request\'s "close it" copy) and the drive is read again', async (code, sentence) => {
+    serve(withEntries([{ index: 0, ...A }]));
+    vi.mocked(api.removeMemorialTakedownKinshipEntry).mockRejectedValue(new ApiError(code.endsWith('not_found') ? 404 : 409, code, 'x'));
+    const confirm = await openConfirmFor(0);
+    fireEvent.click(within(confirm).getByTestId('takedown-kinship-confirm-remove'));
+    const alert = await screen.findByTestId('takedown-kinship-error');
+    expect(alert).toHaveTextContent(sentence);
+    expect(alert).not.toHaveTextContent('Close the request as changed');
+    await waitFor(() => expect(api.getMemorialTakedownDrive).toHaveBeenCalledTimes(2));
+  });
+
+  it('⛔ no removal section when the shown list has no visible entry, or cannot be read', async () => {
+    serve(withEntries([]));
+    renderWithClient(<MemorialTakedownDrivePage pariwarId={PARIWAR} poolId={POOL} />);
+    await screen.findByTestId('takedown-shown');
+    expect(screen.queryByTestId('takedown-kinship-removal')).toBeNull();
   });
 });

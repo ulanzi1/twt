@@ -61,14 +61,23 @@ export function memorialKinshipForSend(rows: readonly MemorialDraftKinshipRow[] 
 /**
  * "Start from the list I sent" (KL8 / KL15) — the family's OWN last-sent list (`view.kinship`, ⛔ as approved), as draft rows.
  * A tick is copied ONLY when the draft keeps the photo sent before; with a new photo or none, every tick starts cleared.
+ * ⭐ Story 11b.5b (KR8) — the positions in `removedPositions` (the view's `kinshipRemovedFromHead`: the HEAD's entries the helpline
+ * removed at that person's own request) are ⛔ never copied, so the list cannot silently put a removed name back — also after a
+ * take-down or a withdraw-approval, when nothing is shown. `omitted` says whether any was dropped (copy K-2). The family may still
+ * type the name again (their right — the reviewer is told).
  */
 export function memorialKinshipStartFromSent(
   sent: readonly MemorialKinshipEntry[],
   keepsPreviousPhoto: boolean,
-): MemorialDraftKinshipRow[] {
-  return sent.map((e) =>
-    keepsPreviousPhoto && e.inPhoto === true ? { relation: e.relation, name: e.name, inPhoto: true } : { relation: e.relation, name: e.name },
+  removedPositions: readonly number[] = [],
+): { readonly rows: MemorialDraftKinshipRow[]; readonly omitted: boolean } {
+  const removed = new Set(removedPositions)
+  const rows = sent.flatMap((e, i): MemorialDraftKinshipRow[] =>
+    removed.has(i)
+      ? []
+      : [keepsPreviousPhoto && e.inPhoto === true ? { relation: e.relation, name: e.name, inPhoto: true } : { relation: e.relation, name: e.name }],
   )
+  return { rows, omitted: rows.length < sent.length }
 }
 
 /** Drop every tick (the family chose "without a photo", or a NEW photo replaced the one the ticks pointed at). */

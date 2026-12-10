@@ -12,13 +12,19 @@ import {
   MEMORIAL_REVIEW_ACTIONS,
   MEMORIAL_REVIEW_REASONS,
   MEMORIAL_STATES,
+  MEMORIAL_TAKEDOWN_ERROR_CODES,
+  MEMORIAL_TAKEDOWN_KINSHIP_REMOVAL_STEP_UP_CONTEXT,
   MEMORIAL_TAKEDOWN_OUTCOMES,
+  MEMORIAL_TAKEDOWN_STEP_UP_CONTEXT,
   MEMORIAL_WITHDRAWAL_ACTORS,
   MemorialMemberView,
   MemorialReviewDecisionInput,
   MemorialReviewDetailResponse,
   MemorialReviewListQuery,
   MemorialReviewListResponse,
+  MemorialTakedownDriveResponse,
+  MemorialTakedownKinshipRemovalInput,
+  MemorialTakedownKinshipRemovalResponse,
   MemorialTakedownRequestInput,
   MemorialWithdrawApprovalInput,
   isMemorialTextBlank,
@@ -353,5 +359,69 @@ describe('the take-down request body names the version the operator was looking 
     ['a note (⛔ no reason is ever input)', { ...body, note: 'why they asked' }],
   ])('refuses %s', (_name, candidate) => {
     expect(MemorialTakedownRequestInput.safeParse(candidate).success).toBe(false);
+  });
+});
+
+describe('Story 11b.5b — the kinship removal wire (KR2 / KR3 / KR4 / KR7 / KR8 / KR9)', () => {
+  const body = { shownSubmissionId: '3f0c9b52-6d1e-4a4b-9c55-0a1b2c3d4e5f', index: 2, callerAskedForOwnName: true };
+
+  it('accepts the full body (index 0 included)', () => {
+    expect(MemorialTakedownKinshipRemovalInput.safeParse(body).success).toBe(true);
+    expect(MemorialTakedownKinshipRemovalInput.safeParse({ ...body, index: 0 }).success).toBe(true);
+  });
+
+  it.each([
+    ['callerAskedForOwnName absent', { shownSubmissionId: body.shownSubmissionId, index: 2 }],
+    ['callerAskedForOwnName: false', { ...body, callerAskedForOwnName: false }],
+    ['no shownSubmissionId', { index: 2, callerAskedForOwnName: true }],
+    ['a shownSubmissionId that is not a UUID', { ...body, shownSubmissionId: 'the-one-on-the-page' }],
+    ['a negative index', { ...body, index: -1 }],
+    ['a fractional index', { ...body, index: 1.5 }],
+    // footgun #77 (d) — the base object carries EVERY required field, so each fails for its extra key ALONE.
+    ['a caller name (⛔ nothing about the caller is stored)', { ...body, callerName: 'someone' }],
+    ['a note', { ...body, note: 'why they asked' }],
+    ['a second index (⛔ never more than one entry per act)', { ...body, indexes: [2, 3] }],
+  ])('refuses %s', (_name, candidate) => {
+    expect(MemorialTakedownKinshipRemovalInput.safeParse(candidate).success).toBe(false);
+  });
+
+  it('the removal has its OWN step-up context, distinct from the take-down\'s (one OTP never covers both acts)', () => {
+    expect(MEMORIAL_TAKEDOWN_KINSHIP_REMOVAL_STEP_UP_CONTEXT).toBe('memorial_takedown_kinship_removal');
+    expect(MEMORIAL_TAKEDOWN_KINSHIP_REMOVAL_STEP_UP_CONTEXT).not.toBe(MEMORIAL_TAKEDOWN_STEP_UP_CONTEXT);
+  });
+
+  it('the closed error list gains `kinship_entry_not_shown`; the response is strict `{ removalId, carried }`', () => {
+    expect(MEMORIAL_TAKEDOWN_ERROR_CODES).toContain('memorial_takedown.kinship_entry_not_shown');
+    expect(MemorialTakedownKinshipRemovalResponse.safeParse({ removalId: 'r', carried: 0 }).success).toBe(true);
+    expect(MemorialTakedownKinshipRemovalResponse.safeParse({ removalId: 'r', carried: 0, index: 2 }).success).toBe(false);
+  });
+
+  it('the drive view\'s `shown.kinshipEntries` carries index + relation + name — ⛔ never `inPhoto` (KL15)', () => {
+    const entry = MemorialTakedownDriveResponse.shape.shown.unwrap().shape.kinshipEntries.unwrap().element;
+    expect(entry.safeParse({ index: 3, relation: 'son', name: 'B' }).success).toBe(true);
+    expect(entry.safeParse({ index: 3, relation: 'son', name: 'B', inPhoto: true }).success).toBe(false);
+  });
+
+  it('the member view says what was removed from the version SHOWN (names, ⛔ not positions), whether that list was unreadable, and the HEAD\'s removed positions', () => {
+    const v = MemorialMemberView.shape;
+    expect(v.kinshipRemovedOnRequest.element.safeParse({ relation: 'son', name: 'B' }).success).toBe(true);
+    expect(v.kinshipRemovedOnRequest.element.safeParse({ relation: 'son', name: 'B', index: 2 }).success).toBe(false);
+    expect(v.kinshipRemovedUnavailable.safeParse(false).success).toBe(true);
+    expect(v.kinshipRemovedUnavailable.safeParse(undefined).success).toBe(false);
+    expect(v.kinshipRemovedFromHead.safeParse([0, 3]).success).toBe(true);
+  });
+
+  it('a review version carries the earlier removals, its own removed positions, `sameAsRemoved` per entry and the fall-back warning', () => {
+    const v = MemorialReviewDetailResponse.shape.chain.element.shape;
+    expect(v.kinshipRemovedOnRequest.element.safeParse({ relation: 'son', name: 'B', removedAt: '2026-12-10T10:00:00.000Z', fromSubmissionId: 's1' }).success).toBe(true);
+    expect(v.kinshipRemovedHere.safeParse([1]).success).toBe(true);
+    expect(v.kinship.unwrap().element.safeParse({ relation: 'son', name: 'B', sameAsRemoved: true }).success).toBe(true);
+    expect(v.kinship.unwrap().element.safeParse({ relation: 'son', name: 'B' }).success).toBe(false);
+    expect(v.kinshipReturnsOnFallback.element.safeParse({ relation: 'son', name: 'B' }).success).toBe(true);
+  });
+
+  it('⛔ no fifth review reason (Trap 5) — a removal is a helpline act, ⛔ never a reviewer ground', () => {
+    expect(MEMORIAL_REVIEW_REASONS).toHaveLength(4);
+    expect(MEMORIAL_REVIEW_REASONS as readonly string[]).not.toContain('own_request');
   });
 });

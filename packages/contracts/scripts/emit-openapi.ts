@@ -5114,12 +5114,15 @@ const {
   MemorialTakedownRequestResponse: MemorialTakedownRequestResponseSchema,
   MemorialTakedownOutcomeInput: MemorialTakedownOutcomeInputSchema,
   MemorialTakedownOutcomeResponse: MemorialTakedownOutcomeResponseSchema,
+  MemorialTakedownKinshipRemovalInput: MemorialTakedownKinshipRemovalInputSchema,
+  MemorialTakedownKinshipRemovalResponse: MemorialTakedownKinshipRemovalResponseSchema,
 } = await import('../src/memorial/index.js');
 const MemorialTakedownMemberDrivesComponent = MemorialTakedownMemberDrivesResponseSchema.openapi('MemorialTakedownMemberDrives');
 const MemorialTakedownDriveComponent = MemorialTakedownDriveResponseSchema.openapi('MemorialTakedownDrive');
 const MemorialTakedownOpenRequestsComponent = MemorialTakedownOpenRequestsResponseSchema.openapi('MemorialTakedownOpenRequests');
 const MemorialTakedownRequestComponent = MemorialTakedownRequestResponseSchema.openapi('MemorialTakedownRequest');
 const MemorialTakedownOutcomeComponent = MemorialTakedownOutcomeResponseSchema.openapi('MemorialTakedownOutcome');
+const MemorialTakedownKinshipRemovalComponent = MemorialTakedownKinshipRemovalResponseSchema.openapi('MemorialTakedownKinshipRemoval');
 // The route's OWN params schema (review RT6) — a hand-written copy said `max(128)` while the route enforces 64.
 const { PublicSahyogVivranParams } = await import('../src/public-pages/sahyog-vivran.js');
 registry.registerPath({
@@ -5217,6 +5220,30 @@ registry.registerPath({
     403: errorResponse('Missing memorial.takedown, or the step-up'),
     404: errorResponse('memorial_takedown.not_found'),
     409: errorResponse('memorial_takedown.already_decided · shown_changed · shown_unchanged'),
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+// Story 11b.5b — a named relative's own name removed from the family list at that person's request (`-428` PQ2 B; `-575`).
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/p/{pariwarId}/memorial-takedowns/drives/{poolId}/kinship-removals',
+  summary: "Remove one name from the memorial's family list at that person's own request",
+  description:
+    '`memorial.takedown`; admin step-up `memorial_takedown_kinship_removal` (its own context — a take-down\'s step-up does not ' +
+    'open it, nor the reverse); `Idempotency-Key` (the index is part of the key\'s scope). `shownSubmissionId` — the version the ' +
+    'operator was looking at; `index` — the entry\'s position as the drive view lists it; `callerAskedForOwnName: true`. Removes ' +
+    'ONE entry of the version shown (a marker — the stored list is never rewritten); the name leaves the page within about 5 ' +
+    'minutes, with no trace. Nothing about the caller is recorded.',
+  tags: ['memorial-takedown'],
+  request: {
+    params: takedownPariwar.extend({ poolId: z.string().uuid() }),
+    body: { content: jsonOf(MemorialTakedownKinshipRemovalInputSchema), required: true },
+  },
+  responses: {
+    201: { description: 'Removed', content: jsonOf(MemorialTakedownKinshipRemovalComponent) },
+    400: errorResponse('Invalid input — `callerAskedForOwnName` not `true`, or an extra key'),
+    403: errorResponse('Missing memorial.takedown, or the step-up'),
+    404: errorResponse('memorial_takedown.not_found — nothing shown, or the member erased'),
+    409: errorResponse('memorial_takedown.shown_changed · memorial_takedown.kinship_entry_not_shown'),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 

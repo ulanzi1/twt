@@ -1,11 +1,14 @@
 // The helpline's take-down routes — Story 11b.4a, Task 7.2 (`#decision-2026-10-27-412` MP6). Every route: an admin session,
 // the scope middleware (a Pariwar with ⛔ no grant ⇒ its `404 pariwar.not_found` first) and `memorial.takedown` at the pariwar
 // dimension. ⭐ The admin step-up `memorial_takedown` guards the TAKE-DOWN act ONLY (`{ outcome: 'taken_down' }`) — `kept` and
-// `superseded` change nothing public. ⛔ No route here obeys the memorial switch (MP13).
+// `superseded` change nothing public. Story 11b.5b: the kinship removal has its OWN step-up `memorial_takedown_kinship_removal`. ⛔ No route here obeys the memorial switch (MP13).
 
 import {
+  MEMORIAL_TAKEDOWN_KINSHIP_REMOVAL_STEP_UP_CONTEXT,
   MEMORIAL_TAKEDOWN_STEP_UP_CONTEXT,
   MemorialTakedownDriveResponse,
+  MemorialTakedownKinshipRemovalInput,
+  MemorialTakedownKinshipRemovalResponse,
   MemorialTakedownMemberDrivesResponse,
   MemorialTakedownOpenRequestsResponse,
   MemorialTakedownOutcomeInput,
@@ -82,5 +85,18 @@ export function registerMemorialTakedownRoutes(app: FastifyInstance, deps: AppDe
       preHandler: [...guards, stepUpForTakedown],
     },
     h.decide,
+  );
+  // Story 11b.5b (KR2 / KR4) — a named relative's own name off the family list. The step-up ALWAYS, under its OWN context (a
+  // take-down's OTP window does ⛔ not open it, nor the reverse). ⭐ A SPREAD of `guards` — ⛔ never the shared array (Trap 12).
+  r.post(
+    '/api/v1/p/:pariwarId/memorial-takedowns/drives/:poolId/kinship-removals',
+    {
+      schema: { params: PoolParam, body: MemorialTakedownKinshipRemovalInput, response: { 201: MemorialTakedownKinshipRemovalResponse }, tags: [TAG] },
+      preHandler: [...guards, requireStepUp(deps, MEMORIAL_TAKEDOWN_KINSHIP_REMOVAL_STEP_UP_CONTEXT)],
+    },
+    async (request, reply) => {
+      const out = await h.removeKinship(request);
+      return reply.status(201).send(out);
+    },
   );
 }

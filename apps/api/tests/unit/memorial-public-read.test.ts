@@ -34,6 +34,8 @@ function shown(over: { omissions?: readonly MemorialOmission[]; photo?: boolean 
     // Story 11b.5a — ⛔ family list on these versions.
     kinshipCiphertext: null,
     kinshipOmissions: [],
+    // Story 11b.5b — ⛔ no helpline removal on these versions.
+    kinshipRemovedIndexes: [],
     photo: over.photo === true ? { objectKey: 'k', mime: 'image/jpeg' } : null,
   };
 }

@@ -83,6 +83,12 @@ function Outcome({
     return entry === undefined ? [] : [{ relation: entry.relation, name: entry.name, reason: k.reason }]
   })
 
+  // Story 11b.5b (KR7; `-428` PC1 A — "the family is told in the app which entry and why") — the names the helpline removed from the
+  // version SHOWN at that person's own request. The SERVER decides "shown" (⛔ never a client state check): the list is `[]` when nothing
+  // is on the page. When the head is ⛔ not the version shown (`earlierApprovalStands`), the block says it is about the page (K-9).
+  const kinshipRemoved = view.kinshipRemovedOnRequest
+  const kinshipRemovedAboutEarlier = view.earlierApprovalStands
+
   // AC8 — withdraw while with the Trust; a 403 asks the NOMINEE's code (AC7a); `not_withdrawable` ⇒ the outcome is
   // refetched (the Trust decided meanwhile), quietly.
   const withdrawFlow = useHandoverGatedAction(
@@ -157,6 +163,23 @@ function Outcome({
           {state === 'not_approved' || state === 'approval_withdrawn' ? <Paragraph>{reason(view.reasonCode)}</Paragraph> : null}
           {earlierStands ? (
             <Paragraph testID="memorial-earlier-stands">{t(earlierStandsKey)}</Paragraph>
+          ) : null}
+          {kinshipRemoved.length > 0 ? (
+            <YStack gap="$1" testID="memorial-kinship-removed-block">
+              {kinshipRemovedAboutEarlier ? (
+                <Paragraph fontWeight="600" testID="memorial-kinship-removed-heading">
+                  {t('outcome.kinship_removed_shown_heading')}
+                </Paragraph>
+              ) : null}
+              {kinshipRemoved.map((k, i) => (
+                <Paragraph key={`r${i}`} testID="memorial-kinship-removed">
+                  {t('outcome.kinship_removed_on_request', { relation: t(`kinship.${k.relation}`), name: isolateMemorialBidi(k.name) })}
+                </Paragraph>
+              ))}
+            </YStack>
+          ) : null}
+          {view.kinshipRemovedUnavailable ? (
+            <Paragraph testID="memorial-kinship-removed-unavailable">{t('outcome.kinship_removed_unavailable')}</Paragraph>
           ) : null}
 
           {words !== null && (state === 'approved' || state === 'approved_with_omissions') ? (

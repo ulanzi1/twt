@@ -785,6 +785,9 @@ export function permissionKey(value: string): PermissionKey {
 // the authority of `-392` item 4 (Trustee-ratified, kept by `-395`): *"removed within 7 days, by the helpline operator"*.
 // REUSE CHECK — ⛔ no existing key fits: `memorial.review` is the Trust's act (the Panel), `claim.manage_dpdpa_consent` revokes
 // a consent row, `helpdesk.respond` writes a ticket. `defaultRoleBundles` stays 13 — ⛔ no new role.
+// ⭐ Story 11b.5b (author-commit `2026-12-10-574` KR4 (a); `-428` PQ2 B, `-575`) — the SAME key also lets the helpline remove ONE
+// name from a memorial's family list at that named person's own request (a narrower public-page change than the take-down; the
+// admin step-up `memorial_takedown_kinship_removal`, its own context). ⛔ No new key, `PERMISSION_CATALOG_VERSION` unchanged.
 //
 // ⭐ Story 5.8b (author-commit `2026-10-28-415` FS17 (a); Panel `2026-10-28-414` Q1 A: *"build a switch that can be turned on/off
 // by Superadmin"*) — 54 → 55, ONE key (70 → 71): `degraded_mode.switch_bridge_sms` — global-dimension; `super_admin` ONLY

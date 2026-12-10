@@ -3090,6 +3090,20 @@ category is `optional` — a nominee need never write one), so the disposition s
 4. ⛔ **Dark until go-live:** the memorial stays behind `MEMORIAL_AUTHORSHIP_ENABLED` (off) until launch-gate Row 41 closes, including
    its (r) criteria — rows 11b-5b and 11b-5c `done` — so ⛔ a family pays anything new before then.
 
+**Story 11b.5b disposition (declaration affirmed — ⛔ NO new row, ⛔ no row retired, ⛔ no row amended; `2026-12-10-574` KR7 / KR8,
+`-575`):** a named relative may have their own name taken off a memorial's family list through the HELPLINE (`-428` PQ2 B). The act is
+the operator's (admin — ⛔ out of this ledger's scope, the Story 10.3 / 6.13 precedent); the two `apps/mobile` changes are what the
+nominee READS, and ⛔ nothing new is asked of them:
+1. **The outcome screen** (`apps/mobile/app/(memorial)/outcome.tsx`): when the helpline removed a name from the version on the page, one
+   line per name (K-1) — and, when that version is an earlier one, a heading (K-9), or a "cannot show just now" line (K-10). Read-only:
+   ⛔ no tap, ⛔ no field, ⛔ no gate; Send and Withdraw are untouched (KR7).
+2. **"Start from the list I sent"** (`apps/mobile/app/(memorial)/family.tsx`, `components/memorial-authorship/memorial-kinship.ts`): a
+   removed name is ⛔ not copied back, and one line says so (K-2). The press is the same press; ⛔ nothing more is required — the family
+   may still type the name again (their right; the reviewer is told — `-575` Q1 A).
+3. ⛔ **No public-page change:** a removed name leaves the page with ⛔ no trace (`apps/public` ⛔ not touched) ⇒ the page-weight baseline is
+   unchanged and ⛔ not ratcheted ([[project_friction_budget_baseline_ratchet]]).
+4. ⛔ **Dark until go-live:** behind `MEMORIAL_AUTHORSHIP_ENABLED` (off) until launch-gate Row 41 closes.
+
 **Story 6.39 disposition (Task 8 — declaration affirmed — ⛔ NO new row, ⛔ no row retired, ⛔ no row amended; `2026-11-21-473` Q3 B / Q4 B,
 built under `-474` items 4–5):** two family-facing lines change on surfaces the family already reads, and ⛔ anything is asked of them.
 1. **The appeal card** (`apps/mobile/components/claim/AppealStatusCard.tsx`, `apps/mobile/lib/appeal-status.ts`): for a claim refused

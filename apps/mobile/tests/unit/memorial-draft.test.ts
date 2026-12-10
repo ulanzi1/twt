@@ -356,13 +356,29 @@ describe('the family list (Story 11b.5a)', () => {
 
   it('KL15 — "Start from the list I sent" copies ticks ONLY when the previous photo is kept; clearing ticks keeps the rows', () => {
     const sent = [{ relation: 'wife' as const, name: 'परीक्षा-पत्नी', inPhoto: true as const }, { relation: 'son' as const, name: 'परीक्षा-पुत्र' }]
-    expect(memorialKinshipStartFromSent(sent, true)).toEqual(sent)
-    expect(memorialKinshipStartFromSent(sent, false)).toEqual([
-      { relation: 'wife', name: 'परीक्षा-पत्नी' },
-      { relation: 'son', name: 'परीक्षा-पुत्र' },
-    ])
-    expect(memorialKinshipClearTicks(sent)).toEqual(memorialKinshipStartFromSent(sent, false))
+    expect(memorialKinshipStartFromSent(sent, true)).toEqual({ rows: sent, omitted: false })
+    expect(memorialKinshipStartFromSent(sent, false)).toEqual({
+      rows: [
+        { relation: 'wife', name: 'परीक्षा-पत्नी' },
+        { relation: 'son', name: 'परीक्षा-पुत्र' },
+      ],
+      omitted: false,
+    })
+    expect(memorialKinshipClearTicks(sent)).toEqual(memorialKinshipStartFromSent(sent, false).rows)
     expect(memorialKinshipClearTicks(undefined)).toBeUndefined()
+  })
+
+  it('Story 11b.5b (KR8) — the positions the helpline removed from the HEAD are ⛔ never copied; `omitted` says so; out-of-range positions are ignored', () => {
+    const sent = [
+      { relation: 'wife' as const, name: 'परीक्षा-पत्नी', inPhoto: true as const },
+      { relation: 'son' as const, name: 'परीक्षा-पुत्र' },
+      { relation: 'son' as const, name: 'परीक्षा-पुत्र' },
+    ]
+    // ONE of two identical entries removed — the other (maybe another person) is copied.
+    expect(memorialKinshipStartFromSent(sent, true, [1])).toEqual({ rows: [sent[0], sent[2]], omitted: true })
+    expect(memorialKinshipStartFromSent(sent, false, [0, 2])).toEqual({ rows: [{ relation: 'son', name: 'परीक्षा-पुत्र' }], omitted: true })
+    expect(memorialKinshipStartFromSent(sent, true, [7])).toEqual({ rows: sent, omitted: false })
+    expect(memorialKinshipStartFromSent(sent, true, [0, 1, 2])).toEqual({ rows: [], omitted: true })
   })
 
   it('the family screen goes on only when every row is finished or wholly empty', () => {

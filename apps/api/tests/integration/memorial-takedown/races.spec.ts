@@ -4,7 +4,7 @@
 // scheduler's. Each leg runs BOTH orders where the outcome differs, and asserts the chain the database ends with.
 // Live DB only — skips when DATABASE_URL is unset.
 
-import { MEMORIAL_TAKEDOWN_STEP_UP_CONTEXT } from '@twt/contracts';
+import { MEMORIAL_TAKEDOWN_KINSHIP_REMOVAL_STEP_UP_CONTEXT, MEMORIAL_TAKEDOWN_STEP_UP_CONTEXT } from '@twt/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { hasDatabase, type TestApp } from '../_setup.js';
@@ -287,5 +287,81 @@ describe.skipIf(!hasDatabase)('Story 11b.4a — take-down races at the pool lock
     }
     const n = await rows<{ n: string }>(t, `SELECT count(*)::text AS n FROM memorial_takedown_outcomes WHERE request_id = $1`, [x.requestId]);
     expect(n[0]!.n).toBe('1');
+  });
+
+  // ── Story 11b.5b — the kinship removal at the same lock (AC2: the UNIQUE + the lock; `shown_changed` under a race) ──────────
+
+  describe('Story 11b.5b — kinship removal races', () => {
+    const LIST = [
+      { relation: 'son', name: 'परीक्षा-पुत्र एक' },
+      { relation: 'wife', name: 'परीक्षा-पत्नी' },
+    ];
+    /** v1 approved WITH a body part left out (the family may send again), its list of two, and an operator elevated for REMOVAL. */
+    async function kinWorld(): Promise<{ w: MemorialWorld; v1: string; panel: StaffClient; op: StaffClient }> {
+      const w = await seedMemorialWorld(t);
+      await handover(t, w);
+      const r = await send(t, w, [...sendFields({ body: BODY }), { kind: 'field', name: 'kinship', value: JSON.stringify(LIST) }]);
+      expect(r.status, JSON.stringify(r.body)).toBe(201);
+      const v1 = r.body.submissionId as string;
+      const panel = await h.staff(w.pariwarId, 'trustee_panel');
+      const start = BODY.indexOf(CUT);
+      const d = await panel.inject({
+        method: 'POST',
+        url: `/api/v1/p/${w.pariwarId}/memorial-reviews/${v1}/decision`,
+        payload: { action: 'approved_with_omissions', omissions: [{ field: 'body', start, end: start + CUT.length, reason: 'against_the_law' }] },
+      });
+      expect(d.statusCode, d.body).toBe(200);
+      const op = await h.staff(w.pariwarId, 'helpline_operator', 'Helpline Operator');
+      expect((await op.inject({ method: 'POST', url: '/api/v1/auth/step-up/request', payload: { actionContext: MEMORIAL_TAKEDOWN_KINSHIP_REMOVAL_STEP_UP_CONTEXT } })).statusCode).toBe(200);
+      expect((await op.inject({ method: 'POST', url: '/api/v1/auth/step-up/verify', payload: { otp: t.adminStepUpDelivery.last?.code as string } })).statusCode).toBe(200);
+      return { w, v1, panel, op };
+    }
+    const removal = (op: StaffClient, w: MemorialWorld, shown: string, index: number) => () =>
+      reply(
+        op.inject({
+          method: 'POST',
+          url: `/api/v1/p/${w.pariwarId}/memorial-takedowns/drives/${w.poolId}/kinship-removals`,
+          payload: { shownSubmissionId: shown, index, callerAskedForOwnName: true },
+        }),
+      );
+    const markers = (w: MemorialWorld) =>
+      rows<{ submission_id: string; entry_index: number }>(t, `SELECT submission_id, entry_index FROM memorial_kinship_removals WHERE pool_id = $1 ORDER BY entry_index`, [w.poolId]);
+
+    it('two removals of the SAME entry queued together — 201 then 409 kinship_entry_not_shown; ONE marker', async () => {
+      const k = await kinWorld();
+      const r = await race(k.w, removal(k.op, k.w, k.v1, 1), removal(k.op, k.w, k.v1, 1));
+      expect(r.first.status, JSON.stringify(r.first.body)).toBe(201);
+      expect(r.second.status, JSON.stringify(r.second.body)).toBe(409);
+      expect(code(r.second)).toBe('memorial_takedown.kinship_entry_not_shown');
+      expect(await markers(k.w)).toEqual([{ submission_id: k.v1, entry_index: 1 }]);
+    });
+
+    it('removal × Trust withdraw-approval of the shown v2 — the TRUST first: the page falls back to v1, so the removal (about v2) is 409 shown_changed; ⛔ no marker', async () => {
+      const k = await kinWorld();
+      const v2r = await send(t, k.w, [...sendFields({ body: 'दूसरा संस्करण।' }), { kind: 'field', name: 'kinship', value: JSON.stringify(LIST) }]);
+      expect(v2r.status).toBe(201);
+      const v2 = v2r.body.submissionId as string;
+      expect((await k.panel.inject({ method: 'POST', url: `/api/v1/p/${k.w.pariwarId}/memorial-reviews/${v2}/decision`, payload: { action: 'approved' } })).statusCode).toBe(200);
+      const trust = () =>
+        reply(k.panel.inject({ method: 'POST', url: `/api/v1/p/${k.w.pariwarId}/memorial-reviews/${v2}/withdraw-approval`, payload: { reasonCode: 'against_the_law' } }));
+      const r = await race(k.w, trust, removal(k.op, k.w, v2, 0));
+      expect(r.first.status, JSON.stringify(r.first.body)).toBe(200);
+      expect(r.second.status, JSON.stringify(r.second.body)).toBe(409);
+      expect(code(r.second)).toBe('memorial_takedown.shown_changed');
+      expect(await markers(k.w)).toEqual([]);
+    });
+
+    it('removal × Trust withdraw-approval — the REMOVAL first: 201 on v2, then the withdrawal lands; v1 comes back with ⛔ no marker of its own (`-575` Q2 A)', async () => {
+      const k = await kinWorld();
+      const v2r = await send(t, k.w, [...sendFields({ body: 'दूसरा संस्करण।' }), { kind: 'field', name: 'kinship', value: JSON.stringify(LIST) }]);
+      const v2 = v2r.body.submissionId as string;
+      expect((await k.panel.inject({ method: 'POST', url: `/api/v1/p/${k.w.pariwarId}/memorial-reviews/${v2}/decision`, payload: { action: 'approved' } })).statusCode).toBe(200);
+      const trust = () =>
+        reply(k.panel.inject({ method: 'POST', url: `/api/v1/p/${k.w.pariwarId}/memorial-reviews/${v2}/withdraw-approval`, payload: { reasonCode: 'against_the_law' } }));
+      const r = await race(k.w, removal(k.op, k.w, v2, 0), trust);
+      expect(r.first.status, JSON.stringify(r.first.body)).toBe(201);
+      expect(r.second.status, JSON.stringify(r.second.body)).toBe(200);
+      expect(await markers(k.w)).toEqual([{ submission_id: v2, entry_index: 0 }]);
+    });
   });
 });

@@ -275,6 +275,10 @@ function view(over: Partial<MemorialMemberView> = {}): MemorialMemberView {
     // Story 11b.5a — ⛔ family list unless a test gives one.
     kinship: null,
     kinshipLeftOut: [],
+    // Story 11b.5b — ⛔ helpline removal unless a test gives one.
+    kinshipRemovedOnRequest: [],
+    kinshipRemovedUnavailable: false,
+    kinshipRemovedFromHead: [],
     guardianDeclaration: false,
     reasonCode: null,
     earlierApprovalWithdrawn: null,
@@ -4192,5 +4196,75 @@ describe('Story 11b.5a — KL16: copy 4.3 reaches every reason line of the outco
     renderIn(MemorialOutcomeScreen, locale)
     expect(screen.getByText(line(locale, 'outcome.reason_child_undeclared'))).toBeInTheDocument()
     expect(screen.queryByText(line(locale, 'reason.identifies_a_child'))).toBeNull()
+  })
+})
+
+// ─── Story 11b.5b — a name removed at that person's own request (AC5; KR7 / KR8; copy K-1, K-2, K-9, K-10) ────────────────────
+describe('Story 11b.5b — the family is told, and "Start from the list I sent" does not revive the name', () => {
+  const RLO = String.fromCharCode(0x202e)
+  const LIST = [
+    { relation: 'wife' as const, name: 'परीक्षा-पत्नी' },
+    { relation: 'son' as const, name: `परीक्षा${RLO}पुत्र` },
+  ]
+  const isolated = (name: string) => `${String.fromCharCode(0x2068)}${name}${String.fromCharCode(0x202c)}${String.fromCharCode(0x2069)}`
+
+  it.each(['hi', 'en'] as const)('%s: K-1 — one line per removed entry (relation, the name isolated), in its own block, ⛔ through `outcome.reason`', (locale) => {
+    mock.view = view({ memorialState: 'approved', submissionId: 's-1', body: 'शब्द', kinship: LIST, kinshipRemovedOnRequest: [LIST[1]!], kinshipRemovedFromHead: [1] })
+    renderIn(MemorialOutcomeScreen, locale)
+    const lines = screen.getAllByTestId('memorial-kinship-removed')
+    expect(lines).toHaveLength(1)
+    const expected = tr('outcome.kinship_removed_on_request', locale, { relation: tr('kinship.son', locale), name: isolated(LIST[1]!.name) })
+    expect(lines[0]!.textContent).toBe(expected)
+    expect(expected).toContain(tr('kinship.son', locale))
+    expect(lines[0]!.textContent).not.toContain(tr('outcome.reason', locale, { reason: '' }).trim())
+    // ⛔ K-9 when the version shown IS the head.
+    expect(screen.queryByTestId('memorial-kinship-removed-heading')).toBeNull()
+    expect(screen.queryByTestId('memorial-kinship-removed-unavailable')).toBeNull()
+  })
+
+  it.each(['hi', 'en'] as const)('%s: K-9 heads the block when an EARLIER version is on the page (the head is with the Trust)', (locale) => {
+    mock.view = view({
+      memorialState: 'with_the_trust',
+      submissionId: 's-2',
+      body: 'शब्द',
+      kinship: LIST,
+      earlierApprovalStands: true,
+      kinshipRemovedOnRequest: [LIST[0]!],
+      canWithdraw: true,
+    })
+    renderIn(MemorialOutcomeScreen, locale)
+    expect(screen.getByTestId('memorial-kinship-removed-heading')).toHaveTextContent(tr('outcome.kinship_removed_shown_heading', locale))
+    expect(screen.getByTestId('memorial-kinship-removed')).toHaveTextContent(tr('kinship.wife', locale))
+  })
+
+  it.each(['hi', 'en'] as const)('%s: K-10 when the shown list could not be read; Withdraw stays', (locale) => {
+    mock.view = view({ memorialState: 'with_the_trust', submissionId: 's-2', body: 'शब्द', earlierApprovalStands: true, kinshipRemovedUnavailable: true, canWithdraw: true })
+    renderIn(MemorialOutcomeScreen, locale)
+    expect(screen.getByTestId('memorial-kinship-removed-unavailable')).toHaveTextContent(tr('outcome.kinship_removed_unavailable', locale))
+    expect(screen.queryByTestId('memorial-kinship-removed')).toBeNull()
+    expect(screen.getByTestId('memorial-withdraw')).toBeInTheDocument()
+  })
+
+  it('⛔ no block when nothing was removed from the version shown (e.g. after a take-down)', () => {
+    mock.view = view({ memorialState: 'taken_down', submissionId: 's-1', body: 'शब्द', kinship: LIST, kinshipRemovedFromHead: [1] })
+    renderIn(MemorialOutcomeScreen, 'en')
+    expect(screen.queryByTestId('memorial-kinship-removed-block')).toBeNull()
+  })
+
+  it.each(['hi', 'en'] as const)('%s: ⭐ KR8 — after a take-down, "Start from the list I sent" omits the head\'s removed position and says so (K-2)', (locale) => {
+    mock.view = view({ memorialState: 'taken_down', submissionId: 's-1', body: 'पहले', kinship: LIST, kinshipRemovedFromHead: [1] })
+    renderIn(MemorialFamilyScreen, locale)
+    expect(screen.queryByTestId('memorial-family-removed-not-copied')).toBeNull()
+    fireEvent.click(screen.getByTestId('memorial-family-start-from-sent'))
+    expect(loadMemorialDraft('m-1', 'pool-1').kinship).toEqual([{ relation: 'wife', name: 'परीक्षा-पत्नी' }])
+    expect(screen.getByTestId('memorial-family-removed-not-copied')).toHaveTextContent(tr('family.start_from_sent_removed', locale))
+  })
+
+  it('⛔ no K-2 line when nothing was left out of the copy', () => {
+    mock.view = view({ memorialState: 'approved', submissionId: 's-1', body: 'पहले', kinship: LIST })
+    renderIn(MemorialFamilyScreen, 'en')
+    fireEvent.click(screen.getByTestId('memorial-family-start-from-sent'))
+    expect(loadMemorialDraft('m-1', 'pool-1').kinship).toEqual(LIST)
+    expect(screen.queryByTestId('memorial-family-removed-not-copied')).toBeNull()
   })
 })

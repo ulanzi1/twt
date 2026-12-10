@@ -396,6 +396,7 @@ function MemorialReviewDetail({ pariwarId, submissionId }: MemorialReviewDetailP
               targetSubmissionId={withdrawTargetId}
               targetLabel={withdrawTargetAt < 0 ? null : versionLabel(data.chain, withdrawTargetAt)}
               declared={withdrawTargetAt >= 0 && data.chain[withdrawTargetAt]!.guardianDeclaration}
+              returnsOnFallback={withdrawTargetAt >= 0 ? data.chain[withdrawTargetAt]!.kinshipReturnsOnFallback : []}
               withdraw={withdraw}
               actionPending={actionPending}
               onStart={() => {
@@ -455,11 +456,37 @@ function VersionCard({
         <div data-testid="memorial-kinship">
           <h3 className="mt-2 font-bold">{t('memorial.detail.kinship')}</h3>
           <p className="text-sm opacity-70">{t('memorial.detail.kinshipRelative')}</p>
+          {/* Story 11b.5b (KR9; `-428` PQ2 B: "the reviewer must be told"; `-575` Q1 A — told ONLY, ⛔ no new control): every name
+              the helpline removed on an OLDER version at that person's own request (K-3), and a matching entry here marked (K-4). */}
+          {v.kinshipRemovedOnRequest.length > 0 && (
+            <div role="note" data-testid="memorial-kinship-removed-earlier" className="mt-2 rounded border p-2 text-sm">
+              <p className="font-bold">{t('memorial.detail.kinshipRemovedEarlier')}</p>
+              <ul className="list-disc pl-5">
+                {v.kinshipRemovedOnRequest.map((r) => (
+                  <li key={`${r.fromSubmissionId}:${r.relation}:${r.name}`}>
+                    {kinshipLabel(r.relation)} — <VisibleText text={r.name} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <ul className="list-disc pl-5">
             {v.kinship.map((e, i) => (
               <li key={i} data-testid="memorial-kinship-entry">
                 {kinshipLabel(e.relation)} — <VisibleText text={e.name} />
                 {e.inPhoto === true && <span className="text-sm opacity-70"> ({t('memorial.detail.inPhoto')})</span>}
+                {e.sameAsRemoved && (
+                  <strong className="text-sm" data-testid="memorial-kinship-same-as-removed">
+                    {' '}
+                    ({t('memorial.detail.kinshipSameAsRemoved')})
+                  </strong>
+                )}
+                {v.kinshipRemovedHere.includes(i) && (
+                  <span className="text-sm opacity-70" data-testid="memorial-kinship-removed-here">
+                    {' '}
+                    ({t('memorial.detail.kinshipRemovedHere')})
+                  </span>
+                )}
               </li>
             ))}
           </ul>
@@ -937,9 +964,15 @@ function WithdrawApprovalForm({
   actionPending,
   onStart,
   declared,
+  returnsOnFallback,
 }: {
   /** KL16 — the TARGET version's `guardianDeclaration` (the label and the guidance on its reason select). */
   declared: boolean;
+  /**
+   * Story 11b.5b (KR9 (c); `-575` Q2 A) — the SERVER's list of names removed at the person's own request that the version which
+   * would come back still shows (`kinshipReturnsOnFallback` on the target). ⛔ No client-side name matching.
+   */
+  returnsOnFallback: MemorialReviewVersion['kinshipReturnsOnFallback'];
   targetSubmissionId: string;
   /** "Version 1 of 2 · Sent …" for the version being withdrawn; `null` if it is not in the chain (never expected). */
   targetLabel: string | null;
@@ -962,6 +995,18 @@ function WithdrawApprovalForm({
         </p>
       )}
       <p className="text-sm opacity-70">{t('memorial.withdraw.hint')}</p>
+      {returnsOnFallback.length > 0 && (
+        <div role="note" data-testid="memorial-withdraw-kinship-returns" className="mt-2 rounded border p-2 text-sm">
+          <p className="font-bold">{t('memorial.withdraw.kinshipReturns')}</p>
+          <ul className="list-disc pl-5">
+            {returnsOnFallback.map((r) => (
+              <li key={`${r.relation}:${r.name}`}>
+                {kinshipLabel(r.relation)} — <VisibleText text={r.name} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <ReasonSelect id="reason-withdraw" label={t('memorial.withdraw.reason')} value={reason} onChange={setReason} declared={declared} />
       <label className="mt-3 block">
         {t('memorial.withdraw.internalNote')}

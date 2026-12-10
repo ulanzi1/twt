@@ -69,6 +69,8 @@ export default function MemorialFamilyScreen(): React.ReactElement {
   // RP2 — bumped when a row is removed: the rows after it shift up an index, and each row's announcer (keyed on this) starts again
   // from its new baseline, so a name that was already over its cap is not announced afresh at its new position.
   const [removals, setRemovals] = useState(0)
+  // Story 11b.5b (KR8) — "Start from the list I sent" left out a name removed at that person's own request (copy K-2).
+  const [copiedWithoutRemoved, setCopiedWithoutRemoved] = useState(false)
   const driveId = view?.driveId ?? null
   useEffect(() => {
     if (loaded !== null || driveId === null || memberId === null) return
@@ -89,6 +91,8 @@ export default function MemorialFamilyScreen(): React.ReactElement {
   )
   const incompleteText = incomplete ? t('family.row_incomplete') : null
   const incompleteLive = useMemorialAnnounce(incompleteText, { hasLiveRegion: true, kind: 'error' })
+  const removedNotCopiedText = copiedWithoutRemoved ? t('family.start_from_sent_removed') : null
+  const removedNotCopiedLive = useMemorialAnnounce(removedNotCopiedText, { hasLiveRegion: true })
   useMemorialScreenAnnounce(view && memberId ? t('family.title') : null)
   // RP2 — copy 2.16 replaces the "Add someone" button in place: spoken once when the 20th row appears (and again after a removal
   // and a new 20th), silent when the draft was restored already at 20.
@@ -164,10 +168,19 @@ export default function MemorialFamilyScreen(): React.ReactElement {
               style={{ minHeight: 44 }}
               accessibilityRole="button"
               testID="memorial-family-start-from-sent"
-              onPress={() => save(memorialKinshipStartFromSent(sentList, keepsPrevious))}
+              onPress={() => {
+                const copied = memorialKinshipStartFromSent(sentList, keepsPrevious, view.kinshipRemovedFromHead)
+                save(copied.rows)
+                setCopiedWithoutRemoved(copied.omitted)
+              }}
             >
               {t('family.start_from_sent')}
             </Button>
+          ) : null}
+          {removedNotCopiedText !== null ? (
+            <Paragraph accessibilityLiveRegion={removedNotCopiedLive} testID="memorial-family-removed-not-copied">
+              {removedNotCopiedText}
+            </Paragraph>
           ) : null}
           {rows.map((row, i) => {
             const over = memorialKinshipNameOver(row.name)

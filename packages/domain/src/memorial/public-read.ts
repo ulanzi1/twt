@@ -17,6 +17,7 @@ import { SAHYOG_VIVRAN_VISIBLE_POOL_STATES } from '../pool/sahyog-vivran-read.js
 import { members } from '../schema/members.js';
 import { memorialSubmissions } from '../schema/memorial_submissions.js';
 import { pools } from '../schema/pools.js';
+import { kinshipRemovedIndexesOf, readMemorialKinshipRemovals } from './kinship-removal-read.js';
 import { latestApprovedIndex } from './status.js';
 import { readMemorialChain, type MemorialChainLink } from './submission.js';
 import type { MemorialKinshipOmission, MemorialOmission, MemorialPhotoMime } from './vocab.js';
@@ -33,6 +34,12 @@ export interface PublicMemorialVersion {
    */
   readonly kinshipCiphertext: string | null;
   readonly kinshipOmissions: readonly MemorialKinshipOmission[];
+  /**
+   * Story 11b.5b (KR5) — the positions of THIS version's list the helpline removed at the named person's own request (ascending).
+   * The API passes them, with the omissions, to the grouping helper's left-out input — a removed entry is indistinguishable from
+   * one never listed (⛔ no index, count or flag reaches the wire).
+   */
+  readonly kinshipRemovedIndexes: readonly number[];
   /** The photo the page may show — `null` when ⛔ none was sent or the Trust left it out. */
   readonly photo: { readonly objectKey: string; readonly mime: MemorialPhotoMime } | null;
 }
@@ -69,6 +76,7 @@ export async function readPublicMemorial(
     omissions: shown.decision?.omissions ?? [],
     kinshipCiphertext: shown.submission.kinshipCiphertext,
     kinshipOmissions: shown.decision?.kinshipOmissions ?? [],
+    kinshipRemovedIndexes: kinshipRemovedIndexesOf(await readMemorialKinshipRemovals(db, { pariwarId, poolId }), shown.submission.submissionId),
     photo: publicPhotoOf(shown),
   };
 }

@@ -58,6 +58,10 @@ function version(over: Partial<MemorialReviewVersion> = {}): MemorialReviewVersi
     // Story 11b.5a — ⛔ family list and ⛔ declaration unless a test gives them (a v1 row).
     kinship: null,
     unavailable: null,
+    // Story 11b.5b — ⛔ helpline removal anywhere unless a test gives one.
+    kinshipRemovedOnRequest: [],
+    kinshipRemovedHere: [],
+    kinshipReturnsOnFallback: [],
     hasPhoto: false,
     photoUrl: null,
     guardianDeclaration: false,
@@ -1001,9 +1005,9 @@ describe('what the screen says back (R19)', () => {
 // ─── Story 11b.5a — the family list on the review screen (KL6 / KL12 / KL15 / KL16; AC5 / AC14 / AC15) ──────────────────
 describe('Story 11b.5a — the family list, the declaration and the ticks', () => {
   const LIST: NonNullable<MemorialReviewVersion['kinship']> = [
-    { relation: 'wife', name: 'परीक्षा-पत्नी' },
-    { relation: 'daughters_daughter', name: 'परीक्षा-नातिन', inPhoto: true },
-    { relation: 'son', name: `परीक्षा${RLO}पुत्र` },
+    { relation: 'wife', name: 'परीक्षा-पत्नी', sameAsRemoved: false },
+    { relation: 'daughters_daughter', name: 'परीक्षा-नातिन', inPhoto: true, sameAsRemoved: false },
+    { relation: 'son', name: `परीक्षा${RLO}पुत्र`, sameAsRemoved: false },
   ];
   const withList = (over: Partial<MemorialReviewVersion> = {}) =>
     detail({ chain: [version({ kinship: LIST, hasPhoto: true, altText: 'फ़ोटो', photoUrl: 'https://x/p.jpg', ...over })] });
@@ -1229,5 +1233,71 @@ describe('Story 11b.5a — the family list, the declaration and the ticks', () =
     const { kinshipLabel } = await import('../src/modules/memorial-review/i18n-en.js');
     const en = JSON.parse(readFileSync(path.resolve(__dirname, '../../../packages/i18n/locales/en/memorial.json'), 'utf8')) as Record<string, string>;
     for (const r of MEMORIAL_KINSHIP_RELATIONS) expect(kinshipLabel(r), r).toBe(en[`kinship.${r}`]);
+  });
+});
+
+// ─── Story 11b.5b — the reviewer is told of the helpline's removals (AC6; KR9; `-575` Q1 A told only, Q2 A warned first) ──────
+describe('Story 11b.5b — removals at a named person\'s own request, on the review screen', () => {
+  const RLO_NAME = `परीक्षा${String.fromCharCode(0x202e)}दो`;
+  const LIST: NonNullable<MemorialReviewVersion['kinship']> = [
+    { relation: 'wife', name: 'परीक्षा-पत्नी', sameAsRemoved: false },
+    { relation: 'son', name: RLO_NAME, sameAsRemoved: true },
+    { relation: 'son', name: 'परीक्षा-पुत्र एक', sameAsRemoved: false },
+  ];
+  const render1 = (d: MemorialReviewDetailResponse) => {
+    vi.mocked(api.getMemorialReview).mockResolvedValue(d);
+    renderWithClient(<MemorialReviewDetailPage pariwarId={PARIWAR} submissionId={d.submissionId} />);
+  };
+
+  it('a later version: K-3 lists the earlier removals (each name with its bidi control visible) and K-4 marks the matching entry only', async () => {
+    render1(
+      detail({
+        chain: [
+          version({
+            kinship: LIST,
+            kinshipRemovedOnRequest: [{ relation: 'son', name: RLO_NAME, removedAt: '2026-12-01T10:00:00.000Z', fromSubmissionId: SUB_NEWER }],
+          }),
+        ],
+      }),
+    );
+    const banner = await screen.findByTestId('memorial-kinship-removed-earlier');
+    expect(banner).toHaveTextContent('Earlier, at their own request, the helpline removed these names from the family list:');
+    expect(within(banner).getByTestId('memorial-bidi-marker')).toHaveTextContent('U+202E');
+    const marks = screen.getAllByTestId('memorial-kinship-same-as-removed');
+    expect(marks).toHaveLength(1);
+    expect(marks[0]).toHaveTextContent('Asked to be removed earlier');
+    expect(screen.getAllByTestId('memorial-kinship-entry')[1]).toContainElement(marks[0]!);
+  });
+
+  it('the version that carries a removal marks that entry (K-11); a version with ⛔ no earlier removal shows ⛔ no banner', async () => {
+    render1(detail({ chain: [version({ kinship: LIST.map((e) => ({ ...e, sameAsRemoved: false })), kinshipRemovedHere: [2] })] }));
+    const here = await screen.findByTestId('memorial-kinship-removed-here');
+    expect(here).toHaveTextContent("Removed by the helpline at this person's request");
+    expect(screen.getAllByTestId('memorial-kinship-entry')[2]).toContainElement(here);
+    expect(screen.queryByTestId('memorial-kinship-removed-earlier')).toBeNull();
+    expect(screen.queryByTestId('memorial-kinship-same-as-removed')).toBeNull();
+  });
+
+  it('⭐ the withdraw-approval form warns (K-13) from the SERVER\'s `kinshipReturnsOnFallback` on the target', async () => {
+    render1(
+      detail({
+        canDecide: false,
+        canWithdrawApproval: true,
+        withdrawApprovalTargetId: SUB,
+        chain: [approvedVersion({ kinship: LIST, kinshipReturnsOnFallback: [{ relation: 'son', name: 'परीक्षा-पुत्र एक' }] })],
+      }),
+    );
+    const form = await screen.findByTestId('memorial-withdraw-form');
+    const warn = within(form).getByTestId('memorial-withdraw-kinship-returns');
+    expect(warn).toHaveTextContent(
+      "If you withdraw this approval, the page goes back to an earlier version that still shows these names, removed at the person's own request:",
+    );
+    expect(warn).toHaveTextContent('परीक्षा-पुत्र एक');
+  });
+
+  it('⛔ no warning when the server says nothing would come back with a removed name', async () => {
+    render1(detail({ canDecide: false, canWithdrawApproval: true, withdrawApprovalTargetId: SUB, chain: [approvedVersion({ kinship: LIST })] }));
+    const form = await screen.findByTestId('memorial-withdraw-form');
+    expect(within(form).queryByTestId('memorial-withdraw-kinship-returns')).toBeNull();
   });
 });

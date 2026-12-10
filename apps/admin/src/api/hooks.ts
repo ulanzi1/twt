@@ -2296,6 +2296,26 @@ export function useRequestMemorialTakedownStepUp() {
   return useMutation({ mutationFn: () => api.requestMemorialTakedownStepUp() });
 }
 
+/**
+ * Story 11b.5b — remove ONE entry of the shown family list at that person's own request. A 403 `auth.step_up_required` is the
+ * elevation SIGNAL (its OWN context); 409s are told apart by code. The drive is re-read afterwards (the entries it lists change).
+ */
+export function useRemoveMemorialTakedownKinshipEntry(pariwarId: string, poolId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { body: Parameters<typeof api.removeMemorialTakedownKinshipEntry>[2]; idempotencyKey: string }) =>
+      api.removeMemorialTakedownKinshipEntry(pariwarId, poolId, v.body, v.idempotencyKey),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: memorialTakedownDriveKey(pariwarId, poolId) });
+    },
+  });
+}
+
+/** Request the step-up OTP for the kinship-removal context. ⛔ Never a literal — always via the client helper. */
+export function useRequestMemorialTakedownKinshipRemovalStepUp() {
+  return useMutation({ mutationFn: () => api.requestMemorialTakedownKinshipRemovalStepUp() });
+}
+
 // ── Story 6.20 — the nominee declaration HISTORY ─────────────────────────────
 export const nomineeDeclarationKey = (pariwarId: string, claimCaseId: string) =>
   ['nominee-declaration', pariwarId, claimCaseId] as const;

@@ -32,6 +32,7 @@ import {
 } from '../schema/memorial_takedown_requests.js';
 import { memorialWithdrawals } from '../schema/memorial_withdrawals.js';
 import { pools } from '../schema/pools.js';
+import { kinshipRemovedIndexesOf, readMemorialKinshipRemovals } from './kinship-removal-read.js';
 import { shownMemorialLink } from './public-read.js';
 import { lockMemorialPool, readLatestPrimaryNomineeVersionId, readMemorialChain, type MemorialChainLink } from './submission.js';
 import { MEMORIAL_TAKEDOWN_VERIFIED_BY, type MemorialTakedownOutcome } from './vocab.js';
@@ -42,8 +43,11 @@ export interface MemorialTakedownRequestWithOutcome {
   readonly outcome: MemorialTakedownOutcomeRow | null;
 }
 
-/** Is the deceased member of this chain ERASED (Trap 4)? `true` also when the member row is missing (fail closed). */
-async function isDeceasedErased(db: Db, pariwarId: PariwarId, deceasedMemberId: string): Promise<boolean> {
+/**
+ * Is the deceased member of this chain ERASED (Trap 4)? `true` also when the member row is missing (fail closed). Exported for the
+ * kinship removal writer (Story 11b.5b — the same refusal order).
+ */
+export async function isDeceasedErased(db: Db, pariwarId: PariwarId, deceasedMemberId: string): Promise<boolean> {
   const [row] = await db
     .select({ state: members.state })
     .from(members)
@@ -132,6 +136,11 @@ export interface MemorialTakedownDriveRead {
    */
   readonly currentNominee: { readonly versionId: string; readonly nameCiphertext: string | null } | null;
   readonly requests: readonly MemorialTakedownRequestWithOutcome[];
+  /**
+   * Story 11b.5b (KR5) — the positions of the SHOWN version's list the helpline removed (ascending; `[]` when ⛔ nothing is shown).
+   * The API leaves them out of `shown.kinship` exactly as the public read does, and out of `shown.kinshipEntries`.
+   */
+  readonly kinshipRemovedIndexes: readonly number[];
 }
 
 /**
@@ -179,6 +188,8 @@ export async function readMemorialTakedownDrive(
     shownNominee,
     currentNominee,
     requests,
+    kinshipRemovedIndexes:
+      shown === null ? [] : kinshipRemovedIndexesOf(await readMemorialKinshipRemovals(db, { pariwarId, poolId }), shown.submission.submissionId),
   };
 }
 

@@ -62,22 +62,25 @@ describe.skipIf(!hasDatabase)('Story 11b.4a — the take-down routes refuse ever
       { method: 'GET' as const, url: `${b}/requests?open=true` },
       { method: 'POST' as const, url: `${b}/drives/${w.poolId}/requests`, payload: { calledBack: true, firstContactAt: new Date().toISOString(), shownSubmissionId: shownId } },
       { method: 'POST' as const, url: `${b}/requests/${requestId}/outcome`, payload: { outcome: 'kept' } },
+      // Story 11b.5b — the kinship removal (its own step-up; the guards refuse first).
+      { method: 'POST' as const, url: `${b}/drives/${w.poolId}/kinship-removals`, payload: { shownSubmissionId: shownId, index: 0, callerAskedForOwnName: true } },
     ];
   };
 
-  /** The take-down tables are UNCHANGED (one request, ⛔ no outcome, ⛔ no helpline withdrawal). */
+  /** The take-down tables are UNCHANGED (one request, ⛔ no outcome, ⛔ no helpline withdrawal, ⛔ no kinship removal marker). */
   async function nothingWritten(): Promise<void> {
-    const n = await rows<{ r: string; o: string; w: string }>(
+    const n = await rows<{ r: string; o: string; w: string; k: string }>(
       t,
       `SELECT (SELECT count(*) FROM memorial_takedown_requests WHERE pariwar_id = $1)::text AS r,
               (SELECT count(*) FROM memorial_takedown_outcomes WHERE pariwar_id = $1)::text AS o,
-              (SELECT count(*) FROM memorial_withdrawals WHERE pariwar_id = $1 AND withdrawn_by::text = 'helpline')::text AS w`,
+              (SELECT count(*) FROM memorial_withdrawals WHERE pariwar_id = $1 AND withdrawn_by::text = 'helpline')::text AS w,
+              (SELECT count(*) FROM memorial_kinship_removals WHERE pariwar_id = $1)::text AS k`,
       [w.pariwarId],
     );
-    expect(n[0]).toEqual({ r: '1', o: '0', w: '0' });
+    expect(n[0]).toEqual({ r: '1', o: '0', w: '0', k: '0' });
   }
 
-  it.each(['trustee_panel', 'pariwar_admin'])('staff holding `%s` (⛔ not `memorial.takedown`) → 403 on ALL FIVE routes; nothing written', async (role) => {
+  it.each(['trustee_panel', 'pariwar_admin'])('staff holding `%s` (⛔ not `memorial.takedown`) → 403 on ALL SIX routes; nothing written', async (role) => {
     const c: StaffClient = await h.staff(w.pariwarId, role);
     for (const r of routes()) {
       const res = await c.inject(r);
@@ -86,7 +89,7 @@ describe.skipIf(!hasDatabase)('Story 11b.4a — the take-down routes refuse ever
     await nothingWritten();
   });
 
-  it('a helpline operator of ANOTHER Pariwar → the scope middleware\'s 404 on all five; nothing written', async () => {
+  it('a helpline operator of ANOTHER Pariwar → the scope middleware\'s 404 on all six; nothing written', async () => {
     const other = await seedMemorialWorld(t);
     const c = await h.staff(other.pariwarId, 'helpline_operator', 'Elsewhere Operator');
     for (const r of routes()) {
@@ -97,7 +100,7 @@ describe.skipIf(!hasDatabase)('Story 11b.4a — the take-down routes refuse ever
     await nothingWritten();
   });
 
-  it('a MEMBER bearer (the family\'s own) and an anonymous caller → 401 on all five; nothing written', async () => {
+  it('a MEMBER bearer (the family\'s own) and an anonymous caller → 401 on all six; nothing written', async () => {
     for (const r of routes()) {
       const asMember = await memberInject(t, r.method, r.url, { token: w.token, ...(r.payload ? { payload: r.payload } : {}) });
       expect(asMember.status, `member ${r.method} ${r.url}`).toBe(401);

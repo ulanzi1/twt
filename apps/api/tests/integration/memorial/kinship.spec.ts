@@ -242,7 +242,10 @@ describe.skipIf(!hasDatabase)('Story 11b.5a — the family list through the real
     const detail = await panel.inject({ method: 'GET', url: `/api/v1/p/${w.pariwarId}/memorial-reviews/${id}` });
     expect(detail.statusCode, detail.body).toBe(200);
     const v = detail.json<{ chain: Record<string, unknown>[] }>().chain[0]!;
-    expect(v.kinship).toEqual(LIST);
+    // Story 11b.5b (KR9) — each entry also says whether it names a person the helpline removed earlier (⛔ none here).
+    expect(v.kinship).toEqual(LIST.map((e) => ({ ...e, sameAsRemoved: false })));
+    expect(v.kinshipRemovedOnRequest).toEqual([]);
+    expect(v.kinshipRemovedHere).toEqual([]);
     expect(v.guardianDeclaration).toBe(true);
     expect((v.decision as { kinshipLeftOut: unknown }).kinshipLeftOut).toEqual([{ index: 1, reason: 'identifies_a_child' }]);
     // A historical v3 row: ⛔ declaration.
@@ -383,6 +386,8 @@ describe.skipIf(!hasDatabase)('Story 11b.5a — the family list through the real
         photoUrl: null,
         altText: null,
         kinship: null,
+        // Story 11b.5b (KR2) — ⛔ no removable entries either: the list cannot be read.
+        kinshipEntries: null,
       });
       // ⛔ No signed URL minted for a photo the page does not show, and ⛔ no photo line for it.
       expect(t.auditSink.events.slice(before).filter((e) => e.type === 'memorial.photo.url')).toEqual([]);

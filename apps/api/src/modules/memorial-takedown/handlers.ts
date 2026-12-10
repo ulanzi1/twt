@@ -20,6 +20,8 @@ import {
   type MemorialKinshipEntry,
   type MemorialKinshipRelation,
   type MemorialTakedownDriveResponse,
+  type MemorialTakedownKinshipRemovalInput,
+  type MemorialTakedownKinshipRemovalResponse,
   type MemorialTakedownMemberDrivesResponse,
   type MemorialTakedownOpenRequestsResponse,
   type MemorialTakedownOutcomeInput,
@@ -49,6 +51,8 @@ import { publicMemorialKinship, publicMemorialText } from '../public-pages/memor
 
 export const MEMORIAL_TAKEDOWN_REQUEST_RECORD_ACTION = 'memorial.takedown.request_record';
 export const MEMORIAL_TAKEDOWN_DECIDE_ACTION = 'memorial.takedown.decide';
+/** Story 11b.5b (KR2) — a named relative's own name removed from the shown family list (the payload hash ⛔ never holds a name). */
+export const MEMORIAL_TAKEDOWN_KINSHIP_REMOVE_ACTION = 'memorial.takedown.kinship_remove';
 
 /** The admin-write idempotency window (the drive-target / feature-flag precedent). */
 const IDEMPOTENCY_TTL_SECONDS = 24 * 60 * 60;
@@ -59,9 +63,26 @@ function sha256Hex(input: string): string {
   return createHash('sha256').update(input).digest('hex');
 }
 
+/** Story 11b.5b — the kinship removal's `shown_changed` (the existing code; its own sentence — ⛔ never the request's "close it" wording). */
+function kinshipShownChanged(): ConflictError {
+  return new ConflictError(
+    'The memorial on the page is no longer the one you were looking at — reload the drive before removing a name',
+    'memorial_takedown.shown_changed',
+  );
+}
+
 /** The ONE neutral 404 (an erased memorial, a drive with ⛔ no shown memorial, an unknown request). */
 function takedownNotFound(): NotFoundError {
   return new NotFoundError('Not found', 'memorial_takedown.not_found');
+}
+
+/** Story 11b.5b (KR2) — the entries of a decrypted list NOT left out (review omission or helpline removal), with their positions. */
+function visibleKinshipEntries(
+  entries: readonly MemorialKinshipEntry[],
+  leftOut: readonly number[],
+): { index: number; relation: MemorialKinshipRelation; name: string }[] {
+  const out = new Set(leftOut);
+  return entries.flatMap((e, index) => (out.has(index) ? [] : [{ index, relation: e.relation, name: e.name }]));
 }
 
 /** A Postgres CHECK violation (drizzle wraps the pg error). */
@@ -238,12 +259,14 @@ export function createMemorialTakedownHandlers(deps: AppDeps) {
         }
         // The SAME rows the public page gets (`publicMemorialKinship` — grouped, left-out entries absent, each name through `isolateMemorialBidi`;
         // ⛔ never an `inPhoto` tick). `[]` for ⛔ no list; `null` when the list could not be read.
+        // Story 11b.5b (KR5) — the helpline's removals join the review's omissions in the left-out input (the public read's union).
+        const leftOut = [...(read.shown.decision?.kinshipOmissions ?? []).map((k) => k.index), ...read.kinshipRemovedIndexes];
         let kinship: { relation: MemorialKinshipRelation; names: string[] }[] | null = [];
+        // KR2 — the entries VISIBLE now with their positions (raw names — the screen draws them with `bidiVisible`; ⛔ never `inPhoto`).
+        let kinshipEntries: { index: number; relation: MemorialKinshipRelation; name: string }[] | null = [];
         if (s.kinshipCiphertext !== null) {
-          kinship =
-            entries === null
-              ? null
-              : publicMemorialKinship(entries, (read.shown.decision?.kinshipOmissions ?? []).map((k) => k.index));
+          kinship = entries === null ? null : publicMemorialKinship(entries, leftOut);
+          kinshipEntries = entries === null ? null : visibleKinshipEntries(entries, leftOut);
         }
         shown = {
           submissionId: s.submissionId,
@@ -253,6 +276,7 @@ export function createMemorialTakedownHandlers(deps: AppDeps) {
           photoUrl,
           altText,
           kinship,
+          kinshipEntries,
         };
       }
 
@@ -399,6 +423,95 @@ export function createMemorialTakedownHandlers(deps: AppDeps) {
               throw err;
             } finally {
               await closeScopeTx(tx, txOk);
+            }
+          },
+        });
+      });
+    },
+
+    /**
+     * POST …/memorial-takedowns/drives/:poolId/kinship-removals — Story 11b.5b (KR2 / KR3 / KR4; `-428` PQ2 B, `-575`): remove ONE
+     * entry of the SHOWN version's family list at that person's own request. The step-up `memorial_takedown_kinship_removal` is the
+     * route's (always). The shown list is decrypted BEFORE the write (⛔ no KMS call under the pool lock — Trap 3) and its LENGTH
+     * passed in with the version it was decrypted for; the domain re-reads the chain under the lock and refuses, in order: ⛔ nothing
+     * shown / the deceased erased (`404`), a changed version (`409 shown_changed`), a position ⛔ not visible now (`409
+     * kinship_entry_not_shown`). ONE marker; the stored list is ⛔ never rewritten. The index is IN the idempotency namespace — a
+     * replay does ⛔ not compare the body, so the same key with another index must ⛔ not return the first result.
+     */
+    async removeKinship(request: FastifyRequest): Promise<MemorialTakedownKinshipRemovalResponse> {
+      const who = staffCtx(request);
+      const { poolId } = request.params as { poolId: string };
+      const input = request.body as MemorialTakedownKinshipRemovalInput;
+      const pariwarId = ids.pariwarId(who.pariwarIdStr);
+      const pool = ids.poolId(poolId);
+      return withIdempotency(request, `memorial-takedown:kinship-removal:${who.pariwarIdStr}:${poolId}:${input.index}`, async () => {
+        // ── (1) the version the operator was looking at — read in its own scope tx, decrypted AFTER it. ──
+        const tx = await openScopeTx(deps, who.pariwarIdStr);
+        let ok = false;
+        let shown: memorial.MemorialChainLink | null = null;
+        let erased = false;
+        try {
+          shown = memorial.shownMemorialLink(await memorial.readMemorialChain(tx.tx, { pariwarId, poolId: pool }));
+          erased = shown !== null && (await memorial.isDeceasedErased(tx.tx, pariwarId, shown.submission.deceasedMemberId));
+          ok = true;
+        } finally {
+          await closeScopeTx(tx, ok);
+        }
+        if (shown === null || erased) throw takedownNotFound();
+        if (shown.submission.submissionId !== input.shownSubmissionId) throw kinshipShownChanged();
+        let entryCount = 0;
+        if (shown.submission.kinshipCiphertext !== null) {
+          // A decrypt failure is a fault (⛔ never swallowed into "no list" — that would refuse a real request as `kinship_entry_not_shown`).
+          const plain = await decryptMemorialField(shown.submission.kinshipCiphertext, who.pariwarIdStr, deps.encryption);
+          // An erased list, or one that does not parse, takes the WHOLE memorial off the page (KL10) ⇒ nothing is shown.
+          if (plain === memberDomain.ANONYMIZED_SENTINEL) throw takedownNotFound();
+          const entries = parseMemorialKinship(plain);
+          if (entries === null) throw takedownNotFound();
+          entryCount = entries.length;
+        }
+
+        // ── (2) the write, under the pool lock, audited (chain only — the module's pattern). ──
+        const display = await operatorDisplay(who.actorId);
+        return audit.withCompensatingAudit(deps.servicePool, {
+          auditIntent: {
+            pariwarId,
+            actorId: who.actorId,
+            actorRole: null,
+            action: MEMORIAL_TAKEDOWN_KINSHIP_REMOVE_ACTION,
+            resourceLocator: `memorial-pool:${poolId}`,
+            // ⛔ Never the name or the relation — the pool, the version and the POSITION only.
+            requestPayloadHash: sha256Hex(
+              canonicalJsonStringify({ pool_id: poolId, shown_submission_id: input.shownSubmissionId, index: input.index }),
+            ),
+            traceId: request.requestContext.traceId ?? null,
+          },
+          mutate: async () => {
+            const wtx = await openScopeTx(deps, who.pariwarIdStr);
+            let txOk = false;
+            try {
+              const out = await memorial.recordMemorialKinshipRemoval(wtx.tx, {
+                pariwarId,
+                poolId: pool,
+                shownSubmissionId: input.shownSubmissionId,
+                entryCount,
+                index: input.index,
+                actorId: ids.userId(who.actorId),
+                actorDisplay: display,
+              });
+              if (!out.ok) {
+                switch (out.refusal) {
+                  case 'not_found':
+                    throw takedownNotFound();
+                  case 'shown_changed':
+                    throw kinshipShownChanged();
+                  case 'entry_not_shown':
+                    throw new ConflictError('That name is no longer on the page', 'memorial_takedown.kinship_entry_not_shown');
+                }
+              }
+              txOk = true;
+              return { removalId: out.removal.removalId, carried: out.carried };
+            } finally {
+              await closeScopeTx(wtx, txOk);
             }
           },
         });

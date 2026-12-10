@@ -4,7 +4,8 @@
 > member progress"*), for the field worker's own app (row `13-3b`, built, switched off in production).
 > ⭐ **Nothing is live.** The worker's list of people is switched off (`field_worker_people_list`); no field worker works in production.
 > **Before it is sent, two things are owed:**
-> (1) **BigDev reads the Hindi** in the table under Q1, Q3 and Q4 (new worker-facing words).
+> (1) **BigDev reads the Hindi** in the table under Q1, Q3 and Q4 (new worker-facing words). ✅ **DONE 2026-12-10** — BigDev: *"Hindi is ok"*
+> (all seven new lines as written, unchanged).
 > (2) The commands in E4 are run on the tip the note is sent from; an empty result is a finding.
 > E4 was run at writing (2026-12-10, on `3b3f6933` + this file): every command returned results; every quotation in E1 was found
 > verbatim in `.decision-log.md`. ⛔ This replaces the run on the sending tip.

@@ -1,5 +1,7 @@
 # Trustee Panel routing note — the "members brought in" page: when the first contribution must come, a member who asks to be forgotten, who may open the page, and a former worker's code
 
+> **Status: SENT and RULED 2026-12-10 — [Decision 2026-12-10-577](../../.decision-log.md#decision-2026-12-10-577)** (Trustee-ratified, DR + KB;
+> relayed by BigDev). The SENT line below is kept.
 > **Status: SENT 2026-12-10** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent is identical to this
 > file as committed at `f02cbd2d` (its only version). Owed item (1) — BigDev's read — is not separately recorded; item (2) — E4 on the sending
 > tip — was not re-run: the run at writing was on the same decision log and code (`f02cbd2d` added only records files). The original status
@@ -45,10 +47,22 @@ They are questions about people, ⛔ about code.
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-10 — Decision `2026-12-10-577` (Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new decision id.
-> ⭐ Everything below is then kept **unedited** as the questions **as they were put** ([[feedback_supersede_never_reinterpret]]).
+> As relayed by BigDev: *"by DR and KB / Q1 B, after they joined in. Q2 A, Q3  A, Q4 A"*.
+>
+> - **Q1 — B, "after they joined in"** (⛔ our suggestion, which was A): the member's first contribution must come in the monthly cycle after
+>   the one they joined in; a member who first contributes later never counts for the worker. A match of the plan's words as your ratified
+>   reading kept them. The worker's own app changes to match.
+> - **Q2 — A** (our suggestion — a match): the officers' list keeps an erased member's line without the name.
+> - **Q3 — A** (our suggestion — a match): both permissions confirmed as built, District Admins seeing their own district's numbers.
+> - **Q4 — A** (our suggestion — a match): the members list shows the code of a worker in any state — widens the active-only read for this
+>   list only.
+> - **T1–T3** drew no objection (silence, ⛔ approval of the words).
+>
+> ⚠ ⛔ NOT covered (see the decision): what a "monthly cycle" is in the system (the monthly alert or a calendar month); which cycle a Submit
+> day falls in; a member not asked to contribute in that next cycle.
+> Everything below is **unedited** — the questions **as they were put** ([[feedback_supersede_never_reinterpret]]).
 
 ---
 

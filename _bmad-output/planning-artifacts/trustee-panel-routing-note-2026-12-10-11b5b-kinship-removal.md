@@ -1,5 +1,7 @@
 # Trustee Panel routing note — a relative's own name off the memorial: does the request reach a newer version, an older version, or a child's parent?
 
+> **Status: SENT and RULED 2026-12-10 — [Decision 2026-12-10-575](../../.decision-log.md#decision-2026-12-10-575)** (Trustee-ratified, DR + KB;
+> relayed by BigDev: Q1 A, Q2 A, Q3 A). The SENT line below is kept.
 > **Status: SENT 2026-12-10** (BigDev: *"sent"*). The text sent is this file as committed in `7a495c49` (after the rebase onto `origin/main`
 > `00ed4c26`, `9ee57b43` — the same content). Not recorded: the channel and the send time. Owed item (1): BigDev's read is ⛔ not recorded
 > separately (the word was "sent"). Owed item (2): DONE — the E4 commands were re-run on the sending tip `7a495c49`; all returned the same
@@ -36,11 +38,16 @@ They are questions about people, ⛔ not about code.
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-10 — Decision `2026-12-10-575` (Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new decision
-> id. ⭐ Everything below is then kept **unedited** as the questions **as they were put** ([[feedback_supersede_never_reinterpret]]).
-
+> As relayed by BigDev: *"by DR and KB / Q1 A, Q2 A, Q3 A"*.
+>
+> - **Q1 — A** (told only) — ⚠ ⛔ not our suggestion (B); a MATCH of the ruled cost, and as built.
+> - **Q2 — A** (the name may come back; the reviewer is warned first) — ⚠ ⛔ not our suggestion (B); a MATCH, and as built.
+> - **Q3 — A** (the person only) — ⚠ ⛔ not our suggestion (B); a MATCH of the family's permission, and as built; ⛔ no v5 is needed.
+> - T1–T5 drew ⛔ no objection (silence, ⛔ not approval of the words).
+>
+> Everything below is **unedited** — the questions **as they were put** ([[feedback_supersede_never_reinterpret]]).
 ---
 
 # The questions

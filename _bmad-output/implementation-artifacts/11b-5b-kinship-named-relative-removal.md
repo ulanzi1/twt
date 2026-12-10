@@ -52,6 +52,7 @@ negator word (*not*, *no*, *never*, *none*). A ⛔ with no negator is a defect: 
 | **`-428` "Our readings" (⛔ not ratified)** | *"PQ2 B's helpline act removes ONE entry from the version shown; the family is told in the app that a name was removed at that person's request (PC1's 'the family is told in the app which entry and why'); ⛔ no mark on the page."* · *"⛔ No fifth reviewer reason is minted — the removal is a helpline act"* (RECLASSIFIED as our reading by `-428`'s dated note (3)). · *"Used for nothing else"* — the removal view is one of the memorial's own paths (AC10 of 11b.5a). |
 | **`-428` "does ⛔ not cover"** | counsel (*a named person's legal right to removal*); *who may ask under PQ2 B and how the helpline confirms the caller* — **the build's, with the cost accepted that it cannot prove identity** (KR3); *a person's own PHOTO removal (⛔ not asked)*; **a named person's own name inside the family's WORDS** (`-428` dated note (2) — `-391` item 7 still governs the words); In Memoriam. |
 | **`2026-10-31-431` KL14 (a)** (author-commit) | The row's comment block (verbatim in `sprint-status.yaml`, row `11b-5b-…`): one entry removed *"by submission + index"* from the version shown; ⛔ not a review reason; ⛔ no trace on the page — the public read and the take-down `shown` apply removals through 11b-5a's grouping helper's left-out input; the family told in the app (a new outcome line, ⛔ not `outcome.reason`); DESIGN POINTS (1)–(5) — each is homed below (KR5, KR7, KR3, AC10, KR12). |
+| **`2026-12-10-575`** (Trustee-ratified, DR + KB) — this story's note, *"Q1 A, Q2 A, Q3 A"* | **Q1 A** a newer version naming the person again: the reviewer TOLD only (KR9 (a-i)). **Q2 A** an older version that comes back after a Trust withdraw-approval may show the name; the reviewer is WARNED first (KR6 (b) + K-13 — the warning MUST be built). **Q3 A** the person only — ⛔ never a parent or guardian for a child (KR3); v4 ⑤B stands, ⛔ no v5. Each was our build's MATCH; ⚠ ⛔ not our suggestion (B). The author-commit is [`-574`](../../.decision-log.md) (KR1–KR12 as answered). |
 | **v4 permission ⑤B** (`packages/domain/src/memorial/authorisation-copy.ts` `'2026-10-31.v4-pending-hi-review'`, current) | Already PROMISES this: *"…the helpline will not remove it at anyone else's request — except that a person named in the family list may ask for their own name to be removed."* ⇒ v4 is ⛔ never live with the switch on unless THIS row is `done` (launch-gate Row 41 (r)). If this row is descoped, a v5 without ⑤B's exception is minted before go-live. ⚠ ⑤B is what the FAMILY agreed to at Send, and v4 can ⛔ never be edited: it names **the person** asking for **their own** name — anyone else asking (KR3's guardian case) goes beyond it. |
 
 ⭐ **What this story is, in one paragraph.** Story 11b.5a put an optional family list on the memorial: entries of one relation and one
@@ -101,7 +102,8 @@ removal from it, is never read by a claim, a nominee check, the choice of neighb
 ⭐ **Checked against the Niyamavali** (11b.5a's grep of 2026-10-30 — the rulebook defines no family of a deceased member and gives no
 purpose for recording relatives; its memorial passages are §6.5 and Part 10 item (c) only) — **re-run the grep at Task 0.1** (`family`,
 `relative`, `remov`, `memorial`, `helpline` in the main checkout's private `docs/legal/niyamavali.md`) and record the result here.
-Expected: **no conflict; the rulebook is silent on a relative's removal.** ⚠ The "used for nothing else" half stays mechanical: the new
+✅ **Re-run 2026-12-10 (recorded in `-574`): SILENT — ⛔ no conflict.** *family* 1 and *relative* 1 (both the claim-initiation line), *memorial*
+1 (the public outcomes line, consent-gated), *helpline* 2 and *remov* 4 (sanctions and rosters, unrelated); परिवार / रिश्तेदार / स्मृति / हटा 0. ⚠ The "used for nothing else" half stays mechanical: the new
 table joins 11b.5a's AC10 purpose pin (AC9 below).
 
 ## 🎯 What already EXISTS — read at `5af5d54d` (re-verify at Task 0.1)
@@ -210,7 +212,7 @@ about closing a request. ⛔ No free-text field anywhere (the module's no-note r
 grouped). Rejected — **(b)** a separate admin page (a second lookup flow for the same drive); **(c)** route it through the take-down
 request/outcome workflow (a 7-day nominee window and a call-back the relative cannot be given).
 
-### KR3 — Who may ask, and what the operator checks (`-428`: *"the build's, with the cost accepted that it cannot prove identity"*)
+### KR3 — Who may ask, and what the operator checks — ✅ the guardian case RULED `-575` Q3 A: the person only (`-428`: *"the build's, with the cost accepted that it cannot prove identity"*)
 ⭐ **(a)** The operator acts on a caller who says they are the person on that entry and asks for **their own** name to be removed. The
 input carries `callerAskedForOwnName: true` (the operator's attestation, like `calledBack: true`); the admin script (copy, KR11) says:
 ask the caller to say their name and their relation to the member; act only if both match an entry; ⛔ never read the list out to the
@@ -255,7 +257,7 @@ listed it (⚠ `shown.kinshipEntries` (KR2) is ⛔ not: its gaps in the indexes 
 ⛔ never public, accepted); removing the LAST visible entry removes the heading and the `<dl>` (11b.5a KL10's existing ≥ 1-row rule). ⛔ No change to
 `apps/public` (the wire shape is unchanged). **Cost:** none new. Rejected — filtering at the page (the wire would carry the name).
 
-### KR6 — The fall-back: an older version the page can fall back to — ⚠ a §0 question (PQ1 (b)), the build default is BigDev's
+### KR6 — The fall-back: an older version the page can fall back to — ✅ RULED `-575` Q2 A = (b) below (the shown version only; the reviewer warned)
 **The fact.** Two un-withdrawn approvals are reachable: v1 `approved_with_omissions` → the family may send v2 (`memorialCanSend` refuses
 only a clean `approved`, `status.ts:110-112`) → v2 approved (approving touches ⛔ no older version, `memorial-review/handlers.ts:340-355`).
 A Trust withdraw-approval withdraws ONLY its target (`review.ts:50-51`) ⇒ v1 is the version shown again (`MemorialReviewPage.tsx:390-392`
@@ -316,7 +318,7 @@ family's to reconsider; ⛔ not in scope). ⭐ **Row 11b-5c** (the member app's 
 removals through KR5's read: Task 9 annotates its row. Rejected — **(b) flag** (copy the row with a warning — a tap away from sending
 the name again; the omission is the safer default and the family is told).
 
-### KR9 — The reviewer of a later version is told (`-428`: *"the reviewer must be told"*)
+### KR9 — The reviewer of a later version is told — ✅ RULED `-575` Q1 A: (a-i) told only; (c) REQUIRED (Q2 A) (`-428`: *"the reviewer must be told"*)
 ⭐ **(a)** The review detail gains, per version, `kinshipRemovedOnRequest: { relation; name; removedAt; fromSubmissionId }[]` = every
 removal on ANY OLDER version of the chain (one row per removal — under KR6 (a) a carried marker is folded into its origin by
 `origin_removal_id`, ⛔ never shown twice; identical relation + name on several removals shown once with the earliest `removedAt`), and on
@@ -514,7 +516,7 @@ package — `pnpm --filter @twt/contracts …`); the source fence in the `apps/a
 **Then** `MEMORIAL_AUTHORSHIP_ENABLED` stays off (the take-down module, and so the new route, ignores it by design — 11b.4a MP13);
 Row 41 gets a dated annotation (this row `done` ⇒ (r)'s 11b-5b leg discharged; 11b-5c and the other legs open; ⛔ no criterion marked MET
 by this story beyond what is literally true) that also WIDENS (s) by name to K-1 / K-2 / K-9 / K-10's Hindi; every PQ1 limb still open is
-listed in that annotation as carried (⛔ not a go-live blocker unless BigDev made it one at Task 0.2); row 11b-5c's comment gains *"must apply
+listed in that annotation as carried (⛔ not a go-live blocker unless BigDev made it one at Task 0.2) — ✅ none is open: `-575` ruled all three; row 11b-5c's comment gains *"must apply
 kinship removals through `readPublicMemorial`'s `kinshipRemovedIndexes` (Story 11b.5b KR5/KR8)"*; the un-attested items (Story 0.9;
 device / TalkBack (non-blocking — `-568`) / real-browser passes of the operator screen; the Hindi review of K-1 / K-2 / K-9 / K-10) are
 recorded as carried, ⛔ not closed.
@@ -527,8 +529,8 @@ in its own container ([[project_known_livedb_test_failures]]), with `DATABASE_UR
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — Preflight and decisions (AC0)** ⛔ no code
-  - [ ] 0.1 `git fetch origin`; rebase onto `origin/main` if it moved; re-diff from `5af5d54d`; run STOP 1–6; re-take every number in the
+- [x] **Task 0 — Preflight and decisions (AC0)** ⛔ no code — ✅ DONE 2026-12-10 (v1.4)
+  - [x] 0.1 ✅ **Done 2026-12-10** — fetched; REBASED onto `origin/main` `00ed4c26` (13.3e landed — it touched `apps/admin/src/api/client.ts` and `emit-openapi.ts`, ⛔ no memorial path); STOP 1–6 clear (STOP 3's only hits are this story's own `-574` / `-575`); numbers: next decision `-576`, migration `0236` (`when` > `1797999900000`), catalog 69 (unchanged by this story); Niyamavali SILENT (Policy meaning). `git fetch origin`; rebase onto `origin/main` if it moved; re-diff from `5af5d54d`; run STOP 1–6; re-take every number in the
     header across all branches and worktrees (`git for-each-ref refs/heads refs/remotes` + `git show <ref>:…`); re-run the Niyamavali grep
     (Policy meaning); `grep -c '\bKR[0-9]' .decision-log.md` (expect 0).
   - [x] 0.2 ✅ **Done 2026-12-10** (answers verbatim under the Build decisions heading; v1.2). BigDev answers KR1–KR12 (each ⭐ or an alternative — incl. KR6's build default (b) MATCH / (a) WIDEN, KR7's shown-list
@@ -543,7 +545,7 @@ in its own container ([[project_known_livedb_test_failures]]), with `DATABASE_UR
     person themselves?"* — the one fact: *the request was made by one person about the version then on the page*; the ratified cost
     quoted verbatim; every option labelled MATCH / WIDEN against it, with a cost on every option; evidence last; E-commands RUN); commit
     **alone**; ⛔ never send.
-  - [ ] 0.4 Re-take the decision id; write the author-commit `-NNN`; commit **alone**.
+  - [x] 0.4 ✅ **Done 2026-12-10** — `-574` committed ALONE (`1d0c50f1`); the Panel then RULED `-575` (Q1 A, Q2 A, Q3 A — committed alone, `1f925cf4`). Re-take the decision id; write the author-commit `-NNN`; commit **alone**.
 - [ ] **Task 1 — Records** — sprint row `ready-for-dev` → `in-progress`; `deferred-work.md` dated lines (⛔ no "Closed by" before code): 11b.5a
   RD2 (*"homed by 11b.5b KR1 — marker table; ⛔ not closed until done"*), RD9 (the shapes this story touches), the counsel item (KR12 unchanged);
   ledger.
@@ -674,7 +676,7 @@ All 13.3d (field-worker numbers) — ⛔ no memorial code touched since 11b.5a. 
 - `epics.md`: ⛔ no story block for 11b.5b (the row was minted outside the epic's list — the 11b-2a / 11b-4a / 11b-5a precedent); the
   dated note under Story 11b.5 names this row.
 
-### Questions for BigDev (Task 0.2) — saved for the end
+### Questions for BigDev (Task 0.2) — ✅ ALL ANSWERED 2026-12-10 (see the Build decisions heading); PQ1 RULED by `-575`
 1. KR1–KR12: take each ⭐, or say which alternative.
 2. PQ1 — the §0 call on its three limbs (recommend: all three are the Panel's, one note): (a) may the reviewer act on the earlier
    request when a NEWER version names the person again (build ships told-only meanwhile — the MATCH); (b) does a removal reach an OLDER
@@ -706,3 +708,4 @@ All 13.3d (field-worker numbers) — ⛔ no memorial code touched since 11b.5a. 
 | 2026-12-10 | v1.1 | Validated (`bmad-create-story validate 11b.5b`, three read-only traces at `571fe17a` + a hand read of `-428` / `-431` / v4; BigDev: "all"): the route prefix `/api/v1/p/:pariwarId/…`; nothing shown / erased ⇒ `404 not_found`; a separate step-up context + the admin panel parameterised by the act; names kept off the purpose pin's stems and the policy in `memorial-rls.ts`; KR6 and KR3's guardian case moved into PQ1 as limbs (b) / (c) with MATCH / WIDEN labels (KR6's default now BigDev's); KR8 reads the HEAD's removal positions (`kinshipRemovedFromHead`), so a take-down or withdraw-approval cannot revive a name; duplicates removed together; KR7's shown-list failure rule; KR9 (c) at `WithdrawApprovalForm` + K-11 on the carrying version; copy keys `memorial.detail.*`, K-6 person-only, K-9–K-16 added; Row 41 (s) widened at Task 9; gate script names; ledger `2026-12-10d`. A review of the patch diff itself (BigDev's standing rule) then corrected it: one entry per act (an identical second entry may be a second person — removing both would widen `-428`'s "that one name"; K-12 asks the caller instead); the withdraw-approval banner fed by a server field `kinshipReturnsOnFallback` (K-13); the removal's own step-up prompt and error lines (K-14–K-16); K-9's trigger `earlierApprovalStands`; Hindi K-10 in the file's style; pointers. |
 | 2026-12-10 | v1.2 | Task 0.2 done — BigDev's answers recorded verbatim: PQ1 all three limbs to the Panel; KR6 (b) shown version only; KR7 blank removal lines; KR10 no undo; KR1–KR5, KR8, KR9, KR12 as recommended; copy K-1…K-16 approved. Ledger `2026-12-10e`. |
 | 2026-12-10 | v1.3 | Task 0.3 done — the Panel note written (Q1 a newer version, Q2 an older version, Q3 a parent for a child; suggests B on each, built A meanwhile) and SENT by BigDev. The branch REBASED onto `origin/main` `00ed4c26` (Story 13.3e landed; backup `backup/11b-5b-pre-rebase-2026-12-10`); this branch's ledger labels RELABELLED `-10c`→`-10d`, `-10d`→`-10e`, `-10e`→`-10f` (`main` holds 13-3e's `-10c`); the version rows above keep the labels they were written with. Numbers re-taken: next decision `-574`, migration `0236` (`0235` now on `main`, `when` > `1797999900000`), catalog 69 on `main` (unchanged by this story). Ledger `2026-12-10g`. |
+| 2026-12-10 | v1.4 | The Panel RULED `-575` (DR + KB): *"Q1 A, Q2 A, Q3 A"* — told only; the name may come back with the reviewer warned; the person only — each the MATCH already built (⚠ ⛔ not our suggestion B). `-574` (author-commit) and `-575` committed alone. Task 0 DONE: 0.1 re-run after the rebase (STOP 1–6 clear; Niyamavali SILENT, recorded in Policy meaning), 0.4 ticked. The KR3 / KR6 / KR9 headings carry the ruling; the K-13 withdraw-approval warning is now required by Q2 A. Next decision `-576`. Ledger `2026-12-10h`. |

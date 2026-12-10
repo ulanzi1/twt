@@ -1,6 +1,10 @@
 # Trustee Panel routing note — the "members brought in" page: when the first contribution must come, a member who asks to be forgotten, who may open the page, and a former worker's code
 
-> **Status: WRITTEN 2026-12-10, ⛔ SENT.** Written for row `13-4` (the officers' page of the members each field worker brought in — the
+> **Status: SENT 2026-12-10** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent is identical to this
+> file as committed at `f02cbd2d` (its only version). Owed item (1) — BigDev's read — is not separately recorded; item (2) — E4 on the sending
+> tip — was not re-run: the run at writing was on the same decision log and code (`f02cbd2d` added only records files). The original status
+> line follows.
+> **Status (as written): WRITTEN 2026-12-10, ⛔ SENT.** Written for row `13-4` (the officers' page of the members each field worker brought in — the
 > list you ruled on 27 November, [Decision 2026-11-27-522](../../.decision-log.md#decision-2026-11-27-522) F3), ⛔ yet built. BigDev's build
 > decisions for it are [Decision 2026-12-10-576](../../.decision-log.md#decision-2026-12-10-576). Each part is built on the suggestion marked
 > *(as built)*.

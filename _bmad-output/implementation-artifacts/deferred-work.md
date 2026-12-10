@@ -4,6 +4,16 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: the landing of 11b-5b-kinship-named-relative-removal.md (2026-12-10, PR #387, `00ed4c26..ad83cdd8`, 21 commits, `scripts/land.sh 387`; `ci.yml` on the PR tip 42/42; `main`'s own run 42/42 on attempt 2)
+
+> Story 11b.5b, written after the landing and after `main`'s run finished green (attempt 1 red on one lock-timeout test in an untouched claims spec — recorded in the story). Nothing new is deferred by the landing itself; the items below stand, each NOT closed:
+>
+> - `11b.5b-KD1..KD6` (the dev-story's recorded gaps and costs) and `11b.5b-CR-D1..D4` (the code review's; D4 — the K-2 note is lost when the family screen remounts — wants BigDev's call on what the family is told).
+> - Row `11b-5c-member-app-shows-the-memorial` (`backlog`) must apply the kinship removals through `readPublicMemorial`'s `kinshipRemovedIndexes` — ⛔ never show a removed name.
+> - launch-gate Row 41: (s) the non-author Hindi review of K-1 / K-2 / K-9 / K-10, (t), a REAL screen-reader pass of the admin screens and the TalkBack legs (non-blocking — `-568`); `400` / `429` on the removal route have no approved sentence.
+
+---
+
 ## Deferred from: code review of 11b-5b-kinship-named-relative-removal.md (2026-12-10, HEAD 6b965a7f, merge-base 00ed4c26)
 
 > Story 11b.5b code review (chunked 1–4; read-only; 25 patches written to the story's `### Review Findings`, 2 deferrals below; D1 / D2 resolved by BigDev as P25 / P17). ⛔ Not closed.

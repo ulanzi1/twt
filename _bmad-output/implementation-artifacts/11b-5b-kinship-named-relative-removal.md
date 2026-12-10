@@ -34,7 +34,7 @@ section number only; ⛔ never paste its text into a tracked file.
 
 # Story 11b.5b: Kinship — a Named Relative's Own Name Removed through the Helpline
 
-Status: review
+Status: done
 
 ## ⭐ GLYPH REGISTER — read this before any clause below
 
@@ -998,6 +998,10 @@ All 11 (R3-1 … R3-11) applied by two forks on disjoint files (the admin remova
 - [x] [Review][Defer] Body validation runs before the guards on the new route, so a malformed body from an unauthenticated / wrong-role / other-Pariwar caller gets `400` with Zod detail instead of `401` / `403` / `404` [`apps/api/src/modules/memorial-takedown/routes.ts`] — deferred, pre-existing: the module's outcome route has the same shape (schema validation precedes `preHandler`); `actor-denial.spec` posts only valid payloads.
 - [x] [Review][Defer] A lost response with no `Idempotency-Key` makes a committed removal look like an error (the retry gets `409 kinship_entry_not_shown`) [`apps/api/src/modules/memorial-takedown/handlers.ts` `withIdempotency`] — deferred, pre-existing: the header is opt-in in the shared helper; the admin client sends one (P17 keeps it across a lost response).
 
+### Landing
+
+LANDED on `main` by fast-forward (BigDev: *"land it when github CI is green"*): PR #387 MERGED 2026-12-10T17:19:58Z, `00ed4c26..ad83cdd8`, 21 commits, SHAs unchanged (⛔ merge commit, ⛔ squash), `scripts/land.sh 387` (five checks green: OPEN to main; `ci.yml` run 48595782235 success, 42/42 jobs, on exactly `ad83cdd8`; a clean fast-forward; no run in progress on main; the newest finished main run green). `main`'s OWN run for the landing push (48602728918, `ad83cdd8`): ATTEMPT 1 — 41 / 42: the integration job red on ONE test of 4,085 — `apps/api/tests/integration/claims/cycle-freeze.spec.ts` (⛔ a file this branch does not touch; its `ddl` helper, line 66, was cancelled by a Postgres lock timeout `55P03`, the known test-DDL flake class); re-ran ONLY the failed job — ATTEMPT 2 — 42 / 42 success. `code-escrow-mirror` FAILED on its known cause (the mirror secret is not wired), ⛔ this story's. The row `11b-5b-kinship-named-relative-removal` is `done` (done means landed). ⚠ NOTHING IS LIVE (Row 41 open; the memorial is dark behind `MEMORIAL_AUTHORSHIP_ENABLED`).
+
 ## Change Log
 | Date | Version | Change |
 |---|---|---|
@@ -1015,3 +1019,4 @@ All 11 (R3-1 … R3-11) applied by two forks on disjoint files (the admin remova
 | 2026-12-10 | v1.11 | ANDROID EMULATOR PASS (a fork; Pixel_9; the real API; a fresh throwaway DB): outcome K-1 / K-9 / K-10 and the family screen's K-2 PASS in hi + en; R2-7 live (Next → Back keeps K-2; an edit clears it); font 2.0 PASS in hi (en not re-run); announce PARTIAL (a live region, TalkBack-off events carry no text); TalkBack not run (non-blocking, `-568`). No defect in the code under test; five observations recorded, none changed. Row stays `review`. Ledger `2026-12-10p`. |
 | 2026-12-10 | v1.12 | Code review ROUND 3 over round 2's patches (three layers; 0 decisions, 11 patches R3-1 … R3-11, 2 deferrals `11b.5b-CR-D3` / `-D4`, ≈6 dismissed) — BigDev: option 1, all 11 applied and COMMITTED `44b1840e` (not pushed): a committed removal is always confirmed; Cancel enabled during a verify; one flag per reviewer sentence (`kinshipRemovalsIncomplete` card / `kinshipReturnsIncomplete` form, K-18a / K-18b unchanged); the handler wiring now has live legs. `ci:local` 42 / 42 on the first run on a recreated database. Not run: the round-3 admin changes in a real browser; a screen reader; font 2.0 on admin. Row stays `review`. Ledger `2026-12-10q`. |
 | 2026-12-10 | v1.13 | REAL-BROWSER PASS COMPLETED on the final code (legs J1–J11; a fork, the Mac's Chrome, a fresh throwaway DB, a fault proxy in front of the real API): PASS throughout — a REAL mid-flight Cancel click during a verify (no removal, zero markers), the done line + the moved line, one key across 403 / 503 / manual Confirm, the gone notice by cause, Send disabled while verifying, focus on the final code, the split flags K-18a / K-18b on a real route, the take-down regression; J5 and J10 are SIMULATIONS (a fetch-boundary TypeError; CSS zoom). One surprise: a total origin outage is caught by the admin's session guard before K-17 (existing behaviour). Not run: a screen reader, browser zoom, hidden-tab. No defect found. Row stays `review`. Ledger `2026-12-10r`. |
+| 2026-12-10 | v1.14 | LANDED on `main` by fast-forward — PR #387, `00ed4c26..ad83cdd8`, 21 commits, `scripts/land.sh 387`; `ci.yml` 42 / 42 on the PR tip; `main`'s own run 42 / 42 on attempt 2 (attempt 1: one integration test red on a lock timeout in an untouched claims spec — recorded). Status `review` -> `done`; Row 41 (r)'s 11b-5b leg annotated; deferred-work landing section. Ledger `2026-12-10s`. |

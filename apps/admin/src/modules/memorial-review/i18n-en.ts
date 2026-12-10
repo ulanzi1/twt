@@ -120,6 +120,14 @@ const EN: Record<string, string> = {
   'memorial.detail.kinshipRemovedEarlier': 'Earlier, at their own request, the helpline removed these names from the family list:',
   'memorial.detail.kinshipSameAsRemoved': 'Asked to be removed earlier',
   'memorial.detail.kinshipRemovedHere': 'Removed by the helpline at this person\'s request',
+  // Code review P25 — K-18a / K-18b, ✅ APPROVED by BigDev 2026-12-10 (his wording: card option 1 and form option 1, each with a
+  // closing "try after sometime" line): shown when a family list could not be read, so the removal notes ([] otherwise) may be
+  // missing names. TWO sentences, one per place: the card (beside K-3 / K-4) and the withdraw form (beside K-13 — where the risk is
+  // that a removed name comes back).
+  'memorial.detail.kinshipRemovalsIncomplete':
+    'Some names on an earlier list couldn\'t be loaded. A name the helpline removed at someone\'s request may be missing from this page. Try after sometime.',
+  'memorial.withdraw.kinshipRemovalsIncomplete':
+    'We couldn\'t load every earlier list. If you withdraw, a name someone asked to have removed could come back on the page, and we can\'t tell you which. You may want to try after sometime.',
   'memorial.detail.declaration':
     'The sender has declared they are the parent or guardian of every child named or shown, or have that person’s agreement, and that every adult named has agreed.',
   'memorial.decide.kinship': 'The family list',

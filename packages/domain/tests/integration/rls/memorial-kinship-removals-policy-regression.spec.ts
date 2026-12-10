@@ -6,8 +6,10 @@
 //   · RLS — positive, the leak invariant, write isolation (42501), fail-closed with ⛔ no scope; UPDATE and DELETE refused.
 //   · the foreign keys — the version is THIS Pariwar's and THIS pool's.
 //   · the CHECKs — `entry_index` in 0..19 (`MEMORIAL_KINSHIP_MAX_ENTRIES`), a display name; ONE removal per (submission, entry).
-//   · the splice pin (11b.5a RD2) — a marker leaves the submission's `kinship_ciphertext` byte-identical (the domain write's own leg is
-//     in `tests/integration/memorial/kinship-removal.spec.ts`).
+//   · the TRIGGER-ABSENCE half of the splice pin (11b.5a RD2) — a raw marker INSERT leaves the submission's `kinship_ciphertext`
+//     byte-identical, so it goes RED only if a trigger on this table rewrites the list (leg (d) also asserts there is none). ⛔ It does
+//     NOT pin that the writer never splices: that leg is `recordMemorialKinshipRemoval`'s own, "AC1 — the splice pin" in
+//     `tests/integration/memorial/kinship-removal.spec.ts` (Story 11b.5b code review P5).
 // Live DB only — skips when DATABASE_URL is unset. Per-test BEGIN/ROLLBACK (setupLiveDb); seeds as the superuser before scope.
 
 import { randomUUID } from 'node:crypto';
@@ -245,8 +247,8 @@ describe.skipIf(!hasDatabase)('0236 — memorial_kinship_removals: RLS, FKs, CHE
     });
   });
 
-  describe('the splice pin (11b.5a RD2 — remove by marker, ⛔ never splice)', () => {
-    it('(k) a marker leaves the submission\'s kinship_ciphertext byte-identical', async () => {
+  describe('the splice pin, trigger-absence half (11b.5a RD2 — the writer\'s own splice leg is in the domain spec)', () => {
+    it('(k) a raw marker INSERT leaves the submission\'s kinship_ciphertext byte-identical (RED only if a trigger rewrites it)', async () => {
       const { client } = getTx();
       const a = await seedWorld(PARIWAR_A);
       const before = await client.query<{ k: string }>(`SELECT kinship_ciphertext AS k FROM memorial_submissions WHERE submission_id = $1`, [a.submissionId]);

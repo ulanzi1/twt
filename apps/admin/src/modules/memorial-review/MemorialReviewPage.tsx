@@ -397,6 +397,7 @@ function MemorialReviewDetail({ pariwarId, submissionId }: MemorialReviewDetailP
               targetLabel={withdrawTargetAt < 0 ? null : versionLabel(data.chain, withdrawTargetAt)}
               declared={withdrawTargetAt >= 0 && data.chain[withdrawTargetAt]!.guardianDeclaration}
               returnsOnFallback={withdrawTargetAt >= 0 ? data.chain[withdrawTargetAt]!.kinshipReturnsOnFallback : []}
+              removalsIncomplete={withdrawTargetAt >= 0 && data.chain[withdrawTargetAt]!.kinshipRemovalsIncomplete}
               withdraw={withdraw}
               actionPending={actionPending}
               onStart={() => {
@@ -450,6 +451,13 @@ function VersionCard({
           words above are drawn when they did decrypt; this line says the version is not whole, and the form below is withheld —
           else a list-only failure would show the words, leave the list out and offer a form the API answers with a 500. */}
       {v.body !== null && v.unavailable !== null && <p role="status">{t('memorial.detail.partUnavailable')}</p>}
+      {/* Code review P25 — the removal notes below (K-3 / K-4) or the withdraw warning (K-13) could ⛔ not be computed in full: say so,
+          so an empty list is never read as "nobody was removed". */}
+      {v.kinshipRemovalsIncomplete && (
+        <p role="note" data-testid="memorial-kinship-removals-incomplete" className="text-sm font-bold">
+          {t('memorial.detail.kinshipRemovalsIncomplete')}
+        </p>
+      )}
       {/* Story 11b.5a (KL12) — the family list, under the words and before the photo; each name shown with its hidden
           direction controls visible (R13's helper). */}
       {v.kinship !== null && (
@@ -965,6 +973,7 @@ function WithdrawApprovalForm({
   onStart,
   declared,
   returnsOnFallback,
+  removalsIncomplete,
 }: {
   /** KL16 — the TARGET version's `guardianDeclaration` (the label and the guidance on its reason select). */
   declared: boolean;
@@ -973,6 +982,8 @@ function WithdrawApprovalForm({
    * would come back still shows (`kinshipReturnsOnFallback` on the target). ⛔ No client-side name matching.
    */
   returnsOnFallback: MemorialReviewVersion['kinshipReturnsOnFallback'];
+  /** Code review P25 — the SERVER could not read every list, so `returnsOnFallback` may be missing names (the warning must ⛔ fail open). */
+  removalsIncomplete: boolean;
   targetSubmissionId: string;
   /** "Version 1 of 2 · Sent …" for the version being withdrawn; `null` if it is not in the chain (never expected). */
   targetLabel: string | null;
@@ -995,6 +1006,11 @@ function WithdrawApprovalForm({
         </p>
       )}
       <p className="text-sm opacity-70">{t('memorial.withdraw.hint')}</p>
+      {removalsIncomplete && (
+        <p role="note" data-testid="memorial-withdraw-kinship-incomplete" className="mt-2 text-sm font-bold">
+          {t('memorial.withdraw.kinshipRemovalsIncomplete')}
+        </p>
+      )}
       {returnsOnFallback.length > 0 && (
         <div role="note" data-testid="memorial-withdraw-kinship-returns" className="mt-2 rounded border p-2 text-sm">
           <p className="font-bold">{t('memorial.withdraw.kinshipReturns')}</p>

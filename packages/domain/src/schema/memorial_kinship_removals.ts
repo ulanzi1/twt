@@ -5,8 +5,9 @@
 // Tier-1 ciphertext, so a position is stable. Every reader of the version shown passes the markers of THAT submission to the grouping
 // helper's left-out input. The removal holds for the version it was made on only (`-575` Q2 A — ⛔ no carried marker).
 //
-// APPEND-ONLY (⛔ no UPDATE, ⛔ no DELETE grant; ⛔ no undo — KR10 (a)). ⛔ No personal data: ids, an index, a timestamp and the
-// operator's display snapshot — ⛔ no name, ⛔ no relation, ⛔ no caller detail. TENANT-ISOLATED; RLS in policies/memorial-rls.ts.
+// APPEND-ONLY (⛔ no UPDATE, ⛔ no DELETE grant; ⛔ no undo — KR10 (a)). ⛔ No family data: ids, an index, a timestamp — and the
+// operator's display NAME snapshot (a staff name kept as governance history, as 0187's are; ⛔ never scrubbed) — ⛔ no relative's
+// name, ⛔ no relation, ⛔ no caller detail. TENANT-ISOLATED; RLS in policies/memorial-rls.ts.
 
 import { sql } from 'drizzle-orm';
 import { check, foreignKey, index, integer, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';

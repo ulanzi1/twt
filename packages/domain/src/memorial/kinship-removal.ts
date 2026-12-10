@@ -13,7 +13,8 @@
 // refusal order. ⛔ Nothing here decrypts: the API decrypts the shown list BEFORE the transaction (⛔ no KMS call under the lock —
 // `submission.ts` header) and passes its LENGTH in with the submission it decrypted; the lock re-check of `shownSubmissionId` binds
 // the two.
-// ⛔ No personal data is written: ids, an index, a timestamp and the operator's display snapshot.
+// ⛔ No family data is written: ids, an index, a timestamp — and the operator's display NAME snapshot, kept as governance history
+// (the 0187 convention: staff display snapshots, ⛔ not scrubbed; the append-only grants allow no UPDATE).
 
 import type { Db } from '../db.js';
 import type { PariwarId, PoolId, UserId } from '../ids/index.js';
@@ -59,8 +60,11 @@ export async function recordMemorialKinshipRemoval(
   if (shown === null) return { ok: false, refusal: 'not_found' };
   if (await isDeceasedErased(db, pariwarId, shown.submission.deceasedMemberId)) return { ok: false, refusal: 'not_found' };
   if (shown.submission.submissionId !== input.shownSubmissionId) return { ok: false, refusal: 'shown_changed' };
-  const { index } = input;
-  if (!Number.isInteger(index) || index < 0 || index >= input.entryCount) return { ok: false, refusal: 'entry_not_shown' };
+  const { index, entryCount } = input;
+  // The count is the CALLER's (the API decrypted the list) — ⛔ trusted for nothing but a range: a non-integer or negative count (NaN
+  // makes `index >= entryCount` false) is refused here, ⛔ never left to reach the `entry_index` CHECK as a raw `23514`.
+  if (!Number.isInteger(entryCount) || entryCount < 0) return { ok: false, refusal: 'entry_not_shown' };
+  if (!Number.isInteger(index) || index < 0 || !(index < entryCount)) return { ok: false, refusal: 'entry_not_shown' };
   if ((shown.decision?.kinshipOmissions ?? []).some((k) => k.index === index)) return { ok: false, refusal: 'entry_not_shown' };
   const removals = await readMemorialKinshipRemovals(db, { pariwarId, poolId });
   if (kinshipRemovedIndexesOf(removals, shown.submission.submissionId).includes(index)) {

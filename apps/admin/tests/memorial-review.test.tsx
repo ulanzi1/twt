@@ -62,6 +62,7 @@ function version(over: Partial<MemorialReviewVersion> = {}): MemorialReviewVersi
     kinshipRemovedOnRequest: [],
     kinshipRemovedHere: [],
     kinshipReturnsOnFallback: [],
+    kinshipRemovalsIncomplete: false,
     hasPhoto: false,
     photoUrl: null,
     guardianDeclaration: false,
@@ -1293,6 +1294,113 @@ describe('Story 11b.5b — removals at a named person\'s own request, on the rev
       "If you withdraw this approval, the page goes back to an earlier version that still shows these names, removed at the person's own request:",
     );
     expect(warn).toHaveTextContent('परीक्षा-पुत्र एक');
+  });
+
+  it('P23 — K-13 reads the TARGET version\'s fields: a chain whose target is neither the first nor the last version', async () => {
+    const SUB_A = '77777777-7777-4777-8777-777777777777';
+    const only = (name: string) => [{ relation: 'son' as const, name }];
+    render1(
+      detail({
+        submissionId: SUB_NEWER,
+        canDecide: true,
+        canWithdrawApproval: true,
+        withdrawApprovalTargetId: SUB, // the MIDDLE version — ⛔ chain[0] and ⛔ chain[length - 1] are both the wrong ones
+        chain: [
+          approvedVersion({ submissionId: SUB_A, sentAt: '2026-10-18T10:00:00.000Z', kinshipReturnsOnFallback: only('पहला-पुत्र') }),
+          approvedVersion({ submissionId: SUB, sentAt: '2026-10-20T10:00:00.000Z', kinshipReturnsOnFallback: only('बीच-का-पुत्र') }),
+          version({ submissionId: SUB_NEWER, sentAt: '2026-10-22T10:00:00.000Z', kinshipReturnsOnFallback: only('आख़िरी-पुत्र') }),
+        ],
+      }),
+    );
+    const form = await screen.findByTestId('memorial-withdraw-form');
+    const warn = within(form).getByTestId('memorial-withdraw-kinship-returns');
+    expect(warn).toHaveTextContent('बीच-का-पुत्र');
+    expect(warn).not.toHaveTextContent('पहला-पुत्र');
+    expect(warn).not.toHaveTextContent('आख़िरी-पुत्र');
+  });
+
+  describe('⭐ R2-8 (P23) — the withdraw form reads the TARGET version\'s `guardianDeclaration`, ⛔ not the first or the last version\'s', () => {
+    const SUB_A = '77777777-7777-4777-8777-777777777777';
+    const CHILD_GUIDANCE = 'Use this only where something in the memorial itself shows the sender’s declaration cannot cover the child; the family is told why.';
+    // The decision form is off (`canDecide: false`) so the ONLY reason select on the page is the withdrawal's.
+    const chainWith = (declared: [boolean, boolean, boolean]) =>
+      detail({
+        submissionId: SUB_NEWER,
+        canDecide: false,
+        canWithdrawApproval: true,
+        withdrawApprovalTargetId: SUB, // the MIDDLE version
+        chain: [
+          approvedVersion({ submissionId: SUB_A, sentAt: '2026-10-18T10:00:00.000Z', guardianDeclaration: declared[0] }),
+          approvedVersion({ submissionId: SUB, sentAt: '2026-10-20T10:00:00.000Z', guardianDeclaration: declared[1] }),
+          version({ submissionId: SUB_NEWER, sentAt: '2026-10-22T10:00:00.000Z', guardianDeclaration: declared[2] }),
+        ],
+      });
+    it('the target declared, the first and the last NOT ⇒ the form carries the child label and the guidance', async () => {
+      render1(chainWith([false, true, false]));
+      const form = await screen.findByTestId('memorial-withdraw-form');
+      expect(within(form).getByTestId('memorial-child-guidance')).toHaveTextContent(CHILD_GUIDANCE);
+      expect(within(form).getByRole('option', { name: 'Names or shows a child the declaration cannot cover' })).toBeInTheDocument();
+    });
+    it('the target NOT declared, the first and the last declared ⇒ the form carries neither (the other half: a mutant that always says "declared" fails here)', async () => {
+      render1(chainWith([true, false, true]));
+      const form = await screen.findByTestId('memorial-withdraw-form');
+      expect(within(form).queryByTestId('memorial-child-guidance')).toBeNull();
+      expect(within(form).queryByRole('option', { name: 'Names or shows a child the declaration cannot cover' })).toBeNull();
+    });
+  });
+
+  describe('P25 — an unreadable list is said, ⛔ never shown as a clean read', () => {
+    // K-18a (the card) and K-18b (the withdraw form) — BigDev's approved wording; ⛔ two sentences, so a swap of the two keys is RED.
+    const CARD_SENTENCE =
+      "Some names on an earlier list couldn't be loaded. A name the helpline removed at someone's request may be missing from this page. Try after sometime.";
+    const FORM_SENTENCE =
+      "We couldn't load every earlier list. If you withdraw, a name someone asked to have removed could come back on the page, and we can't tell you which. You may want to try after sometime.";
+    it('the version card and the withdraw form carry the sentence when the SERVER flags the target', async () => {
+      render1(
+        detail({
+          canDecide: false,
+          canWithdrawApproval: true,
+          withdrawApprovalTargetId: SUB,
+          chain: [approvedVersion({ kinship: LIST, kinshipRemovalsIncomplete: true })],
+        }),
+      );
+      const form = await screen.findByTestId('memorial-withdraw-form');
+      expect(within(form).getByTestId('memorial-withdraw-kinship-incomplete')).toHaveTextContent(FORM_SENTENCE);
+      expect(screen.getByTestId('memorial-kinship-removals-incomplete')).toHaveTextContent(CARD_SENTENCE);
+      // It is a NOTE beside the warning, ⛔ not instead of it: an empty fall-back list still draws no names.
+      expect(within(form).queryByTestId('memorial-withdraw-kinship-returns')).toBeNull();
+    });
+    it('a clean read draws neither (the flag false)', async () => {
+      render1(
+        detail({
+          canDecide: false,
+          canWithdrawApproval: true,
+          withdrawApprovalTargetId: SUB,
+          chain: [approvedVersion({ kinship: LIST, kinshipRemovalsIncomplete: false })],
+        }),
+      );
+      await screen.findByTestId('memorial-withdraw-form');
+      expect(screen.queryByTestId('memorial-kinship-removals-incomplete')).toBeNull();
+      expect(screen.queryByTestId('memorial-withdraw-kinship-incomplete')).toBeNull();
+    });
+    it('the form reads the TARGET version\'s flag, ⛔ not the first or last version\'s', async () => {
+      const SUB_A = '77777777-7777-4777-8777-777777777777';
+      render1(
+        detail({
+          submissionId: SUB_NEWER,
+          canDecide: true,
+          canWithdrawApproval: true,
+          withdrawApprovalTargetId: SUB,
+          chain: [
+            approvedVersion({ submissionId: SUB_A, sentAt: '2026-10-18T10:00:00.000Z' }),
+            approvedVersion({ submissionId: SUB, sentAt: '2026-10-20T10:00:00.000Z', kinshipRemovalsIncomplete: true }),
+            version({ submissionId: SUB_NEWER, sentAt: '2026-10-22T10:00:00.000Z' }),
+          ],
+        }),
+      );
+      const form = await screen.findByTestId('memorial-withdraw-form');
+      expect(within(form).getByTestId('memorial-withdraw-kinship-incomplete')).toHaveTextContent(FORM_SENTENCE);
+    });
   });
 
   it('⛔ no warning when the server says nothing would come back with a removed name', async () => {

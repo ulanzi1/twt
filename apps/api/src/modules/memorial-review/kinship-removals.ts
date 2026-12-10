@@ -12,6 +12,12 @@ import type { MemorialKinshipEntry, MemorialKinshipRelation } from '@twt/contrac
 export interface ReviewKinshipVersionInput {
   readonly submissionId: string;
   readonly list: readonly MemorialKinshipEntry[] | null;
+  /**
+   * ⭐ R2-6 — `list === null` because the list could ⛔ NOT be read (a decrypt or parse failure), ⛔ not because the version never
+   * carried one (every pre-11b.5a memorial has none). The two look alike in `list`; only THIS says which. Only a list that was
+   * UNREADABLE makes the reviewer's removal notes incomplete — a version with no list has nothing to come back and nothing removed.
+   */
+  readonly listUnreadable: boolean;
   readonly omittedIndexes: readonly number[];
   /** An `approved` / `approved_with_omissions` decision with ⛔ no withdrawal — a version the page can show. */
   readonly standingApproval: boolean;
@@ -30,6 +36,13 @@ export interface ReviewKinshipRemovalFields {
   /** Per entry of the version's own list (same order); `[]` when the list is `null`. */
   readonly sameAsRemoved: boolean[];
   readonly kinshipReturnsOnFallback: { relation: MemorialKinshipRelation; name: string }[];
+  /**
+   * ⭐ The fields above could ⛔ NOT be computed in full: a marker's name lives only in ITS version's list, and that list (or the
+   * returning version's, for K-13) was unreadable. Without this the reviewer sees `[]` — the same as "nobody was ever removed" —
+   * and can republish a name someone asked off (code review P25; `-575` Q1 A / Q2 A: the reviewer is told, so the telling must
+   * not fail OPEN).
+   */
+  readonly kinshipRemovalsIncomplete: boolean;
 }
 
 const same = (a: { relation: string; name: string }, b: { relation: string; name: string }): boolean =>
@@ -71,11 +84,20 @@ export function reviewKinshipRemovalFields(
   return versions.map((v, i) => {
     // (a) every removal on an OLDER version — one row per (relation, name), the earliest `removedAt`.
     const earlier: ReviewKinshipRemovalFields['kinshipRemovedOnRequest'] = [];
+    // P25 — a marker whose name cannot be read says NOTHING to this version's reader, ⛔ not "nobody was removed". Only a version
+    // that draws a list at all (K-3 / K-4 live inside the list block) can be told something it cannot be shown.
+    let incomplete = false;
     for (const r of sorted) {
       const at = indexOf.get(r.submissionId);
       if (at === undefined || at >= i) continue;
       const e = removedEntry(versions, r);
-      if (e === null || earlier.some((x) => same(x, e))) continue;
+      if (e === null) {
+        // A marker can only have been written against a list the writer was given (it takes the list's length and refuses a
+        // position outside it), so a marker whose own version now has no readable list means that list is UNREADABLE — ⛔ `none`.
+        if (v.list !== null) incomplete = true;
+        continue;
+      }
+      if (earlier.some((x) => same(x, e))) continue;
       earlier.push({ relation: e.relation, name: e.name, removedAt: r.removedAt.toISOString(), fromSubmissionId: r.submissionId });
     }
     const kinshipRemovedHere = sorted
@@ -88,6 +110,11 @@ export function reviewKinshipRemovalFields(
     const kinshipReturnsOnFallback: ReviewKinshipRemovalFields['kinshipReturnsOnFallback'] = [];
     if (i === withdrawTargetIndex && returning >= 0) {
       const back = versions[returning]!;
+      // P25 — the returning version's visible set cannot be known when its list is unreadable, and a removal's name cannot be
+      // known when ITS version's list is: either way the (empty) warning below is ⛔ "nothing would come back". ⭐ R2-6: the
+      // returning version is flagged on `listUnreadable` ONLY — a version that never had a list shows nothing when it comes back,
+      // and a note "we could not read it" on healthy data teaches reviewers to ignore the note when it is real.
+      if (back.listUnreadable && sorted.some((r) => (indexOf.get(r.submissionId) ?? -1) > returning)) incomplete = true;
       const hidden = new Set([
         ...back.omittedIndexes,
         ...sorted.filter((r) => r.submissionId === back.submissionId).map((r) => r.entryIndex),
@@ -97,10 +124,15 @@ export function reviewKinshipRemovalFields(
         const at = indexOf.get(r.submissionId);
         if (at === undefined || at <= returning) continue;
         const e = removedEntry(versions, r);
-        if (e === null || !visible.some((x) => same(x, e)) || kinshipReturnsOnFallback.some((x) => same(x, e))) continue;
+        if (e === null) {
+          // As above: a marker whose own version has no readable list (the writer's invariant) — the name is UNKNOWN.
+          incomplete = true;
+          continue;
+        }
+        if (!visible.some((x) => same(x, e)) || kinshipReturnsOnFallback.some((x) => same(x, e))) continue;
         kinshipReturnsOnFallback.push(e);
       }
     }
-    return { kinshipRemovedOnRequest: earlier, kinshipRemovedHere, sameAsRemoved, kinshipReturnsOnFallback };
+    return { kinshipRemovedOnRequest: earlier, kinshipRemovedHere, sameAsRemoved, kinshipReturnsOnFallback, kinshipRemovalsIncomplete: incomplete };
   });
 }

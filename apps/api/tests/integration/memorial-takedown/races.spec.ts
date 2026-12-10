@@ -351,7 +351,7 @@ describe.skipIf(!hasDatabase)('Story 11b.4a — take-down races at the pool lock
       expect(await markers(k.w)).toEqual([]);
     });
 
-    it('removal × Trust withdraw-approval — the REMOVAL first: 201 on v2, then the withdrawal lands; v1 comes back with ⛔ no marker of its own (`-575` Q2 A)', async () => {
+    it('removal × Trust withdraw-approval — the REMOVAL first: 201 on v2, then the withdrawal lands; v1 comes back with ⛔ no marker of its own, so the page shows the name again (`-575` Q2 A)', async () => {
       const k = await kinWorld();
       const v2r = await send(t, k.w, [...sendFields({ body: 'दूसरा संस्करण।' }), { kind: 'field', name: 'kinship', value: JSON.stringify(LIST) }]);
       const v2 = v2r.body.submissionId as string;
@@ -362,6 +362,14 @@ describe.skipIf(!hasDatabase)('Story 11b.4a — take-down races at the pool lock
       expect(r.first.status, JSON.stringify(r.first.body)).toBe(201);
       expect(r.second.status, JSON.stringify(r.second.body)).toBe(200);
       expect(await markers(k.w)).toEqual([{ submission_id: v2, entry_index: 0 }]);
+      // Review P13 — the PAGE after the withdrawal: v1 is shown again WITH the name v2's marker took off (the ratified cost,
+      // `-575` Q2 A — a marker never follows the person to an older version), ⛔ not a page that still hides it.
+      const [pool] = await rows<{ public_token: string }>(t, `SELECT public_token FROM pools WHERE pool_id = $1`, [k.w.poolId]);
+      const page = await t.app.inject({ method: 'GET', url: `/api/v1/p/${k.w.pariwarId}/public-pages/sahyog-vivran/${pool!.public_token}` });
+      expect(page.statusCode, page.body).toBe(200);
+      const kinship = JSON.stringify((page.json() as { drive: { familyMemorial: { kinship: unknown } | null } }).drive.familyMemorial?.kinship);
+      expect(kinship).toContain(LIST[0]!.name);
+      expect(kinship).toContain(LIST[1]!.name);
     });
   });
 });

@@ -4245,10 +4245,57 @@ describe('Story 11b.5b — the family is told, and "Start from the list I sent" 
     expect(screen.getByTestId('memorial-withdraw')).toBeInTheDocument()
   })
 
-  it('⛔ no block when nothing was removed from the version shown (e.g. after a take-down)', () => {
-    mock.view = view({ memorialState: 'taken_down', submissionId: 's-1', body: 'शब्द', kinship: LIST, kinshipRemovedFromHead: [1] })
+  // The SERVER decides what the shown version lost (`kinshipRemovedOnRequest`); the head's POSITIONS (`kinshipRemovedFromHead`) are for
+  // "Start from the list I sent" only. A screen that drew K-1 from the positions would show a name the page no longer carries — or
+  // one it still does — so every state below has positions and ⛔ a server list. (Code review P23: the old leg held one state.)
+  it.each(['taken_down', 'approved', 'with_the_trust'] as const)('⛔ %s: no K-1 block from the head\'s removed POSITIONS alone — only the server\'s list draws it', (state) => {
+    mock.view = view({ memorialState: state, submissionId: 's-1', body: 'शब्द', kinship: LIST, kinshipRemovedFromHead: [1], kinshipRemovedOnRequest: [] })
     renderIn(MemorialOutcomeScreen, 'en')
     expect(screen.queryByTestId('memorial-kinship-removed-block')).toBeNull()
+    expect(screen.queryByTestId('memorial-kinship-removed')).toBeNull()
+  })
+
+  // K-9 is about WHICH version is on the page: it follows `earlierApprovalStands`, ⛔ not the head's state. The first leg above holds
+  // `with_the_trust` alone; a trigger written as `state === 'with_the_trust'` passed it (code review P23).
+  it.each((['withdrawn', 'not_approved', 'approval_withdrawn'] as const).flatMap((st) => ALL_LOCALES.map((l) => [st, l] as const)))(
+    '%s / %s: K-9 heads the block whenever an earlier approval stands, whatever state the head is in',
+    (state, locale) => {
+      mock.view = view({
+        memorialState: state,
+        submissionId: 's-2',
+        body: 'शब्द',
+        kinship: LIST,
+        reasonCode: state === 'withdrawn' ? null : 'against_the_law',
+        earlierApprovalStands: true,
+        kinshipRemovedOnRequest: [LIST[0]!],
+      })
+      renderIn(MemorialOutcomeScreen, locale)
+      expect(screen.getByTestId('memorial-kinship-removed-heading')).toHaveTextContent(tr('outcome.kinship_removed_shown_heading', locale))
+    },
+  )
+
+  it('⛔ K-9 is NOT shown when the head IS the version shown, even while with the Trust (no earlier approval stands)', () => {
+    mock.view = view({ memorialState: 'with_the_trust', submissionId: 's-1', body: 'शब्द', kinship: LIST, earlierApprovalStands: false, kinshipRemovedOnRequest: [LIST[0]!] })
+    renderIn(MemorialOutcomeScreen, 'en')
+    expect(screen.getByTestId('memorial-kinship-removed')).toBeInTheDocument()
+    expect(screen.queryByTestId('memorial-kinship-removed-heading')).toBeNull()
+  })
+
+  it('K-1 sits BELOW the state\'s own line and ABOVE the left-out block (KR7)', () => {
+    mock.view = view({
+      memorialState: 'approved_with_omissions',
+      submissionId: 's-1',
+      body: 'शब्द',
+      kinship: LIST,
+      kinshipLeftOut: [{ index: 0, reason: 'identifies_a_child' }],
+      kinshipRemovedOnRequest: [LIST[1]!],
+    })
+    renderIn(MemorialOutcomeScreen, 'en')
+    const stateLine = screen.getByText(tr('outcome.approved_with_omissions', 'en'))
+    const removed = screen.getByTestId('memorial-kinship-removed-block')
+    const leftOut = screen.getByTestId('memorial-left-out')
+    expect(follows(stateLine, removed)).toBe(true)
+    expect(follows(removed, leftOut)).toBe(true)
   })
 
   it.each(['hi', 'en'] as const)('%s: ⭐ KR8 — after a take-down, "Start from the list I sent" omits the head\'s removed position and says so (K-2)', (locale) => {
@@ -4258,6 +4305,55 @@ describe('Story 11b.5b — the family is told, and "Start from the list I sent" 
     fireEvent.click(screen.getByTestId('memorial-family-start-from-sent'))
     expect(loadMemorialDraft('m-1', 'pool-1').kinship).toEqual([{ relation: 'wife', name: 'परीक्षा-पत्नी' }])
     expect(screen.getByTestId('memorial-family-removed-not-copied')).toHaveTextContent(tr('family.start_from_sent_removed', locale))
+  })
+
+  // K-2 is spoken like the file's other standing lines (code review P23; checklist 13 (d)): iOS by the announce call, Android by the
+  // live region itself — ⛔ both (TalkBack would say it twice). ⚠ A jsdom reading: no screen reader was run.
+  it.each(ALL_LOCALES.flatMap((l) => (['ios', 'android'] as const).map((os) => [l, os] as const)))(
+    '%s / %s: K-2 is announced once (iOS: the call; Android: the live region)',
+    (locale, os) => {
+      mock.os = os
+      mock.view = view({ memorialState: 'taken_down', submissionId: 's-1', body: 'पहले', kinship: LIST, kinshipRemovedFromHead: [1] })
+      renderIn(MemorialFamilyScreen, locale)
+      fireEvent.click(screen.getByTestId('memorial-family-start-from-sent'))
+      const line = tr('family.start_from_sent_removed', locale)
+      expect(announced().filter((a) => a === line)).toHaveLength(os === 'ios' ? 1 : 0)
+      // The line is a STATUS: the plan's value, `polite` — ⛔ not `assertive` (an error), ⛔ not `off` / `none` (silent on Android). ⚠ The
+      // prop is set on BOTH platforms (the plan's `liveRegion` does not depend on the OS; iOS ignores it natively and speaks through
+      // the announce call above) — so the leg asserts `polite` on both, ⛔ not "absent on iOS" (round 2 R2-8 asked for absent; the
+      // source never withholds it, and a leg that demanded it would test a rule the screen does not have).
+      expect(screen.getByTestId('memorial-family-removed-not-copied')).toHaveAttribute('aria-live', 'polite')
+    },
+  )
+
+  // K-2 says what the COPY left out; once the family edits the rows it describes a list that is no longer there (code review P20).
+  it.each([
+    ['retypes a name', () => fireEvent.change(screen.getByTestId('memorial-family-name-0'), { target: { value: 'परीक्षा-पत्नी २' } })],
+    ['removes the row', () => fireEvent.click(screen.getByTestId('memorial-family-remove-0'))],
+    ['adds a row', () => fireEvent.click(screen.getByTestId('memorial-family-add'))],
+  ] as const)('the K-2 line goes when the family %s', (_label, edit) => {
+    mock.view = view({ memorialState: 'taken_down', submissionId: 's-1', body: 'पहले', kinship: LIST, kinshipRemovedFromHead: [1] })
+    renderIn(MemorialFamilyScreen, 'en')
+    fireEvent.click(screen.getByTestId('memorial-family-start-from-sent'))
+    expect(screen.getByTestId('memorial-family-removed-not-copied')).toBeInTheDocument()
+    edit()
+    expect(screen.queryByTestId('memorial-family-removed-not-copied')).toBeNull()
+  })
+
+  // Round 2 R2-7 — `next()` saves too, and a SAVE is not an EDIT: the family copies, changes nothing, presses Next, and comes Back from
+  // the preview (the family screen stays mounted in the stack) — the only notice that a name was left out must still be there.
+  it('⭐ Next (a save with no edit) does ⛔ clear the K-2 line — it is still there when the family comes back', () => {
+    mock.view = view({ memorialState: 'taken_down', submissionId: 's-1', body: 'पहले', kinship: LIST, kinshipRemovedFromHead: [1] })
+    renderIn(MemorialFamilyScreen, 'en')
+    fireEvent.click(screen.getByTestId('memorial-family-start-from-sent'))
+    expect(screen.getByTestId('memorial-family-removed-not-copied')).toBeInTheDocument()
+    mock.push.mockClear()
+    fireEvent.click(screen.getByTestId('memorial-family-next'))
+    expect(mock.push).toHaveBeenCalledWith('/(memorial)/preview') // the save ran and the screen left for the preview
+    expect(screen.getByTestId('memorial-family-removed-not-copied')).toHaveTextContent(tr('family.start_from_sent_removed', 'en'))
+    // …and an EDIT after coming back still ends it.
+    fireEvent.change(screen.getByTestId('memorial-family-name-0'), { target: { value: 'परीक्षा-पत्नी ३' } })
+    expect(screen.queryByTestId('memorial-family-removed-not-copied')).toBeNull()
   })
 
   it('⛔ no K-2 line when nothing was left out of the copy', () => {

@@ -118,7 +118,7 @@ describe.skipIf(!hasDatabase)('Story 11b.5b — the kinship removal (domain, liv
     const out = await remove(d, 2);
     expect(out).toMatchObject({ ok: true, carried: 0 });
     if (!out.ok) return;
-    expect(out.removal).toMatchObject({ submissionId: d.versions[0], entryIndex: 2, pariwarId: d.pariwarId, poolId: d.poolId, actorDisplay: 'Helpline Operator' });
+    expect(out.removal).toMatchObject({ submissionId: d.versions[0], entryIndex: 2, pariwarId: d.pariwarId, poolId: d.poolId, actorId: d.operator, actorDisplay: 'Helpline Operator' });
     expect((await readMemorialKinshipRemovals(tx, d)).map((r) => [r.submissionId, r.entryIndex])).toEqual([[d.versions[0], 2]]);
     expect((await readPublicMemorial(tx, d))?.kinshipRemovedIndexes).toEqual([2]);
     expect((await readMemorialTakedownDrive(tx, d))?.kinshipRemovedIndexes).toEqual([2]);
@@ -195,6 +195,18 @@ describe.skipIf(!hasDatabase)('Story 11b.5b — the kinship removal (domain, liv
       await enterAppScope(client, noList.pariwarId);
       expect(await remove(noList, 0, { entryCount: 0 })).toEqual({ ok: false, refusal: 'entry_not_shown' });
     });
+
+    it('a COUNT the caller got wrong (NaN, fractional, negative, infinite) ⇒ `entry_not_shown` — ⛔ never a marker, ⛔ never a raw `23514` (code review P1)', async () => {
+      const d = await seedDrive(['A']);
+      const { tx, client } = getTx();
+      await enterAppScope(client, d.pariwarId);
+      // `index >= NaN` is false, so a NaN count used to let ANY index through to the INSERT.
+      for (const entryCount of [Number.NaN, 1.5, -1, Number.POSITIVE_INFINITY]) {
+        expect(await remove(d, 1, { entryCount }), String(entryCount)).toEqual({ ok: false, refusal: 'entry_not_shown' });
+      }
+      expect(await readMemorialKinshipRemovals(tx, d)).toEqual([]);
+      expect((await remove(d, 1)).ok).toBe(true); // control: the honest count writes
+    });
   });
 
   describe('AC4 — `-575` Q2 A: the shown version only', () => {
@@ -229,6 +241,28 @@ describe.skipIf(!hasDatabase)('Story 11b.5b — the kinship removal (domain, liv
       expect(now?.submissionId).toBe(d.versions[1]);
       expect(now?.kinshipRemovedIndexes).toEqual([]);
       expect(kinshipRemovedIndexesOf(await readMemorialKinshipRemovals(tx, d), d.versions[0]!)).toEqual([3]);
+    });
+
+    it('the SAME position can be removed again on the NEWER version — one marker per version, ⛔ none carried (`-575` Q1 A: the person may call again)', async () => {
+      const d = await seedDrive(['A']);
+      const { tx, client } = getTx();
+      await enterAppScope(client, d.pariwarId);
+      expect((await remove(d, 3)).ok).toBe(true);
+      await client.query('RESET ROLE');
+      await appendVersion(d, 'A');
+      await enterAppScope(client, d.pariwarId);
+      // The newer version shows the person's name again (its own list in full): the position is removable once more.
+      const again = await remove(d, 3);
+      expect(again).toMatchObject({ ok: true, carried: 0 });
+      if (!again.ok) return;
+      expect(again.removal).toMatchObject({ submissionId: d.versions[1], entryIndex: 3, actorId: d.operator });
+      const removals = await readMemorialKinshipRemovals(tx, d);
+      expect(removals.map((r) => `${r.submissionId}:${r.entryIndex}`).sort()).toEqual([`${d.versions[0]}:3`, `${d.versions[1]}:3`].sort());
+      expect(kinshipRemovedIndexesOf(removals, d.versions[0]!)).toEqual([3]);
+      expect(kinshipRemovedIndexesOf(removals, d.versions[1]!)).toEqual([3]);
+      expect((await readPublicMemorial(tx, d))?.kinshipRemovedIndexes).toEqual([3]);
+      // …and once is once: the same position on the same (newer) version is refused.
+      expect(await remove(d, 3)).toEqual({ ok: false, refusal: 'entry_not_shown' });
     });
   });
 });

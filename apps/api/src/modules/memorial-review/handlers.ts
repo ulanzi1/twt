@@ -205,9 +205,12 @@ export function createMemorialReviewHandlers(deps: AppDeps) {
           return { value: null, failed: true };
         }
       };
-      const versions: (Omit<MemorialReviewVersion, 'kinship' | 'kinshipRemovedOnRequest' | 'kinshipRemovedHere' | 'kinshipReturnsOnFallback'> & {
+      const versions: (Omit<MemorialReviewVersion, 'kinship' | 'kinshipRemovedOnRequest' | 'kinshipRemovedHere' | 'kinshipReturnsOnFallback' | 'kinshipRemovalsIncomplete'> & {
         kinship: MemorialKinshipEntry[] | null;
       })[] = [];
+      // R2-6 — per version, aligned with `chain`: its family list could ⛔ NOT be read (a decrypt or parse failure). ⛔ Not the same as
+      // "no list": `kinship` is `null` for both, and the removal notes are incomplete only for the first.
+      const kinshipUnreadable: boolean[] = [];
       for (const link of chain) {
         const s = link.submission;
         const body = await dec(s.bodyCiphertext);
@@ -218,6 +221,7 @@ export function createMemorialReviewHandlers(deps: AppDeps) {
         const kinshipFailed = kin.failed || (kin.value !== null && kinship === null);
         // A decrypt failure was logged by `dec`; a list that decrypted but did not parse is logged here (⛔ never the plaintext).
         if (kin.value !== null && kinship === null) request.log.warn('memorial-review: family list did not parse');
+        kinshipUnreadable.push(kinshipFailed);
         const decisionNote = await dec(link.decision?.internalNoteCiphertext ?? null);
         const withdrawalNote = await dec(link.withdrawal?.internalNoteCiphertext ?? null);
         versions.push({
@@ -269,6 +273,7 @@ export function createMemorialReviewHandlers(deps: AppDeps) {
         chain.map((link, i) => ({
           submissionId: link.submission.submissionId,
           list: versions[i]!.kinship,
+          listUnreadable: kinshipUnreadable[i]!,
           omittedIndexes: (link.decision?.kinshipOmissions ?? []).map((k) => k.index),
           standingApproval:
             link.withdrawal === null && (link.decision?.action === 'approved' || link.decision?.action === 'approved_with_omissions'),
@@ -284,6 +289,7 @@ export function createMemorialReviewHandlers(deps: AppDeps) {
           kinshipRemovedOnRequest: f.kinshipRemovedOnRequest,
           kinshipRemovedHere: f.kinshipRemovedHere,
           kinshipReturnsOnFallback: f.kinshipReturnsOnFallback,
+          kinshipRemovalsIncomplete: f.kinshipRemovalsIncomplete,
         };
       });
       const deceasedName = await staffName(request, who.pariwarIdStr, nameCiphertext);

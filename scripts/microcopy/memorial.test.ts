@@ -405,6 +405,12 @@ const PLACEHOLDER_PARAMS = new Proxy({} as Record<string, string>, { get: (_t, p
 const realCopy = (key: string, locale: 'en' | 'hi'): string =>
   translate(key, PLACEHOLDER_PARAMS, { locale, namespace: 'memorial' });
 
+/** Block and line comments out of a source (a `://` inside a string is kept). */
+const withoutComments = (source: string): string => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+/** Does `source` CALL `t('<key>'` (the real translator, the whole key, a call — ⛔ a comment or a string that merely names it)? */
+const callsKey = (source: string, key: string): boolean =>
+  new RegExp(`(^|[^\\w.])t\\(\\s*'${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}'\\s*[,)]`).test(withoutComments(source));
+
 describe('no memorial Button offers a take-down — by role and by VALUE, in en and hi (AC4 / AC12, R16)', () => {
   const SCREEN_AND_COMPONENT_FILES = MOBILE_FILES.filter((f) => f.endsWith('.tsx'));
 
@@ -440,9 +446,28 @@ describe('no memorial Button offers a take-down — by role and by VALUE, in en 
   it('Story 11b.5b — ⛔ no Button on any memorial screen is labelled by a removal NOTICE key (they are lines the family reads, ⛔ never controls)', () => {
     const buttonKeys = new Set(SCREEN_AND_COMPONENT_FILES.flatMap((f) => buttonLabelKeys(readRepo(f)).keys));
     for (const key of REMOVAL_NOTICE_KEYS) expect(buttonKeys.has(key), key).toBe(false);
-    // …and the screens DO use them (the exception is not for dead keys).
+    // …and the screens DO use them (the exception is not for dead keys). Review P15: a real `t('key'` CALL in comment-stripped
+    // source — ⛔ not `'key'` anywhere in the text, which a comment, a string array or dead code also satisfies.
     const used = SCREEN_AND_COMPONENT_FILES.map((f) => readRepo(f)).join('\n');
-    for (const key of REMOVAL_NOTICE_KEYS) expect(used.includes(`'${key}'`), key).toBe(true);
+    for (const key of REMOVAL_NOTICE_KEYS) expect(callsKey(used, key), key).toBe(true);
+  });
+
+  it('Story 11b.5b (review P15) — `callsKey` reads a CALL: a comment, a JSX comment, a bare string and a longer key are ⛔ a use (positive control)', () => {
+    const k = 'outcome.kinship_removed_on_request';
+    expect(callsKey(`const a = t('${k}', { relation, name });`, k)).toBe(true);
+    expect(callsKey(`<Paragraph>{t('${k}')}</Paragraph>`, k)).toBe(true);
+    for (const planted of [
+      `// t('${k}', { relation, name })`,
+      `{/* t('${k}') */}`,
+      `/* t('${k}') */`,
+      `const KEYS = ['${k}'];`,
+      `const a = t('${k}.longer');`,
+      `const a = tt('${k}');`,
+    ]) {
+      // (The old check, `includes("'key'")`, was satisfied by the comment / array forms — that is what `callsKey` replaces. ⛔ Not
+      // asserted here: a `includes` over a string this test just built is a tautology and guards nothing — round 2, R2-8.)
+      expect(callsKey(planted, k), planted).toBe(false);
+    }
   });
 
   describe('PLANTED — the scan can fail', () => {

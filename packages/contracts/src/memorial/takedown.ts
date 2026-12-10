@@ -224,8 +224,11 @@ export const MemorialTakedownKinshipRemovalInput = z
   .strict();
 export type MemorialTakedownKinshipRemovalInput = z.output<typeof MemorialTakedownKinshipRemovalInput>;
 
-/** `carried` — markers written on other versions: always 0 (`-575` Q2 A — the version shown only). */
+/**
+ * `carried` — markers written on other versions: ALWAYS the literal 0 (`-575` Q2 A — the version shown only). A literal, ⛔ not an
+ * integer: the domain writer's type is `0`, and a wider wire type would advertise a carry that nothing implements (review P14).
+ */
 export const MemorialTakedownKinshipRemovalResponse = z
-  .object({ removalId: z.string(), carried: z.number().int() })
+  .object({ removalId: z.string(), carried: z.literal(0) })
   .strict();
 export type MemorialTakedownKinshipRemovalResponse = z.output<typeof MemorialTakedownKinshipRemovalResponse>;

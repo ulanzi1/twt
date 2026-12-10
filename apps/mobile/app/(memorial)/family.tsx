@@ -122,7 +122,14 @@ export default function MemorialFamilyScreen(): React.ReactElement {
     setLoaded(result.saved ? result.draft : { ...draft, kinship: next })
     setIncomplete(false)
   }
-  const setRow = (i: number, row: MemorialDraftKinshipRow): void => save(rows.map((r, j) => (j === i ? row : r)))
+  // K-2 is a statement about the list as COPIED: a change the FAMILY makes to the rows (a retyped name, a removed row, an added one)
+  // ends it (code review P20; round 2 R2-7). ⛔ NOT in `save()`: `next()` and `without()` save too, and Next-then-Back must not lose the
+  // only notice that a name was left out. ⭐ The "Start from the list I sent" press calls `save()` and sets K-2 AFTER it.
+  const edit = (next: MemorialDraftKinshipRow[] | undefined): void => {
+    save(next)
+    setCopiedWithoutRemoved(false)
+  }
+  const setRow = (i: number, row: MemorialDraftKinshipRow): void => edit(rows.map((r, j) => (j === i ? row : r)))
   const label = (relation: MemorialKinshipRelation): string => t(`kinship.${relation}`)
   // The family's OWN last-sent list — offered only on a re-send, while the rows are empty.
   const sentList = view.memorialState !== 'none' && view.kinship !== null && loaded !== null && rows.length === 0 ? view.kinship : null
@@ -255,7 +262,7 @@ export default function MemorialFamilyScreen(): React.ReactElement {
                       setOpenRow(null)
                       setRemovals((n) => n + 1)
                       const left = rows.filter((_, j) => j !== i)
-                      save(left.length > 0 ? left : undefined)
+                      edit(left.length > 0 ? left : undefined)
                     }}
                   >
                     {t('family.remove')}
@@ -274,7 +281,7 @@ export default function MemorialFamilyScreen(): React.ReactElement {
               accessibilityRole="button"
               testID="memorial-family-add"
               disabled={loaded === null}
-              onPress={() => save([...rows, { name: '' }])}
+              onPress={() => edit([...rows, { name: '' }])}
             >
               {t('family.add')}
             </Button>

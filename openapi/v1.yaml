@@ -11734,6 +11734,8 @@ components:
                     - relation
                     - name
                   additionalProperties: false
+              kinshipRemovalsIncomplete:
+                type: boolean
               hasPhoto:
                 type: boolean
               photoUrl:
@@ -11871,6 +11873,7 @@ components:
               - kinshipRemovedOnRequest
               - kinshipRemovedHere
               - kinshipReturnsOnFallback
+              - kinshipRemovalsIncomplete
               - hasPhoto
               - photoUrl
               - guardianDeclaration
@@ -12193,7 +12196,9 @@ components:
         removalId:
           type: string
         carried:
-          type: integer
+          type: number
+          enum:
+            - 0
       required:
         - removalId
         - carried

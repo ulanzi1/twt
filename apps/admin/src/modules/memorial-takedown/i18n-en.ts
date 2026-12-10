@@ -100,6 +100,9 @@ const EN: Record<string, string> = {
   'takedown.kinship.sameNameAlsoListed':
     'The list also has another {relation} — {name}. Ask the caller whether that entry is also them; if it is, remove it separately.',
   'takedown.kinship.stepUpNeeded': 'Removing a name needs a fresh verification.',
+  // P17 (code review) — a call that got NO answer (the network, a timeout): the removal may have committed, so ⛔ never "could not".
+  'takedown.kinship.unknownOutcome':
+    'We did not get an answer. The name may have been removed — reload to check before trying again.',
   'error.memorial_takedown.kinship_entry_not_shown': 'That name is no longer on the page. Reload to see what the page shows now.',
   'error.kinship.shown_changed': 'The page now shows a different version. Reload to see what it shows before removing a name.',
   'error.kinship.not_found': 'There is no family list on the page to remove a name from.',
@@ -125,11 +128,29 @@ export function formatEn(key: string, values: Record<string, string>): string {
 }
 
 /**
+ * Round-2 review R2-2 — an answer that does ⛔ not say whether the removal committed: NO answer at all (`status === null` — the
+ * network, a timeout); a `5xx` (a proxy's `502 / 503 / 504`, or a `500` after the COMMIT when the result could not be recorded);
+ * and `409 memorial_takedown.idempotency_in_progress` (the same-key retry reached the server while the first call was still being
+ * served). The write may have committed in all three, so the screen keeps its confirm and its Idempotency-Key and says so. A `4xx`
+ * with its own code is an ANSWER.
+ */
+export function isKinshipUnknownOutcome(code: string | undefined, status?: number | null): boolean {
+  if (status === null) return true;
+  if (status !== undefined && status >= 500) return true;
+  return code === 'memorial_takedown.idempotency_in_progress';
+}
+
+/**
  * Story 11b.5b — the kinship removal's refusals: its OWN sentences for `shown_changed` and `not_found` (⛔ never `errorSentence`'s,
  * which talk about closing a take-down request); `kinship_entry_not_shown` and anything else through `errorSentence`.
+ * `status` — the HTTP status of the answer, or `null` when there was NO answer (a network failure, a timeout): the write may have
+ * committed, so that is the UNKNOWN-OUTCOME sentence (P17), ⛔ never "could not record this". A `403` that is not the step-up
+ * signal is the role's own refusal — the screen's "no access" line, ⛔ not the generic one.
  */
-export function kinshipErrorSentence(code: string | undefined): string {
+export function kinshipErrorSentence(code: string | undefined, status?: number | null): string {
+  if (isKinshipUnknownOutcome(code, status)) return EN['takedown.kinship.unknownOutcome']!;
   if (code === 'memorial_takedown.shown_changed') return EN['error.kinship.shown_changed']!;
   if (code === 'memorial_takedown.not_found') return EN['error.kinship.not_found']!;
+  if (status === 403 && !(code !== undefined && Object.prototype.hasOwnProperty.call(EN, `error.${code}`))) return EN['takedown.noAccess']!;
   return errorSentence(code);
 }

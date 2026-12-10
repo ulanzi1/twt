@@ -291,16 +291,17 @@ export function MemorialTakedownDrivePage({ pariwarId, poolId }: { pariwarId: st
               </dl>
             )
           )}
-          {/* Story 11b.5b (KR2) — a named relative's own name off the list, one entry per act, under its own step-up. */}
-          {d.shown.kinshipEntries !== null && d.shown.kinshipEntries.length > 0 && (
-            <KinshipRemovalSection
-              key={d.shown.submissionId}
-              pariwarId={pariwarId}
-              poolId={poolId}
-              shownSubmissionId={d.shown.submissionId}
-              entries={d.shown.kinshipEntries}
-            />
-          )}
+          {/* Story 11b.5b (KR2) — a named relative's own name off the list, one entry per act, under its own step-up. ⭐ Mounted
+              whenever a version is SHOWN, ⛔ keyed on nothing, ⛔ gated on neither a visible entry nor a readable list (code review
+              P16, round-2 R2-4): the refetch after a removal may swap the shown version, empty the list or leave it unreadable, and the
+              section's done line and refusal must outlive it. A list that cannot be read is `[]` here (the line above says so, ⛔ not
+              repeated); the section renders nothing when it has nothing to say. */}
+          <KinshipRemovalSection
+            pariwarId={pariwarId}
+            poolId={poolId}
+            shownSubmissionId={d.shown.submissionId}
+            entries={d.shown.kinshipEntries ?? []}
+          />
           {d.shown.photoUrl !== null && (
             <figure className="mt-2">
               <img src={d.shown.photoUrl} alt={d.shown.altText ?? ''} style={{ maxWidth: '16rem' }} />

@@ -5,7 +5,7 @@
 // under the caller's OWN `pariwarId` (R28; the sibling `memorial/actor-denial.spec.ts` is the standard).
 // Live DB only — skips when DATABASE_URL is unset.
 
-import { MEMORIAL_TAKEDOWN_STEP_UP_CONTEXT } from '@twt/contracts';
+import { MEMORIAL_TAKEDOWN_KINSHIP_REMOVAL_STEP_UP_CONTEXT, MEMORIAL_TAKEDOWN_STEP_UP_CONTEXT } from '@twt/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { hasDatabase, type TestApp } from '../_setup.js';
@@ -143,13 +143,17 @@ describe.skipIf(!hasDatabase)('Story 11b.4a — the take-down routes refuse ever
   const takeDown = (c: StaffClient, world: MemorialWorld, id: string) =>
     c.inject({ method: 'POST', url: `/api/v1/p/${world.pariwarId}/memorial-takedowns/requests/${id}/outcome`, payload: { outcome: 'taken_down' } });
 
-  /** One Pariwar's take-down tables: requests, outcomes and `helpline` withdrawals (what a refused take-down must leave alone). */
+  /**
+   * One Pariwar's take-down tables: requests, outcomes, `helpline` withdrawals and (Story 11b.5b, review P11) the kinship removal
+   * markers — what a refused take-down or a refused removal must leave alone.
+   */
   async function tables(pariwarId: string) {
-    const [n] = await rows<{ requests: string; outcomes: string; withdrawals: string }>(
+    const [n] = await rows<{ requests: string; outcomes: string; withdrawals: string; kinshipRemovals: string }>(
       t,
       `SELECT (SELECT count(*) FROM memorial_takedown_requests WHERE pariwar_id = $1)::text AS requests,
               (SELECT count(*) FROM memorial_takedown_outcomes WHERE pariwar_id = $1)::text AS outcomes,
-              (SELECT count(*) FROM memorial_withdrawals WHERE pariwar_id = $1 AND withdrawn_by::text = 'helpline')::text AS withdrawals`,
+              (SELECT count(*) FROM memorial_withdrawals WHERE pariwar_id = $1 AND withdrawn_by::text = 'helpline')::text AS withdrawals,
+              (SELECT count(*) FROM memorial_kinship_removals WHERE pariwar_id = $1)::text AS "kinshipRemovals"`,
       [pariwarId],
     );
     return n!;
@@ -163,7 +167,7 @@ describe.skipIf(!hasDatabase)('Story 11b.4a — the take-down routes refuse ever
       const r = await takeDown(own.op, own.w, own.requestId);
       expect(r.statusCode, r.body).toBe(403);
       expect(code(r)).toBe('auth.step_up_required');
-      expect(await tables(own.w.pariwarId)).toEqual({ requests: '1', outcomes: '0', withdrawals: '0' });
+      expect(await tables(own.w.pariwarId)).toEqual({ requests: '1', outcomes: '0', withdrawals: '0', kinshipRemovals: '0' });
     } finally {
       skewMs = 0;
     }
@@ -177,7 +181,7 @@ describe.skipIf(!hasDatabase)('Story 11b.4a — the take-down routes refuse ever
     const r = await takeDown(own.op, own.w, own.requestId);
     expect(r.statusCode, r.body).toBe(403);
     expect(code(r)).toBe('auth.step_up_required');
-    expect(await tables(own.w.pariwarId)).toEqual({ requests: '1', outcomes: '0', withdrawals: '0' });
+    expect(await tables(own.w.pariwarId)).toEqual({ requests: '1', outcomes: '0', withdrawals: '0', kinshipRemovals: '0' });
     await elevate(own.op, MEMORIAL_TAKEDOWN_STEP_UP_CONTEXT);
     const ok = await takeDown(own.op, own.w, own.requestId);
     expect(ok.statusCode, ok.body).toBe(200);
@@ -206,6 +210,18 @@ describe.skipIf(!hasDatabase)('Story 11b.4a — the take-down routes refuse ever
     });
     expect(record.statusCode, record.body).toBe(404);
     expect(code(record)).toBe('memorial_takedown.not_found');
+    // Story 11b.5b (review P11) — another Pariwar's pool under my own path: the chain read is Pariwar-scoped under RLS, so it is
+    // EMPTY ⇒ the neutral 404 — ⛔ not 409, ⛔ no marker in EITHER Pariwar (the control above shows those ids are real). ⚠ A session
+    // holds ONE elevated context (`elevatedAction`): the removal's own is taken now and the take-down's put back for the loop below.
+    await elevate(mine.op, MEMORIAL_TAKEDOWN_KINSHIP_REMOVAL_STEP_UP_CONTEXT);
+    const removal = await mine.op.inject({
+      method: 'POST',
+      url: `${b}/drives/${theirs.w.poolId}/kinship-removals`,
+      payload: { shownSubmissionId: theirs.shownId, index: 0, callerAskedForOwnName: true },
+    });
+    expect(removal.statusCode, removal.body).toBe(404);
+    expect(code(removal)).toBe('memorial_takedown.not_found');
+    await elevate(mine.op, MEMORIAL_TAKEDOWN_STEP_UP_CONTEXT);
     for (const outcome of ['kept', 'taken_down', 'superseded']) {
       const decided = await mine.op.inject({ method: 'POST', url: `${b}/requests/${theirs.requestId}/outcome`, payload: { outcome } });
       expect(decided.statusCode, `${outcome}: ${decided.body}`).toBe(404);

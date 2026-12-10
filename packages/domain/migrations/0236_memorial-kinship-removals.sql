@@ -9,9 +9,11 @@
 -- 0194); an entry's position is stable ONLY because nothing rewrites that ciphertext but the erasure scrub (which leaves a sentinel that
 -- drops the memorial). Every reader of the version shown applies these markers through the grouping helper's left-out input.
 --
--- ⛔ NO PERSONAL DATA: ids, an index, timestamps and the operator's display snapshot. ⛔ No name, ⛔ no relation, ⛔ no Tier-1 column,
--- ⛔ no caller detail — the entry is identified by its position (the name lives only in the submission's list). Hence ⛔ no erasure
--- scrub and ⛔ no entry in the breach runbook's memorial-table list (`docs/runbooks/personal-data-breach-response.md`).
+-- ⛔ NO FAMILY DATA: ids, an index, timestamps — and the operator's display NAME snapshot (`actor_display`, a staff member's name),
+-- kept as governance history exactly as 0187's STAFF display snapshots are (the append-only grants allow no UPDATE, so it is ⛔ never
+-- scrubbed). ⛔ No relative's name, ⛔ no relation, ⛔ no Tier-1 column, ⛔ no caller detail — the entry is identified by its position
+-- (the name lives only in the submission's list). Hence ⛔ no erasure scrub and ⛔ no entry in the breach runbook's memorial-table
+-- list (`docs/runbooks/personal-data-breach-response.md`): a breach of this table exposes positions and staff names, ⛔ never a family's.
 --
 -- `-575` Q2 A — the removal holds for the version shown ONLY: ⛔ no carried marker, ⛔ no `origin_removal_id` column (a later additive
 -- migration adds one only if the Panel ever rules for carrying).

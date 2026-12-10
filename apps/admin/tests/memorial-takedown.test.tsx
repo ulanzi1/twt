@@ -1117,11 +1117,11 @@ describe('Story 11b.5b — "Remove at this person\'s request" on the drive view'
   const A = { relation: 'son' as const, name: 'परीक्षा-पुत्र एक' };
   const B = { relation: 'son' as const, name: `परीक्षा${RLO}दो` };
   const W = { relation: 'wife' as const, name: 'परीक्षा-पत्नी' };
-  const withEntries = (entries: { index: number; relation: 'son' | 'wife'; name: string }[]) =>
+  const withEntries = (entries: { index: number; relation: 'son' | 'wife'; name: string }[], submissionId: string = SHOWN) =>
     drive({
       requests: [],
       shown: {
-        submissionId: SHOWN,
+        submissionId,
         sentAt: '2026-10-20T10:00:00.000Z',
         words: ['माँ।'],
         hasPhoto: false,
@@ -1231,5 +1231,377 @@ describe('Story 11b.5b — "Remove at this person\'s request" on the drive view'
     renderWithClient(<MemorialTakedownDrivePage pariwarId={PARIWAR} poolId={POOL} />);
     await screen.findByTestId('takedown-shown');
     expect(screen.queryByTestId('takedown-kinship-removal')).toBeNull();
+    // P23 — the OTHER branch of `kinshipEntries !== null`: a list that cannot be read (the old test only passed `[]`).
+    cleanup();
+    const unreadable = withEntries([]);
+    serve({ ...unreadable, shown: { ...unreadable.shown!, kinship: null, kinshipEntries: null } });
+    renderWithClient(<MemorialTakedownDrivePage pariwarId={PARIWAR} poolId={POOL} />);
+    expect(await screen.findByText('The family list could not be read just now.')).toBeInTheDocument();
+    expect(screen.queryByTestId('takedown-kinship-removal')).toBeNull();
+  });
+
+  it('P23 — ⛔ no free-text field with the CONFIRM open either (the old scan ran on the idle section only)', async () => {
+    serve(withEntries([{ index: 0, ...A }, { index: 1, ...W }]));
+    const confirm = await openConfirmFor(1);
+    const section = screen.getByTestId('takedown-kinship-removal');
+    expect(within(section).getByTestId('takedown-kinship-confirm')).toBe(confirm);
+    expect(section.querySelectorAll('textarea, input:not([type="checkbox"])')).toHaveLength(0);
+  });
+
+  // ─── Code review P16 — the section's own outcome outlives the refetch its mutation triggers ───────────────────────────────
+  describe('P16 — the done line and the refusal outlive the refetch (a changed drive after the write)', () => {
+    const OTHER = '99999999-9999-4999-8999-999999999999';
+
+    it('the LAST visible entry removed: the refetch empties the list, the done line stays, the script and the rows go', async () => {
+      const served = serve(withEntries([{ index: 0, ...A }]));
+      vi.mocked(api.removeMemorialTakedownKinshipEntry).mockImplementation(async () => {
+        served.set(withEntries([]));
+        return { removalId: 'r1', carried: 0 };
+      });
+      const confirm = await openConfirmFor(0);
+      fireEvent.click(within(confirm).getByTestId('takedown-kinship-confirm-remove'));
+      await waitFor(() => expect(api.getMemorialTakedownDrive).toHaveBeenCalledTimes(2));
+      expect(await screen.findByText('That name has been removed.')).toHaveAttribute('role', 'status');
+      await waitFor(() => expect(screen.queryByTestId('takedown-kinship-entries')).toBeNull());
+      expect(screen.queryByTestId('takedown-kinship-script')).toBeNull();
+      expect(screen.getByTestId('takedown-kinship-status')).toHaveTextContent('That name has been removed.');
+    });
+
+    it('a `shown_changed` refusal: the refetch shows ANOTHER version, and the sentence that says so is still on the screen', async () => {
+      const served = serve(withEntries([{ index: 0, ...A }]));
+      vi.mocked(api.removeMemorialTakedownKinshipEntry).mockImplementation(async () => {
+        served.set(withEntries([{ index: 0, ...W }], OTHER));
+        throw new ApiError(409, 'memorial_takedown.shown_changed', 'x');
+      });
+      const confirm = await openConfirmFor(0);
+      fireEvent.click(within(confirm).getByTestId('takedown-kinship-confirm-remove'));
+      await waitFor(() => expect(api.getMemorialTakedownDrive).toHaveBeenCalledTimes(2));
+      // The NEW version's list is what the page shows now …
+      await waitFor(() => expect(screen.getByTestId('takedown-kinship-entry-0')).toHaveTextContent(W.name));
+      // … and the operator still reads why.
+      expect(screen.getByTestId('takedown-kinship-error')).toHaveTextContent(
+        'The page now shows a different version. Reload to see what it shows before removing a name.',
+      );
+      // The confirm was for a position of the OLD version: gone, ⛔ never re-pointed at the new version's entry 0.
+      expect(screen.queryByTestId('takedown-kinship-confirm')).toBeNull();
+    });
+
+    it('`kinship_entry_not_shown` on the LAST entry (another operator got there first): the refusal stays after the list empties', async () => {
+      const served = serve(withEntries([{ index: 0, ...A }]));
+      vi.mocked(api.removeMemorialTakedownKinshipEntry).mockImplementation(async () => {
+        served.set(withEntries([]));
+        throw new ApiError(409, 'memorial_takedown.kinship_entry_not_shown', 'x');
+      });
+      const confirm = await openConfirmFor(0);
+      fireEvent.click(within(confirm).getByTestId('takedown-kinship-confirm-remove'));
+      await waitFor(() => expect(api.getMemorialTakedownDrive).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(screen.queryByTestId('takedown-kinship-entries')).toBeNull());
+      expect(screen.getByTestId('takedown-kinship-error')).toHaveTextContent('That name is no longer on the page.');
+    });
+  });
+
+  // ─── P17 — a call that got NO answer is an unknown outcome ───────────────────────────────────────────────────────────────────
+  describe('P17 — no answer (the network, a timeout) is ⛔ a failure: the key and the confirm stay', () => {
+    it('the retry REPLAYS the same Idempotency-Key and the unknown-outcome sentence is shown', async () => {
+      serve(withEntries([{ index: 0, ...A }, { index: 1, ...W }]));
+      vi.mocked(api.removeMemorialTakedownKinshipEntry)
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+        .mockResolvedValueOnce({ removalId: 'r1', carried: 0 });
+      const confirm = await openConfirmFor(1);
+      fireEvent.click(within(confirm).getByTestId('takedown-kinship-confirm-remove'));
+      const alert = await screen.findByTestId('takedown-kinship-error');
+      expect(alert).toHaveTextContent('We did not get an answer. The name may have been removed — reload to check before trying again.');
+      expect(alert).not.toHaveTextContent('Could not record this');
+      // The confirm is still open, so pressing it again is the SAME attempt.
+      expect(screen.getByTestId('takedown-kinship-confirm')).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('takedown-kinship-confirm-remove'));
+      await waitFor(() => expect(removeCalls()).toHaveLength(2));
+      expect(removeCalls()[1]![3]).toBe(removeCalls()[0]![3]);
+      expect(removeCalls()[1]![2]).toEqual(removeCalls()[0]![2]);
+      expect(await screen.findByText('That name has been removed.')).toBeInTheDocument();
+    });
+
+    it('an ANSWERED refusal still closes the confirm and drops the key (the next attempt is a new one)', async () => {
+      serve(withEntries([{ index: 0, ...A }]));
+      vi.mocked(api.removeMemorialTakedownKinshipEntry)
+        .mockRejectedValueOnce(new ApiError(409, 'memorial_takedown.kinship_entry_not_shown', 'x'))
+        .mockResolvedValueOnce({ removalId: 'r1', carried: 0 });
+      let confirm = await openConfirmFor(0);
+      fireEvent.click(within(confirm).getByTestId('takedown-kinship-confirm-remove'));
+      await screen.findByTestId('takedown-kinship-error');
+      expect(screen.queryByTestId('takedown-kinship-confirm')).toBeNull();
+      fireEvent.click(screen.getByTestId('takedown-kinship-remove-0'));
+      confirm = screen.getByTestId('takedown-kinship-confirm');
+      fireEvent.click(within(confirm).getByTestId('takedown-kinship-confirm-remove'));
+      await waitFor(() => expect(removeCalls()).toHaveLength(2));
+      expect(removeCalls()[1]![3]).not.toBe(removeCalls()[0]![3]);
+    });
+
+    it('a 403 that is ⛔ NOT the step-up signal (`rbac.forbidden`) is the role\'s own "no access" line, ⛔ not "Could not record this"', async () => {
+      serve(withEntries([{ index: 0, ...A }]));
+      vi.mocked(api.removeMemorialTakedownKinshipEntry).mockRejectedValue(new ApiError(403, 'rbac.forbidden', 'x'));
+      const confirm = await openConfirmFor(0);
+      fireEvent.click(within(confirm).getByTestId('takedown-kinship-confirm-remove'));
+      const alert = await screen.findByTestId('takedown-kinship-error');
+      expect(alert).toHaveTextContent('You do not have access to memorial take-downs in this Pariwar.');
+      expect(alert).not.toHaveTextContent('Could not record this');
+    });
+  });
+
+  // ─── P18 / P22 (b) — nothing can be pressed while a call is in flight ────────────────────────────────────────────────────────
+  it('P18 — Cancel (and every row, and Confirm) is disabled while the removal is in flight; the done line follows the answer', async () => {
+    serve(withEntries([{ index: 0, ...A }, { index: 1, ...W }]));
+    let answer: (v: { removalId: string; carried: 0 }) => void = () => undefined;
+    vi.mocked(api.removeMemorialTakedownKinshipEntry).mockImplementation(
+      () => new Promise((resolve) => { answer = resolve; }),
+    );
+    const confirm = await openConfirmFor(1);
+    fireEvent.click(within(confirm).getByTestId('takedown-kinship-confirm-remove'));
+    await waitFor(() => expect(within(screen.getByTestId('takedown-kinship-confirm')).getByTestId('takedown-kinship-cancel')).toBeDisabled());
+    expect(screen.getByTestId('takedown-kinship-confirm-remove')).toBeDisabled();
+    expect(screen.getByTestId('takedown-kinship-remove-0')).toBeDisabled();
+    expect(screen.getByTestId('takedown-kinship-remove-1')).toBeDisabled();
+    // A click on the disabled Cancel does nothing: the confirm stays open.
+    fireEvent.click(screen.getByTestId('takedown-kinship-cancel'));
+    expect(screen.getByTestId('takedown-kinship-confirm')).toBeInTheDocument();
+    await act(async () => {
+      answer({ removalId: 'r1', carried: 0 });
+    });
+    expect(await screen.findByText('That name has been removed.')).toBeInTheDocument();
+  });
+
+  // ─── R2-3 — ⛔ nothing here waits on the drive read (P21 had returned the refetch from `onSettled`) ─────────────────────────────
+  describe('R2-3 — the section hides the position it just removed itself; the refetch only confirms it', () => {
+    it('a drive read that NEVER settles leaves the section usable: the done line shows, the removed row is gone, the other row is live', async () => {
+      serve(withEntries([{ index: 0, ...A }, { index: 1, ...W }]));
+      vi.mocked(api.removeMemorialTakedownKinshipEntry).mockResolvedValue({ removalId: 'r1', carried: 0 });
+      const confirm = await openConfirmFor(1);
+      vi.mocked(api.getMemorialTakedownDrive).mockImplementation(() => new Promise(() => undefined));
+      fireEvent.click(within(confirm).getByTestId('takedown-kinship-confirm-remove'));
+      expect(await screen.findByText('That name has been removed.')).toBeInTheDocument();
+      expect(screen.queryByTestId('takedown-kinship-entry-1')).toBeNull();
+      expect(screen.getByTestId('takedown-kinship-remove-0')).not.toBeDisabled();
+    });
+
+    it('a drive read that FAILS (the old list stays) shows no row for the name just removed', async () => {
+      serve(withEntries([{ index: 0, ...A }, { index: 1, ...W }]));
+      vi.mocked(api.removeMemorialTakedownKinshipEntry).mockResolvedValue({ removalId: 'r1', carried: 0 });
+      const confirm = await openConfirmFor(1);
+      vi.mocked(api.getMemorialTakedownDrive).mockRejectedValue(new Error('network'));
+      fireEvent.click(within(confirm).getByTestId('takedown-kinship-confirm-remove'));
+      expect(await screen.findByText('That name has been removed.')).toBeInTheDocument();
+      await waitFor(() => expect(api.getMemorialTakedownDrive).toHaveBeenCalledTimes(2));
+      expect(screen.queryByTestId('takedown-kinship-entry-1')).toBeNull();
+      expect(screen.getByTestId('takedown-kinship-entry-0')).toBeInTheDocument();
+    });
+  });
+
+  // ─── R2-4 — the done line is about the version it was made on; the section survives an unreadable list ────────────────────────
+  describe('R2-4 — the done line is scoped to its version, and the section outlives a list that becomes unreadable', () => {
+    it('the refetch shows ANOTHER version: "That name has been removed." is ⛔ left standing beside its list', async () => {
+      const served = serve(withEntries([{ index: 0, ...A }]));
+      vi.mocked(api.removeMemorialTakedownKinshipEntry).mockImplementation(async () => {
+        served.set(withEntries([{ index: 0, ...W }], '99999999-9999-4999-8999-999999999999'));
+        return { removalId: 'r1', carried: 0 };
+      });
+      const confirm = await openConfirmFor(0);
+      fireEvent.click(within(confirm).getByTestId('takedown-kinship-confirm-remove'));
+      await waitFor(() => expect(screen.getByTestId('takedown-kinship-entry-0')).toHaveTextContent(W.name));
+      expect(screen.queryByText('That name has been removed.')).toBeNull();
+    });
+
+    it('the refetch returns an UNREADABLE list for the SAME version: the section stays, and the done line (about that version) with it', async () => {
+      const served = serve(withEntries([{ index: 0, ...A }]));
+      vi.mocked(api.removeMemorialTakedownKinshipEntry).mockImplementation(async () => {
+        const u = withEntries([]);
+        served.set({ ...u, shown: { ...u.shown!, kinship: null, kinshipEntries: null } });
+        return { removalId: 'r1', carried: 0 };
+      });
+      const confirm = await openConfirmFor(0);
+      fireEvent.click(within(confirm).getByTestId('takedown-kinship-confirm-remove'));
+      expect(await screen.findByText('The family list could not be read just now.')).toBeInTheDocument();
+      expect(screen.getByTestId('takedown-kinship-status')).toHaveTextContent('That name has been removed.');
+    });
+  });
+
+  // ─── R2-2 — an answer that does not say whether the write committed keeps the confirm and the key ────────────────────────────────
+  it.each([
+    ['a 504 from a proxy', () => new ApiError(504, 'http.504', 'x')],
+    ['a 500 after the commit', () => new ApiError(500, 'internal_error', 'x')],
+    ['the same-key retry meeting the first call (409 idempotency_in_progress)', () => new ApiError(409, 'memorial_takedown.idempotency_in_progress', 'x')],
+  ] as const)('R2-2 — %s is an UNKNOWN outcome: the confirm stays, the next press replays the SAME key, and focus comes back to the confirm', async (_n, makeError) => {
+    serve(withEntries([{ index: 0, ...A }, { index: 1, ...W }]));
+    vi.mocked(api.removeMemorialTakedownKinshipEntry)
+      .mockRejectedValueOnce(makeError())
+      .mockResolvedValueOnce({ removalId: 'r1', carried: 0 });
+    const confirm = await openConfirmFor(1);
+    // The operator's focus is ON Confirm when it is pressed (a disabled button keeps it in jsdom, a real browser drops it).
+    const button = within(confirm).getByTestId('takedown-kinship-confirm-remove');
+    button.focus();
+    fireEvent.click(button);
+    const alert = await screen.findByTestId('takedown-kinship-error');
+    expect(alert).toHaveTextContent('We did not get an answer. The name may have been removed — reload to check before trying again.');
+    expect(alert).not.toHaveTextContent('Could not record this');
+    expect(screen.getByTestId('takedown-kinship-confirm')).toBeInTheDocument();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('takedown-kinship-confirm')));
+    fireEvent.click(screen.getByTestId('takedown-kinship-confirm-remove'));
+    await waitFor(() => expect(removeCalls()).toHaveLength(2));
+    expect(removeCalls()[1]![3]).toBe(removeCalls()[0]![3]);
+    expect(await screen.findByText('That name has been removed.')).toBeInTheDocument();
+  });
+
+  // ─── P19 — which row, where focus goes, what is announced (a jsdom reading: no screen reader and no real browser was run) ─────────
+  describe('P19 — every row button names its row; focus follows the confirm; the confirm is announced', () => {
+    it('each Remove button is DESCRIBED by its own row (relation and name), the visible K-5 copy unchanged', async () => {
+      serve(withEntries([{ index: 0, ...A }, { index: 2, ...W }]));
+      renderWithClient(<MemorialTakedownDrivePage pariwarId={PARIWAR} poolId={POOL} />);
+      for (const [index, e] of [[0, A], [2, W]] as const) {
+        const button = await screen.findByTestId(`takedown-kinship-remove-${index}`);
+        expect(button).toHaveTextContent("Remove at this person's request");
+        const id = button.getAttribute('aria-describedby');
+        expect(id).toBeTruthy();
+        const described = document.getElementById(id!)!;
+        expect(described).toHaveTextContent(e.name);
+        expect(described).toHaveTextContent(e.relation === 'son' ? 'Son' : 'Wife');
+      }
+      expect(screen.getByTestId('takedown-kinship-remove-0').getAttribute('aria-describedby')).not.toBe(
+        screen.getByTestId('takedown-kinship-remove-2').getAttribute('aria-describedby'),
+      );
+    });
+
+    it('opening the confirm moves focus to it and ANNOUNCES it (the status region, `sr-only` — it is already on the screen)', async () => {
+      serve(withEntries([{ index: 0, ...A }, { index: 1, ...W }]));
+      const confirm = await openConfirmFor(1);
+      await waitFor(() => expect(document.activeElement).toBe(confirm));
+      const status = screen.getByTestId('takedown-kinship-status');
+      expect(status).toHaveTextContent(`Remove Wife — ${W.name} from the page?`);
+      expect(status).toHaveClass('sr-only');
+    });
+
+    it('Cancel returns focus to THAT row\'s own button; a removal lands it on the section (the row button is gone / going)', async () => {
+      const served = serve(withEntries([{ index: 0, ...A }, { index: 1, ...W }]));
+      vi.mocked(api.removeMemorialTakedownKinshipEntry).mockImplementation(async () => {
+        served.set(withEntries([{ index: 0, ...A }]));
+        return { removalId: 'r1', carried: 0 };
+      });
+      let confirm = await openConfirmFor(1);
+      fireEvent.click(within(confirm).getByTestId('takedown-kinship-cancel'));
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('takedown-kinship-remove-1')));
+      fireEvent.click(screen.getByTestId('takedown-kinship-remove-1'));
+      confirm = screen.getByTestId('takedown-kinship-confirm');
+      fireEvent.click(within(confirm).getByTestId('takedown-kinship-confirm-remove'));
+      await screen.findByText('That name has been removed.');
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('takedown-kinship-removal')));
+    });
+  });
+
+  // ─── P22 — state hygiene ─────────────────────────────────────────────────────────────────────────────────────────────────────
+  describe('P22 — the step-up flow keeps its state honest', () => {
+    function needsTheCode() {
+      let elevated = false;
+      vi.mocked(api.removeMemorialTakedownKinshipEntry).mockImplementation(async () => {
+        if (!elevated) throw new ApiError(403, 'auth.step_up_required', 'x');
+        return { removalId: 'r1', carried: 0 };
+      });
+      vi.mocked(api.requestMemorialTakedownKinshipRemovalStepUp).mockResolvedValue({ sent: true, expiresInSeconds: 300 });
+      return {
+        elevate: () => {
+          elevated = true;
+        },
+      };
+    }
+
+    it('(a) the entry vanishes while the code is asked for ⇒ the confirm AND the step-up panel go, the operator reads why, and focus lands on the section (R2-5)', async () => {
+      const served = serve(withEntries([{ index: 0, ...A }, { index: 1, ...W }]));
+      vi.mocked(api.removeMemorialTakedownKinshipEntry).mockImplementation(async () => {
+        served.set(withEntries([{ index: 0, ...A }]));
+        throw new ApiError(403, 'auth.step_up_required', 'x');
+      });
+      const confirm = await openConfirmFor(1);
+      fireEvent.click(within(confirm).getByTestId('takedown-kinship-confirm-remove'));
+      await waitFor(() => expect(api.getMemorialTakedownDrive).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(screen.queryByTestId('takedown-kinship-entry-1')).toBeNull());
+      expect(screen.queryByTestId('takedown-kinship-confirm')).toBeNull();
+      expect(screen.queryByTestId('takedown-kinship-step-up')).toBeNull();
+      // R2-5 (a) — ⛔ silence: the existing "no longer on the page" sentence says what happened.
+      expect(await screen.findByTestId('takedown-kinship-gone')).toHaveTextContent('That name is no longer on the page.');
+      // R2-5 (b) — the focused confirm was removed: focus is ⛔ left on `body` (a jsdom reading, ⛔ no real browser).
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('takedown-kinship-removal')));
+    });
+
+    it('(b) the rows are disabled while a code is being verified', async () => {
+      serve(withEntries([{ index: 0, ...A }, { index: 1, ...W }]));
+      needsTheCode();
+      vi.mocked(api.verifyStepUp).mockImplementation(() => new Promise(() => undefined));
+      const confirm = await openConfirmFor(1);
+      fireEvent.click(within(confirm).getByTestId('takedown-kinship-confirm-remove'));
+      const panel = await screen.findByTestId('takedown-kinship-step-up');
+      fireEvent.change(within(panel).getByLabelText('Code'), { target: { value: '123456' } });
+      fireEvent.click(within(panel).getByRole('button', { name: 'Verify' }));
+      await waitFor(() => expect(api.verifyStepUp).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(screen.getByTestId('takedown-kinship-remove-0')).toBeDisabled());
+      expect(screen.getByTestId('takedown-kinship-remove-1')).toBeDisabled();
+    });
+
+    it('(c) the retry after a verified code is refused for the step-up AGAIN ⇒ the prompt starts over once the call has SETTLED (no "Code sent" with no code sent)', async () => {
+      serve(withEntries([{ index: 0, ...A }, { index: 1, ...W }]));
+      needsTheCode(); // never elevated: the window does not open
+      vi.mocked(api.verifyStepUp).mockResolvedValue({ elevated: true, elevatedUntil: '2026-12-10T09:10:00.000Z' });
+      const confirm = await openConfirmFor(1);
+      fireEvent.click(within(confirm).getByTestId('takedown-kinship-confirm-remove'));
+      const panel = await screen.findByTestId('takedown-kinship-step-up');
+      fireEvent.click(within(panel).getByRole('button', { name: 'Send me a code' }));
+      expect(await screen.findByText('Code sent. Enter it below.')).toBeInTheDocument();
+      fireEvent.change(within(panel).getByLabelText('Code'), { target: { value: '123456' } });
+      fireEvent.click(within(panel).getByRole('button', { name: 'Verify' }));
+      await waitFor(() => expect(removeCalls()).toHaveLength(2));
+      // Settled: the retry's answer is in (Confirm is live again) — ⛔ the moment the retry is only PENDING, where "Code sent" is
+      // gone whether or not the reset ran (`mutate` has cleared the error).
+      await waitFor(() => expect(screen.getByTestId('takedown-kinship-confirm-remove')).not.toBeDisabled());
+      expect(screen.queryByText('Code sent. Enter it below.')).toBeNull();
+      expect(within(screen.getByTestId('takedown-kinship-step-up')).getByRole('button', { name: 'Send me a code' })).toBeInTheDocument();
+    });
+
+    // ─── R2-1 — a code verifying locks the confirm, and its callback runs the removal only while that confirm is STILL open ──────────
+    it('R2-1 — Cancel, Confirm and the rows are all disabled while a code verifies', async () => {
+      serve(withEntries([{ index: 0, ...A }, { index: 1, ...W }]));
+      needsTheCode();
+      vi.mocked(api.verifyStepUp).mockImplementation(() => new Promise(() => undefined));
+      const confirm = await openConfirmFor(1);
+      fireEvent.click(within(confirm).getByTestId('takedown-kinship-confirm-remove'));
+      const panel = await screen.findByTestId('takedown-kinship-step-up');
+      fireEvent.change(within(panel).getByLabelText('Code'), { target: { value: '123456' } });
+      fireEvent.click(within(panel).getByRole('button', { name: 'Verify' }));
+      await waitFor(() => expect(api.verifyStepUp).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(screen.getByTestId('takedown-kinship-cancel')).toBeDisabled());
+      expect(screen.getByTestId('takedown-kinship-confirm-remove')).toBeDisabled();
+      // A click on the disabled Confirm starts no second removal.
+      fireEvent.click(screen.getByTestId('takedown-kinship-confirm-remove'));
+      expect(removeCalls()).toHaveLength(1);
+    });
+
+    it('R2-1 — the version moves on while a code verifies: the verify that then resolves runs ⛔ NO removal and shows ⛔ no done line', async () => {
+      const served = serve(withEntries([{ index: 0, ...A }, { index: 1, ...W }]));
+      needsTheCode();
+      let finish: (v: { elevated: true; elevatedUntil: string }) => void = () => undefined;
+      vi.mocked(api.verifyStepUp).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+      const { refetch } = renderPage();
+      fireEvent.click(await screen.findByTestId('takedown-kinship-remove-1'));
+      fireEvent.click(within(screen.getByTestId('takedown-kinship-confirm')).getByTestId('takedown-kinship-confirm-remove'));
+      const panel = await screen.findByTestId('takedown-kinship-step-up');
+      fireEvent.change(within(panel).getByLabelText('Code'), { target: { value: '123456' } });
+      fireEvent.click(within(panel).getByRole('button', { name: 'Verify' }));
+      await waitFor(() => expect(api.verifyStepUp).toHaveBeenCalledTimes(1));
+      // The entry the confirm was about goes (another operator took it off) while the code is still being checked.
+      served.set(withEntries([{ index: 0, ...A }]));
+      await refetch();
+      await waitFor(() => expect(screen.queryByTestId('takedown-kinship-confirm')).toBeNull());
+      await act(async () => {
+        finish({ elevated: true, elevatedUntil: '2026-12-10T09:10:00.000Z' });
+      });
+      await act(async () => undefined);
+      expect(removeCalls()).toHaveLength(1);
+      expect(screen.queryByText('That name has been removed.')).toBeNull();
+    });
   });
 });

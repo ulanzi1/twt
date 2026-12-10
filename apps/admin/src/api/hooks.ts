@@ -2305,6 +2305,10 @@ export function useRemoveMemorialTakedownKinshipEntry(pariwarId: string, poolId:
   return useMutation({
     mutationFn: (v: { body: Parameters<typeof api.removeMemorialTakedownKinshipEntry>[2]; idempotencyKey: string }) =>
       api.removeMemorialTakedownKinshipEntry(pariwarId, poolId, v.body, v.idempotencyKey),
+    // ⛔ NOT returned (round-2 review R2-3 — P21 had returned it): a returned promise holds the mutation `pending` until the drive is
+    // read again, and the per-call callbacks, the refusal sentence, the step-up panel and every disabled control wait on it — one hung
+    // read left the section dead, and a failed read (which RESOLVES) showed "removed" beside the stale row anyway. The section hides
+    // the position it just removed itself; the refetch only confirms it.
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: memorialTakedownDriveKey(pariwarId, poolId) });
     },

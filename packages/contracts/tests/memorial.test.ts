@@ -394,6 +394,11 @@ describe('Story 11b.5b — the kinship removal wire (KR2 / KR3 / KR4 / KR7 / KR8
     expect(MEMORIAL_TAKEDOWN_ERROR_CODES).toContain('memorial_takedown.kinship_entry_not_shown');
     expect(MemorialTakedownKinshipRemovalResponse.safeParse({ removalId: 'r', carried: 0 }).success).toBe(true);
     expect(MemorialTakedownKinshipRemovalResponse.safeParse({ removalId: 'r', carried: 0, index: 2 }).success).toBe(false);
+    // Review P14 — `carried` is the LITERAL 0 (`-575` Q2 A: the version shown only), ⛔ not "any integer": nothing carries a marker, so
+    // the wire must not advertise one.
+    for (const carried of [1, -1, 0.5, '0', null]) {
+      expect(MemorialTakedownKinshipRemovalResponse.safeParse({ removalId: 'r', carried }).success, String(carried)).toBe(false);
+    }
   });
 
   it('the drive view\'s `shown.kinshipEntries` carries index + relation + name — ⛔ never `inPhoto` (KL15)', () => {
@@ -418,6 +423,9 @@ describe('Story 11b.5b — the kinship removal wire (KR2 / KR3 / KR4 / KR7 / KR8
     expect(v.kinship.unwrap().element.safeParse({ relation: 'son', name: 'B', sameAsRemoved: true }).success).toBe(true);
     expect(v.kinship.unwrap().element.safeParse({ relation: 'son', name: 'B' }).success).toBe(false);
     expect(v.kinshipReturnsOnFallback.element.safeParse({ relation: 'son', name: 'B' }).success).toBe(true);
+    // Code review P25 — a required boolean: an unreadable list must ⛔ look like a clean read.
+    expect(v.kinshipRemovalsIncomplete.safeParse(true).success).toBe(true);
+    expect(v.kinshipRemovalsIncomplete.safeParse(undefined).success).toBe(false);
   });
 
   it('⛔ no fifth review reason (Trap 5) — a removal is a helpline act, ⛔ never a reviewer ground', () => {

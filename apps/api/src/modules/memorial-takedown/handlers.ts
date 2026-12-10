@@ -435,8 +435,10 @@ export function createMemorialTakedownHandlers(deps: AppDeps) {
      * route's (always). The shown list is decrypted BEFORE the write (⛔ no KMS call under the pool lock — Trap 3) and its LENGTH
      * passed in with the version it was decrypted for; the domain re-reads the chain under the lock and refuses, in order: ⛔ nothing
      * shown / the deceased erased (`404`), a changed version (`409 shown_changed`), a position ⛔ not visible now (`409
-     * kinship_entry_not_shown`). ONE marker; the stored list is ⛔ never rewritten. The index is IN the idempotency namespace — a
-     * replay does ⛔ not compare the body, so the same key with another index must ⛔ not return the first result.
+     * kinship_entry_not_shown`). ONE marker; the stored list is ⛔ never rewritten. The index AND the version the operator was looking
+     * at (`shownSubmissionId`) are IN the idempotency namespace — a replay does ⛔ not compare the body, so the same key with another
+     * index, or another version, must ⛔ not return the first result (review P7: a key reused after the shown version changed would
+     * otherwise replay an old `201` and never reach `shown_changed`).
      */
     async removeKinship(request: FastifyRequest): Promise<MemorialTakedownKinshipRemovalResponse> {
       const who = staffCtx(request);
@@ -444,7 +446,8 @@ export function createMemorialTakedownHandlers(deps: AppDeps) {
       const input = request.body as MemorialTakedownKinshipRemovalInput;
       const pariwarId = ids.pariwarId(who.pariwarIdStr);
       const pool = ids.poolId(poolId);
-      return withIdempotency(request, `memorial-takedown:kinship-removal:${who.pariwarIdStr}:${poolId}:${input.index}`, async () => {
+      const scope = `memorial-takedown:kinship-removal:${who.pariwarIdStr}:${poolId}:${input.shownSubmissionId}:${input.index}`;
+      return withIdempotency(request, scope, async () => {
         // ── (1) the version the operator was looking at — read in its own scope tx, decrypted AFTER it. ──
         const tx = await openScopeTx(deps, who.pariwarIdStr);
         let ok = false;

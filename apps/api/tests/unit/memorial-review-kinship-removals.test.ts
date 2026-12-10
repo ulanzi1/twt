@@ -15,16 +15,28 @@ const W_NFD = { relation: 'wife' as const, name: W.name.normalize('NFD') + '‌'
 const v = (submissionId: string, list: ReviewKinshipVersionInput['list'], over: Partial<ReviewKinshipVersionInput> = {}): ReviewKinshipVersionInput => ({
   submissionId,
   list,
+  listUnreadable: false,
   omittedIndexes: [],
   standingApproval: false,
   ...over,
 });
+// R2-6 — `list: null` means TWO things, and the fixtures say which: a version that never carried a list (every pre-11b.5a memorial),
+// and one whose list could ⛔ not be read. The removal notes are incomplete only for the second.
+const none = (submissionId: string, over: Partial<ReviewKinshipVersionInput> = {}): ReviewKinshipVersionInput => v(submissionId, null, over);
+const unreadable = (submissionId: string, over: Partial<ReviewKinshipVersionInput> = {}): ReviewKinshipVersionInput =>
+  v(submissionId, null, { ...over, listUnreadable: true });
 const at = (m: number) => new Date(Date.UTC(2026, 11, 10, 10, m));
 
 describe('reviewKinshipRemovalFields (Story 11b.5b KR9)', () => {
   it('a later version naming the person again: one K-3 row from the older version; `sameAsRemoved` on the matching entry only; the carrying version marks its own position', () => {
     const f = reviewKinshipRemovalFields([v('v1', [A, W, B]), v('v2', [W, B, A])], [{ submissionId: 'v1', entryIndex: 2, removedAt: at(1) }], -1);
-    expect(f[0]).toEqual({ kinshipRemovedOnRequest: [], kinshipRemovedHere: [2], sameAsRemoved: [false, false, false], kinshipReturnsOnFallback: [] });
+    expect(f[0]).toEqual({
+      kinshipRemovedOnRequest: [],
+      kinshipRemovedHere: [2],
+      sameAsRemoved: [false, false, false],
+      kinshipReturnsOnFallback: [],
+      kinshipRemovalsIncomplete: false,
+    });
     expect(f[1]!.kinshipRemovedOnRequest).toEqual([{ ...B, removedAt: at(1).toISOString(), fromSubmissionId: 'v1' }]);
     expect(f[1]!.sameAsRemoved).toEqual([false, true, false]);
     expect(f[1]!.kinshipRemovedHere).toEqual([]);
@@ -52,11 +64,63 @@ describe('reviewKinshipRemovalFields (Story 11b.5b KR9)', () => {
   });
 
   it('a removal on a NEWER version is ⛔ not told to an older one; an unreadable list yields ⛔ no row and ⛔ no crash', () => {
-    const f = reviewKinshipRemovalFields([v('v1', null), v('v2', [A])], [{ submissionId: 'v2', entryIndex: 0, removedAt: at(1) }, { submissionId: 'v1', entryIndex: 0, removedAt: at(0) }], -1);
+    const f = reviewKinshipRemovalFields([unreadable('v1'), v('v2', [A])], [{ submissionId: 'v2', entryIndex: 0, removedAt: at(1) }, { submissionId: 'v1', entryIndex: 0, removedAt: at(0) }], -1);
     expect(f[0]!.kinshipRemovedOnRequest).toEqual([]);
     expect(f[0]!.sameAsRemoved).toEqual([]);
     expect(f[1]!.kinshipRemovedOnRequest).toEqual([]);
     expect(f[1]!.kinshipRemovedHere).toEqual([0]);
+  });
+
+  describe('P25 / R2-6 — an unreadable list says "unknown", ⛔ never "nobody was removed" — and a version with NO list is ⛔ unreadable', () => {
+    it('a marker on an UNREADABLE older version: the newer version that draws a list is flagged (its notes may miss a name)', () => {
+      const f = reviewKinshipRemovalFields([unreadable('v1'), v('v2', [A])], [{ submissionId: 'v1', entryIndex: 0, removedAt: at(1) }], -1);
+      expect(f[1]!.kinshipRemovedOnRequest).toEqual([]);
+      expect(f[1]!.kinshipRemovalsIncomplete).toBe(true);
+      // The unreadable version's own card draws no list block, so K-3 / K-4 do not apply to it — ⛔ not flagged by its own marker.
+      expect(f[0]!.kinshipRemovalsIncomplete).toBe(false);
+    });
+    it('a newer version with ⛔ a list of its own is not flagged by an older unreadable marker (nothing to tell it)', () => {
+      const f = reviewKinshipRemovalFields([unreadable('v1'), none('v2')], [{ submissionId: 'v1', entryIndex: 0, removedAt: at(1) }], -1);
+      expect(f[1]!.kinshipRemovalsIncomplete).toBe(false);
+    });
+    it('every list readable ⇒ ⛔ flagged: a clean read looks clean', () => {
+      const f = reviewKinshipRemovalFields([v('v1', [A, B]), v('v2', [B])], [{ submissionId: 'v1', entryIndex: 1, removedAt: at(1) }], -1);
+      expect(f.map((x) => x.kinshipRemovalsIncomplete)).toEqual([false, false]);
+    });
+    it('K-13: the RETURNING version UNREADABLE while a newer version holds a removal ⇒ the TARGET is flagged', () => {
+      const chain = [unreadable('v1', { standingApproval: true }), v('v2', [A, W], { standingApproval: true })];
+      const f = reviewKinshipRemovalFields(chain, [{ submissionId: 'v2', entryIndex: 0, removedAt: at(1) }], 1);
+      expect(f[1]!.kinshipReturnsOnFallback).toEqual([]);
+      expect(f[1]!.kinshipRemovalsIncomplete).toBe(true);
+    });
+    it('⭐ R2-6 K-13: the returning version has NO list at all (a pre-11b.5a memorial) while a newer version holds a removal ⇒ ⛔ NOT flagged — nothing can come back, nothing was unreadable', () => {
+      const chain = [none('v1', { standingApproval: true }), v('v2', [A, W], { standingApproval: true })];
+      const f = reviewKinshipRemovalFields(chain, [{ submissionId: 'v2', entryIndex: 0, removedAt: at(1) }], 1);
+      expect(f[1]!.kinshipReturnsOnFallback).toEqual([]);
+      expect(f[1]!.kinshipRemovalsIncomplete).toBe(false);
+    });
+    it('K-13: the returning version unreadable but ⛔ no removal on any newer version ⇒ nothing to miss, ⛔ not flagged', () => {
+      const chain = [unreadable('v1', { standingApproval: true }), v('v2', [A, W], { standingApproval: true })];
+      const f = reviewKinshipRemovalFields(chain, [], 1);
+      expect(f[1]!.kinshipRemovalsIncomplete).toBe(false);
+    });
+    it('K-13: a removal on the newer version whose OWN list is unreadable ⇒ the target is flagged', () => {
+      const chain = [v('v1', [A, W], { standingApproval: true }), unreadable('v2', { standingApproval: true })];
+      const f = reviewKinshipRemovalFields(chain, [{ submissionId: 'v2', entryIndex: 0, removedAt: at(1) }], 1);
+      expect(f[1]!.kinshipRemovalsIncomplete).toBe(true);
+    });
+    it('⭐ R2-8 the flag is on the version the warning belongs to, ⛔ not the first or the last: a THREE-version chain, the target in the MIDDLE, its returning version unreadable', () => {
+      // v1 (approved, unreadable) · v2 (approved — the withdraw target, a removal on it) · v3 (pending, readable).
+      const chain = [unreadable('v1', { standingApproval: true }), v('v2', [A, W], { standingApproval: true }), v('v3', [A, W])];
+      const f = reviewKinshipRemovalFields(chain, [{ submissionId: 'v2', entryIndex: 0, removedAt: at(1) }], 1);
+      expect(f.map((x) => x.kinshipRemovalsIncomplete)).toEqual([false, true, false]);
+    });
+    it('⭐ R2-8 the earlier-removal flag lands on the version that DRAWS a list after the unreadable one, ⛔ not on the one before it or on a version without a list', () => {
+      // v1 readable · v2 unreadable, carrying a marker · v3 readable (draws a list) · v4 NO list.
+      const chain = [v('v1', [A]), unreadable('v2'), v('v3', [A]), none('v4')];
+      const f = reviewKinshipRemovalFields(chain, [{ submissionId: 'v2', entryIndex: 0, removedAt: at(1) }], -1);
+      expect(f.map((x) => x.kinshipRemovalsIncomplete)).toEqual([false, false, true, false]);
+    });
   });
 
   describe('KR9 (c) — the withdraw-approval warning (`-575` Q2 A)', () => {

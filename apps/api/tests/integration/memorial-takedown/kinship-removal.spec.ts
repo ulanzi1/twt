@@ -12,6 +12,7 @@ import { canonicalJsonStringify, ids, member as memberDomain } from '@twt/domain
 import { isolateMemorialBidi } from '@twt/ui';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { encryptMemorialField } from '../../../src/modules/memorial/memorial-crypto.js';
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
 import { hasDatabase, type TestApp } from '../_setup.js';
 import {
@@ -161,9 +162,17 @@ describe.skipIf(!hasDatabase)('Story 11b.5b — the kinship removal through the 
     expect(intents[0]!.request_payload_hash).toBe(
       createHash('sha256').update(canonicalJsonStringify({ pool_id: w.poolId, shown_submission_id: id, index: 2 })).digest('hex'),
     );
-    const emitted = t.auditSink.events.slice(sinkBefore);
-    expect(emitted.filter((e) => String(e.type).includes('kinship'))).toEqual([]);
-    expect(JSON.stringify(emitted)).not.toContain('परीक्षा');
+    // Review P8 — the pin is the WHOLE slice: ⛔ no emit line of ANY type from the removal (a filter on `kinship` let an
+    // `emitAuthAudit('memorial.takedown.…')` through). The read lines are earlier (`driveView` above the mark).
+    // The ONE line allowed is `scope.change` — the scope middleware's, emitted for EVERY request into a Pariwar (⛔ the removal's);
+    // ⛔ any other type, `memorial.takedown.*` included, is an emit the removal must not make (Trap 9).
+    const emitted = t.auditSink.events.slice(sinkBefore).filter((e) => e.type !== 'scope.change');
+    expect(emitted).toEqual([]);
+    // Round 2 (R2-8; review P8 had dropped this): ⛔ no NAME in ANY line of the slice — `scope.change` INCLUDED, which the filter
+    // above lets through. The one word every fixture name shares, and each whole name (the bidi control is matched as typed).
+    const slice = JSON.stringify(t.auditSink.events.slice(sinkBefore));
+    expect(slice).not.toContain('परीक्षा');
+    for (const e of LIST) expect(slice, e.name).not.toContain(e.name);
 
     // AC3 — ⛔ no trace: the wire equals that of a submission which listed only `wife W, son A` (INTERLEAVED input — the grouping decides).
     const control = await approvedWorld([W, A]);
@@ -272,6 +281,58 @@ describe.skipIf(!hasDatabase)('Story 11b.5b — the kinship removal through the 
     expect(await markers(two.w)).toEqual([]);
   });
 
+  it.each([
+    ['the erasure sentinel', async (w: MemorialWorld) => encryptMemorialField(memberDomain.ANONYMIZED_SENTINEL, w.pariwarId, t.deps.encryption)],
+    ['unparsable JSON', async (w: MemorialWorld) => encryptMemorialField('[{"relation":', w.pariwarId, t.deps.encryption)],
+    ['a schema failure', async (w: MemorialWorld) => encryptMemorialField('[{"relation":"uncle","name":"x"}]', w.pariwarId, t.deps.encryption)],
+  ])('AC2 (review P13) — %s in the SHOWN list: `404 not_found` (KL10 — the whole memorial is off the page), ⛔ no marker, ⛔ no audit line', async (_why, cipher) => {
+    const { w, id } = await approvedWorld();
+    const op = await operator(w);
+    await rows(t, `UPDATE memorial_submissions SET kinship_ciphertext = $2 WHERE submission_id = $1`, [id, await cipher(w)]);
+    const r = await remove(op, w, id, 0);
+    expect(r.statusCode, r.body).toBe(404);
+    expect(code(r)).toBe('memorial_takedown.not_found');
+    expect(await markers(w)).toEqual([]);
+    // The refusal is thrown BEFORE `withCompensatingAudit` — ⛔ not even an intent line.
+    const lines = await rows<{ n: string }>(t, `SELECT count(*)::text AS n FROM audit_log_entries WHERE pariwar_id = $1 AND action LIKE 'memorial.takedown.kinship_remove%'`, [w.pariwarId]);
+    expect(lines[0]!.n).toBe('0');
+  });
+
+  it('AC2 (review P13) — a decrypt FAULT is a fault (`500`), ⛔ never swallowed into "no list" and refused as `409 kinship_entry_not_shown`; ⛔ no marker, ⛔ no audit line', async () => {
+    const { w, id } = await approvedWorld();
+    const op = await operator(w);
+    await rows(t, `UPDATE memorial_submissions SET kinship_ciphertext = 'enc:v1:not-an-envelope' WHERE submission_id = $1`, [id]);
+    const r = await remove(op, w, id, 0);
+    expect(r.statusCode, r.body).toBe(500);
+    expect(code(r)).not.toBe('memorial_takedown.kinship_entry_not_shown');
+    expect(await markers(w)).toEqual([]);
+    const lines = await rows<{ n: string }>(t, `SELECT count(*)::text AS n FROM audit_log_entries WHERE pariwar_id = $1 AND action LIKE 'memorial.takedown.kinship_remove%'`, [w.pariwarId]);
+    expect(lines[0]!.n).toBe('0');
+  });
+
+  it('AC2 (review P13) — a REFUSAL inside the write leaves its intent line AND its `_rolled_back` line; a success leaves ONE intent and no rollback of its own (ADR-0030)', async () => {
+    const { w, id } = await approvedWorld();
+    const op = await operator(w);
+    const counts = () =>
+      rows<{ action: string; n: string }>(
+        t,
+        `SELECT action, count(*)::text AS n FROM audit_log_entries WHERE pariwar_id = $1 AND action LIKE 'memorial.takedown.kinship_remove%' GROUP BY action ORDER BY action`,
+        [w.pariwarId],
+      );
+    const refused = await remove(op, w, id, 19);
+    expect(refused.statusCode, refused.body).toBe(409);
+    expect(code(refused)).toBe('memorial_takedown.kinship_entry_not_shown');
+    expect(await counts()).toEqual([
+      { action: 'memorial.takedown.kinship_remove', n: '1' },
+      { action: 'memorial.takedown.kinship_remove_rolled_back', n: '1' },
+    ]);
+    expect((await remove(op, w, id, 0)).statusCode).toBe(201);
+    expect(await counts()).toEqual([
+      { action: 'memorial.takedown.kinship_remove', n: '2' },
+      { action: 'memorial.takedown.kinship_remove_rolled_back', n: '1' },
+    ]);
+  });
+
   it('AC2 — the index is IN the idempotency namespace: the same key AND index replays the first result; the same key with another index is a new act', async () => {
     const { w, id } = await approvedWorld();
     const op = await operator(w);
@@ -288,6 +349,54 @@ describe.skipIf(!hasDatabase)('Story 11b.5b — the kinship removal through the 
       { submission_id: id, entry_index: 0 },
       { submission_id: id, entry_index: 2 },
     ]);
+  });
+
+  it('AC2 (review P7) — the VERSION the operator looked at is IN the namespace too: the same key AND index on ANOTHER shown version is a new act, ⛔ not a replay of the old 201', async () => {
+    // ⚠ A clean `approved` head refuses a newer send (`11b.5b-KD4`): v1 is approved WITH an omission, as the other multi-version legs.
+    const { w, id: v1 } = await approvedWorld(LIST, { action: 'approved_with_omissions', kinshipLeftOut: [{ index: 1, reason: 'identifies_a_child' }] });
+    const op = await operator(w);
+    const key = { 'idempotency-key': `k-${randomUUID()}` };
+    const first = await remove(op, w, v1, 0, {}, key);
+    expect(first.statusCode, first.body).toBe(201);
+    // The family sends again and the Trust approves it: v2 is what the page shows now, and the operator reloaded the drive.
+    const v2 = await sendList(w, LIST);
+    await decide(w, v2);
+    const second = await remove(op, w, v2, 0, {}, key);
+    expect(second.statusCode, second.body).toBe(201);
+    expect((second.json() as { removalId: string }).removalId).not.toBe((first.json() as { removalId: string }).removalId);
+    expect((await markers(w)).map((m) => m.submission_id).sort()).toEqual([v1, v2].sort());
+    // The same key, index AND version is still the idempotent replay (the control: the namespace did not simply stop replaying).
+    const replay = await remove(op, w, v2, 0, {}, key);
+    expect(replay.statusCode).toBe(201);
+    expect(replay.json()).toEqual(second.json());
+    expect(await markers(w)).toHaveLength(2);
+  });
+
+  it('AC2 (review P9) — the marker carries the OPERATOR\'s own id and display-name snapshot (⛔ not an email); a nameless operator is blocked fail-closed, ⛔ no row', async () => {
+    const { w, id } = await approvedWorld();
+    const op = await operator(w);
+    const [grant] = await rows<{ user_id: string }>(t, `SELECT user_id FROM role_grants WHERE pariwar_id = $1 AND role = 'helpline_operator'`, [w.pariwarId]);
+    expect(grant).toBeDefined();
+    expect((await remove(op, w, id, 0)).statusCode).toBe(201);
+    const stored = await rows<{ actor_id: string; actor_display: string }>(
+      t,
+      `SELECT actor_id, actor_display FROM memorial_kinship_removals WHERE pool_id = $1`,
+      [w.poolId],
+    );
+    expect(stored).toEqual([{ actor_id: grant!.user_id, actor_display: 'Helpline Operator' }]);
+    // The audit intent names the same actor.
+    const intent = await rows<{ actor_id: string }>(
+      t,
+      `SELECT actor_id FROM audit_log_entries WHERE pariwar_id = $1 AND action = 'memorial.takedown.kinship_remove'`,
+      [w.pariwarId],
+    );
+    expect(intent).toEqual([{ actor_id: grant!.user_id }]);
+    // A display name taken away: 409 `admin.display_name_missing` BEFORE anything is written (the shared helper's fail-closed rule).
+    await rows(t, `UPDATE users SET display_name = NULL WHERE id = $1`, [grant!.user_id]);
+    const blocked = await remove(op, w, id, 2);
+    expect(blocked.statusCode, blocked.body).toBe(409);
+    expect(code(blocked)).toBe('admin.display_name_missing');
+    expect(await markers(w)).toEqual([{ submission_id: id, entry_index: 0 }]);
   });
 
   it('AC2 — one entry per act: a list naming the same person twice keeps the second entry on the page and in the drive view', async () => {
@@ -344,6 +453,28 @@ describe.skipIf(!hasDatabase)('Story 11b.5b — the kinship removal through the 
       expect(u.unavailable).toBeNull();
       expect(u.body).not.toBeNull();
       expect(u.canWithdraw).toBe(true);
+    });
+
+    it('KR7 (review P12) — the SHOWN list decrypted when it is ⛔ not the head is ONE more field, counted in `memorial.member.read`', async () => {
+      const count = async (w: MemorialWorld): Promise<number> => {
+        const before = t.auditSink.events.length;
+        await memberView(w);
+        const lines = t.auditSink.events.slice(before).filter((e) => e.type === 'memorial.member.read');
+        expect(lines).toHaveLength(1);
+        return (lines[0]!.context as { fields_decrypted: number }).fields_decrypted;
+      };
+      // Shown IS the head: the list is the one the view already decrypted — nothing extra.
+      // ⚠ Both worlds approve WITH an omission: a clean `approved` head refuses the newer send the second world makes (`11b.5b-KD4`),
+      // and the same decision keeps the two counts comparable.
+      const withOmission = { action: 'approved_with_omissions', kinshipLeftOut: [{ index: 1, reason: 'identifies_a_child' }] };
+      const one = await approvedWorld(LIST, withOmission);
+      expect((await remove(await operator(one.w), one.w, one.id, 2)).statusCode).toBe(201);
+      const asHead = await count(one.w);
+      // Shown is v1, the head is a pending v2 with the same fields: v1's list is decrypted ONCE MORE.
+      const two = await approvedWorld(LIST, withOmission);
+      expect((await remove(await operator(two.w), two.w, two.id, 2)).statusCode).toBe(201);
+      await sendList(two.w, LIST);
+      expect(await count(two.w)).toBe(asHead + 1);
     });
 
     it.each([

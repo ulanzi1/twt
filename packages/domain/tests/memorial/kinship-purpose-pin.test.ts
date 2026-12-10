@@ -40,7 +40,7 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..',
  * component name `KinshipLattice`: it names a component, ⛔ the data (11a's `shradhanjali/` sample shares it).
  */
 const GUARDED =
-  /\b(kinship_ciphertext|kinshipCiphertext|kinshipLeftOut|kinship_omissions|kinshipOmissions|memorialSubmissions|memorial_submissions|memorial_kinship_removals|kinshipRemovedIndexes|kinshipRemovedOnRequest|kinshipRemovedFromHead|kinshipRemovedHere|kinshipRemovedUnavailable|kinshipReturnsOnFallback|kinshipEntries)\b|MemorialKinship|memorialKinship|MEMORIAL_KINSHIP_|KinshipRow|kinshipLatticeRows|KinshipLatticeRow|familyMemorialKinship/;
+  /\b(kinship_ciphertext|kinshipCiphertext|kinshipLeftOut|kinship_omissions|kinshipOmissions|memorialSubmissions|memorial_submissions|memorial_kinship_removals|kinshipRemovedIndexes|kinshipRemovedOnRequest|kinshipRemovedFromHead|kinshipRemovedHere|kinshipRemovedUnavailable|kinshipReturnsOnFallback|kinshipEntries|kinshipRemovalsIncomplete)\b|MemorialKinship|memorialKinship|MEMORIAL_KINSHIP_|KinshipRow|kinshipLatticeRows|KinshipLatticeRow|familyMemorialKinship/;
 
 /** The memorial's own paths — repo-relative, `**` = any depth. */
 const ALLOWED: readonly string[] = [
@@ -223,5 +223,27 @@ describe('AC10 — the family list is used for nothing else (`-428` item 1)', ()
     planted.set('packages/domain/src/claim/peer-mesh-family.ts', 'export const x = memorialSubmissions.kinshipCiphertext;');
     planted.set('apps/jobs/src/family-link.ts', "import { MEMORIAL_KINSHIP_RELATIONS } from '@twt/contracts';");
     expect(purposeViolations(planted)).toEqual(['apps/jobs/src/family-link.ts', 'packages/domain/src/claim/peer-mesh-family.ts']);
+  });
+
+  it('every Story 11b.5b removal name is GUARDED on its own — one planted file per name (positive control)', () => {
+    // Story 11b.5b code review P4: the names `GUARDED` gained (eight, and P25's ninth) had only a one-off RED recorded in prose. Each name sits ALONE in
+    // its own file outside `ALLOWED`; dropping any ONE of them from the regex leaves that file out of the list and this goes RED.
+    // (`memorialKinshipRemovals` is already a stem match — ⛔ not one of the eight.)
+    const names = [
+      'memorial_kinship_removals',
+      'kinshipRemovedIndexes',
+      'kinshipRemovedOnRequest',
+      'kinshipRemovedFromHead',
+      'kinshipRemovedHere',
+      'kinshipRemovedUnavailable',
+      'kinshipReturnsOnFallback',
+      'kinshipEntries',
+      'kinshipRemovalsIncomplete', // code review P25 — the reviewer's "could not read every list" flag
+    ];
+    const planted = new Map(names.map((n, i) => [`apps/jobs/src/removal-plant-${i}.ts`, `export const plant = view.${n};`] as const));
+    expect(purposeViolations(planted)).toEqual([...planted.keys()].sort());
+    for (const rel of planted.keys()) expect(SOURCE.test(rel), rel).toBe(true);
+    // Control: a bare word that merely resembles one of them is NOT a guarded name.
+    expect(purposeViolations(new Map([['apps/jobs/src/clean.ts', 'const kinshipRemoved = 1;']]))).toEqual([]);
   });
 });

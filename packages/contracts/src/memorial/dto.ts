@@ -263,6 +263,12 @@ export const MemorialReviewVersion = z
      * would return or it lists ⛔ none of them.
      */
     kinshipReturnsOnFallback: z.array(MemorialKinshipRemovedEntryOutput),
+    /**
+     * Code review P25 — `true` when {@link kinshipRemovedOnRequest} / {@link kinshipReturnsOnFallback} could ⛔ NOT be computed in
+     * full because a version's family list was unreadable (a marker's name lives only in its own version's list). `[]` then means
+     * "unknown", ⛔ not "nobody was removed" — the page says so beside the warning (a failed read must ⛔ look like a clean one).
+     */
+    kinshipRemovalsIncomplete: z.boolean(),
     hasPhoto: z.boolean(),
     photoUrl: z.string().nullable(),
     /**

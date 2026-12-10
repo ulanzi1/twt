@@ -205,8 +205,9 @@ export async function anonymizeMember(
   // record, the left-out entries' indexes) is governance history, kept. ⚠ Read the submission ids FIRST, then
   // `= ANY(...)` — ⛔ never a correlated subquery through the builder ([[project_epic6_drizzle_correlated_subquery_bug]]).
   // The photo keys are RETURNED: the caller deletes the objects after COMMIT, best-effort (logged, anonymous convention).
-  // Story 11b.5b (AC8) — `memorial_kinship_removals` (0236) is ⛔ not scrubbed: it holds ⛔ no personal data (ids, a list POSITION,
-  // a timestamp, the operator's display snapshot — ⛔ no name, ⛔ no relation), so its markers are governance history like the
+  // Story 11b.5b (AC8) — `memorial_kinship_removals` (0236) is ⛔ not scrubbed: it holds ⛔ no family data (ids, a list POSITION,
+  // a timestamp — ⛔ no relative's name, ⛔ no relation) and the operator's display NAME snapshot, a staff name kept as governance
+  // history like 0187's (append-only: no UPDATE grant, ⛔ never scrubbed); its markers are governance history like the
   // left-out entries' indexes above; the name they point at lives only in the list this scrub replaces. The legality is the one
   // stated on the list's line below (6.38 / `-423` — ⛔ never "erased with the record" unqualified).
   const memorialRows = await client

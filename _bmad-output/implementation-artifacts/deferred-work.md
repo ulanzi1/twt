@@ -4,6 +4,15 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: code review of 11b-5b-kinship-named-relative-removal.md (2026-12-10, HEAD 6b965a7f, merge-base 00ed4c26)
+
+> Story 11b.5b code review (chunked 1–4; read-only; 25 patches written to the story's `### Review Findings`, 2 deferrals below; D1 / D2 resolved by BigDev as P25 / P17). ⛔ Not closed.
+
+- **11b.5b-CR-D1 — body validation runs before the guards on the removal route** [`apps/api/src/modules/memorial-takedown/routes.ts`] — a malformed body from an unauthenticated, wrong-role or other-Pariwar caller gets `400` + Zod detail instead of `401` / `403` / `404`. Pre-existing: the module's outcome route has the same shape (Fastify validates before `preHandler`). A fix is module-wide (a `preValidation` guard), not this story's.
+- **11b.5b-CR-D2 — a lost response with no `Idempotency-Key` makes a committed removal read as an error** [`apps/api/src/modules/memorial-takedown/handlers.ts` `withIdempotency`] — the retry gets `409 kinship_entry_not_shown`, indistinguishable from "already gone". The header is opt-in in the shared helper; the admin client always sends one, and P17 keeps it across a lost response. A required-key policy is the helper's, for every writer.
+
+---
+
 ## Deferred from: dev-story of 11b-5b-kinship-named-relative-removal.md (2026-12-10, feat `df86b6a4`, baseline `5af5d54d`)
 
 > Story 11b.5b Task 9 — what the build leaves, each a recorded gap or cost (⛔ not a finding of a review — the code review is still to come). ⛔ Not closed.

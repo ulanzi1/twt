@@ -128,7 +128,20 @@ table joins 11b.5a's AC10 purpose pin (AC9 below).
 control for a relative's own name; any reviewer-facing signal about an earlier removal; any filter of removed entries in "Start from the
 list I sent". `git grep -n -i "kinship_remov\|kinshipRemov" -- packages apps scripts` → empty.
 
-## 🧭 Build decisions KR1–KR12 — ⏳ FOR BigDev AT TASK 0.2. ⭐ marks the recommendation.
+## 🧭 Build decisions KR1–KR12 — ✅ ANSWERED by BigDev at Task 0.2 (2026-12-10). ⭐ marks the recommendation.
+
+⭐ **The answers, verbatim (BigDev's selections in session, 2026-12-10):**
+- PQ1 §0 call — *"All 3 to Panel (Recommended)"* ⇒ limbs (a) a newer version naming the person again, (b) an older version the page
+  falls back to, (c) a parent or guardian asking for a child's name — ONE routing note, written at Task 0.3 from the template; the build
+  does ⛔ not wait on it and ships the literal ruling meanwhile (told-only; the shown version only; the person only).
+- KR6 build default — *"Shown version only (Rec.)"* ⇒ KR6 (b), the MATCH: ⛔ no carried markers, ⛔ no `origin_removal_id` column; KR9 (c)'s
+  withdraw-approval warning (K-13) is IN.
+- KR7 failure rule — *"Blank removal lines (Rec.)"* ⇒ a shown-version list that cannot be decrypted (head ≠ shown) blanks only
+  `kinshipRemovedOnRequest` + K-10; the head's words, Send and Withdraw are untouched.
+- KR10 — *"No undo (Recommended)"* ⇒ KR10 (a).
+- KR1–KR5, KR8, KR9, KR12 — *"All as recommended"* ⇒ each ⭐ option.
+- Copy — *"Approve all"* ⇒ K-1…K-16 English and the Hindi of K-1, K-2, K-9, K-10 as drafted (the Hindi still goes to the non-author
+  review, Row 41 (s) as widened at Task 9).
 
 ### KR1 — The record: an append-only removal table, a MARKER per (submission, index) — ⛔ never a splice
 ⭐ **(a)** Migration `0236_memorial-kinship-removals.sql` (re-take the number): table `memorial_kinship_removals` — `removal_id uuid PK
@@ -518,7 +531,7 @@ in its own container ([[project_known_livedb_test_failures]]), with `DATABASE_UR
   - [ ] 0.1 `git fetch origin`; rebase onto `origin/main` if it moved; re-diff from `5af5d54d`; run STOP 1–6; re-take every number in the
     header across all branches and worktrees (`git for-each-ref refs/heads refs/remotes` + `git show <ref>:…`); re-run the Niyamavali grep
     (Policy meaning); `grep -c '\bKR[0-9]' .decision-log.md` (expect 0).
-  - [ ] 0.2 BigDev answers KR1–KR12 (each ⭐ or an alternative — incl. KR6's build default (b) MATCH / (a) WIDEN, KR7's shown-list
+  - [x] 0.2 ✅ **Done 2026-12-10** (answers verbatim under the Build decisions heading; v1.2). BigDev answers KR1–KR12 (each ⭐ or an alternative — incl. KR6's build default (b) MATCH / (a) WIDEN, KR7's shown-list
     failure rule, KR10's undo), approves K-1…K-16 (Hindi K-1 / K-2 / K-9 / K-10 read by BigDev), and makes the §0 call on PQ1's three
     limbs — (a) a newer version naming the person again (KR9 (a-ii)), (b) an older version the page falls back to (KR6), (c) a parent or
     guardian asking for a child's name (KR3). Record verbatim; story version bump.
@@ -691,3 +704,4 @@ All 13.3d (field-worker numbers) — ⛔ no memorial code touched since 11b.5a. 
 |---|---|---|
 | 2026-12-10 | v1.0 | Created from row `11b-5b-kinship-named-relative-removal` (minted by 11b.5a, `-428` PQ2 B / `-431` KL14) at `5af5d54d`; ledger `2026-12-10c`. |
 | 2026-12-10 | v1.1 | Validated (`bmad-create-story validate 11b.5b`, three read-only traces at `571fe17a` + a hand read of `-428` / `-431` / v4; BigDev: "all"): the route prefix `/api/v1/p/:pariwarId/…`; nothing shown / erased ⇒ `404 not_found`; a separate step-up context + the admin panel parameterised by the act; names kept off the purpose pin's stems and the policy in `memorial-rls.ts`; KR6 and KR3's guardian case moved into PQ1 as limbs (b) / (c) with MATCH / WIDEN labels (KR6's default now BigDev's); KR8 reads the HEAD's removal positions (`kinshipRemovedFromHead`), so a take-down or withdraw-approval cannot revive a name; duplicates removed together; KR7's shown-list failure rule; KR9 (c) at `WithdrawApprovalForm` + K-11 on the carrying version; copy keys `memorial.detail.*`, K-6 person-only, K-9–K-16 added; Row 41 (s) widened at Task 9; gate script names; ledger `2026-12-10d`. A review of the patch diff itself (BigDev's standing rule) then corrected it: one entry per act (an identical second entry may be a second person — removing both would widen `-428`'s "that one name"; K-12 asks the caller instead); the withdraw-approval banner fed by a server field `kinshipReturnsOnFallback` (K-13); the removal's own step-up prompt and error lines (K-14–K-16); K-9's trigger `earlierApprovalStands`; Hindi K-10 in the file's style; pointers. |
+| 2026-12-10 | v1.2 | Task 0.2 done — BigDev's answers recorded verbatim: PQ1 all three limbs to the Panel; KR6 (b) shown version only; KR7 blank removal lines; KR10 no undo; KR1–KR5, KR8, KR9, KR12 as recommended; copy K-1…K-16 approved. Ledger `2026-12-10e`. |

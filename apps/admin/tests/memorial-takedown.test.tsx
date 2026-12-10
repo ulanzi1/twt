@@ -1211,6 +1211,16 @@ describe('Story 11b.5b — "Remove at this person\'s request" on the drive view'
     expect(await screen.findByText('That name has been removed.')).toBeInTheDocument();
   });
 
+  it('focus: when the step-up panel appears under a Confirm, it goes to the panel\'s first action — ⛔ not to <body> (the real-Chrome pass of 11b.5b)', async () => {
+    serve(withEntries([{ index: 0, ...A }, { index: 1, ...W }]));
+    vi.mocked(api.removeMemorialTakedownKinshipEntry).mockRejectedValue(new ApiError(403, 'auth.step_up_required', 'x'));
+    const confirm = await openConfirmFor(1);
+    fireEvent.click(within(confirm).getByTestId('takedown-kinship-confirm-remove'));
+    const panel = await screen.findByTestId('takedown-kinship-step-up');
+    await waitFor(() => expect(document.activeElement).toBe(within(panel).getByRole('button', { name: 'Send me a code' })));
+    // The take-down's own panel keeps its behaviour: ⛔ no focus move is asked of it (the prop is opt-in).
+  });
+
   it.each([
     ['memorial_takedown.kinship_entry_not_shown', 'That name is no longer on the page. Reload to see what the page shows now.'],
     ['memorial_takedown.shown_changed', 'The page now shows a different version. Reload to see what it shows before removing a name.'],

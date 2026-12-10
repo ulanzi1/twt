@@ -4,7 +4,7 @@
 // it was, a removal's step-up would have TAKEN THE MEMORIAL DOWN. Each caller passes its own request / verify mutations (their
 // error and sent states are its own) and its own `onVerified`.
 
-import { useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 
 import { resolveEn as t } from './i18n-en.js';
 
@@ -21,6 +21,7 @@ export function StepUpPanel({
   request,
   verify,
   onVerified,
+  focusOnMount = false,
 }: {
   /** The act's own prompt — ⛔ never another act's (`takedown.stepUp.needed` says "Taking a memorial down…"). */
   readonly neededKey: string;
@@ -30,8 +31,20 @@ export function StepUpPanel({
   readonly verify: MutationLike<string>;
   /** What runs once the code is verified — THIS act, retried with its same Idempotency-Key. */
   readonly onVerified: () => void;
+  /**
+   * Move focus to the panel's first action ("Send me a code") when the panel appears. A step-up panel appears UNDER the operator's
+   * hands — after a Confirm whose button is disabled while the call is in flight, so the browser drops focus to `<body>` and a
+   * keyboard user would tab from the top of the page (found in the real-Chrome pass of Story 11b.5b). Opt-in: the take-down's
+   * panel keeps its own behaviour.
+   */
+  readonly focusOnMount?: boolean;
 }): ReactElement {
   const [otp, setOtp] = useState('');
+  const sendRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (focusOnMount) sendRef.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the panel appears
+  }, []);
   return (
     <>
       <div role="alert" data-testid={testId}>
@@ -39,6 +52,7 @@ export function StepUpPanel({
           {t(neededKey)}{' '}
           <button
             type="button"
+            ref={sendRef}
             onClick={() => {
               verify.reset();
               request.mutate();

@@ -289,6 +289,7 @@ export function KinshipRemovalSection({
         <StepUpPanel
           neededKey="takedown.kinship.stepUpNeeded"
           testId="takedown-kinship-step-up"
+          focusOnMount
           request={stepUp}
           verify={verify}
           onVerified={() => {

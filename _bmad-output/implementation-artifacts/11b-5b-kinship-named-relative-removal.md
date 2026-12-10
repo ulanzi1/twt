@@ -34,7 +34,7 @@ section number only; ⛔ never paste its text into a tracked file.
 
 # Story 11b.5b: Kinship — a Named Relative's Own Name Removed through the Helpline
 
-Status: in-progress
+Status: review
 
 ## ⭐ GLYPH REGISTER — read this before any clause below
 
@@ -549,41 +549,41 @@ in its own container ([[project_known_livedb_test_failures]]), with `DATABASE_UR
 - [x] **Task 1 — Records** — ✅ Done 2026-12-10 (ledger `2026-12-10i`) — sprint row `ready-for-dev` → `in-progress`; `deferred-work.md` dated lines (⛔ no "Closed by" before code): 11b.5a
   RD2 (*"homed by 11b.5b KR1 — marker table; ⛔ not closed until done"*), RD9 (the shapes this story touches), the counsel item (KR12 unchanged);
   ledger.
-- [ ] **Task 2 — Migration + schema (AC1)** — re-take the number and `when` (later than every branch's newest); write
+- [x] **Task 2 — Migration + schema (AC1)** — re-take the number and `when` (later than every branch's newest); write
   `0236_memorial-kinship-removals.sql` (0187's conventions; `origin_removal_id` only under KR6 (a)); Drizzle schema + `schema/index.ts`;
   the `pgPolicy` mirror in `policies/memorial-rls.ts` (⛔ not a new policies file — purpose pin); apply on your own container; the policy
   spec + the splice leg.
-- [ ] **Task 3 — Domain (AC2, AC4)** — in `packages/domain/src/memorial/` (a new `kinship-removal.ts` or beside `takedown.ts`):
+- [x] **Task 3 — Domain (AC2, AC4)** — in `packages/domain/src/memorial/` (a new `kinship-removal.ts` or beside `takedown.ts`):
   `readMemorialKinshipRemovals`, `recordMemorialKinshipRemoval(tx, input)` (lock FIRST → re-read chain → nothing shown `not_found` →
   `isDeceasedErased` `not_found` → `shown_changed` → visibility checks using the pre-decrypted entries passed in → insert one marker per
   chosen position (+ carried inserts under KR6 (a))); extend `readPublicMemorial` / `readMemorialTakedownDrive` with
   `kinshipRemovedIndexes`. Unit + live-DB legs (separate transactions for ordering —
   [[project_db_clock_ordering_tests_tie]]; 23505 under SAVEPOINT if a leg expects a UNIQUE violation inside a tx —
   [[project_domain_limit_clamp_and_savepoint_retry]]).
-- [ ] **Task 4 — Contracts (AC2, AC5, AC6, AC7)** — `MemorialTakedownKinshipRemovalInput` / `…Response` (⛔ never a `MemorialKinship…` name —
+- [x] **Task 4 — Contracts (AC2, AC5, AC6, AC7)** — `MemorialTakedownKinshipRemovalInput` / `…Response` (⛔ never a `MemorialKinship…` name —
   the admin client imports them, outside the pin's `ALLOWED`), `MEMORIAL_TAKEDOWN_KINSHIP_REMOVAL_STEP_UP_CONTEXT`, `shown.kinshipEntries`,
   the error code in `MEMORIAL_TAKEDOWN_ERROR_CODES`, `MemorialMemberView.kinshipRemovedOnRequest` + `kinshipRemovedFromHead` +
   `kinshipRemovedUnavailable`, `MemorialReviewVersion.kinshipRemovedOnRequest` + `kinshipRemovedHere` + `sameAsRemoved` + `kinshipReturnsOnFallback`; the
   `registerPath` + schema registrations in `packages/contracts/scripts/emit-openapi.ts`; contracts tests (outside
   tsc — fix fixtures for new required fields, [[project_contracts_tests_outside_tsc]]); ⛔ never a contracts helper called from domain
   ([[project_contracts_domain_bundle_boundary]]); `pnpm contracts:emit-openapi`.
-- [ ] **Task 5 — API (AC2, AC3, AC5, AC6)** — the route `POST /api/v1/p/:pariwarId/memorial-takedowns/drives/:poolId/kinship-removals`,
+- [x] **Task 5 — API (AC2, AC3, AC5, AC6)** — the route `POST /api/v1/p/:pariwarId/memorial-takedowns/drives/:poolId/kinship-removals`,
   `preHandler: [...guards, requireStepUp(deps, MEMORIAL_TAKEDOWN_KINSHIP_REMOVAL_STEP_UP_CONTEXT)]` + handler (`withIdempotency`, index in
   the namespace → decrypt the shown list (and, under KR6 (a), the older approved lists) OUTSIDE any tx → `withCompensatingAudit` mutate;
   the `audit-sink.ts:820` comment); `drive()` and `resolvePublicFamilyMemorial` pass the union; the member view's shown-version
   read; the review detail's chain read. Integration specs: `apps/api/tests/integration/memorial-takedown/kinship-removal.spec.ts` (+ a race
   leg in `races.spec.ts`, + `actor-denial.spec.ts`), `apps/api/tests/integration/memorial/kinship.spec.ts` (the AC3 interleaved wire leg).
-- [ ] **Task 6 — Admin (AC6, AC7)** — `apps/admin/src/api/{client,hooks}.ts` (the call + hook, `MemorialTakedownKinship…` names only); the
+- [x] **Task 6 — Admin (AC6, AC7)** — `apps/admin/src/api/{client,hooks}.ts` (the call + hook, `MemorialTakedownKinship…` names only); the
   take-down drive page controls + copy; the step-up panel parameterised by the act it confirms (⛔ not the hard-wired `decideWith('taken_down')`);
   the removal's own error mapper; `VersionCard` banner + K-4 / K-11 marks; `WithdrawApprovalForm` banner (KR9 (c)), the returning version
   passed in from `data.chain`; tests.
-- [ ] **Task 7 — Mobile (AC5)** — `outcome.tsx` K-1 (+ K-9 heading, K-10); `memorialKinshipStartFromSent` (positions from
+- [x] **Task 7 — Mobile (AC5)** — `outcome.tsx` K-1 (+ K-9 heading, K-10); `memorialKinshipStartFromSent` (positions from
   `kinshipRemovedFromHead`) + `family.tsx` K-2; `memorial.json` en + hi; render +
   unit legs (real `t()`); ⚠ `useT()` defeats memo ([[project_uset_fresh_closure_memo_trap]]).
-- [ ] **Task 8 — Pins and gates (AC8, AC9, AC10)** — purpose pin (the new names, RUN, the planted-name RED leg); erasure comment; the
+- [x] **Task 8 — Pins and gates (AC8, AC9, AC10)** — purpose pin (the new names, RUN, the planted-name RED leg); erasure comment; the
   `permissions.ts:780-787` rationale (KR4 — pinned or ⛔ not); `pnpm i18n:check`, `microcopy:check`, `friction:check`,
   `contracts:emit-openapi` + `contracts:check-openapi-determinism`, `db:check`.
-- [ ] **Task 9 — Mutants, records, done (AC11, AC12)** — RED on named mutants (drop the removal from the union; splice the list; skip the
+- [x] **Task 9 — Mutants, records, done (AC11, AC12)** — RED on named mutants (drop the removal from the union; splice the list; skip the
   lock re-check; remove EVERY identical entry on one act (must go RED — one entry per act); read KR8's positions from the shown version instead of the head; share the take-down's step-up
   context; send a name in the audit hash; under KR6 (a) carry on a one-code-point-different name) — each restored byte-identical; list
   what was ⛔ not mutated; Row 41 annotation ((r)'s leg + (s) widened + open PQ1 limbs) + row 11b-5c annotation; `deferred-work.md`; `ci:local` on the committed tip; story → `review`.
@@ -693,13 +693,92 @@ All 13.3d (field-worker numbers) — ⛔ no memorial code touched since 11b.5a. 
 
 ### Agent Model Used
 
+Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 11b.5b`, 2026-12-10.
+
 ### Debug Log References
 
+- Own test database: container `twt-11b5b-pg` (postgres:16.16-alpine, :5482, DB `twt_dev`), 236 migrations; idempotency of `0236` proven by `psql -f` a second time (NOTICEs only).
+- ⚠ The local OTP limiter's `__global__` bucket (1 000 / 20 min) tripped after several back-to-back API suite runs on that private DB (`429` at `handover`); its rows were deleted on the throwaway container and the runs repeated — a test-machine artefact, ⛔ not a code finding.
+- `packages/contracts` `members-home-sections.test.ts` failed to COLLECT once inside a concurrent `turbo test` run and passed alone (3/3) — load; ⛔ not touched by this story.
+
 ### Completion Notes List
+- 2026-12-10 — **Tasks 1–8 built** (`bmad-dev-story 11b.5b`; ⛔ no rebase needed — the branch sat on `origin/main` `00ed4c26`). Records `232a64de`; build `df86b6a4`.
+  - **KR1 / AC1** — migration `0236_memorial-kinship-removals.sql` (journal `when` `1797999960000` > 13-3e's `1797999900000`): `memorial_kinship_removals` — ids, `entry_index` 0..19, `removed_at`, actor + display snapshot; UNIQUE `(submission_id, entry_index)`; composite FKs as 0187; `GRANT SELECT, INSERT` only; RLS ENABLE + FORCE, SELECT / INSERT policies; ⛔ no `origin_removal_id` (KR6 (b) / `-575` Q2 A). Drizzle schema + the `pgPolicy` mirror in `policies/memorial-rls.ts`. Policy spec 11/11 (incl. the splice pin at the table level).
+  - **KR2–KR4 / AC2** — domain `recordMemorialKinshipRemoval` (lock → re-read → `not_found` / `not_found` (erased) / `shown_changed` / `entry_not_shown`; ONE marker; `carried: 0`) + `readMemorialKinshipRemovals` / `kinshipRemovedIndexesOf` (own module `kinship-removal-read.ts` — ⛔ an import cycle through the writer); `isDeceasedErased` exported from `takedown.ts`. API route `POST …/drives/:poolId/kinship-removals`, `[...guards, requireStepUp(deps, MEMORIAL_TAKEDOWN_KINSHIP_REMOVAL_STEP_UP_CONTEXT)]` (a spread); the shown list decrypted BEFORE the lock (a decrypt fault propagates — KD5); index in the idempotency namespace; audit `memorial.takedown.kinship_remove` hashing `{pool_id, shown_submission_id, index}`. Permission: `memorial.takedown` reused (its rationale was ⛔ not hash-pinned — one sentence added); catalog unchanged.
+  - **KR5 / AC3** — `readPublicMemorial` / `readMemorialTakedownDrive` carry `kinshipRemovedIndexes`; the public read and the drive view pass `[...omissions, ...removals]` to the ONE helper; `apps/public` ⛔ not touched. The wire leg compares with a world that never listed the person (interleaved input) — `toEqual` on the whole memorial object; ⛔ no index / count / flag. ⚠ The rendered-page byte comparison is SUBSTITUTED by the wire comparison (the page renders the wire; ⛔ no built-server leg was added — the 11b.5a RP27 substitution).
+  - **KR7 / KR8 / AC5** — member view: `kinshipRemovedOnRequest` (the SHOWN version; a second decrypt when shown ≠ head; its failure ⇒ `[]` + `kinshipRemovedUnavailable`, Send / Withdraw untouched), `kinshipRemovedFromHead` (the HEAD's positions). Mobile: K-1 block below the state lines (K-9 heading when `earlierApprovalStands`; K-10); `memorialKinshipStartFromSent(sent, keepsPrevious, removedPositions)` now returns `{rows, omitted}`; `family.tsx` shows K-2 (a polite live region) only when it omitted one.
+  - **KR9 / AC6** — review detail: per version `kinshipRemovedOnRequest` (older versions, one row per (relation, name), earliest time), `kinship[].sameAsRemoved`, `kinshipRemovedHere`, and on the withdraw target `kinshipReturnsOnFallback` — a pure helper `memorial-review/kinship-removals.ts` (code-point matching, unit-tested with a zero-width / NFD near-miss). Admin: `VersionCard` K-3 / K-4 / K-11; `WithdrawApprovalForm` K-13 from the server field (⛔ no client matching).
+  - **AC7** — admin: `KinshipRemovalSection` (K-6 script, rows with bidi markers, K-5, confirm K-7, K-12 twin line, K-8 done, its own error mapper `kinshipErrorSentence` — K-15 / K-16 / K-8b); the step-up panel extracted as `StepUpPanel`, parameterised by the act (the take-down keeps `takedown-step-up` + `decideWith('taken_down')`; the removal uses its own request hook and K-14). Client / hooks spelt `…TakedownKinship…`.
+  - **AC8** — `anonymize.ts` comment: the table holds ⛔ no personal data ⇒ ⛔ no scrub; legality as the list's own line (6.38 / `-423`); the breach runbook ⛔ not extended (the migration header says why).
+  - **AC9** — `GUARDED` gains the eight names; the pin RUN green; ⛔ ALLOWED not widened. Three of MY comments first named a guarded word in `client.ts` / `hooks.ts` / `emit-openapi.ts` — the pin caught them; reworded. **Planted RED:** `export const plantedForPin = 'kinshipRemovedOnRequest';` appended to `apps/admin/src/api/client.ts` ⇒ 2 failed (the file listed), restored ⇒ sha256 `a56a66cf05f29775…` before = after, 6/6 green.
+  - **AC10 gates** (on the build tree): `i18n:check` ✓ · `microcopy:check` ✓ · `microcopy:test` 444/444 ✓ (after KD6) · `friction:check` ✓ (AC-4 sees the new disposition after the commit) · `contracts:emit-openapi` + `contracts:check-openapi-determinism` ✓ · `db:check` ✓ · `pii:check` ✓ · `schema:check` ✓ · lint + typecheck of domain / contracts / api / admin / mobile 38/38 ✓.
+  - **Live specs** (own DB): domain `kinship-removal.spec.ts` + policy spec + the 11b.4a domain take-down spec 42/42; API memorial + take-down + public-pages 18 files / 291, then the take-down folder 54/54 with the race legs (same-entry race ⇒ ONE marker; removal × withdraw-approval both orders).
+  - ⏳ **For BigDev:** (1) **KD6** — the 11b.4 microcopy key-name gate gains a second named exception (the four notice keys contain "remove"); confirm, or ask for the keys renamed. (2) The approved English K-5 / K-6 / K-7 use a straight apostrophe as written in the story's table (the admin file's older lines use ’).
+- **Task 9 — named mutants, each RED, each restored byte-identical (sha256 checked by the runner):** M1 drop the removal from the public union ⇒ 5 RED (AC3 wire, combined omission, duplicates, every-entry) · M1b … from the drive-view union ⇒ 2 RED · M2 splice the stored list in the writer ⇒ the splice pin RED (alone) · M3 skip the lock re-check of `shownSubmissionId` ⇒ the shown-changed leg RED · M4 remove EVERY identical entry on one act ⇒ the one-entry-per-act leg RED · M5 KR8's positions from the SHOWN version ⇒ 3 AC5 legs RED (head ≠ shown, after take-down, after withdraw-approval) · M6 the take-down's step-up context on the route ⇒ 14/14 RED · M7 a name in the audit hash ⇒ the hash leg RED · M8 the removal panel's verify does ⛔ not retry the removal ⇒ the admin step-up leg RED · M9 the removal's refusals through `errorSentence` ⇒ the K-15 / K-16 legs RED.
+  - ✅ **AC12's gate:** `pnpm ci:local` **42 / 42 on the FIRST run** at the committed `df86b6a4` (12 m 52 s for the integration job), on a RECREATED `twt-11b5b-pg` (:5482, DB `twt_dev`, 236 migrations), `DATABASE_URL` set on the command. The integration job ran the new live specs (⛔ skipped): domain `kinship-removal.spec.ts` 9/9 and the policy spec 11/11; API `memorial-takedown/kinship-removal.spec.ts` 14/14, `races.spec.ts` 15/15, `actor-denial.spec.ts` 7/7, `takedown.spec.ts` 18/18 (its exact action set untouched), `memorial/kinship.spec.ts` 28/28. Totals: domain 9 659, api 4 057, public 826, jobs 2 478. ⚠ `done` still waits for the code review and the landing (AC12: done means landed by fast-forward).
+  - ⛔ **NOT mutated:** the K-12 twin computation; the K-9 trigger (`earlierApprovalStands`); the K-10 path in the member view; the `kinshipReturnsOnFallback` returning-version choice at the API level (unit-tested only); the idempotency namespace's index; the erasure `not_found`; the RLS policy text. The race legs were ⛔ not mutated.
 - 2026-12-10 — Story created (`bmad-create-story 11b.5b`). Ultimate context engine analysis completed — comprehensive developer guide created. Status `ready-for-dev`; Task 0 (BigDev's answers) precedes any code.
 - 2026-12-10 — v1.1: validated (`bmad-create-story validate 11b.5b`); see the Change Log. Status stays `ready-for-dev`; Task 0 still precedes any code.
 
 ### File List
+
+Build `df86b6a4` (`git diff-tree`):
+- `apps/admin/src/api/client.ts`
+- `apps/admin/src/api/hooks.ts`
+- `apps/admin/src/modules/memorial-review/MemorialReviewPage.tsx`
+- `apps/admin/src/modules/memorial-review/i18n-en.ts`
+- NEW `apps/admin/src/modules/memorial-takedown/KinshipRemovalSection.tsx`
+- `apps/admin/src/modules/memorial-takedown/MemorialTakedownPage.tsx`
+- NEW `apps/admin/src/modules/memorial-takedown/StepUpPanel.tsx`
+- `apps/admin/src/modules/memorial-takedown/i18n-en.ts`
+- `apps/admin/tests/memorial-review.test.tsx`
+- `apps/admin/tests/memorial-takedown-route.test.tsx`
+- `apps/admin/tests/memorial-takedown.test.tsx`
+- `apps/api/src/audit/audit-sink.ts`
+- `apps/api/src/modules/memorial-review/handlers.ts`
+- NEW `apps/api/src/modules/memorial-review/kinship-removals.ts`
+- `apps/api/src/modules/memorial-takedown/handlers.ts`
+- `apps/api/src/modules/memorial-takedown/routes.ts`
+- `apps/api/src/modules/memorial/handlers.ts`
+- `apps/api/src/modules/public-pages/memorial-public-read.ts`
+- `apps/api/tests/integration/memorial-takedown/actor-denial.spec.ts`
+- NEW `apps/api/tests/integration/memorial-takedown/kinship-removal.spec.ts`
+- `apps/api/tests/integration/memorial-takedown/races.spec.ts`
+- `apps/api/tests/integration/memorial/kinship.spec.ts`
+- `apps/api/tests/unit/memorial-public-read.test.ts`
+- NEW `apps/api/tests/unit/memorial-review-kinship-removals.test.ts`
+- `apps/mobile/app/(memorial)/family.tsx`
+- `apps/mobile/app/(memorial)/outcome.tsx`
+- `apps/mobile/components/memorial-authorship/memorial-kinship.ts`
+- `apps/mobile/tests/unit/memorial-draft.test.ts`
+- `apps/mobile/tests/unit/memorial-screens-render.test.ts`
+- `friction-budget.md`
+- `openapi/v1.yaml`
+- `packages/contracts/scripts/emit-openapi.ts`
+- `packages/contracts/src/memorial/dto.ts`
+- `packages/contracts/src/memorial/takedown.ts`
+- `packages/contracts/tests/memorial.test.ts`
+- NEW `packages/domain/migrations/0236_memorial-kinship-removals.sql`
+- `packages/domain/migrations/meta/_journal.json`
+- `packages/domain/src/member/anonymize.ts`
+- `packages/domain/src/memorial/index.ts`
+- NEW `packages/domain/src/memorial/kinship-removal-read.ts`
+- NEW `packages/domain/src/memorial/kinship-removal.ts`
+- `packages/domain/src/memorial/public-read.ts`
+- `packages/domain/src/memorial/takedown.ts`
+- `packages/domain/src/policies/index.ts`
+- `packages/domain/src/policies/memorial-rls.ts`
+- `packages/domain/src/rbac/permissions.ts`
+- `packages/domain/src/schema/index.ts`
+- NEW `packages/domain/src/schema/memorial_kinship_removals.ts`
+- NEW `packages/domain/tests/integration/memorial/kinship-removal.spec.ts`
+- NEW `packages/domain/tests/integration/rls/memorial-kinship-removals-policy-regression.spec.ts`
+- `packages/domain/tests/memorial/kinship-purpose-pin.test.ts`
+- `packages/i18n/locales/en/memorial.json`
+- `packages/i18n/locales/hi/memorial.json`
+- `scripts/microcopy/memorial.test.ts`
+
+Records: `_bmad-output/implementation-artifacts/11b-5b-kinship-named-relative-removal.md`, `_bmad-output/implementation-artifacts/sprint-status.yaml`, `_bmad-output/implementation-artifacts/deferred-work.md`, `docs/launch-gate-inventory/inventory-roster.md`.
 
 ## Change Log
 | Date | Version | Change |
@@ -709,3 +788,4 @@ All 13.3d (field-worker numbers) — ⛔ no memorial code touched since 11b.5a. 
 | 2026-12-10 | v1.2 | Task 0.2 done — BigDev's answers recorded verbatim: PQ1 all three limbs to the Panel; KR6 (b) shown version only; KR7 blank removal lines; KR10 no undo; KR1–KR5, KR8, KR9, KR12 as recommended; copy K-1…K-16 approved. Ledger `2026-12-10e`. |
 | 2026-12-10 | v1.3 | Task 0.3 done — the Panel note written (Q1 a newer version, Q2 an older version, Q3 a parent for a child; suggests B on each, built A meanwhile) and SENT by BigDev. The branch REBASED onto `origin/main` `00ed4c26` (Story 13.3e landed; backup `backup/11b-5b-pre-rebase-2026-12-10`); this branch's ledger labels RELABELLED `-10c`→`-10d`, `-10d`→`-10e`, `-10e`→`-10f` (`main` holds 13-3e's `-10c`); the version rows above keep the labels they were written with. Numbers re-taken: next decision `-574`, migration `0236` (`0235` now on `main`, `when` > `1797999900000`), catalog 69 on `main` (unchanged by this story). Ledger `2026-12-10g`. |
 | 2026-12-10 | v1.4 | The Panel RULED `-575` (DR + KB): *"Q1 A, Q2 A, Q3 A"* — told only; the name may come back with the reviewer warned; the person only — each the MATCH already built (⚠ ⛔ not our suggestion B). `-574` (author-commit) and `-575` committed alone. Task 0 DONE: 0.1 re-run after the rebase (STOP 1–6 clear; Niyamavali SILENT, recorded in Policy meaning), 0.4 ticked. The KR3 / KR6 / KR9 headings carry the ruling; the K-13 withdraw-approval warning is now required by Q2 A. Next decision `-576`. Ledger `2026-12-10h`. |
+| 2026-12-10 | v1.5 | `bmad-dev-story 11b.5b` — Tasks 1–9 DONE: records `232a64de`; build `df86b6a4` (migration `0236` marker table; domain writer + reads; the removal route under its own step-up; no-trace reads; member view / review detail fields; admin removal section, parameterised step-up panel, review banners and the K-13 warning; mobile K-1 / K-2 / K-9 / K-10; purpose pin, microcopy exception KD6, friction disposition, OpenAPI). Nine named mutants RED and restored. `ci:local` 42/42 first run on the committed tip. Row 41 annotated (built ⛔ not discharged; (s) widened by name); row 11b-5c annotated; deferred-work 11b.5b-KD1–KD6. Status → review. Ledger `2026-12-10j`. |

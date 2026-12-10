@@ -4,6 +4,19 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: dev-story of 11b-5b-kinship-named-relative-removal.md (2026-12-10, feat `df86b6a4`, baseline `5af5d54d`)
+
+> Story 11b.5b Task 9 — what the build leaves, each a recorded gap or cost (⛔ not a finding of a review — the code review is still to come). ⛔ Not closed.
+
+- **11b.5b-KD1 — A respelt name is ⛔ not matched** [`apps/api/src/modules/memorial-review/kinship-removals.ts`] — the reviewer's banner (K-3 / K-4) and the withdraw-approval warning (K-13) match relation + name by CODE POINTS (Trap 6; ⛔ never fuzzy). A family that re-types the name differently (a space, a nukta, another normal form) gets ⛔ no "asked to be removed earlier" mark. The ratified cost already says the person may call again. **Trigger:** a reported miss, or a ruling that asks for looser matching (it would need its own decision — it touches a person's name).
+- **11b.5b-KD2 — The family's WORDS and the PHOTO are ⛔ not reached** (KR12; `-428` dated note (2)) — the act takes a name off the LIST only; the operator script (K-6) says so. A relative named in the words, or ticked "in the photo", has ⛔ no helpline route but a take-down by the nominee. **Trigger:** a Panel question on a named person's own words / photo, or counsel's answer on a legal right to removal (the 11b.4 counsel item (14)).
+- **11b.5b-KD3 — One OTP covers several removals for 5 minutes** (KR4, accepted) — the step-up is a session window under its own context; nothing consumes it. Same as every step-up in the system. **Trigger:** a system-wide single-use step-up change.
+- **11b.5b-KD4 — ⛔ No undo** (KR10 (a), BigDev) — an operator's slip takes a name off until the family re-sends (over a clean `approved` head the nominee must first have it taken down, or the Trust withdraw its approval). **Trigger:** the first reported wrong removal.
+- **11b.5b-KD5 — A KMS fault on the removal is a 500, ⛔ not a 503** [`apps/api/src/modules/memorial-takedown/handlers.ts` `removeKinship`] — the shown list is decrypted before the lock and a decrypt failure propagates (deliberately ⛔ never "no list", which would refuse a real request as `kinship_entry_not_shown`); the screen shows its generic sentence. **Trigger:** the next change to the module's error mapping, or a KMS-outage drill.
+- **11b.5b-KD6 — The 11b.4 microcopy key-name gate gains a SECOND named exception** [`scripts/microcopy/memorial.test.ts` `REMOVAL_NOTICE_KEYS`] — the four member-facing notice keys (K-1, K-2, K-9, K-10 — key names as the story's KR11 table set them) contain "remove"; they are read-only lines, and a leg proves ⛔ no Button is built from one (the by-value button scan (e) is unchanged). ⏳ **For BigDev to confirm** (the 11b.5a precedent: a gate exception is BigDev's) — the alternative is renaming the four keys.
+
+---
+
 ## Deferred from: the landing of 13-3e-field-worker-number-change-after-allowed-appeal.md (2026-12-10, PR #386, `5af5d54d..22fd678a`, 8 commits, `scripts/land.sh 386`; `ci.yml` on the PR tip, run 48484682075: 42/42; `main`'s own run for the push, 48488843235: success, 42/42 on attempt 1)
 
 > Story 13.3e Task 8, written after the landing and after `main`'s run for the push finished green. Nothing new is deferred by the landing itself: the code review's items are `13.3e-CR-D1..D13` (below), and `13.3e-KD1` / `13.3e-KD2` stand, as their sections say. Their state at the landing, in one place:

@@ -2302,6 +2302,19 @@ submitted member; Story 6.39's fee half, for a member with no receipt, becomes "
 purpose) — `claim_membership_checks.fee_receipt_id` nullable with a CHECK tying it to that outcome; paying voluntarily stays possible. When
 OFF, every test of today's behaviour stays green unchanged. The AI-10-1 Policy-meaning note is mandatory (it changes who is covered).
 
+### Story 3.18: A Person Who Left Joining Part-Way Can Get Back to the Step They Stopped At `[SURFACE]`
+
+> ⚠ **Added 2026-12-10** (BigDev, during the 13.4 session: "write it as small story"). Story file
+> `3-18-return-to-unfinished-joining.md`. ⛔ Panel item: navigation only.
+
+As a teacher who started joining and stopped before pressing Submit, I want the app to take me back to the step I stopped at, so that I
+(or the field worker helping me) can finish joining.
+
+**Acceptance Criteria (in brief):** one server rule for the next outstanding step (terms → the helper's question while identity is
+outstanding and no code is recorded → identity → workplace → nominees → health → payment), reusing the lock-in gate's reads; a read
+route `GET /api/v1/member/joining/next-step`; the Home "Finish joining" card shown to ANY member who has not joined, whatever the fee
+switch, opening that step; new card words (EN + HI, BigDev reads the Hindi). Closes 3.15 D1 (pre-Submit half), 3.17 F7 and 3.17 W10.
+
 ---
 
 ## Epic 4: Niyamavali Rules Engine & Member Validity Service

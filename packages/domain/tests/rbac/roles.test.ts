@@ -1353,6 +1353,9 @@ describe.each([
 describe.each([
   ['field_worker.undo_ending', ['pariwar_admin', 'super_admin']],
   ['field_worker.hear_ending_appeal', ['pariwar_admin', 'super_admin']],
+  // Story 13.3e (`2026-12-09-571` item 2, widened by the Panel's `-573` Q3 B — a super admin too; catalog v69) — the same shape: the
+  // Pariwar Admin, and the super admin by derivation.
+  ['field_worker.give_new_number', ['pariwar_admin', 'super_admin']],
 ] as const)('Story 13.1f — `%s` (`2026-11-16-464` AD10)', (key, expected) => {
   const P = '11111111-1111-1111-1111-111111111111';
   const OTHER = '22222222-2222-2222-2222-222222222222';

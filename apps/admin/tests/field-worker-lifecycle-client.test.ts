@@ -18,6 +18,7 @@ import {
   suspendFieldWorker,
   terminateFieldWorker,
   undoFieldWorkerEnding,
+  giveFieldWorkerNewNumber,
   withdrawFieldWorkerEndingAppeal,
 } from '../src/api/client.js';
 
@@ -100,6 +101,7 @@ const APPEAL = {
   decided_on: null,
   lodged_by: { user_id: P, display_name: 'Dev Trustee' },
   created_at: '2026-11-05T05:00:00.000Z',
+  awaits_new_number: false, // Story 13.3e — a required field (the strict contract parse fails without it)
 };
 const BASE = `/api/v1/p/${P}/field-workers`;
 
@@ -119,6 +121,22 @@ describe('the appeal record - the writes (R2D-17)', () => {
       `${BASE}/ending-appeals/${APPEAL_ID}/decide`,
       '{"outcome":"allowed","decided_on":"2026-11-06"}',
       { appeal: { ...APPEAL, state: 'allowed', decided_on: '2026-11-06' }, worker: LIFECYCLE },
+    ],
+    [
+      // Story 13.3e — allowed on a member's number: recorded, no worker.
+      'decide (allowed, awaiting a new number)',
+      () => decideFieldWorkerEndingAppeal(P, APPEAL_ID, { outcome: 'allowed', decided_on: '2026-11-06' }, KEY),
+      `${BASE}/ending-appeals/${APPEAL_ID}/decide`,
+      '{"outcome":"allowed","decided_on":"2026-11-06"}',
+      { appeal: { ...APPEAL, state: 'allowed', decided_on: '2026-11-06', awaits_new_number: true }, worker: null },
+    ],
+    [
+      // Story 13.3e (AC12) — the new number: the worker's own route, the typed number as typed, the version the panel showed.
+      'new number',
+      () => giveFieldWorkerNewNumber(P, W, { mobile: '98765 43210', expected_ending_version: 4 }, KEY),
+      `${BASE}/${W}/new-number`,
+      '{"mobile":"98765 43210","expected_ending_version":4}',
+      LIFECYCLE,
     ],
     [
       'withdraw',

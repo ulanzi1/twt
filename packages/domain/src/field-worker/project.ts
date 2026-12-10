@@ -17,6 +17,11 @@
 // append it re-reads the undone `field_worker.terminated` event and refuses a payload whose target is not that event's `from_state`
 // (AD3); a 23505 on the live-number index under the UPDATE is the number registered again (AD5, mapped BY NAME). The genesis INSERT
 // writes `previous_field_worker_id` from the payload (AD12).
+// Story 13.3e (`2026-12-09-572` QE2 A; I2, I4): an `ending_undone` with cause `appeal_allowed_new_number` carries the worker's NEW sealed
+// number (`newMobile` — the API sealed it; ⛔ in the payload) and writes it in the SAME UPDATE that restores the row, under a THIRD writer
+// variable (`app.field_worker_number_writer`, nested inside the undo writer) that 0235's rule (b′) requires; REQUIRED for that cause and
+// REFUSED for every other event and cause (the `approvedByDisplay` pattern). A 23505 on the live-number index on that write is the NEW
+// number held by another live worker (`FieldWorkerMobileAlreadyRegisteredError` — TR6), never "registered again".
 //
 // ⛔ Re-exported from the barrel: the seven commands are the public write entry points (they take the row lock and check
 // the guards the projector assumes). Specs import this file directly. ⛔ `withCompensatingAudit` here (QE14) — the
@@ -287,6 +292,12 @@ export interface ProjectFieldWorkerTransitionInput {
    * like `registered_by_display`, it is outside the I4 fold). Any other event type refuses it.
    */
   approvedByDisplay?: string;
+  /**
+   * Story 13.3e — `field_worker.ending_undone` with cause `appeal_allowed_new_number` ONLY, and REQUIRED there: the worker's NEW number,
+   * sealed by the API (the Tier-1 ciphertext and the per-Pariwar keyed hash, the registration's two stored strings) — written to the row in
+   * the restoring UPDATE, ⛔ in the payload (13.3d I8). Any other event or cause refuses it.
+   */
+  newMobile?: { readonly ciphertext: string; readonly blindIndex: string };
 }
 
 export interface FieldWorkerTransitionResult {
@@ -360,6 +371,23 @@ export async function projectFieldWorkerTransition(
   const parsed = FIELD_WORKER_EVENT_PAYLOAD_SCHEMAS[input.eventType].safeParse(input.payload);
   if (!parsed.success) {
     throw new FieldWorkerProjectorInputError(`[${input.eventType}] payload fails its schema: ${zodMessage(parsed.error)}`, parsed.error);
+  }
+
+  // Story 13.3e — the new number: required for the restore on a new number, refused everywhere else (read from the PARSED cause).
+  const isNewNumber = isUndo && p['cause'] === 'appeal_allowed_new_number';
+  const { newMobile } = input;
+  if (isNewNumber) {
+    if (
+      newMobile === undefined ||
+      typeof newMobile.ciphertext !== 'string' ||
+      newMobile.ciphertext.length === 0 ||
+      typeof newMobile.blindIndex !== 'string' ||
+      newMobile.blindIndex.length === 0
+    ) {
+      throw new FieldWorkerProjectorInputError('[field_worker.ending_undone] a restore on a new number carries the sealed new number (Story 13.3e)');
+    }
+  } else if (newMobile !== undefined) {
+    throw new FieldWorkerProjectorInputError(`[${input.eventType}] newMobile belongs to the restore on a new number only (Story 13.3e)`);
   }
 
   // Story 13.1f (AD3) — the projector's own check of an undo, below the command: the event it names is THIS worker's CURRENT ending
@@ -441,6 +469,8 @@ export async function projectFieldWorkerTransition(
   try {
     // Story 13.1f (AD4) — the undo writer variable, for `ending_undone` ONLY, nested inside the state writer's try / finally (0207 (t′)).
     if (isUndo) await client.query("SET LOCAL app.field_worker_undo_writer = 'on'");
+    // Story 13.3e (I4) — the number writer variable, for the restore on a new number ONLY, nested inside the undo writer (0235 (b′)).
+    if (isNewNumber) await client.query("SET LOCAL app.field_worker_number_writer = 'on'");
     let updated: { fieldWorkerId: FieldWorkerId }[];
     try {
       updated = await db
@@ -456,6 +486,8 @@ export async function projectFieldWorkerTransition(
           updatedAt: sql`now()`,
           // Set ONCE, by the approval (the 0201 trigger refuses any other change of it).
           ...(isActivation ? { approvedByDisplay: input.approvedByDisplay } : {}),
+          // Story 13.3e (I2) — the new number, in the SAME UPDATE as the restore (0235 (b′) admits it only here).
+          ...(isNewNumber && newMobile !== undefined ? { mobileCiphertext: newMobile.ciphertext, mobileBlindIndex: newMobile.blindIndex } : {}),
         })
         .where(and(eq(fieldWorkers.fieldWorkerId, input.fieldWorkerId), eq(fieldWorkers.pariwarId, input.pariwarId)))
         .returning({ fieldWorkerId: fieldWorkers.fieldWorkerId });
@@ -463,6 +495,8 @@ export async function projectFieldWorkerTransition(
       // Story 13.1f (AD5, TR3) — an undo leaving `terminated` re-enters the live-number index: another live row holding the number
       // answers 23505 on THAT name (⛔ any 23505 — the stream-version slot keeps its own mapping).
       if (isUndo && uniqueViolationConstraint(err) === FIELD_WORKER_MOBILE_LIVE_CONSTRAINT) {
+        // Story 13.3e (TR6) — on the restore on a new number the conflicting number is the NEW one: another live worker holds it.
+        if (isNewNumber) throw new FieldWorkerMobileAlreadyRegisteredError(input.pariwarId);
         throw new FieldWorkerNumberRegisteredAgainError(input.fieldWorkerId);
       }
       const mapped = mapFieldWorkerWriteError(err, input.fieldWorkerId, nextVersion);
@@ -473,6 +507,7 @@ export async function projectFieldWorkerTransition(
     }
   } finally {
     try {
+      if (isNewNumber) await client.query("SET LOCAL app.field_worker_number_writer = 'off'");
       if (isUndo) await client.query("SET LOCAL app.field_worker_undo_writer = 'off'");
       await client.query("SET LOCAL app.field_worker_state_writer = 'off'");
     } catch {

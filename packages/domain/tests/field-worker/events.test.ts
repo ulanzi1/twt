@@ -218,6 +218,35 @@ describe('field_worker.ending_undone (AD2)', () => {
     expect(FieldWorkerEndingUndonePayloadSchema.safeParse({ ...ok, appeal_id: APPEAL }).success).toBe(false);
   });
 
+  // Story 13.3e (`2026-12-09-572` QE2 A) — the THIRD cause: the restore on a new number, signed with field_worker.give_new_number.
+  const newNumber = (key: string) => ({
+    ...ok,
+    trigger: 'field_worker.undo_ending:appeal_allowed_new_number',
+    cause: 'appeal_allowed_new_number',
+    appeal_id: APPEAL,
+    authorization: actAuth(key),
+  });
+
+  it('13.3e: appeal_allowed_new_number parses under field_worker.give_new_number with the appeal named (the control)', () => {
+    expect(FieldWorkerEndingUndonePayloadSchema.safeParse(newNumber('field_worker.give_new_number')).success).toBe(true);
+  });
+
+  it('13.3e: the three-arm refinement — appeal_allowed_new_number refuses a hear key and the undo key; needs its appeal; give_new_number is refused for the other two causes; the trigger names the cause', () => {
+    expect(FieldWorkerEndingUndonePayloadSchema.safeParse(newNumber('field_worker.hear_ending_appeal')).success).toBe(false);
+    expect(FieldWorkerEndingUndonePayloadSchema.safeParse(newNumber('field_worker.hear_ending_appeal_as_panel')).success).toBe(false);
+    expect(FieldWorkerEndingUndonePayloadSchema.safeParse(newNumber('field_worker.undo_ending')).success).toBe(false);
+    expect(FieldWorkerEndingUndonePayloadSchema.safeParse({ ...newNumber('field_worker.give_new_number'), appeal_id: null }).success).toBe(false);
+    expect(FieldWorkerEndingUndonePayloadSchema.safeParse(allowed('field_worker.give_new_number')).success).toBe(false);
+    expect(FieldWorkerEndingUndonePayloadSchema.safeParse({ ...ok, authorization: actAuth('field_worker.give_new_number') }).success).toBe(false);
+    expect(FieldWorkerEndingUndonePayloadSchema.safeParse({ ...newNumber('field_worker.give_new_number'), trigger: 'field_worker.undo_ending:appeal_allowed' }).success).toBe(false);
+  });
+
+  it('13.3e: the payload is STRICT — a number, a hash or a ciphertext of the new number is refused (13.3d I8)', () => {
+    for (const k of ['mobile', 'new_mobile', 'mobile_blind_index', 'mobile_ciphertext']) {
+      expect(FieldWorkerEndingUndonePayloadSchema.safeParse({ ...newNumber('field_worker.give_new_number'), [k]: 'x' }).success, k).toBe(false);
+    }
+  });
+
   it('the restored reason is present IFF the target is suspended (a suspension reason only); the target is never terminated', () => {
     expect(FieldWorkerEndingUndonePayloadSchema.safeParse({ ...ok, to_state: 'suspended', reason_code: 'under_review' }).success).toBe(true);
     expect(FieldWorkerEndingUndonePayloadSchema.safeParse({ ...ok, to_state: 'suspended', reason_code: null }).success).toBe(false);

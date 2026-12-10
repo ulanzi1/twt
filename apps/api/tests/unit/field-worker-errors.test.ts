@@ -201,6 +201,16 @@ describe('mapFieldWorkerError — Story 13.1f, the undo, the appeal and the link
     for (const leak of [FW, AP, 'trustee_panel']) expect(e.message, `${code} leaks ${leak}`).not.toContain(leak);
   });
 
+  // Story 13.3e — the new code, and the re-worded `appeal_already_decided` line (TR8: an ALLOWED appeal waiting for a number counts too).
+  it('Story 13.3e: FieldWorkerNewNumberNotAwaitedError ⇒ 409 field_worker.new_number_not_awaited (no id); appeal_already_decided no longer says "refused"', () => {
+    const e = mapped(new fieldWorker.FieldWorkerNewNumberNotAwaitedError(FW));
+    expect([e.statusCode, e.code, e.details]).toEqual([409, 'field_worker.new_number_not_awaited', undefined]);
+    expect(e.message).not.toContain(FW);
+    const d = mapped(new fieldWorker.FieldWorkerAppealAlreadyDecidedError(FW, 3));
+    expect(d.message).toBe('An appeal against this ending has already been heard');
+    expect(d.message).not.toMatch(/refused/);
+  });
+
   it('appeal_not_open carries the appeal’s state in its details - the one row that does; appeal_open carries none', () => {
     expect(mapped(new fieldWorker.FieldWorkerAppealNotOpenError(AP, 'superseded')).details).toEqual({ state: 'superseded' });
     expect(mapped(new fieldWorker.FieldWorkerAppealOpenError(FW)).details).toBeUndefined();

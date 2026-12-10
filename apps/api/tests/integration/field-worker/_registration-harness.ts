@@ -65,6 +65,8 @@ export interface Harness {
   listAppeals: (c: Client, p: string, query?: Record<string, string>) => ReturnType<Client['inject']>;
   listEligible: (c: Client, p: string, query?: Record<string, string>) => ReturnType<Client['inject']>;
   appealsOf: (c: Client, p: string, workerId: string, query?: Record<string, string>) => ReturnType<Client['inject']>;
+  // ── Story 13.3e — a new number after an appeal allowed on a member's number ──
+  giveNewNumber: (c: Client, p: string, workerId: string, body: Json, key?: string | null) => ReturnType<Client['inject']>;
   cleanup: () => Promise<void>;
 }
 
@@ -206,6 +208,9 @@ export async function createHarness(overrides: Omit<TestDepsOverrides, 'webauthn
     const qs = new URLSearchParams(query).toString();
     return c.inject({ method: 'GET', url: `/api/v1/p/${p}/field-workers/${workerId}/ending-appeals${qs === '' ? '' : `?${qs}`}` });
   };
+  // Story 13.3e — the new-number route (`Idempotency-Key` required).
+  const giveNewNumber = (c: Client, p: string, workerId: string, body: Json, key: string | null = randomUUID()) =>
+    jsonPost(c, `/api/v1/p/${p}/field-workers/${workerId}/new-number`, JSON.stringify(body), key);
   async function registered(c: Client, p: string, body: Json): Promise<string> {
     const r = await register(c, p, body);
     expect(r.statusCode, r.body).toBe(201);
@@ -299,6 +304,7 @@ export async function createHarness(overrides: Omit<TestDepsOverrides, 'webauthn
     listAppeals,
     listEligible,
     appealsOf,
+    giveNewNumber,
     cleanup,
   };
 }

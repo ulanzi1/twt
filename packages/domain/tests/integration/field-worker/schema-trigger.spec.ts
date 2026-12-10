@@ -35,11 +35,17 @@ const RULE = {
   districtCoincides: 'a district change must not coincide',
   delete: 'a field-worker row is never deleted',
   approver: 'approved_by_display is set once', // Story 13.1a — 0201 rule (f)
+  // Story 13.3e (I4) — 0235's rule (b′): the two mobile columns change only on the restore after an allowed appeal. It answers BEFORE (b),
+  // so every mobile change outside that write — once (b)'s identity refusal — now carries THIS text (still refused, on purpose).
+  number: 'mobile number changes only when a Pariwar Admin gives a new number after an allowed appeal',
 } as const;
 
 /** Story 13.1f (AD4) — the undo writer variable the projector sets for `field_worker.ending_undone` ONLY. */
 const UNDO_ON = "SET LOCAL app.field_worker_undo_writer = 'on'";
 const UNDO_OFF = "SET LOCAL app.field_worker_undo_writer = 'off'";
+/** Story 13.3e (I4) — the number writer variable the projector sets for cause `appeal_allowed_new_number` ONLY, nested inside the undo's. */
+const NUMBER_ON = "SET LOCAL app.field_worker_number_writer = 'on'";
+const NUMBER_OFF = "SET LOCAL app.field_worker_number_writer = 'off'";
 
 /** Run `text`, expect P0001 with the direct-write prefix and `rule`'s text; the tx stays usable (a savepoint). */
 async function expectDirectWrite(client: pg.PoolClient, text: string, params: unknown[], rule: string): Promise<void> {
@@ -122,9 +128,12 @@ describe.skipIf(!hasDatabase)('field_workers write guard (AC2 — I1–I3, I6, I
     const { client } = getTx();
     const id = await seed(client);
     await client.query(GUARD_ON);
+    // Story 13.3e (0235, on purpose) — the mobile columns are refused by rule (b′), which answers before (b): still refused, its own text.
+    for (const set of ["mobile_blind_index = 'other-index'", "mobile_ciphertext = 'enc:v1:other'"]) {
+      await expectDirectWrite(client, `UPDATE field_workers SET ${set}, state_event_version = 2 WHERE field_worker_id = $1`, [id], RULE.number);
+    }
     for (const set of [
       "name_ciphertext = 'enc:v1:other'",
-      "mobile_blind_index = 'other-index'",
       `pariwar_id = '${randomUUID()}'`,
       "registered_by_display = 'Someone Else'",
       "created_at = now() - interval '1 day'",
@@ -234,7 +243,9 @@ describe.skipIf(!hasDatabase)('field_workers write guard (AC2 — I1–I3, I6, I
       const id = await ended(client);
       await client.query(GUARD_ON);
       await client.query(UNDO_ON);
-      await expectDirectWrite(client, `UPDATE field_workers SET ${UNDO_SHAPE}, mobile_blind_index = 'x' WHERE field_worker_id = $1`, [id], RULE.identity);
+      // Story 13.3e (0235, on purpose): a mobile change with the undo shape but WITHOUT the number writer — rule (b′), before (b).
+      await expectDirectWrite(client, `UPDATE field_workers SET ${UNDO_SHAPE}, mobile_blind_index = 'x' WHERE field_worker_id = $1`, [id], RULE.number);
+      await expectDirectWrite(client, `UPDATE field_workers SET ${UNDO_SHAPE}, name_ciphertext = 'enc:v1:x' WHERE field_worker_id = $1`, [id], RULE.identity);
       await expectDirectWrite(client, "UPDATE field_workers SET current_state = 'pending_kyc', state_reason_code = NULL, ended_on = NULL, state_event_version = 2 WHERE field_worker_id = $1", [id], RULE.version);
       await client.query(`UPDATE field_workers SET ${UNDO_SHAPE} WHERE field_worker_id = $1`, [id]);
       await client.query(UNDO_OFF);
@@ -250,7 +261,9 @@ describe.skipIf(!hasDatabase)('field_workers write guard (AC2 — I1–I3, I6, I
       const id = await seed(client);
       await client.query(GUARD_ON);
       await client.query(UNDO_ON);
-      await expectDirectWrite(client, "UPDATE field_workers SET mobile_blind_index = 'x', state_event_version = 2 WHERE field_worker_id = $1", [id], RULE.identity);
+      // Story 13.3e (0235, on purpose): the mobile — rule (b′); the name — rule (b), as before.
+      await expectDirectWrite(client, "UPDATE field_workers SET mobile_blind_index = 'x', state_event_version = 2 WHERE field_worker_id = $1", [id], RULE.number);
+      await expectDirectWrite(client, "UPDATE field_workers SET name_ciphertext = 'enc:v1:x', state_event_version = 2 WHERE field_worker_id = $1", [id], RULE.identity);
     });
 
     it('AC10 (b): previous_field_worker_id is immutable — a guarded UPDATE that SETS it on a row that never had one, and one that CLEARS or CHANGES it on a row written with one, is refused by rule (b)', async () => {
@@ -274,6 +287,80 @@ describe.skipIf(!hasDatabase)('field_workers write guard (AC2 — I1–I3, I6, I
       await client.query(GUARD_ON);
       await expectDirectWrite(client, 'UPDATE field_workers SET previous_field_worker_id = NULL, state_event_version = 2 WHERE field_worker_id = $1', [linked], RULE.identity); // cleared
       await expectDirectWrite(client, 'UPDATE field_workers SET previous_field_worker_id = $2, state_event_version = 2 WHERE field_worker_id = $1', [linked, other], RULE.identity); // changed
+    });
+  });
+
+  describe('AC7 (Story 13.3e, migration 0235 rule (b′)) — the mobile number changes ONLY on the restore after an allowed appeal', () => {
+    /** A worker ended from pending_kyc at version 2. */
+    async function ended(client: pg.PoolClient): Promise<string> {
+      const id = await seed(client);
+      await guardedUpdate(client, id, "current_state = 'terminated', state_reason_code = 'registered_in_error', ended_on = '2026-11-01', state_event_version = 2");
+      return id;
+    }
+    const RESTORE = "current_state = 'pending_kyc', state_reason_code = NULL, ended_on = NULL, state_event_version = 3";
+    const NEW_NUMBER = "mobile_ciphertext = 'enc:v1:new-number', mobile_blind_index = 'new-index'";
+
+    it('ACCEPTED: the restoring write with BOTH writer variables and BOTH columns changed — the row is restored on the new number', async () => {
+      const { client } = getTx();
+      const id = await ended(client);
+      await client.query(GUARD_ON);
+      await client.query(UNDO_ON);
+      await client.query(NUMBER_ON);
+      await client.query(`UPDATE field_workers SET ${RESTORE}, ${NEW_NUMBER} WHERE field_worker_id = $1`, [id]);
+      await client.query(NUMBER_OFF);
+      await client.query(UNDO_OFF);
+      await client.query(GUARD_OFF);
+      const row = await rowOf(client, id);
+      expect(row.current_state).toBe('pending_kyc');
+      expect(row.mobile_ciphertext).toBe('enc:v1:new-number');
+      expect(row.mobile_blind_index).toBe('new-index');
+    });
+
+    it('REFUSED with the undo writer ONLY (no number writer) — and with the number writer ONLY (no undo writer: (t′) answers first)', async () => {
+      const { client } = getTx();
+      const id = await ended(client);
+      await client.query(GUARD_ON);
+      await client.query(UNDO_ON);
+      await client.query(NUMBER_OFF);
+      await expectDirectWrite(client, `UPDATE field_workers SET ${RESTORE}, ${NEW_NUMBER} WHERE field_worker_id = $1`, [id], RULE.number);
+      await client.query(UNDO_OFF);
+      await client.query(NUMBER_ON);
+      await expectDirectWrite(client, `UPDATE field_workers SET ${RESTORE}, ${NEW_NUMBER} WHERE field_worker_id = $1`, [id], RULE.terminated);
+    });
+
+    it('REFUSED on a LIVE row (active → active) with both writer variables on', async () => {
+      const { client } = getTx();
+      const id = await seed(client);
+      await guardedUpdate(client, id, "kyc_status = 'completed', state_event_version = 2");
+      await guardedUpdate(client, id, "current_state = 'active', approved_by_display = 'Approver', state_event_version = 3");
+      await client.query(GUARD_ON);
+      await client.query(UNDO_ON);
+      await client.query(NUMBER_ON);
+      await expectDirectWrite(client, `UPDATE field_workers SET ${NEW_NUMBER}, state_event_version = 4 WHERE field_worker_id = $1`, [id], RULE.number);
+    });
+
+    it('REFUSED when the row stays terminated, when only ONE of the two columns changes, and for the NAME — both writer variables on', async () => {
+      const { client } = getTx();
+      const id = await ended(client);
+      await client.query(GUARD_ON);
+      await client.query(UNDO_ON);
+      await client.query(NUMBER_ON);
+      // Stays terminated — (t′) answers first (the number rule never sees a write that is not an undo).
+      await expectDirectWrite(client, `UPDATE field_workers SET current_state = 'terminated', state_reason_code = 'inactive', state_event_version = 3, ${NEW_NUMBER} WHERE field_worker_id = $1`, [id], RULE.terminated);
+      await expectDirectWrite(client, `UPDATE field_workers SET ${RESTORE}, mobile_ciphertext = 'enc:v1:new-number' WHERE field_worker_id = $1`, [id], RULE.number);
+      await expectDirectWrite(client, `UPDATE field_workers SET ${RESTORE}, mobile_blind_index = 'new-index' WHERE field_worker_id = $1`, [id], RULE.number);
+      await expectDirectWrite(client, `UPDATE field_workers SET ${RESTORE}, ${NEW_NUMBER}, name_ciphertext = 'enc:v1:new-name' WHERE field_worker_id = $1`, [id], RULE.identity);
+      // CONTROL — the same transaction, the legal write: so each refusal above was the rule, not a broken fixture.
+      await client.query(`UPDATE field_workers SET ${RESTORE}, ${NEW_NUMBER} WHERE field_worker_id = $1`, [id]);
+      expect((await rowOf(client, id)).mobile_blind_index).toBe('new-index');
+    });
+
+    it('UNGUARDED (no state writer, both other variables on) — rule (a) answers first', async () => {
+      const { client } = getTx();
+      const id = await ended(client);
+      await client.query(UNDO_ON);
+      await client.query(NUMBER_ON);
+      await expectDirectWrite(client, `UPDATE field_workers SET ${RESTORE}, ${NEW_NUMBER} WHERE field_worker_id = $1`, [id], RULE.unguardedUpdate);
     });
   });
 

@@ -1639,6 +1639,13 @@
       "when": 1797999840000,
       "tag": "0234_field-worker-visit-plans",
       "breakpoints": true
+    },
+    {
+      "idx": 235,
+      "version": "7",
+      "when": 1797999900000,
+      "tag": "0235_field-worker-new-number-after-appeal",
+      "breakpoints": true
     }
   ]
 }

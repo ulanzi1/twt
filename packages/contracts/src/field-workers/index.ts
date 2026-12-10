@@ -96,6 +96,7 @@ export {
   FIELD_WORKER_ENDING_APPEAL_LIST_MAX_LIMIT,
   FIELD_WORKER_ENDING_APPEAL_LIST_DEFAULT_LIMIT,
   UndoFieldWorkerEndingRequest,
+  GiveFieldWorkerNewNumberRequest,
   FieldWorkerEndingAppealParams,
   LodgeFieldWorkerEndingAppealRequest,
   DecideFieldWorkerEndingAppealRequest,

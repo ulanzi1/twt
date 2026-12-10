@@ -83,14 +83,17 @@ export function AppealActions({
     setProblem(null);
     onAttempt?.();
     try {
+      let awaitsNumber = false;
       if (act === 'withdrawn') {
         await mutation.mutateAsync({ act: 'withdraw', appealId: appeal.appeal_id, fieldWorkerId: appeal.field_worker_id, idempotencyKey: key, decidedOn });
       } else {
-        await mutation.mutateAsync({ act: 'decide', appealId: appeal.appeal_id, fieldWorkerId: appeal.field_worker_id, idempotencyKey: key, body: { outcome: act, decided_on: decidedOn } });
+        const r = await mutation.mutateAsync({ act: 'decide', appealId: appeal.appeal_id, fieldWorkerId: appeal.field_worker_id, idempotencyKey: key, body: { outcome: act, decided_on: decidedOn } });
+        // Story 13.3e (AC10) — allowed on a member's number: RECORDED, the worker stays ended (`worker: null`) — never "is restored".
+        awaitsNumber = act === 'allowed' && r.appeal.awaits_new_number === true;
       }
       attempt.current = null;
       setOpen(null);
-      onDone(`${t(`fw.appeals.done.${act}`, { name })} ${t('fw.actions.tell')}`);
+      onDone(`${t(awaitsNumber ? 'fw.appeals.done.allowedAwaitsNumber' : `fw.appeals.done.${act}`, { name })} ${t('fw.actions.tell')}`);
     } catch (err) {
       const g = appealGuidance(err, { act: act === 'withdrawn' ? 'withdraw' : 'decide', heardBy: appeal.heard_by });
       if (g.retryable !== true) attempt.current = null;

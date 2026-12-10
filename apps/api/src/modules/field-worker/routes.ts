@@ -49,6 +49,7 @@ import {
   FieldWorkerEndingAppealsOfQuery,
   LodgeFieldWorkerEndingAppealRequest,
   UndoFieldWorkerEndingRequest,
+  GiveFieldWorkerNewNumberRequest,
   WithdrawFieldWorkerEndingAppealRequest,
   FieldWorkerMoveRequestActRequest,
   FieldWorkerMoveRequestDetail,
@@ -96,6 +97,7 @@ import {
   createFieldWorkerEndingAppealHandlers,
 } from './ending-appeal-handlers.js';
 import { FIELD_WORKER_UNDO_ENDING_KEY, createFieldWorkerUndoHandlers } from './undo-handlers.js';
+import { FIELD_WORKER_GIVE_NEW_NUMBER_KEY, createFieldWorkerNewNumberHandlers } from './new-number-handlers.js';
 import {
   endingAppealGateDistrict,
   fieldWorkerGateDistrict,
@@ -253,6 +255,7 @@ export function registerFieldWorkerRoutes(app: FastifyInstance, deps: AppDeps): 
   // Every GET carries `limits.read` (13.1d AC7 (d)). ──
   const appeals = createFieldWorkerEndingAppealHandlers(deps);
   const undos = createFieldWorkerUndoHandlers(deps);
+  const newNumbers = createFieldWorkerNewNumberHandlers(deps);
   const readAppealsAtList = requirePermissionHook(deps, FIELD_WORKER_READ_ENDING_APPEALS_KEY, { resolveDimension: listGateDimension, resolveValue: listGateValue });
   // AD9 — the two hear hooks are BUILT here with their fixed keys; the dispatcher invokes the one matching the stashed hearer.
   const hearHooks = {
@@ -411,6 +414,16 @@ export function registerFieldWorkerRoutes(app: FastifyInstance, deps: AppDeps): 
       preHandler: perWorker(FIELD_WORKER_UNDO_ENDING_KEY),
     },
     undos.undo,
+  );
+  // Story 13.3e (`2026-12-09-571` item 2; `-573` Q3 B) — a new number after an appeal allowed on a member's number restores the worker. The
+  // worker's district gates it (`perWorker` — a missing or foreign worker is 403); `pariwar_admin` + derived super_admin.
+  r.post(
+    '/api/v1/p/:pariwarId/field-workers/:fieldWorkerId/new-number',
+    {
+      schema: { params: FieldWorkerParams, body: GiveFieldWorkerNewNumberRequest, response: { 200: FieldWorkerLifecycleResult }, tags: [TAG] },
+      preHandler: perWorker(FIELD_WORKER_GIVE_NEW_NUMBER_KEY),
+    },
+    newNumbers.giveNewNumber,
   );
   r.post(
     '/api/v1/p/:pariwarId/field-workers/:fieldWorkerId/ending-appeals',

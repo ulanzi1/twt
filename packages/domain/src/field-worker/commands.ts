@@ -13,6 +13,10 @@
 //   GUARD OFF → RELEASE, then for a SLIP only: APPEAL LOCK → (an open one) NOW → appeal APPEND → appeal UPDATE. The ALLOWED appeal first
 //   takes APPEAL-WORKER (unlocked) → WORKER LOCK → APPEAL LOCK → NOW (TR5), then the undo's sequence (its LOCK re-locks a row already
 //   held), then the appeal's APPEND → UPDATE after RELEASE.
+//   Story 13.3e — an allowed appeal on a member's number (`allowFieldWorkerEndingAppealAwaitingNumber`): the allowed appeal's preamble
+//   (APPEAL-WORKER → WORKER LOCK → APPEAL LOCK → NOW), then ONLY the appeal's APPEND → UPDATE (the worker untouched). The restore on a new
+//   number (`restoreFieldWorkerOnNewNumber`): WORKER LOCK → AWAITING APPEAL (read, the appeal is final) → the undo's sequence with NUMBER ON
+//   nested inside UNDO ON.
 // ⚠ The caller's transaction must be READ COMMITTED — under REPEATABLE READ a lock waiter gets an untyped 40001.
 //
 // ── Guard order, in EVERY command (QE5; pinned by a test) ─────────────────────────────────────────
@@ -71,6 +75,7 @@ import {
   type EndingAppealLockedRow,
 } from './ending-appeal-lock.js';
 import { projectEndingAppealTransition } from './ending-appeal-project.js';
+import { appealAwaitingNewNumberLocked } from './ending-appeal-awaits.js';
 import { assertAppealActorKind, assertAppealHearer } from './ending-appeal-state.js';
 import { supersedeOpenEndingAppeal } from './ending-appeal-supersede.js';
 import {
@@ -87,11 +92,13 @@ import {
   FieldWorkerIllegalTransitionError,
   FieldWorkerKycAlreadyCompletedError,
   FieldWorkerKycNotCompletedError,
+  FieldWorkerNewNumberNotAwaitedError,
   FieldWorkerProjectorInputError,
   FieldWorkerReasonInvalidError,
   FieldWorkerStateChangedError,
 } from './errors.js';
 import {
+  FIELD_WORKER_GIVE_NEW_NUMBER_PERMISSION_KEY,
   FIELD_WORKER_HEAR_APPEAL_PERMISSION_KEYS,
   FIELD_WORKER_MOVE_PERMISSION_KEYS,
   FIELD_WORKER_POST_REASONS,
@@ -135,6 +142,9 @@ export { FIELD_WORKER_MOVE_PERMISSION_KEYS };
 
 /** Story 13.1f (AD2) — the keys whose verified result may undo an ending; defined in `events.ts` (the event's schema pins it). */
 export { FIELD_WORKER_UNDO_PERMISSION_KEYS };
+
+/** Story 13.3e — the ONE key the restore on a new number accepts (`-572` QE2 A); defined in `events.ts`. */
+export { FIELD_WORKER_GIVE_NEW_NUMBER_PERMISSION_KEY };
 
 /** The ONE permission key each lifecycle act accepts (Story 13.1c AD3, AD5 — one key per act, 13.1 QE10). */
 export const FIELD_WORKER_SUSPEND_PERMISSION_KEY = 'field_worker.suspend';
@@ -317,6 +327,12 @@ export async function registerFieldWorker(
 
 const TRANSITION_SAVEPOINT = 'field_worker_transition';
 
+/** Story 13.3e — a worker's NEW number, sealed by the API (the two stored strings of a registration's number); ⛔ a plaintext. */
+export interface NewSealedMobile {
+  readonly ciphertext: string;
+  readonly blindIndex: string;
+}
+
 /**
  * Story 13.1f (AD2, TR14) — the undo's target hook. Given it, the runner's legality step is `row.currentState === 'terminated'` (⛔ the
  * table — it answers `null` for every undo) and the target comes from the hook, AFTER the command's guard: its `toState` and the payload
@@ -337,9 +353,9 @@ async function runLockedTransition(
   eventType: FieldWorkerTransitionEventType,
   guard: (row: FieldWorkerLockedRow) => Promise<Record<string, unknown>> | Record<string, unknown>,
   trigger: string | ((extraPayload: Record<string, unknown>) => string),
-  opts: { approvedByDisplay?: string; resolveTarget?: ResolveTarget } = {},
+  opts: { approvedByDisplay?: string; resolveTarget?: ResolveTarget; newMobile?: NewSealedMobile } = {},
 ): Promise<FieldWorkerTransitionResult> {
-  const { approvedByDisplay, resolveTarget } = opts;
+  const { approvedByDisplay, resolveTarget, newMobile } = opts;
   await client.query(`SAVEPOINT ${TRANSITION_SAVEPOINT}`);
   try {
     const row = await lockFieldWorkerRow(client, i.pariwarId, i.fieldWorkerId);
@@ -369,6 +385,7 @@ async function runLockedTransition(
       actorId: i.actorId,
       lockedRow: row,
       ...(approvedByDisplay === undefined ? {} : { approvedByDisplay }),
+      ...(newMobile === undefined ? {} : { newMobile }),
     });
     await client.query(`RELEASE SAVEPOINT ${TRANSITION_SAVEPOINT}`);
     return result;
@@ -671,6 +688,8 @@ interface UndoEndingLockedInput extends FieldWorkerCommandBase {
   appealId: FieldWorkerEndingAppealId | null;
   /** The ending the officer saw (the slip), or the appeal's `ending_event_version` (the allowed decision). */
   expectedEndingVersion: number;
+  /** Story 13.3e — cause `appeal_allowed_new_number` ONLY: the sealed new number the projector writes in the restoring UPDATE. */
+  newMobile?: NewSealedMobile;
 }
 
 /**
@@ -711,6 +730,7 @@ async function undoEndingLocked(client: pg.PoolClient, i: UndoEndingLockedInput)
     },
     (extra) => `field_worker.undo_ending:${extra['cause'] as string}`,
     {
+      ...(i.newMobile === undefined ? {} : { newMobile: i.newMobile }),
       resolveTarget: async (row) => {
         const stream = await readFieldWorkerStreamLocked(client, i.pariwarId, i.fieldWorkerId);
         let lastEnding = -1;
@@ -923,6 +943,116 @@ export async function allowFieldWorkerEndingAppeal(
       endedOn: null,
     },
   };
+}
+
+/** What an allowed decision on a member's number returns: the appeal's transition only — the worker is untouched (Story 13.3e, I1). */
+export interface FieldWorkerAppealAllowedAwaitingResult {
+  appealId: FieldWorkerEndingAppealId;
+  appealEventVersion: number;
+}
+
+/**
+ * Story 13.3e (the Panel's `2026-12-09-571` item 2: "The appeal is recorded as allowed, worker need a new number to be brought back"; `-572`
+ * QE1 A; I1) — the HEARER allows an appeal while the worker's stored number belongs to a member (the API's check, under the number-role
+ * lock, said so): `lockAppealForDecision` (every hearer guard), the worker must be `terminated` at the appeal's `ending_event_version`
+ * (else corrupt, as in `allowFieldWorkerEndingAppeal`), then ONLY `field_worker_ending_appeal.allowed` with `undone_event_id: null` and
+ * `restore: 'awaits_new_number'`. ⛔ The worker's row, stream, sign-in index or sessions — nothing about the worker changes; a Pariwar Admin
+ * restores them later on a new number (`restoreFieldWorkerOnNewNumber`). ⛔ Supersedes `-464` AD9's "Allowed undoes the ending in the SAME
+ * transaction" for THIS case only (by name, `-572`).
+ */
+export async function allowFieldWorkerEndingAppealAwaitingNumber(
+  client: pg.PoolClient,
+  i: FieldWorkerAppealDecisionInput,
+): Promise<FieldWorkerAppealAllowedAwaitingResult> {
+  const { appeal, worker, authorization } = await lockAppealForDecision(client, 'field_worker_ending_appeal.allowed', i);
+  if (worker.currentState !== 'terminated' || worker.stateEventVersion !== appeal.endingEventVersion) {
+    throw new FieldWorkerProjectorInputError(
+      `[field_worker_ending_appeal.allowed] appeal ${i.appealId} is open on an ending that is not the worker's current one`,
+    );
+  }
+  const t = await projectEndingAppealTransition(client, {
+    pariwarId: i.pariwarId,
+    eventType: 'field_worker_ending_appeal.allowed',
+    payload: {
+      from_state: 'open',
+      to_state: 'allowed',
+      actor: i.actor,
+      field_worker_id: appeal.fieldWorkerId,
+      heard_by: appeal.heardBy,
+      authorization,
+      decided_on: i.decidedOn,
+      undone_event_id: null,
+      restore: 'awaits_new_number',
+    },
+    actorId: i.actorId,
+    auditId: i.auditId,
+    lockedRow: appeal,
+  });
+  return { appealId: i.appealId, appealEventVersion: t.eventVersion };
+}
+
+export interface RestoreFieldWorkerOnNewNumberInput extends FieldWorkerCommandBase {
+  /** `request.authorizations['field_worker.give_new_number']`, passed on unchanged — ⛔ a recomputation. */
+  authorization: VerifiedAuthorization;
+  /** The worker's `state_event_version` as the officer's screen showed it (the ending the appeal was allowed on). */
+  expectedEndingVersion: number;
+  /** The NEW number, sealed by the API (after every number check, under the number-role lock — I8). */
+  newMobile: NewSealedMobile;
+}
+
+/** What the restore on a new number returns: the undo's result and the allowed appeal it closed out. */
+export interface FieldWorkerNewNumberResult extends FieldWorkerUndoResult {
+  appealId: FieldWorkerEndingAppealId;
+}
+
+/**
+ * Story 13.3e (the Panel's `2026-12-09-571` item 2: "Pariwar Admin will be able to edit the number in case of appeal and number is being
+ * allocated to member", widened to a super admin by `-573` Q3 B; `-572` QE2 A; I2, I5) — restore a worker whose appeal was allowed on a
+ * member's number, on the SAME record (same id, same code, same history), with a NEW number. Guard (0), pure: the actor (QE7, `'operator'`),
+ * the `field_worker.give_new_number` authorization, the version, the sealed pair. Then the WORKER ROW LOCK and, IN THIS ORDER (AC4 step 6 —
+ * what a race loser gets): not `terminated` ⇒ `FieldWorkerIllegalTransitionError`; the version is not the one the screen showed ⇒
+ * `FieldWorkerEndingChangedError`; no allowed appeal on the current ending waits for a number (I5's ONE predicate) ⇒
+ * `FieldWorkerNewNumberNotAwaitedError`; then the undo's CORE with cause `appeal_allowed_new_number`, that appeal's id and the sealed number —
+ * ONE `field_worker.ending_undone` and ONE projector UPDATE writing the restored state AND the new number (I2). ⛔ The old number is not read
+ * (QE5). The caller replaces the sign-in index row and deletes the saved sign-ins in the SAME transaction (I2, I3).
+ * @throws FieldWorkerIllegalTransitionError, FieldWorkerEndingChangedError, FieldWorkerNewNumberNotAwaitedError,
+ *         FieldWorkerAuthorizationStaleError, FieldWorkerMobileAlreadyRegisteredError (+ the shared guards).
+ */
+export async function restoreFieldWorkerOnNewNumber(
+  client: pg.PoolClient,
+  i: RestoreFieldWorkerOnNewNumberInput,
+): Promise<FieldWorkerNewNumberResult> {
+  assertFieldWorkerActor('field_worker.ending_undone', i.actor, i.actorId);
+  const authorization = verifiedSnapshot('field_worker.ending_undone', i.authorization, i, {
+    permissionKey: FIELD_WORKER_GIVE_NEW_NUMBER_PERMISSION_KEY,
+  });
+  assertAppealActorKind('field_worker.ending_undone', i.actor, authorization.permission_key);
+  if (!Number.isSafeInteger(i.expectedEndingVersion) || i.expectedEndingVersion < 2) {
+    throw new FieldWorkerProjectorInputError('[field_worker.ending_undone] the expected ending version is missing or malformed (Story 13.3e)');
+  }
+  const m = i.newMobile as Partial<NewSealedMobile> | undefined;
+  if (m === undefined || typeof m.ciphertext !== 'string' || m.ciphertext.length === 0 || typeof m.blindIndex !== 'string' || m.blindIndex.length === 0) {
+    throw new FieldWorkerProjectorInputError('[field_worker.ending_undone] the sealed new number is missing (Story 13.3e)');
+  }
+  const row = await lockFieldWorkerRow(client, i.pariwarId, i.fieldWorkerId);
+  if (row === null) throw new FieldWorkerGenesisMissingError(i.fieldWorkerId);
+  if (row.currentState !== 'terminated') throw new FieldWorkerIllegalTransitionError(i.fieldWorkerId, row.currentState, 'field_worker.ending_undone');
+  if (row.stateEventVersion !== i.expectedEndingVersion) throw new FieldWorkerEndingChangedError(i.fieldWorkerId, i.expectedEndingVersion);
+  const appealId = await appealAwaitingNewNumberLocked(client, i.pariwarId, i.fieldWorkerId);
+  if (appealId === null) throw new FieldWorkerNewNumberNotAwaitedError(i.fieldWorkerId);
+  const result = await undoEndingLocked(client, {
+    pariwarId: i.pariwarId,
+    fieldWorkerId: i.fieldWorkerId,
+    auditId: i.auditId,
+    actor: i.actor,
+    actorId: i.actorId,
+    authorization,
+    cause: 'appeal_allowed_new_number',
+    appealId,
+    expectedEndingVersion: i.expectedEndingVersion,
+    newMobile: { ciphertext: i.newMobile.ciphertext, blindIndex: i.newMobile.blindIndex },
+  });
+  return { ...result, appealId, reasonCode: await restoredReason(client, i.pariwarId, i.fieldWorkerId), endedOn: null };
 }
 
 /** The appeal vocabulary, re-exported for the API's audit action names (a constant, no write). */

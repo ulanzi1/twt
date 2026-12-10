@@ -1,6 +1,9 @@
-// field_worker_login_index — migration 0232 + RLS policy regression (Story 13.3a, Task 1.1). Tenant-isolated select + insert only (the
-// 0202 shape); the composite FK to a real worker of the SAME Pariwar; ⛔ UNIQUE on the hash (one number may be live in two Pariwars);
-// one row per worker id (PK); `twt_service` holds SELECT + INSERT (the pre-scope lookup and the backfill). Live DB; per-test ROLLBACK.
+// field_worker_login_index — migration 0232 + RLS policy regression (Story 13.3a, Task 1.1). Tenant-isolated select + insert (the 0202
+// shape); the composite FK to a real worker of the SAME Pariwar; ⛔ UNIQUE on the hash (one number may be live in two Pariwars); one row per
+// worker id (PK); `twt_service` holds SELECT + INSERT (the pre-scope lookup and the backfill). CHANGED ON PURPOSE by Story 13.3e (migration
+// 0235; `2026-12-09-572` QE3 A): `twt_app` may UPDATE `blind_index` ONLY (a column grant), in its own Pariwar ONLY (a per-command UPDATE
+// policy) — the worker's one row is replaced when they are given a new number after an allowed appeal; ⛔ DELETE still. Live DB; per-test
+// ROLLBACK.
 
 import { randomUUID } from 'node:crypto';
 
@@ -76,15 +79,44 @@ describe.skipIf(!hasDatabase)('field_worker_login_index — migration 0232 + RLS
     expect(r).toEqual({ nullScopeAdmitted: true, emptyScopeAdmitted: false });
   });
 
-  it('FORCE RLS; per-command SELECT + INSERT policies only; grants: twt_app and twt_service SELECT + INSERT', async () => {
+  it('FORCE RLS; per-command SELECT + INSERT + UPDATE policies (13.3e); table grants: twt_app and twt_service SELECT + INSERT; twt_app UPDATE on blind_index ONLY', async () => {
     const { client } = getTx();
     expect(await forceRls(client, TABLE)).toBe(true);
-    expect(await policyCommands(client, TABLE)).toEqual(['INSERT', 'SELECT']);
+    expect(await policyCommands(client, TABLE)).toEqual(['INSERT', 'SELECT', 'UPDATE']);
     expect(await tableGrants(client, TABLE, 'twt_app')).toEqual(['INSERT', 'SELECT']);
     expect(await tableGrants(client, TABLE, 'twt_service')).toEqual(['INSERT', 'SELECT']);
+    const cols = async (grantee: string) =>
+      (
+        await client.query<{ column_name: string }>(
+          `SELECT column_name FROM information_schema.column_privileges WHERE table_name = $1 AND grantee = $2 AND privilege_type = 'UPDATE' ORDER BY column_name`,
+          [TABLE, grantee],
+        )
+      ).rows.map((r) => r.column_name);
+    expect(await cols('twt_app')).toEqual(['blind_index']);
+    expect(await cols('twt_service')).toEqual([]);
   });
 
-  it('under twt_app in the worker’s Pariwar the insert lands; UPDATE and DELETE are refused; cross-tenant WITH CHECK refuses', async () => {
+  it('Story 13.3e — under twt_app in the worker’s Pariwar the blind_index UPDATE lands; pariwar_id / field_worker_id are refused (column grant); another Pariwar’s row is not touched (USING)', async () => {
+    const { client } = getTx();
+    const a = await seedFieldWorker(client, PARIWAR_A);
+    const b = await seedFieldWorker(client, PARIWAR_B);
+    const a2 = await seedFieldWorker(client, PARIWAR_A);
+    await insert(client, { pariwar_id: PARIWAR_A, field_worker_id: a, blind_index: 'h-old' });
+    await insert(client, { pariwar_id: PARIWAR_B, field_worker_id: b, blind_index: 'h-b' });
+    await enterAppScope(client, PARIWAR_A);
+    const own = await client.query(`UPDATE ${TABLE} SET blind_index = 'h-new' WHERE field_worker_id = $1`, [a]);
+    expect(own.rowCount).toBe(1);
+    // Another Pariwar's row is invisible to the USING clause: 0 rows, nothing changed (the control is read back below, as the owner).
+    const foreign = await client.query(`UPDATE ${TABLE} SET blind_index = 'h-stolen' WHERE field_worker_id = $1`, [b]);
+    expect(foreign.rowCount).toBe(0);
+    await expectPgError(client, () => client.query(`UPDATE ${TABLE} SET pariwar_id = $2 WHERE field_worker_id = $1`, [a, PARIWAR_B]), DENIED);
+    await expectPgError(client, () => client.query(`UPDATE ${TABLE} SET field_worker_id = $2 WHERE field_worker_id = $1`, [a, a2]), DENIED);
+    await client.query('RESET ROLE');
+    const rows = (await client.query<{ field_worker_id: string; blind_index: string }>(`SELECT field_worker_id, blind_index FROM ${TABLE} WHERE field_worker_id = ANY($1::uuid[])`, [[a, b]])).rows;
+    expect(Object.fromEntries(rows.map((r) => [r.field_worker_id, r.blind_index]))).toEqual({ [a]: 'h-new', [b]: 'h-b' });
+  });
+
+  it('under twt_app in the worker’s Pariwar the insert lands; DELETE is refused; cross-tenant WITH CHECK refuses', async () => {
     const { client } = getTx();
     const a = await seedFieldWorker(client, PARIWAR_A);
     const b = await seedFieldWorker(client, PARIWAR_B);
@@ -93,7 +125,7 @@ describe.skipIf(!hasDatabase)('field_worker_login_index — migration 0232 + RLS
     await enterAppScope(client, PARIWAR_A);
     await expectAccepted(client, () => insert(client, { pariwar_id: PARIWAR_A, field_worker_id: a, blind_index: 'h-1' }));
     await expectPgError(client, () => insert(client, { pariwar_id: PARIWAR_B, field_worker_id: b, blind_index: 'h-2' }), RLS_DENIED);
-    await expectPgError(client, () => client.query(`UPDATE ${TABLE} SET blind_index = 'z' WHERE field_worker_id = $1`, [existing]), DENIED);
+    // Story 13.3e (0235, on purpose): the blind_index UPDATE is no longer refused — the leg above proves its scope; DELETE stays refused.
     await expectPgError(client, () => client.query(`DELETE FROM ${TABLE} WHERE field_worker_id = $1`, [existing]), DENIED);
   });
 

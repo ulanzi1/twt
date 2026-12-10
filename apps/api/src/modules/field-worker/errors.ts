@@ -172,7 +172,16 @@ export function mapFieldWorkerError(err: unknown): never {
     throw new ApiError(409, 'field_worker.appeal_open', 'This worker already has an appeal waiting for a decision');
   }
   if (err instanceof fieldWorker.FieldWorkerAppealAlreadyDecidedError) {
-    throw new ApiError(409, 'field_worker.appeal_already_decided', 'An appeal against this ending has already been heard and refused');
+    // Story 13.3e (I7, TR8) — an ALLOWED appeal that waits for a new number counts too, so the line no longer says "refused".
+    throw new ApiError(409, 'field_worker.appeal_already_decided', 'An appeal against this ending has already been heard');
+  }
+  if (err instanceof fieldWorker.FieldWorkerNewNumberNotAwaitedError) {
+    // Story 13.3e (I5) — a stale screen: no appeal allowed on the worker's CURRENT ending waits for a new number.
+    throw new ApiError(
+      409,
+      'field_worker.new_number_not_awaited',
+      'This worker has no allowed appeal waiting for a new mobile number — reload the appeals',
+    );
   }
   if (err instanceof fieldWorker.FieldWorkerAppealNotOpenError) {
     throw new ApiError(409, 'field_worker.appeal_not_open', 'This appeal is no longer waiting for a decision — reload the list', { state: err.state });

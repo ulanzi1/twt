@@ -3829,6 +3829,22 @@ export function undoFieldWorkerEnding(pariwarId: string, fieldWorkerId: string, 
     headers: { 'Idempotency-Key': idempotencyKey },
   });
 }
+/**
+ * Story 13.3e — give a worker whose appeal was allowed while their number belonged to a member a NEW number (a Pariwar Admin, or a super
+ * admin): it brings them back on the same record. The 200 carries no name, number or code.
+ */
+export function giveFieldWorkerNewNumber(
+  pariwarId: string,
+  fieldWorkerId: string,
+  body: { mobile: string; expected_ending_version: number },
+  idempotencyKey: string,
+) {
+  return apiFetch(`${fieldWorkersBase(pariwarId)}/${encodeURIComponent(fieldWorkerId)}/new-number`, FieldWorkerLifecycleResult, {
+    method: 'POST',
+    body: JSON.stringify(body),
+    headers: { 'Idempotency-Key': idempotencyKey },
+  });
+}
 /** Record a worker's appeal against their CURRENT ending — the hearer records it (201). */
 export function lodgeFieldWorkerEndingAppeal(
   pariwarId: string,

@@ -2,7 +2,9 @@
 // is ⛔ the only filter). ⛔ No function here decrypts: the list returns the worker's NAME as ciphertext and the API decrypts it behind one
 // audit line a page (13.1d's shape). ⛔ A mobile or a code anywhere (I6). Officer names are CURRENT display names, never derived from an
 // email ([[project_admin_display_name_attribution]]). The trustee-only rule (AD13 — a reader under `trustee_panel` sees ONLY Panel-heard
-// appeals, on every read) is the caller's `heardBy` filter, applied uniformly.
+// appeals, on every read) is the caller's `heardBy` filter, applied uniformly. Story 13.3e (I5, AC3): every appeal read carries
+// `awaitsNewNumber` — DERIVED by `awaitsNewNumberPredicate` (`ending-appeal-awaits.ts`, the ONE predicate the restore command re-checks too)
+// over an explicit join to the worker's row; never stored.
 
 import { and, desc, eq, sql } from 'drizzle-orm';
 
@@ -17,6 +19,7 @@ import {
 } from '../schema/field_worker_ending_appeals.js';
 import { fieldWorkers } from '../schema/field_workers.js';
 import { users } from '../schema/users.js';
+import { awaitsNewNumberPredicate } from './ending-appeal-awaits.js';
 import { decodeFieldWorkerCursor, encodeFieldWorkerCursor } from './read.js';
 
 /** The NUL character — the one code point a Postgres text parameter cannot carry (built, ⛔ written as an escape). */
@@ -38,6 +41,11 @@ export interface FieldWorkerEndingAppealView {
   readonly decidedOn: string | null;
   readonly lodgedBy: { readonly userId: string; readonly displayName: string | null };
   readonly createdAt: string;
+  /**
+   * Story 13.3e (I5) — allowed, and the worker still ended on THIS appeal's ending: the appeal was allowed while the worker's number
+   * belonged to a member and no new number has been given yet. False for every other state, and once the worker is restored or ended again.
+   */
+  readonly awaitsNewNumber: boolean;
 }
 
 const t = fieldWorkerEndingAppeals;
@@ -54,7 +62,12 @@ const VIEW_COLUMNS = {
   lodgedByDisplay: users.displayName,
   createdAt: t.createdAt,
   createdAtExact: sql<string>`${t.createdAt}::text`,
+  // I5 — over the JOINED worker row (every read below joins `field_workers` on the pair; TR17: ⛔ the appeal's own state_event_version).
+  awaitsNewNumber: sql<boolean>`${sql.raw(awaitsNewNumberPredicate('field_worker_ending_appeals', 'field_workers'))}`,
 };
+
+/** The worker row each appeal is about — the explicit join every read takes (the predicate reads it). */
+const WORKER_JOIN = and(eq(fieldWorkers.pariwarId, t.pariwarId), eq(fieldWorkers.fieldWorkerId, t.fieldWorkerId));
 
 type ViewSelect = { [K in keyof typeof VIEW_COLUMNS]: unknown };
 
@@ -71,6 +84,7 @@ function toView(r: ViewSelect): FieldWorkerEndingAppealView {
     decidedOn: (r.decidedOn as string | null) ?? null,
     lodgedBy: { userId: r.lodgedByUserId as string, displayName: display !== null && display.trim() !== '' ? display : null },
     createdAt: new Date(r.createdAt as Date).toISOString(),
+    awaitsNewNumber: r.awaitsNewNumber === true,
   };
 }
 
@@ -83,6 +97,7 @@ export async function getFieldWorkerEndingAppeal(
   const rows = await db
     .select(VIEW_COLUMNS)
     .from(t)
+    .innerJoin(fieldWorkers, WORKER_JOIN)
     .leftJoin(users, eq(users.id, t.lodgedByUserId))
     .where(and(eq(t.pariwarId, pariwarId), eq(t.appealId, appealId)))
     .limit(1);
@@ -154,7 +169,7 @@ export async function pageFieldWorkerEndingAppeals(
   const rows = await db
     .select({ ...VIEW_COLUMNS, nameCiphertext: fieldWorkers.nameCiphertext, district: fieldWorkers.district })
     .from(t)
-    .innerJoin(fieldWorkers, and(eq(fieldWorkers.pariwarId, t.pariwarId), eq(fieldWorkers.fieldWorkerId, t.fieldWorkerId)))
+    .innerJoin(fieldWorkers, WORKER_JOIN)
     .leftJoin(users, eq(users.id, t.lodgedByUserId))
     .where(and(...conds))
     .orderBy(desc(t.createdAt), desc(t.appealId))
@@ -189,6 +204,7 @@ export async function listFieldWorkerEndingAppealsOf(
   const rows = await db
     .select(VIEW_COLUMNS)
     .from(t)
+    .innerJoin(fieldWorkers, WORKER_JOIN)
     .leftJoin(users, eq(users.id, t.lodgedByUserId))
     .where(and(...conds))
     .orderBy(desc(t.createdAt), desc(t.appealId))
@@ -223,4 +239,25 @@ export async function hasPanelRefusedAppealOnCurrentEnding(db: Db, pariwarId: Pa
     )
     .limit(1);
   return rows.length > 0;
+}
+
+/**
+ * Story 13.3e (I5; AC4 step 2) — the new-number route's PRE-READ (no lock, no audit line, no KMS): the id of the worker's allowed appeal that
+ * waits for a new number, or null ⇒ 409 `field_worker.new_number_not_awaited`. The command re-checks the SAME predicate under the worker lock
+ * (`appealAwaitingNewNumberLocked`).
+ */
+export async function getAppealAwaitingNewNumber(db: Db, pariwarId: PariwarId, fieldWorkerId: FieldWorkerId): Promise<FieldWorkerEndingAppealId | null> {
+  const rows = await db
+    .select({ appealId: t.appealId })
+    .from(t)
+    .innerJoin(fieldWorkers, WORKER_JOIN)
+    .where(
+      and(
+        eq(t.pariwarId, pariwarId),
+        eq(t.fieldWorkerId, fieldWorkerId),
+        sql`${sql.raw(awaitsNewNumberPredicate('field_worker_ending_appeals', 'field_workers'))}`,
+      ),
+    )
+    .limit(1);
+  return (rows[0]?.appealId as FieldWorkerEndingAppealId | undefined) ?? null;
 }

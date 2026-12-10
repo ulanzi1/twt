@@ -121,7 +121,7 @@ const { WorkerHistory } = await import('../src/modules/field-workers/WorkerHisto
 const appeal = (o: Record<string, unknown> = {}) => ({
   appeal_id: OLD, field_worker_id: W, ending_event_version: 4, state: 'open', heard_by: 'trustee_panel',
   received_on: '2026-11-05', received_via: 'phone', decided_on: null,
-  lodged_by: { user_id: OLD, display_name: 'Trustee' }, created_at: '2026-11-05T05:00:00.000Z', ...o,
+  lodged_by: { user_id: OLD, display_name: 'Trustee' }, created_at: '2026-11-05T05:00:00.000Z', awaits_new_number: false, ...o,
 });
 const candidate = (n: number) => ({
   field_worker_id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, display_name: `Worker ${n}`,

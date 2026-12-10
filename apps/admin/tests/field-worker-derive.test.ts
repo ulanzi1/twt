@@ -16,6 +16,7 @@ import {
   istDateOf,
   istTodayInBrowser,
   needsSignIn,
+  newNumberGuidance,
   noticeText,
   noticeViewRequestId,
   reasonLabel,
@@ -125,17 +126,39 @@ describe('fieldWorkerGuidance — every code of AC11 (a), (b), (c)', () => {
     expect(out.retryable === true).toBe(retryable);
   });
 
-  it('Story 13.3d — the register line is the Panel’s English, character for character (`-559` (ii)); the undo and appeal lines are their own', () => {
+  // REWRITTEN ON PURPOSE by Story 13.3e: the appeal's interim line (`fw.err.appealNumberBelongsToMember`) is GONE — an allowed decision on a
+  // member's number is recorded (200); the undo's line is re-written whole to name the appeal path (AC10; `-573` Q1 A: the undo stays refused).
+  it('Story 13.3d / 13.3e — the register line is the Panel’s English, character for character (`-559` (ii)); the undo line is its own and names the appeal path; the interim appeal line is gone', () => {
     expect(t('fw.err.mobileBelongsToMember')).toBe('This mobile number belongs to a member. Please register the field worker with a different mobile number.');
     expect(actGuidance(new ApiError(409, 'field_worker.number_belongs_to_member', 'x'), 'undo').text).toBe(t('fw.err.numberBelongsToMemberUndo'));
     expect(actGuidance(new ApiError(409, 'field_worker.number_belongs_to_member', 'x'), 'undo').field).toBeUndefined();
-    for (const heardBy of ['pariwar_admin', 'trustee_panel', null] as const) {
-      const g2 = appealGuidance(new ApiError(409, 'field_worker.number_belongs_to_member', 'x'), { act: 'decide', heardBy });
-      expect(g2.text).toBe(t('fw.err.appealNumberBelongsToMember'));
-      expect(g2.text).not.toMatch(/undo/i);
-    }
+    expect(t('fw.err.numberBelongsToMemberUndo')).toBe(
+      'This ending cannot be undone: the worker’s mobile number now belongs to a member. If the worker appeals and the appeal is allowed, a Pariwar Admin can bring them back by giving them a new mobile number; otherwise they can come back only by being registered again with a different mobile number.',
+    );
     // ⛔ the undo line promises a LINK: a worker registered again on a different number is a NEW record (C3).
     expect(t('fw.err.numberBelongsToMemberUndo')).not.toMatch(/link|same record|restore/i);
+    // The interim key is removed: the resolver no longer knows it, and a decide refusal falls to the shared rows (the register line).
+    expect(FIELD_WORKER_EN_KEYS).not.toContain('fw.err.appealNumberBelongsToMember');
+    for (const heardBy of ['pariwar_admin', 'trustee_panel', null] as const) {
+      const g2 = appealGuidance(new ApiError(409, 'field_worker.number_belongs_to_member', 'x'), { act: 'decide', heardBy });
+      expect(g2.text, String(heardBy)).toBe(t('fw.err.mobileBelongsToMember'));
+    }
+  });
+
+  // Story 13.3e (AC10) — the new-number form's own guidance: ⛔ a widened `Surface` or `WorkerAct`.
+  it('Story 13.3e — newNumberGuidance: 403 its own line; the three number refusals on the first field (the member line the RATIFIED one); the four stale codes `stale`; the rest the shared rows', () => {
+    const n = (status: number, code: string) => newNumberGuidance(new ApiError(status, code, 'x'));
+    expect(n(403, 'auth.forbidden')).toEqual({ text: t('fw.actions.noAccess.new_number'), noAccess: true });
+    expect(t('fw.actions.noAccess.new_number')).toBe('Only a Pariwar Admin can give a worker a new mobile number.');
+    expect(n(422, 'field_worker.mobile_invalid')).toEqual({ text: t('fw.err.mobileInvalid'), newNumberField: 'mobile' });
+    expect(n(409, 'field_worker.number_belongs_to_member')).toEqual({ text: t('fw.err.mobileBelongsToMember'), newNumberField: 'mobile' });
+    expect(n(409, 'field_worker.mobile_already_registered')).toEqual({ text: t('fw.err.mobileTaken'), newNumberField: 'mobile' });
+    for (const code of ['field_worker.ending_changed', 'field_worker.illegal_transition', 'field_worker.authorization_stale', 'field_worker.new_number_not_awaited']) {
+      expect(n(409, code), code).toEqual({ text: t('fw.newNumber.stale'), stale: true });
+    }
+    expect(n(401, 'auth.session_required')).toMatchObject({ signIn: true });
+    expect(n(409, 'field_worker.idempotency_in_progress')).toMatchObject({ retryable: true });
+    expect(n(500, 'something.new').text).toContain('something.new');
   });
 
   it('403 ⇒ the no-access line; 401 ⇒ sign in; an unknown code names itself; a network failure is retryable', () => {

@@ -284,6 +284,21 @@ export async function revokeWorkerDeviceChain(pool: pg.Pool, userId: string, dev
   return res.rowCount ?? 0;
 }
 
+/**
+ * Story 13.3e (`2026-12-09-572` QE4 A; I2; TR18) — DELETE every saved sign-in of a worker, when a Pariwar Admin gives them a NEW number after
+ * an allowed appeal: on the SCOPE transaction's client (the same transaction as the restore and the index replace — both or neither; the
+ * table's GLOBAL policy admits it under `twt_app`). DELETE, ⛔ `SET revoked_at`: a revoked or rotated row read back by a later refresh is
+ * REUSE (`field_worker_session.reuse_revoked` — a theft signal), a deleted one is `unknown` (`refresh.failure`) — the member precedent
+ * `revokeAllMemberSessions`. Keyed by the worker AND its Pariwar. ⭐ DELIBERATE (the 0232 policy note's re-examine trigger (a)/(b)): a FOURTH
+ * path touching `field_worker_refresh_tokens`, keyed by worker — a WRITE that removes rows (it returns nothing to anyone), run only by the
+ * new-number route after its gate, pre-reads, member check and restore. No index covers `field_worker_id` (0232 indexes `token_hash` and
+ * `(user_id, device_id)`) — a scan, accepted for a rare officer act at this scale (recorded, no index added). Returns the rows deleted.
+ */
+export async function deleteAllWorkerRefreshTokens(client: pg.PoolClient, pariwarId: string, fieldWorkerId: string): Promise<number> {
+  const res = await client.query('DELETE FROM field_worker_refresh_tokens WHERE field_worker_id = $1 AND pariwar_id = $2', [fieldWorkerId, pariwarId]);
+  return res.rowCount ?? 0;
+}
+
 /** The select step's 403 vs 401: does the hash name a registration in this Pariwar that is no longer `active`? (BYPASSRLS.) */
 export async function isListedButNotActive(servicePool: pg.Pool, loginBlindIndex: string, pariwarId: string): Promise<boolean> {
   const res = await servicePool.query(

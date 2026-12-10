@@ -77,11 +77,19 @@ export const FIELD_WORKER_UNDO_PERMISSION_KEYS = [
   'field_worker.undo_ending',
   'field_worker.hear_ending_appeal',
   'field_worker.hear_ending_appeal_as_panel',
+  // Story 13.3e (`2026-12-09-571` item 2; `-572` QE2 A; `-573` Q3 B) — a Pariwar Admin (or a super admin) restores a worker whose appeal was
+  // allowed on a member's number, on a NEW number (cause `appeal_allowed_new_number`).
+  'field_worker.give_new_number',
 ] as const;
-/** The two HEAR keys (AD9) — one per hearer (Q-4 A); the second entries of `FIELD_WORKER_UNDO_PERMISSION_KEYS`. */
+/** The two HEAR keys (AD9) — one per hearer (Q-4 A); the second and third entries of `FIELD_WORKER_UNDO_PERMISSION_KEYS`. */
 export const FIELD_WORKER_HEAR_APPEAL_PERMISSION_KEYS = ['field_worker.hear_ending_appeal', 'field_worker.hear_ending_appeal_as_panel'] as const;
-/** Why an ending was undone (AD2): a slip, or an appeal the hearer allowed. */
-export const FIELD_WORKER_UNDO_CAUSES = ['mistake', 'appeal_allowed'] as const;
+/** Story 13.3e — the ONE key of the restore on a new number (`-572` QE2 A); the last entry of `FIELD_WORKER_UNDO_PERMISSION_KEYS`. */
+export const FIELD_WORKER_GIVE_NEW_NUMBER_PERMISSION_KEY = 'field_worker.give_new_number';
+/**
+ * Why an ending was undone (AD2): a slip, or an appeal the hearer allowed — and (Story 13.3e, `-572` QE2 A) an appeal allowed while the
+ * worker's number belonged to a member, the worker restored LATER on a new number a Pariwar Admin entered.
+ */
+export const FIELD_WORKER_UNDO_CAUSES = ['mistake', 'appeal_allowed', 'appeal_allowed_new_number'] as const;
 export type FieldWorkerUndoCause = (typeof FIELD_WORKER_UNDO_CAUSES)[number];
 /** Who hears an appeal against an ending — written into the terminated event AT THE ENDING (AD8). */
 export const fieldWorkerAppealHeardBySchema = z.enum(FIELD_WORKER_ENDING_APPEAL_HEARERS);
@@ -294,14 +302,19 @@ export type FieldWorkerPostedPayload = z.infer<typeof FieldWorkerPostedPayloadSc
  * COMPUTED by the command under the worker lock from the stream (the fold of the prefix before the latest ending) — ⛔ caller input —
  * and checked by the projector against the undone event's `from_state` (AD3). `reason_code` is the restored SUSPENSION reason iff the
  * target is `suspended`. `cause` ties to the key: `mistake` ⇔ `field_worker.undo_ending` (and no appeal); `appeal_allowed` ⇔ a hear key
- * (and the appeal's id). `undone_ending_version` names the `field_worker.terminated` event undone. The FOLD reads only `to_state` and
+ * (and the appeal's id); Story 13.3e: `appeal_allowed_new_number` ⇔ `field_worker.give_new_number` (and the allowed appeal's id) — that one
+ * write also replaces the worker's mobile number (never in the payload — 13.3d I8). `undone_ending_version` names the `field_worker.terminated` event undone. The FOLD reads only `to_state` and
  * `reason_code`, through a fold-only shape (`state.ts`, R4-10).
  */
 export const FieldWorkerEndingUndonePayloadSchema = z
   .object({
     from_state: z.literal('terminated'),
     to_state: z.enum(['pending_kyc', 'active', 'suspended']),
-    trigger: z.enum(['field_worker.undo_ending:mistake', 'field_worker.undo_ending:appeal_allowed']),
+    trigger: z.enum([
+      'field_worker.undo_ending:mistake',
+      'field_worker.undo_ending:appeal_allowed',
+      'field_worker.undo_ending:appeal_allowed_new_number',
+    ]),
     actor: fieldWorkerActorSchema,
     authorization: FieldWorkerAuthorizationSnapshotSchema.extend({ permission_key: z.enum(FIELD_WORKER_UNDO_PERMISSION_KEYS) }),
     cause: z.enum(FIELD_WORKER_UNDO_CAUSES),
@@ -318,16 +331,22 @@ export const FieldWorkerEndingUndonePayloadSchema = z
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'the trigger names the cause', path: ['trigger'] });
     }
     const key = v.authorization.permission_key;
+    // THREE arms (Story 13.3e — the `else` once read every non-`mistake` cause as a hear-key cause).
     if (v.cause === 'mistake') {
       if (key !== 'field_worker.undo_ending') {
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: "a slip's undo is signed with field_worker.undo_ending", path: ['authorization', 'permission_key'] });
       }
       if (v.appeal_id !== null) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "a slip's undo names no appeal", path: ['appeal_id'] });
-    } else {
+    } else if (v.cause === 'appeal_allowed') {
       if (!(FIELD_WORKER_HEAR_APPEAL_PERMISSION_KEYS as readonly string[]).includes(key)) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'an allowed appeal is signed with a hear key', path: ['authorization', 'permission_key'] });
       }
       if (v.appeal_id === null) ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'an allowed appeal names its appeal', path: ['appeal_id'] });
+    } else {
+      if (key !== FIELD_WORKER_GIVE_NEW_NUMBER_PERMISSION_KEY) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'a restore on a new number is signed with field_worker.give_new_number', path: ['authorization', 'permission_key'] });
+      }
+      if (v.appeal_id === null) ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'a restore on a new number names the allowed appeal', path: ['appeal_id'] });
     }
   });
 export type FieldWorkerEndingUndonePayload = z.infer<typeof FieldWorkerEndingUndonePayloadSchema>;

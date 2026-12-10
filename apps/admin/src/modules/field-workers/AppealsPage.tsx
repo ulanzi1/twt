@@ -154,6 +154,8 @@ export function AppealsPage({ pariwarId }: { pariwarId: string }): ReactElement 
               </p>
               <p>{t('fw.appeals.received', { date: formatIstDate(a.received_on), via: t(`fw.appeals.via.${a.received_via}`) })}</p>
               {a.decided_on !== null && <p>{t('fw.appeals.decided', { date: formatIstDate(a.decided_on) })}</p>}
+              {/* Story 13.3e — read-only here: a Panel hearer cannot open Find a worker, where the new number is given. */}
+              {a.state === 'allowed' && a.awaits_new_number && <p data-testid="fw-appeal-awaits-number">{t('fw.appeals.awaitsNewNumber')}</p>}
               {a.state === 'open' && <AppealActions key={a.appeal_id} pariwarId={pariwarId} appeal={a} name={a.name} onDone={(line) => finish(line, a.appeal_id, headingRef.current, listRef.current, eligibleListRef.current)} onStale={(line) => refused(line, a.appeal_id, headingRef.current, listRef.current, eligibleListRef.current)} onAttempt={attempted} />}
             </li>
           ))}

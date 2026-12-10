@@ -90,7 +90,8 @@ const BY_CODE: Record<string, () => Guidance> = {
   'field_worker.appeal_not_found': () => ({ text: t('fw.err.appealNotFound'), stale: true }),
   'field_worker.link_invalid': () => ({ text: t('fw.err.linkInvalid') }),
   // Story 13.3d (`2026-12-07-559` (ii), the officer's RATIFIED English line — the console is English-only, `-571` Q4 A): the register
-  // form's refusal, shown on the mobile field. The undo and the appeal word it for themselves (`actGuidance`, `appealGuidance`).
+  // form's refusal, shown on the mobile field — and Story 13.3e's new-number form's (`newNumberGuidance`). The undo words it for itself
+  // (`actGuidance`).
   'field_worker.number_belongs_to_member': () => ({ text: t('fw.err.mobileBelongsToMember'), field: 'mobile' }),
 };
 
@@ -207,13 +208,39 @@ export function appealGuidance(error: unknown, ctx: { act: AppealAct; heardBy?: 
         return { text: `${t('fw.err.appealAlreadyDecided')} ${t('fw.err.listRefreshed')}`, stale: true };
       case 'field_worker.number_registered_again':
         return { text: t('fw.err.appealNumberRegisteredAgain') };
-      // Story 13.3d (`-559` (iv) as superseded for an allowed appeal by `-571` Q2; AC6) — THE INTERIM until row 13-3e: the appeal cannot be
-      // allowed yet and stays open. ONE line for both hearers; it never says "undo" and promises no remedy it cannot give.
-      case 'field_worker.number_belongs_to_member':
-        return { text: t('fw.err.appealNumberBelongsToMember') };
+      // Story 13.3e REMOVED 13.3d's interim `number_belongs_to_member` line: an allowed decision on a member's number is now RECORDED (200).
     }
   }
   return fieldWorkerGuidance(error, 'appeals');
+}
+
+/** Story 13.3e — the new-number form's fields an error can point at. */
+export type NewNumberField = 'mobile' | 'mobileAgain';
+
+/**
+ * Story 13.3e (AC10) — the new-number form's refusal. Its OWN function (⛔ a widening of `Surface` or `WorkerAct`): a 403 says who may act;
+ * the number refusals go on the first field (the member line is the RATIFIED one, unchanged); a refusal that says the screen is out of date
+ * (the ending changed, the worker changed, the appeal no longer waits) is `stale` — the form's own refresh removes it, so the PANEL says it;
+ * everything else is the shared rows, with Find's no-access line.
+ */
+export function newNumberGuidance(error: unknown): Guidance & { readonly newNumberField?: NewNumberField } {
+  if (error instanceof ApiError) {
+    if (error.status === 403) return { text: t('fw.actions.noAccess.new_number'), noAccess: true };
+    switch (error.code) {
+      case 'field_worker.mobile_invalid':
+        return { text: t('fw.err.mobileInvalid'), newNumberField: 'mobile' };
+      case 'field_worker.number_belongs_to_member':
+        return { text: t('fw.err.mobileBelongsToMember'), newNumberField: 'mobile' };
+      case 'field_worker.mobile_already_registered':
+        return { text: t('fw.err.mobileTaken'), newNumberField: 'mobile' };
+      case 'field_worker.ending_changed':
+      case 'field_worker.illegal_transition':
+      case 'field_worker.authorization_stale':
+      case 'field_worker.new_number_not_awaited':
+        return { text: t('fw.newNumber.stale'), stale: true };
+    }
+  }
+  return fieldWorkerGuidance(error, 'find');
 }
 
 /**

@@ -26,7 +26,7 @@ import {
   type FieldWorkerAppealDecisionInput,
 } from './commands.js';
 import { FIELD_WORKER_APPEALS_PER_ENDING } from './ending-appeal-events.js';
-import { countRefusedAppealsOfEnding, lockOpenEndingAppealOfWorker } from './ending-appeal-lock.js';
+import { countDecidedAppealsOfEnding, lockOpenEndingAppealOfWorker } from './ending-appeal-lock.js';
 import { projectEndingAppealLodged, projectEndingAppealTransition } from './ending-appeal-project.js';
 import { assertAppealActorKind, assertAppealHearer } from './ending-appeal-state.js';
 import {
@@ -112,7 +112,8 @@ export async function lodgeFieldWorkerEndingAppeal(
   // (4)
   if ((await lockOpenEndingAppealOfWorker(client, i.pariwarId, i.fieldWorkerId)) !== null) throw new FieldWorkerAppealOpenError(i.fieldWorkerId);
   // (5)
-  if ((await countRefusedAppealsOfEnding(client, i.pariwarId, i.fieldWorkerId, row.stateEventVersion)) >= FIELD_WORKER_APPEALS_PER_ENDING) {
+  // (5) Story 13.3e (I7) — refused AND allowed (an allowed appeal still on this ending waits for a new number).
+  if ((await countDecidedAppealsOfEnding(client, i.pariwarId, i.fieldWorkerId, row.stateEventVersion)) >= FIELD_WORKER_APPEALS_PER_ENDING) {
     throw new FieldWorkerAppealAlreadyDecidedError(i.fieldWorkerId, row.stateEventVersion);
   }
   // (6) — IST, on the transaction clock (TR4). The registration day is the row's `created_at` IST day = the genesis event's (one transaction).

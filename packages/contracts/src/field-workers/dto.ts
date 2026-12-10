@@ -496,6 +496,15 @@ export const FIELD_WORKER_ENDING_APPEAL_LIST_DEFAULT_LIMIT = 20;
 export const UndoFieldWorkerEndingRequest = z.object({ expected_ending_version: z.number().int().positive() }).strict();
 export type UndoFieldWorkerEndingRequest = z.output<typeof UndoFieldWorkerEndingRequest>;
 
+/**
+ * Story 13.3e — `POST …/:fieldWorkerId/new-number`: a Pariwar Admin (or a super admin) gives a worker whose appeal was allowed while their
+ * number belonged to a member a NEW number, which brings them back on the same record. `mobile` is validated by the route's `normalizeMobile`
+ * (422 `field_worker.mobile_invalid`), bounded here only; `expected_ending_version` is the ending the officer's screen showed. 200
+ * `FieldWorkerLifecycleResult`.
+ */
+export const GiveFieldWorkerNewNumberRequest = z.object({ mobile: z.string().max(64), expected_ending_version: z.number().int().positive() }).strict();
+export type GiveFieldWorkerNewNumberRequest = z.output<typeof GiveFieldWorkerNewNumberRequest>;
+
 /** The path of an appeal route. */
 export const FieldWorkerEndingAppealParams = z.object({ pariwarId: z.string().uuid(), appealId: z.string().uuid() }).strict();
 export type FieldWorkerEndingAppealParams = z.output<typeof FieldWorkerEndingAppealParams>;
@@ -527,11 +536,20 @@ export const FieldWorkerEndingAppeal = z
     decided_on: z.string().nullable(),
     lodged_by: z.object({ user_id: UuidString, display_name: z.string().nullable() }).strict(),
     created_at: Iso8601Datetime,
+    /**
+     * Story 13.3e — the appeal was ALLOWED while the worker's number belonged to a member, and the worker is still ended on that ending: a
+     * Pariwar Admin gives them a new number (`POST …/:fieldWorkerId/new-number`). Derived, never stored; `false` for every other state and
+     * once the worker is restored or ended again.
+     */
+    awaits_new_number: z.boolean(),
   })
   .strict();
 export type FieldWorkerEndingAppeal = z.output<typeof FieldWorkerEndingAppeal>;
 
-/** 200 of `decide` — the appeal, and the restored worker when allowed (`null` when refused). */
+/**
+ * 200 of `decide` — the appeal, and the restored worker when allowed; `null` when refused, or when allowed on a member's number
+ * (`appeal.awaits_new_number` — Story 13.3e: the worker stays ended until a Pariwar Admin gives them a new number).
+ */
 export const DecideFieldWorkerEndingAppealResponse = z.object({ appeal: FieldWorkerEndingAppeal, worker: FieldWorkerLifecycleResult.nullable() }).strict();
 export type DecideFieldWorkerEndingAppealResponse = z.output<typeof DecideFieldWorkerEndingAppealResponse>;
 

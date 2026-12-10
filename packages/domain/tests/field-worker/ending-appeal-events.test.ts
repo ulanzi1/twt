@@ -163,6 +163,32 @@ describe('the appeal event payload schemas (AD7, AD9, AD15; AC11)', () => {
       for (const id of ['not-a-uuid', '', undefined]) expect(parse(t, withOver(t, 'pariwar_admin', { undone_event_id: id })).success, `${type} undone ${String(id)}`).toBe(false);
     }
   });
+
+  // Story 13.3e (`2026-12-09-572` QE1 A; AC2) — an allowed appeal on a member's number: recorded, the worker not restored.
+  it('AC2: `allowed` admits undone_event_id NULL exactly with restore awaits_new_number; a stored shape (no restore, a uuid) and an explicit restored parse', () => {
+    const t = 'field_worker_ending_appeal.allowed';
+    // CONTROLS — the stored shape (every event before 13.3e: no `restore` key) and the explicit `restored`.
+    expect(Object.keys(withOver(t, 'pariwar_admin', {}))).not.toContain('restore');
+    expect(parse(t, withOver(t, 'pariwar_admin', {})).success).toBe(true);
+    expect(parse(t, withOver(t, 'pariwar_admin', { restore: 'restored' })).success).toBe(true);
+    expect(parse(t, withOver(t, 'trustee_panel', { undone_event_id: null, restore: 'awaits_new_number' })).success).toBe(true);
+    // Both ways: null without awaits, awaits with an id; an unknown restore; null with an explicit `restored`.
+    expect(parse(t, withOver(t, 'pariwar_admin', { undone_event_id: null })).success).toBe(false);
+    expect(parse(t, withOver(t, 'pariwar_admin', { restore: 'awaits_new_number' })).success).toBe(false);
+    expect(parse(t, withOver(t, 'pariwar_admin', { undone_event_id: null, restore: 'restored' })).success).toBe(false);
+    expect(parse(t, withOver(t, 'pariwar_admin', { undone_event_id: null, restore: 'later' })).success).toBe(false);
+    // The KEY stays required (`.nullable()`, never `.optional()`): an event without it is refused even when awaiting.
+    const noKey = withOver(t, 'pariwar_admin', { restore: 'awaits_new_number' });
+    delete noKey['undone_event_id'];
+    expect(parse(t, noKey).success).toBe(false);
+  });
+
+  it('AC2: `superseded` is NOT widened — it still REFUSES undone_event_id null and refuses a `restore` key (a supersede always follows an undo)', () => {
+    const t = 'field_worker_ending_appeal.superseded';
+    expect(parse(t, withOver(t, 'pariwar_admin', {})).success).toBe(true); // CONTROL
+    expect(parse(t, withOver(t, 'pariwar_admin', { undone_event_id: null })).success).toBe(false);
+    expect(parse(t, withOver(t, 'pariwar_admin', { restore: 'restored' })).success).toBe(false);
+  });
 });
 
 describe('the appeal state table (AD7): only an OPEN appeal moves, and only to a final state', () => {

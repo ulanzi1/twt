@@ -427,6 +427,12 @@ describe('Story 13.1f — contract ↔ domain sync-guard and DTO shapes', () => 
     expect(c.UndoFieldWorkerEndingRequest.safeParse({ expected_ending_version: 3 }).success).toBe(true);
     expect(c.UndoFieldWorkerEndingRequest.safeParse({}).success).toBe(false);
     expect(c.UndoFieldWorkerEndingRequest.safeParse({ expected_ending_version: 3, reason: 'x' }).success).toBe(false);
+    // Story 13.3e — the new-number request: strict; the mobile bounded (the route normalises it — 422 there); a positive version.
+    expect(c.GiveFieldWorkerNewNumberRequest.safeParse({ mobile: '9876543210', expected_ending_version: 3 }).success).toBe(true);
+    expect(c.GiveFieldWorkerNewNumberRequest.safeParse({ mobile: '9876543210' }).success).toBe(false);
+    expect(c.GiveFieldWorkerNewNumberRequest.safeParse({ mobile: 'x'.repeat(65), expected_ending_version: 3 }).success).toBe(false);
+    expect(c.GiveFieldWorkerNewNumberRequest.safeParse({ mobile: '9876543210', expected_ending_version: 0 }).success).toBe(false);
+    expect(c.GiveFieldWorkerNewNumberRequest.safeParse({ mobile: '9876543210', expected_ending_version: 3, mobile_again: '9876543210' }).success).toBe(false);
     expect(c.LodgeFieldWorkerEndingAppealRequest.safeParse({ expected_ending_version: 3, received_on: 'not-a-date', received_via: 'phone' }).success).toBe(true);
     expect(c.LodgeFieldWorkerEndingAppealRequest.safeParse({ expected_ending_version: 3, received_on: '2026-11-01', received_via: 'email' }).success).toBe(false);
     expect(c.LodgeFieldWorkerEndingAppealRequest.safeParse({ expected_ending_version: 3, received_on: '2026-11-01', received_via: 'phone', grounds: 'x' }).success).toBe(false);
@@ -448,8 +454,16 @@ describe('Story 13.1f — contract ↔ domain sync-guard and DTO shapes', () => 
       decided_on: null,
       lodged_by: { user_id: ID2, display_name: 'A' },
       created_at: '2026-11-07T10:15:30.123Z',
+      // Story 13.3e (AC3) — a REQUIRED field on every appeal DTO (the strict shape refuses it missing; see the leg below).
+      awaits_new_number: false,
     };
     expect(c.FieldWorkerEndingAppeal.safeParse(appeal).success).toBe(true);
+    // Story 13.3e — awaits_new_number is required and boolean; an allowed appeal waiting for a number answers decide with `worker: null`.
+    const withoutFlag: Record<string, unknown> = { ...appeal };
+    delete withoutFlag['awaits_new_number'];
+    expect(c.FieldWorkerEndingAppeal.safeParse(withoutFlag).success).toBe(false);
+    expect(c.FieldWorkerEndingAppeal.safeParse({ ...appeal, awaits_new_number: 'yes' }).success).toBe(false);
+    expect(c.DecideFieldWorkerEndingAppealResponse.safeParse({ appeal: { ...appeal, state: 'allowed', awaits_new_number: true }, worker: null }).success).toBe(true);
     for (const key of ['name', 'mobile', 'code', 'grounds']) expect(c.FieldWorkerEndingAppeal.safeParse({ ...appeal, [key]: 'x' }).success, key).toBe(false);
     expect(c.DecideFieldWorkerEndingAppealResponse.safeParse({ appeal, worker: null }).success).toBe(true);
     expect(c.FieldWorkerEndingAppealPage.safeParse({ items: [{ ...appeal, name: 'N', district: 'Patna' }], next_cursor: null }).success).toBe(true);

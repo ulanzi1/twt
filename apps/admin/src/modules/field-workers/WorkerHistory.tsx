@@ -10,7 +10,7 @@
 // moves to the history's heading; "Load more" says how many entries arrived in the status region and moves focus to the first new one
 // (unless the officer has gone elsewhere meanwhile), or to the heading when the last page was empty.
 
-import type { FieldWorkerLogItem } from '@twt/contracts';
+import type { FieldWorkerLogItem, FieldWorkerUndoCause } from '@twt/contracts';
 import type { MouseEvent, ReactElement } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 
@@ -19,6 +19,16 @@ import { focusIfUnclaimed } from '../marketplace/focus.js';
 import { formatIstDate, formatIstDateTime, historyGuidance, needsSignIn, reasonLabel, roleLabel } from './derive.js';
 import { resolveEn as t } from './i18n-en.js';
 import { useSignInRedirect } from './sign-in.js';
+
+/**
+ * Story 13.3e — what each undo cause adds to the undo's title (`null` = nothing). A `Record` over the cause union, so a fourth cause fails the
+ * type check instead of reading as a slip (the old ternary named only `appeal_allowed`).
+ */
+export const UNDO_CAUSE_SUFFIX_KEY: Record<FieldWorkerUndoCause, string | null> = {
+  mistake: null,
+  appeal_allowed: 'fw.history.afterAppeal',
+  appeal_allowed_new_number: 'fw.history.afterAppealNewNumber',
+};
 
 export function WorkerHistory({ pariwarId, fieldWorkerId, record, depth = 0 }: { pariwarId: string; fieldWorkerId: string; record?: string; depth?: number }): ReactElement {
   const [shown, setShown] = useState(false);
@@ -139,7 +149,7 @@ export function WorkerHistory({ pariwarId, fieldWorkerId, record, depth = 0 }: {
             >
               <p className="font-medium">
                 {t(`fw.history.event.${e.event_type}`)}
-                {e.event_type === 'field_worker.ending_undone' && e.cause === 'appeal_allowed' ? ` ${t('fw.history.afterAppeal')}` : ''}
+                {e.event_type === 'field_worker.ending_undone' && e.cause !== null && UNDO_CAUSE_SUFFIX_KEY[e.cause] !== null ? ` ${t(UNDO_CAUSE_SUFFIX_KEY[e.cause]!)}` : ''}
               </p>
               <p>
                 {formatIstDateTime(e.occurred_at)} ·{' '}

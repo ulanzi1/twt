@@ -417,6 +417,18 @@ export class FieldWorkerNumberBelongsToMemberError extends Error {
   }
 }
 
+/**
+ * Story 13.3e (`2026-12-09-571` item 2; I5) — a new number was given for a TERMINATED worker who has no appeal ALLOWED on their CURRENT
+ * ending that waits for a new number (a stale screen: the appeal was never allowed on a member's number, or the worker was restored or ended
+ * again since). The route's pre-read, or the command's re-check under the worker lock. → 409 `field_worker.new_number_not_awaited`.
+ */
+export class FieldWorkerNewNumberNotAwaitedError extends Error {
+  public readonly name = 'FieldWorkerNewNumberNotAwaitedError';
+  public constructor(public readonly fieldWorkerId: string) {
+    super(`field worker ${fieldWorkerId}: no allowed appeal on the current ending waits for a new number`);
+  }
+}
+
 /** Register: `link_to` is not a TERMINATED record of this Pariwar holding the same number (AD12). → 422 `field_worker.link_invalid`. */
 export class FieldWorkerLinkInvalidError extends Error {
   public readonly name = 'FieldWorkerLinkInvalidError';
@@ -436,14 +448,17 @@ export class FieldWorkerAppealOpenError extends Error {
   }
 }
 
-/** Lodge on an ending whose appeal was REFUSED — one appeal per ending (AD7; the Panel note's Q2). → 409. */
+/**
+ * Lodge on an ending whose appeal was REFUSED — one appeal per ending (AD7; the Panel note's Q2) — or (Story 13.3e, I7) ALLOWED and still
+ * waiting for a new number (an allowed appeal IS that one appeal). → 409.
+ */
 export class FieldWorkerAppealAlreadyDecidedError extends Error {
   public readonly name = 'FieldWorkerAppealAlreadyDecidedError';
   public constructor(
     public readonly fieldWorkerId: string,
     public readonly endingVersion: number,
   ) {
-    super(`field worker ${fieldWorkerId}: the ending at version ${String(endingVersion)} has already been appealed and refused`);
+    super(`field worker ${fieldWorkerId}: the ending at version ${String(endingVersion)} has already been appealed and heard`);
   }
 }
 

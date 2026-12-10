@@ -1,7 +1,8 @@
 // "Is this worker's number a member's?" — the officer side of "one number, one role" — Story 13.3d (Task 4.1, Task 5.1; `2026-12-07-559`
 // (ii) / (iv), Trustee-ratified; the extent `2026-12-09-571` Q1 A — ANY membership, ever, any Pariwar; QD3 A, QD5 A; I2, I5, I7, I9).
 //
-// Three routes ask it: the registration (the TYPED number), the undo and the allowed appeal (the worker's STORED number, decrypted). Each:
+// Four routes ask it: the registration (the TYPED number), the undo and the allowed appeal (the worker's STORED number, decrypted), and —
+// Story 13.3e — the new-number route (the TYPED new number: `memberHoldsNumber`, the fifth path under the lock — I8). Each:
 //   the MEMBER blind index of the canonical number (one KMS HMAC) → `lockNumberRole` on the scope transaction (BEFORE the read of the other
 //   side and before every row lock or write of the path — I9) → `member.memberNumberHeld` on the SERVICE pool (a new statement after the
 //   lock — under READ COMMITTED it sees a racing signup's committed member).
@@ -39,19 +40,22 @@ export async function memberHoldsNumber(deps: AppDeps, client: pg.PoolClient, e1
   return member.memberNumberHeld(deps.servicePool, memberIndex);
 }
 
+type ScopeClients = { readonly client: pg.PoolClient; readonly tx: Parameters<typeof fieldWorker.getFieldWorkerSealedIdentity>[0] };
+
 /**
- * Undo / allowed appeal (AC5, AC6): the worker's STORED number — read on the scope transaction with the district from the worker row the
- * pre-read loaded (an appeal hearer has no district grant — F22), decrypted, normalised — then `memberHoldsNumber`; held ⇒ throws
- * `FieldWorkerNumberBelongsToMemberError`. Called inside `mutate`, BEFORE the domain command (QD5 A). A stored value that cannot be read
- * or does not normalise (e.g. scrubbed by the eight-year removal — 13.1e) is `FieldWorkerIdentityUnreadableError` (500): never allowed on
- * doubt (AC7).
+ * Story 13.3e (Task 3.1) — the BOOLEAN core: does a member hold the worker's STORED number? Read on the scope transaction with the district
+ * from the worker row the pre-read loaded (an appeal hearer has no district grant — F22), decrypted, normalised — then `memberHoldsNumber`
+ * (the number-role lock, then the membership read). Called inside `mutate`, BEFORE the domain command (QD5 A). A stored value that cannot be
+ * read or does not normalise (e.g. scrubbed by the eight-year removal — 13.1e) is `FieldWorkerIdentityUnreadableError` (500): never decided
+ * on doubt (AC7). ONE implementation: the undo refuses on `true` (`assertStoredNumberNotAMembers`); the allowed decision RECORDS the appeal
+ * as allowed and waiting for a new number on `true` (`-571` item 2).
  */
-export async function assertStoredNumberNotAMembers(
+export async function storedNumberHeldByMember(
   deps: AppDeps,
-  scopeTx: { readonly client: pg.PoolClient; readonly tx: Parameters<typeof fieldWorker.getFieldWorkerSealedIdentity>[0] },
+  scopeTx: ScopeClients,
   pariwarId: ids.PariwarId,
   worker: { readonly fieldWorkerId: ids.FieldWorkerId; readonly district: string },
-): Promise<void> {
+): Promise<boolean> {
   const sealed = await fieldWorker.getFieldWorkerSealedIdentity(scopeTx.tx, pariwarId, worker.fieldWorkerId, { district: worker.district });
   if (sealed === null) throw new fieldWorker.FieldWorkerGenesisMissingError(worker.fieldWorkerId);
   const plain = await decryptFieldWorkerField(sealed.mobileCiphertext, pariwarId, deps.encryption);
@@ -59,5 +63,18 @@ export async function assertStoredNumberNotAMembers(
   // 'envelope' is the closest stage in the union: a malformed or tampered envelope fails EARLIER, in the decrypt helper; only a validly sealed
   // value that is not a number reaches here.
   if (e164 === null) throw new fieldWorker.FieldWorkerIdentityUnreadableError('envelope');
-  if (await memberHoldsNumber(deps, scopeTx.client, e164)) throw new fieldWorker.FieldWorkerNumberBelongsToMemberError();
+  return memberHoldsNumber(deps, scopeTx.client, e164);
+}
+
+/**
+ * The undo (13.3d AC5; Story 13.3e I12 — unchanged behaviour, the Panel's `-573` Q1 A: the undo on a member's number stays refused, the
+ * worker appeals): `storedNumberHeldByMember`; held ⇒ throws `FieldWorkerNumberBelongsToMemberError`.
+ */
+export async function assertStoredNumberNotAMembers(
+  deps: AppDeps,
+  scopeTx: ScopeClients,
+  pariwarId: ids.PariwarId,
+  worker: { readonly fieldWorkerId: ids.FieldWorkerId; readonly district: string },
+): Promise<void> {
+  if (await storedNumberHeldByMember(deps, scopeTx, pariwarId, worker)) throw new fieldWorker.FieldWorkerNumberBelongsToMemberError();
 }

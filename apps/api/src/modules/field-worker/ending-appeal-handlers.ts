@@ -2,7 +2,8 @@
 // — Q2 A, Q4 A, Q5 A as built; AC5, AC6, AC15).
 //
 //   · POST …/field-workers/:fieldWorkerId/ending-appeals             → `field_worker_ending_appeal.lodged`   (the hearer records it)
-//   · POST …/field-workers/ending-appeals/:appealId/decide           → `.allowed` (+ the worker's `ending_undone`) | `.refused`
+//   · POST …/field-workers/ending-appeals/:appealId/decide           → `.allowed` (+ the worker's `ending_undone` — or, Story 13.3e, nothing
+//                                                                       about the worker when their number belongs to a member) | `.refused`
 //   · POST …/field-workers/ending-appeals/:appealId/withdraw         → `.withdrawn`
 //   · GET  …/field-workers/ending-appeals                            → the list (names decrypted, ONE audit line a page)
 //   · GET  …/field-workers/ending-appeals/eligible                   → ended workers the reader can record an appeal for (audited)
@@ -40,7 +41,7 @@ import { DIRECTORY_DECRYPT_CONCURRENCY, mapWithConcurrency } from '../kyc/bounde
 import { closeScopeTx } from '../multi-tenant/scope-tx.js';
 import { mapFieldWorkerError } from './errors.js';
 import { decryptFieldWorkerField } from './field-worker-crypto.js';
-import { assertStoredNumberNotAMembers } from './member-number-check.js';
+import { storedNumberHeldByMember } from './member-number-check.js';
 import { assertNumberFree, lifecycleResultOfUndo } from './undo-handlers.js';
 import { createFieldWorkerWriteSupport, payloadHash, releaseHookTx, type WriteCtx } from './write-support.js';
 
@@ -84,6 +85,8 @@ function appealOf(v: fieldWorker.FieldWorkerEndingAppealView): FieldWorkerEnding
     decided_on: v.decidedOn,
     lodged_by: { user_id: v.lodgedBy.userId, display_name: v.lodgedBy.displayName },
     created_at: v.createdAt,
+    // Story 13.3e (I5, AC3) — derived by the domain read's ONE predicate; on every lodge / withdraw / decide response and both lists.
+    awaits_new_number: v.awaitsNewNumber,
   };
 }
 
@@ -125,8 +128,9 @@ export function createFieldWorkerEndingAppealHandlers(deps: AppDeps) {
         assertNotGlobalPanel(fieldWorkerId, authorization);
         const appeals = await fieldWorker.listFieldWorkerEndingAppealsOf(db, pariwarId, fieldWorkerId, { limit: fieldWorker.PAGE_ENDING_APPEALS_MAX_LIMIT });
         if (appeals.some((a) => a.state === 'open')) throw new fieldWorker.FieldWorkerAppealOpenError(fieldWorkerId);
-        const refused = appeals.filter((a) => a.state === 'refused' && a.endingEventVersion === worker.stateEventVersion).length;
-        if (refused >= fieldWorker.FIELD_WORKER_APPEALS_PER_ENDING) {
+        // Story 13.3e (I7) — refused AND allowed on THIS ending (an allowed one still on it waits for a new number).
+        const decided = appeals.filter((a) => (a.state === 'refused' || a.state === 'allowed') && a.endingEventVersion === worker.stateEventVersion).length;
+        if (decided >= fieldWorker.FIELD_WORKER_APPEALS_PER_ENDING) {
           throw new fieldWorker.FieldWorkerAppealAlreadyDecidedError(fieldWorkerId, worker.stateEventVersion);
         }
         // Review R2C-3 - the PURE date shape is judged HERE, before the audit wrapper: a refusal that never reaches the command writes no intent line and no `_rolled_back` twin (I7; the CR12 precedent on terminate's `ended_on`). The COMMAND still judges the shape and the IST bounds - one judge of the bounds.
@@ -206,13 +210,18 @@ export function createFieldWorkerEndingAppealHandlers(deps: AppDeps) {
             const input = { pariwarId, appealId, auditId, actor, actorId: ctx.actorId, authorization, decidedOn: body.decided_on };
             let worker: DecideFieldWorkerEndingAppealResponse['worker'] = null;
             if (body.outcome === 'allowed') {
-              // Story 13.3d (`2026-12-07-559` (iv); AC6; QD5 A) — the SAME check as the undo, inside `mutate` before the command, `allowed`
-              // only (a refusal decrypts nothing). The district is the worker's, from the gate row (an appeal hearer has no district grant —
-              // F22). ⭐ THE INTERIM under `-571`: the Panel ruled such an appeal IS recorded as allowed and the Pariwar Admin may give the
-              // worker a new number — row 13-3e builds it; until then the act is refused and the appeal stays OPEN (Row 64 leg (g)).
-              await assertStoredNumberNotAMembers(deps, ctx.scopeTx, pariwarId, { fieldWorkerId: row.fieldWorkerId, district: row.district });
-              const r = await fieldWorker.allowFieldWorkerEndingAppeal(ctx.scopeTx.client, input);
-              worker = lifecycleResultOfUndo(r.worker.fieldWorkerId, r.worker);
+              // Story 13.3d (`2026-12-07-559` (iv); QD5 A) — the SAME check as the undo, inside `mutate` before the command, `allowed` only (a
+              // refusal decrypts nothing). The district is the worker's, from the gate row (an appeal hearer has no district grant — F22).
+              // Story 13.3e (the Panel's `2026-12-09-571` item 2: "The appeal is recorded as allowed, worker need a new number to be brought
+              // back"; I1) — REPLACES 13.3d's interim refusal: held ⇒ the appeal is recorded `allowed` and waits for a new number (ONE appeal
+              // event; the worker, their index row and their sessions untouched; `worker: null`); a Pariwar Admin or a super admin gives the
+              // number later (`POST …/:fieldWorkerId/new-number`). Not held ⇒ today's restore in the same transaction (13.1f AD9).
+              if (await storedNumberHeldByMember(deps, ctx.scopeTx, pariwarId, { fieldWorkerId: row.fieldWorkerId, district: row.district })) {
+                await fieldWorker.allowFieldWorkerEndingAppealAwaitingNumber(ctx.scopeTx.client, input);
+              } else {
+                const r = await fieldWorker.allowFieldWorkerEndingAppeal(ctx.scopeTx.client, input);
+                worker = lifecycleResultOfUndo(r.worker.fieldWorkerId, r.worker);
+              }
             } else {
               await fieldWorker.refuseFieldWorkerEndingAppeal(ctx.scopeTx.client, input);
             }

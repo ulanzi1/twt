@@ -27,7 +27,8 @@ export const FIELD_WORKER_HEAR_KEY_BY_HEARER = {
 
 /**
  * ONE appeal per ending (AD7; the Panel note's Q2 suggestion): a REFUSED appeal on the same ending refuses a new one (a withdrawn or
- * superseded one does not count). A constant in the command, ⛔ a database constraint — the Panel's answer changes this line.
+ * superseded one does not count) — and, Story 13.3e (I7), so does an ALLOWED one still on the current ending (one waiting for a new number:
+ * a restored worker is no longer on that ending). A constant in the command, ⛔ a database constraint — the Panel's answer changes this line.
  */
 export const FIELD_WORKER_APPEALS_PER_ENDING = 1;
 
@@ -62,7 +63,19 @@ export const FieldWorkerEndingAppealLodgedPayloadSchema = z
   .strict()
   .superRefine(hearerMatches);
 
-/** `open → allowed` — the hearer allows it; the worker's `field_worker.ending_undone` (cause `appeal_allowed`) is written FIRST in the same transaction. */
+/** Story 13.3e (`2026-12-09-572` QE1 A) — what an allowed appeal did to the worker: restored them, or left them ended until a new number. */
+export const FIELD_WORKER_APPEAL_ALLOWED_RESTORES = ['restored', 'awaits_new_number'] as const;
+
+/**
+ * `open → allowed` — the hearer allows it. TWO outcomes (Story 13.3e; the Panel's `2026-12-09-571` item 2 — "the appeal is recorded as
+ * allowed, worker need a new number to be brought back"): (1) the worker is RESTORED — their `field_worker.ending_undone` (cause
+ * `appeal_allowed`) is written FIRST in the same transaction and `undone_event_id` names it (`restore` absent or `'restored'` — every event
+ * stored before 13.3e has no `restore` key); (2) the worker's number now belongs to a member, so nothing about the worker changes —
+ * `undone_event_id: null` and `restore: 'awaits_new_number'`; a Pariwar Admin (or a super admin, `-573` Q3 B) later restores them on a new
+ * number (`field_worker.ending_undone`, cause `appeal_allowed_new_number`, naming THIS appeal). The KEY `undone_event_id` stays REQUIRED
+ * (`.nullable()`, ⛔ `.optional()`): a stored event always carries it. ⛔ The superseded schema below is NOT widened — a supersede always
+ * follows an undo.
+ */
 export const FieldWorkerEndingAppealAllowedPayloadSchema = z
   .object({
     from_state: z.literal('open'),
@@ -70,10 +83,17 @@ export const FieldWorkerEndingAppealAllowedPayloadSchema = z
     ...common,
     authorization: hearSnapshot,
     decided_on: dateSchema,
-    undone_event_id: z.string().uuid(),
+    undone_event_id: z.string().uuid().nullable(),
+    restore: z.enum(FIELD_WORKER_APPEAL_ALLOWED_RESTORES).optional(),
   })
   .strict()
-  .superRefine(hearerMatches);
+  .superRefine((v, ctx) => {
+    hearerMatches(v, ctx);
+    // QE1 A — both ways: awaiting ⇔ no undo event; absent ⇒ restored (so an absent `restore` with a null id is refused too).
+    if ((v.restore === 'awaits_new_number') !== (v.undone_event_id === null)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "undone_event_id is null exactly when restore is 'awaits_new_number'", path: ['undone_event_id'] });
+    }
+  });
 
 /** `open → refused` — the worker stays ended. */
 export const FieldWorkerEndingAppealRefusedPayloadSchema = z

@@ -415,7 +415,7 @@ export interface FieldWorkerLogEntry {
   readonly endedOn: string | null;
   /** Story 13.1f — the payload's `to_state` (the undo's restored state; every event carries one). */
   readonly toState: string | null;
-  /** Story 13.1f — the undo's `cause` (`mistake` | `appeal_allowed`), else null. */
+  /** Story 13.1f — the undo's `cause` (`mistake` | `appeal_allowed` | — Story 13.3e — `appeal_allowed_new_number`), else null. */
   readonly cause: string | null;
   /** Story 13.1f — the allowed appeal an undo carries out, else null. */
   readonly appealId: string | null;
@@ -812,7 +812,7 @@ export function decodeAppealEligibleCursor(s: unknown): { readonly endedOn: stri
 
 /**
  * AD13 — this Pariwar's TERMINATED workers whose CURRENT ending (AD17: the terminated event at `state_event_version`) has no OPEN appeal
- * and fewer REFUSED appeals than `FIELD_WORKER_APPEALS_PER_ENDING` (the lodge command's own limit — ONE constant, read in two places,
+ * and fewer DECIDED appeals (REFUSED, and — Story 13.3e, I7 — ALLOWED, i.e. one waiting for a new number) than `FIELD_WORKER_APPEALS_PER_ENDING` (the lodge command's own limit — ONE constant, read in two places,
  * the lodge command and this SQL, so that the Panel's answer changing it changes both; code review round 2, R2A-3) and whose hearer is
  * one of `hearers` (the hear keys the reader holds — the API decides, `_as_panel` counted only from a non-`global` grant), optionally
  * of ONE district; `ended_on DESC, field_worker_id DESC`. An empty `hearers` reads nothing. `appealsPerEnding` is that limit's override
@@ -857,7 +857,7 @@ export async function pageAppealEligibleFieldWorkers(
        AND (
          SELECT count(*) FROM field_worker_ending_appeals a
           WHERE a.pariwar_id = fw.pariwar_id AND a.field_worker_id = fw.field_worker_id
-            AND a.ending_event_version = fw.state_event_version AND a.state = 'refused') < ${appealsPerEnding}::int
+            AND a.ending_event_version = fw.state_event_version AND a.state IN ('refused', 'allowed')) < ${appealsPerEnding}::int
      ORDER BY fw.ended_on DESC, fw.field_worker_id DESC
      LIMIT ${fetch}`);
   const rows = res.rows as {

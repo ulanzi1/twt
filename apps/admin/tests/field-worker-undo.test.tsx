@@ -207,7 +207,7 @@ describe('Story 13.1f — the undo on an opened worker (AC12)', () => {
     fireEvent.click(screen.getByTestId('fw-act-undo'));
     await waitFor(() => expect(screen.getByTestId('fw-act-confirm')).not.toHaveAttribute('aria-disabled'));
     expect(screen.queryByTestId('fw-act-undo-open-appeal')).toBeNull(); // CONTROL - nothing open on the ending the form opened on
-    const openOnSix = { appeal_id: OLD, field_worker_id: W, ending_event_version: 6, state: 'open', heard_by: 'pariwar_admin', received_on: '2026-11-05', received_via: 'phone', decided_on: null, lodged_by: { user_id: OLD, display_name: 'T' }, created_at: '2026-11-05T05:00:00.000Z' };
+    const openOnSix = { appeal_id: OLD, field_worker_id: W, ending_event_version: 6, state: 'open', heard_by: 'pariwar_admin', received_on: '2026-11-05', received_via: 'phone', decided_on: null, lodged_by: { user_id: OLD, display_name: 'T' }, created_at: '2026-11-05T05:00:00.000Z', awaits_new_number: false };
     let releaseAppeals!: () => void;
     getFieldWorkerEndingAppealsOf.mockImplementationOnce(() => new Promise((resolve) => { releaseAppeals = () => resolve({ items: [openOnSix] }); }));
     getFieldWorkerIdentity.mockImplementationOnce(async () => ({ ...row(), mobile: '+919876500010', approved_by_display: 'Meera Rao', state_event_version: 6 }));
@@ -397,7 +397,7 @@ describe('Story 13.1f — the register page’s shown number and link (AD11, AD1
 });
 
 describe('Story 13.1f — the Appeals page (AD13, AD14)', () => {
-  const appeal = { appeal_id: OLD, field_worker_id: W, ending_event_version: 4, state: 'open', heard_by: 'trustee_panel', received_on: '2026-11-05', received_via: 'phone', decided_on: null, lodged_by: { user_id: OLD, display_name: 'T' }, created_at: '2026-11-05T05:00:00.000Z' };
+  const appeal = { appeal_id: OLD, field_worker_id: W, ending_event_version: 4, state: 'open', heard_by: 'trustee_panel', received_on: '2026-11-05', received_via: 'phone', decided_on: null, lodged_by: { user_id: OLD, display_name: 'T' }, created_at: '2026-11-05T05:00:00.000Z', awaits_new_number: false };
   it('lists the appeals with their state and hearer; Allow decides and reminds "Tell the worker."; "Record an appeal" lodges from the eligible list', async () => {
     // The first read lists the open appeal; every later read (the refresh after the decision) does NOT — as the real "waiting" list.
     listFieldWorkerEndingAppeals.mockResolvedValueOnce({ items: [{ ...appeal, name: 'Ramesh Kumar', district: 'Patna' }], next_cursor: null });

@@ -267,9 +267,13 @@ describe('PERMISSION_CATALOG', () => {
     // 68 at Story 13.3a +3 (field_worker.self_read / .self_read_members / .self_plan — the `field_worker` role ONLY, `self`
     // dimension; `2026-12-06-554` QE14, CONFIRMED by the Panel `-555` Q3 A; ONE bump for the three; 99 -> 102 keys. Reuse-check: not
     // field_worker.read_code / .view (officers reading other people's records). 67 / 99 READ LIVE at d113a879).
-    expect(PERMISSION_CATALOG_VERSION).toBe(68);
+    // 69 at Story 13.3e +1 (field_worker.give_new_number — pariwar_admin (+ derived super_admin, KEPT by the Panel's `-573` Q3 B), district
+    // dimension: a new number on the same record after an appeal allowed on a member's number; `2026-12-09-571` item 2; 102 -> 103 keys.
+    // Reuse-check: not field_worker.undo_ending (a slip's undo), not the hear keys (the decision), not field_worker.register (a new
+    // record). 68 / 102 READ LIVE at 5af5d54d).
+    expect(PERMISSION_CATALOG_VERSION).toBe(69);
     expect(PERMISSION_CATALOG.catalogVersion).toBe(PERMISSION_CATALOG_VERSION);
-    expect(PERMISSION_CATALOG.keys).toHaveLength(102);
+    expect(PERMISSION_CATALOG.keys).toHaveLength(103);
     expect([...PERMISSION_CATALOG.keys].sort()).toEqual(
       [...SEED_PERMISSION_KEYS].sort(),
     );

@@ -123,8 +123,8 @@ export type FieldWorkerMoveRequestEventType = z.output<typeof FieldWorkerMoveReq
 // ── Story 13.1f — the undo of an ending and the appeal record (decision `2026-11-16-464` AD2, AD7, AD8; the Panel's `2026-11-17-465`) ──
 // Re-declared like the tuples above; the sync-guard (tests/field-workers.test.ts) binds each to its @twt/domain source.
 
-/** Why an ending was undone (`fieldWorker.FIELD_WORKER_UNDO_CAUSES`). */
-export const FIELD_WORKER_UNDO_CAUSES = ['mistake', 'appeal_allowed'] as const;
+/** Why an ending was undone (`fieldWorker.FIELD_WORKER_UNDO_CAUSES`) — Story 13.3e adds `appeal_allowed_new_number` (the restore on a new number). */
+export const FIELD_WORKER_UNDO_CAUSES = ['mistake', 'appeal_allowed', 'appeal_allowed_new_number'] as const;
 export const FieldWorkerUndoCause = z.enum(FIELD_WORKER_UNDO_CAUSES);
 export type FieldWorkerUndoCause = z.output<typeof FieldWorkerUndoCause>;
 

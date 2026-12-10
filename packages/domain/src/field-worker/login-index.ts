@@ -24,3 +24,20 @@ export async function insertLoginIndex(client: pg.PoolClient, i: InsertFieldWork
     i.blindIndex,
   ]);
 }
+
+/**
+ * Story 13.3e (`2026-12-09-572` QE3 A; I3; migration 0235) — the worker's sign-in row FOLLOWS a new number: the ONE row of this worker gets
+ * the new login hash (`-557` item 1, "one row per worker", kept; item 2 and 0232's "⛔ UPDATE" superseded BY NAME for this act). Called in
+ * the SAME transaction as the restore on a new number (both or neither — I2). When the worker has NO row (a pre-13.3a worker the backfill has
+ * not reached — 13.3d-CR-D2) it is INSERTED (13.3e KD5); never two rows (the PK). A race with the backfill's own INSERT answers an unmapped
+ * 23505 on the PK ⇒ 500, nothing written (fail closed, recorded). Runs on the caller's scope transaction (`twt_app`, the Pariwar scope — the
+ * UPDATE policy and the `blind_index` column grant).
+ */
+export async function replaceLoginIndex(client: pg.PoolClient, i: InsertFieldWorkerLoginIndexInput): Promise<void> {
+  const updated = await client.query(`UPDATE field_worker_login_index SET blind_index = $3 WHERE field_worker_id = $1 AND pariwar_id = $2`, [
+    i.fieldWorkerId,
+    i.pariwarId,
+    i.blindIndex,
+  ]);
+  if (updated.rowCount === 0) await insertLoginIndex(client, i);
+}

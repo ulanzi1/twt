@@ -83,6 +83,7 @@ const appeal = (o: Record<string, unknown> = {}) => ({
   decided_on: null,
   lodged_by: { user_id: A1, display_name: 'Trustee' },
   created_at: '2026-11-05T05:00:00.000Z',
+  awaits_new_number: false, // Story 13.3e — a required field of every appeal DTO
   ...o,
 });
 const listItem = (o: Record<string, unknown> = {}) => ({ ...appeal(), name: 'Ramesh Kumar', district: 'Patna', ...o });
@@ -420,20 +421,47 @@ describe('R2D-8 — a number registered again, on an appeal decision', () => {
   });
 });
 
-describe('Story 13.3d (AC6) — an allowed decision on a number that now belongs to a member', () => {
-  it('says the appeal cannot be allowed yet and to leave it open — ONE line for either hearer; ⛔ "undo", ⛔ a remedy promised', async () => {
+// REWRITTEN ON PURPOSE by Story 13.3e (AC10; the Panel's `2026-12-09-571` item 2) — 13.3d's interim refused this decision (409, "Leave the appeal
+// open"); it is now RECORDED as allowed and the worker stays ended until a Pariwar Admin gives them a new number on Find a worker.
+describe('Story 13.3e (AC10) — an allowed decision on a number that now belongs to a member', () => {
+  it('both hearers: the done line says the appeal is allowed and the worker stays ended until a new number — "Tell the worker." ONCE; never "is restored"', async () => {
     for (const heardBy of ['pariwar_admin', 'trustee_panel'] as const) {
       cleanup();
-      listFieldWorkerEndingAppeals.mockResolvedValue(page([listItem({ heard_by: heardBy })]));
-      decideFieldWorkerEndingAppeal.mockRejectedValue(new ApiError(409, 'field_worker.number_belongs_to_member', 'member'));
+      listThenEmpty([listItem({ heard_by: heardBy })]);
+      decideFieldWorkerEndingAppeal.mockResolvedValue({ appeal: appeal({ heard_by: heardBy, state: 'allowed', decided_on: '2026-11-06', awaits_new_number: true }), worker: null });
       renderAppeals();
       await openAct('allowed');
+      expect(screen.getByTestId('fw-appeal-allow-intro')).toHaveTextContent(t('fw.appeals.allowIntro'));
+      expect(t('fw.appeals.allowIntro')).toMatch(/recorded as allowed and they stay ended until a Pariwar Admin gives them a new mobile number/);
       confirm();
-      const err = await screen.findByTestId('fw-appeal-error');
-      expect(err, heardBy).toHaveTextContent(t('fw.err.appealNumberBelongsToMember'));
-      expect(err.textContent).toMatch(/Leave the appeal open/);
-      expect(err.textContent).not.toMatch(/undo|register/i);
+      const line = `${t('fw.appeals.done.allowedAwaitsNumber', { name: 'Ramesh Kumar' })} ${t('fw.actions.tell')}`;
+      await waitFor(() => expect(screen.getByTestId('fw-appeals-outcome'), heardBy).toHaveTextContent(line));
+      const text = screen.getByTestId('fw-appeals-outcome').textContent ?? '';
+      expect(text.split(t('fw.actions.tell')).length - 1, heardBy).toBe(1);
+      expect(text).not.toMatch(/is restored/);
+      expect(t('fw.appeals.done.allowedAwaitsNumber', { name: 'X' })).not.toContain(t('fw.actions.tell'));
     }
+  });
+
+  it('CONTROL: an allowed decision that restored the worker (`awaits_new_number: false`) still says "is restored"', async () => {
+    listThenEmpty([listItem()]);
+    decideFieldWorkerEndingAppeal.mockResolvedValue({ appeal: appeal({ state: 'allowed', decided_on: '2026-11-06' }), worker: { field_worker_id: W, district: 'Patna', current_state: 'active', state_reason_code: null, ended_on: null, state_event_version: 5 } });
+    renderAppeals();
+    await openAct('allowed');
+    confirm();
+    await waitFor(() => expect(screen.getByTestId('fw-appeals-outcome')).toHaveTextContent(t('fw.appeals.done.allowed', { name: 'Ramesh Kumar' })));
+  });
+
+  it('the hearer’s page shows an allowed appeal that waits for a number as "Waiting for a new mobile number", read-only (no act, no new-number button); an ordinary allowed one does not', async () => {
+    listFieldWorkerEndingAppeals.mockResolvedValue(
+      page([listItem({ state: 'allowed', decided_on: '2026-11-06', awaits_new_number: true }), listItem({ appeal_id: A2, state: 'allowed', decided_on: '2026-11-06' })]),
+    );
+    renderAppeals();
+    const items = await screen.findAllByTestId('fw-appeal-item');
+    expect(within(items[0]!).getByTestId('fw-appeal-awaits-number')).toHaveTextContent(t('fw.appeals.awaitsNewNumber'));
+    expect(within(items[0]!).queryByTestId('fw-appeal-new-number')).toBeNull();
+    expect(within(items[0]!).queryByTestId('fw-appeal-actions')).toBeNull();
+    expect(within(items[1]!).queryByTestId('fw-appeal-awaits-number')).toBeNull();
   });
 });
 
@@ -931,11 +959,11 @@ describe('Code review round 3 — Find’s appeal panel (R3-6)', () => {
     lodgeFieldWorkerEndingAppeal.mockResolvedValue(appeal());
     const summary = (v: number) => ({ current_state: 'terminated' as const, district: 'Patna', state_event_version: v, created_at: '2026-11-04T05:00:00.000Z' });
     const qc = createQueryClient();
-    const view = render(<QueryClientProvider client={qc}><WorkerAppeals pariwarId={P} fieldWorkerId={W} worker={summary(4) as never} /></QueryClientProvider>);
+    const view = render(<QueryClientProvider client={qc}><WorkerAppeals pariwarId={P} fieldWorkerId={W} worker={summary(4) as never} name="Ramesh Kumar" /></QueryClientProvider>);
     const panel = await startFindLodge('phone');
     fireEvent.click(within(panel).getByTestId('fw-appeals-lodge'));
     expect(await screen.findByTestId('fw-worker-appeals-outcome')).toHaveTextContent(t('fw.appeals.lodged'));
-    view.rerender(<QueryClientProvider client={qc}><WorkerAppeals pariwarId={P} fieldWorkerId={W} worker={{ ...summary(5), current_state: 'active' } as never} /></QueryClientProvider>);
+    view.rerender(<QueryClientProvider client={qc}><WorkerAppeals pariwarId={P} fieldWorkerId={W} worker={{ ...summary(5), current_state: 'active' } as never} name="Ramesh Kumar" /></QueryClientProvider>);
     expect(screen.queryByTestId('fw-worker-appeals-outcome')).toBeNull();
   });
 });

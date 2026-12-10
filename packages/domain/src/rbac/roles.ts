@@ -387,6 +387,10 @@ const FIELD_WORKER_UNDO_ENDING = permissionKey('field_worker.undo_ending');
 const FIELD_WORKER_HEAR_ENDING_APPEAL = permissionKey('field_worker.hear_ending_appeal');
 const FIELD_WORKER_HEAR_ENDING_APPEAL_AS_PANEL = permissionKey('field_worker.hear_ending_appeal_as_panel');
 const FIELD_WORKER_READ_ENDING_APPEALS = permissionKey('field_worker.read_ending_appeals');
+// Story 13.3e (`2026-12-09-571` item 2; `-573` Q3 B; catalog v69) — give a new number after an appeal allowed on a member's number.
+// district-dimension; pariwar_admin (+ super_admin auto — the Panel's Q3 B keeps it). ⛔ district_admin / trustee_panel / block_admin /
+// state_trustee / helpline_operator / the `field_worker` role.
+const FIELD_WORKER_GIVE_NEW_NUMBER = permissionKey('field_worker.give_new_number');
 
 /**
  * The recommended v1 role→permission matrix (provisional pending OQ-3). Roles from
@@ -582,6 +586,8 @@ export const defaultRoleBundles: readonly RoleBundle[] = [
       FIELD_WORKER_UNDO_ENDING,
       FIELD_WORKER_HEAR_ENDING_APPEAL,
       FIELD_WORKER_READ_ENDING_APPEALS,
+      // Story 13.3e (`-571` item 2; `-573` Q3 B) — give a worker a new number after an appeal allowed on a member's number, any district.
+      FIELD_WORKER_GIVE_NEW_NUMBER,
       // Story 3.13 (DL6, DL6a) — check a typed-in identity in life, any district (incl. a member with no posting — the gate's
       // dimension moves with the caller); reveal the member's number to arrange it (`-502` Q3 B).
       MEMBER_VALIDATE_IDENTITY,

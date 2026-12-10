@@ -5902,6 +5902,8 @@ registry.registerPath({
 // is fixed at the ending. ⛔ A mobile or a code anywhere; the worker's NAME only in the two audited lists.
 const {
   UndoFieldWorkerEndingRequest: UndoFieldWorkerEndingRequestSchema,
+  // Story 13.3e — the new number after an appeal allowed on a member's number.
+  GiveFieldWorkerNewNumberRequest: GiveFieldWorkerNewNumberRequestSchema,
   FieldWorkerEndingAppealParams: FieldWorkerEndingAppealParamsSchema,
   LodgeFieldWorkerEndingAppealRequest: LodgeFieldWorkerEndingAppealRequestSchema,
   DecideFieldWorkerEndingAppealRequest: DecideFieldWorkerEndingAppealRequestSchema,
@@ -5949,6 +5951,34 @@ registry.registerPath({
     ),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
+// Story 13.3e (the Panel's `2026-12-09-571` item 2, widened by `-573` Q3 B; `-572` QE2–QE6) — key `field_worker.give_new_number`
+// (pariwar_admin + derived super_admin), DISTRICT-dimension at the worker's district.
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/p/{pariwarId}/field-workers/{fieldWorkerId}/new-number',
+  summary: 'Give a worker a new mobile number after an appeal allowed on a member\'s number (brings them back)',
+  description:
+    '`field_worker.give_new_number` (pariwar_admin; a super admin too — decision 2026-12-09-573 Q3 B) at the worker\'s district. Only for an ' +
+    'ENDED worker whose appeal against their CURRENT ending was allowed while their mobile number belonged to a member (the appeal\'s ' +
+    '`awaits_new_number`; else 409 field_worker.new_number_not_awaited). `expected_ending_version` is the worker\'s `state_event_version` ' +
+    'as the screen showed it. The new number passes every check a registration makes of a number: a valid Indian mobile (422), not a ' +
+    'member\'s (409 field_worker.number_belongs_to_member — any membership, any Pariwar), not another live worker\'s in this Pariwar (409 ' +
+    'field_worker.mobile_already_registered). Records `field_worker.ending_undone` (cause `appeal_allowed_new_number`): the worker returns ' +
+    'on the SAME record as they were before the ending — the same state, suspension reason, district and code — on the new number; their ' +
+    'worker-app sign-in moves to the new number and every saved sign-in is deleted. Nothing is sent to the worker. The response carries ' +
+    'no name, number or code.' +
+    fieldWorkerActNote,
+  tags: ['field-workers'],
+  request: { params: FieldWorkerParamsSchema, body: { content: jsonOf(GiveFieldWorkerNewNumberRequestSchema), required: true } },
+  responses: {
+    200: { description: 'Brought back on the new number', content: jsonOf(FieldWorkerLifecycleComponent) },
+    ...fieldWorkerActWrite(
+      'field_worker.give_new_number',
+      ' · field_worker.ending_changed · field_worker.new_number_not_awaited · field_worker.number_belongs_to_member · field_worker.mobile_already_registered',
+    ),
+    422: errorResponse('field_worker.mobile_invalid (not a valid Indian mobile number)'),
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
 registry.registerPath({
   method: 'post',
   path: '/api/v1/p/{pariwarId}/field-workers/{fieldWorkerId}/ending-appeals',
@@ -5957,7 +5987,7 @@ registry.registerPath({
     'The hear key matching the hearer fixed at the CURRENT ending: `field_worker.hear_ending_appeal` (the Pariwar Admin) or ' +
     '`field_worker.hear_ending_appeal_as_panel` (a trustee, signed in as themselves). `expected_ending_version` names the ending appealed; ' +
     '`received_on` the day the worker appealed (not after today, not before their registration day — IST); `received_via` `phone` or ' +
-    '`in_person`. No grounds or notes are recorded. One open appeal per worker; one appeal per ending (a refused one bars another).' +
+    '`in_person`. No grounds or notes are recorded. One open appeal per worker; one appeal per ending (a heard one bars another — refused, or allowed and waiting for a new number).' +
     appealActNote,
   tags: ['field-workers'],
   request: { params: FieldWorkerParamsSchema, body: { content: jsonOf(LodgeFieldWorkerEndingAppealRequestSchema), required: true } },
@@ -5971,15 +6001,17 @@ registry.registerPath({
   path: '/api/v1/p/{pariwarId}/field-workers/ending-appeals/{appealId}/decide',
   summary: 'Allow or refuse an appeal (the hearer)',
   description:
-    'The hear key matching the appeal\'s hearer; never the officer who ended the worker. `allowed` undoes the ending in the same ' +
-    'transaction (the worker restored as they were) — refused while another live registration holds the number (the appeal stays open); ' +
-    '`refused` leaves the worker ended. `decided_on` between `received_on` and today (IST).' +
+    'The hear key matching the appeal\'s hearer; never the officer who ended the worker. `allowed` restores the worker as they were in the ' +
+    'same transaction — refused while another live registration holds the number (the appeal stays open); but when the worker\'s number ' +
+    'now belongs to a member (Story 13.3e — decision 2026-12-09-571) the appeal is RECORDED as allowed and the worker stays ended ' +
+    '(`worker: null`, `appeal.awaits_new_number: true`) until a Pariwar Admin gives them a new number (`…/new-number`). `refused` leaves ' +
+    'the worker ended. `decided_on` between `received_on` and today (IST).' +
     appealActNote,
   tags: ['field-workers'],
   request: { params: FieldWorkerEndingAppealParamsSchema, body: { content: jsonOf(DecideFieldWorkerEndingAppealRequestSchema), required: true } },
   responses: {
     200: { description: 'Decided', content: jsonOf(DecideFieldWorkerEndingAppealResponseSchema.openapi('DecideFieldWorkerEndingAppealResult')) },
-    ...appealWrite(' · field_worker.appeal_not_open · field_worker.appeal_decider_is_ender · field_worker.number_registered_again · field_worker.number_belongs_to_member (Story 13.3d: an allowed decision while the worker\'s number belongs to a member; the appeal stays open)'),
+    ...appealWrite(' · field_worker.appeal_not_open · field_worker.appeal_decider_is_ender · field_worker.number_registered_again'),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 registry.registerPath({

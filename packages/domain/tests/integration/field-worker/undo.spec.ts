@@ -333,6 +333,9 @@ describe.skipIf(!hasDatabase)('Story 13.1f — the undo of an ending (live DB)',
         [
           'activateFieldWorker',
           'allowFieldWorkerEndingAppeal',
+          // Story 13.3e (on purpose) — the allowed decision on a member's number, and the restore on a new number: both public writers
+          // that take their own locks and guards; the undo CORE stays private (it is reached through them, never exported).
+          'allowFieldWorkerEndingAppealAwaitingNumber',
           'istToday',
           'lockAppealForDecision',
           'lockFieldWorkerRow',
@@ -340,6 +343,7 @@ describe.skipIf(!hasDatabase)('Story 13.1f — the undo of an ending (live DB)',
           'reactivateFieldWorker',
           'recordFieldWorkerKycCompleted',
           'registerFieldWorker',
+          'restoreFieldWorkerOnNewNumber',
           'suspendFieldWorker',
           'terminateFieldWorker',
           'undoFieldWorkerEnding',

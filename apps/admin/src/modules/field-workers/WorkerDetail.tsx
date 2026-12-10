@@ -125,7 +125,7 @@ export function WorkerDetail({ pariwarId, fieldWorkerId, onClose, surface = 'app
             )}
           </dl>
           {children?.(w.name, { current_state: w.current_state, district: w.district, created_at: w.created_at, state_event_version: w.state_event_version })}
-          {surface === 'find' && <WorkerAppeals key={fieldWorkerId} pariwarId={pariwarId} fieldWorkerId={fieldWorkerId} worker={w} />}
+          {surface === 'find' && <WorkerAppeals key={fieldWorkerId} pariwarId={pariwarId} fieldWorkerId={fieldWorkerId} worker={w} name={w.name} />}
         </>
       )}
       <button type="button" className="self-start text-sm underline" onClick={close} data-testid="fw-detail-close">

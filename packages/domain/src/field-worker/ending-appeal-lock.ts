@@ -90,8 +90,11 @@ export async function appealWorkerOf(
   return (r.rows[0]?.field_worker_id as FieldWorkerId | undefined) ?? null;
 }
 
-/** How many REFUSED appeals name this ending (AD7's one-per-ending rule) — read under the worker lock (no other writer can add one). */
-export async function countRefusedAppealsOfEnding(
+/**
+ * How many DECIDED appeals name this ending (AD7's one-per-ending rule): REFUSED ones, and (Story 13.3e, I7) ALLOWED ones — on the CURRENT
+ * ending an allowed appeal is one that waits for a new number. Read under the worker lock (no other writer can add one).
+ */
+export async function countDecidedAppealsOfEnding(
   client: pg.PoolClient,
   pariwarId: PariwarId,
   fieldWorkerId: FieldWorkerId,
@@ -99,7 +102,7 @@ export async function countRefusedAppealsOfEnding(
 ): Promise<number> {
   const r = await client.query<{ n: string }>(
     `SELECT count(*)::text AS n FROM field_worker_ending_appeals
-      WHERE pariwar_id = $1 AND field_worker_id = $2 AND ending_event_version = $3 AND state = 'refused'`,
+      WHERE pariwar_id = $1 AND field_worker_id = $2 AND ending_event_version = $3 AND state IN ('refused', 'allowed')`,
     [pariwarId, fieldWorkerId, endingEventVersion],
   );
   return Number(r.rows[0]?.n ?? '0');

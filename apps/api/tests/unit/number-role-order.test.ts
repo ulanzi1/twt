@@ -45,8 +45,9 @@ describe('I9 — the number-role lock comes before the other side’s read and e
   });
 
   it('the officer check itself: the member hash → lock → the membership read', () => {
+    // Story 13.3e — the slice ends at the next export (`storedNumberHeldByMember`, the boolean core added after it).
     inOrder('field-worker/member-number-check.ts', ['await memberNumberIndexFor(', 'await lockNumberRole(client, memberIndex)', 'member.memberNumberHeld('], (s) =>
-      s.slice(s.indexOf('export async function memberHoldsNumber'), s.indexOf('export async function assertStoredNumberNotAMembers')),
+      s.slice(s.indexOf('export async function memberHoldsNumber'), s.indexOf('export async function storedNumberHeldByMember')),
     );
   });
 
@@ -67,17 +68,56 @@ describe('I9 — the number-role lock comes before the other side’s read and e
     inOrder('field-worker/undo-handlers.ts', ['mutate: async ({ auditId })', 'await assertStoredNumberNotAMembers(', 'fieldWorker.undoFieldWorkerEnding(']);
   });
 
-  it('allowed appeal: the check (inside mutate, `allowed` only) → the allow command; the refusal path takes no check', () => {
+  // REWRITTEN ON PURPOSE by Story 13.3e (I1): the allowed decision no longer REFUSES on a member's number — it asks the boolean core and
+  // either records the appeal as allowed and waiting for a new number, or restores as before. The check still comes first, `allowed` only.
+  it('allowed appeal: the check (inside mutate, `allowed` only) → the awaiting-number record OR the allow command; the refusal path takes no check', () => {
     const file = 'field-worker/ending-appeal-handlers.ts';
     const decide = (s: string) => s.slice(s.indexOf('async function decide('), s.indexOf('async function withdraw('));
-    inOrder(file, ["if (body.outcome === 'allowed') {", 'await assertStoredNumberNotAMembers(', 'fieldWorker.allowFieldWorkerEndingAppeal(', 'fieldWorker.refuseFieldWorkerEndingAppeal('], decide);
+    inOrder(
+      file,
+      [
+        'mutate: async ({ auditId })',
+        "if (body.outcome === 'allowed') {",
+        'await storedNumberHeldByMember(',
+        'fieldWorker.allowFieldWorkerEndingAppealAwaitingNumber(',
+        'fieldWorker.allowFieldWorkerEndingAppeal(',
+        'fieldWorker.refuseFieldWorkerEndingAppeal(',
+      ],
+      decide,
+    );
     const src = decide(code(file));
-    const refuseArm = src.slice(src.indexOf('} else {'), src.indexOf('fieldWorker.refuseFieldWorkerEndingAppeal('));
+    // The refusal arm: from the LAST `} else {` before the refuse call (the allowed arm has its own inner else).
+    const refuseAt = src.indexOf('fieldWorker.refuseFieldWorkerEndingAppeal(');
+    const refuseArm = src.slice(src.lastIndexOf('} else {', refuseAt), refuseAt);
+    expect(refuseArm).not.toContain('storedNumberHeldByMember');
     expect(refuseArm).not.toContain('assertStoredNumberNotAMembers');
+    expect(src).not.toContain('assertStoredNumberNotAMembers'); // 13.3d's interim refusal is gone from `decide`
+  });
+
+  // Story 13.3e (I8; `-570` item 1) — the FIFTH path: the new-number route. Its pre-reads only READ (no row lock, no write); then the check
+  // (the lock + the membership read) BEFORE the seal, the live-duplicate read, the audited mutate, the row lock (in the command) and every write.
+  it('new number: the pre-reads → the check (lock + read) → the seal → the duplicate pre-check → mutate: the restore (row lock + write) → the index replace → the sessions delete', () => {
+    inOrder('field-worker/new-number-handlers.ts', [
+      'fieldWorker.getFieldWorker(',
+      'fieldWorker.getAppealAwaitingNewNumber(',
+      'await memberHoldsNumber(deps, ctx.scopeTx.client, pre.e164)',
+      'await encryptFieldWorkerField(',
+      'fieldWorker.findLiveFieldWorkerByMobileIndex(',
+      'mutate: async ({ auditId })',
+      'fieldWorker.restoreFieldWorkerOnNewNumber(',
+      'fieldWorker.replaceLoginIndex(',
+      'await deleteAllWorkerRefreshTokens(',
+    ]);
+    // ONE lock per path (TR3): the new number's only — the stored (old) number is never decrypted or locked (QE5).
+    const src = code('field-worker/new-number-handlers.ts');
+    expect(src).not.toContain('storedNumberHeldByMember');
+    expect(src).not.toContain('assertStoredNumberNotAMembers');
+    expect(src).not.toContain('decryptFieldWorkerField');
+    expect(src).not.toContain('lockNumberRole(');
   });
 
   it('no path takes the worker’s first-sign-in lock as the number-role lock', () => {
-    for (const f of ['auth/member/signup.handlers.ts', 'field-worker/member-number-check.ts', 'field-worker/handlers.ts']) {
+    for (const f of ['auth/member/signup.handlers.ts', 'field-worker/member-number-check.ts', 'field-worker/handlers.ts', 'field-worker/new-number-handlers.ts']) {
       expect(code(f), f).not.toContain('lockWorkerLogin(');
     }
   });

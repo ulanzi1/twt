@@ -966,7 +966,18 @@ export function permissionKey(value: string): PermissionKey {
 // role ONLY (ceiling `self`) (+ derived super_admin, harmless — an admin cannot present a worker token). REUSE CHECK — ⛔
 // `field_worker.read_code` / `.view` (officers' reads of OTHER people's records, district-dimension). 67 / 99 READ LIVE at `d113a879`.
 // `defaultRoleBundles` stays 13 — ⛔ no new role.
-export const PERMISSION_CATALOG_VERSION = 68 as const;
+//
+// ⭐ Story 13.3e (the Panel's `2026-12-09-571` item 2 — "Pariwar Admin will be able to edit the number in case of appeal and number is
+// being allocated to member" — as WIDENED by the Panel's `2026-12-09-573` Q3 B: "A super admin too, as for the four undo and appeal
+// permissions"; the author's `-572` QE2 A) — 68 → 69, ONE key (102 → 103): `field_worker.give_new_number` — give a worker whose appeal
+// was allowed while their number belonged to a member a NEW number on the SAME record, which restores them (`field_worker.ending_undone`,
+// cause `appeal_allowed_new_number`; `POST …/field-workers/:fieldWorkerId/new-number`). DISTRICT-dimension (the worker's district — a
+// `pariwar` grant covers it); `pariwar_admin` (+ derived super_admin — KEPT, ⛔ a global-grant refusal: `-573` Q3 B). `-059` B(3)
+// satisfied for BOTH holders by `-573` (Trustee-ratified, DR + KB). REUSE CHECK — ⛔ `field_worker.undo_ending` (a slip's undo: a
+// different act, a different cause, and it never changes a number), ⛔ `field_worker.hear_ending_appeal` / `_as_panel` (deciding the
+// appeal — the hearer may be the Panel, which never edits a number), ⛔ `field_worker.register` (a NEW record, a new code). 68 / 102 READ
+// LIVE at `5af5d54d`. `defaultRoleBundles` stays 13 — ⛔ no new role.
+export const PERMISSION_CATALOG_VERSION = 69 as const;
 
 /**
  * The grounded v1 seed keys (architecture + epic + PRD references only — see file
@@ -1671,6 +1682,10 @@ export const SEED_PERMISSION_KEYS = [
   'field_worker.self_read',
   'field_worker.self_read_members',
   'field_worker.self_plan',
+  // Story 13.3e (`2026-12-09-571` item 2, widened by `-573` Q3 B; `-572` QE2 A) — give a worker whose appeal was ALLOWED while their number
+  // belonged to a member a NEW number on the SAME record, restoring them. district-dimension; `pariwar_admin` (+ derived super_admin —
+  // the Panel's Q3 B). Appended at the END (the field-worker block's latest key) — ⛔ a reorder of the keys above.
+  'field_worker.give_new_number',
 ] as const;
 
 /** The literal union of the v1 seed keys (extends per-epic as keys are added). */

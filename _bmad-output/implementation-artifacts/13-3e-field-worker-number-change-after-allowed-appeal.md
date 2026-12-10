@@ -46,7 +46,7 @@ NUMBERS — read 2026-12-09 across every local and `origin` ref (after `git fetc
 
 # Story 13.3e: A Pariwar Admin Brings Back a Field Worker Whose Appeal Was Allowed, on a New Number
 
-Status: ready-for-dev
+Status: review
 
 ## ⭐⭐ WHAT THIS STORY IS, IN ONE PARAGRAPH
 
@@ -495,8 +495,8 @@ HMAC counts (1 / 2), registration's 3, the undo's 1 + 1 decrypt unchanged; capab
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — preflight and governance** (all ACs; BEFORE any code — [[feedback_governance_commits_precede_implementation]])
-  - [ ] 0.1 `git fetch origin`; `git log 5af5d54d..origin/main -- packages apps` and read any sibling diff touching `field-worker*`, `auth/*`, `rbac/*`
+- [x] **Task 0 — preflight and governance** (all ACs; BEFORE any code — [[feedback_governance_commits_precede_implementation]])
+  - [x] 0.1 `git fetch origin`; `git log 5af5d54d..origin/main -- packages apps` and read any sibling diff touching `field-worker*`, `auth/*`, `rbac/*`
     ([[feedback_check_story_branches_before_analysis]]); re-read every F by FUNCTION; re-grep the decision floor (>= `-572`), migration 0235 free on every ref,
     the catalog (68 / 102), `governance_boundary.yaml` (`count: 8`), the ledger's newest letter on every ref; re-quote `-571` item 2 + Not covered, `-559`
     (ii) / (iv), `-570` item 1, `-465` Q1 B / Q2 A / Q3 A / Q5 A / Q6 B / Q7 A, `-454` Q1 A, `-464` AD2 / AD9, `-557` items 1–2 by id. ⚠ STOP if any sibling
@@ -515,84 +515,84 @@ HMAC counts (1 / 2), registration's 3, the undo's 1 + 1 decrypt unchanged; capab
     number must be treated like an OPEN one by 13-1e (KD1)"; `13.1f C2` and the `epics.md` 13.1e POINTER: "copy 0235's guard body, not 0207's". Ledger line
     + the row's dated line.
 
-- [ ] **Task 1 — migration 0235** (AC7; I4; QE3)
-  - [ ] 1.1 `packages/domain/migrations/0235_field-worker-new-number-after-appeal.sql` hand-written (never `db:generate`, never edit 0207 / 0232 —
+- [x] **Task 1 — migration 0235** (AC7; I4; QE3)
+  - [x] 1.1 `packages/domain/migrations/0235_field-worker-new-number-after-appeal.sql` hand-written (never `db:generate`, never edit 0207 / 0232 —
     [[project_live_db_test_gotchas]]): `CREATE OR REPLACE FUNCTION field_workers_reject_unguarded_state_write()` = **0207's body verbatim** with rule (b′)
     (I4) in place of (b): the two mobile columns are excluded from (b)'s comparison ONLY when the number writer is on AND (t′)'s conditions hold AND both
     columns differ from OLD; otherwise (b) as before; a NEW refusal (prefix `field_workers direct write rejected`, naming 13.3e) when the number columns
     change outside that write. Header: names the 0232 header sentence it supersedes (Task 0.3) and *"Story 13.1e's scrub migration must copy THIS body"*.
-  - [ ] 1.2 Same file: `GRANT UPDATE (blind_index) ON field_worker_login_index TO twt_app;` + `CREATE POLICY field_worker_login_index_tenant_isolation_update
+  - [x] 1.2 Same file: `GRANT UPDATE (blind_index) ON field_worker_login_index TO twt_app;` + `CREATE POLICY field_worker_login_index_tenant_isolation_update
     … FOR UPDATE TO twt_app USING (<the Pariwar scope>) WITH CHECK (<the same>)`. ⛔ DELETE; ⛔ `twt_service` UPDATE. Mirror in
     `packages/domain/src/policies/field-worker-login-rls.ts`. Journal entry idx 235 (`when` = previous + 60000). `pnpm db:check`.
-  - [ ] 1.3 Tests: `schema-trigger.spec.ts` legs (AC7); `field-worker-login-index-policy-regression.spec.ts` changed on purpose. FRESH container.
+  - [x] 1.3 Tests: `schema-trigger.spec.ts` legs (AC7); `field-worker-login-index-policy-regression.spec.ts` changed on purpose. FRESH container.
 
-- [ ] **Task 2 — domain** (AC1, AC2, AC3, AC5, AC8; I1, I2, I5, I7)
-  - [ ] 2.1 `ending-appeal-events.ts`: QE1 A on `FieldWorkerEndingAppealAllowedPayloadSchema` ONLY (the Superseded schema keeps `undone_event_id` required —
+- [x] **Task 2 — domain** (AC1, AC2, AC3, AC5, AC8; I1, I2, I5, I7)
+  - [x] 2.1 `ending-appeal-events.ts`: QE1 A on `FieldWorkerEndingAppealAllowedPayloadSchema` ONLY (the Superseded schema keeps `undone_event_id` required —
     a leg refuses `null` there); stored-shape fixtures parse; re-word the schema's JSDoc. `packages/events/src/registry.ts`: `.allowed`'s description
     (`undone_event_id` null with `restore: 'awaits_new_number'`).
-  - [ ] 2.2 `events.ts`: `FIELD_WORKER_UNDO_CAUSES` + `appeal_allowed_new_number`; `FIELD_WORKER_UNDO_PERMISSION_KEYS` + `field_worker.give_new_number`;
+  - [x] 2.2 `events.ts`: `FIELD_WORKER_UNDO_CAUSES` + `appeal_allowed_new_number`; `FIELD_WORKER_UNDO_PERMISSION_KEYS` + `field_worker.give_new_number`;
     the `trigger` literal enum (`z.enum(['field_worker.undo_ending:mistake', 'field_worker.undo_ending:appeal_allowed'])`) widened by
     `field_worker.undo_ending:appeal_allowed_new_number`; the refinement restructured into THREE arms (its `else` today treats every non-`mistake` cause as a
     hear-key cause): `mistake` ⇒ `undo_ending`, null `appeal_id`; `appeal_allowed` ⇒ a hear key + `appeal_id`; `appeal_allowed_new_number` ⇒
     `give_new_number` + `appeal_id`. Contracts `enums.ts` + its sync test. `registry.ts`: `ending_undone`'s
     description gains the third cause and the emitter `POST …/:fieldWorkerId/new-number`. Run the events package tests.
-  - [ ] 2.3 `commands.ts`: `allowFieldWorkerEndingAppealAwaitingNumber` (calls `lockAppealForDecision`; asserts `terminated` at `appeal.endingEventVersion`;
+  - [x] 2.3 `commands.ts`: `allowFieldWorkerEndingAppealAwaitingNumber` (calls `lockAppealForDecision`; asserts `terminated` at `appeal.endingEventVersion`;
     writes only the appeal event — I1) and `restoreFieldWorkerOnNewNumber` (I2, I5: worker row lock → IN ORDER: not `terminated` ⇒ illegal transition;
     version ≠ expected ⇒ ending changed; I5's predicate false ⇒ not awaited — the order AC4 step 6 / AC11 pin → `undoEndingLocked` with the new cause and
     the sealed pair). `FieldWorkerNewNumberNotAwaitedError` + its
     `mapFieldWorkerError` row (`apps/api/src/modules/field-worker/errors.ts`).
-  - [ ] 2.4 Thread an OPTIONAL `newMobile: { ciphertext, blindIndex }` through `undoEndingLocked` → `runLockedTransition` opts →
+  - [x] 2.4 Thread an OPTIONAL `newMobile: { ciphertext, blindIndex }` through `undoEndingLocked` → `runLockedTransition` opts →
     `ProjectFieldWorkerTransitionInput`; the projector REQUIRES it for `appeal_allowed_new_number` and REFUSES it for every other event / cause (the
     `approvedByDisplay` guard pattern — a unit leg each way); sets `app.field_worker_number_writer = 'on'` nested inside the undo writer (try / finally
     resets both — the existing shape); writes the two columns in the SAME `.set({…})`; maps the 23505 on the live index to
     `FieldWorkerMobileAlreadyRegisteredError` for this cause (TR6). ⛔ `GUARDED_COLUMNS` change (AC13).
-  - [ ] 2.5 `login-index.ts`: `replaceLoginIndex(client, { pariwarId, fieldWorkerId, blindIndex })` — UPDATE the worker's one row; when NONE exists (a
+  - [x] 2.5 `login-index.ts`: `replaceLoginIndex(client, { pariwarId, fieldWorkerId, blindIndex })` — UPDATE the worker's one row; when NONE exists (a
     pre-13.3a worker before the backfill — 13.3d-CR-D2) INSERT it (KD5); never two rows.
-  - [ ] 2.6 `ending-appeal-read.ts`: `awaits_new_number` in all four reads via ONE exported predicate (I5; the command uses it too; TR17). `read.ts`
+  - [x] 2.6 `ending-appeal-read.ts`: `awaits_new_number` in all four reads via ONE exported predicate (I5; the command uses it too; TR17). `read.ts`
     `pageAppealEligibleFieldWorkers` and `ending-appeal-lock.ts` `countRefusedAppealsOfEnding` (rename to count `refused` + `allowed`) — I7. Domain live-DB
     specs: `ending-appeal.spec.ts`, `undo.spec.ts` legs.
 
-- [ ] **Task 3 — API** (AC1, AC4, AC6, AC8, AC9, AC11)
-  - [ ] 3.1 `member-number-check.ts`: `storedNumberHeldByMember` (the boolean core); `assertStoredNumberNotAMembers` calls it — ONE implementation, the
+- [x] **Task 3 — API** (AC1, AC4, AC6, AC8, AC9, AC11)
+  - [x] 3.1 `member-number-check.ts`: `storedNumberHeldByMember` (the boolean core); `assertStoredNumberNotAMembers` calls it — ONE implementation, the
     DELIBERATE block kept.
-  - [ ] 3.2 `ending-appeal-handlers.ts` `decide`: `allowed` ⇒ `storedNumberHeldByMember` ? `allowFieldWorkerEndingAppealAwaitingNumber` (worker `null`) :
+  - [x] 3.2 `ending-appeal-handlers.ts` `decide`: `allowed` ⇒ `storedNumberHeldByMember` ? `allowFieldWorkerEndingAppealAwaitingNumber` (worker `null`) :
     `allowFieldWorkerEndingAppeal`; `assertNumberFree` stays FIRST (I6). Lodge: I7. Replace 13.3d's "INTERIM" comment and re-word the file header.
-  - [ ] 3.3 `new-number-handlers.ts` (new) — AC4's order exactly; routed in `routes.ts` with `perWorker`.
-  - [ ] 3.4 `field-worker-auth.repo.ts`: `deleteAllWorkerRefreshTokens(client, fieldWorkerId)` — `DELETE FROM field_worker_refresh_tokens WHERE
+  - [x] 3.3 `new-number-handlers.ts` (new) — AC4's order exactly; routed in `routes.ts` with `perWorker`.
+  - [x] 3.4 `field-worker-auth.repo.ts`: `deleteAllWorkerRefreshTokens(client, fieldWorkerId)` — `DELETE FROM field_worker_refresh_tokens WHERE
     field_worker_id = $1` on the SCOPE client (same transaction); exported for the field-worker module (TR4). No index covers `field_worker_id` (0232
     indexes `token_hash` and `(user_id, device_id)`) — a table scan, acceptable for a rare officer act at this scale; recorded, no index added.
-  - [ ] 3.5 `rbac/permissions.ts` + `roles.ts` + their tests (AC9).
-  - [ ] 3.6 Tests: `number-role.spec.ts` (AC1 flipped legs; the route's member / live-dup / self-exclusion / fail-closed legs; KMS 3 + 1 + 0; no KMS before the
+  - [x] 3.5 `rbac/permissions.ts` + `roles.ts` + their tests (AC9).
+  - [x] 3.6 Tests: `number-role.spec.ts` (AC1 flipped legs; the route's member / live-dup / self-exclusion / fail-closed legs; KMS 3 + 1 + 0; no KMS before the
     pre-reads); `number-role-race.spec.ts` (AC11; the mutant); `number-role-order.test.ts` — a fifth block (I8), the "allowed appeal" block REWRITTEN on purpose (it expects `await assertStoredNumberNotAMembers(` in
     `decide`, which becomes `storedNumberHeldByMember`), and `field-worker/new-number-handlers.ts` added to its "no path takes `lockWorkerLogin(`" list; `new-number.spec.ts` (new: AC5, AC6 through the
     real verify / refresh routes, AC8, AC9's super admin (allowed) and the refused roles, idempotency); `field-worker-errors.test.ts` (the two codes); the identity-query-path fence green.
 
-- [ ] **Task 4 — contracts + OpenAPI** (AC3, AC12)
-  - [ ] 4.1 `dto.ts` (request; `awaits_new_number`; the response docstring), `enums.ts`, `index.ts`. Fixtures outside tsc that FAIL at runtime on the new
+- [x] **Task 4 — contracts + OpenAPI** (AC3, AC12)
+  - [x] 4.1 `dto.ts` (request; `awaits_new_number`; the response docstring), `enums.ts`, `index.ts`. Fixtures outside tsc that FAIL at runtime on the new
     required field ([[project_contracts_tests_outside_tsc]]): `packages/contracts/tests/field-workers.test.ts` (the appeal literal) and
     `apps/admin/tests/field-worker-lifecycle-client.test.ts` (`APPEAL`); also update the untyped `appeal()` / `listItem()` helpers in
     `field-worker-appeals.test.tsx`, `field-worker-undo.test.tsx`, `field-worker-review-regressions.test.tsx`.
-  - [ ] 4.2 `emit-openapi.ts` (AC12); emit; determinism; diff with anchors resolved.
+  - [x] 4.2 `emit-openapi.ts` (AC12); emit; determinism; diff with anchors resolved.
 
-- [ ] **Task 5 — admin** (AC10)
-  - [ ] 5.1 `client.ts` `giveFieldWorkerNewNumber`; `derive.ts` `newNumberGuidance` (+ the interim case REMOVED); `i18n-en.ts` keys; `WorkerDetail.tsx`
+- [x] **Task 5 — admin** (AC10)
+  - [x] 5.1 `client.ts` `giveFieldWorkerNewNumber`; `derive.ts` `newNumberGuidance` (+ the interim case REMOVED); `i18n-en.ts` keys; `WorkerDetail.tsx`
     (`name`); `WorkerAppeals.tsx` (the row, the status region, `canRecord`); `NewNumberForm.tsx` (new); `AppealActions.tsx`; `AppealsPage.tsx`;
     `WorkerHistory.tsx`.
-  - [ ] 5.2 Tests (vitest + RTL, the existing field-worker test patterns): the form's every error on the field; the stale group re-reads both queries; the
+  - [x] 5.2 Tests (vitest + RTL, the existing field-worker test patterns): the form's every error on the field; the stale group re-reads both queries; the
     mismatch and empty checks send nothing; the dropped stale refusal; one key per attempt and the same key on retry; no `useMutation`; the success line
     survives both refetches; the decide branch for both hearers (with `fw.actions.tell` once); the Appeals page line; the history causes; the ratified line's
     existing pin reused.
-  - [ ] 5.3 `pnpm microcopy:check`; `pnpm --filter @twt/admin typecheck lint test`.
+  - [x] 5.3 `pnpm microcopy:check`; `pnpm --filter @twt/admin typecheck lint test`.
 
-- [ ] **Task 6 — verification** (AC13)
-  - [ ] 6.1 tsc in every touched package; ESLint per package cwd ([[project_eslint_config_per_package_cwd]]); the gates: microcopy, `db:check`, OpenAPI
+- [x] **Task 6 — verification** (AC13)
+  - [x] 6.1 tsc in every touched package; ESLint per package cwd ([[project_eslint_config_per_package_cwd]]); the gates: microcopy, `db:check`, OpenAPI
     determinism, `access-wrapper-invariants`, `field-worker-state-invariant`, `field-worker-ending-appeal-invariant`; the apps/api unit suite (the fences live
     there — [[project_source_fence_lives_in_api_unit_suite]]). Friction-budget: NOT triggered (no `apps/mobile/` / `apps/public/` file — its declaration facet).
-  - [ ] 6.2 Live DB on a FRESH container (domain, api integration, RLS) — a domain red hides 8 packages: re-run the whole job
+  - [x] 6.2 Live DB on a FRESH container (domain, api integration, RLS) — a domain red hides 8 packages: re-run the whole job
     ([[project_known_livedb_test_failures]]). `ci:local` once (ADR-0047 cl.2).
-  - [ ] 6.3 No admin browser launcher exists in the repo — jsdom evidence is said to be jsdom. Mobile: no change, no device pass. TalkBack: not applicable (`-568`).
+  - [x] 6.3 No admin browser launcher exists in the repo — jsdom evidence is said to be jsdom. Mobile: no change, no device pass. TalkBack: not applicable (`-568`).
 
-- [ ] **Task 7 — records at review** — story Change Log, File List, Completion Notes (what was mutated and what was not), ledger line; row → `review`.
+- [x] **Task 7 — records at review** — story Change Log, File List, Completion Notes (what was mutated and what was not), ledger line; row → `review`.
 
 - [ ] **Task 8 — records at landing** (after the fast-forward, [[feedback_land_prs_by_fast_forward]])
   - [ ] 8.1 Roster Row 64: a dated line — leg **(g) MET** (`13-3e` landed, PR / range / run ids); PQ1–PQ4's state in words (non-blocking). Row 26: the new
@@ -758,7 +758,14 @@ test-only DDL on a `pg_temp` clone ([[project_test_only_ddl_use_pg_temp_clone]])
 
 ### Agent Model Used
 
+Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 13.3e`, 2026-12-10.
+
 ### Debug Log References
+
+- Live DB: a FRESH `postgres:16.16-alpine` on :5434 (own container, `twt_dev`), migrated by `pnpm db:migrate`; recreated fresh before `ci:local`.
+- Fixes made while building (each red was a fixture, not the code): an activation fixture needed `approved_by_display` (`field_workers_approved_by_state`);
+  a stale-version leg used `v - 1` (= 1, refused by the pure guard) → `v + 1`; an `allowed` re-decide leg matched an error text → its class.
+- `apps/api` `tsc` at the default heap OOMs (known) — run through the package's 4 GB `typecheck` script.
 
 ### Completion Notes List
 
@@ -774,8 +781,83 @@ test-only DDL on a `pg_temp` clone ([[project_test_only_ddl_use_pg_temp_clone]])
 - Task 0.5 (2026-12-09): `deferred-work.md` — `13.3d-PQ5` Closed by `-573` Q1 A; dated lines on `13.3d-KD2` and `13.1f C2`; NEW `13.3e-KD1` (row 13-1e) and
   `13.3e-KD2` (the credit rows); the `epics.md` 13.1e POINTER and a 13.3e create-story annotation; ledger `2026-12-09aa`.
 - v1.3 (2026-12-09): Q3 B applied — the global-grant refusal and its 403 REMOVED (C6, Names, AC4, AC9, AC12, I10, TR1, the Errors table, Tasks 2.3 / 3.6 / 8.1).
+- **Task 0.1 (2026-12-10):** `git fetch origin` — `origin/main` = `5af5d54d` (the baseline; no sibling code moved); 0235 free on every ref; decisions newest
+  `-573` (next ≥ `-574`); catalog 68 / 102; capability bar `count: 8`. No sibling changed `decide`, the undo core, 0207's guard or the login index.
+- **Built (Tasks 1–5), as the story names them:** migration 0235 (0207's guard body + rule (b′); `GRANT UPDATE (blind_index)` + the UPDATE policy; journal
+  idx 235); QE1 A (`undone_event_id` nullable + optional `restore` + the both-ways refinement — Allowed schema ONLY); QE2 A (third cause, `give_new_number`
+  in the undo keys, the trigger enum, the THREE-arm refinement; contracts tuple); `allowFieldWorkerEndingAppealAwaitingNumber` and
+  `restoreFieldWorkerOnNewNumber` (refusal order: not terminated → version → not awaited); `newMobile` threaded command → `runLockedTransition` →
+  projector (required for the cause, refused elsewhere; the number writer nested in the undo writer; the 23505 → `mobile_already_registered` for this
+  cause); `replaceLoginIndex` (UPDATE, INSERT if none); I5's ONE predicate in a new module `ending-appeal-awaits.ts` used by all four reads, the pre-read
+  (`getAppealAwaitingNewNumber`) and the command's locked re-check; I7 in the lodge command (`countDecidedAppealsOfEnding`), the lodge handler, the
+  eligible SQL and `canRecord`; `storedNumberHeldByMember` (the undo's assert calls it); `decide`'s branch; the new route + handler (AC4's order);
+  `deleteAllWorkerRefreshTokens` (keyed by worker AND Pariwar); the key (catalog 69 / 103, `pariwar_admin` + derived super_admin); the new error code;
+  contracts + OpenAPI; the admin form, guidance, copy, panel, Appeals-page line, decide branch, history `Record`; 13.3d's interim REMOVED.
+- **Departures, recorded:** (1) the new-number form's two fields are NOT held while it saves — the register page's posture, so the story's `mobileRef`
+  guard is reachable (with the fields held the guard could never fire); (2) `deleteAllWorkerRefreshTokens` also filters by `pariwar_id`, and the 0232
+  policy note's path list now names this FOURTH path (re-examine triggers (a)/(b)); (3) the new-number refused line's locator is `field_worker/<id>`
+  (registration's is `field_worker_registration` — there is a worker here); (4) the API pre-read reuses `getFieldWorker` (no new read).
+- **Changed ON PURPOSE (AC13's named exceptions):** `schema-trigger.spec.ts` — three 0207 legs that changed a mobile column now expect rule (b′)'s text
+  (still refused) + a name-column twin keeps (b)'s; `field-worker-login-index-policy-regression.spec.ts` — UPDATE policy + `blind_index` column grant;
+  `undo.spec.ts` — the exported-functions pin gains the two 13.3e commands; `number-role.spec.ts` AC6 leg and `number-role-race.spec.ts` "signup first"
+  leg rewritten to the recorded-allowed outcome; `number-role-order.test.ts` — the "allowed appeal" block rewritten, a fifth block, the officer-check
+  slice end, `new-number-handlers.ts` added to the `lockWorkerLogin(` list; admin `field-worker-derive.test.ts` / `field-worker-appeals.test.tsx` 13.3d
+  pins rewritten; appeal fixtures gain `awaits_new_number` (contracts, admin client, appeals, undo, review-regressions); `field-worker-errors.test.ts`.
+- **Verified (2026-12-10):** domain unit 351 + new legs, RBAC 336; domain live field-worker + RLS 1811 → new spec 19; API unit 1361 (fences incl.);
+  API live field-worker + worker sign-in 25 files / 341; contracts 1944; events 43; admin 2705 (118 files); typecheck + lint per package (domain, api,
+  contracts, events, admin) clean; gates: microcopy, `drizzle-kit check`, OpenAPI emit + determinism (diff read with aliases RESOLVED: exactly the new
+  route, `awaits_new_number`, the third cause, decide/lodge wording, decide's 409 list), access-wrapper, field-worker-state, field-worker-ending-appeal,
+  friction (not triggered). **`ci:local` on a FRESH :5434 container: PASSED, 42/42 jobs, integration-tests included — ONE run, green on its first attempt.**
+  The exact-tip `ci.yml` run is owed at landing.
+- **Mutants run (each RED on the named legs, each file restored byte for byte):** M1 the I5 predicate without its ending-version term → BOTH the read leg
+  and the command leg (AC3); M7a/M7b I7 counting `refused` only in the lock / the eligible SQL → the AC8 leg; M2 no `replaceLoginIndex` → 4 legs (AC5
+  index, AC6 ×2, the race "new number first … never both"); M6 no session delete → AC6 "minted before"; M6b `SET revoked_at` instead of DELETE → the same
+  leg (fails at the row count, before the `reuse_revoked` assertion); **M3 the new-number path's member read WITHOUT the number-role lock → the five
+  number-lock race legs RED — by the harness's "queued on the lock" wait timing out, NOT by an observed double role** (the row-lock leg, which does not use
+  that lock, stays green as it should); M8 `decide` restoring regardless → AC6→AC1 leg; M9 the projector never setting the number writer → 13 domain legs
+  (0235 (b′) refuses); M10 the 23505 mapped to "registered again" → TR6 leg; admin A1 no `mobileRef` guard, A2 no stale re-read, A3 success re-reads
+  neither lists nor log, A4 the success line keyed by the ending version, A5 decide ignoring `awaits_new_number` → each its leg.
+- **NOT mutated / NOT covered (say so):** 0235's SQL directly (only via M9 and the AC7 legs); the RLS UPDATE policy (no weakened-policy clone); the
+  KMS-count, fail-closed, idempotency-replay, super-admin and refused-role legs; AC2 schema legs; the number-role-order source pins; the history `Record`.
+  ⚠ I2's "any failure rolls ALL of it back" is shown for a projector failure (TR6, domain, with its control) — a failure INJECTED after the restore inside
+  `mutate` (the index replace or the session delete) is not tested. ⚠ F23 / Row 26: the member read crosses Pariwars on the service pool — dev / CI run as
+  superuser, so "works" here means fails CLOSED in production until Row 26 closes. No browser pass (jsdom evidence is jsdom); mobile untouched; TalkBack
+  not applicable (`-568`).
+- **Owed at landing (Task 8):** roster Row 64 (g) MET line, Row 26 note, the key's Row 48 line, `epics.md`, deferred-work KD items, row → done.
 
 ### File List
+
+New:
+- `packages/domain/migrations/0235_field-worker-new-number-after-appeal.sql`
+- `packages/domain/src/field-worker/ending-appeal-awaits.ts`
+- `packages/domain/tests/integration/field-worker/new-number.spec.ts`
+- `apps/api/src/modules/field-worker/new-number-handlers.ts`
+- `apps/api/tests/integration/field-worker/new-number.spec.ts`
+- `apps/admin/src/modules/field-workers/NewNumberForm.tsx`
+- `apps/admin/tests/field-worker-new-number.test.tsx`
+
+Modified — source:
+- `packages/domain/migrations/meta/_journal.json`
+- `packages/domain/src/field-worker/{commands,ending-appeal-commands,ending-appeal-events,ending-appeal-lock,ending-appeal-read,errors,events,login-index,project,read}.ts`
+- `packages/domain/src/policies/field-worker-login-rls.ts`
+- `packages/domain/src/rbac/{permissions,roles}.ts`
+- `packages/events/src/registry.ts`
+- `packages/contracts/src/field-workers/{dto,enums,index}.ts`, `packages/contracts/scripts/emit-openapi.ts`, `openapi/v1.yaml`
+- `apps/api/src/modules/auth/field-worker/field-worker-auth.repo.ts`
+- `apps/api/src/modules/field-worker/{ending-appeal-handlers,errors,member-number-check,routes}.ts`
+- `apps/admin/src/api/client.ts`
+- `apps/admin/src/modules/field-workers/{AppealActions,AppealsPage,WorkerAppeals,WorkerDetail,WorkerHistory}.tsx`, `derive.ts`, `i18n-en.ts`
+
+Modified — tests (the on-purpose edits are named in Completion Notes):
+- `packages/domain/tests/field-worker/{ending-appeal-events,events}.test.ts`, `packages/domain/tests/rbac/{permissions,roles}.test.ts`
+- `packages/domain/tests/integration/field-worker/{schema-trigger,undo}.spec.ts`, `packages/domain/tests/integration/rls/field-worker-login-index-policy-regression.spec.ts`
+- `packages/contracts/tests/field-workers.test.ts`
+- `apps/api/tests/unit/{field-worker-errors,number-role-order}.test.ts`
+- `apps/api/tests/integration/field-worker/{_registration-harness.ts,number-role.spec.ts,number-role-race.spec.ts}`
+- `apps/admin/tests/{field-worker-appeals,field-worker-undo,field-worker-review-regressions}.test.tsx`, `apps/admin/tests/{field-worker-derive,field-worker-lifecycle-client}.test.ts`
+
+Records:
+- `_bmad-output/implementation-artifacts/13-3e-field-worker-number-change-after-allowed-appeal.md`, `_bmad-output/implementation-artifacts/sprint-status.yaml`
 
 ### Change Log
 
@@ -798,3 +880,6 @@ test-only DDL on a `pg_temp` clone ([[project_test_only_ddl_use_pg_temp_clone]])
   may also give a new number — the global-grant refusal, its 403 and its error class REMOVED (C6, Names, AC4, AC9, AC12, I10, TR1, Errors, Tasks 2.3 / 3.6 /
   8.1); Q1 A: nothing to build (the undo stays refused); Q2 A: as built; Q4 A: KD2 → the credit rows. Tasks 0.4 and 0.5 done. The ledger's next letter
   corrected (`aa`, not `za`). No code.
+- **v1.4 — 2026-12-10** — BUILT by `bmad-dev-story 13.3e` (Opus 5.5): Tasks 0.1–7 done (Task 8 owed at landing); migration 0235, key
+  `field_worker.give_new_number` (catalog 69), route `POST …/new-number`, error `new_number_not_awaited`, the recorded-allowed decide, the admin form;
+  15 mutants RED; `ci:local` 42/42 on a fresh container. Status `ready-for-dev → review`. Not committed.

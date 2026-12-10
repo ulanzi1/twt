@@ -1,6 +1,10 @@
 # Trustee Panel routing note — a joining checklist in the field worker's app, so the worker can see where a person is stuck
 
-> **Status: WRITTEN 2026-12-10, ⛔ SENT.** Written at BigDev's request (*"write the note. I think show the checklist which get green tick as
+> **Status: SENT and RULED 2026-12-10** — SENT on BigDev's *"checklist note sent"*; RULED by `-579` (Q1 A, Q2 A, Q3 A, Q4 A — the block
+> below §0). Not recorded: the channel, the send time, and whether the text sent equals this file at `24c25aae`. E4 was ⛔ re-run on the
+> sending tip before the send; it was re-run at recording (2026-12-10, `400b5712`): every command returned results. ⚠ **The note as sent
+> contains an error** — see the ruling block. The original status line follows.
+> **Status (as written): WRITTEN 2026-12-10, ⛔ SENT.** Written at BigDev's request (*"write the note. I think show the checklist which get green tick as
 > member progress"*), for the field worker's own app (row `13-3b`, built, switched off in production).
 > ⭐ **Nothing is live.** The worker's list of people is switched off (`field_worker_people_list`); no field worker works in production.
 > **Before it is sent, two things are owed:**
@@ -27,10 +31,20 @@ They are questions about people, ⛔ about code.
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-10 — [Decision 2026-12-10-579](../../.decision-log.md#decision-2026-12-10-579) (Trustee-ratified)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new decision id.
-> ⭐ Everything below is then kept **unedited** as the questions **as they were put** ([[feedback_supersede_never_reinterpret]]).
+> **Relayed by BigDev, verbatim:** *"by DR and KB / Q1 A, Q2 A, Q3 A , Q4 A"* (Dhiraj Rahul, Kalpana Bharti).
+> - **Q1 — A:** the checklist of joining steps, ticking green as the person goes (whether each step is done only — never its contents).
+> - **Q2 — A:** the name from the day the code is entered, for four calendar months, as built.
+> - **Q3 — A:** which kind of "not yet" an identity check is (not done / waiting for the Trust's check / new photos needed).
+> - **Q4 — A:** the days left of the 30 to pay the joining fee.
+> - The first contribution is ⛔ on the checklist (T1 — the correction note's Q2 was ruled C by `-578`: removed from the worker's app).
+>
+> ⚠ **ERROR IN THE NOTE AS SENT (found 2026-12-10, after the ruling):** Q2 says *"You did not rule on a person who has used the code
+> but not yet pressed Submit … switched off until you confirm"*, and E2 lists the name before Submit as not ratified. **Both are
+> wrong:** the Panel ruled it on 7 December ([`-556`](../../.decision-log.md#decision-2026-12-07-556) Q1 A — the same rule as Q2 A).
+> The answer A re-confirms `-556`; nothing conflicts. The text below is kept as sent.
+> ⭐ Everything below is kept **unedited** as the questions **as they were put** ([[feedback_supersede_never_reinterpret]]).
 
 ---
 

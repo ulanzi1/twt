@@ -205,7 +205,7 @@ export function createMemorialReviewHandlers(deps: AppDeps) {
           return { value: null, failed: true };
         }
       };
-      const versions: (Omit<MemorialReviewVersion, 'kinship' | 'kinshipRemovedOnRequest' | 'kinshipRemovedHere' | 'kinshipReturnsOnFallback' | 'kinshipRemovalsIncomplete'> & {
+      const versions: (Omit<MemorialReviewVersion, 'kinship' | 'kinshipRemovedOnRequest' | 'kinshipRemovedHere' | 'kinshipReturnsOnFallback' | 'kinshipRemovalsIncomplete' | 'kinshipReturnsIncomplete'> & {
         kinship: MemorialKinshipEntry[] | null;
       })[] = [];
       // R2-6 — per version, aligned with `chain`: its family list could ⛔ NOT be read (a decrypt or parse failure). ⛔ Not the same as
@@ -290,6 +290,7 @@ export function createMemorialReviewHandlers(deps: AppDeps) {
           kinshipRemovedHere: f.kinshipRemovedHere,
           kinshipReturnsOnFallback: f.kinshipReturnsOnFallback,
           kinshipRemovalsIncomplete: f.kinshipRemovalsIncomplete,
+          kinshipReturnsIncomplete: f.kinshipReturnsIncomplete,
         };
       });
       const deceasedName = await staffName(request, who.pariwarIdStr, nameCiphertext);

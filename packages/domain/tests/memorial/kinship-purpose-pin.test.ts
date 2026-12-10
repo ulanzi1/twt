@@ -40,7 +40,7 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..',
  * component name `KinshipLattice`: it names a component, ⛔ the data (11a's `shradhanjali/` sample shares it).
  */
 const GUARDED =
-  /\b(kinship_ciphertext|kinshipCiphertext|kinshipLeftOut|kinship_omissions|kinshipOmissions|memorialSubmissions|memorial_submissions|memorial_kinship_removals|kinshipRemovedIndexes|kinshipRemovedOnRequest|kinshipRemovedFromHead|kinshipRemovedHere|kinshipRemovedUnavailable|kinshipReturnsOnFallback|kinshipEntries|kinshipRemovalsIncomplete)\b|MemorialKinship|memorialKinship|MEMORIAL_KINSHIP_|KinshipRow|kinshipLatticeRows|KinshipLatticeRow|familyMemorialKinship/;
+  /\b(kinship_ciphertext|kinshipCiphertext|kinshipLeftOut|kinship_omissions|kinshipOmissions|memorialSubmissions|memorial_submissions|memorial_kinship_removals|kinshipRemovedIndexes|kinshipRemovedOnRequest|kinshipRemovedFromHead|kinshipRemovedHere|kinshipRemovedUnavailable|kinshipReturnsOnFallback|kinshipEntries|kinshipRemovalsIncomplete|kinshipReturnsIncomplete)\b|MemorialKinship|memorialKinship|MEMORIAL_KINSHIP_|KinshipRow|kinshipLatticeRows|KinshipLatticeRow|familyMemorialKinship/;
 
 /** The memorial's own paths — repo-relative, `**` = any depth. */
 const ALLOWED: readonly string[] = [
@@ -239,6 +239,7 @@ describe('AC10 — the family list is used for nothing else (`-428` item 1)', ()
       'kinshipReturnsOnFallback',
       'kinshipEntries',
       'kinshipRemovalsIncomplete', // code review P25 — the reviewer's "could not read every list" flag
+      'kinshipReturnsIncomplete', // code review R3-6 — the withdraw form's own flag
     ];
     const planted = new Map(names.map((n, i) => [`apps/jobs/src/removal-plant-${i}.ts`, `export const plant = view.${n};`] as const));
     expect(purposeViolations(planted)).toEqual([...planted.keys()].sort());

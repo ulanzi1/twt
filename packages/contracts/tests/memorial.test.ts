@@ -426,6 +426,9 @@ describe('Story 11b.5b — the kinship removal wire (KR2 / KR3 / KR4 / KR7 / KR8
     // Code review P25 — a required boolean: an unreadable list must ⛔ look like a clean read.
     expect(v.kinshipRemovalsIncomplete.safeParse(true).success).toBe(true);
     expect(v.kinshipRemovalsIncomplete.safeParse(undefined).success).toBe(false);
+    // R3-6 — a SECOND required flag, the withdraw form's (K-13): ⛔ the card's flag is not its cause.
+    expect(v.kinshipReturnsIncomplete.safeParse(true).success).toBe(true);
+    expect(v.kinshipReturnsIncomplete.safeParse(undefined).success).toBe(false);
   });
 
   it('⛔ no fifth review reason (Trap 5) — a removal is a helpline act, ⛔ never a reviewer ground', () => {

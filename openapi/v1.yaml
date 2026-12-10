@@ -11736,6 +11736,8 @@ components:
                   additionalProperties: false
               kinshipRemovalsIncomplete:
                 type: boolean
+              kinshipReturnsIncomplete:
+                type: boolean
               hasPhoto:
                 type: boolean
               photoUrl:
@@ -11874,6 +11876,7 @@ components:
               - kinshipRemovedHere
               - kinshipReturnsOnFallback
               - kinshipRemovalsIncomplete
+              - kinshipReturnsIncomplete
               - hasPhoto
               - photoUrl
               - guardianDeclaration

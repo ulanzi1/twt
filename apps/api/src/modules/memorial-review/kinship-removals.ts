@@ -37,12 +37,18 @@ export interface ReviewKinshipRemovalFields {
   readonly sameAsRemoved: boolean[];
   readonly kinshipReturnsOnFallback: { relation: MemorialKinshipRelation; name: string }[];
   /**
-   * ⭐ The fields above could ⛔ NOT be computed in full: a marker's name lives only in ITS version's list, and that list (or the
-   * returning version's, for K-13) was unreadable. Without this the reviewer sees `[]` — the same as "nobody was ever removed" —
-   * and can republish a name someone asked off (code review P25; `-575` Q1 A / Q2 A: the reviewer is told, so the telling must
-   * not fail OPEN).
+   * ⭐ K-3 / K-4 (`kinshipRemovedOnRequest`, `sameAsRemoved`) could ⛔ NOT be computed in full: a marker's name lives only in ITS
+   * version's list, and that older list was unreadable. Without this the reviewer sees `[]` — the same as "nobody was ever
+   * removed" (code review P25; `-575` Q1 A / Q2 A: the reviewer is told, so the telling must not fail OPEN). The CARD reads this.
    */
   readonly kinshipRemovalsIncomplete: boolean;
+  /**
+   * ⭐ K-13 (`kinshipReturnsOnFallback`) could ⛔ NOT be computed in full: the version that would come back, or a newer version
+   * holding a removal, had an unreadable list — a withdrawal might bring a removed name back with ⛔ a word of warning (round-3
+   * review R3-6: ⛔ one flag for both made a sentence false for its cause). Only the withdraw TARGET carries it `true`; the
+   * WITHDRAW FORM reads this.
+   */
+  readonly kinshipReturnsIncomplete: boolean;
 }
 
 const same = (a: { relation: string; name: string }, b: { relation: string; name: string }): boolean =>
@@ -86,7 +92,9 @@ export function reviewKinshipRemovalFields(
     const earlier: ReviewKinshipRemovalFields['kinshipRemovedOnRequest'] = [];
     // P25 — a marker whose name cannot be read says NOTHING to this version's reader, ⛔ not "nobody was removed". Only a version
     // that draws a list at all (K-3 / K-4 live inside the list block) can be told something it cannot be shown.
-    let incomplete = false;
+    let removalsIncomplete = false;
+    // R3-6 — the K-13 branch's own flag (the withdraw form reads it): ⛔ never the card's.
+    let returnsIncomplete = false;
     for (const r of sorted) {
       const at = indexOf.get(r.submissionId);
       if (at === undefined || at >= i) continue;
@@ -94,7 +102,7 @@ export function reviewKinshipRemovalFields(
       if (e === null) {
         // A marker can only have been written against a list the writer was given (it takes the list's length and refuses a
         // position outside it), so a marker whose own version now has no readable list means that list is UNREADABLE — ⛔ `none`.
-        if (v.list !== null) incomplete = true;
+        if (v.list !== null) removalsIncomplete = true;
         continue;
       }
       if (earlier.some((x) => same(x, e))) continue;
@@ -114,7 +122,7 @@ export function reviewKinshipRemovalFields(
       // known when ITS version's list is: either way the (empty) warning below is ⛔ "nothing would come back". ⭐ R2-6: the
       // returning version is flagged on `listUnreadable` ONLY — a version that never had a list shows nothing when it comes back,
       // and a note "we could not read it" on healthy data teaches reviewers to ignore the note when it is real.
-      if (back.listUnreadable && sorted.some((r) => (indexOf.get(r.submissionId) ?? -1) > returning)) incomplete = true;
+      if (back.listUnreadable && sorted.some((r) => (indexOf.get(r.submissionId) ?? -1) > returning)) returnsIncomplete = true;
       const hidden = new Set([
         ...back.omittedIndexes,
         ...sorted.filter((r) => r.submissionId === back.submissionId).map((r) => r.entryIndex),
@@ -126,13 +134,19 @@ export function reviewKinshipRemovalFields(
         const e = removedEntry(versions, r);
         if (e === null) {
           // As above: a marker whose own version has no readable list (the writer's invariant) — the name is UNKNOWN.
-          incomplete = true;
+          returnsIncomplete = true;
           continue;
         }
         if (!visible.some((x) => same(x, e)) || kinshipReturnsOnFallback.some((x) => same(x, e))) continue;
         kinshipReturnsOnFallback.push(e);
       }
     }
-    return { kinshipRemovedOnRequest: earlier, kinshipRemovedHere, sameAsRemoved, kinshipReturnsOnFallback, kinshipRemovalsIncomplete: incomplete };
+    return {
+      kinshipRemovedOnRequest: earlier,
+      kinshipRemovedHere,
+      sameAsRemoved, kinshipReturnsOnFallback,
+      kinshipRemovalsIncomplete: removalsIncomplete,
+      kinshipReturnsIncomplete: returnsIncomplete,
+    };
   });
 }

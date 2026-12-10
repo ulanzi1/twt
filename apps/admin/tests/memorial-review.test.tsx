@@ -63,6 +63,7 @@ function version(over: Partial<MemorialReviewVersion> = {}): MemorialReviewVersi
     kinshipRemovedHere: [],
     kinshipReturnsOnFallback: [],
     kinshipRemovalsIncomplete: false,
+    kinshipReturnsIncomplete: false,
     hasPhoto: false,
     photoUrl: null,
     guardianDeclaration: false,
@@ -1349,41 +1350,51 @@ describe('Story 11b.5b — removals at a named person\'s own request, on the rev
     });
   });
 
-  describe('P25 — an unreadable list is said, ⛔ never shown as a clean read', () => {
+  describe('P25 / R3-6 — an unreadable list is said, ⛔ never shown as a clean read — and each sentence is shown for ITS OWN cause', () => {
     // K-18a (the card) and K-18b (the withdraw form) — BigDev's approved wording; ⛔ two sentences, so a swap of the two keys is RED.
     const CARD_SENTENCE =
       "Some names on an earlier list couldn't be loaded. A name the helpline removed at someone's request may be missing from this page. Try after sometime.";
     const FORM_SENTENCE =
       "We couldn't load every earlier list. If you withdraw, a name someone asked to have removed could come back on the page, and we can't tell you which. You may want to try after sometime.";
-    it('the version card and the withdraw form carry the sentence when the SERVER flags the target', async () => {
+    const renderTarget = (over: Record<string, unknown>) =>
       render1(
         detail({
           canDecide: false,
           canWithdrawApproval: true,
           withdrawApprovalTargetId: SUB,
-          chain: [approvedVersion({ kinship: LIST, kinshipRemovalsIncomplete: true })],
+          chain: [approvedVersion({ kinship: LIST, ...over })],
         }),
       );
+    it('the CARD flag alone: the card says K-18a, the withdraw form says NOTHING (⛔ it would tell the reviewer a name could come back)', async () => {
+      renderTarget({ kinshipRemovalsIncomplete: true, kinshipReturnsIncomplete: false });
+      const form = await screen.findByTestId('memorial-withdraw-form');
+      expect(screen.getByTestId('memorial-kinship-removals-incomplete')).toHaveTextContent(CARD_SENTENCE);
+      expect(within(form).queryByTestId('memorial-withdraw-kinship-incomplete')).toBeNull();
+      expect(form).not.toHaveTextContent(FORM_SENTENCE);
+    });
+    it('the RETURNS flag alone: the withdraw form says K-18b, the card says NOTHING (⛔ its earlier-removal notes are complete)', async () => {
+      renderTarget({ kinshipRemovalsIncomplete: false, kinshipReturnsIncomplete: true });
       const form = await screen.findByTestId('memorial-withdraw-form');
       expect(within(form).getByTestId('memorial-withdraw-kinship-incomplete')).toHaveTextContent(FORM_SENTENCE);
-      expect(screen.getByTestId('memorial-kinship-removals-incomplete')).toHaveTextContent(CARD_SENTENCE);
+      expect(screen.queryByTestId('memorial-kinship-removals-incomplete')).toBeNull();
       // It is a NOTE beside the warning, ⛔ not instead of it: an empty fall-back list still draws no names.
       expect(within(form).queryByTestId('memorial-withdraw-kinship-returns')).toBeNull();
     });
-    it('a clean read draws neither (the flag false)', async () => {
-      render1(
-        detail({
-          canDecide: false,
-          canWithdrawApproval: true,
-          withdrawApprovalTargetId: SUB,
-          chain: [approvedVersion({ kinship: LIST, kinshipRemovalsIncomplete: false })],
-        }),
-      );
+    it('both flags: each place carries its own sentence, ⛔ never the other\'s', async () => {
+      renderTarget({ kinshipRemovalsIncomplete: true, kinshipReturnsIncomplete: true });
+      const form = await screen.findByTestId('memorial-withdraw-form');
+      expect(screen.getByTestId('memorial-kinship-removals-incomplete')).toHaveTextContent(CARD_SENTENCE);
+      expect(screen.getByTestId('memorial-kinship-removals-incomplete')).not.toHaveTextContent(FORM_SENTENCE);
+      expect(within(form).getByTestId('memorial-withdraw-kinship-incomplete')).toHaveTextContent(FORM_SENTENCE);
+      expect(within(form).getByTestId('memorial-withdraw-kinship-incomplete')).not.toHaveTextContent(CARD_SENTENCE);
+    });
+    it('a clean read draws neither (both flags false)', async () => {
+      renderTarget({ kinshipRemovalsIncomplete: false, kinshipReturnsIncomplete: false });
       await screen.findByTestId('memorial-withdraw-form');
       expect(screen.queryByTestId('memorial-kinship-removals-incomplete')).toBeNull();
       expect(screen.queryByTestId('memorial-withdraw-kinship-incomplete')).toBeNull();
     });
-    it('the form reads the TARGET version\'s flag, ⛔ not the first or last version\'s', async () => {
+    it('the form reads the TARGET version\'s returns flag, ⛔ not the first or last version\'s (nor the card flag)', async () => {
       const SUB_A = '77777777-7777-4777-8777-777777777777';
       render1(
         detail({
@@ -1392,14 +1403,32 @@ describe('Story 11b.5b — removals at a named person\'s own request, on the rev
           canWithdrawApproval: true,
           withdrawApprovalTargetId: SUB,
           chain: [
-            approvedVersion({ submissionId: SUB_A, sentAt: '2026-10-18T10:00:00.000Z' }),
-            approvedVersion({ submissionId: SUB, sentAt: '2026-10-20T10:00:00.000Z', kinshipRemovalsIncomplete: true }),
-            version({ submissionId: SUB_NEWER, sentAt: '2026-10-22T10:00:00.000Z' }),
+            approvedVersion({ submissionId: SUB_A, sentAt: '2026-10-18T10:00:00.000Z', kinshipRemovalsIncomplete: true }),
+            approvedVersion({ submissionId: SUB, sentAt: '2026-10-20T10:00:00.000Z', kinshipReturnsIncomplete: true }),
+            version({ submissionId: SUB_NEWER, sentAt: '2026-10-22T10:00:00.000Z', kinshipReturnsIncomplete: true }),
           ],
         }),
       );
       const form = await screen.findByTestId('memorial-withdraw-form');
       expect(within(form).getByTestId('memorial-withdraw-kinship-incomplete')).toHaveTextContent(FORM_SENTENCE);
+    });
+    it('the form is ⛔ told by a CARD flag on the target when its returns flag is false', async () => {
+      const SUB_A = '77777777-7777-4777-8777-777777777777';
+      render1(
+        detail({
+          submissionId: SUB_NEWER,
+          canDecide: true,
+          canWithdrawApproval: true,
+          withdrawApprovalTargetId: SUB,
+          chain: [
+            approvedVersion({ submissionId: SUB_A, sentAt: '2026-10-18T10:00:00.000Z', kinshipReturnsIncomplete: true }),
+            approvedVersion({ submissionId: SUB, sentAt: '2026-10-20T10:00:00.000Z', kinshipRemovalsIncomplete: true }),
+            version({ submissionId: SUB_NEWER, sentAt: '2026-10-22T10:00:00.000Z', kinshipReturnsIncomplete: true }),
+          ],
+        }),
+      );
+      const form = await screen.findByTestId('memorial-withdraw-form');
+      expect(within(form).queryByTestId('memorial-withdraw-kinship-incomplete')).toBeNull();
     });
   });
 

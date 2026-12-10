@@ -397,7 +397,7 @@ function MemorialReviewDetail({ pariwarId, submissionId }: MemorialReviewDetailP
               targetLabel={withdrawTargetAt < 0 ? null : versionLabel(data.chain, withdrawTargetAt)}
               declared={withdrawTargetAt >= 0 && data.chain[withdrawTargetAt]!.guardianDeclaration}
               returnsOnFallback={withdrawTargetAt >= 0 ? data.chain[withdrawTargetAt]!.kinshipReturnsOnFallback : []}
-              removalsIncomplete={withdrawTargetAt >= 0 && data.chain[withdrawTargetAt]!.kinshipRemovalsIncomplete}
+              returnsIncomplete={withdrawTargetAt >= 0 && data.chain[withdrawTargetAt]!.kinshipReturnsIncomplete}
               withdraw={withdraw}
               actionPending={actionPending}
               onStart={() => {
@@ -973,7 +973,7 @@ function WithdrawApprovalForm({
   onStart,
   declared,
   returnsOnFallback,
-  removalsIncomplete,
+  returnsIncomplete,
 }: {
   /** KL16 — the TARGET version's `guardianDeclaration` (the label and the guidance on its reason select). */
   declared: boolean;
@@ -982,8 +982,8 @@ function WithdrawApprovalForm({
    * would come back still shows (`kinshipReturnsOnFallback` on the target). ⛔ No client-side name matching.
    */
   returnsOnFallback: MemorialReviewVersion['kinshipReturnsOnFallback'];
-  /** Code review P25 — the SERVER could not read every list, so `returnsOnFallback` may be missing names (the warning must ⛔ fail open). */
-  removalsIncomplete: boolean;
+  /** Code review P25 / R3-6 — the SERVER's `kinshipReturnsIncomplete` on the target: `returnsOnFallback` may be missing names (the warning must ⛔ fail open). ⛔ Never the card's flag. */
+  returnsIncomplete: boolean;
   targetSubmissionId: string;
   /** "Version 1 of 2 · Sent …" for the version being withdrawn; `null` if it is not in the chain (never expected). */
   targetLabel: string | null;
@@ -1006,7 +1006,7 @@ function WithdrawApprovalForm({
         </p>
       )}
       <p className="text-sm opacity-70">{t('memorial.withdraw.hint')}</p>
-      {removalsIncomplete && (
+      {returnsIncomplete && (
         <p role="note" data-testid="memorial-withdraw-kinship-incomplete" className="mt-2 text-sm font-bold">
           {t('memorial.withdraw.kinshipRemovalsIncomplete')}
         </p>

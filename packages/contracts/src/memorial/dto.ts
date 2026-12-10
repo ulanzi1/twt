@@ -264,11 +264,18 @@ export const MemorialReviewVersion = z
      */
     kinshipReturnsOnFallback: z.array(MemorialKinshipRemovedEntryOutput),
     /**
-     * Code review P25 — `true` when {@link kinshipRemovedOnRequest} / {@link kinshipReturnsOnFallback} could ⛔ NOT be computed in
-     * full because a version's family list was unreadable (a marker's name lives only in its own version's list). `[]` then means
-     * "unknown", ⛔ not "nobody was removed" — the page says so beside the warning (a failed read must ⛔ look like a clean one).
+     * Code review P25 / R3-6 — `true` when {@link kinshipRemovedOnRequest} (K-3) / `sameAsRemoved` (K-4) could ⛔ NOT be computed in
+     * full because an OLDER version's family list was unreadable (a marker's name lives only in its own version's list). `[]` then
+     * means "unknown", ⛔ not "nobody was removed" — the version CARD says so (copy K-18a). ⛔ Not the withdraw form's flag.
      */
     kinshipRemovalsIncomplete: z.boolean(),
+    /**
+     * Code review R3-6 — `true` ONLY on the withdraw target when {@link kinshipReturnsOnFallback} (K-13) could ⛔ NOT be computed in
+     * full: the version that would come back, or a newer version holding a removal, had an unreadable list — a withdrawal might
+     * bring a removed name back with ⛔ a warning. The WITHDRAW FORM says so (copy K-18b). ⛔ Not the card's flag: one flag for both
+     * made each sentence false for the other's cause.
+     */
+    kinshipReturnsIncomplete: z.boolean(),
     hasPhoto: z.boolean(),
     photoUrl: z.string().nullable(),
     /**

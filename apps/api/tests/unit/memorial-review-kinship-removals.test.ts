@@ -36,6 +36,7 @@ describe('reviewKinshipRemovalFields (Story 11b.5b KR9)', () => {
       sameAsRemoved: [false, false, false],
       kinshipReturnsOnFallback: [],
       kinshipRemovalsIncomplete: false,
+      kinshipReturnsIncomplete: false,
     });
     expect(f[1]!.kinshipRemovedOnRequest).toEqual([{ ...B, removedAt: at(1).toISOString(), fromSubmissionId: 'v1' }]);
     expect(f[1]!.sameAsRemoved).toEqual([false, true, false]);
@@ -91,29 +92,46 @@ describe('reviewKinshipRemovalFields (Story 11b.5b KR9)', () => {
       const chain = [unreadable('v1', { standingApproval: true }), v('v2', [A, W], { standingApproval: true })];
       const f = reviewKinshipRemovalFields(chain, [{ submissionId: 'v2', entryIndex: 0, removedAt: at(1) }], 1);
       expect(f[1]!.kinshipReturnsOnFallback).toEqual([]);
-      expect(f[1]!.kinshipRemovalsIncomplete).toBe(true);
+      expect(f[1]!.kinshipReturnsIncomplete).toBe(true);
+      // R3-6 — the K-13 cause is ⛔ the card's: the target's K-3 / K-4 notes are complete (a removal on ITS OWN version is not "earlier").
+      expect(f[1]!.kinshipRemovalsIncomplete).toBe(false);
     });
     it('⭐ R2-6 K-13: the returning version has NO list at all (a pre-11b.5a memorial) while a newer version holds a removal ⇒ ⛔ NOT flagged — nothing can come back, nothing was unreadable', () => {
       const chain = [none('v1', { standingApproval: true }), v('v2', [A, W], { standingApproval: true })];
       const f = reviewKinshipRemovalFields(chain, [{ submissionId: 'v2', entryIndex: 0, removedAt: at(1) }], 1);
       expect(f[1]!.kinshipReturnsOnFallback).toEqual([]);
+      expect(f[1]!.kinshipReturnsIncomplete).toBe(false);
       expect(f[1]!.kinshipRemovalsIncomplete).toBe(false);
     });
     it('K-13: the returning version unreadable but ⛔ no removal on any newer version ⇒ nothing to miss, ⛔ not flagged', () => {
       const chain = [unreadable('v1', { standingApproval: true }), v('v2', [A, W], { standingApproval: true })];
       const f = reviewKinshipRemovalFields(chain, [], 1);
+      expect(f[1]!.kinshipReturnsIncomplete).toBe(false);
       expect(f[1]!.kinshipRemovalsIncomplete).toBe(false);
     });
     it('K-13: a removal on the newer version whose OWN list is unreadable ⇒ the target is flagged', () => {
       const chain = [v('v1', [A, W], { standingApproval: true }), unreadable('v2', { standingApproval: true })];
       const f = reviewKinshipRemovalFields(chain, [{ submissionId: 'v2', entryIndex: 0, removedAt: at(1) }], 1);
-      expect(f[1]!.kinshipRemovalsIncomplete).toBe(true);
+      expect(f[1]!.kinshipReturnsIncomplete).toBe(true);
     });
     it('⭐ R2-8 the flag is on the version the warning belongs to, ⛔ not the first or the last: a THREE-version chain, the target in the MIDDLE, its returning version unreadable', () => {
       // v1 (approved, unreadable) · v2 (approved — the withdraw target, a removal on it) · v3 (pending, readable).
       const chain = [unreadable('v1', { standingApproval: true }), v('v2', [A, W], { standingApproval: true }), v('v3', [A, W])];
       const f = reviewKinshipRemovalFields(chain, [{ submissionId: 'v2', entryIndex: 0, removedAt: at(1) }], 1);
-      expect(f.map((x) => x.kinshipRemovalsIncomplete)).toEqual([false, true, false]);
+      expect(f.map((x) => x.kinshipReturnsIncomplete)).toEqual([false, true, false]);
+      expect(f.map((x) => x.kinshipRemovalsIncomplete)).toEqual([false, false, false]);
+    });
+    it('⭐ R3-6 trigger A: v1 UNREADABLE with a marker but ⛔ not a standing approval, v2 the readable target ⇒ ONLY the card flag on v2 — ⛔ the form is not told a name could come back (nothing can: no older approval stands)', () => {
+      const chain = [unreadable('v1'), v('v2', [A, W], { standingApproval: true })];
+      const f = reviewKinshipRemovalFields(chain, [{ submissionId: 'v1', entryIndex: 0, removedAt: at(1) }], 1);
+      expect(f[1]!.kinshipRemovalsIncomplete).toBe(true);
+      expect(f[1]!.kinshipReturnsIncomplete).toBe(false);
+    });
+    it('⭐ R3-6 trigger B: v1 UNREADABLE and standing, v2 the readable target with its OWN marker ⇒ ONLY the returns flag on v2 — ⛔ its card is not told a name may be missing (its earlier-removal notes are complete)', () => {
+      const chain = [unreadable('v1', { standingApproval: true }), v('v2', [A, W], { standingApproval: true })];
+      const f = reviewKinshipRemovalFields(chain, [{ submissionId: 'v2', entryIndex: 1, removedAt: at(1) }], 1);
+      expect(f[1]!.kinshipReturnsIncomplete).toBe(true);
+      expect(f[1]!.kinshipRemovalsIncomplete).toBe(false);
     });
     it('⭐ R2-8 the earlier-removal flag lands on the version that DRAWS a list after the unreadable one, ⛔ not on the one before it or on a version without a list', () => {
       // v1 readable · v2 unreadable, carrying a marker · v3 readable (draws a list) · v4 NO list.

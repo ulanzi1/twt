@@ -537,4 +537,66 @@ describe.skipIf(!hasDatabase)('Story 11b.5b — the kinship removal through the 
       expect(d.chain[0]!.kinshipReturnsOnFallback).toEqual([]);
     });
   });
+
+  // ⭐ Code review R3-9 (P25 / R2-6 / R3-6) — the HANDLER's wiring of the two incomplete flags, ON THE WIRE. The pure function's
+  // unit legs cannot see `listUnreadable: kinshipUnreadable[i]` or the two picked fields: hard-code either and every unit leg stays
+  // green while an unreadable list LOOKS like a clean read (the fail-open P25 exists to prevent). Here a list is really corrupted in
+  // the DB and the Trust's review detail is read through the real route.
+  describe('R3-9 — an unreadable list is flagged on the wire, per cause (`kinshipRemovalsIncomplete` / `kinshipReturnsIncomplete`)', () => {
+    const OMIT = { action: 'approved_with_omissions', kinshipLeftOut: [{ index: 1, reason: 'identifies_a_child' }] };
+    const corrupt = (id: string) => rows(t, `UPDATE memorial_submissions SET kinship_ciphertext = 'enc:v1:not-an-envelope' WHERE submission_id = $1`, [id]);
+    const flags = (d: Awaited<ReturnType<typeof reviewDetail>>) => ({
+      removals: d.chain.map((c) => c.kinshipRemovalsIncomplete),
+      returns: d.chain.map((c) => c.kinshipReturnsIncomplete),
+    });
+
+    it('the OLDER version carrying a removal is unreadable ⇒ the NEWER version\'s card flag is true; ⛔ the returns flag on any version; the unreadable version\'s own card is ⛔ flagged', async () => {
+      const { w, id: v1 } = await approvedWorld(LIST, OMIT);
+      const op = await operator(w);
+      expect((await remove(op, w, v1, 2)).statusCode).toBe(201);
+      const v2 = await sendList(w, [W, B, A]); // pending: the withdraw target stays v1, so ⛔ nothing would come back
+      await corrupt(v1);
+      const d = await reviewDetail(w, v2);
+      expect(d.chain[0]!.kinship).toBeNull();
+      expect(flags(d)).toEqual({ removals: [false, true], returns: [false, false] });
+    });
+
+    it('the RETURNING version is unreadable while a newer version holds a removal ⇒ the TARGET\'s returns flag is true; ⛔ the card flag', async () => {
+      const { w, id: v1 } = await approvedWorld(LIST, OMIT);
+      const v2 = await sendList(w, LIST);
+      await decide(w, v2);
+      const op = await operator(w);
+      expect((await remove(op, w, v2, 0)).statusCode).toBe(201);
+      await corrupt(v1);
+      const d = await reviewDetail(w, v2);
+      expect(d.withdrawApprovalTargetId).toBe(v2);
+      expect(d.chain[1]!.kinshipReturnsOnFallback).toEqual([]);
+      expect(flags(d)).toEqual({ removals: [false, false], returns: [false, true] });
+    });
+
+    it('control — the returning version simply has NO list (a pre-11b.5a memorial) ⇒ ⛔ flagged: nothing is unreadable and nothing can come back', async () => {
+      const w = await world();
+      const sent = await send(t, w, sendFields());
+      expect(sent.status, JSON.stringify(sent.body)).toBe(201);
+      const v1 = sent.body.submissionId as string;
+      await decide(w, v1, { action: 'approved_with_omissions', omissions: [{ field: 'body', start: 0, end: 3, reason: 'against_the_law' }] });
+      const v2 = await sendList(w, LIST);
+      await decide(w, v2);
+      const op = await operator(w);
+      expect((await remove(op, w, v2, 0)).statusCode).toBe(201);
+      const d = await reviewDetail(w, v2);
+      expect(d.chain[0]!.kinship).toBeNull();
+      expect(d.chain[1]!.kinshipReturnsOnFallback).toEqual([]);
+      expect(flags(d)).toEqual({ removals: [false, false], returns: [false, false] });
+    });
+
+    it('control — every list readable ⇒ both flags false on every version', async () => {
+      const { w, id: v1 } = await approvedWorld(LIST, OMIT);
+      const op = await operator(w);
+      expect((await remove(op, w, v1, 2)).statusCode).toBe(201);
+      const v2 = await sendList(w, [W, B, A]);
+      const d = await reviewDetail(w, v2);
+      expect(flags(d)).toEqual({ removals: [false, false], returns: [false, false] });
+    });
+  });
 });

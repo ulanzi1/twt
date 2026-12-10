@@ -301,6 +301,7 @@ export function MemorialTakedownDrivePage({ pariwarId, poolId }: { pariwarId: st
             poolId={poolId}
             shownSubmissionId={d.shown.submissionId}
             entries={d.shown.kinshipEntries ?? []}
+            readable={d.shown.kinshipEntries !== null}
           />
           {d.shown.photoUrl !== null && (
             <figure className="mt-2">

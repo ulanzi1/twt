@@ -53,6 +53,9 @@ export function StepUpPanel({
           <button
             type="button"
             ref={sendRef}
+            // R3-7 — a "Send" while a code verifies would `verify.reset()` and drop the retry that verify was to run: the code
+            // verifies, the window opens, and nothing happens.
+            disabled={verify.isPending}
             onClick={() => {
               verify.reset();
               request.mutate();

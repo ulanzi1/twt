@@ -8,17 +8,25 @@
 // OWN mapper (`kinshipErrorSentence` — ⛔ never `errorSentence`'s request copy). ⛔ No free-text field anywhere (the module's no-note
 // rule): the confirm IS the operator's attestation (`callerAskedForOwnName: true`).
 //
-// ⭐ ALWAYS MOUNTED while the list is readable (code review P16): the three mutations live HERE, and the refetch every outcome
-// triggers can change the drive under them — a new shown version (a `shown_changed` refusal), or no visible entry left (the last
-// one removed). A section that unmounted or remounted then took its own done line and its refusal with it, so the page mounts it
-// whenever the list can be read, ⛔ keyed on nothing, and the section renders nothing when it has nothing to say. What belongs to
-// ONE version (the confirm, the attempt's key) records WHICH version, and is dropped when the shown version is another.
+// ⭐ ALWAYS MOUNTED whenever a version is shown (code review P16, round 2 R2-4): the three mutations live HERE, and the refetch every
+// outcome triggers can change the drive under them — a new shown version (a `shown_changed` refusal), no visible entry left (the last
+// one removed), or a list that cannot be read just now. A section that unmounted or remounted then took its own done line and its
+// refusal with it, so the page mounts it whenever a version is shown (an unreadable list is `[]` here and `readable` is false),
+// ⛔ keyed on nothing, and the section renders nothing when it has nothing to say. What belongs to ONE version (the confirm, the
+// attempt's key, the gone notice) records WHICH version, and is dropped when the shown version is another.
 //
 // ⭐ ROUND 2 (code review R2-1 … R2-5): ⛔ nothing here waits on the drive read — the position a removal took off is hidden HERE, per
 // version, and the refetch only confirms it (a hung read left every control dead; a failed read showed "removed" beside the row).
-// A code verify in flight locks Cancel, Confirm and the rows, and its per-call callback runs the removal only while the confirm it
+// A code verify in flight locks Confirm and the rows (⛔ Cancel: it resets the verify, which drops the callback — a verify that never
+// settles must not leave the operator without a way out, R3-2), and its per-call callback runs the removal only while the confirm it
 // was opened for is STILL the open one (the section outlives the panel, so a cancelled confirm's callback used to fire). An answer
-// that does not say whether the write committed — no answer, a 5xx, `idempotency_in_progress` — keeps the confirm and the key.
+// that does not say whether the write committed — no answer, a 5xx, `idempotency_in_progress` — keeps the confirm and the key, and
+// locks the other rows until the operator replays it or cancels (R3-4).
+//
+// ⭐ ROUND 3 (R3-1 … R3-8): an act made on ANOTHER version than the one shown now says so with the existing "page now shows a
+// different version" sentence (a success still shows K-8 — it DID commit); the gone notice has ONE cause (a version change, or the
+// entry itself) and none while a call is pending or the list cannot be read; every answer that is not the step-up refusal resets the
+// step-up and the verify; the late-error focus never steals focus from where the operator went.
 
 import type { MemorialTakedownKinshipEntry } from '@twt/contracts';
 import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
@@ -61,11 +69,14 @@ export function KinshipRemovalSection({
   poolId,
   shownSubmissionId,
   entries,
+  readable,
 }: {
   readonly pariwarId: string;
   readonly poolId: string;
   readonly shownSubmissionId: string;
   readonly entries: readonly MemorialTakedownKinshipEntry[];
+  /** `false` when the shown version's list could not be read (the page draws its own line; `entries` is then `[]`). */
+  readonly readable: boolean;
 }): ReactElement | null {
   const remove = useRemoveMemorialTakedownKinshipEntry(pariwarId, poolId);
   const stepUp = useRequestMemorialTakedownKinshipRemovalStepUp();
@@ -82,8 +93,9 @@ export function KinshipRemovalSection({
   const [removedHere, setRemovedHere] = useState<readonly string[]>([]);
   // R2-4 — the version the last act was made on: the done line is ABOUT that version.
   const [actVersion, setActVersion] = useState<string | null>(null);
-  // R2-5 (a) — the confirm's entry went (another operator took it off, or the version changed) with no sentence of its own to say so.
-  const [goneNotice, setGoneNotice] = useState(false);
+  // R2-5 (a) / R3-5 — the confirm's entry went with no sentence of its own to say so: `entry` (another operator took it off) or
+  // `version` (the shown version changed under it). Tied to the version it was raised on.
+  const [goneNotice, setGoneNotice] = useState<{ version: string; kind: 'entry' | 'version' } | null>(null);
   const [focusTick, setFocusTick] = useState(0);
   const idBase = useId();
   const sectionRef = useRef<HTMLElement>(null);
@@ -97,6 +109,19 @@ export function KinshipRemovalSection({
 
   const code = codeOf(remove.error);
   const needsStepUp = code === 'auth.step_up_required';
+  const removeStatus = remove.error instanceof ApiError ? remove.error.status : null;
+  // R2-4 — the done line is about the version it was made on; a refusal likewise, EXCEPT the two that are ABOUT a change of
+  // version or an outcome nobody knows (`shown_changed`, the unknown outcome): those are exactly what the operator must still read.
+  const actIsCurrent = actVersion === null || actVersion === shownSubmissionId;
+  const refusalOutlivesVersion = code === 'memorial_takedown.shown_changed' || isKinshipUnknownOutcome(code, removeStatus);
+  const showError = remove.isError && !needsStepUp && (actIsCurrent || refusalOutlivesVersion);
+  // R3-1 — the act was made on ANOTHER version than the one shown now: a success still says K-8 (it DID commit — and on V2 a repeat
+  // would take off ANOTHER person), a refusal about the old version is not shown as if it were about this one; either way the
+  // existing "the page now shows a different version" sentence follows.
+  const actMovedOn = !actIsCurrent && (remove.isSuccess || (remove.isError && !needsStepUp && !refusalOutlivesVersion));
+  // R3-4 — an answer that does not say whether the write committed keeps the confirm open: the OTHER rows wait (a click on one
+  // would wipe the warning and, coming back, mint a fresh key for the possibly-committed call).
+  const unknownOpen = remove.isError && isKinshipUnknownOutcome(code, removeStatus) && confirming !== null;
   const visible = entries.filter((e) => !removedHere.includes(`${shownSubmissionId}:${e.index}`));
   const chosen = confirming === null ? null : (visible.find((e) => e.index === confirming) ?? null);
   // P22 (a) — a confirm whose entry is gone (another operator removed it, or the version changed) is dropped WITH its step-up.
@@ -111,7 +136,11 @@ export function KinshipRemovalSection({
     // R2-5 (a) — a step-up refusal is ⛔ a sentence about the entry that is gone: drop it and say what happened. Any OTHER answer
     // (`shown_changed`, the unknown outcome) is already on the screen and says it better.
     if (needsStepUp && !remove.isPending) remove.reset();
-    if (!(remove.isError && !needsStepUp)) setGoneNotice(true);
+    // R3-5 — ONE cause, and none when another line already speaks: a call still in flight (its answer will say), an answer on the
+    // screen, or a list that cannot be read (the page's own line stands — the name was ⛔ removed, it cannot be read).
+    if (!remove.isPending && readable && !showError && !actMovedOn) {
+      setGoneNotice({ version: shownSubmissionId, kind: confirmingRaw?.forSubmission === shownSubmissionId ? 'entry' : 'version' });
+    }
     setFocusTick((n) => n + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fires when the confirm's entry disappears; `reset` is stable
   }, [confirmGone]);
@@ -131,8 +160,12 @@ export function KinshipRemovalSection({
     if (focusTick > 0) sectionRef.current?.focus();
   }, [focusTick]);
   // R2-5 (c) — an answer that did ⛔ close the confirm (the unknown outcome): the disabled Confirm dropped focus; give it back.
+  // R3-8 — ⛔ only when focus is nowhere (`<body>`) or already in this section: a late answer must not pull the operator back from
+  // the row or the page they have gone to.
   useEffect(() => {
-    if (remove.isError && confirming !== null && !needsStepUp) confirmRef.current?.focus();
+    if (!(remove.isError && confirming !== null && !needsStepUp)) return;
+    const active = document.activeElement;
+    if (active === null || active === document.body || sectionRef.current?.contains(active) === true) confirmRef.current?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fires when a call settles in error; `confirming` is read as it stands
   }, [remove.isError]);
 
@@ -154,7 +187,7 @@ export function KinshipRemovalSection({
       attemptKey.current = { index, forSubmission: shownSubmissionId, key: newIdempotencyKey() };
     }
     setActVersion(shownSubmissionId);
-    setGoneNotice(false);
+    setGoneNotice(null);
     remove.mutate(
       { body: { shownSubmissionId, index, callerAskedForOwnName: true }, idempotencyKey: attemptKey.current!.key },
       {
@@ -168,10 +201,13 @@ export function KinshipRemovalSection({
           // whether the write committed either (P17 / R2-2 — no answer, a 5xx, `idempotency_in_progress`): the confirm stays and the
           // next press replays the SAME key.
           const unknown = isKinshipUnknownOutcome(codeOf(err), err instanceof ApiError ? err.status : null);
-          if (!unknown && codeOf(err) !== 'auth.step_up_required') closeConfirm('section', index);
-          // P22 (c) — the retry after a verified code was refused for the step-up AGAIN: the old "Code sent" and the verified flag
-          // would read as a code in hand. Start the prompt over.
-          if (isRetryAfterVerify && codeOf(err) === 'auth.step_up_required') {
+          const stepUpRefusal = codeOf(err) === 'auth.step_up_required';
+          if (!unknown && !stepUpRefusal) closeConfirm('section', index);
+          // R3-3 — ⛔ every answer that is not itself the step-up refusal ends the code's state: a 503 on the retry the code was
+          // verified for left "Code sent" and the verified flag set, and a later manual Confirm drawing a 403 remounted the panel
+          // on them (a stale "Code sent" with no code sent). P22 (c): the retry after a verified code refused for the step-up
+          // AGAIN starts the prompt over the same way.
+          if (!stepUpRefusal || isRetryAfterVerify) {
             stepUp.reset();
             verify.reset();
           }
@@ -179,24 +215,19 @@ export function KinshipRemovalSection({
       },
     );
   };
-  const removeStatus = remove.error instanceof ApiError ? remove.error.status : null;
-  // R2-4 — the done line is about the version it was made on; a refusal likewise, EXCEPT the two that are ABOUT a change of
-  // version or an outcome nobody knows (`shown_changed`, the unknown outcome): those are exactly what the operator must still read.
-  const actIsCurrent = actVersion === null || actVersion === shownSubmissionId;
-  const refusalOutlivesVersion = code === 'memorial_takedown.shown_changed' || isKinshipUnknownOutcome(code, removeStatus);
   const confirmText =
     chosen === null ? '' : formatEn('takedown.kinship.confirm', { relation: kinshipLabel(chosen.relation), name: bidiVisibleString(chosen.name) });
   // ONE live region for this act, inside ⛔ no conditional block. The confirm is announced here too (P19): its text is already on the
   // screen, so while it only announces it is `sr-only`.
   const codeSent = needsStepUp && stepUp.isSuccess && chosen !== null;
-  const announcesConfirm = !(remove.isSuccess && actIsCurrent) && !codeSent && chosen !== null;
-  const status = remove.isSuccess && actIsCurrent ? t('takedown.kinship.done') : codeSent ? t('takedown.stepUp.sent') : announcesConfirm ? confirmText : '';
+  const announcesConfirm = !remove.isSuccess && !codeSent && chosen !== null;
+  const status = remove.isSuccess ? t('takedown.kinship.done') : codeSent ? t('takedown.stepUp.sent') : announcesConfirm ? confirmText : '';
   const twin =
     chosen === null ? null : (visible.find((e) => e.index !== chosen.index && e.relation === chosen.relation && e.name === chosen.name) ?? null);
-  const showError = remove.isError && !needsStepUp && (actIsCurrent || refusalOutlivesVersion);
   const locked = remove.isPending || verify.isPending;
+  const goneShown = goneNotice !== null && goneNotice.version === shownSubmissionId;
   // Nothing to say (a drive whose entries are all gone, no outcome to read): the section keeps its state and renders nothing.
-  if (visible.length === 0 && status === '' && !showError && chosen === null && !goneNotice) return null;
+  if (visible.length === 0 && status === '' && !showError && chosen === null && !goneShown && !actMovedOn) return null;
 
   return (
     <section
@@ -229,12 +260,12 @@ export function KinshipRemovalSection({
                   if (el === null) rowButtons.current.delete(e.index);
                   else rowButtons.current.set(e.index, el);
                 }}
-                disabled={locked}
+                disabled={locked || unknownOpen}
                 onClick={() => {
                   remove.reset();
                   stepUp.reset();
                   verify.reset();
-                  setGoneNotice(false);
+                  setGoneNotice(null);
                   openConfirm.current = { index: e.index, forSubmission: shownSubmissionId };
                   setConfirming({ index: e.index, forSubmission: shownSubmissionId });
                 }}
@@ -273,9 +304,10 @@ export function KinshipRemovalSection({
           <button
             type="button"
             data-testid="takedown-kinship-cancel"
-            // P18 / R2-1 — a cancel while the call is in flight dropped the done line of a write that then committed; one while a code
-            // verifies left that verify's callback to run the removal the operator had just cancelled.
-            disabled={locked}
+            // P18 — a cancel while the REMOVAL is in flight dropped the done line of a write that then committed. ⛔ Not locked by a code
+            // verifying (R3-2): `closeConfirm` resets the verify, which drops its callback, so the cancelled confirm's removal never
+            // runs — and a verify that never settles must not leave the operator without a way out.
+            disabled={remove.isPending}
             onClick={() => {
               closeConfirm('row', chosen.index);
               remove.reset();
@@ -302,9 +334,14 @@ export function KinshipRemovalSection({
           }}
         />
       )}
-      {goneNotice && (
+      {goneShown && (
         <p role="alert" data-testid="takedown-kinship-gone">
-          {kinshipErrorSentence('memorial_takedown.kinship_entry_not_shown')}
+          {kinshipErrorSentence(goneNotice.kind === 'version' ? 'memorial_takedown.shown_changed' : 'memorial_takedown.kinship_entry_not_shown')}
+        </p>
+      )}
+      {actMovedOn && (
+        <p role="alert" data-testid="takedown-kinship-moved">
+          {kinshipErrorSentence('memorial_takedown.shown_changed')}
         </p>
       )}
       {showError && (

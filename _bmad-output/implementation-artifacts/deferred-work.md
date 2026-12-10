@@ -17,6 +17,37 @@ Tracks findings deferred from code reviews and other quality gates. Each section
   awaiting appeal is `state = 'allowed'` with `undone_event_id: null` (`restore: 'awaits_new_number'`); a later restore is an `ending_undone` with cause
   `appeal_allowed_new_number`, an undo on appeal. Nothing is built by 13.3e. Owner: the credit rows `13-5` / `13-8` (the hold). Not closed by anything yet.
 
+
+---
+
+## Deferred from: code review of 13-3e-field-worker-number-change-after-allowed-appeal.md (2026-12-10, HEAD e83c94cf, baseline 5af5d54d)
+
+> Chunked review (domain / API / admin / tests), 0 decision-needed, 19 patch, 13 defer, about 66 dismissed. The full text of each item, with its chunk and the
+> layer that raised it, is in the story's `### Review Findings`; the 19 patches are NOT here (they are action items on the story). Nothing below touches
+> what a person sees or is owed, so none of it is the Panel's.
+
+- **13.3e-CR-D1 — the same-number restore.** Typing the worker's own OLD number as the "new" one is refused by guard rule (b') (both mobile columns must change)
+  and surfaces as a generic `FieldWorkerStateDirectWriteError`. Unreachable today (13.3e F10: erasure keeps the member index, nothing deletes
+  `member_identities`, so the member check on the new number refuses it first). Trigger: 13.3d-KD3 (a member "change mobile") - it also reopens 13.3e QE5.
+  Then refuse it in the command with a typed error (or let (b') accept an unchanged blind index when the ciphertext changed) and pin it.
+- **13.3e-CR-D2 - a successor record linked to the ended one.** `restoreFieldWorkerOnNewNumber` does not look for a record registered with `link_to` pointing
+  at the ended worker, so two live records for one person are possible. The slip undo (13.1f) has no such check either; predates 13.3e. Owner: whoever builds
+  a "same person" check. Not closed by anything yet.
+- **13.3e-CR-D3 - an in-flight refresh at the moment of the act** reads its deleted token row as `reuse`: a spurious `field_worker_session.reuse_revoked` and a
+  chain revoke (harmless; every token is gone). Fix is in the auth service (`markWorkerRefreshTokenRotated` touching 0 rows with the row absent => `unknown`).
+  Owner: the field-worker auth module.
+- **13.3e-CR-D4 - same Idempotency-Key, different `mobile`, after a success replays the first 200.** F24, store-wide (the store keeps no body fingerprint).
+  Owner: the idempotency store.
+- **13.3e-CR-D5 - the new number may belong to an ENDED worker of the Pariwar**: no warning, no disclosure audit line, a shared blind index; a later undo of that
+  ended record answers `number_registered_again`. QE6 A (BigDev's answer) skips the ended-records showing on purpose.
+- **13.3e-CR-D6 / D7 (admin).** Leaving the panel mid-request drops the outcome line (the server has committed); a lost response followed by a corrected number
+  gets 409 `illegal_transition` and a line that does not say the worker is already restored. Both are module-wide patterns.
+- **13.3e-CR-D8 - the 403 line under-states `-573` Q3 B.** "Only a Pariwar Admin can give a worker a new mobile number." (AC10's fixed string; a super admin may
+  too). Copy change touches the spec and its test pins; the story owner's call.
+- **13.3e-CR-D9 .. D13 (tests).** The two-numbers race walks `pg_blocking_pids` without telling the row lock from the number lock, and its `BEGIN` / `FOR UPDATE`
+  sit outside the `try`; the projector legs hard-code `catalog_version: 69`; `randomMobile()` is unseeded; the KMS spies pin counts (AC4 asks for them); the admin
+  query-key assertions use the code's own key factories.
+
 ---
 
 ## Deferred from: the landing of 13-3d-field-worker-and-member-different-numbers.md (2026-12-09, PR #385, `09f0a0db..812c0987`)
@@ -35,6 +66,7 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 - **13.3d-KD3 — a future member "change mobile" (AR-24).** It must take `lockNumberRole` and check `numberHeldByCurrentWorker` — observed, not planned.
   Owner: whoever builds it.
+  ⭐ 2026-12-10 (13.3e code review): it also REOPENS 13.3e QE5 (the new-number route never re-reads the old number) and `13.3e-CR-D1` (the same-number restore).
 
 - **13.3d-KD4 — rows `13-9`, `13-7`, `13-8`.** Any new path that creates a member, or a registration draft on a number, must call the same check and take the
   same lock — observed, not planned. Owner: those rows.

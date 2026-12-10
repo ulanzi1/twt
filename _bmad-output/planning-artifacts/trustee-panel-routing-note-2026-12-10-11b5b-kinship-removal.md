@@ -1,6 +1,10 @@
 # Trustee Panel routing note — a relative's own name off the memorial: does the request reach a newer version, an older version, or a child's parent?
 
-> **Status: WRITTEN 2026-12-10 — prepared for relay, ⛔ not yet sent.** A follow-up to your ruling of 31 October that a person named on a
+> **Status: SENT 2026-12-10** (BigDev: *"sent"*). The text sent is this file as committed in `7a495c49` (after the rebase onto `origin/main`
+> `00ed4c26`, `9ee57b43` — the same content). Not recorded: the channel and the send time. Owed item (1): BigDev's read is ⛔ not recorded
+> separately (the word was "sent"). Owed item (2): DONE — the E4 commands were re-run on the sending tip `7a495c49`; all returned the same
+> results. ⏳ Awaiting the ruling. The original status line follows.
+> **Status (as written): WRITTEN 2026-12-10 — prepared for relay, ⛔ not yet sent.** A follow-up to your ruling of 31 October that a person named on a
 > memorial's family list may have their own name removed through the helpline
 > ([Decision 2026-10-31-428](../../.decision-log.md#decision-2026-10-31-428), PQ2 B). Written for row `11b-5b` (Story 11b.5b, which builds
 > that helpline step — ⛔ not yet built). Each part is built on the option marked *(as built)* until you answer; ⭐ **nothing waits on this note.**

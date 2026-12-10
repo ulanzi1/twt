@@ -1,6 +1,6 @@
 # Trustee Panel routing note — a correction: a field worker's pay should not depend on the member's contributions
 
-> **Status: SENT 2026-12-10** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent is identical to this
+> **Status: SENT and RULED 2026-12-10** (`-578`: Q1 A, Q2 C — the block below §0). SENT on BigDev's *"note sent"*. Not recorded: the channel, the send time, and whether the text sent is identical to this
 > file as committed at `6412fb7e` (its only version). Owed item (1) — BigDev's read — is not separately recorded; item (2) — E4 on the sending
 > tip — was not re-run: the run at writing was on the same decision log and code (`6412fb7e` added only records files). The original status
 > line follows.
@@ -36,10 +36,14 @@ They are questions about people, ⛔ about code.
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-10 — [Decision 2026-12-10-578](../../.decision-log.md#decision-2026-12-10-578) (Trustee-ratified)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new decision id.
-> ⭐ Everything below is then kept **unedited** as the questions **as they were put** ([[feedback_supersede_never_reinterpret]]).
+> **Relayed by BigDev, verbatim:** *"by DR and KB / Q1 A, Q2 C"* (Dhiraj Rahul, Kalpana Bharti).
+> - **Q1 — A** (our suggestion): a member counts toward a field worker's earnings once their identity is confirmed and they paid the
+>   joining fee within 30 days of pressing Submit; contributions play no part. Supersedes `-522` F2 A's third condition and `-577` Q1 B
+>   by name. (The system counts; the Trust pays — BigDev's wording, recorded in `-578`.)
+> - **Q2 — C** (⛔ our suggestion, which was A): the first contribution is removed from the worker's app and kept on the officers' list.
+> ⭐ Everything below is kept **unedited** as the questions **as they were put** ([[feedback_supersede_never_reinterpret]]).
 
 ---
 

@@ -8783,6 +8783,8 @@ So that field-worker effectiveness is visible without exposing per-member PII in
 
 ### Story 13.5: Commission Payment Trigger — Qualified-Acquisition-Gated + TDS §194H Deduction `[CONSUMER]`
 
+> ⭐⭐ **2026-12-10 — [`2026-12-10-578`](../../.decision-log.md#decision-2026-12-10-578) (Trustee-ratified, Q1 A):** condition (c) below — *"first valid contribution confirmed"* — is SUPERSEDED: a member counts toward a field worker's earnings once their identity is confirmed and they paid the joining fee within 30 days of pressing Submit; contributions play no part (`-522` F2 A's third condition and `-577` Q1 B superseded by name). Also recorded (BigDev): the system CALCULATES the earnings and the Trust PAYS — how money reaches a worker, and whether any "disbursement batch" is built, is ⛔ ruled and is this story's question. The criteria below are kept as written.
+
 > ⭐ **INHERITED FROM 13.1c (2026-11-07; decision `2026-11-07-454`, Trustee-ratified).** ⛔ closed. **(1)** the held credit while suspended `under_review` (Q6 C) — if commission is paid on credited signups, a held one is paid only once credited (see Story 13.8's note). **(2) NOT ruled, and this story's to ask the Panel:** what an ending, a suspension or a DEATH (the reason `died`, Q5 A) does to money a worker has ALREADY earned — including whether a dead worker's family is paid, and to whom (field workers have no nominee).
 
 As the field-worker commission disbursement system,

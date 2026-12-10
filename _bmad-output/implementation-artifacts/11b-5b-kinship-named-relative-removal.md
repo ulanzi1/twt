@@ -34,7 +34,7 @@ section number only; ⛔ never paste its text into a tracked file.
 
 # Story 11b.5b: Kinship — a Named Relative's Own Name Removed through the Helpline
 
-Status: ready-for-dev
+Status: in-progress
 
 ## ⭐ GLYPH REGISTER — read this before any clause below
 
@@ -546,7 +546,7 @@ in its own container ([[project_known_livedb_test_failures]]), with `DATABASE_UR
     quoted verbatim; every option labelled MATCH / WIDEN against it, with a cost on every option; evidence last; E-commands RUN); commit
     **alone**; ⛔ never send.
   - [x] 0.4 ✅ **Done 2026-12-10** — `-574` committed ALONE (`1d0c50f1`); the Panel then RULED `-575` (Q1 A, Q2 A, Q3 A — committed alone, `1f925cf4`). Re-take the decision id; write the author-commit `-NNN`; commit **alone**.
-- [ ] **Task 1 — Records** — sprint row `ready-for-dev` → `in-progress`; `deferred-work.md` dated lines (⛔ no "Closed by" before code): 11b.5a
+- [x] **Task 1 — Records** — ✅ Done 2026-12-10 (ledger `2026-12-10i`) — sprint row `ready-for-dev` → `in-progress`; `deferred-work.md` dated lines (⛔ no "Closed by" before code): 11b.5a
   RD2 (*"homed by 11b.5b KR1 — marker table; ⛔ not closed until done"*), RD9 (the shapes this story touches), the counsel item (KR12 unchanged);
   ledger.
 - [ ] **Task 2 — Migration + schema (AC1)** — re-take the number and `when` (later than every branch's newest); write

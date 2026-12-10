@@ -433,6 +433,10 @@ import {
   type FieldWorkerEndingAppealChannel,
   type FieldWorkerEndingAppealOutcome,
   type FieldWorkerEndingAppealState,
+  FieldWorkerAllocationFlagsPage,
+  FieldWorkerBroughtInMembersPage,
+  FieldWorkerBroughtInSummary,
+  type FieldWorkerBroughtInStanding,
   FieldWorkerCodeResponse,
   FieldWorkerDistrictsResponse,
   FieldWorkerIdentityResponse,
@@ -3797,6 +3801,31 @@ export function listFieldWorkers(pariwarId: string, opts: { state: FieldWorkerSt
   if (opts.district !== undefined) q.set('district', opts.district);
   if (opts.cursor !== undefined) q.set('cursor', opts.cursor);
   return apiFetch(`${fieldWorkersBase(pariwarId)}?${q.toString()}`, FieldWorkerListResponse);
+}
+/**
+ * Story 13.4 — "Members brought in": the counts page (an audited read — worker names decrypted). `district` selects the district VIEW;
+ * none is the whole Pariwar (a District Admin is refused it). Totals come on the first page only.
+ */
+export function getFieldWorkersBroughtIn(pariwarId: string, opts: { district?: string; cursor?: string }) {
+  const q = new URLSearchParams();
+  if (opts.district !== undefined) q.set('district', opts.district);
+  if (opts.cursor !== undefined) q.set('cursor', opts.cursor);
+  const qs = q.toString();
+  return apiFetch(`${fieldWorkersBase(pariwarId)}/brought-in${qs === '' ? '' : `?${qs}`}`, FieldWorkerBroughtInSummary);
+}
+/** Story 13.4 — one worker's joined members (an audited read — member names decrypted); `status` filters by standing. */
+export function getFieldWorkerBroughtInMembers(
+  pariwarId: string,
+  fieldWorkerId: string,
+  opts: { status: 'all' | FieldWorkerBroughtInStanding; cursor?: string },
+) {
+  const q = new URLSearchParams({ status: opts.status });
+  if (opts.cursor !== undefined) q.set('cursor', opts.cursor);
+  return apiFetch(`${fieldWorkersBase(pariwarId)}/${encodeURIComponent(fieldWorkerId)}/brought-in?${q.toString()}`, FieldWorkerBroughtInMembersPage);
+}
+/** Story 13.4 (C9) — the code-allocation flags, newest 200 (an audited read; no paging). */
+export function getFieldWorkerAllocationFlags(pariwarId: string) {
+  return apiFetch(`${fieldWorkersBase(pariwarId)}/brought-in/allocation-flags`, FieldWorkerAllocationFlagsPage);
 }
 /** One worker's identity — the name and the FULL mobile decrypted (an audited read). */
 export function getFieldWorkerIdentity(pariwarId: string, fieldWorkerId: string) {

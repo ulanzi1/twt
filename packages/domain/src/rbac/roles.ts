@@ -391,6 +391,12 @@ const FIELD_WORKER_READ_ENDING_APPEALS = permissionKey('field_worker.read_ending
 // district-dimension; pariwar_admin (+ super_admin auto — the Panel's Q3 B keeps it). ⛔ district_admin / trustee_panel / block_admin /
 // state_trustee / helpline_operator / the `field_worker` role.
 const FIELD_WORKER_GIVE_NEW_NUMBER = permissionKey('field_worker.give_new_number');
+// Story 13.4 (`2026-12-10-576` RP1; the Panel's `-577` Q3 A; catalog v70) — "Members brought in". `read_brought_in` (the per-member lines
+// + the allocation flags): pariwar_admin (+ super_admin auto). `read_brought_in_counts` (the counts page): pariwar_admin AND district_admin
+// (own district — the route's `?district=` view) (+ super_admin auto). ⛔ trustee_panel / state_trustee / block_admin / helpline_operator /
+// finance_officer / it_cell / media_comms / verifier / auditor / the `field_worker` role.
+const FIELD_WORKER_READ_BROUGHT_IN = permissionKey('field_worker.read_brought_in');
+const FIELD_WORKER_READ_BROUGHT_IN_COUNTS = permissionKey('field_worker.read_brought_in_counts');
 
 /**
  * The recommended v1 role→permission matrix (provisional pending OQ-3). Roles from
@@ -588,6 +594,9 @@ export const defaultRoleBundles: readonly RoleBundle[] = [
       FIELD_WORKER_READ_ENDING_APPEALS,
       // Story 13.3e (`-571` item 2; `-573` Q3 B) — give a worker a new number after an appeal allowed on a member's number, any district.
       FIELD_WORKER_GIVE_NEW_NUMBER,
+      // Story 13.4 (RP1; `-577` Q3 A) — the "Members brought in" page: the per-member lines + flags, and the counts, any district.
+      FIELD_WORKER_READ_BROUGHT_IN,
+      FIELD_WORKER_READ_BROUGHT_IN_COUNTS,
       // Story 3.13 (DL6, DL6a) — check a typed-in identity in life, any district (incl. a member with no posting — the gate's
       // dimension moves with the caller); reveal the member's number to arrange it (`-502` Q3 B).
       MEMBER_VALIDATE_IDENTITY,
@@ -672,6 +681,9 @@ export const defaultRoleBundles: readonly RoleBundle[] = [
       FIELD_WORKER_READ_MOVE_REQUESTS,
       // Story 13.1f (AD10) — read the appeals of the OWN district. ⛔ Undo or hear (the Pariwar Admin or the Panel hears).
       FIELD_WORKER_READ_ENDING_APPEALS,
+      // Story 13.4 (RP1; `-577` Q3 A) — the "Members brought in" COUNTS of the OWN district (the route's `?district=` view, gated at the
+      // district dimension). ⛔ `read_brought_in` — no member lines, no allocation flags (F3 A's readers are the Pariwar Admin and Super Admin).
+      FIELD_WORKER_READ_BROUGHT_IN_COUNTS,
       // Story 6.12 (R6) — the manual shepherd reassignment key. The District Admin IS the shepherd (D-C),
       // so they administer the assignment; checked at `dimension: 'district'` against the deceased's
       // server-derived posting district. Grants no adjudication power (AC6) — orthogonal to CLAIM_APPROVE.

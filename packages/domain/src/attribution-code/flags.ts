@@ -3,7 +3,7 @@
 // `flagAllocationExhausted` writes one append-only row. It must run in a transaction that COMMITS independently of the failed
 // registration (which rolls back) — the API door's `flagAllocationExhaustedForRequest` opens and commits its own scope tx, and
 // supplies the authenticated actor and their server-resolved `actor_display` (Story 6.11 R5 — a blank one is refused by the DB
-// CHECK; the door never passes one). `listAllocationFlags` is the read the trustee surface renders (Story 13.4, C3).
+// CHECK; the door never passes one). `listAllocationFlags` is the read the officers' flags section renders (Story 13.4, C9 — the Pariwar Admin and the Super Admin).
 
 import { desc, eq } from 'drizzle-orm';
 import type pg from 'pg';
@@ -45,7 +45,7 @@ export async function flagAllocationExhausted(
 }
 
 /**
- * One flag as the trustee surface reads it (Story 13.4, C3; review R2-3, checklist family 6): the admin's `actorDisplay`
+ * One flag as the officers' flags section reads it (Story 13.4, C9; review R2-3, checklist family 6): the admin's `actorDisplay`
  * snapshot (Story 6.11 R5), ⛔ the raw `actor_id` or the Pariwar — the read model is field-picked here, not by each caller.
  */
 export type AttributionCodeAllocationFlagView = Pick<

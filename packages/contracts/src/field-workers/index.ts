@@ -145,3 +145,23 @@ export {
   FieldWorkerVisitsPage,
   FieldWorkerNextVisit,
 } from './self.js';
+
+// Story 13.4 — "Members brought in": the counts page, one worker's members and the officers' flags section.
+export {
+  FIELD_WORKER_BROUGHT_IN_MAX_LIMIT,
+  FIELD_WORKER_BROUGHT_IN_DEFAULT_LIMIT,
+  FIELD_WORKER_ALLOCATION_FLAGS_SHOWN_MAX,
+  FIELD_WORKER_BROUGHT_IN_STANDINGS,
+  FieldWorkerBroughtInStanding,
+  FieldWorkerBroughtInCounts,
+  FieldWorkerBroughtInDistrictRow,
+  FieldWorkerBroughtInWorkerRow,
+  FieldWorkerBroughtInSummaryQuery,
+  FieldWorkerBroughtInSummary,
+  FieldWorkerBroughtInMembersParams,
+  FieldWorkerBroughtInMembersQuery,
+  FieldWorkerBroughtInMemberLine,
+  FieldWorkerBroughtInMembersPage,
+  FieldWorkerAllocationFlag,
+  FieldWorkerAllocationFlagsPage,
+} from './brought-in.js';

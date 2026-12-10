@@ -22,6 +22,11 @@
 //   · POST …/field-workers/move-requests/:moveRequestId/close            → `field_worker.settle_move_request` (the source)
 //   · GET  …/field-workers/notices, POST …/notices/seen      → the officer's own notices (session + scope; ⛔ key — AD9)
 //   · POST …/field-workers/:fieldWorkerId/move-requests      → open (`field_worker.request_move`, the end the officer holds)
+//   Story 13.4 ("Members brought in" — registered with the other STATIC segments, before `/:fieldWorkerId`):
+//   · GET  …/field-workers/brought-in                    → the counts (`field_worker.read_brought_in_counts` — `district` or `pariwar`)
+//   · GET  …/field-workers/brought-in/allocation-flags   → the allocation flags (`field_worker.read_brought_in`, pariwar dimension)
+//   · GET  …/field-workers/:fieldWorkerId/brought-in     → one worker's members (`field_worker.read_brought_in`, PARIWAR dimension —
+//     ⛔ `perWorker`: an unknown worker is 404 `field_worker.not_found`, a recorded departure from 13.1d CR24, story I8)
 //   A per-worker route's target is the worker's CURRENT district, stashed by `loadFieldWorkerGateDistrict` (`gate.ts`); an unknown
 //   worker, another Pariwar's or one outside the grant is the SAME 403. The three decrypting / code GETs carry the named `read`
 //   rate limit (each decrypt is a KMS call; each code read an audit line).
@@ -37,6 +42,12 @@
 // 13.1's lost-201 residual (its TR11) is answered by 13.1a's list: a registration whose 201 was lost shows in `pending_kyc`.
 
 import {
+  FieldWorkerAllocationFlagsPage,
+  FieldWorkerBroughtInMembersPage,
+  FieldWorkerBroughtInMembersParams,
+  FieldWorkerBroughtInMembersQuery,
+  FieldWorkerBroughtInSummary,
+  FieldWorkerBroughtInSummaryQuery,
   DecideFieldWorkerEndingAppealRequest,
   DecideFieldWorkerEndingAppealResponse,
   FieldWorkerAppealEligiblePage,
@@ -90,6 +101,11 @@ import { namedRateLimits } from '../../plugins/rate-limit/index.js';
 import { requireAdminSession } from '../auth/shared/session-guard.js';
 import { holdsPermission, requirePermissionHook } from '../rbac/index.js';
 import { FIELD_WORKER_APPROVE_KEY, createFieldWorkerApprovalHandlers } from './approval-handlers.js';
+import {
+  FIELD_WORKER_READ_BROUGHT_IN_COUNTS_KEY,
+  FIELD_WORKER_READ_BROUGHT_IN_KEY,
+  createFieldWorkerBroughtInHandlers,
+} from './brought-in-handlers.js';
 import {
   FIELD_WORKER_HEAR_ENDING_APPEAL_AS_PANEL_KEY,
   FIELD_WORKER_HEAR_ENDING_APPEAL_KEY,
@@ -314,6 +330,51 @@ export function registerFieldWorkerRoutes(app: FastifyInstance, deps: AppDeps): 
       preHandler: [session, scope],
     },
     reads.districts,
+  );
+
+  // ── Story 13.4 — "Members brought in" (AC1–AC3, AC7; RP1–RP4; I8). The STATIC segments `brought-in` and
+  // `brought-in/allocation-flags` sit here with the others; find-my-way ranks a static segment above `/:fieldWorkerId` whatever the
+  // order (and the UUID param schema could never match `brought-in`) — the order keeps that visible (13.1f R2C-6). Each read decrypts,
+  // so each carries the named `read` rate limit (⛔ a shared preHandler array — the rate-limit hook order). ──
+  const broughtIn = createFieldWorkerBroughtInHandlers(deps);
+  r.get(
+    '/api/v1/p/:pariwarId/field-workers/brought-in',
+    {
+      schema: { params: PariwarParam, querystring: FieldWorkerBroughtInSummaryQuery, response: { 200: FieldWorkerBroughtInSummary }, tags: [TAG] },
+      config: { rateLimit: limits.read },
+      preHandler: [
+        session,
+        scope,
+        // RP2 — the worker list's gate: `?district=X` ⇒ district dimension, target X verbatim; none ⇒ the pariwar dimension (a District
+        // Admin's district grant fails it — RBAC is asymmetric).
+        requirePermissionHook(deps, FIELD_WORKER_READ_BROUGHT_IN_COUNTS_KEY, { resolveDimension: listGateDimension, resolveValue: listGateValue }),
+      ],
+    },
+    broughtIn.summary,
+  );
+  r.get(
+    '/api/v1/p/:pariwarId/field-workers/brought-in/allocation-flags',
+    {
+      schema: { params: PariwarParam, response: { 200: FieldWorkerAllocationFlagsPage }, tags: [TAG] },
+      config: { rateLimit: limits.read },
+      preHandler: [session, scope, requirePermissionHook(deps, FIELD_WORKER_READ_BROUGHT_IN_KEY)],
+    },
+    broughtIn.flags,
+  );
+  r.get(
+    '/api/v1/p/:pariwarId/field-workers/:fieldWorkerId/brought-in',
+    {
+      schema: {
+        params: FieldWorkerBroughtInMembersParams,
+        querystring: FieldWorkerBroughtInMembersQuery,
+        response: { 200: FieldWorkerBroughtInMembersPage },
+        tags: [TAG],
+      },
+      config: { rateLimit: limits.read },
+      // I8 — the DEFAULT `pariwar` dimension (the key is Pariwar-wide); ⛔ `perWorker` / `loadWorker`.
+      preHandler: [session, scope, requirePermissionHook(deps, FIELD_WORKER_READ_BROUGHT_IN_KEY)],
+    },
+    broughtIn.members,
   );
 
   r.get(

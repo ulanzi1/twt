@@ -29,7 +29,7 @@ export interface Guidance {
 }
 
 /** Where the admin was when the server refused — the 403 line says what THAT action needs (review CR11). */
-export type Surface = 'register' | 'approvals' | 'find' | 'code' | 'history' | 'requests' | 'appeals';
+export type Surface = 'register' | 'approvals' | 'find' | 'code' | 'history' | 'requests' | 'appeals' | 'broughtIn' | 'broughtInWorker';
 
 const NO_ACCESS_KEY: Record<Surface, string> = {
   register: 'fw.noAccessRegister',
@@ -39,6 +39,9 @@ const NO_ACCESS_KEY: Record<Surface, string> = {
   history: 'fw.history.noAccess',
   requests: 'fw.requests.detail.noAccess',
   appeals: 'fw.appeals.noAccess', // Story 13.1f
+  // Story 13.4 (RP5) — a District Admin who chose the whole Pariwar or another district; the worker page is the Pariwar Admin's (F3 A).
+  broughtIn: 'fw.broughtIn.noAccess',
+  broughtInWorker: 'fw.broughtIn.worker.noAccess',
 };
 
 const BY_CODE: Record<string, () => Guidance> = {

@@ -11,7 +11,7 @@
 //       a table / schema symbol / domain function as a WHOLE identifier or string text. Exactly the module directory (a prefix)
 //       and the ALLOWED files may. Precedent: family-account-reach-fence.test.ts (*"the first version scanned `apps/api/src`
 //       alone"*).
-// (iii) the API door's POSITIVE shape — exactly eleven exports; each wrapper's parameters / types / option keys pinned; `request`
+// (iii) the API door's POSITIVE shape — exactly thirteen exports (eleven at 13.2; Story 13.4 added the two "Members brought in" reads); each wrapper's parameters / types / option keys pinned; `request`
 //       reached ONLY through the private `authenticatedScope`, which reads `requestContext.pariwarId` / `.actorId` and nothing
 //       else; ⛔ `getRequestContext`; ⛔ `generate` (AT9 — the allocate call gets a fresh `{ maxAttempts }` literal). Each scoped
 //       wrapper opens with `const { pariwarId } = authenticatedScope(request)` then `assertScopeTxIsRequestScope(scopeTx, pariwarId)`,
@@ -271,6 +271,17 @@ const WRAPPERS: Record<string, readonly ParamPin[]> = {
     { name: 'request', type: 'FastifyRequest' },
     { name: 'scopeTx', type: 'ScopeTx' },
     { name: 'options', type: ['limit'] },
+  ],
+  // Story 13.4 (Task 3) — the "Members brought in" counts and one worker's members.
+  summariseBroughtInForRequest: [
+    { name: 'request', type: 'FastifyRequest' },
+    { name: 'scopeTx', type: 'ScopeTx' },
+    { name: 'options', type: ['cursor', 'district', 'limit'] },
+  ],
+  pageBroughtInMembersForRequest: [
+    { name: 'request', type: 'FastifyRequest' },
+    { name: 'scopeTx', type: 'ScopeTx' },
+    { name: 'options', type: ['cursor', 'fieldWorkerId', 'limit', 'status'] },
   ],
   flagAllocationExhaustedForRequest: [
     { name: 'deps', type: 'AppDeps' },
@@ -825,7 +836,7 @@ describe('Story 13.2 AT8 v2 (ii) — the repo-wide reach fence', () => {
 describe('Story 13.2 AT8 v2 (iii) — the API door’s positive shape', () => {
   const door = read(DOOR);
 
-  it('the real door conforms: eleven exports, pinned parameters, request only through authenticatedScope, ⛔ generate', () => {
+  it('the real door conforms: thirteen exports, pinned parameters, request only through authenticatedScope, ⛔ generate', () => {
     expect(doorViolations(door)).toEqual([]);
   });
 

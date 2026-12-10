@@ -32,9 +32,17 @@ describe('attributionCode namespace (AC5 — the only export keyed by code is re
         'AttributionCodeAllocationExhaustedError',
         'AttributionCodeRequiresTransactionError',
         'AttributionCaptureMismatchError',
+        // Story 13.4 (Task 2.3) — the "Members brought in" reads and their constants; the cursor codec stays module-private.
+        'summariseBroughtIn',
+        'pageBroughtInMembers',
+        'BROUGHT_IN_DEFAULT_LIMIT',
+        'BROUGHT_IN_MAX_LIMIT',
+        'BROUGHT_IN_STANDINGS',
+        'FEE_WINDOW_DAYS',
       ].sort(),
     );
     expect(attributionCode).not.toHaveProperty('assertTxBoundScope');
+    expect(attributionCode).not.toHaveProperty('decodeBroughtInMembersCursor');
     expect(attributionCode.ATTRIBUTION_CODE_MAX_ATTEMPTS).toBe(8);
   });
 });

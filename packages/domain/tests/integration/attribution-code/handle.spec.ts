@@ -28,6 +28,9 @@ const CALLS: ReadonlyArray<[string, (handle: pg.PoolClient, worker: FieldWorkerI
   ['readAttributionCodeForFieldWorker', (h, w) => attributionCode.readAttributionCodeForFieldWorker(h, { pariwarId: A, fieldWorkerId: w })],
   ['flagAllocationExhausted', (h) => attributionCode.flagAllocationExhausted(h, { pariwarId: A, attempts: 8, actorId: toUserId(randomUUID()), actorDisplay: 'Asha Verma' })],
   ['listAllocationFlags', (h) => attributionCode.listAllocationFlags(h, { pariwarId: A })],
+  // Story 13.4 (Task 2.3; F20) — the "Members brought in" reads.
+  ['summariseBroughtIn', (h) => attributionCode.summariseBroughtIn(h, { pariwarId: A })],
+  ['pageBroughtInMembers', (h, w) => attributionCode.pageBroughtInMembers(h, { pariwarId: A, fieldWorkerId: w })],
 ];
 
 describe.skipIf(!hasDatabase)('transaction-bound handle (AT8 v2 i)', () => {

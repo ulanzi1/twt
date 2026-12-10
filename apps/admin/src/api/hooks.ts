@@ -3265,6 +3265,74 @@ export function useFieldWorkers(pariwarId: string, state: import('@twt/contracts
   });
 }
 
+/**
+ * Story 13.4 — "Members brought in". What the page shows is a function of the CHOICE (RP5): nothing until one is made; the whole Pariwar;
+ * or one district. The key carries the kind AND the district, so the whole-Pariwar view and a district view never share an entry (the
+ * CR13 shape above). Every page is an audit line: `gcTime: 0`, ⛔ refetch on focus / reconnect.
+ */
+export type BroughtInChoice = { kind: 'unchosen' } | { kind: 'pariwar' } | { kind: 'district'; district: string };
+export const fieldWorkersBroughtInRoot = (pariwarId: string) => [...fieldWorkersRoot(pariwarId), 'brought-in'] as const;
+export const fieldWorkersBroughtInKey = (pariwarId: string, choice: BroughtInChoice) =>
+  [
+    ...fieldWorkersBroughtInRoot(pariwarId),
+    'summary',
+    choice.kind === 'district' ? (['district', choice.district] as const) : ([choice.kind] as const),
+  ] as const;
+export const fieldWorkerBroughtInMembersKey = (pariwarId: string, fieldWorkerId: string, status: string) =>
+  [...fieldWorkersBroughtInRoot(pariwarId), 'members', fieldWorkerId, status] as const;
+export const fieldWorkerAllocationFlagsKey = (pariwarId: string) => [...fieldWorkersBroughtInRoot(pariwarId), 'allocation-flags'] as const;
+
+/** The counts page, a cursor page at a time — DISABLED while nothing is chosen (the finder's shape). */
+export function useFieldWorkersBroughtIn(pariwarId: string, choice: BroughtInChoice) {
+  return useInfiniteQuery({
+    queryKey: fieldWorkersBroughtInKey(pariwarId, choice),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      api.getFieldWorkersBroughtIn(pariwarId, {
+        ...(choice.kind === 'district' ? { district: choice.district } : {}),
+        ...(pageParam !== undefined ? { cursor: pageParam } : {}),
+      }),
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+    enabled: choice.kind !== 'unchosen',
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+}
+
+/** One worker's joined members, a cursor page at a time, of one standing (or all). */
+export function useFieldWorkerBroughtInMembers(
+  pariwarId: string,
+  fieldWorkerId: string,
+  status: 'all' | import('@twt/contracts').FieldWorkerBroughtInStanding,
+) {
+  return useInfiniteQuery({
+    queryKey: fieldWorkerBroughtInMembersKey(pariwarId, fieldWorkerId, status),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      api.getFieldWorkerBroughtInMembers(pariwarId, fieldWorkerId, { status, ...(pageParam !== undefined ? { cursor: pageParam } : {}) }),
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+}
+
+/** The allocation flags (⛔ infinite — bounded at 200). `enabled` only when the counts said the caller may open member lines (RP4). */
+export function useFieldWorkerAllocationFlags(pariwarId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: fieldWorkerAllocationFlagsKey(pariwarId),
+    queryFn: () => api.getFieldWorkerAllocationFlags(pariwarId),
+    enabled,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+}
+
 /** One worker's identity — the panel mounts this hook only while it is open. */
 export function useFieldWorkerIdentity(pariwarId: string, fieldWorkerId: string) {
   return useQuery({

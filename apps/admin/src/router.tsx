@@ -46,6 +46,8 @@ import { NewsRoute } from './routes/NewsRoute.js';
 import { BannersRoute } from './routes/BannersRoute.js';
 import { ModuleDetailRoute, ModuleNewRoute, ModulesRoute, validateModuleDetailSearch, validateModuleNewSearch } from './routes/ModulesRoute.js';
 import { FieldWorkerApprovalsRoute } from './routes/FieldWorkerApprovalsRoute.js';
+import { FieldWorkerBroughtInRoute } from './routes/FieldWorkerBroughtInRoute.js';
+import { FieldWorkerBroughtInWorkerRoute } from './routes/FieldWorkerBroughtInWorkerRoute.js';
 import { FieldWorkerFindRoute } from './routes/FieldWorkerFindRoute.js';
 import { FieldWorkerAppealsRoute } from './routes/FieldWorkerAppealsRoute.js';
 import { FieldWorkerMoveRequestsRoute } from './routes/FieldWorkerMoveRequestsRoute.js';
@@ -277,6 +279,19 @@ const fieldWorkersAppealsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/p/$pariwarId/field-workers/appeals',
   component: FieldWorkerAppealsRoute,
+});
+
+// Story 13.4 — "Members brought in": the counts page (a static segment) and one worker's members (beside the `$fieldWorkerId` param).
+const fieldWorkersBroughtInRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/p/$pariwarId/field-workers/brought-in',
+  component: FieldWorkerBroughtInRoute,
+});
+
+const fieldWorkersBroughtInWorkerRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/p/$pariwarId/field-workers/$fieldWorkerId/brought-in',
+  component: FieldWorkerBroughtInWorkerRoute,
 });
 
 // Story 10.15 — the tenant-scoped survey/poll console (list + authoring editor + the aggregate
@@ -554,6 +569,8 @@ const routeTree = rootRoute.addChildren([
   fieldWorkersApprovalsRoute,
   fieldWorkersRequestsRoute,
   fieldWorkersAppealsRoute,
+  fieldWorkersBroughtInRoute,
+  fieldWorkersBroughtInWorkerRoute,
   surveysRoute,
   reportsRoute,
   featureFlagsRoute,

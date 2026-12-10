@@ -2,7 +2,8 @@
 // finder), so each page carries the others and all are reachable from it. Story 13.1d (AD10) adds "Move requests", whose link carries
 // the officer's UNSEEN notices, counted on the notices' FIRST page when the nav mounts (⛔ polling; `RootLayout` unchanged) — "N+" when
 // that page is all unseen and more pages exist. A notices read that fails shows the plain link — the count is a convenience; the page
-// itself pages through every notice (code review CR44).
+// itself pages through every notice (code review CR44). Story 13.4 adds "Members brought in" — shown to every officer (⛔ permission-gated:
+// a District Admin sees their own district's counts; the server is the boundary).
 
 import { Link } from '@tanstack/react-router';
 import type { ReactElement } from 'react';
@@ -10,7 +11,7 @@ import type { ReactElement } from 'react';
 import { useFieldWorkerNotices } from '../../api/hooks.js';
 import { resolveEn as t } from './i18n-en.js';
 
-export type FieldWorkerPage = 'register' | 'approvals' | 'find' | 'requests' | 'appeals';
+export type FieldWorkerPage = 'register' | 'approvals' | 'find' | 'requests' | 'appeals' | 'broughtIn';
 
 export function FieldWorkerNav({ pariwarId, current }: { pariwarId: string; current: FieldWorkerPage }): ReactElement {
   const notices = useFieldWorkerNotices(pariwarId);
@@ -37,6 +38,11 @@ export function FieldWorkerNav({ pariwarId, current }: { pariwarId: string; curr
       {current !== 'requests' && (
         <Link to="/p/$pariwarId/field-workers/requests" params={{ pariwarId }} className="underline" data-testid="fw-nav-requests">
           {unseen > 0 ? t(mayBeMore ? 'fw.nav.requestsUnseenMore' : 'fw.nav.requestsUnseen', { count: unseen }) : t('fw.nav.requests')}
+        </Link>
+      )}
+      {current !== 'broughtIn' && (
+        <Link to="/p/$pariwarId/field-workers/brought-in" params={{ pariwarId }} className="underline" data-testid="fw-nav-brought-in">
+          {t('fw.nav.broughtIn')}
         </Link>
       )}
       {current !== 'appeals' && (

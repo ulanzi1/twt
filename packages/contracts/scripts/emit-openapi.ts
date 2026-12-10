@@ -6108,6 +6108,81 @@ registry.registerPath({
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 
+// ── Story 13.4 — "Members brought in" (decisions `2026-12-10-576` RP1–RP4, `2026-11-27-522` F3 A, `2026-12-10-577`, `2026-12-10-578`) ──
+// Counts only — ⛔ money (no rate is ruled). "meets_all" = identity checked AND the joining fee paid within 30 days of Submit. Every
+// read writes ONE audit line naming the officer before any name is decrypted; `Cache-Control: no-store`.
+const {
+  FieldWorkerBroughtInSummaryQuery: FieldWorkerBroughtInSummaryQuerySchema,
+  FieldWorkerBroughtInSummary: FieldWorkerBroughtInSummarySchema,
+  FieldWorkerBroughtInMembersParams: FieldWorkerBroughtInMembersParamsSchema,
+  FieldWorkerBroughtInMembersQuery: FieldWorkerBroughtInMembersQuerySchema,
+  FieldWorkerBroughtInMembersPage: FieldWorkerBroughtInMembersPageSchema,
+  FieldWorkerAllocationFlagsPage: FieldWorkerAllocationFlagsPageSchema,
+} = await import('../src/field-workers/index.js');
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/p/{pariwarId}/field-workers/brought-in',
+  summary: 'Members brought in — each field worker\'s counts (a keyset page), by district',
+  description:
+    '`field_worker.read_brought_in_counts` — at the district dimension against `district` when given (byte for byte), at the pariwar ' +
+    'dimension when not (so a District Admin must name a district they hold). Workers in any state, `created_at DESC, field_worker_id ' +
+    'DESC`; `limit` 1–25 (default 25); `cursor` from the previous page. First page only: the whole-Pariwar view adds `pariwar` and every ' +
+    '`districts` row and `code_not_matched` (lines whose code had no holder when it was entered — in no total); the district view ' +
+    'returns `pariwar: null`, `code_not_matched: null` and that district\'s row only. Later pages: all three null. Worker names are ' +
+    'decrypted; the code is never shown here. `opens_member_lines` — whether the caller may open a worker\'s members (`field_worker.' +
+    'read_brought_in`). One audit line (`field_worker.brought_in_summary_read`) naming the page\'s worker ids. `Cache-Control: no-store`.',
+  tags: ['field-workers'],
+  request: { params: z.object({ pariwarId: z.string().uuid() }), query: FieldWorkerBroughtInSummaryQuerySchema },
+  responses: {
+    200: { description: 'A page', content: jsonOf(FieldWorkerBroughtInSummarySchema.openapi('FieldWorkerBroughtInSummary')) },
+    400: errorResponse('Invalid input (request.validation — an empty district or a NUL) · field_worker.cursor_invalid'),
+    401: fieldWorkersNoSession,
+    403: errorResponse('authz.forbidden — missing field_worker.read_brought_in_counts for the named district (or, with none, the whole Pariwar)'),
+    404: fieldWorkersNoGrant,
+    ...fieldWorkersDecrypt,
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/p/{pariwarId}/field-workers/brought-in/allocation-flags',
+  summary: 'The code-allocation flags (newest 200)',
+  description:
+    '`field_worker.read_brought_in` (Pariwar Admin, Super Admin) at the pariwar dimension. Each flag: its id, the attempts and the ' +
+    'acting admin\'s display name — never the admin\'s id. Bounded at 200 (no paging); `at_limit` is true when exactly 200 came back ' +
+    '(more cannot be told). One audit line (`field_worker.brought_in_flags_read`). `Cache-Control: no-store`.',
+  tags: ['field-workers'],
+  request: { params: z.object({ pariwarId: z.string().uuid() }) },
+  responses: {
+    200: { description: 'The flags', content: jsonOf(FieldWorkerAllocationFlagsPageSchema.openapi('FieldWorkerAllocationFlagsPage')) },
+    401: fieldWorkersNoSession,
+    403: errorResponse('authz.forbidden — missing field_worker.read_brought_in'),
+    404: fieldWorkersNoGrant,
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/p/{pariwarId}/field-workers/{fieldWorkerId}/brought-in',
+  summary: 'Members brought in — one field worker\'s joined members (a keyset page)',
+  description:
+    '`field_worker.read_brought_in` (Pariwar Admin, Super Admin) at the pariwar dimension — a worker unknown here is 404 ' +
+    '`field_worker.not_found`. The members who pressed Submit with the worker\'s code, newest Submit first; `status` filters by ' +
+    'standing; `limit` 1–25 (default 25); a cursor is tied to its status and worker. Each line: name (null when erased after joining), ' +
+    'district, the Submit day, whether and when the fee was paid, whether within 30 days, identity checked, first contribution (as ' +
+    'information) and the standing — never a phone, an ID number, a document, a nominee or a health answer. Once per page: the ' +
+    'worker\'s name and code (any state) and the Pariwar\'s name. One audit line (`field_worker.brought_in_members_read`) naming the ' +
+    'page\'s attribution ids. `Cache-Control: no-store`.',
+  tags: ['field-workers'],
+  request: { params: FieldWorkerBroughtInMembersParamsSchema, query: FieldWorkerBroughtInMembersQuerySchema },
+  responses: {
+    200: { description: 'A page', content: jsonOf(FieldWorkerBroughtInMembersPageSchema.openapi('FieldWorkerBroughtInMembersPage')) },
+    400: errorResponse('Invalid input (request.validation) · field_worker.cursor_invalid'),
+    401: fieldWorkersNoSession,
+    403: errorResponse('authz.forbidden — missing field_worker.read_brought_in'),
+    404: errorResponse('No grant for this Pariwar (pariwar.not_found) · field_worker.not_found'),
+    ...fieldWorkersDecrypt,
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+
 // ── Story 14.3 — the personal data breach register (`/api/v1/data-protection/…`; decision `2026-11-20-467`) ──
 // Six GLOBAL routes behind `breach.manage` (held by super_admin alone). The system DRAFTS the three notices DPDP Rules 2025 Rule 7
 // describes from what is recorded here; it sends none. Both writes REQUIRE an `Idempotency-Key` header (an append-only row can

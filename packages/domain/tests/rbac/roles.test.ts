@@ -267,6 +267,10 @@ describe('defaultRoleBundles — the seeded roles (FR-46)', () => {
     expect(holdersOf('field_worker.approve')).toEqual(['pariwar_admin', 'super_admin']);
     expect(holdersOf('field_worker.read_code')).toEqual(['district_admin', 'pariwar_admin', 'super_admin']);
     expect(holdersOf('field_worker.view')).toEqual(['district_admin', 'pariwar_admin', 'super_admin']);
+    // Story 13.4 (`2026-12-10-576` RP1; both confirmed by the Panel's `-577` Q3 A) — the per-member lines + flags are F3 A's readers
+    // (`-522`); the counts also the District Admin's (own district, gated by the route).
+    expect(holdersOf('field_worker.read_brought_in')).toEqual(['pariwar_admin', 'super_admin']);
+    expect(holdersOf('field_worker.read_brought_in_counts')).toEqual(['district_admin', 'pariwar_admin', 'super_admin']);
   });
 
   it('Story 6.19b (keys (1) and (7)) — claim.record_correction_letter and claim.change_correction_must_act have ONE holder each, district_admin (+ derived super_admin)', () => {

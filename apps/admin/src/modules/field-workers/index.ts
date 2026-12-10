@@ -9,6 +9,9 @@ export { CodeReveal, CODE_VISIBLE_MS } from './CodeReveal.js';
 export { FindWorkerPage } from './FindWorkerPage.js';
 // Story 13.1d — the move requests page (with its detail panel and the notices) and "Ask to move" on an opened worker.
 export { MoveRequestsPage } from './MoveRequestsPage.js';
+// Story 13.4 — "Members brought in": the counts page and one worker's members.
+export { MembersBroughtInPage } from './MembersBroughtInPage.js';
+export { WorkerBroughtInPage } from './WorkerBroughtInPage.js';
 export { RegisterFieldWorkerPage } from './RegisterFieldWorkerPage.js';
 export { WorkerActions } from './WorkerActions.js';
 export { WorkerDetail, type WorkerSummary } from './WorkerDetail.js';

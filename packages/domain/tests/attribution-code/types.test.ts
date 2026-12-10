@@ -37,6 +37,15 @@ function compileOnly(): void {
   void attributionCode.flagAllocationExhausted(pool, { pariwarId, attempts: 8, actorId, actorDisplay: 'Asha Verma' });
   // @ts-expect-error a Drizzle Db is ⛔ a client (review R2-6)
   void attributionCode.flagAllocationExhausted(db, { pariwarId, attempts: 8, actorId, actorDisplay: 'Asha Verma' });
+  // Story 13.4 (Task 2.3) — the two "Members brought in" reads.
+  // @ts-expect-error a pool is ⛔ a client
+  void attributionCode.summariseBroughtIn(pool, { pariwarId });
+  // @ts-expect-error a Drizzle Db is ⛔ a client
+  void attributionCode.summariseBroughtIn(db, { pariwarId });
+  // @ts-expect-error a pool is ⛔ a client
+  void attributionCode.pageBroughtInMembers(pool, { pariwarId, fieldWorkerId });
+  // @ts-expect-error a Drizzle Db is ⛔ a client
+  void attributionCode.pageBroughtInMembers(db, { pariwarId, fieldWorkerId });
   // @ts-expect-error `asOf` is required
   void attributionCode.resolveAttribution(client, { code: '482913', pariwarId });
   // @ts-expect-error a JS Date is ⛔ an `asOf` (AT4 (c) — the instant stays in the database)

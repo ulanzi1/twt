@@ -13976,6 +13976,271 @@ components:
       required:
         - items
       additionalProperties: false
+    FieldWorkerBroughtInSummary:
+      type: object
+      properties:
+        pariwar:
+          type:
+            - object
+            - "null"
+          properties:
+            used_code:
+              type: integer
+              minimum: 0
+            joined:
+              type: integer
+              minimum: 0
+            joined_identity_checked:
+              type: integer
+              minimum: 0
+            fee_within_30_days:
+              type: integer
+              minimum: 0
+            joined_first_contribution:
+              type: integer
+              minimum: 0
+            meets_all:
+              type: integer
+              minimum: 0
+            can_still_meet:
+              type: integer
+              minimum: 0
+            can_no_longer_meet:
+              type: integer
+              minimum: 0
+          required:
+            - used_code
+            - joined
+            - joined_identity_checked
+            - fee_within_30_days
+            - joined_first_contribution
+            - meets_all
+            - can_still_meet
+            - can_no_longer_meet
+          additionalProperties: false
+        districts:
+          type:
+            - array
+            - "null"
+          items:
+            type: object
+            properties:
+              district:
+                type: string
+              used_code:
+                type: integer
+                minimum: 0
+              joined:
+                type: integer
+                minimum: 0
+              joined_identity_checked:
+                type: integer
+                minimum: 0
+              fee_within_30_days:
+                type: integer
+                minimum: 0
+              joined_first_contribution:
+                type: integer
+                minimum: 0
+              meets_all:
+                type: integer
+                minimum: 0
+              can_still_meet:
+                type: integer
+                minimum: 0
+              can_no_longer_meet:
+                type: integer
+                minimum: 0
+            required:
+              - district
+              - used_code
+              - joined
+              - joined_identity_checked
+              - fee_within_30_days
+              - joined_first_contribution
+              - meets_all
+              - can_still_meet
+              - can_no_longer_meet
+            additionalProperties: false
+        code_not_matched:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              field_worker_id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              district:
+                type: string
+              state:
+                type: string
+                enum: *a75
+              used_code:
+                type: integer
+                minimum: 0
+              joined:
+                type: integer
+                minimum: 0
+              joined_identity_checked:
+                type: integer
+                minimum: 0
+              fee_within_30_days:
+                type: integer
+                minimum: 0
+              joined_first_contribution:
+                type: integer
+                minimum: 0
+              meets_all:
+                type: integer
+                minimum: 0
+              can_still_meet:
+                type: integer
+                minimum: 0
+              can_no_longer_meet:
+                type: integer
+                minimum: 0
+            required:
+              - field_worker_id
+              - name
+              - district
+              - state
+              - used_code
+              - joined
+              - joined_identity_checked
+              - fee_within_30_days
+              - joined_first_contribution
+              - meets_all
+              - can_still_meet
+              - can_no_longer_meet
+            additionalProperties: false
+          maxItems: 25
+        next_cursor:
+          type:
+            - string
+            - "null"
+        opens_member_lines:
+          type: boolean
+      required:
+        - pariwar
+        - districts
+        - code_not_matched
+        - items
+        - next_cursor
+        - opens_member_lines
+      additionalProperties: false
+    FieldWorkerAllocationFlagsPage:
+      type: object
+      properties:
+        flags:
+          type: array
+          items:
+            type: object
+            properties:
+              flag_id:
+                type: string
+                format: uuid
+              attempts:
+                type: integer
+                minimum: 1
+              actor_display:
+                type: string
+              flagged_at:
+                type: string
+                format: date-time
+            required:
+              - flag_id
+              - attempts
+              - actor_display
+              - flagged_at
+            additionalProperties: false
+          maxItems: 200
+        at_limit:
+          type: boolean
+      required:
+        - flags
+        - at_limit
+      additionalProperties: false
+    FieldWorkerBroughtInMembersPage:
+      type: object
+      properties:
+        field_worker_name:
+          type: string
+        field_worker_code:
+          type:
+            - string
+            - "null"
+          pattern: ^[0-9]{6}$
+        pariwar_name:
+          type: string
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              attribution_id:
+                type: string
+                format: uuid
+              name:
+                type:
+                  - string
+                  - "null"
+              district:
+                type:
+                  - string
+                  - "null"
+              joined_on:
+                type: string
+                pattern: ^\d{4}-\d{2}-\d{2}$
+              fee_paid:
+                type: boolean
+              fee_paid_on:
+                type:
+                  - string
+                  - "null"
+                pattern: ^\d{4}-\d{2}-\d{2}$
+              fee_within_30_days:
+                type: boolean
+              identity_checked:
+                type: boolean
+              first_contribution:
+                type: boolean
+              standing:
+                type: string
+                enum:
+                  - meets_all
+                  - can_still_meet
+                  - can_no_longer_meet
+            required:
+              - attribution_id
+              - name
+              - district
+              - joined_on
+              - fee_paid
+              - fee_paid_on
+              - fee_within_30_days
+              - identity_checked
+              - first_contribution
+              - standing
+            additionalProperties: false
+          maxItems: 25
+        next_cursor:
+          type:
+            - string
+            - "null"
+      required:
+        - field_worker_name
+        - field_worker_code
+        - pariwar_name
+        - items
+        - next_cursor
+      additionalProperties: false
   parameters: {}
 paths:
   /api/v1/_meta/health:
@@ -24498,6 +24763,210 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: No grant for this Pariwar (pariwar.not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/p/{pariwarId}/field-workers/brought-in:
+    get:
+      summary: Members brought in — each field worker's counts (a keyset page), by district
+      description: "`field_worker.read_brought_in_counts` — at the district dimension against `district` when given (byte for byte), at the pariwar dimension when not (so a District Admin must name a district they hold). Workers in any state, `created_at DESC, field_worker_id DESC`; `limit` 1–25 (default 25); `cursor` from the previous page. First page only: the whole-Pariwar view adds `pariwar` and every `districts` row and `code_not_matched` (lines whose code had no holder when it was entered — in no total); the district view returns `pariwar: null`, `code_not_matched: null` and that district's row only. Later pages: all three null. Worker names are decrypted; the code is never shown here. `opens_member_lines` — whether the caller may open a worker's members (`field_worker.read_brought_in`). One audit line (`field_worker.brought_in_summary_read`) naming the page's worker ids. `Cache-Control: no-store`."
+      tags:
+        - field-workers
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: pariwarId
+          in: path
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          required: false
+          name: district
+          in: query
+        - schema:
+            type: string
+            minLength: 1
+            pattern: \S
+          required: false
+          name: cursor
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 25
+            default: 25
+          required: false
+          name: limit
+          in: query
+      responses:
+        "200":
+          description: A page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FieldWorkerBroughtInSummary"
+        "400":
+          description: Invalid input (request.validation — an empty district or a NUL) · field_worker.cursor_invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: No admin session · auth.session_required · auth.session_expired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: authz.forbidden — missing field_worker.read_brought_in_counts for the named district (or, with none, the whole Pariwar)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No grant for this Pariwar (pariwar.not_found — the scope hook; distinct from the 403)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: field_worker.identity_unreadable (a stored value cannot be read — an integrity fault; retry never helps)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: field_worker.decrypt_unavailable (the key service is unavailable — retry shortly)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/p/{pariwarId}/field-workers/brought-in/allocation-flags:
+    get:
+      summary: The code-allocation flags (newest 200)
+      description: "`field_worker.read_brought_in` (Pariwar Admin, Super Admin) at the pariwar dimension. Each flag: its id, the attempts and the acting admin's display name — never the admin's id. Bounded at 200 (no paging); `at_limit` is true when exactly 200 came back (more cannot be told). One audit line (`field_worker.brought_in_flags_read`). `Cache-Control: no-store`."
+      tags:
+        - field-workers
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: pariwarId
+          in: path
+      responses:
+        "200":
+          description: The flags
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FieldWorkerAllocationFlagsPage"
+        "401":
+          description: No admin session · auth.session_required · auth.session_expired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: authz.forbidden — missing field_worker.read_brought_in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No grant for this Pariwar (pariwar.not_found — the scope hook; distinct from the 403)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/p/{pariwarId}/field-workers/{fieldWorkerId}/brought-in:
+    get:
+      summary: Members brought in — one field worker's joined members (a keyset page)
+      description: "`field_worker.read_brought_in` (Pariwar Admin, Super Admin) at the pariwar dimension — a worker unknown here is 404 `field_worker.not_found`. The members who pressed Submit with the worker's code, newest Submit first; `status` filters by standing; `limit` 1–25 (default 25); a cursor is tied to its status and worker. Each line: name (null when erased after joining), district, the Submit day, whether and when the fee was paid, whether within 30 days, identity checked, first contribution (as information) and the standing — never a phone, an ID number, a document, a nominee or a health answer. Once per page: the worker's name and code (any state) and the Pariwar's name. One audit line (`field_worker.brought_in_members_read`) naming the page's attribution ids. `Cache-Control: no-store`."
+      tags:
+        - field-workers
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: pariwarId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: fieldWorkerId
+          in: path
+        - schema:
+            type: string
+            enum:
+              - all
+              - meets_all
+              - can_still_meet
+              - can_no_longer_meet
+            default: all
+          required: false
+          name: status
+          in: query
+        - schema:
+            type: string
+            minLength: 1
+            pattern: \S
+          required: false
+          name: cursor
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 25
+            default: 25
+          required: false
+          name: limit
+          in: query
+      responses:
+        "200":
+          description: A page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FieldWorkerBroughtInMembersPage"
+        "400":
+          description: Invalid input (request.validation) · field_worker.cursor_invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: No admin session · auth.session_required · auth.session_expired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: authz.forbidden — missing field_worker.read_brought_in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No grant for this Pariwar (pariwar.not_found) · field_worker.not_found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: field_worker.identity_unreadable (a stored value cannot be read — an integrity fault; retry never helps)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: field_worker.decrypt_unavailable (the key service is unavailable — retry shortly)
           content:
             application/json:
               schema:

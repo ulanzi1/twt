@@ -21,8 +21,10 @@ import {
   allocateAttributionCodeForRequest,
   flagAllocationExhaustedForRequest,
   listAllocationFlagsForRequest,
+  pageBroughtInMembersForRequest,
   readAttributionCodeForRequest,
   resolveAttributionForRequest,
+  summariseBroughtInForRequest,
 } from '../../src/modules/field-worker/attribution-code-access.js';
 import { closeScopeTx, openScopeTx } from '../../src/modules/multi-tenant/scope-tx.js';
 import type { ScopeTx } from '../../src/types.js';
@@ -47,6 +49,9 @@ describe('attribution-code API door — the Pariwar pre-check runs before ANY SQ
     ['readAttributionCodeForRequest', (r, s) => readAttributionCodeForRequest(r, s, { fieldWorkerId: w })],
     ['allocateAttributionCodeForRequest', (r, s) => allocateAttributionCodeForRequest(r, s, { fieldWorkerId: w })],
     ['listAllocationFlagsForRequest', (r, s) => listAllocationFlagsForRequest(r, s, {})],
+    // Story 13.4 (Task 3; F20) — the "Members brought in" reads.
+    ['summariseBroughtInForRequest', (r, s) => summariseBroughtInForRequest(r, s, {})],
+    ['pageBroughtInMembersForRequest', (r, s) => pageBroughtInMembersForRequest(r, s, { fieldWorkerId: w })],
   ];
 
   it.each(wrappers)('%s: a ScopeTx scoped to ANOTHER Pariwar ⇒ AttributionPariwarScopeMismatchError and ⛔ statement sent', async (_name, call) => {

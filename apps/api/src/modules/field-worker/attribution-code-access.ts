@@ -1,8 +1,8 @@
 // THE API DOOR to the attribution-code registry — Story 13.2 (Task 6.4; AC10; AT8 v2 iii). The ONLY `apps/api` file that names
 // `attributionCode` (the repo-wide reach fence, apps/api/tests/unit/attribution-code-reach-fence.test.ts); the one other `apps/*` file is
 // Story 13.1b's reviewed job, `apps/jobs/src/scheduler/field-worker-code-sms.ts`, which has no request to take a Pariwar from. ⛔ Route uses it yet:
-// Story 13.1 ("Add Field Worker" — allocate, flag), 13.3 ("my code" — read), 13.4 (trustee flags — list) and 13.8 (signup —
-// resolve) are its callers.
+// Story 13.1 ("Add Field Worker" — allocate, flag), 13.3 ("my code" — read), 13.4 ("Members brought in" — the counts, one worker's
+// members and the officers' flags section, C9) and 13.8 (signup — resolve) are its callers.
 //
 // ⭐ What the door guarantees: Pariwar CONTEXT. Every wrapper takes the Pariwar ONLY from the authenticated request
 // (`requestContext.pariwarId` — written by exactly the member-session guard and the scope-resolution hook, the writer pin) through
@@ -13,7 +13,7 @@
 // field-worker key, BEFORE allocate / flag). The flag records ONLY the authenticated actor (⛔ actor option) and their
 // server-resolved `users.display_name` (Story 6.11 R5 — a missing name blocks, ⛔ fallback).
 // ⭐ The six domain error classes are re-exported BY NAME so a caller can `instanceof` them and read `.attempts` without naming
-// `attributionCode` (which the fence forbids). The export list is PINNED to these eleven names; the shape is pinned too
+// `attributionCode` (which the fence forbids). The export list is PINNED to these thirteen names; the shape is pinned too
 // (parameter names / types / option keys, `request` reached only through `authenticatedScope`, ⛔ `generate`, and — review R2-1 —
 // each scoped wrapper's first two statements: the `const` Pariwar binding from `authenticatedScope(request)` and the
 // `assertScopeTxIsRequestScope` pre-check, with `scopeTx` read only as that assertion's argument and as `.client`).
@@ -96,7 +96,7 @@ export async function allocateAttributionCodeForRequest(
   );
 }
 
-/** The request Pariwar's allocation flags, newest first (Story 13.4's trustee surface — render `actorDisplay`, C3). */
+/** The request Pariwar's allocation flags, newest first (the officers' flags section — Story 13.4, C9; render `actorDisplay`). */
 export async function listAllocationFlagsForRequest(
   request: FastifyRequest,
   scopeTx: ScopeTx,
@@ -105,6 +105,46 @@ export async function listAllocationFlagsForRequest(
   const { pariwarId } = authenticatedScope(request);
   assertScopeTxIsRequestScope(scopeTx, pariwarId);
   return attributionCode.listAllocationFlags(scopeTx.client, { pariwarId, limit: options.limit });
+}
+
+/**
+ * Story 13.4 — the "Members brought in" counts page of the request's Pariwar (AC1; RP3): a page of its workers with their counts and,
+ * on the first page, the district rows (and, with no `district`, the Pariwar totals and the lines with no matching code). The CALLING
+ * route owns the gate (`field_worker.read_brought_in_counts`, district-dimension when `district` is given — RP2).
+ */
+export async function summariseBroughtInForRequest(
+  request: FastifyRequest,
+  scopeTx: ScopeTx,
+  options: { district?: string; cursor?: string; limit?: number },
+): Promise<attributionCode.BroughtInSummary> {
+  const { pariwarId } = authenticatedScope(request);
+  assertScopeTxIsRequestScope(scopeTx, pariwarId);
+  return attributionCode.summariseBroughtIn(scopeTx.client, {
+    pariwarId,
+    district: options.district,
+    cursor: options.cursor,
+    limit: options.limit,
+  });
+}
+
+/**
+ * Story 13.4 — one worker's joined members in the request's Pariwar (AC2; `-522` F3 A), with the worker's name ciphertext, code and
+ * the Pariwar's name; `null` when the worker is not this Pariwar's. The CALLING route owns the gate (`field_worker.read_brought_in`).
+ */
+export async function pageBroughtInMembersForRequest(
+  request: FastifyRequest,
+  scopeTx: ScopeTx,
+  options: { fieldWorkerId: ids.FieldWorkerId; status?: attributionCode.BroughtInStatusFilter; cursor?: string; limit?: number },
+): Promise<attributionCode.BroughtInMembersPage | null> {
+  const { pariwarId } = authenticatedScope(request);
+  assertScopeTxIsRequestScope(scopeTx, pariwarId);
+  return attributionCode.pageBroughtInMembers(scopeTx.client, {
+    pariwarId,
+    fieldWorkerId: options.fieldWorkerId,
+    status: options.status,
+    cursor: options.cursor,
+    limit: options.limit,
+  });
 }
 
 /**

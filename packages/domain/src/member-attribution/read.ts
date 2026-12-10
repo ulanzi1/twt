@@ -94,28 +94,62 @@ async function assertScope(client: pg.PoolClient, pariwarId: PariwarId): Promise
   if (bound.toLowerCase() !== pariwarId.toLowerCase()) throw new AttributedPeopleScopeMismatchError(pariwarId, bound);
 }
 
-// ── The shared SQL (every fragment reads `$1` = pariwar id, `$2` = code, `$3` = the joining event types) ─────────────────────────
+// ── The shared SQL — BUILDERS (Story 13.4, Task 2.1; TR2) ─────────────────────────────────────────────────────────────────────
+// Story 13.3b wrote these as constants bound to `$1` = pariwar id, `$2` = code, `$3` = the joining event types and the aliases `ma` /
+// `l`. Story 13.4's "Members brought in" aggregate (`attribution-code/brought-in.ts`) reuses the SAME step definitions over every
+// worker of a Pariwar with other placeholder positions — so each fragment is a builder that takes its placeholders AND its outer
+// table aliases (⛔ a copy, ⛔ a string-replace of `$n`). Built with 13.3b's own arguments every fragment is TEXTUALLY the old
+// constant (a unit test pins the snapshot — `tests/member-attribution/sql-builders.test.ts`). The INNER aliases are fixed and part of
+// the contract: `stepsFromSql` names the first joining event `j` (`j.event_type`, `j.joined_on`) and the KYC row `k` — which
+// `IDENTITY_CHECKED_SQL` and the name window read.
+
+/** A bare SQL alias or CTE name, and a positional placeholder — the only shapes a builder interpolates (internal callers only). */
+const SQL_ALIAS = /^[a-z_][a-z0-9_]*$/;
+const SQL_PLACEHOLDER = /^\$[1-9][0-9]*$/;
+
+function alias(a: string): string {
+  if (!SQL_ALIAS.test(a)) throw new TypeError(`member-attribution SQL builder: not an alias: ${a}`);
+  return a;
+}
+
+function placeholder(p: string): string {
+  if (!SQL_PLACEHOLDER.test(p)) throw new TypeError(`member-attribution SQL builder: not a placeholder: ${p}`);
+  return p;
+}
 
 /** The IST "today" on the transaction-start clock (TR6). */
-const TODAY_IST_SQL = `(now() AT TIME ZONE 'Asia/Kolkata')::date`;
+export const TODAY_IST_SQL = `(now() AT TIME ZONE 'Asia/Kolkata')::date`;
 
-/** The first-joining-event probe for the row aliased `ma` (served by `events_log (pariwar_id, stream_id, event_version)`). */
-const HAS_JOINED_SQL = `EXISTS (
+/** The first-joining-event probe for the `member_attribution` row aliased `ma` (served by `events_log (pariwar_id, stream_id, event_version)`). */
+export function hasJoinedSql(ma: string, joiningTypes: string): string {
+  const a = alias(ma);
+  return `EXISTS (
       SELECT 1 FROM events_log e
-       WHERE e.pariwar_id = ma.pariwar_id AND e.stream_id = ma.member_id
-         AND e.event_type = ANY($3::text[]) AND e.payload->>'from_state' = 'pending-fee')`;
+       WHERE e.pariwar_id = ${a}.pariwar_id AND e.stream_id = ${a}.member_id
+         AND e.event_type = ANY(${placeholder(joiningTypes)}::text[]) AND e.payload->>'from_state' = 'pending-fee')`;
+}
 
 /**
- * Is the member of the row aliased `ma` erased? A per-row scalar SUBPLAN on `members`' primary key, ⛔ a join: a join lets the planner
- * hash every member of the Pariwar and then SORT the code's rows; a subplan keeps the page an index scan in order that stops at the
- * limit (AC1). `members.state` is the projector's cached column (F6).
+ * Is the member of the `member_attribution` row aliased `ma` erased? A per-row scalar SUBPLAN on `members`' primary key, ⛔ a join: a
+ * join lets the planner hash every member of the Pariwar and then SORT the code's rows; a subplan keeps the page an index scan in order
+ * that stops at the limit (AC1). `members.state` is the projector's cached column (F6).
  */
-const ERASED_SQL = `coalesce((SELECT m.state = 'anonymized' FROM members m WHERE m.member_id = ma.member_id AND m.pariwar_id = ma.pariwar_id), false)`;
+export function erasedSql(ma: string): string {
+  const a = alias(ma);
+  return `coalesce((SELECT m.state = 'anonymized' FROM members m WHERE m.member_id = ${a}.member_id AND m.pariwar_id = ${a}.pariwar_id), false)`;
+}
 
-/** ⭐ I1 — ONE predicate for the page and the counts: leave out a member erased BEFORE Submit; keep one erased after joining. */
-export const LINE_FILTER_SQL = `NOT (${ERASED_SQL} AND NOT ${HAS_JOINED_SQL})`;
+/** ⭐ I1 — ONE predicate for every read of lines: leave out a member erased BEFORE Submit; keep one erased after joining. */
+export function lineFilterSql(ma: string, joiningTypes: string): string {
+  return `NOT (${erasedSql(ma)} AND NOT ${hasJoinedSql(ma, joiningTypes)})`;
+}
 
-/** The lines of a code (`$1` Pariwar, `$2` code), the erasure predicate applied. */
+/** ⭐ I1, as 13.3b binds it (`ma`, `$3`) — kept exported with its ORIGINAL text. */
+export const LINE_FILTER_SQL = lineFilterSql('ma', '$3');
+
+const ERASED_SQL = erasedSql('ma');
+
+/** The lines of a code (`$1` Pariwar, `$2` code), the erasure predicate applied. 13.3b's alone — the only fragment that binds the code. */
 const LINES_FROM_SQL = `member_attribution ma
  WHERE ma.pariwar_id = $1 AND ma.attribution_source = $2 AND ${LINE_FILTER_SQL}`;
 
@@ -130,23 +164,38 @@ const PAGE_KEYSET_SELECT_SQL = `SELECT ma.attribution_id, ma.member_id, ma.captu
 export const IDENTITY_CHECKED_SQL = `coalesce(k.verification_strength::text = 'aadhaar_kyc' OR k.trustee_verified, false)`;
 
 /**
- * The steps of the lines in the CTE `lines (attribution_id, member_id, captured_at, erased)` — joined day, which event, the two
- * identity columns, receipt and contribution existence. Shared by the page and the counts so a step means one thing.
+ * The steps of the lines in the relation `lines` aliased `l` (columns `attribution_id, member_id, captured_at, erased` at least) — the
+ * first joining event `j` (`j.event_type`, `j.joined_on` = its IST day) and the KYC row `k`. Shared by every read so a step means one thing.
  */
-const STEPS_FROM_SQL = `lines l
+export function stepsFromSql(o: { lines: string; l: string; pariwar: string; joiningTypes: string }): string {
+  const l = alias(o.l);
+  const p = placeholder(o.pariwar);
+  return `${alias(o.lines)} ${l}
   LEFT JOIN LATERAL (
     SELECT e.event_type, (e.occurred_at AT TIME ZONE 'Asia/Kolkata')::date AS joined_on
       FROM events_log e
-     WHERE e.pariwar_id = $1 AND e.stream_id = l.member_id
-       AND e.event_type = ANY($3::text[]) AND e.payload->>'from_state' = 'pending-fee'
+     WHERE e.pariwar_id = ${p} AND e.stream_id = ${l}.member_id
+       AND e.event_type = ANY(${placeholder(o.joiningTypes)}::text[]) AND e.payload->>'from_state' = 'pending-fee'
      ORDER BY e.event_version
      LIMIT 1
   ) j ON true
-  LEFT JOIN member_kyc_profiles k ON k.member_id = l.member_id AND k.pariwar_id = $1`;
+  LEFT JOIN member_kyc_profiles k ON k.member_id = ${l}.member_id AND k.pariwar_id = ${p}`;
+}
 
-const RECEIPT_EXISTS_SQL = `EXISTS (SELECT 1 FROM vyawastha_shulk_receipts r WHERE r.pariwar_id = $1 AND r.member_id = l.member_id)`;
-const CONTRIBUTION_EXISTS_SQL = `EXISTS (
-    SELECT 1 FROM member_contribution_ledger c WHERE c.pariwar_id = $1 AND c.member_id = l.member_id AND c.reversed_at IS NULL)`;
+/** The fee STEP: a joining-fee receipt EXISTS for the line aliased `l` (only its existence — ⛔ any other column of the receipt). */
+export function receiptExistsSql(l: string, pariwar: string): string {
+  return `EXISTS (SELECT 1 FROM vyawastha_shulk_receipts r WHERE r.pariwar_id = ${placeholder(pariwar)} AND r.member_id = ${alias(l)}.member_id)`;
+}
+
+/** The first-contribution STEP: an unreversed `member_contribution_ledger` row for the line aliased `l` (⛔ raw events). */
+export function contributionExistsSql(l: string, pariwar: string): string {
+  return `EXISTS (
+    SELECT 1 FROM member_contribution_ledger c WHERE c.pariwar_id = ${placeholder(pariwar)} AND c.member_id = ${alias(l)}.member_id AND c.reversed_at IS NULL)`;
+}
+
+const STEPS_FROM_SQL = stepsFromSql({ lines: 'lines', l: 'l', pariwar: '$1', joiningTypes: '$3' });
+const RECEIPT_EXISTS_SQL = receiptExistsSql('l', '$1');
+const CONTRIBUTION_EXISTS_SQL = contributionExistsSql('l', '$1');
 
 /** ⭐ I3 / QB4 — the name may be shown NOW: a KYC row, not erased, inside four calendar months of Submit (or of the code entry). */
 const NAME_IN_WINDOW_SQL = `(k.member_id IS NOT NULL AND NOT l.erased

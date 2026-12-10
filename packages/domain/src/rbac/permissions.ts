@@ -980,7 +980,16 @@ export function permissionKey(value: string): PermissionKey {
 // different act, a different cause, and it never changes a number), ⛔ `field_worker.hear_ending_appeal` / `_as_panel` (deciding the
 // appeal — the hearer may be the Panel, which never edits a number), ⛔ `field_worker.register` (a NEW record, a new code). 68 / 102 READ
 // LIVE at `5af5d54d`. `defaultRoleBundles` stays 13 — ⛔ no new role.
-export const PERMISSION_CATALOG_VERSION = 69 as const;
+//
+// ⭐ Story 13.4 ("Members brought in"; the author's `2026-12-10-576` QE1 B / RP1; BOTH keys and their holders CONFIRMED by the Panel's
+// `2026-12-10-577` Q3 A — `-059` B(3) SATISFIED; the per-member lines' readers are the Panel's `2026-11-27-522` F3 A) — 69 → 70, TWO keys
+// in ONE bump (103 → 105): `field_worker.read_brought_in` — the per-member lines of the members a worker brought in, and the code-allocation
+// flags — `pariwar_admin` (+ derived super_admin); `field_worker.read_brought_in_counts` — the counts page (worker names + counts, by
+// district) — `pariwar_admin` AND `district_admin` (own district: the route gates a `?district=` view at the DISTRICT dimension, the whole
+// Pariwar at the `pariwar` dimension) (+ derived super_admin). REUSE CHECK — ⛔ `field_worker.view` (names only, ⛔ member lines, ⛔ counts),
+// ⛔ `field_worker.read_code` (a worker's code), ⛔ `member.lookup` (does not exist; the epic's drill-down gate, superseded by F3 A —
+// `-523` item 2). 69 / 103 READ LIVE at `ad83cdd8`. `defaultRoleBundles` stays 13 — ⛔ no new role.
+export const PERMISSION_CATALOG_VERSION = 70 as const;
 
 /**
  * The grounded v1 seed keys (architecture + epic + PRD references only — see file
@@ -1689,6 +1698,11 @@ export const SEED_PERMISSION_KEYS = [
   // belonged to a member a NEW number on the SAME record, restoring them. district-dimension; `pariwar_admin` (+ derived super_admin —
   // the Panel's Q3 B). Appended at the END (the field-worker block's latest key) — ⛔ a reorder of the keys above.
   'field_worker.give_new_number',
+  // Story 13.4 (`2026-12-10-576` RP1; confirmed by the Panel's `-577` Q3 A) — the "Members brought in" page. `read_brought_in`: the
+  // per-member lines (F3 A's readers) + the code-allocation flags — `pariwar_admin` (+ derived super_admin). `read_brought_in_counts`: the
+  // counts page — `pariwar_admin` + `district_admin` (own district) (+ derived super_admin). Appended at the END — ⛔ a reorder.
+  'field_worker.read_brought_in',
+  'field_worker.read_brought_in_counts',
 ] as const;
 
 /** The literal union of the v1 seed keys (extends per-epic as keys are added). */

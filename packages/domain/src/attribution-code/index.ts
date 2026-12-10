@@ -4,7 +4,8 @@
 // (`apps/jobs/src/scheduler/field-worker-code-sms.ts`) — the repo-wide reach fence
 // (apps/api/tests/unit/attribution-code-reach-fence.test.ts, AT8 v2 ii) fails any other importer, and ⛔ other domain module
 // imports `../attribution-code/`. The export list is PINNED (tests/attribution-code/exports.test.ts); `assertTxBoundScope`
-// (tx-guard.ts) is module-private and ⛔ re-exported here.
+// (tx-guard.ts) is module-private and ⛔ re-exported here. Story 13.4 adds the "Members brought in" reads (`brought-in.ts`) — its
+// drill-down cursor codec stays module-private (the API never mints one).
 
 export {
   ATTRIBUTION_CODE_DENYLIST,
@@ -34,6 +35,24 @@ export {
   type FlagAllocationExhaustedInput,
   type ListAllocationFlagsInput,
 } from './flags.js';
+export {
+  BROUGHT_IN_DEFAULT_LIMIT,
+  BROUGHT_IN_MAX_LIMIT,
+  BROUGHT_IN_STANDINGS,
+  FEE_WINDOW_DAYS,
+  pageBroughtInMembers,
+  summariseBroughtIn,
+  type BroughtInCounts,
+  type BroughtInDistrictRow,
+  type BroughtInMemberLine,
+  type BroughtInMembersPage,
+  type BroughtInStanding,
+  type BroughtInStatusFilter,
+  type BroughtInSummary,
+  type BroughtInWorkerRow,
+  type PageBroughtInMembersInput,
+  type SummariseBroughtInInput,
+} from './brought-in.js';
 export {
   AttributionCaptureMismatchError,
   AttributionCodeAllocationExhaustedError,

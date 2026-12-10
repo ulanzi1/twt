@@ -180,15 +180,18 @@ describe('the 403 line depends on the screen (review CR11)', () => {
     history: 'fw.history.noAccess',
     requests: 'fw.requests.detail.noAccess',
     appeals: 'fw.appeals.noAccess', // Story 13.1f
+    // Story 13.4 (RP5) — the counts page (a District Admin who chose beyond their own district) and one worker's members (F3 A's readers).
+    broughtIn: 'fw.broughtIn.noAccess',
+    broughtInWorker: 'fw.broughtIn.worker.noAccess',
   };
 
   it.each(Object.entries(KEYS))('%s ⇒ %s, and it is a no-access guidance', (surface, key) => {
     expect(fieldWorkerGuidance(forbidden, surface as Surface)).toMatchObject({ noAccess: true, text: t(key) });
   });
 
-  it('the seven lines are seven different sentences (Story 13.1f adds the appeals), and none of the non-approval ones sends the admin to "approving"', () => {
+  it('the nine lines are nine different sentences (Story 13.1f adds the appeals, 13.4 the two "Members brought in" pages), and none of the non-approval ones sends the admin to "approving"', () => {
     const texts = Object.values(KEYS).map((k) => t(k));
-    expect(new Set(texts).size).toBe(7);
+    expect(new Set(texts).size).toBe(9);
     for (const key of ['fw.noAccessRegister', 'fw.noAccessFind', 'fw.noAccessCode', 'fw.history.noAccess', 'fw.requests.detail.noAccess']) expect(t(key)).not.toMatch(/approv/i);
   });
 

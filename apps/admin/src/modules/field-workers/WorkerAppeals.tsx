@@ -21,15 +21,16 @@ export function WorkerAppeals({ pariwarId, fieldWorkerId, worker, name }: { pari
   const [recording, setRecording] = useState(false);
   /** Story 13.3e — the appeal whose new-number form is open, and the save's outcome line (see the header: NOT keyed by the ending version). */
   const [givingFor, setGivingFor] = useState<string | null>(null);
-  const [newNumberDone, setNewNumberDone] = useState<string | null>(null);
+  /** The line, and the version the save restored the worker AT: the line is said only while the panel shows no LATER ending (an End in the same panel moves the version on). */
+  const [newNumberDone, setNewNumberDone] = useState<{ readonly text: string; readonly version: number } | null>(null);
   const doneRef = useRef<HTMLParagraphElement>(null);
-  useEffect(() => {
-    if (newNumberDone !== null) doneRef.current?.focus();
-  }, [newNumberDone]);
   const onNewNumberDone = (r: FieldWorkerLifecycleResult): void => {
     setGivingFor(null);
     setStale(null);
-    setNewNumberDone(`${t(r.current_state === 'active' ? 'fw.newNumber.done.active' : 'fw.newNumber.done.notActive', { name })} ${t('fw.actions.tell')}`);
+    setNewNumberDone({
+      text: `${t(r.current_state === 'active' ? 'fw.newNumber.done.active' : 'fw.newNumber.done.notActive', { name })} ${t('fw.actions.tell')}`,
+      version: r.state_event_version,
+    });
   };
   /**
    * The lodge's outcome, for the ENDING it was lodged against (review R3-6): an Undo in the same panel closes that appeal and moves the worker
@@ -41,6 +42,10 @@ export function WorkerAppeals({ pariwarId, fieldWorkerId, worker, name }: { pari
   const [stale, setStale] = useState<string | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
+  // Focus the line once it is said — unless the officer has moved focus elsewhere since the save began (a late answer must not pull it back).
+  useEffect(() => {
+    if (newNumberDone !== null) focusIfUnclaimed(doneRef.current, sectionRef.current);
+  }, [newNumberDone]);
   const problem = appeals.isError ? fieldWorkerGuidance(appeals.error, 'appeals') : null;
   useSignInRedirect(problem?.signIn === true);
   const items = appeals.data?.items ?? [];
@@ -55,9 +60,9 @@ export function WorkerAppeals({ pariwarId, fieldWorkerId, worker, name }: { pari
         {appeals.isPending && <p>{t('fw.loading')}</p>}
         {appeals.isSuccess && <p className="sr-only">{t(items.length === 0 ? 'fw.appeals.recordsNone' : items.length === 1 ? 'fw.appeals.recordsOne' : 'fw.appeals.recordsLoaded', { count: items.length })}</p>}
         {outcome !== null && outcome.endingVersion === worker.state_event_version && <p data-testid="fw-worker-appeals-outcome">{outcome.text}</p>}
-        {newNumberDone !== null && (
+        {newNumberDone !== null && worker.state_event_version <= newNumberDone.version && (
           <p ref={doneRef} tabIndex={-1} className="outline-none" data-testid="fw-new-number-done">
-            {newNumberDone}
+            {newNumberDone.text}
           </p>
         )}
       </div>

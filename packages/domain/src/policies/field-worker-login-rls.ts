@@ -11,7 +11,7 @@
 //     inserting a row for the wrong worker. TODAY four paths touch the table, all on purpose: sign-in ISSUANCE (the member verify's worker
 //     branch and the select step), the refresh route, logout (the chain revoke), and — Story 13.3e, re-examined under (a) / (b) below — the
 //     new-number route's DELETE of every row of ONE worker (keyed by the worker id AND its Pariwar, on the scope transaction, returning
-//     nothing — `deleteAllWorkerRefreshTokens`). Re-examine if (a) any route OUTSIDE those three reads or
+//     nothing — `deleteAllWorkerRefreshTokens`). Re-examine if (a) any route OUTSIDE those four reads or
 //     writes it; (b) any read is keyed by anything but the presented token's SHA-256 or the token's own (user, device) — a lookup by worker,
 //     user list or Pariwar is a new reader that would return another worker's row; (c) the refresh route is ever given a scope; or (d)
 //     `member_refresh_tokens` moves off its global carve-out — the two are meant to move together.

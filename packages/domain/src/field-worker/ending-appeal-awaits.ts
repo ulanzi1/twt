@@ -12,7 +12,7 @@
 // appeal table has its OWN `state_event_version` — the comparison is with `ending_event_version`, never that one; and the two tables are
 // joined explicitly by the caller (⛔ a correlated subquery with a same-named outer column — the Epic 6 Drizzle trap). Before 13.3e every
 // allowed appeal restored its worker in the same transaction (13.1f AD9), so no stored appeal matches unless 13.3e's decide wrote it.
-// Imports NOTHING from `commands.ts` or `read.ts` (both import this module).
+// Imports NOTHING from `commands.ts` or `ending-appeal-read.ts` (both import this module).
 
 import type pg from 'pg';
 

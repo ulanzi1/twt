@@ -10,8 +10,21 @@ import { randomUUID } from 'node:crypto';
 import { encryption, fieldWorker } from '@twt/domain';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { hasDatabase } from '../_setup.js';
+import { deleteAllWorkerRefreshTokens } from '../../../src/modules/auth/field-worker/field-worker-auth.repo.js';
+import { payloadHash } from '../../../src/modules/field-worker/write-support.js';
+import { hasDatabase, makeClient } from '../_setup.js';
 import { createHarness, errOf, json, type Client, type Harness, type Json } from './_registration-harness.js';
+
+// The writers a failure is injected into (the 13.3a `login-index-atomicity.spec.ts` shape): each delegates to the REAL one unless a test says
+// `mockRejectedValueOnce` — so every other leg of this file runs the real code. FILE-WIDE, which is why the mock sits at the top.
+vi.mock('@twt/domain', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@twt/domain')>();
+  return { ...actual, fieldWorker: { ...actual.fieldWorker, replaceLoginIndex: vi.fn(actual.fieldWorker.replaceLoginIndex) } };
+});
+vi.mock('../../../src/modules/auth/field-worker/field-worker-auth.repo.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../src/modules/auth/field-worker/field-worker-auth.repo.js')>();
+  return { ...actual, deleteAllWorkerRefreshTokens: vi.fn(actual.deleteAllWorkerRefreshTokens) };
+});
 
 const NAME = 'Newnumber Distinctive-Surname';
 const SIGNUP_P = randomUUID();
@@ -64,8 +77,8 @@ describe.skipIf(!hasDatabase)('Story 13.3e — a new number after an appeal allo
   const lastPayload = async (id: string) =>
     (await q<{ payload: Record<string, unknown> }>('SELECT payload FROM events_log WHERE stream_id = $1 ORDER BY event_version DESC LIMIT 1', [id]))[0]!.payload;
   const auditLines = (p: string, action: string) =>
-    q<{ action: string; resource_locator: string; request_payload_hash: string | null }>(
-      "SELECT action, resource_locator, request_payload_hash FROM audit_log_entries WHERE pariwar_id = $1 AND split_part(action, '_rolled_back', 1) = $2 ORDER BY seq",
+    q<{ action: string; resource_locator: string; request_payload_hash: string | null; actor_id: string | null; actor_role: string | null }>(
+      "SELECT action, resource_locator, request_payload_hash, actor_id, actor_role FROM audit_log_entries WHERE pariwar_id = $1 AND split_part(action, '_rolled_back', 1) = $2 ORDER BY seq",
       [p, action],
     );
   const memberHash = async (m: string) => (await encryption.mobileBlindIndex(m, h.deps.encryption)) as string;
@@ -208,6 +221,26 @@ describe.skipIf(!hasDatabase)('Story 13.3e — a new number after an appeal allo
       expect(h.logs()).not.toContain(mobile);
     });
 
+    it('I9: the audit line names the officer (actor_id, actor_role — a super admin\'s is super_admin) and its payload hash is the hash of the THREE IDS alone: no number, no hash of the number', async () => {
+      const w = await world();
+      const a = await awaiting(w);
+      const mobile = randomMobile();
+      expect((await give(w.pa.client, w, a, mobile)).statusCode).toBe(200);
+      const [line] = await auditLines(w.p, 'field_worker.give_new_number');
+      expect(line).toMatchObject({ action: 'field_worker.give_new_number', actor_id: w.pa.userId, actor_role: 'pariwar_admin' });
+      const ids = { field_worker_id: a.id, appeal_id: a.appealId, expected_ending_version: a.v };
+      expect(line!.request_payload_hash).toBe(payloadHash(ids));
+      // The equality above is the proof the number is absent; these show the hash MOVES when it is added (so the comparison can fail).
+      for (const leak of [e164(mobile), mobile, await memberHash(mobile), await loginHash(mobile), (await workerRow(a.id)).mobile_blind_index]) {
+        expect(line!.request_payload_hash, `leak ${leak.slice(0, 6)}…`).not.toBe(payloadHash({ ...ids, mobile: leak }));
+      }
+      // A super admin's act is attributed to the super admin, not to a Pariwar Admin.
+      const b = await awaiting(w);
+      expect((await give(w.sa.client, w, b, randomMobile())).statusCode).toBe(200);
+      const bLine = (await auditLines(w.p, 'field_worker.give_new_number')).find((l) => l.resource_locator.includes(b.id));
+      expect(bLine).toMatchObject({ actor_id: w.sa.userId, actor_role: 'super_admin' });
+    });
+
     it('SUSPENDED before the ending: restored suspended with its reason; PENDING_KYC: restored pending_kyc', async () => {
       const w = await world();
       const s = await awaiting(w, { before: 'suspended' });
@@ -305,6 +338,9 @@ describe.skipIf(!hasDatabase)('Story 13.3e — a new number after an appeal allo
       expect(await events(a.id)).toEqual(evBefore);
       const refused = await auditLines(w.p, 'field_worker.member_number_refused');
       expect(refused.map((l) => [l.action, l.resource_locator])).toEqual([['field_worker.member_number_refused', `field_worker/${a.id}`]]);
+      expect(refused[0]).toMatchObject({ actor_id: w.pa.userId, actor_role: 'pariwar_admin' });
+      // The line says THAT a member's number was refused — never WHICH number: the hash is of the three ids and a fixed word.
+      expect(refused[0]!.request_payload_hash).toBe(payloadHash({ pariwar_id: w.p, field_worker_id: a.id, refused: 'member_number' }));
       expect(await auditLines(w.p, 'field_worker.give_new_number')).toEqual([]);
       expect(h.logs()).not.toContain(taken);
       const ok = await give(w.pa.client, w, a, randomMobile());
@@ -336,6 +372,8 @@ describe.skipIf(!hasDatabase)('Story 13.3e — a new number after an appeal allo
       try {
         const r = await give(w.pa.client, w, a, randomMobile());
         expect(r.statusCode, r.body).toBe(500);
+        // The 500 is THE injected failure: the membership read was attempted (and rejected) — not some other crash that also answers 500.
+        expect(spy.mock.calls.some((x) => typeof x[0] === 'string' && x[0].trimStart().startsWith(MEMBER_READ))).toBe(true);
       } finally {
         spy.mockRestore();
       }
@@ -343,6 +381,7 @@ describe.skipIf(!hasDatabase)('Story 13.3e — a new number after an appeal allo
       try {
         const r = await give(w.pa.client, w, a, randomMobile());
         expect(r.statusCode, r.body).toBe(500);
+        expect(hmac).toHaveBeenCalledTimes(1); // the member-hash call was the one that failed: nothing after it ran
       } finally {
         hmac.mockRestore();
       }
@@ -400,6 +439,164 @@ describe.skipIf(!hasDatabase)('Story 13.3e — a new number after an appeal allo
     });
   });
 
+  // ── AC9 — the per-route denial set (checklist family 3; the 13.1f "R3-19 denial" shape) ─────────────────────────────────────────────
+
+  describe('the denial set, over HTTP (AC9)', () => {
+    it('R3-19 denial: no session ⇒ 401; another Pariwar’s admin ⇒ 404; a role without the key ⇒ 403; a District Admin of another district ⇒ 403; a worker-app token ⇒ 401; another Pariwar’s REAL worker id ⇒ the unknown-worker 403 — each with NO event, NO audit line, NO KMS call; CONTROL: the right officer ⇒ 200', async () => {
+      const w = await world();
+      const a = await awaiting(w);
+      const countEvents = async () => Number((await q<{ n: string }>('SELECT count(*)::text AS n FROM events_log WHERE stream_id = $1', [a.id]))[0]!.n);
+      const countLines = async (p: string) =>
+        Number(
+          (await q<{ n: string }>("SELECT count(*)::text AS n FROM audit_log_entries WHERE pariwar_id = $1 AND (action LIKE 'field_worker.give_new_number%' OR action LIKE 'field_worker.member_number_refused%')", [p]))[0]!.n,
+        );
+      // The spies are installed around EACH denied request only — the setup between them (sign-ins, other worlds) makes keyed hashes of its own.
+      const quiet = async <T,>(label: string, send: () => Promise<T>): Promise<T> => {
+        const hmac = vi.spyOn(h.deps.encryption.kms, 'computeHmac');
+        const enc = vi.spyOn(h.deps.encryption.kms, 'encryptDek');
+        try {
+          const out = await send();
+          expect(hmac, `${label}: no keyed hash`).not.toHaveBeenCalled();
+          expect(enc, `${label}: no seal`).not.toHaveBeenCalled();
+          return out;
+        } finally {
+          hmac.mockRestore();
+          enc.mockRestore();
+        }
+      };
+      {
+        const denied = async (send: () => Promise<{ statusCode: number; body: string }>, status: number, label: string): Promise<{ statusCode: number; body: string }> => {
+          const before = { events: await countEvents(), lines: await countLines(w.p) };
+          const r = await quiet(label, send);
+          expect(r.statusCode, `${label}: ${r.body}`).toBe(status);
+          expect(await countEvents(), label).toBe(before.events);
+          expect(await countLines(w.p), label).toBe(before.lines);
+          return r;
+        };
+        const mine = (c: Client) => () => give(c, w, a, randomMobile());
+        await denied(mine(makeClient(h.app)), 401, 'no session');
+        await denied(mine((await h.actor(h.freshPariwar(), 'pariwar_admin', 'pariwar', randomUUID())).client), 404, 'another Pariwar’s admin');
+        await denied(mine((await h.actor(w.p, 'helpline_operator', 'pariwar', w.p)).client), 403, 'a role without the key');
+        await denied(mine((await h.actor(w.p, 'district_admin', 'district', 'Gaya')).client), 403, 'a District Admin of another district');
+        // A worker-app token on an admin route: a Bearer token is not an admin session.
+        const appToken = await (async () => {
+          const m = randomMobile();
+          const id = await h.registered(w.pa.client, w.p, { name: NAME, mobile: m, district: 'Patna' });
+          expect((await h.approve(w.pa.client, w.p, id)).statusCode).toBe(200);
+          const v = await verify(m, 'denial-phone');
+          expect(v.body['sessionType']).toBe('field_worker_session');
+          return String(v.body['accessToken']);
+        })();
+        await denied(
+          () => h.app.inject({ method: 'POST', url: `/api/v1/p/${w.p}/field-workers/${a.id}/new-number`, payload: { mobile: randomMobile(), expected_ending_version: a.v }, headers: { origin: 'http://localhost:3001', 'idempotency-key': randomUUID(), authorization: `Bearer ${appToken}` } }),
+          401,
+          'a worker-app token',
+        );
+        // Another Pariwar's REAL worker id under THIS Pariwar's path: the same 403 as an id nobody holds, and that worker untouched.
+        const other = await world();
+        const foreign = await awaiting(other);
+        const foreignEvents = (await events(foreign.id)).length;
+        const viaForeign = await quiet('another Pariwar’s worker id', () => h.giveNewNumber(w.pa.client, w.p, foreign.id, { mobile: randomMobile(), expected_ending_version: foreign.v }));
+        const viaUnknown = await quiet('an unknown worker id', () => h.giveNewNumber(w.pa.client, w.p, randomUUID(), { mobile: randomMobile(), expected_ending_version: a.v }));
+        expect(viaForeign.statusCode, viaForeign.body).toBe(403);
+        expect(viaUnknown.statusCode, viaUnknown.body).toBe(403);
+        expect(errOf(viaForeign).code).toBe(errOf(viaUnknown).code);
+        expect((await workerRow(foreign.id)).current_state).toBe('terminated');
+        expect((await events(foreign.id)).length).toBe(foreignEvents);
+        expect(await countLines(other.p)).toBe(0);
+      }
+      // CONTROL — the right officer, on the same worker and the same path, is not refused for being in the wrong place.
+      const ok = await give(w.pa.client, w, a, randomMobile());
+      expect(ok.statusCode, ok.body).toBe(200);
+    });
+  });
+
+  // ── I2 — both or neither; the keyed writes touch THIS worker only ────────────────────────────────────────────────────────────────
+
+  describe('atomicity and scoping (I2; family 12(b))', () => {
+    /** A worker restored on a new number leaves nothing of a failed attempt behind, and the intent has its `_rolled_back` twin. */
+    async function expectUntouched(w: World, a: { id: string; oldMobile: string; appealId: string }, evBefore: string[], tokensBefore: number): Promise<void> {
+      const row = await workerRow(a.id);
+      expect(row.current_state).toBe('terminated');
+      expect(await events(a.id)).toEqual(evBefore);
+      expect(await indexRows(a.id)).toEqual([await loginHash(a.oldMobile)]); // the OLD sign-in row, not the new
+      expect(await fieldWorker.decryptFieldWorkerField(row.mobile_ciphertext, w.p, h.deps.encryption)).toBe(e164(a.oldMobile)); // the OLD number on the row
+      expect((await tokenRows(a.id)).length).toBe(tokensBefore); // the saved sign-ins are still there
+      expect((json(await h.appealsOf(w.pa.client, w.p, a.id))['items'] as Json[])[0]).toMatchObject({ awaits_new_number: true });
+      expect((await auditLines(w.p, 'field_worker.give_new_number')).map((l) => l.action)).toEqual(['field_worker.give_new_number', 'field_worker.give_new_number_rolled_back']);
+    }
+
+    it('the sign-in index write FAILS after the restore ⇒ 500 and NOTHING survives (the worker, its event, its number, its sign-in row, its saved sign-ins); the intent has its `_rolled_back` twin; CONTROL: the next attempt lands', async () => {
+      const w = await world();
+      const oldMobile = randomMobile();
+      const a = await awaiting(w, {
+        oldMobile,
+        beforeEnd: async () => {
+          expect((await verify(oldMobile, 'atomic-phone')).status).toBe(200); // a saved sign-in to lose
+        },
+      });
+      const evBefore = await events(a.id);
+      const tokensBefore = (await tokenRows(a.id)).length;
+      expect(tokensBefore).toBeGreaterThan(0);
+      vi.mocked(fieldWorker.replaceLoginIndex).mockRejectedValueOnce(new Error('forced sign-in index failure'));
+      const r = await give(w.pa.client, w, a, randomMobile());
+      expect(r.statusCode, r.body).toBe(500);
+      expect(vi.mocked(fieldWorker.replaceLoginIndex)).toHaveBeenCalled(); // the injected failure is the one that fired
+      await expectUntouched(w, a, evBefore, tokensBefore);
+      const ok = await give(w.pa.client, w, a, randomMobile());
+      expect(ok.statusCode, ok.body).toBe(200);
+      expect(await tokenRows(a.id)).toEqual([]);
+    });
+
+    it('the saved-sign-in DELETE fails after the restore AND the index replace ⇒ 500 and NOTHING survives — the restore and the index replace roll back with it; CONTROL: the next attempt lands', async () => {
+      const w = await world();
+      const oldMobile = randomMobile();
+      const a = await awaiting(w, {
+        oldMobile,
+        beforeEnd: async () => {
+          expect((await verify(oldMobile, 'atomic-phone-2')).status).toBe(200);
+        },
+      });
+      const evBefore = await events(a.id);
+      const tokensBefore = (await tokenRows(a.id)).length;
+      vi.mocked(deleteAllWorkerRefreshTokens).mockRejectedValueOnce(new Error('forced token delete failure'));
+      const r = await give(w.pa.client, w, a, randomMobile());
+      expect(r.statusCode, r.body).toBe(500);
+      await expectUntouched(w, a, evBefore, tokensBefore);
+      const ok = await give(w.pa.client, w, a, randomMobile());
+      expect(ok.statusCode, ok.body).toBe(200);
+    });
+
+    it('the saved-sign-in DELETE is scoped to THIS worker: another worker of the same Pariwar, and a worker of another Pariwar, keep their sessions', async () => {
+      const w = await world();
+      const oldMobile = randomMobile();
+      const a = await awaiting(w, {
+        oldMobile,
+        beforeEnd: async () => {
+          expect((await verify(oldMobile, 'scope-phone')).status).toBe(200);
+        },
+      });
+      const signedInWorker = async (world_: World): Promise<string> => {
+        const m = randomMobile();
+        const id = await h.registered(world_.pa.client, world_.p, { name: NAME, mobile: m, district: 'Patna' });
+        expect((await h.approve(world_.pa.client, world_.p, id)).statusCode).toBe(200);
+        const v = await verify(m, `scope-${id.slice(0, 6)}`);
+        expect(v.body['sessionType']).toBe('field_worker_session');
+        return id;
+      };
+      const sibling = await signedInWorker(w);
+      const stranger = await signedInWorker(await world());
+      const before = { a: (await tokenRows(a.id)).length, sibling: (await tokenRows(sibling)).length, stranger: (await tokenRows(stranger)).length };
+      expect(before.a).toBeGreaterThan(0);
+      expect(before.sibling).toBeGreaterThan(0);
+      expect(before.stranger).toBeGreaterThan(0);
+      expect((await give(w.pa.client, w, a, randomMobile())).statusCode).toBe(200);
+      expect(await tokenRows(a.id)).toEqual([]);
+      expect((await tokenRows(sibling)).length).toBe(before.sibling);
+      expect((await tokenRows(stranger)).length).toBe(before.stranger);
+    });
+  });
+
   // ── AC6 — the sign-in follows the number ────────────────────────────────────────────────────────────────────────────────────────
 
   describe('sign-in follows the number (AC6; QE3, QE4)', () => {
@@ -414,6 +611,11 @@ describe.skipIf(!hasDatabase)('Story 13.3e — a new number after an appeal allo
       const v = await verify(mobile);
       expect(v.status, JSON.stringify(v.body)).toBe(200);
       expect(v.body).toMatchObject({ sessionType: 'field_worker_session', fieldWorkerId: a.id, pariwarId: w.p });
+      // The OLD number no longer opens the worker app (T1): its sign-in row is gone, and the number belongs to the member who now holds it.
+      expect(await indexRows(a.id)).not.toContain(await loginHash(a.oldMobile));
+      const old = await verify(a.oldMobile, 'old-number-phone');
+      expect(old.body).not.toMatchObject({ sessionType: 'field_worker_session' });
+      expect(JSON.stringify(old.body)).not.toContain(a.id);
     });
 
     it('a session minted BEFORE the save is dead after it: refresh ⇒ 401 auth.invalid_refresh, `refresh.failure` (reason unknown), ⛔ `reuse_revoked`; CONTROL: the same token refreshed before the save worked', async () => {
@@ -462,10 +664,20 @@ describe.skipIf(!hasDatabase)('Story 13.3e — a new number after an appeal allo
     it('after an awaiting allowed: lodge again ⇒ 409 appeal_already_decided (no "refused" in its line); absent from the eligible list; the list and appealsOf carry awaits_new_number; after the save it is false', async () => {
       const w = await world();
       const a = await awaiting(w);
+      // CONTROL for the eligible list — a worker ended the same way, with NO appeal, IS listed for this reader; the awaiting one is not.
+      const bare = await h.registered(w.pa.client, w.p, { name: NAME, mobile: randomMobile(), district: 'Patna' });
+      expect((await h.approve(w.pa.client, w.p, bare)).statusCode).toBe(200);
+      expect((await h.terminate(w.da.client, w.p, bare, { reason_code: 'inactive', ended_on: await istDay() })).statusCode).toBe(200);
+      const lodgeLines = async () => (await auditLines(w.p, 'field_worker_ending_appeal.lodged')).length;
+      const lodgeBefore = await lodgeLines();
       const again = await h.lodgeAppeal(w.pa.client, w.p, a.id, { expected_ending_version: a.v, received_on: await istDay(), received_via: 'phone' });
       expect([again.statusCode, errOf(again).code]).toEqual([409, 'field_worker.appeal_already_decided']);
       expect(errOf(again).message).not.toMatch(/refused/);
+      // The HANDLER's pre-check refuses (its `allowed` arm): no audit intent and no `_rolled_back` twin. The domain's own count would answer
+      // the same 409 but only AFTER the audit wrapper wrote both lines.
+      expect(await lodgeLines()).toBe(lodgeBefore);
       const eligible = json(await h.listEligible(w.pa.client, w.p));
+      expect((eligible['items'] as Json[]).map((i) => i['field_worker_id'])).toContain(bare);
       expect((eligible['items'] as Json[]).map((i) => i['field_worker_id'])).not.toContain(a.id);
       const list = json(await h.listAppeals(w.pa.client, w.p));
       expect((list['items'] as Json[]).find((i) => i['appeal_id'] === a.appealId)).toMatchObject({ awaits_new_number: true });

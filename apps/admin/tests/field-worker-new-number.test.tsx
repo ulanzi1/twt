@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { FIELD_WORKER_UNDO_CAUSES } from '@twt/contracts';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, QueryObserver } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -28,7 +28,7 @@ vi.mock('../src/api/client.js', async (importOriginal) => {
 
 const { WorkerAppeals } = await import('../src/modules/field-workers/WorkerAppeals.js');
 const { UNDO_CAUSE_SUFFIX_KEY } = await import('../src/modules/field-workers/WorkerHistory.js');
-const { resolveEn: t } = await import('../src/modules/field-workers/i18n-en.js');
+const { resolveEn: t, FIELD_WORKER_EN_KEYS } = await import('../src/modules/field-workers/i18n-en.js');
 const { ApiError } = await import('../src/api/client.js');
 const hooks = await import('../src/api/hooks.js');
 
@@ -112,9 +112,12 @@ describe('Story 13.3e — the row and the form (AC10)', () => {
   });
 
   it('I7: "Record an appeal" is hidden while an allowed appeal on THIS ending waits (one appeal per ending counts it)', async () => {
-    renderPanel();
+    const { rerender } = renderPanel();
     await screen.findByTestId('fw-appeal-new-number');
     expect(screen.queryByTestId('fw-worker-appeals-record')).toBeNull();
+    // CONTROL (AC8's admin leg): the worker restored and ended AGAIN is on a NEW ending (version 6) that no appeal covers — the button is there.
+    rerender(ended(6));
+    expect(await screen.findByTestId('fw-worker-appeals-record')).toBeInTheDocument();
   });
 
   it('QE8: empty, or the two numbers different, sends NOTHING and says so on the right field; spaces are ignored in the match', async () => {
@@ -256,9 +259,12 @@ describe('Story 13.3e — the row and the form (AC10)', () => {
   });
 
   it('TR10: the form calls the client directly — no `useMutation` in NewNumberForm (a mutation keeps its variables: the typed number)', () => {
-    const src = readFileSync(resolve(__dirname, '../src/modules/field-workers/NewNumberForm.tsx'), 'utf8');
-    expect(src).not.toMatch(/useMutation\s*\(/);
-    expect(src).toMatch(/api\.giveFieldWorkerNewNumber\(/);
+    const raw = readFileSync(resolve(__dirname, '../src/modules/field-workers/NewNumberForm.tsx'), 'utf8');
+    // Comments stripped first (the header NAMES the ban), then ANY mention of the hook — a call, a generic call, an alias, a namespace.
+    const code = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    expect(code).not.toMatch(/useMutation/);
+    expect(code).not.toMatch(/\bMutationObserver\b|\bmutationCache\b/i);
+    // That the client IS called is proven by the legs above (the mock is hit with the typed number); a source match for it would pass on dead code.
   });
 });
 
@@ -268,5 +274,141 @@ describe('Story 13.3e — the history names every undo cause (AC10)', () => {
     expect(UNDO_CAUSE_SUFFIX_KEY.mistake).toBeNull();
     expect(t(UNDO_CAUSE_SUFFIX_KEY.appeal_allowed!)).toBe('after an appeal');
     expect(t(UNDO_CAUSE_SUFFIX_KEY.appeal_allowed_new_number!)).toBe('after an allowed appeal, on a new mobile number');
+  });
+});
+
+describe('Story 13.3e code review — the saving form, the success line, the live regions (chunk c patches)', () => {
+  it('while the save is IN FLIGHT both fields are read-only (an edit cannot be lost, the sent number is the saved one) and a second press sends NOTHING; CONTROL: they are editable before and after', async () => {
+    renderPanel();
+    await open();
+    type('9876543210', '9876543210');
+    expect(screen.getByTestId('fw-new-number-mobile')).not.toHaveAttribute('readonly');
+    let answer!: (r: unknown) => void;
+    giveFieldWorkerNewNumber.mockImplementationOnce(() => new Promise((ok) => { answer = ok; }));
+    save();
+    await waitFor(() => expect(giveFieldWorkerNewNumber).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId('fw-new-number-mobile')).toHaveAttribute('readonly');
+    expect(screen.getByTestId('fw-new-number-mobile-again')).toHaveAttribute('readonly');
+    save(); // the double press: the in-flight guard
+    save();
+    expect(giveFieldWorkerNewNumber).toHaveBeenCalledTimes(1);
+    await act(async () => answer(result()));
+    await screen.findByTestId('fw-new-number-done');
+    // CONTROL: a refusal returns the fields to the officer.
+    cleanup();
+    giveFieldWorkerNewNumber.mockRejectedValueOnce(new ApiError(409, 'field_worker.mobile_already_registered', 'x'));
+    renderPanel();
+    await open();
+    type('9876543210', '9876543210');
+    save();
+    await screen.findByTestId('fw-new-number-error');
+    expect(screen.getByTestId('fw-new-number-mobile')).not.toHaveAttribute('readonly');
+    expect(screen.getByTestId('fw-new-number-mobile-again')).not.toHaveAttribute('readonly');
+  });
+
+  it('the success line is said only while the panel shows no LATER ending: re-ending the worker in the same panel removes it (and the restored version still shows it)', async () => {
+    getFieldWorkerEndingAppealsOf.mockResolvedValue({ items: [appeal()] });
+    giveFieldWorkerNewNumber.mockResolvedValueOnce(result());
+    const { rerender } = renderPanel();
+    await open();
+    type('9876543210', '9876543210');
+    save();
+    await screen.findByTestId('fw-new-number-done'); // the identity has NOT refetched yet: the panel still shows version 4 — the line is said
+    rerender({ ...ended(5), current_state: 'active' }); // the restored version
+    expect(screen.getByTestId('fw-new-number-done')).toBeInTheDocument();
+    rerender(ended(6)); // ended AGAIN
+    expect(screen.queryByTestId('fw-new-number-done')).toBeNull();
+  });
+
+  it('success writes the 200 into the identity cache (state, district, version) BEFORE any refetch lands, as the sibling acts do; an absent identity is left absent', async () => {
+    giveFieldWorkerNewNumber.mockResolvedValueOnce(result('suspended'));
+    const { qc } = renderPanel();
+    const key = hooks.fieldWorkerIdentityKey(P, W);
+    // The client's `gcTime` is 0: an UNOBSERVED entry is dropped at once — hold it with a disabled observer (never fetches).
+    const hold = (c: typeof qc) => new QueryObserver(c, { queryKey: key, enabled: false }).subscribe(() => undefined);
+    const release = hold(qc);
+    qc.setQueryData(key, { current_state: 'terminated', district: 'Gaya', state_event_version: 4, extra: 'kept' });
+    await open();
+    type('9876543210', '9876543210');
+    save();
+    await screen.findByTestId('fw-new-number-done');
+    expect(qc.getQueryData(key)).toEqual({ current_state: 'suspended', district: 'Patna', state_event_version: 5, extra: 'kept' });
+    release();
+    cleanup();
+    giveFieldWorkerNewNumber.mockResolvedValueOnce(result());
+    const second = renderPanel();
+    const releaseSecond = hold(second.qc);
+    await open();
+    type('9876543210', '9876543210');
+    save();
+    await screen.findByTestId('fw-new-number-done');
+    expect(second.qc.getQueryData(key)).toBeUndefined();
+    releaseSecond();
+  });
+
+  it('the error line is a live region MOUNTED EMPTY with a keyed line: an identical repeated error is a NEW node (heard again); focus goes to the field the line is about', async () => {
+    renderPanel();
+    const form = await open();
+    expect(document.activeElement).toBe(screen.getByTestId('fw-new-number-mobile')); // opening puts the cursor in the first field
+    const region = within(form).getByRole('alert');
+    expect(region).toBeEmptyDOMElement();
+    save(); // empty — about the first field
+    const first = screen.getByTestId('fw-new-number-error');
+    expect(first).toHaveTextContent(t('fw.register.mobileRequired'));
+    expect(document.activeElement).toBe(screen.getByTestId('fw-new-number-mobile'));
+    save(); // the SAME line again
+    const second = screen.getByTestId('fw-new-number-error');
+    expect(second).toHaveTextContent(t('fw.register.mobileRequired'));
+    expect(second).not.toBe(first);
+    type('9876543210', '9876543211');
+    save(); // a mismatch — about the second field
+    expect(screen.getByTestId('fw-new-number-error')).toHaveTextContent(t('fw.newNumber.mismatch'));
+    expect(document.activeElement).toBe(screen.getByTestId('fw-new-number-mobile-again'));
+    // A server refusal about the number moves focus to the first field; a refusal about the screen (403) moves nothing.
+    type('9876543210', '9876543210');
+    screen.getByTestId('fw-new-number-mobile-again').focus();
+    giveFieldWorkerNewNumber.mockRejectedValueOnce(new ApiError(422, 'field_worker.mobile_invalid', 'x'));
+    save();
+    await screen.findByText(t('fw.err.mobileInvalid'));
+    expect(document.activeElement).toBe(screen.getByTestId('fw-new-number-mobile'));
+    screen.getByTestId('fw-new-number-mobile-again').focus();
+    giveFieldWorkerNewNumber.mockRejectedValueOnce(new ApiError(403, 'auth.forbidden', 'no'));
+    fireEvent.change(screen.getByTestId('fw-new-number-mobile'), { target: { value: '9876543211' } });
+    fireEvent.change(screen.getByTestId('fw-new-number-mobile-again'), { target: { value: '9876543211' } });
+    save();
+    await screen.findByText(t('fw.actions.noAccess.new_number'));
+    expect(document.activeElement).toBe(screen.getByTestId('fw-new-number-mobile-again'));
+  });
+
+  it('a LATE success does not pull focus back: if the officer moved focus elsewhere while the save was out, the line is said but focus stays; CONTROL: the on-time success focuses the line (above)', async () => {
+    const elsewhere = document.createElement('button');
+    elsewhere.textContent = 'elsewhere';
+    document.body.appendChild(elsewhere);
+    try {
+      renderPanel();
+      await open();
+      type('9876543210', '9876543210');
+      let answer!: (r: unknown) => void;
+      giveFieldWorkerNewNumber.mockImplementationOnce(() => new Promise((ok) => { answer = ok; }));
+      save();
+      await waitFor(() => expect(giveFieldWorkerNewNumber).toHaveBeenCalledTimes(1));
+      elsewhere.focus();
+      await act(async () => answer(result()));
+      const done = await screen.findByTestId('fw-new-number-done');
+      expect(done).toBeInTheDocument();
+      expect(document.activeElement).toBe(elsewhere);
+    } finally {
+      elsewhere.remove();
+    }
+  });
+
+  it('TR13: every new copy value of this story uses curly apostrophes (’), never a straight one, and never a straight double quote', () => {
+    const keys = FIELD_WORKER_EN_KEYS.filter((k) => /^fw\.(newNumber\.|appeals\.(allowIntro|awaitsNewNumber|done\.allowedAwaitsNumber|already)|history\.afterAppealNewNumber|actions\.noAccess\.new_number|err\.(numberBelongsToMemberUndo|appealAlreadyDecided))/.test(k));
+    expect(keys.length).toBeGreaterThanOrEqual(15); // the pin must cover the keys it names — a renamed prefix would silently pass an empty list
+    for (const k of keys) {
+      const v = t(k, { name: 'X', date: 'D', via: 'V', count: 1 });
+      expect(v, k).not.toMatch(/['"]/);
+    }
+    expect(t('fw.newNumber.stale')).toContain('’');
   });
 });

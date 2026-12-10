@@ -321,7 +321,7 @@ export function createFieldWorkerEndingAppealHandlers(deps: AppDeps) {
   }
 
   /**
-   * `GET …/ending-appeals/eligible` — AC15 (b): ended workers whose current ending has no open or refused appeal and whose hearer matches a
+   * `GET …/ending-appeals/eligible` — AC15 (b): ended workers whose current ending has no open, refused or allowed appeal (Story 13.3e, I7) and whose hearer matches a
    * hear key the reader holds — the Panel's counted ONLY from a non-`global` grant (a super admin can never lodge with it — AD9).
    */
   async function eligible(request: FastifyRequest, reply: FastifyReply) {

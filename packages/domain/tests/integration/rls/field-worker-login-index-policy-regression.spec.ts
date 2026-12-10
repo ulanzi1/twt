@@ -32,6 +32,43 @@ function insert(client: Client, v: { pariwar_id: string; field_worker_id: string
   return client.query(`INSERT INTO ${TABLE} (pariwar_id, field_worker_id, blind_index) VALUES ($1, $2, $3)`, [v.pariwar_id, v.field_worker_id, v.blind_index]);
 }
 
+/**
+ * Story 13.3e (code review, chunk d; checklist family 5) — the UPDATE policy's fail-closed legs. An UPDATE that the policy's USING clause hides
+ * does not RAISE: it touches 0 rows, so a plain "0 rows" assertion on the real table is vacuous (a row the test's own transaction inserted is
+ * invisible to a fresh backend, and a hidden row looks the same as a missing one). So the REAL policy's expressions are read from `pg_policies`
+ * and re-created on a `pg_temp` clone WITH a row on it and a permissive SELECT policy (visibility is then never the limiter), and the same
+ * statement is run under four scopes. `weaken` adds `… OR current_setting('app.pariwar_id', true) IS NULL` — the mutation the INSERT legs name.
+ */
+async function updatePolicyTouches(weaken: boolean): Promise<{ nullScope: number; emptyScope: number; foreign: number; own: number }> {
+  return onFreshBackend(async (client) => {
+    const { rows } = await client.query<{ qual: string; with_check: string }>(
+      `SELECT qual, with_check FROM pg_policies WHERE schemaname = current_schema() AND tablename = $1 AND cmd = 'UPDATE'`,
+      [TABLE],
+    );
+    expect(rows).toHaveLength(1);
+    const wide = (e: string): string => (weaken ? `(${e}) OR current_setting('app.pariwar_id', true) IS NULL` : e);
+    await client.query(`CREATE TEMP TABLE fw_upd (LIKE ${TABLE} INCLUDING DEFAULTS) ON COMMIT DROP`);
+    await client.query(`INSERT INTO fw_upd (pariwar_id, field_worker_id, blind_index) VALUES ($1, $2, 'h-old')`, [PARIWAR_A, randomUUID()]);
+    await client.query('ALTER TABLE fw_upd ENABLE ROW LEVEL SECURITY');
+    await client.query('ALTER TABLE fw_upd FORCE ROW LEVEL SECURITY');
+    await client.query('CREATE POLICY fw_upd_sel ON fw_upd FOR SELECT TO twt_app USING (true)');
+    await client.query(`CREATE POLICY fw_upd_upd ON fw_upd FOR UPDATE TO twt_app USING (${wide(rows[0]!.qual)}) WITH CHECK (${wide(rows[0]!.with_check)})`);
+    await client.query('GRANT SELECT ON fw_upd TO twt_app');
+    await client.query('GRANT UPDATE (blind_index) ON fw_upd TO twt_app');
+    await client.query('SET LOCAL ROLE twt_app');
+    expect(await scopeGuc(client)).toBeNull(); // a FRESH backend: the GUC was never set
+    const touched = async (): Promise<number> => (await client.query(`UPDATE fw_upd SET blind_index = 'h-new'`)).rowCount ?? -1;
+    const nullScope = await touched();
+    await client.query(`SELECT set_config('app.pariwar_id', '', true)`);
+    const emptyScope = await touched();
+    await client.query(`SELECT set_config('app.pariwar_id', $1, true)`, [PARIWAR_B]);
+    const foreign = await touched();
+    await client.query(`SELECT set_config('app.pariwar_id', $1, true)`, [PARIWAR_A]);
+    const own = await touched();
+    return { nullScope, emptyScope, foreign, own };
+  });
+}
+
 describe.skipIf(!hasDatabase)('field_worker_login_index — migration 0232 + RLS policy regression', { timeout: 20000 }, () => {
   setupLiveDb();
 
@@ -77,6 +114,14 @@ describe.skipIf(!hasDatabase)('field_worker_login_index — migration 0232 + RLS
     const r = await weakenedPolicyAdmits(TABLE, ['pariwar_id', 'field_worker_id', 'blind_index'], [PARIWAR_A, randomUUID(), 'h-weakened']);
     // ONLY the fresh-backend NULL leg can see this mutation; the empty-string leg stays green under it (the old "unset" leg was that one).
     expect(r).toEqual({ nullScopeAdmitted: true, emptyScopeAdmitted: false });
+  });
+
+  it('Story 13.3e — FAIL-CLOSED UPDATE: the REAL policy touches NO row under a NULL scope, an empty scope or another Pariwar\'s scope, and the row under its own (the control)', async () => {
+    expect(await updatePolicyTouches(false)).toEqual({ nullScope: 0, emptyScope: 0, foreign: 0, own: 1 });
+  });
+
+  it('Story 13.3e — the UPDATE NULL leg BITES: with `… OR current_setting(…) IS NULL` added to the policy, a NULL scope touches the row and the empty and foreign scopes still do not', async () => {
+    expect(await updatePolicyTouches(true)).toEqual({ nullScope: 1, emptyScope: 0, foreign: 0, own: 1 });
   });
 
   it('FORCE RLS; per-command SELECT + INSERT + UPDATE policies (13.3e); table grants: twt_app and twt_service SELECT + INSERT; twt_app UPDATE on blind_index ONLY', async () => {

@@ -430,7 +430,11 @@ describe('Story 13.1f — contract ↔ domain sync-guard and DTO shapes', () => 
     // Story 13.3e — the new-number request: strict; the mobile bounded (the route normalises it — 422 there); a positive version.
     expect(c.GiveFieldWorkerNewNumberRequest.safeParse({ mobile: '9876543210', expected_ending_version: 3 }).success).toBe(true);
     expect(c.GiveFieldWorkerNewNumberRequest.safeParse({ mobile: '9876543210' }).success).toBe(false);
+    // The bound is pinned on BOTH sides: exactly 64 is accepted, 65 is not (a `.max(10)` would pass the 65 leg alone). An EMPTY string passes the
+    // schema on purpose — the route's `normalizeMobile` judges it (422 `field_worker.mobile_invalid`), the form's own "required" check says it first.
+    expect(c.GiveFieldWorkerNewNumberRequest.safeParse({ mobile: 'x'.repeat(64), expected_ending_version: 3 }).success).toBe(true);
     expect(c.GiveFieldWorkerNewNumberRequest.safeParse({ mobile: 'x'.repeat(65), expected_ending_version: 3 }).success).toBe(false);
+    expect(c.GiveFieldWorkerNewNumberRequest.safeParse({ mobile: '', expected_ending_version: 3 }).success).toBe(true);
     expect(c.GiveFieldWorkerNewNumberRequest.safeParse({ mobile: '9876543210', expected_ending_version: 0 }).success).toBe(false);
     expect(c.GiveFieldWorkerNewNumberRequest.safeParse({ mobile: '9876543210', expected_ending_version: 3, mobile_again: '9876543210' }).success).toBe(false);
     expect(c.LodgeFieldWorkerEndingAppealRequest.safeParse({ expected_ending_version: 3, received_on: 'not-a-date', received_via: 'phone' }).success).toBe(true);

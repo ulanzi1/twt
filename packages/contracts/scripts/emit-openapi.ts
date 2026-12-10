@@ -5961,12 +5961,13 @@ registry.registerPath({
     '`field_worker.give_new_number` (pariwar_admin; a super admin too — decision 2026-12-09-573 Q3 B) at the worker\'s district. Only for an ' +
     'ENDED worker whose appeal against their CURRENT ending was allowed while their mobile number belonged to a member (the appeal\'s ' +
     '`awaits_new_number`; else 409 field_worker.new_number_not_awaited). `expected_ending_version` is the worker\'s `state_event_version` ' +
-    'as the screen showed it. The new number passes every check a registration makes of a number: a valid Indian mobile (422), not a ' +
+    'as the screen showed it. The new number passes the number checks of a registration: a valid Indian mobile (422), not a ' +
     'member\'s (409 field_worker.number_belongs_to_member — any membership, any Pariwar), not another live worker\'s in this Pariwar (409 ' +
     'field_worker.mobile_already_registered). Records `field_worker.ending_undone` (cause `appeal_allowed_new_number`): the worker returns ' +
     'on the SAME record as they were before the ending — the same state, suspension reason, district and code — on the new number; their ' +
     'worker-app sign-in moves to the new number and every saved sign-in is deleted. Nothing is sent to the worker. The response carries ' +
-    'no name, number or code.' +
+    'no name, number or code. A retry with a different number needs a fresh `Idempotency-Key`: the store keeps no body fingerprint, so the same key ' +
+    'replays the first 200 whatever the body says.' +
     fieldWorkerActNote,
   tags: ['field-workers'],
   request: { params: FieldWorkerParamsSchema, body: { content: jsonOf(GiveFieldWorkerNewNumberRequestSchema), required: true } },
@@ -6049,7 +6050,7 @@ registry.registerPath({
   path: '/api/v1/p/{pariwarId}/field-workers/ending-appeals/eligible',
   summary: 'Ended workers the reader can record an appeal for',
   description:
-    '`field_worker.read_ending_appeals`, the same district rule. Ended workers whose current ending has no open or refused appeal and whose ' +
+    '`field_worker.read_ending_appeals`, the same district rule. Ended workers whose current ending has no open, refused or allowed appeal and whose ' +
     'hearer matches a hear key the reader holds (a super admin\'s derived Panel key does not count). Each carries the ending\'s version (what ' +
     `the lodge names) and the NAME, behind ONE audit line per page. \`limit\` 1-${APPEAL_LIST_MAX} (default ${APPEAL_LIST_DEFAULT}). \`Cache-Control: no-store\`.`,
   tags: ['field-workers'],

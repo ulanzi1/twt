@@ -682,7 +682,14 @@ describe.skipIf(!hasDatabase)('Story 13.3d — one number, one role (live DB)', 
         ['trustee_panel', 'pa', w.tp, w.tp2],
       ] as const) {
         const mobile = randomMobile();
-        const ended = await workerIn(w, mobile, 'terminated', endedBy);
+        // The worker SIGNS IN while still active (the number is nobody's but theirs), so there are saved sign-ins to leave alone — a worker who
+        // never signed in has none, and "the sessions are untouched" would compare [] with [].
+        const active = await workerIn(w, mobile, 'active');
+        const signedIn = await verify(mobile);
+        expect(signedIn.body['sessionType'], hearer).toBe('field_worker_session');
+        const endRes = await h.terminate((endedBy === 'pa' ? w.pa : w.da).client, w.p, active.id, { reason_code: 'inactive', ended_on: await istDay() });
+        expect(endRes.statusCode, endRes.body).toBe(200);
+        const ended = { id: active.id, v: Number(json(endRes)['state_event_version']) };
         await seedMember(w.p, mobile);
         const lodged = await h.lodgeAppeal(lodger.client, w.p, ended.id, { expected_ending_version: ended.v, received_on: await istDay(), received_via: 'phone' });
         expect(lodged.statusCode, lodged.body).toBe(201);
@@ -691,6 +698,8 @@ describe.skipIf(!hasDatabase)('Story 13.3d — one number, one role (live DB)', 
         const rowBefore = await q('SELECT * FROM field_workers WHERE field_worker_id = $1', [ended.id]);
         const indexBefore = await q('SELECT * FROM field_worker_login_index WHERE field_worker_id = $1', [ended.id]);
         const tokensBefore = await q('SELECT * FROM field_worker_refresh_tokens WHERE field_worker_id = $1', [ended.id]);
+        expect(tokensBefore.length, `${hearer}: a saved sign-in exists to be left alone`).toBeGreaterThan(0);
+        expect(indexBefore.length, `${hearer}: the sign-in row exists to be left alone`).toBe(1);
         const r = await h.decideAppeal(decider.client, w.p, appealId, { outcome: 'allowed', decided_on: await istDay() });
         expect(r.statusCode, `${hearer}: ${r.body}`).toBe(200);
         expect(json(r)['worker'], hearer).toBeNull();
@@ -717,6 +726,15 @@ describe.skipIf(!hasDatabase)('Story 13.3d — one number, one role (live DB)', 
         expect(refused.statusCode, refused.body).toBe(200);
         expect(json(refused)['appeal']).toMatchObject({ state: 'refused', awaits_new_number: false });
         expect(dek).not.toHaveBeenCalled();
+        // POSITIVE CONTROL for "decrypts nothing" — the ALLOWED decision on a member's number DOES decrypt the stored number (the same spy).
+        const heldMobile = randomMobile();
+        const held = await workerIn(w, heldMobile, 'terminated', 'pa');
+        await seedMember(w.p, heldMobile);
+        const heldLodged = await h.lodgeAppeal(w.tp.client, w.p, held.id, { expected_ending_version: held.v, received_on: await istDay(), received_via: 'phone' });
+        dek.mockClear();
+        const heldAllowed = await h.decideAppeal(w.tp2.client, w.p, String(json(heldLodged)['appeal_id']), { outcome: 'allowed', decided_on: await istDay() });
+        expect(heldAllowed.statusCode, heldAllowed.body).toBe(200);
+        expect(dek).toHaveBeenCalled();
       } finally {
         dek.mockRestore();
       }
@@ -728,6 +746,36 @@ describe.skipIf(!hasDatabase)('Story 13.3d — one number, one role (live DB)', 
       expect(json(ok)['appeal']).toMatchObject({ state: 'allowed', awaits_new_number: false });
       expect(json(ok)['worker']).toMatchObject({ current_state: 'active' });
       expect((await workerRow(free.id)).current_state).toBe('active');
+    });
+
+    // Story 13.3e (I6; `-465` Q7 A is untouched) — `assertNumberFree` runs FIRST in the decision: the OLD number live again in this Pariwar refuses
+    // `allowed` (409 number_registered_again) EVEN WHEN a member also holds it — the record-as-allowed branch is never reached, the appeal stays
+    // OPEN. The check was pinned for the undo only; nothing pinned it for the decision once the member branch existed.
+    it('I6: a LIVE registration on the ended worker\'s number refuses the allowed decision (409 number_registered_again) even when a member also holds the number; the appeal stays open; CONTROL: once that registration is ended the same decision records as allowed and waiting', async () => {
+      const w = await world();
+      const mobile = randomMobile();
+      const ended = await workerIn(w, mobile, 'terminated', 'da');
+      // The number is registered again (the earlier ending SHOWN and SEEN — `previous_endings_seen` — and linked), BEFORE a member joins on it.
+      const again = await h.register(w.pa.client, w.p, { name: NAME, mobile, district: 'Patna', previous_endings_seen: true, link_to: ended.id });
+      expect(again.statusCode, again.body).toBe(201);
+      const liveId = String(json(again)['field_worker_id']);
+      await seedMember(w.p, mobile);
+      const lodged = await h.lodgeAppeal(w.pa.client, w.p, ended.id, { expected_ending_version: ended.v, received_on: await istDay(), received_via: 'phone' });
+      expect(lodged.statusCode, lodged.body).toBe(201);
+      const appealId = String(json(lodged)['appeal_id']);
+      const before = await events(ended.id);
+      const refused = await h.decideAppeal(w.pa2.client, w.p, appealId, { outcome: 'allowed', decided_on: await istDay() });
+      expect([refused.statusCode, errOf(refused).code]).toEqual([409, 'field_worker.number_registered_again']);
+      expect(await events(ended.id)).toEqual(before);
+      expect(await events(appealId)).toEqual(['field_worker_ending_appeal.lodged']); // still open: no `allowed` event
+      expect((await workerRow(ended.id)).current_state).toBe('terminated');
+      // CONTROL — end the live registration; the number is free of workers, a member still holds it: recorded as allowed, waiting.
+      const endLive = await h.terminate(w.pa.client, w.p, liveId, { reason_code: 'registered_in_error', ended_on: await istDay() });
+      expect(endLive.statusCode, endLive.body).toBe(200);
+      const ok = await h.decideAppeal(w.pa2.client, w.p, appealId, { outcome: 'allowed', decided_on: await istDay() });
+      expect(ok.statusCode, ok.body).toBe(200);
+      expect(json(ok)['appeal']).toMatchObject({ state: 'allowed', awaits_new_number: true });
+      expect(json(ok)['worker']).toBeNull();
     });
 
     it('AC7: an UNREADABLE stored number ⇒ the undo stops with 500 identity_unreadable, still terminated, no event — never restored on doubt', async () => {

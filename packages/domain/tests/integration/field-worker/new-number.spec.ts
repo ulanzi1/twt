@@ -37,7 +37,7 @@ import {
   FieldWorkerNewNumberNotAwaitedError,
   FieldWorkerProjectorInputError,
 } from '../../../src/field-worker/errors.js';
-import { replaceLoginIndex } from '../../../src/field-worker/login-index.js';
+import { insertLoginIndex, replaceLoginIndex } from '../../../src/field-worker/login-index.js';
 import { projectFieldWorkerTransition } from '../../../src/field-worker/project.js';
 import { pageAppealEligibleFieldWorkers } from '../../../src/field-worker/read.js';
 import { bindScopedDb } from '../../../src/db.js';
@@ -167,9 +167,12 @@ describe.skipIf(!hasDatabase)('Story 13.3e — allowed on a member’s number; r
     it('the appeal is `allowed` with undone_event_id null and restore awaits_new_number; the worker row, its stream and its index row are byte-identical', async () => {
       const v = await end();
       const appealId = await lodge(v);
+      // `registerReal` writes no sign-in row (the API's registration does): seed the worker's ONE row, or "byte-identical" compares [] with [].
+      await insertLoginIndex(c, { fieldWorkerId: worker, pariwarId: cast.P, blindIndex: 'login-old' });
       const before = await row(c, worker);
       const streamBefore = await streamTypes(c, worker);
       const indexBefore = await indexRows(c, worker);
+      expect(indexBefore).toEqual(['login-old']);
       await allowFieldWorkerEndingAppealAwaitingNumber(c, await decision(appealId));
       expect(await row(c, worker)).toEqual(before);
       expect(await streamTypes(c, worker)).toEqual(streamBefore);
@@ -212,7 +215,7 @@ describe.skipIf(!hasDatabase)('Story 13.3e — allowed on a member’s number; r
       expect(await appealAwaitingNewNumberLocked(c, cast.P, worker)).toBeNull();
     });
 
-    it('a refused appeal never awaits; a restored worker ended AGAIN does not make the old allowed appeal await (TR17)', async () => {
+    it('a refused appeal never awaits (the restored-then-ended-AGAIN cases are the two legs below)', async () => {
       const v = await end();
       const refused = await lodge(v);
       await refuseFieldWorkerEndingAppeal(c, await decision(refused));
@@ -220,7 +223,9 @@ describe.skipIf(!hasDatabase)('Story 13.3e — allowed on a member’s number; r
       expect(await getAppealAwaitingNewNumber(db(), cast.P, worker)).toBeNull();
     });
 
-    // AC3's pin — ONE predicate: a mutant of `awaitsNewNumberPredicate` must turn BOTH of the next two legs RED (the read, the command).
+    // AC3's pin — ONE predicate: a mutant of `awaitsNewNumberPredicate` turns BOTH of the next two legs RED (the read, the command). MUTATED in
+    // the 2026-12-10 code review: the predicate without its `state_event_version = ending_event_version` term fails both. The static half — that
+    // no reader carries a predicate of its own — is `tests/field-worker/new-number-surface.test.ts`.
     it('the READ leg: restored then ended again, the old allowed appeal is NOT waiting (the ending it was about is no longer current)', async () => {
       const { v, appealId } = await allowAwaiting();
       await restore(v);
@@ -288,6 +293,45 @@ describe.skipIf(!hasDatabase)('Story 13.3e — allowed on a member’s number; r
     });
   });
 
+  describe('the number writer is a scoped capability, not a leftover (rule (b′))', () => {
+    it('once the restore returns, the NUMBER writer is OFF again: in the same transaction an ended worker\'s number cannot change even with the other two writers on; CONTROL: with the number writer on too the same UPDATE lands', async () => {
+      const { v } = await allowAwaiting();
+      await restore(v); // sets the number writer ON inside the undo writer, and OFF again in its `finally`
+      const other = await registerReal(c, cast.P, { district: 'Patna', mobileBlindIndex: `other-${randomUUID()}` });
+      await terminateAtCurrentVersion(c, {
+        ...base(cast.P, cast.pa),
+        fieldWorkerId: other,
+        reasonCode: 'registered_in_error',
+        endedOn: await istToday(c),
+        authorization: actAuthorization('field_worker.terminate', cast.P, 'Patna', cast.pa),
+        appealHeardBy: 'trustee_panel',
+      });
+      const leak = (blind: string) =>
+        c.query(
+          `UPDATE field_workers SET current_state = 'pending_kyc', ended_on = NULL, state_reason_code = NULL, state_event_version = state_event_version + 1,
+                  mobile_ciphertext = 'enc:v1:leak', mobile_blind_index = $2 WHERE field_worker_id = $1`,
+          [other, blind],
+        );
+      const before = await row(c, other);
+      await c.query('SAVEPOINT writers');
+      await c.query("SET LOCAL app.field_worker_state_writer = 'on'");
+      await c.query("SET LOCAL app.field_worker_undo_writer = 'on'");
+      const refused = await caught(() => leak(`leak-${randomUUID()}`));
+      expect((refused as Error).message).toMatch(/mobile number changes only when a Pariwar Admin gives a new number/);
+      await c.query('ROLLBACK TO SAVEPOINT writers');
+      expect(await row(c, other)).toEqual(before);
+      // CONTROL — the same statement with the number writer ON as well is accepted: the refusal above was the number writer alone.
+      await c.query('SAVEPOINT writers_on');
+      await c.query("SET LOCAL app.field_worker_state_writer = 'on'");
+      await c.query("SET LOCAL app.field_worker_undo_writer = 'on'");
+      await c.query("SET LOCAL app.field_worker_number_writer = 'on'");
+      const blind = `leak-${randomUUID()}`;
+      expect((await leak(blind)).rowCount).toBe(1);
+      expect((await row(c, other)).mobile_blind_index).toBe(blind);
+      await c.query('ROLLBACK TO SAVEPOINT writers_on');
+    });
+  });
+
   describe('the refusals, in the order AC4 step 6 pins (each with its control)', () => {
     it('a second save after the first ⇒ FieldWorkerIllegalTransitionError (not terminated) — before the version or the appeal is judged', async () => {
       const { v } = await allowAwaiting();
@@ -305,6 +349,13 @@ describe.skipIf(!hasDatabase)('Story 13.3e — allowed on a member’s number; r
       expect(await restore(v)).toMatchObject({ state: 'pending_kyc' });
     });
 
+    it('the ORDER: a stale version with NO appeal waiting answers EndingChanged (the version is judged BEFORE the appeal); CONTROL: the current version answers NewNumberNotAwaited', async () => {
+      const v = await end(); // ended, no appeal at all — the appeal check alone would answer NotAwaited
+      expect(await caught(() => restore(v + 1))).toBeInstanceOf(FieldWorkerEndingChangedError);
+      expect(await caught(() => restore(v))).toBeInstanceOf(FieldWorkerNewNumberNotAwaitedError);
+      expect((await row(c, worker)).current_state).toBe('terminated');
+    });
+
     it('no allowed appeal waits (none at all; an OPEN one) ⇒ FieldWorkerNewNumberNotAwaitedError, nothing written', async () => {
       const v = await end();
       expect(await caught(() => restore(v))).toBeInstanceOf(FieldWorkerNewNumberNotAwaitedError);
@@ -318,25 +369,35 @@ describe.skipIf(!hasDatabase)('Story 13.3e — allowed on a member’s number; r
 
     it('a key other than give_new_number, a district other than the worker’s, a missing sealed number, a trustee actor ⇒ refused', async () => {
       const { v } = await allowAwaiting();
-      const wrongKey = restoreFieldWorkerOnNewNumber(c, {
-        ...base(cast.P, cast.pa),
-        fieldWorkerId: worker,
-        expectedEndingVersion: v,
-        authorization: auth('field_worker.undo_ending', PA, cast.P, cast.pa),
-        newMobile: NEW,
-      });
-      expect(await caught(() => wrongKey)).toBeInstanceOf(FieldWorkerProjectorInputError);
+      const rowBefore = await row(c, worker);
+      const streamBefore = await streamTypes(c, worker);
+      expect(
+        await caught(() =>
+          restoreFieldWorkerOnNewNumber(c, {
+            ...base(cast.P, cast.pa),
+            fieldWorkerId: worker,
+            expectedEndingVersion: v,
+            authorization: auth('field_worker.undo_ending', PA, cast.P, cast.pa),
+            newMobile: NEW,
+          }),
+        ),
+      ).toBeInstanceOf(FieldWorkerProjectorInputError);
       expect(await caught(() => restore(v, { district: 'Gaya' }))).toBeInstanceOf(FieldWorkerAuthorizationStaleError);
       expect(await caught(() => restore(v, { newMobile: { ciphertext: '', blindIndex: 'x' } }))).toBeInstanceOf(FieldWorkerProjectorInputError);
-      const trustee = restoreFieldWorkerOnNewNumber(c, {
-        ...base(cast.P, cast.pa, 'trustee'),
-        fieldWorkerId: worker,
-        expectedEndingVersion: v,
-        authorization: auth('field_worker.give_new_number', PA, cast.P, cast.pa),
-        newMobile: NEW,
-      });
-      expect(await caught(() => trustee)).toBeInstanceOf(FieldWorkerProjectorInputError);
-      expect((await row(c, worker)).current_state).toBe('terminated');
+      expect(
+        await caught(() =>
+          restoreFieldWorkerOnNewNumber(c, {
+            ...base(cast.P, cast.pa, 'trustee'),
+            fieldWorkerId: worker,
+            expectedEndingVersion: v,
+            authorization: auth('field_worker.give_new_number', PA, cast.P, cast.pa),
+            newMobile: NEW,
+          }),
+        ),
+      ).toBeInstanceOf(FieldWorkerProjectorInputError);
+      // Nothing of a refused attempt survives: not the row (the number columns included), not an event, not the sign-in row.
+      expect(await row(c, worker)).toEqual(rowBefore);
+      expect(await streamTypes(c, worker)).toEqual(streamBefore);
       expect(await restore(v)).toMatchObject({ state: 'pending_kyc' }); // CONTROL — the transaction is usable and the act lands
     });
 
@@ -362,7 +423,7 @@ describe.skipIf(!hasDatabase)('Story 13.3e — allowed on a member’s number; r
         payload: {
           from_state: 'active',
           to_state: 'suspended',
-          trigger: 'field_worker.suspend',
+          trigger: 'field_worker.suspend:under_review',
           actor: 'operator',
           reason_code: 'under_review',
           authorization: { permission_key: 'field_worker.suspend', role: 'pariwar_admin', grant: { dimension: 'pariwar', value: cast.P }, target: { dimension: 'district', value: 'Patna' }, catalog_version: 69 },
@@ -373,7 +434,9 @@ describe.skipIf(!hasDatabase)('Story 13.3e — allowed on a member’s number; r
         lockedRow: locked,
       };
       const types = await streamTypes(c, worker);
-      expect(await caught(() => projectFieldWorkerTransition(c, { ...suspendIn, newMobile: NEW }))).toBeInstanceOf(FieldWorkerProjectorInputError);
+      const refusedSuspend = await caught(() => projectFieldWorkerTransition(c, { ...suspendIn, newMobile: NEW }));
+      expect(refusedSuspend).toBeInstanceOf(FieldWorkerProjectorInputError);
+      expect((refusedSuspend as Error).message).toMatch(/newMobile belongs to the restore on a new number only/); // THIS reason, not a malformed payload
       expect(await streamTypes(c, worker)).toEqual(types);
 
       const v = await end();
@@ -401,7 +464,9 @@ describe.skipIf(!hasDatabase)('Story 13.3e — allowed on a member’s number; r
         lockedRow: ended,
       };
       const before = await streamTypes(c, worker);
-      expect(await caught(() => projectFieldWorkerTransition(c, undoIn))).toBeInstanceOf(FieldWorkerProjectorInputError);
+      const refusedUndo = await caught(() => projectFieldWorkerTransition(c, undoIn));
+      expect(refusedUndo).toBeInstanceOf(FieldWorkerProjectorInputError);
+      expect((refusedUndo as Error).message).toMatch(/carries the sealed new number/);
       expect(await streamTypes(c, worker)).toEqual(before);
       // An `appeal_allowed` undo (the hear key) carrying the pair is refused too.
       const hearUndo = {
@@ -413,8 +478,19 @@ describe.skipIf(!hasDatabase)('Story 13.3e — allowed on a member’s number; r
           authorization: { ...undoIn.payload.authorization, permission_key: 'field_worker.hear_ending_appeal_as_panel', role: 'trustee_panel' },
         },
       };
-      expect(await caught(() => projectFieldWorkerTransition(c, { ...hearUndo, newMobile: NEW }))).toBeInstanceOf(FieldWorkerProjectorInputError);
+      const refusedHear = await caught(() => projectFieldWorkerTransition(c, { ...hearUndo, newMobile: NEW }));
+      expect(refusedHear).toBeInstanceOf(FieldWorkerProjectorInputError);
+      expect((refusedHear as Error).message).toMatch(/newMobile belongs to the restore on a new number only/);
       expect(await streamTypes(c, worker)).toEqual(before);
+      // CONTROL — the SAME undo payload WITH the pair is accepted: the three refusals above were the pair's presence or absence, nothing else.
+      await projectFieldWorkerTransition(c, { ...undoIn, newMobile: NEW });
+      expect((await streamTypes(c, worker)).at(-1)).toBe('field_worker.ending_undone');
+      expect((await row(c, worker)).mobile_blind_index).toBe(NEW.blindIndex);
+      // CONTROL for the first refusal — the worker is active again; the SAME suspend payload WITHOUT the pair is accepted (the refusal at the
+      // top was the pair, nothing else in the payload; the schema-failure message would have said so — it was the trigger string, once).
+      const again = (await lockFieldWorkerRow(c, cast.P, worker))!;
+      await projectFieldWorkerTransition(c, { ...suspendIn, lockedRow: again });
+      expect((await streamTypes(c, worker)).at(-1)).toBe('field_worker.suspended');
     });
   });
 
@@ -430,7 +506,9 @@ describe.skipIf(!hasDatabase)('Story 13.3e — allowed on a member’s number; r
       await restore(v0);
       const v1 = await end();
       expect((await pageAppealEligibleFieldWorkers(db(), cast.P, { hearers: ['trustee_panel'] })).items.map((i) => i.fieldWorkerId)).toContain(worker);
-      await expect(lodge(v1)).resolves.toBeDefined();
+      // The NEW ending takes its own appeal: lodged, OPEN, on the new ending's version (not merely "did not throw").
+      const second = await lodge(v1);
+      expect(await getFieldWorkerEndingAppeal(db(), cast.P, second)).toMatchObject({ state: 'open', endingEventVersion: v1, awaitsNewNumber: false });
     });
   });
 

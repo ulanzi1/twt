@@ -525,4 +525,25 @@ describe('Story 13.1f — the remaining screen legs (AC12; 13.1d CR48)', () => {
     await waitFor(() => expect(getFieldWorkerLog).toHaveBeenCalledWith(P, W, { record: OLD }));
     expect(await within(linked).findByText(t('fw.history.event.field_worker.terminated'))).toBeInTheDocument();
   });
+
+  it('Story 13.3e — the history says each undo cause through WorkerHistory itself: a mistake none, an appeal "after an appeal", the new-number restore its OWN line (and never the plain appeal one)', async () => {
+    version = 2;
+    const undone = (cause: string, n: number) =>
+      logItem({ event_version: n, event_type: 'field_worker.ending_undone', to_state: 'active', cause, appeal_id: cause === 'mistake' ? null : OLD });
+    getFieldWorkerLog.mockImplementation(async () => ({
+      items: [undone('appeal_allowed_new_number', 4), undone('appeal_allowed', 3), undone('mistake', 2)],
+      next_after: null,
+    }));
+    await openWorker('active');
+    fireEvent.click(screen.getByTestId('fw-history-show'));
+    const list = await screen.findByTestId('fw-history-list');
+    const rows = Array.from(list.querySelectorAll('li')).map((li) => li.textContent ?? '');
+    const base = t('fw.history.event.field_worker.ending_undone');
+    const newNumber = rows.find((r) => r.includes(t('fw.history.afterAppealNewNumber')));
+    expect(newNumber).toBeDefined();
+    expect(newNumber).not.toContain(t('fw.history.afterAppeal'));
+    expect(rows.filter((r) => r.includes(`${base} ${t('fw.history.afterAppeal')}`) && !r.includes(t('fw.history.afterAppealNewNumber'))).length).toBe(1);
+    const mistake = rows.find((r) => r.includes(base) && !r.includes(t('fw.history.afterAppeal')) && !r.includes(t('fw.history.afterAppealNewNumber')));
+    expect(mistake).toBeDefined();
+  });
 });

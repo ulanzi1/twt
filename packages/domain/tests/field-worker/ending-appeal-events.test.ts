@@ -177,10 +177,17 @@ describe('the appeal event payload schemas (AD7, AD9, AD15; AC11)', () => {
     expect(parse(t, withOver(t, 'pariwar_admin', { restore: 'awaits_new_number' })).success).toBe(false);
     expect(parse(t, withOver(t, 'pariwar_admin', { undone_event_id: null, restore: 'restored' })).success).toBe(false);
     expect(parse(t, withOver(t, 'pariwar_admin', { undone_event_id: null, restore: 'later' })).success).toBe(false);
-    // The KEY stays required (`.nullable()`, never `.optional()`): an event without it is refused even when awaiting.
+    // The KEY stays required (`.nullable()`, never `.optional()`). Two shapes, because ONE of them cannot tell the two apart:
+    //  - awaiting WITHOUT the key is refused by the refinement under either schema (an `undefined` id is not `null`) — it proves nothing alone;
+    //  - the STORED shape (a uuid, no `restore`) with the key DELETED is the discriminating case: under `.optional()` the refinement sees
+    //    `restore` absent and an id that is not `null`, raises nothing, and the event would parse as a decision that names no undo.
     const noKey = withOver(t, 'pariwar_admin', { restore: 'awaits_new_number' });
     delete noKey['undone_event_id'];
     expect(parse(t, noKey).success).toBe(false);
+    const storedNoKey = withOver(t, 'pariwar_admin', {});
+    expect(storedNoKey).toHaveProperty('undone_event_id'); // the control: the stored shape HAS the key before it is deleted
+    delete storedNoKey['undone_event_id'];
+    expect(parse(t, storedNoKey).success).toBe(false);
   });
 
   it('AC2: `superseded` is NOT widened — it still REFUSES undone_event_id null and refuses a `restore` key (a supersede always follows an undo)', () => {

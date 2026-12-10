@@ -9,10 +9,14 @@
 // `mobileRef` guard, as the register page). A refusal that says the screen is out of date goes to the PANEL (`onStale`) — this form re-reads
 // the appeals and the worker, which unmounts it. On success this form refreshes what changed (no hook does on this path) and hands the
 // result to the panel, whose own status region says it (the refetch unmounts this form). English only (`-571` Q4 A).
-import type { FieldWorkerLifecycleResult } from '@twt/contracts';
+// Review (13.3e code review, chunk c): BOTH inputs are `readOnly` while the save is in flight — there is no correction route after a save, so the number
+// that was typed twice and sent is the number that is saved (an edit during the request used to be dropped silently, the sent number saved); the 200 is
+// written into the identity cache as the sibling acts do (a slow refetch must not show `terminated` under the success line); an error line is a live
+// region mounted EMPTY with a keyed line, so a repeated identical error is heard again, and focus goes to the field the error is about.
+import type { FieldWorkerIdentityResponse, FieldWorkerLifecycleResult } from '@twt/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import type { FormEvent, ReactElement } from 'react';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import * as api from '../../api/client.js';
 import {
@@ -55,6 +59,10 @@ export function NewNumberForm({
   const [again, setAgain] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<(Guidance & { readonly newNumberField?: NewNumberField }) | null>(null);
+  /** Bumped on every line shown, so the keyed line is a NEW node each time (an identical repeat is announced again). */
+  const [alertKey, setAlertKey] = useState(0);
+  const mobileInput = useRef<HTMLInputElement>(null);
+  const againInput = useRef<HTMLInputElement>(null);
   const attempt = useRef<AttemptKey | null>(null);
   const inFlight = useRef(false);
   const mobileRef = useRef('');
@@ -65,6 +73,19 @@ export function NewNumberForm({
   useSignInRedirect(problem?.signIn === true);
 
   const invalid = (f: NewNumberField): boolean => problem?.newNumberField === f;
+
+  // Opening the form puts the cursor in its first field (the button that opened it is gone).
+  useEffect(() => {
+    mobileInput.current?.focus();
+  }, []);
+
+  /** Say a line, and move focus to the field it is about (a line about the screen as a whole moves nothing). */
+  const show = (g: Guidance & { readonly newNumberField?: NewNumberField }): void => {
+    setAlertKey((k) => k + 1);
+    setProblem(g);
+    if (g.newNumberField === 'mobile') mobileInput.current?.focus();
+    else if (g.newNumberField === 'mobileAgain') againInput.current?.focus();
+  };
 
   const refresh = (all: boolean): void => {
     void qc.invalidateQueries({ queryKey: fieldWorkerIdentityKey(pariwarId, fieldWorkerId) });
@@ -78,8 +99,8 @@ export function NewNumberForm({
   const submit = (e: FormEvent): void => {
     e.preventDefault();
     if (inFlight.current) return;
-    if (mobile.trim() === '') return setProblem({ text: t('fw.register.mobileRequired'), newNumberField: 'mobile' });
-    if (squash(mobile) !== squash(again)) return setProblem({ text: t('fw.newNumber.mismatch'), newNumberField: 'mobileAgain' });
+    if (mobile.trim() === '') return show({ text: t('fw.register.mobileRequired'), newNumberField: 'mobile' });
+    if (squash(mobile) !== squash(again)) return show({ text: t('fw.newNumber.mismatch'), newNumberField: 'mobileAgain' });
     const body = { mobile, expected_ending_version: endingVersion };
     const key = attemptKey(attempt, { worker: fieldWorkerId, ...body });
     inFlight.current = true;
@@ -91,6 +112,10 @@ export function NewNumberForm({
         attempt.current = null;
         inFlight.current = false;
         setBusy(false);
+        // The sibling acts' shape: the act's own result moves the identity (state, district, version) before the refetch lands.
+        qc.setQueryData(fieldWorkerIdentityKey(pariwarId, fieldWorkerId), (old: FieldWorkerIdentityResponse | undefined) =>
+          old === undefined ? old : { ...old, current_state: r.current_state, district: r.district, state_event_version: r.state_event_version },
+        );
         refresh(true);
         onDone(r);
       },
@@ -106,7 +131,7 @@ export function NewNumberForm({
           onStale(g.text);
           return;
         }
-        setProblem(g);
+        show(g);
       },
     );
   };
@@ -119,8 +144,10 @@ export function NewNumberForm({
       </label>
       <input
         id={mobileId}
+        ref={mobileInput}
         className="rounded border px-2 py-1"
         value={mobile}
+        readOnly={busy}
         inputMode="tel"
         autoComplete="off"
         onChange={(e) => {
@@ -138,8 +165,10 @@ export function NewNumberForm({
       </label>
       <input
         id={againId}
+        ref={againInput}
         className="rounded border px-2 py-1"
         value={again}
+        readOnly={busy}
         inputMode="tel"
         autoComplete="off"
         onChange={(e) => {
@@ -150,11 +179,13 @@ export function NewNumberForm({
         aria-describedby={invalid('mobileAgain') ? errorId : undefined}
         data-testid="fw-new-number-mobile-again"
       />
-      {problem !== null && (
-        <p id={errorId} role="alert" className="text-status-fail-fg" data-testid="fw-new-number-error">
-          {problem.text}
-        </p>
-      )}
+      <div role="alert">
+        {problem !== null && (
+          <p key={alertKey} id={errorId} className="text-status-fail-fg" data-testid="fw-new-number-error">
+            {problem.text}
+          </p>
+        )}
+      </div>
       <button
         type="submit"
         className="self-start rounded bg-black px-3 py-1 text-white"

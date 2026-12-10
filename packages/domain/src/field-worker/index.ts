@@ -14,8 +14,9 @@
 // write entry point: nothing is written without a projector, and the projectors are not exported.
 // Story 13.1f — ⛔ re-exported either: the appeal's projector (ending-appeal-project.ts), its row lock (ending-appeal-lock.ts) and the
 // supersede after a slip's undo (ending-appeal-supersede.ts, called by `undoFieldWorkerEnding` only); and the undo's CORE and its stream
-// read stay MODULE-PRIVATE in commands.ts (`undoEndingLocked`, `readFieldWorkerStreamLocked` — TR17; a barrel-keys leg pins it). The two
-// exported undo writers are `undoFieldWorkerEnding` and `allowFieldWorkerEndingAppeal`. `export * from './commands.js'` also carries
+// read stay MODULE-PRIVATE in commands.ts (`undoEndingLocked`, `readFieldWorkerStreamLocked` — TR17; a barrel-keys leg pins it). The
+// exported undo writers are `undoFieldWorkerEnding` and `allowFieldWorkerEndingAppeal`, and — Story 13.3e — `restoreFieldWorkerOnNewNumber` (the restore
+// on a new number, which calls the core) and `allowFieldWorkerEndingAppealAwaitingNumber` (the appeal event only; no undo). `export * from './commands.js'` also carries
 // three helpers the appeal commands import from `./commands.js` directly: `istToday` (a clock read), `lockAppealForDecision` (two locks
 // and the decide checks — no write) and `verifiedSnapshot` (pure). None writes.
 // Story 13.3c — ⛔ re-exported either: the visit plan's projector (visit-plan-project.ts — `projectVisitPlanned` / `projectVisitTransition`).

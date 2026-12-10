@@ -24,6 +24,15 @@ function at(src: string, needle: string, file: string): number {
   return first;
 }
 
+/** The text from `from` up to `to` — and BOTH anchors must be found, in that order (an `indexOf` of -1 would otherwise widen the slice to the whole file and every order check would pass against the wrong text). */
+function between(src: string, from: string, to: string): string {
+  const i = src.indexOf(from);
+  expect(i, `anchor missing: ${from}`).toBeGreaterThanOrEqual(0);
+  const j = src.indexOf(to, i + from.length);
+  expect(j, `anchor missing after ${from}: ${to}`).toBeGreaterThan(i);
+  return src.slice(i, j);
+}
+
 function inOrder(file: string, needles: readonly string[], body?: (src: string) => string): void {
   const whole = code(file);
   const src = body ? body(whole) : whole;
@@ -47,7 +56,7 @@ describe('I9 — the number-role lock comes before the other side’s read and e
   it('the officer check itself: the member hash → lock → the membership read', () => {
     // Story 13.3e — the slice ends at the next export (`storedNumberHeldByMember`, the boolean core added after it).
     inOrder('field-worker/member-number-check.ts', ['await memberNumberIndexFor(', 'await lockNumberRole(client, memberIndex)', 'member.memberNumberHeld('], (s) =>
-      s.slice(s.indexOf('export async function memberHoldsNumber'), s.indexOf('export async function storedNumberHeldByMember')),
+      between(s, 'export async function memberHoldsNumber', 'export async function storedNumberHeldByMember'),
     );
   });
 
@@ -72,7 +81,7 @@ describe('I9 — the number-role lock comes before the other side’s read and e
   // either records the appeal as allowed and waiting for a new number, or restores as before. The check still comes first, `allowed` only.
   it('allowed appeal: the check (inside mutate, `allowed` only) → the awaiting-number record OR the allow command; the refusal path takes no check', () => {
     const file = 'field-worker/ending-appeal-handlers.ts';
-    const decide = (s: string) => s.slice(s.indexOf('async function decide('), s.indexOf('async function withdraw('));
+    const decide = (s: string) => between(s, 'async function decide(', 'async function withdraw(');
     inOrder(
       file,
       [
@@ -88,7 +97,11 @@ describe('I9 — the number-role lock comes before the other side’s read and e
     const src = decide(code(file));
     // The refusal arm: from the LAST `} else {` before the refuse call (the allowed arm has its own inner else).
     const refuseAt = src.indexOf('fieldWorker.refuseFieldWorkerEndingAppeal(');
-    const refuseArm = src.slice(src.lastIndexOf('} else {', refuseAt), refuseAt);
+    expect(refuseAt, 'the refuse call is missing from decide').toBeGreaterThan(0);
+    const elseAt = src.lastIndexOf('} else {', refuseAt);
+    expect(elseAt, 'the refusal arm has no `} else {` before the refuse call').toBeGreaterThanOrEqual(0);
+    const refuseArm = src.slice(elseAt, refuseAt);
+    expect(refuseArm.length).toBeGreaterThan(0);
     expect(refuseArm).not.toContain('storedNumberHeldByMember');
     expect(refuseArm).not.toContain('assertStoredNumberNotAMembers');
     expect(src).not.toContain('assertStoredNumberNotAMembers'); // 13.3d's interim refusal is gone from `decide`

@@ -4,7 +4,7 @@
 // asserted before it is the one that used to be destroyed), and has the control that the same path succeeds. RTL with the API client mocked
 // (the server's rules are the API specs').
 
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, QueryObserver } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -63,7 +63,7 @@ vi.mock('../src/api/client.js', async (importOriginal) => {
 const { FindWorkerPage, AppealsPage } = await import('../src/modules/field-workers/index.js');
 const { resolveEn: t } = await import('../src/modules/field-workers/i18n-en.js');
 const { ApiError } = await import('../src/api/client.js');
-const { createQueryClient } = await import('../src/api/hooks.js');
+const { createQueryClient, fieldWorkerIdentityKey, fieldWorkerListsKey, fieldWorkerLogKey, fieldWorkerEndingAppealsRoot } = await import('../src/api/hooks.js');
 
 const P = '11111111-1111-4111-8111-111111111111';
 const W = '00000000-0000-4000-8000-000000000001';
@@ -109,9 +109,9 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-function renderAppeals() {
+function renderAppeals(qc = createQueryClient()) {
   return render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={qc}>
       <AppealsPage pariwarId={P} />
     </QueryClientProvider>,
   );
@@ -440,6 +440,41 @@ describe('Story 13.3e (AC10) — an allowed decision on a number that now belong
       expect(text.split(t('fw.actions.tell')).length - 1, heardBy).toBe(1);
       expect(text).not.toMatch(/is restored/);
       expect(t('fw.appeals.done.allowedAwaitsNumber', { name: 'X' })).not.toContain(t('fw.actions.tell'));
+    }
+  });
+
+  it('the awaiting decision writes NOTHING to the identity cache and re-reads neither the lists nor the log (AC10 Decide); CONTROL: the decision that restored the worker DOES move the identity and re-read both', async () => {
+    const identity = fieldWorkerIdentityKey(P, W);
+    const before = { current_state: 'terminated', district: 'Patna', state_event_version: 4, extra: 'kept' };
+    for (const awaiting of [true, false]) {
+      cleanup();
+      listThenEmpty([listItem()]);
+      decideFieldWorkerEndingAppeal.mockResolvedValue(
+        awaiting
+          ? { appeal: appeal({ state: 'allowed', decided_on: '2026-11-06', awaits_new_number: true }), worker: null }
+          : { appeal: appeal({ state: 'allowed', decided_on: '2026-11-06' }), worker: { field_worker_id: W, district: 'Patna', current_state: 'active', state_reason_code: null, ended_on: null, state_event_version: 5 } },
+      );
+      const qc = createQueryClient();
+      // `gcTime` is 0 in the client: an unobserved entry is dropped at once — hold it with a disabled observer.
+      const release = new QueryObserver(qc, { queryKey: identity, enabled: false }).subscribe(() => undefined);
+      qc.setQueryData(identity, before);
+      const spy = vi.spyOn(qc, 'invalidateQueries');
+      renderAppeals(qc);
+      await openAct('allowed');
+      confirm();
+      await waitFor(() => expect(screen.getByTestId('fw-appeals-outcome')).toBeInTheDocument());
+      const keys = spy.mock.calls.map((c) => JSON.stringify((c[0] as { queryKey: unknown }).queryKey));
+      expect(keys, `awaiting=${String(awaiting)}`).toContain(JSON.stringify(fieldWorkerEndingAppealsRoot(P))); // both re-read the appeals
+      if (awaiting) {
+        expect(qc.getQueryData(identity)).toEqual(before);
+        expect(keys).not.toContain(JSON.stringify(fieldWorkerListsKey(P)));
+        expect(keys).not.toContain(JSON.stringify(fieldWorkerLogKey(P, W)));
+      } else {
+        expect(qc.getQueryData(identity)).toEqual({ ...before, current_state: 'active', state_event_version: 5 });
+        expect(keys).toContain(JSON.stringify(fieldWorkerListsKey(P)));
+        expect(keys).toContain(JSON.stringify(fieldWorkerLogKey(P, W)));
+      }
+      release();
     }
   });
 

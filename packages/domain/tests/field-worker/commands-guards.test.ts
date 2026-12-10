@@ -22,6 +22,8 @@ import {
   suspendFieldWorker,
   terminateFieldWorker,
   allowFieldWorkerEndingAppeal,
+  allowFieldWorkerEndingAppealAwaitingNumber,
+  restoreFieldWorkerOnNewNumber,
   undoFieldWorkerEnding,
 } from '../../src/field-worker/commands.js';
 import {
@@ -46,6 +48,7 @@ import {
   FieldWorkerIllegalTransitionError,
   FieldWorkerKycAlreadyCompletedError,
   FieldWorkerKycNotCompletedError,
+  FieldWorkerNewNumberNotAwaitedError,
   FieldWorkerProjectorInputError,
   FieldWorkerReasonInvalidError,
   FieldWorkerStateChangedError,
@@ -103,6 +106,10 @@ function classify(text: string): string {
   if (t.startsWith('SELECT event_type, payload, event_version FROM events_log')) return 'STREAM';
   if (t.startsWith("SELECT event_type, payload->>'from_state'")) return 'UNDONE EVENT';
   if (t.startsWith('SET LOCAL app.field_worker_undo_writer')) return t.includes("'on'") ? 'UNDO ON' : 'UNDO OFF';
+  // Story 13.3e (0235 rule (b')) — the NUMBER writer, nested inside the undo writer, for the restore on a new number ONLY; and the restore's
+  // re-check of the allowed appeal that waits for a number (the ONE predicate, `appealAwaitingNewNumberLocked`).
+  if (t.startsWith('SET LOCAL app.field_worker_number_writer')) return t.includes("'on'") ? 'NUMBER ON' : 'NUMBER OFF';
+  if (t.startsWith('SELECT field_worker_ending_appeals.appeal_id FROM field_worker_ending_appeals')) return 'AWAITING APPEAL';
   if (t.startsWith('SELECT 1 AS hit FROM field_worker_ending_appeals')) return 'PANEL REFUSED';
   if (t.startsWith('SELECT field_worker_id FROM field_worker_ending_appeals')) return 'APPEAL WORKER';
   if (t.includes('FROM field_worker_ending_appeals') && t.includes("state = 'open'") && t.endsWith('FOR UPDATE')) return 'OPEN APPEAL LOCK';
@@ -775,6 +782,8 @@ interface AppealStub {
   workerVersion?: number;
   /** R2B-12 — the worker the LOCKED appeal row names, when it is not the worker the unlocked read named (the stub's default: the same). */
   lockedAppealWorker?: string;
+  /** Story 13.3e — the restore's re-check finds NO allowed appeal waiting for a number (the stub's default: one waits). */
+  noAwaitingAppeal?: boolean;
 }
 /** A stub for a TERMINATED worker (ended from pending_kyc at version 2) and, when asked, its appeal. */
 function appealStub(o: AppealStub = {}): { client: pg.PoolClient; calls: string[] } {
@@ -840,6 +849,8 @@ function appealStub(o: AppealStub = {}): { client: pg.PoolClient; calls: string[
         return out([{ event_version: '2', heard_by: o.heardBy ?? 'trustee_panel', actor_id: ENDER, ended_on: '2026-11-02', reason_code: 'inactive', district: 'Patna' }]);
       case 'REASON READ':
         return out([{ state_reason_code: null }]);
+      case 'AWAITING APPEAL':
+        return out(o.noAwaitingAppeal === true ? [] : [{ appeal_id: APPEAL }]);
       case 'APPEAL APPEND':
         return out([{ event_id: EVENT_ID }]);
       case 'APPEAL UPDATE':
@@ -1202,5 +1213,169 @@ describe('Story 13.1f — the appeal (AD9): the lodge order, the decide lock ord
         expect(calls, label).toEqual([]);
       }
     });
+  });
+});
+
+// ── Story 13.3e (code review, chunk d) — the restore on a new number and the allow that waits for one, DB-free ─────────────────────────
+// What the live specs cannot cheaply force and the 13.1f matrix above never reached: the two NEW commands' statement ORDER (the worker lock
+// and the awaiting-appeal re-check come BEFORE the savepoint; the number writer is nested inside the undo writer), their refusal ORDER, their
+// guard (0) (refused before ANY statement), and that the allow touches the appeal ALONE.
+describe('Story 13.3e — restoreFieldWorkerOnNewNumber: statement order, check order, guard (0)', () => {
+  const GIVE_KEY = 'field_worker.give_new_number';
+  const NEW = { ciphertext: 'sealed-new-number', blindIndex: 'blind-new-number' };
+  const giver = (over: Record<string, unknown> = {}) => ({
+    ...staffBase(),
+    expectedEndingVersion: 2,
+    authorization: authAt('Patna', { key: GIVE_KEY }),
+    newMobile: NEW,
+    ...over,
+  });
+  const restore = (c: pg.PoolClient, over: Record<string, unknown> = {}) => restoreFieldWorkerOnNewNumber(c, giver(over) as never);
+
+  it('the order: LOCK → AWAITING APPEAL (both BEFORE the savepoint) → SAVEPOINT → LOCK → … → GUARD ON → UNDO ON → NUMBER ON → UPDATE → NUMBER OFF → UNDO OFF → GUARD OFF → RELEASE → REASON READ', async () => {
+    const { client, calls } = appealStub();
+    const r = await restore(client);
+    expect(r).toMatchObject({ state: 'pending_kyc', endedOn: null, appealId: APPEAL });
+    // The writer variables nest (UNDO outside, NUMBER inside) and are cleared inside-out; ONE UPDATE and ONE events append carry the restore.
+    const from = calls.indexOf('GUARD ON');
+    expect(calls.slice(from, calls.indexOf('GUARD OFF') + 1)).toEqual(['GUARD ON', 'UNDO ON', 'NUMBER ON', 'UPDATE', 'NUMBER OFF', 'UNDO OFF', 'GUARD OFF']);
+    expect(calls.filter((c) => c === 'UPDATE')).toHaveLength(1);
+    expect(calls.filter((c) => c === 'APPEND')).toHaveLength(1);
+    // The row lock and the awaiting-appeal re-check come BEFORE the savepoint (the header says so; a command that re-ordered them would
+    // judge the appeal in a window the lock does not cover).
+    expect(calls.indexOf('LOCK')).toBeLessThan(calls.indexOf('AWAITING APPEAL'));
+    expect(calls.indexOf('AWAITING APPEAL')).toBeLessThan(calls.indexOf('SAVEPOINT'));
+    expect(calls[0]).toBe('LOCK');
+    expect(calls.indexOf('APPEND')).toBeLessThan(calls.indexOf('GUARD ON'));
+    expect(calls.indexOf('RELEASE')).toBeGreaterThan(calls.indexOf('GUARD OFF'));
+    // No supersede and no Panel-refusal read: an allowed appeal is final, and the restore is not a slip's undo.
+    expect(calls).not.toContain('PANEL REFUSED');
+    expect(calls).not.toContain('APPEAL APPEND');
+  });
+
+  it('check order under the lock: not terminated ⇒ IllegalTransition BEATS a stale version BEATS "no appeal waits"; each stops before the savepoint and writes nothing', async () => {
+    // (1) not terminated, stale version AND no appeal waiting ⇒ IllegalTransition (the worker is the first fact).
+    let s = appealStub({ workerState: 'active', noAwaitingAppeal: true });
+    expect(await caught(() => restore(s.client, { expectedEndingVersion: 9 }))).toBeInstanceOf(FieldWorkerIllegalTransitionError);
+    expect(s.calls).toEqual(['LOCK']);
+    // (2) terminated, stale version AND no appeal waiting ⇒ EndingChanged — the old tab after "restored, then ended again".
+    s = appealStub({ noAwaitingAppeal: true });
+    expect(await caught(() => restore(s.client, { expectedEndingVersion: 9 }))).toBeInstanceOf(FieldWorkerEndingChangedError);
+    expect(s.calls).toEqual(['LOCK']);
+    // (3) terminated, current version, NO appeal waiting ⇒ NewNumberNotAwaited — after the re-check, still before the savepoint.
+    s = appealStub({ noAwaitingAppeal: true });
+    expect(await caught(() => restore(s.client))).toBeInstanceOf(FieldWorkerNewNumberNotAwaitedError);
+    expect(s.calls).toEqual(['LOCK', 'AWAITING APPEAL']);
+    // (4) no worker row at all ⇒ GenesisMissing, after one statement.
+    s = appealStub();
+    const missing = { query: async () => ({ rows: [], rowCount: 0, fields: [] }) } as unknown as pg.PoolClient;
+    expect(await caught(() => restore(missing))).toBeInstanceOf(FieldWorkerGenesisMissingError);
+    // CONTROL: the same input with an appeal waiting goes through.
+    s = appealStub();
+    await expect(restore(s.client)).resolves.toBeDefined();
+  });
+
+  describe('guard (0) — refused before ANY statement', () => {
+    const OTHER_ACTOR = '99999999-9999-4999-8999-999999999999';
+    const tampers: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
+      ['a non-human actor (system)', { actor: 'system' }],
+      ['a non-human actor (member)', { actor: 'member' }],
+      ['the trustee actor kind (this act is never the Panel\'s)', { actor: 'trustee' }],
+      ['a null actorId', { actorId: null }],
+      ['an empty actorId', { actorId: '' }],
+      ['an object LITERAL with the same fields (not verified)', { authorization: { ...authAt('Patna', { key: GIVE_KEY }) } }],
+      ['a wrong key (the slip undo\'s)', { authorization: authAt('Patna', { key: UNDO_KEY }) }],
+      ['the RIGHT key at the wrong DIMENSION (pariwar)', { authorization: keyAtPariwar(GIVE_KEY) }],
+      ['another actor\'s result', { authorization: authAt('Patna', { key: GIVE_KEY, actorId: OTHER_ACTOR }) }],
+      ['another Pariwar\'s result', { authorization: authAt('Patna', { key: GIVE_KEY, pariwarId: OTHER_P }) }],
+      ['a malformed expected version (1)', { expectedEndingVersion: 1 }],
+      ['a malformed expected version (NaN)', { expectedEndingVersion: Number.NaN }],
+      ['a malformed expected version (a fraction)', { expectedEndingVersion: 2.5 }],
+      ['no sealed number', { newMobile: undefined }],
+      ['a null sealed number', { newMobile: null }],
+      ['an empty ciphertext', { newMobile: { ciphertext: '', blindIndex: 'b' } }],
+      ['an empty blind index', { newMobile: { ciphertext: 'c', blindIndex: '' } }],
+      ['a non-string ciphertext', { newMobile: { ciphertext: 7, blindIndex: 'b' } }],
+      ['a non-string blind index', { newMobile: { ciphertext: 'c', blindIndex: 7 } }],
+    ];
+
+    it('the VALID input is not refused — the control that makes every refusal below mean something', async () => {
+      const { client, calls } = appealStub();
+      await restore(client); // a rejection fails the test
+      expect(calls.length).toBeGreaterThan(0);
+    });
+
+    it.each(tampers)('%s ⇒ FieldWorkerProjectorInputError, NOTHING sent', async (label, over) => {
+      const { client, calls } = appealStub();
+      await expect(restore(client, over), label).rejects.toBeInstanceOf(FieldWorkerProjectorInputError);
+      expect(calls, label).toEqual([]);
+    });
+  });
+});
+
+describe('Story 13.3e — allowFieldWorkerEndingAppealAwaitingNumber: the appeal ALONE', () => {
+  const awaitDecider = (over: Record<string, unknown> = {}) => ({
+    pariwarId: P,
+    appealId: fieldWorkerEndingAppealId(APPEAL),
+    auditId: AUDIT,
+    actor: 'trustee' as const,
+    actorId: STAFF,
+    authorization: panelAuth(STAFF),
+    decidedOn: '2026-11-03',
+    ...over,
+  });
+
+  it('it writes ONE appeal event and touches NOTHING of the worker: no worker UPDATE, no worker event, no writer variable of the worker', async () => {
+    const { client, calls } = appealStub();
+    const r = await allowFieldWorkerEndingAppealAwaitingNumber(client, awaitDecider() as never);
+    expect(r.appealId).toBe(APPEAL);
+    expect(calls.filter((c) => c === 'APPEAL APPEND')).toHaveLength(1);
+    expect(calls.filter((c) => c === 'APPEAL UPDATE')).toHaveLength(1);
+    for (const forbidden of ['UPDATE', 'APPEND', 'GUARD ON', 'UNDO ON', 'NUMBER ON', 'SAVEPOINT', 'STREAM', 'AWAITING APPEAL']) {
+      expect(calls, forbidden).not.toContain(forbidden);
+    }
+    // The decide lock order of 13.1f holds: the appeal's worker unlocked, THEN the worker lock, THEN the appeal lock.
+    expect(calls.slice(0, 3)).toEqual(['APPEAL WORKER', 'LOCK', 'APPEAL LOCK']);
+  });
+
+  it('an appeal that is OPEN on an ending that is not the worker\'s current one is corrupt ⇒ FieldWorkerProjectorInputError, nothing written', async () => {
+    for (const over of [{ workerVersion: 3 }, { workerState: 'active' }, { workerState: 'suspended', workerVersion: 4 }]) {
+      const { client, calls } = appealStub(over);
+      const e = await caught(() => allowFieldWorkerEndingAppealAwaitingNumber(client, awaitDecider() as never));
+      expect(e, JSON.stringify(over)).toBeInstanceOf(FieldWorkerProjectorInputError);
+      expect((e as Error).message, JSON.stringify(over)).toMatch(/not the worker.s current one/);
+      expect(calls, JSON.stringify(over)).not.toContain('APPEAL APPEND');
+      expect(calls, JSON.stringify(over)).not.toContain('UPDATE');
+    }
+    // CONTROL: the matching ending goes through.
+    await expect(allowFieldWorkerEndingAppealAwaitingNumber(appealStub().client, awaitDecider() as never)).resolves.toBeDefined();
+  });
+
+  it('guard (0) — a non-human actor, a null / empty actor id, a literal, a wrong key, the wrong dimension, another actor\'s or another Pariwar\'s authorization ⇒ refused, nothing sent', async () => {
+    const OTHER_ACTOR = '99999999-9999-4999-8999-999999999999';
+    const panelAt = (actorId: string, dimension: 'district' | 'pariwar', pariwarId: string = P): VerifiedAuthorization =>
+      authorize({
+        actorId,
+        grants: [{ ...TRUSTEE_GRANT, pariwarId, scopeValue: pariwarId }],
+        key: 'field_worker.hear_ending_appeal_as_panel',
+        resource: { dimension, value: dimension === 'district' ? 'Patna' : pariwarId, pariwarId },
+      })!;
+    const cases: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
+      ['system', { actor: 'system' }],
+      ['member', { actor: 'member' }],
+      ['null actorId', { actorId: null }],
+      ['empty actorId', { actorId: '' }],
+      ['an object LITERAL', { authorization: { ...panelAuth(STAFF) } }],
+      ['a wrong key (operator kind)', { authorization: authAt('Patna', { key: 'field_worker.terminate', actorId: STAFF }), actor: 'operator' }],
+      ['the right key at the PARIWAR dimension', { authorization: panelAt(STAFF, 'pariwar') }],
+      ['another actor\'s result', { authorization: panelAt(OTHER_ACTOR, 'district') }],
+      ['another Pariwar\'s result', { authorization: panelAt(STAFF, 'district', OTHER_P) }],
+      ['the Panel key with the operator kind', { actor: 'operator' }],
+    ];
+    for (const [label, over] of cases) {
+      const { client, calls } = appealStub();
+      await expect(allowFieldWorkerEndingAppealAwaitingNumber(client, awaitDecider(over) as never), label).rejects.toBeInstanceOf(FieldWorkerProjectorInputError);
+      expect(calls, label).toEqual([]);
+    }
   });
 });

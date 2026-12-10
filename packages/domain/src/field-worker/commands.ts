@@ -1000,7 +1000,7 @@ export interface RestoreFieldWorkerOnNewNumberInput extends FieldWorkerCommandBa
   newMobile: NewSealedMobile;
 }
 
-/** What the restore on a new number returns: the undo's result and the allowed appeal it closed out. */
+/** What the restore on a new number returns: the undo's result and the id of the allowed appeal it answered (that appeal's own event is never rewritten). */
 export interface FieldWorkerNewNumberResult extends FieldWorkerUndoResult {
   appealId: FieldWorkerEndingAppealId;
 }
@@ -1030,8 +1030,8 @@ export async function restoreFieldWorkerOnNewNumber(
   if (!Number.isSafeInteger(i.expectedEndingVersion) || i.expectedEndingVersion < 2) {
     throw new FieldWorkerProjectorInputError('[field_worker.ending_undone] the expected ending version is missing or malformed (Story 13.3e)');
   }
-  const m = i.newMobile as Partial<NewSealedMobile> | undefined;
-  if (m === undefined || typeof m.ciphertext !== 'string' || m.ciphertext.length === 0 || typeof m.blindIndex !== 'string' || m.blindIndex.length === 0) {
+  const m = i.newMobile as Partial<NewSealedMobile> | null | undefined;
+  if (m == null || typeof m.ciphertext !== 'string' || m.ciphertext.length === 0 || typeof m.blindIndex !== 'string' || m.blindIndex.length === 0) {
     throw new FieldWorkerProjectorInputError('[field_worker.ending_undone] the sealed new number is missing (Story 13.3e)');
   }
   const row = await lockFieldWorkerRow(client, i.pariwarId, i.fieldWorkerId);

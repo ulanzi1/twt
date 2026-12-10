@@ -4,6 +4,18 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: the landing of 13-3e-field-worker-number-change-after-allowed-appeal.md (2026-12-10, PR #386, `5af5d54d..22fd678a`, 8 commits, `scripts/land.sh 386`; `ci.yml` on the PR tip, run 48484682075: 42/42; `main`'s own run for the push, 48488843235: success, 42/42 on attempt 1)
+
+> Story 13.3e Task 8, written after the landing and after `main`'s run for the push finished green. Nothing new is deferred by the landing itself: the code review's items are `13.3e-CR-D1..D13` (below), and `13.3e-KD1` / `13.3e-KD2` stand, as their sections say. Their state at the landing, in one place:
+>
+> - `13.3e-KD1` (row `13-1e` copies `0235`'s guard body and does not scrub a worker whose appeal waits for a number) — NOT closed; no 8-year removal exists yet.
+> - `13.3e-KD2` (credit from the day the appeal is allowed) — NOT built; the credit rows `13-5` / `13-8` own it.
+> - `13.3e-CR-D1` (the same-number restore) — unreachable today; reachable when `13.3d-KD3` (a member "change mobile") lands, which now says so.
+> - `13.3e-CR-D3` (a spurious `field_worker_session.reuse_revoked` for a refresh in flight at the act) — NOT closed; the auth module's.
+> - Roster Row 26 has the new caller of the cross-Pariwar member read; ⚠ UNVERIFIED that the API's `servicePool` is `twt_service` in production.
+
+---
+
 ## Deferred from: create-story and the Panel ruling of 13-3e-field-worker-number-change-after-allowed-appeal.md (2026-12-09, `2026-12-09-572` / `-573`)
 
 - **13.3e-KD1 — row `13-1e` (the eight-year removal) meets the new number.** Story 13.3e's migration `0235` REPLACES `0207`'s guard

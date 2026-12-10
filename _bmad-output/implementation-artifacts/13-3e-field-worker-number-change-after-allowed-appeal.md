@@ -46,7 +46,7 @@ NUMBERS — read 2026-12-09 across every local and `origin` ref (after `git fetc
 
 # Story 13.3e: A Pariwar Admin Brings Back a Field Worker Whose Appeal Was Allowed, on a New Number
 
-Status: review
+Status: done
 
 ## ⭐⭐ WHAT THIS STORY IS, IN ONE PARAGRAPH
 
@@ -595,10 +595,11 @@ HMAC counts (1 / 2), registration's 3, the undo's 1 + 1 decrypt unchanged; capab
 
 - [x] **Task 7 — records at review** — story Change Log, File List, Completion Notes (what was mutated and what was not), ledger line; row → `review`.
 
-- [ ] **Task 8 — records at landing** (after the fast-forward, [[feedback_land_prs_by_fast_forward]])
-  - [ ] 8.1 Roster Row 64: a dated line — leg **(g) MET** (`13-3e` landed, PR / range / run ids); PQ1–PQ4's state in words (non-blocking). Row 26: the new
+- [x] **Task 8 — records at landing** (after the fast-forward, [[feedback_land_prs_by_fast_forward]])
+  - [x] 8.1 Roster Row 64: a dated line — leg **(g) MET** (`13-3e` landed, PR / range / run ids); PQ1–PQ4's state in words (non-blocking). Row 26: the new
     route's cross-Pariwar `member_identities` read joins 13.3d-CR-D1's gap. Row 48 (i) (or wherever keys are tracked): the new key, B(3) for `pariwar_admin` and `super_admin` (`-573` Q3 B).
-  - [ ] 8.2 `epics.md` 13.3e "built"; `deferred-work.md`: KD items; Change Log; row → `done`; ledger.
+  - [x] 8.2 `epics.md` 13.3e "built"; `deferred-work.md`: KD items; Change Log; row → `done`; ledger.
+    ⭐ DONE 2026-12-10, after the landing (PR #386, `5af5d54d..22fd678a`, 8 commits, `scripts/land.sh 386`; `ci.yml` on the PR tip, run 48484682075: 42/42; `main`'s own run for the push, 48488843235: success, 42/42 on attempt 1): roster Row 64 — (g) ✅ MET and the no-off-switch observation; Row 26 — the new caller of the cross-Pariwar member read; Row 48 (i) — the key for `pariwar_admin` and `super_admin`; `epics.md` — built; `deferred-work.md` — the landing section; this file — Status done, the Change Log; sprint-status — row `done`, ledger `2026-12-10c`.
 
 ## Dev Notes
 
@@ -918,7 +919,7 @@ Records:
 
 **Verification after the patches (2026-12-10, the story's own :5434 container, tree = `e83c94cf` + the patches, committed as `7238afba`):** typecheck clean in contracts, domain, admin, api; lint clean in the same four; `contracts:check-openapi-determinism` ✓ (the YAML diff is the two descriptions); the repo gates pass (microcopy, field-worker-state, field-worker-ending-appeal, domain-invariants, access-wrapper, governance-boundary, schema, friction); suites: contracts 1,944, admin 2,713, domain 609 files / 9,639 tests (1 skipped), api 295 files / 4,033 tests (1 skipped) — all passed, ONE run each. ⚠ NOT run: `ci:local` (ADR-0047 cl.2) after these edits — the 42/42 in the Completion Notes is the pre-review tree. The mutants above were run one at a time, each restoring its file; no backup file remains.
 
-Row stays `review`: `done` means LANDED on `main` (Task 8 is still owed), and a record is never written ahead of its evidence.
+Row stayed `review` until it landed: `done` means LANDED on `main`, and a record is never written ahead of its evidence. ⭐ 2026-12-10: LANDED (PR #386), `main`'s own run green — row `done` (v1.5).
 
 ### Change Log
 
@@ -944,3 +945,4 @@ Row stays `review`: `done` means LANDED on `main` (Task 8 is still owed), and a 
 - **v1.4 — 2026-12-10** — BUILT by `bmad-dev-story 13.3e` (Opus 5.5): Tasks 0.1–7 done (Task 8 owed at landing); migration 0235, key
   `field_worker.give_new_number` (catalog 69), route `POST …/new-number`, error `new_number_not_awaited`, the recorded-allowed decide, the admin form;
   15 mutants RED; `ci:local` 42/42 on a fresh container. Status `ready-for-dev → review`. Not committed.
+- **v1.5 — 2026-12-10** — CODE REVIEW and LANDING. A chunked three-layer `bmad-code-review` (domain / API / admin / tests): 0 decision-needed, 19 patch, 13 defer, about 66 dismissed; BigDev chose "apply every patch" — all 19 applied (commit `7238afba`; one optional sub-item declined: 0235's guard message); the findings and the records `22fd678a`. LANDED on `main` by fast-forward (PR #386, `5af5d54d..22fd678a`, 8 commits, `scripts/land.sh 386`; `ci.yml` on the PR tip, run 48484682075: 42/42; `main`'s own run for the push, 48488843235: success, 42/42 on attempt 1). Task 8 done; Status `review → done`.

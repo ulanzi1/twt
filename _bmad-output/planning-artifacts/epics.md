@@ -8784,7 +8784,8 @@ told of the new number or sent their code on it.
 > and the offline copy's next-day countdown. Row `13-3f` → `review`.
 > **2026-12-11 — the Panel ruled the second note's PQ1 (`2026-12-11-581`, option C) and the story was REOPENED and BUILT (v1.13, Task 6):**
 > a person the Trust has removed carries the line "Membership: no longer a member" and shows no days left — never the reason; the erased line is
-> never marked; a reinstatement ends it. Device pass run on Pixel_9 afterwards (story v1.14; TalkBack not run). Row `13-3f` stays `review`.
+> never marked; a reinstatement ends it. Device pass run on Pixel_9 afterwards (story v1.14; TalkBack not run).
+> **2026-12-11 — LANDED** on `main` by fast-forward: PR #390, `34f18d46..eeecc568`, 22 commits, SHAs unchanged, `scripts/land.sh 390`. `ci.yml` on the PR tip: attempt 1 RED on one test in a file this story does not touch (`wa-signup-step-render` AC8, the iOS announce-timing assertion — the same one the 3.18 landing recorded; 3 of 3 green locally), attempt 2 of the same run, same tip, 42/42 (run 48815340531); `main`'s own run for `eeecc568` 42/42 on attempt 1 (run 48826316331). `code-escrow-mirror` red on the push, as on every push to `main`. Row `13-3f` → `done`.
 
 As a field worker helping a teacher finish joining, I want to see which joining steps each person has done, so that I help with the one
 they are stuck on and gently ask for the joining fee while there is time.

@@ -35,6 +35,8 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 > Built on `story/13-3f-field-worker-joining-checklist`; ⛔ merged. Each item is NOT closed unless it says so.
 >
+> **LANDED 2026-12-11** on `main` by fast-forward: PR #390, `34f18d46..eeecc568`, 22 commits, SHAs unchanged, `scripts/land.sh 390`. `ci.yml` on the PR tip: attempt 1 RED on one test in a file this story does not touch (`wa-signup-step-render` AC8, the iOS announce-timing assertion — the same one the 3.18 landing recorded; 3 of 3 green locally), attempt 2 of the same run, same tip, 42/42 (run 48815340531); `main`'s own run for `eeecc568` 42/42 on attempt 1 (run 48826316331). `code-escrow-mirror` red on the push, as on every push to `main`. Closed by the landing: KD1 (told; silence, ⛔ approval), KD2 (discharged by CR-P3), CR2-D3 (discharged by the build, `-581`). STILL OPEN: 13.3f-KD3's English-on-device and TalkBack legs (TalkBack non-blocking, `-568`), KD4 (an observation; nothing in production), 13.3b-CR-O2, CR2-D1, CR2-D2, CR4-D1.
+>
 > - **13.3f-KD1 — OWED, a TOLD line (⛔ a question).** The next field-worker Panel note must TELL the Panel BigDev's reading of `-580` for
 >   the case it did not cover: a person whose photos could not be read while the photos route is closed for their cohort sees the same
 >   line, "Identity checked: the Trust could not confirm it yet" (BigDev 2026-12-11: "Same C line, told"). Built that way (DL3 step 5).

@@ -4,7 +4,7 @@ baseline_commit: 0776ddce1834726cb105c1edefd03350c01bd610
 
 # Story 13.3f: The Field Worker Sees a Joining Checklist for Each Person — and No Longer Sees Their Contributions
 
-Status: review
+Status: done
 
 > Created 2026-12-10 (BigDev: "yes, create it"). Builds two Trustee rulings of the same day on the worker's own app (row `13-3b`'s
 > surfaces): [`2026-12-10-579`](../../.decision-log.md#decision-2026-12-10-579) (the checklist, Q1–Q4 A) and
@@ -814,6 +814,8 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 13.3f`, 2026-12-11, in the 
 
 ## Change Log
 
+- v1.17 (2026-12-11) — LANDED on `main` by fast-forward: PR #390, `34f18d46..eeecc568`, 22 commits, SHAs unchanged, `scripts/land.sh 390`. `ci.yml` on the PR tip: attempt 1 RED on one test in a file this story does not touch (`wa-signup-step-render` AC8, the iOS announce-timing assertion — the same one the 3.18 landing recorded; 3 of 3 green locally), attempt 2 of the same run, same tip, 42/42 (run 48815340531); `main`'s own run for `eeecc568` 42/42 on attempt 1 (run 48826316331). `code-escrow-mirror` red on the push, as on every push to `main`. Status and row 13-3f → `done` (done only at the fast-forward). Not run before landing: `ci:local`, TalkBack (non-blocking, `-568`); `ci.yml` was the gate. Still OPEN, not this
+  story's: CR4-D1 (the counts and 13.4's officer standing include a removed person; Story 13.5's), CR2-D1 / CR2-D2 (deferred, low), 13.3b-CR-O2. The worker's list stays behind `field_worker_people_list` (default off); roster Row 64's go-live legs are untouched. The earlier "not landed" sentences in this file are as written at the time.
 - v1.16 (2026-12-11) — the ONE remaining open item CLOSED: BigDev, asked to confirm or revert the second flag-text edit and its two re-pinned hashes (Task 6.0), said *"close the
   remaining open item"* — recorded in his words; the session reads it as CONFIRMED as written. No text, hash or code changed; the two `capability-bar.test.ts` comments and Task 6.0 / the
   Completion Notes now say "given". Still open and NOT this item: CR4-D1 (deferred, Story 13.5's), TalkBack (non-blocking, `-568`), `ci:local` / `ci.yml` on the new tip (nothing pushed). Row stays `review`.

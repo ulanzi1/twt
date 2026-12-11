@@ -448,6 +448,9 @@ CR2-D3, which is carried as an addition to the owed TELL (KD1), not as a questio
   terminated/withdrawn person, and "waiting for the Trust's check" turning into "not yet" after a termination (death is made uniform and
   TOLD at T3; termination is not). Carry it to the next field-worker Panel note beside KD1 as a TELL; no code change unless BigDev wants the
   countdown hidden for removed people (a DL4 change).
+  **RECLASSIFIED 2026-12-11:** on re-running the Panel gate this is a QUESTION, ⛔ a TELL (hiding or showing a word changes what the worker can
+  learn about a removed person). Written as PQ1 (options A as built / B / C; our reading C — BigDev 2026-12-11, the wording "Membership: no longer a member") in `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-11-13-3f-removed-person-and-closed-route.md` — WRITTEN, ⛔ SENT. KD1 rides in the same
+  note as T1. No code change either way unless the Panel rules B or C.
 
 Dismissed (12, not written as items): a rejected resolver promise cached for the page (the seam catches everything; a throw ⇒ 500 is the
 read convention); `documents_unreadable` + a resend answer other than `route_closed`/`awaiting_review` reading `waiting_for_check`

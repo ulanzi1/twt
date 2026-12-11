@@ -15,6 +15,9 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 >   shows one more day (names and countdown alike). Reason: 13.3b's recorded I11 residual; stamp before send, for both at once.
 > - **13.3f-CR2-D3** — the countdown is state-blind and a terminated person's identity word moves "waiting" → "not yet"; neither was TOLD to the
 >   Panel. Reason: DL1–DL7 confirmed as written. Carry as a TELL beside KD1 in the next field-worker Panel note.
+>   **RECLASSIFIED 2026-12-11 (note written, ⛔ SENT):** not a TELL — a QUESTION (PQ1). Hiding or showing either word changes what the worker
+>   can learn about a removed person (the Panel's gate: what the Trust discloses), so it is put as options A (as built) / B / C with our reading C (BigDev, 2026-12-11: the stages exist to get the person to finish joining and pay, so a worker told nothing keeps chasing a removed person; wording "Membership: no longer a member").
+>   Carried in `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-11-13-3f-removed-person-and-closed-route.md`. Closed only when that note goes out AND is answered.
 
 ## Deferred from: dev-story of 13-3f-field-worker-joining-checklist.md (2026-12-11, build `8136e876`, baseline `0776ddce`; ⛔ landed)
 
@@ -24,6 +27,7 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 >   the case it did not cover: a person whose photos could not be read while the photos route is closed for their cohort sees the same
 >   line, "Identity checked: the Trust could not confirm it yet" (BigDev 2026-12-11: "Same C line, told"). Built that way (DL3 step 5).
 >   No such note exists yet; this item is closed only when one goes out carrying it.
+>   **2026-12-11: the note now EXISTS — WRITTEN, ⛔ SENT** (T1 in `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-11-13-3f-removed-person-and-closed-route.md`). Still OPEN: "told" is recorded only once it has been sent.
 > - **13.3f-KD2 — the story's AC1 text is behind DL3 (two phrases), the code follows DL3.** AC1 says the "photos asked again" person read
 >   with NO resolver is `not_yet`; DL3 step 5 (v1.7, after `-580`) sends a CLOSED route — and no resolver is CLOSED — to
 >   `could_not_confirm`, as AC1's own "route CLOSED → `could_not_confirm`" fixture does. AC1 also says a `deathReported: true` mutant

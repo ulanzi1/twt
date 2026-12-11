@@ -1288,7 +1288,7 @@ export function createFieldWorkerClient(opts: MemberAuthClientOptions) {
     async logout(accessToken: string): Promise<void> {
       await call(`${FIELD_WORKER_AUTH_BASE}/logout`, FieldWorkerFullSession.optional(), {}, false, 'POST', accessToken);
     },
-    /** The worker's own district and code, and (Story 13.3b) the four counts — `null` while the people list is off (the worker's bearer). */
+    /** The worker's own district and code, and (Story 13.3b) the counts (three since 13.3f) — `null` while the people list is off (the worker's bearer). */
     me(): Promise<FieldWorkerHome> {
       return call('/api/v1/field-worker/me', FieldWorkerSelfHome, undefined, true, 'GET');
     },

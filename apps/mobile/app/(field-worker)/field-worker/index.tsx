@@ -8,9 +8,9 @@
 // planned" ONLY when the list cannot be hiding a later visit — a list that was cut at three (or derived from one after a write: the
 // phone's `nextVisitsPartial` marker) and now filters to nothing says nothing; only the entry when `nextVisits` is `null` (the server
 // could not read it — `-567`) or a SAVED copy has none (a 13.3b-era copy — I10); and the entry "Plan and see visits" (the visits screen).
-// Story 13.3b (Task 3.1; AC10): while `/me` (or its snapshot) carries `counts`, the FOUR COUNTS (Latin digits, `formatCount`), the line
+// Story 13.3b (Task 3.1; AC10): while `/me` (or its snapshot) carries `counts`, the THREE COUNTS (four until 13.3f — Latin digits, `formatCount`), the line
 // "This is not a payment statement." and "See the people" (the people page); while `counts` is `null` (the people list is off in this
-// Pariwar) none of the three — and the people page's offline copy is cleared. ⛔ Anyone else's name or details on THIS screen.
+// Pariwar) none of those — and the people page's offline copy is cleared. ⛔ Anyone else's name or details on THIS screen.
 //
 // OFFLINE (AC10): the home query runs with `retry: false` and `gcTime: 0` (TR6 — the shared persister would keep nothing useful and is
 // plaintext). While it is in flight the worker's OWN snapshot (if fresh — 24 h) is shown with its "last updated" line, then replaced by

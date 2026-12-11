@@ -47,7 +47,7 @@ interface Person {
   /** A KYC row (the identity step). */
   readonly kyc?: { strength?: Strength; trusteeVerified?: boolean; name?: string; source?: 'manual' | 'digilocker' };
   /** Story 13.3f — the checklist's record steps (seeded through the shared helpers; `tx` required). */
-  readonly tc?: 'valid' | 'revoked' | 'marketing_only';
+  readonly tc?: 'valid' | 'revoked' | 'marketing_only' | 'granted_in_future' | 'revoked_in_future';
   readonly posting?: boolean;
   readonly nominees?: boolean;
   readonly medical?: boolean;
@@ -140,6 +140,18 @@ async function seedPerson(client: pg.PoolClient, p: string, o: Person, tx?: Tx):
       });
     }
     if (o.tc === 'marketing_only') await seedConsentRecord(tx, p, { subjectId: memberId, consentType: 'marketing' });
+    // 13.3f review CR2-P3 — the time bounds `granted_at <= now() < revoked_at` (both fixtures sit a day AHEAD of the DB clock — ⛔ a JS-clock tie; the past side of each bound is the fixed-date `revoked` fixture).
+    if (o.tc === 'granted_in_future') {
+      await seedConsentRecord(tx, p, { subjectId: memberId, consentType: 'tc_acceptance', grantedAt: new Date(Date.now() + 86_400_000) });
+    }
+    if (o.tc === 'revoked_in_future') {
+      await seedConsentRecord(tx, p, {
+        subjectId: memberId,
+        consentType: 'tc_acceptance',
+        grantedAt: new Date('2026-01-01T00:00:00Z'),
+        revokedAt: new Date(Date.now() + 86_400_000),
+      });
+    }
     if (o.posting) await seedMemberPosting(tx, p, memberId, 'Jaipur');
     if (o.nominees) await seedNomineeDeclaration(tx, p, memberId, { ensureMember: false });
     if (o.medical) await seedMedical(tx, p, memberId);
@@ -636,6 +648,10 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
         (t) => ({ joinedOn: addDays(t, -30), termsAccepted: true, nomineesGiven: true, healthFormFilled: true, fee: 'not_paid_optional', feeDaysLeft: 0 })],
       ['unpaid at D+31', { code, state: 'lock-in', joined: { type: 'member.joining_submitted', at: istLate(addDays(today, -31)) } },
         (t) => ({ joinedOn: addDays(t, -31), termsAccepted: true, nomineesGiven: true, healthFormFilled: true, fee: 'not_paid_optional', feeDaysLeft: null })],
+      // CR2-P2 — a Submit stamped AHEAD of the DB's IST day (clock skew / a back-office stamp): the plain subtraction says 31, the wire's
+      // strict 0–30 refuses it (⇒ a 500 on `/me/members`); `LEAST(30, …)` caps it. A mutant dropping the `LEAST` is RED here.
+      ['unpaid, the Submit stamped a day AHEAD of the DB day', { code, state: 'lock-in', joined: { type: 'member.joining_submitted', at: istEarly(addDays(today, 1)) } },
+        (t) => ({ joinedOn: addDays(t, 1), termsAccepted: true, nomineesGiven: true, healthFormFilled: true, fee: 'not_paid_optional', feeDaysLeft: 30 })],
       ['erased after Submit, unpaid, inside the 30 days', { code, state: 'lock-in', kyc: typedIn, joined: { type: 'member.joining_submitted', at: istEarly(addDays(today, -3)) } },
         (t) => ({ nameCiphertext: null, joinedOn: addDays(t, -3), termsAccepted: null, workplaceGiven: null, nomineesGiven: null, healthFormFilled: null, identity: 'not_yet', fee: 'not_paid_optional', feeDaysLeft: 27 })],
     ];
@@ -689,19 +705,22 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
     await asApp(client, p);
     const [open] = await walk(client, p, code, undefined, async () => false);
     expect(open).toEqual(expected(person, o, { identity: 'new_photos_needed' }));
-    // ⚠ AC1's text says "→ not_yet" here; DL3 step 5 (v1.7, `-580`) sends a CLOSED route to `could_not_confirm` — as the route-CLOSED
-    // fixture above, and no resolver ⇒ CLOSED. Recorded in the story's Debug Log.
+    // DL3 step 5 (v1.7, `-580`) sends a CLOSED route to `could_not_confirm` — as the route-CLOSED fixture above, and no resolver ⇒ CLOSED
+    // (AC1's text says the same since 13.3f-CR-P3 corrected it).
     const [closed] = await walk(client, p, code);
     expect(closed).toEqual(expected(person, o, { identity: 'could_not_confirm' }));
   });
 
-  it('13.3f Task 0.4 (a) — LOCKSTEP: each step fragment ⇔ its accessor (terms on the DB clock, revoked, another consent type, another Pariwar)', async () => {
+  it('13.3f Task 0.4 (a) — LOCKSTEP: each step fragment ⇔ its accessor (terms on the DB clock — revoked, granted or revoked in the future — another consent type, another Pariwar)', async () => {
     const { client, tx } = getTx();
     const fixtures: Person[] = [
       { code: '700023' },
       { code: '700023', tc: 'valid' },
       { code: '700023', tc: 'revoked' },
       { code: '700023', tc: 'marketing_only' },
+      // CR2-P3 — the two time bounds: not yet granted ⇒ no; revoked only LATER ⇒ still yes.
+      { code: '700023', tc: 'granted_in_future' },
+      { code: '700023', tc: 'revoked_in_future' },
       { code: '700023', posting: true },
       { code: '700023', nominees: true },
       { code: '700023', medical: true },
@@ -735,6 +754,6 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
       seen.health += Number(accessor.h);
     }
     // CONTROL — each side saw both answers.
-    expect(seen).toEqual({ terms: 2, workplace: 2, nominees: 2, health: 2 });
+    expect(seen).toEqual({ terms: 3, workplace: 2, nominees: 2, health: 2 });
   });
 });

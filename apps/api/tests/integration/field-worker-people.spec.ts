@@ -6,8 +6,9 @@
 // `field_worker_people_list` version written directly (the `_joining-fee-flag.ts` precedent — the flip API's ladder tests the flip).
 // ⚠ The flag cache (5 s per Pariwar): a version is seeded BEFORE the first read of its Pariwar; every test mints fresh Pariwars.
 // Story 13.3f (AC4) — each line is the joining checklist (ten fields); the counts are three. `seedPerson` gains the checklist's records
-// (terms, a posting, a nominee, a health form) and an identity act; the photos route is OPEN here (`KYC_MANUAL_FALLBACK_ENABLED`
-// defaults on and no `kyc_manual_fallback` version is seeded), so "new photos needed" on the wire proves the route passes the seam.
+// (terms, a posting, a nominee, a health form) and an identity act; the photos route is SEEDED per Pariwar (`freshPariwar({ route })`,
+// 13.3f review CR2-P1 — a persisted `kyc_manual_fallback` version, ⛔ the config default): OPEN for "new photos needed", a `lock-in`
+// canary for the CLOSED word — either proves the route passes the seam in the right polarity.
 
 import { randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
@@ -109,7 +110,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
     await teardown(t);
   }, 60_000);
 
-  async function freshPariwar(o: { list?: 'full' | 'off' | 'rolled_back' | 'canary' } = {}): Promise<string> {
+  async function freshPariwar(o: { list?: 'full' | 'off' | 'rolled_back' | 'canary'; route?: 'open' | 'closed' } = {}): Promise<string> {
     const pid = randomUUID();
     pariwars.push(pid);
     await t.pool.query(
@@ -122,6 +123,22 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
         `INSERT INTO feature_flag_versions (flag_key, pariwar_id, version, cohort_definition, state, fallback_default, owner, dead_by, effective_from, effective_until, rationale)
            VALUES ('field_worker_people_list', $1, $2, '{"clauses":[]}'::jsonb, $3, false, 'solo-builder', '2027-12-31', now() - interval '1 minute', NULL, 'Story 13.3b test')`,
         [pid, featureFlags.DEFAULT_FLAG_VERSION + 1, o.list],
+      );
+    }
+    // 13.3f review (CR2-P1) — the photos route, SEEDED, never left to `KYC_MANUAL_FALLBACK_ENABLED`'s default. The flag is named for the
+    // CUTOVER (`kyc_manual_fallback` enabled = DigiLocker only = the route CLOSED): `open` is a persisted `off` version (a persisted
+    // version, ⛔ the config default, decides); `closed` is a `canary` version whose one clause matches only `lock-in`, so a
+    // `pending-valid` person in the same Pariwar stays OPEN — the cohort is read per member state, once per state.
+    if (o.route !== undefined) {
+      await t.pool.query(
+        `INSERT INTO feature_flag_versions (flag_key, pariwar_id, version, cohort_definition, state, fallback_default, owner, dead_by, effective_from, effective_until, rationale)
+           VALUES ('kyc_manual_fallback', $1, $2, $3::jsonb, $4, false, 'solo-builder', '2027-12-31', now() - interval '1 minute', NULL, 'Story 13.3f review test')`,
+        [
+          pid,
+          featureFlags.DEFAULT_FLAG_VERSION + 1,
+          JSON.stringify({ clauses: o.route === 'closed' ? [{ dimension: 'member_state', op: 'eq', values: ['lock-in'] }] : [] }),
+          o.route === 'closed' ? 'canary' : 'off',
+        ],
       );
     }
     return pid;
@@ -744,7 +761,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
   // Story 13.3f (AC4) — the checklist over the wire: every record step, the identity words the route can reach with the photos route
   // OPEN (the seam is passed — without it the domain fails CLOSED and "new photos needed" would read "could not confirm"), the countdown.
   it('13.3f AC4: the checklist on the wire — the four record steps before Submit, the identity words, the countdown; the strict line', async () => {
-    const pid = await freshPariwar({ list: 'full' });
+    const pid = await freshPariwar({ list: 'full', route: 'open' });
     const mobile = randomMobile();
     const w = await seedWorker(pid, mobile);
     const steps = await seedPerson(pid, { code: w.code, name: 'Asha Kumari', tc: true, posting: true, nominees: true, medical: true, enteredDaysAgo: 5 });
@@ -771,6 +788,25 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
     // ⛔ the reason, ⛔ the first contribution, ⛔ the old identity boolean — anywhere in the body.
     const text = JSON.stringify(r.body);
     for (const banned of ['details_do_not_match', 'documents_unreadable', 'firstContribution', 'identityChecked']) expect(text).not.toContain(banned);
+  });
+
+  // 13.3f review CR2-P1 — the CLOSED photos route through the REAL seam (`-580` C; BigDev's reading "Same C line, told"). The seam's
+  // polarity is inverted (`kyc_manual_fallback` ENABLED = DigiLocker only = closed): a dropped `!`, or a resolver that always says
+  // "open", turns `could_not_confirm` into `new_photos_needed` on the lock-in person — and the pending-valid person (the same flag
+  // version, a state its clause does not match) must stay `new_photos_needed`, so an always-closed resolver is caught too.
+  it('13.3f CR2-P1: the closed photos route through the seam — lock-in ⇒ could_not_confirm, pending-valid (outside the cohort) ⇒ new_photos_needed; ⛔ the reason', async () => {
+    const pid = await freshPariwar({ list: 'full', route: 'closed' });
+    const mobile = randomMobile();
+    const w = await seedWorker(pid, mobile);
+    const inCohort = await seedPerson(pid, { code: w.code, name: 'Deepa Devi', strength: 'documents_uploaded', state: 'lock-in', notConfirmed: 'documents_unreadable', joined: { type: 'member.joining_submitted', daysAgo: 3 }, enteredDaysAgo: 3 });
+    const outside = await seedPerson(pid, { code: w.code, name: 'Esha Devi', strength: 'documents_uploaded', state: 'pending-valid', notConfirmed: 'documents_unreadable', joined: { type: 'member.joining_submitted', daysAgo: 3 }, enteredDaysAgo: 2 });
+    const token = await signIn(mobile);
+    const r = await call(PEOPLE, token);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    const byId = new Map((r.body.items as Json[]).map((i) => [i.attributionId as string, i]));
+    expect(byId.get(inCohort.attributionId)).toMatchObject({ identity: 'could_not_confirm' });
+    expect(byId.get(outside.attributionId)).toMatchObject({ identity: 'new_photos_needed' });
+    expect(JSON.stringify(r.body)).not.toContain('documents_unreadable');
   });
 
   it('AC2 / I7: a full named page (25) — the locator under 1,024; the cursor walks to page 2; a foreign or malformed cursor is the SAME 400; an unknown parameter 400', async () => {

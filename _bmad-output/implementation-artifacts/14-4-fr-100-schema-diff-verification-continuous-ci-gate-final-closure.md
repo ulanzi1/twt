@@ -18,7 +18,7 @@ found ([[feedback_record_unattested_no_backfill]]), never explained away and nev
 GLYPH REGISTER: `⛔` negates the word it precedes; `⭐` emphasis / action; `⚠` a hazard.
 
 NUMBERS (⛔ claimed by this file — "the next free AT THE COMMIT THAT TAKES IT"): ledger letter `2026-12-11s` (main holds `a`–`m`; the
-`13-3f` worktree holds `n`–`r`, unlanded); v1.1 took `2026-12-11t`. This story mints ⛔ decision, ⛔ migration, ⛔ permission, ⛔ roster row. An ADR number is needed ONLY
+`13-3f` worktree holds `n`–`r`, unlanded); v1.1 took `2026-12-11t`; `u` was taken elsewhere, so v1.2 took `2026-12-11v`. This story mints ⛔ decision, ⛔ migration, ⛔ permission, ⛔ roster row. An ADR number is needed ONLY
 if D5 = B (`<ADR>` — take the next free at that commit; the highest on main is `ADR-0047`).
 -->
 
@@ -171,7 +171,20 @@ schema; **validator**; **OpenAPI route**; **admin/member UI surface**. The gate 
 Zod (export names in `packages/contracts/src`). Validators outside `packages/contracts/src`, OpenAPI and UI are seen only by AC-1 (c)'s grep and
 (d)'s OpenAPI check — the document must say so, per kind.
 
-## Build decisions — PROPOSED (BigDev answers at Task 0.2; ⭐ = recommended)
+## ✅ Decisions — ANSWERED (BigDev, 2026-12-11, Task 0.2)
+
+| | Answer (verbatim option chosen) | Build consequence |
+|---|---|---|
+| D1 | **"Three legs (Recommended)"** | Tasks 1, 1b and 2 all run; AC-2's three sections |
+| D2 | **"Yes, require both (Recommended)"** | Task 5: `parseFr100Config` requires `rationale` + `adr` (+ 3 mutant-proven legs) |
+| D3 | **"Yes, add the pin (Recommended)"** | Task 5: the CI-wiring pin (+ a mutant per leg) |
+| D4 | **"No, document only (Recommended)"** | ⛔ scanner; prohibition (b) marked *convention only* with its trigger |
+| D5 | **"Research doc + arch note (Recommended)"** | ⛔ ADR (no `<ADR>` number claimed); Task 6 adds the one-line annotation on architecture §1.13 Hook 2 |
+
+Context BigDev confirmed while answering: the GitHub Actions suspension is HISTORY — Actions has run continuously since 2026-07-29 and is the
+primary gate since 2026-11-24 (F3). ⛔ Panel question; ⛔ decision-log entry minted (all five are build decisions, §0 GATE).
+
+## Build decisions — as PROPOSED (kept for the record; ⭐ = recommended)
 
 **D1 — How the "ran continuously" claim is evidenced, given F3.**
 - ⭐ **A. Three legs, kept apart.**
@@ -297,8 +310,9 @@ only; the F12 correction touches `fr-100-non-add.yaml` comments only.
   - [ ] 0.1 `git fetch origin`; rebase this worktree if `origin/main` moved; re-derive the ledger letter (`s` → next free across every ref and every
     worktree's dirty `sprint-status.yaml`, [[project_rebase_ledger_conflict_separator]]); confirm the peer worktrees do not touch `scripts/schema-diff/`,
     `fr-100-non-add.yaml`, `ci.yml`'s `schema-diff` job.
-  - [ ] 0.2 BigDev answers D1–D5 (⭐ recommended). Record the answers verbatim in this file (v1.1). ⛔ Build before they are recorded.
-  - [ ] 0.3 Governance commits first: ⛔ none expected (no decision minted). If D5 = B, the ADR is a governance commit and lands first.
+  - [x] 0.2 BigDev answers D1–D5 (⭐ recommended). Record the answers verbatim in this file. ⛔ Build before they are recorded. — DONE 2026-12-11
+    (v1.2): all five ⭐ (see "Decisions — ANSWERED").
+  - [x] 0.3 Governance commits first: none (no decision minted; D5 = A, so no ADR).
 - [ ] **Task 1 — Leg 1: CI history (AC-2)** — script the per-run read (`gh api …/actions/workflows/ci.yml/runs` paginated, then `…/runs/{id}/jobs`
   for the `schema-diff` job; ~570 calls — mind the rate limit); keep the script OUT of the gates (a one-off under the scratchpad, its text pasted
   into the document's appendix); table by month; list non-success runs and look up each PR's reason; record the gap and its cause as ADR-0017 /
@@ -389,3 +403,4 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`) — story creation.
 |---|---|---|
 | v1.0 | 2026-12-11 | Created by `bmad-create-story 14.4` on `story/14-4-fr-100-schema-diff-verification-continuous-ci-gate-final-closure` at `34f18d46`. Found: F2 (snapshot stops at 0020), F3 (no CI runs 2026-06-11…07-28, 280 commits), F4 (no required checks), F7 (allow entries need no ADR). D1–D5 proposed. |
 | v1.1 | 2026-12-11 | Validated (`bmad-create-story validate 14-4`) at `96615420`; all fixes applied. F3: the gap's cause IS recorded (ADR-0017 provider suspension — ENDED: Actions has run continuously since 2026-07-29, 552 `ci.yml` runs to 2026-12-11, primary gate since 2026-11-24) and a ratified developer-attested record exists (ADR-0017 ledger) → D1-A becomes three legs (+ Leg 1b, Task 1b), AC-2 rewritten. F4: pre-push `ci:local` was the merge gate 06-20 → 11-24. Policy-meaning sentence corrected; F11 (`claim_nominee_bank_accounts` is the v1 death-claim account, ⛔ a Hook-2 slot) + AC-1 (f). F12 (README / yaml / hand-off / ratified ADR-0014 §6 assert "ran on every PR") + AC-5 / Task 5 correction. F13 (Hook 2's seven surfaces vs the gate's four). Replay needs `git log -m` (126 merges). F2 118 → 119; F8 line ref; F9 complete (22 files, 4 app-side test hits); research folder not flat; route-table and throwaway-DB precedents named; Traps 7–10. |
+| v1.2 | 2026-12-11 | Task 0.2 DONE: BigDev answered D1–D5, all ⭐ (D1 three legs · D2 require rationale+adr · D3 wiring pin · D4 document only · D5 research doc + Hook-2 annotation). Task 0.3: no governance commit. Ledger `2026-12-11v`. |

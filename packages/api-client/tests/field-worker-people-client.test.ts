@@ -19,6 +19,7 @@ const LINE = {
   healthFormFilled: false,
   fee: 'not_paid',
   feeDaysLeft: null,
+  removed: false,
 } as const;
 
 function fakeFetch(responses: { status: number; body: unknown }[]) {

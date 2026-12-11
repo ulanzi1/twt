@@ -21,6 +21,7 @@ export {
   ATTRIBUTED_IDENTITY_STEPS,
   attributedIdentityStep,
   type AttributedIdentityFacts,
+  type AttributedIdentityResult,
   type AttributedIdentityStep,
   type ResolveRouteClosed,
 } from './identity-step.js';

@@ -653,11 +653,11 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
     // 13.3f — the checklist (DL2: after Submit terms / nominees / health ✓ without their rows; ⛔ the first contribution).
     const afterSubmit = { termsAccepted: true, workplaceGiven: false, nomineesGiven: true, healthFormFilled: true } as const;
     const nothing = { termsAccepted: false, workplaceGiven: false, nomineesGiven: false, healthFormFilled: false } as const;
-    expect(items[0]).toEqual({ attributionId: optional.attributionId, name: null, joinedOn: today, ...afterSubmit, identity: 'not_yet', fee: 'not_paid_optional', feeDaysLeft: 30 });
+    expect(items[0]).toEqual({ attributionId: optional.attributionId, name: null, joinedOn: today, ...afterSubmit, identity: 'not_yet', fee: 'not_paid_optional', feeDaysLeft: 30, removed: false });
     // `joined` sits in `pending-fee` (the seed's default label) with a typed-in KYC ⇒ DL3 step 6 ("will enter the check at Submit").
-    expect(items[1]).toEqual({ attributionId: joined.attributionId, name: 'Ram Prasad', joinedOn: yesterday, ...afterSubmit, identity: 'waiting_for_check', fee: 'paid', feeDaysLeft: null });
+    expect(items[1]).toEqual({ attributionId: joined.attributionId, name: 'Ram Prasad', joinedOn: yesterday, ...afterSubmit, identity: 'waiting_for_check', fee: 'paid', feeDaysLeft: null, removed: false });
     // I5 — the stored name whole, display whitespace collapsed.
-    expect(items[2]).toEqual({ attributionId: named.attributionId, name: 'Sita Devi', joinedOn: null, ...nothing, identity: 'checked', fee: 'not_paid', feeDaysLeft: null });
+    expect(items[2]).toEqual({ attributionId: named.attributionId, name: 'Sita Devi', joinedOn: null, ...nothing, identity: 'checked', fee: 'not_paid', feeDaysLeft: null, removed: false });
     // `-564` Q1 B — erased after joining: listed, no name; 13.3f — Submit, identity, fee only.
     expect(items[3]).toEqual({
       attributionId: erasedJoined.attributionId,
@@ -670,6 +670,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
       identity: 'not_yet',
       fee: 'not_paid_optional',
       feeDaysLeft: 30,
+      removed: false,
     });
     expect(items[4]).toMatchObject({ attributionId: old.attributionId, name: null, joinedOn: null });
 
@@ -753,6 +754,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
       identity: 'waiting_for_check', // 13.3f DL3 — a death report never changes the word (uniform withholding)
       fee: 'not_paid_optional',
       feeDaysLeft: 29,
+      removed: false,
     });
     // Counted: every line is a line (6), erased-after-joining included.
     expect((await call(ME, token)).body).toMatchObject({ counts: { usedCode: 6 } });
@@ -782,12 +784,30 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
       identity: 'waiting_for_check',
       fee: 'not_paid',
       feeDaysLeft: null,
+      removed: false,
     });
     expect(byId.get(photos.attributionId)).toMatchObject({ identity: 'new_photos_needed', fee: 'not_paid_optional', feeDaysLeft: 20 });
     expect(byId.get(couldNot.attributionId)).toMatchObject({ identity: 'could_not_confirm', feeDaysLeft: 28 });
     // ⛔ the reason, ⛔ the first contribution, ⛔ the old identity boolean — anywhere in the body.
     const text = JSON.stringify(r.body);
     for (const banned of ['details_do_not_match', 'documents_unreadable', 'firstContribution', 'identityChecked']) expect(text).not.toContain(banned);
+  });
+
+  // Story 13.3f DL8 (`-581` C, DR + KB) — a person the Trust has removed, over the wire: `removed: true` and NO days left; a person who is
+  // not removed keeps their countdown; the line carries no reason, no who, no when.
+  it('13.3f DL8: a removed person — removed true, no days left, the plain fee wording; a person not removed keeps the countdown; ⛔ any reason', async () => {
+    const pid = await freshPariwar({ list: 'full', route: 'open' });
+    const mobile = randomMobile();
+    const w = await seedWorker(pid, mobile);
+    const gone = await seedPerson(pid, { code: w.code, name: 'Farha Begum', state: 'lock-in', terminated: true, joined: { type: 'member.joining_submitted', daysAgo: 5 }, enteredDaysAgo: 5 });
+    const kept = await seedPerson(pid, { code: w.code, name: 'Gauri Devi', state: 'lock-in', joined: { type: 'member.joining_submitted', daysAgo: 5 }, enteredDaysAgo: 4 });
+    const token = await signIn(mobile);
+    const r = await call(PEOPLE, token);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    const byId = new Map((r.body.items as Json[]).map((i) => [i.attributionId as string, i]));
+    expect(byId.get(gone.attributionId)).toMatchObject({ removed: true, feeDaysLeft: null, fee: 'not_paid_optional' });
+    expect(byId.get(kept.attributionId)).toMatchObject({ removed: false, feeDaysLeft: 25, fee: 'not_paid_optional' });
+    for (const banned of ['terminated', 'moderation', 'removedReason', 'removedOn']) expect(JSON.stringify(r.body)).not.toContain(banned);
   });
 
   // 13.3f review CR2-P1 — the CLOSED photos route through the REAL seam (`-580` C; BigDev's reading "Same C line, told"). The seam's

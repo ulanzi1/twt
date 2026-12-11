@@ -24,17 +24,26 @@ const line = (over: Record<string, unknown> = {}) => ({
   healthFormFilled: true,
   fee: 'not_paid_optional',
   feeDaysLeft: 12,
+  removed: false,
   ...over,
 })
 
 describe('the people offline copy (Story 13.3b)', () => {
-  it('its own key per worker; the ten fields only (a phone, a member id, an old first-contribution step dropped)', () => {
+  it('its own key per worker; the eleven fields only (a phone, a member id, an old first-contribution step dropped)', () => {
     const { map, storage } = memory()
     const at = new Date('2026-12-08T10:00:00+05:30')
     p.writeFieldWorkerPeopleSnapshot('w-1', [line({ mobile: '9876543210', memberId: 'm', firstContribution: true })] as never, at, storage)
     expect([...map.keys()]).toEqual(['field-worker-people:w-1'])
     expect(JSON.parse(map.get('field-worker-people:w-1')!)).toEqual({ writtenAt: at.toISOString(), items: [line()] })
     expect(p.readFieldWorkerPeopleSnapshot('w-2', at, storage)).toBeNull()
+  })
+
+  it('13.3f DL8 — a removed person round-trips through the copy: `removed: true` is kept, with no days left, the next IST day too', () => {
+    const { storage } = memory()
+    const removed = line({ removed: true, feeDaysLeft: null })
+    p.writeFieldWorkerPeopleSnapshot('w-1', [removed] as never, new Date('2026-12-08T10:00:00+05:30'), storage)
+    expect(p.readFieldWorkerPeopleSnapshot('w-1', new Date('2026-12-08T11:00:00+05:30'), storage)?.items[0]).toEqual(removed)
+    expect(p.readFieldWorkerPeopleSnapshot('w-1', new Date('2026-12-09T00:00:01+05:30'), storage)?.items[0]).toEqual({ ...removed, name: null })
   })
 
   it('I11 — names on the SAME IST day; the NEXT IST day the lines stay WITHOUT names (the day and the steps)', () => {
@@ -77,6 +86,9 @@ describe('the people offline copy (Story 13.3b)', () => {
     [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [line({ feeDaysLeft: 1.5 })] })],
     [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [line({ termsAccepted: 'yes' })] })],
     [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [line({ healthFormFilled: undefined })] })],
+    // Story 13.3f DL8 (`-581` C) — a copy saved by the build BEFORE the removed-person line has no `removed`: cleared (accepted: not live).
+    [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [line({ removed: undefined })] })],
+    [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [line({ removed: 'yes' })] })],
     // A copy saved by the 13.3b build (its six fields) — cleared, accepted: the phone is not live.
     [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [{ attributionId: 'a', name: 'x', joinedOn: null, identityChecked: true, fee: 'paid', firstContribution: false }] })],
   ])('malformed (%s) ⇒ null and removed, ⛔ a throw', (raw) => {

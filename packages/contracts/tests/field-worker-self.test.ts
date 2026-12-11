@@ -100,9 +100,10 @@ describe('Story 13.3b — the people page (I2, I8); Story 13.3f — the joining 
     healthFormFilled: true,
     fee: 'not_paid_optional',
     feeDaysLeft: 12,
+    removed: false,
   } as const;
 
-  it('a line is exactly the ten fields; name and joinedOn nullable; an EMPTY name parses (⛔ .min(1) — a stored empty name must not 500)', () => {
+  it('a line is exactly the eleven fields; name and joinedOn nullable; an EMPTY name parses (⛔ .min(1) — a stored empty name must not 500)', () => {
     expect(FieldWorkerSelfPersonLine.parse(line)).toEqual(line);
     expect(Object.keys(FieldWorkerSelfPersonLine.parse(line)).sort()).toEqual([
       'attributionId',
@@ -113,6 +114,7 @@ describe('Story 13.3b — the people page (I2, I8); Story 13.3f — the joining 
       'joinedOn',
       'name',
       'nomineesGiven',
+      'removed',
       'termsAccepted',
       'workplaceGiven',
     ]);
@@ -139,6 +141,15 @@ describe('Story 13.3b — the people page (I2, I8); Story 13.3f — the joining 
     for (const n of [0, 1, 30, null]) expect(FieldWorkerSelfPersonLine.parse({ ...line, feeDaysLeft: n }).feeDaysLeft).toBe(n);
   });
 
+  // 13.3f DL8 (`-581` C) — `removed` is a REQUIRED boolean: a removed person's line says so; ⛔ a reason, who, when.
+  it('13.3f DL8 — `removed` is a required boolean (true and false parse; a string, null or absence is refused); ⛔ a reason beside it', () => {
+    for (const removed of [true, false]) expect(FieldWorkerSelfPersonLine.parse({ ...line, removed, feeDaysLeft: null }).removed).toBe(removed);
+    for (const bad of ['yes', null, 1]) expect(() => FieldWorkerSelfPersonLine.parse({ ...line, removed: bad })).toThrow();
+    for (const extra of [{ removedReason: 'misconduct' }, { removedOn: '2026-12-01' }, { removedBy: 'x' }]) {
+      expect(() => FieldWorkerSelfPersonLine.parse({ ...line, removed: true, ...extra })).toThrow();
+    }
+  });
+
   it.each([
     ['the old first-contribution step', { firstContribution: false }],
     ['the old identity boolean', { identityChecked: true }],
@@ -156,7 +167,7 @@ describe('Story 13.3b — the people page (I2, I8); Story 13.3f — the joining 
     expect(() => FieldWorkerSelfPersonLine.parse({ ...line, ...change })).toThrow();
   });
 
-  it.each(['termsAccepted', 'identity', 'workplaceGiven', 'nomineesGiven', 'healthFormFilled', 'feeDaysLeft'])('13.3f — a VALID line WITHOUT %s is refused (every key required)', (key) => {
+  it.each(['termsAccepted', 'identity', 'workplaceGiven', 'nomineesGiven', 'healthFormFilled', 'feeDaysLeft', 'removed'])('13.3f — a VALID line WITHOUT %s is refused (every key required)', (key) => {
     const missing: Record<string, unknown> = { ...line };
     delete missing[key];
     expect(() => FieldWorkerSelfPersonLine.parse(missing)).toThrow();

@@ -84,8 +84,13 @@ export interface AttributedLine {
   readonly nomineesGiven: boolean | null;
   readonly healthFormFilled: boolean | null;
   readonly fee: AttributedFeeStep;
-  /** Days left of the 30 to pay the joining fee (30 … 0) — only when joined, not paid and inside the window; else `null`. */
+  /** Days left of the 30 to pay the joining fee (30 … 0) — only when joined, not paid, inside the window and not removed; else `null`. */
   readonly feeDaysLeft: number | null;
+  /**
+   * Story 13.3f DL8 (`-581` C) — the Trust has removed this person (their latest moderation action is `terminate`): the worker's line says
+   * so (never why), and shows no days left. ⛔ ever `true` on the erased nameless line (the narrowest reading, BigDev 2026-12-11).
+   */
+  readonly removed: boolean;
 }
 
 export interface AttributedPage {
@@ -375,17 +380,20 @@ export async function pageAttributedForCode(
     const fee = feeOf(r.fee_receipt, r.joining_event_type);
     // DL2 — after Submit, terms / nominees / health are done by construction (the gate ran); ⛔ a later change unticks a joined person.
     const gated = (exists: boolean): boolean | null => (r.erased ? null : joined ? true : exists);
+    const removed = !r.erased && identities.get(r.member_id)?.removed === true;
     return {
       attributionId: r.attribution_id as MemberAttributionId,
       nameCiphertext: r.name_ciphertext,
       joinedOn: r.joined_on,
       termsAccepted: gated(r.terms_accepted),
-      identity: identities.get(r.member_id) ?? 'not_yet',
+      identity: identities.get(r.member_id)?.identity ?? 'not_yet',
       workplaceGiven: r.erased ? null : r.workplace_given,
       nomineesGiven: gated(r.nominees_given),
       healthFormFilled: gated(r.health_form_filled),
       fee,
-      feeDaysLeft: fee !== 'paid' && r.fee_days_left !== null && r.fee_days_left >= 0 ? r.fee_days_left : null,
+      // DL8 — a removed person shows no days left (`-581` C); ⛔ on the erased line (never marked removed, its countdown as for any line).
+      feeDaysLeft: !removed && fee !== 'paid' && r.fee_days_left !== null && r.fee_days_left >= 0 ? r.fee_days_left : null,
+      removed,
     };
   });
   const last = lines[lines.length - 1];

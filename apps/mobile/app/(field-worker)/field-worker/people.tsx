@@ -110,7 +110,7 @@ export function stepsOf(
  * name, so a step was heard without its person). Icons are decorative; the words carry the meaning.
  */
 export function personRowLabel(line: FieldWorkerPersonLine, t: ReturnType<typeof useFieldWorkerT>, locale: string): string {
-  return [...(line.name !== null ? [line.name] : []), ...stepsOf(line, t, locale).map((s) => s.text)].join(', ')
+  return [...(line.name !== null ? [line.name] : []), ...stepsOf(line, t, locale).map((s) => s.text), ...(line.removed ? [t('people.removed')] : [])].join(', ')
 }
 
 function PersonRow({ line, index, t, locale }: { line: FieldWorkerPersonLine; index: number; t: ReturnType<typeof useFieldWorkerT>; locale: string }) {
@@ -139,6 +139,12 @@ function PersonRow({ line, index, t, locale }: { line: FieldWorkerPersonLine; in
           </XStack>
         )
       })}
+      {/* 13.3f DL8 (`-581` C) — a person the Trust has removed: one more line, ⛔ an icon (it is not a step), ⛔ the reason. */}
+      {line.removed ? (
+        <Text shrink={1} testID={`field-worker-person-${index}-removed`}>
+          {t('people.removed')}
+        </Text>
+      ) : null}
     </YStack>
   )
 }

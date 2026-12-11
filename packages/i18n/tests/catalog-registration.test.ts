@@ -189,4 +189,15 @@ describe('⭐ catalog registration — the registry and the filesystem cannot dr
       }
     }
   });
+
+  // Story 13.3f DL8 (`-581` C, DR + KB) — the removed person's line, ONE whole key: EN as put, HI by CODE POINT as BigDev read it
+  // (2026-12-11, "yes, hindi is fine"). No nukta letter in it (⛔ U+095E / U+095F); the reason is ⛔ a key of its own, ever.
+  it('Story 13.3f DL8 — people.removed: "Membership: no longer a member" / "सदस्यता: अब सदस्य नहीं हैं", byte for byte; no key for a removal reason', () => {
+    expect(getCatalog('en', 'field_worker_app')?.['people.removed']).toBe('Membership: no longer a member');
+    expect(getCatalog('hi', 'field_worker_app')?.['people.removed']).toBe(String.fromCodePoint(0x0938, 0x0926, 0x0938, 0x094d, 0x092f, 0x0924, 0x093e, 0x003a, 0x0020, 0x0905, 0x092c, 0x0020, 0x0938, 0x0926, 0x0938, 0x094d, 0x092f, 0x0020, 0x0928, 0x0939, 0x0940, 0x0902, 0x0020, 0x0939, 0x0948, 0x0902));
+    for (const locale of ['en', 'hi'] as const) {
+      const keys = Object.keys(getCatalog(locale, 'field_worker_app') ?? {});
+      expect(keys.filter((k) => /removed|terminat/i.test(k)), locale).toEqual(['people.removed']);
+    }
+  });
 });

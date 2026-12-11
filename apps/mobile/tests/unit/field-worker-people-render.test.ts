@@ -102,6 +102,7 @@ type Line = {
   healthFormFilled: boolean | null
   fee: 'paid' | 'not_paid' | 'not_paid_optional'
   feeDaysLeft: number | null
+  removed: boolean
 }
 const line = (n: number, over: Partial<Line> = {}): Line => ({
   attributionId: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
@@ -114,6 +115,7 @@ const line = (n: number, over: Partial<Line> = {}): Line => ({
   healthFormFilled: false,
   fee: 'not_paid',
   feeDaysLeft: null,
+  removed: false,
   ...over,
 })
 
@@ -266,6 +268,31 @@ describe('the people page — lines (AC11; Story 13.3f AC5 — the joining check
       'aria-label',
       [fw('people.identity_yes', locale), screen.getByTestId('field-worker-person-0-joined').textContent, fw('people.fee_not_paid_optional_days_left', locale, { n: '20' })].join(', '),
     )
+  })
+
+  // Story 13.3f DL8 (`-581` C, DR + KB) — a person the Trust has removed: ONE more line, no icon, never the reason; no days left.
+  it.each(['hi', 'en'] as const)('[%s] DL8 — a removed person: the line "Membership: no longer a member" at the END of the row (no icon), the plain fee words, the row label ends with it; a person who is not removed has none', async (locale) => {
+    mock.people.mockResolvedValueOnce({
+      items: [
+        line(1, { name: 'Sita Devi', joinedOn: '2026-12-01', identity: 'not_yet', fee: 'not_paid_optional', feeDaysLeft: null, removed: true }),
+        line(2, { name: 'Gita Devi', joinedOn: '2026-12-01', identity: 'not_yet', fee: 'not_paid_optional', feeDaysLeft: 12, removed: false }),
+      ],
+      nextCursor: null,
+    })
+    renderIn(locale)
+    await settle()
+    const removedLine = screen.getByTestId('field-worker-person-0-removed')
+    expect(removedLine).toHaveTextContent(fw('people.removed', locale))
+    expect(removedLine.querySelector('[data-icon]')).toBeNull()
+    expect(stepIdsOf(0).at(-1)).toBe('removed')
+    expect(screen.getByTestId('field-worker-person-0-fee')).toHaveTextContent(fw('people.fee_not_paid_optional', locale))
+    expect(screen.getByTestId('field-worker-person-0-fee').textContent).not.toMatch(/\d/)
+    expect(screen.getByTestId('field-worker-person-0').getAttribute('aria-label')!.endsWith(`, ${fw('people.removed', locale)}`)).toBe(true)
+    // Not removed: no line, no label part, the countdown as before.
+    expect(screen.queryByTestId('field-worker-person-1-removed')).toBeNull()
+    expect(stepIdsOf(1)).not.toContain('removed')
+    expect(screen.getByTestId('field-worker-person-1').getAttribute('aria-label')).not.toContain(fw('people.removed', locale))
+    expect(screen.getByTestId('field-worker-person-1-fee')).toHaveTextContent(fw('people.fee_not_paid_optional_days_left', locale, { n: '12' }))
   })
 
   it.each(['hi', 'en'] as const)('[%s] F-TB1 (BigDev) — each ROW is ONE labelled unit: the name, then every shown step\'s words in order; a nameless row has no name part; the steps are NOT separate units', async (locale) => {

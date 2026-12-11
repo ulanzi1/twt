@@ -229,7 +229,12 @@ describe('the SHIPPED governance_boundary.yaml', () => {
 // (`2026-12-10-578` Q2 C) and three counts, and its `adr:` gains `-578`, `-579`, `-580`. ⛔ No rule, count, root, flag behaviour or
 // attestation changed (the flag's admission and attestation, `-563` item 2 / `-564` Q3 A, stand).
 // Prior hash: cbcaff9dfb0ade8282df2faa7f39f67ff2b037780351341b56e80d07987f7b7b.
-const EXPECTED_BAR_HASH = '2c85799c05615dddf0ed73605c91d51cc2e9add5fe680aeaa69306725173c135';
+// ⚖ UPDATED AGAIN by Story 13.3f (2026-12-11, reopened — Decision `2026-12-11-581`) — RATIONALE + ADR TEXT ONLY: the `field_worker_people_list`
+// entry now also names the removed-person line ("Membership: no longer a member", no days left, never why, who or when — narrowing Q4 A for
+// that person), and its `adr:` gains `2026-12-11-581`. ⛔ No rule, count, root, flag behaviour or attestation changed. ⚠ The same class of
+// edit BigDev authorised at validation ("Text edit + re-pin"); his confirmation of THIS second edit is asked at the story's Task 6.0.
+// Prior hash: 2c85799c05615dddf0ed73605c91d51cc2e9add5fe680aeaa69306725173c135.
+const EXPECTED_BAR_HASH = '28c98eec37a186c02e93e33c032107a33dcb4cbc6772c1f7d696ac8cbf5864a6';
 
 describe('governance_boundary.yaml golden hash', () => {
   it('matches the frozen hash — a bar change requires deliberate attestation', () => {
@@ -310,7 +315,12 @@ describe('governance_boundary.yaml golden hash', () => {
 // steps" / "four counts" → "the joining checklist, the fee's days left" / "three counts" (`-579`, `-580`, `-578` Q2 C). State, fallback
 // default, owner, review date, cohort and `flipAuthority` unchanged; the pinned sentence 'a global version is a governance violation' kept.
 // Prior hash: 975bb633986c19bc9fda400c3b9bbe67785b5b1410a641d8b778e260af3301f2.
-const EXPECTED_FLAG_DEFAULTS_HASH = 'c814b32d4e70aff56e770231f777fa113edaeab0c5d383b080a2ae29333b21ac';
+// ⚖ UPDATED AGAIN by Story 13.3f (2026-12-11, reopened — Decision `2026-12-11-581`) — `field_worker_people_list`'s `description` ONLY
+// (509 ≤ 512 characters, measured): "the fee's days left" gains ", and if the Trust removed them", "Stories 13.3b, 13.3f" → "13.3b, 13.3f" to fit.
+// State, fallback default, owner, review date, cohort and `flipAuthority` unchanged; the pinned sentence 'a global version is a governance
+// violation' kept. Confirmation: as above (Task 6.0).
+// Prior hash: c814b32d4e70aff56e770231f777fa113edaeab0c5d383b080a2ae29333b21ac.
+const EXPECTED_FLAG_DEFAULTS_HASH = '66fdd54b83cc99ffc8b42bd229ebb575bf7deda62b7c0c33c43a25f23d4e9c1b';
 
 describe('FLAG_DEFAULTS golden hash', () => {
   it('matches the frozen hash — a seeded flag default cannot change unnoticed', () => {

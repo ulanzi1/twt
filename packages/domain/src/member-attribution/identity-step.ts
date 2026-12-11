@@ -42,6 +42,13 @@ export type AttributedIdentityStep = (typeof ATTRIBUTED_IDENTITY_STEPS)[number];
 /** DL3's facts — 3.16a's, WITHOUT the death report (this surface never reads it). `routeClosed` `undefined` ⇒ treated as CLOSED. */
 export type AttributedIdentityFacts = Omit<IdentityDocumentResendFacts, 'deathReported'>;
 
+/** What the facts statement answers per member: the identity word, and whether the Trust has removed the person (DL8). */
+export interface AttributedIdentityResult {
+  readonly identity: AttributedIdentityStep;
+  /** The member's latest moderation action is `terminate` (`-581` C). ⛔ suspended, withdrawn, deceased. */
+  readonly removed: boolean;
+}
+
 /** Resolves the photos route's switch for a member state — `true` when CLOSED (the API's seam). */
 export type ResolveRouteClosed = (state: MemberLifecycleState) => Promise<boolean>;
 
@@ -97,8 +104,8 @@ export async function readAttributedIdentitySteps(
   pariwarId: PariwarId,
   memberIds: readonly string[],
   resolveRouteClosed?: ResolveRouteClosed,
-): Promise<Map<string, AttributedIdentityStep>> {
-  const out = new Map<string, AttributedIdentityStep>();
+): Promise<Map<string, AttributedIdentityResult>> {
+  const out = new Map<string, AttributedIdentityResult>();
   if (memberIds.length === 0) return out;
   const { rows } = await client.query<FactsRow>(
     `SELECT m.member_id, m.state::text AS state,
@@ -156,7 +163,9 @@ export async function readAttributedIdentitySteps(
     // The switch is asked only where it can change the answer: the rule admits the person with the route OPEN.
     const admitted = identityDocumentResendIneligibility({ ...facts, deathReported: false, routeClosed: false }) === null;
     const routeClosed = admitted ? await routeClosedFor(facts.state) : undefined;
-    out.set(r.member_id, attributedIdentityStep({ ...facts, routeClosed }));
+    // `removed` (Story 13.3f DL8, `-581` C) rides the SAME statement's moderation read — ⛔ a second reading of the stream: the member's
+    // LATEST moderation action is `terminate` (a reinstatement is a later action, so it ends the line; suspended is ⛔ removed).
+    out.set(r.member_id, { identity: attributedIdentityStep({ ...facts, routeClosed }), removed: facts.moderationStatus === 'terminated' });
   }
   return out;
 }

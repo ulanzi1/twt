@@ -42,6 +42,7 @@
   "people.fee_not_paid_optional_days_left": "Fee: not paid (optional) — {n} days left",
   "people.fee_not_paid_one_day_left": "Fee: not paid — 1 day left",
   "people.fee_not_paid_optional_one_day_left": "Fee: not paid (optional) — 1 day left",
+  "people.removed": "Membership: no longer a member",
   "people.empty": "No one has used your code yet.",
   "people.more": "Show more",
   "people.more_loaded": "More people are shown.",

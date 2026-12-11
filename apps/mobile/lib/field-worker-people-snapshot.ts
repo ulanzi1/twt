@@ -85,6 +85,8 @@ function lineOf(v: unknown): FieldWorkerPersonLine | null {
   if (typeof r.identity !== 'string' || !IDENTITIES.has(r.identity)) return null
   if (typeof r.fee !== 'string' || !FEES.has(r.fee)) return null
   if (!daysLeftOrNull(feeDaysLeft)) return null
+  // 13.3f DL8 (`-581` C) — a copy written before the removed-person line has no `removed`: it is cleared (as a 13.3b copy was).
+  if (typeof r.removed !== 'boolean') return null
   return {
     attributionId: r.attributionId,
     name: r.name as string | null,
@@ -96,6 +98,7 @@ function lineOf(v: unknown): FieldWorkerPersonLine | null {
     healthFormFilled,
     fee: r.fee as FieldWorkerPersonLine['fee'],
     feeDaysLeft,
+    removed: r.removed,
   }
 }
 

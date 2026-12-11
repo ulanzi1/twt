@@ -245,10 +245,12 @@ allow:
       health form (whether done only), the day they joined, the fee (Decision 2026-12-10-579
       Q1 A); which kind of "not yet" the identity check is, incl. "the Trust could not confirm
       it yet" and never the reason (Q3 A, widened by 2026-12-11-580); the days left of the 30
-      to pay the fee (Q4 A) — and three counts on their home; the first contribution is NOT
+      to pay the fee (Q4 A) — and, for a person the Trust has removed, the line "Membership:
+      no longer a member" with no days left and never why, who or when (2026-12-11-581, narrowing
+      Q4 A for that person) — and three counts on their home; the first contribution is NOT
       shown (2026-12-10-578 Q2 C) — exactly the disclosure the Panel ruled (Decisions
       2026-12-06-555 item 1, 2026-12-07-556 item 1, 2026-12-08-564 Q1 B / Q2 A, as widened
-      by 2026-12-10-579 and 2026-12-11-580; Story 13.3f amended this text). OFF (the default, and every degraded path: no version in force, a malformed
+      by 2026-12-10-579, 2026-12-11-580 and 2026-12-11-581; Story 13.3f amended this text). OFF (the default, and every degraded path: no version in force, a malformed
       cohort rule; a read error fails CLOSED in both readers): the people route answers 404
       with no read and no decrypt, and the home carries no counts. Classified `member_flow`
       as the closest fit of the three declared kinds — it changes what a WORKER's screen
@@ -273,7 +275,7 @@ allow:
       Pariwar." Admitted un-attested-pending by Decision 2026-12-08-563 item 2 (the -069 /
       -524 item 1 shape) and ATTESTED by 2026-12-08-564 Q3 A before the flag was built, so
       this entry is written once, attested.
-    adr: Story 13.3b / Decision 2026-12-08-563 (item 2, admission) + 2026-12-08-564 (Q3 A, attestation) + 2026-12-06-555 + 2026-12-07-556 + 2026-12-10-578 + 2026-12-10-579 + 2026-12-11-580 (Story 13.3f, the checklist)
+    adr: Story 13.3b / Decision 2026-12-08-563 (item 2, admission) + 2026-12-08-564 (Q3 A, attestation) + 2026-12-06-555 + 2026-12-07-556 + 2026-12-10-578 + 2026-12-10-579 + 2026-12-11-580 + 2026-12-11-581 (Story 13.3f, the checklist and the removed-person line)
   - kind: channel_routing
     artifact: telegram_mirror
     rationale: >-

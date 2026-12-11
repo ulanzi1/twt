@@ -6971,6 +6971,8 @@ components:
             - "null"
           minimum: 0
           maximum: 30
+        removed:
+          type: boolean
       required:
         - attributionId
         - name
@@ -6982,6 +6984,7 @@ components:
         - healthFormFilled
         - fee
         - feeDaysLeft
+        - removed
       additionalProperties: false
     FieldWorkerSelfPeoplePage:
       type: object
@@ -7031,6 +7034,8 @@ components:
                   - "null"
                 minimum: 0
                 maximum: 30
+              removed:
+                type: boolean
             required:
               - attributionId
               - name
@@ -7042,6 +7047,7 @@ components:
               - healthFormFilled
               - fee
               - feeDaysLeft
+              - removed
             additionalProperties: false
           maxItems: 25
         nextCursor:
@@ -25421,7 +25427,7 @@ paths:
   /api/v1/field-worker/me/members:
     get:
       summary: "Field worker people — everyone who entered the worker’s code: the name inside its window and the joining checklist"
-      description: "The worker’s bearer; `field_worker.self_read_members` on the `self` dimension with the guard’s worker id; then the Pariwar’s `field_worker_people_list` switch (off or unreadable ⇒ 404, no read). A keyset page of 25, newest code entry first; `cursor` is the previous page’s `nextCursor` (opaque — a malformed one and one that is not this worker’s get the same 400). Each line: the stored name only inside four calendar months of Submit (or, before Submit, of the code entry) and never for a person who asked to be erased; and the joining checklist (Story 13.3f): terms accepted, the identity step (checked / not yet / waiting for the Trust’s check / new photos needed / the Trust could not confirm it yet — never the reason), workplace given, nominees given, health form filled (whether done only; `null` on an erased person’s line), the IST day of Submit, the fee step and the days left of the 30 to pay it (while joined and unpaid). Never a phone, an identity number, a document, who the nominees are, a health answer, a receipt detail or a contribution. One chained audit line per read, written before any name is decrypted. `Cache-Control: no-store`."
+      description: "The worker’s bearer; `field_worker.self_read_members` on the `self` dimension with the guard’s worker id; then the Pariwar’s `field_worker_people_list` switch (off or unreadable ⇒ 404, no read). A keyset page of 25, newest code entry first; `cursor` is the previous page’s `nextCursor` (opaque — a malformed one and one that is not this worker’s get the same 400). Each line: the stored name only inside four calendar months of Submit (or, before Submit, of the code entry) and never for a person who asked to be erased; and the joining checklist (Story 13.3f): terms accepted, the identity step (checked / not yet / waiting for the Trust’s check / new photos needed / the Trust could not confirm it yet — never the reason), workplace given, nominees given, health form filled (whether done only; `null` on an erased person’s line), the IST day of Submit, the fee step and the days left of the 30 to pay it (while joined, unpaid and not removed), and whether the Trust has removed the person (`removed` — never why, who or when; `-581`). Never a phone, an identity number, a document, who the nominees are, a health answer, a receipt detail or a contribution. One chained audit line per read, written before any name is decrypted. `Cache-Control: no-store`."
       tags:
         - field-worker-self
       parameters:

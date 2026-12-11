@@ -63,6 +63,9 @@ interface Person {
   readonly contribution?: 'none' | 'made' | 'reversed';
   /** A moderation TERMINATED overlay on the member's own stream — orthogonal to the lifecycle label (10.16–10.23; `members.state` is untouched). */
   readonly terminated?: boolean;
+  /** Story 13.3f DL8 — a moderation SUSPENDED overlay (not "removed"), and a RESTORED action AFTER the terminate (ends the removal). */
+  readonly suspended?: boolean;
+  readonly restoredAfter?: boolean;
 }
 
 /** The evidence / document kinds 0223's coherence CHECK wants for each `not_confirmed` reason. */
@@ -111,6 +114,18 @@ async function seedPerson(client: pg.PoolClient, p: string, o: Person, tx?: Tx):
   if (o.terminated) {
     await client.query(
       `INSERT INTO events_log (stream_id, event_type, payload, event_version, pariwar_id) VALUES ($1, 'member.moderation.terminated', '{}', $2, $3)`,
+      [memberId, v++, p],
+    );
+  }
+  if (o.restoredAfter) {
+    await client.query(
+      `INSERT INTO events_log (stream_id, event_type, payload, event_version, pariwar_id) VALUES ($1, 'member.moderation.restored', '{}', $2, $3)`,
+      [memberId, v++, p],
+    );
+  }
+  if (o.suspended) {
+    await client.query(
+      `INSERT INTO events_log (stream_id, event_type, payload, event_version, pariwar_id) VALUES ($1, 'member.moderation.suspended', '{}', $2, $3)`,
       [memberId, v++, p],
     );
   }
@@ -328,7 +343,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
     expect(pick(paidNotSubmitted)).toMatchObject({ fee: 'paid', joinedOn: null });
     // A renewal `member.vyawastha_shulk_paid` (another from_state) never moves the join day.
     expect(pick(renewed).joinedOn).toBe('2026-11-10');
-    // Every line has exactly the ten fields (I2; 13.3f DL7) — ⛔ a member id, a timestamp, a state, a strength, a first contribution.
+    // Every line has exactly the eleven fields (I2; 13.3f DL7 + DL8) — ⛔ a member id, a timestamp, a state, a strength, a first contribution.
     for (const l of lines.values()) {
       expect(Object.keys(l).sort()).toEqual([
         'attributionId',
@@ -339,6 +354,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
         'joinedOn',
         'nameCiphertext',
         'nomineesGiven',
+        'removed',
         'termsAccepted',
         'workplaceGiven',
       ]);
@@ -439,6 +455,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
       healthFormFilled: null,
       fee: 'paid',
       feeDaysLeft: null,
+      removed: false,
     });
     expect(byId.get(withdrawn.attributionId as never)!.nameCiphertext).not.toBeNull();
     expect(byId.has(kept.attributionId as never)).toBe(true);
@@ -607,6 +624,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
       healthFormFilled: false,
       fee: 'not_paid',
       feeDaysLeft: null,
+      removed: false,
       ...over,
     };
   }
@@ -635,8 +653,8 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
         { code, state: 'lock-in', kyc: reason === 'aadhaar_number_visible' ? photos : typedIn, notConfirmed: { reason } },
         () => ({ identity: 'could_not_confirm' }),
       ]),
-      ['not_confirmed, then TERMINATED', { code, state: 'lock-in', kyc: typedIn, notConfirmed: { reason: 'details_do_not_match' }, terminated: true }, () => ({ identity: 'not_yet' })],
-      ['pending-fee, typed-in, TERMINATED', { code, state: 'pending-fee', kyc: typedIn, terminated: true }, () => ({ identity: 'not_yet' })],
+      ['not_confirmed, then TERMINATED', { code, state: 'lock-in', kyc: typedIn, notConfirmed: { reason: 'details_do_not_match' }, terminated: true }, () => ({ identity: 'not_yet', removed: true })],
+      ['pending-fee, typed-in, TERMINATED', { code, state: 'pending-fee', kyc: typedIn, terminated: true }, () => ({ identity: 'not_yet', removed: true })],
       ['workplace', { code, posting: true }, () => ({ workplaceGiven: true })],
       ['nominees', { code, nominees: true }, () => ({ nomineesGiven: true })],
       ['health form', { code, medical: true }, () => ({ healthFormFilled: true })],
@@ -652,12 +670,24 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
       // strict 0–30 refuses it (⇒ a 500 on `/me/members`); `LEAST(30, …)` caps it. A mutant dropping the `LEAST` is RED here.
       ['unpaid, the Submit stamped a day AHEAD of the DB day', { code, state: 'lock-in', joined: { type: 'member.joining_submitted', at: istEarly(addDays(today, 1)) } },
         (t) => ({ joinedOn: addDays(t, 1), termsAccepted: true, nomineesGiven: true, healthFormFilled: true, fee: 'not_paid_optional', feeDaysLeft: 30 })],
+      // Story 13.3f DL8 (`-581` C) — a person the Trust has removed: `removed`, and no days left; the fee line is its plain words.
+      ['joined, unpaid, inside the 30 days, TERMINATED — removed: no days left', { code, state: 'lock-in', kyc: typedIn, terminated: true, joined: { type: 'member.joining_submitted', at: istEarly(addDays(today, -5)) } },
+        (t) => ({ joinedOn: addDays(t, -5), termsAccepted: true, nomineesGiven: true, healthFormFilled: true, identity: 'not_yet', fee: 'not_paid_optional', feeDaysLeft: null, removed: true })],
+      ['joined, unpaid, TERMINATED then RESTORED — the line ends, the countdown is back', { code, state: 'lock-in', kyc: typedIn, terminated: true, restoredAfter: true, joined: { type: 'member.joining_submitted', at: istEarly(addDays(today, -5)) } },
+        (t) => ({ joinedOn: addDays(t, -5), termsAccepted: true, nomineesGiven: true, healthFormFilled: true, identity: 'waiting_for_check', fee: 'not_paid_optional', feeDaysLeft: 25, removed: false })],
+      ['joined, unpaid, SUSPENDED — not removed', { code, state: 'lock-in', kyc: typedIn, suspended: true, joined: { type: 'member.joining_submitted', at: istEarly(addDays(today, -5)) } },
+        (t) => ({ joinedOn: addDays(t, -5), termsAccepted: true, nomineesGiven: true, healthFormFilled: true, identity: 'waiting_for_check', fee: 'not_paid_optional', feeDaysLeft: 25, removed: false })],
+      ['joined and PAID, TERMINATED — removed, the fee still reads paid', { code, state: 'lock-in', kyc: typedIn, terminated: true, receipt: true, joined: { type: 'member.vyawastha_shulk_paid', at: istEarly(addDays(today, -5)) } },
+        (t) => ({ joinedOn: addDays(t, -5), termsAccepted: true, nomineesGiven: true, healthFormFilled: true, identity: 'not_yet', fee: 'paid', feeDaysLeft: null, removed: true })],
+      // `-581` does not cover a removed-then-erased person: the erased nameless line is NEVER marked, its countdown as for any erased line.
+      ['erased after Submit from a TERMINATED member — never marked removed, the countdown kept', { code, state: 'lock-in', kyc: typedIn, terminated: true, joined: { type: 'member.joining_submitted', at: istEarly(addDays(today, -3)) } },
+        (t) => ({ nameCiphertext: null, joinedOn: addDays(t, -3), termsAccepted: null, workplaceGiven: null, nomineesGiven: null, healthFormFilled: null, identity: 'not_yet', fee: 'not_paid_optional', feeDaysLeft: 27, removed: false })],
       ['erased after Submit, unpaid, inside the 30 days', { code, state: 'lock-in', kyc: typedIn, joined: { type: 'member.joining_submitted', at: istEarly(addDays(today, -3)) } },
         (t) => ({ nameCiphertext: null, joinedOn: addDays(t, -3), termsAccepted: null, workplaceGiven: null, nomineesGiven: null, healthFormFilled: null, identity: 'not_yet', fee: 'not_paid_optional', feeDaysLeft: 27 })],
     ];
     const seeded: Array<{ name: string; person: { attributionId: string; memberId: string }; o: Person; over: Partial<AttributedLine> }> = [];
     for (const [name, o, over] of cases) seeded.push({ name, person: await seedPerson(client, p, o, tx), o, over: over(today) });
-    await erase(client, seeded.find((x) => x.name.startsWith('erased'))!.person.memberId, 'lock-in');
+    for (const x of seeded.filter((y) => y.name.startsWith('erased'))) await erase(client, x.person.memberId, 'lock-in');
     await asApp(client, p);
     // The route is OPEN for `lock-in` and CLOSED for `pending-valid` — the seam's answer per state (the API resolves it).
     const asked: string[] = [];

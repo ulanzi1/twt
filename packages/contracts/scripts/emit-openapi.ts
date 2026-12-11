@@ -6483,7 +6483,8 @@ registry.registerPath({
     'erased; and the joining checklist (Story 13.3f): terms accepted, the identity step (checked / not yet / waiting for the Trust’s ' +
     'check / new photos needed / the Trust could not confirm it yet — never the reason), workplace given, nominees given, health form ' +
     'filled (whether done only; `null` on an erased person’s line), the IST day of Submit, the fee step and the days left of the 30 to ' +
-    'pay it (while joined and unpaid). Never a phone, an identity number, a document, who the nominees are, a health answer, a receipt ' +
+    'pay it (while joined, unpaid and not removed), and whether the Trust has removed the person (`removed` — never why, who or when; ' +
+    '`-581`). Never a phone, an identity number, a document, who the nominees are, a health answer, a receipt ' +
     'detail or a contribution. One chained audit line per read, written before any name is decrypted. ' +
     '`Cache-Control: no-store`.',
   tags: ['field-worker-self'],

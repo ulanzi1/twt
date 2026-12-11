@@ -17,6 +17,7 @@ const LINE = {
   healthFormFilled: true,
   fee: 'not_paid_optional',
   feeDaysLeft: 0,
+  removed: false,
 } as const;
 
 describe('Story 13.3f — the checklist: contracts ⇔ domain lockstep', () => {
@@ -49,6 +50,7 @@ describe('Story 13.3f — the checklist: contracts ⇔ domain lockstep', () => {
       'healthFormFilled',
       'fee',
       'feeDaysLeft',
+      'removed',
     ];
     const wire = Object.keys(FieldWorkerSelfPersonLine.shape).sort();
     expect(domainKeys.map((k) => (k === 'nameCiphertext' ? 'name' : k)).sort()).toEqual(wire);

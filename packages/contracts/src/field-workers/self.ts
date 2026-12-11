@@ -170,15 +170,17 @@ export type FieldWorkerSelfIdentityStep = z.output<typeof FieldWorkerSelfIdentit
 export const FIELD_WORKER_SELF_FEE_WINDOW_DAYS = 30;
 
 /**
- * Story 13.3b (I2), reshaped by Story 13.3f (DL7) — ONE line of the worker's people page: the JOINING CHECKLIST, EXACTLY these ten fields
- * (`-579` Q1 A–Q4 A, `-580` C, `-578` Q2 C; `-555` item 1, `-556` item 1, `-564` Q1 B):
+ * Story 13.3b (I2), reshaped by Story 13.3f (DL7) — ONE line of the worker's people page: the JOINING CHECKLIST, EXACTLY these eleven fields
+ * (`-579` Q1 A–Q4 A, `-580` C, `-581` C, `-578` Q2 C; `-555` item 1, `-556` item 1, `-564` Q1 B):
  *   · `name` — the stored name, whole, only inside its four-month window; `null` otherwise (and always for a person who asked to be
  *     erased). ⛔ `.min(1)` — a response is parsed, and an empty stored name must not become a 500;
  *   · `joinedOn` — the IST day the person pressed Submit (step 6); `null` before Submit;
  *   · `termsAccepted`, `workplaceGiven`, `nomineesGiven`, `healthFormFilled` — steps 1, 3, 4, 5 (whether done only); `null` on the
  *     erased nameless line, which shows Submit, identity and fee only;
  *   · `identity` — step 2, one of five words (⛔ the reason);
- *   · `fee` — step 7; `feeDaysLeft` — days left of the 30 (30 … 0) while joined and unpaid, else `null`.
+ *   · `fee` — step 7; `feeDaysLeft` — days left of the 30 (30 … 0) while joined, unpaid and not removed, else `null`;
+ *   · `removed` — Story 13.3f DL8 (`-581` C): the Trust has removed this person; the line says so (⛔ why, who, when) and shows no days left.
+ *     ⛔ `true` on the erased nameless line.
  * ⛔ A phone, any identity number, a document, who the nominees are, a health answer, an address, a date of birth, a receipt detail, a
  * member id, the code-entry time, a state, a reason, the first contribution.
  */
@@ -197,6 +199,7 @@ export const FieldWorkerSelfPersonLine = z
     healthFormFilled: z.boolean().nullable(),
     fee: FieldWorkerSelfFeeStep,
     feeDaysLeft: z.number().int().min(0).max(FIELD_WORKER_SELF_FEE_WINDOW_DAYS).nullable(),
+    removed: z.boolean(),
   })
   .strict();
 export type FieldWorkerSelfPersonLine = z.output<typeof FieldWorkerSelfPersonLine>;

@@ -42,6 +42,7 @@
   "people.fee_not_paid_optional_days_left": "सदस्यता शुल्क: भुगतान नहीं हुआ (वैकल्पिक) — {n} दिन बाकी",
   "people.fee_not_paid_one_day_left": "सदस्यता शुल्क: भुगतान नहीं हुआ — 1 दिन बाकी",
   "people.fee_not_paid_optional_one_day_left": "सदस्यता शुल्क: भुगतान नहीं हुआ (वैकल्पिक) — 1 दिन बाकी",
+  "people.removed": "सदस्यता: अब सदस्य नहीं हैं",
   "people.empty": "अभी तक किसी ने आपका कोड इस्तेमाल नहीं किया है।",
   "people.more": "और दिखाएँ",
   "people.more_loaded": "और लोग दिखाए गए।",

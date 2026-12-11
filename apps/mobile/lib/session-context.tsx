@@ -42,7 +42,7 @@ import { clearKnownPeopleCache } from '../components/known-people/known-people-c
 import { clearAnnouncementChannelsCache } from '../components/announcement-channels/useAnnouncementChannelsQuery'
 import { clearIdentityCheckNoticeCache } from '../components/identity-check/useIdentityCheckNoticeQuery'
 // Story 3.17 code review R3 — the fee-status and lock-in-status reads are member data too (persisted 7 days, unscoped by account).
-import { clearJoiningNextStepCache } from '../components/fee/useJoiningNextStepQuery'
+import { clearJoiningNextStepCache } from '../components/fee/joining-next-step-cache'
 import { clearVyawasthaShulkStatusCache } from '../components/fee/useVyawasthaShulkStatusQuery'
 import { clearLockInStatusCache } from '../components/lock-in/useLockInClockQuery'
 import { clearAnnouncementCardDismissal } from './announcement-channels-dismissal'

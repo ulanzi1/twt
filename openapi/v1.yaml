@@ -4325,6 +4325,7 @@ components:
             - nominees
             - medical
             - payment
+            - null
       required:
         - nextStep
       additionalProperties: false

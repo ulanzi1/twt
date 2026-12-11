@@ -4,7 +4,7 @@ baseline_commit: cb8274b14cd2d9caeeab5e33c5599fd45a4f038b
 
 # Story 3.18: A Person Who Left Joining Part-Way Can Get Back to the Step They Stopped At
 
-Status: review
+Status: done
 
 > Created 2026-12-10 from BigDev's request ("write it as small story") during the 13.4 session, after the trace below. Small: one read
 > route, one Home card generalised, copy. ⛔ any change to what a step records, to the lock-in gate, to Submit, or to what the Trust
@@ -160,6 +160,60 @@ be helped to finish on the same number.
 - [x] **5** — Device pass (AC8); records: deferred-work dated lines closing 3.15 D1 (pre-Submit half), 3.17 F7, 3.17 W10; a dated line on
   3.17 W12 (DL2 now gives a paid-but-unjoined person a way back to `payment`; see Dev Notes); epics dated line.
 
+### Review Findings
+
+Code review 2026-12-11 against `cb8274b1..09d08715`: Blind Hunter, Edge Case Hunter and Acceptance Auditor completed independently;
+their duplicate findings merged into **0 decisions, 2 patches, 0 new deferrals, 0 dismissed findings**. At presentation no implementation
+had changed. BigDev selected **1 — Apply every patch**; both are applied below (2026-12-11).
+
+- [x] [Review][Patch][HIGH][R1] Refresh the next step after intermediate joining progress and when returning to Home. The hook inherits
+  the production client's one-hour freshness and disabled focus/reconnect refresh; intermediate saves never invalidate it. Home can
+  cache `assisted`, the person completes identity and stops at workplace, then Home (including after a persisted-cache cold restart)
+  still opens `assisted` → `kyc`; identity requests now refuse `kyc.not_pending`, leaving the person unable to resume at workplace.
+  Violates AC3 and the story's return-to-the-outstanding-step intent. Refresh on Home focus/foreground and relevant successful saves;
+  cover both the Home that stays mounted beneath the wizard and persisted-cache restart with production query defaults.
+  [`apps/mobile/components/fee/useJoiningNextStepQuery.ts:22`; defaults `apps/mobile/lib/query-client.ts:15`]
+- [x] [Review][Patch][MEDIUM][R2] Make generated OpenAPI admit the required null response. `nextStep` has type `[string, null]` but its
+  enum contains only the seven strings, so the normal joined/terminal response `{ nextStep: null }` fails the enum constraint even
+  though the runtime Zod contract accepts it. Violates AC2 / DL3. Fix schema generation, regenerate OpenAPI, and validate a step and
+  null against the emitted schema. [`openapi/v1.yaml:4320`; source `packages/contracts/src/members/joining-next-step.ts:18`]
+
+Review evidence: the four focused mobile suites passed **61/61**; domain next-step live-DB suite **24/24**; API route live-DB suite
+**4/4** plus contracts/domain lockstep **2/2** (story container `:5485`; initial sandbox localhost denials were rerun with approval).
+Separate real TanStack QueryObserver + dehydrate/hydrate reproduction: server progressed from `assisted` to `workplace`, while the
+mounted observer and restarted client retained `assisted`, `calls=1`, `isStale=false`, `isFetching=false`. Installed Ajv2020 against
+the emitted response schema accepted `medical` and rejected null at `#/properties/nextStep/enum`. No fresh device pass or full CI run.
+
+Touched invariant verdicts: **1** state/terminal guards covered by the domain walk and joined lockstep; **3** tenant/actor boundaries
+covered by scoped identifiers, cross-Pariwar domain fixture and route refusals; **6** projection covered by construction (only
+`{ nextStep }`); **10** closure honesty covered by the disclosed CI/device limitations, second-landing lockstep owner and AC1's
+already-recorded contradictory biconditional; **12** cross-member ownership covered by all four session-cache clear tests and
+session-derived resource identity (same-member freshness is R1); **13** accessibility covered by explicit accessible CTA, label/hint,
+real handler and destination tests. Untouched families skipped. W12 and the pending-fee-without-terms path remain the disclosed
+existing limitations; neither is a new finding in this review.
+
+#### Review patches applied — 2026-12-11
+
+- **R1:** the query overrides one-hour freshness with `staleTime: 0`, refreshes on Home focus and on foreground while Home is focused,
+  and bounds reads with the existing `CALL_TIMEOUT_MS` helper. A returning Home supersedes an in-flight cached read started before
+  more steps were saved; its late answer cannot replace current progress. The card offers a step only after this observer has had an
+  answer and while the read is idle and successful: fetching, paused/offline and errored reads hide the cached destination. Refreshing
+  at the Home consumption boundary covers intermediate saves without changing any wizard screen or its navigation. Cache key and
+  account-change clear moved to `joining-next-step-cache.ts` so session clearing and the pure invalidation helper import no native hook.
+  Five real-query regressions use production query defaults: mounted Home after identity, hydrated cold restart, focus/foreground
+  listener lifetime, a superseded late response, and an offline paused refresh. The first four were run against the ORIGINAL hook and
+  all four failed; the fixed file was restored byte-for-byte. The offline leg was added afterwards and passes with the fixed code.
+- **R2:** the generator supplies the runtime nullable enum's complete value set, including null, as OpenAPI metadata. Runtime contracts
+  are unchanged; generated YAML changes by exactly one enum value (`null`). The independent Ajv2020 test validates all seven steps,
+  null, and four invalid bodies against the published schema, and pins the route's schema reference. It failed on null against the
+  original YAML before regeneration, then passed **13/13** after the fix. Ajv is a declared contracts dev dependency; lockfile updated.
+- **Final validation:** full mobile suite **170 files / 3500 tests**, full contracts suite **110 files / 1992 tests**, both green with
+  `--maxWorkers=4 --minWorkers=1`; mobile and contracts typechecks; lint of every changed code/test file; OpenAPI determinism; diff
+  whitespace check. Earlier live-DB evidence remains **24 domain + 4 route tests** (their implementation and runtime contracts did not
+  change in these patches). Logs: `/private/tmp/twt-3-18-review-mobile.log`, `/private/tmp/twt-3-18-review-contracts.log`.
+  No new device pass or full `ci:local` run. No decision changed; no new deferral. Both review gaps are closed; story and sprint row
+  marked `done` under the code-review workflow. These patches are committed together with these records at BigDev's request; they have not landed.
+
 ## Dev Notes
 
 - Files to read first: `apps/mobile/app/(auth)/otp.tsx`; `apps/mobile/lib/wizard-steps.ts`; `apps/mobile/components/fee/JoiningFeeHomeCard.tsx`
@@ -284,6 +338,7 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.18`, 2026-12-11, in the s
 - `apps/api/tests/integration/member-home/joining-next-step.spec.ts` (new)
 - `apps/api/tests/unit/joining-next-step-lockstep.test.ts` (new)
 - `apps/mobile/components/fee/useJoiningNextStepQuery.ts` (new)
+- `apps/mobile/components/fee/joining-next-step-cache.ts` (new, review R1)
 - `apps/mobile/components/fee/JoiningFeeHomeCard.tsx`
 - `apps/mobile/components/fee/invalidate-joining-reads.ts`
 - `apps/mobile/lib/session-context.tsx`
@@ -293,6 +348,9 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.18`, 2026-12-11, in the s
 - `apps/mobile/tests/unit/fee-optional-copy-resolves.test.ts`
 - `packages/i18n/locales/en/common.json`
 - `packages/i18n/locales/hi/common.json`
+- `packages/contracts/tests/members-joining-next-step.test.ts` (new, review R2)
+- `packages/contracts/package.json` (review R2, Ajv dev dependency)
+- `pnpm-lock.yaml` (review R2)
 - `_bmad-output/implementation-artifacts/3-18-return-to-unfinished-joining.md`
 - `_bmad-output/implementation-artifacts/sprint-status.yaml`
 - `_bmad-output/implementation-artifacts/deferred-work.md`
@@ -309,3 +367,6 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.18`, 2026-12-11, in the s
 - v1.2 (2026-12-11) — BigDev confirmed DL1–DL6 as written (Home card; ask the helper question again; DL3 / DL5 / DL6) and approved
   DL4's Hindi as drafted (AC6's Hindi read recorded). No decision changed.
 - v1.3 (2026-12-11) — built (`bmad-dev-story 3.18`): Tasks 0–5 done; Dev Agent Record, File List; Status → review.
+- v1.4 (2026-12-11) — code review: three layers, two merged findings (R1 high, R2 medium); BigDev selected "1" (apply every patch).
+  Both fixed with regression coverage; full mobile 3500/3500, contracts 1992/1992, typechecks, changed-file lint and OpenAPI determinism
+  green. Review Findings records the negative controls, implementation and limits. Status and sprint row → done; patches committed with these records at BigDev's request.

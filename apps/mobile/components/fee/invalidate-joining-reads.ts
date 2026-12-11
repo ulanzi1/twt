@@ -11,7 +11,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 
 import { lockInStatusKey } from '../lock-in/useLockInClockQuery'
-import { joiningNextStepKey } from './useJoiningNextStepQuery'
+import { joiningNextStepKey } from './joining-next-step-cache'
 import { vyawasthaShulkStatusKey } from './useVyawasthaShulkStatusQuery'
 
 /** The longest the member waits for Home's three reads to refetch before going home anyway. */

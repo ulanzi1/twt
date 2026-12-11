@@ -51,8 +51,9 @@ export function JoiningFeeHomeCard() {
   const router = useRouter()
   const status = useVyawasthaShulkStatusQuery()
   const next = useJoiningNextStepQuery()
-  // A failed read keeps its last data in TanStack — DL5 says a failed read shows nothing, so an errored next-step is `undefined`.
-  const nextStep = next.isError ? undefined : next.data?.nextStep
+  // R1: a cached destination may precede completed identity. Never offer it while refreshing, after a failure, or before
+  // this observer has received an answer (including a persisted-cache cold start paused offline).
+  const nextStep = next.isError || next.fetchStatus !== 'idle' || !next.isFetchedAfterMount ? undefined : next.data?.nextStep
   const card = joiningFeeCardFor(status.data, nextStep)
   if (card === null) return null
 

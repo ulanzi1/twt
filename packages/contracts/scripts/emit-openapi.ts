@@ -2961,7 +2961,12 @@ registry.registerPath({
 // ── Story 3.18 — the step a person who has not joined stopped at (DL3) ────────────────────────────────
 // The ONE member-home read with an OpenAPI entry (the module's other reads have none — `-509`); DL3 gives this one an entry like
 // `/vyawastha-shulk/status`, the joining read it sits beside on the Home screen.
-const MemberJoiningNextStepResponseSchema = MemberJoiningNextStepResponse.openapi('MemberJoiningNextStepResponse');
+// Review R2: zod-to-openapi emits the nullable type but omits null from a nullable enum's values. Preserve the runtime
+// contract and supply its full value set as emission metadata; the published schema must accept joined/terminal members.
+const joiningNextStep = MemberJoiningNextStepResponse.shape.nextStep;
+const MemberJoiningNextStepResponseSchema = MemberJoiningNextStepResponse.extend({
+  nextStep: joiningNextStep.openapi({ enum: [...joiningNextStep.unwrap().options, null] }),
+}).openapi('MemberJoiningNextStepResponse');
 registry.register('MemberJoiningNextStepResponse', MemberJoiningNextStepResponseSchema);
 registry.registerPath({
   method: 'get',

@@ -58,7 +58,7 @@ vi.mock('react-native', () => ({
 }))
 vi.mock('expo-router', () => ({ useFocusEffect: () => undefined, useRouter: () => ({ push: () => undefined }) }))
 
-import { joiningNextStepKey } from '../../components/fee/useJoiningNextStepQuery'
+import { joiningNextStepKey } from '../../components/fee/joining-next-step-cache'
 import { vyawasthaShulkStatusKey } from '../../components/fee/useVyawasthaShulkStatusQuery'
 import { lockInStatusKey } from '../../components/lock-in/useLockInClockQuery'
 import { queryClient } from '../../lib/query-client'

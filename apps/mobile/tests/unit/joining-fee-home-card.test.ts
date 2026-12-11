@@ -11,7 +11,7 @@ import '@testing-library/jest-dom/vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createElement } from 'react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, dehydrate, hydrate, onlineManager } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MEMBER_JOINING_NEXT_STEPS } from '@twt/contracts'
@@ -30,8 +30,12 @@ const mock = vi.hoisted(() => ({
   confirm: vi.fn(),
   push: vi.fn(),
   replace: vi.fn(),
+  focus: () => undefined as void,
+  blur: () => undefined as void,
+  foreground: new Set<(state: string) => void>(),
 }))
 
+vi.mock('../../lib/mmkv', () => ({ mmkvStorage: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined } }))
 vi.mock('../../lib/member-api', () => ({
   memberAuth: {
     vyawasthaShulkStatus: () => mock.status(),
@@ -50,15 +54,30 @@ vi.mock('@twt/i18n/react', async () => {
   }
 })
 vi.mock('expo-router', async () => {
-  const { createElement } = await import('react')
+  const { createElement, useEffect } = await import('react')
   return {
     useRouter: () => ({ push: mock.push, replace: mock.replace, back: vi.fn() }),
     Stack: { Screen: () => createElement('span') },
+    useFocusEffect: (effect: () => void | (() => void)) => {
+      useEffect(() => {
+        let dispose = effect()
+        mock.blur = () => { dispose?.(); dispose = undefined }
+        mock.focus = () => { dispose = effect() }
+        return () => { dispose?.() }
+      }, [effect])
+    },
   }
 })
 vi.mock('react-native', async () => {
   const { createElement } = await import('react')
-  return { Linking: { openURL: vi.fn() }, ScrollView: ({ children }: { children?: React.ReactNode }) => createElement('div', null, children) }
+  return {
+    Linking: { openURL: vi.fn() },
+    ScrollView: ({ children }: { children?: React.ReactNode }) => createElement('div', null, children),
+    AppState: { addEventListener: (_event: string, handler: (state: string) => void) => {
+      mock.foreground.add(handler)
+      return { remove: () => { mock.foreground.delete(handler) } }
+    } },
+  }
 })
 vi.mock('tamagui', async () => {
   const { createElement } = await import('react')
@@ -82,6 +101,8 @@ import JoiningFeeScreen from '../../app/(fee)/joining-fee'
 import { invalidateJoiningReads } from '../../components/fee/invalidate-joining-reads'
 import { FINISH_JOINING_HREFS, JOINING_FEE_HREF, JoiningFeeHomeCard } from '../../components/fee/JoiningFeeHomeCard'
 import { LockInClockWidget } from '../../components/lock-in/LockInClockWidget'
+import { queryClient as productionClient } from '../../lib/query-client'
+import { joiningNextStepKey } from '../../components/fee/joining-next-step-cache'
 
 const tr = (key: string) => realT(key, undefined, { locale: mock.locale, namespace: 'common' })
 const LOCKED: LockIn = { state: 'lock-in', lockIn: { daysRemaining: 12, unlockDate: '2026-12-10T00:00:00.000Z', clauseId: 'niy.lock-in.policy' } }
@@ -93,13 +114,19 @@ const app = (...els: React.ReactElement[]) =>
   render(createElement(QueryClientProvider, { client }, createElement('div', null, ...els)))
 
 beforeEach(() => {
-  client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } })
+  // R1: use the app's real one-hour freshness, disabled focus/reconnect refresh and seven-day cache defaults.
+  client = new QueryClient({ defaultOptions: { queries: { ...productionClient.getDefaultOptions().queries, retry: false } } })
+  mock.foreground.clear()
   mock.locale = 'en'
   for (const f of [mock.status, mock.lockIn, mock.next, mock.intent, mock.confirm, mock.push, mock.replace]) f.mockReset()
   // Story 3.18 — a joined member's next step is `null` (card (a)'s legs, unchanged, run with it).
   mock.next.mockResolvedValue({ nextStep: null })
 })
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  onlineManager.setOnline(true)
+  client.clear()
+})
 
 describe('Story 3.17 — card (a) "Membership fee" (DL6 (a))', () => {
   it('lock-in with ⛔ payment ⇒ the card (title, body, cta + hint), opening (fee)/joining-fee', async () => {
@@ -252,6 +279,97 @@ describe('Story 3.18 — card (b) "Finish joining", generalised (DL1, DL5; AC3) 
     })
     await waitFor(() => expect(screen.queryByTestId('finish_joining-card')).toBeNull())
     expect(screen.queryByTestId('fee_later-card')).toBeNull()
+  })
+
+  it('R1 — Home stays mounted below the wizard: completing identity then returning refreshes before offering workplace', async () => {
+    mock.status.mockResolvedValue(st({ lockInEntered: false }))
+    mock.next.mockResolvedValueOnce({ nextStep: 'assisted' })
+    app(createElement(JoiningFeeHomeCard))
+    fireEvent.click(await screen.findByTestId('finish_joining-card-cta'))
+    expect(mock.push).toHaveBeenLastCalledWith('/(signup)/assisted')
+    act(() => mock.blur())
+    // A real intermediate save changes the server answer without calling the final-joining invalidation.
+    let answer!: (value: Next) => void
+    mock.next.mockImplementation(() => new Promise<Next>((resolve) => { answer = resolve }))
+    act(() => mock.focus())
+    await waitFor(() => expect(screen.queryByTestId('finish_joining-card')).toBeNull())
+    await act(async () => { answer({ nextStep: 'workplace' }) })
+    fireEvent.click(await screen.findByTestId('finish_joining-card-cta'))
+    expect(mock.push).toHaveBeenLastCalledWith('/(signup)/workplace')
+  })
+
+  it('R1 — a fresh persisted assisted answer is re-read on cold start and cannot be pressed before workplace answers', async () => {
+    client.setQueryData(joiningNextStepKey, { nextStep: 'assisted' })
+    const persisted = dehydrate(client)
+    client.clear()
+    hydrate(client, persisted)
+    expect(client.getQueryData(joiningNextStepKey)).toEqual({ nextStep: 'assisted' })
+    mock.status.mockResolvedValue(st({ lockInEntered: false }))
+    let answer!: (value: Next) => void
+    mock.next.mockImplementation(() => new Promise<Next>((resolve) => { answer = resolve }))
+    app(createElement(JoiningFeeHomeCard))
+    await waitFor(() => expect(mock.next).toHaveBeenCalled())
+    expect(screen.queryByTestId('finish_joining-card')).toBeNull()
+    await act(async () => { answer({ nextStep: 'workplace' }) })
+    fireEvent.click(await screen.findByTestId('finish_joining-card-cta'))
+    expect(mock.push).toHaveBeenLastCalledWith('/(signup)/workplace')
+  })
+
+  it('R1 — foreground refreshes a focused Home, but not Home blurred beneath the wizard; the listener is removed on unmount', async () => {
+    mock.status.mockResolvedValue(st({ lockInEntered: false }))
+    mock.next.mockResolvedValue({ nextStep: 'nominees' })
+    const { unmount } = app(createElement(JoiningFeeHomeCard))
+    await screen.findByTestId('finish_joining-card')
+    expect(mock.next).toHaveBeenCalledTimes(1)
+    act(() => mock.blur())
+    act(() => { for (const listener of mock.foreground) listener('active') })
+    expect(mock.next).toHaveBeenCalledTimes(1)
+    mock.next.mockResolvedValue({ nextStep: 'medical' })
+    act(() => mock.focus())
+    await waitFor(() => expect(client.getQueryData(joiningNextStepKey)).toEqual({ nextStep: 'medical' }))
+    mock.next.mockResolvedValue({ nextStep: 'payment' })
+    act(() => { for (const listener of mock.foreground) listener('active') })
+    await waitFor(() => expect(client.getQueryData(joiningNextStepKey)).toEqual({ nextStep: 'payment' }))
+    fireEvent.click(await screen.findByTestId('finish_joining-card-cta'))
+    expect(mock.push).toHaveBeenLastCalledWith('/(signup)/payment')
+    unmount()
+    expect(mock.foreground.size).toBe(0)
+  })
+
+  it('R1 — returning Home supersedes an in-flight read from before the intermediate save; a late old answer is ignored', async () => {
+    mock.status.mockResolvedValue(st({ lockInEntered: false }))
+    mock.next.mockResolvedValueOnce({ nextStep: 'assisted' })
+    app(createElement(JoiningFeeHomeCard))
+    await screen.findByTestId('finish_joining-card')
+    let oldAnswer!: (value: Next) => void
+    mock.next.mockImplementationOnce(() => new Promise<Next>((resolve) => { oldAnswer = resolve }))
+    act(() => { for (const listener of mock.foreground) listener('active') })
+    await waitFor(() => expect(mock.next).toHaveBeenCalledTimes(2))
+    act(() => mock.blur())
+    mock.next.mockResolvedValue({ nextStep: 'workplace' })
+    act(() => mock.focus())
+    await waitFor(() => expect(client.getQueryData(joiningNextStepKey)).toEqual({ nextStep: 'workplace' }))
+    await act(async () => { oldAnswer({ nextStep: 'assisted' }) })
+    expect(client.getQueryData(joiningNextStepKey)).toEqual({ nextStep: 'workplace' })
+    fireEvent.click(await screen.findByTestId('finish_joining-card-cta'))
+    expect(mock.push).toHaveBeenLastCalledWith('/(signup)/workplace')
+  })
+
+  it('R1 — returning Home offline hides a previously fetched step while the new read is paused', async () => {
+    mock.status.mockResolvedValue(st({ lockInEntered: false }))
+    mock.next.mockResolvedValue({ nextStep: 'assisted' })
+    app(createElement(JoiningFeeHomeCard))
+    await screen.findByTestId('finish_joining-card')
+    act(() => mock.blur())
+    onlineManager.setOnline(false)
+    mock.next.mockResolvedValue({ nextStep: 'workplace' })
+    act(() => mock.focus())
+    await waitFor(() => expect(client.getQueryState(joiningNextStepKey)?.fetchStatus).toBe('paused'))
+    expect(screen.queryByTestId('finish_joining-card')).toBeNull()
+    act(() => onlineManager.setOnline(true))
+    await waitFor(() => expect(client.getQueryData(joiningNextStepKey)).toEqual({ nextStep: 'workplace' }))
+    fireEvent.click(await screen.findByTestId('finish_joining-card-cta'))
+    expect(mock.push).toHaveBeenLastCalledWith('/(signup)/workplace')
   })
 })
 

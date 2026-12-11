@@ -173,6 +173,21 @@ so that I go and help with the step they are stuck on — and gently ask for the
   - The worker's phone is not live (flag `field_worker_people_list` default off; the API answers 404 / `counts: null` while off), and only
     `api-client` + mobile read these routes (admin and 13.4 use their own snake_case contracts), so the API and the app change together;
     ⛔ a compatibility shim.
+- **DL8 — a removed person (`-581` option C; REOPENED 2026-12-11, v1.13; the author's readings, ⛔ the Panel's words, for BigDev to confirm at Task 6.0).**
+  *"Removed"* = the member's LATEST moderation action is `terminate` — the SAME record `identityValidationIneligibility` and the identity facts
+  statement already read (`moderationStatusOf` in `identity-step.ts`); ⛔ a second reading of the stream. A reinstatement is a later action, so it
+  ENDS the line (author's reading; `-581` does not cover it). `suspended`, `withdrawn` (unreachable while lock-in never ends) and a reported death
+  (made uniform, T3) are ⛔ "removed".
+  - **Domain:** `AttributedLine` gains `removed: boolean`. `readAttributedIdentitySteps` returns, per member, `{ identity, removed }` (one
+    statement, as before — ⛔ a second query). `feeDaysLeft` is `null` for a removed line (the fee line falls to its plain EXISTING wording —
+    `people.fee_not_paid` / `people.fee_not_paid_optional`, ⛔ a new fee word; BigDev's reading of "no days-left").
+  - **The erased nameless line is ⛔ marked:** `removed` is `false` on it whatever the overlay says, and its countdown is unchanged (it shows
+    Submit, identity and fee in the same words as every other line — T1 of `-580`; a removed-then-erased person is NOT covered by `-581`; the
+    narrowest reading). Recorded for BigDev.
+  - **Wire (DL7 amended):** `FieldWorkerSelfPersonLine` gains `removed: z.boolean()` — ELEVEN fields, `.strict()`; the API maps it by hand.
+  - **Mobile:** one more line at the END of the row, *"Membership: no longer a member"* / *"सदस्यता: अब सदस्य नहीं हैं"* (key `people.removed`, one
+    whole key per line, no icon — it is not a step), shown only when `removed`; the row's accessibility label ends with it. ⛔ the reason, who, when.
+  - **Offline copy:** the saved copy carries `removed` (a 13.3f-era copy without it fails the strict `lineOf` and is cleared, as a 13.3b copy was).
 
 ## Acceptance Criteria
 
@@ -254,6 +269,18 @@ so that I go and help with the step they are stuck on — and gently ask for the
    `capability-bar.test.ts:414`). Re-pin BOTH hashes in `capability-bar.test.ts` (`EXPECTED_BAR_HASH`,
    `EXPECTED_FLAG_DEFAULTS_HASH`) with a dated `⚖ UPDATED by Story 13.3f` comment and the prior hash. A text change; the flag's behaviour
    and its attestation are unchanged.
+9. **A removed person (DL8; `-581` C, DR + KB).** (a) Domain: a live-DB leg seeds a joined, unpaid person inside the 30 days under a TERMINATED
+   overlay → `removed: true`, `feeDaysLeft: null`, `fee: not_paid_optional`, identity as the rule says; the same person with a later
+   REINSTATE action → `removed: false` and the countdown again; an ERASED person under a terminated overlay → `removed: false`, countdown as for any
+   erased line; a SUSPENDED person → `removed: false`; the identity word of a removed person is unchanged (`not_yet`). The exact key set gains
+   `removed`. (b) Contracts / API: the eleven-field strict line; the lockstep test's domain-key list gains `removed`. (c) Mobile: the line renders
+   only when `removed`, EN and HI, at the end of the row, no icon; the row label ends with it; the countdown absent for that row; a
+   non-removed row is byte-for-byte as before; the saved copy round-trips `removed`; a copy without it is cleared. (d) Copy: `people.removed` EN
+   *"Membership: no longer a member"*, HI *"सदस्यता: अब सदस्य नहीं हैं"* pinned by CODE POINT (BigDev read it: *"yes, hindi is fine"*); the microcopy gate
+   passes. (e) Flag text: the attested `field_worker_people_list` rationale, `adr:` (+ `2026-12-11-581`) and registry description (≤ 512 characters)
+   state the removed-person line; both capability-bar hashes re-pinned again, a second dated `⚖` comment with the prior hashes (Task 6.0 —
+   BigDev confirms: the AC8 "Text edit + re-pin" class). (f) Mutants: dropping `removed` from the countdown rule → (a) RED; reading
+   `suspend` as removed → (a) RED; marking the erased line → (a) RED; the row line shown for `removed: false` → (c) RED.
 
 ## Tasks
 
@@ -321,6 +348,27 @@ so that I go and help with the step they are stuck on — and gently ask for the
   a question; roster Row 64 line for the BUILD (the list's content changed; its go-live legs unchanged); deferred-work (13.3b-CR-O2
   closed if the erased fixture drives a real `anonymizeMember`); epics dated line; 13.3b story pointer.
 
+
+- [x] **6 — a removed person (`-581` C; reopened v1.13; AC9, DL8)** (BUILT 2026-12-11; ⛔ reviewed; the device pass NOT RUN)
+  - [x] 6.0 BigDev confirmed DL8's four readings as written (2026-12-11, "Confirm all four": reinstatement ends the line; the erased line is
+    unmarked and keeps its countdown; suspended / withdrawn / deceased are not removed; the plain fee wording; the line at the END of the row, no
+    icon). ⚠ The SECOND flag-text edit + re-pin was ⛔ separately asked: it is the same class as AC8's ("Text edit + re-pin", at validation) and
+    was made on that footing — BigDev confirms it at the review of this build (its dated `⚖` comments say so).
+  - [x] 6.1 domain: `removed` + the `feeDaysLeft` rule; `readAttributedIdentitySteps` returns `{ identity, removed }` (one statement, as before);
+    `read.spec.ts` — the eleven-field key set; five new rows (removed unpaid / terminated-then-restored / suspended / paid-and-removed /
+    erased-from-terminated); the two old TERMINATED rows now `removed: true`; `seedPerson` gains `suspended` and `restoredAfter`.
+  - [x] 6.2 contracts (`removed: z.boolean()`, eleven fields) + API (mapped by hand) + OpenAPI (regenerated: +7 / −1, ⛔ anchor renumbering) + the
+    lockstep list + the flag text (rationale, `adr:` + `2026-12-11-581`, description 509 ≤ 512) and BOTH hashes re-pinned (a second dated `⚖`
+    comment each, prior hashes kept). API: a live leg (a removed person over the wire; no reason, who or when anywhere in the body).
+  - [x] 6.3 mobile: the row line (`people.removed`, no icon, at the END), the row label, `lineOf` requires `removed` (a pre-DL8 copy is cleared);
+    i18n EN + HI, the Hindi pinned by code point; the microcopy gate passes.
+  - [x] 6.4 mutants (each restored, `cmp` clean): the countdown ignoring `removed` → RED; `suspended` read as removed → RED; the erased line
+    marked → RED; the row line shown for `removed: false` → RED (4 mobile legs); the label omitting the line → RED. Suites: domain live
+    `read.spec.ts` 17/17, `brought-in.spec` + `joining-next-step.spec` 35/35, domain feature-flags + member-attribution units 160/160; contracts
+    110 files / 2,009; i18n 138; api-client 4; API lockstep 4 and the live `field-worker-people.spec.ts` 19/19 (story container `:5486`);
+    mobile 170 files / 3,524 — all PASS; eslint clean and `tsc --noEmit` clean in domain, contracts, api-client, API, mobile.
+    **NOT RUN: the device pass of the removed row (Hindi) and TalkBack.**
+  - [x] 6.5 records: this story (v1.13), ledger, `deferred-work.md` CR2-D3, roster Row 64, the epics line.
 ### Review Findings
 
 Code review 2026-12-11 — full review of `0776ddce1834726cb105c1edefd03350c01bd610..ade645a7`
@@ -656,6 +704,10 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 13.3f`, 2026-12-11, in the 
 - `packages/contracts/tests/field-worker-self.test.ts`
 - `packages/api-client/tests/field-worker-people-client.test.ts`
 - `packages/api-client/src/index.ts` (review CR2-P4: one comment, "three counts")
+- `packages/domain/tests/feature-flags/capability-bar.test.ts` (the two hashes — a second dated re-pin, Task 6)
+- `packages/i18n/locales/en/field_worker_app.json`, `packages/i18n/locales/hi/field_worker_app.json` (Task 6: `people.removed`)
+- `packages/i18n/tests/catalog-registration.test.ts` (Task 6: `people.removed` by code point)
+- `packages/api-client/tests/field-worker-people-client.test.ts`, `packages/contracts/tests/field-worker-self.test.ts`, `apps/api/tests/unit/field-worker-checklist-lockstep.test.ts`, `apps/mobile/tests/unit/field-worker-people-render.test.ts`, `apps/mobile/tests/unit/field-worker-people-snapshot.test.ts`, `apps/api/tests/integration/field-worker-people.spec.ts`, `packages/domain/tests/integration/member-attribution/read.spec.ts` (Task 6: `removed`)
 - `packages/domain/src/index.ts` (review CR3-P1: one comment, "three since 13.3f")
 - `apps/api/tests/unit/field-worker-checklist-lockstep.test.ts` (new)
 - `apps/api/tests/unit/field-worker-people-counts.test.ts`
@@ -674,6 +726,12 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 13.3f`, 2026-12-11, in the 
 
 ## Change Log
 
+- v1.13 (2026-12-11) — REOPENED and BUILT: Decision [`-581`](../../.decision-log.md#decision-2026-12-11-581) (option C, DR + KB) — DL8, AC9, Task 6. BigDev (2026-12-11): "Reopen 13.3f" and confirmed DL8's four
+  readings ("Confirm all four"). A removed person (the member's latest moderation action is `terminate`) carries `removed: true` (an eleventh wire
+  field), no days left, and the row's last line "Membership: no longer a member" / "सदस्यता: अब सदस्य नहीं हैं" (no icon; never the reason). The erased
+  nameless line is never marked; a reinstatement ends the line; suspended is not removed. Flag text amended a second time and both hashes re-pinned
+  (BigDev to confirm at review). Tests and mutants as Task 6.4. **Not run: the device pass of the removed row, TalkBack.** Status `review`; no
+  landing claimed; PR #390 not updated (nothing pushed).
 - v1.12 (2026-12-11) — the Panel RULED PQ1 of the second note: [Decision 2026-12-11-581](../../.decision-log.md#decision-2026-12-11-581) (option C, *"by DR and KB / option C"*) — a removed person's line says
   *"Membership: no longer a member"* (*"सदस्यता: अब सदस्य नहीं हैं"*), ⛔ the reason, no days-left; narrows `-579` Q4 A for a removed person only; T1
   (KD1) told. **No AC, DL or code changed here:** the build is OWED and its placement (reopen this story vs a new row) is BigDev's. Until it is built the

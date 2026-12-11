@@ -8782,6 +8782,9 @@ told of the new number or sent their code on it.
 > yet", never the reason; the checklist, the countdown and the three counts are built in the domain, the API, the contracts and the
 > worker's app; 13.4's two lockstep legs are repaired and 3.18's step reads pinned; a device pass on Pixel_9 (Hindi) showed every state
 > and the offline copy's next-day countdown. Row `13-3f` → `review`.
+> **2026-12-11 — the Panel ruled the second note's PQ1 (`2026-12-11-581`, option C) and the story was REOPENED and BUILT (v1.13, Task 6):**
+> a person the Trust has removed carries the line "Membership: no longer a member" and shows no days left — never the reason; the erased line is
+> never marked; a reinstatement ends it. Not run on a device. Row `13-3f` stays `review`.
 
 As a field worker helping a teacher finish joining, I want to see which joining steps each person has done, so that I help with the one
 they are stuck on and gently ask for the joining fee while there is time.

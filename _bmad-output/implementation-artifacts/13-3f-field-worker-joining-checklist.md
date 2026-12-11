@@ -285,6 +285,12 @@ so that I go and help with the step they are stuck on — and gently ask for the
     `-579` item 1; erasure ends the check, so in practice it shows "yes" or "not yet"); DL5's singular "Fee: not paid — 1 day left" and
     the ruled template at 0 ("0 days left"), ⛔ a new word; DL3's death-report uniformity, with its cost. Non-blocking
     — the build proceeds on `not_yet`.
+    **WRITTEN 2026-12-11, ⛔ SENT:** `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-11-13-3f-identity-not-confirmed.md`
+    — one question (A "not yet" as built / B "waiting for the Trust's check" / C a fourth line "Identity checked: the Trust could not confirm
+    it yet", ⛔ the reason — our reading C; the decisive fact: the person stays on the Trust's check list and their own app asks them to
+    show an original photo ID to staff), told T1 the erased line, T2 the edge words, T3 the death report with its cost, T4 the composed
+    optional-fee Hindi. E4 run at writing: every command returned results. BigDev READ option C's Hindi
+    (*"पहचान की जाँच: ट्रस्ट अभी पुष्टि नहीं कर सका"*) 2026-12-11: "Hindi is fine". Owed before sending: E4 on the sending tip.
   - [ ] 0.6 Roster Row 64: a dated line recording `-579` (its consequence (c)) — leg (a) as ruled; leg (b) unchanged as a leg but its
     subject now includes the checklist facts (`-579` T4: counsel's question covers the checklist; the private corpus is ⛔ pasted here).
     It records a ruling, so it is written at Task 0, ⛔ at Task 5.
@@ -353,3 +359,5 @@ so that I go and help with the step they are stuck on — and gently ask for the
 - v1.4 (2026-12-11) — Task 0.2 DONE: BigDev confirmed DL1–DL7 as written ("Confirm as written"), the death report "Never changes",
   the edge words "'1 day left' / '0 days left'", and read the composed `(optional)` Hindi ("Hindi is ok"); no DL changed. Row stays
   ready-for-dev. Records only.
+- v1.5 (2026-12-11) — Task 0.5: the PQ1 Panel note WRITTEN, ⛔ SENT (our reading C, a fourth line ⛔ the reason; T1–T4 told); BigDev read
+  option C's Hindi ("Hindi is fine"); owed: E4 on the sending tip. Row stays ready-for-dev. Records only.

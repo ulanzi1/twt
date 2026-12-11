@@ -528,6 +528,7 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.18`, 2026-12-11, in the s
 - `packages/contracts/tests/members-joining-next-step.test.ts` (new, review R2)
 - `packages/contracts/package.json` (review R2, Ajv dev dependency)
 - `pnpm-lock.yaml` (review R2)
+- `friction-budget.md` (the Story 3.18 disposition — added at PR #389 after the `friction-budget` gate's AC-4 failed; no row)
 - `_bmad-output/implementation-artifacts/3-18-return-to-unfinished-joining.md`
 - `_bmad-output/implementation-artifacts/sprint-status.yaml`
 - `_bmad-output/implementation-artifacts/deferred-work.md`
@@ -559,3 +560,7 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.18`, 2026-12-11, in the s
   Status stays `review`. No decision changed.
 - v1.7 (2026-12-11) — R3a (the card blink) ACCEPTED by BigDev ("accepted"): R1's behaviour stays; recorded as a deferral with triggers (`deferred-work.md`); option B ⛔ built.
   Every decision and patch of rounds 2 and 3 is resolved; Status stays `review` (done only at the fast-forward, P1). No decision (DL) changed.
+- v1.8 (2026-12-11) — PR #389: `ci.yml`'s `friction-budget` gate (AC-4) FAILED — the story touched member-facing files and `friction-budget.md` was not changed. The
+  build's `ci:local` run passed it VACUOUSLY (the check diffs COMMITTED history; the work was uncommitted then — `project_friction_budget_baseline_ratchet`). Added a
+  "Story 3.18 disposition" block (no new row; friction removed; the helper question can be asked again; the card's refresh-hide declared as an accepted cost).
+  No decision (DL) changed.

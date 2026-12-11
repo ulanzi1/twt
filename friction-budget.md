@@ -3396,3 +3396,32 @@ branch `story/13-3d-field-worker-and-member-different-numbers`):**
    the generic signup failure — it REMOVES a mislabel (the code was right). ⛔ A row.
 3. **Members and field workers otherwise:** a member's sign-in, a stranger's signup, an ended worker's number and an active worker's sign-in
    are unchanged (`-559` (iii), I12). The officer's refusals are in the admin console (⛔ a mobile surface). ⛔ Payer, ⛔ row.
+
+---
+
+**Story 3.18 disposition (⛔ NEW row, ⛔ row retired or amended — friction REMOVED for the person who stopped part-way; `-579` T2; DL1–DL6; 2026-12-11, branch `story/3-18-return-to-unfinished-joining`):**
+the story's member-facing changes are `apps/mobile/components/fee/JoiningFeeHomeCard.tsx` (card (b), "Finish joining", generalised: shown to ANY
+member who has not joined and opening the FIRST outstanding step), `components/fee/useJoiningNextStepQuery.ts` and `joining-next-step-cache.ts` (new —
+the read behind it), `components/fee/invalidate-joining-reads.ts` (the read refreshed when a member joins), `lib/session-context.tsx` (the read removed
+on every account change), `app/(tabs)/index.tsx` (a comment only), `packages/i18n/locales/{en,hi}/common.json` (three `finish_joining.*` keys reworded;
+BigDev read the Hindi) and their tests.
+
+1. ⭐ **Friction REMOVED:** before this story a person who stopped before identity had NO way back into joining, and where the joining fee is required
+   nobody had one (3.17 F7); a person sent to the last step with an earlier one missing met a "Go back" that returned to Home — a circle (3.17 W10).
+   Now Home offers one button, *"Continue joining"*, that opens the step they stopped at.
+2. **⛔ Step, form or required action added:** the card is an OPTIONAL affordance a member may ignore (⛔ blocking, ⛔ a prompt to answer, ⛔ a forced
+   redirect after sign-in — DL1); it opens screens the member would have met on a first pass, each with its own existing behaviour. The two words
+   changed are the card's body and button (the button is the line the Panel was told).
+3. **One question can be asked again:** a returning person with ⛔ a recorded helper code is taken to *"Did someone help you register?"* before
+   identity — the SAME optional question (equal-weight Yes / No, *"Continue without a code"*) the Story 3.15 row already declares, through its ONE
+   writer; a person who answered "No" is asked once more, because "No" records nothing (DL2, BigDev-confirmed 2026-12-11). Only when they choose
+   "Continue joining". ⛔ A new row: the question, its copy and its buttons are unchanged.
+4. **Accepted cost, not friction in the gate's sense:** the card is hidden while its read refreshes (on every Home focus and foreground, review patch
+   R1's guard against offering a stale destination), so a member who has not joined sees it vanish and return and the content below shifts (≈ 341
+   px, seen on the emulator for a held read and for the first second after a foreground resume). A joined member never sees it. BigDev ACCEPTED
+   it (story review R3a); recorded in deferred-work with triggers (a member / field-worker report; the 11b.8 accessibility audit; any change to R1's guard).
+
+⛔ No measured delta is claimed ([[feedback_record_unattested_no_backfill]]). Seen on a device: the build on `Pixel_9` (assisted, medical, fee-required
+payment, a shared phone, no card after joining, the Hindi card) and a re-pass of the review-patched build (the destination follows progress made while
+Home stayed mounted; joined ⇒ no card). ⛔ Seen: TalkBack (non-blocking, `-568`), an offline read. `apps/public` is ⛔ touched ⇒ the page-weight baseline
+is unchanged and ⛔ ratcheted ([[project_friction_budget_baseline_ratchet]]).

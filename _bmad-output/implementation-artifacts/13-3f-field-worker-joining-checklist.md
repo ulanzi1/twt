@@ -44,8 +44,9 @@ so that I go and help with the step they are stuck on — and gently ask for the
   optional *"Fee: not paid (optional) — {n} days left"*; after the 30 days *"Fee: not paid"* as today. Days from the Submit day, day 30
   counting (`-522` F1 A); before Submit ⛔ countdown.
   - ⚠ The OPTIONAL variant is ruled in ENGLISH only. Its Hindi is COMPOSED from `-555`'s ruled `सदस्यता शुल्क: भुगतान नहीं हुआ (वैकल्पिक)`
-    and `-579`'s `— {n} दिन बाकी`: *"सदस्यता शुल्क: भुगतान नहीं हुआ (वैकल्पिक) — {n} दिन बाकी"* — ⛔ ruled verbatim; BigDev reads it at
-    Task 0.2. It is the variant that actually shows (DL4).
+    and `-579`'s `— {n} दिन बाकी`: *"सदस्यता शुल्क: भुगतान नहीं हुआ (वैकल्पिक) — {n} दिन बाकी"* — ⛔ ruled verbatim; **BigDev READ it
+    2026-12-11 (Task 0.2): "Hindi is ok"** — with its singular *"सदस्यता शुल्क: भुगतान नहीं हुआ (वैकल्पिक) — 1 दिन बाकी"*. It is the variant
+    that actually shows (DL4).
 - **`-579` Q2 A** re-confirms `-556`: the name from code entry for four calendar months (⛔ change — as built).
 - **`-578` Q2 C — the first contribution leaves the worker's app:** the line *"First contribution: made / not yet"* and the home count
   *"First contribution made"* are REMOVED. The officers' list (Story 13.4) KEEPS it — ⛔ touch 13.4's read (`attribution-code/brought-in.ts`;
@@ -220,8 +221,8 @@ so that I go and help with the step they are stuck on — and gently ask for the
    - remove: `people.first_contribution_made`, `people.first_contribution_not_yet`, `home.counts_first_contribution`.
    A leg in `packages/i18n/tests/catalog-registration.test.ts` pins every new value by CODE POINT against this story's ruled words (the
    table, the Q3 / Q4 bullets, DL5's inflections; फ़ is U+092B U+093C, the dash U+2014; `{n}` single-brace — `resolver.ts`), and asserts
-   the three removed keys are absent from BOTH catalogs (the parity gate only walks English keys). The `(optional)` Hindi is pinned only
-   after BigDev's read (Task 0.2). The microcopy gate scans COMMENTS too in `people.tsx`, `index.tsx` and `field-worker-people-snapshot.ts`
+   the three removed keys are absent from BOTH catalogs (the parity gate only walks English keys). The `(optional)` Hindi is pinned as
+   BigDev read it (Task 0.2, "Hindi is ok"). The microcopy gate scans COMMENTS too in `people.tsx`, `index.tsx` and `field-worker-people-snapshot.ts`
    (`microcopy.yaml`) — ⛔ "receipt" / "report" / "invoice" there, even when describing `receiptExistsSql`.
 7. **Device pass (emulator, run without asking).** One worker, people in each state; screenshots; TalkBack leg non-blocking (`-568`).
    ⛔ committed seeder exists (`packages/domain/seed/dev/` holds only a README): seed through a throwaway launcher spec reusing the new
@@ -246,8 +247,12 @@ so that I go and help with the step they are stuck on — and gently ask for the
     One conflict, the newest-first ledger in `sprint-status.yaml` (branch line on top, then main's 31); per-file sorted `-U0` changed
     lines identical before and after; YAML parses (340 rows). Backup `backup/13-3f-pre-rebase-2026-12-11`. ⛔ decision newer than `-579`
     on any ref at the rebase. Re-run `git fetch origin` and the decision / migration floors at dev start.
-  - [ ] 0.2 BigDev confirms DL1–DL7 as written at v1.3 (incl. DL3's order, the death-report uniformity, DL5's "0 days left") and READS the
+  - [x] 0.2 BigDev confirms DL1–DL7 as written at v1.3 (incl. DL3's order, the death-report uniformity, DL5's "0 days left") and READS the
     composed `(optional)` Hindi (Q4 bullet; DL5's `(optional)` singular). Amend the story to the recorded answers. Row → in-progress.
+    **DONE 2026-12-11 (one dialog), BigDev's answers verbatim:** DL1–DL7 "Confirm as written" (DL3's seven-step order shown to BigDev in
+    plain words); the death report "Never changes" (DL3's uniformity, its cost told at Task 0.5); the edge words "'1 day left' / '0 days
+    left'" (DL5 as written — ⛔ "last day"); the composed Hindi "Hindi is ok" (`(वैकल्पिक) — {n} दिन बाकी` and `— 1 दिन बाकी`). No DL
+    changed, so ⛔ amendment needed. The row stays `ready-for-dev` until `bmad-dev-story` starts (the 3.18 precedent, `cb8274b1`).
   - [ ] 0.3 Re-read 3.13's `identityValidationIneligibility`, the staff queue's predicate (`listIdentityCheckQueuePage`) and 3.16a's rule at
     the dev-start tip; if DL3's order no longer states `waiting_for_check` from them without a new rule, STOP.
   - [ ] 0.4 **Lockstep legs — this story lands SECOND against 13.4 and 3.18** (both LANDED; `joining-next-step.ts`'s header says 13.3f pins
@@ -345,3 +350,6 @@ so that I go and help with the step they are stuck on — and gently ask for the
   read. A fresh review of this pass's own diff found 2 HIGH / 4 MEDIUM / 10 LOW (the 3.18 joined leg over its `withdrawn` fixture; the
   `FEE_WINDOW_DAYS` re-export; terminated at `pending-fee`; the death-report cost; vacuous legs; the dropped select-list leg; et al.) — all
   applied before commit. Row stays ready-for-dev. Records only.
+- v1.4 (2026-12-11) — Task 0.2 DONE: BigDev confirmed DL1–DL7 as written ("Confirm as written"), the death report "Never changes",
+  the edge words "'1 day left' / '0 days left'", and read the composed `(optional)` Hindi ("Hindi is ok"); no DL changed. Row stays
+  ready-for-dev. Records only.

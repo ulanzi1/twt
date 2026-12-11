@@ -4,6 +4,29 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: dev-story of 13-3f-field-worker-joining-checklist.md (2026-12-11, build `8136e876`, baseline `0776ddce`; ⛔ landed)
+
+> Built on `story/13-3f-field-worker-joining-checklist`; ⛔ merged. Each item is NOT closed unless it says so.
+>
+> - **13.3f-KD1 — OWED, a TOLD line (⛔ a question).** The next field-worker Panel note must TELL the Panel BigDev's reading of `-580` for
+>   the case it did not cover: a person whose photos could not be read while the photos route is closed for their cohort sees the same
+>   line, "Identity checked: the Trust could not confirm it yet" (BigDev 2026-12-11: "Same C line, told"). Built that way (DL3 step 5).
+>   No such note exists yet; this item is closed only when one goes out carrying it.
+> - **13.3f-KD2 — the story's AC1 text is behind DL3 (two phrases), the code follows DL3.** AC1 says the "photos asked again" person read
+>   with NO resolver is `not_yet`; DL3 step 5 (v1.7, after `-580`) sends a CLOSED route — and no resolver is CLOSED — to
+>   `could_not_confirm`, as AC1's own "route CLOSED → `could_not_confirm`" fixture does. AC1 also says a `deathReported: true` mutant
+>   turns that person to `not_yet`; it turns them to `waiting_for_check` (step 6 — 3.13's list rule has no death condition). Both legs
+>   are built to DL3 and were proven RED by their mutants. The AC text is for the code review to correct (dev-story may not edit ACs).
+> - **13.3b-CR-O2 stays OPEN.** 13.3f's erased fixtures erase by STATE (the specs' `erase()` helpers), ⛔ through `anonymizeMember`, so
+>   the optional closure in 13.3f's Task 5 did not happen.
+> - **13.3f-KD3 — not exercised on a device:** the photos-route-CLOSED word (it needs a `kyc_manual_fallback` cutover version for the
+>   member's state; covered by the domain spec and the unit table only); the TalkBack leg (non-blocking — `-568`); English on the phone
+>   (jsdom covers both languages).
+> - **13.3f-KD4 — the installed-client premise (an observation).** A 13.3b mobile build parses `/me/members` with the strict schema and
+>   fails on the new line; a saved 13.3b people copy is cleared as malformed. Nothing is in production (the list's switch is off; Row 64).
+
+---
+
 ## Deferred from: Story 13.4 (Task 8 — built on `story/13-4-attribution-analytics-dashboard`, ⛔ landed; written 2026-12-11)
 
 > **2026-12-11 — LANDED on `main` by fast-forward — PR #388, `cc985fbb..ddb1d4b1`, 29 commits, SHAs unchanged (⛔ merge commit, ⛔ squash), `scripts/land.sh 388`; `ci.yml` on the PR tip, run 48711737329: 42/42; `main`'s own run for the push, 48715049072: success, 42/42 on attempt 1 (32 min).** Every "Closed by 13.4" below is now true on `main` (the 13.2 D3 and 13.1 C8 qualifiers stand).

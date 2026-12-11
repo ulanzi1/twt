@@ -45,6 +45,12 @@ Each is a FLOOR; a number belongs to the first COMMIT on any branch.
 
 Status: done
 
+> **2026-12-11 — pointer (Story 13.3f, built on `story/13-3f-field-worker-joining-checklist`, build `8136e876`; ⛔ landed).** This
+> story's line and home are RESHAPED by Story 13.3f under `2026-12-10-579` (Q1–Q4 A), `2026-12-11-580` (C) and `2026-12-10-578` Q2 C: each
+> line is the joining checklist (terms, identity in five words, workplace, nominees, health form, Submit, fee with the days left of the
+> 30), the first-contribution step and the fourth home count are gone, and the erased line shows Submit, identity and fee. The text
+> below describes 13.3b as it landed; it is not edited.
+
 ## ⭐⭐ WHAT THIS STORY IS, IN ONE PARAGRAPH
 
 Story 13.3a gave an `active` field worker a sign-in and one screen: their district and their 6-digit code. This row adds the first

@@ -1,6 +1,10 @@
+---
+baseline_commit: 0776ddce1834726cb105c1edefd03350c01bd610
+---
+
 # Story 13.3f: The Field Worker Sees a Joining Checklist for Each Person — and No Longer Sees Their Contributions
 
-Status: ready-for-dev
+Status: review
 
 > Created 2026-12-10 (BigDev: "yes, create it"). Builds two Trustee rulings of the same day on the worker's own app (row `13-3b`'s
 > surfaces): [`2026-12-10-579`](../../.decision-log.md#decision-2026-12-10-579) (the checklist, Q1–Q4 A) and
@@ -253,7 +257,7 @@ so that I go and help with the step they are stuck on — and gently ask for the
 
 ## Tasks
 
-- [ ] **0 — governance and checks**
+- [x] **0 — governance and checks**
   - [x] 0.1 (2026-12-11, at validation) `-578` / `-579` brought to this branch by REBASE onto `origin/main` `34f18d46` (⛔ a cherry-pick):
     `c6181a0e` (`-578`), `ca80707e` (`-579`), `a39a002b` (correction line) — ancestors of HEAD (`git merge-base --is-ancestor`); the
     branch's diff vs `origin/main` touches only its three records files, so every `.decision-log.md` entry is byte-identical to `main`'s.
@@ -266,9 +270,9 @@ so that I go and help with the step they are stuck on — and gently ask for the
     plain words); the death report "Never changes" (DL3's uniformity, its cost told at Task 0.5); the edge words "'1 day left' / '0 days
     left'" (DL5 as written — ⛔ "last day"); the composed Hindi "Hindi is ok" (`(वैकल्पिक) — {n} दिन बाकी` and `— 1 दिन बाकी`). No DL
     changed, so ⛔ amendment needed. The row stays `ready-for-dev` until `bmad-dev-story` starts (the 3.18 precedent, `cb8274b1`).
-  - [ ] 0.3 Re-read 3.13's `identityValidationIneligibility`, the staff queue's predicate (`listIdentityCheckQueuePage`) and 3.16a's rule at
+  - [x] 0.3 Re-read 3.13's `identityValidationIneligibility`, the staff queue's predicate (`listIdentityCheckQueuePage`) and 3.16a's rule at
     the dev-start tip; if DL3's order no longer states `waiting_for_check` from them without a new rule, STOP.
-  - [ ] 0.4 **Lockstep legs — this story lands SECOND against 13.4 and 3.18** (both LANDED; `joining-next-step.ts`'s header says 13.3f pins
+  - [x] 0.4 **Lockstep legs — this story lands SECOND against 13.4 and 3.18** (both LANDED; `joining-next-step.ts`'s header says 13.3f pins
     to it):
     - (a) **fragment ⇔ accessor** (live DB, same fixtures, including a revoked `tc`, another consent type and another Pariwar's rows):
       terms ⇔ `consentExists(db, p, m, 'tc_acceptance')` called WITHOUT `validAt` (DB `now()`, like the SQL); workplace ⇔
@@ -305,15 +309,15 @@ so that I go and help with the step they are stuck on — and gently ask for the
     optional-fee Hindi. E4 run at writing: every command returned results. BigDev READ option C's Hindi
     (*"पहचान की जाँच: ट्रस्ट अभी पुष्टि नहीं कर सका"*) 2026-12-11: "Hindi is fine". **SENT 2026-12-11** (BigDev: "sent"; channel, time and the identity of the sent text
     ⛔ recorded; E4 ⛔ run before the send, re-run at recording on `24af16c4`: all results). ⏳ Awaiting the ruling (next decision id ≥ `-580`).
-  - [ ] 0.6 Roster Row 64: a dated line recording `-579` (its consequence (c)) — leg (a) as ruled; leg (b) unchanged as a leg but its
+  - [x] 0.6 Roster Row 64: a dated line recording `-579` (its consequence (c)) — leg (a) as ruled; leg (b) unchanged as a leg but its
     subject now includes the checklist facts (`-579` T4: counsel's question covers the checklist; the private corpus is ⛔ pasted here).
     It records a ruling, so it is written at Task 0, ⛔ at Task 5.
-- [ ] **1 — domain** (AC1–AC3): new builders + `FEE_WINDOW_DAYS` move; DL3's facts statement and order; `AttributedLine` / `AttributedCounts`;
+- [x] **1 — domain** (AC1–AC3): new builders + `FEE_WINDOW_DAYS` move; DL3's facts statement and order; `AttributedLine` / `AttributedCounts`;
   the lockstep legs of Task 0.4 (a)–(d).
-- [ ] **2 — contracts + API + OpenAPI + flag text** (AC4, AC8; Task 0.4 (e)).
-- [ ] **3 — mobile** (AC5, AC6).
-- [ ] **4 — device pass** (AC7).
-- [ ] **5 — records:** the next field-worker Panel note TELLS `-580`'s closed-photos-route reading (BigDev, "Same C line, told") — ⛔
+- [x] **2 — contracts + API + OpenAPI + flag text** (AC4, AC8; Task 0.4 (e)).
+- [x] **3 — mobile** (AC5, AC6).
+- [x] **4 — device pass** (AC7).
+- [x] **5 — records:** (the TELL is carried as `deferred-work.md` 13.3f-KD1 — OWED until a field-worker note goes out; the other four written) the next field-worker Panel note TELLS `-580`'s closed-photos-route reading (BigDev, "Same C line, told") — ⛔
   a question; roster Row 64 line for the BUILD (the list's content changed; its go-live legs unchanged); deferred-work (13.3b-CR-O2
   closed if the erased fixture drives a real `anonymizeMember`); epics dated line; 13.3b story pointer.
 
@@ -350,6 +354,126 @@ so that I go and help with the step they are stuck on — and gently ask for the
 - Optional: a contracts `.superRefine` — steps 1, 3, 4, 5 all `null` or none; `feeDaysLeft` `null` unless joined and unpaid — with a leg
   each.
 
+## Dev Agent Record
+
+### Agent Model Used
+
+Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 13.3f`, 2026-12-11, in the story's worktree.
+
+### Debug Log
+
+- **Dev start:** `git fetch origin` — `origin/main` still `34f18d46`; the branch on top of it. Decision floor `-580` (newest on every ref);
+  migration floor `0236` (this story adds none). Own PostgreSQL 16.16 container on :5486 (⛔ :5432 / :5433), migrated, 236 rows.
+- **Task 0.3:** re-read `identityValidationIneligibility`, `identityDocumentResendIneligibility` (3.16a's eight-step order) and
+  `listIdentityCheckQueuePage` at the dev-start tip — DL3's order states `waiting_for_check` / `new_photos_needed` / `could_not_confirm`
+  from them with no new rule. Not stopped.
+- **AC1's text is behind DL3 in two phrases (recorded, `deferred-work.md` 13.3f-KD2):** "the same person read with NO resolver →
+  `not_yet`" — DL3 step 5 (v1.7) sends a closed route, and no resolver is closed, to `could_not_confirm`; built and asserted that way. "a
+  `deathReported: true` mutant turns it to `not_yet`" — it turns it to `waiting_for_check`; the leg is RED either way.
+- **Mutants run against the new legs (each restored byte for byte, `cmp`):** DL2 re-read; `deathReported: true`; the read's no-resolver
+  default flipped to OPEN; DL3 step 5 without the closed-route arm; the countdown without its `n ≥ 0` guard; `feeDaysLeftSql` without its
+  NULL guard (`LEAST` ignores NULL ⇒ 30 before Submit); no `pending-fee` clause; the terms fragment ignoring revocation (RED in the
+  domain AC1 leg, lockstep (a) AND the 3.18 lockstep); the API route without the seam (RED in the wire leg). All RED. One planted
+  mutant SURVIVED and was replaced: flipping the pure rule's `?? true` alone — the read always resolves the switch before calling it, so
+  the fail-closed point that matters is the read's no-resolver branch (that mutant is RED); the pure default is pinned by the unit table.
+- **OpenAPI:** the yaml diff is 845 lines (anchors renumbered); with anchors resolved the change is exactly the counts, the line's ten
+  fields and the two routes' text.
+- **Device pass (Task 4, Pixel_9, Hindi, 2026-12-11 17:45–17:50 IST):** the installed dev client reused (no native dependency changed since
+  it was built, 2026-12-08); Metro from the worktree, the served bundle checked for the new keys. A throwaway launcher spec (removed)
+  seeded one worker and ten people on :5486 (joining events back-dated BY SQL — ⛔ the emulator clock) and served the API; the worker
+  signed in through the real OTP routes. Seen: the home's three counts (10 / 1 / 1, ⛔ a first-contribution count); every line in order
+  1–7 with ✓ / ○ — the four record steps before Submit, "waiting for the Trust's check" (typed-in, pending-fee and joined),
+  "new photos needed" (route open), "the Trust could not confirm it yet", "new photos sent" read as waiting, DigiLocker "हो गई", fee paid;
+  the countdown 28 / 25 / 20 days, D+29 "1 दिन बाकी", D+30 "0 दिन बाकी", D+31 the plain "(वैकल्पिक)" words; the erased line with
+  identity, Submit and fee only; a code-only person with every step ○. Offline (the API frozen with SIGSTOP ⇒ the 15 s call timeout):
+  cold start the same day — the saved home with three counts; the phone clock moved to 00:05 IST the next day (`cmd alarm set-time`,
+  auto time off, restored after) — the people copy without names, 20 → 19 days, D+29's 1 → 0, D+30's 0 → the plain words. ⛔ Run:
+  TalkBack (non-blocking, `-568`), English on the phone, the closed-route word (no cutover version seeded). Screenshots in the session
+  scratchpad only (not committed).
+- **`ci:local` (the build `8136e876` + uncommitted records, `DATABASE_URL` → a FRESH :5486 container re-created after the device pass):
+  40 / 42 — RED.** `integration-tests` green. (1) `test (unit)` red: 18 mobile tests (17 in `offer-section-render.test.ts` — untouched by
+  this story — and one `field-worker-screens-render.test.ts` leg that could not find the district) plus 2 admin tests (untouched), under
+  the gate's full parallel load; re-run ALONE: `apps/mobile` 170 files / 3516 tests green, `apps/admin` 119 / 2795 green. A red run
+  followed by green re-runs — ⛔ one green run; the cause (load) is the 3.18 precedent, not proven. (2) `friction-budget` red: AC-4 —
+  member-facing files touched, `friction-budget.md` unchanged; a "Story 13.3f disposition" block was added (no new row) and the gate
+  diffs COMMITTED history, so it is re-run after the records commit (result in the ledger entry).
+- **Suites run with the database (:5486) before the gate:** domain `read.spec.ts` 17, `brought-in.spec.ts` 10, `joining-next-step.spec.ts`
+  25; API `field-worker-people.spec.ts` 17 (run, not skipped); unit: domain `tests/member-attribution` 65, `tests/feature-flags` 95,
+  contracts `field-worker-self` 37, API lockstep + counts 22, api-client 4, i18n 137, mobile 3516. Typecheck clean (domain, API with its
+  4 GB script, mobile); lint clean on every touched file; microcopy gate green.
+
+### Completion Notes
+
+- **Domain (AC1–AC3):** `member-attribution/read.ts` — four NEW existence-only builders (`termsAcceptedSql`, `workplaceGivenSql`,
+  `nomineesGivenSql`, `healthFormFilledSql`) beside the snapshot-pinned ones (snapshot unchanged, green), `FEE_WINDOW_DAYS` declared here
+  and `feeDaysLeftSql` (NULL before Submit, capped at 30); DL2 ✓ after Submit without a re-read; the erased line's four steps `null`;
+  the counts lose the first contribution. NEW `member-attribution/identity-step.ts` — DL3's five words, ONE pure rule calling 3.16a's
+  and 3.13's rules, the death report withheld uniformly, the photos route asked once per state and fail-closed; ONE facts statement per
+  page (raw `client.query` in the scope transaction like the rest of `read.ts` — a recorded variance from DL3's "drizzle set statement").
+  `brought-in.ts` changes only by the import + re-export. Lockstep legs (a)–(d) of Task 0.4 built (fragment ⇔ accessor; 3.18's rule and
+  gate in its narrowed form; 13.4's window; 13.4's two I6 legs re-pinned to a direct count). `withheld-columns.test.ts` extended (the real
+  columns, the alias ban, the `name_ciphertext` pin, the death predicates; its file list amended for `identity-step.ts` with the reason).
+- **Contracts / API / OpenAPI (AC4, Task 0.4 (e)):** the strict ten-field line and three counts; `FIELD_WORKER_SELF_IDENTITY_STEPS` and
+  `FIELD_WORKER_SELF_FEE_WINDOW_DAYS` (a named constant for the `.max(30)`, lockstep-tested with the domain — beyond the story's letter,
+  used by the phone's copy validator); `/me` maps the counts field by field; `/me/members` maps the line by hand and passes the 3.16a seam
+  as `resolveRouteClosed`. Every negative contracts leg starts from a valid new line. The optional `.superRefine` was NOT built.
+- **Mobile (AC5, AC6):** the seven steps in order with the join line as step 6 (its testID kept, shown once), the five words, the
+  countdown (DL5: the "1 day" key; 0 the ruled template; past the window the plain words), the erased line's three steps, one labelled
+  unit per row; three home counts; the offline copy copies the ten fields (a 13.3b copy is cleared) and counts the day down after the
+  copy's IST day. 15 keys added EN + HI (pinned by code point — the pins were generated from the catalog AFTER each value was checked
+  against the decision log's ruled words and the story's composed Hindi), 3 removed (absent in both catalogs). Microcopy gate green.
+- **Flag text (AC8):** rationale, `adr:` (+ `-578`, `-579`, `-580`), description (486 ≤ 512 characters) and header comment amended by
+  name; both hashes re-pinned with dated comments and the prior hashes.
+- **Records (Tasks 0.6, 5):** roster Row 64 — the ruling line (Task 0.6) and the build line; `deferred-work.md` — 13.3f-KD1 (the TELL,
+  owed), KD2 (AC1 text), KD3 (not run on a device), KD4 (installed clients), 13.3b-CR-O2 still open; `epics.md` dated line; the 13.3b
+  story pointer.
+
+### File List
+
+- `packages/domain/src/member-attribution/identity-step.ts` (new)
+- `packages/domain/src/member-attribution/read.ts`
+- `packages/domain/src/member-attribution/index.ts`
+- `packages/domain/src/attribution-code/brought-in.ts`
+- `packages/domain/src/feature-flags/registry.ts`
+- `governance_boundary.yaml`
+- `packages/contracts/src/field-workers/self.ts`
+- `packages/contracts/src/field-workers/index.ts`
+- `packages/contracts/scripts/emit-openapi.ts`
+- `openapi/v1.yaml`
+- `apps/api/src/modules/field-worker-self/people.ts`
+- `apps/api/src/modules/field-worker-self/index.ts`
+- `apps/api/src/modules/field-worker-self/people-counts.ts`
+- `apps/mobile/app/(field-worker)/field-worker/people.tsx`
+- `apps/mobile/app/(field-worker)/field-worker/index.tsx`
+- `apps/mobile/lib/field-worker-people-snapshot.ts`
+- `apps/mobile/lib/field-worker-snapshot.ts`
+- `apps/mobile/lib/field-worker-api.ts`
+- `packages/i18n/locales/en/field_worker_app.json`
+- `packages/i18n/locales/hi/field_worker_app.json`
+- `packages/domain/tests/member-attribution/identity-step.test.ts` (new)
+- `packages/domain/tests/member-attribution/sql-builders.test.ts`
+- `packages/domain/tests/member-attribution/withheld-columns.test.ts`
+- `packages/domain/tests/integration/member-attribution/read.spec.ts`
+- `packages/domain/tests/integration/attribution-code/brought-in.spec.ts`
+- `packages/domain/tests/integration/member/joining-next-step.spec.ts`
+- `packages/domain/tests/feature-flags/capability-bar.test.ts`
+- `packages/contracts/tests/field-worker-self.test.ts`
+- `packages/api-client/tests/field-worker-people-client.test.ts`
+- `apps/api/tests/unit/field-worker-checklist-lockstep.test.ts` (new)
+- `apps/api/tests/unit/field-worker-people-counts.test.ts`
+- `apps/api/tests/integration/field-worker-people.spec.ts`
+- `apps/mobile/tests/unit/field-worker-people-render.test.ts`
+- `apps/mobile/tests/unit/field-worker-people-snapshot.test.ts`
+- `apps/mobile/tests/unit/field-worker-snapshot.test.ts`
+- `apps/mobile/tests/unit/field-worker-screens-render.test.ts`
+- `packages/i18n/tests/catalog-registration.test.ts`
+- `docs/launch-gate-inventory/inventory-roster.md` (records)
+- `_bmad-output/implementation-artifacts/deferred-work.md` (records)
+- `_bmad-output/implementation-artifacts/13-3b-field-worker-people-who-joined.md` (records — pointer)
+- `_bmad-output/planning-artifacts/epics.md` (records)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (records)
+- `_bmad-output/implementation-artifacts/13-3f-field-worker-joining-checklist.md` (this file)
+
 ## Change Log
 
 - v1.0 (2026-12-10) — created (BigDev: "yes, create it") from `-579` (Q1–Q4 A) and `-578` Q2 C; DL1–DL7 the author's, to confirm at
@@ -377,6 +501,10 @@ so that I go and help with the step they are stuck on — and gently ask for the
 - v1.5 (2026-12-11) — Task 0.5: the PQ1 Panel note WRITTEN, ⛔ SENT (our reading C, a fourth line ⛔ the reason; T1–T4 told); BigDev read
   option C's Hindi ("Hindi is fine"); owed: E4 on the sending tip. Row stays ready-for-dev. Records only.
 - v1.6 (2026-12-11) — Task 0.5: the PQ1 note SENT (BigDev: "sent"); awaiting the ruling. Row stays ready-for-dev. Records only.
+- v1.8 (2026-12-11) — BUILT by `bmad-dev-story 13.3f` (build `8136e876`): Tasks 0.3, 0.4, 0.6 and 1–5 done (Dev Agent Record, File List);
+  the TELL of `-580`'s closed-route reading carried as `deferred-work.md` 13.3f-KD1 (owed); AC1's two stale phrases recorded as 13.3f-KD2
+  (the code follows DL3); device pass on Pixel_9; `ci:local` 40/42 with the two reds dispositioned (unit load reds green alone; the
+  friction-budget block added). Row `in-progress` → `review`. No decision (DL) changed.
 - v1.7 (2026-12-11) — the Panel RULED PQ1: `-580` option C (*"by DR and KB / option C"*), committed alone (`594f1bb9`) — a fifth
   identity value `could_not_confirm` ("Identity checked: the Trust could not confirm it yet", ⛔ the reason) for a person still on the
   Trust's list (DL3 step 5, DL7, AC1, AC5, AC6, AC8); the closed-photos-route case BigDev's reading ("Same C line, told"), told at

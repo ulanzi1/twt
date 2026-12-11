@@ -3425,3 +3425,23 @@ BigDev read the Hindi) and their tests.
 payment, a shared phone, no card after joining, the Hindi card) and a re-pass of the review-patched build (the destination follows progress made while
 Home stayed mounted; joined ⇒ no card). ⛔ Seen: TalkBack (non-blocking, `-568`), an offline read. `apps/public` is ⛔ touched ⇒ the page-weight baseline
 is unchanged and ⛔ ratcheted ([[project_friction_budget_baseline_ratchet]]).
+
+---
+
+**Story 13.3f disposition (⛔ new row, ⛔ row retired or amended; `2026-12-10-579` Q1–Q4 A, `2026-12-11-580` C, `2026-12-10-578` Q2 C; 2026-12-11,
+branch `story/13-3f-field-worker-joining-checklist`):** the story's mobile changes are the field worker's own app only —
+`apps/mobile/app/(field-worker)/field-worker/people.tsx`, `index.tsx`, `lib/field-worker-people-snapshot.ts`, `lib/field-worker-snapshot.ts`,
+`lib/field-worker-api.ts` (a comment), `packages/i18n/locales/{en,hi}/field_worker_app.json` and their tests.
+1. **The people page:** each read-only line now shows the joining checklist (terms, identity in five words, workplace, nominees, health form
+   — whether filled only — the day they joined, the fee with the days left of the 30) instead of three steps. ⛔ A form, ⛔ a confirm, ⛔ a
+   step a worker must pass, ⛔ a button added. ⛔ New friction.
+2. **The worker's home:** three read-only counts instead of four (the first contribution removed, `-578` Q2 C). ⛔ New friction.
+3. **The offline copy:** the same read-only lines from the saved first page; the countdown shows one day less after the copy's IST day.
+   ⛔ New friction.
+4. **Members:** nothing a member does changes — the checklist READS records the member already wrote (⛔ a member screen, ⛔ a member
+   step, ⛔ a member's words touched). ⛔ Payer, ⛔ row.
+
+⛔ No measured delta is claimed ([[feedback_record_unattested_no_backfill]]). Seen on a device: `Pixel_9`, Hindi — every checklist state, the
+countdown at D+29 / D+30 / D+31, the erased line, the three home counts, and offline the next IST day. ⛔ Seen: TalkBack (non-blocking,
+`-568`). `apps/public` is ⛔ touched ⇒ the page-weight baseline is unchanged and ⛔ ratcheted
+([[project_friction_budget_baseline_ratchet]]).

@@ -362,7 +362,7 @@ so that I go and help with the step they are stuck on — and gently ask for the
   - [x] 6.0 BigDev confirmed DL8's four readings as written (2026-12-11, "Confirm all four": reinstatement ends the line; the erased line is
     unmarked and keeps its countdown; suspended / withdrawn / deceased are not removed; the plain fee wording; the line at the END of the row, no
     icon). ⚠ The SECOND flag-text edit + re-pin was ⛔ separately asked: it is the same class as AC8's ("Text edit + re-pin", at validation) and
-    was made on that footing — BigDev confirms it at the review of this build (its dated `⚖` comments say so).
+    was made on that footing — BigDev's confirmation of it was OWED at review and is now GIVEN (2026-12-11, after round 4: *"close the remaining open item"* — the session's reading: confirmed as written; recorded in the dated `⚖` comments). ⛔ If BigDev meant otherwise, the edit reverts by restoring the prior text and the prior hashes (both are kept in those comments).
   - [x] 6.1 domain: `removed` + the `feeDaysLeft` rule; `readAttributedIdentitySteps` returns `{ identity, removed }` (one statement, as before);
     `read.spec.ts` — the eleven-field key set; five new rows (removed unpaid / terminated-then-restored / suspended / paid-and-removed /
     erased-from-terminated); the two old TERMINATED rows now `removed: true`; `seedPerson` gains `suspended` and `restoredAfter`.
@@ -757,7 +757,7 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 13.3f`, 2026-12-11, in the 
 
 - **Task 6 (v1.13, `-581` C; DL8, AC9):** the strict line is now ELEVEN fields (`removed: z.boolean()`), the counts unchanged (three). `removed` rides the SAME
   identity-facts statement (`readAttributedIdentitySteps` returns `{ identity, removed }`); `feeDaysLeft` is `null` for a removed line; the erased line is never
-  marked. The attested flag text was amended a SECOND time (description 509 ≤ 512; `adr:` + `-581`) and both hashes re-pinned — BigDev's confirmation OWED at review.
+  marked. The attested flag text was amended a SECOND time (description 509 ≤ 512; `adr:` + `-581`) and both hashes re-pinned — BigDev's confirmation given 2026-12-11 (*"close the remaining open item"*; the session's reading: confirmed).
   Mutants and suites: Task 6.4; device pass: v1.14.
 
 ### File List
@@ -814,6 +814,9 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 13.3f`, 2026-12-11, in the 
 
 ## Change Log
 
+- v1.16 (2026-12-11) — the ONE remaining open item CLOSED: BigDev, asked to confirm or revert the second flag-text edit and its two re-pinned hashes (Task 6.0), said *"close the
+  remaining open item"* — recorded in his words; the session reads it as CONFIRMED as written. No text, hash or code changed; the two `capability-bar.test.ts` comments and Task 6.0 / the
+  Completion Notes now say "given". Still open and NOT this item: CR4-D1 (deferred, Story 13.5's), TalkBack (non-blocking, `-568`), `ci:local` / `ci.yml` on the new tip (nothing pushed). Row stays `review`.
 - v1.15 (2026-12-11) — a FOCUSED review of the v1.13 build (BigDev: "1 — re-run code review", then "1 — apply every patch"): 7 patch, all LOW (stale comments and two
   assertions, "ten fields", the 13.4 lockstep comment, the identity-step header, the offline copy's header, the flag-edit confirmation wording, records), 1 defer (CR4-D1: the
   counts and the officers' standing include a removed person; `-581` rules the line only), 4 dismissed. Comments, assertions and records only. Row stays `review`; the second flag-text

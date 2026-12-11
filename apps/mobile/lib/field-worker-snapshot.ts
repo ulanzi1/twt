@@ -3,7 +3,8 @@
 // The shared query persister is plaintext and keeps only successful queries (F28); the worker's home query runs with `gcTime: 0` and
 // `retry: false`, so the offline view is the worker's OWN snapshot: `{ writtenAt, data: { district, code } }` in MMKV under
 // `field-worker-home:<fieldWorkerId>` — the district and the code only (⛔ a token, ⛔ a name, ⛔ anything about another person). Story
-// 13.3b adds the four COUNTS (numbers only — `null` while the people list is off); a 13.3a-shaped entry without them reads as
+// 13.3b adds the COUNTS (numbers only — `null` while the people list is off; THREE since Story 13.3f, `-578` Q2 C — a saved 13.3b entry's
+// fourth count is dropped by the field-by-field copy); a 13.3a-shaped entry without them reads as
 // `counts: null`, ⛔ malformed. Story 13.3c adds `nextVisits` (the worker's own next ≤ 3 visits, closed fields only); a 13.3b-shaped entry
 // without them reads them as ABSENT (I10), ⛔ malformed; present but off-shape ⇒ the whole entry is malformed. The people page has its OWN snapshot (`field-worker-people-snapshot.ts`).
 // It lives 24 hours (the `death-certificate-view.ts` TTL and its negative-age guard: a `writtenAt` in the future is expired) and is
@@ -25,12 +26,11 @@ export interface SyncStorage {
   removeItem(key: string): void
 }
 
-/** Story 13.3b — the four counts on the home (numbers only). */
+/** Story 13.3b — the counts on the home (numbers only); three since Story 13.3f (the first contribution left the worker's app). */
 export interface FieldWorkerHomeCounts {
   readonly usedCode: number
   readonly identityChecked: number
   readonly feePaid: number
-  readonly firstContribution: number
 }
 
 export interface FieldWorkerHomeData {
@@ -59,9 +59,9 @@ function nextVisitsOf(v: unknown): readonly FieldWorkerNextVisitItem[] | undefin
   return items.some((i) => i === null) ? false : (items as FieldWorkerNextVisitItem[])
 }
 
-const COUNT_KEYS = ['usedCode', 'identityChecked', 'feePaid', 'firstContribution'] as const
+const COUNT_KEYS = ['usedCode', 'identityChecked', 'feePaid'] as const
 
-/** The four counts copied FIELD BY FIELD (extra keys dropped); anything but four non-negative integers ⇒ `undefined` (malformed). */
+/** The three counts copied FIELD BY FIELD (extra keys dropped); anything but three non-negative integers ⇒ `undefined` (malformed). */
 function countsOf(v: unknown): FieldWorkerHomeCounts | null | undefined {
   if (v === undefined || v === null) return null
   if (typeof v !== 'object') return undefined
@@ -70,7 +70,7 @@ function countsOf(v: unknown): FieldWorkerHomeCounts | null | undefined {
     const n = r[k]
     if (typeof n !== 'number' || !Number.isInteger(n) || n < 0) return undefined
   }
-  return { usedCode: r.usedCode as number, identityChecked: r.identityChecked as number, feePaid: r.feePaid as number, firstContribution: r.firstContribution as number }
+  return { usedCode: r.usedCode as number, identityChecked: r.identityChecked as number, feePaid: r.feePaid as number }
 }
 
 export interface FieldWorkerSnapshot {

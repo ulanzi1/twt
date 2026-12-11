@@ -26,15 +26,15 @@ export const FieldWorkerTokenRefreshResponse = FieldWorkerFullSession;
 export type FieldWorkerTokenRefreshResponse = z.output<typeof FieldWorkerTokenRefreshResponse>;
 
 /**
- * Story 13.3b — the four counts on the worker's home (`-554` item 7; I9): over EVERY person who entered the worker's code (before Submit
+ * Story 13.3b — the counts on the worker's home (`-554` item 7; I9): over EVERY person who entered the worker's code (before Submit
  * included — `usedCode`, the label "Used your code" supersedes `-554` item 7's by name in `-563`), never one page. Numbers only.
+ * Story 13.3f — THREE: "First contribution made" left the worker's app (`-578` Q2 C; DL6).
  */
 export const FieldWorkerSelfCounts = z
   .object({
     usedCode: z.number().int().nonnegative(),
     identityChecked: z.number().int().nonnegative(),
     feePaid: z.number().int().nonnegative(),
-    firstContribution: z.number().int().nonnegative(),
   })
   .strict();
 export type FieldWorkerSelfCounts = z.output<typeof FieldWorkerSelfCounts>;
@@ -136,7 +136,7 @@ export const FieldWorkerNextVisit = z
 export type FieldWorkerNextVisit = z.output<typeof FieldWorkerNextVisit>;
 
 /**
- * `GET /api/v1/field-worker/me` — the worker's own district and their 6-digit code, and (Story 13.3b) the four counts — `null` while the
+ * `GET /api/v1/field-worker/me` — the worker's own district and their 6-digit code, and (Story 13.3b) the counts (three since 13.3f) — `null` while the
  * Pariwar's `field_worker_people_list` switch is off or cannot be read (QB2 (A); fail closed), and (Story 13.3c — a deliberate schema
  * edit, `-554` item 1) `nextVisits`: up to 3 `planned` visits dated on or after the IST day, soonest first; `[]` is "none planned".
  * ⭐ `null` (decision `2026-12-09-567`, code review D1, superseding `-565` QC2 (g)'s "never null" BY NAME) means exactly one thing: the list
@@ -158,13 +158,29 @@ export const FieldWorkerSelfFeeStep = z.enum(['paid', 'not_paid', 'not_paid_opti
 export type FieldWorkerSelfFeeStep = z.output<typeof FieldWorkerSelfFeeStep>;
 
 /**
- * Story 13.3b (I2) — ONE line of the worker's people page, EXACTLY these six fields (`-555` item 1, `-556` item 1, `-564` Q1 B):
+ * Story 13.3f — the identity step's five words (`-579` Q3 A's three + "yes" + `-580` C's "the Trust could not confirm it yet"). ⚠ RE-DECLARED
+ * from `@twt/domain`'s `ATTRIBUTED_IDENTITY_STEPS` (contracts never import the domain); a LOCKSTEP unit test in `apps/api/tests/unit/` pins
+ * the same list, in the same order — a domain value this enum refuses would be a 500 (responses are parsed). ⛔ The reason, ever.
+ */
+export const FIELD_WORKER_SELF_IDENTITY_STEPS = ['checked', 'not_yet', 'waiting_for_check', 'new_photos_needed', 'could_not_confirm'] as const;
+export const FieldWorkerSelfIdentityStep = z.enum(FIELD_WORKER_SELF_IDENTITY_STEPS);
+export type FieldWorkerSelfIdentityStep = z.output<typeof FieldWorkerSelfIdentityStep>;
+
+/** `-522` F1 A — the 30 days to pay the joining fee (`@twt/domain`'s `FEE_WINDOW_DAYS`, lockstep-tested); the countdown is 30 … 0. */
+export const FIELD_WORKER_SELF_FEE_WINDOW_DAYS = 30;
+
+/**
+ * Story 13.3b (I2), reshaped by Story 13.3f (DL7) — ONE line of the worker's people page: the JOINING CHECKLIST, EXACTLY these ten fields
+ * (`-579` Q1 A–Q4 A, `-580` C, `-578` Q2 C; `-555` item 1, `-556` item 1, `-564` Q1 B):
  *   · `name` — the stored name, whole, only inside its four-month window; `null` otherwise (and always for a person who asked to be
  *     erased). ⛔ `.min(1)` — a response is parsed, and an empty stored name must not become a 500;
- *   · `joinedOn` — the IST day the person pressed Submit; `null` before Submit;
- *   · the three steps.
- * ⛔ A phone, any identity number, a document, a nominee, a health answer, an address, a date of birth, a receipt detail, a member id,
- * the code-entry time, a state or a reason.
+ *   · `joinedOn` — the IST day the person pressed Submit (step 6); `null` before Submit;
+ *   · `termsAccepted`, `workplaceGiven`, `nomineesGiven`, `healthFormFilled` — steps 1, 3, 4, 5 (whether done only); `null` on the
+ *     erased nameless line, which shows Submit, identity and fee only;
+ *   · `identity` — step 2, one of five words (⛔ the reason);
+ *   · `fee` — step 7; `feeDaysLeft` — days left of the 30 (30 … 0) while joined and unpaid, else `null`.
+ * ⛔ A phone, any identity number, a document, who the nominees are, a health answer, an address, a date of birth, a receipt detail, a
+ * member id, the code-entry time, a state, a reason, the first contribution.
  */
 export const FieldWorkerSelfPersonLine = z
   .object({
@@ -174,9 +190,13 @@ export const FieldWorkerSelfPersonLine = z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .nullable(),
-    identityChecked: z.boolean(),
+    termsAccepted: z.boolean().nullable(),
+    identity: FieldWorkerSelfIdentityStep,
+    workplaceGiven: z.boolean().nullable(),
+    nomineesGiven: z.boolean().nullable(),
+    healthFormFilled: z.boolean().nullable(),
     fee: FieldWorkerSelfFeeStep,
-    firstContribution: z.boolean(),
+    feeDaysLeft: z.number().int().min(0).max(FIELD_WORKER_SELF_FEE_WINDOW_DAYS).nullable(),
   })
   .strict();
 export type FieldWorkerSelfPersonLine = z.output<typeof FieldWorkerSelfPersonLine>;

@@ -31,6 +31,7 @@ import type { FieldWorkerId, MemberAttributionId, PariwarId } from '../ids/index
 import {
   contributionExistsSql,
   erasedSql,
+  FEE_WINDOW_DAYS,
   IDENTITY_CHECKED_SQL,
   lineFilterSql,
   receiptExistsSql,
@@ -45,8 +46,12 @@ import { assertTxBoundScope } from './tx-guard.js';
 export const BROUGHT_IN_DEFAULT_LIMIT = 25;
 export const BROUGHT_IN_MAX_LIMIT = 25;
 
-/** `-522` F1 A — the fee counts when paid on or before the 30th day after the day the person pressed Submit. */
-export const FEE_WINDOW_DAYS = 30;
+/**
+ * `-522` F1 A — the fee counts when paid on or before the 30th day after the day the person pressed Submit. DECLARED in
+ * `member-attribution/read.ts` since Story 13.3f (the worker's countdown reads the same window — one number); re-exported here so this
+ * module's public surface is unchanged.
+ */
+export { FEE_WINDOW_DAYS } from '../member-attribution/read.js';
 
 /** The three standings of a joined line (I3) — the wire's `standing` and the drill-down's `status` filter. */
 export const BROUGHT_IN_STANDINGS = ['meets_all', 'can_still_meet', 'can_no_longer_meet'] as const;

@@ -2,8 +2,9 @@
 // `2026-12-06-555` item 1 + consequence 1, `2026-12-07-556` item 1, `2026-12-08-563`, `2026-12-08-564`).
 //
 //   `GET /api/v1/field-worker/me/members?cursor=&limit=` — the worker's people page: a keyset page of 25 (`limit` 1–25, the repo's
-//   forced-pagination invariant — a variance from the story's AC2 "cursor only", recorded), each line `{ attributionId, name,
-//   joinedOn, identityChecked, fee, firstContribution }` (the strict contract). The FIRST worker route that DECRYPTS.
+//   forced-pagination invariant — a variance from the story's AC2 "cursor only", recorded), each line the JOINING CHECKLIST (Story
+//   13.3f, DL7): `{ attributionId, name, joinedOn, termsAccepted, identity, workplaceGiven, nomineesGiven, healthFormFilled, fee,
+//   feeDaysLeft }` (the strict contract). The FIRST worker route that DECRYPTS.
 //
 // The order (each step before the next):
 //   1. the guard and the permission hook (`index.ts` — `field_worker.self_read_members` on `self` with the guard's worker id);
@@ -12,7 +13,10 @@
 //   3. the code through 13.2's door with the guard's worker id (parent I3 — ⛔ a parameter); none ⇒ the EMPTY page (I2): no
 //      `member_attribution` read, no decrypt, still the read's one audit line naming no id;
 //   4. the anchor check and the page in the worker's scope transaction (`memberAttribution.pageAttributedForCode` — the name
-//      CIPHERTEXT only for lines inside their window, I3); a bad cursor is 400 before any audit line;
+//      CIPHERTEXT only for lines inside their window, I3); a bad cursor is 400 before any audit line. 13.3f DL3 — the photos route's
+//      switch (`isManualFallbackEnabled`, the 3.16a seam) is resolved INSIDE the scope transaction, once per member state on the page and
+//      only for a person the identity rule would otherwise send to "new photos needed"; a lookup failure degrades to the seam's own
+//      config default (it never throws);
 //   5. `releaseHookTx` — the scope transaction ends BEFORE any KMS call (TR17); `request.scopeTx` is never touched after it;
 //   6. `audit.withCompensatingAudit` — the intent line is written FIRST (I7: actor = the worker's user id, role `field_worker`, the
 //      locator names the attribution ids whose name is released, in page order), THEN the decrypts run in `mutate` with bounded
@@ -37,6 +41,7 @@ import { ApiError } from '../../http-errors.js';
 import { payloadHash, releaseHookTx } from '../field-worker/write-support.js';
 import { readAttributionCodeForRequest } from '../field-worker/attribution-code-access.js';
 import { DIRECTORY_DECRYPT_CONCURRENCY, mapWithConcurrency } from '../kyc/bounded-decrypt.js';
+import { isManualFallbackEnabled } from '../kyc/manual-fallback-seam.js';
 import { KmsOutageError, withKmsOutageClassification } from '../kyc/name-render.js';
 import { peopleListOnOrClosed } from './people-switch.js';
 
@@ -106,6 +111,13 @@ export function createPeopleHandler(deps: AppDeps) {
               code: held.code,
               ...(q.cursor === undefined ? {} : { cursor: q.cursor }),
               ...(q.limit === undefined ? {} : { limit: q.limit }),
+              // 13.3f DL3 — `true` = the photos route is CLOSED for that state (the seam's "manual fallback" answer, inverted).
+              resolveRouteClosed: async (memberState) =>
+                !(await isManualFallbackEnabled(deps, scopeTx.tx, {
+                  pariwarId,
+                  memberState,
+                  onError: (err) => request.log.warn({ err }, 'field-worker people: manual-fallback flag lookup failed, using config default'),
+                })),
             });
 
       // 5 — end the scope transaction before any KMS call.
@@ -145,9 +157,14 @@ export function createPeopleHandler(deps: AppDeps) {
               attributionId: l.attributionId,
               name: names[n] ?? null,
               joinedOn: l.joinedOn,
-              identityChecked: l.identityChecked,
+              // 13.3f (DL7) — mapped by hand: the checklist, ⛔ anything else the domain line might grow.
+              termsAccepted: l.termsAccepted,
+              identity: l.identity,
+              workplaceGiven: l.workplaceGiven,
+              nomineesGiven: l.nomineesGiven,
+              healthFormFilled: l.healthFormFilled,
               fee: l.fee,
-              firstContribution: l.firstContribution,
+              feeDaysLeft: l.feeDaysLeft,
             })),
             nextCursor: page.nextCursor,
           };

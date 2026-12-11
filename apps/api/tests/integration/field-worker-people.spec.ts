@@ -5,6 +5,9 @@
 // Tier-1 names (`encryptKycField` under the test KMS) so the decrypt runs for real. The switch is a Pariwar-scoped
 // `field_worker_people_list` version written directly (the `_joining-fee-flag.ts` precedent — the flip API's ladder tests the flip).
 // ⚠ The flag cache (5 s per Pariwar): a version is seeded BEFORE the first read of its Pariwar; every test mints fresh Pariwars.
+// Story 13.3f (AC4) — each line is the joining checklist (ten fields); the counts are three. `seedPerson` gains the checklist's records
+// (terms, a posting, a nominee, a health form) and an identity act; the photos route is OPEN here (`KYC_MANUAL_FALLBACK_ENABLED`
+// defaults on and no `kyc_manual_fallback` version is seeded), so "new photos needed" on the wire proves the route passes the seam.
 
 import { randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
@@ -33,7 +36,14 @@ const ME = '/api/v1/field-worker/me';
 interface PersonSeed {
   readonly code: string;
   readonly name?: string;
-  readonly strength?: 'aadhaar_kyc' | 'self_declared';
+  readonly strength?: 'aadhaar_kyc' | 'self_declared' | 'documents_uploaded';
+  /** Story 13.3f — the checklist's record steps. */
+  readonly tc?: boolean;
+  readonly posting?: boolean;
+  readonly nominees?: boolean;
+  readonly medical?: boolean;
+  /** Story 13.3f — a LIVE `not_confirmed` identity act for this reason (decided an hour ago). */
+  readonly notConfirmed?: 'documents_unreadable' | 'details_do_not_match';
   /** Days before today (IST) the code was entered. Default 0. */
   readonly enteredDaysAgo?: number;
   /** Submit: the event and days before today. */
@@ -70,7 +80,23 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
       await c.query('DELETE FROM events_log WHERE stream_id IN (SELECT visit_id FROM field_worker_visit_plans WHERE pariwar_id::text = ANY($1))', [pariwars]);
       await c.query('DELETE FROM field_worker_visit_plans WHERE pariwar_id::text = ANY($1)', [pariwars]);
       await c.query('DELETE FROM field_workers WHERE pariwar_id::text = ANY($1)', [pariwars]);
-      for (const table of ['member_contribution_ledger', 'vyawastha_shulk_receipts', 'member_kyc_profiles', 'member_attribution', 'member_identities', 'events_log', 'members', 'feature_flag_versions', 'pariwar_passport']) {
+      for (const table of [
+        'member_contribution_ledger',
+        'vyawastha_shulk_receipts',
+        // Story 13.3f — the checklist's rows.
+        'member_identity_validations',
+        'member_medical_disclosures',
+        'member_nominees',
+        'member_postings',
+        'consent_records',
+        'member_kyc_profiles',
+        'member_attribution',
+        'member_identities',
+        'events_log',
+        'members',
+        'feature_flag_versions',
+        'pariwar_passport',
+      ]) {
         await c.query(`DELETE FROM ${table} WHERE pariwar_id::text = ANY($1)`, [pariwars]);
       }
       await c.query('COMMIT');
@@ -200,6 +226,41 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
         await c.query(
           `INSERT INTO member_contribution_ledger (confirmed_event_id, pariwar_id, member_id, pool_id, confirmed_at) VALUES ($1, $2, $3, $4, now())`,
           [randomUUID(), pid, memberId, randomUUID()],
+        );
+      }
+      if (o.tc) {
+        await c.query(
+          `INSERT INTO consent_records (subject_id, pariwar_id, consent_type, granted_via_actor, consent_payload) VALUES ($1, $2, 'tc_acceptance', 'member_self', '{}')`,
+          [memberId, pid],
+        );
+      }
+      if (o.posting) await c.query(`INSERT INTO member_postings (member_id, pariwar_id, district) VALUES ($1, $2, 'Patna')`, [memberId, pid]);
+      if (o.nominees) {
+        await c.query(
+          `INSERT INTO member_nominees (member_id, pariwar_id, rank, name_ciphertext, relationship, mobile_ciphertext, split_pct)
+             VALUES ($1, $2, 1, 'enc:v1:nominee', 'spouse', 'enc:v1:nominee-mobile', 100)`,
+          [memberId, pid],
+        );
+      }
+      if (o.medical) {
+        const consent = await c.query<{ id: string }>(
+          `INSERT INTO consent_records (subject_id, pariwar_id, consent_type, granted_via_actor, consent_payload) VALUES ($1, $2, 'marketing', 'member_self', '{}') RETURNING consent_id AS id`,
+          [memberId, pid],
+        );
+        await c.query(
+          `INSERT INTO member_medical_disclosures (member_id, pariwar_id, ima_list_version, disclosed_conditions_ciphertext, condition_count,
+                                                   acknowledgment_text_locale, clause_version_id, consent_id)
+             VALUES ($1, $2, 'ima-v1', 'enc:v1:conditions', 0, 'en', $3, $4)`,
+          [memberId, pid, randomUUID(), consent.rows[0]!.id],
+        );
+      }
+      if (o.notConfirmed) {
+        const [evidence, document] = o.notConfirmed === 'documents_unreadable' ? ['uploaded_documents', null] : ['photo_id_in_person', 'pan_card'];
+        await c.query(
+          `INSERT INTO member_identity_validations (pariwar_id, member_id, outcome, evidence_kind, document_kind, not_confirmed_reason, note_ciphertext,
+                                                    kyc_profile_updated_at, decided_by_actor_id, decided_by_display, decided_at)
+             VALUES ($1, $2, 'not_confirmed', $3, $4, $5, 'enc:v1:note', now(), 'staff', 'Asha District Admin', now() - interval '1 hour')`,
+          [pid, memberId, evidence, document, o.notConfirmed],
         );
       }
       await c.query('COMMIT');
@@ -408,7 +469,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
       const bookkeeping = ['level', 'time', 'pid', 'hostname', 'reqId', 'msg', 'error', 'sqlstate'];
       expect(Object.keys(line).filter((k) => !bookkeeping.includes(k))).toEqual([]);
       fail = false;
-      expect((await call(ME, token)).body).toEqual({ district: 'Patna', code: w.code, counts: { usedCode: 1, identityChecked: 0, feePaid: 0, firstContribution: 0 }, nextVisits: [] });
+      expect((await call(ME, token)).body).toEqual({ district: 'Patna', code: w.code, counts: { usedCode: 1, identityChecked: 0, feePaid: 0 }, nextVisits: [] });
     } finally {
       t = saved;
       await teardown(t2);
@@ -444,7 +505,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
       const w = await seedWorker(pid, mobile);
       await seedPerson(pid, { code: w.code, name: 'Sita Devi' });
       const token = await signIn(mobile);
-      const COUNTS = { usedCode: 1, identityChecked: 0, feePaid: 0, firstContribution: 0 };
+      const COUNTS = { usedCode: 1, identityChecked: 0, feePaid: 0 };
       const emitsBefore = t.auditSink.events.length;
       const me = await call(ME, token);
       expect(me.status, JSON.stringify(me.body)).toBe(200);
@@ -466,7 +527,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
   describe('peopleCountsOrNull on a real transaction (helper level)', () => {
     const NO_INPUT = { pariwarId: randomUUID(), code: '123456' } as unknown as Parameters<typeof peopleCountsOrNull>[1];
     const quiet = { error: () => undefined };
-    const COUNTS = { usedCode: 1, identityChecked: 0, feePaid: 0, firstContribution: 0 };
+    const COUNTS = { usedCode: 1, identityChecked: 0, feePaid: 0 };
     const timeoutOf = async (c: { query: (q: string) => Promise<{ rows: Array<{ v: string }> }> }) =>
       (await c.query(`SELECT current_setting('statement_timeout') AS v`)).rows[0]!.v;
 
@@ -572,12 +633,27 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
     expect(items.map((i) => i.attributionId)).toEqual([optional.attributionId, joined.attributionId, named.attributionId, erasedJoined.attributionId, old.attributionId]);
     const today = (await t.pool.query<{ d: string }>(`SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date::text AS d`)).rows[0]!.d;
     const yesterday = (await t.pool.query<{ d: string }>(`SELECT ((now() - interval '1 day') AT TIME ZONE 'Asia/Kolkata')::date::text AS d`)).rows[0]!.d;
-    expect(items[0]).toEqual({ attributionId: optional.attributionId, name: null, joinedOn: today, identityChecked: false, fee: 'not_paid_optional', firstContribution: false });
-    expect(items[1]).toEqual({ attributionId: joined.attributionId, name: 'Ram Prasad', joinedOn: yesterday, identityChecked: false, fee: 'paid', firstContribution: true });
+    // 13.3f — the checklist (DL2: after Submit terms / nominees / health ✓ without their rows; ⛔ the first contribution).
+    const afterSubmit = { termsAccepted: true, workplaceGiven: false, nomineesGiven: true, healthFormFilled: true } as const;
+    const nothing = { termsAccepted: false, workplaceGiven: false, nomineesGiven: false, healthFormFilled: false } as const;
+    expect(items[0]).toEqual({ attributionId: optional.attributionId, name: null, joinedOn: today, ...afterSubmit, identity: 'not_yet', fee: 'not_paid_optional', feeDaysLeft: 30 });
+    // `joined` sits in `pending-fee` (the seed's default label) with a typed-in KYC ⇒ DL3 step 6 ("will enter the check at Submit").
+    expect(items[1]).toEqual({ attributionId: joined.attributionId, name: 'Ram Prasad', joinedOn: yesterday, ...afterSubmit, identity: 'waiting_for_check', fee: 'paid', feeDaysLeft: null });
     // I5 — the stored name whole, display whitespace collapsed.
-    expect(items[2]).toEqual({ attributionId: named.attributionId, name: 'Sita Devi', joinedOn: null, identityChecked: true, fee: 'not_paid', firstContribution: false });
-    // `-564` Q1 B — erased after joining: listed, no name.
-    expect(items[3]).toEqual({ attributionId: erasedJoined.attributionId, name: null, joinedOn: today, identityChecked: false, fee: 'not_paid_optional', firstContribution: false });
+    expect(items[2]).toEqual({ attributionId: named.attributionId, name: 'Sita Devi', joinedOn: null, ...nothing, identity: 'checked', fee: 'not_paid', feeDaysLeft: null });
+    // `-564` Q1 B — erased after joining: listed, no name; 13.3f — Submit, identity, fee only.
+    expect(items[3]).toEqual({
+      attributionId: erasedJoined.attributionId,
+      name: null,
+      joinedOn: today,
+      termsAccepted: null,
+      workplaceGiven: null,
+      nomineesGiven: null,
+      healthFormFilled: null,
+      identity: 'not_yet',
+      fee: 'not_paid_optional',
+      feeDaysLeft: 30,
+    });
     expect(items[4]).toMatchObject({ attributionId: old.attributionId, name: null, joinedOn: null });
 
     // I7 — ONE chained line, the worker's user id, role field_worker, the RELEASED ids in page order; no emit for the same act.
@@ -592,7 +668,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
     try {
       const me = await call(ME, token);
       expect(me.headers['cache-control']).toBe('no-store');
-      expect(me.body).toEqual({ district: 'Patna', code: w.code, counts: { usedCode: 5, identityChecked: 1, feePaid: 1, firstContribution: 1 }, nextVisits: [] });
+      expect(me.body).toEqual({ district: 'Patna', code: w.code, counts: { usedCode: 5, identityChecked: 1, feePaid: 1 }, nextVisits: [] });
       expect(dek2).not.toHaveBeenCalled();
     } finally {
       dek2.mockRestore();
@@ -649,9 +725,52 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
     expect(items[3]).toMatchObject({ attributionId: terminated.attributionId, name: 'Tara Kumari Devi' });
     expect(items[4]).toMatchObject({ attributionId: withdrawn.attributionId, name: 'Wid Kumari Devi' });
     // The deceased member's line: the stored name whole, ⛔ "Dev K." — nothing on the line shows that a death was reported.
-    expect(items[5]).toEqual({ attributionId: deceased.attributionId, name: 'Dev Kumari Devi', joinedOn: expect.any(String), identityChecked: false, fee: 'not_paid_optional', firstContribution: false });
+    expect(items[5]).toEqual({
+      attributionId: deceased.attributionId,
+      name: 'Dev Kumari Devi',
+      joinedOn: expect.any(String),
+      termsAccepted: true,
+      workplaceGiven: false,
+      nomineesGiven: true,
+      healthFormFilled: true,
+      identity: 'waiting_for_check', // 13.3f DL3 — a death report never changes the word (uniform withholding)
+      fee: 'not_paid_optional',
+      feeDaysLeft: 29,
+    });
     // Counted: every line is a line (6), erased-after-joining included.
     expect((await call(ME, token)).body).toMatchObject({ counts: { usedCode: 6 } });
+  });
+
+  // Story 13.3f (AC4) — the checklist over the wire: every record step, the identity words the route can reach with the photos route
+  // OPEN (the seam is passed — without it the domain fails CLOSED and "new photos needed" would read "could not confirm"), the countdown.
+  it('13.3f AC4: the checklist on the wire — the four record steps before Submit, the identity words, the countdown; the strict line', async () => {
+    const pid = await freshPariwar({ list: 'full' });
+    const mobile = randomMobile();
+    const w = await seedWorker(pid, mobile);
+    const steps = await seedPerson(pid, { code: w.code, name: 'Asha Kumari', tc: true, posting: true, nominees: true, medical: true, enteredDaysAgo: 5 });
+    const photos = await seedPerson(pid, { code: w.code, name: 'Bina Devi', strength: 'documents_uploaded', state: 'lock-in', notConfirmed: 'documents_unreadable', joined: { type: 'member.joining_submitted', daysAgo: 10 }, enteredDaysAgo: 4 });
+    const couldNot = await seedPerson(pid, { code: w.code, name: 'Chandni Devi', state: 'lock-in', notConfirmed: 'details_do_not_match', joined: { type: 'member.joining_submitted', daysAgo: 2 }, enteredDaysAgo: 3 });
+    const token = await signIn(mobile);
+    const r = await call(PEOPLE, token);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    const byId = new Map((r.body.items as Json[]).map((i) => [i.attributionId as string, i]));
+    expect(byId.get(steps.attributionId)).toEqual({
+      attributionId: steps.attributionId,
+      name: 'Asha Kumari',
+      joinedOn: null,
+      termsAccepted: true,
+      workplaceGiven: true,
+      nomineesGiven: true,
+      healthFormFilled: true,
+      identity: 'waiting_for_check',
+      fee: 'not_paid',
+      feeDaysLeft: null,
+    });
+    expect(byId.get(photos.attributionId)).toMatchObject({ identity: 'new_photos_needed', fee: 'not_paid_optional', feeDaysLeft: 20 });
+    expect(byId.get(couldNot.attributionId)).toMatchObject({ identity: 'could_not_confirm', feeDaysLeft: 28 });
+    // ⛔ the reason, ⛔ the first contribution, ⛔ the old identity boolean — anywhere in the body.
+    const text = JSON.stringify(r.body);
+    for (const banned of ['details_do_not_match', 'documents_unreadable', 'firstContribution', 'identityChecked']) expect(text).not.toContain(banned);
   });
 
   it('AC2 / I7: a full named page (25) — the locator under 1,024; the cursor walks to page 2; a foreign or malformed cursor is the SAME 400; an unknown parameter 400', async () => {

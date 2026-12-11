@@ -1,4 +1,6 @@
 // Story 13.3b (Task 1.4; AC1, AC3, AC4, AC5, AC9; I1–I4, I9; QB1, QB3, QB4, QB6) — the people page and the counts, live.
+// Story 13.3f (AC1, Task 0.4 (a); DL1–DL4) — each line is the joining checklist: one person per state, every field asserted; DL2's
+// "no re-read after Submit"; the four step fragments ⇔ their accessors (LOCKSTEP); the counts lose the first contribution.
 // Per-test ROLLBACK. Rows are seeded as the superuser, then the reads run as `twt_app` under the Pariwar's scope (RLS on).
 // ⚠ `today` is read FROM THE DB, never `new Date()` (IST vs UTC — the window is the DB's IST day on the transaction-start clock), and
 // every window boundary is found IN SQL (`d + 4 months` is monotone but not invertible at month ends, so the leg seeds the LAST start
@@ -9,9 +11,11 @@ import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { describe, expect, it, vi } from 'vitest';
 
+import { consentExists } from '../../../src/consent/read.js';
 import { FieldWorkerCursorInvalidError } from '../../../src/field-worker/errors.js';
-import { pariwarId as toPariwarId } from '../../../src/ids/index.js';
+import { clauseVersionId as toClauseVersionId, memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import { isKycIdentityVerified } from '../../../src/kyc/identity-verified.js';
+import { getLatestMedicalDisclosure } from '../../../src/medical/disclosure-read.js';
 import {
   countAttributedForCode,
   decodeAttributedCursor,
@@ -19,11 +23,19 @@ import {
   IDENTITY_CHECKED_SQL,
   pageAttributedForCode,
   type AttributedLine,
+  type ResolveRouteClosed,
 } from '../../../src/member-attribution/index.js';
+import { healthFormFilledSql, nomineesGivenSql, termsAcceptedSql, workplaceGivenSql } from '../../../src/member-attribution/read.js';
+import { getMemberPostingLatest } from '../../../src/member/posting.js';
 import { memberStateMachine, type MemberLifecycleState } from '../../../src/member/state.js';
+import { getMemberNominees } from '../../../src/nominee/declaration-read.js';
+import * as schema from '../../../src/schema/index.js';
+import type { IdentityValidationNotConfirmedReason } from '../../../src/schema/member_identity_validations.js';
 import { MEMBER_KYC_VERIFICATION_STRENGTHS } from '../../../src/schema/member_kyc_profiles.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { enterAppScope } from '../_helpers.js';
+import { enterAppScope, PARIWAR_A, PARIWAR_B, seedClaim, seedConsentRecord, seedMemberPosting, seedNomineeDeclaration } from '../_helpers.js';
+
+type Tx = ReturnType<typeof getTx>['tx'];
 
 type Strength = (typeof MEMBER_KYC_VERIFICATION_STRENGTHS)[number];
 
@@ -33,7 +45,16 @@ interface Person {
   readonly code: string;
   readonly state?: string;
   /** A KYC row (the identity step). */
-  readonly kyc?: { strength?: Strength; trusteeVerified?: boolean; name?: string };
+  readonly kyc?: { strength?: Strength; trusteeVerified?: boolean; name?: string; source?: 'manual' | 'digilocker' };
+  /** Story 13.3f — the checklist's record steps (seeded through the shared helpers; `tx` required). */
+  readonly tc?: 'valid' | 'revoked' | 'marketing_only';
+  readonly posting?: boolean;
+  readonly nominees?: boolean;
+  readonly medical?: boolean;
+  /** The LIVE identity act: `not_confirmed` for `reason` (decided an hour ago), and optionally a set of photos sent AFTER it. */
+  readonly notConfirmed?: { reason: IdentityValidationNotConfirmedReason; photosSentAfter?: boolean };
+  /** A standing death report (a claim naming the member as the deceased). */
+  readonly deathReported?: boolean;
   /** The first joining event: its type and `occurred_at` (a `timestamptz` text). */
   readonly joined?: { type: 'member.vyawastha_shulk_paid' | 'member.joining_submitted'; at: string };
   /** Later events on the stream (e.g. a renewal), each `[type, from_state, at]`. */
@@ -44,7 +65,17 @@ interface Person {
   readonly terminated?: boolean;
 }
 
-async function seedPerson(client: pg.PoolClient, p: string, o: Person): Promise<{ memberId: string; attributionId: string }> {
+/** The evidence / document kinds 0223's coherence CHECK wants for each `not_confirmed` reason. */
+const EVIDENCE: Record<IdentityValidationNotConfirmedReason, readonly [string | null, string | null]> = {
+  details_do_not_match: ['photo_id_in_person', 'pan_card'],
+  photo_does_not_match: ['photo_id_video_call', 'voter_id'],
+  no_document_shown: ['photo_id_in_person', null],
+  member_not_reached: [null, null],
+  documents_unreadable: ['uploaded_documents', null],
+  aadhaar_number_visible: ['uploaded_documents', null],
+};
+
+async function seedPerson(client: pg.PoolClient, p: string, o: Person, tx?: Tx): Promise<{ memberId: string; attributionId: string }> {
   const memberId = randomUUID();
   const attributionId = randomUUID();
   await client.query(`INSERT INTO members (member_id, pariwar_id, state, state_event_version) VALUES ($1, $2, $3, 1)`, [memberId, p, o.state ?? 'pending-fee']);
@@ -55,8 +86,8 @@ async function seedPerson(client: pg.PoolClient, p: string, o: Person): Promise<
   if (o.kyc) {
     await client.query(
       `INSERT INTO member_kyc_profiles (member_id, pariwar_id, name_ciphertext, dob_ciphertext, verification_strength, source, trustee_verified)
-         VALUES ($1, $2, $3, 'enc:v1:dob', $4, 'manual', $5)`,
-      [memberId, p, o.kyc.name ?? `enc:v1:name-${memberId}`, o.kyc.strength ?? 'self_declared', o.kyc.trusteeVerified ?? false],
+         VALUES ($1, $2, $3, 'enc:v1:dob', $4, $6, $5)`,
+      [memberId, p, o.kyc.name ?? `enc:v1:name-${memberId}`, o.kyc.strength ?? 'self_declared', o.kyc.trusteeVerified ?? false, o.kyc.source ?? 'manual'],
     );
   }
   let v = 1;
@@ -97,8 +128,63 @@ async function seedPerson(client: pg.PoolClient, p: string, o: Person): Promise<
       [randomUUID(), p, memberId, randomUUID(), o.contribution === 'reversed' ? new Date() : null],
     );
   }
+  if (o.tc !== undefined || o.posting || o.nominees || o.medical || o.deathReported) {
+    if (tx === undefined) throw new Error('seedPerson: the checklist steps need the drizzle tx');
+    if (o.tc === 'valid') await seedConsentRecord(tx, p, { subjectId: memberId, consentType: 'tc_acceptance' });
+    if (o.tc === 'revoked') {
+      await seedConsentRecord(tx, p, {
+        subjectId: memberId,
+        consentType: 'tc_acceptance',
+        grantedAt: new Date('2026-01-01T00:00:00Z'),
+        revokedAt: new Date('2026-01-02T00:00:00Z'),
+      });
+    }
+    if (o.tc === 'marketing_only') await seedConsentRecord(tx, p, { subjectId: memberId, consentType: 'marketing' });
+    if (o.posting) await seedMemberPosting(tx, p, memberId, 'Jaipur');
+    if (o.nominees) await seedNomineeDeclaration(tx, p, memberId, { ensureMember: false });
+    if (o.medical) await seedMedical(tx, p, memberId);
+    if (o.deathReported) await seedClaim(tx, p, { deceasedMemberId: memberId, currentState: 'intake_pending' });
+  }
+  if (o.notConfirmed) {
+    const [evidence, document] = EVIDENCE[o.notConfirmed.reason];
+    await client.query(
+      `INSERT INTO member_identity_validations (pariwar_id, member_id, outcome, evidence_kind, document_kind, not_confirmed_reason, note_ciphertext,
+                                                kyc_profile_updated_at, decided_by_actor_id, decided_by_display, decided_at)
+         VALUES ($1, $2, 'not_confirmed', $3, $4, $5, 'enc:v1:note', now(), 'staff', 'Asha District Admin', clock_timestamp() - interval '1 hour')`,
+      [p, memberId, evidence, document, o.notConfirmed.reason],
+    );
+    if (o.notConfirmed.photosSentAfter) {
+      await client.query(`INSERT INTO member_identity_document_sets (pariwar_id, member_id, submitted_at) VALUES ($1, $2, clock_timestamp())`, [p, memberId]);
+    }
+  }
   return { memberId, attributionId };
 }
+
+/** A health form (3.18's seeder shape): the disclosure row, its acknowledgment consent. ⛔ an answer is read by the page. */
+async function seedMedical(tx: Tx, p: string, memberId: string): Promise<void> {
+  const consentId = await seedConsentRecord(tx, p, { subjectId: memberId, consentType: 'marketing' });
+  await tx.insert(schema.memberMedicalDisclosures).values({
+    memberId: toMemberId(memberId),
+    pariwarId: toPariwarId(p),
+    imaListVersion: 'ima-v1',
+    disclosedConditionsCiphertext: 'enc:v1:conditions',
+    additionalContextCiphertext: null,
+    conditionCount: 0,
+    acknowledgmentTextLocale: 'en',
+    clauseVersionId: toClauseVersionId(randomUUID()),
+    consentId: consentId as never,
+  });
+}
+
+/** `YYYY-MM-DD` ± n days — pure calendar arithmetic on a DB-given day (13.4's `brought-in.spec.ts` helper). */
+function addDays(day: string, n: number): string {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+/** Just after IST midnight on `day` — the PREVIOUS day in UTC (copied from `brought-in.spec.ts:36-38`). */
+const istEarly = (day: string): string => `${day} 00:00:30+05:30`;
+/** Just before IST midnight on `day`. */
+const istLate = (day: string): string => `${day} 23:59:30+05:30`;
 
 /**
  * An erasure, as the projector leaves it (the guard needs the writer flag). The new state is what the REAL reducer gives
@@ -139,12 +225,18 @@ async function asApp(client: pg.PoolClient, p: string): Promise<void> {
   await enterAppScope(client, p);
 }
 
-async function walk(client: pg.PoolClient, p: string, code: string, limit?: number): Promise<AttributedLine[]> {
+async function walk(client: pg.PoolClient, p: string, code: string, limit?: number, resolveRouteClosed?: ResolveRouteClosed): Promise<AttributedLine[]> {
   const out: AttributedLine[] = [];
   let cursor: string | null = null;
   let pages = 0;
   do {
-    const page = await pageAttributedForCode(client, { pariwarId: toPariwarId(p), code, ...(cursor === null ? {} : { cursor }), ...(limit === undefined ? {} : { limit }) });
+    const page = await pageAttributedForCode(client, {
+      pariwarId: toPariwarId(p),
+      code,
+      ...(cursor === null ? {} : { cursor }),
+      ...(limit === undefined ? {} : { limit }),
+      ...(resolveRouteClosed === undefined ? {} : { resolveRouteClosed }),
+    });
     out.push(...page.lines);
     cursor = page.nextCursor;
     if (++pages > 100) throw new Error('runaway cursor');
@@ -183,7 +275,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
     await expect(countAttributedForCode(client, { pariwarId: toPariwarId(p), code: '123456' })).rejects.toThrow(/scoped to/);
   });
 
-  it('AC3 / QB3 / QB6: the three steps from the data — before identity; DigiLocker before Submit; fee-optional Submit; a payer; a reversed contribution; paid but not Submitted; a renewal ignored', async () => {
+  it('AC3 / QB3 / QB6 (13.3f: the checklist): steps from the data — before identity; DigiLocker before Submit; fee-optional Submit; a payer; a contribution read by nothing; paid but not Submitted; a renewal ignored', async () => {
     const { client } = getTx();
     const p = randomUUID();
     const code = '700001';
@@ -191,10 +283,11 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
     const at = (s: string) => `2026-11-${s} 09:00:00+00`;
     const before = await seedPerson(client, p, { code, capturedAt: at('01') });
     const digi = await seedPerson(client, p, { code, capturedAt: at('02'), kyc: { strength: 'aadhaar_kyc' } });
-    const optional = await seedPerson(client, p, { code, capturedAt: at('03'), kyc: {}, joined: { type: 'member.joining_submitted', at: istNoon(today) } });
+    const optional = await seedPerson(client, p, { code, capturedAt: at('03'), state: 'lock-in', kyc: {}, joined: { type: 'member.joining_submitted', at: istNoon(today) } });
     const payer = await seedPerson(client, p, {
       code,
       capturedAt: at('04'),
+      state: 'lock-in',
       kyc: { strength: 'self_declared', trusteeVerified: true },
       joined: { type: 'member.vyawastha_shulk_paid', at: istNoon(today) },
       receipt: true,
@@ -213,19 +306,30 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
     await asApp(client, p);
     const lines = new Map((await walk(client, p, code)).map((l) => [l.attributionId, l]));
     const pick = (x: { attributionId: string }) => lines.get(x.attributionId as never)!;
-    expect(pick(before)).toMatchObject({ nameCiphertext: null, joinedOn: null, identityChecked: false, fee: 'not_paid', firstContribution: false });
-    expect(pick(digi)).toMatchObject({ joinedOn: null, identityChecked: true, fee: 'not_paid', firstContribution: false });
+    expect(pick(before)).toMatchObject({ nameCiphertext: null, joinedOn: null, identity: 'not_yet', fee: 'not_paid', feeDaysLeft: null });
+    expect(pick(digi)).toMatchObject({ joinedOn: null, identity: 'checked', fee: 'not_paid', feeDaysLeft: null });
     expect(pick(digi).nameCiphertext).toMatch(/^enc:v1:name-/);
-    expect(pick(optional)).toMatchObject({ joinedOn: today, identityChecked: false, fee: 'not_paid_optional', firstContribution: false });
-    expect(pick(payer)).toMatchObject({ joinedOn: today, identityChecked: true, fee: 'paid', firstContribution: true });
-    expect(pick(reversed)).toMatchObject({ fee: 'paid', firstContribution: false });
+    expect(pick(optional)).toMatchObject({ joinedOn: today, identity: 'waiting_for_check', fee: 'not_paid_optional', feeDaysLeft: 30 });
+    expect(pick(payer)).toMatchObject({ joinedOn: today, identity: 'checked', fee: 'paid', feeDaysLeft: null });
+    expect(pick(reversed)).toMatchObject({ fee: 'paid', feeDaysLeft: null });
     // `-564` Q2 A — a receipt and NO joining event: "Fee: paid", no join day.
     expect(pick(paidNotSubmitted)).toMatchObject({ fee: 'paid', joinedOn: null });
     // A renewal `member.vyawastha_shulk_paid` (another from_state) never moves the join day.
     expect(pick(renewed).joinedOn).toBe('2026-11-10');
-    // Every line has exactly the six fields (I2) — ⛔ a member id, a timestamp, a state, a strength.
+    // Every line has exactly the ten fields (I2; 13.3f DL7) — ⛔ a member id, a timestamp, a state, a strength, a first contribution.
     for (const l of lines.values()) {
-      expect(Object.keys(l).sort()).toEqual(['attributionId', 'fee', 'firstContribution', 'identityChecked', 'joinedOn', 'nameCiphertext']);
+      expect(Object.keys(l).sort()).toEqual([
+        'attributionId',
+        'fee',
+        'feeDaysLeft',
+        'healthFormFilled',
+        'identity',
+        'joinedOn',
+        'nameCiphertext',
+        'nomineesGiven',
+        'termsAccepted',
+        'workplaceGiven',
+      ]);
     }
   });
 
@@ -311,17 +415,22 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
     const lines = await walk(client, p, code);
     const byId = new Map(lines.map((l) => [l.attributionId, l]));
     expect(byId.has(erasedEarly.attributionId as never)).toBe(false);
+    // 13.3f — the erased line: Submit, identity, fee only (BigDev under `-579` item 1); the four record steps `null`.
     expect(byId.get(erasedJoined.attributionId as never)).toEqual({
       attributionId: erasedJoined.attributionId,
       nameCiphertext: null,
       joinedOn: today,
-      identityChecked: true,
+      termsAccepted: null,
+      identity: 'checked',
+      workplaceGiven: null,
+      nomineesGiven: null,
+      healthFormFilled: null,
       fee: 'paid',
-      firstContribution: true,
+      feeDaysLeft: null,
     });
     expect(byId.get(withdrawn.attributionId as never)!.nameCiphertext).not.toBeNull();
     expect(byId.has(kept.attributionId as never)).toBe(true);
-    expect(await countAttributedForCode(client, { pariwarId: toPariwarId(p), code })).toEqual({ usedCode: 3, identityChecked: 1, feePaid: 1, firstContribution: 1 });
+    expect(await countAttributedForCode(client, { pariwarId: toPariwarId(p), code })).toEqual({ usedCode: 3, identityChecked: 1, feePaid: 1 });
   });
 
   // Code review 2026-12-08 (AC5; checklist family 10) — the first pass's title claimed a terminated-overlay leg it did not have. Here: a
@@ -395,11 +504,11 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
     expect(lines).toHaveLength(30);
     expect(await countAttributedForCode(client, { pariwarId: toPariwarId(p), code })).toEqual({
       usedCode: lines.length,
-      identityChecked: lines.filter((l) => l.identityChecked).length,
+      identityChecked: lines.filter((l) => l.identity === 'checked').length,
       feePaid: lines.filter((l) => l.fee === 'paid').length,
-      firstContribution: lines.filter((l) => l.firstContribution).length,
     });
-    expect(await countAttributedForCode(client, { pariwarId: toPariwarId(p), code: '999999' })).toEqual({ usedCode: 0, identityChecked: 0, feePaid: 0, firstContribution: 0 });
+    expect(lines.some((l) => l.identity === 'checked') && lines.some((l) => l.fee === 'paid')).toBe(true); // CONTROL
+    expect(await countAttributedForCode(client, { pariwarId: toPariwarId(p), code: '999999' })).toEqual({ usedCode: 0, identityChecked: 0, feePaid: 0 });
   });
 
   it('I9 / F7 — LOCKSTEP: the counts’ SQL "identity checked" ⇔ isKycIdentityVerified over every strength × trusteeVerified, and no row', async () => {
@@ -470,4 +579,162 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
     // 5 s default on a loaded CI runner — `main`'s run 48053106288 (the 13.3b landing, 2026-12-08) failed here on attempt 1 with
     // "Test timed out in 5000ms". The domain package sets no `testTimeout`; the house per-test form is the third argument.
   }, 60_000);
+
+  // ── Story 13.3f — the joining checklist (AC1; DL1–DL4) ──────────────────────────────────────────────────────────────────────────
+
+  /** The line a seeded person reads as, every field — `over` names what differs from "nothing done". */
+  function expected(person: { attributionId: string; memberId: string }, o: Person, over: Partial<AttributedLine>): AttributedLine {
+    return {
+      attributionId: person.attributionId as never,
+      nameCiphertext: o.kyc ? `enc:v1:name-${person.memberId}` : null,
+      joinedOn: null,
+      termsAccepted: false,
+      identity: 'not_yet',
+      workplaceGiven: false,
+      nomineesGiven: false,
+      healthFormFilled: false,
+      fee: 'not_paid',
+      feeDaysLeft: null,
+      ...over,
+    };
+  }
+
+  it('13.3f AC1 — one person per state: every field of every line (the checklist, the five identity words, the countdown at D+29 / D+30 / D+31, the erased line)', async () => {
+    const { client, tx } = getTx();
+    const p = randomUUID();
+    const code = '700020';
+    const today = await sqlText(client, `(now() AT TIME ZONE 'Asia/Kolkata')::date`);
+    const typedIn = { strength: 'self_declared' as const };
+    const photos = { strength: 'documents_uploaded' as const };
+    const reasons = ['details_do_not_match', 'photo_does_not_match', 'no_document_shown', 'member_not_reached', 'aadhaar_number_visible'] as const;
+    const cases: Array<[string, Person, (today: string) => Partial<AttributedLine>]> = [
+      ['code only', { code }, () => ({})],
+      ['terms', { code, tc: 'valid' }, () => ({ termsAccepted: true })],
+      ['a revoked terms consent', { code, tc: 'revoked' }, () => ({})],
+      ['typed-in identity awaiting the check (joined)', { code, state: 'lock-in', kyc: typedIn, joined: { type: 'member.joining_submitted', at: istEarly(addDays(today, -5)) } },
+        (t) => ({ identity: 'waiting_for_check', joinedOn: addDays(t, -5), termsAccepted: true, nomineesGiven: true, healthFormFilled: true, fee: 'not_paid_optional', feeDaysLeft: 25 })],
+      ['typed-in at pending-fee, before Submit', { code, state: 'pending-fee', kyc: typedIn }, () => ({ identity: 'waiting_for_check' })],
+      ['DigiLocker identity', { code, state: 'pending-fee', kyc: { strength: 'aadhaar_kyc', source: 'digilocker' } }, () => ({ identity: 'checked' })],
+      ['photos asked again, route OPEN', { code, state: 'lock-in', kyc: photos, notConfirmed: { reason: 'documents_unreadable' } }, () => ({ identity: 'new_photos_needed' })],
+      ['photos asked again, route CLOSED (pending-valid)', { code, state: 'pending-valid', kyc: photos, notConfirmed: { reason: 'documents_unreadable' } }, () => ({ identity: 'could_not_confirm' })],
+      ['new photos sent (awaiting review)', { code, state: 'lock-in', kyc: photos, notConfirmed: { reason: 'documents_unreadable', photosSentAfter: true } }, () => ({ identity: 'waiting_for_check' })],
+      ...reasons.map((reason): [string, Person, () => Partial<AttributedLine>] => [
+        `not_confirmed — ${reason}`,
+        { code, state: 'lock-in', kyc: reason === 'aadhaar_number_visible' ? photos : typedIn, notConfirmed: { reason } },
+        () => ({ identity: 'could_not_confirm' }),
+      ]),
+      ['not_confirmed, then TERMINATED', { code, state: 'lock-in', kyc: typedIn, notConfirmed: { reason: 'details_do_not_match' }, terminated: true }, () => ({ identity: 'not_yet' })],
+      ['pending-fee, typed-in, TERMINATED', { code, state: 'pending-fee', kyc: typedIn, terminated: true }, () => ({ identity: 'not_yet' })],
+      ['workplace', { code, posting: true }, () => ({ workplaceGiven: true })],
+      ['nominees', { code, nominees: true }, () => ({ nomineesGiven: true })],
+      ['health form', { code, medical: true }, () => ({ healthFormFilled: true })],
+      ['fee paid, joined 30 days ago', { code, state: 'lock-in', joined: { type: 'member.vyawastha_shulk_paid', at: istEarly(addDays(today, -30)) }, receipt: true, posting: true },
+        (t) => ({ joinedOn: addDays(t, -30), termsAccepted: true, workplaceGiven: true, nomineesGiven: true, healthFormFilled: true, fee: 'paid' })],
+      ['unpaid at D+29', { code, state: 'lock-in', joined: { type: 'member.joining_submitted', at: istEarly(addDays(today, -29)) } },
+        (t) => ({ joinedOn: addDays(t, -29), termsAccepted: true, nomineesGiven: true, healthFormFilled: true, fee: 'not_paid_optional', feeDaysLeft: 1 })],
+      ['unpaid at D+30', { code, state: 'lock-in', joined: { type: 'member.joining_submitted', at: istEarly(addDays(today, -30)) } },
+        (t) => ({ joinedOn: addDays(t, -30), termsAccepted: true, nomineesGiven: true, healthFormFilled: true, fee: 'not_paid_optional', feeDaysLeft: 0 })],
+      ['unpaid at D+31', { code, state: 'lock-in', joined: { type: 'member.joining_submitted', at: istLate(addDays(today, -31)) } },
+        (t) => ({ joinedOn: addDays(t, -31), termsAccepted: true, nomineesGiven: true, healthFormFilled: true, fee: 'not_paid_optional', feeDaysLeft: null })],
+      ['erased after Submit, unpaid, inside the 30 days', { code, state: 'lock-in', kyc: typedIn, joined: { type: 'member.joining_submitted', at: istEarly(addDays(today, -3)) } },
+        (t) => ({ nameCiphertext: null, joinedOn: addDays(t, -3), termsAccepted: null, workplaceGiven: null, nomineesGiven: null, healthFormFilled: null, identity: 'not_yet', fee: 'not_paid_optional', feeDaysLeft: 27 })],
+    ];
+    const seeded: Array<{ name: string; person: { attributionId: string; memberId: string }; o: Person; over: Partial<AttributedLine> }> = [];
+    for (const [name, o, over] of cases) seeded.push({ name, person: await seedPerson(client, p, o, tx), o, over: over(today) });
+    await erase(client, seeded.find((x) => x.name.startsWith('erased'))!.person.memberId, 'lock-in');
+    await asApp(client, p);
+    // The route is OPEN for `lock-in` and CLOSED for `pending-valid` — the seam's answer per state (the API resolves it).
+    const asked: string[] = [];
+    const resolver: ResolveRouteClosed = async (state) => {
+      asked.push(state);
+      return state === 'pending-valid';
+    };
+    const lines = new Map((await walk(client, p, code, undefined, resolver)).map((l) => [l.attributionId as string, l]));
+    expect(lines.size).toBe(cases.length);
+    for (const { name, person, o, over } of seeded) {
+      expect({ name, line: lines.get(person.attributionId) }).toEqual({ name, line: expected(person, o, over) });
+    }
+    // Asked once per distinct state, and only for a person the rule would admit (the two documents_unreadable people, two pages at most).
+    expect(new Set(asked)).toEqual(new Set(['lock-in', 'pending-valid']));
+    expect(asked.length).toBeLessThanOrEqual(4);
+    // The counts over the same lines (I9).
+    const all = [...lines.values()];
+    expect(await countAttributedForCode(client, { pariwarId: toPariwarId(p), code })).toEqual({
+      usedCode: all.length,
+      identityChecked: all.filter((l) => l.identity === 'checked').length,
+      feePaid: all.filter((l) => l.fee === 'paid').length,
+    });
+  });
+
+  it('13.3f DL2 — after Submit, terms / nominees / health read ✓ WITHOUT their rows (no re-read); workplace is read after Submit too', async () => {
+    const { client, tx } = getTx();
+    const p = randomUUID();
+    const code = '700021';
+    const today = await sqlText(client, `(now() AT TIME ZONE 'Asia/Kolkata')::date`);
+    const joined = await seedPerson(client, p, { code, state: 'lock-in', joined: { type: 'member.joining_submitted', at: istNoon(today) } }, tx);
+    const notJoined = await seedPerson(client, p, { code }, tx);
+    await asApp(client, p);
+    const lines = new Map((await walk(client, p, code)).map((l) => [l.attributionId as string, l]));
+    expect(lines.get(joined.attributionId)).toMatchObject({ termsAccepted: true, nomineesGiven: true, healthFormFilled: true, workplaceGiven: false });
+    // CONTROL — the same absent rows read as "not yet" before Submit.
+    expect(lines.get(notJoined.attributionId)).toMatchObject({ termsAccepted: false, nomineesGiven: false, healthFormFilled: false, workplaceGiven: false });
+  });
+
+  it('13.3f DL3 — a standing death report never changes the word ("new photos needed" stays); the same person with NO resolver reads the route CLOSED (fail closed)', async () => {
+    const { client, tx } = getTx();
+    const p = randomUUID();
+    const code = '700022';
+    const o: Person = { code, state: 'lock-in', kyc: { strength: 'documents_uploaded' }, notConfirmed: { reason: 'documents_unreadable' }, deathReported: true };
+    const person = await seedPerson(client, p, o, tx);
+    await asApp(client, p);
+    const [open] = await walk(client, p, code, undefined, async () => false);
+    expect(open).toEqual(expected(person, o, { identity: 'new_photos_needed' }));
+    // ⚠ AC1's text says "→ not_yet" here; DL3 step 5 (v1.7, `-580`) sends a CLOSED route to `could_not_confirm` — as the route-CLOSED
+    // fixture above, and no resolver ⇒ CLOSED. Recorded in the story's Debug Log.
+    const [closed] = await walk(client, p, code);
+    expect(closed).toEqual(expected(person, o, { identity: 'could_not_confirm' }));
+  });
+
+  it('13.3f Task 0.4 (a) — LOCKSTEP: each step fragment ⇔ its accessor (terms on the DB clock, revoked, another consent type, another Pariwar)', async () => {
+    const { client, tx } = getTx();
+    const fixtures: Person[] = [
+      { code: '700023' },
+      { code: '700023', tc: 'valid' },
+      { code: '700023', tc: 'revoked' },
+      { code: '700023', tc: 'marketing_only' },
+      { code: '700023', posting: true },
+      { code: '700023', nominees: true },
+      { code: '700023', medical: true },
+      { code: '700023', tc: 'valid', posting: true, nominees: true, medical: true },
+    ];
+    const ids: string[] = [];
+    for (const f of fixtures) ids.push((await seedPerson(client, PARIWAR_A, f, tx)).memberId);
+    // Another Pariwar's member with every row — read under A's scope with A's id, both sides must say "no".
+    const foreign = (await seedPerson(client, PARIWAR_B, { code: '700023', tc: 'valid', posting: true, nominees: true, medical: true }, tx)).memberId;
+    ids.push(foreign);
+    await enterAppScope(client, PARIWAR_A);
+    const seen = { terms: 0, workplace: 0, nominees: 0, health: 0 };
+    for (const id of ids) {
+      const r = await client.query<{ t: boolean; w: boolean; n: boolean; h: boolean }>(
+        `SELECT ${termsAcceptedSql('l', '$1')} AS t, ${workplaceGivenSql('l', '$1')} AS w,
+                ${nomineesGivenSql('l', '$1')} AS n, ${healthFormFilledSql('l', '$1')} AS h
+           FROM (SELECT $2::uuid AS member_id) l`,
+        [PARIWAR_A, id],
+      );
+      const sqlSide = r.rows[0]!;
+      const accessor = {
+        t: await consentExists(tx, PARIWAR_A, id, 'tc_acceptance'),
+        w: (await getMemberPostingLatest(tx, PARIWAR_A, toMemberId(id))) !== null,
+        n: (await getMemberNominees(tx, PARIWAR_A, toMemberId(id))).length > 0,
+        h: (await getLatestMedicalDisclosure(tx, PARIWAR_A, toMemberId(id))) !== null,
+      };
+      expect({ id, ...sqlSide }).toEqual({ id, ...accessor });
+      seen.terms += Number(accessor.t);
+      seen.workplace += Number(accessor.w);
+      seen.nominees += Number(accessor.n);
+      seen.health += Number(accessor.h);
+    }
+    // CONTROL — each side saw both answers.
+    expect(seen).toEqual({ terms: 2, workplace: 2, nominees: 2, health: 2 });
+  });
 });

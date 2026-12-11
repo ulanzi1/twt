@@ -1,10 +1,13 @@
 // Story 13.3a — the field worker's own-app DTOs: the two new verify answers on the member union and the worker's home. Strict shapes;
 // the code is six digits; nothing money (I11). Story 13.3b widens the home with `counts` (nullable — the switch) and adds the people
-// page: the line is EXACTLY six fields (I2), red against a phone / UTR / member id / captured_at mutant (I8).
+// page: the line is EXACTLY six fields (I2), red against a phone / UTR / member id / captured_at mutant (I8). Story 13.3f (AC4; DL7) —
+// the line is the joining checklist, EXACTLY ten fields; the counts are three; every negative leg starts from a VALID new-shape line and
+// changes ONE thing (a 13.3b-shaped body failing would prove nothing).
 
 import { describe, expect, it } from 'vitest';
 
 import {
+  FIELD_WORKER_SELF_IDENTITY_STEPS,
   FieldWorkerNextVisit,
   FieldWorkerSelfHome,
   FieldWorkerVisit,
@@ -65,8 +68,9 @@ describe('Story 13.3a — field worker DTOs', () => {
   // body without it fails — the installed-client premise is I12's. Story 13.3c (AC6, I10) — EDITED BY NAME: + `nextVisits` (a REQUIRED
   // key; an array of at most 3, or `null` since `-567` — "could not be read just now"), added to each home below; a 13.3b-shaped body
   // without it fails (13.3c I10).
-  it('the home is exactly { district, code, counts, nextVisits } with a six-digit code; counts null or four non-negative integers', () => {
-    const counts = { usedCode: 3, identityChecked: 2, feePaid: 1, firstContribution: 0 };
+  // Story 13.3f (DL6) — EDITED BY NAME: three counts; `firstContribution` is refused (strict).
+  it('the home is exactly { district, code, counts, nextVisits } with a six-digit code; counts null or three non-negative integers', () => {
+    const counts = { usedCode: 3, identityChecked: 2, feePaid: 1 };
     expect(FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', counts: null, nextVisits: [] })).toEqual({ district: 'Patna', code: '123456', counts: null, nextVisits: [] });
     expect(FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', counts, nextVisits: [] })).toEqual({ district: 'Patna', code: '123456', counts, nextVisits: [] });
     expect(() => FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', nextVisits: [] })).toThrow();
@@ -79,14 +83,39 @@ describe('Story 13.3a — field worker DTOs', () => {
     expect(() => FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', counts: { ...counts, earned: 0 }, nextVisits: [] })).toThrow();
     expect(() => FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', counts: { ...counts, usedCode: -1 }, nextVisits: [] })).toThrow();
     expect(() => FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', counts: { ...counts, feePaid: 1.5 }, nextVisits: [] })).toThrow();
+    expect(() => FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', counts: { ...counts, firstContribution: 0 }, nextVisits: [] })).toThrow();
+    expect(Object.keys(FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', counts, nextVisits: [] }).counts!).sort()).toEqual(['feePaid', 'identityChecked', 'usedCode']);
   });
 });
 
-describe('Story 13.3b — the people page (I2, I8)', () => {
-  const line = { attributionId: UUID, name: 'Sita Devi', joinedOn: '2026-12-01', identityChecked: true, fee: 'paid', firstContribution: false } as const;
+describe('Story 13.3b — the people page (I2, I8); Story 13.3f — the joining checklist (AC4, DL7)', () => {
+  const line = {
+    attributionId: UUID,
+    name: 'Sita Devi',
+    joinedOn: '2026-12-01',
+    termsAccepted: true,
+    identity: 'waiting_for_check',
+    workplaceGiven: true,
+    nomineesGiven: true,
+    healthFormFilled: true,
+    fee: 'not_paid_optional',
+    feeDaysLeft: 12,
+  } as const;
 
-  it('a line is exactly the six fields; name and joinedOn nullable; an EMPTY name parses (⛔ .min(1) — a stored empty name must not 500)', () => {
+  it('a line is exactly the ten fields; name and joinedOn nullable; an EMPTY name parses (⛔ .min(1) — a stored empty name must not 500)', () => {
     expect(FieldWorkerSelfPersonLine.parse(line)).toEqual(line);
+    expect(Object.keys(FieldWorkerSelfPersonLine.parse(line)).sort()).toEqual([
+      'attributionId',
+      'fee',
+      'feeDaysLeft',
+      'healthFormFilled',
+      'identity',
+      'joinedOn',
+      'name',
+      'nomineesGiven',
+      'termsAccepted',
+      'workplaceGiven',
+    ]);
     expect(FieldWorkerSelfPersonLine.parse({ ...line, name: null, joinedOn: null })).toEqual({ ...line, name: null, joinedOn: null });
     expect(FieldWorkerSelfPersonLine.parse({ ...line, name: '' }).name).toBe('');
     for (const fee of ['paid', 'not_paid', 'not_paid_optional']) expect(FieldWorkerSelfPersonLine.parse({ ...line, fee }).fee).toBe(fee);
@@ -94,6 +123,42 @@ describe('Story 13.3b — the people page (I2, I8)', () => {
     expect(() => FieldWorkerSelfPersonLine.parse({ ...line, joinedOn: '2026-12-01T10:00:00Z' })).toThrow();
     const missing: Record<string, unknown> = { ...line };
     delete missing['name'];
+    expect(() => FieldWorkerSelfPersonLine.parse(missing)).toThrow();
+  });
+
+  it('13.3f — the five identity words parse, in DL7 order; anything else is refused', () => {
+    expect(FIELD_WORKER_SELF_IDENTITY_STEPS).toEqual(['checked', 'not_yet', 'waiting_for_check', 'new_photos_needed', 'could_not_confirm']);
+    for (const identity of FIELD_WORKER_SELF_IDENTITY_STEPS) expect(FieldWorkerSelfPersonLine.parse({ ...line, identity }).identity).toBe(identity);
+    expect(() => FieldWorkerSelfPersonLine.parse({ ...line, identity: 'verified' })).toThrow();
+    expect(() => FieldWorkerSelfPersonLine.parse({ ...line, identity: 'details_do_not_match' })).toThrow(); // ⛔ the reason
+  });
+
+  it('13.3f — the erased line: the four step booleans accept null; feeDaysLeft 0–30 or null', () => {
+    const erased = { ...line, name: null, termsAccepted: null, workplaceGiven: null, nomineesGiven: null, healthFormFilled: null };
+    expect(FieldWorkerSelfPersonLine.parse(erased)).toEqual(erased);
+    for (const n of [0, 1, 30, null]) expect(FieldWorkerSelfPersonLine.parse({ ...line, feeDaysLeft: n }).feeDaysLeft).toBe(n);
+  });
+
+  it.each([
+    ['the old first-contribution step', { firstContribution: false }],
+    ['the old identity boolean', { identityChecked: true }],
+  ])('13.3f — a VALID line plus %s is refused (strict)', (_what, extra) => {
+    expect(() => FieldWorkerSelfPersonLine.parse({ ...line, ...extra })).toThrow();
+  });
+
+  it.each([
+    ['31 days left', { feeDaysLeft: 31 }],
+    ['-1 days left', { feeDaysLeft: -1 }],
+    ['1.5 days left', { feeDaysLeft: 1.5 }],
+    ['an identity outside the five', { identity: 'verified' }],
+    ['a step as a string', { termsAccepted: 'yes' }],
+  ])('13.3f — a VALID line with %s is refused', (_what, change) => {
+    expect(() => FieldWorkerSelfPersonLine.parse({ ...line, ...change })).toThrow();
+  });
+
+  it.each(['termsAccepted', 'identity', 'workplaceGiven', 'nomineesGiven', 'healthFormFilled', 'feeDaysLeft'])('13.3f — a VALID line WITHOUT %s is refused (every key required)', (key) => {
+    const missing: Record<string, unknown> = { ...line };
+    delete missing[key];
     expect(() => FieldWorkerSelfPersonLine.parse(missing)).toThrow();
   });
 

@@ -18,7 +18,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { PEOPLE_COUNTS_BUDGET_MS, peopleCountsOrNull } from '../../src/modules/field-worker-self/people-counts.js';
 
 const INPUT = { pariwarId: '5e5e5e5e-0000-4000-8000-000000133b01', code: '123456' } as unknown as Parameters<typeof peopleCountsOrNull>[1];
-const COUNTS: memberAttribution.AttributedCounts = { usedCode: 4, identityChecked: 3, feePaid: 2, firstContribution: 1 };
+const COUNTS: memberAttribution.AttributedCounts = { usedCode: 4, identityChecked: 3, feePaid: 2 };
 const SP = 'field_worker_people_counts';
 const BUDGET = 'BUDGET'; // the `set_config('statement_timeout', LEAST(existing, $1), true)` statement, normalised below
 

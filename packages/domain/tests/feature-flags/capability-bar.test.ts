@@ -223,7 +223,13 @@ describe('the SHIPPED governance_boundary.yaml', () => {
 // ⛔ Its rationale states the enablement authority — the Super Admin only, enforced in code by the registry's `flipAuthority` — that
 // a global version is a violation, and that production go-live waits on roster Row 64 (b), (d), (e).
 // Prior hash: 4237543de6caaf14b40c2ce61006597744d719b097835efad02343a1cfa9a477 (7 allow entries).
-const EXPECTED_BAR_HASH = 'cbcaff9dfb0ade8282df2faa7f39f67ff2b037780351341b56e80d07987f7b7b';
+// ⚖ UPDATED by Story 13.3f (2026-12-11) — RATIONALE + ADR TEXT ONLY (BigDev at validation: "Text edit + re-pin"): the
+// `field_worker_people_list` entry described the old disclosure (three steps, four counts); it now names the joining checklist of
+// `2026-12-10-579` Q1 A, the identity line of Q3 A and `2026-12-11-580`, the fee's days left of Q4 A, the first contribution NOT shown
+// (`2026-12-10-578` Q2 C) and three counts, and its `adr:` gains `-578`, `-579`, `-580`. ⛔ No rule, count, root, flag behaviour or
+// attestation changed (the flag's admission and attestation, `-563` item 2 / `-564` Q3 A, stand).
+// Prior hash: cbcaff9dfb0ade8282df2faa7f39f67ff2b037780351341b56e80d07987f7b7b.
+const EXPECTED_BAR_HASH = '2c85799c05615dddf0ed73605c91d51cc2e9add5fe680aeaa69306725173c135';
 
 describe('governance_boundary.yaml golden hash', () => {
   it('matches the frozen hash — a bar change requires deliberate attestation', () => {
@@ -300,7 +306,11 @@ describe('governance_boundary.yaml golden hash', () => {
 // ⛔ NAMED FOR THE NON-DEFAULT: `fallbackDefault: false` = NO list and NO counts on a worker's app (the shipped state), separately
 // asserted below with its `flipAuthority`.
 // Prior hash: 66cea6bc1833c3b1d4eadb880e198534283ebdb3e537d25ebaeb7813a0d99ea9.
-const EXPECTED_FLAG_DEFAULTS_HASH = '975bb633986c19bc9fda400c3b9bbe67785b5b1410a641d8b778e260af3301f2';
+// ⚖ UPDATED by Story 13.3f (2026-12-11) — `field_worker_people_list`'s `description` ONLY (486 ≤ 512 characters, measured): "three
+// steps" / "four counts" → "the joining checklist, the fee's days left" / "three counts" (`-579`, `-580`, `-578` Q2 C). State, fallback
+// default, owner, review date, cohort and `flipAuthority` unchanged; the pinned sentence 'a global version is a governance violation' kept.
+// Prior hash: 975bb633986c19bc9fda400c3b9bbe67785b5b1410a641d8b778e260af3301f2.
+const EXPECTED_FLAG_DEFAULTS_HASH = 'c814b32d4e70aff56e770231f777fa113edaeab0c5d383b080a2ae29333b21ac';
 
 describe('FLAG_DEFAULTS golden hash', () => {
   it('matches the frozen hash — a seeded flag default cannot change unnoticed', () => {

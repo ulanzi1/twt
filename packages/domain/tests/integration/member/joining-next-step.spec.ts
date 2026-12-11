@@ -19,6 +19,8 @@ import {
   getMemberStateAt,
   type JoiningNextStep,
 } from '../../../src/member/index.js';
+import { pageAttributedForCode, type AttributedLine } from '../../../src/member-attribution/index.js';
+import { getMemberPostingLatest } from '../../../src/member/posting.js';
 import { insertMemberAttribution, insertVyawasthaShulkReceipt } from '../../../src/payment/index.js';
 import * as schema from '../../../src/schema/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
@@ -240,6 +242,70 @@ describe.skipIf(!hasDatabase)('Story 3.18 — getJoiningNextStep (live DB)', { t
       expect({ id, isNull: next === null }).toEqual({ id, isNull: joined.get(id)! || terminal });
     }
     expect(nulls).toBeGreaterThanOrEqual(5);
+  });
+
+  // Story 13.3f (Task 0.4 (b); DL1) — the worker's checklist reads the SAME records as this rule and the gate. Each fixture gets a code
+  // row (3.18's `seedFixture` writes one only when `code: true`) and a cached `members.state` matching its stream (it writes `pending-kyc`
+  // for every stream), so 13.3b's line filter sees what production would. ⛔ identity (DL1 — "past the step" ≠ "the Trust checked it").
+  it('⭐ 13.3f lockstep — the checklist steps ⇔ the gate / the posting over every not-joined fixture; `payment` ⇒ all four; `null` ⇔ joined ∨ terminal over every line', async () => {
+    const { tx, client } = getTx();
+    const now = LATER();
+    const ids: MemberId[] = [];
+    for (const [, fixture] of FIXTURES) ids.push(await seedFixture(tx, fixture));
+    const attributionOf = new Map<string, string>();
+    for (const id of ids) {
+      const state = await getMemberStateAt(tx, id, now);
+      await client.query(`SET LOCAL app.member_state_writer = 'on'`);
+      await client.query(`UPDATE members SET state = $2 WHERE member_id = $1`, [id, state]);
+      await client.query(`SET LOCAL app.member_state_writer = 'off'`);
+      const existing = await client.query<{ a: string }>(`SELECT attribution_id AS a FROM member_attribution WHERE member_id = $1`, [id]);
+      if (existing.rows[0] === undefined) await insertMemberAttribution(tx, { memberId: id, pariwarId: PARIWAR_A, attributionSource: '123456' });
+      const row = await client.query<{ a: string }>(`SELECT attribution_id AS a FROM member_attribution WHERE member_id = $1`, [id]);
+      attributionOf.set(id, row.rows[0]!.a);
+    }
+    await enterAppScope(client, PARIWAR_A);
+    const lines = new Map<string, AttributedLine>();
+    let cursor: string | undefined;
+    for (;;) {
+      const page = await pageAttributedForCode(client, { pariwarId: PARIWAR_A, code: '123456', ...(cursor === undefined ? {} : { cursor }) });
+      for (const l of page.lines) lines.set(l.attributionId, l);
+      if (page.nextCursor === null) break;
+      cursor = page.nextCursor;
+    }
+    let notJoined = 0;
+    let withLine = 0;
+    for (const [i, id] of ids.entries()) {
+      const name = FIXTURES[i]![0];
+      const state = await getMemberStateAt(tx, id, now);
+      const line = lines.get(attributionOf.get(id)!);
+      if (FIXTURES[i]![1].stream === 'anonymized-before-submit') {
+        expect({ name, line }).toEqual({ name, line: undefined }); // I1 — erased before Submit has no line
+        continue;
+      }
+      expect({ name, hasLine: line !== undefined }).toEqual({ name, hasLine: true });
+      withLine += 1;
+      const next = await getJoiningNextStep(tx, PARIWAR_A, id, now);
+      const terminal = state === 'withdrawn' || state === 'anonymized';
+      expect({ name, isNull: next === null }).toEqual({ name, isNull: line!.joinedOn !== null || terminal });
+      if (state !== 'pending-kyc' && state !== 'pending-fee') continue;
+      notJoined += 1;
+      const { outstanding } = await evaluateLockInGate(tx, PARIWAR_A, id, now);
+      const posting = (await getMemberPostingLatest(tx, PARIWAR_A, id)) !== null;
+      expect({ name, terms: line!.termsAccepted, nominees: line!.nomineesGiven, health: line!.healthFormFilled, workplace: line!.workplaceGiven }).toEqual({
+        name,
+        terms: !outstanding.includes('tc'),
+        nominees: !outstanding.includes('nominees'),
+        health: !outstanding.includes('medical'),
+        workplace: posting,
+      });
+      // 3.18 AC1's NARROWED form (⇐ holds for `payment` only — `workplace` precedes `nominees`).
+      if (next === 'payment') {
+        expect({ name, all: [line!.termsAccepted, line!.workplaceGiven, line!.nomineesGiven, line!.healthFormFilled] }).toEqual({ name, all: [true, true, true, true] });
+      }
+    }
+    // CONTROL — not vacuous.
+    expect(notJoined).toBeGreaterThanOrEqual(14);
+    expect(withLine).toBe(FIXTURES.length - 1);
   });
 
   it('tenant-scoped — Pariwar B reading a Pariwar A member sees no consent / code / rows (and Pariwar B`s own member answers normally)', async () => {

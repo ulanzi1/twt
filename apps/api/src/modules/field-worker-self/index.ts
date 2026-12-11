@@ -1,6 +1,7 @@
 // The field worker's OWN app — Story 13.3a (Task 3.2; AC4, AC5; I3, I7, I9) and Story 13.3b (Task 2.2; AC2, AC7, AC8). TWO routes:
 //   `GET /api/v1/field-worker/me` → `{ district, code, counts }` — the worker's district (plaintext on `field_workers`), their 6-digit
-//     code, read ONLY through Story 13.2's door (`readAttributionCodeForRequest` — I9; the field is `code`), and (13.3b) the four counts
+//     code, read ONLY through Story 13.2's door (`readAttributionCodeForRequest` — I9; the field is `code`), and (13.3b) the counts (three
+//     since 13.3f — `-578` Q2 C removed "First contribution made"; mapped field by field)
 //     over every person who entered that code — `null` while the Pariwar's `field_worker_people_list` switch is off or unreadable (fail
 //     closed, QB2 (A)), and `null` when the counts statement itself fails in the database (`people-counts.ts`: a SAVEPOINT, logged — the
 //     optional aggregate never hides the worker's code). Zero decrypts, zero HMACs (13.3a I7; 13.3b I6).
@@ -61,9 +62,11 @@ export function registerFieldWorkerSelfModule(app: FastifyInstance, deps: AppDep
       }
       // 13.3b — the switch on `serviceDb` (fail closed), then the counts in the scope transaction, BEFORE the emit. The counts are an
       // optional aggregate: a DATABASE failure there (under a SAVEPOINT) answers `counts: null`, never a 500 that hides the worker's code.
-      const counts = (await peopleListOnOrClosed(deps, pariwarId, request.log))
+      const read = (await peopleListOnOrClosed(deps, pariwarId, request.log))
         ? await peopleCountsOrNull(scopeTx.client, { pariwarId, code: held.code }, request.log, deps.fieldWorkerPeopleCountsRead)
         : null;
+      // 13.3f (DL7) — mapped FIELD BY FIELD: the strict contract's three counts, ⛔ whatever else the domain object might grow.
+      const counts = read === null ? null : { usedCode: read.usedCode, identityChecked: read.identityChecked, feePaid: read.feePaid };
       // 13.3c — the next visits, the worker's own (scoped by the guard's worker id — I2), in the same scope transaction. Like the counts, an
       // OPTIONAL list on a home whose whole purpose is the worker's own code: a DATABASE failure (under a SAVEPOINT and a 2 s budget)
       // answers `nextVisits: null` — "could not be read just now", ⛔ "none planned" (`[]`) — never a 500 that hides the code (`-567`).

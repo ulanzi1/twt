@@ -20,7 +20,9 @@ import {
 import { AttributionPariwarScopeMismatchError } from '../../../src/attribution-code/errors.js';
 import { FieldWorkerCursorInvalidError } from '../../../src/field-worker/errors.js';
 import { fieldWorkerId as toFieldWorkerId, pariwarId as toPariwarId, type FieldWorkerId } from '../../../src/ids/index.js';
-import { countAttributedForCode } from '../../../src/member-attribution/index.js';
+import { JOINING_EVENT_TYPES } from '../../../src/claim/membership-check-read.js';
+import { countAttributedForCode, pageAttributedForCode } from '../../../src/member-attribution/index.js';
+import { contributionExistsSql, LINE_FILTER_SQL } from '../../../src/member-attribution/read.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import { enterAppScope, PARIWAR_A, PARIWAR_B } from '../_helpers.js';
 import { caught, seedCode, seedFieldWorker } from './_fixtures.js';
@@ -120,12 +122,28 @@ async function worker(client: pg.PoolClient, p: string, code: string, district =
   return w;
 }
 
+// Story 13.3f (Task 0.4 (d)) — the worker's home lost `firstContribution` (`-578` Q2 C); the three it still returns stay pinned field by
+// field, and the officers' first-contribution counts are re-pinned to a DIRECT count over the same lines with 13.3b's own fragment.
 const pick13_3b = (c: BroughtInCounts) => ({
   usedCode: c.usedCode,
   identityChecked: c.identityChecked,
   feePaid: c.feePaid,
-  firstContribution: c.firstContribution,
 });
+
+/** The first-contribution count over a code's lines (13.3b's line filter), straight from `contributionExistsSql` — `joinedOnly` keeps the joined lines. */
+async function directFirstContribution(client: pg.PoolClient, code: string, joinedOnly = false): Promise<number> {
+  const joined = joinedOnly
+    ? `AND EXISTS (SELECT 1 FROM events_log e WHERE e.pariwar_id = l.pariwar_id AND e.stream_id = l.member_id
+         AND e.event_type = ANY($3::text[]) AND e.payload->>'from_state' = 'pending-fee')`
+    : '';
+  const r = await client.query<{ n: number }>(
+    `WITH lines AS (SELECT ma.pariwar_id, ma.member_id FROM member_attribution ma
+                     WHERE ma.pariwar_id = $1 AND ma.attribution_source = $2 AND ${LINE_FILTER_SQL})
+     SELECT count(*) FILTER (WHERE ${contributionExistsSql('l', '$1')} ${joined})::int AS n FROM lines l`,
+    [PARIWAR_A, code, [...JOINING_EVENT_TYPES]],
+  );
+  return r.rows[0]!.n;
+}
 
 async function allLines(client: pg.PoolClient, w: FieldWorkerId, status: 'all' | 'meets_all' | 'can_still_meet' | 'can_no_longer_meet' = 'all') {
   const out: BroughtInMemberLine[] = [];
@@ -161,7 +179,9 @@ describe.skipIf(!hasDatabase)('Story 13.4 — summariseBroughtIn / pageBroughtIn
     const row = s.workers.find((r) => r.fieldWorkerId === w)!;
     const home = await countAttributedForCode(client, { pariwarId: A, code: '481516' });
     expect(pick13_3b(row.counts)).toEqual(home);
-    expect(home).toEqual({ usedCode: 6, identityChecked: 3, feePaid: 3, firstContribution: 1 }); // CONTROL: every step is non-zero
+    expect(home).toEqual({ usedCode: 6, identityChecked: 3, feePaid: 3 }); // CONTROL: every step is non-zero
+    expect(row.counts.firstContribution).toBe(await directFirstContribution(client, '481516'));
+    expect(row.counts.firstContribution).toBe(1); // CONTROL
     expect(row.counts.joined).toBe(3);
   });
 
@@ -178,8 +198,9 @@ describe.skipIf(!hasDatabase)('Story 13.4 — summariseBroughtIn / pageBroughtIn
     const home = await countAttributedForCode(client, { pariwarId: A, code: '481517' });
     expect(c.joined).toBe(home.usedCode);
     expect(c.joinedIdentityChecked).toBe(home.identityChecked);
-    expect(c.joinedFirstContribution).toBe(home.firstContribution);
-    expect(home).toMatchObject({ usedCode: 3, identityChecked: 2, firstContribution: 2 });
+    expect(c.joinedFirstContribution).toBe(await directFirstContribution(client, '481517', true));
+    expect(home).toMatchObject({ usedCode: 3, identityChecked: 2 });
+    expect(c.joinedFirstContribution).toBe(2); // CONTROL
   });
 
   it('AC6 / I2 — a capture BEFORE allocation is code_not_matched (⛔ the later holder\'s, ⛔ any total); a capture at EXACTLY allocated_at is the holder\'s', async () => {
@@ -386,5 +407,30 @@ describe.skipIf(!hasDatabase)('Story 13.4 — summariseBroughtIn / pageBroughtIn
       AttributionPariwarScopeMismatchError,
     );
     expect(await caught(() => summariseBroughtIn(client, { pariwarId: toPariwarId(PARIWAR_B), limit: 1.5 }))).toBeInstanceOf(RangeError);
+  });
+
+  // Story 13.3f (Task 0.4 (c)) — ONE 30-day window: for a joined line with no receipt, 13.4's standing is not `can_no_longer_meet` exactly
+  // while the worker's own line still shows days left. The code is allocated BEFORE every capture (13.4 I2), else the line drops into
+  // `codeNotMatched` and the leg proves nothing.
+  it('13.3f Task 0.4 (c) — LOCKSTEP: standing <> can_no_longer_meet ⇔ feeDaysLeft !== null, at D+29 / D+30 / D+31 (no receipt)', async () => {
+    const { client } = getTx();
+    const today = await todayIst(client);
+    const w = await worker(client, PARIWAR_A, '481530');
+    const people = [
+      await seedPerson(client, PARIWAR_A, { code: '481530', joinedAt: istEarly(addDays(today, -29)), joinedType: 'member.joining_submitted', identity: 'checked' }),
+      await seedPerson(client, PARIWAR_A, { code: '481530', joinedAt: istEarly(addDays(today, -30)), joinedType: 'member.joining_submitted', identity: 'checked' }),
+      await seedPerson(client, PARIWAR_A, { code: '481530', joinedAt: istLate(addDays(today, -31)), joinedType: 'member.joining_submitted', identity: 'not_checked' }),
+    ];
+    await enterAppScope(client, PARIWAR_A);
+    const officers = new Map((await allLines(client, w)).map((l) => [l.attributionId as string, l]));
+    const worker13_3f = new Map((await pageAttributedForCode(client, { pariwarId: A, code: '481530' })).lines.map((l) => [l.attributionId as string, l]));
+    const pairs = people.map((p) => ({
+      standing: officers.get(p.attributionId)!.standing,
+      daysLeft: worker13_3f.get(p.attributionId)!.feeDaysLeft,
+    }));
+    for (const x of pairs) expect(x.standing !== 'can_no_longer_meet').toBe(x.daysLeft !== null);
+    // CONTROL — both sides of the edge are present.
+    expect(pairs.map((x) => x.daysLeft)).toEqual([1, 0, null]);
+    expect(pairs.map((x) => x.standing)).toEqual(['can_still_meet', 'can_still_meet', 'can_no_longer_meet']);
   });
 });

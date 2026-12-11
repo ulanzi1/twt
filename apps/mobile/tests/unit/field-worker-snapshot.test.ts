@@ -105,7 +105,7 @@ describe('field worker snapshot (Story 13.3a)', () => {
   // ── Story 13.3b (Task 3.2; AC10) ──
   it('13.3b — the counts are copied FIELD BY FIELD (extra keys dropped); a 13.3a-shaped entry (no counts) reads as counts: null, ⛔ malformed', () => {
     const { map, storage } = memory()
-    const counts = { usedCode: 3, identityChecked: 2, feePaid: 1, firstContribution: 0 }
+    const counts = { usedCode: 3, identityChecked: 2, feePaid: 1 }
     s.writeFieldWorkerSnapshot('w-1', { district: 'Patna', code: '123456', counts: { ...counts, earned: 9 } } as never, new Date(NOW), storage)
     expect(JSON.parse(map.get('field-worker-home:w-1')!).data.counts).toEqual(counts)
     expect(s.readFieldWorkerSnapshot('w-1', NOW, storage)?.data.counts).toEqual(counts)
@@ -113,12 +113,19 @@ describe('field worker snapshot (Story 13.3a)', () => {
     expect(s.readFieldWorkerSnapshot('w-1', NOW, storage)?.data).toEqual({ district: 'Patna', code: '123456', counts: null })
   })
 
+  it('13.3f — a SAVED 13.3b entry (four counts) reads with the three, the first contribution dropped by the field-by-field copy', () => {
+    const { map, storage } = memory()
+    map.set('field-worker-home:w-1', JSON.stringify({ writtenAt: new Date(NOW).toISOString(), data: { district: 'Patna', code: '123456', counts: { usedCode: 3, identityChecked: 2, feePaid: 1, firstContribution: 1 } } }))
+    expect(s.readFieldWorkerSnapshot('w-1', NOW, storage)?.data.counts).toEqual({ usedCode: 3, identityChecked: 2, feePaid: 1 })
+  })
+
   it.each([
-    ['a negative count', { usedCode: -1, identityChecked: 0, feePaid: 0, firstContribution: 0 }],
-    ['a fraction', { usedCode: 1.5, identityChecked: 0, feePaid: 0, firstContribution: 0 }],
-    ['a missing count', { usedCode: 1, identityChecked: 0, feePaid: 0 }],
+    ['a negative count', { usedCode: -1, identityChecked: 0, feePaid: 0 }],
+    ['a fraction', { usedCode: 1.5, identityChecked: 0, feePaid: 0 }],
+    // Story 13.3f — three counts: the "missing" leg omits `feePaid` (the old leg's object is now VALID).
+    ['a missing count', { usedCode: 1, identityChecked: 0 }],
     ['a string', 'three'],
-  ])('13.3b — counts that are not four non-negative integers (%s) ⇒ the snapshot is malformed: null and removed', (_name, counts) => {
+  ])('13.3b — counts that are not three non-negative integers (%s) ⇒ the snapshot is malformed: null and removed', (_name, counts) => {
     const { map, storage } = memory()
     map.set('field-worker-home:w-1', JSON.stringify({ writtenAt: new Date(NOW).toISOString(), data: { district: 'Patna', code: '123456', counts } }))
     expect(s.readFieldWorkerSnapshot('w-1', NOW, storage)).toBeNull()

@@ -1,10 +1,14 @@
 // The field worker's PEOPLE — Story 13.3b (Task 3.4; AC11, AC12; I2, I11; decisions `2026-12-06-555` item 1, `2026-12-07-556` item 1,
 // `2026-12-08-564` Q1 B / Q2 A).
 //
-// One row per person who entered the worker's code: the NAME when the server sent one (whole — ⛔ `numberOfLines`, ⛔ an ellipsis), the
-// day they joined (Latin digits, the locale's month, formatted as a UTC calendar day — `lib/field-worker-people-format.ts`) or the line
-// "Has not finished joining", and the three steps as icon + text with the Panel's RULED words (colour is
-// supplementary — token colours only). Each ROW is ONE labelled unit for a screen reader (name, join line, steps — BigDev, F-TB1).
+// One row per person who entered the worker's code: the NAME when the server sent one (whole — ⛔ `numberOfLines`, ⛔ an ellipsis), then
+// Story 13.3f's JOINING CHECKLIST (`-579` Q1 A–Q4 A, `-580` C; `-578` Q2 C removed the first contribution) — seven steps in this order,
+// each a ✓ / ○ icon + text with the Panel's RULED words (colour is supplementary — token colours only): terms, identity (one of five
+// words, ⛔ the reason), workplace, nominees, health form (whether filled only), the join line as step 6 (the day they joined — Latin
+// digits, the locale's month, formatted as a UTC calendar day, `lib/field-worker-people-format.ts` — or "Has not finished joining"; ⛔
+// shown twice), and the fee with the days left of the 30 (DL5: "1 day left" its own key; 0 is the ruled template). The erased nameless
+// line has no terms / workplace / nominees / health (`null` from the server): identity, Submit, fee. Each ROW is ONE labelled unit for a
+// screen reader (name, then every shown step's words in order — BigDev, F-TB1).
 // ⛔ A phone, an ID, a document, a status, a reason: the line is exactly what the server sends.
 //
 // Paging: keyset "Show more" over a ScrollView `.map` (the `nominee-link-requests.tsx` / `known-people.tsx` shape — ⛔ a FlatList, TR7);
@@ -53,32 +57,59 @@ import { useWorkerSession } from '../../../lib/worker-session-context'
 
 const UNAVAILABLE = 'field_worker.people_unavailable'
 
-/** The step words: each a WHOLE ruled string (`-555` item 1), keyed by the step's state. */
-function stepsOf(line: FieldWorkerPersonLine): Array<{ key: string; done: boolean; id: string }> {
+/** `-579` Q3 A + `-580` C — one WHOLE ruled string per identity word. */
+const IDENTITY_KEYS: Record<FieldWorkerPersonLine['identity'], string> = {
+  checked: 'people.identity_yes',
+  not_yet: 'people.identity_not_yet',
+  waiting_for_check: 'people.identity_waiting_for_check',
+  new_photos_needed: 'people.identity_new_photos_needed',
+  could_not_confirm: 'people.identity_could_not_confirm',
+}
+
+/** `-579` Q4 A + DL4 / DL5 — the fee words: paid; the countdown (its own singular key at 1); past the window, the line's plain words. */
+function feeWords(line: FieldWorkerPersonLine, t: ReturnType<typeof useFieldWorkerT>): string {
+  if (line.fee === 'paid') return t('people.fee_paid')
+  const optional = line.fee === 'not_paid_optional'
+  const n = line.feeDaysLeft
+  if (n === null) return t(optional ? 'people.fee_not_paid_optional' : 'people.fee_not_paid')
+  if (n === 1) return t(optional ? 'people.fee_not_paid_optional_one_day_left' : 'people.fee_not_paid_one_day_left')
+  return t(optional ? 'people.fee_not_paid_optional_days_left' : 'people.fee_not_paid_days_left', { n: String(n) })
+}
+
+/** A record step (1, 3, 4, 5) — `null` on the erased line, where it is not shown. */
+function recordStep(id: string, value: boolean | null, yes: string, notYet: string, t: ReturnType<typeof useFieldWorkerT>) {
+  return value === null ? [] : [{ id, done: value, text: t(value ? yes : notYet) }]
+}
+
+/** The checklist, in the ruled order 1–7; each step's text a WHOLE ruled string (or the join line with its date). */
+export function stepsOf(
+  line: FieldWorkerPersonLine,
+  t: ReturnType<typeof useFieldWorkerT>,
+  locale: string,
+): Array<{ id: string; done: boolean; text: string }> {
   return [
-    { id: 'identity', done: line.identityChecked, key: line.identityChecked ? 'people.identity_yes' : 'people.identity_not_yet' },
+    ...recordStep('terms', line.termsAccepted, 'people.terms_yes', 'people.terms_not_yet', t),
+    { id: 'identity', done: line.identity === 'checked', text: t(IDENTITY_KEYS[line.identity]) },
+    ...recordStep('workplace', line.workplaceGiven, 'people.workplace_yes', 'people.workplace_not_yet', t),
+    ...recordStep('nominees', line.nomineesGiven, 'people.nominees_yes', 'people.nominees_not_yet', t),
+    ...recordStep('health', line.healthFormFilled, 'people.health_form_yes', 'people.health_form_not_yet', t),
     {
-      id: 'fee',
-      done: line.fee === 'paid',
-      key: line.fee === 'paid' ? 'people.fee_paid' : line.fee === 'not_paid_optional' ? 'people.fee_not_paid_optional' : 'people.fee_not_paid',
+      id: 'joined',
+      done: line.joinedOn !== null,
+      text: line.joinedOn !== null ? t('people.joined_on', { date: formatJoinedOn(line.joinedOn, locale) }) : t('people.not_joined'),
     },
-    {
-      id: 'first-contribution',
-      done: line.firstContribution,
-      key: line.firstContribution ? 'people.first_contribution_made' : 'people.first_contribution_not_yet',
-    },
+    { id: 'fee', done: line.fee === 'paid', text: feeWords(line, t) },
   ]
 }
 
 /**
  * ONE labelled unit per person (BigDev 2026-12-08, F-TB1 of the device pass: "make each row one labelled unit"): a screen reader stops
- * once per row and hears WHOSE line it is with its steps — the name (when sent), the join line, then the three steps in the RULED words,
- * in screen order. The parts inside are not separately focusable (the steps used to be, and a focus walk skipped the name and the join
- * line, so a step was heard without its person). Icons are decorative; the words carry the meaning.
+ * once per row and hears WHOSE line it is with its steps — the name (when sent), then every SHOWN step's RULED words in screen order (the
+ * join line is step 6 since 13.3f). The parts inside are not separately focusable (the steps used to be, and a focus walk skipped the
+ * name, so a step was heard without its person). Icons are decorative; the words carry the meaning.
  */
 export function personRowLabel(line: FieldWorkerPersonLine, t: ReturnType<typeof useFieldWorkerT>, locale: string): string {
-  const joined = line.joinedOn !== null ? t('people.joined_on', { date: formatJoinedOn(line.joinedOn, locale) }) : t('people.not_joined')
-  return [...(line.name !== null ? [line.name] : []), joined, ...stepsOf(line).map((s) => t(s.key))].join(', ')
+  return [...(line.name !== null ? [line.name] : []), ...stepsOf(line, t, locale).map((s) => s.text)].join(', ')
 }
 
 function PersonRow({ line, index, t, locale }: { line: FieldWorkerPersonLine; index: number; t: ReturnType<typeof useFieldWorkerT>; locale: string }) {
@@ -98,15 +129,12 @@ function PersonRow({ line, index, t, locale }: { line: FieldWorkerPersonLine; in
           {line.name}
         </Text>
       ) : null}
-      <Text color="$colorPress" testID={`field-worker-person-${index}-joined`}>
-        {line.joinedOn !== null ? t('people.joined_on', { date: formatJoinedOn(line.joinedOn, locale) }) : t('people.not_joined')}
-      </Text>
-      {stepsOf(line).map((s) => {
+      {stepsOf(line, t, locale).map((s) => {
         const Icon = s.done ? CheckCircle : Circle
         return (
           <XStack key={s.id} gap="$2" items="center" testID={`field-worker-person-${index}-${s.id}`}>
             <Icon size={18} color={s.done ? '$green11' : '$gray11'} />
-            <Text shrink={1}>{t(s.key)}</Text>
+            <Text shrink={1}>{s.text}</Text>
           </XStack>
         )
       })}

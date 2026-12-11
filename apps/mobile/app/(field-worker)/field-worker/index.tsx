@@ -105,7 +105,7 @@ export default function FieldWorkerHomeScreen() {
   // The live answer wins; the snapshot covers the load and an offline failure.
   const shown = home.data ?? (home.isPending || offline ? (snapshot?.data ?? null) : null)
   const fromSnapshot = home.data === undefined && shown !== null
-  // 13.3b — the four counts, or `null` (the list is off; a 13.3a-shaped snapshot reads as `null` too).
+  // 13.3b — the counts, or `null` (the list is off; a 13.3a-shaped snapshot reads as `null` too). Three since 13.3f (`-578` Q2 C).
   const counts = shown?.counts ?? null
   const loadingBare = shown === null && home.isPending && fieldWorkerId !== null
   // 13.3c — the next visits, filtered at render by the IST day (an offline copy may be a day old); `undefined` ⇒ a saved copy without
@@ -194,7 +194,6 @@ export default function FieldWorkerHomeScreen() {
                     ['home.counts_used_code', counts.usedCode, 'used-code'],
                     ['home.counts_identity_checked', counts.identityChecked, 'identity-checked'],
                     ['home.counts_fee_paid', counts.feePaid, 'fee-paid'],
-                    ['home.counts_first_contribution', counts.firstContribution, 'first-contribution'],
                   ] as const
                 ).map(([key, n, id]) => (
                   <XStack

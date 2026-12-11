@@ -126,6 +126,10 @@ export {
   FieldWorkerSelfPersonLine,
   FieldWorkerSelfPeoplePage,
   FieldWorkerSelfPeopleQuery,
+  // Story 13.3f — the joining checklist's identity words (re-declared from the domain; lockstep-tested in apps/api).
+  FIELD_WORKER_SELF_IDENTITY_STEPS,
+  FieldWorkerSelfIdentityStep,
+  FIELD_WORKER_SELF_FEE_WINDOW_DAYS,
   // Story 13.3c — the worker's own visit plan.
   FIELD_WORKER_VISIT_KINDS,
   FIELD_WORKER_VISIT_STATUSES,

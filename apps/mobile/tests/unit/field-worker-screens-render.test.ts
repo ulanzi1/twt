@@ -597,7 +597,7 @@ describe('the worker home (AC4, AC9, AC10, AC12)', () => {
   })
 
   // ── Story 13.3b (Task 3.1, Task 6.4; AC10, AC14) ──
-  const COUNTS = { usedCode: 1234, identityChecked: 7, feePaid: 3, firstContribution: 0 }
+  const COUNTS = { usedCode: 1234, identityChecked: 7, feePaid: 3 }
 
   it('13.3b AC14 — WITH counts: the allowed line "This is not a payment statement." occurs EXACTLY once; stripped, nothing money remains', async () => {
     mock.me.mockResolvedValueOnce({ district: 'Patna', code: '123456', counts: COUNTS })
@@ -611,14 +611,20 @@ describe('the worker home (AC4, AC9, AC10, AC12)', () => {
     expect(text.replace(allowed, '')).not.toMatch(/₹|commission|earned|payment|credit|qualified/i)
   })
 
-  it.each(['hi', 'en'] as const)('13.3b AC10 [%s] — counts: the four counts (Latin digits, en-IN grouping), each one labelled unit; the not-a-payment line; "See the people" opens the people page', async (locale) => {
+  // Story 13.3f (DL6) — EDITED BY NAME: three counts; "First contribution made" is gone (`-578` Q2 C), its key removed from the catalogs.
+  it.each(['hi', 'en'] as const)('13.3b AC10 [%s] — counts: the three counts (Latin digits, en-IN grouping), each one labelled unit; the not-a-payment line; "See the people" opens the people page', async (locale) => {
     mock.me.mockResolvedValueOnce({ district: 'Patna', code: '123456', counts: COUNTS })
     renderIn(createElement(HomeScreen), locale)
     await settle()
     expect(screen.getByLabelText(`${fw('home.counts_used_code', locale)}: 1,234`)).toBeInTheDocument()
     expect(screen.getByLabelText(`${fw('home.counts_identity_checked', locale)}: 7`)).toBeInTheDocument()
     expect(screen.getByLabelText(`${fw('home.counts_fee_paid', locale)}: 3`)).toBeInTheDocument()
-    expect(screen.getByLabelText(`${fw('home.counts_first_contribution', locale)}: 0`)).toBeInTheDocument()
+    expect(Array.from(document.querySelectorAll('[data-testid^="field-worker-count-"]')).map((e) => e.getAttribute('data-testid'))).toEqual([
+      'field-worker-count-used-code',
+      'field-worker-count-identity-checked',
+      'field-worker-count-fee-paid',
+    ])
+    expect(screen.queryByTestId('field-worker-count-first-contribution')).toBeNull()
     expect(screen.getByTestId('field-worker-counts-note')).toHaveTextContent(fw('home.not_a_payment_statement', locale))
     fireEvent.click(screen.getByTestId('field-worker-see-people'))
     expect(mock.push).toHaveBeenCalledWith('/(field-worker)/field-worker/people')

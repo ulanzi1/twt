@@ -6452,12 +6452,13 @@ registry.registerPath({
 registry.registerPath({
   method: 'get',
   path: '/api/v1/field-worker/me',
-  summary: 'Field worker home — the worker’s own district and 6-digit code, and the four counts',
+  summary: 'Field worker home — the worker’s own district and 6-digit code, and the three counts',
   description:
     'The worker’s bearer (`typ: field_worker_access`); the target is the worker registration the token names, checked against the link ' +
     'and the worker’s `self` grant on every request (never an id from the path, query or body). `field_worker.self_read` on the `self` ' +
     'dimension. The state is re-read on every request. Story 13.3b: `counts` — over every person who entered the worker’s code (before ' +
-    'Submit included) — or `null` while the Pariwar’s `field_worker_people_list` switch is off or cannot be read. Story 13.3c: ' +
+    'Submit included) — or `null` while the Pariwar’s `field_worker_people_list` switch is off or cannot be read; three since Story ' +
+    '13.3f (used the code, identity checked, fee paid — the first contribution left the worker’s app). Story 13.3c: ' +
     '`nextVisits` — up to 3 of the worker’s own planned visits dated on or after today (IST), soonest first; `[]` is none planned, and ' +
     '`null` means the list could not be read just now (the code, the district and the counts are still answered). ' +
     '`Cache-Control: no-store`.',
@@ -6473,14 +6474,17 @@ registry.registerPath({
 registry.registerPath({
   method: 'get',
   path: '/api/v1/field-worker/me/members',
-  summary: 'Field worker people — everyone who entered the worker’s code: the name inside its window, the day they joined, three steps',
+  summary: 'Field worker people — everyone who entered the worker’s code: the name inside its window and the joining checklist',
   description:
     'The worker’s bearer; `field_worker.self_read_members` on the `self` dimension with the guard’s worker id; then the Pariwar’s ' +
     '`field_worker_people_list` switch (off or unreadable ⇒ 404, no read). A keyset page of 25, newest code entry first; `cursor` is the ' +
     'previous page’s `nextCursor` (opaque — a malformed one and one that is not this worker’s get the same 400). Each line: the stored ' +
     'name only inside four calendar months of Submit (or, before Submit, of the code entry) and never for a person who asked to be ' +
-    'erased; the IST day of Submit; identity checked, the fee step, first contribution. Never a phone, an identity number, a document, ' +
-    'a nominee, a health answer or a receipt detail. One chained audit line per read, written before any name is decrypted. ' +
+    'erased; and the joining checklist (Story 13.3f): terms accepted, the identity step (checked / not yet / waiting for the Trust’s ' +
+    'check / new photos needed / the Trust could not confirm it yet — never the reason), workplace given, nominees given, health form ' +
+    'filled (whether done only; `null` on an erased person’s line), the IST day of Submit, the fee step and the days left of the 30 to ' +
+    'pay it (while joined and unpaid). Never a phone, an identity number, a document, who the nominees are, a health answer, a receipt ' +
+    'detail or a contribution. One chained audit line per read, written before any name is decrypted. ' +
     '`Cache-Control: no-store`.',
   tags: ['field-worker-self'],
   request: { query: FieldWorkerSelfPeopleQuerySchema },

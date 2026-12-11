@@ -1,7 +1,8 @@
 // Story 13.3b (Task 3.3, Task 6.2; AC12; I11; TR2) — the people page's offline copy: its own key per worker; page-1 lines copied FIELD BY
 // FIELD (the six fields; extra keys dropped); 24 h with the negative-age guard; malformed (incl. `JSON.parse('null')`) ⇒ cleared, ⛔ a
 // throw; and ⭐ names only on the SAME IST DAY as the copy — judged in IST (a fixed +5:30), ⛔ the device's zone: a copy written at 23:50
-// IST loses its names at 00:00 IST, whatever zone the phone is set to.
+// IST loses its names at 00:00 IST, whatever zone the phone is set to. Story 13.3f (AC5) — the line is the checklist (TEN fields), a copy
+// saved by the 13.3b build reads as malformed and is cleared, and the READER adjusts the fee countdown by the IST days since the stamp.
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../lib/mmkv', () => ({ mmkvStorage: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined } }))
@@ -16,17 +17,21 @@ const line = (over: Record<string, unknown> = {}) => ({
   attributionId: '00000000-0000-4000-8000-000000000001',
   name: 'Sita Devi',
   joinedOn: '2026-12-01',
-  identityChecked: true,
-  fee: 'paid',
-  firstContribution: false,
+  termsAccepted: true,
+  identity: 'waiting_for_check',
+  workplaceGiven: true,
+  nomineesGiven: false,
+  healthFormFilled: true,
+  fee: 'not_paid_optional',
+  feeDaysLeft: 12,
   ...over,
 })
 
 describe('the people offline copy (Story 13.3b)', () => {
-  it('its own key per worker; the six fields only (a phone, a member id dropped)', () => {
+  it('its own key per worker; the ten fields only (a phone, a member id, an old first-contribution step dropped)', () => {
     const { map, storage } = memory()
     const at = new Date('2026-12-08T10:00:00+05:30')
-    p.writeFieldWorkerPeopleSnapshot('w-1', [line({ mobile: '9876543210', memberId: 'm' })] as never, at, storage)
+    p.writeFieldWorkerPeopleSnapshot('w-1', [line({ mobile: '9876543210', memberId: 'm', firstContribution: true })] as never, at, storage)
     expect([...map.keys()]).toEqual(['field-worker-people:w-1'])
     expect(JSON.parse(map.get('field-worker-people:w-1')!)).toEqual({ writtenAt: at.toISOString(), items: [line()] })
     expect(p.readFieldWorkerPeopleSnapshot('w-2', at, storage)).toBeNull()
@@ -37,7 +42,7 @@ describe('the people offline copy (Story 13.3b)', () => {
     p.writeFieldWorkerPeopleSnapshot('w-1', [line()] as never, new Date('2026-12-08T23:50:00+05:30'), storage)
     expect(p.readFieldWorkerPeopleSnapshot('w-1', new Date('2026-12-08T23:59:59+05:30'), storage)?.items[0]?.name).toBe('Sita Devi')
     const next = p.readFieldWorkerPeopleSnapshot('w-1', new Date('2026-12-09T00:00:01+05:30'), storage)
-    expect(next?.items[0]).toEqual({ ...line(), name: null })
+    expect(next?.items[0]).toEqual({ ...line(), name: null, feeDaysLeft: 11 })
   })
 
   it('I11 — the day is IST, ⛔ UTC: 04:00 IST (22:30 UTC the day before) and 23:00 IST the same IST day keep the names', () => {
@@ -62,13 +67,42 @@ describe('the people offline copy (Story 13.3b)', () => {
     ['123'],
     ['[]'],
     [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: 'x' })],
-    [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [{ attributionId: 'a', name: 'x', joinedOn: 'yesterday', identityChecked: true, fee: 'paid', firstContribution: false }] })],
-    [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [{ attributionId: 'a', name: 'x', joinedOn: null, identityChecked: true, fee: 'waived', firstContribution: false }] })],
+    [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [line({ joinedOn: 'yesterday' })] })],
+    [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [line({ fee: 'waived' })] })],
+    // Story 13.3f — each starts from a VALID checklist line and changes ONE thing.
+    [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [line({ identity: 'verified' })] })],
+    [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [line({ identity: 'details_do_not_match' })] })],
+    [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [line({ feeDaysLeft: 31 })] })],
+    [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [line({ feeDaysLeft: -1 })] })],
+    [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [line({ feeDaysLeft: 1.5 })] })],
+    [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [line({ termsAccepted: 'yes' })] })],
+    [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [line({ healthFormFilled: undefined })] })],
+    // A copy saved by the 13.3b build (its six fields) — cleared, accepted: the phone is not live.
+    [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [{ attributionId: 'a', name: 'x', joinedOn: null, identityChecked: true, fee: 'paid', firstContribution: false }] })],
   ])('malformed (%s) ⇒ null and removed, ⛔ a throw', (raw) => {
     const { map, storage } = memory()
     map.set('field-worker-people:w-1', raw)
     expect(() => p.readFieldWorkerPeopleSnapshot('w-1', new Date('2026-12-08T10:00:00+05:30'), storage)).not.toThrow()
     expect(map.size).toBe(0)
+  })
+
+  // Story 13.3f (AC5) — the countdown the copy shows is the phone's IST day's: unchanged on the stamp's day, one less the next day;
+  // a copy written on D+30 (0 days left) and read on D+31 shows the plain words (`null`), ⛔ "-1".
+  it('13.3f — the countdown: the same IST day unchanged; the next IST day one less; written on D+30, read on D+31 ⇒ null; null stays null', () => {
+    const { storage } = memory()
+    const written = new Date('2026-12-08T23:50:00+05:30')
+    p.writeFieldWorkerPeopleSnapshot(
+      'w-1',
+      [line({ feeDaysLeft: 12 }), line({ attributionId: 'b', feeDaysLeft: 0 }), line({ attributionId: 'c', feeDaysLeft: null, fee: 'paid' })] as never,
+      written,
+      storage,
+    )
+    const same = p.readFieldWorkerPeopleSnapshot('w-1', new Date('2026-12-08T23:59:59+05:30'), storage)!
+    expect(same.items.map((l) => l.feeDaysLeft)).toEqual([12, 0, null])
+    const next = p.readFieldWorkerPeopleSnapshot('w-1', new Date('2026-12-09T00:00:01+05:30'), storage)!
+    expect(next.items.map((l) => l.feeDaysLeft)).toEqual([11, null, null])
+    // The STORED value is untouched (a display rule, like the names).
+    expect(JSON.parse(storage.getItem('field-worker-people:w-1')!).items.map((l: { feeDaysLeft: number | null }) => l.feeDaysLeft)).toEqual([12, 0, null])
   })
 
   it('clear removes it; a throwing storage never throws out', () => {

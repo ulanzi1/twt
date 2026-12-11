@@ -87,7 +87,7 @@ export async function workerCall<T>(fn: (c: FieldWorkerClient) => Promise<T>): P
 }
 
 export const fieldWorkerApi = {
-  /** The worker's own district and code, and (13.3b) the four counts — `null` while the people list is off. */
+  /** The worker's own district and code, and (13.3b) the counts (three since 13.3f) — `null` while the people list is off. */
   me: (): Promise<FieldWorkerHome> => workerCall((c) => c.me()),
   /** Story 13.3b — one page of the people who entered the worker's code (`cursor` = the previous page's `nextCursor`). */
   people: (cursor?: string): Promise<FieldWorkerPeoplePage> => workerCall((c) => c.people(cursor)),

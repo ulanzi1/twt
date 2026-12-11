@@ -4,16 +4,26 @@
 
 import { describe, expect, it } from 'vitest';
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { FEE_WINDOW_DAYS as BROUGHT_IN_FEE_WINDOW_DAYS } from '../../src/attribution-code/index.js';
 import {
   contributionExistsSql,
   erasedSql,
+  FEE_WINDOW_DAYS,
+  feeDaysLeftSql,
   hasJoinedSql,
+  healthFormFilledSql,
   IDENTITY_CHECKED_SQL,
   LINE_FILTER_SQL,
   lineFilterSql,
+  nomineesGivenSql,
   receiptExistsSql,
   stepsFromSql,
+  termsAcceptedSql,
   TODAY_IST_SQL,
+  workplaceGivenSql,
 } from '../../src/member-attribution/read.js';
 
 /** The pre-refactor constants, verbatim (JSON-escaped). */
@@ -58,5 +68,55 @@ describe('Story 13.4 Task 2.1 — the builders reproduce 13.3b\'s SQL text exact
     expect(() => hasJoinedSql('ma', '3')).toThrow(TypeError);
     expect(() => receiptExistsSql('l', '$0')).toThrow(TypeError);
     expect(() => stepsFromSql({ lines: 'Lines', l: 'l', pariwar: '$1', joiningTypes: '$3' })).toThrow(TypeError);
+  });
+});
+
+// Story 13.3f (AC2, AC3; DL1, DL4) — the checklist's four record steps are NEW builders beside the snapshot-pinned ones (the snapshot above
+// is unchanged), existence only; the 30-day window is ONE number shared with 13.4.
+describe('Story 13.3f — the checklist builders', () => {
+  const STEP_TABLES = ['consent_records', 'member_postings', 'member_nominees', 'member_medical_disclosures'] as const;
+  const BUILT = {
+    consent_records: termsAcceptedSql('l', '$1'),
+    member_postings: workplaceGivenSql('l', '$1'),
+    member_nominees: nomineesGivenSql('l', '$1'),
+    member_medical_disclosures: healthFormFilledSql('l', '$1'),
+  } as const;
+
+  it.each(STEP_TABLES)('%s — the fragment begins `EXISTS (SELECT 1 FROM <table> ` (existence only — ⛔ a column is selected)', (table) => {
+    expect(BUILT[table].startsWith(`EXISTS (SELECT 1 FROM ${table} `)).toBe(true);
+    expect(BUILT[table]).toContain('pariwar_id = $1');
+    expect(BUILT[table]).toMatch(/= l\.member_id/);
+  });
+
+  it('terms is a VALID tc_acceptance consent on the DB clock (granted ≤ now < revoked — `consentExists` without `validAt`)', () => {
+    expect(BUILT.consent_records).toContain(`cr.consent_type = 'tc_acceptance'`);
+    expect(BUILT.consent_records).toContain('cr.granted_at <= now()');
+    expect(BUILT.consent_records).toContain('(cr.revoked_at IS NULL OR now() < cr.revoked_at)');
+  });
+
+  it('by a source count, the four step tables appear in read.ts ONLY inside their builders (once each)', () => {
+    const src = readFileSync(join(__dirname, '../../src/member-attribution/read.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+    for (const t of STEP_TABLES) expect({ t, n: src.split(`FROM ${t} `).length - 1 }).toEqual({ t, n: 1 });
+    for (const t of STEP_TABLES) expect({ t, n: src.split(t).length - 1 }).toEqual({ t, n: 1 });
+  });
+
+  it('the builders refuse anything but a bare alias / placeholder', () => {
+    expect(() => termsAcceptedSql('l; DROP', '$1')).toThrow(TypeError);
+    expect(() => nomineesGivenSql('l', '1')).toThrow(TypeError);
+    expect(() => feeDaysLeftSql('J')).toThrow(TypeError);
+  });
+
+  it('DL4 — the countdown: NULL before Submit (explicitly — `LEAST` ignores a NULL), capped at the window, on the IST "today"', () => {
+    expect(feeDaysLeftSql('j')).toBe(
+      `CASE WHEN j.joined_on IS NULL THEN NULL ELSE LEAST(30, (j.joined_on + 30) - ${TODAY_IST_SQL}) END`,
+    );
+  });
+
+  it('DL4 — `FEE_WINDOW_DAYS` is declared ONCE (read.ts) and 13.4 re-exports the same binding', () => {
+    expect(FEE_WINDOW_DAYS).toBe(30);
+    expect(BROUGHT_IN_FEE_WINDOW_DAYS).toBe(FEE_WINDOW_DAYS);
+    const broughtIn = readFileSync(join(__dirname, '../../src/attribution-code/brought-in.ts'), 'utf8');
+    expect(broughtIn).toContain(`export { FEE_WINDOW_DAYS } from '../member-attribution/read.js';`);
+    expect(broughtIn).not.toMatch(/const FEE_WINDOW_DAYS\s*=/);
   });
 });

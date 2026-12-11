@@ -1,8 +1,9 @@
-// The home's four counts, GUARDED — Story 13.3b (code-review patch, 2026-12-08, two rounds; AC7, AC8; I9).
+// The home's counts, GUARDED — Story 13.3b (code-review patch, 2026-12-08, two rounds; AC7, AC8; I9).
 //
 // `GET /me` carries two things of very different weight: the worker's district and code (13.3a's whole purpose — a worker who cannot
-// see or share their code cannot recruit) and, while the people list is on, four counts over every person who entered it (13.3b — an
-// optional, flag-gated aggregate with a correlated subplan, a LATERAL and two EXISTS probes per row, uncached, on every home open).
+// see or share their code cannot recruit) and, while the people list is on, the counts over every person who entered it (13.3b — an
+// optional, flag-gated aggregate with a correlated subplan, a LATERAL and EXISTS probes per row, uncached, on every home open; three
+// counts since 13.3f).
 // An unguarded counts failure (a statement timeout, a lock wait, a missing grant) propagated and answered 500 with NO code. The phone
 // treats a 500 as a failed load, not an offline one, so it has no snapshot to fall back to: the worker lost their own code because of a
 // number they never asked for. THE FIX IS THE CATCH — and, because nothing in the request path bounds a statement (no global

@@ -16,7 +16,8 @@
 //
 // The rules:
 //   · ONE key per worker, `field-worker-people:<fieldWorkerId>`; the value `{ writtenAt, items }` — PAGE 1 only (no cursor: offline shows
-//     no "Show more"), each line COPIED FIELD BY FIELD (the strict line's six fields; extra keys dropped);
+//     no "Show more"), each line COPIED FIELD BY FIELD (the strict line's ten fields — Story 13.3f's checklist; extra keys dropped; a copy
+//     saved by the 13.3b build has the old fields and reads as malformed, so it is cleared — accepted, the phone is not live);
 //   · WRITTEN only on a SUCCESSFUL page-1 fetch; 24 h TTL with the negative-age guard (a `writtenAt` in the future is expired); malformed
 //     (incl. `JSON.parse('null')`) ⇒ cleared, ⛔ a crash; every storage call in try/catch;
 //   · ⭐ I11 — offline never extends a window. A NAME renders only while the phone's IST day equals the IST day the copy was written
@@ -30,11 +31,16 @@
 //     the phone's following midnight, about a day past the ruled window, and the stored bytes live to the 24 h TTL either way. Recorded,
 //     not fixed — closing it needs the server's day on the wire (a contract change, ⛔ this patch). A person erased after the copy was saved keeps their name
 //     offline until the end of that IST day at most (`-564` "Not covered") — nothing pushes an erasure to the phone;
+//   · ⭐ Story 13.3f (AC5) — the COUNTDOWN is adjusted by the READER as the name is: `feeDaysLeft − d`, where `d` = 0 on the IST day the
+//     copy was stamped and 1 after it (the 24 h TTL and the negative-age guard bound `d` to 0 or 1); below 0 ⇒ `null`, so the line shows
+//     the fee's plain words. Residual, recorded beside I11's: a stamp past the server's IST midnight shows one day more until the phone's
+//     next midnight;
 //   · cleared at every `forgetWorker` site (sign-out, a refusal, a lost session, a different worker — and, when no worker id is known,
 //     EVERY copy), on its own expiry, on a 404 `field_worker.people_unavailable`, and whenever `/me` answers `counts: null` (the list is
 //     off).
 
 import type { FieldWorkerPersonLine } from '@twt/api-client'
+import { FIELD_WORKER_SELF_FEE_WINDOW_DAYS, FIELD_WORKER_SELF_IDENTITY_STEPS } from '@twt/contracts'
 
 import type { SyncStorage } from './field-worker-snapshot'
 import { mmkvStorage } from './mmkv'
@@ -60,7 +66,12 @@ const keyOf = (fieldWorkerId: string): string => `${KEY_PREFIX}${fieldWorkerId}`
 export const fieldWorkerPeopleQueryKey = (fieldWorkerId: string) => ['field-worker', fieldWorkerId, 'people'] as const
 
 const FEES = new Set(['paid', 'not_paid', 'not_paid_optional'])
+const IDENTITIES = new Set<string>(FIELD_WORKER_SELF_IDENTITY_STEPS)
 const DAY = /^\d{4}-\d{2}-\d{2}$/
+
+const stepOrNull = (v: unknown): v is boolean | null => v === null || typeof v === 'boolean'
+const daysLeftOrNull = (v: unknown): v is number | null =>
+  v === null || (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= FIELD_WORKER_SELF_FEE_WINDOW_DAYS)
 
 /** One line copied field by field; anything off-shape ⇒ `null` (the whole copy is then malformed). */
 function lineOf(v: unknown): FieldWorkerPersonLine | null {
@@ -69,16 +80,30 @@ function lineOf(v: unknown): FieldWorkerPersonLine | null {
   if (typeof r.attributionId !== 'string') return null
   if (r.name !== null && typeof r.name !== 'string') return null
   if (r.joinedOn !== null && (typeof r.joinedOn !== 'string' || !DAY.test(r.joinedOn))) return null
-  if (typeof r.identityChecked !== 'boolean' || typeof r.firstContribution !== 'boolean') return null
+  const { termsAccepted, workplaceGiven, nomineesGiven, healthFormFilled, feeDaysLeft } = r
+  if (!stepOrNull(termsAccepted) || !stepOrNull(workplaceGiven) || !stepOrNull(nomineesGiven) || !stepOrNull(healthFormFilled)) return null
+  if (typeof r.identity !== 'string' || !IDENTITIES.has(r.identity)) return null
   if (typeof r.fee !== 'string' || !FEES.has(r.fee)) return null
+  if (!daysLeftOrNull(feeDaysLeft)) return null
   return {
     attributionId: r.attributionId,
     name: r.name as string | null,
     joinedOn: r.joinedOn as string | null,
-    identityChecked: r.identityChecked,
+    termsAccepted,
+    identity: r.identity as FieldWorkerPersonLine['identity'],
+    workplaceGiven,
+    nomineesGiven,
+    healthFormFilled,
     fee: r.fee as FieldWorkerPersonLine['fee'],
-    firstContribution: r.firstContribution,
+    feeDaysLeft,
   }
+}
+
+/** Story 13.3f (AC5) — the countdown as the phone's day sees it: one day less after the copy's IST day; below 0 ⇒ `null`. */
+function countdownOf(feeDaysLeft: number | null, sameIstDay: boolean): number | null {
+  if (feeDaysLeft === null) return null
+  const left = feeDaysLeft - (sameIstDay ? 0 : 1)
+  return left < 0 ? null : left
 }
 
 /** Save page 1 (call ONLY with a successful page-1 answer). */
@@ -106,7 +131,8 @@ export function clearFieldWorkerPeopleSnapshot(fieldWorkerId: string, storage: S
 
 /**
  * The copy if FRESH (younger than 24 h, ⛔ from the future) and well-formed, else `null` (an expired or malformed one is removed). ⭐ Names
- * are returned only when `now` is on the same IST day as `writtenAt`; otherwise every `name` is `null` (I11).
+ * are returned only when `now` is on the same IST day as `writtenAt`; otherwise every `name` is `null` (I11) and every countdown is one
+ * day less (13.3f AC5).
  */
 export function readFieldWorkerPeopleSnapshot(
   fieldWorkerId: string,
@@ -150,7 +176,9 @@ export function readFieldWorkerPeopleSnapshot(
   const sameIstDay = todayInIst(new Date(written)) === todayInIst(now)
   return {
     writtenAt: s.writtenAt,
-    items: (items as FieldWorkerPersonLine[]).map((l) => (sameIstDay ? l : { ...l, name: null })),
+    items: (items as FieldWorkerPersonLine[]).map((l) =>
+      sameIstDay ? l : { ...l, name: null, feeDaysLeft: countdownOf(l.feeDaysLeft, false) },
+    ),
   }
 }
 

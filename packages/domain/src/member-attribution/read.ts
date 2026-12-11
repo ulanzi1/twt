@@ -4,11 +4,14 @@
 // TWO reads, ONE definition of a line and of each step:
 //   · `pageAttributedForCode` — a keyset page (25 max) for the worker's app, each line with its name CIPHERTEXT only when the name
 //     may be shown (the decrypt is the API handler's, inside its compensating audit — `-555` consequence 1);
-//   · `countAttributedForCode` — the four counts on the worker's home, over EVERY line (never one page — I9).
+//   · `countAttributedForCode` — the three counts on the worker's home, over EVERY line (never one page — I9).
+// ⭐ Story 13.3f (`-579` Q1 A–Q4 A, `-580` C, `-578` Q2 C) — each line is the JOINING CHECKLIST: terms, identity (five words —
+//   `identity-step.ts`), workplace, nominees, health form (whether filled only), Submit, fee with the days left of the 30. The first
+//   contribution LEFT the worker's app (`-578` Q2 C) — its builder stays for the officers' page (13.4).
 //
 // ⭐ I1 — a LINE is a `member_attribution` row of this Pariwar whose `attribution_source` is the worker's code, LEAVING OUT a member
 //   erased before Submit (`anonymized` with NO first joining event — `-563` item 1) and KEEPING one erased after joining (`-564` Q1 B:
-//   the day they joined and the three steps, no name, still counted). ONE predicate, `LINE_FILTER`, shared by both reads. Erasure is a
+//   the day they joined and its steps after Submit — Submit, identity, fee — no name, still counted). ONE predicate, `LINE_FILTER`, shared by both reads. Erasure is a
 //   SOFT delete (`member/anonymize.ts` keeps `members`, `member_attribution`, the events, receipts, the ledger and the two identity
 //   columns), so the probe and the steps still read true after one.
 // ⭐ The code comes from the CALLER — the API reads it through 13.2's door with the guard's worker id (parent I3). This directory is
@@ -16,13 +19,18 @@
 // ⭐ Steps (each from recorded data, ⛔ re-implemented, ⛔ the joining-fee switch's value today):
 //   · joined  — the IST day of the FIRST joining event (`JOINING_EVENT_TYPES`, `payload->>'from_state' = 'pending-fee'` — renewals
 //               append `member.vyawastha_shulk_paid` from other states, TR5), `null` before Submit;
-//   · identity — `isKycIdentityVerified` over the KYC row's two plaintext columns (QB3: from the data, before and after Submit). The
-//               counts compute it IN SQL (`IDENTITY_CHECKED_SQL`), pinned to the function by a LOCKSTEP test over every
-//               strength × `trusteeVerified` (I9);
+//   · terms / workplace / nominees / health — the SAME records as 3.18's next-step rule and the lock-in gate (13.3f DL1), each an
+//               `EXISTS (SELECT 1 …)` builder below, LOCKSTEP-pinned to its accessor (⛔ a column of those tables is selected). After
+//               Submit terms, nominees and health read ✓ WITHOUT a re-read (DL2: the only Submit emitter ran the gate); workplace is
+//               read before and after. The erased line shows none of the four (`null`);
+//   · identity — DL3's five words (`identity-step.ts`). "Yes" is `isKycIdentityVerified` over the KYC row's two plaintext columns
+//               (QB3: from the data, before and after Submit). The counts compute it IN SQL (`IDENTITY_CHECKED_SQL`), pinned to the
+//               function by a LOCKSTEP test over every strength × `trusteeVerified` (I9);
 //   · fee     — `paid` when a joining-fee receipt exists (wins — also before Submit, `-564` Q2 A); else `not_paid_optional` when the
 //               first joining event is `member.joining_submitted`; else `not_paid` (I4). A receipt is the JOINING fee while lock-in
-//               never ends (KD-R1). Only its EXISTENCE is read — ⛔ any other receipt column;
-//   · first contribution — an unreversed `member_contribution_ledger` row (⛔ raw events).
+//               never ends (KD-R1). Only its EXISTENCE is read — ⛔ any other receipt column. The days left of the 30 (`-579` Q4 A;
+//               `-522` F1 A, day 30 counting) only when joined, unpaid and the window still runs — display only, ⛔ a gate;
+//   · first contribution — an unreversed `member_contribution_ledger` row (⛔ raw events) — the OFFICERS' page only since 13.3f.
 // ⭐ The name window, IN SQL, BEFORE any decrypt (I3, TR3; QB4): the ciphertext is selected only when a KYC row exists, the member is
 //   not `anonymized`, and `today_IST < start_IST + 4 calendar months` — `start_IST` the Submit day, else the code-entry day
 //   (`captured_at`, which for a pre-3.15 row is the payment step where the code was typed — `-556` consequence 1, F4). Postgres clamps a
@@ -33,7 +41,8 @@
 // ⭐ Scope: each read proves the connection's Pariwar first (`assertPariwarScopeSet` ⇔ `pariwarId`) and every statement carries an
 //   explicit `pariwar_id = $1` (RLS is the second wall, not the first).
 // ⛔ Selected anywhere here: a phone or an identity number, a document, a nominee, a health answer, an address, a date of birth, the
-//   receipt's columns, a member's state or KYC strength in a returned line (I2 — a source test pins the column list, I8).
+//   receipt's columns, a member's state or KYC strength in a returned line (I2 — a source test pins the column list, I8), any column
+//   of the four step tables (existence only).
 
 import type pg from 'pg';
 
@@ -41,9 +50,9 @@ import { JOINING_EVENT_TYPES } from '../claim/membership-check-read.js';
 import { assertPariwarScopeSet } from '../db.js';
 import { FieldWorkerCursorInvalidError } from '../field-worker/errors.js';
 import type { MemberAttributionId, PariwarId } from '../ids/index.js';
-import { isKycIdentityVerified } from '../kyc/identity-verified.js';
 import { clampLimit } from '../pagination.js';
 import { decodeAttributedCursor, encodeAttributedCursor } from './cursor.js';
+import { readAttributedIdentitySteps, type AttributedIdentityStep, type ResolveRouteClosed } from './identity-step.js';
 
 /** The page size and its ceiling — a bulk-PII guard (each line may carry a decrypted name), ⛔ a tuning knob. */
 export const PAGE_ATTRIBUTED_DEFAULT_LIMIT = 25;
@@ -55,16 +64,28 @@ export const NAME_WINDOW_MONTHS = 4;
 /** The fee step's three honest states (`-555` item 1; parent G13). */
 export type AttributedFeeStep = 'paid' | 'not_paid' | 'not_paid_optional';
 
-/** One line, as the domain hands it to the API — the ciphertext is decrypted (or not) there. ⛔ The member id, ⛔ any timestamp. */
+/** `-522` F1 A — the fee counts when paid on or before the 30th day after the day the person pressed Submit (13.4 re-exports it). */
+export const FEE_WINDOW_DAYS = 30;
+
+/**
+ * One line — the joining checklist (Story 13.3f) — as the domain hands it to the API; the ciphertext is decrypted (or not) there.
+ * ⛔ The member id, ⛔ any timestamp. The four step booleans are `null` on the erased nameless line (`-564` Q1 B; BigDev under `-579`
+ * item 1: Submit, identity and fee only).
+ */
 export interface AttributedLine {
   readonly attributionId: MemberAttributionId;
   /** The KYC name ciphertext — ONLY when the name may be shown now (I3); `null` otherwise (no KYC row, out of window, erased). */
   readonly nameCiphertext: string | null;
   /** The IST day of Submit, `YYYY-MM-DD`; `null` before Submit. */
   readonly joinedOn: string | null;
-  readonly identityChecked: boolean;
+  readonly termsAccepted: boolean | null;
+  readonly identity: AttributedIdentityStep;
+  readonly workplaceGiven: boolean | null;
+  readonly nomineesGiven: boolean | null;
+  readonly healthFormFilled: boolean | null;
   readonly fee: AttributedFeeStep;
-  readonly firstContribution: boolean;
+  /** Days left of the 30 to pay the joining fee (30 … 0) — only when joined, not paid and inside the window; else `null`. */
+  readonly feeDaysLeft: number | null;
 }
 
 export interface AttributedPage {
@@ -78,7 +99,6 @@ export interface AttributedCounts {
   readonly identityChecked: number;
   /** Lines whose fee step is `paid`. */
   readonly feePaid: number;
-  readonly firstContribution: number;
 }
 
 /** The connection is scoped to another Pariwar than the one named — a programming error (500), ⛔ a business answer. */
@@ -193,13 +213,54 @@ export function contributionExistsSql(l: string, pariwar: string): string {
     SELECT 1 FROM member_contribution_ledger c WHERE c.pariwar_id = ${placeholder(pariwar)} AND c.member_id = ${alias(l)}.member_id AND c.reversed_at IS NULL)`;
 }
 
+// ── Story 13.3f — the checklist's four record steps (DL1) — NEW builders beside the snapshot-pinned ones (⛔ inside `stepsFromSql`) ──
+// Each is existence only and reads the SAME rows as its accessor (a live LOCKSTEP test pins each pair): terms ⇔ `consentExists(…,
+// 'tc_acceptance')` on the DB clock; workplace ⇔ `getMemberPostingLatest` ≠ null; nominees ⇔ `getMemberNominees().length > 0`;
+// health ⇔ `getLatestMedicalDisclosure` ≠ null. ⛔ A column of these tables is selected (Tier-1 lives in two of them).
+
+/** Terms: a valid `tc_acceptance` consent for the line aliased `l` — granted ≤ now < revoked, on the DB clock (`consentExists`). */
+export function termsAcceptedSql(l: string, pariwar: string): string {
+  return `EXISTS (SELECT 1 FROM consent_records cr WHERE cr.pariwar_id = ${placeholder(pariwar)} AND cr.subject_id = ${alias(l)}.member_id
+     AND cr.consent_type = 'tc_acceptance' AND cr.granted_at <= now() AND (cr.revoked_at IS NULL OR now() < cr.revoked_at))`;
+}
+
+/** Workplace: ANY posting for the line aliased `l` (no filter — `getMemberPostingLatest`). */
+export function workplaceGivenSql(l: string, pariwar: string): string {
+  return `EXISTS (SELECT 1 FROM member_postings mp WHERE mp.pariwar_id = ${placeholder(pariwar)} AND mp.member_id = ${alias(l)}.member_id)`;
+}
+
+/** Nominees: ANY nominee row for the line aliased `l` (`getMemberNominees`). */
+export function nomineesGivenSql(l: string, pariwar: string): string {
+  return `EXISTS (SELECT 1 FROM member_nominees mn WHERE mn.pariwar_id = ${placeholder(pariwar)} AND mn.member_id = ${alias(l)}.member_id)`;
+}
+
+/** Health form: ANY medical disclosure for the line aliased `l` (`getLatestMedicalDisclosure`). */
+export function healthFormFilledSql(l: string, pariwar: string): string {
+  return `EXISTS (SELECT 1 FROM member_medical_disclosures md WHERE md.pariwar_id = ${placeholder(pariwar)} AND md.member_id = ${alias(l)}.member_id)`;
+}
+
+/**
+ * DL4 — the days left of the 30 for the first joining event aliased `j` (`j.joined_on`), on the DB's IST "today": day 30 counting
+ * (D+29 → 1, D+30 → 0, D+31 → negative). `NULL` before Submit (⚠ explicitly — `LEAST` would otherwise ignore the NULL and answer 30).
+ * The `LEAST` absorbs a joining event committed past IST midnight after the read's transaction began (it would give 31).
+ */
+export function feeDaysLeftSql(j: string): string {
+  const a = alias(j);
+  return `CASE WHEN ${a}.joined_on IS NULL THEN NULL ELSE LEAST(${FEE_WINDOW_DAYS}, (${a}.joined_on + ${FEE_WINDOW_DAYS}) - ${TODAY_IST_SQL}) END`;
+}
+
 const STEPS_FROM_SQL = stepsFromSql({ lines: 'lines', l: 'l', pariwar: '$1', joiningTypes: '$3' });
 const RECEIPT_EXISTS_SQL = receiptExistsSql('l', '$1');
-const CONTRIBUTION_EXISTS_SQL = contributionExistsSql('l', '$1');
 
 /** ⭐ I3 / QB4 — the name may be shown NOW: a KYC row, not erased, inside four calendar months of Submit (or of the code entry). */
 const NAME_IN_WINDOW_SQL = `(k.member_id IS NOT NULL AND NOT l.erased
     AND ${TODAY_IST_SQL} < coalesce(j.joined_on, (l.captured_at AT TIME ZONE 'Asia/Kolkata')::date) + make_interval(months => ${NAME_WINDOW_MONTHS}))`;
+
+const TERMS_ACCEPTED_SQL = termsAcceptedSql('l', '$1');
+const WORKPLACE_GIVEN_SQL = workplaceGivenSql('l', '$1');
+const NOMINEES_GIVEN_SQL = nomineesGivenSql('l', '$1');
+const HEALTH_FORM_FILLED_SQL = healthFormFilledSql('l', '$1');
+const FEE_DAYS_LEFT_SQL = feeDaysLeftSql('j');
 
 const JOINING_TYPES = [...JOINING_EVENT_TYPES];
 
@@ -211,26 +272,31 @@ function feeOf(receipt: boolean, joiningEventType: string | null): AttributedFee
 
 interface PageRow {
   attribution_id: string;
+  member_id: string;
+  erased: boolean;
   name_ciphertext: string | null;
   joined_on: string | null;
   joining_event_type: string | null;
-  verification_strength: string | null;
-  trustee_verified: boolean | null;
+  terms_accepted: boolean;
+  workplace_given: boolean;
+  nominees_given: boolean;
+  health_form_filled: boolean;
   fee_receipt: boolean;
-  first_contribution: boolean;
+  fee_days_left: number | null;
 }
 
 /**
  * Story 13.3b — one page of the people who entered `code` in `pariwarId`, newest code entry first (`captured_at DESC, attribution_id
  * DESC`, served by `member_attribution_pariwar_source_idx` — 0233). `cursor` comes from a previous page's `nextCursor`; a malformed
  * one, or one whose anchor is not this code's in this Pariwar, throws `FieldWorkerCursorInvalidError`. A non-integer `limit` throws
- * `RangeError`; the size is clamped to [1, 25].
+ * `RangeError`; the size is clamped to [1, 25]. Story 13.3f — each line is the checklist; `resolveRouteClosed` is the photos route's
+ * switch (the API's seam), omitted ⇒ CLOSED (DL3).
  *
  * @throws FieldWorkerCursorInvalidError | AttributedPeopleScopeMismatchError | RangeError
  */
 export async function pageAttributedForCode(
   client: pg.PoolClient,
-  input: { pariwarId: PariwarId; code: string; cursor?: string; limit?: number },
+  input: { pariwarId: PariwarId; code: string; cursor?: string; limit?: number; resolveRouteClosed?: ResolveRouteClosed },
 ): Promise<AttributedPage> {
   if (input.limit !== undefined && !Number.isInteger(input.limit)) {
     throw new RangeError(`pageAttributedForCode: limit must be an integer, got ${String(input.limit)}`);
@@ -276,14 +342,16 @@ export async function pageAttributedForCode(
        SELECT u.attribution_id, u.member_id, u.captured_text::timestamptz AS captured_at, u.erased, u.ord
          FROM unnest($2::uuid[], $4::uuid[], $5::text[], $6::boolean[]) WITH ORDINALITY AS u(attribution_id, member_id, captured_text, erased, ord)
      )
-     SELECT l.attribution_id,
+     SELECT l.attribution_id, l.member_id, l.erased,
             CASE WHEN ${NAME_IN_WINDOW_SQL} THEN k.name_ciphertext END AS name_ciphertext,
             j.joined_on::text AS joined_on,
             j.event_type AS joining_event_type,
-            k.verification_strength::text AS verification_strength,
-            k.trustee_verified AS trustee_verified,
+            ${TERMS_ACCEPTED_SQL} AS terms_accepted,
+            ${WORKPLACE_GIVEN_SQL} AS workplace_given,
+            ${NOMINEES_GIVEN_SQL} AS nominees_given,
+            ${HEALTH_FORM_FILLED_SQL} AS health_form_filled,
             ${RECEIPT_EXISTS_SQL} AS fee_receipt,
-            ${CONTRIBUTION_EXISTS_SQL} AS first_contribution
+            ${FEE_DAYS_LEFT_SQL} AS fee_days_left
        FROM ${STEPS_FROM_SQL}
       ORDER BY l.ord`,
     [
@@ -295,40 +363,54 @@ export async function pageAttributedForCode(
       page.map((r) => r.erased),
     ],
   );
-  const lines: AttributedLine[] = rows.map((r) => ({
-    attributionId: r.attribution_id as MemberAttributionId,
-    nameCiphertext: r.name_ciphertext,
-    joinedOn: r.joined_on,
-    identityChecked: isKycIdentityVerified(
-      r.verification_strength === null ? null : { verificationStrength: r.verification_strength, trusteeVerified: r.trustee_verified === true },
-    ),
-    fee: feeOf(r.fee_receipt, r.joining_event_type),
-    firstContribution: r.first_contribution,
-  }));
+  // (3) DL3 — the identity word of THOSE members: one facts statement, then the pure rule (`identity-step.ts`).
+  const identities = await readAttributedIdentitySteps(
+    client,
+    input.pariwarId,
+    rows.map((r) => r.member_id),
+    input.resolveRouteClosed,
+  );
+  const lines: AttributedLine[] = rows.map((r) => {
+    const joined = r.joined_on !== null;
+    const fee = feeOf(r.fee_receipt, r.joining_event_type);
+    // DL2 — after Submit, terms / nominees / health are done by construction (the gate ran); ⛔ a later change unticks a joined person.
+    const gated = (exists: boolean): boolean | null => (r.erased ? null : joined ? true : exists);
+    return {
+      attributionId: r.attribution_id as MemberAttributionId,
+      nameCiphertext: r.name_ciphertext,
+      joinedOn: r.joined_on,
+      termsAccepted: gated(r.terms_accepted),
+      identity: identities.get(r.member_id) ?? 'not_yet',
+      workplaceGiven: r.erased ? null : r.workplace_given,
+      nomineesGiven: gated(r.nominees_given),
+      healthFormFilled: gated(r.health_form_filled),
+      fee,
+      feeDaysLeft: fee !== 'paid' && r.fee_days_left !== null && r.fee_days_left >= 0 ? r.fee_days_left : null,
+    };
+  });
   const last = lines[lines.length - 1];
   return { lines, nextCursor: keyed.rows.length > limit && last !== undefined ? encodeAttributedCursor(last.attributionId) : null };
 }
 
 /**
- * Story 13.3b — the four counts over EVERY line of `code` in `pariwarId` (I9), with the page's step definitions. ONE statement.
- * ⛔ A name, ⛔ a ciphertext: no window is needed.
+ * Story 13.3b — the counts over EVERY line of `code` in `pariwarId` (I9), with the page's step definitions. ONE statement. Three since
+ * Story 13.3f (`-578` Q2 C: the first contribution left the worker's app). ⛔ A name, ⛔ a ciphertext: no window is needed.
  *
  * @throws AttributedPeopleScopeMismatchError
  */
 export async function countAttributedForCode(client: pg.PoolClient, input: { pariwarId: PariwarId; code: string }): Promise<AttributedCounts> {
   await assertScope(client, input.pariwarId);
-  const { rows } = await client.query<{ used_code: number; identity_checked: number; fee_paid: number; first_contribution: number }>(
+  const { rows } = await client.query<{ used_code: number; identity_checked: number; fee_paid: number }>(
     `WITH lines AS MATERIALIZED (
        SELECT ma.attribution_id, ma.member_id, ma.captured_at, ${ERASED_SQL} AS erased
          FROM ${LINES_FROM_SQL}
      )
      SELECT count(*)::int AS used_code,
             count(*) FILTER (WHERE ${IDENTITY_CHECKED_SQL})::int AS identity_checked,
-            count(*) FILTER (WHERE ${RECEIPT_EXISTS_SQL})::int AS fee_paid,
-            count(*) FILTER (WHERE ${CONTRIBUTION_EXISTS_SQL})::int AS first_contribution
+            count(*) FILTER (WHERE ${RECEIPT_EXISTS_SQL})::int AS fee_paid
        FROM ${STEPS_FROM_SQL}`,
     [input.pariwarId, input.code, JOINING_TYPES],
   );
   const r = rows[0]!;
-  return { usedCode: r.used_code, identityChecked: r.identity_checked, feePaid: r.fee_paid, firstContribution: r.first_contribution };
+  return { usedCode: r.used_code, identityChecked: r.identity_checked, feePaid: r.fee_paid };
 }

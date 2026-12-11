@@ -4,7 +4,7 @@ baseline_commit: cb8274b14cd2d9caeeab5e33c5599fd45a4f038b
 
 # Story 3.18: A Person Who Left Joining Part-Way Can Get Back to the Step They Stopped At
 
-Status: review
+Status: done
 
 > Created 2026-12-10 from BigDev's request ("write it as small story") during the 13.4 session, after the trace below. Small: one read
 > route, one Home card generalised, copy. ⛔ any change to what a step records, to the lock-in gate, to Submit, or to what the Trust
@@ -564,3 +564,8 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.18`, 2026-12-11, in the s
   build's `ci:local` run passed it VACUOUSLY (the check diffs COMMITTED history; the work was uncommitted then — `project_friction_budget_baseline_ratchet`). Added a
   "Story 3.18 disposition" block (no new row; friction removed; the helper question can be asked again; the card's refresh-hide declared as an accepted cost).
   No decision (DL) changed.
+- v1.9 (2026-12-11) — LANDED on `main` by fast-forward: PR #389, `449ddfad..2f4bb0f6`, 9 commits, `scripts/land.sh 389`. `ci.yml` on the PR tip 42/42 (run 48756220707); `main`'s own
+  run for `2f4bb0f6` 42/42 on attempt 1 (run 48761167691). Advisory at landing: `main`'s newest finished run before it (449ddfad) was red on ONE test in a file this story does not
+  touch (`wa-signup-step-render` AC8, an announce-timing assertion; its code predecessor `ddb1d4b1` was green 42/42). Status and row 3-18 → `done` (v1.5's rule: done only at the
+  fast-forward). Not run before landing: `ci:local` after the R1/R2 patches (`ci.yml` was the gate), TalkBack, an offline read. The earlier "have not landed" sentences in the review
+  sections are as written at the time. 13.3f (lands second) is unblocked.

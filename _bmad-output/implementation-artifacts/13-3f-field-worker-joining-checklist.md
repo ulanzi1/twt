@@ -5,9 +5,11 @@ Status: ready-for-dev
 > Created 2026-12-10 (BigDev: "yes, create it"). Builds two Trustee rulings of the same day on the worker's own app (row `13-3b`'s
 > surfaces): [`2026-12-10-579`](../../.decision-log.md#decision-2026-12-10-579) (the checklist, Q1–Q4 A) and
 > [`2026-12-10-578`](../../.decision-log.md#decision-2026-12-10-578) Q2 C (the first contribution removed from the worker's app).
-> ⚠ Both decisions are recorded on branch `story/13-4-attribution-analytics-dashboard` — `-578` `05f12252`, `-579` `29e7e375`, its
-> correction line `d1b55bc3` (the SHAs after that branch was REBASED onto `ad83cdd8` on 2026-12-10; the pre-rebase `b24f942c` /
-> `a31a5df9` / `400b5712` survive only on `backup/13-4-pre-rebase-2026-12-10`) — ⛔ yet on `main` — Task 0.1.
+> ⚠ Both decisions are on `main` since 2026-12-11 (Story 13.4 LANDED by fast-forward, PR #388, `cc985fbb..ddb1d4b1`): `-578` `c6181a0e`,
+> `-579` `ca80707e`, its correction line `a39a002b` (`-576` `2d4ce3f8` and `-577` `31b01e3e` landed with them). The SHAs this story
+> cited before (`05f12252` / `29e7e375` / `d1b55bc3`) were that branch's SHAs before the second rebase and no longer exist on any
+> branch — they survive only on `backup/13-4-pre-rebase-2026-12-11` (and the older `b24f942c` / `a31a5df9` / `400b5712` on
+> `backup/13-4-pre-rebase-2026-12-10`). This branch is still BEHIND `main` — Task 0.1.
 
 ## Story
 
@@ -106,12 +108,14 @@ so that I go and help with the step they are stuck on — and gently ask for the
 ## Tasks
 
 - [ ] **0 — governance and checks**
-  - [ ] 0.1 Bring `-578` / `-579` to this branch: they must be on `main` (the 13.4 branch's records landed) or cherry-picked here
-    unchanged, in this order: `05f12252` (`-578`), `29e7e375` (`-579`), `d1b55bc3` (its correction line) — the 13.4 branch's SHAs
-    after its rebase onto `ad83cdd8` (2026-12-10); re-check them with `git log --grep='^decision(2026-12-10-57[89])'` on that branch
-    before picking, since a further rebase there changes them again. Each pick is a prepend into `.decision-log.md` — resolve it
-    entry-first and check the `---` between entries ([[project_rebase_ledger_conflict_separator]]); each entry must stay
-    byte-identical to its source — ⛔ code before they are here ([[feedback_governance_commits_precede_implementation]]).
+  - [ ] 0.1 Bring `-578` / `-579` to this branch: they are ON `main` now (Story 13.4 landed 2026-12-11) — `-578` `c6181a0e`, `-579`
+    `ca80707e`, its correction line `a39a002b`, in that order (`-576` `2d4ce3f8` and `-577` `31b01e3e` are in the same range). Bring
+    this branch up to `origin/main` by REBASE (⛔ a cherry-pick: the commits are already on `main`, and a second copy would duplicate
+    the entries); re-check the SHAs with `git log origin/main --grep='^decision(2026-12-10-57[89])'` first. The `.decision-log.md`
+    and ledger hunks conflict as prepends — resolve entry-first and check the `---` between entries
+    ([[project_rebase_ledger_conflict_separator]]); each entry must stay byte-identical to `main`'s — ⛔ code before they are here
+    ([[feedback_governance_commits_precede_implementation]]). Also on `main` now, for Task 0.4: 13.4's `countAttributedForCode` /
+    standing predicate and its lockstep tests — this story is the SECOND to land, so the lockstep legs are this story's.
   - [ ] 0.2 BigDev confirms DL1–DL7 (and DL5's words or the "0 days left" alternative); row → in-progress.
   - [ ] 0.3 Read 3.13's `identityValidationIneligibility`, the staff queue's predicate and 3.16a's rule; state DL3's `waiting_for_check`
     precisely, or STOP.
@@ -144,6 +148,7 @@ so that I go and help with the step they are stuck on — and gently ask for the
 
 - v1.0 (2026-12-10) — created (BigDev: "yes, create it") from `-579` (Q1–Q4 A) and `-578` Q2 C; DL1–DL7 the author's, to confirm at
   Task 0.
+- v1.2 (2026-12-11) — Story 13.4 LANDED on `main` (PR #388, `cc985fbb..ddb1d4b1`): the decision SHAs are now `c6181a0e` (`-578`), `ca80707e` (`-579`), `a39a002b` (correction line) — ON `main`, so Task 0.1 becomes a rebase onto `origin/main`, ⛔ a cherry-pick; the v1.1 SHAs (`05f12252` / `29e7e375` / `d1b55bc3`) are retired (only on `backup/13-4-pre-rebase-2026-12-11`). This story is now the second to land, so the lockstep legs of Task 0.4 are its own. Row stays ready-for-dev. Records only.
 - v1.1 (2026-12-10) — the 13.4 branch was REBASED onto `ad83cdd8`: the decision SHAs to cherry-pick at Task 0.1 are now `05f12252`
   (`-578`), `29e7e375` (`-579`), `d1b55bc3` (correction line) — the old ones only on `backup/13-4-pre-rebase-2026-12-10`; Task 0.4
   gains the 13.4 coupling (the 30-day window lockstep; `firstContribution` leaving `countAttributedForCode`), matching 13.4 v1.13.

@@ -421,6 +421,64 @@ describe('Show more (AC11, AC12)', () => {
   })
 })
 
+describe('13.3f CR-P1 — retained live countdowns', () => {
+  it.each(['hi', 'en'] as const)('[%s] ages 1 → 0 and 0 → plain words at IST midnight without another fetch', async (locale) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(new Date('2026-12-11T23:59:58+05:30'))
+    mock.people.mockResolvedValueOnce({
+      items: [
+        line(1, { joinedOn: '2026-11-12', fee: 'not_paid_optional', feeDaysLeft: 1 }),
+        line(2, { joinedOn: '2026-11-11', fee: 'not_paid_optional', feeDaysLeft: 0 }),
+      ],
+      nextCursor: null,
+    })
+    renderIn(locale)
+    await act(async () => { await vi.advanceTimersByTimeAsync(50) })
+    expect(screen.getByTestId('field-worker-person-0-fee')).toHaveTextContent(fw('people.fee_not_paid_optional_one_day_left', locale))
+    expect(screen.getByTestId('field-worker-person-1-fee')).toHaveTextContent(fw('people.fee_not_paid_optional_days_left', locale, { n: '0' }))
+    const copy = mock.store.get('field-worker-people:w-1')
+    await act(async () => { await vi.advanceTimersByTimeAsync(3_000) })
+    const zero = fw('people.fee_not_paid_optional_days_left', locale, { n: '0' })
+    const expired = fw('people.fee_not_paid_optional', locale)
+    expect(screen.getByTestId('field-worker-person-0-fee').textContent).toBe(zero)
+    expect(screen.getByTestId('field-worker-person-1-fee').textContent).toBe(expired)
+    expect(screen.getByTestId('field-worker-person-0').getAttribute('aria-label')).toContain(zero)
+    expect(screen.getByTestId('field-worker-person-1').getAttribute('aria-label')).toContain(expired)
+    expect(mock.people).toHaveBeenCalledTimes(1)
+    expect(mock.store.get('field-worker-people:w-1')).toBe(copy)
+  })
+
+  it('ages each page from its own fetch day on foreground return, even after a failed next page; never mutates cached answers', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-11T23:59:00+05:30'))
+    const first = line(1, { joinedOn: '2026-12-01', fee: 'not_paid_optional', feeDaysLeft: 20 })
+    const second = line(2, { joinedOn: '2026-12-02', fee: 'not_paid_optional', feeDaysLeft: 20 })
+    mock.people.mockResolvedValueOnce({ items: [first], nextCursor: 'c-2' })
+      .mockResolvedValueOnce({ items: [second], nextCursor: 'c-3' })
+      .mockRejectedValueOnce(new TypeError('Network request failed'))
+    renderIn('en')
+    await settle()
+    const copy = mock.store.get('field-worker-people:w-1')
+    vi.setSystemTime(new Date('2026-12-12T00:30:00+05:30'))
+    act(() => { for (const listener of mock.appStateListeners) listener('active') })
+    fireEvent.click(screen.getByTestId('field-worker-people-more'))
+    await settle()
+    fireEvent.click(screen.getByTestId('field-worker-people-more'))
+    await settle()
+    expect(screen.getByTestId('field-worker-people-more-offline')).toBeInTheDocument()
+    const fee = (i: number) => screen.getByTestId(`field-worker-person-${i}-fee`).textContent
+    expect(fee(0)).toBe(fw('people.fee_not_paid_optional_days_left', 'en', { n: '19' }))
+    expect(fee(1)).toBe(fw('people.fee_not_paid_optional_days_left', 'en', { n: '20' }))
+    vi.setSystemTime(new Date('2026-12-14T00:30:00+05:30'))
+    act(() => { for (const listener of mock.appStateListeners) listener('active') })
+    expect(fee(0)).toBe(fw('people.fee_not_paid_optional_days_left', 'en', { n: '17' }))
+    expect(fee(1)).toBe(fw('people.fee_not_paid_optional_days_left', 'en', { n: '18' }))
+    expect([first.feeDaysLeft, second.feeDaysLeft]).toEqual([20, 20])
+    expect(mock.people).toHaveBeenCalledTimes(3)
+    expect(mock.store.get('field-worker-people:w-1')).toBe(copy)
+  })
+})
+
 describe('Show more failures (code review 2026-12-08)', () => {
   it('EVERY failed "Show more" is announced — a second failed retry too (the query keeps its error status while it retries)', async () => {
     mock.people

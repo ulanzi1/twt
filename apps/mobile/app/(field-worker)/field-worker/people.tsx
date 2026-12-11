@@ -52,6 +52,7 @@ import {
   writeFieldWorkerPeopleSnapshot,
 } from '../../../lib/field-worker-people-snapshot'
 import { fieldWorkerHomeQueryKey, formatUpdatedAt, isOfflineFailure } from '../../../lib/field-worker-snapshot'
+import { todayInIst } from '../../../lib/peer-request'
 import { FIELD_TOUCH_TARGET } from '../../../lib/touch-targets'
 import { useWorkerSession } from '../../../lib/worker-session-context'
 
@@ -178,7 +179,11 @@ export default function FieldWorkerPeopleScreen() {
 
   const people = useInfiniteQuery({
     queryKey: fieldWorkerPeopleQueryKey(fieldWorkerId ?? 'none'),
-    queryFn: ({ pageParam }) => fieldWorkerApi.people(pageParam ?? undefined),
+    // Each page keeps its own arrival stamp: a later page must not reset an earlier page's countdown.
+    queryFn: async ({ pageParam }) => {
+      const page = await fieldWorkerApi.people(pageParam ?? undefined)
+      return { ...page, fetchedAt: new Date().toISOString() }
+    },
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     enabled: fieldWorkerId !== null,
@@ -190,7 +195,7 @@ export default function FieldWorkerPeopleScreen() {
   const firstPage = pages?.[0]
   // Page 1 is saved only when it was fetched successfully (a later "Show more" leaves page 1's object as it was).
   useEffect(() => {
-    if (firstPage && fieldWorkerId) writeFieldWorkerPeopleSnapshot(fieldWorkerId, firstPage.items)
+    if (firstPage && fieldWorkerId) writeFieldWorkerPeopleSnapshot(fieldWorkerId, firstPage.items, new Date(firstPage.fetchedAt))
   }, [firstPage, fieldWorkerId])
 
   const error = people.error
@@ -220,7 +225,17 @@ export default function FieldWorkerPeopleScreen() {
   const retryingWithCopy = retryingFromCopy && snapshot !== null
   const loadingBare = pages === undefined && people.isPending && fieldWorkerId !== null && !retryingWithCopy
   const moreFailed = pages !== undefined && people.isFetchNextPageError && !unavailable
-  const lines: readonly FieldWorkerPersonLine[] = unavailable ? [] : pages ? pages.flatMap((p) => p.items) : (snapshot?.items ?? [])
+  // CR-P1 — retained live pages age on the same render clock as the copy, even while the next page cannot be reached. Unlike the
+  // 24-hour copy, a mounted page can span several IST days. A backwards clock never increases the server's countdown. Keep cached
+  // answers and their snapshot stamp intact; the arrival-day residual described beside I11 applies here too.
+  const lines: readonly FieldWorkerPersonLine[] = unavailable ? [] : pages ? pages.flatMap((p) => {
+    const elapsedDays = Math.max(0, (Date.parse(todayInIst(now)) - Date.parse(todayInIst(new Date(p.fetchedAt)))) / 86_400_000)
+    return p.items.map((line) => {
+      if (line.feeDaysLeft === null || elapsedDays === 0) return line
+      const left = line.feeDaysLeft - elapsedDays
+      return { ...line, feeDaysLeft: left < 0 ? null : left }
+    })
+  }) : (snapshot?.items ?? [])
   // Empty: a live page 1 with nobody on it, or a copy saved when there was nobody (code review round 4 — the copy said "Showing your saved
   // list" over nothing). The LIVE empty list is announced on its own; an empty copy inside the offline announcement (one utterance).
   const liveEmpty = pages !== undefined && !unavailable && lines.length === 0

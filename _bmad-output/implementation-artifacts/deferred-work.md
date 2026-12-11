@@ -17,11 +17,18 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 >   `could_not_confirm`, as AC1's own "route CLOSED → `could_not_confirm`" fixture does. AC1 also says a `deathReported: true` mutant
 >   turns that person to `not_yet`; it turns them to `waiting_for_check` (step 6 — 3.13's list rule has no death condition). Both legs
 >   are built to DL3 and were proven RED by their mutants. The AC text is for the code review to correct (dev-story may not edit ACs).
+>   **DISCHARGED 2026-12-11 by code review 13.3f-CR-P3 (BigDev: apply every patch):** AC1 now states `could_not_confirm` for no resolver
+>   and `waiting_for_check` for the described death-report mutant. Code and tests already followed DL3; no decision changed. The
+>   original observation above is retained as the build-time record.
 > - **13.3b-CR-O2 stays OPEN.** 13.3f's erased fixtures erase by STATE (the specs' `erase()` helpers), ⛔ through `anonymizeMember`, so
 >   the optional closure in 13.3f's Task 5 did not happen.
 > - **13.3f-KD3 — not exercised on a device:** the photos-route-CLOSED word (it needs a `kyc_manual_fallback` cutover version for the
 >   member's state; covered by the domain spec and the unit table only); the TalkBack leg (non-blocking — `-568`); English on the phone
 >   (jsdom covers both languages).
+>   **PARTLY DISCHARGED 2026-12-11 by code review 13.3f-CR-P2:** the CLOSED-route leg passed on Pixel_9 (Hindi), using a real Pariwar
+>   canary matching `member_state = lock-in`; the open `pending-valid` control showed "new photos needed", the closed `lock-in` person
+>   showed "the Trust could not confirm it yet", including the row labels. Evidence and fixture cleanup are recorded in the story's
+>   Review Findings. English on the phone and TalkBack remain NOT RUN (TalkBack non-blocking); this is not a discharge of those legs.
 > - **13.3f-KD4 — the installed-client premise (an observation).** A 13.3b mobile build parses `/me/members` with the strict schema and
 >   fails on the new line; a saved 13.3b people copy is cleared as malformed. Nothing is in production (the list's switch is off; Row 64).
 

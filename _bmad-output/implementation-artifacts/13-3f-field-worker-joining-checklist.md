@@ -182,8 +182,8 @@ so that I go and help with the step they are stuck on — and gently ask for the
    reason (five fixtures → `could_not_confirm`); `not_confirmed`, then TERMINATED → `not_yet`; workplace; nominees; health; Submit; fee paid on D+30; fee unpaid at D+29 / D+30 / D+31 (`joining_submitted` joins, the
    joining event back-dated by `istEarly` / `istLate` — module-local helpers, copy `brought-in.spec.ts:36-38`); erased after Submit,
    unpaid, inside the 30 days (countdown shown); `pending-fee`, typed-in, TERMINATED → `not_yet`; a death report standing on the "photos
-   asked again (route open)" person — still `new_photos_needed` (a `deathReported: true` mutant turns it to `not_yet`: RED); the same
-   person read with NO resolver → `not_yet` (fail closed) — and asserts every field. A table-driven unit test walks DL3's order. DL2: a joined fixture seeded
+   asked again (route open)" person — still `new_photos_needed` (a `deathReported: true` mutant turns it to `waiting_for_check`: RED); the same
+   person read with NO resolver → `could_not_confirm` (fail closed; DL3 step 5) — and asserts every field. A table-driven unit test walks DL3's order. DL2: a joined fixture seeded
    WITHOUT `tc` / nominee / medical rows still shows ✓ (a re-read mutant turns it RED). The existing `IDENTITY_CHECKED_SQL` ⇔
    `isKycIdentityVerified` leg stays. The rewritten legs of `read.spec.ts` are named: the exact key set (~:228), the step legs (~:216-221,
    ~:320-324), the I9 counts lockstep (~:379-402); the EXPLAIN leg (~:421) is unaffected.
@@ -320,6 +320,73 @@ so that I go and help with the step they are stuck on — and gently ask for the
 - [x] **5 — records:** (the TELL is carried as `deferred-work.md` 13.3f-KD1 — OWED until a field-worker note goes out; the other four written) the next field-worker Panel note TELLS `-580`'s closed-photos-route reading (BigDev, "Same C line, told") — ⛔
   a question; roster Row 64 line for the BUILD (the list's content changed; its go-live legs unchanged); deferred-work (13.3b-CR-O2
   closed if the erased fixture drives a real `anonymizeMember`); epics dated line; 13.3b story pointer.
+
+### Review Findings
+
+Code review 2026-12-11 — full review of `0776ddce1834726cb105c1edefd03350c01bd610..ade645a7`
+(44 files, +2,314 / −631), Blind Hunter + Edge Case Hunter + Acceptance Auditor; all three layers completed.
+0 decision-needed, 3 patch, 0 defer, 0 dismissed; duplicate countdown findings merged. BigDev chose **1 — apply every patch**;
+all three are addressed below (2026-12-11), committed at BigDev's "commit" on the story branch; not landed.
+
+- [x] [Review][Patch] **13.3f-CR-P1 (MEDIUM) — Loaded fee countdowns do not age across IST midnight.**
+  [`apps/mobile/app/(field-worker)/field-worker/people.tsx:73`] `feeWords` renders the original `line.feeDaysLeft`; the midnight and
+  foreground listeners only re-render, and retained query pages bypass the snapshot reader's countdown adjustment (`:217`, `:223`).
+  Shared query defaults disable focus/reconnect refetching. A successfully fetched list left mounted, or resumed after midnight,
+  still says "1 day left" instead of "0 days left", and keeps "0 days left" after the window ends. Violates Q4 / DL4's days-left
+  meaning. Retain a fetch-day stamp per page and age displayed countdowns at render (including foreground return and unavailable
+  connectivity); preserve the server answer, pagination and existing offline-copy rules. Add regressions for 1 → 0 and 0 → plain
+  words. Two throwaway React render repros using the existing harness both FAILED with precisely these stale strings; removed
+  after verification. This is display only: no member gate or worker earning calculation changes.
+  **Fixed:** each successful query page now keeps its own arrival stamp, and its rendered countdown subtracts elapsed IST calendar
+  days (including several days asleep; a backwards clock never increases the server answer). The cache retains the original values;
+  page 1's saved copy uses that same arrival stamp. Three permanent render regressions were RED before the patch and GREEN after:
+  English/Hindi midnight 1 → 0 and 0 → plain words (including row labels), plus separate page-fetch days / offline next-page failure /
+  several-day foreground return / unchanged original answers and snapshot. On Pixel_9 the same mounted list returned from the
+  background at next-day 00:05 IST: D+29's 1 → 0, D+30's 0 → plain words, in text and row labels, with no refetch or sign-in.
+- [x] [Review][Patch] **13.3f-CR-P2 (MEDIUM) — AC7's device pass omits the closed photos-route cohort.**
+  [`_bmad-output/implementation-artifacts/13-3f-field-worker-joining-checklist.md:244`] AC7 requires people in each state; the Dev
+  Agent Record explicitly says the closed-route word was not exercised because no cutover version was seeded (original `:391`;
+  also `deferred-work.md` 13.3f-KD3). Seed that cohort through the actual `kyc_manual_fallback` seam, verify the checklist's
+  `could_not_confirm` line on the device, and record evidence. Until then, Task 4 / AC7 must be recorded as partially verified.
+  Domain/unit coverage exists and passes; no resulting runtime defect is established. TalkBack remains explicitly non-blocking.
+  **Verified on device:** Pixel_9, installed debug client and Metro from this patched worktree, Hindi, 2026-12-11. A throwaway launcher
+  reused the live API spec's seeders on `:5486`, seeded a Pariwar-scoped `kyc_manual_fallback` CANARY matching `member_state = lock-in`,
+  and two unreadable-photo people: `lock-in` → `could_not_confirm`, `pending-valid` → `new_photos_needed`. The real API asserted both
+  values; the worker signed in through the real OTP routes, and the screen showed both ruled lines with ○, with the same words in
+  each row's accessibility label. No reason was disclosed. This completes the omitted AC7 leg; KD3's English-on-device and TalkBack
+  limitations remain. Screenshot: `/private/tmp/twt-13-3f-review-closed-route.png`; hierarchy: `/private/tmp/twt-13-3f-review-ui.xml`.
+  The P1 next-day check has its own screenshot/hierarchy (`twt-13-3f-review-next-day.png` / `.xml` in `/private/tmp`). Automatic time
+  was restored to its original `1`; the launcher cleaned up its fixtures, its temporary spec was removed, and the test API, Metro
+  and emulator started by this review were stopped.
+- [x] [Review][Patch] **13.3f-CR-P3 (LOW) — Correct AC1's two expectations left behind by the DL3 amendment.**
+  [`_bmad-output/implementation-artifacts/13-3f-field-worker-joining-checklist.md:185`] For the unreadable-photos fixture, no resolver
+  must yield `could_not_confirm` (closed route), and the described `deathReported: true` mutant yields `waiting_for_check`, not
+  `not_yet` in either case. Code and tests correctly implement DL3; correct the AC text and discharge 13.3f-KD2 with a dated note.
+  No code change or Panel decision is needed.
+  **Fixed:** AC1 now says `could_not_confirm` for no resolver and `waiting_for_check` for the described mutant; KD2 discharged by a
+  dated note (its original wording retained).
+
+Verification in this review: **334 existing targeted tests PASS** — domain member-attribution / capability bar 89; mobile people
+render / people snapshot / home snapshot / screens render 134; contracts self 37; API enum-lockstep / people-counts 22; live DB
+domain attribution read / officers' brought-in / joining-next-step 52 (story container `:5486`, after the sandbox denied the first
+connection attempt, re-run with approval). The two added countdown repros FAIL as described above. Full `ci:local`, a new device
+pass and TalkBack were not run in this review; the build's earlier full-gate reds remain as recorded, not superseded by these
+targeted passes.
+
+Touched load-bearing families: **1 covered-by-test** (`attributedIdentityStep` precedence/state table); **3 covered-by-test and
+construction** (cross-Pariwar/actor refusals, explicit tenant predicates); **6 REAL GAP P1** for retained query pages, with the
+remaining explicit field picks / DL2 / withheld-column mutants / offline-copy aging covered by tests; **7 covered-by-test** (I9
+page/count lockstep and both officers' I6 legs); **10 REAL GAP P2**, with KD1's owed TELL and the other limitations honestly retained;
+**13 covered-by-test and construction** (bilingual row-label/erased-row/state-announcement legs; explicit accessible row using the
+same ordered words). Untouched families skipped. No Panel-routing note is needed: these are engineering/verification corrections.
+
+**Patch validation:** all **3,519 mobile tests in 170 files PASS** (including the three new regressions); mobile typecheck and
+changed-file ESLint PASS; microcopy gate PASS (its first invocation was blocked by the sandbox's IPC restriction, then passed with
+approval). The one temporary live API launcher test and its cleanup PASS. The domain/contracts/API suites above were not repeated
+after these mobile-only code changes. Full `ci:local` was not re-run; its build-time reds remain disclosed above. Families 6 and 10's
+review gaps are now **covered-by-test / verified-on-device**, respectively; no open review finding remains. KD1's future Panel TELL,
+the remaining device limitations and 13.3b-CR-O2 remain open. Story/sprint status stays `review` until landing, following the repository's
+recorded closure convention (e.g. sprint-status's 12.6 and 11b.1 corrections of premature review-time `done`); no landing is claimed.
 
 ## Dev Notes
 
@@ -476,6 +543,11 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 13.3f`, 2026-12-11, in the 
 
 ## Change Log
 
+- v1.9 (2026-12-11) — code review over `0776ddce..ade645a7`, three layers completed; 3 patch items, all applied at BigDev's choice **1**.
+  P1: retained live pages age their fee countdowns per fetch day, three regressions RED → GREEN and a next-day device pass. P2:
+  the closed photos-route cohort verified on Pixel_9 through the real canary seam and worker OTP. P3: AC1's two stale expectations
+  corrected, KD2 discharged. Mobile 3,519/3,519; typecheck/lint/microcopy green. No full-gate re-run; previous build reds and KD1's
+  TELL retained. Committed at BigDev's "commit"; Status stays `review` (not landed).
 - v1.0 (2026-12-10) — created (BigDev: "yes, create it") from `-579` (Q1–Q4 A) and `-578` Q2 C; DL1–DL7 the author's, to confirm at
   Task 0.
 - v1.1 (2026-12-10) — the 13.4 branch was REBASED onto `ad83cdd8`: the decision SHAs to cherry-pick at Task 0.1 are now `05f12252`

@@ -1,6 +1,10 @@
+---
+baseline_commit: cb8274b14cd2d9caeeab5e33c5599fd45a4f038b
+---
+
 # Story 3.18: A Person Who Left Joining Part-Way Can Get Back to the Step They Stopped At
 
-Status: ready-for-dev
+Status: review
 
 > Created 2026-12-10 from BigDev's request ("write it as small story") during the 13.4 session, after the trace below. Small: one read
 > route, one Home card generalised, copy. ⛔ any change to what a step records, to the lock-in gate, to Submit, or to what the Trust
@@ -128,32 +132,32 @@ be helped to finish on the same number.
 
 ## Tasks
 
-- [ ] **0** — Preflight.
-  - [ ] 0.1 `git fetch origin`; rebase this branch onto `origin/main` (created at `00ed4c26`; 52 commits behind at `449ddfad`). Re-run
+- [x] **0** — Preflight.
+  - [x] 0.1 `git fetch origin`; rebase this branch onto `origin/main` (created at `00ed4c26`; 52 commits behind at `449ddfad`). Re-run
     `git diff --stat 00ed4c26 origin/main` over the Dev Notes' files; re-trace any that moved.
-  - [ ] 0.2 Order with Story 13.3f (`-579` (a)): check whether 13.3f has landed. If it has, this story is SECOND ⇒ add the live-DB
+  - [x] 0.2 Order with Story 13.3f (`-579` (a)): check whether 13.3f has landed. If it has, this story is SECOND ⇒ add the live-DB
     lockstep legs pinning this rule's step reads (`tc`, `workplace`, `nominees`, `medical`, "joined") to 13.3f's SQL step fragments over
     the same fixtures. If it has not, 13.3f's Task 0.4 owns them — record that in this story's completion notes.
-  - [ ] 0.3 Row → in-progress. (DL1–DL6 ✅ confirmed by BigDev 2026-12-11 — see the Decisions section; ⛔ ask again unless a DL changes.)
-- [ ] **1** — Domain `getJoiningNextStep(db, pariwarId, memberId, now)` in `packages/domain/src/member/joining-next-step.ts`, exported from
+  - [x] 0.3 Row → in-progress. (DL1–DL6 ✅ confirmed by BigDev 2026-12-11 — see the Decisions section; ⛔ ask again unless a DL changes.)
+- [x] **1** — Domain `getJoiningNextStep(db, pariwarId, memberId, now)` in `packages/domain/src/member/joining-next-step.ts`, exported from
   `member/index.ts`. Reads: `getMemberStateAt` (the not-joined check), ONE call to `evaluateLockInGate` (⛔ re-calling its four readers —
   the lockstep is by construction), `getMemberPostingLatest`, and `readMemberAttributionForMember`
   (`packages/domain/src/payment/attribution-write.ts`; `payment/` imports nothing from `member/` — no cycle). Live-DB test (AC1).
-- [ ] **2** — Contracts schema (`.strict()`) + `member-home` route + handler (`now = deps.clock()`) + OpenAPI (`packages/contracts/scripts/
+- [x] **2** — Contracts schema (`.strict()`) + `member-home` route + handler (`now = deps.clock()`) + OpenAPI (`packages/contracts/scripts/
   emit-openapi.ts`) + api-client method (`packages/api-client/src/index.ts`, beside `vyawasthaShulkStatus`) + route tests (AC2).
-- [ ] **3** — Mobile (AC3–AC5, AC7):
-  - [ ] 3.1 A `useJoiningNextStepQuery` (key + `clearJoiningNextStepCache`, the `useVyawasthaShulkStatusQuery` shape); add the key to
+- [x] **3** — Mobile (AC3–AC5, AC7):
+  - [x] 3.1 A `useJoiningNextStepQuery` (key + `clearJoiningNextStepCache`, the `useVyawasthaShulkStatusQuery` shape); add the key to
     `invalidateJoiningReads` and the clear to the four session paths (DL6).
-  - [ ] 3.2 Card (b) reads `nextStep` (⛔ the lock-in clock read, ⛔ `feeOptional`); `FINISH_JOINING_HREF` becomes a per-step literal map.
-  - [ ] 3.3 Tests REWRITTEN (they pin exactly what this story reverses — ⛔ "unchanged"):
+  - [x] 3.2 Card (b) reads `nextStep` (⛔ the lock-in clock read, ⛔ `feeOptional`); `FINISH_JOINING_HREF` becomes a per-step literal map.
+  - [x] 3.3 Tests REWRITTEN (they pin exactly what this story reverses — ⛔ "unchanged"):
     `joining-fee-home-card.test.ts` card (b) block (*"fee optional + pending-fee ⇒ the card, opening the payment step"*, the *"⇒ never"*
     legs for fee-required / `pending-kyc`, the failed-read leg → the new read); `invalidate-joining-reads.test.ts` (asserts exactly TWO
     invalidations — `toHaveBeenCalledTimes(2)`, `{ fee, lock }` — becomes three); `fee-status-cache-clear.test.ts` (its line-148 source pin
     "each of the four `clearIdentityCheckNoticeCache` is followed by both new clears" — extend to the third clear, and a cache leg per path).
     Card (a)'s legs and the lock-in widget's legs stay unchanged.
-- [ ] **4** — Copy EN + HI (AC6) exactly as DL4 (BigDev's Hindi read ✅ recorded 2026-12-11 — any change to the strings needs a new
+- [x] **4** — Copy EN + HI (AC6) exactly as DL4 (BigDev's Hindi read ✅ recorded 2026-12-11 — any change to the strings needs a new
   read); update `fee-optional-copy-resolves.test.ts` rows for the three changed `finish_joining.*` keys (it pins the old EN/HI strings).
-- [ ] **5** — Device pass (AC8); records: deferred-work dated lines closing 3.15 D1 (pre-Submit half), 3.17 F7, 3.17 W10; a dated line on
+- [x] **5** — Device pass (AC8); records: deferred-work dated lines closing 3.15 D1 (pre-Submit half), 3.17 F7, 3.17 W10; a dated line on
   3.17 W12 (DL2 now gives a paid-but-unjoined person a way back to `payment`; see Dev Notes); epics dated line.
 
 ## Dev Notes
@@ -180,6 +184,120 @@ be helped to finish on the same number.
 - Out of scope, recorded: clearing unfinished sign-ups (F4 — a retention question); the worker's checklist (Story 13.3f, `-579`);
   a cold start mid-wizard landing on the `(claim)` entry (3.15d Task 7 (b)) — the card now gives a way back from Home.
 
+## Dev Agent Record
+
+### Agent Model Used
+
+Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.18`, 2026-12-11, in the story's own worktree.
+
+### Debug Log
+
+- **Task 0.1 — rebase.** `backup/3-18-pre-rebase-2026-12-11` kept. `origin/main` = `449ddfad`; the three records commits replayed; ONE
+  conflict, `sprint-status.yaml`'s top ledger (a pure prepend — resolved branch-then-main by a script that refuses any non-ledger line);
+  the ledger letters (`2026-12-10x`, `2026-12-11e`, `2026-12-11f`) are free on every ref (13.3f holds `11d`). Per-file sorted `-U0`
+  changed-line sets vs `origin/main` == vs the old base (3 files SAME); YAML parses (339 rows). `git diff --stat 00ed4c26 origin/main`
+  over every Dev Notes file: EMPTY — nothing to re-trace. New baseline `cb8274b1`.
+- **Task 0.2 — order with 13.3f.** 13.3f has NOT landed (no row on `main`; its branch holds records only, `b522c75e`). ⇒ this story
+  lands FIRST and 13.3f's Task 0.4 owns the lockstep legs pinning its SQL step fragments to this rule (recorded here, per the task).
+- **Task 1 — the rule.** `getJoiningNextStep` reads `getMemberStateAt` (not joined ⇔ `pending-kyc` / `pending-fee`), then ONE
+  `evaluateLockInGate`; `tc` / `kyc` / `nominees` / `medical` come from the gate's `outstanding` list (`assisted` vs `kyc` from the gate's
+  `kyc` + `readMemberAttributionForMember`; `workplace` from `getMemberPostingLatest`). Live DB, own container `twt-3-18-pg` (:5485,
+  `postgres:16.16-alpine`, fresh, migrated): 24/24. The walk (12 fixtures, AC1's list exactly), 8 edge fixtures, the two lockstep sweeps
+  over all 20, tenant scope, read-only (counts of `events_log`, `audit_log_entries`, `consent_records`).
+  - ⚠ **AC1's gate lockstep, as written, is false for one walk fixture — asserted in its correct form.** AC1 says "`outstanding` is empty ⇔
+    `nextStep ∈ {workplace, payment}`". `workplace` precedes `nominees` in the wizard (DL2 order), so the walk's own 4th fixture (no posting,
+    nominees + medical missing) answers `workplace` with the gate UNMET. The sweep asserts: outstanding empty ⇒ `workplace` | `payment`;
+    `payment` ⇒ outstanding empty; a gate step returned ⇒ the gate has it outstanding (`assisted` / `kyc` ⇒ `kyc` outstanding). The
+    rule follows DL2 unchanged; only the AC's "⇐" is narrowed to `payment`. ⛔ a decision changed.
+  - Proven RED by mutation (each leg named was actually mutated): the not-joined check (5 red), the attribution read (1), `workplace`
+    after `nominees` (2), the `medical` arm removed (4). File restored byte-for-byte (`cmp`).
+- **Task 2 — the route.** `GET /api/v1/member/joining/next-step` in `member-home` (the `identity-check-notice` options; `no-store`),
+  contracts `MemberJoiningNextStepResponse` (`.strict()`), api-client `memberJoiningNextStep()`, OpenAPI path + component. `v1.yaml`
+  regenerated: parsed with anchors resolved, every old path and schema deep-equal, added exactly the one path and the one schema;
+  determinism check green. Route spec 4/4 (401 no session; three members of one Pariwar → `tc` / `assisted` / `null`, key set exactly
+  `nextStep`, strict parse, `no-store`; ⛔ write — events / audit / consents in the fresh Pariwar equal before and after; an admin's cookie
+  session → 401). A unit lockstep pins the contracts enum to the domain list (same order; `whatsapp` and an extra key refused).
+- **Task 3 — mobile.** `useJoiningNextStepQuery` + `clearJoiningNextStepCache`; `invalidateJoiningReads` now refreshes three reads; the
+  four session paths clear the new key between the fee-status and lock-in clears. Card (b) reads `nextStep` only (⛔ the lock-in read,
+  ⛔ `feeOptional`); a FAILED read hides it even with stale data in the cache (DL5); `FINISH_JOINING_HREFS` is a per-step literal map.
+  Tests rewritten as Task 3.3 names; card (a)'s legs and the widget's legs unchanged (only the shared `beforeEach` gives the new mock a
+  `null` default). Proven RED by mutation: a wrong href (3 red), ignoring `isError` (1), the 3.17 rule restored (15), the third
+  invalidation removed (4), one session path's clear removed (2). Files restored (`cmp`).
+  - Typed routes: no `.expo/types` in this worktree, so `tsc` does not check the hrefs; a source leg proves each href's screen file exists
+    (and went red on a bad href).
+- **Task 4 — copy.** The three `finish_joining.*` keys EN + HI exactly as DL4 (BigDev's Hindi read recorded 2026-12-11); the copy test's
+  pinned rows updated; microcopy gate ✓; i18n parity ✓.
+- **`ci:local` (story container :5485), run 1: 41/42 — `test (unit)` RED.** Seven legs: six `Test timed out in 5000ms` in files this
+  story does not touch (`nominee-marks-mode-render` ×3, admin `field-worker-appeals`, `field-worker-find-page`,
+  `ground-inspection-discrepancy`), and ONE in this story's file — card (a)'s FIRST leg (`findByText`'s 1 s wait missed under load; the
+  leg itself is unchanged). Host load average ≈ 13–15. Re-run alone: `apps/mobile` whole suite 170 files / 3495 tests ✓; the three admin
+  files 37 + 129 ✓. Cause SUSPECTED load, unproven — a red run plus green re-runs is not one green run.
+
+- **Task 5 — device pass (AC8), Pixel_9 (Android 15), 2026-12-11 ≈11:47–12:44 IST**, run by a fork of this session on its own throwaway DB
+  (`twt-3-18-pass`, :5486, 236 migrations, removed afterwards); dev client from a fresh prebuild + `run:android --no-bundler`; the served
+  Metro bundle proven to carry this story's code (`joining/next-step` ×4, `FINISH_JOINING_HREFS` ×4). Members A–D signed up through the real
+  OTP routes, then seeded to their state; `curl` of the route before the pass: A `assisted`, B `medical`, C `payment`, D `payment`.
+  - **A** (`pending-kyc`, terms, ⛔ code): Home → card *"Finish joining / You have not finished joining yet. Continue from where you stopped. /
+    Continue joining"* (next-step 200 in the API log) → tap → Step 2 of 8 *"Did someone help you register?"*.
+  - **Shared phone (DL6 (b)):** A signed out on the phone, B signed in on the same phone → Home showed the card only after B's own next-step
+    answered 200; the tap opened B's step (health), ⛔ A's.
+  - **B** (`pending-fee`, terms, posting, nominees, ⛔ health) → card → Step 6 of 8 *"Your health disclosure"*. ⚠ That screen first said *"This
+    step isn't available right now"* — `ima-list` 503 on a FRESH DB (no IMA-list / concealment clauses); after the dev clause seed
+    (`packages/domain/seed/niyamavali-v1-clauses.sql`) was applied to the pass DB, Try again loaded the list. A fixture gap, ⛔ this story's code.
+  - **Joined (DL6 (a), AC4)** — D (every step done, switch OFF) → card → Step 8 of 8 with "Continue without paying" → Skip: submit 200, then
+    status, lock-in AND next-step re-fetched (the last 0.46 s after submit) → Home shows the lock-in widget and card (a) *"Membership fee"*,
+    ⛔ "Finish joining". Events: `joining_submitted` from `pending-fee`, then `lock_in_entered`.
+  - **C** — `joining_fee_required` = `full` (v2) for the Pariwar; every step done, ⛔ paid → card → Step 8 of 8 *"Membership fee"* with the
+    required-fee intro, "Pay via UPI", "Confirm payment", ⛔ "Continue without paying".
+  - **Hindi:** the card in Hindi read *"जुड़ना पूरा करें / आपने अभी जुड़ना पूरा नहीं किया है। जहाँ रुके थे, वहीं से आगे बढ़ें। / जुड़ना जारी रखें"* — DL4,
+    unclipped at font 1.0. Screenshots kept in the session scratchpad (`devpass/00`–`15`); I read `01` (A's card) and `14` (C's payment step).
+  - **Not run:** TalkBack (non-blocking, `-568`); large font; AC8's leg stops BEFORE paying (W12, Dev Notes). Seen, ⛔ this story's: the
+    `(signup)` header (3.17's deferred item); every Home read 401 right after `pm clear` before sign-in (200 after verify).
+  - Records: deferred-work dated lines under 3.15 D1, 3.17 F7, 3.17 W10 (each "Closed by row `3-18` at landing") and 3.17 W12 (made
+    reachable from Home; still OPEN); epics dated line.
+
+- **Final regression — the `test (unit)` job re-run** (`env -u DATABASE_URL pnpm turbo run test --concurrency=4 --force`, ci:local's own
+  command, after the device pass): **37/37 tasks, uncached, 7m30s**. Together with run 1's other 41 jobs green this is ⛔ one green
+  `ci:local` run — recorded as two runs; the cause of run 1's seven timeouts is suspected load, unproven.
+
+### Completion Notes List
+
+- 13.3f lands second: its Task 0.4 owns the lockstep legs against this rule (Task 0.2).
+- AC1's gate lockstep is asserted in its correct, narrower form (see Debug Log, Task 1) — no DL changed.
+- Every AC met: AC1 (domain 24/24), AC2 (route 4/4 + OpenAPI), AC3 / AC4 / AC7 (mobile rewrites + the device pass), AC5 (the rule's
+  `assisted` / `kyc` split; 3.15's writer and its one-writer test untouched and green in the unit job), AC6 (copy as DL4; BigDev's Hindi
+  read recorded 2026-12-11), AC8 (the device pass; TalkBack not run, non-blocking `-568`).
+- Committed on `story/3-18-return-to-unfinished-joining` (BigDev: *"commit"*): the build as `a5d0960a`, these records in the commit after it.
+
+### File List
+
+- `packages/domain/src/member/joining-next-step.ts` (new)
+- `packages/domain/src/member/index.ts`
+- `packages/domain/tests/integration/member/joining-next-step.spec.ts` (new)
+- `packages/contracts/src/members/joining-next-step.ts` (new)
+- `packages/contracts/src/members/index.ts`
+- `packages/contracts/scripts/emit-openapi.ts`
+- `openapi/v1.yaml` (regenerated)
+- `packages/api-client/src/index.ts`
+- `apps/api/src/modules/member-home/handlers.ts`
+- `apps/api/src/modules/member-home/routes.ts`
+- `apps/api/tests/integration/member-home/joining-next-step.spec.ts` (new)
+- `apps/api/tests/unit/joining-next-step-lockstep.test.ts` (new)
+- `apps/mobile/components/fee/useJoiningNextStepQuery.ts` (new)
+- `apps/mobile/components/fee/JoiningFeeHomeCard.tsx`
+- `apps/mobile/components/fee/invalidate-joining-reads.ts`
+- `apps/mobile/lib/session-context.tsx`
+- `apps/mobile/tests/unit/joining-fee-home-card.test.ts`
+- `apps/mobile/tests/unit/invalidate-joining-reads.test.ts`
+- `apps/mobile/tests/unit/fee-status-cache-clear.test.ts`
+- `apps/mobile/tests/unit/fee-optional-copy-resolves.test.ts`
+- `packages/i18n/locales/en/common.json`
+- `packages/i18n/locales/hi/common.json`
+- `_bmad-output/implementation-artifacts/3-18-return-to-unfinished-joining.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/planning-artifacts/epics.md`
+
 ## Change Log
 
 - v1.0 (2026-12-10) — created (BigDev: "write it as small story"). F1–F4 traced at `00ed4c26`; DL1–DL5 the author's, to confirm at Task 0.
@@ -190,3 +308,4 @@ be helped to finish on the same number.
   api-client and OpenAPI sites named; 3.17 W12 and the `pending-fee`-without-terms path recorded; Task 0 rebases onto `origin/main`.
 - v1.2 (2026-12-11) — BigDev confirmed DL1–DL6 as written (Home card; ask the helper question again; DL3 / DL5 / DL6) and approved
   DL4's Hindi as drafted (AC6's Hindi read recorded). No decision changed.
+- v1.3 (2026-12-11) — built (`bmad-dev-story 3.18`): Tasks 0–5 done; Dev Agent Record, File List; Status → review.

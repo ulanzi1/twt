@@ -2315,6 +2315,11 @@ outstanding and no code is recorded → identity → workplace → nominees → 
 route `GET /api/v1/member/joining/next-step`; the Home "Finish joining" card shown to ANY member who has not joined, whatever the fee
 switch, opening that step; new card words (EN + HI, BigDev reads the Hindi). Closes 3.15 D1 (pre-Submit half), 3.17 F7 and 3.17 W10.
 
+> ⭐ **2026-12-11 — BUILT on `story/3-18-return-to-unfinished-joining` (⛔ landed).** `getJoiningNextStep` (domain; the lock-in gate read
+> once), `GET /api/v1/member/joining/next-step` (`member-home`, OpenAPI entry), the Home "Finish joining" card for any member who has not
+> joined (button "Continue joining", `-579` T2), refreshed on joining and cleared on account change; copy EN + HI as BigDev approved.
+> Device pass on Pixel_9: `assisted`, `medical`, fee-required `payment`, a shared phone, and no card after joining. 13.3f lands second.
+
 ---
 
 ## Epic 4: Niyamavali Rules Engine & Member Validity Service

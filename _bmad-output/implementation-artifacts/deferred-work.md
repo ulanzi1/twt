@@ -4,6 +4,18 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: code review of 13-3f-field-worker-joining-checklist.md, round 2 (2026-12-11, `0776ddce..7d8a9046`)
+
+> Not closed unless it says so. Full text in the story's "Review Findings — round 2".
+>
+> - **13.3f-CR2-D1** — flag lookup in the worker's scope tx has no SAVEPOINT and no `onAccess` (`field-worker-self/people.ts:115-121`);
+>   the same seam shape as `member-home/handlers.ts:156`. Reason: pre-existing seam trait, fix once in `isManualFallbackEnabled`. Trigger: any
+>   story touching the seam, or a flag-read outage.
+> - **13.3f-CR2-D2** — the people page's arrival stamp is taken after the response (`people.tsx:185`), so a request straddling IST midnight
+>   shows one more day (names and countdown alike). Reason: 13.3b's recorded I11 residual; stamp before send, for both at once.
+> - **13.3f-CR2-D3** — the countdown is state-blind and a terminated person's identity word moves "waiting" → "not yet"; neither was TOLD to the
+>   Panel. Reason: DL1–DL7 confirmed as written. Carry as a TELL beside KD1 in the next field-worker Panel note.
+
 ## Deferred from: dev-story of 13-3f-field-worker-joining-checklist.md (2026-12-11, build `8136e876`, baseline `0776ddce`; ⛔ landed)
 
 > Built on `story/13-3f-field-worker-joining-checklist`; ⛔ merged. Each item is NOT closed unless it says so.

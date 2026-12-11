@@ -388,6 +388,130 @@ review gaps are now **covered-by-test / verified-on-device**, respectively; no o
 the remaining device limitations and 13.3b-CR-O2 remain open. Story/sprint status stays `review` until landing, following the repository's
 recorded closure convention (e.g. sprint-status's 12.6 and 11b.1 corrections of premature review-time `done`); no landing is claimed.
 
+### Review Findings — round 2 (2026-12-11)
+
+Second full review of `0776ddce1834726cb105c1edefd03350c01bd610..7d8a9046` (code + tests, 36 files, +1,748 / −224; `openapi/v1.yaml`
+read with anchors resolved — the renumbering is cosmetic), Blind Hunter + Edge Case Hunter + Acceptance Auditor (with the AI-6-5
+checklist); all three layers completed. **0 decision-needed, 4 patch, 3 defer, 12 dismissed.** Round 1's three patches are
+not re-raised. BigDev chose **1 — apply every patch**; all four are addressed below (2026-12-11), uncommitted at the time of writing. The Auditor found **no AC violation** and the ratified EN/HI wording (`-579`, `-580`, the composed optional-fee
+Hindi) matches the shipped catalogs byte for byte. No Panel note is needed: every item is an engineering/test call, except
+CR2-D3, which is carried as an addition to the owed TELL (KD1), not as a question.
+
+- [x] [Review][Patch] **13.3f-CR2-P1 (MEDIUM) — The closed photos-route word is not pinned through the real API seam.**
+  [`apps/api/tests/integration/field-worker-people.spec.ts:119-121,~300-328`; `apps/api/src/modules/field-worker-self/people.ts:115-121`]
+  `resolveRouteClosed` inverts the seam (`!(await isManualFallbackEnabled(...))`) — the seam's own header calls the inversion "the
+  whole point". The committed API leg runs only the OPEN route (no `kyc_manual_fallback` version seeded), so a mutant
+  `resolveRouteClosed: async () => false` (or a dropped `!`) survives every committed test; the only closed-route evidence through the
+  API is round 1's throwaway device launcher (CR-P2), which is not committed. The OPEN leg also depends silently on
+  `KYC_MANUAL_FALLBACK_ENABLED` defaulting on. Add a leg seeding a Pariwar-scoped `kyc_manual_fallback` CANARY matching
+  `member_state = lock-in` (the spec already seeds `feature_flag_versions` for `field_worker_people_list` — copy that shape): the
+  unreadable-photos person at `lock-in` → `could_not_confirm`, at `pending-valid` → `new_photos_needed`; pin the config default
+  explicitly for the OPEN leg. Prove each RED by mutating the inversion. No runtime defect established. (blind + auditor)
+  **Fixed:** `freshPariwar({ route })` seeds a persisted `kyc_manual_fallback` version — `open` = an `off` version (a persisted version, ⛔ the
+  config default, decides), `closed` = a `canary` version whose one clause is `member_state eq lock-in`. The AC4 leg now runs `route: 'open'`;
+  the new leg `13.3f CR2-P1` reads an unreadable-photos person at `lock-in` → `could_not_confirm` and one at `pending-valid` (same Pariwar,
+  outside the clause) → `new_photos_needed`, and asserts the reason string is nowhere in the body. Mutants on `people.ts` (each restored,
+  `cmp` clean): dropped `!` → AC4 + CR2-P1 RED; resolver always open → CR2-P1 RED; resolver always closed → AC4 + CR2-P1 RED. 18/18 GREEN
+  on the story container `:5486` (⛔ the shell's `DATABASE_URL` is `:5432`; overridden on the command line).
+- [x] [Review][Patch] **13.3f-CR2-P2 (LOW) — The `LEAST(30, …)` cap of the countdown has no live-DB leg.**
+  [`packages/domain/tests/member-attribution/sql-builders.test.ts`; `packages/domain/src/member-attribution/read.ts` `feeDaysLeftSql`]
+  Only the SQL text is pinned; every live fixture lands n ≤ 30 through the plain subtraction, so a mutant that drops `LEAST` survives,
+  and the case it guards (a joining event stamped past the DB's IST day ⇒ 31 ⇒ the strict response's 500) is untested. Seed one
+  line whose `joined_on` is ahead of the DB's IST day and assert `feeDaysLeft === 30` (never 31). (auditor)
+  **Fixed:** a new row in `read.spec.ts`'s AC1 table — "unpaid, the Submit stamped a day AHEAD of the DB day" (`istEarly(today + 1)`) →
+  `feeDaysLeft: 30`. Mutant: `LEAST` dropped from `feeDaysLeftSql` → the AC1 leg RED (restored, `cmp` clean). Spec 17/17 GREEN on `:5486`.
+- [x] [Review][Patch] **13.3f-CR2-P3 (LOW) — The Terms lockstep fixtures omit the time bounds.**
+  [`packages/domain/tests/integration/member-attribution/read.spec.ts`, the Task 0.4 (a) lockstep leg]
+  Fixtures cover valid, revoked-in-the-past, another consent type and another Pariwar, but not a future `granted_at` or a future
+  `revoked_at` (`granted ≤ now < revoked`). Add both, compared accessor ⇔ SQL. (auditor)
+  **Fixed:** `Person.tc` gains `granted_in_future` (granted a day ahead of the DB clock; no revocation) and `revoked_in_future` (granted
+  in the past, revoked a day ahead); both are fixtures of the lockstep leg, and its control becomes `terms: 3` (valid, revoked-later,
+  the combined person). Mutants on `termsAcceptedSql` (each restored, `cmp` clean): the `granted_at <= now()` bound dropped → RED; the
+  `now() < revoked_at` bound reduced to `revoked_at IS NULL` → RED. (The finding named the unit file; the leg lives in the domain spec.)
+- [x] [Review][Patch] **13.3f-CR2-P4 (LOW) — Three stale comments.**
+  [`packages/api-client/src/index.ts:1291`] "the four counts" (three since 13.3f; Dev Notes list it, File List omits it);
+  [`apps/mobile/app/(field-worker)/field-worker/index.tsx:11`] "the FOUR COUNTS"; [`packages/domain/tests/integration/member-attribution/read.spec.ts:~692`]
+  "AC1's text says → not_yet here" — AC1 was corrected by CR-P3 and now agrees with the code. Text only. (auditor + triage grep)
+  **Fixed:** the three comments now say three counts (four until 13.3f) and that AC1 agrees with the code. Comment edits only.
+- [x] [Review][Defer] **13.3f-CR2-D1 — The flag lookup runs in the worker's scope transaction with no SAVEPOINT, and its `onAccess` observer is not wired.**
+  [`apps/api/src/modules/field-worker-self/people.ts:115-121`] — deferred, pre-existing: the SAME call shape is the established seam use at
+  `member-home/handlers.ts:156` (3.13a's notice), which also passes only `onError`. A database error inside the flag read would leave the
+  transaction aborted (25P02) despite the seam's catch; here the effect is a 500 on the people page (the app falls back to its saved copy),
+  nothing is written. Fix belongs to the seam (a SAVEPOINT inside `isManualFallbackEnabled`), for all call sites at once.
+- [x] [Review][Defer] **13.3f-CR2-D2 — The page's arrival stamp is taken AFTER the response, so a request straddling IST midnight shows one day more.**
+  [`apps/mobile/app/(field-worker)/field-worker/people.tsx:185`] — deferred, pre-existing design: 13.3b's I11 stamp (names ride it too) and
+  the "arrival-day residual" already recorded beside I11; CR-P1 extended it to the countdown. Taking the stamp before the request is sent
+  errs the safe way (fewer days, never more) but moves I11's recorded design; do it for names and countdown together.
+- [x] [Review][Defer] **13.3f-CR2-D3 — The countdown (DL4) is state-blind, and the identity word changes for a TERMINATED person; neither was TOLD.**
+  [`packages/domain/src/member-attribution/read.ts` `feeDaysLeft`; `identity-step.ts` steps 5–7] — deferred: DL1–DL7 were confirmed as written
+  (Task 0.2) and `-580`'s own given fact reads "not terminated". Cost, unadvised: a worker may see "not paid — N days left" for a
+  terminated/withdrawn person, and "waiting for the Trust's check" turning into "not yet" after a termination (death is made uniform and
+  TOLD at T3; termination is not). Carry it to the next field-worker Panel note beside KD1 as a TELL; no code change unless BigDev wants the
+  countdown hidden for removed people (a DL4 change).
+
+Dismissed (12, not written as items): a rejected resolver promise cached for the page (the seam catches everything; a throw ⇒ 500 is the
+read convention); `documents_unreadable` + a resend answer other than `route_closed`/`awaiting_review` reading `waiting_for_check`
+(DL3 step 5 as written; reaching it needs a staff-checkable strength change after an unreadable-photos decision — not shown reachable);
+`not_paid` with a paid-event joining row but no receipt (receipt and event share a tx — not constructible); a missing/invalid
+`fetchedAt` giving NaN (only this screen's `queryFn` writes the key, and it is not in the persisted dehydrate set); `fetchedAt` defeating
+structural sharing / refreshing the snapshot (a refetch IS fresh data); the `/me` + people wire change versus installed clients (the
+people list is default-off per Pariwar and the worker app is not live; recorded in the story); the governance bar re-pin (BigDev:
+"Text edit + re-pin"; ordering `-580` → build verified); loose assertions (`asked ≤ 4`, table-name counts, hand-typed key lists — each
+named mutant checked by reading and killed elsewhere); after-Submit ✓ for terms/nominees/health (DL2, both emitters call
+`evaluateLockInGate`); Task 5 `[x]` with KD1 OWED (the task line itself says so — honest closure); the raw `client.query` variance
+(disclosed in the Completion Notes; every predicate names `pariwar_id`); the extra exported `FIELD_WORKER_SELF_FEE_WINDOW_DAYS`
+(disclosed, lockstep-tested).
+
+Load-bearing families touched (Auditor, spot-checked): **2** covered-by-construction (`LEAST`; leg owed = CR2-P2); **3** covered-by-test +
+construction (explicit `pariwar_id` on every new statement; cross-Pariwar legs); **6** covered-by-test (exact key sets, hand-mapped wire,
+withheld-column mutants); **7** covered-by-test (I9 count lockstep); **10** honest (KD1/KD3/13.3b-CR-O2 disclosed; CR2-D3 added);
+**11** covered-by-construction (no member predicate; display only); **12** covered-by-construction (read-only); **13** covered-by-test +
+construction. Families 1, 4, 5, 8, 9 untouched. Nothing was run by the three review layers. **Patch validation (after the four patches):** `read.spec.ts` 17/17 and
+`field-worker-people.spec.ts` 18/18 GREEN live on the story container `:5486`; eslint clean on the four touched code files; the six mutants
+above each went RED and were restored byte for byte. Not run: the rest of the domain/API/mobile suites, `ci:local`, a device pass,
+TalkBack. The patches touch tests and comments only — no production line changed. Status stays `review` until the fast-forward
+(the repository's closure convention, as after round 1); no landing is claimed.
+
+### Review Findings — round 3 (2026-12-11), a FOCUSED re-review of round 2's patches
+
+Re-review of `git diff HEAD` (4 files, +66 / −11: the two spec files and two comments) plus the round 2 records, BigDev chose **1 — focused**;
+Blind Hunter + Edge Case Hunter + Acceptance Auditor, all three completed. The full 3,314-line diff was NOT re-read; round 2's defers
+(CR2-D1..D3) and dismissals stand — nothing in the patches changed their basis. **0 decision-needed, 4 patch, 0 defer, 2 dismissed.**
+The Auditor confirmed each of CR2-P1..P4 does what its Fixed note says (the persisted `off` version decides through the seam's
+`override` source, not the config default; the `canary` clause matches only `lock-in`; `terms: 3`; no production line changed).
+
+- [x] [Review][Patch] **13.3f-CR3-P1 (LOW) — A fourth stale "four counts" comment: CR2-P4's sweep missed it.**
+  [`packages/domain/src/index.ts:376`] "the worker's people page and the four counts on their home" — three since 13.3f. (CR2-P4's
+  grep output was cut at 20 lines; the one it listed first was not the only one.) The `0233` migration's "four counts" is the
+  13.3b-era record of what that migration was written for — left as written. (blind)
+- [x] [Review][Patch] **13.3f-CR3-P2 (LOW) — The mobile home comment is now ambiguous.**
+  [`apps/mobile/app/(field-worker)/field-worker/index.tsx:11-13`] Line 11 says "the THREE COUNTS … the line … and 'See the people'";
+  line 13 says "none of the three" — which since CR2-P4 reads as the three counts, ⛔ not counts + the line + the entry. Say "none of
+  those" / "none of that". Text only. (blind)
+- [x] [Review][Patch] **13.3f-CR3-P3 (LOW) — The terms fixtures' comment overstates their coverage.**
+  [`packages/domain/tests/integration/member-attribution/read.spec.ts:143`] "a day either side of the DB clock": both new fixtures sit a
+  day AHEAD (`granted_in_future`, `revoked_in_future`); the past side is the older fixed-date `revoked` fixture. The two bounds ARE
+  covered — only the wording is off. Reword; no new fixture. (blind)
+- [x] [Review][Patch] **13.3f-CR3-P4 (LOW) — Records: the File List and the validation count.**
+  [`_bmad-output/implementation-artifacts/13-3f-field-worker-joining-checklist.md` File List, "Patch validation"] The File List omits
+  `packages/api-client/src/index.ts` (CR2-P4 edited it; its own finding text says the List omits it) and will omit
+  `packages/domain/src/index.ts` after CR3-P1; "eslint clean on the six touched files" counts two markdown records — four were code.
+  Add the files; say "four code files". (auditor)
+- **Fixed (CR3-P1..P4, BigDev: "1 — apply every patch"):** `packages/domain/src/index.ts:376` now says "the counts on their home — four,
+  three since 13.3f"; the mobile home comment's line 13 says "none of those"; the terms-fixture comment says both fixtures sit a day AHEAD
+  of the DB clock and that the past side of each bound is the fixed-date `revoked` fixture; the File List gains
+  `packages/api-client/src/index.ts` and `packages/domain/src/index.ts`, and the round 2 validation paragraph now says "four touched
+  code files". Comments and records only — no code line, no test logic. A repo-wide grep for "four counts" now returns only the `0233`
+  migration's 13.3b-era comment (left as written). eslint re-run on the three changed code files: clean.
+
+Dismissed (2, not written as items): the seeded `kyc_manual_fallback` version's `effective_from = now() - interval '1 minute'` failing
+only if the Postgres clock leads Node by > 60 s — the same margin the existing `field_worker_people_list` seed uses, which would fail
+FIRST (a 404 on every leg), so the skew cannot hide behind this seed; and the `outside` fixture's joining event saying `to_state:
+lock-in` while `members.state` is `pending-valid` — the page reader reads the cached state (what the test pins), and a switch to a replay
+would FAIL it loudly, ⛔ never pass it vacuously.
+
+Nothing was run by the three review layers; CR2's mutant and live-DB results are the story's own, not re-run here. Status stays `review`.
+
 ## Dev Notes
 
 - Read first: `packages/domain/src/member-attribution/read.ts` (the exported builders, `TODAY_IST_SQL`, `feeOf`, the name window,
@@ -526,6 +650,8 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 13.3f`, 2026-12-11, in the 
 - `packages/domain/tests/feature-flags/capability-bar.test.ts`
 - `packages/contracts/tests/field-worker-self.test.ts`
 - `packages/api-client/tests/field-worker-people-client.test.ts`
+- `packages/api-client/src/index.ts` (review CR2-P4: one comment, "three counts")
+- `packages/domain/src/index.ts` (review CR3-P1: one comment, "three since 13.3f")
 - `apps/api/tests/unit/field-worker-checklist-lockstep.test.ts` (new)
 - `apps/api/tests/unit/field-worker-people-counts.test.ts`
 - `apps/api/tests/integration/field-worker-people.spec.ts`
@@ -543,6 +669,14 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 13.3f`, 2026-12-11, in the 
 
 ## Change Log
 
+- v1.11 (2026-12-11) — a FOCUSED re-review of v1.10's patches (BigDev: "1 — focused"; the delta + records, three layers): 4 patch, all LOW,
+  all applied at BigDev's "1" (CR3-P1 a fourth stale "four counts" comment, CR3-P2 the mobile home comment's "none of the three",
+  CR3-P3 the terms-fixture comment's "either side", CR3-P4 the File List and the validation count); 2 dismissed; no defer. Comments and
+  records only. Row stays `review`.
+- v1.10 (2026-12-11) — second code review over `0776ddce..7d8a9046`, three layers completed; 4 patch (all applied at BigDev's choice **1**:
+  CR2-P1 the closed photos-route word pinned through the real seam, CR2-P2 the `LEAST(30)` cap's live leg, CR2-P3 the terms time-bound
+  fixtures, CR2-P4 three stale comments), 3 defer (`deferred-work.md` CR2-D1..D3), 12 dismissed. Tests and comments only; no DL, AC or
+  production line changed. Row stays `review`.
 - v1.9 (2026-12-11) — code review over `0776ddce..ade645a7`, three layers completed; 3 patch items, all applied at BigDev's choice **1**.
   P1: retained live pages age their fee countdowns per fetch day, three regressions RED → GREEN and a next-day device pass. P2:
   the closed photos-route cohort verified on Pixel_9 through the real canary seam and worker OTP. P3: AC1's two stale expectations

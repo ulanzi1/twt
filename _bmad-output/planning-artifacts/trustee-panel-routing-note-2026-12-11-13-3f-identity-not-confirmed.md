@@ -1,6 +1,10 @@
 # Trustee Panel routing note — what the field worker's checklist says when the Trust could not confirm a person's identity
 
-> **Status: WRITTEN 2026-12-11, ⛔ SENT.** Written for Story 13.3f (the field worker's joining checklist, ruled by you on 10 December,
+> **Status: SENT 2026-12-11** — BigDev: *"sent"*. Not recorded: the channel, the send time, and whether the text sent equals this file
+> at `24af16c4` (the file's only committed version). E4 was ⛔ run by the session on the sending tip BEFORE the send; it
+> was re-run at recording (2026-12-11, `24af16c4`): every command returned results. **RULED 2026-12-11 by `-580` (option C)** — the block
+> below §0. The original status line follows.
+> **Status (as written): WRITTEN 2026-12-11, ⛔ SENT.** Written for Story 13.3f (the field worker's joining checklist, ruled by you on 10 December,
 > `-579`), at BigDev's choice during the story's validation (*"Panel question now"*).
 > ⭐ **Nothing is live.** The worker's list of people is switched off (`field_worker_people_list`); no field worker works in production.
 > **Before it is sent, two things are owed:**
@@ -19,10 +23,17 @@ field worker's checklist say?"* It is a question about people, ⛔ about code.
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-11 — [Decision 2026-12-11-580](../../.decision-log.md#decision-2026-12-11-580) (Trustee-ratified)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new
-> decision id. ⭐ Everything below is then kept **unedited** as the question **as it was put** ([[feedback_supersede_never_reinterpret]]).
+> **Relayed by BigDev, verbatim:** *"by DR and KB / option C"* (Dhiraj Rahul, Kalpana Bharti).
+> - **C:** a fourth identity line on the worker's checklist — *"Identity checked: the Trust could not confirm it yet"* (*"पहचान की जाँच:
+>   ट्रस्ट अभी पुष्टि नहीं कर सका"*) — ⛔ the reason. Our suggestion; widens `-579` Q3 A by name.
+> - **Told T1–T4:** no objection recorded — silence, ⛔ approval.
+> - **Not covered:** unreadable photos while the photos route is closed (named only in E2, ⛔ in the question). BigDev's reading
+>   (2026-12-11, *"Same C line, told"*): the same line — the deciding fact holds for them exactly (still on the Trust's list; their own app
+>   shows the same "show an original photo ID to the Trust's staff" text, `identity_check.notice.how`). To be TOLD in the next
+>   field-worker note.
+> ⭐ Everything below is kept **unedited** as the question **as it was put** ([[feedback_supersede_never_reinterpret]]).
 
 ---
 

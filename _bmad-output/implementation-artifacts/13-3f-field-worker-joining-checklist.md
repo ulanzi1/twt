@@ -47,6 +47,13 @@ so that I go and help with the step they are stuck on — and gently ask for the
     and `-579`'s `— {n} दिन बाकी`: *"सदस्यता शुल्क: भुगतान नहीं हुआ (वैकल्पिक) — {n} दिन बाकी"* — ⛔ ruled verbatim; **BigDev READ it
     2026-12-11 (Task 0.2): "Hindi is ok"** — with its singular *"सदस्यता शुल्क: भुगतान नहीं हुआ (वैकल्पिक) — 1 दिन बाकी"*. It is the variant
     that actually shows (DL4).
+- **`-580` (option C, 2026-12-11) — a fourth identity line:** *"Identity checked: the Trust could not confirm it yet"* (*"पहचान की जाँच:
+  ट्रस्ट अभी पुष्टि नहीं कर सका"*) — for a person whose ID the Trust's staff checked and could not confirm (the details did not match, the
+  photo did not match, no ID was shown, the person could not be reached, or their Aadhaar photo showed the whole number and was deleted),
+  who is still on the Trust's list of identity checks. ⛔ the reason, ever. Widens `-579` Q3 A by name; *"not yet"* keeps its ruled meaning
+  (*"the person has not done it"*). **Not covered by `-580`:** unreadable photos while the photos route is closed — **BigDev's reading
+  (2026-12-11, "Same C line, told"):** the same line (the deciding fact holds for them exactly — still on the list; their own app shows the
+  same `identity_check.notice.how` text); TOLD in the next field-worker Panel note (Task 5).
 - **`-579` Q2 A** re-confirms `-556`: the name from code entry for four calendar months (⛔ change — as built).
 - **`-578` Q2 C — the first contribution leaves the worker's app:** the line *"First contribution: made / not yet"* and the home count
   *"First contribution made"* are REMOVED. The officers' list (Story 13.4) KEEPS it — ⛔ touch 13.4's read (`attribution-code/brought-in.ts`;
@@ -64,12 +71,12 @@ so that I go and help with the step they are stuck on — and gently ask for the
   template.
 - **BigDev's / the author's (DL below):** how each tick is computed from the records; the order of work. A DL that would show the worker a
   NEW fact, or a ruled word in a meaning the Panel was not told, is ⛔ the author's — STOP and ask.
-- **The Panel's, OPEN (PQ1, BigDev at validation 2026-12-11: "Panel question now"):** which ruled identity word a person sees whose
-  typed-in identity the Trust checked and recorded `not_confirmed` for a reason other than unreadable photos (or for unreadable photos
-  while the photos route is closed). Built as `not_yet` meanwhile (DL3 step 5) — ⛔ a told line; asked in Task 0.5's note. Non-blocking.
+- **The Panel's — RULED (PQ1, asked at BigDev's "Panel question now"):** which identity word a person sees whose typed-in identity the
+  Trust checked and recorded `not_confirmed` for a reason other than unreadable photos — `-580` option C, the fourth line (above). The
+  closed-photos-route case is BigDev's reading of `-580`, to be TOLD (above).
 - **Policy meaning (AI-10-1):** ⛔ predicate on a member's access to a benefit is introduced or changed. This story changes a DISCLOSURE to a
-  paid recruiter, exactly as `-579` / `-578` rule it: the worker sees which joining steps the person has done and how many days are left
-  for the fee; the worker no longer sees whether the person has paid a contribution. `feeDaysLeft` is display only — ⛔ read by any member
+  paid recruiter, exactly as `-579` / `-578` rule it: the worker sees which joining steps the person has done, whether the Trust could not confirm
+  their identity (never why — `-580`), and how many days are left for the fee; the worker no longer sees whether the person has paid a contribution. `feeDaysLeft` is display only — ⛔ read by any member
   gate or by pay (a worker's pay is 13.4's `standing`, which Story 13.5 reuses; `-578` / `-522` F4 A put no deadline on the member).
   Checked against the Niyamavali: not applicable — no member predicate.
 
@@ -85,7 +92,7 @@ so that I go and help with the step they are stuck on — and gently ask for the
   - Submit = `j.joined_on IS NOT NULL` from `stepsFromSql`'s joining lateral (the same predicate as `hasJoinedSql`);
   - fee = 13.3b's fee step (`feeOf`, from the recorded joining event — ⛔ the fee switch).
   - **Identity is NOT shared with 3.18 — by design** (3.18 DL2: *"⛔ unify them"*). There it means "past the identity step" (state ≠
-    `pending-kyc`); here it means "has the Trust CHECKED it" (DL3's four values). ⛔ identity in the 3.18 lockstep.
+    `pending-kyc`); here it means "has the Trust CHECKED it" (DL3's five values). ⛔ identity in the 3.18 lockstep.
   - The page computes terms / workplace / nominees / health in SQL as `EXISTS (SELECT 1 …)` fragments built by NEW exported builders in
     `member-attribution/read.ts` (`termsAcceptedSql`, `workplaceGivenSql`, `nomineesGivenSql`, `healthFormFilledSql`) — 25 lines a page,
     ⛔ per-line DB accessor calls — each LOCKSTEP-pinned to its accessor (Task 0.4 (a)). ⛔ column of those tables is selected —
@@ -95,13 +102,16 @@ so that I go and help with the step they are stuck on — and gently ask for the
   `evaluateLockInGate` (terms, nominees, health) under an advisory lock (`enter-lock-in.ts`); no migration, job or script writes that
   event. So after Submit the tick shows ✓ WITHOUT re-reading — a later change (a nominee replaced, a consent revoked) must ⛔ untick a joined
   person (that would tell the worker about a later life event). Workplace (⛔ in the gate) is read from its record before AND after Submit.
-- **DL3 — identity's four values, ONE place in the domain, in THIS order (first match wins):**
+- **DL3 — identity's five values (`-579` Q3 A's three + "yes" + `-580`'s), ONE place in the domain, in THIS order (first match wins):**
   1. ⛔ KYC row → `not_yet`;
   2. `isKycIdentityVerified` → `checked`;
   3. `identityDocumentResendIneligibility(facts) === null` → `new_photos_needed` (Story 3.16a's rule, CALLED — ⛔ copied);
   4. the same rule `=== 'awaiting_review'` (new photos sent after "could not be read") → `waiting_for_check`;
-  5. a live `member_identity_validations` row with `outcome = 'not_confirmed'` (any other reason, or `documents_unreadable` with the
-     route closed) → `not_yet` — **PQ1, the Panel's, built on this default meanwhile** (§0);
+  5. a live `member_identity_validations` row with `outcome = 'not_confirmed'` — for any reason other than `documents_unreadable`, or
+     `documents_unreadable` where the resend rule returns `route_closed` — AND `identityValidationIneligibility(facts) === null` (still on
+     the Trust's list: lock-in / pending-valid, not verified, not terminated — `-580`'s given fact) → `could_not_confirm` (`-580`; the
+     closed-route case is BigDev's reading). A live `not_confirmed` row for someone NOT on the list (terminated, erased, any other state)
+     falls through to step 7 → `not_yet`;
   6. `identityValidationIneligibility(facts) === null` OR (state `pending-fee` AND `identityValidationIneligibility({ ...facts, state:
      'lock-in' }) === null`) → `waiting_for_check` (in the staff check's queue, or will enter it at Submit — the same rule evaluated as at
      Submit, so a TERMINATED person at `pending-fee` is excluded: the rule checks state before `terminated`, and termination has no state
@@ -112,17 +122,20 @@ so that I go and help with the step they are stuck on — and gently ask for the
     passes one, resolved once per distinct member state on the page, inside the scope transaction. **No resolver ⇒ CLOSED** (fail closed,
     as `readMemberIdentityCheckNotice` does) — otherwise step 3 shows "new photos needed" to someone the app will refuse.
   - **Death report — uniform withholding:** the facts are built with `deathReported: false` for this surface, so a reported death never
-    changes the worker's identity word (the staff queue's own death exclusion is ⛔ copied here). Recorded as the author's reading. Cost,
+    changes the worker's identity word (the staff queue's own death exclusion is ⛔ copied here; step 5's list condition is
+    `identityValidationIneligibility`, which has no death condition). Recorded as the author's reading. Cost,
     accepted and TOLD (Task 0.5): a worker may see "new photos needed" or "waiting for the Trust's check" for a person whose death has been
-    reported and who will never send photos or be checked in life — the price of not revealing the report.
+    reported and who will never send photos or be checked in life (or "the Trust could not confirm it yet") — the price of not revealing
+    the report.
   - **Facts:** one extra drizzle set statement (`bindScopedDb(client)`) over the page's ≤ 25 member ids, in the staff queue's shape
     (`listIdentityCheckQueuePage`): cached `members.state`, the latest moderation event, the KYC profile (`source`, strength,
     `trustee_verified`), the live validation row (`outcome`, `not_confirmed_reason`), and `currentSetSentAfterLiveDecision`. The pure
     rules are then called per line in TS — pure calls, ⛔ DB accessors (the DL1 ban is on DB reads). ⛔ read `noStandingDeathReportSql` /
     `isDeathReportStanding` in `read.ts` at all (the uniformity above).
-  - The erased line (`members.state = 'anonymized'`) runs the same order; in practice it yields `checked` or `not_yet`. The fixture asserts
+  - The erased line (`members.state = 'anonymized'`) runs the same order; in practice it yields `checked` or `not_yet` (step 5 needs the
+    person on the Trust's list). The fixture asserts
     what the order yields.
-  - The domain exports the four values as `ATTRIBUTED_IDENTITY_STEPS` (DL7 lockstep).
+  - The domain exports the five values as `ATTRIBUTED_IDENTITY_STEPS` (DL7 lockstep).
 - **DL4 — the countdown.** `feeDaysLeft = LEAST(FEE_WINDOW_DAYS, (joined_on + FEE_WINDOW_DAYS) − TODAY_IST_SQL)` (DB clock, `read.ts`'s
   exported `TODAY_IST_SQL` — the transaction-start date; the `LEAST` absorbs a joining event committed past IST midnight after the read's
   transaction began, which would otherwise give 31 and a strict-response 500)
@@ -143,11 +156,11 @@ so that I go and help with the step they are stuck on — and gently ask for the
   NOT built — it would be a new worker word.)
 - **DL6 — home counts.** *"First contribution made"* is removed; the other three counts stay (⛔ new count).
 - **DL7 — the wire.** `FieldWorkerSelfPersonLine` (`.strict()`) becomes: `attributionId`, `name`, `joinedOn`, `termsAccepted`,
-  `identity` (`'checked' | 'not_yet' | 'waiting_for_check' | 'new_photos_needed'`), `workplaceGiven`, `nomineesGiven`,
+  `identity` (`'checked' | 'not_yet' | 'waiting_for_check' | 'new_photos_needed' | 'could_not_confirm'`), `workplaceGiven`, `nomineesGiven`,
   `healthFormFilled`, `fee`, `feeDaysLeft` (`z.number().int().min(0).max(30).nullable()`) — ⛔ `firstContribution`, ⛔ `identityChecked`
   (replaced by `identity`). For the erased nameless line, steps 1, 3, 4, 5 are `null`; `identity` and `feeDaysLeft` as for any line
   (BigDev's choice above). `FieldWorkerSelfCounts` loses `firstContribution`.
-  - Contracts cannot import the domain: the four identity values are re-declared as `FIELD_WORKER_SELF_IDENTITY_STEPS` (exported via
+  - Contracts cannot import the domain: the five identity values are re-declared as `FIELD_WORKER_SELF_IDENTITY_STEPS` (exported via
     `field-workers/index.ts`) and a lockstep unit test in `apps/api/tests/unit/` (the `joining-next-step-lockstep.test.ts` pattern: same
     list, same order, every domain value parses) pins them. A domain value the strict response refuses is a 500
     (`serializerCompiler` parses responses).
@@ -161,8 +174,8 @@ so that I go and help with the step they are stuck on — and gently ask for the
 
 1. **Domain (DL1–DL4).** `member-attribution/read.ts` returns the new line shape; a live-DB test (`read.spec.ts`) seeds one person per
    state — code only; terms; typed-in identity awaiting check; typed-in at `pending-fee` before Submit; DigiLocker identity; photos asked
-   again (route open); photos asked again (route CLOSED → `not_yet`); new photos sent (`awaiting_review`); `not_confirmed` for another
-   reason; workplace; nominees; health; Submit; fee paid on D+30; fee unpaid at D+29 / D+30 / D+31 (`joining_submitted` joins, the
+   again (route open); photos asked again (route CLOSED → `could_not_confirm`); new photos sent (`awaiting_review`); `not_confirmed` for each other
+   reason (five fixtures → `could_not_confirm`); `not_confirmed`, then TERMINATED → `not_yet`; workplace; nominees; health; Submit; fee paid on D+30; fee unpaid at D+29 / D+30 / D+31 (`joining_submitted` joins, the
    joining event back-dated by `istEarly` / `istLate` — module-local helpers, copy `brought-in.spec.ts:36-38`); erased after Submit,
    unpaid, inside the 30 days (countdown shown); `pending-fee`, typed-in, TERMINATED → `not_yet`; a death report standing on the "photos
    asked again (route open)" person — still `new_photos_needed` (a `deathReported: true` mutant turns it to `not_yet`: RED); the same
@@ -204,7 +217,7 @@ so that I go and help with the step they are stuck on — and gently ask for the
    DL3; the countdown per DL4 / DL5; ⛔ first-contribution line. The erased nameless line renders identity, Submit, fee in that order.
    `personRowLabel` speaks the name (if sent), then every shown step's words in order — one labelled unit (13.3b F-TB1). Home
    (`index.tsx`) shows three counts. **The offline copy** `apps/mobile/lib/field-worker-people-snapshot.ts` `lineOf` copies the new line
-   field by field (`termsAccepted` / `workplaceGiven` / `nomineesGiven` / `healthFormFilled` boolean|null; `identity` ∈ the four values;
+   field by field (`termsAccepted` / `workplaceGiven` / `nomineesGiven` / `healthFormFilled` boolean|null; `identity` ∈ the five values;
    `feeDaysLeft` integer 0–30|null) and drops `identityChecked` / `firstContribution`; **the reader adjusts the countdown**:
    `feeDaysLeft − d`, where `d` = 0 when `todayInIst(now) === todayInIst(writtenAt)`, else 1 (`todayInIst` returns a `'YYYY-MM-DD'`
    string; the 24 h TTL and the negative-age guard bound `d`); below 0 ⇒ `null` (the line's EXISTING fee key, DL4) — beside the I11 name
@@ -214,13 +227,13 @@ so that I go and help with the step they are stuck on — and gently ask for the
    fourth count.
 6. **Copy gates.** Keys (EN + HI, `packages/i18n/locales/{en,hi}/field_worker_app.json`), one whole key per value (the existing pattern):
    - add: `people.terms_yes` / `people.terms_not_yet`, `people.workplace_yes` / `people.workplace_not_yet`, `people.nominees_yes` /
-     `people.nominees_not_yet`, `people.health_form_yes` / `people.health_form_not_yet`, `people.identity_waiting_for_check`,
+     `people.nominees_not_yet`, `people.health_form_yes` / `people.health_form_not_yet`, `people.identity_waiting_for_check`, `people.identity_could_not_confirm` (`-580`),
      `people.identity_new_photos_needed`, `people.fee_not_paid_days_left`, `people.fee_not_paid_optional_days_left`,
      `people.fee_not_paid_one_day_left`, `people.fee_not_paid_optional_one_day_left`;
    - keep: `people.identity_yes`, `people.identity_not_yet`, `people.fee_not_paid`, `people.fee_not_paid_optional`, the join keys;
    - remove: `people.first_contribution_made`, `people.first_contribution_not_yet`, `home.counts_first_contribution`.
    A leg in `packages/i18n/tests/catalog-registration.test.ts` pins every new value by CODE POINT against this story's ruled words (the
-   table, the Q3 / Q4 bullets, DL5's inflections; फ़ is U+092B U+093C, the dash U+2014; `{n}` single-brace — `resolver.ts`), and asserts
+   table, the Q3 / Q4 bullets, `-580`'s line, DL5's inflections; फ़ is U+092B U+093C, the dash U+2014; `{n}` single-brace — `resolver.ts`), and asserts
    the three removed keys are absent from BOTH catalogs (the parity gate only walks English keys). The `(optional)` Hindi is pinned as
    BigDev read it (Task 0.2, "Hindi is ok"). The microcopy gate scans COMMENTS too in `people.tsx`, `index.tsx` and `field-worker-people-snapshot.ts`
    (`microcopy.yaml`) — ⛔ "receipt" / "report" / "invoice" there, even when describing `receiptExistsSql`.
@@ -231,8 +244,8 @@ so that I go and help with the step they are stuck on — and gently ask for the
    the countdown (AC5).
 8. **Flag text (BigDev at validation 2026-12-11: "Text edit + re-pin").** The attested `field_worker_people_list` entry describes the old
    disclosure. Amend BY NAME, in one commit: `governance_boundary.yaml`'s rationale (three steps / four counts → the joining checklist of
-   `-579` Q1 A, the identity line of Q3 A, the fee's days left of Q4 A, ⛔ first contribution (`-578` Q2 C); three counts) and its `adr:`
-   (+ `2026-12-10-578`, `2026-12-10-579`); `packages/domain/src/feature-flags/registry.ts`'s description (≤ 512 characters — measure it)
+   `-579` Q1 A, the identity line of Q3 A and `-580`, the fee's days left of Q4 A, ⛔ first contribution (`-578` Q2 C); three counts) and its `adr:`
+   (+ `2026-12-10-578`, `2026-12-10-579`, `2026-12-11-580`); `packages/domain/src/feature-flags/registry.ts`'s description (≤ 512 characters — measure it)
    and its header comment ("four counts"); keep the sentence 'a global version is a governance violation' (pinned at
    `capability-bar.test.ts:414`). Re-pin BOTH hashes in `capability-bar.test.ts` (`EXPECTED_BAR_HASH`,
    `EXPECTED_FLAG_DEFAULTS_HASH`) with a dated `⚖ UPDATED by Story 13.3f` comment and the prior hash. A text change; the flag's behaviour
@@ -278,7 +291,7 @@ so that I go and help with the step they are stuck on — and gently ask for the
       change `brought-in.ts` beyond DL4's import + re-export. (`countAttributedForCode` is 13.3b's, in `member-attribution/read.ts`; 13.4's src
       never calls it.)
     - (e) **identity enum** domain ⇔ contracts (DL7).
-  - [ ] 0.5 **Panel note — to WRITE (not yet written); ⛔ sent until BigDev sends it** (from `trustee-panel-routing-note-TEMPLATE.md`; apply its §0 gate
+  - [x] 0.5 **Panel note — to WRITE (not yet written); ⛔ sent until BigDev sends it** (from `trustee-panel-routing-note-TEMPLATE.md`; apply its §0 gate
     first): **PQ1** the identity word for a `not_confirmed`-for-another-reason person (§0; options with an honest cost each — `not_yet`
     (built; shows least, but the ruled gloss is "the person has not done it") / `waiting_for_check` (says the case is open; the Trust has
     already said no) / a fifth word (a new word)). **Told:** the erased line uses Q3's identity words and Q4's countdown (BigDev under
@@ -290,7 +303,8 @@ so that I go and help with the step they are stuck on — and gently ask for the
     it yet", ⛔ the reason — our reading C; the decisive fact: the person stays on the Trust's check list and their own app asks them to
     show an original photo ID to staff), told T1 the erased line, T2 the edge words, T3 the death report with its cost, T4 the composed
     optional-fee Hindi. E4 run at writing: every command returned results. BigDev READ option C's Hindi
-    (*"पहचान की जाँच: ट्रस्ट अभी पुष्टि नहीं कर सका"*) 2026-12-11: "Hindi is fine". Owed before sending: E4 on the sending tip.
+    (*"पहचान की जाँच: ट्रस्ट अभी पुष्टि नहीं कर सका"*) 2026-12-11: "Hindi is fine". **SENT 2026-12-11** (BigDev: "sent"; channel, time and the identity of the sent text
+    ⛔ recorded; E4 ⛔ run before the send, re-run at recording on `24af16c4`: all results). ⏳ Awaiting the ruling (next decision id ≥ `-580`).
   - [ ] 0.6 Roster Row 64: a dated line recording `-579` (its consequence (c)) — leg (a) as ruled; leg (b) unchanged as a leg but its
     subject now includes the checklist facts (`-579` T4: counsel's question covers the checklist; the private corpus is ⛔ pasted here).
     It records a ruling, so it is written at Task 0, ⛔ at Task 5.
@@ -299,7 +313,8 @@ so that I go and help with the step they are stuck on — and gently ask for the
 - [ ] **2 — contracts + API + OpenAPI + flag text** (AC4, AC8; Task 0.4 (e)).
 - [ ] **3 — mobile** (AC5, AC6).
 - [ ] **4 — device pass** (AC7).
-- [ ] **5 — records:** roster Row 64 line for the BUILD (the list's content changed; its go-live legs unchanged); deferred-work (13.3b-CR-O2
+- [ ] **5 — records:** the next field-worker Panel note TELLS `-580`'s closed-photos-route reading (BigDev, "Same C line, told") — ⛔
+  a question; roster Row 64 line for the BUILD (the list's content changed; its go-live legs unchanged); deferred-work (13.3b-CR-O2
   closed if the erased fixture drives a real `anonymizeMember`); epics dated line; 13.3b story pointer.
 
 ## Dev Notes
@@ -361,3 +376,8 @@ so that I go and help with the step they are stuck on — and gently ask for the
   ready-for-dev. Records only.
 - v1.5 (2026-12-11) — Task 0.5: the PQ1 Panel note WRITTEN, ⛔ SENT (our reading C, a fourth line ⛔ the reason; T1–T4 told); BigDev read
   option C's Hindi ("Hindi is fine"); owed: E4 on the sending tip. Row stays ready-for-dev. Records only.
+- v1.6 (2026-12-11) — Task 0.5: the PQ1 note SENT (BigDev: "sent"); awaiting the ruling. Row stays ready-for-dev. Records only.
+- v1.7 (2026-12-11) — the Panel RULED PQ1: `-580` option C (*"by DR and KB / option C"*), committed alone (`594f1bb9`) — a fifth
+  identity value `could_not_confirm` ("Identity checked: the Trust could not confirm it yet", ⛔ the reason) for a person still on the
+  Trust's list (DL3 step 5, DL7, AC1, AC5, AC6, AC8); the closed-photos-route case BigDev's reading ("Same C line, told"), told at
+  Task 5. Row stays ready-for-dev. Records only.

@@ -8782,7 +8782,7 @@ As a field worker helping a teacher finish joining, I want to see which joining 
 they are stuck on and gently ask for the joining fee while there is time.
 
 **Acceptance Criteria (in brief):** the worker's people list shows a checklist that ticks green — terms, identity (checked / not yet /
-waiting for the Trust's check / new photos needed), workplace, nominees, health form (whether filled only), Submit, fee with the days
+waiting for the Trust's check / new photos needed / the Trust could not confirm it yet — `-580`), workplace, nominees, health form (whether filled only), Submit, fee with the days
 left of the 30; the first-contribution line and home count are removed (the officers' list keeps it); every step reads the same record
 as Story 3.18's next-step rule and the lock-in gate; existence only — ⛔ who the nominees are, ⛔ any health answer, document, phone or ID.
 

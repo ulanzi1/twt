@@ -56,6 +56,7 @@ import {
   MemberFullSession,
   MemberHomeSectionsResponse,
   MemberIdentityCheckNoticeResponse,
+  MemberJoiningNextStepResponse,
   MemberLockInStatusResponse,
   MemberLanguageResponse,
   ActiveContributionCardResponse,
@@ -120,6 +121,7 @@ import {
   type MedicalDisclosureStatusResponse as MedicalStatusResult,
   type MemberHomeSectionsResponse as MemberHomeSectionsResult,
   type MemberIdentityCheckNoticeResponse as MemberIdentityCheckNoticeResult,
+  type MemberJoiningNextStepResponse as MemberJoiningNextStepResult,
   type MemberLockInStatusResponse as MemberLockInStatusResult,
   type MemberLanguageResponse as MemberLanguageResult,
   type MemberLanguageLocale,
@@ -636,6 +638,15 @@ export function createMemberAuthClient(opts: MemberAuthClientOptions) {
     /** Read the member's signup-fee paid / lock-in status, and (Story 3.17) whether the fee is optional (auth). */
     vyawasthaShulkStatus(): Promise<VyawasthaShulkStatusResult> {
       return call(`${VYAWASTHA_SHULK_BASE}/status`, VyawasthaShulkStatusResponse, undefined, true, 'GET');
+    },
+
+    /**
+     * Story 3.18 (DL3) — the step the member stopped at while joining, or `{ nextStep: null }` once they have joined (or are
+     * terminal). The Home card "Finish joining" opens it. The body is `schema.parse`d — an unknown step THROWS (the card hides,
+     * DL5) (auth). ⛔ Records anything.
+     */
+    memberJoiningNextStep(): Promise<MemberJoiningNextStepResult> {
+      return call(`${MEMBER_HOME_BASE}/joining/next-step`, MemberJoiningNextStepResponse, undefined, true, 'GET');
     },
 
     // ── Annual renewal (Story 3.8) ──────────────────────────────────────────────

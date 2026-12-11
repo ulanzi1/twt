@@ -4310,6 +4310,24 @@ components:
         - receipt
         - renewed
       additionalProperties: false
+    MemberJoiningNextStepResponse:
+      type: object
+      properties:
+        nextStep:
+          type:
+            - string
+            - "null"
+          enum:
+            - tc
+            - assisted
+            - kyc
+            - workplace
+            - nominees
+            - medical
+            - payment
+      required:
+        - nextStep
+      additionalProperties: false
     BulkExecuteRequest:
       type: object
       properties:
@@ -17846,6 +17864,25 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "503":
           description: The lock-in policy is not provisioned (lock_in.policy_unavailable), or the switch cannot be read (vyawastha_shulk.fee_switch_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/member/joining/next-step:
+    get:
+      summary: Signup — the step the member stopped at while joining (Story 3.18)
+      description: 'The first joining step the session’s member has not finished, in the wizard’s order (tc, assisted, kyc, workplace, nominees, medical, payment), or null once the member has joined (lock-in or past) or is terminal. A member in pending-kyc or pending-fee has not joined — also one who paid while a step was missing. The app’s Home card "Finish joining" opens this step. Read-only (no audit line, nothing written); Cache-Control: no-store. Requires a member session.'
+      tags:
+        - member-home
+      responses:
+        "200":
+          description: The next step, or null
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberJoiningNextStepResponse"
+        "401":
+          description: Authentication required
           content:
             application/json:
               schema:

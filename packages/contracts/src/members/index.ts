@@ -25,3 +25,5 @@ export * from './identity-check.js';
 export * from './identity-check-notice.js';
 // Story 12.4 — is there an offers section on the member's home? (GET /member/home-sections; ONE boolean; the key set is FROZEN).
 export * from './home-sections.js';
+// Story 3.18 — the step a person who has not joined stopped at (GET /member/joining/next-step; the Home "Finish joining" card).
+export * from './joining-next-step.js';

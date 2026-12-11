@@ -1,34 +1,48 @@
-// The two joining-fee home cards — Story 3.17 (DL6 (a) / (b); the author's words, `-524` item 7). At most ONE shows:
+// The two joining home cards — Story 3.17 (DL6 (a) / (b); the author's words, `-524` item 7), card (b) generalised by Story
+// 3.18 (DL1). At most ONE shows:
 //
 //   (a) "Membership fee" — a member who JOINED (lock-in or past: the status's `lockInEntered`) with ⛔ payment on record
 //       (`paid: false`). Opens `(fee)/joining-fee` OUTSIDE the wizard: paying stays possible at any time (`-515` Q1 B).
-//       Its words never say "optional" — they must stay true if the fee is later made required.
-//   (b) "Finish joining" — ONLY while the fee is optional (`feeOptional: true`) and the member is `pending-fee` (⛔
-//       `pending-kyc`, which has steps before the payment step): a member who left the wizard can get back to its last
-//       step (F7's reverse gap). Where the fee is required it NEVER shows — the gap is pre-existing there and fixing it
-//       would change today (I1; a deferred item). Its words promise only "the last step" (other steps may be outstanding).
+//       Its words never say "optional" — they must stay true if the fee is later made required. Unchanged by 3.18.
+//   (b) "Finish joining" — Story 3.18 (DL1): ANY member who has not joined (the server's next step is not `null`), whatever the
+//       fee switch, `pending-kyc` or `pending-fee`. Opens the FIRST outstanding step (`GET /member/joining/next-step`, DL2) —
+//       the button "Continue joining" is the line the Panel was told (`-579` T2). ⛔ the lock-in clock read, ⛔ `feeOptional`.
+//       A person who has not joined never sees (a): they have not entered lock-in.
 //
-// Fail-soft: either read loading or failed ⇒ NOTHING (the home content is untouched). Mounted directly after the
+// Fail-soft (DL5): a read loading or failed ⇒ NOTHING from it (the home content is untouched). Mounted directly after the
 // lock-in widget and before the renewal widget (`(tabs)/index.tsx`).
 
+import type { MemberJoiningNextStep } from '@twt/contracts'
 import { useT } from '@twt/i18n/react'
-import { useRouter } from 'expo-router'
+import { useRouter, type Href } from 'expo-router'
 import { Button, Text, YStack } from 'tamagui'
 
-import { useLockInClockQuery } from '../lock-in/useLockInClockQuery'
+import { useJoiningNextStepQuery } from './useJoiningNextStepQuery'
 import { useVyawasthaShulkStatusQuery } from './useVyawasthaShulkStatusQuery'
 
 export const JOINING_FEE_HREF = '/(fee)/joining-fee'
-export const FINISH_JOINING_HREF = '/(signup)/payment'
 
-/** Which card, if any — pure, for the legs. */
+/**
+ * Where "Continue joining" opens, per step — each an inline literal (typed routes reject a computed `Href`; the
+ * `wizard-steps.ts` note). `whatsapp` is ⛔ a step the member is sent back to (DL2).
+ */
+export const FINISH_JOINING_HREFS = {
+  tc: '/(signup)/tc',
+  assisted: '/(signup)/assisted',
+  kyc: '/(signup)/kyc',
+  workplace: '/(signup)/workplace',
+  nominees: '/(signup)/nominees',
+  medical: '/(signup)/medical',
+  payment: '/(signup)/payment',
+} as const satisfies Record<MemberJoiningNextStep, Href>
+
+/** Which card, if any — pure, for the legs. `nextStep` `undefined` = loading or failed (DL5). */
 export function joiningFeeCardFor(
-  status: { paid: boolean; lockInEntered: boolean; feeOptional: boolean } | undefined,
-  lockInState: string | undefined,
+  status: { paid: boolean; lockInEntered: boolean } | undefined,
+  nextStep: MemberJoiningNextStep | null | undefined,
 ): 'fee_later' | 'finish_joining' | null {
-  if (status === undefined) return null
-  if (status.lockInEntered && !status.paid) return 'fee_later'
-  if (status.feeOptional && !status.lockInEntered && lockInState === 'pending-fee') return 'finish_joining'
+  if (status !== undefined && status.lockInEntered && !status.paid) return 'fee_later'
+  if (nextStep !== undefined && nextStep !== null) return 'finish_joining'
   return null
 }
 
@@ -36,18 +50,18 @@ export function JoiningFeeHomeCard() {
   const t = useT()
   const router = useRouter()
   const status = useVyawasthaShulkStatusQuery()
-  const lockIn = useLockInClockQuery()
-  // (b) needs the lock-in state; (a) needs only the status. A failed or loading read shows nothing.
-  const card = joiningFeeCardFor(status.data, lockIn.data?.state)
+  const next = useJoiningNextStepQuery()
+  // A failed read keeps its last data in TanStack — DL5 says a failed read shows nothing, so an errored next-step is `undefined`.
+  const nextStep = next.isError ? undefined : next.data?.nextStep
+  const card = joiningFeeCardFor(status.data, nextStep)
   if (card === null) return null
-  if (card === 'finish_joining' && lockIn.data === undefined) return null
 
   const prefix = card
   const title = card === 'fee_later' ? t('fee_later.card_title') : t('finish_joining.card_title')
   const body = card === 'fee_later' ? t('fee_later.card_body') : t('finish_joining.card_body')
   const cta = card === 'fee_later' ? t('fee_later.card_cta') : t('finish_joining.card_cta')
   const hint = card === 'fee_later' ? t('fee_later.card_cta_hint') : t('finish_joining.card_cta_hint')
-  const href = card === 'fee_later' ? JOINING_FEE_HREF : FINISH_JOINING_HREF
+  const href = card === 'fee_later' || nextStep == null ? JOINING_FEE_HREF : FINISH_JOINING_HREFS[nextStep]
 
   return (
     <YStack gap={4} px={16} py={12} testID={`${prefix}-card`}>

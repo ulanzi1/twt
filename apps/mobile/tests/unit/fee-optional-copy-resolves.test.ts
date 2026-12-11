@@ -24,9 +24,9 @@ const COPY: ReadonlyArray<readonly [key: string, en: string, hi: string]> = [
   ["fee_later.card_cta", "Pay the fee", "शुल्क का भुगतान करें"],
   ["fee_later.card_cta_hint", "Opens the payment screen for the membership fee.", "सदस्यता शुल्क की भुगतान स्क्रीन खोलता है।"],
   ["finish_joining.card_title", "Finish joining", "जुड़ना पूरा करें"],
-  ["finish_joining.card_body", "You have not finished joining yet. Open the last step to finish.", "आपने अभी जुड़ना पूरा नहीं किया है। जुड़ना पूरा करने के लिए अंतिम चरण खोलें।"],
-  ["finish_joining.card_cta", "Open the last step", "अंतिम चरण खोलें"],
-  ["finish_joining.card_cta_hint", "Opens the last step of joining.", "जुड़ने का अंतिम चरण खोलता है।"],
+  ["finish_joining.card_body", "You have not finished joining yet. Continue from where you stopped.", "आपने अभी जुड़ना पूरा नहीं किया है। जहाँ रुके थे, वहीं से आगे बढ़ें।"],
+  ["finish_joining.card_cta", "Continue joining", "जुड़ना जारी रखें"],
+  ["finish_joining.card_cta_hint", "Opens the step where you stopped.", "वह चरण खोलता है जहाँ आप रुके थे।"],
 ]
 
 // ⭐ The forbidden-word PATTERNS — ONE definition each, used by the guard AND by its "bite" control (fix-diff review R48). A control
@@ -66,7 +66,8 @@ describe('Story 3.17 — the new keys resolve to the approved words (en + hi)', 
       expect(t(key, undefined, { locale: 'en', namespace: 'common' }).toLowerCase(), key).not.toMatch(PROMISE_EN)
       expect(t(key, undefined, { locale: 'hi', namespace: 'common' }), `${key} (hi)`).not.toMatch(PROMISE_HI)
     }
-    // The finish-joining card promises only "the last step" — ⛔ "without paying" (other steps may be outstanding).
+    // The finish-joining card names no step and ⛔ "without paying" (other steps may be outstanding). Story 3.18 (DL4) changed its
+    // body / cta / hint to "Continue joining … where you stopped" (BigDev read the Hindi 2026-12-11: "Approve as drafted").
     expect('Continue without paying').toMatch(WITHOUT_PAYING_EN)
     // Each Hindi alternative bites on a SHIPPED string that says it: skip_cta "बिना भुगतान", skip_hint "दिए बिना", the optional intro "वैकल्पिक".
     expect(t('payment.skip_cta', undefined, { locale: 'hi', namespace: 'common' })).toMatch(WITHOUT_PAYING_HI)

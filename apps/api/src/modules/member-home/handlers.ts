@@ -20,6 +20,7 @@ import { ids, marketplace, member as memberDomain } from '@twt/domain';
 import type {
   MemberHomeSectionsResponse,
   MemberIdentityCheckNoticeResponse,
+  MemberJoiningNextStepResponse,
   MemberLockInStatusResponse,
 } from '@twt/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -162,6 +163,33 @@ export function createMemberHomeHandlers(deps: AppDeps) {
         ok = true;
         // N3 — mapped BY HAND: the closed reason and the closed `resend` code, ⛔ anything else the domain object might grow.
         return { notice: notice === null ? null : { reason: notice.reason, resend: notice.resend } };
+      } finally {
+        await closeScopeTx(scopeTx, ok);
+      }
+    },
+
+    /**
+     * Story 3.18 (DL2, DL3) — GET /api/v1/member/joining/next-step. The step the SESSION's member stopped at while joining, or
+     * `null` once they have joined (or are terminal) — the Home card "Finish joining" opens it. ONE domain call
+     * (`getJoiningNextStep` — the rule reads the lock-in gate once), inside the member's scope transaction, `now = deps.clock()`.
+     * Read-only: ⛔ audit line (the member reading their own progress, like `/vyawastha-shulk/status`), ⛔ write. A read failure
+     * THROWS (⇒ 500); the app hides the card on any error (DL5). `no-store` — the member's own progress on a possibly shared phone.
+     */
+    async joiningNextStep(request: FastifyRequest, reply: FastifyReply): Promise<MemberJoiningNextStepResponse> {
+      void reply.header('cache-control', 'no-store');
+      const { memberIdStr, pariwarIdStr } = memberCtx(request);
+      const now = deps.clock();
+      const scopeTx = await openScopeTx(deps, pariwarIdStr);
+      let ok = false;
+      try {
+        const nextStep = await memberDomain.getJoiningNextStep(
+          scopeTx.tx,
+          ids.pariwarId(pariwarIdStr),
+          ids.memberId(memberIdStr),
+          now,
+        );
+        ok = true;
+        return { nextStep };
       } finally {
         await closeScopeTx(scopeTx, ok);
       }

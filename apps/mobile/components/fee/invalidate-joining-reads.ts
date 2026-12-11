@@ -1,5 +1,5 @@
-// The "I just joined" refresh — Story 3.17 code review R6 (and R12's sibling). Marks Home's fee-status and lock-in-status
-// reads stale — which REFETCHES the ones Home has mounted — and waits for those refetches for a BOUNDED time, so the member
+// The "I just joined" refresh — Story 3.17 code review R6 (and R12's sibling). Marks Home's fee-status, lock-in-status and —
+// Story 3.18 (DL6 (a)) — joining next-step reads stale — which REFETCHES the ones Home has mounted — and waits for those refetches for a BOUNDED time, so the member
 // is not held on a disabled spinner by a slow link AFTER the server has already recorded the join.
 //
 // ⭐ The order is the 2026-11-28 device-pass fix, kept: the invalidations START before the caller navigates (Home must not
@@ -11,18 +11,21 @@
 import type { QueryClient } from '@tanstack/react-query'
 
 import { lockInStatusKey } from '../lock-in/useLockInClockQuery'
+import { joiningNextStepKey } from './useJoiningNextStepQuery'
 import { vyawasthaShulkStatusKey } from './useVyawasthaShulkStatusQuery'
 
-/** The longest the member waits for Home's two reads to refetch before going home anyway. */
+/** The longest the member waits for Home's three reads to refetch before going home anyway. */
 export const JOINING_READS_WAIT_MS = 2000
 
 export async function invalidateJoiningReads(client: QueryClient, waitMs: number = JOINING_READS_WAIT_MS): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
-    // Both calls START here, synchronously, before the first await.
+    // All three calls START here, synchronously, before the first await. Story 3.18 (DL6 (a)): the next-step read too — else
+    // the member lands on Home after joining and still sees "Finish joining" (the 3.17 device-pass bug, for the new card).
     const refetched = Promise.all([
       client.invalidateQueries({ queryKey: vyawasthaShulkStatusKey }),
       client.invalidateQueries({ queryKey: lockInStatusKey }),
+      client.invalidateQueries({ queryKey: joiningNextStepKey }),
     ])
     const deadline = new Promise<void>((resolve) => {
       timer = setTimeout(resolve, waitMs)

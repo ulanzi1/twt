@@ -10,6 +10,9 @@
 // then asserts both keys are gone from the cache AND from what the next whole-client persist would write (`dehydrate`).
 // Stubbed: the transport, SecureStore (`lib/session` — its two handler registrations are CAPTURED so the legs can fire them),
 // the language sync, and the native / navigator primitives (the 3.13a harness).
+// ⭐ Story 3.18 (DL6 (b), AC7) — the joining next-step read (`['member', 'joining-next-step']`) is the THIRD key cleared on the
+// same four paths: member A's "Continue joining" step must never reach member B on a shared phone (a field worker helping two
+// people). Each leg now seeds it too and asserts it gone; the source pin names the third clear.
 import '@testing-library/jest-dom/vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -55,6 +58,7 @@ vi.mock('react-native', () => ({
 }))
 vi.mock('expo-router', () => ({ useFocusEffect: () => undefined, useRouter: () => ({ push: () => undefined }) }))
 
+import { joiningNextStepKey } from '../../components/fee/useJoiningNextStepQuery'
 import { vyawasthaShulkStatusKey } from '../../components/fee/useVyawasthaShulkStatusQuery'
 import { lockInStatusKey } from '../../components/lock-in/useLockInClockQuery'
 import { queryClient } from '../../lib/query-client'
@@ -77,10 +81,11 @@ const has = (key: readonly unknown[]) => queryClient.getQueryCache().find({ quer
 /** What the next whole-client persist (PersistQueryClientProvider → MMKV) would write. */
 const persistedKeys = () => dehydrate(queryClient).queries.map((q) => JSON.stringify(q.queryKey))
 
-/** Member A's phone: the two fee-related reads are cached (as Home leaves them), plus a control that must survive. */
+/** Member A's phone: the three joining reads are cached (as Home leaves them), plus a control that must survive. */
 function seedMemberA(): void {
   queryClient.setQueryData(vyawasthaShulkStatusKey, { paid: false, lockInEntered: true, outstanding: [], feeOptional: true })
   queryClient.setQueryData(lockInStatusKey, { state: 'lock-in', lockIn: null })
+  queryClient.setQueryData(joiningNextStepKey, { nextStep: 'medical' })
   queryClient.setQueryData(CONTROL_KEY, { paid_through: null, days_until_lapse: null })
 }
 function expectBothGone(label: string): void {
@@ -88,6 +93,10 @@ function expectBothGone(label: string): void {
   expect(has(lockInStatusKey), `${label}: the lock-in-status read is gone from the cache`).toBe(false)
   expect(queryClient.getQueryData(vyawasthaShulkStatusKey), label).toBeUndefined()
   expect(queryClient.getQueryData(lockInStatusKey), label).toBeUndefined()
+  // Story 3.18 (DL6 (b)) — A's next step is gone too.
+  expect(has(joiningNextStepKey), `${label}: the joining next-step read is gone from the cache`).toBe(false)
+  expect(queryClient.getQueryData(joiningNextStepKey), label).toBeUndefined()
+  expect(persistedKeys(), label).not.toContain(JSON.stringify(joiningNextStepKey))
   // … and from what the next persist writes (the 7-day MMKV copy is rebuilt from the cache).
   expect(persistedKeys(), label).not.toContain(JSON.stringify(vyawasthaShulkStatusKey))
   expect(persistedKeys(), label).not.toContain(JSON.stringify(lockInStatusKey))
@@ -111,10 +120,11 @@ afterEach(() => {
   queryClient.clear()
 })
 
-describe('Story 3.17 R3 — the fee-status and lock-in-status reads are cleared on ALL FOUR account-change paths', () => {
+describe('Story 3.17 R3 + Story 3.18 DL6 (b) — the fee-status, lock-in-status and joining next-step reads are cleared on ALL FOUR account-change paths', () => {
   it('⭐ signIn (a different member on the same phone)', async () => {
     seedMemberA()
     expect(persistedKeys()).toContain(JSON.stringify(vyawasthaShulkStatusKey)) // the control: the seed IS persisted-visible
+    expect(persistedKeys()).toContain(JSON.stringify(joiningNextStepKey))
     await act(() => ctx.current!.signIn(full(B)))
     expect(ctx.current!.session?.memberId).toBe(B)
     expectBothGone('signIn')
@@ -143,13 +153,18 @@ describe('Story 3.17 R3 — the fee-status and lock-in-status reads are cleared 
   })
 })
 
-describe('Story 3.17 R3 — source pins: the two clears sit beside the identity-check clear in each of the four paths', () => {
+describe('Story 3.17 R3 + Story 3.18 DL6 (b) — source pins: the three clears sit beside the identity-check clear in each of the four paths', () => {
   const session = readFileSync(join(__dirname, '..', '..', 'lib', 'session-context.tsx'), 'utf8')
-  it('each of the four `clearIdentityCheckNoticeCache(queryClient)` is followed by both new clears (and there are exactly four of each)', () => {
-    const pairs = [...session.matchAll(/clearIdentityCheckNoticeCache\(queryClient\)\s*\n\s*clearVyawasthaShulkStatusCache\(queryClient\)\s*\n\s*clearLockInStatusCache\(queryClient\)/g)]
-    expect(pairs).toHaveLength(4)
+  it('each of the four `clearIdentityCheckNoticeCache(queryClient)` is followed by the three clears (and there are exactly four of each)', () => {
+    const runs = [
+      ...session.matchAll(
+        /clearIdentityCheckNoticeCache\(queryClient\)\s*\n\s*clearVyawasthaShulkStatusCache\(queryClient\)\s*\n\s*clearJoiningNextStepCache\(queryClient\)\s*\n\s*clearLockInStatusCache\(queryClient\)/g,
+      ),
+    ]
+    expect(runs).toHaveLength(4)
     expect(session.match(/clearIdentityCheckNoticeCache\(queryClient\)/g)).toHaveLength(4)
     expect(session.match(/clearVyawasthaShulkStatusCache\(queryClient\)/g)).toHaveLength(4)
+    expect(session.match(/clearJoiningNextStepCache\(queryClient\)/g)).toHaveLength(4)
     expect(session.match(/clearLockInStatusCache\(queryClient\)/g)).toHaveLength(4)
   })
 })

@@ -42,6 +42,7 @@ import { clearKnownPeopleCache } from '../components/known-people/known-people-c
 import { clearAnnouncementChannelsCache } from '../components/announcement-channels/useAnnouncementChannelsQuery'
 import { clearIdentityCheckNoticeCache } from '../components/identity-check/useIdentityCheckNoticeQuery'
 // Story 3.17 code review R3 — the fee-status and lock-in-status reads are member data too (persisted 7 days, unscoped by account).
+import { clearJoiningNextStepCache } from '../components/fee/useJoiningNextStepQuery'
 import { clearVyawasthaShulkStatusCache } from '../components/fee/useVyawasthaShulkStatusQuery'
 import { clearLockInStatusCache } from '../components/lock-in/useLockInClockQuery'
 import { clearAnnouncementCardDismissal } from './announcement-channels-dismissal'
@@ -128,6 +129,7 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
       clearAnnouncementChannelsCache(queryClient)
       clearIdentityCheckNoticeCache(queryClient)
       clearVyawasthaShulkStatusCache(queryClient)
+      clearJoiningNextStepCache(queryClient)
       clearLockInStatusCache(queryClient)
       // Story 6.36e — the nominee marks (other members' names), the form session's matched contacts and pick.
       clearNomineeLinksCache(queryClient)
@@ -154,6 +156,7 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
       clearAnnouncementChannelsCache(queryClient)
       clearIdentityCheckNoticeCache(queryClient)
       clearVyawasthaShulkStatusCache(queryClient)
+      clearJoiningNextStepCache(queryClient)
       clearLockInStatusCache(queryClient)
       // Story 6.36e — the nominee marks (other members' names), the form session's matched contacts and pick.
       clearNomineeLinksCache(queryClient)
@@ -179,6 +182,7 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
     clearAnnouncementChannelsCache(queryClient)
     clearIdentityCheckNoticeCache(queryClient)
     clearVyawasthaShulkStatusCache(queryClient)
+    clearJoiningNextStepCache(queryClient)
     clearLockInStatusCache(queryClient)
     // Story 6.36e — the nominee marks (other members' names), the form session's matched contacts and pick.
     clearNomineeLinksCache(queryClient)
@@ -209,6 +213,7 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
     clearAnnouncementChannelsCache(queryClient)
     clearIdentityCheckNoticeCache(queryClient)
     clearVyawasthaShulkStatusCache(queryClient)
+    clearJoiningNextStepCache(queryClient)
     clearLockInStatusCache(queryClient)
     // Story 6.36e — the nominee marks (other members' names), the form session's matched contacts and pick.
     clearNomineeLinksCache(queryClient)

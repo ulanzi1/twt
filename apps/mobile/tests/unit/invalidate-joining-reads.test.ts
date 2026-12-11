@@ -1,5 +1,5 @@
 // Story 3.17 code review R6 — `invalidateJoiningReads` (components/fee): the "I just joined" refresh that BOTH joining screens
-// call before going home. It must (1) START both invalidations before it returns control (the 2026-11-28 device-pass fix —
+// call before going home. It must (1) START all three invalidations (Story 3.18 DL6 (a) added the joining next-step read) before it returns control (the 2026-11-28 device-pass fix —
 // Home must not show "Finish joining" after the member joined), (2) wait for Home's REAL refetches, (3) wait for them for a
 // BOUNDED time only (a hung read must not hold a member the server already recorded), (4) never throw, (5) leave no timer.
 // Real QueryClient + real observers (a mounted Home) — only the clock is faked, in the legs that need it.
@@ -8,13 +8,14 @@ import { join } from 'node:path'
 import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-// The helper only needs the two QUERY KEYS, which live beside the hooks that import the transport — stubbed (it pulls in react-native).
+// The helper only needs the three QUERY KEYS, which live beside the hooks that import the transport — stubbed (it pulls in react-native).
 vi.mock('../../lib/member-api', () => ({ memberAuth: {} }))
 
 import { invalidateJoiningReads, JOINING_READS_WAIT_MS } from '../../components/fee/invalidate-joining-reads'
 
 const FEE = ['member', 'vyawastha-shulk-status'] as const
 const LOCK = ['member', 'lock-in-status'] as const
+const NEXT = ['member', 'joining-next-step'] as const
 const never = <T,>() => new Promise<T>(() => undefined)
 
 const clients: QueryClient[] = []
@@ -28,39 +29,42 @@ afterEach(() => {
   for (const c of clients.splice(0)) c.clear()
 })
 
-/** Home's two reads, mounted: each observer is a real subscriber, so an invalidation makes a REAL refetch. */
+/** Home's three reads, mounted: each observer is a real subscriber, so an invalidation makes a REAL refetch. */
 async function mountHome(client: QueryClient, opts: { hangAfterFirst?: boolean } = {}) {
-  const calls = { fee: 0, lock: 0 }
+  const calls = { fee: 0, lock: 0, next: 0 }
   const watch = (key: readonly string[], bump: () => number) =>
     new QueryObserver(client, {
       queryKey: key,
       staleTime: Infinity,
       queryFn: () => (bump() > 1 && opts.hangAfterFirst ? never<object>() : Promise.resolve({})),
     }).subscribe(() => undefined)
-  const stops = [watch(FEE, () => ++calls.fee), watch(LOCK, () => ++calls.lock)]
-  await vi.waitFor(() => expect(calls).toEqual({ fee: 1, lock: 1 }))
+  const stops = [watch(FEE, () => ++calls.fee), watch(LOCK, () => ++calls.lock), watch(NEXT, () => ++calls.next)]
+  await vi.waitFor(() => expect(calls).toEqual({ fee: 1, lock: 1, next: 1 }))
   await vi.waitFor(() => expect(client.getQueryState(LOCK)?.status).toBe('success'))
+  await vi.waitFor(() => expect(client.getQueryState(NEXT)?.status).toBe('success'))
   return { calls, stop: () => stops.forEach((s) => s()) }
 }
 
 describe('invalidateJoiningReads (R6)', () => {
-  it('STARTS both invalidations synchronously — before the first await (so a caller that navigates next has already marked them)', () => {
+  it('STARTS all three invalidations synchronously — before the first await (so a caller that navigates next has already marked them)', () => {
     const client = makeClient()
     const spy = vi.spyOn(client, 'invalidateQueries')
     const done = invalidateJoiningReads(client)
-    expect(spy).toHaveBeenCalledTimes(2) // no await has happened yet
+    expect(spy).toHaveBeenCalledTimes(3) // no await has happened yet
     expect(spy).toHaveBeenCalledWith({ queryKey: FEE })
     expect(spy).toHaveBeenCalledWith({ queryKey: LOCK })
+    expect(spy).toHaveBeenCalledWith({ queryKey: NEXT }) // Story 3.18 DL6 (a) — else Home shows "Finish joining" after joining
     return done
   })
 
-  it('waits for Home’s REAL refetches: when it returns both mounted reads have been re-fetched and are fresh', async () => {
+  it('waits for Home’s REAL refetches: when it returns all three mounted reads have been re-fetched and are fresh', async () => {
     const client = makeClient()
     const home = await mountHome(client)
     await invalidateJoiningReads(client)
-    expect(home.calls).toEqual({ fee: 2, lock: 2 })
+    expect(home.calls).toEqual({ fee: 2, lock: 2, next: 2 })
     expect(client.getQueryState(FEE)?.isInvalidated).toBe(false)
     expect(client.getQueryState(LOCK)?.isInvalidated).toBe(false)
+    expect(client.getQueryState(NEXT)?.isInvalidated).toBe(false)
     home.stop()
   })
 
@@ -74,7 +78,7 @@ describe('invalidateJoiningReads (R6)', () => {
     })
     await vi.advanceTimersByTimeAsync(JOINING_READS_WAIT_MS - 1)
     expect(settled).toBe(false) // inside the bound — still waiting on the hung read
-    expect(home.calls).toEqual({ fee: 2, lock: 2 }) // … which WAS started
+    expect(home.calls).toEqual({ fee: 2, lock: 2, next: 2 }) // … which WAS started
     await vi.advanceTimersByTimeAsync(1)
     await done
     expect(settled).toBe(true)

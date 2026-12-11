@@ -3,26 +3,29 @@
 // EXECUTED against a REAL `QueryClient` and the REAL `t()` in a switchable locale. Stubbed: the transport, the router,
 // react-native's Linking / ScrollView and the tamagui primitives (the mock FORWARDS the a11y props — #71 (d)).
 //   · (a) "Membership fee": lock-in-or-past with `paid: false` ⇒ shown, opens `(fee)/joining-fee`; paid ⇒ nothing;
-//   · (b) "Finish joining": ONLY `feeOptional: true` + `pending-fee` ⇒ shown, opens the payment step; required ⇒ never;
-//     `pending-kyc` ⇒ never; a failed read ⇒ nothing;
+//   · (b) "Finish joining" — REWRITTEN by Story 3.18 (DL1): any member whose next step is not `null` (`pending-kyc` and
+//     `pending-fee`, the fee switch ON and OFF) ⇒ shown, opening `/(signup)/<nextStep>`; `null`, loading or failed ⇒ nothing;
 //   · the widget: `lock_in.rationale_unpaid` iff `paid: false`; today's line otherwise — also while loading / failed;
 //   · paying on `(fee)/joining-fee` invalidates both reads: the card disappears and the widget's line changes, ⛔ a restart.
 import '@testing-library/jest-dom/vitest'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createElement } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MEMBER_JOINING_NEXT_STEPS } from '@twt/contracts'
 import { t as realT } from '@twt/i18n'
 
 type Status = { paid: boolean; lockInEntered: boolean; outstanding: string[]; feeOptional: boolean }
+type Next = { nextStep: string | null }
 type LockIn = { state: string; lockIn: { daysRemaining: number; unlockDate: string; clauseId: string } | null }
 
 const mock = vi.hoisted(() => ({
   locale: 'en' as 'en' | 'hi',
   status: vi.fn<() => Promise<Status>>(),
   lockIn: vi.fn<() => Promise<LockIn>>(),
+  next: vi.fn<() => Promise<Next>>(),
   intent: vi.fn(),
   confirm: vi.fn(),
   push: vi.fn(),
@@ -33,6 +36,7 @@ vi.mock('../../lib/member-api', () => ({
   memberAuth: {
     vyawasthaShulkStatus: () => mock.status(),
     memberLockInStatus: () => mock.lockIn(),
+    memberJoiningNextStep: () => mock.next(),
     vyawasthaShulkIntent: () => mock.intent(),
     vyawasthaShulkConfirm: (...a: unknown[]) => mock.confirm(...a),
   },
@@ -75,12 +79,12 @@ vi.mock('tamagui', async () => {
 })
 
 import JoiningFeeScreen from '../../app/(fee)/joining-fee'
-import { FINISH_JOINING_HREF, JOINING_FEE_HREF, JoiningFeeHomeCard } from '../../components/fee/JoiningFeeHomeCard'
+import { invalidateJoiningReads } from '../../components/fee/invalidate-joining-reads'
+import { FINISH_JOINING_HREFS, JOINING_FEE_HREF, JoiningFeeHomeCard } from '../../components/fee/JoiningFeeHomeCard'
 import { LockInClockWidget } from '../../components/lock-in/LockInClockWidget'
 
 const tr = (key: string) => realT(key, undefined, { locale: mock.locale, namespace: 'common' })
 const LOCKED: LockIn = { state: 'lock-in', lockIn: { daysRemaining: 12, unlockDate: '2026-12-10T00:00:00.000Z', clauseId: 'niy.lock-in.policy' } }
-const PENDING_FEE: LockIn = { state: 'pending-fee', lockIn: null }
 const st = (over: Partial<Status>): Status => ({ paid: false, lockInEntered: true, outstanding: [], feeOptional: true, ...over })
 const never = <T,>() => new Promise<T>(() => undefined)
 
@@ -91,7 +95,9 @@ const app = (...els: React.ReactElement[]) =>
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } })
   mock.locale = 'en'
-  for (const f of [mock.status, mock.lockIn, mock.intent, mock.confirm, mock.push, mock.replace]) f.mockReset()
+  for (const f of [mock.status, mock.lockIn, mock.next, mock.intent, mock.confirm, mock.push, mock.replace]) f.mockReset()
+  // Story 3.18 — a joined member's next step is `null` (card (a)'s legs, unchanged, run with it).
+  mock.next.mockResolvedValue({ nextStep: null })
 })
 afterEach(() => cleanup())
 
@@ -131,43 +137,120 @@ describe('Story 3.17 — card (a) "Membership fee" (DL6 (a))', () => {
   })
 })
 
-describe('Story 3.17 — card (b) "Finish joining" (DL6 (b))', () => {
-  it('fee optional + pending-fee ⇒ the card, opening the payment step', async () => {
-    mock.status.mockResolvedValue(st({ lockInEntered: false, feeOptional: true }))
-    mock.lockIn.mockResolvedValue(PENDING_FEE)
-    app(createElement(JoiningFeeHomeCard))
-    expect(await screen.findByText(tr('finish_joining.card_title'))).toBeInTheDocument()
-    expect(screen.getByText(tr('finish_joining.card_body'))).toBeInTheDocument()
-    const cta = screen.getByTestId('finish_joining-card-cta')
-    expect(cta).toHaveAttribute('aria-label', tr('finish_joining.card_cta'))
-    expect(cta).toHaveAttribute('data-hint', tr('finish_joining.card_cta_hint'))
-    expect(cta).toHaveAttribute('data-accessible', 'true') // R57 — family 13 (a)
-    fireEvent.click(cta)
-    expect(mock.push).toHaveBeenCalledWith(FINISH_JOINING_HREF)
-    expect(FINISH_JOINING_HREF).toBe('/(signup)/payment')
-  })
+describe('Story 3.18 — card (b) "Finish joining", generalised (DL1, DL5; AC3) — REWRITTEN: 3.17 showed it only for fee-optional + pending-fee, opening payment', () => {
+  // Each step the server can name, as the state it belongs to — the card reads ONLY `nextStep` (⛔ the state, ⛔ the switch).
+  const STEPS = [
+    ['tc', 'pending-kyc'],
+    ['assisted', 'pending-kyc'],
+    ['kyc', 'pending-kyc'],
+    ['workplace', 'pending-fee'],
+    ['nominees', 'pending-fee'],
+    ['medical', 'pending-fee'],
+    ['payment', 'pending-fee'],
+  ] as const
 
-  for (const [label, s, l] of [
-    ['the fee REQUIRED', st({ lockInEntered: false, feeOptional: false }), PENDING_FEE],
-    ['pending-kyc (steps before the payment step)', st({ lockInEntered: false, feeOptional: true }), { state: 'pending-kyc', lockIn: null }],
-  ] as const) {
-    it(`${label} ⇒ never`, async () => {
-      mock.status.mockResolvedValue(s)
-      mock.lockIn.mockResolvedValue(l)
-      app(createElement(JoiningFeeHomeCard))
-      await waitFor(() => expect(client.getQueryState(['member', 'lock-in-status'])?.status).toBe('success'))
-      await waitFor(() => expect(client.getQueryState(['member', 'vyawastha-shulk-status'])?.status).toBe('success'))
-      expect(screen.queryByTestId('finish_joining-card')).toBeNull()
-      expect(screen.queryByTestId('fee_later-card')).toBeNull()
-    })
+  for (const [step, state] of STEPS) {
+    for (const feeOptional of [true, false]) {
+      it(`${state}, next step \`${step}\`, the fee ${feeOptional ? 'optional (switch OFF)' : 'REQUIRED (switch ON)'} ⇒ the card, opening /(signup)/${step}`, async () => {
+        mock.status.mockResolvedValue(st({ lockInEntered: false, paid: false, feeOptional }))
+        mock.next.mockResolvedValue({ nextStep: step })
+        app(createElement(JoiningFeeHomeCard))
+        expect(await screen.findByText(tr('finish_joining.card_title'))).toBeInTheDocument()
+        expect(screen.getByText(tr('finish_joining.card_body'))).toBeInTheDocument()
+        const cta = screen.getByTestId('finish_joining-card-cta')
+        expect(cta).toHaveAttribute('aria-label', tr('finish_joining.card_cta'))
+        expect(cta).toHaveAttribute('data-hint', tr('finish_joining.card_cta_hint'))
+        expect(cta).toHaveAttribute('data-accessible', 'true') // R57 — family 13 (a)
+        fireEvent.click(cta)
+        expect(mock.push).toHaveBeenCalledWith(`/(signup)/${step}`)
+        expect(FINISH_JOINING_HREFS[step]).toBe(`/(signup)/${step}`)
+        // At most one card: a person who has not joined never sees (a).
+        expect(screen.queryByTestId('fee_later-card')).toBeNull()
+      })
+    }
   }
 
-  it('a failed status read ⇒ nothing', async () => {
-    mock.status.mockRejectedValue(new Error('down'))
-    mock.lockIn.mockResolvedValue(PENDING_FEE)
+  it('the told line (`-579` T2) — the button says "Continue joining" (EN)', () => {
+    expect(realT('finish_joining.card_cta', undefined, { locale: 'en', namespace: 'common' })).toBe('Continue joining')
+  })
+
+  it('⛔ the lock-in clock read: the card never asks for it (DL1 — the next step alone decides)', async () => {
+    mock.status.mockResolvedValue(st({ lockInEntered: false, feeOptional: true }))
+    mock.next.mockResolvedValue({ nextStep: 'medical' })
     app(createElement(JoiningFeeHomeCard))
-    await waitFor(() => expect(client.getQueryState(['member', 'vyawastha-shulk-status'])?.status).toBe('error'))
+    expect(await screen.findByTestId('finish_joining-card')).toBeInTheDocument()
+    expect(mock.lockIn).not.toHaveBeenCalled()
+  })
+
+  it('the status read FAILED but the next step answered ⇒ card (b) still shows (it does not depend on the fee read)', async () => {
+    mock.status.mockRejectedValue(new Error('down'))
+    mock.next.mockResolvedValue({ nextStep: 'nominees' })
+    app(createElement(JoiningFeeHomeCard))
+    expect(await screen.findByTestId('finish_joining-card')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('finish_joining-card-cta'))
+    expect(mock.push).toHaveBeenCalledWith('/(signup)/nominees')
+  })
+
+  it('`nextStep: null` (joined) ⇒ nothing', async () => {
+    mock.status.mockResolvedValue(st({ paid: true, lockInEntered: true }))
+    mock.next.mockResolvedValue({ nextStep: null })
+    app(createElement(JoiningFeeHomeCard))
+    await waitFor(() => expect(client.getQueryState(['member', 'joining-next-step'])?.status).toBe('success'))
+    await waitFor(() => expect(client.getQueryState(['member', 'vyawastha-shulk-status'])?.status).toBe('success'))
     expect(screen.queryByTestId('finish_joining-card')).toBeNull()
+    expect(screen.queryByTestId('fee_later-card')).toBeNull()
+  })
+
+  it('DL5 — the next-step read LOADING ⇒ nothing', async () => {
+    mock.status.mockResolvedValue(st({ lockInEntered: false }))
+    mock.next.mockImplementation(() => never<Next>())
+    app(createElement(JoiningFeeHomeCard))
+    await waitFor(() => expect(client.getQueryState(['member', 'vyawastha-shulk-status'])?.status).toBe('success'))
+    expect(client.getQueryState(['member', 'joining-next-step'])?.status).toBe('pending')
+    expect(screen.queryByTestId('finish_joining-card')).toBeNull()
+    expect(screen.queryByTestId('fee_later-card')).toBeNull()
+  })
+
+  it('DL5 — the next-step read FAILED ⇒ nothing (also when an earlier read had answered a step)', async () => {
+    mock.status.mockResolvedValue(st({ lockInEntered: false }))
+    mock.next.mockRejectedValue(new Error('down'))
+    const { unmount } = app(createElement(JoiningFeeHomeCard))
+    await waitFor(() => expect(client.getQueryState(['member', 'joining-next-step'])?.status).toBe('error'))
+    expect(screen.queryByTestId('finish_joining-card')).toBeNull()
+    unmount()
+    // A refetch that fails keeps TanStack's last data — the card must still hide (DL5: a failed read ⇒ no card).
+    client.clear()
+    mock.next.mockReset().mockResolvedValueOnce({ nextStep: 'medical' }).mockRejectedValue(new Error('down'))
+    app(createElement(JoiningFeeHomeCard))
+    expect(await screen.findByTestId('finish_joining-card')).toBeInTheDocument()
+    await act(async () => {
+      await client.refetchQueries({ queryKey: ['member', 'joining-next-step'] })
+    })
+    await waitFor(() => expect(client.getQueryState(['member', 'joining-next-step'])?.status).toBe('error'))
+    expect(client.getQueryData(['member', 'joining-next-step'])).toEqual({ nextStep: 'medical' }) // the stale data IS there
+    expect(screen.queryByTestId('finish_joining-card')).toBeNull()
+  })
+
+  it('the step map: exactly the server\'s seven steps (⛔ `whatsapp`), each a real (signup) screen', () => {
+    expect(Object.keys(FINISH_JOINING_HREFS)).toEqual([...MEMBER_JOINING_NEXT_STEPS])
+    expect(Object.keys(FINISH_JOINING_HREFS)).not.toContain('whatsapp')
+    for (const href of Object.values(FINISH_JOINING_HREFS)) {
+      const screenFile = join(__dirname, '..', '..', 'app', `${href.slice(1)}.tsx`)
+      expect(existsSync(screenFile), screenFile).toBe(true)
+    }
+  })
+
+  it('⭐ AC4 / DL6 (a) — after joining, the "I just joined" refresh refetches the next step: the card is gone on Home, ⛔ a restart', async () => {
+    let joined = false
+    mock.status.mockImplementation(async () => st({ paid: true, lockInEntered: joined }))
+    mock.next.mockImplementation(async () => ({ nextStep: joined ? null : 'payment' }))
+    app(createElement(JoiningFeeHomeCard))
+    expect(await screen.findByTestId('finish_joining-card')).toBeInTheDocument()
+    joined = true
+    await act(async () => {
+      await invalidateJoiningReads(client)
+    })
+    await waitFor(() => expect(screen.queryByTestId('finish_joining-card')).toBeNull())
     expect(screen.queryByTestId('fee_later-card')).toBeNull()
   })
 })

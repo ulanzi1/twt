@@ -136,6 +136,8 @@ const {
   MemberAssistedCodeRequest,
   MemberAssistedCodeResponse,
   MemberAssistedCodeStatusResponse,
+  // Story 3.18 — the step a person who has not joined stopped at (the Home "Finish joining" card).
+  MemberJoiningNextStepResponse,
 } = await import('../src/members/index.js');
 // Story 3.6a — the member-facing T&C read/accept DTOs (the signup wizard's `tc` step; the SECOND
 // consent-registry consumer). The MEMBER surface, distinct from the trustee authoring contracts.
@@ -2953,6 +2955,28 @@ registry.registerPath({
     401: vyawasthaShulkAuth,
     409: errorResponse('Three distinct causes, each its own code: the member is not found (vyawastha_shulk.member_not_found); the member is in a terminal state (vyawastha_shulk.member_terminal); the fee is required in this Pariwar and the member has not yet joined (vyawastha_shulk.fee_required). Precedence: a terminal member is refused first, then a member already in lock-in or past gets 200 (lockInEntered: true, nothing emitted) EVEN WHERE the fee is now required — that answer takes precedence over fee_required, which refuses only a member who would JOIN. Separately, a concurrent write to the member’s event stream that the joining act lost to answers 409 member.stream_concurrency_conflict (retry; nothing written)'),
     503: errorResponse('The lock-in policy is not provisioned (lock_in.policy_unavailable), or the switch cannot be read (vyawastha_shulk.fee_switch_unavailable)'),
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+
+// ── Story 3.18 — the step a person who has not joined stopped at (DL3) ────────────────────────────────
+// The ONE member-home read with an OpenAPI entry (the module's other reads have none — `-509`); DL3 gives this one an entry like
+// `/vyawastha-shulk/status`, the joining read it sits beside on the Home screen.
+const MemberJoiningNextStepResponseSchema = MemberJoiningNextStepResponse.openapi('MemberJoiningNextStepResponse');
+registry.register('MemberJoiningNextStepResponse', MemberJoiningNextStepResponseSchema);
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/member/joining/next-step',
+  summary: 'Signup — the step the member stopped at while joining (Story 3.18)',
+  description:
+    'The first joining step the session’s member has not finished, in the wizard’s order (tc, assisted, kyc, ' +
+    'workplace, nominees, medical, payment), or null once the member has joined (lock-in or past) or is terminal. ' +
+    'A member in pending-kyc or pending-fee has not joined — also one who paid while a step was missing. The ' +
+    'app’s Home card "Finish joining" opens this step. Read-only (no audit line, nothing written); ' +
+    'Cache-Control: no-store. Requires a member session.',
+  tags: ['member-home'],
+  responses: {
+    200: { description: 'The next step, or null', content: jsonOf(MemberJoiningNextStepResponseSchema) },
+    401: errorResponse('Authentication required'),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 

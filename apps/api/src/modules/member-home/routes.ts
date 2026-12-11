@@ -5,7 +5,12 @@
 // Session-guarded → automatically covered by the Story 1.14 login-wall CI gate; NOT added to the
 // allowlist (it is NOT public).
 
-import { MemberHomeSectionsResponse, MemberIdentityCheckNoticeResponse, MemberLockInStatusResponse } from '@twt/contracts';
+import {
+  MemberHomeSectionsResponse,
+  MemberIdentityCheckNoticeResponse,
+  MemberJoiningNextStepResponse,
+  MemberLockInStatusResponse,
+} from '@twt/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 
@@ -41,6 +46,18 @@ export function registerMemberHomeRoutes(app: FastifyInstance, deps: AppDeps): v
       preHandler: [memberSession],
     },
     h.identityCheckNotice,
+  );
+
+  // Story 3.18 (DL3) — the step the member stopped at while joining (the Home "Finish joining" card). The `identity-check-notice`
+  // route options: session-guarded ⇒ the login-wall gate covers it; ⛔ on the public allowlist; ⛔ rate limit (as there). Unlike the
+  // two reads above it HAS an OpenAPI entry (DL3, like `/vyawastha-shulk/status`).
+  r.get(
+    '/api/v1/member/joining/next-step',
+    {
+      schema: { response: { 200: MemberJoiningNextStepResponse }, tags: [MEMBER_HOME_TAG] },
+      preHandler: [memberSession],
+    },
+    h.joiningNextStep,
   );
 
   // Story 12.4 (Decision `2026-12-02-542` QE10) — is there an offers section on the member's home right now? ONE boolean. Session-

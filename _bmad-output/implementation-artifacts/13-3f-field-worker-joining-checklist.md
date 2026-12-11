@@ -69,6 +69,12 @@ so that I go and help with the step they are stuck on — and gently ask for the
   (whose member words, in its Policy meaning, were *"whether your identity was checked, your fee paid"*) under `-579` item 1's own delegation; it is TOLD to the Panel in
   Task 0.5's note.
 
+- **[`-581`](../../.decision-log.md#decision-2026-12-11-581) C — a person the Trust has removed (reopened v1.13; Panel: *"by DR and KB / option C"*).** One extra line on that person's entry — *"Membership: no
+  longer a member"* / *"सदस्यता: अब सदस्य नहीं हैं"* (BigDev read the Hindi: *"yes, hindi is fine"*) — ⛔ the reason, who or when, and NO days-left countdown
+  (the fee line falls to its plain existing wording). **Narrows `-579` Q4 A by name, for a removed person only.** Not covered: reinstatement,
+  removed-then-erased (the author's readings, DL8, BigDev confirmed), the identity word (unchanged), earnings (Story 13.5), whether a removed person
+  can still pay. Told T1 (the closed photos-route case, `-580`): no objection recorded — silence, ⛔ approval.
+
 ## §0 — whose decisions
 
 - **The Panel's (ruled):** every word and fact above. ⛔ add a step, a state, or a word beyond the singular/plural inflection of a ruled
@@ -83,6 +89,9 @@ so that I go and help with the step they are stuck on — and gently ask for the
   their identity (never why — `-580`), and how many days are left for the fee; the worker no longer sees whether the person has paid a contribution. `feeDaysLeft` is display only — ⛔ read by any member
   gate or by pay (a worker's pay is 13.4's `standing`, which Story 13.5 reuses; `-578` / `-522` F4 A put no deadline on the member).
   Checked against the Niyamavali: not applicable — no member predicate.
+  **Reopened v1.13 (`-581`):** the disclosure now also includes that the Trust has removed the person (never why, who or when). Still no member predicate —
+  `removed` is read by no member gate and no pay logic. *In the member's terms (`-581`):* **"If the Trust removes you from membership, the field worker
+  whose code you used sees that you are no longer a member — never why."**
 
 ## Decisions (DL) — the author's, for BigDev to confirm at Task 0.2
 
@@ -578,6 +587,62 @@ would FAIL it loudly, ⛔ never pass it vacuously.
 
 Nothing was run by the three review layers; CR2's mutant and live-DB results are the story's own, not re-run here. Status stays `review`.
 
+### Review Findings — round 4 (2026-12-11), a FOCUSED review of the v1.13 build (`-581` C: the removed-person line)
+
+Review of `git diff 54a818e8..HEAD` (21 files, +189 / −29; `openapi/v1.yaml` +7 / −1) plus the `-581` records and the v1.14 device-pass
+claims; BigDev chose **1 — re-run code review**; Blind Hunter + Edge Case Hunter + Acceptance Auditor, all three completed. The Auditor
+RECOMPUTED both capability-bar hashes (equal to the pins), re-measured the flag description (509 ≤ 512), compared the Hindi by script with
+the decision log (byte-identical) and found **no AC violation, no unbuilt "not covered" item, no high or medium finding**. Round 1–3's items
+and CR2-D1..D3 are not re-raised. **0 decision-needed, 7 patch, 1 defer, 4 dismissed** (all LOW; text, tests and records only).
+
+- [x] [Review][Patch] **13.3f-CR4-P1 (LOW) — Two comments now say the opposite of the code, and the tests they sit in do not assert it.**
+  [`apps/api/tests/integration/field-worker-people.spec.ts:701`; `packages/domain/tests/integration/member-attribution/read.spec.ts:469-471`]
+  "the seeded `member.moderation.terminated` event is read by nothing in this route" — the route now reads it to set `removed`. The terminated
+  person in each test (`Tara Kumari Devi`, `terminatedOnly`) is `removed: true` but asserted only by `toMatchObject({ name })`. Reword both
+  comments (a terminated overlay still hides no NAME and no LINE — it sets `removed`), and add `removed: true` to those two assertions. (blind + auditor)
+- [x] [Review][Patch] **13.3f-CR4-P2 (LOW) — Six comments still say "ten fields"; the line has eleven.**
+  [`apps/mobile/lib/field-worker-people-snapshot.ts:19`; `apps/mobile/tests/unit/field-worker-people-snapshot.test.ts:4`;
+  `packages/contracts/tests/field-worker-self.test.ts:4`; `apps/api/tests/integration/field-worker-people.spec.ts:8`;
+  `packages/api-client/tests/field-worker-people-client.test.ts:3`; `packages/domain/tests/member-attribution/withheld-columns.test.ts:93`] Text only. (auditor + triage grep)
+- [x] [Review][Patch] **13.3f-CR4-P3 (LOW) — The "ONE 30-day window" lockstep is now conditional on "not removed", and says so nowhere.**
+  [`packages/domain/tests/integration/attribution-code/brought-in.spec.ts:412`] For a removed person the worker's `feeDaysLeft` is `null` while 13.4's
+  officer standing can still say `can_still_meet` — deliberate (`-581`: the worker's line only; the officers' list is not covered). The leg seeds no
+  removed person. Qualify the comment ("for a person who is not removed; `-581` ends the countdown on the worker's line only"); no new fixture. (blind + edge)
+- [x] [Review][Patch] **13.3f-CR4-P4 (LOW) — `identity-step.ts`'s header and doc block describe only the identity word; the function now also answers `removed`.**
+  [`packages/domain/src/member-attribution/identity-step.ts` header and `readAttributedIdentitySteps`] Add the sentence (DL8: the member's latest
+  moderation action is `terminate`, read from the SAME statement). Comment only. (blind)
+- [x] [Review][Patch] **13.3f-CR4-P5 (LOW) — The offline copy's header records the stale-erasure cost but not the stale-removal cost.**
+  [`apps/mobile/lib/field-worker-people-snapshot.ts` header] The copy keeps `removed` for its whole 24 hours: a person restored after the copy was
+  written still reads "no longer a member" offline, and a person removed afterwards still shows a countdown. Inherent to an offline copy (names
+  are the only thing it ages); record it beside the `-564` erasure line. Comment only. (edge)
+- [x] [Review][Patch] **13.3f-CR4-P6 (LOW) — Two code comments say BigDev's confirmation of the second flag-text edit "is asked at Task 6.0".**
+  [`packages/domain/tests/feature-flags/capability-bar.test.ts:235,321`] The story (Task 6.0) is the honest one: it was ⛔ asked, and is owed at this
+  review. Reword both to "confirmation OWED at review". Comment only. (auditor)
+- [x] [Review][Patch] **13.3f-CR4-P7 (LOW) — Records: the story's front matter was not carried to v1.13; the ledger says "x6" mutants (five are recorded); CR2-D3 ends on the stale line.**
+  (a) the story's "What the Panel ruled" has no `-581` block, its "Policy meaning (AI-10-1)" paragraph lacks the member-terms sentence (*"If the Trust removes
+  you from membership, the field worker whose code you used sees that you are no longer a member — never why."*), and its Completion Notes still say
+  "strict ten-field line" / "description (486 ≤ 512)" with no Task 6 entry; (b) ledger `2026-12-11y` "Mutants x6" → five (Task 6.4 lists five);
+  (c) `deferred-work.md` CR2-D3: the older "RULED … ⛔ the BUILD is not done" line is last — mark it superseded by the BUILT line. (auditor)
+- [x] [Review][Defer] **13.3f-CR4-D1 — The home counts and 13.4's officer standing still include / ignore a removed person.**
+  [`packages/domain/src/member-attribution/read.ts` `countAttributedForCode`; `attribution-code/brought-in.ts` `standingSql`] — deferred: `-581` rules the
+  worker's LINE only (the counts are aggregates, no person is named, the officers' list was not asked). A removed person who is identity-checked or paid
+  still counts toward "identity checked" / "fee paid" / "used your code". Whether a removed person counts for earnings is Story 13.5's. Trigger: the 13.5
+  design, or a Panel note on the officers' list.
+
+Dismissed (4, not written as items): `removed ⇒ feeDaysLeft null` not enforced by the contract or the offline copy's validator (a refine would turn a
+domain slip into a 500 on the whole page; the domain legs pin it); the "latest moderation event, not the fold" reading for an illegal stream such as
+terminated-then-suspended (the write path rejects it before any append; the same `moderationStatusOf` already decides the identity word); the removed
+line starting flush left under rows whose text is indented (DL8 says "no icon", BigDev chose it from the dialog and the device pass showed it; alignment is
+unspecified and cosmetic — say if you want it indented); the per-page statement's duplicate ids (harmless — a Map keyed by member id).
+
+- **Fixed (CR4-P1..P7, BigDev: "1 — apply every patch"):** the two stale "read by nothing in this route" comments are reworded and the terminated person's `removed: true`
+  (and the erased-from-terminated person's `removed: false`) is now asserted in the API and domain specs; "ten fields" → eleven in six places; the brought-in lockstep comment says
+  it is for a person who is not removed; `identity-step.ts`'s header says it also answers `removed`; the offline copy's header records the 24 h staleness of `removed`; the two
+  `capability-bar.test.ts` comments say the confirmation is OWED at review; this story gains the `-581` block, the member-terms sentence and a Task 6 Completion/Debug note; the
+  ledger says five mutants; `deferred-work.md` CR2-D3's older line is marked superseded. Comments, two assertions and records only — no production line.
+
+Nothing was run by the three review layers (the Auditor ran one read-only hash script). The build's own results are Task 6.4 / v1.14. Status stays `review`.
+
 ## Dev Notes
 
 - Read first: `packages/domain/src/member-attribution/read.ts` (the exported builders, `TODAY_IST_SQL`, `feeOf`, the name window,
@@ -659,6 +724,11 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 13.3f`, 2026-12-11, in the 
   contracts `field-worker-self` 37, API lockstep + counts 22, api-client 4, i18n 137, mobile 3516. Typecheck clean (domain, API with its
   4 GB script, mobile); lint clean on every touched file; microcopy gate green.
 
+- **Task 6 (v1.13) — Debug Log.** `npx pnpm` tried to install a pnpm into the npx cache (harmless; the workspace's own `pnpm` is on PATH) — typechecks were then run with
+  `node ../../node_modules/typescript/bin/tsc --noEmit` per package. The first `read.spec.ts` run after adding `removed` failed in two places, as intended: the
+  AC1 table's two TERMINATED rows and the AC5 full-line assertion expected `removed: false`. A partial records commit (a script aborted at an assertion, the commit
+  chain went through anyway) was caught at once and amended before anything was pushed.
+
 ### Completion Notes
 
 - **Domain (AC1–AC3):** `member-attribution/read.ts` — four NEW existence-only builders (`termsAcceptedSql`, `workplaceGivenSql`,
@@ -684,6 +754,11 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 13.3f`, 2026-12-11, in the 
 - **Records (Tasks 0.6, 5):** roster Row 64 — the ruling line (Task 0.6) and the build line; `deferred-work.md` — 13.3f-KD1 (the TELL,
   owed), KD2 (AC1 text), KD3 (not run on a device), KD4 (installed clients), 13.3b-CR-O2 still open; `epics.md` dated line; the 13.3b
   story pointer.
+
+- **Task 6 (v1.13, `-581` C; DL8, AC9):** the strict line is now ELEVEN fields (`removed: z.boolean()`), the counts unchanged (three). `removed` rides the SAME
+  identity-facts statement (`readAttributedIdentitySteps` returns `{ identity, removed }`); `feeDaysLeft` is `null` for a removed line; the erased line is never
+  marked. The attested flag text was amended a SECOND time (description 509 ≤ 512; `adr:` + `-581`) and both hashes re-pinned — BigDev's confirmation OWED at review.
+  Mutants and suites: Task 6.4; device pass: v1.14.
 
 ### File List
 
@@ -739,6 +814,10 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 13.3f`, 2026-12-11, in the 
 
 ## Change Log
 
+- v1.15 (2026-12-11) — a FOCUSED review of the v1.13 build (BigDev: "1 — re-run code review", then "1 — apply every patch"): 7 patch, all LOW (stale comments and two
+  assertions, "ten fields", the 13.4 lockstep comment, the identity-step header, the offline copy's header, the flag-edit confirmation wording, records), 1 defer (CR4-D1: the
+  counts and the officers' standing include a removed person; `-581` rules the line only), 4 dismissed. Comments, assertions and records only. Row stays `review`; the second flag-text
+  edit's confirmation by BigDev is still OWED. Nothing pushed.
 - v1.14 (2026-12-11) — the device pass of v1.13's removed-person line RUN (BigDev: "1" — run it): every leg held (Hindi: removed, not removed, restored,
   suspended, erased-under-terminated, the offline copy; English once; the `uiautomator` dump). TalkBack not run (non-blocking, `-568`). Records only;
   no code changed. Row stays `review`; PR #390 not updated (nothing pushed).

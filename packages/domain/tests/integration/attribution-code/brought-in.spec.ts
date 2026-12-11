@@ -410,7 +410,8 @@ describe.skipIf(!hasDatabase)('Story 13.4 — summariseBroughtIn / pageBroughtIn
   });
 
   // Story 13.3f (Task 0.4 (c)) — ONE 30-day window: for a joined line with no receipt, 13.4's standing is not `can_no_longer_meet` exactly
-  // while the worker's own line still shows days left. The code is allocated BEFORE every capture (13.4 I2), else the line drops into
+  // while the worker's own line still shows days left — for a person who is NOT removed: `-581` ends the countdown on the worker's line
+  // only (a removed person has `feeDaysLeft: null` while the officers' standing is unchanged — deliberate; no removed fixture here). The code is allocated BEFORE every capture (13.4 I2), else the line drops into
   // `codeNotMatched` and the leg proves nothing.
   it('13.3f Task 0.4 (c) — LOCKSTEP: standing <> can_no_longer_meet ⇔ feeDaysLeft !== null, at D+29 / D+30 / D+31 (no receipt)', async () => {
     const { client } = getTx();

@@ -5,7 +5,7 @@
 // Tier-1 names (`encryptKycField` under the test KMS) so the decrypt runs for real. The switch is a Pariwar-scoped
 // `field_worker_people_list` version written directly (the `_joining-fee-flag.ts` precedent — the flip API's ladder tests the flip).
 // ⚠ The flag cache (5 s per Pariwar): a version is seeded BEFORE the first read of its Pariwar; every test mints fresh Pariwars.
-// Story 13.3f (AC4) — each line is the joining checklist (ten fields); the counts are three. `seedPerson` gains the checklist's records
+// Story 13.3f (AC4) — each line is the joining checklist (eleven fields since DL8 — `removed`); the counts are three. `seedPerson` gains the checklist's records
 // (terms, a posting, a nominee, a health form) and an identity act; the photos route is SEEDED per Pariwar (`freshPariwar({ route })`,
 // 13.3f review CR2-P1 — a persisted `kyc_manual_fallback` version, ⛔ the config default): OPEN for "new photos needed", a `lock-in`
 // canary for the CLOSED word — either proves the route passes the seam in the right polarity.
@@ -698,8 +698,8 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
   // `member.rtbf_anonymized` does from the member's label — `withdrawn` (the member's own request) and a non-withdrawn label under a
   // TERMINATED overlay (the off-portal route) — and asserts `anonymized`: the routes are asserted AT THE STATE LEVEL (the reducer is
   // unconditional, so both calls are the same transition; legality — `resolveRtbfLegality`, `anonymizeMember` — is NOT exercised here,
-  // and the seeded `member.moderation.terminated` event is read by nothing in this route: it pins that an overlay hides nothing). A
-  // terminated-overlay and a withdrawn member are listed with their stored name; a name that is still the `[anonymized]` sentinel on a
+  // and the seeded `member.moderation.terminated` event hides NO line and NO name — since 13.3f DL8 (`-581`) the route reads it to set
+  // `removed`, asserted below). A terminated-overlay and a withdrawn member are listed with their stored name; a name that is still the `[anonymized]` sentinel on a
   // member whose state is NOT `anonymized` (an erasure racing the read) is `null` — ⛔ a failure, ⛔ the placeholder on a worker's
   // screen; and a Pariwar in `shielded_name` mode still shows the stored name WHOLE (I5: the people line has no deceased /
   // public-directory presentation, so a death cannot be read from the shape of a name) — including for a member with a STANDING death
@@ -740,7 +740,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
     expect(items[2]).toMatchObject({ attributionId: erasedWithdrawn.attributionId, name: null }); // `-564` Q1 B, the withdrawn route
     expect(items[2]!.joinedOn).not.toBeNull();
     // I5 — the stored name whole (whitespace collapsed), ⛔ "Tara K." — in a Pariwar whose presentation mode is `shielded_name`.
-    expect(items[3]).toMatchObject({ attributionId: terminated.attributionId, name: 'Tara Kumari Devi' });
+    expect(items[3]).toMatchObject({ attributionId: terminated.attributionId, name: 'Tara Kumari Devi', removed: true });
     expect(items[4]).toMatchObject({ attributionId: withdrawn.attributionId, name: 'Wid Kumari Devi' });
     // The deceased member's line: the stored name whole, ⛔ "Dev K." — nothing on the line shows that a death was reported.
     expect(items[5]).toEqual({

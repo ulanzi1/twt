@@ -12,6 +12,10 @@
 //      `waiting_for_check` (a TERMINATED person at `pending-fee` is excluded by the rule itself);
 //   7. else ⇒ `not_yet`.
 //   Identity here means "has the Trust CHECKED it" — ⛔ 3.18's "past the identity step" (3.18 DL2: ⛔ unify them).
+//
+// ⭐ The SAME facts statement also answers `removed` (DL8, `-581` C): the member's LATEST moderation action is `terminate`
+// (`moderationStatusOf`; a restore is a later action, so it ends the line; suspended is ⛔ removed). `readAttributedIdentitySteps`
+// returns `{ identity, removed }` per member — ⛔ a second reading of the moderation stream; `read.ts` decides what `removed` changes.
 // ⭐ The death report — UNIFORM withholding: the facts are built with `deathReported: false` on this surface, so a reported death never
 //   changes the worker's identity word (cost accepted and TOLD, `-580` T3). ⛔ the claim module's death predicates are read here.
 // ⭐ `routeClosed` — the photos route's switch lives in `apps/api` (`manual-fallback-seam.ts`); the caller passes a resolver, asked once per

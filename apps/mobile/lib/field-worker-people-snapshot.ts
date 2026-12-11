@@ -16,8 +16,11 @@
 //
 // The rules:
 //   · ONE key per worker, `field-worker-people:<fieldWorkerId>`; the value `{ writtenAt, items }` — PAGE 1 only (no cursor: offline shows
-//     no "Show more"), each line COPIED FIELD BY FIELD (the strict line's ten fields — Story 13.3f's checklist; extra keys dropped; a copy
+//     no "Show more"), each line COPIED FIELD BY FIELD (the strict line's eleven fields — Story 13.3f's checklist and DL8's `removed`; extra keys dropped; a copy
 //     saved by the 13.3b build has the old fields and reads as malformed, so it is cleared — accepted, the phone is not live);
+//   · ⭐ `removed` (DL8, `-581`) is copied as it was written and is ⛔ aged: for up to 24 h a person restored after the copy still reads "no
+//     longer a member", and a person removed after it still shows a countdown — the same inherent staleness as an erasure after the copy
+//     (`-564`), recorded; only NAMES and the countdown's day are aged;
 //   · WRITTEN only on a SUCCESSFUL page-1 fetch; 24 h TTL with the negative-age guard (a `writtenAt` in the future is expired); malformed
 //     (incl. `JSON.parse('null')`) ⇒ cleared, ⛔ a crash; every storage call in try/catch;
 //   · ⭐ I11 — offline never extends a window. A NAME renders only while the phone's IST day equals the IST day the copy was written

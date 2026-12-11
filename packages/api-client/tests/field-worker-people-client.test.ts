@@ -1,6 +1,6 @@
 // Story 13.3b (Task 2.4) — the field worker client's `people(cursor?)` and the widened `me()`: the path, the GET, the worker bearer, the
 // cursor URL-encoded in the query string; the strict page parsed; the switch's 404 a typed ApiError carrying its code. Story 13.3f —
-// the line is the joining checklist (ten fields) and the counts are three; a 13.3b-shaped line or count FAILS the client's parse.
+// the line is the joining checklist (eleven fields) and the counts are three; a 13.3b-shaped line or count FAILS the client's parse.
 
 import { describe, expect, it } from 'vitest';
 

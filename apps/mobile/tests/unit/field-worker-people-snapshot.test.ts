@@ -1,7 +1,7 @@
 // Story 13.3b (Task 3.3, Task 6.2; AC12; I11; TR2) — the people page's offline copy: its own key per worker; page-1 lines copied FIELD BY
 // FIELD (the six fields; extra keys dropped); 24 h with the negative-age guard; malformed (incl. `JSON.parse('null')`) ⇒ cleared, ⛔ a
 // throw; and ⭐ names only on the SAME IST DAY as the copy — judged in IST (a fixed +5:30), ⛔ the device's zone: a copy written at 23:50
-// IST loses its names at 00:00 IST, whatever zone the phone is set to. Story 13.3f (AC5) — the line is the checklist (TEN fields), a copy
+// IST loses its names at 00:00 IST, whatever zone the phone is set to. Story 13.3f (AC5) — the line is the checklist (ELEVEN fields, `removed` since DL8), a copy
 // saved by the 13.3b build reads as malformed and is cleared, and the READER adjusts the fee countdown by the IST days since the stamp.
 import { describe, expect, it, vi } from 'vitest'
 

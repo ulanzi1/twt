@@ -1,7 +1,7 @@
 // Story 13.3a — the field worker's own-app DTOs: the two new verify answers on the member union and the worker's home. Strict shapes;
 // the code is six digits; nothing money (I11). Story 13.3b widens the home with `counts` (nullable — the switch) and adds the people
 // page: the line is EXACTLY six fields (I2), red against a phone / UTR / member id / captured_at mutant (I8). Story 13.3f (AC4; DL7) —
-// the line is the joining checklist, EXACTLY ten fields; the counts are three; every negative leg starts from a VALID new-shape line and
+// the line is the joining checklist, EXACTLY eleven fields (`removed`, DL8); the counts are three; every negative leg starts from a VALID new-shape line and
 // changes ONE thing (a 13.3b-shaped body failing would prove nothing).
 
 import { describe, expect, it } from 'vitest';

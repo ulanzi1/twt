@@ -232,7 +232,7 @@ describe('the SHIPPED governance_boundary.yaml', () => {
 // ⚖ UPDATED AGAIN by Story 13.3f (2026-12-11, reopened — Decision `2026-12-11-581`) — RATIONALE + ADR TEXT ONLY: the `field_worker_people_list`
 // entry now also names the removed-person line ("Membership: no longer a member", no days left, never why, who or when — narrowing Q4 A for
 // that person), and its `adr:` gains `2026-12-11-581`. ⛔ No rule, count, root, flag behaviour or attestation changed. ⚠ The same class of
-// edit BigDev authorised at validation ("Text edit + re-pin"); his confirmation of THIS second edit is asked at the story's Task 6.0.
+// edit BigDev authorised at validation ("Text edit + re-pin"); his confirmation of THIS second edit is OWED at the story's code review (Task 6.0: ⛔ asked before the edit).
 // Prior hash: 2c85799c05615dddf0ed73605c91d51cc2e9add5fe680aeaa69306725173c135.
 const EXPECTED_BAR_HASH = '28c98eec37a186c02e93e33c032107a33dcb4cbc6772c1f7d696ac8cbf5864a6';
 
@@ -318,7 +318,7 @@ describe('governance_boundary.yaml golden hash', () => {
 // ⚖ UPDATED AGAIN by Story 13.3f (2026-12-11, reopened — Decision `2026-12-11-581`) — `field_worker_people_list`'s `description` ONLY
 // (509 ≤ 512 characters, measured): "the fee's days left" gains ", and if the Trust removed them", "Stories 13.3b, 13.3f" → "13.3b, 13.3f" to fit.
 // State, fallback default, owner, review date, cohort and `flipAuthority` unchanged; the pinned sentence 'a global version is a governance
-// violation' kept. Confirmation: as above (Task 6.0).
+// violation' kept. Confirmation: OWED at review, as above.
 // Prior hash: c814b32d4e70aff56e770231f777fa113edaeab0c5d383b080a2ae29333b21ac.
 const EXPECTED_FLAG_DEFAULTS_HASH = '66fdd54b83cc99ffc8b42bd229ebb575bf7deda62b7c0c33c43a25f23d4e9c1b';
 

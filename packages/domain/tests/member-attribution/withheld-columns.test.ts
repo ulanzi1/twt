@@ -90,7 +90,7 @@ describe('the people reads select no withheld column (I2, I8)', () => {
     const step = readFileSync(join(DIR, 'identity-step.ts'), 'utf8');
     expect(hits(step.replace('SELECT m.member_id,', 'SELECT m.member_id, v.note_ciphertext,'))).toEqual(['note_ciphertext']);
     expect(hits(`${step}\nconst x = isDeathReportStanding;`)).toEqual(['isDeathReportStanding']);
-    // The line's ten fields are fixed by the type; a timestamp in it is caught by the live spec's exact key set and by the contracts.
+    // The line's eleven fields are fixed by the type; a timestamp in it is caught by the live spec's exact key set and by the contracts.
     expect(read).toMatch(/readonly attributionId: MemberAttributionId;/);
     expect(read).not.toMatch(/readonly capturedAt/);
     expect(read).not.toMatch(/readonly memberId/);

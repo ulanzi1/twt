@@ -466,9 +466,9 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
   // joined person erased from `withdrawn` (the member's own request) or from `lock-in` under a TERMINATED overlay (the off-portal route —
   // the lifecycle label is whatever it was) is listed, counted, nameless. ⚠ Asserted at the STATE level: the real reducer maps both to
   // `anonymized` (`erase`), and nothing here runs `anonymizeMember` or the legality predicate. A terminated overlay on its own hides
-  // nothing — the seeded `member.moderation.terminated` event is read by nothing in this route, so that leg fails only if someone adds
-  // overlay logic to the read (which is the regression it guards).
-  it('AC5 (review): a joined person erased from `withdrawn` or from a terminated member’s label (the reducer sends both to `anonymized`) is listed, counted and nameless; a terminated overlay alone hides nothing', async () => {
+  // no LINE and no NAME — since 13.3f DL8 (`-581`) the read uses the seeded `member.moderation.terminated` event only to set `removed`
+  // (true for the listed person, ⛔ for the erased one), so that leg fails if the overlay ever drops or hides a line.
+  it('AC5 (review): a joined person erased from `withdrawn` or from a terminated member’s label (the reducer sends both to `anonymized`) is listed, counted and nameless; a terminated overlay alone hides no line and no name (it sets `removed`)', async () => {
     const { client } = getTx();
     const p = randomUUID();
     const code = '700013';
@@ -482,8 +482,9 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
     await asApp(client, p);
     const byId = new Map((await walk(client, p, code)).map((l) => [l.attributionId, l]));
     expect(byId.get(viaWithdrawn.attributionId as never)).toMatchObject({ nameCiphertext: null, joinedOn: today, fee: 'not_paid_optional' });
-    expect(byId.get(viaTerminated.attributionId as never)).toMatchObject({ nameCiphertext: null, joinedOn: today, fee: 'paid' });
+    expect(byId.get(viaTerminated.attributionId as never)).toMatchObject({ nameCiphertext: null, joinedOn: today, fee: 'paid', removed: false });
     expect(byId.get(terminatedOnly.attributionId as never)!.nameCiphertext).not.toBeNull();
+    expect(byId.get(terminatedOnly.attributionId as never)).toMatchObject({ removed: true });
     expect(byId.size).toBe(3);
     expect(await countAttributedForCode(client, { pariwarId: toPariwarId(p), code })).toMatchObject({ usedCode: 3, feePaid: 1 });
   });

@@ -4,6 +4,14 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: code review of 13-3f-field-worker-joining-checklist.md, round 4 (2026-12-11, `54a818e8..e78d1c77` + the device pass)
+
+> Not closed unless it says so. Full text in the story's "Review Findings — round 4".
+>
+> - **13.3f-CR4-D1** — the home counts (`countAttributedForCode`) and 13.4's officer standing (`standingSql`) still treat a removed person like any other
+>   (`-581` rules the worker's line only). Reason: aggregates name no one; earnings are Story 13.5's. Trigger: the 13.5 design, or a Panel note on the
+>   officers' list.
+
 ## Deferred from: code review of 13-3f-field-worker-joining-checklist.md, round 2 (2026-12-11, `0776ddce..7d8a9046`)
 
 > Not closed unless it says so. Full text in the story's "Review Findings — round 2".
@@ -20,7 +28,7 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 >   Carried in `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-11-13-3f-removed-person-and-closed-route.md`. Closed only when that note goes out AND is answered.
 >   **BUILT 2026-12-11 on the reopened Story 13.3f (v1.13, Task 6; [`-581`](../../.decision-log.md#decision-2026-12-11-581)): DISCHARGED by the build** — `removed`, no days left, the line EN + HI; the device pass RAN afterwards (story v1.14: every leg held, Hindi + English; TalkBack not run, non-blocking `-568`). Not covered by `-581` and left as the author's readings, BigDev confirmed: a
 >   reinstatement ends the line; the erased line is never marked.
->   **RULED 2026-12-11 by [Decision 2026-12-11-581](../../.decision-log.md#decision-2026-12-11-581) (option C, DR + KB): ✅ the QUESTION is answered; ⛔ the BUILD is not done.** Owed: the line, the no-countdown rule and
+>   *(SUPERSEDED by the BUILT line above — kept as the record at the ruling.)* **RULED 2026-12-11 by [Decision 2026-12-11-581](../../.decision-log.md#decision-2026-12-11-581) (option C, DR + KB): ✅ the QUESTION is answered; ⛔ the BUILD is not done.** Owed: the line, the no-countdown rule and
 >   the copy (EN/HI) — it needs a ROW (BigDev decides: reopen 13.3f or a new row). Not covered: reinstatement; removed-then-erased; earnings (13.5).
 
 ## Deferred from: dev-story of 13-3f-field-worker-joining-checklist.md (2026-12-11, build `8136e876`, baseline `0776ddce`; ⛔ landed)

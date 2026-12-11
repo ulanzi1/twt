@@ -451,6 +451,8 @@ CR2-D3, which is carried as an addition to the owed TELL (KD1), not as a questio
   **RECLASSIFIED 2026-12-11:** on re-running the Panel gate this is a QUESTION, ⛔ a TELL (hiding or showing a word changes what the worker can
   learn about a removed person). Written as PQ1 (options A as built / B / C; our reading C — BigDev 2026-12-11, the wording "Membership: no longer a member") in `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-11-13-3f-removed-person-and-closed-route.md` — WRITTEN, ⛔ SENT. KD1 rides in the same
   note as T1. No code change either way unless the Panel rules B or C.
+  **RULED 2026-12-11 — [Decision 2026-12-11-581](../../.decision-log.md#decision-2026-12-11-581) (option C, DR + KB):** the line *"Membership: no longer a member"* and no days-left for a removed person. ⛔ BUILT:
+  this story's code does not do it (A as built). It needs a ROW — see the Change Log's v1.12. KD1 (T1) is CLOSED as told, silence ⛔ approval.
 
 Dismissed (12, not written as items): a rejected resolver promise cached for the page (the seam catches everything; a throw ⇒ 500 is the
 read convention); `documents_unreadable` + a resend answer other than `route_closed`/`awaiting_review` reading `waiting_for_check`
@@ -672,6 +674,10 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 13.3f`, 2026-12-11, in the 
 
 ## Change Log
 
+- v1.12 (2026-12-11) — the Panel RULED PQ1 of the second note: [Decision 2026-12-11-581](../../.decision-log.md#decision-2026-12-11-581) (option C, *"by DR and KB / option C"*) — a removed person's line says
+  *"Membership: no longer a member"* (*"सदस्यता: अब सदस्य नहीं हैं"*), ⛔ the reason, no days-left; narrows `-579` Q4 A for a removed person only; T1
+  (KD1) told. **No AC, DL or code changed here:** the build is OWED and its placement (reopen this story vs a new row) is BigDev's. Until it is built the
+  code is A. Row stays `review`. Records only.
 - v1.11 (2026-12-11) — a FOCUSED re-review of v1.10's patches (BigDev: "1 — focused"; the delta + records, three layers): 4 patch, all LOW,
   all applied at BigDev's "1" (CR3-P1 a fourth stale "four counts" comment, CR3-P2 the mobile home comment's "none of the three",
   CR3-P3 the terms-fixture comment's "either side", CR3-P4 the File List and the validation count); 2 dismissed; no defer. Comments and

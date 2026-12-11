@@ -18,6 +18,8 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 >   **RECLASSIFIED 2026-12-11 (note written, ⛔ SENT):** not a TELL — a QUESTION (PQ1). Hiding or showing either word changes what the worker
 >   can learn about a removed person (the Panel's gate: what the Trust discloses), so it is put as options A (as built) / B / C with our reading C (BigDev, 2026-12-11: the stages exist to get the person to finish joining and pay, so a worker told nothing keeps chasing a removed person; wording "Membership: no longer a member").
 >   Carried in `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-11-13-3f-removed-person-and-closed-route.md`. Closed only when that note goes out AND is answered.
+>   **RULED 2026-12-11 by [Decision 2026-12-11-581](../../.decision-log.md#decision-2026-12-11-581) (option C, DR + KB): ✅ the QUESTION is answered; ⛔ the BUILD is not done.** Owed: the line, the no-countdown rule and
+>   the copy (EN/HI) — it needs a ROW (BigDev decides: reopen 13.3f or a new row). Not covered: reinstatement; removed-then-erased; earnings (13.5).
 
 ## Deferred from: dev-story of 13-3f-field-worker-joining-checklist.md (2026-12-11, build `8136e876`, baseline `0776ddce`; ⛔ landed)
 
@@ -28,6 +30,8 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 >   line, "Identity checked: the Trust could not confirm it yet" (BigDev 2026-12-11: "Same C line, told"). Built that way (DL3 step 5).
 >   No such note exists yet; this item is closed only when one goes out carrying it.
 >   **2026-12-11: the note now EXISTS — WRITTEN, ⛔ SENT** (T1 in `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-11-13-3f-removed-person-and-closed-route.md`). Still OPEN: "told" is recorded only once it has been sent.
+>   **CLOSED 2026-12-11 — told:** the note went out with the ruling that followed ([Decision 2026-12-11-581](../../.decision-log.md#decision-2026-12-11-581) item 2): *no objection recorded — silence, ⛔ approval*.
+>   (If the text sent differs from the file at `58211c22`, T1's status is ⛔ established — see the decision.)
 > - **13.3f-KD2 — the story's AC1 text is behind DL3 (two phrases), the code follows DL3.** AC1 says the "photos asked again" person read
 >   with NO resolver is `not_yet`; DL3 step 5 (v1.7, after `-580`) sends a CLOSED route — and no resolver is CLOSED — to
 >   `could_not_confirm`, as AC1's own "route CLOSED → `could_not_confirm`" fixture does. AC1 also says a `deathReported: true` mutant

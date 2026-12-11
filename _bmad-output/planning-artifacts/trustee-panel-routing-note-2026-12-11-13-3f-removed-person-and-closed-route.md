@@ -34,6 +34,21 @@ did not already accept, and it changes no one's pay or notice. It is told so tha
 
 ---
 
+> ## ✅ RULED 2026-12-11 — [Decision 2026-12-11-581](../../.decision-log.md#decision-2026-12-11-581) (Trustee-ratified)
+>
+> **Relayed by BigDev, verbatim:** *"by DR and KB / option C"* (Dhiraj Rahul, Kalpana Bharti).
+> - **PQ1 — C:** one line on a removed person's entry, *"Membership: no longer a member"* (*"सदस्यता: अब सदस्य नहीं हैं"*), ⛔ the reason,
+>   and no days-left countdown. Our suggestion (BigDev's reading); a match. Narrows `-579` Q4 A by name, for a removed person only.
+> - **Told T1** (the closed photos-route case): no objection recorded — silence, ⛔ approval.
+> - **Not covered:** the reason; the identity word (unchanged); reinstatement and removed-then-erased (author's readings, BigDev confirms at
+>   build); whether a removed person counts toward earnings (Story 13.5); whether they can still pay.
+> ⭐ Everything below is kept **unedited** as the question **as it was put** ([[feedback_supersede_never_reinterpret]]).
+>
+> *(The status line at the top of this file, "WRITTEN, ⛔ NOT SENT", is the state at the commit that introduced the note, `58211c22`; it
+> is not edited.)*
+
+---
+
 # The question (PQ1)
 
 **In one sentence:** when the Trust has removed a person from membership, should the field worker's list go on showing that person's line

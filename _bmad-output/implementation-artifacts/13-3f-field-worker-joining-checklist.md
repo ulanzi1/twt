@@ -349,7 +349,7 @@ so that I go and help with the step they are stuck on — and gently ask for the
   closed if the erased fixture drives a real `anonymizeMember`); epics dated line; 13.3b story pointer.
 
 
-- [x] **6 — a removed person (`-581` C; reopened v1.13; AC9, DL8)** (BUILT 2026-12-11; ⛔ reviewed; the device pass NOT RUN)
+- [x] **6 — a removed person (`-581` C; reopened v1.13; AC9, DL8)** (BUILT 2026-12-11; ⛔ reviewed; device pass RUN 2026-12-11 — v1.14; TalkBack not run, non-blocking `-568`)
   - [x] 6.0 BigDev confirmed DL8's four readings as written (2026-12-11, "Confirm all four": reinstatement ends the line; the erased line is
     unmarked and keeps its countdown; suspended / withdrawn / deceased are not removed; the plain fee wording; the line at the END of the row, no
     icon). ⚠ The SECOND flag-text edit + re-pin was ⛔ separately asked: it is the same class as AC8's ("Text edit + re-pin", at validation) and
@@ -367,7 +367,20 @@ so that I go and help with the step they are stuck on — and gently ask for the
     `read.spec.ts` 17/17, `brought-in.spec` + `joining-next-step.spec` 35/35, domain feature-flags + member-attribution units 160/160; contracts
     110 files / 2,009; i18n 138; api-client 4; API lockstep 4 and the live `field-worker-people.spec.ts` 19/19 (story container `:5486`);
     mobile 170 files / 3,524 — all PASS; eslint clean and `tsc --noEmit` clean in domain, contracts, api-client, API, mobile.
-    **NOT RUN: the device pass of the removed row (Hindi) and TalkBack.**
+    **Device pass RUN afterwards (v1.14):** Pixel_9, Hindi and English once, a fork on the story container `:5486` (⛔ `:5432`), its own API and Metro from
+    this worktree, the 2026-12-08 dev client (no Gradle build; the served bundle carried `people.removed`, the `-removed` testID and the `typeof r.removed`
+    guard), a worker signed in through the real OTP. **Seen (Hindi):** the removed person — `पहचान की जाँच: अभी नहीं`, `सदस्यता शुल्क: भुगतान नहीं हुआ
+    (वैकल्पिक)` WITHOUT days, then the last line `सदस्यता: अब सदस्य नहीं हैं`, no icon; a not-removed person beside — `…(वैकल्पिक) — 25 दिन बाकी`, no
+    removed line; a terminated-then-restored person and a suspended person — no removed line, `25 दिन बाकी`; an erased person under a terminated overlay
+    — nameless, three lines (identity, Submit, fee with `25 दिन बाकी`), never marked; the API stopped and the app relaunched — the saved copy
+    still showed the removed line and the countdown. English once: "Membership: no longer a member", "Fee: not paid (optional)" (no days),
+    "Identity checked: not yet". A `uiautomator` dump (TalkBack off): the removed row's `content-desc` ends with the removed line; the `-removed` node is a
+    childless `TextView` (no icon child). Screenshots / dump (scratchpad, may be cleared): `/private/tmp/claude-501/-Users-dev-Developer-projects-TWT/87ee4426-c5fa-4c8a-9437-7fe2ef9419e7/scratchpad/devpass/04-people-1.png` (removed + not removed),
+    `05-people-2.png`, `06-people-3.png` (restored, suspended, erased), `09-offline-people.png`, `13-people-en.png`, `ui-removed.xml`. A harness detail, not a
+    defect: the seed hashes the worker login with the TEST pepper, so the first sign-in landed in the member signup wizard until the API was started with
+    `ARGON2_PEPPER` set on the command line. **NOT RUN: TalkBack (non-blocking, `-568`).** Cleanup confirmed by the fork: API, Metro and the emulator stopped,
+    `adb reverse` cleared, the launcher spec and the copied `.env` files and prebuilt `android/` removed, no rows left in the pass's Pariwar (one
+    chained audit line for the list reads is append-only and stays), the tree clean at `e78d1c77`.
   - [x] 6.5 records: this story (v1.13), ledger, `deferred-work.md` CR2-D3, roster Row 64, the epics line.
 ### Review Findings
 
@@ -726,6 +739,9 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 13.3f`, 2026-12-11, in the 
 
 ## Change Log
 
+- v1.14 (2026-12-11) — the device pass of v1.13's removed-person line RUN (BigDev: "1" — run it): every leg held (Hindi: removed, not removed, restored,
+  suspended, erased-under-terminated, the offline copy; English once; the `uiautomator` dump). TalkBack not run (non-blocking, `-568`). Records only;
+  no code changed. Row stays `review`; PR #390 not updated (nothing pushed).
 - v1.13 (2026-12-11) — REOPENED and BUILT: Decision [`-581`](../../.decision-log.md#decision-2026-12-11-581) (option C, DR + KB) — DL8, AC9, Task 6. BigDev (2026-12-11): "Reopen 13.3f" and confirmed DL8's four
   readings ("Confirm all four"). A removed person (the member's latest moderation action is `terminate`) carries `removed: true` (an eleventh wire
   field), no days left, and the row's last line "Membership: no longer a member" / "सदस्यता: अब सदस्य नहीं हैं" (no icon; never the reason). The erased

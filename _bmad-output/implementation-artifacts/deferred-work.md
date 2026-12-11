@@ -18,8 +18,7 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 >   **RECLASSIFIED 2026-12-11 (note written, ⛔ SENT):** not a TELL — a QUESTION (PQ1). Hiding or showing either word changes what the worker
 >   can learn about a removed person (the Panel's gate: what the Trust discloses), so it is put as options A (as built) / B / C with our reading C (BigDev, 2026-12-11: the stages exist to get the person to finish joining and pay, so a worker told nothing keeps chasing a removed person; wording "Membership: no longer a member").
 >   Carried in `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-11-13-3f-removed-person-and-closed-route.md`. Closed only when that note goes out AND is answered.
->   **BUILT 2026-12-11 on the reopened Story 13.3f (v1.13, Task 6; [`-581`](../../.decision-log.md#decision-2026-12-11-581)): DISCHARGED by the build** — `removed`, no days left, the line EN + HI; not
->   run on a device (TalkBack and the device pass are NOT RUN). Not covered by `-581` and left as the author's readings, BigDev confirmed: a
+>   **BUILT 2026-12-11 on the reopened Story 13.3f (v1.13, Task 6; [`-581`](../../.decision-log.md#decision-2026-12-11-581)): DISCHARGED by the build** — `removed`, no days left, the line EN + HI; the device pass RAN afterwards (story v1.14: every leg held, Hindi + English; TalkBack not run, non-blocking `-568`). Not covered by `-581` and left as the author's readings, BigDev confirmed: a
 >   reinstatement ends the line; the erased line is never marked.
 >   **RULED 2026-12-11 by [Decision 2026-12-11-581](../../.decision-log.md#decision-2026-12-11-581) (option C, DR + KB): ✅ the QUESTION is answered; ⛔ the BUILD is not done.** Owed: the line, the no-countdown rule and
 >   the copy (EN/HI) — it needs a ROW (BigDev decides: reopen 13.3f or a new row). Not covered: reinstatement; removed-then-erased; earnings (13.5).

@@ -61,11 +61,16 @@ export function WorkerBroughtInPage({ pariwarId, fieldWorkerId }: { pariwarId: s
         </select>
       </label>
       <p className="text-sm">{t('fw.broughtIn.bothHelp')}</p>
-      <div role="status" data-testid="fw-brought-in-worker-status">
-        {q.isLoading && <p>{t('fw.loading')}</p>}
-        {first !== undefined && lines.length === 0 && (
-          <p data-testid="fw-brought-in-worker-empty">{status === 'all' ? t('fw.broughtIn.worker.empty') : t('fw.broughtIn.worker.emptyFiltered')}</p>
-        )}
+      <div role="status" aria-atomic="true" data-testid="fw-brought-in-worker-status">
+        {q.isFetching ? (
+          <p>{t('fw.loading')}</p>
+        ) : first !== undefined && !q.isError ? (
+          lines.length === 0 ? (
+            <p data-testid="fw-brought-in-worker-empty">{status === 'all' ? t('fw.broughtIn.worker.empty') : t('fw.broughtIn.worker.emptyFiltered')}</p>
+          ) : (
+            <p>{t('fw.broughtIn.worker.results', { count: lines.length, state: status === 'all' ? t('fw.broughtIn.worker.filter.all') : standingLabel(status) })}</p>
+          )
+        ) : null}
       </div>
       {g !== null && first === undefined && (
         <div role="alert" className="flex flex-col gap-2 text-status-fail-fg" data-testid="fw-brought-in-worker-error">
@@ -120,11 +125,11 @@ export function WorkerBroughtInPage({ pariwarId, fieldWorkerId }: { pariwarId: s
         </div>
       )}
       {lines.length > 0 && <p className="text-sm">{t('fw.broughtIn.line.firstContributionHelp')}</p>}
-      {q.isFetchNextPageError && g !== null && (
+      {first !== undefined && g !== null && (
         <div role="alert" className="flex flex-col gap-2 text-sm text-status-fail-fg" data-testid="fw-brought-in-worker-more-error">
-          <p>{g.retryable === true ? t('fw.list.moreError') : g.text}</p>
-          {g.reload === true && (
-            <button type="button" className="self-start underline" onClick={() => void q.refetch()}>
+          <p>{q.isFetchNextPageError && g.retryable === true ? t('fw.list.moreError') : g.text}</p>
+          {(g.reload === true || (q.isRefetchError && g.retryable === true)) && (
+            <button type="button" disabled={q.isFetching} className="self-start underline" onClick={() => void q.refetch()}>
               {t('fw.retry')}
             </button>
           )}

@@ -10,7 +10,7 @@ import { resolveEn as t } from './i18n-en.js';
 /** "—" for a zero divisor, else the whole percentage rounded down, e.g. "99%". */
 export function wholeSharePct(count: number, of: number): string {
   if (of <= 0) return '—';
-  return `${Math.floor((count / of) * 100)}%`;
+  return `${Math.floor((count * 100) / of)}%`;
 }
 
 /** The three standings' screen labels ("Names" — fixed by the story). */

@@ -82,8 +82,14 @@ async function chooseDistrict(name: string): Promise<void> {
   fireEvent.change(select, { target: { value: [...select.options].find((o) => o.textContent === name)!.value } });
 }
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => { resolve = r; });
+  return { promise, resolve };
+}
+
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
   params = { pariwarId: P };
   getFieldWorkerDistricts.mockResolvedValue({ districts: ['Gaya', 'Patna'], districts_truncated: false });
   listFieldWorkerNotices.mockResolvedValue({ items: [], next_cursor: null });
@@ -91,6 +97,51 @@ beforeEach(() => {
 });
 
 describe('Story 13.4 — the counts page', () => {
+  it.each([[29, 50, '58%'], [29, 100, '29%'], [57, 100, '57%'], [58, 100, '58%'], [199, 200, '99%']] as const)(
+    'R2 — %i of %i displays the exact floored share %s', (n, total, expected) => {
+      expect(wholeSharePct(n, total)).toBe(expected);
+    },
+  );
+
+  it('R3 — announces populated results, page additions and district changes in the status region', async () => {
+    const more = deferred<ReturnType<typeof firstPage>>();
+    getFieldWorkersBroughtIn.mockResolvedValueOnce(firstPage({ next_cursor: 'c1' }))
+      .mockReturnValueOnce(more.promise).mockResolvedValueOnce(firstPage({ pariwar: null, code_not_matched: null }));
+    renderPage();
+    await chooseWhole();
+    const status = screen.getByTestId('fw-brought-in-status');
+    expect(status).toHaveAttribute('role', 'status');
+    await waitFor(() => expect(status).toHaveTextContent('Field workers shown: 1. Whole Pariwar.'));
+    fireEvent.click(screen.getByTestId('fw-brought-in-more'));
+    await waitFor(() => expect(status).toHaveTextContent(t('fw.loading')));
+    await act(async () => more.resolve(firstPage({ items: [worker(W2, 'Second Page')], next_cursor: null })));
+    await waitFor(() => expect(status).toHaveTextContent('Field workers shown: 2. Whole Pariwar.'));
+    await chooseDistrict('Patna');
+    await waitFor(() => expect(status).toHaveTextContent('Field workers shown: 1. Patna.'));
+  });
+
+  it('R4 — a failed reload after a refused cursor keeps rows and an actionable Retry', async () => {
+    getFieldWorkersBroughtIn.mockResolvedValueOnce(firstPage({ next_cursor: 'c1' }))
+      .mockRejectedValueOnce(new ApiError(400, 'field_worker.cursor_invalid', 'x'))
+      .mockRejectedValueOnce(new ApiError(503, 'field_worker.decrypt_unavailable', 'x'))
+      .mockResolvedValueOnce(firstPage({ items: [worker(W1, 'Reloaded Worker')] }));
+    renderPage();
+    await chooseWhole();
+    await screen.findByText('Kamla Devi');
+    fireEvent.click(screen.getByTestId('fw-brought-in-more'));
+    const error = await screen.findByTestId('fw-brought-in-more-error');
+    expect(error).toHaveTextContent(t('fw.err.cursorInvalid'));
+    fireEvent.click(within(error).getByRole('button', { name: t('fw.retry') }));
+    await waitFor(() => expect(error).toHaveTextContent(t('fw.list.keyUnavailable')));
+    expect(screen.getByText('Kamla Devi')).toBeInTheDocument();
+    expect(screen.getByTestId('fw-brought-in-more')).toBeDisabled();
+    const retry = within(error).getByRole('button', { name: t('fw.retry') });
+    expect(retry).toBeEnabled();
+    fireEvent.click(retry);
+    await screen.findByText('Reloaded Worker');
+    expect(screen.queryByTestId('fw-brought-in-more-error')).toBeNull();
+  });
+
   it('RP5 — nothing is fetched before a choice; the whole Pariwar asks for no district, a district for exactly that one', async () => {
     getFieldWorkersBroughtIn.mockResolvedValue(firstPage());
     renderPage();
@@ -133,6 +184,49 @@ describe('Story 13.4 — the counts page', () => {
     expect(await screen.findByTestId('fw-brought-in-flags-limit')).toHaveTextContent('Showing the newest 200.');
     expect(within(screen.getByTestId('fw-brought-in-flag-list')).getAllByRole('listitem')).toHaveLength(200);
     expect(getFieldWorkerAllocationFlags).toHaveBeenCalledTimes(1);
+  });
+
+  it('S1 — changing the choice does not read (and so does not audit) the allocation flags again', async () => {
+    getFieldWorkersBroughtIn.mockResolvedValue(firstPage());
+    renderPage();
+    await chooseWhole();
+    await screen.findByTestId('fw-brought-in-flags-empty');
+    expect(getFieldWorkerAllocationFlags).toHaveBeenCalledTimes(1);
+    await chooseDistrict('Patna');
+    await waitFor(() => expect(getFieldWorkersBroughtIn).toHaveBeenLastCalledWith(P, { district: 'Patna' }));
+    await screen.findByText('Kamla Devi');
+    await chooseDistrict('Gaya');
+    await waitFor(() => expect(getFieldWorkersBroughtIn).toHaveBeenLastCalledWith(P, { district: 'Gaya' }));
+    await screen.findByText('Kamla Devi');
+    await act(async () => { await Promise.resolve(); });
+    expect(getFieldWorkerAllocationFlags).toHaveBeenCalledTimes(1);
+  });
+
+  it('S2 — "Whole Pariwar" clears the picker\'s typed district, so typing the same district again loads it', async () => {
+    getFieldWorkerDistricts.mockResolvedValue({ districts: [], districts_truncated: true });
+    getFieldWorkersBroughtIn.mockResolvedValue(firstPage({ pariwar: null, code_not_matched: null }));
+    renderPage();
+    const typedField = async () => (await screen.findByTestId('fw-brought-in-district-typed')) as HTMLInputElement;
+    const typeDistrict = async (text: string) => {
+      const field = await typedField();
+      fireEvent.change(field, { target: { value: text } });
+      fireEvent.keyDown(field, { key: 'Enter' });
+    };
+    await typeDistrict('Gaya');
+    await waitFor(() => expect(getFieldWorkersBroughtIn).toHaveBeenLastCalledWith(P, { district: 'Gaya' }));
+    await chooseWhole();
+    await waitFor(() => expect(getFieldWorkersBroughtIn).toHaveBeenLastCalledWith(P, {}));
+    expect((await typedField()).value).toBe('');
+    await typeDistrict('Gaya');
+    await waitFor(() => expect(getFieldWorkersBroughtIn).toHaveBeenLastCalledWith(P, { district: 'Gaya' }));
+  });
+
+  it('S3 — the counts page says the first contribution is shown as information, not one of the two conditions', async () => {
+    getFieldWorkersBroughtIn.mockResolvedValue(firstPage());
+    renderPage();
+    await chooseWhole();
+    await screen.findByText('Kamla Devi');
+    expect(screen.getByText(t('fw.broughtIn.line.firstContributionHelp'))).toBeInTheDocument();
   });
 
   it('the shares: whole percentages rounded DOWN (199 of 200 ⇒ "99%"), "—" with nothing to divide by; the labels and help lines', async () => {
@@ -219,6 +313,45 @@ describe('Story 13.4 — one worker\'s members', () => {
   });
   const page = (items: unknown[]) => ({ field_worker_name: 'Kamla Devi', field_worker_code: '482913', pariwar_name: 'Bihar Pariwar', items, next_cursor: null });
 
+  it('R3 — announces populated members, added pages and status-filter changes', async () => {
+    params = { pariwarId: P, fieldWorkerId: W1 };
+    const more = deferred<ReturnType<typeof page>>();
+    getFieldWorkerBroughtInMembers.mockResolvedValueOnce({ ...page([line('00000000-0000-4000-8000-0000000000a1')]), next_cursor: 'c1' })
+      .mockReturnValueOnce(more.promise).mockResolvedValueOnce(page([line('00000000-0000-4000-8000-0000000000a1')]));
+    renderPage(<FieldWorkerBroughtInWorkerRoute />);
+    const status = await screen.findByTestId('fw-brought-in-worker-status');
+    expect(status).toHaveAttribute('role', 'status');
+    await waitFor(() => expect(status).toHaveTextContent('Members shown: 1. All.'));
+    fireEvent.click(screen.getByTestId('fw-brought-in-worker-more'));
+    await waitFor(() => expect(status).toHaveTextContent(t('fw.loading')));
+    await act(async () => more.resolve(page([line('00000000-0000-4000-8000-0000000000a2')])));
+    await waitFor(() => expect(status).toHaveTextContent('Members shown: 2. All.'));
+    fireEvent.change(screen.getByTestId('fw-brought-in-filter'), { target: { value: 'meets_all' } });
+    await waitFor(() => expect(status).toHaveTextContent('Members shown: 1. Meets both.'));
+  });
+
+  it('R4 — a failed members reload retains rows and lets the officer retry again', async () => {
+    params = { pariwarId: P, fieldWorkerId: W1 };
+    getFieldWorkerBroughtInMembers.mockResolvedValueOnce({ ...page([line('00000000-0000-4000-8000-0000000000a1')]), next_cursor: 'c1' })
+      .mockRejectedValueOnce(new ApiError(400, 'field_worker.cursor_invalid', 'x'))
+      .mockRejectedValueOnce(new ApiError(503, 'field_worker.decrypt_unavailable', 'x'))
+      .mockResolvedValueOnce(page([line('00000000-0000-4000-8000-0000000000a1', { name: 'Reloaded Member' })]));
+    renderPage(<FieldWorkerBroughtInWorkerRoute />);
+    await screen.findByText('Sita Kumari');
+    fireEvent.click(screen.getByTestId('fw-brought-in-worker-more'));
+    const error = await screen.findByTestId('fw-brought-in-worker-more-error');
+    expect(error).toHaveTextContent(t('fw.err.cursorInvalid'));
+    fireEvent.click(within(error).getByRole('button', { name: t('fw.retry') }));
+    await waitFor(() => expect(error).toHaveTextContent(t('fw.list.keyUnavailable')));
+    expect(screen.getByText('Sita Kumari')).toBeInTheDocument();
+    expect(screen.getByTestId('fw-brought-in-worker-more')).toBeDisabled();
+    const retry = within(error).getByRole('button', { name: t('fw.retry') });
+    expect(retry).toBeEnabled();
+    fireEvent.click(retry);
+    await screen.findByText('Reloaded Member');
+    expect(screen.queryByTestId('fw-brought-in-worker-more-error')).toBeNull();
+  });
+
   it('the head (name, code, Pariwar), each line\'s F3 A fields, and a nameless line reads "Name removed at the member\'s request" (⛔ "[anonymized]")', async () => {
     params = { pariwarId: P, fieldWorkerId: W1 };
     getFieldWorkerBroughtInMembers.mockResolvedValue(
@@ -270,7 +403,7 @@ describe('I7 — ⛔ money in the NEW copy', () => {
   it('no `fw.broughtIn.*` line mentions ₹, an amount, commission, earned or payable', () => {
     const keys = FIELD_WORKER_EN_KEYS.filter((k) => k.startsWith('fw.broughtIn.') || k === 'fw.nav.broughtIn');
     expect(keys.length).toBeGreaterThan(40);
-    const params = { n: 3, name: 'Asha', date: '1 Dec 2026', code: '482913' };
+    const params = { n: 3, name: 'Asha', date: '1 Dec 2026', code: '482913', count: 3, district: 'Patna', state: 'All' };
     for (const k of keys) expect(t(k, params), k).not.toMatch(/₹|amount|commission|earned|payable/i);
   });
 });

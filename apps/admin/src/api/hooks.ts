@@ -3326,6 +3326,10 @@ export function useFieldWorkerAllocationFlags(pariwarId: string, enabled: boolea
     queryKey: fieldWorkerAllocationFlagsKey(pariwarId),
     queryFn: () => api.getFieldWorkerAllocationFlags(pariwarId),
     enabled,
+    // `enabled` follows the CHOSEN view's first page, so it drops and returns on every change of choice; a stale query would refetch
+    // on each return, and every flags read is an audit line (review S1). Fresh for the life of the page; `gcTime: 0` still evicts it
+    // on unmount, and a Retry is an explicit `refetch()`.
+    staleTime: Infinity,
     gcTime: 0,
     retry: false,
     refetchOnWindowFocus: false,

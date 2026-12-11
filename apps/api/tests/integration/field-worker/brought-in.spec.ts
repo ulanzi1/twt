@@ -432,6 +432,30 @@ describe.skipIf(!hasDatabase)('Story 13.4 — "Members brought in" over HTTP (li
       expect(rows[0]!.resource_locator).toBe(`field_worker/${w.patna.id}/member_attribution/${erased.attributionId},${full.attributionId}`);
     });
 
+    it('S4 / F22 — a FULL page (25 workers; 25 lines) is read and audited: 200, ONE intent line, its locator exactly the page\'s ids and within 1,024 characters', async () => {
+      const w = await world();
+      for (let i = 0; i < 23; i++) await seedWorker(w.p, `Full Page Worker ${i}`, { district: 'Patna' });
+      for (let i = 0; i < 25; i++) await seedMember(w.p, { code: w.patna.code, name: `Full Page Member ${i}`, joinedDaysAgo: 1 });
+
+      const summary = await get(w.pa.client, SUMMARY(w.p, { limit: '25' }));
+      expect(summary.statusCode, summary.body).toBe(200);
+      const workers = body(summary)['items'] as Json[];
+      expect(workers).toHaveLength(25);
+      const summaryRows = await auditRows(w.p, 'field_worker.brought_in_summary_read');
+      expect(summaryRows.map((r) => r.action)).toEqual(['field_worker.brought_in_summary_read']);
+      expect(summaryRows[0]!.resource_locator).toBe(`field_workers/${workers.map((i) => i['field_worker_id']).join(',')}`);
+      expect(summaryRows[0]!.resource_locator.length).toBeLessThanOrEqual(1024);
+
+      const members = await get(w.pa.client, MEMBERS(w.p, w.patna.id, { limit: '25' }));
+      expect(members.statusCode, members.body).toBe(200);
+      const lines = body(members)['items'] as Json[];
+      expect(lines).toHaveLength(25);
+      const memberRows = await auditRows(w.p, 'field_worker.brought_in_members_read');
+      expect(memberRows.map((r) => r.action)).toEqual(['field_worker.brought_in_members_read']);
+      expect(memberRows[0]!.resource_locator).toBe(`field_worker/${w.patna.id}/member_attribution/${lines.map((l) => l['attribution_id']).join(',')}`);
+      expect(memberRows[0]!.resource_locator.length).toBeLessThanOrEqual(1024);
+    });
+
     it('drill-down of a TERMINATED worker still shows its code (`-577` Q4 A); status filter; a cursor from another status or worker ⇒ 400 field_worker.cursor_invalid', async () => {
       const w = await world();
       const ended = await seedWorker(w.p, 'Ended Worker', { state: 'terminated' });
@@ -515,11 +539,11 @@ describe.skipIf(!hasDatabase)('Story 13.4 — "Members brought in" over HTTP (li
         'field_worker.brought_in_summary_read',
         'field_worker.brought_in_summary_read_rolled_back',
       ]);
-      await h.td.pool.query(`UPDATE field_workers SET name_ciphertext = 'enc:v1:fixture-name' WHERE field_worker_id = $1`, [w.gaya.id]).catch(async () => {
-        await tx(async (c) => {
-          await c.query("SET LOCAL session_replication_role = 'replica'");
-          await c.query(`UPDATE field_workers SET name_ciphertext = 'enc:v1:fixture-name' WHERE field_worker_id = $1`, [w.gaya.id]);
-        });
+      // The tamper goes through the one path that is allowed to bypass the row guards (⛔ a try-then-retry that would swallow a real failure).
+      await tx(async (c) => {
+        await c.query("SET LOCAL session_replication_role = 'replica'");
+        const tampered = await c.query(`UPDATE field_workers SET name_ciphertext = 'enc:v1:fixture-name' WHERE field_worker_id = $1`, [w.gaya.id]);
+        expect(tampered.rowCount).toBe(1);
       });
       const bad = await get(w.pa.client, SUMMARY(w.p));
       expect(bad.statusCode, bad.body).toBe(500);

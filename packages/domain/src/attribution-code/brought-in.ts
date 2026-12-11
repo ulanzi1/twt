@@ -282,38 +282,77 @@ export async function summariseBroughtIn(client: pg.PoolClient, input: Summarise
     return { pariwar: null, districts: first ? [] : null, codeNotMatched: null, workers: [], nextCursor: null };
   }
 
-  // (1) The workers page with each worker's counts — the lines narrowed to the page's workers.
+  // R1 — ONE statement gives the page, district rows and Pariwar totals the same snapshot even on READ COMMITTED.
+  // Later pages judge only their workers' lines; the district view never computes the Pariwar totals or unmatched lines (RP3).
   const params: unknown[] = [input.pariwarId, JOINING_TYPES];
   const conds = ['fw.pariwar_id = $1'];
   if (district !== undefined) {
     params.push(district);
     conds.push(`fw.district = $${params.length}`);
   }
+  let pageWhere = '';
   if (after !== undefined) {
     params.push(after.createdAtExact, after.fieldWorkerId);
-    conds.push(`(fw.created_at, fw.field_worker_id) < ($${params.length - 1}::timestamptz, $${params.length}::uuid)`);
+    pageWhere = `WHERE (fw.created_at, fw.field_worker_id) < ($${params.length - 1}::timestamptz, $${params.length}::uuid)`;
   }
   params.push(limit + 1);
-  const page = await client.query<
-    CountsRow & { field_worker_id: FieldWorkerId; name_ciphertext: string; district: string; state: FieldWorkerState; created_at_exact: string }
-  >(
-    `WITH page AS (
+  const includeTotals = first && district === undefined;
+  const holderWhere = !first
+    ? 'fwac.field_worker_id IN (SELECT p.field_worker_id FROM page p)'
+    : district === undefined
+      ? ''
+      : 'fwac.field_worker_id IN (SELECT v.field_worker_id FROM workers_in_view v)';
+  type WorkerCountsRow = CountsRow & {
+    field_worker_id: FieldWorkerId;
+    name_ciphertext: string;
+    district: string;
+    state: FieldWorkerState;
+    created_at_exact: string;
+  };
+  const result = await client.query<{
+    workers: WorkerCountsRow[];
+    districts: (CountsRow & { district: string })[] | null;
+    totals: (CountsRow & { code_not_matched: number }) | null;
+  }>(
+    `WITH workers_in_view AS (
        SELECT fw.field_worker_id, fw.name_ciphertext, fw.district, fw.current_state::text AS state, fw.created_at,
               fw.created_at::text AS created_at_exact
          FROM field_workers fw
         WHERE ${conds.join(' AND ')}
+     ),
+     page AS (
+       SELECT fw.* FROM workers_in_view fw
+        ${pageWhere}
         ORDER BY fw.created_at DESC, fw.field_worker_id DESC
         LIMIT $${params.length}
      ),
-     ${judgedCtes('fwac.field_worker_id IN (SELECT p.field_worker_id FROM page p)')}
-     SELECT p.field_worker_id, p.name_ciphertext, p.district, p.state, p.created_at_exact,
+     ${judgedCtes(holderWhere)},
+     worker_counts AS (
+       SELECT p.field_worker_id, p.name_ciphertext, p.district, p.state, p.created_at, p.created_at_exact,
             ${countsSql('x')}
-       FROM page p LEFT JOIN judged x ON x.field_worker_id = p.field_worker_id
-      GROUP BY p.field_worker_id, p.name_ciphertext, p.district, p.state, p.created_at, p.created_at_exact
-      ORDER BY p.created_at DESC, p.field_worker_id DESC`,
+         FROM page p LEFT JOIN judged x ON x.field_worker_id = p.field_worker_id
+        GROUP BY p.field_worker_id, p.name_ciphertext, p.district, p.state, p.created_at, p.created_at_exact
+     )
+     ${first ? `,
+     district_counts AS (
+       SELECT fw.district, ${countsSql('x')}
+         FROM workers_in_view fw LEFT JOIN judged x ON x.field_worker_id = fw.field_worker_id
+        GROUP BY fw.district
+     )` : ''}
+     ${includeTotals ? `,
+     totals AS (
+       SELECT ${countsSql('h')},
+              (SELECT count(*)::int FROM judged u WHERE u.field_worker_id IS NULL) AS code_not_matched
+         FROM judged h WHERE h.field_worker_id IS NOT NULL
+     )` : ''}
+     SELECT coalesce((SELECT jsonb_agg(to_jsonb(w) ORDER BY w.created_at DESC, w.field_worker_id DESC)
+                        FROM worker_counts w), '[]'::jsonb) AS workers,
+            ${first ? `(SELECT coalesce(jsonb_agg(to_jsonb(d) ORDER BY d.district), '[]'::jsonb) FROM district_counts d)` : 'NULL::jsonb'} AS districts,
+            ${includeTotals ? '(SELECT to_jsonb(t) FROM totals t)' : 'NULL::jsonb'} AS totals`,
     params,
   );
-  const rows = page.rows.slice(0, limit);
+  const summary = result.rows[0]!;
+  const rows = summary.workers.slice(0, limit);
   const last = rows[rows.length - 1];
   const workers: BroughtInWorkerRow[] = rows.map((r) => ({
     fieldWorkerId: r.field_worker_id,
@@ -323,30 +362,12 @@ export async function summariseBroughtIn(client: pg.PoolClient, input: Summarise
     counts: countsOf(r),
   }));
   const nextCursor =
-    page.rows.length > limit && last !== undefined
+    summary.workers.length > limit && last !== undefined
       ? encodeFieldWorkerCursor({ createdAtExact: last.created_at_exact, fieldWorkerId: last.field_worker_id })
       : null;
   if (!first) return { pariwar: null, districts: null, codeNotMatched: null, workers, nextCursor };
 
-  // (2) The district rows — every district holding a worker (whole view), or the chosen one alone (a zero row when it holds none).
-  const dParams: unknown[] = [input.pariwarId, JOINING_TYPES];
-  let dWhere = 'fw.pariwar_id = $1';
-  let dHolder = 'fwac.field_worker_id IS NOT NULL';
-  if (district !== undefined) {
-    dParams.push(district);
-    dWhere += ' AND fw.district = $3';
-    dHolder = 'fwac.field_worker_id IN (SELECT dw.field_worker_id FROM field_workers dw WHERE dw.pariwar_id = $1 AND dw.district = $3)';
-  }
-  const d = await client.query<CountsRow & { district: string }>(
-    `WITH ${judgedCtes(dHolder)}
-     SELECT fw.district, ${countsSql('x')}
-       FROM field_workers fw LEFT JOIN judged x ON x.field_worker_id = fw.field_worker_id
-      WHERE ${dWhere}
-      GROUP BY fw.district
-      ORDER BY fw.district`,
-    dParams,
-  );
-  const districts: BroughtInDistrictRow[] = d.rows.map((r) => ({ district: r.district, counts: countsOf(r) }));
+  const districts: BroughtInDistrictRow[] = summary.districts!.map((r) => ({ district: r.district, counts: countsOf(r) }));
   if (district !== undefined) {
     return {
       pariwar: null,
@@ -357,16 +378,7 @@ export async function summariseBroughtIn(client: pg.PoolClient, input: Summarise
     };
   }
 
-  // (3) The Pariwar's totals over every HELD line, and the lines whose code had no holder at capture (I2) — computed apart from (2).
-  const t = await client.query<CountsRow & { code_not_matched: number }>(
-    `WITH ${judgedCtes('')},
-     held AS (SELECT * FROM judged WHERE field_worker_id IS NOT NULL)
-     SELECT ${countsSql('h')},
-            (SELECT count(*)::int FROM judged u WHERE u.field_worker_id IS NULL) AS code_not_matched
-       FROM held h`,
-    [input.pariwarId, JOINING_TYPES],
-  );
-  const tr = t.rows[0]!;
+  const tr = summary.totals!;
   return { pariwar: countsOf(tr), districts, codeNotMatched: tr.code_not_matched, workers, nextCursor };
 }
 

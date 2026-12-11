@@ -73,6 +73,7 @@ function CountCells({ c, testId }: { c: FieldWorkerBroughtInCounts; testId: stri
 
 export function MembersBroughtInPage({ pariwarId }: { pariwarId: string }): ReactElement {
   const [choice, setChoice] = useState<BroughtInChoice>({ kind: 'unchosen' });
+  const [pickerEpoch, setPickerEpoch] = useState(0);
   const summary = useFieldWorkersBroughtIn(pariwarId, choice);
   const first: FieldWorkerBroughtInSummary | undefined = summary.data?.pages[0];
   const opens = first?.opens_member_lines === true;
@@ -97,12 +98,17 @@ export function MembersBroughtInPage({ pariwarId }: { pariwarId: string }): Reac
           type="button"
           aria-pressed={choice.kind === 'pariwar'}
           className="self-start rounded border px-3 py-1 text-sm"
-          onClick={() => setChoice({ kind: 'pariwar' })}
+          onClick={() => {
+            setChoice({ kind: 'pariwar' });
+            // The picker keeps its own typed text and "last committed" text; a choice made outside it must reset both (review S2).
+            setPickerEpoch((n) => n + 1);
+          }}
           data-testid="fw-brought-in-whole"
         >
           {t('fw.broughtIn.wholePariwar')}
         </button>
         <DistrictPicker
+          key={pickerEpoch}
           pariwarId={pariwarId}
           value={choice.kind === 'district' ? choice.district : null}
           onChange={(d) => setChoice(d === null ? { kind: 'unchosen' } : { kind: 'district', district: d })}
@@ -113,10 +119,14 @@ export function MembersBroughtInPage({ pariwarId }: { pariwarId: string }): Reac
       <h2 ref={headingRef} tabIndex={-1} className="sr-only">
         {t('fw.broughtIn.workersHeading')}
       </h2>
-      <div role="status" data-testid="fw-brought-in-status">
-        {choice.kind === 'unchosen' && <p data-testid="fw-brought-in-choose">{t('fw.broughtIn.chooseFirst')}</p>}
-        {summary.isLoading && <p>{t('fw.loading')}</p>}
-        {nothingYet && <p data-testid="fw-brought-in-empty">{t('fw.broughtIn.empty')}</p>}
+      <div role="status" aria-atomic="true" data-testid="fw-brought-in-status">
+        {choice.kind === 'unchosen' ? (
+          <p data-testid="fw-brought-in-choose">{t('fw.broughtIn.chooseFirst')}</p>
+        ) : summary.isFetching ? (
+          <p>{t('fw.loading')}</p>
+        ) : hasData && !summary.isError ? (
+          nothingYet ? <p data-testid="fw-brought-in-empty">{t('fw.broughtIn.empty')}</p> : <p>{t('fw.broughtIn.results', { count: workers.length, district: choice.kind === 'district' ? choice.district : t('fw.broughtIn.wholePariwar') })}</p>
+        ) : null}
       </div>
 
       {g !== null && !hasData && (
@@ -133,6 +143,7 @@ export function MembersBroughtInPage({ pariwarId }: { pariwarId: string }): Reac
       {hasData && (
         <>
           <p className="text-sm">{t('fw.broughtIn.bothHelp')}</p>
+          <p className="text-sm">{t('fw.broughtIn.line.firstContributionHelp')}</p>
           <p className="text-sm">{t('fw.broughtIn.rateHelp')}</p>
           {first.pariwar !== null && (
             <section className="flex flex-col gap-1" data-testid="fw-brought-in-pariwar">
@@ -235,12 +246,13 @@ export function MembersBroughtInPage({ pariwarId }: { pariwarId: string }): Reac
                 </table>
               </div>
             )}
-            {summary.isFetchNextPageError && g !== null && (
+            {g !== null && (
               <div role="alert" className="flex flex-col gap-2 text-sm text-status-fail-fg" data-testid="fw-brought-in-more-error">
-                <p>{g.retryable === true ? t('fw.list.moreError') : g.text}</p>
-                {g.reload === true && (
+                <p>{summary.isFetchNextPageError && g.retryable === true ? t('fw.list.moreError') : g.text}</p>
+                {(g.reload === true || (summary.isRefetchError && g.retryable === true)) && (
                   <button
                     type="button"
+                    disabled={summary.isFetching}
                     className="self-start underline"
                     onClick={() => {
                       headingRef.current?.focus();

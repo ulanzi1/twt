@@ -6,6 +6,8 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ## Deferred from: Story 13.4 (Task 8 — built on `story/13-4-attribution-analytics-dashboard`, ⛔ landed; written 2026-12-11)
 
+> **2026-12-11 — LANDED on `main` by fast-forward — PR #388, `cc985fbb..ddb1d4b1`, 29 commits, SHAs unchanged (⛔ merge commit, ⛔ squash), `scripts/land.sh 388`; `ci.yml` on the PR tip, run 48711737329: 42/42; `main`'s own run for the push, 48715049072: success, 42/42 on attempt 1 (32 min).** Every "Closed by 13.4" below is now true on `main` (the 13.2 D3 and 13.1 C8 qualifiers stand).
+
 > Story 13.4's closures, each in the precise words of [[feedback_closure_language_precision]]. "Closed by 13.4" is true only once the branch lands; until then it is built on the branch, not merged.
 >
 > - **13.1 C6** (the worker list read; decrypt-on-read is 13.4's) — **Closed by 13.4**: the drill-down decrypts a worker's name and each member's name on read, behind an audit line written first; the counts are operator-tier.

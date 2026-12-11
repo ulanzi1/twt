@@ -5,11 +5,13 @@ Status: ready-for-dev
 > Created 2026-12-10 (BigDev: "yes, create it"). Builds two Trustee rulings of the same day on the worker's own app (row `13-3b`'s
 > surfaces): [`2026-12-10-579`](../../.decision-log.md#decision-2026-12-10-579) (the checklist, Q1–Q4 A) and
 > [`2026-12-10-578`](../../.decision-log.md#decision-2026-12-10-578) Q2 C (the first contribution removed from the worker's app).
-> ⚠ Both decisions are on `main` since 2026-12-11 (Story 13.4 LANDED by fast-forward, PR #388, `cc985fbb..ddb1d4b1`): `-578` `c6181a0e`,
+> Both decisions are on `main` since 2026-12-11 (Story 13.4 LANDED by fast-forward, PR #388, `cc985fbb..ddb1d4b1`): `-578` `c6181a0e`,
 > `-579` `ca80707e`, its correction line `a39a002b` (`-576` `2d4ce3f8` and `-577` `31b01e3e` landed with them). The SHAs this story
 > cited before (`05f12252` / `29e7e375` / `d1b55bc3`) were that branch's SHAs before the second rebase and no longer exist on any
 > branch — they survive only on `backup/13-4-pre-rebase-2026-12-11` (and the older `b24f942c` / `a31a5df9` / `400b5712` on
-> `backup/13-4-pre-rebase-2026-12-10`). This branch is still BEHIND `main` — Task 0.1.
+> `backup/13-4-pre-rebase-2026-12-10`).
+> This branch was REBASED onto `origin/main` `34f18d46` on 2026-12-11 (Story 3.18's landing records; Story 13.4 and Story 3.18 both
+> LANDED) — backup `backup/13-3f-pre-rebase-2026-12-11`. **This story lands SECOND against both** — every lockstep leg below is its own.
 
 ## Story
 
@@ -32,124 +34,314 @@ so that I go and help with the step they are stuck on — and gently ask for the
   | 6 | Submit | Joined {date} / Has not finished joining (existing keys) | existing keys |
   | 7 | Fee | see `-579` Q4 below | see below |
 
-  ⛔ shown, ever: who the nominees are, any health answer, any document, the phone, the ID number (`-579` item 1; `-516` consequence 2).
-- **`-579` Q3 A — identity:** *"Identity checked: yes"* / *"Identity checked: not yet"* (the person has not done it) / *"Identity checked:
-  waiting for the Trust's check"* (*"पहचान की जाँच: ट्रस्ट की जाँच बाकी है"*) / *"Identity checked: new photos needed"* (*"पहचान की
-  जाँच: नई फ़ोटो भेजनी हैं"*).
+  ⛔ shown, ever: who the nominees are, any health answer, any document, the phone number, the ID number (`-579` item 1; `-516`
+  consequence 2).
+- **`-579` Q3 A — identity:** *"Identity checked: yes"* / *"Identity checked: not yet"* (the person has not done it) — both the EXISTING
+  keys `people.identity_yes` / `people.identity_not_yet` (HI `पहचान की जाँच: हो गई` / `पहचान की जाँच: अभी नहीं`, ruled by `-555`) — /
+  *"Identity checked: waiting for the Trust's check"* (*"पहचान की जाँच: ट्रस्ट की जाँच बाकी है"*) / *"Identity checked: new photos needed"*
+  (*"पहचान की जाँच: नई फ़ोटो भेजनी हैं"*).
 - **`-579` Q4 A — the fee countdown:** *"Fee: not paid — {n} days left"* (*"सदस्यता शुल्क: भुगतान नहीं हुआ — {n} दिन बाकी"*); while the fee is
   optional *"Fee: not paid (optional) — {n} days left"*; after the 30 days *"Fee: not paid"* as today. Days from the Submit day, day 30
   counting (`-522` F1 A); before Submit ⛔ countdown.
+  - ⚠ The OPTIONAL variant is ruled in ENGLISH only. Its Hindi is COMPOSED from `-555`'s ruled `सदस्यता शुल्क: भुगतान नहीं हुआ (वैकल्पिक)`
+    and `-579`'s `— {n} दिन बाकी`: *"सदस्यता शुल्क: भुगतान नहीं हुआ (वैकल्पिक) — {n} दिन बाकी"* — ⛔ ruled verbatim; BigDev reads it at
+    Task 0.2. It is the variant that actually shows (DL4).
 - **`-579` Q2 A** re-confirms `-556`: the name from code entry for four calendar months (⛔ change — as built).
 - **`-578` Q2 C — the first contribution leaves the worker's app:** the line *"First contribution: made / not yet"* and the home count
-  *"First contribution made"* are REMOVED. The officers' list (Story 13.4) KEEPS it — ⛔ touch 13.4's read.
-- **The erased person's nameless line** (`-564` Q1 B): `-579` leaves it ⛔ ruled; the build shows that line's steps AFTER Submit only —
-  Submit (date), identity, fee — the narrowest reading, until BigDev decides otherwise (`-579` item 1).
+  *"First contribution made"* are REMOVED. The officers' list (Story 13.4) KEEPS it — ⛔ touch 13.4's read (`attribution-code/brought-in.ts`;
+  its TEST file is edited, AC2).
+- **The erased person's nameless line** (`-564` Q1 B): `-579` item 1 leaves it ⛔ ruled — *"the build shows that line's steps after
+  Submit only (Submit, identity, fee), the narrowest reading, until BigDev decides otherwise."* **BigDev DECIDED (validation, 2026-12-11,
+  dialog answer "Full Q3/Q4 forms"):** the erased line shows Submit, identity and fee only (steps 1, 3, 4, 5 ⛔ shown), but identity in
+  `-579` Q3's four values and the fee WITH Q4's countdown — the same forms as every other line. This widens `-564` Q1 B's erased line
+  (whose member words, in its Policy meaning, were *"whether your identity was checked, your fee paid"*) under `-579` item 1's own delegation; it is TOLD to the Panel in
+  Task 0.5's note.
 
 ## §0 — whose decisions
 
-- **The Panel's (ruled):** every word and fact above. ⛔ add a step, a state or a word.
-- **BigDev's / the author's (DL below):** how each tick is computed from the records; edge wording the ruling did not give (DL5); the
-  order of work. A DL that would show the worker a NEW fact is ⛔ the author's — STOP and ask.
-- **Policy meaning (AI-10-1):** ⛔ predicate on a member's access to a benefit; a DISCLOSURE to a paid recruiter, exactly as `-579` /
-  `-578` rule it (their member words).
+- **The Panel's (ruled):** every word and fact above. ⛔ add a step, a state, or a word beyond the singular/plural inflection of a ruled
+  template.
+- **BigDev's / the author's (DL below):** how each tick is computed from the records; the order of work. A DL that would show the worker a
+  NEW fact, or a ruled word in a meaning the Panel was not told, is ⛔ the author's — STOP and ask.
+- **The Panel's, OPEN (PQ1, BigDev at validation 2026-12-11: "Panel question now"):** which ruled identity word a person sees whose
+  typed-in identity the Trust checked and recorded `not_confirmed` for a reason other than unreadable photos (or for unreadable photos
+  while the photos route is closed). Built as `not_yet` meanwhile (DL3 step 5) — ⛔ a told line; asked in Task 0.5's note. Non-blocking.
+- **Policy meaning (AI-10-1):** ⛔ predicate on a member's access to a benefit is introduced or changed. This story changes a DISCLOSURE to a
+  paid recruiter, exactly as `-579` / `-578` rule it: the worker sees which joining steps the person has done and how many days are left
+  for the fee; the worker no longer sees whether the person has paid a contribution. `feeDaysLeft` is display only — ⛔ read by any member
+  gate or by pay (a worker's pay is 13.4's `standing`, which Story 13.5 reuses; `-578` / `-522` F4 A put no deadline on the member).
+  Checked against the Niyamavali: not applicable — no member predicate.
 
-## Decisions (DL) — the author's, for BigDev to confirm at Task 0
+## Decisions (DL) — the author's, for BigDev to confirm at Task 0.2
 
-- **DL1 — one meaning per step, shared with Story 3.18.** Each tick reads the SAME record as 3.18's next-step rule and the lock-in gate:
-  terms = a valid `tc_acceptance` consent (`consentExists`); identity = `isKycIdentityVerified` (13.3b's `IDENTITY_CHECKED_SQL`);
-  workplace = a `member_postings` row; nominees = a `member_nominees` row; health = a `member_medical_disclosures` row; Submit = the first
-  joining event (13.3b's `HAS_JOINED_SQL`); fee = 13.3b's fee step. The page computes them in SQL as `EXISTS (SELECT 1 …)` fragments in
-  `member-attribution/read.ts` (25 lines a page — ⛔ per-line accessor calls), each LOCKSTEP-pinned to its accessor by a live-DB test
-  (the `IDENTITY_CHECKED_SQL` ↔ `isKycIdentityVerified` precedent). ⛔ column of those tables is selected — existence only.
-- **DL2 — after Submit, steps 1, 4, 5 show done.** The lock-in gate required terms, nominees and the health form AT Submit; afterwards
-  the tick shows ✓ without re-reading (a newer terms version, or a nominee change, must ⛔ untick a joined person — that would tell the
-  worker about a later life event). Workplace (⛔ in the gate) is read from its record before AND after Submit.
-- **DL3 — identity's four values** (computed in the domain, ONE place):
-  - `checked` — `isKycIdentityVerified`;
-  - `new_photos_needed` — Story 3.16a's `identityDocumentResendIneligibility(facts) === null` (the person may send the photos again) —
-    CALLED, ⛔ copied;
-  - `waiting_for_check` — a KYC row exists, not verified, and the person is in the staff check's queue or will enter it on Submit
-    (Task 0.3 reads 3.13's `identityValidationIneligibility` and the queue's own predicate, and STOPs if "waiting" cannot be stated
-    from them without a new rule);
-  - `not_yet` — everything else (no KYC row; or ⚠ a typed-in identity "not confirmed" for a reason other than unreadable photos — the
-    ruling has no word for it, and `not_yet` shows the worker the least; recorded here as the author's mapping, ⛔ a new word).
-- **DL4 — the countdown.** `n = (joined_on + 30) − today_IST` on the DB clock, shown while fee ≠ `paid` and `n ≥ 0`; `n < 0` ⇒ *"Fee: not
-  paid"* (as today). The API sends `feeDaysLeft: number | null`; the phone formats it.
-- **DL5 — two edge words the ruling did not give** (⚠ new worker words — BigDev reads the Hindi; they say nothing new): `n = 1` ⇒ EN
-  *"Fee: not paid — 1 day left"* (HI unchanged form *"… — 1 दिन बाकी"*); `n = 0` ⇒ EN *"Fee: not paid — last day"* / HI *"सदस्यता शुल्क:
-  भुगतान नहीं हुआ — आज आख़िरी दिन"* (and the `(optional)` variants). If BigDev prefers, `n = 0` shows *"0 days left"* and no new word.
+- **DL1 — one meaning per step, shared with Story 3.18 and the lock-in gate (`-579` consequence (a)).** Terms, workplace, nominees, health
+  and Submit read the SAME records as 3.18's next-step rule (`packages/domain/src/member/joining-next-step.ts`) and the gate
+  (`member/lock-in-gate.ts` `evaluateLockInGate`):
+  - terms = a valid `tc_acceptance` consent (`consentExists`: same Pariwar, `subject_id` = member id, granted ≤ now < revoked);
+  - workplace = ANY `member_postings` row (`getMemberPostingLatest` ≠ null — no filter);
+  - nominees = ANY `member_nominees` row (`getMemberNominees().length > 0`);
+  - health = ANY `member_medical_disclosures` row (`getLatestMedicalDisclosure` ≠ null);
+  - Submit = `j.joined_on IS NOT NULL` from `stepsFromSql`'s joining lateral (the same predicate as `hasJoinedSql`);
+  - fee = 13.3b's fee step (`feeOf`, from the recorded joining event — ⛔ the fee switch).
+  - **Identity is NOT shared with 3.18 — by design** (3.18 DL2: *"⛔ unify them"*). There it means "past the identity step" (state ≠
+    `pending-kyc`); here it means "has the Trust CHECKED it" (DL3's four values). ⛔ identity in the 3.18 lockstep.
+  - The page computes terms / workplace / nominees / health in SQL as `EXISTS (SELECT 1 …)` fragments built by NEW exported builders in
+    `member-attribution/read.ts` (`termsAcceptedSql`, `workplaceGivenSql`, `nomineesGivenSql`, `healthFormFilledSql`) — 25 lines a page,
+    ⛔ per-line DB accessor calls — each LOCKSTEP-pinned to its accessor (Task 0.4 (a)). ⛔ column of those tables is selected —
+    existence only. All four tables are tenant-scoped (`pariwar_id`), FORCE RLS with tenant-only policies and SELECT granted to `twt_app`
+    (migrations 0017 / 0025 / 0026 / 0031) — the worker's read runs in the scope transaction as `twt_app`, so the EXISTS sees the rows.
+- **DL2 — after Submit, steps 1, 4, 5 show done.** The only emitter of a first joining event is `enterLockIn`, which runs
+  `evaluateLockInGate` (terms, nominees, health) under an advisory lock (`enter-lock-in.ts`); no migration, job or script writes that
+  event. So after Submit the tick shows ✓ WITHOUT re-reading — a later change (a nominee replaced, a consent revoked) must ⛔ untick a joined
+  person (that would tell the worker about a later life event). Workplace (⛔ in the gate) is read from its record before AND after Submit.
+- **DL3 — identity's four values, ONE place in the domain, in THIS order (first match wins):**
+  1. ⛔ KYC row → `not_yet`;
+  2. `isKycIdentityVerified` → `checked`;
+  3. `identityDocumentResendIneligibility(facts) === null` → `new_photos_needed` (Story 3.16a's rule, CALLED — ⛔ copied);
+  4. the same rule `=== 'awaiting_review'` (new photos sent after "could not be read") → `waiting_for_check`;
+  5. a live `member_identity_validations` row with `outcome = 'not_confirmed'` (any other reason, or `documents_unreadable` with the
+     route closed) → `not_yet` — **PQ1, the Panel's, built on this default meanwhile** (§0);
+  6. `identityValidationIneligibility(facts) === null` OR (state `pending-fee` AND `identityValidationIneligibility({ ...facts, state:
+     'lock-in' }) === null`) → `waiting_for_check` (in the staff check's queue, or will enter it at Submit — the same rule evaluated as at
+     Submit, so a TERMINATED person at `pending-fee` is excluded: the rule checks state before `terminated`, and termination has no state
+     gate). The rule checks strength first, so ⛔ separate `isKycStrengthStaffCheckable` conjunct;
+  7. else → `not_yet`.
+  - **`routeClosed`** (the resend rule's step 7): the seam is API-only (`apps/api/src/modules/kyc/manual-fallback-seam.ts`
+    `isManualFallbackEnabled`, per Pariwar and member state). The domain read takes an optional `resolveRouteClosed(state)`; the API
+    passes one, resolved once per distinct member state on the page, inside the scope transaction. **No resolver ⇒ CLOSED** (fail closed,
+    as `readMemberIdentityCheckNotice` does) — otherwise step 3 shows "new photos needed" to someone the app will refuse.
+  - **Death report — uniform withholding:** the facts are built with `deathReported: false` for this surface, so a reported death never
+    changes the worker's identity word (the staff queue's own death exclusion is ⛔ copied here). Recorded as the author's reading. Cost,
+    accepted and TOLD (Task 0.5): a worker may see "new photos needed" or "waiting for the Trust's check" for a person whose death has been
+    reported and who will never send photos or be checked in life — the price of not revealing the report.
+  - **Facts:** one extra drizzle set statement (`bindScopedDb(client)`) over the page's ≤ 25 member ids, in the staff queue's shape
+    (`listIdentityCheckQueuePage`): cached `members.state`, the latest moderation event, the KYC profile (`source`, strength,
+    `trustee_verified`), the live validation row (`outcome`, `not_confirmed_reason`), and `currentSetSentAfterLiveDecision`. The pure
+    rules are then called per line in TS — pure calls, ⛔ DB accessors (the DL1 ban is on DB reads). ⛔ read `noStandingDeathReportSql` /
+    `isDeathReportStanding` in `read.ts` at all (the uniformity above).
+  - The erased line (`members.state = 'anonymized'`) runs the same order; in practice it yields `checked` or `not_yet`. The fixture asserts
+    what the order yields.
+  - The domain exports the four values as `ATTRIBUTED_IDENTITY_STEPS` (DL7 lockstep).
+- **DL4 — the countdown.** `feeDaysLeft = LEAST(FEE_WINDOW_DAYS, (joined_on + FEE_WINDOW_DAYS) − TODAY_IST_SQL)` (DB clock, `read.ts`'s
+  exported `TODAY_IST_SQL` — the transaction-start date; the `LEAST` absorbs a joining event committed past IST midnight after the read's
+  transaction began, which would otherwise give 31 and a strict-response 500)
+  — sent ONLY when joined ∧ fee ≠ `paid` ∧ n ≥ 0; `null` otherwise. D+29 → 1, D+30 → 0, D+31 → `null` (matches `-522` F1 A "day 30
+  counting" and 13.4's `standing`: `can_no_longer_meet` iff `today > joined_on + 30`).
+  - The wording variant follows the line's fee step: `not_paid_optional` ⇒ the `(optional)` words. ⚠ Under 13.3b I4 every joined line
+    with no receipt is `not_paid_optional` (a `vyawastha_shulk_paid` join needs a committed receipt), so the plain *"Fee: not paid — {n}
+    days left"* is unreachable today. Its key is still added (ruled words; it becomes reachable if the fee step changes). ⛔ read the
+    switch.
+  - `n` past the window (`null`) ⇒ the line's EXISTING fee key, unchanged (`people.fee_not_paid` / `people.fee_not_paid_optional`).
+  - **`FEE_WINDOW_DAYS` moves to `member-attribution/read.ts` (exported)**; `attribution-code/brought-in.ts` imports it AND RE-EXPORTS it
+    (`export { FEE_WINDOW_DAYS } from '../member-attribution/read.js'`) instead of declaring it, so `attribution-code/index.ts` (:42) and
+    `packages/domain/tests/attribution-code/exports.test.ts` (:41) stay unchanged — its SQL text unchanged. ⛔ `member-attribution` importing from `attribution-code` (the reach fence
+    `apps/api/tests/unit/attribution-code-reach-fence.test.ts`, and a module cycle). A builder `feeDaysLeftSql(j)` sits beside it.
+- **DL5 — the edge words: ⛔ new word.** `n = 1` ⇒ EN *"Fee: not paid — 1 day left"* (the singular inflection — its own `_one_day_left`
+  key; there is no plural engine: the caller picks the key, as `nominee-link-find.tsx` does) / HI *"… — 1 दिन बाकी"* (same form). `n = 0`
+  ⇒ the ruled template: *"Fee: not paid — 0 days left"* / *"… — 0 दिन बाकी"*. The same for the `(optional)` variants. ("last day" is
+  NOT built — it would be a new worker word.)
 - **DL6 — home counts.** *"First contribution made"* is removed; the other three counts stay (⛔ new count).
 - **DL7 — the wire.** `FieldWorkerSelfPersonLine` (`.strict()`) becomes: `attributionId`, `name`, `joinedOn`, `termsAccepted`,
   `identity` (`'checked' | 'not_yet' | 'waiting_for_check' | 'new_photos_needed'`), `workplaceGiven`, `nomineesGiven`,
-  `healthFormFilled`, `fee`, `feeDaysLeft` — ⛔ `firstContribution`, ⛔ `identityChecked` (replaced by `identity`). For the erased nameless
-  line, steps 1, 3, 4, 5 are `null` (⛔ shown — the narrowest reading). `FieldWorkerSelfCounts` loses `firstContribution`. The worker's
-  phone is not live (flag `field_worker_people_list` default off), so the API and the app change together; ⛔ a compatibility shim.
+  `healthFormFilled`, `fee`, `feeDaysLeft` (`z.number().int().min(0).max(30).nullable()`) — ⛔ `firstContribution`, ⛔ `identityChecked`
+  (replaced by `identity`). For the erased nameless line, steps 1, 3, 4, 5 are `null`; `identity` and `feeDaysLeft` as for any line
+  (BigDev's choice above). `FieldWorkerSelfCounts` loses `firstContribution`.
+  - Contracts cannot import the domain: the four identity values are re-declared as `FIELD_WORKER_SELF_IDENTITY_STEPS` (exported via
+    `field-workers/index.ts`) and a lockstep unit test in `apps/api/tests/unit/` (the `joining-next-step-lockstep.test.ts` pattern: same
+    list, same order, every domain value parses) pins them. A domain value the strict response refuses is a 500
+    (`serializerCompiler` parses responses).
+  - `/me` passes the domain counts straight through today (`apps/api/src/modules/field-worker-self/index.ts`) — map
+    `{ usedCode, identityChecked, feePaid }` field by field.
+  - The worker's phone is not live (flag `field_worker_people_list` default off; the API answers 404 / `counts: null` while off), and only
+    `api-client` + mobile read these routes (admin and 13.4 use their own snake_case contracts), so the API and the app change together;
+    ⛔ a compatibility shim.
 
 ## Acceptance Criteria
 
-1. **Domain (DL1–DL4).** `member-attribution/read.ts` returns the new line shape; a live-DB test seeds one person per state — code only;
-   terms; typed-in identity awaiting check; DigiLocker identity; photos asked again; workplace; nominees; health; Submit; fee paid on
-   D+30; fee unpaid at D+29 / D+30 / D+31; erased after Submit — and asserts every field. LOCKSTEP legs pin each `EXISTS` fragment to its
-   accessor (consent, postings, nominees, medical) over the same fixtures. A leg asserts ⛔ column of `member_nominees` /
-   `member_medical_disclosures` / `consent_records` / `member_postings` appears in the statement's select list (existence only).
-2. **Unchanged for 13.4.** The 13.3b step fragments Story 13.4 reuses (`CONTRIBUTION_EXISTS_SQL`, `RECEIPT_EXISTS_SQL` and the others —
-   module-private at `ad83cdd8`; 13.4's Task 2.1 turns them into exported builders) keep their SQL text unchanged; 13.4's tests (if landed) stay green. ⛔ removal of the contribution fragment — the officers' list keeps it.
-3. **Withheld columns.** `withheld-columns.test.ts` stays green (⛔ `paid_at`, ⛔ a new file in `member-attribution/` unless its pinned
-   file list is amended in the same change with a reason); the F14b money-word scan stays green.
-4. **API + contracts (DL7).** `GET /api/v1/field-worker/me/members` returns the new strict line; `GET /api/v1/field-worker/me` counts
-   lose `firstContribution`; OpenAPI regenerated; contracts tests assert the exact key sets; the audit lines of 13.3b unchanged.
-5. **Mobile.** `people.tsx` renders the seven-step checklist in order with ✓ / ○ (existing icons, existing colour tokens) and the
-   ruled words; the identity line per DL3; the countdown per DL4 / DL5; ⛔ first-contribution line; the nameless erased line shows Submit,
-   identity, fee only. `personRowLabel` speaks the name, the join line and every step's words in screen order (one labelled unit — 13.3b
-   F-TB1). Home (`index.tsx`) shows three counts. Copy EN + HI from the ruling; the removed keys deleted from both locale files.
-6. **Copy gates.** i18n parity green; the new keys are the ruled words exactly (a test compares them to this story's table) plus DL5's.
+1. **Domain (DL1–DL4).** `member-attribution/read.ts` returns the new line shape; a live-DB test (`read.spec.ts`) seeds one person per
+   state — code only; terms; typed-in identity awaiting check; typed-in at `pending-fee` before Submit; DigiLocker identity; photos asked
+   again (route open); photos asked again (route CLOSED → `not_yet`); new photos sent (`awaiting_review`); `not_confirmed` for another
+   reason; workplace; nominees; health; Submit; fee paid on D+30; fee unpaid at D+29 / D+30 / D+31 (`joining_submitted` joins, the
+   joining event back-dated by `istEarly` / `istLate` — module-local helpers, copy `brought-in.spec.ts:36-38`); erased after Submit,
+   unpaid, inside the 30 days (countdown shown); `pending-fee`, typed-in, TERMINATED → `not_yet`; a death report standing on the "photos
+   asked again (route open)" person — still `new_photos_needed` (a `deathReported: true` mutant turns it to `not_yet`: RED); the same
+   person read with NO resolver → `not_yet` (fail closed) — and asserts every field. A table-driven unit test walks DL3's order. DL2: a joined fixture seeded
+   WITHOUT `tc` / nominee / medical rows still shows ✓ (a re-read mutant turns it RED). The existing `IDENTITY_CHECKED_SQL` ⇔
+   `isKycIdentityVerified` leg stays. The rewritten legs of `read.spec.ts` are named: the exact key set (~:228), the step legs (~:216-221,
+   ~:320-324), the I9 counts lockstep (~:379-402); the EXPLAIN leg (~:421) is unaffected.
+2. **13.4 (LANDED) — its read unchanged, its I6 legs amended.** The snapshot-pinned builders (`packages/domain/tests/member-attribution/
+   sql-builders.test.ts` — `hasJoinedSql`, `erasedSql`, `lineFilterSql`, `stepsFromSql`, `receiptExistsSql`, `contributionExistsSql`, …)
+   keep their text: snapshot unchanged and green; the new EXISTS fragments are NEW builders beside them — ⛔ added inside `stepsFromSql`.
+   ⛔ removal of `contributionExistsSql` (`brought-in.ts` uses it). The now-unused local `CONTRIBUTION_EXISTS_SQL` in `read.ts` is deleted
+   (lint `no-unused-vars`). `brought-in.ts` changes ONLY by DL4's import + re-export of `FEE_WINDOW_DAYS`. 13.4's suites stay green EXCEPT the two I6
+   legs of `packages/domain/tests/integration/attribution-code/brought-in.spec.ts`, amended in the SAME commit as DL6 (Task 0.4 (d)) —
+   they break on typecheck (`tsconfig` includes `tests/**`) and at runtime otherwise.
+3. **Withheld columns.** `packages/domain/tests/member-attribution/withheld-columns.test.ts` stays green AND is extended in the same change:
+   its `WITHHELD` list today names `nominee_name_ciphertext` / `answers_ciphertext`, which exist nowhere — add the real Tier-1 and step
+   columns (`address_ciphertext`, `relationship`, `split_pct`, `disclosed_conditions_ciphertext`, `additional_context_ciphertext`,
+   `condition_count`, `consent_payload`, `consent_artifact_ref`, `district`, `workplace_id`, `note_ciphertext`) and ban the nominee
+   alias's name column by alias (e.g. `n\.name_ciphertext` — a bare `name_ciphertext` is used legitimately by `k.`). Keep the mutant
+   leg's `SELECT l.attribution_id,` anchor. Its pinned file list (`['cursor.ts','index.ts','read.ts']`) is amended with a reason only if a
+   new file is added. ⛔ `paid_at`. AND (v1.2's select-list guarantee, kept): a unit test pins each new builder's text to begin
+   `EXISTS (SELECT 1 FROM <table> ` and, by a source count, the four step tables appear nowhere else in `read.ts`; every `name_ciphertext`
+   in `read.ts` is `k.name_ciphertext` or the row field; planted-mutant legs for `relationship`, `disclosed_conditions_ciphertext` and
+   `mn.name_ciphertext` turn it RED (an alias ban alone is bypassed by another alias). The money-word scan `packages/i18n/tests/field-worker-app-money-scan.test.ts` stays green (⛔ a key
+   named `…payment…`).
+4. **API + contracts (DL7).** `GET /api/v1/field-worker/me/members` returns the new strict line; `GET /api/v1/field-worker/me` counts lose
+   `firstContribution` (mapped field by field). Contracts tests assert the exact key sets; **every negative leg starts from a VALID
+   new-shape line and changes ONE thing**: `{...line, firstContribution: false}` refused; `{...line, identityChecked: true}` refused;
+   `identity: 'verified'` refused; `feeDaysLeft` `31`, `-1`, `1.5` refused; the four step booleans accept `null` (a 13.3b-shaped body
+   failing proves nothing). OpenAPI: edit the hand-written `registerPath` summaries / descriptions in
+   `packages/contracts/scripts/emit-openapi.ts` (~:6455 "four counts", ~:6476 "three steps", ~:6481 "identity checked, the fee step,
+   first contribution") FIRST, then `pnpm contracts:emit-openapi`; the yaml is committed and CI checks it byte for byte
+   (`contracts:check-openapi-determinism`); a new inline enum renumbers later anchors — review the diff with anchors resolved. The audit
+   lines of 13.3b are unchanged — the line's content is not in the audit payload (hash + locator use attribution ids and released names
+   only).
+5. **Mobile.** `people.tsx` renders the seven-step checklist in order 1–7 with ✓ / ○ (`CheckCircle` / `Circle` from
+   `@tamagui/lucide-icons-2`, `$green11` / `$gray11` — as today). **The join line MOVES into the checklist as step 6** (✓ "Joined {date}" /
+   ○ "Has not finished joining"; testID `field-worker-person-<i>-joined` kept) — ⛔ shown twice, ⛔ left at the top. The identity line per
+   DL3; the countdown per DL4 / DL5; ⛔ first-contribution line. The erased nameless line renders identity, Submit, fee in that order.
+   `personRowLabel` speaks the name (if sent), then every shown step's words in order — one labelled unit (13.3b F-TB1). Home
+   (`index.tsx`) shows three counts. **The offline copy** `apps/mobile/lib/field-worker-people-snapshot.ts` `lineOf` copies the new line
+   field by field (`termsAccepted` / `workplaceGiven` / `nomineesGiven` / `healthFormFilled` boolean|null; `identity` ∈ the four values;
+   `feeDaysLeft` integer 0–30|null) and drops `identityChecked` / `firstContribution`; **the reader adjusts the countdown**:
+   `feeDaysLeft − d`, where `d` = 0 when `todayInIst(now) === todayInIst(writtenAt)`, else 1 (`todayInIst` returns a `'YYYY-MM-DD'`
+   string; the 24 h TTL and the negative-age guard bound `d`); below 0 ⇒ `null` (the line's EXISTING fee key, DL4) — beside the I11 name
+   rule. Residual, recorded beside I11: a stamp past the server's IST midnight shows one day more until the phone's next midnight. Unit
+   legs: same day; next day; a copy written on D+30 read on D+31. A copy saved by the 13.3b build reads as malformed and is cleared
+   (accepted — the phone is not live). `apps/mobile/lib/field-worker-snapshot.ts` (`FieldWorkerHomeCounts`, `COUNT_KEYS`) loses the
+   fourth count.
+6. **Copy gates.** Keys (EN + HI, `packages/i18n/locales/{en,hi}/field_worker_app.json`), one whole key per value (the existing pattern):
+   - add: `people.terms_yes` / `people.terms_not_yet`, `people.workplace_yes` / `people.workplace_not_yet`, `people.nominees_yes` /
+     `people.nominees_not_yet`, `people.health_form_yes` / `people.health_form_not_yet`, `people.identity_waiting_for_check`,
+     `people.identity_new_photos_needed`, `people.fee_not_paid_days_left`, `people.fee_not_paid_optional_days_left`,
+     `people.fee_not_paid_one_day_left`, `people.fee_not_paid_optional_one_day_left`;
+   - keep: `people.identity_yes`, `people.identity_not_yet`, `people.fee_not_paid`, `people.fee_not_paid_optional`, the join keys;
+   - remove: `people.first_contribution_made`, `people.first_contribution_not_yet`, `home.counts_first_contribution`.
+   A leg in `packages/i18n/tests/catalog-registration.test.ts` pins every new value by CODE POINT against this story's ruled words (the
+   table, the Q3 / Q4 bullets, DL5's inflections; फ़ is U+092B U+093C, the dash U+2014; `{n}` single-brace — `resolver.ts`), and asserts
+   the three removed keys are absent from BOTH catalogs (the parity gate only walks English keys). The `(optional)` Hindi is pinned only
+   after BigDev's read (Task 0.2). The microcopy gate scans COMMENTS too in `people.tsx`, `index.tsx` and `field-worker-people-snapshot.ts`
+   (`microcopy.yaml`) — ⛔ "receipt" / "report" / "invoice" there, even when describing `receiptExistsSql`.
 7. **Device pass (emulator, run without asking).** One worker, people in each state; screenshots; TalkBack leg non-blocking (`-568`).
+   ⛔ committed seeder exists (`packages/domain/seed/dev/` holds only a README): seed through a throwaway launcher spec reusing the new
+   live-DB seeders (13.3b's F26 pattern, removed afterwards). The D+29 / D+30 / D+31 people are made by back-dating
+   `events_log.occurred_at` by SQL — ⛔ the emulator clock (the countdown runs on the DB clock). Include an offline next-IST-day leg for
+   the countdown (AC5).
+8. **Flag text (BigDev at validation 2026-12-11: "Text edit + re-pin").** The attested `field_worker_people_list` entry describes the old
+   disclosure. Amend BY NAME, in one commit: `governance_boundary.yaml`'s rationale (three steps / four counts → the joining checklist of
+   `-579` Q1 A, the identity line of Q3 A, the fee's days left of Q4 A, ⛔ first contribution (`-578` Q2 C); three counts) and its `adr:`
+   (+ `2026-12-10-578`, `2026-12-10-579`); `packages/domain/src/feature-flags/registry.ts`'s description (≤ 512 characters — measure it)
+   and its header comment ("four counts"); keep the sentence 'a global version is a governance violation' (pinned at
+   `capability-bar.test.ts:414`). Re-pin BOTH hashes in `capability-bar.test.ts` (`EXPECTED_BAR_HASH`,
+   `EXPECTED_FLAG_DEFAULTS_HASH`) with a dated `⚖ UPDATED by Story 13.3f` comment and the prior hash. A text change; the flag's behaviour
+   and its attestation are unchanged.
 
 ## Tasks
 
 - [ ] **0 — governance and checks**
-  - [ ] 0.1 Bring `-578` / `-579` to this branch: they are ON `main` now (Story 13.4 landed 2026-12-11) — `-578` `c6181a0e`, `-579`
-    `ca80707e`, its correction line `a39a002b`, in that order (`-576` `2d4ce3f8` and `-577` `31b01e3e` are in the same range). Bring
-    this branch up to `origin/main` by REBASE (⛔ a cherry-pick: the commits are already on `main`, and a second copy would duplicate
-    the entries); re-check the SHAs with `git log origin/main --grep='^decision(2026-12-10-57[89])'` first. The `.decision-log.md`
-    and ledger hunks conflict as prepends — resolve entry-first and check the `---` between entries
-    ([[project_rebase_ledger_conflict_separator]]); each entry must stay byte-identical to `main`'s — ⛔ code before they are here
-    ([[feedback_governance_commits_precede_implementation]]). Also on `main` now, for Task 0.4: 13.4's `countAttributedForCode` /
-    standing predicate and its lockstep tests — this story is the SECOND to land, so the lockstep legs are this story's.
-  - [ ] 0.2 BigDev confirms DL1–DL7 (and DL5's words or the "0 days left" alternative); row → in-progress.
-  - [ ] 0.3 Read 3.13's `identityValidationIneligibility`, the staff queue's predicate and 3.16a's rule; state DL3's `waiting_for_check`
-    precisely, or STOP.
-  - [ ] 0.4 Order: after Story 13.4's Task 2.1 (it refactors the same `read.ts` fragments) — rebase on it if it lands first; Story 3.18's
-    next-step rule uses the same records (DL1) — whichever lands second pins its reads to the other's in a lockstep leg. The same
-    rule with Story 13.4 (its v1.13 I1 / I6 record the other half): whichever of 13.3f / 13.4 lands SECOND adds (a) a live-DB lockstep
-    leg — for every joined person with no fee, 13.4's `standing <> 'can_no_longer_meet'` ⇔ this story's `feeDaysLeft ≥ 0`, at D+29 /
-    D+30 / D+31 — and (b) if 13.3f lands first, 13.4 pins its first-contribution counts to the shared contribution fragment, because
-    `countAttributedForCode` no longer returns `firstContribution` (DL6) — ⛔ re-add it to the worker's counts.
-- [ ] **1 — domain** (AC1–AC3).
-- [ ] **2 — contracts + API + OpenAPI** (AC4).
+  - [x] 0.1 (2026-12-11, at validation) `-578` / `-579` brought to this branch by REBASE onto `origin/main` `34f18d46` (⛔ a cherry-pick):
+    `c6181a0e` (`-578`), `ca80707e` (`-579`), `a39a002b` (correction line) — ancestors of HEAD (`git merge-base --is-ancestor`); the
+    branch's diff vs `origin/main` touches only its three records files, so every `.decision-log.md` entry is byte-identical to `main`'s.
+    One conflict, the newest-first ledger in `sprint-status.yaml` (branch line on top, then main's 31); per-file sorted `-U0` changed
+    lines identical before and after; YAML parses (340 rows). Backup `backup/13-3f-pre-rebase-2026-12-11`. ⛔ decision newer than `-579`
+    on any ref at the rebase. Re-run `git fetch origin` and the decision / migration floors at dev start.
+  - [ ] 0.2 BigDev confirms DL1–DL7 as written at v1.3 (incl. DL3's order, the death-report uniformity, DL5's "0 days left") and READS the
+    composed `(optional)` Hindi (Q4 bullet; DL5's `(optional)` singular). Amend the story to the recorded answers. Row → in-progress.
+  - [ ] 0.3 Re-read 3.13's `identityValidationIneligibility`, the staff queue's predicate (`listIdentityCheckQueuePage`) and 3.16a's rule at
+    the dev-start tip; if DL3's order no longer states `waiting_for_check` from them without a new rule, STOP.
+  - [ ] 0.4 **Lockstep legs — this story lands SECOND against 13.4 and 3.18** (both LANDED; `joining-next-step.ts`'s header says 13.3f pins
+    to it):
+    - (a) **fragment ⇔ accessor** (live DB, same fixtures, including a revoked `tc`, another consent type and another Pariwar's rows):
+      terms ⇔ `consentExists(db, p, m, 'tc_acceptance')` called WITHOUT `validAt` (DB `now()`, like the SQL); workplace ⇔
+      `getMemberPostingLatest` ≠ null; nominees ⇔ `getMemberNominees().length > 0`; health ⇔ `getLatestMedicalDisclosure` ≠ null.
+    - (b) **3.18** — over 3.18's not-joined walk + edge fixtures (`joining-next-step.spec.ts`), each given a `member_attribution` row and a
+      cached `members.state` matching its stream (⚠ 3.18's `seedFixture` writes `pending-kyc` for every stream and a code row only when
+      `code: true`): `termsAccepted` ⇔ `tc` ∉ the gate's `outstanding`; the same for `nominees` and `medical`; `workplaceGiven` ⇔ posting ≠
+      null; `nextStep === 'payment'` ⇒ terms ∧ workplace ∧ nominees ∧ health; over every fixture that has a line on the page:
+      `getJoiningNextStep === null` ⇔ (`joinedOn !== null` ∨ state ∈ {`withdrawn`, `anonymized`}) — 3.18's own lockstep form
+      (`joining-next-step.spec.ts` ~:226; its `withdrawn` fixture joined AND is terminal); the `anonymized-before-submit` fixture has no
+      line (I1) and is asserted absent. The step legs are 3.18 AC1's NARROWED form (⇐ holds only for `payment` — `workplace` precedes `nominees`). ⛔
+      identity (DL1).
+    - (c) **13.4's window** — for joined lines with no receipt, 13.4's `standing <> 'can_no_longer_meet'` ⇔ this story's `feeDaysLeft !==
+      null`, at D+29 / D+30 / D+31 (`istEarly` / `istLate` instants; the code allocated before capture — 13.4 I2 — or the line drops
+      into `codeNotMatched`).
+    - (d) **13.4's I6 repair** (`brought-in.spec.ts`, the two `AC6 / I6 — LOCKSTEP` `it`s): `pick13_3b` and the `home` literal lose
+      `firstContribution`; the 13.3b-family fields `countAttributedForCode` still returns (`usedCode`, `identityChecked`, `feePaid`) stay
+      pinned field by field; `BroughtInCounts.firstContribution` / `joinedFirstContribution` are re-pinned to a direct `count(*) FILTER
+      (WHERE ${contributionExistsSql('l', '$1')})` over the same lines. ⛔ drop the leg; ⛔ re-add the field to the worker's counts; ⛔
+      change `brought-in.ts` beyond DL4's import + re-export. (`countAttributedForCode` is 13.3b's, in `member-attribution/read.ts`; 13.4's src
+      never calls it.)
+    - (e) **identity enum** domain ⇔ contracts (DL7).
+  - [ ] 0.5 **Panel note — to WRITE (not yet written); ⛔ sent until BigDev sends it** (from `trustee-panel-routing-note-TEMPLATE.md`; apply its §0 gate
+    first): **PQ1** the identity word for a `not_confirmed`-for-another-reason person (§0; options with an honest cost each — `not_yet`
+    (built; shows least, but the ruled gloss is "the person has not done it") / `waiting_for_check` (says the case is open; the Trust has
+    already said no) / a fifth word (a new word)). **Told:** the erased line uses Q3's identity words and Q4's countdown (BigDev under
+    `-579` item 1; erasure ends the check, so in practice it shows "yes" or "not yet"); DL5's singular "Fee: not paid — 1 day left" and
+    the ruled template at 0 ("0 days left"), ⛔ a new word; DL3's death-report uniformity, with its cost. Non-blocking
+    — the build proceeds on `not_yet`.
+  - [ ] 0.6 Roster Row 64: a dated line recording `-579` (its consequence (c)) — leg (a) as ruled; leg (b) unchanged as a leg but its
+    subject now includes the checklist facts (`-579` T4: counsel's question covers the checklist; the private corpus is ⛔ pasted here).
+    It records a ruling, so it is written at Task 0, ⛔ at Task 5.
+- [ ] **1 — domain** (AC1–AC3): new builders + `FEE_WINDOW_DAYS` move; DL3's facts statement and order; `AttributedLine` / `AttributedCounts`;
+  the lockstep legs of Task 0.4 (a)–(d).
+- [ ] **2 — contracts + API + OpenAPI + flag text** (AC4, AC8; Task 0.4 (e)).
 - [ ] **3 — mobile** (AC5, AC6).
 - [ ] **4 — device pass** (AC7).
-- [ ] **5 — records:** roster Row 64 dated line (the list's content changed; its go-live legs unchanged); deferred-work; epics dated
-  line; 13.3b story pointer.
+- [ ] **5 — records:** roster Row 64 line for the BUILD (the list's content changed; its go-live legs unchanged); deferred-work (13.3b-CR-O2
+  closed if the erased fixture drives a real `anonymizeMember`); epics dated line; 13.3b story pointer.
 
 ## Dev Notes
 
-- Read first: `packages/domain/src/member-attribution/read.ts` (the fragments, the name window, `AttributedLine`, `AttributedCounts`);
-  `packages/contracts/src/field-workers/self.ts` (`FieldWorkerSelfPersonLine`, `FieldWorkerSelfCounts`); the API's field-worker self
-  routes (13.3b); `apps/mobile/app/(field-worker)/field-worker/people.tsx` (`stepsOf`, `personRowLabel`, `PersonRow`) and `index.tsx`
-  (the counts, ~line 194); `packages/i18n/locales/{en,hi}/field_worker_app.json`; `packages/domain/src/member/lock-in-gate.ts`;
-  `packages/domain/src/member/identity-validation.ts` (`identityDocumentResendIneligibility`); `packages/domain/src/kyc/identity-verified.ts`.
-- Tables: `consent_records`, `member_postings`, `member_nominees`, `member_medical_disclosures` — existence only; `member_nominees` holds
-  Tier-1 ciphertext — ⛔ select it.
-- The flag `field_worker_people_list` stays as it is (default off); its go-live legs (Row 64 (b) counsel, (d)) are unchanged.
-- ⛔ The officers' page (13.4) — it keeps the first contribution (`-578` Q2 C).
+- Read first: `packages/domain/src/member-attribution/read.ts` (the exported builders, `TODAY_IST_SQL`, `feeOf`, the name window,
+  `AttributedLine`, `AttributedCounts`, `countAttributedForCode`); `packages/domain/src/attribution-code/brought-in.ts` (`FEE_WINDOW_DAYS`,
+  `standingSql`); `packages/domain/src/member/joining-next-step.ts` + its spec; `packages/domain/src/member/lock-in-gate.ts`;
+  `packages/domain/src/member/identity-validation.ts` (`identityValidationIneligibility`, `identityDocumentResendIneligibility`,
+  `listIdentityCheckQueuePage`, `readMemberIdentityCheckNotice` — the fail-closed resolver precedent);
+  `packages/domain/src/kyc/identity-verified.ts`; `apps/api/src/modules/kyc/manual-fallback-seam.ts`;
+  `packages/contracts/src/field-workers/self.ts`; `apps/api/src/modules/field-worker-self/` (`people.ts`, `index.ts`, `people-counts.ts`);
+  `apps/mobile/app/(field-worker)/field-worker/people.tsx` (`stepsOf`, `personRowLabel`, `PersonRow`) and `index.tsx` (the counts);
+  `apps/mobile/lib/field-worker-people-snapshot.ts`, `field-worker-snapshot.ts`, `field-worker-api.ts`;
+  `packages/i18n/locales/{en,hi}/field_worker_app.json`.
+- **Tests that pin today's shape — rewrite by name:** `packages/contracts/tests/field-worker-self.test.ts`;
+  `packages/api-client/tests/field-worker-people-client.test.ts` (the client parses with the strict contract);
+  `apps/api/tests/integration/field-worker-people.spec.ts` (its `seedPerson` gains consent / posting / nominee / medical / KYC-resend
+  options); `apps/api/tests/unit/field-worker-people-counts.test.ts`; `apps/mobile/tests/unit/field-worker-people-render.test.ts` (incl.
+  the F-TB1 label leg and its `['identity','fee','first-contribution']` loop); `apps/mobile/tests/unit/field-worker-screens-render.test.ts`
+  ("the four counts"); `apps/mobile/tests/unit/field-worker-people-snapshot.test.ts`; `apps/mobile/tests/unit/field-worker-snapshot.test.ts`
+  (⚠ its `['a missing count', { usedCode: 1, identityChecked: 0, feePaid: 0 }]` leg becomes a VALID object — omit `feePaid` instead);
+  `packages/i18n/tests/catalog-registration.test.ts` (pins `people.first_contribution_*` by code point); domain `read.spec.ts`,
+  `withheld-columns.test.ts`, `brought-in.spec.ts`. Comments saying "four counts" / "three steps": `index.ts`, `people-counts.ts`,
+  `field-worker-api.ts`.
+- Tables: `consent_records`, `member_postings`, `member_nominees`, `member_medical_disclosures` — existence only; `member_nominees` and
+  `member_medical_disclosures` hold Tier-1 ciphertext — ⛔ select it.
+- The flag `field_worker_people_list` stays OFF by default; its go-live legs (Row 64 (b) counsel, (d)) are unchanged; only its TEXT is
+  amended (AC8).
+- ⛔ The officers' page (13.4) — it keeps the first contribution (`-578` Q2 C); `brought-in.ts` gains only the `FEE_WINDOW_DAYS` import + re-export.
+- 3.18 has nothing to reuse on the phone: its mobile pieces run on the member session, and its only i18n keys are the four
+  `finish_joining.*` strings — ⛔ duplicate step words exist.
+- Optional (Task 5): AC1's erased fixture may drive a real `anonymizeMember` to close `deferred-work.md` 13.3b-CR-O2.
+- Optional: a contracts `.superRefine` — steps 1, 3, 4, 5 all `null` or none; `feeDaysLeft` `null` unless joined and unpaid — with a leg
+  each.
 
 ## Change Log
 
 - v1.0 (2026-12-10) — created (BigDev: "yes, create it") from `-579` (Q1–Q4 A) and `-578` Q2 C; DL1–DL7 the author's, to confirm at
   Task 0.
-- v1.2 (2026-12-11) — Story 13.4 LANDED on `main` (PR #388, `cc985fbb..ddb1d4b1`): the decision SHAs are now `c6181a0e` (`-578`), `ca80707e` (`-579`), `a39a002b` (correction line) — ON `main`, so Task 0.1 becomes a rebase onto `origin/main`, ⛔ a cherry-pick; the v1.1 SHAs (`05f12252` / `29e7e375` / `d1b55bc3`) are retired (only on `backup/13-4-pre-rebase-2026-12-11`). This story is now the second to land, so the lockstep legs of Task 0.4 are its own. Row stays ready-for-dev. Records only.
 - v1.1 (2026-12-10) — the 13.4 branch was REBASED onto `ad83cdd8`: the decision SHAs to cherry-pick at Task 0.1 are now `05f12252`
   (`-578`), `29e7e375` (`-579`), `d1b55bc3` (correction line) — the old ones only on `backup/13-4-pre-rebase-2026-12-10`; Task 0.4
   gains the 13.4 coupling (the 30-day window lockstep; `firstContribution` leaving `countAttributedForCode`), matching 13.4 v1.13.
   Row stays ready-for-dev.
+- v1.2 (2026-12-11) — Story 13.4 LANDED on `main` (PR #388, `cc985fbb..ddb1d4b1`): the decision SHAs are now `c6181a0e` (`-578`), `ca80707e` (`-579`), `a39a002b` (correction line) — ON `main`, so Task 0.1 becomes a rebase onto `origin/main`, ⛔ a cherry-pick; the v1.1 SHAs (`05f12252` / `29e7e375` / `d1b55bc3`) are retired (only on `backup/13-4-pre-rebase-2026-12-11`). This story is now the second to land, so the lockstep legs of Task 0.4 are its own. Row stays ready-for-dev. Records only.
+- v1.3 (2026-12-11) — REBASED onto `origin/main` `34f18d46` (13.4 and 3.18 landed; Task 0.1 done) and VALIDATED (`bmad-create-story
+  validate 13.3f`; three fresh read-only verifiers — governance, domain/DB, contracts/API/mobile — each top finding spot-checked in the
+  repo; BigDev: "All"). BigDev's dialog answers: the erased line "Full Q3/Q4 forms"; the not-confirmed-for-another-reason identity "Panel
+  question now" (PQ1, Task 0.5); the flag text "Text edit + re-pin" (AC8). Changes: 13.4's landed I6 legs repaired by this story (AC2,
+  Task 0.4 (d)); DL3 a total order, `routeClosed` fail-closed, death-report uniformity, one facts statement; the offline copy and its
+  next-day countdown (AC5); the flag text and both hashes (AC8); the join line as step 6; DL1 identity excluded from the 3.18 lockstep and
+  the concrete legs (Task 0.4); DL4 the optional variant, `null` past the window, `FEE_WINDOW_DAYS` moved to `read.ts`; DL5 no new word;
+  new builders beside the snapshot-pinned ones; the withheld-columns list corrected; the tests to rewrite named; the key table and
+  code-point pins; OpenAPI's hand-written text; the device-pass seeding; Row 64 at Task 0.6; the composed `(optional)` Hindi for BigDev's
+  read. A fresh review of this pass's own diff found 2 HIGH / 4 MEDIUM / 10 LOW (the 3.18 joined leg over its `withdrawn` fixture; the
+  `FEE_WINDOW_DAYS` re-export; terminated at `pending-fee`; the death-report cost; vacuous legs; the dropped select-list leg; et al.) — all
+  applied before commit. Row stays ready-for-dev. Records only.

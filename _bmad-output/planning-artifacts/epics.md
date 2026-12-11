@@ -8772,7 +8772,11 @@ told of the new number or sent their code on it.
 ### Story 13.3f: The Field Worker Sees a Joining Checklist for Each Person — and No Longer Sees Their Contributions `[SURFACE]`
 
 > ⚠ **Added 2026-12-10** (BigDev: "yes, create it"). Story file `13-3f-field-worker-joining-checklist.md`. Governed by
-> `2026-12-10-579` (Q1–Q4 A) and `2026-12-10-578` Q2 C (Trustee-ratified; recorded on the 13.4 branch).
+> `2026-12-10-579` (Q1–Q4 A) and `2026-12-10-578` Q2 C (Trustee-ratified; on `main` since 2026-12-11, Story 13.4's landing, PR #388).
+> **2026-12-11 — rebased onto `34f18d46` and VALIDATED (story v1.3):** lands SECOND against 13.4 and 3.18 (it repairs 13.4's I6
+> lockstep legs and pins its step reads to 3.18's rule); the erased person's line shows the four identity values and the fee countdown
+> (BigDev, under `-579` item 1); the identity word for a "not confirmed for another reason" person is a Panel question (PQ1, built as
+> "not yet" meanwhile); the flag's attested text is amended and re-pinned.
 
 As a field worker helping a teacher finish joining, I want to see which joining steps each person has done, so that I help with the one
 they are stuck on and gently ask for the joining fee while there is time.

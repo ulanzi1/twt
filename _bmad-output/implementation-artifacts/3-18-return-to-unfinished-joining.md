@@ -49,7 +49,10 @@ be helped to finish on the same number.
   consent or `member_attribution` rule changes. *In the member's terms:* **"If you stop part-way through joining, the app takes you back
   to where you stopped."** (Not a Niyamavali question — navigation only; nothing checked against it.)
 
-## Decisions (DL) — the author's, for BigDev to confirm at dev start
+## Decisions (DL) — the author's; ✅ CONFIRMED by BigDev 2026-12-11
+
+> BigDev's answers (2026-12-11, asked after the v1.1 validate): DL1 *"Home card"*; DL2 *"Ask again"*; DL4 *"Approve as drafted"* (the
+> three EN + HI strings below, read in Hindi — AC6's Hindi read is RECORDED); DL3, DL5, DL6 *"Confirm all three"*.
 
 - **DL1 — a Home card, ⛔ a forced redirect.** Card (b) is generalised: shown to ANY member who has not joined (DL2's `null` rule),
   whatever the fee switch, and opens the FIRST outstanding step. ⛔ `otp.tsx` redirect: the root also serves the death-report (`(claim)`)
@@ -131,7 +134,7 @@ be helped to finish on the same number.
   - [ ] 0.2 Order with Story 13.3f (`-579` (a)): check whether 13.3f has landed. If it has, this story is SECOND ⇒ add the live-DB
     lockstep legs pinning this rule's step reads (`tc`, `workplace`, `nominees`, `medical`, "joined") to 13.3f's SQL step fragments over
     the same fixtures. If it has not, 13.3f's Task 0.4 owns them — record that in this story's completion notes.
-  - [ ] 0.3 Row → in-progress; BigDev confirms DL1–DL6 (or changes them).
+  - [ ] 0.3 Row → in-progress. (DL1–DL6 ✅ confirmed by BigDev 2026-12-11 — see the Decisions section; ⛔ ask again unless a DL changes.)
 - [ ] **1** — Domain `getJoiningNextStep(db, pariwarId, memberId, now)` in `packages/domain/src/member/joining-next-step.ts`, exported from
   `member/index.ts`. Reads: `getMemberStateAt` (the not-joined check), ONE call to `evaluateLockInGate` (⛔ re-calling its four readers —
   the lockstep is by construction), `getMemberPostingLatest`, and `readMemberAttributionForMember`
@@ -148,8 +151,8 @@ be helped to finish on the same number.
     invalidations — `toHaveBeenCalledTimes(2)`, `{ fee, lock }` — becomes three); `fee-status-cache-clear.test.ts` (its line-148 source pin
     "each of the four `clearIdentityCheckNoticeCache` is followed by both new clears" — extend to the third clear, and a cache leg per path).
     Card (a)'s legs and the lock-in widget's legs stay unchanged.
-- [ ] **4** — Copy EN + HI (AC6); update `fee-optional-copy-resolves.test.ts` rows for the three changed `finish_joining.*` keys (it pins
-  the old EN/HI strings); BigDev's Hindi read.
+- [ ] **4** — Copy EN + HI (AC6) exactly as DL4 (BigDev's Hindi read ✅ recorded 2026-12-11 — any change to the strings needs a new
+  read); update `fee-optional-copy-resolves.test.ts` rows for the three changed `finish_joining.*` keys (it pins the old EN/HI strings).
 - [ ] **5** — Device pass (AC8); records: deferred-work dated lines closing 3.15 D1 (pre-Submit half), 3.17 F7, 3.17 W10; a dated line on
   3.17 W12 (DL2 now gives a paid-but-unjoined person a way back to `payment`; see Dev Notes); epics dated line.
 
@@ -185,3 +188,5 @@ be helped to finish on the same number.
   refreshed on joining and cleared on account change; AC7); the tests that pin the old card rule, the two-read refresh, the session
   clears and the old copy named as rewritten; the rule calls `evaluateLockInGate` once; route in `member-home`; the attribution reader,
   api-client and OpenAPI sites named; 3.17 W12 and the `pending-fee`-without-terms path recorded; Task 0 rebases onto `origin/main`.
+- v1.2 (2026-12-11) — BigDev confirmed DL1–DL6 as written (Home card; ask the helper question again; DL3 / DL5 / DL6) and approved
+  DL4's Hindi as drafted (AC6's Hindi read recorded). No decision changed.

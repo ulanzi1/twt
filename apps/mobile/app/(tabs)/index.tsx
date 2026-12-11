@@ -97,8 +97,9 @@ export default function YogdaanTab() {
             for help. Directly ABOVE the lock-in widget (BELOW the My Pool card). In the app only — ⛔ SMS, push, WhatsApp. */}
         <IdentityCheckNoticeCard />
         <LockInClockWidget />
-        {/* Story 3.17 (DL6 (a) / (b)) — "Membership fee" (joined without paying — pay at any time) or, while the fee is
-            optional, "Finish joining" (back to the payment step). At most one; NOTHING on load / error / neither. */}
+        {/* Story 3.17 (DL6 (a)) — "Membership fee" (joined without paying — pay at any time) or, Story 3.18 (DL1), "Finish
+            joining" for ANY member who has not joined (whatever the fee switch), opening the first outstanding step. At most
+            one; NOTHING on load / error / neither, and none while the read is refreshing (review R1). */}
         <JoiningFeeHomeCard />
         <RenewalStatusWidget />
         {/* Story 12.3 (QE22) — the member's partner offers: AFTER the Trust's own requests, notices and status widgets (the

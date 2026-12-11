@@ -4,6 +4,20 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: Story 13.4 (Task 8 — built on `story/13-4-attribution-analytics-dashboard`, ⛔ landed; written 2026-12-11)
+
+> Story 13.4's closures, each in the precise words of [[feedback_closure_language_precision]]. "Closed by 13.4" is true only once the branch lands; until then it is built on the branch, not merged.
+>
+> - **13.1 C6** (the worker list read; decrypt-on-read is 13.4's) — **Closed by 13.4**: the drill-down decrypts a worker's name and each member's name on read, behind an audit line written first; the counts are operator-tier.
+> - **13.2 D3** (the allocation-flag list has no cursor; no idempotency key on a flag) — **Closed by 13.4: decided, ⛔ built** (QE8): the page shows the newest 200 and a line when exactly 200 came back; a keyset cursor and an idempotency key are ⛔ built.
+> - **13.2 C3** ("permanent unallocation flagged for trustee review" becomes true) — **Closed by 13.4 — VARIED BY NAME (C9)**: the flags render with the staff member's display name only, read by the Pariwar Admin and the Super Admin (not a trustee role); 13.2's "trustee review" wording is varied by name in the author-commit.
+> - **13.1 C8** (field workers by Pariwar / district; the per-district history; the Epic 6 dispatch half) — **13.4's half addressed**: grouping by the worker's REPORTING district. The per-district history (C8 (b)) and the Epic 6 dispatch half are **⛔ addressed**.
+> - **13-3 story KD3** and **13-3b story KD4** (the officers' per-person report, `-522` F3, goes to 13.4) — **Closed by 13.4**: the drill-down is `-522` F3 A as ruled. The officers' "members onboarded: Not counted yet" on a move request (`-460`) stays Story 13.5 / 13.8's — ⛔ changed here.
+>
+> New from 13.4: `13.4` KD1–KD5 live in the story file. KD1 (Story 13.5 reuses the standing predicate and the lockstep) and the 13.3f coupling (a second 30-day window; lockstep legs for whichever lands second) are the ones a later story must read first. The code review's two rounds deferred nothing.
+
+---
+
 ## Deferred from: the landing of 11b-5b-kinship-named-relative-removal.md (2026-12-10, PR #387, `00ed4c26..ad83cdd8`, 21 commits, `scripts/land.sh 387`; `ci.yml` on the PR tip 42/42; `main`'s own run 42/42 on attempt 2)
 
 > Story 11b.5b, written after the landing and after `main`'s run finished green (attempt 1 red on one lock-timeout test in an untouched claims spec — recorded in the story). Nothing new is deferred by the landing itself; the items below stand, each NOT closed:

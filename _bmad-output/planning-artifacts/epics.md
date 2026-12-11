@@ -8474,6 +8474,8 @@ person's history reads as one (`-454` Q2 B) whatever number they use.
 
 ### Story 13.2: 6-Digit Attribution Code Generation Per Pariwar — Pariwar-Scoped Uniqueness Invariant `[PRIMITIVE]`
 
+> ⭐ **2026-12-11 — C3 / D3 (the allocation flags) — built by Story 13.4 on `story/13-4-attribution-analytics-dashboard` (⛔ landed).** C3: the flags render on the officers' "Members brought in" page with the staff member's display name only, read by the Pariwar Admin and the Super Admin — 13.2's "trustee review" wording is VARIED BY NAME (C9, [`-576`](../../.decision-log.md#decision-2026-12-10-576)). D3: decided, ⛔ built — the newest 200 and a line when exactly 200 came back; no cursor and no idempotency key.
+
 As Solo Builder authoring the attribution code allocation system,
 I want a random 6-digit code generator with **Pariwar-scoped uniqueness** (not global uniqueness),
 So that code allocation scales with multi-Pariwar growth without artificial collision pressure, while ensuring attribution always resolves via Pariwar context.
@@ -8780,6 +8782,8 @@ So that field-worker effectiveness is visible without exposing per-member PII in
 
 > ⭐ **2026-12-06** ([`2026-12-06-554`](../../.decision-log.md#decision-2026-12-06-554) amends [`-523`](../../.decision-log.md#decision-2026-11-27-523) item 4 BY NAME): this story is built after row
 > `13-3a` (the field workers' login), ⛔ after the whole of `13-3`.
+
+> ⭐⭐ **2026-12-11 — BUILT on `story/13-4-attribution-analytics-dashboard` (⛔ landed).** "Members brought in" — the officers' numbers by worker and district (Pariwar Admin and Super Admin: the whole Pariwar or one district; a District Admin: their OWN district only) and one worker's members (Pariwar Admin and Super Admin; each look audited), built from [`-576`](../../.decision-log.md#decision-2026-12-10-576), [`-577`](../../.decision-log.md#decision-2026-12-10-577) and [`-578`](../../.decision-log.md#decision-2026-12-10-578). Two keys (catalog 69 → 70), no migration, no flag. **Counts, ⛔ money** — the commission-projection clause of the criteria above is ⛔ built (the rate is unruled — PRD A-8 / OQ-5; the system calculates, the Trust pays; Story 13.5). A member counts for a worker once identity is confirmed and the joining fee was paid within 30 days of pressing Submit; contributions play no part. The `member.lookup` gate of the criteria above is superseded by F3 A's readers, as the 2026-11-27 note says. The carried items C1–C10 (13.1 / 13.2) are answered one by one in the story's own list. Go-live: roster Row 65 `attribution-dashboard-live`, open on counsel's notice question. ⛔ landed: this line says built, not on `main`.
 
 ### Story 13.5: Commission Payment Trigger — Qualified-Acquisition-Gated + TDS §194H Deduction `[CONSUMER]`
 

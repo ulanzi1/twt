@@ -317,7 +317,7 @@ BigDev, 2026-12-10, after `-577`: *"workers has nothing to do with contibution b
   - [x] 6.2 `MembersBroughtInPage.tsx` (opens on the RP5 picker — "Whole Pariwar" + `DistrictPicker` (reused, with its `districts_truncated` exact-text field; ⛔ `allowAll`) over the three-way choice state of AC9; the summary query is DISABLED while `unchosen`, the `FindWorkerPage` shape; its query key carries the choice kind and district; a change of choice restarts the list; drill-down links + the flags query only when `opens_member_lines` — the flags `useQuery` is `enabled` by it, so a District Admin never calls it), `WorkerBroughtInPage.tsx`, a pure `brought-in-derive.ts` (the two rates, `Math.floor` whole %, "—" when the divisor is 0 — shape copied from `optionSharePct`); states through `fieldWorkerGuidance` (add the two `Surface` members + `NO_ACCESS_KEY` lines; reuse `BY_CODE`; `useSignInRedirect` on 401); strings in `i18n-en.ts` under `fw.broughtIn.*` with the "Names" labels; token classes only (⛔ colour literals — F14).
   - [x] 6.3 RTL tests in `apps/admin/tests/field-worker-brought-in*.test.tsx` (⛔ under `src/` — the gate scans it): each state; nothing fetched before a choice; a 403 on "Whole Pariwar" shows the choose-your-district line; `opens_member_lines: false` ⇒ ⛔ drill-down link and ⛔ flags request (assert the fetcher was ⛔ called); rates incl. 199/200 ⇒ "99%" and 0 ⇒ "—"; totals from `pages[0]` after Load more; Load more keeps data on error; filter; switching worker resets the status filter; a nameless line renders "Name removed at the member's request" (wording BigDev's at 0.2 — default shown) ⛔ "[anonymized]"; I7 over the `fw.broughtIn.*` keys only; every new `{token}` is one of the names in `field-worker-derive.test.ts`'s params map (`n, name, id, date, code, spelled, reason, seconds, district, role, from, to, count, state, via, act`) or that map is extended in the same commit (its key-walk throws otherwise); `pnpm microcopy:check`.
 - [x] **Task 7 — verification** (2026-12-11 — `ci:local` on a fresh container: 38 static jobs + `integration-tests` green; typecheck / build / crypto-check RED on ONE type error in the new API spec, fixed, those three re-run green — two runs, ⛔ one green run; mutants in the Completion Notes; the admin browser pass NOT RUN, recorded): typecheck, lint, unit suites, the live-DB jobs on a FRESH container ([[project_live_db_test_gotchas]]); mutants — I3 day 30 → 29 (AC5's D+30 leg RED), I3 today `>` → `>=` (the "today = D+30 exactly" leg RED), I2 `<=` → `<` (RED only via the equal-microsecond leg), I5 audit after decrypt (the 503 leg's "⛔ partial body / rolled_back row" RED), I6 — a DIVERGENT edit at the aggregate's call site in `brought-in.ts` (⛔ an edit of the shared builder: both sides move together and the lockstep stays green), AC3 — `field_worker.read_brought_in` added to `district_admin` (expect `roles.test.ts` RED and the `opens_member_lines: false` leg RED; the drill-down API leg stays 403 because a district grant fails the `pariwar`-dimension check — record that, ⛔ claim that leg proves it), RP2 — the counts gate's `resolveDimension` dropped (default `pariwar` ⇒ the District Admin own-district 200 leg RED), RP3 — the district view still filling `pariwar` / `code_not_matched` (the AC4 district never-list leg RED), `-578` — a contribution conjunct put back into `meetsAll` (AC5's "both done with ⛔ contribution ⇒ `meets_all`" leg RED), an identity time limit added (`… AND identity by D+30`) (AC5's "identity after D+30 ⇒ `meets_all`" leg RED) — record which legs went RED and which were NOT mutated ([[feedback_say_proven_red_only_for_legs_actually_mutated]]); `ci:local` (advisory, ADR-0047); the admin browser pass (seeded API + cookie helper — [[project_admin_browser_pass_launcher]]; ask for the db:migrate permission rule FIRST) or record "not run" with the reason.
-- [ ] **Task 8 — records** (AC13) at landing: roster, Row 48 (i), deferred-work closures, epics dated lines, ledger, story status. ⛔ "done" before the fast-forward lands ([[feedback_land_prs_by_fast_forward]]).
+- [ ] **Task 8 — records** (AC13): **WRITTEN 2026-12-11, BEFORE landing** — roster Row 65 `attribution-dashboard-live` (legs: (a) counsel OPEN, (b) MET at minting, (c) the browser pass evidenced, (d) MOOT) and a Row 48 (i) dated line naming BOTH keys (confirm given: `-577` Q3 A); deferred-work closures (13.1 C6, 13.2 D3 decided-not-built, 13.2 C3 varied by name, 13.1 C8 13.4's half, 13-3 KD3 / 13-3b KD4); epics 13.4 and 13.2 dated lines; the ledger (`2026-12-11b`); the SHA map below. **STILL OPEN at landing:** the "LANDED" lines (PR number, the SHAs, `ci.yml` and `main`'s own run), the row `13-4` status `review` → `done`, and the story Status — ⛔ "done" before the fast-forward lands ([[feedback_land_prs_by_fast_forward]]).
 
 ### Review Findings
 
@@ -375,6 +375,41 @@ Blind Hunter, Edge Case Hunter and Acceptance Auditor completed (no failed layer
 - **PASS — key service down (R4 / AC8):** with the key service refused, "Load more" kept the 25 rows and the totals, showed an alert "Could not load more workers. Try again.", and wrote an intent line plus its `_rolled_back` twin; with the service back, "Load more" completed to 30.
 - **NOT RUN / NOT SHOWN:** a screen reader, browser zoom, the Hindi language, a hidden tab, a production build, the real key service (the key service was a code-level refusal, not an outage), a TOTAL API outage, a stale-cursor reload (`cursor_invalid`) in the browser, the 503-then-503 Retry sequence in the browser (covered by the RTL R4 legs only), the console (tracked only from the last page load, no errors seen there — NOT a full capture). Dev-server StrictMode double-runs effects: an audited read in a mount effect could write two lines in dev; none was seen (the reads here are choice-driven).
 - No defect found. The QE7 browser leg (c) is evidenced for this code; the roster row itself is created at landing (Task 8) and stays open for counsel (a). The record is not committed.
+
+**`ci:local` on the committed code — 2026-12-11:** 42 jobs green (lint, typecheck, build, unit, crypto-check, every invariant gate, microcopy, the two determinism gates, and the live-DB `integration-tests`) on a FRESH `postgres:16.16-alpine` (236 migrations), at `7a83edbe` (the pre-rebase tip). The branch was then rebased onto `origin/main` `cc985fbb` (records-only upstream): `apps/`, `packages/`, `openapi/`, `scripts/` and `.decision-log.md` are BYTE-IDENTICAL to the pre-rebase tip, so that run covers this code. Not re-run after the rebase: `ci:local` (nothing it tests changed); GitHub's `ci.yml` on the PR tip is the next gate.
+
+**SHA map — the rebase of 2026-12-11 (old → new).** The story text above cites commits by their OLD SHAs (`883e77cd` = the feature, `7a83edbe` = the review patches, `d6afc898` / `05f12252` / `29e7e375` = decisions `-577` / `-578` / `-579`, …); read them through this table. Backups: `backup/13-4-pre-rebase-2026-12-11` (the old tip), `backup/13-4-rebased-unfixed-2026-12-11` (first rebase, before the ledger fix). The new SHAs are the ones that land. Commits made AFTER this map (this Task 8 records commit and later) are not in it.
+
+| old (pre-rebase) | new (on `origin/main` `cc985fbb`) | commit |
+|---|---|---|
+| `96412456` | `d2d04a0f` | records(13.4): story CREATED (v1.0) and VALIDATED (v1.1) on its own worktree a |
+| `4cb9709c` | `c02d7758` | records(13.4): VALIDATED AGAIN (v1.2) - four fresh-context verifiers, all find |
+| `7f4520f1` | `11156694` | records(13.4): Task 0.2 - BigDev's answers recorded verbatim (QE1 B "Also Dist |
+| `374ad49f` | `ceda1bc9` | records(13.4): the QE1 B re-plan (story v1.4; BigDev: two keys "Lines+flags /  |
+| `6f0f91b3` | `2d4ce3f8` | decision(13.4): 2026-12-10-576 author-commit - Story 13.4's build decisions (" |
+| `5389dbfb` | `9d76b8c7` | records(13.4): Task 0.3 DONE - author-commit 2026-12-10-576 committed alone (a |
+| `39a27bc3` | `3c45bc0b` | records(13.4): Task 0.4 - the Panel note (Q1 first-contribution timing, Q2 the |
+| `b3f1b954` | `18e807cf` | records(13.4): the Panel note SENT (BigDev: "note sent"; channel, time and ide |
+| `d6afc898` | `31b01e3e` | decision(13.4): 2026-12-10-577 Trustee-ratified (DR + KB) - Story 13.4's note: |
+| `29dc546d` | `0b4084a4` | records(13.4): the Panel RULED (-577: Q1 B "after they joined in", Q2 A, Q3 A, |
+| `f27f1f23` | `1e1cf462` | records(13.4): CORRECTION - a field worker's pay has nothing to do with the me |
+| `6eec57c7` | `553b75cd` | records(13.4): the correction note SENT (BigDev: "note sent"; channel, time an |
+| `09623280` | `c1977292` | records(13.4): wording - the system CALCULATES a field worker's earnings, the  |
+| `d3066a3b` | `3f53e24c` | records(13.4): why the 30 days (BigDev) - to motivate the field worker to fini |
+| `2066029c` | `5bdcf0bd` | records(field worker): Panel note WRITTEN, NOT SENT - a joining checklist in t |
+| `8809bc19` | `1d7d315a` | records(field worker): the joining-checklist note - BigDev read the Hindi ("Hi |
+| `05f12252` | `c6181a0e` | decision(2026-12-10-578): TRUSTEE-RATIFIED (DR + KB) - the correction note: Q1 |
+| `04cff7c7` | `753ca111` | records(13.4): the correction note RULED (-578, Q1 A, Q2 C) - its ruling block |
+| `29e7e375` | `ca80707e` | decision(2026-12-10-579): TRUSTEE-RATIFIED (DR + KB) - the joining-checklist n |
+| `d1b55bc3` | `a39a002b` | decision(2026-12-10-579): correction line - Q2 re-confirms -556 (ratified 2026 |
+| `e0c6a6fb` | `2810d31e` | records(field worker): the joining-checklist note SENT and RULED (-579, Q1-Q4  |
+| `28844618` | `42452a20` | records(13.4): VALIDATED A THIRD TIME (v1.13; BigDev: "all") - -578 carried in |
+| `d4bc6b1e` | `17c7fc31` | records(13.4): REBASED onto origin/main ad83cdd8 (11b.5b landed; never pushed; |
+| `883e77cd` | `053d4514` | feat(13.4): "Members brought in" - the officers' counts by worker and district |
+| `7a83edbe` | `1ccee281` | fix(13.4): code review rounds 1-2 - R1-R4 and S1-S5 (9 patches); no change to  |
+| `1baf0d1e` | `996808e4` | records(13.4): code review recorded - round 1 (R1-R4) and round 2 (S1-S5: 5 pa |
+| `caa28e25` | `ebaf4176` | records(13.4): the real-browser pass completed on 7a83edbe (Mac Chrome; two se |
+| — | `219a73d3` | records(13.4): ledger letter collision after the rebase onto cc985fbb - this b (new in this rebase) |
 
 ## Dev Notes
 
@@ -499,6 +534,7 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 13.4 on worktree` (2026-12-
 
 ### Change Log
 
+- v1.18 (2026-12-11) — Task 8 records written BEFORE landing (roster Row 65 + Row 48 (i) line, deferred-work closures, epics 13.4 / 13.2 dated lines, ledger `2026-12-11b`), the real-browser pass recorded, `ci:local` 42/42 recorded, and the branch rebased onto `origin/main` `cc985fbb` with a SHA map. Status stays `review`; the "LANDED" lines and `done` follow the fast-forward.
 - v1.17 (2026-12-11) — second full code review (the whole branch + R1–R4): five patches S1–S5, all applied on BigDev's option 1 — the flags are read once per page visit (not once per change of choice), "Whole Pariwar" resets the district picker, the counts page says the first contribution is information only, a full 25-line page is proven against the audit locator limit, two test-hygiene fixes. Status stays `review`; Task 8 at landing. Nothing committed.
 - v1.16 (2026-12-11) — full code review: four medium findings, all patched on BigDev’s option 1. One SQL snapshot for the summary, exact percentage flooring, live result announcements on both pages, and recoverable reload failures with retained rows. 479 focused tests plus type/lint/microcopy checks pass; original implementations fail the new regression probes. Task 8 remains at landing; Status stays review.
 

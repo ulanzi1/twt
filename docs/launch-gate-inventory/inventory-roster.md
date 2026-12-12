@@ -1334,6 +1334,7 @@ observes these.
 > (the next free row: the roster's highest is 57 on `main` and on every branch and worktree, grepped 2026-11-27 — the number belongs to
 > the first COMMIT). Like Rows 17–57 the row has no architecture source line; it cites the decision that created it. It blocks no build
 > and no merge — nothing is in production ([[project_not_in_production_merge_is_not_golive]]).
+  - **2026-12-12 — leg (d): row `3-14` LANDED on `main`** (PR #392, `ef148492..d2e5371c`, fast-forward, 34 commits, SHAs unchanged, `scripts/land.sh 392`; `ci.yml` on the PR tip 42/42, run 48998864177). Read as MET at landing — Row 57 (c)'s precedent — ⛔ "merged ≠ live": the producer is built and tested, ⛔ deployed (Row 66). From the day a lock-in ends a staff confirmation now also decides coverage (`-584` Q1 A); the lock-in expiry step is `member.runLockInExpiryTick`.
 
 ### Row 58 — `fee-bank-date-live`
 
@@ -1589,6 +1590,7 @@ a production build, the browser console (⛔ captured), the member app.
 > the next free row: the roster's highest is 60 on `main` and on every branch and worktree, grepped 2026-11-29 (the number belongs to
 > the first COMMIT). Like Rows 17–60 the row has no architecture source line; it cites the decisions that created it. It blocks no
 > build and no merge — nothing is in production ([[project_not_in_production_merge_is_not_golive]]).
+  - **2026-12-12 — the note "every member stays `lock-in` today" no longer holds on `main`:** Story 3.14 LANDED (PR #392, `ef148492..d2e5371c`, fast-forward, 34 commits, SHAs unchanged, `scripts/land.sh 392`; `ci.yml` on the PR tip 42/42, run 48998864177) — the producer ends a lock-in on its day. The claim-side joining wait is UNCHANGED and still reads the joining date + length, ⛔ state (AC13 pins the relation: `lock-in-expiry-vs-joining-wait.test.ts` and the real-route `occurred_at` leg). ⛔ deployed — Row 66.
 
 ### Row 61 — `identity-documents-live`
 
@@ -1971,6 +1973,7 @@ a production build, the browser console (⛔ captured), the member app.
 > 2026-12-01 after rebasing onto `1aa4c4ae` (the number belongs to the first COMMIT). Like Rows 17–61 the row has no architecture
 > source line; it cites the decisions that created it. It blocks no build and no merge — nothing is in production
 > ([[project_not_in_production_merge_is_not_golive]]).
+  - **2026-12-12 — leg (h) MET at landing:** Story 3.14 LANDED on `main` (PR #392, `ef148492..d2e5371c`, fast-forward, 34 commits, SHAs unchanged, `scripts/land.sh 392`; `ci.yml` on the PR tip 42/42, run 48998864177); withdrawal and erasure-after-withdrawal are now REACHABLE through the real routes (the reachability spec: 409 `withdrawal.invalid_state` in lock-in, accepted once the tick ends it; 6.38's claim door refuses a member who has `left`). ⛔ "merged ≠ live" — the cron is not deployed (Row 66).
 
 ### Row 62 — `module-shelf-live`
 
@@ -2216,3 +2219,4 @@ a production build, the browser console (⛔ captured), the member app.
   - **2026-12-12 — the Panel ruled ([Decision 2026-12-12-584](../../.decision-log.md#decision-2026-12-12-584), DR + KB).** **(a)** ✅ MET — Q1 A, as built; ⛔ row needed. **(b)** ruled (Q2 (a)–(d) as suggested, (b) A) — ⏳ the build stays OPEN (Story 3.14 Task 6). **(c)** ruled (Q3 A) — ⏳ OPEN until row `3-14b-removed-member-receives-no-messages-or-asks` lands. (d), (e), (f) unchanged — OPEN.
   - **2026-12-12 — leg (e), the measured half (Story 3.14 Task 4; SYNTHETIC — 10 000 `lock-in` + 10 000 `active` members, 102 829 events, PG 16.16):** the expiry scan 45 ms (jit off) / 571 ms (jit on, 162 ms of it JIT) — ⛔ index needed; the identity-check queue (3.13-R1-W1) ≈ 100 ms per page for a whole Pariwar, ≈ 50 ms for one district. ⏳ The first-tick COUNT (members overdue at go-live) can only be read at go-live — leg (e) stays OPEN.
   - **2026-12-12 — Story 3.14 built the ruled words and ran the device pass, on the branch (⛔ landed).** **(b)** the words of `-584` Q2 (a)–(d) are BUILT (`efe7b865`) — read as MET at landing on `main`, ⛔ before. **(f)** the Android device pass is EVIDENCED for this code (emulator `Pixel_9`, Hindi: the waiting card, "पहचान की पुष्टि बाकी है", the lock-in label, the never-paid leaving screens; the record is in the story) — TalkBack ⛔ run (non-blocking, `-568`); a later change to these screens re-opens it. (a) MET (`-584`); (c) OPEN until row `3-14b`; (d) OPEN until row `3-14a`; (e) the measured half recorded, the first-tick count OPEN.
+  - **2026-12-12 — LANDED on `main`** (PR #392, `ef148492..d2e5371c`, fast-forward, 34 commits, SHAs unchanged, `scripts/land.sh 392`; `ci.yml` on the PR tip 42/42, run 48998864177). Read at landing: **(a)** ✅ MET (`-584` Q1 A); **(b)** ✅ MET — the ruled words are built and on `main`; **(f)** ✅ the device pass was re-run after code review round 2 (the Home "Membership fee" card and the leaving screens, including the stale-cache case — story v1.7; TalkBack ⛔ run, non-blocking); **(c)** ⏳ OPEN until row `3-14b`; **(d)** ⏳ OPEN until row `3-14a`; **(e)** the measured half recorded, ⏳ the first-tick COUNT can only be read at go-live. ⛔ The cron is NOT deployed — merged ≠ live. New, ⛔ legs here: `-585` (the membership year starts when a member has joined and their identity is verified; row `3-19` builds it) and `-586` (a request card for a paid member while the fee is optional; row `3-19a`) — both before any Pariwar makes the fee required.

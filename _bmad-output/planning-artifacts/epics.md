@@ -2112,6 +2112,8 @@ code only). Staff see, on the "Could not confirm" form, that the member is told 
 
 ### Story 3.14: Lock-in Expiry Producer — A Member's Lock-in Ends on Its Day `[PRIMITIVE]`
 
+> ⭐ **LANDED on `main` 2026-12-12** (PR #392, `ef148492..d2e5371c`, fast-forward, 34 commits, SHAs unchanged, `scripts/land.sh 392`; `ci.yml` on the PR tip 42/42, run 48998864177). Decisions `-582`…`-586`; new rows `3-14a`, `3-14b`, `3-17a`, `3-19` (the membership year anchored on joining + verification), `3-19a` (the paid-member request card). ⚠ "Landed" ≠ "live": the lock-in expiry cron is not deployed — roster Row 66.
+
 > ⚠ **Added 2026-12-12 (`bmad-dev-story 3.14`, Task 0.6)** — the row `3-14-lock-in-expiry-producer` was added on 2026-10-31 with row 3-13 (ledger
 > `2026-10-31f` / `-31k`, PR #316), discharging `deferred-work.md` "Deferred from: BigDev's question while preparing Story 6.38's routing note", and
 > kept by the sprint change proposal `2026-11-21-registration` (author-commit [`-482`](../../.decision-log.md#decision-2026-11-21-482)); it had ⛔

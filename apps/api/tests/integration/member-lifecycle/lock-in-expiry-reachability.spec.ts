@@ -20,7 +20,6 @@ import { requireJoiningFee } from '../_joining-fee-flag.js';
 import { createTestApp, hasDatabase, teardown, type TestApp } from '../_setup.js';
 
 const ACCESS_TTL_MS = 15 * 60 * 1000;
-const DAY_MS = 24 * 60 * 60 * 1000;
 type Json = Record<string, unknown>;
 const VPA_ENV = { VYAWASTHA_SHULK_VPA: 'twt-trust@upi' };
 const BASE = '/api/v1/member/vyawastha-shulk';

@@ -3445,3 +3445,22 @@ branch `story/13-3f-field-worker-joining-checklist`):** the story's mobile chang
 countdown at D+29 / D+30 / D+31, the erased line, the three home counts, and offline the next IST day. ⛔ Seen: TalkBack (non-blocking,
 `-568`). `apps/public` is ⛔ touched ⇒ the page-weight baseline is unchanged and ⛔ ratcheted
 ([[project_friction_budget_baseline_ratchet]]).
+
+**Story 3.14 disposition (⛔ new row, ⛔ row retired or amended; `2026-12-12-582` item 9, `2026-12-12-583`, `2026-12-12-584` Q2 (a)–(d) and Q3 A;
+2026-12-12, branch `story/3-14-lock-in-expiry-producer`):** the story's member-facing changes are WORDS and the cards that carry them —
+`apps/mobile/components/lock-in/LockInClockWidget.tsx`, `components/identity-check/{IdentityCheckNoticeCard.tsx,useIdentityCheckNoticeQuery.ts}`,
+`components/renewal/RenewalStatusWidget.tsx`, `app/(withdrawal)/index.tsx`, `packages/i18n/locales/{en,hi}/common.json` and their tests.
+1. **The lock-in card:** a new date label and last sentence (the Panel's words); the explanation is not shown until the fee read settles. ⛔ A
+   form, ⛔ a confirm, ⛔ a step added. ⛔ New friction.
+2. **The waiting card** (a member whose lock-in ended and whom staff have not yet confirmed): read-only words plus the EXISTING optional "Ask
+   for help" button (3.13a's, `-508` Q1 A). ⛔ A forced step. The wait itself is the Panel's ruling (`-584` Q1 A) and the check is Story 3.13's
+   route (`-502`) — ⛔ a step this story adds. ⛔ New friction.
+3. **The status line, the renewal card and the eight reworded lines:** words only; the renewal card is REMOVED while a Pariwar's fee is
+   optional (a CTA fewer). ⛔ New friction.
+4. **Leaving the Trust:** the same three screens and the same step-up; a member who never paid reads the explanation without the ₹110 sentence.
+   ⛔ A step added or removed. ⛔ New friction.
+5. **Q3 A** (a removed member gets none of the Trust's messages or asks) is ⛔ built here — row `3-14b`, which carries its own disposition.
+
+⛔ No measured delta is claimed ([[feedback_record_unattested_no_backfill]]). Seen on a device: `Pixel_9`, Hindi — the waiting card, the status
+line, the lock-in card's label, the never-paid leaving screens. ⛔ Seen: TalkBack (non-blocking, `-568`). `apps/public` is ⛔ touched ⇒ the
+page-weight baseline is unchanged and ⛔ ratcheted ([[project_friction_budget_baseline_ratchet]]).

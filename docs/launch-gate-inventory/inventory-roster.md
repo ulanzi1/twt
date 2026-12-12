@@ -2213,3 +2213,4 @@ a production build, the browser console (⛔ captured), the member app.
   day their lock-in ends, ⛔ covered and ⛔ asked to contribute until staff check them — and only a staff check ends it (3.14-N1). **(2)** Rows 57 (d), 60
   and 61 (h) get their dated lines when Story 3.14 lands, ⛔ before.
 - **dated lines (appended by later stories — the criteria above are never edited, [[feedback_supersede_never_reinterpret]]):**
+  - **2026-12-12 — the Panel ruled ([Decision 2026-12-12-584](../../.decision-log.md#decision-2026-12-12-584), DR + KB).** **(a)** ✅ MET — Q1 A, as built; ⛔ row needed. **(b)** ruled (Q2 (a)–(d) as suggested, (b) A) — ⏳ the build stays OPEN (Story 3.14 Task 6). **(c)** ruled (Q3 A) — ⏳ OPEN until row `3-14b-removed-member-receives-no-messages-or-asks` lands. (d), (e), (f) unchanged — OPEN.

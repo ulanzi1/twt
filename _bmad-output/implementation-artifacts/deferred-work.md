@@ -16498,3 +16498,10 @@ Observed during the pass, OUTSIDE this story's code; escalated, ⛔ planned or h
   Q2 (d) puts the eight other member lines that say "cover" (`renewal.lapsed`, `renewal.paid_through_label`, the suspended / ended status
   sentences, the four retirement lines) to the Panel. Built by row 3-14 Task 6 if ruled before it lands, else a row minted at the ruling.
   The quoted lines above are kept as written.
+- **2026-12-12 — the Panel ruled on the 3.14 note ([`-584`](../../.decision-log.md#decision-2026-12-12-584), DR + KB: Q1 A, Q2 (a)–(d) as suggested with (b) A, Q3 A).**
+  - **CR-4.6-D7** — **Closed by** `-584` Q1 A for `pending-valid` (neither covered nor on the donor roster; `VALID_STATES` and `deriveIsAssignable` stand as built). The
+    item's other states are unchanged by this ruling.
+  - **3.13a-G2**, **3.17 F13**, **W25**, **3.14-N3** — the words are RULED (Q2 (a)–(d)); built by row 3-14 Task 6. Each stays OPEN until that lands (*"Closed by"*
+    only at landing).
+  - **3.14-N5** — RULED Q3 A: a removed member gets none of the six readers; a suspended member is unchanged. Owner: NEW row
+    `3-14b-removed-member-receives-no-messages-or-asks`. Stays OPEN until it lands.

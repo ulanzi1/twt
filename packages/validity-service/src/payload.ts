@@ -246,6 +246,15 @@ export const RESTORATION_LOCK_IN_FLAG = 'restoration_lock_in';
  * (Q1 A — `VALID_STATES` stands). `@twt/ui`'s presenter turns it into the ruled status line *"Waiting for identity confirmation"*
  * (its own copy of the literal, pinned equal by `apps/api/tests/unit/identity-confirmation-flag-lockstep.test.ts`). Member-visible
  * (⛔ in `STATE_TRUSTEE_ONLY_FLAGS`).
+ *
+ * ⭐ STATE-WIDE ON PURPOSE (code review R2-D1, BigDev: "a" — as built): the flag is a function of `memberState === 'pending-valid'`
+ * ALONE. It is ⛔ filtered by the eligibility rule the Home waiting card uses (`readMemberIdentityConfirmationWaiting`: no notice
+ * to show, not terminated, no standing death report, staff can check the identity). So a member who sees the card "We could not
+ * confirm your identity yet" also reads this status line — still true, they are still waiting for a confirmation — and a
+ * terminated member reads the terminated line first (the presenter's order). The payload carries no eligibility facts to filter
+ * on, and gating it would send a `pending-valid` member back to the presenter's "Expired" / "Pending onboarding" fallback
+ * (`deferred-work.md` 3.14-N3). Pinned by `payload.test.ts` "STATE-WIDE". ⚠ Gating it on eligibility changes what a person is
+ * told — a Panel question, not an edit.
  */
 export const IDENTITY_CONFIRMATION_PENDING_FLAG = 'identity_confirmation_pending';
 

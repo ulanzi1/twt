@@ -82,6 +82,12 @@ export type FeeRequiredReader = (tx: Db, client: pg.PoolClient, pariwarId: ids.P
 export interface RenewalTickOptions {
   /** REQUIRED — ⛔ a default: a caller that forgot it would grace members while the fee is optional. */
   readonly isFeeRequired: FeeRequiredReader;
+  /**
+   * ⚠ TEST SEAM — production passes NOTHING (the scan stays cross-tenant). The live-DB suites run files in parallel; an
+   * unscoped tick would also move OTHER files' back-dated members. Scopes the scan to these Pariwars (Story 3.14 review R2-P8;
+   * the lock-in expiry tick's `pariwarIds` is the same seam).
+   */
+  readonly pariwarIds?: readonly string[];
 }
 
 /** A candidate row from the indexed scan (the latest receipt per member within the window). */
@@ -119,7 +125,11 @@ function toISTDateString(date: Date): string {
 export async function selectRenewalCandidates(
   pool: pg.Pool,
   cutoff: Date,
+  pariwarIds?: readonly string[],
 ): Promise<RenewalCandidate[]> {
+  // `pariwarIds` is the TEST SEAM (see `RenewalTickOptions`): omitted ⇒ the statement and its parameters are EXACTLY the
+  // production ones.
+  const scoped = pariwarIds !== undefined;
   const { rows } = await pool.query<{ member_id: string; pariwar_id: string; valid_through: Date }>(
     `SELECT member_id, pariwar_id, valid_through
        FROM (
@@ -127,9 +137,9 @@ export async function selectRenewalCandidates(
            FROM vyawastha_shulk_receipts
           ORDER BY member_id, valid_through DESC
        ) latest
-      WHERE latest.valid_through <= $1
+      WHERE latest.valid_through <= $1${scoped ? ' AND latest.pariwar_id = ANY($2::uuid[])' : ''}
       ORDER BY member_id`,
-    [cutoff],
+    scoped ? [cutoff, [...pariwarIds]] : [cutoff],
   );
   return rows.map((r) => ({
     memberId: r.member_id,
@@ -165,7 +175,7 @@ export async function runRenewalLifecycleTick(
   opts: RenewalTickOptions,
 ): Promise<RenewalTickResult> {
   const cutoff = addDays(now, GRACE_END_OFFSET_DAYS);
-  const candidates = await selectRenewalCandidates(pool, cutoff);
+  const candidates = await selectRenewalCandidates(pool, cutoff, opts.pariwarIds);
 
   const result: RenewalTickResult = {
     candidates: candidates.length,

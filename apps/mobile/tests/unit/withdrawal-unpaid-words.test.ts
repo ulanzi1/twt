@@ -90,6 +90,49 @@ describe('Story 3.14 — the leaving words for a member who never paid (`-584` Q
     expect(screen.getByText(shown('withdrawal.confirm_body'))).toBeInTheDocument()
   })
 
+  // Code review R2c-P1 — `isSuccess` is also true for a CACHED answer while a refetch is in flight.
+  it('⭐ a CACHED `paid: false` never decides the words: the screen waits for a read made after it mounted (mutant: decide on `isSuccess` alone)', async () => {
+    client.setQueryData(['member', 'vyawastha-shulk-status'], st(false)) // a cached copy; the member has since paid elsewhere
+    let resolveStatus!: (s: Status) => void
+    mock.status.mockImplementationOnce(() => new Promise<Status>((r) => (resolveStatus = r)))
+    app()
+    // In flight: the cached `paid: false` is on the screen's observer — and ⛔ the unpaid words.
+    expect(screen.getByText(shown('withdrawal.ack_body'))).toBeInTheDocument()
+    expect(screen.queryByText(shown('withdrawal.ack_body_unpaid'))).toBeNull()
+    resolveStatus(st(true))
+    await waitFor(() => expect(client.getQueryState(['member', 'vyawastha-shulk-status'])?.data).toEqual(st(true)))
+    expect(screen.getByText(shown('withdrawal.ack_body'))).toBeInTheDocument()
+    toConfirm()
+    expect(screen.getByText(shown('withdrawal.confirm_body'))).toBeInTheDocument()
+    expect(screen.queryByText(shown('withdrawal.confirm_body_unpaid'))).toBeNull()
+  })
+
+  it('a cached `paid: false` that the fresh read CONFIRMS shows the unpaid words once it lands (the ruled words are not lost to the freshness rule)', async () => {
+    client.setQueryData(['member', 'vyawastha-shulk-status'], st(false))
+    mock.status.mockResolvedValue(st(false))
+    app()
+    expect(await screen.findByText(shown('withdrawal.ack_body_unpaid'))).toBeInTheDocument()
+    toConfirm()
+    expect(screen.getByText(shown('withdrawal.confirm_body_unpaid'))).toBeInTheDocument()
+  })
+
+  it('⭐ one flow never shows two sets of words: the answer is LATCHED at the first fresh read (a later refetch, or one that errors, moves nothing; mutant: no latch)', async () => {
+    mock.status.mockResolvedValueOnce(st(false))
+    app()
+    expect(await screen.findByText(shown('withdrawal.ack_body_unpaid'))).toBeInTheDocument()
+    // The member pays elsewhere; a refetch now answers `paid: true` — the words do NOT change mid-flow.
+    mock.status.mockResolvedValueOnce(st(true))
+    await client.refetchQueries({ queryKey: ['member', 'vyawastha-shulk-status'] })
+    expect(client.getQueryState(['member', 'vyawastha-shulk-status'])?.data).toEqual(st(true))
+    expect(screen.getByText(shown('withdrawal.ack_body_unpaid'))).toBeInTheDocument()
+    toConfirm()
+    expect(screen.getByText(shown('withdrawal.confirm_body_unpaid'))).toBeInTheDocument()
+    // … and a refetch that ERRORS moves nothing either.
+    mock.status.mockRejectedValueOnce(new Error('down'))
+    await client.refetchQueries({ queryKey: ['member', 'vyawastha-shulk-status'] })
+    expect(screen.getByText(shown('withdrawal.confirm_body_unpaid'))).toBeInTheDocument()
+  })
+
   it('LOADING, then FAILED ⇒ today’s words (a consent screen never hides the loss)', async () => {
     mock.status.mockImplementationOnce(() => never<Status>())
     const a = app()

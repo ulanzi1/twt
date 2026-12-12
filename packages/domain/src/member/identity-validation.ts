@@ -939,6 +939,11 @@ export interface MemberIdentityCheckNotice {
  * costs that ONE statement; then the unbounded replay, the overlay and the KYC standing (plaintext columns only, ⛔ the
  * identity ciphertext — the notice read's own discipline), and the death predicate. N4 — ⛔ lock, ⛔ write. MUST run inside
  * the member's Pariwar-scoped transaction. Transport-free.
+ *
+ * ⚠ NARROWER than the STATUS LINE on purpose (code review R2-D1, BigDev: "a"): this is the home CARD's rule. The line "Waiting for
+ * identity confirmation" follows `memberState === 'pending-valid'` alone (`@twt/validity-service`
+ * `IDENTITY_CONFIRMATION_PENDING_FLAG`, pinned "STATE-WIDE"), so a member who sees the "We could not confirm your identity yet"
+ * card — or a terminated one — can still read the line. Do not align the two without asking: it changes what a person is told.
  */
 export async function readMemberIdentityConfirmationWaiting(db: Db, pariwarId: PariwarId, memberId: MemberId): Promise<boolean> {
   const cached = await db

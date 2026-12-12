@@ -14,7 +14,8 @@
 //     PROCESS MEMORY (`registerMemberLockInExpiryCron` makes one holder): a restart starts the ring from the lowest id again —
 //     at most one budget-limited tick of order, ⛔ correctness (each tick still advances by at least one candidate);
 //   · the alarms — ONE aggregated line per tick per kind (⛔ one per member per hour): members with no readable lock-in
-//     marker (DL7 — they stay in `lock-in` until the record is repaired), failed candidates, the budget running out.
+//     marker (DL7 — they stay in `lock-in` until the record is repaired), failed candidates, candidates whose lock timed out
+//     (R2-P5), the budget running out. A scan that throws fails the pg-boss job — that failed job is its signal.
 // Two overlapping ticks stay correct (the domain's state guard under the intake key); only their counts double.
 // ⛔ Logic here. ⛔ A feature flag (DL5 A — go-live is roster Row 66).
 
@@ -30,6 +31,8 @@ export const LOCK_IN_EXPIRY_BUDGET_MS = 40 * 60 * 1000;
 /** Per-candidate waits (`SET LOCAL`): the intake key (a staff check or a claim intake holds it briefly) and one statement. */
 export const LOCK_IN_EXPIRY_LOCK_TIMEOUT_MS = 5_000;
 export const LOCK_IN_EXPIRY_STATEMENT_TIMEOUT_MS = 30_000;
+/** The pool's client-side `query_timeout` (`boot.ts`) — just ABOVE the statement timeout, for a stall the server cannot see. */
+export const LOCK_IN_EXPIRY_QUERY_TIMEOUT_MS = LOCK_IN_EXPIRY_STATEMENT_TIMEOUT_MS + 10_000;
 /**
  * ⚠ The job's pg-boss expiry, STATED — ABOVE the budget plus one candidate's tail (5 s + a few 30 s statements), so a
  * long tick is never expired (and re-run) while it is still running. Set on BOTH `createQueue` and `schedule`
@@ -61,6 +64,8 @@ export interface LockInExpiryDeps {
   readonly pariwarIds?: readonly string[];
   /** The resume point between ticks (R1-P2). Omitted ⇒ every tick starts from the lowest id (the stateless form tests use). */
   readonly progress?: LockInExpiryProgress;
+  /** The job's abort signal (R2-P6) — an aborted job starts no further candidate. */
+  readonly signal?: AbortSignal;
 }
 
 function sample(idsList: readonly string[]): string {
@@ -81,6 +86,7 @@ export async function runMemberLockInExpiryTick(deps: LockInExpiryDeps): Promise
     statementTimeoutMs: deps.statementTimeoutMs ?? LOCK_IN_EXPIRY_STATEMENT_TIMEOUT_MS,
     ...(deps.pariwarIds ? { pariwarIds: deps.pariwarIds } : {}),
     ...(deps.progress?.startAfter ? { startAfter: deps.progress.startAfter } : {}),
+    ...(deps.signal ? { signal: deps.signal } : {}),
   });
   // Only a tick that RETURNED moves the ring (a throw above leaves it where it was).
   if (deps.progress) deps.progress.startAfter = result.resumeAfter;
@@ -95,6 +101,12 @@ export async function runMemberLockInExpiryTick(deps: LockInExpiryDeps): Promise
       `[jobs] member-lock-in-expiry: ${result.failed.length} member(s) failed this tick and will be retried next tick: ${sample(
         result.failed.map((f) => `${f.memberId} (${f.error})`),
       )}`,
+    );
+  }
+  // R2-P5 — a member whose intake key is held past the lock timeout, tick after tick, never leaves `lock-in`: one aggregated line.
+  if (result.skippedLockTimeout.length > 0) {
+    alarm(
+      `[jobs] member-lock-in-expiry: ${result.skippedLockTimeout.length} member(s) timed out waiting for their lock and will be retried next tick (a member named on every tick has a stuck lock): ${sample(result.skippedLockTimeout)}`,
     );
   }
   if (result.unprocessed.length > 0) {
@@ -129,7 +141,7 @@ export async function registerMemberLockInExpiryCron(
   const withProgress: LockInExpiryDeps = { ...deps, progress: deps.progress ?? { startAfter: null } };
   await boss.createQueue(QUEUE_NAMES.MEMBER_LOCK_IN_EXPIRY, { expireInSeconds: LOCK_IN_EXPIRY_EXPIRE_SECONDS });
   await boss.work(QUEUE_NAMES.MEMBER_LOCK_IN_EXPIRY, async (jobs: Job[]) => {
-    const result = await runMemberLockInExpiryTick(withProgress);
+    const result = await runMemberLockInExpiryTick({ ...withProgress, signal: jobs[0]?.signal });
     return {
       jobs: jobs.length,
       candidates: result.candidates,

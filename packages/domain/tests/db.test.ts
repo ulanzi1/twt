@@ -59,6 +59,17 @@ describe('createDb', () => {
     );
   });
 
+  it('passes `query_timeout` to the pool ONLY when asked (Story 3.14 R2-P6 — a client-side bound for a stalled socket); the default adds no key', async () => {
+    poolCtorSpy.mockClear();
+    const { createDb } = await import('../src/db');
+
+    createDb(CONN);
+    expect(poolCtorSpy.mock.calls[0]?.[0]).not.toHaveProperty('query_timeout');
+
+    createDb(CONN, { queryTimeoutMillis: 40_000 });
+    expect(poolCtorSpy.mock.calls[1]?.[0]).toMatchObject({ query_timeout: 40_000 });
+  });
+
   it('reads DRIZZLE_LOG_QUERIES env var for default logger toggle', async () => {
     const original = process.env['DRIZZLE_LOG_QUERIES'];
     process.env['DRIZZLE_LOG_QUERIES'] = '1';

@@ -13,7 +13,7 @@
 // small devices). On success the member is withdrawn → "Return home" signs out (the auth guard then
 // routes to login; the refresh gate already blocks a withdrawn member server-side).
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ScrollView } from 'react-native'
 
 import { useLocale, useT } from '@twt/i18n/react'
@@ -43,8 +43,18 @@ export default function WithdrawalScreen() {
   // WITHOUT the ₹110 sentence (it would be untrue: nothing is forfeited). ONLY once the status read SUCCEEDED with `paid: false`;
   // while it is loading or has failed, today's words — on a consent screen the loss is never hidden from a member who did pay
   // (the author's choice for an unruled state; the cost: a never-paid member on a failed read sees the ₹110 line).
-  const feeStatus = useVyawasthaShulkStatusQuery()
-  const neverPaid = feeStatus.isSuccess && feeStatus.data.paid === false
+  // Code review R2c-P1 — "SUCCEEDED" is not enough: `isSuccess` is true for a CACHED answer (`staleTime` 1 h, persisted 7 days) while a
+  // refetch is in flight, and a member whose payment landed elsewhere would read the words WITHOUT the ₹110 on a consent screen. So the
+  // answer is taken only from a read made AFTER this screen mounted and no longer in flight (`refetchOnMount: 'always'`), and it is
+  // LATCHED at the first moment it is known: one leaving flow never shows two sets of words (a later refetch, or one that errors,
+  // moves nothing).
+  const feeStatus = useVyawasthaShulkStatusQuery({ refetchOnMount: 'always' })
+  const [neverPaidLatched, setNeverPaidLatched] = useState<boolean | null>(null)
+  const freshPaid = feeStatus.isSuccess && feeStatus.isFetchedAfterMount && !feeStatus.isFetching ? feeStatus.data.paid : undefined
+  useEffect(() => {
+    if (neverPaidLatched === null && freshPaid !== undefined) setNeverPaidLatched(freshPaid === false)
+  }, [neverPaidLatched, freshPaid])
+  const neverPaid = neverPaidLatched === true
 
   const [stage, setStage] = useState<Stage>('ack')
   const [reasonCode, setReasonCode] = useState<string | null>(null)

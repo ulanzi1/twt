@@ -19,9 +19,14 @@ export function clearVyawasthaShulkStatusCache(client: QueryClient): void {
   client.removeQueries({ queryKey: vyawasthaShulkStatusKey })
 }
 
-export function useVyawasthaShulkStatusQuery() {
+/**
+ * `refetchOnMount: 'always'` (Story 3.14 review R2c-P1) — for a screen that DECIDES words from `paid` and must not act on a copy
+ * up to `staleTime` (1 h) or the 7-day persisted cache old: the leaving screens. Pair it with `isFetchedAfterMount && !isFetching`.
+ */
+export function useVyawasthaShulkStatusQuery(options?: { refetchOnMount?: 'always' }) {
   return useQuery({
     queryKey: vyawasthaShulkStatusKey,
     queryFn: () => memberAuth.vyawasthaShulkStatus(),
+    ...(options?.refetchOnMount ? { refetchOnMount: options.refetchOnMount } : {}),
   })
 }

@@ -13,6 +13,7 @@ import {
   LOCK_IN_EXPIRY_BUDGET_MS,
   LOCK_IN_EXPIRY_EXPIRE_SECONDS,
   LOCK_IN_EXPIRY_LOCK_TIMEOUT_MS,
+  LOCK_IN_EXPIRY_QUERY_TIMEOUT_MS,
   LOCK_IN_EXPIRY_STATEMENT_TIMEOUT_MS,
   LOCK_IN_EXPIRY_TZ,
   registerMemberLockInExpiryCron,
@@ -117,7 +118,7 @@ describe('Story 3.14 — the lock-in expiry cron wrapper (AC8)', () => {
     expect(alarms[0]).toContain('(+25 more)');
   });
 
-  it('failed candidates and a spent budget each raise ONE alarm; raced / lock-timeout members raise none', async () => {
+  it('failed candidates, lock-timed-out candidates and a spent budget each raise ONE alarm; raced members raise none (R2-P5)', async () => {
     tick.fn.mockResolvedValue(
       emptyResult({
         candidates: 6,
@@ -132,9 +133,34 @@ describe('Story 3.14 — the lock-in expiry cron wrapper (AC8)', () => {
     );
     const alarms: string[] = [];
     await runMemberLockInExpiryTick({ pool, onAlarm: (m) => alarms.push(m) });
-    expect(alarms).toHaveLength(2);
+    expect(alarms).toHaveLength(3);
     expect(alarms.find((a) => a.includes('2 member(s) failed'))).toContain('f1 (boom)');
+    expect(alarms.find((a) => a.includes('timed out waiting for their lock'))).toContain('t1');
     expect(alarms.find((a) => a.includes('time budget ran out'))).toContain('1 member(s) left');
+    expect(alarms.join('\n')).not.toContain('r1');
+  });
+
+  it('⭐ R2-P5 — many lock-timed-out members are ONE aggregated alarm with an exact count', async () => {
+    const many = Array.from({ length: 30 }, (_, i) => `t-${i}`);
+    tick.fn.mockResolvedValue(emptyResult({ candidates: 30, skippedLockTimeout: many }));
+    const alarms: string[] = [];
+    await runMemberLockInExpiryTick({ pool, onAlarm: (m) => alarms.push(m) });
+    expect(alarms).toHaveLength(1);
+    expect(alarms[0]).toContain('30 member(s) timed out waiting for their lock');
+    expect(alarms[0]).toContain('(+10 more)');
+  });
+
+  it("⭐ R2-P6 — the job's abort signal reaches the domain tick; the pool's client-side query timeout sits just above the statement timeout", async () => {
+    const boss = fakeBoss();
+    tick.fn.mockResolvedValue(emptyResult());
+    await registerMemberLockInExpiryCron(boss, { pool, onAlarm: () => undefined });
+    const handler = vi.mocked(boss.work).mock.calls[0]?.[1] as unknown as (jobs: unknown[]) => Promise<unknown>;
+    const signal = new AbortController().signal;
+    await handler([{ signal }]);
+    expect(tick.fn.mock.calls[0]?.[2]).toMatchObject({ signal });
+    expect(LOCK_IN_EXPIRY_QUERY_TIMEOUT_MS).toBeGreaterThan(LOCK_IN_EXPIRY_STATEMENT_TIMEOUT_MS);
+    // … and still inside the job's expiry.
+    expect(LOCK_IN_EXPIRY_QUERY_TIMEOUT_MS).toBeLessThan(LOCK_IN_EXPIRY_EXPIRE_SECONDS * 1000);
   });
 
   it('a clean tick raises no alarm', async () => {

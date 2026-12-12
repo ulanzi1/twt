@@ -12,15 +12,18 @@ import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { isDeathReportStanding } from '../../../src/claim/death-report.js';
 import { intakeAdvisoryLockKey } from '../../../src/claim/icp-lock.js';
 import { createDb, withPariwarScope } from '../../../src/db.js';
 import { memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import {
   LockInExpiredPayloadSchema,
   getCurrentMemberState,
+  getMemberAccountOverlay,
   lockInUnlockAt,
   projectMemberState,
   runLockInExpiryTick,
+  moderation,
   selectLockInExpiryCandidates,
 } from '../../../src/member/index.js';
 
@@ -30,7 +33,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const POLICY_VERSION = '0e1c0006-0000-4000-8000-000000000006';
 
 type Kyc = { strength: 'aadhaar_kyc' | 'self_declared' | 'documents_uploaded'; trusteeVerified: boolean } | null;
-type Marker = 'ok' | 'none' | 'days-15.5' | 'days-1e12';
+type Marker = 'ok' | 'none' | 'days-15.5' | 'days-1e12' | 'days-huge';
 
 describe.skipIf(!hasDatabase)('Story 3.14 — runLockInExpiryTick (live DB)', { timeout: 60_000 }, () => {
   let pool: pg.Pool;
@@ -71,6 +74,23 @@ describe.skipIf(!hasDatabase)('Story 3.14 — runLockInExpiryTick (live DB)', { 
         await projectMemberState(client, {
           memberId: toMemberId(memberId), pariwarId: toPariwarId(pariwarId), eventType: eventType as never, actorId: memberId, payload,
         });
+      }
+      if (marker === 'days-huge') {
+        // R2-P3 — a FULL-SHAPE marker (every audit field, so the strict schema ACCEPTS it) whose day count is an integer too
+        // large for a Date: `getLockInClock` returns a clock, `lockInUnlockAt` an Invalid Date. The two raw fixtures below lack
+        // the audit fields, so Zod rejects THEM whatever the days value — they exercise the scan's cast guard only.
+        await client.query(
+          `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
+           VALUES ($1, 'member.lock_in_entered', $2::jsonb, 4, $1, $3)`,
+          [
+            memberId,
+            JSON.stringify({
+              from_state: 'lock-in', to_state: 'lock-in', trigger: 'lock_in_entered', actor: 'member',
+              lock_in_days_at_join: 1_000_000_000, lock_in_policy_version: POLICY_VERSION,
+            }),
+            pariwarId,
+          ],
+        );
       }
       if (marker === 'days-15.5' || marker === 'days-1e12') {
         // Raw — the projector's strict schema would refuse it. The scan's regex guard must keep it from aborting the scan.
@@ -176,12 +196,18 @@ describe.skipIf(!hasDatabase)('Story 3.14 — runLockInExpiryTick (live DB)', { 
     const m = await lockInMember(p, { enteredAt: entered, days: 15 });
     const unlock = lockInUnlockAt(entered, 15);
 
+    // The SQL pre-filter's one-day margin SELECTS it (a DST hour must never exclude a due member) …
+    const scanned = await selectLockInExpiryCandidates(pool, new Date(unlock.getTime() - 1 + DAY_MS), { pariwarIds: [p] });
+    expect(scanned.map((c) => c.memberId)).toEqual([m]);
+    // … and the shared function declines it BEFORE the candidate's transaction (R2-P4): `candidates` counts only members the
+    // tick works on — a mutant that drops the in-TypeScript pre-skip makes it 1 and takes the intake key for a 'not due'.
     const early = await runLockInExpiryTick(pool, new Date(unlock.getTime() - 1), { pariwarIds: [p] });
-    expect(early.candidates).toBe(1); // the pre-filter's one-day margin selects it …
-    expect([...early.expiredActive, ...early.expiredPendingValid, ...early.skippedNoClock, ...early.skippedRaced]).toEqual([]); // … the shared function declines
+    expect(early.candidates).toBe(0);
+    expect([...early.expiredActive, ...early.expiredPendingValid, ...early.skippedNoClock, ...early.skippedRaced]).toEqual([]);
     expect(await expiries(m)).toHaveLength(0);
 
     const onTime = await runLockInExpiryTick(pool, unlock, { pariwarIds: [p] });
+    expect(onTime.candidates).toBe(1);
     expect(onTime.expiredPendingValid).toEqual([m]);
     expect(await expiries(m)).toHaveLength(1);
   });
@@ -268,6 +294,24 @@ describe.skipIf(!hasDatabase)('Story 3.14 — runLockInExpiryTick (live DB)', { 
     }
   });
 
+  it('R2-P3 — a Zod-valid marker whose day count is too large for a Date is a counted DL7 skip, never a silent "not due" for ever', async () => {
+    const p = randomUUID();
+    const entered = new Date(Date.now() - 20 * DAY_MS);
+    const huge = await lockInMember(p, { enteredAt: entered, marker: 'days-huge' });
+    const fine = await lockInMember(p, { enteredAt: entered });
+
+    // The scan cannot read 10 digits (its regex caps at 6) — it RETURNS the member with a null clock — while the strict schema
+    // accepts the payload: the tick's own read gets a clock, and the Invalid Date is what must be caught.
+    const scanned = await selectLockInExpiryCandidates(pool, new Date(Date.now() + DAY_MS), { pariwarIds: [p] });
+    expect(scanned.find((c) => c.memberId === huge)?.lockInDays).toBeNull();
+
+    const r = await runLockInExpiryTick(pool, new Date(), { pariwarIds: [p] });
+    expect(r.skippedNoClock).toEqual([huge]);
+    expect(r.expiredPendingValid).toEqual([fine]);
+    expect(r.failed).toEqual([]);
+    expect((await stateOf(p, huge)).replayed).toBe('lock-in');
+  });
+
   it('DL4 A — a death report, a suspension, a termination or a frozen account does NOT stop the expiry', async () => {
     const p = randomUUID();
     const entered = new Date(Date.now() - 20 * DAY_MS);
@@ -285,7 +329,14 @@ describe.skipIf(!hasDatabase)('Story 3.14 — runLockInExpiryTick (live DB)', { 
         [randomUUID(), p, reported],
       );
       await c.query(`SET LOCAL app.claim_state_writer = 'off'`);
-      for (const [m, type] of [[suspended, 'member.moderation.suspended'], [terminated, 'member.moderation.terminated']] as const) {
+      // ⚠ `terminate` is only legal FROM `suspended` (`nextModerationStatus('none', 'terminate')` is null, and the overlay fold skips an
+      // illegal event as identity) — a lone `terminated` event would leave the member UNMODERATED and this leg could never fail
+      // (code review R2-P2). So a terminated member is suspended THEN terminated.
+      for (const [m, type] of [
+        [suspended, 'member.moderation.suspended'],
+        [terminated, 'member.moderation.suspended'],
+        [terminated, 'member.moderation.terminated'],
+      ] as const) {
         await c.query(
           `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
            VALUES ($1, $2, '{}'::jsonb, (SELECT max(event_version) + 1 FROM events_log WHERE stream_id = $1), NULL, $3)`,
@@ -304,6 +355,13 @@ describe.skipIf(!hasDatabase)('Story 3.14 — runLockInExpiryTick (live DB)', { 
     } finally {
       c.release();
     }
+    // Each overlay must READ as set BEFORE the tick — otherwise "does not stop the expiry" proves nothing (R2-P2).
+    await withPariwarScope(pool, p, async (tx) => {
+      expect(await isDeathReportStanding(tx, toPariwarId(p), toMemberId(reported))).toBe(true);
+      expect((await moderation.getCurrentMemberModerationOverlay(tx, toMemberId(suspended))).status).toBe('suspended');
+      expect((await moderation.getCurrentMemberModerationOverlay(tx, toMemberId(terminated))).status).toBe('terminated');
+      expect((await getMemberAccountOverlay(tx, toMemberId(frozen), new Date(Date.now() + 60_000))).accountFrozen).toBe(true);
+    });
     const r = await runLockInExpiryTick(pool, new Date(), { pariwarIds: [p] });
     expect(r.expiredPendingValid.sort()).toEqual([reported, suspended, terminated, frozen].sort());
     expect(r.failed).toEqual([]);
@@ -378,6 +436,21 @@ describe.skipIf(!hasDatabase)('Story 3.14 — runLockInExpiryTick (live DB)', { 
     const next = await runLockInExpiryTick(pool, new Date(), { pariwarIds: [p] });
     expect(next.expiredPendingValid).toEqual([m2]);
     expect(next.resumeAfter).toBeNull(); // a full pass — the next tick starts from the beginning
+  });
+
+  it("R2-P6 — an aborted job starts no further candidate: the first still starts (the ring advances), the rest are left unprocessed", async () => {
+    const p = randomUUID();
+    const entered = new Date(Date.now() - 20 * DAY_MS);
+    const [m1, m2, m3] = (await Promise.all([lockInMember(p, { enteredAt: entered }), lockInMember(p, { enteredAt: entered }), lockInMember(p, { enteredAt: entered })])).sort() as [string, string, string];
+    const aborted = AbortSignal.abort();
+    const r = await runLockInExpiryTick(pool, new Date(), { pariwarIds: [p], signal: aborted });
+    expect(r.expiredPendingValid).toEqual([m1]);
+    expect(r.unprocessed).toEqual([m2, m3]);
+    expect(r.resumeAfter).toBe(m1);
+    expect(await expiries(m2)).toHaveLength(0);
+    // Not aborted: the same members finish on the next tick.
+    const next = await runLockInExpiryTick(pool, new Date(), { pariwarIds: [p], signal: new AbortController().signal });
+    expect(next.expiredPendingValid.sort()).toEqual([m2, m3].sort());
   });
 
   // Code review R1-P2: every tick used to start at the lowest member id, so an UNCHANGED prefix of members that never leave

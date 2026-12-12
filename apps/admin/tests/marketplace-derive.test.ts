@@ -140,7 +140,7 @@ describe('the derivations speak only through the resolver', () => {
     ]);
   });
 
-  it('G18 — "reaches no member" only when EVERY ticked status is one of the four no-member statuses', () => {
+  it('G18 — "reaches no member" only when EVERY ticked status is one of the two grace statuses (`active-in-grace`, `lapsed-unpaid`)', () => {
     // Story 3.14 (AC11): `pending-valid` and `active` now hold members — only the grace pair warns.
     expect(reachesNoMemberWhileFeeOptional([])).toBe(false);
     expect(reachesNoMemberWhileFeeOptional(['active'])).toBe(false);

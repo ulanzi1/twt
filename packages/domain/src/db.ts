@@ -42,6 +42,12 @@ export interface CreateDbOptions {
   /** Drizzle query-logging toggle; default reads DRIZZLE_LOG_QUERIES === '1'. */
   logger?: boolean;
   /**
+   * pg.Pool `query_timeout` (ms) — CLIENT-side: a query with no reply (a silent TCP stall, where the server-side
+   * `statement_timeout` cannot fire) rejects after this long. Default: none (the pool's prior behaviour). Set it a little
+   * ABOVE any `statement_timeout` the caller uses.
+   */
+  queryTimeoutMillis?: number;
+  /**
    * Override SSL config. Default: { rejectUnauthorized: false }.
    *
    * This default is intentional for the Cloud SQL Auth Proxy topology: the proxy
@@ -69,6 +75,7 @@ export function createDb(connectionString: string, options: CreateDbOptions = {}
     idleTimeoutMillis: options.idleTimeoutMillis ?? 30_000,
     connectionTimeoutMillis: options.connectionTimeoutMillis ?? DEFAULT_POOL_CONNECTION_TIMEOUT_MS,
     ssl: options.ssl ?? { rejectUnauthorized: false },
+    ...(options.queryTimeoutMillis !== undefined ? { query_timeout: options.queryTimeoutMillis } : {}),
   });
 
   // Attach an error handler so idle-client errors from Cloud SQL (e.g., server-

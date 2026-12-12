@@ -99,7 +99,9 @@ const HOW_KEYS = ['identity_check.notice.how', 'identity_check.notice.how_not_re
 const tr = (key: string, locale: 'en' | 'hi') => realT(key, undefined, { locale, namespace: 'common' })
 
 const notice = (reason: string): Notice => ({ notice: { reason } })
-const NONE: Notice = { notice: null }
+// The PRODUCTION shape (`waiting` is a required boolean on the wire — contract `identity-check-notice.ts`): a member with no card gets
+// `{ notice: null, waiting: false }` (code review R2c-P3 — the retry control used to seed `{ notice: null }`, a shape the server never sends).
+const NONE: Notice = { notice: null, waiting: false }
 const held = () => {
   let settle: (v: Notice) => void = () => undefined
   let fail: (e: unknown) => void = () => undefined

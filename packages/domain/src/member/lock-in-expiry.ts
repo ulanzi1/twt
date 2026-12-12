@@ -48,7 +48,10 @@
 // The candidate's callback never catches SQL errors inside its transaction (so no SAVEPOINT is needed — 3.17 R5 / R46):
 // any throw rolls the WHOLE candidate back (`withPariwarScope`) and nothing is written. Classified per candidate:
 // a lock timeout (55P03) ⇒ `skippedLockTimeout` (retried next tick); `MemberStreamConcurrencyError` ⇒ `skippedRaced`;
-// anything else (a `ZodError` here is a BUG) ⇒ `failed`. One candidate never aborts the others.
+// anything else (a `ZodError` here is a BUG) ⇒ `failed`. One candidate never aborts the others. ⚠ Drizzle wraps EVERY
+// statement's pg error in a `DrizzleQueryError` whose `.cause` is the pg error (`.code` is only on the cause) — the
+// classification and the `failed` message read the CAUSE (code review R2-P1); only the raw `client.query` advisory wait
+// carries its `.code` directly.
 //
 // ── Audit (DL6) ─────────────────────────────────────────────────────────────────────────────────────────────────
 // The event IS the record (`events_log`); ⛔ `audit_log` row — as 3.8's emits.
@@ -111,8 +114,13 @@ export interface LockInExpiryTickOptions extends Omit<LockInExpiryScanOptions, '
    * (`unprocessed`). Omitted ⇒ no budget.
    */
   readonly budgetMs?: number;
-  /** Monotonic-ish clock for the budget (ms). Defaults to `Date.now`. A test seam. */
+  /** Monotonic clock for the budget (ms). Defaults to `performance.now` (⛔ the wall clock — an NTP step would stretch or cut the budget). A test seam. */
   readonly elapsedClock?: () => number;
+  /**
+   * The job's abort signal (R2-P6): checked BETWEEN candidates — an aborted tick starts no further candidate (the rest are
+   * `unprocessed`). The candidate in flight is bounded by its own `lock_timeout` / `statement_timeout`.
+   */
+  readonly signal?: AbortSignal;
   /**
    * Start the ring AFTER this member id — the previous tick's `resumeAfter` (R1-P2). Omitted ⇒ from the lowest id. A
    * stale id (the member has since left `lock-in`) is fine: the ring starts at the next id above it.
@@ -261,11 +269,49 @@ async function scanQuery(
   return rows;
 }
 
+/**
+ * The `member.lock_in_expired` payload (AC1): the strict `LockInExpiredPayloadSchema` shape. The reducer branches on
+ * `kyc_verified` ONLY; `to_state` is audit metadata that MUST agree with it. One pure builder, so the unit test can pin the
+ * payload ⇄ replay agreement without a database (Task 5.1).
+ */
+export function lockInExpiredPayload(kycVerified: boolean) {
+  return {
+    from_state: 'lock-in',
+    to_state: kycVerified ? 'active' : 'pending-valid',
+    trigger: 'lock_in_expired',
+    actor: 'system',
+    kyc_verified: kycVerified,
+  } as const;
+}
+
 type CandidateOutcome = 'active' | 'pending-valid' | 'no-clock' | 'raced' | 'not-due';
 
-/** Is this a Postgres `lock_not_available` (55P03 — `lock_timeout` expired)? */
-function isLockTimeout(err: unknown): boolean {
-  return typeof err === 'object' && err !== null && (err as { code?: unknown }).code === '55P03';
+/**
+ * The pg error behind `err` (R2-P1): Drizzle wraps every statement's error in a `DrizzleQueryError` whose `.cause` is the pg
+ * error; a raw `client.query` rejection IS the pg error. Mirrors `errors.ts`'s `extractPgError`.
+ */
+function pgErrorOf(err: unknown): { code?: string; message?: string } | null {
+  if (typeof err !== 'object' || err === null) return null;
+  const cause = (err as { cause?: unknown }).cause;
+  const src = typeof cause === 'object' && cause !== null ? cause : err;
+  const { code, message } = src as { code?: unknown; message?: unknown };
+  return {
+    ...(typeof code === 'string' ? { code } : {}),
+    ...(typeof message === 'string' ? { message } : {}),
+  };
+}
+
+/** Is this a Postgres `lock_not_available` (55P03 — `lock_timeout` expired), however it reached us? @internal (exported for its unit test) */
+export function isLockInExpiryLockTimeout(err: unknown): boolean {
+  return pgErrorOf(err)?.code === '55P03';
+}
+
+/**
+ * The text a `failed` outcome carries into the alarm (R2-P1): the pg error's own message — ⛔ Drizzle's
+ * `Failed query: <SQL> params: …`, which would put the statement and its bind values into a log line. @internal (exported for its unit test)
+ */
+export function lockInExpiryFailureMessage(err: unknown): string {
+  return pgErrorOf(err)?.message ?? (err instanceof Error ? err.message : String(err));
 }
 
 /** Run one lock-in expiry tick at `now`. See the header for the per-candidate order. */
@@ -280,7 +326,7 @@ export async function runLockInExpiryTick(
     opts.statementTimeoutMs ?? LOCK_IN_EXPIRY_DEFAULT_STATEMENT_TIMEOUT_MS,
   );
   const budgetMs = opts.budgetMs === undefined ? undefined : requirePositiveInt('budgetMs', opts.budgetMs);
-  const elapsed = opts.elapsedClock ?? Date.now;
+  const elapsed = opts.elapsedClock ?? (() => performance.now());
   const startedAt = elapsed();
 
   // R1-P1 — the scan is the tick's first act, so the whole budget remains: each scan bound is capped by it.
@@ -291,7 +337,15 @@ export async function runLockInExpiryTick(
     lockTimeoutMs: cap(lockTimeoutMs),
     statementTimeoutMs: cap(statementTimeoutMs),
   });
-  const candidates = orderLockInCandidatesFrom(scanned, opts.startAfter);
+  // R2-P4 — the SQL pre-filter is a full day wide (a session-time-zone DST hour must never exclude a due member), so a row
+  // due tomorrow would be re-selected ≈24 times, each costing the intake key and a scope transaction for an uncounted
+  // 'not-due'. The scan row's clock is the SAME single marker the candidate re-reads under the key, decided by the SAME
+  // shared function (`lockInUnlockAt` + `isLockInDue`) — so a row that is not due here is not due there. Rows with no
+  // readable clock still go through (counted — DL7).
+  const dueOrUnknown = scanned.filter(
+    (c) => c.enteredAt === null || c.lockInDays === null || isLockInDue(lockInUnlockAt(c.enteredAt, c.lockInDays), now),
+  );
+  const candidates = orderLockInCandidatesFrom(dueOrUnknown, opts.startAfter);
 
   const result: LockInExpiryTickResult = {
     candidates: candidates.length,
@@ -310,6 +364,7 @@ export async function runLockInExpiryTick(
   for (const c of candidates) {
     // R1-P2 — the FIRST candidate always starts (each tick advances the ring); the budget is checked from the second on.
     if (!spent && lastStarted !== null && budgetMs !== undefined && elapsed() - startedAt >= budgetMs) spent = true;
+    if (!spent && lastStarted !== null && opts.signal?.aborted) spent = true; // R2-P6 — an aborted job starts nothing new
     if (spent) {
       result.unprocessed.push(c.memberId);
       continue;
@@ -336,7 +391,11 @@ export async function runLockInExpiryTick(
         if (!clock) return 'no-clock';
 
         // (e) Due — the ONE shared definition (AC2).
-        if (!isLockInDue(lockInUnlockAt(clock.enteredAt, clock.lockInDaysAtJoin), now)) return 'not-due';
+        const unlockAt = lockInUnlockAt(clock.enteredAt, clock.lockInDaysAtJoin);
+        // R2-P3 — a Zod-valid marker with an absurd day count (≳ 1e8) makes an Invalid Date, and `now >= NaN` is false: the
+        // member would be 'not-due' for ever, uncounted and unalarmed. An unusable clock is a DL7 skip — counted, alarmed.
+        if (Number.isNaN(unlockAt.getTime())) return 'no-clock';
+        if (!isLockInDue(unlockAt, now)) return 'not-due';
 
         // (f) KYC, under the key (AC3).
         const kyc = await getMemberKycProfile(tx, pariwarId, memberId);
@@ -348,13 +407,7 @@ export async function runLockInExpiryTick(
           memberId,
           pariwarId,
           eventType: 'member.lock_in_expired',
-          payload: {
-            from_state: 'lock-in',
-            to_state: kycVerified ? 'active' : 'pending-valid',
-            trigger: 'lock_in_expired',
-            actor: 'system',
-            kyc_verified: kycVerified,
-          },
+          payload: lockInExpiredPayload(kycVerified),
           actorId: null,
         });
         if (projected.state !== (kycVerified ? 'active' : 'pending-valid')) {
@@ -369,9 +422,9 @@ export async function runLockInExpiryTick(
       else if (outcome === 'raced') result.skippedRaced.push(c.memberId);
       // 'not-due' — the pre-filter's one-day margin; not counted.
     } catch (err) {
-      if (isLockTimeout(err)) result.skippedLockTimeout.push(c.memberId);
+      if (isLockInExpiryLockTimeout(err)) result.skippedLockTimeout.push(c.memberId);
       else if (err instanceof MemberStreamConcurrencyError) result.skippedRaced.push(c.memberId);
-      else result.failed.push({ memberId: c.memberId, error: (err as Error).message ?? String(err) });
+      else result.failed.push({ memberId: c.memberId, error: lockInExpiryFailureMessage(err) });
     }
   }
 

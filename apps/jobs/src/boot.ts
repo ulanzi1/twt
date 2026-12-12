@@ -67,6 +67,7 @@ import {
 } from './member-renewal-lifecycle.js';
 import {
   DEFAULT_LOCK_IN_EXPIRY_CRON,
+  LOCK_IN_EXPIRY_QUERY_TIMEOUT_MS,
   LOCK_IN_EXPIRY_TZ,
   registerMemberLockInExpiryCron,
 } from './member-lock-in-expiry.js';
@@ -423,7 +424,13 @@ async function main(): Promise<void> {
   const { pool: identityDocumentSweepPool } = createDb(connectionString, { max: 2, logger: false });
   // Story 3.14 (AC8) — the lock-in expiry tick's OWN pool: the cross-tenant scan, then one scope transaction per candidate
   // (the intake key, the reads and the projector share its one connection), sequentially. ⛔ The shared max-2 pool above.
-  const { pool: lockInExpiryPool } = createDb(connectionString, { max: 2, logger: false });
+  // R2-P6 — `query_timeout` a little above the per-candidate `statement_timeout` (30 s): a silent TCP stall, where the server-side
+  // bound cannot fire, rejects the query instead of holding the single worker slot past the job's expiry.
+  const { pool: lockInExpiryPool } = createDb(connectionString, {
+    max: 2,
+    logger: false,
+    queryTimeoutMillis: LOCK_IN_EXPIRY_QUERY_TIMEOUT_MS,
+  });
 
   // ── Data-export KMS deps (Story 3.11) — the FIRST apps/jobs crypto wiring ──────
   // Resolve the Argon2id pepper (fake-KMS mode derives the KEK from it; live mode ignores it) via the

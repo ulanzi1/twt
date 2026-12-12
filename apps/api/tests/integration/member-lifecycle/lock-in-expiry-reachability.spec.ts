@@ -155,6 +155,18 @@ describe.skipIf(!hasDatabase)('Story 3.14 — the lock-in ends end to end on the
       const unverified = await readyMember(t, 'self_declared');
       await join(t, 'submit', verified.memberId, verified.pariwarId);
       await join(t, 'submit', unverified.memberId, unverified.pariwarId);
+      // AC13's premise (code review R2-P7), on the REAL route: Submit writes `joining_submitted` and `lock_in_entered` in ONE
+      // transaction, so both carry the same `occurred_at` — `lock-in-expiry-vs-joining-wait.test.ts` models it by passing ONE instant
+      // to both sides, which would pass whatever the route did. ⚠ Before the back-date (it moves the marker only).
+      for (const m of [verified.memberId, unverified.memberId]) {
+        const stamps = await t.pool.query<{ event_type: string; occurred_at: Date }>(
+          `SELECT event_type, occurred_at FROM events_log
+            WHERE stream_id = $1 AND event_type IN ('member.joining_submitted', 'member.lock_in_entered')`,
+          [m],
+        );
+        expect(stamps.rows.map((r) => r.event_type).sort()).toEqual(['member.joining_submitted', 'member.lock_in_entered']);
+        expect(stamps.rows[0]!.occurred_at.getTime()).toBe(stamps.rows[1]!.occurred_at.getTime());
+      }
       await backdateLockIn(t, verified.memberId, 16);
       await backdateLockIn(t, unverified.memberId, 16);
 
@@ -187,10 +199,11 @@ describe.skipIf(!hasDatabase)('Story 3.14 — the lock-in ends end to end on the
       } finally {
         c.release();
       }
-      // ⚠ A STUB of the fee switch: `true` for THIS Pariwar only (the 3.8 tick scans all tenants; any other Pariwar gets the
-      // neutral `false`). The real reader is `createJoiningFeeRequiredReader` in `apps/jobs`.
+      // ⚠ A STUB of the fee switch: `true` for THIS Pariwar only. The 3.8 scan is scoped to it too (`pariwarIds`, the TEST SEAM —
+      // review R2-P8: the live suites run in parallel and an unscoped tick would move other files' back-dated members). The
+      // real reader is `createJoiningFeeRequiredReader` in `apps/jobs`.
       const isFeeRequired: memberDomain.FeeRequiredReader = async (_tx, _client, pid) => String(pid) === pariwarId;
-      await memberDomain.runRenewalLifecycleTick(t.pool, new Date(), { isFeeRequired });
+      await memberDomain.runRenewalLifecycleTick(t.pool, new Date(), { isFeeRequired, pariwarIds: [pariwarId] });
       expect(await stateOf(t, memberId, pariwarId)).toBe('active-in-grace');
     } finally {
       await teardown(t);

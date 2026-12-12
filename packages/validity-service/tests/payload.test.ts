@@ -409,6 +409,16 @@ describe('Story 3.14 — `identity_confirmation_pending`', () => {
     expect(p.specialFlags).toEqual(['suspended_per_r14-forgery', IDENTITY_CONFIRMATION_PENDING_FLAG]);
   });
 
+  it('⭐ STATE-WIDE (R2-D1 A) — the flag follows `memberState` ALONE: a terminated or suspended `pending-valid` member keeps it beside the moderation flag; no input but the state can remove it', () => {
+    for (const status of ['terminated', 'suspended'] as const) {
+      const p = assemblePayload(baseInput({ memberState: 'pending-valid', moderationOverlay: { status, reasonCode: 'r14-forgery' } as never }));
+      expect(p.specialFlags).toHaveLength(2);
+      expect(p.specialFlags.at(-1)).toBe(IDENTITY_CONFIRMATION_PENDING_FLAG);
+    }
+    // The input has no identity / eligibility fact for it to read — the difference from the Home waiting card is by construction.
+    expect(Object.keys(baseInput({ memberState: 'pending-valid' })).filter((k) => /kyc|identity|eligib|death/i.test(k))).toEqual([]);
+  });
+
   it('member-visible: it survives the member redaction', () => {
     const p = assemblePayload(baseInput({ memberState: 'pending-valid' }));
     // The member's own read (⛔ a grant, `isSelf`) — the redaction a member caller gets.

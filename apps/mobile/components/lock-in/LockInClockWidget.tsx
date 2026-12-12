@@ -17,7 +17,7 @@
 //
 // ── Tone (UX spec lines 299/313/973/977-979) ────────────────────────────────────────────────────────
 // Calm passbook strip: full-width, hairline rules, no shadow, no rounded card, NO red, NO per-second
-// tick, NO urgency theater. "Here is why you wait and when you're covered," not "act now."
+// tick, NO urgency theater. "Here is why you wait and when the lock-in ends," not "act now."
 //
 // ── Accessibility (AC4 / P0-2c) ─────────────────────────────────────────────────────────────────────
 // The countdown is announced via accessibilityLiveRegion="polite" (calm ambient status — never

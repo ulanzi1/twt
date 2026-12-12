@@ -4,7 +4,7 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
-## Deferred from: dev-story of 14-4-fr-100-schema-diff-verification-continuous-ci-gate-final-closure.md (2026-12-12, code `784c6683` + `93f7cb23`, on `origin/main` `2feff700`; ⛔ landed)
+## Deferred from: dev-story of 14-4-fr-100-schema-diff-verification-continuous-ci-gate-final-closure.md (2026-12-12, code `784c6683` + `93f7cb23`, on `origin/main` `2feff700`; LANDED 2026-12-12 as `1f23260c`, PR #391)
 
 > Observed and recorded, ⛔ fixed here (AC-6, AC-8). Full text: `_bmad-output/research/fr-100-schema-diff-verification.md` §7.
 > The eight 1.16c deferrals carry their 14.4 dispositions in place (the 1.16c section below).

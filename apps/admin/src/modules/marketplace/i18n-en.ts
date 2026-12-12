@@ -106,9 +106,11 @@ const EN: Record<string, string> = {
   'module.status.active': 'Active',
   'module.status.active-in-grace': 'Active (grace period)',
   'module.status.lapsed-unpaid': 'Lapsed (unpaid)',
-  'module.eligibility.noMemberYet':
-    'No member can be in these statuses yet: Lock-in over — waiting for a trustee to check identity; Active; Active (grace period); Lapsed (unpaid). The step that ends the lock-in period is not built yet.',
-  'module.eligibility.reachesNoMember': 'This offer reaches no member for now.',
+  // Story 3.14 (AC11; 12.2 RD5 / G18) — the lock-in now ends, so "Lock-in over" and "Active" hold members; only the grace pair can be
+  // empty, and only while a Pariwar's fee is optional (3.17 DL7). Conditional — ⛔ "no member".
+  'module.eligibility.graceStatusesNote':
+    "Members are moved into Active (grace period), and then Lapsed (unpaid), only while a Pariwar's joining fee is required. While it is optional (the default), nobody is moved into them, so these two statuses may hold no member.",
+  'module.eligibility.mayReachNoMember': "While this Pariwar's joining fee is optional, this offer may reach no member.",
   'module.eligibility.statusesLabel': 'Membership statuses',
 
   // ── Step (c) ──

@@ -28,12 +28,13 @@ export type WizardStep = (typeof WIZARD_STEPS)[number];
 export const SUMMARY_STEP = WIZARD_STEPS.length - 1;
 
 /**
- * The four eligibility statuses NO member can hold today — nothing in production emits `member.lock_in_expired` (G18). An
- * "Only these statuses" offer naming only these reaches nobody until that producer lands.
+ * The eligibility statuses that may hold NO member in a Pariwar whose joining fee is optional (the shipped default — Story 3.17
+ * DL7: ⛔ grace while the fee is optional). Story 3.14 (AC11; 12.2 RD5 / G18) — once the lock-in expiry step exists,
+ * `pending-valid` and `active` DO hold members, so they left this list; these two are empty only while the fee is optional, and
+ * a member graced while it was required stays (3.17 W2) — so the copy says "may", ⛔ "no member". A GLOBAL constant: the client
+ * does not read the Pariwar's fee switch.
  */
-export const NO_MEMBER_YET_STATUSES: readonly ModuleEligibilityMemberState[] = [
-  'pending-valid',
-  'active',
+export const GRACE_ONLY_WHEN_FEE_REQUIRED_STATUSES: readonly ModuleEligibilityMemberState[] = [
   'active-in-grace',
   'lapsed-unpaid',
 ];
@@ -139,9 +140,9 @@ export function statusLabel(s: ModuleEligibilityMemberState): string {
   return t(`module.status.${s}`);
 }
 
-/** True when EVERY ticked status is one no member can hold yet (G18) — the "reaches no member" warning. */
-export function reachesNoMemberYet(states: readonly ModuleEligibilityMemberState[]): boolean {
-  return states.length > 0 && states.every((s) => NO_MEMBER_YET_STATUSES.includes(s));
+/** True when EVERY ticked status is a grace status (Story 3.14 AC11) — the "may reach no member while the fee is optional" warning. */
+export function reachesNoMemberWhileFeeOptional(states: readonly ModuleEligibilityMemberState[]): boolean {
+  return states.length > 0 && states.every((s) => GRACE_ONLY_WHEN_FEE_REQUIRED_STATUSES.includes(s));
 }
 
 /** The statuses a filter names (empty for "no status restriction"). */

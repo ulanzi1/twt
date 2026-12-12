@@ -5,7 +5,9 @@
 // predicate. A write and a first intake then serialise: an intake that wins makes the write see the claim and refuse; a write
 // that wins lands legitimately "before the report". ⛔ Take ⛔ other advisory lock before this call (intake → anything else).
 // Callers: withdrawal (`withdrawal.death_reported`), the Life Events guard (`life_events.death_reported`), the medical
-// declaration (`medical.death_reported`).
+// declaration (`medical.death_reported`), staff's identity check (`member/identity-validation.ts`, Story 3.13), and the
+// lock-in expiry tick (`member/lock-in-expiry.ts`, Story 3.14 AC5 (a) — it takes the key FIRST and re-reads state and KYC
+// under it, so a tick and staff's confirm serialise; it does NOT refuse on a standing report, DL4 A).
 
 import type pg from 'pg';
 

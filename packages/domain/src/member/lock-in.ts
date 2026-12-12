@@ -81,3 +81,27 @@ export async function setLockInDaysAtJoin(
 ): Promise<void> {
   await db.update(members).set({ lockInDaysAtJoin: days }).where(eq(members.memberId, memberId));
 }
+
+// ── Story 3.14 (AC2) — ONE definition of "when the joining lock-in ends" ─────────────────────────────
+// The expiry instant is the `member.lock_in_entered` event's `occurred_at` + its payload's
+// `lock_in_days_at_join` days — read through `getLockInClock` / `deriveLockInClock` (`read.ts`), ⛔ the
+// `members.lock_in_days_at_join` mirror column and ⛔ the live `niy.lock-in.policy` clause (FR-8).
+// Three readers share it: the Home widget (`apps/api` member-home `lockInStatus`), the validity payload
+// (`@twt/validity-service` `projectLockInStatus`) and the lock-in expiry tick (`lock-in-expiry.ts`).
+// ⭐ The `setUTCDate` form: whole UTC calendar days. On a UTC or Asia/Kolkata host (no DST) it equals
+// `+ n × 86 400 000 ms` — exactly what both earlier copies computed in production; it never depends
+// on the host's time zone. ⚠ The CLAIM-side joining wait (`claim/joining-wait.ts`) is IST-day-granular
+// and deliberately separate (6.39b TR5) — its first covered day is never LATER than this instant's IST
+// date (AC13).
+
+/** The instant a member's joining lock-in ends: `enteredAt` + `lockInDays` whole UTC days. */
+export function lockInUnlockAt(enteredAt: Date, lockInDays: number): Date {
+  const unlock = new Date(enteredAt.getTime());
+  unlock.setUTCDate(unlock.getUTCDate() + lockInDays);
+  return unlock;
+}
+
+/** The lock-in has run out at `now` — the instant itself counts (`now ≥ unlockAt`). */
+export function isLockInDue(unlockAt: Date, now: Date): boolean {
+  return now.getTime() >= unlockAt.getTime();
+}

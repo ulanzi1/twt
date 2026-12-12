@@ -26,7 +26,7 @@ import {
   leadWarning,
   moduleErrorGuidance,
   normaliseDisplayText,
-  reachesNoMemberYet,
+  reachesNoMemberWhileFeeOptional,
   scopeUnknownMessage,
   toAuthorRequest,
   toIsoOrNull,
@@ -51,10 +51,10 @@ describe('the story’s sentences, verbatim (AC11 / AC12 / Policy meaning / QE11
       'Members whose recorded workplace district is not one of the places listed here are not reached by a district audience.',
     ],
     [
-      'module.eligibility.noMemberYet',
-      'No member can be in these statuses yet: Lock-in over — waiting for a trustee to check identity; Active; Active (grace period); Lapsed (unpaid). The step that ends the lock-in period is not built yet.',
+      'module.eligibility.graceStatusesNote',
+      "Members are moved into Active (grace period), and then Lapsed (unpaid), only while a Pariwar's joining fee is required. While it is optional (the default), nobody is moved into them, so these two statuses may hold no member.",
     ],
-    ['module.eligibility.reachesNoMember', 'This offer reaches no member for now.'],
+    ['module.eligibility.mayReachNoMember', "While this Pariwar's joining fee is optional, this offer may reach no member."],
     ['module.scope.roleCohort', 'Targeting by role or cohort is not available.'],
     ['module.secret.copy', 'The Secret Manager secret must exist before leads are sent (a later release). This is its NAME, never the key.'],
     ['module.detail.membersCannotSee', 'Members cannot see offers yet. The member offer shelf comes in a later release.'],
@@ -141,11 +141,15 @@ describe('the derivations speak only through the resolver', () => {
   });
 
   it('G18 — "reaches no member" only when EVERY ticked status is one of the four no-member statuses', () => {
-    expect(reachesNoMemberYet([])).toBe(false);
-    expect(reachesNoMemberYet(['active'])).toBe(true);
-    expect(reachesNoMemberYet(['pending-valid', 'active', 'active-in-grace', 'lapsed-unpaid'])).toBe(true);
-    expect(reachesNoMemberYet(['active', 'lock-in'])).toBe(false);
-    expect(reachesNoMemberYet(['pending-kyc'])).toBe(false);
+    // Story 3.14 (AC11): `pending-valid` and `active` now hold members — only the grace pair warns.
+    expect(reachesNoMemberWhileFeeOptional([])).toBe(false);
+    expect(reachesNoMemberWhileFeeOptional(['active'])).toBe(false);
+    expect(reachesNoMemberWhileFeeOptional(['pending-valid'])).toBe(false);
+    expect(reachesNoMemberWhileFeeOptional(['active-in-grace'])).toBe(true);
+    expect(reachesNoMemberWhileFeeOptional(['active-in-grace', 'lapsed-unpaid'])).toBe(true);
+    expect(reachesNoMemberWhileFeeOptional(['pending-valid', 'active', 'active-in-grace', 'lapsed-unpaid'])).toBe(false);
+    expect(reachesNoMemberWhileFeeOptional(['lapsed-unpaid', 'lock-in'])).toBe(false);
+    expect(reachesNoMemberWhileFeeOptional(['pending-kyc'])).toBe(false);
   });
 
   it('describePlaces and the C10 warning (none at 0)', () => {
@@ -375,8 +379,9 @@ describe('review round 1 (chunk C) — derivations', () => {
   it('RP28: `eligibilityStatesOf` reads the statuses a filter names (none for "no restriction")', () => {
     expect(eligibilityStatesOf({ version: 1, clauses: [] })).toEqual([]);
     expect(eligibilityStatesOf({ version: 1, clauses: [{ kind: 'member_state_in', states: ['active', 'lock-in'] }] })).toEqual(['active', 'lock-in']);
-    expect(reachesNoMemberYet(eligibilityStatesOf({ version: 1, clauses: [{ kind: 'member_state_in', states: ['active'] }] }))).toBe(true);
-    expect(reachesNoMemberYet(eligibilityStatesOf({ version: 1, clauses: [] }))).toBe(false);
+    expect(reachesNoMemberWhileFeeOptional(eligibilityStatesOf({ version: 1, clauses: [{ kind: 'member_state_in', states: ['lapsed-unpaid'] }] }))).toBe(true);
+    expect(reachesNoMemberWhileFeeOptional(eligibilityStatesOf({ version: 1, clauses: [{ kind: 'member_state_in', states: ['active'] }] }))).toBe(false);
+    expect(reachesNoMemberWhileFeeOptional(eligibilityStatesOf({ version: 1, clauses: [] }))).toBe(false);
   });
 
   it('RP31: a 422 issue on a single-input field is named in the banner; any other path gets the plain sentence', () => {

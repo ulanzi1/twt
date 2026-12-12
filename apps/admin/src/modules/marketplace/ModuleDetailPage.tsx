@@ -52,7 +52,7 @@ import {
   formatIst,
   leadWarning,
   moduleErrorGuidance,
-  reachesNoMemberYet,
+  reachesNoMemberWhileFeeOptional,
   toTotalsRequest,
   validateTotalsDraft,
   type TotalsDraft,
@@ -306,10 +306,10 @@ export function ModuleDetailPage({
           <li key={line}>{line}</li>
         ))}
       </ul>
-      {/* The publisher never sees wizard step (b), so the G18 warning is repeated here (RP28 — checklist family 11). */}
-      {reachesNoMemberYet(eligibilityStatesOf(m.eligibility_filter)) ? (
-        <p role="note" className="text-sm text-status-fail-fg" data-testid="module-detail-reaches-no-member">
-          {t('module.eligibility.reachesNoMember')}
+      {/* The publisher never sees wizard step (b), so the grace warning is repeated here (RP28 — checklist family 11; Story 3.14 AC11). */}
+      {reachesNoMemberWhileFeeOptional(eligibilityStatesOf(m.eligibility_filter)) ? (
+        <p role="note" className="text-sm text-status-fail-fg" data-testid="module-detail-may-reach-no-member">
+          {t('module.eligibility.mayReachNoMember')}
         </p>
       ) : null}
       <p className="text-sm">{describeWindow(m.valid_from, m.valid_until)}</p>

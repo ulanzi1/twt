@@ -66,6 +66,11 @@ import {
   registerMemberRenewalLifecycleCron,
 } from './member-renewal-lifecycle.js';
 import {
+  DEFAULT_LOCK_IN_EXPIRY_CRON,
+  LOCK_IN_EXPIRY_TZ,
+  registerMemberLockInExpiryCron,
+} from './member-lock-in-expiry.js';
+import {
   DEFAULT_DEVICE_TOKEN_CLEANUP_CRON,
   DEVICE_TOKEN_CLEANUP_TZ,
   registerDeviceTokenCleanupCron,
@@ -215,6 +220,8 @@ const FIELD_WORKER_MOVE_REQUEST_ESCALATION_CRON =
 // Daily renewal-lifecycle tick (Story 3.8, AC1/AC3). Cadence is operations policy (IST).
 const RENEWAL_LIFECYCLE_CRON =
   process.env['MEMBER_RENEWAL_LIFECYCLE_CRON'] ?? DEFAULT_RENEWAL_LIFECYCLE_CRON;
+// Hourly lock-in expiry tick (Story 3.14, AC8; `-582` DL2). Cadence is operations policy (IST).
+const LOCK_IN_EXPIRY_CRON = process.env['MEMBER_LOCK_IN_EXPIRY_CRON'] ?? DEFAULT_LOCK_IN_EXPIRY_CRON;
 // Data-export hygiene vacuum (Story 3.11, AC5). Cadence is operations policy (IST).
 const DATA_EXPORT_VACUUM_CRON =
   process.env['DATA_EXPORT_VACUUM_CRON'] ?? DEFAULT_DATA_EXPORT_VACUUM_CRON;
@@ -331,6 +338,11 @@ async function main(): Promise<void> {
       `[jobs] MEMBER_RENEWAL_LIFECYCLE_CRON must be a 5-field cron expression (got "${RENEWAL_LIFECYCLE_CRON}")`,
     );
   }
+  if (!/^(\S+\s+){4}\S+$/.test(LOCK_IN_EXPIRY_CRON.trim())) {
+    throw new RangeError(
+      `[jobs] MEMBER_LOCK_IN_EXPIRY_CRON must be a 5-field cron expression (got "${LOCK_IN_EXPIRY_CRON}")`,
+    );
+  }
   if (!/^(\S+\s+){4}\S+$/.test(VALIDITY_CACHE_GC_CRON.trim())) {
     throw new RangeError(
       `[jobs] VALIDITY_CACHE_GC_CRON must be a 5-field cron expression (got "${VALIDITY_CACHE_GC_CRON}")`,
@@ -409,6 +421,9 @@ async function main(): Promise<void> {
   // Story 3.16 (DL7, Trap 5) — the identity photos' sweep's OWN pool: one mark transaction at a time (it holds the intake lock), then
   // the object-deleted record on a second connection; the unlocked selection reads between. ⛔ The shared max-2 pool above.
   const { pool: identityDocumentSweepPool } = createDb(connectionString, { max: 2, logger: false });
+  // Story 3.14 (AC8) — the lock-in expiry tick's OWN pool: the cross-tenant scan, then one scope transaction per candidate
+  // (the intake key, the reads and the projector share its one connection), sequentially. ⛔ The shared max-2 pool above.
+  const { pool: lockInExpiryPool } = createDb(connectionString, { max: 2, logger: false });
 
   // ── Data-export KMS deps (Story 3.11) — the FIRST apps/jobs crypto wiring ──────
   // Resolve the Argon2id pepper (fake-KMS mode derives the KEK from it; live mode ignores it) via the
@@ -468,6 +483,7 @@ async function main(): Promise<void> {
     await fieldWorkerCodeSmsPool.end().catch((err: unknown) => logError('field-worker-code-sms-pool-end', err));
     await fieldWorkerMoveRequestEscalationPool.end().catch((err: unknown) => logError('field-worker-move-request-escalation-pool-end', err));
     await identityDocumentSweepPool.end().catch((err: unknown) => logError('identity-document-sweep-pool-end', err));
+    await lockInExpiryPool.end().catch((err: unknown) => logError('lock-in-expiry-pool-end', err));
     console.info('[jobs] shutdown complete');
     process.exit(process.exitCode ?? 0);
   }
@@ -537,6 +553,15 @@ async function main(): Promise<void> {
       boss,
       { pool },
       { cron: RENEWAL_LIFECYCLE_CRON, tz: RENEWAL_LIFECYCLE_TZ },
+    );
+
+    // ── Lock-in expiry hourly cron (Story 3.14, AC8; `-582` DL1 / DL2) ────────
+    // The FIRST emitter of `member.lock_in_expired` (`lock-in` → `active` / `pending-valid`). Its own pool; IST.
+    // ⛔ A flag — go-live is roster Row 66 (`lock-in-expiry-live`): this cron is NOT deployed to production until it is met.
+    await registerMemberLockInExpiryCron(
+      boss,
+      { pool: lockInExpiryPool },
+      { cron: LOCK_IN_EXPIRY_CRON, tz: LOCK_IN_EXPIRY_TZ },
     );
 
     // ── Data-export build worker + hygiene vacuum (Story 3.11, AC1/AC5) ────────
@@ -1094,6 +1119,7 @@ async function main(): Promise<void> {
     await fieldWorkerCodeSmsPool.end().catch(() => undefined);
     await fieldWorkerMoveRequestEscalationPool.end().catch(() => undefined);
     await identityDocumentSweepPool.end().catch(() => undefined);
+    await lockInExpiryPool.end().catch(() => undefined);
     throw err;
   }
 
@@ -1105,6 +1131,7 @@ async function main(): Promise<void> {
       vacuumCron: VACUUM_CRON,
       certRefreshCron: CERT_REFRESH_CRON,
       renewalLifecycleCron: RENEWAL_LIFECYCLE_CRON,
+      lockInExpiryCron: LOCK_IN_EXPIRY_CRON,
       dataExportVacuumCron: DATA_EXPORT_VACUUM_CRON,
       validityCacheGcCron: VALIDITY_CACHE_GC_CRON,
       deviceTokenCleanupCron: DEVICE_TOKEN_CLEANUP_CRON,

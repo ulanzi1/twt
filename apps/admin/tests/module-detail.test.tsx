@@ -210,22 +210,24 @@ describe('ModuleDetailPage (AC12)', () => {
     expect(message).toHaveAttribute('role', 'alert');
   });
 
-  it('RP28: the page the publisher reads says the offer "reaches no member for now" when every ticked status is a no-member one', { timeout: 20_000 }, async () => {
+  it('RP28 / Story 3.14 AC11: the page the publisher reads says the offer "may reach no member" while the fee is optional when every ticked status is a grace status', { timeout: 20_000 }, async () => {
     getModuleDetail.mockResolvedValue(
-      detail({ eligibility_filter: { version: 1, clauses: [{ kind: 'member_state_in', states: ['active', 'lapsed-unpaid'] }] } }),
+      detail({ eligibility_filter: { version: 1, clauses: [{ kind: 'member_state_in', states: ['active-in-grace', 'lapsed-unpaid'] }] } }),
     );
     render();
-    expect(await screen.findByTestId('module-detail-reaches-no-member')).toHaveTextContent(t('module.eligibility.reachesNoMember'));
+    expect(await screen.findByTestId('module-detail-may-reach-no-member')).toHaveTextContent(t('module.eligibility.mayReachNoMember'));
   });
 
   it.each([
-    ['one ticked status can have a member', { version: 1, clauses: [{ kind: 'member_state_in', states: ['active', 'lock-in'] }] }],
+    ['one ticked status can have a member', { version: 1, clauses: [{ kind: 'member_state_in', states: ['lapsed-unpaid', 'lock-in'] }] }],
+    // Story 3.14 (AC11) — `active` and `pending-valid` now hold members: ⛔ warning.
+    ['only Active and Lock-in over are ticked', { version: 1, clauses: [{ kind: 'member_state_in', states: ['active', 'pending-valid'] }] }],
     ['no status restriction', { version: 1, clauses: [] }],
-  ] as const)('RP28: no "reaches no member" warning when %s', { timeout: 20_000 }, async (_label, filter) => {
+  ] as const)('RP28: no "may reach no member" warning when %s', { timeout: 20_000 }, async (_label, filter) => {
     getModuleDetail.mockResolvedValue(detail({ eligibility_filter: filter as unknown as ModuleDetailResponse['eligibility_filter'] }));
     render();
     await screen.findByTestId('module-detail-eligibility');
-    expect(screen.queryByTestId('module-detail-reaches-no-member')).toBeNull();
+    expect(screen.queryByTestId('module-detail-may-reach-no-member')).toBeNull();
   });
 
   it('an archived offer offers neither Publish nor Withdraw — only a corrected copy', { timeout: 20_000 }, async () => {

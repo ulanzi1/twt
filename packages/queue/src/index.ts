@@ -59,6 +59,11 @@ export const QUEUE_NAMES = {
    */
   MEMBER_RENEWAL_LIFECYCLE: 'member.renewal_lifecycle',
   /**
+   * Hourly lock-in expiry tick (Story 3.14, AC8; `2026-12-12-582` DL2). The FIRST emitter of `member.lock_in_expired`:
+   * `lock-in` → `active` (identity verified) or `pending-valid` (not). System actor (actorId=null). Job class C.
+   */
+  MEMBER_LOCK_IN_EXPIRY: 'member.lock_in_expiry',
+  /**
    * Reserved renewal-reminder nudge queue (Story 3.8, AC1 / Decision 5; FR-23). The renewal-lifecycle
    * tick publishes RenewalReminderNudge intents here at +30/60/75/89 past valid_through; a no-op/log
    * sink consumes them until Epic 5 (Story 5-1 central dispatcher) lands its channel-delivery worker.

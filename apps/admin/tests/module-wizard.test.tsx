@@ -153,13 +153,17 @@ describe('ModuleWizard (AC11)', () => {
     expect(screen.getByRole('group', { name: t('module.wizard.step.b') })).toBeInTheDocument(); // RP33: a named group
     expect(reason()).toBe(t('module.reason.eligibilityMode'));
     fireEvent.click(screen.getByTestId('eligibility-only'));
-    expect(screen.getByTestId('eligibility-no-member-yet')).toHaveTextContent(t('module.eligibility.noMemberYet'));
+    expect(screen.getByTestId('eligibility-grace-note')).toHaveTextContent(t('module.eligibility.graceStatusesNote'));
     expect(screen.getByRole('list', { name: t('module.eligibility.statusesLabel') })).toBeInTheDocument(); // RP33: the status list is named
     expect(reason()).toBe(t('module.reason.eligibilityStates'));
+    // Story 3.14 (AC11): `active` alone no longer warns; a grace status alone does; adding `lock-in` clears it.
     fireEvent.click(screen.getByTestId('eligibility-state-active'));
-    expect(screen.getByTestId('eligibility-reaches-no-member')).toHaveTextContent(t('module.eligibility.reachesNoMember'));
+    expect(screen.queryByTestId('eligibility-may-reach-no-member')).toBeNull();
+    fireEvent.click(screen.getByTestId('eligibility-state-active'));
+    fireEvent.click(screen.getByTestId('eligibility-state-active-in-grace'));
+    expect(screen.getByTestId('eligibility-may-reach-no-member')).toHaveTextContent(t('module.eligibility.mayReachNoMember'));
     fireEvent.click(screen.getByTestId('eligibility-state-lock-in'));
-    expect(screen.queryByTestId('eligibility-reaches-no-member')).toBeNull();
+    expect(screen.queryByTestId('eligibility-may-reach-no-member')).toBeNull();
     expect(reason()).toBeNull();
   });
 
@@ -495,7 +499,7 @@ describe('ModuleWizard — code review round 2 (chunk C)', () => {
     expect(screen.getByTestId('eligibility-sentence')).toHaveTextContent(t('module.eligibility.none'));
     fireEvent.click(screen.getByTestId('eligibility-only'));
     expect(screen.queryByTestId('eligibility-sentence')).toBeNull(); // ⛔ "Only members in these statuses: " with nothing after it
-    expect(screen.getByRole('list', { name: t('module.eligibility.statusesLabel') })).toHaveAccessibleDescription(t('module.eligibility.noMemberYet'));
+    expect(screen.getByRole('list', { name: t('module.eligibility.statusesLabel') })).toHaveAccessibleDescription(t('module.eligibility.graceStatusesNote'));
     fireEvent.click(screen.getByTestId('eligibility-state-lock-in'));
     expect(screen.getByTestId('eligibility-sentence')).toHaveTextContent(
       t('module.eligibility.onlyThese', { statuses: t('module.status.lock-in') }),

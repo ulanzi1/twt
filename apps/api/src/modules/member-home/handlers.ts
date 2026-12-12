@@ -32,6 +32,21 @@ import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
+/**
+ * The widget's two figures (Story 3.7; Story 3.14 AC2). `unlockDate` is the ONE shared definition
+ * (`member.lockInUnlockAt` — the lock-in expiry tick uses the same function), so "0 days remaining" is
+ * shown exactly when the tick treats the lock-in as due: `daysRemaining === 0` ⇔ `member.isLockInDue`.
+ * Exported for that pin (`tests/unit/member-home-lock-in-figures.test.ts`).
+ */
+export function lockInClockFigures(
+  clock: { enteredAt: Date; lockInDaysAtJoin: number },
+  now: Date,
+): { unlockDate: Date; daysRemaining: number } {
+  const unlockDate = memberDomain.lockInUnlockAt(clock.enteredAt, clock.lockInDaysAtJoin);
+  const daysRemaining = Math.max(0, Math.ceil((unlockDate.getTime() - now.getTime()) / MS_PER_DAY));
+  return { unlockDate, daysRemaining };
+}
+
 /** Story 12.4 (QE10, I8) — `GET /member/home-sections` never stores in a device or proxy cache. */
 const PRIVATE_NO_STORE = 'private, no-store';
 
@@ -109,13 +124,7 @@ export function createMemberHomeHandlers(deps: AppDeps) {
           return { state, lockIn: null };
         }
 
-        // unlockDate = enteredAt + lockInDays days (leap-safe; setDate handles month/year rollover).
-        const unlockDate = new Date(clock.enteredAt);
-        unlockDate.setDate(unlockDate.getDate() + clock.lockInDaysAtJoin);
-        const daysRemaining = Math.max(
-          0,
-          Math.ceil((unlockDate.getTime() - now.getTime()) / MS_PER_DAY),
-        );
+        const { unlockDate, daysRemaining } = lockInClockFigures(clock, now);
 
         const result: MemberLockInStatusResponse = {
           state,

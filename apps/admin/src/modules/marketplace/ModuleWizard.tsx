@@ -42,7 +42,7 @@ import {
   issueMessage,
   issueToStep,
   moduleErrorGuidance,
-  reachesNoMemberYet,
+  reachesNoMemberWhileFeeOptional,
   scopeFilterOf,
   scopeUnknownMessage,
   statusLabel,
@@ -307,11 +307,11 @@ export function ModuleWizard({
             </label>
             {state.eligibilityMode === 'only' ? (
               <>
-                <p className="text-xs" role="note" id="eligibility-no-member-yet" data-testid="eligibility-no-member-yet">
-                  {t('module.eligibility.noMemberYet')}
+                <p className="text-xs" role="note" id="eligibility-grace-note" data-testid="eligibility-grace-note">
+                  {t('module.eligibility.graceStatusesNote')}
                 </p>
-                {/* The G18 note describes the list it is about (RC17). */}
-                <ul className="flex flex-col gap-1" aria-label={t('module.eligibility.statusesLabel')} aria-describedby="eligibility-no-member-yet">
+                {/* The grace note describes the list it is about (RC17; Story 3.14 AC11). */}
+                <ul className="flex flex-col gap-1" aria-label={t('module.eligibility.statusesLabel')} aria-describedby="eligibility-grace-note">
                   {MODULE_ELIGIBILITY_MEMBER_STATES.map((s: ModuleEligibilityMemberState) => (
                     <li key={s}>
                       <label className="flex items-center gap-2 text-sm">
@@ -332,9 +332,9 @@ export function ModuleWizard({
                     </li>
                   ))}
                 </ul>
-                {reachesNoMemberYet(state.eligibilityStates) ? (
-                  <p role="alert" className="text-sm text-status-fail-fg" data-testid="eligibility-reaches-no-member">
-                    {t('module.eligibility.reachesNoMember')}
+                {reachesNoMemberWhileFeeOptional(state.eligibilityStates) ? (
+                  <p role="alert" className="text-sm text-status-fail-fg" data-testid="eligibility-may-reach-no-member">
+                    {t('module.eligibility.mayReachNoMember')}
                   </p>
                 ) : null}
               </>

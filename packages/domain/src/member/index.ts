@@ -21,6 +21,8 @@ export * from './identity-write.js';
 // and the 5-condition lock-in entry gate (lock-in-gate.ts; AC2).
 export * from './lock-in.js';
 export * from './lock-in-gate.js';
+// Story 3.14 — the lock-in expiry tick (the first emitter of `member.lock_in_expired`; `apps/jobs` calls it).
+export * from './lock-in-expiry.js';
 // Story 3.18 — the step a person who has not joined stopped at (ONE rule over the gate's one read; DL2).
 export * from './joining-next-step.js';
 export * from './overlay.js';

@@ -212,8 +212,9 @@ export function projectLockInStatus(
   if (clock === null) {
     return { daysAtJoin: null, unlockDate: null, state: 'never-entered' };
   }
-  const unlock = addCalendarDaysLocal(clock.enteredAt, clock.lockInDaysAtJoin);
-  const state = evaluatedAt.getTime() < unlock.getTime() ? 'in-lock-in' : 'unlocked';
+  // Story 3.14 (AC2): the ONE shared definition — the lock-in expiry tick and the Home widget use it too.
+  const unlock = member.lockInUnlockAt(clock.enteredAt, clock.lockInDaysAtJoin);
+  const state = member.isLockInDue(unlock, evaluatedAt) ? 'unlocked' : 'in-lock-in';
   return {
     daysAtJoin: clock.lockInDaysAtJoin,
     unlockDate: unlock.toISOString(),
@@ -254,13 +255,6 @@ export function projectRestorationDisciplineStatus(
     imposedAt: overlay.imposedAt?.toISOString() ?? null,
     expiresAt: overlay.expiresAt?.toISOString() ?? null,
   };
-}
-
-/** Local calendar-day add (the lock-in window is expressed in days; leap-safe). */
-function addCalendarDaysLocal(date: Date, days: number): Date {
-  const result = new Date(date.getTime());
-  result.setUTCDate(result.getUTCDate() + days);
-  return result;
 }
 
 // ── Retirement-coverage date projection ([[CR-4.5-D3]] — the engine emits granted_years; we project) ──

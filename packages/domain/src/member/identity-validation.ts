@@ -23,6 +23,14 @@
 //   (6) `member.identity_validation_recorded` through `projectMemberState` (DL3 — the ONE projector);
 //   (7) `confirmed` from `pending-valid` ONLY ⇒ ALSO `member.kyc_completed` (`pending-valid → active`, the reducer's
 //       existing arm, N7). From `lock-in` ⛔ (Trap 2 — its `to_state: 'active'` would be false audit metadata).
+//       ⭐ Story 3.14 (AC5 (b), `deferred-work.md` 3.13-R1-W3, `-582` item 8): "from `pending-valid`" is the state
+//       REPLAYED after the marker at (6) (`marker.state`), ⛔ the read at (2). Row 3-14's lock-in expiry tick is the
+//       first OTHER writer of the member stream; it takes the intake key first too (the DEFENCE — it serialises with
+//       (1)), so between (2) and (6) nothing it writes can land. This is the BACKSTOP for a writer that does NOT take
+//       the key: if one commits `member.lock_in_expired` between (2) and (6), the member is `pending-valid` at the
+//       marker and still gets `kyc_completed` — never stranded in `pending-valid` with `trustee_verified = true`
+//       (staff would get `already_verified` and DigiLocker cannot help). ⚠ Known-stale audit metadata in that order:
+//       the marker's own `from_state` / `to_state` are built BEFORE its append and keep the (2) state (`lock-in`).
 //
 // ⛔ PII: ⛔ name, ⛔ note, ⛔ document kind, ⛔ reason in any event (DL3) — the record holds those.
 
@@ -485,10 +493,11 @@ export async function recordIdentityValidation(
     actorId: input.actorId,
   });
 
-  // (7) DL3 — `pending-valid → active`, ONLY from `pending-valid` (Trap 2).
+  // (7) DL3 — `pending-valid → active`, ONLY from `pending-valid` (Trap 2) — the state REPLAYED after the marker, ⛔ the (2)
+  // read (Story 3.14 AC5 (b); the header's (7)).
   let after = marker.state;
   let kycCompleted = false;
-  if (input.outcome === 'confirmed' && state === 'pending-valid') {
+  if (input.outcome === 'confirmed' && marker.state === 'pending-valid') {
     const completed = await projectMemberState(client, {
       memberId: input.memberId,
       pariwarId: input.pariwarId,

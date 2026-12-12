@@ -4,7 +4,7 @@ baseline_commit: 4dd76214
 
 # Story 3.14: Lock-in Expiry Producer — A Member's Lock-in Ends on Its Day `[PRIMITIVE]`
 
-Status: in-progress
+Status: review
 
 <!-- Created by `bmad-create-story 3-14` on 2026-12-12, on `story/3-14-lock-in-expiry-producer` (own worktree, from `origin/main` `ef148492`).
      ⚠ `epics.md` has NO Story 3.14 section (12.3's Task 0.4 recorded this). The row was minted by the sprint change proposal
@@ -322,18 +322,18 @@ the one fact that decides it → options with an honest cost on each → evidenc
   - [x] 5.5 AC13's leg: a Submit-joiner — the producer's expiry IST date equals `compareDeathWithJoiningWait`'s first covered day; a payer with an earlier bank date — the producer's date is LATER. Cite `-527` Q2 A and 6.39b G17 in the test header.
   - [x] 5.6 Every new leg is run against a mutant of the code it protects; ⛔ say "proven RED" for a leg you did not mutate. Read dates from the DB, not the machine ([[project_ist_vs_utc_test_date_window]]); `vitest -t` is a regex ([[project_vitest_t_filter_regex_false_green]]); an assertion after a savepoint rollback cannot fail ([[feedback_assertion_after_savepoint_rollback_is_vacuous]]).
 
-- [ ] **Task 6 — The member's words** (AC: 10) — ⛔ only after PQ1 and PQ2 are answered
-  - [ ] 6.1 `packages/i18n/locales/{en,hi}/common.json`: `lock_in.rationale`, `lock_in.unlock_date_label` (and `lock_in.rationale_unpaid` / F13 lines if PQ2 covers them) — the words for the option the Panel chose. Hindi shown to BigDev first. `CARD_KEYS` (`fee-optional-copy-resolves.test.ts:56`) gains the label when its words are promise-free in BOTH languages (W25). Dispose 3.17 W8 (this is "the next change to the lock-in widget").
-  - [ ] 6.2 Mobile tests: `apps/mobile/components/lock-in/LockInClockWidget.tsx` (chooses `rationale_unpaid` vs `rationale` at `:115`) renders the new lines; ⛔ a stub that transcribes — new copy keys need a real-`t()` leg ([[feedback_stub_must_call_not_transcribe]]). Microcopy gate: "receipt", "report", "invoice" fail in copy, test ids AND comments ([[project_microcopy_gate_scans_admin_code]]).
-  - [ ] 6.3 Trace what Home shows once the lock-in widget self-suppresses: PRD FR-3 (`prd.md:281`) and FR-21 (`:545`) and epics 3.7 AC (~1941) say the widget becomes the "My Pool" card (FR-13) when lock-in expires — confirm it does for `active`, and record what a `pending-valid` member sees (feeds PQ2 (i)).
-  - [ ] 6.4 Device pass on the emulator for the changed Home screen (run it yourself — [[feedback_run_emulator_pass_without_asking]]); TalkBack is non-blocking ([[feedback_talkback_pass_non_blocking]]).
+- [x] **Task 6 — The member's words** (AC: 10) — ⛔ only after PQ1 and PQ2 are answered
+  - [x] 6.1 `packages/i18n/locales/{en,hi}/common.json`: `lock_in.rationale`, `lock_in.unlock_date_label` (and `lock_in.rationale_unpaid` / F13 lines if PQ2 covers them) — the words for the option the Panel chose. Hindi shown to BigDev first. `CARD_KEYS` (`fee-optional-copy-resolves.test.ts:56`) gains the label when its words are promise-free in BOTH languages (W25). Dispose 3.17 W8 (this is "the next change to the lock-in widget").
+  - [x] 6.2 Mobile tests: `apps/mobile/components/lock-in/LockInClockWidget.tsx` (chooses `rationale_unpaid` vs `rationale` at `:115`) renders the new lines; ⛔ a stub that transcribes — new copy keys need a real-`t()` leg ([[feedback_stub_must_call_not_transcribe]]). Microcopy gate: "receipt", "report", "invoice" fail in copy, test ids AND comments ([[project_microcopy_gate_scans_admin_code]]).
+  - [x] 6.3 Trace what Home shows once the lock-in widget self-suppresses: PRD FR-3 (`prd.md:281`) and FR-21 (`:545`) and epics 3.7 AC (~1941) say the widget becomes the "My Pool" card (FR-13) when lock-in expires — confirm it does for `active`, and record what a `pending-valid` member sees (feeds PQ2 (i)).
+  - [x] 6.4 Device pass on the emulator for the changed Home screen (run it yourself — [[feedback_run_emulator_pass_without_asking]]); TalkBack is non-blocking ([[feedback_talkback_pass_non_blocking]]).
 
 - [x] **Task 7 — The admin copy** (AC: 11)
   - [x] 7.1 `derive.ts` `NO_MEMBER_YET_STATUSES` → only the statuses that are empty in EVERY Pariwar after this story; the grace statuses get a conditional notice ("no member while this Pariwar's fee is optional"). `i18n-en.ts` `module.eligibility.noMemberYet` / `reachesNoMember`, the wizard notice and the detail-page warning: the "step that ends the lock-in period is not built yet" sentence is removed and the grace statuses explained truthfully.
   - [x] 7.2 Admin tests + the microcopy gate; `module.status.pending-valid` (`i18n-en.ts:104`, *"Lock-in over — waiting for a trustee to check identity"*) is now TRUE — leave it.
 
 - [ ] **Task 8 — Landing and records** (AC: 12)
-  - [ ] 8.1 `ci:local` on a fresh container (oversubscription and machine-state reds are known: [[index_ci_and_db_tests]]); GitHub `ci.yml` on the PR tip is the judge ([[project_code_escrow_mirror_red_on_every_push]]).
+  - [x] 8.1 `ci:local` on a fresh container (oversubscription and machine-state reds are known: [[index_ci_and_db_tests]]); GitHub `ci.yml` on the PR tip is the judge ([[project_code_escrow_mirror_red_on_every_push]]).
   - [ ] 8.2 Land by fast-forward (`scripts/land.sh <PR>`, dry run first — [[feedback_land_prs_by_fast_forward]]); first push with an explicit refspec ([[project_story_branch_upstream_is_main]]).
   - [ ] 8.3 Records AT landing only: ledger "LANDED", row `review → done`, roster dated lines (Rows 57 (d), 60, 61 (h), 66), the deferred-work dispositions from 0.5. Row 66 stays OPEN until its legs are met — merging is not go-live.
 
@@ -441,6 +441,12 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`) — `bmad-create-story 3-14`, 2026-12-12
 - **Task 5.4** `apps/api/tests/integration/member-lifecycle/lock-in-expiry-reachability.spec.ts` — 4 legs, real Submit and real payer Confirm → real tick. The validity leg reads before the tick (the cache holds 6 rows after the run). ⚠ Disabling `0036`'s trigger leaves it GREEN — an EQUIVALENT mutant: the cache key carries the member-stream watermark (`validity-cache/store.ts` `resolveCacheKey`), so a new event is a miss without the trigger; ⛔ "proven RED" for that leg. The 6.38 `left` refusal is a leg (resolveClaimIntakeDoor after a real withdrawal).
 - **Task 5.5** `tests/member/lock-in-expiry-vs-joining-wait.test.ts` — 7 legs (also under `TZ=America/New_York` and `Asia/Kolkata`). **Proven RED:** the local-`setDate` form under New York fails 6 legs across both files.
 - **Task 4 (EXPLAIN, 2026-12-12, PG 16.16, seeded Pariwar `99999999-1414-…-014`: 10 000 `lock-in` + 10 000 `active` members, 102 829 events, ANALYZEd):** the scan = `Index Scan using members_pkey` (filter `state = 'lock-in'`, 10 237 rows) + per member a `Bitmap Index Scan on events_log_stream_id_event_version_uq` (≈4 rows, LIMIT 1). **jit=off: 45 ms** (members 6 ms); with JIT (cost 245 925 > `jit_above_cost`) 571 ms, of which 162 ms is JIT. Scoped to one Pariwar: 42 ms. ⇒ **⛔ index, ⛔ migration** (an hourly tick; linear in members). **3.13-R1-W1** (`listIdentityCheckQueuePage`, 10 000 typed-in unverified members with postings): whole Pariwar 97–111 ms per page (159 ms cold), one district ≈ 50 ms. The measurement harness was a temporary file, deleted (never committed).
+- **The Panel ruled (2026-12-12, `-584`, DR + KB):** *"Q1 A, Q2 (a) suggestion ok, (b) A, (c) suggestion is ok, (d) suggestion is fine. Q3 A"*. Task 6 unblocked; Q3 A → new row `3-14b` (⛔ built here).
+- **Task 6.1 / 6.2 (2026-12-12, `efe7b865`):** (a) `lock_in.unlock_date_label` / `lock_in.rationale` (en + hi, ruled); the label joins `CARD_KEYS`; ⛔ explanation line until the fee read SUCCEEDS (`-582` item 9 — 3.17 W8; the 3.17 I1 leg rewritten as an expected edit). (b) A: a REQUIRED `waiting` boolean on `GET /member/identity-check-notice` (`readMemberIdentityConfirmationWaiting` — `members.state` pre-check, then the replay, DL4's `identityValidationIneligibility` on plaintext KYC columns only, ⛔ a standing death report; asked only when there is no notice) and the waiting card (DL10 one-button shape, the ruled title + the `-508` how line + "Ask for help"); the status line via the validity flag `identity_confirmation_pending` (appended LAST; ⛔ change to `isValid` / `isAssignable` / `isActive`) → the presenter's new `awaiting-identity-confirmation` headline (after terminated / suspended; "info"), the literal pinned equal in `apps/api` (lockstep test). (c1) the never-paid leaving words (`ack_body_unpaid`, `confirm_body_unpaid`), shown only once the fee read says `paid: false` — while loading / failed today's words (the author's choice for an unruled state: a consent screen never hides a loss; cost: a never-paid member on a failed read sees the ₹110 line). (c2) the renewal card only once the fee read says `feeOptional: false`. (d) eight lines reworded; ⛔ "cover" / "कवर" left in the member catalogue. **Proven RED** (each mutant run, restored): waiting-read death check → the dead-member leg; eligibility → the removed / confirmed legs; renewal fee gate; withdrawal (two directions); the lock-in old I1 rule; the presenter arm; the service flag; the card ignoring `waiting`. ⚠ EQUIVALENT (kept as defence in depth, ⛔ "proven"): dropping the waiting read's replayed-state check — the `members.state` pre-check answers first and the projector writes both in one transaction. Expected edits to existing tests: the three API specs' notice bodies gain `waiting: false`; the contract test bases; the 3.13a approved-key set gains the ruled title; `death-report-refusal-announcements` mocks `useQuery`.
+- **Task 6.3 (trace):** for an `active` member the lock-in card self-suppresses and "My Pool" (`ActiveContributionCard`) shows once they are assigned to a pool (it self-suppresses unless active + assigned — seen on the device for an unassigned active member: no card); a `pending-valid` member now sees the waiting card (Q2 (b) A) and "पहचान की पुष्टि बाकी है" on their status screen.
+- **Task 6.4 — device pass (2026-12-12, Android emulator `Pixel_9`, the installed dev client, JS from this branch's Metro — bundle proven by grep: `identity-check-waiting-card` 1, `awaiting-identity-confirmation` 4, `identity_confirmation_pending` 2; API on the story's container :5487; members signed up through the real routes, their states seeded by a temporary untracked `apps/api` script (deleted) and moved by the REAL tick — `expiredActive` [143], `expiredPendingValid` [142], 141 left in lock-in; Hindi, font scale 1.0):** (1) `pending-valid` (…142): Home shows the waiting card — *"पहचान की पुष्टि के बाद आपके परिवार को साथियों का सहयोग मिल सकेगा"*, the 26 Nov how line, *"मदद माँगें"*; ⛔ lock-in card. Status screen: headline *"पहचान की पुष्टि बाकी है"*; the retirement card *"सेवानिवृत्ति के बाद सहयोग" / "…उपलब्ध नहीं है।"*. (2) `lock-in`, never paid (…141): *"12 दिन शेष"*, *"लॉक-इन अवधि समाप्त होने की तिथि 24 दिसंबर 2026"*, the never-paid line; ⛔ waiting card. (3) `active`, never paid (…143): ⛔ lock-in card, ⛔ waiting card, ⛔ My Pool card (unassigned), ⛔ renewal card; "TWT छोड़ें" → the explanation WITHOUT the ₹110 bullet; the confirm screen reads BigDev's line verbatim. Not run: TalkBack (non-blocking, `-568`), English on the device (covered by the real-`t()` unit legs), a fee-REQUIRED Pariwar's renewal card on the device (unit legs only), confirming a withdrawal. Observed, ⛔ caused here: the status screen shows TWO headers ("(membership)" over "index") — layout files this story did not touch. Teardown: emulator killed (font scale 1.0 unchanged), API + Metro stopped, the seed script deleted; the git-ignored `.env` copies stay in the worktree.
+- **Task 8.1 — `ci:local` (2026-12-12), two runs, both recorded:** (1) on `efe7b865`, a FRESH `postgres:16.16-alpine` (`twt-3-14-ci`, :5488, 236 migrations): **39/42** — RED `lint` (an unused `DAY_MS` in the new reachability spec), `friction-budget` (no Story 3.14 disposition — the gate diffs COMMITTED history), `test (unit)` (2 legs of `field-worker-people-render.test.ts` [hi] read the page while still loading under load — a file this story does not touch; 36/36 on three solo runs). Fixed in `bbb6a3d9` (the constant removed; a "Story 3.14 disposition" block — words only, ⛔ new friction). (2) on `bbb6a3d9`, the container REBUILT fresh: **42/42 green** (mobile 3540, admin 2796, jobs/domain/api unit green; integration-tests green). ⚠ A red run then a green re-run: the field-worker timing red is ⛔ proven to be load — recorded as seen.
+- **Status → review (2026-12-12).** Tasks 0–7 and 8.1 done; **8.2 / 8.3 (push, PR, land by fast-forward, LANDED records) wait for code review and BigDev's word** — as Story 13.4 did, the row stays `review` until the fast-forward. Nothing is pushed.
 
 ### Completion Notes List
 
@@ -457,6 +463,61 @@ Task 0 (records):
 - `_bmad-output/planning-artifacts/epics.md` — Story 3.14 block
 - `_bmad-output/planning-artifacts/architecture.md` — §1.14 dated line
 - `_bmad-output/implementation-artifacts/3-14-lock-in-expiry-producer.md` — this file
+- `.decision-log.md` — Decisions `2026-12-12-583` (`c98b24c8`, alone) and `2026-12-12-584` (`809d60a4`, alone)
+
+Code and tests (Tasks 1–7):
+- `apps/admin/src/modules/marketplace/ModuleDetailPage.tsx` — modified
+- `apps/admin/src/modules/marketplace/ModuleWizard.tsx` — modified
+- `apps/admin/src/modules/marketplace/derive.ts` — modified
+- `apps/admin/src/modules/marketplace/i18n-en.ts` — modified
+- `apps/admin/src/modules/member-status/i18n-en.ts` — modified
+- `apps/admin/tests/marketplace-derive.test.ts` — modified
+- `apps/admin/tests/module-detail.test.tsx` — modified
+- `apps/admin/tests/module-wizard.test.tsx` — modified
+- `apps/api/src/modules/member-home/handlers.ts` — modified
+- `apps/api/tests/integration/identity-checks/identity-documents-review.spec.ts` — modified
+- `apps/api/tests/integration/kyc/kyc-documents-resend.spec.ts` — modified
+- `apps/api/tests/integration/member-home/identity-check-notice.spec.ts` — modified
+- `apps/api/tests/integration/member-lifecycle/lock-in-expiry-reachability.spec.ts` — NEW
+- `apps/api/tests/unit/identity-confirmation-flag-lockstep.test.ts` — NEW
+- `apps/api/tests/unit/member-home-lock-in-figures.test.ts` — NEW
+- `apps/jobs/src/boot.ts` — modified
+- `apps/jobs/src/member-lock-in-expiry.ts` — NEW
+- `apps/jobs/tests/member-lock-in-expiry.test.ts` — NEW
+- `apps/mobile/app/(withdrawal)/index.tsx` — modified
+- `apps/mobile/components/identity-check/IdentityCheckNoticeCard.tsx` — modified
+- `apps/mobile/components/identity-check/useIdentityCheckNoticeQuery.ts` — modified
+- `apps/mobile/components/lock-in/LockInClockWidget.tsx` — modified
+- `apps/mobile/components/renewal/RenewalStatusWidget.tsx` — modified
+- `apps/mobile/tests/unit/death-report-refusal-announcements.test.ts` — modified
+- `apps/mobile/tests/unit/fee-optional-copy-resolves.test.ts` — modified
+- `apps/mobile/tests/unit/identity-check-notice-card.test.ts` — modified
+- `apps/mobile/tests/unit/identity-check-notice-copy.test.ts` — modified
+- `apps/mobile/tests/unit/joining-fee-home-card.test.ts` — modified
+- `apps/mobile/tests/unit/renewal-status-widget.test.ts` — NEW
+- `apps/mobile/tests/unit/withdrawal-unpaid-words.test.ts` — NEW
+- `packages/contracts/src/members/identity-check-notice.ts` — modified
+- `packages/contracts/tests/members-identity-check-notice.test.ts` — modified
+- `packages/domain/src/claim/death-report-lock.ts` — modified
+- `packages/domain/src/member/identity-validation.ts` — modified
+- `packages/domain/src/member/index.ts` — modified
+- `packages/domain/src/member/lock-in-expiry.ts` — NEW
+- `packages/domain/src/member/lock-in.ts` — modified
+- `packages/domain/tests/integration/member/lock-in-expiry-race.spec.ts` — NEW
+- `packages/domain/tests/integration/member/lock-in-expiry.spec.ts` — NEW
+- `packages/domain/tests/member/lock-in-expiry-vs-joining-wait.test.ts` — NEW
+- `packages/domain/tests/member/lock-in-unlock.test.ts` — NEW
+- `packages/i18n/locales/en/common.json` — modified
+- `packages/i18n/locales/hi/common.json` — modified
+- `packages/queue/src/index.ts` — modified
+- `packages/ui/src/member-status/i18n-keys.ts` — modified
+- `packages/ui/src/member-status/index.ts` — modified
+- `packages/ui/src/member-status/presenter.ts` — modified
+- `packages/ui/src/member-status/view-model.ts` — modified
+- `packages/ui/tests/member-status/presenter.test.ts` — modified
+- `packages/validity-service/src/index.ts` — modified
+- `packages/validity-service/src/payload.ts` — modified
+- `packages/validity-service/tests/payload.test.ts` — modified
 
 ## Change Log
 
@@ -465,3 +526,4 @@ Task 0 (records):
 | 2026-12-12 | v1.0 | Created by `bmad-create-story 3-14` from the row's ledger comment, the 2026-10-31 deferred-work trace, the 3.13 / 3.13a / 3.17 hand-offs and a fresh read of the reducer, projector, 3.8 scheduler, the validity payload and the identity-validation lock order. Row `backlog → ready-for-dev`. ⛔ No code. |
 | 2026-12-12 | v1.1 | Validated (`bmad-create-story validate 3.14`; three read-only verifiers — code as built / governance / premises and test design — at `ef148492`); all 29 findings applied on BigDev's "all". Main changes: the `active` readers missing an overlay filter (news, surveys and 3.8 have no death filter; peer-mesh's moderation gap is fenced by AI-7-2) and DL4 re-put; `3.13-R1-W3` built here (AC5 (b), DL8 — a backstop: the intake lock (a) is the defence, since the projector appends at head + 1 with no expected version); a three-connection race design with a leg per defence and an `onAfterKycRead` test seam; PQ3 (3.17 W2 + W24); DigiLocker cannot end `pending-valid`; the third unlock-arithmetic copy (`projectLockInStatus`) and the `setUTCDate` form; AC13 (claim-side joining wait: same day for Submit-joiners, same or later for payers); AC7's scan (no lower bound, guarded cast, LEFT JOIN LATERAL); the `pariwarIds` test seam; PQ1 relabelled (as built, CR-4.6-D7) with the 3.13 note's told lines; PQ2 per PQ1 option, staff wording, the copy-guard collision; Row 66; `-526` → `-515` / `-524`; the triggers table completed; the `claim-correction-reminders` runtime; open items answered as facts. ⛔ No code. |
 | 2026-12-12 | v1.2 | `bmad-dev-story 3.14` — Task 0 done (records only, ⛔ code): BigDev's answers (all as recommended; DL4 A; PQ3 re-deferred; new rows `3-14a` (death filter for news, surveys, 3.8) and `3-17a` (grace when the fee is made required); the moderation gaps to the Panel as the note's Q3); Decision `-582` and the routing note committed alone; Task 0.5 dispositions, roster Row 66, `epics.md` block, architecture dated line, ledger `2026-12-12f`. Row `ready-for-dev → in-progress`. ⚠ AC text is unchanged; where Task 0 moved scope (PQ2 (i) is member words, the note's Q3 is new, W8 is built in Task 6.1 per `-582` item 9) the decision entry and `deferred-work.md` are the record. |
+| 2026-12-12 | v1.3 | `bmad-dev-story 3.14` — Tasks 1–7 built and proven on the story's own container (BigDev: *"use dedicated conatiner"*): the shared unlock function, the domain tick + live / race / reachability / AC13 specs (mutants run per leg), the jobs cron, the admin grace copy; "cover" replaced by colleagues' support (`-583`); the Panel RULED the note (`-584`: Q1 A, Q2 as suggested with (b) A, Q3 A → new row `3-14b`); Task 6 built (the ruled words, the waiting card + `waiting`, the status line, the never-paid leaving words, no renewal card while the fee is optional, eight "cover" lines) and the Android device pass run; EXPLAIN — ⛔ index. Status `in-progress → review`; Task 8 (`ci:local` recorded, landing) stays open until landing, as 13.4 did. |

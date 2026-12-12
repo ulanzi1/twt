@@ -24,7 +24,7 @@ if D5 = B (`<ADR>` — take the next free at that commit; the highest on main is
 
 # Story 14.4: FR-100 Schema-Diff Verification — Continuous CI Gate Final Closure + Non-Additive Guard Invariant `[GOVERNANCE]`
 
-Status: ready-for-dev
+Status: in-progress
 
 ## Story
 
@@ -307,9 +307,10 @@ only; the F12 correction touches `fr-100-non-add.yaml` comments only.
 ## Tasks / Subtasks
 
 - [ ] **Task 0 — Preflight and decisions (BigDev)**
-  - [ ] 0.1 `git fetch origin`; rebase this worktree if `origin/main` moved; re-derive the ledger letter (`s` → next free across every ref and every
+  - [x] 0.1 `git fetch origin`; rebase this worktree if `origin/main` moved; re-derive the ledger letter (`s` → next free across every ref and every
     worktree's dirty `sprint-status.yaml`, [[project_rebase_ledger_conflict_separator]]); confirm the peer worktrees do not touch `scripts/schema-diff/`,
-    `fr-100-non-add.yaml`, `ci.yml`'s `schema-diff` job.
+    `fr-100-non-add.yaml`, `ci.yml`'s `schema-diff` job. — DONE 2026-12-12 (v1.3): rebased onto `2feff700` (13.3f LANDED); ledger letters
+    `s`/`t`/`v` RELABELLED `aa`/`ab`/`ac`; no live peer worktree; no unmerged branch touches the `schema-diff` job (see Debug Log).
   - [x] 0.2 BigDev answers D1–D5 (⭐ recommended). Record the answers verbatim in this file. ⛔ Build before they are recorded. — DONE 2026-12-11
     (v1.2): all five ⭐ (see "Decisions — ANSWERED").
   - [x] 0.3 Governance commits first: none (no decision minted; D5 = A, so no ADR).
@@ -403,4 +404,5 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`) — story creation.
 |---|---|---|
 | v1.0 | 2026-12-11 | Created by `bmad-create-story 14.4` on `story/14-4-fr-100-schema-diff-verification-continuous-ci-gate-final-closure` at `34f18d46`. Found: F2 (snapshot stops at 0020), F3 (no CI runs 2026-06-11…07-28, 280 commits), F4 (no required checks), F7 (allow entries need no ADR). D1–D5 proposed. |
 | v1.1 | 2026-12-11 | Validated (`bmad-create-story validate 14-4`) at `96615420`; all fixes applied. F3: the gap's cause IS recorded (ADR-0017 provider suspension — ENDED: Actions has run continuously since 2026-07-29, 552 `ci.yml` runs to 2026-12-11, primary gate since 2026-11-24) and a ratified developer-attested record exists (ADR-0017 ledger) → D1-A becomes three legs (+ Leg 1b, Task 1b), AC-2 rewritten. F4: pre-push `ci:local` was the merge gate 06-20 → 11-24. Policy-meaning sentence corrected; F11 (`claim_nominee_bank_accounts` is the v1 death-claim account, ⛔ a Hook-2 slot) + AC-1 (f). F12 (README / yaml / hand-off / ratified ADR-0014 §6 assert "ran on every PR") + AC-5 / Task 5 correction. F13 (Hook 2's seven surfaces vs the gate's four). Replay needs `git log -m` (126 merges). F2 118 → 119; F8 line ref; F9 complete (22 files, 4 app-side test hits); research folder not flat; route-table and throwaway-DB precedents named; Traps 7–10. |
-| v1.2 | 2026-12-11 | Task 0.2 DONE: BigDev answered D1–D5, all ⭐ (D1 three legs · D2 require rationale+adr · D3 wiring pin · D4 document only · D5 research doc + Hook-2 annotation). Task 0.3: no governance commit. Ledger `2026-12-11v`. |
+| v1.2 | 2026-12-11 | Task 0.2 DONE: BigDev answered D1–D5, all ⭐ (D1 three legs · D2 require rationale+adr · D3 wiring pin · D4 document only · D5 research doc + Hook-2 annotation). Task 0.3: no governance commit. Ledger `2026-12-11v` (RELABELLED `2026-12-11ac` at v1.3). |
+| v1.3 | 2026-12-12 | `bmad-dev-story 14.4` started ("rebase first"): Task 0.1 DONE — `git fetch origin`; REBASED onto `origin/main` `2feff700` (13.3f LANDED; backup `backup/14-4-pre-rebase-2026-12-12`; one conflict, the newest-first ledger, branch lines first then main's; per-file `-U0` changed-line sets identical to the pre-rebase diff). 13.3f landed `2026-12-11s` and `v` first, so this story's ledger lines RELABELLED `s`→`aa`, `t`→`ab`, `v`→`ac` (each with a "RELABELLED from" note; free on every ref). Row `ready-for-dev → in-progress`; Status in-progress. |

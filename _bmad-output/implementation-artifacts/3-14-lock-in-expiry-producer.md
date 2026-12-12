@@ -4,9 +4,9 @@ Status: ready-for-dev
 
 <!-- Created by `bmad-create-story 3-14` on 2026-12-12, on `story/3-14-lock-in-expiry-producer` (own worktree, from `origin/main` `ef148492`).
      ⚠ `epics.md` has NO Story 3.14 section (12.3's Task 0.4 recorded this). The row was minted by the sprint change proposal
-     `2026-11-21-registration` (author-commit `2026-11-21-482`) and its scope lives in the `sprint-status.yaml` comment above the row,
-     `deferred-work.md` "Deferred from: BigDev's question while preparing Story 6.38's routing note" (2026-10-31) and the items listed in
-     "Everything this landing triggers" below. Task 0.6 adds the missing `epics.md` block. -->
+     `2026-11-21-registration` (author-commit `2026-11-21-482`) and its scope lives in the `sprint-status.yaml` comment block above the row
+     (cite it by row block, never by line number), `deferred-work.md` "Deferred from: BigDev's question while preparing Story 6.38's routing
+     note" (2026-10-31) and the items listed in "Everything this landing triggers" below. Task 0.6 adds the missing `epics.md` block. -->
 
 ## Story
 
@@ -18,203 +18,320 @@ so that renewal, withdrawal, my cover and every screen that reads "active" start
 
 Nothing in production code emits `member.lock_in_expired`. `lock-in` leaves ONLY on that event (`packages/domain/src/member/state.ts`, the
 `member.lock_in_expired` arm). So today **no member ever becomes `active` or `pending-valid`**; `is_active` is never true; the 3.8 renewal scheduler
-fires grace only from `active`, so grace never starts; withdrawal is allowed only from `active` / `active-in-grace` / `lapsed-unpaid`, so nobody can
-withdraw; erasure-after-withdrawal is unreachable; staff's identity confirmation (3.13) changes only the after-death half. Every live-DB fixture that
+fires grace only from `active`, so grace never starts; withdrawal is allowed only from `active` / `active-in-grace` / `lapsed-unpaid`
+(`apps/api/src/modules/withdrawal/handlers.ts:34-38` `WITHDRAWABLE_STATES`), so nobody can withdraw; erasure-after-withdrawal and 6.38's claim-door
+refusal of a member who has left are unreachable; staff's identity confirmation (3.13) changes only the after-death half. Every live-DB fixture that
 needs `active` seeds the event by hand — which is why no test shows the gap. [[project_lock_in_never_ends_no_active_members]]
-(Traced 2026-10-31 at `01062c51`; re-verified in this create-story on `ef148492`: the only `lock_in_expired` occurrences outside tests are the event
-registry, the payload schema and the reducer arm.)
+(Traced 2026-10-31 at `01062c51`; re-verified on `ef148492`: the only `lock_in_expired` occurrences outside tests are the event registry, the payload
+schema, the reducer arm and comments. No scheduler stub exists — `renewal-scheduler.ts:4` records that the "SIE scheduler" was never built.)
 
 ## ⚠ Policy meaning (AI-10-1 — REQUIRED in this file; the dev agent reads it here, not in the ledger)
 
-This story **changes who is covered and who may contribute**. It adds the first real exit from `lock-in`, and for an unverified member that exit is
-`pending-valid` — a state that is **not in `VALID_STATES`** (`packages/validity-service/src/payload.ts:68`). Traced in this create-story:
+This story **changes who is covered, who may contribute, and who receives the Trust's messages**. It adds the first real exit from `lock-in`.
 
-- `is_valid` = `VALID_STATES.includes(state) && not moderated && not in a restoration lock-in`. `VALID_STATES` = `lock-in`, `active`, `active-in-grace`.
-  So a member who typed in their identity (`self_declared` / `documents_uploaded`) and whom staff have **not** checked goes from `is_valid: true`
-  (in `lock-in`) to **`is_valid: false`** the day their lock-in ends.
-- `is_assignable` (the donor roster, `apps/jobs/src/assignable-roster.ts`) = `VALID_STATES.includes(state) && not terminated`
-  (`deriveIsAssignable`, same file). So the same member also **leaves the donor roster** — and pool assignment is the ONLY contribution path
-  (Story 7.6, fenced by 8.10). They cannot be asked to contribute until staff check them. This is exactly the shape of the Story 10.10 defect the
-  AI-10-1 rule exists for (a one-line predicate that quietly became a permanent ban).
-- A member whose identity is verified (DigiLocker `aadhaar_kyc`, or `trustee_verified = true`) goes to `active`: still valid, still assignable,
-  now `is_active` (`ACTIVE_STATES = ['active']`).
-- Claims never read `is_valid` (the human R5/R8 ladder decides); the after-death identity half (6.39) already reads `trustee_verified`. So the change
-  bites at **pool coverage and the donor roster**, not at the claim door.
+**What each outcome means for the member** (`packages/validity-service/src/payload.ts`: `VALID_STATES` = `lock-in`, `active`, `active-in-grace` (~line 68);
+`ACTIVE_STATES = ['active']`; `deriveIsValid` = in `VALID_STATES` ∧ not moderated ∧ not in a restoration lock-in; `deriveIsAssignable` (payload.ts:151-156)
+= in `VALID_STATES` ∧ `moderationStatus !== 'terminated'` — `apps/jobs/src/assignable-roster.ts:73` only reads `payload.isAssignable`):
 
-**The one sentence, in the member's terms (PROPOSED — Task 0 answers it; ⛔ not yet ruled):**
-> *"When your lock-in days are over, if the Trust has checked who you are (through DigiLocker, or a trustee has checked what you typed in) you become a
-> full member that day. If not, you wait — and until a trustee has checked you, your family is not covered and you are not asked to contribute."*
+| Member | Before (in `lock-in`) | After the producer ticks | `is_valid` (pool cover) | `is_assignable` (donor roster) | `is_active` |
+|---|---|---|---|---|---|
+| Verified (DigiLocker `aadhaar_kyc`, or `trustee_verified = true`) | valid, assignable | `active` | true | true | **true** (first time ever) |
+| Typed-in identity (`self_declared` / `documents_uploaded`), not yet checked by staff | valid, assignable | `pending-valid` | **false** | **false** | false |
 
-**Checked against the Niyamavali? NOT YET** — the Niyamavali is a rulebook, not ratified ([[feedback_niyamavali_rulebook_not_spec]]), so it can never block;
-Task 0.3 reads §2.1 / §2.2 / §3.3 and records the result in the decision entry. What IS ratified: PRD FR-2 (*"the member becomes `pending-valid` until that
-check"*) and architecture §1.14 rows `lock-in` / `pending-valid` / `active` (lines ~1260–1262) — they specify the **branch**, not the roster/coverage
-**consequence** of waiting in `pending-valid`. The consequence is therefore PQ1 below, and it is the Panel's (what the Trust owes a member).
+- Pool assignment is the ONLY contribution path (Story 7.6, fenced by 8.10), so an unchecked member **cannot be asked to contribute** until staff check
+  them. This is exactly the shape of the Story 10.10 defect the AI-10-1 rule exists for (a one-line predicate that quietly became a permanent ban).
+- **The only way out of `pending-valid` is a staff check** (`identity-validation.ts:488-505` emits `member.kyc_completed` only from `pending-valid`).
+  DigiLocker initiate refuses outside `pending-kyc` (`apps/api/src/modules/kyc/kyc.handlers.ts:156`) and confirm emits `kyc_completed` only from
+  `pending-kyc` (`:337-338`; it still upserts the profile, `:257`) — PRD FR-2's *"lets `pending-valid`
+  state flip to `verified` post-hoc"* (`prd.md` ~270) is **not built**. Recorded as a gap at Task 0.5; it is part of PQ1's cost.
+- **Scale:** the typed-in route is open by default (`kyc_manual_fallback` ships ON — the row comment above row `3-13`, and `-502` Q1's accepted cost) ⇒ the
+  unchecked group *"could be most members"*.
+- Claims never read `is_valid` (the human R5/R8 ladder decides); the after-death identity half (6.39) already reads `trustee_verified`; `pending-valid`
+  claims are FILED at the claim door (6.38 note evidence). So the change does **not** bite at the claim door.
+- **`active` is read DIRECTLY by features that send things to members — and some lack an overlay filter.** Today each list is empty in production
+  because nobody is ever `active`; after this story they fill:
+
+  | Reader (selects on `members.state`) | Death report | Moderation (suspend / terminate) |
+  |---|---|---|
+  | News `members-all` dispatch — `news-blog/audience.ts:49` `NEWS_DISPATCH_MEMBER_STATES = ['active','active-in-grace']`; `apps/jobs/src/scheduler/news-publish.ts` | ⛔ no filter | ⛔ none — moderation-blind **by design** (`audience.ts:8`) |
+  | Surveys — `surveys/read.ts:40` `SURVEY_DISPATCH_MEMBER_STATES` (also `:284`, `:316`) | ⛔ no filter | ⛔ none |
+  | 3.8 grace / reminders — `member/renewal-scheduler.ts:189-263` | ⛔ no filter | ⛔ none |
+  | Peer-mesh death asks (6.27c) — send gate `claim/peer-mesh-read.ts:511-513` `peerMeshEligibleMemberSql` (used by `peer-mesh-request.ts:191`, `:242`); the `:113` snapshot excludes only this claim's deceased | ✅ the send gate excludes anyone named by a STANDING death report | ⛔ none — and `payload.ts:61-64` (AI-7-2) FORBIDS adding one: a terminated member's peer-mesh reach is acceptable by design, changed only by superseding AI-7-2, never by a guard row |
+  | "People who know me" — `member/known-people.ts:109-111`, `:125` | ✅ excludes anyone named by a claim in ANY state (`namedByClaimSql`, stricter than standing) | ⛔ none |
+  | Nominee member-links — `nominee/member-links.ts:373` | ✅ same (`namedByClaimSql`) | ⛔ none |
+
+  So, without a guard, a `lock-in` member who has been **reported dead** becomes `active` and the family receives **news and survey pushes** on the
+  dead member's phone, and the 3.8 tick runs renewal steps for them; a **terminated** member becomes `active` and reaches the moderation-blind readers
+  (peer-mesh by AI-7-2's design). This is a consumer defect that exists for ANY `active` member later reported dead — this story makes it reachable.
+  DL4 decides the producer's side; Row 66 (Task 0.5) holds go-live until each reader missing a DEATH filter (news, surveys, 3.8) is guarded by its own
+  row or ruled acceptable, and each moderation-blind reader is ruled on (news by design for suspension — `audience.ts:8` says nothing of
+  termination; peer-mesh by AI-7-2; surveys, 3.8, known-people and nominee links have no recorded design).
+
+**The one sentence, in the member's terms (PROPOSED — Task 0 answers it; ⛔ not yet ruled; it follows PQ1 = A, the as-built mapping — Task 0.3 rewrites it
+if the Panel picks B or C):**
+> *"When your lock-in days are over, if the Trust has checked who you are (through DigiLocker, or the Trust's staff have checked what you typed in) you
+> become a full member that day. If not, you wait — and until the Trust's staff have checked you, your family is not covered and you are not asked to
+> contribute. Only a check by the Trust's staff ends the wait."*
+
+**Checked against the Niyamavali? NOT YET** — the Niyamavali is a rulebook, not ratified ([[feedback_niyamavali_rulebook_not_spec]]), so it can never
+block; it lives OUTSIDE this repo at `/Users/dev/Developer/projects/TWT/docs/legal/niyamavali.md` ([[project_legal_corpus_private_repo_split]]). Task 0.3
+reads §2.1 / §2.2 / §3.3 there and records the result in the decision entry. From committed quotes: §2.1 makes identity verification (b) a condition of
+membership and §2.2 suspends the right to claim during lock-in — the **coverage** half agrees; §3.3 *"A member in lock-in remains a member and may
+continue to contribute"* (quoted in `sprint-change-proposal-2026-08-04.md:43`, the basis of D3 and of `is_assignable`) points the OTHER way on the
+**contribution** half. What IS ratified: PRD FR-2 (*"…staff check them, and the member becomes `pending-valid` until that check (Story 3.13)."*,
+`prd.md:267`) and architecture §1.14 rows `lock-in` / `pending-valid` / `active` (~1260-1262) — they specify the **branch**, not the coverage/roster
+**consequence**. FR-12A defines `is_valid` only as "covered for support if death today" with no state list, and `deferred-work.md` CR-4.6-D7 records
+that `VALID_STATES` is *"a DOCUMENTED state-composition, not an enumerated AC… Re-trigger: Trustee/PRD confirmation of the precise 'valid for
+death-benefit' state set."* The consequence is therefore PQ1 below, and it is the Panel's (what the Trust owes a member). No decision answers it
+(grepped `.decision-log.md` through `-581`).
 
 ## Acceptance Criteria
 
 1. **The producer exists and ends the lock-in.** Given a member whose state is `lock-in` and whose lock-in has run out at `now`, when the producer ticks,
-   then exactly one `member.lock_in_expired` is appended through `projectMemberState(actorId = null)` (the sanctioned system path — never a direct
-   `members.state` write), with the strict payload `{ from_state: 'lock-in', to_state: 'active' | 'pending-valid', trigger: 'lock_in_expired',
-   actor: 'system', kyc_verified: boolean }`, and the replayed state is `active` when `kyc_verified` else `pending-valid`.
-   **The reducer, the event registry and the payload schema are NOT changed** (they already carry this; changing them is out of scope — Dev Notes "Do not touch").
-2. **"Run out" has ONE definition, shared with the member's own screen.** The expiry instant is `lock_in_entered.occurred_at + lock_in_days_at_join days`
-   — the SAME arithmetic the Home widget uses today (`apps/api/src/modules/member-home/handlers.ts` `lockInStatus`: `setDate(getDate() + lockInDaysAtJoin)`),
-   read from the **event payload** (authoritative), never from the `members.lock_in_days_at_join` mirror column and never from the live
-   `niy.lock-in.policy` clause (FR-8: a later amendment does not re-lock existing members). That arithmetic moves into ONE exported domain function used by
-   BOTH the widget handler and the producer; a test pins that they cannot disagree (a member shown "0 days remaining" is exactly a member the producer will
-   expire on its next tick, and never one it expires early).
-3. **`kyc_verified` has one source.** It is `isKycIdentityVerified(...)` from `packages/domain/src/kyc/identity-verified.ts` (DigiLocker or `trustee_verified`);
-   a member with **no** KYC row is `false` (fails closed → `pending-valid`). Row `3-13`'s header names this story as that reader — no second definition.
-4. **Not early, not twice, not backdated.** Idempotent and monotonic: the emit is guarded on the member's CURRENT replayed state being `lock-in`
-   (re-run, replay, a missed day or a double tick appends nothing); a member found long past expiry gets ONE `lock_in_expired` stamped at the actual
-   emission time (never a fabricated earlier one). A `lock-in` member with no readable `lock_in_entered` marker (absent / malformed payload) is **skipped
-   and alarmed**, not guessed (the widget fail-softs to "no clock"; the producer must not invent a clock).
-5. **Staff confirmation cannot be lost to a race.** The per-candidate step takes the member's claim INTAKE advisory key FIRST (`lockAndReadDeathReport` /
-   `intakeAdvisoryLockKey` — the same key `recordIdentityValidation` takes first, `member/identity-validation.ts` header (1)), then RE-READS state and KYC
-   under it. Proven by a two-order live leg: (a) staff confirm commits first → the tick reads `trustee_verified = true` → `active`; (b) the tick commits
-   first (`pending-valid`) → staff confirm then sees `pending-valid` and emits its own `member.kyc_completed` → `active`. ⛔ The interleave where the tick
-   read `trustee_verified = false`, staff then flip it and (seeing `lock-in`) emit no `kyc_completed`, leaving a verified member stuck in `pending-valid`,
-   must be unconstructible. ⛔ A second advisory lock (the intake key is the one key; take nothing before it).
-6. **Overlays do not decide the lifecycle.** The producer fires for a `lock-in` member regardless of the moderation overlay (suspended / terminated), the
-   death-report overlay and account freeze — expiry is a lifecycle fact; coverage consequences stay where they already live (`deriveIsValid`,
-   `deriveIsAssignable`). [[project_death_is_an_overlay_not_a_state]] A member who is `anonymized` / `withdrawn` / any non-`lock-in` state is never a candidate.
-   (Proposed decision DL4 — confirm at Task 0.)
-7. **The candidate scan is indexed and bounded.** It selects only `state = 'lock-in'` members whose expiry is due, in the cross-tenant (service-login)
-   scan the 3.8 scheduler already uses, then runs each candidate in its OWN committed `withPariwarScope` tx. No full-table replay of every member. The
-   scan's shape is chosen with `EXPLAIN` evidence at the size 3.13-R1-W1 worries about (Task 4), and a migration (next free number READ LIVE on
-   `origin/main` at first commit; `0236` was the last on `ef148492`) adds an index ONLY if the plan needs it. [[project_explain_index_cond_single_element_trap]]
-8. **It runs by itself.** A pg-boss cron registered in `apps/jobs/src/boot.ts` beside the 3.8 renewal registration, on its own queue name in
-   `@twt/queue` (`QUEUE_NAMES`), IST, cadence from env with a 5-field validation like `MEMBER_RENEWAL_LIFECYCLE_CRON`. One tick's failure for one member
-   is logged and skipped (re-evaluated next tick); it never aborts the other members.
-9. **It is REACHABLE end to end, in a live-DB spec — not by seeding the event.** One spec drives: a member who joined (3.6b payment or 3.17 Submit) →
-   `lock-in` → clock advanced → tick → `active` (verified) / `pending-valid` (unverified) → for `active`: the withdrawal route's `WITHDRAWABLE_STATES` check
-   now passes, `is_active` reads true, and — in a Pariwar where the fee is REQUIRED — the 3.8 tick takes the member to grace at `valid_through + 1 day`.
-   Existing tests that seed `lock_in_expired` by hand stay valid and untouched.
-10. **The member's words stop being false** (3.13a-G2; 3.17 DL12 / F13 / W25 — Task 6): both `lock_in.rationale` and `lock_in.unlock_date_label` are
-    reworded in English and Hindi, and the words reach the Panel in this story's own note (PQ2). ⛔ Nothing ships those words before the Panel has answered.
-11. **The admin copy stops being false** (RD5 — Task 7): `NO_MEMBER_YET_STATUSES` (`apps/admin/src/modules/marketplace/derive.ts`) and the two i18n lines
-    (`module.eligibility.noMemberYet`, `module.eligibility.reachesNoMember`) plus the wizard notice / detail-page warning are corrected to what is TRUE after
-    this story: `pending-valid` and `active` now hold members; `active-in-grace` and `lapsed-unpaid` still hold none **while a Pariwar's fee is optional
-    (the shipped default — 3.17 gives such members no grace)**. ⚠ Do NOT simply delete the notice.
-12. **Nothing in production is affected by merging** ([[project_not_in_production_merge_is_not_golive]]): go-live is a roster row's dated lines (Task 0.5),
-    not a code switch (proposed DL5). ⛔ No feature flag unless DL5 is answered otherwise.
+   then exactly one `member.lock_in_expired` is appended through `projectMemberState(client, { memberId, pariwarId, eventType: 'member.lock_in_expired',
+   actorId: null, payload })` (the sanctioned system path — never a direct `members.state` write), with the payload `{ from_state: 'lock-in',
+   to_state: kyc_verified ? 'active' : 'pending-valid', trigger: 'lock_in_expired', actor: 'system', kyc_verified: boolean }`. ⚠ The strict schema
+   (`member/events.ts:99-101` + `audit-shape.ts:35-40`) accepts ANY lifecycle state in `from_state` / `to_state` and the reducer ignores `to_state`
+   (it branches only on `kyc_verified`, `state.ts:52`, `:98-103`) — so a test asserts the payload's `to_state` EQUALS the replayed state.
+   **The reducer, the event registry and the payload schema are NOT changed** (Dev Notes "Do not touch").
+2. **"Run out" has ONE definition, shared by every reader.** The expiry instant is `lock_in_entered.occurred_at + lock_in_days_at_join` days, read from the
+   **event payload** (authoritative — `getLockInClock` → `deriveLockInClock`), never from the `members.lock_in_days_at_join` mirror column and never from
+   the live `niy.lock-in.policy` clause (FR-8). Today the arithmetic exists **twice**: the Home widget (`apps/api/src/modules/member-home/handlers.ts:113-114`,
+   local-time `setDate`) and the validity service (`packages/validity-service/src/payload.ts:208-222` `projectLockInStatus` → `addCalendarDaysLocal`,
+   `setUTCDate`, `:260-264`). ONE exported domain function, in the **`setUTCDate` form**, replaces both and is used by the producer (three callers). On a UTC
+   or Asia/Kolkata host (neither has DST) both existing forms equal `+ n × 86 400 000 ms`, so production behaviour is preserved; they differ by ±1 h only on
+   a DST host — a test runs under `TZ=America/New_York` (precedent `apps/admin/tests/marketplace-derive.test.ts:405`). The widget's
+   `daysRemaining = max(0, ceil((unlock − now) / DAY))` (`handlers.ts:115-118`) is 0 ⇔ `now ≥ unlock`; the producer's "due" is `now.getTime() ≥ unlock.getTime()`.
+   A test pins `daysRemaining === 0 ⇔ due` at unlock − 1 ms, unlock, unlock + 1 ms, through the handler's own computation (an "agree" test over one
+   shared function alone is tautological).
+3. **`kyc_verified` has one source.** It is `isKycIdentityVerified(standing)` from `packages/domain/src/kyc/identity-verified.ts:14-23`
+   (`{ verificationStrength, trusteeVerified } | null`; DigiLocker or `trustee_verified`); a member with **no** KYC row is `false` (fails closed →
+   `pending-valid`). Its header (line 10) names row `3-14` as this reader — no second definition. A `getMemberKycProfile(db, pariwarId, memberId)` row
+   fits the type directly; read it UNDER the lock, in the candidate tx.
+4. **Not early, not twice, not backdated — and a broken clock is never guessed.** The emit is guarded on the member's CURRENT replayed state being
+   `lock-in` (`getCurrentMemberState`, unbounded replay — not the `members.state` cache, not 3.8's bounded `getMemberStateAt`); re-run, replay, a missed
+   day, a double tick or two CONCURRENT ticks append nothing more. `occurred_at` is the DB `now()` at tx start (`events_log.ts:80-82`; `projectMemberState`
+   never sets it), so a member found long past expiry gets ONE event stamped at the real emission time — never a fabricated earlier one. A `lock-in` member
+   with no readable `lock_in_entered` marker (absent / malformed payload) is **skipped and counted**, never guessed, and **stays in `lock-in` for ever**
+   until someone repairs the record — that is a defect state, not a transient one: the tick reports it in ONE aggregated alarm per tick (never one per
+   member per hour).
+5. **Staff confirmation cannot be lost to a race — (a) is the defence; (b) is its backstop; each proven by its own RED leg — (a) against the producer, (b) against a writer that skips the intake key.**
+   (a) **The producer** takes the member's claim INTAKE advisory key FIRST (`lockAndReadDeathReport(client, pariwarId, memberId)` —
+   `claim/death-report-lock.ts:18-25`, `pg_advisory_xact_lock(intakeAdvisoryLockKey(...))`; safe for a member with no death report: it returns `false`),
+   the same key `recordIdentityValidation` takes first (`identity-validation.ts:420-423`, header (1)), then RE-READS state and KYC under it. Add the producer
+   to `death-report-lock.ts`'s header list of callers.
+   (b) **`recordIdentityValidation`** decides `kyc_completed` (and its `from_state`) from the state REPLAYED after its marker is appended, not from its
+   earlier state read — `deferred-work.md` `3.13-R1-W3` (Owner: row 3-14; *"decide from the replayed marker state then"*). A member stranded in
+   `pending-valid` with `trustee_verified = true` has NO way out: staff get `already_verified` (`identityValidationIneligibility`, `:104-113`, the
+   refusal at `:109`) and DigiLocker cannot help (`pending-kyc` only).
+   ⛔ With both in place, the interleave where the tick reads `trustee_verified = false`, staff then flip it and emit no `kyc_completed`, leaving a
+   verified member in `pending-valid`, is unconstructible. **(a) alone closes it** (the intake key serialises the tick and staff). **(b) alone does
+   NOT:** a tick that reads `trustee_verified = false` before staff commit and appends after they commit strands the member, because
+   `projectMemberState` appends at head + 1 with no expected version (`project.ts:82-88`) — so (a) is mandatory. (b) closes the order where a writer
+   that does NOT take the intake key commits `lock_in_expired` between staff's state read and their marker append — unreachable through the producer
+   once (a) is in place, so (b) is a backstop; its leg uses a test-only writer (Task 5.3). ⛔ A second advisory lock (the intake key is the one key; take nothing before it).
+6. **The producer's treatment of overlays is DL4's answer, and every `active` reader missing an overlay filter is listed.** Whatever DL4 decides, each
+   gap in the Policy-meaning table is disposed at Task 0.5 (a guard row for a missing DEATH filter, or ruled acceptable; peer-mesh's moderation gap is
+   fenced by AI-7-2 and is recorded as acceptable by design, never patched), and Row 66 carries a leg for them. A member who
+   is `anonymized` / `withdrawn` / any non-`lock-in` state is never a candidate (`anonymized` is a lifecycle state; erasure from `lock-in` is legal only for
+   a terminated member and moves them to `anonymized` — `resolveRtbfLegality`). The restoration lock-in is a separate overlay
+   (`member.restoration_discipline.*`, `restoration-discipline/status.ts:9-29`) that never uses `lock_in_entered` — the producer neither reads nor touches it.
+7. **The candidate scan is safe, indexed and bounded.** It runs on the cross-tenant service login (`SERVICE_DATABASE_URL`, role `twt_service`, BYPASSRLS —
+   the 3.8 scan's mechanism; locally/CI it falls back to `resolveConnectionString()`), then runs each candidate in its OWN committed `withPariwarScope` tx.
+   The scan: `members WHERE state = 'lock-in'` with a `LEFT JOIN LATERAL` on that member's LATEST `lock_in_entered` (ordered by `event_version DESC`, as
+   `getLockInClock` does); the days cast guarded (`payload->>'lock_in_days_at_join' ~ '^[1-9][0-9]{0,5}$'` before `::int` — a `jsonb_typeof = 'number'`
+   guard is NOT enough: `15.5` or `1e12` pass it and the cast throws; anything else is returned as unreadable) so one malformed payload can never abort the
+   scan; the cutoff is computed in TypeScript from the SAME `now` the shared function decides with (Task 2.1's `cutoff`), never SQL `now()`; the pre-filter `occurred_at + days ≤ now + 1 day` with **NO lower bound** (a member overdue for weeks — a cron outage, the first run — is still
+   selected); members whose marker is null or unreadable are RETURNED (so TypeScript skips and counts them — an inner join would make that count
+   structurally 0). The exact "due" decision is the shared function from AC2. No full-table replay. `members` has NO index on `state` today (only
+   `members_pariwar_id_idx` and the `custom_fields` GIN, `schema/members.ts:162`, `:170`); `events_log` has `(stream_id, event_version)` unique,
+   `(pariwar_id, stream_id, event_version)` and `(pariwar_id, occurred_at)` — none on `event_type`. The shape is chosen with `EXPLAIN` evidence (Task 4); a
+   migration (next number READ LIVE; `0236` was the last on `ef148492`) adds an index ONLY if the plan needs it.
+8. **It runs by itself, and a long run cannot overlap itself into harm.** A pg-boss cron registered in `apps/jobs/src/boot.ts` beside the 3.8 renewal
+   registration, on its own queue name in `@twt/queue` (`QUEUE_NAMES`, `packages/queue/src/index.ts:60`), IST, cadence from env with a 5-field validation
+   like `MEMBER_RENEWAL_LIFECYCLE_CRON`. The runtime follows `apps/jobs/src/scheduler/claim-correction-reminders.ts:97-130`, NOT the 3.8 wrapper: its own
+   pool (the shared `pool` is `max: 2`, `boot.ts:387`), `SET LOCAL lock_timeout` / `statement_timeout` per candidate (a candidate that times out on the
+   intake lock is skipped, counted and retried next tick), explicit pg-boss `expireInSeconds` / retry settings (the pg-boss defaults are a 15-minute expiry
+   and 2 retries — a long first run would be retried while still running), and a wall-clock budget per tick. One candidate's failure is logged and
+   skipped; it never aborts the others. Two overlapping ticks stay correct (AC4's guard under the intake lock); only their counts double.
+9. **It is REACHABLE end to end, in a live-DB spec — not by seeding the event.** An `apps/api/tests/integration` spec (`enterLockIn` lives in `apps/api`,
+   `vyawastha-shulk/enter-lock-in.ts`; template `claims/joining-wait-length-real-path.spec.ts` — `readyMember`, `seedLockInClause`, POST to submit / confirm,
+   `requireJoiningFee`) drives BOTH joining paths: a 3.17 Submit in a fee-optional Pariwar AND a 3.6b payer's Confirm in a fee-required Pariwar → `lock-in`
+   → the marker back-dated (`UPDATE events_log SET occurred_at = …`, precedent `packages/domain/tests/integration/claim/correction-closure.spec.ts:622`) → tick at real `now` → `active` (verified)
+   / `pending-valid` (unverified). Then, on SEPARATE members (a withdrawn member cannot enter grace): (i) before the tick withdrawal answers 409
+   `withdrawal.invalid_state`, after it the route accepts (step-up elevation via `memberAuthRepo.insertElevation`, as `withdrawal/withdrawal.spec.ts:71`);
+   (ii) `is_active` / `is_valid` / `is_assignable` read through the validity service for BOTH outcomes; (iii) for the payer in the fee-required Pariwar,
+   with `valid_through` back-dated (`renewal-fee-switch.spec.ts:87`), `runRenewalLifecycleTick` with an `isFeeRequired` stub (stated as a stub — the real
+   reader is `createJoiningFeeRequiredReader` in `apps/jobs`) takes the member to `active-in-grace`. Existing tests that seed `lock_in_expired` by hand
+   stay valid and untouched.
+10. **The member's words stop being false** (3.13a-G2; 3.17 F13 / W25 — Task 6): `lock_in.rationale` and `lock_in.unlock_date_label` (and any F13 line
+    PQ2 covers) are reworded in English and Hindi AFTER PQ1 and PQ2 are answered, to words true under the option the Panel chose; the words reach the
+    Panel in this story's own note. ⛔ Nothing ships those words before the Panel has answered.
+11. **The admin copy stops being false** (12.2 RD5 / G18 — Task 7): `NO_MEMBER_YET_STATUSES` (`apps/admin/src/modules/marketplace/derive.ts:34-39` — a
+    GLOBAL constant, not per-Pariwar), `module.eligibility.noMemberYet` / `reachesNoMember` (`i18n-en.ts:109-111`), the wizard notice (`ModuleWizard.tsx:311`)
+    and the detail-page warning (`ModuleDetailPage.tsx:310-312`) say what is TRUE after this story: `pending-valid` and `active` now hold members;
+    `active-in-grace` and `lapsed-unpaid` hold none **in a Pariwar whose fee is optional (the shipped default — 3.17 gives such members no grace)** but CAN in
+    a fee-required Pariwar — the copy is conditional, never "no member". ⚠ Do NOT simply delete the notice.
+12. **Nothing in production is affected by merging** ([[project_not_in_production_merge_is_not_golive]]): go-live is a NEW roster row (Row 66 —
+    `lock-in-expiry-live`; 65 was the highest on `ef148492`), not a code switch (DL5). Its legs: PQ1 ruled; PQ2's words built; each `active` reader that
+    ignores an overlay guarded or ruled acceptable (AC6); the first-tick count (members overdue at go-live) and the identity-check queue's size (3.13-R1-W1)
+    recorded; the device pass. ⛔ No feature flag unless DL5 is answered otherwise.
+13. **The claim-side joining wait and the producer are pinned as they really relate — not as "the same day".** The claim check's first covered day
+    (`claim/joining-wait.ts:50-60`, IST calendar dates; the joining day from `claims.membership-check.handlers.ts:215-231`: a payer's receipt `paidAt` or a
+    strictly earlier staff bank date — `fee-bank-date-read.ts:99-109` — or a Submit-joiner's `joining_submitted` day; the length from the FIRST
+    `lock_in_entered` after joining, `membership-check-read.ts:182-214`) is IST-day-granular (cover from 00:00 IST, `-527` Q2 A: *"Covered for a death from
+    16 March (Submit on 1 March…) — 15 full days after the day of joining"*); the producer is instant-exact. A test pins: the producer's expiry date (IST) is
+    the SAME as the claim check's first covered day for a Submit-joiner (`enterLockIn` appends `joining_submitted` and `lock_in_entered` in one tx,
+    `enter-lock-in.ts:120-150`, so both carry the same `now()`), and the same or LATER for a payer (joining act `member.vyawastha_shulk_paid`, whose
+    receipt commits in an EARLIER tx; a member who paid while the fee was optional joined by `joining_submitted` and is a Submit-joiner here —
+    `claims.membership-check.handlers.ts:198-206`) (6.39b G17; 6.39b TR5 forbids `Date#setDate` for
+    the claim's days). No code change to `joining-wait.ts`.
 
 ## Decisions this story PROPOSES (answered at Task 0 — the dev agent asks BigDev; never assumes)
 
-Author's (engineering — an author-commit decision entry, NOT the Panel's; template §0 gate applied: each is "what the code should do" with no change to what a
-person sees or is owed):
+Author's (engineering — an author-commit decision entry, NOT the Panel's; template §0 gate applied: each is "what the code should do" with no change to what
+a person is owed — DL4 is the exception that touches what a person RECEIVES, so it is put to BigDev with the consumer list and the §0 gate re-applied):
 
-- **DL1 — Where the producer lives.** (A, recommended) a NEW domain core `packages/domain/src/member/lock-in-expiry.ts` + a NEW jobs wrapper
-  `apps/jobs/src/member-lock-in-expiry.ts` + its own cron, mirroring `renewal-scheduler.ts` / `member-renewal-lifecycle.ts`. (B) a second arm inside the 3.8
-  renewal tick. Why A: the 3.8 scan is receipt-based (`vyawastha_shulk_receipts`) and a fee-optional member has NO receipt — a lock-in member would never be a
-  3.8 candidate; one concern per file.
-- **DL2 — Cadence.** (A, recommended) hourly IST (`10 * * * *`), so a member whose widget reads "0 days remaining" never lingers up to ~24 h in `lock-in`.
-  (B) daily 03:00 IST like 3.8. Env override `MEMBER_LOCK_IN_EXPIRY_CRON`. The scan is indexed, so hourly costs one cheap query when nothing is due.
-- **DL3 — The scan.** SQL narrows conservatively (members in `lock-in` whose `lock_in_entered.occurred_at + days` is within one day of `now`), the EXACT
-  decision is made in TypeScript by the shared function from AC2 (so SQL interval arithmetic can never disagree with the widget's `setDate` arithmetic).
-- **DL4 — Overlays do not block expiry** (AC6). (A, recommended) fire regardless. (B) skip terminated members. Why A: a terminated member's cover is already
-  removed by the moderation overlay; skipping them would leave a lifecycle state wrong for a member who is later restored.
-- **DL5 — No switch.** (A, recommended) no feature flag; go-live is a roster row. (B) a per-Pariwar switch default OFF — rejected unless asked for: OFF is
-  exactly today's bug (nobody leaves lock-in), a flag needs a capability-bar entry ([[feedback_story_validate_footguns]] #80) and `registry.test` pins flags off
-  ([[project_flags_default_off_invert_for_ship_on]]).
-- **DL6 — Audit.** The event IS the audit record (`events_log`, written by the projector), as for the 3.8 emits. Task 2 confirms whether 3.8's emits also write an
-  `audit_log` row; if they do not, this one does not either.
-- **DL7 — A `lock-in` member whose `lock_in_days_at_join` payload is unreadable** is skipped + alarmed (AC4), counted in the tick result, never expired.
+| # | Question | Options (recommended first) | Why |
+|---|---|---|---|
+| DL1 | Where the producer lives | **(A)** NEW `packages/domain/src/member/lock-in-expiry.ts` + NEW `apps/jobs/src/member-lock-in-expiry.ts` + its own cron. (B) a second arm inside the 3.8 renewal tick. | The 3.8 scan is receipt-based (`renewal-scheduler.ts:118-137`, `vyawastha_shulk_receipts`); a fee-optional member has NO receipt, so a lock-in member would never be a 3.8 candidate. ⚠ Architecture's SIE line puts the driver in `apps/jobs/scheduler/`; 3.8 set the `apps/jobs/src/` precedent — record the deviation in the decision entry. |
+| DL2 | Cadence | **(A)** hourly IST (`10 * * * *`). (B) daily 03:00 IST like 3.8. Env override `MEMBER_LOCK_IN_EXPIRY_CRON`. | A member reading "0 days remaining" never lingers ~24 h in `lock-in`. The member flips at the time of day they joined, on the date shown; a joiner between 23:10 and 23:59 IST flips just after midnight on the NEXT IST day (feeds PQ2's "Lock-in ends on" wording). |
+| DL3 | The scan | **(A)** AC7's shape: SQL pre-filters conservatively, TypeScript decides with the shared function. | SQL interval arithmetic can never disagree with the widget. |
+| DL4 | A `lock-in` member under an overlay (death report, suspension, termination, `account-frozen`) | **(A)** fire regardless — expiry is a lifecycle fact — AND Row 66 holds go-live until each `active` reader missing a DEATH filter (news, surveys, 3.8 — Policy-meaning table) is guarded by its own row or ruled acceptable. (B) the producer SKIPS a member with a standing death report or a termination, re-evaluated every tick (a rejected report or a restoration lets them expire on the next tick). | (A) fixes the consumers where the defect lives — it exists for any `active` member later reported dead, so (B) only covers the slice that is in `lock-in` at expiry. (B) contains the harm inside this story but leaves the lifecycle wrong while the overlay stands and adds an overlay read with no lock (`3.13 R3-W3`: moderation writes take no advisory lock). Either way, ⛔ a moderation filter on peer-mesh or the roster — `payload.ts:61-64` (AI-7-2) forbids it. |
+| DL5 | A switch | **(A)** no feature flag; go-live is Row 66. (B) a per-Pariwar switch default OFF. | OFF is exactly today's bug; a flag needs a capability-bar entry ([[feedback_story_validate_footguns]] #80) and `registry.test` pins flags off ([[project_flags_default_off_invert_for_ship_on]]). |
+| DL6 | Audit | **Fact, not a choice:** the event IS the audit record (`events_log`, written by the projector). 3.8's emits write NO `audit_log` row (`renewal-scheduler.ts:189-257`); `projectMemberState` writes none. | Mirror 3.8. |
+| DL7 | No readable marker | **(A)** skip, count, one aggregated alarm per tick (AC4). | The producer must not invent a clock. |
+| DL8 | `3.13-R1-W3` | **(A)** build it here (AC5 (b)) — the item's owner is this row and its trigger is this story. (B) re-defer. | (B) leaves a verified member stuck for ever if the race lands. |
 
-**Panel's (what the Trust owes a member — a routing note, written from `trustee-panel-routing-note-TEMPLATE.md` in its ORDER: plain-English question →
-the one fact that decides it → options with an honest cost on each → evidence LAST; Hindi drafts shown to BigDev BEFORE it goes out — [[user_bigdev_reads_hindi_member_copy]]):**
+**Panel's (what the Trust owes a member — ONE routing note, written from `trustee-panel-routing-note-TEMPLATE.md` in its ORDER: plain-English question →
+the one fact that decides it → options with an honest cost on each → evidence LAST; Hindi drafts shown to BigDev BEFORE it goes out —
+[[user_bigdev_reads_hindi_member_copy]]):**
 
-- **PQ1 — What is a member owed while their identity is still unchecked after the lock-in ends?** THE ONE FACT: *today every member stays "in lock-in" — covered
-  and asked to contribute — for ever; after this story, a member who typed in their identity and whom no trustee has yet checked is, from the day the lock-in
-  ends, **not covered and not asked to contribute** until a trustee checks them. DigiLocker members are unaffected.* Options, each with its cost:
-  (A) **As specified (FR-2) — not covered, off the roster until checked.** Cost: a member waits on staff speed; with a slow queue this is a quiet ban, and a
-  member who cannot contribute cannot keep their standing.
+- **PQ1 — What is a member owed while their identity is still unchecked after the lock-in ends?** THE ONE FACT: *today every member stays "in lock-in" —
+  covered and asked to contribute — for ever; after this story, a member who typed in their identity and whom the Trust's staff have not yet checked is,
+  from the day the lock-in ends, **not covered and not asked to contribute** until staff check them — and only a staff check ends the wait. This could be
+  most members (the typed-in route is open by default). DigiLocker members are unaffected.*
+  **What the Panel has already been TOLD (quote verbatim in the evidence, as told — ⛔ ruled):** the 3.13 note
+  (`trustee-panel-routing-note-2026-11-21-3-13-checking-a-typed-in-identity.md`, ruled as `-502`) says the coverage half in five places — Q1 B's and D's
+  costs (`:71`, `:73`), Q2 A's cost (`:87`), "our reading" (`:92`) and "If nothing is decided" (`:141`: *"…once the joining lock-in can end — stops being
+  covered at its end with no way to be confirmed."*); `-508` item 6 (shown, not objected to — ⛔ a ruling): *"a never-checked member ⛔ told anything new"*.
+  **New to the Panel:** the donor-roster half ("not asked to contribute") — no note has told them.
+  Options, each with its cost:
+  (A) **As built today (the author's `VALID_STATES` mapping — CR-4.6-D7; ⛔ "as specified": FR-2 specifies only the branch) — not covered, off the roster
+  until checked.** Cost: a member waits on staff speed, and only staff can end it (DigiLocker cannot); with a slow queue this is a quiet ban, and a member
+  who cannot contribute cannot keep their standing. Mitigation already built: the 3.13 queue lists `lock-in` members (3.13 DL11, Row 57 note (3)), so
+  staff can check them BEFORE the lock-in ends.
   (B) **Stay covered and on the roster while waiting.** Cost: a typed-in identity nobody has checked earns full cover — the point of FR-2's check is lost;
   needs `VALID_STATES` to gain `pending-valid` (moves coverage; rehashes payloads — see the warning in `payload.ts`).
-  (C) **Not covered, but still asked to contribute** (the suspended-member precedent: `is_valid: false`, `is_assignable: true`, Story 10.17).
-  Cost: they contribute to a pool whose cover they do not yet have.
-  ⚠ Which option is chosen decides whether a follow-on change to `deriveIsAssignable` is needed (C only) — that change is NOT in this story's scope unless
-  the Panel picks C; if it does, Task 0 mints it as its own row.
-- **PQ2 — The words.** `lock_in.rationale` and `lock_in.unlock_date_label` promise *"You'll be eligible for claim cover once the lock-in ends"* / *"Cover
-  begins on"* — false for a member staff may never confirm (3.13a-G2). English proposal for the Panel to approve or amend (the Hindi is drafted at Task 0.3 and
-  shown to BigDev first): *"…Your cover begins when the lock-in ends, once the Trust has checked who you are."* and *"Lock-in ends on"*. Whether the
-  home screen also **tells** a `pending-valid` member that their cover is waiting is a SEPARATE told-line choice — put it to the Panel as its own question
-  ([[feedback_told_line_must_not_carry_panel_choice]]); 3.13a's identity-check card already tells a member when staff could NOT confirm.
+  (C) **Not covered, but still asked to contribute.** Basis: Niyamavali §3.3 *"A member in lock-in remains a member and may continue to contribute"*
+  (`sprint-change-proposal-2026-08-04.md:43`) and the suspended-member precedent (`is_valid: false`, `is_assignable: true`, Story 10.17). Cost: they
+  contribute to a pool whose cover they do not yet have.
+  ⚠ B and C each change `VALID_STATES` or `deriveIsAssignable` — both on this story's Do-not-touch list. Whichever of B / C is chosen is minted at Task 0 as
+  its OWN row; this story ships A's mapping and Row 66 holds go-live until that row lands. The ruling also disposes CR-4.6-D7 (its re-trigger).
+- **PQ2 — The words.** `lock_in.rationale` (*"…You'll be eligible for claim cover once the lock-in ends."*, `common.json:227`) and `lock_in.unlock_date_label`
+  (*"Cover begins on"*, `:226`) promise cover a member staff may never confirm (3.13a-G2). (No decision record shows these lines were Panel-approved — the
+  only hit for `lock_in.rationale` in `.decision-log.md` is `-509` item 3; `-524` item 7 had the AUTHOR reword the unpaid line. 3.13a nevertheless routed
+  both these words and the coverage consequence to this note by name — keep that routing; do not call the old lines "Panel-approved".) The words MUST
+  follow PQ1's answer ([[feedback_told_line_must_not_carry_panel_choice]]) — draft one English version per PQ1 option; e.g. under (A):
+  *"…Your cover begins when the lock-in ends, once the Trust has checked who you are."* and *"Lock-in ends on"*; under (B) the current promise is true and
+  only the label changes. Also put, as their OWN questions: (i) whether the home screen **tells** a `pending-valid` member their cover is waiting (3.13a's
+  identity-check card already tells a member when staff could NOT confirm); (ii) 3.17 F13's member lines that turn false for DEFAULT (fee-optional)
+  members — the `RenewalStatusWidget` lapsed line and the ₹110 forfeit lines shown to non-payers (`deferred-work.md:16128`); (iii) W25: the unpaid
+  wording goes in the same note. ⚠ Copy guard: `apps/mobile/tests/unit/fee-optional-copy-resolves.test.ts:34-36` `PROMISE_EN = /optional|eligib|cover/`,
+  `PROMISE_HI` includes `कवर` and `पात्र`; `CARD_KEYS` (`:56`) can gain the LABEL only if its words are promise-free (*"Lock-in ends on"* is; the current
+  Hindi label `कवरेज प्रारंभ होने की तिथि` is not); the rationale cannot join `CARD_KEYS` if it mentions cover. `lock_in.unlock_date_a11y` (*"Your lock-in
+  period ends on {date}"*, `:240`) is already true — no change.
+- **PQ3 — A member graced or lapsed while the fee was required, when it is made optional again** (3.17 W2 + W24: `deferred-work.md:16170-16173`,
+  `:16262` — *"put it to the Panel WITH W2's `active-in-grace` half as one question… Owner: row `3-14`'s create-story."*). What do they BECOME — back to
+  `active`, or stay graced/lapsed? Today the scheduler returns before every transition while the fee is optional, so nothing moves them. At Task 0.2
+  BigDev may instead re-defer it with a NEW trigger (*"before the Super Admin first makes the fee required in any Pariwar"*) and the reason (no Pariwar is
+  fee-required today, so nobody can be graced yet) — that is a §0-gate choice, recorded either way.
 
-## Everything this landing triggers (each has a deferred-work / roster pointer — Task 0.5 re-reads the live text and disposes each: build here, keep deferred with a NEW trigger, or hand to a named row — ⛔ none left pointing at "3-14 lands")
+## Everything this landing triggers (Task 0.5 re-reads the live text and disposes each: build here, keep deferred with a NEW trigger, or hand to a named row — ⛔ none left pointing at "3-14 lands")
 
-| Pointer | What it says (as found 2026-12-12) | This story's disposition (PROPOSED) |
+| Pointer (`deferred-work.md` unless named) | What it says (as found 2026-12-12) | This story's disposition (PROPOSED) |
 |---|---|---|
-| `3.13a-G2` | The two lock-in lines promise cover | **Build** — AC10 / Task 6, after PQ2 |
-| `12.2-RD5` | Admin "no member can be in these statuses yet" copy | **Build** — AC11 / Task 7 |
-| `3.17` W2 / W24 | A member already `active-in-grace` / `lapsed-unpaid` when the fee goes optional stays there; optional-Pariwar members past `valid_through` re-scanned every tick | **Now reachable** — re-read, decide, record; not necessarily built |
-| `3.17` W9 | Exact-day renewal reminders never retried after a missed tick; "`active` members cannot exist until 3-14" | **Now reachable** — record the new trigger |
-| `3.17` DL12 / F13 / W25 | `RenewalStatusWidget` lapsed line, the two withdrawal lines, the presenter's "never onboarded"; unpaid lock-in widget still reads "Cover begins on" | **Words** — fold into PQ2 where they are member words; else keep deferred with the trigger now MET |
-| `3.13-R1-W1` | The identity-check queue's SQL is unmeasured at the size 3-14 will make | **Measure** with `EXPLAIN` at Task 4; record |
-| `D2` (withdrawal OTP) | An OTP is spent before a permanent refusal; "trigger: row 3-14 landing" | **Trigger MET** — decide: build the cheap pre-read or re-defer with a reason |
-| `6.38` / `6.39b` notes | "Every member stays `lock-in` today" — the joining-wait reads the joining event's date + the member's own length, **not** state | **No code change expected** — the producer uses the same inputs; add one leg proving `compareDeathWithJoiningWait` and the producer agree on the day |
-| roster Row 57 (d) | "row `3-14` built (until then a check changes only the at-death half — member leaves no `lock-in`)" | **Dated line at landing** — (d) is MET only when LANDED, and "merged ≠ live" |
-| roster Row 61 (h) | the 3.16 member words promise deletion on withdrawal / erasure only once 3-14 makes those routes reachable | **Dated line at landing** |
-| roster Row 60 | joining-wait note ("Every member stays `lock-in` today") | **Dated line** — the note's premise changes |
+| `3.13a-G2` (`:16034-16042`) | The two lock-in lines promise cover | **Build** — AC10 / Task 6, after PQ1 + PQ2 |
+| `3.13-R1-W3` (`:15955`) | `kyc_completed` decided from the pre-marker state read. Owner: row 3-14 | **Build** — AC5 (b), DL8 |
+| `12.2-RD5` (`:1710-1711`) + `12.2 G18` (`:1730-1731`; `epics.md` 12.3 block ~7807) | Admin "no member can be in these statuses yet" copy; four eligibility statuses have no member | **Build** — AC11 / Task 7; G18's dated line: two of the four now hold members |
+| `3.17` W2 (`:16170-16173`) + W24 (`:16262`) | Graced / lapsed member when the fee goes optional again | **Panel** — PQ3 (or re-defer, Task 0.2) |
+| `3.17` W9 (`:16194`) | Exact-day renewal reminders never retried after a missed tick; "`active` members cannot exist until 3-14" | **Now reachable** — record the new trigger |
+| `3.17` F13 (`:16128`) / W25 (`:16266`) | `RenewalStatusWidget` lapsed line, the ₹110 forfeit lines, the presenter's "never onboarded"; unpaid lock-in widget still reads "Cover begins on" | **Words** — PQ2 (ii)/(iii); a line not put to the Panel gets a Row 66 leg |
+| `3.17` W8 (`:16188-16193`) | Payer's line shown to an unpaid member while loading; re-set trigger: *"the next change to the lock-in widget"* | **Trigger fires** at Task 6 — fix with the words or re-defer with a reason |
+| Grace when the fee is made required (`:16123-16127`, `-515` Q3 A) | A free member is never a 3.8 candidate; one-tick compression. Owner: *"a new row or row `3-14`, BigDev's"* | **BigDev at Task 0.2** — this story does not build it; AC9's grace leg therefore uses a PAYER |
+| 3.13 DL10 undo of a wrong confirmation (`:838-844`) | Trigger: *"row `3-14` (once lock-in ends, a confirmation also decides coverage)"* | **Trigger MET** — dated line; owner still BigDev's to assign |
+| `CR-4.6-D7` (`:10868-10871`) | `VALID_STATES` is documented, not ratified | **Re-trigger fires** — PQ1 disposes it |
+| `3.13-R1-W1` (`:15953`) | The identity-check queue's SQL is unmeasured; trigger *"before 3-14's go-live"* | **Measure** with `EXPLAIN` at Task 4; record on Row 66 |
+| 6.38 code review round 2, D2 (`:2081-2085`) | Withdrawal OTP spent before a permanent refusal; "Trigger: row 3-14 landing" | **Trigger MET** — build the cheap pre-read or re-defer with a reason |
+| DigiLocker after `pending-valid` (NEW) | FR-2's post-hoc DigiLocker flip is not built; only a staff check ends the wait | **New item** at Task 0.5; owner BigDev's; part of PQ1's cost |
+| Admin presenter (`packages/ui/src/member-status/presenter.ts:90-95`) (NEW) | A `pending-valid` member who once paid shows as `expired-renewable` — staff told "renew" when the blocker is the identity check | **New item** at Task 0.5 (or build here if trivial — BigDev) |
+| `active` readers missing an overlay filter (NEW — Policy-meaning table) | no death filter: news, surveys, 3.8; moderation-blind: all six (news by design for suspension, `audience.ts:8`; peer-mesh fenced by AI-7-2; surveys, 3.8, known-people, nominee links: no recorded design) | **DL4** + a guard row per missing DEATH filter (or ruled acceptable); each moderation gap ruled acceptable (citing its source) or given a guard row (never on peer-mesh / the roster — AI-7-2); Row 66 leg |
+| Lock-in longer than the receipt (NEW) | `lock_in_days` has no upper bound (`lock-in.ts:36`); `valid_through` = payment + 1 year (`vyawastha-shulk/handlers.ts:165-166`) ⇒ in a fee-required Pariwar a lock-in ending after `valid_through + 91` goes `active` → grace → `lapsed-unpaid` on consecutive ticks with no reminders | **Record** with an owner (BigDev); not built here |
+| 6.38 / 6.39b notes | "Every member stays `lock-in` today" — the joining wait reads the joining date + length, **not** state | **No code change** — AC13's leg pins the real relation |
+| roster Row 57 (d) (`inventory-roster.md` ~1310) | *"⏳ OPEN — row `3-14` built (until then a check changes only the at-death half…)"* | **Dated line at landing** — read as MET at landing on `main` (Row 57 (c)'s precedent), "merged ≠ live" |
+| roster Row 61 (h) (~1622) | the 3.16 member words promise deletion on withdrawal / erasure only once 3-14 makes those routes reachable | **Dated line at landing** |
+| roster Row 60 notes (~1522) | *"⚠ Every member stays `lock-in` today…"* | **Dated line at landing** — the note's premise changes |
+| sprint-status row comment | *"what first makes … 6.38's `left` refusal reachable"* | One leg (Task 5.4) or a dated note that it is now reachable |
 
 ## Tasks / Subtasks
 
 > Per [[feedback_governance_commits_precede_implementation]]: the decision entry and the routing note are committed FIRST, each alone, on this branch,
 > before any code. Per [[feedback_spec_edits_must_propagate_to_tasks]]: every AC above is carried by a Task below — if you change an AC, change its Task.
 
-- [ ] **Task 0 — Preflight and records (BEFORE any code)** (AC: 1–12)
-  - [ ] 0.1 `git fetch origin`; rebase onto `origin/main` if it moved; re-derive the file list and the `0236` migration high-water mark by function. Check `git branch --show-current` before EVERY commit ([[feedback_concurrent_review_agents_mutate_tree]]).
-  - [ ] 0.2 Put DL1–DL7 to BigDev (recommended option first, one `AskUserQuestion` round). Record the answers in the decision entry.
-  - [ ] 0.3 Read Niyamavali §2.1, §2.2, §3.3 and record, in the decision entry, whether the Policy-meaning sentence agrees with them. Write PQ1 + PQ2 as ONE routing note from the TEMPLATE (apply its §0 gate again to each question; stripped of citations, are they still the Panel's?). Draft the Hindi lines, **show them to BigDev**, only then mark the note ready. ⛔ Do not send it — sending is BigDev's.
-  - [ ] 0.4 Decision entry (author-commit) carrying DL1–DL7, the Policy-meaning sentence, and what the Panel is asked — written FIRST, committed ALONE. Read `.decision-log.md` for the next free id live; try the write first, ask once if refused ([[project_decision_log_writes_user_inserted]]).
-  - [ ] 0.5 Dispose every row of "Everything this landing triggers": re-read each live `deferred-work.md` item, add a dated line with the disposition; roster Rows 57 (d), 60, 61 (h) get a dated line **at landing**, never before ([[feedback_record_unattested_no_backfill]]). `deferred-work.md` heading for this story.
-  - [ ] 0.6 Add the missing **Story 3.14** block to `epics.md` (this story's ACs, summarised; a dated pointer for RD5 as 12.3 intended) and update the ledger comment above the row.
-  - [ ] 0.7 Ledger line in `sprint-status.yaml` — SAFE prepend ([[project_sprint_status_safe_prepend]]; the file is ~2.7 MB — read first, guard on size). Letters are READ LIVE at landing ([[feedback_git_fetch_before_remote_reasoning]]); a peer session (`twt-34`) was writing `2026-12-12*` lines the same day.
+- [ ] **Task 0 — Preflight and records (BEFORE any code)** (AC: 1–13)
+  - [ ] 0.1 `git fetch origin`; rebase onto `origin/main` if it moved; re-derive the file list, the migration high-water mark (`0236`), the next decision id (`-582` on `ef148492`) and the next roster row (66). Check `git branch --show-current` before EVERY commit ([[feedback_concurrent_review_agents_mutate_tree]]).
+  - [ ] 0.2 Put DL1–DL8 to BigDev (recommended option first, one `AskUserQuestion` round; DL4 WITH the Policy-meaning reader table), plus BigDev's two ownership calls: PQ3 to the Panel or re-defer; "grace when the fee is made required" owner. Record the answers in the decision entry.
+  - [ ] 0.3 Read Niyamavali §2.1, §2.2, §3.3 at `/Users/dev/Developer/projects/TWT/docs/legal/niyamavali.md` and record, in the decision entry, whether the Policy-meaning sentence agrees with them (the §3.3 contribution tension is expected). Write PQ1 + PQ2 + PQ3 (if kept) as ONE routing note from the TEMPLATE (apply its §0 gate again to each question; stripped of citations, are they still the Panel's?); PQ1's evidence quotes the 3.13 note's told lines verbatim. Draft the Hindi lines (one set per PQ1 option), **show them to BigDev**, only then mark the note ready. ⛔ Do not send it — sending is BigDev's.
+  - [ ] 0.4 Decision entry (author-commit) carrying DL1–DL8, the Policy-meaning sentence, the DL1 path deviation, and what the Panel is asked — written FIRST, committed ALONE. Read `.decision-log.md` for the next free id live; try the write first, ask once if refused ([[project_decision_log_writes_user_inserted]]).
+  - [ ] 0.5 Dispose every row of "Everything this landing triggers": re-read each live `deferred-work.md` item, add a dated line with the disposition; write the three NEW items (DigiLocker after `pending-valid`; the admin presenter; lock-in longer than the receipt) with owners; mint a guard row per reader missing a DEATH filter that DL4 does not rule acceptable (news, surveys, 3.8); rule on each moderation gap, citing its source (news `audience.ts:8` covers suspension only; peer-mesh AI-7-2; the rest have no recorded design) — acceptable, or a guard row (never on peer-mesh / the roster). Mint roster **Row 66 `lock-in-expiry-live`** with AC12's legs, all OPEN. Rows 57 (d), 60, 61 (h) get a dated line **at landing**, never before ([[feedback_record_unattested_no_backfill]]). `deferred-work.md` heading for this story.
+  - [ ] 0.6 Add the missing **Story 3.14** block to `epics.md` (this story's ACs, summarised; a dated pointer for RD5 / G18 as 12.3 intended); cite the existing lock-in-exit text (Story 3.1 AC ~1752 `lock-in.expired`; 3.7 AC ~1941; 3.13 block ~2068-2071). Add a dated line to architecture §1.14 (~1260-1262): `active` is entered from `lock-in` on DigiLocker verified **or `trustee_verified`** (`-501` widened it; the table still says DigiLocker only). Update the ledger comment above the row.
+  - [ ] 0.7 Ledger line in `sprint-status.yaml` — SAFE prepend ([[project_sprint_status_safe_prepend]]; the file is ~2.7 MB — read first, guard on size). Letters are READ LIVE at landing ([[feedback_git_fetch_before_remote_reasoning]]); a peer worktree (`14-5`) sits on the same base and may write `2026-12-12*` letters.
 
 - [ ] **Task 1 — ONE definition of "when lock-in ends"** (AC: 2)
-  - [ ] 1.1 Export from `packages/domain/src/member/lock-in.ts` (or a new sibling) `lockInUnlockAt(enteredAt: Date, lockInDays: number): Date` using the SAME leap-safe `setDate` arithmetic; export it through `member/index.ts`.
-  - [ ] 1.2 Re-point `apps/api/src/modules/member-home/handlers.ts` `lockInStatus` at it — **behaviour-preserving** (the existing home tests must pass unchanged). `getLockInClock` / `deriveLockInClock` in `member/read.ts` stay the single reader of the marker.
-  - [ ] 1.3 Unit test: boundary instants (the exact second, one ms before, month/year rollover, a leap day, an IST-midnight edge); a test that the widget's `daysRemaining === 0` ⇔ the producer considers the member due.
+  - [ ] 1.1 Export `lockInUnlockAt(enteredAt: Date, lockInDays: number): Date` from `packages/domain/src/member/lock-in.ts` (`setUTCDate` form), plus `isLockInDue(unlockAt: Date, now: Date): boolean` (`now ≥ unlockAt`); export through `member/index.ts`.
+  - [ ] 1.2 Re-point all three: `member-home/handlers.ts` `lockInStatus` (behaviour-preserving — the existing home tests pass unchanged), `validity-service/src/payload.ts` `projectLockInStatus` (call `member.lockInUnlockAt` — `payload.ts:10` already value-imports `member` from `@twt/domain`, no cycle; delete `addCalendarDaysLocal`, its only caller is `:215`), and the producer. `getLockInClock` / `deriveLockInClock` in `member/read.ts` stay the single reader of the marker.
+  - [ ] 1.3 Unit test: unlock − 1 ms / unlock / unlock + 1 ms; month and year rollover; an IST-midnight edge; under `TZ=America/New_York` the result equals `+ n × 86 400 000 ms`; the handler's `daysRemaining === 0 ⇔ isLockInDue` at the three instants.
 
 - [ ] **Task 2 — The domain core** (AC: 1, 3–7)
-  - [ ] 2.1 NEW `packages/domain/src/member/lock-in-expiry.ts`: `selectLockInExpiryCandidates(pool, cutoff)` (unscoped, indexed, DL3) + `runLockInExpiryTick(pool, now)` returning counts `{ candidates, expired, activeVerified, pendingValid, skippedNoClock, skippedRaced }`.
-  - [ ] 2.2 Per candidate, inside `withPariwarScope`: `lockAndReadDeathReport(client, pariwarId, memberId)` FIRST (the intake key — take nothing before it) → replay state with `getCurrentMemberState` (not the `members.state` cache) → if not `lock-in` return → read the marker via `getLockInClock` → if due (shared function) → read KYC standing → `projectMemberState(client, { eventType: 'member.lock_in_expired', actorId: null, payload })`.
-  - [ ] 2.3 `kyc_verified` from `isKycIdentityVerified` over `member_kyc_profiles` (`verificationStrength`, `trusteeVerified`); `null` row ⇒ `false`. Read the KYC row UNDER the lock, in the same tx.
-  - [ ] 2.4 Export via `member/index.ts` ⇒ `@twt/domain` (jobs imports `member.runLockInExpiryTick`). ⚠ Domain can NEVER call a `@twt/contracts` helper ([[project_contracts_domain_bundle_boundary]]) and cannot import `@twt/events` (turbo cycle). ⚠ A type-only import that closes a runtime cycle is invisible to `tsc` ([[project_type_only_import_cycle_trap]]) — run the unit suite, not just typecheck.
-  - [ ] 2.5 DL6: read `renewal-scheduler.ts`'s emits — do they write an `audit_log` row beside `events_log`? Mirror exactly that.
+  - [ ] 2.1 NEW `packages/domain/src/member/lock-in-expiry.ts`: `selectLockInExpiryCandidates(pool, cutoff, opts?)` (unscoped, AC7's shape; `cutoff = now + 1 day`, computed in TypeScript) + `runLockInExpiryTick(pool, now, opts?: { pariwarIds?: readonly string[]; onAfterKycRead?: (memberId: string) => Promise<void> })`. Both opts are documented TEST seams; production passes neither. `pariwarIds`: the live-DB suites run files in parallel (`pool: 'forks'`) and a cross-tenant tick would expire OTHER spec files' back-dated `lock-in` fixtures. `onAfterKycRead`: fired after the KYC read and before `projectMemberState`, so the race spec can let staff commit in between (Task 5.3). The result carries member ids per outcome: `{ expiredActive, expiredPendingValid, skippedNoClock, skippedRaced, skippedLockTimeout, skippedOverlay (DL4 = B only), failed }`.
+  - [ ] 2.2 Per candidate, inside `withPariwarScope` (it passes `(tx, client)`, `db.ts:164-183`): `SET LOCAL lock_timeout` → `lockAndReadDeathReport(client, pariwarId, memberId)` FIRST → `getCurrentMemberState(tx, memberId)` → if not `lock-in` return (raced) → `getLockInClock(tx, memberId, now)` → if no clock, skip + count → `isLockInDue(lockInUnlockAt(...), now)`, if not due return (not counted) → (DL4 = B only) read `getCurrentMemberModerationOverlay(tx, …)` (`member/moderation/overlay.ts:150`) under the key, and skip + count in `skippedOverlay` when `lockAndReadDeathReport` returned `true` or the overlay is `terminated` → read KYC (`getMemberKycProfile`) → `onAfterKycRead?.(memberId)` → `projectMemberState(client, { memberId, pariwarId, eventType: 'member.lock_in_expired', actorId: null, payload })`. `ZodError` = a bug (alarm); `MemberStreamConcurrencyError` = raced (skip, next tick). Any SQL that may fail inside the candidate tx recovers with `ROLLBACK TO SAVEPOINT` (3.17 R5 / R46 — a failed statement leaves 25P02 and a later COMMIT silently rolls back).
+  - [ ] 2.3 Export via `member/index.ts` ⇒ `@twt/domain` (jobs imports `member.runLockInExpiryTick`). ⚠ Domain can NEVER call a `@twt/contracts` helper ([[project_contracts_domain_bundle_boundary]]) and cannot import `@twt/events` (turbo cycle). ⚠ A type-only import that closes a runtime cycle is invisible to `tsc` ([[project_type_only_import_cycle_trap]]) — run the unit suite, not just typecheck.
+  - [ ] 2.4 AC5 (b): in `member/identity-validation.ts`, decide `kyc_completed` from `marker.state` (the marker's own replay), not from the step-2 read; the marker's own `from_state` / `to_state` are built before the append and keep the step-2 state — record that in the header as known-stale audit metadata in the backstop order. Keep the intake-key-first order and every other behaviour; update its header.
+  - [ ] 2.5 Add the producer to `claim/death-report-lock.ts`'s header list of callers.
 
 - [ ] **Task 3 — The jobs wrapper and cron** (AC: 8)
-  - [ ] 3.1 NEW `apps/jobs/src/member-lock-in-expiry.ts` (thin glue: cron cadence/tz, alarm sink, no logic) + `registerMemberLockInExpiryCron`; mirror `member-renewal-lifecycle.ts`. NEW queue name in `packages/queue/src/` `QUEUE_NAMES` (`member.lock_in_expiry`), plus whatever list of queue names a test pins.
-  - [ ] 3.2 Register in `apps/jobs/src/boot.ts` beside the 3.8 block (~line 532) with the `{ pool }` the 3.8 registration uses; add the env var, the default constant, and the 5-field cron validation next to the existing one (~line 329) and the boot log line (~1107).
-  - [ ] 3.3 ⚠ Check the pool: [[project_jobs_pool_two_connection_starvation]] — a tick that needs a transaction AND a second connection starves a `max: 2` pool. 3.8 uses the shared `pool`; confirm this tick needs exactly one connection per candidate (the lock and the projector share one `PoolClient`), or give it its own pool.
-  - [ ] 3.4 Jobs test: the wrapper registers the cron, the worker body runs a tick with an injected clock, a throwing candidate does not abort the rest.
+  - [ ] 3.1 NEW `apps/jobs/src/member-lock-in-expiry.ts` (thin glue: cron cadence/tz, own pool, timeouts, budget, ONE aggregated alarm per tick; no logic) + `registerMemberLockInExpiryCron`; runtime per `scheduler/claim-correction-reminders.ts:97-130`. NEW queue name `member.lock_in_expiry` in `QUEUE_NAMES` (`packages/queue/src/index.ts:60`; `queue-client.test.ts:22-25` checks uniqueness only).
+  - [ ] 3.2 Register in `apps/jobs/src/boot.ts` beside the 3.8 block (registration ~536-540); add the env var (beside ~215-217), the default constant, the 5-field cron validation next to the existing one (~329-333) and the boot log line (~1107).
+  - [ ] 3.3 One connection per candidate (the lock, the reads and the projector share one `PoolClient`); the tick's own pool keeps it off the shared `max: 2` pool ([[project_jobs_pool_two_connection_starvation]]).
+  - [ ] 3.4 Jobs test: the wrapper registers the cron with explicit expiry / retry options, the worker body runs a tick with an injected clock, a throwing candidate does not abort the rest, a lock-timeout candidate is skipped and counted, the alarm fires once per tick however many members have no clock.
 
-- [ ] **Task 4 — The scan's shape, with evidence** (AC: 7)
-  - [ ] 4.1 Run `EXPLAIN (ANALYZE, BUFFERS)` on the candidate scan with ≥ 10k `lock-in` members and ≥ 100k events; `members` has NO index on `state` today (its indexes are `members_pariwar_id_idx` and the `custom_fields` GIN, `packages/domain/src/schema/members.ts` ~162–170; re-check the migrations for others). Decide: no index / a partial index `ON members (state) WHERE state = 'lock-in'` / an index on the events side. Record the plan in the Debug Log.
+- [ ] **Task 4 — The scan's shape, with evidence** (AC: 7, 12)
+  - [ ] 4.1 `EXPLAIN (ANALYZE, BUFFERS)` on the candidate scan with ≥ 10k `lock-in` members and ≥ 100k events. Decide: no index / a partial index `ON members (member_id) WHERE state = 'lock-in'` / an index on the events side. Record the plan in the Debug Log.
   - [ ] 4.2 If an index is needed: a migration (number READ LIVE; drizzle journal + `schema/` in step), and `schema-diff` / `migration` gates. A `WHERE` on an enum cast may not be an index qual on CI's PG 16.16 vs local 16.14 — fence with `OFFSET 0` ([[project_pg1616_leakproof_cast_index_qual]]); a single-id `IN ($1)` folds to `=` in `EXPLAIN` ([[project_explain_index_cond_single_element_trap]]).
-  - [ ] 4.3 Measure `3.13-R1-W1` (the identity-check queue) at the same size; record the number.
+  - [ ] 4.3 Measure `3.13-R1-W1` (the identity-check queue) at the same size; record the number on Row 66.
 
-- [ ] **Task 5 — Tests** (AC: 1–9)
-  - [ ] 5.1 Pure unit: payload shape (strict schema parses; `kyc_verified` is a boolean — a missing one makes the reducer return identity, the 10.19 trap), `kyc_verified` truth table over strengths × `trustee_verified` × null row, the expiry-instant boundaries (Task 1.3).
-  - [ ] 5.2 Live-DB domain spec (own fixtures; DB tests: [[index_ci_and_db_tests]]): due / not due / one ms early; verified → `active`, unverified → `pending-valid`; no KYC row → `pending-valid`; second tick appends nothing; a member not in `lock-in` untouched; no marker / malformed marker skipped + counted; suspended, terminated, death-reported and frozen members still expire (DL4); two members in two Pariwars each in their own scope; a poisoned member does not abort the batch.
-  - [ ] 5.3 The race spec (AC5), both orders, using a held advisory lock to force the interleave deterministically — ⛔ sleeps. Mutate: drop the lock call and prove the "verified member stuck in `pending-valid`" leg goes RED ([[feedback_say_proven_red_only_for_legs_actually_mutated]]).
-  - [ ] 5.4 The reachability spec (AC9): join → `lock-in` → clock advanced → tick → `active` → withdrawal route accepts → (fee-required Pariwar) 3.8 tick → `active-in-grace`. Also: read the validity payload after the tick (`is_active`, `is_valid`, `is_assignable` for BOTH outcomes) — and **trace how a validity-cache entry learns `members.state` moved** (the 3.8 grace emits go through the same projector; if they need nothing, neither does this; PROVE it with a leg, do not assume — [[project_validity_cache_failopen_pattern]]).
-  - [ ] 5.5 One leg proving the producer and `compareDeathWithJoiningWait` (6.39b) agree on the day a member becomes covered.
-  - [ ] 5.6 Every new leg is run against a mutant of the code it protects; ⛔ say "proven RED" for a leg you did not mutate. Read dates from the DB, not the machine ([[project_ist_vs_utc_test_date_window]]); `vitest -t` is a regex ([[project_vitest_t_filter_regex_false_green]]).
+- [ ] **Task 5 — Tests** (AC: 1–9, 13) — every assertion is on THIS run's member ids (from the tick result, scoped with `pariwarIds`), never on counts across the DB.
+  - [ ] 5.1 Pure unit: payload parses the strict schema and `to_state` matches `kyc_verified`; `kyc_verified` is a boolean (a missing one makes the reducer return identity — the 10.19 trap); the `kyc_verified` truth table over strengths × `trustee_verified` × null row; Task 1.3's boundaries.
+  - [ ] 5.2 Live-DB domain spec (own fixtures; DB tests: [[index_ci_and_db_tests]]): due / one ms early; verified → `active`, unverified → `pending-valid`, and the payload's `to_state` equals the replayed state; no KYC row → `pending-valid`; **two CONCURRENT ticks (`Promise.all`) on one due member append exactly ONE event** (the mutant without the post-lock state guard appends two — a sequential "second tick" leg cannot fail, because the scan already filters `lock-in`); no marker and malformed marker each skipped + returned in `skippedNoClock` (proves the LEFT JOIN); a malformed `lock_in_days_at_join` does not abort the scan for the others; members under each overlay (death report, suspension, termination, `account-frozen` from `member/overlay.ts`) per DL4's answer; two Pariwars each in their own scope; a poisoned member does not abort the batch; `occurred_at` bracketed between DB `now()` read before and after the tick (never compared with an injected clock).
+  - [ ] 5.3 The race spec (AC5), deterministic, three connections, ⛔ sleeps: (1) connection C: `BEGIN; SELECT … FROM member_kyc_profiles WHERE member_id = $1 FOR UPDATE`; (2) start `recordIdentityValidation(confirmed)` on connection S — it takes the intake key, reads `lock-in`, then blocks at `markKycTrusteeVerified`; (3) poll until `pg_blocking_pids(S_pid) @> ARRAY[C_pid]`; (4) start the tick on its own pool with an `application_name`; (5) wait until the tick's backend is waiting on an `advisory` lock held by S (or the tick settles); (6) `COMMIT` C. Correct code: the tick waits for S, reads `trustee_verified = true` → its member id is in `expiredActive` (assert the id, not just the final state — the race spec runs the tick with a `lock_timeout` above the harness's longest wait, or it lands in `skippedLockTimeout`). In THIS interleave: mutant 1 (drop (a), keep (b)) still ends `active` — the tick settles before S's flip and S's post-marker replay sees `pending-valid`; mutant 2 (keep (a), revert (b)) still ends `active`; mutant 3 (both reverted) is stuck → RED. Because mutant 1 stays green here, each defence needs its OWN leg: **(a)'s leg** — the tick reads KYC (`trustee_verified = false`) and parks in `onAfterKycRead`; start S and wait until S settles OR S's backend waits on an `advisory` lock held by the tick (`pg_blocking_pids`), then release the hook (⛔ await S's commit first — under correct code that deadlocks). With (a) dropped S has committed (flip, marker, replays `lock-in`, no `kyc_completed`) and the tick then appends at head + 1 → stuck → RED (even with (b) present); with (a) in place S proceeds only after the tick commits, then sees `pending-valid` and emits `kyc_completed` → `active`. **(b)'s leg** — steps (1)–(3) as above (C holds the KYC row; S holds the intake key, has read `lock-in`, and is blocked at `markKycTrusteeVerified`); then on a FOURTH connection W the TEST itself — ⛔ NOT the producer, which under (a) blocks on S's intake key and makes this leg vacuous — runs `BEGIN` + `setPariwarScope` + `projectMemberState(W, { memberId, pariwarId, eventType: 'member.lock_in_expired', payload: { …, to_state: 'pending-valid', kyc_verified: false }, actorId: null })` + `COMMIT`, taking no advisory lock (it stands in for a future writer that skips the key); then `COMMIT` C. With (b): S's post-marker replay is `pending-valid` → `kyc_completed` → `active`. With (b) reverted: S decides from its step-2 `lock-in` → no `kyc_completed` → `pending-valid` with `trustee_verified = true` → RED. (W commits before S's marker, so the marker lands at head + 2 — no version conflict.) Say "proven RED" only for mutants actually run ([[feedback_say_proven_red_only_for_legs_actually_mutated]]).
+  - [ ] 5.4 The reachability spec (AC9): both joining paths; the separate-member legs (withdrawal 409 → accepted; validity reads; the payer's grace); and one leg for the 6.38 claim-door refusal of a withdrawn member, now reachable (or a dated note at Task 0.5). Validity cache: the cache is invalidated by migration `0036_member-validity-cache.sql:93-107` (an AFTER INSERT trigger on `events_log` for `member.%` deleting that member's cache rows; its comment at `:51-53` names `lock_in_expired` from the jobs pool and grants `twt_service` DELETE for it; the cache key also carries the member-stream watermark, `validity-cache/store.ts:88-95`, TTL 60 s) — architecture Cross-Cutting #18 requires it. The leg FILLS the cache before the tick (a read before), then reads after and sees the new state; a leg that reads only after is vacuous.
+  - [ ] 5.5 AC13's leg: a Submit-joiner — the producer's expiry IST date equals `compareDeathWithJoiningWait`'s first covered day; a payer with an earlier bank date — the producer's date is LATER. Cite `-527` Q2 A and 6.39b G17 in the test header.
+  - [ ] 5.6 Every new leg is run against a mutant of the code it protects; ⛔ say "proven RED" for a leg you did not mutate. Read dates from the DB, not the machine ([[project_ist_vs_utc_test_date_window]]); `vitest -t` is a regex ([[project_vitest_t_filter_regex_false_green]]); an assertion after a savepoint rollback cannot fail ([[feedback_assertion_after_savepoint_rollback_is_vacuous]]).
 
-- [ ] **Task 6 — The member's words** (AC: 10) — ⛔ only after PQ2 is answered
-  - [ ] 6.1 `packages/i18n/locales/{en,hi}/common.json`: `lock_in.rationale`, `lock_in.unlock_date_label` (and `lock_in.rationale_unpaid` if PQ2 touches it); the a11y keys that repeat them (`lock_in.unlock_date_a11y`). Hindi shown to BigDev first. Update the copy test's `CARD_KEYS` no-promise guard so the label is covered (3.17 W25).
-  - [ ] 6.2 Mobile tests: `apps/mobile/components/lock-in/LockInClockWidget.tsx` renders the new lines; ⛔ a stub that transcribes — new copy keys need a real-`t()` leg ([[feedback_stub_must_call_not_transcribe]]). Microcopy gate: "receipt", "report", "invoice" fail in copy, test ids AND comments ([[project_microcopy_gate_scans_admin_code]]).
-  - [ ] 6.3 Device pass on the emulator for the changed Home screen (run it yourself — [[feedback_run_emulator_pass_without_asking]]); TalkBack is non-blocking ([[feedback_talkback_pass_non_blocking]]).
+- [ ] **Task 6 — The member's words** (AC: 10) — ⛔ only after PQ1 and PQ2 are answered
+  - [ ] 6.1 `packages/i18n/locales/{en,hi}/common.json`: `lock_in.rationale`, `lock_in.unlock_date_label` (and `lock_in.rationale_unpaid` / F13 lines if PQ2 covers them) — the words for the option the Panel chose. Hindi shown to BigDev first. `CARD_KEYS` (`fee-optional-copy-resolves.test.ts:56`) gains the label when its words are promise-free in BOTH languages (W25). Dispose 3.17 W8 (this is "the next change to the lock-in widget").
+  - [ ] 6.2 Mobile tests: `apps/mobile/components/lock-in/LockInClockWidget.tsx` (chooses `rationale_unpaid` vs `rationale` at `:115`) renders the new lines; ⛔ a stub that transcribes — new copy keys need a real-`t()` leg ([[feedback_stub_must_call_not_transcribe]]). Microcopy gate: "receipt", "report", "invoice" fail in copy, test ids AND comments ([[project_microcopy_gate_scans_admin_code]]).
+  - [ ] 6.3 Trace what Home shows once the lock-in widget self-suppresses: PRD FR-3 (`prd.md:281`) and FR-21 (`:545`) and epics 3.7 AC (~1941) say the widget becomes the "My Pool" card (FR-13) when lock-in expires — confirm it does for `active`, and record what a `pending-valid` member sees (feeds PQ2 (i)).
+  - [ ] 6.4 Device pass on the emulator for the changed Home screen (run it yourself — [[feedback_run_emulator_pass_without_asking]]); TalkBack is non-blocking ([[feedback_talkback_pass_non_blocking]]).
 
 - [ ] **Task 7 — The admin copy** (AC: 11)
-  - [ ] 7.1 `derive.ts` `NO_MEMBER_YET_STATUSES` → `active-in-grace`, `lapsed-unpaid` (still empty while the fee is optional); `i18n-en.ts` `module.eligibility.noMemberYet` / `reachesNoMember`, the wizard notice (`ModuleWizard.tsx` ~311) and the detail-page warning: the "step that ends the lock-in period is not built yet" sentence is removed and the grace statuses are explained truthfully.
-  - [ ] 7.2 Admin tests + the microcopy gate; `module.status.pending-valid`'s *"Lock-in over — waiting for a trustee to check identity"* is now TRUE — leave it.
+  - [ ] 7.1 `derive.ts` `NO_MEMBER_YET_STATUSES` → only the statuses that are empty in EVERY Pariwar after this story; the grace statuses get a conditional notice ("no member while this Pariwar's fee is optional"). `i18n-en.ts` `module.eligibility.noMemberYet` / `reachesNoMember`, the wizard notice and the detail-page warning: the "step that ends the lock-in period is not built yet" sentence is removed and the grace statuses explained truthfully.
+  - [ ] 7.2 Admin tests + the microcopy gate; `module.status.pending-valid` (`i18n-en.ts:104`, *"Lock-in over — waiting for a trustee to check identity"*) is now TRUE — leave it.
 
 - [ ] **Task 8 — Landing and records** (AC: 12)
   - [ ] 8.1 `ci:local` on a fresh container (oversubscription and machine-state reds are known: [[index_ci_and_db_tests]]); GitHub `ci.yml` on the PR tip is the judge ([[project_code_escrow_mirror_red_on_every_push]]).
   - [ ] 8.2 Land by fast-forward (`scripts/land.sh <PR>`, dry run first — [[feedback_land_prs_by_fast_forward]]); first push with an explicit refspec ([[project_story_branch_upstream_is_main]]).
-  - [ ] 8.3 Records AT landing only: ledger "LANDED", row `review → done`, roster dated lines (Rows 57 (d), 60, 61 (h)), the deferred-work dispositions from 0.5.
+  - [ ] 8.3 Records AT landing only: ledger "LANDED", row `review → done`, roster dated lines (Rows 57 (d), 60, 61 (h), 66), the deferred-work dispositions from 0.5. Row 66 stays OPEN until its legs are met — merging is not go-live.
 
 ## Dev Notes
 
@@ -222,85 +339,93 @@ the one fact that decides it → options with an honest cost on each → evidenc
 
 | File | State today | What this story changes | What must be preserved |
 |---|---|---|---|
-| `packages/domain/src/member/state.ts` | Reducer; `lock_in_expired` arm branches on `payload.kyc_verified` via `safeParse`; malformed ⇒ identity | **NOTHING** | The arm, its totality test, the transitions table |
+| `packages/domain/src/member/state.ts` | Reducer; `lock_in_expired` arm branches on `kyc_verified` via `safeParse`; malformed or non-`lock-in` ⇒ identity | **NOTHING** | The arm, its totality test, the transitions table |
 | `packages/domain/src/member/events.ts` / `packages/events/src/registry.ts` | `LockInExpiredPayloadSchema = { ...auditShape, kyc_verified: boolean }.strict()` | **NOTHING** | The strict schema; `kyc_verified` REQUIRED |
-| `packages/domain/src/member/lock-in.ts` (UPDATE) | Policy resolution + `setLockInDaysAtJoin` | + `lockInUnlockAt` (Task 1.1) | `resolveLockInPolicy`, the snapshot rule |
-| `packages/domain/src/member/read.ts` (UPDATE) | `getLockInClock` → `deriveLockInClock(row)` reads the latest `lock_in_entered` ≤ `atTimestamp` | Possibly export a helper; read it end to end first | One reader of the marker |
-| `apps/api/src/modules/member-home/handlers.ts` (UPDATE) | `lockInStatus` computes `unlockDate` inline | Calls `lockInUnlockAt` | Response shape (`MemberLockInStatusResponse`), self-suppression when not `lock-in`, fail-soft null clock |
+| `packages/domain/src/member/lock-in.ts` (UPDATE) | Policy resolution + `setLockInDaysAtJoin` | + `lockInUnlockAt`, `isLockInDue` | `resolveLockInPolicy`, the snapshot rule |
+| `packages/domain/src/member/read.ts` | `getCurrentMemberState(db, id)` (150); `getLockInClock(db, id, at)` (330-348, latest marker ≤ `at`, `version DESC`); `deriveLockInClock(row)` (307, pure, reads the PAYLOAD); all take a Drizzle `Db` | **NOTHING** expected | One reader of the marker |
+| `apps/api/src/modules/member-home/handlers.ts` (UPDATE) | `lockInStatus` computes `unlockDate` inline (113-118) | Calls `lockInUnlockAt` | Response shape (`MemberLockInStatusResponse`), self-suppression when not `lock-in`, fail-soft null clock, `daysRemaining` |
+| `packages/validity-service/src/payload.ts` (UPDATE) | `projectLockInStatus` (208-222) + `addCalendarDaysLocal` (260-264) | Calls `member.lockInUnlockAt`; `addCalendarDaysLocal` deleted | Its output; `VALID_STATES`, `ACTIVE_STATES`, `deriveIsValid`, `deriveIsAssignable` |
 | `packages/domain/src/member/lock-in-expiry.ts` (NEW) | — | The tick | — |
-| `apps/jobs/src/member-lock-in-expiry.ts` (NEW) · `boot.ts` (UPDATE) · `packages/queue/src` (UPDATE) | 3.8's cron is the template | New cron + queue name | The 3.8 registration, its env var, its flag reader |
-| `packages/domain/src/member/identity-validation.ts` | Takes the intake key FIRST; `kyc_completed` only from `pending-valid` | **NOTHING** (a reader of its header, not an editor) | The lock order (AC5) |
-| `packages/i18n/locales/{en,hi}/common.json` · `apps/mobile/components/lock-in/LockInClockWidget.tsx` | The two promise lines | Reworded after PQ2 | The `lock_in.*` key set the widget reads |
-| `apps/admin/src/modules/marketplace/{derive.ts,i18n-en.ts,ModuleWizard.tsx}` | RD5's four-status constant + copy | Task 7 | The wizard's behaviour; only the TRUTH of the copy changes |
+| `packages/domain/src/member/identity-validation.ts` (UPDATE) | Intake key first; decides `kyc_completed` from the step-2 read (488-505) | AC5 (b): decide from the replayed marker state | The lock order, the refusals, `already_verified`, every other output |
+| `packages/domain/src/claim/death-report-lock.ts` (UPDATE, header only) | Lists its callers | + the producer | The function |
+| `apps/jobs/src/member-lock-in-expiry.ts` (NEW) · `boot.ts` (UPDATE) · `packages/queue/src/index.ts` (UPDATE) | 3.8's registration + `claim-correction-reminders.ts`'s runtime are the templates | New cron + queue name | The 3.8 registration, its env var; its flag reader lives in the wrapper (`createJoiningFeeRequiredReader`, `member-renewal-lifecycle.ts:54`, `:121`) |
+| `packages/i18n/locales/{en,hi}/common.json` · `apps/mobile/components/lock-in/LockInClockWidget.tsx` | The two promise lines | Reworded after PQ1 + PQ2 | The `lock_in.*` key set the widget reads |
+| `apps/admin/src/modules/marketplace/{derive.ts,i18n-en.ts,ModuleWizard.tsx,ModuleDetailPage.tsx}` | RD5's four-status constant + copy | Task 7 | The wizard's behaviour; only the TRUTH of the copy changes |
 
 ### ⛔ Do not touch (each is fenced; a reviewer will treat a change here as a finding)
 
-- `VALID_STATES` / `ACTIVE_STATES` and the **signature** of `deriveIsAssignable` (`packages/validity-service/src/payload.ts`) — AI-7-2 / Story 10.17 / 10.23. If PQ1 = C, that is its OWN row, minted at Task 0, not a patch here. [[project_assignability_predicate_is_isvalid_only]]
+- `VALID_STATES` / `ACTIVE_STATES` and `deriveIsAssignable` (`packages/validity-service/src/payload.ts`) — AI-7-2 / Story 10.17 / 10.23. If PQ1 = B or C, that is its OWN row, minted at Task 0, not a patch here. [[project_assignability_predicate_is_isvalid_only]]
 - `members.state` writes: only `projectMemberState` writes it (the `0018` trigger and the `member-state-invariant` CI gate reject anything else). The producer NEVER does `.update(members).set({ state })`.
 - The 3.8 renewal scheduler's behaviour (this story adds a sibling; it does not alter grace).
 - `lock_in_days_at_join` mirror semantics — the producer reads the event payload.
+- `claim/joining-wait.ts` — AC13 pins its relation; it does not change it.
+- The `active` readers missing an overlay filter — each death-filter gap gets its own row (DL4); none is patched here. ⛔ A moderation predicate on `assignable-roster.ts`, `peer-mesh-read.ts` or the other places `payload.ts:61-64` (AI-7-2) names — ever.
+
+### Facts already established (do not re-investigate)
+
+- `projectMemberState(client: pg.PoolClient, { memberId, pariwarId, eventType, payload, actorId: string | null, eventId? })` (`project.ts:44-57`, `:73-76`): runs inside the caller's tx with scope set (opens nothing); throws `ZodError` on a bad payload and `MemberStreamConcurrencyError` on a unique-index race (`:105-108`); writes `events_log` + `members.state` + `member_search_projection`; NO `audit_log`. `actorId: null` is 3.8's usage (`renewal-scheduler.ts:202`, also `:240`, `:254`).
+- `lock_in_entered` is emitted once per member: only `enterLockIn` (`enter-lock-in.ts:150`), under a per-member joining advisory lock, only from `pending-fee`, in the same tx as the joining event. `occurred_at` defaults to tx-start `now()`, so it is never later than the tick's `now`.
+- The DigiLocker callback (`kyc.handlers.ts:257`) upserts the profile with no intake lock and no state guard; its window is the provider transaction TTL (~15 min) and only from `pending-kyc` — not a realistic 3-14 race.
+- One connection per candidate suffices; the risk is pool SIZE (solved by the tick's own pool), not connection count.
+- `occurred_at` of the expiry event is tx-start `now()`, which precedes the intake-lock wait — so against a lock holder whose tx BEGAN later but took the key first, `occurred_at` order on the stream can invert `event_version` order. The unbounded replay (by version) is unaffected; bounded `getMemberStateAt` readers must not assume monotonic `occurred_at`.
 
 ### Existing patterns to reuse (do not reinvent)
 
-- **Scheduler shape:** `packages/domain/src/member/renewal-scheduler.ts` — unscoped indexed candidate scan on the pool → per-candidate `withPariwarScope` → emit through `projectMemberState(actorId = null)` → per-candidate try/catch that logs and skips. Its header explains monotonic + idempotent emits ("one step per tick, never a fabricated backdated pair").
-- **Jobs glue:** `apps/jobs/src/member-renewal-lifecycle.ts` (thin; owns cron/tz/alarm; domain owns logic). Note 3.17's SAVEPOINT discipline for any SQL that may fail inside a candidate tx: a failed statement leaves Postgres at 25P02 and a later COMMIT silently ROLLS BACK the candidate's earlier writes — recover with `ROLLBACK TO SAVEPOINT`.
-- **Lock:** `claim/death-report-lock.ts` `lockAndReadDeathReport` (intake key first).
-- **KYC standing:** `kyc/identity-verified.ts` (`isKycIdentityVerified`, `KycIdentityStanding`). Read `member/identity-validation.ts` lines ~225–250 for the KYC read shape (`verification_strength`, `trustee_verified`).
-- **Event emit contract:** `projectMemberState` validates the payload against the strict schema before insert; the stream's version conflict surfaces as `MemberStreamConcurrencyError` — treat as "raced, skip, retry next tick".
+- **Scheduler shape:** `packages/domain/src/member/renewal-scheduler.ts` — unscoped candidate scan on the pool → per-candidate `withPariwarScope` → emit through `projectMemberState(actorId = null)` → per-candidate try/catch that logs and skips (182, 282-288). Its header explains monotonic + idempotent emits.
+- **Jobs runtime:** `apps/jobs/src/scheduler/claim-correction-reminders.ts:97-130` (own pool, timeouts, budget, pg-boss options); `apps/jobs/src/member-renewal-lifecycle.ts` for the registration and env shape (default cron `'0 3 * * *'`, tz `Asia/Kolkata`, `:34-35`).
+- **Lock:** `claim/death-report-lock.ts` `lockAndReadDeathReport` (intake key first; `icp-lock.ts:14-19`).
+- **KYC standing:** `kyc/identity-verified.ts`; read shape in `member/identity-validation.ts` ~225-250; `markKycTrusteeVerified` (`profile-write.ts:99-115`) is the only writer of `trustee_verified`.
+- **Real joining path in tests:** `apps/api/tests/integration/claims/joining-wait-length-real-path.spec.ts`; back-dating: `packages/domain/tests/integration/claim/correction-closure.spec.ts:622` (marker), `renewal-fee-switch.spec.ts:87` (`valid_through`); withdrawal: `withdrawal/withdrawal.spec.ts:71`.
 
 ### Traps recorded by earlier stories (read the story where one applies)
 
 - **10.19:** a seed that omits `kyc_verified` leaves the member in `lock-in` and nothing fails — the reducer returns identity on a malformed payload. Assert the NEW state, not "the event was appended".
-- **10.19:** the withdrawal event is `member.withdrawal_completed`; the STATE is `withdrawn`. An unrecognised event type replays to no transition.
+- **10.19:** the withdrawal event is `member.withdrawal_completed`; the STATE is `withdrawn`.
 - **3.17 R5 / R46:** a reader that runs SQL inside a candidate tx must recover its own failure with a SAVEPOINT.
-- **3.13 R3-W3:** `member/moderation/write.ts` takes no advisory lock, so a `terminate` can commit between a validation's overlay read and its marker. The producer's DL4 (overlays don't block) sidesteps this; do not add an overlay read "for safety".
-- **Fixtures:** every test that needs `active` today seeds the event by hand. Leave them. New specs use the producer.
+- **3.13 R3-W3:** `member/moderation/write.ts` takes no advisory lock — an overlay read in the producer (DL4 B) is unlocked; say so if B is chosen.
+- **Fixtures:** every test that needs `active` today seeds the event by hand. Leave them. New specs use the producer, scoped with `pariwarIds`.
 
 ### Project Structure Notes
 
-- Domain logic in `packages/domain/src/member/`; jobs glue in `apps/jobs/src/`; queue names in `packages/queue/src/`; tests mirror the existing `packages/domain/tests/integration/member/` and `apps/jobs/tests/` layout. Domain-suite live specs cannot run the apps/api source fence ([[project_source_fence_lives_in_api_unit_suite]]).
+- Domain logic in `packages/domain/src/member/`; jobs glue in `apps/jobs/src/`; queue names in `packages/queue/src/index.ts`; domain live specs in `packages/domain/tests/integration/member/`, jobs tests in `apps/jobs/tests/`, the reachability spec in `apps/api/tests/integration/`. Domain-suite live specs cannot run the apps/api source fence ([[project_source_fence_lives_in_api_unit_suite]]).
 - Prettier is not enforced — hand-format ([[project_prettier_not_enforced]]).
 
 ### Latest technical information
 
-No new library, SDK or API version is introduced: pg-boss, Drizzle, Zod and `pg` are used exactly as `member-renewal-lifecycle.ts` and `renewal-scheduler.ts` already use them. No external research was needed. (If Task 3 touches a pg-boss option the 3.8 wrapper does not use, look it up then — do not guess.)
+No new library, SDK or API version is introduced: pg-boss, Drizzle, Zod and `pg` are used exactly as `member-renewal-lifecycle.ts`, `claim-correction-reminders.ts` and `renewal-scheduler.ts` already use them. If Task 3 sets a pg-boss option neither wrapper uses, look it up in the installed version's docs then — do not guess.
 
 ### Previous-story intelligence
 
-- **3.13a** (the previous story number in this epic) routed `3.13a-G2` (the promise lines) here by name and said: *"Trigger: 3-14's create-story — reword BOTH keys in both languages and put the words to the Panel in 3-14's own note."* That is PQ2 and AC10.
-- **3.17** built the fee switch and left a stack of "unreachable until 3-14" deferrals (W2, W9, W24, DL12/F13, W25) — the table above.
-- **3.13** wrote `isKycIdentityVerified` *for* this story (its header names row `3-14` as the third reader) and the intake-key lock order AC5 depends on.
-- **3.8** is the scheduler template; its own header records that the "SIE scheduler" referenced by the original design **was never built** — this is it, for the lock-in half.
-- **Git (recent work in `packages/domain/src/member` / `apps/jobs/src/member-renewal-lifecycle.ts`):** 3.18 (return to unfinished joining), 11b.5b, 13.3d, 12.4b — none touches the lock-in path; no conflicting in-flight branch for 3-14 exists on `origin` (checked 2026-12-12).
-
-### Open and unverified (the dev agent must verify; ⛔ do not assume either way)
-
-1. Does a validity-cache entry need an invalidation when `members.state` moves through this emit? (5.4 — prove by leg.)
-2. Does 3.8's emit write an `audit_log` row beside the event? (DL6 / 2.5.)
-3. Is a second connection needed anywhere in the per-candidate step? (3.3.)
-4. The roster rows' exact current text for Rows 57 / 60 / 61 — they are edited only by dated lines at landing.
+- **3.13a** routed `3.13a-G2` (the promise lines) here by name: *"Trigger: 3-14's create-story — reword BOTH keys in both languages and put the words to the Panel in 3-14's own note."* — and routed the coverage consequence to the same note (3.13a story ~85-87). That is PQ1, PQ2 and AC10.
+- **3.17** built the fee switch and left "unreachable until 3-14" deferrals (W2, W8, W9, W24, F13, W25) and a Panel question for this create-story (PQ3).
+- **3.13** wrote `isKycIdentityVerified` *for* this story, the intake-key lock order AC5 depends on, and `3.13-R1-W3` (AC5 (b)), owned by this row. `-501`'s member sentence already promises *"Once they confirm you … you become a full member when your lock-in ends"*.
+- **3.8** is the scheduler template; its header records that the "SIE scheduler" was never built — this is it, for the lock-in half.
+- **6.39b** built the claim-side joining wait (`-527` / `-535`) and recorded G17 (the widget date is the same as or later than the claim's first covered day) and TR5 (⛔ `Date#setDate` for the claim's days).
+- **Git:** 3.18, 11b.5b, 13.3d, 12.4b touched `packages/domain/src/member` recently — none touches the lock-in path; no other branch for 3-14 exists on `origin` (checked 2026-12-12).
 
 ### References
 
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` — the comment block above `3-14-lock-in-expiry-producer`.
-- `_bmad-output/implementation-artifacts/deferred-work.md` — "Deferred from: BigDev's question while preparing Story 6.38's routing note" (2026-10-31); `3.13a-G2`; `12.2-RD5`; `3.17` W2 / W9 / W24 / W25; `3.13-R1-W1`; `D2`.
-- `_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-21-registration.md` (line ~61: *"3.14 (lock-in producer) is unchanged in shape; under the switch, `lock_in_entered` comes from submission, not payment"*).
-- `_bmad-output/planning-artifacts/prds/prd-TWT-2026-05-22/prd.md` — FR-2, FR-3, FR-8. `_bmad-output/planning-artifacts/architecture.md` — §1.14 transition table (~1259–1262) and "Time-driven transitions (Cross-Cutting #14 — SIE)" (~1283).
-- `.decision-log.md` — `2026-11-21-482`, `2026-11-26-509` (3.13a DL12), `2026-11-28-526` (fee optional; its consequence 2 names this row), `2026-11-28-527`/`-535` (joining wait).
-- `docs/launch-gate-inventory/inventory-roster.md` — Rows 57 (d), 60, 61 (h).
-- Code: `packages/domain/src/member/{state,events,project,lock-in,read,renewal-scheduler,identity-validation}.ts`, `packages/domain/src/kyc/identity-verified.ts`, `packages/domain/src/claim/{death-report-lock,joining-wait}.ts`, `packages/validity-service/src/payload.ts`, `apps/api/src/modules/member-home/handlers.ts`, `apps/jobs/src/{member-renewal-lifecycle,boot}.ts`.
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` — the comment block above `3-14-lock-in-expiry-producer` (and the block above `3-13` for *"could be most members"*).
+- `_bmad-output/implementation-artifacts/deferred-work.md` — every pointer in "Everything this landing triggers".
+- `_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-21-registration.md` (~61-62: *"3.14 (lock-in producer) is unchanged in shape; under the switch, `lock_in_entered` comes from submission, ⛔ payment."*); `sprint-change-proposal-2026-08-04.md:43` (§3.3).
+- `_bmad-output/planning-artifacts/prds/prd-TWT-2026-05-22/prd.md` — FR-2 (~267-270), FR-3 (~281), FR-8, FR-12A (~415), FR-21 (~545), glossary "Pending-valid" (~131).
+- `_bmad-output/planning-artifacts/architecture.md` — §1.14 (~1260-1262), "Time-driven transitions (Cross-Cutting #14 — SIE)" (~1286-1292: *"transition emission is idempotent and audit-logged"*), Cross-Cutting #18 (~1294-1297: cache invalidation on any member-state transition).
+- `.decision-log.md` — `2026-11-21-482`; `2026-11-25-501` (DL4, DL11, member sentence); `-502` (3.13 Panel ruling); `-508` item 6; `2026-11-26-509` (3.13a DL12); `2026-11-27-515` Consequence 2 (grace unreachable until row 3-14); `2026-11-28-524` (fee optional from the start; items 6, 7, 10); `2026-11-28-527` Q2 A; `-535` item 5.
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-11-21-3-13-checking-a-typed-in-identity.md` (the told lines).
+- `docs/launch-gate-inventory/inventory-roster.md` — Rows 57 (d), 60, 61 (h); Row 66 (new).
+- Code: `packages/domain/src/member/{state,events,project,lock-in,read,renewal-scheduler,identity-validation}.ts`, `packages/domain/src/kyc/identity-verified.ts`, `packages/domain/src/claim/{death-report-lock,joining-wait}.ts`, `packages/validity-service/src/payload.ts`, `apps/api/src/modules/member-home/handlers.ts`, `apps/jobs/src/{member-renewal-lifecycle,boot}.ts`, `apps/jobs/src/scheduler/claim-correction-reminders.ts`.
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
-Claude Sonnet 5.5 (`claude-sonnet-5-5`) — `bmad-create-story 3-14`, 2026-12-12.
+Claude Sonnet 5.5 (`claude-sonnet-5-5`) — `bmad-create-story 3-14`, 2026-12-12. Validated by Claude Opus 5.5 (`claude-opus-5-5`) — `bmad-create-story validate 3.14`, 2026-12-12.
 
 ### Debug Log References
 
 ### Completion Notes List
 
-- Ultimate context engine analysis completed — comprehensive developer guide created. Status `ready-for-dev` means the story is READY TO START at **Task 0**, not that it may skip it: PQ1 (Panel) and DL1–DL7 (BigDev) are open and Task 6 is gated on PQ2.
+- Ultimate context engine analysis completed — comprehensive developer guide created. Status `ready-for-dev` means the story is READY TO START at **Task 0**, not that it may skip it: PQ1–PQ3 (Panel / BigDev) and DL1–DL8 (BigDev) are open and Task 6 is gated on PQ1 + PQ2.
 
 ### File List
 
@@ -309,3 +434,4 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`) — `bmad-create-story 3-14`, 2026-12-12
 | Date | Version | Change |
 |---|---|---|
 | 2026-12-12 | v1.0 | Created by `bmad-create-story 3-14` from the row's ledger comment, the 2026-10-31 deferred-work trace, the 3.13 / 3.13a / 3.17 hand-offs and a fresh read of the reducer, projector, 3.8 scheduler, the validity payload and the identity-validation lock order. Row `backlog → ready-for-dev`. ⛔ No code. |
+| 2026-12-12 | v1.1 | Validated (`bmad-create-story validate 3.14`; three read-only verifiers — code as built / governance / premises and test design — at `ef148492`); all 29 findings applied on BigDev's "all". Main changes: the `active` readers missing an overlay filter (news, surveys and 3.8 have no death filter; peer-mesh's moderation gap is fenced by AI-7-2) and DL4 re-put; `3.13-R1-W3` built here (AC5 (b), DL8 — a backstop: the intake lock (a) is the defence, since the projector appends at head + 1 with no expected version); a three-connection race design with a leg per defence and an `onAfterKycRead` test seam; PQ3 (3.17 W2 + W24); DigiLocker cannot end `pending-valid`; the third unlock-arithmetic copy (`projectLockInStatus`) and the `setUTCDate` form; AC13 (claim-side joining wait: same day for Submit-joiners, same or later for payers); AC7's scan (no lower bound, guarded cast, LEFT JOIN LATERAL); the `pariwarIds` test seam; PQ1 relabelled (as built, CR-4.6-D7) with the 3.13 note's told lines; PQ2 per PQ1 option, staff wording, the copy-guard collision; Row 66; `-526` → `-515` / `-524`; the triggers table completed; the `claim-correction-reminders` runtime; open items answered as facts. ⛔ No code. |

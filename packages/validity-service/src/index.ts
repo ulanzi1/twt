@@ -63,6 +63,7 @@ export {
   // Story 10.23 — the restoration clock's projection + the wire flag Story 10.16 shipped dark.
   projectRestorationDisciplineStatus,
   RESTORATION_LOCK_IN_FLAG,
+  IDENTITY_CONFIRMATION_PENDING_FLAG,
   // Story 10.10 — the `suspended_per_<code>` / `terminated_per_<code>` special-flag builder.
   moderationSpecialFlag,
   VALID_STATES,

@@ -185,16 +185,16 @@ describe.skipIf(!hasDatabase)('Story 3.16a — the re-send over HTTP (live DB)',
 
   it('⭐ AC 5 (d) / AC 10 — one set at a time: a second resend while the first awaits review ⇒ 409 `kyc.not_pending`; the notice goes `available` → `sent` → (staff find it unreadable again) `available`', async () => {
     const m = await joined(t);
-    expect((await notice(t, m)).body).toEqual({ notice: { reason: 'documents_unreadable', resend: 'available' } });
+    expect((await notice(t, m)).body).toEqual({ notice: { reason: 'documents_unreadable', resend: 'available' }, waiting: false });
     await sendAll(t, m);
     expect((await resend(t, m)).status).toBe(200);
-    expect((await notice(t, m)).body).toEqual({ notice: { reason: 'documents_unreadable', resend: 'sent' } });
+    expect((await notice(t, m)).body).toEqual({ notice: { reason: 'documents_unreadable', resend: 'sent' }, waiting: false });
     for (const r of [await resend(t, m), await consent(t, m), await status(t, m), await upload(t, m, 'pan_card')]) {
       expect(r.status).toBe(409);
       expect(errCode(r)).toBe('kyc.not_pending');
     }
     await review(t, m, (await currentSetId(t, m))!);
-    expect((await notice(t, m)).body).toEqual({ notice: { reason: 'documents_unreadable', resend: 'available' } });
+    expect((await notice(t, m)).body).toEqual({ notice: { reason: 'documents_unreadable', resend: 'available' }, waiting: false });
     expect((await status(t, m)).status).toBe(200);
   });
 
@@ -245,19 +245,19 @@ describe.skipIf(!hasDatabase)('Story 3.16a — the re-send over HTTP (live DB)',
     await fileClaim(t, m);
     for (const r of [await consent(t, m), await resend(t, m)]) expect(errCode(r)).toBe('kyc_documents.not_available');
     for (const r of [await status(t, m), await upload(t, m, 'pan_card')]) expect(errCode(r)).toBe('kyc.not_pending');
-    expect((await notice(t, m)).body).toEqual({ notice: null });
+    expect((await notice(t, m)).body).toEqual({ notice: null, waiting: false });
   });
 
   it('⭐ AC 5 (e) / AC 10 (PQ5 A) — the fallback seam CLOSED ⇒ `kyc.manual_fallback_disabled` for a joined member on every route, and the notice offers no re-send', async () => {
     const off = await createTestApp();
     try {
       const m = await joined(off);
-      expect((await notice(off, m)).body).toEqual({ notice: { reason: 'documents_unreadable', resend: 'available' } });
+      expect((await notice(off, m)).body).toEqual({ notice: { reason: 'documents_unreadable', resend: 'available' }, waiting: false });
       (off.deps.config.digilocker as { manualFallbackEnabled: boolean }).manualFallbackEnabled = false;
       for (const r of [await consent(off, m), await status(off, m), await upload(off, m, 'pan_card'), await resend(off, m)]) {
         expect(errCode(r)).toBe('kyc.manual_fallback_disabled');
       }
-      expect((await notice(off, m)).body).toEqual({ notice: { reason: 'documents_unreadable', resend: null } });
+      expect((await notice(off, m)).body).toEqual({ notice: { reason: 'documents_unreadable', resend: null }, waiting: false });
     } finally {
       await teardown(off);
     }
@@ -270,7 +270,7 @@ describe.skipIf(!hasDatabase)('Story 3.16a — the re-send over HTTP (live DB)',
       await sendAll(off, m);
       expect((await resend(off, m)).status).toBe(200);
       (off.deps.config.digilocker as { manualFallbackEnabled: boolean }).manualFallbackEnabled = false;
-      expect((await notice(off, m)).body).toEqual({ notice: { reason: 'documents_unreadable', resend: 'sent' } });
+      expect((await notice(off, m)).body).toEqual({ notice: { reason: 'documents_unreadable', resend: 'sent' }, waiting: false });
     } finally {
       await teardown(off);
     }

@@ -5,7 +5,8 @@
 //   · (a) "Membership fee": lock-in-or-past with `paid: false` ⇒ shown, opens `(fee)/joining-fee`; paid ⇒ nothing;
 //   · (b) "Finish joining" — REWRITTEN by Story 3.18 (DL1): any member whose next step is not `null` (`pending-kyc` and
 //     `pending-fee`, the fee switch ON and OFF) ⇒ shown, opening `/(signup)/<nextStep>`; `null`, loading or failed ⇒ nothing;
-//   · the widget: `lock_in.rationale_unpaid` iff `paid: false`; today's line otherwise — also while loading / failed;
+//   · the widget: `lock_in.rationale_unpaid` iff `paid: false`; the payer's line iff `paid: true`; ⛔ line while loading / failed
+//     (Story 3.14, `-582` item 9 — 3.17 W8: the payer's line is never shown to a member who did not pay);
 //   · paying on `(fee)/joining-fee` invalidates both reads: the card disappears and the widget's line changes, ⛔ a restart.
 import '@testing-library/jest-dom/vitest'
 import { existsSync, readFileSync } from 'node:fs'
@@ -390,17 +391,37 @@ describe('Story 3.17 — the lock-in widget’s line (DL6 (c))', () => {
     expect(screen.getByText(tr('lock_in.rationale'))).toBeInTheDocument()
   })
 
-  it('while the status is LOADING, and once it has FAILED ⇒ today’s line (a payer’s screen never changes)', async () => {
+  // Story 3.14 (`-582` item 9; 3.17 W8 — an EXPECTED edit of 3.17's I1 leg): ⛔ explanation line until the read says which member
+  // this is. The rest of the widget (title, countdown, the date) shows as before — the control.
+  it('while the status is LOADING, and once it has FAILED ⇒ ⛔ explanation line (neither), the widget itself still shown', async () => {
     mock.lockIn.mockResolvedValue(LOCKED)
     mock.status.mockImplementationOnce(() => never<Status>())
     const { unmount } = app(createElement(LockInClockWidget))
-    expect(await screen.findByText(tr('lock_in.rationale'))).toBeInTheDocument()
+    expect(await screen.findByText(tr('lock_in.title'))).toBeInTheDocument()
+    expect(screen.queryByText(tr('lock_in.rationale'))).toBeNull()
+    expect(screen.queryByText(tr('lock_in.rationale_unpaid'))).toBeNull()
     unmount()
     client.clear()
     mock.status.mockRejectedValue(new Error('down'))
     app(createElement(LockInClockWidget))
     await waitFor(() => expect(client.getQueryState(['member', 'vyawastha-shulk-status'])?.status).toBe('error'))
-    expect(screen.getByText(tr('lock_in.rationale'))).toBeInTheDocument()
+    expect(screen.getByText(tr('lock_in.title'))).toBeInTheDocument()
+    expect(screen.queryByText(tr('lock_in.rationale'))).toBeNull()
+    expect(screen.queryByText(tr('lock_in.rationale_unpaid'))).toBeNull()
+  })
+
+  it('Story 3.14 (`-584` Q2 (a)) — the ruled words through the real `t()`: "Lock-in ends on" and the colleagues’-support sentence (en + hi)', async () => {
+    expect(tr('lock_in.unlock_date_label')).toBe('Lock-in ends on')
+    expect(tr('lock_in.rationale')).toBe(
+      "Your one-time membership fee is held during the lock-in period. This keeps the pool fair for every member. Once the lock-in has ended and the Trust has confirmed who you are, your family can receive your colleagues' support.",
+    )
+    mock.locale = 'hi'
+    expect(tr('lock_in.unlock_date_label')).toBe('लॉक-इन अवधि समाप्त होने की तिथि')
+    expect(tr('lock_in.rationale')).toContain('लॉक-इन अवधि समाप्त होने और ट्रस्ट द्वारा आपकी पहचान की पुष्टि हो जाने के बाद, आपके परिवार को साथियों का सहयोग मिल सकेगा।')
+    mock.lockIn.mockResolvedValue(LOCKED)
+    mock.status.mockResolvedValue(st({ paid: true }))
+    app(createElement(LockInClockWidget))
+    expect(await screen.findByText(new RegExp('^लॉक-इन अवधि समाप्त होने की तिथि '))).toBeInTheDocument()
   })
 })
 

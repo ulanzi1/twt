@@ -53,7 +53,8 @@ describe('Story 3.17 — the new keys resolve to the approved words (en + hi)', 
   }
 
   it('⛔ the card and widget words promise eligibility or say "optional" (they must stay true if the fee is required again) — in ENGLISH and in HINDI (R16)', () => {
-    const CARD_KEYS = ['fee_later.card_title', 'fee_later.card_body', 'fee_later.card_cta', 'lock_in.rationale_unpaid']
+    // Story 3.14 (`-584` Q2 (a); 3.17 W25) — the lock-in label is now promise-free in BOTH languages ("Lock-in ends on"), so it joins.
+    const CARD_KEYS = ['fee_later.card_title', 'fee_later.card_body', 'fee_later.card_cta', 'lock_in.rationale_unpaid', 'lock_in.unlock_date_label']
     // The patterns BITE — the SAME constants the guard below uses, each exercised on a string that says what it forbids (an
     // alternative that matches nothing guards nothing; delete one from the constant and its control goes red).
     expect('The fee is optional; you will be eligible for cover').toMatch(PROMISE_EN)

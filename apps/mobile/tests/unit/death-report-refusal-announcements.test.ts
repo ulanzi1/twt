@@ -59,7 +59,8 @@ vi.mock('@twt/i18n/react', async () => {
   // real hook does), and the words are locale-DISTINCT — an echo `t` would make the "t / words in the deps" mutation an equivalent mutant.
   return { useLocale: () => ({ locale: mock.locale }), useT: () => (key: string) => t(key, undefined, { locale: mock.locale as 'en' | 'hi' }) }
 })
-vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }) }))
+// Story 3.14 — the withdrawal screen now reads the fee status (`-584` Q2 (c1)); a read that has not settled ⇒ today's words.
+vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }), useQuery: () => ({ isSuccess: false, data: undefined }) }))
 vi.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => ({ back: vi.fn() }) }))
 vi.mock('../../lib/session-context', () => ({ useSession: () => ({ session: { memberId: 'm-1' }, signOut: vi.fn() }) }))
 vi.mock('../../components/life-events/draft-store', () => ({ loadDraft: () => null, clearDraft: vi.fn(), saveDraft: vi.fn() }))

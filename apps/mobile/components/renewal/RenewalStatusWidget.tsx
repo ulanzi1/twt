@@ -7,6 +7,10 @@
 // days_until_lapse > 91 and is suppressed). Never-paid / pre-lock-in members (paid_through null) and
 // freshly-renewed members (valid_through ~ +365d) render nothing. Fail-soft: a loading/error/absent
 // status renders nothing — the home content below stays untouched (mirrors the 3.7 widget).
+// ⭐ Story 3.14 (`2026-12-12-584` Q2 (c2), Trustee-ratified): ⛔ renewal card while the Pariwar's joining fee is OPTIONAL — nobody
+// lapses then (`-524` item 6: ⛔ grace, ⛔ reminders), so "Your membership has lapsed" would be untrue for a member who is still
+// covered. Shown ONLY once the fee-status read SUCCEEDED with `feeOptional: false` (loading / failed ⇒ nothing — fail-soft as
+// above). The member can still pay from the "Membership fee" card.
 //
 // ── Tone (UX spec lines 973/977-979) ────────────────────────────────────────────────────────────────
 // Calm passbook strip, same register as the 3.7 lock-in widget: hairline rules, no red, NO urgency
@@ -22,6 +26,7 @@ import { useLocale, useT } from '@twt/i18n/react'
 import { useRouter } from 'expo-router'
 import { Button, Paragraph, Text, YStack } from 'tamagui'
 
+import { useVyawasthaShulkStatusQuery } from '../fee/useVyawasthaShulkStatusQuery'
 import { useRenewalStatusQuery } from './useRenewalStatusQuery'
 
 /** The renewal-due window: once now ≥ valid_through, days_until_lapse ≤ 91 (the grace span). */
@@ -46,7 +51,13 @@ export function RenewalStatusWidget() {
   const t = useT()
   const { locale } = useLocale()
   const { data } = useRenewalStatusQuery()
+  const feeStatus = useVyawasthaShulkStatusQuery()
   const router = useRouter()
+
+  // Story 3.14 (`-584` Q2 (c2)) — only where the fee is REQUIRED, and only once that is KNOWN.
+  if (!feeStatus.isSuccess || feeStatus.data.feeOptional) {
+    return null
+  }
 
   // Self-suppress unless the member has paid AND renewal is due (AC2/AC4). Fail-soft on
   // loading/error/absent — render nothing, leave the home content untouched.
@@ -101,7 +112,7 @@ export function RenewalStatusWidget() {
         {statusLine}
       </Paragraph>
 
-      {/* Covered-through date — operational figure, Latin numerals. */}
+      {/* "Membership valid until" date (`-584` Q2 (d2)) — operational figure, Latin numerals. */}
       <Text fontFamily="$body" fontSize="$2" color="$colorPress" accessibilityRole="text">
         {`${t('renewal.paid_through_label')} ${formatDate(data.paid_through, locale)}`}
       </Text>

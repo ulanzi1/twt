@@ -23,6 +23,7 @@ import { Button, H2, Input, Paragraph, Spinner, Text, YStack } from 'tamagui'
 import { memberAuth } from '../../lib/member-api'
 import { useStepUpGate } from '../../components/life-events/useStepUpGate'
 import { formatWithdrawalDate } from '../../components/withdrawal/format-date'
+import { useVyawasthaShulkStatusQuery } from '../../components/fee/useVyawasthaShulkStatusQuery'
 import { useSession } from '../../lib/session-context'
 import { withdrawalErrorKey } from '../../lib/death-report-copy'
 import { AnnouncedText } from '../../components/peer-request/announce'
@@ -38,6 +39,12 @@ export default function WithdrawalScreen() {
   const router = useRouter()
   const { signOut } = useSession()
   const stepUp = useStepUpGate('withdrawal')
+  // ⭐ Story 3.14 (`2026-12-12-584` Q2 (c1), Trustee-ratified) — a member who NEVER paid the joining fee reads the leaving words
+  // WITHOUT the ₹110 sentence (it would be untrue: nothing is forfeited). ONLY once the status read SUCCEEDED with `paid: false`;
+  // while it is loading or has failed, today's words — on a consent screen the loss is never hidden from a member who did pay
+  // (the author's choice for an unruled state; the cost: a never-paid member on a failed read sees the ₹110 line).
+  const feeStatus = useVyawasthaShulkStatusQuery()
+  const neverPaid = feeStatus.isSuccess && feeStatus.data.paid === false
 
   const [stage, setStage] = useState<Stage>('ack')
   const [reasonCode, setReasonCode] = useState<string | null>(null)
@@ -110,7 +117,7 @@ export default function WithdrawalScreen() {
           {stage === 'ack' ? (
             <YStack gap="$4">
               <H2>{t('withdrawal.ack_title')}</H2>
-              <Paragraph color="$colorPress">{t('withdrawal.ack_body')}</Paragraph>
+              <Paragraph color="$colorPress">{t(neverPaid ? 'withdrawal.ack_body_unpaid' : 'withdrawal.ack_body')}</Paragraph>
               <Button
                 theme="accent"
                 height={56}
@@ -181,7 +188,7 @@ export default function WithdrawalScreen() {
           {stage === 'confirm' ? (
             <YStack gap="$4">
               <H2>{t('withdrawal.confirm_title')}</H2>
-              <Paragraph color="$colorPress">{t('withdrawal.confirm_body')}</Paragraph>
+              <Paragraph color="$colorPress">{t(neverPaid ? 'withdrawal.confirm_body_unpaid' : 'withdrawal.confirm_body')}</Paragraph>
               {error ? <AnnouncedText text={error} kind="error" color="#C0392B" /> : null}
               {stepUp.needsOtp ? (
                 <YStack gap="$3">

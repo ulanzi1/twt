@@ -23,6 +23,7 @@ import type { MemberValidityPayloadDto } from '@twt/contracts';
 
 import {
   CONCEALMENT_REVIEW_FLAG,
+  IDENTITY_CONFIRMATION_PENDING_FLAG,
   DETAIL_KEYS,
   HEADLINE_KEYS,
   SECTION_TITLE_KEYS,
@@ -57,6 +58,10 @@ export interface PresenterOptions {
  *   4. expired-renewable — not valid (or valid-but-inactive) with a renewal path: paid before + in grace
  *                          or lapsed-unpaid (renewal restores to active).
  *   5. pending-onboarding — the residual: never paid / mid-signup (no renewal path because never active).
+ *   ⭐ Story 3.14 (`-584` Q2 (b) A) — awaiting-identity-confirmation: the lock-in has ended and staff have not yet confirmed a
+ *      typed-in identity (the validity service's `identity_confirmation_pending` flag). Checked AFTER the terminated and
+ *      suspended standings (they outrank it) and BEFORE the expired arms — without it this member read "Expired — you can
+ *      renew" (ever paid) or "Pending onboarding", both untrue.
  *
  * ── Story 10.10: moderation is the SECOND producer of `suspended-with-reason` ────────────────────
  * Until now that state was derived from `concealmentFlagged` ALONE — an orphan producer the story
@@ -85,6 +90,7 @@ export function deriveHeadlineState(payload: MemberValidityPayloadDto): Headline
     return standingWithheld ? 'suspended-with-reason' : 'active';
   }
   if (standingWithheld) return 'suspended-with-reason';
+  if (specialFlags.includes(IDENTITY_CONFIRMATION_PENDING_FLAG)) return 'awaiting-identity-confirmation';
 
   const everPaid = vyawasthaShulkStatus.paidThrough !== null;
 
@@ -420,7 +426,7 @@ export function buildMemberStatusViewModel(
     status:
       headlineState === 'active'
         ? 'ok'
-        : headlineState === 'pending-onboarding'
+        : headlineState === 'pending-onboarding' || headlineState === 'awaiting-identity-confirmation'
           ? 'info'
           : 'fail',
     // The moderation prose is deliberately NOT duplicated here: `moderationNotice` is the one

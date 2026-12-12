@@ -422,7 +422,7 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the staff review of uploaded photo
     expect(events).toContain('member.identity_validation_recorded');
     const token = signAccessToken(app, { memberId: w.memberId, pariwarId: w.pariwarId, deviceId: 'test-device' }, 15 * 60 * 1000);
     const notice = await app.inject({ method: 'GET', url: '/api/v1/member/identity-check-notice', headers: { authorization: `Bearer ${token}`, origin: 'http://localhost:3001' } });
-    expect(j(notice)).toEqual({ notice: { reason: 'aadhaar_number_visible', resend: null } }); // Story 3.16a (AC 10): `resend` required
+    expect(j(notice)).toEqual({ notice: { reason: 'aadhaar_number_visible', resend: null }, waiting: false }); // Story 3.16a (AC 10): `resend` required
     expect(await persisted('admin_identity_check.identity_document_destroyed', w.memberId)).toHaveLength(1);
     // idempotent on the key; a second destroy finds no held Aadhaar photo (409)
     expect(j(await post(client, destroyUrl(w), { note: 'again' }, key))).toEqual(j(r));
@@ -951,7 +951,7 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the staff review of uploaded photo
     expect((await client.inject({ method: 'GET', url: linkUrl(w, w.docs.selfie) })).statusCode).toBe(200);
     expect(td.identityDocumentStorage.signedUrlCalls.slice(before)).toEqual([{ key: w.keys.selfie, ttlSeconds: 300 }]); // the EARLIER set's object
     expect(await persisted('admin_identity_check.identity_document_viewed', w.memberId)).toHaveLength(2); // audited as today
-    expect(await noticeOf(w)).toEqual({ notice: { reason: 'documents_unreadable', resend: 'sent' } });
+    expect(await noticeOf(w)).toEqual({ notice: { reason: 'documents_unreadable', resend: 'sent' }, waiting: false });
     const validations = async () => (await td.pool.query(`SELECT 1 FROM member_identity_validations WHERE member_id = $1`, [w.memberId])).rows.length;
     const n = await validations();
     const r = await post(client, destroyUrl(w), { document_id: w.docs.aadhaar_masked, note: 'The old photo showed the whole number' });
@@ -960,7 +960,7 @@ describe.skipIf(!hasDatabase)('Story 3.16 — the staff review of uploaded photo
     expect(await docStatus(w.docs.aadhaar_masked)).toEqual({ destroyed_reason: 'aadhaar_number_visible' });
     expect(await docStatus(sent.docs.aadhaar_masked)).toEqual({ destroyed_reason: null }); // the CURRENT Aadhaar is untouched
     expect(await validations()).toBe(n);
-    expect(await noticeOf(w)).toEqual({ notice: { reason: 'documents_unreadable', resend: 'sent' } });
+    expect(await noticeOf(w)).toEqual({ notice: { reason: 'documents_unreadable', resend: 'sent' }, waiting: false });
     // the control: the CURRENT set's Aadhaar writes the record, as before
     const cur = await post(client, destroyUrl(w), { document_id: sent.docs.aadhaar_masked, note: 'Whole number' });
     expect(j(cur)).toMatchObject({ record_written: true });

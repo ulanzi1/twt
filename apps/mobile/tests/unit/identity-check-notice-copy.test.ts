@@ -26,6 +26,9 @@ const APPROVED = {
   en: {
     "identity_check.notice.title":
       "We could not confirm your identity yet",
+    // Story 3.14 (`2026-12-12-584` Q2 (b) A, Trustee-ratified — an EXPECTED edit): the waiting card's title.
+    "identity_check.waiting.title":
+      "Your family can receive your colleagues' support once your identity is confirmed",
     "identity_check.notice.reason.details_do_not_match":
       "Reason: the details on your photo ID did not match the details you gave when you joined.",
     "identity_check.notice.reason.photo_does_not_match":
@@ -58,6 +61,9 @@ const APPROVED = {
   hi: {
     "identity_check.notice.title":
       "आपकी पहचान की पुष्टि अभी नहीं हो सकी",
+    // Story 3.14 (`-584` Q2 (b) A — an EXPECTED edit).
+    "identity_check.waiting.title":
+      "पहचान की पुष्टि के बाद आपके परिवार को साथियों का सहयोग मिल सकेगा",
     "identity_check.notice.reason.details_do_not_match":
       "कारण: आपके फ़ोटो पहचान पत्र का विवरण, जुड़ते समय दिए गए आपके विवरण से मेल नहीं खाया।",
     "identity_check.notice.reason.photo_does_not_match":

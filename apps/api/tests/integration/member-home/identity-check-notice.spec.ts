@@ -132,18 +132,18 @@ describe.skipIf(!hasDatabase)('Story 3.13a — GET /api/v1/member/identity-check
 
       const mine = await get(t, { token: token(t, told, pariwarId) });
       expect(mine.status).toBe(200);
-      expect(mine.body).toEqual({ notice: { reason: 'details_do_not_match', resend: null } });
+      expect(mine.body).toEqual({ notice: { reason: 'details_do_not_match', resend: null }, waiting: false });
       expect(mine.headers['cache-control']).toBe('no-store'); // R2-P4 — the reason is personal data: ⛔ an HTTP cache
 
       const theirs = await get(t, { token: token(t, neighbour, pariwarId) });
       expect(theirs.status).toBe(200);
-      expect(theirs.body).toEqual({ notice: null });
+      expect(theirs.body).toEqual({ notice: null, waiting: false });
       expect(theirs.headers['cache-control']).toBe('no-store'); // set on `null` too — ⛔ a header only when there is a notice
 
       // Each member sees their OWN reason once both have one.
       await recordNotConfirmed(t, pariwarId, neighbour, 'member_not_reached');
-      expect((await get(t, { token: token(t, neighbour, pariwarId) })).body).toEqual({ notice: { reason: 'member_not_reached', resend: null } });
-      expect((await get(t, { token: token(t, told, pariwarId) })).body).toEqual({ notice: { reason: 'details_do_not_match', resend: null } });
+      expect((await get(t, { token: token(t, neighbour, pariwarId) })).body).toEqual({ notice: { reason: 'member_not_reached', resend: null }, waiting: false });
+      expect((await get(t, { token: token(t, told, pariwarId) })).body).toEqual({ notice: { reason: 'details_do_not_match', resend: null }, waiting: false });
     } finally {
       await teardown(t);
     }
@@ -167,7 +167,7 @@ describe.skipIf(!hasDatabase)('Story 3.13a — GET /api/v1/member/identity-check
       const res = await get(t, { token: token(t, memberId, pariwarId) });
       expect(res.status).toBe(200);
       // Story 3.16a (AC 10 — an EXPECTED edit): the notice carries the closed `resend` code beside the reason.
-      expect(allKeys(res.body).sort()).toEqual(['notice', 'reason', 'resend']);
+      expect(allKeys(res.body).sort()).toEqual(['notice', 'reason', 'resend', 'waiting']); // Story 3.14 — `waiting` (an EXPECTED edit)
       expect(res.raw).not.toContain(NOTE_MARKER);
       expect(res.raw).not.toContain(RECORDER_MARKER);
       expect(res.raw).not.toMatch(/ciphertext|decided|validation|evidence|document/i);
@@ -182,7 +182,7 @@ describe.skipIf(!hasDatabase)('Story 3.13a — GET /api/v1/member/identity-check
       const pariwarId = randomUUID();
       const memberId = await seedMember(t, pariwarId);
       await recordNotConfirmed(t, pariwarId, memberId, 'details_do_not_match');
-      expect((await get(t, { token: token(t, memberId, pariwarId) })).body).toEqual({ notice: { reason: 'details_do_not_match', resend: null } });
+      expect((await get(t, { token: token(t, memberId, pariwarId) })).body).toEqual({ notice: { reason: 'details_do_not_match', resend: null }, waiting: false });
       await inScope(t, pariwarId, (s) =>
         memberDomain.recordIdentityValidation(s.client, {
           pariwarId: ids.pariwarId(pariwarId),
@@ -197,7 +197,7 @@ describe.skipIf(!hasDatabase)('Story 3.13a — GET /api/v1/member/identity-check
           route: 'in_person',
         }),
       );
-      expect((await get(t, { token: token(t, memberId, pariwarId) })).body).toEqual({ notice: null });
+      expect((await get(t, { token: token(t, memberId, pariwarId) })).body).toEqual({ notice: null, waiting: false });
     } finally {
       await teardown(t);
     }
@@ -244,5 +244,87 @@ describe.skipIf(!hasDatabase)('Story 3.13a — GET /api/v1/member/identity-check
       }
       await teardown(t);
     }
+  });
+
+  // ── Story 3.14 (`2026-12-12-584` Q2 (b) A) — `waiting`: the member waits, after their lock-in, for staff to confirm them ──────
+  describe('Story 3.14 — `waiting`', () => {
+    async function toPendingValid(t: TestApp, pariwarId: string, memberId: string): Promise<void> {
+      await inScope(t, pariwarId, (s) =>
+        memberDomain.projectMemberState(s.client, {
+          memberId: ids.memberId(memberId), pariwarId: ids.pariwarId(pariwarId), eventType: 'member.lock_in_expired', actorId: null,
+          payload: { from_state: 'lock-in', to_state: 'pending-valid', trigger: 'lock_in_expired', actor: 'system', kyc_verified: false },
+        }),
+      );
+    }
+    const bodyOf = async (t: TestApp, memberId: string, pariwarId: string) => (await get(t, { token: token(t, memberId, pariwarId) })).body;
+
+    it('⭐ pending-valid, typed in, unchecked ⇒ `{ notice: null, waiting: true }`; the same member in lock-in ⇒ `waiting: false`', async () => {
+      const t = await createTestApp();
+      try {
+        const p = randomUUID();
+        const m = await seedMember(t, p);
+        expect(await bodyOf(t, m, p)).toEqual({ notice: null, waiting: false }); // lock-in — not yet waiting
+        await toPendingValid(t, p, m);
+        expect(await bodyOf(t, m, p)).toEqual({ notice: null, waiting: true });
+      } finally {
+        await teardown(t);
+      }
+    });
+
+    it('a member staff could ⛔ confirm sees the notice ONLY ⇒ `waiting: false` beside it', async () => {
+      const t = await createTestApp();
+      try {
+        const p = randomUUID();
+        const m = await seedMember(t, p);
+        await toPendingValid(t, p, m);
+        await recordNotConfirmed(t, p, m, 'member_not_reached');
+        expect(await bodyOf(t, m, p)).toEqual({ notice: { reason: 'member_not_reached', resend: null }, waiting: false });
+      } finally {
+        await teardown(t);
+      }
+    });
+
+    it('⛔ waiting for a member reported dead, a removed (terminated) member, or one staff confirmed', async () => {
+      const t = await createTestApp();
+      try {
+        const p = randomUUID();
+        const dead = await seedMember(t, p);
+        const removed = await seedMember(t, p);
+        const confirmed = await seedMember(t, p);
+        for (const m of [dead, removed, confirmed]) await toPendingValid(t, p, m);
+        // A standing death report (a claim naming them, seeded as the superuser — the 6.38 fixture shape).
+        const c = await t.pool.connect();
+        try {
+          await c.query('BEGIN');
+          await c.query(`SET LOCAL app.claim_state_writer = 'on'`);
+          await c.query(
+            `INSERT INTO claims (claim_case_id, pariwar_id, deceased_member_id, intake_channels, current_state, state_event_version)
+             VALUES ($1, $2, $3, ARRAY['member_app']::claim_intake_channel[], 'intake_pending', 1)`,
+            [randomUUID(), p, dead],
+          );
+          // Removed = suspended THEN terminated (the overlay refuses `terminate` from `none` — `_death-report-fixture.ts` `terminate`).
+          for (const type of ['member.moderation.suspended', 'member.moderation.terminated']) {
+            await c.query(
+              `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
+               VALUES ($1, $2, $3::jsonb, (SELECT max(event_version) + 1 FROM events_log WHERE stream_id = $1), NULL, $4)`,
+              [removed, type, JSON.stringify({ reason_code: 'conduct', actor: 'trustee' }), p],
+            );
+          }
+          await c.query('COMMIT');
+        } finally {
+          c.release();
+        }
+        // Staff confirm: `pending-valid` ⇒ `kyc_completed` ⇒ active.
+        await inScope(t, p, (s) =>
+          memberDomain.recordIdentityValidation(s.client, {
+            pariwarId: ids.pariwarId(p), memberId: ids.memberId(confirmed), outcome: 'confirmed', evidenceKind: 'photo_id_in_person',
+            documentKind: 'voter_id', notConfirmedReason: null, noteCiphertext: null, actorId: randomUUID(), actorDisplay: 'Asha', route: 'in_person',
+          }),
+        );
+        for (const m of [dead, removed, confirmed]) expect(await bodyOf(t, m, p), m).toEqual({ notice: null, waiting: false });
+      } finally {
+        await teardown(t);
+      }
+    });
   });
 });

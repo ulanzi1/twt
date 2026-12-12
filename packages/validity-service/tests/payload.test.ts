@@ -8,6 +8,7 @@ import type { member } from '@twt/domain';
 import { describe, expect, it } from 'vitest';
 
 import {
+  IDENTITY_CONFIRMATION_PENDING_FLAG,
   assemblePayload,
   computeValidityPayloadHash,
   deriveIsActive,
@@ -387,5 +388,31 @@ describe('validity_payload_hash — byte-stability + replay-key semantics (AC2)'
     const { validityPayloadHash, ...rest } = assemblePayload(baseInput());
     // Recomputing over the rest (minus the hash field) reproduces the stamped hash.
     expect(computeValidityPayloadHash(rest)).toBe(validityPayloadHash);
+  });
+});
+
+// ── Story 3.14 (`2026-12-12-584` Q2 (b) A) — the status signal for a member waiting for staff to confirm their identity ──────
+describe('Story 3.14 — `identity_confirmation_pending`', () => {
+  it('⭐ `pending-valid` ⇒ the flag, LAST; the coverage / roster / active answers unchanged (Q1 A — VALID_STATES stands)', () => {
+    const p = assemblePayload(baseInput({ memberState: 'pending-valid' }));
+    expect(p.specialFlags.at(-1)).toBe(IDENTITY_CONFIRMATION_PENDING_FLAG);
+    expect(p.specialFlags.filter((f) => f === IDENTITY_CONFIRMATION_PENDING_FLAG)).toHaveLength(1);
+    expect({ isValid: p.isValid, isAssignable: p.isAssignable, isActive: p.isActive }).toEqual({ isValid: false, isAssignable: false, isActive: false });
+  });
+
+  it.each(['lock-in', 'active', 'active-in-grace', 'lapsed-unpaid', 'withdrawn', 'pending-fee'] as const)('`%s` ⇒ ⛔ flag', (memberState) => {
+    expect(assemblePayload(baseInput({ memberState })).specialFlags).not.toContain(IDENTITY_CONFIRMATION_PENDING_FLAG);
+  });
+
+  it('it never moves an existing flag: a suspended `pending-valid` member reads [moderation flag, identity flag]', () => {
+    const p = assemblePayload(baseInput({ memberState: 'pending-valid', moderationOverlay: { status: 'suspended', reasonCode: 'r14-forgery' } as never }));
+    expect(p.specialFlags).toEqual(['suspended_per_r14-forgery', IDENTITY_CONFIRMATION_PENDING_FLAG]);
+  });
+
+  it('member-visible: it survives the member redaction', () => {
+    const p = assemblePayload(baseInput({ memberState: 'pending-valid' }));
+    // The member's own read (⛔ a grant, `isSelf`) — the redaction a member caller gets.
+    const self = { actorId: MEMBER, grants: [], resource: { dimension: 'pariwar', value: PARIWAR, pariwarId: PARIWAR }, isSelf: true } as never;
+    expect(redactForCaller(p, self).specialFlags).toContain(IDENTITY_CONFIRMATION_PENDING_FLAG);
   });
 });

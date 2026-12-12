@@ -16,6 +16,7 @@ import {
   deriveHeadlineState,
   CONCEALMENT_REVIEW_FLAG,
 } from '../../src/member-status/index.js';
+import { HEADLINE_KEYS, IDENTITY_CONFIRMATION_PENDING_FLAG } from '../../src/member-status/i18n-keys.js';
 
 /** A baseline "fully active" canonical payload; tests override the fields under test. */
 function basePayload(over: Partial<MemberValidityPayloadDto> = {}): MemberValidityPayloadDto {
@@ -344,3 +345,39 @@ describe('buildMemberStatusViewModel', () => {
     expect(retirement.status).toBe('unavailable');
   });
 });
+
+// ── Story 3.14 (`2026-12-12-584` Q2 (b) A) — "Waiting for identity confirmation" ──────────────────────────────────────────────
+describe('Story 3.14 — awaiting-identity-confirmation', () => {
+  // A `pending-valid` payload as the validity service assembles it: not valid, not active, lock-in over, the flag LAST.
+  const waiting = (over: Partial<MemberValidityPayloadDto> = {}) =>
+    basePayload({
+      isValid: false,
+      isActive: false,
+      isAssignable: false,
+      lockInStatus: { daysAtJoin: 15, unlockDate: '2026-11-16T10:00:00.000Z', state: 'unlocked' },
+      specialFlags: [IDENTITY_CONFIRMATION_PENDING_FLAG],
+      ...over,
+    })
+
+  it('⭐ the flag ⇒ awaiting-identity-confirmation — whether the member ever paid or not (⛔ "Expired — you can renew", ⛔ "Pending onboarding")', () => {
+    expect(deriveHeadlineState(waiting())).toBe('awaiting-identity-confirmation')
+    const neverPaid = waiting({ vyawasthaShulkStatus: { ...basePayload().vyawasthaShulkStatus, paidThrough: null } })
+    expect(deriveHeadlineState(neverPaid)).toBe('awaiting-identity-confirmation')
+    // The control: the same payload WITHOUT the flag reads as before.
+    expect(deriveHeadlineState(waiting({ specialFlags: [] }))).toBe('expired-renewable')
+  })
+
+  it('a termination and a suspension outrank it', () => {
+    expect(deriveHeadlineState(waiting({ specialFlags: ['terminated_per_conduct', IDENTITY_CONFIRMATION_PENDING_FLAG] }))).toBe('terminated-with-reason')
+    expect(deriveHeadlineState(waiting({ specialFlags: ['suspended_per_conduct', IDENTITY_CONFIRMATION_PENDING_FLAG] }))).toBe('suspended-with-reason')
+  })
+
+  it('the panel: an "info" headline with the ruled key; ⛔ appeal CTA', () => {
+    const vm = buildMemberStatusViewModel(waiting(), { variant: 'member' })
+    const headline = vm.sections.find((s) => s.id === 'headline')!
+    expect(headline.status).toBe('info')
+    expect(headline.detailKeys).toEqual([HEADLINE_KEYS['awaiting-identity-confirmation']])
+    expect(HEADLINE_KEYS['awaiting-identity-confirmation']).toBe('memberStatus.headline.awaitingIdentityConfirmation')
+    expect(vm.showAppealCta).toBe(false)
+  })
+})

@@ -21,4 +21,5 @@ export {
   DETAIL_KEYS,
   ruleExplanationKey,
   CONCEALMENT_REVIEW_FLAG,
+  IDENTITY_CONFIRMATION_PENDING_FLAG,
 } from './i18n-keys.js';

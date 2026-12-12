@@ -30,7 +30,12 @@ import {
   IDENTITY_CHECK_REASON_KEY_BY_REASON,
   IDENTITY_CHECK_SEND_PHOTOS_KEY,
 } from './identity-check-notice-keys'
-import { identityCheckNoticeReason, identityCheckNoticeResend, useIdentityCheckNoticeQuery } from './useIdentityCheckNoticeQuery'
+import {
+  identityCheckNoticeReason,
+  identityCheckNoticeResend,
+  identityCheckWaiting,
+  useIdentityCheckNoticeQuery,
+} from './useIdentityCheckNoticeQuery'
 
 /** The help-form route the card opens (DL8) — `kyc-trouble` is the helpdesk's "KYC or verification help" category. */
 export const IDENTITY_CHECK_HELP_HREF = { pathname: '/(helpdesk)/new', params: { category: 'kyc-trouble' } } as const
@@ -43,7 +48,7 @@ export function IdentityCheckNoticeCard(): React.ReactElement | null {
   const router = useRouter()
   const q = useIdentityCheckNoticeQuery()
   const reason = identityCheckNoticeReason(q)
-  if (reason === null) return null
+  if (reason === null) return identityCheckWaiting(q) ? <WaitingCard /> : null
   const resend = reason === 'documents_unreadable' ? identityCheckNoticeResend(q) : null
   if (resend !== null) return <ResendCard resend={resend} />
   const title = t('identity_check.notice.title')
@@ -67,6 +72,45 @@ export function IdentityCheckNoticeCard(): React.ReactElement | null {
         </Text>
         <Text fontFamily="$body" fontSize="$2" color="$color">
           {reasonLine}
+        </Text>
+        <Text fontFamily="$body" fontSize="$2" color="$colorPress">
+          {how}
+        </Text>
+        <Text fontFamily="$body" fontSize="$3" fontWeight="500" color="$color" textDecorationLine="underline">
+          {action}
+        </Text>
+      </YStack>
+    </Button>
+  )
+}
+
+/**
+ * ⭐ Story 3.14 (`2026-12-12-584` Q2 (b) A, Trustee-ratified) — the member's lock-in has ended and they wait for the Trust's staff
+ * to confirm a typed-in identity. The ruled title (*"Your family can receive your colleagues' support once your identity is
+ * confirmed"*), then the words approved on 26 November (`-508` Q1 A — the "how" line and "Ask for help"). DL10's shape: the WHOLE
+ * card is ONE button, its label = title + how + action, read ONCE. The server decides who waits (`waiting` — ⛔ a death report,
+ * ⛔ removed, still checkable); a member staff could ⛔ confirm sees the notice card instead (the caller's order).
+ */
+function WaitingCard(): React.ReactElement {
+  const t = useT()
+  const router = useRouter()
+  const title = t('identity_check.waiting.title')
+  const how = t('identity_check.notice.how')
+  const action = t('identity_check.notice.ask_help')
+  return (
+    <Button
+      unstyled
+      onPress={() => router.push(IDENTITY_CHECK_HELP_HREF)}
+      accessible={true}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${how} ${action}`}
+      px={16}
+      py={12}
+      testID="identity-check-waiting-card"
+    >
+      <YStack gap={4} width="100%">
+        <Text fontFamily="$body" fontSize="$4" fontWeight="500" color="$color">
+          {title}
         </Text>
         <Text fontFamily="$body" fontSize="$2" color="$colorPress">
           {how}

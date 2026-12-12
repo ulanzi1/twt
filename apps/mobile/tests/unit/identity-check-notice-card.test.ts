@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { t as realT } from '@twt/i18n'
 import { IDENTITY_CHECK_NOT_CONFIRMED_REASONS } from '@twt/contracts'
 
-type Notice = { notice: { reason: string; resend?: 'available' | 'sent' | null } | null }
+type Notice = { notice: { reason: string; resend?: 'available' | 'sent' | null } | null; waiting?: boolean }
 
 const mock = vi.hoisted(() => ({
   session: { memberId: 'm-1', pariwarId: 'p-1' } as { memberId: string; pariwarId: string } | null,
@@ -461,5 +461,59 @@ describe('Story 3.16a — the re-send card (DL10)', () => {
       r.unmount()
       client.clear()
     }
+  })
+})
+
+// ── Story 3.14 (`2026-12-12-584` Q2 (b) A) — the WAITING card ────────────────────────────────────────────────────────────
+describe('Story 3.14 — the waiting card (`waiting: true`, ⛔ notice)', () => {
+  const waitingCard = () => screen.queryByTestId('identity-check-waiting-card')
+
+  it.each(['en', 'hi'] as const)('⭐ renders the ruled title, the 26 November "how" line and "Ask for help" through the real `t()` (%s); ONE button, read once', async (locale) => {
+    mock.locale = locale
+    mock.get.mockResolvedValue({ notice: null, waiting: true })
+    app()
+    await waitFor(() => expect(waitingCard()).not.toBeNull())
+    const title = tr('identity_check.waiting.title', locale)
+    const how = tr('identity_check.notice.how', locale)
+    const action = tr('identity_check.notice.ask_help', locale)
+    expect(waitingCard()).toHaveTextContent(title)
+    expect(waitingCard()).toHaveTextContent(how)
+    expect(waitingCard()).toHaveAttribute('aria-label', `${title}. ${how} ${action}`)
+    expect(waitingCard()).toHaveAttribute('data-accessible', 'true')
+    expect(card()).toBeNull()
+    fireEvent.click(waitingCard()!)
+    expect(mock.push).toHaveBeenCalledWith(IDENTITY_CHECK_HELP_HREF)
+  })
+
+  it('the ruled words, verbatim (`-584` Q2 (b) A)', () => {
+    expect(tr('identity_check.waiting.title', 'en')).toBe("Your family can receive your colleagues' support once your identity is confirmed")
+    expect(tr('identity_check.waiting.title', 'hi')).toBe('पहचान की पुष्टि के बाद आपके परिवार को साथियों का सहयोग मिल सकेगा')
+  })
+
+  it('a notice wins: a member staff could ⛔ confirm sees the notice card ONLY (even if a server sent `waiting: true`)', async () => {
+    mock.get.mockResolvedValue({ notice: { reason: 'member_not_reached', resend: null }, waiting: true })
+    app()
+    await waitFor(() => expect(card()).not.toBeNull())
+    expect(waitingCard()).toBeNull()
+  })
+
+  it('NOTHING for `waiting: false`, a MISSING `waiting`, or a failed read', async () => {
+    mock.get.mockResolvedValueOnce({ notice: null, waiting: false })
+    const a = app()
+    await waitFor(() => expect(mock.get).toHaveBeenCalled())
+    await act(async () => undefined)
+    expect(a.container).toBeEmptyDOMElement()
+    a.unmount()
+    client.clear()
+    mock.get.mockResolvedValueOnce(NONE)
+    const b = app()
+    await act(async () => undefined)
+    expect(b.container).toBeEmptyDOMElement()
+    b.unmount()
+    client.clear()
+    mock.get.mockRejectedValue(new Error('503'))
+    const c = app()
+    await waitFor(() => expect(mock.get).toHaveBeenCalledTimes(4)) // one read + its one retry, after the two above
+    expect(c.container).toBeEmptyDOMElement()
   })
 })

@@ -35,6 +35,8 @@ const EN: Record<string, string> = {
   'memberStatus.headline.terminatedWithReason': 'Membership ended',
   'memberStatus.headline.expiredRenewable': 'Expired — renewable',
   'memberStatus.headline.expiredNotRenewable': 'Expired — not renewable',
+  // Story 3.14 (`-584` Q2 (b) A) — the member's ruled words; staff read the same line.
+  'memberStatus.headline.awaitingIdentityConfirmation': 'Waiting for identity confirmation',
   // Section titles
   'memberStatus.section.headline': 'Membership status',
   'memberStatus.section.vyawasthaShulk': 'Vyawastha Shulk',

@@ -25,5 +25,14 @@ export const MemberIdentityCheckNotice = z
   .strict();
 export type MemberIdentityCheckNotice = z.output<typeof MemberIdentityCheckNotice>;
 
-export const MemberIdentityCheckNoticeResponse = z.object({ notice: MemberIdentityCheckNotice.nullable() }).strict();
+/**
+ * Story 3.14 (`2026-12-12-584` Q2 (b) A) — `waiting` (REQUIRED): `true` ⇔ ⛔ notice AND the member waits, after their lock-in,
+ * for staff to confirm a typed-in identity (the domain's `readMemberIdentityConfirmationWaiting`); the app then shows the ruled
+ * "waiting" card. Always `false` beside a notice. ⚠ A new REQUIRED key on this `.strict()` envelope — ⛔ production release
+ * exists, so ⛔ compatibility shim (the 3.16a `resend` precedent above).
+ */
+export const MemberIdentityCheckNoticeResponse = z
+  .object({ notice: MemberIdentityCheckNotice.nullable(), waiting: z.boolean() })
+  .strict()
+  .refine((r) => !(r.notice !== null && r.waiting), { message: 'waiting is false beside a notice' });
 export type MemberIdentityCheckNoticeResponse = z.output<typeof MemberIdentityCheckNoticeResponse>;

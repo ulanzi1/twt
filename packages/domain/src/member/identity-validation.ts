@@ -68,6 +68,7 @@ import {
 } from '../schema/member_identity_validations.js';
 import {
   MEMBER_KYC_VERIFICATION_STRENGTHS,
+  memberKycProfiles,
   type MemberKycProfileRow,
   type MemberKycVerificationStrength,
 } from '../schema/member_kyc_profiles.js';
@@ -925,6 +926,37 @@ export type MemberIdentityCheckNoticeResend = 'available' | 'sent' | null;
 export interface MemberIdentityCheckNotice {
   readonly reason: IdentityValidationNotConfirmedReason;
   readonly resend: MemberIdentityCheckNoticeResend;
+}
+
+/**
+ * ⭐ Story 3.14 (`2026-12-12-584` Q2 (b) A, Trustee-ratified) — is this member WAITING for the Trust's staff to confirm a
+ * typed-in identity AFTER their joining lock-in ended? `true` ⇔ the member is `pending-valid` (the only way out is a staff
+ * check — DigiLocker cannot be used after joining), staff MAY still check them (DL4's `identityValidationIneligibility` —
+ * ⛔ verified, ⛔ terminated, a staff-checkable strength), and ⛔ death report stands. The app then shows the ruled card
+ * (*"Your family can receive your colleagues' support once your identity is confirmed"*). The CALLER asks only when
+ * `readMemberIdentityCheckNotice` answered `null` — a member staff could ⛔ confirm sees THAT card only (`-584` item 2 (b)).
+ * Cheap first: the projector-maintained `members.state` (one indexed row) — nearly every member is not `pending-valid` and
+ * costs that ONE statement; then the unbounded replay, the overlay and the KYC standing (plaintext columns only, ⛔ the
+ * identity ciphertext — the notice read's own discipline), and the death predicate. N4 — ⛔ lock, ⛔ write. MUST run inside
+ * the member's Pariwar-scoped transaction. Transport-free.
+ */
+export async function readMemberIdentityConfirmationWaiting(db: Db, pariwarId: PariwarId, memberId: MemberId): Promise<boolean> {
+  const cached = await db
+    .select({ state: members.state })
+    .from(members)
+    .where(and(eq(members.pariwarId, pariwarId), eq(members.memberId, memberId)))
+    .limit(1);
+  if (cached[0]?.state !== 'pending-valid') return false;
+  const state = await getCurrentMemberState(db, memberId);
+  if (state !== 'pending-valid') return false;
+  const kycRows = await db
+    .select({ verificationStrength: memberKycProfiles.verificationStrength, trusteeVerified: memberKycProfiles.trusteeVerified })
+    .from(memberKycProfiles)
+    .where(and(eq(memberKycProfiles.pariwarId, pariwarId), eq(memberKycProfiles.memberId, memberId)))
+    .limit(1);
+  const overlay = await getCurrentMemberModerationOverlay(db, memberId);
+  if (identityValidationIneligibility({ state, moderationStatus: overlay.status, kyc: kycRows[0] ?? null }) !== null) return false;
+  return !(await isDeathReportStanding(db, pariwarId, memberId));
 }
 
 /**

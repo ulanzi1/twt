@@ -15,6 +15,8 @@ export const HEADLINE_KEYS = {
   'terminated-with-reason': 'memberStatus.headline.terminatedWithReason',
   'expired-renewable': 'memberStatus.headline.expiredRenewable',
   'expired-not-renewable': 'memberStatus.headline.expiredNotRenewable',
+  // Story 3.14 (`-584` Q2 (b) A) — "Waiting for identity confirmation" / "पहचान की पुष्टि बाकी है".
+  'awaiting-identity-confirmation': 'memberStatus.headline.awaitingIdentityConfirmation',
 } as const;
 
 export const SECTION_TITLE_KEYS = {
@@ -65,6 +67,12 @@ export function ruleExplanationKey(reasonCode: string): string {
 
 /** The wire value of the State-Trustee-only concealment-review special flag (engine CONCEALMENT_REVIEW_FLAG). */
 export const CONCEALMENT_REVIEW_FLAG = 'concealment_review_required';
+
+/**
+ * Story 3.14 — the validity service's `IDENTITY_CONFIRMATION_PENDING_FLAG` (`@twt/validity-service` payload.ts), copied BY VALUE
+ * (this package depends on `@twt/contracts` only); a lockstep test in `apps/api` pins the two equal.
+ */
+export const IDENTITY_CONFIRMATION_PENDING_FLAG = 'identity_confirmation_pending';
 
 // ── Story 10.10 — the moderation special-flag protocol (`prd.md:411` form) ──────────────────────
 //

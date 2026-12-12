@@ -63,6 +63,19 @@ export function identityCheckNoticeReason(q: {
   return q.data.notice.reason
 }
 
+/**
+ * ⭐ Story 3.14 (`2026-12-12-584` Q2 (b) A) — show the "waiting for your identity confirmation" card? ONLY from a SUCCESSFUL read
+ * with ⛔ notice and `waiting: true` (DL6's rule: ⛔ `data` alone — a failed re-read hides it). A MISSING `waiting` (an older
+ * server, a fixture) is treated as `false`, as a missing `resend` is.
+ */
+export function identityCheckWaiting(q: {
+  readonly isSuccess: boolean
+  readonly data: MemberIdentityCheckNoticeResponse | undefined
+}): boolean {
+  if (!q.isSuccess || q.data === undefined || q.data.notice !== null) return false
+  return (q.data as { waiting?: unknown }).waiting === true
+}
+
 /** The member's notice — `{ notice: null }` unless staff could ⛔ confirm them and they still await a check. */
 export function useIdentityCheckNoticeQuery() {
   const { session } = useSession()

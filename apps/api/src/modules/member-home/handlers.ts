@@ -169,9 +169,12 @@ export function createMemberHomeHandlers(deps: AppDeps) {
               onError: (err) => request.log.warn({ err }, 'identity-check-notice: manual-fallback flag lookup failed, using config default'),
             })),
         });
+        // Story 3.14 (`-584` Q2 (b) A) — asked ONLY when there is no notice: a member staff could ⛔ confirm sees that card only.
+        const waiting =
+          notice === null ? await memberDomain.readMemberIdentityConfirmationWaiting(scopeTx.tx, pariwarId, ids.memberId(memberIdStr)) : false;
         ok = true;
         // N3 — mapped BY HAND: the closed reason and the closed `resend` code, ⛔ anything else the domain object might grow.
-        return { notice: notice === null ? null : { reason: notice.reason, resend: notice.resend } };
+        return { notice: notice === null ? null : { reason: notice.reason, resend: notice.resend }, waiting };
       } finally {
         await closeScopeTx(scopeTx, ok);
       }

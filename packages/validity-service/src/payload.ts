@@ -241,6 +241,15 @@ export function projectLockInStatus(
 export const RESTORATION_LOCK_IN_FLAG = 'restoration_lock_in';
 
 /**
+ * ⭐ Story 3.14 (`2026-12-12-584` Q2 (b) A, Trustee-ratified) — the member's lock-in has ended and they wait for the Trust's staff
+ * to confirm a typed-in identity (`pending-valid`). A STATUS signal only: it changes ⛔ `isValid` / `isAssignable` / `isActive`
+ * (Q1 A — `VALID_STATES` stands). `@twt/ui`'s presenter turns it into the ruled status line *"Waiting for identity confirmation"*
+ * (its own copy of the literal, pinned equal by `apps/api/tests/unit/identity-confirmation-flag-lockstep.test.ts`). Member-visible
+ * (⛔ in `STATE_TRUSTEE_ONLY_FLAGS`).
+ */
+export const IDENTITY_CONFIRMATION_PENDING_FLAG = 'identity_confirmation_pending';
+
+/**
  * Project the restoration-discipline overlay into its payload sub-object (D4).
  *
  * The overlay has already done the folding and the AC5 combination at the pinned instant; this is a
@@ -452,7 +461,7 @@ export function assemblePayload(input: AssembleInput): MemberValidityPayload {
   // The payload hash is order-sensitive, so a non-deterministic position here would break replay
   // identity. The order is DECLARED, not incidental:
   //
-  //     [ …clause-order flags…, moderation flag?, restoration_lock_in? ]
+  //     [ …clause-order flags…, moderation flag?, restoration_lock_in?, identity_confirmation_pending? ]
   //
   // Clause flags first (in declared clause order), then at most one moderation flag (Story 10.10),
   // then at most one restoration flag (Story 10.23) — appended LAST because it is the newest
@@ -465,6 +474,8 @@ export function assemblePayload(input: AssembleInput): MemberValidityPayload {
     // ⭐ THE WIRE (AC7). Emitting this literal is the whole activation mechanism for the dormant
     // disclosure Story 10.16 shipped — no new component, no new copy key, no new view-model arm.
     ...(restoration.state === 'in-lock-in' ? [RESTORATION_LOCK_IN_FLAG] : []),
+    // Story 3.14 — appended LAST (the newest), so no existing payload's flag positions move.
+    ...(input.memberState === 'pending-valid' ? [IDENTITY_CONFIRMATION_PENDING_FLAG] : []),
   ];
 
   const withoutHash: Omit<MemberValidityPayload, 'validityPayloadHash'> = {

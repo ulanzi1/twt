@@ -52,11 +52,12 @@ export function LockInClockWidget() {
   const t = useT()
   const { locale } = useLocale()
   const { data } = useLockInClockQuery()
-  // Story 3.17 (DL6 (c)) — a member who joined WITHOUT paying reads `lock_in.rationale_unpaid` (today's line speaks of a fee
-  // "held"). ONLY when the status says `paid: false`: while that read is loading or has failed, today's line (I1 — a
-  // payer's screen never changes).
+  // Story 3.17 (DL6 (c)) — a member who joined WITHOUT paying reads `lock_in.rationale_unpaid` (the payer's line speaks of a fee
+  // "held"). ⭐ Story 3.14 (`2026-12-12-582` item 9; 3.17 W8, whose trigger — "the next change to the lock-in widget" — is this
+  // story): ⛔ explanation line at all until the status read says WHICH member this is — the payer's line is never shown to a
+  // member who did not pay (while loading, on an error, offline). Removes a line; adds no words.
   const feeStatus = useVyawasthaShulkStatusQuery()
-  const unpaid = feeStatus.data?.paid === false
+  const paid = feeStatus.isSuccess ? feeStatus.data.paid : null
 
   // Self-suppress unless the member is in lock-in with clock figures (AC1/AC3). Fail-soft on
   // loading/error/absent — render nothing, leave the home content untouched.
@@ -111,9 +112,11 @@ export function LockInClockWidget() {
         {`${t('lock_in.unlock_date_label')} ${formatUnlockDate(unlockDate, locale)}`}
       </Text>
 
-      <Paragraph fontFamily="$body" fontSize="$2" color="$colorPress" accessibilityRole="text">
-        {unpaid ? t('lock_in.rationale_unpaid') : t('lock_in.rationale')}
-      </Paragraph>
+      {paid === null ? null : (
+        <Paragraph fontFamily="$body" fontSize="$2" color="$colorPress" accessibilityRole="text" testID="lock-in-rationale">
+          {paid ? t('lock_in.rationale') : t('lock_in.rationale_unpaid')}
+        </Paragraph>
+      )}
 
       {/* Policy clause reference (server-authoritative clauseId). */}
       <Text fontFamily="$body" fontSize="$1" color="$colorPress" accessibilityRole="text">

@@ -29,7 +29,10 @@ export type HeadlineState =
   | 'suspended-with-reason'
   | 'terminated-with-reason'
   | 'expired-renewable'
-  | 'expired-not-renewable';
+  | 'expired-not-renewable'
+  // Story 3.14 (`-584` Q2 (b) A) — the lock-in has ended; the member waits for staff to confirm a typed-in identity. ⛔ a failure
+  // (nothing is expired or withheld for a fault) — "info", like pending-onboarding.
+  | 'awaiting-identity-confirmation';
 
 /** The status colour/severity a render layer maps to a badge; NOT eligibility (that is the payload). */
 export type SectionStatus = 'ok' | 'warn' | 'fail' | 'unavailable' | 'info';

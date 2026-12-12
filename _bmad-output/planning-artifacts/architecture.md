@@ -1179,7 +1179,7 @@ The slot is reserved by *prohibiting v1 surface*, not by stubbing scaffolding.
 
 > ⚠ **ANNOTATION 2026-12-12 (Story `14-4`, D5 = A) — Hook 2's verification, the non-additive guard invariant (v1 schemas frozen with respect to
 > future-benefit additions), and which of the seven surfaces above any gate actually sees are recorded in `_bmad-output/research/fr-100-schema-diff-verification.md`;
-> v1's `claim_nominee_bank_accounts` (the death claim's nominee account) is ⛔ this slot — its §1 (f) says why. ⭐ Annotated, ⛔ not rewritten.**
+> v1's `claim_nominee_bank_accounts` (the death claim's nominee account) is not this slot — its §1 (f) says why. Annotated, not rewritten.**
 
 **Hook 3 — Vyawastha Shulk receipt persistence + post-hoc reconstructibility.**
 Vyawastha Shulk receipts (FR-1, ₹110 mandatory entry fee) retain `paid_at`,

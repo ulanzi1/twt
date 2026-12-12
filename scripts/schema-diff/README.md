@@ -33,6 +33,13 @@ a **positive** (forbidden artifact → finding) and a **negative** (compliant
 `member_addresses` / `mailing_address_id` / `/api/v1/members` / `MemberAddressSchema`
 → no finding) case, plus the allow-list path and malformed-config → throw.
 
+`ci-wiring.test.ts` (Story 14.4) pins the gate's three wirings — the `schema-diff`
+job's own steps in `.github/workflows/ci.yml` (parsed as YAML, so a comment that
+quotes `pnpm schema:check` does not count) with no `if:` / `continue-on-error`,
+the two root `package.json` scripts, and the `run "schema-diff"` line of
+`scripts/ci-local.sh`. It does **not** make `scripts/land.sh` require the job:
+`land.sh` accepts a skipped or absent job (see the research document, F4).
+
 ## Mechanism — invariant scan, NOT a git-diff
 
 Despite the name "schema-diff," this gate is an **invariant scan of the current
@@ -93,14 +100,38 @@ admitted by adding an explicit **`allow` entry** to `fr-100-non-add.yaml` — a
 **trustee-attested ADR ref** per Story 14.7 (capability-bar update). It is **not**
 admitted by changing the scan roots. The allowlist is empty at v1.
 
+Since Story 14.4, `rationale` and `adr` are **required**: `parseFr100Config` throws,
+naming the entry, when either is missing or blank (as `capability-bar.ts` does).
+That is enforcement **as to presence only** — the gate checks that an ADR is
+_named_, not that it exists or is trustee-attested. Ratification stays with
+Story 14.7 / the Trustee Panel; 14.7 is not built yet, so "capability-bar update
+per Story 14.7" is not yet a mechanical step.
+
 ## Relationship to Story 14.4
 
-**1.16c installs the gate; it runs continuously on every PR across Epics 1-13.**
-**Story 14.4** (FR-100 Schema-Diff Verification — Continuous CI Gate Final
-Closure) records the final verification in
-`_bmad-output/research/fr-100-schema-diff-verification.md` (CI-run history +
-final-state proof) and confirms the gate persists post-v1 launch as a permanent
-governance gate. 1.16c installs; 14.4 closes.
+**Closed by Story 14.4 — see
+`_bmad-output/research/fr-100-schema-diff-verification.md`.** 1.16c installed the
+gate (2026-06-16); 14.4 recorded the final verification and confirms it persists
+post-v1 as a permanent governance gate.
+
+⚠ Corrected at 14.4: this section used to say the gate "runs continuously on every
+PR across Epics 1-13". The evidence is narrower, and the research document keeps
+its three sources apart:
+
+- **GitHub CI history** has **no run of any workflow** for 2026-06-11 … 2026-07-28
+  (the GitHub Actions suspension recorded in ADR-0017 — ended; Actions has run
+  continuously since 2026-07-29). From 2026-07-29 the `schema-diff` job ran on
+  every `ci.yml` run and **never failed** (the only non-successes are runs
+  cancelled by a newer push to the same ref).
+- **For the gap window**, the ratified substitute record is ADR-0017's
+  developer-attested `ci:local` note in the sprint-status ledger — present for
+  most stories, **absent for some** (listed as un-attested, never filled in).
+- **Replay** of today's scanners over `main`'s history finds no FR-100 artifact in
+  any commit on it — evidence produced in 2026-12, not CI history.
+
+CI runs only for PRs that change a non-doc file (`ci.yml` `paths`) — every file
+this gate scans is non-doc, so "every PR that could add an artifact" holds; "every
+PR" does not.
 
 ## Running locally
 

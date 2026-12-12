@@ -40,12 +40,17 @@ export interface Fr100Patterns {
  * One allowlist entry (empty at v1). v2 introducing the greenfield
  * payout-destination surface adds `{ kind, artifact, rationale, adr }` entries —
  * each with a rationale + a trustee-attested ADR ref per Story 14.7.
+ *
+ * Story 14.4 (D2): `rationale` and `adr` are REQUIRED — `parseFr100Config` throws
+ * on a missing or blank one, as `capability-bar.ts` does. Required as to PRESENCE
+ * only, ⛔ as to ratification: the gate checks that an ADR is NAMED, not that the
+ * named ADR exists or is trustee-attested. That stays with Story 14.7 / the Panel.
  */
 export interface AllowEntry {
   kind: FindingKind;
   artifact: string;
-  rationale?: string;
-  adr?: string;
+  rationale: string;
+  adr: string;
 }
 
 export interface Fr100Config {
@@ -108,11 +113,26 @@ export function parseFr100Config(raw: string): Fr100Config {
     if (typeof e.artifact !== 'string' || e.artifact.length === 0) {
       throw new Error(`fr-100-non-add.yaml: allow[${i}].artifact must be a non-empty string`);
     }
+    // Story 14.4 (D2): an allow entry without a rationale and an ADR reference is an
+    // unattested widening of the FR-100 non-add guard — it fails the gate, naming the
+    // entry. Presence only: whether the named ADR is trustee-attested is NOT checked here.
+    if (typeof e.rationale !== 'string' || e.rationale.trim().length === 0) {
+      throw new Error(
+        `fr-100-non-add.yaml: allow[${i}].rationale must be a non-empty string ` +
+          `(entry '${e.artifact}' — why this artifact is admitted)`,
+      );
+    }
+    if (typeof e.adr !== 'string' || e.adr.trim().length === 0) {
+      throw new Error(
+        `fr-100-non-add.yaml: allow[${i}].adr must be a non-empty string ` +
+          `(entry '${e.artifact}' — the ADR that admits it)`,
+      );
+    }
     return {
       kind: e.kind as FindingKind,
       artifact: e.artifact,
-      rationale: typeof e.rationale === 'string' ? e.rationale : undefined,
-      adr: typeof e.adr === 'string' ? e.adr : undefined,
+      rationale: e.rationale,
+      adr: e.adr,
     };
   });
 

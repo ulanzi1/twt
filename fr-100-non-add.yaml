@@ -17,9 +17,15 @@ version: 1
 # v2 EXTENSION GOVERNANCE: v2 introducing the greenfield payout-destination surface
 # adds explicit `allow` entries here — each `{ kind, artifact, rationale, adr }` —
 # with a rationale + a trustee-attested ADR ref per Story 14.7 (capability-bar
-# update). The continuous gate's FINAL closure (it ran on every PR across Epics
-# 1-13 and persists post-v1 as a permanent governance gate) is recorded at
-# Story 14.4 (`_bmad-output/research/fr-100-schema-diff-verification.md`).
+# update). Since Story 14.4 the gate REQUIRES `rationale` + `adr` on every allow
+# entry (presence only — it cannot tell whether the named ADR is ratified).
+# The gate's final closure is recorded at Story 14.4
+# (`_bmad-output/research/fr-100-schema-diff-verification.md`); it persists post-v1
+# as a permanent governance gate. ⚠ Corrected at 14.4: this comment used to say the
+# gate "ran on every PR across Epics 1-13". GitHub has no CI run of any workflow for
+# 2026-06-11..07-28 (ADR-0017's suspension, since ended); that window's record is
+# ADR-0017's developer-attested ledger notes, absent for some stories. The research
+# document states each source separately.
 # ─────────────────────────────────────────────────────────────────────────────
 patterns:
   forbidden_table: payout_destinations # exact table name

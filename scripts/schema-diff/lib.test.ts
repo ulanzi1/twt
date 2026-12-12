@@ -183,6 +183,50 @@ allow:
 `;
     expect(() => parseFr100Config(bad)).toThrow(/allow\[0\].kind must be one of/);
   });
+
+  // ── Story 14.4 D2: an allow entry REQUIRES `rationale` + `adr` (mirrors capability-bar.ts) ──
+  // Required as to PRESENCE only: the gate cannot tell whether the named ADR is trustee-attested — that
+  // stays with Story 14.7 / the Panel. Before 14.4 an entry with neither turned the gate green.
+  const allowEntryYaml = (entry: string): string => `
+version: 1
+patterns:
+  forbidden_table: payout_destinations
+  forbidden_column: payout_destination
+  forbidden_endpoint: /payout-destinations
+  forbidden_zod: PayoutDestination
+allow:
+  - kind: table
+    artifact: payout_destinations
+${entry}`;
+
+  it('D2: throws when an allow entry has no rationale, naming the entry', () => {
+    expect(() => parseFr100Config(allowEntryYaml('    adr: ADR-XXXX\n'))).toThrow(
+      /allow\[0\]\.rationale must be a non-empty string .*payout_destinations/,
+    );
+  });
+
+  it('D2: throws when an allow entry has no adr, naming the entry', () => {
+    expect(() => parseFr100Config(allowEntryYaml('    rationale: v2 greenfield\n'))).toThrow(
+      /allow\[0\]\.adr must be a non-empty string .*payout_destinations/,
+    );
+  });
+
+  it('D2: a blank (whitespace-only) rationale or adr is the same as a missing one', () => {
+    expect(() =>
+      parseFr100Config(allowEntryYaml('    rationale: "   "\n    adr: ADR-XXXX\n')),
+    ).toThrow(/allow\[0\]\.rationale must be a non-empty string/);
+    expect(() =>
+      parseFr100Config(allowEntryYaml('    rationale: v2 greenfield\n    adr: " "\n')),
+    ).toThrow(/allow\[0\]\.adr must be a non-empty string/);
+  });
+
+  it('D2: with both present the allow path stays open, and both are carried through', () => {
+    const c = parseFr100Config(allowEntryYaml('    rationale: v2 greenfield\n    adr: ADR-XXXX\n'));
+    expect(c.allow).toEqual([
+      { kind: 'table', artifact: 'payout_destinations', rationale: 'v2 greenfield', adr: 'ADR-XXXX' },
+    ]);
+    expect(scanTables(null, [forbiddenTableSql], c)).toEqual([]);
+  });
 });
 
 describe('scanTables (a)', () => {

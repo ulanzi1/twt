@@ -24,7 +24,7 @@ if D5 = B (`<ADR>` — take the next free at that commit; the highest on main is
 
 # Story 14.4: FR-100 Schema-Diff Verification — Continuous CI Gate Final Closure + Non-Additive Guard Invariant `[GOVERNANCE]`
 
-Status: in-progress
+Status: review
 
 ## Story
 
@@ -306,7 +306,7 @@ only; the F12 correction touches `fr-100-non-add.yaml` comments only.
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — Preflight and decisions (BigDev)**
+- [x] **Task 0 — Preflight and decisions (BigDev)**
   - [x] 0.1 `git fetch origin`; rebase this worktree if `origin/main` moved; re-derive the ledger letter (`s` → next free across every ref and every
     worktree's dirty `sprint-status.yaml`, [[project_rebase_ledger_conflict_separator]]); confirm the peer worktrees do not touch `scripts/schema-diff/`,
     `fr-100-non-add.yaml`, `ci.yml`'s `schema-diff` job. — DONE 2026-12-12 (v1.3): rebased onto `2feff700` (13.3f LANDED); ledger letters
@@ -314,34 +314,51 @@ only; the F12 correction touches `fr-100-non-add.yaml` comments only.
   - [x] 0.2 BigDev answers D1–D5 (⭐ recommended). Record the answers verbatim in this file. ⛔ Build before they are recorded. — DONE 2026-12-11
     (v1.2): all five ⭐ (see "Decisions — ANSWERED").
   - [x] 0.3 Governance commits first: none (no decision minted; D5 = A, so no ADR).
-- [ ] **Task 1 — Leg 1: CI history (AC-2)** — script the per-run read (`gh api …/actions/workflows/ci.yml/runs` paginated, then `…/runs/{id}/jobs`
+- [x] **Task 1 — Leg 1: CI history (AC-2)** — script the per-run read (`gh api …/actions/workflows/ci.yml/runs` paginated, then `…/runs/{id}/jobs`
   for the `schema-diff` job; ~570 calls — mind the rate limit); keep the script OUT of the gates (a one-off under the scratchpad, its text pasted
   into the document's appendix); table by month; list non-success runs and look up each PR's reason; record the gap and its cause as ADR-0017 /
-  ADR-0047 state it (quoted, F3).
-- [ ] **Task 1b — Leg 1b: ledger attestation (AC-2)** — list the stories merged 2026-06-16…2026-07-28 (`git log origin/main` in that window, by story
+  ADR-0047 state it (quoted, F3). — DONE: 573 runs / 556 with the job: success 549, cancelled 7 (each superseded by a newer push
+  within ≤1 min), failure 0 on any attempt. ⚠ FOUND a second no-run day, 2026-07-30 (PRs #151/#153/#154) — research doc §3, N1.
+- [x] **Task 1b — Leg 1b: ledger attestation (AC-2)** — list the stories merged 2026-06-16…2026-07-28 (`git log origin/main` in that window, by story
   key); for each, find its ledger entry attesting `ci:local` (grep `sprint-status.yaml` for the story key + `ci:local`; quote the `# last_updated:`
-  id); quote ADR-0017 §3 for 1.11–1.17; mark the rest **un-attested**, ⛔ inferred. Read the ledger by grep, ⛔ whole (≈2.7 MB).
-- [ ] **Task 2 — Leg 2: replay (AC-2, D1 = A)** — pickaxe the candidate commits with `git log -m -i -G'payout.?destination' origin/main -- <roots>`
+  id); quote ADR-0017 §3 for 1.11–1.17; mark the rest **un-attested**, ⛔ inferred. Read the ledger by grep, ⛔ whole (≈2.7 MB). — DONE:
+  105 story merges: 55 ALL · 33 GATES · 13 UN-ATTESTED · 3 BACK · 1 AMBIGUOUS. ⚠ ADR-0017's cited entries (`17a`/`17b`) do not hold the
+  reconciliation; commit `480128e3` + the `2026-06-20` retro entry do (N2).
+- [x] **Task 2 — Leg 2: replay (AC-2, D1 = A)** — pickaxe the candidate commits with `git log -m -i -G'payout.?destination' origin/main -- <roots>`
   (⚠ `-m` — see D1); for each, run the pure scanners (`scanTables/Columns/Endpoints/ZodSchemas`) on that commit's tree via `git show`
-  (⛔ a checkout of the shared tree — use a throwaway worktree); classify; paste the table; say it is today's scanner.
-- [ ] **Task 3 — Final-state proof (AC-1, AC-3)** — (a) gate + tests; (b) throwaway Postgres: `createdb` a fresh database on the `twt-test-pg`
+  (⛔ a checkout of the shared tree — use a throwaway worktree); classify; paste the table; say it is today's scanner. — DONE via
+  `git show` (no checkout): one candidate (`3ff6d812`, 0095's comments); 6 trees, 0 findings; control (`member_id`) 310 hits.
+- [x] **Task 3 — Final-state proof (AC-1, AC-3)** — (a) gate + tests; (b) throwaway Postgres: `createdb` a fresh database on the `twt-test-pg`
   container (`:5433`, see `scripts/ci-local.sh` header; create it as the container's superuser if `twt_dev_app` lacks CREATEDB), then
   `DATABASE_URL=<that db> pnpm db:migrate`, then the `information_schema` queries (⛔ the `:5432` shell DATABASE_URL —
   [[project_prepush_hook_inherits_5432]]; drop the database after); (c) the F9 grep, every match classified; (d) the OpenAPI check; (e) the route
   table — reuse the walk in `apps/api/tests/integration/partner-boundary.spec.ts` (`collectRoutes` + `getCollectedRoutes` from
   `apps/api/src/route-registry.ts`), ⛔ a new boot harness; (f) the F11 leg (`claim_nominee_bank_accounts` columns from the same live DB); the
-  Hook-2 seven-surface table (F13); plus the custom-field fence leg (AC-3).
-- [ ] **Task 4 — The invariant, traced (AC-4)** — write the commitment; find an enforcer for each v1 claim (`grep` for the 9.4 / 7.4 / 4.6 determinism
-  tests and the event-log immutability guard) or write "no test enforces this"; mark prohibitions (a)–(c).
-- [ ] **Task 5 — D2 / D3 (only if answered A)** — `parseFr100Config` requires `rationale` + `adr` (+ 3 unit legs, each proven RED by a mutant);
+  Hook-2 seven-surface table (F13); plus the custom-field fence leg (AC-3). — DONE (own fresh container `twt-14-4-pg` :5487 rather than
+  a db on the shared `twt-test-pg`): 236 migrations; 0 tables / 0 columns `payout_destination%`; 742 routes, 0 hits; OpenAPI 0; grep 22
+  files, 0 artifacts; `claim_nominee_bank_accounts` 14 columns, no type column; `…_frozen_key_ck` live; run `48826316331`.
+- [x] **Task 4 — The invariant, traced (AC-4)** — write the commitment; find an enforcer for each v1 claim (`grep` for the 9.4 / 7.4 / 4.6 determinism
+  tests and the event-log immutability guard) or write "no test enforces this"; mark prohibitions (a)–(c). — DONE: 9.4 and 7.4 have
+  named enforcers (7.4 a cross-version frozen-vector pin); 4.6 within-build only; "replay identical post-v2": no test enforces this.
+- [x] **Task 5 — D2 / D3 (only if answered A)** — `parseFr100Config` requires `rationale` + `adr` (+ 3 unit legs, each proven RED by a mutant);
   the wiring pin (+ a mutant per leg); the `AllowEntry` JSDoc in `lib.ts` says "required as to presence, ⛔ as to ratification"; README
   "Relationship to Story 14.4" updated to "closed — see the research document". Independent of D2/D3: correct the F12 assertions in the README and
   the `fr-100-non-add.yaml` header comment (comments only — verify with `git diff` that ⛔ line under `patterns:` / `allow:` changed, and that
-  `pnpm custom-field:check` stays green); the ADR-0014 text is ⛔ edited (pointer lives in the README and the research doc).
-- [ ] **Task 6 — Records (AC-6, AC-7)** — the 8 deferrals' dispositions; the "14.4 hand-off" closure; the annotation on architecture §1.13 Hook 2 (D5 = A);
-  sprint row `backlog → ready-for-dev → … → done` at landing only; ledger line; the `epics.md` LANDED line AFTER landing.
-- [ ] **Task 7 — Gates** — `pnpm schema:test`, `pnpm schema:check`, `pnpm turbo run lint typecheck test`, `pnpm contracts:check-openapi-determinism`,
+  `pnpm custom-field:check` stays green); the ADR-0014 text is ⛔ edited (pointer lives in the README and the research doc). — DONE
+  `784c6683` + `93f7cb23`: D2 4 legs / 6 mutants killed; D3 4 legs / 11 mutants killed; README + yaml comments; patterns/allow byte-identical.
+- [x] **Task 6 — Records (AC-6, AC-7)** — the 8 deferrals' dispositions; the "14.4 hand-off" closure; the annotation on architecture §1.13 Hook 2 (D5 = A);
+  sprint row `backlog → ready-for-dev → … → done` at landing only; ledger line; the `epics.md` LANDED line AFTER landing. — DONE for
+  this stage: 8 dispositions in place + the hand-off closure; new section (N1, N2, N4, N5, S1, S2); Hook 2 annotation; ledger
+  `2026-12-12a`; row → review. ⛔ `done` / ⛔ `epics.md` LANDED line — those wait for landing (AC-7).
+- [x] **Task 7 — Gates** — `pnpm schema:test`, `pnpm schema:check`, `pnpm turbo run lint typecheck test`, `pnpm contracts:check-openapi-determinism`,
   `pnpm ci:local`; if the PR carries ONLY docs/records, CI is skipped by design (F5) — `land.sh` handles a docs-only tip, say so in the PR.
+  — RAN: `pnpm ci:local` at `784c6683` on a FRESH container (`twt-14-4-pg` :5487, 236 migrations from empty): **41 / 42 green**, incl.
+  `schema-diff`, `custom-field-governance`, `contracts-determinism`, lint, typecheck, build, `integration-tests`. **RED: `test (unit)`** —
+  two `@twt/mobile` specs (`field-worker-people-render.test.ts` [hi] seven-steps leg; `peer-questionnaire-render.test.ts` R4, 5 s timeout).
+  This branch changes 0 files under `apps/mobile`; both specs pass in isolation (2 runs, 128/128) and the whole `@twt/mobile` suite passes
+  standalone (3524/3524); `field-worker-people-render.test.ts` is also red on `main`'s own GitHub run `48831814725` at `2feff700`.
+  Recorded as passing-in-isolation, ⛔ "proven innocent". `schema:test` 35/35 + `schema:check` + `custom-field:check` re-run green at
+  `93f7cb23`. The PR is NOT docs-only (it changes `scripts/schema-diff/*`), so `ci.yml` WILL run on it.
 
 ## Dev Notes
 
@@ -391,12 +408,56 @@ Tests run via `pnpm schema:test` (⛔ discovered by `turbo run test`).
 ### Agent Model Used
 
 Claude Sonnet 5.5 (`claude-sonnet-5-5`) — story creation.
+Claude Opus 5.5 (`claude-opus-5-5`) — `bmad-dev-story 14.4` (2026-12-12).
 
 ### Debug Log References
 
+- Rebase (Task 0.1): backup `backup/14-4-pre-rebase-2026-12-12`; per-file `-U0` changed-line sets vs `origin/main` identical to the
+  pre-rebase diff; sprint-status parses (340 rows). `baseline_commit: 34f18d46` kept (frontmatter rule: never overwrite).
+- ⚠ My own errors, caught and fixed before any record used them: (1) zsh does not word-split `$R`, so a pickaxe over three roots passed ONE
+  non-existent path and returned 0 — re-run with an array (the story's `-G` command is correct; basic and extended regex return the same set);
+  (2) ledger entries span many `#   …` lines and there is a second (folded) ledger — the first Leg 1b pass read first lines only and
+  mislabelled ~34 merges un-attested; (3) the bare row-key form `(10-6-…:` was missed (no verdict in the window changed); (4) a retrospective
+  commit naming "AI-6-1..6-5" was counted as story AI-6-1 (UN-ATTESTED 14 → 13). Each is fixed in the evidence scripts.
+- `main`'s newest run at `2feff700` (`48831814725`) is RED on one `test`-job spec outside this story
+  (`apps/mobile/tests/unit/field-worker-people-render.test.ts`, 13.3f CR-P1 — asserts `writtenAt 2026-12-11T18:29Z` = 23:59 IST, looks like a
+  date-boundary flake). ⛔ Touched here; it matters at landing (`land.sh` check 5 is advisory).
+- `ci.yml`/`package.json`/`ci-local.sh` were mutated only by `run_mutants.py`, which restores and byte-verifies after every mutant.
+- Temporary route-table spec `apps/api/tests/integration/zz-14-4-route-table.tmp.spec.ts` — created, run once, deleted (never committed).
+
 ### Completion Notes List
 
+- **Research document** `_bmad-output/research/fr-100-schema-diff-verification.md` + `…-evidence/` (CSV of all 573 runs, the Leg 1b table,
+  replay, live schema, route table, gate output, every one-off script). Three legs kept apart; §0 says the answer in plain words.
+- **Findings raised (recorded, ⛔ fixed — research doc §7, deferred-work 14.4-N*/S*):** N1 second no-CI day 2026-07-30 (PRs #151/#153/#154 —
+  corrects F3); N2 ADR-0017's cited ledger entries do not hold the 1.11–1.17 reconciliation; N3 13 un-attested story merges (5 touch scan
+  roots); N4 `land.sh` accepts an absent job; N5 trigger filter + validators/OpenAPI/UI/concept-under-another-name unseen by any gate; N6
+  snapshot stale since 0020; S1/S2 stale comments in `capability-bar.ts:136` and `ci.yml` (outside AC-8's file scope).
+- **D2** (`784c6683`): `parseFr100Config` requires `rationale` + `adr` (missing or blank → throws naming the entry); presence only. 4 legs RED
+  first (3 failed before the change; the keep-open leg passes by design); 6 mutants, each killed by its leg.
+- **D3** (`784c6683`): `scripts/schema-diff/ci-wiring.test.ts` — YAML-parsed job steps, no `if:`/`continue-on-error`, `package.json` scripts,
+  `ci-local.sh` line. 11 mutants (incl. a step removed while the header comment still quotes it, and the `ci-local.sh` line commented out
+  with its text left), each killed.
+- **F12** corrected in the README and the registry header comment (`784c6683`, `93f7cb23` adds the 07-30 day); `patterns:`/`allow:`
+  byte-identical; ADR-0014 §6 untouched, quoted with its finding.
+- **AC-8:** outside `_bmad-output/`, only `scripts/schema-diff/*` and `fr-100-non-add.yaml` comments changed; `openapi/v1.yaml` 0 diff lines.
+- Story branch only; ⛔ pushed.
+
 ### File List
+
+- `scripts/schema-diff/lib.ts` (modified — D2)
+- `scripts/schema-diff/lib.test.ts` (modified — D2 legs)
+- `scripts/schema-diff/ci-wiring.test.ts` (new — D3)
+- `scripts/schema-diff/README.md` (modified — D3 note, D2 rule, F12 correction)
+- `fr-100-non-add.yaml` (modified — header comment only)
+- `_bmad-output/research/fr-100-schema-diff-verification.md` (new)
+- `_bmad-output/research/fr-100-schema-diff-verification-evidence/` (new — `gate-at-tip.txt`, `live-schema.txt`, `route-table.txt`,
+  `leg1-ci-runs.csv`, `leg1b-ledger-attestation.md`, `leg2-replay.txt`, `scripts/{fetch_leg1,analyze_leg1,leg1b,entries,final,run_mutants}.py`,
+  `scripts/replay.ts`, `scripts/{d2,d3}.json`)
+- `_bmad-output/implementation-artifacts/deferred-work.md` (modified — 14.4 section; 1.16c dispositions + hand-off closure in place)
+- `_bmad-output/planning-artifacts/architecture.md` (modified — §1.13 Hook 2 annotation)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (modified — row, ledger `2026-12-11aa/ab/ac` relabel, `2026-12-12a`)
+- `_bmad-output/implementation-artifacts/14-4-fr-100-schema-diff-verification-continuous-ci-gate-final-closure.md` (this file)
 
 ## Change Log
 
@@ -405,4 +466,5 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`) — story creation.
 | v1.0 | 2026-12-11 | Created by `bmad-create-story 14.4` on `story/14-4-fr-100-schema-diff-verification-continuous-ci-gate-final-closure` at `34f18d46`. Found: F2 (snapshot stops at 0020), F3 (no CI runs 2026-06-11…07-28, 280 commits), F4 (no required checks), F7 (allow entries need no ADR). D1–D5 proposed. |
 | v1.1 | 2026-12-11 | Validated (`bmad-create-story validate 14-4`) at `96615420`; all fixes applied. F3: the gap's cause IS recorded (ADR-0017 provider suspension — ENDED: Actions has run continuously since 2026-07-29, 552 `ci.yml` runs to 2026-12-11, primary gate since 2026-11-24) and a ratified developer-attested record exists (ADR-0017 ledger) → D1-A becomes three legs (+ Leg 1b, Task 1b), AC-2 rewritten. F4: pre-push `ci:local` was the merge gate 06-20 → 11-24. Policy-meaning sentence corrected; F11 (`claim_nominee_bank_accounts` is the v1 death-claim account, ⛔ a Hook-2 slot) + AC-1 (f). F12 (README / yaml / hand-off / ratified ADR-0014 §6 assert "ran on every PR") + AC-5 / Task 5 correction. F13 (Hook 2's seven surfaces vs the gate's four). Replay needs `git log -m` (126 merges). F2 118 → 119; F8 line ref; F9 complete (22 files, 4 app-side test hits); research folder not flat; route-table and throwaway-DB precedents named; Traps 7–10. |
 | v1.2 | 2026-12-11 | Task 0.2 DONE: BigDev answered D1–D5, all ⭐ (D1 three legs · D2 require rationale+adr · D3 wiring pin · D4 document only · D5 research doc + Hook-2 annotation). Task 0.3: no governance commit. Ledger `2026-12-11v` (RELABELLED `2026-12-11ac` at v1.3). |
+| v1.4 | 2026-12-12 | `bmad-dev-story 14.4` — Tasks 1–7 DONE, Status review. Code `784c6683` (D2 + D3 + F12) and `93f7cb23` (comments: the 07-30 day). Research document + evidence folder; deferred-work (8 dispositions, hand-off closure, 14.4-N1/N2/N4/N5/S1/S2); architecture §1.13 Hook 2 annotation. FOUND: a second no-CI day 2026-07-30 (corrects F3); ADR-0017's cited ledger entries do not hold the 1.11–1.17 reconciliation. `ci:local` 41/42 (the red is `test (unit)`, two `@twt/mobile` specs, pass in isolation; no mobile file touched). Ledger `2026-12-12a`. |
 | v1.3 | 2026-12-12 | `bmad-dev-story 14.4` started ("rebase first"): Task 0.1 DONE — `git fetch origin`; REBASED onto `origin/main` `2feff700` (13.3f LANDED; backup `backup/14-4-pre-rebase-2026-12-12`; one conflict, the newest-first ledger, branch lines first then main's; per-file `-U0` changed-line sets identical to the pre-rebase diff). 13.3f landed `2026-12-11s` and `v` first, so this story's ledger lines RELABELLED `s`→`aa`, `t`→`ab`, `v`→`ac` (each with a "RELABELLED from" note; free on every ref). Row `ready-for-dev → in-progress`; Status in-progress. |

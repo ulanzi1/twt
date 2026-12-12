@@ -1,0 +1,24 @@
+# Leg 2 — replay (today's scanners, today's registry, over historical trees; NOT CI history). Run 2026-12-12 at 784c6683.
+
+$ git log -m -i -G'payout.?destination' --format="%H %P | %cs %s" origin/main -- packages/domain/migrations apps/api/src packages/contracts/src
+3ff6d812d2427ce4eb36822bb0049f71cca7f43c fe21dd6fa8f35eba1de64a8a2be72f3bb34ce9e3 | 2026-08-07 Story 10.12: Per-Pariwar Custom Fields JSONB (#173)
+(same set with -E, and without -m: 3ff6d812d2427ce4eb36822bb0049f71cca7f43c )
+
+$ git show --format= -U0 3ff6d812 -- <roots> | grep -i -E "^[-+].*payout.?destination"
++-- none. What it MUST cover, and does, is the `payout_destination*` family: the FR-100 non-add
++-- The normalization is applied inside the constraint (lower + translate) so `Payout-Destinations` and
++-- `payout.destination` are caught here too, not only in TS. A fence a tenant steps over by changing a
++-- ⚠ WHY THE EPIC'S OWN CITATION COULD NOT DO THIS JOB. epics.md:3605 says a `payout_destinations`
+
+$ pnpm exec tsx scripts/replay.ts eb02a532 d3f0485e fe21dd6f 3ff6d812 2feff700 784c6683
+{"sha":"eb02a532","snapshot":"0013_snapshot.json","sql":14,"api":50,"contracts":33,"findings":[]}
+{"sha":"d3f0485e","snapshot":"0020_snapshot.json","sql":84,"api":219,"contracts":124,"findings":[]}
+{"sha":"fe21dd6f","snapshot":"0020_snapshot.json","sql":95,"api":251,"contracts":154,"findings":[]}
+{"sha":"3ff6d812","snapshot":"0020_snapshot.json","sql":97,"api":254,"contracts":157,"findings":[]}
+{"sha":"2feff700","snapshot":"0020_snapshot.json","sql":236,"api":443,"contracts":240,"findings":[]}
+{"sha":"784c6683","snapshot":"0020_snapshot.json","sql":236,"api":443,"contracts":240,"findings":[]}
+
+# CONTROL — the same harness with forbidden_column swapped to member_id (must hit where a member_id column exists):
+$ REPLAY_CONTROL=1 pnpm exec tsx scripts/replay.ts eb02a532 2feff700
+{"sha": "eb02a532", "findings": 0, "first": []}
+{"sha": "2feff700", "findings": 310, "first": ["[column] members.member_id \u2014 drizzle snapshot (packages/domain/migrations/meta/<latest>_snapshot.json) (violates forbidden_column=member_id*)"]}

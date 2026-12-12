@@ -1,0 +1,79 @@
+[
+ {
+  "id": "W1 ci.yml: schema:check step removed (comment still quotes it)",
+  "file": ".github/workflows/ci.yml",
+  "test": "scripts/schema-diff/ci-wiring.test.ts",
+  "old": "      - run: pnpm schema:test\n      - run: pnpm schema:check\n",
+  "new": "      - run: pnpm schema:test\n"
+ },
+ {
+  "id": "W2 ci.yml: steps swapped",
+  "file": ".github/workflows/ci.yml",
+  "test": "scripts/schema-diff/ci-wiring.test.ts",
+  "old": "      - run: pnpm schema:test\n      - run: pnpm schema:check\n",
+  "new": "      - run: pnpm schema:check\n      - run: pnpm schema:test\n"
+ },
+ {
+  "id": "W3 ci.yml: job-level if: false",
+  "file": ".github/workflows/ci.yml",
+  "test": "scripts/schema-diff/ci-wiring.test.ts",
+  "old": "  schema-diff:\n    name: schema-diff (FR-100 non-add guard)\n",
+  "new": "  schema-diff:\n    name: schema-diff (FR-100 non-add guard)\n    if: false\n"
+ },
+ {
+  "id": "W4 ci.yml: job-level continue-on-error",
+  "file": ".github/workflows/ci.yml",
+  "test": "scripts/schema-diff/ci-wiring.test.ts",
+  "old": "  schema-diff:\n    name: schema-diff (FR-100 non-add guard)\n",
+  "new": "  schema-diff:\n    name: schema-diff (FR-100 non-add guard)\n    continue-on-error: true\n"
+ },
+ {
+  "id": "W5 ci.yml: step-level continue-on-error",
+  "file": ".github/workflows/ci.yml",
+  "test": "scripts/schema-diff/ci-wiring.test.ts",
+  "old": "      - run: pnpm schema:test\n      - run: pnpm schema:check\n",
+  "new": "      - run: pnpm schema:test\n      - run: pnpm schema:check\n        continue-on-error: true\n"
+ },
+ {
+  "id": "W6 ci.yml: step-level if",
+  "file": ".github/workflows/ci.yml",
+  "test": "scripts/schema-diff/ci-wiring.test.ts",
+  "old": "      - run: pnpm schema:test\n      - run: pnpm schema:check\n",
+  "new": "      - run: pnpm schema:test\n        if: github.event_name == 'push'\n      - run: pnpm schema:check\n"
+ },
+ {
+  "id": "W7 ci.yml: job renamed away",
+  "file": ".github/workflows/ci.yml",
+  "test": "scripts/schema-diff/ci-wiring.test.ts",
+  "old": "  schema-diff:\n    name: schema-diff (FR-100 non-add guard)\n",
+  "new": "  schema-diff-retired:\n    name: schema-diff (FR-100 non-add guard)\n"
+ },
+ {
+  "id": "W8 package.json: schema:check neutered",
+  "file": "package.json",
+  "test": "scripts/schema-diff/ci-wiring.test.ts",
+  "old": "\"schema:check\": \"tsx scripts/schema-diff/check.ts\"",
+  "new": "\"schema:check\": \"echo skipped\""
+ },
+ {
+  "id": "W9 package.json: schema:test retargeted",
+  "file": "package.json",
+  "test": "scripts/schema-diff/ci-wiring.test.ts",
+  "old": "\"schema:test\": \"vitest run scripts/schema-diff\"",
+  "new": "\"schema:test\": \"vitest run scripts/schema-diff/ci-wiring.test.ts\""
+ },
+ {
+  "id": "W10 ci-local.sh: line commented out (text remains)",
+  "file": "scripts/ci-local.sh",
+  "test": "scripts/schema-diff/ci-wiring.test.ts",
+  "old": "run \"schema-diff\"           \"pnpm schema:test && pnpm schema:check\"",
+  "new": "# run \"schema-diff\"           \"pnpm schema:test && pnpm schema:check\""
+ },
+ {
+  "id": "W11 ci-local.sh: check dropped",
+  "file": "scripts/ci-local.sh",
+  "test": "scripts/schema-diff/ci-wiring.test.ts",
+  "old": "run \"schema-diff\"           \"pnpm schema:test && pnpm schema:check\"",
+  "new": "run \"schema-diff\"           \"pnpm schema:test\""
+ }
+]

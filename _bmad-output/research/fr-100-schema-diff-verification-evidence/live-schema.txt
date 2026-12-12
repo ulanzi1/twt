@@ -1,0 +1,93 @@
+# Live-schema leg (AC-1 (b), (f); AC-3) — fresh container twt-14-4-pg (postgres:16.16-alpine, :5487), all migrations applied from empty at 33236f01; migrations byte-identical at 784c6683 (git diff 33236f01 784c6683 -- packages/domain/migrations is empty).
+# applied: 236 rows in drizzle.__drizzle_migrations
+
+$ psql -c "select table_schema, table_name from information_schema.tables where table_name ilike 'payout_destination%'"
+ table_schema | table_name 
+--------------+------------
+(0 rows)
+
+
+$ psql -c "select table_schema, table_name, column_name from information_schema.columns where column_name ilike 'payout_destination%'"
+ table_schema | table_name | column_name 
+--------------+------------+-------------
+(0 rows)
+
+
+$ psql -c "select count(*) as tables_all_schemas from information_schema.tables where table_schema not in ('pg_catalog','information_schema')"
+ tables_all_schemas 
+--------------------
+                199
+(1 row)
+
+
+$ psql -c "select count(*) as columns_all_schemas from information_schema.columns where table_schema not in ('pg_catalog','information_schema')"
+ columns_all_schemas 
+---------------------
+                2291
+(1 row)
+
+
+$ psql -c "select table_schema||'.'||table_name from information_schema.tables where table_schema not in ('pg_catalog','information_schema') and (table_name ilike '%payout%' or table_name ilike '%destination%' or table_name ilike '%recipient%' or table_name ilike '%disburse%')"
+ ?column? 
+----------
+(0 rows)
+
+
+$ psql -c "select table_schema||'.'||table_name as rel, column_name from information_schema.columns where table_schema not in ('pg_catalog','information_schema') and (column_name ilike '%payout%' or column_name ilike '%destination%' or column_name ilike '%recipient%' or column_name ilike '%disburse%' or column_name ilike '%beneficiar%') order by 1,2"
+                   rel                    |      column_name      
+------------------------------------------+-----------------------
+ public.claim_certificate_reminders       | recipient_key
+ public.claim_certificate_reminders       | recipient_number_hash
+ public.claim_certificate_reminders       | recipient_version_id
+ public.claim_contact_ladders             | recipient_number_hash
+ public.claim_contact_wa_sends            | recipient_number_hash
+ public.claim_contact_wa_stops            | recipient_number_hash
+ public.claim_correction_reminders        | recipient_key
+ public.claim_correction_reminders        | recipient_number_hash
+ public.claim_correction_reminders        | recipient_version_id
+ public.claim_peer_mesh_pings             | recipient_number_hash
+ public.claim_peer_mesh_wa_reminders      | recipient_number_hash
+ public.claim_suspicion_notices           | recipient_number_hash
+ public.claim_suspicion_notices           | recipient_version_id
+ public.claim_suspicion_staff_emails      | recipient_user_id
+ public.field_worker_notices              | recipient_user_id
+ public.memorial_submissions              | handover_recipient
+ public.memorial_takedown_approver_emails | recipient_user_id
+(17 rows)
+
+
+$ psql -c "select ordinal_position as n, column_name, data_type, is_nullable from information_schema.columns where table_schema='public' and table_name='claim_nominee_bank_accounts' order by ordinal_position"
+ n  |           column_name           |        data_type         | is_nullable 
+----+---------------------------------+--------------------------+-------------
+  1 | claim_case_id                   | uuid                     | NO
+  2 | pariwar_id                      | uuid                     | NO
+  3 | account_rank                    | smallint                 | NO
+  4 | account_holder_name_ciphertext  | text                     | NO
+  5 | account_number_ciphertext       | text                     | NO
+  6 | ifsc_ciphertext                 | text                     | NO
+  7 | bank_name                       | text                     | NO
+  8 | branch                          | text                     | YES
+  9 | ifsc_validated                  | boolean                  | NO
+ 10 | recorded_by_actor               | text                     | YES
+ 11 | created_at                      | timestamp with time zone | NO
+ 12 | updated_at                      | timestamp with time zone | NO
+ 13 | vpa_ciphertext                  | text                     | YES
+ 14 | name_difference_note_ciphertext | text                     | YES
+(14 rows)
+
+
+$ psql -c "select conname, pg_get_constraintdef(oid) from pg_constraint where conrelid='public.claim_nominee_bank_accounts'::regclass order by conname"
+                          conname                          |                              pg_get_constraintdef                              
+-----------------------------------------------------------+--------------------------------------------------------------------------------
+ claim_nominee_bank_accounts_account_rank_check            | CHECK ((account_rank = ANY (ARRAY[1, 2])))
+ claim_nominee_bank_accounts_claim_case_id_account_rank_pk | PRIMARY KEY (claim_case_id, account_rank)
+ claim_nominee_bank_accounts_claim_case_id_fk              | FOREIGN KEY (claim_case_id) REFERENCES claims(claim_case_id) ON DELETE CASCADE
+(3 rows)
+
+
+$ psql -c "select conname, pg_get_constraintdef(oid) as def from pg_constraint where conname='pariwar_custom_field_definitions_frozen_key_ck'"
+                    conname                     |                                                                                                           def                                                                                                            
+------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ pariwar_custom_field_definitions_frozen_key_ck | CHECK (((translate(lower(field_key), '-. '::text, '___'::text) !~~ 'payout\_destination%'::text) AND (translate(lower((definition ->> 'field_key'::text)), '-. '::text, '___'::text) !~~ 'payout\_destination%'::text)))
+(1 row)
+

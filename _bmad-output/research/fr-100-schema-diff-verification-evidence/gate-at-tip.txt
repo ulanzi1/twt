@@ -1,0 +1,45 @@
+# AC-1 (a) — the gate and its tests at 784c6683 (feat(14.4): schema-diff allow entries require rationale + ad…), 2026-12-12
+$ pnpm schema:test
+ ✓ scripts/schema-diff/lib.test.ts (31 tests) 187ms
+ ✓ scripts/schema-diff/ci-wiring.test.ts (4 tests) 1183ms
+   ✓ Story 14.4 D3 — the schema-diff gate is wired into the merge path > ci.yml: the `schema-diff` job runs `pnpm schema:test` then `pnpm schema:check` as its own steps 444ms
+   ✓ Story 14.4 D3 — the schema-diff gate is wired into the merge path > ci.yml: the job and its steps carry no `if:` and no `continue-on-error` (it can neither skip nor pass red) 636ms
+ Test Files  2 passed (2)
+      Tests  35 passed (35)
+
+$ pnpm schema:check
+schema-diff gate — FR-100 Non-Add Guard (Story 1.16c)
+▸ Registry fr-100-non-add.yaml (v1) — 0 allowlisted artifact(s)
+▸ Scan roots
+  · tables/columns — snapshot 0020_snapshot.json + 236 migration .sql
+  · endpoints      — 443 file(s) under apps/api/src
+  · zod schemas    — 240 file(s) under packages/contracts/src
+▸ Findings
+  ✓ no FR-100 payout-destination artifacts found — v1 non-add invariant holds
+✓ schema-diff gate passed
+
+$ pnpm custom-field:check
+  · fr-100 forbidden_column : payout_destination
+  · domain denylist         : payout_destination[prefix], benefit_mechanism[segment], is_valid[segment], is_assignable[segment], moderation_status[segment], state_event_version[segment], state[segment], pariwar_id[segment], member_id[segment], lock_in[segment], fixed_amount[segment], audit_[prefix], consent_[prefix]
+  ✓ every fr-100 forbidden column is covered by a prefix-mode denylist entry
+▸ Leg (b) — `insert(pariwarCustomFieldDefinitions)` only in the sanctioned writer  ⟵ LOAD-BEARING
+  · 2581 source file(s) scanned across packages, apps, scripts
+  · allowlisted writer(s): packages/domain/src/custom-fields/registry.ts
+  ✓ no definition INSERT outside the sanctioned writer
+▸ Leg (c) — `update(members).set({ customFields })` only in the sanctioned writer  ⟵ AC6's claimed coverage
+  · 2581 source file(s) scanned across packages, apps, scripts
+  · allowlisted writer(s): packages/domain/src/custom-fields/member-write.ts
+  ✓ no members.custom_fields UPDATE outside the sanctioned writer
+✓ custom-field-governance gate passed
+
+# Re-run at 93f7cb23 — the follow-up commit changes only comments (scripts/schema-diff/README.md; fr-100-non-add.yaml header; patterns:/allow: byte-identical):  2 files changed, 7 insertions(+), 7 deletions(-)
+$ pnpm schema:test
+ Test Files  2 passed (2)
+      Tests  35 passed (35)
+$ pnpm schema:check
+▸ Registry fr-100-non-add.yaml (v1) — 0 allowlisted artifact(s)
+▸ Findings
+  ✓ no FR-100 payout-destination artifacts found — v1 non-add invariant holds
+✓ schema-diff gate passed
+$ pnpm custom-field:check
+✓ custom-field-governance gate passed

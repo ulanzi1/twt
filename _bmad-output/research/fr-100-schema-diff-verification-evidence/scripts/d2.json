@@ -1,0 +1,44 @@
+[
+ {
+  "id": "D2-M1 rationale check removed",
+  "file": "scripts/schema-diff/lib.ts",
+  "test": "scripts/schema-diff/lib.test.ts",
+  "old": "    if (typeof e.rationale !== 'string' || e.rationale.trim().length === 0) {",
+  "new": "    if (false) {"
+ },
+ {
+  "id": "D2-M2 adr check removed",
+  "file": "scripts/schema-diff/lib.ts",
+  "test": "scripts/schema-diff/lib.test.ts",
+  "old": "    if (typeof e.adr !== 'string' || e.adr.trim().length === 0) {",
+  "new": "    if (false) {"
+ },
+ {
+  "id": "D2-M3 blank accepted (no trim)",
+  "file": "scripts/schema-diff/lib.ts",
+  "test": "scripts/schema-diff/lib.test.ts",
+  "old": "e.rationale.trim().length === 0",
+  "new": "e.rationale.length === 0"
+ },
+ {
+  "id": "D2-M4 blank adr accepted (no trim)",
+  "file": "scripts/schema-diff/lib.ts",
+  "test": "scripts/schema-diff/lib.test.ts",
+  "old": "e.adr.trim().length === 0",
+  "new": "e.adr.length === 0"
+ },
+ {
+  "id": "D2-M5 entry not named in message",
+  "file": "scripts/schema-diff/lib.ts",
+  "test": "scripts/schema-diff/lib.test.ts",
+  "old": "`(entry '${e.artifact}' \u2014 why this artifact is admitted)`",
+  "new": "`(why this artifact is admitted)`"
+ },
+ {
+  "id": "D2-M6 rationale dropped from parsed entry",
+  "file": "scripts/schema-diff/lib.ts",
+  "test": "scripts/schema-diff/lib.test.ts",
+  "old": "      rationale: e.rationale,\n      adr: e.adr,",
+  "new": "      rationale: '',\n      adr: e.adr,"
+ }
+]

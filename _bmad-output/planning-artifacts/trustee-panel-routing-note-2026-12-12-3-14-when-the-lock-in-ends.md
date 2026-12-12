@@ -1,7 +1,7 @@
 # Trustee Panel routing note — when a member's joining lock-in ends: what a member whose identity is still unchecked is owed, the words members see, and who keeps getting the Trust's messages
 
 > **Status: WRITTEN 2026-12-12, READY TO SEND, ⛔ SENT** (sending is BigDev's). Written for Story 3.14 (the step that ends a member's
-> joining lock-in on its day), Task 0.3, governed by Decision `2026-12-12-582` (author-commit, `ab87d1e3`).
+> joining lock-in on its day), Task 0.3, governed by Decisions `2026-12-12-582` (author-commit, `ab87d1e3`) and `-583` (the words; Q2 (d)).
 > ⭐ **Nothing is live.** No member uses the system. Story 3.14 may be built and merged before you answer; it does ⛔ go live until you
 > have answered Q1–Q3 (roster Row 66).
 > **Before it is sent, two things are owed:**
@@ -9,6 +9,10 @@
 > lines). ✅ **DONE 2026-12-12** — BigDev rewrote the leaving line, verbatim: *"पुष्टि करने पर आपकी सदस्यता समाप्त हो जाएगी और उसी
 > पहचान से दोबारा शामिल होने के लिए 12 महीने का इंतज़ार करना पड़ेगा"* (the session added the closing "।" and matched the English to
 > it); *"rest are fine"*.
+> ✅ **RE-READ 2026-12-12 — "cover" replaced by colleagues' support in every member line.** BigDev: *"Not Trust's support although it's true
+> but I want it to be replaces with collegaue support"*; on the drafts: *"पहचान की पुष्टि is better and drop this आपके न रहने पर"* (the English
+> "if you pass away" dropped to match); the status line → *"पहचान की पुष्टि बाकी है"*; Q2 (d) added at BigDev's choice (*"Add as Q2 (d) in
+> this note"*) — its eight lines: *"All eight OK"*.
 > (2) The commands in E4 are run on the tip the note is sent from; an empty result is a finding. E4 was run at writing (2026-12-12, on
 > `4dd76214` + this file).
 
@@ -77,7 +81,7 @@ words in (a) follow your Q1 answer — we give one version for A or C, and one f
 | Line | Today | If Q1 is A or C *(our suggestion)* | If Q1 is B |
 |---|---|---|---|
 | The date label | *"Cover begins on"* · *"कवरेज प्रारंभ होने की तिथि"* | *"Lock-in ends on"* · *"लॉक-इन अवधि समाप्त होने की तिथि"* | the same new label |
-| The last sentence of the explanation (members who paid) | *"You'll be eligible for claim cover once the lock-in ends."* · *"लॉक-इन अवधि समाप्त होने पर आप दावा कवरेज के पात्र हो जाएँगे।"* | *"Your cover begins when the lock-in has ended and the Trust has checked who you are."* · *"लॉक-इन अवधि समाप्त होने पर, और ट्रस्ट द्वारा आपकी पहचान की जाँच हो जाने के बाद, आपका कवरेज शुरू होगा।"* | unchanged |
+| The last sentence of the explanation (members who paid) | *"You'll be eligible for claim cover once the lock-in ends."* · *"लॉक-इन अवधि समाप्त होने पर आप दावा कवरेज के पात्र हो जाएँगे।"* | *"Once the lock-in has ended and the Trust has confirmed who you are, your family can receive your colleagues' support."* · *"लॉक-इन अवधि समाप्त होने और ट्रस्ट द्वारा आपकी पहचान की पुष्टि हो जाने के बाद, आपके परिवार को साथियों का सहयोग मिल सकेगा।"* | unchanged |
 
 The rest of the explanation is unchanged (*"Your one-time membership fee is held during the lock-in period. This keeps the pool fair for
 every member."*). A member who joined without paying sees *"Your membership starts with a lock-in period."* — unchanged; today that member
@@ -91,8 +95,8 @@ never paid). **Both are untrue** — their membership has not expired and they h
 
 | | Option | What the member sees | Cost |
 |---|---|---|---|
-| **A** | **A card on the home screen and a true status line.** *(Our suggestion.)* | Card: *"Your cover begins after your identity check"* · *"पहचान की जाँच के बाद आपका कवरेज शुरू होगा"*, then the words you approved on 26 November: *"To finish this, show an original government photo ID (for example your Aadhaar card, PAN card or voter ID card) to the Trust's staff, in person or on a video call. Staff may phone you to arrange it, or you can ask for help here."* and the *"Ask for help"* button. Status line: *"Waiting for identity check"* · *"पहचान की जाँच बाकी है"*. A member who already sees *"We could not confirm your identity yet"* sees that card only. | A member nobody has checked is told something new. (On 26 November you were shown that such a member is told nothing new; you did not rule on it.) Under Q1 B the card's first line is not needed — only the status line. |
-| **B** | **Only the true status line.** | *"Waiting for identity check"* on their "Membership status" screen; nothing on the home screen. | The member learns of the wait only if they open that screen. |
+| **A** | **A card on the home screen and a true status line.** *(Our suggestion.)* | Card: *"Your family can receive your colleagues' support once your identity is confirmed"* · *"पहचान की पुष्टि के बाद आपके परिवार को साथियों का सहयोग मिल सकेगा"*, then the words you approved on 26 November: *"To finish this, show an original government photo ID (for example your Aadhaar card, PAN card or voter ID card) to the Trust's staff, in person or on a video call. Staff may phone you to arrange it, or you can ask for help here."* and the *"Ask for help"* button. Status line: *"Waiting for identity confirmation"* · *"पहचान की पुष्टि बाकी है"*. A member who already sees *"We could not confirm your identity yet"* sees that card only. | A member nobody has checked is told something new. (On 26 November you were shown that such a member is told nothing new; you did not rule on it.) Under Q1 B the card's first line is not needed — only the status line. |
+| **B** | **Only the true status line.** | *"Waiting for identity confirmation"* on their "Membership status" screen; nothing on the home screen. | The member learns of the wait only if they open that screen. |
 | **C** | **Nothing new.** | The home screen says nothing; the status screen says *"Expired — you can renew"* or *"Pending onboarding"*. | Untrue words; a member may try to renew, which will not help. |
 
 ## (c) Lines that become untrue for a member who never paid the joining fee (the fee is optional today)
@@ -101,6 +105,24 @@ never paid). **Both are untrue** — their membership has not expired and they h
 |---|---|---|---|
 | (c1) | Leaving the Trust — the explanation and the confirm screen | *"Your ₹110 Vyawastha Shulk will not be refunded."* · *"…the ₹110 is forfeited…"* | For a member who never paid: the explanation **without** the ₹110 sentence (its other sentences unchanged), and the confirm screen reads *"When you confirm, your membership ends and you will have to wait 12 months to rejoin under the same identity."* · *"पुष्टि करने पर आपकी सदस्यता समाप्त हो जाएगी और उसी पहचान से दोबारा शामिल होने के लिए 12 महीने का इंतज़ार करना पड़ेगा।"* (the history line stays on the explanation screen). Members who paid: unchanged. |
 | (c2) | The renewal card, for a member who paid once and whose year has passed | *"Your membership has lapsed. Renew to restore your cover."* | **No renewal card while the Pariwar's fee is optional.** While the fee is optional nobody lapses (renewal reminders are already off — 28 November), so the line is untrue: the member is still covered. They can still pay from the "Membership fee" card. |
+
+## (d) Every other line members see that says "cover" — in the words the Trust uses for what a family receives
+
+"Cover" and "coverage" sound like insurance; what a family receives is the support of the member's colleagues. We suggest one way of
+saying it everywhere a member reads it:
+
+| | Line | Today | Our suggestion |
+|---|---|---|---|
+| (d1) | The renewal card, lapsed (where the fee is required) | *"Your membership has lapsed. Renew to restore your cover."* · *"…कवरेज पुनः आरंभ करने हेतु नवीनीकरण करें।"* | *"Your membership has lapsed. Renew so your family can again receive your colleagues' support."* · *"आपकी सदस्यता समाप्त हो गई है। नवीनीकरण करें, ताकि आपके परिवार को फिर से साथियों का सहयोग मिल सके।"* |
+| (d2) | The renewal card's date label | *"Covered through"* · *"इस तिथि तक कवर"* | *"Membership valid until"* · *"सदस्यता इस तिथि तक मान्य"* |
+| (d3) | "Membership status" — suspended (the middle sentence) | *"While the review is open you are not covered for support."* · *"समीक्षा खुली रहने तक आपको सहायता का कवर नहीं मिलेगा।"* | *"While the review is open, your family cannot receive your colleagues' support."* · *"समीक्षा खुली रहने तक आपके परिवार को साथियों का सहयोग नहीं मिल सकेगा।"* |
+| (d4) | "Membership status" — membership ended (the middle sentence) | *"You are not covered for support."* · *"आपको सहायता का कवर नहीं मिलेगा।"* | *"Your family cannot receive your colleagues' support."* · *"आपके परिवार को साथियों का सहयोग नहीं मिल सकेगा।"* |
+| (d5) | "Membership status" — the retirement heading | *"Retirement coverage"* · *"सेवानिवृत्ति कवरेज"* | *"Support after retirement"* · *"सेवानिवृत्ति के बाद सहयोग"* |
+| (d6) | Retired, the extension running | *"Retired — your coverage extension is active."* · *"सेवानिवृत्त — आपका कवरेज विस्तार सक्रिय है।"* | *"Retired — for the years you earned, your family can still receive your colleagues' support."* · *"सेवानिवृत्त — अर्जित वर्षों तक आपके परिवार को साथियों का सहयोग मिल सकेगा।"* |
+| (d7) | Years earned, not yet retired | *"You have earned coverage years."* · *"आपने कवरेज वर्ष अर्जित किए हैं।"* | *"You have earned years of support after retirement."* · *"आपने सेवानिवृत्ति के बाद सहयोग के वर्ष अर्जित किए हैं।"* |
+| (d8) | Not available | *"Retirement coverage is not available."* · *"सेवानिवृत्ति कवरेज उपलब्ध नहीं है।"* | *"Support after retirement is not available."* · *"सेवानिवृत्ति के बाद सहयोग उपलब्ध नहीं है।"* |
+
+Only the words change — ⛔ who receives support, or when. The rest of each status sentence is unchanged.
 
 Each line is a suggestion only — you may keep any line as it is, or give other words.
 
@@ -154,7 +176,7 @@ may want to hear from them — that is option B.
 - **Live today:** nothing — no member uses the system.
 - **Blocked:** nothing in the building or merging of Story 3.14. Its going live waits on Q1, Q2 and Q3, and on the new work in T2.
 - **If nothing is decided:** the step is built on Q1 A, Q2's (a) suggestion for A or C (the words wait for your Q1 answer and are not shipped
-  before it), Q2 (b) C and Q2 (c) as today, and Q3 C — and stays off for members until you rule.
+  before it), Q2 (b) C, Q2 (c) and (d) as today, and Q3 C — and stays off for members until you rule.
 
 ---
 
@@ -255,6 +277,8 @@ grep -n "CR-4.6-D7" _bmad-output/implementation-artifacts/deferred-work.md
 grep -n "everPaid ? 'expired-renewable' : 'pending-onboarding'" packages/ui/src/member-status/presenter.ts
 grep -n '"lock_in.unlock_date_label"\|"lock_in.rationale"\|"renewal.lapsed"\|"withdrawal.confirm_body"' packages/i18n/locales/en/common.json packages/i18n/locales/hi/common.json
 grep -n '"identity_check.notice.how"\|"identity_check.notice.ask_help"' packages/i18n/locales/hi/common.json
+grep -n '"renewal.lapsed"\|"renewal.paid_through_label"\|"memberStatus.detail.moderationSuspended"\|"memberStatus.detail.moderationTerminated"' packages/i18n/locales/en/common.json packages/i18n/locales/hi/common.json
+grep -n '"memberStatus.section.retirement"\|"memberStatus.detail.retirement' packages/i18n/locales/en/common.json packages/i18n/locales/hi/common.json
 grep -n "intended reach" packages/domain/src/news-blog/audience.ts
 grep -n "export function knownPersonEligibleSql\|export function knownPeopleCallerSql" packages/domain/src/member/known-people.ts
 grep -n "export function nomineeLinkAnswererSql" packages/domain/src/nominee/member-links.ts

@@ -2,7 +2,7 @@
 
 > ## ⏳ AWAITING PANEL RULING
 >
-> ⛔ **Nothing is recorded here yet.** Prepared 2026-12-12 on `story/3-14-lock-in-expiry-producer` — ⛔ **NOT SENT** (BigDev sends); the Hindi lines below were **read by BigDev** ("Hindi is fine", 2026-12-12).
+> ⛔ **Nothing is recorded here yet.** Prepared 2026-12-12 on `story/3-14-lock-in-expiry-producer` — ⭐ **SENT to the Panel by BigDev, 2026-12-12** (relayed by BigDev); the Hindi lines below were **read by BigDev** ("Hindi is fine", 2026-12-12). ⛔ No ruling yet.
 > When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new decision id. Everything below is then kept **unedited** as the question as it was put.
 
 **§0 gate (applied before writing):** the Panel's. Two parts: (1) a ratified line — *"no renewal card while the Pariwar's fee is optional"*, `-584` Q2 (c2) — would be **replaced**, and the Panel's own earlier ruling *"paying stays possible at any time"* (`-515` Q1 B) is the clause it collides with; (2) the new card **asks a member for money and says what the fee is for** — what the Trust says to a person. **The mixed question is split:** which screen the button opens and how it is built is ours and is not asked here.

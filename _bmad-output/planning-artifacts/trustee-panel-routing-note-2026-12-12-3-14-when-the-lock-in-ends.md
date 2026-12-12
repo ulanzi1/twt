@@ -1,6 +1,9 @@
 # Trustee Panel routing note — when a member's joining lock-in ends: what a member whose identity is still unchecked is owed, the words members see, and who keeps getting the Trust's messages
 
-> **Status: WRITTEN 2026-12-12, READY TO SEND, ⛔ SENT** (sending is BigDev's). Written for Story 3.14 (the step that ends a member's
+> **Status: SENT and RULED 2026-12-12 — Decision `2026-12-12-584` (Trustee-ratified, DR + KB; relayed by BigDev).** SENT is inferred
+> from the ruling: the channel, the send time, and whether the text sent equals this file at `69e91415` are ⛔ recorded. Everything below
+> the ruling block is kept as the questions were put. The original status line follows.
+> **Status (as written): WRITTEN 2026-12-12, READY TO SEND, ⛔ SENT** (sending is BigDev's). Written for Story 3.14 (the step that ends a member's
 > joining lock-in on its day), Task 0.3, governed by Decisions `2026-12-12-582` (author-commit, `ab87d1e3`) and `-583` (the words; Q2 (d)).
 > ⭐ **Nothing is live.** No member uses the system. Story 3.14 may be built and merged before you answer; it does ⛔ go live until you
 > have answered Q1–Q3 (roster Row 66).
@@ -33,10 +36,18 @@ deferred it: nobody can be in that position until a Pariwar first makes the fee 
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-12 — [Decision 2026-12-12-584](../../.decision-log.md#decision-2026-12-12-584) (Trustee-ratified)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new
-> decision id. ⭐ Everything below is then kept **unedited** as the questions **as they were put** ([[feedback_supersede_never_reinterpret]]).
+> **Relayed by BigDev, verbatim:** *"by DR and KB / Q1 A, Q2 (a) suggestion ok, (b) A, (c) suggestion is ok, (d) suggestion is fine.
+> Q3 A"* (Dhiraj Rahul, Kalpana Bharti).
+> - **Q1 A:** an unchecked member is neither covered nor asked to contribute until staff check them — as built.
+> - **Q2:** (a) the lock-in card's words as suggested (Q1 A's column); (b) **A** — the home card and the status line; (c) and (d) as
+>   suggested.
+> - **Q3 A:** a removed member gets none of the Trust's news, surveys, renewal reminders or asks; a suspended member is unchanged. New
+>   row `3-14b`.
+> - **Told T1–T4:** no objection recorded — silence, ⛔ approval.
+> - **Not covered:** see `-584` "What it does NOT cover".
+> ⭐ Everything below is kept **unedited** as the questions **as they were put** ([[feedback_supersede_never_reinterpret]]).
 
 ---
 

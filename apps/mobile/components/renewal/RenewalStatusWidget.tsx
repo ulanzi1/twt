@@ -11,10 +11,11 @@
 // lapses then (`-524` item 6: ⛔ grace, ⛔ reminders), so "Your membership has lapsed" would be untrue for a member who is still
 // covered. Shown ONLY once the fee-status read SUCCEEDED with `feeOptional: false` (loading / failed ⇒ nothing — fail-soft as
 // above).
-// ⚠ NOT TRUE, found by code review R2c-D1: the routing note told the Panel *"They can still pay from the 'Membership fee' card"* —
-// that card (`joiningFeeCardFor` → `fee_later`) shows only for a member who has NOT paid, and this widget shows only for one who HAS
-// (`paid_through`). So while the fee is optional a member who paid once has NO pay button anywhere. Open with BigDev / the Panel
-// (`3-14-lock-in-expiry-producer.md` Review Findings, R2c-D1) — ⛔ change this gate without a ruling.
+// ⚠ The note's reason — *"They can still pay from the 'Membership fee' card"* — was NOT TRUE (found by code review R2c-D1): that card
+// (`joiningFeeCardFor` → `fee_later`) shows only for a member who has NOT paid, and this widget shows only for one who HAS
+// (`paid_through`). The Panel ruled `-586` (option A): a "Membership fee" REQUEST card for a paid member whose membership year has
+// passed while the fee is optional — supersedes `-584` Q2 (c2) in part; built by row `3-19a` after `3-19` (`-585`). Until then a paid
+// member sees nothing here while the fee is optional — ⛔ change this gate outside that row.
 //
 // ── Tone (UX spec lines 973/977-979) ────────────────────────────────────────────────────────────────
 // Calm passbook strip, same register as the 3.7 lock-in widget: hairline rules, no red, NO urgency

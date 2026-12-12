@@ -2173,3 +2173,43 @@ a production build, the browser console (⛔ captured), the member app.
 - **dated lines (appended by later stories — the criteria above are never edited, [[feedback_supersede_never_reinterpret]]):**
   - **2026-12-11 — Story 13.4 built; the row is minted; ⛔ landed.** `ci:local` 42/42 on a fresh Postgres (236 migrations) at `7a83edbe` (the pre-rebase tip; the code is byte-identical after the rebase onto `cc985fbb`). Code review: two rounds, nine patches (R1–R4, S1–S5), all applied; the invariant audit found no REAL GAP left. Nothing here is met by this line except what the criteria above already say.
   - **2026-12-11 — Story 13.4 LANDED on `main` by fast-forward — PR #388, `cc985fbb..ddb1d4b1`, 29 commits, SHAs unchanged (⛔ merge commit, ⛔ squash), `scripts/land.sh 388`; `ci.yml` on the PR tip, run 48711737329: 42/42; `main`'s own run for the push, 48715049072: success, 42/42 on attempt 1 (32 min).** Leg **(a)** stays ⏳ OPEN (counsel's notice answer); (b) ✅ MET, (c) ✅ evidenced, (d) ⛔ MOOT — as above. Merge ≠ go-live ([[project_not_in_production_merge_is_not_golive]]): the page has no flag of its own, so it is on wherever the code is deployed — Row 65 (a) is what holds the deploy. ⛔ criterion is edited.
+
+## Row 66 — Story 3.14: a member's joining lock-in really ends (decision-authored, `-582`)
+
+> **Appended 2026-12-12 by Story 3.14 (Task 0.5)** under [Decision 2026-12-12-582](../../.decision-log.md#decision-2026-12-12-582) (author-commit, DL5 A) — the next
+> free row: the roster's highest is 65 on `main`, on this branch and on the peer worktree `story/14-5-…`, grepped 2026-12-12 (the number belongs to the first
+> COMMIT). Like Rows 17–65 the row has no architecture source line; it cites the decision that created it. It blocks no build and no merge — nothing is in
+> production ([[project_not_in_production_merge_is_not_golive]]).
+
+### Row 66 — `lock-in-expiry-live`
+
+- **gate_name:** The lock-in expiry step (Story 3.14 — the `member.lock_in_expiry` pg-boss cron in `apps/jobs`, `member.runLockInExpiryTick` in
+  `packages/domain`) is ⛔ deployed to production until the legs below are met. It has ⛔ flag (DL5 A): once deployed, it runs in every Pariwar at once,
+  and every member whose lock-in has run out is moved on its first tick.
+- **architecture_source_line:** N/A — **decision-authored**: [Decision 2026-12-12-582](../../.decision-log.md#decision-2026-12-12-582) (author-commit, DL5 A);
+  architecture §1.14 (the `lock-in` → `active` / `pending-valid` transitions) and Cross-Cutting #14 (time-driven transitions) are what it builds.
+- **owner:** Trustee Panel ((a), (b), (c)); BigDev (gate, (d), (e), (f)).
+- **support:** Story 3.14 (`_bmad-output/implementation-artifacts/3-14-lock-in-expiry-producer.md`) and its routing note
+  `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-12-3-14-when-the-lock-in-ends.md`.
+- **closure_criteria:** ALL SIX, each recorded as a Decision or a dated line here:
+  **(a)** ⏳ OPEN — the Panel's answer to the note's **Q1** (cover and contribution for a member whose identity is unchecked after the lock-in); if B or C,
+  the row minted at the ruling (it changes `VALID_STATES` / `deriveIsAssignable`) landed. ⛔ Met by the note going out without objection.
+  **(b)** ⏳ OPEN — the Panel's answer to **Q2** (the words), and the words as ruled built (row 3-14 Task 6, or the row minted for Q2 (b)).
+  **(c)** ⏳ OPEN — the Panel's answer to **Q3** (whether a suspended or removed member keeps the Trust's news, surveys, renewal reminders, "people who
+  know me", nominee links and death asks), and any row it needs landed.
+  **(d)** ⏳ OPEN — row `3-14a-reported-dead-member-skipped-by-news-surveys-renewal` landed (news, surveys and the 3.8 steps skip a member with a standing
+  death report).
+  **(e)** ⏳ OPEN — recorded here: the number of members the first production tick would move (overdue at go-live), and the identity-check queue's
+  measured cost at that size (`deferred-work.md` 3.13-R1-W1; Story 3.14 Task 4.3).
+  **(f)** ⏳ OPEN — the device pass of the changed Home screen recorded (TalkBack non-blocking — [[feedback_talkback_pass_non_blocking]]).
+- **owned by other rows, ⛔ legs here:** the grace when the fee is made required — row `3-17a-grace-when-fee-made-required`; the OTP spent before a
+  withdrawal refusal (`deferred-work.md` 6.38 round-2 D2, trigger re-set to "before Row 66 is met"); DigiLocker after `pending-valid` (3.14-N1).
+- **target_date:** before the lock-in expiry cron is deployed to a production environment (relative-to-fact).
+- **current_status:** `open` — every leg open.
+- **closure_evidence_link:** (empty)
+- **missed_target_escalation_log:** (empty)
+- **cross_story_discharge_path:** (a)–(c) → Trustee Panel rulings, transcribed as Decisions; (d) row `3-14a`; (e), (f) Story 3.14 or its go-live.
+- **notes:** "3-14 `done`" ≠ "lock-ins end in production". Merge ≠ go-live. **(1)** Under Q1 A as built, a member whose identity is unchecked is, from the
+  day their lock-in ends, ⛔ covered and ⛔ asked to contribute until staff check them — and only a staff check ends it (3.14-N1). **(2)** Rows 57 (d), 60
+  and 61 (h) get their dated lines when Story 3.14 lands, ⛔ before.
+- **dated lines (appended by later stories — the criteria above are never edited, [[feedback_supersede_never_reinterpret]]):**

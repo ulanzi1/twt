@@ -2110,6 +2110,35 @@ code only). Staff see, on the "Could not confirm" form, that the member is told 
 
 ---
 
+### Story 3.14: Lock-in Expiry Producer — A Member's Lock-in Ends on Its Day `[PRIMITIVE]`
+
+> ⚠ **Added 2026-12-12 (`bmad-dev-story 3.14`, Task 0.6)** — the row `3-14-lock-in-expiry-producer` was added on 2026-10-31 with row 3-13 (ledger
+> `2026-10-31f` / `-31k`, PR #316), discharging `deferred-work.md` "Deferred from: BigDev's question while preparing Story 6.38's routing note", and
+> kept by the sprint change proposal `2026-11-21-registration` (author-commit [`-482`](../../.decision-log.md#decision-2026-11-21-482)); it had ⛔
+> block here until now (12.3's Task 0.4 recorded the gap). Governed by [Decision 2026-12-12-582](../../.decision-log.md#decision-2026-12-12-582) (author-commit, DL1–DL8). Go-live is roster
+> Row 66 `lock-in-expiry-live`, ⛔ a flag. The story file is the authority; this block summarises it.
+> The lock-in exit it builds is already specified here: Story 3.1's `lock-in.expired` transition, Story 3.7's lock-in widget (it gives way when the
+> lock-in ends) and Story 3.13's block (a staff confirmation makes a member `active` once lock-in ends). **Dated pointer (12.2 RD5 / G18, as Story
+> 12.3's block intended):** this story's Task 7 makes the admin console's "no member can be in these statuses yet" copy true — `pending-valid` and
+> `active` hold members once it lands; `active-in-grace` and `lapsed-unpaid` hold none only while a Pariwar's fee is optional.
+
+As a member whose lock-in days have run out, I want the Trust's system to end my lock-in on the day it is due — to `active` if my identity is
+verified, to `pending-valid` if it is not — so that renewal, withdrawal, my cover and every screen that reads "active" start meaning something.
+
+**Acceptance Criteria (in brief):** an hourly IST pg-boss tick appends ONE `member.lock_in_expired` per due `lock-in` member through
+`projectMemberState` (`kyc_verified` from `isKycIdentityVerified`; ⛔ a direct state write), never early, never twice, never backdated; "due" is ONE
+shared domain function (the event payload's entry time + days, the `setUTCDate` form) used by the Home widget, the validity payload and the tick;
+a member with no readable lock-in marker is skipped, counted and alarmed once per tick; the tick takes the member's claim-intake advisory key first
+and staff's identity confirm decides `kyc_completed` from its replayed state (`3.13-R1-W3`), so a confirmation can never be lost to a race; the
+scan is unscoped (service login), bounded, chosen with `EXPLAIN` evidence; overlays do not stop the expiry (DL4 A) — row `3-14a` stops news, surveys
+and the 3.8 steps reaching a member reported dead; a live-DB spec drives both joining paths to `active` / `pending-valid` and proves withdrawal,
+validity and the payer's grace are reachable; the claim-side joining wait is unchanged and pinned (same IST day for a Submit-joiner, same or later
+for a payer); the member's lock-in words and the admin copy are made true — the member's words only after the Panel answers the 3.14 note
+(`trustee-panel-routing-note-2026-12-12-3-14-when-the-lock-in-ends.md`: Q1 cover and contribution while unchecked, Q2 the words, Q3 a suspended or
+removed member's reach). ⛔ Change to the reducer, the event registry, the payload schema, `VALID_STATES` or `deriveIsAssignable`.
+
+---
+
 ### Story 3.15: "Have You Been Assisted?" — A Field Worker's Code at Signup `[SURFACE]`
 
 > ⚠ **Added 2026-11-21** (sprint change proposal [`2026-11-21-registration`](sprint-change-proposal-2026-11-21-registration.md); author-commit [`2026-11-21-482`](../../.decision-log.md#decision-2026-11-21-482)). ⛔ Panel question. Takes Story 13.8's C2 / C4 for 6-digit field-worker codes only.

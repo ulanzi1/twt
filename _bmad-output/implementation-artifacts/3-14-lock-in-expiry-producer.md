@@ -1,6 +1,10 @@
+---
+baseline_commit: 4dd76214
+---
+
 # Story 3.14: Lock-in Expiry Producer — A Member's Lock-in Ends on Its Day `[PRIMITIVE]`
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- Created by `bmad-create-story 3-14` on 2026-12-12, on `story/3-14-lock-in-expiry-producer` (own worktree, from `origin/main` `ef148492`).
      ⚠ `epics.md` has NO Story 3.14 section (12.3's Task 0.4 recorded this). The row was minted by the sprint change proposal
@@ -278,14 +282,14 @@ the one fact that decides it → options with an honest cost on each → evidenc
 > Per [[feedback_governance_commits_precede_implementation]]: the decision entry and the routing note are committed FIRST, each alone, on this branch,
 > before any code. Per [[feedback_spec_edits_must_propagate_to_tasks]]: every AC above is carried by a Task below — if you change an AC, change its Task.
 
-- [ ] **Task 0 — Preflight and records (BEFORE any code)** (AC: 1–13)
-  - [ ] 0.1 `git fetch origin`; rebase onto `origin/main` if it moved; re-derive the file list, the migration high-water mark (`0236`), the next decision id (`-582` on `ef148492`) and the next roster row (66). Check `git branch --show-current` before EVERY commit ([[feedback_concurrent_review_agents_mutate_tree]]).
-  - [ ] 0.2 Put DL1–DL8 to BigDev (recommended option first, one `AskUserQuestion` round; DL4 WITH the Policy-meaning reader table), plus BigDev's two ownership calls: PQ3 to the Panel or re-defer; "grace when the fee is made required" owner. Record the answers in the decision entry.
-  - [ ] 0.3 Read Niyamavali §2.1, §2.2, §3.3 at `/Users/dev/Developer/projects/TWT/docs/legal/niyamavali.md` and record, in the decision entry, whether the Policy-meaning sentence agrees with them (the §3.3 contribution tension is expected). Write PQ1 + PQ2 + PQ3 (if kept) as ONE routing note from the TEMPLATE (apply its §0 gate again to each question; stripped of citations, are they still the Panel's?); PQ1's evidence quotes the 3.13 note's told lines verbatim. Draft the Hindi lines (one set per PQ1 option), **show them to BigDev**, only then mark the note ready. ⛔ Do not send it — sending is BigDev's.
-  - [ ] 0.4 Decision entry (author-commit) carrying DL1–DL8, the Policy-meaning sentence, the DL1 path deviation, and what the Panel is asked — written FIRST, committed ALONE. Read `.decision-log.md` for the next free id live; try the write first, ask once if refused ([[project_decision_log_writes_user_inserted]]).
-  - [ ] 0.5 Dispose every row of "Everything this landing triggers": re-read each live `deferred-work.md` item, add a dated line with the disposition; write the three NEW items (DigiLocker after `pending-valid`; the admin presenter; lock-in longer than the receipt) with owners; mint a guard row per reader missing a DEATH filter that DL4 does not rule acceptable (news, surveys, 3.8); rule on each moderation gap, citing its source (news `audience.ts:8` covers suspension only; peer-mesh AI-7-2; the rest have no recorded design) — acceptable, or a guard row (never on peer-mesh / the roster). Mint roster **Row 66 `lock-in-expiry-live`** with AC12's legs, all OPEN. Rows 57 (d), 60, 61 (h) get a dated line **at landing**, never before ([[feedback_record_unattested_no_backfill]]). `deferred-work.md` heading for this story.
-  - [ ] 0.6 Add the missing **Story 3.14** block to `epics.md` (this story's ACs, summarised; a dated pointer for RD5 / G18 as 12.3 intended); cite the existing lock-in-exit text (Story 3.1 AC ~1752 `lock-in.expired`; 3.7 AC ~1941; 3.13 block ~2068-2071). Add a dated line to architecture §1.14 (~1260-1262): `active` is entered from `lock-in` on DigiLocker verified **or `trustee_verified`** (`-501` widened it; the table still says DigiLocker only). Update the ledger comment above the row.
-  - [ ] 0.7 Ledger line in `sprint-status.yaml` — SAFE prepend ([[project_sprint_status_safe_prepend]]; the file is ~2.7 MB — read first, guard on size). Letters are READ LIVE at landing ([[feedback_git_fetch_before_remote_reasoning]]); a peer worktree (`14-5`) sits on the same base and may write `2026-12-12*` letters.
+- [x] **Task 0 — Preflight and records (BEFORE any code)** (AC: 1–13)
+  - [x] 0.1 `git fetch origin`; rebase onto `origin/main` if it moved; re-derive the file list, the migration high-water mark (`0236`), the next decision id (`-582` on `ef148492`) and the next roster row (66). Check `git branch --show-current` before EVERY commit ([[feedback_concurrent_review_agents_mutate_tree]]).
+  - [x] 0.2 Put DL1–DL8 to BigDev (recommended option first, one `AskUserQuestion` round; DL4 WITH the Policy-meaning reader table), plus BigDev's two ownership calls: PQ3 to the Panel or re-defer; "grace when the fee is made required" owner. Record the answers in the decision entry.
+  - [x] 0.3 Read Niyamavali §2.1, §2.2, §3.3 at `/Users/dev/Developer/projects/TWT/docs/legal/niyamavali.md` and record, in the decision entry, whether the Policy-meaning sentence agrees with them (the §3.3 contribution tension is expected). Write PQ1 + PQ2 + PQ3 (if kept) as ONE routing note from the TEMPLATE (apply its §0 gate again to each question; stripped of citations, are they still the Panel's?); PQ1's evidence quotes the 3.13 note's told lines verbatim. Draft the Hindi lines (one set per PQ1 option), **show them to BigDev**, only then mark the note ready. ⛔ Do not send it — sending is BigDev's.
+  - [x] 0.4 Decision entry (author-commit) carrying DL1–DL8, the Policy-meaning sentence, the DL1 path deviation, and what the Panel is asked — written FIRST, committed ALONE. Read `.decision-log.md` for the next free id live; try the write first, ask once if refused ([[project_decision_log_writes_user_inserted]]).
+  - [x] 0.5 Dispose every row of "Everything this landing triggers": re-read each live `deferred-work.md` item, add a dated line with the disposition; write the three NEW items (DigiLocker after `pending-valid`; the admin presenter; lock-in longer than the receipt) with owners; mint a guard row per reader missing a DEATH filter that DL4 does not rule acceptable (news, surveys, 3.8); rule on each moderation gap, citing its source (news `audience.ts:8` covers suspension only; peer-mesh AI-7-2; the rest have no recorded design) — acceptable, or a guard row (never on peer-mesh / the roster). Mint roster **Row 66 `lock-in-expiry-live`** with AC12's legs, all OPEN. Rows 57 (d), 60, 61 (h) get a dated line **at landing**, never before ([[feedback_record_unattested_no_backfill]]). `deferred-work.md` heading for this story.
+  - [x] 0.6 Add the missing **Story 3.14** block to `epics.md` (this story's ACs, summarised; a dated pointer for RD5 / G18 as 12.3 intended); cite the existing lock-in-exit text (Story 3.1 AC ~1752 `lock-in.expired`; 3.7 AC ~1941; 3.13 block ~2068-2071). Add a dated line to architecture §1.14 (~1260-1262): `active` is entered from `lock-in` on DigiLocker verified **or `trustee_verified`** (`-501` widened it; the table still says DigiLocker only). Update the ledger comment above the row.
+  - [x] 0.7 Ledger line in `sprint-status.yaml` — SAFE prepend ([[project_sprint_status_safe_prepend]]; the file is ~2.7 MB — read first, guard on size). Letters are READ LIVE at landing ([[feedback_git_fetch_before_remote_reasoning]]); a peer worktree (`14-5`) sits on the same base and may write `2026-12-12*` letters.
 
 - [ ] **Task 1 — ONE definition of "when lock-in ends"** (AC: 2)
   - [ ] 1.1 Export `lockInUnlockAt(enteredAt: Date, lockInDays: number): Date` from `packages/domain/src/member/lock-in.ts` (`setUTCDate` form), plus `isLockInDue(unlockAt: Date, now: Date): boolean` (`now ≥ unlockAt`); export through `member/index.ts`.
@@ -423,11 +427,25 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`) — `bmad-create-story 3-14`, 2026-12-12
 
 ### Debug Log References
 
+- **Task 0.1 (2026-12-12, Claude Opus 5.5 — `bmad-dev-story 3.14`):** `git fetch origin`; `origin/main` = `ef148492` (no rebase needed; branch 2 ahead). Migration high-water `0236_memorial-kinship-removals.sql`; newest decision `-581` on `origin/main`, this branch and the peer worktree `story/14-5-…` ⇒ `-582`; newest roster row 65 ⇒ 66. Ledger letters: `origin/main` has `2026-12-12c`; the peer worktree `14-5` also wrote `2026-12-12d` (this branch's create-story line is `d`, validate `e`) ⇒ this entry `f`; whichever branch lands second relabels.
+- **Task 0.3 trace (Home / status for a `pending-valid` member):** `LockInClockWidget` self-suppresses outside `lock-in`; `IdentityCheckNoticeCard` shows only after a "could not confirm"; `deriveHeadlineState` (`packages/ui/src/member-status/presenter.ts`) returns `expired-renewable` ("Expired — you can renew") if ever paid, else `pending-onboarding` — and the SAME presenter renders the MEMBER's own status screen (`apps/mobile/app/(membership)`), not only staff's. ⇒ the story's NEW "admin presenter" item is member words; put to the Panel as the note's Q2 (b) (`deferred-work.md` 3.14-N3). Also: `-524` item 6 already turned off grace and reminders while the fee is optional, so `RenewalStatusWidget`'s `renewal.lapsed` line would be untrue for a payer past `valid_through` in a fee-optional Pariwar ⇒ Q2 (c2).
+- **Task 0.3 Niyamavali:** §2.1 (identity verification a condition of membership), §2.2 (lock-in locks beneficiary eligibility), §3.3 (*"A member in lock-in remains a member and may continue to contribute"*) read at `/Users/dev/Developer/projects/TWT/docs/legal/niyamavali.md`. BigDev, mid-task: *"niyamawali sections are out dated"* ⇒ ⛔ relied on anywhere (the note's Q1 C stands on the suspended-member precedent only).
+
 ### Completion Notes List
 
 - Ultimate context engine analysis completed — comprehensive developer guide created. Status `ready-for-dev` means the story is READY TO START at **Task 0**, not that it may skip it: PQ1–PQ3 (Panel / BigDev) and DL1–DL8 (BigDev) are open and Task 6 is gated on PQ1 + PQ2.
 
 ### File List
+
+Task 0 (records):
+- `.decision-log.md` — Decision `2026-12-12-582` (commit `ab87d1e3`, alone)
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-12-3-14-when-the-lock-in-ends.md` — NEW (commit `cb9b4e1d`, alone)
+- `_bmad-output/implementation-artifacts/deferred-work.md` — 16 dated dispositions; new section 3.14-N1…N5
+- `docs/launch-gate-inventory/inventory-roster.md` — Row 66 `lock-in-expiry-live`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` — ledger `2026-12-12f`; row 3-14 → in-progress; new rows `3-14a`, `3-17a`
+- `_bmad-output/planning-artifacts/epics.md` — Story 3.14 block
+- `_bmad-output/planning-artifacts/architecture.md` — §1.14 dated line
+- `_bmad-output/implementation-artifacts/3-14-lock-in-expiry-producer.md` — this file
 
 ## Change Log
 
@@ -435,3 +453,4 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`) — `bmad-create-story 3-14`, 2026-12-12
 |---|---|---|
 | 2026-12-12 | v1.0 | Created by `bmad-create-story 3-14` from the row's ledger comment, the 2026-10-31 deferred-work trace, the 3.13 / 3.13a / 3.17 hand-offs and a fresh read of the reducer, projector, 3.8 scheduler, the validity payload and the identity-validation lock order. Row `backlog → ready-for-dev`. ⛔ No code. |
 | 2026-12-12 | v1.1 | Validated (`bmad-create-story validate 3.14`; three read-only verifiers — code as built / governance / premises and test design — at `ef148492`); all 29 findings applied on BigDev's "all". Main changes: the `active` readers missing an overlay filter (news, surveys and 3.8 have no death filter; peer-mesh's moderation gap is fenced by AI-7-2) and DL4 re-put; `3.13-R1-W3` built here (AC5 (b), DL8 — a backstop: the intake lock (a) is the defence, since the projector appends at head + 1 with no expected version); a three-connection race design with a leg per defence and an `onAfterKycRead` test seam; PQ3 (3.17 W2 + W24); DigiLocker cannot end `pending-valid`; the third unlock-arithmetic copy (`projectLockInStatus`) and the `setUTCDate` form; AC13 (claim-side joining wait: same day for Submit-joiners, same or later for payers); AC7's scan (no lower bound, guarded cast, LEFT JOIN LATERAL); the `pariwarIds` test seam; PQ1 relabelled (as built, CR-4.6-D7) with the 3.13 note's told lines; PQ2 per PQ1 option, staff wording, the copy-guard collision; Row 66; `-526` → `-515` / `-524`; the triggers table completed; the `claim-correction-reminders` runtime; open items answered as facts. ⛔ No code. |
+| 2026-12-12 | v1.2 | `bmad-dev-story 3.14` — Task 0 done (records only, ⛔ code): BigDev's answers (all as recommended; DL4 A; PQ3 re-deferred; new rows `3-14a` (death filter for news, surveys, 3.8) and `3-17a` (grace when the fee is made required); the moderation gaps to the Panel as the note's Q3); Decision `-582` and the routing note committed alone; Task 0.5 dispositions, roster Row 66, `epics.md` block, architecture dated line, ledger `2026-12-12f`. Row `ready-for-dev → in-progress`. ⚠ AC text is unchanged; where Task 0 moved scope (PQ2 (i) is member words, the note's Q3 is new, W8 is built in Task 6.1 per `-582` item 9) the decision entry and `deferred-work.md` are the record. |

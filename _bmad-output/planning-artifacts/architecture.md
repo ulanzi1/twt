@@ -1269,6 +1269,13 @@ cache invalidation hooks; it is not the source of truth.
 > paid or not; the same lock-in. The `pending-fee` row's "Payment confirmed" exit stands where the fee is required. A claim's
 > membership check reads WHICH event took the member out of `pending-fee` (the recorded fact) — ⛔ the switch.
 
+> **2026-12-12 (Story 3.14, author-commit `2026-12-12-582`):** `lock-in` → `active` is entered when the member's identity is verified by
+> DigiLocker **or** by a staff check (`trustee_verified`, widened by [`-501`](../../.decision-log.md#decision-2026-11-25-501)) — the
+> `active` row's "(DigiLocker verified)" is the narrower original; one predicate decides it (`isKycIdentityVerified`). The "Lock-in period
+> elapses" exit has a producer at last: an hourly `apps/jobs` tick (in `apps/jobs/src/`, ⛔ `apps/jobs/scheduler/` — the 3.8 precedent,
+> recorded in `-582` item 1). `pending-valid` exits only by a staff check (DigiLocker cannot be used after joining — `deferred-work.md`
+> 3.14-N1).
+
 **Policy consumers** — these systems read member-state to apply business policy
 defined elsewhere (PRD, FRs). The states above name structural lifecycle
 positions; the eligibility rules and cadences attached to each state live in

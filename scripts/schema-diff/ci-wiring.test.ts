@@ -1,11 +1,12 @@
 // scripts/schema-diff/ci-wiring.test.ts
 //
-// Story 14.4 (D3) — the FR-100 schema-diff gate cannot silently vanish from the merge path. A pin over
+// Story 14.4 (D3) — check the FR-100 schema-diff gate's file structure WHEN THIS TEST EXECUTES. A pin over
 // its THREE wirings: the `schema-diff` job in .github/workflows/ci.yml, the two root package.json
 // scripts it calls, and the `schema-diff` line of scripts/ci-local.sh. Runs under `pnpm schema:test`,
-// which the job itself runs — so deleting or neutering the job is caught by the job's own test run
-// only while the job still exists; `scripts/land.sh` accepts an ABSENT job (Story 14.4 F4), which is
-// exactly why this pin reads the workflow file rather than trusting the job to report on itself.
+// which CI invokes only inside the same job. Deleting/skipping that job or making `schema:test` a
+// successful no-op disables this check too. Direct mutant invocations prove the assertions bite;
+// they do not prove that normal CI will execute them after such a change. Independent execution
+// is unbuilt; `scripts/land.sh` accepts a skipped/ABSENT job (Story 14.4 F4).
 //
 // ⚠ Each leg reads the STRUCTURE, never "the first occurrence of a string": ci.yml is parsed as YAML
 // and only the job's own `steps[].run` values count (its header comment quotes `pnpm schema:check`);
@@ -54,7 +55,7 @@ describe('Story 14.4 D3 — the schema-diff gate is wired into the merge path', 
     expect(runs.indexOf(SCHEMA_TEST)).toBeLessThan(runs.indexOf(SCHEMA_CHECK));
   });
 
-  it('ci.yml: the job and its steps carry no `if:` and no `continue-on-error` (it can neither skip nor pass red)', () => {
+  it('ci.yml: the job and its steps carry no `if:` and no `continue-on-error` (so the job is not made skippable and a step cannot pass red)', () => {
     const job = schemaDiffJob();
     expect(job.if).toBeUndefined();
     expect(job['continue-on-error']).toBeUndefined();

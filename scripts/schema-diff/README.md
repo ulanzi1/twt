@@ -37,7 +37,9 @@ a **positive** (forbidden artifact → finding) and a **negative** (compliant
 job's own steps in `.github/workflows/ci.yml` (parsed as YAML, so a comment that
 quotes `pnpm schema:check` does not count) with no `if:` / `continue-on-error`,
 the two root `package.json` scripts, and the `run "schema-diff"` line of
-`scripts/ci-local.sh`. It does **not** make `scripts/land.sh` require the job:
+`scripts/ci-local.sh` **when these tests execute**. CI runs them only inside the
+same job: deleting/skipping it or replacing `schema:test` with a successful no-op
+also disables the pin. Independent execution is unbuilt. It does **not** make `scripts/land.sh` require the job:
 `land.sh` accepts a skipped or absent job (see the research document, F4).
 
 ## Mechanism — invariant scan, NOT a git-diff
@@ -109,25 +111,29 @@ per Story 14.7" is not yet a mechanical step.
 
 ## Relationship to Story 14.4
 
-**Closed by Story 14.4 — see
+**Verified by Story 14.4 — see
 `_bmad-output/research/fr-100-schema-diff-verification.md`.** 1.16c installed the
 gate (2026-06-16); 14.4 recorded the final verification and confirms it persists
-post-v1 as a permanent governance gate.
+post-v1 as a permanent governance gate. What is **not** pinned: the structure pin
+below runs only inside the `schema-diff` job, and landing does not require the job.
 
 ⚠ Corrected at 14.4: this section used to say the gate "runs continuously on every
 PR across Epics 1-13". The evidence is narrower, and the research document keeps
 its three sources apart:
 
 - **GitHub CI history** has **no run of any workflow** for 2026-06-11 … 2026-07-28
-  (the GitHub Actions suspension recorded in ADR-0017 — ended), nor on 2026-07-30,
-  when three PRs (#151, #153, #154) merged with no run. Apart from that day, the
+  (UTC; the GitHub Actions suspension recorded in ADR-0017 — ended), and **no `ci.yml` run**
+  for about 36 hours from 2026-07-29 16:12Z to 2026-07-31 04:04Z, when three PRs (#151,
+  #153, #154) merged on 2026-07-30 with no run. Apart from those two windows, the
   `schema-diff` job ran on every `ci.yml` run from 2026-07-29 and **never failed**
   (the only non-successes are runs cancelled by a newer push to the same ref).
 - **For the gap window**, the ratified substitute record is ADR-0017's
   developer-attested `ci:local` note in the sprint-status ledger — present for
   most stories, **absent for some** (listed as un-attested, never filled in).
-- **Replay** of today's scanners over `main`'s history finds no FR-100 artifact in
-  any commit on it — evidence produced in 2026-12, not CI history.
+- **Replay** of today's scanners over seven trees of `main`'s history finds no FR-100
+  artifact, and a pickaxe over the three scanned folders finds one commit that ever touched the
+  pattern (six lines in migration 0095's custom-field fence) — the trees between that commit and
+  the tip were not scanned directly. Evidence produced in 2026-12, not CI history.
 
 CI runs only for PRs that change a non-doc file (`ci.yml` `paths`) — every file
 this gate scans is non-doc, so "every PR that could add an artifact" holds; "every

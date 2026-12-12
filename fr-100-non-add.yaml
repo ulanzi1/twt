@@ -23,7 +23,8 @@ version: 1
 # (`_bmad-output/research/fr-100-schema-diff-verification.md`); it persists post-v1
 # as a permanent governance gate. ⚠ Corrected at 14.4: this comment used to say the
 # gate "ran on every PR across Epics 1-13". GitHub has no CI run of any workflow for
-# 2026-06-11..07-28 (ADR-0017's suspension, since ended) or on 2026-07-30; for those
+# 2026-06-11..07-28 UTC (ADR-0017's suspension, since ended), and no `ci.yml` run for
+# the ~36 hours 2026-07-29 16:12Z..07-31 04:04Z (three PRs merged on 07-30); for those
 # days the record is ADR-0017's developer-attested ledger notes, absent for some
 # stories. The research document states each source separately.
 # ─────────────────────────────────────────────────────────────────────────────

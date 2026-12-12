@@ -1,0 +1,370 @@
+// Story 3.14 (AC1, AC3, AC4, AC6, AC7, AC8; Task 5.2) — the lock-in expiry tick against the live DB.
+//
+// Own-committing (the tick commits per candidate), so every leg seeds FRESH Pariwars and runs the tick scoped to them
+// (`pariwarIds` — the test seam; the live suites run files in parallel and a cross-tenant tick would expire other files'
+// fixtures). Every assertion is on THIS run's member ids — never a count across the DB. Seeds go through the projector
+// where the schema allows; a malformed marker is a raw insert (the projector would refuse it — that is the point).
+// The marker is back-dated as the superuser with triggers off (`session_replication_role = 'replica'`, the
+// `correction-closure.spec.ts` precedent) — `occurred_at` is otherwise the seeding transaction's `now()`.
+
+import { randomUUID } from 'node:crypto';
+
+import type pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { intakeAdvisoryLockKey } from '../../../src/claim/icp-lock.js';
+import { createDb, withPariwarScope } from '../../../src/db.js';
+import { memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
+import {
+  LockInExpiredPayloadSchema,
+  getCurrentMemberState,
+  lockInUnlockAt,
+  projectMemberState,
+  runLockInExpiryTick,
+  selectLockInExpiryCandidates,
+} from '../../../src/member/index.js';
+
+const DATABASE_URL = process.env['DATABASE_URL'];
+const hasDatabase = Boolean(DATABASE_URL);
+const DAY_MS = 24 * 60 * 60 * 1000;
+const POLICY_VERSION = '0e1c0006-0000-4000-8000-000000000006';
+
+type Kyc = { strength: 'aadhaar_kyc' | 'self_declared' | 'documents_uploaded'; trusteeVerified: boolean } | null;
+type Marker = 'ok' | 'none' | 'days-15.5' | 'days-1e12';
+
+describe.skipIf(!hasDatabase)('Story 3.14 — runLockInExpiryTick (live DB)', { timeout: 60_000 }, () => {
+  let pool: pg.Pool;
+  beforeAll(() => {
+    pool = createDb(DATABASE_URL!, { ssl: false, max: 8 }).pool;
+  });
+  afterAll(() => pool.end());
+
+  const P = (eventType: string, payload: Record<string, unknown>) => [eventType, payload] as const;
+
+  /**
+   * A member in `lock-in` (the Submit path: `joining_submitted`, then the `lock_in_entered` marker, as `enterLockIn` writes
+   * them), a KYC row, and the marker back-dated to `enteredAt`.
+   */
+  async function lockInMember(
+    pariwarId: string,
+    opts: { enteredAt: Date; days?: number; kyc?: Kyc; marker?: Marker },
+  ): Promise<string> {
+    const memberId = randomUUID();
+    const days = opts.days ?? 15;
+    const marker = opts.marker ?? 'ok';
+    const kyc: Kyc = opts.kyc === undefined ? { strength: 'self_declared', trusteeVerified: false } : opts.kyc;
+    await withPariwarScope(pool, pariwarId, async (_tx, client) => {
+      const seq = [
+        P('member.signup_initiated', { from_state: null, to_state: 'pending-kyc', trigger: 'signup', actor: 'member' }),
+        P('member.kyc_manual_fallback', { from_state: 'pending-kyc', to_state: 'pending-fee', trigger: 'kyc_manual', actor: 'member', reason: 'm' }),
+        P('member.joining_submitted', { from_state: 'pending-fee', to_state: 'lock-in', trigger: 'joining_submitted', actor: 'member' }),
+      ];
+      if (marker === 'ok') {
+        seq.push(
+          P('member.lock_in_entered', {
+            from_state: 'lock-in', to_state: 'lock-in', trigger: 'lock_in_entered', actor: 'member',
+            lock_in_days_at_join: days, lock_in_policy_version: POLICY_VERSION,
+          }),
+        );
+      }
+      for (const [eventType, payload] of seq) {
+        await projectMemberState(client, {
+          memberId: toMemberId(memberId), pariwarId: toPariwarId(pariwarId), eventType: eventType as never, actorId: memberId, payload,
+        });
+      }
+      if (marker === 'days-15.5' || marker === 'days-1e12') {
+        // Raw — the projector's strict schema would refuse it. The scan's regex guard must keep it from aborting the scan.
+        await client.query(
+          `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
+           VALUES ($1, 'member.lock_in_entered', $2::jsonb, 4, $1, $3)`,
+          [memberId, marker === 'days-15.5' ? '{"lock_in_days_at_join": 15.5}' : '{"lock_in_days_at_join": 1e12}', pariwarId],
+        );
+      }
+      if (kyc !== null) {
+        await client.query(
+          `INSERT INTO member_kyc_profiles
+             (member_id, pariwar_id, name_ciphertext, dob_ciphertext, photo_ciphertext, aadhaar_masked_id, verification_strength, source, trustee_verified)
+           VALUES ($1, $2, 'enc:v1:name', 'enc:v1:dob', 'enc:v1:photo', NULL, $3, $4, $5)`,
+          [memberId, pariwarId, kyc.strength, kyc.strength === 'aadhaar_kyc' ? 'digilocker' : 'manual', kyc.trusteeVerified],
+        );
+      }
+    });
+    if (marker !== 'none') await backdateMarker(memberId, opts.enteredAt);
+    return memberId;
+  }
+
+  async function backdateMarker(memberId: string, at: Date): Promise<void> {
+    const c = await pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query("SET LOCAL session_replication_role = 'replica'");
+      await c.query(`UPDATE events_log SET occurred_at = $2 WHERE stream_id = $1 AND event_type = 'member.lock_in_entered'`, [memberId, at]);
+      await c.query('COMMIT');
+    } catch (err) {
+      await c.query('ROLLBACK').catch(() => undefined);
+      throw err;
+    } finally {
+      c.release();
+    }
+  }
+
+  async function events(memberId: string) {
+    const r = await pool.query<{ event_type: string; payload: Record<string, unknown>; occurred_at: Date; event_version: number }>(
+      `SELECT event_type, payload, occurred_at, event_version FROM events_log WHERE stream_id = $1 ORDER BY event_version`,
+      [memberId],
+    );
+    return r.rows;
+  }
+  const expiries = async (memberId: string) => (await events(memberId)).filter((e) => e.event_type === 'member.lock_in_expired');
+
+  /** The replayed state (unbounded) AND the `members.state` cache — both must agree. */
+  async function stateOf(pariwarId: string, memberId: string): Promise<{ replayed: string; cached: string }> {
+    return withPariwarScope(pool, pariwarId, async (tx, client) => {
+      const replayed = await getCurrentMemberState(tx, toMemberId(memberId));
+      const r = await client.query<{ state: string }>(`SELECT state FROM members WHERE member_id = $1`, [memberId]);
+      return { replayed, cached: r.rows[0]!.state };
+    });
+  }
+
+  const dbNow = async (): Promise<Date> => (await pool.query<{ t: Date }>('SELECT clock_timestamp() AS t')).rows[0]!.t;
+
+  it('AC1 / AC3 — verified (DigiLocker, or staff-checked) → active; typed in and unchecked, or no KYC row → pending-valid; payload to_state = the replayed state', async () => {
+    const p = randomUUID();
+    const entered = new Date(Date.now() - 20 * DAY_MS);
+    const digilocker = await lockInMember(p, { enteredAt: entered, kyc: { strength: 'aadhaar_kyc', trusteeVerified: false } });
+    const staffChecked = await lockInMember(p, { enteredAt: entered, kyc: { strength: 'self_declared', trusteeVerified: true } });
+    const typedIn = await lockInMember(p, { enteredAt: entered, kyc: { strength: 'self_declared', trusteeVerified: false } });
+    const uploaded = await lockInMember(p, { enteredAt: entered, kyc: { strength: 'documents_uploaded', trusteeVerified: false } });
+    const noKyc = await lockInMember(p, { enteredAt: entered, kyc: null });
+
+    const before = await dbNow();
+    const r = await runLockInExpiryTick(pool, new Date(), { pariwarIds: [p] });
+    const after = await dbNow();
+
+    expect(r.expiredActive.sort()).toEqual([digilocker, staffChecked].sort());
+    expect(r.expiredPendingValid.sort()).toEqual([typedIn, uploaded, noKyc].sort());
+    expect(r.failed).toEqual([]);
+    for (const [m, want, kycVerified] of [
+      [digilocker, 'active', true], [staffChecked, 'active', true],
+      [typedIn, 'pending-valid', false], [uploaded, 'pending-valid', false], [noKyc, 'pending-valid', false],
+    ] as const) {
+      const ev = await expiries(m);
+      expect(ev).toHaveLength(1);
+      const payload = LockInExpiredPayloadSchema.parse(ev[0]!.payload);
+      expect(payload).toEqual({ from_state: 'lock-in', to_state: want, trigger: 'lock_in_expired', actor: 'system', kyc_verified: kycVerified });
+      expect(await stateOf(p, m)).toEqual({ replayed: want, cached: want });
+      // AC4 — stamped at the real emission time (DB `now()` of the candidate's tx), never a fabricated earlier instant.
+      expect(ev[0]!.occurred_at.getTime()).toBeGreaterThanOrEqual(before.getTime() - 5);
+      expect(ev[0]!.occurred_at.getTime()).toBeLessThanOrEqual(after.getTime() + 5);
+    }
+  });
+
+  it('AC2 / AC4 — not early: one ms before the unlock instant nothing happens; at the instant it ends', async () => {
+    const p = randomUUID();
+    const entered = new Date('2026-11-01T10:15:30.123Z');
+    const m = await lockInMember(p, { enteredAt: entered, days: 15 });
+    const unlock = lockInUnlockAt(entered, 15);
+
+    const early = await runLockInExpiryTick(pool, new Date(unlock.getTime() - 1), { pariwarIds: [p] });
+    expect(early.candidates).toBe(1); // the pre-filter's one-day margin selects it …
+    expect([...early.expiredActive, ...early.expiredPendingValid, ...early.skippedNoClock, ...early.skippedRaced]).toEqual([]); // … the shared function declines
+    expect(await expiries(m)).toHaveLength(0);
+
+    const onTime = await runLockInExpiryTick(pool, unlock, { pariwarIds: [p] });
+    expect(onTime.expiredPendingValid).toEqual([m]);
+    expect(await expiries(m)).toHaveLength(1);
+  });
+
+  it('AC7 — no lower bound: a member overdue for months (a cron outage) is still selected and gets ONE event', async () => {
+    const p = randomUUID();
+    const m = await lockInMember(p, { enteredAt: new Date(Date.now() - 200 * DAY_MS) });
+    const r = await runLockInExpiryTick(pool, new Date(), { pariwarIds: [p] });
+    expect(r.expiredPendingValid).toEqual([m]);
+    expect(await expiries(m)).toHaveLength(1);
+  });
+
+  it('AC4 — not twice: a second tick appends nothing (the scan no longer selects the member)', async () => {
+    const p = randomUUID();
+    const m = await lockInMember(p, { enteredAt: new Date(Date.now() - 20 * DAY_MS) });
+    await runLockInExpiryTick(pool, new Date(), { pariwarIds: [p] });
+    const again = await runLockInExpiryTick(pool, new Date(), { pariwarIds: [p] });
+    expect(again.candidates).toBe(0);
+    expect(await expiries(m)).toHaveLength(1);
+  });
+
+  it('AC4 / AC5 (a) — two CONCURRENT ticks on one due member append exactly ONE event (the state guard under the intake key)', async () => {
+    const p = randomUUID();
+    const m = await lockInMember(p, { enteredAt: new Date(Date.now() - 20 * DAY_MS), kyc: { strength: 'aadhaar_kyc', trusteeVerified: false } });
+    // Deterministic: a holder takes the member's intake key FIRST, so BOTH ticks scan (both see the member in `lock-in`)
+    // and queue on the key; only when both are seen waiting in `pg_locks` is the holder released. Without this the second
+    // tick's scan could run after the first commits and select nothing — the guard would then never be exercised.
+    const key = intakeAdvisoryLockKey(toPariwarId(p), toMemberId(m));
+    const u = BigInt.asUintN(64, key);
+    const classid = Number((u >> 32n) & 0xffffffffn);
+    const objid = Number(u & 0xffffffffn);
+    const holder = await pool.connect();
+    let a: Awaited<ReturnType<typeof runLockInExpiryTick>>;
+    let b: Awaited<ReturnType<typeof runLockInExpiryTick>>;
+    try {
+      await holder.query('BEGIN');
+      await holder.query('SELECT pg_advisory_xact_lock($1)', [key.toString()]);
+      const both = Promise.all([
+        runLockInExpiryTick(pool, new Date(), { pariwarIds: [p], lockTimeoutMs: 20_000 }),
+        runLockInExpiryTick(pool, new Date(), { pariwarIds: [p], lockTimeoutMs: 20_000 }),
+      ]);
+      for (let i = 0; ; i += 1) {
+        const w = await pool.query<{ n: string }>(
+          `SELECT count(*) AS n FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND classid = $1::oid AND objid = $2::oid AND objsubid = 1`,
+          [classid, objid],
+        );
+        if (Number(w.rows[0]!.n) === 2) break;
+        if (i > 400) throw new Error('both ticks never queued on the intake key');
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      await holder.query('COMMIT');
+      [a, b] = await both;
+    } finally {
+      await holder.query('ROLLBACK').catch(() => undefined);
+      holder.release();
+    }
+    expect(await expiries(m)).toHaveLength(1);
+    const won = [...a.expiredActive, ...b.expiredActive];
+    const lost = [...a.skippedRaced, ...b.skippedRaced];
+    expect(won).toEqual([m]);
+    expect(lost).toEqual([m]);
+    expect(await stateOf(p, m)).toEqual({ replayed: 'active', cached: 'active' });
+  });
+
+  it('DL7 / AC7 — a member with NO marker, and members with malformed days (15.5, 1e12), are skipped + counted and never abort the scan', async () => {
+    const p = randomUUID();
+    const entered = new Date(Date.now() - 20 * DAY_MS);
+    const noMarker = await lockInMember(p, { enteredAt: entered, marker: 'none' });
+    const fractional = await lockInMember(p, { enteredAt: entered, marker: 'days-15.5' });
+    const huge = await lockInMember(p, { enteredAt: entered, marker: 'days-1e12' });
+    const fine = await lockInMember(p, { enteredAt: entered });
+
+    const scanned = await selectLockInExpiryCandidates(pool, new Date(Date.now() + DAY_MS), { pariwarIds: [p] });
+    expect(scanned.map((c) => c.memberId).sort()).toEqual([noMarker, fractional, huge, fine].sort()); // the LEFT JOIN returns them
+    expect(scanned.find((c) => c.memberId === fractional)?.lockInDays).toBeNull();
+    expect(scanned.find((c) => c.memberId === huge)?.lockInDays).toBeNull();
+
+    const r = await runLockInExpiryTick(pool, new Date(), { pariwarIds: [p] });
+    expect(r.skippedNoClock.sort()).toEqual([noMarker, fractional, huge].sort());
+    expect(r.expiredPendingValid).toEqual([fine]);
+    for (const m of [noMarker, fractional, huge]) {
+      expect(await expiries(m)).toHaveLength(0);
+      expect((await stateOf(p, m)).replayed).toBe('lock-in');
+    }
+  });
+
+  it('DL4 A — a death report, a suspension, a termination or a frozen account does NOT stop the expiry', async () => {
+    const p = randomUUID();
+    const entered = new Date(Date.now() - 20 * DAY_MS);
+    const reported = await lockInMember(p, { enteredAt: entered });
+    const suspended = await lockInMember(p, { enteredAt: entered });
+    const terminated = await lockInMember(p, { enteredAt: entered });
+    const frozen = await lockInMember(p, { enteredAt: entered });
+    const c = await pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query(`SET LOCAL app.claim_state_writer = 'on'`);
+      await c.query(
+        `INSERT INTO claims (claim_case_id, pariwar_id, deceased_member_id, intake_channels, current_state, state_event_version)
+         VALUES ($1, $2, $3, ARRAY['member_app']::claim_intake_channel[], 'intake_pending', 1)`,
+        [randomUUID(), p, reported],
+      );
+      await c.query(`SET LOCAL app.claim_state_writer = 'off'`);
+      for (const [m, type] of [[suspended, 'member.moderation.suspended'], [terminated, 'member.moderation.terminated']] as const) {
+        await c.query(
+          `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
+           VALUES ($1, $2, '{}'::jsonb, (SELECT max(event_version) + 1 FROM events_log WHERE stream_id = $1), NULL, $3)`,
+          [m, type, p],
+        );
+      }
+      await c.query(
+        `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
+         VALUES ($1, 'claim.member_found_guilty', $2::jsonb, 1, NULL, $3)`,
+        [randomUUID(), JSON.stringify({ deceased_member_id: frozen }), p],
+      );
+      await c.query('COMMIT');
+    } catch (err) {
+      await c.query('ROLLBACK').catch(() => undefined);
+      throw err;
+    } finally {
+      c.release();
+    }
+    const r = await runLockInExpiryTick(pool, new Date(), { pariwarIds: [p] });
+    expect(r.expiredPendingValid.sort()).toEqual([reported, suspended, terminated, frozen].sort());
+    expect(r.failed).toEqual([]);
+  });
+
+  it('a member not in lock-in is never a candidate; two Pariwars in one tick; a Pariwar outside the list is untouched', async () => {
+    const pA = randomUUID();
+    const pB = randomUUID();
+    const pOther = randomUUID();
+    const entered = new Date(Date.now() - 20 * DAY_MS);
+    const a = await lockInMember(pA, { enteredAt: entered });
+    const b = await lockInMember(pB, { enteredAt: entered });
+    const other = await lockInMember(pOther, { enteredAt: entered });
+    const r = await runLockInExpiryTick(pool, new Date(), { pariwarIds: [pA, pB] });
+    expect(r.expiredPendingValid.sort()).toEqual([a, b].sort());
+    expect(await expiries(other)).toHaveLength(0);
+    // Now `a` is pending-valid: with a marker long past, it is still never a candidate again.
+    const again = await selectLockInExpiryCandidates(pool, new Date(Date.now() + DAY_MS), { pariwarIds: [pA] });
+    expect(again).toEqual([]);
+  });
+
+  it('AC8 — one failing candidate is reported and does not abort the others; it is retried (and ends) on the next tick', async () => {
+    const p = randomUUID();
+    const entered = new Date(Date.now() - 20 * DAY_MS);
+    const poisoned = await lockInMember(p, { enteredAt: entered });
+    const ok1 = await lockInMember(p, { enteredAt: entered });
+    const ok2 = await lockInMember(p, { enteredAt: entered });
+    const r = await runLockInExpiryTick(pool, new Date(), {
+      pariwarIds: [p],
+      onAfterKycRead: async (id) => {
+        if (id === poisoned) throw new Error('poisoned (test)');
+      },
+    });
+    expect(r.failed).toEqual([{ memberId: poisoned, error: 'poisoned (test)' }]);
+    expect(r.expiredPendingValid.sort()).toEqual([ok1, ok2].sort());
+    expect(await expiries(poisoned)).toHaveLength(0); // rolled back whole
+    const next = await runLockInExpiryTick(pool, new Date(), { pariwarIds: [p] });
+    expect(next.expiredPendingValid).toEqual([poisoned]);
+  });
+
+  it('AC8 — a candidate whose intake key is held past lock_timeout is skipped + counted, the rest proceed; the next tick ends it', async () => {
+    const p = randomUUID();
+    const entered = new Date(Date.now() - 20 * DAY_MS);
+    const held = await lockInMember(p, { enteredAt: entered });
+    const free = await lockInMember(p, { enteredAt: entered });
+    const holder = await pool.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query('SELECT pg_advisory_xact_lock($1)', [intakeAdvisoryLockKey(toPariwarId(p), toMemberId(held)).toString()]);
+      const r = await runLockInExpiryTick(pool, new Date(), { pariwarIds: [p], lockTimeoutMs: 200 });
+      expect(r.skippedLockTimeout).toEqual([held]);
+      expect(r.expiredPendingValid).toEqual([free]);
+      expect(r.failed).toEqual([]);
+    } finally {
+      await holder.query('ROLLBACK').catch(() => undefined);
+      holder.release();
+    }
+    const next = await runLockInExpiryTick(pool, new Date(), { pariwarIds: [p] });
+    expect(next.expiredPendingValid).toEqual([held]);
+  });
+
+  it('AC8 — the budget: once spent, the remaining candidates are left (unprocessed) for the next tick', async () => {
+    const p = randomUUID();
+    const entered = new Date(Date.now() - 20 * DAY_MS);
+    const m1 = await lockInMember(p, { enteredAt: entered });
+    const m2 = await lockInMember(p, { enteredAt: entered });
+    let t = 0;
+    const r = await runLockInExpiryTick(pool, new Date(), { pariwarIds: [p], budgetMs: 1, elapsedClock: () => t++ });
+    // elapsed: start 0; first check 1 ≥ 1 ⇒ nothing starts.
+    expect(r.unprocessed.sort()).toEqual([m1, m2].sort());
+    expect(await expiries(m1)).toHaveLength(0);
+    const next = await runLockInExpiryTick(pool, new Date(), { pariwarIds: [p] });
+    expect(next.expiredPendingValid.sort()).toEqual([m1, m2].sort());
+  });
+});

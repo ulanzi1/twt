@@ -16505,3 +16505,5 @@ Observed during the pass, OUTSIDE this story's code; escalated, ⛔ planned or h
     only at landing).
   - **3.14-N5** — RULED Q3 A: a removed member gets none of the six readers; a suspended member is unchanged. Owner: NEW row
     `3-14b-removed-member-receives-no-messages-or-asks`. Stays OPEN until it lands.
+  - **3.13-R1-W1** — MEASURED (Story 3.14 Task 4.3, synthetic 10 000 typed-in unverified members): ≈ 100 ms per page for a whole Pariwar, ≈ 50 ms for one
+    district — ⛔ a cap or index needed at that size. **Closed by** row 3-14 at landing (the number is on roster Row 66 leg (e)).

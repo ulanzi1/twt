@@ -16492,3 +16492,9 @@ Observed during the pass, OUTSIDE this story's code; escalated, ⛔ planned or h
   ruling covers a suspended or removed member's reach (the news comment's *"intended reach"* is a claim; AI-7-2 is an engineering
   invariant). BigDev: *"Panel, as PQ4 in this note"* — the 3.14 note's **Q3**; built as today until ruled; roster Row 66 leg (c) waits.
   A row is minted at the ruling if the answer is A or B (either supersedes AI-7-2 for the death-ask reader BY NAME). Status: OPEN.
+- **2026-12-12 — the words changed after Task 0.5 ([`-583`](../../.decision-log.md#decision-2026-12-12-583)).** The drafts quoted above in
+  3.13a-G2's and 3.14-N3's dated lines (*"Your cover begins when the lock-in has ended…"*, *"पहचान की जाँच बाकी है"*) are SUPERSEDED in the note:
+  member lines now say *"your colleagues' support"* / *"साथियों का सहयोग"*, and the status line *"पहचान की पुष्टि बाकी है"*. The note's NEW
+  Q2 (d) puts the eight other member lines that say "cover" (`renewal.lapsed`, `renewal.paid_through_label`, the suspended / ended status
+  sentences, the four retirement lines) to the Panel. Built by row 3-14 Task 6 if ruled before it lands, else a row minted at the ruling.
+  The quoted lines above are kept as written.

@@ -5,7 +5,8 @@
 at `33236f01`; `git diff 33236f01 784c6683 -- packages/domain/migrations apps/api/src` is empty, so they describe `784c6683`
 too. The next commit, `93f7cb23`, changes only comments (the gate's README and `fr-100-non-add.yaml`'s header; `patterns:` /
 `allow:` byte-identical) — the gate was re-run there, green (`evidence/gate-at-tip.txt`). The records commit that carries this
-file changes only `_bmad-output/` — no scan root.
+file changes `_bmad-output/` and, comment-only, `fr-100-non-add.yaml`, `scripts/schema-diff/README.md` and `scripts/schema-diff/ci-wiring.test.ts`
+(review-round fixes; `lib.ts`, `lib.test.ts` and `check.ts` are byte-identical to `73f902c8`, `patterns:` / `allow:` unchanged) — no scan root.
 **Evidence:** `fr-100-schema-diff-verification-evidence/` — every table below is derived there, with the script that made it.
 
 > **How to read this document.** Three sources say whether the gate held, and they are **not** the same kind of proof:
@@ -28,15 +29,22 @@ file changes only `_bmad-output/` — no scan root.
 2. **The gate did not run on GitHub for its first six weeks.** GitHub has **no CI run of any workflow** from 2026-06-11
    to 2026-07-28 (the provider suspension ADR-0017 records, since ended), and none on 2026-07-30 — when three PRs merged
    with no run (§3). For both windows the ratified substitute record is ADR-0017's ledger. It covers most stories and is
-   **missing for 13 story merges**, which are listed and not filled in.
+   **missing for 12 story merges**, which are listed and not filled in. (The window is cut at the end of 2026-07-28 UTC, the day GitHub's own
+   record ends — see §3; the first version cut it at IST midnight and missed PR #147.)
 3. **From 2026-07-29 the `schema-diff` job ran on 556 `ci.yml` runs and never failed.** The only non-successes are 7 runs
-   cancelled by a newer push to the same ref within a minute.
-4. **Replay finds no artifact anywhere in `main`'s history.** Exactly one commit ever added or removed a
-   `payout.?destination` line in the scanned folders. It added SQL comments to the custom-field fence, and today's scanner
-   correctly ignores them.
-5. **The gate stays.** It is now pinned so it cannot be quietly removed or neutered in `ci.yml`, `package.json` or
-   `ci-local.sh` (D3). An allow entry now needs a rationale and an ADR reference (D2). Neither makes the gate *required* at
-   landing — `land.sh` accepts a skipped or absent job, and `main` has no required status checks (§5).
+   each followed 8–68 seconds later by a newer run on the same ref (consistent with `cancel-in-progress`; the cancellation cause is not read from the API). Of the 242 PRs merged since then, 235 have a run at their exact head
+   (`schema-diff` `success` on every one), 4 are docs-only (CI skipped by design), and 3 have none — #151, #153, #154 (§3).
+4. **Replay finds no artifact in the seven trees it scanned, and the pickaxe finds no other commit that touched the pattern.** Seven
+   trees were scanned directly with today's scanners (not the trees between `3ff6d812` and `2feff700` — about 139 migrations — which the
+   pickaxe's completeness covers); a pickaxe over the three scanned folders finds exactly one commit that ever added or removed a
+   `payout.?destination` line. It added six lines to the
+   custom-field fence in migration `0095` — four SQL comments and the two lines of the fence's `CHECK` (the string literal
+   `'payout\_destination%'`) — and today's scanner masks both.
+5. **The gate stays.** A structure pin (D3) checks the job, the two root scripts and the `ci-local.sh` line — **when `schema:test`
+   runs**, which CI does only inside the `schema-diff` job. Deleting or skipping that job, or making `schema:test` a successful no-op,
+   also disables the pin; running the pin independently of the job is **unbuilt**. An allow entry now needs a rationale and an ADR
+   reference (D2). Neither makes the gate *required* at landing — `land.sh` accepts a skipped or absent job, and `main` has no
+   required status checks (§5).
 
 ---
 
@@ -53,7 +61,9 @@ under `apps/api/src`, **240** under `packages/contracts/src` → *"no FR-100 pay
 *Cannot see:* ⚠ **The drizzle snapshot the gate treats as authoritative stops at migration 0020** (26 tables); 119
 migration files numbered 0021 and above create tables, and none has a snapshot. For every table made after 0020 the gate's
 only coverage is its line-by-line SQL text scan (deferral CR-1.16c-D3, §6). No migration today splits `CREATE TABLE` from
-its table name across lines, so that blind spot is reachable but not used. Names only, not concepts. Endpoints only as
+its table name across lines — checked over all 236 files, 198 `CREATE TABLE` occurrences with SQL comments stripped, including a split after
+`IF NOT EXISTS` or a schema qualifier and `CREATE⏎TABLE` (`scripts/create_table_check.py`; the first check, `grep '^\s*CREATE\s+TABLE\s*$'`, saw
+only the bare-line form) — so that blind spot is reachable but not used. Names only, not concepts. Endpoints only as
 string literals in `apps/api/src`; Zod only as declaration-form exports in `packages/contracts/src`.
 
 ### (b) Live schema — a fresh database, every migration applied
@@ -67,7 +77,7 @@ columns):
 | tables named `payout_destination%` (any schema, `ilike`) | **0** |
 | columns named `payout_destination%` (any schema, `ilike`) | **0** |
 | tables whose name contains `payout`, `destination`, `recipient` or `disburse` | **0** |
-| columns whose name contains `payout`, `destination`, `recipient`, `disburse` or `beneficiar` | 17 — every one a `recipient_*` / `handover_recipient` column on a **message** table (SMS / WhatsApp / staff e-mail recipients of notices and reminders), none on a payment path |
+| columns whose name contains `payout`, `destination`, `recipient`, `disburse` or `beneficiar` | 17 — sixteen are `recipient_*` columns on **message** tables (SMS / WhatsApp / staff e-mail recipients of notices and reminders); the seventeenth, `memorial_submissions.handover_recipient`, is a `CHECK IN ('latest','at_death')` **selector** on a memorial table (migration `0182`) — not a message table. None is on a payment path. (This row first said "every one a message table"; corrected in review round 3.) |
 
 *Cannot see:* Zod, routes, UI. **JSONB keys** — a tenant custom field is a key inside `members.custom_fields`, invisible
 to `information_schema` (that is path 2, §2). Concepts under other names (F11, below).
@@ -99,8 +109,10 @@ string about the reserved v2 category; no field. *(The story listed 2 of these f
 ### (e) The running server's route table
 
 `evidence/route-table.txt`. The walk from `apps/api/tests/integration/partner-boundary.spec.ts` (`createTestApp()` +
-`getCollectedRoutes`), run once from a temporary spec that was deleted after the run (not committed) → **742** routes (each
-GET also listed as HEAD), **0** matching `/payout.?destination/i`. *Cannot see:* apps other than `apps/api` (the public
+`getCollectedRoutes`) → **742** routes (each GET also listed as HEAD), **0** matching `/payout.?destination/i`. **Reproduce** (repo
+root, ⛔ no `DATABASE_URL`; the harness is retained, outside every gate):
+`env -u DATABASE_URL FR100_ROUTE_OUTPUT=<scratch file> pnpm exec vitest run --config _bmad-output/research/fr-100-schema-diff-verification-evidence/scripts/route-table.config.ts`
+(`scripts/route-table.{config,spec}.ts`; re-run 2026-12-12 in review — the 742 lines are byte-identical to `route-table.txt`). *Cannot see:* apps other than `apps/api` (the public
 site, the edge); concepts under other names.
 
 ### (f) The v1 disbursement path — named, and why it is not the Hook 2 slot
@@ -112,9 +124,14 @@ site, the edge); concepts under other names.
 `vpa_ciphertext` · `name_difference_note_ciphertext` — primary key `(claim_case_id, account_rank)`,
 `CHECK (account_rank = ANY (ARRAY[1, 2]))`, `claim_case_id → claims ON DELETE CASCADE`.
 
-**No column names a kind of recipient** — no destination type, no recipient kind, no member-chosen payee. The
-row belongs to one claim and holds that claim's nominee's account(s): rank 1 or 2, both the nominee's (Story 9.9 lets a
-contributor choose *which of the nominee's two accounts* to pay — not *who* is paid).
+**No column names a kind of recipient** — no destination type, no recipient kind, no member-chosen payee. **What the schema shows:** one row
+per `(claim, rank 1|2)`; bank-account columns (holder name, number, IFSC — Tier-1 ciphertext — plus bank, branch, `ifsc_validated`); an optional
+`vpa_ciphertext` (a UPI address — so the table can hold a second kind of payment *instrument*, not a second kind of *recipient*); a
+`name_difference_note_ciphertext` (the holder's name may differ from the nominee's, with a recorded reason); and **no foreign key to
+`member_nominees`** — migration `0056` says the table is a *claim-scoped dual-account disbursement channel* (a per-payee-per-day UPI-limit
+workaround plus failover), "NOT one-row-per-nominee". **What only the application layer asserts:** that the rows are the claim's nominee's
+account(s) (Story 6.8's writer; Story 9.9 lets a contributor choose *which of the two accounts* to pay — not *who* is paid). No query or
+constraint here proves that; the Hook 2 distinction rests on the *absence of a recipient-kind column* — and the closing warning below applies.
 
 **Why it is not the Hook 2 slot, in one sentence:** Hook 2 reserves *"a future capability identifying where trust-paid
 assistance may be disbursed (`member`, `nominee`, `hospital`, future types)"* — a choice of **kind** of recipient — and this
@@ -163,8 +180,10 @@ the prohibited "column added to a v1 table", and **nothing would catch it** — 
 
 ### Leg 1 — GitHub CI history (provider-attested)
 
-`evidence/leg1-ci-runs.csv` (every `ci.yml` run: 573) · `scripts/fetch_leg1.py`, `scripts/analyze_leg1.py`. Read
-2026-12-12 with `gh api …/actions/workflows/ci.yml/runs` + `…/runs/{id}/jobs?filter=all` (every attempt). Logs are kept 90
+`evidence/leg1-ci-runs.csv` (every `ci.yml` run: 573) · `scripts/fetch_leg1.py`, `scripts/analyze_leg1.py` (`fetch_leg1.py` wrote the `gh api` caches — **not committed** — and `analyze_leg1.py` analysed them into `leg1_rows.json`; the step that wrote the CSV
+from those rows is not retained, and its column names differ from `analyze_leg1.py`'s) · **`scripts/analyze_csv.py`** (recomputes every figure in this section from the retained CSV alone:
+`python3 -I scripts/analyze_csv.py leg1-ci-runs.csv`). Read 2026-12-12 with `gh api …/actions/workflows/ci.yml/runs` +
+`…/runs/{id}/jobs?filter=all` (every attempt). Logs are kept 90
 days, but run and job *conclusions* are kept for every run that exists.
 
 | Month | `ci.yml` runs | `schema-diff (FR-100 non-add guard)` on the run's latest attempt |
@@ -179,27 +198,33 @@ days, but run and job *conclusions* are kept for every run that exists.
 | **total** | **573** | **556 with the job: success 549 · cancelled 7 · failure 0** |
 
 - **`failure` on no attempt of any run** — including the 34 runs that were retried.
-- **The 7 cancellations** (2026-08-16, 08-18, 10-12, 10-24, 10-29, 11-04, 12-02): each run was cancelled by `ci.yml`'s
-  `concurrency: { cancel-in-progress: true }` when a newer push reached the same ref 0–1 minutes later; that next run's
-  `schema-diff` was `success` every time. (Detail per run: `scripts/analyze_leg1.py` output, reproduced from the CSV.)
+- **The 7 cancellations** (2026-08-16, 08-18, 10-12, 10-24, 10-29, 11-04, 12-02): each run is followed on the same ref by a newer run **8–68 seconds** later (66, 10, 8, 51, 39, 27, 68 s) — consistent with
+  `ci.yml`'s `concurrency: { cancel-in-progress: true }`, which is the explanation; the cancellation cause is not read from the API, only inferred from the
+  timing (a merged PR's head run can also be `cancelled` with `schema-diff` `success` — #277);
+  that next run's `schema-diff` was `success` every time. (`scripts/analyze_csv.py` prints each gap.)
 - 46 runs concluded `failure` overall — `schema-diff` was `success` (or absent, pre-gate) in every one of them.
 - First run carrying the job: **2026-07-29 09:53Z**, run `30441497654` (PR `story/10-2-…`).
 - By merge-gate period: **2026-07-29 → 11-23**, while the pre-push `ci:local` was the merge gate and GitHub ran alongside —
   435 runs, success 429, cancelled 6. **2026-11-24 → 12-11**, GitHub CI the merge gate (`land.sh`, ADR-0047) — 121 runs,
   success 120, cancelled 1.
 
-**The two windows with no provider record.**
+**The two windows with no provider record.** (Dated in **UTC**, the clock GitHub's API uses; commit dates elsewhere in this document are IST.)
 
 1. **2026-06-11 … 2026-07-28** — `gh api 'repos/ulanzi1/twt/actions/runs?created=2026-06-11..2026-07-28'` →
-   `total_count` **0** (re-run 2026-12-12). **275** commits on `origin/main` carry a commit date in that window (IST); the
+   `total_count` **0** (re-run 2026-12-12). **275** commits on `origin/main` carry an IST commit date in that window (**278** counting by UTC, which adds #147's three commits `f130468c`, `0f696111`, `60aaacfc`); the
    story's own query (`--since=2026-06-10 --until=2026-07-29`) returns 281 today (280 when the story was written; the one-commit
    difference was not traced). The gate merged on 2026-06-16 (`eb02a532`, PR #26 — 0 status checks). **Cause, as recorded:**
    ADR-0017 Context — *"the GitHub Actions account was placed under review and all workflow runs were suspended by the
-   provider"*. **Ended:** runs resume 2026-07-29 and continue in every month since.
+   provider"*. **Ended:** runs resume 2026-07-29 and continue in every month since. ⚠ **The last merge of this window is #147** (`60aaacfc`, Story 10-1):
+   committed 2026-07-29 00:43 IST = 2026-07-28 19:13Z, with no GitHub run at its head (the first retained run is 07-29 09:53Z, a different
+   branch). It is in the Leg 1b table below — ATTESTED-GATES (26/28 jobs, `schema-diff` green in the reported run).
 2. **2026-07-29 16:12Z … 2026-07-31 04:04Z — found by this story, not in its spec (§7, N1).** No `ci.yml` run of any kind.
    Three PRs with non-doc changes merged on 2026-07-30 and have **no run on their branch at all**: **#151** (Story 10.4),
-   **#153** (10.5), **#154** (10.6). Of the 242 PRs merged since 2026-07-29, every other one that changed a non-doc file has a
-   run at its exact merged head SHA (15 whose heads were later rewritten were checked by branch and head SHA instead). This matches ADR-0047 Step 1 (*"An earlier reinstatement attempt (2026-07-30) was reverted because the
+   **#153** (10.5), **#154** (10.6). **Per-PR check** (`scripts/pr_continuity.py` → `leg1-pr-continuity.csv`, `gh pr list` + REST `pulls/<n>/files`
+   against the run CSV, 2026-12-12): of the **242** PRs merged since 2026-07-29, **235** have a `ci.yml` **`pull_request` run at their exact head SHA, created before the merge** (none of the 242 has only a post-merge `push` run — a fast-forward landing keeps the SHA, so this is checked, not assumed), with
+   `schema-diff` `success` on its latest attempt for all 235; **4** (#316, #338, #373, #375) changed only documentation — `ci.yml`'s
+   `on.*.paths` skips CI for those by design; **3** have no run — #151, #153, #154. (The first version said "15 whose heads were later
+   rewritten were checked by branch and head SHA instead" — nothing retained supported that, and the per-PR check does not need it.) This matches ADR-0047 Step 1 (*"An earlier reinstatement attempt (2026-07-30) was reverted because the
    repository's "enabled" flags were true while zero runs existed"*) and cl.6 (*"the 2026-06 and 2026-07-30 pattern"*).
    The next run, `52e6f7d6` on 2026-07-31, scanned a tree that contains all three — `schema-diff` `success`.
 
@@ -219,35 +244,45 @@ for a GitHub Actions run URL."* Its own stated limits:
 log). This is a weaker trust signal"*; *"No immutable third-party log that "the gates ran."*"*; and a push with
 `--no-verify` skips the hook (*"creates an un-attested merge"*).
 
-**From the gate's merge (2026-06-16) to 2026-07-28 — 133 merges on `main`'s first-parent line, 105 of them stories** (a retrospective commit is never counted as a story):
+**From the gate's merge (2026-06-16) to the end of 2026-07-28 UTC — 134 merges on `main`'s first-parent line, 106 of them story merges (104 distinct stories — Story 2.6 merged in three PRs)** (a retrospective commit is never counted as a story). Counts are **story merges**:
 
-| Verdict | Stories | Meaning |
+| Verdict | Story merges | Meaning |
 |---|---|---|
-| ATTESTED-ALL | 55 | an entry about the story reports a `ci:local` run with every job green |
-| ATTESTED-GATES | 33 | the static / invariant gates (`schema-diff` among them) green, a named red elsewhere called a flake |
+| ATTESTED-ALL | 44 | an entry about the story reports a `ci:local` run, or a whole-gate re-run, with every job green (a flake on an earlier run, then a full green re-run, counts) |
+| ATTESTED-GATES | 46 | anything less: the static / invariant gates (`schema-diff` among them) reported green, but a job was red or skipped, or was cleared only by a narrower invocation (one job re-run, "in isolation"), or the wording does not say — an unclassifiable entry is GATES, never ALL |
 | BACK | 3 | 1.16c, 1.16d, 1.17 — merged before `ci:local` existed; ADR-0017 §3 back-attests them (see N2) |
 | AMBIGUOUS | 1 | 6.10 — *"Merge gate pnpm ci:local --concurrency=4 :5433 + the new script gate green."* may name the gate rather than report a run; **not** counted |
-| **UN-ATTESTED** | **13** | AI-2-2, AI-2-3, 3.6b, AI-4-3, 5.9, AI-5-1, 6.12, AI-6-1, AI-6-3, AI-6-4 (with AI-6-5, one PR), AI-7-1, 8.13, 9.10 — no entry about the story reports a `ci:local` result |
+| **UN-ATTESTED** | **12** | AI-2-2, AI-2-3, 3.6b, AI-4-3, 5.9, AI-5-1, 6.12, AI-6-1, AI-6-3, AI-6-4 (with AI-6-5, one PR), AI-7-1, 8.13 — no entry about the story reports a `ci:local` result |
 
-Of the un-attested merges, **five changed a file the gate scans**: 3.6b, 5.9, 6.12, 8.13, 9.10 (and one non-story merge,
-`1fbc3d2a` AI-5-3). For those six, the FR-100 evidence is **Leg 2 alone**. (3.6b's dev-story entry does say *"gates green
+(By distinct story: 42 · 46 · 12 · 3 · 1 = 104.) The first version of this table said 55 · 33 · 13 · 3 · 1 over 105: eleven rows moved
+ALL → GATES when the classifier began reading whole entries (and every flipped row was re-read by hand — seven were restored to ALL),
+the ledger parser had never read entry `2026-07-28c` (so 9.10 was wrongly UN-ATTESTED — it is ATTESTED-GATES), and the window cut at IST
+midnight had left out #147 (Story 10-1). The per-row detail and the full list of what moved are in the evidence file.
+**13 of the 44 ATTESTED-ALL are hand promotions** (the classifier alone gives 31 ALL / 59 GATES): 2.7, 3.1, 3.3a, 3.8, 4.5, 6.4, 6.6, 7.5, 8.2, 8.9, 8.10,
+8.11, 9.6 — each read in full; the rule and the two closest calls (8.2, 8.10) are in the evidence file. A ledger "entry id" is not unique
+(271 shared); the excerpt is the locator.
+
+Of the un-attested merges, **four changed a file the gate scans**: 3.6b, 5.9, 6.12, 8.13 — and so did the AMBIGUOUS 6.10 (9 files) and one non-story
+merge, `1fbc3d2a` AI-5-3 (a `chore/` branch classed n/a). For those six, the FR-100 evidence is **Leg 2 alone**. (3.6b's dev-story entry does say *"gates green
 (member-state-invariant/benefit-mechanism/friction-budget/schema-diff/…)"* — but not that it ran through `ci:local`, so it
 stays un-attested.) The three PRs of window 2 are all **ATTESTED-GATES** (addendum in the evidence file). Nothing here is
-inferred: an un-attested merge is not called "probably green".
+inferred: an un-attested merge is not called "probably green". **What the table does not show:** most attesting entries are dev-time
+entries written before code review (the merged tip is not shown to have passed); the best entry per story wins regardless of date; n/a
+merges (28) are attested by nothing — see the evidence file's header.
 
 ### Leg 2 — replay (today's scanner, attested by nobody at the time)
 
-`evidence/leg2-replay.txt` · `scripts/replay.ts`.
+`evidence/leg2-replay.txt` (every command as run, from the repo root) · `scripts/replay.ts` (run from the repo root).
 
 **Candidate commits.** `git log -m -i -G'payout.?destination' origin/main -- packages/domain/migrations apps/api/src
 packages/contracts/src` → **one commit**: `3ff6d812` (2026-08-07, Story 10.12, PR #173; single parent). The same set comes
-back with `-E` and without `-m`. Its matching lines are four **SQL comments** in migration `0095` explaining the
-custom-field fence.
+back with `-E` and without `-m`. Its six matching lines are in migration `0095`: **four SQL comments** explaining the custom-field
+fence and **two lines of the fence's `CHECK`** (`… NOT LIKE 'payout\_destination%'` — a string literal, the fence itself).
 
 **Why one commit is enough.** The gate is a whole-state scan, so a violation in any tree needs a commit that *added* a
 matching line. The case-insensitive pattern covers every needle the scanners use (`payout_destinations`,
 `payout_destination*`, `/payout-destinations*`, `*PayoutDestination*`), and `-m` includes merge diffs (`main` has 126
-merges; `git log -G` skips them otherwise). So every tree on `main`'s history contains, at most, `0095`'s comment lines.
+merges; `git log -G` skips them otherwise). So every tree on `main`'s history contains, at most, `0095`'s six lines (comments and a string literal).
 
 **Run.** Today's pure scanners (`scripts/schema-diff/lib.ts`, which since Story 10.12 masks SQL comments and plain string
 literals) and today's registry, over each tree read with `git show` (no checkout):
@@ -255,14 +290,20 @@ literals) and today's registry, over each tree read with `git show` (no checkout
 | Commit | What it is | Snapshot · `.sql` · api · contracts | Findings |
 |---|---|---|---|
 | `eb02a532` | the gate's own merge, 2026-06-16 | 0013 · 14 · 50 · 33 | 0 |
-| `d3f0485e` | last merge of window 1, 2026-07-28 | 0020 · 84 · 219 · 124 | 0 |
+| `d3f0485e` | last merge dated 2026-07-28 (IST) | 0020 · 84 · 219 · 124 | 0 |
+| `60aaacfc` | **last merge of window 1** — PR #147, 07-29 00:43 IST = 07-28 19:13Z | 0020 · 85 · 222 · 130 | 0 |
 | `fe21dd6f` | parent of the one candidate | 0020 · 95 · 251 · 154 | 0 |
 | `3ff6d812` | **the one candidate** | 0020 · 97 · 254 · 157 | 0 |
 | `2feff700` | `origin/main`, 2026-12-11 | 0020 · 236 · 443 · 240 | 0 |
 | `784c6683` | this story's code | 0020 · 236 · 443 · 240 | 0 |
 
-**Control** (the same harness with the column pattern swapped to `member_id`): `2feff700` → **310** findings; `eb02a532` →
-0 (no `member_id` column existed yet in June). The harness reads each commit's own tree and its scanners fire.
+**Controls** (the same harness with one pattern swapped for one that must hit — `REPLAY_CONTROL=1` and `=sql`, both in
+`leg2-replay.txt` with the exact command): the **snapshot** path (`forbidden_column := member_id`) → `2feff700` **310** findings,
+`eb02a532` 0 (no `member_id` column existed in the 0013 snapshot); the **raw `.sql`** path — the load-bearing one for the
+migrations after the snapshot stopped at 0020 (F2; N6 — 119 of them create a table) — (`forbidden_table := claim_nominee_bank_accounts`, created by migration `0056`) →
+`2feff700` **1** finding at `0056_claim-nominee-bank.sql:39`, `eb02a532` 0. The harness reads each commit's own tree and both scanner
+paths fire. **Not tested:** the endpoint and Zod scanners (no control swaps their pattern), and the registry file itself is today's for
+every tree — `fr-100-non-add.yaml` is outside the three scanned roots.
 
 ⚠ **This is not the scanner that ran then.** The scanner that ran at `3ff6d812` was changed *in that same commit* to mask
 comments — the fence's own explanation had tripped the old one (Story 10.12, `lib.ts` `scannableDdl`). Replay says what
@@ -328,8 +369,8 @@ by any test (§7, N5).
 
 ## 5. The gate stays, and widening it is governed (AC-5)
 
-**Wiring (F6), now pinned (D3 = A).** `ci.yml` job `schema-diff` — `needs: install`, `timeout-minutes: 10`, steps
-`pnpm schema:test` then `pnpm schema:check`, no `if:` and no `continue-on-error` anywhere in the file. Root `package.json`:
+**Wiring (F6) and a structure pin (D3 = A) — checked when it executes.** `ci.yml` job `schema-diff` — `needs: install`,
+`timeout-minutes: 10`, steps `pnpm schema:test` then `pnpm schema:check`, no `if:` and no `continue-on-error` on the job or on any of its steps. Root `package.json`:
 `schema:check` = `tsx scripts/schema-diff/check.ts`, `schema:test` = `vitest run scripts/schema-diff`. `scripts/ci-local.sh`:
 `run "schema-diff" "pnpm schema:test && pnpm schema:check"`. **`scripts/schema-diff/ci-wiring.test.ts`** pins all three. It
 parses `ci.yml` as YAML and reads only the job's own steps, because the job's header comment quotes `pnpm schema:check`.
@@ -337,6 +378,13 @@ parses `ci.yml` as YAML and reads only the job's own steps, because the job's he
 at job and step level; job renamed; each `package.json` script neutered; the `ci-local.sh` line commented out — its text still
 in the file — or cut short) — `scripts/d3.json`, `scripts/run_mutants.py`.
 *Not pinned:* that `land.sh` requires the job (it does not), and the trigger path filter (§7, N4, N5).
+**What the pin does and does not do (review round 1 CR-14.4-2, round 2 R2-4).** It reads the *files'* structure, and it runs under
+`pnpm schema:test` — which CI invokes only inside the `schema-diff` job itself, outside Turbo's package tests. So it catches a
+step edited, reordered or given an `if:` **while the job still runs `schema:test`**; it ⛔ does not catch the job being deleted or
+skipped, or `schema:test` being replaced by a successful no-op — those also disable the pin. The mutants above were each run by
+invoking the test file directly; that proves the assertions bite, ⛔ that normal CI would execute them after such a change.
+**Independent execution of the pin is unbuilt** (trigger: ADR-0047 alternative D — required status checks — or a Turbo/`pre-push` leg
+that runs it outside the job).
 
 **The allow-entry rule (D2 = A).** `parseFr100Config` now throws, naming the entry, when an `allow` entry's `rationale` or
 `adr` is missing or blank (as `capability-bar.ts` does). **Enforced as to presence only** — the gate checks that an ADR is
@@ -355,7 +403,7 @@ not by any check — that ADR being trustee-ratified.
 **Left as written, with the finding beside it.**
 - **ADR-0014 §6 (ratified)** — byte-unchanged. It says: *"1.16c **installs** the gate; it runs continuously on every PR across
   Epics 1-13."* **Finding:** GitHub has no run for 2026-06-11 … 07-28 or 07-30; for those windows the record is ADR-0017's
-  ledger, missing for 13 story merges (§3). The rest of §6 — 14.4 records the closure, the gate persists, widening needs a
+  ledger, missing for 12 story merges (§3). The rest of §6 — 14.4 records the closure, the gate persists, widening needs a
   trustee-attested ADR + capability bar per 14.7 — is what this document does.
 - **`ci.yml`'s `schema-diff` job comment** — *"Runs continuously across Epics 1-13"* — not edited (AC-8 keeps this story out
   of `ci.yml`). Same finding.
@@ -388,11 +436,11 @@ the database or the route table agrees with the gate.
   governance gates those stories built (friction-budget, pii-scrape, schema-diff, benefit-mechanism, microcopy)"*) and in the
   `2026-06-20` Epic 1 retrospective entry (*"1.11-1.17 merged WITHOUT cloud CI, reconciled green locally 2026-06-17 via
   ci:local"*). ADR-0017 is ratified and superseded; its body stays byte-unchanged. Whether to annotate it is BigDev's call.
-- **N3 — 13 story merges have no `ci:local` attestation** although ADR-0017 §4 required one (5 of them changed a scan root).
+- **N3 — 12 story merges have no `ci:local` attestation** although ADR-0017 §4 required one (4 of them changed a scan root).
   Recorded per merge; not back-filled.
 - **N4 — `land.sh` accepts a skipped or absent `schema-diff` job, and `main` has no required status checks** (F4;
-  ADR-0047 alternative D, deferred). The D3 pin stops the job being removed or neutered *in the files*; it does not make
-  landing require it.
+  ADR-0047 alternative D, deferred). The D3 pin checks the job's *file structure when `schema:test` runs* (only inside that job); it does not stop the job being
+  deleted or skipped, and it does not make landing require it.
 - **N5 — Three things only one-off checks see.** (i) `ci.yml`'s trigger path filter (a future `!packages/**` exclusion would
   stop CI for scan-root changes without any test failing); (ii) validators outside `packages/contracts/src`, the OpenAPI
   document and UI surfaces (Hook 2 lists them; the gate scans none); (iii) the concept under another name (§1 (f)).
@@ -408,8 +456,9 @@ the database or the route table agrees with the gate.
 |---|---|
 | `gate-at-tip.txt` | AC-1 (a): `schema:test`, `schema:check`, `custom-field:check` at `784c6683` |
 | `live-schema.txt` | AC-1 (b), (f); AC-3 constraint — every query and its output |
-| `route-table.txt` | AC-1 (e): the 742 routes |
+| `route-table.txt` | AC-1 (e): the 742 routes (command in its header; harness `scripts/route-table.{config,spec}.ts`) |
 | `leg1-ci-runs.csv` | Leg 1: every `ci.yml` run, its `schema-diff` conclusion on every attempt, job URL |
+| `leg1-pr-continuity.csv` | Leg 1: every PR merged since 2026-07-29 (242) — head SHA, run at that head, or docs-only (`scripts/pr_continuity.py`) |
 | `leg1b-ledger-attestation.md` | Leg 1b: every merge in the window, verdict, ledger entry id and words |
 | `leg2-replay.txt` | Leg 2: the pickaxe, the candidate's lines, the replay, the control |
-| `scripts/` | `fetch_leg1.py`, `analyze_leg1.py` (Leg 1) · `leg1b.py`, `entries.py`, `final.py` (Leg 1b) · `replay.ts` (Leg 2) · `run_mutants.py`, `d2.json`, `d3.json` (the D2 / D3 mutants). One-off — none is a gate. |
+| `scripts/` | `fetch_leg1.py`, `analyze_leg1.py`, `analyze_csv.py`, `pr_continuity.py` (Leg 1) · `leg1b.py`, `entries.py`, `attestation.py` + `test_attestation.py` (the classifier and its tests), `final.py` (Leg 1b) · `replay.ts` (Leg 2) · `create_table_check.py` (§1 (a)) · `route-table.config.ts` + `route-table.spec.ts` (AC-1 (e)) · `run_mutants.py`, `d2.json`, `d3.json` (the D2 / D3 mutants). One-off — none is a gate. |

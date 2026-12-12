@@ -1,24 +1,47 @@
-# Leg 2 — replay (today's scanners, today's registry, over historical trees; NOT CI history). Run 2026-12-12 at 784c6683.
+# Leg 2 — replay (today's scanners, today's registry, over historical trees; NOT CI history).
+# Regenerated 2026-12-12 in review round 2 (R2-6) — every command below was run from the repo root exactly as written;
+# the output under it is its real output, untransformed except where a line says so. Code: this story's 784c6683 (+ the
+# retained harness _bmad-output/research/fr-100-schema-diff-verification-evidence/scripts/replay.ts, which has since gained the REPLAY_CONTROL=sql mode and the REPLAY_SUMMARY switch).
 
 $ git log -m -i -G'payout.?destination' --format="%H %P | %cs %s" origin/main -- packages/domain/migrations apps/api/src packages/contracts/src
 3ff6d812d2427ce4eb36822bb0049f71cca7f43c fe21dd6fa8f35eba1de64a8a2be72f3bb34ce9e3 | 2026-08-07 Story 10.12: Per-Pariwar Custom Fields JSONB (#173)
-(same set with -E, and without -m: 3ff6d812d2427ce4eb36822bb0049f71cca7f43c )
+(same set with -E, and without -m: 3ff6d812d2427ce4eb36822bb0049f71cca7f43c)
 
-$ git show --format= -U0 3ff6d812 -- <roots> | grep -i -E "^[-+].*payout.?destination"
+$ git show --format= -U0 3ff6d812 -- packages/domain/migrations apps/api/src packages/contracts/src | grep -i -E "^[-+].*payout.?destination"
 +-- none. What it MUST cover, and does, is the `payout_destination*` family: the FR-100 non-add
 +-- The normalization is applied inside the constraint (lower + translate) so `Payout-Destinations` and
 +-- `payout.destination` are caught here too, not only in TS. A fence a tenant steps over by changing a
 +-- ⚠ WHY THE EPIC'S OWN CITATION COULD NOT DO THIS JOB. epics.md:3605 says a `payout_destinations`
++    translate(lower("field_key"), '-. ', '___') NOT LIKE 'payout\_destination%'
++    AND translate(lower("definition" ->> 'field_key'), '-. ', '___') NOT LIKE 'payout\_destination%'
 
-$ pnpm exec tsx scripts/replay.ts eb02a532 d3f0485e fe21dd6f 3ff6d812 2feff700 784c6683
+$ pnpm exec tsx _bmad-output/research/fr-100-schema-diff-verification-evidence/scripts/replay.ts eb02a532 d3f0485e 60aaacfc fe21dd6f 3ff6d812 2feff700 784c6683
 {"sha":"eb02a532","snapshot":"0013_snapshot.json","sql":14,"api":50,"contracts":33,"findings":[]}
 {"sha":"d3f0485e","snapshot":"0020_snapshot.json","sql":84,"api":219,"contracts":124,"findings":[]}
+{"sha":"60aaacfc","snapshot":"0020_snapshot.json","sql":85,"api":222,"contracts":130,"findings":[]}
 {"sha":"fe21dd6f","snapshot":"0020_snapshot.json","sql":95,"api":251,"contracts":154,"findings":[]}
 {"sha":"3ff6d812","snapshot":"0020_snapshot.json","sql":97,"api":254,"contracts":157,"findings":[]}
 {"sha":"2feff700","snapshot":"0020_snapshot.json","sql":236,"api":443,"contracts":240,"findings":[]}
 {"sha":"784c6683","snapshot":"0020_snapshot.json","sql":236,"api":443,"contracts":240,"findings":[]}
 
-# CONTROL — the same harness with forbidden_column swapped to member_id (must hit where a member_id column exists):
-$ REPLAY_CONTROL=1 pnpm exec tsx scripts/replay.ts eb02a532 2feff700
-{"sha": "eb02a532", "findings": 0, "first": []}
-{"sha": "2feff700", "findings": 310, "first": ["[column] members.member_id \u2014 drizzle snapshot (packages/domain/migrations/meta/<latest>_snapshot.json) (violates forbidden_column=member_id*)"]}
+# CONTROLS — the same harness with a pattern swapped for one that MUST hit (proving each scanner path reads each commit's tree).
+# REPLAY_SUMMARY=1 is an explicit output transform: it prints {sha, findings: <count>, first: [<first finding>]} instead of the full record.
+
+# (1) drizzle SNAPSHOT path — forbidden_column := member_id:
+$ REPLAY_CONTROL=1 REPLAY_SUMMARY=1 pnpm exec tsx _bmad-output/research/fr-100-schema-diff-verification-evidence/scripts/replay.ts eb02a532 2feff700
+{"sha":"eb02a532","findings":0,"first":[]}
+{"sha":"2feff700","findings":310,"first":["[column] members.member_id — drizzle snapshot (packages/domain/migrations/meta/<latest>_snapshot.json) (violates forbidden_column=member_id*)"]}
+# eb02a532 -> 0: no member_id column existed in the 0013 snapshot (the member tables came later) — a miss that is expected, not a harness failure.
+
+# (2) raw .sql DDL path — forbidden_table := claim_nominee_bank_accounts (migration 0056, absent from the 0020 snapshot, so only the .sql scan can find it):
+$ REPLAY_CONTROL=sql REPLAY_SUMMARY=1 pnpm exec tsx _bmad-output/research/fr-100-schema-diff-verification-evidence/scripts/replay.ts eb02a532 2feff700
+{"sha":"eb02a532","findings":0,"first":[]}
+{"sha":"2feff700","findings":1,"first":["[table] claim_nominee_bank_accounts — packages/domain/migrations/0056_claim-nominee-bank.sql:39 (violates forbidden_table=claim_nominee_bank_accounts)"]}
+
+# (3) the same raw-.sql control on HISTORICAL trees (R3-5) — controls (1) and (2) above hit only at the tip (2feff700) and returned 0 at the gate's own
+# merge. Migration 0056 exists at both of these older commits (the candidate 3ff6d812, 2026-08-07, and d3f0485e, 2026-07-28 IST), so the raw-.sql scanner
+# must hit on each; it does, which shows the replay reads the tree it is given at a historical commit. (The trees BETWEEN 3ff6d812 and 2feff700 — ~139
+# migrations — were not scanned directly; the completeness of the pickaxe is what covers them.)
+$ REPLAY_CONTROL=sql REPLAY_SUMMARY=1 pnpm exec tsx _bmad-output/research/fr-100-schema-diff-verification-evidence/scripts/replay.ts 3ff6d812 d3f0485e
+{"sha":"3ff6d812","findings":1,"first":["[table] claim_nominee_bank_accounts — packages/domain/migrations/0056_claim-nominee-bank.sql:39 (violates forbidden_table=claim_nominee_bank_accounts)"]}
+{"sha":"d3f0485e","findings":1,"first":["[table] claim_nominee_bank_accounts — packages/domain/migrations/0056_claim-nominee-bank.sql:39 (violates forbidden_table=claim_nominee_bank_accounts)"]}

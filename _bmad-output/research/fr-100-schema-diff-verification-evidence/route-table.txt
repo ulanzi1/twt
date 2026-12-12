@@ -1,4 +1,6 @@
 # getCollectedRoutes(createTestApp().app) at 33236f01 (apps/api/src unchanged at 784c6683): 742 routes; matches /payout.?destination/i: []
+# Reproduce (repo root, ⛔ no DATABASE_URL): env -u DATABASE_URL FR100_ROUTE_OUTPUT=<scratch file> pnpm exec vitest run --config _bmad-output/research/fr-100-schema-diff-verification-evidence/scripts/route-table.config.ts
+# (harness: scripts/route-table.config.ts + route-table.spec.ts, retained; it writes its own one-line header, so line 1 of a fresh run differs from line 1 here — the route lines below are byte-identical, re-run 2026-12-12 in review round 2.)
 DELETE /api/v1/member/wa-opt-in
 GET /.env
 GET /admin.php

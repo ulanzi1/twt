@@ -43,3 +43,25 @@ $ pnpm schema:check
 ✓ schema-diff gate passed
 $ pnpm custom-field:check
 ✓ custom-field-governance gate passed
+
+# ── Re-run 2026-12-12, review round 2 (R2-7) — on the WORKING TREE (73f902c8 + the uncommitted review-fix files), not at 784c6683 ──
+# What changed since 784c6683: scripts/schema-diff/README.md and ci-wiring.test.ts (COMMENTS ONLY), fr-100-non-add.yaml (COMMENT ONLY), the research
+# document and evidence files, and one-off evidence scripts. No gate or product source changed; lib.ts / lib.test.ts / check.ts are byte-identical.
+$ pnpm schema:test
+ ✓ scripts/schema-diff/lib.test.ts (31 tests)
+ ✓ scripts/schema-diff/ci-wiring.test.ts (4 tests)
+ Test Files  2 passed (2) · Tests  35 passed (35)
+$ pnpm schema:check
+  ✓ no FR-100 payout-destination artifacts found — v1 non-add invariant holds
+✓ schema-diff gate passed
+$ pnpm custom-field:check
+✓ custom-field-governance gate passed
+$ python3 -I -m unittest discover -s _bmad-output/research/fr-100-schema-diff-verification-evidence/scripts -p test_attestation.py
+Ran 8 tests · OK  (round 2)
+
+# ── Re-run 2026-12-12, review round 3 — working tree again (the only edit to a code file since the block above: a TEST TITLE string in ci-wiring.test.ts) ──
+$ pnpm schema:test           → Test Files 2 passed (2) · Tests 35 passed (35)
+$ pnpm schema:check          → ✓ schema-diff gate passed
+$ pnpm custom-field:check    → ✓ custom-field-governance gate passed
+$ python3 -I -m unittest discover -s _bmad-output/research/fr-100-schema-diff-verification-evidence/scripts -p test_attestation.py → Ran 11 tests · OK
+$ python3 -I _bmad-output/research/fr-100-schema-diff-verification-evidence/scripts/create_table_check.py → 236 migration files; 198 CREATE TABLE occurrences (SQL comments stripped); 0 split across lines

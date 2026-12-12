@@ -2,7 +2,12 @@
 // One-off, kept OUT of the repo's gates. Runs TODAY's pure scanners (scripts/schema-diff/lib.ts, post-10.12
 // literal/comment masking) and TODAY's registry over the tree of each given commit, read with `git cat-file`
 // (no checkout of the shared tree). It is NOT the scanner that ran then, and NOT CI history.
-// Usage (from the story worktree): pnpm exec tsx <this file> <sha> [<sha> ...]
+// Usage (from the REPO ROOT — it reads ./fr-100-non-add.yaml and runs git there):
+//   pnpm exec tsx _bmad-output/research/fr-100-schema-diff-verification-evidence/scripts/replay.ts <sha> [<sha> ...]
+// Env: REPLAY_CONTROL=1    swap forbidden_column -> member_id  (hits via the drizzle SNAPSHOT path, from 0013 on)
+//      REPLAY_CONTROL=sql  swap forbidden_table  -> claim_nominee_bank_accounts (migration 0056 — absent from the
+//                          0020 snapshot, so a hit can only come from the raw `.sql` DDL path)
+//      REPLAY_SUMMARY=1    print {sha, findings: <count>, first: [<first finding>]} instead of the full record
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,8 +27,12 @@ const repo = process.cwd();
 const rawConfig = fs.readFileSync(path.join(repo, 'fr-100-non-add.yaml'), 'utf8');
 // CONTROL (REPLAY_CONTROL=1): swap the column pattern for one that MUST hit, proving the harness reads
 // each commit's tree and the scanners fire. Never used for the real replay.
-const config = parseFr100Config(process.env.REPLAY_CONTROL === '1'
-  ? rawConfig.replace(/forbidden_column: \S+/, 'forbidden_column: member_id') : rawConfig);
+const control = process.env.REPLAY_CONTROL;
+const config = parseFr100Config(control === '1'
+  ? rawConfig.replace(/forbidden_column: \S+/, 'forbidden_column: member_id')
+  : control === 'sql'
+    ? rawConfig.replace(/forbidden_table: \S+/, 'forbidden_table: claim_nominee_bank_accounts')
+    : rawConfig);
 const git = (...a: string[]): string => execFileSync('git', a, { cwd: repo, encoding: 'utf8', maxBuffer: 1 << 30 });
 
 function readAt(sha: string, paths: string[]): Map<string, string> {
@@ -59,7 +68,10 @@ for (const sha of process.argv.slice(2)) {
     ...scanEndpoints(apiFiles, config),
     ...scanZodSchemas(conFiles, config),
   ];
-  console.log(JSON.stringify({
+  // Summary is an explicit output transform for the control transcript (not a different scanner).
+  console.log(JSON.stringify(process.env.REPLAY_SUMMARY === '1' ? {
+    sha, findings: findings.length, first: findings.slice(0, 1).map(formatFinding),
+  } : {
     sha, snapshot: snaps[0]?.[0]?.split('/').pop() ?? null, sql: sqlFiles.length, api: apiFiles.length,
     contracts: conFiles.length, findings: findings.map(formatFinding),
   }));

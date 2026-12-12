@@ -8,6 +8,10 @@
 //      `lock-in` member whose LATEST `member.lock_in_entered` says the lock-in ends by `cutoff` (`now + 1 day`, computed in
 //      TypeScript — ⛔ SQL `now()`), with NO lower bound (a member overdue for weeks — a cron outage, the first run — is
 //      still selected), AND every `lock-in` member whose marker is missing or unreadable (so they are counted, AC4);
+//      The scan runs on its OWN checked-out, READ ONLY transaction with `SET LOCAL lock_timeout` / `statement_timeout` —
+//      each the per-candidate bound capped by the tick's budget (code review R1-P1: an unbounded `pool.query` blocked on
+//      `members` outlived the budget and the job's expiry). A scan that hits a bound THROWS (the job fails; the next hourly
+//      tick runs) and its connection is released;
 //   2. per candidate, in its OWN committed `withPariwarScope` transaction:
 //      (a) `SET LOCAL lock_timeout` / `statement_timeout`;
 //      (b) ⭐ the claim INTAKE advisory key FIRST (`lockAndReadDeathReport` — AC5 (a)), the key staff's identity check takes
@@ -30,6 +34,15 @@
 // A death report, a suspension, a termination or `account-frozen` does NOT stop the expiry. ⛔ A moderation read here
 // (AI-7-2; and `member/moderation/write.ts` takes no lock — 3.13 R3-W3). The restoration lock-in (`member.restoration_
 // discipline.*`) is a different overlay that never uses `lock_in_entered` — neither read nor touched.
+//
+// ── Progress across ticks (code review R1-P2) ────────────────────────────────────────────────────────────────────
+// The candidates are a RING ordered by `member_id`; a tick starts AFTER `startAfter` (the previous tick's `resumeAfter`)
+// and wraps round. ⛔ Always from the lowest id: members that never leave (no clock, a persistent failure, a held key)
+// would form an unchanged prefix that could spend the budget every hour and starve every healthy member after it. The
+// FIRST candidate always starts (the budget is checked from the second on), so every tick advances the ring by at least
+// one. `resumeAfter` is the last candidate started when the budget left some unprocessed, else `null` (a full pass).
+// ⚠ The resume point is the CALLER's to keep (the jobs wrapper holds it in process memory — a restart starts the ring
+// from the beginning, which costs at most one budget-limited tick of order, never correctness).
 //
 // ── Errors ──────────────────────────────────────────────────────────────────────────────────────────────────────
 // The candidate's callback never catches SQL errors inside its transaction (so no SAVEPOINT is needed — 3.17 R5 / R46):
@@ -77,9 +90,13 @@ export interface LockInExpiryScanOptions {
    * cross-tenant tick would expire OTHER spec files' back-dated `lock-in` fixtures. Scopes the scan to these Pariwars.
    */
   readonly pariwarIds?: readonly string[];
+  /** The scan's `SET LOCAL lock_timeout` (ms). Defaults to {@link LOCK_IN_EXPIRY_DEFAULT_LOCK_TIMEOUT_MS}. */
+  readonly lockTimeoutMs?: number;
+  /** The scan's `SET LOCAL statement_timeout` (ms). Defaults to {@link LOCK_IN_EXPIRY_DEFAULT_STATEMENT_TIMEOUT_MS}. */
+  readonly statementTimeoutMs?: number;
 }
 
-export interface LockInExpiryTickOptions extends LockInExpiryScanOptions {
+export interface LockInExpiryTickOptions extends Omit<LockInExpiryScanOptions, 'lockTimeoutMs' | 'statementTimeoutMs'> {
   /**
    * ⚠ TEST SEAM — production passes NOTHING. Fired after the KYC read and before the append (Task 5.3's race legs let
    * a staff check run in between). Runs inside the candidate's transaction; a throw fails that candidate.
@@ -96,6 +113,11 @@ export interface LockInExpiryTickOptions extends LockInExpiryScanOptions {
   readonly budgetMs?: number;
   /** Monotonic-ish clock for the budget (ms). Defaults to `Date.now`. A test seam. */
   readonly elapsedClock?: () => number;
+  /**
+   * Start the ring AFTER this member id — the previous tick's `resumeAfter` (R1-P2). Omitted ⇒ from the lowest id. A
+   * stale id (the member has since left `lock-in`) is fine: the ring starts at the next id above it.
+   */
+  readonly startAfter?: string;
 }
 
 /** The tick's outcome — member ids per outcome, so tests assert on THEIR members, never on counts across the DB. */
@@ -113,6 +135,31 @@ export interface LockInExpiryTickResult {
   readonly failed: { memberId: string; error: string }[];
   /** Candidates not started because the budget ran out — retried next tick. */
   readonly unprocessed: string[];
+  /**
+   * The next tick's `startAfter` (R1-P2): the last candidate STARTED when the budget left some `unprocessed`; `null` after a
+   * full pass (the next tick starts from the lowest id).
+   */
+  readonly resumeAfter: string | null;
+}
+
+/** Positive safe integer, or a RangeError naming the option (the values are interpolated into `SET LOCAL`). */
+function requirePositiveInt(name: string, v: number): number {
+  if (!Number.isSafeInteger(v) || v <= 0) throw new RangeError(`[lock-in-expiry] ${name} must be a positive integer (got ${v})`);
+  return v;
+}
+
+/**
+ * The ring order (R1-P2): the candidates (already ordered by `member_id`) whose id is ABOVE `startAfter`, then the rest.
+ * Ids compare as lower-case hex strings — Postgres orders `uuid` by its bytes, which is the same order.
+ */
+export function orderLockInCandidatesFrom<T extends { readonly memberId: string }>(
+  candidates: readonly T[],
+  startAfter: string | undefined,
+): T[] {
+  if (startAfter === undefined) return [...candidates];
+  const after = startAfter.toLowerCase();
+  const i = candidates.findIndex((c) => c.memberId.toLowerCase() > after);
+  return i <= 0 ? [...candidates] : [...candidates.slice(i), ...candidates.slice(0, i)];
 }
 
 /**
@@ -122,6 +169,20 @@ export interface LockInExpiryTickResult {
  * regex — a `jsonb_typeof = 'number'` guard is NOT enough (`15.5` or `1e12` pass it and `::int` throws) — so one
  * malformed payload can never abort the scan; a member whose marker is null or unreadable is RETURNED (a LEFT JOIN —
  * an inner join would make `skippedNoClock` structurally 0).
+ *
+ * Bounded (code review R1-P1): its own checked-out `BEGIN READ ONLY` transaction with `SET LOCAL lock_timeout` /
+ * `statement_timeout`; a bound reached THROWS (55P03 / 57014), the transaction is rolled back and the connection released.
+ *
+ * ⭐ DELIBERATE (checklist family 9; code review R1-P4) — this scan bypasses the per-Pariwar tenant check on purpose: it reads
+ * EVERY Pariwar's `members` and `events_log` on the service login (BYPASSRLS in production — `SERVICE_DATABASE_URL`; the
+ * superuser locally and in CI). Why: the lock-in ends on its day for every member (AC1, `-582`) and the tick is ONE platform-
+ * wide job with no request to take a Pariwar from — 3.8's renewal scan is the precedent. Its reach is CANDIDATE DISCOVERY
+ * ONLY: it returns ids and the marker's clock (⛔ name, mobile, KYC or any other personal field), writes nothing, and every
+ * mutation runs afterwards in `withPariwarScope(candidate.pariwarId)` — scoped to the member's OWN Pariwar, re-reading state,
+ * clock and KYC there under the intake key. ⛔ Re-examine when: the scan reads or returns anything beyond ids and the clock
+ * (a joined tenant table, a personal field, a count shown to someone); it writes; it is called from a request path; the
+ * per-candidate work stops running in the candidate's own `withPariwarScope`; or the service login's posture changes (roster
+ * Row 26 — a login with the grants but ⛔ BYPASSRLS reads NO members and the tick reports 0 candidates SILENTLY).
  */
 export async function selectLockInExpiryCandidates(
   pool: pg.Pool,
@@ -129,7 +190,46 @@ export async function selectLockInExpiryCandidates(
   opts: LockInExpiryScanOptions = {},
 ): Promise<LockInExpiryCandidate[]> {
   const pariwarIds = opts.pariwarIds ? [...opts.pariwarIds] : null;
-  const { rows } = await pool.query<{
+  const lockTimeoutMs = requirePositiveInt('lockTimeoutMs', opts.lockTimeoutMs ?? LOCK_IN_EXPIRY_DEFAULT_LOCK_TIMEOUT_MS);
+  const statementTimeoutMs = requirePositiveInt(
+    'statementTimeoutMs',
+    opts.statementTimeoutMs ?? LOCK_IN_EXPIRY_DEFAULT_STATEMENT_TIMEOUT_MS,
+  );
+  const client = await pool.connect();
+  let rows: { member_id: string; pariwar_id: string; entered_at: Date | null; lock_in_days: number | null }[];
+  try {
+    await client.query('BEGIN READ ONLY');
+    // Integers validated above — the interpolation is safe (SET LOCAL takes no bind parameter).
+    await client.query(`SET LOCAL lock_timeout = ${lockTimeoutMs}`);
+    await client.query(`SET LOCAL statement_timeout = ${statementTimeoutMs}`);
+    rows = await scanQuery(client, cutoff, pariwarIds);
+    await client.query('COMMIT');
+  } catch (err) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      // The connection is unusable — destroy it rather than return it to the pool.
+      client.release(true);
+      throw err;
+    }
+    client.release();
+    throw err;
+  }
+  client.release();
+  return rows.map((r) => ({
+    memberId: r.member_id,
+    pariwarId: r.pariwar_id,
+    enteredAt: r.entered_at,
+    lockInDays: r.lock_in_days,
+  }));
+}
+
+async function scanQuery(
+  client: pg.PoolClient,
+  cutoff: Date,
+  pariwarIds: string[] | null,
+): Promise<{ member_id: string; pariwar_id: string; entered_at: Date | null; lock_in_days: number | null }[]> {
+  const { rows } = await client.query<{
     member_id: string;
     pariwar_id: string;
     entered_at: Date | null;
@@ -158,12 +258,7 @@ export async function selectLockInExpiryCandidates(
       ORDER BY c.member_id`,
     [cutoff, pariwarIds],
   );
-  return rows.map((r) => ({
-    memberId: r.member_id,
-    pariwarId: r.pariwar_id,
-    enteredAt: r.entered_at,
-    lockInDays: r.lock_in_days,
-  }));
+  return rows;
 }
 
 type CandidateOutcome = 'active' | 'pending-valid' | 'no-clock' | 'raced' | 'not-due';
@@ -179,19 +274,24 @@ export async function runLockInExpiryTick(
   now: Date,
   opts: LockInExpiryTickOptions = {},
 ): Promise<LockInExpiryTickResult> {
-  const lockTimeoutMs = opts.lockTimeoutMs ?? LOCK_IN_EXPIRY_DEFAULT_LOCK_TIMEOUT_MS;
-  const statementTimeoutMs = opts.statementTimeoutMs ?? LOCK_IN_EXPIRY_DEFAULT_STATEMENT_TIMEOUT_MS;
-  for (const [name, v] of [
-    ['lockTimeoutMs', lockTimeoutMs],
-    ['statementTimeoutMs', statementTimeoutMs],
-  ] as const) {
-    if (!Number.isSafeInteger(v) || v <= 0) throw new RangeError(`[lock-in-expiry] ${name} must be a positive integer (got ${v})`);
-  }
+  const lockTimeoutMs = requirePositiveInt('lockTimeoutMs', opts.lockTimeoutMs ?? LOCK_IN_EXPIRY_DEFAULT_LOCK_TIMEOUT_MS);
+  const statementTimeoutMs = requirePositiveInt(
+    'statementTimeoutMs',
+    opts.statementTimeoutMs ?? LOCK_IN_EXPIRY_DEFAULT_STATEMENT_TIMEOUT_MS,
+  );
+  const budgetMs = opts.budgetMs === undefined ? undefined : requirePositiveInt('budgetMs', opts.budgetMs);
   const elapsed = opts.elapsedClock ?? Date.now;
   const startedAt = elapsed();
 
+  // R1-P1 — the scan is the tick's first act, so the whole budget remains: each scan bound is capped by it.
+  const cap = (v: number): number => (budgetMs === undefined ? v : Math.min(v, budgetMs));
   const cutoff = new Date(now.getTime() + DAY_MS);
-  const candidates = await selectLockInExpiryCandidates(pool, cutoff, { pariwarIds: opts.pariwarIds });
+  const scanned = await selectLockInExpiryCandidates(pool, cutoff, {
+    pariwarIds: opts.pariwarIds,
+    lockTimeoutMs: cap(lockTimeoutMs),
+    statementTimeoutMs: cap(statementTimeoutMs),
+  });
+  const candidates = orderLockInCandidatesFrom(scanned, opts.startAfter);
 
   const result: LockInExpiryTickResult = {
     candidates: candidates.length,
@@ -202,13 +302,19 @@ export async function runLockInExpiryTick(
     skippedLockTimeout: [],
     failed: [],
     unprocessed: [],
+    resumeAfter: null,
   };
 
+  let lastStarted: string | null = null;
+  let spent = false;
   for (const c of candidates) {
-    if (opts.budgetMs !== undefined && elapsed() - startedAt >= opts.budgetMs) {
+    // R1-P2 — the FIRST candidate always starts (each tick advances the ring); the budget is checked from the second on.
+    if (!spent && lastStarted !== null && budgetMs !== undefined && elapsed() - startedAt >= budgetMs) spent = true;
+    if (spent) {
       result.unprocessed.push(c.memberId);
       continue;
     }
+    lastStarted = c.memberId;
     try {
       const outcome = await withPariwarScope(pool, c.pariwarId, async (tx, client): Promise<CandidateOutcome> => {
         const memberId = ids.memberId(c.memberId);
@@ -269,5 +375,5 @@ export async function runLockInExpiryTick(
     }
   }
 
-  return result;
+  return { ...result, resumeAfter: result.unprocessed.length > 0 ? lastStarted : null };
 }

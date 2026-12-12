@@ -516,4 +516,61 @@ describe('Story 3.14 — the waiting card (`waiting: true`, ⛔ notice)', () => 
     await waitFor(() => expect(mock.get).toHaveBeenCalledTimes(4)) // one read + its one retry, after the two above
     expect(c.container).toBeEmptyDOMElement()
   })
+
+  // Code review R1-P3: the waiting card is HELD with `notice: null` — the retry rule must treat it as held (a retry keeps
+  // `isSuccess: true` and the old `waiting: true` past the deadline, so a member staff confirmed meanwhile keeps the card).
+  it('⭐ a re-read that FAILS while the waiting card is held hides it and is ⛔ retried (R1-P3; mutation: the rule reads `notice` alone)', async () => {
+    mock.get.mockResolvedValueOnce({ notice: null, waiting: true })
+    app()
+    await waitFor(() => expect(waitingCard()).not.toBeNull())
+    const h = held()
+    mock.get.mockReturnValueOnce(h.p)
+    await focus()
+    expect(waitingCard()).not.toBeNull() // in flight with data: still `success`
+    await act(async () => h.fail(new Error('network')))
+    await waitFor(() => expect(waitingCard()).toBeNull())
+    expect(client.getQueryState(identityCheckNoticeKey('p-1', 'm-1'))?.status).toBe('error')
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 120)) // well past the 10 ms `retryDelay`
+    })
+    expect(mock.get).toHaveBeenCalledTimes(2) // mount + the failed re-read; ⛔ a retry
+    expect(waitingCard()).toBeNull()
+  })
+
+  it('⭐ a re-read that HANGS past `CALL_TIMEOUT_MS` while the waiting card is held hides it within the bound (R1-P3)', async () => {
+    mock.get.mockResolvedValueOnce({ notice: null, waiting: true })
+    app()
+    await waitFor(() => expect(waitingCard()).not.toBeNull())
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    mock.get.mockImplementation(() => new Promise<Notice>(() => undefined))
+    await foreground('active')
+    // As the notice leg above: TanStack notifies on a faked `setTimeout(0)` — 5 fake ms per drain, inside the 10 ms margin.
+    const drain = async () => {
+      for (let i = 0; i < 5; i += 1) {
+        await act(async () => {
+          await Promise.resolve()
+          vi.advanceTimersByTime(1)
+        })
+      }
+    }
+    await act(async () => {
+      vi.advanceTimersByTime(CALL_TIMEOUT_MS - 10)
+    })
+    await drain()
+    expect(waitingCard()).not.toBeNull() // the control: ⛔ hidden before the bound
+    await act(async () => {
+      vi.advanceTimersByTime(10)
+    })
+    await drain()
+    expect(client.getQueryState(identityCheckNoticeKey('p-1', 'm-1'))?.status).toBe('error')
+    expect(waitingCard()).toBeNull()
+    expect(mock.get).toHaveBeenCalledTimes(2) // mount + one re-read; ⛔ retry after the deadline
+  })
+
+  it('the first-read retry is KEPT when nothing is held: a failed first read, retried, shows the waiting card (R1-P3 control)', async () => {
+    mock.get.mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce({ notice: null, waiting: true })
+    app()
+    await waitFor(() => expect(waitingCard()).not.toBeNull())
+    expect(mock.get).toHaveBeenCalledTimes(2)
+  })
 })

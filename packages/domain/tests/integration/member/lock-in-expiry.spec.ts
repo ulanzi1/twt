@@ -47,9 +47,9 @@ describe.skipIf(!hasDatabase)('Story 3.14 — runLockInExpiryTick (live DB)', { 
    */
   async function lockInMember(
     pariwarId: string,
-    opts: { enteredAt: Date; days?: number; kyc?: Kyc; marker?: Marker },
+    opts: { enteredAt: Date; days?: number; kyc?: Kyc; marker?: Marker; memberId?: string },
   ): Promise<string> {
-    const memberId = randomUUID();
+    const memberId = opts.memberId ?? randomUUID();
     const days = opts.days ?? 15;
     const marker = opts.marker ?? 'ok';
     const kyc: Kyc = opts.kyc === undefined ? { strength: 'self_declared', trusteeVerified: false } : opts.kyc;
@@ -125,6 +125,17 @@ describe.skipIf(!hasDatabase)('Story 3.14 — runLockInExpiryTick (live DB)', { 
       return { replayed, cached: r.rows[0]!.state };
     });
   }
+
+  /**
+   * The budget's clock, in ms as the tick reads it: 0 at the start, then 10 s on every later read — so with a 5 s budget the
+   * first candidate starts and every later check finds the budget spent. (The budget also caps the SCAN's bounds in REAL ms
+   * — R1-P1 — so a fake budget of 1 would time the scan out.)
+   */
+  const jumpingClock = (): (() => number) => {
+    let n = 0;
+    return () => (n++ === 0 ? 0 : 10_000);
+  };
+  const BUDGET_MS = 5_000;
 
   const dbNow = async (): Promise<Date> => (await pool.query<{ t: Date }>('SELECT clock_timestamp() AS t')).rows[0]!.t;
 
@@ -354,17 +365,115 @@ describe.skipIf(!hasDatabase)('Story 3.14 — runLockInExpiryTick (live DB)', { 
     expect(next.expiredPendingValid).toEqual([held]);
   });
 
-  it('AC8 — the budget: once spent, the remaining candidates are left (unprocessed) for the next tick', async () => {
+  it('AC8 — the budget: once spent, the remaining candidates are left (unprocessed) for the next tick; the FIRST candidate always starts (R1-P2)', async () => {
     const p = randomUUID();
     const entered = new Date(Date.now() - 20 * DAY_MS);
-    const m1 = await lockInMember(p, { enteredAt: entered });
-    const m2 = await lockInMember(p, { enteredAt: entered });
-    let t = 0;
-    const r = await runLockInExpiryTick(pool, new Date(), { pariwarIds: [p], budgetMs: 1, elapsedClock: () => t++ });
-    // elapsed: start 0; first check 1 ≥ 1 ⇒ nothing starts.
-    expect(r.unprocessed.sort()).toEqual([m1, m2].sort());
-    expect(await expiries(m1)).toHaveLength(0);
+    const [m1, m2] = [await lockInMember(p, { enteredAt: entered }), await lockInMember(p, { enteredAt: entered })].sort() as [string, string];
+    const r = await runLockInExpiryTick(pool, new Date(), { pariwarIds: [p], budgetMs: BUDGET_MS, elapsedClock: jumpingClock() });
+    // elapsed: start 0; the first candidate starts unchecked (progress is guaranteed); the next check reads 10 s ≥ 5 s ⇒ stop.
+    expect(r.expiredPendingValid).toEqual([m1]);
+    expect(r.unprocessed).toEqual([m2]);
+    expect(r.resumeAfter).toBe(m1);
+    expect(await expiries(m2)).toHaveLength(0);
     const next = await runLockInExpiryTick(pool, new Date(), { pariwarIds: [p] });
-    expect(next.expiredPendingValid.sort()).toEqual([m1, m2].sort());
+    expect(next.expiredPendingValid).toEqual([m2]);
+    expect(next.resumeAfter).toBeNull(); // a full pass — the next tick starts from the beginning
+  });
+
+  // Code review R1-P2: every tick used to start at the lowest member id, so an UNCHANGED prefix of members that never leave
+  // (no clock, a persistent failure, a held key) could spend the budget every hour and starve every healthy member after it.
+  it('⭐ R1-P2 — budget-limited ticks ADVANCE past an unchanged bad prefix: the SAME bounded budget on the second tick reaches the healthy member', async () => {
+    const p = randomUUID();
+    const entered = new Date(Date.now() - 20 * DAY_MS);
+    const bad = await lockInMember(p, { enteredAt: entered, marker: 'none', memberId: `00000000${randomUUID().slice(8)}` });
+    const good = await lockInMember(p, { enteredAt: entered, memberId: `ffffffff${randomUUID().slice(8)}` });
+    const tickOnce = async (startAfter?: string) =>
+      runLockInExpiryTick(pool, new Date(), {
+        pariwarIds: [p],
+        budgetMs: BUDGET_MS,
+        elapsedClock: jumpingClock(),
+        ...(startAfter ? { startAfter } : {}),
+      });
+    const first = await tickOnce();
+    expect(first.skippedNoClock).toEqual([bad]);
+    expect(first.unprocessed).toEqual([good]);
+    expect(first.resumeAfter).toBe(bad);
+    // The control: WITHOUT the resume point the same budget starves `good` again (the defect's shape).
+    const control = await tickOnce();
+    expect(control.unprocessed).toEqual([good]);
+    expect(await expiries(good)).toHaveLength(0);
+    // With it, the ring continues AFTER `bad`: `good` starts first and ends.
+    const second = await tickOnce(first.resumeAfter!);
+    expect(second.expiredPendingValid).toEqual([good]);
+    expect(second.unprocessed).toEqual([bad]); // wrapped round, left for the next tick
+    expect(second.resumeAfter).toBe(good);
+    expect(await stateOf(p, good)).toEqual({ replayed: 'pending-valid', cached: 'pending-valid' });
+  });
+
+  // Code review R1-P1: the scan ran on `pool.query` with NO lock / statement bound, before the per-candidate timeouts and the
+  // first budget check — a scan blocked on `members` outlived the budget and the job's expiry. ⚠ Holds ACCESS EXCLUSIVE on the
+  // shared `members` table for at most ~1 s (parallel files wait, ⛔ fail); ⛔ DDL.
+  async function withMembersLocked<T>(body: () => Promise<T>): Promise<T> {
+    const holder = await pool.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query("SET LOCAL lock_timeout = '5s'");
+      await holder.query('LOCK TABLE members IN ACCESS EXCLUSIVE MODE');
+      return await body();
+    } finally {
+      await holder.query('ROLLBACK').catch(() => undefined);
+      holder.release();
+    }
+  }
+  /** Run the tick against a held `members` lock; what it did within `windowMs` (⛔ hangs the test when unbounded). */
+  async function tickAgainstHeldScan(tickPool: pg.Pool, opts: Parameters<typeof runLockInExpiryTick>[2], windowMs: number) {
+    const started = Date.now();
+    return withMembersLocked(async () => {
+      const tick = runLockInExpiryTick(tickPool, new Date(), opts).then(
+        () => ({ kind: 'resolved' as const, ms: Date.now() - started }),
+        (err: { code?: string }) => ({ kind: 'rejected' as const, code: err.code, ms: Date.now() - started }),
+      );
+      const timer = new Promise<{ kind: 'pending' }>((r) => setTimeout(() => r({ kind: 'pending' }), windowMs));
+      const outcome = await Promise.race([tick, timer]);
+      return { outcome, tick };
+    });
+  }
+
+  it('⭐ R1-P1 — a scan blocked on `members` ends within its own lock / statement bounds and RELEASES its connection', async () => {
+    const own = createDb(DATABASE_URL!, { ssl: false, max: 2 }).pool;
+    try {
+      const { outcome, tick } = await tickAgainstHeldScan(
+        own,
+        { pariwarIds: [randomUUID()], budgetMs: 60_000, lockTimeoutMs: 100, statementTimeoutMs: 100 },
+        1_500,
+      );
+      await tick; // settles once the holder lets go, whatever happened
+      expect(outcome.kind).toBe('rejected');
+      expect(['55P03', '57014']).toContain((outcome as { code?: string }).code);
+      expect((outcome as { ms: number }).ms).toBeLessThan(1_500);
+      // ⭐ released: nothing checked out, nothing waiting — and the pool serves the next tick.
+      expect(own.totalCount - own.idleCount).toBe(0);
+      expect(own.waitingCount).toBe(0);
+      await expect(runLockInExpiryTick(own, new Date(), { pariwarIds: [randomUUID()] })).resolves.toMatchObject({ candidates: 0 });
+    } finally {
+      await own.end();
+    }
+  });
+
+  it('⭐ R1-P1 — the tick BUDGET bounds the scan too: generous per-statement bounds, a 150 ms budget ⇒ the scan ends inside it', async () => {
+    const own = createDb(DATABASE_URL!, { ssl: false, max: 2 }).pool;
+    try {
+      const { outcome, tick } = await tickAgainstHeldScan(
+        own,
+        { pariwarIds: [randomUUID()], budgetMs: 150, lockTimeoutMs: 30_000, statementTimeoutMs: 30_000 },
+        1_500,
+      );
+      await tick;
+      expect(outcome.kind).toBe('rejected');
+      expect(['55P03', '57014']).toContain((outcome as { code?: string }).code);
+      expect(own.totalCount - own.idleCount).toBe(0);
+    } finally {
+      await own.end();
+    }
   });
 });

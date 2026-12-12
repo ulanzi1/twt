@@ -9,6 +9,10 @@
 //     a wall-clock BUDGET per tick, and the pg-boss expiry / retry STATED (⛔ pg-boss's 15-minute expiry and 2 immediate
 //     retries — a long first run would be retried while still running). ⚠ The budget is checked BETWEEN candidates, so a
 //     tick overruns it by at most one candidate's tail, which the two timeouts bound;
+//   · the resume point — the domain's ring position between ticks (code review R1-P2): a budget-limited tick's `resumeAfter`
+//     becomes the next tick's `startAfter`, so an unchanged prefix of members that never leave cannot starve the rest. Held in
+//     PROCESS MEMORY (`registerMemberLockInExpiryCron` makes one holder): a restart starts the ring from the lowest id again —
+//     at most one budget-limited tick of order, ⛔ correctness (each tick still advances by at least one candidate);
 //   · the alarms — ONE aggregated line per tick per kind (⛔ one per member per hour): members with no readable lock-in
 //     marker (DL7 — they stay in `lock-in` until the record is repaired), failed candidates, the budget running out.
 // Two overlapping ticks stay correct (the domain's state guard under the intake key); only their counts double.
@@ -37,6 +41,11 @@ export const LOCK_IN_EXPIRY_RETRY = { retryLimit: 0 } as const;
 /** At most this many member ids are named in one aggregated alarm line (the count is always exact). */
 const ALARM_ID_SAMPLE = 20;
 
+/** The ring position kept between ticks (R1-P2) — mutated by {@link runMemberLockInExpiryTick} after a tick that returns. */
+export interface LockInExpiryProgress {
+  startAfter: string | null;
+}
+
 export interface LockInExpiryDeps {
   /** The tick's OWN pool (`boot.ts`) — the cross-tenant scan and the per-candidate scope transactions. */
   readonly pool: pg.Pool;
@@ -50,6 +59,8 @@ export interface LockInExpiryDeps {
   readonly statementTimeoutMs?: number;
   /** ⚠ TEST SEAM (the live suites run in parallel) — scope the scan to these Pariwars. Production passes none. */
   readonly pariwarIds?: readonly string[];
+  /** The resume point between ticks (R1-P2). Omitted ⇒ every tick starts from the lowest id (the stateless form tests use). */
+  readonly progress?: LockInExpiryProgress;
 }
 
 function sample(idsList: readonly string[]): string {
@@ -69,7 +80,10 @@ export async function runMemberLockInExpiryTick(deps: LockInExpiryDeps): Promise
     lockTimeoutMs: deps.lockTimeoutMs ?? LOCK_IN_EXPIRY_LOCK_TIMEOUT_MS,
     statementTimeoutMs: deps.statementTimeoutMs ?? LOCK_IN_EXPIRY_STATEMENT_TIMEOUT_MS,
     ...(deps.pariwarIds ? { pariwarIds: deps.pariwarIds } : {}),
+    ...(deps.progress?.startAfter ? { startAfter: deps.progress.startAfter } : {}),
   });
+  // Only a tick that RETURNED moves the ring (a throw above leaves it where it was).
+  if (deps.progress) deps.progress.startAfter = result.resumeAfter;
 
   if (result.skippedNoClock.length > 0) {
     alarm(
@@ -111,9 +125,11 @@ export async function registerMemberLockInExpiryCron(
   deps: LockInExpiryDeps,
   opts: { cron?: string; tz?: string } = {},
 ): Promise<void> {
+  // ONE resume-point holder for this process's worker (R1-P2).
+  const withProgress: LockInExpiryDeps = { ...deps, progress: deps.progress ?? { startAfter: null } };
   await boss.createQueue(QUEUE_NAMES.MEMBER_LOCK_IN_EXPIRY, { expireInSeconds: LOCK_IN_EXPIRY_EXPIRE_SECONDS });
   await boss.work(QUEUE_NAMES.MEMBER_LOCK_IN_EXPIRY, async (jobs: Job[]) => {
-    const result = await runMemberLockInExpiryTick(deps);
+    const result = await runMemberLockInExpiryTick(withProgress);
     return {
       jobs: jobs.length,
       candidates: result.candidates,

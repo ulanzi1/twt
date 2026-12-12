@@ -13,10 +13,10 @@
 // ⭐ The render rule lives in `identityCheckNoticeReason` below: the card shows ONLY on a SUCCESSFUL read carrying a notice ⇒ a
 // FAILED re-read hides it (TanStack keeps the old data and sets `status: 'error'`). The OPPOSITE of the known-people rule
 // (`requestEntryVisible`: only the denial hides it) — chosen because here a stale card is the worse error; its cost is a card that
-// flickers off on a network blip and back on the next good read (DL6, as answered). A read that fails while NO notice is held (the first
-// read, or a re-read after `notice: null`) is retried once, as the app client's `retry: 1` would — nothing is showing, so it costs AC4
-// nothing and spares a blip; a re-read that fails while a notice IS held is not retried, because it must hide that notice within
-// CALL_TIMEOUT_MS (R2-D2, R3-P1).
+// flickers off on a network blip and back on the next good read (DL6, as answered). A read that fails while NO card is held (the first
+// read, or a re-read after `notice: null` without `waiting`) is retried once, as the app client's `retry: 1` would — nothing is showing,
+// so it costs AC4 nothing and spares a blip; a re-read that fails while a card IS held — a notice, or Story 3.14's waiting card — is not
+// retried, because it must hide that card within CALL_TIMEOUT_MS (R2-D2, R3-P1; 3.14 code review R1-P3).
 
 import { useCallback, useEffect } from 'react'
 import { AppState } from 'react-native'
@@ -76,6 +76,16 @@ export function identityCheckWaiting(q: {
   return (q.data as { waiting?: unknown }).waiting === true
 }
 
+/**
+ * Does the cached read hold a card that is (or may be) showing — the notice card OR the waiting card? The retry rule's question:
+ * while either is held a failed re-read must hide it within CALL_TIMEOUT_MS, so it is ⛔ retried (R1-P3). Read as `identityCheckWaiting`
+ * reads it — a MISSING `waiting` is `false`.
+ */
+function cardHeld(data: MemberIdentityCheckNoticeResponse | undefined): boolean {
+  if (data === undefined) return false
+  return data.notice !== null || (data as { waiting?: unknown }).waiting === true
+}
+
 /** The member's notice — `{ notice: null }` unless staff could ⛔ confirm them and they still await a check. */
 export function useIdentityCheckNoticeQuery() {
   const { session } = useSession()
@@ -93,8 +103,10 @@ export function useIdentityCheckNoticeQuery() {
     // keeps `isSuccess: true` and the old data, past that deadline ⇒ no retry while a notice is held. With NO notice held (the first
     // read, or a re-read after `notice: null`) the card is not showing, so one retry costs AC4 nothing and spares a blip (R2-D2, R3-P1).
     // The limit of one mirrors the app client's `retry: 1`; it is written here, ⛔ read from the client.
+    // ⚠ Story 3.14 (code review R1-P3): the waiting card is a HELD card too — it rides on `notice: null` + `waiting: true`, so
+    // "no notice" alone is NOT "nothing showing"; the rule asks `cardHeld`.
     retry: (failureCount: number) =>
-      failureCount < 1 && (client.getQueryData<MemberIdentityCheckNoticeResponse>(key)?.notice ?? null) === null,
+      failureCount < 1 && !cardHeld(client.getQueryData<MemberIdentityCheckNoticeResponse>(key)),
   })
   const { refetch } = q
   const reread = useCallback(() => {

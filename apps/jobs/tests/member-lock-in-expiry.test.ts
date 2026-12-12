@@ -37,6 +37,7 @@ function emptyResult(over: Partial<member.LockInExpiryTickResult> = {}): member.
     skippedLockTimeout: [],
     failed: [],
     unprocessed: [],
+    resumeAfter: null,
     ...over,
   };
 }
@@ -141,6 +142,34 @@ describe('Story 3.14 — the lock-in expiry cron wrapper (AC8)', () => {
     const alarms: string[] = [];
     await runMemberLockInExpiryTick({ pool, onAlarm: (m) => alarms.push(m) });
     expect(alarms).toEqual([]);
+  });
+
+  // Code review R1-P2 — the resume point is the wrapper's to keep between ticks (process memory).
+  it('⭐ R1-P2 — the registered worker carries `resumeAfter` into the NEXT tick as `startAfter`; a full pass (null) starts over', async () => {
+    const boss = fakeBoss();
+    tick.fn
+      .mockResolvedValueOnce(emptyResult({ candidates: 3, unprocessed: ['m-9'], resumeAfter: 'm-5' }))
+      .mockResolvedValueOnce(emptyResult({ candidates: 3, resumeAfter: null }))
+      .mockResolvedValueOnce(emptyResult());
+    await registerMemberLockInExpiryCron(boss, { pool, onAlarm: () => undefined });
+    const handler = vi.mocked(boss.work).mock.calls[0]?.[1] as unknown as (jobs: unknown[]) => Promise<unknown>;
+    await handler([{}]);
+    await handler([{}]);
+    await handler([{}]);
+    const opts = tick.fn.mock.calls.map((call) => call[2] as Record<string, unknown>);
+    expect(opts[0]).not.toHaveProperty('startAfter');
+    expect(opts[1]).toMatchObject({ startAfter: 'm-5' });
+    expect(opts[2]).not.toHaveProperty('startAfter');
+  });
+
+  it('⭐ R1-P2 — a tick that THROWS leaves the resume point where it was', async () => {
+    const progress = { startAfter: 'm-5' as string | null };
+    tick.fn.mockRejectedValueOnce(new Error('scan failed')).mockResolvedValueOnce(emptyResult());
+    await expect(runMemberLockInExpiryTick({ pool, progress, onAlarm: () => undefined })).rejects.toThrow('scan failed');
+    expect(progress.startAfter).toBe('m-5');
+    await runMemberLockInExpiryTick({ pool, progress, onAlarm: () => undefined });
+    expect(tick.fn.mock.calls[1]?.[2]).toMatchObject({ startAfter: 'm-5' });
+    expect(progress.startAfter).toBeNull();
   });
 
   it('a failing SCAN propagates (the job fails; the next hourly tick runs anyway)', async () => {

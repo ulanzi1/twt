@@ -119,10 +119,10 @@ PR across Epics 1-13". The evidence is narrower, and the research document keeps
 its three sources apart:
 
 - **GitHub CI history** has **no run of any workflow** for 2026-06-11 … 2026-07-28
-  (the GitHub Actions suspension recorded in ADR-0017 — ended; Actions has run
-  continuously since 2026-07-29). From 2026-07-29 the `schema-diff` job ran on
-  every `ci.yml` run and **never failed** (the only non-successes are runs
-  cancelled by a newer push to the same ref).
+  (the GitHub Actions suspension recorded in ADR-0017 — ended), nor on 2026-07-30,
+  when three PRs (#151, #153, #154) merged with no run. Apart from that day, the
+  `schema-diff` job ran on every `ci.yml` run from 2026-07-29 and **never failed**
+  (the only non-successes are runs cancelled by a newer push to the same ref).
 - **For the gap window**, the ratified substitute record is ADR-0017's
   developer-attested `ci:local` note in the sprint-status ledger — present for
   most stories, **absent for some** (listed as un-attested, never filled in).

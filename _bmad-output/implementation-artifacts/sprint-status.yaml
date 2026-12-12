@@ -22138,6 +22138,11 @@ development_status:
   # required. The 3.8 job scans MEMBERS instead of receipts; the renewal-status read and the validity payload take their dates from the anchor.
   # Supersedes PRD FR-1A's anchor by name. ORDER: before 3-17a. Trigger: before any Pariwar makes the fee required. ⛔ Panel confirm (non-blocking, `-585` item 7).
   3-19-membership-year-anchored-on-joining-and-verification: backlog
+  # 3-19a — NEW 2026-12-12 (`-586`, Trustee-ratified DR + KB: "option A"): while the Pariwar's fee is OPTIONAL, a member who has PAID and whose
+  # membership year has passed (`-585`) sees a "Membership fee" card - a request ("Your fee helps the Trust with its day-to-day work. You can pay it
+  # whenever you wish."), ⛔ "lapsed" / "grace" - with the existing "Pay the fee" button; supersedes `-584` Q2 (c2) in part. A first-year payer sees
+  # nothing; a never-paid member keeps the existing card; fee required = the renewal card unchanged. ORDER: after 3-19. ⛔ push, ⛔ reminder.
+  3-19a-membership-fee-card-for-a-paid-member-while-the-fee-is-optional: backlog
   # 3-17a — NEW 2026-12-12 (`-582` item 12; BigDev: "A new row (Recommended)"): grace when a Pariwar's fee is made required (`-515` Q3 A;
   # `deferred-work.md` "Grace when the fee is made required") - a member who never paid has no receipt, so the 3.8 scan never picks them up,
   # and a member past `valid_through + 91` is graced and lapsed on consecutive ticks. Trigger: before the Super Admin first makes the fee required

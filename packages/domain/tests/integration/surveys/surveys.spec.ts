@@ -732,11 +732,13 @@ describe.skipIf(!hasDatabase)('Story 3.14a — survey fan-out skips a standing d
   it('AC2 d — members-all: a claim in ANOTHER Pariwar ⇒ no effect (superuser — the BYPASSRLS posture)', async () => {
     const { tx } = getTx();
     const subject = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    const control = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
     await seedClaim(tx, PARIWAR_B, { deceasedMemberId: subject, currentState: 'intake_pending' });
     // ⛔ `enterAppScope`.
     expect(await isDeathReportStanding(tx, PARIWAR_B, subject)).toBe(true);
     expect(await isDeathReportStanding(tx, PARIWAR_A, subject)).toBe(false);
     const ids = await resolveSurveyAudienceMemberIds(tx, PARIWAR_A, 'members-all', null, { tree: null, now: MID });
+    expect(ids).toContain(control);
     expect(ids).toContain(subject);
   });
 
@@ -760,7 +762,9 @@ describe.skipIf(!hasDatabase)('Story 3.14a — survey fan-out skips a standing d
   it('AC2 state-d — the geo path: a claim in ANOTHER Pariwar ⇒ no effect (superuser — the BYPASSRLS posture)', async () => {
     const { tx } = getTx();
     const subject = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    const control = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
     await seedMemberPosting(tx, PARIWAR_A, subject, 'Patna', { createdAt: POSTED });
+    await seedMemberPosting(tx, PARIWAR_A, control, 'Patna', { createdAt: POSTED });
     await seedClaim(tx, PARIWAR_B, { deceasedMemberId: subject, currentState: 'intake_pending' });
     // ⛔ `enterAppScope`.
     expect(await isDeathReportStanding(tx, PARIWAR_B, subject)).toBe(true);
@@ -768,6 +772,7 @@ describe.skipIf(!hasDatabase)('Story 3.14a — survey fan-out skips a standing d
     await createGeoTreeVersion(tx, { pariwarId: PARIWAR_A, nodes: GEO_TREE, effectiveAt: BEFORE });
     const tree = await loadGeoTree(tx, PARIWAR_A, MID);
     const ids = await resolveSurveyAudienceMemberIds(tx, PARIWAR_A, 'state', 'Bihar', { tree, now: MID }, { info: () => {} });
+    expect(ids).toContain(control);
     expect(ids).toContain(subject);
   });
 });

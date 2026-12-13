@@ -12,7 +12,8 @@
 //   · the resume point — the domain's ring position between ticks (code review R1-P2): a budget-limited tick's `resumeAfter`
 //     becomes the next tick's `startAfter`, so an unchanged prefix of members that never leave cannot starve the rest. Held in
 //     PROCESS MEMORY (`registerMemberLockInExpiryCron` makes one holder): a restart starts the ring from the lowest id again —
-//     at most one budget-limited tick of order, ⛔ correctness (each tick still advances by at least one candidate);
+//     at most one budget-limited tick of order, ⛔ correctness (each tick still advances by at least one candidate — except a
+//     tick aborted before its first candidate, which starts none and hands back the `startAfter` it was given, Story 3.14a AC7);
 //   · the alarms — ONE aggregated line per tick per kind (⛔ one per member per hour): members with no readable lock-in
 //     marker (DL7 — they stay in `lock-in` until the record is repaired), failed candidates, candidates whose lock timed out
 //     (R2-P5), the budget running out. A scan that throws fails the pg-boss job — that failed job is its signal.

@@ -1,6 +1,10 @@
 # Trustee Panel — a member wrongly reported dead: when the Trust's news, surveys and renewal reminders start again
 
-> **Status: WRITTEN 2026-12-13, ⛔ NOT SENT** (BigDev sends). Written for Story 3.14a (a member reported dead is skipped by news, surveys and
+> **Status: SENT 2026-12-13** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent equals this file as
+> committed in `8783167b`. E4 was run at writing on the same tip (none empty); ⛔ re-run separately before the send. ⛔ No ruling yet. The original
+> status line follows.
+>
+> **Status (as written): WRITTEN 2026-12-13, ⛔ NOT SENT** (BigDev sends). Written for Story 3.14a (a member reported dead is skipped by news, surveys and
 > renewal reminders), per decision `2026-12-13-589` item 5 — one question, non-blocking.
 > ⭐ **Nothing is live.** The system is not in production.
 > **Before it is sent:** the commands in E4 are run on the tip it is sent from; an empty result is a finding. E4 was run at writing (2026-12-13).

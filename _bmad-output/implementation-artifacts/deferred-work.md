@@ -16583,6 +16583,9 @@ Under [`-589`](../../.decision-log.md#decision-2026-12-13-589) (author-commit). 
   non-blocking confirm in the next Panel note that goes out; ⛔ "shown to the Panel" until that note is SENT. Owner: BigDev. **Trigger — two legs:**
   roster Row 66 (g) (news / surveys — before the lock-in expiry cron is deployed) and Row 67 (f) (reminders — before the first Pariwar is made
   fee-required or before the renewal-reminder sink delivers, whichever is first).
+  - 2026-12-13 — **Put to the Panel:** `trustee-panel-routing-note-2026-12-13-3-14a-member-wrongly-reported-dead.md` (committed `8783167b`), SENT by
+    BigDev 2026-12-13 (*"note sent"*) — one question: A restart only on an innocence finding (our reading, as built) / B when the claim ends unpaid /
+    C reminders always. ⛔ Ruled. Status: OPEN.
 - **3.14a-D1 — The in-app Home cards still show on a reported member's phone.** The never-paid "Membership fee" card (`JoiningFeeHomeCard`, Story 3.17
   DL6 (a) — built, reachable as soon as a reported member is `active`), the renewal card where the fee is required (`-586` item 2) and row `3-19a`'s
   card where it is optional. Story 3.14a stops what is SENT (T2), not what is shown. Hiding any card narrows a Panel-ruled audience (`-586` item 2 /

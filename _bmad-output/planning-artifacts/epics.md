@@ -2154,6 +2154,8 @@ removed member's reach). ⛔ Change to the reducer, the event registry, the payl
 > `3-14a-reported-dead-member-skipped-by-news-surveys-renewal.md`. Order: after Story 3.19 (`-587` item 9). Roster Row 66 (d) waits for it; the Panel's
 > half (a LIVING member wrongly reported dead) is held by Row 66 (g) and Row 67 (f).
 
+> ⭐ **LANDED on `main` 2026-12-13** (PR #394, `25a534b4..4f54397f`, fast-forward, 17 commits, SHAs unchanged, `scripts/land.sh 394`; `ci.yml` on the PR tip 42/42, run 49138851823; main CI run 49141421033 on the landed tip 42/42). Decisions `-589` (author) and `-590` (Trustee-ratified, option A). Merge is not go-live: roster Rows 66 and 67 stay OPEN on their other legs.
+
 As the family of a member whose death has been reported to the Trust, I want the Trust's news pushes, survey requests and renewal reminders to stop
 arriving on the dead member's phone, so that we are not sent those routine messages about someone who has died — and so that the lock-in expiry
 step (Story 3.14) can go live.

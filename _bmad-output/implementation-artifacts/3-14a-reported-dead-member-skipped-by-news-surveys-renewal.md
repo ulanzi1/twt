@@ -4,7 +4,7 @@ baseline_commit: 25a534b4
 
 # Story 3.14a: A Member Reported Dead Is Skipped by News, Surveys and Renewal Reminders `[GUARD]`
 
-Status: review
+Status: done
 
 <!-- Created by `bmad-create-story 3.14a` on 2026-12-13, on `story/3-14a-reported-dead-member-skipped-by-news-surveys-renewal` (own worktree
      `.claude/worktrees/3-14a-reported-dead-member-skipped`, from `origin/main` `25a534b4`, fetched; created with `--no-track` — the branch has
@@ -428,11 +428,11 @@ whatever else holds; whether a member both reported and removed stays counted he
         the friction-budget gate may need a "Story 3.14a disposition" block ([[project_friction_budget_baseline_ratchet]]). GitHub `ci.yml` on the PR tip
         is the judge; `code-escrow-mirror` is red on every push for an unrelated reason ([[project_code_escrow_mirror_red_on_every_push]]).
 
-- [ ] **Task 6 — Landing and records** — ⏳ AFTER code review (3.14 / 3.19 practice: the land waits for review; the AC8 "Landing only" records
+- [x] **Task 6 — Landing and records** — ✅ DONE 2026-12-13 (landed after code review rounds 1-2) (3.14 / 3.19 practice: the land waits for review; the AC8 "Landing only" records
       are written only when it lands)
-  - [ ] 6.1 First push with an explicit refspec (`git push -u origin story/<key>:refs/heads/story/<key>` — the branch has no upstream;
+  - [x] 6.1 First push with an explicit refspec (`git push -u origin story/<key>:refs/heads/story/<key>` — the branch has no upstream;
         [[project_story_branch_upstream_is_main]]); PR; land by fast-forward (`scripts/land.sh <PR>`, dry run first — [[feedback_land_prs_by_fast_forward]]).
-  - [ ] 6.2 Records AT landing only (AC8 "Landing only"): ledger "LANDED", row `review → done`, the "Closed by" lines (naming what stays open), roster
+  - [x] 6.2 Records AT landing only (AC8 "Landing only"): ledger "LANDED", row `review → done`, the "Closed by" lines (naming what stays open), roster
         Row 66 dated line (leg (d) MET as narrowed by `-589`; ⛔ "merged ≠ live"), the Row 67 dated line, the `epics.md` LANDED line.
 
 ### Review Findings
@@ -741,6 +741,7 @@ GitHub `ci.yml` on the PR tip remains the judge (Task 6).
 
 | Date | Version | Change |
 |---|---|---|
+| 2026-12-13 | v1.12 | **LANDED** on `main` by fast-forward (PR #394, `25a534b4..4f54397f`, fast-forward, 17 commits, SHAs unchanged, `scripts/land.sh 394`; `ci.yml` on the PR tip 42/42, run 49138851823; main CI run 49141421033 on the landed tip 42/42). Row `3-14a-…` review -> done; Status done; Task 6 [x]. The AC8 "Landing only" records: "Closed by Story 3.14a" on `3.14-N4` (news dispatch, survey dispatch, the renewal reminders), `3.19-CR2-W1` and `3.19-CR2-W2`, each naming what stays OPEN; the "Story 3.14a LANDED" section; roster Row 66 leg (d) read as MET AS NARROWED by `-589` (never plain MET) and a Row 67 dated line; the `epics.md` LANDED line. ⛔ merged != live: the lock-in expiry cron and the renewal job are not deployed and no Pariwar's fee is required. `code-escrow-mirror` failed on this push as on every main push (`MIRROR_DESTINATION_URL` unset) - not this story's. |
 | 2026-12-13 | v1.11 | Code review round 2 (all three layers, read-only, parallel; tip `d4f43ded`): 0 decision-needed, 2 patch (R2-P1 a stale restart sentence in the jobs lock-in wrapper header; R2-P2 control members on the survey (d) legs — BigDev: apply every patch), 1 defer (`3.14a-CR2-W1`), 17 dismissed with reasons. No AC violation, no REAL GAP, nothing above Low; no Panel question (the lapse-without-reminder cost is `-590` item 1's). Patches verified: ESLint clean on the spec; the survey 3.14a legs 5/5 on the dedicated :5489 container (the other four suites not re-run). Status stays `review` — `done` is reserved for the landing (Task 6 / AC8). |
 | 2026-12-13 | v1.10 | Code review round 1: all three layers completed; one low constraint mismatch (two local predicate wrappers), fixed on BigDev's option 1 in `5cda19ef`. Four direct shared-fragment calls, binding comments retained. Typecheck, targeted lint, import check 2/2 and source fence 26/26 pass. Review's earlier jobs wrapper check 19/19 passed; live verification blocked by sandbox access, escalation aborted. No open review findings; Status remains review pending Task 6 landing. |
 | 2026-12-13 | v1.0 | Created (`bmad-create-story 3.14a`) on `story/3-14a-…` (own worktree, off `origin/main` `25a534b4`). Scope from `-582` item 4, `-584` T2, `-587` item 9, the row block, `3.14-N4`, Row 66 (d). Traced: no claim path reads the deceased's state after filing (DL1 (A)'s basis). DL1–DL4 PROPOSED. |

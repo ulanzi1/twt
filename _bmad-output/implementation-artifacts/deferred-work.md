@@ -16609,3 +16609,7 @@ Under [`-589`](../../.decision-log.md#decision-2026-12-13-589) (author-commit). 
   the donor roster by `-584` item 3). Part of the "deceased on the roster" gap. Changing it changes who is asked to contribute — likely a Panel
   question (BigDev 2026-12-13: *"New deferred item (Recommended)"*). Owner: BigDev. **Trigger:** before the first death claim's pool is frozen in
   production.
+
+## Deferred from: code review of story 3-14a-reported-dead-member-skipped-by-news-surveys-renewal (2026-12-13, round 2, tip `d4f43ded`, code diff `25a534b4...HEAD`)
+
+- **3.14a-CR2-W1 — The renewal fixtures can be a day off on 29 February and can straddle an IST midnight** (`packages/domain/tests/integration/member/renewal-death-report.spec.ts:47-50, 114`). `yearBefore` shifts with `setUTCFullYear(getUTCFullYear() - 1)` (29 Feb rolls to 1 Mar, so the joining day and the reminder day move by one), and `P` (`Date.now() - 30 d`) and the tick's `new Date()` are two clock reads. Pre-existing pattern — the helper is copied from `renewal-fee-switch.spec.ts`; a one-day-in-four-years, millisecond-window flake. Fix the shared helper once (subtract 365 days from the same `now`, read the clock once). Owner: BigDev. Re-trigger: the next change to either spec, or a red on 29 Feb / 1 Mar 2028.

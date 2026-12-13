@@ -467,6 +467,44 @@ records remain pending and verification limits are disclosed); (11) policy meani
 experience, Niyamavali comparison, and Panel ruling `-590`). No REAL GAP identified. Test coverage here describes inspected
 tests; the live suites could not be executed successfully in this review.
 
+#### Code review round 2 — 2026-12-13, baseline `25a534b4`, reviewed tip `d4f43ded` (code diff `25a534b4...HEAD` over `apps/` + `packages/`, 13 files, +588/-39)
+
+All three layers completed (Blind Hunter, Edge Case Hunter, Acceptance Auditor), read-only and parallel. Triage: 0 decision-needed,
+2 patch, 1 defer, 17 dismissed. No AC violation, no REAL GAP on a touched checklist family (1, 2, 3, 7, 9, 10, 11), no finding above Low.
+No Panel question: the one finding that looked like one (a living member reported dead can lapse with no reminder, raised by two layers)
+is the cost `-590` item 1 quotes and the Trustees accepted — dismissed, not routed.
+
+- [x] [Review][Patch][Low] R2-P1 — A false sentence is left in the jobs lock-in wrapper header. `apps/jobs/src/member-lock-in-expiry.ts:15-16` says a
+  restart costs "at most one budget-limited tick of order, ⛔ correctness (each tick still advances by at least one candidate)". After
+  AC7 a tick aborted before its first candidate advances none and hands back its `startAfter`. AC7 listed four domain docs only, so this is
+  not a violation of its letter — it is a leftover false statement of the kind AC6 exists to remove. Add one clause (the already-aborted tick).
+- [x] [Review][Patch][Low] R2-P2 — The survey `(d)` legs carry no control member. `packages/domain/tests/integration/surveys/surveys.spec.ts`
+  "AC2 d" (:732) and "AC2 state-d" (:760) assert only `expect(ids).toContain(subject)`; AC1's "each with a control member (same Pariwar, no claim)
+  asserted present" applies to AC2 through "AC1's pre-checks", and the news `(d)` leg seeds one. Cannot give a false green (the subject being
+  present proves a non-empty result) — a letter-of-AC and consistency gap. Add the control to both legs.
+- [x] [Review][Defer] R2-W1 — The renewal-death-report fixtures read the clock twice and shift a year with `setUTCFullYear` (`renewal-death-report.spec.ts:47-50, 114`):
+  a `P` of 29 February rolls the joining day by one, and `P` and the tick's `new Date()` can straddle an IST midnight. One day in four years / a
+  millisecond window; the helper is copied from `renewal-fee-switch.spec.ts`, so the pattern is pre-existing — deferred, fix the shared helper once.
+
+**Dismissed (17), with the reason — so a later review does not re-raise them:**
+(1) *Living member lapses with no reminder* (Blind + Edge) — ratified: `-590` item 1 "can reach grace and lapse without the reminder pushes", Cost as put, accepted; gated by Row 67 leg (f).
+(2) *Legs b and d "cannot fail"* (Blind) — b's reminder assertion is a labelled control; its load-bearing assertion is "NOT listed on a non-reminder day", which fails if the list is written before the offset match; d's `not.toContain` fails if the list is written before the fee switch (M10 RED per the Debug Log).
+(3) *Only P+30 tested* (Blind) — one `continue` in a loop over distinct offsets; the control member's reminder at P+30 proves the loop is live.
+(4) *"No alarm however many" tested with 2* (Blind) — the alarm kinds are a closed list; the leg asserts the absence of every alarm.
+(5) *`deathReported` a required field on the exported type* (Blind) — typecheck passes; a missed literal fails the build, which is the intent.
+(6) *JSDoc "over-counts only if COMMIT fails after the push"* (Blind) — "push" is the array push; the wording mirrors `3.19-CR2-W4`'s disclosure and `-589` cost (5).
+(7) *The abort change lacks a wrapper-level test* (Blind) — the wrapper only forwards `resumeAfter`/`signal` (`member-lock-in-expiry.ts:92-93`); the domain legs are the right place.
+(8) *Stale `startAfter` returned unchanged* (Blind + Edge) — `orderLockInCandidatesFrom` compares ids, so an anchor no longer in the set is tolerated; with the budget the first candidate always starts, so the fallback is reachable only on an abort.
+(9) *JS `.sort()` vs Postgres uuid order in the ring leg* (Blind) — lower-case hex uuids sort identically (the function's own header says so).
+(10) *Fragment hard-wired to un-aliased `"members"`* (Blind) — the spec's own rule ("literal outer-column qualifiers"); an alias breaks the SQL and every AC1/AC2 leg, so it cannot drift silently.
+(11) *Per-row EXISTS cost* (Blind) — `claims_deceased_member_id_idx` exists (Edge); EXPLAIN 4.9 ms at 12k members is in the Debug Log.
+(12) *A report filed during fan-out, or between a commit and a send, does not stop the push; a released member never gets the news/survey they missed* (Blind + Edge) — one set-based snapshot read; equal to a push sent just before the filing. `-590` states "reminders missed meanwhile are not sent late"; news/survey are the same rule.
+(13) *Other broadcast surfaces untouched* (Blind + Edge) — the story's "Senders this story does NOT change" names them; `-589` item 6 and `3.14a-D1`..`D3` own them.
+(14) *Test-coverage asymmetry between surfaces* (Blind) — each AC's legs are listed and mutant-checked; the arms differ by design (state arm vs members-all).
+(15) *`innocentFinding` duplicated across specs* (Blind) — test-helper style; no behavioural risk.
+(16) *Comment volume* (Blind) — the story's AC6 and the repo's comment convention require the decision ids.
+(17) *A cancelled lock-in job alarms "time budget ran out"* (Edge) — not new: an abort after the first candidate already produced the same alarm; only the count changed.
+
 ## Dev Notes
 
 ### Files this story touches (UPDATE = read it completely first)
@@ -703,6 +741,7 @@ GitHub `ci.yml` on the PR tip remains the judge (Task 6).
 
 | Date | Version | Change |
 |---|---|---|
+| 2026-12-13 | v1.11 | Code review round 2 (all three layers, read-only, parallel; tip `d4f43ded`): 0 decision-needed, 2 patch (R2-P1 a stale restart sentence in the jobs lock-in wrapper header; R2-P2 control members on the survey (d) legs — BigDev: apply every patch), 1 defer (`3.14a-CR2-W1`), 17 dismissed with reasons. No AC violation, no REAL GAP, nothing above Low; no Panel question (the lapse-without-reminder cost is `-590` item 1's). Patches verified: ESLint clean on the spec; the survey 3.14a legs 5/5 on the dedicated :5489 container (the other four suites not re-run). Status stays `review` — `done` is reserved for the landing (Task 6 / AC8). |
 | 2026-12-13 | v1.10 | Code review round 1: all three layers completed; one low constraint mismatch (two local predicate wrappers), fixed on BigDev's option 1 in `5cda19ef`. Four direct shared-fragment calls, binding comments retained. Typecheck, targeted lint, import check 2/2 and source fence 26/26 pass. Review's earlier jobs wrapper check 19/19 passed; live verification blocked by sandbox access, escalation aborted. No open review findings; Status remains review pending Task 6 landing. |
 | 2026-12-13 | v1.0 | Created (`bmad-create-story 3.14a`) on `story/3-14a-…` (own worktree, off `origin/main` `25a534b4`). Scope from `-582` item 4, `-584` T2, `-587` item 9, the row block, `3.14-N4`, Row 66 (d). Traced: no claim path reads the deceased's state after filing (DL1 (A)'s basis). DL1–DL4 PROPOSED. |
 | 2026-12-13 | v1.1 | Validated (`bmad-create-story validate 3.14a`; three read-only verifiers — code as built / governance / premises and test design; BigDev: "all"). `-423`'s withdrawn-or-refused reading relabelled NOT ratified (`-477` Q1 B is the ratified innocence-only release; the use here is OUR reading); DL1 split as a mixed question — the living wrongly-reported member is DL3, the Panel's (precedents `-508` item 5 (1), `-484` Q7 A, `-477` Q1 B), DL3 (C) removed, DL3 (B) gated by two NEW legs — Row 66 (news / surveys, before the lock-in cron deploys) and Row 67 (reminders); DL1 (A) NARROWS `-582` item 4's "3.8 renewal steps" by name; T2 quoted from the note; Task 0.5 lines "in progress, stays OPEN" (⛔ "built" before code); Policy-meaning sentence corrected (guilty finding, withdrawn claim, lapse, not sent late); Niyamavali R10(B) / §2.5; AC3 legs re-dayed (P + 30 / P + 2 d; fee-optional at P + 30); AC1/AC2 (d) as superuser (the jobs pool is BYPASSRLS — "RLS on" was false); AC4 both outputs + the wrapper fixture; AC7 rewrites R2-P6 and copies from `renewal-membership-year.spec.ts`; the dispatcher's suppression boundary argued (DL4 (C) added); the contribution loop and in-app cards recorded as unchanged senders; 3-14b coordination; mutant list, EXPLAIN under `twt_app`, parallel-fork guards. Then a fresh-context review of the PATCH diff (2 HIGH, 3 MEDIUM, 10 LOW — all the pass's own, all applied): the "12-month rejoin lock after a lapse" cost removed (`-588` Q3 A; built only for withdrawal); DL3's news / survey half gated on Row 66, ⛔ only on the fee flip; the Column-object mutant dropped as equivalent (drizzle renders it qualified in `.where()`) for a `c.pariwar_id` tautology mutant; the EXPLAIN on the worker's BYPASSRLS posture; the never-paid "Membership fee" card added to the cards item with a Row 66 trigger; precedent labels, quote marks, AC7 target wording, AC3 (c)'s two-transaction fixture and `finding_id`, the DL1 (B) legs, the 3-14b counter left to 3-14b. |

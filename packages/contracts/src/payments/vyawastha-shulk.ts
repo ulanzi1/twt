@@ -69,7 +69,12 @@ export const VyawasthaShulkConfirmRequest = z
   .strict();
 export type VyawasthaShulkConfirmRequest = z.output<typeof VyawasthaShulkConfirmRequest>;
 
-/** The persisted receipt as echoed to the client (NON-sensitive payment metadata; AR-67). */
+/**
+ * The persisted receipt as echoed to the client (NON-sensitive payment metadata; AR-67). `validThrough` is THIS PAYMENT's own
+ * horizon (`paid_at` + 1 calendar year) — the FR-1 payment record (Story 3.19 DL4 (A)). ⛔ It is NOT the member's membership
+ * year: a member's renewal / paid-through date is the membership year's (`/status` `validThrough`, `/renewal-status`
+ * `paid_through`), counted from the day they joined and had their identity confirmed — paying never moves it (`-585`).
+ */
 export const VyawasthaShulkReceiptView = z
   .object({
     paidAt: Iso8601Datetime,
@@ -149,7 +154,10 @@ export type VyawasthaShulkSubmitResponse = z.output<typeof VyawasthaShulkSubmitR
 
 /**
  * `GET /member/vyawastha-shulk/status` — the UI's paid/lock-in view. `paid` reflects whether a receipt
- * exists; `validThrough` is the latest receipt's horizon (absent when never paid); `lockInEntered` is
+ * exists; `validThrough` is ⭐ Story 3.19 — the member's MEMBERSHIP YEAR paid-through date P: the end of the
+ * last membership year their payments cover, the year counted from the later of their lock-in start and the
+ * day their identity was confirmed (`-585`; ⛔ a receipt's own horizon). Absent when the member never paid, OR
+ * paid but has no membership year yet (identity not confirmed). `lockInEntered` is
  * true once the member is in `lock-in` (or past it); `outstanding` names any still-incomplete steps.
  *
  * Story 3.17 — `feeOptional`: true while the joining fee is optional in the member's Pariwar (the
@@ -176,9 +184,12 @@ export type VyawasthaShulkStatusResponse = z.output<typeof VyawasthaShulkStatusR
  * Validity Service will consume (DISTINCT from `VyawasthaShulkStatusResponse`, which is the signup
  * paid/lock-in view; keep them separate — the 3.7 "don't overload /status" precedent). The WIRE fields
  * are snake_case to match the FR-12A payload spec VERBATIM (PRD line 252 / architecture line 1255):
- *   · `paid_through`        — latest receipt `valid_through` (= paid_at + 365d); null when never paid.
- *   · `days_until_lapse`    — ceil-clamped days to the grace-end/lapse boundary (`valid_through + 91d`);
- *                             null when never paid. (The domain field is `daysUntilGraceEnds` — the API
+ *   · `paid_through`        — ⭐ Story 3.19: P, the membership year's paid-through date (the end of the last
+ *                             membership year the member's payments cover — counted from the later of the
+ *                             lock-in start and the identity-confirmed date, `-585`; ⛔ a receipt's own
+ *                             `valid_through`); null when never paid or when there is no membership year yet.
+ *   · `days_until_lapse`    — ceil-clamped days to the grace-end/lapse boundary (`paid_through + 91d`);
+ *                             null when `paid_through` is null. (The domain field is `daysUntilGraceEnds` — the API
  *                             handler maps the rename; this wire vocabulary is fixed by PRD line 252.)
  *   · `in_renewal_grace`    — true iff the member's replayed state is `active-in-grace`.
  *   · `grace_remaining_days`— `days_until_lapse` while in grace; null outside grace.

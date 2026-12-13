@@ -17865,7 +17865,7 @@ paths:
   /api/v1/member/vyawastha-shulk/status:
     get:
       summary: Signup fee — the member’s paid / lock-in status
-      description: Returns whether the member has paid (a receipt exists), the latest receipt’s validThrough, whether lock-in has been entered, any still-outstanding pre-payment steps, and (Story 3.17) feeOptional — true while the joining fee is optional in the member’s Pariwar (the default; also when the switch cannot be read). Requires a member session.
+      description: "Returns whether the member has paid (a receipt exists), validThrough — the member’s membership-year paid-through date (Story 3.19: counted from the later of the lock-in start and the identity-confirmed date; not a receipt’s own horizon; absent when there is no paid membership year yet), whether lock-in has been entered, any still-outstanding pre-payment steps, and (Story 3.17) feeOptional — true while the joining fee is optional in the member’s Pariwar (the default; also when the switch cannot be read). Requires a member session."
       tags: *a105
       responses:
         "200":
@@ -17944,7 +17944,7 @@ paths:
   /api/v1/member/vyawastha-shulk/renewal-status:
     get:
       summary: Renewal — the canonical FR-12A vyawastha_shulk_status payload
-      description: "Returns the renewal/validity status Epic 4’s Validity Service (FR-12A) consumes: paid_through (latest receipt valid_through), days_until_lapse (ceil-clamped days to the valid_through + 91d grace-end/lapse boundary), in_renewal_grace (true iff the member’s state is active-in-grace), and grace_remaining_days. Computed live per request → within the ≤60s freshness invariant. Requires a member session."
+      description: "Returns the renewal/validity status Epic 4’s Validity Service (FR-12A) consumes: paid_through (Story 3.19: the membership year’s paid-through date — the end of the last membership year the member’s payments cover; not a receipt’s own valid_through), days_until_lapse (ceil-clamped days to the paid_through + 91d grace-end/lapse boundary), in_renewal_grace (true iff the member’s state is active-in-grace), and grace_remaining_days. Computed live per request → within the ≤60s freshness invariant. Requires a member session."
       tags: *a105
       responses:
         "200":
@@ -17986,7 +17986,7 @@ paths:
   /api/v1/member/vyawastha-shulk/renew/confirm:
     post:
       summary: Renewal — self-attest the UTR → persist the receipt + emit the renewal event
-      description: "Persists a vyawastha_shulk_receipts row (server-stamped valid_through = now + 365d; idempotent on the `tr`) and emits member.vyawastha_shulk_paid (kind: renewal) in the same scope-tx. A renewing member is already post-lock-in, so there is NO lock-in gate and renewal NEVER re-applies lock-in (the reducer routes active-in-grace/lapsed-unpaid → active, and is identity from active). 409 when the member is in a terminal/pre-active state (renewal requires a post-lock-in member). Requires a member session."
+      description: "Persists a vyawastha_shulk_receipts row (server-stamped valid_through = now + 1 calendar year — the payment’s own record; the member’s paid-through date is the membership year’s (Story 3.19), so an early renewal pays the next membership year; idempotent on the `tr`) and emits member.vyawastha_shulk_paid (kind: renewal) in the same scope-tx. A renewing member is already post-lock-in, so there is NO lock-in gate and renewal NEVER re-applies lock-in (the reducer routes active-in-grace/lapsed-unpaid → active, and is identity from active). 409 when the member is in a terminal/pre-active state (renewal requires a post-lock-in member). Requires a member session."
       tags: *a105
       requestBody:
         required: true

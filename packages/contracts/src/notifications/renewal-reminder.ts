@@ -30,7 +30,9 @@ export type RenewalReminderOffsetDays = z.output<typeof RenewalReminderOffsetDay
 /**
  * The renewal-reminder nudge intent the scheduler publishes to the FR-23 seam. `member_id` /
  * `pariwar_id` let the dispatcher resolve the recipient + tenant; `reminder_offset_days` selects the
- * copy variant; `valid_through` is the renewal-due anchor (also the reminder cycle key); and
+ * copy variant; `valid_through` is the renewal-due anchor (also the reminder cycle key) — ⭐ Story 3.19: the
+ * membership-year date the member is paid through (P, `member/membership-year.ts`), ⛔ a receipt's own
+ * horizon (the field name is kept); and
  * `grace_remaining_days` lets the dispatcher render the calm "you have N days of grace" framing.
  */
 export const RenewalReminderNudge = z

@@ -16,9 +16,8 @@
 // one. (`createJoiningFeeRequiredReader` takes `resolve` for the live-DB legs of the other file; the wrapper takes no such seam
 // — and gains none for a test.)
 
-import { randomUUID } from 'node:crypto';
-
-import { createDb, ids, member, withPariwarScope, type CreatedDb } from '@twt/domain';
+import { createDb, type CreatedDb, type member } from '@twt/domain';
+import { seedMembershipYearMember } from '@twt/domain/src/test-utils/membership-year-seed.js';
 import { QUEUE_NAMES, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -67,29 +66,16 @@ describe.skipIf(!hasDatabase)('Story 3.17 — the cron wrapper runMemberRenewalL
   });
   afterAll(() => pool.end());
 
-  /** An `active` member with a (voluntary) payment whose horizon is `validThrough` — the scan is receipt-keyed. */
+  /**
+   * An `active` member with a (voluntary) payment whose membership year is paid through ≈ `validThrough` (P). ⭐ Story 3.19 — the scan
+   * is MEMBER-keyed on the membership year: a Submit-joiner (V before L ⇒ A = L) who paid on joining day, L one year before P.
+   */
   async function seedActive(validThrough: Date): Promise<{ memberId: string; pariwarId: string }> {
-    const memberId = randomUUID();
-    const pariwarId = randomUUID();
-    const seq: Array<[string, Record<string, unknown>]> = [
-      ['member.signup_initiated', { from_state: null, to_state: 'pending-kyc', trigger: 'signup', actor: 'member' }],
-      ['member.kyc_manual_fallback', { from_state: 'pending-kyc', to_state: 'pending-fee', trigger: 'kyc_manual', actor: 'member', reason: 'm' }],
-      ['member.joining_submitted', { from_state: 'pending-fee', to_state: 'lock-in', trigger: 'joining_submitted', actor: 'member' }],
-      ['member.lock_in_expired', { from_state: 'lock-in', to_state: 'active', trigger: 'expiry', actor: 'system', kyc_verified: true }],
-    ];
-    await withPariwarScope(pool, pariwarId, async (_tx, client) => {
-      for (const [eventType, payload] of seq) {
-        await member.projectMemberState(client, {
-          memberId: ids.memberId(memberId), pariwarId: ids.pariwarId(pariwarId), eventType: eventType as never, actorId: memberId, payload,
-        });
-      }
-    });
-    await pool.query(
-      `INSERT INTO vyawastha_shulk_receipts (member_id, pariwar_id, tr, utr, amount_inr, payment_method, valid_through)
-       VALUES ($1, $2, $3, $4, 110, 'upi_intent', $5)`,
-      [memberId, pariwarId, `seed-${randomUUID()}`, `${Math.floor(1e11 + Math.random() * 9e11)}`, validThrough.toISOString()],
-    );
-    return { memberId, pariwarId };
+    const joinedAt = new Date(validThrough);
+    joinedAt.setUTCFullYear(joinedAt.getUTCFullYear() - 1);
+    const s = await seedMembershipYearMember(pool, { state: 'active', joinedAt, payments: [joinedAt], joining: 'submitted' });
+    expect(s.state).toBe('active');
+    return { memberId: s.memberId, pariwarId: s.pariwarId };
   }
 
   async function requireFee(pariwarId: string): Promise<void> {

@@ -24,6 +24,14 @@
 // pattern — a SQL failure would otherwise leave Postgres at 25P02 even when JS catches it), and MEMOISES the answer per
 // Pariwar for this tick (⛔ a per-member read). An unreadable switch is memoised too, so that Pariwar's candidates are
 // skipped for this tick (grace, expiry, reminders) and the next Pariwar's are processed.
+//
+// ── ⭐ Story 3.19 (AC6, AC8; `-587` DL6) — the tick scans MEMBERS and keys everything on P ───────────────────────────────────
+// P = the membership year's paid-through date (`member/membership-year.ts`; ⛔ a receipt's own `valid_through`). The reminder's
+// `singletonKey` and the nudge's `valid_through` carry P. The tick runs on its OWN pool (`boot.ts`, with `queryTimeoutMillis`
+// — ⛔ the shared max-2 pool, [[project_jobs_pool_two_connection_starvation]]), under a wall-clock budget, with the job's abort
+// signal and a ring resume point held in process memory (3.14's shape). ONE aggregated alarm per tick per kind: `noAnchor` (an
+// `active` member with no year — should be zero), `paidInGrace` (a paid member left in grace), failed candidates, lock
+// timeouts, the budget running out. ⛔ An alarm for `neverPaid` — the normal fee-optional population.
 
 import type { RenewalReminderNudge } from '@twt/contracts';
 import { featureFlags, member } from '@twt/domain';
@@ -34,13 +42,46 @@ import type pg from 'pg';
 export const DEFAULT_RENEWAL_LIFECYCLE_CRON = '0 3 * * *'; // 03:00 IST daily
 export const RENEWAL_LIFECYCLE_TZ = 'Asia/Kolkata';
 
+/** ⭐ Story 3.19 — the tick's bounds (3.14's values; a daily job, so the budget is well inside the day). */
+export const RENEWAL_LIFECYCLE_BUDGET_MS = 40 * 60 * 1000;
+export const RENEWAL_LIFECYCLE_LOCK_TIMEOUT_MS = 5_000;
+export const RENEWAL_LIFECYCLE_STATEMENT_TIMEOUT_MS = 30_000;
+/** The pool's client-side `query_timeout` (`boot.ts`) — just ABOVE the statement timeout, for a stall the server cannot see. */
+export const RENEWAL_LIFECYCLE_QUERY_TIMEOUT_MS = RENEWAL_LIFECYCLE_STATEMENT_TIMEOUT_MS + 10_000;
+/** The job's pg-boss expiry, STATED — above the budget plus one candidate's tail. */
+export const RENEWAL_LIFECYCLE_EXPIRE_SECONDS = 50 * 60;
+/** ⛔ Retry: the next daily tick IS the retry. */
+export const RENEWAL_LIFECYCLE_RETRY = { retryLimit: 0 } as const;
+/** At most this many member ids are named in one aggregated alarm line (the count is always exact). */
+const ALARM_ID_SAMPLE = 20;
+
+/** The ring position kept between ticks — mutated by {@link runMemberRenewalLifecycleTick} after a tick that returns. */
+export interface RenewalLifecycleProgress {
+  startAfter: string | null;
+}
+
 export interface RenewalLifecycleDeps {
-  /** The domain-table pool (the candidate scan + per-candidate scope txs run on it). */
+  /** The tick's OWN pool (`boot.ts`) — the cross-tenant scan and the per-candidate scope transactions. */
   readonly pool: pg.Pool;
   /** Injectable clock (deterministic tests). */
   readonly now?: () => Date;
   /** Failure alarm sink — a console stub by default (later-epic observability transport). */
   readonly onAlarm?: (message: string) => void;
+  /** Overrides for tests; production passes none. */
+  readonly budgetMs?: number;
+  readonly lockTimeoutMs?: number;
+  readonly statementTimeoutMs?: number;
+  /** ⚠ TEST SEAM (the live suites run in parallel) — scope the scan to these Pariwars. Production passes none. */
+  readonly pariwarIds?: readonly string[];
+  /** The resume point between ticks. Omitted ⇒ every tick starts from the lowest id. */
+  readonly progress?: RenewalLifecycleProgress;
+  /** The job's abort signal — an aborted job starts no further candidate. */
+  readonly signal?: AbortSignal;
+}
+
+function sample(idsList: readonly string[]): string {
+  const head = idsList.slice(0, ALARM_ID_SAMPLE).join(', ');
+  return idsList.length > ALARM_ID_SAMPLE ? `${head}, … (+${idsList.length - ALARM_ID_SAMPLE} more)` : head;
 }
 
 /** The capability-bar-admitted switch (`governance_boundary.yaml`, `member_flow`) — Story 3.17. */
@@ -89,7 +130,7 @@ export function createJoiningFeeRequiredReader(
   };
 }
 
-/** Map a domain RenewalReminder to the canonical FR-23 nudge contract (snake_case, NON-PII). */
+/** Map a domain RenewalReminder to the canonical FR-23 nudge contract (snake_case, NON-PII). `valid_through` = P (Story 3.19). */
 function toNudge(r: member.RenewalReminder): RenewalReminderNudge {
   return {
     member_id: r.memberId,
@@ -100,7 +141,7 @@ function toNudge(r: member.RenewalReminder): RenewalReminderNudge {
   };
 }
 
-/** The per-cycle singleton key — one nudge per (member, renewal cycle, offset). */
+/** The per-cycle singleton key — one nudge per (member, renewal cycle, offset); the cycle is P (Story 3.19 AC8). */
 function reminderSingletonKey(r: member.RenewalReminder): string {
   return `${r.memberId}-${r.validThrough.toISOString().slice(0, 10)}-${r.reminderOffsetDays}`;
 }
@@ -118,6 +159,12 @@ export async function runMemberRenewalLifecycleTick(
   const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
   const now = deps.now ? deps.now() : new Date();
   const result = await member.runRenewalLifecycleTick(deps.pool, now, {
+    budgetMs: deps.budgetMs ?? RENEWAL_LIFECYCLE_BUDGET_MS,
+    lockTimeoutMs: deps.lockTimeoutMs ?? RENEWAL_LIFECYCLE_LOCK_TIMEOUT_MS,
+    statementTimeoutMs: deps.statementTimeoutMs ?? RENEWAL_LIFECYCLE_STATEMENT_TIMEOUT_MS,
+    ...(deps.pariwarIds ? { pariwarIds: deps.pariwarIds } : {}),
+    ...(deps.progress?.startAfter ? { startAfter: deps.progress.startAfter } : {}),
+    ...(deps.signal ? { signal: deps.signal } : {}),
     isFeeRequired: createJoiningFeeRequiredReader(now, {
       onError: (pariwarId, err) =>
         alarm(
@@ -125,6 +172,38 @@ export async function runMemberRenewalLifecycleTick(
         ),
     }),
   });
+
+  // Only a tick that RETURNED moves the ring.
+  if (deps.progress) deps.progress.startAfter = result.resumeAfter;
+
+  // ⭐ Story 3.19 (AC6) — ONE aggregated line per kind. ⛔ `neverPaid` (the normal fee-optional population).
+  if (result.noAnchor.length > 0) {
+    alarm(
+      `[jobs] member-renewal-lifecycle: ${result.noAnchor.length} active member(s) have no membership year (no lock-in start or no confirmed identity) — their renewal is not counted until the record is repaired: ${sample(result.noAnchor)}`,
+    );
+  }
+  if (result.paidInGrace.length > 0) {
+    alarm(
+      `[jobs] member-renewal-lifecycle: ${result.paidInGrace.length} member(s) are in grace although paid through a date not yet reached — left in grace, never lapsed by this tick until then: ${sample(result.paidInGrace)}`,
+    );
+  }
+  if (result.failed.length > 0) {
+    alarm(
+      `[jobs] member-renewal-lifecycle: ${result.failed.length} member(s) failed this tick and will be retried next tick: ${sample(
+        result.failed.map((f) => `${f.memberId} (${f.error})`),
+      )}`,
+    );
+  }
+  if (result.skippedLockTimeout.length > 0) {
+    alarm(
+      `[jobs] member-renewal-lifecycle: ${result.skippedLockTimeout.length} member(s) timed out waiting for their lock and will be retried next tick: ${sample(result.skippedLockTimeout)}`,
+    );
+  }
+  if (result.unprocessed.length > 0) {
+    alarm(
+      `[jobs] member-renewal-lifecycle: the tick's time budget ran out — ${result.unprocessed.length} member(s) left for the next tick`,
+    );
+  }
 
   for (const reminder of result.remindersDue) {
     try {
@@ -143,7 +222,15 @@ export async function runMemberRenewalLifecycleTick(
   console.info(
     '[jobs] member-renewal-lifecycle',
     JSON.stringify({
+      scanned: result.scanned,
       candidates: result.candidates,
+      noAnchor: result.noAnchor.length,
+      neverPaid: result.neverPaid.length,
+      paidInGrace: result.paidInGrace.length,
+      skippedRaced: result.skippedRaced.length,
+      skippedLockTimeout: result.skippedLockTimeout.length,
+      failed: result.failed.length,
+      unprocessed: result.unprocessed.length,
       validThroughReached: result.validThroughReached,
       graceEntered: result.graceEntered,
       graceExpired: result.graceExpired,
@@ -179,11 +266,29 @@ export async function registerMemberRenewalLifecycleCron(
     return { drained: jobs.length };
   });
 
-  // The lifecycle tick queue + worker + daily cron (IST).
-  await boss.createQueue(QUEUE_NAMES.MEMBER_RENEWAL_LIFECYCLE);
+  // The lifecycle tick queue + worker + daily cron (IST). ⭐ Story 3.19 — ONE resume-point holder for this process's worker,
+  // the job's abort signal, and the expiry / retry STATED on both `createQueue` and `schedule` (3.14's shape).
+  const withProgress: RenewalLifecycleDeps = { ...deps, progress: deps.progress ?? { startAfter: null } };
+  await boss.createQueue(QUEUE_NAMES.MEMBER_RENEWAL_LIFECYCLE, { expireInSeconds: RENEWAL_LIFECYCLE_EXPIRE_SECONDS });
   await boss.work(QUEUE_NAMES.MEMBER_RENEWAL_LIFECYCLE, async (jobs: Job[]) => {
-    const result = await runMemberRenewalLifecycleTick(boss, deps);
-    return { jobs: jobs.length, ...result, remindersDue: result.remindersDue.length };
+    const result = await runMemberRenewalLifecycleTick(boss, { ...withProgress, signal: jobs[0]?.signal });
+    return {
+      jobs: jobs.length,
+      scanned: result.scanned,
+      candidates: result.candidates,
+      validThroughReached: result.validThroughReached,
+      graceEntered: result.graceEntered,
+      graceExpired: result.graceExpired,
+      remindersDue: result.remindersDue.length,
+      noAnchor: result.noAnchor.length,
+      neverPaid: result.neverPaid.length,
+      paidInGrace: result.paidInGrace.length,
+      failed: result.failed.length,
+    };
   });
-  await boss.schedule(QUEUE_NAMES.MEMBER_RENEWAL_LIFECYCLE, cron, {}, { tz });
+  await boss.schedule(QUEUE_NAMES.MEMBER_RENEWAL_LIFECYCLE, cron, {}, {
+    tz,
+    ...RENEWAL_LIFECYCLE_RETRY,
+    expireInSeconds: RENEWAL_LIFECYCLE_EXPIRE_SECONDS,
+  });
 }

@@ -79,9 +79,11 @@ export interface RestorationDisciplineStatusPayload {
  * (renewal-read.ts:12-14); this service carries it as `daysUntilLapse` (the payload name) already.
  */
 export interface VyawasthaShulkStatusPayload {
-  /** Latest receipt `validThrough` (ISO-8601), or null when the member never paid. */
+  /** Story 3.19 — P, the membership year's paid-through date (ISO-8601; ⛔ a receipt's own date), or null when no paid year. */
   paidThrough: string | null;
-  /** Days (ceil, >=0) to the grace-end/lapse boundary; null when never paid. */
+  /** Story 3.19 (DL5) — at least one payment as of the read, independent of the membership year. */
+  everPaid: boolean;
+  /** Days (ceil, >=0) to the grace-end/lapse boundary; null when `paidThrough` is null. */
   daysUntilLapse: number | null;
   /** True iff the replayed state is `active-in-grace` (the state is the authority, not date math). */
   inRenewalGrace: boolean;

@@ -239,6 +239,8 @@ export async function getValidity(
 function toRenewalPayload(r: member.VyawasthaShulkRenewalStatus): VyawasthaShulkStatusPayload {
   return {
     paidThrough: r.paidThrough ? r.paidThrough.toISOString() : null,
+    // Story 3.19 (DL5) — ⛔ derived from the fee switch (a PROHIBITED flag root for this service, governance_boundary.yaml).
+    everPaid: r.everPaid,
     daysUntilLapse: r.daysUntilGraceEnds,
     inRenewalGrace: r.inRenewalGrace,
     graceRemainingDays: r.graceRemainingDays,

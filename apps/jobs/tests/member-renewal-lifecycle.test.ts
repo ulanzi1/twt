@@ -7,6 +7,9 @@
 //   · re-running the tick emits NO duplicate events (monotonic + idempotent, Decision 4);
 //   · the reminder cadence surfaces a nudge at each of +30/60/75/89 and NOT at an off-cadence day.
 //
+// ⭐ Story 3.19 — the tick scans MEMBERS keyed on the membership year's P (⛔ a receipt's own `valid_through`): every member is
+// seeded WITH an anchor (`seedMembershipYearMember`), and each tick is scoped to the member's own Pariwar (`pariwarIds`).
+//
 // Members are SEEDED committed (own-committing writers accumulate rows) — assert MEMBERSHIP not counts,
 // and scope every assertion to a FRESH member's stream so per-stream counts stay deterministic. The tick
 // processes ALL candidates in the window; we only inspect the member we seeded.
@@ -16,10 +19,9 @@
 // the tick runs with the production reader — today's path, its assertions unchanged. The optional default is
 // `member-renewal-fee-optional.test.ts`'s.
 
-import { randomUUID } from 'node:crypto';
-
-import { ids, member, withPariwarScope, type CreatedDb } from '@twt/domain';
+import { member, type CreatedDb } from '@twt/domain';
 import { createDb } from '@twt/domain';
+import { seedMembershipYearMember } from '@twt/domain/src/test-utils/membership-year-seed.js';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -30,18 +32,12 @@ const hasDatabase = Boolean(DATABASE_URL);
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 type SeedState = 'active' | 'active-in-grace';
-type Json = Record<string, unknown>;
 
-function sequenceFor(target: SeedState): Array<[string, Json]> {
-  const seq: Array<[string, Json]> = [
-    ['member.signup_initiated', { from_state: null, to_state: 'pending-kyc', trigger: 'signup', actor: 'member' }],
-    ['member.kyc_manual_fallback', { from_state: 'pending-kyc', to_state: 'pending-fee', trigger: 'kyc_manual', actor: 'member', reason: 'm' }],
-    ['member.vyawastha_shulk_paid', { from_state: 'pending-fee', to_state: 'lock-in', trigger: 'pay', actor: 'member', utr: 'TEST-UTR-0001', amount_inr: 110, kind: 'signup' }],
-    ['member.lock_in_expired', { from_state: 'lock-in', to_state: 'active', trigger: 'expiry', actor: 'system', kyc_verified: true }],
-  ];
-  if (target === 'active') return seq;
-  seq.push(['member.grace_entered', { from_state: 'active', to_state: 'active-in-grace', trigger: 'grace', actor: 'system' }]);
-  return seq;
+/** One calendar year (UTC) before `d` — the joining day whose first anniversary is ≈ `d`. */
+function yearBefore(d: Date): Date {
+  const x = new Date(d);
+  x.setUTCFullYear(x.getUTCFullYear() - 1);
+  return x;
 }
 
 describe.skipIf(!hasDatabase)('member-renewal-lifecycle tick — live DB (:5433)', () => {
@@ -54,39 +50,30 @@ describe.skipIf(!hasDatabase)('member-renewal-lifecycle tick — live DB (:5433)
   });
   afterAll(() => pool.end());
 
-  /** Seed a member at `target` + a receipt at `validThrough` (committed). Returns ids. */
+  /**
+   * ⭐ Story 3.19 — seed a member at `target` whose membership year is paid through ≈ `paidThrough` (P): a DigiLocker joiner
+   * (V before L ⇒ A = L) who paid at joining, L one year before; P = G_1 (returned exactly). Fee REQUIRED in their Pariwar.
+   */
   async function seed(
     target: SeedState,
-    validThrough: Date,
-  ): Promise<{ memberId: string; pariwarId: string }> {
-    const memberId = randomUUID();
-    const pariwarId = randomUUID();
-    await withPariwarScope(pool, pariwarId, async (_tx, client) => {
-      const mid = ids.memberId(memberId);
-      const pid = ids.pariwarId(pariwarId);
-      for (const [eventType, payload] of sequenceFor(target)) {
-        await member.projectMemberState(client, {
-          memberId: mid, pariwarId: pid, eventType: eventType as never, actorId: memberId, payload,
-        });
-      }
-    });
-    await pool.query(
-      `INSERT INTO vyawastha_shulk_receipts (member_id, pariwar_id, tr, utr, amount_inr, payment_method, valid_through)
-       VALUES ($1, $2, $3, '123456789012', 110, 'upi_intent', $4)`,
-      [memberId, pariwarId, `seed-${randomUUID()}`, validThrough.toISOString()],
-    );
+    paidThrough: Date,
+  ): Promise<{ memberId: string; pariwarId: string; paidThrough: Date }> {
+    const joinedAt = yearBefore(paidThrough);
+    const s = await seedMembershipYearMember(pool, { state: target, joinedAt, payments: [joinedAt] });
+    expect(s.state).toBe(target);
     // Story 3.17 AC 13 (vii) — the fee REQUIRED in this Pariwar (today's renewal). Seeded before the first read (TR13).
     await pool.query(
       `INSERT INTO feature_flag_versions
          (flag_key, pariwar_id, version, cohort_definition, state, fallback_default, owner, dead_by, effective_from, effective_until, rationale)
        VALUES ($1, $2, 2, '{"clauses":[]}'::jsonb, 'full', false, 'solo-builder', '2027-12-31', '2020-01-01T00:00:00Z', NULL, 'Story 3.17 test: fee required')`,
-      [JOINING_FEE_REQUIRED_FLAG, pariwarId],
+      [JOINING_FEE_REQUIRED_FLAG, s.pariwarId],
     );
-    return { memberId, pariwarId };
+    return { memberId: s.memberId, pariwarId: s.pariwarId, paidThrough: member.addMembershipYears(joinedAt, 1) };
   }
 
   /** Story 3.17 — one tick with the PRODUCTION switch reader (the cron wrapper's). */
-  const tick = (at: Date) => member.runRenewalLifecycleTick(pool, at, { isFeeRequired: createJoiningFeeRequiredReader(at) });
+  const tick = (at: Date, pariwarIds: readonly string[]) =>
+    member.runRenewalLifecycleTick(pool, at, { isFeeRequired: createJoiningFeeRequiredReader(at), pariwarIds });
 
   async function eventTypes(memberId: string): Promise<string[]> {
     const r = await pool.query<{ event_type: string }>(
@@ -101,29 +88,28 @@ describe.skipIf(!hasDatabase)('member-renewal-lifecycle tick — live DB (:5433)
     return r.rows[0]?.state;
   }
 
-  it('grace_entered at +1d (+ Day-0 marker), grace_expired at +91d, idempotent re-run', async () => {
-    // validThrough 2 days ago → "now" is past +1d → grace_entered should fire.
-    const validThrough = new Date(Date.now() - 2 * DAY_MS);
-    const { memberId } = await seed('active', validThrough);
+  it('grace_entered at P + 1d (+ Day-0 marker), grace_expired at P + 91d, idempotent re-run', async () => {
+    // P 2 days ago → "now" is past P + 1d → grace_entered should fire.
+    const { memberId, pariwarId, paidThrough } = await seed('active', new Date(Date.now() - 2 * DAY_MS));
 
-    // Tick 1 (now): active + now >= validThrough+1d → valid_through_reached + grace_entered.
-    await tick(new Date());
+    // Tick 1 (now): active + now >= P+1d → valid_through_reached + grace_entered.
+    await tick(new Date(), [pariwarId]);
     expect(await memberState(memberId)).toBe('active-in-grace');
     let types = await eventTypes(memberId);
     expect(types.filter((e) => e === 'member.valid_through_reached')).toHaveLength(1);
     expect(types.filter((e) => e === 'member.grace_entered')).toHaveLength(1);
     expect(types).not.toContain('member.grace_expired');
 
-    // Tick 2 at validThrough + 91d → active-in-grace + past +91d → grace_expired.
-    const at91 = new Date(validThrough.getTime() + 91 * DAY_MS);
-    await tick(at91);
+    // Tick 2 at P + 91d → active-in-grace + past +91d → grace_expired.
+    const at91 = member.addUtcDays(paidThrough, 91);
+    await tick(at91, [pariwarId]);
     expect(await memberState(memberId)).toBe('lapsed-unpaid');
     types = await eventTypes(memberId);
     expect(types.filter((e) => e === 'member.grace_expired')).toHaveLength(1);
 
     // Tick 3 (re-run, same now) → no duplicate events (monotonic + idempotent).
     const before = (await eventTypes(memberId)).length;
-    await tick(at91);
+    await tick(at91, [pariwarId]);
     const after = await eventTypes(memberId);
     expect(after).toHaveLength(before);
     expect(after.filter((e) => e === 'member.valid_through_reached')).toHaveLength(1);
@@ -131,21 +117,20 @@ describe.skipIf(!hasDatabase)('member-renewal-lifecycle tick — live DB (:5433)
     expect(after.filter((e) => e === 'member.grace_expired')).toHaveLength(1);
   });
 
-  it('reminder cadence: a nudge surfaces at +30/60/75/89, and NOT on an off-cadence day', async () => {
+  it('reminder cadence: a nudge surfaces at P + 30/60/75/89 (keyed on P), and NOT on an off-cadence day', async () => {
     for (const offset of member.RENEWAL_REMINDER_OFFSETS) {
-      const validThrough = new Date(Date.now() - offset * DAY_MS);
-      const { memberId } = await seed('active-in-grace', validThrough);
-      const result = await tick(new Date());
+      const { memberId, pariwarId, paidThrough } = await seed('active-in-grace', new Date(Date.now() - offset * DAY_MS));
+      const result = await tick(new Date(), [pariwarId]);
       const mine = result.remindersDue.filter((r) => r.memberId === memberId);
       expect(mine).toHaveLength(1);
       expect(mine[0]?.reminderOffsetDays).toBe(offset);
+      expect(mine[0]?.validThrough).toEqual(paidThrough);
       expect(mine[0]?.graceRemainingDays).toBeGreaterThan(0);
     }
 
     // Off-cadence day (+31) → no nudge for this member.
-    const offCadence = new Date(Date.now() - 31 * DAY_MS);
-    const { memberId: quietMember } = await seed('active-in-grace', offCadence);
-    const result = await tick(new Date());
+    const { memberId: quietMember, pariwarId } = await seed('active-in-grace', new Date(Date.now() - 31 * DAY_MS));
+    const result = await tick(new Date(), [pariwarId]);
     expect(result.remindersDue.filter((r) => r.memberId === quietMember)).toHaveLength(0);
   });
 });

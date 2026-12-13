@@ -77,7 +77,7 @@ async function computeHash(seed: number): Promise<string> {
     evaluatedAt: AT,
     memberState: 'active',
     lockInStatus: { daysAtJoin: null, unlockDate: null, state: 'never-entered' },
-    vyawasthaShulkStatus: { paidThrough: null, daysUntilLapse: null, inRenewalGrace: false, graceRemainingDays: null },
+    vyawasthaShulkStatus: { paidThrough: null, everPaid: false, daysUntilLapse: null, inRenewalGrace: false, graceRemainingDays: null },
     medicalDisclosureFlags: { hasDisclosureOnRecord: false, declaredConditionCount: null, imaListVersion: null, pendingConcealmentFlag: false },
     retirementCoverage: { status: 'clause_unavailable' },
     slots,

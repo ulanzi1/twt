@@ -32,6 +32,7 @@ function basePayload(over: Partial<MemberValidityPayloadDto> = {}): MemberValidi
     lockInStatus: { daysAtJoin: 90, unlockDate: '2026-01-01T00:00:00.000Z', state: 'unlocked' },
     vyawasthaShulkStatus: {
       paidThrough: '2027-01-01T00:00:00.000Z',
+      everPaid: true,
       daysUntilLapse: 180,
       inRenewalGrace: false,
       graceRemainingDays: null,
@@ -102,6 +103,7 @@ describe('deriveHeadlineState', () => {
           lockInStatus: { daysAtJoin: 90, unlockDate: '2026-01-01T00:00:00.000Z', state: 'unlocked' },
           vyawasthaShulkStatus: {
             paidThrough: '2026-01-01T00:00:00.000Z',
+            everPaid: true,
             daysUntilLapse: 0,
             inRenewalGrace: false,
             graceRemainingDays: null,
@@ -118,6 +120,7 @@ describe('deriveHeadlineState', () => {
           isActive: false,
           vyawasthaShulkStatus: {
             paidThrough: '2026-06-01T00:00:00.000Z',
+            everPaid: true,
             daysUntilLapse: 30,
             inRenewalGrace: true,
             graceRemainingDays: 30,
@@ -137,6 +140,7 @@ describe('deriveHeadlineState', () => {
           lockInStatus: { daysAtJoin: null, unlockDate: null, state: 'never-entered' },
           vyawasthaShulkStatus: {
             paidThrough: null,
+            everPaid: false,
             daysUntilLapse: null,
             inRenewalGrace: false,
             graceRemainingDays: null,
@@ -361,7 +365,7 @@ describe('Story 3.14 — awaiting-identity-confirmation', () => {
 
   it('⭐ the flag ⇒ awaiting-identity-confirmation — whether the member ever paid or not (⛔ "Expired — you can renew", ⛔ "Pending onboarding")', () => {
     expect(deriveHeadlineState(waiting())).toBe('awaiting-identity-confirmation')
-    const neverPaid = waiting({ vyawasthaShulkStatus: { ...basePayload().vyawasthaShulkStatus, paidThrough: null } })
+    const neverPaid = waiting({ vyawasthaShulkStatus: { ...basePayload().vyawasthaShulkStatus, paidThrough: null, everPaid: false } })
     expect(deriveHeadlineState(neverPaid)).toBe('awaiting-identity-confirmation')
     // The control: the same payload WITHOUT the flag reads as before.
     expect(deriveHeadlineState(waiting({ specialFlags: [] }))).toBe('expired-renewable')
@@ -381,3 +385,37 @@ describe('Story 3.14 — awaiting-identity-confirmation', () => {
     expect(vm.showAppealCta).toBe(false)
   })
 })
+
+describe('Story 3.19 (AC10) — `everPaid`, ⛔ `paidThrough !== null`', () => {
+  const vsSection = (vs: MemberValidityPayloadDto['vyawasthaShulkStatus']) =>
+    buildMemberStatusViewModel(basePayload({ vyawasthaShulkStatus: vs }), { variant: 'member' }).sections.find(
+      (s) => s.id === 'vyawastha-shulk',
+    )!;
+  const noYear = { paidThrough: null, daysUntilLapse: null, inRenewalGrace: false, graceRemainingDays: null };
+
+  it('never paid ⇒ vsNeverPaid, warn', () => {
+    const s = vsSection({ ...noYear, everPaid: false });
+    expect(s.status).toBe('warn');
+    expect(s.detailKeys).toHaveLength(1);
+    expect(s.detailKeys[0]).toContain('vsNeverPaid');
+  });
+
+  it('⭐ paid, NO membership year yet (identity not confirmed) ⇒ no detail line, ok — ⛔ "no payment on record", ⛔ a null date', () => {
+    const s = vsSection({ ...noYear, everPaid: true });
+    expect(s.status).toBe('ok');
+    expect(s.detailKeys).toEqual([]);
+  });
+
+  it('paid with a year ⇒ the paid-through line (today’s branch, unchanged)', () => {
+    const s = vsSection({ paidThrough: '2027-01-01T00:00:00.000Z', everPaid: true, daysUntilLapse: 180, inRenewalGrace: false, graceRemainingDays: null });
+    expect(s.status).toBe('ok');
+    expect(s.detailKeys.some((k) => k.includes('vsPaidThrough'))).toBe(true);
+    expect(s.detailKeys.some((k) => k.includes('vsNeverPaid'))).toBe(false);
+  });
+
+  it('⭐ the headline: a payer with no year who is not valid reads expired-renewable (paid before) — ⛔ pending-onboarding', () => {
+    const notValid = { isValid: false, isActive: false, isAssignable: false, lockInStatus: { daysAtJoin: 90, unlockDate: '2026-01-01T00:00:00.000Z', state: 'unlocked' as const } };
+    expect(deriveHeadlineState(basePayload({ ...notValid, vyawasthaShulkStatus: { ...noYear, everPaid: true } }))).toBe('expired-renewable');
+    expect(deriveHeadlineState(basePayload({ ...notValid, vyawasthaShulkStatus: { ...noYear, everPaid: false } }))).toBe('pending-onboarding');
+  });
+});

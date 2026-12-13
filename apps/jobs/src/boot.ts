@@ -62,6 +62,7 @@ import { registerReportExportWorkers } from './reports-export.js';
 import { buildJobsEncryptionDeps } from './deps.js';
 import {
   DEFAULT_RENEWAL_LIFECYCLE_CRON,
+  RENEWAL_LIFECYCLE_QUERY_TIMEOUT_MS,
   RENEWAL_LIFECYCLE_TZ,
   registerMemberRenewalLifecycleCron,
 } from './member-renewal-lifecycle.js';
@@ -431,6 +432,14 @@ async function main(): Promise<void> {
     logger: false,
     queryTimeoutMillis: LOCK_IN_EXPIRY_QUERY_TIMEOUT_MS,
   });
+  // ⭐ Story 3.19 (AC6; `-587` DL6) — the renewal tick's OWN pool, 3.14's shape: the cross-tenant member scan, then one scope
+  // transaction per candidate (the intake key, the reads and the projector on its one connection), sequentially, with a client-side
+  // `query_timeout` just above the statement timeout. ⛔ The shared max-2 pool above ([[project_jobs_pool_two_connection_starvation]]).
+  const { pool: renewalLifecyclePool } = createDb(connectionString, {
+    max: 2,
+    logger: false,
+    queryTimeoutMillis: RENEWAL_LIFECYCLE_QUERY_TIMEOUT_MS,
+  });
 
   // ── Data-export KMS deps (Story 3.11) — the FIRST apps/jobs crypto wiring ──────
   // Resolve the Argon2id pepper (fake-KMS mode derives the KEK from it; live mode ignores it) via the
@@ -554,11 +563,11 @@ async function main(): Promise<void> {
 
     // ── Renewal-lifecycle daily cron (Story 3.8, AC1/AC3) ─────────────────────
     // The FIRST emitter of the member grace transitions (valid_through_reached / grace_entered /
-    // grace_expired) over an indexed candidate scan + the renewal-reminder nudge producer. Uses the
-    // domain-table `pool` directly (per-candidate scope txs). IST.
+    // grace_expired) + the renewal-reminder nudge producer. ⭐ Story 3.19 — scans MEMBERS keyed on the membership
+    // year's paid-through date, on its OWN pool. IST. ⛔ A flag — go-live is roster Row 67 (`renewal-job-live`).
     await registerMemberRenewalLifecycleCron(
       boss,
-      { pool },
+      { pool: renewalLifecyclePool },
       { cron: RENEWAL_LIFECYCLE_CRON, tz: RENEWAL_LIFECYCLE_TZ },
     );
 

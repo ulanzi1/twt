@@ -56,7 +56,10 @@ export const RestorationDisciplineStatusDto = z
 
 export const VyawasthaShulkStatusDto = z
   .object({
+    /** Story 3.19 — P, the end of the last membership year the member's payments cover (⛔ a receipt's own date); null = no paid year. */
     paidThrough: Iso8601Datetime.nullable(),
+    /** Story 3.19 (DL5) — at least one payment, independent of the membership year (a payer with no year yet is `true` with a null `paidThrough`). */
+    everPaid: z.boolean(),
     daysUntilLapse: z.number().int().nullable(),
     inRenewalGrace: z.boolean(),
     graceRemainingDays: z.number().int().nullable(),

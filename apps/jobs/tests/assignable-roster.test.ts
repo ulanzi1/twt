@@ -68,7 +68,7 @@ describe('isMemberAssignable — the AI-7-2 predicate, as AMENDED by Story 10.17
           isValid: true,
           isAssignable: true,
           isActive: false, // in grace a member can be valid-but-not-narrowly-active
-          vyawasthaShulkStatus: { paidThrough: null, daysUntilLapse: -3, inRenewalGrace: true, graceRemainingDays: 5 },
+          vyawasthaShulkStatus: { paidThrough: null, everPaid: false, daysUntilLapse: -3, inRenewalGrace: true, graceRemainingDays: 5 },
         }),
       ),
     ).toBe(true);

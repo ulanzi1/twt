@@ -74,7 +74,7 @@ export interface RuleExplanation {
 export interface ValidityWindow {
   /** Not carried on the FR-12A payload today — null until a join-anchor field is added (documented). */
   activeFrom: string | null;
-  /** The Vyawastha Shulk `paidThrough` (the coverage-valid-through instant); null when never paid. */
+  /** The Vyawastha Shulk `paidThrough` — P, the membership year's paid-through date (Story 3.19); null when no paid membership year yet (see `everPaid`). */
   validThrough: string | null;
 }
 

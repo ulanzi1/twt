@@ -7,7 +7,9 @@
 // Callers: withdrawal (`withdrawal.death_reported`), the Life Events guard (`life_events.death_reported`), the medical
 // declaration (`medical.death_reported`), staff's identity check (`member/identity-validation.ts`, Story 3.13), and the
 // lock-in expiry tick (`member/lock-in-expiry.ts`, Story 3.14 AC5 (a) — it takes the key FIRST and re-reads state and KYC
-// under it, so a tick and staff's confirm serialise; it does NOT refuse on a standing report, DL4 A).
+// under it, so a tick and staff's confirm serialise; it does NOT refuse on a standing report, DL4 A), and ⭐ Story 3.19 (DL7 (B)):
+// the renewal tick (`member/renewal-scheduler.ts`) and BOTH receipt writers (`renewConfirm`, the joining Confirm's receipt insert —
+// `apps/api/src/modules/vyawastha-shulk/handlers.ts`) — a payment and the tick serialise; none refuses on a standing report.
 
 import type pg from 'pg';
 

@@ -4,20 +4,20 @@
 //   · a THROW ⇒ that candidate's grace / reminders skipped this tick, the other Pariwar's still processed;
 //   · R18: a candidate in a state that can NEVER be graced or reminded (`lock-in`, `lapsed-unpaid`, …) never reaches the reader.
 // Seeded streams, own-committing (the tick commits per candidate) — fresh Pariwars, assertions on THIS run's members.
+// ⭐ Story 3.19 — every member is seeded WITH a membership year (`seedMembershipYearMember`): the scan is MEMBER-keyed on P.
 
 import { randomUUID } from 'node:crypto';
 
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { createDb, withPariwarScope } from '../../../src/db.js';
-import { memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
-import { projectMemberState } from '../../../src/member/index.js';
+import { createDb } from '../../../src/db.js';
 import {
   runRenewalLifecycleTick,
   selectRenewalCandidates,
   type FeeRequiredReader,
 } from '../../../src/member/renewal-scheduler.js';
+import { seedMembershipYearMember } from '../../../src/test-utils/membership-year-seed.js';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
 const hasDatabase = Boolean(DATABASE_URL);
@@ -30,55 +30,29 @@ describe.skipIf(!hasDatabase)('Story 3.17 — runRenewalLifecycleTick’s inject
   });
   afterAll(() => pool.end());
 
+  /** ⭐ Story 3.19 — a P one year after `joinedAt`: the joining day for a membership year paid through ≈ `paidThrough`. */
+  function yearBefore(paidThrough: Date): Date {
+    const d = new Date(paidThrough);
+    d.setUTCFullYear(d.getUTCFullYear() - 1);
+    return d;
+  }
+
+  /** An `active` member whose membership year is paid through ≈ `validThrough` (P) — ⭐ Story 3.19: the scan is MEMBER-keyed. */
   async function activeMember(pariwarId: string, validThrough: Date): Promise<string> {
-    const memberId = randomUUID();
-    await withPariwarScope(pool, pariwarId, async (_tx, client) => {
-      const seq: Array<[string, Record<string, unknown>]> = [
-        ['member.signup_initiated', { from_state: null, to_state: 'pending-kyc', trigger: 'signup', actor: 'member' }],
-        ['member.kyc_manual_fallback', { from_state: 'pending-kyc', to_state: 'pending-fee', trigger: 'kyc_manual', actor: 'member', reason: 'm' }],
-        ['member.joining_submitted', { from_state: 'pending-fee', to_state: 'lock-in', trigger: 'joining_submitted', actor: 'member' }],
-        ['member.lock_in_expired', { from_state: 'lock-in', to_state: 'active', trigger: 'expiry', actor: 'system', kyc_verified: true }],
-      ];
-      for (const [eventType, payload] of seq) {
-        await projectMemberState(client, { memberId: toMemberId(memberId), pariwarId: toPariwarId(pariwarId), eventType: eventType as never, actorId: memberId, payload });
-      }
-    });
-    await pool.query(
-      `INSERT INTO vyawastha_shulk_receipts (member_id, pariwar_id, tr, utr, amount_inr, payment_method, valid_through)
-       VALUES ($1, $2, $3, $4, 110, 'upi_intent', $5)`,
-      [memberId, pariwarId, `seed-${randomUUID()}`, `${Math.floor(1e11 + Math.random() * 9e11)}`, validThrough.toISOString()],
-    );
-    return memberId;
+    const joinedAt = yearBefore(validThrough);
+    const s = await seedMembershipYearMember(pool, { pariwarId, state: 'active', joinedAt, payments: [joinedAt], joining: 'submitted' });
+    expect(s.state).toBe('active');
+    return s.memberId;
   }
   const types = async (memberId: string) =>
     (await pool.query<{ event_type: string }>(`SELECT event_type FROM events_log WHERE stream_id = $1 ORDER BY event_version`, [memberId])).rows.map((r) => r.event_type);
 
-  /** A member at `target` (a state the scheduler cannot grace or remind) + a receipt whose horizon is `validThrough` — a CANDIDATE all the same. */
+  /** A member at `target` (a state the scheduler cannot grace or remind), past P all the same. */
   async function memberInState(pariwarId: string, target: 'lock-in' | 'lapsed-unpaid', validThrough: Date): Promise<string> {
-    const memberId = randomUUID();
-    const seq: Array<[string, Record<string, unknown>]> = [
-      ['member.signup_initiated', { from_state: null, to_state: 'pending-kyc', trigger: 'signup', actor: 'member' }],
-      ['member.kyc_manual_fallback', { from_state: 'pending-kyc', to_state: 'pending-fee', trigger: 'kyc_manual', actor: 'member', reason: 'm' }],
-      ['member.joining_submitted', { from_state: 'pending-fee', to_state: 'lock-in', trigger: 'joining_submitted', actor: 'member' }],
-    ];
-    if (target === 'lapsed-unpaid') {
-      seq.push(
-        ['member.lock_in_expired', { from_state: 'lock-in', to_state: 'active', trigger: 'expiry', actor: 'system', kyc_verified: true }],
-        ['member.grace_entered', { from_state: 'active', to_state: 'active-in-grace', trigger: 'grace', actor: 'system' }],
-        ['member.grace_expired', { from_state: 'active-in-grace', to_state: 'lapsed-unpaid', trigger: 'grace_expired', actor: 'system' }],
-      );
-    }
-    await withPariwarScope(pool, pariwarId, async (_tx, client) => {
-      for (const [eventType, payload] of seq) {
-        await projectMemberState(client, { memberId: toMemberId(memberId), pariwarId: toPariwarId(pariwarId), eventType: eventType as never, actorId: memberId, payload });
-      }
-    });
-    await pool.query(
-      `INSERT INTO vyawastha_shulk_receipts (member_id, pariwar_id, tr, utr, amount_inr, payment_method, valid_through)
-       VALUES ($1, $2, $3, $4, 110, 'upi_intent', $5)`,
-      [memberId, pariwarId, `seed-${randomUUID()}`, `${Math.floor(1e11 + Math.random() * 9e11)}`, validThrough.toISOString()],
-    );
-    return memberId;
+    const joinedAt = yearBefore(validThrough);
+    const s = await seedMembershipYearMember(pool, { pariwarId, state: target, joinedAt, payments: [joinedAt], joining: 'submitted' });
+    expect(s.state).toBe(target);
+    return s.memberId;
   }
 
   it('two Pariwars: the fee required ⇒ grace and the reminder; optional ⇒ the marker only (⛔ grace, ⛔ reminder)', async () => {
@@ -117,10 +91,11 @@ describe.skipIf(!hasDatabase)('Story 3.17 — runRenewalLifecycleTick’s inject
     expect(await types(mFine)).toContain('member.grace_entered');
   });
 
-  // R18 — the reader is asked ONLY for the states the scheduler can act on (`active`, `active-in-grace`). A `lock-in` payer past
-  // their receipt horizon and a `lapsed-unpaid` member are CANDIDATES (the scan is receipt-keyed) but nothing can happen to
-  // them, so a flag-store outage must neither alarm nor log for their Pariwars. The control: an `active` member's Pariwar IS asked.
-  it('R18: a candidate that can never be graced or reminded (lock-in, lapsed-unpaid) never reaches the reader; an active one does', async () => {
+  // R18 — the reader is asked ONLY for the states the scheduler can act on (`active`, `active-in-grace`). A `lock-in` member and a
+  // `lapsed-unpaid` member past their P can never be graced or reminded, so a flag-store outage must neither alarm nor log for their
+  // Pariwars. ⭐ Story 3.19 (DL6; closes 3.8 W5 at landing) — the MEMBER scan's state pre-filter now keeps them out of the scan
+  // itself; the per-candidate state re-read under the key is the second gate. The control: an `active` member's Pariwar IS asked.
+  it('R18: a member that can never be graced or reminded (lock-in, lapsed-unpaid) is not scanned and never reaches the reader; an active one does', async () => {
     const pLockIn = randomUUID();
     const pLapsed = randomUUID();
     const pActive = randomUUID();
@@ -132,12 +107,13 @@ describe.skipIf(!hasDatabase)('Story 3.17 — runRenewalLifecycleTick’s inject
       asked.add(String(pariwarId));
       return false; // neutral for every Pariwar (R19)
     };
-    // Positive control (fix-diff review): the two never-asked Pariwars really ARE scan candidates (the scan is keyed on the
-    // receipt's `valid_through`, not the state) — otherwise "never asked" would hold whether or not the state gate exists.
-    const cutoff = new Date(Date.now() + 91 * DAY_MS);
-    const candidatePariwars = new Set((await selectRenewalCandidates(pool, cutoff)).map((c) => c.pariwarId));
-    expect(candidatePariwars.has(pLockIn), 'control: the lock-in member is a scan candidate').toBe(true);
-    expect(candidatePariwars.has(pLapsed), 'control: the lapsed-unpaid member is a scan candidate').toBe(true);
+    // The scan (DL6): the active member IS a candidate; the other two are filtered out by their state.
+    const scanned = new Set(
+      (await selectRenewalCandidates(pool, new Date(Date.now() + DAY_MS), { pariwarIds: [pLockIn, pLapsed, pActive] })).map((c) => c.pariwarId),
+    );
+    expect(scanned.has(pActive), 'control: the active member is scanned').toBe(true);
+    expect(scanned.has(pLockIn), 'lock-in is not scanned').toBe(false);
+    expect(scanned.has(pLapsed), 'lapsed-unpaid is not scanned').toBe(false);
     await runRenewalLifecycleTick(pool, new Date(), { isFeeRequired: reader });
     expect(asked.has(pActive), 'control: the active member’s Pariwar is asked').toBe(true);
     expect(asked.has(pLockIn), 'lock-in is never asked').toBe(false);

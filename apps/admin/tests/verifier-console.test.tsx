@@ -59,7 +59,7 @@ const PRESENT_PACKET: VerifierConsolePacket = {
       // never reads this field; see Story 10.17 Escalation 1 for the open labelling question there.
       isAssignable: true,
       lockInStatus: { daysAtJoin: 0, unlockDate: null, state: 'unlocked' },
-      vyawasthaShulkStatus: { paidThrough: null, daysUntilLapse: null, inRenewalGrace: false, graceRemainingDays: null },
+      vyawasthaShulkStatus: { paidThrough: null, everPaid: false, daysUntilLapse: null, inRenewalGrace: false, graceRemainingDays: null },
       contributionHistorySummary: { status: 'producer_unavailable', producer: 'story-10-24' },
       medicalDisclosureFlags: { hasDisclosureOnRecord: false, declaredConditionCount: null, imaListVersion: null, pendingConcealmentFlag: false },
       retirementCoverage: { status: 'clause_unavailable' },

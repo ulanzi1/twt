@@ -33,6 +33,7 @@ function baseInput(over: Partial<AssembleInput> = {}): AssembleInput {
     lockInStatus: { daysAtJoin: 30, unlockDate: '2026-02-01T00:00:00.000Z', state: 'unlocked' },
     vyawasthaShulkStatus: {
       paidThrough: '2027-01-01T00:00:00.000Z',
+      everPaid: true,
       daysUntilLapse: 92,
       inRenewalGrace: false,
       graceRemainingDays: null,

@@ -31,7 +31,7 @@ function payloadWithConcealment() {
     evaluatedAt: new Date('2025-06-01T00:00:00Z'),
     memberState: 'active',
     lockInStatus: { daysAtJoin: null, unlockDate: null, state: 'never-entered' },
-    vyawasthaShulkStatus: { paidThrough: null, daysUntilLapse: null, inRenewalGrace: false, graceRemainingDays: null },
+    vyawasthaShulkStatus: { paidThrough: null, everPaid: false, daysUntilLapse: null, inRenewalGrace: false, graceRemainingDays: null },
     medicalDisclosureFlags: {
       hasDisclosureOnRecord: true,
       declaredConditionCount: 0,
@@ -50,7 +50,7 @@ function payloadWithContribution() {
     evaluatedAt: new Date('2025-06-01T00:00:00Z'),
     memberState: 'active',
     lockInStatus: { daysAtJoin: null, unlockDate: null, state: 'never-entered' },
-    vyawasthaShulkStatus: { paidThrough: null, daysUntilLapse: null, inRenewalGrace: false, graceRemainingDays: null },
+    vyawasthaShulkStatus: { paidThrough: null, everPaid: false, daysUntilLapse: null, inRenewalGrace: false, graceRemainingDays: null },
     medicalDisclosureFlags: {
       hasDisclosureOnRecord: false,
       declaredConditionCount: null,

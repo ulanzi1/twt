@@ -39,7 +39,7 @@ import type {
   VyawasthaShulkStatusResponse,
   VyawasthaShulkSubmitResponse,
 } from '@twt/contracts';
-import { ids, member as memberDomain, payment as paymentDomain } from '@twt/domain';
+import { claim as claimDomain, ids, member as memberDomain, payment as paymentDomain } from '@twt/domain';
 import type { FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
@@ -153,7 +153,12 @@ export function createVyawasthaShulkHandlers(deps: AppDeps, hooks: VyawasthaShul
         if (!exists) {
           throw new ConflictError('Member not found', 'vyawastha_shulk.member_not_found');
         }
-        const state = await memberDomain.getMemberStateAt(scopeTx1.tx, memberId, now);
+        // ⭐ Story 3.19 (DL7 (B), `-587` item 7) — the claim INTAKE key FIRST, then the state UNBOUNDED under it: a receipt
+        // written here (from any non-terminal state — `active` / `active-in-grace` included) moves the membership year's P, so
+        // it SERIALISES with the renewal tick (which takes the same key first and reads P under it) — a payment can never
+        // land between the tick's reads and its `grace_entered` append. ⛔ Any other advisory lock before it.
+        await claimDomain.lockAndReadDeathReport(scopeTx1.client, pariwarId, memberId);
+        const state = await memberDomain.getCurrentMemberState(scopeTx1.tx, memberId);
         if (TERMINAL_STATES.has(state)) {
           throw new ConflictError(
             'Member is in a terminal state — the signup fee cannot be recorded',
@@ -162,6 +167,8 @@ export function createVyawasthaShulkHandlers(deps: AppDeps, hooks: VyawasthaShul
         }
 
         // P9: setFullYear handles leap years correctly (365×24h fixed-ms is 1 day short on ~25% of cohorts).
+        // ⚠ Story 3.19 (DL4 (A)): the payment's own horizon (FR-1 record) — ⛔ the membership year; renewal reads
+        // `member/membership-year.ts` (Story 3.19, `-585`).
         const validThrough = new Date(now);
         validThrough.setFullYear(now.getFullYear() + 1);
         try {
@@ -442,9 +449,12 @@ export function createVyawasthaShulkHandlers(deps: AppDeps, hooks: VyawasthaShul
         const latest = await paymentDomain.getLatestReceipt(scopeTx.tx, pariwarId, memberId);
         const state = await memberDomain.getMemberStateAt(scopeTx.tx, memberId, now);
         const gate = await memberDomain.evaluateLockInGate(scopeTx.tx, pariwarId, memberId, now);
+        // ⭐ Story 3.19 (AC9) — `validThrough` is P, the membership year's paid-through date (⛔ the latest receipt's own
+        // `valid_through`); undefined for a payer with no year yet (identity not confirmed) or a member who never paid.
+        const year = await memberDomain.getMembershipYear(scopeTx.tx, pariwarId, memberId, now);
         const result: VyawasthaShulkStatusResponse = {
           paid: latest !== null,
-          ...(latest ? { validThrough: latest.validThrough.toISOString() } : {}),
+          ...(year.paidThrough ? { validThrough: year.paidThrough.toISOString() } : {}),
           lockInEntered: LOCK_IN_OR_PAST.has(state),
           outstanding: gate.outstanding,
           feeOptional: !feeRequired,
@@ -458,8 +468,8 @@ export function createVyawasthaShulkHandlers(deps: AppDeps, hooks: VyawasthaShul
 
     /**
      * GET /api/v1/member/vyawastha-shulk/renewal-status — the canonical FR-12A `vyawastha_shulk_status`
-     * payload (Story 3.8, AC4/AC5). Computed live per request from events + the latest receipt (no
-     * cache) → trivially within the ≤60s freshness invariant. The domain field `daysUntilGraceEnds`
+     * payload (Story 3.8, AC4/AC5). Computed live per request from events + the membership year (Story 3.19 —
+     * `paid_through` is P, ⛔ a receipt's own date; no cache) → trivially within the ≤60s freshness invariant. The domain field `daysUntilGraceEnds`
      * maps to the wire `days_until_lapse` (the FR-12A vocabulary, fixed by PRD line 252).
      */
     async renewalStatus(request: FastifyRequest): Promise<VyawasthaShulkRenewalStatusResponse> {
@@ -552,7 +562,11 @@ export function createVyawasthaShulkHandlers(deps: AppDeps, hooks: VyawasthaShul
         if (!exists) {
           throw new ConflictError('Member not found', 'vyawastha_shulk.member_not_found');
         }
-        const state = await memberDomain.getMemberStateAt(scopeTx.tx, memberId, now);
+        // ⭐ Story 3.19 (DL7 (B)) — the claim INTAKE key FIRST, then the state UNBOUNDED under it (⛔ the bounded
+        // `getMemberStateAt`): the renewal tick takes the same key first, so a renewal payment and the tick's
+        // `grace_entered` SERIALISE — a member who has just paid is never graced by a tick that read them before the payment.
+        await claimDomain.lockAndReadDeathReport(scopeTx.client, pariwarId, memberId);
+        const state = await memberDomain.getCurrentMemberState(scopeTx.tx, memberId);
         if (!RENEWABLE_STATES.has(state)) {
           // Pre-active / lock-in / terminal — renewal does not apply (would re-apply lock-in or be a
           // no-op on a member who hasn't completed signup). The UI surfaces renewal only post-lock-in.
@@ -568,6 +582,8 @@ export function createVyawasthaShulkHandlers(deps: AppDeps, hooks: VyawasthaShul
         let receiptRow = existing;
         if (!existing) {
           // P9: setFullYear handles leap years (365×24h fixed-ms is a day short on ~25% of cohorts).
+          // ⚠ Story 3.19 (DL4 (A)): the payment's own horizon (FR-1 record) — ⛔ the membership year; renewal reads
+          // `member/membership-year.ts` (Story 3.19, `-585`). A renewal from `active` is a PREPAYMENT of the next year.
           const validThrough = new Date(now);
           validThrough.setFullYear(now.getFullYear() + 1);
           // P2 + D2: SAVEPOINT guards the insert so a 23505 race doesn't abort the outer tx. After a

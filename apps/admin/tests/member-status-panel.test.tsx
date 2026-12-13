@@ -21,6 +21,7 @@ function payload(over: Partial<MemberValidityPayloadDto> = {}): MemberValidityPa
     lockInStatus: { daysAtJoin: 90, unlockDate: '2026-01-01T00:00:00.000Z', state: 'unlocked' },
     vyawasthaShulkStatus: {
       paidThrough: '2027-01-01T00:00:00.000Z',
+      everPaid: true,
       daysUntilLapse: 180,
       inRenewalGrace: false,
       graceRemainingDays: null,

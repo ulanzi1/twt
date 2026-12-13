@@ -18,7 +18,8 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { featureFlags, ids, member, withPariwarScope, createDb, type CreatedDb } from '@twt/domain';
+import { featureFlags, member, createDb, type CreatedDb } from '@twt/domain';
+import { seedMembershipYearMember } from '@twt/domain/src/test-utils/membership-year-seed.js';
 import { sql } from 'drizzle-orm';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -28,20 +29,6 @@ import { createJoiningFeeRequiredReader, JOINING_FEE_REQUIRED_FLAG } from '../sr
 const DATABASE_URL = process.env['DATABASE_URL'];
 const hasDatabase = Boolean(DATABASE_URL);
 const DAY_MS = 24 * 60 * 60 * 1000;
-type Json = Record<string, unknown>;
-
-function sequenceFor(target: 'active' | 'active-in-grace'): Array<[string, Json]> {
-  const seq: Array<[string, Json]> = [
-    ['member.signup_initiated', { from_state: null, to_state: 'pending-kyc', trigger: 'signup', actor: 'member' }],
-    ['member.kyc_manual_fallback', { from_state: 'pending-kyc', to_state: 'pending-fee', trigger: 'kyc_manual', actor: 'member', reason: 'm' }],
-    ['member.joining_submitted', { from_state: 'pending-fee', to_state: 'lock-in', trigger: 'joining_submitted', actor: 'member' }],
-    ['member.lock_in_expired', { from_state: 'lock-in', to_state: 'active', trigger: 'expiry', actor: 'system', kyc_verified: true }],
-  ];
-  if (target === 'active-in-grace') {
-    seq.push(['member.grace_entered', { from_state: 'active', to_state: 'active-in-grace', trigger: 'grace', actor: 'system' }]);
-  }
-  return seq;
-}
 
 describe.skipIf(!hasDatabase)('Story 3.17 — renewal while the fee is optional (:5433)', { timeout: 30000 }, () => {
   let pool: pg.Pool;
@@ -53,22 +40,16 @@ describe.skipIf(!hasDatabase)('Story 3.17 — renewal while the fee is optional 
   });
   afterAll(() => pool.end());
 
-  /** A member at `target` with a (voluntary) payment whose horizon is `validThrough` — the scan is receipt-keyed (F12). */
+  /**
+   * A member at `target` with a (voluntary) payment whose membership year is paid through ≈ `validThrough` (P). ⭐ Story 3.19 — the
+   * scan is MEMBER-keyed on the membership year: a Submit-joiner (V before L ⇒ A = L) who paid on joining day, L one year before P.
+   */
   async function seed(target: 'active' | 'active-in-grace', validThrough: Date, pariwarId: string = randomUUID()) {
-    const memberId = randomUUID();
-    await withPariwarScope(pool, pariwarId, async (_tx, client) => {
-      for (const [eventType, payload] of sequenceFor(target)) {
-        await member.projectMemberState(client, {
-          memberId: ids.memberId(memberId), pariwarId: ids.pariwarId(pariwarId), eventType: eventType as never, actorId: memberId, payload,
-        });
-      }
-    });
-    await pool.query(
-      `INSERT INTO vyawastha_shulk_receipts (member_id, pariwar_id, tr, utr, amount_inr, payment_method, valid_through)
-       VALUES ($1, $2, $3, $4, 110, 'upi_intent', $5)`,
-      [memberId, pariwarId, `seed-${randomUUID()}`, `${Math.floor(1e11 + Math.random() * 9e11)}`, validThrough.toISOString()],
-    );
-    return { memberId, pariwarId };
+    const joinedAt = new Date(validThrough);
+    joinedAt.setUTCFullYear(joinedAt.getUTCFullYear() - 1);
+    const s = await seedMembershipYearMember(pool, { pariwarId, state: target, joinedAt, payments: [joinedAt], joining: 'submitted' });
+    expect(s.state).toBe(target);
+    return { memberId: s.memberId, pariwarId };
   }
 
   async function requireFee(pariwarId: string): Promise<void> {

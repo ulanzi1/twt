@@ -92,7 +92,9 @@ export function deriveHeadlineState(payload: MemberValidityPayloadDto): Headline
   if (standingWithheld) return 'suspended-with-reason';
   if (specialFlags.includes(IDENTITY_CONFIRMATION_PENDING_FLAG)) return 'awaiting-identity-confirmation';
 
-  const everPaid = vyawasthaShulkStatus.paidThrough !== null;
+  // Story 3.19 (DL5) — the payload's own flag, ⛔ `paidThrough !== null`: a payer whose identity is not yet confirmed has no
+  // membership year (paidThrough null) but HAS paid.
+  const everPaid = vyawasthaShulkStatus.everPaid;
 
   if (!isValid) {
     // A lock-in violation (still inside the lock-in window but not valid) is not renewal-restorable.
@@ -111,9 +113,12 @@ function vyawasthaShulkSection(payload: MemberValidityPayloadDto): PanelSection 
   const vs = payload.vyawasthaShulkStatus;
   const detailKeys: string[] = [];
   let status: PanelSection['status'] = 'ok';
-  if (vs.paidThrough === null) {
+  if (!vs.everPaid) {
     detailKeys.push(DETAIL_KEYS.vsNeverPaid);
     status = 'warn';
+  } else if (vs.paidThrough === null) {
+    // Story 3.19 (AC10) — paid, but no membership year yet (identity not confirmed): NO detail line. ⛔ `vsNeverPaid` ("No
+    // Vyawastha Shulk payment on record" — a lie), ⛔ `vsPaidThrough` (it would render with a null date), ⛔ a new key (AC11).
   } else {
     detailKeys.push(DETAIL_KEYS.vsPaidThrough);
     if (vs.inRenewalGrace) {

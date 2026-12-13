@@ -1,64 +1,115 @@
-// Renewal-lifecycle scheduler tick — Story 3.8 (Task 5; AC1/AC3).
+// Renewal-lifecycle scheduler tick — Story 3.8 (Task 5; AC1/AC3), rewritten by ⭐ Story 3.19 (AC6–AC8; `-585` item 5,
+// `-587` DL6 / DL7, the fold ruled by `-588` Q2 A / Q3 A).
 //
-// THE FIRST EMITTER of the renewal/grace lifecycle events. The Story 3.1 reducer has encoded these
-// transitions since day one, but nothing fired them (the "SIE scheduler" referenced in events.ts:71 was
-// never built — 3.7 shipped a read-only widget). This is that scheduler's domain core: a daily tick that
-//   1. selects only the CANDIDATE members via an INDEXED scan (latest receipt valid_through ≤ now + 91d
-//      — never a full-table replay of every member; renewed members have valid_through ~ now+365d and
-//      fall OUT of the candidate window), then
-//   2. for each candidate, replays the member's state and emits the SINGLE transition the CURRENT state
-//      warrants — `valid_through_reached` (Day 0 marker), `grace_entered` (+1d), `grace_expired` (+91d)
-//      — stamped at the ACTUAL emission time, plus the renewal-reminder nudges due at +30/60/75/89.
+// THE FIRST EMITTER of the renewal/grace lifecycle events. A daily tick that
+//   1. SCANS MEMBERS (⛔ receipts — Story 3.19 DL6): `active` / `active-in-grace` members whose first lock-in start is at least
+//      a year old (a cheap superset — P ≥ G_1 = A + 1 y ≥ L + 1 y), returning each member's raw membership-year inputs
+//      (lock-in rows, the identity-verified date, every receipt's `paid_at`) so TypeScript decides with the SAME functions as
+//      the status read (`member/membership-year.ts` — ⛔ a second SQL copy of the fold);
+//   2. PRE-CLASSIFIES in TypeScript, before any per-candidate transaction (3.14 R2-P4), first match wins: no anchor (L or V
+//      missing) ⇒ skipped, counted (`noAnchor` — should be zero: `active` needs a verified identity); never paid ⇒ skipped,
+//      counted (`neverPaid` — the normal fee-optional population; row `3-17a` widens THIS arm); `now < P` ⇒ not due, dropped
+//      UNCOUNTED — except state `active-in-grace` with `now < P`: a PAID member left in grace, skipped and counted
+//      (`paidInGrace`, alarmed by the jobs glue);
+//   3. for each remaining candidate, in its OWN `withPariwarScope` transaction (3.14's order): (a) `SET LOCAL` timeouts;
+//      (b) ⭐ the claim INTAKE advisory key FIRST (`lockAndReadDeathReport` — the key staff's identity check, `renewConfirm` and
+//      the joining Confirm's receipt insert also take: Story 3.19 DL7 (B) — a payment or a confirmation can never land between
+//      this tick's reads and its append; the report it reads is ignored); (c) the CURRENT state, replayed unbounded; (d) the
+//      membership year UNBOUNDED (`getMembershipYear(…, null)` — ⛔ as of `now`: a payment committed after the tick started has
+//      `paid_at` > `now`); (e) re-classify; (f) the three steps with `validThrough := P` — the Day-0 marker
+//      `member.valid_through_reached` once per P (a fact, before the switch — 3.17 DL7), then — only where the fee is REQUIRED —
+//      `grace_entered` at P + 1 d / `grace_expired` at P + 91 d, one step per tick, and the reminders on the IST date of
+//      P + 30 / 60 / 75 / 89.
 //
 // ── Monotonic + idempotent (Decision 4 — load-bearing) ──────────────────────────────────────────────
-// Every transition emit is guarded on the CURRENT replayed state, not a side flag: `grace_entered` fires
-// only from `active`, `grace_expired` only from `active-in-grace`. So a re-run / missed day / replay is
-// safe (once transitioned, the guard skips). A member found long past +91d while still `active` (cron was
-// down) advances exactly ONE step this tick (`active → active-in-grace`) and the next step next tick — it
-// NEVER fabricates a backdated `grace_entered`+`grace_expired` pair. `valid_through_reached` is identity
-// (no state change), so its idempotency uses an events_log existence check scoped to THIS valid_through
-// cycle (occurred_at ≥ valid_through) rather than the state guard.
+// Every transition emit is guarded on the CURRENT replayed state, read under the intake key: `grace_entered` fires only from
+// `active`, `grace_expired` only from `active-in-grace`. A re-run / missed day / two concurrent ticks append ONE event. A member
+// found long past +91d while still `active` advances exactly ONE step this tick and the next step next tick — it NEVER
+// fabricates a backdated pair. `valid_through_reached` is identity (no state change), so its idempotency is an events_log
+// existence check scoped to THIS P (occurred_at ≥ P).
 //
 // ── System actor (SIE) ──────────────────────────────────────────────────────────────────────────────
-// All emits use `projectMemberState(actorId = null)` — the sanctioned system/SIE write path (project.ts).
-// `members.state` stays projector-only (the 0018 trigger + the 3.1 CI gate); the scheduler NEVER writes
-// state directly. The candidate scan runs UNSCOPED (cross-tenant) on the pool — in production under the
-// BYPASSRLS service login (boot.ts), in tests under the superuser connection; each per-candidate emit
-// then runs inside `withPariwarScope` for that member's Pariwar.
+// All emits use `projectMemberState(actorId = null)` — the sanctioned system/SIE write path (project.ts). `members.state` stays
+// projector-only; the scheduler NEVER writes state directly.
+//
+// ── Errors, budget, ring (3.14's) ───────────────────────────────────────────────────────────────────
+// A candidate's failure never aborts the tick: 55P03 ⇒ `skippedLockTimeout`; `MemberStreamConcurrencyError` / a state that
+// moved since the scan ⇒ `skippedRaced`; anything else ⇒ `failed` (the pg error's own message — ⛔ Drizzle's SQL + params).
+// The fee reader's error is the one error CAUGHT inside the transaction — its SAVEPOINT contract is below. A wall-clock budget,
+// the job's abort signal and a ring resume point (`startAfter` / `resumeAfter`, held by the caller) as 3.14's tick.
 
 import type pg from 'pg';
 
+import { lockAndReadDeathReport } from '../claim/death-report-lock.js';
 import { type Db, withPariwarScope } from '../db.js';
 import * as ids from '../ids/index.js';
-import { getMemberStateAt } from './read.js';
+import { MemberStreamConcurrencyError } from './errors.js';
+import {
+  isLockInExpiryLockTimeout,
+  lockInExpiryFailureMessage,
+  orderLockInCandidatesFrom,
+} from './lock-in-expiry.js';
+import {
+  type LockInEnteredRow,
+  type MembershipPayment,
+  type MembershipYear,
+  addUtcDays,
+  deriveMembershipYear,
+  getMembershipYear,
+} from './membership-year.js';
 import { projectMemberState } from './project.js';
+import { getCurrentMemberState } from './read.js';
+import type { MemberLifecycleState } from './state.js';
 
 /** Whole-day milliseconds. */
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** The grace window past `valid_through` before `lapsed-unpaid` begins (PRD FR-1A line 249: Day +91). */
+/** The grace window past P before `lapsed-unpaid` begins (PRD FR-1A line 249: Day +91). */
 const GRACE_END_OFFSET_DAYS = 91;
-/** The reminder cadence — days past `valid_through` at which a renewal nudge is published (AC1). */
+/** The reminder cadence — days past P at which a renewal nudge is published (AC1). */
 export const RENEWAL_REMINDER_OFFSETS = [30, 60, 75, 89] as const;
+
+/** Per-candidate / scan bounds (3.14's values). */
+export const RENEWAL_DEFAULT_LOCK_TIMEOUT_MS = 5_000;
+export const RENEWAL_DEFAULT_STATEMENT_TIMEOUT_MS = 30_000;
 
 /** A renewal-reminder nudge the runtime forwards to the FR-23 seam (Epic 5 delivers; Epic 3 schedules). */
 export interface RenewalReminder {
   memberId: string;
   pariwarId: string;
-  /** One of 30/60/75/89 — days past `valid_through`. */
+  /** One of 30/60/75/89 — days past P. */
   reminderOffsetDays: number;
-  /** The renewal-due anchor (latest receipt horizon) — the reminder cycle key. */
+  /** ⭐ Story 3.19 — P, the membership year's paid-through date (⛔ a receipt's own `valid_through`) — the reminder cycle key. */
   validThrough: Date;
   /** Days of grace remaining at this tick (ceil-clamped ≥0). */
   graceRemainingDays: number;
 }
 
-/** The tick outcome — counts for observability + the reminders the runtime must publish. */
+/** The tick outcome — counts for observability, member ids per skip kind (tests assert on THEIR members), the reminders due. */
 export interface RenewalTickResult {
+  /** Members past the scan's pre-filter (before pre-classification). */
+  scanned: number;
+  /** Members that opened a per-candidate transaction (after pre-classification and the budget). */
   candidates: number;
   validThroughReached: number;
   graceEntered: number;
   graceExpired: number;
   remindersDue: RenewalReminder[];
+  /** ⭐ Story 3.19 — an `active` / `active-in-grace` member with no membership year (L or V missing). Should be zero; alarmed. */
+  noAnchor: string[];
+  /** ⭐ Story 3.19 — never paid (the normal fee-optional population; row `3-17a` widens this arm). ⛔ alarmed. */
+  neverPaid: string[];
+  /** ⭐ Story 3.19 — `active-in-grace` but paid through a date not yet reached: a paid member left in grace. Alarmed. */
+  paidInGrace: string[];
+  /** The state moved since the scan, or a stream-version race. */
+  skippedRaced: string[];
+  /** Timed out waiting for the intake key (55P03) — retried next tick. */
+  skippedLockTimeout: string[];
+  /** Any other error — retried next tick. */
+  failed: { memberId: string; error: string }[];
+  /** Not started because the budget ran out (or the job was aborted) — retried next tick. */
+  unprocessed: string[];
+  /** The next tick's `startAfter`: the last candidate started when some were left `unprocessed`, else null. */
+  resumeAfter: string | null;
 }
 
 /**
@@ -88,20 +139,39 @@ export interface RenewalTickOptions {
    * the lock-in expiry tick's `pariwarIds` is the same seam).
    */
   readonly pariwarIds?: readonly string[];
+  /**
+   * ⚠ TEST SEAM (Story 3.19 AC6) — production passes NOTHING. Runs after pre-classification and BEFORE each remaining
+   * candidate's transaction (outside it), so a test can commit a payment or a confirmation in exactly that window.
+   */
+  readonly afterPreClassify?: (memberId: string) => Promise<void>;
+  /** `SET LOCAL lock_timeout` for the scan and per candidate (ms). */
+  readonly lockTimeoutMs?: number;
+  /** `SET LOCAL statement_timeout` for the scan and per candidate (ms). */
+  readonly statementTimeoutMs?: number;
+  /** Wall-clock budget for the whole tick (ms). Candidates not started within it are `unprocessed`. Omitted ⇒ none. */
+  readonly budgetMs?: number;
+  /** Monotonic clock for the budget (ms). Defaults to `performance.now` (⛔ the wall clock). A test seam. */
+  readonly elapsedClock?: () => number;
+  /** The job's abort signal — checked BETWEEN candidates. */
+  readonly signal?: AbortSignal;
+  /** Start the ring AFTER this member id — the previous tick's `resumeAfter`. Omitted ⇒ from the lowest id. */
+  readonly startAfter?: string;
 }
 
-/** A candidate row from the indexed scan (the latest receipt per member within the window). */
-interface RenewalCandidate {
-  memberId: string;
-  pariwarId: string;
-  validThrough: Date;
+/** One scanned member with the raw inputs of its membership year. */
+export interface RenewalScanRow {
+  readonly memberId: string;
+  readonly pariwarId: string;
+  readonly state: string;
+  readonly lockInRows: readonly LockInEnteredRow[];
+  readonly identityVerifiedAt: Date | null;
+  readonly payments: readonly MembershipPayment[];
 }
 
-/** Add `days` calendar days, leap-safe (`setDate`, NOT fixed-ms). */
-function addDays(date: Date, days: number): Date {
-  const next = new Date(date);
-  next.setDate(next.getDate() + days);
-  return next;
+/** Positive safe integer, or a RangeError naming the option (the values are interpolated into `SET LOCAL`). */
+function requirePositiveInt(name: string, v: number): number {
+  if (!Number.isSafeInteger(v) || v <= 0) throw new RangeError(`[renewal-lifecycle] ${name} must be a positive integer (got ${v})`);
+  return v;
 }
 
 /**
@@ -115,115 +185,232 @@ function toISTDateString(date: Date): string {
 }
 
 /**
- * The INDEXED candidate scan (Task 5 — never a full-table sweep). Selects the latest receipt per member
- * (DISTINCT ON, served by the `(member_id, valid_through DESC)` index) whose `valid_through ≤ cutoff`.
- * The cutoff (`now + 91d`) excludes freshly-renewed members (their `valid_through` ~ `now + 365d`) and
- * includes everyone at or approaching the grace-end boundary. Runs UNSCOPED (cross-tenant) — the caller
- * is the system service login. Returns `(member_id, pariwar_id)` for both axes `projectMemberState`
- * needs (`pariwarId` for tenant scope; `memberId` for the stream).
+ * The member scan (Story 3.19 AC6). `cutoff` = `now + 1 day` (computed in TypeScript — ⛔ SQL `now()`): EXISTS any
+ * `member.lock_in_entered` with `occurred_at + 1 year ≤ cutoff` (⛔ "the latest" — a later lock-in would break the bound; the
+ * day's margin absorbs `interval '1 year'`'s session-time-zone arithmetic around 29 Feb). ⛔ A "receipt exists" filter (the
+ * never-paid counter would be dead); ⛔ `GREATEST(L, V)` (Postgres ignores NULLs). Returns the raw inputs — the fold is
+ * TypeScript's. Its own `BEGIN READ ONLY` transaction with `SET LOCAL lock_timeout` / `statement_timeout` / `jit = off`
+ * (3.14 R1-P1 and its Debug Log: 45 ms with JIT off vs 571 ms with it); a bound reached THROWS and releases the connection.
+ *
+ * ⭐ DELIBERATE (checklist family 9; 3.14 R1-P4's shape) — this scan bypasses the per-Pariwar tenant check on purpose: it reads
+ * EVERY Pariwar's `members`, `events_log`, `member_kyc_profiles` and `vyawastha_shulk_receipts` on the service login (BYPASSRLS
+ * in production — `SERVICE_DATABASE_URL`; the superuser locally and in CI). Why: the membership year comes round for every
+ * member (`-585`) and the tick is ONE platform-wide job with no request to take a Pariwar from — 3.8's receipt scan and 3.14's
+ * lock-in scan are the precedents. Its reach is CANDIDATE DISCOVERY ONLY: it returns ids, a state, instants and receipt ids (⛔
+ * name, mobile, KYC strength or any other personal field — `identity_verified_at` is a timestamp), writes nothing, and every
+ * mutation runs afterwards in `withPariwarScope(candidate.pariwarId)`, re-reading state and the year there under the intake
+ * key. ⛔ Re-examine when: the scan reads or returns anything beyond ids, a state and instants; it writes; it is called from a
+ * request path; the per-candidate work stops running in the candidate's own `withPariwarScope`; or the service login's posture
+ * changes (roster Row 26).
  */
 export async function selectRenewalCandidates(
   pool: pg.Pool,
   cutoff: Date,
-  pariwarIds?: readonly string[],
-): Promise<RenewalCandidate[]> {
-  // `pariwarIds` is the TEST SEAM (see `RenewalTickOptions`): omitted ⇒ the statement and its parameters are EXACTLY the
-  // production ones.
-  const scoped = pariwarIds !== undefined;
-  const { rows } = await pool.query<{ member_id: string; pariwar_id: string; valid_through: Date }>(
-    `SELECT member_id, pariwar_id, valid_through
-       FROM (
-         SELECT DISTINCT ON (member_id) member_id, pariwar_id, valid_through
-           FROM vyawastha_shulk_receipts
-          ORDER BY member_id, valid_through DESC
-       ) latest
-      WHERE latest.valid_through <= $1${scoped ? ' AND latest.pariwar_id = ANY($2::uuid[])' : ''}
-      ORDER BY member_id`,
-    scoped ? [cutoff, [...pariwarIds]] : [cutoff],
-  );
-  return rows.map((r) => ({
-    memberId: r.member_id,
-    pariwarId: r.pariwar_id,
-    validThrough: r.valid_through,
-  }));
+  opts: { pariwarIds?: readonly string[]; lockTimeoutMs?: number; statementTimeoutMs?: number } = {},
+): Promise<RenewalScanRow[]> {
+  const pariwarIds = opts.pariwarIds ? [...opts.pariwarIds] : null;
+  const lockTimeoutMs = requirePositiveInt('lockTimeoutMs', opts.lockTimeoutMs ?? RENEWAL_DEFAULT_LOCK_TIMEOUT_MS);
+  const statementTimeoutMs = requirePositiveInt('statementTimeoutMs', opts.statementTimeoutMs ?? RENEWAL_DEFAULT_STATEMENT_TIMEOUT_MS);
+  type Row = {
+    member_id: string;
+    pariwar_id: string;
+    state: string;
+    lock_in_at: Date[] | null;
+    lock_in_versions: number[] | null;
+    identity_verified_at: Date | null;
+    paid_at: Date[] | null;
+    receipt_ids: string[] | null;
+  };
+  const client = await pool.connect();
+  let rows: Row[];
+  try {
+    await client.query('BEGIN READ ONLY');
+    // Integers validated above — the interpolation is safe (SET LOCAL takes no bind parameter).
+    await client.query(`SET LOCAL lock_timeout = ${lockTimeoutMs}`);
+    await client.query(`SET LOCAL statement_timeout = ${statementTimeoutMs}`);
+    await client.query('SET LOCAL jit = off');
+    ({ rows } = await client.query<Row>(
+      `SELECT m.member_id, m.pariwar_id, m.state::text AS state,
+              li.lock_in_at, li.lock_in_versions,
+              k.identity_verified_at,
+              rc.paid_at, rc.receipt_ids
+         FROM members m
+         LEFT JOIN member_kyc_profiles k ON k.member_id = m.member_id AND k.pariwar_id = m.pariwar_id
+         LEFT JOIN LATERAL (
+           SELECT array_agg(el.occurred_at ORDER BY el.event_version) AS lock_in_at,
+                  array_agg(el.event_version ORDER BY el.event_version) AS lock_in_versions
+             FROM events_log el
+            WHERE el.stream_id = m.member_id AND el.event_type = 'member.lock_in_entered'
+         ) li ON true
+         LEFT JOIN LATERAL (
+           SELECT array_agg(r.paid_at ORDER BY r.paid_at, r.receipt_id) AS paid_at,
+                  array_agg(r.receipt_id::text ORDER BY r.paid_at, r.receipt_id) AS receipt_ids
+             FROM vyawastha_shulk_receipts r
+            WHERE r.member_id = m.member_id AND r.pariwar_id = m.pariwar_id
+         ) rc ON true
+        WHERE m.state IN ('active', 'active-in-grace')
+          AND ($2::uuid[] IS NULL OR m.pariwar_id = ANY($2::uuid[]))
+          AND EXISTS (
+            SELECT 1 FROM events_log e1
+             WHERE e1.stream_id = m.member_id
+               AND e1.event_type = 'member.lock_in_entered'
+               AND e1.occurred_at + interval '1 year' <= $1
+          )
+        ORDER BY m.member_id`,
+      [cutoff, pariwarIds],
+    ));
+    await client.query('COMMIT');
+  } catch (err) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      client.release(true);
+      throw err;
+    }
+    client.release();
+    throw err;
+  }
+  client.release();
+  return rows.map((r) => {
+    const at = r.lock_in_at ?? [];
+    const versions = r.lock_in_versions ?? [];
+    const paid = r.paid_at ?? [];
+    const rid = r.receipt_ids ?? [];
+    return {
+      memberId: r.member_id,
+      pariwarId: r.pariwar_id,
+      state: r.state,
+      lockInRows: at.map((occurredAt, i) => ({ occurredAt, eventVersion: Number(versions[i]) })),
+      identityVerifiedAt: r.identity_verified_at,
+      payments: paid.map((paidAt, i) => ({ paidAt, receiptId: rid[i]! })),
+    };
+  });
 }
 
-/** Has a `valid_through_reached` already been emitted for THIS cycle (occurred_at ≥ valid_through)? */
-async function hasValidThroughReachedSince(
-  client: pg.PoolClient,
-  memberId: string,
-  validThrough: Date,
-): Promise<boolean> {
+/** The pre-classification (Story 3.19 AC6) — the SAME function before the transaction and under the key. First match wins. */
+export type RenewalClassification = 'no-anchor' | 'never-paid' | 'not-due' | 'paid-in-grace' | 'due';
+export function classifyRenewalCandidate(state: string, year: MembershipYear, now: Date): RenewalClassification {
+  if (year.anchor === null) return 'no-anchor';
+  // ⚠ Row `3-17a` (grace when a Pariwar's fee is made required) widens THIS arm — a never-paid member gets a date from A.
+  if (!year.everPaid || year.paidThrough === null) return 'never-paid';
+  if (now.getTime() < year.paidThrough.getTime()) return state === 'active-in-grace' ? 'paid-in-grace' : 'not-due';
+  return 'due';
+}
+
+/** Has a `valid_through_reached` already been emitted for THIS P (occurred_at ≥ P)? */
+async function hasValidThroughReachedSince(client: pg.PoolClient, memberId: string, paidThrough: Date): Promise<boolean> {
   const { rows } = await client.query(
     `SELECT 1 FROM events_log
       WHERE stream_id = $1 AND event_type = 'member.valid_through_reached' AND occurred_at >= $2
       LIMIT 1`,
-    [memberId, validThrough],
+    [memberId, paidThrough],
   );
   return rows.length > 0;
 }
 
+type CandidateOutcome = 'done' | 'raced' | 'no-anchor' | 'never-paid' | 'paid-in-grace' | 'not-due';
+
 /**
- * Run one renewal-lifecycle tick at `now`: scan candidates, then for each emit the warranted lifecycle
- * event(s) + collect the reminders due. Each candidate runs in its OWN committed `withPariwarScope` tx
- * (own-committing — tests assert membership not counts). Returns aggregate counts + the reminders the
- * runtime publishes to the FR-23 seam.
+ * Run one renewal-lifecycle tick at `now` (see the header). Each candidate runs in its OWN committed `withPariwarScope` tx
+ * (own-committing — tests assert on their members, never counts across the DB). A throw from the SCAN propagates (the job
+ * fails; the next daily tick runs); a candidate's failure never does.
  */
 export async function runRenewalLifecycleTick(
   pool: pg.Pool,
   now: Date,
   opts: RenewalTickOptions,
 ): Promise<RenewalTickResult> {
-  const cutoff = addDays(now, GRACE_END_OFFSET_DAYS);
-  const candidates = await selectRenewalCandidates(pool, cutoff, opts.pariwarIds);
+  const lockTimeoutMs = requirePositiveInt('lockTimeoutMs', opts.lockTimeoutMs ?? RENEWAL_DEFAULT_LOCK_TIMEOUT_MS);
+  const statementTimeoutMs = requirePositiveInt('statementTimeoutMs', opts.statementTimeoutMs ?? RENEWAL_DEFAULT_STATEMENT_TIMEOUT_MS);
+  const budgetMs = opts.budgetMs === undefined ? undefined : requirePositiveInt('budgetMs', opts.budgetMs);
+  const elapsed = opts.elapsedClock ?? (() => performance.now());
+  const startedAt = elapsed();
+  const cap = (v: number): number => (budgetMs === undefined ? v : Math.min(v, budgetMs));
+
+  const scanned = await selectRenewalCandidates(pool, new Date(now.getTime() + DAY_MS), {
+    ...(opts.pariwarIds ? { pariwarIds: opts.pariwarIds } : {}),
+    lockTimeoutMs: cap(lockTimeoutMs),
+    statementTimeoutMs: cap(statementTimeoutMs),
+  });
 
   const result: RenewalTickResult = {
-    candidates: candidates.length,
+    scanned: scanned.length,
+    candidates: 0,
     validThroughReached: 0,
     graceEntered: 0,
     graceExpired: 0,
     remindersDue: [],
+    noAnchor: [],
+    neverPaid: [],
+    paidInGrace: [],
+    skippedRaced: [],
+    skippedLockTimeout: [],
+    failed: [],
+    unprocessed: [],
+    resumeAfter: null,
   };
 
-  for (const c of candidates) {
-    const graceEnd = addDays(c.validThrough, GRACE_END_OFFSET_DAYS);
-    const graceStart = addDays(c.validThrough, 1);
+  // Pre-classify in TypeScript (3.14 R2-P4) — only `due` rows open a transaction.
+  const due: RenewalScanRow[] = [];
+  for (const row of scanned) {
+    const c = classifyRenewalCandidate(row.state, deriveMembershipYear(row), now);
+    if (c === 'no-anchor') result.noAnchor.push(row.memberId);
+    else if (c === 'never-paid') result.neverPaid.push(row.memberId);
+    else if (c === 'paid-in-grace') result.paidInGrace.push(row.memberId);
+    else if (c === 'due') due.push(row);
+    // 'not-due' — dropped uncounted.
+  }
+  const candidates = orderLockInCandidatesFrom(due, opts.startAfter);
 
+  let lastStarted: string | null = null;
+  let spent = false;
+  for (const c of candidates) {
+    // The FIRST candidate always starts (each tick advances the ring); the budget is checked from the second on.
+    if (!spent && lastStarted !== null && budgetMs !== undefined && elapsed() - startedAt >= budgetMs) spent = true;
+    if (!spent && lastStarted !== null && opts.signal?.aborted) spent = true;
+    if (spent) {
+      result.unprocessed.push(c.memberId);
+      continue;
+    }
+    lastStarted = c.memberId;
+    result.candidates += 1;
     try {
-      await withPariwarScope(pool, c.pariwarId, async (tx, client) => {
+      if (opts.afterPreClassify) await opts.afterPreClassify(c.memberId);
+      const outcome = await withPariwarScope(pool, c.pariwarId, async (tx, client): Promise<CandidateOutcome> => {
         const memberId = ids.memberId(c.memberId);
         const pariwarId = ids.pariwarId(c.pariwarId);
-        const state = await getMemberStateAt(tx, memberId, now);
 
-        // (1) Day-0 marker (identity in the reducer) — guarded by an events_log existence check, not state.
-        if (state === 'active' && now.getTime() >= c.validThrough.getTime()) {
-          const already = await hasValidThroughReachedSince(client, c.memberId, c.validThrough);
-          if (!already) {
-            await projectMemberState(client, {
-              memberId,
-              pariwarId,
-              eventType: 'member.valid_through_reached',
-              payload: {
-                from_state: 'active',
-                to_state: 'active',
-                trigger: 'valid_through_reached',
-                actor: 'system',
-              },
-              actorId: null,
-            });
-            result.validThroughReached += 1;
-          }
+        // (a) Timeouts — integers validated above.
+        await client.query(`SET LOCAL lock_timeout = ${lockTimeoutMs}`);
+        await client.query(`SET LOCAL statement_timeout = ${statementTimeoutMs}`);
+        // (b) ⭐ The intake key FIRST — unconditional (AC7 (b); DL7 (B): every receipt writer takes it too).
+        await lockAndReadDeathReport(client, pariwarId, memberId);
+        // (c) The CURRENT state, replayed unbounded (⛔ the cache, ⛔ the bounded `getMemberStateAt`).
+        const state: MemberLifecycleState = await getCurrentMemberState(tx, memberId);
+        if (state !== 'active' && state !== 'active-in-grace') return 'raced';
+        // (d) The year UNBOUNDED (⛔ as of `now` — a payment committed after the tick started must be seen).
+        const year = await getMembershipYear(tx, pariwarId, memberId, null);
+        // (e) Re-classify under the key.
+        const cls = classifyRenewalCandidate(state, year, now);
+        if (cls !== 'due') return cls;
+        const paidThrough = year.paidThrough!;
+        const graceStart = addUtcDays(paidThrough, 1);
+        const graceEnd = addUtcDays(paidThrough, GRACE_END_OFFSET_DAYS);
+
+        // (1) Day-0 marker (identity in the reducer) — once per P, before the switch (a fact, not a consequence — 3.17 DL7).
+        if (state === 'active' && !(await hasValidThroughReachedSince(client, c.memberId, paidThrough))) {
+          await projectMemberState(client, {
+            memberId,
+            pariwarId,
+            eventType: 'member.valid_through_reached',
+            payload: { from_state: 'active', to_state: 'active', trigger: 'valid_through_reached', actor: 'system' },
+            actorId: null,
+          });
+          result.validThroughReached += 1;
         }
 
-        // ⭐ Story 3.17 (R18) — only `active` (grace_entered, reminders) and `active-in-grace` (grace_expired, reminders) can
-        // produce ANYTHING below; every other state (lock-in past its receipt horizon, lapsed-unpaid, withdrawn, anonymized, …)
-        // would return after the switch read anyway. Return BEFORE it, so a flag-store outage neither alarms nor logs for a
-        // Pariwar where nothing could have happened.
-        if (state !== 'active' && state !== 'active-in-grace') return;
-
-        // ⭐ Story 3.17 (DL7) — the switch, for this candidate's Pariwar (the reader memoises per Pariwar per tick). The
-        // Day-0 marker above stays either way (a fact, not a consequence). Fee optional (the default) ⇒ ⛔ grace, ⛔ expiry,
-        // ⛔ reminder; a read error ⇒ the same skip this tick, logged; required ⇒ today.
+        // ⭐ Story 3.17 (DL7) — the switch, for this candidate's Pariwar (the reader memoises per Pariwar per tick). Fee optional
+        // (the default) ⇒ ⛔ grace, ⛔ expiry, ⛔ reminder; a read error ⇒ the same skip this tick, logged; required ⇒ renewal.
         let feeRequired: boolean;
         try {
           feeRequired = await opts.isFeeRequired(tx, client, pariwarId);
@@ -231,9 +418,9 @@ export async function runRenewalLifecycleTick(
           console.error(
             `[renewal-lifecycle] joining_fee_required unreadable for Pariwar ${c.pariwarId} — grace, expiry and the reminders due today skipped this tick (reminders fire only on their exact day and are not retried): ${(err as Error).message}`,
           );
-          return;
+          return 'done';
         }
-        if (!feeRequired) return;
+        if (!feeRequired) return 'done';
 
         // (2) ONE transition per tick (monotonic) — guarded on the current replayed state.
         if (state === 'active' && now.getTime() >= graceStart.getTime()) {
@@ -241,12 +428,7 @@ export async function runRenewalLifecycleTick(
             memberId,
             pariwarId,
             eventType: 'member.grace_entered',
-            payload: {
-              from_state: 'active',
-              to_state: 'active-in-grace',
-              trigger: 'grace_entered',
-              actor: 'system',
-            },
+            payload: { from_state: 'active', to_state: 'active-in-grace', trigger: 'grace_entered', actor: 'system' },
             actorId: null,
           });
           result.graceEntered += 1;
@@ -255,48 +437,38 @@ export async function runRenewalLifecycleTick(
             memberId,
             pariwarId,
             eventType: 'member.grace_expired',
-            payload: {
-              from_state: 'active-in-grace',
-              to_state: 'lapsed-unpaid',
-              trigger: 'grace_expired',
-              actor: 'system',
-            },
+            payload: { from_state: 'active-in-grace', to_state: 'lapsed-unpaid', trigger: 'grace_expired', actor: 'system' },
             actorId: null,
           });
           result.graceExpired += 1;
         }
 
-        // (3) Reminder cadence (AC1) — pre-emit state in {active, active-in-grace} (not yet renewed for
-        //     this cycle — a renewed member's valid_through moved out of the candidate window). Offset
-        //     matching uses IST calendar-day strings (P4 fix: fixed-ms division drifts ±1 day at tick
-        //     times near IST midnight or across leap days).
-        if (state === 'active' || state === 'active-in-grace') {
-          const todayIST = toISTDateString(now);
-          for (const offset of RENEWAL_REMINDER_OFFSETS) {
-            if (toISTDateString(addDays(c.validThrough, offset)) === todayIST) {
-              const graceRemainingDays = Math.max(
-                0,
-                Math.ceil((graceEnd.getTime() - now.getTime()) / DAY_MS),
-              );
-              result.remindersDue.push({
-                memberId: c.memberId,
-                pariwarId: c.pariwarId,
-                reminderOffsetDays: offset,
-                validThrough: c.validThrough,
-                graceRemainingDays,
-              });
-            }
+        // (3) Reminder cadence (AC1) — on the IST calendar day of P + offset (P4 fix).
+        const todayIST = toISTDateString(now);
+        for (const offset of RENEWAL_REMINDER_OFFSETS) {
+          if (toISTDateString(addUtcDays(paidThrough, offset)) === todayIST) {
+            result.remindersDue.push({
+              memberId: c.memberId,
+              pariwarId: c.pariwarId,
+              reminderOffsetDays: offset,
+              validThrough: paidThrough,
+              graceRemainingDays: Math.max(0, Math.ceil((graceEnd.getTime() - now.getTime()) / DAY_MS)),
+            });
           }
         }
+        return 'done';
       });
+      if (outcome === 'raced') result.skippedRaced.push(c.memberId);
+      else if (outcome === 'no-anchor') result.noAnchor.push(c.memberId);
+      else if (outcome === 'never-paid') result.neverPaid.push(c.memberId);
+      else if (outcome === 'paid-in-grace') result.paidInGrace.push(c.memberId);
+      // 'done' / 'not-due' (a payment landed since the scan) — not counted.
     } catch (err) {
-      // A concurrency error (another tick) or transient DB error for this candidate — log and skip.
-      // The scheduler is monotonic: a skipped candidate will be re-evaluated on the next tick.
-      console.error(
-        `[renewal-lifecycle] candidate ${c.memberId} error, skipping: ${(err as Error).message}`,
-      );
+      if (isLockInExpiryLockTimeout(err)) result.skippedLockTimeout.push(c.memberId);
+      else if (err instanceof MemberStreamConcurrencyError) result.skippedRaced.push(c.memberId);
+      else result.failed.push({ memberId: c.memberId, error: lockInExpiryFailureMessage(err) });
     }
   }
 
-  return result;
+  return { ...result, resumeAfter: result.unprocessed.length > 0 ? lastStarted : null };
 }

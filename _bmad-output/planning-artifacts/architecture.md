@@ -1276,6 +1276,11 @@ cache invalidation hooks; it is not the source of truth.
 > recorded in `-582` item 1). `pending-valid` exits only by a staff check (DigiLocker cannot be used after joining — `deferred-work.md`
 > 3.14-N1).
 
+> **2026-12-13 (Story 3.19 builds — author-commits [`-585`](../../.decision-log.md#decision-2026-12-12-585), [`-587`](../../.decision-log.md#decision-2026-12-13-587); ⛔ built yet):**
+> `valid_through` in the `active` / `active_in_grace` rows becomes the member's paid-through date `P` on the membership-year grid — the year counted
+> from the LATER of the lock-in start and the identity-confirmed date (`member_kyc_profiles.identity_verified_at`, write-once, held equal to
+> `isKycIdentityVerified` by a CHECK); ⛔ a receipt's `paid_at + 1 year`. Paying never moves an anniversary. Reworded at Story 3.19's landing.
+
 **Policy consumers** — these systems read member-state to apply business policy
 defined elsewhere (PRD, FRs). The states above name structural lifecycle
 positions; the eligibility rules and cadences attached to each state live in
@@ -1297,6 +1302,11 @@ transitions fire on scheduled time, non-punitively:
 - `active_in_grace` → `lapsed_unpaid` on grace expiry.
 SIE driver lives in `apps/jobs/scheduler/`; transition emission is idempotent
 and audit-logged.
+
+> **2026-12-13 (Story 3.19 builds, [`-587`](../../.decision-log.md#decision-2026-12-13-587); ⛔ built yet):** "`valid_through + 1 day`" and "grace expiry" above
+> count from the paid-through date `P` (the membership year of [`-585`](../../.decision-log.md#decision-2026-12-12-585)); the renewal job scans
+> MEMBERS (⛔ receipts), takes the claim-intake key per member and reads state and `P` unbounded; grace, lapse and reminders only where the
+> Pariwar's fee is required (`-524` item 6). Reworded at Story 3.19's landing.
 
 **Cache invalidation invariant (Cross-Cutting #18, §1.10).** FR-12A validity-
 service caches invalidate on any member-state transition. Transition emission

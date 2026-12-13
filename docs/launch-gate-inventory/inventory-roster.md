@@ -1499,6 +1499,7 @@ observes these.
     `apps/api/tests` or `packages/domain/tests` that names `fee_paid_after_death` also seeds a `submitted` joining (grep at HEAD
     `3ff898a1`, 2026-11-28). So (e)'s P3 A part stands as "ruled and built by reading; not yet proven by a leg", and is not "MET by a leg"
     ([[feedback_closure_language_precision]]). P1 A and P2 A are not touched by this line.
+  - **2026-12-13 — Story 3.19 ([`-587`](../../.decision-log.md#decision-2026-12-13-587) item 10; BigDev at Task 0.2: *"Row 59 + deploy leg"*): the recipe's first fee-required flip in any Pariwar now ALSO waits on Row 67 (a) and (b)** — Story 3.19 landed (the membership year, `-585` item 6), and the Panel's answers on what one payment buys. A pointer, the criteria above unchanged; the legs live in Row 67.
 
 ### Row 60 — `joining-wait-claim-check`
 
@@ -2220,3 +2221,47 @@ a production build, the browser console (⛔ captured), the member app.
   - **2026-12-12 — leg (e), the measured half (Story 3.14 Task 4; SYNTHETIC — 10 000 `lock-in` + 10 000 `active` members, 102 829 events, PG 16.16):** the expiry scan 45 ms (jit off) / 571 ms (jit on, 162 ms of it JIT) — ⛔ index needed; the identity-check queue (3.13-R1-W1) ≈ 100 ms per page for a whole Pariwar, ≈ 50 ms for one district. ⏳ The first-tick COUNT (members overdue at go-live) can only be read at go-live — leg (e) stays OPEN.
   - **2026-12-12 — Story 3.14 built the ruled words and ran the device pass, on the branch (⛔ landed).** **(b)** the words of `-584` Q2 (a)–(d) are BUILT (`efe7b865`) — read as MET at landing on `main`, ⛔ before. **(f)** the Android device pass is EVIDENCED for this code (emulator `Pixel_9`, Hindi: the waiting card, "पहचान की पुष्टि बाकी है", the lock-in label, the never-paid leaving screens; the record is in the story) — TalkBack ⛔ run (non-blocking, `-568`); a later change to these screens re-opens it. (a) MET (`-584`); (c) OPEN until row `3-14b`; (d) OPEN until row `3-14a`; (e) the measured half recorded, the first-tick count OPEN.
   - **2026-12-12 — LANDED on `main`** (PR #392, `ef148492..d2e5371c`, fast-forward, 34 commits, SHAs unchanged, `scripts/land.sh 392`; `ci.yml` on the PR tip 42/42, run 48998864177). Read at landing: **(a)** ✅ MET (`-584` Q1 A); **(b)** ✅ MET — the ruled words are built and on `main`; **(f)** ✅ the device pass was re-run after code review round 2 (the Home "Membership fee" card and the leaving screens, including the stale-cache case — story v1.7; TalkBack ⛔ run, non-blocking); **(c)** ⏳ OPEN until row `3-14b`; **(d)** ⏳ OPEN until row `3-14a`; **(e)** the measured half recorded, ⏳ the first-tick COUNT can only be read at go-live. ⛔ The cron is NOT deployed — merged ≠ live. New, ⛔ legs here: `-585` (the membership year starts when a member has joined and their identity is verified; row `3-19` builds it) and `-586` (a request card for a paid member while the fee is optional; row `3-19a`) — both before any Pariwar makes the fee required.
+
+## Row 67 — Story 3.19: the membership year counts from joining and identity confirmation (decision-authored, `-585` / `-587`)
+
+> **Appended 2026-12-13 by Story 3.19 (Task 0.6)** under [Decision 2026-12-13-587](../../.decision-log.md#decision-2026-12-13-587) item 10 (author-commit;
+> BigDev's answer at Task 0.2: *"Row 59 + deploy leg"*) — the next free row: the roster's highest is 66 on `origin/main`, on this branch and on the peer
+> worktree `story/3-14-…`; `story/14-5-…` is at 65 — grepped 2026-12-13 (the number belongs to the first COMMIT). Like Rows 17–66 it cites the decisions
+> that created it. It blocks no build and no merge — nothing is in production ([[project_not_in_production_merge_is_not_golive]]). The deploy gate is a
+> row of its own, ⛔ a leg of Row 66: that row is the lock-in expiry cron, a different job.
+
+### Row 67 — `renewal-job-live`
+
+- **gate_name:** The yearly renewal job (Story 3.8 — the `member.renewal_lifecycle` pg-boss cron in `apps/jobs`, `runRenewalLifecycleTick` in
+  `packages/domain`) is ⛔ deployed to production, and ⛔ any Pariwar's fee is made required, until the legs below are met. The cron is registered with
+  ⛔ flag (`apps/jobs/src/boot.ts`): once deployed it runs daily in every Pariwar, and while the fee is optional it already writes each payer's Day-0
+  marker — today keyed on the payment date.
+- **architecture_source_line:** N/A — **decision-authored**: [Decision 2026-12-12-585](../../.decision-log.md#decision-2026-12-12-585) item 6 (*"The row must land
+  BEFORE any Pariwar makes the fee required (and before the 3.8 job runs in production)"*) and [Decision 2026-12-13-587](../../.decision-log.md#decision-2026-12-13-587)
+  item 10; architecture §1.14 and Cross-Cutting #14 (time-driven transitions) are what it governs.
+- **owner:** BigDev (gate, (a), (d)); Trustee Panel ((b), (c)).
+- **support:** Story 3.19 (`_bmad-output/implementation-artifacts/3-19-membership-year-anchored-on-joining-and-verification.md`) and its routing note
+  `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-13-3-19-membership-year.md`.
+- **closure_criteria:** ALL FOUR, each recorded as a Decision or a dated line here:
+  **(a)** ⏳ OPEN — row `3-19-membership-year-anchored-on-joining-and-verification` LANDED on `main` — before the renewal job is deployed AND before the
+  first Pariwar is made fee-required (`-585` item 6).
+  **(b)** ⏳ OPEN — the Panel's answers to the note's **Q2** (repeated prepayments) and **Q3** (a payment after a lapse) — and, if not A, the change
+  built — before the first Pariwar is made fee-required (`-587` items 3, 10). ⛔ Met by the note going out without objection.
+  **(c)** ⏳ OPEN — the Panel's answer to the note's **Q1** (the confirm of `-585`'s start day); if B or C, the rework row landed — before the renewal job
+  is deployed.
+  **(d)** ⏳ OPEN — recorded here: the renewal scan's `EXPLAIN (ANALYZE, BUFFERS)` at ≥ 10 000 members past their first year and ≥ 100 000 events
+  (Story 3.19 Task 3.5).
+- **owned by other rows, ⛔ legs here:** the grace for free members when the fee is made required — row `3-17a-grace-when-fee-made-required` (Row 59's
+  recipe warns); the "Membership fee" card for a member who has paid, and the note's **Q4** — row `3-19a`; the export label, the joining-route payment
+  from grace / lapse, and the fee-optional status lines — `deferred-work.md` 3.19-D1 / D2 / D3; the per-member guards of rows `3-14a` / `3-14b` on the
+  same job (Row 66 (d)).
+- **target_date:** before the renewal job is deployed to a production environment, and before the first Pariwar is made fee-required
+  (relative-to-fact).
+- **current_status:** `open` — every leg open.
+- **closure_evidence_link:** (empty)
+- **missed_target_escalation_log:** (empty)
+- **cross_story_discharge_path:** (a), (d) Story 3.19; (b), (c) Trustee Panel rulings, transcribed as Decisions.
+- **notes:** "3-19 `done`" ≠ "the renewal job is live". Merge ≠ go-live. Row 59's recipe (the first fee-required flip) waits on (a) and (b) — its
+  dated line of 2026-12-13.
+- **dated lines (appended by later stories — the criteria above are never edited, [[feedback_supersede_never_reinterpret]]):**
+

@@ -1946,6 +1946,10 @@ So that I understand why I cannot withdraw yet and when I will be eligible for c
 
 ### Story 3.8: Annual Renewal with 3-Month Grace + `vyawastha_shulk_status` Payload + Reminder Cadence `[SURFACE]`
 
+> ⚠ **2026-12-13 — Story 3.19 builds** ([`-585`](../../.decision-log.md#decision-2026-12-12-585), [`-587`](../../.decision-log.md#decision-2026-12-13-587)): `valid_through` in the criteria below becomes the member's
+> paid-through date `P` on the membership-year grid (the year counted from the later of the lock-in start and the identity-confirmed date; ⛔ the payment
+> date); the job scans members, ⛔ receipts. ⛔ Built yet — this line is reworded at Story 3.19's landing.
+
 As a member approaching the annual Vyawastha Shulk renewal date,
 I want a reminder cadence (+30 / +60 / +75 / +89 days from renewal-due-date) and a renewal flow with 3-month grace period, where during grace `is_active` is preserved and restoration after grace does NOT re-apply lock-in,
 So that I'm not penalized for a brief lapse and my contribution discipline (R7) is preserved across the renewal boundary.
@@ -2350,6 +2354,28 @@ switch, opening that step; new card words (EN + HI, BigDev reads the Hindi). Clo
 > once), `GET /api/v1/member/joining/next-step` (`member-home`, OpenAPI entry), the Home "Finish joining" card for any member who has not
 > joined (button "Continue joining", `-579` T2), refreshed on joining and cleared on account change; copy EN + HI as BigDev approved.
 > Device pass on Pixel_9: `assisted`, `medical`, fee-required `payment`, a shared phone, and no card after joining. 13.3f lands second. Code review: three rounds, every patch applied; the card is absent while its read refreshes — accepted by BigDev, deferred with triggers.
+
+### Story 3.19: A Member's Membership Year Starts When They Have Joined and Their Identity Is Verified — Payment Never Moves It `[PRIMITIVE]`
+
+> ⚠ **Added 2026-12-13 (Story 3.19, Task 0.6)** — the row `3-19-membership-year-anchored-on-joining-and-verification` was added 2026-12-12 under
+> [Decision 2026-12-12-585](../../.decision-log.md#decision-2026-12-12-585) (author-commit, BigDev) in the Story 3.14 review; build decisions
+> [Decision 2026-12-13-587](../../.decision-log.md#decision-2026-12-13-587) (author-commit, DL1–DL9). Story file
+> `3-19-membership-year-anchored-on-joining-and-verification.md`. Panel: a non-blocking confirm and three questions (what one payment buys; when the
+> `-586` card appears for a member who paid ahead), `trustee-panel-routing-note-2026-12-13-3-19-membership-year.md`, SENT 2026-12-13 — ⛔ ruled.
+> Must land before any Pariwar makes the fee required and before the renewal job runs in production (roster Row 59 + a deploy leg).
+
+As a member of a Pariwar, I want my membership year to start on the day I have both joined and had my identity confirmed — and to come round on
+that same date every year, whenever I pay — so that my renewal date (where the fee is required) never shifts because I paid early or late, and so
+that a member who joined without paying (while the fee is optional) has a year at all.
+
+**Acceptance Criteria (in brief):** the anchor = the later of the first lock-in start and the identity-confirmed date (a new write-once
+`member_kyc_profiles.identity_verified_at`, kept by a trigger and held equal to "verified" by a CHECK); anniversaries are leap-safe UTC calendar
+years; the paid-through date `P` is a fold of every receipt over that grid (a payment pays the year it falls in, or the next unpaid year) — paying
+never moves an anniversary; the renewal-status read and the validity payload take their dates from `P` and gain `everPaid`; the 3.8 job scans
+MEMBERS, takes the claim-intake key first and reads state and `P` unbounded, with grace / lapse / reminders only where the fee is required;
+`renewConfirm` and the joining Confirm's receipt insert take the same key; the receipt's own `valid_through` is kept as the payment's record and is
+never read for renewal; no member words change; contract and PRD / architecture text stop saying `paid_at + 365 d`; end-to-end reachability on the
+real producers.
 
 ---
 

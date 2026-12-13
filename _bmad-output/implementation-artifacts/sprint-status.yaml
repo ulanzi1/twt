@@ -22010,11 +22010,15 @@ development_status:
   # 3-14a — NEW 2026-12-12 (`-582` item 4, DL4 A; BigDev: "One new row, all three"): news dispatch, survey dispatch and the 3.8 renewal steps skip a
   # member named by a STANDING death report (any `active` member, not only one whose lock-in ended). ONE shared predicate. Roster Row 66 leg (d)
   # waits for it. ⛔ A moderation filter here (that is the 3.14 note's Q3). `deferred-work.md` 3.14-N4.
+  # 2026-12-13 (Story 3.19 Task 0.6, `-587` item 9 - DL9 A): ORDER - after 3-19, which rewrites the 3.8 job to scan MEMBERS; 3-14a adds its
+  # per-member death-report skip to the rewritten tick (cost: roster Row 66 (d) waits behind 3-19).
   3-14a-reported-dead-member-skipped-by-news-surveys-renewal: backlog
   # 3-14b — NEW 2026-12-12 (`-584` Q3 A, Trustee-ratified, DR + KB): a REMOVED member (moderation status `terminated`) gets none of the Trust's
   # news, surveys or 3.8 renewal reminders, cannot use "people who know me" or answer nominee-link requests, and is not asked by a family
   # whether they knew a member who died; a SUSPENDED member is unchanged. ONE "removed" predicate, six readers. Supersedes the AI-7-2
   # invariant for the peer-mesh reader BY NAME (`-584` item 3); AI-7-2 stands for the roster. Roster Row 66 leg (c) waits for it.
+  # 2026-12-13 (Story 3.19 Task 0.6, `-587` item 9 - DL9 A): ORDER - after 3-19; the renewal-reminder half of the removed-member skip goes
+  # into the rewritten (member-scanning) 3.8 tick.
   3-14b-removed-member-receives-no-messages-or-asks: backlog
   # ⭐ 2026-11-21 NEW ROWS (sprint-change-proposal-2026-11-21-registration; author-commit `2026-11-21-482`) — how a person registers (BigDev: "Approve"). Order after the Panel notes: 3-15 (now, ⛔ Panel
   # question); 3-16 with 3-13, then 3-14; 3-17 (built OFF); 13-3, then 13-9.
@@ -22148,11 +22152,17 @@ development_status:
   # membership year has passed (`-585`) sees a "Membership fee" card - a request ("Your fee helps the Trust with its day-to-day work. You can pay it
   # whenever you wish."), ⛔ "lapsed" / "grace" - with the existing "Pay the fee" button; supersedes `-584` Q2 (c2) in part. A first-year payer sees
   # nothing; a never-paid member keeps the existing card; fee required = the renewal card unchanged. ORDER: after 3-19. ⛔ push, ⛔ reminder.
+  # 2026-12-13 (Story 3.19 Task 0.6, `-587` item 8): the card's predicate is PROPOSED as `everPaid` AND now >= P (Story 3.19's status read: P =
+  # the membership year's paid-through date) - pending the Panel's Q4 (`trustee-panel-routing-note-2026-12-13-3-19-membership-year.md`, SENT
+  # 2026-12-13): A = when the year they paid for ends (P); B = at each anniversary (as `-586` item 2 is recorded). ⛔ ruled; ⛔ code here.
   3-19a-membership-fee-card-for-a-paid-member-while-the-fee-is-optional: backlog
   # 3-17a — NEW 2026-12-12 (`-582` item 12; BigDev: "A new row (Recommended)"): grace when a Pariwar's fee is made required (`-515` Q3 A;
   # `deferred-work.md` "Grace when the fee is made required") - a member who never paid has no receipt, so the 3.8 scan never picks them up,
   # and a member past `valid_through + 91` is graced and lapsed on consecutive ticks. Trigger: before the Super Admin first makes the fee required
   # in any Pariwar (3.17 W2 / W9 / W24 share it).
+  # 2026-12-13 (Story 3.19 Task 0.6, `-587`): from 3-19's landing every verified member has an anchor; a never-paid member is skipped and
+  # COUNTED by the renewal job's never-paid arm - THE one place 3-17a widens (no scan rewrite); the consecutive-tick compression counts from P.
+  # ORDER unchanged (after 3-19). Roster Row 67 (a)/(b) and Row 59's recipe also gate the first fee-required flip.
   3-17a-grace-when-fee-made-required: backlog
   # 2026-12-10x — created (BigDev, during the 13.4 session: "write it as small story"): a person who left joining before Submit is
   # taken back to the step they stopped at by a generalised Home "Finish joining" card (any pre-Submit member, fee switch ON or OFF) and

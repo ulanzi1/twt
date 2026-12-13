@@ -108,6 +108,52 @@ describe.skipIf(!hasDatabase)('Story 3.19 — the renewal tick on the membership
     expect(await Promise.all(all.map(types))).toEqual(before);
   });
 
+  it('an already-aborted tick starts no candidate and leaves all due members unprocessed without events', async () => {
+    const p = randomUUID();
+    const members = await Promise.all([
+      payer(p, new Date(Date.now() - 2 * DAY_MS)),
+      payer(p, new Date(Date.now() - 3 * DAY_MS)),
+    ]);
+    const before = await Promise.all(members.map((m) => types(m.memberId)));
+    const controller = new AbortController();
+    controller.abort();
+    const opened: string[] = [];
+    const r = await runRenewalLifecycleTick(pool, new Date(), {
+      isFeeRequired: required,
+      pariwarIds: [p],
+      signal: controller.signal,
+      afterPreClassify: async (id) => { opened.push(id); },
+    });
+    expect(r.scanned).toBe(2);
+    expect(r.candidates).toBe(0);
+    expect(opened).toEqual([]);
+    expect(r.unprocessed).toEqual(members.map((m) => m.memberId).sort());
+    expect(r.resumeAfter).toBeNull();
+    expect(r.remindersDue).toEqual([]);
+    expect(await Promise.all(members.map((m) => types(m.memberId)))).toEqual(before);
+  });
+
+  it('cancellation during a candidate prevents the next candidate from starting', async () => {
+    const p = randomUUID();
+    const members = await Promise.all([
+      payer(p, new Date(Date.now() - 2 * DAY_MS)),
+      payer(p, new Date(Date.now() - 3 * DAY_MS)),
+    ]);
+    const sortedIds = members.map((m) => m.memberId).sort();
+    const beforeSecond = await types(sortedIds[1]!);
+    const controller = new AbortController();
+    const r = await runRenewalLifecycleTick(pool, new Date(), {
+      isFeeRequired: async () => { controller.abort(); return true; },
+      pariwarIds: [p],
+      signal: controller.signal,
+    });
+    expect(r.candidates).toBe(1);
+    expect(r.graceEntered).toBe(1);
+    expect(r.unprocessed).toEqual([sortedIds[1]]);
+    expect(r.resumeAfter).toBe(sortedIds[0]);
+    expect(await types(sortedIds[1]!)).toEqual(beforeSecond);
+  });
+
   it('fee required: at P + 12 h the Day-0 marker but ⛔ grace; at P + 1 d grace (P from the anchor, ⛔ the receipt column)', async () => {
     const p = randomUUID();
     const m = await payer(p, new Date(Date.now() - 12 * 60 * 60 * 1000));

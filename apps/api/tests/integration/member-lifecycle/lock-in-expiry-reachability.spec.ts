@@ -27,7 +27,7 @@ const BASE = '/api/v1/member/vyawastha-shulk';
 let utrSeq = 700000;
 const nextUtr = (): string => `8${String(utrSeq++).padStart(11, '0')}`;
 
-/** A `pending-fee` member with the other gate facts, a 15-day lock-in clause and (optionally) a KYC row. */
+/** A `pending-fee` member with gate facts and a 15-day lock-in clause; aadhaar KYC uses the fixture callback + confirm. */
 async function readyMember(t: TestApp, kyc: 'aadhaar_kyc' | 'self_declared' | null): Promise<{ memberId: string; pariwarId: string }> {
   const memberId = randomUUID();
   const pariwarId = randomUUID();
@@ -39,10 +39,12 @@ async function readyMember(t: TestApp, kyc: 'aadhaar_kyc' | 'self_declared' | nu
       memberId: mid, pariwarId: pid, eventType: 'member.signup_initiated', actorId: memberId,
       payload: { from_state: null, to_state: 'pending-kyc', trigger: 'signup', actor: 'member' },
     });
-    await memberDomain.projectMemberState(scopeTx.client, {
-      memberId: mid, pariwarId: pid, eventType: 'member.kyc_manual_fallback', actorId: memberId,
-      payload: { from_state: 'pending-kyc', to_state: 'pending-fee', trigger: 'kyc_manual', actor: 'member', reason: 'manual_fallback' },
-    });
+    if (kyc !== 'aadhaar_kyc') {
+      await memberDomain.projectMemberState(scopeTx.client, {
+        memberId: mid, pariwarId: pid, eventType: 'member.kyc_manual_fallback', actorId: memberId,
+        payload: { from_state: 'pending-kyc', to_state: 'pending-fee', trigger: 'kyc_manual', actor: 'member', reason: 'manual_fallback' },
+      });
+    }
     await closeScopeTx(scopeTx, true);
   } catch (err) {
     await closeScopeTx(scopeTx, false);
@@ -75,12 +77,48 @@ async function readyMember(t: TestApp, kyc: 'aadhaar_kyc' | 'self_declared' | nu
      VALUES ($1, 'niy.lock-in.policy', $2, 1, '2025-01-01T00:00:00Z', $3::jsonb, 'pool')`,
     [randomUUID(), pariwarId, JSON.stringify({ rule_code: 'LOCK-IN', lock_in_days: 15, provisional: true })],
   );
-  if (kyc !== null) {
+  if (kyc === 'aadhaar_kyc') {
+    // The fixture provider returns a canned profile and does not persist OAuth transactions. Seed only its correlation row,
+    // like kyc-signup.spec.ts; the real callback writes the profile and the real confirm emits kyc_completed.
+    const state = `state-${randomUUID()}`;
+    const transaction = await t.pool.query<{ transaction_id: string }>(
+      `INSERT INTO kyc_transactions
+         (member_id, pariwar_id, provider, intent, state, code_verifier, redirect_uri, status, expires_at)
+       VALUES ($1, $2, 'fixture', 'signup', $3, 'verifier', 'https://app.twt.local/kyc/callback', 'pending', now() + interval '15 min')
+       RETURNING transaction_id`,
+      [memberId, pariwarId, state],
+    );
+    const beforeCallback = await t.pool.query<{ at: Date }>('SELECT clock_timestamp() AS at');
+    const callback = await t.app.inject({
+      method: 'POST', url: '/api/v1/kyc/callback',
+      headers: { origin: 'http://localhost:3001' },
+      payload: { state, code: 'auth-code' },
+    });
+    expect(callback.statusCode).toBe(200);
+    expect(callback.json().verificationStrength).toBe('aadhaar_kyc');
+    const profile = await t.pool.query<{ identity_verified_at: Date; source: string; at: Date }>(
+      `SELECT identity_verified_at, source, clock_timestamp() AS at FROM member_kyc_profiles WHERE member_id = $1`, [memberId],
+    );
+    const verifiedAt = profile.rows[0]!.identity_verified_at;
+    expect(profile.rows[0]!.source).toBe('digilocker');
+    expect(verifiedAt.getTime()).toBeGreaterThanOrEqual(beforeCallback.rows[0]!.at.getTime());
+    expect(verifiedAt.getTime()).toBeLessThanOrEqual(profile.rows[0]!.at.getTime());
+    expect(await stateOf(t, memberId, pariwarId)).toBe('pending-kyc');
+    const confirm = await call(t, 'POST', '/api/v1/member/kyc/confirm', memberId, pariwarId, {
+      transactionId: transaction.rows[0]!.transaction_id,
+    });
+    expect(confirm.status).toBe(200);
+    expect(confirm.body['lifecycleState']).toBe('pending-fee');
+    const afterConfirm = await t.pool.query<{ identity_verified_at: Date }>(
+      `SELECT identity_verified_at FROM member_kyc_profiles WHERE member_id = $1`, [memberId],
+    );
+    expect(afterConfirm.rows[0]!.identity_verified_at).toEqual(verifiedAt);
+  } else if (kyc !== null) {
     await t.pool.query(
       `INSERT INTO member_kyc_profiles
          (member_id, pariwar_id, name_ciphertext, dob_ciphertext, photo_ciphertext, aadhaar_masked_id, verification_strength, source, trustee_verified)
        VALUES ($1, $2, 'enc:v1:name', 'enc:v1:dob', 'enc:v1:photo', NULL, $3, $4, false)`,
-      [memberId, pariwarId, kyc, kyc === 'aadhaar_kyc' ? 'digilocker' : 'manual'],
+      [memberId, pariwarId, kyc, 'manual'],
     );
   }
   return { memberId, pariwarId };
@@ -286,8 +324,7 @@ describe.skipIf(!hasDatabase)('Story 3.14 — the lock-in ends end to end on the
 // real renewal tick and the real renew/confirm. Time is moved ONLY by shifting a member's WHOLE history back (`shiftMemberHistory`
 // — events, `identity_verified_at`, every receipt's `paid_at`; triggers off) and every tick runs at the REAL now (a future `now`
 // would break the once-per-P marker). The fee switch is a per-Pariwar STUB (the real reader lives in `apps/jobs`).
-// ⚠ (a)'s DigiLocker identity is the `readyMember('aadhaar_kyc')` profile inserted directly (V stamped by the 0237 trigger at
-// insert), ⛔ the fixture DigiLocker provider route — recorded in the story's Debug Log.
+// (a)'s DigiLocker identity is written by the real callback using the fixture provider, then confirmed through the real route.
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 describe.skipIf(!hasDatabase)('Story 3.19 — the membership year end to end (AC13)', { timeout: 90_000 }, () => {
   const required = (pariwarId: string): memberDomain.FeeRequiredReader => async (_tx, _c, pid) => String(pid) === pariwarId;

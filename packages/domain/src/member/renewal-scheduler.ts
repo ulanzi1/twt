@@ -365,9 +365,9 @@ export async function runRenewalLifecycleTick(
   let lastStarted: string | null = null;
   let spent = false;
   for (const c of candidates) {
-    // The FIRST candidate always starts (each tick advances the ring); the budget is checked from the second on.
+    // The first candidate may exceed the budget so the ring advances; cancellation prevents EVERY new candidate.
     if (!spent && lastStarted !== null && budgetMs !== undefined && elapsed() - startedAt >= budgetMs) spent = true;
-    if (!spent && lastStarted !== null && opts.signal?.aborted) spent = true;
+    if (!spent && opts.signal?.aborted) spent = true;
     if (spent) {
       result.unprocessed.push(c.memberId);
       continue;

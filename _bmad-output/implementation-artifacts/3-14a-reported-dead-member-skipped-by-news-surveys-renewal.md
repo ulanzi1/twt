@@ -435,6 +435,38 @@ whatever else holds; whether a member both reported and removed stays counted he
   - [ ] 6.2 Records AT landing only (AC8 "Landing only"): ledger "LANDED", row `review → done`, the "Closed by" lines (naming what stays open), roster
         Row 66 dated line (leg (d) MET as narrowed by `-589`; ⛔ "merged ≠ live"), the Row 67 dated line, the `epics.md` LANDED line.
 
+### Review Findings
+
+Code review round 1 — 2026-12-13, baseline `25a534b4`, reviewed tip `a5756b94`. All three layers completed (Blind Hunter,
+Edge Case Hunter, Acceptance Auditor): 0 decision-needed, 1 patch, 0 defer, 0 dismissed. No behavioral defect identified.
+
+- [x] [Review][Patch][Low] R1-P1 — Remove the two local predicate wrappers forbidden by "The rule". Both
+  `packages/domain/src/news-blog/audience.ts:73` and `packages/domain/src/surveys/read.ts:50` introduce
+  `notDeathReported = () => noStandingDeathReportSql(...)`, despite the explicit constraint "NOT a new function wrapping the
+  fragment". Inline the existing exported `noStandingDeathReportSql` call, with the same literal outer-column qualifiers, at
+  all four query sites; retain the relevant binding comments. This is a literal implementation-constraint mismatch, not a
+  second SQL definition or a behavioral misfilter. No Panel decision is needed.
+  **Resolved 2026-12-13 (BigDev: option 1):** both wrappers removed and all four call sites use the existing exported
+  fragment directly with the same literal qualifiers. Binding comments retained on the resolvers. Domain typecheck,
+  ESLint on both edited files, the domain barrel import check (2/2), and the unchanged source fence (26/26) pass.
+  No open review findings remain. Status and sprint row remain `review`: Task 6 and AC8 explicitly reserve `done` and
+  landing closure records for the actual landing. Patch committed as `5cda19ef`; review records saved separately. No landing claimed.
+
+**Review verification:** jobs `member-renewal-lifecycle-wrapper.test.ts` 19/19 and API
+`erasure-and-death-report-fence.test.ts` 26/26 passed. The five affected domain integration suites were attempted against the
+story's dedicated database on :5489, but every connection failed with sandbox `EPERM`; the escalation request was aborted
+before dispatch. Those runs provide no live behavior evidence. This review does not claim a full CI rerun or repeat the dev
+agent's mutant/EXPLAIN proofs.
+
+**Touched invariant families:** (1) guards — covered by the AC3 and R2-P6 tests inspected; (2) concurrency/idempotency —
+covered by construction (existing intake-lock order and mutation guards retained); (3) tenant boundaries — covered by the
+news AC1 d/f-d and survey AC2 d/state-d tests inspected; (7) aggregates — covered by construction (distinct reminder offsets;
+the existing pre-commit overcount limitation remains disclosed under `3.19-CR2-W4`); (9) deliberate bypass — covered by
+construction (explicit BYPASSRLS and tenant-binding documentation); (10) closure honesty — covered by construction (landing
+records remain pending and verification limits are disclosed); (11) policy meaning — covered by construction (stated member
+experience, Niyamavali comparison, and Panel ruling `-590`). No REAL GAP identified. Test coverage here describes inspected
+tests; the live suites could not be executed successfully in this review.
+
 ## Dev Notes
 
 ### Files this story touches (UPDATE = read it completely first)
@@ -671,6 +703,7 @@ GitHub `ci.yml` on the PR tip remains the judge (Task 6).
 
 | Date | Version | Change |
 |---|---|---|
+| 2026-12-13 | v1.10 | Code review round 1: all three layers completed; one low constraint mismatch (two local predicate wrappers), fixed on BigDev's option 1 in `5cda19ef`. Four direct shared-fragment calls, binding comments retained. Typecheck, targeted lint, import check 2/2 and source fence 26/26 pass. Review's earlier jobs wrapper check 19/19 passed; live verification blocked by sandbox access, escalation aborted. No open review findings; Status remains review pending Task 6 landing. |
 | 2026-12-13 | v1.0 | Created (`bmad-create-story 3.14a`) on `story/3-14a-…` (own worktree, off `origin/main` `25a534b4`). Scope from `-582` item 4, `-584` T2, `-587` item 9, the row block, `3.14-N4`, Row 66 (d). Traced: no claim path reads the deceased's state after filing (DL1 (A)'s basis). DL1–DL4 PROPOSED. |
 | 2026-12-13 | v1.1 | Validated (`bmad-create-story validate 3.14a`; three read-only verifiers — code as built / governance / premises and test design; BigDev: "all"). `-423`'s withdrawn-or-refused reading relabelled NOT ratified (`-477` Q1 B is the ratified innocence-only release; the use here is OUR reading); DL1 split as a mixed question — the living wrongly-reported member is DL3, the Panel's (precedents `-508` item 5 (1), `-484` Q7 A, `-477` Q1 B), DL3 (C) removed, DL3 (B) gated by two NEW legs — Row 66 (news / surveys, before the lock-in cron deploys) and Row 67 (reminders); DL1 (A) NARROWS `-582` item 4's "3.8 renewal steps" by name; T2 quoted from the note; Task 0.5 lines "in progress, stays OPEN" (⛔ "built" before code); Policy-meaning sentence corrected (guilty finding, withdrawn claim, lapse, not sent late); Niyamavali R10(B) / §2.5; AC3 legs re-dayed (P + 30 / P + 2 d; fee-optional at P + 30); AC1/AC2 (d) as superuser (the jobs pool is BYPASSRLS — "RLS on" was false); AC4 both outputs + the wrapper fixture; AC7 rewrites R2-P6 and copies from `renewal-membership-year.spec.ts`; the dispatcher's suppression boundary argued (DL4 (C) added); the contribution loop and in-app cards recorded as unchanged senders; 3-14b coordination; mutant list, EXPLAIN under `twt_app`, parallel-fork guards. Then a fresh-context review of the PATCH diff (2 HIGH, 3 MEDIUM, 10 LOW — all the pass's own, all applied): the "12-month rejoin lock after a lapse" cost removed (`-588` Q3 A; built only for withdrawal); DL3's news / survey half gated on Row 66, ⛔ only on the fee flip; the Column-object mutant dropped as equivalent (drizzle renders it qualified in `.where()`) for a `c.pariwar_id` tautology mutant; the EXPLAIN on the worker's BYPASSRLS posture; the never-paid "Membership fee" card added to the cards item with a Row 66 trigger; precedent labels, quote marks, AC7 target wording, AC3 (c)'s two-transaction fixture and `finding_id`, the DL1 (B) legs, the 3-14b counter left to 3-14b. |
 | 2026-12-13 | v1.2 | Task 0.2 answered by BigDev: DL1 A, DL2 A, DL3 B (two legs), DL4 A. BigDev asked what happens to the contribution duty — traced (roster, asks, pay route, missed-cycle facts; nothing exempts a reported member; the restoration lock-in is built but OFF); the Policy-meaning sentence now says duties do not change (contribution still asked and recorded; the fee still owed) — CONFIRMED. NEW deferred item: a reported member can be assigned to the pool for their own death claim. |

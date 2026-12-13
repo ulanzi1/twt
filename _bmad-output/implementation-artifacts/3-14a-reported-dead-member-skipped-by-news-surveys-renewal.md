@@ -4,7 +4,7 @@ baseline_commit: 25a534b4
 
 # Story 3.14a: A Member Reported Dead Is Skipped by News, Surveys and Renewal Reminders `[GUARD]`
 
-Status: in-progress
+Status: review
 
 <!-- Created by `bmad-create-story 3.14a` on 2026-12-13, on `story/3-14a-reported-dead-member-skipped-by-news-surveys-renewal` (own worktree
      `.claude/worktrees/3-14a-reported-dead-member-skipped`, from `origin/main` `25a534b4`, fetched; created with `--no-track` — the branch has
@@ -321,12 +321,14 @@ whatever else holds; whether a member both reported and removed stays counted he
 > Per [[feedback_governance_commits_precede_implementation]]: the decision entry is committed FIRST, alone, on this branch, before any code. Per
 > [[feedback_spec_edits_must_propagate_to_tasks]]: every AC above is carried by a Task below — if you change an AC, change its Task.
 
-- [ ] **Task 0 — Preflight and records (BEFORE any code)** (AC: 8)
-  - [ ] 0.1 Work ONLY in this worktree, by absolute path ([[feedback_worktree_session_never_cd_to_main_checkout]]); `git branch --show-current` before EVERY
+- [x] **Task 0 — Preflight and records (BEFORE any code)** (AC: 8)
+  - [x] 0.1 Work ONLY in this worktree, by absolute path ([[feedback_worktree_session_never_cd_to_main_checkout]]); `git branch --show-current` before EVERY
         commit ([[feedback_concurrent_review_agents_mutate_tree]]). `git fetch origin`; rebase onto `origin/main` if it moved. Re-derive LIVE on every ref
         and worktree (`git worktree list` immediately before each commit): the next decision id (`-589` on `25a534b4`; peers: `story/14-5-…` at `-581`,
         `story/3-14-…` at `-586`), the ledger letter (`2026-12-13l` is this story's creation line ⇒ next `2026-12-13m`, unless it moved), the next free
         leg letters on Row 66 (`(g)` at `25a534b4`) and Row 67 (`(f)`). No migration (high-water `0237`, untouched).
+        **2026-12-13 (dev):** `git fetch origin` — `origin/main` still `25a534b4` (no rebase owed); branch checked before the code
+        commit `266136b1`; no migration added (237 applied on a fresh container).
   - [x] 0.2 Put DL1–DL4 to BigDev (recommended first, one `AskUserQuestion` round; DL1 with its two-question split, DL3 as the Panel's question with its
         routing options), plus the Policy-meaning sentence. Record the answers in the decision entry.
         **ANSWERED 2026-12-13 (BigDev, two dialogs):** DL1 *"A: reminders only (Recommended)"*; DL2 *"A: fix it here (Recommended)"*; DL3 *"B: gate by
@@ -355,11 +357,11 @@ whatever else holds; whether a member both reported and removed stays counted he
   - [x] 0.7 **DONE 2026-12-13 — ledger `2026-12-13p`, row → `in-progress`.** Ledger line in `sprint-status.yaml` — SAFE prepend ([[project_sprint_status_safe_prepend]]; read first, guard on size, verify `yaml.safe_load`
         and the row count); row `ready-for-dev → in-progress`.
 
-- [ ] **Task 1 — News dispatch** (AC: 1, 5, 6)
-  - [ ] 1.1 `packages/domain/src/news-blog/audience.ts`: import `noStandingDeathReportSql` from `../claim/death-report.js`; add the conjunct as its own
+- [x] **Task 1 — News dispatch** (AC: 1, 5, 6)
+  - [x] 1.1 `packages/domain/src/news-blog/audience.ts`: import `noStandingDeathReportSql` from `../claim/death-report.js`; add the conjunct as its own
         element of the `members-all` and `state` arms' `.where(and(…))`. Keep every existing comment about literal qualifiers, fail-closed and "⛔ NO
         `.limit()`". Correct the header's `members-all` bullet and the `NEWS_DISPATCH_MEMBER_STATES` doc (AC6).
-  - [ ] 1.2 Legs in `packages/domain/tests/integration/news-blog/news-blog.spec.ts` (`members-all`, ~:220-230 seeds before `enterAppScope`) and
+  - [x] 1.2 Legs in `packages/domain/tests/integration/news-blog/news-blog.spec.ts` (`members-all`, ~:220-230 seeds before `enterAppScope`) and
         `packages/domain/tests/integration/member-geo/news-blog-state-audience.spec.ts` (`state`, ~:48-61) — AC1 (a)–(f) with each leg's pre-check; leg
         (d) as superuser before `enterAppScope`. Seed claims with `seedClaim` (`tests/integration/_helpers.ts:432`, `deceasedMemberId`, `currentState`;
         it sets and resets `app.claim_state_writer` itself; no nominee or case rows needed). A released claim needs a `claim_nominee_findings` row:
@@ -368,23 +370,23 @@ whatever else holds; whether a member both reported and removed stays counted he
         `tests/integration/claim/death-report.spec.ts` ~:19-29 (not exported) — ⛔ export it from `src`, and keep the `'member_found_innocent'` literal in
         TEST files only (the N1 fence scans `src`).
 
-- [ ] **Task 2 — Survey dispatch** (AC: 2, 5)
-  - [ ] 2.1 `packages/domain/src/surveys/read.ts`: the same conjunct, as its own element, on both paths of `resolveSurveyAudienceMemberIds`; correct the
+- [x] **Task 2 — Survey dispatch** (AC: 2, 5)
+  - [x] 2.1 `packages/domain/src/surveys/read.ts`: the same conjunct, as its own element, on both paths of `resolveSurveyAudienceMemberIds`; correct the
         "ONE AUTHORITY" header (AC2) so it can take 3-14b's second exclusion — ⛔ touch `isMemberInSurveyAudience` or `SURVEY_DISPATCH_MEMBER_STATES`.
-  - [ ] 2.2 Legs in `packages/domain/tests/integration/surveys/surveys.spec.ts` beside the existing `resolveSurveyAudienceMemberIds` legs (~:618-669) —
+  - [x] 2.2 Legs in `packages/domain/tests/integration/surveys/surveys.spec.ts` beside the existing `resolveSurveyAudienceMemberIds` legs (~:618-669) —
         seed members and claims BEFORE `enterAppScope` (AC2's ⚠); leg (d) as superuser.
 
-- [ ] **Task 3 — Renewal reminders** (AC: 3, 4, 6)
-  - [ ] 3.1 `packages/domain/src/member/renewal-scheduler.ts`: keep the value of `lockAndReadDeathReport`; in step (3)'s offset loop, when it is `true`,
+- [x] **Task 3 — Renewal reminders** (AC: 3, 4, 6)
+  - [x] 3.1 `packages/domain/src/member/renewal-scheduler.ts`: keep the value of `lockAndReadDeathReport`; in step (3)'s offset loop, when it is `true`,
         push no reminder and push the member id to `deathReported` instead (AC3). Add `deathReported: string[]` to `RenewalTickResult` (doc: "a reminder
         due today was withheld — a standing death report (Story 3.14a, DL1)") and to the `result` initialiser (~:340-355). Counted INSIDE the candidate
         transaction like the other counters (`3.19-CR2-W4` — over-counts only if COMMIT fails after the push; not fixed here). Correct the header's step
         (b) / (f) text (AC6). ⛔ Change the scan, the pre-classification, the order of reads, `RENEWAL_REMINDER_OFFSETS` or the `FeeRequiredReader`
         contract.
-  - [ ] 3.2 `apps/jobs/src/member-renewal-lifecycle.ts`: `deathReported` in the info JSON AND the worker return object; header sentence (AC4).
+  - [x] 3.2 `apps/jobs/src/member-renewal-lifecycle.ts`: `deathReported` in the info JSON AND the worker return object; header sentence (AC4).
         `apps/jobs/tests/member-renewal-lifecycle-wrapper.test.ts`: `emptyResult()` gains `deathReported: []`; the R15 leg and its `toEqual` gain the key
         (non-zero); a NEW `console.info` spy leg asserts the key.
-  - [ ] 3.3 Live-DB legs (AC3 (a)–(d)) in a NEW `packages/domain/tests/integration/member/renewal-death-report.spec.ts`, own-committing (the tick commits
+  - [x] 3.3 Live-DB legs (AC3 (a)–(d)) in a NEW `packages/domain/tests/integration/member/renewal-death-report.spec.ts`, own-committing (the tick commits
         per candidate — the rollback helpers do not apply), every tick scoped with `pariwarIds: [p]`, fresh Pariwars, assertions on THIS run's member ids
         ([[project_ci_flakes_seen_2026_12_02]]; `3.19-CR3-W3`). Fee required ONLY by injection (`const required: FeeRequiredReader = async () => true`) —
         ⛔ a `joining_fee_required` flag row (other specs' unscoped ticks would read it). Seed the member with the `renewal-fee-switch.spec.ts` helpers
@@ -396,14 +398,14 @@ whatever else holds; whether a member both reported and removed stays counted he
         `finding_id`) in a SECOND transaction and assert false — one transaction for both leaves no "true" check, and a fixture with no claim at all
         would pass.
 
-- [ ] **Task 4 — (DL2 (A) only) The lock-in tick's abort guard** (AC: 7)
-  - [ ] 4.1 `packages/domain/src/member/lock-in-expiry.ts`: drop `lastStarted !== null` from the abort line; `resumeAfter` keeps `opts.startAfter` when
+- [x] **Task 4 — (DL2 (A) only) The lock-in tick's abort guard** (AC: 7)
+  - [x] 4.1 `packages/domain/src/member/lock-in-expiry.ts`: drop `lastStarted !== null` from the abort line; `resumeAfter` keeps `opts.startAfter` when
         nothing started; correct the header (~:43), `signal` (~:120-122), `unprocessed` (~:145) and `resumeAfter` (~:147-149) docs. No other code change.
-  - [ ] 4.2 REWRITE the R2-P6 leg (`lock-in-expiry.spec.ts` ~:441-455) into the already-aborted leg; ADD the `startAfter` leg; shape from
+  - [x] 4.2 REWRITE the R2-P6 leg (`lock-in-expiry.spec.ts` ~:441-455) into the already-aborted leg; ADD the `startAfter` leg; shape from
         `renewal-membership-year.spec.ts` ~:111-156.
 
-- [ ] **Task 5 — Proofs and gates** (AC: 1–7)
-  - [ ] 5.1 Every new leg is run against a mutant of the code it protects; say "proven RED" only for legs actually mutated
+- [x] **Task 5 — Proofs and gates** (AC: 1–7)
+  - [x] 5.1 Every new leg is run against a mutant of the code it protects; say "proven RED" only for legs actually mutated
         ([[feedback_say_proven_red_only_for_legs_actually_mutated]]). The mutants:
         - the conjunct removed from ONE arm / path at a time (news `members-all`, news `state`, survey fast path, survey geo path);
         - the Pariwar binding broken: `` sql`c.pariwar_id` `` passed as the pariwar expression (renders `c.pariwar_id = c.pariwar_id`, a tautology) —
@@ -415,18 +417,19 @@ whatever else holds; whether a member both reported and removed stays counted he
         - AC7: the abort fix alone reverted (RED on the already-aborted leg); the ring line alone reverted (RED on the `startAfter` leg).
         Legs (e) and AC3 (b)'s "no reminder" half are CONTROLS. `vitest -t` is a regex — a name with `(a)` matches nothing
         ([[project_vitest_t_filter_regex_false_green]]).
-  - [ ] 5.2 `EXPLAIN (ANALYZE, BUFFERS)` of the news `members-all` query with the conjunct at ≥ 10k `active` members in one Pariwar and ≥ 100 claims (some
+  - [x] 5.2 `EXPLAIN (ANALYZE, BUFFERS)` of the news `members-all` query with the conjunct at ≥ 10k `active` members in one Pariwar and ≥ 100 claims (some
         released), run as the superuser / BYPASSRLS login inside a `SET LOCAL app.pariwar_id` transaction — the jobs worker's posture (Facts:
         `withPariwarScope` sets no role; a `twt_app` plan adds RLS quals the worker never has) — on `postgres:16.16`; record it in the Debug Log. Expected: both `NOT EXISTS` pulled up into anti-joins on
         `claims_deceased_member_id_idx` (0051:73) and `claim_nominee_findings_claim_case_id_idx` (0119:314) / the partial unique `…_one_member_finding_per_claim_uq`
         (0196:26). An index only with evidence (none expected).
-  - [ ] 5.3 The N1 fence (`apps/api/tests/unit/erasure-and-death-report-fence.test.ts`) passes UNEDITED; the domain UNIT suite passes (import cycle);
+  - [x] 5.3 The N1 fence (`apps/api/tests/unit/erasure-and-death-report-fence.test.ts`) passes UNEDITED; the domain UNIT suite passes (import cycle);
         `typecheck` in domain and jobs (the wrapper fixture), lint (ESLint runs per package cwd — [[project_eslint_config_per_package_cwd]]).
-  - [ ] 5.4 `ci:local` on a fresh dedicated container (`postgres:16.16-alpine` — 3.14 / 3.19 practice; known machine-load reds: [[index_ci_and_db_tests]]);
+  - [x] 5.4 `ci:local` on a fresh dedicated container (`postgres:16.16-alpine` — 3.14 / 3.19 practice; known machine-load reds: [[index_ci_and_db_tests]]);
         the friction-budget gate may need a "Story 3.14a disposition" block ([[project_friction_budget_baseline_ratchet]]). GitHub `ci.yml` on the PR tip
         is the judge; `code-escrow-mirror` is red on every push for an unrelated reason ([[project_code_escrow_mirror_red_on_every_push]]).
 
-- [ ] **Task 6 — Landing and records**
+- [ ] **Task 6 — Landing and records** — ⏳ AFTER code review (3.14 / 3.19 practice: the land waits for review; the AC8 "Landing only" records
+      are written only when it lands)
   - [ ] 6.1 First push with an explicit refspec (`git push -u origin story/<key>:refs/heads/story/<key>` — the branch has no upstream;
         [[project_story_branch_upstream_is_main]]); PR; land by fast-forward (`scripts/land.sh <PR>`, dry run first — [[feedback_land_prs_by_fast_forward]]).
   - [ ] 6.2 Records AT landing only (AC8 "Landing only"): ledger "LANDED", row `review → done`, the "Closed by" lines (naming what stays open), roster
@@ -531,7 +534,73 @@ whatever else holds; whether a member both reported and removed stays counted he
 
 ### Agent Model Used
 
+Claude Opus 5.5 (`claude-opus-5-5`) — `bmad-dev-story 3.14a` (Tasks 1–5), 2026-12-13.
+
 ### Debug Log References
+
+**Test database.** The story's OWN container `twt-3-14a-pg` (`postgres:16.16-alpine`, :5489, fresh, 237 migrations — BigDev's
+"dedicated container" practice from 3.14 / 3.19); `ci:local` on a second fresh container `twt-3-14a-ci` (:5490, 237 migrations).
+
+**Red first (every new leg run against today's code before the change).**
+- News: AC1 (a), (b) ×2 (`denied`, `closed`), (e) (its `named`-member half) and (f) RED; (c) and (d) GREEN before the change — they pin
+  what must NOT change (a released report, another Pariwar's claim), and are proven by the mutants below instead.
+- Survey: AC2 (a) and the `state` leg RED; (c) and (d) green before (same reason).
+- Renewal: AC3 (a) RED on the behaviour (a reminder WAS pushed for the reported member); (b)–(d) RED on the missing `deathReported` field.
+- Jobs wrapper: the R15 `toEqual` and the new `console.info` leg RED.
+- Lock-in: the rewritten R2-P6 leg and the new `startAfter` leg RED on the behaviour (one member expired under an aborted signal; the
+  ring reset to `null`). ⚠ My first draft asserted `candidates: 0` — in the LOCK-IN tick `candidates` counts the scan (3), not the
+  candidates started (the renewal tick's meaning); the assertion was corrected to `3` and "none started" is asserted by
+  `expiredPendingValid: []`, `unprocessed` and no `lock_in_expired` appended. A test error, not a code finding.
+
+**Mutants (each applied alone to the code, the touching spec run, the file restored; `vitest -t` not used).** "Proven RED" for these legs only:
+
+| # | Mutant | RED on |
+|---|---|---|
+| M1 | news `members-all` conjunct removed | AC1 (a), (b) `denied`, (b) `closed`, (e) (its `named` half) |
+| M2 | news `state` conjunct removed | AC1 (f) |
+| M3 | news Pariwar binding → `` sql`c.pariwar_id` `` (tautology) | AC1 (d), AC1 f-d |
+| M4 | news conjunct → an any-claim `NOT EXISTS` (no release — the `namedByClaimSql` shape) | AC1 (c) |
+| M5 | survey fast-path conjunct removed | AC2 (a) |
+| M6 | survey geo-path conjunct removed | AC2 `state` |
+| M7 | survey Pariwar binding → `c.pariwar_id` | AC2 (d), AC2 state-d |
+| M8 | survey conjunct → any-claim (no release) | AC2 (c) |
+| M9 | renewal `if (deathReported)` guard → `false` | AC3 (a) |
+| M10 | `deathReported` recorded right after the death read (before the switch) | AC3 (b), AC3 (d) |
+| M11 | renewal death answer OR an any-claim read (no release) | AC3 (c) |
+| M12 | jobs info line without `deathReported` | the new `console.info` leg |
+| M13 | jobs return object without `deathReported` | the R15 `toEqual` leg |
+| M14 | lock-in abort fix reverted (`lastStarted !== null` back) | both R2-P6 legs |
+| M15 | lock-in ring line reverted (`: lastStarted`) | the `startAfter` leg |
+
+CONTROLS (⛔ "proven RED"): AC1 (e)'s subject half; AC3 (b)'s "no reminder" half. Two legs beyond the AC list, added so each arm's own
+Pariwar binding has a superuser leg: AC1 f-d (news `state` arm) and AC2 state-d (survey geo path) — both RED under M3 / M7.
+
+**EXPLAIN (Task 5.2)** — `postgres` 16.16 (`twt-3-14a-pg`), as the superuser (the jobs worker's BYPASSRLS posture) inside a
+`SET LOCAL app.pariwar_id` transaction, `jit = off`, after `ANALYZE`; fixture in the same transaction, ROLLED BACK (the container keeps
+no rows): 12,000 members in the target Pariwar (10,000 `active`, 2,000 `active-in-grace`) + 10,000 in a second Pariwar; 162 claims in
+the target Pariwar (325 in all), 50 released by `member_found_innocent`. The news `members-all` query with the conjunct:
+`Hash Anti Join` (members × claims) over `Index Scan using members_pariwar_id_idx`, the inner `NOT EXISTS` a `Hash Right Anti Join`
+(findings × claims) — both `NOT EXISTS` PULLED UP into anti-joins, no SubPlan; 11,888 rows; shared hit 179; planning 0.72 ms,
+**execution 4.9 ms**. At this claim count the planner seq-scans `claims` (325 rows) rather than `claims_deceased_member_id_idx`; the
+index is there for when the table grows. ⛔ An index added (no evidence for one).
+
+**Gates (Task 5.3).** `turbo run typecheck lint` for `@twt/domain` + `@twt/jobs` (and their dependencies): 22/22. Domain UNIT suite
+(`env -u DATABASE_URL vitest run` — loads the whole barrel at runtime, so an import cycle would show): 258 files passed, 4,796 tests,
+0 failed. N1 fence `erasure-and-death-report-fence.test.ts`: 26/26, allow-list UNEDITED. Jobs unit suite: 70 files, 1,633 tests, 0 failed.
+Live neighbours on :5489: `packages/domain/tests/integration/{member,claim,news-blog,surveys,member-geo}/` — 143 files, 1,916 tests,
+0 failed; `apps/jobs` `member-renewal*`, `member-lock-in*`, `scheduler/news*`, `scheduler/survey*` — 6 files, 50 tests, 0 failed.
+
+**`ci:local` (Task 5.4)** on `266136b1`, a FRESH `postgres:16.16-alpine` (`twt-3-14a-ci`, :5490, 237 migrations): **40 / 42** — every
+static job and every gate green (incl. `friction-budget` — no disposition block needed — `microcopy`, `domain-invariants`,
+`member-state-invariant`, `governance-boundary`). Two reds, ONE test each, neither in a file this branch touches (`git diff --stat
+25a534b4..HEAD -- apps/mobile apps/api` is empty):
+- `test (unit)` — `apps/mobile` `field-worker-people-render.test.ts` "[hi] the name whole; the SEVEN steps …" (element not found — the
+  render had not landed): the SAME file 3.14 recorded as a machine-load red. Alone ×3: 36/36 each.
+- `integration-tests` — `apps/api` `medical/medical-disclose.spec.ts` "AC1/AC2/AC3/AC6 … no PII" (:271): it asserts the stored
+  `disclosed_conditions_ciphertext` does not CONTAIN the plaintext `'ckd'` — and this run's random base64 ciphertext held `ckd` by
+  chance (`…dCRFJGckdKVVJVU…`). A probabilistic test defect (any random envelope can contain a 3-letter run), pre-existing and outside
+  this story; alone ×3 on :5490: 21/21 each. NOT fixed here (no Task maps to it) — reported to BigDev for a deferred item.
+GitHub `ci.yml` on the PR tip remains the judge (Task 6).
 
 ### Completion Notes List
 
@@ -548,15 +617,53 @@ whatever else holds; whether a member both reported and removed stays counted he
   (*"note sent"*); no ruling yet. Non-blocking — the build proceeds on A; a B or C ruling changes AC1–AC3 (amend the story first).
 - 2026-12-13 — RULED: `-590` (Trustee-ratified, DR + KB) — option A, as built. No AC or Task changes; the Policy-meaning sentence now rests on the
   ruling for these three surfaces. Next: Task 1.
+- 2026-12-13 — **Tasks 1–5.3 BUILT** (`bmad-dev-story 3.14a`; code commit `266136b1`):
+  - AC1 / AC2 — news dispatch (`members-all` and `state` arms) and survey dispatch (fast path and geo path) each add
+    `` noStandingDeathReportSql(sql`"members"."pariwar_id"`, sql`"members"."member_id"`) `` as its OWN element of `and(…)` (a call-time
+    helper in each file, the `directory-read.ts` `NOT_DECEASED` shape — ⛔ a module-load constant). The survey header's "ONE AUTHORITY"
+    now says the notified set is a SUBSET of what the read shows, with a list that row `3-14b` can extend. ⛔ `isMemberInSurveyAudience`,
+    the state lists, the read surfaces, a moderation word.
+  - AC3 — the renewal tick keeps `lockAndReadDeathReport`'s answer; step (3)'s offset loop pushes no reminder for a standing report and
+    lists the member in the NEW `RenewalTickResult.deathReported`. The scan, the pre-classification, the read order, the marker, the
+    switch and the one transition per tick are unchanged.
+  - AC4 — `deathReported` count on the jobs info line AND the worker's return object; the header's "⛔ an alarm for …" sentence names it.
+  - AC5 / AC6 — `death-report.ts`'s caller list and `death-report-lock.ts`'s renewal-tick clause (the lock-in clause kept); the news
+    header and state-list doc, the renewal header steps (b) and (f), the `RenewalTickResult` doc. No SQL copy, no
+    `'member_found_innocent'` literal outside `death-report.ts` in `src`; the N1 fence passes unedited.
+  - AC7 (DL2 A) — the lock-in tick: an already-aborted job starts no candidate; a tick that started none returns the `startAfter` it was
+    given; four doc comments corrected; R2-P6 rewritten (the next tick now finishes all three), a `startAfter` leg added.
+  - Proofs: every new leg red-first; 15 mutants, each RED on its target legs (Debug Log); EXPLAIN 4.9 ms at 12k members, both
+    `NOT EXISTS` as anti-joins, no index; typecheck, lint, the domain unit suite, the jobs suite and the touching live suites green.
+  - Task 6 (push, PR, landing, the AC8 "Landing only" records) waits for code review, as in 3.14 / 3.19. ⛔ "Closed by" written
+    anywhere — closure is at landing only.
+- 2026-12-13 — Task 5.4: `ci:local` 40/42 on a fresh container; the two reds are one test each in files this branch does not touch
+  (a mobile load-timing red; a medical "no PII" leg that fails when random ciphertext happens to contain `ckd`), each 3/3 alone
+  (Debug Log). Story → **review**; ledger `2026-12-13s`; row in-progress → review. Next: `bmad-code-review 3.14a` (a different model
+  recommended), then Task 6.
 
 ### File List
 
 - `_bmad-output/implementation-artifacts/3-14a-reported-dead-member-skipped-by-news-surveys-renewal.md` (NEW — this story)
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` — ledgers `2026-12-13l` … `p`; row `3-14a` backlog → ready-for-dev → in-progress; dated lines in the 3-14a, 3-14b, 3-19a blocks
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` — ledgers `2026-12-13l` … `s`; row `3-14a` backlog → ready-for-dev → in-progress → review; dated lines in the 3-14a, 3-14b, 3-19a blocks
 - `.decision-log.md` — `2026-12-13-589` (committed alone `00523fe4`)
 - `_bmad-output/implementation-artifacts/deferred-work.md` — Task 0.5 lines; NEW section "Deferred from: Story 3.14a"
 - `docs/launch-gate-inventory/inventory-roster.md` — Row 59 pointer; Row 66 (g); Row 67 (f)
 - `_bmad-output/planning-artifacts/epics.md` — Story 3.14a block
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-13-3-14a-member-wrongly-reported-dead.md` (NEW — the 3.14a-P1 note; RULED block)
+- Code (commit `266136b1`):
+  - `packages/domain/src/news-blog/audience.ts` — the conjunct in both arms; header + state-list doc (AC1, AC6)
+  - `packages/domain/src/surveys/read.ts` — the conjunct on both paths; the "ONE AUTHORITY" header (AC2)
+  - `packages/domain/src/member/renewal-scheduler.ts` — the death answer kept; reminders withheld; `deathReported`; header (AC3, AC6)
+  - `packages/domain/src/member/lock-in-expiry.ts` — the abort guard, the ring line, four docs (AC7)
+  - `packages/domain/src/claim/death-report.ts`, `packages/domain/src/claim/death-report-lock.ts` — header comments only (AC5)
+  - `apps/jobs/src/member-renewal-lifecycle.ts` — `deathReported` on the info line and the return object; header (AC4)
+- Tests (commit `266136b1`):
+  - `packages/domain/tests/integration/news-blog/news-blog.spec.ts` — AC1 (a)–(e)
+  - `packages/domain/tests/integration/member-geo/news-blog-state-audience.spec.ts` — AC1 (f), f-d
+  - `packages/domain/tests/integration/surveys/surveys.spec.ts` — AC2 (a), (c), (d), `state`, state-d
+  - `packages/domain/tests/integration/member/renewal-death-report.spec.ts` (NEW) — AC3 (a)–(d)
+  - `packages/domain/tests/integration/member/lock-in-expiry.spec.ts` — R2-P6 rewritten; the `startAfter` leg (AC7)
+  - `apps/jobs/tests/member-renewal-lifecycle-wrapper.test.ts` — `emptyResult()`, the R15 leg, a `console.info` leg (AC4)
 
 ## Change Log
 
@@ -568,4 +675,6 @@ whatever else holds; whether a member both reported and removed stays counted he
 | 2026-12-13 | v1.3 | Task 0.3 (Niyamavali: silent; R10(B), R7(G), §1.2 / §3.3 consistent) and Task 0.4 (decision `2026-12-13-589`, author-commit, committed alone `00523fe4`) done. |
 | 2026-12-13 | v1.6 | The Panel ruled the note: **A** (`-590`, Trustee-ratified, DR + KB, *"by DR and KB / option A"*) — as built; no AC changes. `3.14a-P1` closed by `-590`; roster Row 66 (g) and Row 67 (f) MET; the note's ruling block. |
 | 2026-12-13 | v1.5 | DL3 (B)'s Panel note written (`8783167b`, from the template — one question A / B / C, our reading A, no new member words) and SENT by BigDev (*"note sent"*); ⛔ ruled. Dated lines: `3.14a-P1`, roster Row 66 (g), Row 67 (f). The build proceeds on A. |
+| 2026-12-13 | v1.8 | Task 5.4: `ci:local` 40/42 on a fresh `postgres:16.16-alpine` — two single-test reds outside this branch's files (mobile load timing; the medical "no PII" leg vs a random ciphertext containing `ckd`), each 3/3 alone. Status → review; ledger `2026-12-13s`. |
+| 2026-12-13 | v1.7 | **Built** (`bmad-dev-story 3.14a`, code `266136b1`): Tasks 1–4 and 5.1–5.3 — news and survey dispatch skip a member whose death report stands (both arms / both paths, the ONE predicate); the renewal tick withholds the reminders and lists them in `deathReported` (marker, grace and lapse unchanged); the jobs glue counts it without an alarm; the lock-in tick's already-aborted guard and ring position (DL2 A). 21 new or rewritten legs red-first; 15 mutants RED on their targets; EXPLAIN 4.9 ms at 12k members (anti-joins, no index); the N1 fence unedited. Task 5.4 (`ci:local`) running; Task 6 waits for code review. |
 | 2026-12-13 | v1.4 | Task 0 complete: Task 0.5 records (deferred-work `3.14a-P1`, `-D1..D3` and in-progress lines; roster Row 66 (g), Row 67 (f), Row 59 pointer; row blocks), Task 0.6 `epics.md` block, Task 0.7 ledger `2026-12-13p`; Status → in-progress. |

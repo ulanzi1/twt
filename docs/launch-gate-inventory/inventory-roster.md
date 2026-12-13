@@ -1500,6 +1500,7 @@ observes these.
     `3ff898a1`, 2026-11-28). So (e)'s P3 A part stands as "ruled and built by reading; not yet proven by a leg", and is not "MET by a leg"
     ([[feedback_closure_language_precision]]). P1 A and P2 A are not touched by this line.
   - **2026-12-13 — Story 3.19 ([`-587`](../../.decision-log.md#decision-2026-12-13-587) item 10; BigDev at Task 0.2: *"Row 59 + deploy leg"*): the recipe's first fee-required flip in any Pariwar now ALSO waits on Row 67 (a) and (b)** — Story 3.19 landed (the membership year, `-585` item 6), and the Panel's answers on what one payment buys. A pointer, the criteria above unchanged; the legs live in Row 67.
+  - **2026-12-13 — Story 3.19, code review round 2 (finding R5): the first fee-required flip in any Pariwar ALSO waits on Row 67 (e)** — `deferred-work.md` `3.19-D2` (a joining-route payment from grace or lapse moves `P` but not the state) fixed or knowingly accepted by BigDev. A pointer, the criteria above unchanged; the leg lives in Row 67.
 
 ### Row 60 — `joining-wait-claim-check`
 
@@ -2269,4 +2270,15 @@ a production build, the browser console (⛔ captured), the member app.
   - **2026-12-13 — (c) MET** ([`-588`](../../.decision-log.md#decision-2026-12-13-588)): the Panel ruled **Q1 A** — the year starts the day a member has joined and their
     identity is confirmed; `-585` confirmed (its item 7 discharged); no rework row. Still OPEN: (a) (Story 3.19 landed) and (d) (the EXPLAIN). Row 59's
     recipe now waits on (a) alone of its two Row 67 legs.
+  - **2026-12-13 — code review round 2 of Story 3.19 (finding R5; wording corrected in round 3, R16): leg (e) ADDED — a pre-existing gap that carried a go-live trigger but no leg.** `deferred-work.md`
+    `3.19-D2` (*a joining-route payment from `active-in-grace` or `lapsed-unpaid` moves `P` but not the state*) is recorded with the trigger "before any Pariwar makes the
+    fee required", owner BigDev, yet this row listed it only under "owned by other rows", and Row 59's recipe waited only on (a) and (b) — so the trigger was prose a first
+    fee-required flip could walk past. What it is: the joining Confirm stores a receipt from any state past lock-in and appends no event. A member in grace who pays through
+    that route is `paid-in-grace` — they stay `active-in-grace` through the whole year they paid for, never returned to `active` as the renewal route would have, and are
+    lapsed at `G_2 + 91 d`, the same date as anyone who does not pay again; a member in `lapsed-unpaid` who pays that way stays lapsed (Story 3.19 counts and alarms the grace
+    case — `paidInGrace` — and ⛔ fixes either). **(e)** ⏳ OPEN — owner BigDev, recorded here: `3.19-D2` fixed for BOTH arms (the joining route returns a member in grace or in
+    lapse to `active`, as the renewal route does) — before the first Pariwar is made fee-required. ⚠ If an arm is to be LEFT as it is: the grace arm is a state label, BigDev's
+    call with the reason recorded here; the lapsed arm is what a member who has paid is owed (Q3 A: a payment after a lapse buys the rest of that year), so leaving it is a
+    question for the Panel (§0), not an owner's acceptance. The criteria above are unedited: this row is now ALL FIVE. Row 59's recipe now waits on (a) and (e). ⛔ Not met by
+    anything yet; ⛔ nothing is blocked today (nothing is in production, and while the fee is optional nobody is graced or lapsed).
 

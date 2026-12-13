@@ -11,6 +11,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { claim as claimDomain, ids, member as memberDomain } from '@twt/domain';
+import { shiftMemberHistory } from '@twt/domain/src/test-utils/membership-year-seed.js';
 import { describe, expect, it } from 'vitest';
 
 import { signAccessToken } from '../../../src/modules/auth/member/tokens.js';
@@ -179,7 +180,7 @@ describe.skipIf(!hasDatabase)('Story 3.14 — the lock-in ends end to end on the
     }
   });
 
-  it("⭐ a payer's Confirm (fee required) ⇒ active; then, with `valid_through` back-dated, the 3.8 tick graces them (renewal is reachable)", async () => {
+  it("⭐ a payer's Confirm (fee required) ⇒ active; the receipt's own `valid_through` back-dated ALONE does nothing; the WHOLE history shifted a year ⇒ the 3.8 tick graces them", async () => {
     const t = await createTestApp({ env: VPA_ENV });
     try {
       const { memberId, pariwarId } = await readyMember(t, 'aadhaar_kyc');
@@ -188,7 +189,13 @@ describe.skipIf(!hasDatabase)('Story 3.14 — the lock-in ends end to end on the
       expect((await tick(t, pariwarId)).expiredActive).toEqual([memberId]);
       expect(await stateOf(t, memberId, pariwarId)).toBe('active');
 
-      // (iii) Grace — the receipt the real Confirm wrote, its horizon moved 2 days into the past.
+      // ⚠ A STUB of the fee switch: `true` for THIS Pariwar only. The 3.8 scan is scoped to it too (`pariwarIds`, the TEST SEAM —
+      // review R2-P8: the live suites run in parallel and an unscoped tick would move other files' back-dated members). The
+      // real reader is `createJoiningFeeRequiredReader` in `apps/jobs`.
+      const isFeeRequired: memberDomain.FeeRequiredReader = async (_tx, _client, pid) => String(pid) === pariwarId;
+
+      // ⭐ Story 3.19 (AC13) — the receipt's OWN horizon moved 2 days into the past is now a NO-OP: the tick reads the membership
+      // year (anchor + fold), ⛔ the receipt column.
       const c = await t.pool.connect();
       try {
         await c.query('BEGIN');
@@ -199,10 +206,12 @@ describe.skipIf(!hasDatabase)('Story 3.14 — the lock-in ends end to end on the
       } finally {
         c.release();
       }
-      // ⚠ A STUB of the fee switch: `true` for THIS Pariwar only. The 3.8 scan is scoped to it too (`pariwarIds`, the TEST SEAM —
-      // review R2-P8: the live suites run in parallel and an unscoped tick would move other files' back-dated members). The
-      // real reader is `createJoiningFeeRequiredReader` in `apps/jobs`.
-      const isFeeRequired: memberDomain.FeeRequiredReader = async (_tx, _client, pid) => String(pid) === pariwarId;
+      await memberDomain.runRenewalLifecycleTick(t.pool, new Date(), { isFeeRequired, pariwarIds: [pariwarId] });
+      expect(await stateOf(t, memberId, pariwarId)).toBe('active');
+
+      // (iii) Grace — the member's WHOLE history (events, `identity_verified_at`, the receipt's `paid_at`) shifted back a year and
+      // two days (⛔ the anchor alone — the receipt's real `paid_at` would then sit in year 2), the tick at the REAL now.
+      await shiftMemberHistory(t.pool, memberId, 367);
       await memberDomain.runRenewalLifecycleTick(t.pool, new Date(), { isFeeRequired, pariwarIds: [pariwarId] });
       expect(await stateOf(t, memberId, pariwarId)).toBe('active-in-grace');
     } finally {
@@ -266,6 +275,159 @@ describe.skipIf(!hasDatabase)('Story 3.14 — the lock-in ends end to end on the
       // AFTER — the cache was dropped by the events_log trigger (0036): a stale cache would still say the "before" values.
       expect(await read(v)).toEqual({ isValid: true, isAssignable: true, isActive: true });
       expect(await read(u)).toEqual({ isValid: false, isAssignable: false, isActive: false });
+    } finally {
+      await teardown(t);
+    }
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// ⭐ Story 3.19 (AC13) — the membership year END TO END on the real producers: the real joining routes, the real 3.14 tick, the
+// real renewal tick and the real renew/confirm. Time is moved ONLY by shifting a member's WHOLE history back (`shiftMemberHistory`
+// — events, `identity_verified_at`, every receipt's `paid_at`; triggers off) and every tick runs at the REAL now (a future `now`
+// would break the once-per-P marker). The fee switch is a per-Pariwar STUB (the real reader lives in `apps/jobs`).
+// ⚠ (a)'s DigiLocker identity is the `readyMember('aadhaar_kyc')` profile inserted directly (V stamped by the 0237 trigger at
+// insert), ⛔ the fixture DigiLocker provider route — recorded in the story's Debug Log.
+// ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+describe.skipIf(!hasDatabase)('Story 3.19 — the membership year end to end (AC13)', { timeout: 90_000 }, () => {
+  const required = (pariwarId: string): memberDomain.FeeRequiredReader => async (_tx, _c, pid) => String(pid) === pariwarId;
+  const optional: memberDomain.FeeRequiredReader = async () => false;
+  const renewalTick = (t: TestApp, pariwarId: string, isFeeRequired: memberDomain.FeeRequiredReader) =>
+    memberDomain.runRenewalLifecycleTick(t.pool, new Date(), { isFeeRequired, pariwarIds: [pariwarId] });
+
+  async function firstLockIn(t: TestApp, memberId: string): Promise<Date> {
+    const r = await t.pool.query<{ at: Date }>(
+      `SELECT occurred_at AS at FROM events_log WHERE stream_id = $1 AND event_type = 'member.lock_in_entered' ORDER BY event_version LIMIT 1`,
+      [memberId],
+    );
+    return r.rows[0]!.at;
+  }
+  async function verifiedAt(t: TestApp, memberId: string): Promise<Date | null> {
+    const r = await t.pool.query<{ v: Date | null }>(`SELECT identity_verified_at AS v FROM member_kyc_profiles WHERE member_id = $1`, [memberId]);
+    return r.rows[0]?.v ?? null;
+  }
+  async function paidAt(t: TestApp, memberId: string): Promise<Date> {
+    const r = await t.pool.query<{ p: Date }>(`SELECT paid_at AS p FROM vyawastha_shulk_receipts WHERE member_id = $1 ORDER BY paid_at LIMIT 1`, [memberId]);
+    return r.rows[0]!.p;
+  }
+  const countOf = async (t: TestApp, memberId: string, type: string) =>
+    Number((await t.pool.query<{ n: string }>(`SELECT count(*) AS n FROM events_log WHERE stream_id = $1 AND event_type = $2`, [memberId, type])).rows[0]!.n);
+
+  it('(a) a DigiLocker payer: A = L, P = G_1; a year on ⇒ active ⇒ grace; a renewal payment ⇒ active and P = G_2 (the anniversary did not move)', async () => {
+    const t = await createTestApp({ env: VPA_ENV });
+    try {
+      const { memberId, pariwarId } = await readyMember(t, 'aadhaar_kyc');
+      await join(t, 'payer', memberId, pariwarId);
+      const L = await firstLockIn(t, memberId);
+      expect((await verifiedAt(t, memberId))!.getTime()).toBeLessThanOrEqual(L.getTime()); // V before L ⇒ A = L
+      const status0 = await call(t, 'GET', `${BASE}/renewal-status`, memberId, pariwarId);
+      expect(status0.body['paid_through']).toBe(memberDomain.addMembershipYears(L, 1).toISOString());
+
+      await shiftMemberHistory(t.pool, memberId, 367);
+      expect((await tick(t, pariwarId)).expiredActive).toEqual([memberId]);
+      await renewalTick(t, pariwarId, required(pariwarId));
+      expect(await stateOf(t, memberId, pariwarId)).toBe('active-in-grace');
+
+      const shiftedL = await firstLockIn(t, memberId);
+      const intent = await call(t, 'POST', `${BASE}/renew/intent`, memberId, pariwarId, {});
+      const renewed = await call(t, 'POST', `${BASE}/renew/confirm`, memberId, pariwarId, { tr: String(intent.body['tr']), utr: nextUtr() });
+      expect(renewed.status).toBe(200);
+      expect(await stateOf(t, memberId, pariwarId)).toBe('active');
+      const status1 = await call(t, 'GET', `${BASE}/renewal-status`, memberId, pariwarId);
+      expect(status1.body['paid_through']).toBe(memberDomain.addMembershipYears(shiftedL, 2).toISOString());
+    } finally {
+      await teardown(t);
+    }
+  });
+
+  it('(b) a typed-in payer confirmed by staff N days into lock-in: A = the confirmation, P = A + 1 y — N days after the payment-anchored date; a year on ⇒ active ⇒ grace', async () => {
+    const t = await createTestApp({ env: VPA_ENV });
+    try {
+      const N = 5;
+      const { memberId, pariwarId } = await readyMember(t, 'self_declared');
+      await join(t, 'payer', memberId, pariwarId);
+      await shiftMemberHistory(t.pool, memberId, N); // the joining N days ago; still inside the 15-day lock-in
+      expect(await stateOf(t, memberId, pariwarId)).toBe('lock-in');
+      const status0 = await call(t, 'GET', `${BASE}/renewal-status`, memberId, pariwarId);
+      expect(status0.body['paid_through']).toBeNull(); // paid, but no year yet
+
+      // Staff confirm at the REAL now (⛔ producing N by moving identity_verified_at).
+      const scopeTx = await openScopeTx(t.deps, pariwarId);
+      try {
+        await memberDomain.recordIdentityValidation(scopeTx.client, {
+          memberId: ids.memberId(memberId),
+          pariwarId: ids.pariwarId(pariwarId),
+          outcome: 'confirmed',
+          evidenceKind: 'photo_id_in_person',
+          documentKind: 'voter_id',
+          notConfirmedReason: null,
+          noteCiphertext: null,
+          actorId: randomUUID(),
+          actorDisplay: 'Asha District Admin',
+          route: 'in_person',
+        });
+        await closeScopeTx(scopeTx, true);
+      } catch (err) {
+        await closeScopeTx(scopeTx, false);
+        throw err;
+      }
+      const V = (await verifiedAt(t, memberId))!;
+      const status1 = await call(t, 'GET', `${BASE}/renewal-status`, memberId, pariwarId);
+      expect(status1.body['paid_through']).toBe(memberDomain.addMembershipYears(V, 1).toISOString());
+      // N days after the payment-anchored `paid_at + 1 y`, computed from the SHIFTED paid_at (⛔ the receipt's own column).
+      const paymentAnchored = memberDomain.addMembershipYears(await paidAt(t, memberId), 1);
+      const diffDays = (new Date(String(status1.body['paid_through'])).getTime() - paymentAnchored.getTime()) / (24 * 60 * 60 * 1000);
+      expect(diffDays).toBeGreaterThan(N - 0.01);
+      expect(diffDays).toBeLessThan(N + 0.01);
+
+      await shiftMemberHistory(t.pool, memberId, 367);
+      expect((await tick(t, pariwarId)).expiredActive).toEqual([memberId]);
+      await renewalTick(t, pariwarId, required(pariwarId));
+      expect(await stateOf(t, memberId, pariwarId)).toBe('active-in-grace');
+    } finally {
+      await teardown(t);
+    }
+  });
+
+  it('(c) a typed-in payer NEVER confirmed: never a renewal candidate; status all-null with everPaid = true', async () => {
+    const t = await createTestApp({ env: VPA_ENV });
+    try {
+      const { memberId, pariwarId } = await readyMember(t, 'self_declared');
+      await join(t, 'payer', memberId, pariwarId);
+      await shiftMemberHistory(t.pool, memberId, 400);
+      expect((await tick(t, pariwarId)).expiredPendingValid).toEqual([memberId]);
+      const r = await renewalTick(t, pariwarId, required(pariwarId));
+      expect(r.scanned).toBe(0);
+      const scopeTx = await openScopeTx(t.deps, pariwarId);
+      try {
+        const status = await memberDomain.getVyawasthaShulkStatus(scopeTx.tx, ids.pariwarId(pariwarId), ids.memberId(memberId), new Date());
+        expect(status).toEqual({ paidThrough: null, everPaid: true, daysUntilGraceEnds: null, inRenewalGrace: false, graceRemainingDays: null });
+      } finally {
+        await closeScopeTx(scopeTx, false);
+      }
+    } finally {
+      await teardown(t);
+    }
+  });
+
+  it('(d) fee OPTIONAL: a payer who does not pay again gets the Day-0 marker ONCE (at G_1) and nothing at the next anniversary; ⛔ grace, ⛔ reminder', async () => {
+    const t = await createTestApp({ env: VPA_ENV });
+    try {
+      const { memberId, pariwarId } = await readyMember(t, 'aadhaar_kyc');
+      // A payer's Confirm where the fee is OPTIONAL (no switch row) — their Confirm is their Submit.
+      const intent = await call(t, 'POST', `${BASE}/intent`, memberId, pariwarId, {});
+      const confirm = await call(t, 'POST', `${BASE}/confirm`, memberId, pariwarId, { tr: String(intent.body['tr']), utr: nextUtr() });
+      expect(confirm.status).toBe(200);
+      await shiftMemberHistory(t.pool, memberId, 383); // a year and the lock-in past
+      expect((await tick(t, pariwarId)).expiredActive).toEqual([memberId]);
+      const r1 = await renewalTick(t, pariwarId, optional);
+      expect(await countOf(t, memberId, 'member.valid_through_reached')).toBe(1);
+      await shiftMemberHistory(t.pool, memberId, 366); // the SECOND anniversary passed — P is still G_1
+      const r2 = await renewalTick(t, pariwarId, optional);
+      expect(await countOf(t, memberId, 'member.valid_through_reached')).toBe(1);
+      expect(await countOf(t, memberId, 'member.grace_entered')).toBe(0);
+      expect([...r1.remindersDue, ...r2.remindersDue]).toEqual([]);
+      expect(await stateOf(t, memberId, pariwarId)).toBe('active');
     } finally {
       await teardown(t);
     }

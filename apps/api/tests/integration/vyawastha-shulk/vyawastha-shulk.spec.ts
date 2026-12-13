@@ -586,7 +586,66 @@ describe.skipIf(!hasDatabase)('Vyawastha Shulk — E2E (:5433)', () => {
       const after = await inject(t, 'GET', '/api/v1/member/vyawastha-shulk/status', { token: tok });
       expect(after.body.paid).toBe(true);
       expect(after.body.lockInEntered).toBe(true);
-      expect(after.body.validThrough).toBeDefined();
+      // ⭐ Story 3.19 (AC9) — `validThrough` is P, the membership year's paid-through date: this typed-in member's identity is
+      // NOT confirmed (no verified profile), so there is no year yet ⇒ undefined, although they paid.
+      expect(after.body.validThrough).toBeUndefined();
+
+      // Staff confirm the identity (the profile becomes verified — the 0237 trigger stamps `identity_verified_at`) ⇒ a year:
+      // A = max(lock-in start, V) = V, and P = A + 1 calendar year.
+      await t.pool.query(
+        `INSERT INTO member_kyc_profiles (member_id, pariwar_id, name_ciphertext, dob_ciphertext, verification_strength, source, trustee_verified)
+         VALUES ($1, $2, 'enc:v1:name', 'enc:v1:dob', 'self_declared', 'manual', true)`,
+        [memberId, pariwarId],
+      );
+      const v = await t.pool.query<{ v: Date; l: Date }>(
+        `SELECT k.identity_verified_at AS v,
+                (SELECT occurred_at FROM events_log WHERE stream_id = $1 AND event_type = 'member.lock_in_entered' ORDER BY event_version LIMIT 1) AS l
+           FROM member_kyc_profiles k WHERE k.member_id = $1`,
+        [memberId],
+      );
+      const anchor = new Date(Math.max(v.rows[0]!.v.getTime(), v.rows[0]!.l.getTime()));
+      const confirmed = await inject(t, 'GET', '/api/v1/member/vyawastha-shulk/status', { token: tok });
+      expect(confirmed.body.validThrough).toBe(memberDomain.addMembershipYears(anchor, 1).toISOString());
+    } finally {
+      await teardown(t);
+    }
+  });
+
+  it('⭐ Story 3.19 DL7 (B): the joining Confirm’s receipt insert takes the claim INTAKE key first — it queues behind a holder', async () => {
+    const t = await createTestApp({ env: VPA_ENV });
+    try {
+      const { memberId, pariwarId } = await seedMemberPendingFee(t);
+      await seedAllGateFacts(t, pariwarId, memberId);
+      const tok = token(t, memberId, pariwarId);
+      const intent = await inject(t, 'POST', '/api/v1/member/vyawastha-shulk/intent', { token: tok });
+      const key = claimDomain.intakeAdvisoryLockKey(ids.pariwarId(pariwarId), ids.memberId(memberId));
+      const u = BigInt.asUintN(64, key);
+      const holder = await t.pool.connect();
+      try {
+        await holder.query('BEGIN');
+        await holder.query('SELECT pg_advisory_xact_lock($1)', [key.toString()]);
+        const pending = inject(t, 'POST', '/api/v1/member/vyawastha-shulk/confirm', {
+          payload: { tr: String(intent.body.tr), utr: goodUtr }, token: tok,
+        });
+        for (let i = 0; ; i += 1) {
+          const w = await t.pool.query<{ n: string }>(
+            `SELECT count(*) AS n FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND classid = $1::oid AND objid = $2::oid AND objsubid = 1`,
+            [Number((u >> 32n) & 0xffffffffn), Number(u & 0xffffffffn)],
+          );
+          if (Number(w.rows[0]!.n) === 1) break;
+          if (i > 400) throw new Error('the joining confirm never queued on the intake key');
+          await new Promise((r) => setTimeout(r, 25));
+        }
+        const none = await t.pool.query(`SELECT 1 FROM vyawastha_shulk_receipts WHERE member_id = $1`, [memberId]);
+        expect(none.rowCount).toBe(0); // nothing written while it waits
+        await holder.query('COMMIT');
+        const res = await pending;
+        expect(res.status).toBe(200);
+        expect(res.body.lockInEntered).toBe(true);
+      } finally {
+        await holder.query('ROLLBACK').catch(() => undefined);
+        holder.release();
+      }
     } finally {
       await teardown(t);
     }

@@ -9,13 +9,19 @@
 //     lapsed-unpaid → active; renew early from active → stays active; idempotent re-confirm on the
 //     same `tr`; a non-renewable (pending-fee) member → 409.
 //
+// ⭐ Story 3.19 — every date is the MEMBERSHIP YEAR's paid-through date P (`member/membership-year.ts`; ⛔ a receipt's own
+// `valid_through`, DL4): a post-joining member is seeded WITH an anchor (`seedMembershipYearMember` — a DigiLocker joiner who paid
+// on joining day, one year before the chosen P), and an early renewal is a PREPAYMENT (P moves to the next anniversary). DL7 (B):
+// `renewConfirm` takes the claim intake key first — a leg holds the key and proves the confirm queues on it.
+//
 // Members are SEEDED directly via projectMemberState (committed; superuser bypasses RLS) + a receipt
 // row at a chosen valid_through. Assert MEMBERSHIP not counts (own-committing writers accumulate rows);
 // each test uses a fresh member so per-stream event/receipt counts stay deterministic.
 
 import { randomUUID } from 'node:crypto';
 
-import { ids, member as memberDomain } from '@twt/domain';
+import { claim as claimDomain, ids, member as memberDomain } from '@twt/domain';
+import { seedMembershipYearMember } from '@twt/domain/src/test-utils/membership-year-seed.js';
 import { describe, expect, it } from 'vitest';
 
 import { signAccessToken } from '../../../src/modules/auth/member/tokens.js';
@@ -55,7 +61,15 @@ async function seedMember(
   t: TestApp,
   target: SeedState,
   validThrough?: Date,
-): Promise<{ memberId: string; pariwarId: string }> {
+): Promise<{ memberId: string; pariwarId: string; joinedAt?: Date }> {
+  if (target !== 'pending-fee' && validThrough) {
+    // ⭐ Story 3.19 — a membership year paid through ≈ `validThrough`: L one calendar year before, V before L (A = L), paid at L.
+    const joinedAt = new Date(validThrough);
+    joinedAt.setUTCFullYear(joinedAt.getUTCFullYear() - 1);
+    const seeded = await seedMembershipYearMember(t.pool, { state: target, joinedAt, payments: [joinedAt] });
+    expect(seeded.state).toBe(target);
+    return { memberId: seeded.memberId, pariwarId: seeded.pariwarId, joinedAt };
+  }
   const memberId = randomUUID();
   const pariwarId = randomUUID();
   const scopeTx = await openScopeTx(t.deps, pariwarId);
@@ -139,14 +153,16 @@ describe.skipIf(!hasDatabase)('Vyawastha Shulk renewal — E2E (:5433)', () => {
     const t = await createTestApp({ env: VPA_ENV });
     try {
       const validThrough = new Date(Date.now() + 10 * DAY_MS);
-      const { memberId, pariwarId } = await seedMember(t, 'active', validThrough);
+      const { memberId, pariwarId, joinedAt } = await seedMember(t, 'active', validThrough);
+      // Story 3.19 (DL4) — the receipt's OWN valid_through pushed a year out: the status must not move.
+      await t.pool.query(`UPDATE vyawastha_shulk_receipts SET valid_through = valid_through + interval '1 year' WHERE member_id = $1`, [memberId]);
       const res = await inject(t, 'GET', '/api/v1/member/vyawastha-shulk/renewal-status', {
         token: token(t, memberId, pariwarId),
       });
       expect(res.status).toBe(200);
       expect(res.body.in_renewal_grace).toBe(false);
       expect(res.body.grace_remaining_days).toBeNull();
-      expect(res.body.paid_through).toBeTypeOf('string');
+      expect(res.body.paid_through).toBe(memberDomain.addMembershipYears(joinedAt!, 1).toISOString());
       // boundary = validThrough + 91d = now + 101d → ~101 days until lapse.
       expect(Number(res.body.days_until_lapse)).toBeGreaterThan(99);
       expect(Number(res.body.days_until_lapse)).toBeLessThanOrEqual(101);
@@ -225,7 +241,7 @@ describe.skipIf(!hasDatabase)('Vyawastha Shulk renewal — E2E (:5433)', () => {
     const t = await createTestApp({ env: VPA_ENV });
     try {
       const validThrough = new Date(Date.now() - 30 * DAY_MS);
-      const { memberId, pariwarId } = await seedMember(t, 'active-in-grace', validThrough);
+      const { memberId, pariwarId, joinedAt } = await seedMember(t, 'active-in-grace', validThrough);
       const tok = token(t, memberId, pariwarId);
 
       const intent = await inject(t, 'POST', '/api/v1/member/vyawastha-shulk/renew/intent', { token: tok });
@@ -245,13 +261,17 @@ describe.skipIf(!hasDatabase)('Vyawastha Shulk renewal — E2E (:5433)', () => {
       expect(await memberState(t, memberId)).toBe('active');
       const types = await eventTypes(t, memberId);
       expect(types.filter((e) => e === 'member.lock_in_entered').length).toBe(lockInBefore);
-      // renewal valid_through ≈ +365d.
+      // The receipt's OWN valid_through is still written as today (DL4 (A) — the payment's own horizon, ≈ +365 d).
       const rc = await t.pool.query<{ valid_through: Date }>(
         `SELECT valid_through FROM vyawastha_shulk_receipts WHERE tr = $1`, [tr],
       );
       const deltaDays = (rc.rows[0]!.valid_through.getTime() - Date.now()) / DAY_MS;
       expect(deltaDays).toBeGreaterThan(360);
       expect(deltaDays).toBeLessThan(370);
+      // ⭐ Story 3.19 — a payment in grace pays the year it falls in: P = G_2, the anniversary unchanged (⛔ now + 1 y).
+      const status = await inject(t, 'GET', '/api/v1/member/vyawastha-shulk/renewal-status', { token: tok });
+      expect(status.body.paid_through).toBe(memberDomain.addMembershipYears(joinedAt!, 2).toISOString());
+      expect(status.body.in_renewal_grace).toBe(false);
 
       // Idempotent re-confirm: same tr → renewed:false, no 2nd receipt, no 2nd event.
       const paidBefore = (await eventTypes(t, memberId)).filter((e) => e === 'member.vyawastha_shulk_paid').length;
@@ -285,11 +305,13 @@ describe.skipIf(!hasDatabase)('Vyawastha Shulk renewal — E2E (:5433)', () => {
     }
   });
 
-  it('renew early from active → stays active, valid_through extended', async () => {
+  it('renew early from active → stays active; the status paid_through moves to the NEXT anniversary (a prepayment — Story 3.19)', async () => {
     const t = await createTestApp({ env: VPA_ENV });
     try {
-      const { memberId, pariwarId } = await seedMember(t, 'active', new Date(Date.now() + 10 * DAY_MS));
+      const { memberId, pariwarId, joinedAt } = await seedMember(t, 'active', new Date(Date.now() + 10 * DAY_MS));
       const tok = token(t, memberId, pariwarId);
+      const before = await inject(t, 'GET', '/api/v1/member/vyawastha-shulk/renewal-status', { token: tok });
+      expect(before.body.paid_through).toBe(memberDomain.addMembershipYears(joinedAt!, 1).toISOString());
       const intent = await inject(t, 'POST', '/api/v1/member/vyawastha-shulk/renew/intent', { token: tok });
       const tr = String(intent.body.tr);
       const confirm = await inject(t, 'POST', '/api/v1/member/vyawastha-shulk/renew/confirm', {
@@ -297,11 +319,9 @@ describe.skipIf(!hasDatabase)('Vyawastha Shulk renewal — E2E (:5433)', () => {
       });
       expect(confirm.status).toBe(200);
       expect(await memberState(t, memberId)).toBe('active');
-      const rc = await t.pool.query<{ valid_through: Date }>(
-        `SELECT valid_through FROM vyawastha_shulk_receipts WHERE tr = $1`, [tr],
-      );
-      const deltaDays = (rc.rows[0]!.valid_through.getTime() - Date.now()) / DAY_MS;
-      expect(deltaDays).toBeGreaterThan(360);
+      // ⭐ Exactly one year on the grid (G_1 → G_2) — ⛔ "> 360 days from now".
+      const after = await inject(t, 'GET', '/api/v1/member/vyawastha-shulk/renewal-status', { token: tok });
+      expect(after.body.paid_through).toBe(memberDomain.addMembershipYears(joinedAt!, 2).toISOString());
     } finally {
       await teardown(t);
     }
@@ -346,6 +366,43 @@ describe.skipIf(!hasDatabase)('Vyawastha Shulk renewal — E2E (:5433)', () => {
         payload: { tr: 'x', utr: goodUtr },
       });
       expect(confirm.status).toBe(401);
+    } finally {
+      await teardown(t);
+    }
+  });
+  it('⭐ Story 3.19 DL7 (B): renew/confirm takes the claim INTAKE key first — it queues behind a holder and completes once released', async () => {
+    const t = await createTestApp({ env: VPA_ENV });
+    try {
+      const { memberId, pariwarId } = await seedMember(t, 'active-in-grace', new Date(Date.now() - 5 * DAY_MS));
+      const tok = token(t, memberId, pariwarId);
+      const intent = await inject(t, 'POST', '/api/v1/member/vyawastha-shulk/renew/intent', { token: tok });
+      const key = claimDomain.intakeAdvisoryLockKey(ids.pariwarId(pariwarId), ids.memberId(memberId));
+      const u = BigInt.asUintN(64, key);
+      const holder = await t.pool.connect();
+      try {
+        await holder.query('BEGIN');
+        await holder.query('SELECT pg_advisory_xact_lock($1)', [key.toString()]);
+        const pending = inject(t, 'POST', '/api/v1/member/vyawastha-shulk/renew/confirm', {
+          payload: { tr: String(intent.body.tr), utr: goodUtr }, token: tok,
+        });
+        for (let i = 0; ; i += 1) {
+          const w = await t.pool.query<{ n: string }>(
+            `SELECT count(*) AS n FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND classid = $1::oid AND objid = $2::oid AND objsubid = 1`,
+            [Number((u >> 32n) & 0xffffffffn), Number(u & 0xffffffffn)],
+          );
+          if (Number(w.rows[0]!.n) === 1) break;
+          if (i > 400) throw new Error('renew/confirm never queued on the intake key');
+          await new Promise((r) => setTimeout(r, 25));
+        }
+        expect(await receiptCount(t, memberId)).toBe(1); // nothing written while it waits
+        await holder.query('COMMIT');
+        const res = await pending;
+        expect(res.status).toBe(200);
+        expect(res.body.renewed).toBe(true);
+      } finally {
+        await holder.query('ROLLBACK').catch(() => undefined);
+        holder.release();
+      }
     } finally {
       await teardown(t);
     }

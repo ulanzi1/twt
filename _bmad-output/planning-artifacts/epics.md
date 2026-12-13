@@ -2362,6 +2362,8 @@ switch, opening that step; new card words (EN + HI, BigDev reads the Hindi). Clo
 > [Decision 2026-12-13-587](../../.decision-log.md#decision-2026-12-13-587) (author-commit, DL1–DL9). Story file
 > `3-19-membership-year-anchored-on-joining-and-verification.md`. Panel: a non-blocking confirm and three questions (what one payment buys; when the
 > `-586` card appears for a member who paid ahead), `trustee-panel-routing-note-2026-12-13-3-19-membership-year.md`, SENT 2026-12-13 — ⛔ ruled.
+> **2026-12-13 — RULED** ([Decision 2026-12-13-588](../../.decision-log.md#decision-2026-12-13-588), Trustee-ratified, DR + KB): Q1 A (`-585` confirmed), Q2 A, Q3 A
+> (the fold as built — no change), Q4 A (row `3-19a`: the card appears when the year a member paid for ends).
 > Must land before any Pariwar makes the fee required and before the renewal job runs in production (roster Row 59 + a deploy leg).
 
 As a member of a Pariwar, I want my membership year to start on the day I have both joined and had my identity confirmed — and to come round on

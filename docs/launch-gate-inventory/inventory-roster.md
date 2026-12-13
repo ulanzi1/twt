@@ -2264,4 +2264,9 @@ a production build, the browser console (⛔ captured), the member app.
 - **notes:** "3-19 `done`" ≠ "the renewal job is live". Merge ≠ go-live. Row 59's recipe (the first fee-required flip) waits on (a) and (b) — its
   dated line of 2026-12-13.
 - **dated lines (appended by later stories — the criteria above are never edited, [[feedback_supersede_never_reinterpret]]):**
+  - **2026-12-13 — (b) MET** ([`-588`](../../.decision-log.md#decision-2026-12-13-588), Trustee-ratified, DR + KB): the Panel ruled **Q2 A** (each payment buys the
+    next year not yet paid) and **Q3 A** (a payment after a lapse buys the rest of that year) — the fold Story 3.19 builds (`-587` item 3), so no change is owed.
+  - **2026-12-13 — (c) MET** ([`-588`](../../.decision-log.md#decision-2026-12-13-588)): the Panel ruled **Q1 A** — the year starts the day a member has joined and their
+    identity is confirmed; `-585` confirmed (its item 7 discharged); no rework row. Still OPEN: (a) (Story 3.19 landed) and (d) (the EXPLAIN). Row 59's
+    recipe now waits on (a) alone of its two Row 67 legs.
 

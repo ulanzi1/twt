@@ -40,15 +40,6 @@ import type { SurveyAudienceScope } from '../schema/surveys.js';
  */
 export const SURVEY_DISPATCH_MEMBER_STATES: readonly MemberLifecycleState[] = ['active', 'active-in-grace'];
 
-/**
- * ⭐ Story 3.14a (AC2) — "no death report stands for this member", the claim module's ONE predicate over the outer
- * `members` row, with LITERAL qualifiers (the `directory-read.ts` `NOT_DECEASED` precedent; both fan-out queries select
- * `FROM "members"` un-aliased, the fragment's inner aliases are `claims c` / `claim_nominee_findings f`). ⚠ The survey
- * worker runs on the BYPASSRLS login, so the fragment's `c.pariwar_id` binding is the ONLY tenant guard on the claim read.
- * Its OWN element of each `and(…)` — row `3-14b` adds a sibling element, ⛔ edits this. Built at call time.
- */
-const notDeathReported = () => noStandingDeathReportSql(sql`"members"."pariwar_id"`, sql`"members"."member_id"`);
-
 /** A survey by id within the active Pariwar, or `null`. */
 export async function getSurvey(db: Db, pariwarId: PariwarId, surveyId: SurveyId): Promise<SurveyRow | null> {
   const rows = await db
@@ -284,6 +275,11 @@ export async function listOpenSurveysForMember(
  * ⚠ A `state`-scoped survey in a Pariwar with no published tree also resolves EMPTY — fail-closed.
  * ⛔ NEVER fall back to `members-all`: turning a targeting mistake into a Pariwar-wide broadcast is
  * the one failure mode worse than notifying nobody (ADR-0038 — no code default geography).
+ *
+ * Story 3.14a (AC2): both queries use the shared death-report fragment directly, at call time, as their own conjunct.
+ * Both select FROM "members" un-aliased; literal outer qualifiers keep the fragment's inner `claims c` / findings `f`
+ * correlated. The worker runs BYPASSRLS: `c.pariwar_id = "members"."pariwar_id"` is the claim read's tenant guard.
+ * Row `3-14b` adds a sibling conjunct.
  */
 export async function resolveSurveyAudienceMemberIds(
   db: Db,
@@ -305,7 +301,7 @@ export async function resolveSurveyAudienceMemberIds(
           eq(members.pariwarId, pariwarId),
           inArray(members.state, [...SURVEY_DISPATCH_MEMBER_STATES]),
           // Story 3.14a (AC2) — a member whose death report stands is not notified.
-          notDeathReported(),
+          noStandingDeathReportSql(sql`"members"."pariwar_id"`, sql`"members"."member_id"`),
         ),
       );
     return rows.map((r) => r.memberId);
@@ -344,7 +340,7 @@ export async function resolveSurveyAudienceMemberIds(
         eq(members.pariwarId, pariwarId),
         inArray(members.state, [...SURVEY_DISPATCH_MEMBER_STATES]),
         // Story 3.14a (AC2) — a reported member is never fetched, so never lifted or notified.
-        notDeathReported(),
+        noStandingDeathReportSql(sql`"members"."pariwar_id"`, sql`"members"."member_id"`),
       ),
     );
 

@@ -53,7 +53,7 @@ import type { NewsAudienceScope } from '../schema/news_posts.js';
  * its in-grace sub-state. This is the "who is reachable" authority (a grace member is still a
  * member and still gets announcements); a raw `state = 'active'` scan would wrongly exclude them.
  * ⚠ A STATE filter only — it is not the whole audience: from Story 3.14a both dispatch arms also leave out a member
- * whose death report stands (`notDeathReported` below), whatever their state.
+ * whose death report stands (`noStandingDeathReportSql` below), whatever their state.
  */
 export const NEWS_DISPATCH_MEMBER_STATES: readonly MemberLifecycleState[] = ['active', 'active-in-grace'];
 
@@ -61,16 +61,6 @@ export const NEWS_DISPATCH_MEMBER_STATES: readonly MemberLifecycleState[] = ['ac
 export interface AudienceResolveLogger {
   info(message: string, context?: Record<string, unknown>): void;
 }
-
-/**
- * ⭐ Story 3.14a (AC1) — "no death report stands for this member", the claim module's ONE predicate over the outer
- * `members` row. LITERAL qualifiers (the `directory-read.ts` `NOT_DECEASED` precedent): both arms select `FROM "members"`
- * un-aliased, and the fragment's own inner aliases are `claims c` / `claim_nominee_findings f`. ⚠ The jobs worker runs
- * this on the BYPASSRLS login, so the fragment's `c.pariwar_id = "members"."pariwar_id"` binding is the ONLY tenant guard
- * on the claim read. Used as its OWN element of each arm's `and(…)` — row `3-14b` adds a sibling element, ⛔ edits this.
- * Built at call time (as `NOT_DECEASED` is), ⛔ at module load — no import-order dependency on the leaf.
- */
-const notDeathReported = () => noStandingDeathReportSql(sql`"members"."pariwar_id"`, sql`"members"."member_id"`);
 
 const defaultLogger: AudienceResolveLogger = {
   info(message, context) {
@@ -105,6 +95,12 @@ export interface NewsAudienceGeoContext {
   now: Date;
 }
 
+/**
+ * Story 3.14a (AC1): both arms use the shared death-report fragment directly, at call time, as their own conjunct.
+ * Both select FROM "members" un-aliased; literal outer qualifiers keep the fragment's inner `claims c` / findings `f`
+ * correlated. The worker runs BYPASSRLS: `c.pariwar_id = "members"."pariwar_id"` is the claim read's tenant guard.
+ * Row `3-14b` adds a sibling conjunct.
+ */
 export async function resolveAudienceMemberIds(
   db: Db,
   pariwarId: PariwarId,
@@ -123,7 +119,7 @@ export async function resolveAudienceMemberIds(
             eq(members.pariwarId, pariwarId),
             inArray(members.state, [...NEWS_DISPATCH_MEMBER_STATES]),
             // Story 3.14a (AC1) — a member whose death report stands is not in the audience.
-            notDeathReported(),
+            noStandingDeathReportSql(sql`"members"."pariwar_id"`, sql`"members"."member_id"`),
           ),
         );
       return rows.map((r) => r.memberId);
@@ -198,7 +194,7 @@ export async function resolveAudienceMemberIds(
               districts,
             ),
             // Story 3.14a (AC1) — a member whose death report stands is not in the audience, whatever their district.
-            notDeathReported(),
+            noStandingDeathReportSql(sql`"members"."pariwar_id"`, sql`"members"."member_id"`),
           ),
         );
       // ⭐ A member with NO posting row yields a NULL subquery result, and `NULL IN (...)` is NULL,

@@ -17,10 +17,15 @@ nothing a living person is owed (`-582`, `-589`). **Split out and not asked (our
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-13 — Option A (`-590`, Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new decision id.
-> ⭐ Everything below is then kept **unedited** as the question **as it was put**.
+> **The ruling, verbatim as relayed by BigDev:** *"by DR and KB / option A"*. Recorded as Decision `2026-12-13-590` (committed alone `e3765786`).
+> **What it says:** the Trust's news, surveys and renewal reminders stop from the day a claim for the member's death is filed and start again only
+> when a District Admin finds the member alive and innocent; a claim merely refused or closed, or a guilty finding, never restarts them — the cost
+> as put is accepted. Story 3.14a builds exactly this (`-589` items 1–3); no change. **Not covered by the ruling:** the three "for your
+> information" lines (contribution messages, the in-app cards, the own-claim pool) — silence on them is ⛔ approval; the cards and the pool come back
+> as questions (`3.14a-D1`, `3.14a-D3`).
+> *(Written 2026-12-13 for Story 3.14a; sent to the Panel by BigDev 2026-12-13.)* Everything below is the question **as it was put**, unedited.
 
 ---
 

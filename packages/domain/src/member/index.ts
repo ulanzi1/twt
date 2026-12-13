@@ -11,6 +11,8 @@ export * from './read.js';
 // refresh (search-projection.ts) + the scope-respecting search/read accessor (search-read.ts).
 export * from './search-projection.js';
 export * from './search-read.js';
+// Story 3.19 — THE membership year (anchor, anniversaries, paid-through fold) + its as-of reader (`-585`, `-587`, `-588`).
+export * from './membership-year.js';
 // Story 3.8 — the canonical vyawastha_shulk renewal-status read (the FR-12A surface) + pure derive seam.
 export * from './renewal-read.js';
 // Story 3.8 — the renewal-lifecycle scheduler tick (the FIRST emitter of grace transitions + reminders).

@@ -101,6 +101,12 @@ export const memberKycProfiles = pgTable('member_kyc_profiles', {
   // Plain uuid + `$type` hint (no FK — mirrors kyc_transactions.member_id's posture).
   kycTransactionId: uuid('kyc_transaction_id').$type<KycTransactionId>(),
 
+  // ⭐ Story 3.19 (0237; `-587` item 1, DL1 (C')) — the moment the profile FIRST became verified under THE definition
+  // (`kyc/identity-verified.ts`). ⛔ Written by app code: a `BEFORE INSERT OR UPDATE` trigger owns it (write-once while
+  // verified; NULL when not), and a CHECK holds it non-null EXACTLY when the profile is verified. The membership year's
+  // `V` (`member/membership-year.ts`). Non-PII; ⛔ exported.
+  identityVerifiedAt: timestamp('identity_verified_at', { withTimezone: true, mode: 'date' }),
+
   createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 });

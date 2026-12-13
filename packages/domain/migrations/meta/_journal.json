@@ -1653,6 +1653,13 @@
       "when": 1797999960000,
       "tag": "0236_memorial-kinship-removals",
       "breakpoints": true
+    },
+    {
+      "idx": 237,
+      "version": "7",
+      "when": 1798000020000,
+      "tag": "0237_member-kyc-identity-verified-at",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,10 @@
 //     `!isKycIdentityVerified(x) === isIdentityCheckRequired(x)` over every input (AC7);
 //   · this story's eligibility (DL4) — a member whose identity is verified is ⛔ checked again;
 //   · row `3-14`'s `member.lock_in_expired` producer (`kyc_verified`) — ⛔ built; it will read THIS.
+//   · ⭐ Story 3.19 — its DB MIRROR: `member_kyc_profiles.identity_verified_at` (migration 0237) is kept by a trigger and
+//     held non-null EXACTLY when this predicate is true by a CHECK, both carrying it in SQL
+//     (`verification_strength = 'aadhaar_kyc' OR trustee_verified`). ⚠ A change to `isKycIdentityVerified` MUST change that
+//     trigger and CHECK in the same story (a new migration); `tests/integration/member/identity-verified-at.spec.ts` pins them.
 
 import type { MemberKycVerificationStrength } from '../schema/member_kyc_profiles.js';
 

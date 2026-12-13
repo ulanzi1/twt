@@ -1,6 +1,6 @@
 # Trustee Panel — when a member's year starts, and what one payment buys
 
-> **Status: WRITTEN 2026-12-13, ⛔ SENT.** Written for Story 3.19 (the membership year counted from joining and identity confirmation), per
+> **Status: WRITTEN 2026-12-13; ⭐ SENT to the Panel by BigDev, 2026-12-13 (relayed by BigDev). ⛔ No ruling yet.** Written for Story 3.19 (the membership year counted from joining and identity confirmation), per
 > decision `2026-12-13-587` item 8 — it carries the confirm that `-585` item 7 owes you, and three questions.
 > ⭐ **Nothing is live.** The system is not in production; no member exists.
 > **Before it is sent:** the commands in E4 are run on the tip it is sent from; an empty result is a finding. E4 was run at writing (2026-12-13).
@@ -17,7 +17,7 @@ it on 12 December on a note that said "paid year", and the record now reads "mem
 
 > ## ⏳ AWAITING PANEL RULING
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new decision id.
+> ⛔ **Nothing is recorded here yet** (sent 2026-12-13). When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new decision id.
 > ⭐ Everything below is then kept **unedited** as the question **as it was put**.
 
 ---

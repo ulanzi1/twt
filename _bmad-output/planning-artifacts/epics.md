@@ -2145,6 +2145,29 @@ removed member's reach). ⛔ Change to the reducer, the event registry, the payl
 
 ---
 
+### Story 3.14a: A Member Reported Dead Is Skipped by News, Surveys and Renewal Reminders `[GUARD]`
+
+> ⚠ **Added 2026-12-13 (Story 3.14a, Task 0.6)** — the row `3-14a-reported-dead-member-skipped-by-news-surveys-renewal` was added 2026-12-12 under
+> [Decision 2026-12-12-582](../../.decision-log.md#decision-2026-12-12-582) item 4 (author-commit, DL4 A; BigDev: *"One new row, all three"*); the Panel
+> was told (T2 of the 3.14 note, `-584`). Build decisions [Decision 2026-12-13-589](../../.decision-log.md#decision-2026-12-13-589) (author-commit,
+> DL1–DL4), which **NARROWS `-582` item 4's "the 3.8 renewal steps" to the renewal REMINDERS, by name** — grace and lapse run as for anyone. Story file
+> `3-14a-reported-dead-member-skipped-by-news-surveys-renewal.md`. Order: after Story 3.19 (`-587` item 9). Roster Row 66 (d) waits for it; the Panel's
+> half (a LIVING member wrongly reported dead) is held by Row 66 (g) and Row 67 (f).
+
+As the family of a member whose death has been reported to the Trust, I want the Trust's news pushes, survey requests and renewal reminders to stop
+arriving on the dead member's phone, so that we are not sent those routine messages about someone who has died — and so that the lock-in expiry
+step (Story 3.14) can go live.
+
+**Acceptance (summary — the story file is the authority):** "a death report stands" is the claim module's ONE predicate (`claim/death-report.ts`: a
+claim in the same Pariwar naming the member, any claim state, not released by a `member_found_innocent` finding) — reused, ⛔ a new copy. News
+dispatch (both arms) and survey dispatch (both paths) add it as a conjunct in their audience SQL; the renewal job keeps the death answer it already
+reads under the claim-intake key and withholds that member's reminders (a `deathReported` count, no alarm) while the Day-0 marker, grace and lapse
+run on; the lock-in job's cancelled-job defect (`3.19-CR2-W1`) is fixed. A death report — true or false — discharges NO duty: contribution and the fee
+run on (`-589` item 6). Unchanged and recorded: the contribution loop's pushes, the in-app Home cards, the read surfaces. ⛔ A moderation filter (row
+`3-14b`), ⛔ a change to `VALID_STATES`, `deriveIsAssignable` or the donor roster.
+
+---
+
 ### Story 3.15: "Have You Been Assisted?" — A Field Worker's Code at Signup `[SURFACE]`
 
 > ⚠ **Added 2026-11-21** (sprint change proposal [`2026-11-21-registration`](sprint-change-proposal-2026-11-21-registration.md); author-commit [`2026-11-21-482`](../../.decision-log.md#decision-2026-11-21-482)). ⛔ Panel question. Takes Story 13.8's C2 / C4 for 6-digit field-worker codes only.

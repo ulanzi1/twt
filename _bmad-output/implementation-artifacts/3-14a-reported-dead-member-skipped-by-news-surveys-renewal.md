@@ -4,7 +4,7 @@ baseline_commit: 25a534b4
 
 # Story 3.14a: A Member Reported Dead Is Skipped by News, Surveys and Renewal Reminders `[GUARD]`
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- Created by `bmad-create-story 3.14a` on 2026-12-13, on `story/3-14a-reported-dead-member-skipped-by-news-surveys-renewal` (own worktree
      `.claude/worktrees/3-14a-reported-dead-member-skipped`, from `origin/main` `25a534b4`, fetched; created with `--no-track` — the branch has
@@ -346,10 +346,11 @@ whatever else holds; whether a member both reported and removed stays counted he
         the ratified-vs-reading table of "The rule", DL3's routing, the Niyamavali result and "Not decided here" — written FIRST, committed ALONE
         (`governance(3.14a): …`). Anchor the insert on `^### Decision ` with `re.M` (the preamble quotes the heading); try the write first, ask once if
         refused ([[project_decision_log_writes_user_inserted]]). If DL3 (A): the routing note from the template, committed alone, Hindi to BigDev first.
-  - [ ] 0.5 Dispose every row of "Everything this landing triggers" that says "Task 0.5" (in-progress lines, NEW items with owners and triggers, the Row 67
+  - [x] 0.5 **DONE 2026-12-13** (in-progress lines on `3.14-N4`, `3.19-CR2-W1`, `3.19-CR2-W2`; a line on `3.19-CR2-W4`; NEW `3.14a-P1`, `3.14a-D1`,
+        `3.14a-D2`, `3.14a-D3`; roster Row 66 (g) + (d) narrowed, Row 67 (f), a Row 59 pointer; row blocks 3-14a, 3-14b, 3-19a). Dispose every row of "Everything this landing triggers" that says "Task 0.5" (in-progress lines, NEW items with owners and triggers, the Row 67
         leg, the Row 59 pointer, the row-block dated lines). ⛔ "built" or "Closed by" before landing ([[feedback_record_unattested_no_backfill]]).
-  - [ ] 0.6 Add the **Story 3.14a** block to `epics.md` after Story 3.14 (this story's ACs, summarised; the 3.8 half narrowed to reminders by `-589`).
-  - [ ] 0.7 Ledger line in `sprint-status.yaml` — SAFE prepend ([[project_sprint_status_safe_prepend]]; read first, guard on size, verify `yaml.safe_load`
+  - [x] 0.6 **DONE 2026-12-13.** Add the **Story 3.14a** block to `epics.md` after Story 3.14 (this story's ACs, summarised; the 3.8 half narrowed to reminders by `-589`).
+  - [x] 0.7 **DONE 2026-12-13 — ledger `2026-12-13p`, row → `in-progress`.** Ledger line in `sprint-status.yaml` — SAFE prepend ([[project_sprint_status_safe_prepend]]; read first, guard on size, verify `yaml.safe_load`
         and the row count); row `ready-for-dev → in-progress`.
 
 - [ ] **Task 1 — News dispatch** (AC: 1, 5, 6)
@@ -539,11 +540,17 @@ whatever else holds; whether a member both reported and removed stays counted he
 - 2026-12-13 — Tasks 0.3 and 0.4 done (v1.3): the Niyamavali re-read (silent; R10(B), R7(G), §1.2 / §3.3 consistent); decision `2026-12-13-589`
   (author-commit) committed ALONE `00523fe4` — DL1–DL4, the narrowing of `-582` item 4 by name, "a death report discharges no duty", the Panel half
   routed by two legs. Next: Task 0.5 (records), 0.6 (`epics.md`), 0.7 (ledger; row → in-progress).
+- 2026-12-13 — Task 0 COMPLETE (v1.4): Task 0.5 records, Task 0.6 `epics.md` block, Task 0.7 ledger `2026-12-13p`; row and Status → in-progress.
+  The new deferred ids are `3.14a-P1` (the Panel's living-member question) and `3.14a-D1..D3`; Row 66's new leg is (g), Row 67's is (f). Next: Task 1.
 
 ### File List
 
 - `_bmad-output/implementation-artifacts/3-14a-reported-dead-member-skipped-by-news-surveys-renewal.md` (NEW — this story)
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` — ledger `2026-12-13l`; row `3-14a` backlog → ready-for-dev; a dated line in its block
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` — ledgers `2026-12-13l` … `p`; row `3-14a` backlog → ready-for-dev → in-progress; dated lines in the 3-14a, 3-14b, 3-19a blocks
+- `.decision-log.md` — `2026-12-13-589` (committed alone `00523fe4`)
+- `_bmad-output/implementation-artifacts/deferred-work.md` — Task 0.5 lines; NEW section "Deferred from: Story 3.14a"
+- `docs/launch-gate-inventory/inventory-roster.md` — Row 59 pointer; Row 66 (g); Row 67 (f)
+- `_bmad-output/planning-artifacts/epics.md` — Story 3.14a block
 
 ## Change Log
 
@@ -553,3 +560,4 @@ whatever else holds; whether a member both reported and removed stays counted he
 | 2026-12-13 | v1.1 | Validated (`bmad-create-story validate 3.14a`; three read-only verifiers — code as built / governance / premises and test design; BigDev: "all"). `-423`'s withdrawn-or-refused reading relabelled NOT ratified (`-477` Q1 B is the ratified innocence-only release; the use here is OUR reading); DL1 split as a mixed question — the living wrongly-reported member is DL3, the Panel's (precedents `-508` item 5 (1), `-484` Q7 A, `-477` Q1 B), DL3 (C) removed, DL3 (B) gated by two NEW legs — Row 66 (news / surveys, before the lock-in cron deploys) and Row 67 (reminders); DL1 (A) NARROWS `-582` item 4's "3.8 renewal steps" by name; T2 quoted from the note; Task 0.5 lines "in progress, stays OPEN" (⛔ "built" before code); Policy-meaning sentence corrected (guilty finding, withdrawn claim, lapse, not sent late); Niyamavali R10(B) / §2.5; AC3 legs re-dayed (P + 30 / P + 2 d; fee-optional at P + 30); AC1/AC2 (d) as superuser (the jobs pool is BYPASSRLS — "RLS on" was false); AC4 both outputs + the wrapper fixture; AC7 rewrites R2-P6 and copies from `renewal-membership-year.spec.ts`; the dispatcher's suppression boundary argued (DL4 (C) added); the contribution loop and in-app cards recorded as unchanged senders; 3-14b coordination; mutant list, EXPLAIN under `twt_app`, parallel-fork guards. Then a fresh-context review of the PATCH diff (2 HIGH, 3 MEDIUM, 10 LOW — all the pass's own, all applied): the "12-month rejoin lock after a lapse" cost removed (`-588` Q3 A; built only for withdrawal); DL3's news / survey half gated on Row 66, ⛔ only on the fee flip; the Column-object mutant dropped as equivalent (drizzle renders it qualified in `.where()`) for a `c.pariwar_id` tautology mutant; the EXPLAIN on the worker's BYPASSRLS posture; the never-paid "Membership fee" card added to the cards item with a Row 66 trigger; precedent labels, quote marks, AC7 target wording, AC3 (c)'s two-transaction fixture and `finding_id`, the DL1 (B) legs, the 3-14b counter left to 3-14b. |
 | 2026-12-13 | v1.2 | Task 0.2 answered by BigDev: DL1 A, DL2 A, DL3 B (two legs), DL4 A. BigDev asked what happens to the contribution duty — traced (roster, asks, pay route, missed-cycle facts; nothing exempts a reported member; the restoration lock-in is built but OFF); the Policy-meaning sentence now says duties do not change (contribution still asked and recorded; the fee still owed) — CONFIRMED. NEW deferred item: a reported member can be assigned to the pool for their own death claim. |
 | 2026-12-13 | v1.3 | Task 0.3 (Niyamavali: silent; R10(B), R7(G), §1.2 / §3.3 consistent) and Task 0.4 (decision `2026-12-13-589`, author-commit, committed alone `00523fe4`) done. |
+| 2026-12-13 | v1.4 | Task 0 complete: Task 0.5 records (deferred-work `3.14a-P1`, `-D1..D3` and in-progress lines; roster Row 66 (g), Row 67 (f), Row 59 pointer; row blocks), Task 0.6 `epics.md` block, Task 0.7 ledger `2026-12-13p`; Status → in-progress. |

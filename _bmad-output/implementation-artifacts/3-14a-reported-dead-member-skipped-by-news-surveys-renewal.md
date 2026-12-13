@@ -599,7 +599,9 @@ static job and every gate green (incl. `friction-budget` — no disposition bloc
 - `integration-tests` — `apps/api` `medical/medical-disclose.spec.ts` "AC1/AC2/AC3/AC6 … no PII" (:271): it asserts the stored
   `disclosed_conditions_ciphertext` does not CONTAIN the plaintext `'ckd'` — and this run's random base64 ciphertext held `ckd` by
   chance (`…dCRFJGckdKVVJVU…`). A probabilistic test defect (any random envelope can contain a 3-letter run), pre-existing and outside
-  this story; alone ×3 on :5490: 21/21 each. NOT fixed here (no Task maps to it) — reported to BigDev for a deferred item.
+  this story; alone ×3 on :5490: 21/21 each. NOT fixed here (no Task maps to it). It was ALREADY a deferred item (`deferred-work.md`,
+  "Deferred from: 10-21 dev-story completion pass (2026-08-15)", OPEN, owner unnamed); BigDev 2026-12-13 asked for it to be recorded —
+  a dated "seen again" line added there, ⛔ a duplicate item.
 GitHub `ci.yml` on the PR tip remains the judge (Task 6).
 
 ### Completion Notes List
@@ -675,6 +677,7 @@ GitHub `ci.yml` on the PR tip remains the judge (Task 6).
 | 2026-12-13 | v1.3 | Task 0.3 (Niyamavali: silent; R10(B), R7(G), §1.2 / §3.3 consistent) and Task 0.4 (decision `2026-12-13-589`, author-commit, committed alone `00523fe4`) done. |
 | 2026-12-13 | v1.6 | The Panel ruled the note: **A** (`-590`, Trustee-ratified, DR + KB, *"by DR and KB / option A"*) — as built; no AC changes. `3.14a-P1` closed by `-590`; roster Row 66 (g) and Row 67 (f) MET; the note's ruling block. |
 | 2026-12-13 | v1.5 | DL3 (B)'s Panel note written (`8783167b`, from the template — one question A / B / C, our reading A, no new member words) and SENT by BigDev (*"note sent"*); ⛔ ruled. Dated lines: `3.14a-P1`, roster Row 66 (g), Row 67 (f). The build proceeds on A. |
+| 2026-12-13 | v1.9 | The medical `ckd` flake recorded (BigDev: *"yes, add the deferred item"*): it already existed (10.21, 2026-08-15, OPEN) — a dated "seen again" line added to it, ⛔ a duplicate. |
 | 2026-12-13 | v1.8 | Task 5.4: `ci:local` 40/42 on a fresh `postgres:16.16-alpine` — two single-test reds outside this branch's files (mobile load timing; the medical "no PII" leg vs a random ciphertext containing `ckd`), each 3/3 alone. Status → review; ledger `2026-12-13s`. |
 | 2026-12-13 | v1.7 | **Built** (`bmad-dev-story 3.14a`, code `266136b1`): Tasks 1–4 and 5.1–5.3 — news and survey dispatch skip a member whose death report stands (both arms / both paths, the ONE predicate); the renewal tick withholds the reminders and lists them in `deathReported` (marker, grace and lapse unchanged); the jobs glue counts it without an alarm; the lock-in tick's already-aborted guard and ring position (DL2 A). 21 new or rewritten legs red-first; 15 mutants RED on their targets; EXPLAIN 4.9 ms at 12k members (anti-joins, no index); the N1 fence unedited. Task 5.4 (`ci:local`) running; Task 6 waits for code review. |
 | 2026-12-13 | v1.4 | Task 0 complete: Task 0.5 records (deferred-work `3.14a-P1`, `-D1..D3` and in-progress lines; roster Row 66 (g), Row 67 (f), Row 59 pointer; row blocks), Task 0.6 `epics.md` block, Task 0.7 ledger `2026-12-13p`; Status → in-progress. |

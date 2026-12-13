@@ -12940,6 +12940,12 @@ this story's gate re-run and will keep costing runs until someone owns it
   ([[project_r7_fact_producer_unbuilt]]). *Re-trigger:* the next story touching medical disclosure or the
   Tier-1 envelope format, or immediately if the flake rate becomes a merge-gate problem.
   [`apps/api/tests/integration/medical/medical-disclose.spec.ts:270-271`]
+  - 2026-12-13 — **SEEN AGAIN** (Story 3.14a, `ci:local` on a fresh `postgres:16.16-alpine`, branch tip `266136b1` — a branch that
+    touches no `apps/api` file): the `integration-tests` job went red on this leg alone, now at `:271` (the assertion has moved one
+    line), with an envelope whose base64 body held `…dCRFJGckdKVVJVU…`. The same file run alone ×3 on that container: 21/21 each. The
+    diagnosis above stands unchanged (decrypt-and-assert; ⛔ a wider needle). BigDev 2026-12-13: keep it as a deferred item. Still
+    OPEN, owner still unnamed. ⚠ `ci:local` is advisory, but GitHub `ci.yml` runs the same spec in `integration-tests` — a hit there
+    blocks a PR's landing until re-run, which is this item's "merge-gate problem" re-trigger if it recurs.
 
 ## Deferred from: code review of 10-21-off-portal-dpdpa-access, round 2 (2026-08-15)
 

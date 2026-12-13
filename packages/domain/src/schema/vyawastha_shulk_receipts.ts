@@ -74,9 +74,11 @@ export const vyawasthaShulkReceipts = pgTable(
   (t) => [
     // The status / idempotency lookup key (a member's receipts within a Pariwar).
     index('vyawastha_shulk_receipts_pariwar_member_idx').on(t.pariwarId, t.memberId),
-    // Story 3.8 — the renewal-lifecycle scheduler's INDEXED candidate scan: the latest receipt per
+    // Story 3.8 — added for the renewal-lifecycle scheduler's receipt scan: the latest receipt per
     // member (DISTINCT ON (member_id) … ORDER BY member_id, valid_through DESC) filtered on the
     // grace-end window. Additive, non-destructive (migration 0028).
+    // ⭐ Story 3.19 — the scheduler no longer scans receipts: it scans MEMBERS and folds the receipts' `paid_at` over the membership
+    // year, and no reader orders by this column any more. The index is KEPT (a drop is its own migration and its own decision).
     index('vyawastha_shulk_receipts_member_valid_through_idx').on(
       t.memberId,
       t.validThrough.desc(),

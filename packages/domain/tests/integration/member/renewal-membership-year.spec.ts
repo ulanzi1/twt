@@ -133,6 +133,28 @@ describe.skipIf(!hasDatabase)('Story 3.19 — the renewal tick on the membership
     expect(await Promise.all(members.map((m) => types(m.memberId)))).toEqual(before);
   });
 
+  // ⭐ Code review round 2 (R6) — the round-1 fix returned `resumeAfter: null` for a tick that started nothing, and the jobs wrapper
+  // assigns `progress.startAfter = resumeAfter`: the caller's ring was reset to the lowest id by an abort.
+  it('⭐ R6: an already-aborted tick that was GIVEN a ring position hands it back — resumeAfter = startAfter, ⛔ null (which resets the caller’s ring)', async () => {
+    const p = randomUUID();
+    const members = await Promise.all([
+      payer(p, new Date(Date.now() - 2 * DAY_MS)),
+      payer(p, new Date(Date.now() - 3 * DAY_MS)),
+    ]);
+    const sortedIds = members.map((m) => m.memberId).sort();
+    const controller = new AbortController();
+    controller.abort();
+    const r = await runRenewalLifecycleTick(pool, new Date(), {
+      isFeeRequired: required,
+      pariwarIds: [p],
+      signal: controller.signal,
+      startAfter: sortedIds[0]!,
+    });
+    expect(r.candidates).toBe(0);
+    expect(r.unprocessed).toEqual([sortedIds[1], sortedIds[0]]); // the ring order from `startAfter`
+    expect(r.resumeAfter).toBe(sortedIds[0]);
+  });
+
   it('cancellation during a candidate prevents the next candidate from starting', async () => {
     const p = randomUUID();
     const members = await Promise.all([

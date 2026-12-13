@@ -1,8 +1,8 @@
 // Daily renewal-lifecycle cron — Story 3.8 (Task 5; AC1/AC3).
 //
 // The FIRST scheduler/emitter of the member renewal-grace lifecycle. Registers a daily pg-boss cron
-// (IST) that runs `member.runRenewalLifecycleTick` (the @twt/domain core — the indexed candidate scan +
-// the monotonic, idempotent emit of valid_through_reached/grace_entered/grace_expired via
+// (IST) that runs `member.runRenewalLifecycleTick` (the @twt/domain core — Story 3.19: a member scan keyed on the
+// membership year, then the monotonic, idempotent emit of valid_through_reached/grace_entered/grace_expired via
 // projectMemberState(actorId=null SIE)) and PUBLISHES the renewal-reminder nudges due this tick to the
 // reserved RENEWAL_REMINDER queue. Mirrors the digilocker-cert-refresh cron (createQueue → work →
 // schedule in IST) + the boot.ts registration.
@@ -13,10 +13,10 @@
 // and the no-op reminder SINK that drains the queue until Epic 5's dispatcher subscribes (Decision 5).
 //
 // ── Reminder idempotency (Decision 4) ───────────────────────────────────────────────────────────────
-// Each reminder is published with a pg-boss `singletonKey` of `{memberId}-{validThrough-date}-{offset}`
-// so a same-day double-run (or a retried tick) cannot enqueue the same nudge twice. The tick itself only
-// surfaces an offset on the exact day `floor(daysSince) === offset`, so across the daily cadence each of
-// the four reminders fires at most once per renewal cycle.
+// Each reminder is published with a pg-boss `singletonKey` of `{memberId}-{P-date}-{offset}` (P = the membership
+// year's paid-through date, Story 3.19) so a same-day double-run (or a retried tick) cannot enqueue the same nudge
+// twice. The tick itself only surfaces an offset on the IST calendar day of `P + offset`, so across the daily
+// cadence each of the four reminders fires at most once per renewal cycle.
 //
 // ── Story 3.17 (DL7) — the joining fee OPTIONAL by default: ⛔ grace and ⛔ reminders unless it is required ───────────
 // This wrapper SUPPLIES the tick's `isFeeRequired` (`createJoiningFeeRequiredReader`): it reads `joining_fee_required`
@@ -156,7 +156,19 @@ export async function runMemberRenewalLifecycleTick(
   boss: QueueClient,
   deps: RenewalLifecycleDeps,
 ): Promise<member.RenewalTickResult> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const sink = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  // ⭐ Code review round 2 (R7) — a throwing sink must not stop the tick's later work: the transitions are already committed, and
+  // the day's reminders fire only on their exact IST day and are not retried. Every alarm goes through this guard (the fee-reader's
+  // own sink guard, `createJoiningFeeRequiredReader`, stays — it is also reached directly).
+  const alarm = (m: string): void => {
+    try {
+      sink(m);
+    } catch (sinkErr) {
+      console.error(
+        `[jobs] member-renewal-lifecycle: the alarm sink threw (${sinkErr instanceof Error ? sinkErr.message : String(sinkErr)}) while raising: ${m}`,
+      );
+    }
+  };
   const now = deps.now ? deps.now() : new Date();
   const result = await member.runRenewalLifecycleTick(deps.pool, now, {
     budgetMs: deps.budgetMs ?? RENEWAL_LIFECYCLE_BUDGET_MS,
@@ -201,7 +213,7 @@ export async function runMemberRenewalLifecycleTick(
   }
   if (result.unprocessed.length > 0) {
     alarm(
-      `[jobs] member-renewal-lifecycle: the tick's time budget ran out — ${result.unprocessed.length} member(s) left for the next tick`,
+      `[jobs] member-renewal-lifecycle: the tick stopped early (its time budget ran out, or the job was cancelled) — ${result.unprocessed.length} member(s) left for the next tick`,
     );
   }
 

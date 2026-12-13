@@ -111,7 +111,7 @@ export function deriveMembershipAnchor(input: {
   return { lockInStart, identityVerifiedAt, anchor };
 }
 
-/** Deterministic payment order: `paid_at`, then `receipt_id`. */
+/** Deterministic payment order: `paid_at`, then `receipt_id` (the tie-break makes the ORDER total — the fold reads `paid_at` alone, so it cannot move P). */
 function comparePayments(a: MembershipPayment, b: MembershipPayment): number {
   const d = a.paidAt.getTime() - b.paidAt.getTime();
   if (d !== 0) return d;

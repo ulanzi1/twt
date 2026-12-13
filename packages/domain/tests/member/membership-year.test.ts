@@ -110,12 +110,13 @@ describe(`foldPaidThrough — the fold (AC4; ${FOLD_RULE})`, () => {
     expect(foldPaidThrough(null, [pay(days(A, -15))])).toBeNull();
   });
 
-  it('two receipts with the same paid_at are ordered by receipt_id — deterministic whatever the input order', () => {
+  // ⭐ Code review rounds 2–3 (R14, R20) — what this leg pins is that two receipts with ONE `paid_at` (a duplicate confirm at the same
+  // instant) BOTH count: a fold that de-duplicated identical timestamps would give G_1. (Its old title claimed the `receipt_id` order
+  // as well; the fold reads `paid_at` alone, so removing the tie-break from `comparePayments` cannot move P — a declared equivalent
+  // mutant, and the order comparison that used to sit here could not fail, so it is gone.)
+  it('two receipts with the SAME paid_at both count ⇒ G_2 (AC4, Q2 A — a duplicate confirm at one instant is not de-duplicated)', () => {
     const same = days(A, -10);
-    const one = foldPaidThrough(A, [pay(same, 'b'), pay(same, 'a')]);
-    const two = foldPaidThrough(A, [pay(same, 'a'), pay(same, 'b')]);
-    expect(one).toEqual(G(2));
-    expect(two).toEqual(one);
+    expect(foldPaidThrough(A, [pay(same, 'a'), pay(same, 'b')])).toEqual(G(2));
   });
 
   it('paying NEVER moves an anniversary: P is always a grid point', () => {

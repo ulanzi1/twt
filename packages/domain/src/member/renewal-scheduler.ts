@@ -108,7 +108,11 @@ export interface RenewalTickResult {
   failed: { memberId: string; error: string }[];
   /** Not started because the budget ran out (or the job was aborted) — retried next tick. */
   unprocessed: string[];
-  /** The next tick's `startAfter`: the last candidate started when some were left `unprocessed`, else null. */
+  /**
+   * The next tick's `startAfter`: the last candidate started when some were left `unprocessed`; when NONE started (the job was
+   * aborted before the first candidate) the `startAfter` this tick was GIVEN — the ring does not move, ⛔ it does not reset;
+   * else null (a full pass).
+   */
   resumeAfter: string | null;
 }
 
@@ -470,5 +474,7 @@ export async function runRenewalLifecycleTick(
     }
   }
 
-  return { ...result, resumeAfter: result.unprocessed.length > 0 ? lastStarted : null };
+  // ⭐ Code review round 2 (R6) — a tick that started NOTHING (aborted before the first candidate) keeps the position it was given;
+  // `lastStarted` is null then, and returning null would reset the caller's ring to the lowest id.
+  return { ...result, resumeAfter: result.unprocessed.length > 0 ? (lastStarted ?? opts.startAfter ?? null) : null };
 }

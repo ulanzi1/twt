@@ -142,15 +142,17 @@ describe.skipIf(!hasDatabase)('Story 3.19 — identity_verified_at agrees with "
     expect(await verifiedAt(client, memberId)).toEqual(await txNow(client));
   });
 
-  it('(a) typed-in, confirmed from pending-valid — verified', async () => {
+  it('(a) typed-in, confirmed from pending-valid — verified at the confirmation', async () => {
     const { tx, client } = getTx();
     const memberId = await seedMember(tx, { state: 'pending-valid' });
     await enterAppScope(client, PARIWAR_A);
+    expect(await expectAgreement(tx, client, memberId)).toBe(false);
     await recordIdentityValidation(client, { ...CONFIRM, pariwarId: PARIWAR_A, memberId });
     expect(await expectAgreement(tx, client, memberId)).toBe(true);
+    expect(await verifiedAt(client, memberId)).toEqual(await txNow(client));
   });
 
-  it('(a) documents_uploaded, confirmed on the uploaded copies — verified', async () => {
+  it('(a) documents_uploaded, confirmed on the uploaded copies — verified at the confirmation', async () => {
     const { tx, client } = getTx();
     const memberId = await seedMember(tx, { kyc: { strength: 'documents_uploaded' } });
     const [set] = await tx
@@ -181,11 +183,13 @@ describe.skipIf(!hasDatabase)('Story 3.19 — identity_verified_at agrees with "
       pariwarId: PARIWAR_A,
       reviewedSetId: set!.setId,
     };
+    expect(await expectAgreement(tx, client, memberId)).toBe(false);
     await recordIdentityValidation(client, E);
     expect(await expectAgreement(tx, client, memberId)).toBe(true);
+    expect(await verifiedAt(client, memberId)).toEqual(await txNow(client));
   });
 
-  it('(a) typed-in never confirmed / not_confirmed — NOT verified; not_confirmed then confirmed — verified', async () => {
+  it('(a) typed-in never confirmed / not_confirmed — NOT verified; not_confirmed then confirmed — verified at the confirmation', async () => {
     const { tx, client } = getTx();
     const never = await seedMember(tx);
     const rejected = await seedMember(tx);
@@ -195,8 +199,10 @@ describe.skipIf(!hasDatabase)('Story 3.19 — identity_verified_at agrees with "
     await recordIdentityValidation(client, { ...NOT_CONFIRMED, pariwarId: PARIWAR_A, memberId: rejected });
     expect(await expectAgreement(tx, client, rejected)).toBe(false);
     await recordIdentityValidation(client, { ...NOT_CONFIRMED, pariwarId: PARIWAR_A, memberId: later });
+    expect(await verifiedAt(client, later)).toBeNull();
     await recordIdentityValidation(client, { ...CONFIRM, pariwarId: PARIWAR_A, memberId: later });
     expect(await expectAgreement(tx, client, later)).toBe(true);
+    expect(await verifiedAt(client, later)).toEqual(await txNow(client));
   });
 
   it('(a) no KYC row — no V (the reader), and isKycIdentityVerified(null) is false', async () => {

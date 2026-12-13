@@ -9,8 +9,11 @@
 // RLS-in-tests (Story 1.6): seed as the Docker superuser (RLS bypassed), then `enterAppScope`
 // (SET LOCAL ROLE twt_app + scope) to exercise the accessors under tenant scope. afterEach ROLLBACK.
 
+import { randomUUID } from 'node:crypto';
+
 import { describe, expect, it } from 'vitest';
 
+import { isDeathReportStanding } from '../../../src/claim/index.js';
 import {
   approve,
   createDraft,
@@ -30,9 +33,10 @@ import {
   NewsPostStateError,
 } from '../../../src/news-blog/errors.js';
 import type { CreateDraftInput } from '../../../src/news-blog/write.js';
-import type { PariwarId, UserId } from '../../../src/ids/index.js';
+import { claimId as toClaimId, memberId as toMemberId, type PariwarId, type UserId } from '../../../src/ids/index.js';
+import * as schema from '../../../src/schema/index.js';
 import { hasDatabase, getTx, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { PARIWAR_A, PARIWAR_B, enterAppScope, seedMember } from '../_helpers.js';
+import { PARIWAR_A, PARIWAR_B, enterAppScope, seedClaim, seedMember } from '../_helpers.js';
 
 const AUTHOR = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' as UserId;
 const REVIEWER = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' as UserId;
@@ -286,5 +290,102 @@ describe.skipIf(!hasDatabase)('news_posts workflow + audience', () => {
     const { newsContentHash } = await import('../../../src/news-blog/write.js');
     expect(row.toneSignoffContentHash).toBe(newsContentHash(row));
     expect(row.toneSignoffContentHash).not.toBe(newsContentHash({ ...row, bodyMarkdown: 'changed' }));
+  });
+});
+
+// ── Story 3.14a AC1 (a)–(e) — the `members-all` arm skips a member whose death report STANDS ─────────────────────────
+//
+// "A death report stands" = the claim module's ONE predicate (`claim/death-report.ts`): a claim naming the member as the
+// deceased, in the SAME Pariwar, in ANY state, that ⛔ no `member_found_innocent` finding has released. Every leg asserts
+// its fixture's pre-check BEFORE the resolver runs (an inert fixture cannot fail — 3.14 R2-P2) and a CONTROL member of the
+// same Pariwar with no claim asserted present. Leg (d) runs as the superuser, BEFORE `enterAppScope`: production's jobs
+// pool is BYPASSRLS, so the predicate's own `c.pariwar_id` binding is the ONLY tenant guard (under `twt_app`, RLS would
+// hide Pariwar B's claim and the leg could not fail).
+
+/** A raw `member_found_innocent` finding — the release (copied from `claim/death-report.spec.ts`; ⛔ exported from `src`). */
+async function innocentFinding(tx: ReturnType<typeof getTx>['tx'], pariwarId: string, claimCaseId: string) {
+  await tx.insert(schema.claimNomineeFindings).values({
+    findingId: randomUUID() as never,
+    claimCaseId: toClaimId(claimCaseId),
+    pariwarId: pariwarId as never,
+    kind: 'member_found_innocent',
+    rank: null,
+    recordedByActorId: 'investigator',
+    recordedByDisplay: 'Investigator',
+  });
+}
+
+describe.skipIf(!hasDatabase)('Story 3.14a — news `members-all` skips a standing death report (AC1)', { timeout: 20000 }, () => {
+  setupLiveDb();
+
+  it('AC1 a — a claim in intake_pending ⇒ the member is absent; the control is present', async () => {
+    const { tx, client } = getTx();
+    const reported = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    const control = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    await seedClaim(tx, PARIWAR_A, { deceasedMemberId: reported, currentState: 'intake_pending' });
+
+    await enterAppScope(client, PARIWAR_A);
+    expect(await isDeathReportStanding(tx, PARIWAR_A, reported)).toBe(true);
+    expect(await isDeathReportStanding(tx, PARIWAR_A, control)).toBe(false);
+    const ids = await resolveAudienceMemberIds(tx, PARIWAR_A, 'members-all', null);
+    expect(ids).toContain(control);
+    expect(ids).not.toContain(reported);
+  });
+
+  it.each(['denied', 'closed'] as const)('AC1 b — a claim in terminal state %s ⇒ still absent', async (currentState) => {
+    const { tx, client } = getTx();
+    const reported = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active-in-grace' }));
+    const control = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active-in-grace' }));
+    await seedClaim(tx, PARIWAR_A, { deceasedMemberId: reported, currentState });
+
+    await enterAppScope(client, PARIWAR_A);
+    expect(await isDeathReportStanding(tx, PARIWAR_A, reported)).toBe(true);
+    const ids = await resolveAudienceMemberIds(tx, PARIWAR_A, 'members-all', null);
+    expect(ids).toContain(control);
+    expect(ids).not.toContain(reported);
+  });
+
+  it('AC1 c — a claim released by a member_found_innocent finding ⇒ present again', async () => {
+    const { tx, client } = getTx();
+    const released = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    const control = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    const claim = await seedClaim(tx, PARIWAR_A, { deceasedMemberId: released, currentState: 'denied' });
+    expect(await isDeathReportStanding(tx, PARIWAR_A, released)).toBe(true); // the claim alone stands
+    await innocentFinding(tx, PARIWAR_A, claim);
+    expect(await isDeathReportStanding(tx, PARIWAR_A, released)).toBe(false); // …and the finding releases it
+
+    await enterAppScope(client, PARIWAR_A);
+    const ids = await resolveAudienceMemberIds(tx, PARIWAR_A, 'members-all', null);
+    expect(ids).toContain(control);
+    expect(ids).toContain(released);
+  });
+
+  it('AC1 d — a claim naming the member in ANOTHER Pariwar ⇒ no effect (superuser — the BYPASSRLS posture)', async () => {
+    const { tx } = getTx();
+    const subject = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    const control = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    // `claims.deceased_member_id` has no FK, so Pariwar B's claim can name Pariwar A's member.
+    await seedClaim(tx, PARIWAR_B, { deceasedMemberId: subject, currentState: 'intake_pending' });
+    // ⛔ `enterAppScope` — the superuser sees B's claim, so only the predicate's Pariwar binding can keep it out.
+    expect(await isDeathReportStanding(tx, PARIWAR_B, subject)).toBe(true);
+    expect(await isDeathReportStanding(tx, PARIWAR_A, subject)).toBe(false);
+
+    const ids = await resolveAudienceMemberIds(tx, PARIWAR_A, 'members-all', null);
+    expect(ids).toContain(control);
+    expect(ids).toContain(subject);
+  });
+
+  it('AC1 e — CONTROL: a claim naming a different member ⇒ no effect on the subject', async () => {
+    const { tx, client } = getTx();
+    const subject = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    const named = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    await seedClaim(tx, PARIWAR_A, { deceasedMemberId: named, currentState: 'intake_pending' });
+
+    await enterAppScope(client, PARIWAR_A);
+    expect(await isDeathReportStanding(tx, PARIWAR_A, named)).toBe(true);
+    expect(await isDeathReportStanding(tx, PARIWAR_A, subject)).toBe(false);
+    const ids = await resolveAudienceMemberIds(tx, PARIWAR_A, 'members-all', null);
+    expect(ids).toContain(subject);
+    expect(ids).not.toContain(named);
   });
 });

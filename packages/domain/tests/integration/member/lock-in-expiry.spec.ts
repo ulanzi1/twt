@@ -438,19 +438,36 @@ describe.skipIf(!hasDatabase)('Story 3.14 — runLockInExpiryTick (live DB)', { 
     expect(next.resumeAfter).toBeNull(); // a full pass — the next tick starts from the beginning
   });
 
-  it("R2-P6 — an aborted job starts no further candidate: the first still starts (the ring advances), the rest are left unprocessed", async () => {
+  // ⭐ Story 3.14a (AC7; DL2 A — `3.19-CR2-W1`): R2-P6 used to exempt the FIRST candidate from the abort ("the ring advances"),
+  // so an already-cancelled job still expired one member. The first-candidate exemption belongs to the TIME budget only — the
+  // fix Story 3.19 round 1 (R1) made in the renewal tick (`renewal-membership-year.spec.ts`, the shape copied here).
+  it('R2-P6 — an already-aborted job starts NO candidate: every due member is left unprocessed, nothing appended, resumeAfter null', async () => {
     const p = randomUUID();
     const entered = new Date(Date.now() - 20 * DAY_MS);
     const [m1, m2, m3] = (await Promise.all([lockInMember(p, { enteredAt: entered }), lockInMember(p, { enteredAt: entered }), lockInMember(p, { enteredAt: entered })])).sort() as [string, string, string];
     const aborted = AbortSignal.abort();
     const r = await runLockInExpiryTick(pool, new Date(), { pariwarIds: [p], signal: aborted });
-    expect(r.expiredPendingValid).toEqual([m1]);
-    expect(r.unprocessed).toEqual([m2, m3]);
-    expect(r.resumeAfter).toBe(m1);
-    expect(await expiries(m2)).toHaveLength(0);
-    // Not aborted: the same members finish on the next tick.
+    expect(r.candidates).toBe(3); // FOUND — this tick's `candidates` counts the scan; that none STARTED is asserted below
+    expect(r.expiredPendingValid).toEqual([]);
+    expect(r.unprocessed).toEqual([m1, m2, m3]);
+    expect(r.resumeAfter).toBeNull(); // no `startAfter` was given — nothing to hand back
+    for (const m of [m1, m2, m3]) expect(await expiries(m)).toHaveLength(0);
+    // Not aborted: ALL THREE finish on the next tick.
     const next = await runLockInExpiryTick(pool, new Date(), { pariwarIds: [p], signal: new AbortController().signal });
-    expect(next.expiredPendingValid.sort()).toEqual([m2, m3].sort());
+    expect(next.expiredPendingValid.sort()).toEqual([m1, m2, m3].sort());
+  });
+
+  // ⭐ Story 3.14a (AC7) — the renewal tick's R6: a tick that started NOTHING keeps the ring position it was GIVEN; `null` would
+  // reset the caller's ring (the jobs wrapper assigns `progress.startAfter = resumeAfter`) to the lowest id.
+  it('R2-P6 — an already-aborted tick GIVEN a ring position hands it back: resumeAfter = startAfter (⛔ null)', async () => {
+    const p = randomUUID();
+    const entered = new Date(Date.now() - 20 * DAY_MS);
+    const [m1, m2, m3] = (await Promise.all([lockInMember(p, { enteredAt: entered }), lockInMember(p, { enteredAt: entered }), lockInMember(p, { enteredAt: entered })])).sort() as [string, string, string];
+    const r = await runLockInExpiryTick(pool, new Date(), { pariwarIds: [p], signal: AbortSignal.abort(), startAfter: m1 });
+    expect(r.candidates).toBe(3); // FOUND — this tick's `candidates` counts the scan; that none STARTED is asserted below
+    expect(r.unprocessed).toEqual([m2, m3, m1]); // the ring order from `startAfter`
+    expect(r.resumeAfter).toBe(m1);
+    for (const m of [m1, m2, m3]) expect(await expiries(m)).toHaveLength(0);
   });
 
   // Code review R1-P2: every tick used to start at the lowest member id, so an UNCHANGED prefix of members that never leave

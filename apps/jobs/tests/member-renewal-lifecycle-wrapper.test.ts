@@ -45,6 +45,7 @@ function emptyResult(over: Partial<member.RenewalTickResult> = {}): member.Renew
     skippedLockTimeout: [],
     failed: [],
     unprocessed: [],
+    deathReported: [],
     resumeAfter: null,
     ...over,
   };
@@ -126,6 +127,8 @@ describe('Story 3.19 — the renewal-lifecycle cron wrapper (AC6, AC8; DL6)', ()
         neverPaid: ['b', 'c'],
         paidInGrace: ['d', 'e', 'f'],
         failed: [{ memberId: 'g', error: 'x' }, { memberId: 'h', error: 'y' }, { memberId: 'i', error: 'z' }, { memberId: 'j', error: 'w' }],
+        // ⭐ Story 3.14a (AC4) — a count distinct from every other.
+        deathReported: ['k', 'l', 'm', 'n', 'o'],
       }),
     );
     await registerMemberRenewalLifecycleCron(boss, { pool, onAlarm: () => undefined });
@@ -143,7 +146,23 @@ describe('Story 3.19 — the renewal-lifecycle cron wrapper (AC6, AC8; DL6)', ()
       neverPaid: 2,
       paidInGrace: 3,
       failed: 4,
+      deathReported: 5,
     });
+  });
+
+  // ⭐ Story 3.14a (AC4) — the per-tick info line carries the withheld-reminder count (nothing pinned the info JSON before), and a
+  // reported member is a normal population: ⛔ an alarm for it, however many.
+  it('the info line carries `deathReported` (a count) and raises NO alarm for it', async () => {
+    tick.fn.mockResolvedValue(emptyResult({ neverPaid: ['b'], deathReported: ['k', 'l'] }));
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const alarms: string[] = [];
+    await runMemberRenewalLifecycleTick(fakeBoss(), { pool, onAlarm: (m) => alarms.push(m) });
+    const line = info.mock.calls.find((c) => c[0] === '[jobs] member-renewal-lifecycle');
+    expect(line).toBeDefined();
+    const payload = JSON.parse(String(line![1])) as Record<string, number>;
+    expect(payload['deathReported']).toBe(2);
+    expect(payload['neverPaid']).toBe(1);
+    expect(alarms).toEqual([]);
   });
 
   it('the injected clock, the pool and the bounds reach the domain tick (production passes no pariwarIds, no resume point, no signal)', async () => {

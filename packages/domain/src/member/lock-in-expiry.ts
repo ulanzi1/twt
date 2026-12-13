@@ -39,8 +39,11 @@
 // The candidates are a RING ordered by `member_id`; a tick starts AFTER `startAfter` (the previous tick's `resumeAfter`)
 // and wraps round. ⛔ Always from the lowest id: members that never leave (no clock, a persistent failure, a held key)
 // would form an unchanged prefix that could spend the budget every hour and starve every healthy member after it. The
-// FIRST candidate always starts (the budget is checked from the second on), so every tick advances the ring by at least
-// one. `resumeAfter` is the last candidate started when the budget left some unprocessed, else `null` (a full pass).
+// FIRST candidate always starts against the TIME budget (it is checked from the second on), so every tick that is not
+// cancelled advances the ring by at least one; ⭐ Story 3.14a (AC7; `3.19-CR2-W1`) — a job ALREADY aborted starts no candidate
+// at all (the exemption is the budget's only, as in the renewal tick). `resumeAfter` is the last candidate started when some
+// were left unprocessed; when NONE started, the `startAfter` this tick was GIVEN (the ring does not move, ⛔ it does not
+// reset); else `null` (a full pass).
 // ⚠ The resume point is the CALLER's to keep (the jobs wrapper holds it in process memory — a restart starts the ring
 // from the beginning, which costs at most one budget-limited tick of order, never correctness).
 //
@@ -117,8 +120,9 @@ export interface LockInExpiryTickOptions extends Omit<LockInExpiryScanOptions, '
   /** Monotonic clock for the budget (ms). Defaults to `performance.now` (⛔ the wall clock — an NTP step would stretch or cut the budget). A test seam. */
   readonly elapsedClock?: () => number;
   /**
-   * The job's abort signal (R2-P6): checked BETWEEN candidates — an aborted tick starts no further candidate (the rest are
-   * `unprocessed`). The candidate in flight is bounded by its own `lock_timeout` / `statement_timeout`.
+   * The job's abort signal (R2-P6): checked BEFORE EVERY candidate, the first included (⭐ Story 3.14a, AC7) — an aborted tick
+   * starts no further candidate, and an already-aborted one starts none (the rest are `unprocessed`). The candidate in flight is
+   * bounded by its own `lock_timeout` / `statement_timeout`.
    */
   readonly signal?: AbortSignal;
   /**
@@ -141,11 +145,12 @@ export interface LockInExpiryTickResult {
   readonly skippedLockTimeout: string[];
   /** Any other error — logged by the wrapper; retried next tick. */
   readonly failed: { memberId: string; error: string }[];
-  /** Candidates not started because the budget ran out — retried next tick. */
+  /** Candidates not started because the budget ran out (or the job was aborted) — retried next tick. */
   readonly unprocessed: string[];
   /**
-   * The next tick's `startAfter` (R1-P2): the last candidate STARTED when the budget left some `unprocessed`; `null` after a
-   * full pass (the next tick starts from the lowest id).
+   * The next tick's `startAfter` (R1-P2): the last candidate STARTED when some were left `unprocessed`; when NONE started (the
+   * job was aborted before the first candidate) the `startAfter` this tick was GIVEN — the ring does not move, ⛔ it does not
+   * reset (⭐ Story 3.14a, AC7 — the renewal tick's R6); `null` after a full pass (the next tick starts from the lowest id).
    */
   readonly resumeAfter: string | null;
 }
@@ -362,9 +367,10 @@ export async function runLockInExpiryTick(
   let lastStarted: string | null = null;
   let spent = false;
   for (const c of candidates) {
-    // R1-P2 — the FIRST candidate always starts (each tick advances the ring); the budget is checked from the second on.
+    // R1-P2 — the FIRST candidate always starts against the BUDGET (each tick advances the ring); checked from the second on.
     if (!spent && lastStarted !== null && budgetMs !== undefined && elapsed() - startedAt >= budgetMs) spent = true;
-    if (!spent && lastStarted !== null && opts.signal?.aborted) spent = true; // R2-P6 — an aborted job starts nothing new
+    // R2-P6 — an aborted job starts nothing new; ⭐ Story 3.14a (AC7) — the first candidate included (⛔ the budget's exemption).
+    if (!spent && opts.signal?.aborted) spent = true;
     if (spent) {
       result.unprocessed.push(c.memberId);
       continue;
@@ -428,5 +434,7 @@ export async function runLockInExpiryTick(
     }
   }
 
-  return { ...result, resumeAfter: result.unprocessed.length > 0 ? lastStarted : null };
+  // ⭐ Story 3.14a (AC7) — a tick that started NOTHING (aborted before the first candidate) keeps the position it was given;
+  // `lastStarted` is null then, and returning null would reset the caller's ring to the lowest id (the renewal tick's R6).
+  return { ...result, resumeAfter: result.unprocessed.length > 0 ? (lastStarted ?? opts.startAfter ?? null) : null };
 }

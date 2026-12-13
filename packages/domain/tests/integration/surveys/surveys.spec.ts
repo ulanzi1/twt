@@ -14,13 +14,23 @@
 // test pinning a query instant against a clock-defaulted seed fails on a future DATE, and a baseline
 // comparison can never see it ([[project_known_livedb_test_failures]] #12).
 
+import { randomUUID } from 'node:crypto';
+
 import { describe, expect, it } from 'vitest';
 
+import { isDeathReportStanding } from '../../../src/claim/index.js';
 import { hasDatabase, getTx, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { PARIWAR_A, PARIWAR_B, enterAppScope, seedMember, seedMemberPosting } from '../_helpers.js';
+import { PARIWAR_A, PARIWAR_B, enterAppScope, seedClaim, seedMember, seedMemberPosting } from '../_helpers.js';
 import { createGeoTreeVersion, loadGeoTree } from '../../../src/geo-tree/index.js';
 import type { GeoTreeNodeJson } from '../../../src/schema/geo_tree_versions.js';
-import { memberId as toMemberId, surveyId as toSurveyId, type PariwarId, type UserId } from '../../../src/ids/index.js';
+import {
+  claimId as toClaimId,
+  memberId as toMemberId,
+  surveyId as toSurveyId,
+  type PariwarId,
+  type UserId,
+} from '../../../src/ids/index.js';
+import * as schema from '../../../src/schema/index.js';
 import { ToneReviewRequiredError } from '../../../src/tone-review/errors.js';
 import {
   SurveyAlreadyRespondedError,
@@ -665,5 +675,99 @@ describe.skipIf(!hasDatabase)('surveys — the fan-out audience (AC8)', () => {
       const ids = await resolveSurveyAudienceMemberIds(tx, PARIWAR_A, scope, 'x', { tree: null, now: MID }, { info: () => {} });
       expect(ids).toEqual([]);
     }
+  });
+});
+
+// ── Story 3.14a AC2 — the fan-out skips a member whose death report STANDS (both paths) ────────────────────────────────
+// The claim module's ONE predicate (`claim/death-report.ts`). ⚠ Unlike the AC8 legs above, these seed members AND claims
+// BEFORE `enterAppScope` (a Pariwar-B claim cannot be inserted inside A's scope — RLS WITH CHECK). Each leg asserts its
+// fixture's pre-check before the resolver runs, and a control member of the same Pariwar is asserted present. The (d)
+// legs run as the superuser, never entering scope: the jobs pool is BYPASSRLS, so the predicate's Pariwar binding is the
+// ONLY tenant guard on the claim read.
+
+/** A raw `member_found_innocent` finding — the release (copied from `claim/death-report.spec.ts`; ⛔ exported from `src`). */
+async function innocentFinding(tx: ReturnType<typeof getTx>['tx'], pariwarId: string, claimCaseId: string) {
+  await tx.insert(schema.claimNomineeFindings).values({
+    findingId: randomUUID() as never,
+    claimCaseId: toClaimId(claimCaseId),
+    pariwarId: pariwarId as never,
+    kind: 'member_found_innocent',
+    rank: null,
+    recordedByActorId: 'investigator',
+    recordedByDisplay: 'Investigator',
+  });
+}
+
+describe.skipIf(!hasDatabase)('Story 3.14a — survey fan-out skips a standing death report (AC2)', { timeout: 20000 }, () => {
+  setupLiveDb();
+
+  it('AC2 a — members-all: a claim in intake_pending ⇒ absent; the control is present', async () => {
+    const { tx, client } = getTx();
+    const reported = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    const control = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    await seedClaim(tx, PARIWAR_A, { deceasedMemberId: reported, currentState: 'intake_pending' });
+
+    await enterAppScope(client, PARIWAR_A);
+    expect(await isDeathReportStanding(tx, PARIWAR_A, reported)).toBe(true);
+    const ids = await resolveSurveyAudienceMemberIds(tx, PARIWAR_A, 'members-all', null, { tree: null, now: MID });
+    expect(ids).toContain(control);
+    expect(ids).not.toContain(reported);
+  });
+
+  it('AC2 c — members-all: a claim released by a member_found_innocent finding ⇒ present again', async () => {
+    const { tx, client } = getTx();
+    const released = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active-in-grace' }));
+    const control = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active-in-grace' }));
+    const claim = await seedClaim(tx, PARIWAR_A, { deceasedMemberId: released, currentState: 'closed' });
+    expect(await isDeathReportStanding(tx, PARIWAR_A, released)).toBe(true);
+    await innocentFinding(tx, PARIWAR_A, claim);
+    expect(await isDeathReportStanding(tx, PARIWAR_A, released)).toBe(false);
+
+    await enterAppScope(client, PARIWAR_A);
+    const ids = await resolveSurveyAudienceMemberIds(tx, PARIWAR_A, 'members-all', null, { tree: null, now: MID });
+    expect(ids).toContain(control);
+    expect(ids).toContain(released);
+  });
+
+  it('AC2 d — members-all: a claim in ANOTHER Pariwar ⇒ no effect (superuser — the BYPASSRLS posture)', async () => {
+    const { tx } = getTx();
+    const subject = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    await seedClaim(tx, PARIWAR_B, { deceasedMemberId: subject, currentState: 'intake_pending' });
+    // ⛔ `enterAppScope`.
+    expect(await isDeathReportStanding(tx, PARIWAR_B, subject)).toBe(true);
+    expect(await isDeathReportStanding(tx, PARIWAR_A, subject)).toBe(false);
+    const ids = await resolveSurveyAudienceMemberIds(tx, PARIWAR_A, 'members-all', null, { tree: null, now: MID });
+    expect(ids).toContain(subject);
+  });
+
+  it('AC2 state — the geo path: a reported member posted in the target state is absent; the control is present', async () => {
+    const { tx, client } = getTx();
+    const reported = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    const control = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    await seedMemberPosting(tx, PARIWAR_A, reported, 'Patna', { createdAt: POSTED });
+    await seedMemberPosting(tx, PARIWAR_A, control, 'Patna', { createdAt: POSTED });
+    await seedClaim(tx, PARIWAR_A, { deceasedMemberId: reported, currentState: 'denied' });
+
+    await enterAppScope(client, PARIWAR_A);
+    expect(await isDeathReportStanding(tx, PARIWAR_A, reported)).toBe(true);
+    await createGeoTreeVersion(tx, { pariwarId: PARIWAR_A, nodes: GEO_TREE, effectiveAt: BEFORE });
+    const tree = await loadGeoTree(tx, PARIWAR_A, MID);
+    const ids = await resolveSurveyAudienceMemberIds(tx, PARIWAR_A, 'state', 'Bihar', { tree, now: MID }, { info: () => {} });
+    expect(ids).toContain(control);
+    expect(ids).not.toContain(reported);
+  });
+
+  it('AC2 state-d — the geo path: a claim in ANOTHER Pariwar ⇒ no effect (superuser — the BYPASSRLS posture)', async () => {
+    const { tx } = getTx();
+    const subject = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    await seedMemberPosting(tx, PARIWAR_A, subject, 'Patna', { createdAt: POSTED });
+    await seedClaim(tx, PARIWAR_B, { deceasedMemberId: subject, currentState: 'intake_pending' });
+    // ⛔ `enterAppScope`.
+    expect(await isDeathReportStanding(tx, PARIWAR_B, subject)).toBe(true);
+    expect(await isDeathReportStanding(tx, PARIWAR_A, subject)).toBe(false);
+    await createGeoTreeVersion(tx, { pariwarId: PARIWAR_A, nodes: GEO_TREE, effectiveAt: BEFORE });
+    const tree = await loadGeoTree(tx, PARIWAR_A, MID);
+    const ids = await resolveSurveyAudienceMemberIds(tx, PARIWAR_A, 'state', 'Bihar', { tree, now: MID }, { info: () => {} });
+    expect(ids).toContain(subject);
   });
 });

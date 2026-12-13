@@ -16,11 +16,13 @@
 import type pg from 'pg';
 import { describe, expect, it, vi } from 'vitest';
 
+import { isDeathReportStanding } from '../../../src/claim/index.js';
 import { createGeoTreeVersion, loadGeoTree } from '../../../src/geo-tree/index.js';
+import { memberId as toMemberId } from '../../../src/ids/index.js';
 import { resolveAudienceMemberIds } from '../../../src/news-blog/index.js';
 import type { GeoTreeNodeJson } from '../../../src/schema/geo_tree_versions.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { PARIWAR_A, PARIWAR_B, enterAppScope, seedMember, seedMemberPosting } from '../_helpers.js';
+import { PARIWAR_A, PARIWAR_B, enterAppScope, seedClaim, seedMember, seedMemberPosting } from '../_helpers.js';
 
 const NOW = new Date('2026-08-13T12:00:00Z');
 const EFFECTIVE = new Date('2026-01-01T00:00:00Z');
@@ -240,5 +242,47 @@ describe.skipIf(!hasDatabase)('news-blog `state` dispatch audience (AC3, AC7)', 
     // the read returned nothing.
     const audience = await resolveAudienceMemberIds(tx, PARIWAR_A, 'state', 'Bihar', undefined, { tree, now: NOW });
     expect(audience.length).toBeGreaterThanOrEqual(12);
+  });
+});
+
+// ── Story 3.14a AC1 (f) — the `state` arm skips a member whose death report STANDS ───────────────────────────────────
+// The reported member's posting district IS beneath the target state, so only the death-report conjunct can keep them
+// out; a control member in the same district is asserted present. The second leg runs as the superuser (production's jobs
+// pool is BYPASSRLS): a claim in ANOTHER Pariwar naming the member must not remove them — the `state` arm's own copy of
+// the Pariwar binding.
+describe.skipIf(!hasDatabase)('Story 3.14a — news `state` arm skips a standing death report (AC1 f)', { timeout: 20000 }, () => {
+  setupLiveDb();
+
+  it('AC1 f — a reported member posted in the target state is absent; the control is present', async () => {
+    const { client, tx } = getTx();
+    const reported = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    const control = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    await seedMemberPosting(tx, PARIWAR_A, reported, 'Patna', { createdAt: POSTED });
+    await seedMemberPosting(tx, PARIWAR_A, control, 'Patna', { createdAt: POSTED });
+    await seedClaim(tx, PARIWAR_A, { deceasedMemberId: reported, currentState: 'intake_pending' });
+
+    await enterAppScope(client, PARIWAR_A);
+    expect(await isDeathReportStanding(tx, PARIWAR_A, reported)).toBe(true);
+    await createGeoTreeVersion(tx, { pariwarId: PARIWAR_A, nodes: TWO_STATE_TREE, effectiveAt: EFFECTIVE });
+    const tree = await loadGeoTree(tx, PARIWAR_A, NOW);
+
+    const bihar = await resolveAudienceMemberIds(tx, PARIWAR_A, 'state', 'Bihar', undefined, { tree, now: NOW });
+    expect(bihar).toContain(control);
+    expect(bihar).not.toContain(reported);
+  });
+
+  it('AC1 f-d — a claim in ANOTHER Pariwar ⇒ no effect on the `state` arm (superuser — the BYPASSRLS posture)', async () => {
+    const { tx } = getTx();
+    const subject = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    await seedMemberPosting(tx, PARIWAR_A, subject, 'Patna', { createdAt: POSTED });
+    await seedClaim(tx, PARIWAR_B, { deceasedMemberId: subject, currentState: 'intake_pending' });
+    // ⛔ `enterAppScope`.
+    expect(await isDeathReportStanding(tx, PARIWAR_B, subject)).toBe(true);
+    expect(await isDeathReportStanding(tx, PARIWAR_A, subject)).toBe(false);
+    await createGeoTreeVersion(tx, { pariwarId: PARIWAR_A, nodes: TWO_STATE_TREE, effectiveAt: EFFECTIVE });
+    const tree = await loadGeoTree(tx, PARIWAR_A, NOW);
+
+    const bihar = await resolveAudienceMemberIds(tx, PARIWAR_A, 'state', 'Bihar', undefined, { tree, now: NOW });
+    expect(bihar).toContain(subject);
   });
 });

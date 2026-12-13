@@ -31,7 +31,9 @@
 // — ⛔ the shared max-2 pool, [[project_jobs_pool_two_connection_starvation]]), under a wall-clock budget, with the job's abort
 // signal and a ring resume point held in process memory (3.14's shape). ONE aggregated alarm per tick per kind: `noAnchor` (an
 // `active` member with no year — should be zero), `paidInGrace` (a paid member left in grace), failed candidates, lock
-// timeouts, the budget running out. ⛔ An alarm for `neverPaid` — the normal fee-optional population.
+// timeouts, the budget running out. ⛔ An alarm for `neverPaid` — the normal fee-optional population — or for `deathReported`
+// (⭐ Story 3.14a, DL1 A: a reminder withheld because a death report stands for the member — a normal population too; counted
+// on the info line and in the worker's return object only).
 
 import type { RenewalReminderNudge } from '@twt/contracts';
 import { featureFlags, member } from '@twt/domain';
@@ -239,6 +241,7 @@ export async function runMemberRenewalLifecycleTick(
       noAnchor: result.noAnchor.length,
       neverPaid: result.neverPaid.length,
       paidInGrace: result.paidInGrace.length,
+      deathReported: result.deathReported.length,
       skippedRaced: result.skippedRaced.length,
       skippedLockTimeout: result.skippedLockTimeout.length,
       failed: result.failed.length,
@@ -296,6 +299,7 @@ export async function registerMemberRenewalLifecycleCron(
       neverPaid: result.neverPaid.length,
       paidInGrace: result.paidInGrace.length,
       failed: result.failed.length,
+      deathReported: result.deathReported.length,
     };
   });
   await boss.schedule(QUEUE_NAMES.MEMBER_RENEWAL_LIFECYCLE, cron, {}, {

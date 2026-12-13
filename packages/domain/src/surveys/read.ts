@@ -18,6 +18,7 @@
 
 import { and, asc, desc, eq, gt, inArray, lte, sql } from 'drizzle-orm';
 
+import { noStandingDeathReportSql } from '../claim/death-report.js';
 import type { Db } from '../db.js';
 import type { LoadedGeoTree } from '../geo-tree/resolver.js';
 import type { MemberId, PariwarId, SurveyId } from '../ids/index.js';
@@ -38,6 +39,15 @@ import type { SurveyAudienceScope } from '../schema/surveys.js';
  * imported so a change to the news dispatch set cannot silently move who gets asked a survey.
  */
 export const SURVEY_DISPATCH_MEMBER_STATES: readonly MemberLifecycleState[] = ['active', 'active-in-grace'];
+
+/**
+ * ⭐ Story 3.14a (AC2) — "no death report stands for this member", the claim module's ONE predicate over the outer
+ * `members` row, with LITERAL qualifiers (the `directory-read.ts` `NOT_DECEASED` precedent; both fan-out queries select
+ * `FROM "members"` un-aliased, the fragment's inner aliases are `claims c` / `claim_nominee_findings f`). ⚠ The survey
+ * worker runs on the BYPASSRLS login, so the fragment's `c.pariwar_id` binding is the ONLY tenant guard on the claim read.
+ * Its OWN element of each `and(…)` — row `3-14b` adds a sibling element, ⛔ edits this. Built at call time.
+ */
+const notDeathReported = () => noStandingDeathReportSql(sql`"members"."pariwar_id"`, sql`"members"."member_id"`);
 
 /** A survey by id within the active Pariwar, or `null`. */
 export async function getSurvey(db: Db, pariwarId: PariwarId, surveyId: SurveyId): Promise<SurveyRow | null> {
@@ -243,16 +253,25 @@ export async function listOpenSurveysForMember(
 /**
  * THE fan-out audience read (AC8): which members should be NOTIFIED that this survey opened.
  *
- * ── ⭐ ONE AUTHORITY, NOT TWO ─────────────────────────────────────────────────────────────────
+ * ── ⭐ ONE AUTHORITY, NOT TWO — for WHO IS IN THE AUDIENCE ────────────────────────────────────
  * AC8 requires the worker to resolve its audience "through the SAME `isMemberInSurveyAudience`
- * predicate the read uses". It does — literally: this function's only job is to produce the
- * per-member `MemberGeoNode` the predicate needs and then ASK the predicate. It contains no
- * membership rule of its own.
+ * predicate the read uses". It does — literally: for the audience SCOPE, this function's only job is
+ * to produce the per-member `MemberGeoNode` the predicate needs and then ASK the predicate. It holds
+ * no scope rule of its own.
  *
  * ⛔ This is deliberately NOT the 10.5 `resolveAudienceMemberIds` shape, which reimplements the
  * audience as a SQL district-set filter. That gives news two authorities on "who is in the
- * audience" — one for the push, one for the surface read — and they can disagree. Here, a member
- * who is notified is by construction a member the read will show it to.
+ * audience" — one for the push, one for the surface read — and they can disagree. Here, every
+ * member who is notified is by construction a member the read will show it to.
+ *
+ * ⚠ The converse no longer holds, BY DESIGN — the notified set is a SUBSET of what the read shows.
+ * The fan-out also leaves out members it must not PUSH to, which the read does not (a member can
+ * still open the survey in the app). Each such exclusion is its own conjunct in BOTH queries below,
+ * never a rule inside the predicate:
+ *   · Story 3.14a (AC2; `2026-12-13-589` DL4 A, `-590`) — a member whose DEATH REPORT STANDS (the
+ *     claim module's ONE predicate, `claim/death-report.ts` `noStandingDeathReportSql`: a claim
+ *     naming them in this Pariwar, in ANY state, that no `member_found_innocent` finding released),
+ *     so the family is not asked the Trust's surveys on the dead member's phone.
  *
  * ── No N+1 (AC8: "ONE geo resolution per member, not one per survey per member") ──────────────
  * ONE query returns every candidate member with their current district (the correlated-subquery
@@ -281,7 +300,14 @@ export async function resolveSurveyAudienceMemberIds(
     const rows = await db
       .select({ memberId: members.memberId })
       .from(members)
-      .where(and(eq(members.pariwarId, pariwarId), inArray(members.state, [...SURVEY_DISPATCH_MEMBER_STATES])));
+      .where(
+        and(
+          eq(members.pariwarId, pariwarId),
+          inArray(members.state, [...SURVEY_DISPATCH_MEMBER_STATES]),
+          // Story 3.14a (AC2) — a member whose death report stands is not notified.
+          notDeathReported(),
+        ),
+      );
     return rows.map((r) => r.memberId);
   }
 
@@ -313,7 +339,14 @@ export async function resolveSurveyAudienceMemberIds(
       )`,
     })
     .from(members)
-    .where(and(eq(members.pariwarId, pariwarId), inArray(members.state, [...SURVEY_DISPATCH_MEMBER_STATES])));
+    .where(
+      and(
+        eq(members.pariwarId, pariwarId),
+        inArray(members.state, [...SURVEY_DISPATCH_MEMBER_STATES]),
+        // Story 3.14a (AC2) — a reported member is never fetched, so never lifted or notified.
+        notDeathReported(),
+      ),
+    );
 
   return rows
     .filter((r) =>

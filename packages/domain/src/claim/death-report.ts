@@ -18,7 +18,11 @@
 //
 // ⭐ Every gate that asks "has this member's death been reported?" calls THIS function — the nominee-declaration lock
 // (Story 6.20), the erasure lock (`member/rtbf-legality.ts`), the claim door (`tryConverge`), withdrawal and the member's own
-// Life Events writes (`-424` Q2 (a) / (b)). ⛔ A second copy of the SQL anywhere (the source fence in
+// Life Events writes (`-424` Q2 (a) / (b)) — and ⭐ Story 3.14a's two DISPATCH readers, which leave a member whose report
+// stands out of the audience of a push (`noStandingDeathReportSql`, `2026-12-13-589` DL4 A / `-590`): news dispatch
+// (`news-blog/audience.ts` `resolveAudienceMemberIds`, both arms) and survey dispatch (`surveys/read.ts`
+// `resolveSurveyAudienceMemberIds`, both paths); the renewal tick reads it under the intake key (`death-report-lock.ts`).
+// ⛔ A second copy of the SQL anywhere (the source fence in
 // `apps/api/tests/unit/erasure-and-death-report-fence.test.ts` names the read-only copies it allows).
 //
 // ⚠⚠ A LEAF: this file imports ONLY `drizzle-orm`, `../db.js` and `../ids/index.js` — ⛔ anything from `claim/`. `member/`

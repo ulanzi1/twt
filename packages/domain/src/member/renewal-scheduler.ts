@@ -14,12 +14,17 @@
 //   3. for each remaining candidate, in its OWN `withPariwarScope` transaction (3.14's order): (a) `SET LOCAL` timeouts;
 //      (b) ⭐ the claim INTAKE advisory key FIRST (`lockAndReadDeathReport` — the key staff's identity check, `renewConfirm` and
 //      the joining Confirm's receipt insert also take: Story 3.19 DL7 (B) — a payment or a confirmation can never land between
-//      this tick's reads and its append; the report it reads is ignored); (c) the CURRENT state, replayed unbounded; (d) the
+//      this tick's reads and its append); ⭐ Story 3.14a (DL1 A, `-589` / `-590`) KEEPS the answer it reads — whether a death
+//      report STANDS for the member (the claim module's ONE predicate) — and uses it ONLY in step (3) below; (c) the CURRENT
+//      state, replayed unbounded; (d) the
 //      membership year UNBOUNDED (`getMembershipYear(…, null)` — ⛔ as of `now`: a payment committed after the tick started has
 //      `paid_at` > `now`); (e) re-classify; (f) the three steps with `validThrough := P` — the Day-0 marker
 //      `member.valid_through_reached` once per P (a fact, before the switch — 3.17 DL7), then — only where the fee is REQUIRED —
 //      `grace_entered` at P + 1 d / `grace_expired` at P + 91 d, one step per tick, and the reminders on the IST date of
-//      P + 30 / 60 / 75 / 89.
+//      P + 30 / 60 / 75 / 89 — ⭐ EXCEPT for a member whose death report stands (Story 3.14a): a reminder due that day is NOT
+//      pushed and the member is listed in `deathReported` instead. The marker, grace and lapse run for them as for anyone (a
+//      death report discharges no duty — `-589`); a reminder withheld is never sent late (the reminders are not retried), so a
+//      release by a `member_found_innocent` finding brings back only the reminders still to come.
 //
 // ── Monotonic + idempotent (Decision 4 — load-bearing) ──────────────────────────────────────────────
 // Every transition emit is guarded on the CURRENT replayed state, read under the intake key: `grace_entered` fires only from
@@ -108,6 +113,14 @@ export interface RenewalTickResult {
   failed: { memberId: string; error: string }[];
   /** Not started because the budget ran out (or the job was aborted) — retried next tick. */
   unprocessed: string[];
+  /**
+   * ⭐ Story 3.14a (DL1 A) — a reminder due today was WITHHELD: a death report stands for the member (the claim module's ONE
+   * predicate, read under the intake key). Listed only when a reminder day matched — ⛔ "reported members scanned"; the
+   * member's marker / grace / lapse ran as for anyone. ⛔ alarmed (a normal population, like `neverPaid`). Counted inside the
+   * candidate transaction like the other counters (`3.19-CR2-W4` — over-counts only if COMMIT fails after the push). Means a
+   * standing death report ONLY (row `3-14b` adds its own exclusion, ⛔ to this list).
+   */
+  deathReported: string[];
   /**
    * The next tick's `startAfter`: the last candidate started when some were left `unprocessed`; when NONE started (the job was
    * aborted before the first candidate) the `startAfter` this tick was GIVEN — the ring does not move, ⛔ it does not reset;
@@ -351,6 +364,7 @@ export async function runRenewalLifecycleTick(
     skippedLockTimeout: [],
     failed: [],
     unprocessed: [],
+    deathReported: [],
     resumeAfter: null,
   };
 
@@ -387,8 +401,9 @@ export async function runRenewalLifecycleTick(
         // (a) Timeouts — integers validated above.
         await client.query(`SET LOCAL lock_timeout = ${lockTimeoutMs}`);
         await client.query(`SET LOCAL statement_timeout = ${statementTimeoutMs}`);
-        // (b) ⭐ The intake key FIRST — unconditional (AC7 (b); DL7 (B): every receipt writer takes it too).
-        await lockAndReadDeathReport(client, pariwarId, memberId);
+        // (b) ⭐ The intake key FIRST — unconditional (AC7 (b); DL7 (B): every receipt writer takes it too). ⭐ Story 3.14a
+        // keeps the answer: it decides ONLY whether step (3) pushes a reminder (⛔ the marker, the switch read or a transition).
+        const deathReported = await lockAndReadDeathReport(client, pariwarId, memberId);
         // (c) The CURRENT state, replayed unbounded (⛔ the cache, ⛔ the bounded `getMemberStateAt`).
         const state: MemberLifecycleState = await getCurrentMemberState(tx, memberId);
         if (state !== 'active' && state !== 'active-in-grace') return 'raced';
@@ -447,10 +462,15 @@ export async function runRenewalLifecycleTick(
           result.graceExpired += 1;
         }
 
-        // (3) Reminder cadence (AC1) — on the IST calendar day of P + offset (P4 fix).
+        // (3) Reminder cadence (AC1) — on the IST calendar day of P + offset (P4 fix). The ONLY place a reminder is decided.
         const todayIST = toISTDateString(now);
         for (const offset of RENEWAL_REMINDER_OFFSETS) {
           if (toISTDateString(addUtcDays(paidThrough, offset)) === todayIST) {
+            // ⭐ Story 3.14a (DL1 A) — a standing death report: no reminder, listed instead (the offsets are distinct — at most once).
+            if (deathReported) {
+              result.deathReported.push(c.memberId);
+              continue;
+            }
             result.remindersDue.push({
               memberId: c.memberId,
               pariwarId: c.pariwarId,

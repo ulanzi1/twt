@@ -8,6 +8,12 @@
 //     drop grace members). NOTE: this is a LIFECYCLE-state scan and is deliberately moderation-blind —
 //     it is neither `is_valid` (coverage) nor `is_assignable` (roster), which Story 10.17 split apart;
 //     a suspended member still receives Pariwar news, which is the intended reach.
+//     ⭐ EXCEPT a member whose DEATH REPORT STANDS (Story 3.14a, AC1; `2026-12-13-589` DL4 A, `-590`): both the
+//     `members-all` and the `state` arm add the claim module's ONE predicate (`claim/death-report.ts`
+//     `noStandingDeathReportSql` — a claim naming the member in this Pariwar, in ANY state, that no
+//     `member_found_innocent` finding has released) as its own conjunct, so the family is not pushed the Trust's news
+//     on the dead member's phone. That chooses the AUDIENCE; it suppresses no delivery already addressed
+//     (`channels/dispatch.ts` stays the single suppression boundary). The news FEED is a read surface and is unchanged.
 //   · `public`      → the EMPTY member set: a public post renders on apps/public (web), no push.
 //
 // ── ⭐ `state` RESOLVES (Story 1.19). `role` / `cohort` DO NOT — NOT THE SAME PROBLEM ───────────
@@ -33,6 +39,7 @@
 
 import { and, eq, inArray, sql } from 'drizzle-orm';
 
+import { noStandingDeathReportSql } from '../claim/death-report.js';
 import type { Db } from '../db.js';
 import type { LoadedGeoTree } from '../geo-tree/resolver.js';
 import type { MemberId, PariwarId } from '../ids/index.js';
@@ -45,6 +52,8 @@ import type { NewsAudienceScope } from '../schema/news_posts.js';
  * The member lifecycle states that count as a live dispatch target for `members-all` — `active` and
  * its in-grace sub-state. This is the "who is reachable" authority (a grace member is still a
  * member and still gets announcements); a raw `state = 'active'` scan would wrongly exclude them.
+ * ⚠ A STATE filter only — it is not the whole audience: from Story 3.14a both dispatch arms also leave out a member
+ * whose death report stands (`notDeathReported` below), whatever their state.
  */
 export const NEWS_DISPATCH_MEMBER_STATES: readonly MemberLifecycleState[] = ['active', 'active-in-grace'];
 
@@ -53,6 +62,16 @@ export interface AudienceResolveLogger {
   info(message: string, context?: Record<string, unknown>): void;
 }
 
+/**
+ * ⭐ Story 3.14a (AC1) — "no death report stands for this member", the claim module's ONE predicate over the outer
+ * `members` row. LITERAL qualifiers (the `directory-read.ts` `NOT_DECEASED` precedent): both arms select `FROM "members"`
+ * un-aliased, and the fragment's own inner aliases are `claims c` / `claim_nominee_findings f`. ⚠ The jobs worker runs
+ * this on the BYPASSRLS login, so the fragment's `c.pariwar_id = "members"."pariwar_id"` binding is the ONLY tenant guard
+ * on the claim read. Used as its OWN element of each arm's `and(…)` — row `3-14b` adds a sibling element, ⛔ edits this.
+ * Built at call time (as `NOT_DECEASED` is), ⛔ at module load — no import-order dependency on the leaf.
+ */
+const notDeathReported = () => noStandingDeathReportSql(sql`"members"."pariwar_id"`, sql`"members"."member_id"`);
+
 const defaultLogger: AudienceResolveLogger = {
   info(message, context) {
     console.info('[news-audience]', message, context ? JSON.stringify(context) : '');
@@ -60,7 +79,8 @@ const defaultLogger: AudienceResolveLogger = {
 };
 
 /**
- * Resolve the member ids a published post dispatches to. `members-all` → active/in-grace member ids;
+ * Resolve the member ids a published post dispatches to. `members-all` → active/in-grace member ids, less any member
+ * whose death report stands (Story 3.14a);
  * `public` → `[]`; `state` → the active/in-grace members whose newest posting district sits beneath
  * the target state in the published tree; `role`/`cohort` → `[]` + a logged note. The caller (the
  * pg-boss publish worker) builds one `alert_published` alert per returned id and fans out on the
@@ -98,7 +118,14 @@ export async function resolveAudienceMemberIds(
       const rows = await db
         .select({ memberId: members.memberId })
         .from(members)
-        .where(and(eq(members.pariwarId, pariwarId), inArray(members.state, [...NEWS_DISPATCH_MEMBER_STATES])));
+        .where(
+          and(
+            eq(members.pariwarId, pariwarId),
+            inArray(members.state, [...NEWS_DISPATCH_MEMBER_STATES]),
+            // Story 3.14a (AC1) — a member whose death report stands is not in the audience.
+            notDeathReported(),
+          ),
+        );
       return rows.map((r) => r.memberId);
     }
     case 'public':
@@ -170,6 +197,8 @@ export async function resolveAudienceMemberIds(
               )`,
               districts,
             ),
+            // Story 3.14a (AC1) — a member whose death report stands is not in the audience, whatever their district.
+            notDeathReported(),
           ),
         );
       // ⭐ A member with NO posting row yields a NULL subquery result, and `NULL IN (...)` is NULL,

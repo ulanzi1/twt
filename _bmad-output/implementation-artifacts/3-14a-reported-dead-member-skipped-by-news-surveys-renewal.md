@@ -129,12 +129,22 @@ But a renewal reminder is the WARNING that protects a living member's eligibilit
 is required) — a family's eligibility can turn on it"*). For a member who really died that warning protects nothing; for a LIVING member wrongly
 reported dead it does — which is why DL3 is the Panel's.
 
-**The one sentence, in the member's terms (PROPOSED — Task 0.2 confirms it; under DL1 (A); applying the claim module's rule to messages is OUR
-reading):**
+**The one sentence, in the member's terms (CONFIRMED by BigDev 2026-12-13, Task 0.2 — after BigDev asked *"false death reporting doesn't discharge
+the person from his duties of contribution and of course the Pariwar's fee … what happened to contribution?"*; under DL1 (A); applying the claim
+module's rule to messages is OUR reading):**
 > *"Once a claim saying you have died has been filed with the Trust, the Trust stops sending your phone its news, its surveys and its renewal
 > reminders — even if that claim is later withdrawn or refused. They start again only if the Trust's staff find that you are alive and took no part in
-> the false report, and reminders missed meanwhile are not sent late. Nothing else about your membership changes — but where your Pariwar's fee is
-> required, your membership can still lapse without those reminders."*
+> the false report, and reminders missed meanwhile are not sent late. Your duties do not change: you are still asked for your contribution in each
+> cycle, and a contribution you miss is still recorded against you; where your Pariwar's fee is required you must still renew on time — and without
+> the reminders, your membership can lapse."*
+
+**The contribution duty, as built (traced 2026-12-13 at `25a534b4`; this story changes none of it):** a reported member stays on the donor roster
+(`apps/jobs/src/assignable-roster.ts` reads `is_assignable` only; `deriveIsAssignable` cannot see a death — AI-7-2); is still asked — the cycle-open
+push, WhatsApp and the day 5 / 10 / 13 / 14 reminders (only the bridge SMS is withheld, while the `account-frozen` overlay stands); can still pay
+(`resolveMemberLivePool`, `apps/api/src/modules/member-pool/handlers.ts` ~:1348-1350, checks only `state === 'active'`; the app's pay screen has no
+death gate); and a miss is still counted (`contribution/facts.ts` ~:305, *"assigned at freeze, with no live confirmation"* — no exemption), feeding the
+passbook and the R7 violator scan. The automatic restoration lock-in that would end coverage is built but OFF (`restoration_discipline_imposition`,
+`state: 'off'`, Panel-owned) and not scheduled. Nothing in `.decision-log.md` rules on a reported member's contribution duty.
 
 What that sentence costs, said plainly (each is in the DL table and Task 0.5):
 - **A living member wrongly reported dead** (a mistaken or fraudulent claim) stops getting the three kinds of push until a District Admin records a
@@ -142,8 +152,8 @@ What that sentence costs, said plainly (each is in the DL table and Task 0.5):
   bites from Row 66's go-live (the lock-in cron makes them `active`), whatever the fee switch says. **Renewal:** where the fee is required they can go
   into grace and lapse **without the reminder pushes** (the in-app renewal card still shows) — and while lapsed they are not covered (`lapsed-unpaid` is
   outside `VALID_STATES`) until they pay again; a payment after a lapse buys the rest of that year (`-588` Q3 A). That half is reachable only when a
-  Pariwar requires the fee (none does — Row 59) AND the reminder sink delivers (Epic 5 — today a no-op). Whether the Trust accepts either half is the
-  Panel's (DL3).
+  Pariwar requires the fee (none does — Row 59) AND the reminder sink delivers (Epic 5 — today a no-op). **Contribution:** unchanged — still owed,
+  still asked, still payable, a miss still recorded (above). Whether the Trust accepts either half is the Panel's (DL3).
 - **The family** stops receiving those three pushes. They can still open the app and read news and open surveys (OUR reading of T2 — above), and the
   contribution loop's pushes continue (above).
 
@@ -288,6 +298,8 @@ author's.
 | Living member wrongly reported dead (NEW, DL3) | No news / survey / reminder pushes while the report stands; can lapse where the fee is required | Per DL3 — (B): a NEW item + a NEW Row 66 leg (news / surveys) + a NEW Row 67 leg (reminders) + a Row 59 pointer |
 | In-app cards on a reported member's Home (NEW) | The never-paid "Membership fee" card (built, 3.17 DL6 (a)), the renewal card (fee required, `-586` item 2) and row `3-19a`'s card (fee optional) still show on a dead member's phone; hiding any narrows a Panel-ruled audience | NEW item, owner BigDev, a Panel question when raised; trigger *"before the lock-in expiry cron is deployed (Row 66), before row `3-19a` lands, or before the first Pariwar is made fee-required — whichever is first"*; a dated line on row `3-19a`'s block |
 | Verifier console validity panel after a post-death lapse (NEW, DL1 (A) cost (i)) | "Not active" / "Not valid" computed at `now` for a member who was `active` at death — display only | NEW item, owner BigDev; trigger *"the first Pariwar makes the fee required"* (no lapse can happen before) |
+| A reported member assigned to the pool for their OWN death claim (NEW — BigDev 2026-12-13: "New deferred item") | Pool assignment hashes the whole roster (`pool/assign.ts` ~:28-34, *"verdict-blind"*); the roster cannot see a death (AI-7-2), so nothing stops the member a claim names being assigned to that claim's pool | Task 0.5: NEW item under the "deceased on the roster" gap, owner BigDev; changing the roster is likely a Panel question (who is asked to contribute; AI-7-2 is an engineering invariant, ⛔ ratified text, which `-584`
+item 3 — Trustee-ratified — left standing *"for the donor roster"*); trigger *"before the first death claim's pool is frozen in production"*; ⛔ code here |
 | Read surfaces + the contribution loop (said, not built) | The family can still READ news / surveys; contribution pushes continue (AI-7-2) | ⛔ an item unless BigDev wants one; recorded in the decision entry's "Not decided here" |
 | roster Row 66 leg (d) (`docs/launch-gate-inventory/inventory-roster.md`) | *"row `3-14a-…` landed (news, surveys and the 3.8 steps skip a member with a standing death report)"*; legs (a)–(f) | Task 0.5: DL3 (B)'s new leg (g) (dated line). Landing: (d) read as **MET as narrowed by `-589`**; Row 66 stays OPEN on its other open legs |
 | roster Row 67 | "owned by other rows" names *"the per-member guards of rows `3-14a` / `3-14b` on the same job (Row 66 (d))"*; legs (a)–(d) MET, (e) OPEN at `25a534b4` | Task 0.5: DL3 (B)'s new leg (dated line). Landing: a dated line (3-14a's guard landed) |
@@ -313,9 +325,14 @@ whatever else holds; whether a member both reported and removed stays counted he
         and worktree (`git worktree list` immediately before each commit): the next decision id (`-589` on `25a534b4`; peers: `story/14-5-…` at `-581`,
         `story/3-14-…` at `-586`), the ledger letter (`2026-12-13l` is this story's creation line ⇒ next `2026-12-13m`, unless it moved), the next free
         leg letters on Row 66 (`(g)` at `25a534b4`) and Row 67 (`(f)`). No migration (high-water `0237`, untouched).
-  - [ ] 0.2 Put DL1–DL4 to BigDev (recommended first, one `AskUserQuestion` round; DL1 with its two-question split, DL3 as the Panel's question with its
+  - [x] 0.2 Put DL1–DL4 to BigDev (recommended first, one `AskUserQuestion` round; DL1 with its two-question split, DL3 as the Panel's question with its
         routing options), plus the Policy-meaning sentence. Record the answers in the decision entry.
-  - [ ] 0.2b If any answer differs from the recommended option, amend "The rule", every AC, every Task, the triggers table and the Policy-meaning
+        **ANSWERED 2026-12-13 (BigDev, two dialogs):** DL1 *"A: reminders only (Recommended)"*; DL2 *"A: fix it here (Recommended)"*; DL3 *"B: gate by
+        two legs (Recommended)"*; DL4 *"A: in each resolver's SQL (Recommended)"*. On the sentence BigDev asked *"false death reporting deosn't discharge
+        the person from his duties of contribution and of course the Pariwar's fee. You have included the pariwar's fee, what happened to
+        contribution ?"* — traced (Policy meaning, "The contribution duty, as built"); the revised sentence *"Use the revised sentence (Recommended)"*;
+        the own-pool gap *"New deferred item (Recommended)"*.
+  - [x] 0.2b (Every DL answer is the recommended option; the sentence was amended in place.) If any answer differs from the recommended option, amend "The rule", every AC, every Task, the triggers table and the Policy-meaning
         sentence that carry the old answer BEFORE any code, and grep the file for the old wording ([[feedback_re_rank_options_after_validate_findings]]).
         DL1 (B) or (C): re-run the AI-10-1 note (a benefit gate) and put that choice's own Panel question.
   - [ ] 0.3 Re-read the Niyamavali (§2.3, §2.5, R10(B), and a search for news / notice / survey / reminder / death / मृत्यु) and record the result in the
@@ -513,6 +530,8 @@ whatever else holds; whether a member both reported and removed stays counted he
 
 - 2026-12-13 — Ultimate context engine analysis completed - comprehensive developer guide created (`bmad-create-story 3.14a`, v1.0). Ready AT TASK 0:
   DL1–DL4 and the Policy-meaning sentence are BigDev's to answer; no code until the decision entry is committed.
+- 2026-12-13 — Task 0.2 answered (v1.2): DL1–DL4 all A / B as recommended; the Policy-meaning sentence revised to name the contribution duty (BigDev's
+  question) and confirmed; a NEW deferred item for a reported member assigned to their own claim's pool. Next: Task 0.3 (Niyamavali) and 0.4 (`-589`).
 
 ### File List
 
@@ -525,3 +544,4 @@ whatever else holds; whether a member both reported and removed stays counted he
 |---|---|---|
 | 2026-12-13 | v1.0 | Created (`bmad-create-story 3.14a`) on `story/3-14a-…` (own worktree, off `origin/main` `25a534b4`). Scope from `-582` item 4, `-584` T2, `-587` item 9, the row block, `3.14-N4`, Row 66 (d). Traced: no claim path reads the deceased's state after filing (DL1 (A)'s basis). DL1–DL4 PROPOSED. |
 | 2026-12-13 | v1.1 | Validated (`bmad-create-story validate 3.14a`; three read-only verifiers — code as built / governance / premises and test design; BigDev: "all"). `-423`'s withdrawn-or-refused reading relabelled NOT ratified (`-477` Q1 B is the ratified innocence-only release; the use here is OUR reading); DL1 split as a mixed question — the living wrongly-reported member is DL3, the Panel's (precedents `-508` item 5 (1), `-484` Q7 A, `-477` Q1 B), DL3 (C) removed, DL3 (B) gated by two NEW legs — Row 66 (news / surveys, before the lock-in cron deploys) and Row 67 (reminders); DL1 (A) NARROWS `-582` item 4's "3.8 renewal steps" by name; T2 quoted from the note; Task 0.5 lines "in progress, stays OPEN" (⛔ "built" before code); Policy-meaning sentence corrected (guilty finding, withdrawn claim, lapse, not sent late); Niyamavali R10(B) / §2.5; AC3 legs re-dayed (P + 30 / P + 2 d; fee-optional at P + 30); AC1/AC2 (d) as superuser (the jobs pool is BYPASSRLS — "RLS on" was false); AC4 both outputs + the wrapper fixture; AC7 rewrites R2-P6 and copies from `renewal-membership-year.spec.ts`; the dispatcher's suppression boundary argued (DL4 (C) added); the contribution loop and in-app cards recorded as unchanged senders; 3-14b coordination; mutant list, EXPLAIN under `twt_app`, parallel-fork guards. Then a fresh-context review of the PATCH diff (2 HIGH, 3 MEDIUM, 10 LOW — all the pass's own, all applied): the "12-month rejoin lock after a lapse" cost removed (`-588` Q3 A; built only for withdrawal); DL3's news / survey half gated on Row 66, ⛔ only on the fee flip; the Column-object mutant dropped as equivalent (drizzle renders it qualified in `.where()`) for a `c.pariwar_id` tautology mutant; the EXPLAIN on the worker's BYPASSRLS posture; the never-paid "Membership fee" card added to the cards item with a Row 66 trigger; precedent labels, quote marks, AC7 target wording, AC3 (c)'s two-transaction fixture and `finding_id`, the DL1 (B) legs, the 3-14b counter left to 3-14b. |
+| 2026-12-13 | v1.2 | Task 0.2 answered by BigDev: DL1 A, DL2 A, DL3 B (two legs), DL4 A. BigDev asked what happens to the contribution duty — traced (roster, asks, pay route, missed-cycle facts; nothing exempts a reported member; the restoration lock-in is built but OFF); the Policy-meaning sentence now says duties do not change (contribution still asked and recorded; the fee still owed) — CONFIRMED. NEW deferred item: a reported member can be assigned to the pool for their own death claim. |

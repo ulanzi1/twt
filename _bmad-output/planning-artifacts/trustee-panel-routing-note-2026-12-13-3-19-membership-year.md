@@ -15,10 +15,10 @@ it on 12 December on a note that said "paid year", and the record now reads "mem
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-13 — Q1 A, Q2 A, Q3 A, Q4 A (`-588`, Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet** (sent 2026-12-13). When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new decision id.
-> ⭐ Everything below is then kept **unedited** as the question **as it was put**.
+> **The ruling, verbatim as relayed by BigDev:** *"Panel has ruled / by DR and KB / Q1 A, Q2 A, Q3 A, Q4 A"*. Recorded as Decision `2026-12-13-588` (committed alone `39908c70`). **What it says:** **Q1** the year starts the day a member has both joined and had their identity confirmed — `-585` confirmed, its item 7 discharged; **Q2** each payment buys the next year not yet paid; **Q3** a payment after a lapse buys the rest of the year the member is in; **Q4** for a member who paid ahead, the `-586` card appears when the year they paid for ends — `-586` item 2 narrowed in part, by name. **What it does NOT cover:** R7(C) (a long gap treated as a new registration); grace for a free member when the fee is made required (`3-17a`). **Built by:** Story 3.19 as already planned (Q1–Q3 — no change); row `3-19a` (Q4 — the card's day).
+> *(Written 2026-12-13 for Story 3.19; sent to the Panel by BigDev 2026-12-13.)* Everything below is the question **as it was put**, unedited — including its status line above the §0 gate.
 
 ---
 

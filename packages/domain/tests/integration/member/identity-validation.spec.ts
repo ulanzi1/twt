@@ -179,8 +179,15 @@ describe.skipIf(!hasDatabase)('Story 3.13 — recordIdentityValidation (live DB)
     expect(before!.trustee_verified).toBe(false);
     expect(after!.trustee_verified).toBe(true);
     expect((after!.updated_at as Date).getTime()).not.toBe((before!.updated_at as Date).getTime());
+    // ⭐ Story 3.19 (0237) — the writer still writes ONLY the flag (+ updated_at); the TRIGGER stamps `identity_verified_at` (the
+    // moment the profile first became verified — the membership year's V), NULL → the confirming transaction's now().
+    expect(before!.identity_verified_at).toBeNull();
+    const txNow = (await client.query<{ now: Date }>('SELECT now() AS now')).rows[0]!.now;
+    expect(after!.identity_verified_at).toEqual(txNow);
     const without = (r: Record<string, unknown>) =>
-      Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'trustee_verified' && k !== 'updated_at'));
+      Object.fromEntries(
+        Object.entries(r).filter(([k]) => k !== 'trustee_verified' && k !== 'updated_at' && k !== 'identity_verified_at'),
+      );
     const restBefore = without(before!);
     const restAfter = without(after!);
     expect(restAfter).toEqual(restBefore);

@@ -1276,10 +1276,10 @@ cache invalidation hooks; it is not the source of truth.
 > recorded in `-582` item 1). `pending-valid` exits only by a staff check (DigiLocker cannot be used after joining — `deferred-work.md`
 > 3.14-N1).
 
-> **2026-12-13 (Story 3.19 builds — author-commits [`-585`](../../.decision-log.md#decision-2026-12-12-585), [`-587`](../../.decision-log.md#decision-2026-12-13-587); ⛔ built yet):**
+> **2026-12-13 (Story 3.19 builds — author-commits [`-585`](../../.decision-log.md#decision-2026-12-12-585), [`-587`](../../.decision-log.md#decision-2026-12-13-587); ✅ LANDED 2026-12-13, PR #393, `580ef3c4..eedfef1b`, fast-forward, 25 commits, `scripts/land.sh 393`):**
 > `valid_through` in the `active` / `active_in_grace` rows becomes the member's paid-through date `P` on the membership-year grid — the year counted
 > from the LATER of the lock-in start and the identity-confirmed date (`member_kyc_profiles.identity_verified_at`, write-once, held equal to
-> `isKycIdentityVerified` by a CHECK); ⛔ a receipt's `paid_at + 1 year`. Paying never moves an anniversary. Reworded at Story 3.19's landing.
+> `isKycIdentityVerified` by a CHECK); ⛔ a receipt's `paid_at + 1 year`. Paying never moves an anniversary. Reworded at Story 3.19's landing (2026-12-13): this IS what the code does; ⛔ not deployed (roster Row 67).
 
 **Policy consumers** — these systems read member-state to apply business policy
 defined elsewhere (PRD, FRs). The states above name structural lifecycle
@@ -1303,10 +1303,10 @@ transitions fire on scheduled time, non-punitively:
 SIE driver lives in `apps/jobs/scheduler/`; transition emission is idempotent
 and audit-logged.
 
-> **2026-12-13 (Story 3.19 builds, [`-587`](../../.decision-log.md#decision-2026-12-13-587); ⛔ built yet):** "`valid_through + 1 day`" and "grace expiry" above
+> **2026-12-13 (Story 3.19 builds, [`-587`](../../.decision-log.md#decision-2026-12-13-587); ✅ LANDED 2026-12-13, PR #393, `580ef3c4..eedfef1b`, fast-forward, 25 commits, `scripts/land.sh 393`):** "`valid_through + 1 day`" and "grace expiry" above
 > count from the paid-through date `P` (the membership year of [`-585`](../../.decision-log.md#decision-2026-12-12-585)); the renewal job scans
 > MEMBERS (⛔ receipts), takes the claim-intake key per member and reads state and `P` unbounded; grace, lapse and reminders only where the
-> Pariwar's fee is required (`-524` item 6). Reworded at Story 3.19's landing.
+> Pariwar's fee is required (`-524` item 6). Reworded at Story 3.19's landing (2026-12-13): this IS what the code does; ⛔ not deployed (roster Row 67).
 
 **Cache invalidation invariant (Cross-Cutting #18, §1.10).** FR-12A validity-
 service caches invalidate on any member-state transition. Transition emission

@@ -1948,7 +1948,7 @@ So that I understand why I cannot withdraw yet and when I will be eligible for c
 
 > ⚠ **2026-12-13 — Story 3.19 builds** ([`-585`](../../.decision-log.md#decision-2026-12-12-585), [`-587`](../../.decision-log.md#decision-2026-12-13-587)): `valid_through` in the criteria below becomes the member's
 > paid-through date `P` on the membership-year grid (the year counted from the later of the lock-in start and the identity-confirmed date; ⛔ the payment
-> date); the job scans members, ⛔ receipts. ⛔ Built yet — this line is reworded at Story 3.19's landing.
+> date); the job scans members, ⛔ receipts. ✅ Built and LANDED 2026-12-13 (Story 3.19, PR #393, `580ef3c4..eedfef1b`, fast-forward, 25 commits, `scripts/land.sh 393`); ⛔ not deployed (roster Row 67); this line was reworded at landing.
 
 As a member approaching the annual Vyawastha Shulk renewal date,
 I want a reminder cadence (+30 / +60 / +75 / +89 days from renewal-due-date) and a renewal flow with 3-month grace period, where during grace `is_active` is preserved and restoration after grace does NOT re-apply lock-in,
@@ -2365,6 +2365,8 @@ switch, opening that step; new card words (EN + HI, BigDev reads the Hindi). Clo
 > **2026-12-13 — RULED** ([Decision 2026-12-13-588](../../.decision-log.md#decision-2026-12-13-588), Trustee-ratified, DR + KB): Q1 A (`-585` confirmed), Q2 A, Q3 A
 > (the fold as built — no change), Q4 A (row `3-19a`: the card appears when the year a member paid for ends).
 > Must land before any Pariwar makes the fee required and before the renewal job runs in production (roster Row 59 + a deploy leg).
+>
+> ⭐ **LANDED on `main` 2026-12-13** (PR #393, `580ef3c4..eedfef1b`, fast-forward, 25 commits, SHAs unchanged, `scripts/land.sh 393`; `ci.yml` on the PR tip 42/42, run 49104816689). Decisions `-585`, `-587` (author), `-588` (Panel: Q1 A, Q2 A, Q3 A, Q4 A). New and open: roster Row 67 (a) MET, (d) MET, **(e) OPEN** (`3.19-D2`); Row 59's recipe waits on (e); rows `3-17a` and `3-19a` follow. ⚠ "Landed" ≠ "live": the renewal job is not deployed and no Pariwar's fee is required.
 
 As a member of a Pariwar, I want my membership year to start on the day I have both joined and had my identity confirmed — and to come round on
 that same date every year, whenever I pay — so that my renewal date (where the fee is required) never shifts because I paid early or late, and so

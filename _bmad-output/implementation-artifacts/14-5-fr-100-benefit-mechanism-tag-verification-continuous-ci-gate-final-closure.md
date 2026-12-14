@@ -41,7 +41,7 @@ ratification under D7 = A, or an author-commit under D7 = B; number = the next f
 
 # Story 14.5: FR-100 `benefit_mechanism` Tag Verification — Continuous CI Gate Final Closure `[GOVERNANCE]`
 
-Status: review
+Status: done
 
 ## Story
 
@@ -754,7 +754,7 @@ Claude Opus 5.5 (`claude-opus-5-5`) — story creation (`bmad-create-story 14.5`
 - **AC-5** — `v1_only: true` stays (yaml keys byte-identical); the flip's trigger / instrument / owner (UNASSIGNED) recorded; the
   supersession of ADR-0015 §6 is **routed to the Panel, unanswered** (`56386a49`, ⛔ sent) — the records say so, ⛔ "superseded". **ANSWERED 2026-12-14: Trustee Panel (DR + KB), Q1 A, Q2 A — Decision `2026-12-14-591` supersedes ADR-0015 §6's assignment of the flip to this story and its Migration-path sentence in part; the lock built here stands; ⛔ no code change followed.**
 - **AC-6 / AC-7** — every listed deferral dispositioned in place; 14.5-N1…N9 added; the hand-off line **Closed by [edit]** for the
-  verification only. ⛔ `epics.md` LANDED line (waits for landing); row `done` waits for landing.
+  verification only. ⛔ `epics.md` LANDED line (waits for landing); row `done` waits for landing. **DONE at landing 2026-12-14 (v1.8):** the `epics.md` LANDED line written, the row `done`.
 - **AC-8** — one migration, two error codes, one domain constant (⛔ contracts copy), ⛔ permission / flag / event / endpoint /
   member copy; `contracts:check-openapi-determinism` green.
 - **Task 10 gates** — `benefit:test` 55/55 + `benefit:check` green; `schema:test` 35/35 + `schema:check` green; microcopy green;
@@ -803,3 +803,4 @@ Claude Opus 5.5 (`claude-opus-5-5`) — story creation (`bmad-create-story 14.5`
 | v1.5 | 2026-12-14 | Full code review (all three layers), 0 decision / 5 patch / 0 defer; BigDev chose apply all. All five fixed: merge-time job evidence, publish-handler no-audit proof, ledger attestation count, rerun claim, symlink disposition. Focused post-fix checks green; two additional route mutants killed. Status stays review under AC-7, done only at landing. |
 | v1.6 | 2026-12-14 | Code review ROUND 2 (`bmad-code-review 14.5`, parallel read-only layers, `d57ef856..725cb0b3`): 0 decision / 5 patch / 1 defer (14.5-CR2-W1) / 8 dismissed; BigDev chose apply all. Fixed in `342aef09`: immutable-refusal copy, lockstep test stays green on a correct v2 flip (proven by a simulated flip), migration 0238 preflight naming non-`pool` rows, stale no-op text, two closure claims narrowed. Preflight EXECUTED (scratch database; real migrator on a fresh database); `ci:local` 42/42 on a fresh container at `265c76a8` after two RED attempts (both the 10.23 database-name guard), disclosed in Review Findings. Status stays review under AC-7. |
 | v1.7 | 2026-12-14 | LANDED on `main` as `1ff8d88a` (PR #395, `scripts/land.sh`, 2026-12-14 16:54Z; `ci.yml` 42/42 on attempt 2 after a recorded mobile-test red on attempt 1). The Trustee Panel routing note recorded SENT on BigDev's word, then ANSWERED the same day: Q1 A, Q2 A (DR + KB), Decision `2026-12-14-591` — the flip is the accident-assistance launch's (owner unassigned), the lock stands, ADR-0015 §6's assignment to this story and its Migration-path sentence superseded in part (ADR text unedited). Carriers dispositioned in place. **Status and the sprint row are STILL `review`** — the landing-records commit (Status → done, row, `epics.md` LANDED line, Closed-by lines) is owed. |
+| v1.8 | 2026-12-14 | **LANDING RECORDS** (PR #395, `d57ef856..1ff8d88a`, fast-forward, 15 commits, SHAs unchanged, `scripts/land.sh 395`; `ci.yml` on the PR tip: run 49327304596, **42/42 on attempt 2** (attempt 1 was 41/42 — one `apps/mobile` test red, a timing race by its shape, not this story's; only that job re-run, both attempts recorded); main CI run 49340808062 on the landed tip: 42/42 on attempt 1; `code-escrow-mirror` red, as on every push to `main`). Status review → done; row `14-5-…` review → done; `epics.md` dated LANDED line; `deferred-work.md` "Story 14.5 LANDED — what it closes, and what it does not" (the verification Closed by [edit]; the runtime gap closed by `0238`; the flip's assignment Superseded by `-591`, the flip NOT done, `14.5-N1` open; `14.5-CR2-W1` and N2–N9 unchanged). No roster row (14.5 owns none). Owed: a comment-only follow-up to code that still says "unanswered". |

@@ -1,6 +1,9 @@
 # Trustee Panel routing note — who switches on rules for trust-paid help, and whether they may be locked out until then
 
-> **Status: WRITTEN 2026-12-12; REFRESHED 2026-12-14 for sending; ⛔ SENT** — BigDev sends it. Written for Story 14.5 (the final check of
+> **Status: WRITTEN 2026-12-12; REFRESHED 2026-12-14; SENT 2026-12-14 — BigDev reports it sent.** ⚠ Recorded on BigDev's word: the channel, the time
+> and whether the text sent is the text committed in `311e62ec` are ⛔ NOT recorded here. **No ruling is recorded yet** (the block below stays
+> *awaiting*). The lock this note asks about LANDED on `main` the same day as `1ff8d88a` (PR #395, 2026-12-14 16:54Z) — the body below is
+> kept as committed at `311e62ec`, where it says the lock is "not yet landed". Written for Story 14.5 (the final check of
 > the rule-type safeguard, FR-100), at BigDev's choice during the story's validation (D7: *"Panel note (Recommended)"*).
 > ⭐ **Nothing is live.** The system is not in production.
 > **E4 re-run 2026-12-14** on the story branch (`05a3da9d`) and on `origin/main` (`d57ef856`): every command returned what its comment

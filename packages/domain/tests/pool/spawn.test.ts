@@ -18,7 +18,9 @@ import {
   deriveFreezeMonth,
   emptyAssignmentSeam,
   isPoolSpawnIndexConflict,
+  planCycleSpawn,
 } from '../../src/pool/index.js';
+import { BenefitMechanismNotPermittedError } from '../../src/niyamavali/errors.js';
 import { POOL_SUPPORT_CATEGORIES } from '../../src/schema/pools.js';
 
 const CYCLE_A = '11111111-1111-1111-1111-111111111111';
@@ -146,5 +148,36 @@ describe('CycleSpawnAbortedPayloadSchema', () => {
     expect(() =>
       CycleSpawnAbortedPayloadSchema.parse({ cycle_id: CYCLE_A, pariwar_id: PARIWAR, reason: 'x', extra: 1 }),
     ).toThrow();
+  });
+});
+
+// Story 14.5 (D2 = A, AC-3) — `planCycleSpawn` refuses a mechanism v1 may not write, BEFORE it reads
+// the database. The production caller (apps/jobs cycle-spawn.ts) passes none (→ 'pool'); this guards a
+// future caller. A DB stub that throws on ANY use proves the order: the refusal must come first, and
+// the pool control must get PAST the guard (it then touches the stub).
+describe('planCycleSpawn — v1 spawns only pool (Story 14.5 D2)', () => {
+  const dbTouched = new Proxy(
+    {},
+    {
+      get() {
+        throw new Error('DB_TOUCHED');
+      },
+    },
+  ) as unknown as Parameters<typeof planCycleSpawn>[0];
+  const base = {
+    pariwarId: PARIWAR as never,
+    cycleId: CYCLE_A as never,
+    frozenClaims: [{ claimCaseId: '44444444-4444-4444-4444-444444444444' }],
+  };
+
+  it('reserve → BenefitMechanismNotPermittedError (code niyamavali.benefit_mechanism_not_permitted), before any DB read', async () => {
+    const err = await planCycleSpawn(dbTouched, { ...base, benefitMechanism: 'reserve' }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(BenefitMechanismNotPermittedError);
+    expect((err as BenefitMechanismNotPermittedError).code).toBe('niyamavali.benefit_mechanism_not_permitted');
+  });
+
+  it('CONTROL — pool (explicit or omitted) passes the guard and reaches the DB', async () => {
+    await expect(planCycleSpawn(dbTouched, { ...base, benefitMechanism: 'pool' })).rejects.toThrow('DB_TOUCHED');
+    await expect(planCycleSpawn(dbTouched, base)).rejects.toThrow('DB_TOUCHED');
   });
 });

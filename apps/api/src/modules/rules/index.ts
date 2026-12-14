@@ -23,6 +23,8 @@
 // 1. non-author tone-review sign-off        (publishGate — THE PRIMARY CONTROL)
 // 2. affected_member_scope present on amend (DraftStateError → 409)
 // 3. naked-PII scan of the payload          (Story 11a.4 AC3a → 422)
+// 4. benefit_mechanism permitted / unchanged (Story 14.5 D2 (v) / D3 → 422) — v1 publishes only
+//    `pool` rules (ratified ADR-0015); an amendment keeps its clause's mechanism.
 // ⚠ (3) is a BACKSTOP behind (1), ⛔ not a replacement for it. See the block at the
 // throw site for why the scan lives on the WRITE path rather than at render.
 
@@ -534,6 +536,14 @@ export function registerRulesModule(app: FastifyInstance, deps: AppDeps): void {
           payloadPii.map((m) => m.type),
         );
       }
+
+      // ── benefit_mechanism precondition (Story 14.5 D2 (v) / D3; ratified ADR-0015) ──────────────
+      // A create draft must carry a v1-permitted mechanism; an amend draft its clause's current one.
+      // ⚠ ORDERING IS LOAD-BEARING, as for the PII check above: the audit line below commits on its
+      // OWN connection, so a refusal left to createClause / amendClause (which guard too, as the
+      // backstop) would leave a committed 200 `niyamavali.amended` line for a publish that never
+      // happened. Pinned by tests/unit/benefit-mechanism-error-mapping.test.ts.
+      await niyamavali.assertDraftBenefitMechanismPublishable(handle, draft);
 
       // Pre-generate the version id so the (audit-first) line references the exact cvid.
       const clauseVersionId = ids.clauseVersionId(randomUUID());

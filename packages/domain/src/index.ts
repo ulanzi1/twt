@@ -65,6 +65,11 @@ export {
   // Story 11a.4 — the publish-time naked-PII backstop (AC3a).
   ClausePayloadPiiError,
   CLAUSE_PAYLOAD_PII_CODE,
+  // Story 14.5 — the benefit_mechanism write guards (D2 = A: create paths; D3 = A: amend paths).
+  BenefitMechanismNotPermittedError,
+  BENEFIT_MECHANISM_NOT_PERMITTED_CODE,
+  BenefitMechanismImmutableError,
+  BENEFIT_MECHANISM_IMMUTABLE_CODE,
 } from './niyamavali/errors.js';
 // T&C registry typed errors (Story 2.6). Surfaced at the top level — mirroring
 // the niyamavali errors — so the apps/api error-mapping middleware imports the

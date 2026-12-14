@@ -57,6 +57,26 @@ import { auditLogEntries } from './audit_log_entries.js';
 export const benefitMechanismEnum = pgEnum('benefit_mechanism', ['pool', 'reserve']);
 
 /**
+ * Story 14.5 (D2 = A) — the mechanisms a rule may be WRITTEN with while v1 holds. Ratified ADR-0015
+ * (Decision `2026-06-21-059`), Context: "v1 ships only `pool`-tagged rules". The ENUM above keeps
+ * `reserve` (it must exist so a v2 trust-paid rule is ADDED, never re-tagged) — this constant narrows
+ * what the domain accepts on a write, and migration 0238's three CHECKs narrow what the database
+ * stores (`clause_versions`, `clause_drafts`, `pools`).
+ *
+ * Homed in the DOMAIN, ⛔ in `@twt/contracts`: the domain may not import contracts (turbo cycle).
+ *
+ * ⚠ LOCKSTEP, pinned by `scripts/benefit-mechanism/v1-permitted-lockstep.test.ts`: while
+ * `benefit-mechanism.yaml` holds `v1_only: true` this equals its `v1_permitted`; once `v1_only` is
+ * false it must equal `mechanisms`. So the v2 flip goes red until this constant is widened too — and
+ * the same change must drop migration 0238's CHECKs. The flip is ⛔ Story 14.5's (its owner is
+ * unassigned; the Panel routing note of 2026-12-12 asks who holds it).
+ */
+export const V1_PERMITTED_BENEFIT_MECHANISMS = ['pool'] as const satisfies readonly (
+  | 'pool'
+  | 'reserve'
+)[];
+
+/**
  * The structured rule content (AC1 `payload`). OPAQUE at this layer per freeze
  * row 14: the registry stores + structurally diffs + resolves it, but NEVER
  * interprets it — that is Epic 4 (FR-8..FR-12A). Typed as a permissive

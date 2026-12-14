@@ -10,3 +10,4 @@ export * from './scope.js';
 export * from './errors.js';
 // Story 2.4 — the server-persisted draft store + content-bound sign-off resolver.
 export * from './drafts.js';
+export * from './benefit-mechanism.js';

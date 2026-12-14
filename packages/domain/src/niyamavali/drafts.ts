@@ -42,7 +42,9 @@ import {
 import type { ClausePayload, ClauseVersionInsert } from '../schema/clause_versions.js';
 import type { AffectedMemberScope } from '../schema/niyamavali_amendments.js';
 import type { ToneReviewSignoff } from '../tone-review/gate.js';
+import { assertBenefitMechanismPermitted, assertBenefitMechanismUnchanged } from './benefit-mechanism.js';
 import { DraftNotFoundError, DraftSelfReviewError, DraftStateError } from './errors.js';
+import { latestVersionRow } from './read.js';
 import { assertAffectedMemberScope } from './scope.js';
 
 type BenefitMechanism = NonNullable<ClauseVersionInsert['benefitMechanism']>;
@@ -93,6 +95,19 @@ export interface CreateDraftInput {
 export async function createDraft(db: Db, input: CreateDraftInput): Promise<ClauseDraftRow> {
   const scope =
     input.operation === 'amend' ? assertAffectedMemberScope(input.affectedMemberScope) : null;
+
+  // Story 14.5 — the benefit_mechanism guards, split by path (benefit-mechanism.ts): a create draft
+  // must carry a v1-permitted mechanism (D2); an amend draft must carry its clause's current one (D3 —
+  // read here, so every caller is covered, ⛔ only the 2.4 route). An amend of a clause with no version
+  // is left to the route / `amendClause` (`ClauseNotFoundError`).
+  if (input.operation === 'amend') {
+    const prior = await latestVersionRow(db, input.pariwarId, input.clauseId);
+    if (prior) {
+      assertBenefitMechanismUnchanged(input.clauseId, prior.benefitMechanism, input.benefitMechanism);
+    }
+  } else {
+    assertBenefitMechanismPermitted(input.benefitMechanism);
+  }
 
   const inserted = await db
     .insert(clauseDrafts)
@@ -227,6 +242,19 @@ export async function updateDraft(
       draft.status,
       'an amend draft cannot have affected_member_scope cleared to null',
     );
+  }
+
+  // Story 14.5 — a SUPPLIED mechanism is checked by path (benefit-mechanism.ts): D2 on a create draft,
+  // D3 (equal to the clause's current version) on an amend draft. An omitted one leaves the row's value.
+  if (patch.benefitMechanism !== undefined) {
+    if (draft.operation === 'amend') {
+      const prior = await latestVersionRow(db, pariwarId, draft.clauseId);
+      if (prior) {
+        assertBenefitMechanismUnchanged(draft.clauseId, prior.benefitMechanism, patch.benefitMechanism);
+      }
+    } else {
+      assertBenefitMechanismPermitted(patch.benefitMechanism);
+    }
   }
 
   const scope =

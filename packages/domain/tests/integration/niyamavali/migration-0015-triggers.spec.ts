@@ -1,7 +1,8 @@
 // Migration 0015 deferred-trigger enforcement — live-DB (Story 2.4, Task 8).
 //
 // AC7 — the clause_versions column-restricted immutability trigger: UPDATE of
-// payload / clause_id / version is rejected; UPDATE of the legitimately-mutable
+// payload / clause_id / version (and, since Story 14.5's migration 0238, benefit_mechanism) is
+// rejected; UPDATE of the legitimately-mutable
 // columns (superseded_by_version, deprecated_at, audit_id) is allowed.
 // AC8 De2 — the niyamavali_amendments cross-tenant guard: an amendment whose
 // pariwar_id ≠ the pariwar_id of its from/to clause_versions is rejected; a
@@ -43,6 +44,29 @@ describe.skipIf(!hasDatabase)('AC7 — clause_versions immutability trigger', ()
     await expect(
       client.query(`UPDATE clause_versions SET version = 99 WHERE clause_version_id = $1`, [cvId]),
     ).rejects.toThrow(/immutable/);
+  });
+
+  // Story 14.5 (D3 = A) — migration 0238 REPLACED the function to name `benefit_mechanism` too. ⚠ The
+  // BEFORE UPDATE trigger answers before 0238's CHECK, so the code is 23000 (⛔ 23514) and the message is
+  // the trigger's — asserted whole, so a second trigger or a lost name goes red. A v1-era guard.
+  it('UPDATE of benefit_mechanism is rejected by the trigger (23000 + its message, ⛔ the CHECK)', async () => {
+    const { tx, client } = getTx();
+    const cvId = await seedClauseVersion(tx, PARIWAR_A, { clauseId: 'niy.imm.mech' });
+    await expect(
+      client.query(`UPDATE clause_versions SET benefit_mechanism = 'reserve' WHERE clause_version_id = $1`, [cvId]),
+    ).rejects.toMatchObject({
+      code: '23000',
+      message:
+        'clause_versions.payload / clause_id / version / benefit_mechanism are immutable — amendments INSERT a new version (Story 2.4 AC7; benefit_mechanism Story 14.5)',
+    });
+  });
+
+  it('UPDATE that sets benefit_mechanism to its CURRENT value is ALLOWED (control — IS DISTINCT FROM)', async () => {
+    const { tx, client } = getTx();
+    const cvId = await seedClauseVersion(tx, PARIWAR_A, { clauseId: 'niy.imm.mech-same' });
+    await expect(
+      client.query(`UPDATE clause_versions SET benefit_mechanism = 'pool' WHERE clause_version_id = $1`, [cvId]),
+    ).resolves.toBeDefined();
   });
 
   it('UPDATE of deprecated_at (a legitimately-mutable column) is ALLOWED', async () => {

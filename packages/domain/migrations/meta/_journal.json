@@ -1660,6 +1660,13 @@
       "when": 1798000020000,
       "tag": "0237_member-kyc-identity-verified-at",
       "breakpoints": true
+    },
+    {
+      "idx": 238,
+      "version": "7",
+      "when": 1798000080000,
+      "tag": "0238_benefit-mechanism-v1-only",
+      "breakpoints": true
     }
   ]
 }

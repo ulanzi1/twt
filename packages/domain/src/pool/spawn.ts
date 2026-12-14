@@ -70,6 +70,7 @@ import { projectPoolState } from './project.js';
 import { serializePoolSnapshot, type PoolSnapshotMemberAssignment } from './snapshot.js';
 import { POOL_ASSIGNMENT_HASH_VERSION, computeAssignableRosterHash } from './assign.js';
 import { getEffectiveFixedAmount } from './fixed-amount.js';
+import { assertBenefitMechanismPermitted } from '../niyamavali/benefit-mechanism.js';
 
 // ── The v1 spawn defaults (keyed on the enum, never a literal) ────────────────
 
@@ -288,6 +289,9 @@ export async function planCycleSpawn(
       `[planCycleSpawn] frozenClaims contains a duplicate claimCaseId (n=${String(n)}, unique=${String(uniqueClaimIds.size)}) — refusing to spawn two pools against the same claim`,
     );
   }
+  // Story 14.5 (D2) — v1 spawns only `pool` pools (ratified ADR-0015; migration 0238's CHECK on `pools` is
+  // the backstop). Refused BEFORE any read, as a typed error. The production caller passes none (→ 'pool').
+  assertBenefitMechanismPermitted(input.benefitMechanism ?? V1_SPAWN_BENEFIT_MECHANISM);
 
   // Source the freeze month from the durable commit record — the allocator never reads the clock.
   const commitRows = await tx

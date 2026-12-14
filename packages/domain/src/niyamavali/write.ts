@@ -39,6 +39,7 @@ import {
   niyamavaliAmendments,
 } from '../schema/niyamavali_amendments.js';
 import { bumpCohortEpoch } from '../validity-cache/epoch.js';
+import { assertBenefitMechanismPermitted, assertBenefitMechanismUnchanged } from './benefit-mechanism.js';
 import { computePayloadDiff } from './diff.js';
 import { ClauseIdConflictError, ClauseNotFoundError } from './errors.js';
 import { latestVersionRow } from './read.js';
@@ -84,6 +85,9 @@ async function insertClauseV1(
   predecessorClauseIds: ClauseVersionId[],
 ): Promise<ClauseVersionRow> {
   assertClauseIdFormat(fields.clauseId); // defense-in-depth (AC2 format)
+  // Story 14.5 (D2) — a new clause carries a v1-permitted mechanism; refused before any SQL so the
+  // caller gets a typed 422, ⛔ migration 0238's 23514. Covers createClause / splitClause / mergeClauses.
+  assertBenefitMechanismPermitted(fields.benefitMechanism);
 
   const existing = await latestVersionRow(db, pariwarId, fields.clauseId);
   if (existing) throw new ClauseIdConflictError(pariwarId, fields.clauseId);
@@ -147,7 +151,7 @@ export interface AmendClauseInput {
   effectiveDate: Date;
   /** REQUIRED scope declaration (architecture §1.10) — validated before persist. */
   affectedMemberScope: AffectedMemberScope;
-  /** Defaults to the prior version's mechanism when omitted. */
+  /** Defaults to the prior version's mechanism when omitted; a different value is refused (Story 14.5 D3). */
   benefitMechanism?: BenefitMechanism;
   authoredByActor?: string | null;
   auditId?: string | null;
@@ -181,6 +185,10 @@ export async function amendClause(db: Db, input: AmendClauseInput): Promise<Amen
   const prior = await latestVersionRow(db, input.pariwarId, input.clauseId);
   if (!prior) throw new ClauseNotFoundError(input.pariwarId, input.clauseId);
   if (prior.deprecatedAt) throw new ClauseNotFoundError(input.pariwarId, input.clauseId);
+  // Story 14.5 (D3) — an amendment keeps the clause's mechanism: an OMITTED value inherits it (below);
+  // a SUPPLIED different one is refused, ⛔ silently accepted (the re-tag path Hook 1's `reserve` exists
+  // to make unnecessary). A v1-era guard the v2 design may keep or lift.
+  assertBenefitMechanismUnchanged(input.clauseId, prior.benefitMechanism, input.benefitMechanism);
 
   const diff = computePayloadDiff(prior.payload, input.payload);
 

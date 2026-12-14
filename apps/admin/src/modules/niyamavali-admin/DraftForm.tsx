@@ -192,8 +192,9 @@ export function DraftForm({
             className="rounded border px-2 py-1"
             {...register('benefitMechanism')}
           >
+            {/* Story 14.5 (D2 = A): v1 carries only pool rules (ratified ADR-0015) — the trust-paid option
+                is gone; the API and the database refuse it too. One option keeps the field submitted. */}
             <option value="pool">Pool (crowdfunded daan)</option>
-            <option value="reserve">Reserve (trust-paid)</option>
           </select>
         </div>
       ) : (

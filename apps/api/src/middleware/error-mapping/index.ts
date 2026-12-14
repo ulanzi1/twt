@@ -36,6 +36,8 @@ import {
   ClauseIdConflictError,
   ClauseNotFoundError,
   ClausePayloadPiiError,
+  BenefitMechanismImmutableError,
+  BenefitMechanismNotPermittedError,
   DraftNotFoundError,
   DraftSelfReviewError,
   DraftStateError,
@@ -231,6 +233,16 @@ export function errorMappingHandler(
   }
   if (error instanceof ClausePayloadPiiError) {
     // ⛔ `toErrorResponse` carries pattern TYPES only — ⛔ never the matched value.
+    void reply.status(422).send(error.toErrorResponse(requestId));
+    return;
+  }
+  // Story 14.5 (D2 = A / D3 = A) — the benefit_mechanism write guards. Ratified ADR-0015: v1 ships only
+  // `pool` rules. Both are 422 (well-formed request; this version does not carry that rule kind / an
+  // amendment cannot change a clause's kind). Registered so a refusal is ⛔ a 500 (Story 10.30); pinned
+  // by tests/unit/benefit-mechanism-error-mapping.test.ts.
+  //   BenefitMechanismNotPermittedError → 422 niyamavali.benefit_mechanism_not_permitted (create paths)
+  //   BenefitMechanismImmutableError    → 422 niyamavali.benefit_mechanism_immutable     (amend paths)
+  if (error instanceof BenefitMechanismNotPermittedError || error instanceof BenefitMechanismImmutableError) {
     void reply.status(422).send(error.toErrorResponse(requestId));
     return;
   }

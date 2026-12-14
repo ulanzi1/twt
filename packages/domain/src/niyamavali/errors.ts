@@ -219,3 +219,85 @@ export class ClausePayloadPiiError extends Error {
     };
   }
 }
+
+// ── benefit_mechanism write guards (Story 14.5, D2 = A / D3 = A) ─────────────
+// Ratified ADR-0015 (Decision 2026-06-21-059): "v1 ships only `pool`-tagged rules". Before 14.5 nothing
+// at runtime enforced it — a `reserve` clause could be drafted, tone-reviewed and published. These two
+// errors are the domain's designed rejections; migration 0238's CHECKs (and the replaced immutability
+// trigger) are the database's. Both are registered at 422 in apps/api error-mapping — an unregistered
+// domain error surfaces as a 500 (the Story 10.30 finding). ⛔ Neither carries the clause payload.
+
+/** Namespaced error code for a mechanism this version may not write (HTTP 422). */
+export const BENEFIT_MECHANISM_NOT_PERMITTED_CODE = 'niyamavali.benefit_mechanism_not_permitted';
+
+/**
+ * Thrown on a CREATE path (`createDraft` create arm, `updateDraft` on a create draft, the clause-v1
+ * insert behind `createClause` / `splitClause` / `mergeClauses`, `planCycleSpawn`, and the publish
+ * precondition) when the mechanism is not in `V1_PERMITTED_BENEFIT_MECHANISMS`. The 2.4 route maps it
+ * → HTTP 422: the request is well-formed, but this version does not carry that kind of rule.
+ */
+export class BenefitMechanismNotPermittedError extends Error {
+  public readonly name = 'BenefitMechanismNotPermittedError';
+  public readonly code = BENEFIT_MECHANISM_NOT_PERMITTED_CODE;
+  public constructor(
+    public readonly benefitMechanism: string,
+    public readonly permitted: readonly string[],
+  ) {
+    super(
+      `benefit_mechanism '${benefitMechanism}' cannot be written in this version — ` +
+        `permitted: ${permitted.join(', ')} (ADR-0015: v1 carries only pool rules)`,
+    );
+  }
+
+  public toErrorResponse(requestId: string): ErrorResponseShape {
+    return {
+      error: {
+        code: this.code,
+        message: this.message,
+        details: { benefit_mechanism: this.benefitMechanism, permitted: [...this.permitted] },
+        request_id: requestId,
+      },
+    };
+  }
+}
+
+/** Namespaced error code for an amendment that would change a clause's mechanism (HTTP 422). */
+export const BENEFIT_MECHANISM_IMMUTABLE_CODE = 'niyamavali.benefit_mechanism_immutable';
+
+/**
+ * Thrown on an AMEND path (`createDraft` amend arm, `updateDraft` on an amend draft, `amendClause`,
+ * and the publish precondition) when a SUPPLIED mechanism differs from the clause's latest version.
+ * An OMITTED mechanism still inherits the prior one. A rule of another kind is a NEW `clause_id`.
+ *
+ * ⚠ A v1-era guard (D3 = A): the v2 / Durghatana Sahayata design may keep or lift it — ⛔ a ratified
+ * permanence. The database twin is migration 0238's replaced `clause_versions_reject_immutable_update()`.
+ */
+export class BenefitMechanismImmutableError extends Error {
+  public readonly name = 'BenefitMechanismImmutableError';
+  public readonly code = BENEFIT_MECHANISM_IMMUTABLE_CODE;
+  public constructor(
+    public readonly clauseId: string,
+    public readonly priorBenefitMechanism: string,
+    public readonly requestedBenefitMechanism: string,
+  ) {
+    super(
+      `clause '${clauseId}' is a '${priorBenefitMechanism}' rule; an amendment cannot change its ` +
+        `benefit_mechanism to '${requestedBenefitMechanism}' — a rule of another kind is a new clause`,
+    );
+  }
+
+  public toErrorResponse(requestId: string): ErrorResponseShape {
+    return {
+      error: {
+        code: this.code,
+        message: this.message,
+        details: {
+          clause_id: this.clauseId,
+          benefit_mechanism: this.priorBenefitMechanism,
+          requested_benefit_mechanism: this.requestedBenefitMechanism,
+        },
+        request_id: requestId,
+      },
+    };
+  }
+}

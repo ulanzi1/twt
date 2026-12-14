@@ -454,6 +454,101 @@ describe.skipIf(!hasDatabase)('Niyamavali amendment workflow (Story 2.4)', () =>
       c.release();
     }
   });
+
+  // ── Story 14.5 (D2 = A / D3 = A; AC-3) — v1 drafts only `pool` rules ─────────────────────────
+  // Ratified ADR-0015: "v1 ships only `pool`-tagged rules". Each refusal asserts the CODE and that ⛔ row
+  // was written (the row count, ⛔ only the status), beside its `pool` control. The publish leg cannot be
+  // staged here (migration 0238's CHECK keeps a `reserve` draft out of the table) — it is proven by the
+  // domain spec (in-memory draft) and the ordering pin (tests/unit/benefit-mechanism-error-mapping.test.ts).
+  async function draftCount(pariwarId: string, clauseId: string): Promise<number> {
+    const c = await td.pool.connect();
+    try {
+      const r = await c.query(`SELECT 1 FROM clause_drafts WHERE pariwar_id = $1 AND clause_id = $2`, [
+        pariwarId,
+        clauseId,
+      ]);
+      return r.rowCount ?? 0;
+    } finally {
+      c.release();
+    }
+  }
+
+  it('create-draft (create) with reserve → 422 niyamavali.benefit_mechanism_not_permitted, ⛔ row; pool (control) → 200', async () => {
+    const { client: author, pariwarId } = await newAuthorInPariwar();
+    const clauseId = 'niy.bm.api-create';
+    const refused = await author.inject({
+      method: 'POST',
+      url: niy(pariwarId, '/clauses/drafts'),
+      payload: { ...createBody(clauseId), benefitMechanism: 'reserve' },
+    });
+    expect(refused.statusCode).toBe(422);
+    expect(refused.json<{ error: { code: string } }>().error.code).toBe('niyamavali.benefit_mechanism_not_permitted');
+    expect(await draftCount(pariwarId, clauseId)).toBe(0);
+
+    const ok = await author.inject({ method: 'POST', url: niy(pariwarId, '/clauses/drafts'), payload: createBody(clauseId) });
+    expect(ok.statusCode).toBe(200);
+    expect(await draftCount(pariwarId, clauseId)).toBe(1);
+  });
+
+  it('PUT a create draft to reserve → 422 not_permitted, the draft stays pool; PUT pool (control) → 200', async () => {
+    const { client: author, pariwarId } = await newAuthorInPariwar();
+    const created = await author.inject({ method: 'POST', url: niy(pariwarId, '/clauses/drafts'), payload: createBody('niy.bm.api-put') });
+    const draft = created.json<DraftShape & { benefitMechanism: string }>();
+    const url = niy(pariwarId, `/clauses/drafts/${draft.draftId}`);
+
+    const refused = await author.inject({ method: 'PUT', url, payload: { benefitMechanism: 'reserve' } });
+    expect(refused.statusCode).toBe(422);
+    expect(refused.json<{ error: { code: string } }>().error.code).toBe('niyamavali.benefit_mechanism_not_permitted');
+    const reread = await author.inject({ method: 'GET', url });
+    expect(reread.json<{ benefitMechanism: string }>().benefitMechanism).toBe('pool');
+
+    const ok = await author.inject({ method: 'PUT', url, payload: { benefitMechanism: 'pool' } });
+    expect(ok.statusCode).toBe(200);
+  });
+
+  it('an AMEND draft that supplies reserve for a pool clause → 422 niyamavali.benefit_mechanism_immutable (POST and PUT); omitted (control) → 200', async () => {
+    const { client: author, pariwarId } = await newAuthorInPariwar();
+    const reviewerAuth = await authenticate();
+    await grantPariwarAdmin(reviewerAuth.userId, pariwarId);
+    const clauseId = 'niy.bm.api-amend';
+
+    // Publish a pool clause first.
+    const created = await author.inject({ method: 'POST', url: niy(pariwarId, '/clauses/drafts'), payload: createBody(clauseId) });
+    const first = created.json<DraftShape>();
+    await author.inject({ method: 'POST', url: niy(pariwarId, `/clauses/drafts/${first.draftId}/submit-for-review`) });
+    await reviewerAuth.client.inject({ method: 'POST', url: niy(pariwarId, `/clauses/drafts/${first.draftId}/tone-review`), payload: { confirm: true } });
+    expect((await author.inject({ method: 'POST', url: niy(pariwarId, `/clauses/drafts/${first.draftId}/publish`) })).statusCode).toBe(200);
+
+    const amendBody = {
+      operation: 'amend',
+      clauseId,
+      payload: { ...PAYLOAD, restoration_window_days: 45 },
+      effectiveDate: '2026-09-01T00:00:00.000Z',
+      affectedMemberScope: { kind: 'all_members' },
+    };
+    const before = await draftCount(pariwarId, clauseId);
+    const refused = await author.inject({
+      method: 'POST',
+      url: niy(pariwarId, '/clauses/drafts'),
+      payload: { ...amendBody, benefitMechanism: 'reserve' },
+    });
+    expect(refused.statusCode).toBe(422);
+    expect(refused.json<{ error: { code: string } }>().error.code).toBe('niyamavali.benefit_mechanism_immutable');
+    expect(await draftCount(pariwarId, clauseId)).toBe(before);
+
+    // Control: the mechanism omitted → inherits pool → 200.
+    const ok = await author.inject({ method: 'POST', url: niy(pariwarId, '/clauses/drafts'), payload: amendBody });
+    expect(ok.statusCode).toBe(200);
+    const amendDraft = ok.json<DraftShape & { benefitMechanism: string }>();
+    expect(amendDraft.benefitMechanism).toBe('pool');
+
+    // PUT on the amend draft → immutable; the draft stays pool.
+    const url = niy(pariwarId, `/clauses/drafts/${amendDraft.draftId}`);
+    const put = await author.inject({ method: 'PUT', url, payload: { benefitMechanism: 'reserve' } });
+    expect(put.statusCode).toBe(422);
+    expect(put.json<{ error: { code: string } }>().error.code).toBe('niyamavali.benefit_mechanism_immutable');
+    expect((await author.inject({ method: 'GET', url })).json<{ benefitMechanism: string }>().benefitMechanism).toBe('pool');
+  });
   // Live-DB suite timeout: the full-flow test alone runs ~9 sequential live-DB round-trips
   // (setup + 4 HTTP legs + audit assertions) against a shared :5433 container; under concurrent
   // `turbo`/`ci:local` load it can exceed the 5s vitest default. 20s removes the contention flake

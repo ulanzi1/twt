@@ -168,6 +168,9 @@ st = [r for r in res if r['kind'] == 'story']
 named = {r['key'] for r in st if r['names'] == 'names this job'}
 assert named == set(WHERE), ('WHERE table out of date', sorted(named ^ set(WHERE)))
 in_result = sorted(k for k, v in WHERE.items() if v.startswith('inside'))
+standalone = ['4-3']  # hand-read reported benefit:check / benefit:test results, outside the ci:local result
+mention_only = sorted(named - set(in_result) - set(standalone))
+assert mention_only == ['7-1'], ('re-read newly named entries before classifying attestations', mention_only)
 P('# Leg 1b — ratified local-gate attestation (ADR-0017 ledger) for the `benefit-mechanism` job, per merge')
 P('')
 P('Story 14.5, generated from Story 14.4\'s Leg 1b (`fr-100-schema-diff-verification-evidence/leg1b-ledger-attestation.md`).')
@@ -215,6 +218,11 @@ P(f"  - Of the {len(named)} that *name this job*, hand-read (column \"where\"): 
   f"result for {len(in_result)} ({', '.join(in_result)}); NOT inside it for {len(named) - len(in_result)} "
   f"({', '.join(sorted(set(WHERE) - set(in_result)))}) — see the words below. The mark stays the spec's mechanical one.")
 P(f"- **ATTESTED-ALL** — {cnt['ATTESTED-ALL']}: attests this job by the rule above (not by naming it).")
+attested = cnt['ATTESTED-ALL'] + len(in_result) + len(standalone)
+P(f"- **Supported attestations: {attested}** — {cnt['ATTESTED-ALL']} whole-gate results + {len(in_result)} named ci:local "
+  f"results + {len(standalone)} standalone result (4-3). **{len(st) - attested - cnt['BACK']} do not attest this job; "
+  f"{cnt['BACK']} BACK rows remain separate.** 7-1 names another gate's twin, not a result for this job; its mechanical "
+  '"names this job" mark is not an attestation.')
 P(f"- **UN-ATTESTED** {cnt['UN-ATTESTED']} · **BACK** {cnt['BACK']} — no attestation of this job (BACK as 14.4 states it).")
 un_bm = [r for r in st if r['verdict'] in ('UN-ATTESTED', 'AMBIGUOUS') and r['bm_inputs']]
 na_bm = [r for r in res if r['kind'] != 'story' and r['bm_inputs']]
@@ -225,8 +233,8 @@ P(f"- Merges that changed a **benefit-mechanism input** (first-parent diff over 
   f"ATTESTED-GATES rows that *do not* name this job and changed one: {', '.join(r['key']+' ('+str(r['bm_inputs'])+')' for r in gates_no) or 'none'}; "
   f"ATTESTED-GATES rows that name it but NOT in the ci:local result and changed one: "
   f"{', '.join(r['key']+' ('+str(r['bm_inputs'])+')' for r in st if r['key'] in set(WHERE) - set(in_result) and r['bm_inputs']) or 'none'}. "
-  'For the first three groups the ledger does not attest this job for that merge, and its evidence is Leg 2 (replay) alone; '
-  'for the last, read the quoted words (4-3 reports standalone `benefit:check` / `benefit:test` results, not a ci:local job).')
+  'For the first three groups and 7-1 the ledger does not attest this job, and its evidence is Leg 2 (replay) alone; '
+  '4-3 separately reports `benefit:check` / `benefit:test` results and counts as a standalone attestation, not a named ci:local result.')
 P(f"- Every cited entry's text occurs unchanged in today's `sprint-status.yaml`: "
   f"{all(r.get('in_today', True) for r in res) and all(a['in_today'] for a in add)}.")
 P('')

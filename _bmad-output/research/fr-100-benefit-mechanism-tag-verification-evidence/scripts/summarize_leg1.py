@@ -15,6 +15,7 @@ import csv, json, os, subprocess, sys, datetime as dt
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from analyze_csv import compute, P as parse_ts  # noqa: E402
+from continuity import continuity_lines  # noqa: E402
 
 runs_csv, prc_csv = sys.argv[1:3]
 rows = list(csv.DictReader(open(runs_csv, encoding='utf8')))
@@ -217,17 +218,7 @@ W('')
 
 # ── PR continuity
 from collections import Counter
-pc = Counter(r['class'] for r in prc)
-W('## Per-PR continuity (`leg1-pr-continuity.csv`, `scripts/pr_continuity.py`)')
-W('')
-W(f"PRs merged since 2026-07-29T00:00Z: **{len(prc)}** — " + ' · '.join(f'{k} {v}' for k, v in pc.most_common()) + '.')
-hr = [r for r in prc if r['class'] == 'HEAD-RUN']
-W(f"- HEAD-RUN (a pre-merge `pull_request` run at the PR's exact head SHA): {len(hr)}; the job's latest attempt on the latest "
-  f"such run: {dict(Counter(r['bm_latest_attempt'] for r in hr))}; PRs with ANY pre-merge head run whose job ≠ success: "
-  + (', '.join(f"#{r['pr']} ({r['pre_merge_head_run_jobs']})" for r in hr if any(x != 'success' for x in r['pre_merge_head_run_jobs'].split())) or 'none') + '.')
-for cls in ('POST-MERGE-RUN-ONLY', 'NO-RUN-AT-HEAD', 'DOCS-ONLY-NO-RUN'):
-    sel = [r for r in prc if r['class'] == cls]
-    W(f"- {cls}: {len(sel)}" + (' — ' + ', '.join(f"#{r['pr']} ({r['merged_at_utc'][:10]}, base {r['base']}, docs-only {r['docs_only']})" for r in sel) if sel else '') + '.')
+out.extend(continuity_lines(prc))
 W('')
 
 # ── drift vs F8

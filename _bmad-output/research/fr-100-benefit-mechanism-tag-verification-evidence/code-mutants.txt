@@ -30,3 +30,14 @@
 | D4-ci-local-line | `scripts/ci-local.sh` | `scripts/benefit-mechanism` | 1 | yes (1 red) | ✅ killed |
 
 # survivors: 0 of 26
+
+
+# CR1-P2 additional route mutants (2026-12-14; uncommitted review fixes on 5e9ee2ae)
+# Command for each temporary change: pnpm --filter @twt/api exec vitest run tests/unit/benefit-mechanism-publish.test.ts
+# Real handler + real mechanism precondition; substituted loaded draft, upstream gates/persistence stubbed.
+# Each source change restored in finally; apps/api/src/modules/rules/index.ts has no review diff.
+# 1. Remove await niyamavali.assertDraftBenefitMechanismPublishable(handle, draft):
+#    both reserve-refusal tests RED (200 instead of 422); both pool controls GREEN. KILLED.
+# 2. Move that awaited call after const auditId = auditRow.auditId (after audit.writeAuditEntry):
+#    both reserve-refusal tests RED (audit spy called once); both pool controls GREEN. KILLED.
+# Restored source: API publish/error-mapping 7/7 GREEN. Two additional mutants killed; original 26 above not rerun.

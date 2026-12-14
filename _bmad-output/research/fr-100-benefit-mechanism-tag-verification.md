@@ -19,12 +19,13 @@
 2. **The gate did not run on GitHub for its first six weeks.** It landed on 2026-06-16; GitHub has **no run of any workflow** from
    2026-06-11 to 2026-07-28 (the provider suspension ADR-0017 records, since ended), none of `ci.yml` from 2026-07-29 16:12Z to
    07-31 04:04Z (three PRs merged then with no run), and — found here — none from 2026-11-12 14:51Z to 11-20 10:18Z (no PR merged
-   in it). For the first window the substitute record is ADR-0017's ledger: it attests this gate for 52 story merges (44 by the
-   rule "every gate", 8 that name it) and **not** for 51 others, which are listed and not filled in; 2 more are back-attested
+   in it). For the first window the substitute record is ADR-0017's ledger: it attests this gate for 51 story merges (44 by the
+   rule "every gate", 6 named local-gate results, 1 standalone result) and **not** for 52 others, which are listed and not filled in; 2 more are back-attested
    as Story 14.4 marks them (§3).
 3. **From 2026-07-29 the job ran on 569 `ci.yml` runs and never failed.** The only non-successes are 8 cancellations, each followed
-   8–68 seconds later by a newer run on the same branch whose job succeeded. Of the 246 PRs merged since then, 239 had a run at
-   their exact head (the job `success` on every one), 4 were docs-only (CI skipped by design), and 3 had none — #151, #153, #154.
+   8–68 seconds later by a newer run on the same branch whose job succeeded. Of the 246 PRs merged since then, 239 had a run created
+   before merge at their exact head (all eventually `success`): 228 completed the job successfully before merge, 11 only afterwards.
+   Four were docs-only (CI skipped by design), and 3 had none — #151, #153, #154.
 4. **Replay finds no `reserve` rule in any of the 38 trees it scanned.** Today's check over every commit that touched the rule
    seed or a `benefit_mechanism` line: 0 findings; the only `'reserve'` literal ever added there is the enum's own definition
    (migration 0014). The gate's one recorded red (2026-08-12, `5f0ad6d4`) was a stale count in its own test, caught by the local
@@ -106,7 +107,7 @@ type. Pinned by `v1-permitted-lockstep.test.ts` (== yaml `v1_permitted` while `v
 | `POST …/clauses/drafts` — amend | `body ?? prior` | **422 `niyamavali.benefit_mechanism_immutable`** (`createDraft` reads the prior head) | same |
 | `PUT …/drafts/:id` — create draft | stored | 422 `not_permitted` (`updateDraft`), the row unchanged | same |
 | `PUT …/drafts/:id` — amend draft | stored | 422 `immutable` (`updateDraft`), the row unchanged | same |
-| `POST …/drafts/:id/publish` | passed `draft.benefitMechanism` on | precondition **before the audit write** (`assertDraftBenefitMechanismPublishable`); then the writer guards; CHECK | domain spec (in-memory draft); route order pin `benefit-mechanism-error-mapping.test.ts` |
+| `POST …/drafts/:id/publish` | passed `draft.benefitMechanism` on | precondition **before the audit write** (`assertDraftBenefitMechanismPublishable`); then the writer guards; CHECK | domain spec (in-memory draft); route order pin + `benefit-mechanism-publish.test.ts` (real handler/precondition, substituted draft; 422 and no audit call, pool controls) |
 | `createClause` / `splitClause` / `mergeClauses` (`insertClauseV1`) | stored | `BenefitMechanismNotPermittedError` before any SQL; CHECK | domain spec |
 | `amendClause` | `input ?? prior` — a supplied override silently accepted | `BenefitMechanismImmutableError` for a supplied different value; an omitted one inherits | domain spec |
 | Any SQL `UPDATE clause_versions SET benefit_mechanism` | allowed (`twt_app` holds UPDATE) | the replaced trigger, **23000** | `migration-0015-triggers.spec.ts`; leg (b) probe |
@@ -145,15 +146,18 @@ service, public render) passes the value through, so the rule would have been ev
 5. **Unchanged on purpose:** the enum, the pg type, the drizzle `pgEnum`, the Zod schema and `openapi/v1.yaml` (byte-identical;
    `contracts:check-openapi-determinism` green). ⛔ permission, flag, event type, endpoint or member copy.
 
-**Every new leg was shown to go RED when its guard is removed** — 26 mutants, 26 killed (`code-mutants.txt`,
-`scripts/run_code_mutants.py`). With the CHECK still present, a removed domain guard turns the 422 into a raw 23514 (a 500 at the
+**Initial implementation guard legs were shown to go RED when their guards are removed** — 26 mutants, 26 killed (`code-mutants.txt`,
+`scripts/run_code_mutants.py`). CR1-P2 additionally killed two route mutants (removed precondition; precondition after audit):
+each made both refusal tests fail while both pool controls passed, with source restored afterwards (`code-mutants.txt`). With the CHECK still present, a removed domain guard turns the 422 into a raw 23514 (a 500 at the
 API) — that is the red each domain leg shows. The two database legs were shown red before the migration existed (the CHECK legs on a
 database at `0237`; the trigger leg on a database holding `0238` without the function) — recorded in the story's Debug Log, ⛔
 re-runnable from the mutant script.
 
 ⚠ **Honest limits.** (i) The publish precondition cannot be driven end to end while the CHECK stands (no stored draft can carry
-`reserve`): it is proven with an in-memory draft against the live database plus a pin on the route's source order (comments
-stripped) — ⛔ an HTTP leg (14.5-N6). (ii) D3 is a **v1-era** guard: while the CHECKs stand every prior is `pool`, so it changes
+`reserve`): it is proven with an in-memory draft against the live database, a source-order pin, and — since CR1-P2 — HTTP injection
+through the real route and precondition with a substituted loaded draft. Both create/amend refusals return 422 without calling
+the audit or version writers; pool controls call the audit writer once and pass its id to the version writer. Persistence and
+upstream gates are stubbed, so this is the required route unit leg, ⛔ a stored-draft end-to-end leg (14.5-N6). (ii) D3 is a **v1-era** guard: while the CHECKs stand every prior is `pool`, so it changes
 nothing anyone can observe in v1; the v2 / Durghatana Sahayata design may keep or lift it — ⛔ a ratified permanence.
 
 ---
@@ -176,7 +180,8 @@ Fetched 2026-12-14T12:55:58Z (`leg1-ci-runs.csv`, one row per run; `leg1-summary
   14.4's findings, cited, ⛔ re-derived.
 - **Latest attempt: 561 success · 8 cancelled · 0 failure · 0 skipped. `failure` on no attempt of any run.** 34 runs were re-run;
   the API lists 606 job-attempt entries, 36 of them carry-overs of an untouched job (same `started_at`) ⇒ **570 distinct executions**
-  (562 success, 8 cancelled). ⚠ F8's "595 job attempts" counted carry-overs as executions; this job was never re-executed by a re-run.
+  (562 success, 8 cancelled). ⚠ F8's "595 job attempts" counted carry-overs as executions; run `30603686213` did re-execute
+  this job once (attempts 1 and 2 both `success`), alongside the 36 carry-over entries.
 - **Drift from the authoring fetch (F8):** +11 runs, all created after 2026-12-12T06:21Z, the job `success` on each; everything else
   identical (the same 8 cancellations, the same first run).
 
@@ -197,8 +202,13 @@ read from the API:
 **By month (latest attempt):** see `leg1-summary.md` (Jul 12 · Aug 137 + 2 cancelled · Sep 69 · Oct 152 + 4c · Nov 106 + 1c ·
 Dec 85 + 1c).
 
-**Per PR since the job first ran** (`leg1-pr-continuity.csv`): 246 PRs merged; **239** had a pre-merge run at their exact head
-with the job `success`; **4** were docs-only (#316, #338, #373, #375 — CI skipped by design since 2026-10-12); **3** had no run
+**Per PR since the job first ran** (`leg1-pr-continuity.csv`): 246 PRs merged; **239** had a workflow created before merge at their exact
+head, all eventually `success`. **228** had a successful job attempt completed before merge; **11** did not — #163, #196, #200,
+#210, #211, #254, #268, #269, #292, #293, #323 (completion times in `leg1-summary.md`). A later success is not evidence of a green
+job at merge. Every retained attempt's conclusion/completion is kept in `leg1-ci-runs.csv`; the PR CSV names the successful
+attempt available before merge, where one exists. This timing correction reuses the original 2026-12-14T12:55:58Z provider
+cache and retained PR metadata (`pr_continuity.py --snapshot-prs`), ⛔ a fresh fetch. **4** were docs-only
+(#316, #338, #373, #375 — CI skipped by design since 2026-10-12); **3** had no run
 (#151, #153, #154 — 2026-07-30, inside 14.4-N1's gap).
 
 **Gaps.** Eight gaps of more than 48 h with no `ci.yml` run; ⚠ one is new here — **2026-11-12T14:51Z → 11-20T10:18Z (187.5 h)**.
@@ -223,8 +233,12 @@ merges**. 14.4's verdicts are carried, ⛔ re-decided; each ATTESTED-GATES / AMB
 | UN-ATTESTED | 12 | no (3-6b's dev-story entry names the gate green without a `ci:local` result) |
 | BACK | 2 (#27, #28) | as 14.4 marks them; 14.4-N2 (ADR-0017 §3 cites the wrong ledger entries) carried, ⛔ re-decided |
 
+The mechanical count "8 name it" is not an attestation count: 44 whole-gate results + 6 named ci:local results + 4-3's standalone
+result = **51 supported attestations**, **52 not attesting**, with 2 BACK rows separate. 7-1 is only a mention.
+
 Merges where the ledger does ⛔ attest this job **and** a gate input changed — 3-6b, 6-12, 8-13 (UN-ATTESTED), 17 GATES rows that do
-not name it, and 4-3 / 7-1 — are listed in the file; for those, Leg 2 is the only evidence. The three 2026-07-30 PRs (#151, #153,
+not name it, and 7-1 — are listed in the file; for those, Leg 2 is the only evidence. 4-3 has standalone results in addition to
+replay, even though its ci:local result does not name this job. The three 2026-07-30 PRs (#151, #153,
 #154), kept separately: all ATTESTED-GATES, none naming this job. Every cited entry is unchanged in today's `sprint-status.yaml`.
 
 ### Leg 2 — replay (today's checker, attested by nobody at the time)
@@ -247,7 +261,8 @@ GitHub `ci.yml` alongside from 07-29; `land.sh` from 11-24; `main` has no requir
 absent job. **"Every PR" until 2026-10-12; "every PR that changes a non-doc file" from then** (`ci.yml` L3; the `paths` filter is
 unpinned, 14.4-N5) — every file this gate reads is non-doc. **"Epic 2 + downstream" is a period** — from 2026-06-21 (Story 2.3, the
 first rule records) onward — ⛔ a list of epics someone checked. Over that period the record is: Leg 1 from 07-29 (minus the gaps
-above), Leg 1b before it (52 attesting, 51 not, 2 back-attested), Leg 2 throughout.
+above), Leg 1b before it (51 attesting, 52 not, 2 back-attested), Leg 2 throughout. Leg 1 distinguishes runs created before merge
+from jobs completed successfully before merge; it does ⛔ attest a green pre-merge job for the 11 later completions.
 
 ---
 
@@ -300,7 +315,7 @@ Marked in place in `deferred-work.md` ("Story 14.5 disposition (2026-12-14)"), �
 |---|---|
 | 1.16d CR: CI job no timeout | *no longer applies* (`timeout-minutes: 10`) |
 | 1.16d CR: `setup-node` cache path | *no longer applies* (`cache-dependency-path` present) |
-| 1.16d CR: `resolveGlobs` symlink loop | *still true, latent* (0 symlinks under the walk roots) |
+| 1.16d CR: `resolveGlobs` symlink loop | *no longer applies* — corrected diagnosis (CR1-P5): `Dirent.isDirectory()` does not follow symlinks; the walk skips them |
 | 1.16d CR: `collectMigrationSql` scans all | *still true, latent* (trigger fired at 2.3, filter not built; harmless at 238 files) |
 | 1.16d CR: `v1_permitted` dead after the flip | *still true, latent (v2-only)*; the lockstep pin now makes the flip red until the runtime is widened |
 | 1.16d CR: `extractFromJsonSeed` sibling objects | *still true, latent* (no `.json` rule source) |
@@ -333,7 +348,9 @@ Listed in full in `deferred-work.md` under "Deferred from: dev-story of 14-5-…
   — **no test enforces this** (N3). Its two schema-diff legs are Story 14.4's and were not dispositioned there — recorded, ⛔
   deferred back.
 - **14.5-N5** — eight copies of the value set are pinned by nothing (§1 (c) rows 6–13).
-- **14.5-N6** — the publish precondition cannot be exercised end to end while the CHECK stands.
+- **14.5-N6** — a stored-draft end-to-end refusal remains unconstructible while the CHECK stands. **Required route-unit proof
+  discharged by CR1-P2:** `benefit-mechanism-publish.test.ts` runs the real handler/precondition with a substituted draft and
+  proves 422 + no audit call for both operations, with passing pool controls.
 - **14.5-N7** — observation: `tier-3-admin-audit.md` maps "Feature flags management UI" to "Epic 14 (Story 14.5)" — old numbering.
 - Freeze row 12 (`epics.md`) named "schema-diff CI gate" as its enforcer; it is the `benefit-mechanism` gate — annotated (D6).
 

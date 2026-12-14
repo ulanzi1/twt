@@ -14,6 +14,12 @@ Fetch: `gh api` at 2026-12-14T12:55:58Z; this summary generated 2026-12-14T13:12
 
 **Script defects carried from Story 14.4 (14.4-R2-D1 / R3-D1) — what this copy does about each:** cache reuse — `runs.json` is re-fetched every invocation; a per-attempt jobs file is reused only once that attempt is complete. Non-atomic `json.dump` — every write is `tmp` + `os.replace`. Failure test matching only `failure` — every conclusion other than `success` is a non-success, and a newer `success` on the same key is asserted for each. `--limit 1000` truncation — merged PRs come from paginated REST `pulls?state=closed`. Whitespace-split file names — one JSON value per line, renames' `previous_filename` included. Also new here: jobs are read PER ATTEMPT (`attempts/{n}/jobs`); a job carried over by "re-run failed jobs" (same `started_at` as an earlier attempt) is counted as an attempt entry but NOT as an execution. Not fixed: the concurrency key is approximated as (event, head_branch) — the API carries no `github.ref`.
 
+**CR1-P1 correction (2026-12-14):** timing columns and the per-PR section were regenerated from the original
+2026-12-14T12:55:58Z provider cache and retained PR metadata, without refreshing the provider snapshot. Each attempt
+now retains start/completion timestamps. `HEAD-RUN` means created before merge; successful completion is counted separately.
+Offline PR regeneration uses `pr_continuity.py <runs.csv> <out.csv> <cache-dir> --snapshot-prs <previous-pr.csv>`.
+Six timing regressions: `python3 -I -B _bmad-output/research/fr-100-benefit-mechanism-tag-verification-evidence/scripts/test_continuity.py`.
+
 ## Headline
 
 - `ci.yml` runs: **586** (API `total_count` = rows; 2026-06-08T03:55:53Z → 2026-12-13T18:01:44Z).
@@ -90,7 +96,23 @@ Each is followed on the same key by a newer run **8–68 s** later whose job con
 ## Per-PR continuity (`leg1-pr-continuity.csv`, `scripts/pr_continuity.py`)
 
 PRs merged since 2026-07-29T00:00Z: **246** — HEAD-RUN 239 · DOCS-ONLY-NO-RUN 4 · NO-RUN-AT-HEAD 3.
-- HEAD-RUN (a pre-merge `pull_request` run at the PR's exact head SHA): 239; the job's latest attempt on the latest such run: {'success': 239}; PRs with ANY pre-merge head run whose job ≠ success: none.
+- HEAD-RUN means a `pull_request` workflow was **created** before merge at the exact PR head: 239. Eventual latest-attempt conclusions: {'success': 239}.
+- **228** had a successful job attempt **completed before merge**. **11** had no retained successful attempt completed before merge; eventual success does not attest a green job at merge.
+
+| PR | Merge (UTC) | Selected run | Its latest job completed (UTC) |
+|---|---|---|---|
+| #163 | 2026-08-04T05:55:10Z | `30882145158` | 2026-08-04T05:55:13Z |
+| #196 | 2026-08-17T20:10:02Z | `32064298680` | 2026-08-17T20:10:46Z |
+| #200 | 2026-08-18T06:41:32Z | `32108005473` | 2026-08-18T06:42:33Z |
+| #210 | 2026-08-23T06:52:17Z | `32624047675` | 2026-08-23T06:53:11Z |
+| #211 | 2026-08-23T07:27:59Z | `32625627353` | 2026-08-23T07:28:57Z |
+| #254 | 2026-10-04T14:56:44Z | `37211107196` | 2026-10-04T14:57:13Z |
+| #268 | 2026-10-10T13:41:33Z | `38056644980` | 2026-10-10T13:41:52Z |
+| #269 | 2026-10-10T13:42:40Z | `38056760767` | 2026-10-10T13:43:44Z |
+| #292 | 2026-10-20T16:36:51Z | `39458951561` | 2026-10-20T16:37:52Z |
+| #293 | 2026-10-21T00:31:30Z | `39521832265` | 2026-10-21T00:33:01Z |
+| #323 | 2026-11-04T09:02:35Z | `41804121680` | 2026-11-04T09:03:12Z |
+
 - POST-MERGE-RUN-ONLY: 0.
 - NO-RUN-AT-HEAD: 3 — #151 (2026-07-30, base main, docs-only no), #153 (2026-07-30, base main, docs-only no), #154 (2026-07-30, base main, docs-only no).
 - DOCS-ONLY-NO-RUN: 4 — #316 (2026-10-31, base main, docs-only yes), #338 (2026-11-23, base main, docs-only yes), #373 (2026-12-04, base main, docs-only yes), #375 (2026-12-04, base main, docs-only yes).

@@ -3,7 +3,7 @@
 
 Usage:  python3 -I analyze_leg1.py <cache-dir> <out.csv>
 Adapted from Story 14.4's analyze_leg1.py (copied; every schema-diff identifier renamed). Per `ci.yml` run, the
-`benefit-mechanism (FR-100 / FR-7 Hook 1 enum-tag guard)` job's conclusion on the run's LATEST attempt (what a merge saw)
+`benefit-mechanism (FR-100 / FR-7 Hook 1 enum-tag guard)` job's conclusion on the run's LATEST retained attempt (not necessarily available at merge)
 and on EVERY attempt (from `attempts/{n}/jobs`, one file per attempt).
 
 Columns
@@ -19,6 +19,8 @@ Columns
                       execution — verified on run 30885768048);
   bm_executions       number of distinct started_at values across attempts (= executions actually run);
   bm_job_id, bm_job_url  of the latest-attempt job.
+  bm_attempt_results   JSON array preserving each attempt's job id, conclusion, start and completion timestamps;
+                       pr_continuity.py compares these completion times with the merge, never the eventual result alone.
 Also prints any OTHER job name containing "benefit" (a rename would show here) — expected: none.
 """
 import csv, json, os, sys
@@ -71,12 +73,17 @@ for r in runs:
         'pr_numbers': ' '.join(str(n) for n in r['pr_numbers']), 'run_conclusion': r['conclusion'] or r['status'],
         'bm_latest_attempt': lat, 'bm_all_attempts': ';'.join(parts), 'bm_executions': len(seen_starts),
         'bm_job_id': job['id'] if job else '', 'bm_job_url': job['html_url'] if job else '',
+        'bm_attempt_results': json.dumps([
+            {'attempt': a, 'job_id': j['id'], 'conclusion': j['conclusion'],
+             'started_at': j['started_at'], 'completed_at': j['completed_at']}
+            for a in sorted(bm) for j in bm[a]
+        ], separators=(',', ':')),
     })
 
 rows.sort(key=lambda x: (x['created_at_utc'], x['run_id']))
 tmp = out_csv + '.tmp'
 with open(tmp, 'w', newline='', encoding='utf8') as f:
-    w = csv.DictWriter(f, fieldnames=list(rows[0]))
+    w = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator='\n')
     w.writeheader()
     w.writerows(rows)
 os.replace(tmp, out_csv)

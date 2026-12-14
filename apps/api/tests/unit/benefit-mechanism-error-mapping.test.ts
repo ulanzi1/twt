@@ -11,6 +11,8 @@
 //     stored draft can carry `reserve`, so this cannot be driven end-to-end; the ORDER is pinned on the
 //     handler's source (comments stripped — a comment quoting either call must not satisfy the pin) and
 //     the precondition's behaviour is proven live in the domain spec `benefit-mechanism-v1-only.spec.ts`.
+//     CR1-P2 also executes the real route/precondition with substituted drafts in benefit-mechanism-publish.test.ts,
+//     proving both 422 refusals leave the audit writer uncalled, with pool controls.
 
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';

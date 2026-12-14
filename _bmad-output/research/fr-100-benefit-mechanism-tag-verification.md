@@ -12,7 +12,7 @@
 
 ## 0. The answer, in plain words
 
-1. **Today, v1 holds only `pool` rules — and since this story, nothing can write any other kind.** The gate is green (23 rule
+1. **Today, v1 holds only `pool` rules — and since this story the database refuses any other kind from every writer that is not a schema owner (§1(d)).** The gate is green (23 rule
    records, all `pool`), a freshly migrated and seeded database agrees (23 rows, all `pool`), and `reserve` is still in every type
    definition, as the epic requires (§1). Before this story the CI gate checked source files only, and the admin form let a
    trustee draft and publish a trust-paid rule; the database and the API now refuse one, with a clear message (§2).
@@ -112,7 +112,7 @@ type. Pinned by `v1-permitted-lockstep.test.ts` (== yaml `v1_permitted` while `v
 | `amendClause` | `input ?? prior` — a supplied override silently accepted | `BenefitMechanismImmutableError` for a supplied different value; an omitted one inherits | domain spec |
 | Any SQL `UPDATE clause_versions SET benefit_mechanism` | allowed (`twt_app` holds UPDATE) | the replaced trigger, **23000** | `migration-0015-triggers.spec.ts`; leg (b) probe |
 | `planCycleSpawn` | `input ?? 'pool'` | `BenefitMechanismNotPermittedError` before any read; CHECK on `pools` | `tests/pool/spawn.test.ts` |
-| Pool event schema (`pool/events.ts`) + projector (`pool/project.ts`) | accepted both; projector inserted | the event schema still accepts `reserve`; the projector's INSERT meets `pools_benefit_mechanism_v1_ck` (23514). The only producer (`planCycleSpawn`) is guarded upstream | domain spec (CHECK on `pools`) |
+| Pool event schema (`pool/events.ts`) + projector (`pool/project.ts`) | accepted both; projector inserted | the event schema still accepts `reserve`; the projector's INSERT meets `pools_benefit_mechanism_v1_ck` (23514). The only producer (`planCycleSpawn`) is guarded upstream | domain spec (a direct `INSERT` into `pools` meets the CHECK; ⛔ not driven through the projector) |
 | `.ts` seed — `scripts/seed-placeholder-tc.ts` | `'pool'` via `createClause` | `createClause`'s guard; CHECK | (as `createClause`) |
 | Migration SQL | gate check (a) over INSERT tuples | gate (a) + the CHECKs at apply time (`db:migrate` in CI `integration-tests`) | — |
 | Seed `.sql` | gate check (a) | gate (a) + the CHECK at load | leg (b) |

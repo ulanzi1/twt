@@ -1,0 +1,101 @@
+# Story 14.5 — live-schema leg (AC-1 (b))
+# HEAD cdedf1ce (2026-12-14T18:38:38+05:30); run 2026-12-14T13:09:22Z
+# server: 16.16
+NOTICE:  database "twt_final_14_5" does not exist, skipping
+
+## 1. migrate (pnpm --filter @twt/domain db:migrate)
+[migrate] applying migrations from ./migrations …
+[migrate] done.
+migrations applied: 238
+migration files on disk: 238 (highest: 0238_benefit-mechanism-v1-only.sql)
+
+## 2. seed (psql -v ON_ERROR_STOP=1 -f packages/domain/seed/niyamavali-v1-clauses.sql)
+seed loaded
+
+## 3. what the database holds
+
+$ SELECT 'clause_versions' AS tbl, benefit_mechanism, count(*) FROM clause_versions GROUP BY 2 UNION ALL SELECT 'clause_drafts', benefit_mechanism, count(*) FROM clause_drafts GROUP BY 2 UNION ALL SELECT 'pools', benefit_mechanism, count(*) FROM pools GROUP BY 2 ORDER BY 1, 2
+       tbl       | benefit_mechanism | count 
+-----------------+-------------------+-------
+ clause_versions | pool              |    23
+(1 row)
+
+
+$ SELECT (SELECT count(*) FROM clause_versions) AS clause_versions_rows, (SELECT count(*) FROM clause_drafts) AS clause_drafts_rows, (SELECT count(*) FROM pools) AS pools_rows
+ clause_versions_rows | clause_drafts_rows | pools_rows 
+----------------------+--------------------+------------
+                   23 |                  0 |          0
+(1 row)
+
+
+$ SELECT enumsortorder, enumlabel FROM pg_enum WHERE enumtypid = 'benefit_mechanism'::regtype ORDER BY enumsortorder
+ enumsortorder | enumlabel 
+---------------+-----------
+             1 | pool
+             2 | reserve
+(2 rows)
+
+
+$ SELECT c.relname AS tbl, a.attname AS col, format_type(a.atttypid, a.atttypmod) AS type, a.attnotnull AS not_null FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND a.atttypid = 'benefit_mechanism'::regtype AND NOT a.attisdropped ORDER BY 1
+       tbl       |        col        |       type        | not_null 
+-----------------+-------------------+-------------------+----------
+ clause_drafts   | benefit_mechanism | benefit_mechanism | t
+ clause_versions | benefit_mechanism | benefit_mechanism | t
+ pools           | benefit_mechanism | benefit_mechanism | t
+(3 rows)
+
+
+## 4. what the database refuses (migration 0238)
+
+$ SELECT conrelid::regclass AS tbl, conname, pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname LIKE '%benefit_mechanism%' ORDER BY 1
+       tbl       |                 conname                 |                           def                           
+-----------------+-----------------------------------------+---------------------------------------------------------
+ clause_versions | clause_versions_benefit_mechanism_v1_ck | CHECK ((benefit_mechanism = 'pool'::benefit_mechanism))
+ clause_drafts   | clause_drafts_benefit_mechanism_v1_ck   | CHECK ((benefit_mechanism = 'pool'::benefit_mechanism))
+ pools           | pools_benefit_mechanism_v1_ck           | CHECK ((benefit_mechanism = 'pool'::benefit_mechanism))
+(3 rows)
+
+
+$ SELECT tgname, tgrelid::regclass AS tbl, tgenabled FROM pg_trigger WHERE tgfoid = 'clause_versions_reject_immutable_update'::regproc
+               tgname                |       tbl       | tgenabled 
+-------------------------------------+-----------------+-----------
+ clause_versions_no_immutable_update | clause_versions | O
+(1 row)
+
+
+$ SELECT pg_get_functiondef('clause_versions_reject_immutable_update'::regproc)
+CREATE OR REPLACE FUNCTION public.clause_versions_reject_immutable_update()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+BEGIN
+  IF NEW.payload IS DISTINCT FROM OLD.payload
+     OR NEW.clause_id IS DISTINCT FROM OLD.clause_id
+     OR NEW.version IS DISTINCT FROM OLD.version
+     OR NEW.benefit_mechanism IS DISTINCT FROM OLD.benefit_mechanism THEN
+    RAISE EXCEPTION
+      'clause_versions.payload / clause_id / version / benefit_mechanism are immutable — amendments INSERT a new version (Story 2.4 AC7; benefit_mechanism Story 14.5)'
+      USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  RETURN NEW;
+END;
+$function$
+
+
+## 5. probes (each in a rolled-back transaction; ON_ERROR_STOP off so the refusal is printed)
+
+$ BEGIN; INSERT INTO clause_versions (clause_id, pariwar_id, version, effective_date, payload, benefit_mechanism) VALUES ('niy.probe.r1', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 1, now(), '{}'::jsonb, 'reserve'); ROLLBACK;
+ERROR:  23514: new row for relation "clause_versions" violates check constraint "clause_versions_benefit_mechanism_v1_ck"
+DETAIL:  Failing row contains (a370a6c9-eb38-4e5f-9002-7ba3e88b2d54, niy.probe.r1, aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa, 1, 2026-12-14 13:09:27.298562+00, {}, reserve, {}, null, null, null, 2026-12-14 13:09:27.298562+00, null).
+
+$ BEGIN; INSERT INTO clause_versions (clause_id, pariwar_id, version, effective_date, payload, benefit_mechanism) VALUES ('niy.probe.r1', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 1, now(), '{}'::jsonb, 'pool'); ROLLBACK;
+INSERT 0 1
+
+$ BEGIN; UPDATE clause_versions SET benefit_mechanism = 'reserve' WHERE clause_id = 'niy.contribution-discipline.r7-a'; ROLLBACK;
+ERROR:  23000: clause_versions.payload / clause_id / version / benefit_mechanism are immutable — amendments INSERT a new version (Story 2.4 AC7; benefit_mechanism Story 14.5)
+
+$ BEGIN; INSERT INTO clause_drafts (pariwar_id, clause_id, operation, payload, effective_date, benefit_mechanism, authored_by_actor) VALUES ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'niy.probe.r2', 'create', '{}'::jsonb, now(), 'reserve', gen_random_uuid()); ROLLBACK;
+ERROR:  23514: new row for relation "clause_drafts" violates check constraint "clause_drafts_benefit_mechanism_v1_ck"
+DETAIL:  Failing row contains (165994bd-e543-4ddb-8fcc-8b35ea0360db, aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa, niy.probe.r2, create, {}, 2026-12-14 13:09:27.380794+00, reserve, null, draft, ebb198c4-dff6-4104-a454-f8cfe8ef7ca3, null, null, null, null, 2026-12-14 13:09:27.380794+00, 2026-12-14 13:09:27.380794+00, null).
+
+# twt_final_14_5 dropped

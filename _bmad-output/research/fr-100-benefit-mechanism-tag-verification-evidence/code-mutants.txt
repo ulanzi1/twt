@@ -1,0 +1,32 @@
+# Story 14.5 code mutants — HEAD cdedf1ce
+# DATABASE_URL port: 5491 (a throwaway container; ⛔ :5432)
+| mutant | file | command | exit | expected leg red | killed |
+|---|---|---|---|---|---|
+| D2-createDraft | `packages/domain/src/niyamavali/drafts.ts` | `tests/integration/niyamavali/benefit-mechanism-v1-only.spec.ts` | 1 | yes (1 red) | ✅ killed |
+| D2-createDraft@API | `packages/domain/src/niyamavali/drafts.ts` | `tests/integration/niyamavali-workflow.spec.ts` | 1 | yes (1 red) | ✅ killed |
+| D2-updateDraft | `packages/domain/src/niyamavali/drafts.ts` | `tests/integration/niyamavali/benefit-mechanism-v1-only.spec.ts` | 1 | yes (1 red) | ✅ killed |
+| D2-updateDraft@API | `packages/domain/src/niyamavali/drafts.ts` | `tests/integration/niyamavali-workflow.spec.ts` | 1 | yes (1 red) | ✅ killed |
+| D2-insertClauseV1 | `packages/domain/src/niyamavali/write.ts` | `tests/integration/niyamavali/benefit-mechanism-v1-only.spec.ts` | 1 | yes (2 red) | ✅ killed |
+| D2-insertClauseV1(split/merge) | `packages/domain/src/niyamavali/write.ts` | `tests/integration/niyamavali/benefit-mechanism-v1-only.spec.ts` | 1 | yes (2 red) | ✅ killed |
+| D2-planCycleSpawn | `packages/domain/src/pool/spawn.ts` | `tests/pool/spawn.test.ts` | 1 | yes (1 red) | ✅ killed |
+| D2-publish-precondition(create) | `packages/domain/src/niyamavali/benefit-mechanism.ts` | `tests/integration/niyamavali/benefit-mechanism-v1-only.spec.ts` | 1 | yes (1 red) | ✅ killed |
+| D2-publish-call-removed | `apps/api/src/modules/rules/index.ts` | `tests/unit/benefit-mechanism-error-mapping.test.ts` | 1 | yes (1 red) | ✅ killed |
+| D2-publish-call-not-awaited | `apps/api/src/modules/rules/index.ts` | `tests/unit/benefit-mechanism-error-mapping.test.ts` | 1 | yes (1 red) | ✅ killed |
+| D2/D3-422-registration | `apps/api/src/middleware/error-mapping/index.ts` | `tests/unit/benefit-mechanism-error-mapping.test.ts` | 1 | yes (2 red) | ✅ killed |
+| D2-admin-reserve-option | `apps/admin/src/modules/niyamavali-admin/DraftForm.tsx` | `tests/niyamavali-draft-form-mechanism.test.tsx` | 1 | yes (1 red) | ✅ killed |
+| D2-constant-widened | `packages/domain/src/schema/clause_versions.ts` | `scripts/benefit-mechanism` | 1 | yes (3 red) | ✅ killed |
+| D2-yaml-v1_permitted | `benefit-mechanism.yaml` | `scripts/benefit-mechanism` | 1 | yes (2 red) | ✅ killed |
+| D2-yaml-v1_only-flipped | `benefit-mechanism.yaml` | `scripts/benefit-mechanism` | 1 | yes (3 red) | ✅ killed |
+| D3-amendClause | `packages/domain/src/niyamavali/write.ts` | `tests/integration/niyamavali/benefit-mechanism-v1-only.spec.ts` | 1 | yes (1 red) | ✅ killed |
+| D3-createDraft(amend) | `packages/domain/src/niyamavali/drafts.ts` | `tests/integration/niyamavali/benefit-mechanism-v1-only.spec.ts` | 1 | yes (1 red) | ✅ killed |
+| D3-createDraft(amend)@API | `packages/domain/src/niyamavali/drafts.ts` | `tests/integration/niyamavali-workflow.spec.ts` | 1 | yes (1 red) | ✅ killed |
+| D3-updateDraft(amend) | `packages/domain/src/niyamavali/drafts.ts` | `tests/integration/niyamavali/benefit-mechanism-v1-only.spec.ts` | 1 | yes (1 red) | ✅ killed |
+| D3-publish-precondition(amend) | `packages/domain/src/niyamavali/benefit-mechanism.ts` | `tests/integration/niyamavali/benefit-mechanism-v1-only.spec.ts` | 1 | yes (1 red) | ✅ killed |
+| D4-ci-step-removed | `.github/workflows/ci.yml` | `scripts/benefit-mechanism` | 1 | yes (1 red) | ✅ killed |
+| D4-ci-steps-reordered | `.github/workflows/ci.yml` | `scripts/benefit-mechanism` | 1 | yes (1 red) | ✅ killed |
+| D4-ci-step-continue-on-error | `.github/workflows/ci.yml` | `scripts/benefit-mechanism` | 1 | yes (1 red) | ✅ killed |
+| D4-ci-job-if | `.github/workflows/ci.yml` | `scripts/benefit-mechanism` | 1 | yes (1 red) | ✅ killed |
+| D4-package-json-check | `package.json` | `scripts/benefit-mechanism` | 1 | yes (1 red) | ✅ killed |
+| D4-ci-local-line | `scripts/ci-local.sh` | `scripts/benefit-mechanism` | 1 | yes (1 red) | ✅ killed |
+
+# survivors: 0 of 26

@@ -1,0 +1,32 @@
+# Story 14.5 AC-1 (c) — every definition of the benefit_mechanism value set, re-grepped at HEAD cdedf1ce
+# Regenerate (repo root):
+#   grep -rnE "'pool'.{0,40}'reserve'|pool \| reserve|'pool' \| 'reserve'|\[pool, reserve\]" packages apps openapi scripts benefit-mechanism.yaml --include='*.ts' --include='*.tsx' --include='*.sql' --include='*.yaml' | grep -v node_modules | grep -v /dist/ | grep -v '/tests/\|\.test\.\|\.spec\.'
+#   grep -nE 'enum: [&*]a5$' openapi/v1.yaml   # the OpenAPI enum: one anchored literal + its aliases
+# Comment-only hits are listed too (they define nothing) — the research document classifies each line.
+
+packages/validity-service/src/types.ts:274:  benefitMechanism: 'pool' | 'reserve';
+packages/niyamavali-engine/src/types.ts:16:export type BenefitMechanism = 'pool' | 'reserve';
+packages/contracts/public-pages/public-vs-private-matrix.yaml:200:        description: pool | reserve — the FR-7 / FR-100 discriminator.
+packages/contracts/src/rules/benefit-mechanism.ts:35:export const BenefitMechanism = z.enum(['pool', 'reserve']);
+packages/contracts/src/members/validity.ts:204:    benefitMechanism: z.enum(['pool', 'reserve']),
+packages/domain/migrations/0014_wakeful_franklin_storm.sql:38:CREATE TYPE "public"."benefit_mechanism" AS ENUM('pool', 'reserve');--> statement-breakpoint
+packages/domain/src/niyamavali/write.ts:48:/** The benefit-mechanism discriminator value (`'pool' | 'reserve'`), from the schema. */
+packages/domain/src/schema/clause_versions.ts:49: * `['pool', 'reserve']` is DUPLICATED here because `@twt/domain` must NOT import
+packages/domain/src/schema/clause_versions.ts:57:export const benefitMechanismEnum = pgEnum('benefit_mechanism', ['pool', 'reserve']);
+packages/domain/src/schema/pools.ts:185:    // pools insert 'pool' (the crowdfunded-daan mechanism; 'reserve' is v2-forward-compat).
+packages/domain/src/snapshot-adapters/pool-v1.ts:52:    benefit_mechanism: z.enum(['pool', 'reserve']),
+packages/domain/src/pool/snapshot.ts:59:export type PoolSnapshotBenefitMechanism = 'pool' | 'reserve';
+packages/domain/src/pool/events.ts:53: * the pgEnum + this list are the same `['pool', 'reserve']` by construction.
+packages/domain/src/pool/events.ts:55:export const poolBenefitMechanismSchema = z.enum(['pool', 'reserve']);
+packages/domain/src/pool/project.ts:50:export type PoolBenefitMechanism = 'pool' | 'reserve';
+apps/admin/src/modules/niyamavali-admin/derive.ts:79:  benefitMechanism: 'pool' | 'reserve';
+scripts/benefit-mechanism/check.ts:5:// `benefit_mechanism` discriminator (`pool | reserve`), and that v1 rules only
+scripts/benefit-mechanism/lib.ts:11:// `benefit_mechanism: 'pool' | 'reserve'` discriminator, and v1 rules only ever
+scripts/benefit-mechanism/lib.ts:43:  /** The full enum width (`pool | reserve`) — must match the shipped BenefitMechanism z.enum. */
+benefit-mechanism.yaml:40:mechanisms: [pool, reserve] # the full enum width — reserve ships so v2 adds without re-tagging
+
+939:          enum: &a5
+1114:          enum: *a5
+1245:              enum: *a5
+1320:              enum: *a5
+1339:          enum: *a5

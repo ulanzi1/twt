@@ -1,0 +1,265 @@
+LEG 2 — REPLAY: today's checker on old trees — attested by nobody at the time
+====================================================================================================
+Story 14.5 (FR-100 benefit_mechanism tag gate — final closure). This is NOT CI history and NOT what any check reported
+at the time: it runs TODAY's scripts/benefit-mechanism/lib.ts (extractFromSqlInserts + validateRuleRecords) with TODAY's
+benefit-mechanism.yaml (v1_only: true, v1_permitted: [pool], rule_sources.tables [clause_versions],
+seed_globs [packages/domain/seed/niyamavali-*.sql]) over each commit's tree, read with `git ls-tree -z` + `git show
+<sha>:<path>` — no checkout. It replays check (a) only (rule-record tag scan); checks (b) enum and (c) snapshot column are
+not replayed (they read today's contracts module / the 0020 snapshot, not the old tree's).
+
+Regenerate (repo root):  python3 -I _bmad-output/research/fr-100-benefit-mechanism-tag-verification-evidence/scripts/leg2.py > _bmad-output/research/fr-100-benefit-mechanism-tag-verification-evidence/leg2-replay.txt
+Generated 2026-12-14T13:02:56Z at origin/main = d57ef856, HEAD = 2c4277c4 (after `git fetch origin`).
+
+## 1. The pickaxe (the story's D1 command)
+$ git log -m -i '-G'\''reserve'\''|benefit_mechanism' origin/main '--format=%H %ad %s' --date=iso -- packages/domain/migrations packages/domain/seed
+  63c844ee253bbb699ff1a4c55ba42ceab9878de0 2026-08-12 20:26:31 +0530 Merge pull request #184 from ulanzi1/governance/10-20-moderation-record-model
+  eb462e5c68602d693497469a26d5c0273bd1d4a6 2026-08-12 14:48:52 +0530 story(10.20): Task 6 — a 7-day dwell on the ordinary path, and the exception the Panel kept
+  8e950003d9e4f494e382c112aeee7d3e4a4fe315 2026-08-08 17:26:26 +0530 Merge pull request #175 from ulanzi1/feat/10-23-restoration-discipline-lock-in
+  77299512280aeef4e82dba80f26c108102e50b6a 2026-08-08 10:55:33 +0530 Story 10.23: Restoration Discipline Lock-In
+  b06e19091a2f8520371c162254276ecd34fb5b5a 2026-07-17 14:39:48 +0530 Merge pull request #103 from ulanzi1/story/7-1-pool-object-data-model-pool-state-machine-snap
+  b946142b22fc2bf0c5c2f358338b5f53a9a19460 2026-07-17 14:32:37 +0530 Story 7.1: Pool Object Data Model + Pool State Machine + Snapshot Storage + support_category 
+  87a197fdc0a8d4a3d5f3a059e4123cd224e7a443 2026-07-04 07:50:50 +0530 Merge pull request #64 from ulanzi1/story/4-5-fr-12-retirement-coverage-extension-computation
+  92398b0e68ba022035d6cf6edc892486907ad2fe 2026-07-04 07:42:47 +0530 Story 4.5: FR-12 Retirement Coverage Extension Computation (rule_kind:'computed')
+  2a95c60232d2f31fa90586b7686f5a58a11b78dd 2026-07-03 22:47:51 +0530 Story 4.4: R5/R9 Special Death Rules + R14 Concealment-Flagged Evaluation (SM-1 C7) (#63)
+  6db32bc30c611e0b3b3866d36797061916153718 2026-07-03 20:31:56 +0530 Story 4.3: R8 90% Rule (R8(A) skip-allowance, R8(B) mid-contribution death) (#62)
+  5ad5e6a1e8318faa130130bd8beed657ec1330ee 2026-07-03 14:22:35 +0530 Story 4.2: R7 Contribution Discipline Rules (R7(A–G) Restoration Ladder) (#61)
+  5575641a23a51dce29cc8018c78bf968af11fcca 2026-06-29 09:47:11 +0530 Implement Story 3.6b: Signup ₹110 Vyawastha Shulk via UPI Intent + Reference Code Port Seam +
+  bdef1a38309f68c822be399e40b701682a4a4121 2026-06-27 20:25:22 +0530 Implement Story 3.5: Medical Disclosure with IMA List + Concealment-Denial Ack [SURFACE] (#49
+  01097f56e156cf18e04eb0329b22d7709fa79e7f 2026-06-25 14:50:08 +0530 Implement Story 3.2: member mobile + OTP authentication [SURFACE] (#46)
+  8a741d165c6caf9c0bc622892373a43c62c6c281 2026-06-24 23:34:31 +0530 Implement Story 3.1: member lifecycle state machine + event stream [PRIMITIVE] (#45)
+  7603b12bc7e36d81db84b8b4cb3a83b1b5190731 2026-06-24 14:39:03 +0530 Story 2.7: Consent Registry — Granular, Revocable (UX-DR2 Primitive) [PRIMITIVE]
+  278805eeb0773234d3c745996347c469ebeabf91 2026-06-24 12:08:34 +0530 Story 2.6: T&C version-pinning registry + public /terms render + code-review patches
+  6c8db12d4eeea45a4bd950082025cd0e0a6de494 2026-06-21 10:55:07 +0530 Story 2.4: Niyamavali amendment workflow admin UI + audit-logged publish (#34)
+  d405fe496763a0526b82dff16dc05d9b33253ce6 2026-06-21 06:49:11 +0530 Story 2.3: Niyamavali rule registry + amendment-with-diff storage [code review patches applie
+→ 19 distinct candidate commits with -m (19 lines); 15 without -m; 19 with -m -E (same set as -m: True).
+  -m adds the merge commits: 63c844ee, 8e950003, b06e1909, 87a197fd
+
+## 2. What each candidate's matching lines are (diff vs EACH parent, the -m view; +added / -removed lines matching the
+   regex case-insensitively; a merge's diff vs its first parent is the whole merged branch, so its lines repeat its
+   branch commit's). Up to 6 lines per file shown, then a count.
+- 63c844ee 2026-08-12 Merge pull request #184 from ulanzi1/governance/10-20-moderation-record-model
+    vs parent 1 4c7fdee4: 2 matching line(s) in 1 file(s)
+      packages/domain/seed/niyamavali-v1-clauses.sql: 2 (+2 / -0)
+        +-- `benefit_mechanism='pool'` (frozen row 12 — required on every v1 rule). Idempotent.
+        +  (clause_version_id, clause_id, pariwar_id, version, effective_date, payload, benefit_mechanism)
+    vs parent 2 5f0ad6d4: no matching line
+- eb462e5c 2026-08-12 story(10.20): Task 6 — a 7-day dwell on the ordinary path, and the exception the Panel kept
+    vs parent 1 4be5c850: 2 matching line(s) in 1 file(s)
+      packages/domain/seed/niyamavali-v1-clauses.sql: 2 (+2 / -0)
+        +-- `benefit_mechanism='pool'` (frozen row 12 — required on every v1 rule). Idempotent.
+        +  (clause_version_id, clause_id, pariwar_id, version, effective_date, payload, benefit_mechanism)
+- 8e950003 2026-08-08 Merge pull request #175 from ulanzi1/feat/10-23-restoration-discipline-lock-in
+    vs parent 1 6783ebac: 2 matching line(s) in 1 file(s)
+      packages/domain/seed/niyamavali-v1-clauses.sql: 2 (+2 / -0)
+        +-- request to fail. `benefit_mechanism='pool'` (frozen row 12 — required on every v1 rule).
+        +  (clause_version_id, clause_id, pariwar_id, version, effective_date, payload, benefit_mechanism)
+    vs parent 2 9c080205: no matching line
+- 77299512 2026-08-08 Story 10.23: Restoration Discipline Lock-In
+    vs parent 1 f2d90cde: 2 matching line(s) in 1 file(s)
+      packages/domain/seed/niyamavali-v1-clauses.sql: 2 (+2 / -0)
+        +-- request to fail. `benefit_mechanism='pool'` (frozen row 12 — required on every v1 rule).
+        +  (clause_version_id, clause_id, pariwar_id, version, effective_date, payload, benefit_mechanism)
+- b06e1909 2026-07-17 Merge pull request #103 from ulanzi1/story/7-1-pool-object-data-model-pool-state-machine-snapshot-st
+    vs parent 1 b6da4060: 1 matching line(s) in 1 file(s)
+      packages/domain/migrations/0071_pools-lifecycle.sql: 1 (+1 / -0)
+        +	"benefit_mechanism" "benefit_mechanism" NOT NULL,
+    vs parent 2 b946142b: no matching line
+- b946142b 2026-07-17 Story 7.1: Pool Object Data Model + Pool State Machine + Snapshot Storage + support_category discrim
+    vs parent 1 b6da4060: 1 matching line(s) in 1 file(s)
+      packages/domain/migrations/0071_pools-lifecycle.sql: 1 (+1 / -0)
+        +	"benefit_mechanism" "benefit_mechanism" NOT NULL,
+- 87a197fd 2026-07-04 Merge pull request #64 from ulanzi1/story/4-5-fr-12-retirement-coverage-extension-computation
+    vs parent 1 2a95c602: 2 matching line(s) in 1 file(s)
+      packages/domain/seed/niyamavali-v1-clauses.sql: 2 (+2 / -0)
+        +-- legally-reviewed copy lands via Story 0.13. benefit_mechanism='pool' (the coverage extension governs
+        +  (clause_version_id, clause_id, pariwar_id, version, effective_date, payload, benefit_mechanism)
+    vs parent 2 92398b0e: no matching line
+- 92398b0e 2026-07-04 Story 4.5: FR-12 Retirement Coverage Extension Computation (rule_kind:'computed')
+    vs parent 1 2a95c602: 2 matching line(s) in 1 file(s)
+      packages/domain/seed/niyamavali-v1-clauses.sql: 2 (+2 / -0)
+        +-- legally-reviewed copy lands via Story 0.13. benefit_mechanism='pool' (the coverage extension governs
+        +  (clause_version_id, clause_id, pariwar_id, version, effective_date, payload, benefit_mechanism)
+- 2a95c602 2026-07-03 Story 4.4: R5/R9 Special Death Rules + R14 Concealment-Flagged Evaluation (SM-1 C7) (#63)
+    vs parent 1 6db32bc3: 2 matching line(s) in 1 file(s)
+      packages/domain/seed/niyamavali-v1-clauses.sql: 2 (+2 / -0)
+        +-- Story 0.13. All benefit_mechanism='pool'. Idempotent (ON CONFLICT DO NOTHING). snake_case keys.
+        +  (clause_version_id, clause_id, pariwar_id, version, effective_date, payload, benefit_mechanism)
+- 6db32bc3 2026-07-03 Story 4.3: R8 90% Rule (R8(A) skip-allowance, R8(B) mid-contribution death) (#62)
+    vs parent 1 5ad5e6a1: 2 matching line(s) in 1 file(s)
+      packages/domain/seed/niyamavali-v1-clauses.sql: 2 (+2 / -0)
+        +-- All benefit_mechanism='pool' (the benefit-mechanism CI gate's seed_globs cover this file).
+        +  (clause_version_id, clause_id, pariwar_id, version, effective_date, payload, benefit_mechanism)
+- 5ad5e6a1 2026-07-03 Story 4.2: R7 Contribution Discipline Rules (R7(A–G) Restoration Ladder) (#61)
+    vs parent 1 a60edd4a: 2 matching line(s) in 1 file(s)
+      packages/domain/seed/niyamavali-v1-clauses.sql: 2 (+2 / -0)
+        +-- All benefit_mechanism='pool' (the benefit-mechanism CI gate's seed_globs cover this file).
+        +  (clause_version_id, clause_id, pariwar_id, version, effective_date, payload, benefit_mechanism)
+- 5575641a 2026-06-29 Implement Story 3.6b: Signup ₹110 Vyawastha Shulk via UPI Intent + Reference Code Port Seam + 5-Cond
+    vs parent 1 ce68cd5c: 1 matching line(s) in 1 file(s)
+      packages/domain/seed/niyamavali-v1-clauses.sql: 1 (+1 / -0)
+        +  (clause_version_id, clause_id, pariwar_id, version, effective_date, payload, benefit_mechanism)
+- bdef1a38 2026-06-27 Implement Story 3.5: Medical Disclosure with IMA List + Concealment-Denial Ack [SURFACE] (#49)
+    vs parent 1 4b68c060: 2 matching line(s) in 1 file(s)
+      packages/domain/seed/niyamavali-v1-clauses.sql: 2 (+2 / -0)
+        +-- BOTH carry benefit_mechanism='pool' (the Story 1.16d gate's seed_globs include this file).
+        +  (clause_version_id, clause_id, pariwar_id, version, effective_date, payload, benefit_mechanism)
+- 01097f56 2026-06-25 Implement Story 3.2: member mobile + OTP authentication [SURFACE] (#46)
+    vs parent 1 8a741d16: 16 matching line(s) in 2 file(s)
+      packages/domain/migrations/meta/0019_snapshot.json: 8 (+8 / -0)
+        +        "benefit_mechanism": {
+        +          "name": "benefit_mechanism",
+        +          "type": "benefit_mechanism",
+        +        "benefit_mechanism": {
+        +          "name": "benefit_mechanism",
+        +          "type": "benefit_mechanism",
+      packages/domain/migrations/meta/0020_snapshot.json: 8 (+8 / -0)
+        +        "benefit_mechanism": {
+        +          "name": "benefit_mechanism",
+        +          "type": "benefit_mechanism",
+        +        "benefit_mechanism": {
+        +          "name": "benefit_mechanism",
+        +          "type": "benefit_mechanism",
+- 8a741d16 2026-06-24 Implement Story 3.1: member lifecycle state machine + event stream [PRIMITIVE] (#45)
+    vs parent 1 f974689b: 8 matching line(s) in 1 file(s)
+      packages/domain/migrations/meta/0018_snapshot.json: 8 (+8 / -0)
+        +        "benefit_mechanism": {
+        +          "name": "benefit_mechanism",
+        +          "type": "benefit_mechanism",
+        +        "benefit_mechanism": {
+        +          "name": "benefit_mechanism",
+        +          "type": "benefit_mechanism",
+- 7603b12b 2026-06-24 Story 2.7: Consent Registry — Granular, Revocable (UX-DR2 Primitive) [PRIMITIVE]
+    vs parent 1 7c68963c: 8 matching line(s) in 1 file(s)
+      packages/domain/migrations/meta/0017_snapshot.json: 8 (+8 / -0)
+        +        "benefit_mechanism": {
+        +          "name": "benefit_mechanism",
+        +          "type": "benefit_mechanism",
+        +        "benefit_mechanism": {
+        +          "name": "benefit_mechanism",
+        +          "type": "benefit_mechanism",
+- 278805ee 2026-06-24 Story 2.6: T&C version-pinning registry + public /terms render + code-review patches
+    vs parent 1 58cae352: 8 matching line(s) in 1 file(s)
+      packages/domain/migrations/meta/0016_snapshot.json: 8 (+8 / -0)
+        +        "benefit_mechanism": {
+        +          "name": "benefit_mechanism",
+        +          "type": "benefit_mechanism",
+        +        "benefit_mechanism": {
+        +          "name": "benefit_mechanism",
+        +          "type": "benefit_mechanism",
+- 6c8db12d 2026-06-21 Story 2.4: Niyamavali amendment workflow admin UI + audit-logged publish (#34)
+    vs parent 1 d405fe49: 9 matching line(s) in 2 file(s)
+      packages/domain/migrations/0015_strong_cerise.sql: 1 (+1 / -0)
+        +	"benefit_mechanism" "benefit_mechanism" NOT NULL,
+      packages/domain/migrations/meta/0015_snapshot.json: 8 (+8 / -0)
+        +        "benefit_mechanism": {
+        +          "name": "benefit_mechanism",
+        +          "type": "benefit_mechanism",
+        +        "benefit_mechanism": {
+        +          "name": "benefit_mechanism",
+        +          "type": "benefit_mechanism",
+- d405fe49 2026-06-21 Story 2.3: Niyamavali rule registry + amendment-with-diff storage [code review patches applied] (#33
+    vs parent 1 74c36510: 11 matching line(s) in 3 file(s)
+      packages/domain/migrations/0014_wakeful_franklin_storm.sql: 3 (+3 / -0)
+        +-- The drizzle-kit-emitted statements (CREATE TYPE benefit_mechanism + the two
+        +CREATE TYPE "public"."benefit_mechanism" AS ENUM('pool', 'reserve');--> statement-breakpoint
+        +	"benefit_mechanism" "benefit_mechanism" NOT NULL,
+      packages/domain/migrations/meta/0014_snapshot.json: 5 (+5 / -0)
+        +        "benefit_mechanism": {
+        +          "name": "benefit_mechanism",
+        +          "type": "benefit_mechanism",
+        +    "public.benefit_mechanism": {
+        +      "name": "benefit_mechanism",
+      packages/domain/seed/niyamavali-v1-clauses.sql: 3 (+3 / -0)
+        +-- `benefit_mechanism = 'pool'` (v1 ships only pool; `reserve` tags zero v1 rules).
+        +--        asserts every record carries a v1-permitted `benefit_mechanism`.
+        +  (clause_version_id, clause_id, pariwar_id, version, effective_date, payload, benefit_mechanism)
+
+## 3. Supplementary candidate sets (added by this leg; NOT the story's pickaxe)
+Why: the pickaxe finds a commit only if it adds/removes a `'reserve'` literal or the token `benefit_mechanism`. Check (a)
+can also go red on a tuple ADDED to an existing INSERT whose line carries neither (e.g. a new 'pool' tuple, a NULL tag, a
+short tuple) — so every commit that touched a seed-glob file, and every commit whose migrations/seed diff matches
+`clause_versions` (an INSERT header names the table), is replayed too. Still not exhaustive (e.g. an INSERT INTO a
+quoted/aliased table name split across lines is matched by the extractor only as check.ts would); stated, not closed.
+$ git log -m --format=%H origin/main -- 'packages/domain/seed/niyamavali-*.sql'   → 16 commits (4 not in the pickaxe set)
+$ git log -m -G clause_versions --format=%H origin/main -- packages/domain/migrations packages/domain/seed   → 28 commits (11 not in the pickaxe set)
+
+## 4. Replay — every candidate (pickaxe ∪ supplementary) + reference trees, oldest first
+$ pnpm exec tsx _bmad-output/research/fr-100-benefit-mechanism-tag-verification-evidence/scripts/replay.ts <38 shas, listed in the table>
+Sets: P = pickaxe candidate · S = touched a seed-glob file · C = diff matches clause_versions · R = reference tree
+Date = committer date (IST, %cI). records = rule records extracted (from migrations + from seed); tags = values seen.
+
+| Commit | Date | Sets | migrations .sql | seed files | records (mig + seed) | tags | findings |
+|---|---|---|---|---|---|---|---|
+| `030fc430` — the gate's own merge (PR #27, Story 1.16d) | 2026-06-16T15:19 | R | 14 | 0 | 0 (0 + 0) | — | 0 |
+| `480128e3` — ci:local introduced (PR #29) | 2026-06-17T17:14 | R | 14 | 0 | 0 (0 + 0) | — | 0 |
+| `d405fe49` | 2026-06-21T06:49 | PSC | 15 | 1 | 3 (0 + 3) | pool 3 | 0 |
+| `6c8db12d` | 2026-06-21T10:55 | PC | 16 | 1 | 3 (0 + 3) | pool 3 | 0 |
+| `278805ee` | 2026-06-24T12:08 | PC | 17 | 1 | 3 (0 + 3) | pool 3 | 0 |
+| `7603b12b` | 2026-06-24T14:39 | PC | 18 | 1 | 3 (0 + 3) | pool 3 | 0 |
+| `8a741d16` | 2026-06-24T23:34 | PC | 19 | 1 | 3 (0 + 3) | pool 3 | 0 |
+| `01097f56` | 2026-06-25T14:50 | PC | 23 | 1 | 3 (0 + 3) | pool 3 | 0 |
+| `bdef1a38` | 2026-06-27T20:25 | PSC | 27 | 1 | 5 (0 + 5) | pool 5 | 0 |
+| `5575641a` | 2026-06-29T09:47 | PSC | 28 | 1 | 6 (0 + 6) | pool 6 | 0 |
+| `5ad5e6a1` | 2026-07-03T14:22 | PSC | 35 | 1 | 12 (0 + 12) | pool 12 | 0 |
+| `6db32bc3` | 2026-07-03T20:31 | PSC | 35 | 1 | 14 (0 + 14) | pool 14 | 0 |
+| `2a95c602` | 2026-07-03T22:47 | PSC | 35 | 1 | 20 (0 + 20) | pool 20 | 0 |
+| `92398b0e` | 2026-07-04T07:42 | PSC | 35 | 1 | 21 (0 + 21) | pool 21 | 0 |
+| `87a197fd` | 2026-07-04T07:50 | PSC | 35 | 1 | 21 (0 + 21) | pool 21 | 0 |
+| `e0a7454d` | 2026-07-14T20:19 | C | 68 | 1 | 21 (0 + 21) | pool 21 | 0 |
+| `7d1677f6` | 2026-07-14T20:32 | C | 68 | 1 | 21 (0 + 21) | pool 21 | 0 |
+| `b946142b` | 2026-07-17T14:32 | P | 73 | 1 | 21 (0 + 21) | pool 21 | 0 |
+| `b06e1909` | 2026-07-17T14:39 | P | 73 | 1 | 21 (0 + 21) | pool 21 | 0 |
+| `f130468c` | 2026-07-29T00:15 | C | 85 | 1 | 21 (0 + 21) | pool 21 | 0 |
+| `60aaacfc` — last merge of the no-run window (PR #147, 2026-07-28T19:13Z) | 2026-07-29T00:43 | CR | 85 | 1 | 21 (0 + 21) | pool 21 | 0 |
+| `91e66b07` | 2026-07-31T21:36 | C | 88 | 1 | 21 (0 + 21) | pool 21 | 0 |
+| `69863ef9` | 2026-08-01T12:27 | C | 90 | 1 | 21 (0 + 21) | pool 21 | 0 |
+| `56b6d0b8` | 2026-08-01T12:47 | C | 90 | 1 | 21 (0 + 21) | pool 21 | 0 |
+| `8be76699` | 2026-08-05T23:12 | S | 95 | 1 | 21 (0 + 21) | pool 21 | 0 |
+| `252bb2e9` | 2026-08-06T10:22 | S | 95 | 1 | 21 (0 + 21) | pool 21 | 0 |
+| `c46d872f` | 2026-08-06T11:01 | S | 95 | 1 | 21 (0 + 21) | pool 21 | 0 |
+| `fe21dd6f` | 2026-08-06T20:16 | S | 95 | 1 | 21 (0 + 21) | pool 21 | 0 |
+| `3ff6d812` | 2026-08-07T10:39 | C | 97 | 1 | 21 (0 + 21) | pool 21 | 0 |
+| `77299512` | 2026-08-08T10:55 | PSC | 98 | 1 | 22 (0 + 22) | pool 22 | 0 |
+| `8e950003` | 2026-08-08T17:26 | PSC | 98 | 1 | 22 (0 + 22) | pool 22 | 0 |
+| `eb462e5c` | 2026-08-12T14:48 | PSC | 100 | 1 | 23 (0 + 23) | pool 23 | 0 |
+| `63c844ee` | 2026-08-12T20:26 | PSC | 101 | 1 | 23 (0 + 23) | pool 23 | 0 |
+| `a586623d` | 2026-08-13T06:02 | C | 102 | 1 | 23 (0 + 23) | pool 23 | 0 |
+| `587ef123` | 2026-08-13T06:52 | C | 102 | 1 | 23 (0 + 23) | pool 23 | 0 |
+| `9fa4e31f` | 2026-08-13T07:21 | C | 102 | 1 | 23 (0 + 23) | pool 23 | 0 |
+| `d57ef856` — origin/main (tip) | 2026-12-13T23:31 | R | 237 | 1 | 23 (0 + 23) | pool 23 | 0 |
+| `2c4277c4` — HEAD (this story branch) | 2026-12-14T18:22 | R | 237 | 1 | 23 (0 + 23) | pool 23 | 0 |
+
+→ 38 trees replayed; 0 error(s); total findings 0.
+Tag values other than 'pool' seen on any replayed tree: none. Records from migrations on any tree: 0. JSON rule-source files on any tree: 0.
+
+## 5. Controls (the same harness; each must produce what it says)
+(i) A tree whose seed yields records > 0 — see the table: the first is d405fe49 (Story 2.3, 3 records); origin/main 23.
+    origin/main's 23 matches the gate's own count at authoring (F1: `pnpm benefit:check` → 23 rule records, all from the seed).
+(ii) a synthetic clause_versions tuple tagged 'reserve' appended to the tree's files (v1_only true) — expect exactly 1 finding
+$ REPLAY_CONTROL=append pnpm exec tsx _bmad-output/research/fr-100-benefit-mechanism-tag-verification-evidence/scripts/replay.ts 030fc430 d57ef856
+  {"sha": "030fc430", "control": "appended one synthetic clause_versions tuple tagged reserve", "v1_only": true, "records": 1, "tags": {"reserve": 1}, "findings": ["[rule-tag] ctl.synthetic-reserve — <synthetic control>:1 (benefit_mechanism='reserve' is not permitted while v1_only (v1 ships only pool; 'reserve' rules are a greenfield v2 addition))"]}
+  {"sha": "d57ef856", "control": "appended one synthetic clause_versions tuple tagged reserve", "v1_only": true, "records": 24, "tags": {"pool": 23, "reserve": 1}, "findings": ["[rule-tag] ctl.synthetic-reserve — <synthetic control>:1 (benefit_mechanism='reserve' is not permitted while v1_only (v1 ships only pool; 'reserve' rules are a greenfield v2 addition))"]}
+(iii) the first 'pool' tuple of the REAL seed flipped to 'reserve' in memory — expect exactly 1 finding naming a real clause_id
+$ REPLAY_CONTROL=mutate pnpm exec tsx _bmad-output/research/fr-100-benefit-mechanism-tag-verification-evidence/scripts/replay.ts d405fe49 d57ef856
+  {"sha": "d405fe49", "control": "flipped the first 'pool' literal after the first clause_versions INSERT in packages/domain/seed/niyamavali-v1-clauses.sql (line 36) to 'reserve'", "v1_only": true, "records": 3, "tags": {"reserve": 1, "pool": 2}, "findings": ["[rule-tag] niy.contribution-discipline.r7-a — packages/domain/seed/niyamavali-v1-clauses.sql:26 (benefit_mechanism='reserve' is not permitted while v1_only (v1 ships only pool; 'reserve' rules are a greenfield v2 addition))"]}
+  {"sha": "d57ef856", "control": "flipped the first 'pool' literal after the first clause_versions INSERT in packages/domain/seed/niyamavali-v1-clauses.sql (line 39) to 'reserve'", "v1_only": true, "records": 23, "tags": {"reserve": 1, "pool": 22}, "findings": ["[rule-tag] niy.contribution-discipline.r7-a — packages/domain/seed/niyamavali-v1-clauses.sql:26 (benefit_mechanism='reserve' is not permitted while v1_only (v1 ships only pool; 'reserve' rules are a greenfield v2 addition))"]}
+
+## 6. Every pickaxe-matched line that carries a quoted 'reserve' literal (any candidate, any parent)
+  +CREATE TYPE "public"."benefit_mechanism" AS ENUM('pool', 'reserve');--> statement-breakpoint
+→ 1 distinct line(s). Every other pickaxe match is a column list, a comment, a snapshot-JSON key or the
+  column DDL (section 2).
+
+## 7. F9's red (5f0ad6d4) is a seed-records.test.ts PIN red — this leg does not replay that test
+Facts only: the pin the old tree carried, and the count today's extractor gives on the same tree.
+  eb462e5c: seed-records.test.ts expects toHaveLength(22); today's extractor on that tree: 23  ← stale pin
+  72302d14: seed-records.test.ts expects toHaveLength(22); today's extractor on that tree: 23  ← stale pin
+  5f0ad6d4: seed-records.test.ts expects toHaveLength(23); today's extractor on that tree: 23
+  commits carrying the stale pin (`git rev-list 72302d14 ^eb462e5c^`, 8): eb462e5c f03a70da 1278c6ff c6babcbe eb67c9d8 15fede7e 9b5e924f 72302d14
+  (Whether any GitHub run had one of these as its head is Leg 1's question — see leg1-summary.md.)
+
+## 8. What this leg can NOT see
+- What ran at the time: the checker of 2026-06..12 is not replayed; neither CI nor ci:local output is reconstructed.
+- Runtime writes (API publish, amend, split/merge, pool spawn), `.ts` writers (scripts/seed-placeholder-tc.ts),
+  clause_drafts and pools rows, and SQL forms the extractor does not parse (INSERT without a column list, INSERT … SELECT,
+  dynamic EXECUTE) — the story's F2 / F3. Zero findings here means: today's check (a) finds nothing in these trees.
+- Trees between candidates are not replayed; the supplementary sets (section 3) narrow, but do not close, that argument.

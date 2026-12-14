@@ -1161,6 +1161,12 @@ existing rules. The discriminator is part of every eligibility-check audit-log l
 (§1.5) — every evaluation records which mechanism it served. Rule-registry replay
 remains deterministic across mechanism additions.
 
+> ⚠ **ANNOTATION 2026-12-14 (Story `14-5`, D6 = A) — Hook 1's final verification (the gate's CI history said exactly, a live-database proof
+> that v1 holds only `pool`, every definition of the value set) and its runtime half (migration 0238's CHECKs + the domain's 422 guards, built
+> because ratified ADR-0015's "v1 ships only `pool`-tagged rules" bound no runtime writer) are recorded in
+> `_bmad-output/research/fr-100-benefit-mechanism-tag-verification.md`. "Every eligibility-check audit-log line" carries the mechanism only
+> inside a payload digest — its §7 says so. The `v1_only` flip's owner is put to the Trustee Panel (routing note 2026-12-12). Annotated, not rewritten.**
+
 **Hook 2 — Payout-destination architectural slot (reserved, not schema-locked).**
 The data model reserves a future capability identifying where trust-paid assistance
 may be disbursed (`member`, `nominee`, `hospital`, future types). **Testable v1

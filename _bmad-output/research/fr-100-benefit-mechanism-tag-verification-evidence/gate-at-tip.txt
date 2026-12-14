@@ -1,0 +1,27 @@
+# Story 14.5 AC-1 (a) — the gate at HEAD cdedf1ce (2026-12-14T13:09:35Z)
+# Regenerate: pnpm benefit:test && pnpm benefit:check  (repo root)
+
+$ pnpm benefit:test
+ ✓ scripts/benefit-mechanism/seed-records.test.ts (4 tests) 26ms
+ ✓ scripts/benefit-mechanism/lib.test.ts (44 tests) 36ms
+ ✓ scripts/benefit-mechanism/ci-wiring.test.ts (4 tests) 76ms
+ ✓ scripts/benefit-mechanism/v1-permitted-lockstep.test.ts (3 tests) 8ms
+ Test Files  4 passed (4)
+      Tests  55 passed (55)
+
+$ pnpm benefit:check
+benefit-mechanism gate — FR-100 / FR-7 Hook 1 enum-tag guard (Story 1.16d)
+▸ Config benefit-mechanism.yaml (v1) — mechanisms [pool, reserve], v1_only=true, v1_permitted [pool]
+▸ Check (b) enum-definition cross-check
+  ✓ BenefitMechanism z.enum matches config.mechanisms
+▸ Check (c) rule-table schema-column
+  · rule tables [clause_versions] vs snapshot 0020_snapshot.json → 0 finding(s)
+▸ Check (a) rule-record tag scan
+  · 238 migration .sql + 1 declared rule-source file(s) → 23 rule record(s)
+▸ Findings
+  ✓ enum matches config; every rule record (23) carries a valid benefit_mechanism — FR-100 Hook 1 enum-tag invariant holds
+✓ benefit-mechanism gate passed
+
+## record source split (check (a))
+migration INSERT records into clause_versions: 0 migration file(s) contain an INSERT INTO clause_versions
+seed records: 23 clause ids in packages/domain/seed/niyamavali-v1-clauses.sql

@@ -1,8 +1,8 @@
 # Trustee Panel routing note — who switches on rules for trust-paid help, and whether they may be locked out until then
 
 > **Status: WRITTEN 2026-12-12; REFRESHED 2026-12-14; SENT 2026-12-14 — BigDev reports it sent.** ⚠ Recorded on BigDev's word: the channel, the time
-> and whether the text sent is the text committed in `311e62ec` are ⛔ NOT recorded here. **No ruling is recorded yet** (the block below stays
-> *awaiting*). The lock this note asks about LANDED on `main` the same day as `1ff8d88a` (PR #395, 2026-12-14 16:54Z) — the body below is
+> and whether the text sent is the text committed in `311e62ec` are ⛔ NOT recorded here. **RULED the same day — Q1 A, Q2 A, Decision `-591`** (see the
+> block below). The lock this note asks about LANDED on `main` the same day as `1ff8d88a` (PR #395, 2026-12-14 16:54Z) — the body below is
 > kept as committed at `311e62ec`, where it says the lock is "not yet landed". Written for Story 14.5 (the final check of
 > the rule-type safeguard, FR-100), at BigDev's choice during the story's validation (D7: *"Panel note (Recommended)"*).
 > ⭐ **Nothing is live.** The system is not in production.
@@ -31,10 +31,20 @@ the safeguard. Both are recorded in the story.
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-14 — Q1 A, Q2 A (Decision [`2026-12-14-591`](../../.decision-log.md#decision-2026-12-14-591))
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new
-> decision id. ⭐ Everything below is then kept **unedited** as the question **as it was put** ([[feedback_supersede_never_reinterpret]]).
+> **By DR and KB (Dhiraj Rahul, Kalpana Bharti), relayed by BigDev — verbatim as relayed: *"by DR and KB / Q1 A, Q2 A"*.**
+> - **Q1 A** — the switch for rules for trust-paid help belongs to **the accident-assistance launch, by its own trustee-signed record; owner
+>   not yet named.** Story 14.5 closes without the switch.
+> - **Q2 A** — **the lock stands**; the system refuses a trust-paid rule from anyone, and the launch must lift the lock as well as flip the switch.
+>
+> **What the ruling does ⛔ cover** (`-591` item 5): who launches accident assistance, or when; any power for an admin to author `reserve`
+> rules (none is granted); the PRD FR-100 sentence; Decision `-144` cl.1; **T1 and T2 below were *told*, ⛔ asked — they stand as told.**
+> **What it supersedes:** ADR-0015 §6's assignment of the flip to Story 14.5, and — in part — its Migration-path sentence ("the flip alone admits
+> `reserve`"). ADR-0015's own text is ⛔ edited. The lock was built, and landed on `main` as `1ff8d88a`, **before** this ruling.
+>
+> ⭐ Everything below is kept **unedited** as the question **as it was put** — including its statement that the lock is "not yet landed"
+> ([[feedback_supersede_never_reinterpret]]).
 
 ---
 

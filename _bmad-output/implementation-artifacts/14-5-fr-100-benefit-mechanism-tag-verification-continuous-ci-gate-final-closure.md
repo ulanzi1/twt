@@ -41,7 +41,7 @@ ratification under D7 = A, or an author-commit under D7 = B; number = the next f
 
 # Story 14.5: FR-100 `benefit_mechanism` Tag Verification — Continuous CI Gate Final Closure `[GOVERNANCE]`
 
-Status: in-progress
+Status: review
 
 ## Story
 
@@ -484,7 +484,7 @@ one), ONE domain constant (⛔ contracts copy), the guard calls, the publish pre
     (b) records the D1–D6 answers as author decisions (and D7's route) with the §0 anchor (ADR-0015 / `-059`, PRD FR-100 — ⛔ `-144`). Then AMEND this story to the answers: strike the unchosen arms from the ACs / Tasks, rewrite the Policy-meaning note to the
     chosen D2/D3, and replace `<entry>` / `<MIG>`. If BigDev routes D2 (or D3's permanence) to the Panel instead, STOP and write the note
     from the template.
-- [ ] **Task 1 — Leg 1: CI history (AC-2)** — copy + adapt 14.4's `fetch_leg1.py` / `analyze_leg1.py` / `analyze_csv.py` /
+- [x] **Task 1 — Leg 1: CI history (AC-2)** — copy + adapt 14.4's `fetch_leg1.py` / `analyze_leg1.py` / `analyze_csv.py` /
   `pr_continuity.py` into `_bmad-output/research/fr-100-benefit-mechanism-tag-verification-evidence/scripts/` (job name `benefit-mechanism
   (FR-100 / FR-7 Hook 1 enum-tag guard)`). ⚠ What a copy does ⛔ give: (i) `analyze_leg1.py` / `analyze_csv.py` / `pr_continuity.py`
   hard-code schema-diff names (`startswith("schema-diff")`, `NO-SCHEMA-DIFF-JOB`, `schema_diff_latest_attempt`) — rename all; (ii) 14.4 did
@@ -494,29 +494,29 @@ one), ONE domain constant (⛔ contracts copy), the guard calls, the publish pre
   replacing run is `success`, silent truncation at `--limit 1000`, whitespace-split file names) — fix the ones this leg relies on, or
   disclose them in the evidence header. Retain the CSV + the scripts; table by month; disposition every non-success (look up its PR).
   Compare with F8's authoring numbers; explain any drift (new runs since).
-- [ ] **Task 1b — Leg 1b (AC-2, if D1 = A)** — from 14.4's `leg1b-ledger-attestation.md`, list the merges 2026-06-16 (#27) … 2026-07-28 UTC
+- [x] **Task 1b — Leg 1b (AC-2, if D1 = A)** — from 14.4's `leg1b-ledger-attestation.md`, list the merges 2026-06-16 (#27) … 2026-07-28 UTC
   with their verdicts (⚠ its 134 rows also hold the three 2026-07-30 PRs — keep them, separately labelled); for every ATTESTED-GATES /
   AMBIGUOUS row re-read the entry's words for `benefit-mechanism` / `benefit:check` and mark *names this job* / *does not*; ⛔ infer. PR #27
   and #28 predate `ci:local` (#29): 14.4's table already marks `030fc430` and `e34d9a8a` **BACK** ("ADR-0017 §3 back-attests"), and 14.4-N2
   records that §3 cites the wrong ledger entries — carry both, ⛔ re-decide.
-- [ ] **Task 2 — Leg 2: replay (AC-2, if D1 = A)** — the D1 pickaxe (with `-m`); for each candidate run today's extract + validate over that
+- [x] **Task 2 — Leg 2: replay (AC-2, if D1 = A)** — the D1 pickaxe (with `-m`); for each candidate run today's extract + validate over that
   tree's migrations + `niyamavali-*.sql` via `git show` (⛔ checkout); one control tree whose seed yields records > 0 and one synthetic `reserve`
   tuple proving the harness can produce a finding; paste the table; say it is today's checker.
-- [ ] **Task 3 — Final-state proof (AC-1)** — (a) gate + tests at a named SHA; (b) a FRESH throwaway Postgres (14.4 used its own container
+- [x] **Task 3 — Final-state proof (AC-1)** — (a) gate + tests at a named SHA; (b) a FRESH throwaway Postgres (14.4 used its own container
   on :5487 — do the same; ⛔ the shell's `:5432` DATABASE_URL, [[project_prepush_hook_inherits_5432]]; drop it after): migrate + seed, then the
   queries of AC-1 (b); (c) every definition of F4, re-grepped at the tip; (d) the writer table. Retain outputs in the evidence folder.
-- [ ] **Task 4 — D2 (only if A)** — RED first, then green:
-  - [ ] 4.1 Migration `<MIG>_benefit-mechanism-v1-only.sql` (`<MIG>` = `0237` at authoring → **`0238`** at dev start; + `meta/_journal.json` entry, mirroring `0236`'s;
+- [x] **Task 4 — D2 (only if A)** — RED first, then green:
+  - [x] 4.1 Migration `<MIG>_benefit-mechanism-v1-only.sql` (`<MIG>` = `0237` at authoring → **`0238`** at dev start; + `meta/_journal.json` entry, mirroring `0236`'s;
     ⛔ snapshot — the drizzle snapshot baseline is frozen at 0020, migrations are hand-authored): the three named CHECKs; header comment on
     the flip. Drizzle declaration — ⚠ ⛔ exact precedent: CHECKs added by ALTER (0224, 0228 on existing tables; 0219 even on a
     table it creates) were ⛔ declared in drizzle; `check()` is declared in 0217, 0234, 0236 — each on a table its migration creates. Choose and state: either
     declare each in `schema/{clause_versions,clause_drafts,pools}.ts` copying the existing `check()` form at `clause_versions.ts` (its
     `version >= 1` check), or follow the ALTER precedent and say so. Verify the migration applies on a DB that holds only `pool` rows (all
     fixtures do — F3). The migrator runs all pending files in ONE transaction — fine here (⛔ `ALTER TYPE … ADD VALUE`).
-  - [ ] 4.2 `V1_PERMITTED_BENEFIT_MECHANISMS` in `packages/domain/src/schema/clause_versions.ts` beside `benefitMechanismEnum`, exported from
+  - [x] 4.2 `V1_PERMITTED_BENEFIT_MECHANISMS` in `packages/domain/src/schema/clause_versions.ts` beside `benefitMechanismEnum`, exported from
     the package index; ⛔ in `@twt/contracts` (the domain may ⛔ import contracts — D2 (ii)); `contracts:check-openapi-determinism`
     byte-identical.
-  - [ ] 4.3 `BenefitMechanismNotPermittedError` in `packages/domain/src/niyamavali/errors.ts` (mirror `ClausePayloadPiiError`'s
+  - [x] 4.3 `BenefitMechanismNotPermittedError` in `packages/domain/src/niyamavali/errors.ts` (mirror `ClausePayloadPiiError`'s
     `toErrorResponse` shape `{ error: { code, message, details, request_id } }`; code `niyamavali.benefit_mechanism_not_permitted`; details
     carry the rejected value + the permitted list, ⛔ payload); ADD it to the explicit top-level export list in `packages/domain/src/index.ts`
     (error-mapping imports from there; routes reach it via the `niyamavali.` namespace); thrown at the sites D2 (ii) lists (amend
@@ -524,15 +524,15 @@ one), ONE domain constant (⛔ contracts copy), the guard calls, the publish pre
     `error-mapping/index.ts` beside `ClausePayloadPiiError`, + a NEW unit status test (⚠ ⛔ unit test covers any niyamavali error's status —
     the PII 422 is proven only by an integration leg; precedents that call `errorMappingHandler` with a fake reply:
     `apps/api/tests/unit/tone-review.test.ts` (closest), `moderation-error-mapping.test.ts`, `feature-flag-error-mapping.test.ts`).
-  - [ ] 4.4 `planCycleSpawn` refuses a non-permitted `benefitMechanism` (a domain error; the jobs caller never passes one — test the domain
+  - [x] 4.4 `planCycleSpawn` refuses a non-permitted `benefitMechanism` (a domain error; the jobs caller never passes one — test the domain
     function: `packages/domain/tests/pool/spawn.test.ts`).
-  - [ ] 4.5 `DraftForm.tsx`: ⛔ "Reserve (trust-paid)" option (the select renders on the CREATE arm only); update
+  - [x] 4.5 `DraftForm.tsx`: ⛔ "Reserve (trust-paid)" option (the select renders on the CREATE arm only); update
     `apps/admin/tests/niyamavali-derive.test.ts` (its `buildDraftPatch` leg asserts `'reserve'` is passed through — `derive.ts` still passes
     whatever it gets, so decide and state whether that leg changes); `niyamavali-page.test.tsx` uses only `'pool'` — ⛔ change expected;
     `publishErrorGuidance` per D2 (iii); the microcopy gate scans admin code ([[project_microcopy_gate_scans_admin_code]]) — run it.
-  - [ ] 4.6 Lockstep pin `scripts/benefit-mechanism/v1-permitted-lockstep.test.ts`: the DOMAIN constant == yaml `v1_permitted` while
+  - [x] 4.6 Lockstep pin `scripts/benefit-mechanism/v1-permitted-lockstep.test.ts`: the DOMAIN constant == yaml `v1_permitted` while
     `v1_only` (mutant: change either → red).
-  - [ ] 4.7 Tests (AC-3): API integration (extend `apps/api/tests/integration/niyamavali-workflow.spec.ts`) — create / update (create-draft arm; the amend-draft arm only under
+  - [x] 4.7 Tests (AC-3): API integration (extend `apps/api/tests/integration/niyamavali-workflow.spec.ts`) — create / update (create-draft arm; the amend-draft arm only under
     D3 = B — under D3 = A it is Task 5's) with `reserve` → 422 + ⛔ row (assert the row count, ⛔ only the status), each with a `pool` control; the publish precondition →
     422 + ⛔ new audit row (stage it by stubbing / a unit leg on the route — a `reserve` draft cannot exist under the CHECK); domain
     integration (extend `packages/domain/tests/integration/niyamavali/clause-registry.spec.ts` / `clause-drafts.spec.ts`, and a pools spec
@@ -544,7 +544,7 @@ one), ONE domain constant (⛔ contracts copy), the guard calls, the publish pre
     drafts) — and `amendClause` only under D3 = B — with `reserve` → `BenefitMechanismNotPermittedError` and ⛔ row (the publish path's writers — see AC-3). Every new leg
     proven RED by removing its guard (with the DB CHECK still present, a removed DOMAIN guard turns the 422 into a 23514/500 — that is the
     red to show).
-- [ ] **Task 5 — D3 (only if A)** — the SAME migration (AC-8: one): `CREATE OR REPLACE FUNCTION clause_versions_reject_immutable_update()`
+- [x] **Task 5 — D3 (only if A)** — the SAME migration (AC-8: one): `CREATE OR REPLACE FUNCTION clause_versions_reject_immutable_update()`
   adding `benefit_mechanism`; header: "v1-era guard; the v2 design may keep or lift it"; extend `migration-0015-triggers.spec.ts`'s
   immutability legs (UPDATE mechanism → refused, `23000` + message; UPDATE `superseded_by_version` still allowed — the control).
   `BenefitMechanismImmutableError` → **422 `niyamavali.benefit_mechanism_immutable`** (errors.ts + index export + error-mapping + unit status
@@ -552,21 +552,21 @@ one), ONE domain constant (⛔ contracts copy), the guard calls, the publish pre
   `updateDraft` for amend drafts; the publish precondition); an amend with the mechanism OMITTED still inherits `prior` (control). ⚠
   RED-proof: D2's guard is ⛔ on these paths (D2 (ii)), so reverting a D3 guard lets `reserve` reach the DB CHECK → `23514` → a 500 (or, on
   `amendClause` in a domain test, the raw pg error) — ASSERT THE CODE, ⛔ only "it failed"; that change is the red to show.
-- [ ] **Task 6 — D4 (only if A)** — `scripts/benefit-mechanism/ci-wiring.test.ts`; one mutant per leg, each killed; record the limit.
-- [ ] **Task 7 — Text corrections (AC-5, always)** — every F11 site: README (checks table, the "No-op until Epic 2" section, L80-82, the
+- [x] **Task 6 — D4 (only if A)** — `scripts/benefit-mechanism/ci-wiring.test.ts`; one mutant per leg, each killed; record the limit.
+- [x] **Task 7 — Text corrections (AC-5, always)** — every F11 site: README (checks table, the "No-op until Epic 2" section, L80-82, the
   usage comment, "Relationship to Story 14.5" → "closed — see the research document", the flip's real trigger + owner unassigned, D2's DB
   enforcement), `check.ts` header + comments (L101, L163, L173) + failure text (L220) + success line (print the actual count; ⛔ "(0 at v1)"),
   `lib.ts` comments, `packages/contracts/src/rules/benefit-mechanism.ts` header line (drop the stale `epics L4324`), `ci.yml` job COMMENT
   only, yaml header COMMENT only (verify `git diff` touches ⛔ line under `mechanisms:` / `v1_only:` / `v1_permitted:` / `rule_sources:` keys).
   ADR-0015 ⛔ edited. `seed-records.test.ts` unchanged unless the seed changed.
-- [ ] **Task 8 — The research document (AC-1, -2, -4, -5)** — `_bmad-output/research/fr-100-benefit-mechanism-tag-verification.md`:
+- [x] **Task 8 — The research document (AC-1, -2, -4, -5)** — `_bmad-output/research/fr-100-benefit-mechanism-tag-verification.md`:
   §0 the answer in plain words (mirror 14.4 §0 — five numbered sentences a trustee could read); §1 final-state proof; §2 runtime enforcement
   (writer table, before/after); §3 continuity (the legs); §4 epic AC 2 traced (cite 14.4 §4); §5 the gate stays + the flip's trigger; §6
   dispositions; §7 findings raised; appendix of evidence files with the command that regenerates each.
-- [ ] **Task 9 — Records (AC-6, AC-7)** — `deferred-work.md` dispositions in place (incl. the ATDD scaffold's legs) + a "Deferred from:
+- [x] **Task 9 — Records (AC-6, AC-7)** — `deferred-work.md` dispositions in place (incl. the ATDD scaffold's legs) + a "Deferred from:
   dev-story of 14-5-…" section for findings; the 14.5 hand-off line's closure (citing the D7 entry — only once it EXISTS); D6 annotations (architecture §1.13 Hook 1; `epics.md` freeze row 12); sprint row; ledger line at
   the letter re-derived at Task 0.1 ([[project_sprint_status_safe_prepend]]); ⛔ `epics.md` LANDED line before landing.
-- [ ] **Task 10 — Gates** — `pnpm benefit:test`, `pnpm benefit:check`, `pnpm schema:test && pnpm schema:check` (the new constraint names
+- [x] **Task 10 — Gates** — `pnpm benefit:test`, `pnpm benefit:check`, `pnpm schema:test && pnpm schema:check` (the new constraint names
   must not trip FR-100 Hook 2), `pnpm contracts:check-openapi-determinism`, `pnpm turbo run lint typecheck test`, `pnpm ci:local` on a FRESH
   container (record jobs green / red; a red outside this story's files is disclosed with its isolated re-run, ⛔ called "proven innocent").
   Review the fix diff before each commit ([[feedback_review_the_fix_diff_before_commit]]); check the branch before every commit
@@ -670,14 +670,89 @@ Claude Opus 5.5 (`claude-opus-5-5`) — story creation (`bmad-create-story 14.5`
   note carries no member words). Story amended: Policy meaning ADOPTED, the B arms struck by one sentence under "Decisions — ANSWERED",
   `<MIG>` = `0238`.
 
+- **Tasks 1 / 1b / 2 (2026-12-14)** — delegated to one background agent (writes confined to the evidence folder; ⛔ git writes). Leg 1:
+  586 `ci.yml` runs (fetched 12:55:58Z), 569 with the job, first 2026-07-29T09:53:56Z (`30441497654`); latest attempt 561 success / 8
+  cancelled / 0 failure; 570 distinct executions (F8's "595 attempts" counted 36 re-run carry-overs); drift vs F8 = +11 runs, all
+  after 12-12T06:21Z, all success; per PR 239 / 4 docs-only / 3 none (#151, #153, #154); NEW gap 2026-11-12T14:51Z → 11-20T10:18Z.
+  F9's stale pin was red on 8 commits, none a GitHub run head. Leg 1b: 14.4's scripts re-run byte-identical; 105 story merges in
+  this gate's window — ALL 44 (attest by rule), GATES 8 name / 38 do not, AMBIGUOUS 1, UN-ATTESTED 12, BACK 2. Leg 2: 19 pickaxe
+  candidates (`-m`), widened to 38 trees by seed / `clause_versions` touchers; 0 findings; controls fire. 14.4-R2-D1 / R3-D1
+  defects fixed in the COPIES (14.4's files unedited). I spot-checked the headline counts against the CSV.
+- **Task 3** — `live-schema.txt`: a NEW database on `:5491`, 238 migrations, seed by `psql -f`: `clause_versions` 23 × `pool`,
+  drafts / pools 0; `pg_enum` `pool, reserve`; the three CHECK defs; the replaced function; probes 23514 / `INSERT 0 1` / 23000 /
+  23514. `gate-at-tip.txt` at `cdedf1ce`: 55/55, 238 migrations + 1 → 23 records (0 from migrations). `type-definitions.txt`: 13
+  definitions, 8 pinned by nothing.
+- **Task 4 RED** — on a DB at `0237` with ⛔ guards: 7 of 10 new legs red (the 3 green: the constant, `pg_enum`, the precondition
+  — new code; its red is a mutant). `spawn.test.ts` reserve leg red; API unit 3/3 red; admin 2/2 red. **GREEN** after `0238` +
+  guards: niyamavali live-DB 61/61, `niyamavali-workflow.spec.ts` 16/16, spawn 18/18, admin 14/14.
+- **Task 5 RED** — the trigger leg red on a DB holding the first draft of `0238` (no function; the UPDATE met the CHECK, 23514);
+  green after recreating the DB (`DROP DATABASE … WITH (FORCE)`, re-migrate).
+- **Mutants** — `scripts/run_code_mutants.py`: 26 mutants (D2 ×15 incl. 3 at the API integration level, D3 ×5, D4 ×6), **26
+  killed**, every file restored (`git status` clean of them after the run).
+- **Decisions taken in the build (dev's call, stated):** (i) the D3 amend-arm check sits IN `createDraft` (it reads the prior head),
+  ⛔ only in the route — every caller covered; an amend of a clause with no version is left to the existing 404. (ii) The publish
+  precondition is a DOMAIN function (`assertDraftBenefitMechanismPublishable`) so it can be exercised with an in-memory draft.
+  (iii) CHECKs declared in SQL only (the ALTER precedent). (iv) The admin select keeps ONE option (`pool`) so react-hook-form still
+  submits the field; `derive.ts` is a pure mapper and its `buildDraftPatch` leg that passes `reserve` through is UNCHANGED (the
+  refusal is the server's). (v) A `lib.ts` comment-only diff; `check.ts` output text changed (count, failure text).
+
 ### Completion Notes List
 
 - Ultimate context engine analysis completed — comprehensive developer guide created.
+- **Built 2026-12-14 (`bmad-dev-story 14.5`), all ten Tasks done; Status → review.** Code: `734ba593` (D2 + D3: migration 0238 — three
+  `<table>_benefit_mechanism_v1_ck` CHECKs + the immutability trigger REPLACED to name `benefit_mechanism`; the domain constant
+  `V1_PERMITTED_BENEFIT_MECHANISMS`; create-path 422 `niyamavali.benefit_mechanism_not_permitted`, amend-path 422
+  `niyamavali.benefit_mechanism_immutable`; the publish precondition before the audit write; `planCycleSpawn` guard; the admin
+  "Reserve (trust-paid)" option removed; the lockstep pin), `395c5bfe` (D4 wiring pin), `cdedf1ce` (F11 text). Records `f08a2c00`
+  (research document + evidence, dispositions, annotations).
+- **AC-1** — §1 of the research document: gate 55/55 + 23 records (0 from migrations); a live, migrated, seeded DB holds 23 × `pool`,
+  `pg_enum` keeps `reserve`, the CHECKs and the new function are live; 13 type definitions (8 pinned by nothing → 14.5-N5); the writer
+  table — no writer to the three tables is left unrefused.
+- **AC-2** — §3, three legs kept apart: GitHub 586 runs / job on 569 / first 2026-07-29 / 0 failure ever / 8 cancellations each
+  superseded 8–68 s later; ledger 52 of 105 story merges attest the job, 51 do not, 2 BACK; replay 38 trees, 0 findings. A new
+  no-run window (11-12 → 11-20) found (14.5-N8). F9's red appears on no GitHub run.
+- **AC-3** — proven by DB legs (23514 + constraint name; 23000 for the `clause_versions` UPDATE), domain legs, API legs (422 + row
+  count, each with a `pool` control) and the admin test; `openapi/v1.yaml` byte-identical. **26 mutants, 26 killed.**
+  ⚠ The publish precondition is proven with an in-memory draft + a route source-order pin, ⛔ end to end (14.5-N6).
+- **AC-4** — §4: greenfield / untouched mechanically guarded (D3 v1-era); same shape held for v1 only; "replay-identical" — no test
+  enforces this (cited from 14.4 §4).
+- **AC-5** — `v1_only: true` stays (yaml keys byte-identical); the flip's trigger / instrument / owner (UNASSIGNED) recorded; the
+  supersession of ADR-0015 §6 is **routed to the Panel, unanswered** (`56386a49`, ⛔ sent) — the records say so, ⛔ "superseded".
+- **AC-6 / AC-7** — every listed deferral dispositioned in place; 14.5-N1…N9 added; the hand-off line **Closed by [edit]** for the
+  verification only. ⛔ `epics.md` LANDED line (waits for landing); row `done` waits for landing.
+- **AC-8** — one migration, two error codes, one domain constant (⛔ contracts copy), ⛔ permission / flag / event / endpoint /
+  member copy; `contracts:check-openapi-determinism` green.
+- **Task 10 gates** — `benefit:test` 55/55 + `benefit:check` green; `schema:test` 35/35 + `schema:check` green; microcopy green;
+  `pnpm turbo run lint typecheck test` 77/77 tasks; **`pnpm ci:local` on a FRESH container (`:5492`) at `f08a2c00`: 42/42 green**.
+- **Open for BigDev:** send the routing note (no Hindi — no member words); when the Panel answers, write the decision entry and
+  replace "routed, unanswered" in the records.
 
 ### File List
 
+**Records / governance**
 - `_bmad-output/implementation-artifacts/14-5-fr-100-benefit-mechanism-tag-verification-continuous-ci-gate-final-closure.md` (this file)
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (row `backlog → ready-for-dev`; ledger line)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (row `backlog → ready-for-dev → in-progress → review`; ledger lines 2026-12-12l, 2026-12-14c, 2026-12-14d)
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-12-14-5-trust-paid-rules-switch.md` (new — D7 = A; committed alone `56386a49`; ⛔ sent)
+- `_bmad-output/implementation-artifacts/deferred-work.md` (in-place 14.5 dispositions + new section 14.5-N1…N9)
+- `_bmad-output/planning-artifacts/architecture.md` (§1.13 Hook 1 annotation), `_bmad-output/planning-artifacts/epics.md` (freeze row 12 annotation)
+- `_bmad-output/research/fr-100-benefit-mechanism-tag-verification.md` (new) + `…-evidence/` (new: `gate-at-tip.txt`, `live-schema.txt`, `type-definitions.txt`, `code-mutants.txt`, `leg1-ci-runs.csv`, `leg1-pr-continuity.csv`, `leg1-summary.md`, `leg1b-ledger-attestation.md`, `leg2-replay.txt`, `scripts/{fetch_leg1,analyze_leg1,analyze_csv,pr_continuity,summarize_leg1,leg1b,leg2}.py`, `scripts/replay.ts`, `scripts/final_state.sh`, `scripts/run_code_mutants.py`)
+
+**Product (D2 = A, D3 = A)**
+- `packages/domain/migrations/0238_benefit-mechanism-v1-only.sql` (new), `packages/domain/migrations/meta/_journal.json`
+- `packages/domain/src/schema/clause_versions.ts` (`V1_PERMITTED_BENEFIT_MECHANISMS`)
+- `packages/domain/src/niyamavali/benefit-mechanism.ts` (new), `…/niyamavali/{errors,drafts,write,index}.ts`, `packages/domain/src/index.ts`
+- `packages/domain/src/pool/spawn.ts`
+- `apps/api/src/middleware/error-mapping/index.ts`, `apps/api/src/modules/rules/index.ts`
+- `apps/admin/src/modules/niyamavali-admin/{DraftForm.tsx,derive.ts}`
+
+**Tests**
+- `packages/domain/tests/integration/niyamavali/benefit-mechanism-v1-only.spec.ts` (new), `…/migration-0015-triggers.spec.ts`, `packages/domain/tests/pool/spawn.test.ts`
+- `apps/api/tests/unit/benefit-mechanism-error-mapping.test.ts` (new), `apps/api/tests/integration/niyamavali-workflow.spec.ts`
+- `apps/admin/tests/niyamavali-draft-form-mechanism.test.tsx` (new)
+- `scripts/benefit-mechanism/v1-permitted-lockstep.test.ts` (new, D2 (iv)), `scripts/benefit-mechanism/ci-wiring.test.ts` (new, D4)
+
+**Text corrections (F11; comments / output text only)**
+- `scripts/benefit-mechanism/{README.md,check.ts,lib.ts}`, `packages/contracts/src/rules/benefit-mechanism.ts`, `.github/workflows/ci.yml` (job comment), `benefit-mechanism.yaml` (header comment)
 
 ## Change Log
 
@@ -687,3 +762,4 @@ Claude Opus 5.5 (`claude-opus-5-5`) — story creation (`bmad-create-story 14.5`
 | v1.1 | 2026-12-12 | Validated (`bmad-create-story validate 14.5`; 3 read-only verifiers + spot-checks; all findings applied, D1–D6 still unanswered). §0 re-anchored on ADR-0015 / `-059` + PRD FR-100 (`-144` cl.1 is "by this entry", an enum widening). F2 re-scoped: epic AC 1's insert clause is met as Story 1.16d scopes it; the runtime gap is against ADR-0015. F7: the flip's owner is UNASSIGNED (⛔ activation story; 14.7 does ⛔ carry it; `capability-bar.ts` refuses `benefit_mechanism`) ⇒ Task 0.3 now writes an author-commit decision entry superseding ADR-0015 §6's assignment. D2: the constant moves to the DOMAIN (the domain cannot import contracts); a publish precondition before the audit write. D3: v1-era and reversible (⛔ "permanent"), its own code `niyamavali.benefit_mechanism_immutable`, checked first. AC-3 / Task 4.7 SQLSTATEs corrected (`23000` trigger-first on `clause_versions` UPDATE; `P0001` pools write guard). F4 ≥ 12 definitions; F8 dates; F11 / Task 7 full stale-text list; F12 + ATDD scaffold; Task 1 script caveats (`analyze_leg1.py`, CSV step, cache location, 14.4-R2-D1/R3-D1); Task 1b BACK rows; `pnpm install`; Traps 13–17. Policy-meaning sentence marked PROPOSED and reworded. |
 | v1.2 | 2026-12-12 | Re-check of the v1.1 rewrite (1 read-only verifier; 18 findings, 3 HIGH, all applied). The v1.1 author-commit supersession of ADR-0015 §6 was itself a call the routing template's §0 gives to the Panel ("a ratified clause that must be SUPERSEDED") — now D7 (⭐ A Panel note / B author-commit with reasoning), and D2 = A is shown to touch ADR-0015's Migration-path sentence (the flip alone would no longer admit `reserve`). D2 / D3 guard placement split by path (create paths D2, amend paths D3 under D3 = A) so neither guard is dead; D3's PUT check moves into `updateDraft`; lockstep pin also asserts `v1_only: false ⇒ constant == mechanisms`; Story statement, F2 / D2-B "met" wording, Policy sentence, AC-1 (d) writers, AC-6 ATDD legs, AC-7 unanswered-Panel wording, AC-8 / Task 5 one migration, Task 4.1 / 4.3 precedents, SQLSTATE sequencing corrected. |
 | v1.3 | 2026-12-14 | `bmad-dev-story 14.5`: fast-forwarded to `d57ef856`; Task 0.1 + 0.3 done (records `11156b39`, routing note `56386a49`); Policy meaning ADOPTED; B arms struck; `<MIG>` = `0238`; Status in-progress. |
+| v1.4 | 2026-12-14 | BUILT: Tasks 1–10 done. Code `734ba593` / `395c5bfe` / `cdedf1ce`, records `f08a2c00` + this commit. ci:local 42/42 on a fresh container. Status in-progress → review. The Panel supersession of ADR-0015 §6 stays routed, unanswered. |

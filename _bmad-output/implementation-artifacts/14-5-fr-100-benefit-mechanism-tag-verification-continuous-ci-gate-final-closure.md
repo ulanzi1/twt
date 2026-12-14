@@ -41,7 +41,7 @@ ratification under D7 = A, or an author-commit under D7 = B; number = the next f
 
 # Story 14.5: FR-100 `benefit_mechanism` Tag Verification — Continuous CI Gate Final Closure `[GOVERNANCE]`
 
-Status: ready-for-dev
+Status: in-progress
 
 ## Story
 
@@ -56,10 +56,10 @@ text is unchanged, and the AC below RESTATE its ACs with the facts found.
 
 ## 📜 Policy meaning (AI-10-1)
 
-⚠ PROPOSED — amend to BigDev's D2/D3 answers at Task 0.3. Under D2 = A (and D3 = A) this story **adds a predicate** — on which rules may be
+ADOPTED — BigDev answered D2 = A and D3 = A (2026-12-12); amended at Task 0.3 (2026-12-14). This story **adds a predicate** — on which rules may be
 WRITTEN to the registry (`benefit_mechanism` must be `pool` while v1; under D3 = A an amendment may ⛔ change a clause's mechanism, for as
 long as the v2 design keeps that rule). It does ⛔ add or change a predicate on a MEMBER's access to a benefit: every clause that exists today
-is `pool` (F1 — a SOURCE fact; the live-DB leg, AC-1 (b), is still owed) and is evaluated exactly as before. The one member-terms sentence it
+is `pool` (F1 — a SOURCE fact; the live-DB leg, AC-1 (b), is still owed — AC-1 (b)) and is evaluated exactly as before. The one member-terms sentence it
 protects: *"In this version, every rule that decides whether a family gets help is a rule about the members' shared contribution pool; a rule
 for help paid from the Trust's own funds cannot be written in this version — if such help is introduced later, its rules are written as new
 rules."* (⚠ Deliberately ⛔ "until it is launched" — the PRD promises no launch; ⛔ "a rule members rely on is never changed" — pool rules are
@@ -68,7 +68,7 @@ it.) Checked against the
 Niyamavali (the prose rulebook — ⛔ ratified spec, [[feedback_niyamavali_rulebook_not_spec]]; local copy only, `docs/legal/` is git-ignored
 by design and the canonical copy lives in the private legal repo, ⛔ checked): it carries ⛔ trust-paid / Durghatana Sahayata benefit; its
 only accident reference is a cause-of-death example under the pool death benefit — ⛔ a `reserve` rule. Result: consistent; nothing to
-reconcile. (If D2 = B and D3 = B, the story adds ⛔ predicate and this note's first sentence does not apply.)
+reconcile.
 
 ## The sources this story builds on
 
@@ -266,7 +266,10 @@ note for 2.3 found). Plus the ATDD scaffold `asr-11-fr100-schema-diff-and-benefi
 | D6 | "Research doc (Recommended)" | A — research doc + evidence + two annotations; ⛔ ADR |
 | D7 | "Panel note (Recommended)" | A — routing note from the template; code proceeds; records say "routed, unanswered" until the Panel answers |
 
-⇒ Every "(only if A)" Task applies; every "under D… = B" clause in the ACs / Tasks is VOID (Task 0.3 strikes them). Under D7 = A, Task 0.3's
+⇒ Every "(only if A)" Task applies; every "under D… = B" clause in the ACs / Tasks is VOID — ⭐ STRUCK by this sentence at Task 0.3
+(2026-12-14), ⛔ deleted line by line, so the ACs keep the text the validation read. `<MIG>` = **`0238`** (main took `0237`,
+`member-kyc-identity-verified-at`, before dev start). `<entry>` stays OPEN: under D7 = A the entry is written when the Panel answers; the
+routing note is committed alone (`56386a49`), ⛔ sent. Under D7 = A, Task 0.3's
 governance commit is the Panel ROUTING NOTE (⛔ a decision entry — that follows the Panel's answer); per [[user_bigdev_reads_hindi_member_copy]],
 show BigDev any Hindi draft before the note goes out.
 
@@ -465,14 +468,14 @@ one), ONE domain constant (⛔ contracts copy), the guard calls, the publish pre
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — Preflight and decisions (BigDev)**
-  - [ ] 0.1 `git fetch origin`; if `origin/main` moved, rebase this worktree; re-derive the ledger letter (`d` → next free across every ref and
+- [x] **Task 0 — Preflight and decisions (BigDev)**
+  - [x] 0.1 `git fetch origin`; if `origin/main` moved, rebase this worktree; re-derive the ledger letter (`d` → next free across every ref and
     every worktree's dirty `sprint-status.yaml`, [[project_rebase_ledger_conflict_separator]]) and `<MIG>` (next free migration number on
     every ref); `ListAgents` + `git worktree list` — confirm no peer touches `scripts/benefit-mechanism/`, `benefit-mechanism.yaml`, the rules
     module, `niyamavali/{drafts,write}.ts`, `pool/spawn.ts`, `DraftForm.tsx` ([[feedback_check_story_branches_before_analysis]]). Run
     `pnpm install` in THIS worktree (it has ⛔ `node_modules` at authoring); then re-run F1's two commands and record the output.
   - [x] 0.2 BigDev answers D1–D7 (2026-12-12 — all A; see "Decisions — ANSWERED"). Record the answers verbatim in a "Decisions — ANSWERED" table above "Build decisions". ⛔ Build before.
-  - [ ] 0.3 Governance commits first ([[feedback_governance_commits_precede_implementation]]). Per D7: (A) write the Panel routing note from
+  - [x] 0.3 Governance commits first ([[feedback_governance_commits_precede_implementation]]). Per D7: (A) write the Panel routing note from
     the template (⛔ a second note shape) and commit it ALONE; the entry follows the Panel's answer — or (B) ONE author-commit entry in
     `.decision-log.md` (next free number at that commit; [[project_decision_log_writes_user_inserted]] — try the write; if refused, ask BigDev
     once), committed ALONE before any code. Either way the entry (a) SUPERSEDES ADR-0015 §6's assignment of the `v1_only` flip to Story 14.5
@@ -503,7 +506,7 @@ one), ONE domain constant (⛔ contracts copy), the guard calls, the publish pre
   on :5487 — do the same; ⛔ the shell's `:5432` DATABASE_URL, [[project_prepush_hook_inherits_5432]]; drop it after): migrate + seed, then the
   queries of AC-1 (b); (c) every definition of F4, re-grepped at the tip; (d) the writer table. Retain outputs in the evidence folder.
 - [ ] **Task 4 — D2 (only if A)** — RED first, then green:
-  - [ ] 4.1 Migration `<MIG>_benefit-mechanism-v1-only.sql` (`<MIG>` = `0237` at authoring; + `meta/_journal.json` entry, mirroring `0236`'s;
+  - [ ] 4.1 Migration `<MIG>_benefit-mechanism-v1-only.sql` (`<MIG>` = `0237` at authoring → **`0238`** at dev start; + `meta/_journal.json` entry, mirroring `0236`'s;
     ⛔ snapshot — the drizzle snapshot baseline is frozen at 0020, migrations are hand-authored): the three named CHECKs; header comment on
     the flip. Drizzle declaration — ⚠ ⛔ exact precedent: CHECKs added by ALTER (0224, 0228 on existing tables; 0219 even on a
     table it creates) were ⛔ declared in drizzle; `check()` is declared in 0217, 0234, 0236 — each on a table its migration creates. Choose and state: either
@@ -654,6 +657,19 @@ Claude Opus 5.5 (`claude-opus-5-5`) — story creation (`bmad-create-story 14.5`
 
 ### Debug Log References
 
+- **Task 0.1 (2026-12-14).** `git fetch origin`: `origin/main` had moved `ef148492` → `d57ef856` (79 commits: 3.14, 3.14a, 3.19 records +
+  code). The branch carried ⛔ commit (story, routing note and ledger line were never committed) ⇒ the "rebase" was a FAST-FORWARD: the
+  ledger diff was set aside, `git merge --ff-only origin/main`, then re-applied. Ledger letter: `2026-12-12d`…`k` are on `main`,
+  `2026-12-14a`/`b` on `story/3-14b-…` ⇒ the create-story line RELABELLED `2026-12-12l`; this session's lines start at `2026-12-14c`.
+  `<MIG>`: `0237` is the highest on every ref and worktree ⇒ `0238`. `ListAgents`: no other session running; `git diff origin/main...` of
+  `story/3-14-…` and `story/3-14b-…` touches ⛔ file this story edits; their worktrees are clean. `pnpm install --frozen-lockfile` (8.8 s).
+  F1 re-run at `56386a49`: `pnpm benefit:test` 48/48 (`lib.test.ts` 44, `seed-records.test.ts` 4); `pnpm benefit:check` — config v1,
+  `[pool, reserve]`, `v1_only=true`, `v1_permitted [pool]`; (b) enum matches; (c) `[clause_versions]` vs `0020_snapshot.json` → 0;
+  (a) **237** migration `.sql` + 1 rule-source file → **23** records; passed (the success line still prints "(0 at v1)" — F11, Task 7).
+- **Task 0.3 (2026-12-14).** Story records committed `11156b39`; the routing note committed ALONE `56386a49` (⛔ sent; ⛔ Hindi — the
+  note carries no member words). Story amended: Policy meaning ADOPTED, the B arms struck by one sentence under "Decisions — ANSWERED",
+  `<MIG>` = `0238`.
+
 ### Completion Notes List
 
 - Ultimate context engine analysis completed — comprehensive developer guide created.
@@ -670,3 +686,4 @@ Claude Opus 5.5 (`claude-opus-5-5`) — story creation (`bmad-create-story 14.5`
 | v1.0 | 2026-12-12 | Created by `bmad-create-story 14.5` on `story/14-5-…` at `ef148492`. Found: F2 (⚠ a `reserve` clause is publishable at runtime — the epic's "only `pool` on inserts" holds for source files only), F6 (the immutability trigger and the amend path let a clause's mechanism change), F7 (the `v1_only` flip is ⛔ 14.5's; ADR-0015 §6 says it is), F11 (stale README / `check.ts` / `ci.yml` / yaml text). D1–D6 proposed. |
 | v1.1 | 2026-12-12 | Validated (`bmad-create-story validate 14.5`; 3 read-only verifiers + spot-checks; all findings applied, D1–D6 still unanswered). §0 re-anchored on ADR-0015 / `-059` + PRD FR-100 (`-144` cl.1 is "by this entry", an enum widening). F2 re-scoped: epic AC 1's insert clause is met as Story 1.16d scopes it; the runtime gap is against ADR-0015. F7: the flip's owner is UNASSIGNED (⛔ activation story; 14.7 does ⛔ carry it; `capability-bar.ts` refuses `benefit_mechanism`) ⇒ Task 0.3 now writes an author-commit decision entry superseding ADR-0015 §6's assignment. D2: the constant moves to the DOMAIN (the domain cannot import contracts); a publish precondition before the audit write. D3: v1-era and reversible (⛔ "permanent"), its own code `niyamavali.benefit_mechanism_immutable`, checked first. AC-3 / Task 4.7 SQLSTATEs corrected (`23000` trigger-first on `clause_versions` UPDATE; `P0001` pools write guard). F4 ≥ 12 definitions; F8 dates; F11 / Task 7 full stale-text list; F12 + ATDD scaffold; Task 1 script caveats (`analyze_leg1.py`, CSV step, cache location, 14.4-R2-D1/R3-D1); Task 1b BACK rows; `pnpm install`; Traps 13–17. Policy-meaning sentence marked PROPOSED and reworded. |
 | v1.2 | 2026-12-12 | Re-check of the v1.1 rewrite (1 read-only verifier; 18 findings, 3 HIGH, all applied). The v1.1 author-commit supersession of ADR-0015 §6 was itself a call the routing template's §0 gives to the Panel ("a ratified clause that must be SUPERSEDED") — now D7 (⭐ A Panel note / B author-commit with reasoning), and D2 = A is shown to touch ADR-0015's Migration-path sentence (the flip alone would no longer admit `reserve`). D2 / D3 guard placement split by path (create paths D2, amend paths D3 under D3 = A) so neither guard is dead; D3's PUT check moves into `updateDraft`; lockstep pin also asserts `v1_only: false ⇒ constant == mechanisms`; Story statement, F2 / D2-B "met" wording, Policy sentence, AC-1 (d) writers, AC-6 ATDD legs, AC-7 unanswered-Panel wording, AC-8 / Task 5 one migration, Task 4.1 / 4.3 precedents, SQLSTATE sequencing corrected. |
+| v1.3 | 2026-12-14 | `bmad-dev-story 14.5`: fast-forwarded to `d57ef856`; Task 0.1 + 0.3 done (records `11156b39`, routing note `56386a49`); Policy meaning ADOPTED; B arms struck; `<MIG>` = `0238`; Status in-progress. |

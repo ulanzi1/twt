@@ -32,7 +32,7 @@
    pre-push run — never a tag violation, and on no GitHub run.
 5. **The gate stays; the switch for trust-paid rules is not this story's.** `v1_only` stays `true`. The design record ratified in
    June names Story 14.5 to flip it, but nothing launches accident assistance, so the question of who flips it — and the new lock
-   it would now also have to lift — has been routed to the Trustee Panel and is unanswered (§5).
+   it would now also have to lift — has been routed to the Trustee Panel and is unanswered (§5). **Answered 2026-12-14 (Decision `2026-12-14-591`, Q1 A, Q2 A): the flip is the accident-assistance launch's, by its own trustee-signed record, owner unassigned; the lock stands.**
 
 ---
 
@@ -296,7 +296,7 @@ activates the benefit — no Durghatana Sahayata story exists (rows 14-1…14-7 
 trustee attestation, carries five other bars (`capability-bar.ts` `FROZEN_BEHAVIOUR_MARKERS` refuses any bar entry naming
 `benefit_mechanism`). Changing a ratified clause is the Panel's, so it is **routed, unanswered**:
 `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-12-14-5-trust-paid-rules-switch.md` (committed alone, `56386a49`;
-⛔ sent at this build). ADR-0015's text is unchanged. Until the Panel answers, this document says "routed", ⛔ "superseded".
+⛔ sent at this build). ADR-0015's text is unchanged. Until the Panel answers, this document says "routed", ⛔ "superseded". **The Panel answered 2026-12-14 (Q1 A, Q2 A): the assignment of the flip to Story 14.5 is now Superseded by Decision `2026-12-14-591`; ADR-0015's own text is unchanged; the flip itself is ⛔ done and its owner is ⛔ named.**
 
 | | |
 |---|---|
@@ -325,7 +325,7 @@ Marked in place in `deferred-work.md` ("Story 14.5 disposition (2026-12-14)"), �
 | 1.16d CR: module-level parse in `lib.test.ts` | *still true, latent* |
 | 1.16d: TS / object-literal seed extraction | *superseded by D2* (the one `.ts` writer goes through a guarded `createClause` + the CHECK) |
 | 1.16d: `pools.benefit_mechanism` cross-check | ⚠ its trigger **fired at 0071** and nothing was built; *superseded by D2 for v1* (`pools_benefit_mechanism_v1_ck`); `pools` holds no rule reference, so "matches its rule's mechanism" has no join key |
-| 1.16d: Story 14.5 hand-off | **Closed by [edit]** for the verification (this document); the flip **routed to the Panel, unanswered** |
+| 1.16d: Story 14.5 hand-off | **Closed by [edit]** for the verification (this document); the flip **routed to the Panel, unanswered** — *answered 2026-12-14: Superseded by Decision `2026-12-14-591`; the flip is not done* |
 | `CR-4.3-D5` (seed pin count + ids only) | *still true, latent* — the pin is now 23 (the entry's "14" is stale) |
 | `CR-D0-AI39` (2.3 teeth confirmation) | *no longer applies* — 2.3 carried it as AC8, Task 8 checked |
 | F3 (i)–(iv), the scan's blind spots | *superseded by D2* — 14.5-N2 |
@@ -337,7 +337,7 @@ Marked in place in `deferred-work.md` ("Story 14.5 disposition (2026-12-14)"), �
 
 Listed in full in `deferred-work.md` under "Deferred from: dev-story of 14-5-…":
 
-- **14.5-N1** — the `v1_only` flip has no owner; ratified ADR-0015 §6 names 14.5. Routed to the Panel, unanswered.
+- **14.5-N1** — the `v1_only` flip has no owner; ratified ADR-0015 §6 names 14.5. Routed to the Panel, unanswered. *Answered 2026-12-14 — assignment Superseded by Decision `2026-12-14-591`; the item stays open as the record of the unowned flip.*
 - **14.5-N2** — the source scan's four blind spots (F3) are covered by the database since 14.5; they return at the flip.
 - **14.5-N3** — architecture Hook 1: *"The discriminator is part of every eligibility-check audit-log line"*. The `validity.evaluate`
   audit line stores `validity_payload_hash` — a digest of a payload whose provenance entries carry `benefitMechanism`

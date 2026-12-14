@@ -1165,7 +1165,7 @@ remains deterministic across mechanism additions.
 > that v1 holds only `pool`, every definition of the value set) and its runtime half (migration 0238's CHECKs + the domain's 422 guards, built
 > because ratified ADR-0015's "v1 ships only `pool`-tagged rules" bound no runtime writer) are recorded in
 > `_bmad-output/research/fr-100-benefit-mechanism-tag-verification.md`. "Every eligibility-check audit-log line" carries the mechanism only
-> inside a payload digest — its §7 says so. The `v1_only` flip's owner is put to the Trustee Panel (routing note 2026-12-12). Annotated, not rewritten.**
+> inside a payload digest — its §7 says so. The `v1_only` flip's owner is put to the Trustee Panel (routing note 2026-12-12). **Answered 2026-12-14 (Decision `-591`, Q1 A, Q2 A): the flip is the accident-assistance launch's, by its own trustee-signed record, owner unassigned; the lock stands and the launch lifts it as well as flipping the switch.** Annotated, not rewritten.**
 
 **Hook 2 — Payout-destination architectural slot (reserved, not schema-locked).**
 The data model reserves a future capability identifying where trust-paid assistance

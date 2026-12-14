@@ -752,7 +752,7 @@ Claude Opus 5.5 (`claude-opus-5-5`) — story creation (`bmad-create-story 14.5`
 - **AC-4** — §4: greenfield / untouched mechanically guarded (D3 v1-era); same shape held for v1 only; "replay-identical" — no test
   enforces this (cited from 14.4 §4).
 - **AC-5** — `v1_only: true` stays (yaml keys byte-identical); the flip's trigger / instrument / owner (UNASSIGNED) recorded; the
-  supersession of ADR-0015 §6 is **routed to the Panel, unanswered** (`56386a49`, ⛔ sent) — the records say so, ⛔ "superseded".
+  supersession of ADR-0015 §6 is **routed to the Panel, unanswered** (`56386a49`, ⛔ sent) — the records say so, ⛔ "superseded". **ANSWERED 2026-12-14: Trustee Panel (DR + KB), Q1 A, Q2 A — Decision `2026-12-14-591` supersedes ADR-0015 §6's assignment of the flip to this story and its Migration-path sentence in part; the lock built here stands; ⛔ no code change followed.**
 - **AC-6 / AC-7** — every listed deferral dispositioned in place; 14.5-N1…N9 added; the hand-off line **Closed by [edit]** for the
   verification only. ⛔ `epics.md` LANDED line (waits for landing); row `done` waits for landing.
 - **AC-8** — one migration, two error codes, one domain constant (⛔ contracts copy), ⛔ permission / flag / event / endpoint /
@@ -760,7 +760,7 @@ Claude Opus 5.5 (`claude-opus-5-5`) — story creation (`bmad-create-story 14.5`
 - **Task 10 gates** — `benefit:test` 55/55 + `benefit:check` green; `schema:test` 35/35 + `schema:check` green; microcopy green;
   `pnpm turbo run lint typecheck test` 77/77 tasks; **`pnpm ci:local` on a FRESH container (`:5492`) at `f08a2c00`: 42/42 green**.
 - **Open for BigDev:** send the routing note (no Hindi — no member words); when the Panel answers, write the decision entry and
-  replace "routed, unanswered" in the records.
+  replace "routed, unanswered" in the records. **DONE 2026-12-14:** sent (on BigDev's word); answered Q1 A, Q2 A; entry `2026-12-14-591` committed alone (`3acc25d0`); the note's block transcribed (`36423ed2`); the carriers dispositioned in place (deferred-work `14.5-N1` and the hand-off line, the research document, the architecture annotation). ⚠ Code comments that still say "put to the Trustee Panel" / "unanswered" (`benefit-mechanism.yaml`, `scripts/benefit-mechanism/README.md`, the `ci.yml` comment, and migration `0238`'s header — an applied migration) are ⛔ updated here; a comment-only follow-up is owed.
 
 ### File List
 
@@ -802,3 +802,4 @@ Claude Opus 5.5 (`claude-opus-5-5`) — story creation (`bmad-create-story 14.5`
 | v1.4 | 2026-12-14 | BUILT: Tasks 1–10 done. Code `734ba593` / `395c5bfe` / `cdedf1ce`, records `f08a2c00` + this commit. ci:local 42/42 on a fresh container. Status in-progress → review. The Panel supersession of ADR-0015 §6 stays routed, unanswered. |
 | v1.5 | 2026-12-14 | Full code review (all three layers), 0 decision / 5 patch / 0 defer; BigDev chose apply all. All five fixed: merge-time job evidence, publish-handler no-audit proof, ledger attestation count, rerun claim, symlink disposition. Focused post-fix checks green; two additional route mutants killed. Status stays review under AC-7, done only at landing. |
 | v1.6 | 2026-12-14 | Code review ROUND 2 (`bmad-code-review 14.5`, parallel read-only layers, `d57ef856..725cb0b3`): 0 decision / 5 patch / 1 defer (14.5-CR2-W1) / 8 dismissed; BigDev chose apply all. Fixed in `342aef09`: immutable-refusal copy, lockstep test stays green on a correct v2 flip (proven by a simulated flip), migration 0238 preflight naming non-`pool` rows, stale no-op text, two closure claims narrowed. Preflight EXECUTED (scratch database; real migrator on a fresh database); `ci:local` 42/42 on a fresh container at `265c76a8` after two RED attempts (both the 10.23 database-name guard), disclosed in Review Findings. Status stays review under AC-7. |
+| v1.7 | 2026-12-14 | LANDED on `main` as `1ff8d88a` (PR #395, `scripts/land.sh`, 2026-12-14 16:54Z; `ci.yml` 42/42 on attempt 2 after a recorded mobile-test red on attempt 1). The Trustee Panel routing note recorded SENT on BigDev's word, then ANSWERED the same day: Q1 A, Q2 A (DR + KB), Decision `2026-12-14-591` — the flip is the accident-assistance launch's (owner unassigned), the lock stands, ADR-0015 §6's assignment to this story and its Migration-path sentence superseded in part (ADR text unedited). Carriers dispositioned in place. **Status and the sprint row are STILL `review`** — the landing-records commit (Status → done, row, `epics.md` LANDED line, Closed-by lines) is owed. |

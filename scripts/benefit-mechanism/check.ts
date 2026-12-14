@@ -11,15 +11,17 @@
 // the sibling schema-diff / pii-scrape, UNLIKE friction-budget). No GITHUB_BASE_REF,
 // no merge-base, no fetch-depth: 0. See README.md.
 //
-// NO-OP UNTIL EPIC 2: the Niyamavali rule registry (the `clause_versions` table +
-// seed + apps/api/src/modules/rules/ payload) is Epic 2 / Story 2.3. At v1:
-//   · check (a) rule-record tag scan → no rule records (seed/fixture globs empty,
-//     no INSERT INTO the rule table) → finds nothing.
-//   · check (b) enum-definition cross-check → TEETH NOW (asserts the shipped
-//     BenefitMechanism z.enum equals benefit-mechanism.yaml `mechanisms`).
-//   · check (c) rule-table schema-column → no `clause_versions` table → no-op.
-// The gate grows teeth surface-by-surface as Epic 2 populates rule_sources — the
-// no-op is DATA-DRIVEN, not a feature flag.
+// ALL THREE CHECKS ENFORCE (since Story 2.3; at 1.16d (a) and (c) were data-driven
+// no-ops because the registry did not exist yet — corrected by Story 14.5):
+//   · check (a) rule-record tag scan → the v1 Niyamavali seed (`niyamavali-*.sql`)
+//     + migration INSERTs into the rule table (23 records at Story 14.5).
+//   · check (b) enum-definition cross-check → the shipped BenefitMechanism z.enum
+//     equals benefit-mechanism.yaml `mechanisms`.
+//   · check (c) rule-table schema-column → `clause_versions` in the 0020 snapshot.
+// ⚠ It reads SOURCE FILES only: runtime writes, `.ts` writers, `clause_drafts` /
+// `pools` and unparsed SQL forms are unseen (Story 14.5 F3). Since 14.5 the database
+// refuses a non-`pool` value on all three tables (migration 0238) — that, not this
+// scan, is what covers every writer.
 //
 // Repo-global by design — the rule artifacts span packages/domain (the
 // clause_versions migration + seed) and apps/api/src/modules/rules/ (the registry
@@ -30,8 +32,8 @@
 // PRECISION-SCOPING = SELF-GREEN (AC-7): the four keywords (`benefit_mechanism`,
 // `pool`, `reserve`, `BENEFIT_MECHANISM_V1_ONLY`) appear across _bmad-output / docs
 // / READMEs / *.md / this story / this gate's own fixtures + benefit-mechanism.yaml.
-// NONE are rule records. The gate reads ONLY the declared rule_sources (globs empty
-// at v1) + migration SQL for the configured tables + the drizzle snapshot + the
+// NONE are rule records. The gate reads ONLY the declared rule_sources (the
+// Niyamavali seed glob) + migration SQL for the configured tables + the drizzle snapshot + the
 // enum file — never the repo root / _bmad-output / docs / *.md / sprint-status.yaml
 // / scripts/benefit-mechanism/ / the config.
 
@@ -97,7 +99,7 @@ function loadLatestSnapshot(): { name: string; data: unknown } | null {
   }
 }
 
-/** Minimal glob → repo-relative file resolver (supports `*` and `**`). Empty at v1. */
+/** Minimal glob → repo-relative file resolver (supports `*` and `**`). */
 function resolveGlobs(globs: string[]): string[] {
   const out = new Set<string>();
   for (const glob of globs) {
@@ -160,7 +162,7 @@ async function main(): Promise<void> {
   );
   findings.push(...enumFindings);
 
-  // Check (c) — rule-table schema-column (no-op until Story 2.3 lands the table).
+  // Check (c) — rule-table schema-column (enforcing since Story 2.3 landed the table).
   const snapshot = loadLatestSnapshot();
   console.log('▸ Check (c) rule-table schema-column');
   const schemaFindings = scanRuleTableColumns(snapshot?.data ?? null, config);
@@ -170,7 +172,7 @@ async function main(): Promise<void> {
   );
   findings.push(...schemaFindings);
 
-  // Check (a) — rule-record tag scan (no-op at v1: no rule records).
+  // Check (a) — rule-record tag scan (the v1 seed + migration INSERTs).
   const migrationSql = collectMigrationSql();
   const globFiles = resolveGlobs([
     ...config.ruleSources.seedGlobs,
@@ -204,7 +206,7 @@ async function main(): Promise<void> {
   console.log('▸ Findings');
   if (findings.length === 0) {
     console.log(
-      '  ✓ enum matches config; every rule record (0 at v1) carries a valid ' +
+      `  ✓ enum matches config; every rule record (${records.length}) carries a valid ` +
         'benefit_mechanism — FR-100 Hook 1 enum-tag invariant holds\n',
     );
     console.log('✓ benefit-mechanism gate passed');
@@ -216,8 +218,10 @@ async function main(): Promise<void> {
     `\n✗ benefit-mechanism gate FAILED with ${findings.length} FR-100 Hook 1 finding(s).\n` +
       `  Every Niyamavali rule record must carry benefit_mechanism ∈ {${config.mechanisms.join(', ')}};\n` +
       `  v1 rules only ever use ${config.v1Permitted.join(', ')} (architecture §1.13 Hook 1).\n` +
-      `  reserve-tagged rules are a GREENFIELD v2 addition admitted by flipping v1_only: false in\n` +
-      `  ${CONFIG_FILE} (trustee-attested ADR per Story 14.7 + continuous-gate closure at Story 14.5).`,
+      `  reserve-tagged rules are a GREENFIELD v2 addition. The flip is v1_only: false in ${CONFIG_FILE}\n` +
+      `  TOGETHER WITH widening the domain's V1_PERMITTED_BENEFIT_MECHANISMS and dropping migration 0238's\n` +
+      `  CHECKs, by a trustee-attested ADR at the Durghatana Sahayata activation (owner unassigned —\n` +
+      `  see scripts/benefit-mechanism/README.md).`,
   );
   process.exit(1);
 }

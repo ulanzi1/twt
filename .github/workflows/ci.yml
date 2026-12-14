@@ -426,14 +426,13 @@ jobs:
     # → a repo-root tsx script, NOT a per-package turbo task; the forward-compat
     # enum lives in packages/contracts (importable by Epic 2). INVARIANT SCAN of
     # current state, NOT a git-diff → like `schema-diff`/`pii-scrape` and UNLIKE
-    # `friction-budget`, this job does NOT set fetch-depth: 0. NO-OP UNTIL EPIC 2:
-    # the rule registry (clause_versions + seed + apps/api/src/modules/rules) is
-    # Story 2.3 — at v1 checks (a)/(c) find nothing (no rule records / no rule
-    # table) and check (b) has TEETH (enum == config), so the gate is green by
-    # construction WITH teeth on the introducing PR; teeth grow surface-by-surface
-    # as Epic 2 populates rule_sources (data-driven, no code change). Story 14.5
-    # records the final-state closure (every v1 rule `pool`, reserve tags zero v1
-    # rules) + flips v1_only at v2 (trustee-attested ADR per Story 14.7). `scripts/`
+    # `friction-budget`, this job does NOT set fetch-depth: 0. All three checks
+    # ENFORCE since Story 2.3 (at 1.16d (a)/(c) were data-driven no-ops: no registry
+    # yet). Story 14.5 recorded the final-state closure (research doc
+    # fr-100-benefit-mechanism-tag-verification.md) and added the runtime half
+    # (migration 0238's CHECKs + the domain's 422 guards); it does NOT flip v1_only —
+    # the flip's owner is unassigned (see scripts/benefit-mechanism/README.md).
+    # This job's wiring is pinned by scripts/benefit-mechanism/ci-wiring.test.ts. `scripts/`
     # is not a workspace → the job runs `pnpm benefit:test` explicitly (mirror
     # schema:test); no turbo.json entry (a repo-root tsx script is not a turbo task).
     steps:

@@ -5,7 +5,9 @@
 // type: Epic 2's Story 2.3 imports it for the `clause_versions.benefit_mechanism`
 // enum NOT-NULL column (rather than re-defining the enum), and it is the
 // "`reserve` value exists in the type definition but tags zero v1 rules" guarantee
-// that Story 14.5 (epics L4324) verifies.
+// that Story 14.5 verified (research doc `fr-100-benefit-mechanism-tag-verification.md`).
+// ⚠ The wire type stays WIDE on purpose: what v1 may WRITE is narrowed by the domain
+// (`V1_PERMITTED_BENEFIT_MECHANISMS`, a 422) and the database (migration 0238), ⛔ here.
 //
 // The enum width is exactly two:
 //   pool    — crowdfunded daan / Pool-Engine benefits (death-support today;

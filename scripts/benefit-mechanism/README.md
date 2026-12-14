@@ -21,23 +21,32 @@ PRD §4.15 FR-100 · FR-7 · epics Story 1.16d (L1346-1362). ADR:
 - `check.ts` — entrypoint (impure: glob + fs read + dynamic enum import + `process.exit`). Run via `pnpm benefit:check`.
 - `lib.ts` — pure, importable core (config parse + the three checks + the structured extractors). Unit-tested.
 - `lib.test.ts` — fixture-driven unit tests. Run via `pnpm benefit:test`.
+- `seed-records.test.ts` — the v1 Niyamavali seed through the importable validators; pins the record count + ids (23 at Story 14.5).
+- `v1-permitted-lockstep.test.ts` — Story 14.5: the domain's runtime `V1_PERMITTED_BENEFIT_MECHANISMS` == this config's `v1_permitted` while `v1_only` (== `mechanisms` after the flip).
+- `ci-wiring.test.ts` — Story 14.5: the `benefit-mechanism` ci.yml job, the two root scripts and the `ci:local` line (checked when `benefit:test` runs — see its header for the limit).
 - `../../benefit-mechanism.yaml` — the versioned config (repo root).
 - `../../packages/contracts/src/rules/benefit-mechanism.ts` — the forward-compat `BenefitMechanism` z.enum (Epic 2 imports it).
 
-## The three checks — which have teeth NOW, which no-op until Epic 2
+## The three checks — all ENFORCING since Story 2.3
 
-| #   | Check                           | Has teeth at v1?                 | Source(s)                                                                     |
-| --- | ------------------------------- | -------------------------------- | ----------------------------------------------------------------------------- |
-| a   | **Rule-record tag scan**        | No-op (no rule records exist)    | `rule_sources` seed/fixture globs (empty at v1) + migration `*.sql` INSERTs   |
-| b   | **Enum-definition cross-check** | **TEETH NOW**                    | the shipped `BenefitMechanism` z.enum (dynamic import) vs config `mechanisms` |
-| c   | **Rule-table schema-column**    | No-op (no `clause_versions` yet) | latest `packages/domain/migrations/meta/*_snapshot.json`                      |
+| #   | Check                           | Enforcing?                                                   | Source(s)                                                                     |
+| --- | ------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| a   | **Rule-record tag scan**        | **Yes** — since Story 2.3 (23 rule records at Story 14.5)    | `rule_sources` seed globs (`niyamavali-*.sql`) + migration `*.sql` INSERTs    |
+| b   | **Enum-definition cross-check** | **Yes** — since 1.16d                                        | the shipped `BenefitMechanism` z.enum (dynamic import) vs config `mechanisms` |
+| c   | **Rule-table schema-column**    | **Yes** — since Story 2.3 (`clause_versions`; snapshot 0020) | latest `packages/domain/migrations/meta/*_snapshot.json`                      |
+
+⚠ What the gate does NOT see (Story 14.5 F3, recorded — ⛔ widened, D5): runtime writes (the API), `.ts`
+writers (`scripts/seed-placeholder-tc.ts`), the `clause_drafts` and `pools` tables (only `clause_versions` is
+a `rule_sources` table; the snapshot stops at 0020 and has no `pools`), and SQL forms the extractor does not
+parse (`INSERT` with no column list, `INSERT … SELECT`, dynamic `EXECUTE`). Since Story 14.5 the DATABASE
+covers every one of those writers: migration 0238's CHECKs refuse a non-`pool` value on all three tables.
 
 **Check (a)** — for every rule record extracted from a declared `rule_source`,
 assert it (i) carries `benefit_mechanism`, (ii) the value is one of `mechanisms`,
 (iii) if `v1_only`, the value is one of `v1_permitted` (`pool`). A missing tag, an
 out-of-enum value, or a `reserve` tag while `v1_only` is a finding that **names the
 offending rule** (clause id / source file + line). At v1 there are **no** rule
-records → no-op. The validators (`validateRuleRecord` / `validateRuleRecords`, typed
+records then (1.16d); since Story 2.3 the v1 seed supplies them. The validators (`validateRuleRecord` / `validateRuleRecords`, typed
 over the exported `RuleRecord`) are **importable** so Epic 2's seed-loader / registry
 tests reuse them (the seam — exactly as 1.16b's engine is imported by the future
 live-render integration spec).
@@ -58,16 +67,12 @@ pointer) and a **negative** (compliant → no finding). Any finding fails CI wit
 clear pointer (kind + offending rule/artifact + file/line + which invariant) —
 `process.exit(1)`.
 
-## No-op until Epic 2 — data-driven, not a feature flag
+## History — a no-op at 1.16d, enforcing since Story 2.3
 
-The Niyamavali rule registry (the `clause_versions` table + the rule seed +
-`apps/api/src/modules/rules/`) does **not** exist in v1 — it is **Epic 2 / Story
-2.3**. So checks (a) and (c) are **graceful no-ops** today (no rule records, no rule
-table). The gate grows teeth **surface-by-surface with NO code change**: as Epic 2
-lands the `clause_versions` table (check (c) acquires teeth) and seeds rules + fills
-`rule_sources.seed_globs`/`fixture_globs` (check (a) acquires teeth), the gate
-enforces the tag on every rule. The no-op is **data-driven** (mirroring 1.16b's
-empty-matrix no-op + 1.16c's clean-tree pass), not a feature flag.
+When 1.16d installed the gate (2026-06-16) the rule registry did not exist, so checks (a)
+and (c) were graceful no-ops. Story 2.3 (2026-06-21) landed `clause_versions` (check (c)
+acquired teeth) and the v1 seed (check (a) acquired teeth) — data-driven, with NO code
+change to this gate. The text that said "no-op until Epic 2" was corrected by Story 14.5.
 
 ## The `v1_only` flag model + how the v2 flip is admitted
 
@@ -77,9 +82,22 @@ auditable config change (mirroring how `fr-100-non-add.yaml`'s `allow: []` is th
 escape hatch). While `v1_only`, an insert may only carry a `v1_permitted` value
 (`pool`); a `reserve` tag is a finding.
 
-The v2 flip — `v1_only: false`, admitting `reserve`-tagged rules — requires a
-**trustee-attested ADR per Story 14.7** (capability-bar update) + the continuous-gate
-**final closure recorded at Story 14.5**. It is **not** a code change to this gate.
+**Since Story 14.5 this config is not the only enforcer.** The runtime refuses `reserve` too: the
+domain constant `V1_PERMITTED_BENEFIT_MECHANISMS` (a 422 `niyamavali.benefit_mechanism_not_permitted` on
+the draft / publish API, and `planCycleSpawn`) and migration 0238's three CHECKs (`clause_versions`,
+`clause_drafts`, `pools`). An amendment may also not change a clause's mechanism (422
+`niyamavali.benefit_mechanism_immutable` + the replaced immutability trigger) — a v1-era guard the v2
+design may keep or lift.
+
+**The v2 flip** — `v1_only: false`, admitting `reserve`-tagged rules — is therefore NOT this field alone:
+the same change must widen the domain constant (`v1-permitted-lockstep.test.ts` goes red until it does)
+and drop migration 0238's CHECKs in a new migration. Its trigger is the Durghatana Sahayata activation;
+its instrument a trustee-attested ADR (⛔ a capability-bar entry — `capability-bar.ts` refuses any entry
+naming `benefit_mechanism`); its owner is **UNASSIGNED** (no activation story exists; Story 14.7 does not
+carry it). Ratified ADR-0015 §6 names Story 14.5 as the flipper and its Migration path says the flip
+alone admits `reserve`; both are put to the Trustee Panel by
+`_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-12-14-5-trust-paid-rules-switch.md`
+(unanswered at Story 14.5's build).
 
 ## Precision-scoping IS the self-green invariant
 
@@ -89,8 +107,8 @@ The four keywords (`benefit_mechanism`, `pool`, `reserve`,
 1.16a/b/c/d story files — and this gate's own test fixtures + `benefit-mechanism.yaml`
 (which _lists_ the mechanisms). **None of those are rule records.**
 
-So the gate reads **only**: the declared `rule_sources` (seed/fixture globs — empty at
-v1) + migration `*.sql` for the configured tables + the drizzle snapshot + the enum
+So the gate reads **only**: the declared `rule_sources` (seed/fixture globs — the
+Niyamavali seed since Story 2.3) + migration `*.sql` for the configured tables + the drizzle snapshot + the enum
 file. It **never** globs the repo root / `_bmad-output/**` / `docs/**` / every
 `**/*.md` / `sprint-status.yaml` / its own `scripts/benefit-mechanism/**` fixtures /
 `benefit-mechanism.yaml`. Self-green is **designed in via scope**, not luck — the gate
@@ -120,19 +138,20 @@ PR base ref. ⇒ **NO `fetch-depth: 0`**, no `GITHUB_BASE_REF`, no merge-base �
 gates, **NOT** the **`friction-budget`** gate (whose `fetch-depth: 0` exists only for
 its declaration facet's genuine base-ref diff).
 
-## Relationship to Story 14.5
+## Relationship to Story 14.5 — closed
 
-**1.16d installs the gate; it runs continuously on every PR across Epic 2 + downstream
-consumers.** **Story 14.5** (FR-100 `benefit_mechanism` Tag Verification — Continuous
-CI Gate Final Closure, epics L4314-4329) records the final verification (gate ran
-across Epic 2+, every v1 rule `pool`, `reserve` tags zero v1 rules) and confirms the
-gate persists post-v1 as a permanent governance gate — then **flips `v1_only: false`**
-at v2 (trustee-attested ADR per Story 14.7). 1.16d installs; 14.5 closes. The
-14.5↔1.16d pairing mirrors 14.4↔1.16c.
+1.16d installed the gate; **Story 14.5 closed it**: see
+`_bmad-output/research/fr-100-benefit-mechanism-tag-verification.md` (+ `-evidence/`). That
+document records the gate's CI history exactly as strong as it is — GitHub ran ⛔ workflow from
+2026-06-11 to 07-28 and ⛔ `ci.yml` run from 2026-07-29 16:12Z to 07-31 04:04Z, so "it ran on every PR"
+is ⛔ claimed for those windows; from 2026-10-12 `ci.yml` skips DOCS-ONLY changes — plus the
+final-state proof (a migrated + seeded database holds only `pool`) and the runtime enforcement above.
+The gate stays, `v1_only: true`; the flip is ⛔ 14.5's (see the section above). The 14.5↔1.16d
+pairing mirrors 14.4↔1.16c.
 
 ## Running locally
 
 ```sh
 pnpm benefit:test   # unit tests (pure engine: 3 checks + extractors + config parse)
-pnpm benefit:check  # the gate (green-with-teeth: enum matches; 0 rule records / no rule table → no-op)
+pnpm benefit:check  # the gate (enum matches; every rule record in migrations + the v1 seed is pool)
 ```

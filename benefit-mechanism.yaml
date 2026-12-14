@@ -18,20 +18,24 @@ version: 1
 # (Hook 2, non-add): Hook 2 asserts ZERO forbidden artifacts exist; Hook 1 (here)
 # asserts EVERY rule record carries a valid `benefit_mechanism`, v1 only `pool`.
 #
-# NO-OP UNTIL EPIC 2: there are zero rules in v1 (the registry is Story 2.3). So
-# the rule-record tag scan + the schema-column check are graceful no-ops until
-# Epic 2 lands the `clause_versions` table + seeds R5/R7/R8/R9/R10 as `pool` and
-# populates seed_globs / fixture_globs — the gate grows teeth surface-by-surface
-# with NO code change (data-driven, mirroring fr-100-non-add.yaml's empty allow).
-# The enum-definition cross-check has TEETH NOW (it asserts the shipped
-# BenefitMechanism z.enum is exactly `mechanisms`). See scripts/benefit-mechanism/README.md.
+# ENFORCING since Story 2.3 (at 1.16d the rule-record tag scan + the schema-column
+# check were graceful no-ops — the registry did not exist yet): Story 2.3 landed
+# `clause_versions` and seeded the v1 rules as `pool`, and the gate grew teeth with
+# NO code change (data-driven). Corrected by Story 14.5, which also recorded that
+# this gate reads SOURCE FILES only — the runtime is guarded separately (below).
+# See scripts/benefit-mechanism/README.md.
 #
-# v2-FLIP GOVERNANCE: flipping `v1_only: false` (admitting reserve-tagged rules)
-# requires a trustee-attested ADR per Story 14.7 (capability-bar update) + the
-# continuous-gate final-closure recorded at Story 14.5 (gate ran across Epic 2+,
-# every v1 rule `pool`, `reserve` tags zero v1 rules). `v1_only` is a versioned,
-# reviewable field here so the v2 flip is an auditable config change — exactly how
-# fr-100-non-add.yaml's `allow: []` is the v2 escape hatch.
+# v2-FLIP GOVERNANCE (Story 14.5): `v1_only` stays true. Since 14.5 the runtime
+# refuses `reserve` too — the domain constant V1_PERMITTED_BENEFIT_MECHANISMS (a 422)
+# and migration 0238's CHECKs on clause_versions / clause_drafts / pools — so the
+# flip is NOT this field alone: the same change widens that constant (the lockstep
+# test pins it to `v1_permitted` while v1_only, to `mechanisms` after) and drops the
+# CHECKs. Trigger: the Durghatana Sahayata activation; instrument: a
+# trustee-attested ADR (⛔ a capability-bar entry — capability-bar.ts refuses one
+# naming benefit_mechanism); owner: UNASSIGNED. Ratified ADR-0015 §6 names Story
+# 14.5 as the flipper; that assignment is put to the Trustee Panel (routing note
+# 2026-12-12, 14-5-trust-paid-rules-switch). `v1_only` stays a versioned,
+# reviewable field so the flip is an auditable config change.
 # ─────────────────────────────────────────────────────────────────────────────
 mechanisms: [pool, reserve] # the full enum width — reserve ships so v2 adds without re-tagging
 v1_only: true # realizes the BENEFIT_MECHANISM_V1_ONLY build flag (epics L1356/L1358)

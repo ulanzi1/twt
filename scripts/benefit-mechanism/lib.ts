@@ -16,9 +16,9 @@
 //
 // Three pure checks, each takes already-read content / parsed JSON + the parsed
 // config and returns Finding[]:
-//   (a) validateRuleRecords  — rule-record tag scan (no-op until Epic 2 seeds rules)
-//   (b) checkEnumDefinition  — enum-definition cross-check (TEETH NOW)
-//   (c) scanRuleTableColumns — rule-table schema-column check (no-op until Story 2.3)
+//   (a) validateRuleRecords  — rule-record tag scan (enforcing since Story 2.3 seeded rules)
+//   (b) checkEnumDefinition  — enum-definition cross-check (enforcing since 1.16d)
+//   (c) scanRuleTableColumns — rule-table schema-column check (enforcing since Story 2.3)
 // plus the structured extractors (extractFromSqlInserts / extractFromJsonSeed)
 // that turn migration / seed / fixture content into RuleRecord[] for check (a).
 
@@ -28,13 +28,13 @@ import { parse as parseYaml } from 'yaml';
 // Config — benefit-mechanism.yaml (AC-1)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Where rule records will live. Only the globs are empty at v1; `tables` is set from day one. */
+/** Where rule records live. `tables` was set from day one; `seed_globs` since Story 2.3. */
 export interface RuleSources {
   /** Registry table(s) the schema-column check (c) enforces the tag column on (`clause_versions`). */
   tables: string[];
-  /** Globs for seed rule records (empty at v1; Epic 2 / Story 2.3 populates). */
+  /** Globs for seed rule records (the Niyamavali seed since Story 2.3). */
   seedGlobs: string[];
-  /** Globs for rule fixtures (empty at v1; Epic 2 populates). */
+  /** Globs for rule fixtures (empty — the seed is the teeth source). */
   fixtureGlobs: string[];
 }
 
@@ -186,7 +186,7 @@ export interface RuleRecord {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Check (a) — rule-record tag scan (AC-2a). No-op at v1 (no rule records exist).
+// Check (a) — rule-record tag scan (AC-2a). Enforcing since Story 2.3 (the v1 seed).
 // ─────────────────────────────────────────────────────────────────────────────
 
 function recordLocation(record: RuleRecord): string {
@@ -340,7 +340,7 @@ function tableHasBenefitMechanismColumn(table: unknown): boolean {
 /**
  * When a declared `rule_sources.tables` table appears in the latest drizzle
  * snapshot, assert it carries the `benefit_mechanism` column (the Story 2.3
- * NOT-NULL enum). An absent table → no finding (no-op until Story 2.3 lands it).
+ * NOT-NULL enum). An absent table → no finding (the case before Story 2.3 landed it).
  */
 export function scanRuleTableColumns(snapshot: unknown, config: BenefitMechanismConfig): Finding[] {
   const tables = snapshotTables(snapshot);
@@ -362,7 +362,7 @@ export function scanRuleTableColumns(snapshot: unknown, config: BenefitMechanism
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Structured rule-record extractors (AC-2). No-op at v1 (no rule sources exist).
+// Structured rule-record extractors (AC-2). The .sql extractor reads the v1 seed since Story 2.3.
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** A migration / fixture SQL file's raw DDL+DML. */
@@ -465,8 +465,10 @@ function parseSqlValueTuple(
  *   - multi-row VALUES: `VALUES (r1), (r2), ...`
  *   - string literals with embedded `)` or commas via a proper tuple tokeniser
  *   - multi-line INSERT statements
- * Only tables in `config.ruleSources.tables` are scanned. At v1 there are no
- * inserts into the rule table → finds nothing (no-op).
+ * Only tables in `config.ruleSources.tables` are scanned. Since Story 2.3 the
+ * Niyamavali seed's INSERTs supply the records (23 at Story 14.5; no migration
+ * inserts a clause). ⚠ Not parsed: an INSERT with no column list, INSERT … SELECT,
+ * dynamic EXECUTE (Story 14.5 F3 — recorded; migration 0238's CHECKs cover them).
  */
 export function extractFromSqlInserts(
   sqlFiles: SqlFile[],
@@ -566,8 +568,8 @@ function jsonCandidates(doc: unknown): Record<string, unknown>[] {
 /**
  * Extract rule records from JSON seed / fixture files. Each candidate record
  * yields a RuleRecord carrying whatever `benefit_mechanism` it declares (undefined
- * if absent → check (a) flags the missing tag). At v1 the seed/fixture globs are
- * empty → this is never called with content (no-op).
+ * if absent → check (a) flags the missing tag). No `.json` rule source is declared
+ * today (the seed is `.sql`) → this is called with no content.
  */
 export function extractFromJsonSeed(
   jsonFiles: JsonSeedFile[],

@@ -1,11 +1,16 @@
 # Trustee Panel routing note — who switches on rules for trust-paid help, and whether they may be locked out until then
 
-> **Status: WRITTEN 2026-12-12, ⛔ SENT.** Written for Story 14.5 (the final check of the rule-type safeguard, FR-100), at BigDev's choice
-> during the story's validation (D7: *"Panel note (Recommended)"*).
+> **Status: WRITTEN 2026-12-12; REFRESHED 2026-12-14 for sending; ⛔ SENT** — BigDev sends it. Written for Story 14.5 (the final check of
+> the rule-type safeguard, FR-100), at BigDev's choice during the story's validation (D7: *"Panel note (Recommended)"*).
 > ⭐ **Nothing is live.** The system is not in production.
-> **Before it is sent, one thing is owed:** the commands in E4 are run on the tip the note is sent from; an empty result is a finding.
-> E4 was run at writing (2026-12-12, on `ef148492` + this file): every command returned what its comment expects; two commands were
-> corrected after a first run (a quote that added emphasis the log does not carry; a count that included comment lines).
+> **E4 re-run 2026-12-14** on the story branch (`05a3da9d`) and on `origin/main` (`d57ef856`): every command returned what its comment
+> expects (three commands are expected to differ between the two — marked in E4). Two commands were corrected at the first writing (a
+> quote that added emphasis the log does not carry; a count that included comment lines) and two more at the refresh (an expectation for
+> "later rulings" that was written before it was run, and a control count that was a guess — both fixed by running them). No ruling since 12 December touches this
+> question (the newest entries, to `-590`, are about other stories).
+> **What changed since the first writing — and why you may read the lock in two tenses:** the lock this note asks about is now **built on
+> the story's branch** (reviewed twice, full local check 42 of 42) but **not yet landed**; on the version that is current today the draft
+> form still offers *"Reserve (trust-paid)"*. Every "today" below says which.
 > This note carries ⛔ member-facing or worker-facing words, so there is ⛔ Hindi to read before sending.
 
 ## §0 — the gate
@@ -44,8 +49,9 @@ assigned to a named story. Q2 changes what that record says the launch needs.
 
 **Accident assistance has no launch story.** Nothing in the plan builds it, so the story you named (14.5) has nothing to switch on, and
 the story the record names for the launch's trustee sign-off (14.7) covers five other subjects and not this one. Until a launch exists,
-the switch has no owner — and, today, a Pariwar admin with permission to amend the Niyamavali can pick *"Reserve (trust-paid)"* in the
-draft form and publish such a rule; the system would then apply it to members like any pool rule.
+the switch has no owner — and, on the version that is current today, a Pariwar admin with permission to amend the Niyamavali can pick
+*"Reserve (trust-paid)"* in the draft form and publish such a rule; the system would then apply it to members like any pool rule. (The lock
+this note asks about is built on the story's branch and not yet landed.)
 
 ---
 
@@ -77,17 +83,20 @@ If you prefer the record unchanged, Q2 B keeps it word for word, at the cost of 
 - **T1 — an existing rule's kind is frozen.** We also stop an amendment from turning an existing pool rule into a trust-paid one (or back).
   In the first version this changes nothing anyone can see — every rule is a pool rule. It is recorded as a first-version safeguard that
   the accident-assistance design may keep or lift; ⛔ a permanent rule.
-- **T2 — the safeguard's history has gaps.** The check has run on GitHub since 29 July with no failure ever recorded; for the weeks
-  GitHub ran nothing (11 June – 28 July, the 30 July day), the record is the developer's own local runs — the same gaps you were told of for
-  the sibling safeguard (Story 14.4).
+- **T2 — the safeguard's history has gaps.** Since 29 July the check has run on GitHub on 569 runs and has never failed there (8 runs
+  were cancelled, each replaced seconds later by one that passed). Before that, GitHub ran nothing from 11 June to 28 July; the stand-in
+  record is the developer's own local-run ledger, and it says the check ran for **51 of the 105 changes merged in those weeks**, says
+  nothing for 52, and 2 more are vouched for after the fact. Two shorter stretches also had no run: 29–31 July (three changes were merged
+  with none) and 12–20 November (nothing was merged). These are the same kind of gaps you were told of for the sibling safeguard (Story 14.4).
 
 ---
 
 # What is at stake right now
 
-- **Live today:** nothing. The system is not in production.
-- **Blocked:** nothing. The lock is built now, because it enforces what you ratified in June; if you choose Q2 B it is taken out before
-  the story closes. Only the story's records of this change wait for your answer.
+- **Live today:** nothing. The system is not in production. (On the current version the *"Reserve (trust-paid)"* choice is still in the
+  draft form; no trust-paid rule exists — every rule is a pool rule.)
+- **Blocked:** nothing. The lock is built now, on the story's branch, because it enforces what you ratified in June; if you choose Q2 B it
+  is taken out before the story closes. Only the story's records of this change wait for your answer.
 - **If nothing is decided:** the record keeps naming Story 14.5 for a switch it cannot flip, and the lock stands on our reading alone.
 
 ---
@@ -97,7 +106,12 @@ If you prefer the record unchanged, Q2 B keeps it word for word, at the cost of 
 - **Earlier versions of this question:** none. On 21 August (`-144`) you said a NEW kind of rule label was not authorised; that was a
   different question (a third label for publication clauses), and it is not relied on here.
 - **Corrected in this note:** the story first treated both changes as the author's to record. A check against this template's gate
-  (which gives a change to ratified text to the Panel) moved them here before the note was written.
+  (which gives a change to ratified text to the Panel) moved them here before the note was written. **Corrected again on 14 December,
+  before sending:** (1) T2 first said the weeks GitHub ran nothing are covered by *"the developer's own local runs"* — a review of the
+  story's evidence showed that record covers about half of those changes, and it now says so with the numbers (51 / 52 / 2); (2) the
+  "today" sentences were true of the version current on 12 December and are now split between what is current and what the branch builds;
+  (3) the code evidence (E3) is kept as first written and a second list (E3b) added for the branch. Two full reviews of the build found
+  nothing that changes either question or either option.
 - **Still uncertain:** whether you see the launch's two steps (Q2 A) as a change at all — the June record says the switch is "never a
   gate code change", and lifting the lock is a database change, not a change to the check. We have treated it as a change, to be safe.
 
@@ -108,9 +122,9 @@ If you prefer the record unchanged, Q2 B keeps it word for word, at the cost of 
 In June you agreed that the first version of the app would only carry rules about the members' shared pool, and that rules for help paid
 by the Trust itself — accident assistance — would be switched on later, deliberately, with trustee sign-off. The record named Story 14.5
 to flip that switch. But accident assistance has not been planned, so 14.5 cannot flip it; we suggest the switch belongs to the future
-accident-assistance launch, marked as unassigned until someone plans it. We also found that, today, an admin could publish a trust-paid
-rule through the draft form by choosing it from a list. We suggest locking that out until the launch, which means the launch will have to
-lift the lock as well as flip the switch.
+accident-assistance launch, marked as unassigned until someone plans it. We also found that, on the version current today, an admin could publish
+a trust-paid rule through the draft form by choosing it from a list. We suggest locking that out until the launch, which means the launch will have to
+lift the lock as well as flip the switch. The lock is already built, waiting to land; if you would rather not have it, we take it out.
 
 Nothing is live. If this summary and the evidence below disagree, the evidence is the record.
 
@@ -164,6 +178,18 @@ Nothing is live. If this summary and the evidence below disagree, the evidence i
 - `BENEFIT_MECHANISM_V1_ONLY` / `v1_only` is read only by the CI gate (`scripts/benefit-mechanism/`) — ⛔ at runtime.
 - The seed: 23 rules in `packages/domain/seed/niyamavali-v1-clauses.sql`, all `'pool'`.
 
+## E3b — What the code does on the story's branch (traced 2026-12-14 at `05a3da9d`; code `342aef09` and earlier)
+
+- The draft form no longer offers the trust-paid choice (`git grep 'value="reserve"'` on the branch: no hit; on `origin/main`: 1 hit, line 196).
+- A trust-paid value on a new rule is refused with a designed message (HTTP 422, code `niyamavali.benefit_mechanism_not_permitted`); an
+  amendment that tries to change a rule's kind is refused likewise (`niyamavali.benefit_mechanism_immutable`) — both before anything is
+  written, and the publish step checks **before** the audit line is written, so a refused publish leaves no audit line.
+- The database refuses it too: three named CHECKs (`clause_versions`, `clause_drafts`, `pools`, migration `0238`) and the immutability
+  trigger now also covers the rule's kind. Migration `0238` also refuses to apply, with a message naming the table and count, in any
+  environment that already holds a non-pool row; none is known.
+- The CI gate and the code share one pinned list of what v1 may write; `v1_only` stays `true`, so nothing here flips the switch.
+- Full local check (`ci:local`) 42 of 42 at `265c76a8` on a fresh database; two earlier runs that day were red for a test-database name, not code.
+
 ## E4 — Commands to re-verify every claim
 
 ```
@@ -175,9 +201,18 @@ grep -n 'widening is NOT authorised by this entry' .decision-log.md             
 grep -n '^### Story.*Durghatana' _bmad-output/planning-artifacts/epics.md         # expect NO output: no launch story (the negative claim)
 grep -n '^  14-' _bmad-output/implementation-artifacts/sprint-status.yaml          # expect rows 14-1 … 14-7 only
 grep -n "benefit_mechanism" packages/domain/src/feature-flags/capability-bar.ts
-grep -n 'value="reserve"' apps/admin/src/modules/niyamavali-admin/DraftForm.tsx
-grep -n 'benefitMechanism' apps/api/src/modules/rules/index.ts
-grep -n 'benefitMechanism ?? prior' packages/domain/src/niyamavali/write.ts
+git grep -n 'value="reserve"' origin/main -- apps/admin/src/modules/niyamavali-admin/DraftForm.tsx   # expect 1 hit (the live form)
+git grep -n 'value="reserve"' HEAD -- apps/admin/src/modules/niyamavali-admin/DraftForm.tsx          # expect NO output on the branch (the lock)
+git grep -n 'assertDraftBenefitMechanismPublishable' origin/main -- apps/api/src/modules/rules/index.ts  # expect NO output (no guard live)
+git grep -n 'assertDraftBenefitMechanismPublishable' HEAD -- apps/api/src/modules/rules/index.ts          # expect 1 hit (the publish precondition)
+git grep -n 'benefitMechanism ?? prior' origin/main -- packages/domain/src/niyamavali/write.ts   # expect 1 hit (E3: stored as given, live)
+git grep -c 'benefit_mechanism_v1_ck' origin/main -- packages/domain/migrations   # expect NO output (no CHECK live)
+git grep -c 'benefit_mechanism_v1_ck' HEAD -- packages/domain/migrations          # expect 1 file (0238)
+# negative-claim CONTROL for the 'no launch story' line above: the same pattern must match real stories
+grep -c '^### Story 14' _bmad-output/planning-artifacts/epics.md                  # expect 7 (so an empty Durghatana result is not a typo)
+# later rulings (the log is newest-first; read the top of origin/main's)
+git show origin/main:.decision-log.md | sed -n '1,314p' | grep -n -i 'ADR-0015\|Story 14\.5\|trust-paid'   # expect NO output (an empty result here is the claim)
+git show origin/main:.decision-log.md | sed -n '1,314p' | grep -c '^### Decision 2026-12-1[2-3]'                # CONTROL: expect 9 at `d57ef856` (lines 1-314 end at the first 2026-12-11 entry; a moved log changes both numbers — re-derive, do not trust)
 grep -c "'niy\." packages/domain/seed/niyamavali-v1-clauses.sql                    # expect 23 rules
 grep -vE '^\s*--' packages/domain/seed/niyamavali-v1-clauses.sql | grep -c "'pool'"  # expect 23 (comment lines excluded)
 grep -c "'reserve'" packages/domain/seed/niyamavali-v1-clauses.sql                  # expect 0

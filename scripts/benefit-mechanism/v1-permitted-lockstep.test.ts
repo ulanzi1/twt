@@ -9,7 +9,8 @@
 //
 // ⇒ the v2 flip (setting `v1_only: false`) goes RED here until the constant is widened in the same change —
 // and that change must also drop migration 0238's three CHECKs (the migration header says so). The flip is
-// ⛔ Story 14.5's: its owner is unassigned and put to the Trustee Panel (routing note of 2026-12-12).
+// the accident-assistance launch's, ⛔ Story 14.5's: Decision 2026-12-14-591 (the Trustee Panel, Q1 A, Q2 A);
+// its owner is unassigned.
 //
 // The domain file is loaded by relative path (the scripts/governance-boundary precedent); it imports only
 // drizzle-orm and a sibling schema file.

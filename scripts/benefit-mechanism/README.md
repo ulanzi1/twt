@@ -94,10 +94,11 @@ the same change must widen the domain constant (`v1-permitted-lockstep.test.ts` 
 and drop migration 0238's CHECKs in a new migration. Its trigger is the Durghatana Sahayata activation;
 its instrument a trustee-attested ADR (⛔ a capability-bar entry — `capability-bar.ts` refuses any entry
 naming `benefit_mechanism`); its owner is **UNASSIGNED** (no activation story exists; Story 14.7 does not
-carry it). Ratified ADR-0015 §6 names Story 14.5 as the flipper and its Migration path says the flip
-alone admits `reserve`; both are put to the Trustee Panel by
-`_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-12-14-5-trust-paid-rules-switch.md`
-(unanswered at Story 14.5's build).
+carry it). Ratified ADR-0015 §6 named Story 14.5 as the flipper and its Migration path said the flip
+alone admits `reserve`; the Trustee Panel superseded both (Decision `2026-12-14-591`, Q1 A, Q2 A — answering
+`_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-12-14-5-trust-paid-rules-switch.md`):
+the flip is the accident-assistance launch's, by its own trustee-signed record, and the lock stands until then.
+ADR-0015's own text is unedited.
 
 ## Precision-scoping IS the self-green invariant
 
@@ -146,7 +147,7 @@ document records the gate's CI history exactly as strong as it is — GitHub ran
 2026-06-11 to 07-28 and ⛔ `ci.yml` run from 2026-07-29 16:12Z to 07-31 04:04Z, so "it ran on every PR"
 is ⛔ claimed for those windows; from 2026-10-12 `ci.yml` skips DOCS-ONLY changes — plus the
 final-state proof (a migrated + seeded database holds only `pool`) and the runtime enforcement above.
-The gate stays, `v1_only: true`; the flip is ⛔ 14.5's (see the section above). The 14.5↔1.16d
+The gate stays, `v1_only: true`; the flip is the accident-assistance launch's, ⛔ 14.5's (see the section above). The 14.5↔1.16d
 pairing mirrors 14.4↔1.16c.
 
 ## Running locally

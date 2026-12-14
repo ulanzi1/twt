@@ -431,7 +431,8 @@ jobs:
     # yet). Story 14.5 recorded the final-state closure (research doc
     # fr-100-benefit-mechanism-tag-verification.md) and added the runtime half
     # (migration 0238's CHECKs + the domain's 422 guards); it does NOT flip v1_only —
-    # the flip's owner is unassigned (see scripts/benefit-mechanism/README.md).
+    # the flip is the accident-assistance launch's, owner unassigned (Decision
+    # 2026-12-14-591; see scripts/benefit-mechanism/README.md).
     # This job's wiring is pinned by scripts/benefit-mechanism/ci-wiring.test.ts. `scripts/`
     # is not a workspace → the job runs `pnpm benefit:test` explicitly (mirror
     # schema:test); no turbo.json entry (a repo-root tsx script is not a turbo task).

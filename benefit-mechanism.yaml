@@ -32,10 +32,11 @@ version: 1
 # test pins it to `v1_permitted` while v1_only, to `mechanisms` after) and drops the
 # CHECKs. Trigger: the Durghatana Sahayata activation; instrument: a
 # trustee-attested ADR (⛔ a capability-bar entry — capability-bar.ts refuses one
-# naming benefit_mechanism); owner: UNASSIGNED. Ratified ADR-0015 §6 names Story
-# 14.5 as the flipper; that assignment is put to the Trustee Panel (routing note
-# 2026-12-12, 14-5-trust-paid-rules-switch). `v1_only` stays a versioned,
-# reviewable field so the flip is an auditable config change.
+# naming benefit_mechanism); owner: UNASSIGNED. Ratified ADR-0015 §6 named Story
+# 14.5 as the flipper; the Trustee Panel superseded that (Decision
+# 2026-12-14-591, Q1 A, Q2 A): the flip is the accident-assistance launch's, by
+# its own trustee-signed record, and the lock stands until then. `v1_only` stays
+# a versioned, reviewable field so the flip is an auditable config change.
 # ─────────────────────────────────────────────────────────────────────────────
 mechanisms: [pool, reserve] # the full enum width — reserve ships so v2 adds without re-tagging
 v1_only: true # realizes the BENEFIT_MECHANISM_V1_ONLY build flag (epics L1356/L1358)

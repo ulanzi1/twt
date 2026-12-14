@@ -68,8 +68,8 @@ export const benefitMechanismEnum = pgEnum('benefit_mechanism', ['pool', 'reserv
  * ⚠ LOCKSTEP, pinned by `scripts/benefit-mechanism/v1-permitted-lockstep.test.ts`: while
  * `benefit-mechanism.yaml` holds `v1_only: true` this equals its `v1_permitted`; once `v1_only` is
  * false it must equal `mechanisms`. So the v2 flip goes red until this constant is widened too — and
- * the same change must drop migration 0238's CHECKs. The flip is ⛔ Story 14.5's (its owner is
- * unassigned; the Panel routing note of 2026-12-12 asks who holds it).
+ * the same change must drop migration 0238's CHECKs. The flip is the accident-assistance launch's,
+ * ⛔ Story 14.5's (Decision 2026-12-14-591, the Trustee Panel's Q1 A, Q2 A; its owner is unassigned).
  */
 export const V1_PERMITTED_BENEFIT_MECHANISMS = ['pool'] as const satisfies readonly (
   | 'pool'

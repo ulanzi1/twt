@@ -24,6 +24,10 @@ describe('DraftForm — v1 offers only pool rules (Story 14.5)', () => {
 describe('publishErrorGuidance — the two benefit_mechanism refusals (Story 14.5)', () => {
   it('names a next step for not_permitted and immutable', () => {
     expect(publishErrorGuidance('niyamavali.benefit_mechanism_not_permitted')).toMatch(/pool/i);
-    expect(publishErrorGuidance('niyamavali.benefit_mechanism_immutable')).toMatch(/new clause/i);
+    // CR2-P1: the immutable copy must not point at a "new clause" of the other kind — in v1 that kind is the
+    // one the not_permitted refusal says cannot be written.
+    const immutable = publishErrorGuidance('niyamavali.benefit_mechanism_immutable');
+    expect(immutable).toMatch(/cannot change what kind of rule/i);
+    expect(immutable).not.toMatch(/new clause/i);
   });
 });

@@ -26,9 +26,36 @@
 -- the flip's owner (ADR-0015 §6 names Story 14.5, which has nothing to switch on) are put to the Trustee Panel by
 -- `trustee-panel-routing-note-2026-12-12-14-5-trust-paid-rules-switch.md` (unanswered at this commit).
 --
+-- (c) PREFLIGHT (first statement): a `DO` block counts non-`pool` rows in the three tables and raises one error naming them,
+--     so an environment holding a pre-0238 `reserve` row fails with a pointer, ⛔ a bare 23514 on the first ADD CONSTRAINT.
+--
 -- Pools: `pools_state_write_guard` (BEFORE INSERT OR UPDATE, 0071) answers first unless `app.pool_state_writer = 'on'`; with it on,
 -- a `reserve` row meets the CHECK (23514).
 
+DO $$
+DECLARE
+  offenders text := '';
+  n bigint;
+BEGIN
+  -- Preflight (14.5-CR2-P3): fail LOUD, naming the table and the count, before the first ADD CONSTRAINT. Before this
+  -- migration the admin form and the API could store `reserve`; an environment other than the one the story read
+  -- (a restored dump, a staging copy) may hold one. ⛔ NOT `NOT VALID` — that would leave the guarantee unproven.
+  -- At this point 0015's trigger does not yet guard `benefit_mechanism`, so a stray row can still be re-tagged by UPDATE;
+  -- once this migration has run it cannot (the replaced trigger below).
+  -- ⚠ Counts the rows VISIBLE to the migrating role. `clause_versions` / `clause_drafts` are FORCE ROW LEVEL SECURITY, so a role
+  -- that neither is a superuser nor bypasses RLS may see fewer — then the ADD CONSTRAINT below remains the backstop (a 23514,
+  -- as before this preflight). ⛔ Not run against a database holding a `reserve` row at authoring.
+  SELECT count(*) INTO n FROM clause_versions WHERE benefit_mechanism <> 'pool';
+  IF n > 0 THEN offenders := offenders || format(' clause_versions=%s', n); END IF;
+  SELECT count(*) INTO n FROM clause_drafts WHERE benefit_mechanism <> 'pool';
+  IF n > 0 THEN offenders := offenders || format(' clause_drafts=%s', n); END IF;
+  SELECT count(*) INTO n FROM pools WHERE benefit_mechanism <> 'pool';
+  IF n > 0 THEN offenders := offenders || format(' pools=%s', n); END IF;
+  IF offenders <> '' THEN
+    RAISE EXCEPTION '0238: non-pool benefit_mechanism rows exist (%) — v1 holds only pool rules (ADR-0015); remove or re-tag them before migrating', trim(offenders);
+  END IF;
+END
+$$;--> statement-breakpoint
 ALTER TABLE "clause_versions" ADD CONSTRAINT "clause_versions_benefit_mechanism_v1_ck" CHECK (benefit_mechanism = 'pool');--> statement-breakpoint
 ALTER TABLE "clause_drafts" ADD CONSTRAINT "clause_drafts_benefit_mechanism_v1_ck" CHECK (benefit_mechanism = 'pool');--> statement-breakpoint
 ALTER TABLE "pools" ADD CONSTRAINT "pools_benefit_mechanism_v1_ck" CHECK (benefit_mechanism = 'pool');--> statement-breakpoint

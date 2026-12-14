@@ -30,7 +30,7 @@ function loadConfig(): BenefitMechanismConfig {
 }
 
 /** The set the domain constant must equal under a given config. */
-export function requiredDomainPermitted(config: Pick<BenefitMechanismConfig, 'v1Only' | 'v1Permitted' | 'mechanisms'>): string[] {
+function requiredDomainPermitted(config: Pick<BenefitMechanismConfig, 'v1Only' | 'v1Permitted' | 'mechanisms'>): string[] {
   return [...(config.v1Only ? config.v1Permitted : config.mechanisms)].sort();
 }
 
@@ -40,15 +40,17 @@ describe('V1_PERMITTED_BENEFIT_MECHANISMS × benefit-mechanism.yaml (Story 14.5 
     expect([...V1_PERMITTED_BENEFIT_MECHANISMS].sort()).toEqual(requiredDomainPermitted(config));
   });
 
-  it('today that set is exactly [pool] — v1_only is true (the flip is ⛔ performed)', () => {
-    const config = loadConfig();
-    expect(config.v1Only).toBe(true);
+  // Only meaningful while v1 holds. It is SKIPPED, not edited, once the flip sets `v1_only: false` — so a correct
+  // flip (yaml + constant + the migration dropping the CHECKs) turns the whole file green. (14.5-CR2-P2)
+  it.skipIf(!loadConfig().v1Only)('while v1_only is true, the permitted set is exactly [pool]', () => {
     expect([...V1_PERMITTED_BENEFIT_MECHANISMS]).toEqual(['pool']);
   });
 
-  it('the rule bites on the flip: with v1_only false the required set is every mechanism, so today\'s constant would be RED', () => {
+  it('the rule bites on the flip: v1_only false requires every mechanism, which is not the v1 set', () => {
+    // Pure — no reference to the live constant, so it stays green after a correct flip.
     const flipped = { ...loadConfig(), v1Only: false };
-    expect(requiredDomainPermitted(flipped)).toEqual(['pool', 'reserve']);
-    expect([...V1_PERMITTED_BENEFIT_MECHANISMS].sort()).not.toEqual(requiredDomainPermitted(flipped));
+    expect(requiredDomainPermitted(flipped)).toEqual([...flipped.mechanisms].sort());
+    expect(requiredDomainPermitted(flipped)).not.toEqual(['pool']);
+    expect(requiredDomainPermitted({ ...flipped, v1Only: true })).toEqual([...flipped.v1Permitted].sort());
   });
 });

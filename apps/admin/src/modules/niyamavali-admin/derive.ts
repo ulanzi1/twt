@@ -48,7 +48,7 @@ export function publishErrorGuidance(code: string): string | null {
     case 'niyamavali.benefit_mechanism_not_permitted':
       return "This version carries only pool rules (crowdfunded daan). A rule for help paid from the Trust's own funds cannot be written yet.";
     case 'niyamavali.benefit_mechanism_immutable':
-      return "An amendment cannot change what kind of rule a clause is. Keep the clause's current kind, or write a rule of the other kind as a new clause.";
+      return "An amendment cannot change what kind of rule a clause is. Keep the clause's current kind.";
     default:
       return null;
   }

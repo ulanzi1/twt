@@ -282,7 +282,7 @@ export class BenefitMechanismImmutableError extends Error {
   ) {
     super(
       `clause '${clauseId}' is a '${priorBenefitMechanism}' rule; an amendment cannot change its ` +
-        `benefit_mechanism to '${requestedBenefitMechanism}' — a rule of another kind is a new clause`,
+        `benefit_mechanism to '${requestedBenefitMechanism}'`,
     );
   }
 

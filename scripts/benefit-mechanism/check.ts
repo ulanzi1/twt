@@ -187,7 +187,7 @@ async function main(): Promise<void> {
     else {
       console.warn(
         `  ! Skipping ${rel}: only .sql and .json rule-source files are parsed ` +
-          `(declare .ts/.yaml seeds in rule_sources after Epic 2 establishes the seed shape)`,
+          `(rule_sources globs must match .sql or .json files; other extensions are not parsed)`,
       );
     }
   }

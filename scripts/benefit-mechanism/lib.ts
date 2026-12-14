@@ -312,7 +312,7 @@ export async function checkEnumDefinition(config: BenefitMechanismConfig): Promi
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Check (c) — rule-table schema-column check (AC-2c). No-op until Story 2.3.
+// Check (c) — rule-table schema-column check (AC-2c). Enforcing since Story 2.3.
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Enumerate `tables` from a parsed drizzle snapshot as `{ name, table }` pairs. */
@@ -348,7 +348,7 @@ export function scanRuleTableColumns(snapshot: unknown, config: BenefitMechanism
   for (const target of config.ruleSources.tables) {
     const targetLower = target.toLowerCase();
     const found = tables.find((t) => t.name.toLowerCase() === targetLower);
-    if (!found) continue; // table not yet in the snapshot → no-op (Story 2.3 not landed)
+    if (!found) continue; // table absent from the snapshot → no finding (present since Story 2.3)
     if (!tableHasBenefitMechanismColumn(found.table)) {
       findings.push({
         kind: 'schema-column',

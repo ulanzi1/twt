@@ -240,6 +240,16 @@ function translateCycleFreezeError(err: unknown): never {
       { live_exclusion: err.liveExclusion },
     );
   }
+  // ⭐ Story 14.1 (DL8, AC4) — a disaster window is active and this IST month's claims are already committed. The tx rolled
+  // back: ⛔ commit row, ⛔ pool spawn; the caller's catch writes the existing `admin_cycle_freeze.rejected` line. The trustee
+  // who pressed Commit is TOLD, in plain words — the waiting claims stay approved and go next month.
+  if (err instanceof claim.DisasterBudgetExhaustedError) {
+    throw new ConflictError(
+      `A disaster window allows ${err.monthlyClaimCap} claim(s) a month, and this month's are already committed. The ${err.waitingCount} approved claim(s) waiting stay approved and can be committed next month.`,
+      'cycle_freeze.disaster_budget_used',
+      { monthly_claim_cap: err.monthlyClaimCap, waiting_count: err.waitingCount },
+    );
+  }
   if (err instanceof claim.CommitIdOwnershipConflictError) {
     throw new ConflictError(
       'This commit_id was already used by a different actor',
@@ -429,6 +439,8 @@ export function createCycleFreezeHandlers(
         const ready_to_freeze = await Promise.all(pending.readyToFreeze.map(mapCase));
         const escalated = await Promise.all(pending.escalated.map(mapCase));
         const voted_pending_commit = await Promise.all(pending.votedPendingCommit.map(mapCase));
+        // ⭐ Story 14.1 (AC6) — the disaster-window pacing preview (null with no active window — N9).
+        const throttle = await claim.getCycleFreezeDisasterThrottle(tx.tx, ctx.pariwarId);
         ok = true;
         void reply.status(200);
         return {
@@ -437,6 +449,16 @@ export function createCycleFreezeHandlers(
           escalated,
           voted_pending_commit,
           reason_options: warnings === null ? [] : toReasonOptionsDto(warnings.options),
+          disaster_throttle:
+            throttle === null
+              ? null
+              : {
+                  window_id: throttle.windowId,
+                  monthly_claim_cap: throttle.monthlyClaimCap,
+                  committed_this_month: throttle.committedThisMonth,
+                  remaining: throttle.remaining,
+                  would_hold_claim_ids: throttle.wouldHoldClaimIds,
+                },
         };
       } finally {
         await closeScopeTx(tx, ok);
@@ -805,6 +827,9 @@ export function createCycleFreezeHandlers(
         trigger_delivered: triggerDelivered,
         committed_at: result.commit.committedAt.toISOString(),
         idempotent_replay: result.idempotentReplay,
+        // ⭐ Story 14.1 (DL8) — what a disaster window held back, read from the commit ROW (a replay reads it — ⛔ recomputed).
+        held_count: result.commit.heldClaimIds?.length ?? 0,
+        disaster_window_id: result.commit.disasterWindowId ?? null,
       };
     },
   };

@@ -187,6 +187,18 @@ export type CycleFreezePendingItem = z.output<typeof CycleFreezePendingItem>;
  * one) that the NEXT commit will act on — surfaced so the trustee can review the full committable set
  * before pressing Commit, not just the ones they voted on just now.
  */
+/** ⭐ Story 14.1 (AC6) — the disaster-window throttle on the pending view (a preview). */
+export const CycleFreezeDisasterThrottle = z
+  .object({
+    window_id: z.string().uuid(),
+    monthly_claim_cap: z.number().int().min(1),
+    committed_this_month: z.number().int().nonnegative(),
+    remaining: z.number().int().nonnegative(),
+    would_hold_claim_ids: z.array(z.string().uuid()),
+  })
+  .strict();
+export type CycleFreezeDisasterThrottle = z.output<typeof CycleFreezeDisasterThrottle>;
+
 export const CycleFreezePendingResponse = z
   .object({
     pariwar_id: z.string().uuid(),
@@ -195,6 +207,11 @@ export const CycleFreezePendingResponse = z
     voted_pending_commit: z.array(CycleFreezePendingItem),
     /** ⭐ Story 6.23b (EA7) — the Pariwar's ACTIVE warning reasons, ONCE per response (the generic first). */
     reason_options: z.array(ApprovalWarningReasonOption),
+    /**
+     * ⭐ Story 14.1 (AC6, DL10 iii) — the active disaster window's pacing, or null when none is active. `would_hold_claim_ids`
+     * is a PREVIEW of which approved claims the next commit would hold back (the commit, under its locks, decides).
+     */
+    disaster_throttle: CycleFreezeDisasterThrottle.nullable(),
   })
   .strict();
 export type CycleFreezePendingResponse = z.output<typeof CycleFreezePendingResponse>;
@@ -466,6 +483,13 @@ export const CycleFreezeCommitResponse = z
     committed_at: z.string(),
     /** True when this response reflects a re-submitted (idempotent) commit rather than a fresh one. */
     idempotent_replay: z.boolean(),
+    /**
+     * ⭐ Story 14.1 (DL8) — how many committable approved claims a disaster window HELD BACK in this commit (0 with no window).
+     * Held claims stay approved and are committed by a later commit. Read from the commit record (a replay reads it).
+     */
+    held_count: z.number().int().nonnegative(),
+    /** ⭐ Story 14.1 — the disaster window this commit was paced by, or null when none was active at the commit instant. */
+    disaster_window_id: z.string().uuid().nullable(),
   })
   .strict();
 export type CycleFreezeCommitResponse = z.output<typeof CycleFreezeCommitResponse>;

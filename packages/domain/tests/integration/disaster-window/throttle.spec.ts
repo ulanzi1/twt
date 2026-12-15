@@ -11,7 +11,7 @@ import { randomUUID } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
-import { DisasterBudgetExhaustedError, commitCycleFreeze } from '../../../src/claim/index.js';
+import { DisasterBudgetExhaustedError, commitCycleFreeze, getCycleFreezeDisasterThrottle } from '../../../src/claim/index.js';
 import type { Db } from '../../../src/db.js';
 import {
   computeDisasterBudget,
@@ -307,6 +307,38 @@ describe.skipIf(!hasDatabase)('the disaster-window throttle at the commit (live 
     expect([...out.committedClaimIds].sort()).toEqual([ids[2], ids[3], ids[4]].sort());
     expect(out.commit.disasterWindowId).toBeNull();
     expect(out.commit.heldClaimIds).toBeNull();
+  });
+
+  it('AC6 — the pending PREVIEW names what the next commit would hold; the commit then holds exactly that', async () => {
+    const { client, tx } = getTx();
+    const pid = await freshScope();
+    expect(await getCycleFreezeDisasterThrottle(tx, pid)).toBeNull();
+    const ids = await seedCommittable(client, pid, 5);
+    const w = await declare(tx, pid, 2);
+    const preview = await getCycleFreezeDisasterThrottle(tx, pid);
+    expect(preview).toEqual({
+      windowId: w.windowId,
+      monthlyClaimCap: 2,
+      committedThisMonth: 0,
+      remaining: 2,
+      wouldHoldClaimIds: [ids[2], ids[3], ids[4]],
+    });
+    const out = await commit(client, pid);
+    expect(out.commit.heldClaimIds).toEqual(preview!.wouldHoldClaimIds);
+    expect(await getCycleFreezeDisasterThrottle(tx, pid)).toMatchObject({ committedThisMonth: 2, remaining: 0, wouldHoldClaimIds: [ids[2], ids[3], ids[4]] });
+  });
+
+  it('AC6 — the preview applies the in-run one-payment-per-death rule (a later claim of a death it would commit is a skip, ⛔ a hold)', async () => {
+    const { client, tx } = getTx();
+    const pid = await freshScope();
+    const mid = toMemberId(randomUUID());
+    const a = await claimAt(client, pid, mid, 'state_trustee_approved');
+    const b = await claimAt(client, pid, mid, 'state_trustee_approved');
+    await setFiledAt(client, pid, a, new Date('2026-01-01T00:00:00Z'));
+    await setFiledAt(client, pid, b, new Date('2026-01-01T01:00:00Z'));
+    await declare(tx, pid, 1);
+    expect((await getCycleFreezeDisasterThrottle(tx, pid))!.wouldHoldClaimIds).toEqual([]);
+    expect((await commit(client, pid)).commit.heldClaimIds).toEqual([]);
   });
 
   it('a window not yet started (future effective_from) does not throttle', async () => {

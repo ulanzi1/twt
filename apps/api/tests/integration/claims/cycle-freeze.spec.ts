@@ -17,7 +17,7 @@
 import { randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 
-import { claim, ids, schema } from '@twt/domain';
+import { claim, disasterWindow, ids, schema } from '@twt/domain';
 import { createCapturingPoolSpawnTrigger, createThrowingPoolSpawnTrigger } from '@twt/jobs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -369,6 +369,8 @@ describe.skipIf(!hasDatabase)('State-Trustee cycle-freeze surface — E2E (:5433
     expect(pending.statusCode).toBe(200);
     const list = pending.json() as { ready_to_freeze: Array<{ claim_case_id: string }> };
     expect(list.ready_to_freeze.map((c) => c.claim_case_id)).toContain(claimCaseId);
+    // Story 14.1 (N9) — no window ⇒ the pending view carries `disaster_throttle: null`.
+    expect((pending.json() as { disaster_throttle: unknown }).disaster_throttle).toBeNull();
 
     // AC2 — approve vote → state_trustee_approved.
     const vote = await admin.client.inject({ method: 'POST', url: decisionUrl(pariwarId), payload: { claim_case_id: claimCaseId, action: 'approve' } });
@@ -385,10 +387,22 @@ describe.skipIf(!hasDatabase)('State-Trustee cycle-freeze surface — E2E (:5433
     await elevateCommit(admin.client);
     const committed = await admin.client.inject({ method: 'POST', url: commitUrl(pariwarId), payload: { commit_id: commitId } });
     expect(committed.statusCode).toBe(200);
-    const body = committed.json() as { committed_claim_ids: string[]; trigger_delivered: boolean; idempotent_replay: boolean };
+    const body = committed.json() as {
+      committed_claim_ids: string[];
+      trigger_delivered: boolean;
+      idempotent_replay: boolean;
+      held_count: number;
+      disaster_window_id: string | null;
+    };
     expect(body.committed_claim_ids).toContain(claimCaseId);
     expect(body.trigger_delivered).toBe(true);
     expect(body.idempotent_replay).toBe(false);
+    // Story 14.1 (DL8, N9) — no disaster window ⇒ nothing held, no window named; the exact key set of the strict response.
+    expect(body.held_count).toBe(0);
+    expect(body.disaster_window_id).toBeNull();
+    expect(Object.keys(body).sort()).toEqual(
+      ['actor_display', 'commit_id', 'committed_at', 'committed_claim_ids', 'disaster_window_id', 'held_count', 'idempotent_replay', 'pariwar_id', 'trigger_delivered'],
+    );
     expect(await claimState(claimCaseId)).toBe('approved');
 
     // AC5 — a re-submitted commit for the SAME commit_id is a no-op replay (needs a fresh elevation).
@@ -398,6 +412,63 @@ describe.skipIf(!hasDatabase)('State-Trustee cycle-freeze surface — E2E (:5433
     const rbody = replay.json() as { idempotent_replay: boolean; committed_claim_ids: string[] };
     expect(rbody.idempotent_replay).toBe(true);
     expect(rbody.committed_claim_ids).toContain(claimCaseId);
+  });
+
+  it('Story 14.1 (AC4, DL8) — under a disaster window (cap 1): the commit holds the rest (held_count); a second commit that month ⇒ 409 + admin_cycle_freeze.rejected', async () => {
+    const pariwarId = randomUUID();
+    const admin = await pariwarAdmin(pariwarId);
+    const a = await seedApprovedClaim(pariwarId);
+    const b = await seedApprovedClaim(pariwarId);
+    for (const c of [a, b]) {
+      const vote = await admin.client.inject({ method: 'POST', url: decisionUrl(pariwarId), payload: { claim_case_id: c.claimCaseId, action: 'approve' } });
+      expect(vote.statusCode).toBe(201);
+    }
+    // Declare a cap-1 window through the domain (two different accounts) — the route surface is Story 14.1's own module.
+    const scopeTx = await openScopeTx(deps, pariwarId);
+    let windowId = '';
+    try {
+      const at = await disasterWindow.readClockNow(scopeTx.tx);
+      const w = await disasterWindow.proposeDisasterWindow(scopeTx.tx, {
+        pariwarId: ids.pariwarId(pariwarId), actorId: randomUUID(), actorDisplay: 'Alice', disasterLabel: 'Flood API test',
+        effectiveFrom: at, expectedDurationMonths: 2, monthlyClaimCap: 1, reason: 'Many members died in the flood.',
+      });
+      await disasterWindow.confirmDisasterWindow(scopeTx.tx, { pariwarId: ids.pariwarId(pariwarId), windowId: w.windowId, actorId: randomUUID(), actorDisplay: 'Bob' });
+      windowId = w.windowId;
+      await closeScopeTx(scopeTx, true);
+    } catch (err) {
+      await closeScopeTx(scopeTx, false);
+      throw err;
+    }
+
+    await elevateCommit(admin.client);
+    const first = await admin.client.inject({ method: 'POST', url: commitUrl(pariwarId), payload: { commit_id: randomUUID() } });
+    expect(first.statusCode).toBe(200);
+    const fb = first.json() as { committed_claim_ids: string[]; held_count: number; disaster_window_id: string | null };
+    expect(fb.committed_claim_ids).toHaveLength(1);
+    expect(fb.held_count).toBe(1);
+    expect(fb.disaster_window_id).toBe(windowId);
+
+    td.auditSink.events.length = 0;
+    await elevateCommit(admin.client);
+    const second = await admin.client.inject({ method: 'POST', url: commitUrl(pariwarId), payload: { commit_id: randomUUID() } });
+    expect(second.statusCode).toBe(409);
+    const err = second.json() as { error: { code: string; message: string; details?: { monthly_claim_cap: number; waiting_count: number } } };
+    expect(err.error.code).toBe('cycle_freeze.disaster_budget_used');
+    expect(err.error.message).toMatch(/next month/);
+    expect(td.auditSink.events.some((e) => e.type === 'admin_cycle_freeze.rejected')).toBe(true);
+    expect(td.auditSink.events.some((e) => e.type === 'admin_cycle_freeze.committed')).toBe(false);
+    const held = fb.committed_claim_ids.includes(a.claimCaseId) ? b : a;
+    expect(await claimState(held.claimCaseId)).toBe('state_trustee_approved');
+    // AC6 — the pending view shows the pacing (a preview): the cap, this month's count, nothing left, and the held claim.
+    const pend = await admin.client.inject({ method: 'GET', url: pendingUrl(pariwarId) });
+    expect(pend.statusCode).toBe(200);
+    expect((pend.json() as { disaster_throttle: unknown }).disaster_throttle).toEqual({
+      window_id: windowId,
+      monthly_claim_cap: 1,
+      committed_this_month: 1,
+      remaining: 0,
+      would_hold_claim_ids: [held.claimCaseId],
+    });
   });
 
   // ── AC6 handler-level: the trigger fires post-commit + a failure never rolls back the freeze ──

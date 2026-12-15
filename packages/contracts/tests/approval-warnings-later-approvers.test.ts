@@ -159,7 +159,8 @@ describe('the read DTOs carry the block (EA7, RD11, RD20) — every field REQUIR
   it('CycleFreezePendingItem requires `approval_warnings`; the response carries `reason_options` ONCE', () => {
     expect(CycleFreezePendingItem.safeParse(pending).success).toBe(false);
     ok(CycleFreezePendingItem.safeParse({ ...pending, approval_warnings: SUMMARY }));
-    const response = { pariwar_id: CLAIM, ready_to_freeze: [], escalated: [], voted_pending_commit: [] };
+    // Story 14.1 (AC6) — `disaster_throttle` is REQUIRED (nullable) on the strict response.
+    const response = { pariwar_id: CLAIM, ready_to_freeze: [], escalated: [], voted_pending_commit: [], disaster_throttle: null };
     expect(CycleFreezePendingResponse.safeParse(response).success).toBe(false);
     ok(
       CycleFreezePendingResponse.safeParse({
@@ -169,6 +170,15 @@ describe('the read DTOs carry the block (EA7, RD11, RD20) — every field REQUIR
         ],
       }),
     );
+  });
+  it('Story 14.1 (AC6) — the pending response REQUIRES `disaster_throttle` (null or the strict preview shape)', () => {
+    const base = { pariwar_id: CLAIM, ready_to_freeze: [], escalated: [], voted_pending_commit: [], reason_options: [] };
+    expect(CycleFreezePendingResponse.safeParse(base).success).toBe(false);
+    ok(CycleFreezePendingResponse.safeParse({ ...base, disaster_throttle: null }));
+    const throttle = { window_id: CLAIM, monthly_claim_cap: 2, committed_this_month: 1, remaining: 1, would_hold_claim_ids: [CLAIM] };
+    ok(CycleFreezePendingResponse.safeParse({ ...base, disaster_throttle: throttle }));
+    expect(CycleFreezePendingResponse.safeParse({ ...base, disaster_throttle: { ...throttle, extra: 1 } }).success).toBe(false);
+    expect(CycleFreezePendingResponse.safeParse({ ...base, disaster_throttle: { ...throttle, monthly_claim_cap: 0 } }).success).toBe(false);
   });
   // ⭐ Story 6.27b code review round 2 (Y6 / Y5 (a)) — `verifier_rationale_withheld` is REQUIRED (a parse WITHOUT it fails —
   // ⛔ merely "the key exists"), and a set flag needs an EMPTY (`null`) rationale beside it.

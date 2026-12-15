@@ -29,7 +29,7 @@
 // through `clampLimit` (the domain limit-clamp gate — every dynamic `.limit()` is clamped). Rationale is
 // ciphertext AS STORED — decrypted only at the route, never here.
 
-import { and, eq, inArray, isNull, or } from 'drizzle-orm';
+import { and, eq, inArray, isNull, notInArray, or } from 'drizzle-orm';
 
 import type { Db } from '../db.js';
 import type { ClaimId, MemberId, PariwarId } from '../ids/index.js';
@@ -37,6 +37,10 @@ import { clampLimit } from '../pagination.js';
 import { claims } from '../schema/claims.js';
 import { claimVerifierDecisions } from '../schema/claim_verifier_decisions.js';
 import { claimStateTrusteeDecisions } from '../schema/claim_state_trustee_decisions.js';
+import { getActiveDisasterWindow } from '../disaster-window/active.js';
+import { computeDisasterBudget, orderClaimsForDisasterBudget } from '../disaster-window/budget.js';
+import { readClockNow } from '../disaster-window/persist.js';
+import { recheckCommitCandidate } from './commit-recheck.js';
 import { assessClaimConcealmentBulk } from './concealment-review.js';
 import { readNomineeNameCheckFlagsBulk } from './nominee-name-check-read.js';
 
@@ -313,3 +317,85 @@ export async function getCycleFreezePending(db: Db, pariwarId: PariwarId): Promi
     votedPendingCommit: votedRows.map(toCase),
   };
 }
+
+// ── Story 14.1 (AC6, DL10 iii) — the disaster-window throttle PREVIEW on the pending view ────────────────────────────────
+
+/** What the next commit would do under the active disaster window. ⚠ A PREVIEW — the commit, under its locks, decides. */
+export interface CycleFreezeDisasterThrottle {
+  readonly windowId: string;
+  readonly monthlyClaimCap: number;
+  readonly committedThisMonth: number;
+  readonly remaining: number;
+  /** The committable claims the next commit would HOLD BACK, in priority order (skipped claims are ⛔ listed). */
+  readonly wouldHoldClaimIds: string[];
+}
+
+/**
+ * The throttle preview, or null when ⛔ window is active now. It CANNOT be built from the voted bucket (that bucket's
+ * `underCorrection` is a different predicate and it carries ⛔ order or filing instant), so it re-runs the commit's own
+ * selection and the ONE shared re-check (`recheckCommitCandidate`) WITHOUT locks, then applies `orderClaimsForDisasterBudget`
+ * and the budget exactly as the commit does — including the in-run one-payment-per-death effect (a later claim of a death
+ * the preview would commit is a skip, ⛔ a hold). Cost (recorded in the story): up to 500 claims × ~6 reads on this GET, only
+ * while a window is active.
+ */
+export async function getCycleFreezeDisasterThrottle(db: Db, pariwarId: PariwarId): Promise<CycleFreezeDisasterThrottle | null> {
+  const at = await readClockNow(db);
+  const window = await getActiveDisasterWindow(db, pariwarId, at);
+  if (window === null) return null;
+  const budget = await computeDisasterBudget(db, pariwarId, window, at);
+  const liveExcluded = db
+    .select({ claimCaseId: claimStateTrusteeDecisions.claimCaseId })
+    .from(claimStateTrusteeDecisions)
+    .where(
+      and(
+        eq(claimStateTrusteeDecisions.pariwarId, pariwarId),
+        inArray(claimStateTrusteeDecisions.phase, ['routing', 'correction_return']),
+        inArray(claimStateTrusteeDecisions.outcome, ['routed_to_r9', 'returned_for_correction']),
+        isNull(claimStateTrusteeDecisions.supersededAt),
+      ),
+    );
+  const candidates = await db
+    .select({
+      claimCaseId: claims.claimCaseId,
+      deceasedMemberId: claims.deceasedMemberId,
+      currentState: claims.currentState,
+      createdAt: claims.createdAt,
+    })
+    .from(claims)
+    .where(
+      and(
+        eq(claims.pariwarId, pariwarId),
+        eq(claims.currentState, 'state_trustee_approved'),
+        notInArray(claims.claimCaseId, liveExcluded),
+      ),
+    )
+    .orderBy(claims.createdAt, claims.claimCaseId)
+    .limit(clampLimit(PREVIEW_BATCH_CAP, { default: PREVIEW_BATCH_CAP, cap: PREVIEW_BATCH_CAP }));
+  const committable: typeof candidates = [];
+  for (const c of candidates) {
+    if ((await recheckCommitCandidate(db, pariwarId, c.claimCaseId, c)) === null) committable.push(c);
+  }
+  // The commit's in-run payment rule: once the preview "commits" a claim of a death, a later claim of that death is a skip.
+  const committedDeaths = new Set<string>();
+  let committed = 0;
+  const wouldHold: string[] = [];
+  for (const c of orderClaimsForDisasterBudget(committable)) {
+    if (committedDeaths.has(c.deceasedMemberId)) continue;
+    if (committed < budget.remaining) {
+      committed += 1;
+      committedDeaths.add(c.deceasedMemberId);
+    } else {
+      wouldHold.push(c.claimCaseId);
+    }
+  }
+  return {
+    windowId: window.windowId,
+    monthlyClaimCap: budget.monthlyClaimCap,
+    committedThisMonth: budget.committedThisMonth,
+    remaining: budget.remaining,
+    wouldHoldClaimIds: wouldHold,
+  };
+}
+
+/** The preview reads at most the commit's own batch (`COMMIT_BATCH_CAP`). */
+const PREVIEW_BATCH_CAP = 500;

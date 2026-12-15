@@ -5,18 +5,18 @@
 //   closure for no response) — a live claim shows exactly the screen it showed before; ⛔ data yet (a first read 404 / error /
 //   timeout) ⇒ nothing (⛔ new words; the next focus re-reads).
 // · The ask: ONE request per press (an in-flight ref — `disabled` lags a render); the button is disabled with
-//   `accessibilityState` while it runs. On 201 → retain the confirmed stage, announce ONCE and re-read. On a 409 / 404 → re-read
-//   (announce if it finds an open appeal). Post-submit reads replace any pre-submit read. On a network error or a timeout the
-//   outcome is UNKNOWN (a timed-out POST may have filed) → re-read FIRST: the appeal open ⇒ ⛔ error line; else — still refused,
-//   or the re-read failed too (the card stays on
-//   its last good read) — `appeal.file_error` under the button, announced once.
+//   `accessibilityState` while it runs. On 201 → retain the confirmed stage, announce ONCE and re-read. Post-submit reads
+//   replace any pre-submit read. On ANY refusal — a 409 / 404, a network error, a timeout (an unknown outcome: a timed-out
+//   POST may have filed) — re-read FIRST: the appeal open ⇒ announce its stage line once, ⛔ error line; else (review D1,
+//   AC5 amended) if the card STILL offers the button — the re-read still shows it, or failed and the card keeps its last
+//   good read — `appeal.file_error` under the button, announced once; if the card moved on (the helpline line, a reversal,
+//   a closure), ⛔ error line and ⛔ announcement.
 // · Its mutation has its OWN key (⛔ the peer-request constant spread — `clearPeerRequestsCache` would remove it) and is never
 //   persisted (`meta.persist: false`; `gcTime: 0`).
 
 import { useRef, useState } from 'react'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ApiError } from '@twt/api-client'
 import type { MemberAppealStatusResponse } from '@twt/contracts'
 
 import { announce } from '../../lib/announce'
@@ -94,13 +94,16 @@ export function AppealStatusSection({ claimCaseId }: AppealStatusSectionProps): 
         if (confirmed === undefined) return
         announceOpenAppeal(confirmed)
         await refetch({ cancelRefetch: true })
-      } catch (err) {
-        if (err instanceof ApiError && (err.status === 409 || err.status === 404)) {
-          // The server refused it (a stale card): its truth re-renders the card — ⛔ error line. An earlier timed-out
-          // submission may have committed; if this read finds it open, the family hears that confirmation too.
-          await rereadAndAnnounce()
-        } else if (!(await rereadAndAnnounce())) {
-          // A network error or a timeout, and the re-read did ⛔ show it filed (still refused, or it failed too).
+      } catch {
+        // Whatever refused the press — a 409 / 404 (a stale card, or a transient write conflict that is ALSO a 409), a network
+        // error, a timeout — the outcome is re-read FIRST: an earlier timed-out submission may have committed, and then the
+        // family hears the stage line (once). Otherwise the card's truth decides (review D1, AC5 amended): where the button
+        // still stands — the re-read still offers it, or failed and the card keeps its last good read — the family is told
+        // `appeal.file_error` and hears it once; where the card moved on (the helpline line, a reversal, a closure) the card
+        // IS the answer and nothing is spoken that is not drawn.
+        if (await rereadAndAnnounce()) return
+        const now = client.getQueryData<MemberAppealStatusResponse>(key)
+        if (now !== undefined && deriveAppealView(now).showFileAffordance) {
           setFileError(true)
           announce(t('appeal.file_error'))
         }

@@ -126,6 +126,7 @@ vi.mock('../../lib/with-timeout', async (importActual) => ({
 }))
 
 import ShepherdScreen from '../../app/(claim)/shepherd'
+import { MEMBER_APPEAL_INITIATE_MUTATION_OPTIONS } from '../../components/claim/AppealStatusSection'
 import { clearMemberAppealStatusCache, memberAppealStatusKey } from '../../components/claim/member-appeal-status-cache'
 import { PEER_REQUEST_DEHYDRATE_OPTIONS } from '../../components/peer-request/peer-request-cache'
 
@@ -440,11 +441,49 @@ describe('AC5 — "Ask for a review"', () => {
     expect(mock.initiateAppeal).toHaveBeenCalledTimes(1)
   })
 
-  it('a 409 → a re-read and ⛔ error line (the card re-renders to the server\'s truth)', async () => {
+  it('a 409 whose re-read CHANGES the card → ⛔ error line, ⛔ announcement (the card re-renders to the server\'s truth; review D1)', async () => {
     mock.getAppealStatus.mockResolvedValueOnce(status())
     app()
     await waitFor(() => expect(card()).not.toBeNull())
     mock.initiateAppeal.mockRejectedValue(new ApiError(409, 'appeal.suspicion_refusal_via_helpline', 'x'))
+    mock.getAppealStatus.mockResolvedValue(status({ can_initiate: false, appeal_via_helpline: true }))
+    fireEvent.click(button())
+    await waitFor(() => expect(screen.queryByTestId('appeal-helpline-line')).not.toBeNull())
+    expect(screen.queryByTestId('appeal-file-error')).toBeNull()
+    expect(mock.announce).not.toHaveBeenCalled()
+  })
+
+  // Review D1 (BigDev: option 1) — AC5's "a 409 → ⛔ error line" is AMENDED for the one case where the card did ⛔ change: a
+  // refused press that leaves the button standing (a transient write conflict is a 409 `appeal.stream_conflict`) or whose
+  // re-read fails must not be a silent dead end. The words are `appeal.file_error` (= `relationship.error`), ⛔ new.
+  for (const [name, reread] of [
+    ['the re-read still offers the button', () => mock.getAppealStatus.mockResolvedValue(status())],
+    ['the re-read FAILS too', () => mock.getAppealStatus.mockRejectedValue(new TypeError('Network request failed'))],
+  ] as const) {
+    for (const [code, err] of [
+      ['409 appeal.stream_conflict', () => new ApiError(409, 'appeal.stream_conflict', 'x')],
+      ['404 claim.not_found', () => new ApiError(404, 'claim.not_found', 'x')],
+    ] as const) {
+      it(`D1 — a ${code} and ${name} → appeal.file_error under the button, announced ONCE`, async () => {
+        mock.getAppealStatus.mockResolvedValueOnce(status())
+        app()
+        await waitFor(() => expect(card()).not.toBeNull())
+        mock.initiateAppeal.mockRejectedValue(err())
+        reread()
+        fireEvent.click(button())
+        await waitFor(() => expect(screen.getByTestId('appeal-file-error').textContent).toBe(claimT('appeal.file_error')))
+        expect(button()).not.toBeDisabled()
+        expect(mock.announce).toHaveBeenCalledTimes(1)
+        expect(mock.announce).toHaveBeenCalledWith(claimT('appeal.file_error'))
+      })
+    }
+  }
+
+  it('D1 — a network error whose re-read shows the button GONE → ⛔ error line AND ⛔ announcement (nothing spoken that is not drawn)', async () => {
+    mock.getAppealStatus.mockResolvedValueOnce(status())
+    app()
+    await waitFor(() => expect(card()).not.toBeNull())
+    mock.initiateAppeal.mockRejectedValue(new TypeError('Network request failed'))
     mock.getAppealStatus.mockResolvedValue(status({ can_initiate: false, appeal_via_helpline: true }))
     fireEvent.click(button())
     await waitFor(() => expect(screen.queryByTestId('appeal-helpline-line')).not.toBeNull())
@@ -498,6 +537,37 @@ describe('AC6 — the read is never persisted and never outlives the screen or t
     view.unmount()
     await act(() => new Promise((r) => setTimeout(r, 0)))
     expect(client.getQueryCache().find({ queryKey: key })).toBeUndefined()
+  })
+
+  // Review P2 (DL5) — the ask's MUTATION has its own key and is never persisted. The constant alone is not enough: the press
+  // must actually run THROUGH it (a dropped spread in the component would keep the constant green), and the key must be
+  // ⛔ the peer-request family's (`clearPeerRequestsCache` would remove an in-flight ask).
+  it('the mutation options pin DL5: own key (⛔ `peer-requests`), `gcTime: 0`, `networkMode: always`, `meta.persist: false`', () => {
+    expect(MEMBER_APPEAL_INITIATE_MUTATION_OPTIONS).toEqual({
+      mutationKey: ['member-appeal-initiate'],
+      gcTime: 0,
+      networkMode: 'always',
+      meta: { persist: false },
+    })
+    expect(MEMBER_APPEAL_INITIATE_MUTATION_OPTIONS.mutationKey[0]).not.toBe('peer-requests')
+  })
+
+  it('a press runs THROUGH those options — the in-flight mutation carries the key, `gcTime: 0` and `meta.persist: false`', async () => {
+    mock.getAppealStatus.mockResolvedValueOnce(status())
+    app()
+    await waitFor(() => expect(card()).not.toBeNull())
+    const post = held<unknown>()
+    mock.initiateAppeal.mockReturnValue(post.p)
+    mock.getAppealStatus.mockResolvedValue(OPEN)
+    fireEvent.click(screen.getByTestId('appeal-file-button'))
+    await waitFor(() => expect(client.getMutationCache().getAll()).toHaveLength(1))
+    const options = client.getMutationCache().getAll()[0]!.options
+    expect(options.mutationKey).toEqual(['member-appeal-initiate'])
+    expect(options.gcTime).toBe(0)
+    expect(options.networkMode).toBe('always')
+    expect(options.meta).toEqual({ persist: false })
+    await act(async () => { post.settle(INITIATED) })
+    await waitFor(() => expect(screen.getByTestId('appeal-status-line')).toBeInTheDocument())
   })
 
   it('`clearMemberAppealStatusCache` removes every appeal-status read', () => {

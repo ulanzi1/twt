@@ -42,7 +42,7 @@ LETTERS: **G** = found facts (G1–G16); **DL** = build decisions (DL1–DL10 �
 
 # Story 6.40: A Family Can Open Their Own Claim's Status and the Reason It Was Refused
 
-Status: done
+Status: review
 
 > **WHAT THIS STORY IS, IN ONE PARAGRAPH.** The family's appeal card (`AppealStatusCard`, Story 6.16; the refusal lines of 6.39 and 6.39b)
 > exists, but ⛔ family can see it: it is mounted on ⛔ screen, ⛔ client calls its routes, and the two member appeal routes answer 404
@@ -408,7 +408,7 @@ unchanged).
   `shepherd.tsx` `openingRef` precedent — ⛔ rely on `disabled` alone, it lags a render); while in flight the button is disabled WITH
   `accessibilityState={{ disabled: true }}`. On 201 → await the status refetch (the card shows `appeal.status_stage1`), then `announce()`
   that line ONCE through `lib/announce.ts` ([[project_talkback_drops_identical_announcement]] — the fence bars `announceForAccessibility`
-  elsewhere). On a 409 with any `appeal.*` code or a 404 → refetch only (the card re-renders to the server's truth; ⛔ error line). On a
+  elsewhere). On a 409 with any `appeal.*` code or a 404 → refetch only (the card re-renders to the server's truth; ⛔ error line) **[AMENDED 2026-12-15 by the second code review's D1, BigDev "D1 1": ⛔ error line holds only where the card CHANGED; where the re-read still offers the button, or fails and the card keeps its last good read, `appeal.file_error` shows and is announced once — a transient write conflict is also a 409; where the card moved on, nothing is shown or spoken that is not drawn. Original wording kept]**. On a
   network error or a timeout → refetch FIRST ([[feedback_timeout_is_unknown_outcome_not_failure]] — a timed-out POST may have filed): if
   the refetch shows the appeal open, ⛔ error line; else — the refetch still `denied`, OR the refetch failed too (the card stays on its
   last good data, DL4) — show the new key **`appeal.file_error`** under the button — its EN and HI are
@@ -522,7 +522,7 @@ question, ⛔ a told line).
 5. **AC5 — The ask (DL5, DL6).** A press sends ONE POST even on a double tap; the button is disabled with `accessibilityState.disabled`
    while in flight — the tamagui `Button` mock forwards `disabled`, `accessibilityState` (e.g. as `aria-disabled`) and `testID` (⛔ the
    precedent mocks do — G12), and the leg is proven RED by deleting the prop; a 201 → the refetched card shows `appeal.status_stage1` and
-   `announce` is called ONCE with that line; a 409 → a refetch and ⛔ error line; a network error with the refetch still `denied` →
+   `announce` is called ONCE with that line; a 409 → a refetch and ⛔ error line **[AMENDED 2026-12-15, review D1: for a 409 / 404 whose refetch still offers the button or fails → `appeal.file_error`, announced ONCE; a 409 whose refetch CHANGES the card keeps ⛔ error line and ⛔ announcement; original wording kept]**; a network error with the refetch still `denied` →
    `appeal.file_error`; a network error AND a failed refetch → the card STAYS, with `appeal.file_error` under the button (DL4's render
    rule); a timeout whose refetch shows the appeal open → ⛔ error line. Through the real `useQuery` / `useMutation` (TanStack traps: hold
    the second read open; wait on the query state, ⛔ `mock.results`); the client's `retry: 1` makes error / timeout legs retry once (~15 s
@@ -704,6 +704,72 @@ mobile/API lint, API build, microcopy gate and `git diff --check` passed. Full f
 were not repeated; the earlier Task 7 CI evidence is not represented as evidence for these patches. Families 2, 3 and 13's review
 gaps are now covered by the named regression tests; family 10's note contradiction is corrected. No unresolved review findings.
 Story and sprint row → **done**. Task 8 remains owed only at landing; the row is not a claim that the branch has landed.
+
+**Code review, second pass 2026-12-15** — fresh pass requested by BigDev ("code-only, fresh pass"); baseline `355f6f43`, reviewed HEAD `7361241e`;
+code-only diff (25 files, 1,959 lines; the seven records files read directly); Blind Hunter / Edge Case Hunter / Acceptance Auditor, all
+three completed, none failed. **1 decision-needed (BigDev's — ⛔ Panel: no change to what the Trust discloses or owes; the words are the
+already-ratified `appeal.file_error`), 2 patch, 0 defer, 16 dismissed.** The Auditor found no AC1–AC10 violation, no REAL GAP in a touched
+checklist family, and re-verified R1–R5 as holding.
+
+- [x] [Review][Patch] **D1 (decided: BigDev chose option 1 = A, 2026-12-15 — now a patch; it AMENDS AC5's "⛔ error line" for the one case where the card did ⛔ change) — A refused ask can leave the card unchanged with nothing seen or heard (medium; AC5 as written vs DL5's intent;
+  checklist 13(d)).** [`apps/mobile/components/claim/AppealStatusSection.tsx:98-106`] AC5 says a 409 → *"a refetch and ⛔ error line"*. But
+  `translateAppealError` maps `ClaimStreamConcurrencyError` (a transient write conflict) to the SAME 409 (`appeal.stream_conflict`,
+  `claims.appeal.handlers.ts:163`), and a 404/409 whose re-read fails or still reports `can_initiate: true` re-enables the button with no error
+  line and no announcement — the family presses "Ask for a review" and nothing happens (Blind #4 + Edge #1). Related, same branch: (a) when the
+  409 re-read lands on a NON-open state (card flips to the helpline line, `reversed`, or CTA-only) nothing is spoken — AC5 ratifies only the
+  open-appeal announcement, so this is not an AC violation (Auditor #2); (b) on a network error / timeout the code calls
+  `announce(t('appeal.file_error'))` even when the re-read then shows a state that hides the button — the line is never drawn but TalkBack
+  says it (Edge #2). **Options:** **(A, recommended)** after ANY re-read in the 404/409 and unknown-outcome branches, set the error line AND
+  announce `appeal.file_error` iff the fresh view still offers the button (`deriveAppealView(fresh).showFileAffordance`) or the re-read
+  failed, and announce NOTHING when the card has moved on — an amendment of AC5's *"⛔ error line"* for the one case where the card did ⛔
+  change; ⛔ new words (the line is `relationship.error` byte for byte); cost: AC5's 409 leg is rewritten (it asserts no error line today) and a
+  genuine stale card whose re-read fails shows "something went wrong, try again or call" once. **(B)** leave AC5 as written — cost: a
+  transient write conflict is a silent dead-end until the family presses again. ⛔ Panel (stripped: *"show the existing error line when the
+  button is still there after a refused press"* — a UI-state question).
+- [x] [Review][Patch] **P1 — `done` was written before the branch landed, ahead of its evidence (low-medium; checklist 10; records).**
+  [`6-40-…md:45` `Status: done`; `sprint-status.yaml` row `6-40-family-appeal-card-and-claimant-identity: done`; ledger `2026-12-15e`] Every
+  landed story in this repo flips `review → done` in its LANDING records commit (e.g. 14.5: *"row 14-5 review -> done"* in `16f6da64`, after the
+  PR landed and `main` CI ran). Here `7361241e` flips it on the branch with Task 8 unchecked, `ci:local` last run at `544adab3` (BEFORE the
+  press-flow rewrite in `AppealStatusSection.tsx`) and the emulator pass pre-dating it — the prose discloses all three, but the status and
+  *"No unresolved review findings"* read as closed. Also: the ledger line says *"Uncommitted, not pushed"* though it IS committed; the Change
+  Log's `| 1.5 |` row sits OUTSIDE the table (blank line above it) and `1.4` precedes `1.3`. Fix: Status and row back to `review` until the landing
+  records commit; correct the ledger wording; repair the table. ⛔ code. The fresh-container `ci:local` and the press-flow device leg are owed
+  before landing (Task 8), not by this review.
+- [x] [Review][Patch] **P2 — DL5's mutation constraints are pinned by no test (low; DL5, AC6).**
+  [`apps/mobile/components/claim/AppealStatusSection.tsx:32-37`; `apps/mobile/tests/unit/appeal-status-section-render.test.ts`]
+  `MEMBER_APPEAL_INITIATE_MUTATION_OPTIONS` (own `mutationKey`, `gcTime: 0`, `networkMode: 'always'`, `meta.persist: false`) is referenced only in
+  the component (grep over `apps/mobile`). AC6's leg covers the QUERY; reverting the key to the peer-request constant or dropping
+  `persist: false` stays green. Add a leg that pins the four fields (and that the key is ⛔ `['peer-requests']`), proven RED by mutating each.
+
+**Dismissed (16), with the reason a future reader needs:** a `refused-on-suspicion` leak through the 409 code / `appeal_via_helpline` (Blind #1 —
+named and accepted, `-592` item 2 and cost (3); the app never shows the 409 code); a living member falsely reported dead holds a session for
+the claim (Blind #2 — `-592` item 1 and cost (4), "Ravi-mode by design"); `refuseSuspicionChain` an opt-in flag (Blind #3 — DL2 (iii) rules
+"a member-only option"; the only two `initiateAppeal` callers are the member and operator routes); `appeal.file_error` for 401/403/429/5xx (Blind
+#5 — the words are ratified and byte-equal `relationship.error`, AC4); an unmapped guard error turning the GET into a 500 (Blind #6 —
+`eligibilityOf` rethrows only what the helpline list already rethrows; the claim row is read first); non-atomic GET reads (Blind #7, Edge #3 —
+self-healing on the next focus read, the POST re-judges under the claim-row lock, no wrong write is possible); `ids.memberId` throwing (Blind #8,
+Edge — session actor ids are UUIDs); CTA-only cards (Blind #9 — DL3 (i), BigDev's answer); stale comments (Blind #10 — `$comment` is Task 8's;
+`shepherd.tsx`'s "⛔ changed" NEGATES "changed", the two sentences agree); a query per claim (Blind #11 — DL3, one read, `staleTime: 0` by
+design); Button text styling (Blind #12 — seen on the emulator by BigDev); source-text test pins (Blind #13 — the repo's own pin idiom);
+fixture naming (Blind #14 — cosmetic, the test asserts a same-Pariwar non-deceased member is refused); OpenAPI (Blind #15 — no `can_initiate`
+in any OpenAPI yaml; the member routes are deliberately outside it, DL2 (iii)); a cleared cache on a 201 returning early (Blind #16 — by
+design, the comment at the call site: it must not recreate the previous account's entry); a 201 followed by a throwing `announce`/`refetch`
+(Auditor #1 — `announce` is two `AccessibilityInfo` calls and `refetch` resolves rather than throws; not reachable).
+
+**Second-pass patch resolution (2026-12-15; BigDev "D1 1", then "1" — apply every patch):** **D1** — `AppealStatusSection.tsx`: every refusal
+(409 / 404, network error, timeout) re-reads FIRST (an open appeal ⇒ its stage line, once); otherwise `appeal.file_error` is shown and announced
+once iff the card — read from the cache after the re-read, so a failed re-read keeps its last good read — still offers the button
+(`deriveAppealView(...).showFileAffordance`); a card that moved on shows and says nothing. AC5 and DL5 carry dated AMENDED notes (original wording
+kept). Five new legs — a 409 `appeal.stream_conflict` and a 404, each × (the re-read still offers the button / fails too) → the line + ONE
+announcement; a network error whose re-read hides the button → neither — all RED on the reviewed code, GREEN after; the retitled "409 whose
+re-read CHANGES the card" leg is unchanged in behaviour. Mutants: the `showFileAffordance` conjunct dropped (2 legs fail), the error never
+shown (8 legs fail). **P2** — two legs: the constant `toEqual`s DL5's four fields (⛔ `peer-requests`), and a press runs THROUGH them (the in-flight
+mutation in the real `MutationCache` carries the key, `gcTime: 0`, `networkMode`, `meta.persist: false`); mutants: key → `peer-requests`
+(2 fail), the spread dropped (1 fails — the constant leg alone would have stayed green), `persist: true` (2), `gcTime` (2) — all killed. **P1** —
+Status back to `review`, the row back to `review`, the `2026-12-15e` ledger line's "review -> done / Uncommitted" corrected by a newer line
+(`2026-12-15f`), the Change Log ordered and `1.5` brought inside the table; `done` is the LANDING records commit's. **Verification:** full mobile suite **174 files / 3,610 tests** green
+(3,603 + the seven new legs), mobile `tsc --noEmit` clean, `eslint` on the two changed files rc 0. Not re-run: the API suites (⛔ API change in this pass), the fresh-container `ci:local` (last at `544adab3`) and the emulator press-flow leg — owed before landing
+(Task 8). No decision text, disclosure or word changed. Status stays **review**.
 
 ## Dev Notes
 
@@ -913,8 +979,8 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 6.40`, 2026-12-15.
 |---|---|---|
 | 1.0 | 2026-12-15 | Story created (`bmad-create-story 6.40`), `ready-for-dev`. DL1–DL10 PROPOSED for BigDev at Task 0.2; ⛔ Panel note unless DL7 (b) / DL8 (b). |
 | 1.1 | 2026-12-15 | Fresh-context validation (checklist) applied: the shepherd card's CTA shows only in its error / ⛔-channel states — the card's CTA is kept unconditional (DL3, TR5, AC4; G8 corrected); the `-239` in-app refusal built in the domain under the claim-row lock, ⛔ in the handler, and member-route-only (DL2 (iii), AC2, AC3, Task 1.2); the four session-context clear sites and their regex fence (DL4, AC6, G13); the contracts / mobile fixtures (G14); the screen's ScrollView and the font-2.0 reachability leg; the microcopy globs; N7 / DL8 name the converged-claim case; the 6.2 quote verbatim; two AC2 worlds; `panel-473-family-copy-resolves.test.ts` already resolves the 6.39 line (G6). |
-| 1.4 | 2026-12-15 | `bmad-dev-story 6.40` Tasks 1–7: API ownership swap + guard-derived eligibility + the `-239` helpline channel; contract field; client methods; the card mounted on the claim screen; one copied error line; tests and mutants; `ci:local` 42/42 on a fresh container; emulator device pass, then BigDev's own look (*"Emulator counts"*) — Row 60 (c) MET as a pass, row open on `-535` item 9; Row 46 Q3 B seen, Q4 B not run. Status → review. Task 8 owed at landing. |
-| 1.3 | 2026-12-15 | `bmad-dev-story 6.40` Task 0: BigDev's answers (all recommended except **DL8 (b)**); `-592` committed alone; the DL8 Panel note committed alone (WRITTEN, ⛔ sent); records (Row 60, deferred-work, sprint-status). Status → in-progress. |
 | 1.2 | 2026-12-15 | Second fresh-context validation (checklist; three read-only verifiers + the author's spot-checks), all applied (BigDev: "all"): DL2's basis re-grounded on the `-293` item 1 B text (a MATCH; the 6.24 note's THE ONE FACT quoted whole as the GAP that text closed, ⛔ a channel ruling), `-291` Q1 A quoted whole, its date READING and `-292` RF14 v1.3's amendment named — the departure is now a Task 0.2 question (DL2 (a) vs (c); (c)'s cost line corrected — the Panel's English for the date exists in the SMS), `appeal_via_helpline` named a reason proxy, the `-293` text "if live"; DL1's MATCH scoped to a claim filed in the app on that phone, "reachable" vs "authorised"; DL8 records that `-536` THE ONE FACT / TL2 / Q1 B are INCOMPLETE (true as worded) for helpline-filed / other-phone families ("Corrected in this note" in the next note); DL9 — Row 60 ⛔ closed while `-535` item 9 is owed, recorded as an amendment of the row by name; Row 46's Q4 B line added (AC9); Task 8 "Closed by" scoped; AC2 worlds 11–13 (a `-239` chain blocked for another reason — the chain survives an appeal, G4), world 2 marked seeded, worlds 9–10 seeding and clock; AC1 (ii) compares code + message (`request_id`); G14 corrected (11 legs, 8 member-route, the inline emit); DL4 renders from the last good data (a failed re-read keeps the card) + AC4 / AC5 legs; DL3 the certificate notice's CTA and the RF4-`closed` choice; Task 5's mocks (five `filed-claim` exports, the namespace-honouring i18n mock, Button / YStack forwarding) and AC4's in-card CTA assert; DL10's disposition heading; DL5's own `mutationKey`; a react-free cache file; G4 / G8 / G9 / G12 / G13 / G15 facts; the Policy-meaning limits (`-231` A, `-255` F2 A); the `-396` date and quote; `-249` §2's later narrowings; AC10's COMBINED-W3 wording and three more records. One verifier claim did ⛔ survive (`-535` item 7 amends `-474` item 4, already cited) and was dropped. A review of this pass's own patch found 13 defects in it (1 HIGH — the 6.24 note half-quoted and called a MATCH; 5 MEDIUM — DL3's stale render rule, worlds 11–13 vacuous past 90 days, "untrue" ⇒ "incomplete", Row 60's hold as an unnamed amendment, RF14 v1.3's reason narrowed; 7 LOW), all fixed before commit. |
-
-| 1.5 | 2026-12-15 | Code review: five medium findings fixed (BigDev option 1), eight mobile regression legs RED then GREEN and two cross-Pariwar API legs; full mobile 3603/3603, live API appeal/closure 42/42, typecheck/lint/build/microcopy green. Panel note corrected, unsent. Status → done; Task 8 owed at landing. Full fresh CI and emulator not repeated. |
+| 1.3 | 2026-12-15 | `bmad-dev-story 6.40` Task 0: BigDev's answers (all recommended except **DL8 (b)**); `-592` committed alone; the DL8 Panel note committed alone (WRITTEN, ⛔ sent); records (Row 60, deferred-work, sprint-status). Status → in-progress. |
+| 1.4 | 2026-12-15 | `bmad-dev-story 6.40` Tasks 1–7: API ownership swap + guard-derived eligibility + the `-239` helpline channel; contract field; client methods; the card mounted on the claim screen; one copied error line; tests and mutants; `ci:local` 42/42 on a fresh container; emulator device pass, then BigDev's own look (*"Emulator counts"*) — Row 60 (c) MET as a pass, row open on `-535` item 9; Row 46 Q3 B seen, Q4 B not run. Status → review. Task 8 owed at landing. |
+| 1.5 | 2026-12-15 | Code review: five medium findings fixed (BigDev option 1), eight mobile regression legs RED then GREEN and two cross-Pariwar API legs; full mobile 3603/3603, live API appeal/closure 42/42, typecheck/lint/build/microcopy green. Panel note corrected, unsent. Status → done (⛔ premature — corrected by 1.6: `done` is written by the landing records commit); Task 8 owed at landing. Full fresh CI and emulator not repeated. |
+| 1.6 | 2026-12-15 | Second code review (fresh pass, code-only; BigDev "code-only, fresh pass", D1 "1", patches "1"): D1 — a refused press that leaves the button standing (a 409 `appeal.stream_conflict` is a transient write conflict) or whose re-read fails now shows and announces `appeal.file_error` ONCE; a card that moved on shows and says nothing (AC5 / DL5 AMENDED, original wording kept); P2 — DL5's mutation options pinned by two legs (the constant, and the in-flight mutation); P1 — Status and the row back to `review` (`done` is the landing records commit's), ledger wording and this table repaired. Seven new legs: the five D1 legs RED first on the reviewed code; six mutants killed (two on D1, four on P2). Mobile suite and changed-file lint re-run (see Review Findings). Full fresh-container `ci:local` and the press-flow device leg still owed before landing (Task 8). |

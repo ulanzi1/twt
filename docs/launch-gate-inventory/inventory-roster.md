@@ -2301,3 +2301,47 @@ a production build, the browser console (⛔ captured), the member app.
   - **2026-12-13 — leg (f) ✅ MET** ([`-590`](../../.decision-log.md#decision-2026-12-13-590), Trustee-ratified, DR + KB): the Panel ruled **A** — the messages restart only on a District Admin's innocence finding — the rule Story 3.14a builds (`-589` items 1–3), so no change is owed. Row 59's recipe no longer waits on (f); of this row's legs it waits on (e).
   - **2026-12-13 — Story 3.14a LANDED on `main`** (PR #394, `25a534b4..4f54397f`, fast-forward, 17 commits, SHAs unchanged, `scripts/land.sh 394`; `ci.yml` on the PR tip 42/42, run 49138851823; main CI run 49141421033 on the landed tip 42/42). The renewal tick now withholds the reminders for a member whose death report stands and lists them in `deathReported` (no alarm); the Day-0 marker, grace and lapse are unchanged. Leg (f) was already MET by `-590`. The legs above are otherwise UNCHANGED: Row 67 stays OPEN, and ⛔ merged ≠ live — the renewal job is not deployed and no Pariwar's fee is required.
 
+
+## Row 68 — Story 14.1: the first real disaster window (decision-authored, `-594`)
+
+> **Appended 2026-12-15 by Story 14.1 (Task 0.6)** under [Decision 2026-12-15-594](../../.decision-log.md#decision-2026-12-15-594) item 12 (author-commit;
+> BigDev's answers at Task 0.2: every DL as recommended, DL7 *"Super Admin only (Recommended)"*) — the next free row: the roster's highest is 67 on
+> `origin/main`, on this branch, on every local and remote-tracking branch and in every worktree — grepped 2026-12-15 (the number belongs to the first
+> COMMIT). Like Rows 17–67 it cites the decision that created it. It blocks no build and no merge — nothing is in production
+> ([[project_not_in_production_merge_is_not_golive]]).
+
+### Row 68 — `disaster-window-first-declaration`
+
+- **gate_name:** ⛔ real disaster window is declared (proposed and confirmed) at any Pariwar in production until the legs below are met. Story 14.1
+  builds the window (a cap on how many approved claims the cycle-freeze commit takes in an IST month), the key `disaster.declare` (held by ⛔ role
+  bundle — only `super_admin` derives it), the two-account declaration, the one-holder end, the admin page and banner, and the first-filed order —
+  each an INTERIM on the open Panel questions.
+- **architecture_source_line:** N/A — **decision-authored**: [Decision 2026-12-15-594](../../.decision-log.md#decision-2026-12-15-594) items 7 and 12;
+  PRD FR-98 and architecture cross-cutting #19 are what it governs.
+- **owner:** BigDev ((c), (d)); Trustee Panel ((a), (b)).
+- **support:** Story 14.1 (`_bmad-output/implementation-artifacts/14-1-disaster-window-trustee-declaration-alert-engine-throttling-config.md`), its
+  five routing notes `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-15-14-1-{may-families-be-held,held-family-order,held-family-told,longest-hold,who-declares}.md`,
+  and `docs/disaster-window/README.md`.
+- **closure_criteria:** ALL FOUR, each recorded as a Decision or a dated line here:
+  **(a)** ⏳ OPEN — the Panel's answers to **PQ0** (may approved families be held at all), **PQ1** (the order), **PQ2** (what a held family is told,
+  and by whom), **PQ3** (a longest hold) and **PQ4** (who declares, who ends) — and any change those answers need, BUILT and landed (an order other
+  than first-filed; family words via Story 14.2 or a follow-up; a longest-hold rule; a recorded-decision precondition or a two-account end). ⛔ Met by
+  the notes going out without objection. If PQ0 is answered "never hold", this row closes as ⛔ to be met and the key's removal becomes its own row.
+  **(b)** ⏳ OPEN — the Panel has READ `docs/disaster-window/README.md` (the philosophy, the invariants, the runbook) — recorded with the PQ ruling
+  or as a dated line here.
+  **(c)** ⏳ OPEN — admin step-up DELIVERABLE in production (deferral R4 in `deferred-work.md`): today `adminStepUpDelivery` is
+  `createLogStepUpDelivery({ revealForDev: !isProd })` in `apps/api/src/deps.ts` (re-checked 2026-12-15), so ⛔ window can be proposed, confirmed or
+  ended in production — the same is already true of the cycle-freeze commit this story throttles. Owned by R4, ⛔ by this row; recorded here so a
+  first declaration cannot walk past it.
+  **(d)** ⏳ OPEN — the holders the PQ4 ruling names added to `disaster.declare` by an author-commit Decision (a role-bundle grant; for PQ4 option B
+  also the recorded-decision precondition) — DL7 (b): until then only `super_admin` accounts can declare.
+- **owned by other rows, ⛔ legs here:** member-comms framing during a window (Story 14.2, FR-98's second consequence); the `apps/jobs` dispatcher's
+  read of the window (Story 14.2, a named extension of the `disaster-mode-invariant` reach allowlist).
+- **target_date:** before the first disaster window is declared at any Pariwar in production (relative-to-fact).
+- **current_status:** `open` — every leg open.
+- **closure_evidence_link:** (empty)
+- **missed_target_escalation_log:** (empty)
+- **cross_story_discharge_path:** (a), (b) Trustee Panel rulings, transcribed as Decisions; (c) deferral R4; (d) an author-commit after (a).
+- **notes:** "14-1 `done`" ≠ "a window can be declared". Merge ≠ go-live. ⚠ Residual, ⛔ hidden: two `super_admin` accounts CAN activate a window
+  through the route once (c) is met (N6 of the story); this row is the guard, ⛔ a mechanism of its own.
+- **dated lines (appended by later stories — the criteria above are never edited, [[feedback_supersede_never_reinterpret]]):**

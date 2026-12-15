@@ -45,7 +45,7 @@ LETTERS: G = found facts (G1–G22); DL = build decisions (DL1–DL11, ANSWERED 
 
 # Story 14.1: Trustees can declare a disaster window that paces how many families' collections open each month — without ever switching off a safeguard
 
-Status: ready-for-dev
+Status: in-progress
 
 > **WHAT THIS STORY IS, IN ONE PARAGRAPH.** When many members die at once (a flood, an epidemic, a bus accident), FR-98 says the
 > Trust must "never panic": rather than open dozens of collections in one month, the trustees declare a **disaster window** that sets
@@ -606,8 +606,8 @@ EVERY option → "Our reading … because …" → stakes → EVIDENCE last (cla
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — Governance FIRST, ⛔ code** ([[feedback_governance_commits_precede_implementation]])
-  - [ ] 0.1 `git fetch origin`; confirm `8edd47c2` is an ancestor of HEAD — if `origin/main` moved, rebase (backup branch first);
+- [x] **Task 0 — Governance FIRST, ⛔ code** ([[feedback_governance_commits_precede_implementation]])
+  - [x] 0.1 `git fetch origin`; confirm `8edd47c2` is an ancestor of HEAD — if `origin/main` moved, rebase (backup branch first);
         `git diff --name-only 8edd47c2 origin/main -- apps packages scripts docs openapi` — re-derive G1–G22 for any path named here;
         read every new decision (`git log 8edd47c2..origin/main -- .decision-log.md`) ([[feedback_check_later_rulings_before_calling_unruled]]);
         re-check `apps/api/src/deps.ts` `adminStepUpDelivery` (R4 may have been discharged — DL4, DL7). READ LIVE `<DEC>` `<MIG>`
@@ -619,20 +619,20 @@ EVERY option → "Our reading … because …" → stakes → EVIDENCE last (cla
         the N's, ACs, the Policy meaning sentence and these Tasks to the answers as given — a PROPOSED default left standing in an AC
         gets built ([[feedback_spec_edits_must_propagate_to_tasks]]). Do not infer an answer, and do not "take as recommended" one
         BigDev did not give. Re-rank any DL a later finding changes ([[feedback_re_rank_options_after_validate_findings]]).
-  - [ ] 0.3 Re-run the §0 gate on anything new from 0.1/0.2 — a mixed question is two questions.
-  - [ ] 0.4 Decision `<DEC>` — AUTHOR-COMMIT (BigDev), next free number READ LIVE: DL1–DL11 as answered; `disaster.declare` minted
+  - [x] 0.3 Re-run the §0 gate on anything new from 0.1/0.2 — a mixed question is two questions.
+  - [x] 0.4 Decision `<DEC>` — AUTHOR-COMMIT (BigDev), next free number READ LIVE: DL1–DL11 as answered; `disaster.declare` minted
         (catalog `<CAT>`) on BigDev's author-commit authority (precedent `-228` cl.1, `-421` QE6; `-210` cl.2 cited only to show a key
         is outside the enum delegation; `-195` cl.2 as an analogy only); the Policy meaning sentence as PROPOSED; supersedes ⛔ ratified
         text; PQ0–PQ4 named as open; the interims (option B order; DL7 (b)'s super_admin-only holders; the two-signer / one-holder-end
         mechanics) named as interims.
         Stage in the scratchpad, insert above the newest `^### Decision ` (anchor on a line start — the preamble quotes the heading),
         verify additive-only, commit ALONE ([[project_decision_log_writes_user_inserted]] — stage, try, verify; ask once on a refusal).
-  - [ ] 0.5 PQ0–PQ4 — five routing notes from the template (`trustee-panel-routing-note-2026-12-NN-14-1-may-families-be-held.md`,
+  - [x] 0.5 PQ0–PQ4 — five routing notes from the template (`trustee-panel-routing-note-2026-12-NN-14-1-may-families-be-held.md`,
         `…-14-1-held-family-order.md`, `…-14-1-held-family-told.md`, `…-14-1-longest-hold.md`, `…-14-1-who-declares.md`), in the
         template's order (plain question → ONE FACT → options with costs → "Our reading … because …" → stakes → trust → plain English →
         EVIDENCE last, E4 commands RUN before commit). Show BigDev the Hindi gloss of any member-facing sentence first
         ([[user_bigdev_reads_hindi_member_copy]]). Committed alone, WRITTEN, ⛔ sent.
-  - [ ] 0.6 Records: `grep -n -i "disaster\|14\.1\|14-1\|throttl" _bmad-output/implementation-artifacts/deferred-work.md` (paste the
+  - [x] 0.6 Records: `grep -n -i "disaster\|14\.1\|14-1\|throttl" _bmad-output/implementation-artifacts/deferred-work.md` (paste the
         command and its hits — footgun #60 (a)); roster Row `<ROW>` (DL7, AC11); ledger line + row `ready-for-dev → in-progress`
         ([[project_sprint_status_safe_prepend]] — read first, size guard, `yaml.safe_load`, row count).
 - [ ] **Task 1 — Schema + domain (AC1)**
@@ -822,6 +822,8 @@ Web research was therefore not needed; check `package.json` before adding anythi
 
 ### Agent Model Used
 
+Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 14.1`, 2026-12-15, in the story's own worktree.
+
 ### Debug Log References
 
 **Task 0.2 — BigDev's answers, 2026-12-15, VERBATIM** (put as twelve stand-alone questions; the option label BigDev selected is quoted
@@ -844,6 +846,46 @@ and Task 1.1 gain the BEFORE UPDATE guard. Every other AC already carried the ch
 this: PQ0–PQ4 (the Panel's; the interims — option B order, super_admin-only holders, one-holder end — stay interims). Task 0.1's PQ2
 trace and Task 0.3's §0 re-run are still owed before Task 0.4.
 
+**Task 0.1 — read live 2026-12-15** (`git fetch origin`; `origin/main` = `8edd47c2`, unmoved; `8edd47c2` is an ancestor of HEAD; `git diff
+--name-only 8edd47c2 origin/main -- apps packages scripts docs openapi` empty ⇒ G1–G22 stand; `git log 8edd47c2..origin/main -- .decision-log.md`
+empty ⇒ no new ruling). Placeholders, read across every local / remote-tracking branch and all four worktrees: **`<DEC>` = `2026-12-15-594`**
+(top `-593` on main / this branch; `14-5a` -591; `3-14b` -590), **`<MIG>` = `0239`** (top `0238_benefit-mechanism-v1-only` everywhere; `3-14b` at
+0237 with a clean tree), **`<ROW>` = 68** (top Row 67 everywhere), **`<CAT>` = 71** (`PERMISSION_CATALOG_VERSION = 70`, 105 keys), events registry
+121 entries. `apps/api/src/deps.ts` still `adminStepUpDelivery: createLogStepUpDelivery({ revealForDev: !isProd })` ⇒ R4 open (DL4/DL7 unchanged).
+`ListAgents`: no peer session.
+
+**Task 0.1 — PQ2 trace** (what a family sees for a `state_trustee_approved` claim not yet committed): NOTHING about it.
+- `apps/mobile/app/(claim)/shepherd.tsx` (the post-filing screen, opened from Home by `components/claim/ClaimPointOfContactEntry.tsx`, which
+  renders only when the phone holds a filed-claim pointer) shows `ShepherdContactCard` (point of contact — `GET …/claims/:id/shepherd`),
+  `DeathCertificateNotice` (only when a replacement is needed — copy keys under `certificate.*`), `AppealStatusSection` (only for a refused
+  claim / an appeal journey / a closure for no response — *"a live claim shows this screen exactly as before"*). Copy keys on the screen:
+  `shepherd.screen_title`, `shepherd.entry`, `shepherd.not_assigned`, `shepherd.back_home`.
+- `grep -rn state_trustee_approved apps/mobile` ⇒ EMPTY: no mobile file reads the state. The member claim routes
+  (`/api/v1/member/claims/:claimCaseId/{appeal,contact,death-certificate,documents,dpdpa-consent,nominee-bank,nominee-corrections,shepherd}`,
+  `…/handover-otp`, `…/intake`, `…/member-name`, `…/ifsc/:ifsc`) have ⛔ claim-status route; `MemberAppealStatusResponse` carries appeal fields only.
+- SMS / push: ⛔ job consumes `claim.approved` (domain-only hits); `apps/jobs/src/shepherd-notification-hook.ts` is *"a SEAM ONLY"* (sends
+  nothing). ⇒ PQ2's ONE FACT: a held family sees what any approved-not-yet-opened family sees today — nothing about it.
+
+**Task 0.3 — §0 re-run:** nothing new from 0.1/0.2 beyond PQ2's fact (it went into the PQ2 note; the note carries ⛔ recommendation, only a
+lean, since the fact was traced only now). ⛔ New mixed question.
+
+**Task 0.4:** Decision `2026-12-15-594` staged in the scratchpad, inserted above the newest `^### Decision ` (python, anchor at line start);
+`git diff --numstat` = 36 added / 0 removed (additive only); the write was ⛔ refused; committed ALONE `e59dd526`.
+
+**Task 0.5:** five notes `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-15-14-1-{may-families-be-held,held-family-order,
+held-family-told,longest-hold,who-declares}.md`, template order; every E4 command RUN before commit (all non-empty except the PQ2 note's
+`state_trustee_approved` mobile grep — EXPECTED EMPTY, annotated as the finding). Corrected before commit: every "as built" (code not yet written)
+reworded to "as Story 14.1 builds it (⛔ merged when this note was written)" ([[feedback_record_unattested_no_backfill]]); PQ1's "no producer"
+wording narrowed to "defined only inside the rules engine and the seed". Hindi gloss: ⛔ member-facing sentence is drafted in any note (PQ2's
+options describe copy, ⛔ write it) ⇒ nothing to show BigDev. Committed ALONE `4c2bc93d`; WRITTEN, ⛔ sent.
+
+**Task 0.6:** `grep -n -i "disaster\|14\.1\|14-1\|throttl" _bmad-output/implementation-artifacts/deferred-work.md` ⇒ hits at :1063 (3.15 D3,
+Epic 13 anti-fraud throttling), :2288, :3234, :7083 / :7289 / :7291 (`:1814-1821` anchors), :7633 / :7637 (Lighthouse throttling), :7772 (Story
+10.6 query throttling), :7927 / :7943 / :7981 (`-109` clause 9 / 5), :9216 (W8 rate limit), :9260, :9484, :9664 / :9666 / :9693 / :9769 / :9791
+(`D14-1.x` = Story 1.4 / 1.5 deferral ids) — ALL unrelated; ⛔ item routed to 14.1. Roster Row 68 `disaster-window-first-declaration` appended
+(legs (a) PQ0–PQ4 ruled + built, (b) README read by the Panel, (c) R4, (d) PQ4 holders by author-commit). Ledger `2026-12-15m` prepended (size
+guard; `yaml.safe_load` 345 rows; row `in-progress`).
+
 ### Completion Notes List
 
 ### File List
@@ -856,3 +898,4 @@ trace and Task 0.3's §0 re-run are still owed before Task 0.4.
 | 1.1 | 2026-12-15 | One fresh-context checklist validation (checklist + footgun list + code re-trace): 2 critical, 13 should-fix, 10 low — ALL applied. CRITICAL: (C1) DL3's emit-free Phase 1 disabled the in-run one-payment-per-death skip — Phase 2 now re-runs `readPaymentCommittedClaim` before each commit (G19, TR2, AC4 leg); (C2) one "live" partial UNIQUE made supersession impossible and let a stale proposal block forever — two partial UNIQUEs (pending / active), end-before-activate, stale closed by the next propose (DL6, AC1). Should-fix: admin step-up undeliverable in production (R4) added to DL4's cost and Row `<ROW>`; AC3 audit pair matches `withCompensatingAudit`; held set readable only on the commit row (N8) and the commit response tells the trustee `held_count`; AC4 "held first" corrected for option B (cost on PQ1); budget inherited across supersession from `max(activated_at, effective_from)` (DL2); N1 restated against the committable set (> 500 caveat); AC8 reach allowlist completed (barrels, server, OpenAPI, admin) with 14.2's `apps/jobs` as the named extension and explicit `pariwar_id` binding; TR11/TR12 traced and settled; AC9 TopBar link ungated in Pariwar context, banner `role="status"`, active read returns `[]`; must-not-suspend (b) and (d) legs added (events_log, opt-in/terms/validity roots); PQ3 (longest hold) added and §0 reason written for who declares/ends; Policy meaning sentence narrowed (re-review, order for the Panel); Task 0.2 glyph fixed. Low: hook name `requirePermissionHook`, TR6 traced (no trigger; UPDATE grant), G3/G6 corrected, `-210` cited as the instrument, 14.3 not a schema twin, DL6 range checks in the handler, `.strict()` pending specs, `would_hold` excludes skips, §4.1 consistent by silence, super_admin residual stated. |
 | 1.2 | 2026-12-15 | Second validate (`bmad-create-story validate 14.1`): three fresh-context read-only verifiers (code trace; governance + Panel routing; CI gates + internal consistency), top claims spot-checked in the repo before applying; 6 critical / 20 should-fix / 11 low — ALL applied on BigDev's "all". CRITICAL: (1) `-109` cl.8 was half-quoted — read whole it attaches trustee authority to the DECISION, ⛔ the key; who declares / ends is now PQ4 (the build is option A as an interim) and the degradation policy's "no individual trustee may … lift" is quoted (G10); (2) whether a family may be held at all was never put to the Panel (RA-16 vs FR-98) — PQ0 leads; (3) R9(A) is ALREADY seeded as a route to an R9 vote, its priority half unbuilt, and most disasters span many dates — G20, PQ1's ONE FACT and the Niyamavali check rewritten; (4) superseding by a future-dated window left an uncapped gap — `ended_at = greatest(now, new.effective_from)` read as time (degraded mode's `revoked_at` shape); (5) AC6's preview could not be built from the voted bucket — one shared lock-free re-check function; (6) AC8 (i)'s path-keyed reach leg saw nothing through the barrels and was RED on day one — keyed on the `disasterWindow` namespace, allowlist completed. Should-fix: full Phase-2 re-check incl. the held remainder; DL2 lock → `commit_id` re-read → count order and one `at` (TR18, TR19); `remaining` floored at 0; expiry decided (`expired`); a thrown `DisasterBudgetExhaustedError` → 409 + the existing `.rejected` line; errors translated in the module (⛔ middleware); grants (⛔ DELETE on signatures; `twt_service` SELECT for 14.2); the active read on `deps.serviceDb` with explicit Pariwar binding; forced-pagination guard (G21); OpenAPI regen + contracts in Task 8, cycle-freeze ⛔ emitted (G22); TR12/G15 access-wrapper facts; AC7 ⊆ committable; AC8 legs (ii)–(iv) matchers defined, `scripts/` dropped from (ii), IST month in SQL; TR10 duplicate-only; held count rendered on `CycleFreezePage`; Policy meaning PROPOSED with the receive-side effect; `-210` cl.2 cited only as outside the delegation; DL7 re-ranked to (b) (no role bundle until PQ0–PQ4); PQs in template order with reasons, PQ2 un-starred until traced. Low: registry 121 (barrel namespaces), two inverted `⛔` glyphs, AC1's swapped-order leg asserts 23505, paths/counts, pre-checks before the audit wrapper, banner fetch session-gated, N9 outcome-identical, `clampLimit` inline, epic-variance note (no "State Trustee" in 14.1's block; `disaster_type`; Class C includes audit integrity), `-109` attestation caveat, a near-verbatim Niyamavali phrase paraphrased, "different account" ⛔ "different person". Then one fresh-context review of THIS patch: 2 HIGH / 5 MEDIUM / 8 LOW, all the pass's own, all fixed — (H1) DL7 (b) left §0, DL5, PQ4 and Task 0.4 saying Pariwar Admins can declare — now "only Super Admin accounts until PQ4"; (H2) a second, earlier-dated future supersede left two windows active — the confirm now closes EVERY running row at `b`, with an AC1 leg; an old window expiring before the new start is `expired`, ⛔ chained; `disaster.ended` carries `ended_at` and consumers read `getActiveDisasterWindow`, ⛔ the stream; END on edge rows defined; AC8 (ii) keeps `scripts/` (two pinned exemptions) and an unanchored matcher incl. SQL literals; `-109` cl.8's "ratifies the shape … `pariwar_admin` executes" and "permission grant and/or a caller precondition" quoted; `-591` an analogy; the degradation framework is for degraded posture; AC9 link gated on `nationalGrants` under (b); ⛔ per-key constant; `roles.test` ⛔ a catalog pin; `loadGlobalActorGrants` alone; N9 lists the pending field; the seed title removed and each PQ's ONE FACT cut to one; a commit racing an activation closed by an always-taken Pariwar lock and `at = clock_timestamp()` after it, `committed_at` written as `at` (N5, TR18). |
 | 1.3 | 2026-12-15 | Task 0.2 answered by BigDev — DL1–DL11 all as recommended (DL7 = (b), super_admin only until PQ0–PQ4 are ruled) and TR6 "Lock them"; answers recorded verbatim in the Debug Log; DL headers marked CHOSEN; a BEFORE UPDATE guard on the three new `cycle_freeze_commits` columns added to TR6 / AC1 / Task 1.1. Task 0.2 ticked; 0.1 (PQ2 trace), 0.3–0.6 still owed. |
+| 1.4 | 2026-12-15 | `bmad-dev-story 14.1` — Task 0 DONE: live numbers (`-594`, `0239`, Row 68, catalog 71); PQ2 traced (a family is told nothing today); Decision `-594` committed alone (`e59dd526`); five Panel notes WRITTEN, ⛔ sent (`4c2bc93d`); roster Row 68; ledger `2026-12-15m`; row and Status `in-progress`. |

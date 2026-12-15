@@ -582,7 +582,8 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
   describe('⭐ Story 6.40 AC1 — the member appeal routes answer the dead member\'s own account', () => {
     /** The error body without its per-request `request_id` (it differs per request — `toErrorResponse`). */
     const errorOf = (body: Record<string, unknown>) => {
-      const { request_id: _ignored, ...rest } = (body['error'] ?? {}) as Record<string, unknown>;
+      const rest = { ...((body['error'] ?? {}) as Record<string, unknown>) };
+      delete rest['request_id'];
       return rest;
     };
 

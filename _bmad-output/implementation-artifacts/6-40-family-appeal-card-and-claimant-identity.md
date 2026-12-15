@@ -15,7 +15,11 @@ the claimant identity's basis *"the author's or the Panel's as the create-story 
 appeal routes on the SAME account every other member claim route already serves (the dead member's own account, signed in on their phone
 — "Ravi-mode"), so the Trust discloses the refusal line to ⛔ new audience: that account already reads the same claim's shepherd, its
 certificate status and `-474` item 5's identity-wait line. It is a MATCH with what the Panel was told in the `-536` note (*"a family
-cannot yet open their own claim in the app … we have placed that work before going live"*). Strip the citations: *"the appeal screen
+cannot yet open their own claim in the app … we have placed that work before going live"*) — **for a claim filed in the app on that
+phone** (the pointer, G8). For a family that filed through the helpline or on another phone, the note's THE ONE FACT and TL2 stay
+INCOMPLETE after this story — true as worded, but they implied every family would reach the screen, and for these families it never
+opens; that is RECORDED (DL8 (a): the decision entry says so, and the next Panel note — the helpline's words, owed by TL3 —
+carries it as *"Corrected in this note"*), ⛔ decided here. Strip the citations: *"the appeal screen
 checks the same account every other claim screen checks"* — ⛔ embarrassing in front of a trustee. Every OTHER identity that was
 considered — a nominee who is a member opening the claim from their OWN account (a new purpose for `member_nominee_links`, `-396` Q1 A),
 or showing a helpline-filed claim to whoever signs in to the dead member's account (a claim that person may ⛔ have filed) — WOULD widen
@@ -82,15 +86,16 @@ helpline can file it, we are pointed to the helpline**.
 | `2026-12-01-535` item 10 | **A new row `6-40-…`**: *"mount the family's appeal card on a screen and settle the claimant identity so a family can reach its own claim's status (today the card is on ⛔ screen and the member appeal routes answer 404 for every production claim …). It gives roster Row 60 (c)'s MEMBER half a path to closing; 6.39's line (`-474` item 4) waits on it too. Order: before go-live."* | author-commit (BigDev) — this row |
 | `2026-12-01-536` Q1 B | The words, ⛔ number (EN + HI, built as `appeal.refused_within_wait`). *"What the Panel was told for both options holds: the family sees the words only once a staff member refuses the claim; one review, no time limit; a review can change the result only if a date was wrong."* "What this does NOT cover": *"mounting the appeal card (row `6-40`); Row 60 (c)."* | Trustee-ratified (DR + KB) |
 | the `-536` note's THE ONE FACT | *"The screen that shows a family why a claim was refused exists in the system, but no family can reach it yet — a family cannot yet open their own claim in the app. So the words below will be seen only once that screen is opened to families (we have placed that work before going live)."* TL2: *"it goes live with that screen."* | what the Panel was TOLD — DL1's MATCH |
-| `2026-11-21-473` Q3 B; `-474` items 4–5 | Q3 B: the family's line for a fee refusal, on *"the family's appeal card"*. `-474` item 4: *"The member read carries ONE closed value … ⛔ the reason code"* (amended by `-535` item 7 / `-536` item 4 to two values, ⛔ `joining_wait_days`). Item 5: the identity-wait line rides the death-certificate read. `-473` §0: *"what a family is told about a person after a claim is filed"* is the Panel's. | ratified (Q3 B); author-commit (`-474`, amended) — N3 |
-| `2026-09-21-239`; `2026-10-07-291` Q1 A; `-292` RF14; `-293` item 1 B | `-239`: a nominee change dated on or after the death ⇒ the District Admin refuses; *"THE REFUSAL IS APPEALABLE ONCE"*; the true nominee refiles. `-291` Q1 A: a `-239` refusal can be appealed **within 90 days**; *"Every other refusal keeps ⛔ no time limit"*. `-292` RF14 (b): the helpline appeal screen shows the date and files the appeal. `-293` item 1 B: the refused filer is texted the last day. RF14 v1.4's warning: a resolver *"would have told the true nominee to appeal a refusal whose success closes her own claim"*. | ratified (`-239`, `-291`, `-293` item 1 B); author (`-292`) — DL2 |
+| `2026-11-21-473` Q3 B, Q4 B; `-474` items 4–5 | Q3 B: the family's line for a fee refusal; Q4 B: the identity-wait line (`certificate.identity_wait`, on `DeathCertificateNotice`). `-474` item 4 places Q3 B's line on *"the family's appeal card"* and reads: *"The member read carries ONE closed value … ⛔ the reason code"* (amended by `-535` item 7 / `-536` item 4 to two values, ⛔ `joining_wait_days`). Item 5: the identity-wait line rides the death-certificate read. `-473` §0: *"what a family is told about a person after a claim is filed"* is the Panel's. | ratified (Q3 B); author-commit (`-474`, amended) — N3 |
+| `2026-09-21-239`; `2026-10-07-291` Q1 A + its readings; `-292` RF14; `-293` item 1 B; the 6.24 note | `-239`: a nominee change dated on or after the death ⇒ the District Admin refuses; *"THE REFUSAL IS APPEALABLE ONCE"*; the true nominee refiles. `-291` Q1 A: a `-239` refusal can be appealed **within 90 days** — *"The refused person has a fixed time to appeal, **and is told the refusal can be appealed**. ⭐ Every other refusal keeps ⛔ no time limit."* `-291`'s reading (*"⚠ Our reading — ⛔ NOT RATIFIED"*): *"is told"* = *"the claim's appeal status and the helpline operator's appeal screen … show the **last date** for a `-239` refusal"* — **amended by `-292` RF14 v1.3** because ⛔ such surface was reachable (*"`AppealStatusCard` is mounted on ⛔ no screen, the member appeal routes 404 for every production claim"*), ⇒ RF14 (b): the helpline appeal screen shows the date and files the appeal; *"⛔ The mobile `AppealStatusCard` stays unmounted (its deferred item is ⛔ not this story's)."* RF14 decides ⛔ channel for the app. `-293` item 1 B (ratified): one text to the refused person — *"The claim for [member] could not go ahead. It can be appealed until [date]. Please call the helpline."* — *"⚠ Go-live waits on counsel"*. The 6.24 note (`trustee-panel-routing-note-2026-10-07-6-24-telling-the-refused-person.md`), THE ONE FACT: *"Today the system tells ⛔ nobody that a claim was refused. So unless they are texted, the refused person learns of the refusal — and of the 90 days — only by calling the helpline or being called. A person who never calls can lose the appeal without knowing the clock ran."* — the GAP the Panel closed by choosing the text (`-293` Q3 item 1 B), ⛔ a ruling on the channel. RF14 v1.4's warning (an author's reasoning about a TEXT resolver, ⛔ the app): a resolver *"would have told the true nominee to appeal a refusal whose success closes her own claim"*. | ratified (`-239`, `-291` Q1 A, `-293` item 1 B); readings ⛔ ratified; author (`-292`) — DL2 |
 | `2026-10-01-273` §9 | *"THE MEMBER'S STATUS RIDES THE CLAIM-ENTRY GATE'S READ"* (`GET …/death-certificate`, keyed on the deceased); the card's legs *"are correct from the day the card is mounted; they are recorded as unmounted, ⛔ not this story's to fix."* | author-commit — DL1, DL3 |
-| `2026-09-26-249` §2 (B2) | Only a LIVE filed claim redirects the claim entry to the shepherd screen; a terminal one (e.g. `denied`) falls through to the wizard so `-239` (b)'s refile stays reachable. | author-commit — DL3 *Not chosen* (c) |
-| `2026-09-24-396` Q1 A | A nominee's member account is recorded *"only to keep them out of the five asked"*. | Trustee-ratified — DL1 *Not chosen* (c) |
+| `2026-09-26-249` §2 (B2) | Only a LIVE filed claim redirects the claim entry to the shepherd screen; a terminal one (e.g. `denied`) falls through to the wizard so `-239` (b)'s refile stays reachable. Narrowed since: `-273` §9 (`refile_requires_confirmation` → the helpline screen) and `-292` RF12 (`closed` → the helpline screen) — so "a `denied` claim opens the wizard" holds only where neither applies. | author-commit — DL3 *Not chosen* (c) |
+| `2026-10-24-396` Q1 A | The Trust records which member account a nominee is *"ONLY TO KEEP THAT PERSON OUT OF THE FIVE ASKED"* (the entry's heading). | Trustee-ratified — DL1 *Not chosen* (c) |
+| `2026-09-20-231` A; `-255` F2 A | `-231` A: a closure is ⛔ appealable. `-255` F2 A: a refusal is appealable once *"unless the claim has already had its one appeal"*; *"A Super Admin **closure** stays ⛔ **not appealable**"*. | Trustee-ratified — the Policy-meaning sentence's limits |
 | Story 6.2 Decision #1 | *"There is no distinct "Ravi" actor entity in v1 (nominees/relatives aren't members). Set `events_log.actor_id` = the deceased's member id (the acting session) and set `claim_case.claimant_actor_id` = **`null`** for v1"* — *"The true nominee-as-claimant binding lands with Story 6.8's claim-time nominee collection."* (it ⛔ landed as a member identity: 6.19a's `claim_contacts` records the claimant's nominee version or contact block, ⛔ an account). | story decision — G2 |
 | roster Row 60 `joining-wait-claim-check` | (c) *"the staff and member surfaces seen on a real device / browser"* — (a) MET (`1aa4c4ae`), (b) MET, (c) the STAFF half seen; *"the MEMBER half OPEN on row `6-40`"* ⇒ **Row 60 stays open on (c)**. Also owed before go-live, outside (a)–(c): the helpline's words before a family files (`-535` item 9). | open — this story carries (c)'s member half |
 | roster Row 46 `members-claims-go-live` | Recorded limit: *"the family's two lines (`-473` Q3 B, Q4 B) still have ⛔ device check"*. | a dated line only (DL9) |
-| `deferred-work.md` | the 6.19c item *"The member appeal routes 404 for every production claim, and `AppealStatusCard` is mounted on ⛔ no screen"* (⭐ Trigger: *"the story that mounts the appeal card or settles the claimant identity"*); 6.39b-DL13b (**Trigger:** row `6-40`); 6.24a review round 2 *"Member appeal-status `can_initiate` ignores RF14"* (⭐ Trigger: *"the story that makes the member appeal routes reachable"*); 6.39 Task 8 *"Q3 B's line stops at the appeal"* (**Trigger:** *"any pass over the appeal card's copy"*); 6.36d *"`-340` / `-341`'s filer exclusions exclude NOBODY in v1"*; 6.1 review *"Claims upsert never refreshes `intakeChannels`/`claimantActorId`"*; CR-11b.2a-COMBINED-W3 (a second member-scoped persisted query); 6.39b-DL13a (the helpline's words before filing). | dispositions at Task 0.6 / Task 7 / Task 8 |
+| `deferred-work.md` | the 6.19c item *"The member appeal routes 404 for every production claim, and `AppealStatusCard` is mounted on ⛔ no screen"* (⭐ Trigger: *"the story that mounts the appeal card or settles the claimant identity"*); 6.39b-DL13b (**Trigger:** row `6-40`); 6.24a review round 2 *"Member appeal-status `can_initiate` ignores RF14"* (⭐ Trigger: *"the story that makes the member appeal routes reachable"*); 6.39 Task 8 *"Q3 B's line stops at the appeal"* (**Trigger:** *"any pass over the appeal card's copy"*); 6.36d *"`-340` / `-341`'s filer exclusions exclude NOBODY in v1"*; 6.1 review *"Claims upsert never refreshes `intakeChannels`/`claimantActorId`"*; the 6.3 review item on `initiateIntake`'s `attribution` partial-field defaulting (it names `claimantActorId`); CR-11b.2a-COMBINED-W3 (a second member-scoped persisted query); 6.39b-DL13a (the helpline's words before filing); the 6.39b-D1 sub-line *"(c)'s member half stays OPEN on row `6-40`"*. | dispositions at Task 0.6 / Task 7 / Task 8 |
 | Niyamavali §6.1, §6.5, R10(E) | Paraphrased, ⛔ quoted: a nominee or bereaved relative initiates a claim, including through an assisted proxy flow; refusals are visible only to the family and the audit trail; internal resolution through the appeal is the primary path for a grievance. A rulebook, ⛔ ratified ([[feedback_niyamavali_rulebook_not_spec]]). | Policy-meaning check only |
 
 ## 📜 Policy meaning (AI-10-1)
@@ -108,7 +113,9 @@ file that review for them within 90 days."**
 
 ⚠ What the sentence deliberately does ⛔ promise: that a family who filed through the helpline, or from another phone, sees the claim in
 the app — ⛔ entry point reaches it (DL8, N7); that the reason stays on screen once a review is asked for (DL7 — it does ⛔, as built by
-6.39); that anyone is warned BEFORE filing (`-535` item 9 — owed, ⛔ here).
+6.39); that anyone is warned BEFORE filing (`-535` item 9 — owed, ⛔ here); that every refusal can be reviewed — a closure is ⛔
+appealable (`-231` A, `-255` F2 A), and a claim that has had its one appeal has ⛔ second (`-255` F2 A, 6.16 D-F); that a `-239` family is
+shown the last date in the app (DL2 (c), the `-291` reading — BigDev's at Task 0.2).
 
 **Checked against the Niyamavali** (the git-ignored copy in the main checkout, `/Users/dev/Developer/projects/TWT/docs/legal/niyamavali.md`,
 read 2026-12-15 by ABSOLUTE path, [[feedback_worktree_session_never_cd_to_main_checkout]]; paraphrased, ⛔ quoted) — result: **CONSISTENT**,
@@ -149,7 +156,8 @@ is cleared on an account change (`lib/session-context.tsx`).
 
 **N7 — Say only what was seen.** ⛔ Record says "a family is told" beyond what the device pass shows, and every record names the limit:
 only a claim whose id the phone holds is reachable — one filed in the app on that phone, or the EXISTING claim an app filing on that phone
-converged onto (a cross-channel intake returns the canonical claim, which the wizard stamps as the pointer — G8) (DL8). Roster Row 60 (c)'s member half is written MET
+converged onto (a cross-channel intake returns the canonical claim, which the wizard stamps as the pointer — G8) (DL8) — "reachable", ⛔
+"authorised": the server authorises the account for any claim of the death (DL1). Roster Row 60 (c)'s member half is written MET
 only with the device evidence (Task 6) — ⛔ ahead of it ([[feedback_record_unattested_no_backfill]]).
 
 **N8 — ⛔ Tier-1 out of logs and audits.** Ids, states and codes only (the existing `member_claim.appeal_initiated` audit context is
@@ -179,7 +187,16 @@ unchanged).
   `appeal_until`). It is read-only (the helpline screen calls it lock-free; `initiateAppeal` calls it under the claim-row lock with its own
   clock). `eligibilityOf` maps it to `can_appeal | under_appeal | time_limit_passed | already_appealed | not_appealable`.
   `readSuspicionChainStart(db, pariwarId, claimCaseId)` returns the current unbroken `-239` decision chain's start (or null) —
-  `assertAppealInitiable` already reads it for RF14. `isSuspicionRefusalStanding` is the certificate read's twin.
+  `assertAppealInitiable` already reads it for RF14. ⚠ It is ⛔ "standing": non-null iff the LIVE `claim_verifier_decisions` row is a `-239`
+  denial — blind to `claim_appeals` and `claims.current_state`; an allowed appeal leaves that row live (the file's header), so the chain
+  stays non-null on an `appeal_stage_*`, `reversed` or upheld claim (AC2's worlds 11–13). `isSuspicionRefusalStanding` is the certificate
+  read's twin. The guard's opts are `{ clock?, chain? }`; with none it reads the chain itself (a lock-free caller passes nothing).
+  `eligibilityOf(db, pariwarId, claimCaseId)` is module-private and takes ⛔ opts.
+  States the AC2 worlds meet: during an appeal the claim is `appeal_stage_1|2|3`; after a reversal `reversed` (or `closed` if the death
+  was already paid); after `upheld_final` `denied`; "closed for no response" is a `claim_correction_closures` row (`state='closed'`) on a
+  `denied` claim — ⛔ a claim state, ⛔ a journey status. `AppealJourneyStatus` = `open | reversed | upheld_final | closed`.
+  `initiateAppeal` inserts the `open` anchor and moves `denied → appeal_stage_1` in ONE transaction ⇒ "`denied` + an open journey" is
+  reachable only by seeding.
 - **G5 — The write.** `postMemberInitiate` → `claim.initiateAppeal(scopeTx.client, { claimCaseId, pariwarId, initiatedByActor:
   memberIdStr, initiatedOnBehalf: false, actor: 'member' })`; `translateAppealError` maps the guard's errors to 409 `appeal.not_denied`,
   `appeal.closed_no_response`, `appeal.already_exhausted`, `appeal.suspicion_refusal_time_limit_passed` (`details.appeal_until`); success
@@ -210,42 +227,70 @@ unchanged).
   flex={1}>` (⛔ scroll) rendering `<ShepherdContactCard>` and `<DeathCertificateNotice>` fed by `useDeathCertificateStatus(claimCaseId, {
   refetchOnForeground: true })` plus a `useFocusEffect` refetch; a "back to home" `router.replace('/(tabs)')`. ⚠ `ShepherdContactCard`
   renders `<CallHelplineCTA />` ONLY in its `error` phase and its assigned-but-⛔-channel branch (`shepherd-contact-arranging`) — ⛔ in
-  `not_assigned`, ⛔ when a shepherd with a phone / WhatsApp is assigned (the usual state of a decided claim). The CLAIM ENTRY (`ClaimProxyFlowEntry` →
-  `(claim)/index`) routes a `denied` claim to the wizard (`resolveClaimEntryDecision` — `-249` §2 B2), so a refused family reaches the card
-  through the HOME entry, ⛔ the claim entry. A refile on the same phone moves the pointer to the new claim.
+  `not_assigned`, ⛔ when a shepherd with a phone / WhatsApp is assigned (the usual state of a decided claim). ⚠ `DeathCertificateNotice`
+  is a THIRD helpline site: `{copy.helplineLabelKey ? <CallHelplineCTA label={t(copy.helplineLabelKey)} /> : null}` — shown for a
+  `closed` certificate status (`closed.call`) and for `missing` / `replacement_requested` when an upload is allowed
+  (`lib/death-certificate-view.ts`). `ShepherdContactCard` fetches with `useState` / `useEffect` through `claimApi.getShepherd` and imports
+  `cacheShepherd` / `clearCachedShepherd` / `loadCachedShepherd` from `lib/filed-claim` (→ `lib/mmkv`, native) and `expo-linking`; a
+  401 / 403 / 404 → `error`, any other error → the cache, else `error`. `app/(claim)/relationship.tsx` also stamps the pointer for a
+  `closed` intake (`mayRecordClosedClaimPointer`) — harmless here (the section renders nothing for a plain closed claim). The CLAIM ENTRY (`ClaimProxyFlowEntry` →
+  `(claim)/index`) routes a terminal claim — `denied` included — to the wizard (`resolveClaimEntryDecision` — `-249` §2 B2, as narrowed by
+  `-273` §9 and `-292` RF12), so a refused family reaches the card through the HOME entry, ⛔ the claim entry. A refile on the same phone
+  moves the pointer to the new claim.
 - **G9 — Who has an account.** ⛔ actors table; a member session's actor id is the `member_id`. A number with ⛔ membership gets only a
   `signup_continuation` token, which `requireMemberSession` rejects ⇒ a non-member nominee or relative has ⛔ app identity of their own.
   Login is blocked for withdrawn / anonymized / terminated members, ⛔ for a death-reported one (death is an overlay —
   [[project_death_is_an_overlay_not_a_state]]); `lib/session.ts`: phone + OTP + device is transferable by design (Ravi-mode), ⛔ identity
-  binding. ⚠ Not traced: whether a refresh token outlives the weeks a claim takes — the device pass observes it (Task 6).
+  binding. The session outlives a claim: `requireMemberSession` makes ⛔ DB call (it checks the JWT's `typ`, sets `actorId = sub`,
+  `pariwarId = pariwar_id`); `MEMBER_REFRESH_TTL_MS` is 90 days and `MEMBER_REFRESH_ABSOLUTE_MS` 180 days (`config.ts`), and
+  `rotateRefresh` inserts a NEW row on each use, so the window slides; the only session denials are withdrawn, anonymized and — when its
+  flag is on — terminated (`termination-block-seam.ts` `resolveSessionDenial`); ⛔ death or freeze check on any member route. A lapsed
+  session re-logs in by OTP to the member's own number. The device pass still re-launches after seeding (Task 6).
 - **G10 — The client.** `createMemberClaimClient` (`CLAIMS_BASE = '/api/v1/member/claims'`) has `getShepherd`, `getDeathCertificateStatus`
   — `call(url, Schema, body, true, 'GET')`, snake_case returned as-is — and ⛔ appeal method. `apps/mobile/lib/claim-api.ts` wires
   `claimApi`. `ApiError` carries the status and code.
 - **G11 — The query pattern.** `useIdentityCheckNoticeQuery.ts`: key `['identity-check-notice','v1',pariwarId,memberId]`, `enabled` only
   with the session ids, `{ gcTime: 0, staleTime: 0 }` (the persister in `components/Provider.tsx` skips it), `queryFn: withTimeout(…,
   CALL_TIMEOUT_MS)` (`lib/with-timeout.ts`, 15 s — the transport has ⛔ timeout), re-read on `useFocusEffect` and AppState `'active'`,
-  render from `isSuccess` only, a `clear…Cache(queryClient)` export called from `lib/session-context.tsx` on an account change. Defaults
+  render from `isSuccess` only (⚠ this story's section deliberately differs — DL4), a `clear…Cache(queryClient)` export called from `lib/session-context.tsx` on an account change. Defaults
   (`lib/query-client.ts`): staleTime 1 h, gcTime 7 d, ⛔ refetch on focus / reconnect.
 - **G12 — Mobile tests.** Vitest, `tests/unit/**/*.test.ts` only (⛔ JSX — `createElement`), node env by default, `// @vitest-environment
-  jsdom` for renders, `@testing-library/react` (DOM), `afterEach(() => cleanup())` in every jsdom file. Harness precedent:
-  `tests/unit/identity-check-notice-card.test.ts` (real `QueryClient`, real `t()` both locales, mocks of `lib/member-api`,
-  `lib/session-context`, `react-native`, `expo-router`, `tamagui` as plain elements forwarding a11y props + testID) and
-  `tests/unit/death-refusal-claim-screens.test.ts` (mounts real claim screens; mocks `lib/claim-api`, `lib/filed-claim`,
-  `components/common/CallHelplineCTA`). Mobile tests are outside `tsc`.
+  jsdom` for renders, `@testing-library/react` (DOM), `afterEach(() => cleanup())` in every jsdom file. Harness precedents — take each
+  for what it HAS: `tests/unit/identity-check-notice-card.test.ts` for the real `QueryClient` + `useFocusEffect` / AppState pattern and
+  its 10 ms `retryDelay` (⚠ its `@twt/i18n/react` mock hard-codes `namespace: 'common'` — `useClaimT` (`lib/claim-i18n.ts`) passes
+  `{ namespace: 'claim' }`, so that mock looks every `appeal.*` key up in the wrong catalog; ⚠ its tamagui `Button` mock forwards only
+  `onPress`, `testID`, `accessible`, `accessibilityLabel`, `accessibilityRole`); `tests/unit/death-refusal-claim-screens.test.ts` for the
+  i18n mock (it honours `opts.namespace`) and real claim screens (it mounts `cannot-file` and `relationship`, ⛔ `shepherd`; its
+  `lib/filed-claim` mock exports only `getFiledClaimCaseId` / `setFiledClaimCaseId`; its `CallHelplineCTA` stub renders
+  `createElement('button', null, label)` — an EMPTY button for a bare `<CallHelplineCTA />`; its `Button` mock forwards `disabled` but
+  ⛔ `testID` / `accessibilityState`). The real `CallHelplineCTA` has ⛔ testID. `lib/query-client.ts` sets `retry: 1`. Mobile tests are
+  outside `tsc`.
 - **G13 — Fences a change here meets.** `tests/unit/helpline-cta-presence.test.ts` (a source scan over a named list — the contribution
   surfaces, `refile-helpline.tsx`, `cannot-file.tsx`, the PDF template; ⛔ the shepherd screen, ⛔ `AppealStatusCard` — Task 5 adds the
-  card); `tests/unit/fee-status-cache-clear.test.ts` (pins by regex the clear-call sequence `clearIdentityCheckNoticeCache(queryClient)` →
-  `clearVyawasthaShulkStatusCache…` → `clearLockInStatusCache…`, EXACTLY 4 times — `lib/session-context.tsx` has FOUR account-change
-  sites); `tests/unit/app-link-route-map.test.ts` (⛔ new route here ⇒ untouched); `tests/unit/offer-section-render.test.ts` (mocks every
-  HOME widget — ⛔ new home widget here ⇒ untouched); the friction-budget AC-4 declaration facet fires on any `apps/mobile/**` change
-  (`friction-budget.md` needs this story's line — DL10); the microcopy gate (`microcopy.yaml` `code_globs`) lists `shepherd.tsx` and
-  `lib/appeal-status.ts` but ⛔ `AppealStatusCard.tsx` (precedent 6.21b D7 / 6.19c: every new or edited mobile file is added).
+  card as its OWN `describe` block, the refile / cannot-file precedent — `CONTRIBUTION_SURFACES` is a contribution list; the card's real
+  `<CallHelplineCTA />` passes the comment-stripped scan); `tests/unit/fee-status-cache-clear.test.ts` (pins by regex the clear-call
+  sequence `clearIdentityCheckNoticeCache(queryClient)` → `clearVyawasthaShulkStatusCache…` → `clearJoiningNextStepCache…` →
+  `clearLockInStatusCache…`, EXACTLY 4 times — `lib/session-context.tsx` has FOUR account-change sites; the regex has ⛔ trailing anchor,
+  so a call appended AFTER `clearLockInStatusCache(queryClient)` stays green); `tests/unit/app-link-route-map.test.ts` (⛔ new route here
+  ⇒ untouched); `tests/unit/offer-section-render.test.ts` (mocks every HOME widget — ⛔ new home widget here ⇒ untouched); the
+  friction-budget AC-4 declaration facet fires on any `apps/mobile/**` change and passes ONLY on a new / amended row or a new heading
+  matching `^\*\*Story\s+(\S+?)\s+disposition\b` (`scripts/friction-budget/lib.ts` `dispositionHeadings`) — a body paragraph alone fails
+  `no-declaration` (DL10); the microcopy gate (`microcopy.yaml` `code_globs`) lists `shepherd.tsx` and `lib/appeal-status.ts` but ⛔
+  `AppealStatusCard.tsx` (precedent 6.21b D7 / 6.19c: every new or edited mobile file is added) — it scans COMMENTS too (⛔ comment
+  stripping in `scripts/microcopy/lib.ts`): a vocabulary term matched `\b<term>\b` (e.g. "death report") or a hex-colour lookalike
+  (`#395` — "PR #395") in a comment fails it.
   `openapi/v1.yaml` carries ⛔ claims route (⛔ regeneration); ⛔ error-code registry exists.
-- **G14 — The API test.** `apps/api/tests/integration/claims/appeal.spec.ts` (19 legs) drives a claim to `denied` "owned by
+- **G14 — The API test.** `apps/api/tests/integration/claims/appeal.spec.ts` (**11** `it(` legs) drives a claim to `denied` "owned by
   `claimantActorId`" — it seeds `claimant_actor_id` with a random owner id and signs the member session as that owner: a shape ⛔
-  production path makes (its `seedDeniedClaim` also uses that id as the intake event's `events_log.actor_id`). Every member-route leg
-  there must be re-keyed: session = the deceased (a real `members` row; `signAccessToken` mints any id), `claimant_actor_id` NULL, the
-  intake `actorId` = the deceased (Task 1.3). Fixtures that parse `MemberAppealStatusResponse` and will need the new field:
+  production path makes (its `seedDeniedClaim` also uses that id as the intake event's `events_log.actor_id`). **8** legs call the member
+  routes (D-G, D-D, P1 IDOR, 6.39 AC16, 6.39b AC8, the Stage-2 finalize step-up, 6.27b X3, the Stage-3 step-up) and must be re-keyed:
+  session = the deceased (a real `members` row; `signAccessToken` mints any id), `claimant_actor_id` NULL, the intake `actorId` = the
+  deceased — ⚠ including the 6.39 AC16 leg's own INLINE reversal `emit` (`claimantActorId: owner`; the upsert never updates the column
+  on conflict, so it changes nothing at runtime, but the fixture must be honestly production-shaped). The AC10 401 leg needs ⛔ re-key.
+  `seedDeniedClaim` is local to this file (re-keying breaks ⛔ other spec) and keeps an OPTIONAL owner parameter for AC1 (iii) only. ⛔
+  Other spec calls `/api/v1/member/claims/:id/appeal` (`suspicion-refusal-routes.spec.ts`, `one-payment-per-death-routes.spec.ts` use
+  the operator route). Error bodies carry a per-request `request_id` (`http-errors.ts` `toErrorResponse`) ⇒ ⛔ "byte-equal" body
+  compares. Fixtures that parse `MemberAppealStatusResponse` and will need the new field:
   `packages/contracts/tests/claims-membership-check.test.ts` (its `appeal` fixture — contracts tests are outside `tsc`, so only the run
   catches it) and the mobile `appeal-status.test.ts`, `joining-wait-family-copy-resolves.test.ts`,
   `panel-473-family-copy-resolves.test.ts` (outside `tsc` — an absent field reads as false; add it). ⛔ Admin consumer of the contract.
@@ -254,9 +299,10 @@ unchanged).
   module-private; it takes the scope `Db`, as the helpline read passes it.
 - **G15 — Writing the column would wake dead code.** `peer-mesh-read.ts` / `peer-mesh-request.ts` carry `-340` / `-341` filer exclusions
   that bind *"as soon as the column is written"* (deferred 6.36d item); `claim/project.ts`'s upsert never refreshes `claimantActorId` after
-  the first INSERT (deferred 6.1 review item). ⇒ DL1 *Not chosen* (b).
-- **G16 — Nominee links.** `member_nominee_links` (6.36e, `0181`) records a nominee's member account — by `-396` Q1 A *"only to keep them
-  out of the five asked"* (the schema header says the same). Using it to show a claim to the nominee's OWN account is a new purpose ⇒ a
+  the first INSERT (deferred 6.1 review item); `apps/jobs/src/shepherd-notification-hook.ts` carries `claimantActorId` as *"the push
+  recipient the Epic-5 fan-out resolves"*. ⇒ DL1 *Not chosen* (b).
+- **G16 — Nominee links.** `member_nominee_links` (6.36e, `0181`) records a nominee's member account — by `-396` Q1 A *"ONLY TO KEEP
+  THAT PERSON OUT OF THE FIVE ASKED"* (the entry's heading). Using it to show a claim to the nominee's OWN account is a new purpose ⇒ a
   consent / basis question (the Panel's and counsel's). ⇒ DL1 *Not chosen* (c).
 
 ## Build decisions — PROPOSED (BigDev answers at Task 0.2; each "Not chosen" option is the alternative put)
@@ -264,8 +310,12 @@ unchanged).
 - **DL1 — The claimant identity: the dead member's own account (Recommended).** Both member appeal routes replace `claimRow.claimantActorId
   !== memberIdStr` with the sibling rule `claimRow.deceasedMemberId !== ids.memberId(memberIdStr)` (N1). `claimant_actor_id` stays NULL
   and unread; the appeal's `initiated_by_actor` is the dead member's id — as intake's `events_log.actor_id` already is (6.2 Decision #1).
-  **Basis (§0): the author's — a MATCH:** the same account already reads the same claim's shepherd, certificate status and identity-wait
-  line; the Panel was told *"a family cannot yet open their own claim in the app"* and that the work is placed before go-live; the UX spec's
+  ⚠ The rule AUTHORISES the account for ANY claim of that death — a helpline-filed one included — exactly as the sibling routes already
+  do; what limits the app is the ENTRY (only the pointer's claim id is reachable — ⛔ member route lists claim ids), ⛔ the
+  authorisation. The decision entry says "reachable", ⛔ "authorised", for the DL8 limit.
+  **Basis (§0): the author's — a MATCH for a claim filed in the app on that phone:** the same account already reads the same claim's
+  shepherd, certificate status and identity-wait line; the Panel was told *"a family cannot yet open their own claim in the app"* and
+  that the work is placed before go-live (for the other families see DL8); the UX spec's
   bereaved family *"reaches TWT either through a relative using the deceased's phone (Ravi-mode) or through the helpline"*; `-273` §9 keys
   member status on the same read. *Not chosen:* (b) **write `claimant_actor_id` at intake** (the dead member's id, or a filer id) — the
   filer has ⛔ identity to write (G9); writing it wakes the `-340` / `-341` peer-mesh filer exclusions and the projector never refreshes it
@@ -273,10 +323,14 @@ unchanged).
   purpose for nominee links (G16): the Panel's and counsel's — ⛔ built, recorded (Task 0.6); (d) **accept either key** — two ownership
   rules, one of them dead in production.
 - **DL2 — "You can ask" comes from the guard; a `-239` refusal is asked through the helpline (Recommended).** (i) `getMemberStatus`
-  computes eligibility with `assertAppealInitiable` (lock-free, as `eligibilityOf` does — reuse or export that helper, ⛔ copy its rules) —
-  closes the deferred 6.24a *"`can_initiate` ignores RF14"* item. (ii) It reads `readSuspicionChainStart`; when the claim is initiable AND
-  on a `-239` chain: `can_initiate: false`, new `appeal_via_helpline: true`; otherwise `appeal_via_helpline: false` and `can_initiate` =
-  initiable. (iii) The member POST refuses a `-239`-chain claim with a NEW 409 `appeal.suspicion_refusal_via_helpline` — built IN THE
+  computes eligibility with `assertAppealInitiable` (lock-free, as `eligibilityOf` does — ⛔ copy its rules): a thin EXPORTED domain
+  wrapper beside `eligibilityOf` reads `readSuspicionChainStart` ONCE and returns `{ eligibility, onSuspicionChain }`; `eligibilityOf`
+  gains an OPTIONAL `chain` it passes through to `assertAppealInitiable`, and the wrapper calls it — so the error → eligibility mapping
+  stays in ONE place (TR3); exporting `eligibilityOf` as-is would read the chain twice, in two snapshots — closes the deferred
+  6.24a *"`can_initiate` ignores RF14"* item. (ii) When the claim is initiable AND on a `-239` chain: `can_initiate: false`, new
+  `appeal_via_helpline: true`; otherwise `appeal_via_helpline: false` and `can_initiate` = initiable. ⚠ BOTH conjuncts are required —
+  the chain stays non-null after an appeal is filed, upheld or allowed (G4), so `chain !== null && !limitPassed` alone is WRONG (AC2
+  worlds 11–13 catch it). (iii) The member POST refuses a `-239`-chain claim with a NEW 409 `appeal.suspicion_refusal_via_helpline` — built IN THE
   DOMAIN, ⛔ in the handler: `InitiateAppealInput` gains an explicit option (e.g. `refuseSuspicionChain: true`) that `initiateAppeal` checks
   AFTER `assertAppealInitiable(db, …, { chain, clock })`, using the SAME `chain` it already read under the claim-row lock (G14) — so a
   `-239` refusal past its 90 days still answers `appeal.suspicion_refusal_time_limit_passed`, and a `reviseDecision` racing the press
@@ -287,21 +341,38 @@ unchanged).
   (it would be untrue — `-291` Q1 A), ⛔ the button; its own helpline CTA (always rendered — DL3) is the way to ask; the helpline can always
   file it within the 90 days (`listHelplineAppealEligibility` lists it `can_appeal`; the on-behalf initiate is ⛔ behind D-G). Past the 90
   days both are false and the card shows ⛔ appeal line — only its CTA (named, ⛔ hidden: the refusal is then final unless a person
-  revises it; the family's text from `-293` already told them the last day). The same holds for a journey `closed` by RF4 (another claim
-  won its appeal): ⛔ appeal line, the CTA. **Why:** a `-239`
-  appeal decides between two families — an allowed appeal closes the true nominee's claim (`-291`); whoever holds the dead member's phone
-  may be either (RF14 v1.4's warning); the helpline identifies the caller and shows the date (RF14 (b)), and the refused filer is texted
-  the date (`-293` item 1 B). The right is untouched; only the channel. *Not chosen:* (b) the in-app button for a `-239` refusal with the
-  "no time limit" line suppressed — RF14 v1.4's hazard; (c) a dated line *"until {date}"* — new member words (BigDev + Hindi, and a
-  disclosure the Panel ruled through a text, `-293`) — ⛔ built; (d) (i) alone — the card would still say "no time limit" for a `-239`
-  refusal within its 90 days.
+  revises it; the `-293` text told the refused filer the last day — IF that text is live: its go-live waits on counsel, `-293` item 1).
+  The same holds for a journey `closed` by RF4 (another claim won its appeal): ⛔ appeal line, the CTA. **Why — a MATCH with the `-293` item
+  1 B text:** the ratified text the Panel chose sends the refused person to the helpline (*"It can be appealed until [date]. Please call
+  the helpline."*). (The 6.24 note's THE ONE FACT described the GAP that text closes — ⛔ a channel ruling; ⛔ cite it as one.) ⛔ Ruling
+  or note told the Panel a `-239` refusal is appealed in the app (`-292` RF14 decides ⛔ app channel — it left
+  the card unmounted). OUR reasoning, ⛔ ruled: a `-239` appeal decides between two families — an allowed appeal closes the true
+  nominee's claim (`-291`), and whoever holds the dead member's phone may be either; the helpline identifies the caller and shows the
+  date (RF14 (b)). `-291` Q1 A's *"is told the refusal can be appealed"* is met by `appeal.eligible` (*"… you can ask us to look at it
+  again"*) and the CTA. The right is untouched; only the channel. ⚠ `appeal_via_helpline` is true ONLY when a `-239` refusal is
+  within its 90 days AND still appealable, so it is a proxy for the reason on the wire (N3 holds to the letter only): justified by the ratified `-293` text
+  — but that text goes to the refused FILER's number, this field to whoever holds the dead member's account (the decision entry names
+  the difference). ⚠ **A departure from `-291`'s reading** (⛔ ratified): *"is told"* = *"the claim's appeal status … show[s] the last
+  date"* for a `-239` refusal; `-292` RF14 v1.3 amended that because ⛔ surface, member OR helpline, was reachable; the helpline
+  half was then built (RF14 (b)); this story makes the member half reachable, so THAT half of the reason lapses. Recommended (a) keeps ⛔ date in the app and the decision entry records the departure BY NAME
+  ([[feedback_supersede_never_reinterpret]]); (c) below follows the reading — BigDev chooses at Task 0.2. *Not chosen:* (b) the in-app
+  button for a `-239` refusal with the "no time limit" line suppressed — the in-app ask the Panel was never told of; (c) **follow
+  `-291`'s reading: a dated line on the card** (*"until {date}"*) — the wire gains `appeal_until` (a second reason proxy, to the
+  account's holder); the words: the Panel's English for the sentence exists only inside the SMS `suspicion_sms.appeal_notice` (its
+  Hindi agent-authored, ⛔ human-reviewed — roster Row 23), and `appeal_helpline.until` (*"Can be appealed until {date}."*) is the
+  HELPLINE STAFF screen's — either way a new member-facing key (BigDev + Hindi review); (d) (i) alone — the card would still say "no time
+  limit" for a `-239` refusal within its 90 days.
 - **DL3 — Where: the existing post-filing claim screen (Recommended).** A new container `apps/mobile/components/claim/AppealStatusSection.tsx`
-  rendered in `app/(claim)/shepherd.tsx` BELOW the certificate notice. It renders the card ONLY when the read succeeded AND there is
+  rendered in `app/(claim)/shepherd.tsx` BELOW the certificate notice. It renders the card ONLY when the read has data — the last good
+  read, DL4 (`data !== undefined`, ⛔ `isSuccess`) — AND there is
   something appeal-related to say: `claim_state === 'denied' || appeal_status !== null || closed_no_response`; otherwise `null` (a live
   claim shows exactly today's screen). The card keeps its ALWAYS-rendered `<CallHelplineCTA />` — ⛔ prop to hide it: `ShepherdContactCard`
   renders one ONLY in its error / ⛔-channel states (G8), so the card's CTA is the ONLY way to ask in the usual state and the `-239` family's
-  only way to ask (DL2 (iv)). Two CTAs appear only when the shepherd card is in its error or ⛔-channel state — accepted (both call the same
-  helpline). The screen gains a `ScrollView` (`contentContainerStyle={{ flexGrow: 1 }}`) around its stack — a bare flex stack compressed
+  only way to ask (DL2 (iv)). Two CTAs appear when the shepherd card is in its error or ⛔-channel state, or when the certificate notice
+  shows its own (`closed`, or an upload-allowed `missing` / `replacement_requested` — G8) — accepted (all call the same helpline). ⚠ A
+  journey `closed` by RF4 (`appeal_status === 'closed'`) renders a card holding ONLY its CTA — recommended: keep it (it says nothing
+  untrue, and a family whose claim another claim's appeal closed is pointed to a person); alternative: leave `appeal_status === 'closed'`
+  out of the render rule — BigDev's at Task 0.2 (DL3 (i) / (ii)). The screen gains a `ScrollView` (`contentContainerStyle={{ flexGrow: 1 }}`) around its stack — a bare flex stack compressed
   Home's tail entries on the emulator until it scrolled (`(tabs)/index.tsx`'s own comment), and the card at font 2.0 would push the
   button and "back to home" off screen. *Not chosen:* (b) a new screen
   `(claim)/appeal.tsx` with its own Home entry — a new route, a new Home widget (the `offer-section-render` mock list, the route map) and
@@ -310,22 +381,30 @@ unchanged).
 - **DL4 — The read (Recommended: the TanStack pattern of G11).** `apps/mobile/components/claim/useMemberAppealStatusQuery.ts`: key
   `['member-appeal-status','v1',pariwarId,memberId,claimCaseId]`; `enabled` with the session ids and a claim id; `{ gcTime: 0, staleTime: 0
   }`; `queryFn: withTimeout(claimApi.getAppealStatus(claimCaseId), CALL_TIMEOUT_MS)`; `retry: false` on a 404; re-read on focus and on
-  AppState `'active'`; render from `isSuccess` only; export `clearMemberAppealStatusCache(queryClient)` and call it at ALL FOUR
-  account-change sites of `lib/session-context.tsx`, AFTER `clearLockInStatusCache(queryClient)` (⛔ between the pinned calls —
-  `fee-status-cache-clear.test.ts` pins that sequence by regex, 4 times — G13). Eligibility on the GET: export `eligibilityOf` (or a thin
-  exported wrapper) — ⛔ re-implement it. A 404, an error or a timeout renders ⛔ section (⛔ new words); the next
-  focus re-reads. *Not chosen:* (b) a calm load-error line — new member words for a read the screen does ⛔ depend on (the shepherd card
+  AppState `'active'`. The key and `clearMemberAppealStatusCache(queryClient)` live in a react-free
+  `apps/mobile/components/claim/member-appeal-status-cache.ts` (the `joining-next-step-cache.ts` / `offers-cache.ts` precedent — so
+  `session-context.tsx` imports ⛔ `lib/claim-api`); call it at ALL FOUR account-change sites of `lib/session-context.tsx`, AFTER
+  `clearLockInStatusCache(queryClient)` (⛔ between the pinned calls — `fee-status-cache-clear.test.ts` pins that sequence by regex, 4
+  times — G13). **Render rule — ⚠ this DIFFERS from the identity-check card on purpose:** render from `data !== undefined` (the last good
+  read), ⛔ `isSuccess`. TanStack keeps the old data and sets `status: 'error'` on a failed re-read; the identity card hides then, but here
+  hiding would unmount the button and `appeal.file_error` exactly when a press failed offline (POST network error → refetch fails too),
+  and a focus re-read during a network blip would pull the button from under the family's finger. A stale card is safe — the POST is
+  authoritative (N2). With ⛔ data yet (a first read 404 / error / timeout), ⛔ section renders (⛔ new words); the next focus re-reads; an
+  account change clears the cache, so ⛔ data crosses accounts. *Not chosen:* (b) a calm load-error line — new member words for a read the screen does ⛔ depend on (the shepherd card
   and its CTA stay); (c) the older `useState` + seq-guard pattern of `use-death-certificate-status.ts` — it predates the query cache and
   duplicates what the pattern gives.
-- **DL5 — The ask (Recommended).** `useMutation` with `PEER_REQUEST_MUTATION_OPTIONS`' shape (`peer-request-cache.ts`: `gcTime: 0,
-  networkMode: 'always', meta: { persist: false }` — the provider's `shouldDehydrateMutation` would otherwise persist a paused mutation)
-  → `withTimeout(claimApi.initiateAppeal(claimCaseId), CALL_TIMEOUT_MS)`; ONE request per press (an in-flight ref, the
+- **DL5 — The ask (Recommended).** `useMutation` with `PEER_REQUEST_MUTATION_OPTIONS`' SHAPE, ⛔ the constant spread
+  (`components/peer-request/peer-request-cache.ts`: `{ mutationKey: ['peer-requests'], gcTime: 0, networkMode: 'always', meta: { persist:
+  false } }` — spreading it would tag this mutation `peer-requests` and `clearPeerRequestsCache` would remove it): its own `mutationKey:
+  ['member-appeal-initiate']`, `gcTime: 0`, `networkMode: 'always'`, `meta: { persist: false }` (the provider's `shouldDehydrateMutation`
+  would otherwise persist a paused mutation) → `withTimeout(claimApi.initiateAppeal(claimCaseId), CALL_TIMEOUT_MS)`; ONE request per press (an in-flight ref, the
   `shepherd.tsx` `openingRef` precedent — ⛔ rely on `disabled` alone, it lags a render); while in flight the button is disabled WITH
   `accessibilityState={{ disabled: true }}`. On 201 → await the status refetch (the card shows `appeal.status_stage1`), then `announce()`
   that line ONCE through `lib/announce.ts` ([[project_talkback_drops_identical_announcement]] — the fence bars `announceForAccessibility`
   elsewhere). On a 409 with any `appeal.*` code or a 404 → refetch only (the card re-renders to the server's truth; ⛔ error line). On a
   network error or a timeout → refetch FIRST ([[feedback_timeout_is_unknown_outcome_not_failure]] — a timed-out POST may have filed): if
-  the refetch shows the appeal open, ⛔ error line; else show the new key **`appeal.file_error`** under the button — its EN and HI are
+  the refetch shows the appeal open, ⛔ error line; else — the refetch still `denied`, OR the refetch failed too (the card stays on its
+  last good data, DL4) — show the new key **`appeal.file_error`** under the button — its EN and HI are
   `relationship.error`'s words byte for byte (G7), with a `$comment.file_error` in both files saying so. *Not chosen:* (b) render
   `t('relationship.error')` directly — a key named for another step; (c) new words — BigDev + Hindi for a line that already exists.
 - **DL6 — The card's button, made right while it is mounted (Recommended).** `accessibilityState={{ disabled: !!filing }}`; the one-line
@@ -338,19 +417,35 @@ unchanged).
   helpline-words note (DL8) or a family's question** (Recommended — the Panel will get a note for the helpline words before go-live anyway);
   (b) put it to the Panel now, in a note of its own (non-blocking).
 - **DL8 — Families this story does ⛔ reach (Recommended: record, ⛔ build).** A claim filed through the helpline, or on another phone, has
-  ⛔ pointer on the dead member's phone ⇒ ⛔ entry — UNLESS an app filing on that phone later converged onto it (G8, N7). Reaching it needs a server list of the dead member's claims shown to whoever signs in to
-  that account — a claim that person may ⛔ have filed ⇒ a new disclosure audience ⇒ the Panel's. (a) **⛔ Build; a `deferred-work.md`
-  item (owner BigDev; trigger: the row BigDev places for the helpline's claim words — 6.39b-DL13a — or a Panel question), a dated line on
-  6.39b-DL13a (the helpline's words are owed AFTER a refusal too: `HelplineAppeal.tsx` shows ⛔ reason), and Row 60's dated line names the
-  limit** (Recommended); (b) put *"should the app show a claim filed through the helpline to whoever signs in to the person's account?"*
+  ⛔ pointer on the dead member's phone ⇒ ⛔ entry — UNLESS an app filing on that phone later converged onto it (G8, N7). The server
+  already AUTHORISES that account for such a claim (DL1); what is missing is an ENTRY — a server list of the dead member's claims shown to
+  whoever signs in to that account — a claim that person may ⛔ have filed ⇒ a new disclosure audience ⇒ the Panel's. ⚠ This leaves part
+  of what the Panel was TOLD INCOMPLETE — true as worded (each states a necessary condition), but it implied every family would reach
+  the screen: the `-536` note's THE ONE FACT (*"the words below will be seen only once that screen is opened to
+  families"*) and TL2 (*"it goes live with that screen"*), and `-536` Q1 B's *"the family sees the words only once a staff member refuses
+  the claim"* — for these families the screen never opens, and `HelplineAppeal.tsx` shows ⛔ reason. Who is told is a Panel question,
+  ⛔ a told line ([[feedback_told_line_must_not_carry_panel_choice]]). (a) **⛔ Build; record: the decision entry (Task 0.4) states that
+  THE ONE FACT / TL2 / Q1 B's "the family sees" are INCOMPLETE for a helpline-filed or other-phone family (true as worded; the
+  screen never opens for them); the next Panel note — the
+  helpline's words, already owed by TL3 — carries it as *"Corrected in this note"* with this question beside it; a `deferred-work.md`
+  item (owner BigDev; trigger: that note — 6.39b-DL13a's row — or a Panel question), a dated line on 6.39b-DL13a (the helpline's words
+  are owed AFTER a refusal too: `HelplineAppeal.tsx` shows ⛔ reason), and Row 60's dated line names the limit** (Recommended); (b) put *"should the app show a claim filed through the helpline to whoever signs in to the person's account?"*
   to the Panel now (non-blocking; ONE note with DL7 (b) if both are chosen).
 - **DL9 — Roster and go-live.** ⛔ New row. Row 60 (c)'s member half: written MET only from Task 6's evidence, with the device and build
   named, AND — if the pass ran on the emulator only — only after BigDev says, verbatim, that the emulator meets *"a real device"* (else:
-  *"seen on the emulator; (c) stays OPEN for a physical device"*). Row 60 itself then closes only if (a), (b), (c) are all MET — the
-  helpline's words before filing (`-535` item 9) are owed before go-live OUTSIDE (a)–(c) and stay owed. Row 46: a dated line that the
-  family's `-473` Q3 B line was seen on a device (⛔ leg moves — the row's (c) is already ruled and built). TalkBack legs: run if the
-  device allows, ⛔ blocking (`-568`, [[feedback_talkback_pass_non_blocking]]).
-- **DL10 — The friction ledger.** A `friction-budget.md` paragraph (the line-354 "read-only … Zero deliberate friction introduced" shape):
+  *"seen on the emulator; (c) stays OPEN for a physical device"*). Row 60's STATUS is ⛔ flipped to closed while `-535` item 9 (the
+  helpline's words before filing — *"owed BEFORE GO-LIVE, recorded on roster Row 60"*) is owed: Row 60's dated lines are that item's
+  ONLY roster carrier — unless BigDev first places a roster row for the helpline's words (number read live). ⚠ This hold adds a
+  condition BEYOND Row 60's own "ALL THREE" ((a)–(c)) — an amendment of the row, recorded BY NAME in the decision entry (Task 0.4), ⛔
+  a reading of it. With (a)–(c) all MET and
+  item 9 still owed, Row 60's dated line says so and the row stays open on item 9. Row 46: its recorded limit names TWO family lines
+  (*"the family's two lines (`-473` Q3 B, Q4 B) still have ⛔ device check"*) — a dated line for each line SEEN on a device (Q3 B on the
+  appeal card; Q4 B, `certificate.identity_wait`, on the same screen's `DeathCertificateNotice`), and a line NOT seen is named "not run"
+  (⛔ leg moves — the row's (c) is already ruled and built). TalkBack legs: run if the device allows, ⛔ blocking (`-568`,
+  [[feedback_talkback_pass_non_blocking]]).
+- **DL10 — The friction ledger.** A NEW block headed `**Story 6.40 disposition (declaration affirmed, no new row):**` in
+  `friction-budget.md` — the gate passes ONLY on that heading shape or a new / amended row; a body paragraph alone fails `no-declaration`
+  (G13). Its body in the "read-only … Zero deliberate friction introduced" shape:
   the claim screen's appeal section — a read plus one tap, ⛔ OTP / step-up (Story 6.16's choice: *"a denied family's right to appeal must
   be low-friction"*); the `-239` refusal sends the family to the helpline (DL2) — name it as a channel, ⛔ a new forced step.
 
@@ -359,7 +454,10 @@ unchanged).
 §0 applied to every open item: DL1 is a MATCH (above); DL2 changes the CHANNEL of an appeal the Panel already ruled (`-291` Q1 A, `-293`),
 ⛔ who may appeal or what they are owed; DL3–DL6 and DL10 are "the code should do X"; DL7 and DL8 are the Panel's IF built, and the
 recommended answer builds neither — it records them for the note that is already owed before go-live (the helpline's words, TL3 of the
-`-536` note: *"We will bring the helpline's words to you before going live."*). If BigDev chooses (b) on either, write ONE note from the
+`-536` note: *"We will bring the helpline's words to you before going live."*), and that note carries DL8's correction of THE ONE FACT /
+TL2 (incomplete for helpline-filed / other-phone families) as *"Corrected in this note"*. DL2 is a MATCH with the ratified `-293` item 1
+B text (*"Please call the helpline."*); its departure
+from `-291`'s READING is the author's (the reading is ⛔ ratified) and is recorded by name in the decision entry. If BigDev chooses (b) on either, write ONE note from the
 template (by path, ⛔ copied), plain-English question first, THE ONE FACT, options with an honest cost on each, evidence LAST — committed
 alone, status WRITTEN, ⛔ sent (BigDev sends); it blocks ⛔ build ([[feedback_told_line_must_not_carry_panel_choice]] — "who is told" is a
 question, ⛔ a told line).
@@ -369,17 +467,27 @@ question, ⛔ a told line).
 1. **AC1 — One ownership rule (API; N1).** In `appeal.spec.ts`, on a claim of PRODUCTION shape (`claimant_actor_id` NULL — seeded so, ⛔
    a random owner): (i) the dead member's session gets GET 200 and, on a `denied` claim, POST 201 with a `claim_appeals` row
    `initiated_by_actor` = the dead member's id, `initiated_on_behalf = false`; (ii) another member of the same Pariwar gets 404
-   `claim.not_found` on both, with a body byte-equal to a missing claim's; (iii) a session whose id equals a claim's seeded
+   `claim.not_found` on both, with `error.code` and `error.message` equal to a missing claim's (the bodies compared with
+   `error.request_id` removed — it differs per request, G14); (iii) a session whose id equals a claim's seeded
    `claimant_actor_id` but ⛔ its deceased gets 404 (the old rule's subject is now refused — proves the swap, ⛔ an addition); (iv) a non-owner
    on a NON-denied claim gets 404, ⛔ 409 `appeal.not_denied` (#46). The leg (iii) is proven RED against the old rule before the swap
    ([[feedback_say_proven_red_only_for_legs_actually_mutated]]).
-2. **AC2 — The card and the write agree (N2; DL2).** For each world — plain `denied`; `denied` + an open journey; `denied` + an
-   `upheld_final` journey; closed for no response; a `-239` refusal within 90 days; a `-239` refusal past 90 days (the clock set as the
-   6.24a RF14 legs set it); `appeal_stage_1`; a live claim; a `-239` refusal REVISED to another reason; another reason revised ONTO `-239`
-   (within 90 days) — the GET's `(can_initiate, appeal_via_helpline)` is exactly: `(true,false)`, `(false,false)`, `(false,false)`,
-   `(false,false)`, `(false,true)`, `(false,false)`, `(false,false)`, `(false,false)`, `(true,false)`, `(false,true)`; and in each world the
-   POST answers 201 iff `can_initiate` (else the 409 the guard names — `appeal.suspicion_refusal_time_limit_passed` for the `-239` world
-   past 90 days — or `appeal.suspicion_refusal_via_helpline` for a `-239` world within them). A DOMAIN leg: `initiateAppeal` with the new
+2. **AC2 — The card and the write agree (N2; DL2).** For each world — (1) plain `denied`; (2) `denied` + an open journey (SEEDED —
+   defensive: ⛔ production path makes it, G4); (3) `denied` + an `upheld_final` journey; (4) closed for no response (a
+   `claim_correction_closures` row on a `denied` claim); (5) a `-239` refusal within 90 days; (6) a `-239` refusal past 90 days (the clock
+   set as the 6.24a RF14 legs set it); (7) `appeal_stage_1`; (8) a live claim; (9) a `-239` refusal REVISED to another reason; (10)
+   another reason revised ONTO `-239` (within 90 days — counted from the REVISION row's `decided_at`: the chain stops at the non-`-239`
+   predecessor, so the original denial's date does ⛔ count); (11) a `-239` refusal under appeal (`appeal_stage_1`); (12) a `-239`
+   refusal with an `upheld_final` journey; (13) a `-239` refusal reversed by appeal (`reversed`) — the GET's `(can_initiate,
+   appeal_via_helpline)` is exactly: (1) `(true,false)`, (2) `(false,false)`, (3) `(false,false)`, (4) `(false,false)`, (5) `(false,true)`,
+   (6) `(false,false)`, (7) `(false,false)`, (8) `(false,false)`, (9) `(true,false)`, (10) `(false,true)`, (11)–(13) `(false,false)` —
+   worlds 11–13 are on a `-239` chain while blocked for another reason, so they FAIL a naive `chain !== null && !limitPassed` — seed
+   them WITHIN the chain's 90 days, or they cannot fail it; and in each
+   world the POST answers 201 iff `can_initiate` (else the 409 the guard names — `appeal.suspicion_refusal_time_limit_passed` for world 6,
+   the guard's own code for worlds 11–13 — or `appeal.suspicion_refusal_via_helpline` for worlds 5 and 10). Seeding: worlds 9 and 10 use
+   ONE fresh deceased each and RAW `claim_verifier_decisions` rows (`superseded_at`, `supersedes_decision_id`, `decided_at`), as
+   `suspicion-refusal-routes.spec.ts` does — the real `reviseDecision` throws `SuspicionReasonLockedError` (RF13) off `-239` while another
+   claim of the death is ⛔ `closed`, and runs `assertPostDeathRefusalGrounded` onto it. A DOMAIN leg: `initiateAppeal` with the new
    option on a `-239` claim throws the new error, without it (the operator path) succeeds. `refusal_reason` is unchanged in every 6.39 /
    6.39b leg.
 3. **AC3 — Wire and client.** `MemberAppealStatusResponse` gains `appeal_via_helpline: z.boolean()` (required; the response stays
@@ -393,23 +501,32 @@ question, ⛔ a told line).
    source pin that `shepherd.tsx` mounts it — prove the pin RED by removing the mount) with the real `t()` in BOTH locales: a fee refusal
    shows `appeal.refused_not_member`'s text byte-equal; a wait refusal shows `appeal.refused_within_wait`'s; a plain refusal
    `appeal.eligible`; a `-239` refusal within 90 days `appeal.eligible` with ⛔ `appeal.no_deadline` text and ⛔ `appeal-file-button`; an
-   open appeal the stage line and ⛔ refusal line; a live claim, a 404, an error and a timeout render ⛔ `appeal-status-card`; whenever the
-   card renders, its own helpline CTA is present (the `-239` state included), and the screen has at least one helpline CTA in every
-   shepherd state where the card renders. `ShepherdContactCard` is driven through its REAL states (`error`, `not_assigned`, `assigned` with
-   a phone) via a mocked `claimApi.getShepherd` — ⛔ a stub component, or the CTA legs are vacuous; `lib/use-death-certificate-status` is
-   mocked. `helpline-cta-presence.test.ts` gains `AppealStatusCard.tsx` in its scanned list.
+   open appeal the stage line and ⛔ refusal line; a live claim and a FIRST-read 404, error and timeout render ⛔ `appeal-status-card`;
+   a FAILED RE-read after a good one keeps the card (DL4); an RF4-`closed` journey and a `-239` refusal past its 90 days render per
+   DL3's answer — ⛔ eligible line, ⛔ button, the card's CTA (or, under DL3 (ii), ⛔ card for the RF4-`closed` journey); whenever the card renders, its own helpline CTA is present — asserted
+   `within(getByTestId('appeal-status-card'))` (⛔ a page-wide count: in the shepherd `error` state two CTAs exist and a count passes with
+   the card's dropped; the `YStack` mock forwards `testID`, a stubbed `CallHelplineCTA` carries a marker) — the `-239` state included, and
+   the screen has at least one helpline CTA in every shepherd state where the card renders. `ShepherdContactCard` is driven through its
+   REAL states (`error`, `not_assigned`, `assigned` with a phone) via a mocked `claimApi.getShepherd` — ⛔ a stub component, or the CTA
+   legs are vacuous; `lib/use-death-certificate-status` is mocked. `helpline-cta-presence.test.ts` gains `AppealStatusCard.tsx` as its own
+   `describe` block (G13).
 5. **AC5 — The ask (DL5, DL6).** A press sends ONE POST even on a double tap; the button is disabled with `accessibilityState.disabled`
-   while in flight; a 201 → the refetched card shows `appeal.status_stage1` and `announce` is called ONCE with that line; a 409 → a refetch
-   and ⛔ error line; a network error with the refetch still `denied` → `appeal.file_error`; a timeout whose refetch shows the appeal open →
-   ⛔ error line. Through the real `useQuery` / `useMutation` (TanStack traps: hold the second read open; wait on the query state, ⛔
-   `mock.results`).
-6. **AC6 — ⛔ Persisted (N6).** The query's cache entry is gone in the press tick after unmount (`gcTime: 0`); the persister's dehydrate
-   filter excludes it; `clearMemberAppealStatusCache` is called at all FOUR account-change sites (a count leg) and
+   while in flight — the tamagui `Button` mock forwards `disabled`, `accessibilityState` (e.g. as `aria-disabled`) and `testID` (⛔ the
+   precedent mocks do — G12), and the leg is proven RED by deleting the prop; a 201 → the refetched card shows `appeal.status_stage1` and
+   `announce` is called ONCE with that line; a 409 → a refetch and ⛔ error line; a network error with the refetch still `denied` →
+   `appeal.file_error`; a network error AND a failed refetch → the card STAYS, with `appeal.file_error` under the button (DL4's render
+   rule); a timeout whose refetch shows the appeal open → ⛔ error line. Through the real `useQuery` / `useMutation` (TanStack traps: hold
+   the second read open; wait on the query state, ⛔ `mock.results`); the client's `retry: 1` makes error / timeout legs retry once (~15 s
+   + 1 s + 15 s) — use fake timers or the identity precedent's 10 ms `retryDelay`.
+6. **AC6 — ⛔ Persisted (N6).** The query's cache entry is gone after one timer tick following unmount (`gcTime: 0` schedules removal
+   with `setTimeout(…, 0)` — ⛔ the same tick); the persister's dehydrate filter excludes it (`shouldDehydrateQuery: … &&
+   query.options.gcTime !== 0`); `clearMemberAppealStatusCache` is called at all FOUR account-change sites (a count leg) and
    `fee-status-cache-clear.test.ts` stays green unedited.
 7. **AC7 — Words (N4).** At Task 7 (before Task 8's `$comment` annotation), `git diff origin/main -- packages/i18n/locales` shows ONLY
    `appeal.file_error` and `$comment.file_error`, in both files; each `appeal.file_error` value equals that file's `relationship.error`
    value (a test reads both from the JSON); en / hi parity green; `microcopy.yaml` `code_globs` gains `AppealStatusCard.tsx`,
-   `AppealStatusSection.tsx` and `useMemberAppealStatusQuery.ts` and the microcopy gate is green.
+   `AppealStatusSection.tsx`, `useMemberAppealStatusQuery.ts` and `member-appeal-status-cache.ts` and the microcopy gate is green (it
+   scans comments: ⛔ "report", ⛔ `#NNN` in a comment — G13).
 8. **AC8 — Regression and fences.** The whole `appeal.spec.ts` (re-keyed, G14), the 6.16 / 6.19c / 6.24a / 6.39 / 6.39b appeal and
    membership suites, `helpline-cta-presence`, `app-link-route-map`, `offer-section-render`, `death-refusal-claim-screens`; the
    friction-budget check with DL10's paragraph; `git diff --stat origin/main` touches ⛔ file named in N5 (re-grep:
@@ -418,16 +535,23 @@ question, ⛔ a told line).
 9. **AC9 — Seen on a device (DL9; N7).** The emulator pass run by the session ([[feedback_run_emulator_pass_without_asking]]), on a
    dev-client against a local API with untracked seeds, Hindi (the default) then English, font scale 2.0 for at least the refusal screens:
    for a claim filed IN THE APP on that device — a fee refusal, a wait refusal, a plain refusal (press "Ask for a review" → the stage line),
-   a `-239` refusal within 90 days (⛔ button, the helpline CTA), a live claim (⛔ card) — each leg PASS / FAIL with the words seen; every
+   a `-239` refusal within 90 days (⛔ button, the helpline CTA), a live claim (⛔ card), and a claim waiting on an identity staff cannot
+   yet confirm (the member read: an `accepted` certificate with `identity_check_waiting: true` — the `-473` Q4 B line
+   `certificate.identity_wait` on `DeathCertificateNotice`, for Row 46) —
+   each leg PASS / FAIL with the words seen; every
    control (the button, the CTA, "back to home") reachable by scrolling at font 2.0; plus the session surviving the claim's life (G9 —
    re-launch the app after seeding the refusal). Legs not run are named, ⛔ backfilled. TalkBack:
    run if possible, else *"TalkBack pass: not run (non-blocking, `-568`)"*.
 10. **AC10 — Records.** At Task 7 / Task 8 as written there: the 6.19c item, 6.39b-DL13b and the 6.24a RF14 item dispositioned with
-    [[feedback_closure_language_precision]] (*"Closed by"* only for what landed); dated lines on the 6.36d filer-exclusion item and the 6.1
-    upsert item (⛔ fired — the column is ⛔ written), CR-11b.2a-COMBINED-W3 (`gcTime: 0` — its trigger (iii) met without a persisted
-    query), the 6.39 Task 8 item (DL7), 6.39b-DL13a (DL8); the new DL8 item (and a DL1 (c) item for the nominee-account question); Row 60 and
-    Row 46 dated lines per DL9; the `$comment.refused_within_wait` sentence *"The card is mounted on ⛔ screen yet (row `6-40`)"* is
-    ANNOTATED in place at landing (⛔ deleted — a `$comment` is a record), e.g. *"Mounted by row `6-40` on `(claim)/shepherd.tsx`."*
+    [[feedback_closure_language_precision]] (*"Closed by"* only for what landed, and only for a claim whose id the phone holds — the
+    helpline-filed / other-phone remainder carried by the new DL8 item); dated lines on the 6.36d filer-exclusion item, the 6.1 upsert
+    item and the 6.3 attribution-defaulting item (⛔ fired — the column is ⛔ written), CR-11b.2a-COMBINED-W3 (`gcTime: 0` — its trigger
+    (iii) is ⛔ met: ⛔ persisted query is added, the 11b.4 / `-398` precedent), the 6.39 Task 8 item (DL7), 6.39b-DL13a (DL8), the
+    6.39b-D1 sub-line (*"(c)'s member half stays OPEN on row `6-40`"* — per DL9's outcome); the new DL8 item (and a DL1 (c) item for the
+    nominee-account question); Row 60 and Row 46 dated lines per DL9; the `$comment.refused_within_wait` sentence *"The card is mounted on
+    ⛔ screen yet (row `6-40`)"* and the code comment in `apps/mobile/tests/unit/joining-wait-family-copy-resolves.test.ts` (*"on ⛔ screen
+    yet: row `6-40`"*) are ANNOTATED in place at landing (⛔ deleted — a `$comment` is a record), e.g. *"Mounted by row `6-40` on
+    `(claim)/shepherd.tsx`."*
 
 ## Tasks / Subtasks
 
@@ -437,55 +561,76 @@ question, ⛔ a told line).
         decision entry (`git log 355f6f43..origin/main -- .decision-log.md`) — especially one on claimant identity, the appeal card or
         Row 60 ([[feedback_check_later_rulings_before_calling_unruled]]). `ListAgents` + `git branch --show-current` before every commit
         ([[feedback_concurrent_review_agents_mutate_tree]]).
-  - [ ] 0.2 Put DL1–DL10 to BigDev (each answerable alone; DL2's four parts, DL5's error-line choice, DL7 and DL8's (a) vs (b) as
-        separate questions). Record the answers in the Debug Log, then AMEND the N's, ACs and these Tasks to the answers as given — a
+  - [ ] 0.2 Put DL1–DL10 to BigDev (each answerable alone; DL2's four parts, DL2's date question — (a) ⛔ date in the app, the departure
+        from `-291`'s reading recorded by name, vs (c) a dated line, DL3's RF4-`closed` render choice, DL5's error-line choice, DL7 and
+        DL8's (a) vs (b) as separate questions). Record the answers in the Debug Log, then AMEND the N's, ACs and these Tasks to the answers as given — a
         PROPOSED default left standing in an AC gets built ([[feedback_spec_edits_must_propagate_to_tasks]]).
   - [ ] 0.3 Show BigDev `appeal.file_error`'s Hindi (it is `relationship.error`'s, byte for byte) beside the English
         ([[user_bigdev_reads_hindi_member_copy]]) — a courtesy, ⛔ a gate; record the reply verbatim.
   - [ ] 0.4 Decision entry — AUTHOR-COMMIT, the next free number READ LIVE across every ref and worktree (`-592` at authoring): DL1–DL10
-        as answered; DL1's basis as a MATCH (the sources in DL1) and what it does ⛔ decide (DL1 (c), DL8); DL2 as a channel decision under
-        `-291` Q1 A / `-293` item 1 B, ⛔ a change to who may appeal; the new 409 code; the one copied error line; closes ⛔ ratified text;
-        supersedes ⛔ ratified text; Policy meaning sentence. Committed ALONE, first ([[project_decision_log_writes_user_inserted]] — stage,
+        as answered; DL1's basis as a MATCH for a claim filed in the app on that phone (the sources in DL1), "reachable" ⛔ "authorised",
+        and what it does ⛔ decide (DL1 (c), DL8); DL8's record that `-536` THE ONE FACT / TL2 / Q1 B's "the family sees" do ⛔ hold for a
+        helpline-filed or other-phone family — INCOMPLETE, true as worded — owed to the next Panel note as *"Corrected in this note"*;
+        DL9's hold of Row 60 on `-535` item 9, BEYOND the row's own (a)–(c), recorded as an amendment of the row BY NAME
+        ([[feedback_supersede_never_reinterpret]]); DL2 as a channel decision — a MATCH with the `-293` item 1 B text, ⛔ a change to who
+        may appeal — and, if (a), its departure from `-291`'s
+        reading (*"is told"* = the claim's appeal status shows the last date) named as such, ⛔ reinterpreted; `appeal_via_helpline` as a
+        reason proxy and its audience; the new 409 code; the one copied error line; closes ⛔ ratified text; supersedes ⛔ ratified text;
+        Policy meaning sentence. Committed ALONE, first ([[project_decision_log_writes_user_inserted]] — stage,
         try, verify; ask once on a refusal).
   - [ ] 0.5 ONLY if DL7 (b) or DL8 (b): ONE routing note from the template — committed alone, WRITTEN, ⛔ sent.
   - [ ] 0.6 Records: find every item first — `grep -n "AppealStatusCard\|claimant_actor_id\|claimantActorId\|6-40\|ignores RF14\|stops at
         the appeal\|DL13a\|DL13b\|COMBINED-W3" _bmad-output/implementation-artifacts/deferred-work.md` (paste the command and its hits in the
-        Debug Log — footgun #60 (a)); a dated line on the 6.19c item and on 6.39b-DL13b (*"in build on row `6-40`"*); Row 60 a dated line
+        Debug Log — footgun #60 (a)); expected at `355f6f43`, by item: 6.39b DL13a, DL13b and the D1 sub-line; 6.39 *"Q3 B's line stops at
+        the appeal"*; 6.36d filer exclusions; 6.24a *"`can_initiate` ignores RF14"*; the 6.19c 404 / unmounted-card item; the 6.1 upsert
+        item; the 6.3 attribution-defaulting item; COMBINED-W3 — plus unrelated 6.36f hits where "6-40" sits inside the decision id `2026-10-26-407` (name them
+        and set them aside); a dated line on the 6.19c item and on 6.39b-DL13b (*"in build on row `6-40`"*); Row 60 a dated line
         (*"(c)'s member half in build on row `6-40`; ⛔ leg moves"*); the row-`6-40` dated comment in `sprint-status.yaml`; ledger line +
         row `ready-for-dev → in-progress` ([[project_sprint_status_safe_prepend]] — `yaml.safe_load` and the row count).
 - [ ] **Task 1 — The API (AC1, AC2)**
   - [ ] 1.1 `getMemberStatus` and `postMemberInitiate`: the ownership swap (DL1) — the comment cites the sibling rule and 6.2 Decision #1.
-  - [ ] 1.2 `getMemberStatus`: eligibility from `assertAppealInitiable` + `readSuspicionChainStart` (DL2 (i)–(ii)) — export `eligibilityOf`
-        (or a thin exported wrapper) and call it inside the same scope tx. The `-239` refusal (DL2 (iii)) IN THE DOMAIN: the
+  - [ ] 1.2 `getMemberStatus`: eligibility from `assertAppealInitiable` + `readSuspicionChainStart` (DL2 (i)–(ii)) — `eligibilityOf`
+        gains an optional `chain` passed through to the guard; the thin exported domain wrapper reads the chain ONCE, calls
+        `eligibilityOf` with it, and returns `{ eligibility, onSuspicionChain }` — called inside the same
+        scope tx with its `Db` (`tx.tx`); `appeal_via_helpline = eligibility is initiable && onSuspicionChain`. The `-239` refusal (DL2 (iii)) IN THE DOMAIN: the
         `InitiateAppealInput` option, checked in `initiateAppeal` AFTER `assertAppealInitiable` with the chain it read under the lock; the new
         error class; `postMemberInitiate` passes the option (after its ownership check); ONE `translateAppealError` branch. ⛔ Change to the
         on-behalf route.
-  - [ ] 1.3 `appeal.spec.ts`: re-key every member-route leg to the deceased's session with `claimant_actor_id` NULL and the intake
-        `actorId` = the deceased (G14); AC1 (i)–(iv); AC2's ten worlds; the domain leg in `packages/domain/tests/integration/claim/`. Prove AC1 (iii) and AC2's `-239` legs RED against the unswapped / un-guarded code first.
+  - [ ] 1.3 `appeal.spec.ts`: re-key the 8 member-route legs to the deceased's session with `claimant_actor_id` NULL and the intake
+        `actorId` = the deceased, the 6.39 AC16 leg's inline reversal `emit` included; `seedDeniedClaim` keeps an optional owner for AC1
+        (iii) only (G14); AC1 (i)–(iv); AC2's thirteen worlds (worlds 9–10 seeded per AC2); the domain leg in `packages/domain/tests/integration/claim/`. Prove AC1 (iii) and AC2's `-239` legs RED against the unswapped / un-guarded code first.
 - [ ] **Task 2 — Wire and client (AC3)** — contract field + test + the `claims-membership-check.test.ts` fixture; `getAppealStatus` /
       `initiateAppeal`; the mobile mirror and `deriveAppealView`; pure legs; the three mobile fixtures gain the field (G14).
 - [ ] **Task 3 — The card (AC4, AC5; DL2 (iv), DL6)** — the helpline-appeal branch (`appeal-helpline-line`); the Button a11y and layout
       fixes; its CTA stays unconditional; ⛔ copy change.
-- [ ] **Task 4 — The section and the screen (AC4–AC6; DL3–DL5)** — `useMemberAppealStatusQuery.ts` + `clearMemberAppealStatusCache` (wired
-      in `session-context.tsx`); `AppealStatusSection.tsx` (the render rule, the mutation, the in-flight ref, the announce, the error line);
+- [ ] **Task 4 — The section and the screen (AC4–AC6; DL3–DL5)** — `member-appeal-status-cache.ts` (the key + `clearMemberAppealStatusCache`,
+      wired in `session-context.tsx`) + `useMemberAppealStatusQuery.ts`; `AppealStatusSection.tsx` (the render rule — `data !== undefined`,
+      DL4 — the mutation with its own `mutationKey`, the in-flight ref, the announce, the error line);
       mounted in `shepherd.tsx` below the certificate notice, the screen wrapped in a `ScrollView` (DL3); `appeal.file_error` +
-      `$comment.file_error` in both `claim.json` files; the three files added to `microcopy.yaml` `code_globs` (AC7).
-- [ ] **Task 5 — Tests (AC4–AC8)** — jsdom harness after `identity-check-notice-card.test.ts` (mock `lib/claim-api` — incl.
-      `getShepherd` driving `ShepherdContactCard`'s REAL states — `lib/use-death-certificate-status`, `lib/session-context`, `expo-router`
-      incl. `useFocusEffect`, `react-native`, `tamagui`, `lib/announce`); real `t()` both locales; the source pin and its RED proof; the
-      `appeal.file_error` = `relationship.error` leg; `helpline-cta-presence.test.ts` gains the card; DL10's `friction-budget.md`
-      paragraph; then the regression suites and fences of AC8.
+      `$comment.file_error` in both `claim.json` files; the four files added to `microcopy.yaml` `code_globs` (AC7).
+- [ ] **Task 5 — Tests (AC4–AC8)** — jsdom harness (G12 — the query pattern from `identity-check-notice-card.test.ts`, the i18n mock
+      from `death-refusal-claim-screens.test.ts`, which honours `opts.namespace`). Mocks: `lib/claim-api` (incl. `getShepherd` driving
+      `ShepherdContactCard`'s REAL states); `lib/filed-claim` with ALL FIVE exports (`getFiledClaimCaseId`, `setFiledClaimCaseId`,
+      `cacheShepherd`, `clearCachedShepherd`, `loadCachedShepherd → null` — a two-export mock throws inside `.then` / `.catch` and leaves
+      the card in `loading`), or `lib/mmkv` as `fee-status-cache-clear.test.ts` does; `expo-linking`; `lib/use-death-certificate-status`;
+      `lib/session-context`; `expo-router` incl. `useFocusEffect`, `useLocalSearchParams`, `useRouter().replace`; `react-native` incl.
+      `ScrollView` if DL3's comes from there; `tamagui` incl. `Paragraph`, `H2`, `H4`, `XStack`, `YStack` (forwarding `testID`), `Text`,
+      and a `Button` forwarding `disabled`, `accessibilityState` and `testID`; `lib/announce`; a `CallHelplineCTA` stub with a marker. Real
+      `t()` both locales; fake timers or a 10 ms `retryDelay` (AC5); the source pin and its RED proof; the `appeal.file_error` =
+      `relationship.error` leg; `helpline-cta-presence.test.ts` gains the card as its own `describe`; DL10's
+      `**Story 6.40 disposition …**` block in `friction-budget.md`; then the regression suites and fences of AC8.
 - [ ] **Task 6 — The device pass (AC9)** — after the `13-3c` recipe (Task 8 there; [[project_mobile_android_emulator_setup]]): a throwaway
       PG container, the dev API with the copied git-ignored `.env`, an UNTRACKED seed (`apps/api/…seed-6-40.ts`, deleted after) that files
       claims through the member intake path on the test member's session (so the pointer exists on the device — G8) and drives them to each
-      refusal; Metro `-c`, `adb reverse`; per-leg PASS / FAIL with the Hindi seen; the device's starting settings restored. Record in the
+      refusal, plus one claim left `accepted` with its identity check waiting (`identity_check_waiting: true` — AC9's Q4 B leg); Metro `-c`, `adb reverse`; per-leg PASS / FAIL with the Hindi seen; the device's starting settings restored. Record in the
       Debug Log; ⛔ backfill ([[feedback_record_unattested_no_backfill]]).
 - [ ] **Task 7 — Close (AC8, AC10)** — `ci:local` on a FRESH container; the API build; the N5 diff-stat; records: Row 60 / Row 46 dated
       lines per DL9 (only with Task 6's evidence); `deferred-work.md` per AC10 (re-run Task 0.6's grep; every item named; *"Not addressed"*
       items with a reason); Completion Notes, File List, Change Log; Status → review.
-- [ ] **Task 8 — At landing (⛔ before)** — the 6.19c item and 6.39b-DL13b *"Closed by"* row `6-40` with the landed SHA (the member half
-      of Row 60 (c) per DL9); the 6.24a RF14 item *"Closed by"*; the `$comment.refused_within_wait` annotation (AC10); Row 60's status line
-      if (c) is MET.
+- [ ] **Task 8 — At landing (⛔ before)** — the 6.19c item and 6.39b-DL13b *"Closed by row `6-40` (<landed SHA>) for a claim whose id
+      the phone holds; the helpline-filed / other-phone remainder carried by <the DL8 item>"* (the member half of Row 60 (c) per DL9); the
+      6.24a RF14 item *"Closed by"*; the `$comment.refused_within_wait` and test-comment annotations (AC10); Row 60's status line per DL9
+      (⛔ closed while `-535` item 9 is owed and has ⛔ roster row of its own).
 
 ## Dev Notes
 
@@ -495,7 +640,8 @@ question, ⛔ a told line).
 - **TR2 — The ownership check comes first, always.** A 409 before it is an existence / state oracle (#46). The new `-239` 409 too.
 - **TR3 — ⛔ A second copy of the guard.** If the card's rule and the POST's rule are written twice they will drift (the very defect the
   6.24a item records). Call `assertAppealInitiable` (N2).
-- **TR4 — The claim entry is ⛔ the way in.** A `denied` claim's claim entry opens the WIZARD by ruling (`-249` §2 B2). The card is
+- **TR4 — The claim entry is ⛔ the way in.** A `denied` claim's claim entry opens the WIZARD by ruling (`-249` §2 B2; the helpline
+  screen where `-273` §9 or `-292` RF12 applies). The card is
   reached from HOME (`ClaimPointOfContactEntry` → shepherd). ⛔ "Fix" the gate.
 - **TR5 — ⛔ Hide the card's helpline CTA.** `ShepherdContactCard` renders one only in its error / ⛔-channel states (G8); in the usual
   decided-claim state the card's CTA is the ONLY one on the screen, and for a `-239` refusal it is the only way to ask (DL2 (iv)).
@@ -541,13 +687,13 @@ devDependencies).
 ### Project Structure Notes
 
 - API: `apps/api/src/modules/claims/claims.appeal.handlers.ts` (UPDATE); domain `packages/domain/src/claim/appeal-eligibility.ts` (UPDATE —
-  export only, ⛔ rule change); `packages/domain/src/claim/appeal-persist.ts` (UPDATE — the DL2 (iii) option + error);
+  one thin exported wrapper beside `eligibilityOf`, ⛔ rule change); `packages/domain/src/claim/appeal-persist.ts` (UPDATE — the DL2 (iii) option + error);
   `packages/contracts/src/claims/appeal.ts` (UPDATE); `packages/api-client/src/index.ts` (UPDATE).
 - Mobile: `components/claim/AppealStatusCard.tsx` (UPDATE), `components/claim/AppealStatusSection.tsx` (NEW),
-  `components/claim/useMemberAppealStatusQuery.ts` (NEW), `lib/appeal-status.ts` (UPDATE), `app/(claim)/shepherd.tsx` (UPDATE),
+  `components/claim/useMemberAppealStatusQuery.ts` (NEW), `components/claim/member-appeal-status-cache.ts` (NEW), `lib/appeal-status.ts` (UPDATE), `app/(claim)/shepherd.tsx` (UPDATE),
   `lib/session-context.tsx` (UPDATE — one clear call); tests under `apps/mobile/tests/unit/`.
 - i18n: `packages/i18n/locales/{en,hi}/claim.json` (UPDATE — one key + one `$comment`).
-- Ledger: `friction-budget.md` (UPDATE — DL10); `microcopy.yaml` (UPDATE — `code_globs`).
+- Ledger: `friction-budget.md` (UPDATE — DL10's `**Story 6.40 disposition …**` block); `microcopy.yaml` (UPDATE — `code_globs`).
 
 ### References
 
@@ -578,3 +724,4 @@ devDependencies).
 |---|---|---|
 | 1.0 | 2026-12-15 | Story created (`bmad-create-story 6.40`), `ready-for-dev`. DL1–DL10 PROPOSED for BigDev at Task 0.2; ⛔ Panel note unless DL7 (b) / DL8 (b). |
 | 1.1 | 2026-12-15 | Fresh-context validation (checklist) applied: the shepherd card's CTA shows only in its error / ⛔-channel states — the card's CTA is kept unconditional (DL3, TR5, AC4; G8 corrected); the `-239` in-app refusal built in the domain under the claim-row lock, ⛔ in the handler, and member-route-only (DL2 (iii), AC2, AC3, Task 1.2); the four session-context clear sites and their regex fence (DL4, AC6, G13); the contracts / mobile fixtures (G14); the screen's ScrollView and the font-2.0 reachability leg; the microcopy globs; N7 / DL8 name the converged-claim case; the 6.2 quote verbatim; two AC2 worlds; `panel-473-family-copy-resolves.test.ts` already resolves the 6.39 line (G6). |
+| 1.2 | 2026-12-15 | Second fresh-context validation (checklist; three read-only verifiers + the author's spot-checks), all applied (BigDev: "all"): DL2's basis re-grounded on the `-293` item 1 B text (a MATCH; the 6.24 note's THE ONE FACT quoted whole as the GAP that text closed, ⛔ a channel ruling), `-291` Q1 A quoted whole, its date READING and `-292` RF14 v1.3's amendment named — the departure is now a Task 0.2 question (DL2 (a) vs (c); (c)'s cost line corrected — the Panel's English for the date exists in the SMS), `appeal_via_helpline` named a reason proxy, the `-293` text "if live"; DL1's MATCH scoped to a claim filed in the app on that phone, "reachable" vs "authorised"; DL8 records that `-536` THE ONE FACT / TL2 / Q1 B are INCOMPLETE (true as worded) for helpline-filed / other-phone families ("Corrected in this note" in the next note); DL9 — Row 60 ⛔ closed while `-535` item 9 is owed, recorded as an amendment of the row by name; Row 46's Q4 B line added (AC9); Task 8 "Closed by" scoped; AC2 worlds 11–13 (a `-239` chain blocked for another reason — the chain survives an appeal, G4), world 2 marked seeded, worlds 9–10 seeding and clock; AC1 (ii) compares code + message (`request_id`); G14 corrected (11 legs, 8 member-route, the inline emit); DL4 renders from the last good data (a failed re-read keeps the card) + AC4 / AC5 legs; DL3 the certificate notice's CTA and the RF4-`closed` choice; Task 5's mocks (five `filed-claim` exports, the namespace-honouring i18n mock, Button / YStack forwarding) and AC4's in-card CTA assert; DL10's disposition heading; DL5's own `mutationKey`; a react-free cache file; G4 / G8 / G9 / G12 / G13 / G15 facts; the Policy-meaning limits (`-231` A, `-255` F2 A); the `-396` date and quote; `-249` §2's later narrowings; AC10's COMBINED-W3 wording and three more records. One verifier claim did ⛔ survive (`-535` item 7 amends `-474` item 4, already cited) and was dropped. A review of this pass's own patch found 13 defects in it (1 HIGH — the 6.24 note half-quoted and called a MATCH; 5 MEDIUM — DL3's stale render rule, worlds 11–13 vacuous past 90 days, "untrue" ⇒ "incomplete", Row 60's hold as an unnamed amendment, RF14 v1.3's reason narrowed; 7 LOW), all fixed before commit. |

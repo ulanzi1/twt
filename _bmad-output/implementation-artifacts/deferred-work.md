@@ -510,6 +510,15 @@ Research document: `_bmad-output/research/fr-100-benefit-mechanism-tag-verificat
 
 ---
 
+## Deferred from: Story 6.40 Task 0.6 — a family can open their own claim's status (`6-40-family-appeal-card-and-claimant-identity.md`, 2026-12-15)
+
+Recorded under [`2026-12-15-592`](../../.decision-log.md#decision-2026-12-15-592) (author-commit, BigDev) before any code. ⛔ One blocks the merge.
+
+- **6.40-Q1 — the Panel note: should the app show a claim filed through the helpline (or on another phone) to whoever signs in to the dead member's account?** [`-592` item 8, BigDev's DL8 (b)] — `trustee-panel-routing-note-2026-12-15-6-40-helpline-filed-claim-in-the-app.md` (WRITTEN, ⛔ sent; options A as built / B / C, our reading A). The app reaches only a claim whose id the phone holds (the MMKV pointer); the server authorises the account for any claim of the death, so the gap is the ENTRY. The note also carries, as *"Corrected in this note"*, that the `-536` note's THE ONE FACT / Told 2 and `-536` item 1's *"the family sees"* are INCOMPLETE for these families. Owner BigDev (sends). **Trigger:** the Panel's ruling — transcribe it; B or C ⇒ a new row before go-live.
+- **6.40-DL1c — a nominee who is a member opening the claim from their OWN account** [`-592` item 1 *Not chosen* (c)] — a new purpose for `member_nominee_links` (`-396` Q1 A records the link *"ONLY TO KEEP THAT PERSON OUT OF THE FIVE ASKED"*) ⇒ a consent / basis question, the Panel's and counsel's. ⛔ Built, ⛔ asked. Owner BigDev. **Trigger:** the Panel's answer to 6.40-Q1, or a family's request at the helpline.
+
+---
+
 ## Deferred from: Story 6.39b Task 0.6 — the joining wait at claim time (`6-39b-joining-wait-at-claim-time.md`, 2026-12-01)
 
 Recorded under [`2026-12-01-535`](../../.decision-log.md#decision-2026-12-01-535) (author-commit, BigDev) before any code. Each item has a trigger; ⛔ one blocks the merge.
@@ -518,9 +527,11 @@ Recorded under [`2026-12-01-535`](../../.decision-log.md#decision-2026-12-01-535
   trigger FIRED on 2026-11-28] — nothing warns a family, before they file, that a death within the joining wait will be refused; the claim
   door stays open during the wait (6.39b N6). Owed BEFORE GO-LIVE (`-535` item 9; roster Row 60 dated line; told to the Panel as TL3).
   Owner BigDev. **Trigger:** before go-live — a row BigDev places for the helpline's claim words.
+  - 2026-12-15 — **widened, ⛔ addressed** ([`2026-12-15-592`](../../.decision-log.md#decision-2026-12-15-592) item 8; Story 6.40): the helpline's words are owed AFTER a refusal too — the helpline's appeal screen (`HelplineAppeal.tsx`) shows ⛔ refusal reason, so a family that filed through the helpline (never reached by the app — 6.40-Q1) may hear ⛔ reason unless the helpline's words carry it. Still OPEN.
 - **6.39b-DL13b — The appeal card is mounted on ⛔ screen and the member appeal routes 404** [the 6.19c item; 6.39b G13] — the family's
   new line can be seen by ⛔ family. HOMED in row `6-40-family-appeal-card-and-claimant-identity` (`backlog`, `-535` item 10). Owner
   BigDev. **Trigger:** row `6-40`.
+  - 2026-12-15 — **in build on row `6-40`** ([`2026-12-15-592`](../../.decision-log.md#decision-2026-12-15-592), author-commit; Story 6.40 Task 0.6): DL1 — the member appeal routes key on the dead member's own account; DL3 — the card on `(claim)/shepherd.tsx`. ⛔ Closed until the row lands (*"Closed by"* then only for a claim whose id the phone holds; the helpline-filed / other-phone remainder carried by 6.40-Q1).
 - **6.39b-DL13c — The member-home widget's cover date** [6.39b G17] — the same as, or later than, the claim check's first covered day;
   ⛔ changed (N6); a dated line on 3.17 W8. Owner BigDev. **Trigger:** the next change to the lock-in widget.
 - **6.39b-DL13d — Q2's B: a bank date for a payer never held on the fee** [6.39b DL2] — a payment recorded late but BEFORE the death
@@ -1259,6 +1270,7 @@ roster Row 46 (b), (c) stay open for the "reflected in code" half. The items bel
   the family files, the card shows the stage line, and after a Stage-3 uphold the exhausted lines — ⛔ the reason (as for every refusal
   before). `-473` does ⛔ say whether the reason follows the family through the appeal. ⛔ Addressed — owner BigDev (a disclosure past
   the moment asked is the Panel's, `-473` §0). **Trigger:** any pass over the appeal card's copy, or a family's question at the helpline.
+  - 2026-12-15 — **trigger FIRED, ⛔ addressed** ([`2026-12-15-592`](../../.decision-log.md#decision-2026-12-15-592) item 7, BigDev's DL7 (a)): Story 6.40 adds one copy key to the card (`appeal.file_error`, `relationship.error`'s words byte for byte). The reason still stops at the appeal (as built); showing it past the moment ruled is a disclosure — the Panel's. ⛔ Put in the 6.40 note (told there as Told line 3, ⛔ asked). **Re-trigger:** the helpline-words Panel note (6.39b-DL13a) or a family's question.
 - **(Task 8, 2026-11-21) Q4 B's Hindi is the session's, BigDev-approved** (`-474` item 5) — ⛔ native-speaker review recorded; Q3's
   Hindi is two shipped strings joined. **Trigger:** the next Hindi copy review of `claim.json`.
 - **(Task 8, 2026-11-21) Where did two `db:migrate` runs go?** For the browser pass, BigDev ran `db:migrate` twice aimed at a throwaway
@@ -4910,6 +4922,7 @@ Recorded under `2026-10-03-276` (CR1–CR15). ⛔ Q1–Q4 are ⛔ not here — `
   - 2026-12-01 — a SECOND set of family words now waits on this: row `6-39b`'s draft `appeal.refused_within_wait` (`-535` item 3), beside
     6.39's `appeal.refused_not_member`. ⭐ HOMED in a new row `6-40-family-appeal-card-and-claimant-identity` (`backlog`, [`2026-12-01-535`](../../.decision-log.md#decision-2026-12-01-535)
     item 10 — BigDev: *"Yes — add a backlog row (Recommended)"*). Roster Row 60 (c)'s member half waits on it. Still OPEN.
+  - 2026-12-15 — **in build on row `6-40`** ([`2026-12-15-592`](../../.decision-log.md#decision-2026-12-15-592) items 1, 3; Story 6.40 Task 0.6): the two member appeal routes are re-keyed to the claim's `deceased_member_id` (⛔ `claimant_actor_id`, which stays NULL and unwritten) and the card is mounted on the post-filing claim screen. Still OPEN — ⛔ closed until landing.
 - **⛔ No RTBF path reaches the 6.19c tables' Tier-1 columns (AC9c, invariant 9).** `claim_correction_closures` (four note columns), `claim_correction_directions` (text, response), `claim_refile_confirmations` (note), `claim_closure_letters` (tracking number) and `claim_correction_no_correction_records` (note) are swept by ⛔ no erasure path — the 6.19b chase tables' gap, widened. ⭐ Trigger: the RTBF story that covers the claim-correction tables.
 - **⛔ No virus scan on the closure letter's delivery screenshot (D6).** The same gap as 6.19b's correction-letter screenshot: MIME + size are checked before the port's `put`, nothing scans the bytes. And the same failed-COMMIT orphan caveat (`closeScopeTx` swallows a COMMIT failure). ⭐ Trigger: the document-scanning story.
 - **The Super Admin's direction form takes the directee's USER ID.** The API verifies the id holds the named role in this Pariwar (`direction.directee_role_invalid` otherwise), but there is ⛔ no admin-directory READ route for the form to pick from (`listAdminsByRole` is a domain reader the jobs use). Usable, not friendly. ⭐ Trigger: an admin-directory read for staff pickers.

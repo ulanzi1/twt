@@ -42,7 +42,7 @@ LETTERS: **G** = found facts (G1–G16); **DL** = build decisions (DL1–DL10 �
 
 # Story 6.40: A Family Can Open Their Own Claim's Status and the Reason It Was Refused
 
-Status: ready-for-dev
+Status: in-progress
 
 > **WHAT THIS STORY IS, IN ONE PARAGRAPH.** The family's appeal card (`AppealStatusCard`, Story 6.16; the refusal lines of 6.39 and 6.39b)
 > exists, but ⛔ family can see it: it is mounted on ⛔ screen, ⛔ client calls its routes, and the two member appeal routes answer 404
@@ -307,6 +307,13 @@ unchanged).
 
 ## Build decisions — PROPOSED (BigDev answers at Task 0.2; each "Not chosen" option is the alternative put)
 
+> ⭐ **ANSWERED 2026-12-15 (Task 0.2) — recorded in [`2026-12-15-592`](../../.decision-log.md#decision-2026-12-15-592):** DL1 the dead
+> member's own account; DL2 **(a)** (⛔ date in the app; the departure from `-291`'s reading recorded by name); DL3 **(i)** (the RF4-`closed`
+> card keeps only its CTA); DL5 **(a)**; DL7 **(a)**; **DL8 (b) — a Panel note NOW** (⛔ the recommended (a)): written as
+> `trustee-panel-routing-note-2026-12-15-6-40-helpline-filed-claim-in-the-app.md` (WRITTEN, ⛔ sent; blocks ⛔ build / merge), which also
+> carries DL8 (a)'s correction (THE ONE FACT / TL2 / Q1 B INCOMPLETE) as *"Corrected in this note"*; the DL8 deferred item is `6.40-Q1`;
+> DL4, DL6, DL9, DL10 as proposed. Every other proposal below is therefore BUILT AS WRITTEN; where DL8's text says "(a)", read (b) as above.
+
 - **DL1 — The claimant identity: the dead member's own account (Recommended).** Both member appeal routes replace `claimRow.claimantActorId
   !== memberIdStr` with the sibling rule `claimRow.deceasedMemberId !== ids.memberId(memberIdStr)` (N1). `claimant_actor_id` stays NULL
   and unread; the appeal's `initiated_by_actor` is the dead member's id — as intake's `events_log.actor_id` already is (6.2 Decision #1).
@@ -451,6 +458,8 @@ unchanged).
 
 ## No Panel note (unless DL7 (b) or DL8 (b) is chosen)
 
+> ⭐ 2026-12-15: DL8 (b) WAS chosen ⇒ ONE note written (Task 0.5); the reasoning below is kept as written.
+
 §0 applied to every open item: DL1 is a MATCH (above); DL2 changes the CHANNEL of an appeal the Panel already ruled (`-291` Q1 A, `-293`),
 ⛔ who may appeal or what they are owed; DL3–DL6 and DL10 are "the code should do X"; DL7 and DL8 are the Panel's IF built, and the
 recommended answer builds neither — it records them for the note that is already owed before go-live (the helpline's words, TL3 of the
@@ -555,19 +564,19 @@ question, ⛔ a told line).
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — Governance FIRST, ⛔ code** ([[feedback_governance_commits_precede_implementation]])
-  - [ ] 0.1 `git fetch origin`; confirm `355f6f43` is an ancestor of HEAD — if `origin/main` moved, rebase (backup branch first);
+- [x] **Task 0 — Governance FIRST, ⛔ code** ([[feedback_governance_commits_precede_implementation]])
+  - [x] 0.1 `git fetch origin`; confirm `355f6f43` is an ancestor of HEAD — if `origin/main` moved, rebase (backup branch first);
         `git diff --name-only 355f6f43 origin/main -- apps packages scripts` — re-derive G1–G16 for any path named here; read any new
         decision entry (`git log 355f6f43..origin/main -- .decision-log.md`) — especially one on claimant identity, the appeal card or
         Row 60 ([[feedback_check_later_rulings_before_calling_unruled]]). `ListAgents` + `git branch --show-current` before every commit
         ([[feedback_concurrent_review_agents_mutate_tree]]).
-  - [ ] 0.2 Put DL1–DL10 to BigDev (each answerable alone; DL2's four parts, DL2's date question — (a) ⛔ date in the app, the departure
+  - [x] 0.2 Put DL1–DL10 to BigDev (each answerable alone; DL2's four parts, DL2's date question — (a) ⛔ date in the app, the departure
         from `-291`'s reading recorded by name, vs (c) a dated line, DL3's RF4-`closed` render choice, DL5's error-line choice, DL7 and
         DL8's (a) vs (b) as separate questions). Record the answers in the Debug Log, then AMEND the N's, ACs and these Tasks to the answers as given — a
         PROPOSED default left standing in an AC gets built ([[feedback_spec_edits_must_propagate_to_tasks]]).
-  - [ ] 0.3 Show BigDev `appeal.file_error`'s Hindi (it is `relationship.error`'s, byte for byte) beside the English
+  - [x] 0.3 Show BigDev `appeal.file_error`'s Hindi (it is `relationship.error`'s, byte for byte) beside the English
         ([[user_bigdev_reads_hindi_member_copy]]) — a courtesy, ⛔ a gate; record the reply verbatim.
-  - [ ] 0.4 Decision entry — AUTHOR-COMMIT, the next free number READ LIVE across every ref and worktree (`-592` at authoring): DL1–DL10
+  - [x] 0.4 Decision entry — AUTHOR-COMMIT, the next free number READ LIVE across every ref and worktree (`-592` at authoring): DL1–DL10
         as answered; DL1's basis as a MATCH for a claim filed in the app on that phone (the sources in DL1), "reachable" ⛔ "authorised",
         and what it does ⛔ decide (DL1 (c), DL8); DL8's record that `-536` THE ONE FACT / TL2 / Q1 B's "the family sees" do ⛔ hold for a
         helpline-filed or other-phone family — INCOMPLETE, true as worded — owed to the next Panel note as *"Corrected in this note"*;
@@ -578,8 +587,8 @@ question, ⛔ a told line).
         reason proxy and its audience; the new 409 code; the one copied error line; closes ⛔ ratified text; supersedes ⛔ ratified text;
         Policy meaning sentence. Committed ALONE, first ([[project_decision_log_writes_user_inserted]] — stage,
         try, verify; ask once on a refusal).
-  - [ ] 0.5 ONLY if DL7 (b) or DL8 (b): ONE routing note from the template — committed alone, WRITTEN, ⛔ sent.
-  - [ ] 0.6 Records: find every item first — `grep -n "AppealStatusCard\|claimant_actor_id\|claimantActorId\|6-40\|ignores RF14\|stops at
+  - [x] 0.5 ONLY if DL7 (b) or DL8 (b): ONE routing note from the template — committed alone, WRITTEN, ⛔ sent.
+  - [x] 0.6 Records: find every item first — `grep -n "AppealStatusCard\|claimant_actor_id\|claimantActorId\|6-40\|ignores RF14\|stops at
         the appeal\|DL13a\|DL13b\|COMBINED-W3" _bmad-output/implementation-artifacts/deferred-work.md` (paste the command and its hits in the
         Debug Log — footgun #60 (a)); expected at `355f6f43`, by item: 6.39b DL13a, DL13b and the D1 sub-line; 6.39 *"Q3 B's line stops at
         the appeal"*; 6.36d filer exclusions; 6.24a *"`can_initiate` ignores RF14"*; the 6.19c 404 / unmounted-card item; the 6.1 upsert
@@ -710,7 +719,29 @@ devDependencies).
 
 ### Agent Model Used
 
+Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 6.40`, 2026-12-15.
+
 ### Debug Log References
+
+- **Task 0.1 (2026-12-15):** `git fetch origin` — `origin/main` = `355f6f43` (unmoved); `355f6f43` is an ancestor of HEAD; `git diff
+  --name-only 355f6f43 origin/main -- apps packages scripts` EMPTY; ⛔ new decision on `main`. Decision top `-591` on every ref and worktree ⇒
+  `-592`. `ListAgents`: ⛔ other session.
+- **Task 0.2 — BigDev's answers (verbatim option labels):** DL1 "Dead member's account (Rec.)"; DL2 "Helpline, no date (Rec.)"; DL3 "Card with
+  only its CTA (Rec.)"; DL5 "New key, copied words (Rec.)"; DL7 "Keep as built, record (Rec.)"; DL8 **"Panel note now"**; DL4 / DL6 / DL9 /
+  DL10 "All as proposed (Rec.)". Amendments: the ANSWERED block under the Build-decisions heading and the line under "No Panel note"; every
+  N / AC / Task already carried the recommended options, so ⛔ AC text changed (AC10's "the new DL8 item" = `6.40-Q1`).
+- **Task 0.3:** `appeal.file_error`'s Hindi (= `relationship.error`'s) shown — BigDev: **"Reads fine"**.
+- **Task 0.4:** `2026-12-15-592` committed ALONE — `45ea3842` (amended once before any push: one anchor `-568` mis-dated 12-08 → 12-09;
+  every anchor in the entry then resolved by script). Quotes re-grepped: `-291`, `-293`, `-292` RF14, `-535` items 9–10, `-536` items 1, 5.
+- **Task 0.5:** the note committed ALONE — `470ac41d`; its E4 commands run before commit (the `HelplineAppeal.tsx` path corrected to
+  `modules/helpline-claims/`; the reason grep rc 1 = ⛔ reason there).
+- **Task 0.6:** `grep -n "AppealStatusCard\|claimant_actor_id\|claimantActorId\|6-40\|ignores RF14\|stops at the appeal\|DL13a\|DL13b\|COMBINED-W3" deferred-work.md`
+  → the 6.39b DL13a / DL13b / D1 sub-line; 6.39 Task 8 *"Q3 B's line stops at the appeal"*; the 6.36d filer-exclusion item; 6.24a
+  *"`can_initiate` ignores RF14"*; the 6.19c item; the 6.1 upsert item; the 6.3 attribution item; COMBINED-W3 — plus 6.36f hits where
+  "6-40" sits inside `2026-10-26-407` (set aside). Written now: dated lines on the 6.19c item, 6.39b-DL13b (in build), 6.39b-DL13a (DL8 —
+  widened), the 6.39 Task 8 item (DL7 — fired, ⛔ addressed); a new section (6.40-Q1, 6.40-DL1c); Row 60's dated line (incl. `-592` item 9's
+  amendment); the row comment + ledger `2026-12-15c`; row → `in-progress` (`yaml.safe_load` row count 345 before = after). The rest of AC10
+  at Task 7 / Task 8.
 
 ### Completion Notes List
 
@@ -724,4 +755,5 @@ devDependencies).
 |---|---|---|
 | 1.0 | 2026-12-15 | Story created (`bmad-create-story 6.40`), `ready-for-dev`. DL1–DL10 PROPOSED for BigDev at Task 0.2; ⛔ Panel note unless DL7 (b) / DL8 (b). |
 | 1.1 | 2026-12-15 | Fresh-context validation (checklist) applied: the shepherd card's CTA shows only in its error / ⛔-channel states — the card's CTA is kept unconditional (DL3, TR5, AC4; G8 corrected); the `-239` in-app refusal built in the domain under the claim-row lock, ⛔ in the handler, and member-route-only (DL2 (iii), AC2, AC3, Task 1.2); the four session-context clear sites and their regex fence (DL4, AC6, G13); the contracts / mobile fixtures (G14); the screen's ScrollView and the font-2.0 reachability leg; the microcopy globs; N7 / DL8 name the converged-claim case; the 6.2 quote verbatim; two AC2 worlds; `panel-473-family-copy-resolves.test.ts` already resolves the 6.39 line (G6). |
+| 1.3 | 2026-12-15 | `bmad-dev-story 6.40` Task 0: BigDev's answers (all recommended except **DL8 (b)**); `-592` committed alone; the DL8 Panel note committed alone (WRITTEN, ⛔ sent); records (Row 60, deferred-work, sprint-status). Status → in-progress. |
 | 1.2 | 2026-12-15 | Second fresh-context validation (checklist; three read-only verifiers + the author's spot-checks), all applied (BigDev: "all"): DL2's basis re-grounded on the `-293` item 1 B text (a MATCH; the 6.24 note's THE ONE FACT quoted whole as the GAP that text closed, ⛔ a channel ruling), `-291` Q1 A quoted whole, its date READING and `-292` RF14 v1.3's amendment named — the departure is now a Task 0.2 question (DL2 (a) vs (c); (c)'s cost line corrected — the Panel's English for the date exists in the SMS), `appeal_via_helpline` named a reason proxy, the `-293` text "if live"; DL1's MATCH scoped to a claim filed in the app on that phone, "reachable" vs "authorised"; DL8 records that `-536` THE ONE FACT / TL2 / Q1 B are INCOMPLETE (true as worded) for helpline-filed / other-phone families ("Corrected in this note" in the next note); DL9 — Row 60 ⛔ closed while `-535` item 9 is owed, recorded as an amendment of the row by name; Row 46's Q4 B line added (AC9); Task 8 "Closed by" scoped; AC2 worlds 11–13 (a `-239` chain blocked for another reason — the chain survives an appeal, G4), world 2 marked seeded, worlds 9–10 seeding and clock; AC1 (ii) compares code + message (`request_id`); G14 corrected (11 legs, 8 member-route, the inline emit); DL4 renders from the last good data (a failed re-read keeps the card) + AC4 / AC5 legs; DL3 the certificate notice's CTA and the RF4-`closed` choice; Task 5's mocks (five `filed-claim` exports, the namespace-honouring i18n mock, Button / YStack forwarding) and AC4's in-card CTA assert; DL10's disposition heading; DL5's own `mutationKey`; a react-free cache file; G4 / G8 / G9 / G12 / G13 / G15 facts; the Policy-meaning limits (`-231` A, `-255` F2 A); the `-396` date and quote; `-249` §2's later narrowings; AC10's COMBINED-W3 wording and three more records. One verifier claim did ⛔ survive (`-535` item 7 amends `-474` item 4, already cited) and was dropped. A review of this pass's own patch found 13 defects in it (1 HIGH — the 6.24 note half-quoted and called a MATCH; 5 MEDIUM — DL3's stale render rule, worlds 11–13 vacuous past 90 days, "untrue" ⇒ "incomplete", Row 60's hold as an unnamed amendment, RF14 v1.3's reason narrowed; 7 LOW), all fixed before commit. |

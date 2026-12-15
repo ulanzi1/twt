@@ -116,7 +116,7 @@ The triage taxonomy is incident-class-driven. Each class names: (a) the simulate
 - **Trigger.** Cycle-open burst (Days 1-3 of cycle) hits the §3.4 dispatcher hard; OR claim-burst (disaster event) hits multiple claim filings concurrently.
 - **Action.** Per architecture §5.11 + Cross-Cutting (capacity envelopes are designed for cycle-open and claim-bursts); Class A pg-boss workers run on persistent worker pools per §5.10 L3407-3411. If capacity-planning indicators breach (see §2.2 above), activate degradation policy per Story 0.4 if Solo Builder is unreachable.
 - **Verification check.** Burst dissipates within expected window; cycle-freeze invariant per §5.11 + FR-20 is preserved; no claim-filing failures.
-- **Escalation trigger.** Sustained breach OR cycle-freeze invariant at risk → trustee-class disaster declaration per Story 14.1 (disaster window + alert engine throttling); engage Trustee Panel chair.
+- **Escalation trigger.** Sustained breach OR cycle-freeze invariant at risk → trustee-class disaster declaration per Story 14.1 (disaster window + alert engine throttling); engage Trustee Panel chair. See [`docs/disaster-window/README.md`](../disaster-window/README.md) (Story 14.1): the window is declared by two different accounts holding `disaster.declare` — ⛔ by on-call, ⛔ by any engineer switch.
 
 ### 2.13 [v1-pending] DPDPA breach response
 

@@ -596,28 +596,28 @@ question, ⛔ a told line).
         and set them aside); a dated line on the 6.19c item and on 6.39b-DL13b (*"in build on row `6-40`"*); Row 60 a dated line
         (*"(c)'s member half in build on row `6-40`; ⛔ leg moves"*); the row-`6-40` dated comment in `sprint-status.yaml`; ledger line +
         row `ready-for-dev → in-progress` ([[project_sprint_status_safe_prepend]] — `yaml.safe_load` and the row count).
-- [ ] **Task 1 — The API (AC1, AC2)**
-  - [ ] 1.1 `getMemberStatus` and `postMemberInitiate`: the ownership swap (DL1) — the comment cites the sibling rule and 6.2 Decision #1.
-  - [ ] 1.2 `getMemberStatus`: eligibility from `assertAppealInitiable` + `readSuspicionChainStart` (DL2 (i)–(ii)) — `eligibilityOf`
+- [x] **Task 1 — The API (AC1, AC2)**
+  - [x] 1.1 `getMemberStatus` and `postMemberInitiate`: the ownership swap (DL1) — the comment cites the sibling rule and 6.2 Decision #1.
+  - [x] 1.2 `getMemberStatus`: eligibility from `assertAppealInitiable` + `readSuspicionChainStart` (DL2 (i)–(ii)) — `eligibilityOf`
         gains an optional `chain` passed through to the guard; the thin exported domain wrapper reads the chain ONCE, calls
         `eligibilityOf` with it, and returns `{ eligibility, onSuspicionChain }` — called inside the same
         scope tx with its `Db` (`tx.tx`); `appeal_via_helpline = eligibility is initiable && onSuspicionChain`. The `-239` refusal (DL2 (iii)) IN THE DOMAIN: the
         `InitiateAppealInput` option, checked in `initiateAppeal` AFTER `assertAppealInitiable` with the chain it read under the lock; the new
         error class; `postMemberInitiate` passes the option (after its ownership check); ONE `translateAppealError` branch. ⛔ Change to the
         on-behalf route.
-  - [ ] 1.3 `appeal.spec.ts`: re-key the 8 member-route legs to the deceased's session with `claimant_actor_id` NULL and the intake
+  - [x] 1.3 `appeal.spec.ts`: re-key the 8 member-route legs to the deceased's session with `claimant_actor_id` NULL and the intake
         `actorId` = the deceased, the 6.39 AC16 leg's inline reversal `emit` included; `seedDeniedClaim` keeps an optional owner for AC1
         (iii) only (G14); AC1 (i)–(iv); AC2's thirteen worlds (worlds 9–10 seeded per AC2); the domain leg in `packages/domain/tests/integration/claim/`. Prove AC1 (iii) and AC2's `-239` legs RED against the unswapped / un-guarded code first.
-- [ ] **Task 2 — Wire and client (AC3)** — contract field + test + the `claims-membership-check.test.ts` fixture; `getAppealStatus` /
+- [x] **Task 2 — Wire and client (AC3)** — contract field + test + the `claims-membership-check.test.ts` fixture; `getAppealStatus` /
       `initiateAppeal`; the mobile mirror and `deriveAppealView`; pure legs; the three mobile fixtures gain the field (G14).
-- [ ] **Task 3 — The card (AC4, AC5; DL2 (iv), DL6)** — the helpline-appeal branch (`appeal-helpline-line`); the Button a11y and layout
+- [x] **Task 3 — The card (AC4, AC5; DL2 (iv), DL6)** — the helpline-appeal branch (`appeal-helpline-line`); the Button a11y and layout
       fixes; its CTA stays unconditional; ⛔ copy change.
-- [ ] **Task 4 — The section and the screen (AC4–AC6; DL3–DL5)** — `member-appeal-status-cache.ts` (the key + `clearMemberAppealStatusCache`,
+- [x] **Task 4 — The section and the screen (AC4–AC6; DL3–DL5)** — `member-appeal-status-cache.ts` (the key + `clearMemberAppealStatusCache`,
       wired in `session-context.tsx`) + `useMemberAppealStatusQuery.ts`; `AppealStatusSection.tsx` (the render rule — `data !== undefined`,
       DL4 — the mutation with its own `mutationKey`, the in-flight ref, the announce, the error line);
       mounted in `shepherd.tsx` below the certificate notice, the screen wrapped in a `ScrollView` (DL3); `appeal.file_error` +
       `$comment.file_error` in both `claim.json` files; the four files added to `microcopy.yaml` `code_globs` (AC7).
-- [ ] **Task 5 — Tests (AC4–AC8)** — jsdom harness (G12 — the query pattern from `identity-check-notice-card.test.ts`, the i18n mock
+- [x] **Task 5 — Tests (AC4–AC8)** — jsdom harness (G12 — the query pattern from `identity-check-notice-card.test.ts`, the i18n mock
       from `death-refusal-claim-screens.test.ts`, which honours `opts.namespace`). Mocks: `lib/claim-api` (incl. `getShepherd` driving
       `ShepherdContactCard`'s REAL states); `lib/filed-claim` with ALL FIVE exports (`getFiledClaimCaseId`, `setFiledClaimCaseId`,
       `cacheShepherd`, `clearCachedShepherd`, `loadCachedShepherd → null` — a two-export mock throws inside `.then` / `.catch` and leaves
@@ -742,6 +742,59 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 6.40`, 2026-12-15.
   widened), the 6.39 Task 8 item (DL7 — fired, ⛔ addressed); a new section (6.40-Q1, 6.40-DL1c); Row 60's dated line (incl. `-592` item 9's
   amendment); the row comment + ledger `2026-12-15c`; row → `in-progress` (`yaml.safe_load` row count 345 before = after). The rest of AC10
   at Task 7 / Task 8.
+- **Tasks 1–2 (2026-12-15; `34000e28`):** story DB `twt-6-40-pg` (:5492, `postgres:16.16-alpine`, 238 migrations). Baseline `appeal.spec.ts`
+  11/11 before any change. The re-keyed + new spec on the UNCHANGED code: 23 failed (the re-keyed legs 404 under the old rule; AC1 (iii)
+  *"expected 200 to be 404"* — the old key's session admitted ⇒ **AC1 (iii) proven RED**). After: 27/27. **AC2 mutants** (handler edited,
+  run, restored): M1 chain ignored ⇒ worlds 5, 10 RED; M2 naive `appeal_via_helpline = onSuspicionChain` ⇒ worlds 6, 11, 12, 13 RED;
+  M3 the POST without `refuseSuspicionChain` ⇒ worlds 5, 10 RED. World 4 (closed for no response) through the REAL closure routes in
+  `correction-closure.spec.ts` (13/13) — its parents (R9 session, trustee decision, run) are too deep to raw-seed honestly. Domain
+  `appeal.spec.ts` 15/15 (the DL2 (iii) leg); contracts 27/27; typecheck domain / contracts / api-client / api 17/17.
+- **Tasks 3–5 (`79e6e2a9`, lint follow-ups `011fdf14`, `544adab3`):** mobile pure legs 19/19; `appeal-status-section-render.test.ts` 34/34 (real `t()` both locales,
+  `ShepherdContactCard`'s real states). **Mutants:** M1 no `accessibilityState` ⇒ the double-tap leg RED; M2 no in-flight ref ⇒ SURVIVED the
+  first shape (two `fireEvent.click`s re-render between taps, and the disabled button swallows the second) — the leg rewritten to tap twice
+  inside ONE `act`, then M2 RED (*"expected 1, got 2"*); M3 no mount ⇒ 30 legs RED incl. the source pin; M4 an `isSuccess` render rule ⇒ the
+  two last-good-read legs RED; M5 a timeout treated as failure ⇒ the timeout leg RED. Microcopy gate green; friction gate green only after
+  the disposition block was COMMITTED (it diffs committed history); mobile `tsc` clean; lint clean (two unused bindings fixed). Full mobile
+  suite 174 files / 3595 tests green.
+- **Regression (AC8, before the device pass):** API `tests/integration/claims` 805/807 — the 2 reds in `approval-warnings-every-approver.spec.ts`
+  (6.27b neighbour kinds) PASS alone 51/51; that run shared the story DB with the dev API and ran beside the emulator build. Cause
+  UNPROVEN (load is the known class — [[project_known_livedb_test_failures]]); ⛔ called innocent beyond that. Domain `tests/integration/claim`
+  104 files / 1448 green.
+- **Task 6 — the device pass (2026-12-15, 10:47–11:01 IST) — EMULATOR ONLY:** `Pixel_9` AVD (Android 15), the dev client installed
+  2026-12-08 (⛔ native dep changed since — `3ff29c8e` touched only dev deps), Metro `-c` at this branch (the served bundle grepped:
+  `AppealStatusSection` 11, `member-appeal-initiate` 1), the dev API on :3000 → `twt-6-40-pg`. ⚠ The emulator's framework boot-looped once
+  (the boot animation back, `window` service missing) during the parallel API regression run; cold-booted (`-no-snapshot`), then clean.
+  **Setup:** member `7398846f…` (mobile `9876500640`) created through the real OTP + signup routes; a nominee declared through
+  `POST /member/nominees` (the handover code goes to the nominee's phone — without one the wizard stops at step 1); the member walked to
+  `active` by an UNTRACKED seed spec (real member events — the claim door refused `pending-kyc` with *"they were not a member of the Trust
+  when they died"*). **The claim filed IN THE APP on the device:** handover code → relationship (spouse) → intake ⇒ claim `1fa221d6…`,
+  `intake_converged`, `claimant_actor_id` NULL (production shape); then `twtp05://acknowledgement` by deep link — ⚠ the wizard's consent /
+  document / bank / contact steps SKIPPED (the pointer is stamped from the draft at acknowledgement; same code path). Refusals seeded by the
+  same untracked spec (raw decision rows, the spec's shape), deleted after the pass. Per leg, the claim screen opened from Home
+  (*"आपका दावा — संपर्क व्यक्ति"*):
+  - **live claim** — shepherd card, the certificate notice, ⛔ appeal card; the device's `GET …/appeal` answered **200** to the dead member's
+    own session — PASS.
+  - **fee refusal (hi, 1.0)** — `appeal.refused_not_member` word for word, `appeal.no_deadline`, *"समीक्षा के लिए कहें"*, the card's
+    *"सहायता के लिए कॉल करें"* — PASS.
+  - **wait refusal (hi)** — `appeal.refused_within_wait` word for word — PASS.
+  - **`-239` within 90 days (hi)** — `appeal.eligible`, the CTA; ⛔ "no time limit", ⛔ button — PASS.
+  - **`-239` past 90 days (hi)** — a card holding ONLY its CTA (DL3 (i)); the API `(false, false)` — PASS.
+  - **plain refusal (hi, 1.0 and 2.0)** — `appeal.eligible`; at 2.0 everything on one screen — PASS. (The first capture after the font
+    change, taken before the re-read landed, showed ⛔ card — the designed "⛔ data yet ⇒ nothing"; the read at 10:56:28 answered 200 and the
+    card rendered.)
+  - **English** (after seeding `pariwar_passport` — the language read 503'd on the fresh DB): plain (1.0); fee, wait, `-239` within (2.0) —
+    word for word; at 2.0 "Back to home" reachable by scrolling — PASS.
+  - **session survives** — `am force-stop` + relaunch: ⛔ sign-in, the claim screen reached from Home — PASS.
+  - **the ask (en, 2.0)** — one press ⇒ ONE `POST …/appeal` **201**; the card re-read to *"A reviewer is taking a fresh look at your
+    claim."*, ⛔ reason, the CTA kept; DB: `initiated_by_actor` = the dead member, `initiated_on_behalf` false, `claimant_actor_id` NULL — PASS.
+  - **NOT RUN (named, ⛔ backfilled):** the identity-wait line (Row 46's Q4 B — needs an accepted certificate with a waiting identity check);
+    `appeal.file_error` on a device (the claim had used its one appeal); TalkBack — *"TalkBack pass: not run (non-blocking, `-568`)"*; a
+    physical device.
+  - Seen in passing, ⛔ this story's files: the certificate notice's helpline button text cut to one line (*"…हेल्पलाइन पर कॉल …"*) and the
+    claim entry's *"No — this is my own ph…"* at 2.0 — the known one-line Tamagui Button trap on pre-existing screens.
+  - Restored: font scale 1.0; the app's data cleared; the seed spec deleted; the copied `.env` files removed; API + Metro stopped; the
+    emulator shut down. **BigDev, asked whether the emulator meets Row 60 (c)'s "a real device":** *"idk, I cannot confirm you have launch the
+    emulator again and tell me what to check"* — ⇒ ⛔ MET written; the emulator relaunched for BigDev's own look (below).
 
 ### Completion Notes List
 

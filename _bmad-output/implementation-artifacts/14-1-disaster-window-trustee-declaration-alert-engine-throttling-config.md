@@ -635,36 +635,36 @@ EVERY option → "Our reading … because …" → stakes → EVIDENCE last (cla
   - [x] 0.6 Records: `grep -n -i "disaster\|14\.1\|14-1\|throttl" _bmad-output/implementation-artifacts/deferred-work.md` (paste the
         command and its hits — footgun #60 (a)); roster Row `<ROW>` (DL7, AC11); ledger line + row `ready-for-dev → in-progress`
         ([[project_sprint_status_safe_prepend]] — read first, size guard, `yaml.safe_load`, row count).
-- [ ] **Task 1 — Schema + domain (AC1)**
-  - [ ] 1.1 Migration `<MIG>` (both tables, RLS, CHECKs incl. `end_reason` `expired`, partial uniques, AC1's GRANTS incl. `twt_service`
+- [x] **Task 1 — Schema + domain (AC1)**
+  - [x] 1.1 Migration `<MIG>` (both tables, RLS, CHECKs incl. `end_reason` `expired`, partial uniques, AC1's GRANTS incl. `twt_service`
         SELECT; the three NULLABLE `cycle_freeze_commits` columns and their BEFORE UPDATE guard trigger — TR6); journal entry; Drizzle schema files under
         `packages/domain/src/schema/` + the schema barrel.
-  - [ ] 1.2 `packages/domain/src/disaster-window/` — `persist.ts` (propose/confirm/withdraw/end under
+  - [x] 1.2 `packages/domain/src/disaster-window/` — `persist.ts` (propose/confirm/withdraw/end under
         `pg_advisory_xact_lock(hashtext('disaster.window:' || pariwarId))`, confirm and end ALSO taking the `disaster.commit:` lock after
         it — N5; supersede closing every running row at `b` and expired-close in the confirm tx — DL6), `active.ts` (`getActiveDisasterWindow`, `ended_at` read as time;
         the actor-scoped active read of AC2), `events.ts`, `errors.ts`, `index.ts`; exported as `disasterWindow` from the domain barrel.
-  - [ ] 1.3 Unit + live-DB tests incl. AC1's legs (future-dated supersede probes; swapped-order 23505 on the active index; cross-Pariwar
+  - [x] 1.3 Unit + live-DB tests incl. AC1's legs (future-dated supersede probes; swapped-order 23505 on the active index; cross-Pariwar
         AS SUPERUSER); RLS/FK/partial-unique/GRANT policy-regression spec (6.14 shape).
-- [ ] **Task 2 — Permission key (AC2)** — append `disaster.declare` (key string, ⛔ a per-key constant — DL5) with its header paragraph to `permissions.ts`;
+- [x] **Task 2 — Permission key (AC2)** — append `disaster.declare` (key string, ⛔ a per-key constant — DL5) with its header paragraph to `permissions.ts`;
       bump `PERMISSION_CATALOG_VERSION`; holders in `roles.ts` per DL7 as answered (⭐ (b): ⛔ role bundle — `super_admin` derives it);
       update the `toBe` / `toHaveLength` pins in `permissions.test.ts` and re-run `roles.test.ts` and `rbac-hook-authorizations.test.ts`.
 - [ ] **Task 3 — Events + audit (AC3)** — registry entries + per-prefix coverage test; chain actions with pre-checks before the wrapper;
       tx-atomicity legs; refused-confirm-writes-no-line leg.
-- [ ] **Task 4 — The throttle (AC4, AC5)**
-  - [ ] 4.1 `orderClaimsForDisasterBudget` (pure, pinned vector test, doc-comment naming PQ1 as OPEN and the interim choice).
-  - [ ] 4.2 Extract the per-claim re-checks into ONE shared lock-free function (AC6) — the no-window loop calls it with behaviour
+- [x] **Task 4 — The throttle (AC4, AC5)**
+  - [x] 4.1 `orderClaimsForDisasterBudget` (pure, pinned vector test, doc-comment naming PQ1 as OPEN and the interim choice).
+  - [x] 4.2 Extract the per-claim re-checks into ONE shared lock-free function (AC6) — the no-window loop calls it with behaviour
         unchanged. Window path in `commitCycleFreeze` in DL2's exact order (lock → `commit_id` re-read → window + `remaining` at `at`)
         and DL3's two phases (full re-check before each commit and over the remainder — G19); the no-window path's outcome unchanged;
         `one-payment-per-death.spec.ts` stays green unedited.
-  - [ ] 4.3 `DisasterBudgetExhaustedError` (thrown) → `translateCycleFreezeError` maps it to 409 with a plain reason; the existing catch
+  - [x] 4.3 `DisasterBudgetExhaustedError` (thrown) → `translateCycleFreezeError` maps it to 409 with a plain reason; the existing catch
         writes `admin_cycle_freeze.rejected`; ⛔ trigger fired, ⛔ commit row; a retry with the same `commit_id` after the month turns is
         a normal commit (idempotency is on the ROW, and none was written). `CycleFreezeCommitResponse` (`.strict()`) gains `held_count`
         / `disaster_window_id` (DL8; replay reads `held_count` from the row); update `apps/api/tests/integration/claims/cycle-freeze.spec.ts`'s
         exact-shape commit assertions.
-  - [ ] 4.4 AC4 live legs incl. the different-id race, the same-id race, the lower-cap supersede and the cap-1 pair; AC5 regression spec.
+  - [x] 4.4 AC4 live legs incl. the different-id race, the same-id race, the lower-cap supersede and the cap-1 pair; AC5 regression spec.
 - [ ] **Task 5 — Cycle-freeze preview (AC6)** — `cycle-freeze-read.ts` calls the shared re-check function (selecting `created_at`) +
       `orderClaimsForDisasterBudget`; contracts (`.strict()` pending response) + the exact-shape users; admin render. ⛔ OpenAPI (G22).
-- [ ] **Task 6 — Subtractive property spec (AC7)** with mutants.
+- [x] **Task 6 — Subtractive property spec (AC7)** with mutants.
 - [ ] **Task 7 — CI gate (AC8)** — run each leg's matcher at the pin first (expected hits in the Debug Log); `scripts/disaster-mode-invariant/`,
       root scripts `disaster-mode:test` / `disaster-mode:check`, `ci.yml` job, `ci-local.sh`, `ci-wiring.test.ts`; every leg's positive
       control (incl. the `apps/jobs` one) and mutant.

@@ -42,7 +42,7 @@ import { and, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm';
 import type pg from 'pg';
 
 import { bindScopedDb, type Db } from '../db.js';
-import type { ClaimId, CycleFreezeCommitId, MemberId, PariwarId } from '../ids/index.js';
+import type { ClaimId, CycleFreezeCommitId, DisasterWindowId, MemberId, PariwarId } from '../ids/index.js';
 import { clampLimit } from '../pagination.js';
 import { claimNomineeBankAccounts } from '../schema/claim_nominee_bank_accounts.js';
 import { claims } from '../schema/claims.js';
@@ -84,16 +84,16 @@ import {
   type StateTrusteeReasonCode,
 } from './state-trustee-decision.js';
 import { hasLiveRoutedRow } from './r9-routing.js';
-import { groundInspectionApprovalState, readGroundInspectionApprovalFacts } from './ground-inspection-approval.js';
 import {
   DIED_WITHIN_JOINING_WAIT_REASON_CODE,
   FEE_PAID_AFTER_DEATH_REASON_CODE,
   assertFeePaidAfterDeathShown,
   assertWithinJoiningWaitShown,
-  membershipCheckApprovalState,
 } from './membership-check-approval.js';
-import { readStandingSuspicionRefusals, suspicionAppealWaitState } from './suspicion-refusal.js';
-import { readPaymentCommittedClaim } from './one-payment-per-death.js';
+import { getLiveReturnRow, recheckCommitCandidate } from './commit-recheck.js';
+import { getActiveDisasterWindow } from '../disaster-window/active.js';
+import { computeDisasterBudget, orderClaimsForDisasterBudget } from '../disaster-window/budget.js';
+import { lockDisasterCommit, readClockNow } from '../disaster-window/persist.js';
 
 // ── State windows (the write-path allowlists) ─────────────────────────────────
 
@@ -334,6 +334,24 @@ export class CommitIdCollisionError extends Error {
   public readonly name = 'CommitIdCollisionError';
   public constructor(public readonly commitId: string) {
     super(`[state-trustee] commit_id ${commitId} collides with a record outside this Pariwar's scope`);
+  }
+}
+
+/** ⭐ Story 14.1 (DL8; Decision `2026-12-15-594` item 8) — thrown by commitCycleFreeze when a disaster window is active, this
+ *  IST month's budget is used up (`remaining = 0`) and committable claims are waiting. The tx rolls back: ⛔ commit row, ⛔ pool
+ *  spawn, ⛔ claim touched. The handler maps it to 409 with a plain reason and writes the existing `admin_cycle_freeze.rejected`
+ *  line. A retry with the same `commit_id` after the month turns is an ordinary commit (no row was written). */
+export class DisasterBudgetExhaustedError extends Error {
+  public readonly name = 'DisasterBudgetExhaustedError';
+  public constructor(
+    public readonly pariwarId: string,
+    public readonly windowId: string,
+    public readonly monthlyClaimCap: number,
+    public readonly waitingCount: number,
+  ) {
+    super(
+      `[state-trustee] the disaster window ${windowId} allows ${monthlyClaimCap} claim(s) a month and this month's are committed; ${waitingCount} approved claim(s) wait for next month`,
+    );
   }
 }
 
@@ -854,26 +872,8 @@ export async function returnToDistrictAdmin(
  * new event (AC5). While it holds: the helpline operator may write corrected accounts WHATEVER the
  * claim's state, the claim is ⛔ not committable, and the vote is refused until it is resubmitted.
  */
-async function getLiveReturnRow(
-  db: Db,
-  pariwarId: PariwarId,
-  claimCaseId: ClaimId,
-): Promise<ClaimStateTrusteeDecisionRow | undefined> {
-  const rows = await db
-    .select()
-    .from(claimStateTrusteeDecisions)
-    .where(
-      and(
-        eq(claimStateTrusteeDecisions.pariwarId, pariwarId),
-        eq(claimStateTrusteeDecisions.claimCaseId, claimCaseId),
-        eq(claimStateTrusteeDecisions.phase, 'correction_return'),
-        eq(claimStateTrusteeDecisions.outcome, 'returned_for_correction'),
-        isNull(claimStateTrusteeDecisions.supersededAt),
-      ),
-    )
-    .limit(1);
-  return rows[0];
-}
+// `getLiveReturnRow` — MOVED unchanged to `./commit-recheck.js` (Story 14.1 AC6: the shared commit re-check needs it, and an
+// import from this file would be a cycle). Imported above.
 
 /**
  * The live return row for a claim, for the DISTRICT ADMIN's own surface (AC11) — the Pariwar Admin's
@@ -1276,9 +1276,15 @@ export async function commitCycleFreeze(
 ): Promise<CommitCycleFreezeResult> {
   const db = bindScopedDb(client);
 
-  // Idempotency: an existing record for this commit_id ⇒ replay (advance nothing, re-fire nothing). This
-  // check-then-insert is NOT atomic on its own — a concurrent identical retry is resolved below via
-  // `onConflictDoNothing` on the final insert rather than relying on this read alone.
+  // ⭐ Story 14.1 (DL2, N5, TR18, TR19) — EVERY commit takes the Pariwar `disaster.commit:` lock FIRST (the confirm and the end
+  // of a disaster window take it too, so an activation and a commit never interleave), THEN re-reads its `commit_id` row, THEN
+  // reads ONE instant `at = clock_timestamp()` (⛔ the tx-start `now()` — it predates the lock wait; ⛔ an app clock) used for
+  // the window read, the IST month and `committed_at`. On the no-window path this is the only change: one cheap advisory
+  // lock and `committed_at` written as `at` (N9).
+  await lockDisasterCommit(db, input.pariwarId);
+
+  // Idempotency: an existing record for this commit_id ⇒ replay (advance nothing, re-fire nothing). Read UNDER the Pariwar
+  // lock, so a concurrent identical retry (a double-click) waits for the first and then replays it.
   const existing = (
     await db
       .select()
@@ -1294,6 +1300,9 @@ export async function commitCycleFreeze(
     }
     return { commit: existing, committedClaimIds: existing.committedClaimIds, idempotentReplay: true };
   }
+
+  const at = await readClockNow(db);
+  const disasterWindow = await getActiveDisasterWindow(db, input.pariwarId, at);
 
   // The committable set: state_trustee_approved claims, EXCLUDING any carrying a live routed_to_r9 row
   // (AC4's durable persisted exclusion — a subquery predicate, never an in-memory filter). Ordered +
@@ -1316,75 +1325,26 @@ export async function commitCycleFreeze(
         isNull(claimStateTrusteeDecisions.supersededAt),
       ),
     );
-  const candidates = await db
-    .select({
-      claimCaseId: claims.claimCaseId,
-      deceasedMemberId: claims.deceasedMemberId,
-      intakeChannels: claims.intakeChannels,
-      claimantActorId: claims.claimantActorId,
-    })
-    .from(claims)
-    .where(
-      and(
-        eq(claims.pariwarId, input.pariwarId),
-        eq(claims.currentState, 'state_trustee_approved'),
-        notInArray(claims.claimCaseId, liveExcluded),
-      ),
-    )
-    .orderBy(claims.claimCaseId)
-    .limit(clampLimit(COMMIT_BATCH_CAP, { default: COMMIT_BATCH_CAP, cap: COMMIT_BATCH_CAP }));
+  const candidateWhere = and(
+    eq(claims.pariwarId, input.pariwarId),
+    eq(claims.currentState, 'state_trustee_approved'),
+    notInArray(claims.claimCaseId, liveExcluded),
+  );
+  const candidateColumns = {
+    claimCaseId: claims.claimCaseId,
+    deceasedMemberId: claims.deceasedMemberId,
+    intakeChannels: claims.intakeChannels,
+    claimantActorId: claims.claimantActorId,
+    createdAt: claims.createdAt,
+  };
 
-  const committedClaimIds: string[] = [];
-  for (const candidate of candidates) {
-    await acquireTrusteeLock(client, input.pariwarId, candidate.claimCaseId);
-    // Re-read under the lock — a concurrent action may have moved it since the set was selected.
-    const locked = await lockClaim(db, input.pariwarId, candidate.claimCaseId);
-    if (!locked || locked.currentState !== 'state_trustee_approved') continue;
-    // Re-check the durable routing exclusion under the lock too — a concurrent route-to-R9 may have landed
-    // after the candidate set was selected but before this claim's lock was acquired (AC4 must hold at
-    // commit time, not just at select time).
-    if (await hasLiveRoutedRow(db, input.pariwarId, candidate.claimCaseId)) continue;
-    // Story 6.18 (AC11) — the same re-check for a claim under correction: a Pariwar Admin may have
-    // returned it after the candidate set was selected but before this claim's lock was acquired.
-    if (await hasLiveReturnRow(db, input.pariwarId, candidate.claimCaseId)) continue;
-    // ⭐ Story 6.24a RF7 (P5; discharges `deferred-work.md` *"An inherited visit that vanishes after the final vote is ⛔ not
-    // re-checked at the cycle commit"*) — two more SKIP-AND-KEEP re-checks, the two approval conditions that can move
-    // through ANOTHER claim after the vote: (1) a suspicion refusal of another claim of the death that now holds the final
-    // approval (RF5 — e.g. a revision ONTO `-239` after this claim's vote), and (2) the ground inspection — an inherited
-    // visit can vanish when the source's refusal is revised away or reversed (RF8). ⛔ Never the full gate (its name
-    // check, accounts and late-warning legs were the vote's). The claim stays `state_trustee_approved` for a later commit;
-    // ⛔ no `claim.approved`. These READ the other claim with ⛔ no lock (Trap 8) at this statement's clock — a stale clock
-    // can only keep a claim one more run (conservative).
-    if (
-      suspicionAppealWaitState(
-        await readStandingSuspicionRefusals(db, input.pariwarId, locked.deceasedMemberId),
-        candidate.claimCaseId,
-      ).waits
-    ) {
-      continue;
-    }
-    if (!groundInspectionApprovalState(await readGroundInspectionApprovalFacts(db, input.pariwarId, candidate.claimCaseId)).complete) {
-      continue;
-    }
-    // ⭐ Story 6.39 DL6 (`2026-10-31-424` Q1 (a) C, `-430` Q1 B: *"before any drive opens"*) — the membership check,
-    // re-read through the gate's OWN state function at the LAST read before the pools spawn: SKIP-AND-KEEP a candidate
-    // whose check no longer passes. Defence in depth, as the ground-inspection skip above: the final vote required a
-    // passing check and the review window closes at that vote, so only a raw write reaches this (G10). The claim stays
-    // `state_trustee_approved`; ⛔ no `claim.approved`; ⛔ reason shown (as every skip here). ⚠ Such a claim is STRANDED:
-    // outside the window ⛔ new check can be recorded — its only exit is `routeToR9`. A recorded dead end, ⛔ a built path.
-    if (!(await membershipCheckApprovalState(db, input.pariwarId, candidate.claimCaseId, locked.deceasedMemberId)).passed) {
-      continue;
-    }
-    // ⭐ Story 6.28 OP3 (`2026-10-11-319`) — one payment per death, re-checked at the payout milestone (defence in depth —
-    // OP2's gate is the control): SKIP-AND-KEEP a candidate whose death already has a PAYMENT-COMMITTED claim (`approved` /
-    // `settled`). ⛔ No in-run set: `current_state` is projected in THIS transaction, so a claim committed earlier in this
-    // run already reads `approved`. ⚠ ⛔ No RF15 key here (Trap 3 — this loop holds rows across deaths). Reachable only
-    // from a legacy pair or a writer that bypasses the gate; R1 (a candidate of a death paid in an EARLIER run stays
-    // `state_trustee_approved`, re-selected each run) is recorded, ⛔ not addressed.
-    if ((await readPaymentCommittedClaim(db, input.pariwarId, locked.deceasedMemberId, candidate.claimCaseId)) !== null) {
-      continue;
-    }
-
+  /** Emit `claim.approved` (→ approved) + the `phase='commit'` metadata row for one candidate (both paths). */
+  const commitOne = async (candidate: {
+    claimCaseId: ClaimId;
+    deceasedMemberId: MemberId;
+    intakeChannels: (typeof claims.$inferSelect)['intakeChannels'];
+    claimantActorId: (typeof claims.$inferSelect)['claimantActorId'];
+  }): Promise<void> => {
     await projectClaimState(client, {
       claimCaseId: candidate.claimCaseId,
       pariwarId: input.pariwarId,
@@ -1421,7 +1381,83 @@ export async function commitCycleFreeze(
       // posture, and keeps this loop's per-claim work from being all-or-nothing).
       if (!isUniqueViolation(err)) throw err;
     }
-    committedClaimIds.push(candidate.claimCaseId);
+  };
+
+  const committedClaimIds: string[] = [];
+  let disasterColumns: { disasterWindowId: DisasterWindowId; disasterBudgetBefore: number; heldClaimIds: string[] } | null =
+    null;
+
+  if (disasterWindow === null) {
+    // ── The NO-WINDOW path — outcome-identical to the pin (N9; AC5's regression spec) ──
+    const candidates = await db
+      .select(candidateColumns)
+      .from(claims)
+      .where(candidateWhere)
+      .orderBy(claims.claimCaseId)
+      .limit(clampLimit(COMMIT_BATCH_CAP, { default: COMMIT_BATCH_CAP, cap: COMMIT_BATCH_CAP }));
+
+    for (const candidate of candidates) {
+      await acquireTrusteeLock(client, input.pariwarId, candidate.claimCaseId);
+      // Re-read under the lock — a concurrent action may have moved it since the set was selected — then the ONE shared
+      // re-check list (6.13 state, 6.13 AC4 R9 routing, 6.18 correction, 6.24a RF7 suspicion + ground inspection, 6.39 DL6
+      // membership check, 6.28 OP3 one payment per death), in that order: SKIP-AND-KEEP on the first failure.
+      const locked = await lockClaim(db, input.pariwarId, candidate.claimCaseId);
+      if ((await recheckCommitCandidate(db, input.pariwarId, candidate.claimCaseId, locked)) !== null) continue;
+      await commitOne(candidate);
+      committedClaimIds.push(candidate.claimCaseId);
+    }
+  } else {
+    // ── The WINDOW path (DL2, DL3) — a window can only HOLD BACK a committable claim (N1) ──
+    // `remaining` is counted NOW — under the Pariwar lock, BEFORE any per-claim lock (TR19).
+    const budget = await computeDisasterBudget(db, input.pariwarId, disasterWindow, at);
+    // ≤ 500 candidates selected IN PRIORITY ORDER (TR5) — the SQL order mirrors `orderClaimsForDisasterBudget` (PQ1's interim
+    // option B: filing instant, then id); that function re-orders the survivors below and is the authority.
+    const candidates = await db
+      .select(candidateColumns)
+      .from(claims)
+      .where(candidateWhere)
+      .orderBy(claims.createdAt, claims.claimCaseId)
+      .limit(clampLimit(COMMIT_BATCH_CAP, { default: COMMIT_BATCH_CAP, cap: COMMIT_BATCH_CAP }));
+
+    // Phase 1 — lock + re-check in UUID order (the unchanged lock discipline, TR4), EMITTING NOTHING (TR2).
+    const lockOrder = [...candidates].sort((a, b) => (a.claimCaseId < b.claimCaseId ? -1 : a.claimCaseId > b.claimCaseId ? 1 : 0));
+    const passedPhase1 = new Set<string>();
+    for (const candidate of lockOrder) {
+      await acquireTrusteeLock(client, input.pariwarId, candidate.claimCaseId);
+      const locked = await lockClaim(db, input.pariwarId, candidate.claimCaseId);
+      if ((await recheckCommitCandidate(db, input.pariwarId, candidate.claimCaseId, locked)) === null) {
+        passedPhase1.add(candidate.claimCaseId);
+      }
+    }
+    const prioritized = orderClaimsForDisasterBudget(candidates.filter((c) => passedPhase1.has(c.claimCaseId)));
+
+    // Phase 2 — in priority order, the FULL re-check IMMEDIATELY before each commit (Phase 1's unlocked cross-claim reads go
+    // stale, and the one-payment-per-death rule only sees claims committed earlier in THIS tx — G19, TR17). A failure is
+    // skip-and-keep and costs ⛔ budget.
+    let i = 0;
+    for (; i < prioritized.length && committedClaimIds.length < budget.remaining; i++) {
+      const candidate = prioritized[i]!;
+      const locked = await lockClaim(db, input.pariwarId, candidate.claimCaseId);
+      if ((await recheckCommitCandidate(db, input.pariwarId, candidate.claimCaseId, locked)) !== null) continue;
+      await commitOne(candidate);
+      committedClaimIds.push(candidate.claimCaseId);
+    }
+    // The REMAINDER — re-checked again (payment included) before being recorded as HELD: a claim that fails now is a SKIP,
+    // ⛔ a hold (cap 1 with a two-voted pair of one death ⇒ nothing held).
+    const heldClaimIds: string[] = [];
+    for (; i < prioritized.length; i++) {
+      const candidate = prioritized[i]!;
+      const locked = await lockClaim(db, input.pariwarId, candidate.claimCaseId);
+      if ((await recheckCommitCandidate(db, input.pariwarId, candidate.claimCaseId, locked)) === null) {
+        heldClaimIds.push(candidate.claimCaseId);
+      }
+    }
+    // A used-up budget with committable claims is REFUSED (DL8) — ⛔ commit row, ⛔ pool spawn; the handler maps it to 409 and
+    // writes the existing `admin_cycle_freeze.rejected` line. With ZERO committable claims it is an ordinary empty commit.
+    if (budget.remaining === 0 && heldClaimIds.length > 0) {
+      throw new DisasterBudgetExhaustedError(input.pariwarId, disasterWindow.windowId, budget.monthlyClaimCap, heldClaimIds.length);
+    }
+    disasterColumns = { disasterWindowId: disasterWindow.windowId, disasterBudgetBefore: budget.remaining, heldClaimIds };
   }
 
   // Insert the durable commit record. `onConflictDoNothing` resolves a concurrent identical `commit_id`
@@ -1436,6 +1472,8 @@ export async function commitCycleFreeze(
       actorDisplay: input.actorDisplay,
       committedClaimIds,
       triggerDelivered: false,
+      committedAt: at,
+      ...(disasterColumns ?? {}),
     })
     .onConflictDoNothing({ target: cycleFreezeCommits.commitId })
     .returning();

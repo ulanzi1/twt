@@ -6,6 +6,7 @@
 // scans for one — N6).
 
 export * from './active.js';
+export * from './budget.js';
 export * from './errors.js';
 export * from './events.js';
 export * from './persist.js';

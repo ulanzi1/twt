@@ -203,6 +203,14 @@ export * from './state-trustee-decision.js';
 // commitCycleFreeze — DB-only, the trigger is the handler's job), the compound pending read model, and the
 // typed write-path guards. Claim-scoped (not top-level).
 export * from './state-trustee-decision-persist.js';
+// Story 14.1 (AC6) — the cycle-freeze commit's per-claim re-checks as ONE shared, lock-free function (the commit calls it under
+// its locks; the pending preview without). `getLiveReturnRow` stays module-internal.
+export {
+  COMMIT_RECHECK_SKIPS,
+  type CommitRecheckClaim,
+  type CommitRecheckSkip,
+  recheckCommitCandidate,
+} from './commit-recheck.js';
 export * from './cycle-freeze-read.js';
 // Story 6.14 — R9 special-case voting: the bounded vocabulary (vote / voting_requirement / session-outcome
 // pgEnums + tuples), the allowed-clause set (R9_VOTING_CLAUSE_IDS + isR9VotingClauseId), and the PURE,

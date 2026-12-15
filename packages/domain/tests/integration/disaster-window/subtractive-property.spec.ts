@@ -1,0 +1,258 @@
+// ⭐ The SUBTRACTIVE property, live — Story 14.1 (Task 6 + Task 4.4's AC5 regression; AC5, AC7, N1, N2, N3, N7, N9).
+//
+// One fixture per Pariwar: FOUR committable claims (distinct deaths, distinct filing instants) and SEVEN candidates that each
+// fail exactly ONE of the commit's re-checks — the state (a claim not yet at the final vote), R9 routing, a correction
+// return, a suspicion-appeal wait, an incomplete ground inspection, a failed membership check, an already-paid death. Each
+// failing fixture is SELF-VALIDATED: `recheckCommitCandidate` must name exactly the reason it was built for, so a fixture
+// that drifts can never pass as "skipped".
+//
+// For every cap 1..5 and for NO window, inside its own SAVEPOINT (rolled back after), it asserts:
+//   · committed ⊆ the COMMITTABLE set (N1's form — ⛔ "⊆ committed(no window)", which a legacy pair breaks);
+//   · |committed| = min(cap, 4) under a window; = 4 with none; committed ∪ held = the committable set;
+//   · every failing candidate is skipped under every cap: state unchanged, ⛔ `claim.approved`, ⛔ `phase='commit'` row;
+//   · each committed claim has exactly ONE `claim.approved` and ONE `phase='commit'` row;
+//   · ⛔ held claim changed state, emitted, or got a decision row (N3);
+//   · ⛔ row of any money table changed (N7) and ⛔ pre-existing `events_log` row was UPDATEd or DELETEd (must-not-suspend (b)).
+// AC5 (N9): with no window the committed list is the committable set in UUID order (the pinned algorithm's order — the
+// commit pushes in emission order) and the three new columns are NULL. The property is stated over ≤ 500 candidates (TR5).
+
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+import { describe, expect, it } from 'vitest';
+
+import { commitCycleFreeze, recheckCommitCandidate } from '../../../src/claim/index.js';
+import type { Db } from '../../../src/db.js';
+import { confirmDisasterWindow, proposeDisasterWindow, readClockNow } from '../../../src/disaster-window/index.js';
+import { claimId as toClaimId, memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
+import type { ClaimId, CycleFreezeCommitId, PariwarId } from '../../../src/ids/index.js';
+import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
+import { enterAppScope, seedDeathCertificate } from '../_helpers.js';
+import { claimAt } from '../claim/_one-payment-fixtures.js';
+import { refusedClaim } from '../claim/_suspicion-refusal-fixtures.js';
+
+type Client = ReturnType<typeof getTx>['client'];
+
+const TRUSTEE = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
+const MONEY_TABLES = [
+  'pools',
+  'pool_fixed_amount_schedule',
+  'pool_fixed_amount_emergency_attestations',
+  'member_contribution_ledger',
+  'member_pool_assignments',
+  'bank_statement_entries',
+  'pool_snapshots',
+] as const;
+
+interface Fixture {
+  readonly pid: PariwarId;
+  readonly committable: ClaimId[];
+  readonly failing: Record<string, ClaimId>;
+}
+
+async function asSuper<T>(client: Client, pid: string, fn: () => Promise<T>): Promise<T> {
+  await client.query('RESET ROLE');
+  let out: T;
+  try {
+    out = await fn();
+  } catch (err) {
+    // Surface the real error — the re-scope below would otherwise mask it with "transaction is aborted".
+    throw new Error(`[asSuper] ${(err as Error).message}`);
+  }
+  await enterAppScope(client, pid);
+  return out;
+}
+
+async function liveDecision(client: Client, pid: string, cid: string, phase: string, outcome: string): Promise<void> {
+  await asSuper(client, pid, () =>
+    client.query(
+      `INSERT INTO claim_state_trustee_decisions (claim_case_id, pariwar_id, phase, outcome, actor_id, actor_display)
+       VALUES ($1, $2, $3, $4, $5, 'Fixture')`,
+      [cid, pid, phase, outcome, TRUSTEE],
+    ),
+  );
+}
+
+async function buildFixture(client: Client): Promise<Fixture> {
+  const pid = toPariwarId(randomUUID());
+  await enterAppScope(client, pid);
+  const t0 = Date.parse('2026-01-01T00:00:00Z');
+  const committable: ClaimId[] = [];
+  for (let i = 0; i < 4; i++) {
+    const cid = await claimAt(client, pid, toMemberId(randomUUID()), 'state_trustee_approved');
+    await asSuper(client, pid, () => client.query('UPDATE claims SET created_at = $2 WHERE claim_case_id = $1', [cid, new Date(t0 + i * 3_600_000)]));
+    committable.push(cid);
+  }
+  const failing: Record<string, ClaimId> = {};
+  // state — not yet at the final vote (never a candidate).
+  failing['state_changed'] = await claimAt(client, pid, toMemberId(randomUUID()), 'state_trustee_freeze');
+  // R9 routing and a correction return — live decision rows (the SELECT excludes them; the re-check names them).
+  failing['routed_to_r9'] = await claimAt(client, pid, toMemberId(randomUUID()), 'state_trustee_approved');
+  await liveDecision(client, pid, failing['routed_to_r9'], 'routing', 'routed_to_r9');
+  failing['under_correction'] = await claimAt(client, pid, toMemberId(randomUUID()), 'state_trustee_approved');
+  await liveDecision(client, pid, failing['under_correction'], 'correction_return', 'returned_for_correction');
+  // a suspicion-appeal wait — another claim of the death refused on suspicion of a post-death nominee change, just now.
+  const suspMid = randomUUID();
+  failing['suspicion_appeal_wait'] = await claimAt(client, pid, toMemberId(suspMid), 'state_trustee_approved');
+  await refusedClaim(client, pid, suspMid);
+  // an incomplete ground inspection — a REPLACEMENT certificate uploaded after the visit: the visit never saw the current one.
+  failing['ground_inspection_incomplete'] = await claimAt(client, pid, toMemberId(randomUUID()), 'state_trustee_approved');
+  await seedDeathCertificate(client, { pariwarId: pid, claimCaseId: failing['ground_inspection_incomplete'] });
+  // a failed membership check — the live check superseded (a RAW write; the 6.39 spec's `voidMembershipCheck`).
+  failing['membership_check_failed'] = await claimAt(client, pid, toMemberId(randomUUID()), 'state_trustee_approved');
+  await asSuper(client, pid, () =>
+    client.query(
+      `UPDATE claim_membership_checks SET superseded_at = now(), superseded_reason = 're_checked' WHERE claim_case_id = $1 AND superseded_at IS NULL`,
+      [failing['membership_check_failed']],
+    ),
+  );
+  // an already-paid death — another claim of the same death is `approved`.
+  const paidMid = toMemberId(randomUUID());
+  failing['death_already_paid'] = await claimAt(client, pid, paidMid, 'state_trustee_approved');
+  await claimAt(client, pid, paidMid, 'approved');
+  return { pid, committable, failing };
+}
+
+async function stateOf(client: Client, cid: string): Promise<string> {
+  return (await client.query<{ s: string }>('SELECT current_state::text AS s FROM claims WHERE claim_case_id = $1', [cid])).rows[0]!.s;
+}
+async function countOf(client: Client, sqlText: string, cid: string): Promise<number> {
+  return (await client.query<{ n: number }>(sqlText, [cid])).rows[0]!.n;
+}
+const approvedEvents = (c: Client, cid: string) =>
+  countOf(c, `SELECT count(*)::int AS n FROM events_log WHERE stream_id = $1 AND event_type = 'claim.approved'`, cid);
+const commitDecisions = (c: Client, cid: string) =>
+  countOf(c, `SELECT count(*)::int AS n FROM claim_state_trustee_decisions WHERE claim_case_id = $1 AND phase = 'commit'`, cid);
+
+/** md5 of every money table's rows + a digest of the PRE-EXISTING events_log rows (a later UPDATE/DELETE changes it). */
+async function fingerprint(client: Client, pid: string): Promise<Record<string, string>> {
+  return asSuper(client, pid, async () => {
+    const out: Record<string, string> = {};
+    for (const t of MONEY_TABLES) {
+      out[t] = (await client.query<{ h: string }>(`SELECT coalesce(md5(string_agg(t::text, '|' ORDER BY t::text)), '') AS h FROM ${t} t`)).rows[0]!.h;
+    }
+    out['events_log_count'] = String((await client.query<{ n: number }>('SELECT count(*)::int AS n FROM events_log')).rows[0]!.n);
+    return out;
+  });
+}
+async function eventsDigest(client: Client, pid: string, ids: readonly string[]): Promise<string> {
+  return asSuper(client, pid, async () =>
+    (await client.query<{ h: string }>(
+      `SELECT coalesce(md5(string_agg(e::text, '|' ORDER BY e.event_id)), '') AS h FROM events_log e WHERE e.event_id = ANY($1::uuid[])`,
+      [ids],
+    )).rows[0]!.h,
+  );
+}
+
+async function declare(tx: Db, pid: PariwarId, cap: number): Promise<void> {
+  const w = await proposeDisasterWindow(tx, {
+    pariwarId: pid,
+    actorId: '0a000000-0000-4000-8000-00000000000a',
+    actorDisplay: 'Alice',
+    disasterLabel: 'Flood property test',
+    effectiveFrom: await readClockNow(tx),
+    expectedDurationMonths: 3,
+    monthlyClaimCap: cap,
+    reason: 'Many members died in the flood.',
+  });
+  await confirmDisasterWindow(tx, { pariwarId: pid, windowId: w.windowId, actorId: '0b000000-0000-4000-8000-00000000000b', actorDisplay: 'Bob' });
+}
+
+describe.skipIf(!hasDatabase)('⭐ a disaster window only SUBTRACTS — the property over caps 1..5 and no window (live DB)', { timeout: 120000 }, () => {
+  setupLiveDb();
+
+  it('every failing candidate is named by the shared re-check for exactly the reason it was built for (fixture self-check)', async () => {
+    const { client, tx } = getTx();
+    const f = await buildFixture(client);
+    for (const [reason, cid] of Object.entries(f.failing)) {
+      const row = (await client.query<{ current_state: string; deceased_member_id: string }>(
+        'SELECT current_state::text AS current_state, deceased_member_id FROM claims WHERE claim_case_id = $1',
+        [cid],
+      )).rows[0]!;
+      const got = await recheckCommitCandidate(tx, f.pid, toClaimId(cid), {
+        currentState: row.current_state,
+        deceasedMemberId: toMemberId(row.deceased_member_id),
+      });
+      expect(got, `fixture ${reason}`).toBe(reason);
+    }
+    for (const cid of f.committable) {
+      const row = (await client.query<{ deceased_member_id: string }>('SELECT deceased_member_id FROM claims WHERE claim_case_id = $1', [cid])).rows[0]!;
+      expect(await recheckCommitCandidate(tx, f.pid, cid, { currentState: 'state_trustee_approved', deceasedMemberId: toMemberId(row.deceased_member_id) })).toBeNull();
+    }
+  });
+
+  it('for caps 1..5 and with no window: committed ⊆ committable; every failing claim skipped; held untouched; ⛔ money or event row changed', async () => {
+    const { client, tx } = getTx();
+    const f = await buildFixture(client);
+    const committableSet = new Set<string>(f.committable);
+    const before = await fingerprint(client, f.pid);
+    const existingEventIds = (await asSuper(client, f.pid, () => client.query<{ id: string }>('SELECT event_id AS id FROM events_log'))).rows.map((r) => r.id);
+    const beforeEvents = await eventsDigest(client, f.pid, existingEventIds);
+
+    for (const cap of [1, 2, 3, 4, 5, null] as const) {
+      const label = cap === null ? 'no window' : `cap ${cap}`;
+      await client.query('SAVEPOINT prop');
+      try {
+        if (cap !== null) await declare(tx, f.pid, cap);
+        const out = await commitCycleFreeze(client, {
+          pariwarId: f.pid,
+          commitId: randomUUID() as unknown as CycleFreezeCommitId,
+          actorId: TRUSTEE,
+          actorDisplay: 'Trustee One',
+          actor: 'trustee',
+        });
+        const committed = out.committedClaimIds;
+        const held = out.commit.heldClaimIds ?? [];
+        // N1 — only ever a subset of the committable set; nothing added.
+        for (const cid of committed) expect(committableSet.has(cid), `${label}: ${cid} committed but not committable`).toBe(true);
+        expect(committed.length, label).toBe(cap === null ? 4 : Math.min(cap, 4));
+        expect(new Set([...committed, ...held]), label).toEqual(committableSet);
+        for (const cid of committed) {
+          expect(await stateOf(client, cid), label).toBe('approved');
+          expect(await approvedEvents(client, cid), label).toBe(1);
+          expect(await commitDecisions(client, cid), label).toBe(1);
+        }
+        // N3 — held claims are untouched.
+        for (const cid of held) {
+          expect(await stateOf(client, cid), label).toBe('state_trustee_approved');
+          expect(await approvedEvents(client, cid), label).toBe(0);
+          expect(await commitDecisions(client, cid), label).toBe(0);
+        }
+        // Every failing candidate is skipped under every cap.
+        for (const [reason, cid] of Object.entries(f.failing)) {
+          expect(committed, `${label}: ${reason}`).not.toContain(cid);
+          expect(held, `${label}: ${reason} recorded as held`).not.toContain(cid);
+          expect(await approvedEvents(client, cid), `${label}: ${reason}`).toBe(0);
+          expect(await commitDecisions(client, cid), `${label}: ${reason}`).toBe(0);
+        }
+        if (cap === null) {
+          // AC5 / N9 — the pinned algorithm: UUID order (the commit pushes in emission order), the new columns NULL.
+          expect(committed).toEqual([...f.committable].sort());
+          expect(out.commit.disasterWindowId).toBeNull();
+          expect(out.commit.disasterBudgetBefore).toBeNull();
+          expect(out.commit.heldClaimIds).toBeNull();
+        } else {
+          // Under a window the committed are the EARLIEST filed (option B, interim).
+          expect(committed).toEqual(f.committable.slice(0, Math.min(cap, 4)));
+        }
+        // N7 — ⛔ money row changed; ⛔ pre-existing events_log row UPDATEd or DELETEd.
+        const after = await fingerprint(client, f.pid);
+        for (const t of MONEY_TABLES) expect(after[t], `${label}: ${t}`).toBe(before[t]);
+        expect(await eventsDigest(client, f.pid, existingEventIds), label).toBe(beforeEvents);
+      } finally {
+        await client.query('ROLLBACK TO SAVEPOINT prop');
+      }
+    }
+  });
+
+  it('migration 0239 touches ⛔ events_log or its triggers (its SQL, comments excluded)', () => {
+    const path = fileURLToPath(new URL('../../../migrations/0239_pariwar-disaster-windows.sql', import.meta.url));
+    const code = readFileSync(path, 'utf8')
+      .split('\n')
+      .filter((l) => !l.trimStart().startsWith('--'))
+      .join('\n');
+    expect(code).not.toMatch(/events_log/i);
+    expect(code).toMatch(/CREATE TABLE "pariwar_disaster_windows"/);
+  });
+});

@@ -553,6 +553,7 @@ Recorded under [`2026-12-01-535`](../../.decision-log.md#decision-2026-12-01-535
   - ✅ 2026-12-01 — **Closed by** the real-browser pass (BigDev: *"complete the browser check"*) — the console's three wait states
     and the deny on BOTH surfaces seen in Chrome; recorded in Story 6.39b's Debug Log and roster Row 60's dated line. (c)'s member half
     stays OPEN on row `6-40`.
+    - 2026-12-15 — the member half SEEN on the Android emulator by Story 6.40's pass and by BigDev (*"done, seen exactly what you mentioned"*; *"Emulator counts"*) — roster Row 60's dated line records (c) MET as a pass; the row stays open on `-535` item 9 ([`2026-12-15-592`](../../.decision-log.md#decision-2026-12-15-592) item 9). The code reaches families only once row `6-40` lands.
 - **6.39b-BP-W1 — the console's "Recorded check" line names the fee and the identity, ⛔ the joining wait** [Story 6.39b browser pass,
   2026-12-01; LOW] — after a within-wait check is recorded, the line reads *"Recorded check: Paid before the death · Identity already
   checked by …"*; the wait shows in the gate line above it (DL10 1a) and in the preview, so staff are ⛔ misled, but the recorded

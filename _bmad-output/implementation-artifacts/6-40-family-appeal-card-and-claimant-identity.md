@@ -42,7 +42,7 @@ LETTERS: **G** = found facts (G1–G16); **DL** = build decisions (DL1–DL10 �
 
 # Story 6.40: A Family Can Open Their Own Claim's Status and the Reason It Was Refused
 
-Status: in-progress
+Status: review
 
 > **WHAT THIS STORY IS, IN ONE PARAGRAPH.** The family's appeal card (`AppealStatusCard`, Story 6.16; the refusal lines of 6.39 and 6.39b)
 > exists, but ⛔ family can see it: it is mounted on ⛔ screen, ⛔ client calls its routes, and the two member appeal routes answer 404
@@ -628,12 +628,12 @@ question, ⛔ a told line).
       `t()` both locales; fake timers or a 10 ms `retryDelay` (AC5); the source pin and its RED proof; the `appeal.file_error` =
       `relationship.error` leg; `helpline-cta-presence.test.ts` gains the card as its own `describe`; DL10's
       `**Story 6.40 disposition …**` block in `friction-budget.md`; then the regression suites and fences of AC8.
-- [ ] **Task 6 — The device pass (AC9)** — after the `13-3c` recipe (Task 8 there; [[project_mobile_android_emulator_setup]]): a throwaway
+- [x] **Task 6 — The device pass (AC9)** — after the `13-3c` recipe (Task 8 there; [[project_mobile_android_emulator_setup]]): a throwaway
       PG container, the dev API with the copied git-ignored `.env`, an UNTRACKED seed (`apps/api/…seed-6-40.ts`, deleted after) that files
       claims through the member intake path on the test member's session (so the pointer exists on the device — G8) and drives them to each
       refusal, plus one claim left `accepted` with its identity check waiting (`identity_check_waiting: true` — AC9's Q4 B leg); Metro `-c`, `adb reverse`; per-leg PASS / FAIL with the Hindi seen; the device's starting settings restored. Record in the
       Debug Log; ⛔ backfill ([[feedback_record_unattested_no_backfill]]).
-- [ ] **Task 7 — Close (AC8, AC10)** — `ci:local` on a FRESH container; the API build; the N5 diff-stat; records: Row 60 / Row 46 dated
+- [x] **Task 7 — Close (AC8, AC10)** — `ci:local` on a FRESH container; the API build; the N5 diff-stat; records: Row 60 / Row 46 dated
       lines per DL9 (only with Task 6's evidence); `deferred-work.md` per AC10 (re-run Task 0.6's grep; every item named; *"Not addressed"*
       items with a reason); Completion Notes, File List, Change Log; Status → review.
 - [ ] **Task 8 — At landing (⛔ before)** — the 6.19c item and 6.39b-DL13b *"Closed by row `6-40` (<landed SHA>) for a claim whose id
@@ -795,12 +795,53 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 6.40`, 2026-12-15.
   - Restored: font scale 1.0; the app's data cleared; the seed spec deleted; the copied `.env` files removed; API + Metro stopped; the
     emulator shut down. **BigDev, asked whether the emulator meets Row 60 (c)'s "a real device":** *"idk, I cannot confirm you have launch the
     emulator again and tell me what to check"* — ⇒ ⛔ MET written; the emulator relaunched for BigDev's own look (below).
+- **Task 7 (2026-12-15):** `ci:local` on a FRESH `postgres:16.16-alpine` (:5493) at `544adab3` — **42 / 42 jobs green**, incl. `lint`,
+  `typecheck`, `build` (the API build), `test (unit)`, `friction-budget`, `microcopy`, `i18n-parity`, `integration-tests`. N5: `git diff
+  --name-only origin/main` touches ⛔ `claim-entry-gate.ts`, `HelplineAppeal.tsx`, intake handlers, `peer-mesh-*`; `listHelplineAppealEligibility`'s
+  body unchanged (`eligibilityOf` gained an OPTIONAL `chain` it does ⛔ pass). AC7: the locale diff is ONLY `appeal.file_error` +
+  `$comment.file_error`, both files.
+- **BigDev's own look (2026-12-15, 11:38 IST):** a fresh demo DB, member `2068ec5b…` / claim `d3fc474e…` filed in the app on the emulator the
+  same way, left on the fee refusal with a checklist. BigDev: *"done, seen exactly what you mentioned"*; then, asked whether the emulator counts
+  as Row 60 (c)'s device: **"Emulator counts"**. ⇒ Row 60 dated line: (c) MET as a pass (staff half 2026-12-01, member half now); the row stays
+  OPEN on `-535` item 9 (`-592` item 9). Row 46 dated line: Q3 B seen, Q4 B not run. The demo torn down (DB removed, seed spec deleted, `.env`
+  copies removed, font scale 1.0, app data cleared, emulator off).
 
 ### Completion Notes List
 
 - 2026-12-15 — Story context created by `bmad-create-story 6.40` (three read-only research passes + the author's reads at `355f6f43`).
+- 2026-12-15 — **Implemented (`bmad-dev-story 6.40`).** Governance first: `-592` (author-commit, DL1–DL10 as answered) and, for BigDev's DL8 (b),
+  the Panel note on helpline-filed claims (WRITTEN, ⛔ sent — BigDev sends; blocks ⛔ build / merge). **API:** both member appeal routes key on
+  the claim's `deceased_member_id` (the sibling routes' rule; `claimant_actor_id` ⛔ read, ⛔ written); `can_initiate` / new `appeal_via_helpline`
+  from the appeal write's own guard via `claim.readMemberAppealEligibility` (closes the 6.24a RF14 defect at landing); a still-initiable `-239`
+  refusal refused on the member route with 409 `appeal.suspicion_refusal_via_helpline`, judged in the domain under the claim-row lock.
+  **Mobile:** `AppealStatusSection` mounts the card on `(claim)/shepherd.tsx` (in a ScrollView), from a never-persisted query rendered from the
+  last good read; one request per press, a timeout re-read before any error line; `appeal.file_error` = `relationship.error`'s words; the
+  card's helpline-appeal branch, `accessibilityState` and the one-line button fix. **Tests:** AC1 (i)–(iv), AC2's thirteen worlds (three mutants
+  killed), the domain leg, the contracts pin, the mobile render harness (34 legs, five mutants killed), the fences. **Seen** on the emulator by
+  the session and by BigDev (*"Emulator counts"*). **Limits:** only a claim whose id the phone holds is reachable (DL8 — with the Panel);
+  ⛔ physical phone; Q4 B's line and TalkBack not run; two pre-existing one-line button truncations seen on other screens (⛔ this story's).
+  Owed at landing (Task 8): the 6.19c item, 6.39b-DL13b and the 6.24a RF14 item *"Closed by"*; the `$comment.refused_within_wait` and test-comment
+  annotations; Row 60's landing line.
 
 ### File List
+
+- `.decision-log.md` — Decision `2026-12-15-592`
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-15-6-40-helpline-filed-claim-in-the-app.md` (new)
+- `_bmad-output/implementation-artifacts/6-40-family-appeal-card-and-claimant-identity.md`, `deferred-work.md`, `sprint-status.yaml`
+- `docs/launch-gate-inventory/inventory-roster.md` — Rows 46, 60 dated lines
+- `friction-budget.md`, `microcopy.yaml`
+- `apps/api/src/modules/claims/claims.appeal.handlers.ts`
+- `apps/api/tests/integration/claims/appeal.spec.ts`, `apps/api/tests/integration/claims/correction-closure.spec.ts`
+- `packages/domain/src/claim/appeal-eligibility.ts`, `packages/domain/src/claim/appeal-persist.ts`
+- `packages/domain/tests/integration/claim/appeal.spec.ts`
+- `packages/contracts/src/claims/appeal.ts`, `packages/contracts/tests/claims-membership-check.test.ts`
+- `packages/api-client/src/index.ts`
+- `packages/i18n/locales/en/claim.json`, `packages/i18n/locales/hi/claim.json`
+- `apps/mobile/app/(claim)/shepherd.tsx`, `apps/mobile/lib/appeal-status.ts`, `apps/mobile/lib/session-context.tsx`
+- `apps/mobile/components/claim/AppealStatusCard.tsx`, `AppealStatusSection.tsx` (new), `useMemberAppealStatusQuery.ts` (new),
+  `member-appeal-status-cache.ts` (new)
+- `apps/mobile/tests/unit/appeal-status-section-render.test.ts` (new), `appeal-status.test.ts`, `helpline-cta-presence.test.ts`,
+  `joining-wait-family-copy-resolves.test.ts`, `panel-473-family-copy-resolves.test.ts`
 
 ## Change Log
 
@@ -808,5 +849,6 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 6.40`, 2026-12-15.
 |---|---|---|
 | 1.0 | 2026-12-15 | Story created (`bmad-create-story 6.40`), `ready-for-dev`. DL1–DL10 PROPOSED for BigDev at Task 0.2; ⛔ Panel note unless DL7 (b) / DL8 (b). |
 | 1.1 | 2026-12-15 | Fresh-context validation (checklist) applied: the shepherd card's CTA shows only in its error / ⛔-channel states — the card's CTA is kept unconditional (DL3, TR5, AC4; G8 corrected); the `-239` in-app refusal built in the domain under the claim-row lock, ⛔ in the handler, and member-route-only (DL2 (iii), AC2, AC3, Task 1.2); the four session-context clear sites and their regex fence (DL4, AC6, G13); the contracts / mobile fixtures (G14); the screen's ScrollView and the font-2.0 reachability leg; the microcopy globs; N7 / DL8 name the converged-claim case; the 6.2 quote verbatim; two AC2 worlds; `panel-473-family-copy-resolves.test.ts` already resolves the 6.39 line (G6). |
+| 1.4 | 2026-12-15 | `bmad-dev-story 6.40` Tasks 1–7: API ownership swap + guard-derived eligibility + the `-239` helpline channel; contract field; client methods; the card mounted on the claim screen; one copied error line; tests and mutants; `ci:local` 42/42 on a fresh container; emulator device pass, then BigDev's own look (*"Emulator counts"*) — Row 60 (c) MET as a pass, row open on `-535` item 9; Row 46 Q3 B seen, Q4 B not run. Status → review. Task 8 owed at landing. |
 | 1.3 | 2026-12-15 | `bmad-dev-story 6.40` Task 0: BigDev's answers (all recommended except **DL8 (b)**); `-592` committed alone; the DL8 Panel note committed alone (WRITTEN, ⛔ sent); records (Row 60, deferred-work, sprint-status). Status → in-progress. |
 | 1.2 | 2026-12-15 | Second fresh-context validation (checklist; three read-only verifiers + the author's spot-checks), all applied (BigDev: "all"): DL2's basis re-grounded on the `-293` item 1 B text (a MATCH; the 6.24 note's THE ONE FACT quoted whole as the GAP that text closed, ⛔ a channel ruling), `-291` Q1 A quoted whole, its date READING and `-292` RF14 v1.3's amendment named — the departure is now a Task 0.2 question (DL2 (a) vs (c); (c)'s cost line corrected — the Panel's English for the date exists in the SMS), `appeal_via_helpline` named a reason proxy, the `-293` text "if live"; DL1's MATCH scoped to a claim filed in the app on that phone, "reachable" vs "authorised"; DL8 records that `-536` THE ONE FACT / TL2 / Q1 B are INCOMPLETE (true as worded) for helpline-filed / other-phone families ("Corrected in this note" in the next note); DL9 — Row 60 ⛔ closed while `-535` item 9 is owed, recorded as an amendment of the row by name; Row 46's Q4 B line added (AC9); Task 8 "Closed by" scoped; AC2 worlds 11–13 (a `-239` chain blocked for another reason — the chain survives an appeal, G4), world 2 marked seeded, worlds 9–10 seeding and clock; AC1 (ii) compares code + message (`request_id`); G14 corrected (11 legs, 8 member-route, the inline emit); DL4 renders from the last good data (a failed re-read keeps the card) + AC4 / AC5 legs; DL3 the certificate notice's CTA and the RF4-`closed` choice; Task 5's mocks (five `filed-claim` exports, the namespace-honouring i18n mock, Button / YStack forwarding) and AC4's in-card CTA assert; DL10's disposition heading; DL5's own `mutationKey`; a react-free cache file; G4 / G8 / G9 / G12 / G13 / G15 facts; the Policy-meaning limits (`-231` A, `-255` F2 A); the `-396` date and quote; `-249` §2's later narrowings; AC10's COMBINED-W3 wording and three more records. One verifier claim did ⛔ survive (`-535` item 7 amends `-474` item 4, already cited) and was dropped. A review of this pass's own patch found 13 defects in it (1 HIGH — the 6.24 note half-quoted and called a MATCH; 5 MEDIUM — DL3's stale render rule, worlds 11–13 vacuous past 90 days, "untrue" ⇒ "incomplete", Row 60's hold as an unnamed amendment, RF14 v1.3's reason narrowed; 7 LOW), all fixed before commit. |

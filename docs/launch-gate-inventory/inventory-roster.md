@@ -2345,3 +2345,4 @@ a production build, the browser console (⛔ captured), the member app.
 - **notes:** "14-1 `done`" ≠ "a window can be declared". Merge ≠ go-live. ⚠ Residual, ⛔ hidden: two `super_admin` accounts CAN activate a window
   through the route once (c) is met (N6 of the story); this row is the guard, ⛔ a mechanism of its own.
 - **dated lines (appended by later stories — the criteria above are never edited, [[feedback_supersede_never_reinterpret]]):**
+  - **2026-12-15 — leg (a): the five questions are SENT, ⛔ ruled** — the notes `trustee-panel-routing-note-2026-12-15-14-1-{may-families-be-held,held-family-order,held-family-told,longest-hold,who-declares}.md` (`4c2bc93d`), sent by BigDev (*"note sent"* — singular, read as the set of five; channel and time ⛔ recorded). ⏳ (a) OPEN until the Panel rules PQ0–PQ4 and any change they need is built; ⛔ met by the notes going out. (b), (c), (d) unchanged — OPEN.

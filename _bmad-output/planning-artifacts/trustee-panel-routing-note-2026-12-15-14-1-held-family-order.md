@@ -1,6 +1,6 @@
 # Trustee Panel routing note — 2026-12-15 — when collections are paced in a disaster, which waiting family goes first?
 
-> **Status: WRITTEN 2026-12-15, ⛔ NOT YET SENT (BigDev sends).** Raised by our Story 14.1 (decision `2026-12-15-594`) — the SECOND of five
+> **Status: WRITTEN 2026-12-15 (`4c2bc93d`); SENT — BigDev, 2026-12-15, verbatim: *"note sent"* (singular; read as the set of five, committed together — ⛔ a per-note record; the channel and the exact time ⛔ recorded). ⏳ ⛔ RULED.** The text below is the text as committed; its "⛔ NOT YET SENT" was true when written. Raised by our Story 14.1 (decision `2026-12-15-594`) — the SECOND of five
 > notes (may families be held at all; **this one**; what they are told; a longest hold; who declares). Each can be answered alone; this one
 > matters only if the answer to the first allows a hold. ⛔ Member uses the system yet; nothing is live. ⛔ Nothing is blocked: the first
 > real disaster window waits on all five answers (our launch roster, Row 68).

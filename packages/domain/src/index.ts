@@ -336,6 +336,10 @@ export * as announcementChannels from './announcement-channels/index.js';
 // effective_from<=at AND (expires_at IS NULL OR expires_at>at)). Tenant-scoped; audit linkage is the
 // consumer route's obligation. Backs the AR-20 cycle-open SMS bridge.
 export * as degradedMode from './degraded-mode/index.js';
+// Story 14.1 (0239, Decision -594) — the disaster window: propose / confirm (two DIFFERENT accounts) / withdraw / end, the
+// computed-active read the cycle-freeze commit takes at its one instant, and the disaster.declared / disaster.ended schemas.
+// ⭐ It can only HOLD BACK a committable claim — ⛔ approve, skip a check or touch money (the `disaster-mode-invariant` gate).
+export * as disasterWindow from './disaster-window/index.js';
 // Story 14.3 — the personal data breach register: openBreachIncident, appendBreachEntry (advisory-locked — never a row lock),
 // the list / detail / signals reads and countMembersOnRecord; the two pure write rules (decision `2026-11-20-467` DL4, DL8, DL9).
 export * as breach from './breach/index.js';

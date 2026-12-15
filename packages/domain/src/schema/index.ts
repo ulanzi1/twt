@@ -575,3 +575,6 @@ export * from './field_worker_visit_plans.js';
 // Story 14.3 (0208) — `breach_incidents` + `breach_incident_entries`: the personal data breach register (decision -467 DL4).
 // GLOBAL, append-only, RLS forced with ZERO policies, no `twt_app` grant; the kind / source tuples live in the same file.
 export * from './breach_incidents.js';
+// Story 14.1 (0239, Decision -594) — the per-Pariwar disaster window + its two-signer record (tenant-isolated; "active" computed
+// at read time; one pending + one active per Pariwar; signatures prove two DIFFERENT accounts).
+export * from './pariwar_disaster_windows.js';

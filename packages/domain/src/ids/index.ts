@@ -974,3 +974,9 @@ export const attributionCodeId = uuidBrand('AttributionCodeId');
 export type AttributionCodeFlagId = Brand<'AttributionCodeFlagId'>;
 /** Smart constructor: validates UUID shape, returns a branded `AttributionCodeFlagId`. */
 export const attributionCodeFlagId = uuidBrand('AttributionCodeFlagId');
+
+// Story 14.1 (0239, Decision -594) — a disaster window's row address (`pariwar_disaster_windows.window_id`), server-generated.
+/** Per-row address of a disaster-window declaration (`pariwar_disaster_windows.window_id`). */
+export type DisasterWindowId = Brand<'DisasterWindowId'>;
+/** Smart constructor: validates UUID shape, returns a branded `DisasterWindowId`. */
+export const disasterWindowId = uuidBrand('DisasterWindowId');

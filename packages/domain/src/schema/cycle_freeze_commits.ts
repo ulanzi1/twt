@@ -25,9 +25,9 @@
 //
 // Naming discipline per architecture L3663-3677: DB columns snake_case, TS camelCase.
 
-import { boolean, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
-import type { CycleFreezeCommitId, PariwarId } from '../ids/index.js';
+import type { CycleFreezeCommitId, DisasterWindowId, PariwarId } from '../ids/index.js';
 
 export const cycleFreezeCommits = pgTable(
   'cycle_freeze_commits',
@@ -55,7 +55,19 @@ export const cycleFreezeCommits = pgTable(
     // healing on redelivery). Makes the trigger fire idempotent + redelivery-safe. Default false.
     triggerDelivered: boolean('trigger_delivered').notNull().default(false),
 
+    // Story 14.1 (N5, TR18): the commit writes this EXPLICITLY as its one instant `at = clock_timestamp()`, read after the
+    // Pariwar `disaster.commit:` lock — the default is only a bare-insert fallback.
     committedAt: timestamp('committed_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+
+    // ── Story 14.1 (0239; DL2, N5, N8) — what a throttled commit held back. ALL NULL on the no-window path (CHECK
+    // `cycle_freeze_commits_disaster_all_or_none_ck`); LOCKED after insert by the BEFORE UPDATE guard
+    // `cycle_freeze_commits_disaster_columns_immutable` (TR6). The ONLY readable record of the held set — the audit
+    // line's context is hashed (N8).
+    disasterWindowId: uuid('disaster_window_id').$type<DisasterWindowId>(),
+    // The month's `remaining` budget read BEFORE this commit (≥ 0).
+    disasterBudgetBefore: integer('disaster_budget_before'),
+    // Committable claims this commit held back (each passed every re-check). Empty when nothing was held.
+    heldClaimIds: uuid('held_claim_ids').array().$type<string[]>(),
 
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   },

@@ -39,7 +39,7 @@ migration top `0238_benefit-mechanism-v1-only` (next `0239`); roster highest Row
 keys); events registry 121 entries (⛔ total-count pin — coverage is pinned per prefix); feature flags 8. The story uses placeholders
 `<DEC>` `<MIG>` `<ROW>` `<CAT>` — READ LIVE at Task 0.1 and again before each commit.
 
-LETTERS: G = found facts (G1–G22); DL = build decisions (DL1–DL11, PROPOSED — BigDev answers at Task 0.2); PQ = Panel questions
+LETTERS: G = found facts (G1–G22); DL = build decisions (DL1–DL11, ANSWERED by BigDev 2026-12-15 — all as recommended; verbatim in the Debug Log); PQ = Panel questions
 (PQ0–PQ4); N = invariants (N1–N9); TR = traps (TR1–TR19); AC1–AC12.
 -->
 
@@ -262,14 +262,14 @@ spreads deaths over many dates), and is built today ONLY as a route to an R9 vot
   ([[project_openapi_yaml_anchor_renumbering]]). Cycle-freeze routes are ⛔ emitted at all (`emit-openapi.ts` names them only inside an
   aggregate description) ⇒ AC6's pending-response change has ⛔ OpenAPI leg; the new disaster-window routes do.
 
-## Build decisions — PROPOSED (BigDev answers at Task 0.2; ⭐ = recommended)
+## Build decisions — ANSWERED (BigDev, 2026-12-15, Task 0.2: every DL as recommended, plus TR6 "lock them" — verbatim in the Debug Log; ⭐ = the option chosen)
 
-- **DL1 — The throttle sits in the commit, and a held claim stays approved (⭐ Recommended).** `commitCycleFreeze` reads the active
+- **DL1 — The throttle sits in the commit, and a held claim stays approved (⭐ CHOSEN).** `commitCycleFreeze` reads the active
   window and stops committing once the month's budget is reached; held claims are untouched (N3). **Basis (§0):** G2–G4 — the commit is
   the only spawn point and already "rolls over" what it does not take. *Not chosen:* (b) a new `held_by_disaster_window` claim state —
   touches the claim reducer, the `claim-state-invariant` gate and every reader, for no gain; (c) throttling at pool spawn or alert open —
   `claim.approved` is already emitted by then, so the family's record would say "committed" for a claim with no pool.
-- **DL2 — The monthly budget (⭐ Recommended).** Per Pariwar, per IST month (`deriveFreezeMonth`'s definition, computed in SQL from the
+- **DL2 — The monthly budget (⭐ CHOSEN).** Per Pariwar, per IST month (`deriveFreezeMonth`'s definition, computed in SQL from the
   tx's `at` — N5, TR18): `remaining = max(0, monthly_claim_cap − Σ cardinality(committed_claim_ids))` over this Pariwar's commits in the
   same IST month whose `committed_at ≥ max(activated_at, effective_from)` of the window **or of any window it SUPERSEDED in an unbroken
   chain** (`end_reason='superseded'` links only — an `expired` or `ended_early` predecessor breaks the chain) — ⭐ a superseding window
@@ -282,7 +282,7 @@ spreads deaths over many dates), and is built today ONLY as a route to an R9 vot
   The commit row gains three NULLABLE columns: `disaster_window_id`, `disaster_budget_before` (int), `held_claim_ids` (uuid[]). **Basis:**
   G1, G5; a declaration never penalises commits made before it existed. *Not chosen:* (b) count the whole month including pre-window
   commits — a window declared on the 20th could open with a zero budget; (c) a rolling 30-day window — a second definition of "month".
-- **DL3 — Two-phase commit on the window path (⭐ Recommended).** Phase 1: SELECT candidates in the **priority order** (DL3/PQ1),
+- **DL3 — Two-phase commit on the window path (⭐ CHOSEN).** Phase 1: SELECT candidates in the **priority order** (DL3/PQ1),
   ≤ 500; acquire per-claim locks and run every re-check in **UUID order** (unchanged lock discipline, TR4), collecting the candidate
   set WITHOUT emitting. Phase 2: walk that set in priority order; **immediately before each commit, re-run the FULL re-check list**
   (the one shared function of AC6 — Phase 1's unlocked cross-claim reads, e.g. the suspicion-refusal and inherited-visit reads the code
@@ -295,7 +295,7 @@ spreads deaths over many dates), and is built today ONLY as a route to an R9 vot
   chosen:* (b) apply the cap inside today's loop in UUID order — "which family waits" would be decided by a random id; (c) lock in
   priority order — re-opens deadlock analysis across the 5 `acquireTrusteeLock` sites plus `correction-chase.ts` and
   `suspicion-refusal-persist.ts` (G6).
-- **DL4 — Propose + confirm by a DIFFERENT account (⭐ Recommended; WHO may hold those accounts is PQ4).** `pariwar_disaster_window_signatures(window_id, signer_actor_id,
+- **DL4 — Propose + confirm by a DIFFERENT account (⭐ CHOSEN; WHO may hold those accounts is PQ4).** `pariwar_disaster_window_signatures(window_id, signer_actor_id,
   signer_display, role ∈ {proposer, confirmer}, signed_at)` with UNIQUE `(window_id, signer_actor_id)` and UNIQUE `(window_id, role)`;
   the window activates in the confirm tx when the second distinct signature lands. Both actions are step-up-gated. The ≥ 2 floor is
   recorded as ⛔ the Deed quorum (`-123` cl.4–5). **Basis:** G9, N4. ⚠ **Cost:** admin step-up is ⛔ deliverable in production today
@@ -303,7 +303,7 @@ spreads deaths over many dates), and is built today ONLY as a route to an R9 vot
   ⛔ window can be proposed, confirmed or ended in production until R4 is discharged — and the same is already true of the cycle-freeze
   commit this story throttles. Row `<ROW>` carries it (DL7). *Not chosen:* (b) the 7.5 shape (submitter lists a co-attestor) —
   capability, ⛔ assent (G9); (c) a quorum of the whole Pariwar's admins — a Panel matter and unbuildable without a roster of trustees.
-- **DL5 — One key, `disaster.declare` (⭐ Recommended).** Covers propose, confirm, withdraw (pending) and end (active); dimension
+- **DL5 — One key, `disaster.declare` (⭐ CHOSEN).** Covers propose, confirm, withdraw (pending) and end (active); dimension
   `pariwar`; referenced by its key STRING — ⛔ a per-key TS constant (`permissions.ts` has none, and `roles.ts` forbids one for a
   `super_admin`-only key — its comment: ⛔ do not "complete the pair" by adding a const; one may be added only if DL7 (a) grants a role). Holders per DL7 as
   answered — under ⭐ (b) only `super_admin` (derived); under (a) also `pariwar_admin` acting as Trustee-Lite (PQ4 option A) — ⛔ a ruling.
@@ -313,7 +313,7 @@ spreads deaths over many dates), and is built today ONLY as a route to an R9 vot
   activate a window (N6's residual). *Not chosen:* (b) separate `disaster.declare` / `disaster.end` keys — no holder would differ
   under option A (PQ4 may make them differ; a split is then that ruling's follow-up); (c) `state_trustee` — holds no `pariwar` key
   (`-305`).
-- **DL6 — The window's shape (⭐ Recommended).** Fields: `disaster_label` (free text 3–120, trimmed — ⛔ code branches on it, so ⛔ enum
+- **DL6 — The window's shape (⭐ CHOSEN).** Fields: `disaster_label` (free text 3–120, trimmed — ⛔ code branches on it, so ⛔ enum
   vocabulary to rule), `effective_from` (≥ now − 5 min, ≤ now + 30 days), `expected_duration_months` (1–12) ⇒ `expires_at =
   effective_from + months` (IST), `monthly_claim_cap` (1–500, N2, G7), `reason` (10–2000). Range rules are checked in the HANDLER
   (a domain error translated to 4xx by the module's OWN handler translator — AC2), ⛔ only in the Zod body — a Zod failure is a 400 raised before the permission/step-up hooks
@@ -329,7 +329,7 @@ spreads deaths over many dates), and is built today ONLY as a route to an R9 vot
   chain, DL2). So a replacement dated 10 days ahead leaves the old cap in force for those 10 days (⛔ a gap with no cap), and a SECOND
   replacement dated earlier than the first re-closes both (⛔ two windows at any instant). **End on an edge row:** a row already
   scheduled to end (`ended_at > at`) ⇒ 409 (its end is set); an activated row not yet started ⇒ ended now (`ended_early`) — the
-  window it was to replace keeps running to its own `ended_at`. **Expiry (decided here, PROPOSED with DL6):** expiry is read from `expires_at` at read time (as degraded
+  window it was to replace keeps running to its own `ended_at`. **Expiry (answered with DL6):** expiry is read from `expires_at` at read time (as degraded
   mode) — ⛔ job, ⛔ event AT the instant of expiry (TR8). A window past `expires_at` whose `ended_at` is still NULL still occupies the
   ACTIVE partial unique, so the CONFIRM tx (or an END on it) closes it: `ended_at = expires_at`, `end_reason = 'expired'` (⛔
   `ended_early`), and emits `disaster.ended` (`end_reason: 'expired'`) then; an expired window ⛔ chains its usage into the next (DL2).
@@ -343,7 +343,7 @@ spreads deaths over many dates), and is built today ONLY as a route to an R9 vot
   two-signer act; they ⛔ promise a family anything — a maximum HOLD is PQ3. *Not chosen:* (b) open-ended windows — a forgotten window
   would hold families indefinitely; (c) a closed `disaster_type` enum (the epic's word) — a vocabulary nobody has ruled, so the field is
   free-text `disaster_label`; (d) ending at confirm time regardless of the new `effective_from` — leaves an uncapped gap.
-- **DL7 — How "merged" stays "⛔ live" (⭐ Recommended: (b)).** ⭐ (b) Mint the key but add it to ⛔ role bundle — only the derived
+- **DL7 — How "merged" stays "⛔ live" (⭐ CHOSEN: (b)).** ⭐ (b) Mint the key but add it to ⛔ role bundle — only the derived
   `super_admin` holds it until PQ0–PQ4 are ruled; a later author-commit adds the holders the PQ4 ruling names. Roster Row `<ROW>` still
   gates the FIRST real declaration (PQ0–PQ4 ruled, the README runbook read by the Panel, R4 discharged — DL4's cost). Basis: the only
   MECHANICAL stop under (a) is R4 — the day any story makes admin step-up deliverable in production, a Pariwar Admin could declare a
@@ -353,7 +353,7 @@ spreads deaths over many dates), and is built today ONLY as a route to an R9 vot
   `super_admin` remains able to declare (N6's residual — two super-admin accounts). (a) Grant `pariwar_admin` now; Row `<ROW>` gates
   the first declaration. Cost: the guard is a roster row plus R4, ⛔ a mechanism of its own. ⛔ (c) a feature flag — G13 (no permitted
   kind) and N6. Merge ≠ go-live either way ([[project_not_in_production_merge_is_not_golive]]).
-- **DL8 — Events and audit (⭐ Recommended).** Domain events on stream `window_id`: `disaster.declared` (on activation — payload
+- **DL8 — Events and audit (⭐ CHOSEN).** Domain events on stream `window_id`: `disaster.declared` (on activation — payload
   `window_id`, `pariwar_id`, `disaster_label`, `effective_from`, `expires_at`, `monthly_claim_cap`, both signers' ids, `supersedes`) and
   `disaster.ended` (`end_reason ∈ {ended_early, superseded, expired}`, `ended_at`, `ended_by` — NULL for `expired`). Proposals and withdrawals are
   audit-only. Chain lines via `withCompensatingAudit`: `pariwar.disaster_window.proposed|confirmed|withdrawn|ended`; the refusal checks
@@ -367,16 +367,16 @@ spreads deaths over many dates), and is built today ONLY as a route to an R9 vot
   ⛔ recomputed; and `CycleFreezePage.tsx` RENDERS `held_count` and the 409's plain reason, so the trustee who presses Commit is TOLD
   (AC9). *Not chosen:* (b) a `cycle.throttled` event — the commit row already holds it; (c) a RETURNED outcome — it commits the tx and
   needs a new audit-event type no Task adds.
-- **DL9 — The CI gate (⭐ Recommended).** New `scripts/disaster-mode-invariant/` (README / lib / lib.test / check) + `ci-wiring.test.ts`
+- **DL9 — The CI gate (⭐ CHOSEN).** New `scripts/disaster-mode-invariant/` (README / lib / lib.test / check) + `ci-wiring.test.ts`
   (14.5 shape) — legs in AC8. Plus the live-DB property spec (AC7). *Not chosen:* (b) extend `governance-boundary` — it is a FLAG gate;
   bolting a declaration onto it blurs both (G14, [[feedback_gate_scope_semantic_coverage]]).
-- **DL10 — Admin surfaces (⭐ Recommended).** (i) Page `/p/:pariwarId/disaster-window` (propose form, pending card with Confirm for a
+- **DL10 — Admin surfaces (⭐ CHOSEN).** (i) Page `/p/:pariwarId/disaster-window` (propose form, pending card with Confirm for a
   different signer / Withdraw, active card with End, history list). (ii) A CHROME banner in `RootLayout` for every Pariwar in the
   actor's scope with an active window (`GET /api/v1/admin/disaster-windows/active`, actor-scoped — enumeration rule in AC2; fetched
   only while a session is live, since `/login` is also a child of `RootLayout`). (iii) The cycle-freeze pending view
   shows the throttle: cap, committed this month, remaining, and WHICH approved claims the next commit would hold. *Not chosen:* (b)
   banner on the cycle-freeze page only — the AC says "admin chrome".
-- **DL11 — Docs (⭐ Recommended).** `docs/disaster-window/README.md`: the philosophy (AC's last line, verbatim intent), the N's in plain
+- **DL11 — Docs (⭐ CHOSEN).** `docs/disaster-window/README.md`: the philosophy (AC's last line, verbatim intent), the N's in plain
   words, the runbook (declare, confirm, end, what the cycle-freeze page shows), what is ⛔ changed; cross-link from
   `docs/degradation-policy/surface-inventory.md` (owed), `on-call-playbook.md`, `scope-of-work.md` row 13.
 
@@ -448,7 +448,9 @@ EVERY option → "Our reading … because …" → stakes → EVIDENCE last (cla
    (UNIQUE `(window_id, signer_actor_id)`, UNIQUE `(window_id, role)`, FK to the window, `signer_display` NOT NULL — the R5 snapshot,
    fail closed on a missing name). **Grants — ⛔ copy `0050`'s, which include DELETE:** windows `SELECT, INSERT, UPDATE` to `twt_app`;
    signatures `SELECT, INSERT` only (an app-role DELETE would undo N4's "proven by the DB"); `GRANT SELECT` on both to `twt_service`
-   now, so 14.2's `apps/jobs` dispatcher (BYPASSRLS service login, `twt_service` grants only — footgun #76 (e)) can read them. The domain
+   now, so 14.2's `apps/jobs` dispatcher (BYPASSRLS service login, `twt_service` grants only — footgun #76 (e)) can read them. The same
+   migration adds the three NULLABLE `cycle_freeze_commits` columns and the BEFORE UPDATE guard that freezes them after insert (TR6,
+   answered "Lock them" — its two legs live here). The domain
    module `packages/domain/src/disaster-window/` exports `proposeDisasterWindow`, `confirmDisasterWindow`, `withdrawDisasterWindow`,
    `endDisasterWindow`, `getActiveDisasterWindow(db, pariwarId, at)` (active ⇔ `activated_at ≤ at`, `effective_from ≤ at < expires_at`,
    `ended_at IS NULL OR ended_at > at`, not withdrawn). Legs: a second signature by the SAME actor (23505 on the named unique —
@@ -613,7 +615,7 @@ EVERY option → "Our reading … because …" → stakes → EVIDENCE last (cla
         claim-status endpoint and any SMS show for a claim in `state_trustee_approved` that is not yet committed — paste the paths and
         copy keys. `ListAgents` + `git worktree list` + `git branch --show-current` before every commit
         ([[feedback_concurrent_review_agents_mutate_tree]]).
-  - [ ] 0.2 ⭐ **STOP — HUMAN.** Put DL1–DL11 to BigDev (each answerable alone). Record the answers VERBATIM in the Debug Log, then AMEND
+  - [x] 0.2 ⭐ **STOP — HUMAN.** DONE 2026-12-15 (answers in the Debug Log; story amended to them, v1.3). Put DL1–DL11 to BigDev (each answerable alone). Record the answers VERBATIM in the Debug Log, then AMEND
         the N's, ACs, the Policy meaning sentence and these Tasks to the answers as given — a PROPOSED default left standing in an AC
         gets built ([[feedback_spec_edits_must_propagate_to_tasks]]). Do not infer an answer, and do not "take as recommended" one
         BigDev did not give. Re-rank any DL a later finding changes ([[feedback_re_rank_options_after_validate_findings]]).
@@ -635,7 +637,7 @@ EVERY option → "Our reading … because …" → stakes → EVIDENCE last (cla
         ([[project_sprint_status_safe_prepend]] — read first, size guard, `yaml.safe_load`, row count).
 - [ ] **Task 1 — Schema + domain (AC1)**
   - [ ] 1.1 Migration `<MIG>` (both tables, RLS, CHECKs incl. `end_reason` `expired`, partial uniques, AC1's GRANTS incl. `twt_service`
-        SELECT; the three NULLABLE `cycle_freeze_commits` columns — TR6); journal entry; Drizzle schema files under
+        SELECT; the three NULLABLE `cycle_freeze_commits` columns and their BEFORE UPDATE guard trigger — TR6); journal entry; Drizzle schema files under
         `packages/domain/src/schema/` + the schema barrel.
   - [ ] 1.2 `packages/domain/src/disaster-window/` — `persist.ts` (propose/confirm/withdraw/end under
         `pg_advisory_xact_lock(hashtext('disaster.window:' || pariwarId))`, confirm and end ALSO taking the `disaster.commit:` lock after
@@ -702,12 +704,16 @@ _(none yet)_
   "earliest" of a random 500. The SELECT clamps INLINE with `.limit(clampLimit(…))` (the `domain-accessor-invariants` gate; ⛔
   `Math.min`), as does the history list.
 - **TR6 — `cycle_freeze_commits` columns are NULLABLE and the no-window path writes NULL.** Traced: the table has ⛔ trigger — RLS plus
-  `GRANT SELECT, INSERT, UPDATE` to `twt_app` (migration `0062`). ⚠ So `held_claim_ids` is UPDATE-able by the app role — ⛔ describe it
-  as immutable; if immutability is wanted, that is a new guard (DL decision at 0.2, ⛔ a silent add).
+  `GRANT SELECT, INSERT, UPDATE` to `twt_app` (migration `0062`) — the UPDATE serves `trigger_delivered`. ANSWERED at Task 0.2 (BigDev:
+  "Lock them"): migration `<MIG>` adds a named BEFORE UPDATE guard trigger on `cycle_freeze_commits` that RAISEs (a named error,
+  SQLSTATE asserted — footgun #81 (e): a BEFORE UPDATE trigger answers before any CHECK) when `disaster_window_id`,
+  `disaster_budget_before` or `held_claim_ids` IS DISTINCT FROM its OLD value; every other column (incl. `trigger_delivered`) stays
+  updatable exactly as today. Live legs: an UPDATE of each of the three ⇒ refused (proven RED by dropping the trigger); the post-commit
+  `trigger_delivered` update ⇒ still succeeds.
 - **TR7 — Time.** `effective_from` / `expires_at` are instants; "month" is IST via `deriveFreezeMonth`; tests read `today` from the DB
   ([[project_ist_vs_utc_test_date_window]]); a test that ties clock ticks needs explicit timestamps ([[index_ci_and_db_tests]]).
 - **TR8 — The partial unique cannot see expiry** (`now()` is not immutable). With separate pending and active indexes, an
-  expired-but-open ACTIVE window blocks the next CONFIRM (⛔ the propose). Decided in DL6 (PROPOSED): the confirm tx closes it first —
+  expired-but-open ACTIVE window blocks the next CONFIRM (⛔ the propose). Answered with DL6: the confirm tx closes it first —
   `ended_at = expires_at`, `end_reason = 'expired'` (in AC1's CHECK), `disaster.ended` emitted then — and an expired window ⛔ chains
   its usage (DL2). Reads stay time-based, so an unclosed expired row is never treated as active.
 - **TR9 — RLS.** Copy degraded mode's POLICY (⛔ its DELETE grant — AC1). The actor-scoped `GET /admin/disaster-windows/active` reads
@@ -818,6 +824,26 @@ Web research was therefore not needed; check `package.json` before adding anythi
 
 ### Debug Log References
 
+**Task 0.2 — BigDev's answers, 2026-12-15, VERBATIM** (put as twelve stand-alone questions; the option label BigDev selected is quoted
+exactly):
+- DL1 "Story 14.1 DL1: where should the monthly cap act?" → "In the commit (Recommended)"
+- DL2 "Story 14.1 DL2: how is the month's budget counted?" → "Since window start (Recommended)"
+- DL3 "Story 14.1 DL3: how does a capped commit choose which approved claims go now and which wait?" → "Two phases (Recommended)"
+- DL4 "Story 14.1 DL4: how are the two signatures on a declaration proven?" → "Propose + confirm (Recommended)"
+- DL5 "Story 14.1 DL5: how many permission keys govern disaster windows?" → "One key (Recommended)"
+- DL6 "Story 14.1 DL6: the window's shape — accept the proposed rules?" → "As proposed (Recommended)"
+- DL7 "Story 14.1 DL7: who holds the new key until the Panel answers PQ0–PQ4?" → "Super Admin only (Recommended)"
+- DL8 "Story 14.1 DL8: events, audit, and what the trustee sees on commit?" → "As proposed (Recommended)"
+- DL9 "Story 14.1 DL9: how is 'a disaster window never switches off a safeguard' enforced in CI?" → "New gate + live spec (Recommended)"
+- DL10 "Story 14.1 DL10: which admin screens?" → "Page + banner + view (Recommended)"
+- DL11 "Story 14.1 DL11: documentation?" → "README + cross-links (Recommended)"
+- TR6 "Story 14.1 TR6: … Should those three new columns be locked after insert?" → "Lock them (Recommended)"
+
+Amendments made to the story for these answers (v1.3): DL headers marked CHOSEN; DL6's expiry rule and TR8 marked answered; TR6, AC1
+and Task 1.1 gain the BEFORE UPDATE guard. Every other AC already carried the chosen options (they were the ⭐ ones). ⛔ answered by
+this: PQ0–PQ4 (the Panel's; the interims — option B order, super_admin-only holders, one-holder end — stay interims). Task 0.1's PQ2
+trace and Task 0.3's §0 re-run are still owed before Task 0.4.
+
 ### Completion Notes List
 
 ### File List
@@ -829,3 +855,4 @@ Web research was therefore not needed; check `package.json` before adding anythi
 | 1.0 | 2026-12-15 | Story created (`bmad-create-story 14.1`), `ready-for-dev`, pinned `8edd47c2`. Three read-only research passes (governance, code, prior stories). FOUND: ⛔ ruling covers a monthly cap, its order or the held family's notice; the commit is the only spawn point and already rolls unselected claims over in UUID order. DL1–DL11 PROPOSED for BigDev at Task 0.2; PQ1 (order) and PQ2 (what a held family is told) to be WRITTEN at Task 0.5, non-blocking, gating roster Row `<ROW>`. |
 | 1.1 | 2026-12-15 | One fresh-context checklist validation (checklist + footgun list + code re-trace): 2 critical, 13 should-fix, 10 low — ALL applied. CRITICAL: (C1) DL3's emit-free Phase 1 disabled the in-run one-payment-per-death skip — Phase 2 now re-runs `readPaymentCommittedClaim` before each commit (G19, TR2, AC4 leg); (C2) one "live" partial UNIQUE made supersession impossible and let a stale proposal block forever — two partial UNIQUEs (pending / active), end-before-activate, stale closed by the next propose (DL6, AC1). Should-fix: admin step-up undeliverable in production (R4) added to DL4's cost and Row `<ROW>`; AC3 audit pair matches `withCompensatingAudit`; held set readable only on the commit row (N8) and the commit response tells the trustee `held_count`; AC4 "held first" corrected for option B (cost on PQ1); budget inherited across supersession from `max(activated_at, effective_from)` (DL2); N1 restated against the committable set (> 500 caveat); AC8 reach allowlist completed (barrels, server, OpenAPI, admin) with 14.2's `apps/jobs` as the named extension and explicit `pariwar_id` binding; TR11/TR12 traced and settled; AC9 TopBar link ungated in Pariwar context, banner `role="status"`, active read returns `[]`; must-not-suspend (b) and (d) legs added (events_log, opt-in/terms/validity roots); PQ3 (longest hold) added and §0 reason written for who declares/ends; Policy meaning sentence narrowed (re-review, order for the Panel); Task 0.2 glyph fixed. Low: hook name `requirePermissionHook`, TR6 traced (no trigger; UPDATE grant), G3/G6 corrected, `-210` cited as the instrument, 14.3 not a schema twin, DL6 range checks in the handler, `.strict()` pending specs, `would_hold` excludes skips, §4.1 consistent by silence, super_admin residual stated. |
 | 1.2 | 2026-12-15 | Second validate (`bmad-create-story validate 14.1`): three fresh-context read-only verifiers (code trace; governance + Panel routing; CI gates + internal consistency), top claims spot-checked in the repo before applying; 6 critical / 20 should-fix / 11 low — ALL applied on BigDev's "all". CRITICAL: (1) `-109` cl.8 was half-quoted — read whole it attaches trustee authority to the DECISION, ⛔ the key; who declares / ends is now PQ4 (the build is option A as an interim) and the degradation policy's "no individual trustee may … lift" is quoted (G10); (2) whether a family may be held at all was never put to the Panel (RA-16 vs FR-98) — PQ0 leads; (3) R9(A) is ALREADY seeded as a route to an R9 vote, its priority half unbuilt, and most disasters span many dates — G20, PQ1's ONE FACT and the Niyamavali check rewritten; (4) superseding by a future-dated window left an uncapped gap — `ended_at = greatest(now, new.effective_from)` read as time (degraded mode's `revoked_at` shape); (5) AC6's preview could not be built from the voted bucket — one shared lock-free re-check function; (6) AC8 (i)'s path-keyed reach leg saw nothing through the barrels and was RED on day one — keyed on the `disasterWindow` namespace, allowlist completed. Should-fix: full Phase-2 re-check incl. the held remainder; DL2 lock → `commit_id` re-read → count order and one `at` (TR18, TR19); `remaining` floored at 0; expiry decided (`expired`); a thrown `DisasterBudgetExhaustedError` → 409 + the existing `.rejected` line; errors translated in the module (⛔ middleware); grants (⛔ DELETE on signatures; `twt_service` SELECT for 14.2); the active read on `deps.serviceDb` with explicit Pariwar binding; forced-pagination guard (G21); OpenAPI regen + contracts in Task 8, cycle-freeze ⛔ emitted (G22); TR12/G15 access-wrapper facts; AC7 ⊆ committable; AC8 legs (ii)–(iv) matchers defined, `scripts/` dropped from (ii), IST month in SQL; TR10 duplicate-only; held count rendered on `CycleFreezePage`; Policy meaning PROPOSED with the receive-side effect; `-210` cl.2 cited only as outside the delegation; DL7 re-ranked to (b) (no role bundle until PQ0–PQ4); PQs in template order with reasons, PQ2 un-starred until traced. Low: registry 121 (barrel namespaces), two inverted `⛔` glyphs, AC1's swapped-order leg asserts 23505, paths/counts, pre-checks before the audit wrapper, banner fetch session-gated, N9 outcome-identical, `clampLimit` inline, epic-variance note (no "State Trustee" in 14.1's block; `disaster_type`; Class C includes audit integrity), `-109` attestation caveat, a near-verbatim Niyamavali phrase paraphrased, "different account" ⛔ "different person". Then one fresh-context review of THIS patch: 2 HIGH / 5 MEDIUM / 8 LOW, all the pass's own, all fixed — (H1) DL7 (b) left §0, DL5, PQ4 and Task 0.4 saying Pariwar Admins can declare — now "only Super Admin accounts until PQ4"; (H2) a second, earlier-dated future supersede left two windows active — the confirm now closes EVERY running row at `b`, with an AC1 leg; an old window expiring before the new start is `expired`, ⛔ chained; `disaster.ended` carries `ended_at` and consumers read `getActiveDisasterWindow`, ⛔ the stream; END on edge rows defined; AC8 (ii) keeps `scripts/` (two pinned exemptions) and an unanchored matcher incl. SQL literals; `-109` cl.8's "ratifies the shape … `pariwar_admin` executes" and "permission grant and/or a caller precondition" quoted; `-591` an analogy; the degradation framework is for degraded posture; AC9 link gated on `nationalGrants` under (b); ⛔ per-key constant; `roles.test` ⛔ a catalog pin; `loadGlobalActorGrants` alone; N9 lists the pending field; the seed title removed and each PQ's ONE FACT cut to one; a commit racing an activation closed by an always-taken Pariwar lock and `at = clock_timestamp()` after it, `committed_at` written as `at` (N5, TR18). |
+| 1.3 | 2026-12-15 | Task 0.2 answered by BigDev — DL1–DL11 all as recommended (DL7 = (b), super_admin only until PQ0–PQ4 are ruled) and TR6 "Lock them"; answers recorded verbatim in the Debug Log; DL headers marked CHOSEN; a BEFORE UPDATE guard on the three new `cycle_freeze_commits` columns added to TR6 / AC1 / Task 1.1. Task 0.2 ticked; 0.1 (PQ2 trace), 0.3–0.6 still owed. |

@@ -146,6 +146,15 @@ const DATA_PROTECTION_ROOTS = ['apps/api/src/modules/data-protection', 'packages
  */
 const MODULES_SHELF_ROOTS = ['apps/api/src/modules/modules-shelf'];
 
+/**
+ * Story 14.1 (TR12; Decision `2026-12-15-594`) — the disaster-window surface: propose / confirm / withdraw / end, each a
+ * `withCompensatingAudit` chain line (`pariwar.disaster_window.*`). Scanned by the COMPENSATING-AUDIT invariant ONLY (its own
+ * const — the `FIELD_WORKER_ROOTS` precedent). ⚠ The scan proves the ABSENCE of a direct `writeAuditEntry` here — nothing more;
+ * the module's own E2E spec proves the wrapper is used (the intent + `_rolled_back` pair). DIRECTORIES only.
+ * ⚠ These paths are DATA here (a roots list) — the `disaster-mode-invariant` gate's leg (ii) exempts this file by name.
+ */
+const DISASTER_WINDOW_ROOTS = ['apps/api/src/modules/disaster-window', 'packages/domain/src/disaster-window'];
+
 function collectTsFiles(absDir: string, acc: string[]): void {
   for (const entry of fs.readdirSync(absDir, { withFileTypes: true })) {
     if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
@@ -211,8 +220,15 @@ function main(): void {
     formatSecretCompareFinding,
   );
   const compensatingAudit = runInvariant(
-    'AI-5-3/6-1 compensating-audit mechanization (channel + claim + module + member-offers + field-worker + data-protection surface)',
-    [...ACCESS_SURFACE_ROOTS, ...MARKETPLACE_ROOTS, ...MODULES_SHELF_ROOTS, ...FIELD_WORKER_ROOTS, ...DATA_PROTECTION_ROOTS],
+    'AI-5-3/6-1 compensating-audit mechanization (channel + claim + module + member-offers + field-worker + data-protection + disaster-window surface)',
+    [
+      ...ACCESS_SURFACE_ROOTS,
+      ...MARKETPLACE_ROOTS,
+      ...MODULES_SHELF_ROOTS,
+      ...FIELD_WORKER_ROOTS,
+      ...DATA_PROTECTION_ROOTS,
+      ...DISASTER_WINDOW_ROOTS,
+    ],
     scanCompensatingAuditInvariant,
     formatCompensatingAuditFinding,
   );
@@ -222,7 +238,7 @@ function main(): void {
   if (allLines.length === 0) {
     console.log('  ✓ validity entrypoints fail closed on an omitted caller');
     console.log('  ✓ every verification context (channel + claim) uses a constant-time secret compare');
-    console.log('  ✓ every mutation+audit pairing (channel + claim + module + field-worker + data-protection) flows through withCompensatingAudit\n');
+    console.log('  ✓ every mutation+audit pairing (channel + claim + module + field-worker + data-protection + disaster-window) flows through withCompensatingAudit\n');
     console.log('✓ access-wrapper-invariants gate passed');
     return;
   }

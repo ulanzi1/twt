@@ -1165,7 +1165,7 @@ components:
             - type: "null"
         status:
           type: string
-          enum: &a87
+          enum: &a91
             - draft
             - in_review
             - signed_off
@@ -2335,7 +2335,7 @@ components:
             - manual_pending
         lifecycleState:
           type: string
-          enum: &a64
+          enum: &a68
             - pending-kyc
             - pending-fee
             - pending-valid
@@ -7252,6 +7252,310 @@ components:
         - items
         - nextCursor
       additionalProperties: false
+    DisasterWindowResponse:
+      type: object
+      properties:
+        window_id:
+          type: string
+          format: uuid
+        pariwar_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: &a33
+            - pending
+            - stale
+            - withdrawn
+            - scheduled
+            - active
+            - ended
+        disaster_label:
+          type: string
+        effective_from:
+          type: string
+          format: date-time
+        expected_duration_months:
+          type: integer
+        expires_at:
+          type: string
+          format: date-time
+        monthly_claim_cap:
+          type: integer
+        reason:
+          type: string
+        proposed_at:
+          type: string
+          format: date-time
+        activated_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        withdrawn_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        withdraw_reason:
+          type:
+            - string
+            - "null"
+          enum: &a34
+            - withdrawn
+            - proposal_stale
+        ended_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        end_reason:
+          type:
+            - string
+            - "null"
+          enum: &a35
+            - ended_early
+            - superseded
+            - expired
+        end_note:
+          type:
+            - string
+            - "null"
+        superseded_by_window_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        signatures:
+          type: array
+          items:
+            type: object
+            properties:
+              role:
+                type: string
+                enum: &a36
+                  - proposer
+                  - confirmer
+              signer_actor_id:
+                type: string
+              signer_display:
+                type: string
+              signed_at:
+                type: string
+                format: date-time
+            required:
+              - role
+              - signer_actor_id
+              - signer_display
+              - signed_at
+            additionalProperties: false
+      required:
+        - window_id
+        - pariwar_id
+        - status
+        - disaster_label
+        - effective_from
+        - expected_duration_months
+        - expires_at
+        - monthly_claim_cap
+        - reason
+        - proposed_at
+        - activated_at
+        - withdrawn_at
+        - withdraw_reason
+        - ended_at
+        - end_reason
+        - end_note
+        - superseded_by_window_id
+        - signatures
+      additionalProperties: false
+    DisasterWindowProposeRequest:
+      type: object
+      properties:
+        disaster_label:
+          type: string
+        effective_from:
+          type: string
+          format: date-time
+        expected_duration_months:
+          type: integer
+        monthly_claim_cap:
+          type: integer
+        reason:
+          type: string
+      required:
+        - disaster_label
+        - expected_duration_months
+        - monthly_claim_cap
+        - reason
+      additionalProperties: false
+    DisasterWindowEndRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+      required:
+        - reason
+      additionalProperties: false
+    DisasterWindowListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              window_id:
+                type: string
+                format: uuid
+              pariwar_id:
+                type: string
+                format: uuid
+              status:
+                type: string
+                enum: *a33
+              disaster_label:
+                type: string
+              effective_from:
+                type: string
+                format: date-time
+              expected_duration_months:
+                type: integer
+              expires_at:
+                type: string
+                format: date-time
+              monthly_claim_cap:
+                type: integer
+              reason:
+                type: string
+              proposed_at:
+                type: string
+                format: date-time
+              activated_at:
+                type:
+                  - string
+                  - "null"
+                format: date-time
+              withdrawn_at:
+                type:
+                  - string
+                  - "null"
+                format: date-time
+              withdraw_reason:
+                type:
+                  - string
+                  - "null"
+                enum: *a34
+              ended_at:
+                type:
+                  - string
+                  - "null"
+                format: date-time
+              end_reason:
+                type:
+                  - string
+                  - "null"
+                enum: *a35
+              end_note:
+                type:
+                  - string
+                  - "null"
+              superseded_by_window_id:
+                type:
+                  - string
+                  - "null"
+                format: uuid
+              signatures:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    role:
+                      type: string
+                      enum: *a36
+                    signer_actor_id:
+                      type: string
+                    signer_display:
+                      type: string
+                    signed_at:
+                      type: string
+                      format: date-time
+                  required:
+                    - role
+                    - signer_actor_id
+                    - signer_display
+                    - signed_at
+                  additionalProperties: false
+            required:
+              - window_id
+              - pariwar_id
+              - status
+              - disaster_label
+              - effective_from
+              - expected_duration_months
+              - expires_at
+              - monthly_claim_cap
+              - reason
+              - proposed_at
+              - activated_at
+              - withdrawn_at
+              - withdraw_reason
+              - ended_at
+              - end_reason
+              - end_note
+              - superseded_by_window_id
+              - signatures
+            additionalProperties: false
+        limit:
+          type: integer
+      required:
+        - items
+        - limit
+      additionalProperties: false
+    DisasterWindowActiveListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              window_id:
+                type: string
+                format: uuid
+              pariwar_id:
+                type: string
+                format: uuid
+              disaster_label:
+                type: string
+              monthly_claim_cap:
+                type: integer
+              effective_from:
+                type: string
+                format: date-time
+              expires_at:
+                type: string
+                format: date-time
+              ended_at:
+                type:
+                  - string
+                  - "null"
+                format: date-time
+            required:
+              - window_id
+              - pariwar_id
+              - disaster_label
+              - monthly_claim_cap
+              - effective_from
+              - expires_at
+              - ended_at
+            additionalProperties: false
+        limit:
+          type: integer
+      required:
+        - items
+        - limit
+      additionalProperties: false
     HelpdeskTicket:
       type: object
       properties:
@@ -7273,7 +7577,7 @@ components:
           format: uuid
         category:
           type: string
-          enum: &a33
+          enum: &a37
             - kyc-trouble
             - payment-failed
             - utr-mismatch
@@ -7303,7 +7607,7 @@ components:
                 maxLength: 1024
               content_type:
                 type: string
-                enum: &a34
+                enum: &a38
                   - image/jpeg
                   - image/png
                   - application/pdf
@@ -7324,7 +7628,7 @@ components:
           maxItems: 5
         current_state:
           type: string
-          enum: &a36
+          enum: &a40
             - open
             - in_progress
             - awaiting_member
@@ -7336,7 +7640,7 @@ components:
           properties:
             dimension:
               type: string
-              enum: &a37
+              enum: &a41
                 - global
                 - pariwar
                 - state
@@ -7411,7 +7715,7 @@ components:
           format: uuid
         created_via:
           type: string
-          enum: &a35
+          enum: &a39
             - member_app
             - helpline_call
         operator_attribution:
@@ -7491,7 +7795,7 @@ components:
           format: uuid
         category:
           type: string
-          enum: *a33
+          enum: *a37
         sub_category:
           type:
             - string
@@ -7513,7 +7817,7 @@ components:
                 maxLength: 1024
               content_type:
                 type: string
-                enum: *a34
+                enum: *a38
               filename:
                 type: string
                 minLength: 1
@@ -7531,7 +7835,7 @@ components:
           maxItems: 5
         created_via:
           type: string
-          enum: *a35
+          enum: *a39
         member_requested_staff_mediated_delivery:
           type: boolean
         claim_case_id:
@@ -7559,7 +7863,7 @@ components:
           format: uuid
         category:
           type: string
-          enum: *a33
+          enum: *a37
         sub_category:
           type:
             - string
@@ -7571,7 +7875,7 @@ components:
           minLength: 1
         current_state:
           type: string
-          enum: *a36
+          enum: *a40
         routed_to_role:
           type: string
           minLength: 1
@@ -7581,7 +7885,7 @@ components:
           properties:
             dimension:
               type: string
-              enum: *a37
+              enum: *a41
             value:
               type:
                 - string
@@ -7602,7 +7906,7 @@ components:
           minimum: 0
         created_via:
           type: string
-          enum: *a35
+          enum: *a39
         created_at:
           type: string
           format: date-time
@@ -7623,7 +7927,7 @@ components:
                 maxLength: 255
               content_type:
                 type: string
-                enum: *a34
+                enum: *a38
               size_bytes:
                 type: integer
                 exclusiveMinimum: 0
@@ -7641,13 +7945,13 @@ components:
             properties:
               kind:
                 type: string
-                enum: &a39
+                enum: &a43
                   - opening
                   - member_reply
                   - staff_reply
               author:
                 type: string
-                enum: &a40
+                enum: &a44
                   - member
                   - staff
               body:
@@ -7692,7 +7996,7 @@ components:
       properties:
         category:
           type: string
-          enum: *a33
+          enum: *a37
         sub_category:
           type:
             - string
@@ -7727,7 +8031,7 @@ components:
                 format: uuid
               category:
                 type: string
-                enum: *a33
+                enum: *a37
               sub_category:
                 type:
                   - string
@@ -7739,7 +8043,7 @@ components:
                 minLength: 1
               current_state:
                 type: string
-                enum: *a36
+                enum: *a40
               routed_to_role:
                 type: string
                 minLength: 1
@@ -7749,7 +8053,7 @@ components:
                 properties:
                   dimension:
                     type: string
-                    enum: *a37
+                    enum: *a41
                   value:
                     type:
                       - string
@@ -7770,7 +8074,7 @@ components:
                 minimum: 0
               created_via:
                 type: string
-                enum: *a35
+                enum: *a39
               created_at:
                 type: string
                 format: date-time
@@ -7808,7 +8112,7 @@ components:
             properties:
               category:
                 type: string
-                enum: *a33
+                enum: *a37
               sub_categories:
                 type: array
                 items:
@@ -7849,7 +8153,7 @@ components:
                 format: uuid
               category:
                 type: string
-                enum: *a33
+                enum: *a37
               sub_category:
                 type:
                   - string
@@ -7861,10 +8165,10 @@ components:
                 minLength: 1
               current_state:
                 type: string
-                enum: *a36
+                enum: *a40
               created_via:
                 type: string
-                enum: *a35
+                enum: *a39
               routed_to_role:
                 type: string
                 minLength: 1
@@ -7874,7 +8178,7 @@ components:
                 properties:
                   dimension:
                     type: string
-                    enum: *a37
+                    enum: *a41
                   value:
                     type:
                       - string
@@ -7922,7 +8226,7 @@ components:
                 additionalProperties: false
               severity:
                 type: string
-                enum: &a38
+                enum: &a42
                   - breached
                   - due_soon
                   - on_track
@@ -7994,7 +8298,7 @@ components:
           format: uuid
         category:
           type: string
-          enum: *a33
+          enum: *a37
         sub_category:
           type:
             - string
@@ -8006,10 +8310,10 @@ components:
           minLength: 1
         current_state:
           type: string
-          enum: *a36
+          enum: *a40
         created_via:
           type: string
-          enum: *a35
+          enum: *a39
         routed_to_role:
           type: string
           minLength: 1
@@ -8019,7 +8323,7 @@ components:
           properties:
             dimension:
               type: string
-              enum: *a37
+              enum: *a41
             value:
               type:
                 - string
@@ -8067,7 +8371,7 @@ components:
           additionalProperties: false
         severity:
           type: string
-          enum: *a38
+          enum: *a42
         cross_links:
           type: object
           properties:
@@ -8127,7 +8431,7 @@ components:
                 maxLength: 255
               content_type:
                 type: string
-                enum: *a34
+                enum: *a38
               size_bytes:
                 type: integer
                 exclusiveMinimum: 0
@@ -8145,10 +8449,10 @@ components:
             properties:
               kind:
                 type: string
-                enum: *a39
+                enum: *a43
               author:
                 type: string
-                enum: *a40
+                enum: *a44
               body:
                 type: string
                 minLength: 1
@@ -8283,7 +8587,7 @@ components:
                 maxLength: 50000
               audience_scope:
                 type: string
-                enum: &a41
+                enum: &a45
                   - public
                   - members-all
                   - state
@@ -8299,7 +8603,7 @@ components:
                 type: array
                 items:
                   type: string
-                  enum: &a42
+                  enum: &a46
                     - push
                     - whatsapp
                     - sms
@@ -8311,7 +8615,7 @@ components:
                 format: date-time
               status:
                 type: string
-                enum: &a43
+                enum: &a47
                   - draft
                   - submitted
                   - approved
@@ -8405,7 +8709,7 @@ components:
           maxLength: 50000
         audience_scope:
           type: string
-          enum: *a41
+          enum: *a45
         audience_scope_value:
           type:
             - string
@@ -8416,7 +8720,7 @@ components:
           type: array
           items:
             type: string
-            enum: *a42
+            enum: *a46
         scheduled_publish_at:
           type:
             - string
@@ -8424,7 +8728,7 @@ components:
           format: date-time
         status:
           type: string
-          enum: *a43
+          enum: *a47
         author_actor_id:
           type: string
           format: uuid
@@ -8498,7 +8802,7 @@ components:
           maxLength: 50000
         audience_scope:
           type: string
-          enum: *a41
+          enum: *a45
         audience_scope_value:
           type:
             - string
@@ -8509,7 +8813,7 @@ components:
           type: array
           items:
             type: string
-            enum: *a42
+            enum: *a46
           maxItems: 4
         scheduled_publish_at:
           type:
@@ -8547,7 +8851,7 @@ components:
           maxLength: 50000
         audience_scope:
           type: string
-          enum: *a41
+          enum: *a45
         audience_scope_value:
           type:
             - string
@@ -8558,7 +8862,7 @@ components:
           type: array
           items:
             type: string
-            enum: *a42
+            enum: *a46
           maxItems: 4
         scheduled_publish_at:
           type:
@@ -8632,7 +8936,7 @@ components:
                 maxLength: 2000
               audience_scope:
                 type: string
-                enum: &a44
+                enum: &a48
                   - public
                   - members-all
                   - state
@@ -8652,7 +8956,7 @@ components:
                 format: date-time
               display_mode:
                 type: string
-                enum: &a45
+                enum: &a49
                   - banner
                   - popup
               dismissible:
@@ -8661,7 +8965,7 @@ components:
                 type: boolean
               severity:
                 type: string
-                enum: &a46
+                enum: &a50
                   - info
                   - warning
                   - critical
@@ -8670,13 +8974,13 @@ components:
                 exclusiveMinimum: 0
               status:
                 type: string
-                enum: &a47
+                enum: &a51
                   - draft
                   - published
                   - retracted
               display_state:
                 type: string
-                enum: &a48
+                enum: &a52
                   - draft
                   - scheduled
                   - live
@@ -8786,7 +9090,7 @@ components:
           maxLength: 2000
         audience_scope:
           type: string
-          enum: *a44
+          enum: *a48
         audience_scope_value:
           type:
             - string
@@ -8801,23 +9105,23 @@ components:
           format: date-time
         display_mode:
           type: string
-          enum: *a45
+          enum: *a49
         dismissible:
           type: boolean
         display_once_per_member:
           type: boolean
         severity:
           type: string
-          enum: *a46
+          enum: *a50
         revision:
           type: integer
           exclusiveMinimum: 0
         status:
           type: string
-          enum: *a47
+          enum: *a51
         display_state:
           type: string
-          enum: *a48
+          enum: *a52
         created_by_actor_id:
           type: string
           format: uuid
@@ -8907,7 +9211,7 @@ components:
           maxLength: 2000
         audience_scope:
           type: string
-          enum: *a44
+          enum: *a48
         audience_scope_value:
           type:
             - string
@@ -8922,14 +9226,14 @@ components:
           format: date-time
         display_mode:
           type: string
-          enum: *a45
+          enum: *a49
         dismissible:
           type: boolean
         display_once_per_member:
           type: boolean
         severity:
           type: string
-          enum: *a46
+          enum: *a50
       required:
         - audience_scope
         - valid_from
@@ -8967,7 +9271,7 @@ components:
           maxLength: 2000
         audience_scope:
           type: string
-          enum: *a44
+          enum: *a48
         audience_scope_value:
           type:
             - string
@@ -8982,14 +9286,14 @@ components:
           format: date-time
         display_mode:
           type: string
-          enum: *a45
+          enum: *a49
         dismissible:
           type: boolean
         display_once_per_member:
           type: boolean
         severity:
           type: string
-          enum: *a46
+          enum: *a50
       additionalProperties: false
     PublishBannerRequest:
       type: object
@@ -9036,14 +9340,14 @@ components:
               maxLength: 2000
             display_mode:
               type: string
-              enum: *a45
+              enum: *a49
             dismissible:
               type: boolean
             display_once_per_member:
               type: boolean
             severity:
               type: string
-              enum: *a46
+              enum: *a50
             revision:
               type: integer
               exclusiveMinimum: 0
@@ -9097,14 +9401,14 @@ components:
               maxLength: 2000
             display_mode:
               type: string
-              enum: *a45
+              enum: *a49
             dismissible:
               type: boolean
             display_once_per_member:
               type: boolean
             severity:
               type: string
-              enum: *a46
+              enum: *a50
             revision:
               type: integer
               exclusiveMinimum: 0
@@ -9139,7 +9443,7 @@ components:
           exclusiveMinimum: 0
         kind:
           type: string
-          enum: &a49
+          enum: &a53
             - dismissed
             - shown
         dismissed_at:
@@ -9156,7 +9460,7 @@ components:
       properties:
         kind:
           type: string
-          enum: *a49
+          enum: *a53
       required:
         - kind
       additionalProperties: false
@@ -9216,7 +9520,7 @@ components:
                       maxLength: 300
                     type:
                       type: string
-                      enum: &a50
+                      enum: &a54
                         - single_choice
                         - multi_choice
                         - free_text
@@ -9251,7 +9555,7 @@ components:
                 maxItems: 20
               audience_scope:
                 type: string
-                enum: &a51
+                enum: &a55
                   - public
                   - members-all
                   - state
@@ -9276,13 +9580,13 @@ components:
                 exclusiveMinimum: 0
               status:
                 type: string
-                enum: &a52
+                enum: &a56
                   - draft
                   - published
                   - closed
               display_state:
                 type: string
-                enum: &a53
+                enum: &a57
                   - draft
                   - scheduled
                   - open
@@ -9405,7 +9709,7 @@ components:
                 maxLength: 300
               type:
                 type: string
-                enum: *a50
+                enum: *a54
               options:
                 type: array
                 items:
@@ -9437,7 +9741,7 @@ components:
           maxItems: 20
         audience_scope:
           type: string
-          enum: *a51
+          enum: *a55
         audience_scope_value:
           type:
             - string
@@ -9457,10 +9761,10 @@ components:
           exclusiveMinimum: 0
         status:
           type: string
-          enum: *a52
+          enum: *a56
         display_state:
           type: string
-          enum: *a53
+          enum: *a57
         created_by_actor_id:
           type: string
           format: uuid
@@ -9563,7 +9867,7 @@ components:
                 maxLength: 300
               type:
                 type: string
-                enum: *a50
+                enum: *a54
               options:
                 type: array
                 items:
@@ -9595,7 +9899,7 @@ components:
           maxItems: 20
         audience_scope:
           type: string
-          enum: *a51
+          enum: *a55
         audience_scope_value:
           type:
             - string
@@ -9663,7 +9967,7 @@ components:
                 maxLength: 300
               type:
                 type: string
-                enum: *a50
+                enum: *a54
               options:
                 type: array
                 items:
@@ -9695,7 +9999,7 @@ components:
           maxItems: 20
         audience_scope:
           type: string
-          enum: *a51
+          enum: *a55
         audience_scope_value:
           type:
             - string
@@ -9750,7 +10054,7 @@ components:
                 format: uuid
               type:
                 type: string
-                enum: *a50
+                enum: *a54
               option_counts:
                 type: array
                 items:
@@ -9862,7 +10166,7 @@ components:
                       maxLength: 300
                     type:
                       type: string
-                      enum: *a50
+                      enum: *a54
                     options:
                       type: array
                       items:
@@ -9968,13 +10272,13 @@ components:
           format: uuid
         action:
           type: string
-          enum: &a56
+          enum: &a60
             - suspend
             - terminate
             - restore
         reason_code:
           type: string
-          enum: &a55
+          enum: &a59
             - r7-contribution-discipline
             - r14-forgery
             - r10a-parallel-org-office
@@ -9987,13 +10291,13 @@ components:
             - moderation-error
         from_status:
           type: string
-          enum: &a54
+          enum: &a58
             - none
             - suspended
             - terminated
         to_status:
           type: string
-          enum: *a54
+          enum: *a58
         actor_display:
           type: string
         rejoin_permitted_at:
@@ -10020,7 +10324,7 @@ components:
       properties:
         reason_code:
           type: string
-          enum: *a55
+          enum: *a59
         rationale:
           type: string
           minLength: 1
@@ -10040,7 +10344,7 @@ components:
             properties:
               kind:
                 type: string
-                enum: &a57
+                enum: &a61
                   - complaint
                   - investigation
                   - helpdesk-ticket
@@ -10072,12 +10376,12 @@ components:
           format: uuid
         current_status:
           type: string
-          enum: *a54
+          enum: *a58
         current_reason_code:
           type:
             - string
             - "null"
-          enum: *a55
+          enum: *a59
         since:
           type:
             - string
@@ -10087,7 +10391,7 @@ components:
           type: array
           items:
             type: string
-            enum: *a56
+            enum: *a60
         termination_available_at:
           type:
             - string
@@ -10103,10 +10407,10 @@ components:
                 format: uuid
               action:
                 type: string
-                enum: *a56
+                enum: *a60
               reason_code:
                 type: string
-                enum: *a55
+                enum: *a59
               actor_id:
                 type: string
                 format: uuid
@@ -10130,7 +10434,7 @@ components:
                       format: uuid
                     code:
                       type: string
-                      enum: *a55
+                      enum: *a59
                     is_primary:
                       type: boolean
                     has_note:
@@ -10142,7 +10446,7 @@ components:
                         properties:
                           kind:
                             type: string
-                            enum: *a57
+                            enum: *a61
                           ref:
                             type: string
                             minLength: 1
@@ -10186,7 +10490,7 @@ components:
                   properties:
                     kind:
                       type: string
-                      enum: *a57
+                      enum: *a61
                     ref:
                       type: string
                       minLength: 1
@@ -10270,7 +10574,7 @@ components:
           format: uuid
         code:
           type: string
-          enum: *a55
+          enum: *a59
         supersedes_ground_id:
           type:
             - string
@@ -10291,7 +10595,7 @@ components:
       properties:
         code:
           type: string
-          enum: *a55
+          enum: *a59
         note:
           type: string
           minLength: 1
@@ -10303,7 +10607,7 @@ components:
             properties:
               kind:
                 type: string
-                enum: *a57
+                enum: *a61
               ref:
                 type: string
                 minLength: 1
@@ -10338,7 +10642,7 @@ components:
                   - terminated
               reason_code:
                 type: string
-                enum: *a55
+                enum: *a59
               actor_id:
                 type: string
                 format: uuid
@@ -10377,12 +10681,12 @@ components:
             properties:
               code:
                 type: string
-                enum: *a55
+                enum: *a59
               applies_to:
                 type: array
                 items:
                   type: string
-                  enum: *a56
+                  enum: *a60
               niyamavali_ref:
                 type: string
               label:
@@ -10391,7 +10695,7 @@ components:
                 type:
                   - string
                   - "null"
-                enum: *a56
+                enum: *a60
             required:
               - code
               - applies_to
@@ -10426,7 +10730,7 @@ components:
                 format: uuid
               filed_via:
                 type: string
-                enum: &a58
+                enum: &a62
                   - portal
                   - helpline
               helpdesk_ticket_id:
@@ -10439,14 +10743,14 @@ components:
                 format: date-time
               status:
                 type: string
-                enum: &a59
+                enum: &a63
                   - open
                   - decided
               outcome:
                 type:
                   - string
                   - "null"
-                enum: &a60
+                enum: &a64
                   - upheld
                   - allowed
               decided_by_display:
@@ -10485,13 +10789,13 @@ components:
           format: uuid
         filed_via:
           type: string
-          enum: *a58
+          enum: *a62
         filed_at:
           type: string
           format: date-time
         status:
           type: string
-          enum: *a59
+          enum: *a63
       required:
         - appeal_id
         - moderation_action_id
@@ -10554,7 +10858,7 @@ components:
                 format: uuid
               filed_via:
                 type: string
-                enum: *a58
+                enum: *a62
               helpdesk_ticket_id:
                 type:
                   - string
@@ -10565,12 +10869,12 @@ components:
                 format: date-time
               status:
                 type: string
-                enum: *a59
+                enum: *a63
               outcome:
                 type:
                   - string
                   - "null"
-                enum: *a60
+                enum: *a64
               decided_by_display:
                 type:
                   - string
@@ -10612,7 +10916,7 @@ components:
               format: uuid
             filed_via:
               type: string
-              enum: *a58
+              enum: *a62
             helpdesk_ticket_id:
               type:
                 - string
@@ -10623,12 +10927,12 @@ components:
               format: date-time
             status:
               type: string
-              enum: *a59
+              enum: *a63
             outcome:
               type:
                 - string
                 - "null"
-              enum: *a60
+              enum: *a64
             decided_by_display:
               type:
                 - string
@@ -10674,7 +10978,7 @@ components:
           format: uuid
         outcome:
           type: string
-          enum: *a60
+          enum: *a64
         decided_at:
           type: string
           format: date-time
@@ -10695,7 +10999,7 @@ components:
       properties:
         outcome:
           type: string
-          enum: *a60
+          enum: *a64
         reasoned_outcome:
           type: string
           minLength: 20
@@ -10717,7 +11021,7 @@ components:
             properties:
               category:
                 type: string
-                enum: &a61
+                enum: &a65
                   - cycle_freeze
                   - r9_voting
                   - concealment
@@ -10760,13 +11064,13 @@ components:
                 type:
                   - string
                   - "null"
-                enum: &a62
+                enum: &a66
                   - breached
                   - due_soon
                   - on_track
               cross_link_kind:
                 type: string
-                enum: &a63
+                enum: &a67
                   - cycle_freeze
                   - r9_voting
                   - claim_verify
@@ -10791,7 +11095,7 @@ components:
             properties:
               category:
                 type: string
-                enum: *a61
+                enum: *a65
               source_key:
                 type: string
                 minLength: 1
@@ -10827,10 +11131,10 @@ components:
                 type:
                   - string
                   - "null"
-                enum: *a62
+                enum: *a66
               cross_link_kind:
                 type: string
-                enum: *a63
+                enum: *a67
             required:
               - category
               - source_key
@@ -10850,7 +11154,7 @@ components:
             properties:
               category:
                 type: string
-                enum: *a61
+                enum: *a65
               source_key:
                 type: string
                 minLength: 1
@@ -10886,10 +11190,10 @@ components:
                 type:
                   - string
                   - "null"
-                enum: *a62
+                enum: *a66
               cross_link_kind:
                 type: string
-                enum: *a63
+                enum: *a67
             required:
               - category
               - source_key
@@ -10909,7 +11213,7 @@ components:
             properties:
               category:
                 type: string
-                enum: *a61
+                enum: *a65
               source_key:
                 type: string
                 minLength: 1
@@ -10945,10 +11249,10 @@ components:
                 type:
                   - string
                   - "null"
-                enum: *a62
+                enum: *a66
               cross_link_kind:
                 type: string
-                enum: *a63
+                enum: *a67
             required:
               - category
               - source_key
@@ -10968,7 +11272,7 @@ components:
             properties:
               category:
                 type: string
-                enum: *a61
+                enum: *a65
               source_key:
                 type: string
                 minLength: 1
@@ -11004,10 +11308,10 @@ components:
                 type:
                   - string
                   - "null"
-                enum: *a62
+                enum: *a66
               cross_link_kind:
                 type: string
-                enum: *a63
+                enum: *a67
             required:
               - category
               - source_key
@@ -11027,7 +11331,7 @@ components:
             properties:
               category:
                 type: string
-                enum: *a61
+                enum: *a65
               source_key:
                 type: string
                 minLength: 1
@@ -11063,10 +11367,10 @@ components:
                 type:
                   - string
                   - "null"
-                enum: *a62
+                enum: *a66
               cross_link_kind:
                 type: string
-                enum: *a63
+                enum: *a67
             required:
               - category
               - source_key
@@ -11230,7 +11534,7 @@ components:
           type: string
         from_state:
           type: string
-          enum: *a64
+          enum: *a68
       required:
         - state
         - anonymized_at
@@ -11333,7 +11637,7 @@ components:
           format: uuid
         outcome:
           type: string
-          enum: &a65
+          enum: &a69
             - recorded
             - applied
             - declined
@@ -11367,7 +11671,7 @@ components:
           maxLength: 2000
         outcome:
           type: string
-          enum: *a65
+          enum: *a69
       required:
         - member_id
         - helpdesk_ticket_id
@@ -11409,7 +11713,7 @@ components:
                 - "null"
             memorialState:
               type: string
-              enum: &a68
+              enum: &a72
                 - none
                 - with_the_trust
                 - approved
@@ -11453,7 +11757,7 @@ components:
                 properties:
                   field:
                     type: string
-                    enum: &a69
+                    enum: &a73
                       - body
                       - altText
                   start:
@@ -11462,7 +11766,7 @@ components:
                     type: integer
                   reason:
                     type: string
-                    enum: &a66
+                    enum: &a70
                       - attacks_someone_named
                       - accuses_someone_of_wrongdoing
                       - against_the_law
@@ -11480,7 +11784,7 @@ components:
               properties:
                 reason:
                   type: string
-                  enum: *a66
+                  enum: *a70
               required:
                 - reason
               additionalProperties: false
@@ -11493,7 +11797,7 @@ components:
                 properties:
                   relation:
                     type: string
-                    enum: &a67
+                    enum: &a71
                       - wife
                       - husband
                       - son
@@ -11527,7 +11831,7 @@ components:
                     type: integer
                   reason:
                     type: string
-                    enum: *a66
+                    enum: *a70
                 required:
                   - index
                   - reason
@@ -11539,7 +11843,7 @@ components:
                 properties:
                   relation:
                     type: string
-                    enum: *a67
+                    enum: *a71
                   name:
                     type: string
                 required:
@@ -11558,7 +11862,7 @@ components:
               type:
                 - string
                 - "null"
-              enum: *a66
+              enum: *a70
             earlierApprovalWithdrawn:
               type:
                 - object
@@ -11566,7 +11870,7 @@ components:
               properties:
                 reasonCode:
                   type: string
-                  enum: *a66
+                  enum: *a70
               required:
                 - reasonCode
               additionalProperties: false
@@ -11696,7 +12000,7 @@ components:
                 format: date-time
               memorialState:
                 type: string
-                enum: *a68
+                enum: *a72
             required:
               - submissionId
               - deceasedName
@@ -11721,7 +12025,7 @@ components:
             - "null"
         memorialState:
           type: string
-          enum: *a68
+          enum: *a72
         chain:
           type: array
           items:
@@ -11748,7 +12052,7 @@ components:
                   properties:
                     relation:
                       type: string
-                      enum: *a67
+                      enum: *a71
                     name:
                       type: string
                     inPhoto:
@@ -11775,7 +12079,7 @@ components:
                   properties:
                     relation:
                       type: string
-                      enum: *a67
+                      enum: *a71
                     name:
                       type: string
                     removedAt:
@@ -11799,7 +12103,7 @@ components:
                   properties:
                     relation:
                       type: string
-                      enum: *a67
+                      enum: *a71
                     name:
                       type: string
                   required:
@@ -11837,7 +12141,7 @@ components:
                 properties:
                   action:
                     type: string
-                    enum: &a111
+                    enum: &a116
                       - approved
                       - approved_with_omissions
                       - not_approved
@@ -11848,14 +12152,14 @@ components:
                       properties:
                         field:
                           type: string
-                          enum: *a69
+                          enum: *a73
                         start:
                           type: integer
                         end:
                           type: integer
                         reason:
                           type: string
-                          enum: *a66
+                          enum: *a70
                       required:
                         - field
                         - start
@@ -11866,7 +12170,7 @@ components:
                     type:
                       - string
                       - "null"
-                    enum: *a66
+                    enum: *a70
                   kinshipLeftOut:
                     type: array
                     items:
@@ -11876,7 +12180,7 @@ components:
                           type: integer
                         reason:
                           type: string
-                          enum: *a66
+                          enum: *a70
                       required:
                         - index
                         - reason
@@ -11885,7 +12189,7 @@ components:
                     type:
                       - string
                       - "null"
-                    enum: *a66
+                    enum: *a70
                   internalNote:
                     type:
                       - string
@@ -11919,7 +12223,7 @@ components:
                     type:
                       - string
                       - "null"
-                    enum: *a66
+                    enum: *a70
                   internalNote:
                     type:
                       - string
@@ -11982,7 +12286,7 @@ components:
           type: string
         memorialState:
           type: string
-          enum: *a68
+          enum: *a72
       required:
         - submissionId
         - memorialState
@@ -12031,7 +12335,7 @@ components:
           type: string
         memorialState:
           type: string
-          enum: *a68
+          enum: *a72
         shown:
           type:
             - object
@@ -12066,7 +12370,7 @@ components:
                 properties:
                   relation:
                     type: string
-                    enum: *a67
+                    enum: *a71
                   names:
                     type: array
                     items:
@@ -12086,7 +12390,7 @@ components:
                     type: integer
                   relation:
                     type: string
-                    enum: *a67
+                    enum: *a71
                   name:
                     type: string
                 required:
@@ -12167,7 +12471,7 @@ components:
                 properties:
                   outcome:
                     type: string
-                    enum: &a70
+                    enum: &a74
                       - taken_down
                       - kept
                       - superseded
@@ -12257,7 +12561,7 @@ components:
           type: string
         outcome:
           type: string
-          enum: *a70
+          enum: *a74
         decidedAt:
           type: string
       required:
@@ -12298,7 +12602,7 @@ components:
                 type: string
               current_state:
                 type: string
-                enum: &a72
+                enum: &a76
                   - draft
                   - scheduled
                   - active
@@ -12307,7 +12611,7 @@ components:
                 type:
                   - string
                   - "null"
-                enum: &a73
+                enum: &a77
                   - trustee_archived
                   - valid_until_reached
                   - slot_capacity_exhausted
@@ -12373,7 +12677,7 @@ components:
                 type:
                   - string
                   - "null"
-                enum: &a71
+                enum: &a75
                   - too_long
             required:
               - value
@@ -12398,7 +12702,7 @@ components:
                 type:
                   - string
                   - "null"
-                enum: *a71
+                enum: *a75
             required:
               - value
               - state
@@ -12619,7 +12923,7 @@ components:
             - "null"
         lead_route:
           type: string
-          enum: &a74
+          enum: &a78
             - trust_sends
             - partner_form
         lead_handoff_url:
@@ -12656,12 +12960,12 @@ components:
           additionalProperties: false
         current_state:
           type: string
-          enum: *a72
+          enum: *a76
         archive_reason:
           type:
             - string
             - "null"
-          enum: *a73
+          enum: *a77
         created_at:
           type: string
           format: date-time
@@ -12679,7 +12983,7 @@ components:
           properties:
             published_event_type:
               type: string
-              enum: &a75
+              enum: &a79
                 - module.scheduled
                 - module.activated
             reviewer_display_name:
@@ -12700,7 +13004,7 @@ components:
               pattern: ^[0-9a-f]{64}$
             lead_route:
               type: string
-              enum: *a74
+              enum: *a78
           required:
             - published_event_type
             - reviewer_display_name
@@ -12968,7 +13272,7 @@ components:
             - active
         published_event_type:
           type: string
-          enum: *a75
+          enum: *a79
       required:
         - module_id
         - state
@@ -13011,14 +13315,14 @@ components:
           type: string
         current_state:
           type: string
-          enum: &a76
+          enum: &a80
             - pending_kyc
             - active
             - suspended
             - terminated
         kyc_status:
           type: string
-          enum: &a77
+          enum: &a81
             - pending
             - completed
       required:
@@ -13057,10 +13361,10 @@ components:
                 type: string
               current_state:
                 type: string
-                enum: *a76
+                enum: *a80
               kyc_status:
                 type: string
-                enum: *a77
+                enum: *a81
               registered_by_display:
                 type: string
               created_at:
@@ -13070,7 +13374,7 @@ components:
                 type:
                   - string
                   - "null"
-                enum: &a78
+                enum: &a82
                   - sending
                   - sent
                   - delivered
@@ -13106,10 +13410,10 @@ components:
           type: string
         current_state:
           type: string
-          enum: *a76
+          enum: *a80
         kyc_status:
           type: string
-          enum: *a77
+          enum: *a81
         registered_by_display:
           type: string
         created_at:
@@ -13119,7 +13423,7 @@ components:
           type:
             - string
             - "null"
-          enum: *a78
+          enum: *a82
         mobile:
           type: string
         approved_by_display:
@@ -13152,10 +13456,10 @@ components:
           type: string
         current_state:
           type: string
-          enum: *a76
+          enum: *a80
         kyc_status:
           type: string
-          enum: *a77
+          enum: *a81
       required:
         - field_worker_id
         - district
@@ -13185,12 +13489,12 @@ components:
           type: string
         current_state:
           type: string
-          enum: *a76
+          enum: *a80
         state_reason_code:
           type:
             - string
             - "null"
-          enum: &a79
+          enum: &a83
             - under_review
             - at_worker_request
             - left_voluntarily
@@ -13286,7 +13590,7 @@ components:
                 type:
                   - string
                   - "null"
-                enum: *a79
+                enum: *a83
               from_district:
                 type:
                   - string
@@ -13303,7 +13607,7 @@ components:
                 type:
                   - string
                   - "null"
-                enum: *a76
+                enum: *a80
               cause:
                 type:
                   - string
@@ -13358,7 +13662,7 @@ components:
           format: uuid
         state:
           type: string
-          enum: &a80
+          enum: &a84
             - pending
             - escalated
             - accepted
@@ -13405,19 +13709,19 @@ components:
                 type: string
               opened_at_end:
                 type: string
-                enum: &a81
+                enum: &a85
                   - from
                   - to
               counterpart_district:
                 type: string
               state:
                 type: string
-                enum: *a80
+                enum: *a84
               refusal_reason:
                 type:
                   - string
                   - "null"
-                enum: &a82
+                enum: &a86
                   - no_capacity
                   - work_not_needed_here
                   - request_incomplete
@@ -13474,17 +13778,17 @@ components:
               type: string
             opened_at_end:
               type: string
-              enum: *a81
+              enum: *a85
             counterpart_district:
               type: string
             state:
               type: string
-              enum: *a80
+              enum: *a84
             refusal_reason:
               type:
                 - string
                 - "null"
-              enum: *a82
+              enum: *a86
             opened_by:
               type: string
               format: uuid
@@ -13537,7 +13841,7 @@ components:
                 type:
                   - string
                   - "null"
-                enum: *a82
+                enum: *a86
             required:
               - event_version
               - event_type
@@ -13554,7 +13858,7 @@ components:
               type: string
             current_state:
               type: string
-              enum: *a76
+              enum: *a80
             registered_on:
               type:
                 - string
@@ -13662,7 +13966,7 @@ components:
                 type:
                   - string
                   - "null"
-                enum: *a82
+                enum: *a86
               created_at:
                 type:
                   - string
@@ -13707,7 +14011,7 @@ components:
           exclusiveMinimum: 0
         state:
           type: string
-          enum: &a83
+          enum: &a87
             - open
             - allowed
             - refused
@@ -13715,14 +14019,14 @@ components:
             - superseded
         heard_by:
           type: string
-          enum: &a84
+          enum: &a88
             - pariwar_admin
             - trustee_panel
         received_on:
           type: string
         received_via:
           type: string
-          enum: &a85
+          enum: &a89
             - phone
             - in_person
         decided_on:
@@ -13778,15 +14082,15 @@ components:
               exclusiveMinimum: 0
             state:
               type: string
-              enum: *a83
+              enum: *a87
             heard_by:
               type: string
-              enum: *a84
+              enum: *a88
             received_on:
               type: string
             received_via:
               type: string
-              enum: *a85
+              enum: *a89
             decided_on:
               type:
                 - string
@@ -13835,12 +14139,12 @@ components:
               type: string
             current_state:
               type: string
-              enum: *a76
+              enum: *a80
             state_reason_code:
               type:
                 - string
                 - "null"
-              enum: *a79
+              enum: *a83
             ended_on:
               type:
                 - string
@@ -13879,15 +14183,15 @@ components:
                 exclusiveMinimum: 0
               state:
                 type: string
-                enum: *a83
+                enum: *a87
               heard_by:
                 type: string
-                enum: *a84
+                enum: *a88
               received_on:
                 type: string
               received_via:
                 type: string
-                enum: *a85
+                enum: *a89
               decided_on:
                 type:
                   - string
@@ -13957,13 +14261,13 @@ components:
                 type: string
               reason_code:
                 type: string
-                enum: *a79
+                enum: *a83
               ending_event_version:
                 type: integer
                 exclusiveMinimum: 0
               heard_by:
                 type: string
-                enum: *a84
+                enum: *a88
             required:
               - field_worker_id
               - display_name
@@ -14000,15 +14304,15 @@ components:
                 exclusiveMinimum: 0
               state:
                 type: string
-                enum: *a83
+                enum: *a87
               heard_by:
                 type: string
-                enum: *a84
+                enum: *a88
               received_on:
                 type: string
               received_via:
                 type: string
-                enum: *a85
+                enum: *a89
               decided_on:
                 type:
                   - string
@@ -14153,7 +14457,7 @@ components:
                 type: string
               state:
                 type: string
-                enum: *a76
+                enum: *a80
               used_code:
                 type: integer
                 minimum: 0
@@ -14921,7 +15225,7 @@ paths:
     get:
       summary: List the Niyamavali registry (latest version per clause)
       description: Returns the chain-head (latest version) of every clause in the Pariwar, newest-first (forced-paginated). Requires niyamavali.amend at pariwar scope.
-      tags: &a86
+      tags: &a90
         - niyamavali
       parameters:
         - schema:
@@ -14962,7 +15266,7 @@ paths:
     get:
       summary: Version history of a clause (oldest → newest)
       description: Returns the most-recent `limit` version rows of a clause_id (forced-paginated, Story 1.14). Requires niyamavali.amend at pariwar scope.
-      tags: *a86
+      tags: *a90
       parameters:
         - schema:
             type: string
@@ -15013,7 +15317,7 @@ paths:
     get:
       summary: List the amendment ledger (time-ordered)
       description: Returns the niyamavali_amendments ledger newest-first (the De4 (pariwar_id, created_at) index). Requires niyamavali.amend at pariwar scope.
-      tags: *a86
+      tags: *a90
       parameters:
         - schema:
             type: string
@@ -15053,7 +15357,7 @@ paths:
     get:
       summary: List clause drafts (optionally by lifecycle state)
       description: Returns drafts for the Pariwar, newest-first, optionally filtered by status (e.g. in_review to find drafts awaiting sign-off). Requires niyamavali.amend.
-      tags: *a86
+      tags: *a90
       parameters:
         - schema:
             type: string
@@ -15070,7 +15374,7 @@ paths:
           in: query
         - schema:
             type: string
-            enum: *a87
+            enum: *a91
           required: false
           name: status
           in: query
@@ -15098,7 +15402,7 @@ paths:
     post:
       summary: Create a clause draft (create or amend)
       description: Creates a server-persisted draft (the non-author reviewer loads the exact pending content). Body is a discriminated union on operation. Requires niyamavali.amend.
-      tags: *a86
+      tags: *a90
       parameters:
         - schema:
             type: string
@@ -15147,7 +15451,7 @@ paths:
     get:
       summary: Load a single clause draft
       description: Returns the draft (incl. the pending payload) — the mechanism by which a NON-AUTHOR reviewer loads the exact content to review (AC1d). Requires niyamavali.amend or niyamavali.review.
-      tags: *a86
+      tags: *a90
       parameters:
         - schema:
             type: string
@@ -15189,7 +15493,7 @@ paths:
     put:
       summary: Edit a clause draft (resets the tone-review sign-off)
       description: Patches a non-published draft. ANY edit resets the draft to `draft` and clears a prior tone-review sign-off (content-bound, AC1d). Requires niyamavali.amend.
-      tags: *a86
+      tags: *a90
       parameters:
         - schema:
             type: string
@@ -15250,7 +15554,7 @@ paths:
     get:
       summary: Preview the draft diff (structured + rendered)
       description: Returns BOTH the structured-payload diff (computePayloadDiff vs the current published version, or {} for a create) AND a rendered display-field diff (AC1c). Requires niyamavali.amend or niyamavali.review.
-      tags: *a86
+      tags: *a90
       parameters:
         - schema:
             type: string
@@ -15293,7 +15597,7 @@ paths:
     post:
       summary: Submit a draft for tone-review
       description: Transitions a draft → in_review, routing it to a non-author reviewer. Requires niyamavali.amend.
-      tags: *a86
+      tags: *a90
       parameters:
         - schema:
             type: string
@@ -15342,7 +15646,7 @@ paths:
     post:
       summary: Record a non-author tone-review sign-off
       description: A reviewer (niyamavali.review) records a sign-off bound to the exact reviewed payload. Rejects a self-review (author === reviewer) with 409. Emits the Story 2.2 tone_review.signoff audit line.
-      tags: *a86
+      tags: *a90
       parameters:
         - schema:
             type: string
@@ -15403,7 +15707,7 @@ paths:
     post:
       summary: Publish a clause draft (audit-logged, tone-review-gated)
       description: Mints the immutable clause_versions row + a single audit line carrying the diff hash + reviewer + clause_id + clause_version_id (AC2), then fires the member-notification hook (AC3 placeholder). Gated on a recorded non-author, content-current tone-review sign-off — without one, 409 tone_review.required (AC4). Requires niyamavali.amend.
-      tags: *a86
+      tags: *a90
       parameters:
         - schema:
             type: string
@@ -15452,7 +15756,7 @@ paths:
     post:
       summary: Create a T&C version (audit-logged)
       description: "Creates a version-pinned T&C: renders body_html_rendered from bodyMarkdown at write time (sanitized), pins the supplied clause versions (each validated to exist in the Pariwar), defaults legal_review_status → pending, and writes a single audit line first (audit-or-throw). Requires tc.publish at pariwar scope."
-      tags: &a88
+      tags: &a92
         - terms-and-conditions
       parameters:
         - schema:
@@ -15508,7 +15812,7 @@ paths:
     post:
       summary: Approve a T&C version (audit-logged)
       description: "Marks a T&C approved: sets legal_reviewer_actor_id = the acting trustee, flips legal_review_status → approved, and supersedes the prior currently-effective version (set effective_until + status → superseded). Audit-or-throw. The superseded version stays queryable by tc_version_id. Requires tc.approve."
-      tags: *a88
+      tags: *a92
       parameters:
         - schema:
             type: string
@@ -15568,7 +15872,7 @@ paths:
   /api/v1/member/auth/otp/request:
     post:
       summary: Member login — request a mobile OTP (enumeration-safe, per-phone throttled)
-      tags: &a89
+      tags: &a93
         - member-auth
       requestBody:
         required: true
@@ -15598,7 +15902,7 @@ paths:
   /api/v1/member/auth/otp/verify:
     post:
       summary: Member login — verify OTP → full session / pariwar-select / signup-continuation; for a number with no membership and an active field worker registration, a field worker session / Pariwar choice instead (Story 13.3a — one login, the server decides)
-      tags: *a89
+      tags: *a93
       requestBody:
         required: true
         content:
@@ -15639,7 +15943,7 @@ paths:
   /api/v1/member/auth/otp/select-pariwar:
     post:
       summary: Member login — pick a Pariwar scope (multi-membership) → full session
-      tags: *a89
+      tags: *a93
       requestBody:
         required: true
         content:
@@ -15668,7 +15972,7 @@ paths:
   /api/v1/member/auth/token/refresh:
     post:
       summary: Member session — rotate the refresh token (reuse detection)
-      tags: *a89
+      tags: *a93
       requestBody:
         required: true
         content:
@@ -15697,7 +16001,7 @@ paths:
   /api/v1/member/auth/step-up/request:
     post:
       summary: Member step-up — request an OTP for a gated action
-      tags: *a89
+      tags: *a93
       requestBody:
         required: true
         content:
@@ -15726,7 +16030,7 @@ paths:
   /api/v1/member/auth/step-up/verify:
     post:
       summary: Member step-up — verify the OTP → elevate for the action_context
-      tags: *a89
+      tags: *a93
       requestBody:
         required: true
         content:
@@ -15755,7 +16059,7 @@ paths:
   /api/v1/member/auth/signup/create:
     post:
       summary: First signup — create the member from the signup-continuation seam → full session
-      tags: *a89
+      tags: *a93
       requestBody:
         required: true
         content:
@@ -15803,7 +16107,7 @@ paths:
     post:
       summary: Signup KYC — begin a DigiLocker pull (returns the authorization redirect)
       description: Resolves the active KYC provider and begins a DigiLocker authorization-code flow for the authenticated member (must be pending-kyc), returning the authorizationUrl the client opens + the transactionId the callback correlates. Requires a member session.
-      tags: &a90
+      tags: &a94
         - member-kyc
       responses:
         "200":
@@ -15834,7 +16138,7 @@ paths:
     post:
       summary: DigiLocker OAuth callback (PUBLIC; state-correlated) — verify + pull the profile
       description: The OAuth redirect target DigiLocker sends the browser to with ?state&code. PUBLIC (no member JWT) — correlated by the unguessable state, which resolves the kyc_transaction (member_id + pariwar_id). Verifies the eAadhaar signature, pulls the profile, and persists it awaiting member confirmation. On provider failure returns the normalized KYC error so the client can branch to the manual fallback (AC2).
-      tags: *a90
+      tags: *a94
       requestBody:
         required: true
         content:
@@ -15876,7 +16180,7 @@ paths:
     post:
       summary: Signup KYC — confirm the verified DigiLocker profile (emits member.kyc_completed)
       description: "Confirms a verified DigiLocker profile: emits member.kyc_completed via the projector (pending-kyc → pending-fee) + an audit line. Idempotent (a re-confirm emits no second event). Requires a member session."
-      tags: *a90
+      tags: *a94
       requestBody:
         required: true
         content:
@@ -15918,7 +16222,7 @@ paths:
     post:
       summary: Signup KYC — manual fallback (emits member.kyc_manual_fallback)
       description: Stores a self-declared KYC record (name/dob/optional photo, Tier-1 encrypted; verification_strength=self_declared, trustee_verified=false) and emits member.kyc_manual_fallback (pending-kyc → pending-fee). The AC2 fallback target. Requires a member session.
-      tags: *a90
+      tags: *a94
       requestBody:
         required: true
         content:
@@ -15954,7 +16258,7 @@ paths:
     get:
       summary: Signup KYC — decrypt and return the stored KYC profile for member confirmation
       description: "Returns the decrypted stored KYC profile for the authenticated member: name, dob, masked-Aadhaar (last-4 only), verificationStrength, and photoPresent flag (never the raw photo bytes — Tier-1 discipline). Called by the mobile confirm screen after the DigiLocker callback has persisted the profile. Requires a member session."
-      tags: *a90
+      tags: *a94
       responses:
         "200":
           description: KYC profile summary
@@ -15978,7 +16282,7 @@ paths:
     get:
       summary: Signup KYC — the step entry/poll read (transaction + member KYC + manual-enabled seam)
       description: Returns the current DigiLocker transaction status (when a flow is in flight), the member's KYC standing, the lifecycle state, and the FR-58C manualFallbackEnabled seam flag (false → the UI hides the manual CTA + shows the hard-mandatory copy block). Requires a member session.
-      tags: *a90
+      tags: *a94
       responses:
         "200":
           description: KYC status
@@ -15996,7 +16300,7 @@ paths:
     post:
       summary: Signup nominees — declare 1–2 nominees (emits member.nominees_declared)
       description: Declares 1 or 2 nominees (name/relationship/mobile + optional address; Tier-1 encrypted) with a SERVER-derived 75/25 split when two are declared (100% for one) — the client cannot override the split. Replaces the CURRENT projection, and — Story 6.20 — APPENDS one version per submitted rank (plus a tombstone for a dropped rank) to the append-only declaration history; the earlier declaration is ⛔ never destroyed. Emits member.nominees_declared (a non-PII audit marker; count + split + the version numbers written) on the member stream. NO nominee Aadhaar/KYC and NO nominee bank/IFSC are collected at signup (claim-time only, Epic 6). Requires a member session; a RE-declaration outside the signup wizard also requires a fresh nominee_change step-up (AR-24). Refused once any claim has been filed for the member (the lock at the first claim).
-      tags: &a91
+      tags: &a95
         - member-nominee
       requestBody:
         required: true
@@ -16038,7 +16342,7 @@ paths:
     get:
       summary: Signup nominees — the current effective declaration (NO PII echo-back)
       description: "Returns the member's current nominee declaration as NON-PII summaries: rank, relationship, the server-stamped splitPct, and presence flags for the encrypted fields. NEVER the raw name/mobile/address bytes (Tier-1 echo-back discipline). Requires a member session."
-      tags: *a91
+      tags: *a95
       responses:
         "200":
           description: Current nominee declaration
@@ -16056,7 +16360,7 @@ paths:
     post:
       summary: Register the member device push token (FCM/APNs) on app open
       description: Registers the current device's FCM (Android) / APNs (iOS) push token for the authenticated member (the Story 3.2 app-open consumer). The token is Tier-1-encrypted at rest + blind-indexed; the upsert is idempotent and marks the member’s OTHER same-platform tokens stale (app-open rebuild). Requires a member session. The token is NEVER echoed back (Tier-1 discipline).
-      tags: &a92
+      tags: &a96
         - device-token
       requestBody:
         required: true
@@ -16087,7 +16391,7 @@ paths:
     post:
       summary: Register the admin device push token (FCM/APNs) on admin auth
       description: Registers the current device's FCM (Android) / APNs (iOS) push token for the authenticated admin (the Story 1.9 admin-auth consumer). Admin identity is global — the token keys on the admin-global namespace. Same idempotent upsert + app-open rebuild as the member endpoint. Requires an admin session. The token is NEVER echoed back (Tier-1 discipline).
-      tags: *a92
+      tags: *a96
       requestBody:
         required: true
         content:
@@ -16117,7 +16421,7 @@ paths:
     post:
       summary: Mint (or re-use) a PENDING WhatsApp opt-in → Send-Hello deep-link + verification phrase
       description: Mints a PENDING opt-in for the authenticated member with a unique verification phrase, and returns the Pariwar’s WA Business number + a wa.me Send-Hello deep-link pre-filled with that phrase. A re-tap re-uses the outstanding PENDING. 409 when the Pariwar has WA disabled / no number. The member sends the message; the inbound-webhook worker advances the opt-in to ACTIVE.
-      tags: &a93
+      tags: &a97
         - wa-opt-in
       responses:
         "200":
@@ -16141,7 +16445,7 @@ paths:
     get:
       summary: Read the member’s current WhatsApp opt-in status
       description: "Returns the member’s current opt-in state (null when never opted in) + whether the toggle is available (WA enabled + number) + the deep-link/phrase (PENDING) or, while ACTIVE, Meta’s free-form window end (windowExpiresAt — not the opt-in’s end: an ACTIVE opt-in lasts until withdrawn)."
-      tags: *a93
+      tags: *a97
       responses:
         "200":
           description: Opt-in status
@@ -16158,7 +16462,7 @@ paths:
     delete:
       summary: Revoke the member’s active WhatsApp opt-in (independently revocable)
       description: "Member-initiated withdrawal — ends every WhatsApp yes the member gave: the ACTIVE opt-in (if any) is revoked and every open whatsapp_opt_in consent row is revoked, disabling WA delivery immediately and touching ONLY the whatsapp_opt_in consent. 409 only when there is nothing to end: no ACTIVE opt-in and no open whatsapp_opt_in consent. Re-opt-in requires a new WhatsApp message (no inferred re-consent)."
-      tags: *a93
+      tags: *a97
       responses:
         "200":
           description: Opt-in revoked
@@ -16182,7 +16486,7 @@ paths:
     get:
       summary: Read the member’s chosen app language and their Pariwar’s default
       description: Returns the member’s own recorded choice (null until their first explicit change in the app) and the Pariwar’s default language (informational — the app shows Hindi until the member picks). A read ⛔ records anything. 503 when the Pariwar has no passport; 409 when the session member has no row in the Pariwar.
-      tags: &a94
+      tags: &a98
         - member-language
       responses:
         "200":
@@ -16212,7 +16516,7 @@ paths:
     put:
       summary: Record the member’s explicit choice of app language
       description: Records the language the member CHOSE in the app — sent ONLY on an explicit change (never on first launch, never from the device language). The neighbours’ text and its WhatsApp reminder then go in it. Writes and audits ONLY when the value changes (a repeat is the same state — no Idempotency-Key). Rate-limited per member.
-      tags: *a94
+      tags: *a98
       requestBody:
         required: true
         content:
@@ -16260,7 +16564,7 @@ paths:
     post:
       summary: Send a WhatsApp code to the member’s registered number (at most two per request)
       description: "For a member signing up whose WhatsApp is on another phone: sends a 6-digit code (a Meta authentication template) to the REGISTERED number only (the body is empty), while the member has a PENDING opt-in, is still signing up, and has never had a WhatsApp yes ended. At most two counted codes per request, 60 s apart. 409 refusals (channel_unavailable, not_pending, already_active, code_not_offered, code_limit_reached, code_resend_too_soon); 502 code_send_failed; 503 code_unavailable (the code route is not set up). Every error carries WaOptInCodeErrorDetails. Per-member rate limited."
-      tags: *a93
+      tags: *a97
       requestBody:
         required: true
         content:
@@ -16314,7 +16618,7 @@ paths:
     post:
       summary: Type the WhatsApp code back — a correct code switches WhatsApp messages on
       description: "Checks a 6-digit code against every live code of the member’s PENDING request (two tries per code). Correct: the same whatsapp_opt_in consent row and PENDING → ACTIVE transition as the member’s own WhatsApp message. 409 wa_opt_in.code_wrong (tries are spent and committed), wa_opt_in.code_no_longer_valid, wa_opt_in.already_active, wa_opt_in.not_pending, wa_opt_in.invalid_state. A code never signs the member in. Per-member rate limited."
-      tags: *a93
+      tags: *a97
       requestBody:
         required: true
         content:
@@ -16356,7 +16660,7 @@ paths:
     post:
       summary: Trustee force opt-out of a member’s WhatsApp opt-in (admin_action)
       description: "Scoped-admin force opt-out of a member’s WhatsApp opt-in (trustee defensibility) — ends every yes the member gave (the ACTIVE opt-in, if any, and every open whatsapp_opt_in consent row). Gated by the existing member.moderate permission [requireAdminSession, scopeResolutionHook, requirePermissionHook(member.moderate)] — 401 no session, 403 no permission. 409 only when there is nothing to end: no ACTIVE opt-in and no open whatsapp_opt_in consent."
-      tags: *a93
+      tags: *a97
       parameters:
         - schema:
             type: string
@@ -16399,7 +16703,7 @@ paths:
     post:
       summary: Mint (or re-use) a PENDING Telegram opt-in → t.me `/start` deep-link
       description: Mints a PENDING opt-in for the authenticated member with a unique verification code, and returns a https://t.me/<bot>?start=<code> deep-link. Tapping it opens the bot and sends `/start <code>`. A re-tap re-uses the outstanding PENDING. 409 when the Pariwar has Telegram disabled / no bot. The bot `/start` is matched by the tg-webhook-processor worker, which advances the opt-in to ACTIVE.
-      tags: &a95
+      tags: &a99
         - telegram-opt-in
       responses:
         "200":
@@ -16423,7 +16727,7 @@ paths:
     get:
       summary: Read the member’s current Telegram opt-in status
       description: Returns the member’s current opt-in state (null when never opted in) + whether the toggle is available (Telegram enabled + bot) + the `/start` deep-link (PENDING only).
-      tags: *a95
+      tags: *a99
       responses:
         "200":
           description: Opt-in status
@@ -16441,7 +16745,7 @@ paths:
     post:
       summary: Revoke the member’s active Telegram opt-in (independently revocable)
       description: Member-initiated revocation of an ACTIVE opt-in — disables Telegram delivery immediately, touching ONLY the telegram_opt_in consent. 409 when there is no ACTIVE opt-in. Re-opt-in requires a new bot `/start` interaction (no inferred re-consent).
-      tags: *a95
+      tags: *a99
       responses:
         "200":
           description: Opt-in revoked
@@ -16695,7 +16999,7 @@ paths:
     get:
       summary: Read the per-Pariwar WhatsApp Business config (toggle, number, credential NAME, graph version)
       description: Returns the Pariwar's WA Business config singleton (zero-config defaults when none exists yet). The access-token field is a Secret-Manager NAME (a pointer), never the token value. Requires pariwar.configure_channels at pariwar scope.
-      tags: &a96
+      tags: &a100
         - channel-config
       parameters:
         - schema:
@@ -16726,7 +17030,7 @@ paths:
     put:
       summary: Upsert the per-Pariwar WhatsApp Business config (audited)
       description: Upserts the Pariwar's WA Business config singleton (the FR-72 admin toggle + number + credential NAME + graph version). Audited via the hash-chain writer; the resolved token value never appears. Requires pariwar.configure_channels at pariwar scope.
-      tags: *a96
+      tags: *a100
       parameters:
         - schema:
             type: string
@@ -16769,7 +17073,7 @@ paths:
     get:
       summary: List the per-category WhatsApp UTILITY template mapping
       description: Returns the Pariwar's per-(alert_category) UTILITY template mapping (name, language, approval status). A category with no `approved` row is not WA-eligible. Requires pariwar.configure_channels.
-      tags: *a96
+      tags: *a100
       parameters:
         - schema:
             type: string
@@ -16799,7 +17103,7 @@ paths:
     put:
       summary: Upsert one category’s WhatsApp UTILITY template mapping (audited)
       description: Upserts one (alert_category) → UTILITY template mapping (Meta-registered name + language + approval status). Audited. Requires pariwar.configure_channels at pariwar scope.
-      tags: *a96
+      tags: *a100
       parameters:
         - schema:
             type: string
@@ -16848,7 +17152,7 @@ paths:
     get:
       summary: Read the per-Pariwar Telegram Bot config (zero-config defaults when unprovisioned)
       description: Returns the Telegram config singleton (the FR-58C v1 `enabled` flag, bot username, + the bot-token / webhook-secret-token Secret-Manager NAME pointers — never the values). Requires pariwar.configure_channels.
-      tags: *a96
+      tags: *a100
       parameters:
         - schema:
             type: string
@@ -16878,7 +17182,7 @@ paths:
     put:
       summary: Upsert the per-Pariwar Telegram Bot config (audited)
       description: Upserts the Telegram config singleton (the FR-58C v1 `enabled` flag, bot username, + the two Secret-Manager NAME pointers — the resolved token values NEVER appear here or in the audit). Audited. Requires pariwar.configure_channels at pariwar scope.
-      tags: *a96
+      tags: *a100
       parameters:
         - schema:
             type: string
@@ -16921,7 +17225,7 @@ paths:
     get:
       summary: Read the Pariwar's announcement channels config (OFF defaults when none exists)
       description: Returns the "channels live" switch (starts OFF), the Telegram channel id and the two invite links. The Pariwar's bot credential is never carried. Requires pariwar.configure_channels at pariwar scope.
-      tags: &a97
+      tags: &a101
         - announcement-channels
       parameters:
         - schema:
@@ -16952,7 +17256,7 @@ paths:
     put:
       summary: Upsert the Pariwar's announcement channels config (audited)
       description: Upserts the "channels live" switch, the Telegram channel id and the two invite links (a Telegram link and the channel id are set together). Audited with a compensating record. Requires pariwar.configure_channels at pariwar scope.
-      tags: *a97
+      tags: *a101
       parameters:
         - schema:
             type: string
@@ -16995,7 +17299,7 @@ paths:
     get:
       summary: The Pariwar's pool openings and last days of the last 15 days, with each one's Telegram state
       description: Lists each pool opening and each cycle's last day of the last 15 days with its Telegram post state ("not_attempted" when none was recorded) and — only while the switch is on — the bilingual words to post to the WhatsApp Channel by hand. An audited read. Requires pariwar.configure_channels at pariwar scope.
-      tags: *a97
+      tags: *a101
       parameters:
         - schema:
             type: string
@@ -17026,7 +17330,7 @@ paths:
     get:
       summary: The links to the member's own Pariwar's announcement channels
       description: Both links are null while the channels are switched off. The Telegram link is returned only when the channel id and the Pariwar's bot are configured. Member-session-gated.
-      tags: *a97
+      tags: *a101
       responses:
         "200":
           description: Announcement channel links
@@ -17044,7 +17348,7 @@ paths:
     post:
       summary: Declare degraded mode (the AR-20 cycle-open SMS bridge; audited)
       description: "Declares degraded mode for the Pariwar. While it is active, each cycle that opens texts every member assigned to a pool in it, once, in their language (the cycle-open SMS bridge): the text goes first, with the app / WhatsApp notification as the fallback; a member who cannot be texted still gets the app and WhatsApp notification. No text is sent until the bridge text templates are approved, nor while the Trust-wide bridge text switch is off (it starts off). Members whose death has been reported are not texted. A cycle that opened before the declaration is not affected; revoking does not stop texts for a cycle that opened while it was active. Auto-revokes any currently-active declaration (single-active-per-Pariwar). effectiveFrom cannot be backdated (NO BACKDATING). Audited. Requires pariwar.declare_degraded_mode at pariwar scope."
-      tags: &a98
+      tags: &a102
         - degraded-mode
       parameters:
         - schema:
@@ -17088,7 +17392,7 @@ paths:
     post:
       summary: Manually revoke a degraded-mode declaration (idempotent; audited)
       description: Revokes the identified declaration (a state transition, not a delete). Idempotent — revoking an already-revoked/expired row is a no-op. Audited. Requires pariwar.declare_degraded_mode at pariwar scope.
-      tags: *a98
+      tags: *a102
       parameters:
         - schema:
             type: string
@@ -17125,7 +17429,7 @@ paths:
     get:
       summary: Read the currently-active degraded-mode declaration (the banner read)
       description: Returns the currently-active degraded-mode declaration for the Pariwar, or null when none is active. "Active" is computed (revoked_at IS NULL AND effective_from<=now AND (expires_at IS NULL OR expires_at>now)). Requires pariwar.declare_degraded_mode at pariwar scope.
-      tags: *a98
+      tags: *a102
       parameters:
         - schema:
             type: string
@@ -17152,11 +17456,283 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/p/{pariwarId}/admin/disaster-windows:
+    post:
+      summary: Propose a disaster window (the first of two signatures; audited)
+      description: "Proposes a window: a label, effective_from (now − 5 min … now + 30 days; defaults to now), 1–12 months, a monthly claim cap (1–500) and a reason. It is NOT active until a DIFFERENT account confirms it. One pending proposal per Pariwar; a proposal unconfirmed after 7 days can no longer be confirmed. A disaster window only paces the cycle-freeze commit: under it the commit takes at most N approved claims per IST month and the rest stay approved for a later month. It never approves a claim, skips a check, touches an amount or turns off an audit line. Requires disaster.declare at pariwar scope and a fresh step-up (disaster_window_declare). Audited."
+      tags: &a103
+        - disaster-window
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: pariwarId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DisasterWindowProposeRequest"
+      responses:
+        "200":
+          description: Proposed (pending)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DisasterWindowResponse"
+        "400":
+          description: A field is out of range (disaster_window.invalid)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden — requires disaster.declare at pariwar scope (only super_admin until the Trustee Panel rules) and a fresh step-up
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: A proposal is already pending (disaster_window.pending_exists)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    get:
+      summary: List the Pariwar's disaster windows (newest first; bounded)
+      description: "The history: every proposal with its status and signatures. Requires disaster.declare at pariwar scope."
+      tags: *a103
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: pariwarId
+          in: path
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          required: false
+          name: limit
+          in: query
+      responses:
+        "200":
+          description: The windows
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DisasterWindowListResponse"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden — requires disaster.declare at pariwar scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/p/{pariwarId}/admin/disaster-windows/{windowId}/confirm:
+    post:
+      summary: Confirm a proposed disaster window by a different account (activates it; audited)
+      description: "The second signature — the window becomes active. The database refuses a second signature by the same account. Any window still running at the new start is ended then (superseded), so at most one window applies at any instant. A disaster window only paces the cycle-freeze commit: under it the commit takes at most N approved claims per IST month and the rest stay approved for a later month. It never approves a claim, skips a check, touches an amount or turns off an audit line. Requires disaster.declare at pariwar scope and a fresh step-up (disaster_window_declare). Audited."
+      tags: *a103
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: pariwarId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: windowId
+          in: path
+      responses:
+        "200":
+          description: Confirmed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DisasterWindowResponse"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden — requires disaster.declare at pariwar scope (only super_admin until the Trustee Panel rules) and a fresh step-up
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No such window in this Pariwar
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Same signer, not pending, or the proposal is stale
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/p/{pariwarId}/admin/disaster-windows/{windowId}/withdraw:
+    post:
+      summary: Withdraw a pending disaster-window proposal (audited)
+      description: "Withdraws a proposal that has not been confirmed. A disaster window only paces the cycle-freeze commit: under it the commit takes at most N approved claims per IST month and the rest stay approved for a later month. It never approves a claim, skips a check, touches an amount or turns off an audit line. Requires disaster.declare at pariwar scope and a fresh step-up (disaster_window_declare). Audited."
+      tags: *a103
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: pariwarId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: windowId
+          in: path
+      responses:
+        "200":
+          description: Withdrawn
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DisasterWindowResponse"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden — requires disaster.declare at pariwar scope (only super_admin until the Trustee Panel rules) and a fresh step-up
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No such window in this Pariwar
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Not a pending proposal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/p/{pariwarId}/admin/disaster-windows/{windowId}/end:
+    post:
+      summary: End an active disaster window early (one holder + a reason; audited)
+      description: "Ends a confirmed window now (an interim rule — who may end a window is before the Trustee Panel). A window whose end is already set (ended, or scheduled by a successor) is refused. A disaster window only paces the cycle-freeze commit: under it the commit takes at most N approved claims per IST month and the rest stay approved for a later month. It never approves a claim, skips a check, touches an amount or turns off an audit line. Requires disaster.declare at pariwar scope and a fresh step-up (disaster_window_declare). Audited."
+      tags: *a103
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: pariwarId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: windowId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DisasterWindowEndRequest"
+      responses:
+        "200":
+          description: Ended
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DisasterWindowResponse"
+        "400":
+          description: The reason is out of range
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden — requires disaster.declare at pariwar scope (only super_admin until the Trustee Panel rules) and a fresh step-up
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No such window in this Pariwar
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Not active, or its end is already set
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/admin/disaster-windows/active:
+    get:
+      summary: The active disaster windows the signed-in admin may see (the admin banner)
+      description: "Actor-scoped: a global holder of disaster.declare or cycle.freeze sees every Pariwar's active window; a holder at a Pariwar sees that Pariwar's; anyone else gets an empty list (never a 403 — it is read on every admin page). Bounded."
+      tags: *a103
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+          required: false
+          name: limit
+          in: query
+      responses:
+        "200":
+          description: The active windows
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DisasterWindowActiveListResponse"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /api/v1/admin/degraded-mode/bridge-switch:
     get:
       summary: Read the degraded-mode bridge text switch (Trust-wide)
       description: Whether the degraded-mode cycle-open SMS bridge may text members (Trust-wide; created OFF), and the change that set it. Readable by anyone holding pariwar.declare_degraded_mode in any Pariwar, or globally.
-      tags: *a98
+      tags: *a102
       responses:
         "200":
           description: The switch
@@ -17179,7 +17755,7 @@ paths:
     post:
       summary: Turn the degraded-mode bridge text on or off for every Pariwar (Super Admin; audited)
       description: "Sets the Trust-wide switch with a required reason; appends one history row per change (append-only). Asking for the state it already has changes nothing and is refused with 409 degraded_mode.bridge_switch.already_in_state (no history row, no audit line); losing a race to a concurrent change is 409 degraded_mode.bridge_switch.concurrent_change. Off: no bridge text is tried and the push → WhatsApp ladder runs. Requires degraded_mode.switch_bridge_sms at global scope (super_admin only)."
-      tags: *a98
+      tags: *a102
       requestBody:
         required: true
         content:
@@ -17221,7 +17797,7 @@ paths:
     get:
       summary: Read the Pariwar's directory-publication kill-switch state
       description: "Returns whether the Pariwar's public Member Directory is published, plus the last-changing admin display name, rationale and timestamp. `configured: false` means no row was ever written (the default-enabled posture) and is reported EXPLICITLY — an unconfigured Pariwar and a deliberately re-enabled one are different facts. Requires pariwar.manage_directory_publication at pariwar scope."
-      tags: &a99
+      tags: &a104
         - directory-publication
       parameters:
         - schema:
@@ -17252,7 +17828,7 @@ paths:
     put:
       summary: Flip the Pariwar's directory-publication kill switch (rationale required; audited)
       description: "Publishes or unpublishes the Pariwar's public Member Directory. Moves in BOTH directions. A non-empty rationale is REQUIRED and is rejected at the contract boundary with a 400 when absent. The acting admin's display name is resolved SERVER-SIDE from users.display_name and is never accepted from the caller. Writes a §1.5 hash-chain audit line covering the same transaction as the state change. The effect is NOT instantaneous on the public surface: /members is edge-cached with s-maxage=300, so warm PoPs keep serving the prior state, per page number, until those entries expire. Requires pariwar.manage_directory_publication at pariwar scope."
-      tags: *a99
+      tags: *a104
       parameters:
         - schema:
             type: string
@@ -17301,7 +17877,7 @@ paths:
     get:
       summary: Read the Pariwar's nominee-bank masking schedule
       description: "Returns the masking setting recorded for the Pariwar's nominee bank details, plus the last-changing admin display name, rationale, effective-from instant and schedule version. `configured: false` means NO schedule row was ever written, which under Decision 2026-09-02-179 cl.1 (D8-default) resolves FAIL-OPEN. That is reported EXPLICITLY: an unconfigured Pariwar and a Trust that deliberately chose a long window are different facts. ⚠ As of Story 11b.11 (`2026-09-04-190` cl.1) this setting has NO PUBLIC CONSUMER — the public Sahyog Vivran page no longer renders nominee bank coordinates at all, so this schedule governs nothing currently visible; it is retained dormant, not live. Requires pariwar.manage_nominee_bank_masking at pariwar scope."
-      tags: &a100
+      tags: &a105
         - nominee-bank-masking
       parameters:
         - schema:
@@ -17332,7 +17908,7 @@ paths:
     put:
       summary: Set the Pariwar's nominee-bank masking schedule (rationale required; audited)
       description: "Sets how long the Pariwar's nominee bank details stay publicly visible after a Sahyog Drive closes — 2026-08-28-160 cl.10(c)'s three settings: 0 days (mask immediately), N days, or permanent masking. Moves in EVERY direction: cl.10(c) requires the knob stay reversible and re-configurable, and there is no \"already masked, cannot unmask\" branch. The prior window is CLOSED and a new one opened, so every superseded window survives as a governance trail. A non-empty rationale is REQUIRED and is rejected at the contract boundary with a 400 when absent. The acting admin's display name is resolved SERVER-SIDE from users.display_name and is never accepted from the caller, and the effective-from instant is the SERVER's — a caller-supplied one would allow back-dating a window. Writes a §1.5 hash-chain audit line covering the same transaction as the change. ⚠ As of Story 11b.11 (`2026-09-04-190` cl.1) this schedule has NO PUBLIC CONSUMER: the public Sahyog Vivran page never renders nominee bank coordinates, masked or otherwise, so a change here is not reflected on any public surface — it is retained dormant pending a future consumer. Requires pariwar.manage_nominee_bank_masking at pariwar scope."
-      tags: *a100
+      tags: *a105
       parameters:
         - schema:
             type: string
@@ -17381,7 +17957,7 @@ paths:
     get:
       summary: Read the Pariwar's drive target
       description: "Returns the whole-rupee target recorded for the Pariwar's Sahyog Drives, plus the last-changing admin display name, rationale, effective-from instant and schedule version. `configured: false` means NO target has ever been set — a different fact from a Pariwar that set a small target, which is why it is reported explicitly rather than inferred from a null. NOTE (2026-09-07): this description previously said `configured: false` renders as NO progress bar at all. That is SUPERSEDED and is recorded rather than removed — the public bar's denominator is the pool's assignee count, so a roster always exists and the bar always renders (Decision 2026-09-07-204 cl.1). The successor rule is narrower: no public reveal means no expected figure, and that turns on the visibility record, not on this flag. The `version` returned here MUST be echoed back as `expectedVersion` on the next PUT (Decision 2026-09-05-201 cl.4/cl.5). The target is NOT shown to members or the public in any state (Decision 2026-09-04-190 cl.7(b)); revealing it is a separate, super_admin-only act on a separate resource. Requires pariwar.manage_drive_target at pariwar scope."
-      tags: &a101
+      tags: &a106
         - drive-target
       parameters:
         - schema:
@@ -17418,7 +17994,7 @@ paths:
     put:
       summary: Set the Pariwar's drive target (rationale + expectedVersion required; audited)
       description: "Sets the whole-rupee figure the Pariwar's drives aim to raise. The prior target is CLOSED and a new one opened, so every superseded target survives as a governance trail. The target must be a whole number of rupees, STRICTLY GREATER THAN ZERO (0 is a different state from \"no target set\", which is the absence of a schedule row) and within the data-sanity ceiling. NOTE (2026-09-07): TWO statements previously here are SUPERSEDED and are recorded rather than removed. (1) \"the SAME target for every drive in the Pariwar (Decision 2026-09-04-189 cl.2(d))\" — the public expected figure is now DERIVED per drive from that pool's assignee count and fixed amount, so cl.2(d) is superseded as to the VALUE (Decision 2026-09-07-204 cl.2). (2) \"Story 11b.14 divides by it, so 0 is a division by zero\" — the public progress bar measures contributors and never divides by this target (cl.1). This schedule consequently has NO public consumer; it is retained, not deleted, and must not be described as a live control until it has one. A non-empty rationale is REQUIRED and is rejected at the contract boundary with a 400 when absent. `expectedVersion` is REQUIRED and nullable (null = \"I believe this Pariwar has no target yet\"): a mismatch means someone else changed the target since you read it, and returns 409 rather than silently overwriting their change with your rationale attached. An optional `Idempotency-Key` header is evaluated BEFORE that version check — never after: reversed, a legitimate retry after a timeout would carry a stale version and be told \"someone else changed this\" when the someone was itself. The acting admin's display name is resolved SERVER-SIDE from users.display_name and is never accepted from the caller, and the effective-from instant is the SERVER's. Writes a §1.5 hash-chain audit line, written on a separate service connection and paired with a compensating entry if the change fails — NOT in the same transaction as the change itself. The line's id is recorded on the written row as its audit anchor. SETTING IS NEVER REVEALING: a newly set target stays hidden from members and the public until a super_admin reveals it on the separate visibility resource. Requires pariwar.manage_drive_target at pariwar scope."
-      tags: *a101
+      tags: *a106
       parameters:
         - schema:
             type: string
@@ -17485,7 +18061,7 @@ paths:
     get:
       summary: Read the Pariwar's drive-target reveal switches (super_admin only)
       description: "Returns the two INDEPENDENT reveal switches — reveal-to-members and reveal-to-public — plus the last-changing admin display name, rationale and update instant. `configured: false` means no reveal decision has ever been recorded, which resolves HIDDEN FROM EVERYONE (Decision 2026-09-04-190 cl.7(b)) — a fail-CLOSED default, and the operator is told which state they are looking at because \"nobody chose this\" and \"the Trust decided to hide it\" are different facts. This is a SEPARATE RESOURCE under a SEPARATE KEY on purpose: a pariwar_admin holds the target write key and is denied HERE, so the switches are visible only to a super_admin without any handler branching on the caller's role. Requires pariwar.manage_drive_target_visibility at pariwar scope (super_admin ONLY)."
-      tags: *a101
+      tags: *a106
       parameters:
         - schema:
             type: string
@@ -17521,7 +18097,7 @@ paths:
     put:
       summary: Set the Pariwar's drive-target reveal switches (super_admin only; audited)
       description: "Decides whether the Pariwar's drive target may be shown to members and/or to the unauthenticated public — a DISCLOSURE act, reserved to the Trust by Decision 2026-09-04-190 cl.7(c). The two switches are INDEPENDENT, not levels: three of the four combinations are accepted, and revealing to members without revealing publicly is the ordinary case. THE ONE REFUSED COMBINATION is public-revealed while members are hidden, which would show the unauthenticated internet more than a member of the Pariwar the figure belongs to (Decision 2026-09-04-189 cl.3); it returns 422 and is also refused by a database CHECK. A non-empty rationale is REQUIRED. This request CANNOT carry a target — a reveal can never change what is being revealed. Writes a §1.5 hash-chain audit line. Requires pariwar.manage_drive_target_visibility at pariwar scope (super_admin ONLY)."
-      tags: *a101
+      tags: *a106
       parameters:
         - schema:
             type: string
@@ -17588,7 +18164,7 @@ paths:
     post:
       summary: Signup medical disclosure — submit IMA disclosures + concealment-denial ack
       description: Submits 0..N IMA-listed conditions (zero is valid — most members disclose nothing) + the optional free-text additional context (both Tier-1 encrypted) with a MANDATORY concealment-denial acknowledgment (server rejects acknowledged !== true). Records a consent (medical_disclosure_ack, referencing niy.concealment.r14) via the audit-or-throw chain, APPENDS a disclosure row (append-only history — Epic 4 walks the full history), and emits member.medical_disclosed (a non-PII marker; count + ima_list_version + ack only). Requires a member session (no step-up at signup — Life Events adds it in 3.9).
-      tags: &a102
+      tags: &a107
         - member-medical
       requestBody:
         required: true
@@ -17624,7 +18200,7 @@ paths:
     get:
       summary: Signup medical disclosure — the latest disclosure status (NO PII echo-back)
       description: Returns the member's latest medical disclosure as a NON-PII summary (disclosedAt, imaListVersion, conditionCount, a presence flag for the free-text, ackLocale) + the total history count. NEVER the raw condition codes / free-text bytes (Tier-1 echo-back discipline). Requires a member session.
-      tags: *a102
+      tags: *a107
       responses:
         "200":
           description: Latest disclosure + history count
@@ -17642,7 +18218,7 @@ paths:
     get:
       summary: Signup medical disclosure — the IMA catalog + concealment-ack copy
       description: Returns the resolved IMA condition catalog (version = the niy.medical.ima-list clause_version_id + bilingual conditions) plus the concealment-ack copy (ackText.en / ackText.hi from niy.concealment.r14) the screen renders. Returns 503 when the registry is unprovisioned for the Pariwar (either clause absent). Requires a member session.
-      tags: *a102
+      tags: *a107
       responses:
         "200":
           description: IMA catalog + ack copy
@@ -17666,7 +18242,7 @@ paths:
     get:
       summary: Signup T&C — the current effective Terms & Conditions for the member’s Pariwar
       description: "Returns the current effective T&C version for the member’s Pariwar: the tcVersionId, the effective-from instant, the PRECOMPUTED sanitized HTML body (rendered once at write time — the screen emits it verbatim, no markdown render at read), and the echoed locale. Returns 503 when no effective T&C is provisioned for the Pariwar (a server-side gap, not a client error — the screen renders a graceful unavailable state). Requires a member session."
-      tags: &a103
+      tags: &a108
         - member-terms
       responses:
         "200":
@@ -17691,7 +18267,7 @@ paths:
     post:
       summary: Signup T&C — accept the current effective T&C (records a tc_acceptance consent)
       description: Records a tc_acceptance consent_records entry (consent_artifact_ref = the resolved tcVersionId, granted_via_actor = member_self) via the audit-or-throw chain (write the audit line FIRST, thread its id into recordConsent, all inside one member scope-tx; a compensating audit line is emitted on rollback). The effective version is resolved SERVER-SIDE (the client tcVersionId is an advisory staleness signal); if no effective T&C is resolvable the accept fails atomically (409, no orphan consent/audit). Requires a member session.
-      tags: *a103
+      tags: *a108
       requestBody:
         required: true
         content:
@@ -17727,7 +18303,7 @@ paths:
     get:
       summary: Signup — is a helper’s code already recorded for this member?
       description: Returns whether a 6-digit code from the person who helped the member register is already recorded (the signup step is skipped when it is). A read ⛔ records anything and says nothing about the code or its holder. Requires a member session.
-      tags: &a104
+      tags: &a109
         - member-signup
       responses:
         "200":
@@ -17745,7 +18321,7 @@ paths:
     post:
       summary: Signup — record the 6-digit code from the person who helped the member register
       description: Records the code once, while the member is signing up (pending-kyc / pending-fee), if someone in the member’s Pariwar (taken from the session, ⛔ the body) holds it. A known code is answered the same way whatever its holder’s standing; the answer names ⛔ holder. The same code again answers 200; a different code after one is recorded is refused 409. A code nobody holds is refused 422 and ⛔ stored. Rate-limited per member.
-      tags: *a104
+      tags: *a109
       requestBody:
         required: true
         content:
@@ -17799,7 +18375,7 @@ paths:
     post:
       summary: Signup fee — build the ₹110 Vyawastha Shulk UPI Intent URL
       description: Returns a SERVER-constructed UPI Intent URL (upi://pay?pa={trust VPA}&am={110}&cu=INR&tn=signup-shulk-{memberId}&tr=signup-{memberId}-{nonce}) — the VPA + amount are resolved server-side from config (never client-supplied). Echoes the `tr` idempotency nonce for the confirm step. 503 when the trust VPA is unconfigured (a server gap). Requires a member session.
-      tags: &a105
+      tags: &a110
         - member-vyawastha-shulk
       responses:
         "200":
@@ -17824,7 +18400,7 @@ paths:
     post:
       summary: Signup fee — self-attest the UTR → persist the receipt + the GATED lock-in transition
       description: "Persists a vyawastha_shulk_receipts row ALWAYS (AR-67 indefinite retention; idempotent on the `tr` — a re-confirm returns the existing receipt without a second insert or re-emit). ⛔ code is captured here (Story 3.15: a helper’s code is recorded at POST /api/v1/member/signup/assisted-code). Then evaluates the 5-condition lock-in gate (KYC + nominees + medical + T&C + the receipt); emits the joining event (pending-fee → lock-in) + member.lock_in_entered (with the FR-8 lock_in_days_at_join snapshot) ONLY when all five hold — the joining event is member.vyawastha_shulk_paid where the joining fee is required in the Pariwar (joining_fee_required on, or unreadable), and member.joining_submitted while it is optional (the default — a payer’s Confirm is their Submit; Story 3.17). Otherwise the receipt persists, no event fires, and `outstanding` names the incomplete step(s). 503 lock_in.policy_unavailable when the gate passes but niy.lock-in.policy is unprovisioned (receipt kept; idempotent re-confirm completes once provisioned). Requires a member session."
-      tags: *a105
+      tags: *a110
       requestBody:
         required: true
         content:
@@ -17866,7 +18442,7 @@ paths:
     get:
       summary: Signup fee — the member’s paid / lock-in status
       description: "Returns whether the member has paid (a receipt exists), validThrough — the member’s membership-year paid-through date (Story 3.19: counted from the later of the lock-in start and the identity-confirmed date; not a receipt’s own horizon; absent when there is no paid membership year yet), whether lock-in has been entered, any still-outstanding pre-payment steps, and (Story 3.17) feeOptional — true while the joining fee is optional in the member’s Pariwar (the default; also when the switch cannot be read). Requires a member session."
-      tags: *a105
+      tags: *a110
       responses:
         "200":
           description: Paid / lock-in status
@@ -17884,7 +18460,7 @@ paths:
     post:
       summary: Signup — finish joining WITHOUT paying, while the joining fee is optional (Story 3.17)
       description: '"Continue without paying". While the joining fee is optional in the member’s Pariwar (joining_fee_required off — the default), a pending-fee member whose four other lock-in gate conditions hold (KYC, nominees, medical, T&C) finishes joining with NO receipt: emits member.joining_submitted (pending-fee → lock-in) + member.lock_in_entered (the same FR-8 lock_in_days_at_join snapshot a payer gets). An unmet condition returns `outstanding` and the member stays pending-fee; a member already in lock-in or past answers lockInEntered:true with nothing emitted. 409 vyawastha_shulk.fee_required where the fee is required and the member has not yet joined (a member already in lock-in or past still gets 200, and a terminal member 409 vyawastha_shulk.member_terminal, whatever the switch says); 503 vyawastha_shulk.fee_switch_unavailable when the switch cannot be read (retryable, nothing written). Paying stays possible at any time. Requires a member session.'
-      tags: *a105
+      tags: *a110
       requestBody:
         required: true
         content:
@@ -17945,7 +18521,7 @@ paths:
     get:
       summary: Renewal — the canonical FR-12A vyawastha_shulk_status payload
       description: "Returns the renewal/validity status Epic 4’s Validity Service (FR-12A) consumes: paid_through (Story 3.19: the membership year’s paid-through date — the end of the last membership year the member’s payments cover; not a receipt’s own valid_through), days_until_lapse (ceil-clamped days to the paid_through + 91d grace-end/lapse boundary), in_renewal_grace (true iff the member’s state is active-in-grace), and grace_remaining_days. Computed live per request → within the ≤60s freshness invariant. Requires a member session."
-      tags: *a105
+      tags: *a110
       responses:
         "200":
           description: Renewal/validity status
@@ -17963,7 +18539,7 @@ paths:
     post:
       summary: Renewal — build the annual ₹ Vyawastha Shulk UPI Intent URL
       description: Identical to the signup intent (server-authoritative VPA + amount from config; `tr` idempotency nonce) but with a renewal `tn` grammar (renewal-shulk-{memberId}-{year}). Requires a member session. 503 when the trust VPA is unconfigured.
-      tags: *a105
+      tags: *a110
       responses:
         "200":
           description: UPI Intent URL + tr
@@ -17987,7 +18563,7 @@ paths:
     post:
       summary: Renewal — self-attest the UTR → persist the receipt + emit the renewal event
       description: "Persists a vyawastha_shulk_receipts row (server-stamped valid_through = now + 1 calendar year — the payment’s own record; the member’s paid-through date is the membership year’s (Story 3.19), so an early renewal pays the next membership year; idempotent on the `tr`) and emits member.vyawastha_shulk_paid (kind: renewal) in the same scope-tx. A renewing member is already post-lock-in, so there is NO lock-in gate and renewal NEVER re-applies lock-in (the reducer routes active-in-grace/lapsed-unpaid → active, and is identity from active). 409 when the member is in a terminal/pre-active state (renewal requires a post-lock-in member). Requires a member session."
-      tags: *a105
+      tags: *a110
       requestBody:
         required: true
         content:
@@ -19087,7 +19663,7 @@ paths:
     post:
       summary: Request a report export (scope-respecting, PII-masked; enqueues an async build)
       description: Authorizes the actor against the report template's own permission key at their resolved scope, inserts a pending report_exports row (idempotent per (actor, report_type, params_hash)), and enqueues a REPORT_EXPORT_BUILD job. The build runs off the request path; poll GET :id for status. Requires the template's permission key at the actor's scope (e.g. member.export_roster).
-      tags: &a106
+      tags: &a111
         - reports
       parameters:
         - schema:
@@ -19136,7 +19712,7 @@ paths:
     get:
       summary: List the actor's own report exports (newest-first, bounded)
       description: Returns the requestor's OWN report_exports rows only (actor-scoped, not tenant-wide), newest-first. Backs the admin console's export list so a page refresh does not lose knowledge of in-flight/ready exports.
-      tags: *a106
+      tags: *a111
       parameters:
         - schema:
             type: string
@@ -19161,7 +19737,7 @@ paths:
     get:
       summary: Poll a report export's status (pending → ready|failed)
       description: Returns the export's lifecycle metadata (status + timestamps + row count + a NON-PII failure code). NO artifact field — the bytes are streamed by the download route. 404 when not the requestor's export.
-      tags: *a106
+      tags: *a111
       parameters:
         - schema:
             type: string
@@ -19204,7 +19780,7 @@ paths:
     get:
       summary: Download a ready report export (one-time, 24h, authenticated stream)
       description: "Streams the envelope-decrypted artifact as text/csv or application/json (the format is the export's own). One-time: guards in order owned → not-consumed (410) → not-expired-status (410) → failed (409 `reports.build_failed`) → ready (409 `reports.not_ready`) → not-expired-window (410); consumed_at is stamped before streaming (a concurrent double-download loses → 410). The two 409 cases carry DISTINCT error codes so a client can tell a permanent build failure from a transient still-building state. NO response schema — the artifact bytes are streamed, never JSON-embedded (the R1 rule)."
-      tags: *a106
+      tags: *a111
       parameters:
         - schema:
             type: string
@@ -19255,7 +19831,7 @@ paths:
     get:
       summary: The cross-tenant feature-flag catalog (complete; no secret flags) — pariwar_admin+ or super_admin
       description: Returns EVERY registered flag resolved against the CROSS-TENANT tier — the global row if one is in force, else the code default. The listing is registry-driven, not row-driven, so a flag that has never been flipped still appears. Requires feature_flag.view, satisfied by holding it in ANY of the actor's own Pariwars (pariwar_admin+) or by a global grant (super_admin) — the catalog's data does not vary by tenant, so this is prd.md:892's "visible to Pariwar Admin role and above" read literally. GET /api/v1/p/{pariwarId}/feature-flags additionally shows each flag's effective resolution for one specific tenant, including any governing global row.
-      tags: &a107
+      tags: &a112
         - feature-flags
       responses:
         "200":
@@ -19280,7 +19856,7 @@ paths:
     post:
       summary: Flip a feature flag GLOBALLY (creates a new cross-tenant immutable version) — super_admin only
       description: "Publishes the next version row for this flag with `pariwar_id: null` — the cross-tenant tier that governs every Pariwar without its own override at once. Strictly higher-privilege than the catalog read (Decision 7's read/write key split), so this is super_admin-only regardless of who can view the catalog. Same immutability, rationale, and 409-on-race semantics as the per-Pariwar flip. Send an optional `Idempotency-Key` header to make a retried flip safe. NOTE: `effective_from` may not be in the future — scheduled flips are not supported."
-      tags: *a107
+      tags: *a112
       parameters:
         - schema:
             type: string
@@ -19340,7 +19916,7 @@ paths:
     get:
       summary: This Pariwar's effective feature flags (complete, with global-vs-override provenance)
       description: "Returns EVERY registered flag resolved for this tenant: its own override if one is in force, else the global row, else the code default — with `source` naming which tier answered. Requires feature_flag.view at the pariwar dimension."
-      tags: *a107
+      tags: *a112
       parameters:
         - schema:
             type: string
@@ -19371,7 +19947,7 @@ paths:
     get:
       summary: A flag's version history (newest first)
       description: The persisted immutable version rows governing this flag for this tenant (its own overrides plus the global rows). Version 1 is never listed — it is the code default, not a row. Requires feature_flag.view.
-      tags: *a107
+      tags: *a112
       parameters:
         - schema:
             type: string
@@ -19412,7 +19988,7 @@ paths:
     post:
       summary: Flip a feature flag for this Pariwar (creates a new immutable version)
       description: "Publishes the next version row for this flag in this tenant's scope. Prior rows are NEVER mutated (only their superseded_by_version forward-pointer), so historical flag states stay queryable for replay. `rationale` is REQUIRED and non-empty — FR-58C requires every flag change be audit-logged with actor + rationale, and a §1.5 hash-chain audit line is written on every flip. A concurrent double-flip loses the unique-constraint race and gets 409. Requires feature_flag.flip (narrower than feature_flag.view by design). A flag whose registry entry carries `flipAuthority: super_admin` (today `joining_fee_required`, Story 3.17 — Decision 2026-11-28-526; and `field_worker_people_list`, Story 13.3b — Decision 2026-12-08-564 Q3 A) may be flipped per Pariwar ONLY by a Super Admin (the same check as the global flip): a Pariwar Admin holding feature_flag.flip is refused 403 `feature_flag.super_admin_only` and nothing is written; every other flag is unchanged. Send an optional `Idempotency-Key` header to make a retried flip safe: a replay with the same key returns the original response instead of creating a second identical version. NOTE: `effective_from` may not be in the future — a flip takes effect immediately and scheduled flips are not supported."
-      tags: *a107
+      tags: *a112
       parameters:
         - schema:
             type: string
@@ -19478,7 +20054,7 @@ paths:
     get:
       summary: List the Pariwar's banners (newest-first, paginated, derived-display-state filterable)
       description: The `display_state` filter is a DERIVED state (draft | scheduled | live | expired | retracted) computed from the stored status plus the valid_from/valid_until window against the server's clock — it is never a stored column. `valid_from` is inclusive and `valid_until` exclusive.
-      tags: &a108
+      tags: &a113
         - banners
       parameters:
         - schema:
@@ -19509,7 +20085,7 @@ paths:
     post:
       summary: Create a banner draft
       description: Copy may be incomplete on a draft; all four copy fields become mandatory at publish. A popup MUST be dismissible (422 otherwise — enforced again by a DB CHECK), and the window must be non-empty (422 otherwise — likewise). A non-dismissible `banner` IS permitted.
-      tags: *a108
+      tags: *a113
       parameters:
         - schema:
             type: string
@@ -19557,7 +20133,7 @@ paths:
   /api/v1/p/{pariwarId}/banners/{bannerId}:
     get:
       summary: Read a single banner (admin)
-      tags: *a108
+      tags: *a113
       parameters:
         - schema:
             type: string
@@ -19599,7 +20175,7 @@ paths:
     patch:
       summary: Edit a banner (one unified edit; the server content hash decides whether a re-review is required)
       description: The server recomputes a content hash over the four member-visible copy fields. If the hash is UNCHANGED (e.g. extending valid_until, flipping display_once_per_member) the edit applies with no re-review and no revision bump, and every existing member dismissal stands. If the hash CHANGED on a PUBLISHED banner, a fresh NON-AUTHOR tone-review sign-off is required (409 otherwise), `revision` is bumped, and every prior dismissal stops suppressing — so the banner re-appears for members who had dismissed the earlier copy. On a draft, copy edits are free. A retracted banner is terminal and rejects every edit (409).
-      tags: *a108
+      tags: *a113
       parameters:
         - schema:
             type: string
@@ -19666,7 +20242,7 @@ paths:
     post:
       summary: Publish a banner draft (draft → published)
       description: "Publishing does NOT make the banner visible by itself — visibility is the read-time window. A published banner whose valid_from is in the future reads as `scheduled` and becomes visible when the clock passes it, with nothing running. Requires all four copy fields (422 otherwise) and a NON-AUTHOR tone-review sign-off: the publishing actor becomes the reviewer, so the banner's own author cannot publish it (409)."
-      tags: *a108
+      tags: *a113
       parameters:
         - schema:
             type: string
@@ -19727,7 +20303,7 @@ paths:
     post:
       summary: Retract a banner (draft → retracted as a discard, or published → retracted to pull it down)
       description: Terminal — a retracted banner is never member-visible again regardless of its window, and there is no un-retract.
-      tags: *a108
+      tags: *a113
       parameters:
         - schema:
             type: string
@@ -19782,7 +20358,7 @@ paths:
     get:
       summary: The member's currently visible banner + popup (RESOLVED server-side)
       description: "Returns AT MOST ONE banner and AT MOST ONE popup. Both may be present at once — the two display modes are independent lanes, so a popup never suppresses the strip. When several banners of one mode are simultaneously visible, the winner is chosen by a total, replayable order: severity (critical > warning > info), then valid_from descending, then banner_id ascending. Resolution happens on the server so every client agrees. Member-session-gated (no RBAC key); a `pariwarId` that does not match the member's own JWT is a 404, not a 403."
-      tags: *a108
+      tags: *a113
       parameters:
         - schema:
             type: string
@@ -19813,7 +20389,7 @@ paths:
     post:
       summary: Record the member's acknowledgement of a banner (dismissed, or an automatic display-once `shown`)
       description: "Persists server-side so a reinstall or a second device cannot resurrect a dismissed banner. The acted-on revision is read from the banner row, never client-supplied. IDEMPOTENT: a replayed dismiss is a clean no-op returning success, and the recorded revision only ever advances, so a stale replay cannot un-suppress a banner. A later copy revision re-surfaces the banner for members who had dismissed the earlier one."
-      tags: *a108
+      tags: *a113
       parameters:
         - schema:
             type: string
@@ -19862,7 +20438,7 @@ paths:
     get:
       summary: List the Pariwar's surveys (newest-first, paginated, derived-display-state filterable)
       description: The `display_state` filter is a DERIVED state (draft | scheduled | open | expired | closed) computed from the stored status plus the valid_from/valid_until window against the server's clock — it is never a stored column. `valid_from` is inclusive and `valid_until` exclusive.
-      tags: &a109
+      tags: &a114
         - surveys
       parameters:
         - schema:
@@ -19893,7 +20469,7 @@ paths:
     post:
       summary: Create a survey draft
       description: "Copy and questions may be incomplete on a draft; all four copy fields and at least one question become mandatory at publish. The window must be non-empty (422 otherwise — enforced again by a DB CHECK). The audience scope must be one that can resolve: `public` is REJECTED (422) because a survey has no unauthenticated respondent, and `role`/`cohort` are rejected because no member attribute exists to resolve them against."
-      tags: *a109
+      tags: *a114
       parameters:
         - schema:
             type: string
@@ -19941,7 +20517,7 @@ paths:
   /api/v1/p/{pariwarId}/surveys/{surveyId}:
     get:
       summary: Read a single survey (admin)
-      tags: *a109
+      tags: *a114
       parameters:
         - schema:
             type: string
@@ -19983,7 +20559,7 @@ paths:
     patch:
       summary: Edit a survey (a published survey may only have its valid_until EXTENDED)
       description: "On a DRAFT every field applies, re-validated. On a PUBLISHED survey the questionnaire, the response_threshold, the audience and the copy are FROZEN — a request touching any of them is a 409 naming the frozen field. The reason is that a response is an answer TO A QUESTION: change the question and every stored answer silently becomes an answer to something nobody asked. To ask something different, close this survey and publish a new one. The ONLY permitted post-publish mutation is EXTENDING valid_until; a shortening is a 422 pointing at `close`, which is the transition that exists for stopping collection. A closed survey is terminal and rejects every edit (409)."
-      tags: *a109
+      tags: *a114
       parameters:
         - schema:
             type: string
@@ -20050,7 +20626,7 @@ paths:
     post:
       summary: Publish a survey draft (draft → published)
       description: "Publishing does NOT open the survey by itself — openness is the read-time window. A published survey whose valid_from is in the future reads as `scheduled` and opens when the clock passes it, with nothing running. Requires all four copy fields and at least one question (422 otherwise) and a NON-AUTHOR tone-review sign-off: the publishing actor becomes the reviewer, so the survey's own author cannot publish it (409). The sign-off's content hash covers the copy AND the questionnaire, and since both are frozen from this moment it is a ONE-SHOT binding. Publishing also enqueues a member notification fan-out; a fan-out failure never rolls back the publish — the survey is published and the notification is retried."
-      tags: *a109
+      tags: *a114
       parameters:
         - schema:
             type: string
@@ -20111,7 +20687,7 @@ paths:
     post:
       summary: Close a survey (draft → closed as a discard, or published → closed to stop collecting)
       description: "TERMINAL — there is no reopen, deliberately: reopening would resume collecting answers into an aggregate an admin has already read and may have already quoted. To ask again, publish a new survey. Closing does not delete responses; a closed survey's aggregate stays readable."
-      tags: *a109
+      tags: *a114
       parameters:
         - schema:
             type: string
@@ -20166,7 +20742,7 @@ paths:
     get:
       summary: The survey's aggregate results (counts only — never who answered)
       description: 'Returns per-option selection counts for every choice question (every declared option appears, including at zero, so "nobody chose this" is distinguishable from "this option does not exist"), the total response count, and `threshold_met`. NO field in this response can carry a member identifier. `threshold_met` is INFORMATIONAL and tri-state: null when no threshold was authored (which must not render as "not met"), and even when set it gates nothing — a survey informs a decision and never makes one.'
-      tags: *a109
+      tags: *a114
       parameters:
         - schema:
             type: string
@@ -20209,7 +20785,7 @@ paths:
     get:
       summary: The free-text answers to one question, UNATTRIBUTED
       description: "Returns `{answer_text, submitted_at}` and nothing else: no member id, no row id, no question echo and no ordinal — a stable per-respondent ordinal would let two reads of two different questions be aligned row-for-row, reconstructing one member's whole submission. Ordered by submitted_at with no identifying tie-break, so answers submitted in the same instant have an unstable relative order across reads; that is the correct trade. Reading this writes an audit line carrying the survey id and the audited question, never the answer content and never a count either (the audit payload field is a one-way hash). Free-text answers are member-authored personal data and have no export path in v1."
-      tags: *a109
+      tags: *a114
       parameters:
         - schema:
             type: string
@@ -20258,7 +20834,7 @@ paths:
     get:
       summary: The member's open, in-audience surveys
       description: "Returns every survey that is open at the server's clock and whose audience contains this member, each carrying an `answered` flag. Surveys the member has ALREADY answered are returned with `answered: true` rather than filtered out — a member who answered yesterday must see that they did, not an empty list. Member-session-gated (no RBAC key); a `pariwarId` that does not match the member's own JWT is a 404, not a 403."
-      tags: *a109
+      tags: *a114
       parameters:
         - schema:
             type: string
@@ -20302,7 +20878,7 @@ paths:
     post:
       summary: Submit the member's response (ONE per member, final)
       description: "An idempotent INSERT, not an upsert: a second submission by the same member is a 409, and submission is FINAL. A member who submitted by mistake raises a helpdesk ticket — a human path that already exists and leaves a record. A replay carrying the SAME Idempotency-Key returns the original 201. Requires a Turnstile token and is rate-limited per member. Answering a survey that is not open at the server's clock is a 409: expiry is enforced on the write path, not merely hidden from the read. Every answer is validated against the survey's own questions, and a rejection names the offending question_id."
-      tags: *a109
+      tags: *a114
       parameters:
         - schema:
             type: string
@@ -20369,7 +20945,7 @@ paths:
     post:
       summary: "Suspend a member (moderation overlay: none → suspended)"
       description: "Records a suspension against the member with a registry reason code and a MANDATORY free-text rationale (stored Tier-1 encrypted; it never appears on any response, event payload or audit line). Moderation is an event-derived OVERLAY orthogonal to the member lifecycle — `members.state` is NOT touched. The member stops being covered for support (`is_valid` becomes false, which is the entire enforcement surface: pool assignment and claim eligibility inherit it), every session is revoked, and the member is notified. The member can STILL sign in — deliberately, so they can read the explanation and reach the appeal path. Step-up required (`member_moderation_suspend`)."
-      tags: &a110
+      tags: &a115
         - member-moderation
       parameters:
         - schema:
@@ -20431,7 +21007,7 @@ paths:
     post:
       summary: "Terminate a member (moderation overlay: suspended → terminated)"
       description: "Legal ONLY from `suspended` — FR-56 routes termination THROUGH suspension, so the harshest, rejoin-locking action can never be a single click; terminating an unmoderated member is a 409. Sets a 12-month rejoin lock (FR-6): a signup under the same identity is refused until `rejoin_permitted_at`. Revokes every session and notifies the member, who can still sign in. Step-up required (`member_moderation_terminate`) — an elevation minted for suspend or restore does NOT satisfy it."
-      tags: *a110
+      tags: *a115
       parameters:
         - schema:
             type: string
@@ -20492,7 +21068,7 @@ paths:
     post:
       summary: "Restore a member (moderation overlay: suspended | terminated → none)"
       description: Clears the moderation standing. The member is covered for support again (`is_valid` returns to true) and any 12-month rejoin lock is lifted — the signup guard reads the CURRENT standing, not the presence of a historical termination. Restore does NOT re-mint sessions; the member simply signs in normally. Uses the RESTORE reason-code family (a moderation code is a 422 here). Step-up required (`member_moderation_restore`).
-      tags: *a110
+      tags: *a115
       parameters:
         - schema:
             type: string
@@ -20553,7 +21129,7 @@ paths:
     get:
       summary: A member's current moderation standing + paginated history
       description: The standing is DERIVED by folding the member's moderation events — it is never a stored column. `legal_actions` is computed server-side from the same legality reducer the write path uses, so a console can drive button enablement without re-implementing any rule. ⚠ Neither the standing nor any history entry carries the rationale or its ciphertext.
-      tags: *a110
+      tags: *a115
       parameters:
         - schema:
             type: string
@@ -20609,7 +21185,7 @@ paths:
     get:
       summary: Decrypt ONE moderation action's free-text rationale
       description: 'The single exception to "the rationale never leaves the DB": a per-action, decrypt-on-demand read behind the same `member.moderate` gate as every other field on this surface — never a list, and no separate capability. Fail-soft on a CORRUPT/ROTATED STORED ENVELOPE: `rationale` is `null` rather than a 500. A KMS/key-service outage is deliberately NOT collapsed into that null — it returns 503, so an auditor can never mistake "temporarily undecryptable" for "no rationale was ever recorded".'
-      tags: *a110
+      tags: *a115
       parameters:
         - schema:
             type: string
@@ -20664,7 +21240,7 @@ paths:
     post:
       summary: Append a SUPPORTING ground to an existing moderation decision
       description: A LATER FINDING ATTACHES; it never rewrites (AC9). Records an append-only supporting ground against an existing decision, optionally superseding an earlier supporting ground — the PRIMARY ground is not reachable here and can never be superseded or replaced (structurally immutable by construction). Step-up gated (`member_moderation_append_ground`), a FOURTH context distinct from suspend/terminate/restore, so an elevation minted for one of those three can never be spent on appending a finding, and vice versa.
-      tags: *a110
+      tags: *a115
       parameters:
         - schema:
             type: string
@@ -20737,7 +21313,7 @@ paths:
     get:
       summary: The Pariwar's currently-moderated members
       description: "Members whose CURRENT standing is `suspended` or `terminated`, newest-action-first, paginated. Restored members drop out. Carries no rationale. NOTE: moderation items carry NO deadline and NO severity — a consumer cannot sort them by deadline-proximity."
-      tags: *a110
+      tags: *a115
       parameters:
         - schema:
             type: string
@@ -20781,7 +21357,7 @@ paths:
     get:
       summary: The full frozen moderation reason-code registry
       description: "All 10 codes (7 moderation grounds + 3 restore grounds), always — not paginated (Decision 3: the registry is code-level and frozen, never a per-Pariwar-growing list). The ONE source both the server's `appliesTo` 422 and the admin dropdown read."
-      tags: *a110
+      tags: *a115
       parameters:
         - schema:
             type: string
@@ -20812,7 +21388,7 @@ paths:
     get:
       summary: The member's own appeal context (member, in-portal)
       description: "What the member's appeal screen needs to render itself honestly, in one read: which moderation acts they may appeal RIGHT NOW (already filtered to acts with no open appeal, so the screen can show the one-open-at-a-time state without first earning a 409), plus their own appeals newest-first. ⚠ This read exists because the validity payload derives moderation standing from `specialFlags` and carries NO moderation-action id, while §8.8 identifies an appeal BY the act's §8.6 record. ⛔ The alternative — letting the server infer the act from the member's current standing — was rejected: an inferred subject on a governance write is the shape that lets a member appeal something other than what they were shown. ⛔ Carries no Tier-1 text."
-      tags: *a110
+      tags: *a115
       parameters:
         - schema:
             type: string
@@ -20842,7 +21418,7 @@ paths:
     post:
       summary: File an appeal against a moderation act (member, in-portal)
       description: "The MEMBER's own act under Niyamavali §8.8. Member-session gated; Turnstile (`x-turnstile-token`) and `Idempotency-Key` ride HEADERS, not the body. The member is the SESSION — there is no `member_id` field, deliberately. Appealable from suspension OR termination, with NO deadline (§8.8: \"no time limit runs against a member's right to appeal\"). Only ONE appeal against a given moderation act may be open at a time, but the right is NOT exhausted: once an appeal is determined a further appeal against the same act may be filed. Filing has NO SUSPENSIVE EFFECT — a suspended member remains suspended and a terminated member's access does not return. The grounds are stored Tier-1 encrypted and never appear on this response, on any event payload, or on any audit line."
-      tags: *a110
+      tags: *a115
       parameters:
         - schema:
             type: string
@@ -20903,7 +21479,7 @@ paths:
     post:
       summary: Record a member's appeal taken by helpline (operator, off-portal)
       description: "THE ARM THAT SURVIVES THE END OF AUTHENTICATED ACCESS. §8.8: \"the right to appeal does not depend on the access that termination removes.\" With `termination_access_block` enabled a terminated member holds no session at all, and this is the only route left to them. Gated on `helpdesk.create` — ⛔ NOT on `member.data_rights` (filing an appeal is not executing a DPDPA right) and ⛔ NOT on `member.moderate` (which would let the authority that sanctions a member also file their appeal). `helpdesk_ticket_id` is REQUIRED here and enforced by a DB CHECK: the ruling places the off-portal process ON a helpdesk ticket. The operator RECORDS the act; the event attributes it to the MEMBER, because the appeal is the member's own."
-      tags: *a110
+      tags: *a115
       parameters:
         - schema:
             type: string
@@ -20958,7 +21534,7 @@ paths:
     get:
       summary: The open moderation-appeal queue (Trustee Panel)
       description: "THE SURFACE ON WHICH A FILED APPEAL IS ACTUALLY FOUND. This is not a convenience read: the Trustee Panel holds NO helpdesk capability at all and helpdesk `routed_to_role` is advisory and inert, so no operator queue can ever surface an appeal to the Panel. Without this list an appeal would be reachable only by direct link — a complete record nobody can find. Open appeals in the caller's scope, oldest filing first. ⛔ Carries NO Tier-1 text."
-      tags: *a110
+      tags: *a115
       parameters:
         - schema:
             type: string
@@ -20996,7 +21572,7 @@ paths:
     get:
       summary: One moderation appeal, with both Tier-1 fields decrypted
       description: The single-item decrypt-on-demand read — the ONLY surface that ever carries the member's grounds or the adjudicator's reasoned outcome, behind the same gate as the determination (the `ModerationRationale` precedent). `grounds` / `reasoned_outcome` are null on a corrupt or rotated envelope (a per-row fact); a key-service outage answers 503 instead, so an unreachable KMS can never masquerade as a member who appealed and said nothing.
-      tags: *a110
+      tags: *a115
       parameters:
         - schema:
             type: string
@@ -21045,7 +21621,7 @@ paths:
     post:
       summary: Determine a moderation appeal (Trustee Panel)
       description: 'Records the §8.8 determination: `upheld` or `allowed`, and NOTHING ELSE — there is deliberately no third "varied" outcome, because a lesser sanction is a FRESH moderation act with its own ground, its own record and its own right of appeal. A REASONED OUTCOME is mandatory (stored Tier-1; never on an event payload or an audit line). Gated on `member.decide_moderation_appeal` — a SEPARATE key from `member.moderate`, because `member.moderate` is held by both pariwar_admin and the Trustee Panel and so cannot distinguish the appellate authority from the deciding one. Step-up required (`member_moderation_appeal`). ⭐ HOLDING THE KEY IS NOT SUFFICIENT: §8.8 requires the appeal be heard by a Panel member who did not take part in the act appealed against, and that exclusion is enforced server-side before any write as a 409. ⛔ AN `allowed` OUTCOME DOES NOT RESTORE THE MEMBER. It DIRECTS a restore; the restore is a subsequent, separately-attributed act through the moderation write path with its own Decision Note and the Panel-exclusive `member.restore_terminated` check. `directs_restore` on the response is a signal, not a report.'
-      tags: *a110
+      tags: *a115
       parameters:
         - schema:
             type: string
@@ -21802,7 +22378,7 @@ paths:
               properties:
                 action:
                   type: string
-                  enum: *a111
+                  enum: *a116
                 omissions:
                   type: array
                   items:
@@ -21810,7 +22386,7 @@ paths:
                     properties:
                       field:
                         type: string
-                        enum: *a69
+                        enum: *a73
                       start:
                         type: integer
                         minimum: 0
@@ -21819,7 +22395,7 @@ paths:
                         minimum: 1
                       reason:
                         type: string
-                        enum: *a66
+                        enum: *a70
                     required:
                       - field
                       - start
@@ -21832,7 +22408,7 @@ paths:
                   properties:
                     reason:
                       type: string
-                      enum: *a66
+                      enum: *a70
                   required:
                     - reason
                   additionalProperties: false
@@ -21846,7 +22422,7 @@ paths:
                         minimum: 0
                       reason:
                         type: string
-                        enum: *a66
+                        enum: *a70
                     required:
                       - index
                       - reason
@@ -21854,7 +22430,7 @@ paths:
                   maxItems: 20
                 reasonCode:
                   type: string
-                  enum: *a66
+                  enum: *a70
                 internalNote:
                   type: string
                   minLength: 1
@@ -21915,7 +22491,7 @@ paths:
               properties:
                 reasonCode:
                   type: string
-                  enum: *a66
+                  enum: *a70
                 internalNote:
                   type: string
                   minLength: 1
@@ -22187,7 +22763,7 @@ paths:
               properties:
                 outcome:
                   type: string
-                  enum: *a70
+                  enum: *a74
               required:
                 - outcome
               additionalProperties: false
@@ -22309,7 +22885,7 @@ paths:
           in: path
         - schema:
             type: string
-            enum: *a72
+            enum: *a76
           required: false
           name: state
           in: query
@@ -22409,7 +22985,7 @@ paths:
                     - "null"
                 lead_route:
                   type: string
-                  enum: *a74
+                  enum: *a78
                 lead_handoff_url:
                   type:
                     - string
@@ -22738,7 +23314,7 @@ paths:
                     - true
                 lead_route:
                   type: string
-                  enum: *a74
+                  enum: *a78
               required:
                 - tone_checklist_confirmed
                 - hindi_reviewed
@@ -23048,7 +23624,7 @@ paths:
           in: path
         - schema:
             type: string
-            enum: *a76
+            enum: *a80
           required: true
           name: state
           in: query
@@ -24018,7 +24594,7 @@ paths:
               properties:
                 reason_code:
                   type: string
-                  enum: *a82
+                  enum: *a86
               required:
                 - reason_code
               additionalProperties: false
@@ -24461,7 +25037,7 @@ paths:
                   maxLength: 32
                 received_via:
                   type: string
-                  enum: *a85
+                  enum: *a89
               required:
                 - expected_ending_version
                 - received_on
@@ -24744,7 +25320,7 @@ paths:
           in: query
         - schema:
             type: string
-            enum: *a83
+            enum: *a87
           required: false
           name: state
           in: query
@@ -25066,7 +25642,7 @@ paths:
     get:
       summary: List breach incidents, newest first
       description: "A title, times and derived flags per incident (status, the due time of the 72-hour report to the Board, overdue, what has been recorded). No narrative. Bounded: limit 1 to 100, default 20. Not audited. Requires breach.manage at global scope."
-      tags: &a112
+      tags: &a117
         - data-protection
       parameters:
         - schema:
@@ -25105,7 +25681,7 @@ paths:
     post:
       summary: Open a breach incident (Super Admin; audited)
       description: "Records a new incident: real or a rehearsal (fixed here, never changed), a title, when the Trust became aware (the start of the 72-hour clock; not in the future) and how it was detected. Requires an Idempotency-Key header: a missing or blank one is 400 breach.idempotency_key_required; the same key again replays the first response and writes nothing; a key whose first request has not finished is 409 breach.idempotency_in_progress. The new row's id is derived from the key, so a retry with the same key never writes a second row, even after a lost idempotency record (503 idempotency.record_failed) — it answers with the row the first request wrote. Writes one audit line (data_protection.breach.opened). Requires breach.manage at global scope."
-      tags: *a112
+      tags: *a117
       requestBody:
         required: true
         content:
@@ -25153,7 +25729,7 @@ paths:
     get:
       summary: Read one breach incident with its timeline (audited)
       description: The incident, every entry in entrySeq order, and the derived view the three Rule-7 drafts are built from. Each read writes one audit line (data_protection.breach.viewed); an unknown incident writes none. Requires breach.manage at global scope.
-      tags: *a112
+      tags: *a117
       parameters:
         - schema:
             type: string
@@ -25196,7 +25772,7 @@ paths:
     post:
       summary: Append one entry to a breach incident (Super Admin; audited)
       description: "Appends one entry of a closed list of kinds, each with its own strict payload. Entries are never edited or deleted; a correction is a new entry. A \"…_recorded\" entry records that staff sent a notice by their own means — nothing is sent here. Requires an Idempotency-Key header: a missing or blank one is 400 breach.idempotency_key_required; the same key again replays the first response and writes nothing; a key whose first request has not finished is 409 breach.idempotency_in_progress. The new row's id is derived from the key, so a retry with the same key never writes a second row, even after a lost idempotency record (503 idempotency.record_failed) — it answers with the row the first request wrote. Writes one audit line per accepted entry (data_protection.breach.entry_appended). Requires breach.manage at global scope."
-      tags: *a112
+      tags: *a117
       parameters:
         - schema:
             type: string
@@ -25257,7 +25833,7 @@ paths:
     get:
       summary: List signals to assess (failed, unacknowledged audit-chain checks)
       description: "Every audit integrity check that failed and has not been acknowledged, newest first, each with the REAL incidents opened from it (a rehearsal does not count; the reference is matched in either case). A signal is a prompt to assess, not yet a breach. Read only: acknowledgement stays with the integrity page. Bounded: limit 1 to 50, default 20. Requires breach.manage at global scope."
-      tags: *a112
+      tags: *a117
       parameters:
         - schema:
             type: integer
@@ -25296,7 +25872,7 @@ paths:
     get:
       summary: Count members on record, trust-wide (the monthly review)
       description: The number of members across every Pariwar (anonymized members left out of the total and shown under their own state), the number of Pariwars, and a count per lifecycle state. An input to the monthly compliance review — not a threshold and not an alert. It counts members only. Requires breach.manage at global scope.
-      tags: *a112
+      tags: *a117
       responses:
         "200":
           description: The counts
@@ -25319,7 +25895,7 @@ paths:
   /api/v1/field-worker/auth/otp/select-pariwar:
     post:
       summary: Field worker login — pick one of the worker’s active registrations → a worker session
-      tags: &a113
+      tags: &a118
         - field-worker-auth
       requestBody:
         required: true
@@ -25361,7 +25937,7 @@ paths:
   /api/v1/field-worker/auth/token/refresh:
     post:
       summary: Field worker session — rotate the refresh token (the worker’s state re-checked; reuse revokes the chain)
-      tags: *a113
+      tags: *a118
       requestBody:
         required: true
         content:
@@ -25490,7 +26066,7 @@ paths:
     get:
       summary: Field worker visits — one view of the worker’s own visit plan (upcoming or past), a keyset page
       description: "The worker’s bearer; `field_worker.self_plan` on the `self` dimension with the guard’s worker id. `view=upcoming`: planned visits, date-passed first, then today, then later; `view=past`: done or cancelled, newest date first. `view` is required. A keyset page of at most 25 (`limit` 1–25); `cursor` is the previous page’s `nextCursor` (opaque). Nobody but the worker reads a plan’s content. `Cache-Control: no-store`."
-      tags: &a114
+      tags: &a119
         - field-worker-self
       parameters:
         - schema:
@@ -25547,7 +26123,7 @@ paths:
     post:
       summary: Field worker visits — plan a visit (a date in the next 90 days, a kind, the people expected)
       description: "`Idempotency-Key` required (a replay answers the first visit and writes nothing). The worker’s district at this moment is kept on the visit. The date must be today to today + 90 (IST); at most 100 planned visits are held at once. Records `field_worker_visit.planned` on the visit’s own stream and one audit line (ids only). 201."
-      tags: *a114
+      tags: *a119
       requestBody:
         required: true
         content:
@@ -25601,7 +26177,7 @@ paths:
     post:
       summary: Field worker visits — change a planned visit (a new date in the window, the kind, the people expected)
       description: "`Idempotency-Key` required. All three fields are sent; a change that changes nothing is allowed and recorded. Records `field_worker_visit.changed`. A visit already done or cancelled is 409."
-      tags: *a114
+      tags: *a119
       parameters:
         - schema:
             type: string
@@ -25668,7 +26244,7 @@ paths:
     post:
       summary: Field worker visits — mark a planned visit done, with the people met
       description: "`Idempotency-Key` required. Only on or after the visit’s date (IST). Records `field_worker_visit.completed`. A visit already done or cancelled is 409."
-      tags: *a114
+      tags: *a119
       parameters:
         - schema:
             type: string
@@ -25735,7 +26311,7 @@ paths:
     post:
       summary: Field worker visits — cancel a planned visit
       description: "`Idempotency-Key` required; the body is `{}`. Records `field_worker_visit.cancelled`. A visit already done or cancelled is 409."
-      tags: *a114
+      tags: *a119
       parameters:
         - schema:
             type: string

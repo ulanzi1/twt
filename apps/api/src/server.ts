@@ -48,6 +48,7 @@ import { registerMemberValidityModule } from './modules/member-validity/index.js
 import { registerChannelConfigModule } from './modules/channel-config/index.js';
 import { registerDataProtectionModule } from './modules/data-protection/index.js';
 import { registerDegradedModeModule } from './modules/degraded-mode/index.js';
+import { registerDisasterWindowModule } from './modules/disaster-window/index.js';
 import { registerDirectoryPublicationModule } from './modules/directory-publication/index.js';
 import { registerDriveTargetModule } from './modules/drive-target/index.js';
 import { registerApprovalWarningReasonsModule } from './modules/approval-warning-reasons/index.js';
@@ -266,6 +267,10 @@ export async function buildServer(deps: AppDeps, opts: BuildServerOptions = {}):
   // manual revoke + read-active, gated by pariwar.declare_degraded_mode. The declaration substrate for the
   // (future) live bridge fan-out; NO live dispatch call site here.
   registerDegradedModeModule(app, deps);
+  // Story 14.1 — the disaster window (FR-98; Decision -594): propose / confirm by a DIFFERENT account / withdraw / end, all
+  // step-up-gated under `disaster.declare` (no role bundle — only super_admin until the Panel rules), the bounded history, and
+  // the actor-scoped active read the admin chrome banner fetches. The window only paces the cycle-freeze commit.
+  registerDisasterWindowModule(app, deps);
   // Story 10.30 — the per-Pariwar directory-publication KILL-SWITCH admin surface: read + governed
   // flip (both directions, rationale required), gated by pariwar.manage_directory_publication
   // (super_admin ONLY). Makes operable, without database access, the switch Story 11a.3 shipped as a

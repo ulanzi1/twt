@@ -106,3 +106,31 @@ export async function listDisasterWindows(
       .sort((a, b) => (a.role === b.role ? 0 : a.role === 'proposer' ? -1 : 1)),
   }));
 }
+
+/** One window of a Pariwar with its signatures, or null (⛔ this Pariwar's — explicit `pariwar_id`). */
+export async function getDisasterWindow(
+  db: Db,
+  pariwarId: PariwarId,
+  windowId: string,
+): Promise<DisasterWindowWithSignatures | null> {
+  const [window] = await db
+    .select()
+    .from(pariwarDisasterWindows)
+    .where(and(eq(pariwarDisasterWindows.pariwarId, pariwarId), eq(pariwarDisasterWindows.windowId, windowId as never)));
+  if (!window) return null;
+  const sigs = await db
+    .select()
+    .from(pariwarDisasterWindowSignatures)
+    .where(and(eq(pariwarDisasterWindowSignatures.pariwarId, pariwarId), eq(pariwarDisasterWindowSignatures.windowId, window.windowId)));
+  return { window, signatures: sigs.sort((a, b) => (a.role === b.role ? 0 : a.role === 'proposer' ? -1 : 1)) };
+}
+
+/** The window's status as read at `now` (the page's label — computed, ⛔ stored). */
+export type DisasterWindowStatusAt = 'pending' | 'stale' | 'withdrawn' | 'scheduled' | 'active' | 'ended';
+export function disasterWindowStatusAt(w: PariwarDisasterWindowRow, now: Date, staleMs: number): DisasterWindowStatusAt {
+  if (w.withdrawnAt !== null) return 'withdrawn';
+  if (w.activatedAt === null) return w.proposedAt.getTime() <= now.getTime() - staleMs ? 'stale' : 'pending';
+  if ((w.endedAt !== null && w.endedAt.getTime() <= now.getTime()) || w.expiresAt.getTime() <= now.getTime()) return 'ended';
+  if (w.effectiveFrom.getTime() > now.getTime()) return 'scheduled';
+  return 'active';
+}

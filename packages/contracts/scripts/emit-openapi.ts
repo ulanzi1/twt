@@ -218,6 +218,16 @@ const {
   DegradedBridgeSmsSwitchResponse,
   DegradedBridgeSmsSwitchSetRequest,
 } = await import('../src/degraded-mode/index.js');
+// Story 14.1 — the disaster-window admin DTOs (disaster.declare; propose / confirm / withdraw / end + the reads).
+const {
+  DisasterWindowProposeRequest,
+  DisasterWindowEndRequest,
+  DisasterWindowResponse,
+  DisasterWindowListQuery,
+  DisasterWindowListResponse,
+  DisasterWindowActiveQuery,
+  DisasterWindowActiveListResponse,
+} = await import('../src/disaster-window/index.js');
 // Story 10.30 — the directory-publication kill-switch admin DTOs (super_admin-only status read + flip).
 const { DirectoryPublicationStatusResponse, SetDirectoryPublicationRequest } = await import(
   '../src/directory-publication/index.js'
@@ -2286,6 +2296,125 @@ registry.registerPath({
     200: { description: 'The active declaration or null', content: jsonOf(degradedModeComponents.DegradedModeActiveResponse) },
     401: degradedModeAuth,
     403: degradedModeForbidden,
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+
+// ── Story 14.1 — the disaster window (FR-98; Decision `2026-12-15-594`) ──
+const disasterWindowComponents = {
+  DisasterWindowProposeRequest: DisasterWindowProposeRequest.openapi('DisasterWindowProposeRequest'),
+  DisasterWindowEndRequest: DisasterWindowEndRequest.openapi('DisasterWindowEndRequest'),
+  DisasterWindowResponse: DisasterWindowResponse.openapi('DisasterWindowResponse'),
+  DisasterWindowListResponse: DisasterWindowListResponse.openapi('DisasterWindowListResponse'),
+  DisasterWindowActiveListResponse: DisasterWindowActiveListResponse.openapi('DisasterWindowActiveListResponse'),
+};
+const disasterWindowTags = ['disaster-window'];
+const disasterWindowParams = z.object({ pariwarId: z.string().uuid() });
+const disasterWindowIdParams = z.object({ pariwarId: z.string().uuid(), windowId: z.string().uuid() });
+const disasterWindowAuth = errorResponse('Authentication required');
+const disasterWindowForbidden = errorResponse('Forbidden — requires disaster.declare at pariwar scope (only super_admin until the Trustee Panel rules) and a fresh step-up');
+const disasterWindowInvariant =
+  'A disaster window only paces the cycle-freeze commit: under it the commit takes at most N approved claims per IST month and ' +
+  'the rest stay approved for a later month. It never approves a claim, skips a check, touches an amount or turns off an audit ' +
+  'line. Requires disaster.declare at pariwar scope and a fresh step-up (disaster_window_declare). Audited.';
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/p/{pariwarId}/admin/disaster-windows',
+  summary: 'Propose a disaster window (the first of two signatures; audited)',
+  description:
+    'Proposes a window: a label, effective_from (now − 5 min … now + 30 days; defaults to now), 1–12 months, a monthly claim cap ' +
+    '(1–500) and a reason. It is NOT active until a DIFFERENT account confirms it. One pending proposal per Pariwar; a proposal ' +
+    'unconfirmed after 7 days can no longer be confirmed. ' + disasterWindowInvariant,
+  tags: disasterWindowTags,
+  request: { params: disasterWindowParams, body: { content: jsonOf(disasterWindowComponents.DisasterWindowProposeRequest), required: true } },
+  responses: {
+    200: { description: 'Proposed (pending)', content: jsonOf(disasterWindowComponents.DisasterWindowResponse) },
+    400: errorResponse('A field is out of range (disaster_window.invalid)'),
+    401: disasterWindowAuth,
+    403: disasterWindowForbidden,
+    409: errorResponse('A proposal is already pending (disaster_window.pending_exists)'),
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/p/{pariwarId}/admin/disaster-windows/{windowId}/confirm',
+  summary: 'Confirm a proposed disaster window by a different account (activates it; audited)',
+  description:
+    'The second signature — the window becomes active. The database refuses a second signature by the same account. Any window ' +
+    'still running at the new start is ended then (superseded), so at most one window applies at any instant. ' + disasterWindowInvariant,
+  tags: disasterWindowTags,
+  request: { params: disasterWindowIdParams },
+  responses: {
+    200: { description: 'Confirmed', content: jsonOf(disasterWindowComponents.DisasterWindowResponse) },
+    401: disasterWindowAuth,
+    403: disasterWindowForbidden,
+    404: errorResponse('No such window in this Pariwar'),
+    409: errorResponse('Same signer, not pending, or the proposal is stale'),
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/p/{pariwarId}/admin/disaster-windows/{windowId}/withdraw',
+  summary: 'Withdraw a pending disaster-window proposal (audited)',
+  description: 'Withdraws a proposal that has not been confirmed. ' + disasterWindowInvariant,
+  tags: disasterWindowTags,
+  request: { params: disasterWindowIdParams },
+  responses: {
+    200: { description: 'Withdrawn', content: jsonOf(disasterWindowComponents.DisasterWindowResponse) },
+    401: disasterWindowAuth,
+    403: disasterWindowForbidden,
+    404: errorResponse('No such window in this Pariwar'),
+    409: errorResponse('Not a pending proposal'),
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/p/{pariwarId}/admin/disaster-windows/{windowId}/end',
+  summary: 'End an active disaster window early (one holder + a reason; audited)',
+  description:
+    'Ends a confirmed window now (an interim rule — who may end a window is before the Trustee Panel). A window whose end is ' +
+    'already set (ended, or scheduled by a successor) is refused. ' + disasterWindowInvariant,
+  tags: disasterWindowTags,
+  request: { params: disasterWindowIdParams, body: { content: jsonOf(disasterWindowComponents.DisasterWindowEndRequest), required: true } },
+  responses: {
+    200: { description: 'Ended', content: jsonOf(disasterWindowComponents.DisasterWindowResponse) },
+    400: errorResponse('The reason is out of range'),
+    401: disasterWindowAuth,
+    403: disasterWindowForbidden,
+    404: errorResponse('No such window in this Pariwar'),
+    409: errorResponse('Not active, or its end is already set'),
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/p/{pariwarId}/admin/disaster-windows',
+  summary: 'List the Pariwar\'s disaster windows (newest first; bounded)',
+  description: 'The history: every proposal with its status and signatures. Requires disaster.declare at pariwar scope.',
+  tags: disasterWindowTags,
+  request: { params: disasterWindowParams, query: DisasterWindowListQuery },
+  responses: {
+    200: { description: 'The windows', content: jsonOf(disasterWindowComponents.DisasterWindowListResponse) },
+    401: disasterWindowAuth,
+    403: errorResponse('Forbidden — requires disaster.declare at pariwar scope'),
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/admin/disaster-windows/active',
+  summary: 'The active disaster windows the signed-in admin may see (the admin banner)',
+  description:
+    'Actor-scoped: a global holder of disaster.declare or cycle.freeze sees every Pariwar\'s active window; a holder at a ' +
+    'Pariwar sees that Pariwar\'s; anyone else gets an empty list (never a 403 — it is read on every admin page). Bounded.',
+  tags: disasterWindowTags,
+  request: { query: DisasterWindowActiveQuery },
+  responses: {
+    200: { description: 'The active windows', content: jsonOf(disasterWindowComponents.DisasterWindowActiveListResponse) },
+    401: disasterWindowAuth,
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 

@@ -989,7 +989,18 @@ export function permissionKey(value: string): PermissionKey {
 // Pariwar at the `pariwar` dimension) (+ derived super_admin). REUSE CHECK — ⛔ `field_worker.view` (names only, ⛔ member lines, ⛔ counts),
 // ⛔ `field_worker.read_code` (a worker's code), ⛔ `member.lookup` (does not exist; the epic's drill-down gate, superseded by F3 A —
 // `-523` item 2). 69 / 103 READ LIVE at `ad83cdd8`. `defaultRoleBundles` stays 13 — ⛔ no new role.
-export const PERMISSION_CATALOG_VERSION = 70 as const;
+//
+// ⭐ Story 14.1 (the disaster window, FR-98; AUTHOR-COMMIT `2026-12-15-594` items 5 and 7 — BigDev's DL5 "One key" and DL7 "Super Admin
+// only", on BigDev's own author-commit authority: precedent `-228` cl.1, `-421` QE6; `-210` cl.2 cited ONLY to show a key is outside the
+// enum delegation) — 70 → 71, ONE key (105 → 106): `disaster.declare` — propose, confirm (a DIFFERENT account), withdraw (pending) and end
+// (active) a disaster window; checked at `dimension: 'pariwar'`. ⭐ HELD BY ⛔ ROLE BUNDLE: only the derived `super_admin` holds it until the
+// Trustee Panel rules PQ0–PQ4 (`trustee-panel-routing-note-2026-12-15-14-1-*.md`); a later author-commit adds the holders the PQ4 ruling
+// names (roster Row 68 (d)). ⛔ A per-key TS constant in `roles.ts` (a super_admin-only key — "do not complete the pair"). ⚠ Residual, ⛔
+// hidden: two `super_admin` accounts can activate a window (the story's N6). REUSE CHECK — ⛔ `cycle.freeze` (the commit the window
+// throttles — a different act; its holders are a found fact, `-305` §1 (c), ⛔ authority over a new act), ⛔
+// `pariwar.declare_degraded_mode` (degraded infrastructure, one signer — a different posture). 70 / 105 READ LIVE at `8edd47c2`.
+// `defaultRoleBundles` stays 13 — ⛔ no new role.
+export const PERMISSION_CATALOG_VERSION = 71 as const;
 
 /**
  * The grounded v1 seed keys (architecture + epic + PRD references only — see file
@@ -1703,6 +1714,9 @@ export const SEED_PERMISSION_KEYS = [
   // counts page — `pariwar_admin` + `district_admin` (own district) (+ derived super_admin). Appended at the END — ⛔ a reorder.
   'field_worker.read_brought_in',
   'field_worker.read_brought_in_counts',
+  // Story 14.1 (`2026-12-15-594` items 5, 7) — propose / confirm / withdraw / end a disaster window. pariwar-dimension; ⛔ role bundle
+  // (only the derived super_admin until PQ4 is ruled). Appended at the END — ⛔ a reorder.
+  'disaster.declare',
 ] as const;
 
 /** The literal union of the v1 seed keys (extends per-epic as keys are added). */

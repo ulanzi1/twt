@@ -275,9 +275,12 @@ describe('PERMISSION_CATALOG', () => {
     // the allocation flags; field_worker.read_brought_in_counts — pariwar_admin + district_admin (own district) (+ derived super_admin):
     // the counts page; `2026-12-10-576` RP1, both confirmed by the Panel's `-577` Q3 A; ONE bump for the two; 103 -> 105 keys.
     // Reuse-check: not field_worker.view (names only), not field_worker.read_code, not member.lookup (absent). 69 / 103 READ LIVE at ad83cdd8).
-    expect(PERMISSION_CATALOG_VERSION).toBe(70);
+    // 71 at Story 14.1 +1 (disaster.declare — ⛔ role bundle: only the derived super_admin until the Panel rules PQ0–PQ4 (DL7 (b));
+    // pariwar dimension: propose / confirm (a different account) / withdraw / end a disaster window; `2026-12-15-594` items 5, 7; 105 -> 106
+    // keys. Reuse-check: not cycle.freeze (the throttled commit), not pariwar.declare_degraded_mode. 70 / 105 READ LIVE at 8edd47c2).
+    expect(PERMISSION_CATALOG_VERSION).toBe(71);
     expect(PERMISSION_CATALOG.catalogVersion).toBe(PERMISSION_CATALOG_VERSION);
-    expect(PERMISSION_CATALOG.keys).toHaveLength(105);
+    expect(PERMISSION_CATALOG.keys).toHaveLength(106);
     expect([...PERMISSION_CATALOG.keys].sort()).toEqual(
       [...SEED_PERMISSION_KEYS].sort(),
     );

@@ -125,22 +125,32 @@ const approvedEvents = (c: Client, cid: string) =>
 const commitDecisions = (c: Client, cid: string) =>
   countOf(c, `SELECT count(*)::int AS n FROM claim_state_trustee_decisions WHERE claim_case_id = $1 AND phase = 'commit'`, cid);
 
-/** md5 of every money table's rows + a digest of the PRE-EXISTING events_log rows (a later UPDATE/DELETE changes it). */
+/**
+ * md5 of THIS fixture Pariwar's rows in every money table, and a digest of THIS Pariwar's pre-existing `events_log` rows (a later
+ * UPDATE or DELETE changes it). ⚠ Scoped to the fixture's Pariwar ON PURPOSE: the domain suite runs files in parallel and
+ * own-committing specs delete their OWN committed rows in `afterAll` — a whole-table digest turned red on ANOTHER spec's
+ * cleanup (ci:local 2026-12-15, `cap 2` leg). The commit under test can only touch its own Pariwar (every write binds it).
+ */
 async function fingerprint(client: Client, pid: string): Promise<Record<string, string>> {
   return asSuper(client, pid, async () => {
     const out: Record<string, string> = {};
     for (const t of MONEY_TABLES) {
-      out[t] = (await client.query<{ h: string }>(`SELECT coalesce(md5(string_agg(t::text, '|' ORDER BY t::text)), '') AS h FROM ${t} t`)).rows[0]!.h;
+      out[t] = (
+        await client.query<{ h: string }>(
+          `SELECT coalesce(md5(string_agg(t::text, '|' ORDER BY t::text)), '') AS h FROM ${t} t WHERE t.pariwar_id = $1`,
+          [pid],
+        )
+      ).rows[0]!.h;
     }
-    out['events_log_count'] = String((await client.query<{ n: number }>('SELECT count(*)::int AS n FROM events_log')).rows[0]!.n);
     return out;
   });
 }
 async function eventsDigest(client: Client, pid: string, ids: readonly string[]): Promise<string> {
   return asSuper(client, pid, async () =>
     (await client.query<{ h: string }>(
-      `SELECT coalesce(md5(string_agg(e::text, '|' ORDER BY e.event_id)), '') AS h FROM events_log e WHERE e.event_id = ANY($1::uuid[])`,
-      [ids],
+      `SELECT coalesce(md5(string_agg(e::text, '|' ORDER BY e.event_id)), '') AS h FROM events_log e
+        WHERE e.pariwar_id = $2 AND e.event_id = ANY($1::uuid[])`,
+      [ids, pid],
     )).rows[0]!.h,
   );
 }
@@ -187,7 +197,10 @@ describe.skipIf(!hasDatabase)('⭐ a disaster window only SUBTRACTS — the prop
     const f = await buildFixture(client);
     const committableSet = new Set<string>(f.committable);
     const before = await fingerprint(client, f.pid);
-    const existingEventIds = (await asSuper(client, f.pid, () => client.query<{ id: string }>('SELECT event_id AS id FROM events_log'))).rows.map((r) => r.id);
+    const existingEventIds = (
+      await asSuper(client, f.pid, () => client.query<{ id: string }>('SELECT event_id AS id FROM events_log WHERE pariwar_id = $1', [f.pid]))
+    ).rows.map((r) => r.id);
+    expect(existingEventIds.length).toBeGreaterThan(0); // the fixture's own claim events — the digest is ⛔ vacuous
     const beforeEvents = await eventsDigest(client, f.pid, existingEventIds);
 
     for (const cap of [1, 2, 3, 4, 5, null] as const) {
@@ -244,6 +257,18 @@ describe.skipIf(!hasDatabase)('⭐ a disaster window only SUBTRACTS — the prop
         await client.query('ROLLBACK TO SAVEPOINT prop');
       }
     }
+
+    // CONTROL — the digest can fail: an UPDATE of one of the fixture's own events (under the replica role, which sheds the
+    // append-only trigger) changes it. The money fingerprints are over THIS Pariwar's rows, which the bare commit leaves EMPTY
+    // (pools spawn after the commit, in the API) — so they catch any row a commit WRITES there, ⛔ a change to an existing one.
+    await asSuper(client, f.pid, async () => {
+      await client.query('SAVEPOINT control');
+      await client.query("SET LOCAL session_replication_role = 'replica'");
+      await client.query(`UPDATE events_log SET payload = payload || '{"control": 1}'::jsonb WHERE event_id = $1`, [existingEventIds[0]]);
+      await client.query("SET LOCAL session_replication_role = 'origin'");
+    });
+    expect(await eventsDigest(client, f.pid, existingEventIds)).not.toBe(beforeEvents);
+    await client.query('ROLLBACK TO SAVEPOINT control');
   });
 
   it('migration 0239 touches ⛔ events_log or its triggers (its SQL, comments excluded)', () => {

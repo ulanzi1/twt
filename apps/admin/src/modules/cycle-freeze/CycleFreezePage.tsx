@@ -100,6 +100,9 @@ function errorMessage(error: unknown): string | undefined {
   // per suffix inside the shared helper). ⛔ Never a raw code, ⛔ never "try again".
   const warningWords = laterApprovalWarningErrorMessage(error);
   if (warningWords !== undefined) return warningWords;
+  // ⭐ Story 14.1 (DL8, AC9) — a disaster window's monthly budget is used: the server's own plain words (they name the cap and
+  // say the waiting claims stay approved for next month) — ⛔ a raw code.
+  if (error instanceof ApiError && error.code === 'cycle_freeze.disaster_budget_used') return error.message;
   if (error instanceof ApiError) return DECISION_REFUSAL_COPY[error.code] ?? `${error.code}: ${error.message}`;
   return error instanceof Error ? error.message : 'Something went wrong.';
 }
@@ -287,6 +290,20 @@ export function CycleFreezePage({ pariwarId }: CycleFreezePageProps): ReactEleme
             <p className="mb-2 text-sm opacity-70">
               Commits every claim voted “approved” (excluding any routed to R9) — a step-up-attested action.
             </p>
+            {/* Story 14.1 (AC6, DL10 (iii)) — the disaster window's pacing, as a PREVIEW (the commit decides). */}
+            {data?.disaster_throttle && (
+              <div role="status" className="mb-3 rounded border border-dashed p-3 text-sm" data-testid="cycle-freeze-disaster-throttle">
+                <p>
+                  A disaster window is in force: at most {data.disaster_throttle.monthly_claim_cap} approved claim(s) are committed
+                  each month. This month: {data.disaster_throttle.committed_this_month} committed,{' '}
+                  {data.disaster_throttle.remaining} left.
+                </p>
+                <p className="mt-1 text-xs opacity-70" data-testid="cycle-freeze-would-hold">
+                  Preview: the next commit would hold {data.disaster_throttle.would_hold_claim_ids.length} approved claim(s) for a
+                  later month. They stay approved. The commit itself decides.
+                </p>
+              </div>
+            )}
             <button
               type="button"
               className="rounded bg-black px-4 py-2 text-sm text-white disabled:opacity-50"
@@ -340,6 +357,11 @@ export function CycleFreezePage({ pariwarId }: CycleFreezePageProps): ReactEleme
                 Committed {commit.data.committed_claim_ids.length} claim(s)
                 {commit.data.trigger_delivered ? ' · pool-spawn trigger delivered' : ''}
                 {commit.data.idempotent_replay ? ' · (idempotent replay)' : ''}.
+              </p>
+            )}
+            {commit.isSuccess && commit.data && commit.data.held_count > 0 && (
+              <p role="status" className="mt-1 text-sm" data-testid="cycle-freeze-held-count">
+                The disaster window held {commit.data.held_count} approved claim(s) for a later month. They stay approved.
               </p>
             )}
             {commit.isSuccess && commit.data && !commit.data.trigger_delivered && (

@@ -127,6 +127,9 @@ import {
   DegradedBridgeSmsSwitchResponse,
   DegradedModeActiveResponse,
   DegradedModeDeclarationResponse,
+  DisasterWindowActiveListResponse,
+  DisasterWindowListResponse,
+  DisasterWindowResponse,
   DirectoryPublicationStatusResponse,
   NomineeBankMaskingScheduleResponse,
   DriveTargetResponse,
@@ -145,6 +148,10 @@ import {
   type DegradedModeActiveResponse as DegradedModeActive,
   type DegradedModeDeclarationResponse as DegradedModeDeclaration,
   type DegradedModeDeclareRequest,
+  type DisasterWindowActiveListResponse as DisasterWindowActiveList,
+  type DisasterWindowListResponse as DisasterWindowList,
+  type DisasterWindowProposeRequest,
+  type DisasterWindowResponse as DisasterWindow,
   type DirectoryPublicationStatusResponse as DirectoryPublicationStatus,
   type NomineeBankMaskingScheduleResponse as NomineeBankMaskingSchedule,
   type DriveTargetResponse as DriveTarget,
@@ -1121,6 +1128,42 @@ export function revokeDegradedMode(pariwarId: string, id: string): Promise<Degra
     DegradedModeActiveResponse,
     { method: 'POST', body: JSON.stringify({}) },
   );
+}
+
+// ── Disaster window (Story 14.1) ──────────────────────────────────────────────
+// Tenant-scoped under /p/:pariwarId/admin/disaster-windows: propose / confirm (a DIFFERENT account) / withdraw / end, every
+// write behind `disaster.declare` + a fresh step-up (`disaster_window_declare` — the 403 `auth.step_up_required` is the signal
+// to elevate). The chrome banner's read is GLOBAL and actor-scoped (an empty list for anyone who may not see one).
+
+const disasterWindowBase = (pariwarId: string): string =>
+  `/api/v1/p/${encodeURIComponent(pariwarId)}/admin/disaster-windows`;
+
+/** GET the Pariwar's disaster windows (newest first; bounded). */
+export function listDisasterWindows(pariwarId: string, limit = 20): Promise<DisasterWindowList> {
+  return apiFetch(`${disasterWindowBase(pariwarId)}?limit=${limit}`, DisasterWindowListResponse);
+}
+
+/** POST propose a disaster window (the first of two signatures). */
+export function proposeDisasterWindow(pariwarId: string, body: DisasterWindowProposeRequest): Promise<DisasterWindow> {
+  return apiFetch(disasterWindowBase(pariwarId), DisasterWindowResponse, { method: 'POST', body: JSON.stringify(body) });
+}
+
+/** POST confirm / withdraw / end a disaster window. */
+export function actOnDisasterWindow(
+  pariwarId: string,
+  windowId: string,
+  act: 'confirm' | 'withdraw' | 'end',
+  body: { reason?: string } = {},
+): Promise<DisasterWindow> {
+  return apiFetch(`${disasterWindowBase(pariwarId)}/${encodeURIComponent(windowId)}/${act}`, DisasterWindowResponse, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/** GET the active disaster windows the signed-in admin may see (the chrome banner; actor-scoped). */
+export function getActiveDisasterWindows(): Promise<DisasterWindowActiveList> {
+  return apiFetch('/api/v1/admin/disaster-windows/active?limit=50', DisasterWindowActiveListResponse);
 }
 
 // Story 5.8b (AC12) — the bridge text's Trust-wide Super Admin switch. GLOBAL (⛔ `/p/:pariwarId`): the read for anyone holding

@@ -24,6 +24,8 @@ import { resolveEn as memorialTakedownEn } from '../modules/memorial-takedown/i1
 import { workplaceRequestsEn, workplacesEn } from '../modules/workplaces/i18n-en.js';
 import { resolveEn as modulesEn } from '../modules/marketplace/i18n-en.js';
 import { resolveEn as fieldWorkersEn } from '../modules/field-workers/i18n-en.js';
+import { DisasterWindowBanner } from '../modules/disaster-window/DisasterWindowBanner.js';
+import { disasterWindowEn } from '../modules/disaster-window/i18n-en.js';
 
 function TopBar(): ReactElement {
   const session = useSession();
@@ -45,6 +47,10 @@ function TopBar(): ReactElement {
   // Admin's — a Pariwar grant is ⛔ in `nationalGrants`, so its link is UNGATED inside a Pariwar context (the
   // closure-decisions precedent; the server's 403 is the gate).
   const canManageWorkplaces = session.data?.nationalGrants.includes('workplace.manage') ?? false;
+  // Story 14.1 (AC9; DL7 (b)) — `disaster.declare` is in ⛔ role bundle: only super_admin derives it, and super_admin is a
+  // NATIONAL grant, so the link is gated here (as for the other super_admin-only keys). When the Panel's PQ4 ruling grants it to a
+  // Pariwar role, this gate must go (a Pariwar grant is ⛔ in `nationalGrants`) — the server's 403 is then the boundary.
+  const canDeclareDisaster = session.data?.nationalGrants.includes('disaster.declare') ?? false;
   // Story 10.11 — the Trustee-Lite nav entry. The two entries above are gated on NATIONAL grants and
   // link to un-scoped routes; the worklist is per-Pariwar, so it can only be linked from inside a
   // Pariwar context. `strict: false` reads the CURRENT match's params without pinning this shared
@@ -183,6 +189,11 @@ function TopBar(): ReactElement {
               {approvalWarningReasonsEn.nav}
             </Link>
           )}
+          {pariwarId && canDeclareDisaster && (
+            <Link to="/p/$pariwarId/disaster-window" params={{ pariwarId }} className="text-sm underline" data-testid="nav-disaster-window">
+              {disasterWindowEn.nav}
+            </Link>
+          )}
           {pariwarId && canManageWorkplaces && (
             <Link to="/p/$pariwarId/workplaces" params={{ pariwarId }} className="text-sm underline" data-testid="nav-workplaces">
               {workplacesEn.nav}
@@ -272,9 +283,12 @@ function TopBar(): ReactElement {
 }
 
 export function RootLayout(): ReactElement {
+  // Story 14.1 (AC9) — the chrome banner reads only while a session is live (`/login` is a child of this layout too).
+  const session = useSession();
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900">
       <TopBar />
+      <DisasterWindowBanner sessionLive={Boolean(session.data)} />
       <main className="mx-auto max-w-5xl px-6 py-8">
         <Outlet />
       </main>

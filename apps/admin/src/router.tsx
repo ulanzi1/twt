@@ -17,6 +17,7 @@ import {
 import { ChannelConfigRoute } from './routes/ChannelConfigRoute.js';
 import { CycleFreezeRoute } from './routes/CycleFreezeRoute.js';
 import { DegradedModeRoute } from './routes/DegradedModeRoute.js';
+import { DisasterWindowRoute } from './routes/DisasterWindowRoute.js';
 import { DirectoryPublicationRoute } from './routes/DirectoryPublicationRoute.js';
 import { DriveTargetRoute } from './routes/DriveTargetRoute.js';
 import { NomineeBankMaskingRoute } from './routes/NomineeBankMaskingRoute.js';
@@ -151,6 +152,14 @@ const degradedModeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/p/$pariwarId/degraded-mode',
   component: DegradedModeRoute,
+});
+
+// Story 14.1 — the tenant-scoped disaster window (propose / confirm by a different account / withdraw / end). Linked from the
+// TopBar, gated on `nationalGrants` (DL7 (b): only super_admin holds `disaster.declare` until the Panel rules).
+const disasterWindowRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/p/$pariwarId/disaster-window',
+  component: DisasterWindowRoute,
 });
 
 // Story 10.30 — the tenant-scoped directory-publication KILL SWITCH (super_admin only). The surface
@@ -552,6 +561,7 @@ const routeTree = rootRoute.addChildren([
   memberSearchRoute,
   channelConfigRoute,
   degradedModeRoute,
+  disasterWindowRoute,
   directoryPublicationRoute,
   nomineeBankMaskingRoute,
   driveTargetRoute,

@@ -9,18 +9,20 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { CycleFreezePendingResponse } from '@twt/contracts';
+import type { CycleFreezeCommitResponse, CycleFreezePendingResponse } from '@twt/contracts';
 
 import { verifierConsoleEn } from '../src/modules/claim-verification/i18n-en.js';
 
 const getCycleFreezePending = vi.fn();
 const postCycleFreezeDecision = vi.fn();
+const commitCycleFreeze = vi.fn();
 vi.mock('../src/api/client.js', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return {
     ...actual,
     getCycleFreezePending: (p: string) => getCycleFreezePending(p),
     postCycleFreezeDecision: (p: string, b: unknown) => postCycleFreezeDecision(p, b),
+    commitCycleFreeze: (p: string, b: unknown) => commitCycleFreeze(p, b),
   };
 });
 
@@ -71,6 +73,7 @@ const PENDING: CycleFreezePendingResponse = {
 beforeEach(() => {
   getCycleFreezePending.mockReset();
   postCycleFreezeDecision.mockReset();
+  commitCycleFreeze.mockReset();
   // The card STAYS on the refetch — so its inputs are observable after the decision settles.
   getCycleFreezePending.mockResolvedValue(PENDING);
 });
@@ -254,3 +257,70 @@ describe('<CycleFreezePage> — Story 6.24a (RF5), the suspicion-appeal WAIT in 
   }
 });
 
+
+// ── Story 14.1 (AC6, AC9, DL8) — the disaster window on the cycle-freeze page ─────────────────────────────────────────────
+describe('<CycleFreezePage> — the disaster window: the pacing preview, what a commit held, and the used-up month', () => {
+  const COMMITTED: CycleFreezeCommitResponse = {
+    commit_id: '55555555-5555-4555-8555-555555555555',
+    pariwar_id: PARIWAR,
+    actor_display: 'Trustee One',
+    committed_claim_ids: [CLAIM],
+    trigger_delivered: true,
+    committed_at: '2026-12-15T10:00:00.000Z',
+    idempotent_replay: false,
+    held_count: 3,
+    disaster_window_id: '66666666-6666-4666-8666-666666666666',
+  };
+  const wrap = () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <CycleFreezePage pariwarId={PARIWAR} />
+      </QueryClientProvider>,
+    );
+  };
+
+  it('no window ⇒ ⛔ pacing panel; a commit that held nothing says nothing about holding', async () => {
+    commitCycleFreeze.mockResolvedValue({ ...COMMITTED, held_count: 0, disaster_window_id: null });
+    wrap();
+    fireEvent.click(await screen.findByRole('button', { name: 'Commit cycle freeze' }));
+    await screen.findByText(/Committed 1 claim/);
+    expect(screen.queryByTestId('cycle-freeze-disaster-throttle')).toBeNull();
+    expect(screen.queryByTestId('cycle-freeze-held-count')).toBeNull();
+  });
+
+  it('a window in force ⇒ the pacing panel (cap, this month, left) and the PREVIEW count; a commit tells the trustee how many it held', async () => {
+    getCycleFreezePending.mockResolvedValue({
+      ...PENDING,
+      disaster_throttle: {
+        window_id: COMMITTED.disaster_window_id,
+        monthly_claim_cap: 2,
+        committed_this_month: 0,
+        remaining: 2,
+        would_hold_claim_ids: ['77777777-7777-4777-8777-777777777777', '88888888-8888-4888-8888-888888888888', '99999999-9999-4999-8999-999999999999'],
+      },
+    });
+    commitCycleFreeze.mockResolvedValue(COMMITTED);
+    wrap();
+    const panel = await screen.findByTestId('cycle-freeze-disaster-throttle');
+    expect(panel).toHaveTextContent('at most 2 approved claim(s)');
+    expect(panel).toHaveTextContent('0 committed, 2 left');
+    expect(screen.getByTestId('cycle-freeze-would-hold')).toHaveTextContent('would hold 3 approved claim(s)');
+    fireEvent.click(screen.getByRole('button', { name: 'Commit cycle freeze' }));
+    expect(await screen.findByTestId('cycle-freeze-held-count')).toHaveTextContent('held 3 approved claim(s) for a later month');
+  });
+
+  it('the month is used up ⇒ the 409 shows the server’s plain words (⛔ the raw code)', async () => {
+    commitCycleFreeze.mockRejectedValue(
+      new ApiError(409, 'cycle_freeze.disaster_budget_used', 'A disaster window allows 2 claim(s) a month, and this month’s are already committed. The 3 approved claim(s) waiting stay approved and can be committed next month.', {
+        monthly_claim_cap: 2,
+        waiting_count: 3,
+      }),
+    );
+    wrap();
+    fireEvent.click(await screen.findByRole('button', { name: 'Commit cycle freeze' }));
+    const alert = await screen.findByText(/can be committed next month/);
+    expect(alert).toHaveAttribute('role', 'alert');
+    expect(alert.textContent).not.toContain('cycle_freeze.');
+  });
+});

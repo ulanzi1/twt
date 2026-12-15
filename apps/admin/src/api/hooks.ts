@@ -473,6 +473,38 @@ export function useRevokeDegradedMode(pariwarId: string) {
   });
 }
 
+// ── Disaster window (Story 14.1) — the page's history and the chrome banner's actor-scoped active read. ──
+export const disasterWindowsKey = (pariwarId: string) => ['disaster-windows', pariwarId] as const;
+export const activeDisasterWindowsKey = ['disaster-windows-active'] as const;
+
+/** A Pariwar's disaster windows (newest first). */
+export function useDisasterWindows(pariwarId: string) {
+  return useQuery({ queryKey: disasterWindowsKey(pariwarId), queryFn: () => api.listDisasterWindows(pariwarId) });
+}
+
+/** The active windows for the chrome banner — fetched ONLY while a session is live (`/login` is also under the layout). */
+export function useActiveDisasterWindows(enabled: boolean) {
+  return useQuery({ queryKey: activeDisasterWindowsKey, queryFn: api.getActiveDisasterWindows, enabled });
+}
+
+/** Propose / confirm / withdraw / end — each refreshes the page's list and the banner. */
+export function useDisasterWindowAct(pariwarId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v:
+      | { kind: 'propose'; body: Parameters<typeof api.proposeDisasterWindow>[1] }
+      | { kind: 'confirm' | 'withdraw'; windowId: string }
+      | { kind: 'end'; windowId: string; reason: string }) =>
+      v.kind === 'propose'
+        ? api.proposeDisasterWindow(pariwarId, v.body)
+        : api.actOnDisasterWindow(pariwarId, v.windowId, v.kind, v.kind === 'end' ? { reason: v.reason } : {}),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: disasterWindowsKey(pariwarId) });
+      void qc.invalidateQueries({ queryKey: activeDisasterWindowsKey });
+    },
+  });
+}
+
 // Story 5.8b (AC12) — the bridge text's Trust-wide Super Admin switch (one key for every Pariwar's page — it is ONE switch).
 export const degradedBridgeSmsSwitchKey = ['degraded-bridge-sms-switch'] as const;
 

@@ -7,6 +7,8 @@
 // Hindi is candidate (ii) — read by BigDev on 2026-12-01 with the number — less "{days} दिन की", as the note put it; BigDev then read
 // the full sentence the same day (roster Row 60 (b) MET). This proves the KEY resolves — ⛔ that a family sees it (the card is mounted
 // on ⛔ screen yet: row `6-40`, TR10).
+// [2026-12-15 — mounted by row `6-40` on `(claim)/shepherd.tsx`, landed `8b767d88`; the render proof is
+// `appeal-status-section-render.test.ts`. The sentence above is kept as the record of what was true when it was written.]
 
 import { t } from '@twt/i18n'
 import { describe, expect, it } from 'vitest'

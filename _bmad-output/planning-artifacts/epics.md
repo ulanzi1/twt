@@ -4670,6 +4670,8 @@ built (6.39's `appeal.refused_not_member`, 6.39b's `appeal.refused_within_wait`)
 > refusal on suspicion of a post-death nominee change is asked through the helpline; the card is mounted on the post-filing claim screen
 > reached from Home. A claim filed only through the helpline stays unreachable in the app (recorded, ⛔ built — the Panel's if built).
 
+> ⭐ **2026-12-15 — LANDED** on `main` by fast-forward (PR #397, `355f6f43..8b767d88`, 17 commits, `scripts/land.sh 397`; `ci.yml` on the tip 42/42 on attempt 2; `main` run `49521642906` 42/42). The member appeal routes answer the dead member's own account; the card is on `(claim)/shepherd.tsx`; `can_initiate` / `appeal_via_helpline` come from the appeal write's own guard. The Panel kept the app's entry as built (Q1 A, [`-593`](../../.decision-log.md#decision-2026-12-15-593)): a claim filed only through the helpline or on another phone is ⛔ shown there. **Not run:** the press-flow device re-check at the landed tip (BigDev skipped it). **Owed:** the `$comment.refused_within_wait` / test-comment annotations (a comment-only follow-up).
+
 ---
 
 ## Epic 7: Pool Engine & Cycle Spawn

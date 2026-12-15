@@ -450,6 +450,34 @@ jobs:
       - run: pnpm benefit:test
       - run: pnpm benefit:check
 
+  disaster-mode-invariant:
+    name: disaster-mode-invariant (FR-98 — a disaster window paces, never suspends)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: install
+    # Story 14.1 (AC8; Decision 2026-12-15-594 item 9): an AST scan (comments excluded) that the disaster-window
+    # module is used only inside its allowlist (i), never under the audit / consent / contribution / reconciliation /
+    # RBAC / opt-in / terms / validity / middleware / scripts roots or a workflow if-line (ii), reads no env / config /
+    # flag switch (iii) and imports no money module on the window path (iv). What it SCANS is stated in
+    # scripts/disaster-mode-invariant/README.md; the live-DB property spec
+    # (packages/domain/tests/integration/disaster-window/subtractive-property.spec.ts) is what EXECUTES the invariant.
+    # Repo-global → a repo-root tsx script (the benefit-mechanism precedent); scripts/ is not a workspace, so the job
+    # runs the tests explicitly. INVARIANT SCAN of current state → NO fetch-depth: 0. Wiring pinned by
+    # scripts/disaster-mode-invariant/ci-wiring.test.ts.
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.30.3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm disaster-mode:test
+      - run: pnpm disaster-mode:check
+
   microcopy:
     name: microcopy (UX-DR71 vocabulary + UX-DR73 numeral + FM-14 token-governance)
     runs-on: ubuntu-latest

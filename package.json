@@ -31,6 +31,8 @@
     "schema:test": "vitest run scripts/schema-diff",
     "benefit:check": "tsx scripts/benefit-mechanism/check.ts",
     "benefit:test": "vitest run scripts/benefit-mechanism",
+    "disaster-mode:check": "tsx scripts/disaster-mode-invariant/check.ts",
+    "disaster-mode:test": "vitest run scripts/disaster-mode-invariant",
     "microcopy:check": "tsx scripts/microcopy/check.ts",
     "microcopy:test": "vitest run scripts/microcopy",
     "domain-invariants:check": "tsx scripts/domain-accessor-invariants/check.ts",

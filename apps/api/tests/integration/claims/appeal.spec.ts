@@ -625,6 +625,34 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
       expect((await td.pool.query(`SELECT 1 FROM claim_appeals WHERE claim_case_id = $1`, [claimCaseId])).rowCount).toBe(0);
     });
 
+    for (const deny of [true, false]) {
+      it(`R4 — a member of another Pariwar gets the missing-claim 404 on GET/POST (${deny ? 'denied' : 'live'}), with no writes`, async () => {
+        const pariwarA = randomUUID();
+        const pariwarB = randomUUID();
+        const deceased = await seedDeceasedMember(pariwarA, DISTRICT);
+        const foreignMember = await seedDeceasedMember(pariwarB, DISTRICT);
+        const claimCaseId = await seedDeniedClaim(pariwarA, deceased, 'other', { deny });
+        const token = memberToken(String(foreignMember), pariwarB);
+        const missing = randomUUID();
+        const events = () => td.pool.query<{ count: string }>(
+          `SELECT count(*) AS count FROM events_log WHERE stream_id = $1`, [claimCaseId],
+        );
+        const before = (await events()).rows;
+        for (const method of ['GET', 'POST'] as const) {
+          const payload = method === 'POST' ? {} : undefined;
+          const foreign = await memberInject(method, memberUrl(claimCaseId), token, payload);
+          const absent = await memberInject(method, memberUrl(missing), token, payload);
+          expect(foreign.status, method).toBe(404);
+          expect(absent.status, method).toBe(404);
+          expect(errorOf(foreign.body)).toMatchObject({ code: 'claim.not_found', message: 'Claim not found' });
+          expect(errorOf(foreign.body)).toEqual(errorOf(absent.body));
+        }
+        expect((await td.pool.query(`SELECT 1 FROM claim_appeals WHERE claim_case_id = $1`, [claimCaseId])).rowCount).toBe(0);
+        expect((await events()).rows).toEqual(before);
+        expect((await memberInject('GET', memberUrl(claimCaseId), memberToken(String(deceased), pariwarA))).status).toBe(200);
+      });
+    }
+
     it('(iii) a session whose id equals a claim\'s seeded `claimant_actor_id` — but ⛔ its deceased — gets 404 on both (the OLD key is refused)', async () => {
       const pariwarId = randomUUID();
       const deceased = await seedDeceasedMember(pariwarId, DISTRICT);

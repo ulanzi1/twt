@@ -36,6 +36,7 @@ const mock = vi.hoisted(() => ({
   push: vi.fn(),
   appState: new Set<(state: string) => void>(),
   focus: new Set<() => void>(),
+  callTimeoutMs: 60,
 }))
 
 vi.mock('react-native', async () => {
@@ -121,7 +122,7 @@ vi.mock('../../lib/session-context', () => ({ useSession: () => ({ session: mock
 vi.mock('../../lib/announce', () => ({ announce: (text: string) => mock.announce(text) }))
 vi.mock('../../lib/with-timeout', async (importActual) => ({
   ...(await importActual<typeof import('../../lib/with-timeout')>()),
-  CALL_TIMEOUT_MS: 60,
+  get CALL_TIMEOUT_MS() { return mock.callTimeoutMs },
 }))
 
 import ShepherdScreen from '../../app/(claim)/shepherd'
@@ -144,6 +145,7 @@ const status = (over: Partial<MemberAppealStatusResponse> = {}): MemberAppealSta
   ...over,
 })
 const OPEN = status({ claim_state: 'appeal_stage_1', can_initiate: false, appeal_status: 'open', current_stage: '1' })
+const INITIATED = { appeal_id: 'a', claim_case_id: CLAIM, current_stage: '1', status: 'open', initiated_on_behalf: false, claim_state: 'appeal_stage_1' }
 const ASSIGNED: MemberShepherdResponse = {
   status: 'assigned',
   display_name: 'Anita',
@@ -171,6 +173,7 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: 1, retryDelay: 10, refetchOnWindowFocus: false, refetchOnReconnect: false } } })
   mock.locale = 'en'
   mock.session = { memberId: 'm-1', pariwarId: 'p-1' }
+  mock.callTimeoutMs = 60
   for (const f of [mock.getShepherd, mock.getAppealStatus, mock.initiateAppeal, mock.announce, mock.replace, mock.push]) f.mockReset()
   mock.getShepherd.mockResolvedValue(ASSIGNED)
   mock.appState.clear()
@@ -339,6 +342,76 @@ describe('AC4 — when the card renders (DL3, DL4)', () => {
 // ── AC5 — the ask (DL5, DL6) ──────────────────────────────────────────────────────────────────────────────────────────
 describe('AC5 — "Ask for a review"', () => {
   const button = () => screen.getByTestId('appeal-file-button')
+
+  for (const outcome of ['201', 'network error', '409'] as const) {
+    it(`R1 — ${outcome} starts a new recovery GET while a pre-submit focus GET is pending`, async () => {
+      mock.callTimeoutMs = 5000 // The held read must not time out and mask the race with an automatic retry.
+      mock.getAppealStatus.mockResolvedValueOnce(status())
+      app()
+      await waitFor(() => expect(card()).not.toBeNull())
+      const background = held<unknown>()
+      mock.getAppealStatus.mockReturnValueOnce(background.p).mockResolvedValue(OPEN)
+      focus()
+      await waitFor(() => expect(mock.getAppealStatus).toHaveBeenCalledTimes(2))
+      if (outcome === '201') mock.initiateAppeal.mockResolvedValue(INITIATED)
+      else mock.initiateAppeal.mockRejectedValue(outcome === '409'
+        ? new ApiError(409, 'appeal.not_denied', 'x')
+        : new TypeError('Network request failed'))
+      fireEvent.click(button())
+      await waitFor(() => expect(mock.getAppealStatus).toHaveBeenCalledTimes(3))
+      await waitFor(() => expect(screen.getByTestId('appeal-status-line')).toBeInTheDocument())
+      await act(async () => { background.settle(status()) })
+      expect(screen.queryByTestId('appeal-file-button')).toBeNull()
+      expect(screen.queryByTestId('appeal-file-error')).toBeNull()
+      expect(mock.announce).toHaveBeenCalledTimes(1)
+      expect(mock.announce).toHaveBeenCalledWith(claimT('appeal.status_stage1'))
+    })
+  }
+
+  for (const failure of ['error', 'timeout'] as const) {
+    it(`R2 — a confirmed 201 stays filed and is announced when the follow-up GET has an ${failure}`, async () => {
+      mock.getAppealStatus.mockResolvedValueOnce(status())
+      app()
+      await waitFor(() => expect(card()).not.toBeNull())
+      mock.initiateAppeal.mockResolvedValue(INITIATED)
+      if (failure === 'error') mock.getAppealStatus.mockRejectedValue(new TypeError('Network request failed'))
+      else mock.getAppealStatus.mockReturnValue(new Promise(() => undefined))
+      fireEvent.click(button())
+      await waitFor(() => expect(client.getQueryState(memberAppealStatusKey('p-1', 'm-1', CLAIM))?.status).toBe('error'))
+      expect(screen.queryByTestId('appeal-file-button')).toBeNull()
+      expect(screen.getByTestId('appeal-status-line').textContent).toBe(claimT('appeal.status_stage1'))
+      expect(screen.queryByTestId('appeal-file-error')).toBeNull()
+      expect(mock.announce).toHaveBeenCalledTimes(1)
+      expect(mock.announce).toHaveBeenCalledWith(claimT('appeal.status_stage1'))
+      expect(mock.initiateAppeal).toHaveBeenCalledTimes(1)
+    })
+  }
+
+  for (const locale of ['en', 'hi'] as const) {
+    it(`R3 — [${locale}] a visible filing error is announced once`, async () => {
+      mock.locale = locale
+      mock.getAppealStatus.mockResolvedValue(status())
+      app()
+      await waitFor(() => expect(card()).not.toBeNull())
+      mock.initiateAppeal.mockRejectedValue(new TypeError('Network request failed'))
+      fireEvent.click(button())
+      await waitFor(() => expect(screen.getByTestId('appeal-file-error')).toBeInTheDocument())
+      expect(mock.announce).toHaveBeenCalledTimes(1)
+      expect(mock.announce).toHaveBeenCalledWith(claimT('appeal.file_error', locale))
+    })
+  }
+
+  it('R3 — a 409 recovery that discovers an earlier open appeal announces the stage once', async () => {
+    mock.getAppealStatus.mockResolvedValueOnce(status())
+    app()
+    await waitFor(() => expect(card()).not.toBeNull())
+    mock.initiateAppeal.mockRejectedValue(new ApiError(409, 'appeal.not_denied', 'x'))
+    mock.getAppealStatus.mockResolvedValue(OPEN)
+    fireEvent.click(button())
+    await waitFor(() => expect(screen.getByTestId('appeal-status-line')).toBeInTheDocument())
+    expect(mock.announce).toHaveBeenCalledTimes(1)
+    expect(mock.announce).toHaveBeenCalledWith(claimT('appeal.status_stage1'))
+  })
 
   it('⭐ a double tap sends ONE request; the button is disabled WITH accessibilityState while it runs; a 201 re-reads and announces the stage line ONCE', async () => {
     mock.getAppealStatus.mockResolvedValueOnce(status())

@@ -23,19 +23,20 @@ helpline. **Stripped of every reference:** *"a relative phoned the helpline to f
 
 # The question
 
-**In one sentence:** when a family files a claim by phoning the helpline (or from some other phone), should the app on the dead
-member's phone show that claim — how it is going, why it was refused, and a button to ask for a review — to whoever signs in to the
-member's account?
+**In one sentence:** when a claim was filed through the helpline or on another phone, and no app filing on the member's phone has
+opened that claim there, should the app show it — how it is going, why it was refused, and a button to ask for a review — to whoever
+signs in to the member's account?
 
 **Why it cannot be decided without you:** the person holding the member's phone may ⛔ be the person who filed. Showing them the claim
 — and above all the reason it was refused — decides who the Trust tells. That is yours.
 
 ## The one fact that decides it
 
-**The app can open only a claim that was filed in the app on that same phone.** When the family files on the member's phone, the app
-remembers the claim and opens it from the home screen. A claim filed through the helpline, or on another phone, leaves nothing on the
-member's phone to open — so the app never shows it, even though the system would otherwise let that account see it. To show it, the
-app would have to list every claim for the member's death to whoever signs in — including claims that person did ⛔ file.
+**The app opens only a claim whose reference it remembers from an app filing on that phone.** That filing may create the claim, or
+join an existing claim first filed through the helpline or on another phone. In the second case, the phone remembers the existing
+claim and can show it, even if another relative originally filed it. Without an app filing that returns that claim's reference,
+there is nothing on the phone to open, even though the system would let that account see it. The question is whether to show those
+remaining claims too, without requiring a filing on that phone.
 
 ---
 
@@ -43,13 +44,14 @@ app would have to list every claim for the member's death to whoever signs in �
 
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
-| **A** | **Show it only where it was filed in the app on that phone** (as built) | A family that filed in the app reads the reason and asks for a review there. A family that filed through the helpline learns of the refusal, and asks for a review, by phone. | Helpline families never see the reason in the app. The helpline's screen today shows its staff ⛔ reason either — so until the helpline's words after a refusal are settled (we owe you those before going live), such a family may hear ⛔ reason at all. |
+| **A** | **Keep the current entry: show the claim remembered from an app filing on that phone** (as built) | The family can open a claim created there, or an existing claim that the app filing joined, including a helpline-filed one. Other helpline-filed claims remain reachable by phone only. | An app filing may already open a claim originally filed by another relative. Families whose phone holds no claim reference cannot read the reason there; the helpline's appeal screen shows its staff ⛔ reason either, so until its words after a refusal are settled, such a family may hear ⛔ reason at all. |
 | **B** | **Show every claim for the death to whoever signs in to the member's account** | Every family that has the member's phone sees the claim, the reason, and the review button — however the claim was filed. | The person holding the phone may be another relative than the one who filed — in a nominee dispute, possibly the other side — and could read the reason and ask for the one review. A new piece of work before going live. |
-| **C** | **Show a helpline-filed claim only once the helpline operator, when filing, records that the family uses the member's phone** | The family that filed is shown it; a phone the filer never named is ⛔. | A new question for the operator at filing, which rests on the caller's word; a new piece of work; it still shows the claim to whoever holds that phone later. |
+| **C** | **Add an entry for a helpline-filed claim when the operator records that the family uses the member's phone** | A family can open that claim without filing again in the app. Existing entry through an app filing stays as in A. | A new question for the operator at filing, which rests on the caller's word; a new piece of work; it still shows the claim to whoever holds that phone later, and does ⛔ remove A's existing way of joining another relative's claim. |
 
-**Our reading:** **A** — **because** it shows a refusal only on the phone it was filed from, which is what the Trust already does for
-every other claim screen, and the gap it leaves (a helpline family hears ⛔ reason) is better closed by the helpline's words, which you
-will see before going live anyway. If you prefer B or C, we will build it before going live.
+**Our reading:** **A** — **because** it keeps the same entry as every other claim screen: a reference returned by an app filing on
+that phone. It does ⛔ guarantee the holder originally filed the claim — an app filing may join another relative's existing claim.
+For the families still without an entry, we suggest closing the reason-disclosure gap through the helpline's words, which you will
+see before going live anyway. If you prefer B or C, we will build it before going live.
 
 ---
 
@@ -70,30 +72,34 @@ will see before going live anyway. If you prefer B or C, we will build it before
 - **Live today:** nothing — no member uses the system.
 - **Blocked:** nothing in the build or its merge. Whether this blocks going live is yours; we suggest it does ⛔, if the helpline's words
   after a refusal come to you before going live.
-- **If nothing is decided:** the system stays as built (option A): a helpline-filed claim is never shown in the app.
+- **If nothing is decided:** the system stays as built (option A): a helpline-filed claim opens in the app only if an app filing on
+  that phone returned its reference; families without that reference still use the helpline.
 
 ---
 
 # How much to trust this note
 
-- **Earlier versions of this question:** none.
+- **Earlier versions of this question:** no version has been sent. Review of this draft found that its deciding fact and summaries
+  wrongly said a helpline-filed claim could never open in the app, although E3 already recorded that an app filing can join it.
+  Those sections and option A now carry the exception; option C also states that it keeps the existing entry.
 - **Corrected in this note:** on 1 December (the joining-wait note) we told you: *"The screen that shows a family why a claim was refused
   exists in the system, but no family can reach it yet … So the words below will be seen only once that screen is opened to families"*,
   and *"it goes live with that screen"*; and your ruling recorded that *"the family sees the words only once a staff member refuses the
   claim"*. Each is still true as worded, but together they implied EVERY family would reach the screen. **That is incomplete:** the
-  screen opens only for a claim filed in the app on the member's phone. A family that files through the helpline, or on another phone,
-  never reaches it — this question is about them.
+  screen opens only when the phone holds the reference returned by an app filing — either a new claim or an existing claim it joined.
+  Families who filed through the helpline or elsewhere and have no such reference still cannot open it — this question is about them.
 - **Still uncertain:** how many families will file through the helpline rather than in the app — ⛔ known before going live.
 
 ---
 
 # In plain English
 
-We have opened the screen that tells a family why their claim was refused and lets them ask for a review — but only on the phone where
-they filed the claim in the app. Families who phone the helpline to file will not see it there. We could show their claim to anyone who
-signs in on the member's phone, but that person may not be the one who filed, and might even be on the other side of a dispute about the
-nominee. We suggest keeping it as built, and making sure the helpline tells such families the reason — words we will bring to you before
-going live.
+We have opened the screen that tells a family why their claim was refused and lets them ask for a review. The phone needs a claim
+reference returned by an app filing there. That can be a new claim, or a claim first filed through the helpline that the app filing
+joined — so the person holding the phone is ⛔ necessarily the original filer. Families without that reference still cannot open the
+claim there. We could show those remaining claims to anyone who signs in on the member's phone, including another relative in a
+nominee dispute. We suggest keeping the current entry and making sure the helpline tells families without it the reason — words we
+will bring to you before going live.
 
 ---
 ---
@@ -143,5 +149,7 @@ grep -n '^### Decision .*-536:' .decision-log.md                  # item 1, item
 grep -n '^### Decision .*-293:' .decision-log.md                  # item 1 B text
 git grep -n 'claimantActorId: null' -- apps/api/src/modules/claims # the helpline writes NULL
 git grep -n "filed-claim:" -- apps/mobile/lib                     # the per-device pointer prefix
+git grep -n 'cross-channel' -- apps/api/src/modules/claims/claims.service.ts # an app filing can return an existing claim
+git grep -n 'setFiledClaimCaseId' -- 'apps/mobile/app/(claim)/acknowledgement.tsx' # that returned reference is remembered
 git grep -n -E 'refusal_reason|refusalReason' -- apps/admin/src/modules/helpline-claims/HelplineAppeal.tsx   # empty (rc 1): ⛔ reason on the helpline appeal screen
 ```

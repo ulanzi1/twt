@@ -42,7 +42,7 @@ LETTERS: **G** = found facts (G1–G16); **DL** = build decisions (DL1–DL10 �
 
 # Story 6.40: A Family Can Open Their Own Claim's Status and the Reason It Was Refused
 
-Status: review
+Status: done
 
 > **WHAT THIS STORY IS, IN ONE PARAGRAPH.** The family's appeal card (`AppealStatusCard`, Story 6.16; the refusal lines of 6.39 and 6.39b)
 > exists, but ⛔ family can see it: it is mounted on ⛔ screen, ⛔ client calls its routes, and the two member appeal routes answer 404
@@ -641,6 +641,70 @@ question, ⛔ a told line).
       6.24a RF14 item *"Closed by"*; the `$comment.refused_within_wait` and test-comment annotations (AC10); Row 60's status line per DL9
       (⛔ closed while `-535` item 9 is owed and has ⛔ roster row of its own).
 
+### Review Findings
+
+**Code review 2026-12-15** — baseline `355f6f43`, reviewed HEAD `f885c611`; full Blind Hunter / Edge Case Hunter / Acceptance Auditor run.
+Five medium-severity patch findings; no decision needed, no defer; six other candidates dismissed after checking the approved scope,
+existing guards and landing-only Task 8. BigDev chose **1 — Apply every patch**; all five are now resolved below.
+
+- [x] [Review][Patch] **R1 — Start a fresh status read after submission (medium; AC5 / DL5).**
+  [`apps/mobile/components/claim/AppealStatusSection.tsx:56`] `refetch({ cancelRefetch: false })` can join a focus/foreground GET
+  that captured `denied` before the POST committed. After 201, its old result leaves the filing button visible and skips the stage
+  announcement; unknown-outcome recovery can likewise show a false failure. Ensure post-submit recovery reads begin after the write
+  outcome, including the 409 branch at line 78. Reproduced with a held pre-submit GET and a successful POST using the real query hooks.
+- [x] [Review][Patch] **R2 — Preserve a confirmed filing when its follow-up GET fails (medium; AC5 / DL5).**
+  [`apps/mobile/components/claim/AppealStatusSection.tsx:73`] The successful `InitiateAppealResponse` is discarded, and a false result
+  from `rereadAndAnnounce()` is ignored. A 201 followed by a failed/timed-out GET retains the old denial, re-enables submission and
+  gives no confirmation; another press can only receive 409 until a later read succeeds. Retain the server-confirmed initiation
+  independently of the follow-up read, without treating an unknown POST outcome as confirmed. Reproduced separately from R1.
+- [x] [Review][Patch] **R3 — Announce the filing error and a recovered open appeal (medium; checklist 13(d), AC5).**
+  [`apps/mobile/components/claim/AppealStatusCard.tsx:68`; `apps/mobile/components/claim/AppealStatusSection.tsx:78`]
+  `appeal.file_error` is only an ordinary Paragraph, with no live region or announcement. Also, when a retry gets 409 because an earlier
+  timed-out POST committed, the plain refetch can reveal the open appeal without announcing its stage. Announce each relevant outcome
+  once using the existing accessibility patterns. Both paths reproduced with the real hooks: visible result, zero announcements.
+- [x] [Review][Patch] **R4 — Exercise the changed member ownership rule across Pariwars (medium; checklist 3).**
+  [`apps/api/tests/integration/claims/appeal.spec.ts:610`] The member-route ownership legs use the claim's own Pariwar; the existing
+  cross-Pariwar tests elsewhere exercise staff/operator routes. Add genuine Pariwar-B member requests for a Pariwar-A claim to both
+  member appeal routes, assert the missing-claim 404 code/message and no appeal/event write. This is required regression coverage;
+  no cross-tenant exploit was demonstrated.
+- [x] [Review][Patch] **R5 — Correct the Panel note's deciding fact and option A (medium; N7).**
+  [`_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-15-6-40-helpline-filed-claim-in-the-app.md:35`]
+  The meeting prose says a helpline-filed claim is never shown in the app and that a refusal is shown only on its original filing
+  phone. E3 correctly records the exception: a later app filing can converge onto that helpline-filed claim and store its canonical
+  id on this phone. Carry the known exception into the deciding fact, options, recommendation and repeated summaries before the note
+  is sent. This corrects the author's factual account; it does not require a new Panel decision.
+
+**Review verification (before patches):** 68 focused mobile tests, 27 contract tests and 40 live API appeal/closure tests passed (135 total). The API tests
+used the existing local test database on :5433 after sandbox access was granted; no fresh-container CI or emulator pass was repeated.
+Four additional temporary render reproductions failed against the reviewed implementation (R1, R2 and the two R3 outcomes), kept outside
+the repository at `/private/tmp/twt-6-40-review/race.test.ts`; output: `/private/tmp/twt-6-40-review/repro.log`.
+The durable regressions now live in the repository's `appeal-status-section-render.test.ts`.
+
+**Invariant lens at review (touched families):** 1 covered by AC2's world matrix and the closure-route leg; 2 server serialization covered by
+construction (the channel check follows the canonical guard under the existing locks), client overlap REAL GAP R1; 3 REAL GAP R4;
+6 covered by explicit response fields and AC6 cache tests; 10 REAL GAP R5, with device omissions otherwise honestly recorded;
+11 covered by the policy-meaning sentence and `-592`; 12 covered by AC1 (i)–(iv) and existing-journey worlds; 13 REAL GAP R3.
+Other families are untouched. The absent Q4 B / TalkBack device passes and landing-only annotations are disclosed/authorized limits,
+not extra review findings.
+
+**Patch resolution (2026-12-15):** R1 uses a replacing refetch after 201, unknown outcome and 409/404; three held-read regressions
+cover 201 / network error / 409, and prove that a late pre-submit response cannot overwrite the fresh result. R2 writes the confirmed
+201 stage to the existing, session-scoped, never-persisted cache before refreshing; failed and timed-out GET legs keep the stage and
+remove the submission button. Unknown POST outcomes still require a successful status read before being called filed. R3 announces
+the visible error once (EN + HI) and announces an open appeal recovered after 409 once. All eight new mobile legs were RED on the
+reviewed implementation and GREEN after the patch. R4 adds two live tests (denied + live claim) using a real member of Pariwar B
+against Pariwar A: GET/POST equal a missing claim's 404 code/message, with no appeal or event write; the true owner still reads 200.
+R5 corrects the unsent note's deciding fact, A/C, recommendation and summaries; its correction history names the earlier draft error.
+All eight E4 checks were run: seven positive matches; the absent helpline refusal-reason field is the expected negative finding.
+The note remains WRITTEN, NOT SENT; no decision text or disclosure policy was changed.
+
+**After-patch verification:** the full mobile suite passed **174 files / 3,603 tests** (including the eight new legs); live API appeal
+and closure suites passed **42 tests** (including R4's two new legs) against the existing :5433 test DB. Mobile typecheck, changed-file
+mobile/API lint, API build, microcopy gate and `git diff --check` passed. Full fresh-container `ci:local` and the emulator/TalkBack pass
+were not repeated; the earlier Task 7 CI evidence is not represented as evidence for these patches. Families 2, 3 and 13's review
+gaps are now covered by the named regression tests; family 10's note contradiction is corrected. No unresolved review findings.
+Story and sprint row → **done**. Task 8 remains owed only at landing; the row is not a claim that the branch has landed.
+
 ## Dev Notes
 
 ### Traps
@@ -852,3 +916,5 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 6.40`, 2026-12-15.
 | 1.4 | 2026-12-15 | `bmad-dev-story 6.40` Tasks 1–7: API ownership swap + guard-derived eligibility + the `-239` helpline channel; contract field; client methods; the card mounted on the claim screen; one copied error line; tests and mutants; `ci:local` 42/42 on a fresh container; emulator device pass, then BigDev's own look (*"Emulator counts"*) — Row 60 (c) MET as a pass, row open on `-535` item 9; Row 46 Q3 B seen, Q4 B not run. Status → review. Task 8 owed at landing. |
 | 1.3 | 2026-12-15 | `bmad-dev-story 6.40` Task 0: BigDev's answers (all recommended except **DL8 (b)**); `-592` committed alone; the DL8 Panel note committed alone (WRITTEN, ⛔ sent); records (Row 60, deferred-work, sprint-status). Status → in-progress. |
 | 1.2 | 2026-12-15 | Second fresh-context validation (checklist; three read-only verifiers + the author's spot-checks), all applied (BigDev: "all"): DL2's basis re-grounded on the `-293` item 1 B text (a MATCH; the 6.24 note's THE ONE FACT quoted whole as the GAP that text closed, ⛔ a channel ruling), `-291` Q1 A quoted whole, its date READING and `-292` RF14 v1.3's amendment named — the departure is now a Task 0.2 question (DL2 (a) vs (c); (c)'s cost line corrected — the Panel's English for the date exists in the SMS), `appeal_via_helpline` named a reason proxy, the `-293` text "if live"; DL1's MATCH scoped to a claim filed in the app on that phone, "reachable" vs "authorised"; DL8 records that `-536` THE ONE FACT / TL2 / Q1 B are INCOMPLETE (true as worded) for helpline-filed / other-phone families ("Corrected in this note" in the next note); DL9 — Row 60 ⛔ closed while `-535` item 9 is owed, recorded as an amendment of the row by name; Row 46's Q4 B line added (AC9); Task 8 "Closed by" scoped; AC2 worlds 11–13 (a `-239` chain blocked for another reason — the chain survives an appeal, G4), world 2 marked seeded, worlds 9–10 seeding and clock; AC1 (ii) compares code + message (`request_id`); G14 corrected (11 legs, 8 member-route, the inline emit); DL4 renders from the last good data (a failed re-read keeps the card) + AC4 / AC5 legs; DL3 the certificate notice's CTA and the RF4-`closed` choice; Task 5's mocks (five `filed-claim` exports, the namespace-honouring i18n mock, Button / YStack forwarding) and AC4's in-card CTA assert; DL10's disposition heading; DL5's own `mutationKey`; a react-free cache file; G4 / G8 / G9 / G12 / G13 / G15 facts; the Policy-meaning limits (`-231` A, `-255` F2 A); the `-396` date and quote; `-249` §2's later narrowings; AC10's COMBINED-W3 wording and three more records. One verifier claim did ⛔ survive (`-535` item 7 amends `-474` item 4, already cited) and was dropped. A review of this pass's own patch found 13 defects in it (1 HIGH — the 6.24 note half-quoted and called a MATCH; 5 MEDIUM — DL3's stale render rule, worlds 11–13 vacuous past 90 days, "untrue" ⇒ "incomplete", Row 60's hold as an unnamed amendment, RF14 v1.3's reason narrowed; 7 LOW), all fixed before commit. |
+
+| 1.5 | 2026-12-15 | Code review: five medium findings fixed (BigDev option 1), eight mobile regression legs RED then GREEN and two cross-Pariwar API legs; full mobile 3603/3603, live API appeal/closure 42/42, typecheck/lint/build/microcopy green. Panel note corrected, unsent. Status → done; Task 8 owed at landing. Full fresh CI and emulator not repeated. |

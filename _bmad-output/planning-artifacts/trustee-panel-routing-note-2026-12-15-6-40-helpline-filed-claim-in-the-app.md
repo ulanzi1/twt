@@ -1,6 +1,8 @@
 # Trustee Panel routing note — 2026-12-15 — a claim filed through the helpline: should the app show it to whoever signs in to the person's account?
 
-> **Status: WRITTEN 2026-12-15; ⛔ NOT YET SENT** (BigDev sends). Raised by our Story 6.40, which opens the refused-claim screen to
+> **Status: WRITTEN 2026-12-15 (first committed `470ac41d`, corrected unsent in `7361241e`); RULED 2026-12-15 — Q1 A, Decision `-593`** (see the block
+> below). ⚠ The sending is ⛔ recorded: BigDev relayed the answer but ⛔ said when, by what channel, or which text was sent — the text below is the
+> corrected text, kept as committed; the "⛔ NOT YET SENT" it carried when written is superseded by the relay, ⛔ by a recorded date (BigDev sends). Raised by our Story 6.40, which opens the refused-claim screen to
 > families in the app (our decision `2026-12-15-592`, item 8). ⛔ Nothing here re-opens an answer you gave. ⛔ Member uses the system
 > yet; nothing is live. ⭐ It also corrects one thing we told you on 1 December (see "How much to trust this note").
 
@@ -14,10 +16,19 @@ helpline. **Stripped of every reference:** *"a relative phoned the helpline to f
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-15 — Q1 A (Decision [`2026-12-15-593`](../../.decision-log.md#decision-2026-12-15-593))
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new
-> decision id. ⭐ Everything below is then kept **unedited** as the question **as it was put** ([[feedback_supersede_never_reinterpret]]).
+> **By DR and KB (Dhiraj Rahul, Kalpana Bharti), relayed by BigDev — verbatim as relayed: *"by DR and KB / Q1 A"*.**
+> - **Q1 A** (this note numbers no question; it carries one table, A / B / C — the mapping is the session's reading) — **keep the current
+>   entry**: the app opens the claim remembered from an app filing on that phone (a claim created there, or an existing one that filing
+>   joined, a helpline-filed one included). **B** (show every claim to whoever signs in) and **C** (an operator-recorded entry) are ⛔ built.
+>
+> **What the ruling does ⛔ cover** (`-593` item 3): the note's suggestion to settle the reason-disclosure gap through the helpline's words
+> (those words stay owed before go-live); **whether this question blocks going live** (the note left it to you; the relay answers neither
+> half); the **Told** lines 1–3, which stand as told; a nominee-member's own entry; and `-592`'s other items, which stay the author's.
+> **What it supersedes:** nothing. The build already equals A, so no code follows.
+>
+> ⭐ Everything below is kept **unedited** as the question **as it was put** ([[feedback_supersede_never_reinterpret]]).
 
 ---
 

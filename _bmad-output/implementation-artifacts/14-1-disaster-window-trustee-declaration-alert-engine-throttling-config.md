@@ -45,7 +45,7 @@ LETTERS: G = found facts (G1–G22); DL = build decisions (DL1–DL11, ANSWERED 
 
 # Story 14.1: Trustees can declare a disaster window that paces how many families' collections open each month — without ever switching off a safeguard
 
-Status: in-progress
+Status: review
 
 > **WHAT THIS STORY IS, IN ONE PARAGRAPH.** When many members die at once (a flood, an epidemic, a bus accident), FR-98 says the
 > Trust must "never panic": rather than open dozens of collections in one month, the trustees declare a **disaster window** that sets
@@ -648,7 +648,7 @@ EVERY option → "Our reading … because …" → stakes → EVIDENCE last (cla
 - [x] **Task 2 — Permission key (AC2)** — append `disaster.declare` (key string, ⛔ a per-key constant — DL5) with its header paragraph to `permissions.ts`;
       bump `PERMISSION_CATALOG_VERSION`; holders in `roles.ts` per DL7 as answered (⭐ (b): ⛔ role bundle — `super_admin` derives it);
       update the `toBe` / `toHaveLength` pins in `permissions.test.ts` and re-run `roles.test.ts` and `rbac-hook-authorizations.test.ts`.
-- [ ] **Task 3 — Events + audit (AC3)** — registry entries + per-prefix coverage test; chain actions with pre-checks before the wrapper;
+- [x] **Task 3 — Events + audit (AC3)** — registry entries + per-prefix coverage test; chain actions with pre-checks before the wrapper;
       tx-atomicity legs; refused-confirm-writes-no-line leg.
 - [x] **Task 4 — The throttle (AC4, AC5)**
   - [x] 4.1 `orderClaimsForDisasterBudget` (pure, pinned vector test, doc-comment naming PQ1 as OPEN and the interim choice).
@@ -662,23 +662,23 @@ EVERY option → "Our reading … because …" → stakes → EVIDENCE last (cla
         / `disaster_window_id` (DL8; replay reads `held_count` from the row); update `apps/api/tests/integration/claims/cycle-freeze.spec.ts`'s
         exact-shape commit assertions.
   - [x] 4.4 AC4 live legs incl. the different-id race, the same-id race, the lower-cap supersede and the cap-1 pair; AC5 regression spec.
-- [ ] **Task 5 — Cycle-freeze preview (AC6)** — `cycle-freeze-read.ts` calls the shared re-check function (selecting `created_at`) +
+- [x] **Task 5 — Cycle-freeze preview (AC6)** — `cycle-freeze-read.ts` calls the shared re-check function (selecting `created_at`) +
       `orderClaimsForDisasterBudget`; contracts (`.strict()` pending response) + the exact-shape users; admin render. ⛔ OpenAPI (G22).
 - [x] **Task 6 — Subtractive property spec (AC7)** with mutants.
-- [ ] **Task 7 — CI gate (AC8)** — run each leg's matcher at the pin first (expected hits in the Debug Log); `scripts/disaster-mode-invariant/`,
+- [x] **Task 7 — CI gate (AC8)** — run each leg's matcher at the pin first (expected hits in the Debug Log); `scripts/disaster-mode-invariant/`,
       root scripts `disaster-mode:test` / `disaster-mode:check`, `ci.yml` job, `ci-local.sh`, `ci-wiring.test.ts`; every leg's positive
       control (incl. the `apps/jobs` one) and mutant.
-- [ ] **Task 8 — API module (AC2)** — routes/handlers/composition registered in `server.ts`, with the module's own error translator;
+- [x] **Task 8 — API module (AC2)** — routes/handlers/composition registered in `server.ts`, with the module's own error translator;
       contracts `packages/contracts/src/disaster-window/` + barrel; `emit-openapi.ts` entries, then `pnpm contracts:emit-openapi` and commit the regenerated `openapi/v1.yaml` (compare with anchors resolved —
       [[project_openapi_yaml_anchor_renumbering]]); the history GET's bounded `limit` and the active read's bound / allowlist entry in
       `forced-pagination.spec.ts` (G21); route tests (404 cross-Pariwar, step-up, distinct signer 409, stale 409, withdraw/end, the
       active read for a global holder / a Pariwar holder / neither ⇒ `[]` with ⛔ denial audit line; VALID bodies on 401/403/404 legs);
       the new module is OUTSIDE `claim-adjudication-human-actor-invariant` (explicit per-file list — TR11) and is ADDED to
       `access-wrapper-invariants` as its own roots constant in `check.ts` (TR12).
-- [ ] **Task 9 — Admin (AC9)** — page, route, client/hooks, TopBar link, chrome banner (session-gated query), `CycleFreezePage.tsx`
+- [x] **Task 9 — Admin (AC9)** — page, route, client/hooks, TopBar link, chrome banner (session-gated query), `CycleFreezePage.tsx`
       held-count + 409 render and `cycle-freeze-page.test.tsx` fixtures, tests, microcopy.
-- [ ] **Task 10 — Docs (AC10)** — README + three cross-links.
-- [ ] **Task 11 — Close (AC12)** — `ci:local` on a fresh container; mutants recorded; story Status `review`; ledger line; File List.
+- [x] **Task 10 — Docs (AC10)** — README + three cross-links.
+- [x] **Task 11 — Close (AC12)** — `ci:local` on a fresh container; mutants recorded; story Status `review`; ledger line; File List.
 
 ### Review Findings
 
@@ -886,9 +886,188 @@ Epic 13 anti-fraud throttling), :2288, :3234, :7083 / :7289 / :7291 (`:1814-1821
 (legs (a) PQ0–PQ4 ruled + built, (b) README read by the Panel, (c) R4, (d) PQ4 holders by author-commit). Ledger `2026-12-15m` prepended (size
 guard; `yaml.safe_load` 345 rows; row `in-progress`).
 
+
+**Tasks 1–10 — implementation notes (2026-12-15).** Own throwaway DB `twt-14-1-pg` (:5492, `postgres:16.16-alpine`, migrated
+fresh) for every live leg — ⛔ the shared :5432 / :5433 ([[project_sibling_migration_when_order_shared_db]]).
+- **Migration `0239`** (hand-authored; journal `when` 1798000140000). Deviations from AC1's column list, each additive and stated:
+  `expected_duration_months` stored (DL6 names it; `expires_at` is computed from it in IST); `withdrawn_by_actor_id` and
+  `end_note` (DL6's "ONE holder + a reason" needs the reason somewhere readable — the audit context is hashed, N8); a composite
+  `UNIQUE (window_id, pariwar_id)` so the signatures' FK and `superseded_by_window_id` stay inside one Pariwar; lifecycle-pair
+  CHECKs (withdraw/end pairs, ended ⇒ activated, superseded_by ⇔ `superseded`, ended_early ⇒ holder + note). `twt_service`:
+  GRANT SELECT only — a `USING (true)` `twt_service` POLICY was drafted then REMOVED before commit: ⛔ migration has ever written
+  one (the production service login bypasses RLS; 0208 / 0227 / 0232 grant only). The TR6 guard raises SQLSTATE 23000 with its
+  own name in the message.
+- **The commit (Task 4.2).** The no-window loop's eight re-checks moved VERBATIM, in order, into `claim/commit-recheck.ts`
+  (`recheckCommitCandidate`); `getLiveReturnRow` moved there unchanged (a shared file importing `state-trustee-decision-persist.ts`
+  would be an import cycle — [[project_type_only_import_cycle_trap]]). The 99 pre-existing cycle-freeze / one-payment-per-death
+  domain legs (incl. the concurrency specs) and `one-payment-per-death.spec.ts` (UNEDITED) pass on the rewired commit. The window
+  path's SQL selects `ORDER BY created_at, claim_case_id` (TR5) and `orderClaimsForDisasterBudget` re-orders the Phase-1 survivors
+  — both must move together if PQ1 is ruled otherwise (said in the code).
+- **AC6 preview cost (as AC6 asks):** up to 500 claims × ~6 reads (`recheckCommitCandidate`) on the cycle-freeze pending GET,
+  ONLY while a window is active (no window ⇒ one window read). The preview mirrors the in-run payment rule with an in-memory set
+  of deaths (it commits nothing).
+- **AC6's exact-shape users, re-grepped:** `apps/admin/tests/cycle-freeze-page.test.tsx` (PENDING fixture),
+  `apps/admin/tests/later-approval-warnings.test.tsx` (8 pending mocks), `packages/contracts/tests/approval-warnings-later-approvers.test.ts`
+  (the response parse + a new `disaster_throttle` leg). `correction-closure.test.tsx`, `escalation-detail-claim-switch.test.tsx`
+  and `r9-case-panel.test.tsx` carry `reason_options` on OTHER responses — ⛔ touched. API: `cycle-freeze.spec.ts`'s commit
+  exact key set + `disaster_throttle: null` legs.
+- **AC2:** the active read got a real bounded `limit` query param (max 500) instead of a `NON_LIST_GET_ALLOWLIST` entry —
+  `forced-pagination.spec.ts` passes unedited. A super_admin needs a grant ROW in the Pariwar for scope resolution (the API spec
+  homes each super_admin per Pariwar, as `approval-warning-reasons.spec.ts` does). The AC3 failed-write leg injects the failure
+  through the scope (a scope tx bound to another Pariwar: the reads pass, the INSERT fails RLS) — ⛔ test DDL on a shared table.
+- **OpenAPI:** `openapi/v1.yaml` regenerated; compared with anchors resolved ([[project_openapi_yaml_anchor_renumbering]]): 5
+  paths and 5 components ADDED, ⛔ existing path or component changed, other top-level keys identical (the 423 deleted text lines
+  are anchor renumbering).
+- **AC8 at the pin:** every leg's matcher run over `git ls-tree 8edd47c2` (4,300 .ts/.tsx + the workflows) via `scanFile` /
+  `scanWorkflowIf` — **0 hits**, as expected; on the branch tip the gate scans 4,321 files, 0 findings.
+
+**Mutants (each run by editing the source, running the named spec, restoring from a scratchpad copy and `diff -q` — every one
+RED, every restore verified):**
+| # | Mutant | Spec | Result |
+|---|---|---|---|
+| M1 | supersede closes the old window at `at`, ⛔ `b` | `declarations.spec.ts` | 3 RED (future supersede probes, two successive supersedes, END on a scheduled row) |
+| M2 | close only the active-index row (`ended_at IS NULL`) | `declarations.spec.ts` | 1 RED (two successive supersedes, the second earlier) |
+| — | drop the TR6 trigger | `declarations.spec.ts` (in-test SAVEPOINT positive control) | the UPDATE succeeds ⇒ the trigger is what refuses |
+| M3 | ⛔ Phase-2 re-check before each commit | `throttle.spec.ts` | 1 RED (the legacy pair, cap ≥ 2) |
+| M4 | ⛔ re-check over the remainder | `throttle.spec.ts` | 1 RED (the pair, cap 1 ⇒ held EMPTY) |
+| M5 | count the whole month (⛔ since window start) | `throttle.spec.ts` | 1 RED (an ended predecessor breaks the chain) |
+| M6 | ⛔ supersede inheritance | `throttle.spec.ts` | 2 RED (cap 3 mid-month; lower cap 5→2) |
+| M7 | ⛔ Pariwar commit lock | `throttle-concurrency.spec.ts` | 2 RED (different-id race; TR18). ⚠ The SAME-id race stays GREEN — the pre-existing `onConflictDoNothing` replay also covers it; it is ⛔ claimed proven RED |
+| M8 | `at` = the tx-start `now()` | `throttle-concurrency.spec.ts` | 1 RED (TR18) |
+| M9 | commit the held claims | `subtractive-property.spec.ts` | RED |
+| M10 | skip the membership re-check when a window is active | `subtractive-property.spec.ts` | RED |
+| M11 | ⛔ confirm pre-check (refusal inside the wrapper) | `apps/api/tests/integration/disaster-window.spec.ts` | RED (a refused confirm wrote a chain line) |
+| G1–G5 | each gate matcher returns `[]` (`findModuleUses`, `scanProhibited`, `scanNoSwitch`, `scanNoMoney`, `scanWorkflowIf`) | `lib.test.ts` | 3 / 3 / 2 / 2 / 1 RED |
+| G6 | `continue-on-error: true` on the gate's check step | `ci-wiring.test.ts` | RED |
+| A1 | banner fetched with ⛔ session | `apps/admin/tests/disaster-window.test.tsx` | RED (`/login` leg) |
+| A2 | Confirm shown to the proposer | `apps/admin/tests/disaster-window.test.tsx` | RED |
+⛔ Mutated, so ⛔ claimed "proven RED": the AC5 UUID-order assertion, the money-table fingerprint, the `events_log` digest
+([[feedback_say_proven_red_only_for_legs_actually_mutated]]).
+
+**Task 11 — `ci:local` on a FRESH container (AC12), TWO runs, both recorded** (`twt-14-1-ci`, `postgres:16.16-alpine` on :5493,
+created empty for each run and migrated by the run itself — ⛔ :5432 / :5433; `NODE_ENV=development`):
+- **Run 1 at `86a6b458` — RED, 41/43.** (a) `integration-tests`: `subtractive-property.spec.ts` (cap-2 leg) — its `events_log`
+  digest covered EVERY row in the database, and ANOTHER spec's own-committed `afterAll` cleanup deleted rows mid-run. A defect of
+  THIS story's spec (⛔ the code under test): fixed in `1058ba36` — the money and events fingerprints are scoped to the fixture's
+  own Pariwar (all seven money tables carry `pariwar_id`), the digest asserted non-empty, and a CONTROL leg (an UPDATE of one
+  fixture event under the replica role) proves it can fail. ⚠ Recorded honestly: the money fingerprints are over the fixture
+  Pariwar's rows, which the bare commit leaves EMPTY (pools spawn post-commit in the API) — they catch a row the commit WRITES
+  there, ⛔ a change to an existing one. (b) `test (unit)`: `apps/mobile/tests/unit/field-worker-visits-render.test.ts` ("Past
+  visits" leg, `Unable to find … visit-…0004`) — ⛔ a mobile file is changed on this branch (`git diff --stat 8edd47c2 HEAD --
+  apps/mobile` empty); the file passed 3/3 run alone; it passed in run 2. Cause UNPROVEN — a load-sensitive RTL leg in the
+  oversubscribed unit job is the suspicion, ⛔ a finding.
+- **Run 2 at `1058ba36` — GREEN, 43/43** (`ci:local PASSED — 43 job(s) green`), the new `disaster-mode-invariant` job included.
+  integration-tests: domain 9,950 passed / 1 skipped; api 4,211 / 1 skipped; jobs 2,511; events 59. Unit job: admin 2,811,
+  contracts 2,012, mobile 3,610. ⚠ A red run followed by a green run is TWO runs, ⛔ "one green run".
+- ⛔ Pushed; GitHub CI ⛔ run. The containers `twt-14-1-pg` (:5492) and `twt-14-1-ci` (:5493) are left running for review.
+
 ### Completion Notes List
 
+- Task 0: live numbers (`-594`, `0239`, Row 68, catalog 71, events 121 → 123); PQ2 traced (a family is told NOTHING about approval
+  or commit today); Decision `-594` committed ALONE; PQ0–PQ4 notes WRITTEN, ⛔ sent (BigDev sends); roster Row 68; ledger `15m`.
+- Task 1: migration `0239` (two tables, RLS, CHECKs, two partial uniques, composite FKs, ⛔ DELETE grant, `twt_service` SELECT; the
+  three `cycle_freeze_commits` columns all-or-none and LOCKED after insert); domain `disasterWindow` (propose / confirm / withdraw /
+  end, computed-active read binding `pariwar_id`, history, actor-scoped active read, status). 22 live legs.
+- Task 2: `disaster.declare` minted (70 → 71, 105 → 106), ⛔ role bundle (DL7 (b)).
+- Task 3: `disaster.declared` / `disaster.ended` registered + per-prefix coverage; chain lines `pariwar.disaster_window.*` via
+  `withCompensatingAudit` with refusal PRE-CHECKS (API legs: intent + `_rolled_back` pair on a failed write; a refused confirm writes
+  ⛔ line).
+- Task 4: the throttle in `commitCycleFreeze` exactly in DL2's order; ONE shared lock-free `recheckCommitCandidate`; DL3's two
+  phases; `DisasterBudgetExhaustedError` → 409 `cycle_freeze.disaster_budget_used` + the existing `.rejected` line;
+  `held_count` / `disaster_window_id` on the commit response (read from the row). 13 live legs + 3 two-connection races.
+- Task 5: `getCycleFreezeDisasterThrottle` + `disaster_throttle` on the strict pending response (contracts, API, admin render); ⛔
+  OpenAPI (cycle-freeze is ⛔ emitted, G22).
+- Task 6: the subtractive property over caps 1..5 and no window with seven self-validated failing fixtures; money tables and
+  pre-existing `events_log` rows fingerprinted; migration `0239` touches ⛔ `events_log` (pinned).
+- Task 7: `scripts/disaster-mode-invariant/` (four legs + workflow `if:` scan), wired (ci.yml job, root scripts, ci-local.sh) and
+  pinned; 0 hits at the pin.
+- Task 8: the API module + contracts + OpenAPI + `DISASTER_WINDOW_ROOTS` + bounds lockstep test; 7 E2E legs.
+- Task 9: the admin page, route, TopBar link (gated on `nationalGrants`), chrome banner (`role="status"`, session-gated), cycle-freeze
+  pacing / held-count / 409 render; 8 + 3 Vitest legs; microcopy gate green; admin suite 2,811/2,811.
+- Task 10: `docs/disaster-window/README.md` + the three cross-links.
+- Task 11: `ci:local` on a fresh container — run 1 RED (a spec defect of this story, fixed; an unrelated mobile leg), run 2 GREEN 43/43.
+- ⚠ NOT done here, by design: ⛔ family-facing copy (PQ2 / 14.2); ⛔ role grant (PQ4); ⛔ a window can be declared in production (R4).
+
 ### File List
+
+Every file changed on the branch since the pin `8edd47c2` (paths from the repo root):
+
+- `.decision-log.md` (modified)
+- `.github/workflows/ci.yml` (modified)
+- `_bmad-output/implementation-artifacts/14-1-disaster-window-trustee-declaration-alert-engine-throttling-config.md` (new)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (modified)
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-15-14-1-held-family-order.md` (new)
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-15-14-1-held-family-told.md` (new)
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-15-14-1-longest-hold.md` (new)
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-15-14-1-may-families-be-held.md` (new)
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-15-14-1-who-declares.md` (new)
+- `apps/admin/src/api/client.ts` (modified)
+- `apps/admin/src/api/hooks.ts` (modified)
+- `apps/admin/src/modules/cycle-freeze/CycleFreezePage.tsx` (modified)
+- `apps/admin/src/modules/disaster-window/DisasterWindowBanner.tsx` (new)
+- `apps/admin/src/modules/disaster-window/DisasterWindowPage.tsx` (new)
+- `apps/admin/src/modules/disaster-window/i18n-en.ts` (new)
+- `apps/admin/src/modules/disaster-window/index.ts` (new)
+- `apps/admin/src/router.tsx` (modified)
+- `apps/admin/src/routes/DisasterWindowRoute.tsx` (new)
+- `apps/admin/src/routes/RootLayout.tsx` (modified)
+- `apps/admin/tests/cycle-freeze-page.test.tsx` (modified)
+- `apps/admin/tests/disaster-window.test.tsx` (new)
+- `apps/admin/tests/later-approval-warnings.test.tsx` (modified)
+- `apps/api/src/modules/claims/claims.cycle-freeze.handlers.ts` (modified)
+- `apps/api/src/modules/disaster-window/handlers.ts` (new)
+- `apps/api/src/modules/disaster-window/index.ts` (new)
+- `apps/api/src/modules/disaster-window/routes.ts` (new)
+- `apps/api/src/server.ts` (modified)
+- `apps/api/tests/integration/claims/cycle-freeze.spec.ts` (modified)
+- `apps/api/tests/integration/disaster-window.spec.ts` (new)
+- `apps/api/tests/unit/disaster-window-bounds-lockstep.test.ts` (new)
+- `docs/backup-engineer/scope-of-work.md` (modified)
+- `docs/degradation-policy/surface-inventory.md` (modified)
+- `docs/disaster-window/README.md` (new)
+- `docs/knowledge-transfer/on-call-playbook.md` (modified)
+- `docs/launch-gate-inventory/inventory-roster.md` (modified)
+- `openapi/v1.yaml` (modified)
+- `package.json` (modified)
+- `packages/contracts/scripts/emit-openapi.ts` (modified)
+- `packages/contracts/src/claims/cycle-freeze.ts` (modified)
+- `packages/contracts/src/disaster-window/index.ts` (new)
+- `packages/contracts/src/disaster-window/windows.ts` (new)
+- `packages/contracts/src/index.ts` (modified)
+- `packages/contracts/tests/approval-warnings-later-approvers.test.ts` (modified)
+- `packages/domain/migrations/0239_pariwar-disaster-windows.sql` (new)
+- `packages/domain/migrations/meta/_journal.json` (modified)
+- `packages/domain/src/claim/commit-recheck.ts` (new)
+- `packages/domain/src/claim/cycle-freeze-read.ts` (modified)
+- `packages/domain/src/claim/index.ts` (modified)
+- `packages/domain/src/claim/state-trustee-decision-persist.ts` (modified)
+- `packages/domain/src/disaster-window/active.ts` (new)
+- `packages/domain/src/disaster-window/budget.ts` (new)
+- `packages/domain/src/disaster-window/errors.ts` (new)
+- `packages/domain/src/disaster-window/events.ts` (new)
+- `packages/domain/src/disaster-window/index.ts` (new)
+- `packages/domain/src/disaster-window/persist.ts` (new)
+- `packages/domain/src/disaster-window/validate.ts` (new)
+- `packages/domain/src/ids/index.ts` (modified)
+- `packages/domain/src/index.ts` (modified)
+- `packages/domain/src/rbac/permissions.ts` (modified)
+- `packages/domain/src/schema/cycle_freeze_commits.ts` (modified)
+- `packages/domain/src/schema/index.ts` (modified)
+- `packages/domain/src/schema/pariwar_disaster_windows.ts` (new)
+- `packages/domain/tests/integration/disaster-window/declarations.spec.ts` (new)
+- `packages/domain/tests/integration/disaster-window/subtractive-property.spec.ts` (new)
+- `packages/domain/tests/integration/disaster-window/throttle-concurrency.spec.ts` (new)
+- `packages/domain/tests/integration/disaster-window/throttle.spec.ts` (new)
+- `packages/domain/tests/rbac/permissions.test.ts` (modified)
+- `packages/events/src/registry.ts` (modified)
+- `packages/events/tests/disaster-window-registry-coverage.test.ts` (new)
+- `scripts/access-wrapper-invariants/check.ts` (modified)
+- `scripts/ci-local.sh` (modified)
+- `scripts/disaster-mode-invariant/README.md` (new)
+- `scripts/disaster-mode-invariant/check.ts` (new)
+- `scripts/disaster-mode-invariant/ci-wiring.test.ts` (new)
+- `scripts/disaster-mode-invariant/lib.test.ts` (new)
+- `scripts/disaster-mode-invariant/lib.ts` (new)
 
 ## Change Log
 
@@ -899,3 +1078,4 @@ guard; `yaml.safe_load` 345 rows; row `in-progress`).
 | 1.2 | 2026-12-15 | Second validate (`bmad-create-story validate 14.1`): three fresh-context read-only verifiers (code trace; governance + Panel routing; CI gates + internal consistency), top claims spot-checked in the repo before applying; 6 critical / 20 should-fix / 11 low — ALL applied on BigDev's "all". CRITICAL: (1) `-109` cl.8 was half-quoted — read whole it attaches trustee authority to the DECISION, ⛔ the key; who declares / ends is now PQ4 (the build is option A as an interim) and the degradation policy's "no individual trustee may … lift" is quoted (G10); (2) whether a family may be held at all was never put to the Panel (RA-16 vs FR-98) — PQ0 leads; (3) R9(A) is ALREADY seeded as a route to an R9 vote, its priority half unbuilt, and most disasters span many dates — G20, PQ1's ONE FACT and the Niyamavali check rewritten; (4) superseding by a future-dated window left an uncapped gap — `ended_at = greatest(now, new.effective_from)` read as time (degraded mode's `revoked_at` shape); (5) AC6's preview could not be built from the voted bucket — one shared lock-free re-check function; (6) AC8 (i)'s path-keyed reach leg saw nothing through the barrels and was RED on day one — keyed on the `disasterWindow` namespace, allowlist completed. Should-fix: full Phase-2 re-check incl. the held remainder; DL2 lock → `commit_id` re-read → count order and one `at` (TR18, TR19); `remaining` floored at 0; expiry decided (`expired`); a thrown `DisasterBudgetExhaustedError` → 409 + the existing `.rejected` line; errors translated in the module (⛔ middleware); grants (⛔ DELETE on signatures; `twt_service` SELECT for 14.2); the active read on `deps.serviceDb` with explicit Pariwar binding; forced-pagination guard (G21); OpenAPI regen + contracts in Task 8, cycle-freeze ⛔ emitted (G22); TR12/G15 access-wrapper facts; AC7 ⊆ committable; AC8 legs (ii)–(iv) matchers defined, `scripts/` dropped from (ii), IST month in SQL; TR10 duplicate-only; held count rendered on `CycleFreezePage`; Policy meaning PROPOSED with the receive-side effect; `-210` cl.2 cited only as outside the delegation; DL7 re-ranked to (b) (no role bundle until PQ0–PQ4); PQs in template order with reasons, PQ2 un-starred until traced. Low: registry 121 (barrel namespaces), two inverted `⛔` glyphs, AC1's swapped-order leg asserts 23505, paths/counts, pre-checks before the audit wrapper, banner fetch session-gated, N9 outcome-identical, `clampLimit` inline, epic-variance note (no "State Trustee" in 14.1's block; `disaster_type`; Class C includes audit integrity), `-109` attestation caveat, a near-verbatim Niyamavali phrase paraphrased, "different account" ⛔ "different person". Then one fresh-context review of THIS patch: 2 HIGH / 5 MEDIUM / 8 LOW, all the pass's own, all fixed — (H1) DL7 (b) left §0, DL5, PQ4 and Task 0.4 saying Pariwar Admins can declare — now "only Super Admin accounts until PQ4"; (H2) a second, earlier-dated future supersede left two windows active — the confirm now closes EVERY running row at `b`, with an AC1 leg; an old window expiring before the new start is `expired`, ⛔ chained; `disaster.ended` carries `ended_at` and consumers read `getActiveDisasterWindow`, ⛔ the stream; END on edge rows defined; AC8 (ii) keeps `scripts/` (two pinned exemptions) and an unanchored matcher incl. SQL literals; `-109` cl.8's "ratifies the shape … `pariwar_admin` executes" and "permission grant and/or a caller precondition" quoted; `-591` an analogy; the degradation framework is for degraded posture; AC9 link gated on `nationalGrants` under (b); ⛔ per-key constant; `roles.test` ⛔ a catalog pin; `loadGlobalActorGrants` alone; N9 lists the pending field; the seed title removed and each PQ's ONE FACT cut to one; a commit racing an activation closed by an always-taken Pariwar lock and `at = clock_timestamp()` after it, `committed_at` written as `at` (N5, TR18). |
 | 1.3 | 2026-12-15 | Task 0.2 answered by BigDev — DL1–DL11 all as recommended (DL7 = (b), super_admin only until PQ0–PQ4 are ruled) and TR6 "Lock them"; answers recorded verbatim in the Debug Log; DL headers marked CHOSEN; a BEFORE UPDATE guard on the three new `cycle_freeze_commits` columns added to TR6 / AC1 / Task 1.1. Task 0.2 ticked; 0.1 (PQ2 trace), 0.3–0.6 still owed. |
 | 1.4 | 2026-12-15 | `bmad-dev-story 14.1` — Task 0 DONE: live numbers (`-594`, `0239`, Row 68, catalog 71); PQ2 traced (a family is told nothing today); Decision `-594` committed alone (`e59dd526`); five Panel notes WRITTEN, ⛔ sent (`4c2bc93d`); roster Row 68; ledger `2026-12-15m`; row and Status `in-progress`. |
+| 1.5 | 2026-12-15 | `bmad-dev-story 14.1` — Tasks 1–11 DONE (AC1–AC12): migration `0239` + domain `disasterWindow`; `disaster.declare` (catalog 71, ⛔ role bundle); events + chain audit with pre-checks; the throttle in `commitCycleFreeze` (one shared re-check, two phases, inherited budget, 409 when used up); the pending preview; the subtractive property spec; the `disaster-mode-invariant` gate; the API module + OpenAPI; the admin page, banner and cycle-freeze renders; the README + cross-links. Mutants M1–M11, G1–G6, A1–A2 RED (the same-id race leg ⛔ claimed). `ci:local` run 1 RED (spec defect fixed `1058ba36`; an unrelated mobile leg), run 2 GREEN 43/43. Status `review`. |

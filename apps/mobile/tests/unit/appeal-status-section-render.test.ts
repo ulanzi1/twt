@@ -415,6 +415,9 @@ describe('AC5 — "Ask for a review"', () => {
   })
 
   it('⭐ a double tap sends ONE request; the button is disabled WITH accessibilityState while it runs; a 201 re-reads and announces the stage line ONCE', async () => {
+    // The POST is HELD open for the whole leg; the harness's 60 ms `CALL_TIMEOUT_MS` would abandon it on a slow runner (an unknown
+    // outcome → a re-read → OPEN → the button gone: CI run 49501168032, "Unable to find appeal-file-button"). Same fence as R1's legs.
+    mock.callTimeoutMs = 5000
     mock.getAppealStatus.mockResolvedValueOnce(status())
     app()
     await waitFor(() => expect(card()).not.toBeNull())
@@ -553,6 +556,7 @@ describe('AC6 — the read is never persisted and never outlives the screen or t
   })
 
   it('a press runs THROUGH those options — the in-flight mutation carries the key, `gcTime: 0` and `meta.persist: false`', async () => {
+    mock.callTimeoutMs = 5000 // the POST is held open — a 60 ms timeout would abandon it and the mutation would leave the cache
     mock.getAppealStatus.mockResolvedValueOnce(status())
     app()
     await waitFor(() => expect(card()).not.toBeNull())

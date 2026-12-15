@@ -18,6 +18,9 @@ import { DISASTER_WINDOW_END_REASONS } from '../schema/pariwar_disaster_windows.
 
 export const DISASTER_DECLARED = 'disaster.declared' as const;
 export const DISASTER_ENDED = 'disaster.ended' as const;
+/** Every `disaster.*` event this module mints — the registry coverage test asserts SET EQUALITY against it. */
+export const DISASTER_WINDOW_EVENT_TYPES = [DISASTER_DECLARED, DISASTER_ENDED] as const;
+export type DisasterWindowEventType = (typeof DISASTER_WINDOW_EVENT_TYPES)[number];
 
 const iso = z.string().datetime({ offset: true });
 

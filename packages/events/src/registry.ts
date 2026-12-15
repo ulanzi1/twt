@@ -20,7 +20,18 @@
 // @twt/domain, so importing them here is the legal direction (domain must NOT
 // import contracts/events). Each record key equals its `type` string.
 
-import { alert, claim, contribution, fieldWorker, helpdesk, marketplace, member, pool, reconciliation } from '@twt/domain';
+import {
+  alert,
+  claim,
+  contribution,
+  disasterWindow,
+  fieldWorker,
+  helpdesk,
+  marketplace,
+  member,
+  pool,
+  reconciliation,
+} from '@twt/domain';
 import type { z } from 'zod';
 
 export interface EventTypeRegistryEntry {
@@ -854,5 +865,18 @@ export const EVENT_TYPE_REGISTRY = {
     description:
       '`field_worker_visit.cancelled` (planned → cancelled) on the VISIT stream (stream_id = visit_id) (Story 13.3c). The worker cancels their own visit. NO PII (I6). Read by the worker alone (I8). Emitted by the Story 13.3c cancel route (POST /api/v1/field-worker/me/visits/:visitId/cancel).',
     schema: fieldWorker.FieldWorkerVisitCancelledPayloadSchema,
+  },
+  // ── Story 14.1 — disaster.* (the disaster window's own stream, stream_id = window_id; Decision `2026-12-15-594` item 8) ──
+  'disaster.declared': {
+    type: 'disaster.declared',
+    description:
+      '`disaster.declared` on the DISASTER WINDOW stream (stream_id = window_id) (Story 14.1). A disaster window became ACTIVE: a second, DIFFERENT account holding `disaster.declare` confirmed the proposal (two account ids, ⛔ two people). Carries the label, effective_from, expires_at, the monthly claim cap, both signers and the windows it superseded. ⛔ Money; the window can only HOLD BACK a committable claim at the cycle-freeze commit. Consumers decide "active?" from getActiveDisasterWindow(at), ⛔ this stream. Emitted by the Story 14.1 confirm route (POST /api/v1/p/:pariwarId/admin/disaster-windows/:windowId/confirm).',
+    schema: disasterWindow.DisasterDeclaredPayloadSchema,
+  },
+  'disaster.ended': {
+    type: 'disaster.ended',
+    description:
+      '`disaster.ended` on the DISASTER WINDOW stream (stream_id = window_id) (Story 14.1). A window\'s end was set or moved earlier: `ended_early` (one holder + a reason), `superseded` (a successor confirmed; `ended_at` may be in the FUTURE) or `expired` (closed at its expires_at by the next confirm or end — ARRIVAL ⛔ the instant). The stream\'s last disaster.ended is the one in force. Emitted by the Story 14.1 confirm and end routes (POST …/disaster-windows/:windowId/confirm, …/end).',
+    schema: disasterWindow.DisasterEndedPayloadSchema,
   },
 } as const satisfies Readonly<Record<string, EventTypeRegistryEntry>>;

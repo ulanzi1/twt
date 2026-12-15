@@ -232,13 +232,14 @@ describe('<CycleFreezePage> — the 409s in words, and a 409 refetches (a REAL u
 
   it('⭐ the WAIT 409 reads as words (⛔ a code), and the list is refetched so the card shows the wait', async () => {
     getCycleFreezePending
-      .mockResolvedValueOnce({ pariwar_id: PARIWAR, ready_to_freeze: [CASE], escalated: [], voted_pending_commit: [], reason_options: OPTIONS })
+      .mockResolvedValueOnce({ pariwar_id: PARIWAR, ready_to_freeze: [CASE], escalated: [], voted_pending_commit: [], reason_options: OPTIONS, disaster_throttle: null })
       .mockResolvedValue({
         pariwar_id: PARIWAR,
         ready_to_freeze: [{ ...CASE, approval_warnings: summary({ waiting_for_district_admin: true, own_reason_excluded: true , own_visit_pending: false}) }],
         escalated: [],
         voted_pending_commit: [],
         reason_options: OPTIONS,
+        disaster_throttle: null,
       });
     postCycleFreezeDecision.mockRejectedValue(
       new ApiError(409, 'cycle_freeze.late_warning_reason_required', 'server words', {
@@ -270,6 +271,7 @@ describe('<CycleFreezePage> — the 409s in words, and a 409 refetches (a REAL u
       escalated: [],
       voted_pending_commit: [],
       reason_options: OPTIONS,
+      disaster_throttle: null,
     });
     postCycleFreezeDecision.mockRejectedValue(new ApiError(409, 'cycle_freeze.late_warning_reason_required', 'server words', { kinds: ['post_death_version'], uncovered_count: 1, own_reason_excluded: false }));
     wrap(<CycleFreezePage pariwarId={PARIWAR} />);
@@ -288,8 +290,8 @@ describe('<CycleFreezePage> — the 409s in words, and a 409 refetches (a REAL u
   // claim from every bucket showed its words NOWHERE. They are said once, at the page.
   it('a 409 whose refetch removes the acting claim from every bucket is said at the PAGE (⛔ never lost)', async () => {
     getCycleFreezePending
-      .mockResolvedValueOnce({ pariwar_id: PARIWAR, ready_to_freeze: [CASE], escalated: [], voted_pending_commit: [], reason_options: OPTIONS })
-      .mockResolvedValue({ pariwar_id: PARIWAR, ready_to_freeze: [], escalated: [], voted_pending_commit: [], reason_options: OPTIONS });
+      .mockResolvedValueOnce({ pariwar_id: PARIWAR, ready_to_freeze: [CASE], escalated: [], voted_pending_commit: [], reason_options: OPTIONS, disaster_throttle: null })
+      .mockResolvedValue({ pariwar_id: PARIWAR, ready_to_freeze: [], escalated: [], voted_pending_commit: [], reason_options: OPTIONS, disaster_throttle: null });
     postCycleFreezeDecision.mockRejectedValue(new ApiError(409, 'cycle_freeze.warning_reason_unavailable', 'x'));
     wrap(<CycleFreezePage pariwarId={PARIWAR} />);
     fireEvent.click(await screen.findByTestId(`${prefix}-warning-reason-radio-${GENERIC}`));
@@ -304,7 +306,7 @@ describe('<CycleFreezePage> — the 409s in words, and a 409 refetches (a REAL u
   // Code review round 3 — round 1's P36: the SERVER's `warning_reason_required` names what is missing (`details.missing`);
   // `'note'` reads as the note words, anything else as the reason words.
   it('`warning_reason_required` with `missing: "note"` reads as the NOTE words; with `"reason"`, the reason words', async () => {
-    getCycleFreezePending.mockResolvedValue({ pariwar_id: PARIWAR, ready_to_freeze: [CASE], escalated: [], voted_pending_commit: [], reason_options: OPTIONS });
+    getCycleFreezePending.mockResolvedValue({ pariwar_id: PARIWAR, ready_to_freeze: [CASE], escalated: [], voted_pending_commit: [], reason_options: OPTIONS, disaster_throttle: null });
     postCycleFreezeDecision.mockRejectedValueOnce(new ApiError(409, 'cycle_freeze.warning_reason_required', 'x', { missing: 'note', kinds: ['post_death_version'] }));
     wrap(<CycleFreezePage pariwarId={PARIWAR} />);
     fireEvent.click(await screen.findByTestId(`${prefix}-warning-reason-radio-${GENERIC}`));
@@ -317,7 +319,7 @@ describe('<CycleFreezePage> — the 409s in words, and a 409 refetches (a REAL u
   });
 
   it('a replaced reason (`warning_reason_unavailable`) reads as its own words', async () => {
-    getCycleFreezePending.mockResolvedValue({ pariwar_id: PARIWAR, ready_to_freeze: [CASE], escalated: [], voted_pending_commit: [], reason_options: OPTIONS });
+    getCycleFreezePending.mockResolvedValue({ pariwar_id: PARIWAR, ready_to_freeze: [CASE], escalated: [], voted_pending_commit: [], reason_options: OPTIONS, disaster_throttle: null });
     postCycleFreezeDecision.mockRejectedValue(new ApiError(409, 'cycle_freeze.warning_reason_unavailable', 'x'));
     wrap(<CycleFreezePage pariwarId={PARIWAR} />);
     fireEvent.click(await screen.findByTestId(`${prefix}-warning-reason-radio-${GENERIC}`));
@@ -936,7 +938,7 @@ describe('Story 6.27b BD4 — each later-approver host with `own_visit_pending` 
   });
 
   it('<CycleFreezePage> — the BD4 409 reads as the neutral words (⛔ the server\'s text, ⛔ a raw code)', async () => {
-    getCycleFreezePending.mockResolvedValue({ pariwar_id: PARIWAR, ready_to_freeze: [{ ...CASE, approval_warnings: QUIET }], escalated: [], voted_pending_commit: [], reason_options: OPTIONS });
+    getCycleFreezePending.mockResolvedValue({ pariwar_id: PARIWAR, ready_to_freeze: [{ ...CASE, approval_warnings: QUIET }], escalated: [], voted_pending_commit: [], reason_options: OPTIONS, disaster_throttle: null });
     postCycleFreezeDecision.mockRejectedValue(new ApiError(409, 'cycle_freeze.own_ground_visit_pending', CODE_WORDS));
     wrap(<CycleFreezePage pariwarId={PARIWAR} />);
     fireEvent.click(await screen.findByTestId('cycle-freeze-approve'));

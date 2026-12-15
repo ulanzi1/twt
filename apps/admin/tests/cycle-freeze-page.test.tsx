@@ -65,6 +65,7 @@ const PENDING: CycleFreezePendingResponse = {
   escalated: [],
   voted_pending_commit: [],
   reason_options: [],
+  disaster_throttle: null,
 };
 
 beforeEach(() => {

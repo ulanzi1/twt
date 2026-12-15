@@ -3464,3 +3464,18 @@ countdown at D+29 / D+30 / D+31, the erased line, the three home counts, and off
 ⛔ No measured delta is claimed ([[feedback_record_unattested_no_backfill]]). Seen on a device: `Pixel_9`, Hindi — the waiting card, the status
 line, the lock-in card's label, the never-paid leaving screens. ⛔ Seen: TalkBack (non-blocking, `-568`). `apps/public` is ⛔ touched ⇒ the
 page-weight baseline is unchanged and ⛔ ratcheted ([[project_friction_budget_baseline_ratchet]]).
+
+**Story 6.40 disposition (declaration affirmed, no new row; `2026-12-15-592` items 2–5, 10; 2026-12-15, branch
+`story/6-40-family-appeal-card-and-claimant-identity`):** the story MOUNTS an existing card — read-only plus one tap. Files:
+`apps/mobile/app/(claim)/shepherd.tsx`, `components/claim/{AppealStatusCard.tsx,AppealStatusSection.tsx,useMemberAppealStatusQuery.ts,member-appeal-status-cache.ts}`,
+`lib/{appeal-status.ts,session-context.tsx}`, `packages/i18n/locales/{en,hi}/claim.json` (one copied error line) and their tests.
+1. **The claim screen's appeal section:** a read; for a refusal the family may ask about, ONE tap — "Ask for a review" — with ⛔ OTP, ⛔
+   step-up, ⛔ confirm (Story 6.16's choice: *"a denied family's right to appeal must be low-friction"*). A live claim shows the screen
+   exactly as before. ⛔ New friction.
+2. **A refusal on suspicion of a post-death nominee change** (`-239`): the app offers the helpline, ⛔ the button (`-592` item 2) — the
+   CHANNEL of the one review, already ruled for the helpline (`-292` RF14 (b); the `-293` text, *"Please call the helpline."*), ⛔ a new
+   forced step: before this story ⛔ family could ask in the app at all.
+3. **The failed ask:** the already-approved error line under the button and the same button again; ⛔ a step added.
+
+⛔ No measured delta is claimed ([[feedback_record_unattested_no_backfill]]). `apps/public` is ⛔ touched ⇒ the page-weight baseline is
+unchanged and ⛔ ratcheted ([[project_friction_budget_baseline_ratchet]]).

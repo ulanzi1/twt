@@ -329,6 +329,12 @@ scope:
     - apps/mobile/app/(claim)/relationship.tsx
     - apps/mobile/lib/refile-helpline-copy.ts
     - apps/mobile/lib/appeal-status.ts
+    # ⭐ Story 6.40 (AC7) — the family's appeal card, now MOUNTED on the claim screen (`shepherd.tsx` is above), its section,
+    # its read and its cache.
+    - apps/mobile/components/claim/AppealStatusCard.tsx
+    - apps/mobile/components/claim/AppealStatusSection.tsx
+    - apps/mobile/components/claim/useMemberAppealStatusQuery.ts
+    - apps/mobile/components/claim/member-appeal-status-cache.ts
     # ⭐ Story 6.38 (DL10, DL18, DL19) — the "a claim cannot be filed" state, its pure key map, and the pure map of the two
     # after-death refusals (withdrawal; the Life Events / medical / workplace writes). `relationship.tsx` is above; the
     # strings (`cannot_file.*` in claim.json, `withdrawal.error_death_reported` / `lifeEvents.error_death_reported` in

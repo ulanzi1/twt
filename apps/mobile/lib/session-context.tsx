@@ -45,6 +45,7 @@ import { clearIdentityCheckNoticeCache } from '../components/identity-check/useI
 import { clearJoiningNextStepCache } from '../components/fee/joining-next-step-cache'
 import { clearVyawasthaShulkStatusCache } from '../components/fee/useVyawasthaShulkStatusQuery'
 import { clearLockInStatusCache } from '../components/lock-in/useLockInClockQuery'
+import { clearMemberAppealStatusCache } from '../components/claim/member-appeal-status-cache'
 import { clearAnnouncementCardDismissal } from './announcement-channels-dismissal'
 import { clearNomineeLinksCache } from '../components/nominee-links/nominee-links-cache'
 import { clearOffersCache } from '../components/offer-shelf/offers-cache'
@@ -131,6 +132,8 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
       clearVyawasthaShulkStatusCache(queryClient)
       clearJoiningNextStepCache(queryClient)
       clearLockInStatusCache(queryClient)
+      // Story 6.40 — the family's appeal-status read (a claim's refusal; ⛔ persisted, cleared here).
+      clearMemberAppealStatusCache(queryClient)
       // Story 6.36e — the nominee marks (other members' names), the form session's matched contacts and pick.
       clearNomineeLinksCache(queryClient)
       // Story 12.3 — the member's partner offers (the shelf, the four details, the interests).
@@ -158,6 +161,8 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
       clearVyawasthaShulkStatusCache(queryClient)
       clearJoiningNextStepCache(queryClient)
       clearLockInStatusCache(queryClient)
+      // Story 6.40 — the family's appeal-status read (a claim's refusal; ⛔ persisted, cleared here).
+      clearMemberAppealStatusCache(queryClient)
       // Story 6.36e — the nominee marks (other members' names), the form session's matched contacts and pick.
       clearNomineeLinksCache(queryClient)
       // Story 12.3 — the member's partner offers (the shelf, the four details, the interests).
@@ -184,6 +189,8 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
     clearVyawasthaShulkStatusCache(queryClient)
     clearJoiningNextStepCache(queryClient)
     clearLockInStatusCache(queryClient)
+    // Story 6.40 — the family's appeal-status read (a claim's refusal; ⛔ persisted, cleared here).
+    clearMemberAppealStatusCache(queryClient)
     // Story 6.36e — the nominee marks (other members' names), the form session's matched contacts and pick.
     clearNomineeLinksCache(queryClient)
     // Story 12.3 — the member's partner offers (the shelf, the four details, the interests).
@@ -215,6 +222,8 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
     clearVyawasthaShulkStatusCache(queryClient)
     clearJoiningNextStepCache(queryClient)
     clearLockInStatusCache(queryClient)
+    // Story 6.40 — the family's appeal-status read (a claim's refusal; ⛔ persisted, cleared here).
+    clearMemberAppealStatusCache(queryClient)
     // Story 6.36e — the nominee marks (other members' names), the form session's matched contacts and pick.
     clearNomineeLinksCache(queryClient)
     // Story 12.3 — the member's partner offers (the shelf, the four details, the interests).

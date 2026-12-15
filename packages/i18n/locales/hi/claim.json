@@ -109,6 +109,8 @@
   "$comment.refused_within_wait": "Story 6.39b (`2026-11-28-527` Q3 A; `2026-12-01-536` Q1 B, Trustee-ratified DR + KB): appeal.refused_within_wait is shown INSTEAD of appeal.eligible on the family's appeal card for a claim whose standing refusal is for a death within the member's joining wait (`died_within_joining_wait`). The Panel chose the words WITHOUT the number of days (Q1 B). The second sentence is appeal.eligible's own, byte for byte. English: PANEL-APPROVED (`-536`). Hindi: candidate (ii) less the number phrase, as the note put it — the full sentence READ by BigDev 2026-12-01 (\"Hindi is fine\"). Roster Row 60 (b) MET. The card is mounted on ⛔ screen yet (row `6-40`).",
   "appeal.no_deadline": "कोई समय-सीमा नहीं है — आप जब भी तैयार हों, समीक्षा के लिए कह सकते हैं।",
   "appeal.file_button": "समीक्षा के लिए कहें",
+  "appeal.file_error": "हमारी ओर से कुछ गड़बड़ हुई। कृपया पुनः प्रयास करें, या हमें कॉल करें — हम मदद करेंगे।",
+  "$comment.file_error": "Story 6.40 (`2026-12-15-592` item 5, DL5 (a)): appeal.file_error is shown under the appeal card's button when the family's ask failed (a network error or a timeout) AND a re-read did NOT show the appeal filed. Its words are relationship.error's already-approved words, copied byte for byte (a test pins them equal) — no new member words. Hindi read by BigDev 2026-12-15 (\"Reads fine\").",
   "appeal.status_stage1": "एक समीक्षक आपके दावे को नए सिरे से देख रहे हैं।",
   "appeal.status_stage2": "न्यासियों का एक पैनल मिलकर आपके दावे की समीक्षा कर रहा है।",
   "appeal.status_stage3": "एक न्यासी आपके दावे पर अंतिम निर्णय ले रहे हैं।",

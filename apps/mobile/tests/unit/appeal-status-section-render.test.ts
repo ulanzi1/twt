@@ -1,0 +1,462 @@
+// @vitest-environment jsdom
+// Story 6.40 (AC4–AC7; `2026-12-15-592` items 2–5) — the family's appeal card MOUNTED on the real claim screen
+// (`app/(claim)/shepherd.tsx`), executed with the real `t()` in BOTH locales.
+//
+// What this proves: the RENDERED card shows the approved words — the Panel's two refusal lines byte-equal — and the rules around
+// it (when it renders, its own helpline CTA, the ask). What it does ⛔ prove: that a family is told anything on a phone — the
+// render harness mocks Tamagui and native primitives, so layout (the one-line button text, font 2.0 scrolling) and TalkBack need
+// the device pass (Task 6).
+//
+// Harness (G12): the real QueryClient + `useFocusEffect` / AppState pattern of `identity-check-notice-card.test.ts` (10 ms
+// `retryDelay`); the i18n mock of `death-refusal-claim-screens.test.ts`, which honours `opts.namespace` (`useClaimT` passes
+// `claim`); `ShepherdContactCard` is driven through its REAL states by a mocked `claimApi.getShepherd` (⛔ a stub component — the
+// CTA legs would be vacuous); `lib/filed-claim` with ALL FIVE exports; `CALL_TIMEOUT_MS` shortened so a timeout runs in a test.
+import '@testing-library/jest-dom/vitest'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createElement, useEffect } from 'react'
+import { QueryClient, QueryClientProvider, dehydrate } from '@tanstack/react-query'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@twt/api-client'
+import { t as realT } from '@twt/i18n'
+import type { MemberAppealStatusResponse, MemberShepherdResponse } from '@twt/contracts'
+
+const CLAIM = '11111111-1111-4111-8111-111111111111'
+
+const mock = vi.hoisted(() => ({
+  locale: 'en' as 'en' | 'hi',
+  session: { memberId: 'm-1', pariwarId: 'p-1' } as { memberId: string; pariwarId: string } | null,
+  getShepherd: vi.fn<(id: string) => Promise<unknown>>(),
+  getAppealStatus: vi.fn<(id: string) => Promise<unknown>>(),
+  initiateAppeal: vi.fn<(id: string) => Promise<unknown>>(),
+  announce: vi.fn(),
+  replace: vi.fn(),
+  push: vi.fn(),
+  appState: new Set<(state: string) => void>(),
+  focus: new Set<() => void>(),
+}))
+
+vi.mock('react-native', async () => {
+  const { createElement } = await import('react')
+  return {
+    Platform: { OS: 'android' },
+    AppState: {
+      addEventListener: (_type: 'change', fn: (state: string) => void) => {
+        mock.appState.add(fn)
+        return { remove: () => void mock.appState.delete(fn) }
+      },
+    },
+    ScrollView: ({ children }: { children?: React.ReactNode }) => createElement('div', { 'data-testid': 'screen-scroll' }, children),
+  }
+})
+vi.mock('tamagui', async () => {
+  const { createElement } = await import('react')
+  type P = { children?: React.ReactNode; testID?: string }
+  const container = ({ children, testID }: P) => createElement('div', { 'data-testid': testID }, children)
+  return {
+    Text: ({ children }: P) => createElement('span', null, children),
+    Paragraph: ({ children, testID }: P) => createElement('p', { 'data-testid': testID }, children),
+    H2: container,
+    H4: container,
+    XStack: container,
+    YStack: container,
+    Spinner: () => null,
+    // Forwards `disabled`, `accessibilityState` (as `aria-disabled`) and `testID` — the precedent mocks forward neither (G12).
+    Button: (p: { children?: React.ReactNode; onPress?: () => void; disabled?: boolean; testID?: string; accessibilityLabel?: string; accessibilityState?: { disabled?: boolean } }) =>
+      createElement(
+        'button',
+        {
+          onClick: p.onPress,
+          disabled: p.disabled,
+          'data-testid': p.testID,
+          'aria-label': p.accessibilityLabel,
+          'aria-disabled': p.accessibilityState?.disabled === undefined ? undefined : String(p.accessibilityState.disabled),
+        },
+        p.children,
+      ),
+  }
+})
+vi.mock('@twt/i18n/react', async () => {
+  const { t } = await import('@twt/i18n')
+  return {
+    useLocale: () => ({ locale: mock.locale }),
+    useT: () => (key: string, params?: Record<string, unknown>, opts?: { namespace?: string }) =>
+      t(key, params as never, { locale: mock.locale, ...(opts?.namespace ? { namespace: opts.namespace } : {}) } as never),
+  }
+})
+vi.mock('expo-router', () => ({
+  useRouter: () => ({ replace: mock.replace, push: mock.push }),
+  useLocalSearchParams: () => ({ claimCaseId: CLAIM }),
+  useFocusEffect: (cb: () => void) => {
+    useEffect(() => {
+      mock.focus.add(cb)
+      cb()
+      return () => void mock.focus.delete(cb)
+    }, [cb])
+  },
+}))
+vi.mock('expo-linking', () => ({ openURL: vi.fn() }))
+vi.mock('../../components/common/CallHelplineCTA', async () => {
+  const { createElement } = await import('react')
+  return { CallHelplineCTA: ({ label }: { label?: string }) => createElement('button', { 'data-testid': 'helpline-cta' }, label ?? 'helpline') }
+})
+vi.mock('../../lib/claim-api', () => ({
+  claimApi: {
+    getShepherd: (id: string) => mock.getShepherd(id),
+    getAppealStatus: (id: string) => mock.getAppealStatus(id),
+    initiateAppeal: (id: string) => mock.initiateAppeal(id),
+  },
+}))
+vi.mock('../../lib/filed-claim', () => ({
+  getFiledClaimCaseId: vi.fn(),
+  setFiledClaimCaseId: vi.fn(),
+  cacheShepherd: vi.fn(),
+  clearCachedShepherd: vi.fn(),
+  loadCachedShepherd: () => null,
+}))
+vi.mock('../../lib/use-death-certificate-status', () => ({ useDeathCertificateStatus: () => ({ notice: null, refetch: vi.fn() }) }))
+vi.mock('../../lib/session-context', () => ({ useSession: () => ({ session: mock.session, isLoading: false }) }))
+vi.mock('../../lib/announce', () => ({ announce: (text: string) => mock.announce(text) }))
+vi.mock('../../lib/with-timeout', async (importActual) => ({
+  ...(await importActual<typeof import('../../lib/with-timeout')>()),
+  CALL_TIMEOUT_MS: 60,
+}))
+
+import ShepherdScreen from '../../app/(claim)/shepherd'
+import { clearMemberAppealStatusCache, memberAppealStatusKey } from '../../components/claim/member-appeal-status-cache'
+import { PEER_REQUEST_DEHYDRATE_OPTIONS } from '../../components/peer-request/peer-request-cache'
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..')
+const claimT = (key: string, locale: 'en' | 'hi' = 'en') => realT(key, undefined, { locale, namespace: 'claim' })
+
+const status = (over: Partial<MemberAppealStatusResponse> = {}): MemberAppealStatusResponse => ({
+  claim_case_id: CLAIM,
+  claim_state: 'denied',
+  can_initiate: true,
+  appeal_via_helpline: false,
+  appeal_status: null,
+  current_stage: null,
+  appeal_exhausted: false,
+  closed_no_response: false,
+  refusal_reason: null,
+  ...over,
+})
+const OPEN = status({ claim_state: 'appeal_stage_1', can_initiate: false, appeal_status: 'open', current_stage: '1' })
+const ASSIGNED: MemberShepherdResponse = {
+  status: 'assigned',
+  display_name: 'Anita',
+  role_label: 'District Admin',
+  contact: { phone: '+919999999999', whatsapp: null },
+} as MemberShepherdResponse
+
+const held = <T,>() => {
+  let settle: (v: T) => void = () => undefined
+  let fail: (e: unknown) => void = () => undefined
+  const p = new Promise<T>((res, rej) => {
+    settle = res
+    fail = rej
+  })
+  return { p, settle, fail }
+}
+const focus = () => act(() => { for (const fn of mock.focus) fn() })
+
+let client: QueryClient
+const app = () => render(createElement(QueryClientProvider, { client }, createElement(ShepherdScreen)))
+const card = () => screen.queryByTestId('appeal-status-card')
+const inCard = () => within(screen.getByTestId('appeal-status-card'))
+const settled = () => waitFor(() => expect(mock.getAppealStatus).toHaveBeenCalled())
+
+beforeEach(() => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: 1, retryDelay: 10, refetchOnWindowFocus: false, refetchOnReconnect: false } } })
+  mock.locale = 'en'
+  mock.session = { memberId: 'm-1', pariwarId: 'p-1' }
+  for (const f of [mock.getShepherd, mock.getAppealStatus, mock.initiateAppeal, mock.announce, mock.replace, mock.push]) f.mockReset()
+  mock.getShepherd.mockResolvedValue(ASSIGNED)
+  mock.appState.clear()
+  mock.focus.clear()
+})
+afterEach(() => {
+  cleanup()
+  client.clear()
+})
+
+// ── AC4 — the Panel's words, through the RENDERED card, both locales ──────────────────────────────────────────────────
+describe('AC4 — the card on the claim screen shows the approved words (real `t()`)', () => {
+  for (const locale of ['en', 'hi'] as const) {
+    it(`[${locale}] a fee refusal shows appeal.refused_not_member byte-equal, the no-time-limit line and the button`, async () => {
+      mock.locale = locale
+      mock.getAppealStatus.mockResolvedValue(status({ refusal_reason: 'not_a_member_when_died' }))
+      app()
+      await waitFor(() => expect(card()).not.toBeNull())
+      expect(inCard().getByTestId('appeal-eligible-line').textContent).toBe(claimT('appeal.refused_not_member', locale))
+      expect(inCard().getByText(claimT('appeal.no_deadline', locale))).toBeInTheDocument()
+      expect(inCard().getByTestId('appeal-file-button').textContent).toBe(claimT('appeal.file_button', locale))
+    })
+
+    it(`[${locale}] a joining-wait refusal shows appeal.refused_within_wait byte-equal`, async () => {
+      mock.locale = locale
+      mock.getAppealStatus.mockResolvedValue(status({ refusal_reason: 'not_through_joining_wait' }))
+      app()
+      await waitFor(() => expect(card()).not.toBeNull())
+      expect(inCard().getByTestId('appeal-eligible-line').textContent).toBe(claimT('appeal.refused_within_wait', locale))
+    })
+
+    it(`[${locale}] a plain refusal shows appeal.eligible`, async () => {
+      mock.locale = locale
+      mock.getAppealStatus.mockResolvedValue(status())
+      app()
+      await waitFor(() => expect(card()).not.toBeNull())
+      expect(inCard().getByTestId('appeal-eligible-line').textContent).toBe(claimT('appeal.eligible', locale))
+    })
+
+    it(`[${locale}] ⭐ a \`-239\` refusal within its 90 days: appeal.eligible + the card's helpline CTA — ⛔ "no time limit", ⛔ button`, async () => {
+      mock.locale = locale
+      mock.getAppealStatus.mockResolvedValue(status({ can_initiate: false, appeal_via_helpline: true }))
+      app()
+      await waitFor(() => expect(card()).not.toBeNull())
+      expect(inCard().getByTestId('appeal-helpline-line').textContent).toBe(claimT('appeal.eligible', locale))
+      expect(screen.queryByText(claimT('appeal.no_deadline', locale))).toBeNull()
+      expect(screen.queryByTestId('appeal-file-button')).toBeNull()
+      expect(inCard().getByTestId('helpline-cta')).toBeInTheDocument()
+    })
+
+    it(`[${locale}] an open appeal shows the stage line and ⛔ refusal line`, async () => {
+      mock.locale = locale
+      mock.getAppealStatus.mockResolvedValue({ ...OPEN, refusal_reason: 'not_a_member_when_died' })
+      app()
+      await waitFor(() => expect(card()).not.toBeNull())
+      expect(inCard().getByTestId('appeal-status-line').textContent).toBe(claimT('appeal.status_stage1', locale))
+      expect(screen.queryByText(claimT('appeal.refused_not_member', locale))).toBeNull()
+      expect(screen.queryByTestId('appeal-eligible-line')).toBeNull()
+      expect(screen.queryByTestId('appeal-file-button')).toBeNull()
+    })
+  }
+})
+
+describe('AC4 — when the card renders (DL3, DL4)', () => {
+  it('a live claim renders ⛔ card — the screen as before', async () => {
+    mock.getAppealStatus.mockResolvedValue(status({ claim_state: 'verification_in_progress', can_initiate: false }))
+    app()
+    await waitFor(() => expect(client.getQueryState(memberAppealStatusKey('p-1', 'm-1', CLAIM))?.status).toBe('success'))
+    expect(card()).toBeNull()
+    expect(screen.getByTestId('shepherd-card-assigned')).toBeInTheDocument()
+  })
+
+  for (const [name, fail] of [
+    ['404', () => new ApiError(404, 'claim.not_found', 'Claim not found')],
+    ['server error', () => new ApiError(500, 'internal', 'boom')],
+  ] as const) {
+    it(`a FIRST read that fails (${name}) renders ⛔ card and ⛔ new words`, async () => {
+      mock.getAppealStatus.mockRejectedValue(fail())
+      app()
+      await waitFor(() => expect(client.getQueryState(memberAppealStatusKey('p-1', 'm-1', CLAIM))?.status).toBe('error'))
+      expect(card()).toBeNull()
+      expect(screen.queryByTestId('appeal-file-error')).toBeNull()
+    })
+  }
+
+  it('a 404 is ⛔ retried (the claim is not this account\'s)', async () => {
+    mock.getAppealStatus.mockRejectedValue(new ApiError(404, 'claim.not_found', 'Claim not found'))
+    app()
+    await waitFor(() => expect(client.getQueryState(memberAppealStatusKey('p-1', 'm-1', CLAIM))?.status).toBe('error'))
+    expect(mock.getAppealStatus).toHaveBeenCalledTimes(1)
+  })
+
+  it('a FIRST read that times out renders ⛔ card', async () => {
+    mock.getAppealStatus.mockReturnValue(new Promise(() => undefined))
+    app()
+    await waitFor(() => expect(client.getQueryState(memberAppealStatusKey('p-1', 'm-1', CLAIM))?.status).toBe('error'), { timeout: 2000 })
+    expect(card()).toBeNull()
+  })
+
+  it('⭐ a FAILED RE-read after a good one KEEPS the card (the last good read — DL4)', async () => {
+    mock.getAppealStatus.mockResolvedValueOnce(status())
+    app()
+    await waitFor(() => expect(card()).not.toBeNull())
+    mock.getAppealStatus.mockRejectedValue(new ApiError(500, 'internal', 'boom'))
+    focus()
+    await waitFor(() => expect(client.getQueryState(memberAppealStatusKey('p-1', 'm-1', CLAIM))?.status).toBe('error'))
+    expect(card()).not.toBeNull()
+    expect(inCard().getByTestId('appeal-file-button')).toBeInTheDocument()
+  })
+
+  it('a journey CLOSED by another claim\'s appeal (RF4) renders a card holding ONLY its helpline CTA (`-592` item 3)', async () => {
+    mock.getAppealStatus.mockResolvedValue(status({ claim_state: 'closed', can_initiate: false, appeal_status: 'closed', current_stage: '1' }))
+    app()
+    await waitFor(() => expect(card()).not.toBeNull())
+    expect(inCard().getByTestId('helpline-cta')).toBeInTheDocument()
+    for (const id of ['appeal-eligible-line', 'appeal-helpline-line', 'appeal-file-button', 'appeal-status-line', 'appeal-reversed', 'appeal-exhausted']) {
+      expect(screen.queryByTestId(id), id).toBeNull()
+    }
+  })
+
+  it('a `-239` refusal PAST its 90 days renders a card holding ONLY its helpline CTA', async () => {
+    mock.getAppealStatus.mockResolvedValue(status({ can_initiate: false, appeal_via_helpline: false }))
+    app()
+    await waitFor(() => expect(card()).not.toBeNull())
+    expect(inCard().getByTestId('helpline-cta')).toBeInTheDocument()
+    for (const id of ['appeal-eligible-line', 'appeal-helpline-line', 'appeal-file-button']) expect(screen.queryByTestId(id), id).toBeNull()
+  })
+
+  it('a claim closed for no response renders a card with ⛔ ask — its CTA only', async () => {
+    mock.getAppealStatus.mockResolvedValue(status({ can_initiate: false, closed_no_response: true }))
+    app()
+    await waitFor(() => expect(card()).not.toBeNull())
+    expect(inCard().getByTestId('helpline-cta')).toBeInTheDocument()
+    expect(screen.queryByTestId('appeal-file-button')).toBeNull()
+  })
+
+  // ⭐ TR5 — the card's CTA, asserted INSIDE the card (⛔ a page-wide count: in the shepherd `error` state there are two, and a count
+  // passes with the card's dropped), across the shepherd card's REAL states.
+  for (const [name, arrange, shepherdId, shepherdHasCta] of [
+    ['error', () => mock.getShepherd.mockRejectedValue(new ApiError(404, 'claim.not_found', 'x')), 'shepherd-card-error', true],
+    ['not_assigned', () => mock.getShepherd.mockResolvedValue({ status: 'not_assigned' }), 'shepherd-card-not-assigned', false],
+    ['assigned with a phone', () => mock.getShepherd.mockResolvedValue(ASSIGNED), 'shepherd-card-assigned', false],
+  ] as const) {
+    it(`shepherd \`${name}\`: the card carries its OWN helpline CTA, and the screen has at least one`, async () => {
+      arrange()
+      mock.getAppealStatus.mockResolvedValue(status())
+      app()
+      await waitFor(() => expect(card()).not.toBeNull())
+      await waitFor(() => expect(screen.getByTestId(shepherdId)).toBeInTheDocument())
+      expect(inCard().getByTestId('helpline-cta')).toBeInTheDocument()
+      expect(within(screen.getByTestId(shepherdId)).queryAllByTestId('helpline-cta').length > 0).toBe(shepherdHasCta)
+      expect(screen.getAllByTestId('helpline-cta').length).toBeGreaterThanOrEqual(1)
+    })
+  }
+
+  it('the screen sits in a ScrollView, and "back to home" names `/(tabs)` (TR6)', async () => {
+    mock.getAppealStatus.mockResolvedValue(status())
+    app()
+    await waitFor(() => expect(card()).not.toBeNull())
+    expect(within(screen.getByTestId('screen-scroll')).getByTestId('appeal-status-card')).toBeInTheDocument()
+    fireEvent.click(screen.getByText(claimT('shepherd.back_home')))
+    expect(mock.replace).toHaveBeenCalledWith('/(tabs)')
+  })
+})
+
+// ── AC5 — the ask (DL5, DL6) ──────────────────────────────────────────────────────────────────────────────────────────
+describe('AC5 — "Ask for a review"', () => {
+  const button = () => screen.getByTestId('appeal-file-button')
+
+  it('⭐ a double tap sends ONE request; the button is disabled WITH accessibilityState while it runs; a 201 re-reads and announces the stage line ONCE', async () => {
+    mock.getAppealStatus.mockResolvedValueOnce(status())
+    app()
+    await waitFor(() => expect(card()).not.toBeNull())
+    expect(button()).toHaveAttribute('aria-disabled', 'false')
+    const post = held<unknown>()
+    mock.initiateAppeal.mockReturnValue(post.p)
+    mock.getAppealStatus.mockResolvedValue(OPEN)
+    // BOTH taps inside ONE act: React re-renders only when the act ends, so the second tap lands on a button that is ⛔ yet
+    // disabled — only the in-flight ref stops it (two separate `fireEvent.click`s re-render between them, and the disabled
+    // button would swallow the second tap, proving nothing — mutant M2 survived that shape).
+    act(() => {
+      const b = button()
+      b.click()
+      b.click()
+    })
+    await waitFor(() => expect(mock.initiateAppeal).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(button()).toBeDisabled())
+    expect(button()).toHaveAttribute('aria-disabled', 'true')
+    await act(async () => { post.settle({ appeal_id: 'a', claim_case_id: CLAIM, current_stage: '1', status: 'open', initiated_on_behalf: false, claim_state: 'appeal_stage_1' }) })
+    await waitFor(() => expect(inCard().getByTestId('appeal-status-line').textContent).toBe(claimT('appeal.status_stage1')))
+    expect(mock.announce).toHaveBeenCalledTimes(1)
+    expect(mock.announce).toHaveBeenCalledWith(claimT('appeal.status_stage1'))
+    expect(screen.queryByTestId('appeal-file-error')).toBeNull()
+    expect(mock.initiateAppeal).toHaveBeenCalledTimes(1)
+  })
+
+  it('a 409 → a re-read and ⛔ error line (the card re-renders to the server\'s truth)', async () => {
+    mock.getAppealStatus.mockResolvedValueOnce(status())
+    app()
+    await waitFor(() => expect(card()).not.toBeNull())
+    mock.initiateAppeal.mockRejectedValue(new ApiError(409, 'appeal.suspicion_refusal_via_helpline', 'x'))
+    mock.getAppealStatus.mockResolvedValue(status({ can_initiate: false, appeal_via_helpline: true }))
+    fireEvent.click(button())
+    await waitFor(() => expect(screen.queryByTestId('appeal-helpline-line')).not.toBeNull())
+    expect(screen.queryByTestId('appeal-file-error')).toBeNull()
+    expect(mock.announce).not.toHaveBeenCalled()
+  })
+
+  it('a network error with the re-read still refused → appeal.file_error under the button', async () => {
+    mock.getAppealStatus.mockResolvedValue(status())
+    app()
+    await waitFor(() => expect(card()).not.toBeNull())
+    mock.initiateAppeal.mockRejectedValue(new TypeError('Network request failed'))
+    fireEvent.click(button())
+    await waitFor(() => expect(screen.getByTestId('appeal-file-error').textContent).toBe(claimT('appeal.file_error')))
+    expect(button()).not.toBeDisabled()
+  })
+
+  it('⭐ a network error AND a failed re-read → the card STAYS, with appeal.file_error under the button (DL4)', async () => {
+    mock.getAppealStatus.mockResolvedValueOnce(status())
+    app()
+    await waitFor(() => expect(card()).not.toBeNull())
+    mock.initiateAppeal.mockRejectedValue(new TypeError('Network request failed'))
+    mock.getAppealStatus.mockRejectedValue(new TypeError('Network request failed'))
+    fireEvent.click(button())
+    await waitFor(() => expect(screen.getByTestId('appeal-file-error')).toBeInTheDocument())
+    expect(card()).not.toBeNull()
+    expect(button()).toBeInTheDocument()
+  })
+
+  it('⭐ a TIMEOUT whose re-read shows the appeal open → ⛔ error line (an unknown outcome is re-read, ⛔ called a failure)', async () => {
+    mock.getAppealStatus.mockResolvedValueOnce(status())
+    app()
+    await waitFor(() => expect(card()).not.toBeNull())
+    mock.initiateAppeal.mockReturnValue(new Promise(() => undefined)) // hangs: `withTimeout` abandons it (CALL_TIMEOUT_MS mocked to 60)
+    mock.getAppealStatus.mockResolvedValue(OPEN)
+    fireEvent.click(button())
+    await waitFor(() => expect(screen.getByTestId('appeal-status-line')).toBeInTheDocument(), { timeout: 2000 })
+    expect(screen.queryByTestId('appeal-file-error')).toBeNull()
+  })
+})
+
+// ── AC6 — ⛔ persisted (N6) ────────────────────────────────────────────────────────────────────────────────────────────
+describe('AC6 — the read is never persisted and never outlives the screen or the account', () => {
+  it('its cache entry is gone one timer tick after unmount (`gcTime: 0`), and the dehydrate filter ⛔ keeps it while mounted', async () => {
+    mock.getAppealStatus.mockResolvedValue(status())
+    const view = app()
+    await waitFor(() => expect(card()).not.toBeNull())
+    const key = memberAppealStatusKey('p-1', 'm-1', CLAIM)
+    expect(client.getQueryCache().find({ queryKey: key })).toBeDefined()
+    expect(dehydrate(client, PEER_REQUEST_DEHYDRATE_OPTIONS).queries.map((q) => q.queryKey[0])).not.toContain('member-appeal-status')
+    view.unmount()
+    await act(() => new Promise((r) => setTimeout(r, 0)))
+    expect(client.getQueryCache().find({ queryKey: key })).toBeUndefined()
+  })
+
+  it('`clearMemberAppealStatusCache` removes every appeal-status read', () => {
+    client.setQueryData(memberAppealStatusKey('p-1', 'm-1', CLAIM), status())
+    client.setQueryData(memberAppealStatusKey('p-2', 'm-2', 'other'), status())
+    clearMemberAppealStatusCache(client)
+    expect(client.getQueryCache().findAll({ queryKey: ['member-appeal-status'] })).toHaveLength(0)
+  })
+
+  it('the account-change clear runs at ALL FOUR sites of `session-context`, each after the lock-in clear', () => {
+    const src = readFileSync(path.join(repoRoot, 'apps/mobile/lib/session-context.tsx'), 'utf8')
+    expect(src.match(/clearMemberAppealStatusCache\(queryClient\)/g)).toHaveLength(4)
+    expect(src.match(/clearLockInStatusCache\(queryClient\)\n\s*\/\/ Story 6\.40[^\n]*\n\s*clearMemberAppealStatusCache\(queryClient\)/g)).toHaveLength(4)
+  })
+})
+
+// ── AC7 — the one copied line (N4) ──────────────────────────────────────────────────────────────────────────────────────
+describe('AC7 — appeal.file_error is relationship.error\'s approved words, byte for byte', () => {
+  for (const locale of ['en', 'hi'] as const) {
+    it(`[${locale}] the two values are equal in the JSON`, () => {
+      const json = JSON.parse(readFileSync(path.join(repoRoot, `packages/i18n/locales/${locale}/claim.json`), 'utf8')) as Record<string, string>
+      expect(json['appeal.file_error']).toBeDefined()
+      expect(json['appeal.file_error']).toBe(json['relationship.error'])
+    })
+  }
+})
+
+// ── TR7 — the mount, pinned (typed routes prove nothing in a worktree) ─────────────────────────────────────────────────
+describe('the claim screen mounts the section (source pin)', () => {
+  it('`(claim)/shepherd.tsx` renders <AppealStatusSection claimCaseId={claimCaseId} />', () => {
+    const src = readFileSync(path.join(repoRoot, 'apps/mobile/app/(claim)/shepherd.tsx'), 'utf8')
+    expect(src).toMatch(/<AppealStatusSection claimCaseId=\{claimCaseId\} \/>/)
+  })
+})

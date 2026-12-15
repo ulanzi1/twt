@@ -98,6 +98,18 @@ describe('Story 6.38 — the "a claim cannot be filed" state renders <CallHelpli
   });
 });
 
+// ─── Story 6.40 (AC4; `2026-12-15-592` items 2–3) — the family's appeal card keeps its helpline one tap away ──────────
+//
+// MOUNTED on the claim screen: in the usual decided-claim state the shepherd card shows ⛔ helpline button, so the card's own is
+// the only one — and for a refusal whose appeal is filed through the helpline it is the ONLY way to ask (TR5).
+describe('Story 6.40 — the family\'s appeal card renders <CallHelplineCTA>', () => {
+  const CARD = 'apps/mobile/components/claim/AppealStatusCard.tsx';
+  it(`${CARD} renders <${AFFORDANCE}>`, () => {
+    const src = stripComments(read(CARD));
+    expect(src.includes(`<${AFFORDANCE}`), `${CARD} no longer renders <${AFFORDANCE}>`).toBe(true);
+  });
+});
+
 // ─── the PDF artifact carries the printed helpline line too (AC4) ────────────────────────────────
 //
 // A PDF is not tappable, so it carries the NUMBER, not a <CallHelplineCTA>. Guard the artifact's

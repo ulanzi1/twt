@@ -10,12 +10,20 @@
 // hook the replacement screen uses (D1's marker precedence, pure/tested). REFETCHES ON FOCUS
 // (`useFocusEffect`) — `router.back()` from the replacement screen does not remount this screen, so a
 // focus-only refetch is the only way the family sees the post-upload state without a manual reload.
+//
+// ── Story 6.40 (`2026-12-15-592` item 3, DL3) — the family's appeal card ────────────────────────────────────────
+// <AppealStatusSection> BELOW the certificate notice: it renders only for a refused claim, an appeal journey, or a
+// closure for no response — a live claim shows this screen exactly as before. This is how a refused family reaches
+// the card: from Home (the claim ENTRY routes a `denied` claim to the wizard, `-249` §2 — ⛔ changed). The stack sits
+// in a ScrollView: at font 2.0 the card would push its button and "back to home" off screen.
 
 import { useCallback, useRef } from 'react'
+import { ScrollView } from 'react-native'
 
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
 import { Button, H2, Paragraph, YStack } from 'tamagui'
 
+import { AppealStatusSection } from '../../components/claim/AppealStatusSection'
 import { DeathCertificateNotice } from '../../components/claim/DeathCertificateNotice'
 import { ShepherdContactCard } from '../../components/claim/ShepherdContactCard'
 import { useClaimT } from '../../lib/claim-i18n'
@@ -42,28 +50,31 @@ export default function ShepherdScreen(): React.ReactElement {
   )
 
   return (
-    <YStack flex={1} p="$4" gap="$4" pt="$6">
-      <H2>{t('shepherd.screen_title')}</H2>
-      {claimCaseId ? (
-        <>
-          <ShepherdContactCard claimCaseId={claimCaseId} />
-          {certificate.notice ? (
-            <DeathCertificateNotice
-              notice={certificate.notice}
-              onUploadPress={() => {
-                if (openingRef.current) return
-                openingRef.current = true
-                router.push(`/(claim)/certificate-replacement?claimCaseId=${encodeURIComponent(claimCaseId)}`)
-              }}
-            />
-          ) : null}
-        </>
-      ) : (
-        <Paragraph color="$colorPress">{t('shepherd.not_assigned')}</Paragraph>
-      )}
-      <Button size="$4" chromeless onPress={() => router.replace('/(tabs)')}>
-        {t('shepherd.back_home')}
-      </Button>
-    </YStack>
+    <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
+      <YStack flex={1} p="$4" gap="$4" pt="$6">
+        <H2>{t('shepherd.screen_title')}</H2>
+        {claimCaseId ? (
+          <>
+            <ShepherdContactCard claimCaseId={claimCaseId} />
+            {certificate.notice ? (
+              <DeathCertificateNotice
+                notice={certificate.notice}
+                onUploadPress={() => {
+                  if (openingRef.current) return
+                  openingRef.current = true
+                  router.push(`/(claim)/certificate-replacement?claimCaseId=${encodeURIComponent(claimCaseId)}`)
+                }}
+              />
+            ) : null}
+            <AppealStatusSection claimCaseId={claimCaseId} />
+          </>
+        ) : (
+          <Paragraph color="$colorPress">{t('shepherd.not_assigned')}</Paragraph>
+        )}
+        <Button size="$4" chromeless onPress={() => router.replace('/(tabs)')}>
+          {t('shepherd.back_home')}
+        </Button>
+      </YStack>
+    </ScrollView>
   )
 }

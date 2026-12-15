@@ -4662,6 +4662,14 @@ review.
 author's or the Panel's as the create-story finds); `AppealStatusCard` is mounted on a screen a family reaches; the refusal lines already
 built (6.39's `appeal.refused_not_member`, 6.39b's `appeal.refused_within_wait`) show through the real card; seen on a real device.
 
+> ⭐ **2026-12-15 — story file written** (`bmad-create-story 6.40`, ledger `2026-12-15a`):
+> `_bmad-output/implementation-artifacts/6-40-family-appeal-card-and-claimant-identity.md` (v1.1, `ready-for-dev`). The full ACs (AC1–AC10)
+> are there. In brief, as PROPOSED for BigDev at its Task 0.2: the claimant identity's basis is the AUTHOR's — the member appeal routes
+> answer the dead member's own account (the account a relative files from on the member's phone, which every other member claim route
+> already serves), ⛔ `claimant_actor_id` written; "you can ask" comes from the appeal write's own guard (incl. the 90-day limit), and a
+> refusal on suspicion of a post-death nominee change is asked through the helpline; the card is mounted on the post-filing claim screen
+> reached from Home. A claim filed only through the helpline stays unreachable in the app (recorded, ⛔ built — the Panel's if built).
+
 ---
 
 ## Epic 7: Pool Engine & Cycle Spawn

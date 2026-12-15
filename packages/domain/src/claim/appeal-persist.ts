@@ -41,6 +41,7 @@ import {
 } from './appeal.js';
 import {
   AppealAlreadyExhaustedError,
+  AppealSuspicionRefusalViaHelplineError,
   assertAppealInitiable,
   getOriginalDeciderActorIds,
   isOriginalDecider,
@@ -178,6 +179,12 @@ export interface InitiateAppealInput {
   initiatedOnBehalf: boolean;
   /** Who caused the event (`member` self-initiate, or `operator` on-behalf). */
   actor: ClaimEventActor;
+  /**
+   * ⭐ Story 6.40 (`2026-12-15-592` item 2, DL2 (iii)) — refuse an otherwise-initiable claim on a standing `-239` chain
+   * (`AppealSuspicionRefusalViaHelplineError`): such an appeal is filed through the helpline. Passed ONLY by the member
+   * route — an explicit option, ⛔ keyed on `actor` (the operator's on-behalf route files it, unchanged).
+   */
+  refuseSuspicionChain?: boolean;
   auditId?: string;
 }
 
@@ -313,6 +320,12 @@ export async function initiateAppeal(
   // for a `-239` refusal. `chain` is already read above, under this claim's row lock (stable for the rest of this
   // transaction) — reused here instead of a second identical query; only the CLOCK is re-read, AFTER RF15's key.
   await assertAppealInitiable(db, input.pariwarId, input.claimCaseId, { chain, ...(clock !== undefined ? { clock } : {}) });
+  // ⭐ Story 6.40 (DL2 (iii)) — AFTER the guard (a `-239` refusal past its 90 days keeps its own time-limit refusal), on the
+  // SAME `chain` read under this claim's row lock: a `reviseDecision` racing the press cannot slip a `-239` appeal past
+  // the card (it takes this same row lock).
+  if (input.refuseSuspicionChain === true && chain !== null) {
+    throw new AppealSuspicionRefusalViaHelplineError(input.claimCaseId);
+  }
 
   // Emit the initiate transition (denied → appeal_stage_1).
   const projected = await projectClaimState(client, {

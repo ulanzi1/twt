@@ -7,6 +7,9 @@
 export interface MemberAppealStatus {
   claim_state: string
   can_initiate: boolean
+  /** ⭐ Story 6.40 (`2026-12-15-592` item 2) — a still-initiable refusal whose appeal is filed through the HELPLINE (the server
+   *  says so from the appeal write's own guard): the card shows the "you can ask" line and its helpline CTA, ⛔ the button. */
+  appeal_via_helpline: boolean
   /** Story 6.24a (RF4) — `closed`: the claim was closed mid-appeal (⛔ no affordance, ⛔ no status line — nothing to show). */
   appeal_status: 'open' | 'reversed' | 'upheld_final' | 'closed' | null
   current_stage: '1' | '2' | '3' | null
@@ -29,6 +32,9 @@ export const REFUSED_WITHIN_WAIT_KEY = 'appeal.refused_within_wait'
 export interface AppealView {
   /** Show the "file appeal" affordance (denied + no prior journey — no deadline, D-E). */
   showFileAffordance: boolean
+  /** ⭐ Story 6.40 (DL2 (iv)) — show the "you can ask" line WITHOUT the button or the "no time limit" line: the appeal is filed
+   *  through the helpline (the card's own CTA is the way to ask). Never together with `showFileAffordance`. */
+  showHelplineAppeal: boolean
   /** The affordance's first line: `appeal.eligible`, or — for a refusal whose reason the family is told (`-473` Q3 B) —
    *  `appeal.refused_not_member` INSTEAD of it. */
   eligibleKey: 'appeal.eligible' | typeof REFUSED_NOT_MEMBER_KEY | typeof REFUSED_WITHIN_WAIT_KEY
@@ -66,8 +72,12 @@ export function deriveAppealView(status: MemberAppealStatus): AppealView {
   // defensively guarded here too (⛔ never trusting `can_initiate` / `appeal_exhausted` alone — the `closed_no_response`
   // precedent).
   const showExhausted = status.appeal_exhausted && !status.closed_no_response && status.appeal_status !== 'closed'
+  const notClosed = !status.closed_no_response && status.appeal_status !== 'closed'
+  // ⭐ Story 6.40 — the helpline route wins over the button (defensively: the server already sends `can_initiate: false`).
+  const showHelplineAppeal = status.appeal_via_helpline === true && notClosed
   return {
-    showFileAffordance: status.can_initiate && !status.closed_no_response && status.appeal_status !== 'closed',
+    showFileAffordance: status.can_initiate && notClosed && !showHelplineAppeal,
+    showHelplineAppeal,
     eligibleKey: eligibleKeyOf(status),
     statusKey: status.appeal_status === 'open' && status.current_stage ? STAGE_STATUS_KEY[status.current_stage] : null,
     showReversed,

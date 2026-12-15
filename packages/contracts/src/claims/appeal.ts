@@ -297,8 +297,19 @@ export const MemberAppealStatusResponse = z
   .object({
     claim_case_id: z.string().uuid(),
     claim_state: z.string(),
-    /** True when the claim is `denied` with no prior appeal journey — a "file appeal" affordance is shown. */
+    /**
+     * True when the family may file the appeal NOW, from the app — judged by the appeal write's own initiation guard
+     * (⭐ Story 6.40, `2026-12-15-592` item 2: ⛔ a second copy of it) — a "file appeal" affordance is shown. False for a
+     * refusal whose appeal is filed through the helpline (`appeal_via_helpline`).
+     */
     can_initiate: z.boolean(),
+    /**
+     * ⭐ Story 6.40 (`2026-12-15-592` item 2) — true iff the claim is initiable AND its live refusal heads a standing
+     * refusal on suspicion of a post-death nominee change: its appeal is filed through the helpline (the card shows the
+     * "you can ask" line and the helpline, ⛔ the button, ⛔ "no time limit"). A CHANNEL, ⛔ the reason — though for the
+     * holder of the account it is a proxy for one (named in `-592`). Required: ⛔ installed app parses this response.
+     */
+    appeal_via_helpline: z.boolean(),
     /** The appeal journey status, or null when no appeal has been filed. */
     appeal_status: AppealJourneyStatus.nullable(),
     /** The current appeal stage, or null when no appeal has been filed. */

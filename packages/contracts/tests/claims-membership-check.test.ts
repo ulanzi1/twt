@@ -221,6 +221,7 @@ describe('Story 6.39 — the two member-read fields the Panel\'s ruling adds', (
     claim_case_id: '00000000-0000-4000-8000-000000000001',
     claim_state: 'denied',
     can_initiate: true,
+    appeal_via_helpline: false, // ⭐ Story 6.40 (`2026-12-15-592` item 2)
     appeal_status: null,
     current_stage: null,
     appeal_exhausted: false,
@@ -241,6 +242,19 @@ describe('Story 6.39 — the two member-read fields the Panel\'s ruling adds', (
     const without: Record<string, unknown> = { ...appeal };
     delete without['refusal_reason'];
     expect(MemberAppealStatusResponse.safeParse(without).success).toBe(false);
+  });
+
+  // ⭐ Story 6.40 AC3 (`2026-12-15-592` item 2) — the channel of an appeal, REQUIRED (⛔ installed app parses this read), a
+  // boolean (⛔ the reason: `refusal_reason` keeps its two closed values).
+  it('6.40 AC3 — `appeal_via_helpline` is a REQUIRED boolean; the response stays `.strict()`', () => {
+    expect(MemberAppealStatusResponse.safeParse({ ...appeal, can_initiate: false, appeal_via_helpline: true, refusal_reason: null }).success).toBe(true);
+    for (const bad of [null, 'true', 1, 'post_death_nominee_change']) {
+      expect(MemberAppealStatusResponse.safeParse({ ...appeal, appeal_via_helpline: bad }).success, String(bad)).toBe(false);
+    }
+    const without: Record<string, unknown> = { ...appeal };
+    delete without['appeal_via_helpline'];
+    expect(MemberAppealStatusResponse.safeParse(without).success).toBe(false);
+    expect(MemberAppealStatusResponse.safeParse({ ...appeal, appeal_until: '2026-12-31' }).success).toBe(false);
   });
 
   it('AC17 — `identity_check_waiting` is a REQUIRED boolean — ⛔ the gate\'s reason', () => {

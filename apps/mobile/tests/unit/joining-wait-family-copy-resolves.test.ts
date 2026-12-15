@@ -24,6 +24,7 @@ const APPROVED = {
 const view = deriveAppealView({
   claim_state: 'denied',
   can_initiate: true,
+  appeal_via_helpline: false, // ⭐ Story 6.40
   appeal_status: null,
   current_stage: null,
   appeal_exhausted: false,

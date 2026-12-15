@@ -28,6 +28,7 @@ vi.mock('@twt/domain', async (importActual) => {
 });
 
 import * as service from '../../../src/modules/auth/admin/admin-auth.service.js';
+import { signAccessToken } from '../../../src/modules/auth/member/tokens.js';
 import { MEMBER_NOMINEE_FIELD_CLASS } from '../../../src/context.js';
 import { encryptClaimContactField } from '../../../src/modules/claims/claim-contact-crypto.js';
 import { encryptCorrectionMarkNote } from '../../../src/modules/claims/correction-chase-crypto.js';
@@ -835,6 +836,17 @@ describe.skipIf(!hasDatabase)('the correction closure — routes (Story 6.19c)',
       [claimCaseId],
     );
     expect(decision.rows.map((r) => r.reason_code)).toEqual(['other']);
+
+    // ⭐ Story 6.40 AC2 world 4 (`2026-12-15-592` item 2) — closed for no response, through the REAL closure routes: the
+    // family's own read (the deceased's account — `-592` item 1) offers ⛔ ask, and the member POST agrees (409, the
+    // guard's own code).
+    const familyToken = signAccessToken(t.app, { memberId: String(memberId), pariwarId, deviceId: 'test-device' }, 15 * 60 * 1000);
+    const familyRead = await t.app.inject({ method: 'GET', url: `/api/v1/member/claims/${claimCaseId}/appeal`, headers: { authorization: `Bearer ${familyToken}` } });
+    expect(familyRead.statusCode, familyRead.body).toBe(200);
+    expect(familyRead.json()).toMatchObject({ closed_no_response: true, can_initiate: false, appeal_via_helpline: false });
+    const familyAsk = await t.app.inject({ method: 'POST', url: `/api/v1/member/claims/${claimCaseId}/appeal`, payload: {}, headers: { authorization: `Bearer ${familyToken}` } });
+    expect(familyAsk.statusCode, familyAsk.body).toBe(409);
+    expect(errCode(familyAsk)).toBe('appeal.closed_no_response');
 
     // AC15 — the helpline's intake for the same death is refused until a confirmation is recorded.
     const op = await staff(pariwarId, 'helpline_operator');

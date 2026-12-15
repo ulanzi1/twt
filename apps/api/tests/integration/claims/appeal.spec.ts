@@ -188,14 +188,23 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
     return ids.memberId(memberId);
   }
 
-  /** Drive a fresh claim to `denied`, owned by `claimantActorId` (a member session actor). */
+  type SeedReason = 'other' | 'fee_paid_after_death' | 'died_within_joining_wait' | 'post_death_nominee_change';
+
+  /**
+   * Drive a fresh claim to `denied` in PRODUCTION shape (⭐ Story 6.40, `2026-12-15-592` item 1): every intake writes
+   * `claimant_actor_id` NULL (Story 6.2 Decision #1) and the filing session acts AS the deceased (`events_log.actor_id` =
+   * the deceased's member id), so the member appeal routes answer the deceased's own session. `opts.owner` seeds a
+   * non-null `claimant_actor_id` — a shape ⛔ production path makes — ONLY for AC1 (iii), which proves the old key is
+   * refused. `opts.deny: false` stops at `verifier_review` (a live claim). `opts.decidedAt` dates the decision row.
+   */
   async function seedDeniedClaim(
     pariwarId: string,
     deceasedMemberId: ids.MemberId,
-    claimantActorId: string,
-    reasonCode: 'other' | 'fee_paid_after_death' | 'died_within_joining_wait' = 'other',
+    reasonCode: SeedReason = 'other',
+    opts: { owner?: string; deny?: boolean; decidedAt?: Date } = {},
   ): Promise<string> {
     const claimCaseId = ids.claimId(randomUUID());
+    const claimantActorId = opts.owner ?? null;
     const scopeTx = await openScopeTx(deps, pariwarId);
     const emit = (from: string | null, to: string, eventType: string, extra: Record<string, unknown> = {}) =>
       claim.projectClaimState(scopeTx.client, {
@@ -206,7 +215,7 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
         claimantActorId,
         eventType: eventType as never,
         payload: { from_state: from, to_state: to, trigger: 'seed', actor: 'system', ...extra },
-        actorId: claimantActorId,
+        actorId: String(deceasedMemberId),
       });
     try {
       await emit(null, 'intake_pending', 'claim.intake_initiated', { deceased_member_id: String(deceasedMemberId), intake_channel: 'member_app', claimant_actor_id: claimantActorId });
@@ -223,12 +232,14 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
           pariwarId, claimCaseId: String(claimCaseId), deceasedMemberId: String(deceasedMemberId), reviewId, waitOutcome: 'within_wait',
         });
       }
-      await emit('verifier_review', 'denied', 'claim.verifier_denied');
-      await scopeTx.client.query(
-        `INSERT INTO claim_verifier_decisions (claim_case_id, pariwar_id, outcome, reason_code, rationale_ciphertext, actor_id, actor_display)
-         VALUES ($1, $2, 'denied', $4, 'enc:v1:x', $3, 'Original Verifier')`,
-        [String(claimCaseId), pariwarId, VERIFIER, reasonCode],
-      );
+      if (opts.deny !== false) {
+        await emit('verifier_review', 'denied', 'claim.verifier_denied');
+        await scopeTx.client.query(
+          `INSERT INTO claim_verifier_decisions (claim_case_id, pariwar_id, outcome, reason_code, rationale_ciphertext, actor_id, actor_display, decided_at)
+           VALUES ($1, $2, 'denied', $4, 'enc:v1:x', $3, 'Original Verifier', $5)`,
+          [String(claimCaseId), pariwarId, VERIFIER, reasonCode, opts.decidedAt ?? new Date()],
+        );
+      }
       await closeScopeTx(scopeTx, true);
     } catch (err) {
       await closeScopeTx(scopeTx, false);
@@ -274,7 +285,7 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
   it('AC10 — a state_trustee (holds NONE of the three appeal keys, the D-B Epic-3 deferral) is denied 403 on Stage-1 review', async () => {
     const pariwarId = randomUUID();
     const deceased = await seedDeceasedMember(pariwarId, DISTRICT);
-    const claimCaseId = await seedDeniedClaim(pariwarId, deceased, randomUUID());
+    const claimCaseId = await seedDeniedClaim(pariwarId, deceased);
     await clearLegalReview(pariwarId);
     const a = await stateTrustee(pariwarId);
     const res = await a.client.inject({
@@ -288,7 +299,7 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
   it('P3 fix — a district_admin (holds ONLY claim.appeal_review) CAN GET the admin case model', async () => {
     const pariwarId = randomUUID();
     const deceased = await seedDeceasedMember(pariwarId, DISTRICT);
-    const claimCaseId = await seedDeniedClaim(pariwarId, deceased, randomUUID());
+    const claimCaseId = await seedDeniedClaim(pariwarId, deceased);
     await clearLegalReview(pariwarId);
     const a = await districtAdmin(pariwarId);
     const res = await a.client.inject({ method: 'GET', url: caseUrl(pariwarId, claimCaseId) });
@@ -300,8 +311,8 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
   it('D-G go-live gate — 503 on the Stage-1 ADJUDICATION write while pending legal review, but member-initiate is NEVER gated', async () => {
     const pariwarId = randomUUID();
     const deceased = await seedDeceasedMember(pariwarId, DISTRICT);
-    const memberId = randomUUID();
-    const claimCaseId = await seedDeniedClaim(pariwarId, deceased, memberId);
+    const memberId = String(deceased); // ⭐ 6.40 — the family's session is the deceased's own account (`-592` item 1)
+    const claimCaseId = await seedDeniedClaim(pariwarId, deceased);
     // No clearLegalReview() call — the Pariwar defaults to fail-closed `pending_legal_review`.
 
     // Member-initiate is NEVER gated by D-G (a claimant's right to file must not be blocked by trust-side config).
@@ -321,8 +332,8 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
   it('D-D — the ORIGINAL verifier is rejected 409 appeal.reviewer_conflict at the API layer; an independent reviewer succeeds', async () => {
     const pariwarId = randomUUID();
     const deceased = await seedDeceasedMember(pariwarId, DISTRICT);
-    const memberId = randomUUID();
-    const claimCaseId = await seedDeniedClaim(pariwarId, deceased, memberId);
+    const memberId = String(deceased); // ⭐ 6.40 — the family's session is the deceased's own account (`-592` item 1)
+    const claimCaseId = await seedDeniedClaim(pariwarId, deceased);
     await clearLegalReview(pariwarId);
     await memberInject('POST', memberUrl(claimCaseId), memberToken(memberId, pariwarId), {});
 
@@ -352,8 +363,8 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
   it('P1 fix — a member cannot initiate/view the appeal-status of ANOTHER member’s claim (IDOR guard, 404)', async () => {
     const pariwarId = randomUUID();
     const deceased = await seedDeceasedMember(pariwarId, DISTRICT);
-    const owner = randomUUID();
-    const claimCaseId = await seedDeniedClaim(pariwarId, deceased, owner);
+    const owner = String(deceased); // ⭐ 6.40 — the owner IS the deceased's own account (`-592` item 1)
+    const claimCaseId = await seedDeniedClaim(pariwarId, deceased);
     const intruder = randomUUID();
 
     const initByIntruder = await memberInject('POST', memberUrl(claimCaseId), memberToken(intruder, pariwarId), {});
@@ -371,9 +382,9 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
   it('⭐ Story 6.39 AC16 (`2026-11-21-473` Q3 B) — the member read carries ONE closed reason for a refusal for a fee ⛔ paid before the death, `null` for any other refusal and once an appeal reversed it; ⛔ the reason code on the wire', async () => {
     const pariwarId = randomUUID();
     const deceased = await seedDeceasedMember(pariwarId, DISTRICT);
-    const owner = randomUUID();
-    const fee = await seedDeniedClaim(pariwarId, deceased, owner, 'fee_paid_after_death');
-    const other = await seedDeniedClaim(pariwarId, deceased, owner, 'other');
+    const owner = String(deceased); // ⭐ 6.40 — the deceased's own account
+    const fee = await seedDeniedClaim(pariwarId, deceased, 'fee_paid_after_death');
+    const other = await seedDeniedClaim(pariwarId, deceased, 'other');
     const told = await memberInject('GET', memberUrl(fee), memberToken(owner, pariwarId));
     expect(told.status).toBe(200);
     expect(told.body['refusal_reason']).toBe('not_a_member_when_died');
@@ -392,7 +403,7 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
           pariwarId: ids.pariwarId(pariwarId),
           deceasedMemberId: deceased,
           intakeChannels: ['member_app'],
-          claimantActorId: owner,
+          claimantActorId: null, // ⭐ 6.40 — production shape (the upsert never updates it on conflict; honest anyway)
           eventType: eventType as never,
           payload: { from_state: from, to_state: to, trigger: 'seed', actor: 'operator', ...extra },
           actorId: null,
@@ -412,10 +423,10 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
   it('⭐ Story 6.39b AC8 — a standing refusal for a death within the joining wait ⇒ `not_through_joining_wait` (⛔ a length — `-536` Q1 B); the fee refusal keeps its value; ⛔ the reason code on the wire', async () => {
     const pariwarId = randomUUID();
     const deceased = await seedDeceasedMember(pariwarId, DISTRICT);
-    const owner = randomUUID();
-    const wait = await seedDeniedClaim(pariwarId, deceased, owner, 'died_within_joining_wait');
-    const fee = await seedDeniedClaim(pariwarId, deceased, owner, 'fee_paid_after_death');
-    const other = await seedDeniedClaim(pariwarId, deceased, owner, 'other');
+    const owner = String(deceased); // ⭐ 6.40 — the deceased's own account
+    const wait = await seedDeniedClaim(pariwarId, deceased, 'died_within_joining_wait');
+    const fee = await seedDeniedClaim(pariwarId, deceased, 'fee_paid_after_death');
+    const other = await seedDeniedClaim(pariwarId, deceased, 'other');
     const told = await memberInject('GET', memberUrl(wait), memberToken(owner, pariwarId));
     expect(told.status).toBe(200);
     expect(told.body).toMatchObject({ refusal_reason: 'not_through_joining_wait', can_initiate: true });
@@ -428,8 +439,8 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
   it('Step-up gating — Stage-2 finalize is 403 without a fresh elevation, 200 with one', async () => {
     const pariwarId = randomUUID();
     const deceased = await seedDeceasedMember(pariwarId, DISTRICT);
-    const memberId = randomUUID();
-    const claimCaseId = await seedDeniedClaim(pariwarId, deceased, memberId);
+    const memberId = String(deceased); // ⭐ 6.40 — the family's session is the deceased's own account (`-592` item 1)
+    const claimCaseId = await seedDeniedClaim(pariwarId, deceased);
     await clearLegalReview(pariwarId);
     await memberInject('POST', memberUrl(claimCaseId), memberToken(memberId, pariwarId), {});
 
@@ -491,8 +502,8 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
   it('6.27b X3 — a Stage-2 panelist with a pending ground visit gets every vote\'s rationale withheld; a failed hide read withholds for everyone', async () => {
     const pariwarId = randomUUID();
     const deceased = await seedDeceasedMember(pariwarId, DISTRICT);
-    const memberId = randomUUID();
-    const claimCaseId = await seedDeniedClaim(pariwarId, deceased, memberId);
+    const memberId = String(deceased); // ⭐ 6.40 — the family's session is the deceased's own account (`-592` item 1)
+    const claimCaseId = await seedDeniedClaim(pariwarId, deceased);
     await clearLegalReview(pariwarId);
     await memberInject('POST', memberUrl(claimCaseId), memberToken(memberId, pariwarId), {});
     const reviewer = await districtAdmin(pariwarId);
@@ -533,8 +544,8 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
   it('Step-up gating — Stage-3 decide is 403 without a fresh elevation, 201 with one (uphold path)', async () => {
     const pariwarId = randomUUID();
     const deceased = await seedDeceasedMember(pariwarId, DISTRICT);
-    const memberId = randomUUID();
-    const claimCaseId = await seedDeniedClaim(pariwarId, deceased, memberId);
+    const memberId = String(deceased); // ⭐ 6.40 — the family's session is the deceased's own account (`-592` item 1)
+    const claimCaseId = await seedDeniedClaim(pariwarId, deceased);
     await clearLegalReview(pariwarId);
     await memberInject('POST', memberUrl(claimCaseId), memberToken(memberId, pariwarId), {});
 
@@ -565,5 +576,248 @@ describe.skipIf(!hasDatabase)('Internal 3-stage appeal — E2E (:5433)', () => {
     // AC4 — the uphold terminal also emits claim.denied_no_appeal (the freeze-clearing terminal).
     const events = await td.pool.query<{ event_type: string }>(`SELECT event_type FROM events_log WHERE stream_id = $1`, [claimCaseId]);
     expect(events.rows.map((r) => r.event_type)).toContain('claim.denied_no_appeal');
+  });
+
+  // ── ⭐ Story 6.40 AC1 — ONE ownership rule (N1; `2026-12-15-592` item 1): the claim's deceased, ⛔ `claimant_actor_id` ──
+  describe('⭐ Story 6.40 AC1 — the member appeal routes answer the dead member\'s own account', () => {
+    /** The error body without its per-request `request_id` (it differs per request — `toErrorResponse`). */
+    const errorOf = (body: Record<string, unknown>) => {
+      const { request_id: _ignored, ...rest } = (body['error'] ?? {}) as Record<string, unknown>;
+      return rest;
+    };
+
+    it('(i) the deceased\'s own session reads the status (200) and files the appeal (201) on a production-shaped claim (`claimant_actor_id` NULL)', async () => {
+      const pariwarId = randomUUID();
+      const deceased = await seedDeceasedMember(pariwarId, DISTRICT);
+      const claimCaseId = await seedDeniedClaim(pariwarId, deceased);
+      const token = memberToken(String(deceased), pariwarId);
+      const status = await memberInject('GET', memberUrl(claimCaseId), token);
+      expect(status.status, JSON.stringify(status.body)).toBe(200);
+      expect(status.body).toMatchObject({ claim_case_id: claimCaseId, claim_state: 'denied', can_initiate: true, appeal_via_helpline: false });
+      const filed = await memberInject('POST', memberUrl(claimCaseId), token, {});
+      expect(filed.status, JSON.stringify(filed.body)).toBe(201);
+      const row = await td.pool.query<{ initiated_by_actor: string; initiated_on_behalf: boolean }>(
+        `SELECT initiated_by_actor, initiated_on_behalf FROM claim_appeals WHERE claim_case_id = $1`,
+        [claimCaseId],
+      );
+      expect(row.rows).toEqual([{ initiated_by_actor: String(deceased), initiated_on_behalf: false }]);
+      // TR1 — the column stays NULL: ⛔ written by the appeal either.
+      const claimant = await td.pool.query<{ claimant_actor_id: string | null }>(`SELECT claimant_actor_id FROM claims WHERE claim_case_id = $1`, [claimCaseId]);
+      expect(claimant.rows[0]?.claimant_actor_id).toBeNull();
+    });
+
+    it('(ii) another member of the SAME Pariwar gets 404 `claim.not_found` on both — the code and message a missing claim gets', async () => {
+      const pariwarId = randomUUID();
+      const deceased = await seedDeceasedMember(pariwarId, DISTRICT);
+      const neighbour = await seedDeceasedMember(pariwarId, DISTRICT); // a real, living member row of the same Pariwar
+      const claimCaseId = await seedDeniedClaim(pariwarId, deceased);
+      const token = memberToken(String(neighbour), pariwarId);
+      const missing = randomUUID();
+      for (const method of ['GET', 'POST'] as const) {
+        const res = await memberInject(method, memberUrl(claimCaseId), token, method === 'POST' ? {} : undefined);
+        const none = await memberInject(method, memberUrl(missing), token, method === 'POST' ? {} : undefined);
+        expect(res.status, method).toBe(404);
+        expect(none.status, method).toBe(404);
+        expect(errorOf(res.body)).toMatchObject({ code: 'claim.not_found' });
+        expect(errorOf(res.body)).toEqual(errorOf(none.body));
+      }
+      expect((await td.pool.query(`SELECT 1 FROM claim_appeals WHERE claim_case_id = $1`, [claimCaseId])).rowCount).toBe(0);
+    });
+
+    it('(iii) a session whose id equals a claim\'s seeded `claimant_actor_id` — but ⛔ its deceased — gets 404 on both (the OLD key is refused)', async () => {
+      const pariwarId = randomUUID();
+      const deceased = await seedDeceasedMember(pariwarId, DISTRICT);
+      const oldOwner = randomUUID();
+      const claimCaseId = await seedDeniedClaim(pariwarId, deceased, 'other', { owner: oldOwner });
+      const token = memberToken(oldOwner, pariwarId);
+      expect((await memberInject('GET', memberUrl(claimCaseId), token)).status).toBe(404);
+      expect((await memberInject('POST', memberUrl(claimCaseId), token, {})).status).toBe(404);
+      // …while the deceased's own session is admitted on the very same claim.
+      expect((await memberInject('GET', memberUrl(claimCaseId), memberToken(String(deceased), pariwarId))).status).toBe(200);
+    });
+
+    it('(iv) a non-owner on a NON-denied claim gets 404 — ⛔ 409 `appeal.not_denied` (no state oracle, #46)', async () => {
+      const pariwarId = randomUUID();
+      const deceased = await seedDeceasedMember(pariwarId, DISTRICT);
+      const live = await seedDeniedClaim(pariwarId, deceased, 'other', { deny: false });
+      const token = memberToken(randomUUID(), pariwarId);
+      const post = await memberInject('POST', memberUrl(live), token, {});
+      expect(post.status).toBe(404);
+      expect(errorOf(post.body)).toMatchObject({ code: 'claim.not_found' });
+      expect((await memberInject('GET', memberUrl(live), token)).status).toBe(404);
+      // The owner on the same live claim gets the guard's own 409 — the ownership check ran FIRST for the stranger.
+      const own = await memberInject('POST', memberUrl(live), memberToken(String(deceased), pariwarId), {});
+      expect(own.status).toBe(409);
+      expect(errorOf(own.body)).toMatchObject({ code: 'appeal.not_denied' });
+    });
+  });
+
+  // ── ⭐ Story 6.40 AC2 — the card and the write agree (N2; `2026-12-15-592` item 2) ──
+  // For each world the GET's `(can_initiate, appeal_via_helpline)` is exact, and the POST answers 201 iff `can_initiate`
+  // (else the 409 the guard names, or `appeal.suspicion_refusal_via_helpline` for an initiable `-239` refusal). World 4
+  // (closed for no response) is driven through the real closure routes in `correction-closure.spec.ts`.
+  describe('⭐ Story 6.40 AC2 — `can_initiate` / `appeal_via_helpline` come from the appeal write\'s own guard', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+
+    async function inScope(pariwarId: string, fn: (s: Awaited<ReturnType<typeof openScopeTx>>) => Promise<void>): Promise<void> {
+      const s = await openScopeTx(deps, pariwarId);
+      try {
+        await fn(s);
+        await closeScopeTx(s, true);
+      } catch (err) {
+        await closeScopeTx(s, false);
+        throw err;
+      }
+    }
+
+    /** A raw journey anchor (worlds 2, 3, 12 — `denied` + a journey: world 2's `open` is reachable only by seeding, G4). */
+    async function seedJourney(pariwarId: string, claimCaseId: string, status: 'open' | 'upheld_final', stage: '1' | '3'): Promise<void> {
+      await inScope(pariwarId, async (s) => {
+        await s.client.query(
+          `INSERT INTO claim_appeals (claim_case_id, pariwar_id, current_stage, initiated_by_actor, initiated_on_behalf, denial_event_version, status)
+           VALUES ($1, $2, $3, 'seed', true, 0, $4)`,
+          [claimCaseId, pariwarId, stage, status],
+        );
+      });
+    }
+
+    /** Revise the live decision onto `reason` at `decidedAt` (RAW rows, as `suspicion-refusal-routes.spec.ts` does — the
+     *  real `reviseDecision` throws RF13 off `-239` and grounds a revision onto it). */
+    async function revise(pariwarId: string, claimCaseId: string, reason: SeedReason, decidedAt: Date): Promise<void> {
+      await inScope(pariwarId, async (s) => {
+        const prev = await s.client.query<{ decision_id: string }>(
+          `UPDATE claim_verifier_decisions SET superseded_at = $3 WHERE claim_case_id = $1 AND pariwar_id = $2 AND superseded_at IS NULL RETURNING decision_id`,
+          [claimCaseId, pariwarId, decidedAt],
+        );
+        await s.client.query(
+          `INSERT INTO claim_verifier_decisions (claim_case_id, pariwar_id, outcome, reason_code, rationale_ciphertext, actor_id, actor_display, decided_at, supersedes_decision_id)
+           VALUES ($1, $2, 'denied', $3, 'enc:v1:y', $4, 'Revising Verifier', $5, $6)`,
+          [claimCaseId, pariwarId, reason, VERIFIER, decidedAt, prev.rows[0]!.decision_id],
+        );
+      });
+    }
+
+    /** The operator's on-behalf initiation (the production path that may file a `-239` appeal). */
+    async function operatorInitiate(pariwarId: string, claimCaseId: string): Promise<void> {
+      await inScope(pariwarId, async (s) => {
+        await claim.initiateAppeal(s.client, {
+          claimCaseId: ids.claimId(claimCaseId),
+          pariwarId: ids.pariwarId(pariwarId),
+          initiatedByActor: randomUUID(),
+          initiatedOnBehalf: true,
+          actor: 'operator',
+        });
+      });
+    }
+
+    /** An appeal reversed at Stage 1 (the 6.39 AC16 shapes): `appeal_stage_1 → reversed`, the anchor `reversed`. */
+    async function reverseAtStage1(pariwarId: string, deceased: ids.MemberId, claimCaseId: string): Promise<void> {
+      await inScope(pariwarId, async (s) => {
+        await claim.projectClaimState(s.client, {
+          claimCaseId: ids.claimId(claimCaseId),
+          pariwarId: ids.pariwarId(pariwarId),
+          deceasedMemberId: deceased,
+          intakeChannels: ['member_app'],
+          claimantActorId: null,
+          eventType: 'claim.appeal_stage1_reviewed' as never,
+          payload: { from_state: 'appeal_stage_1', to_state: 'reversed', trigger: 'seed', actor: 'operator', decision: 'reversed' },
+          actorId: null,
+        });
+        await s.client.query(`UPDATE claim_appeals SET status = 'reversed' WHERE claim_case_id = $1`, [claimCaseId]);
+      });
+    }
+
+    interface World {
+      readonly n: number;
+      readonly name: string;
+      /** Seeds the world for a fresh deceased; returns the claim id. */
+      readonly seed: (pariwarId: string, deceased: ids.MemberId) => Promise<string>;
+      readonly expected: readonly [canInitiate: boolean, viaHelpline: boolean];
+      /** The POST's 409 code when `can_initiate` is false. */
+      readonly refusal?: string;
+    }
+
+    const WORLDS: readonly World[] = [
+      { n: 1, name: 'plain `denied`', seed: (p, d) => seedDeniedClaim(p, d), expected: [true, false] },
+      {
+        n: 2, name: '`denied` + an OPEN journey (seeded — defensive)', expected: [false, false], refusal: 'appeal.already_exhausted',
+        seed: async (p, d) => { const c = await seedDeniedClaim(p, d); await seedJourney(p, c, 'open', '1'); return c; },
+      },
+      {
+        n: 3, name: '`denied` + an `upheld_final` journey', expected: [false, false], refusal: 'appeal.already_exhausted',
+        seed: async (p, d) => { const c = await seedDeniedClaim(p, d); await seedJourney(p, c, 'upheld_final', '3'); return c; },
+      },
+      { n: 5, name: 'a `-239` refusal within its 90 days', seed: (p, d) => seedDeniedClaim(p, d, 'post_death_nominee_change'), expected: [false, true], refusal: 'appeal.suspicion_refusal_via_helpline' },
+      {
+        n: 6, name: 'a `-239` refusal PAST its 90 days', expected: [false, false], refusal: 'appeal.suspicion_refusal_time_limit_passed',
+        seed: (p, d) => seedDeniedClaim(p, d, 'post_death_nominee_change', { decidedAt: new Date(Date.now() - 100 * DAY) }),
+      },
+      {
+        n: 7, name: '`appeal_stage_1` (the family already asked)', expected: [false, false], refusal: 'appeal.not_denied',
+        seed: async (p, d) => {
+          const c = await seedDeniedClaim(p, d);
+          expect((await memberInject('POST', memberUrl(c), memberToken(String(d), p), {})).status).toBe(201);
+          return c;
+        },
+      },
+      { n: 8, name: 'a live claim', seed: (p, d) => seedDeniedClaim(p, d, 'other', { deny: false }), expected: [false, false], refusal: 'appeal.not_denied' },
+      {
+        n: 9, name: 'a `-239` refusal REVISED to another reason', expected: [true, false],
+        seed: async (p, d) => {
+          const c = await seedDeniedClaim(p, d, 'post_death_nominee_change', { decidedAt: new Date(Date.now() - 10 * DAY) });
+          await revise(p, c, 'other', new Date());
+          return c;
+        },
+      },
+      {
+        // The chain stops at the non-`-239` predecessor: the 90 days count from the REVISION, ⛔ the original denial (200 days old).
+        n: 10, name: 'another reason revised ONTO `-239` (counted from the revision)', expected: [false, true], refusal: 'appeal.suspicion_refusal_via_helpline',
+        seed: async (p, d) => {
+          const c = await seedDeniedClaim(p, d, 'other', { decidedAt: new Date(Date.now() - 200 * DAY) });
+          await revise(p, c, 'post_death_nominee_change', new Date());
+          return c;
+        },
+      },
+      // Worlds 11–13: on a `-239` chain WITHIN its 90 days but blocked for another reason — they FAIL a naive
+      // `chain !== null && !limitPassed` (the chain survives an appeal — G4).
+      {
+        n: 11, name: 'a `-239` refusal under appeal (`appeal_stage_1`)', expected: [false, false], refusal: 'appeal.not_denied',
+        seed: async (p, d) => { const c = await seedDeniedClaim(p, d, 'post_death_nominee_change'); await operatorInitiate(p, c); return c; },
+      },
+      {
+        n: 12, name: 'a `-239` refusal with an `upheld_final` journey', expected: [false, false], refusal: 'appeal.already_exhausted',
+        seed: async (p, d) => { const c = await seedDeniedClaim(p, d, 'post_death_nominee_change'); await seedJourney(p, c, 'upheld_final', '3'); return c; },
+      },
+      {
+        n: 13, name: 'a `-239` refusal reversed by appeal (`reversed`)', expected: [false, false], refusal: 'appeal.not_denied',
+        seed: async (p, d) => {
+          const c = await seedDeniedClaim(p, d, 'post_death_nominee_change');
+          await operatorInitiate(p, c);
+          await reverseAtStage1(p, d, c);
+          return c;
+        },
+      },
+    ];
+
+    for (const w of WORLDS) {
+      it(`world ${w.n} — ${w.name}: (can_initiate, appeal_via_helpline) = (${w.expected.join(', ')}); the POST agrees`, async () => {
+        const pariwarId = randomUUID();
+        const deceased = await seedDeceasedMember(pariwarId, DISTRICT);
+        const claimCaseId = await w.seed(pariwarId, deceased);
+        const token = memberToken(String(deceased), pariwarId);
+        const status = await memberInject('GET', memberUrl(claimCaseId), token);
+        expect(status.status, JSON.stringify(status.body)).toBe(200);
+        expect([status.body['can_initiate'], status.body['appeal_via_helpline']]).toEqual([...w.expected]);
+        // N3 — the reason stays off the wire for every world.
+        expect(JSON.stringify(status.body)).not.toMatch(/post_death_nominee_change|nominee/);
+        const post = await memberInject('POST', memberUrl(claimCaseId), token, {});
+        if (w.expected[0]) {
+          expect(post.status, JSON.stringify(post.body)).toBe(201);
+        } else {
+          expect(post.status, JSON.stringify(post.body)).toBe(409);
+          expect((post.body['error'] as { code: string }).code).toBe(w.refusal);
+        }
+      });
+    }
   });
 });

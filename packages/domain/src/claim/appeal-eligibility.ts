@@ -100,6 +100,21 @@ export class AppealTimeLimitPassedError extends Error {
   }
 }
 
+/**
+ * ⭐ Story 6.40 (`2026-12-15-592` item 2, DL2 (iii)) — the FAMILY's own initiation (the member route) of a refusal on a
+ * standing `-239` chain that is still initiable: such an appeal is asked through the helpline, which identifies the caller
+ * and files it within the 90 days (`-292` RF14 (b); a MATCH with the `-293` item 1 B text, *"Please call the helpline."*).
+ * Thrown by `initiateAppeal` ONLY when its caller passes `refuseSuspicionChain` (the member route) — AFTER
+ * `assertAppealInitiable`, so a `-239` refusal past its 90 days still answers its own time-limit code. A CHANNEL rule:
+ * ⛔ a change to who may appeal. → 409 `appeal.suspicion_refusal_via_helpline` (member route only).
+ */
+export class AppealSuspicionRefusalViaHelplineError extends Error {
+  public readonly name = 'AppealSuspicionRefusalViaHelplineError';
+  public constructor(public readonly claimCaseId: string) {
+    super(`[appeal] claim ${claimCaseId} was refused on suspicion of a post-death nominee change — its appeal is filed through the helpline`);
+  }
+}
+
 // ── D-D reviewer-conflict exclusion set ────────────────────────────────────────
 
 export interface OriginalDeciderActorIds {
@@ -285,9 +300,33 @@ export async function listHelplineAppealEligibility(
   return out;
 }
 
-async function eligibilityOf(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId): Promise<HelplineAppealEligibility> {
+/**
+ * ⭐ Story 6.40 (`2026-12-15-592` item 2, DL2 (i)) — the member appeal-status read's eligibility: the SAME mapping the
+ * helpline screen uses (`eligibilityOf` → `assertAppealInitiable` — ⛔ a second copy of its guards, so the card and the
+ * write never disagree), with the `-239` chain read ONCE and handed to the guard (⛔ two reads in two snapshots).
+ * `onSuspicionChain` is true iff the claim's LIVE decision heads a `-239` chain — ⚠ "standing", ⛔ "initiable": it stays
+ * true on a claim under appeal, upheld or reversed (the chain survives an appeal), so a caller must AND it with
+ * `eligibility === 'can_appeal'`. Lock-free and read-only; the member POST re-judges under the claim-row lock.
+ */
+export async function readMemberAppealEligibility(
+  db: Db,
+  pariwarId: PariwarId,
+  claimCaseId: ClaimId,
+): Promise<{ readonly eligibility: HelplineAppealEligibility; readonly onSuspicionChain: boolean }> {
+  const chain = await readSuspicionChainStart(db, pariwarId, claimCaseId);
+  return { eligibility: await eligibilityOf(db, pariwarId, claimCaseId, chain), onSuspicionChain: chain !== null };
+}
+
+/** `chain` — the chain-start read when the caller already took it (`readMemberAppealEligibility`); omitted ⇒ the guard
+ *  reads it (the helpline list). */
+async function eligibilityOf(
+  db: Db,
+  pariwarId: PariwarId,
+  claimCaseId: ClaimId,
+  chain?: { readonly chainStartedAt: Date; readonly clock: Date } | null,
+): Promise<HelplineAppealEligibility> {
   try {
-    await assertAppealInitiable(db, pariwarId, claimCaseId);
+    await assertAppealInitiable(db, pariwarId, claimCaseId, chain !== undefined ? { chain } : {});
     return 'can_appeal';
   } catch (err) {
     if (err instanceof AppealTimeLimitPassedError) return 'time_limit_passed';

@@ -92,6 +92,14 @@ function translateAppealError(err: unknown): never {
       { appeal_until: err.appealUntil },
     );
   }
+  // ⭐ Story 6.40 (`2026-12-15-592` item 2, DL2 (iii)) — the family's own initiation of a still-initiable `-239` refusal: its
+  // appeal is filed through the helpline (a CHANNEL rule). Member route only (⛔ admin client, ⛔ OpenAPI).
+  if (err instanceof claim.AppealSuspicionRefusalViaHelplineError) {
+    throw new ConflictError(
+      'This refusal can be appealed through the helpline, which files the appeal for the family',
+      'appeal.suspicion_refusal_via_helpline',
+    );
+  }
   if (err instanceof claim.AppealStageMismatchError) {
     throw new ConflictError('This claim is not at the expected appeal stage', 'appeal.stage_mismatch');
   }
@@ -244,10 +252,12 @@ export function createAppealHandlers(deps: AppDeps) {
       let ok = false;
       let result: claim.InitiateAppealResult;
       try {
-        // Ownership (IDOR guard): a member may only initiate an appeal on THEIR OWN claim — a mismatch is
-        // treated as not-found (no cross-claim existence oracle, the claims.documents.handlers.ts precedent).
+        // Ownership (IDOR guard) FIRST — a mismatch is not-found, for every claim state (no existence / state oracle,
+        // #46). ⭐ Story 6.40 (`2026-12-15-592` item 1): the claim's DECEASED is the session member — the rule every sibling
+        // member claim route uses (shepherd, death-certificate, documents …; Ravi-mode: the family files on the dead member's
+        // own account). ⛔ `claimant_actor_id`: every intake writes it NULL (Story 6.2 Decision #1).
         const claimRow = await claim.getClaimCase(scopeTx.tx, pariwarId, claimCaseId);
-        if (!claimRow || claimRow.claimantActorId !== memberIdStr) {
+        if (!claimRow || claimRow.deceasedMemberId !== ids.memberId(memberIdStr)) {
           throw new NotFoundError('Claim not found', 'claim.not_found');
         }
         result = await claim.initiateAppeal(scopeTx.client, {
@@ -256,6 +266,8 @@ export function createAppealHandlers(deps: AppDeps) {
           initiatedByActor: memberIdStr,
           initiatedOnBehalf: false,
           actor: 'member',
+          // ⭐ Story 6.40 (DL2 (iii)) — a `-239` refusal is asked through the helpline (judged under the claim-row lock).
+          refuseSuspicionChain: true,
         });
         ok = true;
       } catch (err) {
@@ -377,12 +389,19 @@ export function createAppealHandlers(deps: AppDeps) {
       let ok = false;
       try {
         const claimRow = await claim.getClaimCase(tx.tx, pariwarId, claimCaseId);
-        // Ownership (IDOR guard): a member may only see THEIR OWN claim's appeal status — a mismatch is
-        // treated as not-found (no cross-claim existence oracle, the claims.documents.handlers.ts precedent).
-        if (!claimRow || claimRow.claimantActorId !== memberIdStr) {
+        // Ownership (IDOR guard) FIRST — a mismatch is not-found (no cross-claim existence oracle). ⭐ Story 6.40
+        // (`2026-12-15-592` item 1): the claim's DECEASED is the session member — the sibling member claim routes' rule;
+        // ⛔ `claimant_actor_id` (NULL on every intake, Story 6.2 Decision #1).
+        if (!claimRow || claimRow.deceasedMemberId !== ids.memberId(memberIdStr)) {
           throw new NotFoundError('Claim not found', 'claim.not_found');
         }
         const journey = await claim.getAppealJourney(tx.tx, pariwarId, claimCaseId);
+        // ⭐ Story 6.40 (DL2 (i)–(ii); closes the 6.24a "`can_initiate` ignores RF14" defect) — "may the family ask now" is
+        // judged by the appeal write's OWN guard (`assertAppealInitiable`, lock-free here; the POST re-judges under the
+        // claim-row lock) — ⛔ a second copy of its rules. A still-initiable `-239` refusal is asked through the helpline:
+        // `can_initiate` false, `appeal_via_helpline` true — BOTH conjuncts (the chain survives an appeal).
+        const { eligibility, onSuspicionChain } = await claim.readMemberAppealEligibility(tx.tx, pariwarId, claimCaseId);
+        const initiable = eligibility === 'can_appeal';
         // Story 6.19c (AC7, `-273` §9) — a claim closed for no response is ⛔ appealable: ⛔ no affordance.
         const closedNoResponse = (await claim.readClosedClosureRow(tx.tx, pariwarId, claimCaseId)) !== null;
         // ⭐ Story 6.39 (`2026-11-21-473` Q3 B; `-474` item 4) and ⭐ Story 6.39b (`-527` Q3 A; `-535` item 7, amending `-474`
@@ -400,7 +419,8 @@ export function createAppealHandlers(deps: AppDeps) {
         return {
           claim_case_id: claimCaseId,
           claim_state: claimRow.currentState,
-          can_initiate: claimRow.currentState === 'denied' && journey === undefined && !closedNoResponse,
+          can_initiate: initiable && !onSuspicionChain,
+          appeal_via_helpline: initiable && onSuspicionChain,
           appeal_status: journey?.status ?? null,
           current_stage: journey?.currentStage ?? null,
           appeal_exhausted: journey?.status === 'upheld_final',

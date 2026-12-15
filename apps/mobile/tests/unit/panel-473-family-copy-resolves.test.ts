@@ -30,6 +30,7 @@ describe('Story 6.39 — the family is told (`-473` Q3 B, Q4 B)', () => {
       const view = deriveAppealView({
         claim_state: 'denied',
         can_initiate: true,
+        appeal_via_helpline: false, // ⭐ Story 6.40
         appeal_status: null,
         current_stage: null,
         appeal_exhausted: false,

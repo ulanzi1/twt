@@ -8,6 +8,7 @@ import { type MemberAppealStatus, REFUSED_NOT_MEMBER_KEY, REFUSED_WITHIN_WAIT_KE
 const base: MemberAppealStatus = {
   claim_state: 'denied',
   can_initiate: false,
+  appeal_via_helpline: false,
   appeal_status: null,
   current_stage: null,
   appeal_exhausted: false,
@@ -20,7 +21,21 @@ describe('deriveAppealView (AC7)', () => {
     // Even were the server's `can_initiate` / `appeal_exhausted` true, the closure wins (the `closed_no_response`
     // precedent, same isolation): the guard must be `appeal_status`-keyed, ⛔ never riding only on those fields.
     const v = deriveAppealView({ ...base, claim_state: 'closed', appeal_status: 'closed', current_stage: '1', can_initiate: true, appeal_exhausted: true })
-    expect(v).toEqual({ showFileAffordance: false, eligibleKey: 'appeal.eligible', statusKey: null, showReversed: false, showExhausted: false, showExternalRemedy: false })
+    expect(v).toEqual({ showFileAffordance: false, showHelplineAppeal: false, eligibleKey: 'appeal.eligible', statusKey: null, showReversed: false, showExhausted: false, showExternalRemedy: false })
+  })
+
+  // ⭐ Story 6.40 AC3 (`2026-12-15-592` item 2, DL2 (iv)) — a still-initiable refusal whose appeal is filed through the helpline:
+  // the "you can ask" line and the card's helpline CTA, ⛔ the button (⛔ `showFileAffordance` — it also carries "no time limit").
+  it('⭐ Story 6.40 — `appeal_via_helpline` shows the helpline appeal, NEVER the file affordance', () => {
+    const v = deriveAppealView({ ...base, can_initiate: false, appeal_via_helpline: true })
+    expect(v).toMatchObject({ showHelplineAppeal: true, showFileAffordance: false, eligibleKey: 'appeal.eligible', statusKey: null })
+    // Defensive: even were the server's `can_initiate` ALSO true, the helpline route wins (⛔ a button and a helpline line).
+    expect(deriveAppealView({ ...base, can_initiate: true, appeal_via_helpline: true })).toMatchObject({ showHelplineAppeal: true, showFileAffordance: false })
+    // A closure wins over both (the `closed_no_response` / RF4 precedent).
+    expect(deriveAppealView({ ...base, appeal_via_helpline: true, closed_no_response: true }).showHelplineAppeal).toBe(false)
+    expect(deriveAppealView({ ...base, appeal_via_helpline: true, appeal_status: 'closed' }).showHelplineAppeal).toBe(false)
+    // Every other refusal: false.
+    expect(deriveAppealView({ ...base, can_initiate: true }).showHelplineAppeal).toBe(false)
   })
 
   it('⭐ AC16 — Story 6.39 (`-473` Q3 B): a refusal for a fee ⛔ paid before the death says the door\'s reason INSTEAD of the plain line; every other refusal keeps the plain line', () => {

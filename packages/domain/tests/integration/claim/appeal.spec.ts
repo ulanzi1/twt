@@ -16,6 +16,8 @@ import {
   AppealPanelQuorumNotMetError,
   AppealPanelTooSmallError,
   AppealReviewerConflictError,
+  AppealSuspicionRefusalViaHelplineError,
+  AppealTimeLimitPassedError,
   cancelAppealPanel,
   castAppealVote,
   computeStageSlaStatus,
@@ -197,6 +199,37 @@ describe.skipIf(!hasDatabase)('internal 3-stage appeal (PARIWAR_A scope)', () =>
     // Reverse it (journey → reversed), then a fresh initiate must still be rejected (unconditional uniqueness).
     await reviewAppealStage1(client, { ...dec(), claimCaseId, decision: 'reversed', dispositionCategory: 'reconsideration_on_merits' });
     await expect(initiateAppeal(client, { claimCaseId, pariwarId: PARIWAR_A, initiatedByActor: CLAIMANT, initiatedOnBehalf: false, actor: 'member' })).rejects.toBeInstanceOf(AppealNotDeniedError);
+  });
+
+  // ⭐ Story 6.40 (`2026-12-15-592` item 2, DL2 (iii)) — the member route's option refuses a still-initiable `-239` refusal
+  // (its appeal is filed through the helpline), judged AFTER the guard on the chain read under the claim-row lock; the
+  // operator's on-behalf path (⛔ the option) files it; a `-239` refusal past its 90 days keeps its own time-limit refusal.
+  it('6.40 DL2 (iii) — `refuseSuspicionChain` refuses a `-239` refusal (⛔ written); without it the operator files it; another reason is unaffected', async () => {
+    const { client, tx } = getTx();
+    const { claimCaseId } = await setupDeniedClaim(client, tx);
+    await tx
+      .update(schema.claimVerifierDecisions)
+      .set({ reasonCode: 'post_death_nominee_change' })
+      .where(eq(schema.claimVerifierDecisions.claimCaseId, claimCaseId));
+    const member = { claimCaseId, pariwarId: PARIWAR_A, initiatedByActor: CLAIMANT, initiatedOnBehalf: false, actor: 'member' as const };
+    await expect(initiateAppeal(client, { ...member, refuseSuspicionChain: true })).rejects.toBeInstanceOf(AppealSuspicionRefusalViaHelplineError);
+    expect(await claimState(tx, claimCaseId)).toBe('denied');
+    expect(await tx.select().from(schema.claimAppeals).where(eq(schema.claimAppeals.claimCaseId, claimCaseId))).toEqual([]);
+    const filed = await initiateAppeal(client, { claimCaseId, pariwarId: PARIWAR_A, initiatedByActor: REVIEWER, initiatedOnBehalf: true, actor: 'operator' });
+    expect(filed.claimState).toBe('appeal_stage_1');
+
+    // Another reason: the option changes nothing.
+    const other = await setupDeniedClaim(client, tx);
+    const ok = await initiateAppeal(client, { ...member, claimCaseId: other.claimCaseId, refuseSuspicionChain: true });
+    expect(ok.claimState).toBe('appeal_stage_1');
+
+    // A `-239` refusal past its 90 days: the guard's own time-limit refusal comes first.
+    const old = await setupDeniedClaim(client, tx);
+    await tx
+      .update(schema.claimVerifierDecisions)
+      .set({ reasonCode: 'post_death_nominee_change', decidedAt: new Date(Date.now() - 100 * 24 * 60 * 60 * 1000) })
+      .where(eq(schema.claimVerifierDecisions.claimCaseId, old.claimCaseId));
+    await expect(initiateAppeal(client, { ...member, claimCaseId: old.claimCaseId, refuseSuspicionChain: true })).rejects.toBeInstanceOf(AppealTimeLimitPassedError);
   });
 
   it('D-D — a Stage-1 review by the ORIGINAL verifier is rejected (reviewer must be independent)', async () => {

@@ -166,7 +166,6 @@ let client: QueryClient
 const app = () => render(createElement(QueryClientProvider, { client }, createElement(ShepherdScreen)))
 const card = () => screen.queryByTestId('appeal-status-card')
 const inCard = () => within(screen.getByTestId('appeal-status-card'))
-const settled = () => waitFor(() => expect(mock.getAppealStatus).toHaveBeenCalled())
 
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: 1, retryDelay: 10, refetchOnWindowFocus: false, refetchOnReconnect: false } } })

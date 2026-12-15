@@ -3479,3 +3479,5 @@ page-weight baseline is unchanged and ⛔ ratcheted ([[project_friction_budget_b
 
 ⛔ No measured delta is claimed ([[feedback_record_unattested_no_backfill]]). `apps/public` is ⛔ touched ⇒ the page-weight baseline is
 unchanged and ⛔ ratcheted ([[project_friction_budget_baseline_ratchet]]).
+
+**Story 6.40a disposition (declaration affirmed, no new row; 2026-12-15, branch `story/6-40a-mounted-annotations`):** comment text only — the `$comment.refused_within_wait` sentence in `packages/i18n/locales/{en,hi}/claim.json` and a comment in `apps/mobile/tests/unit/joining-wait-family-copy-resolves.test.ts` are annotated to say the family's appeal card is mounted (Story 6.40, landed `8b767d88`). ⛔ A word a family sees, ⛔ a step, ⛔ an interaction changed — every translated value is identical to `main` (parsed, both locales); the touched test is a development file. The friction of the card itself is declared in the Story 6.40 block above. ⛔ No measured delta is claimed.

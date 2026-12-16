@@ -1,16 +1,31 @@
 // Story 14.1 — the disaster-window admin copy (staff-facing; ⛔ family-facing words — those are the Panel's PQ2 / Story 14.2).
-// Plain words: what the window does (paces how many approved claims are committed each month) and what it never does.
+// Plain words: what the window does (paces how many approved claims are committed each month) and what it is built not to do.
+
+import {
+  DISASTER_WINDOW_FORM_CAP_MAX,
+  DISASTER_WINDOW_FORM_CAP_MIN,
+  DISASTER_WINDOW_FORM_DURATION_MONTHS_MAX,
+  DISASTER_WINDOW_FORM_DURATION_MONTHS_MIN,
+  DISASTER_WINDOW_FORM_LABEL_MAX,
+  DISASTER_WINDOW_FORM_LABEL_MIN,
+  DISASTER_WINDOW_FORM_REASON_MAX,
+  DISASTER_WINDOW_FORM_REASON_MIN,
+  DISASTER_WINDOW_FORM_START_BACKDATE_MINUTES,
+  DISASTER_WINDOW_FORM_START_LEAD_DAYS,
+} from '@twt/contracts';
 
 export const disasterWindowEn = {
   nav: 'Disaster window',
   title: 'Disaster window',
   intro:
     'In a mass-casualty event, a disaster window sets at most a number of approved claims to be committed into a cycle each month. ' +
-    'Approved claims beyond that number stay approved and are committed in a later month. It never approves a claim, skips a ' +
-    'check, or changes any amount. Two different accounts must sign: one proposes, another confirms.',
+    'Approved claims beyond that number stay approved and are left for a later commit — so those families’ collections open later. ' +
+    'A window does not approve a claim, skip a check, or change what members are asked to give. Two different accounts must sign: ' +
+    'one proposes, another confirms.',
   interim:
-    'Who may declare or end a window, the order waiting families are served, and whether there is a longest wait are before the ' +
-    'Trustee Panel. Until they rule, the order is “first filed, first served”.',
+    'Whether approved families may be held at all, the order they are served, what a held family is told, whether there is a ' +
+    'longest wait, and who may declare or end a window are before the Trustee Panel. Until they rule, only a Super Admin can ' +
+    'declare, one account can end a window, and the order is “first filed, first served”.',
   noAccess: 'You do not have access to disaster windows in this Pariwar.',
   loadError: 'The disaster windows could not be loaded.',
   propose: {
@@ -18,7 +33,7 @@ export const disasterWindowEn = {
     label: 'What happened (a short name)',
     cap: 'Most claims committed per month',
     months: 'For how many months',
-    startsAt: 'Starts (leave empty for now)',
+    startsAt: 'Starts (India time; leave empty for now)',
     reason: 'Why',
     submit: 'Propose',
   },
@@ -28,19 +43,43 @@ export const disasterWindowEn = {
     confirm: 'Confirm',
     withdraw: 'Withdraw',
     ownProposal: 'You proposed this window — a different account must confirm it.',
-    stale: 'This proposal is more than 7 days old and can no longer be confirmed. Withdraw it or propose again.',
+    stale: 'This proposal is more than 7 days old and can no longer be confirmed. Withdraw it, or propose again below — a new proposal closes this one.',
+    identityUnknown: 'Checking who you are signed in as — Confirm appears once that is known.',
   },
   active: {
     heading: 'Window in force',
+    headingScheduled: 'Window confirmed, not started',
     scheduled: 'Confirmed — starts',
     cap: 'At most',
     perMonth: 'approved claim(s) committed per month',
     until: 'Until',
-    endsAt: 'Ends early at',
+    endsAt: 'Ends at',
+    endsAtBy: { ended_early: 'Ended early at', superseded: 'Replaced by a newer window at', expired: 'Expired at' } as Record<string, string>,
     endReason: 'Why end it now',
     end: 'End this window',
   },
-  history: { heading: 'All windows', empty: 'No disaster window has been proposed in this Pariwar.' },
+  history: {
+    heading: 'All windows',
+    empty: 'No disaster window has been proposed in this Pariwar.',
+    full: (n: number) => `Showing the latest ${n} windows — older ones are not listed, and a window in force is shown only if it is among them.`,
+  },
+  notice: {
+    propose: 'Proposed — waiting for a second account to confirm it.',
+    confirm: 'Confirmed — the window is now in force (or starts at its start time).',
+    withdraw: 'Withdrawn.',
+    end: 'Ended.',
+  } as Record<string, string>,
+  // ⭐ Built from the contract's constants — a hand-typed "3–120" would lie the day a bound moves.
+  problems: {
+    label: `Give the event a short name (${DISASTER_WINDOW_FORM_LABEL_MIN}–${DISASTER_WINDOW_FORM_LABEL_MAX} characters).`,
+    cap: `The most claims committed per month is a whole number from ${DISASTER_WINDOW_FORM_CAP_MIN} to ${DISASTER_WINDOW_FORM_CAP_MAX}.`,
+    months: `The window runs a whole number of months, from ${DISASTER_WINDOW_FORM_DURATION_MONTHS_MIN} to ${DISASTER_WINDOW_FORM_DURATION_MONTHS_MAX}.`,
+    startsAt: 'The start time is not a valid date and time.',
+    startsPast: `The start time cannot be more than ${DISASTER_WINDOW_FORM_START_BACKDATE_MINUTES} minutes in the past.`,
+    startsFar: `The start time cannot be more than ${DISASTER_WINDOW_FORM_START_LEAD_DAYS} days ahead.`,
+    reason: `Say why (${DISASTER_WINDOW_FORM_REASON_MIN}–${DISASTER_WINDOW_FORM_REASON_MAX} characters).`,
+    endReason: `Say why you are ending it (${DISASTER_WINDOW_FORM_REASON_MIN}–${DISASTER_WINDOW_FORM_REASON_MAX} characters).`,
+  },
   status: {
     pending: 'waiting for a second account',
     stale: 'too old to confirm',
@@ -50,13 +89,20 @@ export const disasterWindowEn = {
     ended: 'ended',
   } as Record<string, string>,
   stepUp: {
+    heading: 'Step-up verification',
     prompt: 'This needs step-up verification.',
+    again: 'The verification did not take effect — please verify again.',
+    resend: 'After you verify, exactly what you submitted is sent again.',
+    cancel: 'Cancel',
     send: 'Send verification code',
     code: 'Enter code',
     verify: 'Verify and continue',
   },
   banner: {
     label: 'Disaster windows in force',
+    truncated: 'More Pariwars have a disaster window in force than are listed here.',
+    error: 'Could not check whether a disaster window is in force — reload the page. Until then, assume one may be.',
+    more: (n: number) => `…and ${n} more.`,
     line: (pariwar: string, cap: number, until: string) =>
       `Pariwar ${pariwar}: at most ${cap} approved claim(s) committed per month, until ${until}.`,
   },

@@ -482,9 +482,18 @@ export function useDisasterWindows(pariwarId: string) {
   return useQuery({ queryKey: disasterWindowsKey(pariwarId), queryFn: () => api.listDisasterWindows(pariwarId) });
 }
 
-/** The active windows for the chrome banner — fetched ONLY while a session is live (`/login` is also under the layout). */
-export function useActiveDisasterWindows(enabled: boolean) {
-  return useQuery({ queryKey: activeDisasterWindowsKey, queryFn: api.getActiveDisasterWindows, enabled });
+/**
+ * The active windows for the chrome banner — fetched ONLY while a session is live (`/login` is also under the layout). ⭐ The key
+ * carries the SIGNED-IN admin's id: the read is actor-scoped, and a key shared across admins would show the previous admin's
+ * Pariwar ids and labels to the next one on the same tab (a session that ends by expiry, not by the logout button, leaves the cache).
+ * The invalidations / `removeQueries` use the bare prefix, so they still reach every actor's entry.
+ */
+export function useActiveDisasterWindows(enabled: boolean, actorId: string | undefined) {
+  return useQuery({
+    queryKey: [...activeDisasterWindowsKey, actorId ?? ''],
+    queryFn: api.getActiveDisasterWindows,
+    enabled: enabled && actorId !== undefined,
+  });
 }
 
 /** Propose / confirm / withdraw / end — each refreshes the page's list and the banner. */
@@ -499,6 +508,14 @@ export function useDisasterWindowAct(pariwarId: string) {
         ? api.proposeDisasterWindow(pariwarId, v.body)
         : api.actOnDisasterWindow(pariwarId, v.windowId, v.kind, v.kind === 'end' ? { reason: v.reason } : {}),
     onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: disasterWindowsKey(pariwarId) });
+      void qc.invalidateQueries({ queryKey: activeDisasterWindowsKey });
+    },
+    // A REFUSED act (409 not_pending / proposal_stale / pending_exists / already_ended / not_active, 404 not_found) means the page
+    // is showing a state the server says is gone: refetch, or the stale card and its button stay and every retry gives the same
+    // 409 (the cycle-freeze page's "a 409 refetches"). ⛔ A step-up 403 — that is the signal to elevate, not a stale page.
+    onError: (err) => {
+      if (err instanceof ApiError && err.code === 'auth.step_up_required') return;
       void qc.invalidateQueries({ queryKey: disasterWindowsKey(pariwarId) });
       void qc.invalidateQueries({ queryKey: activeDisasterWindowsKey });
     },

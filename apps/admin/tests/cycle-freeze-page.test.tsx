@@ -300,26 +300,67 @@ describe('<CycleFreezePage> — the disaster window: the pacing preview, what a 
         would_hold_claim_ids: ['77777777-7777-4777-8777-777777777777', '88888888-8888-4888-8888-888888888888', '99999999-9999-4999-8999-999999999999'],
       },
     });
-    commitCycleFreeze.mockResolvedValue(COMMITTED);
+    // DISTINCT numbers on purpose: the preview would hold 3, the commit actually held 2 (one was skipped by a re-check) — a render
+    // that swapped the two sources could not pass.
+    commitCycleFreeze.mockResolvedValue({ ...COMMITTED, held_count: 2 });
     wrap();
     const panel = await screen.findByTestId('cycle-freeze-disaster-throttle');
     expect(panel).toHaveTextContent('at most 2 approved claim(s)');
     expect(panel).toHaveTextContent('0 committed, 2 left');
     expect(screen.getByTestId('cycle-freeze-would-hold')).toHaveTextContent('would hold 3 approved claim(s)');
     fireEvent.click(screen.getByRole('button', { name: 'Commit cycle freeze' }));
-    expect(await screen.findByTestId('cycle-freeze-held-count')).toHaveTextContent('held 3 approved claim(s) for a later month');
+    expect(await screen.findByTestId('cycle-freeze-held-count')).toHaveTextContent('held 2 approved claim(s) back and left them for a later commit');
+  });
+
+  it('⭐ the allowance is used up (0 left, 2 waiting) ⇒ the preview says the next commit would be REFUSED — ⛔ “would hold 2”', async () => {
+    getCycleFreezePending.mockResolvedValue({
+      ...PENDING,
+      disaster_throttle: {
+        window_id: COMMITTED.disaster_window_id,
+        monthly_claim_cap: 2,
+        committed_this_month: 2,
+        remaining: 0,
+        would_hold_claim_ids: ['77777777-7777-4777-8777-777777777777', '88888888-8888-4888-8888-888888888888'],
+      },
+    });
+    wrap();
+    const hold = await screen.findByTestId('cycle-freeze-would-hold');
+    expect(hold).toHaveTextContent('allowance is used up');
+    expect(hold).toHaveTextContent('would be refused');
+    expect(hold).not.toHaveTextContent('would hold');
+    expect(hold.textContent).not.toMatch(/later month/); // ⛔ a date-shaped promise
+  });
+
+  it('a window in force with NOTHING to hold says so — ⛔ “would hold 0 approved claim(s)”', async () => {
+    getCycleFreezePending.mockResolvedValue({
+      ...PENDING,
+      disaster_throttle: { window_id: COMMITTED.disaster_window_id, monthly_claim_cap: 5, committed_this_month: 1, remaining: 4, would_hold_claim_ids: [] },
+    });
+    wrap();
+    const hold = await screen.findByTestId('cycle-freeze-would-hold');
+    expect(hold).toHaveTextContent('would not hold any approved claim back');
+    expect(hold.textContent).not.toMatch(/would hold 0/);
+  });
+
+  it('⭐ the 409 “month used up” REFETCHES the pending view (the preview was stale) — the WORDS are pinned by the API spec, not here', async () => {
+    getCycleFreezePending.mockResolvedValue(PENDING);
+    commitCycleFreeze.mockRejectedValue(new ApiError(409, 'cycle_freeze.disaster_budget_used', 'used up', { monthly_claim_cap: 2, waiting_count: 3 }));
+    wrap();
+    fireEvent.click(await screen.findByRole('button', { name: 'Commit cycle freeze' }));
+    await screen.findByRole('alert');
+    await waitFor(() => expect(getCycleFreezePending.mock.calls.length).toBeGreaterThanOrEqual(2));
   });
 
   it('the month is used up ⇒ the 409 shows the server’s plain words (⛔ the raw code)', async () => {
     commitCycleFreeze.mockRejectedValue(
-      new ApiError(409, 'cycle_freeze.disaster_budget_used', 'A disaster window allows 2 claim(s) a month, and this month’s are already committed. The 3 approved claim(s) waiting stay approved and can be committed next month.', {
+      new ApiError(409, 'cycle_freeze.disaster_budget_used', 'A disaster window allows 2 claim(s) a month, and this month’s are already committed. The 3 approved claim(s) waiting stay approved and are left for a later commit.', {
         monthly_claim_cap: 2,
         waiting_count: 3,
       }),
     );
     wrap();
     fireEvent.click(await screen.findByRole('button', { name: 'Commit cycle freeze' }));
-    const alert = await screen.findByText(/can be committed next month/);
+    const alert = await screen.findByText(/are left for a later commit/);
     expect(alert).toHaveAttribute('role', 'alert');
     expect(alert.textContent).not.toContain('cycle_freeze.');
   });

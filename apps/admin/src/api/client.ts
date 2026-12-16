@@ -127,6 +127,8 @@ import {
   DegradedBridgeSmsSwitchResponse,
   DegradedModeActiveResponse,
   DegradedModeDeclarationResponse,
+  DISASTER_WINDOW_ACTIVE_MAX,
+  DISASTER_WINDOW_HISTORY_MAX,
   DisasterWindowActiveListResponse,
   DisasterWindowListResponse,
   DisasterWindowResponse,
@@ -463,6 +465,7 @@ import {
   type TerminateFieldWorkerRequest,
 } from '@twt/contracts';
 import { z } from 'zod';
+
 
 /** A typed transport error — carries the HTTP status + the server's error code. */
 export class ApiError extends Error {
@@ -1139,7 +1142,7 @@ const disasterWindowBase = (pariwarId: string): string =>
   `/api/v1/p/${encodeURIComponent(pariwarId)}/admin/disaster-windows`;
 
 /** GET the Pariwar's disaster windows (newest first; bounded). */
-export function listDisasterWindows(pariwarId: string, limit = 20): Promise<DisasterWindowList> {
+export function listDisasterWindows(pariwarId: string, limit = DISASTER_WINDOW_HISTORY_MAX): Promise<DisasterWindowList> {
   return apiFetch(`${disasterWindowBase(pariwarId)}?limit=${limit}`, DisasterWindowListResponse);
 }
 
@@ -1163,7 +1166,7 @@ export function actOnDisasterWindow(
 
 /** GET the active disaster windows the signed-in admin may see (the chrome banner; actor-scoped). */
 export function getActiveDisasterWindows(): Promise<DisasterWindowActiveList> {
-  return apiFetch('/api/v1/admin/disaster-windows/active?limit=50', DisasterWindowActiveListResponse);
+  return apiFetch('/api/v1/admin/disaster-windows/active?limit=' + DISASTER_WINDOW_ACTIVE_MAX, DisasterWindowActiveListResponse);
 }
 
 // Story 5.8b (AC12) — the bridge text's Trust-wide Super Admin switch. GLOBAL (⛔ `/p/:pariwarId`): the read for anyone holding

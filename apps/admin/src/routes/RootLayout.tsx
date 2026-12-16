@@ -12,7 +12,7 @@ import type { ReactElement } from 'react';
 import { useState } from 'react';
 
 import * as api from '../api/client.js';
-import { hasAuditVerify, hasBreachManage, hasPariwarProvision, sessionKey, useSession } from '../api/hooks.js';
+import { activeDisasterWindowsKey, hasAuditVerify, hasBreachManage, hasPariwarProvision, sessionKey, useSession } from '../api/hooks.js';
 import { correctionChaseEn } from '../modules/correction-chase/i18n-en.js';
 import { correctionClosureEn } from '../modules/correction-closure/i18n-en.js';
 import { certificateRemindersEn } from '../modules/certificate-reminders/i18n-en.js';
@@ -64,6 +64,9 @@ function TopBar(): ReactElement {
     setLogoutError(false);
     try {
       await api.logout();
+      // The banner's windows are the SIGNED-OUT admin's — drop them now (a failed session refetch keeps its old `data`, and the
+      // layout stays mounted on /login), ⛔ show them to the next admin.
+      queryClient.removeQueries({ queryKey: activeDisasterWindowsKey });
       await queryClient.invalidateQueries({ queryKey: sessionKey });
       void navigate({ to: '/login' });
     } catch {
@@ -288,7 +291,12 @@ export function RootLayout(): ReactElement {
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900">
       <TopBar />
-      <DisasterWindowBanner sessionLive={Boolean(session.data)} />
+      <DisasterWindowBanner
+        // A session read that FAILED to refresh keeps its old `data`: only a 401 (the session is over) hides the banner — a network
+        // blip or a 5xx on a tab-focus refetch must not make "a window is in force" disappear.
+        sessionLive={session.isSuccess || (session.data !== undefined && !(session.error instanceof api.ApiError && session.error.status === 401))}
+        actorId={session.data?.userId}
+      />
       <main className="mx-auto max-w-5xl px-6 py-8">
         <Outlet />
       </main>

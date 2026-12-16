@@ -19,5 +19,6 @@ export function DisasterWindowRoute(): ReactElement {
   if (session.isLoading) return <p role="status">Checking your session…</p>;
   if (session.isError) return <p role="status">Redirecting to sign in…</p>;
   if (!pariwarId) return <p role="alert">Missing Pariwar in route — cannot load the disaster window.</p>;
-  return <DisasterWindowPage pariwarId={pariwarId} />;
+  // `key`: a route-param change must start a FRESH page (form, step-up panel and the re-sendable act are per Pariwar).
+  return <DisasterWindowPage key={pariwarId} pariwarId={pariwarId} />;
 }

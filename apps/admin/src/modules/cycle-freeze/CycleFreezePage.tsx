@@ -101,7 +101,7 @@ function errorMessage(error: unknown): string | undefined {
   const warningWords = laterApprovalWarningErrorMessage(error);
   if (warningWords !== undefined) return warningWords;
   // ⭐ Story 14.1 (DL8, AC9) — a disaster window's monthly budget is used: the server's own plain words (they name the cap and
-  // say the waiting claims stay approved for next month) — ⛔ a raw code.
+  // say the waiting claims stay approved and are left for a later commit) — ⛔ a raw code.
   if (error instanceof ApiError && error.code === 'cycle_freeze.disaster_budget_used') return error.message;
   if (error instanceof ApiError) return DECISION_REFUSAL_COPY[error.code] ?? `${error.code}: ${error.message}`;
   return error instanceof Error ? error.message : 'Something went wrong.';
@@ -137,6 +137,8 @@ export function CycleFreezePage({ pariwarId }: CycleFreezePageProps): ReactEleme
           // A step-up-required 403 is the SIGNAL to elevate — not a hard error (AC5). The SAME commit_id
           // is retried after elevation (idempotency-safe).
           if (err instanceof ApiError && err.code === 'auth.step_up_required') setStepUpRequired(true);
+          // The month's allowance is used up: the preview ("N left / would hold M") is stale — refetch it (as `decide` does on a 409).
+          if (err instanceof ApiError && err.code === 'cycle_freeze.disaster_budget_used') void pending.refetch();
         },
       },
     );
@@ -299,8 +301,11 @@ export function CycleFreezePage({ pariwarId }: CycleFreezePageProps): ReactEleme
                   {data.disaster_throttle.remaining} left.
                 </p>
                 <p className="mt-1 text-xs opacity-70" data-testid="cycle-freeze-would-hold">
-                  Preview: the next commit would hold {data.disaster_throttle.would_hold_claim_ids.length} approved claim(s) for a
-                  later month. They stay approved. The commit itself decides.
+                  {data.disaster_throttle.remaining === 0 && data.disaster_throttle.would_hold_claim_ids.length > 0
+                    ? `Preview: this month's allowance is used up, so the next commit would be refused. The ${data.disaster_throttle.would_hold_claim_ids.length} approved claim(s) waiting stay approved. The commit itself decides.`
+                    : data.disaster_throttle.would_hold_claim_ids.length === 0
+                      ? 'Preview: the next commit would not hold any approved claim back. The commit itself decides.'
+                      : `Preview: the next commit would hold ${data.disaster_throttle.would_hold_claim_ids.length} approved claim(s) and leave them for a later commit. They stay approved. The commit itself decides.`}
                 </p>
               </div>
             )}
@@ -361,7 +366,7 @@ export function CycleFreezePage({ pariwarId }: CycleFreezePageProps): ReactEleme
             )}
             {commit.isSuccess && commit.data && commit.data.held_count > 0 && (
               <p role="status" className="mt-1 text-sm" data-testid="cycle-freeze-held-count">
-                The disaster window held {commit.data.held_count} approved claim(s) for a later month. They stay approved.
+                The disaster window held {commit.data.held_count} approved claim(s) back and left them for a later commit. They stay approved.
               </p>
             )}
             {commit.isSuccess && commit.data && !commit.data.trigger_delivered && (

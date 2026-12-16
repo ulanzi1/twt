@@ -4,7 +4,9 @@
 > after BigDev asked *"if a family has to know the status of a claim, they have only way to make a call, is that right?"* and then
 > *"shouldn't we inform the family in the app regarding their claim status?"*. The stage map was drafted by the session; BigDev
 > **merged "With the trustees" into "Being checked"** (so five stages, not six) and **reworded stage 3's first sentence**
-> (*"हमने आपके परिवार का अनुरोध स्वीकार कर लिया है"* / *"We have approved your family's request."*); the rest was read and accepted as drafted.
+> (*"हमने आपके परिवार का अनुरोध स्वीकार कर लिया है"* / *"We have approved your family's request."*); the rest was read and accepted as drafted. **Later the same day BigDev asked
+> for a separate status for a document the family must send** (*"it will encourage the family to enquire and submit the document, so the claim is processed faster"*) — added below as
+> **Document needed**, ⚠ driven by the death-certificate status and ⛔ by the claim state `documents_pending` (which means the OPPOSITE: see "Why `documents_pending` is not it").
 > What the Trust shows a family about their own request, and the word it uses toward them, is the **Trustee Panel's** — the question
 > is put in `trustee-panel-routing-note-2026-12-16-14-1-family-told-followup-and-status-tracker.md` (WRITTEN, ⛔ sent).
 > ⚠ **It is ⛔ part of Story 14.1** (which builds the disaster window and tells a family nothing — `-594`); it needs its own story and a ROW
@@ -31,6 +33,24 @@ where things stand is to ask a person. In a disaster month many families ask at 
 
 `reversed` (an appeal reversed a denial; it re-enters approval) shows as **Being checked**, and the appeal card says the outcome.
 
+### The sixth status — **Document needed** (an overlay, ⛔ a seventh step)
+
+| Status the family sees | When | Where it comes from |
+|---|---|---|
+| **Document needed** — shown INSTEAD of *Received* or *Being checked* | the death certificate is `missing`, or a replacement was asked for (`replacement_requested`), AND the server says an upload is allowed now (`upload_allowed`) | ⭐ the server's EXISTING death-certificate status read (`MemberDeathCertificateStatusResponse`) and its `upload_allowed` flag (status `missing` or `replacement_requested`; the read's other values are `not_needed`, `awaiting_review`, `accepted`, `closed`) — the SAME ones the certificate-replacement screen uses; ⛔ a new rule, ⛔ a claim state |
+
+It clears the moment the certificate is uploaded (`awaiting_review`) and the family sees *Received* / *Being checked* again. It can appear twice in one claim — at filing (nothing uploaded yet)
+and again after a verifier turns a certificate back — which is why it is an overlay on the steps and ⛔ a step of its own. Below the headline sits the **existing** certificate notice and its
+*Upload* button, unchanged. A claim that is already approved, denied, closed or settled shows ⛔ this status.
+
+### Why `documents_pending` is not it
+
+The claim state `documents_pending` is entered by the event `claim.documents_received`, which the OCR job appends AFTER the death certificate has been uploaded and read
+(`apps/jobs/src/claim-ocr-parity.ts`: *"advances the claim `intake_converged → documents_pending`"*); it leaves it when the peer-mesh check begins. It means *"your document has arrived, and
+verification is about to start"* — the family has ALREADY sent it. A *"document needed"* line on that state would tell a family who did exactly what was asked to do it again. The state where a
+document is still missing is `intake_converged` BEFORE the upload is processed, and — later — a certificate turned back by a verifier, which is a status of the certificate, ⛔ of the claim.
+So `documents_pending` stays under **Received** (the family has sent it), and *Document needed* reads the certificate's own status.
+
 ## The lines (English / हिंदी) — "request" is a PLACEHOLDER for the word the Panel chooses
 
 | # | English | हिंदी |
@@ -41,6 +61,9 @@ where things stand is to ask a person. In a disaster month many families ask at 
 | 4 | The collection for your family is open. Members are being asked to contribute. | आपके परिवार के लिए सहयोग संग्रह शुरू हो चुका है। सदस्यों से योगदान देने का अनुरोध किया जा रहा है। |
 | 5 | The support has been paid. This request is complete. | सहायता राशि का भुगतान हो चुका है। यह अनुरोध पूरा हो गया है। |
 | Closed | This request has been closed. Please call us — we will explain. | यह अनुरोध बंद कर दिया गया है। कृपया हमें कॉल करें — हम समझाएँगे। |
+| **Document needed** (headline) | **We need a document from you to go on.** *(then the existing notice, unchanged — e.g. "We have not received the death certificate yet. Please upload it. Your request is still open.")* | **आगे बढ़ने के लिए हमें आपसे एक दस्तावेज़ चाहिए।** *(फिर मौजूदा सूचना, जस की तस — जैसे "हमें अभी तक मृत्यु प्रमाणपत्र नहीं मिला है। कृपया इसे अपलोड करें।")* |
+
+⚠ **No pressure words** — the headline names no deadline and no consequence (the microcopy gate forbids "URGENT" and "only N days left"; the certificate reminder already carries its own, separately decided, timing).
 
 Each stage is shown as text too — *"Step 3 of 5: Approved"* — never colour or an icon alone.
 
@@ -71,7 +94,8 @@ no per-family record of a hold, and the line promises no date (the Panel's answe
    (the microcopy register has no entry for it). ⚠ The word also sits INSIDE text the Panel ratified (`-536` item 1, the joining-wait refusal: *"This claim was not approved…"* / *"यह दावा स्वीकृत नहीं हुआ…"*), so a change amends that text by name — as BigDev's 12 December swap of "cover / coverage" amended `-582` item 10 by name (`-583`). Insurance reads it as an entitlement; the PRD's posture is mutual aid, *no entitlement*.
 2. **Stage 3 is true but not a guarantee:** the commit can still put an approved claim aside (seven re-checks — a correction, R9 routing, a
    membership re-check, one payment per death…). The line says *"the next step"*, ⛔ *"it will open"*.
-3. **`documents_pending`** sits under *Received*; it could be a notice on *Being checked* instead.
+3. **`documents_pending`** sits under *Received* (the family has SENT the document — see above). *Document needed* reads the certificate status; ⛔ a new state, ⛔ a new rule. ⚠ The bank-detail correction is a second thing a family can DO to speed a request
+   (the existing *"Please check the bank details…"* notice) — it could be a second action status of the same kind; ⛔ added here, for BigDev and the Panel to say.
 4. **`closed`** arises when another claim of the same death was refused on suspicion and its appeal allowed — showing a reason would say something
    about someone else's request, so none is shown; the Panel should confirm.
 5. **Counsel's review** of the five lines, in both languages, before anything is built.

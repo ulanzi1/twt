@@ -55,7 +55,7 @@ person. That is so in every month, not only in a disaster; in a disaster many fa
 |---|---|---|---|
 | **A** | **Nothing new** | A family still asks their point of contact or the helpline | In the worst month many families ask at once; some wait in silence |
 | **B** | **One line, only once approved** — *"We have approved your family's request. The next step is to open its collection. We cannot say when that will be."* | A family that is approved knows it, and that it is waiting | Silent until then — the long stretch before approval stays unexplained; the words need counsel's review |
-| **C** | **A five-step line for every family, filing to completed** (below) | A family always knows which step their request is at | More words to keep true at a hard time; a step can be mistaken for a promise; counsel's review of six lines in two languages; staff must keep each step accurate |
+| **C** | **A five-step line for every family, filing to completed** (below), **plus a "Document needed" status** when a document is missing | A family always knows which step their request is at — and is asked, at once and plainly, for the one thing they can do to speed it | More words to keep true at a hard time; a step can be mistaken for a promise; counsel's review of the lines in two languages; staff must keep each step accurate |
 
 **The five steps (English / हिंदी)** — "request" stands for whatever word you choose in Q3:
 
@@ -67,6 +67,10 @@ person. That is so in every month, not only in a disaster; in a disaster many fa
 | 4 Collection open | The collection for your family is open. Members are being asked to contribute. | आपके परिवार के लिए सहयोग संग्रह शुरू हो चुका है। सदस्यों से योगदान देने का अनुरोध किया जा रहा है। |
 | 5 Completed | The support has been paid. This request is complete. | सहायता राशि का भुगतान हो चुका है। यह अनुरोध पूरा हो गया है। |
 | Closed | This request has been closed. Please call us — we will explain. | यह अनुरोध बंद कर दिया गया है। कृपया हमें कॉल करें — हम समझाएँगे। |
+
+**Document needed** (shown *instead of* step 1 or 2 while the death certificate is missing, or a replacement was asked for, and the family can upload now) — English *"We need a document from you to go on."* · हिंदी
+*"आगे बढ़ने के लिए हमें आपसे एक दस्तावेज़ चाहिए।"* — followed by the notice the app **already** shows (*"We have not received the death certificate yet. Please upload it…"*), unchanged. It names no
+deadline and no consequence. It clears once the certificate is uploaded.
 
 *Step 2 includes the trustees' vote: the family is not told "it is with the trustees".* A request that was **not approved** keeps the screen it has
 today (the reason, and the way to ask for a review) — unchanged.
@@ -104,7 +108,9 @@ nothing it has not already said. If you prefer less, **B for Q2** keeps one line
 - **Earlier versions of this question:** the third note (15 Dec) offered four options and recommended none; this note adds a fifth that the
   author had not drawn then — a line for EVERY family, not only a held one — after BigDev asked why the app does not tell a family where their
   request stands. Our first draft of step 3 said *"the trustees have approved"*; BigDev changed it to *"We have approved"*.
-- **Corrected in this note:** we first wrote that **nothing** rules on the word "claim" toward a family. A search of the decisions found otherwise: the Panel itself ratified,
+- **Corrected in this note (16 Dec, after first writing):** BigDev asked for a separate status for a missing document. Our first thought was to read it from the claim state
+  `documents_pending` — but that state means the document has ALREADY ARRIVED (it is entered after the upload is read), so it would have told a family who had done what was asked to do it
+  again. The status is therefore read from the **death certificate's own status** (missing / replacement asked for), which the app already reads for its existing notice. We first wrote that **nothing** rules on the word "claim" toward a family. A search of the decisions found otherwise: the Panel itself ratified,
   on 1 December, a family-facing refusal sentence that uses it. No ruling is ⛔ ON the word — but it sits inside text you approved, so changing it means amending that
   text, with your leave. (The same word-swap was done once before by an author-commit: on 12 December BigDev replaced "cover / coverage" across the member lines, by an
   amendment of the earlier decision by name.) We also first wrote that a family has *"only a phone call"*; the point-of-contact card also offers WhatsApp, so it now says
@@ -162,6 +168,8 @@ is the record.
   The five steps map them as in the proposal `proposal-2026-12-16-family-claim-status-tracker.md`. **Step 3 = `state_trustee_approved`** — the trustees have voted, the collection has not
   been opened; at the commit such a claim can still be put aside and kept (seven re-checks: `state_changed`, `routed_to_r9`, `under_correction`, `suspicion_appeal_wait`,
   `ground_inspection_incomplete`, `membership_check_failed`, `death_already_paid`).
+- **A document is "needed" only while the certificate is `missing` or a replacement was asked for** — the server's existing status read (`status` `missing` or `replacement_requested`, and `upload_allowed`), the ones the certificate-replacement screen
+  uses. The claim state `documents_pending` means *"the document has arrived and verification is about to start"* (entered by `claim.documents_received`, appended by the OCR job after the upload is read).
 - **The word:** 63 of 296 English and 58 of 296 Hindi strings in `packages/i18n/locales/{en,hi}/claim.json` say "claim" / "दावा".
 
 ## E4 — Commands to re-verify every claim
@@ -189,6 +197,10 @@ grep -n '^### Decision .*-536' .decision-log.md ; grep -n 'यह दावा �
 grep -n '^### Decision .*-583' .decision-log.md
 # any ruling on a status line / stage line for a live claim (bodies, not headings) — only -592 / -593 (WHICH claim is opened) and 6.39's refusal "stage line" appear
 grep -n -iE "status line|stage line|where (it|the claim) stands|claim status" .decision-log.md | head
+# documents_pending is ENTERED by documents_received — i.e. the document has arrived, ⛔ "needed"
+grep -n "documents_received\|documents_pending" packages/domain/src/claim/state.ts apps/jobs/src/claim-ocr-parity.ts | head
+# the certificate statuses the family's app already reads
+grep -n "DeathCertificateStatus =" packages/domain/src/claim/death-certificate-approval.ts; grep -n "replacement_requested\|missing" apps/mobile/lib/death-certificate-view.ts | head -4
 # the claim screen's components
 grep -n "import.*components/claim" "apps/mobile/app/(claim)/shepherd.tsx"
 # no family-facing consumer of claim.approved outside the domain

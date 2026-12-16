@@ -10,7 +10,7 @@ the runbook. Member-facing framing during a window (FR-98's second consequence) 
 
 When many members die at once — a flood, an epidemic, a bus accident — the Trust would otherwise open many support collections
 in the same month. FR-98 says: *never panic*. A **disaster window** lets the trustees set **at most N approved claims a month**
-to be committed into a cycle. Approved claims beyond N **stay approved** and are committed in a later month.
+to be committed into a cycle. Approved claims beyond N **stay approved** and are left for a later commit.
 
 It acts at ONE place: the cycle-freeze commit (`claim.commitCycleFreeze`), the only point where an approved claim becomes a
 collection. Every pool and every member alert follows from what that commit takes, so pacing the commit IS pacing the "alert
@@ -49,7 +49,7 @@ that **supersedes** a running one inherits the month's count (cap 2 with 2 used,
 **expired** or **ended** predecessor does not carry over. A declaration never counts commits made before it began.
 
 When the month's budget is used up and approved claims are waiting, the commit is refused (409, *"…the waiting approved claims
-stay approved and can be committed next month"*) — ⛔ empty commit record, ⛔ pool spawn. With nothing waiting, an empty commit
+stay approved and are left for a later commit"*) — ⛔ empty commit record, ⛔ pool spawn. With nothing waiting, an empty commit
 is ordinary.
 
 ## Runbook

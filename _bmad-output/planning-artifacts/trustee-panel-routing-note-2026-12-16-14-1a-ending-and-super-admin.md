@@ -1,6 +1,10 @@
 # Trustee Panel routing note — 2026-12-16 — disaster windows: does your decision also cover ENDING one, and may anyone switch one on WITHOUT your decision?
 
-> **Status: WRITTEN 2026-12-16, ⛔ NOT YET SENT** (BigDev sends; the channel and time are recorded here when he does — *"shown to the Panel"* means sent).
+> **Status: WRITTEN 2026-12-16 (`f13f7213`); that text SENT** (BigDev, 2026-12-16 — the Panel replied with a question, and BigDev: *"you can make amendment
+> to note and I will resend not an issue"*; the channel and time ⛔ recorded). **AMENDED 2026-12-16 after the Panel's question** (*"how panel decision can be
+> recorded and communicated to system when system is live and let's say Bigdev is not present"*) — the answer is the new section *"Your question"* below, and
+> Q2's *"one fact"* no longer says a Super Admin records your decision. **This amended text was RESENT** (BigDev, 2026-12-16, verbatim: *"note sent"*; the channel and time ⛔ recorded). The text first sent is
+> `f13f7213`'s, kept in git ([[feedback_record_unattested_no_backfill]]).
 > Raised by our Story 14.1a, which builds your ruling of 16 December (*"The Panel decides and records it; two Pariwar Admins then carry it out;
 > ending also takes two"*, Decision `2026-12-16-595`). **Two questions, each answerable alone.** ⛔ Member uses the system yet; nothing is live.
 > ⛔ Nothing is blocked: the build goes ahead; only the FIRST real disaster window waits on these answers (our launch roster, Rows 68 and 70).
@@ -11,8 +15,9 @@
 as switching it on — what the Trust owes a family waiting for the lift. We will not pick a reading of your ruling for you
 ([[feedback_panel_gate_read_ratified_verbatim]]). **Q2 is the Panel's:** an exemption would let a window exist with no recorded decision behind
 it — against your ruling's *"Every window rests on a recorded Panel decision"*; only you can narrow that. **Split out and ⛔ asked — ours
-(Story 14.1a's build decisions):** what the recorded decision is as a record, how the system checks it, who types it in (a Super Admin, on
-your relayed decision), that only Pariwar Admin accounts at that Pariwar may sign, and that one decision covers one window.
+(Story 14.1a's build decisions):** what the recorded decision is as a record, how the system checks it, who types it in (two of you — one
+trustee records it, a different trustee confirms it; see *"Your question"*), that only Pariwar Admin accounts at that Pariwar may sign, and that
+one decision covers one window.
 **Stripped of every reference:** *"Q1 — when the trustees switch pacing on, do they also decide when it is switched off? Q2 — can anyone switch
 it on without the trustees' decision?"*
 
@@ -22,6 +27,29 @@ it on without the trustees' decision?"*
 >
 > ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new decision id.
 > ⭐ Everything below is then kept **unedited** as the question **as it was put** ([[feedback_supersede_never_reinterpret]]).
+
+---
+
+# Your question — how is your decision recorded and passed to the system when BigDev is not there?
+
+**Our answer (no ruling needed — it is how we build your ruling; please tell us if it does not suit you):** **you record it yourselves.**
+
+- **Before any disaster:** each trustee gets their own account in the administrators' app, with a Trustee Panel role for each Pariwar you decide
+  for — the same kind of account you will use to review family memorials and hear appeals. Each account has its own password and a passkey on
+  your phone or laptop, and each act needs an extra sign-in check. The accounts are set up well in advance; ⛔ during a disaster.
+- **On the day you decide:** ANY one of you logs in and records the decision — your own reference for it, the Pariwar, the most families whose
+  collection may open each month, the dates it runs from and until, and a short reason. A DIFFERENT trustee then logs in and confirms it. With
+  three trustees, any one records and any other confirms. Only a confirmed decision counts.
+- **Then:** the Pariwar Admins see it at once and two of them carry it out. Neither of the two trustees who recorded and confirmed it may carry it
+  out. BigDev is not needed at any point.
+- **Afterwards:** one trustee may withdraw a decision that has not yet been confirmed, or revoke one that has — a revocation stops any NEW window
+  from resting on it; it does not end a window already running (lifting pacing is two Pariwar Admins, as Q1 asks). A decision left unconfirmed
+  for 7 days lapses.
+- **What this needs, honestly:** each of you must keep your own login (sharing one defeats the "two different trustees" check — the system can
+  prove two accounts, ⛔ two people); and the extra sign-in check does not yet work in the live system — it must be fixed before anyone can record
+  or declare anything for real (it is already on our launch list).
+
+**Please tell us** which trustees should have accounts.
 
 ---
 
@@ -59,8 +87,9 @@ wait on a decision that does not exist.
 ## The one fact that decides it
 
 **As we are building your ruling, NO ONE can switch on a window without your recorded decision — not a Pariwar Admin, not a Super Admin, not an
-engineer writing to the database directly.** Once you decide (even by phone), a Super Admin records it in a minute and two Pariwar Admins act at
-once — so the only wait left is for your decision itself, which is the cost you accepted (*"A Panel sitting at the worst time"*).
+engineer writing to the database directly.** Once you decide, one of you records it in the app and another confirms it — minutes, from wherever
+you are — and two Pariwar Admins act at once; so the only wait left is for your decision itself, which is the cost you accepted (*"A Panel sitting
+at the worst time"*).
 
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
@@ -89,6 +118,10 @@ is the urgent act in a disaster; switching it on can wait a day for you.
 
 - **Earlier versions of this question:** none put to you. Your 15 December note (*"who may declare a disaster window, and who may end one
   early?"*) is what you ruled on; it said only Super Admin accounts could declare as things stood, and recorded that as a risk.
+- **Amended after it was first sent (2026-12-16):** your question showed that, as first written, only BigDev (a Super Admin) could type your
+  decision into the system — so if he were away, no window could be declared, and Q2's *"one fact"* said *"a Super Admin records it in a minute"*.
+  BigDev has changed that: you record your own decisions, one trustee recording and another confirming (*"Your question"*). Q1 and Q2 and their
+  options are otherwise as first sent.
 - **Corrected before this note was written:** our story's first draft (a) presented "ending takes two accounts only" as your ruling's own words —
   a review read your note whole and found the *"for switching it off as well as on"* line, hence Q1; (b) would have let Super Admin accounts
   carry out a window, which your ruling (*"two Pariwar Admins"*) does not allow — we now build Pariwar Admins only, as our own decision, and do
@@ -102,10 +135,12 @@ is the urgent act in a disaster; switching it on can wait a day for you.
 # In plain English
 
 You decided that a disaster window rests on your recorded decision and that two Pariwar Admins carry it out, and that ending one also takes two.
-We are building exactly that, and two small things need your word. First: when a window is lifted early, is that your decision too, or may two
+We are building exactly that. You asked how your decision gets into the system if BigDev is away: you put it in yourselves — one trustee
+records it in the app, another confirms it, and the Pariwar Admins see it at once. Two small things still need your word. First: when a window is lifted early, is that your decision too, or may two
 Pariwar Admins lift it on their own? We suggest they may — lifting only helps families sooner — but your earlier note could be read the other
 way, so please say. Second: is there ANY exception — may a Super Admin or an engineer switch pacing on in an emergency before you have decided? We
-suggest no exception: once you decide, it takes a minute to record and act, and the wait for your decision is the cost you already chose.
+suggest no exception: once you decide, two of you can record it in minutes and the Pariwar Admins act at once, and the wait for your decision is
+the cost you already chose.
 
 ---
 ---
@@ -136,7 +171,9 @@ suggest no exception: once you decide, it takes a minute to record and act, and 
   activation is forbidden"*.
 - `-594` DL7 (b) (author-commit): *"two `super_admin` accounts CAN activate a window through the route (N6)"* — the residual this build narrows.
 - Story 14.1a's build decisions (Task 0.2, BigDev, 2026-12-16 — to be recorded as an author-commit Decision): DL3 A (ending: two accounts — Q1
-  asks the Panel to confirm); DL5 *"B: Ask Panel, hold DL5"* (Q2); DL11 A (only `pariwar_admin` accounts at that Pariwar sign).
+  asks the Panel to confirm); DL5 *"B: Ask Panel, hold DL5"* (Q2); DL11 A (only `pariwar_admin` accounts at that Pariwar sign); DL2 first
+  *"A: Super Admin only"*, SUPERSEDED the same day after the Panel's question by *"switch DL2 to option 1, one records other confirms. Also if there
+  were 3rd trustee then anyone records and anyother confirms"* (the `trustee_panel` role records and confirms; ⛔ Super Admin fallback).
 
 ## E3 — What the code actually does
 
@@ -149,6 +186,9 @@ suggest no exception: once you decide, it takes a minute to record and act, and 
   database's check exempts anyone waits on Q2.
 - Admin step-up is ⛔ deliverable in production (`adminStepUpDelivery: createLogStepUpDelivery(…)` in `apps/api/src/deps.ts`) — no window can be
   declared there regardless.
+- Every admin account (Trustee Panel, Pariwar Admin, Super Admin) is created only by the ops script `scripts/provision-admin.ts` — *"admin creation
+  is not a product surface in v1"*; the seeded `trustee_panel` role already carries Panel acts (`memorial.review`, restoring a terminated member,
+  hearing appeals — `packages/domain/src/rbac/roles.ts`).
 
 ## E4 — Commands to re-verify every claim
 
@@ -162,4 +202,6 @@ grep -n "engineer-side activation is forbidden" docs/backup-engineer/scope-of-wo
 grep -n "permissions: PERMISSION_CATALOG.keys" packages/domain/src/rbac/roles.ts
 grep -rnE "panel_decision|decision_ref" packages/domain/src     # EMPTY is the finding
 grep -n "adminStepUpDelivery" apps/api/src/deps.ts
+grep -n "admin creation is not a product surface" scripts/provision-admin.ts
+grep -n "trustee_panel" packages/domain/src/rbac/roles.ts
 ```

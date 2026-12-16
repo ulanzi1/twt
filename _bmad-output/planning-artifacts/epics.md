@@ -9166,7 +9166,7 @@ So that no single person can start or stop the pacing of families' collections, 
 
 **Acceptance Criteria:**
 
-**Given** a Pariwar and a Panel decision recorded for it (a decision reference, a ceiling on the monthly cap, a validity period) by a holder of the new key `disaster.record_decision`
+**Given** a Pariwar and a Panel decision for it (the Panel's reference, a ceiling on the monthly cap, a validity period) recorded in the system by one Trustee Panel account and confirmed by a different Trustee Panel account (any two trustees; the new key `disaster.record_decision`, held by the Trustee Panel role)
 **When** a Pariwar Admin proposes a disaster window
 **Then** the system refuses unless that recorded decision is live for that Pariwar and covers the window's cap and its whole term — checked by the database for EVERY actor, `super_admin` included — the account that recorded the decision cannot sign a window that rests on it, and (DL11 A, matching the Panel's *"two Pariwar Admins"*) only an account holding the Pariwar Admin role at that Pariwar can sign
 **And** a decision revoked or expired between the proposal and the confirmation stops the confirmation

@@ -360,15 +360,18 @@ describe.skipIf(!hasDatabase)('recorded Panel decisions — the DB backstops (li
     const now = await readClockNow(tx);
     const far = new Date('+010000-01-01T00:00:00Z');
     const past = new Date('1969-12-31T23:59:59Z');
-    for (const [name, over, field] of [
-      ['year 10000 valid_from', { validFrom: far, validUntil: new Date(far.getTime() + 30 * DAY) }, 'valid_from'],
-      ['pre-1970 valid_from', { validFrom: past, validUntil: new Date(now.getTime() + DAY) }, 'valid_from'],
-      ['year 10000 valid_until', { validUntil: far }, 'valid_until'],
-      ['an invalid instant', { validFrom: new Date(Number.NaN) }, 'valid_from'],
+    // The DETAIL is asserted too: the period check ("at most 30 days and 12 months") raises the same FIELD for a far `valid_until`, so the
+    // field alone cannot tell the new bound from the old check.
+    for (const [name, over, field, detail] of [
+      ['year 10000 valid_from', { validFrom: far, validUntil: new Date(far.getTime() + 30 * DAY) }, 'valid_from', '1970 and 9999'],
+      ['pre-1970 valid_from', { validFrom: past, validUntil: new Date(now.getTime() + DAY) }, 'valid_from', '1970 and 9999'],
+      ['year 10000 valid_until', { validUntil: far }, 'valid_until', '1970 and 9999'],
+      ['an invalid instant', { validFrom: new Date(Number.NaN) }, 'valid_from', 'not a valid instant'],
     ] as const) {
       const e = await record(tx, PARIWAR_A, TRUSTEE_1, over).catch((x: unknown) => x);
       expect(e, name).toBeInstanceOf(DisasterDecisionInvalidError);
       expect((e as DisasterDecisionInvalidError).field, name).toBe(field);
+      expect((e as DisasterDecisionInvalidError).detail, name).toContain(detail);
     }
     await expect(record(tx, PARIWAR_A, TRUSTEE_1), 'control').resolves.toBeDefined();
   });
@@ -389,6 +392,16 @@ describe.skipIf(!hasDatabase)('recorded Panel decisions — the DB backstops (li
     await keeps('Minute 14');
     await revokeDisasterDecision(tx, { pariwarId: PARIWAR_A, decisionId: again.decisionId, actorId: TRUSTEE_3, actorDisplay: 'T3', reason: 'Lifted by the Panel.' });
     await keeps('Minute 14');
+    // The DATABASE says the same (the partial unique index, as `twt_app`, ⛔ only the domain pre-check): a REVOKED decision keeps its
+    // reference (23505 on the index), a WITHDRAWN one frees it (the same INSERT passes — a control that the index is partial).
+    const rawIns = (ref: string) =>
+      tryInSavepoint(client, INS, [PARIWAR_A, ref, 10, new Date(), new Date(Date.now() + DAY), 'The Panel decided to pace.', TRUSTEE_1, 'T1']);
+    const revokedRaw = await rawIns('Minute 14');
+    expect(revokedRaw?.code, 'a revoked decision keeps its reference').toBe('23505');
+    expect(revokedRaw?.constraint).toBe('pariwar_disaster_decisions_ref_uq');
+    const gone = await record(tx, PARIWAR_A, TRUSTEE_1, { decisionRef: 'Minute 16' });
+    await withdrawDisasterDecision(tx, { pariwarId: PARIWAR_A, decisionId: gone.decisionId, actorId: TRUSTEE_2, actorDisplay: displayOf(TRUSTEE_2) });
+    expect(await rawIns('Minute 16'), 'a withdrawn decision frees its reference').toBeNull();
     // STALE (8 days, never confirmed, not yet closed): the route's PRE-CHECK agrees with the act — the reference is free; the act then
     // closes the old one `proposal_stale` and records the new; the old one reads `stale`, ⛔ `withdrawn`.
     const old = await record(tx, PARIWAR_A, TRUSTEE_1, { decisionRef: 'Minute 15' });

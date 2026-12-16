@@ -2505,7 +2505,7 @@ registry.registerPath({
   summary: 'List the Pariwar\'s recorded Panel decisions (newest first; bounded)',
   description:
     'Every recorded decision with its status, and `available_decision_ids` — the decisions a window can rest on now (in force, and ' +
-    'resting no other window; drawn from the Pariwar\'s newest 100 confirmed decisions, not only the page returned). Requires disaster.declare OR disaster.record_decision at pariwar scope.',
+    'resting no other window; the newest 100 decisions a window can rest on now, not only the page returned). Requires disaster.declare OR disaster.record_decision at pariwar scope.',
   tags: disasterWindowTags,
   request: { params: disasterWindowParams, query: DisasterDecisionListQuery },
   responses: {

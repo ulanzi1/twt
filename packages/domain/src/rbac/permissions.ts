@@ -995,8 +995,10 @@ export function permissionKey(value: string): PermissionKey {
 // enum delegation) — 70 → 71, ONE key (105 → 106): `disaster.declare` — propose, confirm (a DIFFERENT account), withdraw (pending) and end
 // (active) a disaster window; checked at `dimension: 'pariwar'`. ⭐ HOLDER — as built by 14.1 it was an INTERIM; Story 14.1a (below)
 // REPLACES it: `pariwar_admin` holds the key now, the Trustee Panel having ruled PQ4 B (Decision `2026-12-16-595` item 5; roster Row 68
-// (d)). The 14.1 residual — two derived-`super_admin` accounts activating a window with nothing recorded — is CLOSED by 14.1a (N1): a
-// window rests on a recorded Panel decision that the database checks for EVERY actor, the owner included. REUSE CHECK — ⛔
+// (d)). The 14.1 residual — two derived-`super_admin` accounts activating a window with nothing recorded — is NARROWED by 14.1a (N1): a
+// window rests on a recorded Panel decision that a database trigger checks on every ORDINARY write by any role, the owner included. ⚠ A
+// trigger is not a lock: a table owner who disables it, or a superuser who sets `session_replication_role = 'replica'`, still gets
+// past it, and the `activated_has_decision` CHECK is `NOT VALID` (docs/disaster-window/README.md rule 6). REUSE CHECK — ⛔
 // `cycle.freeze` (the commit the window throttles — a different act; its holders are a found fact, `-305` §1 (c), ⛔ authority over a new act), ⛔
 // `pariwar.declare_degraded_mode` (degraded infrastructure, one signer — a different posture). 70 / 105 READ LIVE at `8edd47c2`.
 // `defaultRoleBundles` stays 13 — ⛔ no new role.

@@ -30,6 +30,8 @@ describe('instantOf', () => {
     ['a non-leap Feb 29', '2027-02-29T00:00:00Z'],
     ['an impossible month', '2026-13-01T00:00:00Z'],
     ['an impossible hour', '2026-12-20T25:00:00Z'],
+    ['hour 24 (the next day)', '2026-12-20T24:00:00Z'],
+    ['hour 24 on a month end', '2026-02-28T24:00Z'],
   ])('refuses %s as an Invalid Date', (_name, v) => {
     expect(Number.isNaN(instantOf(v).getTime())).toBe(true);
   });

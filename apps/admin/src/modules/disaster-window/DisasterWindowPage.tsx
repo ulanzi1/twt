@@ -500,7 +500,8 @@ export function DisasterWindowPage({ pariwarId }: { pariwarId: string }): ReactE
                     </button>
                   </div>
                 )}
-                {d.status === 'stale' && (
+                {/* A stale decision still OPEN may be withdrawn; one the next record already closed (`withdrawn_at` set) also reads `stale` — and the server refuses it (`not_pending`). */}
+                {d.status === 'stale' && d.withdrawn_at === null && (
                   <button
                     type="button"
                     className="mt-1 rounded border px-3 py-1 text-xs disabled:opacity-50"

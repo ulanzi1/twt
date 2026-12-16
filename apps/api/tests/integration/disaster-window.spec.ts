@@ -485,6 +485,12 @@ describe.skipIf(!hasDatabase)('Story 14.1 / 14.1a — the disaster-window admin 
     // The history GET admits EITHER key (14.1a chunk 3, option A): a trustee reads it (200), a Pariwar Admin reads it (200).
     expect((await t.client.inject({ method: 'GET', url: base(p) })).statusCode).toBe(200);
     expect((await pa.client.inject({ method: 'GET', url: base(p) })).statusCode).toBe(200);
+    // Cross-Pariwar: a carrier / trustee of P reading ANOTHER Pariwar's history or decisions ⇒ 404 (scope resolution, ⛔ a 200 or a 403).
+    const q = randomUUID();
+    for (const who of [pa, t]) {
+      expect((await who.client.inject({ method: 'GET', url: base(q) })).statusCode, 'history of another Pariwar').toBe(404);
+      expect((await who.client.inject({ method: 'GET', url: decisions(q) })).statusCode, 'decisions of another Pariwar').toBe(404);
+    }
     // An account with NEITHER key at P (a grant of another role) ⇒ 403 on the decisions GET (the declare hook answers).
     const other = await account('pariwar_admin', 'Elsewhere Admin', randomUUID());
     await grant(other.userId, 'helpline_operator', p);
@@ -557,9 +563,12 @@ describe.skipIf(!hasDatabase)('Story 14.1 / 14.1a — the disaster-window admin 
 
   /**
    * A scope tx on `p` whose FIRST `verb` statement ('insert' | 'update') RUNS for real and then FAILS — the pre-checks read for real and
-   * pass, the write inside the wrapper executes, and only THEN does the act throw. ⚠ Failing BEFORE the write proves nothing about the
-   * rollback (a "no row" check passes whether or not it works); failing AFTER it does: the row exists inside the transaction, so the
-   * "no row / unchanged" check below is true only if the failed act's transaction really was rolled back.
+   * pass, the write inside the wrapper executes, and only THEN does the act throw. What a leg proves, exactly: (1) the PROBE, run on the
+   * SAME transaction after the failure and BEFORE the rollback, sees the write (so the failing statement was the target write, ⛔ some
+   * earlier lock or stale-close statement); (2) after the rollback — done here by the harness, standing in for the multi-tenant hook, which
+   * rolls back on a non-2xx — the row is absent / unchanged when read on ANOTHER connection (so the act wrote INSIDE the caller's scope
+   * transaction: a write on any other connection would survive); (3) the intent and `_rolled_back` chain lines (written on the service
+   * pool, outside that transaction) are both there. ⚠ Failing BEFORE the write proves none of this.
    */
   async function faultyScope(p: string, verb: 'insert' | 'update') {
     const scopeTx = await openScopeTx(deps, p);
@@ -591,7 +600,12 @@ describe.skipIf(!hasDatabase)('Story 14.1 / 14.1a — the disaster-window admin 
     return { scopeTx, faulty: { ...scopeTx, tx }, injected, wasFired: () => fired };
   }
 
-  /** Run `act` on a request whose `verb` statement fails AFTER it wrote; the act must reject with exactly the injected error. */
+  type Probe = (q: (text: string, params?: unknown[]) => Promise<Record<string, unknown>[]>) => Promise<void>;
+
+  /**
+   * Run `act` on a request whose `verb` statement fails AFTER it wrote; the act must reject with exactly the injected error, and `probe`
+   * (run on the same transaction, before the rollback) must see the write.
+   */
   async function failInside(
     p: string,
     verb: 'insert' | 'update',
@@ -599,12 +613,14 @@ describe.skipIf(!hasDatabase)('Story 14.1 / 14.1a — the disaster-window admin 
     params: object,
     body: object,
     act: (h: ReturnType<typeof createDisasterWindowHandlers>, request: FastifyRequest) => Promise<unknown>,
+    probe: Probe,
   ): Promise<void> {
     const { scopeTx, faulty, injected, wasFired } = await faultyScope(p, verb);
     const request = { scopeTx: faulty, requestContext: { actorId, traceId: null }, body, params, log: app.log } as unknown as FastifyRequest;
     try {
       await expect(act(createDisasterWindowHandlers(deps), request)).rejects.toBe(injected);
-      expect(wasFired(), 'the write really ran before it failed').toBe(true);
+      expect(wasFired(), 'a `' + verb + '` statement ran before it failed').toBe(true);
+      await probe(async (text, args = []) => (await scopeTx.client.query(text, args)).rows as Record<string, unknown>[]);
     } finally {
       await closeScopeTx(scopeTx, false);
     }
@@ -615,7 +631,9 @@ describe.skipIf(!hasDatabase)('Story 14.1 / 14.1a — the disaster-window admin 
   it('AC3 — a RECORD that fails AFTER its INSERT leaves ⛔ decision row and exactly the intent line + its `_rolled_back` line', async () => {
     const p = randomUUID();
     const t = await trustee('Fault Trustee', p);
-    await failInside(p, 'insert', t.userId, { pariwarId: p }, decisionBody(), (h, r) => h.recordDecision(r));
+    await failInside(p, 'insert', t.userId, { pariwarId: p }, decisionBody(), (h, r) => h.recordDecision(r), async (q) => {
+      expect(await q('SELECT 1 FROM pariwar_disaster_decisions WHERE pariwar_id = $1', [p]), 'the decision exists INSIDE the failed transaction').toHaveLength(1);
+    });
     expect(await auditCount(t.userId, 'pariwar.disaster_decision.recorded')).toBe(1);
     expect(await auditCount(t.userId, 'pariwar.disaster_decision.recorded_rolled_back')).toBe(1);
     expect(await rowCount(`SELECT 1 FROM pariwar_disaster_decisions WHERE pariwar_id = $1`, [p])).toBe(0);
@@ -625,7 +643,9 @@ describe.skipIf(!hasDatabase)('Story 14.1 / 14.1a — the disaster-window admin 
     const p = randomUUID();
     const c = await cast(p);
     const d = await liveDecision(p, c.tara, c.tilak);
-    await failInside(p, 'insert', c.alice.userId, { pariwarId: p }, proposal(d), (h, r) => h.propose(r));
+    await failInside(p, 'insert', c.alice.userId, { pariwarId: p }, proposal(d), (h, r) => h.propose(r), async (q) => {
+      expect(await q('SELECT 1 FROM pariwar_disaster_windows WHERE pariwar_id = $1', [p]), 'the window exists INSIDE the failed transaction').toHaveLength(1);
+    });
     expect(await auditCount(c.alice.userId, 'pariwar.disaster_window.proposed')).toBe(1);
     expect(await auditCount(c.alice.userId, 'pariwar.disaster_window.proposed_rolled_back')).toBe(1);
     expect(await rowCount(`SELECT 1 FROM pariwar_disaster_windows WHERE pariwar_id = $1`, [p])).toBe(0);
@@ -640,16 +660,22 @@ describe.skipIf(!hasDatabase)('Story 14.1 / 14.1a — the disaster-window admin 
         [id],
       )).rows[0];
     const pendingId = ((await post(c.tara.client, decisions(p), decisionBody())).json() as { decision_id: string }).decision_id;
-    await failInside(p, 'update', c.tilak.userId, { pariwarId: p, decisionId: pendingId }, {}, (h, r) => h.confirmDecision(r));
+    await failInside(p, 'update', c.tilak.userId, { pariwarId: p, decisionId: pendingId }, {}, (h, r) => h.confirmDecision(r), async (q) => {
+      expect((await q('SELECT confirmed_at IS NOT NULL AS done FROM pariwar_disaster_decisions WHERE decision_id = $1', [pendingId]))[0]?.done, 'confirmed INSIDE the failed transaction').toBe(true);
+    });
     expect(await state(pendingId)).toEqual({ confirmed_at: null, withdrawn_at: null, revoked_at: null });
     expect(await auditCount(c.tilak.userId, 'pariwar.disaster_decision.confirmed')).toBe(1);
     expect(await auditCount(c.tilak.userId, 'pariwar.disaster_decision.confirmed_rolled_back')).toBe(1);
-    await failInside(p, 'update', c.tilak.userId, { pariwarId: p, decisionId: pendingId }, {}, (h, r) => h.withdrawDecision(r));
+    await failInside(p, 'update', c.tilak.userId, { pariwarId: p, decisionId: pendingId }, {}, (h, r) => h.withdrawDecision(r), async (q) => {
+      expect((await q('SELECT withdrawn_at IS NOT NULL AS done FROM pariwar_disaster_decisions WHERE decision_id = $1', [pendingId]))[0]?.done, 'withdrawn INSIDE the failed transaction').toBe(true);
+    });
     expect(await state(pendingId)).toEqual({ confirmed_at: null, withdrawn_at: null, revoked_at: null });
     expect(await auditCount(c.tilak.userId, 'pariwar.disaster_decision.withdrawn')).toBe(1);
     expect(await auditCount(c.tilak.userId, 'pariwar.disaster_decision.withdrawn_rolled_back')).toBe(1);
     const liveId = await liveDecision(p, c.tara, c.tilak);
-    await failInside(p, 'update', c.tilak.userId, { pariwarId: p, decisionId: liveId }, { reason: 'The Panel lifted its decision.' }, (h, r) => h.revokeDecision(r));
+    await failInside(p, 'update', c.tilak.userId, { pariwarId: p, decisionId: liveId }, { reason: 'The Panel lifted its decision.' }, (h, r) => h.revokeDecision(r), async (q) => {
+      expect((await q('SELECT revoked_at IS NOT NULL AS done FROM pariwar_disaster_decisions WHERE decision_id = $1', [liveId]))[0]?.done, 'revoked INSIDE the failed transaction').toBe(true);
+    });
     expect((await state(liveId))?.revoked_at).toBeNull();
     expect(await auditCount(c.tilak.userId, 'pariwar.disaster_decision.revoked')).toBe(1);
     expect(await auditCount(c.tilak.userId, 'pariwar.disaster_decision.revoked_rolled_back')).toBe(1);
@@ -659,7 +685,9 @@ describe.skipIf(!hasDatabase)('Story 14.1 / 14.1a — the disaster-window admin 
     const p = randomUUID();
     const c = await cast(p);
     const w = await declare(p, c);
-    await failInside(p, 'insert', c.alice.userId, { pariwarId: p, windowId: w }, REASON, (h, r) => h.proposeEnd(r));
+    await failInside(p, 'insert', c.alice.userId, { pariwarId: p, windowId: w }, REASON, (h, r) => h.proposeEnd(r), async (q) => {
+      expect(await q('SELECT 1 FROM pariwar_disaster_window_end_proposals WHERE window_id = $1', [w]), 'the proposal exists INSIDE the failed transaction').toHaveLength(1);
+    });
     expect(await rowCount(`SELECT 1 FROM pariwar_disaster_window_end_proposals WHERE window_id = $1`, [w])).toBe(0);
     expect(await auditCount(c.alice.userId, 'pariwar.disaster_window.end_proposed')).toBe(1);
     expect(await auditCount(c.alice.userId, 'pariwar.disaster_window.end_proposed_rolled_back')).toBe(1);
@@ -669,11 +697,15 @@ describe.skipIf(!hasDatabase)('Story 14.1 / 14.1a — the disaster-window admin 
         `SELECT p.confirmed_at, p.withdrawn_at, w.ended_at FROM pariwar_disaster_window_end_proposals p JOIN pariwar_disaster_windows w ON w.window_id = p.window_id WHERE p.proposal_id = $1`,
         [pid],
       )).rows[0];
-    await failInside(p, 'update', c.bob.userId, { pariwarId: p, proposalId: pid }, {}, (h, r) => h.confirmEnd(r));
+    await failInside(p, 'update', c.bob.userId, { pariwarId: p, proposalId: pid }, {}, (h, r) => h.confirmEnd(r), async (q) => {
+      expect((await q('SELECT confirmed_at IS NOT NULL AS done FROM pariwar_disaster_window_end_proposals WHERE proposal_id = $1', [pid]))[0]?.done, 'the end confirmed INSIDE the failed transaction').toBe(true);
+    });
     expect(await proposalState()).toEqual({ confirmed_at: null, withdrawn_at: null, ended_at: null });
     expect(await auditCount(c.bob.userId, 'pariwar.disaster_window.end_confirmed')).toBe(1);
     expect(await auditCount(c.bob.userId, 'pariwar.disaster_window.end_confirmed_rolled_back')).toBe(1);
-    await failInside(p, 'update', c.bob.userId, { pariwarId: p, proposalId: pid }, {}, (h, r) => h.withdrawEnd(r));
+    await failInside(p, 'update', c.bob.userId, { pariwarId: p, proposalId: pid }, {}, (h, r) => h.withdrawEnd(r), async (q) => {
+      expect((await q('SELECT withdrawn_at IS NOT NULL AS done FROM pariwar_disaster_window_end_proposals WHERE proposal_id = $1', [pid]))[0]?.done, 'the end withdrawn INSIDE the failed transaction').toBe(true);
+    });
     expect(await proposalState()).toEqual({ confirmed_at: null, withdrawn_at: null, ended_at: null });
     expect(await auditCount(c.bob.userId, 'pariwar.disaster_window.end_withdrawn')).toBe(1);
     expect(await auditCount(c.bob.userId, 'pariwar.disaster_window.end_withdrawn_rolled_back')).toBe(1);
@@ -701,14 +733,17 @@ describe.skipIf(!hasDatabase)('Story 14.1 / 14.1a — the disaster-window admin 
     const p = randomUUID();
     const t = await trustee('Instant Trustee', p);
     const until = new Date(Date.now() + 200 * DAY).toISOString();
+    // Zoneless / date-only spellings of INSTANTS NEAR NOW (a fixed date goes stale: a refusal for being past is ⛔ a refusal for being zoneless).
+    const hourAgo = new Date(Date.now() - 3_600_000).toISOString();
+    const inHundredDays = new Date(Date.now() + 100 * DAY).toISOString();
     const bad: [string, object][] = [
       ['a year-10000 valid_from', { valid_from: '+010000-01-01T00:00:00Z', valid_until: '+010000-06-01T00:00:00Z' }],
       ['a pre-1970 valid_from', { valid_from: '1969-12-31T23:59:59Z' }],
-      ['a zoneless valid_from', { valid_from: '2026-12-20T00:00:00' }],
-      ['a date-only valid_from', { valid_from: '2026-12-20' }],
+      ['a zoneless valid_from', { valid_from: hourAgo.slice(0, 19) }],
+      ['a date-only valid_from', { valid_from: hourAgo.slice(0, 10) }],
       ['a number-like valid_from', { valid_from: '12' }],
       ['an impossible day', { valid_from: '2026-02-31T00:00:00Z' }],
-      ['a zoneless valid_until', { valid_until: '2027-06-01T00:00:00' }],
+      ['a zoneless valid_until', { valid_until: inHundredDays.slice(0, 19) }],
     ];
     for (const [name, over] of bad) {
       const r = await post(t.client, decisions(p), decisionBody({ valid_until: until, ...over }));

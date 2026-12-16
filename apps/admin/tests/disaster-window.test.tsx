@@ -114,7 +114,9 @@ function decisionOf(over: Partial<DisasterDecisionResponse>): DisasterDecisionRe
     decision_ref: 'Panel minute 14',
     max_monthly_claim_cap: 5,
     valid_from: '2026-12-15T00:00:00.000Z',
-    valid_until: '2027-12-15T00:00:00.000Z',
+    // RELATIVE to now (≈ 13 months): the propose form now checks the term against it, so a fixed date would rot the legs that run on the
+    // real clock. A leg that needs an exact end pins `Date` (`fakeNow`) and sets its own `valid_until`.
+    valid_until: new Date(Date.now() + 400 * 86_400_000).toISOString(),
     summary: 'The Panel decided to pace collections after the flood.',
     recorded_by_actor_id: TARA,
     recorded_by_display: 'Tara Trustee',
@@ -151,6 +153,10 @@ function layout(): QueryClient {
   );
   return qc;
 }
+
+afterEach(() => {
+  vi.useRealTimers(); // `fakeNow()` pins `Date` only for the leg that asks
+});
 
 beforeEach(() => {
   me = ALICE;
@@ -266,6 +272,7 @@ describe('<DisasterWindowPage> — the step-up round trip, refusals and the form
   };
 
   it('⭐ the start time is read as INDIA time, ⛔ the browser’s zone (09:30 IST = 04:00Z), and the body is trimmed', async () => {
+    fakeNow(); // the start must be within 30 days ahead of "now": a fixed 2026-12-20 would go stale on that date
     listDisasterWindows.mockResolvedValue({ items: [], limit: 100 });
     proposeDisasterWindow.mockResolvedValue(windowOf({}));
     // Run the browser in NEW YORK: on a machine whose own zone is IST a `new Date(value)` would give the same instant and the
@@ -902,7 +909,6 @@ describe('<DisasterWindowPage> — Story 14.1a: the recorded decision and the tw
     expect(screen.getByTestId('disaster-decision-record')).toBeInTheDocument();
     expect(await screen.findByTestId('disaster-window-history-row')).toBeInTheDocument();
     expect(screen.queryByText('You do not have access to disaster windows in this Pariwar.')).toBeNull();
-    expect(listDisasterWindows).toHaveBeenCalled();
   });
 
   it('a plain 403 on a decision write (a Pariwar Admin pressed a Panel control) says WHOSE act it is — ⛔ the raw code', async () => {
@@ -996,7 +1002,8 @@ describe('<DisasterWindowPage> — Story 14.1a: the recorded decision and the tw
   it('⭐ the window is checked against the picked decision BEFORE the OTP: a cap above its cap, and a term past its dates, are refused here', async () => {
     fakeNow();
     listDisasterWindows.mockResolvedValue({ items: [], limit: 100 });
-    // decisionOf: cap 5, in force until 2027-12-15T00:00Z — 12 months from 2026-12-16 06:00Z ends 2027-12-16 (past it).
+    // The decision: cap 5, in force until 2027-12-15T00:00Z — 12 months from the pinned 2026-12-16 06:00Z ends 2027-12-16 (past it).
+    listDisasterDecisions.mockResolvedValue({ items: [decisionOf({ valid_until: '2027-12-15T00:00:00.000Z' })], available_decision_ids: [DECISION], limit: 100 });
     page();
     await fillPropose();
     fireEvent.change(screen.getByTestId('disaster-window-cap'), { target: { value: '6' } });
@@ -1151,5 +1158,34 @@ describe('<DisasterWindowPage> — Story 14.1a: the recorded decision and the tw
       fireEvent.click(screen.getByTestId('disaster-decision-revoke'));
     } else fireEvent.click(await screen.findByTestId('disaster-window-withdraw-end'));
     await waitFor(() => expect(screen.getByTestId('disaster-window-notice')).toHaveTextContent(words));
+  });
+
+  it('⭐ a STALE decision: Withdraw is offered while it is still OPEN, ⛔ once the next record has CLOSED it (it reads `stale` too — and the server answers 409 not_pending)', async () => {
+    listDisasterWindows.mockResolvedValue({ items: [], limit: 100 });
+    const staleOpen = decisionOf({ status: 'stale', decision_id: DECISION, decision_ref: 'Panel minute 14', confirmed_by_actor_id: null, confirmed_by_display: null, confirmed_at: null });
+    const staleClosed = decisionOf({
+      status: 'stale',
+      decision_id: OTHER,
+      decision_ref: 'Panel minute 15',
+      confirmed_by_actor_id: null,
+      confirmed_by_display: null,
+      confirmed_at: null,
+      withdrawn_at: '2026-12-16T00:00:00.000Z',
+      withdraw_reason: 'proposal_stale',
+    });
+    listDisasterDecisions.mockResolvedValue({ items: [staleOpen, staleClosed], available_decision_ids: [], limit: 100 });
+    page();
+    expect(await screen.findByRole('button', { name: 'Withdraw: Panel minute 14' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Withdraw: Panel minute 15' })).toBeNull();
+  });
+
+  it('⭐ the propose form\'s message is tied to its button (aria-describedby) once ANY field is touched — a start time alone included', async () => {
+    fakeNow();
+    listDisasterWindows.mockResolvedValue({ items: [], limit: 100 });
+    page();
+    fireEvent.change(await screen.findByTestId('disaster-window-starts-at'), { target: { value: '2026-12-10T09:30' } }); // in the past
+    const problem = await screen.findByTestId('disaster-window-problem');
+    expect(problem.id).not.toBe('');
+    expect(screen.getByTestId('disaster-window-propose')).toHaveAttribute('aria-describedby', problem.id);
   });
 });

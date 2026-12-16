@@ -131,8 +131,9 @@ async function endProposalsOf(db: Db, pariwarId: PariwarId, windowIds: readonly 
         eq(pariwarDisasterWindowEndProposals.pariwarId, pariwarId),
         inArray(pariwarDisasterWindowEndProposals.windowId, windowIds as PariwarDisasterWindowRow['windowId'][]),
         // Only what `pickEndProposal` can ever show — an OPEN proposal or the CONFIRMED one (withdrawn and stale-closed ones are
-        // history, never read here). That bounds the read at ≤ 2 rows per window (the partial unique allows one open; a window ends
-        // once), so the history of withdrawn proposals never loads (G21 — no unbounded read).
+        // history, never read here). The bound is this PREDICATE, ⛔ a `LIMIT`: it rests on the one-open partial unique and on a window
+        // ending once (nothing in the schema makes a CONFIRMED proposal unique), so in practice ≤ 2 rows per window and the history of
+        // withdrawn proposals never loads.
         or(
           isNotNull(pariwarDisasterWindowEndProposals.confirmedAt),
           isNull(pariwarDisasterWindowEndProposals.withdrawnAt),

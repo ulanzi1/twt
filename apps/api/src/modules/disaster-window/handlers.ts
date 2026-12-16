@@ -320,7 +320,8 @@ function decisionIdOf(request: FastifyRequest): string {
  * instants decide when the Panel's recorded decision is in force, so a loose string is ⛔ read in the API server's local zone
  * (`new Date("2026-12-20T00:00")`) or as a year-10000 `+010000-…` the response cannot serialize.
  */
-const ISO_INSTANT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/;
+// The hour is 00–23: ISO's `T24:00` is the NEXT day, the same silent date move the day check below refuses.
+const ISO_INSTANT_RE = /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/;
 
 /**
  * A body instant (types-only `z.string()` in the contract — a range failure in Zod would answer before the permission and step-up

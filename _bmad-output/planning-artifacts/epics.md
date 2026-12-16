@@ -9168,7 +9168,7 @@ So that no single person can start or stop the pacing of families' collections, 
 
 **Given** a Pariwar and a Panel decision for it (the Panel's reference, a ceiling on the monthly cap, a validity period) recorded in the system by one Trustee Panel account and confirmed by a different Trustee Panel account (any two trustees; the new key `disaster.record_decision`, held by the Trustee Panel role)
 **When** a Pariwar Admin proposes a disaster window
-**Then** the system refuses unless that recorded decision is live for that Pariwar and covers the window's cap and its whole term — checked by the database for EVERY actor, `super_admin` included — the account that recorded the decision cannot sign a window that rests on it, and (DL11 A, matching the Panel's *"two Pariwar Admins"*) only an account holding the Pariwar Admin role at that Pariwar can sign
+**Then** the system refuses unless that recorded decision is live for that Pariwar and covers the window's cap and its whole term — checked by the database for EVERY actor, `super_admin` included — the account that recorded OR confirmed the decision cannot sign a window that rests on it, and (DL11 A, matching the Panel's *"two Pariwar Admins"*) only an account holding the Pariwar Admin role at that Pariwar can sign
 **And** a decision revoked or expired between the proposal and the confirmation stops the confirmation
 
 **Given** an active disaster window
@@ -9180,7 +9180,7 @@ So that no single person can start or stop the pacing of families' collections, 
 **When** the story lands
 **Then** it holds `disaster.declare` at its Pariwar, the admin link shows inside a Pariwar for every admin (the server's 403 is the gate), and a cross-Pariwar window, decision or end-proposal id is a 404
 **And** every act is audited with its intent line and its `_rolled_back` pair, `disaster.ended` carries both end signers, and the throttle is unchanged — its live-DB specs stay green with their worlds and assertions unchanged (only their fixtures record a decision first and give their signers the Pariwar Admin role)
-**And** whether the Panel's recorded decision also covers ENDING a window is asked of the Panel in a one-line confirming note (the note the Panel ruled on said *"for switching it off as well as on"*); the build does not wait for it
+**And** whether the Panel's recorded decision also covers ENDING a window — ⭐ **RULED 2026-12-16** (Decision `-597` Q1 A, Trustee-ratified: two Pariwar Admin accounts may lift a window early; no new Panel decision) — the build did not wait for it (*superseded text, kept:* "is asked of the Panel in a one-line confirming note … the build does not wait for it")
 
 ### Story 14.2: Disaster-Mode Member-Comms Framing — De-Emphasized Urgency + Preserving-Institutional-Continuity Invariant `[CONSUMER]`
 

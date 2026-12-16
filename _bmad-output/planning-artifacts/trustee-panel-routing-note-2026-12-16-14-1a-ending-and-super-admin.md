@@ -215,3 +215,12 @@ grep -n "adminStepUpDelivery" apps/api/src/deps.ts
 grep -n "admin creation is not a product surface" scripts/provision-admin.ts
 grep -n "trustee_panel" packages/domain/src/rbac/roles.ts
 ```
+
+---
+
+> **POST-SCRIPT — 2026-12-16, written by the code review of Story 14.1a (`bmad-code-review 14.1a`). ⛔ Nothing above this line was edited; the Panel saw the text above.**
+> - **E3 / E4 are time-stamped:** "on main today … EMPTY is the finding" was true at `32161a84`. On the 14.1a branch `grep -rnE "panel_decision|decision_ref" packages/domain/src` returns hits (the schema, the errors, the validator) — as expected; 14.1a is built on the branch, UNLANDED.
+> - **Q2's "one fact" is stronger than the build:** see the story's *Post-review variance notes*, item 4. A one-line correction to the Panel is DRAFTED there; BigDev relays it (⛔ SENT).
+> - **"the Pariwar Admins see it at once"** — they see a recorded decision in the propose form (pull only; no notification — `-598` "Not decided here").
+> - **Q1 B's "a follow-up adds it, the record it needs already exists in this build"** — `-598` DL3 / DL7: ending has no decision record; an end proposal is its own row and a decision covers one window. Option B would be a larger change than the note said.
+> - **The third ask** ("Please tell us which trustees should have accounts") was not classified by §0 above (it is the Panel's to answer: who holds the Panel's accounts); it was answered (`-597` item 5, "DR, KB … future trustee will be added later").

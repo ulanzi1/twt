@@ -9156,6 +9156,31 @@ So that the trust can humanely pace response without ever silently suspending au
 **And** a CI test asserts: disaster-mode code paths cannot disable any audit/consent/validity/reconciliation/adjudication gate; the gates remain active under all disaster-mode conditions
 **And** the philosophy is documented: TWT's institutional safeguards persist under operational stress; disaster mode adjusts pacing and framing, never the foundations
 
+### Story 14.1a: A Disaster Window Rests on a Recorded Panel Decision, Is Carried Out by Two Pariwar Admins, and Is Ended by Two Accounts `[SURFACE]`
+
+> **Added 2026-12-16 (`bmad-create-story 14.1a`)** from Decision `2026-12-16-595` item 5 — the Trustee Panel's ruling on PQ4 (*"The Panel decides and records it; two Pariwar Admins then carry it out; ending also takes two"*, DR + KB, relayed by BigDev) — and roster Row 70. It STACKS on Story 14.1 (unlanded) and replaces the interim holders and the one-holder end that 14.1's `-594` named. ⛔ It changes the throttle, the order or any family-facing word (those are Story 14.1's and Row 69).
+
+As the Trustee Panel, acting through the Pariwar Admins who carry out our decisions,
+I want a disaster window to be declared only on a decision of ours that the system can see, proposed and confirmed by two different Pariwar Admin accounts, and ended by two different accounts as well,
+So that no single person can start or stop the pacing of families' collections, and every window rests on a recorded decision.
+
+**Acceptance Criteria:**
+
+**Given** a Pariwar and a Panel decision recorded for it (a decision reference, a ceiling on the monthly cap, a validity period) by a holder of the new key `disaster.record_decision`
+**When** a Pariwar Admin proposes a disaster window
+**Then** the system refuses unless that recorded decision is live for that Pariwar and covers the window's cap — checked by the database for EVERY actor, `super_admin` included — and the account that recorded the decision cannot sign a window that rests on it
+**And** a decision revoked or expired between the proposal and the confirmation stops the confirmation
+
+**Given** an active disaster window
+**When** a holder proposes to end it and a DIFFERENT holder confirms
+**Then** the window ends at the confirmation, ⛔ before — it keeps pacing until the second signature — and the database proves the two accounts differ
+**And** the one-holder end route no longer exists; an end proposal goes stale after 7 days and can be withdrawn
+
+**Given** the Pariwar Admin role
+**When** the story lands
+**Then** it holds `disaster.declare` at its Pariwar, the admin link shows inside a Pariwar for every admin (the server's 403 is the gate), and a cross-Pariwar window, decision or end-proposal id is a 404
+**And** every act is audited with its intent line and its `_rolled_back` pair, `disaster.ended` carries both end signers, and the throttle and its live-DB property spec are unchanged and green
+
 ### Story 14.2: Disaster-Mode Member-Comms Framing — De-Emphasized Urgency + Preserving-Institutional-Continuity Invariant `[CONSUMER]`
 
 As Sushil during an active disaster window,

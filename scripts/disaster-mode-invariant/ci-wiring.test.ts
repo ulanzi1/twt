@@ -32,10 +32,24 @@ interface Job {
   if?: unknown;
   'continue-on-error'?: unknown;
   steps?: Step[];
+  needs?: unknown;
+  'runs-on'?: unknown;
+  defaults?: unknown;
+  uses?: unknown;
+  'timeout-minutes'?: unknown;
+}
+interface Workflow {
+  on?: unknown;
+  jobs?: Record<string, Job>;
+  defaults?: unknown;
+}
+
+function workflow(): Workflow {
+  return parseYaml(read('.github/workflows/ci.yml')) as Workflow;
 }
 
 function job(): Job {
-  const wf = parseYaml(read('.github/workflows/ci.yml')) as { jobs?: Record<string, Job> };
+  const wf = workflow();
   const j = wf.jobs?.['disaster-mode-invariant'];
   if (j === undefined) throw new Error('ci.yml has no `disaster-mode-invariant` job');
   return j;
@@ -56,6 +70,43 @@ describe('Story 14.1 AC8 — the disaster-mode invariant gate is wired into the 
     for (const step of j.steps ?? []) {
       expect(step.if, `step ${JSON.stringify(step.run ?? step)}`).toBeUndefined();
       expect(step['continue-on-error'], `step ${JSON.stringify(step.run ?? step)}`).toBeUndefined();
+    }
+  });
+
+  it('ci.yml: the workflow RUNS the job — pull_request and push triggers with ⛔ a `paths-ignore` / `branches-ignore` filter and a `paths` list that selects `**` and excludes only docs, the job is a normal runner job with ⛔ working-directory / shell / reusable `uses`', () => {
+    const wf = workflow();
+    const on = wf.on as Record<string, unknown> | string | string[];
+    const triggers = typeof on === 'string' ? [on] : Array.isArray(on) ? on : Object.keys(on ?? {});
+    expect(triggers).toContain('pull_request');
+    expect(triggers).toContain('push');
+    if (on && typeof on === 'object' && !Array.isArray(on)) {
+      for (const t of ['pull_request', 'push'] as const) {
+        const cfg = (on as Record<string, unknown>)[t];
+        if (cfg && typeof cfg === 'object') {
+          for (const filter of ['paths-ignore', 'branches-ignore', 'tags-ignore']) {
+            expect((cfg as Record<string, unknown>)[filter], `${t}.${filter}`).toBeUndefined();
+          }
+          // `paths:` exists on purpose (DOCS-ONLY changes skip CI — BigDev 2026-10-12). It must still select EVERYTHING ('**') and
+          // may only EXCLUDE documentation — never a code root the gate guards.
+          const paths = (cfg as Record<string, unknown>).paths as string[] | undefined;
+          if (paths !== undefined) {
+            expect(paths, `${t}.paths`).toContain('**');
+            for (const p of paths.filter((x) => x.startsWith('!'))) {
+              expect(p, `${t}.paths exclusion`).not.toMatch(/^!(scripts|packages|apps|\.github|package\.json|pnpm-lock|tsconfig|turbo|openapi)/);
+            }
+          }
+        }
+      }
+    }
+    expect(wf.defaults, 'workflow defaults').toBeUndefined();
+    const j = job();
+    expect(j.uses, 'a reusable-workflow job would run no steps of its own').toBeUndefined();
+    expect(j.defaults, 'job defaults (run.working-directory / shell)').toBeUndefined();
+    expect(j['runs-on']).toBeDefined();
+    for (const step of j.steps ?? []) {
+      const s = step as Record<string, unknown>;
+      expect(s['working-directory'], `step ${JSON.stringify(s.run ?? s)}`).toBeUndefined();
+      expect(s.shell, `step ${JSON.stringify(s.run ?? s)}`).toBeUndefined();
     }
   });
 

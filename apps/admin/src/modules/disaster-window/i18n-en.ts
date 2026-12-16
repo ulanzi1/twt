@@ -22,6 +22,8 @@ import {
   DISASTER_WINDOW_FORM_START_LEAD_DAYS,
 } from '@twt/contracts';
 
+import type { DisasterAct } from '../../api/hooks.js';
+
 export const disasterWindowEn = {
   nav: 'Disaster window',
   title: 'Disaster window',
@@ -47,7 +49,10 @@ export const disasterWindowEn = {
     reason: 'Why',
     submit: 'Propose',
     decision: 'The Trustee Panel decision it rests on',
-    decisionOption: (ref: string, cap: number, until: string) => `${ref} — at most ${cap} a month, until ${until}`,
+    decisionOption: (ref: string, cap: number, until: string) => `${ref} — at most ${cap} families a month, until ${until}`,
+    ownDecisionsOnly:
+      'The decisions in force were recorded or confirmed by this account, so it cannot also sign a window on them — a different Pariwar ' +
+      'Admin account must propose the window.',
     noDecision:
       'No Trustee Panel decision is in force for a new window. The Trustee Panel records one on this page — one trustee records it, ' +
       'another confirms it — and then it can be picked here. Each decision can carry one window.',
@@ -58,6 +63,7 @@ export const disasterWindowEn = {
     confirm: 'Confirm',
     withdraw: 'Withdraw',
     ownProposal: 'You proposed this window — a different account must confirm it.',
+    restsOnMine: 'This window rests on a decision this account recorded or confirmed, so a different Pariwar Admin account must confirm it.',
     stale: 'This proposal is more than 7 days old and can no longer be confirmed. Withdraw it, or propose again below — a new proposal closes this one.',
     identityUnknown: 'Checking who you are signed in as — Confirm appears once that is known.',
   },
@@ -88,7 +94,7 @@ export const disasterWindowEn = {
     empty: 'No Trustee Panel decision has been recorded in this Pariwar.',
     loadError: 'The Trustee Panel decisions could not be loaded.',
     line: (ref: string, status: string, cap: number, from: string, until: string) =>
-      `${ref} — ${status} · at most ${cap} a month · from ${from} until ${until}`,
+      `${ref} — ${status} · at most ${cap} families a month · from ${from} until ${until}`,
     recordedBy: 'Recorded by',
     confirmedBy: 'confirmed by',
     confirm: 'Confirm this decision',
@@ -132,7 +138,8 @@ export const disasterWindowEn = {
     confirm_decision: 'Decision confirmed — it is in force within its dates.',
     withdraw_decision: 'Decision withdrawn.',
     revoke_decision: 'Decision revoked — no new window can rest on it.',
-  } as Record<string, string>,
+    // ⭐ COMPLETE by construction: a new act kind without its words is a compile error, ⛔ an empty announcement.
+  } satisfies Record<DisasterAct['kind'], string>,
   // ⭐ Built from the contract's constants — a hand-typed "3–120" would lie the day a bound moves.
   problems: {
     label: `Give the event a short name (${DISASTER_WINDOW_FORM_LABEL_MIN}–${DISASTER_WINDOW_FORM_LABEL_MAX} characters).`,
@@ -148,6 +155,10 @@ export const disasterWindowEn = {
     decisionCap: `The most families a month is a whole number from ${DISASTER_WINDOW_FORM_CAP_MIN} to ${DISASTER_WINDOW_FORM_CAP_MAX}.`,
     from: 'The “in force from” time is not a valid date and time.',
     until: 'The “in force until” time is not a valid date and time, or is not after “in force from”.',
+    capOverDecision: (max: number) => `The Trustee Panel decision allows at most ${max} families a month — ask for ${max} or fewer.`,
+    outlastsDecision: 'The window would run past the dates of the Trustee Panel decision — shorten it, or pick a decision in force for longer.',
+    dates1970: 'The dates must be in 1970 or later.',
+    untilPast: 'The “in force until” time has already passed.',
     untilFar: `A decision can be in force at most ${DISASTER_DECISION_FORM_PERIOD_LEAD_DAYS} days and ${DISASTER_DECISION_FORM_PERIOD_MONTHS_MAX} months.`,
     summary: `Say what the Panel decided (${DISASTER_DECISION_FORM_SUMMARY_MIN}–${DISASTER_DECISION_FORM_SUMMARY_MAX} characters).`,
     revokeReason: `Say why it is revoked (${DISASTER_DECISION_FORM_REVOKE_REASON_MIN}–${DISASTER_DECISION_FORM_REVOKE_REASON_MAX} characters).`,

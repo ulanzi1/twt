@@ -125,6 +125,10 @@ function checkText(
   if (n < min || n > max) throw err(field, min === max ? `must be ${min} characters` : `must be ${min}–${max} characters`);
 }
 
+/** The earliest and latest instant a decision may carry: 1970-01-01T00:00:00Z … 9999-12-31T23:59:59.999Z (a 4-digit year). */
+export const DISASTER_DECISION_INSTANT_MIN_MS = 0;
+export const DISASTER_DECISION_INSTANT_MAX_MS = 253_402_300_799_999;
+
 const decisionErr = (f: string, d: string) => new DisasterDecisionInvalidError(f, d);
 
 /**
@@ -144,6 +148,15 @@ export function validateDisasterDecision(input: DisasterDecisionFields, now: Dat
   const until = input.validUntil.getTime();
   if (Number.isNaN(from)) throw new DisasterDecisionInvalidError('valid_from', 'is not a valid instant');
   if (Number.isNaN(until)) throw new DisasterDecisionInvalidError('valid_until', 'is not a valid instant');
+  // The representable range: an instant outside it cannot be written back as a 4-digit-year ISO string (the response) and, far in the
+  // past, is a raw Postgres range error in the period check. No genuine decision is near either end (`until > now` and the period's
+  // 30 days + 12 months already put `valid_from` within about 13 months of now).
+  if (from < DISASTER_DECISION_INSTANT_MIN_MS || from > DISASTER_DECISION_INSTANT_MAX_MS) {
+    throw new DisasterDecisionInvalidError('valid_from', 'must be a date between 1970 and 9999');
+  }
+  if (until < DISASTER_DECISION_INSTANT_MIN_MS || until > DISASTER_DECISION_INSTANT_MAX_MS) {
+    throw new DisasterDecisionInvalidError('valid_until', 'must be a date between 1970 and 9999');
+  }
   if (until <= from) throw new DisasterDecisionInvalidError('valid_until', 'must be after valid from');
   if (until <= now.getTime()) throw new DisasterDecisionInvalidError('valid_until', 'is already past');
   checkText('summary', input.summary, DISASTER_DECISION_SUMMARY_MIN, DISASTER_DECISION_SUMMARY_MAX, decisionErr);

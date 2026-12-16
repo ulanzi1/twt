@@ -993,14 +993,13 @@ export function permissionKey(value: string): PermissionKey {
 // ⭐ Story 14.1 (the disaster window, FR-98; AUTHOR-COMMIT `2026-12-15-594` items 5 and 7 — BigDev's DL5 "One key" and DL7 "Super Admin
 // only", on BigDev's own author-commit authority: precedent `-228` cl.1, `-421` QE6; `-210` cl.2 cited ONLY to show a key is outside the
 // enum delegation) — 70 → 71, ONE key (105 → 106): `disaster.declare` — propose, confirm (a DIFFERENT account), withdraw (pending) and end
-// (active) a disaster window; checked at `dimension: 'pariwar'`. ⭐ HELD BY ⛔ ROLE BUNDLE: only the derived `super_admin` holds it until the
-// Trustee Panel rules PQ0–PQ4 (`trustee-panel-routing-note-2026-12-15-14-1-*.md`); a later author-commit adds the holders the PQ4 ruling
-// names (roster Row 68 (d)). ⛔ A per-key TS constant in `roles.ts` (a super_admin-only key — "do not complete the pair"). ⚠ Residual, ⛔
-// hidden: two `super_admin` accounts can activate a window (the story's N6). REUSE CHECK — ⛔ `cycle.freeze` (the commit the window
-// throttles — a different act; its holders are a found fact, `-305` §1 (c), ⛔ authority over a new act), ⛔
+// (active) a disaster window; checked at `dimension: 'pariwar'`. ⭐ HOLDER — as built by 14.1 it was an INTERIM; Story 14.1a (below)
+// REPLACES it: `pariwar_admin` holds the key now, the Trustee Panel having ruled PQ4 B (Decision `2026-12-16-595` item 5; roster Row 68
+// (d)). The 14.1 residual — two derived-`super_admin` accounts activating a window with nothing recorded — is CLOSED by 14.1a (N1): a
+// window rests on a recorded Panel decision that the database checks for EVERY actor, the owner included. REUSE CHECK — ⛔
+// `cycle.freeze` (the commit the window throttles — a different act; its holders are a found fact, `-305` §1 (c), ⛔ authority over a new act), ⛔
 // `pariwar.declare_degraded_mode` (degraded infrastructure, one signer — a different posture). 70 / 105 READ LIVE at `8edd47c2`.
 // `defaultRoleBundles` stays 13 — ⛔ no new role.
-// ⭐ (14.1 — the holder line above is SUPERSEDED by Story 14.1a, recorded here rather than edited: `pariwar_admin` now holds the key.)
 //
 // ⭐ Story 14.1a (PQ4 B — Decision `2026-12-16-595` item 5, Trustee-ratified: "The Panel decides and records it; two Pariwar Admins then
 // carry it out; ending also takes two"; the build in the AUTHOR-COMMIT `2026-12-16-598`, BigDev — DL2 "D-two", DL11 A) — 71 → 72 in ONE

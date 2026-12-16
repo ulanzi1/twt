@@ -10,7 +10,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DisasterDecisionResponse, DisasterWindowResponse } from '@twt/contracts';
 
@@ -132,13 +132,14 @@ function decisionOf(over: Partial<DisasterDecisionResponse>): DisasterDecisionRe
   };
 }
 
-function page(): void {
+function page(): QueryClient {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
       <DisasterWindowPage pariwarId={PARIWAR} />
     </QueryClientProvider>,
   );
+  return qc;
 }
 
 function layout(): QueryClient {
@@ -744,7 +745,17 @@ describe('the TopBar link and the chrome banner', () => {
   });
 });
 
+/** Pin ONLY `Date` (the timers stay real, so `waitFor` works) — the forms compare dates with "now". */
+const NOW = new Date('2026-12-16T06:00:00.000Z');
+function fakeNow(): void {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+}
+
 describe('<DisasterWindowPage> — Story 14.1a: the recorded decision and the two-account end', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   const stepUpThenVerify = async (): Promise<void> => {
     fireEvent.click(await screen.findByRole('button', { name: 'Send verification code' }));
     fireEvent.change(await screen.findByLabelText('Enter code'), { target: { value: '123456' } });
@@ -857,6 +868,7 @@ describe('<DisasterWindowPage> — Story 14.1a: the recorded decision and the tw
   });
 
   it('⭐ the record form: the period is read as INDIA time and checked BEFORE the OTP (30 days THEN 12 months); the body is trimmed', async () => {
+    fakeNow();
     listDisasterWindows.mockResolvedValue({ items: [], limit: 100 });
     recordDisasterDecision.mockResolvedValue(decisionOf({ status: 'pending' }));
     page();
@@ -882,19 +894,21 @@ describe('<DisasterWindowPage> — Story 14.1a: the recorded decision and the tw
     await waitFor(() => expect(screen.getByTestId('disaster-window-notice')).toHaveTextContent('Decision recorded'));
   });
 
-  it('⭐ a TRUSTEE (the windows read is a 403, the decisions read is not) sees the decisions and the record form — ⛔ “no access”, ⛔ the propose form', async () => {
+  it('⭐ a TRUSTEE reads BOTH lists (the windows history admits the Panel\'s key) and sees the decisions, the record form and the history — ⛔ “no access”', async () => {
     me = TARA;
-    listDisasterWindows.mockRejectedValue(new ApiError(403, 'authz.denied', 'denied'));
+    listDisasterWindows.mockResolvedValue({ items: [windowOf({ status: 'withdrawn' })], limit: 100 });
     page();
     expect(await screen.findByTestId('disaster-decisions')).toBeInTheDocument();
     expect(screen.getByTestId('disaster-decision-record')).toBeInTheDocument();
-    expect(screen.queryByTestId('disaster-window-propose')).toBeNull();
+    expect(await screen.findByTestId('disaster-window-history-row')).toBeInTheDocument();
     expect(screen.queryByText('You do not have access to disaster windows in this Pariwar.')).toBeNull();
+    expect(listDisasterWindows).toHaveBeenCalled();
   });
 
   it('a plain 403 on a decision write (a Pariwar Admin pressed a Panel control) says WHOSE act it is — ⛔ the raw code', async () => {
+    fakeNow();
     listDisasterWindows.mockResolvedValue({ items: [], limit: 100 });
-    recordDisasterDecision.mockRejectedValue(new ApiError(403, 'authz.denied', 'denied'));
+    recordDisasterDecision.mockRejectedValue(new ApiError(403, 'authz.forbidden', 'denied'));
     page();
     fireEvent.change(await screen.findByTestId('disaster-decision-ref'), { target: { value: 'Minute 14' } });
     fireEvent.change(screen.getByTestId('disaster-decision-cap'), { target: { value: '3' } });
@@ -931,5 +945,211 @@ describe('<DisasterWindowPage> — Story 14.1a: the recorded decision and the tw
     });
     page();
     expect(await screen.findByTestId('disaster-window-history-row')).toHaveTextContent('proposed by Alice Admin, confirmed by Bob Admin');
+  });
+
+  const ownEnd = (status: 'open' | 'stale') => ({
+    proposal_id: PROPOSAL_ID,
+    status,
+    reason: 'The flood waters have gone down.',
+    proposed_by_actor_id: ALICE,
+    proposed_by_display: 'Alice Admin',
+    proposed_at: '2026-12-16T00:00:00.000Z',
+    confirmed_by_actor_id: null,
+    confirmed_by_display: null,
+    confirmed_at: null,
+  });
+  const fillPropose = async (): Promise<void> => {
+    fireEvent.change(await screen.findByTestId('disaster-window-label'), { target: { value: 'Flood, test district' } });
+    fireEvent.change(screen.getByTestId('disaster-window-cap'), { target: { value: '2' } });
+    fireEvent.change(screen.getByTestId('disaster-window-reason'), { target: { value: 'Many members died in the flood.' } });
+  };
+  const OTHER = '99999999-9999-4999-8999-999999999999';
+
+  it('⭐ a PICKED decision that is no longer offered is ⛔ sent: it falls back to the one that is, and with none the form says so and Propose stays disabled (family 12 (a))', async () => {
+    listDisasterWindows.mockResolvedValue({ items: [], limit: 100 });
+    const both = { items: [decisionOf({}), decisionOf({ decision_id: OTHER, decision_ref: 'Panel minute 15' })], available_decision_ids: [DECISION, OTHER], limit: 100 };
+    listDisasterDecisions.mockResolvedValue(both);
+    proposeDisasterWindow.mockResolvedValue(windowOf({}));
+    const qc = page();
+    await fillPropose();
+    fireEvent.change(screen.getByTestId('disaster-window-decision'), { target: { value: OTHER } });
+    expect(screen.getByTestId('disaster-window-propose')).toBeEnabled();
+    // OTHER is taken by another window (or revoked): the refetch offers only DECISION.
+    listDisasterDecisions.mockResolvedValue({ ...both, available_decision_ids: [DECISION] });
+    await qc.refetchQueries();
+    await waitFor(() => expect(screen.getByTestId('disaster-window-propose')).toBeEnabled());
+    fireEvent.click(screen.getByTestId('disaster-window-propose'));
+    await waitFor(() => expect(proposeDisasterWindow).toHaveBeenCalledTimes(1));
+    expect((proposeDisasterWindow.mock.calls[0]![1] as { decision_id: string }).decision_id).toBe(DECISION);
+    // …and with NONE offered any more the form says so, ⛔ keeps the stale pick enabled.
+    cleanup();
+    listDisasterDecisions.mockResolvedValue(both);
+    const qc2 = page();
+    await fillPropose();
+    fireEvent.change(screen.getByTestId('disaster-window-decision'), { target: { value: OTHER } });
+    listDisasterDecisions.mockResolvedValue({ ...both, available_decision_ids: [] });
+    await qc2.refetchQueries();
+    expect(await screen.findByTestId('disaster-window-no-decision')).toBeInTheDocument();
+    expect(screen.getByTestId('disaster-window-propose')).toBeDisabled();
+  });
+
+  it('⭐ the window is checked against the picked decision BEFORE the OTP: a cap above its cap, and a term past its dates, are refused here', async () => {
+    fakeNow();
+    listDisasterWindows.mockResolvedValue({ items: [], limit: 100 });
+    // decisionOf: cap 5, in force until 2027-12-15T00:00Z — 12 months from 2026-12-16 06:00Z ends 2027-12-16 (past it).
+    page();
+    await fillPropose();
+    fireEvent.change(screen.getByTestId('disaster-window-cap'), { target: { value: '6' } });
+    expect(screen.getByTestId('disaster-window-propose')).toBeDisabled();
+    expect(screen.getByTestId('disaster-window-problem')).toHaveTextContent('allows at most 5 families a month');
+    fireEvent.change(screen.getByTestId('disaster-window-cap'), { target: { value: '5' } });
+    fireEvent.change(screen.getByTestId('disaster-window-months'), { target: { value: '12' } });
+    expect(screen.getByTestId('disaster-window-propose')).toBeDisabled();
+    expect(screen.getByTestId('disaster-window-problem')).toHaveTextContent('run past the dates of the Trustee Panel decision');
+    fireEvent.change(screen.getByTestId('disaster-window-months'), { target: { value: '11' } });
+    expect(screen.getByTestId('disaster-window-propose')).toBeEnabled();
+  });
+
+  it('⭐ a decisions read that FAILED is ⛔ “none in force” and ⛔ “no access”: the form says it could not read them; a trustee-less windows 403 + a decisions 5xx is a load error', async () => {
+    listDisasterWindows.mockResolvedValue({ items: [], limit: 100 });
+    listDisasterDecisions.mockRejectedValue(new ApiError(500, 'internal', 'boom'));
+    page();
+    expect(await screen.findByTestId('disaster-window-decisions-error')).toHaveTextContent('could not be loaded');
+    expect(screen.queryByTestId('disaster-window-no-decision')).toBeNull();
+    cleanup();
+    listDisasterWindows.mockRejectedValue(new ApiError(403, 'authz.forbidden', 'denied'));
+    listDisasterDecisions.mockRejectedValue(new ApiError(500, 'internal', 'boom'));
+    page();
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded');
+    expect(screen.queryByText('You do not have access to disaster windows in this Pariwar.')).toBeNull();
+  });
+
+  it('⭐ the record form refuses what the server refuses on the DATES before the OTP: an end already past, and an instant before 1970', async () => {
+    fakeNow();
+    listDisasterWindows.mockResolvedValue({ items: [], limit: 100 });
+    page();
+    fireEvent.change(await screen.findByTestId('disaster-decision-ref'), { target: { value: 'Minute 14' } });
+    fireEvent.change(screen.getByTestId('disaster-decision-cap'), { target: { value: '3' } });
+    fireEvent.change(screen.getByTestId('disaster-decision-summary'), { target: { value: 'The Panel decided to pace collections.' } });
+    fireEvent.change(screen.getByTestId('disaster-decision-from'), { target: { value: '2026-11-01T00:00' } });
+    fireEvent.change(screen.getByTestId('disaster-decision-until'), { target: { value: '2026-12-01T00:00' } }); // in the past (now = 16 Dec 2026)
+    expect(screen.getByTestId('disaster-decision-record')).toBeDisabled();
+    expect(screen.getByTestId('disaster-decision-problem')).toHaveTextContent('has already passed');
+    fireEvent.change(screen.getByTestId('disaster-decision-from'), { target: { value: '0202-01-01T00:00' } });
+    fireEvent.change(screen.getByTestId('disaster-decision-until'), { target: { value: '0202-06-01T00:00' } });
+    expect(screen.getByTestId('disaster-decision-record')).toBeDisabled();
+    expect(screen.getByTestId('disaster-decision-problem')).toHaveTextContent('1970 or later');
+    fireEvent.change(screen.getByTestId('disaster-decision-from'), { target: { value: '2026-12-01T00:00' } });
+    fireEvent.change(screen.getByTestId('disaster-decision-until'), { target: { value: '2027-06-01T00:00' } });
+    expect(screen.getByTestId('disaster-decision-record')).toBeEnabled();
+  });
+
+  it('⭐ a dates-only slip is ⛔ silent: the message shows once ANY field is touched and is tied to the button (aria-describedby)', async () => {
+    fakeNow();
+    listDisasterWindows.mockResolvedValue({ items: [], limit: 100 });
+    page();
+    fireEvent.change(await screen.findByTestId('disaster-decision-from'), { target: { value: '2026-12-10T00:00' } });
+    fireEvent.change(screen.getByTestId('disaster-decision-until'), { target: { value: '2026-12-05T00:00' } });
+    const problem = screen.getByTestId('disaster-decision-problem');
+    expect(screen.getByTestId('disaster-decision-record')).toHaveAttribute('aria-describedby', problem.id);
+    expect(problem.id).not.toBe('');
+  });
+
+  it('⭐ a STALE end proposal offers Withdraw AND the propose-the-end-again form (the copy says "or propose the end again")', async () => {
+    listDisasterWindows.mockResolvedValue({ items: [windowOf({ status: 'active', activated_at: '2026-12-15T11:00:00.000Z', end_proposal: ownEnd('stale') })], limit: 100 });
+    actOnDisasterWindow.mockResolvedValue(windowOf({}));
+    page();
+    expect(await screen.findByTestId('disaster-window-end-pending')).toHaveTextContent('more than 7 days old');
+    expect(screen.getByTestId('disaster-window-withdraw-end')).toBeInTheDocument();
+    expect(screen.queryByTestId('disaster-window-confirm-end')).toBeNull();
+    fireEvent.change(screen.getByTestId('disaster-window-end-reason'), { target: { value: 'The flood waters have gone down.' } });
+    expect(screen.getByTestId('disaster-window-propose-end')).toBeEnabled();
+    fireEvent.click(screen.getByTestId('disaster-window-propose-end'));
+    await waitFor(() => expect(actOnDisasterWindow).toHaveBeenCalledWith(PARIWAR, WINDOW, 'end-proposals', { reason: 'The flood waters have gone down.' }));
+  });
+
+  it('⭐ an account holding BOTH roles is not offered what the server refuses: a decision it recorded is left out of the picker; Confirm is hidden on a window resting on it', async () => {
+    me = BOB;
+    listDisasterWindows.mockResolvedValue({ items: [], limit: 100 });
+    listDisasterDecisions.mockResolvedValue({
+      items: [decisionOf({ recorded_by_actor_id: BOB }), decisionOf({ decision_id: OTHER, decision_ref: 'Panel minute 15', confirmed_by_actor_id: BOB })],
+      available_decision_ids: [DECISION, OTHER],
+      limit: 100,
+    });
+    page();
+    expect(await screen.findByTestId('disaster-window-own-decisions-only')).toHaveTextContent('recorded or confirmed by this account');
+    expect(screen.queryByTestId('disaster-window-decision')).toBeNull();
+    expect(screen.getByTestId('disaster-window-propose')).toBeDisabled();
+    cleanup();
+    listDisasterWindows.mockResolvedValue({ items: [windowOf({ decision_id: DECISION })], limit: 100 });
+    listDisasterDecisions.mockResolvedValue({ items: [decisionOf({ recorded_by_actor_id: BOB })], available_decision_ids: [], limit: 100 });
+    page();
+    expect(await screen.findByTestId('disaster-window-rests-on-mine')).toBeInTheDocument();
+    expect(screen.queryByTestId('disaster-window-confirm')).toBeNull();
+  });
+
+  it('only the permission hook\'s 403 reads as “whose act it is”: a 403 with another code (a bad origin) keeps its own words', async () => {
+    fakeNow();
+    listDisasterWindows.mockResolvedValue({ items: [], limit: 100 });
+    recordDisasterDecision.mockRejectedValue(new ApiError(403, 'auth.csrf_origin', 'Origin not allowed'));
+    page();
+    fireEvent.change(await screen.findByTestId('disaster-decision-ref'), { target: { value: 'Minute 14' } });
+    fireEvent.change(screen.getByTestId('disaster-decision-cap'), { target: { value: '3' } });
+    fireEvent.change(screen.getByTestId('disaster-decision-from'), { target: { value: '2026-12-01T00:00' } });
+    fireEvent.change(screen.getByTestId('disaster-decision-until'), { target: { value: '2027-06-01T00:00' } });
+    fireEvent.change(screen.getByTestId('disaster-decision-summary'), { target: { value: 'The Panel decided to pace collections.' } });
+    fireEvent.click(screen.getByTestId('disaster-decision-record'));
+    expect(await screen.findByTestId('disaster-window-error')).toHaveTextContent('Origin not allowed');
+    expect(screen.getByTestId('disaster-window-error')).not.toHaveTextContent('Only a Trustee Panel account');
+  });
+
+  it('the history says “ended by two accounts” only for an EARLY end — an expired window whose end proposal was confirmed is not labelled so', async () => {
+    const confirmed = { ...ownEnd('open'), status: 'confirmed' as const, confirmed_by_actor_id: BOB, confirmed_by_display: 'Bob Admin', confirmed_at: '2026-12-16T01:00:00.000Z' };
+    listDisasterWindows.mockResolvedValue({
+      items: [windowOf({ status: 'ended', activated_at: '2026-12-15T11:00:00.000Z', ended_at: '2026-12-16T01:00:00.000Z', end_reason: 'expired', end_proposal: confirmed })],
+      limit: 100,
+    });
+    page();
+    expect(await screen.findByTestId('disaster-window-history-row')).not.toHaveTextContent('confirmed by Bob Admin');
+  });
+
+  it('⭐ every decision row\'s controls are NAMED by their decision (a screen-reader user with two decisions can tell which row a button acts on)', async () => {
+    listDisasterWindows.mockResolvedValue({ items: [], limit: 100 });
+    listDisasterDecisions.mockResolvedValue({
+      items: [
+        decisionOf({}),
+        decisionOf({ decision_id: OTHER, decision_ref: 'Panel minute 15', status: 'pending', confirmed_by_actor_id: null, confirmed_by_display: null, confirmed_at: null }),
+      ],
+      available_decision_ids: [DECISION],
+      limit: 100,
+    });
+    page();
+    expect(await screen.findByRole('button', { name: 'Revoke this decision: Panel minute 14' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Confirm this decision: Panel minute 15' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Withdraw: Panel minute 15' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Why revoke it: Panel minute 14')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['withdraw_decision', 'Decision withdrawn'],
+    ['revoke_decision', 'Decision revoked'],
+    ['withdraw_end', 'proposal to end was withdrawn'],
+  ])('⭐ the %s outcome is ANNOUNCED in the always-mounted status line', async (kind, words) => {
+    me = BOB;
+    const pendingDecision = decisionOf({ status: 'pending', confirmed_by_actor_id: null, confirmed_by_display: null, confirmed_at: null });
+    listDisasterWindows.mockResolvedValue({
+      items: [windowOf({ status: 'active', activated_at: '2026-12-15T11:00:00.000Z', end_proposal: kind === 'withdraw_end' ? ownEnd('open') : null })],
+      limit: 100,
+    });
+    listDisasterDecisions.mockResolvedValue({ items: [kind === 'withdraw_decision' ? pendingDecision : decisionOf({})], available_decision_ids: [], limit: 100 });
+    actOnDisasterDecision.mockResolvedValue(decisionOf({}));
+    actOnDisasterWindowEndProposal.mockResolvedValue(windowOf({}));
+    page();
+    if (kind === 'withdraw_decision') fireEvent.click(await screen.findByTestId('disaster-decision-withdraw'));
+    else if (kind === 'revoke_decision') {
+      fireEvent.change(await screen.findByTestId('disaster-decision-revoke-reason'), { target: { value: 'The Panel lifted its decision.' } });
+      fireEvent.click(screen.getByTestId('disaster-decision-revoke'));
+    } else fireEvent.click(await screen.findByTestId('disaster-window-withdraw-end'));
+    await waitFor(() => expect(screen.getByTestId('disaster-window-notice')).toHaveTextContent(words));
   });
 });

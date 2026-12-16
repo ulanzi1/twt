@@ -27,16 +27,19 @@ import { confirmDisasterWindow, disasterCommitLockKey, proposeDisasterWindow, re
 import { memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import type { ClaimId, CycleFreezeCommitId, PariwarId } from '../../../src/ids/index.js';
 import { claimAt } from '../claim/_one-payment-fixtures.js';
-import { CARRIERS, TRUSTEES, recordLiveDecision } from './_fixtures.js';
+import { privateActors, recordLiveDecision } from './_fixtures.js';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
 const hasDatabase = Boolean(DATABASE_URL);
 const TRUSTEE = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
-const [ALICE, BOB] = CARRIERS;
 
 describe.skipIf(!hasDatabase)('disaster-window throttle — two-connection races (own-committing)', { timeout: 60000 }, () => {
   let pool: pg.Pool;
   const pariwars: string[] = [];
+  // PRIVATE accounts (fresh ids) — see `_fixtures.ts` `privateActors`: this file commits its `users` rows and sweeps them below, which on the
+  // shared fixed ids races the other files' rolled-back inserts.
+  const actors = privateActors();
+  const [ALICE, BOB] = actors.carriers;
 
   beforeAll(() => {
     pool = new pg.Pool({ connectionString: DATABASE_URL, max: 6 });
@@ -63,7 +66,7 @@ describe.skipIf(!hasDatabase)('disaster-window throttle — two-connection races
       // Story 14.1a — the seeded actors' `users` rows, once no grant (of any spec) references them.
       await admin.query(
         `DELETE FROM users u WHERE u.id::text = ANY($1) AND NOT EXISTS (SELECT 1 FROM role_grants g WHERE g.user_id = u.id)`,
-        [[...CARRIERS, ...TRUSTEES]],
+        [[...actors.carriers, ...actors.trustees]],
       );
       await admin.query('COMMIT');
     } catch (e) {
@@ -127,7 +130,7 @@ describe.skipIf(!hasDatabase)('disaster-window throttle — two-connection races
   }
 
   async function proposeOnly(pid: PariwarId, cap: number) {
-    const decision = await onOwnTx(pid, (c) => recordLiveDecision(bindScopedDb(c), pid));
+    const decision = await onOwnTx(pid, (c) => recordLiveDecision(bindScopedDb(c), pid, { actors }));
     return onOwnTx(pid, async (c) => {
       const db = bindScopedDb(c);
       return proposeDisasterWindow(db, {

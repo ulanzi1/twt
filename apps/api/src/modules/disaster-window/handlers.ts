@@ -315,8 +315,22 @@ function decisionIdOf(request: FastifyRequest): string {
   return (request.params as { decisionId: string }).decisionId.toLowerCase();
 }
 
-/** A body instant (types-only `z.string()` in the contract): an unparseable one is `Invalid Date`, which the domain refuses as a 400. */
-function instantOf(v: string): Date {
+/**
+ * An ISO-8601 instant WITH an offset (`2026-12-20T09:30:00Z`, `…+05:30`) and a 4-digit year — the shape the responses carry. These
+ * instants decide when the Panel's recorded decision is in force, so a loose string is ⛔ read in the API server's local zone
+ * (`new Date("2026-12-20T00:00")`) or as a year-10000 `+010000-…` the response cannot serialize.
+ */
+const ISO_INSTANT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/;
+
+/**
+ * A body instant (types-only `z.string()` in the contract — a range failure in Zod would answer before the permission and step-up
+ * hooks). Anything that is not an offset-bearing ISO-8601 instant becomes `Invalid Date`, which the domain refuses as a 400.
+ */
+export function instantOf(v: string): Date {
+  if (!ISO_INSTANT_RE.test(v)) return new Date(Number.NaN);
+  // V8 rolls an impossible day over (`2026-02-31` ⇒ 3 March): a legal validity date is ⛔ silently moved — refuse it.
+  const [y, m, d] = v.slice(0, 10).split('-').map(Number) as [number, number, number];
+  if (new Date(Date.UTC(y, m - 1, d)).getUTCDate() !== d) return new Date(Number.NaN);
   return new Date(v);
 }
 
@@ -621,7 +635,7 @@ export function createDisasterWindowHandlers(deps: AppDeps) {
       const q = request.query as DisasterDecisionListQuery;
       const now = new Date();
       const rows = await disasterWindow.listDisasterDecisions(ctx.tx, ctx.pariwarId, q.limit);
-      const available = await disasterWindow.listLiveDisasterDecisions(ctx.tx, ctx.pariwarId, now);
+      const available = await disasterWindow.listLiveDisasterDecisions(ctx.tx, ctx.pariwarId, now, disasterWindow.DISASTER_DECISION_LIST_LIMIT_CAP);
       return {
         items: rows.map((d) => decisionDto(d, now)),
         available_decision_ids: available.map((d) => d.decisionId),

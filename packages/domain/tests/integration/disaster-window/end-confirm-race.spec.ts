@@ -25,7 +25,7 @@ import {
 } from '../../../src/disaster-window/index.js';
 import { pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import type { PariwarId } from '../../../src/ids/index.js';
-import { ALICE, BOB, CARRIERS, CAROL, TRUSTEES, declareWindow } from './_fixtures.js';
+import { declareWindow, privateActors } from './_fixtures.js';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
 const hasDatabase = Boolean(DATABASE_URL);
@@ -33,6 +33,10 @@ const hasDatabase = Boolean(DATABASE_URL);
 describe.skipIf(!hasDatabase)('the two-account end — two confirms of one proposal race (own-committing)', { timeout: 60000 }, () => {
   let pool: pg.Pool;
   const pariwars: string[] = [];
+  // PRIVATE accounts (fresh ids): this file COMMITS its `users` rows and sweeps them below — on the shared fixed ids that sweep races the
+  // other files' rolled-back `users` + `role_grants` inserts (`_fixtures.ts` `privateActors`).
+  const actors = privateActors();
+  const [ALICE, BOB, CAROL] = actors.carriers;
 
   beforeAll(() => {
     pool = new pg.Pool({ connectionString: DATABASE_URL, max: 4 });
@@ -55,7 +59,7 @@ describe.skipIf(!hasDatabase)('the two-account end — two confirms of one propo
       }
       await admin.query(
         `DELETE FROM users u WHERE u.id::text = ANY($1) AND NOT EXISTS (SELECT 1 FROM role_grants g WHERE g.user_id = u.id)`,
-        [[...CARRIERS, ...TRUSTEES]],
+        [[...actors.carriers, ...actors.trustees]],
       );
       await admin.query('COMMIT');
     } catch (e) {
@@ -117,7 +121,7 @@ describe.skipIf(!hasDatabase)('the two-account end — two confirms of one propo
   it('two concurrent confirms of ONE end proposal (by two different carriers) ⇒ exactly one ends the window; the other is refused', async () => {
     const pid: PariwarId = toPariwarId(randomUUID());
     pariwars.push(pid);
-    const { window } = await onOwnTx(pid, (db) => declareWindow(db, pid));
+    const { window } = await onOwnTx(pid, (db) => declareWindow(db, pid, { actors }));
     const proposal = await onOwnTx(pid, (db) =>
       proposeDisasterWindowEnd(db, { pariwarId: pid, windowId: window.windowId, actorId: ALICE, actorDisplay: 'Alice', reason: 'The flood waters have gone down.' }),
     );

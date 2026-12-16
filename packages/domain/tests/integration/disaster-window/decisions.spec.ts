@@ -19,6 +19,7 @@ import {
   DisasterDecisionSelfConfirmError,
   DisasterDecisionStaleError,
   DisasterWindowDecisionNotLiveError,
+  DisasterWindowSignerDisplayMissingError,
   assertDecisionRecordable,
   confirmDisasterDecision,
   decisionMaxValidUntilSql,
@@ -352,6 +353,97 @@ describe.skipIf(!hasDatabase)('recorded Panel decisions — the DB backstops (li
     expect(dup?.constraint).toBe('pariwar_disaster_decisions_ref_uq');
   });
 
+  it('the decision instants stay inside the representable range (1970 … year 9999): a year-10000 or a pre-1970 instant is refused as invalid — ⛔ a response that cannot be written, ⛔ a raw Postgres range error', async () => {
+    const { tx, client } = getTx();
+    await enterAppScope(client, PARIWAR_A);
+    await seedDisasterActors(tx, PARIWAR_A);
+    const now = await readClockNow(tx);
+    const far = new Date('+010000-01-01T00:00:00Z');
+    const past = new Date('1969-12-31T23:59:59Z');
+    for (const [name, over, field] of [
+      ['year 10000 valid_from', { validFrom: far, validUntil: new Date(far.getTime() + 30 * DAY) }, 'valid_from'],
+      ['pre-1970 valid_from', { validFrom: past, validUntil: new Date(now.getTime() + DAY) }, 'valid_from'],
+      ['year 10000 valid_until', { validUntil: far }, 'valid_until'],
+      ['an invalid instant', { validFrom: new Date(Number.NaN) }, 'valid_from'],
+    ] as const) {
+      const e = await record(tx, PARIWAR_A, TRUSTEE_1, over).catch((x: unknown) => x);
+      expect(e, name).toBeInstanceOf(DisasterDecisionInvalidError);
+      expect((e as DisasterDecisionInvalidError).field, name).toBe(field);
+    }
+    await expect(record(tx, PARIWAR_A, TRUSTEE_1), 'control').resolves.toBeDefined();
+  });
+
+  it('a withdrawn or stale-closed decision frees its Panel reference (the same minute is recorded again); a pending, live or revoked one keeps it', async () => {
+    const { tx, client } = getTx();
+    await enterAppScope(client, PARIWAR_A);
+    await seedDisasterActors(tx, PARIWAR_A);
+    const keeps = (ref: string) => expect(record(tx, PARIWAR_A, TRUSTEE_1, { decisionRef: ref })).rejects.toBeInstanceOf(DisasterDecisionDuplicateRefError);
+    // A PENDING decision keeps its reference; a typo, WITHDRAWN, frees it.
+    const typo = await record(tx, PARIWAR_A, TRUSTEE_1, { decisionRef: 'Minute 14' });
+    await keeps('Minute 14');
+    await withdrawDisasterDecision(tx, { pariwarId: PARIWAR_A, decisionId: typo.decisionId, actorId: TRUSTEE_2, actorDisplay: displayOf(TRUSTEE_2) });
+    const again = await record(tx, PARIWAR_A, TRUSTEE_1, { decisionRef: 'Minute 14' });
+    expect(again.decisionId).not.toBe(typo.decisionId);
+    // A LIVE decision keeps it — and so does a REVOKED one (it took effect).
+    await confirmBy(tx, PARIWAR_A, again.decisionId, TRUSTEE_2);
+    await keeps('Minute 14');
+    await revokeDisasterDecision(tx, { pariwarId: PARIWAR_A, decisionId: again.decisionId, actorId: TRUSTEE_3, actorDisplay: 'T3', reason: 'Lifted by the Panel.' });
+    await keeps('Minute 14');
+    // STALE (8 days, never confirmed, not yet closed): the route's PRE-CHECK agrees with the act — the reference is free; the act then
+    // closes the old one `proposal_stale` and records the new; the old one reads `stale`, ⛔ `withdrawn`.
+    const old = await record(tx, PARIWAR_A, TRUSTEE_1, { decisionRef: 'Minute 15' });
+    await keeps('Minute 15'); // fresh: still held (control)
+    await client.query('RESET ROLE');
+    await client.query(`UPDATE pariwar_disaster_decisions SET recorded_at = recorded_at - interval '8 days' WHERE decision_id = $1`, [old.decisionId]);
+    await enterAppScope(client, PARIWAR_A);
+    const now = await readClockNow(tx);
+    await expect(
+      assertDecisionRecordable(
+        tx,
+        {
+          pariwarId: PARIWAR_A,
+          actorId: TRUSTEE_1,
+          actorDisplay: displayOf(TRUSTEE_1),
+          decisionRef: 'Minute 15',
+          maxMonthlyClaimCap: 10,
+          validFrom: new Date(now.getTime() - 60_000),
+          validUntil: new Date(now.getTime() + 200 * DAY),
+          summary: 'The Panel decided to pace collections after the flood.',
+        },
+        now,
+      ),
+    ).resolves.toBeUndefined();
+    const fresh = await record(tx, PARIWAR_A, TRUSTEE_1, { decisionRef: 'Minute 15' });
+    expect(fresh.decisionId).not.toBe(old.decisionId);
+    const closed = (await listDisasterDecisions(tx, PARIWAR_A)).find((x) => x.decisionId === old.decisionId)!;
+    expect(closed.withdrawReason).toBe('proposal_stale');
+    expect(closed.withdrawnByActorId).toBeNull();
+    expect(disasterDecisionStatusAt(closed, await readClockNow(tx))).toBe('stale');
+  });
+
+  it('checklist family 8 — the display-name snapshot FAILS CLOSED on every act: record, confirm, withdraw, revoke (the domain error, ⛔ a raw 23514)', async () => {
+    const { tx, client } = getTx();
+    await enterAppScope(client, PARIWAR_A);
+    await seedDisasterActors(tx, PARIWAR_A);
+    const missing = DisasterWindowSignerDisplayMissingError;
+    const pending = await record(tx, PARIWAR_A, TRUSTEE_1);
+    for (const blank of [null, '   ']) {
+      await expect(confirmDisasterDecision(tx, { pariwarId: PARIWAR_A, decisionId: pending.decisionId, actorId: TRUSTEE_2, actorDisplay: blank })).rejects.toBeInstanceOf(missing);
+      await expect(withdrawDisasterDecision(tx, { pariwarId: PARIWAR_A, decisionId: pending.decisionId, actorId: TRUSTEE_2, actorDisplay: blank })).rejects.toBeInstanceOf(missing);
+    }
+    const live = await confirmBy(tx, PARIWAR_A, pending.decisionId, TRUSTEE_2); // the pending one was untouched by the refusals (control)
+    for (const blank of [null, '   ']) {
+      await expect(
+        revokeDisasterDecision(tx, { pariwarId: PARIWAR_A, decisionId: live.decisionId, actorId: TRUSTEE_3, actorDisplay: blank, reason: 'Lifted by the Panel.' }),
+      ).rejects.toBeInstanceOf(missing);
+    }
+    await expect(record(tx, PARIWAR_A, TRUSTEE_1, { actorDisplay: null })).rejects.toBeInstanceOf(missing);
+    // Controls: the same acts with a name succeed.
+    await expect(
+      revokeDisasterDecision(tx, { pariwarId: PARIWAR_A, decisionId: live.decisionId, actorId: TRUSTEE_3, actorDisplay: 'T3', reason: 'Lifted by the Panel.' }),
+    ).resolves.toBeDefined();
+  });
+
   it('the guard (twt_app): a decision is born pending; every actor holds `trustee_panel` at THIS Pariwar; confirmed / withdrawn / revoked are set once — the owner is exempt', async () => {
     const { tx, client } = getTx();
     await enterAppScope(client, PARIWAR_A);
@@ -380,6 +472,13 @@ describe.skipIf(!hasDatabase)('recorded Panel decisions — the DB backstops (li
       expect(e?.code, set).toBe('23000');
       expect(e?.message, set).toMatch(/set once/);
     }
+    // The REVOKER's grant — the third clause of the same guard (a non-trustee revoke, as `twt_app`; the domain refuses it first, so only raw SQL reaches it).
+    const revokeAs = (actor: string) =>
+      `UPDATE pariwar_disaster_decisions SET revoked_at = clock_timestamp(), revoked_by_actor_id = '${actor}', revoked_by_display = 'X', revoke_reason = 'Lifted by the Panel.' WHERE decision_id = $1`;
+    const badRevoke = await tryInSavepoint(client, revokeAs(ALICE), [live.decisionId]);
+    expect(badRevoke?.code).toBe('23000');
+    expect(badRevoke?.message).toMatch(/only a trustee_panel account/);
+    expect(await tryInSavepoint(client, revokeAs(TRUSTEE_3), [live.decisionId]), 'control').toBeNull();
     await revokeDisasterDecision(tx, { pariwarId: PARIWAR_A, decisionId: live.decisionId, actorId: TRUSTEE_3, actorDisplay: 'T3', reason: 'Lifted by the Panel.' });
     const unrevoke = await tryInSavepoint(client, `UPDATE pariwar_disaster_decisions SET revoked_at = NULL, revoked_by_actor_id = NULL, revoked_by_display = NULL, revoke_reason = NULL WHERE decision_id = $1`, [live.decisionId]);
     expect(unrevoke?.code).toBe('23000');

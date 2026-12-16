@@ -17,6 +17,7 @@ import {
   DisasterWindowEndProposalNotOpenError,
   DisasterWindowEndProposalStaleError,
   DisasterWindowEndSameSignerError,
+  DisasterWindowSignerDisplayMissingError,
   DisasterWindowSignerNotPariwarAdminError,
   assertEndConfirmable,
   assertEndProposable,
@@ -30,7 +31,7 @@ import {
 import { memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import type { CycleFreezeCommitId, PariwarId } from '../../../src/ids/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { PARIWAR_A, PARIWAR_B, enterAppScope } from '../_helpers.js';
+import { PARIWAR_A, PARIWAR_B, enterAppRoleNoScope, enterAppScope } from '../_helpers.js';
 import { claimAt } from '../claim/_one-payment-fixtures.js';
 import { ALICE, BOB, CAROL, TRUSTEE_3, declareWindow, displayOf, seedGrant } from './_fixtures.js';
 
@@ -270,6 +271,81 @@ describe.skipIf(!hasDatabase)('the two-account end — the DB backstops (live DB
     expect((await tryInSavepoint(client, end, [w2.windowId]))?.code, 'another window\'s confirmed proposal').toBe('23000');
     await client.query('RESET ROLE');
     expect(await tryInSavepoint(client, end, [w2.windowId]), 'the owner is exempt').toBeNull();
+  });
+
+  it('AC1 (f) — the early-end backstop fires on ANY move into `ended_early`: an `expired` close re-labelled `ended_early` needs the confirmed proposal too', async () => {
+    const { tx, client } = getTx();
+    await enterAppScope(client, PARIWAR_A);
+    const { window: w } = await declareWindow(tx, PARIWAR_A);
+    // Step 1 — an app-role close as `expired` (needs no proposal); step 2 — re-label it `ended_early` with the actor and the note.
+    const expire = `UPDATE pariwar_disaster_windows SET ended_at = clock_timestamp(), end_reason = 'expired' WHERE window_id = $1`;
+    const relabel = `UPDATE pariwar_disaster_windows SET end_reason = 'ended_early', ended_by_actor_id = '${BOB}', end_note = '${REASON}' WHERE window_id = $1`;
+    await client.query('SAVEPOINT relabel_a');
+    await client.query(expire, [w.windowId]);
+    const sneaky = await tryInSavepoint(client, relabel, [w.windowId]);
+    expect(sneaky?.code).toBe('23000');
+    expect(sneaky?.message).toMatch(/pariwar_disaster_windows_end_check/);
+    await client.query('ROLLBACK TO SAVEPOINT relabel_a');
+    // Control — the same two steps with a CONFIRMED proposal of that window pass.
+    const p = await proposeEnd(tx, PARIWAR_A, w.windowId);
+    await client.query(`UPDATE pariwar_disaster_window_end_proposals SET confirmed_by_actor_id = '${BOB}', confirmed_by_display = 'B', confirmed_at = clock_timestamp() WHERE proposal_id = $1`, [p.proposalId]);
+    await client.query('SAVEPOINT relabel_b');
+    await client.query(expire, [w.windowId]);
+    expect(await tryInSavepoint(client, relabel, [w.windowId]), 'control — confirmed').toBeNull();
+    await client.query('ROLLBACK TO SAVEPOINT relabel_b');
+  });
+
+  it('RLS — the end proposals fail closed with the scope CLEARED, and across tenants (read, INSERT, UPDATE); the control passes under the owning scope', async () => {
+    const { tx, client } = getTx();
+    await enterAppScope(client, PARIWAR_A);
+    const { window: w } = await declareWindow(tx, PARIWAR_A);
+    const p = await proposeEnd(tx, PARIWAR_A, w.windowId);
+    const count = async () => Number((await client.query<{ n: string }>('SELECT count(*) AS n FROM pariwar_disaster_window_end_proposals')).rows[0]!.n);
+    expect(await count(), 'control — A sees its own').toBeGreaterThanOrEqual(1);
+    await enterAppScope(client, PARIWAR_B);
+    expect(await count(), 'B sees none of A\'s').toBe(0);
+    await client.query('RESET ROLE');
+    await client.query("SELECT set_config('app.pariwar_id', '', true)");
+    await enterAppRoleNoScope(client);
+    expect(await count(), 'no scope sees none').toBe(0);
+    // An INSERT with no scope is refused — fail-closed (the BEFORE guard answers first: RLS hides every grant, so no proposer holds one).
+    const noScope = await tryInSavepoint(client, INS_P, [w.windowId, PARIWAR_A, ALICE, 'A', REASON]);
+    expect(noScope?.code).toBe('23000');
+    // Cross-tenant: scope B can neither write a proposal naming A nor UPDATE A's (the write policy's USING hides the row — 0 rows).
+    await client.query('RESET ROLE');
+    await enterAppScope(client, PARIWAR_B);
+    expect((await tryInSavepoint(client, INS_P, [w.windowId, PARIWAR_A, ALICE, 'A', REASON]))?.code).toBe('23000');
+    const upd = await client.query(
+      `UPDATE pariwar_disaster_window_end_proposals SET withdrawn_at = clock_timestamp(), withdraw_reason = 'proposal_stale' WHERE proposal_id = $1`,
+      [p.proposalId],
+    );
+    expect(upd.rowCount).toBe(0);
+    // Control: under A's own scope the same UPDATE reaches the row (and the withdrawal is rolled back with the savepoint).
+    await client.query('RESET ROLE');
+    await enterAppScope(client, PARIWAR_A);
+    await client.query('SAVEPOINT ctl');
+    const ctl = await client.query(
+      `UPDATE pariwar_disaster_window_end_proposals SET withdrawn_at = clock_timestamp(), withdraw_reason = 'proposal_stale' WHERE proposal_id = $1`,
+      [p.proposalId],
+    );
+    expect(ctl.rowCount, 'control').toBe(1);
+    await client.query('ROLLBACK TO SAVEPOINT ctl');
+  });
+
+  it('checklist family 8 — the display-name snapshot FAILS CLOSED on every end act: propose, confirm, withdraw (the domain error, ⛔ a raw 23514)', async () => {
+    const { tx, client } = getTx();
+    await enterAppScope(client, PARIWAR_A);
+    const { window: w } = await declareWindow(tx, PARIWAR_A);
+    const missing = DisasterWindowSignerDisplayMissingError;
+    for (const blank of [null, '   ']) {
+      await expect(proposeDisasterWindowEnd(tx, { pariwarId: PARIWAR_A, windowId: w.windowId, actorId: ALICE, actorDisplay: blank, reason: REASON })).rejects.toBeInstanceOf(missing);
+    }
+    const p = await proposeEnd(tx, PARIWAR_A, w.windowId); // the refusals wrote nothing (control)
+    for (const blank of [null, '   ']) {
+      await expect(confirmDisasterWindowEnd(tx, { pariwarId: PARIWAR_A, proposalId: p.proposalId, actorId: BOB, actorDisplay: blank })).rejects.toBeInstanceOf(missing);
+      await expect(withdrawDisasterWindowEnd(tx, { pariwarId: PARIWAR_A, proposalId: p.proposalId, actorId: CAROL, actorDisplay: blank })).rejects.toBeInstanceOf(missing);
+    }
+    await expect(confirmEnd(tx, PARIWAR_A, p.proposalId)).resolves.toBeDefined(); // still open after the refusals
   });
 
   it('the write ORDER is load-bearing: closing the window BEFORE marking the proposal confirmed is refused (23000)', async () => {

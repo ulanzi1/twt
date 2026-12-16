@@ -65,6 +65,8 @@ export const DISASTER_WINDOW_STEP_UP_CONTEXT = 'disaster_window_declare';
 type Act = Parameters<ReturnType<typeof useDisasterWindowAct>['mutate']>[0];
 
 const STEP_UP_CODE = 'auth.step_up_required';
+/** The code the permission hook's 403 carries (`AUTHORIZATION_DENIED_CODE`) — the ONLY 403 that means "this account does not hold the act's key". */
+const DENIED_CODE = 'authz.forbidden';
 const isStepUp = (err: unknown): boolean => err instanceof ApiError && err.code === STEP_UP_CODE;
 
 const DECISION_ACTS = new Set(['record_decision', 'confirm_decision', 'withdraw_decision', 'revoke_decision']);
@@ -72,9 +74,9 @@ const DECISION_ACTS = new Set(['record_decision', 'confirm_decision', 'withdraw_
 function errorWords(error: unknown, act?: Act | null): string | undefined {
   if (!error) return undefined;
   if (error instanceof ApiError) {
-    // A plain 403 on a WRITE (⛔ the step-up signal): the account does not hold this act's key here — say whose act it is (DL6 A: the
-    // controls are shown inside the Pariwar; the server's 403 is the gate).
-    if (error.status === 403 && error.code !== STEP_UP_CODE && act) return DECISION_ACTS.has(act.kind) ? t.panelOnly : t.carriersOnly;
+    // The permission hook's 403 on a WRITE (⛔ the step-up signal, ⛔ any other 403 — a bad origin is not a role problem): the account does
+    // not hold this act's key here — say whose act it is (DL6 A: the controls are shown inside the Pariwar; the server's 403 is the gate).
+    if (error.status === 403 && error.code === DENIED_CODE && act) return DECISION_ACTS.has(act.kind) ? t.panelOnly : t.carriersOnly;
     return t.errors[error.code] ?? error.message;
   }
   return error instanceof Error ? error.message : undefined;
@@ -105,7 +107,12 @@ export function indiaLocalToIso(value: string): string | null {
 const EMPTY_FORM = { label: '', cap: '', months: '3', startsAt: '', reason: '', decisionId: '' };
 
 /** The first problem with the propose form, or null — checked BEFORE the step-up round trip (the server checks again). */
-export function proposeProblem(f: typeof EMPTY_FORM, now: number = Date.now()): string | null {
+export function proposeProblem(
+  f: typeof EMPTY_FORM,
+  now: number = Date.now(),
+  /** The decision the window would rest on, when known — its cap and its end bound the window (else the server refuses AFTER the OTP). */
+  decision?: Pick<DisasterDecisionResponse, 'max_monthly_claim_cap' | 'valid_until'>,
+): string | null {
   const label = codePoints(f.label);
   if (label < DISASTER_WINDOW_FORM_LABEL_MIN || label > DISASTER_WINDOW_FORM_LABEL_MAX) return t.problems.label;
   const cap = Number(f.cap);
@@ -131,6 +138,12 @@ export function proposeProblem(f: typeof EMPTY_FORM, now: number = Date.now()): 
   const reason = codePoints(f.reason);
   if (reason < DISASTER_WINDOW_FORM_REASON_MIN || reason > DISASTER_WINDOW_FORM_REASON_MAX) return t.problems.reason;
   if (f.decisionId === '') return t.problems.decision;
+  if (decision !== undefined) {
+    if (cap > decision.max_monthly_claim_cap) return t.problems.capOverDecision(decision.max_monthly_claim_cap);
+    const startIso = f.startsAt === '' ? null : indiaLocalToIso(f.startsAt);
+    const start = startIso === null ? now : Date.parse(startIso);
+    if (addIstMonths(start, months) > Date.parse(decision.valid_until)) return t.problems.outlastsDecision;
+  }
   return null;
 }
 
@@ -150,7 +163,7 @@ export function addIstMonths(ms: number, n: number): number {
 const EMPTY_RECORD = { ref: '', cap: '', from: '', until: '', summary: '' };
 
 /** The first problem with the record-a-decision form, or null — checked BEFORE the step-up round trip (the server checks again). */
-export function recordProblem(f: typeof EMPTY_RECORD): string | null {
+export function recordProblem(f: typeof EMPTY_RECORD, now: number = Date.now()): string | null {
   const ref = codePoints(f.ref);
   if (ref < DISASTER_DECISION_FORM_REF_MIN || ref > DISASTER_DECISION_FORM_REF_MAX) return t.problems.ref;
   const cap = Number(f.cap);
@@ -159,6 +172,9 @@ export function recordProblem(f: typeof EMPTY_RECORD): string | null {
   if (from === null) return t.problems.from;
   const until = indiaLocalToIso(f.until);
   if (until === null || Date.parse(until) <= Date.parse(from)) return t.problems.until;
+  // What the server refuses on the dates (`validateDisasterDecision`): an instant before 1970, and an end that is already past.
+  if (Date.parse(from) < 0 || Date.parse(until) < 0) return t.problems.dates1970;
+  if (Date.parse(until) <= now) return t.problems.untilPast;
   const max = addIstMonths(Date.parse(from) + DISASTER_DECISION_FORM_PERIOD_LEAD_DAYS * 86_400_000, DISASTER_DECISION_FORM_PERIOD_MONTHS_MAX);
   if (Date.parse(until) > max) return t.problems.untilFar;
   const summary = codePoints(f.summary);
@@ -269,35 +285,54 @@ export function DisasterWindowPage({ pariwarId }: { pariwarId: string }): ReactE
   // Story 14.1a: a trustee holds no `disaster.declare` (the windows read is a 403) but reads the decisions — the page then shows the
   // decisions only; ⛔ "no access" unless BOTH reads are refused.
   const windowsForbidden = windows.isError && windows.data === undefined && is403(windows.error);
-  const decisionsForbidden = decisions.isError && decisions.data === undefined && is403(decisions.error);
-  if (windowsForbidden && (decisionsForbidden || (decisions.isError && decisions.data === undefined))) return <p role="alert">{t.noAccess}</p>;
-  if (windows.isError && windows.data === undefined && !windowsForbidden) return <p role="alert">{t.loadError}</p>;
+  const decisionsFailed = decisions.isError && decisions.data === undefined;
+  const decisionsForbidden = decisionsFailed && is403(decisions.error);
+  // "No access" ONLY when BOTH reads are refused (403); a read that FAILED (5xx, network) is a load error, ⛔ a statement about access.
+  if (windowsForbidden && decisionsForbidden) return <p role="alert">{t.noAccess}</p>;
+  if (windows.isError && windows.data === undefined && (!windowsForbidden || decisionsFailed)) return <p role="alert">{t.loadError}</p>;
   const showWindows = !windowsForbidden;
   const items = windows.data?.items ?? [];
   const decisionItems = decisions.data?.items ?? [];
+  const myId = session.data?.userId?.toLowerCase();
   const available = (decisions.data?.available_decision_ids ?? [])
     .map((id) => decisionItems.find((d) => d.decision_id === id))
     .filter((d): d is DisasterDecisionResponse => d !== undefined);
-  // Exactly one decision a window can rest on ⇒ it is the one (the form says which); several ⇒ the admin picks.
-  const pickedDecision = form.decisionId !== '' ? form.decisionId : available.length === 1 ? available[0]!.decision_id : '';
-  const myId = session.data?.userId?.toLowerCase();
+  // The decisions THIS account may put a window on: not one it recorded or confirmed (the server's N3 — `recorder_cannot_sign` — would
+  // refuse it AFTER the OTP). An unresolved session leaves them all in (the server is the backstop).
+  const signable = available.filter(
+    (d) => myId === undefined || (d.recorded_by_actor_id.toLowerCase() !== myId && d.confirmed_by_actor_id?.toLowerCase() !== myId),
+  );
+  // Exactly one decision a window can rest on ⇒ it is the one (the form says which); several ⇒ the admin picks. A picked decision that is
+  // no longer offered (revoked, taken by another window, past its dates) is ⛔ sent: the form falls back as if nothing were picked.
+  const pickedDecision = signable.some((d) => d.decision_id === form.decisionId)
+    ? form.decisionId
+    : signable.length === 1
+      ? signable[0]!.decision_id
+      : '';
+  const pickedRow = signable.find((d) => d.decision_id === pickedDecision);
   const pending = items.find((w) => w.status === 'pending');
   const stale = items.find((w) => w.status === 'stale');
   const inForce = items.filter((w) => w.status === 'active' || w.status === 'scheduled');
   const showActError = act.isError && !isStepUp(act.error);
   const recordIssue = recordProblem(record);
+  // The message shows as soon as ANY field is touched (a dates-only slip disables Record — in silence — otherwise).
+  const showRecordIssue = recordIssue !== null && Object.values(record).some((v) => v !== '');
 
   const proposerOf = (w: DisasterWindowResponse): string | undefined => w.signatures.find((s) => s.role === 'proposer')?.signer_actor_id.toLowerCase();
   const proposerName = (w: DisasterWindowResponse): string => w.signatures.find((s) => s.role === 'proposer')?.signer_display ?? '—';
 
-  const problem = proposeProblem({ ...form, decisionId: pickedDecision });
+  const problem = proposeProblem({ ...form, decisionId: pickedDecision }, Date.now(), pickedRow);
+  const showProblem = problem !== null && (form.label !== '' || form.cap !== '' || form.reason !== '' || form.startsAt !== '');
   const endOk = reasonOk(endReason, DISASTER_WINDOW_FORM_REASON_MIN, DISASTER_WINDOW_FORM_REASON_MAX);
 
   const card = (w: DisasterWindowResponse, kind: 'pending' | 'stale'): ReactElement => {
     const proposer = proposerOf(w);
     // Confirm is offered ONLY when we KNOW who is signed in AND who proposed, and they differ — an unresolved session or a card with
     // no proposer signature is ⛔ "somebody else" (the server's same_signer 409 is the backstop, ⛔ the only guard).
-    const canConfirm = kind === 'pending' && myId !== undefined && proposer !== undefined && proposer !== myId;
+    const restsOnMine =
+      myId !== undefined &&
+      decisionItems.some((d) => d.decision_id === w.decision_id && (d.recorded_by_actor_id.toLowerCase() === myId || d.confirmed_by_actor_id?.toLowerCase() === myId));
+    const canConfirm = kind === 'pending' && myId !== undefined && proposer !== undefined && proposer !== myId && !restsOnMine;
     const isOwn = kind === 'pending' && myId !== undefined && proposer !== undefined && proposer === myId;
     return (
       <section aria-label={t.pending.heading} className="rounded border p-4" data-testid={kind === 'pending' ? 'disaster-window-pending' : 'disaster-window-stale'}>
@@ -323,6 +358,10 @@ export function DisasterWindowPage({ pariwarId }: { pariwarId: string }): ReactE
           >
             {t.pending.confirm}
           </button>
+        ) : kind === 'pending' && restsOnMine && proposer !== myId ? (
+          <p className="text-sm" data-testid="disaster-window-rests-on-mine">
+            {t.pending.restsOnMine}
+          </p>
         ) : (
           <p className="text-sm opacity-70" data-testid="disaster-window-identity-unknown">
             {t.pending.identityUnknown}
@@ -379,6 +418,34 @@ export function DisasterWindowPage({ pariwarId }: { pariwarId: string }): ReactE
     );
   };
 
+  /** The propose-to-end form of an in-force window (ending takes two accounts: this is the FIRST). */
+  const endForm = (w: DisasterWindowResponse): ReactElement => (
+    <div key={w.window_id} className="mt-2 flex flex-col gap-1">
+      <p className="text-xs opacity-70">{t.active.endHint}</p>
+      <div className="flex items-end gap-2">
+        <label className="flex flex-col text-xs">
+          <span className="opacity-70">{t.active.endReason}</span>
+          <input
+            className="rounded border px-2 py-1 text-sm"
+            value={endReason}
+            onChange={(e) => setEndReason(e.target.value)}
+            data-testid="disaster-window-end-reason"
+          />
+        </label>
+        <button
+          type="button"
+          className="rounded border px-3 py-1 text-sm disabled:opacity-50"
+          disabled={busy || !endOk}
+          onClick={() => run({ kind: 'propose_end', windowId: w.window_id, reason: endReason.trim() })}
+          data-testid="disaster-window-propose-end"
+        >
+          {t.active.proposeEnd}
+        </button>
+        {endReason.trim() !== '' && !endOk && <span className="text-xs opacity-70">{t.problems.endReason}</span>}
+      </div>
+    </div>
+  );
+
   /** Story 14.1a — the Pariwar's recorded Trustee Panel decisions; the Panel's own controls (the server's 403 is the gate — DL6 A). */
   const decisionsPanel = (): ReactElement => (
     <section aria-label={t.decisions.heading} className="rounded border p-4" data-testid="disaster-decisions">
@@ -415,6 +482,7 @@ export function DisasterWindowPage({ pariwarId }: { pariwarId: string }): ReactE
                         className="rounded bg-black px-3 py-1 text-xs text-white disabled:opacity-50"
                         disabled={busy}
                         onClick={() => run({ kind: 'confirm_decision', decisionId: d.decision_id })}
+                        aria-label={`${t.decisions.confirm}: ${d.decision_ref}`}
                         data-testid="disaster-decision-confirm"
                       >
                         {t.decisions.confirm}
@@ -425,6 +493,7 @@ export function DisasterWindowPage({ pariwarId }: { pariwarId: string }): ReactE
                       className="rounded border px-3 py-1 text-xs disabled:opacity-50"
                       disabled={busy}
                       onClick={() => run({ kind: 'withdraw_decision', decisionId: d.decision_id })}
+                      aria-label={`${t.decisions.withdraw}: ${d.decision_ref}`}
                       data-testid="disaster-decision-withdraw"
                     >
                       {t.decisions.withdraw}
@@ -437,6 +506,7 @@ export function DisasterWindowPage({ pariwarId }: { pariwarId: string }): ReactE
                     className="mt-1 rounded border px-3 py-1 text-xs disabled:opacity-50"
                     disabled={busy}
                     onClick={() => run({ kind: 'withdraw_decision', decisionId: d.decision_id })}
+                    aria-label={`${t.decisions.withdraw}: ${d.decision_ref}`}
                     data-testid="disaster-decision-withdraw"
                   >
                     {t.decisions.withdraw}
@@ -452,6 +522,7 @@ export function DisasterWindowPage({ pariwarId }: { pariwarId: string }): ReactE
                           className="rounded border px-2 py-1 text-sm"
                           value={reason}
                           onChange={(e) => setRevokeReasons((r) => ({ ...r, [d.decision_id]: e.target.value }))}
+                          aria-label={`${t.decisions.revokeReason}: ${d.decision_ref}`}
                           data-testid="disaster-decision-revoke-reason"
                         />
                       </label>
@@ -460,6 +531,7 @@ export function DisasterWindowPage({ pariwarId }: { pariwarId: string }): ReactE
                         className="rounded border px-3 py-1 text-xs disabled:opacity-50"
                         disabled={busy || !revokeOk}
                         onClick={() => run({ kind: 'revoke_decision', decisionId: d.decision_id, reason: reason.trim() })}
+                        aria-label={`${t.decisions.revoke}: ${d.decision_ref}`}
                         data-testid="disaster-decision-revoke"
                       >
                         {t.decisions.revoke}
@@ -520,12 +592,18 @@ export function DisasterWindowPage({ pariwarId }: { pariwarId: string }): ReactE
           <span className="opacity-70">{t.record.summary}</span>
           <textarea className="rounded border px-2 py-1 text-sm" value={record.summary} onChange={(e) => setRecord({ ...record, summary: e.target.value })} data-testid="disaster-decision-summary" />
         </label>
-        {recordIssue !== null && (record.ref !== '' || record.cap !== '' || record.summary !== '') && (
-          <p className="text-xs opacity-70" data-testid="disaster-decision-problem">
+        {showRecordIssue && (
+          <p id="disaster-decision-problem" className="text-xs opacity-70" data-testid="disaster-decision-problem">
             {recordIssue}
           </p>
         )}
-        <button type="submit" className="w-fit rounded bg-black px-3 py-1 text-sm text-white disabled:opacity-50" disabled={busy || recordIssue !== null} data-testid="disaster-decision-record">
+        <button
+          type="submit"
+          className="w-fit rounded bg-black px-3 py-1 text-sm text-white disabled:opacity-50"
+          disabled={busy || recordIssue !== null}
+          aria-describedby={showRecordIssue ? 'disaster-decision-problem' : undefined}
+          data-testid="disaster-decision-record"
+        >
           {t.record.submit}
         </button>
       </form>
@@ -565,32 +643,13 @@ export function DisasterWindowPage({ pariwarId }: { pariwarId: string }): ReactE
               {t.active.endsAtBy[w.end_reason ?? 'ended_early'] ?? t.active.endsAt} {when(w.ended_at)}.
             </p>
           ) : w.end_proposal !== null && w.end_proposal.status !== 'confirmed' ? (
-            endCard(w, w.end_proposal)
+            <>
+              {endCard(w, w.end_proposal)}
+              {/* A STALE proposal can no longer be confirmed: the copy says "or propose the end again", so the form stays (the server's next propose closes it). */}
+              {w.end_proposal.status === 'stale' && endForm(w)}
+            </>
           ) : (
-            <div className="mt-2 flex flex-col gap-1">
-              <p className="text-xs opacity-70">{t.active.endHint}</p>
-              <div className="flex items-end gap-2">
-                <label className="flex flex-col text-xs">
-                  <span className="opacity-70">{t.active.endReason}</span>
-                  <input
-                    className="rounded border px-2 py-1 text-sm"
-                    value={endReason}
-                    onChange={(e) => setEndReason(e.target.value)}
-                    data-testid="disaster-window-end-reason"
-                  />
-                </label>
-                <button
-                  type="button"
-                  className="rounded border px-3 py-1 text-sm disabled:opacity-50"
-                  disabled={busy || !endOk}
-                  onClick={() => run({ kind: 'propose_end', windowId: w.window_id, reason: endReason.trim() })}
-                  data-testid="disaster-window-propose-end"
-                >
-                  {t.active.proposeEnd}
-                </button>
-                {endReason.trim() !== '' && !endOk && <span className="text-xs opacity-70">{t.problems.endReason}</span>}
-              </div>
-            </div>
+            endForm(w)
           )}
         </section>
       ))}
@@ -620,9 +679,18 @@ export function DisasterWindowPage({ pariwarId }: { pariwarId: string }): ReactE
               });
             }}
           >
-            {available.length === 0 ? (
+            {decisionsFailed ? (
+              // A decisions read that FAILED is ⛔ "none in force" — say it could not be read.
+              <p role="alert" className="text-sm" data-testid="disaster-window-decisions-error">
+                {t.decisions.loadError}
+              </p>
+            ) : available.length === 0 ? (
               <p className="text-sm" data-testid="disaster-window-no-decision">
                 {t.propose.noDecision}
+              </p>
+            ) : signable.length === 0 ? (
+              <p className="text-sm" data-testid="disaster-window-own-decisions-only">
+                {t.propose.ownDecisionsOnly}
               </p>
             ) : (
               <label className="flex flex-col text-xs">
@@ -633,8 +701,8 @@ export function DisasterWindowPage({ pariwarId }: { pariwarId: string }): ReactE
                   onChange={(e) => setForm({ ...form, decisionId: e.target.value })}
                   data-testid="disaster-window-decision"
                 >
-                  {available.length > 1 && <option value="">—</option>}
-                  {available.map((d) => (
+                  {signable.length > 1 && <option value="">—</option>}
+                  {signable.map((d) => (
                     <option key={d.decision_id} value={d.decision_id}>
                       {t.propose.decisionOption(d.decision_ref, d.max_monthly_claim_cap, when(d.valid_until))}
                     </option>
@@ -684,12 +752,18 @@ export function DisasterWindowPage({ pariwarId }: { pariwarId: string }): ReactE
               <span className="opacity-70">{t.propose.reason}</span>
               <textarea className="rounded border px-2 py-1 text-sm" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} data-testid="disaster-window-reason" />
             </label>
-            {problem !== null && (form.label !== '' || form.cap !== '' || form.reason !== '') && (
-              <p className="text-xs opacity-70" data-testid="disaster-window-problem">
+            {showProblem && (
+              <p id="disaster-window-problem" className="text-xs opacity-70" data-testid="disaster-window-problem">
                 {problem}
               </p>
             )}
-            <button type="submit" className="w-fit rounded bg-black px-3 py-1 text-sm text-white disabled:opacity-50" disabled={busy || problem !== null} data-testid="disaster-window-propose">
+            <button
+              type="submit"
+              className="w-fit rounded bg-black px-3 py-1 text-sm text-white disabled:opacity-50"
+              disabled={busy || problem !== null}
+              aria-describedby={showProblem ? 'disaster-window-problem' : undefined}
+              data-testid="disaster-window-propose"
+            >
               {t.propose.submit}
             </button>
           </form>
@@ -782,7 +856,7 @@ export function DisasterWindowPage({ pariwarId }: { pariwarId: string }): ReactE
               <li key={w.window_id} className="text-sm" data-testid="disaster-window-history-row">
                 {w.disaster_label} — {t.status[w.status] ?? w.status} · {t.active.cap} {w.monthly_claim_cap}/month ·{' '}
                 {w.signatures.map((s) => s.signer_display).join(', ')}
-                {w.end_proposal?.status === 'confirmed' && w.end_proposal.confirmed_by_display !== null && (
+                {w.end_reason === 'ended_early' && w.end_proposal?.status === 'confirmed' && w.end_proposal.confirmed_by_display !== null && (
                   <> · {t.active.endedBy(w.end_proposal.proposed_by_display, w.end_proposal.confirmed_by_display)}</>
                 )}
               </li>

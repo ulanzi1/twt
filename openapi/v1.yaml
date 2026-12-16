@@ -17859,7 +17859,7 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
     get:
       summary: List the Pariwar's disaster windows (newest first; bounded)
-      description: "The history: every proposal with its status and signatures. Requires disaster.declare at pariwar scope."
+      description: "The history: every proposal with its status and signatures. Requires disaster.declare OR disaster.record_decision at pariwar scope."
       tags: *a106
       parameters:
         - schema:
@@ -17889,7 +17889,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "403":
-          description: Forbidden — requires disaster.declare at pariwar scope
+          description: Forbidden — requires disaster.declare or disaster.record_decision at pariwar scope
           content:
             application/json:
               schema:
@@ -18154,7 +18154,7 @@ paths:
   /api/v1/p/{pariwarId}/admin/disaster-decisions:
     post:
       summary: Record a Trustee Panel decision a disaster window can rest on (the first of two trustees; audited)
-      description: "Records the Panel's decision: its own reference (1–64), the most families a month (1–500), the dates it holds (valid_until at most 30 days and 12 months after valid_from) and a summary (10–2000). Pending until another trustee confirms it; unconfirmed after 7 days it can no longer be confirmed. The Trustee Panel records its own decision: one trustee account records it and ANOTHER confirms it; only a confirmed decision, inside its dates and not revoked, is in force. Requires disaster.record_decision at pariwar scope (the Trustee Panel) and a fresh step-up (disaster_window_declare); a Super Admin holds the key but is refused (409 disaster_decision.not_trustee). Audited."
+      description: "Records the Panel's decision: its own reference (1–64), the most families a month (1–500), the dates it holds (valid_from and valid_until are ISO-8601 instants with a time zone; valid_until is at most 12 calendar months, in India time, after the date 30 days after valid_from) and a summary (10–2000). Pending until another trustee confirms it; unconfirmed after 7 days it can no longer be confirmed. The Trustee Panel records its own decision: one trustee account records it and ANOTHER confirms it; only a confirmed decision, inside its dates and not revoked, is in force. Requires disaster.record_decision at pariwar scope (the Trustee Panel) and a fresh step-up (disaster_window_declare); a Super Admin holds the key but is refused (409 disaster_decision.not_trustee). Audited."
       tags: *a106
       parameters:
         - schema:
@@ -18202,7 +18202,7 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
     get:
       summary: List the Pariwar's recorded Panel decisions (newest first; bounded)
-      description: Every recorded decision with its status, and `available_decision_ids` — the decisions a window can rest on now (in force, and resting no other window). Requires disaster.declare OR disaster.record_decision at pariwar scope.
+      description: Every recorded decision with its status, and `available_decision_ids` — the decisions a window can rest on now (in force, and resting no other window; drawn from the Pariwar's newest 100 confirmed decisions, not only the page returned). Requires disaster.declare OR disaster.record_decision at pariwar scope.
       tags: *a106
       parameters:
         - schema:
@@ -18225,6 +18225,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DisasterDecisionListResponse"
+        "400":
+          description: The limit is out of range (1 … 100)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Authentication required
           content:
@@ -18281,7 +18287,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: Self-confirm (disaster_decision.self_confirm), not pending (not_pending), stale (stale), not a trustee here (not_trustee), or no display name
+          description: Self-confirm (disaster_decision.self_confirm), not pending (not_pending), stale (stale), not a trustee here (not_trustee), or the signed-in admin has no display name (disaster_window.display_name_missing)
           content:
             application/json:
               schema:
@@ -18330,7 +18336,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: Not pending (disaster_decision.not_pending), not a trustee here (not_trustee), or no display name
+          description: Not pending (disaster_decision.not_pending), not a trustee here (not_trustee), or the signed-in admin has no display name (disaster_window.display_name_missing)
           content:
             application/json:
               schema:
@@ -18391,7 +18397,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: Not a confirmed, un-revoked decision (disaster_decision.not_revocable), not a trustee here (not_trustee), or no display name
+          description: Not a confirmed, un-revoked decision (disaster_decision.not_revocable), not a trustee here (not_trustee), or the signed-in admin has no display name (disaster_window.display_name_missing)
           content:
             application/json:
               schema:

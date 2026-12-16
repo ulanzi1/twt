@@ -208,7 +208,13 @@ describe.skipIf(!hasDatabase)('Story 14.1 / 14.1a — the disaster-window admin 
     expect(read.statusCode).toBe(200);
     expect(read.json()).toMatchObject({ items: [{ decision_id: d.decision_id, status: 'live' }], available_decision_ids: [d.decision_id], limit: 5 });
     // The Panel reads its own list too (either key admits the GET).
+    // ⭐ SILENT: the Panel's account holds `disaster.record_decision`, ⛔ `disaster.declare`, and nothing was denied — so ⛔ an `authz.denied`
+    // line for the key it did not need (13.1f's defect; the positive control is the neither-key 403 in the boundary leg below).
+    const deniedBefore = td.auditSink.ofType('authz.denied').length;
     expect((await c.tara.client.inject({ method: 'GET', url: decisions(p) })).statusCode).toBe(200);
+    // … and so is the windows history (the admin page requests both reads on every open and every focus refetch).
+    expect((await c.tara.client.inject({ method: 'GET', url: base(p) })).statusCode).toBe(200);
+    expect(td.auditSink.ofType('authz.denied')).toHaveLength(deniedBefore);
   });
 
   it('propose (Alice) on a live decision ⇒ pending; confirm by Alice ⇒ 409 same signer (⛔ chain line); by Bob ⇒ active; a cap above the decision ⇒ 409; the decision is then used', async () => {
@@ -446,7 +452,7 @@ describe.skipIf(!hasDatabase)('Story 14.1 / 14.1a — the disaster-window admin 
     expect(own.truncated).toBe(false);
   });
 
-  it('the boundary on EVERY route (family 3): anon ⇒ 401 everywhere; a pariwar_admin ⇒ 403 on the decision WRITES; a trustee ⇒ 403 on the window writes and history', async () => {
+  it('the boundary on EVERY route (family 3): anon ⇒ 401 everywhere; a pariwar_admin ⇒ 403 on the decision WRITES; a trustee ⇒ 403 on the window writes (and reads the history and the decisions)', async () => {
     const p = randomUUID();
     const w = randomUUID();
     const anon = makeClient(app);
@@ -456,7 +462,6 @@ describe.skipIf(!hasDatabase)('Story 14.1 / 14.1a — the disaster-window admin 
       ['POST', `${base(p)}/${w}/end-proposals`, REASON],
       ['POST', `${base(p)}/end-proposals/${w}/confirm`, {}],
       ['POST', `${base(p)}/end-proposals/${w}/withdraw`, {}],
-      ['GET', base(p), undefined],
     ];
     const decisionCalls: [string, string, object | undefined][] = [
       ['POST', decisions(p), decisionBody()],
@@ -464,7 +469,7 @@ describe.skipIf(!hasDatabase)('Story 14.1 / 14.1a — the disaster-window admin 
       ['POST', `${decisions(p)}/${w}/withdraw`, {}],
       ['POST', `${decisions(p)}/${w}/revoke`, { reason: 'The Panel lifted its decision.' }],
     ];
-    for (const [method, url, payload] of [...windowCalls, ...decisionCalls, ['GET', decisions(p), undefined] as const, ['GET', '/api/v1/admin/disaster-windows/active', undefined] as const]) {
+    for (const [method, url, payload] of [...windowCalls, ...decisionCalls, ['GET', base(p), undefined] as const, ['GET', decisions(p), undefined] as const, ['GET', '/api/v1/admin/disaster-windows/active', undefined] as const]) {
       const r = await anon.inject({ method: method as 'GET' | 'POST', url, ...(payload ? { payload } : {}) });
       expect(r.statusCode, `${method} ${url} (anon)`).toBe(401);
     }
@@ -477,10 +482,18 @@ describe.skipIf(!hasDatabase)('Story 14.1 / 14.1a — the disaster-window admin 
         expect(code(r), `${method} ${url}`).not.toMatch(/step_up/);
       }
     }
+    // The history GET admits EITHER key (14.1a chunk 3, option A): a trustee reads it (200), a Pariwar Admin reads it (200).
+    expect((await t.client.inject({ method: 'GET', url: base(p) })).statusCode).toBe(200);
+    expect((await pa.client.inject({ method: 'GET', url: base(p) })).statusCode).toBe(200);
     // An account with NEITHER key at P (a grant of another role) ⇒ 403 on the decisions GET (the declare hook answers).
     const other = await account('pariwar_admin', 'Elsewhere Admin', randomUUID());
     await grant(other.userId, 'helpline_operator', p);
+    const deniedBefore = td.auditSink.ofType('authz.denied').length;
     expect((await other.client.inject({ method: 'GET', url: decisions(p) })).statusCode).toBe(403);
+    expect(td.auditSink.ofType('authz.denied').length, 'the positive control: a real denial DOES write a line').toBeGreaterThan(deniedBefore);
+    const deniedMid = td.auditSink.ofType('authz.denied').length;
+    expect((await other.client.inject({ method: 'GET', url: base(p) })).statusCode, 'neither key ⇒ 403 on the history too').toBe(403);
+    expect(td.auditSink.ofType('authz.denied').length).toBeGreaterThan(deniedMid);
   });
 
   it('an UPPER-CASE :windowId works and the audit locator is the LOWER-CASE id (one window, one locator)', async () => {
@@ -542,59 +555,189 @@ describe.skipIf(!hasDatabase)('Story 14.1 / 14.1a — the disaster-window admin 
     expect(await auditCount(carol.userId, 'pariwar.disaster_window.confirmed')).toBe(0);
   });
 
-  /** A scope tx on `p` whose drizzle `insert` THROWS — the pre-checks read for real and pass; the INSERT inside the wrapper fails. */
-  async function faultyScope(p: string) {
+  /**
+   * A scope tx on `p` whose FIRST `verb` statement ('insert' | 'update') RUNS for real and then FAILS — the pre-checks read for real and
+   * pass, the write inside the wrapper executes, and only THEN does the act throw. ⚠ Failing BEFORE the write proves nothing about the
+   * rollback (a "no row" check passes whether or not it works); failing AFTER it does: the row exists inside the transaction, so the
+   * "no row / unchanged" check below is true only if the failed act's transaction really was rolled back.
+   */
+  async function faultyScope(p: string, verb: 'insert' | 'update') {
     const scopeTx = await openScopeTx(deps, p);
-    const injected = new Error('injected INSERT failure (test)');
+    const injected = new Error(`injected ${verb} failure AFTER the write (test)`);
+    let fired = false;
+    type Fn = (...a: unknown[]) => unknown;
+    const failing = (builder: object): object =>
+      new Proxy(builder, {
+        get(target, key) {
+          const v = Reflect.get(target, key, target) as unknown;
+          if (key === 'then' && typeof v === 'function') {
+            // Awaiting the statement: it executes, then (once) the result is turned into the injected failure.
+            return (res: Fn, rej: Fn) =>
+              (v as Fn).call(target, (r: unknown) => (fired ? res(r) : ((fired = true), rej(injected))), rej);
+          }
+          if (typeof v !== 'function') return v;
+          return (...args: unknown[]) => {
+            const out = (v as Fn).apply(target, args);
+            return out !== null && typeof out === 'object' && 'then' in out ? failing(out) : out;
+          };
+        },
+      });
     const tx = new Proxy(scopeTx.tx, {
       get(target, key, receiver) {
-        if (key === 'insert') return () => { throw injected; };
+        if (key === verb) return (...args: unknown[]) => failing((Reflect.get(target, key, target) as Fn).apply(target, args) as object);
         return Reflect.get(target, key, receiver) as unknown;
       },
     });
-    return { scopeTx, faulty: { ...scopeTx, tx }, injected };
+    return { scopeTx, faulty: { ...scopeTx, tx }, injected, wasFired: () => fired };
   }
 
-  it('AC3 — a RECORD that fails inside the wrapper leaves ⛔ decision row and exactly the intent line + its `_rolled_back` line', async () => {
-    const p = randomUUID();
-    const t = await trustee('Fault Trustee', p);
-    const { scopeTx, faulty, injected } = await faultyScope(p);
-    const request = {
-      scopeTx: faulty,
-      requestContext: { actorId: t.userId, traceId: null },
-      body: decisionBody(),
-      params: { pariwarId: p },
-      log: app.log,
-    } as unknown as FastifyRequest;
+  /** Run `act` on a request whose `verb` statement fails AFTER it wrote; the act must reject with exactly the injected error. */
+  async function failInside(
+    p: string,
+    verb: 'insert' | 'update',
+    actorId: string,
+    params: object,
+    body: object,
+    act: (h: ReturnType<typeof createDisasterWindowHandlers>, request: FastifyRequest) => Promise<unknown>,
+  ): Promise<void> {
+    const { scopeTx, faulty, injected, wasFired } = await faultyScope(p, verb);
+    const request = { scopeTx: faulty, requestContext: { actorId, traceId: null }, body, params, log: app.log } as unknown as FastifyRequest;
     try {
-      await expect(createDisasterWindowHandlers(deps).recordDecision(request)).rejects.toBe(injected);
+      await expect(act(createDisasterWindowHandlers(deps), request)).rejects.toBe(injected);
+      expect(wasFired(), 'the write really ran before it failed').toBe(true);
     } finally {
       await closeScopeTx(scopeTx, false);
     }
+  }
+
+  const rowCount = async (sqlText: string, params: unknown[]) => (await td.pool.query(sqlText, params)).rowCount;
+
+  it('AC3 — a RECORD that fails AFTER its INSERT leaves ⛔ decision row and exactly the intent line + its `_rolled_back` line', async () => {
+    const p = randomUUID();
+    const t = await trustee('Fault Trustee', p);
+    await failInside(p, 'insert', t.userId, { pariwarId: p }, decisionBody(), (h, r) => h.recordDecision(r));
     expect(await auditCount(t.userId, 'pariwar.disaster_decision.recorded')).toBe(1);
     expect(await auditCount(t.userId, 'pariwar.disaster_decision.recorded_rolled_back')).toBe(1);
-    expect((await td.pool.query(`SELECT 1 FROM pariwar_disaster_decisions WHERE pariwar_id = $1`, [p])).rowCount).toBe(0);
+    expect(await rowCount(`SELECT 1 FROM pariwar_disaster_decisions WHERE pariwar_id = $1`, [p])).toBe(0);
   });
 
-  it('AC3 — a PROPOSE that fails inside the wrapper (every pre-check passed — the decision live) leaves ⛔ window row and the intent + `_rolled_back` lines', async () => {
+  it('AC3 — a PROPOSE that fails AFTER its INSERT (every pre-check passed — the decision live) leaves ⛔ window row and the intent + `_rolled_back` lines', async () => {
     const p = randomUUID();
     const c = await cast(p);
     const d = await liveDecision(p, c.tara, c.tilak);
-    const { scopeTx, faulty, injected } = await faultyScope(p);
-    const request = {
-      scopeTx: faulty,
-      requestContext: { actorId: c.alice.userId, traceId: null },
-      body: proposal(d),
-      params: { pariwarId: p },
-      log: app.log,
-    } as unknown as FastifyRequest;
-    try {
-      await expect(createDisasterWindowHandlers(deps).propose(request)).rejects.toBe(injected);
-    } finally {
-      await closeScopeTx(scopeTx, false);
-    }
+    await failInside(p, 'insert', c.alice.userId, { pariwarId: p }, proposal(d), (h, r) => h.propose(r));
     expect(await auditCount(c.alice.userId, 'pariwar.disaster_window.proposed')).toBe(1);
     expect(await auditCount(c.alice.userId, 'pariwar.disaster_window.proposed_rolled_back')).toBe(1);
-    expect((await td.pool.query(`SELECT 1 FROM pariwar_disaster_windows WHERE pariwar_id = $1`, [p])).rowCount).toBe(0);
+    expect(await rowCount(`SELECT 1 FROM pariwar_disaster_windows WHERE pariwar_id = $1`, [p])).toBe(0);
+  });
+
+  it('AC3 / AC6 — CONFIRM, WITHDRAW and REVOKE of a decision that fail AFTER their UPDATE each leave the row UNCHANGED and the intent + `_rolled_back` lines', async () => {
+    const p = randomUUID();
+    const c = await cast(p);
+    const state = async (id: string) =>
+      (await td.pool.query<{ confirmed_at: Date | null; withdrawn_at: Date | null; revoked_at: Date | null }>(
+        `SELECT confirmed_at, withdrawn_at, revoked_at FROM pariwar_disaster_decisions WHERE decision_id = $1`,
+        [id],
+      )).rows[0];
+    const pendingId = ((await post(c.tara.client, decisions(p), decisionBody())).json() as { decision_id: string }).decision_id;
+    await failInside(p, 'update', c.tilak.userId, { pariwarId: p, decisionId: pendingId }, {}, (h, r) => h.confirmDecision(r));
+    expect(await state(pendingId)).toEqual({ confirmed_at: null, withdrawn_at: null, revoked_at: null });
+    expect(await auditCount(c.tilak.userId, 'pariwar.disaster_decision.confirmed')).toBe(1);
+    expect(await auditCount(c.tilak.userId, 'pariwar.disaster_decision.confirmed_rolled_back')).toBe(1);
+    await failInside(p, 'update', c.tilak.userId, { pariwarId: p, decisionId: pendingId }, {}, (h, r) => h.withdrawDecision(r));
+    expect(await state(pendingId)).toEqual({ confirmed_at: null, withdrawn_at: null, revoked_at: null });
+    expect(await auditCount(c.tilak.userId, 'pariwar.disaster_decision.withdrawn')).toBe(1);
+    expect(await auditCount(c.tilak.userId, 'pariwar.disaster_decision.withdrawn_rolled_back')).toBe(1);
+    const liveId = await liveDecision(p, c.tara, c.tilak);
+    await failInside(p, 'update', c.tilak.userId, { pariwarId: p, decisionId: liveId }, { reason: 'The Panel lifted its decision.' }, (h, r) => h.revokeDecision(r));
+    expect((await state(liveId))?.revoked_at).toBeNull();
+    expect(await auditCount(c.tilak.userId, 'pariwar.disaster_decision.revoked')).toBe(1);
+    expect(await auditCount(c.tilak.userId, 'pariwar.disaster_decision.revoked_rolled_back')).toBe(1);
+  });
+
+  it('AC3 / AC6 — PROPOSE-END (INSERT), CONFIRM-END and WITHDRAW-END (UPDATE) that fail AFTER their write leave the window and the proposal UNCHANGED and the intent + `_rolled_back` lines', async () => {
+    const p = randomUUID();
+    const c = await cast(p);
+    const w = await declare(p, c);
+    await failInside(p, 'insert', c.alice.userId, { pariwarId: p, windowId: w }, REASON, (h, r) => h.proposeEnd(r));
+    expect(await rowCount(`SELECT 1 FROM pariwar_disaster_window_end_proposals WHERE window_id = $1`, [w])).toBe(0);
+    expect(await auditCount(c.alice.userId, 'pariwar.disaster_window.end_proposed')).toBe(1);
+    expect(await auditCount(c.alice.userId, 'pariwar.disaster_window.end_proposed_rolled_back')).toBe(1);
+    const pid = ((await post(c.alice.client, `${base(p)}/${w}/end-proposals`, REASON)).json() as { end_proposal: { proposal_id: string } }).end_proposal.proposal_id;
+    const proposalState = async () =>
+      (await td.pool.query<{ confirmed_at: Date | null; withdrawn_at: Date | null; ended_at: Date | null }>(
+        `SELECT p.confirmed_at, p.withdrawn_at, w.ended_at FROM pariwar_disaster_window_end_proposals p JOIN pariwar_disaster_windows w ON w.window_id = p.window_id WHERE p.proposal_id = $1`,
+        [pid],
+      )).rows[0];
+    await failInside(p, 'update', c.bob.userId, { pariwarId: p, proposalId: pid }, {}, (h, r) => h.confirmEnd(r));
+    expect(await proposalState()).toEqual({ confirmed_at: null, withdrawn_at: null, ended_at: null });
+    expect(await auditCount(c.bob.userId, 'pariwar.disaster_window.end_confirmed')).toBe(1);
+    expect(await auditCount(c.bob.userId, 'pariwar.disaster_window.end_confirmed_rolled_back')).toBe(1);
+    await failInside(p, 'update', c.bob.userId, { pariwarId: p, proposalId: pid }, {}, (h, r) => h.withdrawEnd(r));
+    expect(await proposalState()).toEqual({ confirmed_at: null, withdrawn_at: null, ended_at: null });
+    expect(await auditCount(c.bob.userId, 'pariwar.disaster_window.end_withdrawn')).toBe(1);
+    expect(await auditCount(c.bob.userId, 'pariwar.disaster_window.end_withdrawn_rolled_back')).toBe(1);
+  });
+
+  it('a decision WITHDRAWN and one REVOKED succeed over HTTP — each writes exactly its chain line, ⛔ a `_rolled_back` line; the confirm line is counted on success', async () => {
+    const p = randomUUID();
+    const c = await cast(p);
+    const pending = ((await post(c.tara.client, decisions(p), decisionBody())).json() as { decision_id: string }).decision_id;
+    const wd = await post(c.tilak.client, `${decisions(p)}/${pending}/withdraw`);
+    expect(wd.statusCode).toBe(200);
+    expect(wd.json()).toMatchObject({ status: 'withdrawn', withdrawn_by_display: 'Tilak Trustee' });
+    expect(await auditCount(c.tilak.userId, 'pariwar.disaster_decision.withdrawn')).toBe(1);
+    expect(await auditCount(c.tilak.userId, 'pariwar.disaster_decision.withdrawn_rolled_back')).toBe(0);
+    const live = await liveDecision(p, c.tara, c.tilak); // recorded by Tara, confirmed by Tilak
+    expect(await auditCount(c.tilak.userId, 'pariwar.disaster_decision.confirmed')).toBe(1);
+    const rv = await post(c.tilak.client, `${decisions(p)}/${live}/revoke`, { reason: 'The Panel lifted its decision.' });
+    expect(rv.statusCode).toBe(200);
+    expect(rv.json()).toMatchObject({ status: 'revoked', revoked_by_display: 'Tilak Trustee' });
+    expect(await auditCount(c.tilak.userId, 'pariwar.disaster_decision.revoked')).toBe(1);
+    expect(await auditCount(c.tilak.userId, 'pariwar.disaster_decision.revoked_rolled_back')).toBe(0);
+  });
+
+  it('the decision instants are strict: a year-10000, a pre-1970, a zoneless or an impossible-day string ⇒ 400 disaster_decision.invalid (⛔ 500, ⛔ chain line); the control passes', async () => {
+    const p = randomUUID();
+    const t = await trustee('Instant Trustee', p);
+    const until = new Date(Date.now() + 200 * DAY).toISOString();
+    const bad: [string, object][] = [
+      ['a year-10000 valid_from', { valid_from: '+010000-01-01T00:00:00Z', valid_until: '+010000-06-01T00:00:00Z' }],
+      ['a pre-1970 valid_from', { valid_from: '1969-12-31T23:59:59Z' }],
+      ['a zoneless valid_from', { valid_from: '2026-12-20T00:00:00' }],
+      ['a date-only valid_from', { valid_from: '2026-12-20' }],
+      ['a number-like valid_from', { valid_from: '12' }],
+      ['an impossible day', { valid_from: '2026-02-31T00:00:00Z' }],
+      ['a zoneless valid_until', { valid_until: '2027-06-01T00:00:00' }],
+    ];
+    for (const [name, over] of bad) {
+      const r = await post(t.client, decisions(p), decisionBody({ valid_until: until, ...over }));
+      expect(r.statusCode, name).toBe(400);
+      expect(code(r), name).toBe('disaster_decision.invalid');
+    }
+    expect(await auditCount(t.userId, 'pariwar.disaster_decision.recorded')).toBe(0);
+    // Control — an instant with an explicit offset (`+00:00`, ⛔ the `Z` spelling) is accepted and echoed.
+    const from = new Date(Date.now() - 3_600_000);
+    const ok = await post(t.client, decisions(p), decisionBody({ valid_from: from.toISOString().replace('Z', '+00:00'), valid_until: until }));
+    expect(ok.statusCode).toBe(200);
+    expect((ok.json() as { valid_from: string }).valid_from).toBe(from.toISOString());
+  });
+
+  it('available_decision_ids is bounded at the forced-pagination cap (100), ⛔ the 20 default: 21 live unused decisions are ALL offered', async () => {
+    const p = randomUUID();
+    const c = await cast(p);
+    await td.pool.query(
+      `INSERT INTO pariwar_disaster_decisions (pariwar_id, decision_ref, max_monthly_claim_cap, valid_from, valid_until, summary,
+         recorded_by_actor_id, recorded_by_display, recorded_at, confirmed_by_actor_id, confirmed_by_display, confirmed_at)
+       SELECT $1::uuid, 'Seeded minute ' || g, 10, now() - interval '1 hour', now() + interval '10 days', 'The Panel decided to pace collections.',
+              $2, 'Tara Trustee', now() - interval '50 minutes', $3, 'Tilak Trustee', now() - interval '40 minutes' + g * interval '1 second'
+         FROM generate_series(1, 21) g`,
+      [p, c.tara.userId, c.tilak.userId],
+    );
+    const r = await c.alice.client.inject({ method: 'GET', url: `${decisions(p)}?limit=5` });
+    expect(r.statusCode).toBe(200);
+    const body = r.json() as { items: unknown[]; available_decision_ids: string[]; limit: number };
+    expect(body.items).toHaveLength(5); // the page is the caller's limit …
+    expect(new Set(body.available_decision_ids).size).toBe(21); // … the offered ids are ⛔ cut to it, ⛔ cut to 20
   });
 });

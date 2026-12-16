@@ -19,6 +19,7 @@ import {
   DisasterWindowSignerNotPariwarAdminError,
   assertConfirmable,
   assertProposable,
+  listLiveDisasterDecisions,
   readClockNow,
   revokeDisasterDecision,
   withdrawDisasterWindow,
@@ -108,6 +109,38 @@ describe.skipIf(!hasDatabase)('a window rests on a live recorded decision — th
     const p = await proposeOnDecision(tx, PARIWAR_A, { decisionId: d.decisionId });
     await withdrawDisasterWindow(tx, { pariwarId: PARIWAR_A, windowId: p.windowId, actorId: CAROL });
     await expect(proposeOnDecision(tx, PARIWAR_A, { decisionId: d.decisionId })).resolves.toBeDefined();
+  });
+
+  it('DL10 B — a STALE pending window (older than 7 days) no longer holds its decision: the pre-check agrees with the propose, and the list offers it again', async () => {
+    const { tx, client } = getTx();
+    await enterAppScope(client, PARIWAR_A);
+    const d = await recordLiveDecision(tx, PARIWAR_A);
+    const p = await proposeOnDecision(tx, PARIWAR_A, { decisionId: d.decisionId });
+    const input = (decisionId: string) => ({
+      pariwarId: PARIWAR_A,
+      actorId: ALICE,
+      actorDisplay: 'Alice Admin',
+      disasterLabel: 'Flood, test district',
+      effectiveFrom: new Date(),
+      expectedDurationMonths: 3,
+      monthlyClaimCap: 2,
+      reason: 'Many members died in the flood this week.',
+      decisionId,
+    });
+    // Fresh: the pending window holds the decision — the list hides it and a pre-check refuses it (control).
+    expect((await listLiveDisasterDecisions(tx, PARIWAR_A, await readClockNow(tx))).map((x) => x.decisionId)).not.toContain(d.decisionId);
+    await expect(assertProposable(tx, input(d.decisionId), new Date())).rejects.toBeInstanceOf(DisasterWindowDecisionAlreadyUsedError);
+    // Aged 8 days (as the owner, then back to the app role): STALE — the pre-check no longer refuses on the decision, the list offers it,
+    // and the REAL propose (which stale-closes the old one first) succeeds — the route's pre-check and the act now say the same thing.
+    await client.query('RESET ROLE');
+    await client.query(`UPDATE pariwar_disaster_windows SET proposed_at = proposed_at - interval '8 days' WHERE window_id = $1`, [p.windowId]);
+    await enterAppScope(client, PARIWAR_A);
+    await expect(assertProposable(tx, input(d.decisionId), new Date())).resolves.toBeUndefined();
+    expect((await listLiveDisasterDecisions(tx, PARIWAR_A, await readClockNow(tx))).map((x) => x.decisionId)).toContain(d.decisionId);
+    const again = await proposeOnDecision(tx, PARIWAR_A, { decisionId: d.decisionId });
+    expect(again.windowId).not.toBe(p.windowId);
+    const [old] = (await client.query('SELECT withdraw_reason FROM pariwar_disaster_windows WHERE window_id = $1', [p.windowId])).rows;
+    expect(old.withdraw_reason).toBe('proposal_stale');
   });
 
   it('⭐ DL1 — a 12-month window at the full 30-day lead, proposed at the decision\'s valid_from, fits the longest decision period', async () => {

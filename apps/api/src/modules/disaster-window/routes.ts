@@ -56,7 +56,11 @@ export function registerDisasterWindowRoutes(app: FastifyInstance, deps: AppDeps
   const base = '/api/v1/p/:pariwarId/admin/disaster-windows';
   // Story 14.1a — the Panel's own key, and a read gate admitting EITHER key at the Pariwar: a holder of `disaster.record_decision` passes
   // silently (`holdsPermission` — ⛔ a denial line for the key it did not need), everyone else is held to `disaster.declare` (its 403 and
-  // denial line — the `field-worker` hearer-dispatch precedent).
+  // denial line — the `field-worker` hearer-dispatch precedent). It gates BOTH reads of the admin page — the decisions list AND the windows
+  // history — because the page always requests both: a Trustee Panel account holds only the Panel's key, and a windows read gated by
+  // `disaster.declare` alone was a refused request plus an `authz.denied` line on every page open and every focus refetch (BigDev,
+  // code review of 14.1a chunk 3, option A). The cost, accepted: a trustee can read each window's signers' display names — the mirror of
+  // the carriers reading the trustees' names on the decisions list. Every WRITE keeps its own key.
   const recordDecision = requirePermissionHook(deps, DISASTER_RECORD_DECISION_KEY, { dimension: 'pariwar' });
   const holdsRecordDecision = holdsPermission(DISASTER_RECORD_DECISION_KEY, { dimension: 'pariwar' });
   const declareOrRecord = async function declareOrRecord(request: FastifyRequest, reply: unknown): Promise<void> {
@@ -140,7 +144,7 @@ export function registerDisasterWindowRoutes(app: FastifyInstance, deps: AppDeps
     base,
     {
       schema: { params: PariwarParam, querystring: DisasterWindowListQuery, response: { 200: DisasterWindowListResponse }, tags: [TAG] },
-      preHandler: [adminSession, scope, declare],
+      preHandler: [adminSession, scope, declareOrRecord],
     },
     h.list,
   );

@@ -155,7 +155,8 @@ export const pariwarDisasterDecisions = pgTable(
   },
   (t) => [
     unique('pariwar_disaster_decisions_decision_pariwar_uq').on(t.decisionId, t.pariwarId),
-    unique('pariwar_disaster_decisions_ref_uq').on(t.pariwarId, t.decisionRef),
+    // While NOT withdrawn: a withdrawn or stale-closed decision never took effect, so its reference can be recorded again.
+    uniqueIndex('pariwar_disaster_decisions_ref_uq').on(t.pariwarId, t.decisionRef).where(sql`${t.withdrawnAt} IS NULL`),
     index('pariwar_disaster_decisions_pariwar_recorded_idx').on(t.pariwarId, t.recordedAt),
   ],
 );

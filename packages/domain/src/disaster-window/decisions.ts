@@ -13,7 +13,7 @@
 //
 // ⛔ Money; ⛔ events (DL9 A — a decision's acts are audit chain lines only).
 
-import { type SQL, and, desc, eq, gte, isNotNull, isNull, lte, notExists, sql } from 'drizzle-orm';
+import { type SQL, and, desc, eq, gte, isNotNull, isNull, lte, not, notExists, sql } from 'drizzle-orm';
 
 import type { Db } from '../db.js';
 import type { DisasterDecisionId, PariwarId } from '../ids/index.js';
@@ -37,6 +37,7 @@ import { holdsPariwarRole, lockDisasterWindow, readClockNow, requireDisplay } fr
 import {
   DISASTER_DECISION_PENDING_STALE_MS,
   DISASTER_WINDOW_MAX_LEAD_MS,
+  DISASTER_WINDOW_PROPOSAL_STALE_MS,
   validateDisasterDecision,
   validateDisasterDecisionRevokeReason,
 } from './validate.js';
@@ -123,7 +124,22 @@ async function checkRecordable(db: Db, input: RecordDisasterDecisionInput, now: 
   const [dup] = await db
     .select({ id: pariwarDisasterDecisions.decisionId })
     .from(pariwarDisasterDecisions)
-    .where(and(eq(pariwarDisasterDecisions.pariwarId, input.pariwarId), eq(pariwarDisasterDecisions.decisionRef, ref)));
+    .where(
+      and(
+        eq(pariwarDisasterDecisions.pariwarId, input.pariwarId),
+        eq(pariwarDisasterDecisions.decisionRef, ref),
+        // A withdrawn or stale-closed decision never took effect — its reference is free (the DB's partial unique says the same). A
+        // pending decision gone STALE (older than 7 days, not yet closed) is free too: the record below closes it first, so the
+        // route's pre-check must not refuse what the act would do.
+        isNull(pariwarDisasterDecisions.withdrawnAt),
+        not(
+          and(
+            isNull(pariwarDisasterDecisions.confirmedAt),
+            lte(pariwarDisasterDecisions.recordedAt, new Date(now.getTime() - DISASTER_DECISION_PENDING_STALE_MS)),
+          ) as SQL,
+        ),
+      ),
+    );
   if (dup) throw new DisasterDecisionDuplicateRefError(ref);
   return display;
 }
@@ -281,6 +297,24 @@ export async function listDisasterDecisions(db: Db, pariwarId: PariwarId, limit?
 }
 
 /**
+ * The predicate "this window still RESTS on its decision at `at`" (DL10 B): not withdrawn AND ⛔ a pending proposal that has gone STALE
+ * (never activated, never ended, older than the 7-day proposal window) — the next propose closes that one `proposal_stale` and frees
+ * its decision, so the pre-check and the live-decision list must not count it either (else the route refuses what the act would do).
+ */
+export function windowRestsOnDecisionAt(at: Date): SQL | undefined {
+  return and(
+    isNull(pariwarDisasterWindows.withdrawnAt),
+    not(
+      and(
+        isNull(pariwarDisasterWindows.activatedAt),
+        isNull(pariwarDisasterWindows.endedAt),
+        lte(pariwarDisasterWindows.proposedAt, new Date(at.getTime() - DISASTER_WINDOW_PROPOSAL_STALE_MS)),
+      ) as SQL,
+    ),
+  );
+}
+
+/**
  * The decisions a window can rest on NOW — live at `at` AND ⛔ already resting a non-withdrawn window (DL10 B). A Pariwar may hold
  * several; the propose form picks one. Bounded.
  */
@@ -309,7 +343,7 @@ export async function listLiveDisasterDecisions(
               and(
                 eq(pariwarDisasterWindows.pariwarId, pariwarId),
                 eq(pariwarDisasterWindows.decisionId, pariwarDisasterDecisions.decisionId),
-                isNull(pariwarDisasterWindows.withdrawnAt),
+                windowRestsOnDecisionAt(at),
               ),
             ),
         ),
@@ -322,7 +356,8 @@ export async function listLiveDisasterDecisions(
 /** The decision's status as read at `now` (the page's label — computed, ⛔ stored). */
 export type DisasterDecisionStatusAt = 'pending' | 'stale' | 'withdrawn' | 'revoked' | 'scheduled' | 'live' | 'expired';
 export function disasterDecisionStatusAt(d: PariwarDisasterDecisionRow, now: Date): DisasterDecisionStatusAt {
-  if (d.withdrawnAt !== null) return 'withdrawn';
+  // A stale-closed decision (the next record closed it `proposal_stale`) keeps reading `stale`, not `withdrawn` — no label flip.
+  if (d.withdrawnAt !== null) return d.withdrawReason === 'proposal_stale' ? 'stale' : 'withdrawn';
   if (d.confirmedAt === null) {
     return d.recordedAt.getTime() <= now.getTime() - DISASTER_DECISION_PENDING_STALE_MS ? 'stale' : 'pending';
   }

@@ -33,7 +33,7 @@ import {
   pariwarDisasterWindowSignatures,
   pariwarDisasterWindows,
 } from '../schema/pariwar_disaster_windows.js';
-import { isDecisionLiveAt, loadDecision } from './decisions.js';
+import { isDecisionLiveAt, loadDecision, windowRestsOnDecisionAt } from './decisions.js';
 import {
   DisasterDecisionNotFoundError,
   DisasterWindowAlreadyEndedError,
@@ -159,7 +159,8 @@ async function checkSignerAndDecision(
       and(
         eq(pariwarDisasterWindows.pariwarId, pariwarId),
         eq(pariwarDisasterWindows.decisionId, d.decisionId),
-        isNull(pariwarDisasterWindows.withdrawnAt),
+        // Not withdrawn AND not a STALE pending proposal (the propose below closes that one first — the pre-check must agree).
+        windowRestsOnDecisionAt(at),
         ...(c.windowId !== undefined ? [ne(pariwarDisasterWindows.windowId, c.windowId as DisasterWindowId)] : []),
       ),
     );

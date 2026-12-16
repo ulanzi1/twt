@@ -102,11 +102,17 @@ describe.skipIf(!hasDatabase)('State-Trustee cycle-freeze surface — E2E (:5433
         // Story 14.1a (AC1 (b)) — the committed window, its signatures, end proposals and recorded decision, and the commit rows that
         // name the window (the FKs between them bypassed by the replica role, in ONE transaction that fails LOUD).
         await c.query('BEGIN');
-        await c.query("SET LOCAL session_replication_role = 'replica'");
-        for (const t of ['cycle_freeze_commits', 'pariwar_disaster_window_end_proposals', 'pariwar_disaster_window_signatures', 'pariwar_disaster_windows', 'pariwar_disaster_decisions']) {
-          await c.query(`DELETE FROM ${t} WHERE pariwar_id = ANY($1::uuid[])`, [disasterPariwars]);
+        try {
+          await c.query("SET LOCAL session_replication_role = 'replica'");
+          for (const t of ['cycle_freeze_commits', 'pariwar_disaster_window_end_proposals', 'pariwar_disaster_window_signatures', 'pariwar_disaster_windows', 'pariwar_disaster_decisions']) {
+            await c.query(`DELETE FROM ${t} WHERE pariwar_id = ANY($1::uuid[])`, [disasterPariwars]);
+          }
+          await c.query('COMMIT');
+        } catch (e) {
+          // LOUD, but ⛔ leave the pooled connection inside an aborted transaction (the cleanup below would fail on it too).
+          await c.query('ROLLBACK').catch(() => undefined);
+          throw e;
         }
-        await c.query('COMMIT');
       }
       if (createdUserIds.length > 0) {
         await c.query(`DELETE FROM admin_sessions WHERE sess ->> 'userId' = ANY($1)`, [createdUserIds]);

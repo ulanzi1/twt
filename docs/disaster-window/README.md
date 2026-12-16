@@ -35,8 +35,10 @@ engine" — there is no other switch.
 6. **No engineer switch.** ⛔ env var, ⛔ feature flag, ⛔ config file, ⛔ job, ⛔ CLI can activate, change or end a window — only
    the two-account routes (activate, end). (`docs/backup-engineer/scope-of-work.md` row 13: *"engineer-side activation is
    forbidden"*.) Story 14.1a closed most of the 14.1 residual: a `super_admin` grant alone signs nothing (only a Pariwar Admin grant
-   at the Pariwar does), and no window can be activated without a live Panel decision even by a direct database write (short of
-   changing the schema itself). ⚠ What remains — recorded, ⛔ hidden: whoever can write `role_grants` could give accounts the two roles (no admin route creates a
+   at the Pariwar does), and no window can be activated without a live Panel decision by the application role or the table owner,
+   even through a direct database write — the checks are database triggers that bind both. ⚠ They are ordinary triggers: a role able
+   to set `session_replication_role = 'replica'` (a superuser) skips them, as does a change to the schema itself, and the
+   `activated_has_decision` check is `NOT VALID` (windows written before 0240 carry no decision). ⚠ What remains — recorded, ⛔ hidden: whoever can write `role_grants` could give accounts the two roles (no admin route creates a
    `pariwar_admin` or `trustee_panel` grant today; the ops script `scripts/provision-admin.ts` provisions accounts).
 7. **No money.** A window carries no amount; nothing on its path reads or writes the fixed amount, contributions, pool-bound
    payments, reconciliation or disbursement.
@@ -64,6 +66,9 @@ is ordinary.
 | **Trustee Panel** (`trustee_panel` grant at the Pariwar — key `disaster.record_decision`) | record the Panel's decision; confirm one ANOTHER trustee recorded; withdraw a pending one; revoke a confirmed one | sign a window (propose, confirm, end) — and a trustee who recorded or confirmed a decision may not sign a window resting on it even if they also hold a Pariwar Admin grant |
 | **Pariwar Admin** (`pariwar_admin` grant at the Pariwar — key `disaster.declare`) | propose a window on a decision in force; confirm one ANOTHER account proposed; withdraw a pending proposal; propose to end a window, confirm an end ANOTHER account proposed, withdraw an end proposal | record, confirm, withdraw or revoke a Panel decision |
 | **Super Admin** (global grant — derives both keys) | read; withdraw a PENDING window proposal (14.1, unchanged) | record a decision, or sign anything — refused with plain words (409), because only a grant of the role at the Pariwar lets an account act |
+
+**Reading.** Either key reads — the Trustee Panel and the Pariwar Admin accounts both see the list of Panel decisions AND the list of
+windows (each window's signers' names), so a trustee opening the page is never refused a read it needs.
 
 The system proves two different **accounts**, ⛔ two people. Every act needs a fresh step-up and writes an audit line; a refused act
 writes none.

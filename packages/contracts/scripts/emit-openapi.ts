@@ -2459,8 +2459,8 @@ registry.registerPath({
   path: '/api/v1/p/{pariwarId}/admin/disaster-decisions',
   summary: 'Record a Trustee Panel decision a disaster window can rest on (the first of two trustees; audited)',
   description:
-    'Records the Panel\'s decision: its own reference (1–64), the most families a month (1–500), the dates it holds (valid_until at most ' +
-    '30 days and 12 months after valid_from) and a summary (10–2000). Pending until another trustee confirms it; unconfirmed after 7 ' +
+    'Records the Panel\'s decision: its own reference (1–64), the most families a month (1–500), the dates it holds (valid_from and valid_until are ' +
+    'ISO-8601 instants with a time zone; valid_until is at most 12 calendar months, in India time, after the date 30 days after valid_from) and a summary (10–2000). Pending until another trustee confirms it; unconfirmed after 7 ' +
     'days it can no longer be confirmed. ' + disasterDecisionNote,
   tags: disasterWindowTags,
   request: { params: disasterWindowParams, body: { content: jsonOf(disasterWindowComponents.DisasterDecisionRecordRequest), required: true } },
@@ -2474,9 +2474,9 @@ registry.registerPath({
 });
 
 for (const [verb, summary, description, ok, conflicts] of [
-  ['confirm', 'Confirm a recorded Panel decision by a different trustee (it comes into force; audited)', 'The second trustee.', 'Confirmed', 'Self-confirm (disaster_decision.self_confirm), not pending (not_pending), stale (stale), not a trustee here (not_trustee), or no display name'],
-  ['withdraw', 'Withdraw a pending Panel decision (audited)', 'Any trustee of the Pariwar.', 'Withdrawn', 'Not pending (disaster_decision.not_pending), not a trustee here (not_trustee), or no display name'],
-  ['revoke', 'Revoke a confirmed Panel decision (audited)', 'One trustee, with a reason (10–2000). It stops NEW windows resting on it — a window already in force is ended by two Pariwar Admin accounts.', 'Revoked', 'Not a confirmed, un-revoked decision (disaster_decision.not_revocable), not a trustee here (not_trustee), or no display name'],
+  ['confirm', 'Confirm a recorded Panel decision by a different trustee (it comes into force; audited)', 'The second trustee.', 'Confirmed', 'Self-confirm (disaster_decision.self_confirm), not pending (not_pending), stale (stale), not a trustee here (not_trustee), or the signed-in admin has no display name (disaster_window.display_name_missing)'],
+  ['withdraw', 'Withdraw a pending Panel decision (audited)', 'Any trustee of the Pariwar.', 'Withdrawn', 'Not pending (disaster_decision.not_pending), not a trustee here (not_trustee), or the signed-in admin has no display name (disaster_window.display_name_missing)'],
+  ['revoke', 'Revoke a confirmed Panel decision (audited)', 'One trustee, with a reason (10–2000). It stops NEW windows resting on it — a window already in force is ended by two Pariwar Admin accounts.', 'Revoked', 'Not a confirmed, un-revoked decision (disaster_decision.not_revocable), not a trustee here (not_trustee), or the signed-in admin has no display name (disaster_window.display_name_missing)'],
 ] as const) {
   registry.registerPath({
     method: 'post',
@@ -2505,11 +2505,12 @@ registry.registerPath({
   summary: 'List the Pariwar\'s recorded Panel decisions (newest first; bounded)',
   description:
     'Every recorded decision with its status, and `available_decision_ids` — the decisions a window can rest on now (in force, and ' +
-    'resting no other window). Requires disaster.declare OR disaster.record_decision at pariwar scope.',
+    'resting no other window; drawn from the Pariwar\'s newest 100 confirmed decisions, not only the page returned). Requires disaster.declare OR disaster.record_decision at pariwar scope.',
   tags: disasterWindowTags,
   request: { params: disasterWindowParams, query: DisasterDecisionListQuery },
   responses: {
     200: { description: 'The decisions', content: jsonOf(disasterWindowComponents.DisasterDecisionListResponse) },
+    400: errorResponse('The limit is out of range (1 … 100)'),
     401: disasterWindowAuth,
     403: errorResponse('Forbidden — requires disaster.declare or disaster.record_decision at pariwar scope'),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
@@ -2519,13 +2520,13 @@ registry.registerPath({
   method: 'get',
   path: '/api/v1/p/{pariwarId}/admin/disaster-windows',
   summary: 'List the Pariwar\'s disaster windows (newest first; bounded)',
-  description: 'The history: every proposal with its status and signatures. Requires disaster.declare at pariwar scope.',
+  description: 'The history: every proposal with its status and signatures. Requires disaster.declare OR disaster.record_decision at pariwar scope.',
   tags: disasterWindowTags,
   request: { params: disasterWindowParams, query: DisasterWindowListQuery },
   responses: {
     200: { description: 'The windows', content: jsonOf(disasterWindowComponents.DisasterWindowListResponse) },
     401: disasterWindowAuth,
-    403: errorResponse('Forbidden — requires disaster.declare at pariwar scope'),
+    403: errorResponse('Forbidden — requires disaster.declare or disaster.record_decision at pariwar scope'),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 

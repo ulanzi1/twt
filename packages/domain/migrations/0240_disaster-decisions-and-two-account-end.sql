@@ -64,8 +64,6 @@ CREATE TABLE "pariwar_disaster_decisions" (
 	"revoke_reason" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "pariwar_disaster_decisions_decision_pariwar_uq" UNIQUE ("decision_id", "pariwar_id"),
-	-- One Panel decision is recorded once per Pariwar.
-	CONSTRAINT "pariwar_disaster_decisions_ref_uq" UNIQUE ("pariwar_id", "decision_ref"),
 	CONSTRAINT "pariwar_disaster_decisions_ref_ck" CHECK ("decision_ref" = btrim("decision_ref") AND char_length("decision_ref") BETWEEN 1 AND 64),
 	CONSTRAINT "pariwar_disaster_decisions_cap_ck" CHECK ("max_monthly_claim_cap" BETWEEN 1 AND 500),
 	-- The longest declarable window: 30 days' lead (`DISASTER_WINDOW_MAX_LEAD_MS` — 720 hours, exact) THEN 12 calendar months counted
@@ -102,6 +100,9 @@ CREATE TABLE "pariwar_disaster_decisions" (
 );
 --> statement-breakpoint
 CREATE INDEX "pariwar_disaster_decisions_pariwar_recorded_idx" ON "pariwar_disaster_decisions" ("pariwar_id", "recorded_at");--> statement-breakpoint
+-- One Panel decision is recorded once per Pariwar — while it is not WITHDRAWN. A withdrawn (typo) or stale-closed (never confirmed)
+-- decision never took effect, so the Panel records the same reference again; a REVOKED decision did, and keeps its reference.
+CREATE UNIQUE INDEX "pariwar_disaster_decisions_ref_uq" ON "pariwar_disaster_decisions" ("pariwar_id", "decision_ref") WHERE "withdrawn_at" IS NULL;--> statement-breakpoint
 GRANT SELECT, INSERT ON "pariwar_disaster_decisions" TO twt_app;--> statement-breakpoint
 -- ⚠ This column grant is ALSO what lets the `FOR SHARE` reads in (c) and (d) run as `twt_app` (row locking needs UPDATE on a
 -- column) — dropping it breaks those triggers with 42501.
@@ -314,14 +315,15 @@ $$;--> statement-breakpoint
 CREATE TRIGGER "pariwar_disaster_window_end_proposals_guard" BEFORE INSERT OR UPDATE ON "pariwar_disaster_window_end_proposals" FOR EACH ROW EXECUTE FUNCTION pariwar_disaster_window_end_proposals_guard();--> statement-breakpoint
 
 -- ── (f) an early end needs a CONFIRMED end proposal of that window (the app role) ───────────────────────────────────────
--- On the transition only (⛔ a later update of an ended row — the supersede rewrite MOVES `ended_at`). Binds `twt_app` only, as
+-- On the transition INTO `ended_early` (⛔ a later update of an ended row that keeps its reason — the supersede rewrite MOVES `ended_at`,
+-- never `end_reason`; and ⛔ only from a still-open row: an `expired` close re-labelled `ended_early` is the same transition). Binds `twt_app` only, as
 -- `0239`'s activation guard does: the owner-run fixtures that age or end windows directly survive; N4 itself is proved by the
 -- proposal's own CHECK (`confirmer_differs_ck`).
 CREATE FUNCTION pariwar_disaster_windows_end_check() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
   IF current_user = 'twt_app'
-     AND OLD.ended_at IS NULL AND NEW.ended_at IS NOT NULL AND NEW.end_reason = 'ended_early'
+     AND NEW.ended_at IS NOT NULL AND NEW.end_reason = 'ended_early' AND OLD.end_reason IS DISTINCT FROM 'ended_early'
      AND NOT EXISTS (
        SELECT 1 FROM pariwar_disaster_window_end_proposals p
         WHERE p.window_id = NEW.window_id AND p.pariwar_id = NEW.pariwar_id AND p.confirmed_at IS NOT NULL) THEN

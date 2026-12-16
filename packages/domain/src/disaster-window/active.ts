@@ -130,6 +130,13 @@ async function endProposalsOf(db: Db, pariwarId: PariwarId, windowIds: readonly 
       and(
         eq(pariwarDisasterWindowEndProposals.pariwarId, pariwarId),
         inArray(pariwarDisasterWindowEndProposals.windowId, windowIds as PariwarDisasterWindowRow['windowId'][]),
+        // Only what `pickEndProposal` can ever show — an OPEN proposal or the CONFIRMED one (withdrawn and stale-closed ones are
+        // history, never read here). That bounds the read at ≤ 2 rows per window (the partial unique allows one open; a window ends
+        // once), so the history of withdrawn proposals never loads (G21 — no unbounded read).
+        or(
+          isNotNull(pariwarDisasterWindowEndProposals.confirmedAt),
+          isNull(pariwarDisasterWindowEndProposals.withdrawnAt),
+        ),
       ),
     )
     .orderBy(desc(pariwarDisasterWindowEndProposals.proposedAt));

@@ -128,8 +128,11 @@ describe.skipIf(!hasDatabase)('disaster windows — declare / supersede / end (l
 
     const events = await streamEvents(tx, w.windowId);
     expect(events.map((e) => e.eventType)).toEqual(['disaster.declared']);
+    // AC8 — the producer ALWAYS writes `decision_id` (the schema field is optional only so 14.1-era events still parse).
+    expect(w.decisionId).not.toBeNull();
     expect(events[0]!.payload).toMatchObject({
       window_id: w.windowId,
+      decision_id: w.decisionId,
       monthly_claim_cap: 2,
       proposer_actor_id: ALICE,
       confirmer_actor_id: BOB,
@@ -298,6 +301,11 @@ describe.skipIf(!hasDatabase)('disaster windows — declare / supersede / end (l
     expect(await activeIdsAt(tx, PARIWAR_A, await readClockNow(tx))).toEqual([w2.windowId]);
     const ended = (await streamEvents(tx, w1.windowId)).map((e) => e.eventType);
     expect(ended).toEqual(['disaster.declared', 'disaster.ended']);
+    // A supersede is nobody's early end: no proposer, no confirmer on the event (`end_proposed_by` is ⛔ written).
+    const endedPayload = (await streamEvents(tx, w1.windowId)).find((e) => e.eventType === 'disaster.ended')!.payload as Record<string, unknown>;
+    expect(endedPayload.end_reason).toBe('superseded');
+    expect(endedPayload.end_proposed_by ?? null).toBeNull();
+    expect(endedPayload.ended_by ?? null).toBeNull();
     const declared = (await streamEvents(tx, w2.windowId))[0]!;
     expect(declared.payload).toMatchObject({ supersedes: [w1.windowId] });
   });
@@ -389,6 +397,9 @@ describe.skipIf(!hasDatabase)('disaster windows — declare / supersede / end (l
     expect(old.endedAt!.getTime()).toBe(old.expiresAt.getTime());
     const ends = (await streamEvents(tx, w1.windowId)).filter((e) => e.eventType === 'disaster.ended');
     expect(ends.map((e) => (e.payload as { end_reason: string }).end_reason)).toEqual(['expired']);
+    // An expiry is nobody's early end either.
+    expect((ends[0]!.payload as Record<string, unknown>).end_proposed_by ?? null).toBeNull();
+    expect((ends[0]!.payload as Record<string, unknown>).ended_by ?? null).toBeNull();
   });
 
   it('the swapped order (activate before closing the old) fails 23505 on the ACTIVE index — the index doing its job', async () => {
@@ -458,6 +469,14 @@ describe.skipIf(!hasDatabase)('disaster windows — declare / supersede / end (l
     expect(r.endReason).toBe('expired');
     expect(r.endedByActorId).toBeNull();
     expect(r.endedAt!.getTime()).toBe(r.expiresAt.getTime());
+    // AC4 — the two accounts DID act: the proposal reads CONFIRMED (by the second account), though the window closes `expired`.
+    const { rows } = await client.query<{ confirmed_by_actor_id: string | null; confirmed_at: Date | null }>(
+      'SELECT confirmed_by_actor_id, confirmed_at FROM pariwar_disaster_window_end_proposals WHERE window_id = $1',
+      [w1.windowId],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.confirmed_by_actor_id).toBe(ALICE);
+    expect(rows[0]!.confirmed_at).not.toBeNull();
   });
 
   it('getActiveDisasterWindow binds pariwar_id explicitly — AS SUPERUSER (⛔ RLS) it still returns only that Pariwar', async () => {

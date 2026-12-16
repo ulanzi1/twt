@@ -27,6 +27,8 @@ import {
 
 const PARIWAR = '44444444-4444-4444-8444-444444444444';
 const ID = '66666666-6666-4666-8666-666666666666';
+/** A DIFFERENT id for the end proposal — one shared id would let a swapped windowId / proposalId argument pass. */
+const PID = '88888888-8888-4888-8888-888888888888';
 let urls: string[] = [];
 let sent: { url: string; method: string; body: unknown }[] = [];
 let respond: unknown = null;
@@ -107,13 +109,13 @@ describe('Story 14.1a — the decision and end-proposal calls send exactly the s
   it('the two-account end — propose (…/:windowId/end-proposals with the reason), confirm / withdraw (…/end-proposals/:id/:act); ⛔ the old /end', async () => {
     respond = WINDOW;
     await actOnDisasterWindow(PARIWAR, ID, 'end-proposals', { reason: 'The flood has gone down.' });
-    await actOnDisasterWindowEndProposal(PARIWAR, ID, 'confirm');
-    await actOnDisasterWindowEndProposal(PARIWAR, ID, 'withdraw');
+    await actOnDisasterWindowEndProposal(PARIWAR, PID, 'confirm');
+    await actOnDisasterWindowEndProposal(PARIWAR, PID, 'withdraw');
     const w = `/api/v1/p/${PARIWAR}/admin/disaster-windows`;
     expect(sent).toEqual([
       { url: `${w}/${ID}/end-proposals`, method: 'POST', body: { reason: 'The flood has gone down.' } },
-      { url: `${w}/end-proposals/${ID}/confirm`, method: 'POST', body: {} },
-      { url: `${w}/end-proposals/${ID}/withdraw`, method: 'POST', body: {} },
+      { url: `${w}/end-proposals/${PID}/confirm`, method: 'POST', body: {} },
+      { url: `${w}/end-proposals/${PID}/withdraw`, method: 'POST', body: {} },
     ]);
     expect(sent.some((r) => r.url.endsWith('/end'))).toBe(false);
   });

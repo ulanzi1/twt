@@ -228,7 +228,8 @@ export type DisasterDecisionListQuery = z.output<typeof DisasterDecisionListQuer
 
 /**
  * `available_decision_ids` — the decisions a window can rest on NOW (live, and resting no other window — DL10 B): what the propose
- * form offers. Drawn from the whole Pariwar, ⛔ only from `items`' page.
+ * form offers. Drawn from the whole Pariwar, ⛔ only from `items`' page — but BOUNDED (forced pagination): the newest
+ * `DISASTER_DECISION_LIST_MAX` (100) such decisions, newest-confirmed first.
  */
 export const DisasterDecisionListResponse = z
   .object({ items: z.array(DisasterDecisionResponse), available_decision_ids: z.array(z.string().uuid()), limit: z.number().int() })

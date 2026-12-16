@@ -36,6 +36,26 @@ export const TRUSTEE_3 = '0d000000-0000-4000-8000-0000000000d3';
 export const CARRIERS = [ALICE, BOB, CAROL] as const;
 export const TRUSTEES = [TRUSTEE_1, TRUSTEE_2, TRUSTEE_3] as const;
 
+/** Three carriers and three trustees — a set of accounts a spec acts as. */
+export interface ActorSet {
+  readonly carriers: readonly [string, string, string];
+  readonly trustees: readonly [string, string, string];
+}
+/** The shared, fixed accounts the BEGIN/ROLLBACK specs use (their `users` rows only ever exist inside a rolled-back transaction). */
+export const SHARED_ACTORS: ActorSet = { carriers: CARRIERS, trustees: TRUSTEES };
+/**
+ * A PRIVATE set of accounts (fresh ids) for an OWN-COMMITTING spec. ⚠ Those specs commit their `users` rows and sweep them in an `afterAll`;
+ * on the SHARED fixed ids that sweep races the other files' rolled-back `INSERT users … ON CONFLICT DO NOTHING` + `role_grants` insert
+ * (the row seen at the insert is gone by the grant's foreign-key check ⇒ a 23503 red in a file that did nothing wrong). Private ids
+ * touch nobody else's rows.
+ */
+export function privateActors(): ActorSet {
+  return {
+    carriers: [randomUUID(), randomUUID(), randomUUID()],
+    trustees: [randomUUID(), randomUUID(), randomUUID()],
+  };
+}
+
 const DISPLAY: Record<string, string> = {
   [ALICE]: 'Alice Admin',
   [BOB]: 'Bob Admin',
@@ -82,9 +102,9 @@ export async function seedTrustee(tx: Db, pariwarId: string, userId: string): Pr
 }
 
 /** The three carriers and the three trustees at `pariwarId`. */
-export async function seedDisasterActors(tx: Db, pariwarId: string): Promise<void> {
-  for (const a of CARRIERS) await seedPariwarAdmin(tx, pariwarId, a);
-  for (const t of TRUSTEES) await seedTrustee(tx, pariwarId, t);
+export async function seedDisasterActors(tx: Db, pariwarId: string, actors: ActorSet = SHARED_ACTORS): Promise<void> {
+  for (const a of actors.carriers) await seedPariwarAdmin(tx, pariwarId, a);
+  for (const t of actors.trustees) await seedTrustee(tx, pariwarId, t);
 }
 
 export interface DecisionOpts {
@@ -95,6 +115,8 @@ export interface DecisionOpts {
   readonly recorder?: string;
   /** `null` = leave it PENDING (unconfirmed). */
   readonly confirmer?: string | null;
+  /** The accounts to seed and act as (default: the shared fixed ones). */
+  readonly actors?: ActorSet;
 }
 
 /**
@@ -102,7 +124,8 @@ export interface DecisionOpts {
  * ago until the longest period the CHECK allows (30 days' lead + 12 IST months). Seeds the actors first.
  */
 export async function recordLiveDecision(tx: Db, pariwarId: PariwarId, opts: DecisionOpts = {}): Promise<PariwarDisasterDecisionRow> {
-  await seedDisasterActors(tx, pariwarId);
+  const actors = opts.actors ?? SHARED_ACTORS;
+  await seedDisasterActors(tx, pariwarId, actors);
   const now = await readClockNow(tx);
   const validFrom = opts.validFrom ?? new Date(now.getTime() - 60_000);
   let validUntil = opts.validUntil;
@@ -110,7 +133,7 @@ export async function recordLiveDecision(tx: Db, pariwarId: PariwarId, opts: Dec
     const [r] = (await tx.execute<{ m: Date | string }>(sql`SELECT ${decisionMaxValidUntilSql(validFrom)} AS m`)).rows;
     validUntil = r!.m instanceof Date ? r!.m : new Date(r!.m);
   }
-  const recorder = opts.recorder ?? TRUSTEE_1;
+  const recorder = opts.recorder ?? actors.trustees[0];
   const d = await recordDisasterDecision(tx, {
     pariwarId,
     actorId: recorder,
@@ -122,7 +145,7 @@ export async function recordLiveDecision(tx: Db, pariwarId: PariwarId, opts: Dec
     summary: 'The Trustee Panel decided to pace collections after the flood.',
   });
   if (opts.confirmer === null) return d;
-  const confirmer = opts.confirmer ?? TRUSTEE_2;
+  const confirmer = opts.confirmer ?? actors.trustees[1];
   return confirmDisasterDecision(tx, { pariwarId, decisionId: d.decisionId, actorId: confirmer, actorDisplay: displayOf(confirmer) });
 }
 
@@ -133,13 +156,15 @@ export interface WindowOpts {
   readonly months?: number;
   readonly cap?: number;
   readonly label?: string;
+  /** The accounts to act as: the proposer is `carriers[0]`, the confirmer `carriers[1]` (default: the shared fixed ones). */
+  readonly actors?: ActorSet;
 }
 
 /** Propose a window (ALICE by default) on a decision — a FRESH live decision when none is given. */
 export async function proposeOnDecision(tx: Db, pariwarId: PariwarId, opts: WindowOpts = {}) {
-  const decisionId = opts.decisionId ?? (await recordLiveDecision(tx, pariwarId)).decisionId;
+  const decisionId = opts.decisionId ?? (await recordLiveDecision(tx, pariwarId, opts.actors === undefined ? {} : { actors: opts.actors })).decisionId;
   const now = await readClockNow(tx);
-  const actor = opts.actor ?? ALICE;
+  const actor = opts.actor ?? opts.actors?.carriers[0] ?? ALICE;
   return proposeDisasterWindow(tx, {
     pariwarId,
     actorId: actor,
@@ -161,5 +186,5 @@ export async function confirmWindow(tx: Db, pariwarId: PariwarId, windowId: stri
 /** A fresh live decision, proposed (ALICE) and confirmed (BOB) ⇒ an ACTIVE window. */
 export async function declareWindow(tx: Db, pariwarId: PariwarId, opts: WindowOpts = {}) {
   const w = await proposeOnDecision(tx, pariwarId, opts);
-  return confirmWindow(tx, pariwarId, w.windowId);
+  return confirmWindow(tx, pariwarId, w.windowId, opts.actors?.carriers[1] ?? BOB);
 }

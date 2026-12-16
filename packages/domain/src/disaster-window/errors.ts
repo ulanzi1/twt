@@ -145,7 +145,7 @@ export class DisasterDecisionNotRevocableError extends Error {
   }
 }
 
-/** The Panel's reference is already recorded at this Pariwar (UNIQUE (pariwar_id, decision_ref), pre-checked — ⛔ a raw 23505). → 409 */
+/** The Panel's reference is already recorded at this Pariwar (a partial UNIQUE (pariwar_id, decision_ref) WHERE not withdrawn, pre-checked — ⛔ a raw 23505). → 409 */
 export class DisasterDecisionDuplicateRefError extends Error {
   public readonly name = 'DisasterDecisionDuplicateRefError';
   public constructor(public readonly decisionRef: string) {

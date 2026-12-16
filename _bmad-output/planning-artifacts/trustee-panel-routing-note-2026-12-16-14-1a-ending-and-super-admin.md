@@ -3,7 +3,8 @@
 > **Status: WRITTEN 2026-12-16 (`f13f7213`); that text SENT** (BigDev, 2026-12-16 — the Panel replied with a question, and BigDev: *"you can make amendment
 > to note and I will resend not an issue"*; the channel and time ⛔ recorded). **AMENDED 2026-12-16 after the Panel's question** (*"how panel decision can be
 > recorded and communicated to system when system is live and let's say Bigdev is not present"*) — the answer is the new section *"Your question"* below, and
-> Q2's *"one fact"* no longer says a Super Admin records your decision. **This amended text was RESENT** (BigDev, 2026-12-16, verbatim: *"note sent"*; the channel and time ⛔ recorded). The text first sent is
+> Q2's *"one fact"* no longer says a Super Admin records your decision. **This amended text was RESENT** (BigDev, 2026-12-16, verbatim: *"note sent"*; the channel and time ⛔ recorded). **RULED 2026-12-16 — Q1 A, Q2 A,
+> Decision `-597`** (see the block below). The text first sent is
 > `f13f7213`'s, kept in git ([[feedback_record_unattested_no_backfill]]).
 > Raised by our Story 14.1a, which builds your ruling of 16 December (*"The Panel decides and records it; two Pariwar Admins then carry it out;
 > ending also takes two"*, Decision `2026-12-16-595`). **Two questions, each answerable alone.** ⛔ Member uses the system yet; nothing is live.
@@ -23,10 +24,19 @@ it on without the trustees' decision?"*
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-16 — Q1 A, Q2 A (Decision [`2026-12-16-597`](../../.decision-log.md#decision-2026-12-16-597))
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new decision id.
-> ⭐ Everything below is then kept **unedited** as the question **as it was put** ([[feedback_supersede_never_reinterpret]]).
+> **By DR and KB (Dhiraj Rahul, Kalpana Bharti), relayed by BigDev in two relays — verbatim: *"by DR and KB / Q1 A, Q2 A"*; *"by DR and KB / DR, KB will
+> get as of now, future trustee will be added later."***
+> - **Q1 A — two Pariwar Admins may lift a window early; no new Panel decision is needed.** B is ⛔ built.
+> - **Q2 A — no exception: every window rests on your recorded decision**, whoever acts. B and C are ⛔ built.
+> - **Accounts** (asked in *"Your question"*): **DR and KB now; future trustees added later.** Both must be reachable to record a decision (one records,
+>   the other confirms). The accounts must exist before the first real declaration (roster Row 68 leg (e)).
+>
+> **What the ruling does ⛔ cover** (`-597` item 6): Story 14.1a's other build decisions; roster Row 68's other legs; when the accounts are created. **What it supersedes:** ⛔ ratified text. *"Your question"* was answered by BigDev's author-commit (DL2); the
+> Panel raised ⛔ objection — recorded as silence, ⛔ a ratification.
+>
+> ⭐ Everything below is kept **unedited** as the question **as it was put** ([[feedback_supersede_never_reinterpret]]).
 
 ---
 

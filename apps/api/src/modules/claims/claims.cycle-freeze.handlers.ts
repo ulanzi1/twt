@@ -242,10 +242,11 @@ function translateCycleFreezeError(err: unknown): never {
   }
   // ⭐ Story 14.1 (DL8, AC4) — a disaster window is active and this IST month's claims are already committed. The tx rolled
   // back: ⛔ commit row, ⛔ pool spawn; the caller's catch writes the existing `admin_cycle_freeze.rejected` line. The trustee
-  // who pressed Commit is TOLD, in plain words — the waiting claims stay approved and go next month.
+  // who pressed Commit is TOLD, in plain words — the waiting claims stay approved and are left for a later commit (⛔ a month promised:
+  // a window may end, be raised or be renewed — PQ1/PQ3 are the Panel's, and this sentence is the TRUSTEE's, ⛔ a family's).
   if (err instanceof claim.DisasterBudgetExhaustedError) {
     throw new ConflictError(
-      `A disaster window allows ${err.monthlyClaimCap} claim(s) a month, and this month's are already committed. The ${err.waitingCount} approved claim(s) waiting stay approved and can be committed next month.`,
+      `A disaster window allows ${err.monthlyClaimCap} claim(s) a month, and this month's are already committed. The ${err.waitingCount} approved claim(s) waiting stay approved and are left for a later commit.`,
       'cycle_freeze.disaster_budget_used',
       { monthly_claim_cap: err.monthlyClaimCap, waiting_count: err.waitingCount },
     );

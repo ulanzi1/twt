@@ -454,7 +454,8 @@ describe.skipIf(!hasDatabase)('State-Trustee cycle-freeze surface — E2E (:5433
     expect(second.statusCode).toBe(409);
     const err = second.json() as { error: { code: string; message: string; details?: { monthly_claim_cap: number; waiting_count: number } } };
     expect(err.error.code).toBe('cycle_freeze.disaster_budget_used');
-    expect(err.error.message).toMatch(/next month/);
+    expect(err.error.message).toMatch(/left for a later commit/);
+    expect(err.error.message).not.toMatch(/month\.$|next month/); // ⛔ a date-shaped promise (PQ1 / PQ3 are the Panel's)
     expect(td.auditSink.events.some((e) => e.type === 'admin_cycle_freeze.rejected')).toBe(true);
     expect(td.auditSink.events.some((e) => e.type === 'admin_cycle_freeze.committed')).toBe(false);
     const held = fb.committed_claim_ids.includes(a.claimCaseId) ? b : a;

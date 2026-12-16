@@ -4,6 +4,12 @@
 // it accepts).
 
 import {
+  DISASTER_WINDOW_ACTIVE_MAX,
+  DISASTER_WINDOW_FORM_START_BACKDATE_MINUTES,
+  DISASTER_WINDOW_FORM_START_LEAD_DAYS,
+  DISASTER_WINDOW_HISTORY_MAX,
+  DisasterWindowActiveQuery,
+  DisasterWindowListQuery,
   DISASTER_WINDOW_FORM_CAP_MAX,
   DISASTER_WINDOW_FORM_CAP_MIN,
   DISASTER_WINDOW_FORM_DURATION_MONTHS_MAX,
@@ -13,7 +19,7 @@ import {
   DISASTER_WINDOW_FORM_REASON_MAX,
   DISASTER_WINDOW_FORM_REASON_MIN,
 } from '@twt/contracts';
-import { schema } from '@twt/domain';
+import { disasterWindow, schema } from '@twt/domain';
 import { describe, expect, it } from 'vitest';
 
 describe('Story 14.1 — the disaster-window bounds lockstep (contracts form hints === domain)', () => {
@@ -26,5 +32,20 @@ describe('Story 14.1 — the disaster-window bounds lockstep (contracts form hin
     expect([DISASTER_WINDOW_FORM_LABEL_MIN, DISASTER_WINDOW_FORM_LABEL_MAX]).toEqual([schema.DISASTER_WINDOW_LABEL_MIN, schema.DISASTER_WINDOW_LABEL_MAX]);
     expect([DISASTER_WINDOW_FORM_REASON_MIN, DISASTER_WINDOW_FORM_REASON_MAX]).toEqual([schema.DISASTER_WINDOW_REASON_MIN, schema.DISASTER_WINDOW_REASON_MAX]);
     expect([schema.DISASTER_WINDOW_CAP_MIN, schema.DISASTER_WINDOW_CAP_MAX]).toEqual([1, 500]);
+  });
+
+  it('⭐ the START-time bounds the form checks before the OTP are the domain validator\'s (5 minutes back, 30 days ahead)', () => {
+    expect(DISASTER_WINDOW_FORM_START_BACKDATE_MINUTES * 60_000).toBe(disasterWindow.DISASTER_WINDOW_BACKDATE_TOLERANCE_MS);
+    expect(DISASTER_WINDOW_FORM_START_LEAD_DAYS * 86_400_000).toBe(disasterWindow.DISASTER_WINDOW_MAX_LEAD_MS);
+  });
+
+  it('⭐ the two LIST page caps — the contract\'s query `.max()` === the domain\'s cap === what the admin client asks for (100 and 500)', () => {
+    expect([DISASTER_WINDOW_HISTORY_MAX, DISASTER_WINDOW_ACTIVE_MAX]).toEqual([disasterWindow.DISASTER_WINDOW_HISTORY_LIMIT_CAP, disasterWindow.DISASTER_WINDOW_ACTIVE_LIMIT_CAP]);
+    expect([DISASTER_WINDOW_HISTORY_MAX, DISASTER_WINDOW_ACTIVE_MAX]).toEqual([100, 500]);
+    // The queries accept the cap and refuse one more (a lowered server cap would turn the admin's request into a 400).
+    expect(DisasterWindowListQuery.safeParse({ limit: DISASTER_WINDOW_HISTORY_MAX }).success).toBe(true);
+    expect(DisasterWindowListQuery.safeParse({ limit: DISASTER_WINDOW_HISTORY_MAX + 1 }).success).toBe(false);
+    expect(DisasterWindowActiveQuery.safeParse({ limit: DISASTER_WINDOW_ACTIVE_MAX }).success).toBe(true);
+    expect(DisasterWindowActiveQuery.safeParse({ limit: DISASTER_WINDOW_ACTIVE_MAX + 1 }).success).toBe(false);
   });
 });

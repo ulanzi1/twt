@@ -68,7 +68,10 @@ export function translateDisasterWindowError(err: unknown): never {
     );
   }
   if (err instanceof disasterWindow.DisasterWindowNotActiveError) {
-    throw new ConflictError('Only a confirmed disaster window can be ended — withdraw a proposal instead', 'disaster_window.not_active');
+    throw new ConflictError(
+      'Only a confirmed disaster window can be ended (a proposal that was never confirmed is withdrawn instead)',
+      'disaster_window.not_active',
+    );
   }
   if (err instanceof disasterWindow.DisasterWindowAlreadyEndedError) {
     throw new ConflictError('This disaster window’s end is already set', 'disaster_window.already_ended', {
@@ -112,6 +115,15 @@ function toDto(w: disasterWindow.DisasterWindowWithSignatures, now: Date): Disas
       signed_at: s.signedAt.toISOString(),
     })),
   };
+}
+
+/**
+ * The `:windowId` path param, LOWER-CASED (the branded-id rule — `uuidBrand`): Postgres matches either case, but the audit
+ * `resourceLocator` and `requestPayloadHash` are built from this string, so an upper-case id would give the same window two
+ * different locators and hashes across calls.
+ */
+function windowIdOf(request: FastifyRequest): string {
+  return (request.params as { windowId: string }).windowId.toLowerCase();
 }
 
 function payloadHash(o: Record<string, unknown>): string {
@@ -195,7 +207,7 @@ export function createDisasterWindowHandlers(deps: AppDeps) {
     /** POST …/:windowId/confirm — the SECOND signature by a DIFFERENT account; the window becomes active (supersedes). */
     async confirm(request: FastifyRequest): Promise<DisasterWindowResponse> {
       const ctx = scopeCtx(request);
-      const { windowId } = request.params as { windowId: string };
+      const windowId = windowIdOf(request);
       const actorDisplay = await getDisplayName(deps.pool, ctx.actorId);
       const input = { pariwarId: ctx.pariwarId, windowId, actorId: ctx.actorId, actorDisplay };
       await precheck(() => disasterWindow.assertConfirmable(ctx.tx, input, new Date()));
@@ -215,8 +227,9 @@ export function createDisasterWindowHandlers(deps: AppDeps) {
     /** POST …/:windowId/withdraw — a pending proposal withdrawn (the proposer or any holder). Audit-only (⛔ event). */
     async withdraw(request: FastifyRequest): Promise<DisasterWindowResponse> {
       const ctx = scopeCtx(request);
-      const { windowId } = request.params as { windowId: string };
-      await precheck(() => disasterWindow.assertWithdrawable(ctx.tx, { pariwarId: ctx.pariwarId, windowId }));
+      const windowId = windowIdOf(request);
+      const actorDisplay = await getDisplayName(deps.pool, ctx.actorId);
+      await precheck(() => disasterWindow.assertWithdrawable(ctx.tx, { pariwarId: ctx.pariwarId, windowId, actorId: ctx.actorId, actorDisplay }));
       try {
         return await audit.withCompensatingAudit(deps.servicePool, {
           auditIntent: intent(request, ctx, AUDIT_WITHDRAWN, `${windowId}/withdraw`, { window_id: windowId }),
@@ -233,9 +246,12 @@ export function createDisasterWindowHandlers(deps: AppDeps) {
     /** POST …/:windowId/end — ONE holder + a reason ends an active window early (an INTERIM — PQ4). */
     async end(request: FastifyRequest): Promise<DisasterWindowResponse> {
       const ctx = scopeCtx(request);
-      const { windowId } = request.params as { windowId: string };
+      const windowId = windowIdOf(request);
       const body = request.body as DisasterWindowEndRequest;
-      await precheck(() => disasterWindow.assertEndable(ctx.tx, { pariwarId: ctx.pariwarId, windowId, note: body.reason }));
+      const actorDisplay = await getDisplayName(deps.pool, ctx.actorId);
+      await precheck(() =>
+        disasterWindow.assertEndable(ctx.tx, { pariwarId: ctx.pariwarId, windowId, note: body.reason, actorId: ctx.actorId, actorDisplay }),
+      );
       try {
         return await audit.withCompensatingAudit(deps.servicePool, {
           auditIntent: intent(request, ctx, AUDIT_ENDED, `${windowId}/end`, { window_id: windowId, reason: body.reason.trim() }),
@@ -266,6 +282,15 @@ export function createDisasterWindowHandlers(deps: AppDeps) {
      * (one key, a 403 and a denial line): it is fetched on EVERY admin page. A GLOBAL holder of `disaster.declare` or
      * `cycle.freeze` (incl. super_admin) sees every Pariwar's active windows; a Pariwar holder sees those Pariwars; anyone else
      * gets `[]` with ⛔ denial line. ONE query on `deps.serviceDb` with the Pariwar set bound EXPLICITLY.
+     *
+     * ⭐ DELIBERATE (checklist family 9): `[adminSession]` only — no scope hook, no `requireGlobalOrAnyPariwarPermission` — and a
+     * BYPASSRLS read, because the banner must show a global holder every Pariwar's window on every page without a 403 or a denial
+     * line per page view. The gate is THIS function's grant check (`loadGlobalActorGrants` + the per-Pariwar `hasPermission`), the
+     * same two keys and dimensions as the cycle-freeze route. RE-EXAMINE (the sibling `requireGlobalOrAnyPariwarPermission`'s own
+     * triggers) when (a) a tenant-liveness / Pariwar-deactivation predicate ships (a deactivated Pariwar's window must stop
+     * showing), (b) `role_grants` gains a revocation path this read does not see, or (c) a third key may see the banner.
+     * A global holder may be shown a window of a Pariwar whose PAGE they cannot open (a scoped grant is per Pariwar) — the banner
+     * names it; the page is the grant's.
      */
     async active(request: FastifyRequest): Promise<DisasterWindowActiveListResponse> {
       const actorId = request.requestContext.actorId;
@@ -288,8 +313,13 @@ export function createDisasterWindowHandlers(deps: AppDeps) {
           ];
       const q = request.query as DisasterWindowActiveQuery;
       const limit = Math.min(q.limit ?? disasterWindow.DISASTER_WINDOW_ACTIVE_LIMIT_CAP, disasterWindow.DISASTER_WINDOW_ACTIVE_LIMIT_CAP);
-      if (!global && pariwarIds.length === 0) return { items: [], limit };
-      const rows = await disasterWindow.listActiveDisasterWindows(deps.serviceDb, global ? 'all' : { pariwarIds }, new Date(), limit);
+      if (!global && pariwarIds.length === 0) return { items: [], limit, truncated: false };
+      const { rows, truncated } = await disasterWindow.listActiveDisasterWindowsPage(
+        deps.serviceDb,
+        global ? 'all' : { pariwarIds },
+        new Date(),
+        limit,
+      );
       return {
         items: rows.map((r) => ({
           window_id: r.windowId,
@@ -301,6 +331,7 @@ export function createDisasterWindowHandlers(deps: AppDeps) {
           ended_at: iso(r.endedAt),
         })),
         limit,
+        truncated,
       };
     },
   };

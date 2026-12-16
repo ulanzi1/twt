@@ -154,8 +154,9 @@ const degradedModeRoute = createRoute({
   component: DegradedModeRoute,
 });
 
-// Story 14.1 — the tenant-scoped disaster window (propose / confirm by a different account / withdraw / end). Linked from the
-// TopBar, gated on `nationalGrants` (DL7 (b): only super_admin holds `disaster.declare` until the Panel rules).
+// Story 14.1 — the tenant-scoped disaster window (propose / confirm by a different account / withdraw). Story 14.1a — the Trustee
+// Panel's recorded decisions and the two-account end on the same page; linked from the TopBar inside any Pariwar (DL6 A — the server's
+// 403 is the gate: Pariwar Admins hold `disaster.declare`, the Trustee Panel `disaster.record_decision`).
 const disasterWindowRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/p/$pariwarId/disaster-window',

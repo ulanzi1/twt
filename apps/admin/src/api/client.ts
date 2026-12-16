@@ -127,8 +127,11 @@ import {
   DegradedBridgeSmsSwitchResponse,
   DegradedModeActiveResponse,
   DegradedModeDeclarationResponse,
+  DISASTER_DECISION_LIST_MAX,
   DISASTER_WINDOW_ACTIVE_MAX,
   DISASTER_WINDOW_HISTORY_MAX,
+  DisasterDecisionListResponse,
+  DisasterDecisionResponse,
   DisasterWindowActiveListResponse,
   DisasterWindowListResponse,
   DisasterWindowResponse,
@@ -154,6 +157,9 @@ import {
   type DisasterWindowListResponse as DisasterWindowList,
   type DisasterWindowProposeRequest,
   type DisasterWindowResponse as DisasterWindow,
+  type DisasterDecisionListResponse as DisasterDecisionList,
+  type DisasterDecisionRecordRequest,
+  type DisasterDecisionResponse as DisasterDecision,
   type DirectoryPublicationStatusResponse as DirectoryPublicationStatus,
   type NomineeBankMaskingScheduleResponse as NomineeBankMaskingSchedule,
   type DriveTargetResponse as DriveTarget,
@@ -1134,7 +1140,7 @@ export function revokeDegradedMode(pariwarId: string, id: string): Promise<Degra
 }
 
 // ── Disaster window (Story 14.1) ──────────────────────────────────────────────
-// Tenant-scoped under /p/:pariwarId/admin/disaster-windows: propose / confirm (a DIFFERENT account) / withdraw / end, every
+// Tenant-scoped under /p/:pariwarId/admin/disaster-windows: propose / confirm (a DIFFERENT account) / withdraw / the two-account end, every
 // write behind `disaster.declare` + a fresh step-up (`disaster_window_declare` — the 403 `auth.step_up_required` is the signal
 // to elevate). The chrome banner's read is GLOBAL and actor-scoped (an empty list for anyone who may not see one).
 
@@ -1151,14 +1157,53 @@ export function proposeDisasterWindow(pariwarId: string, body: DisasterWindowPro
   return apiFetch(disasterWindowBase(pariwarId), DisasterWindowResponse, { method: 'POST', body: JSON.stringify(body) });
 }
 
-/** POST confirm / withdraw / end a disaster window. */
+/**
+ * POST confirm / withdraw a disaster window, or propose to END it (`end-proposals`, with a reason — Story 14.1a: the first of two
+ * accounts; the one-holder `/end` is gone).
+ */
 export function actOnDisasterWindow(
   pariwarId: string,
   windowId: string,
-  act: 'confirm' | 'withdraw' | 'end',
+  act: 'confirm' | 'withdraw' | 'end-proposals',
   body: { reason?: string } = {},
 ): Promise<DisasterWindow> {
   return apiFetch(`${disasterWindowBase(pariwarId)}/${encodeURIComponent(windowId)}/${act}`, DisasterWindowResponse, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/** Story 14.1a — POST confirm (a DIFFERENT account — the window ends) / withdraw an end proposal. */
+export function actOnDisasterWindowEndProposal(pariwarId: string, proposalId: string, act: 'confirm' | 'withdraw'): Promise<DisasterWindow> {
+  return apiFetch(`${disasterWindowBase(pariwarId)}/end-proposals/${encodeURIComponent(proposalId)}/${act}`, DisasterWindowResponse, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+}
+
+// Story 14.1a — the Trustee Panel's recorded decision, under /p/:pariwarId/admin/disaster-decisions: the writes behind
+// `disaster.record_decision` (the Panel's accounts) + the same step-up; the read admits a holder of either key.
+const disasterDecisionBase = (pariwarId: string): string =>
+  `/api/v1/p/${encodeURIComponent(pariwarId)}/admin/disaster-decisions`;
+
+/** GET the Pariwar's recorded decisions (newest first; bounded) + the ids a window can rest on now. */
+export function listDisasterDecisions(pariwarId: string, limit = DISASTER_DECISION_LIST_MAX): Promise<DisasterDecisionList> {
+  return apiFetch(`${disasterDecisionBase(pariwarId)}?limit=${limit}`, DisasterDecisionListResponse);
+}
+
+/** POST record a Panel decision (the first trustee — pending until another confirms). */
+export function recordDisasterDecision(pariwarId: string, body: DisasterDecisionRecordRequest): Promise<DisasterDecision> {
+  return apiFetch(disasterDecisionBase(pariwarId), DisasterDecisionResponse, { method: 'POST', body: JSON.stringify(body) });
+}
+
+/** POST confirm (a DIFFERENT trustee) / withdraw (pending) / revoke (live, with a reason) a Panel decision. */
+export function actOnDisasterDecision(
+  pariwarId: string,
+  decisionId: string,
+  act: 'confirm' | 'withdraw' | 'revoke',
+  body: { reason?: string } = {},
+): Promise<DisasterDecision> {
+  return apiFetch(`${disasterDecisionBase(pariwarId)}/${encodeURIComponent(decisionId)}/${act}`, DisasterDecisionResponse, {
     method: 'POST',
     body: JSON.stringify(body),
   });

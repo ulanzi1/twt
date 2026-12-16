@@ -476,6 +476,13 @@ export function useRevokeDegradedMode(pariwarId: string) {
 // ── Disaster window (Story 14.1) — the page's history and the chrome banner's actor-scoped active read. ──
 export const disasterWindowsKey = (pariwarId: string) => ['disaster-windows', pariwarId] as const;
 export const activeDisasterWindowsKey = ['disaster-windows-active'] as const;
+/** Story 14.1a — the Pariwar's recorded Trustee Panel decisions. */
+export const disasterDecisionsKey = (pariwarId: string) => ['disaster-decisions', pariwarId] as const;
+
+/** Story 14.1a — a Pariwar's recorded Panel decisions + the ids a window can rest on now. */
+export function useDisasterDecisions(pariwarId: string) {
+  return useQuery({ queryKey: disasterDecisionsKey(pariwarId), queryFn: () => api.listDisasterDecisions(pariwarId) });
+}
 
 /** A Pariwar's disaster windows (newest first). */
 export function useDisasterWindows(pariwarId: string) {
@@ -496,19 +503,49 @@ export function useActiveDisasterWindows(enabled: boolean, actorId: string | und
   });
 }
 
-/** Propose / confirm / withdraw / end — each refreshes the page's list and the banner. */
+/** Every act of the page — ONE mutation, so the step-up round trip re-sends exactly the act that was refused. */
+export type DisasterAct =
+  | { kind: 'propose'; body: Parameters<typeof api.proposeDisasterWindow>[1] }
+  | { kind: 'confirm' | 'withdraw'; windowId: string }
+  // Story 14.1a — the two-account end (DL7 A) and the Trustee Panel's decision (DL2 "D-two").
+  | { kind: 'propose_end'; windowId: string; reason: string }
+  | { kind: 'confirm_end' | 'withdraw_end'; proposalId: string }
+  | { kind: 'record_decision'; body: Parameters<typeof api.recordDisasterDecision>[1] }
+  | { kind: 'confirm_decision' | 'withdraw_decision'; decisionId: string }
+  | { kind: 'revoke_decision'; decisionId: string; reason: string };
+
+function runDisasterAct(pariwarId: string, v: DisasterAct): Promise<unknown> {
+  switch (v.kind) {
+    case 'propose':
+      return api.proposeDisasterWindow(pariwarId, v.body);
+    case 'confirm':
+    case 'withdraw':
+      return api.actOnDisasterWindow(pariwarId, v.windowId, v.kind, {});
+    case 'propose_end':
+      return api.actOnDisasterWindow(pariwarId, v.windowId, 'end-proposals', { reason: v.reason });
+    case 'confirm_end':
+      return api.actOnDisasterWindowEndProposal(pariwarId, v.proposalId, 'confirm');
+    case 'withdraw_end':
+      return api.actOnDisasterWindowEndProposal(pariwarId, v.proposalId, 'withdraw');
+    case 'record_decision':
+      return api.recordDisasterDecision(pariwarId, v.body);
+    case 'confirm_decision':
+      return api.actOnDisasterDecision(pariwarId, v.decisionId, 'confirm', {});
+    case 'withdraw_decision':
+      return api.actOnDisasterDecision(pariwarId, v.decisionId, 'withdraw', {});
+    case 'revoke_decision':
+      return api.actOnDisasterDecision(pariwarId, v.decisionId, 'revoke', { reason: v.reason });
+  }
+}
+
+/** Every write of the disaster-window page — each refreshes the page's lists (windows AND decisions) and the banner. */
 export function useDisasterWindowAct(pariwarId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v:
-      | { kind: 'propose'; body: Parameters<typeof api.proposeDisasterWindow>[1] }
-      | { kind: 'confirm' | 'withdraw'; windowId: string }
-      | { kind: 'end'; windowId: string; reason: string }) =>
-      v.kind === 'propose'
-        ? api.proposeDisasterWindow(pariwarId, v.body)
-        : api.actOnDisasterWindow(pariwarId, v.windowId, v.kind, v.kind === 'end' ? { reason: v.reason } : {}),
+    mutationFn: (v: DisasterAct) => runDisasterAct(pariwarId, v),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: disasterWindowsKey(pariwarId) });
+      void qc.invalidateQueries({ queryKey: disasterDecisionsKey(pariwarId) });
       void qc.invalidateQueries({ queryKey: activeDisasterWindowsKey });
     },
     // A REFUSED act (409 not_pending / proposal_stale / pending_exists / already_ended / not_active, 404 not_found) means the page
@@ -517,6 +554,7 @@ export function useDisasterWindowAct(pariwarId: string) {
     onError: (err) => {
       if (err instanceof ApiError && err.code === 'auth.step_up_required') return;
       void qc.invalidateQueries({ queryKey: disasterWindowsKey(pariwarId) });
+      void qc.invalidateQueries({ queryKey: disasterDecisionsKey(pariwarId) });
       void qc.invalidateQueries({ queryKey: activeDisasterWindowsKey });
     },
   });

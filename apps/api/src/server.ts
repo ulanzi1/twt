@@ -267,9 +267,10 @@ export async function buildServer(deps: AppDeps, opts: BuildServerOptions = {}):
   // manual revoke + read-active, gated by pariwar.declare_degraded_mode. The declaration substrate for the
   // (future) live bridge fan-out; NO live dispatch call site here.
   registerDegradedModeModule(app, deps);
-  // Story 14.1 — the disaster window (FR-98; Decision -594): propose / confirm by a DIFFERENT account / withdraw / end, all
-  // step-up-gated under `disaster.declare` (no role bundle — only super_admin until PQ4 B, ruled 2026-12-16 `-595`, is built: roster Row 70), the bounded history, and
-  // the actor-scoped active read the admin chrome banner fetches. The window only paces the cycle-freeze commit.
+  // Story 14.1 — the disaster window (FR-98; Decision -594): propose / confirm by a DIFFERENT account / withdraw, all step-up-gated
+  // under `disaster.declare`, the bounded history, and the actor-scoped active read the admin chrome banner fetches. Story 14.1a (PQ4 B,
+  // `-595` item 5; `-598`): `disaster.declare` is the Pariwar Admins'; the Trustee Panel records the decision a window rests on
+  // (`disaster.record_decision`); ending takes two accounts (end proposals). The window only paces the cycle-freeze commit.
   registerDisasterWindowModule(app, deps);
   // Story 10.30 — the per-Pariwar directory-publication KILL-SWITCH admin surface: read + governed
   // flip (both directions, rationale required), gated by pariwar.manage_directory_publication

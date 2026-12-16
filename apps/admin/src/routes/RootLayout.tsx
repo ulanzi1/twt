@@ -47,10 +47,9 @@ function TopBar(): ReactElement {
   // Admin's — a Pariwar grant is ⛔ in `nationalGrants`, so its link is UNGATED inside a Pariwar context (the
   // closure-decisions precedent; the server's 403 is the gate).
   const canManageWorkplaces = session.data?.nationalGrants.includes('workplace.manage') ?? false;
-  // Story 14.1 (AC9; DL7 (b)) — `disaster.declare` is in ⛔ role bundle: only super_admin derives it, and super_admin is a
-  // NATIONAL grant, so the link is gated here (as for the other super_admin-only keys). The Panel ruled PQ4 B (`-595`, 2026-12-16): the Pariwar Admins hold it — NOT built (roster Row 70); when it is granted to a
-  // Pariwar role, this gate must go (a Pariwar grant is ⛔ in `nationalGrants`) — the server's 403 is then the boundary.
-  const canDeclareDisaster = session.data?.nationalGrants.includes('disaster.declare') ?? false;
+  // Story 14.1a (AC9; DL6 A) — the disaster-window link is UNGATED inside a Pariwar context: `disaster.declare` is now a Pariwar Admin's
+  // key and `disaster.record_decision` the Trustee Panel's (PQ4 B, `-595` item 5), both PARIWAR grants, which are ⛔ in `nationalGrants`
+  // (`deferred-work.md` C5). The server's 403 is the gate and the page renders "no access" (the Trustee-Lite worklist precedent).
   // Story 10.11 — the Trustee-Lite nav entry. The two entries above are gated on NATIONAL grants and
   // link to un-scoped routes; the worklist is per-Pariwar, so it can only be linked from inside a
   // Pariwar context. `strict: false` reads the CURRENT match's params without pinning this shared
@@ -192,7 +191,7 @@ function TopBar(): ReactElement {
               {approvalWarningReasonsEn.nav}
             </Link>
           )}
-          {pariwarId && canDeclareDisaster && (
+          {pariwarId && (
             <Link to="/p/$pariwarId/disaster-window" params={{ pariwarId }} className="text-sm underline" data-testid="nav-disaster-window">
               {disasterWindowEn.nav}
             </Link>

@@ -12,9 +12,27 @@
 //   · the start time is read as INDIA time (what every screen shows), ⛔ the browser's zone;
 //   · the text limits are checked BEFORE the OTP round trip, in CODE POINTS (the server's unit), from the contract's constants;
 //   · each outcome is announced in an always-mounted status line, and focus returns to the heading (the pressed button unmounts).
+//
+// ⭐ Story 14.1a (AC9; PQ4 B — `-595` item 5; `-598` DL2 "D-two", DL6 A, DL7 A, DL11 A):
+//   · the propose form PICKS a live Trustee Panel decision (auto-picked when exactly one is available), or says plainly there is none
+//     and who records one;
+//   · the in-force card's one-click End is GONE: "Propose to end" (with a reason), then — for a DIFFERENT account — "Confirm the end"
+//     and "Withdraw", with the pending end announced (ending takes two accounts; the window stays in force until the second);
+//   · a decisions panel lists the Pariwar's recorded decisions, and — for the Trustee Panel's accounts, shown inside the Pariwar and
+//     gated by the server's 403 (DL6 A's posture; the session carries national grants only) — the record form, Confirm (hidden from its
+//     recorder), Withdraw and Revoke; a trustee (no `disaster.declare`) sees the decisions only;
+//   · every new act goes through the SAME step-up round trip (one mutation, the same act re-sent).
 
-import type { DisasterWindowResponse } from '@twt/contracts';
+import type { DisasterDecisionResponse, DisasterWindowResponse } from '@twt/contracts';
 import {
+  DISASTER_DECISION_FORM_PERIOD_LEAD_DAYS,
+  DISASTER_DECISION_FORM_PERIOD_MONTHS_MAX,
+  DISASTER_DECISION_FORM_REF_MAX,
+  DISASTER_DECISION_FORM_REF_MIN,
+  DISASTER_DECISION_FORM_REVOKE_REASON_MAX,
+  DISASTER_DECISION_FORM_REVOKE_REASON_MIN,
+  DISASTER_DECISION_FORM_SUMMARY_MAX,
+  DISASTER_DECISION_FORM_SUMMARY_MIN,
   DISASTER_WINDOW_FORM_CAP_MAX,
   DISASTER_WINDOW_FORM_CAP_MIN,
   DISASTER_WINDOW_FORM_DURATION_MONTHS_MAX,
@@ -31,7 +49,14 @@ import type { ReactElement } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
 import { ApiError } from '../../api/client.js';
-import { useDisasterWindowAct, useDisasterWindows, useRequestStepUp, useSession, useVerifyStepUp } from '../../api/hooks.js';
+import {
+  useDisasterDecisions,
+  useDisasterWindowAct,
+  useDisasterWindows,
+  useRequestStepUp,
+  useSession,
+  useVerifyStepUp,
+} from '../../api/hooks.js';
 import { disasterWindowEn as t } from './i18n-en.js';
 
 /** Must match the server's `requireStepUp` context. */
@@ -42,11 +67,20 @@ type Act = Parameters<ReturnType<typeof useDisasterWindowAct>['mutate']>[0];
 const STEP_UP_CODE = 'auth.step_up_required';
 const isStepUp = (err: unknown): boolean => err instanceof ApiError && err.code === STEP_UP_CODE;
 
-function errorWords(error: unknown): string | undefined {
+const DECISION_ACTS = new Set(['record_decision', 'confirm_decision', 'withdraw_decision', 'revoke_decision']);
+
+function errorWords(error: unknown, act?: Act | null): string | undefined {
   if (!error) return undefined;
-  if (error instanceof ApiError) return t.errors[error.code] ?? error.message;
+  if (error instanceof ApiError) {
+    // A plain 403 on a WRITE (⛔ the step-up signal): the account does not hold this act's key here — say whose act it is (DL6 A: the
+    // controls are shown inside the Pariwar; the server's 403 is the gate).
+    if (error.status === 403 && error.code !== STEP_UP_CODE && act) return DECISION_ACTS.has(act.kind) ? t.panelOnly : t.carriersOnly;
+    return t.errors[error.code] ?? error.message;
+  }
   return error instanceof Error ? error.message : undefined;
 }
+
+const is403 = (err: unknown): boolean => err instanceof ApiError && err.status === 403;
 
 function when(iso: string): string {
   return new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
@@ -68,7 +102,7 @@ export function indiaLocalToIso(value: string): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
-const EMPTY_FORM = { label: '', cap: '', months: '3', startsAt: '', reason: '' };
+const EMPTY_FORM = { label: '', cap: '', months: '3', startsAt: '', reason: '', decisionId: '' };
 
 /** The first problem with the propose form, or null — checked BEFORE the step-up round trip (the server checks again). */
 export function proposeProblem(f: typeof EMPTY_FORM, now: number = Date.now()): string | null {
@@ -96,12 +130,51 @@ export function proposeProblem(f: typeof EMPTY_FORM, now: number = Date.now()): 
   }
   const reason = codePoints(f.reason);
   if (reason < DISASTER_WINDOW_FORM_REASON_MIN || reason > DISASTER_WINDOW_FORM_REASON_MAX) return t.problems.reason;
+  if (f.decisionId === '') return t.problems.decision;
   return null;
+}
+
+/**
+ * `ms` + `n` calendar months in INDIA time, the day clamped to the month's last (what Postgres `timestamp + interval 'n months'` does —
+ * the server's `decisionMaxValidUntilSql`). Used only for the form's pre-check; the server decides.
+ */
+export function addIstMonths(ms: number, n: number): number {
+  const IST = 5.5 * 3_600_000;
+  const d = new Date(ms + IST);
+  const y = d.getUTCFullYear();
+  const m = d.getUTCMonth() + n;
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return Date.UTC(y, m, Math.min(d.getUTCDate(), last), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds(), d.getUTCMilliseconds()) - IST;
+}
+
+const EMPTY_RECORD = { ref: '', cap: '', from: '', until: '', summary: '' };
+
+/** The first problem with the record-a-decision form, or null — checked BEFORE the step-up round trip (the server checks again). */
+export function recordProblem(f: typeof EMPTY_RECORD): string | null {
+  const ref = codePoints(f.ref);
+  if (ref < DISASTER_DECISION_FORM_REF_MIN || ref > DISASTER_DECISION_FORM_REF_MAX) return t.problems.ref;
+  const cap = Number(f.cap);
+  if (f.cap.trim() === '' || !Number.isInteger(cap) || cap < DISASTER_WINDOW_FORM_CAP_MIN || cap > DISASTER_WINDOW_FORM_CAP_MAX) return t.problems.decisionCap;
+  const from = indiaLocalToIso(f.from);
+  if (from === null) return t.problems.from;
+  const until = indiaLocalToIso(f.until);
+  if (until === null || Date.parse(until) <= Date.parse(from)) return t.problems.until;
+  const max = addIstMonths(Date.parse(from) + DISASTER_DECISION_FORM_PERIOD_LEAD_DAYS * 86_400_000, DISASTER_DECISION_FORM_PERIOD_MONTHS_MAX);
+  if (Date.parse(until) > max) return t.problems.untilFar;
+  const summary = codePoints(f.summary);
+  if (summary < DISASTER_DECISION_FORM_SUMMARY_MIN || summary > DISASTER_DECISION_FORM_SUMMARY_MAX) return t.problems.summary;
+  return null;
+}
+
+function reasonOk(s: string, min: number, max: number): boolean {
+  const n = codePoints(s);
+  return n >= min && n <= max;
 }
 
 export function DisasterWindowPage({ pariwarId }: { pariwarId: string }): ReactElement {
   const session = useSession();
   const windows = useDisasterWindows(pariwarId);
+  const decisions = useDisasterDecisions(pariwarId);
   const act = useDisasterWindowAct(pariwarId);
   const requestStepUp = useRequestStepUp();
   const verifyStepUp = useVerifyStepUp();
@@ -111,6 +184,8 @@ export function DisasterWindowPage({ pariwarId }: { pariwarId: string }): ReactE
   const [otp, setOtp] = useState('');
   const [form, setForm] = useState(EMPTY_FORM);
   const [endReason, setEndReason] = useState('');
+  const [record, setRecord] = useState(EMPTY_RECORD);
+  const [revokeReasons, setRevokeReasons] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState('');
   const justVerified = useRef(false);
   // Set by Cancel: a verify that resolves AFTER a cancel must not re-send the act (Cancel is also disabled while verifying — belt and braces).
@@ -123,7 +198,7 @@ export function DisasterWindowPage({ pariwarId }: { pariwarId: string }): ReactE
     if (stepUpRequired) stepUpRef.current?.focus();
   }, [stepUpRequired]);
 
-  const busy = act.isPending || windows.isFetching;
+  const busy = act.isPending || windows.isFetching || decisions.isFetching;
 
   const run = (v: Act): void => {
     cancelled.current = false;
@@ -138,7 +213,9 @@ export function DisasterWindowPage({ pariwarId }: { pariwarId: string }): ReactE
         requestStepUp.reset();
         setNotice(t.notice[v.kind] ?? '');
         if (v.kind === 'propose') setForm(EMPTY_FORM);
-        if (v.kind === 'end') setEndReason('');
+        if (v.kind === 'propose_end') setEndReason('');
+        if (v.kind === 'record_decision') setRecord(EMPTY_RECORD);
+        if (v.kind === 'revoke_decision') setRevokeReasons((r) => ({ ...r, [v.decisionId]: '' }));
         headingRef.current?.focus(); // the pressed button is gone — keep focus on the page, ⛔ on <body>
       },
       onError: (err) => {
@@ -187,25 +264,34 @@ export function DisasterWindowPage({ pariwarId }: { pariwarId: string }): ReactE
     verifyStepUp.reset();
   };
 
-  if (windows.isLoading) return <p role="status">Loading…</p>;
+  if (windows.isLoading || decisions.isLoading) return <p role="status">Loading…</p>;
   // Only a FIRST load that failed replaces the page — a failed REFETCH keeps the data (and the success state, the panel, the error).
-  if (windows.isError && windows.data === undefined) {
-    const forbidden = windows.error instanceof ApiError && windows.error.status === 403;
-    return <p role="alert">{forbidden ? t.noAccess : t.loadError}</p>;
-  }
+  // Story 14.1a: a trustee holds no `disaster.declare` (the windows read is a 403) but reads the decisions — the page then shows the
+  // decisions only; ⛔ "no access" unless BOTH reads are refused.
+  const windowsForbidden = windows.isError && windows.data === undefined && is403(windows.error);
+  const decisionsForbidden = decisions.isError && decisions.data === undefined && is403(decisions.error);
+  if (windowsForbidden && (decisionsForbidden || (decisions.isError && decisions.data === undefined))) return <p role="alert">{t.noAccess}</p>;
+  if (windows.isError && windows.data === undefined && !windowsForbidden) return <p role="alert">{t.loadError}</p>;
+  const showWindows = !windowsForbidden;
   const items = windows.data?.items ?? [];
+  const decisionItems = decisions.data?.items ?? [];
+  const available = (decisions.data?.available_decision_ids ?? [])
+    .map((id) => decisionItems.find((d) => d.decision_id === id))
+    .filter((d): d is DisasterDecisionResponse => d !== undefined);
+  // Exactly one decision a window can rest on ⇒ it is the one (the form says which); several ⇒ the admin picks.
+  const pickedDecision = form.decisionId !== '' ? form.decisionId : available.length === 1 ? available[0]!.decision_id : '';
   const myId = session.data?.userId?.toLowerCase();
   const pending = items.find((w) => w.status === 'pending');
   const stale = items.find((w) => w.status === 'stale');
   const inForce = items.filter((w) => w.status === 'active' || w.status === 'scheduled');
   const showActError = act.isError && !isStepUp(act.error);
+  const recordIssue = recordProblem(record);
 
   const proposerOf = (w: DisasterWindowResponse): string | undefined => w.signatures.find((s) => s.role === 'proposer')?.signer_actor_id.toLowerCase();
   const proposerName = (w: DisasterWindowResponse): string => w.signatures.find((s) => s.role === 'proposer')?.signer_display ?? '—';
 
-  const problem = proposeProblem(form);
-  const endLen = codePoints(endReason);
-  const endOk = endLen >= DISASTER_WINDOW_FORM_REASON_MIN && endLen <= DISASTER_WINDOW_FORM_REASON_MAX;
+  const problem = proposeProblem({ ...form, decisionId: pickedDecision });
+  const endOk = reasonOk(endReason, DISASTER_WINDOW_FORM_REASON_MIN, DISASTER_WINDOW_FORM_REASON_MAX);
 
   const card = (w: DisasterWindowResponse, kind: 'pending' | 'stale'): ReactElement => {
     const proposer = proposerOf(w);
@@ -255,6 +341,197 @@ export function DisasterWindowPage({ pariwarId }: { pariwarId: string }): ReactE
     );
   };
 
+  /** Story 14.1a — the pending END of an in-force window: who proposed it and why; Confirm for a DIFFERENT account; Withdraw. */
+  const endCard = (w: DisasterWindowResponse, p: NonNullable<DisasterWindowResponse['end_proposal']>): ReactElement => {
+    const own = myId !== undefined && p.proposed_by_actor_id.toLowerCase() === myId;
+    const canConfirm = p.status === 'open' && myId !== undefined && !own;
+    return (
+      <div className="mt-2 flex flex-col gap-1" data-testid="disaster-window-end-pending">
+        <p className="text-sm">{p.status === 'stale' ? t.active.endStale : t.active.endProposedBy(p.proposed_by_display, p.reason)}</p>
+        {p.status === 'open' && own && (
+          <p className="text-sm" data-testid="disaster-window-own-end-proposal">
+            {t.active.ownEndProposal}
+          </p>
+        )}
+        <div className="flex gap-2">
+          {canConfirm && (
+            <button
+              type="button"
+              className="rounded bg-black px-3 py-1 text-sm text-white disabled:opacity-50"
+              disabled={busy}
+              onClick={() => run({ kind: 'confirm_end', proposalId: p.proposal_id })}
+              data-testid="disaster-window-confirm-end"
+            >
+              {t.active.confirmEnd}
+            </button>
+          )}
+          <button
+            type="button"
+            className="rounded border px-3 py-1 text-sm disabled:opacity-50"
+            disabled={busy}
+            onClick={() => run({ kind: 'withdraw_end', proposalId: p.proposal_id })}
+            data-testid="disaster-window-withdraw-end"
+          >
+            {t.active.withdrawEnd}
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  /** Story 14.1a — the Pariwar's recorded Trustee Panel decisions; the Panel's own controls (the server's 403 is the gate — DL6 A). */
+  const decisionsPanel = (): ReactElement => (
+    <section aria-label={t.decisions.heading} className="rounded border p-4" data-testid="disaster-decisions">
+      <h2 className="mb-1 text-sm font-semibold">{t.decisions.heading}</h2>
+      <p className="mb-2 text-xs opacity-70">{t.decisions.intro}</p>
+      {decisions.isError && decisions.data === undefined ? (
+        <p role="alert" className="text-sm">
+          {decisionsForbidden ? t.noAccess : t.decisions.loadError}
+        </p>
+      ) : decisionItems.length === 0 ? (
+        <p className="text-sm opacity-60">{t.decisions.empty}</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {decisionItems.map((d) => {
+            const own = myId !== undefined && d.recorded_by_actor_id.toLowerCase() === myId;
+            const reason = revokeReasons[d.decision_id] ?? '';
+            const revokeOk = reasonOk(reason, DISASTER_DECISION_FORM_REVOKE_REASON_MIN, DISASTER_DECISION_FORM_REVOKE_REASON_MAX);
+            return (
+              <li key={d.decision_id} className="text-sm" data-testid="disaster-decision-row">
+                <p>{t.decisions.line(d.decision_ref, t.decisions.status[d.status] ?? d.status, d.max_monthly_claim_cap, when(d.valid_from), when(d.valid_until))}</p>
+                <p className="text-xs opacity-70">
+                  {t.decisions.recordedBy} {d.recorded_by_display}
+                  {d.confirmed_by_display !== null ? ` · ${t.decisions.confirmedBy} ${d.confirmed_by_display}` : ''} — {d.summary}
+                </p>
+                {d.status === 'pending' && (
+                  <div className="mt-1 flex gap-2">
+                    {own ? (
+                      <p className="text-xs" data-testid="disaster-decision-own">
+                        {t.decisions.ownDecision}
+                      </p>
+                    ) : myId !== undefined ? (
+                      <button
+                        type="button"
+                        className="rounded bg-black px-3 py-1 text-xs text-white disabled:opacity-50"
+                        disabled={busy}
+                        onClick={() => run({ kind: 'confirm_decision', decisionId: d.decision_id })}
+                        data-testid="disaster-decision-confirm"
+                      >
+                        {t.decisions.confirm}
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="rounded border px-3 py-1 text-xs disabled:opacity-50"
+                      disabled={busy}
+                      onClick={() => run({ kind: 'withdraw_decision', decisionId: d.decision_id })}
+                      data-testid="disaster-decision-withdraw"
+                    >
+                      {t.decisions.withdraw}
+                    </button>
+                  </div>
+                )}
+                {d.status === 'stale' && (
+                  <button
+                    type="button"
+                    className="mt-1 rounded border px-3 py-1 text-xs disabled:opacity-50"
+                    disabled={busy}
+                    onClick={() => run({ kind: 'withdraw_decision', decisionId: d.decision_id })}
+                    data-testid="disaster-decision-withdraw"
+                  >
+                    {t.decisions.withdraw}
+                  </button>
+                )}
+                {(d.status === 'live' || d.status === 'scheduled') && (
+                  <div className="mt-1 flex flex-col gap-1">
+                    <p className="text-xs opacity-70">{t.decisions.revokeHint}</p>
+                    <div className="flex items-end gap-2">
+                      <label className="flex flex-col text-xs">
+                        <span className="opacity-70">{t.decisions.revokeReason}</span>
+                        <input
+                          className="rounded border px-2 py-1 text-sm"
+                          value={reason}
+                          onChange={(e) => setRevokeReasons((r) => ({ ...r, [d.decision_id]: e.target.value }))}
+                          data-testid="disaster-decision-revoke-reason"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        className="rounded border px-3 py-1 text-xs disabled:opacity-50"
+                        disabled={busy || !revokeOk}
+                        onClick={() => run({ kind: 'revoke_decision', decisionId: d.decision_id, reason: reason.trim() })}
+                        data-testid="disaster-decision-revoke"
+                      >
+                        {t.decisions.revoke}
+                      </button>
+                      {reason.trim() !== '' && !revokeOk && <span className="text-xs opacity-70">{t.problems.revokeReason}</span>}
+                    </div>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <form
+        aria-label={t.record.heading}
+        className="mt-3 flex flex-col gap-2 border-t pt-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (recordIssue !== null || busy) return;
+          run({
+            kind: 'record_decision',
+            body: {
+              decision_ref: record.ref.trim(),
+              max_monthly_claim_cap: Number(record.cap),
+              valid_from: indiaLocalToIso(record.from)!,
+              valid_until: indiaLocalToIso(record.until)!,
+              summary: record.summary.trim(),
+            },
+          });
+        }}
+      >
+        <h3 className="text-sm font-semibold">{t.record.heading}</h3>
+        <label className="flex flex-col text-xs">
+          <span className="opacity-70">{t.record.ref}</span>
+          <input className="rounded border px-2 py-1 text-sm" value={record.ref} onChange={(e) => setRecord({ ...record, ref: e.target.value })} data-testid="disaster-decision-ref" />
+        </label>
+        <label className="flex flex-col text-xs">
+          <span className="opacity-70">{t.record.cap}</span>
+          <input
+            type="number"
+            min={DISASTER_WINDOW_FORM_CAP_MIN}
+            max={DISASTER_WINDOW_FORM_CAP_MAX}
+            className="rounded border px-2 py-1 text-sm"
+            value={record.cap}
+            onChange={(e) => setRecord({ ...record, cap: e.target.value })}
+            data-testid="disaster-decision-cap"
+          />
+        </label>
+        <label className="flex flex-col text-xs">
+          <span className="opacity-70">{t.record.from}</span>
+          <input type="datetime-local" className="rounded border px-2 py-1 text-sm" value={record.from} onChange={(e) => setRecord({ ...record, from: e.target.value })} data-testid="disaster-decision-from" />
+        </label>
+        <label className="flex flex-col text-xs">
+          <span className="opacity-70">{t.record.until}</span>
+          <input type="datetime-local" className="rounded border px-2 py-1 text-sm" value={record.until} onChange={(e) => setRecord({ ...record, until: e.target.value })} data-testid="disaster-decision-until" />
+        </label>
+        <label className="flex flex-col text-xs">
+          <span className="opacity-70">{t.record.summary}</span>
+          <textarea className="rounded border px-2 py-1 text-sm" value={record.summary} onChange={(e) => setRecord({ ...record, summary: e.target.value })} data-testid="disaster-decision-summary" />
+        </label>
+        {recordIssue !== null && (record.ref !== '' || record.cap !== '' || record.summary !== '') && (
+          <p className="text-xs opacity-70" data-testid="disaster-decision-problem">
+            {recordIssue}
+          </p>
+        )}
+        <button type="submit" className="w-fit rounded bg-black px-3 py-1 text-sm text-white disabled:opacity-50" disabled={busy || recordIssue !== null} data-testid="disaster-decision-record">
+          {t.record.submit}
+        </button>
+      </form>
+    </section>
+  );
+
   return (
     <div className="flex flex-col gap-6">
       <header>
@@ -270,7 +547,7 @@ export function DisasterWindowPage({ pariwarId }: { pariwarId: string }): ReactE
         {notice}
       </p>
 
-      {inForce.map((w) => (
+      {showWindows && inForce.map((w) => (
         <section key={w.window_id} aria-label={t.active.heading} className="rounded border p-4" data-testid="disaster-window-active">
           <h2 className="text-sm font-semibold">
             {w.status === 'scheduled' ? t.active.headingScheduled : t.active.heading}: {w.disaster_label}
@@ -287,36 +564,41 @@ export function DisasterWindowPage({ pariwarId }: { pariwarId: string }): ReactE
             <p className="text-sm">
               {t.active.endsAtBy[w.end_reason ?? 'ended_early'] ?? t.active.endsAt} {when(w.ended_at)}.
             </p>
+          ) : w.end_proposal !== null && w.end_proposal.status !== 'confirmed' ? (
+            endCard(w, w.end_proposal)
           ) : (
-            <div className="mt-2 flex items-end gap-2">
-              <label className="flex flex-col text-xs">
-                <span className="opacity-70">{t.active.endReason}</span>
-                <input
-                  className="rounded border px-2 py-1 text-sm"
-                  value={endReason}
-                  onChange={(e) => setEndReason(e.target.value)}
-                  data-testid="disaster-window-end-reason"
-                />
-              </label>
-              <button
-                type="button"
-                className="rounded border px-3 py-1 text-sm disabled:opacity-50"
-                disabled={busy || !endOk}
-                onClick={() => run({ kind: 'end', windowId: w.window_id, reason: endReason.trim() })}
-                data-testid="disaster-window-end"
-              >
-                {t.active.end}
-              </button>
-              {endReason.trim() !== '' && !endOk && <span className="text-xs opacity-70">{t.problems.endReason}</span>}
+            <div className="mt-2 flex flex-col gap-1">
+              <p className="text-xs opacity-70">{t.active.endHint}</p>
+              <div className="flex items-end gap-2">
+                <label className="flex flex-col text-xs">
+                  <span className="opacity-70">{t.active.endReason}</span>
+                  <input
+                    className="rounded border px-2 py-1 text-sm"
+                    value={endReason}
+                    onChange={(e) => setEndReason(e.target.value)}
+                    data-testid="disaster-window-end-reason"
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="rounded border px-3 py-1 text-sm disabled:opacity-50"
+                  disabled={busy || !endOk}
+                  onClick={() => run({ kind: 'propose_end', windowId: w.window_id, reason: endReason.trim() })}
+                  data-testid="disaster-window-propose-end"
+                >
+                  {t.active.proposeEnd}
+                </button>
+                {endReason.trim() !== '' && !endOk && <span className="text-xs opacity-70">{t.problems.endReason}</span>}
+              </div>
             </div>
           )}
         </section>
       ))}
 
-      {pending && card(pending, 'pending')}
-      {!pending && stale && card(stale, 'stale')}
+      {showWindows && pending && card(pending, 'pending')}
+      {showWindows && !pending && stale && card(stale, 'stale')}
 
-      {!pending && (
+      {showWindows && !pending && (
         <section aria-label={t.propose.heading} className="rounded border p-4">
           <h2 className="mb-2 text-sm font-semibold">{t.propose.heading}</h2>
           <form
@@ -333,10 +615,33 @@ export function DisasterWindowPage({ pariwarId }: { pariwarId: string }): ReactE
                   monthly_claim_cap: Number(form.cap),
                   reason: form.reason.trim(),
                   ...(startsAt ? { effective_from: startsAt } : {}),
+                  decision_id: pickedDecision,
                 },
               });
             }}
           >
+            {available.length === 0 ? (
+              <p className="text-sm" data-testid="disaster-window-no-decision">
+                {t.propose.noDecision}
+              </p>
+            ) : (
+              <label className="flex flex-col text-xs">
+                <span className="opacity-70">{t.propose.decision}</span>
+                <select
+                  className="rounded border px-2 py-1 text-sm"
+                  value={pickedDecision}
+                  onChange={(e) => setForm({ ...form, decisionId: e.target.value })}
+                  data-testid="disaster-window-decision"
+                >
+                  {available.length > 1 && <option value="">—</option>}
+                  {available.map((d) => (
+                    <option key={d.decision_id} value={d.decision_id}>
+                      {t.propose.decisionOption(d.decision_ref, d.max_monthly_claim_cap, when(d.valid_until))}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className="flex flex-col text-xs">
               <span className="opacity-70">{t.propose.label}</span>
               <input className="rounded border px-2 py-1 text-sm" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} data-testid="disaster-window-label" />
@@ -460,10 +765,13 @@ export function DisasterWindowPage({ pariwarId }: { pariwarId: string }): ReactE
 
       {showActError && (
         <p role="alert" className="text-sm text-status-fail-fg" data-testid="disaster-window-error">
-          {errorWords(act.error)}
+          {errorWords(act.error, lastAct)}
         </p>
       )}
 
+      {decisionsPanel()}
+
+      {showWindows && (
       <section aria-label={t.history.heading} className="rounded border p-4">
         <h2 className="mb-2 text-sm font-semibold">{t.history.heading}</h2>
         {items.length === 0 ? (
@@ -474,6 +782,9 @@ export function DisasterWindowPage({ pariwarId }: { pariwarId: string }): ReactE
               <li key={w.window_id} className="text-sm" data-testid="disaster-window-history-row">
                 {w.disaster_label} — {t.status[w.status] ?? w.status} · {t.active.cap} {w.monthly_claim_cap}/month ·{' '}
                 {w.signatures.map((s) => s.signer_display).join(', ')}
+                {w.end_proposal?.status === 'confirmed' && w.end_proposal.confirmed_by_display !== null && (
+                  <> · {t.active.endedBy(w.end_proposal.proposed_by_display, w.end_proposal.confirmed_by_display)}</>
+                )}
               </li>
             ))}
           </ul>
@@ -484,6 +795,7 @@ export function DisasterWindowPage({ pariwarId }: { pariwarId: string }): ReactE
           </p>
         )}
       </section>
+      )}
     </div>
   );
 }

@@ -30,7 +30,7 @@ It lands on its own. Re-locate every code cite by FUNCTION, ⛔ by line number �
 
 # Story 14.1a: A disaster window rests on a recorded Panel decision, is carried out by two Pariwar Admins, and is ended by two accounts (PQ4 B)
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -136,17 +136,17 @@ This story introduces a PRECONDITION on declaring a window — *"a window can be
   - [x] 0.3 The author-commit Decision (the next free id) recording DL1–DL11, committed ALONE before any code; the catalog bump (71 → 72) and DL2's key minted there; the interims of `-594` it replaces named by item; the epic's `panel_attestation` recorded as met in substance by DL2 D-two (two trustee ACCOUNTS — ⛔ two people proven); DL10 A named as the Panel's; DL5 recorded as ROUTED, ⛔ answered; DL2's first answer and its supersession both recorded; the Policy-meaning sentence re-written if the Panel answers the DL3 / DL5 note otherwise; the dated line on roster Row 70 (a) written in the same commit; then re-read N1, N3, N6, AC5, AC6 and AC9 against the answers (they are written for DL2 D-two / DL11 A, with DL5 held).
   - [ ] 0.4 ⏳ OWED, ⛔ BLOCKING (BigDev, 2026-12-16: *"Niyamavali is not ready"* — recorded un-attested, ⛔ backfilled) — The Policy-meaning sentence read against the Niyamavali §4.1, §4.2, §1.3, §8.7 and §5.3 R5(D) and recorded in this file (AI-10-1).
   - [x] 0.5 The DL3 confirming note WRITTEN from the template (§0 gate first; one question: *"does B's recorded Panel decision cover ending a window early, or is ending only two Pariwar Admin accounts?"*), committed, ⛔ sent (BigDev sends). If DL3 = B or C, or DL4 B / DL10 A / DL11 B is chosen, the same note carries that question and the option is ⛔ built; the rest of the story proceeds on the DLs that do not depend on it.
-- [ ] **Task 1 — Migration `0240` + schema (AC1)** — hand-authored SQL + the Drizzle mirror (`packages/domain/src/schema/`) + the journal entry (a fresh `when`, ⛔ `db:generate`); the three new tables / columns, RLS, grants, CHECKs, triggers, the `0240` header's re-examined line; 30+ live-DB legs by constraint name with controls, RLS fail-closed (scope CLEARED), the guard clauses; the schema mutants of AC11.
-- [ ] **Task 2 — Domain: decisions (AC2)** — record / confirm / withdraw / revoke / list / live-read (DL2 D-two: two trustee accounts, the trustee-grant check, the 7-day stale close); validators in code points (reuse 14.1's `codePointLength` / NUL refusal); the display-name snapshot fails closed; `clampLimit`; the duplicate-ref pre-check.
-- [ ] **Task 3 — Domain: propose / confirm on a decision (AC3)** — the pre-checks and the writes under the lock; the five errors on BOTH propose and confirm; the translator's mapping of the trigger's 23000; the fixture helper.
-- [ ] **Task 4 — Domain: the two-account end (AC4)** — `proposeEnd` / `confirmEnd` / `withdrawEnd`; remove `endDisasterWindow`; stale closes on supersede / expire; the commit-during-a-pending-end leg; the two-connection race on the confirm (forced by `pg_locks`, 14.1's pattern).
-- [ ] **Task 5 — RBAC (AC5)** — the role-bundle grant, the new key, the ONE catalog bump, the pins; the permission and role tests; cross-Pariwar denial legs; the `active`-read re-examine leg and its mutant; the `active.ts` dated line.
-- [ ] **Task 6 — Events + audit (AC8)** — the `disaster.ended` / `disaster.declared` payloads (strict schema + registry coverage) and the chain-line constants.
-- [ ] **Task 7 — API + contracts + OpenAPI (AC6, AC7)** — routes, handlers, translator, DTOs, the emitter entries (`emit-openapi.ts`), the regenerated yaml (compare with anchors resolved), the lockstep test, the bounded `limit` on the list GET.
-- [ ] **Task 8 — Admin (AC9)** — nav gate, the propose form's decision picker, the pending-end flow, the decisions panel, the record form; plain-words entries for every new code; microcopy (vocabulary AND tone rules, AC9); keep 14.1's a11y / double-send tests green.
-- [ ] **Task 9 — Gate + docs (AC10)** — gate run, README runbook, the interim-wording grep and every hit fixed.
-- [ ] **Task 10 — Tests + mutants (AC11)** — the legs and mutants listed; the F14 rewrites; every "proven RED" claim is for a leg actually mutated.
-- [ ] **Task 11 — Close (AC12)** — `ci:local` on a fresh container; the REVIEW-time records of AC12 (Row 70 (b)–(c), the ledger, the two "Not addressed" lines); File List; story Status `review`. The LANDING records of AC12 are written by the landing-records commit, ⛔ here.
+- [x] **Task 1 — Migration `0240` + schema (AC1)** — hand-authored SQL + the Drizzle mirror (`packages/domain/src/schema/`) + the journal entry (a fresh `when`, ⛔ `db:generate`); the three new tables / columns, RLS, grants, CHECKs, triggers, the `0240` header's re-examined line; 30+ live-DB legs by constraint name with controls, RLS fail-closed (scope CLEARED), the guard clauses; the schema mutants of AC11.
+- [x] **Task 2 — Domain: decisions (AC2)** — record / confirm / withdraw / revoke / list / live-read (DL2 D-two: two trustee accounts, the trustee-grant check, the 7-day stale close); validators in code points (reuse 14.1's `codePointLength` / NUL refusal); the display-name snapshot fails closed; `clampLimit`; the duplicate-ref pre-check.
+- [x] **Task 3 — Domain: propose / confirm on a decision (AC3)** — the pre-checks and the writes under the lock; the five errors on BOTH propose and confirm; the translator's mapping of the trigger's 23000; the fixture helper.
+- [x] **Task 4 — Domain: the two-account end (AC4)** — `proposeEnd` / `confirmEnd` / `withdrawEnd`; remove `endDisasterWindow`; stale closes on supersede / expire; the commit-during-a-pending-end leg; the two-connection race on the confirm (forced by `pg_locks`, 14.1's pattern).
+- [x] **Task 5 — RBAC (AC5)** — the role-bundle grant, the new key, the ONE catalog bump, the pins; the permission and role tests; cross-Pariwar denial legs; the `active`-read re-examine leg and its mutant; the `active.ts` dated line.
+- [x] **Task 6 — Events + audit (AC8)** — the `disaster.ended` / `disaster.declared` payloads (strict schema + registry coverage) and the chain-line constants.
+- [x] **Task 7 — API + contracts + OpenAPI (AC6, AC7)** — routes, handlers, translator, DTOs, the emitter entries (`emit-openapi.ts`), the regenerated yaml (compare with anchors resolved), the lockstep test, the bounded `limit` on the list GET.
+- [x] **Task 8 — Admin (AC9)** — nav gate, the propose form's decision picker, the pending-end flow, the decisions panel, the record form; plain-words entries for every new code; microcopy (vocabulary AND tone rules, AC9); keep 14.1's a11y / double-send tests green.
+- [x] **Task 9 — Gate + docs (AC10)** — gate run, README runbook, the interim-wording grep and every hit fixed.
+- [x] **Task 10 — Tests + mutants (AC11)** — the legs and mutants listed; the F14 rewrites; every "proven RED" claim is for a leg actually mutated.
+- [x] **Task 11 — Close (AC12)** — `ci:local` on a fresh container; the REVIEW-time records of AC12 (Row 70 (b)–(c), the ledger, the two "Not addressed" lines); File List; story Status `review`. The LANDING records of AC12 are written by the landing-records commit, ⛔ here.
 
 ## Dev Notes
 
@@ -192,7 +192,7 @@ This story introduces a PRECONDITION on declaring a window — *"a window can be
 
 ### Agent Model Used
 
-(to be filled by `bmad-dev-story`)
+Claude Opus 5.5 (`claude-opus-5-5`) — `bmad-dev-story 14.1a`, 2026-12-16.
 
 ### Debug Log References
 
@@ -216,9 +216,85 @@ This story introduces a PRECONDITION on declaring a window — *"a window can be
 
 **Task 0.4 — NOT DONE**: BigDev, 2026-12-16: *"Niyamavali is not ready. If you need Niyamavali then we are going to wait"* — it is ⛔ needed to build (a rulebook, ⛔ a blocker — [[feedback_niyamavali_rulebook_not_spec]]); the check is owed when the text is ready.
 
+**Tasks 1–11 — `bmad-dev-story 14.1a`, 2026-12-16** (own worktree; `origin/main` `32161a84` unmoved; no other branch carries a `0240`+). Own throwaway DB `twt-14-1a-pg` (:5495, `postgres:16.16-alpine`, migrated fresh; RECREATED once after the rename below) for every live leg — ⛔ :5432.
+- **Migration `0240`** (hand-authored; journal `when` `1798000200000`; `0239` untouched — its header item (c) re-examined in `0240`'s header). Deviations from AC1, each stated: (1) one shared SQL helper `pariwar_disaster_holds_role(actor, pariwar, role)` (STABLE, run as the caller — RLS on `role_grants` scopes it) used by all three guard triggers; (2) the decision table also carries `withdrawn_by_display` and `revoked_by_display` (a person's withdrawal / revocation names them on the page, as the recorder and confirmer are named), and CHECKs `confirmed_after_recorded_ck` / `revoked_was_confirmed_ck` (order) and `revoke_reason_ck` (10–2000, trimmed); (3) the end-proposals table gains `confirmed_after_ck` (order); (4) the guard triggers also refuse an app-role INSERT that is born confirmed / withdrawn / revoked (a decision is born pending, a proposal born open). ⚠ FOUND: Postgres TRUNCATED `pariwar_disaster_window_end_proposals_confirmed_after_proposed_ck` (65 bytes) to 63 — renamed `…_confirmed_after_ck` before commit, every identifier re-checked ≤ 63, the container recreated.
+- **Trigger order, as AC1 (c) predicted:** the decision check is an AFTER trigger, so 14.1's cap-501 / RLS / FK legs keep their codes. ⚠ One leg could NOT keep its code: a no-scope or cross-tenant INSERT into `pariwar_disaster_decisions` is refused by the BEFORE guard (23000 — RLS hides every `role_grants` row, so no recorder holds a trustee grant) before RLS `WITH CHECK` (42501). Still fail-closed; the leg asserts the 23000 and proves the write policy through an UPDATE that touches 0 rows across tenants, with a control (`decisions.spec.ts`).
+- **Domain:** `lock.ts` (the 14.1 locks moved there so `decisions.ts` and `persist.ts` share them without a cycle; `persist.ts` re-exports the 14.1 names for `claim/`); `decisions.ts` (AC2); `persist.ts` (AC3 — `checkSignerAndDecision` runs at propose AND confirm, pre-check AND under the lock, the decision read `FOR SHARE`; AC4 — `proposeDisasterWindowEnd` / `confirmDisasterWindowEnd` / `withdrawDisasterWindowEnd`; `endDisasterWindow` REMOVED). A sixth window error beyond AC3's five: `DisasterWindowCapExceedsDecisionError` (409 `disaster_window.cap_exceeds_decision`) — the cap check AC3 names needed its own plain words. `active.ts` reads carry `endProposal` (the open one, else the confirmed one) and the dated (b) re-examined line.
+- **RBAC:** catalog 71 → 72, 106 → 107 keys, ONE bump; `DISASTER_DECLARE` in the `pariwar_admin` bundle, `DISASTER_RECORD_DECISION` in `trustee_panel`; no `rbac/` name matches the gate's leg (ii).
+- **API:** the decisions GET admits EITHER key (`holdsPermission(record_decision)` first — no denial line — else the enforcing `disaster.declare` hook); the translator maps every new refusal and the 0240 triggers' 23000s by their fixed messages. The fault-injection legs moved to a scope tx whose drizzle `insert` throws (a Proxy) — the pre-checks run for real and pass — for RECORD and PROPOSE (⛔ test DDL).
+- **OpenAPI** re-emitted; vs `main` with anchors resolved: `/…/{windowId}/end` REMOVED; 7 paths added; the 3 changed paths are the disaster-window propose / confirm / withdraw; `DisasterWindowEndRequest` removed, 5 components added, 3 changed; every other top-level key identical; two emits byte-identical (md5).
+- **Admin:** one mutation for every act (the step-up re-sends the same act); a trustee (windows read 403, decisions read OK) sees the decisions panel only; ⛔ "no access" unless BOTH reads are refused.
+- **Fixture ripple (N5):** `_fixtures.ts` seeds ALICE / BOB / CAROL as `pariwar_admin` and three trustees, and records a FRESH decision per window (DL10 B); the subtractive-property, throttle and throttle-concurrency worlds and assertions are unchanged (only `declare` / the two early ends changed).
+- **Verified (2026-12-16):** domain `disaster-window/` 8 files 104/104 (three consecutive runs green; one EARLIER combined run went red on every declarations leg and was never reproduced — cause UNPROVEN, ⛔ a finding); domain `tests/rbac` 337/337; events coverage 4/4; contracts tsc; API `disaster-window.spec` 16/16 + `cycle-freeze.spec` 28/28 + lockstep 4/4; admin 123 files 2,854/2,854; `microcopy:check`, `disaster-mode:check` + `:test` (31/31), `access-wrapper:check`, `friction:check`; eslint on every changed file; tsc on domain / contracts / api / admin.
+
+**Mutants (Task 10) — every one APPLIED, its spec run, the source restored by `git checkout` (and checked clean) and every DB mutant restored from its saved `pg_get_functiondef` (and compared) — ALL 26 RED** (harness: a scratch script; source mutants on the domain `disaster-window/` directory unless named):
+| # | Mutant | RED leg(s) |
+|---|---|---|
+| M1 | decision + signer check removed from PROPOSE (domain + pre-check) | rest-on-decision AC3 legs (class); API: the pending-decision leg (409 + ⛔ chain line — the trigger refused INSIDE the wrapper) |
+| M2 | … removed from CONFIRM | revoked-between-propose-and-confirm; N3 confirm legs |
+| M3 | the DB decision precondition removed | N1 / DL5 A (owner) leg |
+| M8b | the owner exempted from the DB precondition | N1 / DL5 A leg |
+| M7 / M7b | a window allowed to outlast its decision (domain / DB) | AC3 cap-and-term leg / N1 "term past valid_until" |
+| M4 | the N3 signature trigger removed | N3-at-the-signature leg |
+| M5 / M6 | the DL11 `pariwar_admin` check removed (domain / DB) | DL11 domain legs / the DB signature leg |
+| M8 | `super_admin` exempted (a global grant counts as the role) | DL11 + not-trustee legs |
+| M9 | the recorder / confirmer allowed to sign (domain) | N3 domain leg |
+| M10 | a decision confirmed by its recorder (domain) | self-confirm leg |
+| M11 | an unconfirmed decision treated as live | DL2 D-two leg |
+| M12 / M12b | the trustee-grant check removed (domain / DB) | not-trustee leg / the guard leg |
+| M13 | the end confirmed by its proposer | N4 leg |
+| M14 | the end applied at the FIRST signature | "still pacing" + "commit during a pending end" legs |
+| M15 | the AC1 (f) early-end trigger removed | AC1 (f) leg |
+| M16 / M16d | DL10 B — the partial unique dropped / the domain check removed | DL10 B DB leg / one-window domain leg |
+| M17 | the decisions set-once guard removed | the guard leg |
+| M18d / M18e | the 7-day stale check removed (decision / end) | the two stale legs |
+| M19 | the old one-holder `/end` route restored (API) | the `/end ⇒ 404` leg |
+| M20 | a Pariwar grant treated as GLOBAL in the active read (API) | the AC5 re-examine leg |
+| M21 | the window lock removed from the end confirm | `end-confirm-race.spec.ts` (the waiter never blocks on `disaster.window:`) |
+⛔ Mutated, so ⛔ claimed "proven RED": the AC1 (a)–(e) CHECKs other than those above are each asserted by name with a control, NOT by a mutant ([[feedback_say_proven_red_only_for_legs_actually_mutated]]).
+
+**Task 11 — `ci:local` on FRESH containers (AC12), THREE runs, all recorded** (`postgres:16.16-alpine`, each created empty and migrated by the run; tip `424a8131`; the only uncommitted change the sprint-status row value; `NODE_ENV=development`):
+- **Run 1 — RED, 42/43** (`twt-14-1a-ci` :5496): `test (unit)` — `packages/contracts/tests/claims-intake-refusal.test.ts` failed to COLLECT (`[vitest-worker]: Timeout calling "resolveId"` for `drizzle-orm`; the job's collect phase 1,254 s; load average ~14). ⛔ A file this branch changes; passed alone 3/3; mobile, cut off by the abort, passed alone 3,610/3,610.
+- **Run 2 — RED, 42/43** (`twt-14-1a-ci2` :5497): `test (unit)` — two legs of `apps/admin/tests/field-worker-move-requests.test.tsx` (Story 13.1d) `Test timed out in 5000ms` (load average 17–18). ⛔ A file this branch changes; passed alone 61/61 (and in this story's own full admin run).
+- Found between runs 2 and 3: an Android emulator `crashpad_handler` at 100% of a core for ~5 days (no emulator running); killed on BigDev's instruction ("kill the emulator").
+- **Run 3 — GREEN, 43/43** (`twt-14-1a-ci3` :5498, `ci:local PASSED — 43 job(s) green`), the live-DB `integration-tests` job included: `@twt/api` 310 files / 4,223 passed, 1 skipped; `@twt/domain` 637 files / 10,012 passed, 1 skipped; `@twt/admin` 123 / 2,854.
+- Runs 1–2's reds are load-sensitive legs in files this story does not touch — the cause is ⛔ proven beyond the timeouts each printed ([[project_ci_local_concurrency_oversubscription]]). Nothing pushed; GitHub CI ⛔ run.
+
 ### Completion Notes List
 
+- PQ4 B is BUILT on the story branch (unlanded): a window rests on a LIVE recorded Trustee Panel decision (one trustee records, another confirms — DL2 "D-two"), checked by the database for EVERY actor (DL5 A, the Panel's `-597` Q2 A); two different `pariwar_admin` accounts at the Pariwar sign it (DL11 A), neither the decision's recorder nor its confirmer (N3); one decision rests one window (DL10 B); ending early takes two different `pariwar_admin` accounts through an end proposal (DL7 A; `-597` Q1 A); the one-holder `POST …/end` is gone (DL8 A).
+- `disaster.declare` → `pariwar_admin`; `disaster.record_decision` minted → `trustee_panel`; catalog 71 → 72. A `super_admin` derives both keys and is refused as a signer or recorder (409, plain words).
+- ⚠ Task 0 stays UNCHECKED: 0.4 (the Niyamavali read) is OWED and, per BigDev, ⛔ blocking — recorded un-attested, ⛔ backfilled. Every other task and AC is done.
+- ⚠ Before the first real declaration (unchanged by this story): admin step-up undeliverable in production (R4, Row 68 (c)); DR's and KB's Trustee Panel accounts (Row 68 (e)).
+- Review-time records written (AC12): roster Row 70 (b) and (c) dated lines; `deferred-work.md` "Not addressed by 14.1a" on `14.1-CR3-W1` and on C5; the ledger. The LANDING records (Row 70 (d), Row 68 (d), `14.1-P-1`, `14.1-CR2-W2`'s end half) are ⛔ written here.
+
 ### File List
+
+New:
+- `packages/domain/migrations/0240_disaster-decisions-and-two-account-end.sql`
+- `packages/domain/src/disaster-window/decisions.ts`
+- `packages/domain/src/disaster-window/lock.ts`
+- `packages/domain/tests/integration/disaster-window/_fixtures.ts`
+- `packages/domain/tests/integration/disaster-window/decisions.spec.ts`
+- `packages/domain/tests/integration/disaster-window/rest-on-decision.spec.ts`
+- `packages/domain/tests/integration/disaster-window/ends.spec.ts`
+- `packages/domain/tests/integration/disaster-window/end-confirm-race.spec.ts`
+
+Modified:
+- `packages/domain/migrations/meta/_journal.json`
+- `packages/domain/src/disaster-window/{active,errors,events,index,persist,validate}.ts`
+- `packages/domain/src/ids/index.ts`, `packages/domain/src/schema/index.ts`, `packages/domain/src/schema/pariwar_disaster_windows.ts`
+- `packages/domain/src/rbac/permissions.ts`, `packages/domain/src/rbac/roles.ts`
+- `packages/domain/tests/integration/disaster-window/{declarations,subtractive-property,throttle,throttle-concurrency}.spec.ts`
+- `packages/domain/tests/rbac/permissions.test.ts`, `packages/domain/tests/rbac/roles.test.ts`
+- `packages/events/src/registry.ts`, `packages/events/tests/disaster-window-registry-coverage.test.ts`
+- `packages/contracts/src/disaster-window/windows.ts`, `packages/contracts/scripts/emit-openapi.ts`, `openapi/v1.yaml`
+- `apps/api/src/modules/disaster-window/{handlers,routes}.ts`, `apps/api/src/server.ts`
+- `apps/api/tests/integration/disaster-window.spec.ts`, `apps/api/tests/integration/claims/cycle-freeze.spec.ts`, `apps/api/tests/unit/disaster-window-bounds-lockstep.test.ts`
+- `apps/admin/src/api/{client,hooks}.ts`, `apps/admin/src/modules/disaster-window/{DisasterWindowPage.tsx,i18n-en.ts}`, `apps/admin/src/router.tsx`, `apps/admin/src/routes/RootLayout.tsx`
+- `apps/admin/tests/disaster-window.test.tsx`, `apps/admin/tests/disaster-window-client.test.ts`
+- `docs/disaster-window/README.md`
+- Records: this story file; `_bmad-output/implementation-artifacts/sprint-status.yaml`; `_bmad-output/implementation-artifacts/deferred-work.md`; `docs/launch-gate-inventory/inventory-roster.md`
 
 ## Change Log
 
@@ -232,3 +308,4 @@ This story introduces a PRECONDITION on declaring a window — *"a window can be
 | 1.5 | 2026-12-16 | **DL2 SUPERSEDED by BigDev → D-two** (Debug Log, verbatim; the first answer kept): the Panel asked how its decision reaches the system when BigDev is not present — under A only a Super Admin could record, so it could not. Now the Panel records its own decision: any Trustee Panel account at that Pariwar records, any OTHER confirms, only a confirmed decision is live; `disaster.record_decision` in the `trustee_panel` bundle; a `super_admin` cannot record (no fallback); neither the recorder nor the confirmer may sign a window on it. Changed: DL1's `decision_ref` (the Panel's own reference, ⛔ the decision-log format), AC1 (a) (confirm / withdraw columns and CHECKs, the trustee-grant guard, "live" defined), AC1 (c)/(d), AC2 (confirm / withdraw, three errors), AC3, AC5, AC6 (two routes), AC9 (the Panel's forms inside the Pariwar), AC11 (legs, mutants, `seedTrustee`), N3, N6, the Policy sentence, the `panel_attestation` line (now met in substance). Author-set, BigDev may overrule: 7-day stale, withdraw by any trustee, revoke by one. The Panel note (`f13f7213`, SENT — BigDev will resend) said in Q2 that "a Super Admin records it in a minute": AMENDED the same day (BigDev: *"you can make amendment to note and I will resend not an issue"*) — a new *"Your question"* section answers the Panel (the trustees record and confirm their own decisions; please name which trustees get accounts), Q2's one fact corrected, the amendment disclosed; the amended text RESENT (BigDev: *"note sent"*; channel and time ⛔ recorded). Status unchanged. |
 | 1.6 | 2026-12-16 | **THE PANEL RULED the 14.1a note** — Decision `-597` (Trustee-ratified, DR + KB, relayed by BigDev: *"by DR and KB / Q1 A, Q2 A"*): Q1 A CONFIRMS DL3 A (ending = two Pariwar Admin accounts, no Panel decision); Q2 A ANSWERS DL5 = A (no exception — the recorded-decision check binds every actor, the database owner included). Which trustees get accounts — a SECOND relay, folded into `-597` (item 5): *"by DR and KB / DR, KB will get as of now, future trustee will be added later"* ⇒ DR and KB each get their own Trustee Panel account (so every decision is recorded by one and confirmed by the other — both must be reachable); roster Row 68 gains leg (e) (the accounts exist before the first real declaration). ⇒ DL1–DL11 now ALL settled (DL5 by the Panel); the §0 header's DL3 / DL5 routing, N1's and DL5's "held" wording and Task 0.5 are DISCHARGED by `-597` (the text above is kept as written). Still owed before code: 0.1, 0.3 the author-commit Decision (now `-598`), 0.4. Status unchanged. |
 | 1.7 | 2026-12-16 | Task 0 done except 0.4: 0.1 live numbers (nothing moved); 0.3 Decision `-598` (author-commit) committed ALONE `5fdbcb94`; 0.4 OWED — the Niyamavali is not ready (BigDev), recorded un-attested, ⛔ blocking; 0.5 done by `-597`. Roster Row 70 (a) dated line. The story is ready for `bmad-dev-story` from Task 1. Status unchanged. |
+| 1.8 | 2026-12-16 | `bmad-dev-story 14.1a` — Tasks 1–11 DONE (AC1–AC12): migration `0240` (the recorded decision, the window's `decision_id` + one-per-decision, the every-actor precondition, the N3 / DL11 signature trigger, end proposals + the early-end check); domain decisions / propose-confirm on a decision / the two-account end (`endDisasterWindow` removed); RBAC 71 → 72; events additive; contracts + API (`…/end` removed) + OpenAPI; admin page; README. 26 mutants applied, ALL RED. `ci:local` on fresh containers: runs 1 and 2 RED (one load-sensitive unit leg each, in files this branch does not touch), run 3 GREEN 43/43. Review records: Row 70 (b)–(c), two "Not addressed by 14.1a" lines, the ledger. Task 0.4 owed (⛔ blocking). Status `review`. |

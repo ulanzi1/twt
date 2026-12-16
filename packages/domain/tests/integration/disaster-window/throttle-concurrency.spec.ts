@@ -12,6 +12,9 @@
 //   · two commits with the SAME commit_id (a double-click) ⇒ one commit + one replay of it, ⛔ a 409;
 //   · a confirm that commits while a commit waits on the Pariwar lock ⇒ the commit applies the new window (RED reading the
 //     tx-start `now()` — TR18).
+// ⭐ Story 14.1a (N5 — the races and assertions unchanged; only the FIXTURE): each window rests on a fresh live Panel decision
+// recorded and confirmed by two seeded trustees, and the signers are seeded `pariwar_admin` accounts (`_fixtures.ts`). The sweep
+// below clears the new tables and `role_grants` by `pariwar_id`, and the seeded `users` rows no grant references any more.
 
 import { randomUUID } from 'node:crypto';
 
@@ -24,12 +27,12 @@ import { confirmDisasterWindow, disasterCommitLockKey, proposeDisasterWindow, re
 import { memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import type { ClaimId, CycleFreezeCommitId, PariwarId } from '../../../src/ids/index.js';
 import { claimAt } from '../claim/_one-payment-fixtures.js';
+import { CARRIERS, TRUSTEES, recordLiveDecision } from './_fixtures.js';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
 const hasDatabase = Boolean(DATABASE_URL);
 const TRUSTEE = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
-const ALICE = '0a000000-0000-4000-8000-00000000000a';
-const BOB = '0b000000-0000-4000-8000-00000000000b';
+const [ALICE, BOB] = CARRIERS;
 
 describe.skipIf(!hasDatabase)('disaster-window throttle — two-connection races (own-committing)', { timeout: 60000 }, () => {
   let pool: pg.Pool;
@@ -57,6 +60,11 @@ describe.skipIf(!hasDatabase)('disaster-window throttle — two-connection races
       for (const { table_name } of rows) {
         await admin.query(`DELETE FROM "${table_name}" WHERE pariwar_id::text = ANY($1)`, [pariwars]);
       }
+      // Story 14.1a — the seeded actors' `users` rows, once no grant (of any spec) references them.
+      await admin.query(
+        `DELETE FROM users u WHERE u.id::text = ANY($1) AND NOT EXISTS (SELECT 1 FROM role_grants g WHERE g.user_id = u.id)`,
+        [[...CARRIERS, ...TRUSTEES]],
+      );
       await admin.query('COMMIT');
     } catch (e) {
       await admin.query('ROLLBACK').catch(() => undefined);
@@ -119,9 +127,11 @@ describe.skipIf(!hasDatabase)('disaster-window throttle — two-connection races
   }
 
   async function proposeOnly(pid: PariwarId, cap: number) {
+    const decision = await onOwnTx(pid, (c) => recordLiveDecision(bindScopedDb(c), pid));
     return onOwnTx(pid, async (c) => {
       const db = bindScopedDb(c);
       return proposeDisasterWindow(db, {
+        decisionId: decision.decisionId,
         pariwarId: pid,
         actorId: ALICE,
         actorDisplay: 'Alice',

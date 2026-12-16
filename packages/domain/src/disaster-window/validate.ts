@@ -4,6 +4,12 @@
 // BEFORE the permission / step-up hooks, so the ranges live HERE, ⛔ only in the contract (footgun #67 (g)).
 
 import {
+  DISASTER_DECISION_REF_MAX,
+  DISASTER_DECISION_REF_MIN,
+  DISASTER_DECISION_REVOKE_REASON_MAX,
+  DISASTER_DECISION_REVOKE_REASON_MIN,
+  DISASTER_DECISION_SUMMARY_MAX,
+  DISASTER_DECISION_SUMMARY_MIN,
   DISASTER_WINDOW_CAP_MAX,
   DISASTER_WINDOW_CAP_MIN,
   DISASTER_WINDOW_DURATION_MONTHS_MAX,
@@ -13,7 +19,7 @@ import {
   DISASTER_WINDOW_REASON_MAX,
   DISASTER_WINDOW_REASON_MIN,
 } from '../schema/pariwar_disaster_windows.js';
-import { DisasterWindowInvalidError } from './errors.js';
+import { DisasterDecisionInvalidError, DisasterWindowInvalidError } from './errors.js';
 
 /** `effective_from` may be at most this far in the PAST (clock skew between the form and the server). */
 export const DISASTER_WINDOW_BACKDATE_TOLERANCE_MS = 5 * 60 * 1000;
@@ -21,6 +27,12 @@ export const DISASTER_WINDOW_BACKDATE_TOLERANCE_MS = 5 * 60 * 1000;
 export const DISASTER_WINDOW_MAX_LEAD_MS = 30 * 24 * 60 * 60 * 1000;
 /** A pending proposal older than this can no longer be confirmed (DL6). A SAFETY bound — it promises a family nothing. */
 export const DISASTER_WINDOW_PROPOSAL_STALE_MS = 7 * 24 * 60 * 60 * 1000;
+/**
+ * Story 14.1a — a PENDING recorded decision (recorded, not yet confirmed by a second trustee) and an OPEN end proposal go stale
+ * after the same 7 days (DL2 D-two, set by the author; AC4). Same safety bound — it promises a family nothing.
+ */
+export const DISASTER_DECISION_PENDING_STALE_MS = DISASTER_WINDOW_PROPOSAL_STALE_MS;
+export const DISASTER_END_PROPOSAL_STALE_MS = DISASTER_WINDOW_PROPOSAL_STALE_MS;
 
 export interface DisasterWindowProposalFields {
   readonly disasterLabel: string;
@@ -88,4 +100,56 @@ export function validateDisasterWindowProposal(input: DisasterWindowProposalFiel
   if (t > now.getTime() + DISASTER_WINDOW_MAX_LEAD_MS) {
     throw new DisasterWindowInvalidError('effective_from', 'cannot be more than 30 days ahead');
   }
+}
+
+// ── Story 14.1a — the recorded decision's fields (DL1 A) ──────────────────────────────────────────────────────────────
+
+export interface DisasterDecisionFields {
+  readonly decisionRef: string;
+  readonly maxMonthlyClaimCap: number;
+  readonly validFrom: Date;
+  readonly validUntil: Date;
+  readonly summary: string;
+}
+
+function checkText(
+  field: string,
+  raw: string,
+  min: number,
+  max: number,
+  err: (f: string, d: string) => Error,
+): void {
+  const v = raw.trim();
+  if (hasNulChar(v)) throw err(field, 'must not contain a NUL character');
+  const n = codePointLength(v);
+  if (n < min || n > max) throw err(field, min === max ? `must be ${min} characters` : `must be ${min}–${max} characters`);
+}
+
+const decisionErr = (f: string, d: string) => new DisasterDecisionInvalidError(f, d);
+
+/**
+ * Throws `DisasterDecisionInvalidError` on the FIRST field out of range. ⚠ The period's UPPER bound (30 days' lead then 12 IST
+ * months, CHECK `pariwar_disaster_decisions_period_ck`) needs the database's IST calendar — `recordDecision` checks it there
+ * (`decisionMaxValidUntilSql`); this pure check covers the rest. `now` refuses a period already over.
+ */
+export function validateDisasterDecision(input: DisasterDecisionFields, now: Date): void {
+  checkText('decision_ref', input.decisionRef, DISASTER_DECISION_REF_MIN, DISASTER_DECISION_REF_MAX, decisionErr);
+  if (!intIn(input.maxMonthlyClaimCap, DISASTER_WINDOW_CAP_MIN, DISASTER_WINDOW_CAP_MAX)) {
+    throw new DisasterDecisionInvalidError(
+      'max_monthly_claim_cap',
+      `must be a whole number from ${DISASTER_WINDOW_CAP_MIN} to ${DISASTER_WINDOW_CAP_MAX}`,
+    );
+  }
+  const from = input.validFrom.getTime();
+  const until = input.validUntil.getTime();
+  if (Number.isNaN(from)) throw new DisasterDecisionInvalidError('valid_from', 'is not a valid instant');
+  if (Number.isNaN(until)) throw new DisasterDecisionInvalidError('valid_until', 'is not a valid instant');
+  if (until <= from) throw new DisasterDecisionInvalidError('valid_until', 'must be after valid from');
+  if (until <= now.getTime()) throw new DisasterDecisionInvalidError('valid_until', 'is already past');
+  checkText('summary', input.summary, DISASTER_DECISION_SUMMARY_MIN, DISASTER_DECISION_SUMMARY_MAX, decisionErr);
+}
+
+/** A revocation's reason (10–2000 code points, trimmed, ⛔ NUL). */
+export function validateDisasterDecisionRevokeReason(reason: string): void {
+  checkText('reason', reason, DISASTER_DECISION_REVOKE_REASON_MIN, DISASTER_DECISION_REVOKE_REASON_MAX, decisionErr);
 }

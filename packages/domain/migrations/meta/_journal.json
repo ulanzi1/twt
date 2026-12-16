@@ -1674,6 +1674,13 @@
       "when": 1798000140000,
       "tag": "0239_pariwar-disaster-windows",
       "breakpoints": true
+    },
+    {
+      "idx": 240,
+      "version": "7",
+      "when": 1798000200000,
+      "tag": "0240_disaster-decisions-and-two-account-end",
+      "breakpoints": true
     }
   ]
 }

@@ -576,5 +576,6 @@ export * from './field_worker_visit_plans.js';
 // GLOBAL, append-only, RLS forced with ZERO policies, no `twt_app` grant; the kind / source tuples live in the same file.
 export * from './breach_incidents.js';
 // Story 14.1 (0239, Decision -594) — the per-Pariwar disaster window + its two-signer record (tenant-isolated; "active" computed
-// at read time; one pending + one active per Pariwar; signatures prove two DIFFERENT accounts).
+// at read time; one pending + one active per Pariwar; signatures prove two DIFFERENT accounts). Story 14.1a (0240, Decision -598) adds,
+// in the same file, the Trustee Panel's recorded decision a window rests on and the two-account end proposal.
 export * from './pariwar_disaster_windows.js';

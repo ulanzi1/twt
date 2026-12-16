@@ -6,6 +6,9 @@
 // so without this every claim would tie. "Next month" is simulated by moving the earlier commit and the window back in time
 // (the clock cannot be moved) — the budget is computed from `committed_at`, so that is the input that matters.
 // Two-connection races live in `throttle-concurrency.spec.ts`.
+// ⭐ Story 14.1a (N5 — the WORLDS and ASSERTIONS unchanged; only the FIXTURES): `declare` records a fresh live Panel decision
+// first (`_fixtures.ts` — the signers are seeded `pariwar_admin` accounts, the recorder a different `trustee_panel` one), and the
+// two early ends are the two-account end (`proposeDisasterWindowEnd` + `confirmDisasterWindowEnd`).
 
 import { randomUUID } from 'node:crypto';
 
@@ -16,13 +19,12 @@ import { DisasterBudgetExhaustedError, commitCycleFreeze, getCycleFreezeDisaster
 import type { Db } from '../../../src/db.js';
 import {
   computeDisasterBudget,
-  confirmDisasterWindow,
+  confirmDisasterWindowEnd,
   disasterPriorityOrderBy,
-  endDisasterWindow,
   getActiveDisasterWindow,
   istMonthBounds,
   orderClaimsForDisasterBudget,
-  proposeDisasterWindow,
+  proposeDisasterWindowEnd,
   readClockNow,
 } from '../../../src/disaster-window/index.js';
 import { claims } from '../../../src/schema/claims.js';
@@ -32,10 +34,9 @@ import { deriveFreezeMonth } from '../../../src/pool/spawn.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import { enterAppScope } from '../_helpers.js';
 import { claimAt } from '../claim/_one-payment-fixtures.js';
+import { ALICE, BOB, declareWindow } from './_fixtures.js';
 
 const TRUSTEE = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
-const ALICE = '0a000000-0000-4000-8000-00000000000a';
-const BOB = '0b000000-0000-4000-8000-00000000000b';
 const DAY = 24 * 60 * 60 * 1000;
 
 type Client = ReturnType<typeof getTx>['client'];
@@ -64,18 +65,13 @@ async function setFiledAt(client: Client, pid: PariwarId, cid: string, at: Date)
 }
 
 async function declare(tx: Db, pid: PariwarId, cap: number, effectiveFrom?: Date) {
-  const now = await readClockNow(tx);
-  const w = await proposeDisasterWindow(tx, {
-    pariwarId: pid,
-    actorId: ALICE,
-    actorDisplay: 'Alice',
-    disasterLabel: 'Flood test',
-    effectiveFrom: effectiveFrom ?? now,
-    expectedDurationMonths: 6,
-    monthlyClaimCap: cap,
-    reason: 'Many members died in the flood.',
-  });
-  return (await confirmDisasterWindow(tx, { pariwarId: pid, windowId: w.windowId, actorId: BOB, actorDisplay: 'Bob' })).window;
+  return (await declareWindow(tx, pid, { cap, months: 6, label: 'Flood test', ...(effectiveFrom ? { effectiveFrom } : {}) })).window;
+}
+
+/** The two-account early end (Story 14.1a): ALICE proposes, BOB confirms. */
+async function endEarly(tx: Db, pid: PariwarId, windowId: string, reason: string) {
+  const p = await proposeDisasterWindowEnd(tx, { pariwarId: pid, windowId, actorId: ALICE, actorDisplay: 'Alice', reason });
+  await confirmDisasterWindowEnd(tx, { pariwarId: pid, proposalId: p.proposalId, actorId: BOB, actorDisplay: 'Bob' });
 }
 
 const commit = (client: Client, pid: PariwarId, commitId: string = randomUUID()) =>
@@ -253,7 +249,7 @@ describe.skipIf(!hasDatabase)('the disaster-window throttle at the commit (live 
     await seedCommittable(client, pid, 2);
     const w1 = await declare(tx, pid, 2);
     await commit(client, pid);
-    await endDisasterWindow(tx, { pariwarId: pid, windowId: w1.windowId, actorId: BOB, note: 'ended for this test leg' });
+    await endEarly(tx, pid, w1.windowId, 'ended for this test leg');
     const ids = await seedCommittable(client, pid, 3, new Date('2026-02-01T00:00:00Z'));
     await declare(tx, pid, 2);
     const out = await commit(client, pid);
@@ -354,7 +350,7 @@ describe.skipIf(!hasDatabase)('the disaster-window throttle at the commit (live 
     const ids = await seedCommittable(client, pid, 5);
     const w = await declare(tx, pid, 2);
     await commit(client, pid);
-    await endDisasterWindow(tx, { pariwarId: pid, windowId: w.windowId, actorId: BOB, note: 'the flood has receded' });
+    await endEarly(tx, pid, w.windowId, 'the flood has receded');
     const out = await commit(client, pid);
     expect([...out.committedClaimIds].sort()).toEqual([ids[2], ids[3], ids[4]].sort());
     expect(out.commit.disasterWindowId).toBeNull();

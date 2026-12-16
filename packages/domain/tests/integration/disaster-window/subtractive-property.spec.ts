@@ -26,13 +26,13 @@ import { describe, expect, it } from 'vitest';
 
 import { commitCycleFreeze, recheckCommitCandidate } from '../../../src/claim/index.js';
 import type { Db } from '../../../src/db.js';
-import { confirmDisasterWindow, proposeDisasterWindow, readClockNow } from '../../../src/disaster-window/index.js';
 import { claimId as toClaimId, memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import type { ClaimId, CycleFreezeCommitId, PariwarId } from '../../../src/ids/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import { enterAppScope, seedDeathCertificate, seedPool } from '../_helpers.js';
 import { claimAt } from '../claim/_one-payment-fixtures.js';
 import { refusedClaim } from '../claim/_suspicion-refusal-fixtures.js';
+import { declareWindow } from './_fixtures.js';
 
 type Client = ReturnType<typeof getTx>['client'];
 
@@ -163,18 +163,12 @@ async function eventsDigest(client: Client, pid: string, ids: readonly string[])
   );
 }
 
+/**
+ * Story 14.1a (N5 — only the FIXTURE changed): a fresh live Panel decision is recorded and confirmed by two seeded trustees, then the
+ * window is proposed (Alice) and confirmed (Bob), both seeded `pariwar_admin` accounts. A decision writes ⛔ `events_log` row (DL9 A).
+ */
 async function declare(tx: Db, pid: PariwarId, cap: number): Promise<void> {
-  const w = await proposeDisasterWindow(tx, {
-    pariwarId: pid,
-    actorId: '0a000000-0000-4000-8000-00000000000a',
-    actorDisplay: 'Alice',
-    disasterLabel: 'Flood property test',
-    effectiveFrom: await readClockNow(tx),
-    expectedDurationMonths: 3,
-    monthlyClaimCap: cap,
-    reason: 'Many members died in the flood.',
-  });
-  await confirmDisasterWindow(tx, { pariwarId: pid, windowId: w.windowId, actorId: '0b000000-0000-4000-8000-00000000000b', actorDisplay: 'Bob' });
+  await declareWindow(tx, pid, { cap, months: 3, label: 'Flood property test' });
 }
 
 describe.skipIf(!hasDatabase)('⭐ a disaster window only SUBTRACTS — the property over caps 1..5 and no window (live DB)', { timeout: 120000 }, () => {

@@ -11,8 +11,10 @@ import type { Db } from '../db.js';
 import type { PariwarId } from '../ids/index.js';
 import { clampLimit } from '../pagination.js';
 import {
+  type PariwarDisasterWindowEndProposalRow,
   type PariwarDisasterWindowRow,
   type PariwarDisasterWindowSignatureRow,
+  pariwarDisasterWindowEndProposals,
   pariwarDisasterWindowSignatures,
   pariwarDisasterWindows,
 } from '../schema/pariwar_disaster_windows.js';
@@ -57,6 +59,10 @@ export async function getActiveDisasterWindow(db: Db, pariwarId: PariwarId, at: 
  * or `cycle.freeze`, and the Pariwar set otherwise). Why: the admin chrome banner must show a global holder every Pariwar's
  * window. RE-EXAMINE when (a) Story 14.2's `apps/jobs` dispatcher starts calling this, or (b) any non-global role gains
  * `disaster.declare` / `cycle.freeze`.
+ * ⭐ (b) RE-EXAMINED 2026-12-16 (Story 14.1a — `pariwar_admin` gains `disaster.declare`): the API handler still passes `'all'` ONLY to
+ * a GLOBAL holder (`hasPermission` at `dimension: 'global'`), and a Pariwar holder gets `{ pariwarIds }` of the Pariwars its grants
+ * name — a `pariwar_admin` of X sees X's windows only (a live leg in `apps/api/tests/integration/disaster-window.spec.ts` and a
+ * mutant treating a Pariwar grant as global hold it). (a) stays open.
  * ⚠ Returns AT MOST `limit` rows; use `listActiveDisasterWindowsPage` when a cut-off must be SIGNALLED (the banner does).
  */
 export async function listActiveDisasterWindows(
@@ -103,6 +109,30 @@ export async function listActiveDisasterWindowsPage(
 export interface DisasterWindowWithSignatures {
   readonly window: PariwarDisasterWindowRow;
   readonly signatures: readonly PariwarDisasterWindowSignatureRow[];
+  /**
+   * Story 14.1a — the window's end proposal to SHOW: the OPEN one if any, else the CONFIRMED one (the two accounts that ended it),
+   * else null (withdrawn and stale-closed proposals are history, ⛔ shown).
+   */
+  readonly endProposal: PariwarDisasterWindowEndProposalRow | null;
+}
+
+function pickEndProposal(rows: readonly PariwarDisasterWindowEndProposalRow[]): PariwarDisasterWindowEndProposalRow | null {
+  const open = rows.find((p) => p.confirmedAt === null && p.withdrawnAt === null);
+  return open ?? rows.find((p) => p.confirmedAt !== null) ?? null;
+}
+
+async function endProposalsOf(db: Db, pariwarId: PariwarId, windowIds: readonly string[]): Promise<PariwarDisasterWindowEndProposalRow[]> {
+  if (windowIds.length === 0) return [];
+  return db
+    .select()
+    .from(pariwarDisasterWindowEndProposals)
+    .where(
+      and(
+        eq(pariwarDisasterWindowEndProposals.pariwarId, pariwarId),
+        inArray(pariwarDisasterWindowEndProposals.windowId, windowIds as PariwarDisasterWindowRow['windowId'][]),
+      ),
+    )
+    .orderBy(desc(pariwarDisasterWindowEndProposals.proposedAt));
 }
 
 /** A Pariwar's windows, newest proposal first, with their signatures (the page's history). Bounded. */
@@ -130,11 +160,17 @@ export async function listDisasterWindows(
         ),
       ),
     );
+  const ends = await endProposalsOf(
+    db,
+    pariwarId,
+    windows.map((w) => w.windowId),
+  );
   return windows.map((w) => ({
     window: w,
     signatures: sigs
       .filter((s) => s.windowId === w.windowId)
       .sort((a, b) => (a.role === b.role ? 0 : a.role === 'proposer' ? -1 : 1)),
+    endProposal: pickEndProposal(ends.filter((p) => p.windowId === w.windowId)),
   }));
 }
 
@@ -153,7 +189,11 @@ export async function getDisasterWindow(
     .select()
     .from(pariwarDisasterWindowSignatures)
     .where(and(eq(pariwarDisasterWindowSignatures.pariwarId, pariwarId), eq(pariwarDisasterWindowSignatures.windowId, window.windowId)));
-  return { window, signatures: sigs.sort((a, b) => (a.role === b.role ? 0 : a.role === 'proposer' ? -1 : 1)) };
+  return {
+    window,
+    signatures: sigs.sort((a, b) => (a.role === b.role ? 0 : a.role === 'proposer' ? -1 : 1)),
+    endProposal: pickEndProposal(await endProposalsOf(db, pariwarId, [window.windowId])),
+  };
 }
 
 /** The window's status as read at `now` (the page's label — computed, ⛔ stored). */

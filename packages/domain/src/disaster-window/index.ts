@@ -7,7 +7,10 @@
 
 export * from './active.js';
 export * from './budget.js';
+export * from './decisions.js';
 export * from './errors.js';
 export * from './events.js';
+// Story 14.1a — the new lock helpers only (the 14.1 names are re-exported by `persist.ts`).
+export { disasterWindowLockKey, holdsPariwarRole, lockDisasterWindow } from './lock.js';
 export * from './persist.js';
 export * from './validate.js';

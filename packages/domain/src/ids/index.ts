@@ -980,3 +980,12 @@ export const attributionCodeFlagId = uuidBrand('AttributionCodeFlagId');
 export type DisasterWindowId = Brand<'DisasterWindowId'>;
 /** Smart constructor: validates UUID shape, returns a branded `DisasterWindowId`. */
 export const disasterWindowId = uuidBrand('DisasterWindowId');
+// Story 14.1a (0240, Decision -598) — the Trustee Panel's recorded decision a window rests on, and a two-account end proposal.
+/** Per-row address of a recorded Panel decision (`pariwar_disaster_decisions.decision_id`). */
+export type DisasterDecisionId = Brand<'DisasterDecisionId'>;
+/** Smart constructor: validates UUID shape, returns a branded `DisasterDecisionId`. */
+export const disasterDecisionId = uuidBrand('DisasterDecisionId');
+/** Per-row address of an end proposal (`pariwar_disaster_window_end_proposals.proposal_id`). */
+export type DisasterEndProposalId = Brand<'DisasterEndProposalId'>;
+/** Smart constructor: validates UUID shape, returns a branded `DisasterEndProposalId`. */
+export const disasterEndProposalId = uuidBrand('DisasterEndProposalId');

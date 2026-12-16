@@ -1,7 +1,8 @@
 // Disaster-window domain events — Story 14.1 (Decision `2026-12-15-594` item 8; AC3, DL8).
 //
 // Stream = `window_id`. `disaster.declared` (v1, on activation — the confirm tx) and `disaster.ended` (on every close:
-// `ended_early`, `superseded`, `expired`). Proposals and withdrawals are AUDIT-only (chain lines, ⛔ events).
+// `ended_early`, `superseded`, `expired`). Proposals and withdrawals are AUDIT-only (chain lines, ⛔ events) — and so (Story 14.1a,
+// DL9 A) are a recorded decision's record / confirm / withdraw / revoke and an end proposal's propose / withdraw.
 //
 // ⚠ Event ARRIVAL ⛔ the instant: a `superseded` end is emitted at the successor's confirm while the old window may run on to
 // its `ended_at`; an `expired` end is emitted at the next confirm / end on the Pariwar (possibly much later, or never). So
@@ -37,11 +38,20 @@ export const DisasterDeclaredPayloadSchema = z
     confirmer_actor_id: z.string().min(1),
     /** The windows this confirm closed as `superseded` (empty when none was running). */
     supersedes: z.array(z.string().uuid()),
+    /**
+     * Story 14.1a (DL9 A, additive) — the recorded Trustee Panel decision the window rests on. Absent ONLY on 14.1-era rows; the
+     * producer always writes it (the `.optional()` precedent — `claim/events.ts` `photo_count`).
+     */
+    decision_id: z.string().uuid().optional(),
   })
   .strict();
 export type DisasterDeclaredPayload = z.infer<typeof DisasterDeclaredPayloadSchema>;
 
-/** `disaster.ended` — a window's end was set (or moved earlier). `ended_by` is NULL for `expired` / `superseded`. */
+/**
+ * `disaster.ended` — a window's end was set (or moved earlier). `ended_by` is NULL for `expired` / `superseded`; for `ended_early` it
+ * is the account that CONFIRMED the end (Story 14.1a — the closing act's actor), and `end_proposed_by` the account that PROPOSED it
+ * (two different accounts — N4). `end_proposed_by` is additive (absent only on 14.1-era rows; NULL for `superseded` / `expired`).
+ */
 export const DisasterEndedPayloadSchema = z
   .object({
     window_id: z.string().uuid(),
@@ -49,6 +59,7 @@ export const DisasterEndedPayloadSchema = z
     end_reason: z.enum(DISASTER_WINDOW_END_REASONS),
     ended_at: iso,
     ended_by: z.string().min(1).nullable(),
+    end_proposed_by: z.string().min(1).nullable().optional(),
     superseded_by_window_id: z.string().uuid().nullable(),
   })
   .strict();

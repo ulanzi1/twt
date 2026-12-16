@@ -4,6 +4,13 @@
 // must bypass the app's own checks (the DB backstops, the swapped order, an aged proposal) `RESET ROLE` to the superuser.
 // ⚠ Every SQLSTATE leg runs inside a SAVEPOINT and asserts the code AND the constraint name, plus a CONTROL that the same
 // statement shape succeeds without the offending value ([[feedback_assertion_after_savepoint_rollback_is_vacuous]]).
+//
+// ⭐ Story 14.1a (0240 — F14): every window now rests on a LIVE recorded Panel decision and is signed by `pariwar_admin` accounts
+// that neither recorded nor confirmed it; the fixtures (`_fixtures.ts`) seed the actors and record a FRESH decision per window
+// (DL10 B). Only the `good` controls changed — each raw window INSERT names a live decision; the `bad` SQLSTATEs and constraint
+// names did not (the decision check is an AFTER trigger, so CHECKs, RLS and FKs still answer first). The one-holder end is gone:
+// the end legs propose (one carrier) and confirm (another). The three app-role `ended_early` writes seed a CONFIRMED end
+// proposal first (`seedConfirmedEnd`, AC1 (f)); the `LEGS` table runs as the superuser, which AC1 (f) exempts.
 
 import { randomUUID } from 'node:crypto';
 
@@ -19,12 +26,11 @@ import {
   DisasterWindowProposalStaleError,
   DisasterWindowSameSignerError,
   DisasterWindowInvalidError,
-  confirmDisasterWindow,
-  endDisasterWindow,
+  confirmDisasterWindowEnd,
   expiresAtSql,
   getActiveDisasterWindow,
   listActiveDisasterWindows,
-  proposeDisasterWindow,
+  proposeDisasterWindowEnd,
   readClockNow,
   withdrawDisasterWindow,
 } from '../../../src/disaster-window/index.js';
@@ -32,39 +38,43 @@ import type { PariwarId } from '../../../src/ids/index.js';
 import * as schema from '../../../src/schema/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import { PARIWAR_A, PARIWAR_B, enterAppRoleNoScope, enterAppScope } from '../_helpers.js';
+import {
+  ALICE,
+  BOB,
+  CAROL,
+  confirmWindow as confirm,
+  declareWindow as declare,
+  displayOf,
+  proposeOnDecision as propose,
+  recordLiveDecision,
+} from './_fixtures.js';
 
 const DAY = 24 * 60 * 60 * 1000;
-const ALICE = '0a000000-0000-4000-8000-00000000000a';
-const BOB = '0b000000-0000-4000-8000-00000000000b';
-const CAROL = '0c000000-0000-4000-8000-00000000000c';
 
-async function propose(
-  tx: Db,
-  pariwarId: PariwarId,
-  opts: { actor?: string; effectiveFrom?: Date; months?: number; cap?: number; label?: string } = {},
-) {
-  const now = await readClockNow(tx);
-  return proposeDisasterWindow(tx, {
-    pariwarId,
-    actorId: opts.actor ?? ALICE,
-    actorDisplay: 'Alice Admin',
-    disasterLabel: opts.label ?? 'Flood, test district',
-    effectiveFrom: opts.effectiveFrom ?? now,
-    expectedDurationMonths: opts.months ?? 3,
-    monthlyClaimCap: opts.cap ?? 2,
-    reason: 'Many members died in the flood this week.',
-  });
+/** The two-account end (Story 14.1a): `proposer` proposes with `reason`, `confirmer` confirms. */
+async function endWindow(tx: Db, pariwarId: PariwarId, windowId: string, reason: string, proposer = CAROL, confirmer = ALICE) {
+  const p = await proposeDisasterWindowEnd(tx, { pariwarId, windowId, actorId: proposer, actorDisplay: displayOf(proposer), reason });
+  return (await confirmDisasterWindowEnd(tx, { pariwarId, proposalId: p.proposalId, actorId: confirmer, actorDisplay: displayOf(confirmer) })).window;
 }
 
-async function confirm(tx: Db, pariwarId: PariwarId, windowId: string, actor = BOB) {
-  return confirmDisasterWindow(tx, { pariwarId, windowId, actorId: actor, actorDisplay: 'Bob Admin' });
+/** A fresh LIVE decision's id at `pariwarId` (for a raw window INSERT — DL10 B, one window per decision). */
+async function liveDecisionId(tx: Db, pariwarId: PariwarId): Promise<string> {
+  return (await recordLiveDecision(tx, pariwarId)).decisionId;
 }
 
-/** Propose (Alice) + confirm (Bob) ⇒ an ACTIVE window. */
-async function declare(tx: Db, pariwarId: PariwarId, opts: Parameters<typeof propose>[2] = {}) {
-  const w = await propose(tx, pariwarId, opts);
-  const r = await confirm(tx, pariwarId, w.windowId);
-  return r;
+/**
+ * A CONFIRMED end proposal of `windowId`, written as the OWNER (the guard is the app role's) and restoring the app scope — what an
+ * app-role `ended_early` write needs under 0240 (`pariwar_disaster_windows_end_check`, AC1 (f)).
+ */
+async function seedConfirmedEnd(client: pg.PoolClient, pariwarId: PariwarId, windowId: string): Promise<void> {
+  await client.query('RESET ROLE');
+  await client.query(
+    `INSERT INTO pariwar_disaster_window_end_proposals (window_id, pariwar_id, proposed_by_actor_id, proposed_by_display, reason,
+        confirmed_by_actor_id, confirmed_by_display, confirmed_at)
+     VALUES ($1, $2, $3, 'Carol Admin', 'The flood waters have gone down.', $4, 'Alice Admin', clock_timestamp())`,
+    [windowId, pariwarId, CAROL, ALICE],
+  );
+  await enterAppScope(client, pariwarId);
 }
 
 async function activeIdsAt(tx: Db, pariwarId: PariwarId, at: Date): Promise<string[]> {
@@ -187,16 +197,17 @@ describe.skipIf(!hasDatabase)('disaster windows — declare / supersede / end (l
   it('N2 — a cap of 0 or 501 is refused by the DB (23514); 1 and 500 are accepted', async () => {
     const { client } = getTx();
     await enterAppScope(client, PARIWAR_A);
+    const d = await liveDecisionId(getTx().tx, PARIWAR_A);
     const ins = `INSERT INTO pariwar_disaster_windows
-                   (pariwar_id, disaster_label, effective_from, expected_duration_months, expires_at, monthly_claim_cap, reason)
-                 VALUES ($1, 'Flood test', now(), 1, now() + interval '1 month', $2, 'a reason of ten')`;
+                   (pariwar_id, disaster_label, effective_from, expected_duration_months, expires_at, monthly_claim_cap, reason, decision_id)
+                 VALUES ($1, 'Flood test', now(), 1, now() + interval '1 month', $2, 'a reason of ten', $3)`;
     for (const cap of [0, 501]) {
-      const e = await tryInSavepoint(client, ins, [PARIWAR_A, cap]);
+      const e = await tryInSavepoint(client, ins, [PARIWAR_A, cap, d]);
       expect(e?.code).toBe('23514');
       expect(e?.constraint).toBe('pariwar_disaster_windows_monthly_claim_cap_ck');
     }
-    expect(await tryInSavepoint(client, ins, [PARIWAR_A, 1])).toBeNull();
-    expect(await tryInSavepoint(client, ins, [PARIWAR_A, 500])).toBeNull();
+    expect(await tryInSavepoint(client, ins, [PARIWAR_A, 1, d])).toBeNull();
+    expect(await tryInSavepoint(client, ins, [PARIWAR_A, 500, d])).toBeNull();
   });
 
   it('the domain refuses out-of-range fields before any write', async () => {
@@ -228,12 +239,12 @@ describe.skipIf(!hasDatabase)('disaster windows — declare / supersede / end (l
     const { window: w } = await declare(tx, PARIWAR_A);
     const em = String.fromCodePoint(0x1f600);
     for (const note of [em.repeat(9), `${'x'.repeat(12)}${String.fromCharCode(0)}`]) {
-      await expect(endDisasterWindow(tx, { pariwarId: PARIWAR_A, windowId: w.windowId, actorId: CAROL, note })).rejects.toBeInstanceOf(
-        DisasterWindowInvalidError,
-      );
+      await expect(
+        proposeDisasterWindowEnd(tx, { pariwarId: PARIWAR_A, windowId: w.windowId, actorId: CAROL, actorDisplay: 'Carol Admin', reason: note }),
+      ).rejects.toBeInstanceOf(DisasterWindowInvalidError);
     }
-    // Control: 10 emoji = 10 code points (20 UTF-16 units) ends the window.
-    const r = await endDisasterWindow(tx, { pariwarId: PARIWAR_A, windowId: w.windowId, actorId: CAROL, note: em.repeat(10) });
+    // Control: 10 emoji = 10 code points (20 UTF-16 units) ends the window (two accounts).
+    const r = await endWindow(tx, PARIWAR_A, w.windowId, em.repeat(10));
     expect(r.endReason).toBe('ended_early');
   });
 
@@ -259,17 +270,18 @@ describe.skipIf(!hasDatabase)('disaster windows — declare / supersede / end (l
     const w = await propose(tx, PARIWAR_A);
     await expect(propose(tx, PARIWAR_A, { actor: CAROL })).rejects.toBeInstanceOf(DisasterWindowPendingExistsError);
     const ins = `INSERT INTO pariwar_disaster_windows
-                   (pariwar_id, disaster_label, effective_from, expected_duration_months, expires_at, monthly_claim_cap, reason)
-                 VALUES ($1, 'Flood test', now(), 1, now() + interval '1 month', 2, 'a reason of ten')`;
-    const e = await tryInSavepoint(client, ins, [PARIWAR_A]);
+                   (pariwar_id, disaster_label, effective_from, expected_duration_months, expires_at, monthly_claim_cap, reason, decision_id)
+                 VALUES ($1, 'Flood test', now(), 1, now() + interval '1 month', 2, 'a reason of ten', $2)`;
+    const d2 = await liveDecisionId(tx, PARIWAR_A); // a SECOND decision — DL10 B's index is not what answers
+    const e = await tryInSavepoint(client, ins, [PARIWAR_A, d2]);
     expect(e?.code).toBe('23505');
     expect(e?.constraint).toBe('pariwar_disaster_windows_one_pending_uq');
     // Control: once the pending one is withdrawn, the same insert succeeds.
     await withdrawDisasterWindow(tx, { pariwarId: PARIWAR_A, windowId: w.windowId, actorId: CAROL });
-    expect(await tryInSavepoint(client, ins, [PARIWAR_A])).toBeNull();
+    expect(await tryInSavepoint(client, ins, [PARIWAR_A, d2])).toBeNull();
     // Another Pariwar is unaffected (the index is per Pariwar).
     await enterAppScope(client, PARIWAR_B);
-    expect(await tryInSavepoint(client, ins, [PARIWAR_B])).toBeNull();
+    expect(await tryInSavepoint(client, ins, [PARIWAR_B, await liveDecisionId(tx, PARIWAR_B)])).toBeNull();
   });
 
   it('supersede now: propose while active, confirm ⇒ the old ends `superseded` at the confirm instant; exactly one active', async () => {
@@ -402,33 +414,36 @@ describe.skipIf(!hasDatabase)('disaster windows — declare / supersede / end (l
     await expect(confirm(tx, PARIWAR_A, w2.windowId)).resolves.toBeDefined();
   });
 
-  it('END: early end by one holder ⇒ ended_early now; END on a row scheduled to end ⇒ 409; END on a pending ⇒ refused', async () => {
+  it('END (two accounts): ⇒ ended_early now, ended_by = the CONFIRMER, end_note = the proposer\'s reason; on a row scheduled to end ⇒ 409; on a pending ⇒ refused', async () => {
     const { tx, client } = getTx();
     await enterAppScope(client, PARIWAR_A);
     const now = await readClockNow(tx);
     const { window: w1 } = await declare(tx, PARIWAR_A);
     const w2 = await propose(tx, PARIWAR_A, { effectiveFrom: new Date(now.getTime() + 10 * DAY) });
-    await expect(
-      endDisasterWindow(tx, { pariwarId: PARIWAR_A, windowId: w2.windowId, actorId: CAROL, note: 'not yet confirmed one' }),
-    ).rejects.toBeInstanceOf(DisasterWindowNotActiveError);
+    const endIt = (windowId: string, reason: string) =>
+      proposeDisasterWindowEnd(tx, { pariwarId: PARIWAR_A, windowId, actorId: CAROL, actorDisplay: 'Carol Admin', reason });
+    await expect(endIt(w2.windowId, 'not yet confirmed one')).rejects.toBeInstanceOf(DisasterWindowNotActiveError);
     await confirm(tx, PARIWAR_A, w2.windowId);
     // w1 is scheduled to end at w2's start ⇒ its end is set ⇒ 409.
-    await expect(
-      endDisasterWindow(tx, { pariwarId: PARIWAR_A, windowId: w1.windowId, actorId: CAROL, note: 'the flood has receded' }),
-    ).rejects.toBeInstanceOf(DisasterWindowAlreadyEndedError);
+    await expect(endIt(w1.windowId, 'the flood has receded')).rejects.toBeInstanceOf(DisasterWindowAlreadyEndedError);
     // w2 is activated but not yet started ⇒ ended now (ended_early); w1 keeps its own end.
-    const ended = await endDisasterWindow(tx, { pariwarId: PARIWAR_A, windowId: w2.windowId, actorId: CAROL, note: 'not needed after all' });
+    const ended = await endWindow(tx, PARIWAR_A, w2.windowId, 'not needed after all');
     expect(ended.endReason).toBe('ended_early');
-    expect(ended.endedByActorId).toBe(CAROL);
+    expect(ended.endedByActorId).toBe(ALICE); // the confirmer — the closing act's actor
+    expect(ended.endNote).toBe('not needed after all');
     expect((await windowRow(tx, w1.windowId)).endedAt!.getTime()).toBe(w2.effectiveFrom.getTime());
-    const evts = (await streamEvents(tx, w2.windowId)).map((e) => [e.eventType, (e.payload as { ended_by?: string }).ended_by]);
+    const evts = (await streamEvents(tx, w2.windowId)).map((e) => [
+      e.eventType,
+      (e.payload as { ended_by?: string }).ended_by,
+      (e.payload as { end_proposed_by?: string }).end_proposed_by,
+    ]);
     expect(evts).toEqual([
-      ['disaster.declared', undefined],
-      ['disaster.ended', CAROL],
+      ['disaster.declared', undefined, undefined],
+      ['disaster.ended', ALICE, CAROL],
     ]);
   });
 
-  it('END on an expired-but-open window closes it `expired` (⛔ ended_early, ⛔ the holder)', async () => {
+  it('END (two accounts) on an expired-but-open window closes it `expired` (⛔ ended_early, ⛔ the holder)', async () => {
     const { tx, client } = getTx();
     await enterAppScope(client, PARIWAR_A);
     const { window: w1 } = await declare(tx, PARIWAR_A);
@@ -439,7 +454,7 @@ describe.skipIf(!hasDatabase)('disaster windows — declare / supersede / end (l
       [w1.windowId],
     );
     await enterAppScope(client, PARIWAR_A);
-    const r = await endDisasterWindow(tx, { pariwarId: PARIWAR_A, windowId: w1.windowId, actorId: CAROL, note: 'closing an old one' });
+    const r = await endWindow(tx, PARIWAR_A, w1.windowId, 'closing an old one');
     expect(r.endReason).toBe('expired');
     expect(r.endedByActorId).toBeNull();
     expect(r.endedAt!.getTime()).toBe(r.expiresAt.getTime());
@@ -733,6 +748,7 @@ describe.skipIf(!hasDatabase)('disaster windows — DB backstops: every CHECK, F
     const { tx, client } = getTx();
     await enterAppScope(client, PARIWAR_A);
     const { window: ended } = await declare(tx, PARIWAR_A);
+    await seedConfirmedEnd(client, PARIWAR_A, ended.windowId); // 0240 — an app-role early end needs a confirmed end proposal
     await client.query(`UPDATE pariwar_disaster_windows SET ended_at = clock_timestamp(), end_reason = 'ended_early', ended_by_actor_id = 'x', end_note = ${NOTE} WHERE window_id = $1`, [ended.windowId]);
     const withdrawn = await propose(tx, PARIWAR_A);
     await client.query(`UPDATE pariwar_disaster_windows SET withdrawn_at = clock_timestamp(), withdraw_reason = 'proposal_stale' WHERE window_id = $1`, [withdrawn.windowId]);
@@ -757,6 +773,7 @@ describe.skipIf(!hasDatabase)('disaster windows — DB backstops: every CHECK, F
       expect(e?.message, set).toMatch(/pariwar_disaster_windows_activation_guard/);
     }
     // Controls: the SAME statement as the owner succeeds; the app role's own lifecycle write (an end) succeeds.
+    await seedConfirmedEnd(client, PARIWAR_A, w.windowId);
     expect(await tryInSavepoint(client, upd(`ended_at = clock_timestamp(), end_reason = 'ended_early', ended_by_actor_id = 'x', end_note = ${NOTE}`), [w.windowId])).toBeNull();
     await client.query('RESET ROLE');
     expect(await tryInSavepoint(client, upd(`activated_at = activated_at + interval '1 minute'`), [w.windowId]), 'owner control').toBeNull();
@@ -765,8 +782,9 @@ describe.skipIf(!hasDatabase)('disaster windows — DB backstops: every CHECK, F
   it('the INSERT-side CHECKs: duration, label, reason and expires-after-effective each refuse by name; the control row passes', async () => {
     const { client } = getTx();
     await client.query('RESET ROLE');
-    const ins = `INSERT INTO pariwar_disaster_windows (pariwar_id, disaster_label, effective_from, expected_duration_months, expires_at, monthly_claim_cap, reason)
-                 VALUES ($1, $2, now(), $3, $4::timestamptz, 2, $5)`;
+    const d = await liveDecisionId(getTx().tx, PARIWAR_B);
+    const ins = `INSERT INTO pariwar_disaster_windows (pariwar_id, disaster_label, effective_from, expected_duration_months, expires_at, monthly_claim_cap, reason, decision_id)
+                 VALUES ($1, $2, now(), $3, $4::timestamptz, 2, $5, '${d}')`;
     const okLabel = 'Flood, test';
     const okReason = 'Many members died in the flood.';
     const okExpiry = new Date(Date.now() + 30 * DAY).toISOString();
@@ -792,8 +810,9 @@ describe.skipIf(!hasDatabase)('disaster windows — DB backstops: every CHECK, F
     await enterAppScope(client, PARIWAR_A);
     const w = await propose(tx, PARIWAR_A);
     await client.query('RESET ROLE'); // the guard binds the superuser too — it is a trigger, ⛔ a privilege
-    const insActive = `INSERT INTO pariwar_disaster_windows (pariwar_id, disaster_label, effective_from, expected_duration_months, expires_at, monthly_claim_cap, reason, activated_at)
-                       VALUES ($1, 'Flood, test', now(), 3, now() + interval '30 days', 2, 'Many members died in the flood.', $2)`;
+    const dB = await liveDecisionId(tx, PARIWAR_B);
+    const insActive = `INSERT INTO pariwar_disaster_windows (pariwar_id, disaster_label, effective_from, expected_duration_months, expires_at, monthly_claim_cap, reason, decision_id, activated_at)
+                       VALUES ($1, 'Flood, test', now(), 3, now() + interval '30 days', 2, 'Many members died in the flood.', '${dB}', $2)`;
     const born = await tryInSavepoint(client, insActive, [PARIWAR_B, new Date().toISOString()]);
     expect(born?.code).toBe('23000');
     expect(born?.message).toMatch(/pariwar_disaster_windows_activation_guard/);
@@ -829,7 +848,10 @@ describe.skipIf(!hasDatabase)('disaster windows — DB backstops: every CHECK, F
       const e = await tryInSavepoint(client, upd(set), [active.windowId]);
       expect(e?.code, set).toBe('42501');
     }
+    // 0240 — `decision_id` is a signed term too (⛔ in the column grant).
+    expect((await tryInSavepoint(client, upd('decision_id = decision_id'), [active.windowId]))?.code, 'decision_id').toBe('42501');
     // Controls: the lifecycle columns the confirm / end / withdraw paths write.
+    await seedConfirmedEnd(client, PARIWAR_A, active.windowId);
     expect(await tryInSavepoint(client, upd(`withdrawn_at = clock_timestamp(), withdraw_reason = 'proposal_stale'`), [pending.windowId])).toBeNull();
     expect(await tryInSavepoint(client, upd(`ended_at = clock_timestamp(), end_reason = 'ended_early', ended_by_actor_id = 'x', end_note = ${NOTE}`), [active.windowId])).toBeNull();
   });
@@ -854,6 +876,11 @@ describe.skipIf(!hasDatabase)('disaster windows — DB backstops: every CHECK, F
     const { tx, client } = getTx();
     await enterAppScope(client, PARIWAR_A);
     const w = await propose(tx, PARIWAR_A);
+    const dA = await liveDecisionId(tx, PARIWAR_A);
+    await enterAppScope(client, PARIWAR_B);
+    const dB = await liveDecisionId(tx, PARIWAR_B);
+    await client.query('RESET ROLE');
+    await enterAppScope(client, PARIWAR_A);
     const count = async (table: string) => Number((await client.query<{ n: string }>(`SELECT count(*) AS n FROM ${table}`)).rows[0]!.n);
     // Control: the owning Pariwar sees its rows.
     expect(await count('pariwar_disaster_windows')).toBe(1);
@@ -871,14 +898,14 @@ describe.skipIf(!hasDatabase)('disaster windows — DB backstops: every CHECK, F
     expect((await client.query<{ s: string }>("SELECT current_setting('app.pariwar_id', true) AS s")).rows[0]!.s).toBe('');
     expect(await count('pariwar_disaster_windows')).toBe(0);
     expect(await count('pariwar_disaster_window_signatures')).toBe(0);
-    const insWindow = `INSERT INTO pariwar_disaster_windows (pariwar_id, disaster_label, effective_from, expected_duration_months, expires_at, monthly_claim_cap, reason)
-                       VALUES ($1, 'Flood, test', now(), 3, now() + interval '30 days', 2, 'Many members died in the flood.')`;
-    expect((await tryInSavepoint(client, insWindow, [PARIWAR_A]))?.code).toBe('42501');
+    const insWindow = `INSERT INTO pariwar_disaster_windows (pariwar_id, disaster_label, effective_from, expected_duration_months, expires_at, monthly_claim_cap, reason, decision_id)
+                       VALUES ($1, 'Flood, test', now(), 3, now() + interval '30 days', 2, 'Many members died in the flood.', $2)`;
+    expect((await tryInSavepoint(client, insWindow, [PARIWAR_A, dA]))?.code).toBe('42501');
     // WITH CHECK: scope A cannot INSERT a window (or a signature) naming Pariwar B; naming itself passes (control).
     await client.query('RESET ROLE');
     await enterAppScope(client, PARIWAR_B);
-    expect((await tryInSavepoint(client, insWindow, [PARIWAR_A]))?.code).toBe('42501');
-    expect(await tryInSavepoint(client, insWindow, [PARIWAR_B]), 'control').toBeNull();
+    expect((await tryInSavepoint(client, insWindow, [PARIWAR_A, dA]))?.code).toBe('42501');
+    expect(await tryInSavepoint(client, insWindow, [PARIWAR_B, dB]), 'control').toBeNull();
     const insSig = `INSERT INTO pariwar_disaster_window_signatures (window_id, pariwar_id, signer_actor_id, signer_display, role) VALUES ($1, $2, $3, 'X', 'confirmer')`;
     expect((await tryInSavepoint(client, insSig, [w.windowId, PARIWAR_A, BOB]))?.code).toBe('42501'); // scope B writing A's signature
     await client.query('RESET ROLE');

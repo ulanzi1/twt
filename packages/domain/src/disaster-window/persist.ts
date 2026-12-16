@@ -13,7 +13,7 @@
 //
 // ⛔ Money: nothing here reads or writes an amount, a contribution, a pool-bound payment or reconciliation (N7).
 
-import { and, asc, eq, gt, isNotNull, isNull, max, or, sql } from 'drizzle-orm';
+import { type SQL, and, asc, eq, gt, isNotNull, isNull, lte, max, or, sql } from 'drizzle-orm';
 
 import type { Db } from '../db.js';
 import type { DisasterWindowId, PariwarId } from '../ids/index.js';
@@ -41,7 +41,7 @@ import {
   type DisasterEndedPayload,
   DisasterEndedPayloadSchema,
 } from './events.js';
-import { DISASTER_WINDOW_PROPOSAL_STALE_MS, validateDisasterWindowProposal } from './validate.js';
+import { DISASTER_WINDOW_PROPOSAL_STALE_MS, codePointLength, hasNulChar, validateDisasterWindowProposal } from './validate.js';
 
 /** The commit lock namespace — `claim.commitCycleFreeze` takes `hashtext('disaster.commit:' || pariwarId)` FIRST, always. */
 export function disasterCommitLockKey(pariwarId: string): string {
@@ -57,6 +57,15 @@ async function lockWindow(db: Db, pariwarId: string): Promise<void> {
 /** Take the Pariwar's commit lock (N5). Exported for `commitCycleFreeze` — the one other taker. */
 export async function lockDisasterCommit(db: Db, pariwarId: string): Promise<void> {
   await db.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${disasterCommitLockKey(pariwarId)}))`);
+}
+
+/**
+ * `expires_at` = `effective_from` + N CALENDAR months, counted in INDIA time (the Trust's one "month" — the zone `deriveFreezeMonth`
+ * uses), ⛔ UTC: the two differ near a month-length clamp (30 Jan 20:00Z is 31 Jan IST: +1 month is 28 Feb IST, ⛔ 28 Feb UTC). ONE
+ * fragment, exported so a test can run it on a PINNED instant (the propose path's own date is "now" — it cannot).
+ */
+export function expiresAtSql(effectiveFrom: Date, months: number): SQL {
+  return sql`((${effectiveFrom}::timestamptz AT TIME ZONE 'Asia/Kolkata') + make_interval(months => ${months}::int)) AT TIME ZONE 'Asia/Kolkata'`;
 }
 
 /** ONE `clock_timestamp()` — read AFTER the locks (TR18). */
@@ -176,20 +185,29 @@ async function checkConfirmable(db: Db, w: PariwarDisasterWindowRow, actorId: st
   if (same) throw new DisasterWindowSameSignerError(w.windowId);
 }
 
-/** Pre-check for a withdraw: the window is a pending proposal of this Pariwar (a stale one may still be withdrawn). */
-export async function assertWithdrawable(db: Db, input: { pariwarId: PariwarId; windowId: string }): Promise<void> {
+/**
+ * Pre-check for a withdraw: the window is a pending proposal of this Pariwar (a stale one may still be withdrawn), and the actor
+ * has a display name — checklist family 8: a missing name BLOCKS a privileged act (the row keeps the actor id; the name is checked,
+ * ⛔ stored — AC1 snapshots a name only on the signatures).
+ */
+export async function assertWithdrawable(
+  db: Db,
+  input: { pariwarId: PariwarId; windowId: string; actorId: string; actorDisplay: string | null },
+): Promise<void> {
   const w = await loadWindow(db, input.pariwarId, input.windowId, false);
   if (!isPending(w)) throw new DisasterWindowNotPendingError(w.windowId);
+  requireDisplay(input.actorId, input.actorDisplay);
 }
 
-/** Pre-check for an end: the window was activated and its end is not already set. */
+/** Pre-check for an end: the window was activated, its end is not already set, and the actor has a display name (see `assertWithdrawable`). */
 export async function assertEndable(
   db: Db,
-  input: { pariwarId: PariwarId; windowId: string; note: string },
+  input: { pariwarId: PariwarId; windowId: string; note: string; actorId: string; actorDisplay: string | null },
 ): Promise<void> {
   checkEndNote(input.note);
   const w = await loadWindow(db, input.pariwarId, input.windowId, false);
   checkEndable(w);
+  requireDisplay(input.actorId, input.actorDisplay);
 }
 
 function checkEndable(w: PariwarDisasterWindowRow): void {
@@ -199,7 +217,9 @@ function checkEndable(w: PariwarDisasterWindowRow): void {
 
 function checkEndNote(note: string): void {
   const n = note.trim();
-  if (n.length < 10 || n.length > 2000) throw new DisasterWindowInvalidError('reason', 'must be 10–2000 characters');
+  if (hasNulChar(n)) throw new DisasterWindowInvalidError('reason', 'must not contain a NUL character');
+  const len = codePointLength(n); // code points — the unit of the DB's `char_length` CHECK, ⛔ UTF-16 units
+  if (len < 10 || len > 2000) throw new DisasterWindowInvalidError('reason', 'must be 10–2000 characters');
 }
 
 // ── WRITES ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -224,7 +244,9 @@ export async function proposeDisasterWindow(db: Db, input: ProposeDisasterWindow
         isNull(pariwarDisasterWindows.activatedAt),
         isNull(pariwarDisasterWindows.withdrawnAt),
         isNull(pariwarDisasterWindows.endedAt),
-        sql`${pariwarDisasterWindows.proposedAt} <= ${at}::timestamptz - interval '7 days'`,
+        // ONE cutoff, computed here and bound — the SAME `DISASTER_WINDOW_PROPOSAL_STALE_MS` the live-pending read and the
+        // confirm use (⛔ a second `interval '7 days'`, which is a calendar shift under a DST session zone).
+        lte(pariwarDisasterWindows.proposedAt, new Date(at.getTime() - DISASTER_WINDOW_PROPOSAL_STALE_MS)),
       ),
     );
   const pending = await readLivePending(db, input.pariwarId, at);
@@ -239,7 +261,7 @@ export async function proposeDisasterWindow(db: Db, input: ProposeDisasterWindow
       effectiveFrom: input.effectiveFrom,
       expectedDurationMonths: input.expectedDurationMonths,
       // IST calendar months (the Trust's one "month" — the same zone `deriveFreezeMonth` uses).
-      expiresAt: sql`((${input.effectiveFrom}::timestamptz AT TIME ZONE 'Asia/Kolkata') + make_interval(months => ${input.expectedDurationMonths}::int)) AT TIME ZONE 'Asia/Kolkata'`,
+      expiresAt: expiresAtSql(input.effectiveFrom, input.expectedDurationMonths),
       monthlyClaimCap: input.monthlyClaimCap,
       reason: input.reason.trim(),
       proposedAt: at,

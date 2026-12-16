@@ -38,9 +38,9 @@ import { claims } from '../schema/claims.js';
 import { claimVerifierDecisions } from '../schema/claim_verifier_decisions.js';
 import { claimStateTrusteeDecisions } from '../schema/claim_state_trustee_decisions.js';
 import { getActiveDisasterWindow } from '../disaster-window/active.js';
-import { computeDisasterBudget, orderClaimsForDisasterBudget } from '../disaster-window/budget.js';
+import { computeDisasterBudget, disasterPriorityOrderBy, orderClaimsForDisasterBudget } from '../disaster-window/budget.js';
 import { readClockNow } from '../disaster-window/persist.js';
-import { recheckCommitCandidate } from './commit-recheck.js';
+import { COMMIT_BATCH_CAP, recheckCommitCandidate } from './commit-recheck.js';
 import { assessClaimConcealmentBulk } from './concealment-review.js';
 import { readNomineeNameCheckFlagsBulk } from './nominee-name-check-read.js';
 
@@ -369,8 +369,8 @@ export async function getCycleFreezeDisasterThrottle(db: Db, pariwarId: PariwarI
         notInArray(claims.claimCaseId, liveExcluded),
       ),
     )
-    .orderBy(claims.createdAt, claims.claimCaseId)
-    .limit(clampLimit(PREVIEW_BATCH_CAP, { default: PREVIEW_BATCH_CAP, cap: PREVIEW_BATCH_CAP }));
+    .orderBy(...disasterPriorityOrderBy())
+    .limit(clampLimit(COMMIT_BATCH_CAP, { default: COMMIT_BATCH_CAP, cap: COMMIT_BATCH_CAP }));
   const committable: typeof candidates = [];
   for (const c of candidates) {
     if ((await recheckCommitCandidate(db, pariwarId, c.claimCaseId, c)) === null) committable.push(c);
@@ -396,6 +396,3 @@ export async function getCycleFreezeDisasterThrottle(db: Db, pariwarId: PariwarI
     wouldHoldClaimIds: wouldHold,
   };
 }
-
-/** The preview reads at most the commit's own batch (`COMMIT_BATCH_CAP`). */
-const PREVIEW_BATCH_CAP = 500;

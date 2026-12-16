@@ -51,6 +51,14 @@ export async function getLiveReturnRow(
   return rows[0];
 }
 
+/**
+ * A per-Pariwar bounded cap on one commit's candidate batch (clamped through the domain limit-clamp gate — mirrors
+ * `PENDING_SCAN_CAP`; an unusually large freeze cycle needs multiple commit calls, not one huge tx). ⭐ ONE constant: the commit
+ * and the disaster-window pending preview both read it from here, so the preview can never consider a different batch than the
+ * commit (review 2026-12-16, 14.1 chunk 1). Lives in this shared file because the preview cannot import the persist module.
+ */
+export const COMMIT_BATCH_CAP = 500;
+
 /** Why a candidate is SKIPPED AND KEPT at the commit (it stays `state_trustee_approved`). */
 export const COMMIT_RECHECK_SKIPS = [
   'state_changed',
@@ -84,19 +92,34 @@ export async function recheckCommitCandidate(
   if (await hasLiveRoutedRow(db, pariwarId, claimCaseId)) return 'routed_to_r9';
   // 6.18 AC11 — a Pariwar Admin may have returned the claim for correction.
   if ((await getLiveReturnRow(db, pariwarId, claimCaseId)) !== undefined) return 'under_correction';
-  // 6.24a RF7 — the two approval conditions that can move through ANOTHER claim after the vote. These READ the other claim
-  // with ⛔ lock (Trap 8) — a stale clock can only keep a claim one more run (conservative).
+  // ⭐ 6.24a RF7 (P5; discharges `deferred-work.md` "An inherited visit that vanishes after the final vote is ⛔ not re-checked at
+  // the cycle commit") — two SKIP-AND-KEEP re-checks, the two approval conditions that can move through ANOTHER claim after the
+  // vote: (1) a suspicion refusal of another claim of the death that now holds the final approval (RF5 — e.g. a revision ONTO
+  // `-239` after this claim's vote), and (2) the ground inspection — an inherited visit can vanish when the source's refusal is
+  // revised away or reversed (RF8). ⛔ Never the full gate (its name check, accounts and late-warning legs were the vote's). The
+  // claim stays `state_trustee_approved` for a later commit; ⛔ no `claim.approved`. These READ the other claim with ⛔ lock
+  // (Trap 8) at this statement's clock — a stale clock can only keep a claim one more run (conservative).
   if (suspicionAppealWaitState(await readStandingSuspicionRefusals(db, pariwarId, claim.deceasedMemberId), claimCaseId).waits) {
     return 'suspicion_appeal_wait';
   }
   if (!groundInspectionApprovalState(await readGroundInspectionApprovalFacts(db, pariwarId, claimCaseId)).complete) {
     return 'ground_inspection_incomplete';
   }
-  // 6.39 DL6 — the membership check through the gate's OWN state function, at the last read before pools spawn.
+  // 6.39 DL6 (`2026-10-31-424` Q1 (a) C, `-430` Q1 B: "before any drive opens") — the membership check, re-read through the
+  // gate's OWN state function at the LAST read before the pools spawn: SKIP-AND-KEEP a candidate whose check no longer passes.
+  // Defence in depth, as the ground-inspection skip above: the final vote required a passing check and the review window closes
+  // at that vote, so only a raw write reaches this (G10). The claim stays `state_trustee_approved`; ⛔ no `claim.approved`.
+  // ⚠ Such a claim is STRANDED: outside the window ⛔ new check can be recorded — its only exit is `routeToR9`. A recorded dead
+  // end, ⛔ a built path.
   if (!(await membershipCheckApprovalState(db, pariwarId, claimCaseId, claim.deceasedMemberId)).passed) {
     return 'membership_check_failed';
   }
-  // 6.28 OP3 — one payment per death (⛔ in-run set: `current_state` is projected in THIS transaction).
+  // 6.28 OP3 (`2026-10-11-319`) — one payment per death, re-checked at the payout milestone (defence in depth — OP2's gate is
+  // the control): SKIP-AND-KEEP a candidate whose death already has a PAYMENT-COMMITTED claim (`approved` / `settled`).
+  // ⛔ No in-run set: `current_state` is projected in THIS transaction, so a claim committed earlier in this run already reads
+  // `approved`. ⚠ ⛔ No RF15 key here (Trap 3 — this loop holds rows across deaths). Reachable only from a legacy pair or a
+  // writer that bypasses the gate; R1 (a candidate of a death paid in an EARLIER run stays `state_trustee_approved`, re-selected
+  // each run) is recorded, ⛔ not addressed.
   if ((await readPaymentCommittedClaim(db, pariwarId, claim.deceasedMemberId, claimCaseId)) !== null) {
     return 'death_already_paid';
   }

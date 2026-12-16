@@ -9,6 +9,7 @@
 
 import { randomUUID } from 'node:crypto';
 
+import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { DisasterBudgetExhaustedError, commitCycleFreeze, getCycleFreezeDisasterThrottle } from '../../../src/claim/index.js';
@@ -16,6 +17,7 @@ import type { Db } from '../../../src/db.js';
 import {
   computeDisasterBudget,
   confirmDisasterWindow,
+  disasterPriorityOrderBy,
   endDisasterWindow,
   getActiveDisasterWindow,
   istMonthBounds,
@@ -23,6 +25,7 @@ import {
   proposeDisasterWindow,
   readClockNow,
 } from '../../../src/disaster-window/index.js';
+import { claims } from '../../../src/schema/claims.js';
 import { memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import type { ClaimId, CycleFreezeCommitId, PariwarId } from '../../../src/ids/index.js';
 import { deriveFreezeMonth } from '../../../src/pool/spawn.js';
@@ -188,10 +191,14 @@ describe.skipIf(!hasDatabase)('the disaster-window throttle at the commit (live 
     await commit(client, pid);
     await client.query('SAVEPOINT second');
     await expect(commit(client, pid)).rejects.toBeInstanceOf(DisasterBudgetExhaustedError);
-    await client.query('ROLLBACK TO SAVEPOINT second');
+    // ⭐ ASSERT BEFORE the rollback: the rollback below would ERASE a commit row or a claim move the refused commit had written
+    // first, and the assertions would pass over it (an assertion after a savepoint rollback cannot fail).
     expect(await commitRows(client, pid)).toHaveLength(1);
     expect(await stateOf(client, ids[2]!)).toBe('state_trustee_approved');
     expect(await stateOf(client, ids[3]!)).toBe('state_trustee_approved');
+    expect(await approvedEvents(client, ids[2]!)).toBe(0);
+    expect(await commitDecisionRows(client, ids[3]!)).toBe(0);
+    await client.query('ROLLBACK TO SAVEPOINT second');
   });
 
   it('remaining 0 with ZERO committable claims ⇒ an ordinary empty commit (⛔ refusal)', async () => {
@@ -231,12 +238,16 @@ describe.skipIf(!hasDatabase)('the disaster-window throttle at the commit (live 
     expect(budget).toEqual({ monthlyClaimCap: 2, committedThisMonth: 4, remaining: 0 });
     await client.query('SAVEPOINT lower');
     await expect(commit(client, pid)).rejects.toBeInstanceOf(DisasterBudgetExhaustedError);
-    await client.query('ROLLBACK TO SAVEPOINT lower');
+    // Assert BEFORE the rollback (see the leg above) — the refused commit wrote ⛔ row and moved ⛔ claim.
     expect(await commitRows(client, pid)).toHaveLength(1);
-    for (const cid of more) expect(await stateOf(client, cid)).toBe('state_trustee_approved');
+    for (const cid of more) {
+      expect(await stateOf(client, cid)).toBe('state_trustee_approved');
+      expect(await approvedEvents(client, cid)).toBe(0);
+    }
+    await client.query('ROLLBACK TO SAVEPOINT lower');
   });
 
-  it('an EXPIRED or ENDED predecessor breaks the chain — the new window counts only from its own start', async () => {
+  it('an ENDED predecessor breaks the chain — the new window counts only from its own start', async () => {
     const { client, tx } = getTx();
     const pid = await freshScope();
     await seedCommittable(client, pid, 2);
@@ -248,6 +259,47 @@ describe.skipIf(!hasDatabase)('the disaster-window throttle at the commit (live 
     const out = await commit(client, pid);
     expect(out.committedClaimIds).toEqual([ids[0], ids[1]]);
     expect(out.commit.disasterBudgetBefore).toBe(2);
+  });
+
+  it('an EXPIRED predecessor breaks the chain too — a window aged past its `expires_at` is closed `expired` by the next confirm, and the successor counts from its own start', async () => {
+    const { client, tx } = getTx();
+    const pid = await freshScope();
+    await seedCommittable(client, pid, 2);
+    const w1 = await declare(tx, pid, 2);
+    await commit(client, pid);
+    // Age w1 into the PAST and past its expiry (the superuser — the app role cannot move activated_at or the signed terms).
+    await client.query('RESET ROLE');
+    await client.query(
+      `UPDATE pariwar_disaster_windows SET effective_from = now() - interval '40 days', activated_at = now() - interval '40 days',
+         proposed_at = now() - interval '41 days', expires_at = now() - interval '1 day' WHERE window_id = $1`,
+      [w1.windowId],
+    );
+    await enterAppScope(client, pid);
+    const ids = await seedCommittable(client, pid, 3, new Date('2026-02-01T00:00:00Z'));
+    const w2 = await declare(tx, pid, 2);
+    const closed = (await client.query<{ end_reason: string; superseded_by_window_id: string | null }>(
+      'SELECT end_reason, superseded_by_window_id FROM pariwar_disaster_windows WHERE window_id = $1', [w1.windowId])).rows[0]!;
+    expect(closed).toEqual({ end_reason: 'expired', superseded_by_window_id: null }); // ⛔ `superseded` — that WOULD chain
+    const out = await commit(client, pid);
+    expect(out.commit.disasterWindowId).toBe(w2.windowId);
+    expect(out.committedClaimIds).toEqual([ids[0], ids[1]]);
+    expect(out.commit.disasterBudgetBefore).toBe(2);
+  });
+
+  it('a MULTI-HOP supersede chain (W3 → W2 → W1) inherits the WHOLE month — a single hop would read 3 left, not 1', async () => {
+    const { client, tx } = getTx();
+    const pid = await freshScope();
+    const ids = await seedCommittable(client, pid, 6);
+    await declare(tx, pid, 2);
+    expect((await commit(client, pid)).committedClaimIds).toEqual([ids[0], ids[1]]); // W1: 2 used
+    await declare(tx, pid, 3); // W2 supersedes W1 — 1 left
+    const second = await commit(client, pid);
+    expect(second.committedClaimIds).toEqual([ids[2]]);
+    await declare(tx, pid, 4); // W3 supersedes W2 (which superseded W1): used = 3 across the chain ⇒ 1 left
+    const third = await commit(client, pid);
+    expect(third.commit.disasterBudgetBefore).toBe(1);
+    expect(third.committedClaimIds).toEqual([ids[3]]);
+    expect(third.commit.heldClaimIds).toEqual([ids[4], ids[5]]);
   });
 
   it('a legacy two-voted pair of ONE death, cap ≥ 2 ⇒ exactly one committed, the other skipped and ⛔ counted (G19, TR2)', async () => {
@@ -339,6 +391,38 @@ describe.skipIf(!hasDatabase)('the disaster-window throttle at the commit (live 
     await declare(tx, pid, 1);
     expect((await getCycleFreezeDisasterThrottle(tx, pid))!.wouldHoldClaimIds).toEqual([]);
     expect((await commit(client, pid)).commit.heldClaimIds).toEqual([]);
+  });
+
+  it('PQ1 order parity — filing order beats id order, and two claims filed inside ONE millisecond tie (⛔ the µs value) — in the SQL helper, the JS order, the commit AND the preview', async () => {
+    const { client, tx } = getTx();
+    const pid = await freshScope();
+    const ids: ClaimId[] = [];
+    for (let i = 0; i < 3; i++) ids.push(await claimAt(client, pid, toMemberId(randomUUID()), 'state_trustee_approved'));
+    const [i0, i1, i2] = [...ids].sort() as [ClaimId, ClaimId, ClaimId]; // ascending claim_case_id
+    // i2 (the LARGEST id) filed FIRST; i0 and i1 an hour later INSIDE one millisecond — i1 100 µs EARLIER than i0 (a µs-precise SQL
+    // order would put i1 first; the ms tie puts the smaller id, i0, first).
+    await client.query('RESET ROLE');
+    await client.query(`UPDATE claims SET created_at = '2026-01-01 00:00:00.000000+00' WHERE claim_case_id = $1`, [i2]);
+    await client.query(`UPDATE claims SET created_at = '2026-01-01 01:00:00.000100+00' WHERE claim_case_id = $1`, [i1]);
+    await client.query(`UPDATE claims SET created_at = '2026-01-01 01:00:00.000200+00' WHERE claim_case_id = $1`, [i0]);
+    await enterAppScope(client, pid);
+    // (1) the SQL helper both selects use: filing order first (i2), then the ms tie by id (i0, i1).
+    const sqlOrder = await tx.select({ id: claims.claimCaseId }).from(claims).where(eq(claims.pariwarId, pid)).orderBy(...disasterPriorityOrderBy());
+    expect(sqlOrder.map((r) => r.id)).toEqual([i2, i0, i1]);
+    // (2) the JS order agrees on the same rows as `Date`s.
+    const js = orderClaimsForDisasterBudget([
+      { claimCaseId: i1, createdAt: new Date('2026-01-01T01:00:00.000Z') },
+      { claimCaseId: i0, createdAt: new Date('2026-01-01T01:00:00.000Z') },
+      { claimCaseId: i2, createdAt: new Date('2026-01-01T00:00:00.000Z') },
+    ]);
+    expect(js.map((c) => c.claimCaseId)).toEqual([i2, i0, i1]);
+    // (3) cap 1: the preview and the commit both commit i2 and hold the SAME two claims, in the same order.
+    await declare(tx, pid, 1);
+    const preview = await getCycleFreezeDisasterThrottle(tx, pid);
+    expect(preview!.wouldHoldClaimIds).toEqual([i0, i1]);
+    const out = await commit(client, pid);
+    expect(out.committedClaimIds).toEqual([i2]);
+    expect(out.commit.heldClaimIds).toEqual(preview!.wouldHoldClaimIds);
   });
 
   it('a window not yet started (future effective_from) does not throttle', async () => {

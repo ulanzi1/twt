@@ -5,7 +5,8 @@
 // replica role — the append-only trigger).
 //
 // The interleaving is FORCED, ⛔ left to timing: transaction 1 runs its act and stays OPEN (holding its locks); transaction 2
-// is started and given time to block; then 1 commits and 2 is awaited. Each leg is the one AC4 names:
+// is started and the spec WAITS until `pg_locks` shows it blocked on the Pariwar `disaster.commit:` advisory lock (it throws if it
+// never does — which is what happens with the lock removed); then 1 commits and 2 is awaited. Each leg is the one AC4 names:
 //   · two commits with DIFFERENT commit_ids ⇒ total committed ≤ cap (RED with the Pariwar lock removed — the count is taken
 //     BEFORE Phase 1's claim locks, TR19, so the second would read a stale `remaining`);
 //   · two commits with the SAME commit_id (a double-click) ⇒ one commit + one replay of it, ⛔ a 409;
@@ -19,7 +20,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { DisasterBudgetExhaustedError, commitCycleFreeze } from '../../../src/claim/index.js';
 import { bindScopedDb, setPariwarScope } from '../../../src/db.js';
-import { confirmDisasterWindow, proposeDisasterWindow, readClockNow } from '../../../src/disaster-window/index.js';
+import { confirmDisasterWindow, disasterCommitLockKey, proposeDisasterWindow, readClockNow } from '../../../src/disaster-window/index.js';
 import { memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import type { ClaimId, CycleFreezeCommitId, PariwarId } from '../../../src/ids/index.js';
 import { claimAt } from '../claim/_one-payment-fixtures.js';
@@ -29,7 +30,6 @@ const hasDatabase = Boolean(DATABASE_URL);
 const TRUSTEE = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
 const ALICE = '0a000000-0000-4000-8000-00000000000a';
 const BOB = '0b000000-0000-4000-8000-00000000000b';
-const BLOCK_MS = 400;
 
 describe.skipIf(!hasDatabase)('disaster-window throttle — two-connection races (own-committing)', { timeout: 60000 }, () => {
   let pool: pg.Pool;
@@ -43,26 +43,29 @@ describe.skipIf(!hasDatabase)('disaster-window throttle — two-connection races
     if (!pool) return;
     const admin = await pool.connect();
     try {
+      // EVERY table that has a `pariwar_id` (the sibling own-committing specs' sweep) — the committed claims, members, decisions and
+      // events these legs wrote, ⛔ a hand-picked five. ⛔ A swallowed error: one failing DELETE inside a transaction aborts it, every
+      // later DELETE fails too and COMMIT silently becomes a ROLLBACK — the rows would stay in the shared DB with nothing said. A
+      // failure here must be LOUD (the foreign keys between these tables are bypassed by the replica role).
       await admin.query('BEGIN');
       await admin.query("SET LOCAL session_replication_role = 'replica'");
-      for (const t of [
-        'cycle_freeze_commits',
-        'pariwar_disaster_window_signatures',
-        'pariwar_disaster_windows',
-        'claim_state_trustee_decisions',
-        'events_log',
-      ]) {
-        await admin.query(`DELETE FROM ${t} WHERE pariwar_id = ANY($1::uuid[])`, [pariwars]).catch(() => undefined);
+      const { rows } = await admin.query<{ table_name: string }>(
+        `SELECT c.table_name FROM information_schema.columns c
+           JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name
+          WHERE c.table_schema = 'public' AND c.column_name = 'pariwar_id' AND t.table_type = 'BASE TABLE'`,
+      );
+      for (const { table_name } of rows) {
+        await admin.query(`DELETE FROM "${table_name}" WHERE pariwar_id::text = ANY($1)`, [pariwars]);
       }
       await admin.query('COMMIT');
     } catch (e) {
       await admin.query('ROLLBACK').catch(() => undefined);
-      console.error('[throttle-concurrency.spec] cleanup:', (e as Error).message);
+      throw e;
     } finally {
       admin.release();
       await pool.end();
     }
-  });
+  }, 120000); // the sweep deletes from EVERY pariwar_id table (a seq-scan each, in a shared DB) — ⛔ the 10 s default hook timeout
 
   /** An OPEN transaction as twt_app under `pid`'s scope. */
   async function openTx(pid: string): Promise<{ client: pg.PoolClient; commit: () => Promise<void>; rollback: () => Promise<void> }> {
@@ -161,6 +164,30 @@ describe.skipIf(!hasDatabase)('disaster-window throttle — two-connection races
 
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+  /**
+   * ⭐ FORCE the interleaving: wait until a backend is ACTUALLY blocked on this Pariwar's `disaster.commit:` advisory lock
+   * (`pg_locks`, not granted) — ⛔ a fixed sleep, after which the second transaction might simply not have reached the lock yet,
+   * see the first one's COMMITTED state and be refused for the right result by the wrong path (green with the lock removed). With
+   * the lock removed the second transaction never blocks, and this throws — the leg is RED, not green.
+   */
+  async function waitUntilBlockedOnCommitLock(pid: string): Promise<void> {
+    const watcher = await pool.connect();
+    try {
+      const deadline = Date.now() + 8000;
+      for (;;) {
+        const { rows } = await watcher.query(
+          `SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND ((classid::bigint << 32) | objid::bigint) = hashtext($1)::bigint`,
+          [disasterCommitLockKey(pid)],
+        );
+        if (rows.length > 0) return;
+        if (Date.now() > deadline) throw new Error(`no backend ever blocked on the disaster.commit lock of ${pid} — the interleaving was not forced`);
+        await sleep(20);
+      }
+    } finally {
+      watcher.release();
+    }
+  }
+
   it('two concurrent commits with DIFFERENT commit_ids ⇒ total committed ≤ cap; the second is refused', async () => {
     const pid = await freshPariwar();
     await seed(pid, 4);
@@ -175,11 +202,11 @@ describe.skipIf(!hasDatabase)('disaster-window throttle — two-connection races
         (v) => ({ ok: true as const, v }),
         (e: unknown) => ({ ok: false as const, e }),
       );
-      await sleep(BLOCK_MS);
+      await waitUntilBlockedOnCommitLock(pid); // tx 2 is PROVABLY waiting on tx 1's Pariwar lock
       await t1.commit();
       const r2 = await second;
       await (r2.ok ? t2.commit() : t2.rollback());
-      expect(await committedTotal(pid)).toBeLessThanOrEqual(2);
+      expect(await committedTotal(pid)).toBe(2); // exactly tx 1's two — ⛔ "≤", which a second commit of ZERO also satisfied
       expect(r2.ok).toBe(false);
       if (!r2.ok) expect(r2.e).toBeInstanceOf(DisasterBudgetExhaustedError);
     } finally {
@@ -198,10 +225,16 @@ describe.skipIf(!hasDatabase)('disaster-window throttle — two-connection races
     const t2 = await openTx(pid);
     try {
       const r1 = await commitOn(t1.client, pid, id);
-      const second = commitOn(t2.client, pid, id);
-      await sleep(BLOCK_MS);
+      // A handler is attached AT ONCE: were `second` to reject before it is awaited, the rejection would be unhandled.
+      const second = commitOn(t2.client, pid, id).then(
+        (v) => ({ ok: true as const, v }),
+        (e: unknown) => ({ ok: false as const, e }),
+      );
+      await waitUntilBlockedOnCommitLock(pid);
       await t1.commit();
-      const r2 = await second;
+      const settled = await second;
+      if (!settled.ok) throw settled.e;
+      const r2 = settled.v;
       await t2.commit();
       expect(r1.idempotentReplay).toBe(false);
       expect(r2.idempotentReplay).toBe(true);
@@ -230,10 +263,15 @@ describe.skipIf(!hasDatabase)('disaster-window throttle — two-connection races
         actorId: BOB,
         actorDisplay: 'Bob',
       });
-      const pending = commitOn(tCommit.client, pid, randomUUID());
-      await sleep(BLOCK_MS);
+      const pending = commitOn(tCommit.client, pid, randomUUID()).then(
+        (v) => ({ ok: true as const, v }),
+        (e: unknown) => ({ ok: false as const, e }),
+      );
+      await waitUntilBlockedOnCommitLock(pid);
       await tConfirm.commit();
-      const out = await pending;
+      const settled = await pending;
+      if (!settled.ok) throw settled.e;
+      const out = settled.v;
       await tCommit.commit();
       expect(out.commit.disasterWindowId).toBe(w.windowId);
       expect(out.committedClaimIds).toHaveLength(1);

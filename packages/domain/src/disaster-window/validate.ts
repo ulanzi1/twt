@@ -30,6 +30,20 @@ export interface DisasterWindowProposalFields {
   readonly reason: string;
 }
 
+/**
+ * A text's length in CODE POINTS — the unit Postgres `char_length` (the 0239 CHECKs) counts. ⛔ `String.length`: it counts UTF-16
+ * units, so two emoji read as 4 here and 2 there, and a value the validator passed died in the DB as a raw 23514 (a 500, not
+ * the 400 `disaster_window.invalid`). (Review 2026-12-16, 14.1 chunk 1.)
+ */
+export function codePointLength(s: string): number {
+  return Array.from(s).length;
+}
+
+/** U+0000 cannot be stored in a Postgres text (22021) — refused here so it is a 400 `disaster_window.invalid`, ⛔ a 500. */
+export function hasNulChar(s: string): boolean {
+  return s.includes(String.fromCharCode(0));
+}
+
 function intIn(n: number, min: number, max: number): boolean {
   return Number.isInteger(n) && n >= min && n <= max;
 }
@@ -40,14 +54,18 @@ function intIn(n: number, min: number, max: number): boolean {
  */
 export function validateDisasterWindowProposal(input: DisasterWindowProposalFields, now: Date): void {
   const label = input.disasterLabel.trim();
-  if (label.length < DISASTER_WINDOW_LABEL_MIN || label.length > DISASTER_WINDOW_LABEL_MAX) {
+  if (hasNulChar(label)) throw new DisasterWindowInvalidError('disaster_label', 'must not contain a NUL character');
+  const labelLen = codePointLength(label);
+  if (labelLen < DISASTER_WINDOW_LABEL_MIN || labelLen > DISASTER_WINDOW_LABEL_MAX) {
     throw new DisasterWindowInvalidError(
       'disaster_label',
       `must be ${DISASTER_WINDOW_LABEL_MIN}–${DISASTER_WINDOW_LABEL_MAX} characters`,
     );
   }
   const reason = input.reason.trim();
-  if (reason.length < DISASTER_WINDOW_REASON_MIN || reason.length > DISASTER_WINDOW_REASON_MAX) {
+  if (hasNulChar(reason)) throw new DisasterWindowInvalidError('reason', 'must not contain a NUL character');
+  const reasonLen = codePointLength(reason);
+  if (reasonLen < DISASTER_WINDOW_REASON_MIN || reasonLen > DISASTER_WINDOW_REASON_MAX) {
     throw new DisasterWindowInvalidError('reason', `must be ${DISASTER_WINDOW_REASON_MIN}–${DISASTER_WINDOW_REASON_MAX} characters`);
   }
   if (!intIn(input.monthlyClaimCap, DISASTER_WINDOW_CAP_MIN, DISASTER_WINDOW_CAP_MAX)) {

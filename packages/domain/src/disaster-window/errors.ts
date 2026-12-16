@@ -4,7 +4,7 @@
 // middleware — AC2 / AC8 (ii)). The handler runs the refusal checks as PRE-CHECKS before the compensating-audit wrapper,
 // so a refused act writes ⛔ chain line (DL8); the write paths re-check under the Pariwar lock (a race then compensates).
 
-/** A field outside DL6's ranges (cap 1–500, duration 1–12 months, label 3–120, reason 10–2000, effective_from window). → 422 */
+/** A field outside DL6's ranges (cap 1–500, duration 1–12 months, label 3–120, reason 10–2000, effective_from window). → 400 `disaster_window.invalid` */
 export class DisasterWindowInvalidError extends Error {
   public readonly name = 'DisasterWindowInvalidError';
   public constructor(

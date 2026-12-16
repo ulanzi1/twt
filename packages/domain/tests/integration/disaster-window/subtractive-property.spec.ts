@@ -13,6 +13,8 @@
 //   · each committed claim has exactly ONE `claim.approved` and ONE `phase='commit'` row;
 //   · ⛔ held claim changed state, emitted, or got a decision row (N3);
 //   · ⛔ row of any money table changed (N7) and ⛔ pre-existing `events_log` row was UPDATEd or DELETEd (must-not-suspend (b)).
+// ⭐ FILING order is the REVERSE of UUID order in the fixture, so "UUID order (no window)" and "earliest filed (a window)" can never
+// pass for each other; one spawned `pools` row is seeded so the money fingerprint sees an UPDATE of an existing row.
 // AC5 (N9): with no window the committed list is the committable set in UUID order (the pinned algorithm's order — the
 // commit pushes in emission order) and the three new columns are NULL. The property is stated over ≤ 500 candidates (TR5).
 
@@ -28,7 +30,7 @@ import { confirmDisasterWindow, proposeDisasterWindow, readClockNow } from '../.
 import { claimId as toClaimId, memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import type { ClaimId, CycleFreezeCommitId, PariwarId } from '../../../src/ids/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { enterAppScope, seedDeathCertificate } from '../_helpers.js';
+import { enterAppScope, seedDeathCertificate, seedPool } from '../_helpers.js';
 import { claimAt } from '../claim/_one-payment-fixtures.js';
 import { refusedClaim } from '../claim/_suspicion-refusal-fixtures.js';
 
@@ -74,16 +76,22 @@ async function liveDecision(client: Client, pid: string, cid: string, phase: str
   );
 }
 
-async function buildFixture(client: Client): Promise<Fixture> {
+async function buildFixture(client: Client, tx: Db): Promise<Fixture> {
   const pid = toPariwarId(randomUUID());
   await enterAppScope(client, pid);
   const t0 = Date.parse('2026-01-01T00:00:00Z');
-  const committable: ClaimId[] = [];
-  for (let i = 0; i < 4; i++) {
-    const cid = await claimAt(client, pid, toMemberId(randomUUID()), 'state_trustee_approved');
+  const ids: ClaimId[] = [];
+  for (let i = 0; i < 4; i++) ids.push(await claimAt(client, pid, toMemberId(randomUUID()), 'state_trustee_approved'));
+  // ⭐ FILING order is the REVERSE of UUID order (the smallest id is filed LAST) — so the two orders can never coincide by luck
+  // (1 in 24 with random ids): an assertion of "UUID order" (no window) or "earliest filed" (a window) is RED if the commit uses
+  // the other one — proven by a mutant (review 2026-12-16, 14.1 chunk 1).
+  const committable: ClaimId[] = [...ids].sort().reverse();
+  for (const [i, cid] of committable.entries()) {
     await asSuper(client, pid, () => client.query('UPDATE claims SET created_at = $2 WHERE claim_case_id = $1', [cid, new Date(t0 + i * 3_600_000)]));
-    committable.push(cid);
   }
+  // ONE existing money row (a spawned pool, for a claim of this Pariwar's own) — so the fingerprint can see an UPDATE of an
+  // EXISTING row (`pools.fixed_amount`, AC7), ⛔ only a row the commit INSERTs (the fixture used to seed none).
+  await asSuper(client, pid, () => seedPool(tx, pid, { claimCaseId: committable[0]!, fixedAmount: 500 }));
   const failing: Record<string, ClaimId> = {};
   // state — not yet at the final vote (never a candidate).
   failing['state_changed'] = await claimAt(client, pid, toMemberId(randomUUID()), 'state_trustee_freeze');
@@ -174,7 +182,7 @@ describe.skipIf(!hasDatabase)('⭐ a disaster window only SUBTRACTS — the prop
 
   it('every failing candidate is named by the shared re-check for exactly the reason it was built for (fixture self-check)', async () => {
     const { client, tx } = getTx();
-    const f = await buildFixture(client);
+    const f = await buildFixture(client, tx);
     for (const [reason, cid] of Object.entries(f.failing)) {
       const row = (await client.query<{ current_state: string; deceased_member_id: string }>(
         'SELECT current_state::text AS current_state, deceased_member_id FROM claims WHERE claim_case_id = $1',
@@ -194,7 +202,7 @@ describe.skipIf(!hasDatabase)('⭐ a disaster window only SUBTRACTS — the prop
 
   it('for caps 1..5 and with no window: committed ⊆ committable; every failing claim skipped; held untouched; ⛔ money or event row changed', async () => {
     const { client, tx } = getTx();
-    const f = await buildFixture(client);
+    const f = await buildFixture(client, tx);
     const committableSet = new Set<string>(f.committable);
     const before = await fingerprint(client, f.pid);
     const existingEventIds = (
@@ -258,6 +266,16 @@ describe.skipIf(!hasDatabase)('⭐ a disaster window only SUBTRACTS — the prop
       }
     }
 
+    // CONTROL (AC7) — the money fingerprint can see an UPDATE of an EXISTING row: the seeded pool's `fixed_amount` moves.
+    await asSuper(client, f.pid, async () => {
+      await client.query('SAVEPOINT money_control');
+      await client.query('UPDATE pools SET fixed_amount = fixed_amount + 1 WHERE pariwar_id = $1', [f.pid]);
+    });
+    expect((await fingerprint(client, f.pid)).pools).not.toBe(before.pools);
+    expect((await fingerprint(client, f.pid)).member_contribution_ledger).toBe(before.member_contribution_ledger); // …and only that table
+    await client.query('ROLLBACK TO SAVEPOINT money_control');
+    expect(before.pools, 'the fixture seeds a pool row — ⛔ the fingerprint is vacuous').not.toBe('');
+
     // CONTROL — the digest can fail: an UPDATE of one of the fixture's own events (under the replica role, which sheds the
     // append-only trigger) changes it. The money fingerprints are over THIS Pariwar's rows, which the bare commit leaves EMPTY
     // (pools spawn after the commit, in the API) — so they catch any row a commit WRITES there, ⛔ a change to an existing one.
@@ -271,13 +289,30 @@ describe.skipIf(!hasDatabase)('⭐ a disaster window only SUBTRACTS — the prop
     await client.query('ROLLBACK TO SAVEPOINT control');
   });
 
-  it('migration 0239 touches ⛔ events_log or its triggers (its SQL, comments excluded)', () => {
-    const path = fileURLToPath(new URL('../../../migrations/0239_pariwar-disaster-windows.sql', import.meta.url));
-    const code = readFileSync(path, 'utf8')
-      .split('\n')
-      .filter((l) => !l.trimStart().startsWith('--'))
-      .join('\n');
+});
+
+// ⭐ A pure SOURCE scan of the migration — NOT inside `describe.skipIf(!hasDatabase)` (it needs no DB, and a spec that is skipped
+// without one proves nothing on a machine that has none). Comments are stripped — `--` line comments AND `/* … */` blocks.
+describe('migration 0239 touches no events_log and no money table (AC7, N7) — its SQL, comments excluded', () => {
+  const path = fileURLToPath(new URL('../../../migrations/0239_pariwar-disaster-windows.sql', import.meta.url));
+  const code = readFileSync(path, 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .split('\n')
+    .filter((l) => !l.trimStart().startsWith('--'))
+    .join('\n');
+
+  it('⛔ events_log or its triggers', () => {
     expect(code).not.toMatch(/events_log/i);
-    expect(code).toMatch(/CREATE TABLE "pariwar_disaster_windows"/);
+    expect(code).toMatch(/CREATE TABLE "pariwar_disaster_windows"/); // the scan reads the real migration, not an empty string
+  });
+
+  it('⛔ a money table — not one of the tables the property spec fingerprints', () => {
+    for (const t of MONEY_TABLES) expect(code, t).not.toMatch(new RegExp(`\\b${t}\\b`, 'i'));
+  });
+
+  it('the scan itself can fail: a planted statement is found, a comment is not', () => {
+    const scan = (sqlText: string): boolean => /events_log/i.test(sqlText.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter((l) => !l.trimStart().startsWith('--')).join('\n'));
+    expect(scan('CREATE TRIGGER t BEFORE UPDATE ON events_log FOR EACH ROW EXECUTE FUNCTION f();')).toBe(true);
+    expect(scan('-- events_log is not touched\n/* nor events_log here */\nSELECT 1;')).toBe(false);
   });
 });

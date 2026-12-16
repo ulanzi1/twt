@@ -49,24 +49,55 @@ export async function getActiveDisasterWindow(db: Db, pariwarId: PariwarId, at: 
   return rows[0] ?? null;
 }
 
-/** Every window active at `at` across a SET of Pariwars — or across all (`'all'` — a GLOBAL holder only). ONE query. */
+/**
+ * Every window active at `at` across a SET of Pariwars — or across all (`'all'`). ONE query.
+ *
+ * ⭐ DELIBERATE (checklist family 9): `'all'` is a CROSS-TENANT read — it names no Pariwar and, on the service connection, RLS is
+ * bypassed, so the gate is the CALLER's convention (the API handler passes `'all'` only to a GLOBAL holder of `disaster.declare`
+ * or `cycle.freeze`, and the Pariwar set otherwise). Why: the admin chrome banner must show a global holder every Pariwar's
+ * window. RE-EXAMINE when (a) Story 14.2's `apps/jobs` dispatcher starts calling this, or (b) any non-global role gains
+ * `disaster.declare` / `cycle.freeze`.
+ * ⚠ Returns AT MOST `limit` rows; use `listActiveDisasterWindowsPage` when a cut-off must be SIGNALLED (the banner does).
+ */
 export async function listActiveDisasterWindows(
   db: Db,
   scope: { readonly pariwarIds: readonly string[] } | 'all',
   at: Date,
   limit?: number,
 ): Promise<PariwarDisasterWindowRow[]> {
-  if (scope !== 'all' && scope.pariwarIds.length === 0) return [];
+  return (await listActiveDisasterWindowsPage(db, scope, at, limit)).rows;
+}
+
+export interface ActiveDisasterWindowsPage {
+  readonly rows: PariwarDisasterWindowRow[];
+  /** More windows were in force than `limit` rows — the rest (highest `pariwar_id`s) were NOT returned. */
+  readonly truncated: boolean;
+}
+
+/**
+ * `listActiveDisasterWindows` with the cut-off SIGNALLED: it reads `limit + 1` rows and reports whether the extra one existed,
+ * so a banner that cannot show every Pariwar's window says so instead of silently leaving the highest-id Pariwars without one
+ * (review 2026-12-16, 14.1 chunk 1+2). Same DELIBERATE `'all'` rule as above.
+ */
+export async function listActiveDisasterWindowsPage(
+  db: Db,
+  scope: { readonly pariwarIds: readonly string[] } | 'all',
+  at: Date,
+  limit?: number,
+): Promise<ActiveDisasterWindowsPage> {
+  if (scope !== 'all' && scope.pariwarIds.length === 0) return { rows: [], truncated: false };
   const where =
     scope === 'all'
       ? activeAt(at)
       : and(inArray(pariwarDisasterWindows.pariwarId, scope.pariwarIds as PariwarId[]), activeAt(at));
-  return db
+  const bound = clampLimit(limit, { default: DISASTER_WINDOW_ACTIVE_LIMIT_CAP, cap: DISASTER_WINDOW_ACTIVE_LIMIT_CAP });
+  const rows = await db
     .select()
     .from(pariwarDisasterWindows)
     .where(where)
     .orderBy(pariwarDisasterWindows.pariwarId)
-    .limit(clampLimit(limit, { default: DISASTER_WINDOW_ACTIVE_LIMIT_CAP, cap: DISASTER_WINDOW_ACTIVE_LIMIT_CAP }));
+    .limit(clampLimit(bound + 1, { default: bound + 1, cap: DISASTER_WINDOW_ACTIVE_LIMIT_CAP + 1 }));
+  return { rows: rows.slice(0, bound), truncated: rows.length > bound };
 }
 
 export interface DisasterWindowWithSignatures {

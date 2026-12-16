@@ -90,9 +90,9 @@ import {
   assertFeePaidAfterDeathShown,
   assertWithinJoiningWaitShown,
 } from './membership-check-approval.js';
-import { getLiveReturnRow, recheckCommitCandidate } from './commit-recheck.js';
+import { COMMIT_BATCH_CAP, getLiveReturnRow, recheckCommitCandidate } from './commit-recheck.js';
 import { getActiveDisasterWindow } from '../disaster-window/active.js';
-import { computeDisasterBudget, orderClaimsForDisasterBudget } from '../disaster-window/budget.js';
+import { computeDisasterBudget, disasterPriorityOrderBy, orderClaimsForDisasterBudget } from '../disaster-window/budget.js';
 import { lockDisasterCommit, readClockNow } from '../disaster-window/persist.js';
 
 // ── State windows (the write-path allowlists) ─────────────────────────────────
@@ -350,7 +350,7 @@ export class DisasterBudgetExhaustedError extends Error {
     public readonly waitingCount: number,
   ) {
     super(
-      `[state-trustee] the disaster window ${windowId} allows ${monthlyClaimCap} claim(s) a month and this month's are committed; ${waitingCount} approved claim(s) wait for next month`,
+      `[state-trustee] the disaster window ${windowId} allows ${monthlyClaimCap} claim(s) a month and this month's are committed; ${waitingCount} approved claim(s) are left for a later commit`,
     );
   }
 }
@@ -1257,9 +1257,6 @@ export interface CommitCycleFreezeResult {
   idempotentReplay: boolean;
 }
 
-/** A per-Pariwar bounded cap on one commit's candidate batch (clamped through the domain limit-clamp gate —
- *  mirrors `PENDING_SCAN_CAP`; an unusually large freeze cycle needs multiple commit calls, not one huge tx). */
-const COMMIT_BATCH_CAP = 500;
 
 /**
  * COMMIT the cycle freeze (AC5) — DB WORK ONLY. In one scope-tx: idempotency-check the client-generated
@@ -1416,7 +1413,7 @@ export async function commitCycleFreeze(
       .select(candidateColumns)
       .from(claims)
       .where(candidateWhere)
-      .orderBy(claims.createdAt, claims.claimCaseId)
+      .orderBy(...disasterPriorityOrderBy())
       .limit(clampLimit(COMMIT_BATCH_CAP, { default: COMMIT_BATCH_CAP, cap: COMMIT_BATCH_CAP }));
 
     // Phase 1 — lock + re-check in UUID order (the unchanged lock discipline, TR4), EMITTING NOTHING (TR2).

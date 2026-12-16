@@ -10,7 +10,9 @@
 // The signatures' UNIQUE (window_id, signer_actor_id) proves two different ACCOUNTS (⛔ two people — N4).
 //
 // CHECKs (caps, lengths, the lifecycle pairs) are declared in SQL only (0239) — the drizzle schema mirrors the columns and the
-// unique indexes. Grants: windows SELECT/INSERT/UPDATE, signatures SELECT/INSERT to twt_app (⛔ DELETE); SELECT to twt_service.
+// unique indexes. Grants: windows SELECT/INSERT + a COLUMN-level UPDATE (the lifecycle columns only — the signed terms are frozen
+// from the app role), signatures SELECT/INSERT to twt_app (⛔ DELETE); SELECT to twt_service. A BEFORE INSERT OR UPDATE trigger ties
+// `activated_at` to the two signature rows.
 // TENANT-ISOLATED (inline RLS in 0239, the 0050 shape). Naming: DB snake_case, TS camelCase.
 
 import { sql } from 'drizzle-orm';

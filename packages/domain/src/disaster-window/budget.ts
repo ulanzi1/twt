@@ -5,10 +5,11 @@
 // The IST month is computed IN SQL from the commit's one instant `at` (⛔ an import of `pool/spawn.js` — the gate's leg (iv));
 // a test pins it to `deriveFreezeMonth`.
 
-import { sql } from 'drizzle-orm';
+import { type SQL, sql } from 'drizzle-orm';
 
 import type { Db } from '../db.js';
 import type { PariwarId } from '../ids/index.js';
+import { claims } from '../schema/claims.js';
 import type { PariwarDisasterWindowRow } from '../schema/pariwar_disaster_windows.js';
 
 /** One committable candidate as the priority order sees it. */
@@ -25,7 +26,11 @@ export interface DisasterBudgetCandidate {
  * `trustee-panel-routing-note-2026-12-15-14-1-held-family-order.md`, OPEN). This is PQ1's option B, "first filed, first
  * served": earliest `claims.created_at` first, ties by `claim_case_id`. Its stated cost: a claim filed EARLIER but approved
  * AFTER a hold began goes ahead of families already waiting ("first filed", ⛔ "first held"), and a family that filed late
- * waits longer. If the Panel rules otherwise, THIS function is swapped — nothing else orders a held family.
+ * waits longer. If the Panel rules otherwise, TWO adjacent definitions in THIS file move TOGETHER: this function (the order the
+ * survivors are committed in and the held list is recorded in) and `disasterPriorityOrderBy` (the SQL order of the commit's AND the
+ * preview's candidate SELECT — it decides WHICH 500 claims are considered at all). Both the commit and the pending preview call
+ * that one helper, and the filing instant is truncated to the MILLISECOND in SQL, exactly as the `Date` this function sorts on
+ * carries it, so a tie falls to `claim_case_id` in BOTH places (a parity leg in `throttle.spec.ts` pins it).
  *
  * Pure; returns a NEW array (the input is not mutated). Lock order is ⛔ this order (TR4 — the commit still locks in UUID order).
  */
@@ -35,6 +40,15 @@ export function orderClaimsForDisasterBudget<T extends DisasterBudgetCandidate>(
     if (d !== 0) return d;
     return a.claimCaseId < b.claimCaseId ? -1 : a.claimCaseId > b.claimCaseId ? 1 : 0;
   });
+}
+
+/**
+ * ⭐ The SQL half of PQ1's interim order (see `orderClaimsForDisasterBudget`): `ORDER BY` terms for the candidate SELECT of the
+ * disaster-window commit AND of the pending preview — ONE definition so they cannot drift. The filing instant is truncated to the
+ * millisecond (a JS `Date` cannot carry more), then `claim_case_id`.
+ */
+export function disasterPriorityOrderBy(): [SQL, typeof claims.claimCaseId] {
+  return [sql`date_trunc('milliseconds', ${claims.createdAt})`, claims.claimCaseId];
 }
 
 /** The IST calendar month containing `at`, as [start, end) instants — computed by Postgres (the one clock). */

@@ -179,14 +179,6 @@ export const CycleFreezePendingItem = z
   .superRefine(refineWithheldPair('verifier_rationale', 'verifier_rationale_withheld', null));
 export type CycleFreezePendingItem = z.output<typeof CycleFreezePendingItem>;
 
-/**
- * The pending-list response (AC1). Three buckets: (a) `ready_to_freeze` — claims in `verifier_approved` /
- * `reversed` ready to freeze; (b) `escalated` — the "verifier_flagged_for_state_trustee" set awaiting
- * resolution (a live `escalated` verifier decision, still at verifier_review / verification_in_progress);
- * (c) `voted_pending_commit` — claims already voted `state_trustee_approved` (this session or an earlier
- * one) that the NEXT commit will act on — surfaced so the trustee can review the full committable set
- * before pressing Commit, not just the ones they voted on just now.
- */
 /** ⭐ Story 14.1 (AC6) — the disaster-window throttle on the pending view (a preview). */
 export const CycleFreezeDisasterThrottle = z
   .object({
@@ -199,6 +191,14 @@ export const CycleFreezeDisasterThrottle = z
   .strict();
 export type CycleFreezeDisasterThrottle = z.output<typeof CycleFreezeDisasterThrottle>;
 
+/**
+ * The pending-list response (AC1). Three buckets: (a) `ready_to_freeze` — claims in `verifier_approved` /
+ * `reversed` ready to freeze; (b) `escalated` — the "verifier_flagged_for_state_trustee" set awaiting
+ * resolution (a live `escalated` verifier decision, still at verifier_review / verification_in_progress);
+ * (c) `voted_pending_commit` — claims already voted `state_trustee_approved` (this session or an earlier
+ * one) that the NEXT commit will act on — surfaced so the trustee can review the full committable set
+ * before pressing Commit, not just the ones they voted on just now. ⭐ Story 14.1 adds `disaster_throttle`.
+ */
 export const CycleFreezePendingResponse = z
   .object({
     pariwar_id: z.string().uuid(),

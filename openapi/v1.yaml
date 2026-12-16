@@ -7552,9 +7552,12 @@ components:
             additionalProperties: false
         limit:
           type: integer
+        truncated:
+          type: boolean
       required:
         - items
         - limit
+        - truncated
       additionalProperties: false
     HelpdeskTicket:
       type: object
@@ -17459,7 +17462,7 @@ paths:
   /api/v1/p/{pariwarId}/admin/disaster-windows:
     post:
       summary: Propose a disaster window (the first of two signatures; audited)
-      description: "Proposes a window: a label, effective_from (now − 5 min … now + 30 days; defaults to now), 1–12 months, a monthly claim cap (1–500) and a reason. It is NOT active until a DIFFERENT account confirms it. One pending proposal per Pariwar; a proposal unconfirmed after 7 days can no longer be confirmed. A disaster window only paces the cycle-freeze commit: under it the commit takes at most N approved claims per IST month and the rest stay approved for a later month. It never approves a claim, skips a check, touches an amount or turns off an audit line. Requires disaster.declare at pariwar scope and a fresh step-up (disaster_window_declare). Audited."
+      description: "Proposes a window: a label, effective_from (now − 5 min … now + 30 days; defaults to now), 1–12 months, a monthly claim cap (1–500) and a reason. It is NOT active until a DIFFERENT account confirms it. One pending proposal per Pariwar; a proposal unconfirmed after 7 days can no longer be confirmed. A disaster window only paces the cycle-freeze commit: under it the commit takes at most N approved claims per IST month and the rest stay approved for a later commit. By design it does not approve a claim, skip a check, touch an amount or turn off an audit line (a CI gate scans the code for a window reaching any of these; the live-DB property spec executes it for the commit). Requires disaster.declare at pariwar scope and a fresh step-up (disaster_window_declare). Audited."
       tags: &a103
         - disaster-window
       parameters:
@@ -17501,7 +17504,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: A proposal is already pending (disaster_window.pending_exists)
+          description: A proposal is already pending (disaster_window.pending_exists), or the signed-in admin has no display name (disaster_window.display_name_missing)
           content:
             application/json:
               schema:
@@ -17546,7 +17549,7 @@ paths:
   /api/v1/p/{pariwarId}/admin/disaster-windows/{windowId}/confirm:
     post:
       summary: Confirm a proposed disaster window by a different account (activates it; audited)
-      description: "The second signature — the window becomes active. The database refuses a second signature by the same account. Any window still running at the new start is ended then (superseded), so at most one window applies at any instant. A disaster window only paces the cycle-freeze commit: under it the commit takes at most N approved claims per IST month and the rest stay approved for a later month. It never approves a claim, skips a check, touches an amount or turns off an audit line. Requires disaster.declare at pariwar scope and a fresh step-up (disaster_window_declare). Audited."
+      description: "The second signature — the window becomes active. The database refuses a second signature by the same account. Any window still running at the new start is ended then (superseded), so at most one window applies at any instant. A disaster window only paces the cycle-freeze commit: under it the commit takes at most N approved claims per IST month and the rest stay approved for a later commit. By design it does not approve a claim, skip a check, touch an amount or turn off an audit line (a CI gate scans the code for a window reaching any of these; the live-DB property spec executes it for the commit). Requires disaster.declare at pariwar scope and a fresh step-up (disaster_window_declare). Audited."
       tags: *a103
       parameters:
         - schema:
@@ -17587,7 +17590,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: Same signer, not pending, or the proposal is stale
+          description: Same signer (disaster_window.same_signer), not pending (not_pending), the proposal is stale (proposal_stale), or the signed-in admin has no display name (display_name_missing)
           content:
             application/json:
               schema:
@@ -17595,7 +17598,7 @@ paths:
   /api/v1/p/{pariwarId}/admin/disaster-windows/{windowId}/withdraw:
     post:
       summary: Withdraw a pending disaster-window proposal (audited)
-      description: "Withdraws a proposal that has not been confirmed. A disaster window only paces the cycle-freeze commit: under it the commit takes at most N approved claims per IST month and the rest stay approved for a later month. It never approves a claim, skips a check, touches an amount or turns off an audit line. Requires disaster.declare at pariwar scope and a fresh step-up (disaster_window_declare). Audited."
+      description: "Withdraws a proposal that has not been confirmed. A disaster window only paces the cycle-freeze commit: under it the commit takes at most N approved claims per IST month and the rest stay approved for a later commit. By design it does not approve a claim, skip a check, touch an amount or turn off an audit line (a CI gate scans the code for a window reaching any of these; the live-DB property spec executes it for the commit). Requires disaster.declare at pariwar scope and a fresh step-up (disaster_window_declare). Audited."
       tags: *a103
       parameters:
         - schema:
@@ -17636,7 +17639,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: Not a pending proposal
+          description: Not a pending proposal (disaster_window.not_pending), or the signed-in admin has no display name (display_name_missing)
           content:
             application/json:
               schema:
@@ -17644,7 +17647,7 @@ paths:
   /api/v1/p/{pariwarId}/admin/disaster-windows/{windowId}/end:
     post:
       summary: End an active disaster window early (one holder + a reason; audited)
-      description: "Ends a confirmed window now (an interim rule — who may end a window is before the Trustee Panel). A window whose end is already set (ended, or scheduled by a successor) is refused. A disaster window only paces the cycle-freeze commit: under it the commit takes at most N approved claims per IST month and the rest stay approved for a later month. It never approves a claim, skips a check, touches an amount or turns off an audit line. Requires disaster.declare at pariwar scope and a fresh step-up (disaster_window_declare). Audited."
+      description: "Ends a confirmed window now (an interim rule — who may end a window is before the Trustee Panel). A window whose end is already set (ended, or scheduled by a successor) is refused. A disaster window only paces the cycle-freeze commit: under it the commit takes at most N approved claims per IST month and the rest stay approved for a later commit. By design it does not approve a claim, skip a check, touch an amount or turn off an audit line (a CI gate scans the code for a window reaching any of these; the live-DB property spec executes it for the commit). Requires disaster.declare at pariwar scope and a fresh step-up (disaster_window_declare). Audited."
       tags: *a103
       parameters:
         - schema:
@@ -17697,7 +17700,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: Not active, or its end is already set
+          description: Not active (disaster_window.not_active), its end is already set (already_ended), or the signed-in admin has no display name (display_name_missing)
           content:
             application/json:
               schema:
@@ -17705,7 +17708,7 @@ paths:
   /api/v1/admin/disaster-windows/active:
     get:
       summary: The active disaster windows the signed-in admin may see (the admin banner)
-      description: "Actor-scoped: a global holder of disaster.declare or cycle.freeze sees every Pariwar's active window; a holder at a Pariwar sees that Pariwar's; anyone else gets an empty list (never a 403 — it is read on every admin page). Bounded."
+      description: "Actor-scoped: a global holder of disaster.declare or cycle.freeze sees every Pariwar's active window; a holder at a Pariwar sees that Pariwar's; anyone else gets an empty list (never a 403 — it is read on every admin page). Bounded: `truncated` is true when more windows were in force than `limit` rows (the rest are not listed)."
       tags: *a103
       parameters:
         - schema:

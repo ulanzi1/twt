@@ -2314,8 +2314,9 @@ const disasterWindowAuth = errorResponse('Authentication required');
 const disasterWindowForbidden = errorResponse('Forbidden — requires disaster.declare at pariwar scope (only super_admin until the Trustee Panel rules) and a fresh step-up');
 const disasterWindowInvariant =
   'A disaster window only paces the cycle-freeze commit: under it the commit takes at most N approved claims per IST month and ' +
-  'the rest stay approved for a later month. It never approves a claim, skips a check, touches an amount or turns off an audit ' +
-  'line. Requires disaster.declare at pariwar scope and a fresh step-up (disaster_window_declare). Audited.';
+  'the rest stay approved for a later commit. By design it does not approve a claim, skip a check, touch an amount or turn off an ' +
+  'audit line (a CI gate scans the code for a window reaching any of these; the live-DB property spec executes it for the commit). ' +
+  'Requires disaster.declare at pariwar scope and a fresh step-up (disaster_window_declare). Audited.';
 
 registry.registerPath({
   method: 'post',
@@ -2332,7 +2333,7 @@ registry.registerPath({
     400: errorResponse('A field is out of range (disaster_window.invalid)'),
     401: disasterWindowAuth,
     403: disasterWindowForbidden,
-    409: errorResponse('A proposal is already pending (disaster_window.pending_exists)'),
+    409: errorResponse('A proposal is already pending (disaster_window.pending_exists), or the signed-in admin has no display name (disaster_window.display_name_missing)'),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 
@@ -2350,7 +2351,7 @@ registry.registerPath({
     401: disasterWindowAuth,
     403: disasterWindowForbidden,
     404: errorResponse('No such window in this Pariwar'),
-    409: errorResponse('Same signer, not pending, or the proposal is stale'),
+    409: errorResponse('Same signer (disaster_window.same_signer), not pending (not_pending), the proposal is stale (proposal_stale), or the signed-in admin has no display name (display_name_missing)'),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 
@@ -2366,7 +2367,7 @@ registry.registerPath({
     401: disasterWindowAuth,
     403: disasterWindowForbidden,
     404: errorResponse('No such window in this Pariwar'),
-    409: errorResponse('Not a pending proposal'),
+    409: errorResponse('Not a pending proposal (disaster_window.not_pending), or the signed-in admin has no display name (display_name_missing)'),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 
@@ -2385,7 +2386,7 @@ registry.registerPath({
     401: disasterWindowAuth,
     403: disasterWindowForbidden,
     404: errorResponse('No such window in this Pariwar'),
-    409: errorResponse('Not active, or its end is already set'),
+    409: errorResponse('Not active (disaster_window.not_active), its end is already set (already_ended), or the signed-in admin has no display name (display_name_missing)'),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 
@@ -2409,7 +2410,8 @@ registry.registerPath({
   summary: 'The active disaster windows the signed-in admin may see (the admin banner)',
   description:
     'Actor-scoped: a global holder of disaster.declare or cycle.freeze sees every Pariwar\'s active window; a holder at a ' +
-    'Pariwar sees that Pariwar\'s; anyone else gets an empty list (never a 403 — it is read on every admin page). Bounded.',
+    'Pariwar sees that Pariwar\'s; anyone else gets an empty list (never a 403 — it is read on every admin page). Bounded: `truncated` is true when more windows ' +
+    'were in force than `limit` rows (the rest are not listed).',
   tags: disasterWindowTags,
   request: { query: DisasterWindowActiveQuery },
   responses: {

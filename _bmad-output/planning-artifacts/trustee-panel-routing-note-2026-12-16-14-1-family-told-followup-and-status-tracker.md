@@ -1,6 +1,6 @@
 # Trustee Panel routing note — 2026-12-16 — what a family is told about their request: a follow-up, and a status line for every family
 
-> **Status: WRITTEN 2026-12-16 — ⛔ NOT YET SENT** (BigDev sends; when, and by what channel, is recorded here only once it is — [[feedback_shown_to_panel_means_sent]]).
+> **Status: WRITTEN 2026-12-16; SENT — BigDev, 2026-12-16, verbatim: *"I sent the note to the Panel"* (said after the text of `a9c84221` — the version with the *Document needed* status — was committed; ⛔ recorded: the channel, the time, and whether the text sent was that one or the first-committed text of `6b194982`).** The text below is the text as committed; its "⛔ NOT YET SENT" was true when written ([[feedback_shown_to_panel_means_sent]]).
 > ⏳ ⛔ RULED. A follow-up to `trustee-panel-routing-note-2026-12-15-14-1-held-family-told.md` (the THIRD of the five Story 14.1 notes), whose answer
 > was relayed by BigDev on 2026-12-16 as *"family-told / none is ok"*. Nothing is live (no member uses the system), nothing is blocked
 > on this note, and the build is unaffected; the first real disaster window (our launch roster, Row 68) waits on the five answers.

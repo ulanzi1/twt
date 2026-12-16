@@ -9134,6 +9134,8 @@ When a mass-casualty event hits, trustees mark a disaster window; the alert engi
 
 ### Story 14.1: Disaster Window Trustee Declaration + Alert Engine Throttling Config + Governance-Throttling-Not-Policy-Suspension Invariant `[SURFACE]`
 
+> ⭐ **2026-12-16 — LANDED** on `main` by fast-forward (PR #399, `8edd47c2..c4d45670`, fast-forward, 34 commits, SHAs unchanged, `scripts/land.sh 399` (BigDev: "land 14.1"); `ci.yml` on the PR tip: run `49753457023`, 43/43 on attempt 1; `main` run `49760216745` on the landed tip: 43/43 on attempt 1; `code-escrow-mirror` red on that push, as on every push to `main`). Built: the disaster window (migration `0239`, `disasterWindow`, the routes, the admin page and banner, `disaster.declared` / `disaster.ended`) and the `disaster-mode-invariant` gate; the throttle is PQ0 B / PQ1 B / PQ3 A as the Trustee Panel ruled (Decisions `-595`, `-596`). ⛔ Built, owed: PQ4 B (the recorded Panel decision, two Pariwar Admins, a two-account end) — Story 14.1a; the family's words — roster Row 69 and Story 14.2. No window can be declared in production (R4).
+
 As a Trustee Panel responding to a mass-casualty event,
 I want a disaster-window declaration surface + alert engine throttling configuration with the explicit invariant that disaster mode is governance-throttling, NOT policy suspension,
 So that the trust can humanely pace response without ever silently suspending audit / consent / validity / reconciliation / claim governance.

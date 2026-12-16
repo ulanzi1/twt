@@ -1,6 +1,6 @@
 # Trustee Panel routing note — 2026-12-15 — is there a longest time a family may be held before their collection must open?
 
-> **Status: WRITTEN 2026-12-15 (`4c2bc93d`); SENT — BigDev, 2026-12-15, verbatim: *"note sent"* (singular; read as the set of five, committed together — ⛔ a per-note record; the channel and the exact time ⛔ recorded). ⏳ ⛔ RULED.** The text below is the text as committed; its "⛔ NOT YET SENT" was true when written. Raised by our Story 14.1 (decision `2026-12-15-594`) — the FOURTH of five
+> **Status: WRITTEN 2026-12-15 (`4c2bc93d`); SENT — BigDev, 2026-12-15, verbatim: *"note sent"* (singular; read as the set of five, committed together — ⛔ a per-note record; the channel and the exact time ⛔ recorded). RULED 2026-12-16 — PQ3 A, Decision `-595`** (see the block below). The text below is the text as committed; its "⛔ NOT YET SENT" was true when written. Raised by our Story 14.1 (decision `2026-12-15-594`) — the FOURTH of five
 > notes (may families be held at all; the order; what they are told; **this one**; who declares). Each can be answered alone; this one
 > matters only if a hold is allowed. ⛔ Member uses the system yet; nothing is live. ⛔ Nothing is blocked: the first real disaster window
 > waits on all five answers (our launch roster, Row 68). Story 14.1 builds ⛔ limit.
@@ -14,10 +14,14 @@ a family be kept waiting?"*
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-16 — PQ3 A (Decision [`2026-12-16-595`](../../.decision-log.md#decision-2026-12-16-595))
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new
-> decision id. ⭐ Everything below is then kept **unedited** as the question **as it was put**.
+> **By DR and KB (Dhiraj Rahul, Kalpana Bharti), relayed by BigDev — verbatim as relayed: *"longest-hold / option A"* (in the relay *"by DR and KB / family-order / option B / family-told / none is ok / longest-hold / option A / may families be held / option B / who declares / option B"*).**
+> - **A — no limit; the trustees judge each window.** **B** (a stated longest hold) and **C** (a longest hold that needs a fresh Panel decision) are ⛔ built.
+>
+> **What the ruling does ⛔ cover:** it is ⛔ a promise to a family of a date. **What it supersedes:** nothing. Story 14.1 is A as built (a window lasts at most 12 months — a safety limit, ⛔ a promise — and a new window can follow the last).
+>
+> ⭐ Everything below is kept **unedited** as the question **as it was put** ([[feedback_supersede_never_reinterpret]]).
 
 ---
 

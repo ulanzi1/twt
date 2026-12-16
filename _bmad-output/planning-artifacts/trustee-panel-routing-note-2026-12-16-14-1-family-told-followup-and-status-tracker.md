@@ -1,7 +1,7 @@
 # Trustee Panel routing note — 2026-12-16 — what a family is told about their request: a follow-up, and a status line for every family
 
-> **Status: WRITTEN 2026-12-16; SENT — BigDev, 2026-12-16, verbatim: *"I sent the note to the Panel"* (said after the text of `a9c84221` — the version with the *Document needed* status — was committed; ⛔ recorded: the channel, the time, and whether the text sent was that one or the first-committed text of `6b194982`).** The text below is the text as committed; its "⛔ NOT YET SENT" was true when written ([[feedback_shown_to_panel_means_sent]]).
-> ⏳ ⛔ RULED. A follow-up to `trustee-panel-routing-note-2026-12-15-14-1-held-family-told.md` (the THIRD of the five Story 14.1 notes), whose answer
+> **Status: WRITTEN 2026-12-16; SENT — BigDev, 2026-12-16, verbatim: *"I sent the note to the Panel"* (the text sent was `a9c84221`'s — the version WITH the *Document needed* status — BigDev, 2026-12-16, verbatim: *"I sent the one with 'Document Needed'"*; ⛔ recorded: the channel and the time).** The text below is the text as committed; its "⛔ NOT YET SENT" was true when written ([[feedback_shown_to_panel_means_sent]]).
+> **RULED 2026-12-16 — Q2 C, Q3 B; Q1 had no separate answer (BigDev: answered by Q2) — Decision `-596`** (see the block below). A follow-up to `trustee-panel-routing-note-2026-12-15-14-1-held-family-told.md` (the THIRD of the five Story 14.1 notes), whose answer
 > was relayed by BigDev on 2026-12-16 as *"family-told / none is ok"*. Nothing is live (no member uses the system), nothing is blocked
 > on this note, and the build is unaffected; the first real disaster window (our launch roster, Row 68) waits on the five answers.
 > The other four answers relayed the same day are ⛔ part of this note and are ⛔ recorded by it.
@@ -15,10 +15,16 @@ words, nothing read aloud by colour alone), and that the screen reaches ⛔ more
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-16 — Q2 C, Q3 B (Decision [`2026-12-16-596`](../../.decision-log.md#decision-2026-12-16-596))
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new
-> decision id. ⭐ Everything below is then kept **unedited** as the question **as it was put**.
+> **By DR and KB (Dhiraj Rahul, Kalpana Bharti), relayed by BigDev — verbatim as relayed: *"by DR and KB / Q2 C, Q3 B"*.** BigDev on Q1, verbatim: *"Q1 is obviously answered by Q2 itself"*.
+> - **Q1** — no separate answer was relayed; **BigDev's reading** (⛔ the Panel's words): the Panel asked for a status for every family, so *"none is ok"* meant *none of the four options was acceptable*, ⛔ *nothing new*.
+> - **Q2 C** — **a five-step line for every family, filing to completed, plus a "Document needed" status** when a document is missing (the steps and lines are as put below, English and Hindi). **A** and **B** are ⛔ built.
+> - **Q3 B** — **"request for support" / "सहायता का अनुरोध"**, ⛔ "claim" / "दावा". `-536` item 1's two family sentences are amended BY NAME, the word only. **A** and **C** are ⛔ built.
+>
+> **What the ruling does ⛔ cover** (`-596` item 6): counsel's review of the lines; whether a text or push goes out on a step change; a second action status for the bank-detail correction; admin and staff copy. ⭐ **The text the Panel received was `a9c84221`'s — the one WITH *Document needed*:** BigDev, 2026-12-16, verbatim: *"I sent the one with 'Document Needed'"* — so *Document needed* WAS part of what Q2 C ratified, and `-596`'s reading of it (its "How much to trust") is CONFIRMED. **Nothing is built:** Row 69 carries the story.
+>
+> ⭐ Everything below is kept **unedited** as the question **as it was put** ([[feedback_supersede_never_reinterpret]]).
 
 ---
 

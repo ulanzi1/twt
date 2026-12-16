@@ -1,6 +1,6 @@
 # Trustee Panel routing note — 2026-12-15 — when collections are paced in a disaster, which waiting family goes first?
 
-> **Status: WRITTEN 2026-12-15 (`4c2bc93d`); SENT — BigDev, 2026-12-15, verbatim: *"note sent"* (singular; read as the set of five, committed together — ⛔ a per-note record; the channel and the exact time ⛔ recorded). ⏳ ⛔ RULED.** The text below is the text as committed; its "⛔ NOT YET SENT" was true when written. Raised by our Story 14.1 (decision `2026-12-15-594`) — the SECOND of five
+> **Status: WRITTEN 2026-12-15 (`4c2bc93d`); SENT — BigDev, 2026-12-15, verbatim: *"note sent"* (singular; read as the set of five, committed together — ⛔ a per-note record; the channel and the exact time ⛔ recorded). RULED 2026-12-16 — PQ1 B, Decision `-595`** (see the block below). The text below is the text as committed; its "⛔ NOT YET SENT" was true when written. Raised by our Story 14.1 (decision `2026-12-15-594`) — the SECOND of five
 > notes (may families be held at all; **this one**; what they are told; a longest hold; who declares). Each can be answered alone; this one
 > matters only if the answer to the first allows a hold. ⛔ Member uses the system yet; nothing is live. ⛔ Nothing is blocked: the first
 > real disaster window waits on all five answers (our launch roster, Row 68).
@@ -15,10 +15,14 @@ five go first?"*
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-16 — PQ1 B (Decision [`2026-12-16-595`](../../.decision-log.md#decision-2026-12-16-595))
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new
-> decision id. ⭐ Everything below is then kept **unedited** as the question **as it was put**.
+> **By DR and KB (Dhiraj Rahul, Kalpana Bharti), relayed by BigDev — verbatim as relayed: *"family-order / option B"* (in the relay *"by DR and KB / family-order / option B / family-told / none is ok / longest-hold / option A / may families be held / option B / who declares / option B"*).**
+> - **B — first filed, first served** — the day the family's claim was filed (what Story 14.1 builds, an INTERIM). **A**, **C** and **D** are ⛔ built.
+>
+> **What the ruling does ⛔ cover:** the same-day rulebook rule stays ⛔ applied. **What it supersedes:** nothing — it RATIFIES the interim. The build already equals B (`orderClaimsForDisasterBudget`, `disasterPriorityOrderBy`); the word "INTERIM" on them is owed an annotation, ⛔ a behaviour change.
+>
+> ⭐ Everything below is kept **unedited** as the question **as it was put** ([[feedback_supersede_never_reinterpret]]).
 
 ---
 

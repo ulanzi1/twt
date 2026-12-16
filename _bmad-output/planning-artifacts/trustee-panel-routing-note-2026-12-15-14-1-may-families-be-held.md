@@ -1,6 +1,6 @@
 # Trustee Panel routing note — 2026-12-15 — in a disaster, may approved families' collections be held back to later months at all?
 
-> **Status: WRITTEN 2026-12-15 (`4c2bc93d`); SENT — BigDev, 2026-12-15, verbatim: *"note sent"* (singular; read as the set of five, committed together — ⛔ a per-note record; the channel and the exact time ⛔ recorded). ⏳ ⛔ RULED.** The text below is the text as committed; its "⛔ NOT YET SENT" was true when written. Raised by our Story 14.1 (decision `2026-12-15-594`), which builds a
+> **Status: WRITTEN 2026-12-15 (`4c2bc93d`); SENT — BigDev, 2026-12-15, verbatim: *"note sent"* (singular; read as the set of five, committed together — ⛔ a per-note record; the channel and the exact time ⛔ recorded). RULED 2026-12-16 — PQ0 B, Decision `-595`** (see the block below). The text below is the text as committed; its "⛔ NOT YET SENT" was true when written. Raised by our Story 14.1 (decision `2026-12-15-594`), which builds a
 > "disaster window": in a mass-casualty event, the trustees could set at most a fixed number of families' collections to open each month.
 > This is the FIRST of five notes from that story (this one; the order held families are served; what they are told; a longest hold; who
 > declares). Each can be answered alone. ⛔ Member uses the system yet; nothing is live. ⛔ Nothing is blocked: the build and its merge go
@@ -17,10 +17,14 @@ the trustees decide that only so many collections open each month and the rest w
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-16 — PQ0 B (Decision [`2026-12-16-595`](../../.decision-log.md#decision-2026-12-16-595))
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new
-> decision id. ⭐ Everything below is then kept **unedited** as the question **as it was put**.
+> **By DR and KB (Dhiraj Rahul, Kalpana Bharti), relayed by BigDev — verbatim as relayed: *"by DR and KB / … / may families be held / option B / …"* (the whole relay: *"by DR and KB / family-order / option B / family-told / none is ok / longest-hold / option A / may families be held / option B / who declares / option B"*).**
+> - **B — a capped hold, as the product plan asks** — the trustees may set at most N collections a month for a stated period; the rest wait, still approved. **A** (never hold) and **C** (a hold only with a stated longest wait) are ⛔ built.
+>
+> **What the ruling does ⛔ cover** (`-595` item 8): the order, what a family is told, a longest wait and who declares — each is its own answer. **What it supersedes:** nothing. Story 14.1 is B as built, so no code follows; the "interim on PQ0" wording is owed an annotation.
+>
+> ⭐ Everything below is kept **unedited** as the question **as it was put** ([[feedback_supersede_never_reinterpret]]).
 
 ---
 

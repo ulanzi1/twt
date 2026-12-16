@@ -1,6 +1,6 @@
 # Trustee Panel routing note — 2026-12-15 — what is a family told while their approved claim is held to a later month, and who tells them?
 
-> **Status: WRITTEN 2026-12-15 (`4c2bc93d`); SENT — BigDev, 2026-12-15, verbatim: *"note sent"* (singular; read as the set of five, committed together — ⛔ a per-note record; the channel and the exact time ⛔ recorded). ⏳ ⛔ RULED.** The text below is the text as committed; its "⛔ NOT YET SENT" was true when written. Raised by our Story 14.1 (decision `2026-12-15-594`) — the THIRD of five
+> **Status: WRITTEN 2026-12-15 (`4c2bc93d`); SENT — BigDev, 2026-12-15, verbatim: *"note sent"* (singular; read as the set of five, committed together — ⛔ a per-note record; the channel and the exact time ⛔ recorded). RULED 2026-12-16 — *"none is ok"*, recorded as relayed — answered in effect by Decision `-596`** (see the block below). The text below is the text as committed; its "⛔ NOT YET SENT" was true when written. Raised by our Story 14.1 (decision `2026-12-15-594`) — the THIRD of five
 > notes (may families be held at all; the order; **this one**; a longest hold; who declares). Each can be answered alone; this one matters
 > only if a hold is allowed. ⛔ Member uses the system yet; nothing is live. ⛔ Nothing is blocked: the first real disaster window waits on
 > all five answers (our launch roster, Row 68). Story 14.1 writes ⛔ new words for families whatever you answer.
@@ -13,10 +13,14 @@ reference:** *"if a family's collection is made to wait, do we tell them, and ho
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-16 — *"none is ok"* (recorded as relayed) (Decision [`2026-12-16-595`](../../.decision-log.md#decision-2026-12-16-595) item 3 and [`2026-12-16-596`](../../.decision-log.md#decision-2026-12-16-596))
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new
-> decision id. ⭐ Everything below is then kept **unedited** as the question **as it was put**.
+> **By DR and KB (Dhiraj Rahul, Kalpana Bharti), relayed by BigDev — verbatim as relayed: *"family-told / none is ok"* (in the relay *"by DR and KB / family-order / option B / family-told / none is ok / longest-hold / option A / may families be held / option B / who declares / option B"*).**
+> - **The answer matches no option's letter and is ⛔ transcribed as one.** The session's first reading — option A, *nothing new* — was ⛔ confirmed by the Panel. A follow-up note (`trustee-panel-routing-note-2026-12-16-14-1-family-told-followup-and-status-tracker.md`) asked; BigDev read the answer as *none of the four options was acceptable* — **BigDev's reading, ⛔ the Panel's words** — because the Panel then asked for a status for every family (**Q2 C**, Decision `-596`).
+>
+> **What a family is told is governed by `-596`** (a five-step line for every family, *Document needed*, the words *request for support*). Options **A–D** of THIS note are ⛔ built.
+>
+> ⭐ Everything below is kept **unedited** as the question **as it was put** ([[feedback_supersede_never_reinterpret]]).
 
 ---
 

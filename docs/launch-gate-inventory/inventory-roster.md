@@ -2347,3 +2347,59 @@ a production build, the browser console (⛔ captured), the member app.
 - **dated lines (appended by later stories — the criteria above are never edited, [[feedback_supersede_never_reinterpret]]):**
   - **2026-12-15 — leg (a): the five questions are SENT, ⛔ ruled** — the notes `trustee-panel-routing-note-2026-12-15-14-1-{may-families-be-held,held-family-order,held-family-told,longest-hold,who-declares}.md` (`4c2bc93d`), sent by BigDev (*"note sent"* — singular, read as the set of five; channel and time ⛔ recorded). ⏳ (a) OPEN until the Panel rules PQ0–PQ4 and any change they need is built; ⛔ met by the notes going out. (b), (c), (d) unchanged — OPEN.
   - **2026-12-16 — leg (a): a FOLLOW-UP to PQ2 is SENT, ⛔ ruled** — `trustee-panel-routing-note-2026-12-16-14-1-family-told-followup-and-status-tracker.md` (`6b194982`, amended `a9c84221`; the proposal `proposal-2026-12-16-family-claim-status-tracker.md`, `c502afdc`), sent by BigDev (*"I sent the note to the Panel"*; channel, time and which text ⛔ recorded). It asks: Q1 what *"none is ok"* meant (the relayed answer to the third note — ⛔ yet recorded, with the other four answers relayed the same day, at BigDev's request while the Panel answers Q1); Q2 a status line for every family; Q3 the word "claim". ⏳ (a) stays OPEN: PQ2 is not ruled until Q1 is answered, and nothing is built on this note.
+  - **2026-12-16 — leg (a): PQ0, PQ1, PQ3 MET; PQ2 answered in effect; PQ4 RULED, ⛔ BUILT** ([`-595`](../../.decision-log.md#decision-2026-12-16-595) and [`-596`](../../.decision-log.md#decision-2026-12-16-596), Trustee-ratified, DR + KB, relayed by BigDev): **PQ0 B** (a capped hold) and **PQ1 B** (first filed, first served) and **PQ3 A** (no limit) are the build as it stands — MET, no change owed beyond annotating the word "interim"; **PQ2** — *"none is ok"* recorded as relayed, ⛔ read; what a family is told is governed by `-596` (**Q2 C**, a five-step line + *Document needed*; **Q3 B**, *request for support*) — a NEW ROW, **Row 69**; (The text of the follow-up note the Panel received was `a9c84221`'s, WITH *Document needed* — BigDev, 2026-12-16: *"I sent the one with 'Document Needed'"*; this settles the "which text ⛔ recorded" of the line above.) **PQ4 B** (the Panel decides and records, two Pariwar Admins carry it out, ending also takes two) is NOT built — a NEW ROW, **Row 70**, and **leg (d) below stays OPEN** until it lands. ⏳ (a) is therefore met for PQ0, PQ1, PQ3; open for the changes PQ2 and PQ4 need (Rows 69, 70).
+
+
+## Row 69 — Story (to be created): the family's status tracker and the word "request for support" (decision-authored, `-596`)
+
+> **Appended 2026-12-16** under [Decision 2026-12-16-596](../../.decision-log.md#decision-2026-12-16-596) item 8 (Trustee-ratified, DR + KB, relayed by BigDev) — the next free row: the roster's highest is 68 on
+> this branch, on `origin/main`'s other branches and in every worktree — grepped 2026-12-16 (the number belongs to the first COMMIT). It blocks no build and no merge — nothing is in production
+> ([[project_not_in_production_merge_is_not_golive]]).
+
+### Row 69 — `family-claim-status-tracker`
+
+- **gate_name:** ⛔ family is shown a step line, a "Document needed" status or the new word "request for support" in the app until the legs below are met. The Panel ruled: Q2 C (a five-step line for every family, filing to completed, plus
+  *Document needed*) and Q3 B (*request for support* / *सहायता का अनुरोध*, ⛔ *claim* / *दावा*). Nothing is built.
+- **architecture_source_line:** N/A — **decision-authored**: [`-596`](../../.decision-log.md#decision-2026-12-16-596) items 2–5.
+- **owner:** BigDev ((b), (c), (d)); counsel ((a)).
+- **support:** `_bmad-output/planning-artifacts/proposal-2026-12-16-family-claim-status-tracker.md`, the note `trustee-panel-routing-note-2026-12-16-14-1-family-told-followup-and-status-tracker.md`, `packages/i18n/locales/{en,hi}/claim.json`, `microcopy.yaml`.
+- **closure_criteria:** ALL FOUR, each recorded as a Decision or a dated line here (**(d)** is already MET — the three that remain are (a), (b), (c)):
+  **(a)** ⏳ OPEN — counsel has reviewed the five lines, *Closed* and *Document needed* in BOTH languages, and the word swap (including `-536` item 1's two sentences, amended by name).
+  **(b)** ⏳ OPEN — BigDev has READ the Hindi (every new or changed family string) before it ships.
+  **(c)** ⏳ OPEN — the story is BUILT and landed: a member-claim status read returning the step (the server derives it; the app never sees an internal state name), one pure mapping over the 16 claim states with a test that fails
+  when a state has no step, the *Document needed* overlay read from the death-certificate status (`missing` / `replacement_requested`, `upload_allowed` — ⛔ from `documents_pending`, which means the document has ARRIVED), the tracker with its accessibility checks,
+  the word swap in every family-facing string (63 of 296 English and 58 of 296 Hindi strings at 2026-12-16) with a `claim` entry in the vocabulary register, and the tests. It shows ⛔ to more people than `-593` item 1 lets reach the claim screen.
+  **(d)** ✅ MET 2026-12-16 — BigDev confirmed WHICH text of the follow-up note the Panel received: `a9c84221`'s, the one WITH *Document needed* — verbatim *"I sent the one with 'Document Needed'"* — so *Document needed* was part of what Q2 C ratified (`-596` item 2), ⛔ BigDev's request alone.
+- **owned by other rows, ⛔ legs here:** push or text on a step change (a separate decision); Story 14.2's member-comms framing during a window.
+- **target_date:** before the status line or the new word is shown to any family in production (relative-to-fact).
+- **current_status:** `open` — legs (a), (b), (c) open; (d) MET.
+- **closure_evidence_link:** (empty)
+- **missed_target_escalation_log:** (empty)
+- **cross_story_discharge_path:** (a) counsel; (b) BigDev; (c) the story; (d) discharged by BigDev's confirmation above.
+- **notes:** Not part of Story 14.1 (`-594`), which tells a family nothing. A held family reads step 3, the same as any approved family not yet opened — there is no "held" state.
+
+
+## Row 70 — Story (to be created): who declares and ends a disaster window — PQ4 B (decision-authored, `-595`)
+
+> **Appended 2026-12-16** under [Decision 2026-12-16-595](../../.decision-log.md#decision-2026-12-16-595) items 5–6 and 9 (Trustee-ratified, DR + KB, relayed by BigDev) — the next free row after 69 (grepped 2026-12-16; the number belongs to the first COMMIT).
+> It blocks no build and no merge ([[project_not_in_production_merge_is_not_golive]]); it is what Row 68 leg (d) waits on.
+
+### Row 70 — `disaster-window-pq4-b-build`
+
+- **gate_name:** ⛔ real disaster window is declared by a Pariwar Admin until PQ4 B is built: *the Panel decides and records it; two Pariwar Admins then carry it out; ending also takes two.* Today the build is the INTERIM of [`-594`](../../.decision-log.md#decision-2026-12-15-594)
+  (`disaster.declare` held by ⛔ role bundle — only the derived `super_admin`; two accounts declare; ONE ends).
+- **architecture_source_line:** N/A — **decision-authored**: [`-595`](../../.decision-log.md#decision-2026-12-16-595) items 5–7.
+- **owner:** BigDev.
+- **support:** Story 14.1; the note `trustee-panel-routing-note-2026-12-15-14-1-who-declares.md`; `docs/disaster-window/README.md`.
+- **closure_criteria:** ALL FOUR, each recorded as a Decision or a dated line here:
+  **(a)** ⏳ OPEN — the build decisions are authored (BigDev, an author-commit Decision): what "the Panel decides and records it" IS as a system record, where it lives, how the system CHECKS it before a window is proposed or confirmed; who the *two Pariwar Admins* are (two ACCOUNTS holding the role at that Pariwar — ⛔ two people);
+  whether the two who end must differ from the two who declared; whether a standing rule can be pre-recorded.
+  **(b)** ⏳ OPEN — `disaster.declare` is granted to the Pariwar Admin role (a role-bundle change, with the catalog version moved), and the admin nav gate that reads the NATIONAL grant is removed (its own comment says so).
+  **(c)** ⏳ OPEN — ending takes TWO distinct accounts (today one holder + a reason), the recorded-decision precondition is enforced, and the OpenAPI *"an interim rule"* text and the README runbook follow.
+  **(d)** ⏳ OPEN — landed, with the live-DB legs and mutants the story's pattern carries; roster Row 68 leg (d) is then DISCHARGED by a dated line.
+- **target_date:** before the first disaster window is declared at any Pariwar in production (relative-to-fact).
+- **current_status:** `open` — every leg open.
+- **closure_evidence_link:** (empty)
+- **missed_target_escalation_log:** (empty)
+- **cross_story_discharge_path:** (a)–(d) the story; Row 68 leg (d) is discharged by it.
+- **notes:** Until this lands, only two `super_admin` accounts can declare and one can end — the interim, recorded as a risk, ⛔ hidden.

@@ -1,8 +1,10 @@
 ---
-baseline_commit: 0f1af68b10e43fae8ab647b9c2b71139e45f8697
+baseline_commit: 32161a843ddbc8d851981be53590e64f5bdf9895
 ---
 
 <!--
+2026-12-16 UPDATE — STORY 14.1 HAS LANDED (PR #399, `c4d45670`; the landing records `32161a84`, now `origin/main`) and this branch is REBASED onto it, so Task 0.1's "has 14.1 landed? then rebase" is DONE and every "UNLANDED" / "stacked" below is HISTORICAL (what was true when the story was written at `0f1af68b`); `0239` is now on `main` and an edit to it is a NEW migration `0240`, never an in-place edit. The code cites below are unchanged (the landed tree = `0f1af68b` + records only). `baseline_commit` above is the rebased parent.
+
 PINNED: `0f1af68b` = the tip of Story 14.1's branch `story/14-1-disaster-window-trustee-declaration-alert-engine-throttling-config` (UNLANDED; `origin/main` is
 `8edd47c2`, `git fetch origin` 2026-12-16). This story STACKS on 14.1: the disaster-window module, migration `0239` and the 14.1 gate are not on `main`. Authored in
 its OWN worktree `/Users/dev/Developer/projects/TWT/.claude/worktrees/14-1a-disaster-window-pq4`, branch
@@ -191,3 +193,4 @@ This story introduces a PRECONDITION on declaring a window — *"a window can be
 |---|---|---|
 | 1.0 | 2026-12-16 | `bmad-create-story 14.1a` — created from Decision `-595` items 5–9 and roster Row 70, stacked on Story 14.1's unlanded tip `0f1af68b`; DL1–DL10 to be answered by BigDev at Task 0.2 (recommended first); status `ready-for-dev`. |
 | 1.1 | 2026-12-16 | Story verifier (a fresh-context agent, read-only) applied: AFTER (⛔ BEFORE) triggers so 14.1's named-constraint legs keep their SQLSTATEs (F14); DL10 added (one decision for one window vs a standing rule — `-595` item 8 / Row 70 (a)); N3 enforced at the signature + both pre-checks; `end_proposal_id` dropped (circular FK); end-proposal columns, set-once guards and `ended_by` semantics specified; route split (GET without step-up; revoke on `disaster.record_decision`); DL2 option D; DL5 B withdrawn; AC5 re-examine legs; the 14.1 legs this story inverts listed (F14). |
+| 1.2 | 2026-12-16 | Story 14.1 LANDED (PR #399, `c4d45670`, records `32161a84`); this branch rebased onto `main` (one ledger conflict, resolved: 16e / 16d / 16c newest-first, the 14.1a row beside the now-`done` 14.1 row); `baseline_commit` re-pinned to `32161a84`; the header notes the "unlanded" wording is historical. ⛔ Content changed; DL1–DL10 still open. |

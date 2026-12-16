@@ -45,7 +45,7 @@ export const DisasterWindowProposeRequest = z
   .strict();
 export type DisasterWindowProposeRequest = z.output<typeof DisasterWindowProposeRequest>;
 
-/** POST …/:windowId/end — one holder ends an active window early, with a reason (an interim — PQ4). */
+/** POST …/:windowId/end — one holder ends an active window early, with a reason (the build — PQ4 B, `-595`, makes it two accounts; roster Row 70). */
 export const DisasterWindowEndRequest = z.object({ reason: z.string() }).strict();
 export type DisasterWindowEndRequest = z.output<typeof DisasterWindowEndRequest>;
 

@@ -414,7 +414,7 @@ export async function withdrawDisasterWindow(
 }
 
 /**
- * End an activated window EARLY — ONE holder + a reason (DL6 — an INTERIM: who may end is PQ4). Under the window lock
+ * End an activated window EARLY — ONE holder + a reason (DL6 — the BUILD, ⛔ the ruling: PQ4 B, Decision `-595`, makes it TWO distinct accounts; not built — roster Row 70). Under the window lock
  * THEN the commit lock (N5), at ONE `at`:
  *   · ⛔ activated ⇒ refused (a pending one is withdrawn); its end already set (ended, or SCHEDULED by a supersession) ⇒ 409;
  *   · past its `expires_at` but still open ⇒ closed `expired` at `expires_at` (⛔ `ended_early`, ⛔ the holder's name);

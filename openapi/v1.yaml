@@ -17647,7 +17647,7 @@ paths:
   /api/v1/p/{pariwarId}/admin/disaster-windows/{windowId}/end:
     post:
       summary: End an active disaster window early (one holder + a reason; audited)
-      description: "Ends a confirmed window now (an interim rule — who may end a window is before the Trustee Panel). A window whose end is already set (ended, or scheduled by a successor) is refused. A disaster window only paces the cycle-freeze commit: under it the commit takes at most N approved claims per IST month and the rest stay approved for a later commit. By design it does not approve a claim, skip a check, touch an amount or turn off an audit line (a CI gate scans the code for a window reaching any of these; the live-DB property spec executes it for the commit). Requires disaster.declare at pariwar scope and a fresh step-up (disaster_window_declare). Audited."
+      description: "Ends a confirmed window now (one holder and a reason — the Trustee Panel has ruled that ending takes two accounts; not built yet). A window whose end is already set (ended, or scheduled by a successor) is refused. A disaster window only paces the cycle-freeze commit: under it the commit takes at most N approved claims per IST month and the rest stay approved for a later commit. By design it does not approve a claim, skip a check, touch an amount or turn off an audit line (a CI gate scans the code for a window reaching any of these; the live-DB property spec executes it for the commit). Requires disaster.declare at pariwar scope and a fresh step-up (disaster_window_declare). Audited."
       tags: *a103
       parameters:
         - schema:

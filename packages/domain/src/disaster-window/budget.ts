@@ -22,11 +22,10 @@ export interface DisasterBudgetCandidate {
 /**
  * ⭐ The ONE place that decides WHICH waiting family goes first under a disaster window (DL3).
  *
- * ⚠ BUILT AS AN INTERIM, ⛔ A RULING: the order of held families is the Trustee Panel's (PQ1 —
- * `trustee-panel-routing-note-2026-12-15-14-1-held-family-order.md`, OPEN). This is PQ1's option B, "first filed, first
- * served": earliest `claims.created_at` first, ties by `claim_case_id`. Its stated cost: a claim filed EARLIER but approved
+ * ⭐ RATIFIED (2026-12-16, Decision `-595` item 2 — Trustee Panel, PQ1 option B; first built as an interim): the order of held families is
+ * "first filed, first served" (`trustee-panel-routing-note-2026-12-15-14-1-held-family-order.md`): earliest `claims.created_at` first, ties by `claim_case_id`. Its stated cost: a claim filed EARLIER but approved
  * AFTER a hold began goes ahead of families already waiting ("first filed", ⛔ "first held"), and a family that filed late
- * waits longer. If the Panel rules otherwise, TWO adjacent definitions in THIS file move TOGETHER: this function (the order the
+ * waits longer. Were the Panel ever to rule otherwise, TWO adjacent definitions in THIS file would move TOGETHER: this function (the order the
  * survivors are committed in and the held list is recorded in) and `disasterPriorityOrderBy` (the SQL order of the commit's AND the
  * preview's candidate SELECT — it decides WHICH 500 claims are considered at all). Both the commit and the pending preview call
  * that one helper, and the filing instant is truncated to the MILLISECOND in SQL, exactly as the `Date` this function sorts on
@@ -43,7 +42,7 @@ export function orderClaimsForDisasterBudget<T extends DisasterBudgetCandidate>(
 }
 
 /**
- * ⭐ The SQL half of PQ1's interim order (see `orderClaimsForDisasterBudget`): `ORDER BY` terms for the candidate SELECT of the
+ * ⭐ The SQL half of PQ1 B's order (ratified, `-595`; see `orderClaimsForDisasterBudget`): `ORDER BY` terms for the candidate SELECT of the
  * disaster-window commit AND of the pending preview — ONE definition so they cannot drift. The filing instant is truncated to the
  * millisecond (a JS `Date` cannot carry more), then `claim_case_id`.
  */

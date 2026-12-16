@@ -2376,7 +2376,7 @@ registry.registerPath({
   path: '/api/v1/p/{pariwarId}/admin/disaster-windows/{windowId}/end',
   summary: 'End an active disaster window early (one holder + a reason; audited)',
   description:
-    'Ends a confirmed window now (an interim rule — who may end a window is before the Trustee Panel). A window whose end is ' +
+    'Ends a confirmed window now (one holder and a reason — the Trustee Panel has ruled that ending takes two accounts; not built yet). A window whose end is ' +
     'already set (ended, or scheduled by a successor) is refused. ' + disasterWindowInvariant,
   tags: disasterWindowTags,
   request: { params: disasterWindowIdParams, body: { content: jsonOf(disasterWindowComponents.DisasterWindowEndRequest), required: true } },

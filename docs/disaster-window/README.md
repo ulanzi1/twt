@@ -67,15 +67,15 @@ is ordinary.
 shows the pacing: the cap, how many were committed this month, how many are left, and — as a preview — how many approved claims
 the next commit would hold back. After a commit it says how many it held.
 
-**End early:** one holder of `disaster.declare` ends it, with a reason (an INTERIM — who may end is the Panel's PQ4). The next
-commit takes every committable claim again.
+**End early:** one holder of `disaster.declare` ends it, with a reason. ⚠ **This is the build, ⛔ the ruling:** the Trustee Panel ruled (2026-12-16, Decision `-595`, PQ4 B) that ending takes TWO
+accounts and that a window rests on a recorded Panel decision — NOT built yet (roster Row 70), so until it is, one holder ends. The next commit takes every committable claim again.
 
 **Expiry:** a window stops applying at its end date by itself (it is read as time); its record is closed at the next confirm or
 end on that Pariwar.
 
 ⚠ **Before the first real declaration** — roster Row 68 (`disaster-window-first-declaration`): the Panel's answers to PQ0–PQ4
 (and any change they need, built); the Panel has read this page; admin step-up deliverable in production (deferral R4 — today it
-is not, so no window can be declared in production); and the holders the PQ4 ruling names granted the key.
+is not, so no window can be declared in production); and PQ4 B built (roster Row 70 — the Pariwar Admin holders, the recorded-decision check and the two-account end), since until then only `super_admin` can declare.
 
 ## What a window does NOT do
 
@@ -83,19 +83,19 @@ is not, so no window can be declared in production); and the holders the PQ4 rul
 - ⛔ change member-facing messages or their cadence — Story 14.2;
 - ⛔ pause any job — the architecture's "Class C" pausing is NOT built: Class C includes audit integrity, and pausing it would
   breach the must-not-suspend rule;
-- ⛔ tell a held family anything new — what they are told is the Panel's PQ2 (today a family is told nothing about approval or
-  commit);
+- ⛔ tell a held family anything new — what a family is told is the Panel's ruling of 2026-12-16 (Decision `-596`: a five-step line for every family, *Document needed*, the words *request for support*) and
+  is NOT built (roster Row 69); today a family is told nothing about approval or commit. A held family reads step 3 like any approved family not yet opened — there is no "held" state;
 - ⛔ approve, refuse, re-route or reorder a claim's own process; ⛔ change R9 voting or the Niyamavali.
 
-## Open questions for the Trustee Panel (none ruled; the build uses interims)
+## The Trustee Panel's answers (2026-12-16 — Decisions `-595`, `-596`; relayed by BigDev, DR + KB)
 
-| | Question | Interim as built | Note |
-|---|---|---|---|
-| **PQ0** | May approved families be held to later months at all? (FR-98 asks for it; RA-16 calls throttling claims "morally problematic") | Built, never declared until ruled | `trustee-panel-routing-note-2026-12-15-14-1-may-families-be-held.md` |
-| **PQ1** | In what order are held families served? | First filed, first served (`orderClaimsForDisasterBudget`) | `…-14-1-held-family-order.md` |
-| **PQ2** | What is a held family told, and by whom? | Nothing new | `…-14-1-held-family-told.md` |
-| **PQ3** | Is there a longest hold? | None | `…-14-1-longest-hold.md` |
-| **PQ4** | Who declares, who ends? | `super_admin` accounts only; two to declare, one to end | `…-14-1-who-declares.md` |
+| | Question | The Panel's answer | In the build | Note |
+|---|---|---|---|---|
+| **PQ0** | May approved families be held to later months at all? (FR-98 asks for it; RA-16 calls throttling claims "morally problematic") | **B** — a capped hold | As built | `trustee-panel-routing-note-2026-12-15-14-1-may-families-be-held.md` |
+| **PQ1** | In what order are held families served? | **B** — first filed, first served | As built (`orderClaimsForDisasterBudget`) | `…-14-1-held-family-order.md` |
+| **PQ2** | What is a held family told, and by whom? | *"none is ok"* — recorded as relayed, ⛔ read; answered in effect by `-596` (Q2 C, Q3 B) | NOT built — roster Row 69; a family is told nothing new today | `…-14-1-held-family-told.md` |
+| **PQ3** | Is there a longest hold? | **A** — no limit | As built | `…-14-1-longest-hold.md` |
+| **PQ4** | Who declares, who ends? | **B** — the Panel decides and records it; two Pariwar Admins carry it out; ending also takes two | NOT built — roster Row 70; today `super_admin` accounts only, two to declare, ONE to end | `…-14-1-who-declares.md` |
 
 ## Where it is enforced
 

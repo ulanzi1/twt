@@ -48,7 +48,7 @@ function TopBar(): ReactElement {
   // closure-decisions precedent; the server's 403 is the gate).
   const canManageWorkplaces = session.data?.nationalGrants.includes('workplace.manage') ?? false;
   // Story 14.1 (AC9; DL7 (b)) — `disaster.declare` is in ⛔ role bundle: only super_admin derives it, and super_admin is a
-  // NATIONAL grant, so the link is gated here (as for the other super_admin-only keys). When the Panel's PQ4 ruling grants it to a
+  // NATIONAL grant, so the link is gated here (as for the other super_admin-only keys). The Panel ruled PQ4 B (`-595`, 2026-12-16): the Pariwar Admins hold it — NOT built (roster Row 70); when it is granted to a
   // Pariwar role, this gate must go (a Pariwar grant is ⛔ in `nationalGrants`) — the server's 403 is then the boundary.
   const canDeclareDisaster = session.data?.nationalGrants.includes('disaster.declare') ?? false;
   // Story 10.11 — the Trustee-Lite nav entry. The two entries above are gated on NATIONAL grants and

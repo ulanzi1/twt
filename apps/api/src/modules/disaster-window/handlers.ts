@@ -243,7 +243,7 @@ export function createDisasterWindowHandlers(deps: AppDeps) {
       }
     },
 
-    /** POST …/:windowId/end — ONE holder + a reason ends an active window early (an INTERIM — PQ4). */
+    /** POST …/:windowId/end — ONE holder + a reason ends an active window early (the BUILD — PQ4 B, `-595`, makes it two accounts; roster Row 70). */
     async end(request: FastifyRequest): Promise<DisasterWindowResponse> {
       const ctx = scopeCtx(request);
       const windowId = windowIdOf(request);

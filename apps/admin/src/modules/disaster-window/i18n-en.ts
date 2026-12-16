@@ -1,4 +1,4 @@
-// Story 14.1 — the disaster-window admin copy (staff-facing; ⛔ family-facing words — those are the Panel's PQ2 / Story 14.2).
+// Story 14.1 — the disaster-window admin copy (staff-facing; ⛔ family-facing words — those are the Panel's ruling of 2026-12-16, Decision `-596`, roster Row 69).
 // Plain words: what the window does (paces how many approved claims are committed each month) and what it is built not to do.
 
 import {
@@ -22,10 +22,13 @@ export const disasterWindowEn = {
     'Approved claims beyond that number stay approved and are left for a later commit — so those families’ collections open later. ' +
     'A window does not approve a claim, skip a check, or change what members are asked to give. Two different accounts must sign: ' +
     'one proposes, another confirms.',
+  // The Trustee Panel ruled on 2026-12-16 (Decisions `-595`, `-596`): a capped hold (PQ0 B), first filed first served (PQ1 B), no longest
+  // wait (PQ3 A). Who declares and ends (PQ4 B) is ruled but NOT built (roster Row 70) — the line says what is true until it is.
   interim:
-    'Whether approved families may be held at all, the order they are served, what a held family is told, whether there is a ' +
-    'longest wait, and who may declare or end a window are before the Trustee Panel. Until they rule, only a Super Admin can ' +
-    'declare, one account can end a window, and the order is “first filed, first served”.',
+    'The Trustee Panel has ruled that a window may hold families’ collections back to later months, that waiting families are served ' +
+    'first filed, first served, and that there is no longest wait. It has also ruled that the Panel decides and records each window, ' +
+    'two Pariwar Admins carry it out, and ending takes two — that is not built yet. Until it is, only a Super Admin can declare, and one ' +
+    'account can end a window.',
   noAccess: 'You do not have access to disaster windows in this Pariwar.',
   loadError: 'The disaster windows could not be loaded.',
   propose: {

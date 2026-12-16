@@ -1407,8 +1407,8 @@ export async function commitCycleFreeze(
     // ── The WINDOW path (DL2, DL3) — a window can only HOLD BACK a committable claim (N1) ──
     // `remaining` is counted NOW — under the Pariwar lock, BEFORE any per-claim lock (TR19).
     const budget = await computeDisasterBudget(db, input.pariwarId, disasterWindow, at);
-    // ≤ 500 candidates selected IN PRIORITY ORDER (TR5) — the SQL order mirrors `orderClaimsForDisasterBudget` (PQ1's interim
-    // option B: filing instant, then id); that function re-orders the survivors below and is the authority.
+    // ≤ 500 candidates selected IN PRIORITY ORDER (TR5) — the SQL order mirrors `orderClaimsForDisasterBudget` (PQ1 B, ratified
+    // `-595`: filing instant, then id); that function re-orders the survivors below and is the authority.
     const candidates = await db
       .select(candidateColumns)
       .from(claims)

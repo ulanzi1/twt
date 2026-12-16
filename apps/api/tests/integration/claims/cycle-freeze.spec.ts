@@ -39,6 +39,8 @@ describe.skipIf(!hasDatabase)('State-Trustee cycle-freeze surface — E2E (:5433
   let adminStepUp: CapturingStepUpDelivery;
   let app: Awaited<ReturnType<typeof buildServer>>;
   const createdUserIds: string[] = [];
+  /** Story 14.1a — the Pariwars whose disaster window (and its recorded decision) this suite COMMITTED; the `afterAll` deletes them. */
+  const disasterPariwars: string[] = [];
 
   /** The atomicity test's fault-injection objects share this prefix (see the `beforeAll` sweep). */
   const FAIL_MARK_PREFIX = 'twt_test_fail_mark_';
@@ -96,6 +98,16 @@ describe.skipIf(!hasDatabase)('State-Trustee cycle-freeze surface — E2E (:5433
     await app.close();
     const c = await td.pool.connect();
     try {
+      if (disasterPariwars.length > 0) {
+        // Story 14.1a (AC1 (b)) — the committed window, its signatures, end proposals and recorded decision, and the commit rows that
+        // name the window (the FKs between them bypassed by the replica role, in ONE transaction that fails LOUD).
+        await c.query('BEGIN');
+        await c.query("SET LOCAL session_replication_role = 'replica'");
+        for (const t of ['cycle_freeze_commits', 'pariwar_disaster_window_end_proposals', 'pariwar_disaster_window_signatures', 'pariwar_disaster_windows', 'pariwar_disaster_decisions']) {
+          await c.query(`DELETE FROM ${t} WHERE pariwar_id = ANY($1::uuid[])`, [disasterPariwars]);
+        }
+        await c.query('COMMIT');
+      }
       if (createdUserIds.length > 0) {
         await c.query(`DELETE FROM admin_sessions WHERE sess ->> 'userId' = ANY($1)`, [createdUserIds]);
         await c.query(`DELETE FROM role_grants WHERE user_id = ANY($1)`, [createdUserIds]);
@@ -423,16 +435,32 @@ describe.skipIf(!hasDatabase)('State-Trustee cycle-freeze surface — E2E (:5433
       const vote = await admin.client.inject({ method: 'POST', url: decisionUrl(pariwarId), payload: { claim_case_id: c.claimCaseId, action: 'approve' } });
       expect(vote.statusCode).toBe(201);
     }
-    // Declare a cap-1 window through the domain (two different accounts) — the route surface is Story 14.1's own module.
+    // Declare a cap-1 window through the domain — the route surface is the disaster-window module's own. Story 14.1a: it rests on a
+    // recorded Panel decision (one trustee records, another confirms) and is signed by two Pariwar Admin accounts (DL11 A), each a real
+    // `users` row with its grant (`role_grants.user_id` → `users`).
+    disasterPariwars.push(pariwarId);
+    const [alice, bob, t1, t2] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    for (const [id, role] of [[alice, 'pariwar_admin'], [bob, 'pariwar_admin'], [t1, 'trustee_panel'], [t2, 'trustee_panel']] as const) {
+      await td.pool.query(`INSERT INTO users (id, display_name) VALUES ($1, 'Test Account')`, [id]);
+      createdUserIds.push(id);
+      await td.pool.query(`INSERT INTO role_grants (user_id, pariwar_id, role, scope_dimension, scope_value) VALUES ($1, $2::uuid, $3, 'pariwar', $2::text)`, [id, pariwarId, role]);
+    }
     const scopeTx = await openScopeTx(deps, pariwarId);
     let windowId = '';
     try {
       const at = await disasterWindow.readClockNow(scopeTx.tx);
-      const w = await disasterWindow.proposeDisasterWindow(scopeTx.tx, {
-        pariwarId: ids.pariwarId(pariwarId), actorId: randomUUID(), actorDisplay: 'Alice', disasterLabel: 'Flood API test',
-        effectiveFrom: at, expectedDurationMonths: 2, monthlyClaimCap: 1, reason: 'Many members died in the flood.',
+      const pid = ids.pariwarId(pariwarId);
+      const d = await disasterWindow.recordDisasterDecision(scopeTx.tx, {
+        pariwarId: pid, actorId: t1, actorDisplay: 'Trustee One', decisionRef: 'Minute API test', maxMonthlyClaimCap: 1,
+        validFrom: new Date(at.getTime() - 60_000), validUntil: new Date(at.getTime() + 200 * 24 * 3_600_000),
+        summary: 'The Panel decided to pace collections after the flood.',
       });
-      await disasterWindow.confirmDisasterWindow(scopeTx.tx, { pariwarId: ids.pariwarId(pariwarId), windowId: w.windowId, actorId: randomUUID(), actorDisplay: 'Bob' });
+      await disasterWindow.confirmDisasterDecision(scopeTx.tx, { pariwarId: pid, decisionId: d.decisionId, actorId: t2, actorDisplay: 'Trustee Two' });
+      const w = await disasterWindow.proposeDisasterWindow(scopeTx.tx, {
+        pariwarId: pid, actorId: alice, actorDisplay: 'Alice', disasterLabel: 'Flood API test',
+        effectiveFrom: at, expectedDurationMonths: 2, monthlyClaimCap: 1, reason: 'Many members died in the flood.', decisionId: d.decisionId,
+      });
+      await disasterWindow.confirmDisasterWindow(scopeTx.tx, { pariwarId: pid, windowId: w.windowId, actorId: bob, actorDisplay: 'Bob' });
       windowId = w.windowId;
       await closeScopeTx(scopeTx, true);
     } catch (err) {

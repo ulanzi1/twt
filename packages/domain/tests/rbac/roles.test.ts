@@ -273,6 +273,22 @@ describe('defaultRoleBundles — the seeded roles (FR-46)', () => {
     expect(holdersOf('field_worker.read_brought_in_counts')).toEqual(['district_admin', 'pariwar_admin', 'super_admin']);
   });
 
+  it('Story 14.1a (PQ4 B, `-595` item 5; `-598` DL2 "D-two", DL11 A) — the Panel records (trustee_panel), two Pariwar Admins carry it out (pariwar_admin); neither holds the other\'s key', () => {
+    const holdersOf = (key: string): string[] =>
+      defaultRoleBundles
+        .filter((b) => (b.permissions as readonly string[]).includes(key))
+        .map((b) => b.role)
+        .sort();
+    expect(holdersOf('disaster.declare')).toEqual(['pariwar_admin', 'super_admin']);
+    expect(holdersOf('disaster.record_decision')).toEqual(['super_admin', 'trustee_panel']);
+    const bundle = (role: string) => defaultRoleBundles.find((b) => b.role === role)!;
+    // ⛔ A carrier records the decision it carries out; ⛔ a trustee signs a window resting on the Panel's decision (N3).
+    expect((bundle('pariwar_admin').permissions as readonly string[]).includes('disaster.record_decision')).toBe(false);
+    expect((bundle('trustee_panel').permissions as readonly string[]).includes('disaster.declare')).toBe(false);
+    expect(bundle('pariwar_admin').scopeCeiling).toBe('pariwar');
+    expect(bundle('trustee_panel').scopeCeiling).toBe('pariwar');
+  });
+
   it('Story 6.19b (keys (1) and (7)) — claim.record_correction_letter and claim.change_correction_must_act have ONE holder each, district_admin (+ derived super_admin)', () => {
     for (const key of ['claim.record_correction_letter', 'claim.change_correction_must_act']) {
       const holders = defaultRoleBundles

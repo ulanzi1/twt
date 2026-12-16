@@ -1,10 +1,14 @@
-// Disaster-window admin surface — E2E (Story 14.1, Task 8 + Task 3's audit legs; AC2, AC3, DL4–DL8, N4, N8).
+// Disaster-window admin surface — E2E (Story 14.1, Task 8 + Task 3's audit legs; AC2, AC3, DL4–DL8, N4, N8; Story 14.1a AC5, AC6, AC11).
 //
-// Holders: `disaster.declare` is in ⛔ role bundle (DL7 (b)) — only `super_admin` derives it, so the signers here are TWO
-// super_admin accounts; a `pariwar_admin` gets 403 (the interim, ⛔ a ruling — PQ4). Every 401/403/404 leg sends a VALID body
-// (a Zod 400 would answer first — footgun #67 (g)). Chain lines are counted in `audit_log_entries` by THIS actor (membership,
-// ⛔ a global count). The failed-write leg injects the failure through the scope itself (a scope tx bound to ANOTHER Pariwar:
-// the pre-checks read nothing and pass, the INSERT then fails RLS) — ⛔ test DDL on a shared table.
+// ⭐ Story 14.1a (PQ4 B — Decision `-595` item 5; `-597`; author-commit `-598`): the Trustee Panel RECORDS its decision (two
+// `trustee_panel` accounts — one records, another confirms: DL2 "D-two"); two `pariwar_admin` accounts carry it out and end it
+// (DL11 A). So every leg here uses FOUR accounts (Alice + Bob the carriers, Tara + Tilak the trustees); a `super_admin` holds both keys
+// (derived) and is the REFUSED control (409 — it holds no grant of either role at the Pariwar). The 14.1 legs that asserted "a
+// pariwar_admin ⇒ 403" INVERT (the 403 subject moves to a pariwar_admin on the RECORD routes and a trustee on the WINDOW routes); the
+// one-holder `/end` is GONE (404) — every end is `end-proposals` + its confirm.
+// Every 401/403/404 leg sends a VALID body (a Zod 400 would answer first — footgun #67 (g)). Chain lines are counted in
+// `audit_log_entries` by THIS actor. The failed-write legs inject the failure through a scope tx whose `insert` throws (a Proxy over
+// the real drizzle tx) — the pre-checks run for real and pass, the INSERT inside the wrapper fails — ⛔ test DDL on a shared table.
 
 import { randomUUID } from 'node:crypto';
 
@@ -20,16 +24,30 @@ import { buildTestDeps, hasDatabase, makeClient, type CapturingStepUpDelivery, t
 import { FakeWebAuthnProvider } from './_webauthn-fake.js';
 
 type Client = ReturnType<typeof makeClient>;
+type Account = { client: Client; userId: string };
 
 const base = (p: string) => `/api/v1/p/${p}/admin/disaster-windows`;
+const decisions = (p: string) => `/api/v1/p/${p}/admin/disaster-decisions`;
 const PROPOSAL = {
   disaster_label: 'Flood, test district',
   expected_duration_months: 3,
   monthly_claim_cap: 2,
   reason: 'Many members died in the flood this week.',
 };
+const proposal = (decisionId: string, over: object = {}) => ({ ...PROPOSAL, decision_id: decisionId, ...over });
+const DAY = 24 * 60 * 60 * 1000;
+const decisionBody = (over: object = {}) => ({
+  decision_ref: `Panel minute ${randomUUID().slice(0, 8)}`,
+  max_monthly_claim_cap: 10,
+  valid_from: new Date(Date.now() - 60_000).toISOString(),
+  valid_until: new Date(Date.now() + 200 * DAY).toISOString(),
+  summary: 'The Panel decided to pace collections after the flood.',
+  ...over,
+});
+const REASON = { reason: 'The flood waters have gone down.' };
+const code = (r: { json: () => unknown }) => (r.json() as { error: { code: string } }).error.code;
 
-describe.skipIf(!hasDatabase)('Story 14.1 — the disaster-window admin surface (E2E)', () => {
+describe.skipIf(!hasDatabase)('Story 14.1 / 14.1a — the disaster-window admin surface (E2E)', () => {
   let td: TestDeps;
   let deps: AppDeps;
   let fakeWebauthn: FakeWebAuthnProvider;
@@ -50,19 +68,21 @@ describe.skipIf(!hasDatabase)('Story 14.1 — the disaster-window admin surface 
     const c = await td.pool.connect();
     try {
       if (createdUserIds.length > 0) {
-        // The windows these actors signed are COMMITTED rows (the API commits) — delete them, or each run leaves ~7 active windows
-        // behind and the global-holder read (capped at 500, ordered by pariwar_id) eventually drops the ones a leg asserts on.
+        // The rows these actors wrote are COMMITTED (the API commits) — delete them (order: end proposals, signatures, windows, then the
+        // decisions the windows rest on), or each run leaves active windows behind and the global-holder read (capped at 500, ordered by
+        // pariwar_id) eventually drops the ones a leg asserts on.
         const w = await c.query<{ window_id: string }>(
           `SELECT DISTINCT window_id FROM pariwar_disaster_window_signatures WHERE signer_actor_id = ANY($1)`,
           [createdUserIds],
         );
         const ids = w.rows.map((r) => r.window_id);
         if (ids.length > 0) {
-          // The signatures, then the windows in ONE statement (the `superseded_by` self-FK is checked at the END of the statement, so both
-          // ends go together; ⛔ an `UPDATE … superseded_by_window_id = NULL` first — it violates `superseded_by_ck` on a superseded row).
+          await c.query(`DELETE FROM pariwar_disaster_window_end_proposals WHERE window_id = ANY($1)`, [ids]);
           await c.query(`DELETE FROM pariwar_disaster_window_signatures WHERE window_id = ANY($1)`, [ids]);
+          // The windows in ONE statement (the `superseded_by` self-FK is checked at the END of the statement).
           await c.query(`DELETE FROM pariwar_disaster_windows WHERE window_id = ANY($1)`, [ids]);
         }
+        await c.query(`DELETE FROM pariwar_disaster_decisions WHERE recorded_by_actor_id = ANY($1)`, [createdUserIds]);
         await c.query(`DELETE FROM admin_sessions WHERE sess ->> 'userId' = ANY($1)`, [createdUserIds]);
         await c.query(`DELETE FROM role_grants WHERE user_id = ANY($1)`, [createdUserIds]);
         await c.query(`DELETE FROM users WHERE id = ANY($1)`, [createdUserIds]);
@@ -73,7 +93,7 @@ describe.skipIf(!hasDatabase)('Story 14.1 — the disaster-window admin surface 
     }
   });
 
-  async function authenticate(displayName = 'Admin Name'): Promise<{ client: Client; userId: string }> {
+  async function authenticate(displayName = 'Admin Name'): Promise<Account> {
     const email = `dw-${randomUUID()}@example.test`;
     const password = 'CorrectHorseBatteryStaple9';
     const userId = await service.createAdminAccount(deps, { email, password, displayName });
@@ -104,12 +124,14 @@ describe.skipIf(!hasDatabase)('Story 14.1 — the disaster-window admin surface 
     );
   }
 
-  /** A super_admin (global grant) homed in each of `pariwars` — the scope hook resolves a Pariwar the actor has a grant row in. */
-  async function superAdmin(name: string, ...pariwars: string[]): Promise<{ client: Client; userId: string }> {
+  /** An account holding `role` in each of `pariwars` (a super_admin's GLOBAL grant is homed per Pariwar for scope resolution). */
+  async function account(role: 'super_admin' | 'pariwar_admin' | 'trustee_panel', name: string, ...pariwars: string[]): Promise<Account> {
     const a = await authenticate(name);
-    for (const p of pariwars) await grant(a.userId, 'super_admin', p);
+    for (const p of pariwars) await grant(a.userId, role, p);
     return a;
   }
+  const carrier = (name: string, ...p: string[]) => account('pariwar_admin', name, ...p);
+  const trustee = (name: string, ...p: string[]) => account('trustee_panel', name, ...p);
 
   async function elevate(client: Client): Promise<void> {
     const req = await client.inject({ method: 'POST', url: '/api/v1/auth/step-up/request', payload: { actionContext: 'disaster_window_declare' } });
@@ -128,125 +150,266 @@ describe.skipIf(!hasDatabase)('Story 14.1 — the disaster-window admin surface 
     return client.inject({ method: 'POST', url, payload });
   }
 
-  it('propose (super admin A) ⇒ pending; confirm by A ⇒ 409 same signer with ⛔ chain line; confirm by B ⇒ active; history lists it', async () => {
+  /** The four accounts of a Pariwar: two carriers, two trustees. */
+  async function cast(...pariwars: string[]) {
+    return {
+      alice: await carrier('Alice Admin', ...pariwars),
+      bob: await carrier('Bob Admin', ...pariwars),
+      tara: await trustee('Tara Trustee', ...pariwars),
+      tilak: await trustee('Tilak Trustee', ...pariwars),
+    };
+  }
+
+  /** A LIVE decision at `p`: recorded by `recorder`, confirmed by `confirmer` (DL2 D-two). */
+  async function liveDecision(p: string, recorder: Account, confirmer: Account, over: object = {}): Promise<string> {
+    const rec = await post(recorder.client, decisions(p), decisionBody(over));
+    expect(rec.statusCode).toBe(200);
+    const id = (rec.json() as { decision_id: string }).decision_id;
+    expect((await post(confirmer.client, `${decisions(p)}/${id}/confirm`)).statusCode).toBe(200);
+    return id;
+  }
+
+  /** A fresh live decision, proposed by `a` and confirmed by `b` ⇒ the window id. */
+  async function declare(p: string, c: Awaited<ReturnType<typeof cast>>, over: object = {}): Promise<string> {
+    const d = await liveDecision(p, c.tara, c.tilak);
+    const w = await post(c.alice.client, base(p), proposal(d, over));
+    expect(w.statusCode).toBe(200);
+    const id = (w.json() as { window_id: string }).window_id;
+    expect((await post(c.bob.client, `${base(p)}/${id}/confirm`)).statusCode).toBe(200);
+    return id;
+  }
+
+  it('DL2 D-two — a trustee records (pending), the SAME trustee cannot confirm (409, ⛔ chain line), ANOTHER confirms (live); a Pariwar Admin reads it as available', async () => {
     const p = randomUUID();
-    const a = await superAdmin('Alice Admin', p);
-    const b = await superAdmin('Bob Admin', p);
-    const proposed = await post(a.client, base(p), PROPOSAL);
-    expect(proposed.statusCode).toBe(200);
-    const w = proposed.json() as { window_id: string; status: string; signatures: { role: string; signer_display: string }[] };
-    expect(w.status).toBe('pending');
-    expect(w.signatures).toEqual([expect.objectContaining({ role: 'proposer', signer_display: 'Alice Admin' })]);
-    expect(await auditCount(a.userId, 'pariwar.disaster_window.proposed')).toBe(1);
+    const c = await cast(p);
+    const rec = await post(c.tara.client, decisions(p), decisionBody({ decision_ref: 'Minute 2026/14', max_monthly_claim_cap: 3 }));
+    expect(rec.statusCode).toBe(200);
+    const d = rec.json() as { decision_id: string; status: string; recorded_by_display: string };
+    expect(d).toMatchObject({ status: 'pending', recorded_by_display: 'Tara Trustee' });
+    expect(await auditCount(c.tara.userId, 'pariwar.disaster_decision.recorded')).toBe(1);
 
-    // N4 — the proposer cannot confirm. Refused as a PRE-CHECK ⇒ ⛔ intent line, ⛔ rolled-back line (DL8).
-    const same = await post(a.client, `${base(p)}/${w.window_id}/confirm`);
-    expect(same.statusCode).toBe(409);
-    expect((same.json() as { error: { code: string } }).error.code).toBe('disaster_window.same_signer');
-    expect(await auditCount(a.userId, 'pariwar.disaster_window.confirmed')).toBe(0);
-    expect(await auditCount(a.userId, 'pariwar.disaster_window.confirmed_rolled_back')).toBe(0);
+    const self = await post(c.tara.client, `${decisions(p)}/${d.decision_id}/confirm`);
+    expect(self.statusCode).toBe(409);
+    expect(code(self)).toBe('disaster_decision.self_confirm');
+    expect(await auditCount(c.tara.userId, 'pariwar.disaster_decision.confirmed')).toBe(0);
+    expect(await auditCount(c.tara.userId, 'pariwar.disaster_decision.confirmed_rolled_back')).toBe(0);
 
-    const confirmed = await post(b.client, `${base(p)}/${w.window_id}/confirm`);
-    expect(confirmed.statusCode).toBe(200);
-    const c = confirmed.json() as { status: string; signatures: { role: string }[] };
-    expect(c.status).toBe('active');
-    expect(c.signatures.map((s) => s.role)).toEqual(['proposer', 'confirmer']);
-    expect(await auditCount(b.userId, 'pariwar.disaster_window.confirmed')).toBe(1);
+    // A window cannot rest on the PENDING decision.
+    const early = await post(c.alice.client, base(p), proposal(d.decision_id));
+    expect(early.statusCode).toBe(409);
+    expect(code(early)).toBe('disaster_decision.not_live');
+    expect(await auditCount(c.alice.userId, 'pariwar.disaster_window.proposed')).toBe(0);
 
-    const list = await a.client.inject({ method: 'GET', url: `${base(p)}?limit=5` });
-    expect(list.statusCode).toBe(200);
-    expect(list.json()).toMatchObject({ items: [{ window_id: w.window_id, status: 'active' }], limit: 5 });
+    const conf = await post(c.tilak.client, `${decisions(p)}/${d.decision_id}/confirm`);
+    expect(conf.statusCode).toBe(200);
+    expect(conf.json()).toMatchObject({ status: 'live', confirmed_by_display: 'Tilak Trustee' });
+
+    const read = await c.alice.client.inject({ method: 'GET', url: `${decisions(p)}?limit=5` });
+    expect(read.statusCode).toBe(200);
+    expect(read.json()).toMatchObject({ items: [{ decision_id: d.decision_id, status: 'live' }], available_decision_ids: [d.decision_id], limit: 5 });
+    // The Panel reads its own list too (either key admits the GET).
+    expect((await c.tara.client.inject({ method: 'GET', url: decisions(p) })).statusCode).toBe(200);
   });
 
-  it('writes need step-up (403 step_up_required); a pariwar_admin (no role bundle holds the key) ⇒ 403; ⛔ session ⇒ 401', async () => {
+  it('propose (Alice) on a live decision ⇒ pending; confirm by Alice ⇒ 409 same signer (⛔ chain line); by Bob ⇒ active; a cap above the decision ⇒ 409; the decision is then used', async () => {
     const p = randomUUID();
-    const a = await superAdmin('Alice Admin', p);
-    const noStepUp = await a.client.inject({ method: 'POST', url: base(p), payload: PROPOSAL });
+    const c = await cast(p);
+    const d = await liveDecision(p, c.tara, c.tilak, { max_monthly_claim_cap: 3 });
+    const over = await post(c.alice.client, base(p), proposal(d, { monthly_claim_cap: 4 }));
+    expect(over.statusCode).toBe(409);
+    expect(code(over)).toBe('disaster_window.cap_exceeds_decision');
+
+    const proposed = await post(c.alice.client, base(p), proposal(d));
+    expect(proposed.statusCode).toBe(200);
+    const w = proposed.json() as { window_id: string; status: string; decision_id: string; signatures: { role: string; signer_display: string }[] };
+    expect(w).toMatchObject({ status: 'pending', decision_id: d });
+    expect(w.signatures).toEqual([expect.objectContaining({ role: 'proposer', signer_display: 'Alice Admin' })]);
+    expect(await auditCount(c.alice.userId, 'pariwar.disaster_window.proposed')).toBe(1);
+
+    const same = await post(c.alice.client, `${base(p)}/${w.window_id}/confirm`);
+    expect(same.statusCode).toBe(409);
+    expect(code(same)).toBe('disaster_window.same_signer');
+    expect(await auditCount(c.alice.userId, 'pariwar.disaster_window.confirmed')).toBe(0);
+    expect(await auditCount(c.alice.userId, 'pariwar.disaster_window.confirmed_rolled_back')).toBe(0);
+
+    const confirmed = await post(c.bob.client, `${base(p)}/${w.window_id}/confirm`);
+    expect(confirmed.statusCode).toBe(200);
+    expect(confirmed.json()).toMatchObject({ status: 'active', signatures: [{ role: 'proposer' }, { role: 'confirmer' }] });
+    expect(await auditCount(c.bob.userId, 'pariwar.disaster_window.confirmed')).toBe(1);
+
+    const list = await c.alice.client.inject({ method: 'GET', url: `${base(p)}?limit=5` });
+    expect(list.json()).toMatchObject({ items: [{ window_id: w.window_id, status: 'active' }], limit: 5 });
+    const again = await post(c.alice.client, base(p), proposal(d));
+    expect(code(again)).toBe('disaster_window.decision_already_used');
+  });
+
+  it('N3 / DL11 A / DL2 — a trustee who recorded cannot sign (409); a super_admin can neither sign nor record (409, ⛔ chain line); a revoked decision is ⛔ live', async () => {
+    const p = randomUUID();
+    const c = await cast(p);
+    const sa = await account('super_admin', 'Super Admin', p);
+    const d = await liveDecision(p, c.tara, c.tilak);
+    // Tara also holds pariwar_admin — still refused on her own decision.
+    await grant(c.tara.userId, 'pariwar_admin', p);
+    const rec = await post(c.tara.client, base(p), proposal(d));
+    expect(rec.statusCode).toBe(409);
+    expect(code(rec)).toBe('disaster_window.recorder_cannot_sign');
+    const saSign = await post(sa.client, base(p), proposal(d));
+    expect(saSign.statusCode).toBe(409);
+    expect(code(saSign)).toBe('disaster_window.not_pariwar_admin');
+    const saRecord = await post(sa.client, decisions(p), decisionBody());
+    expect(saRecord.statusCode).toBe(409);
+    expect(code(saRecord)).toBe('disaster_decision.not_trustee');
+    expect(await auditCount(sa.userId, 'pariwar.disaster_window.proposed')).toBe(0);
+    expect(await auditCount(sa.userId, 'pariwar.disaster_decision.recorded')).toBe(0);
+    // Revoke (ONE trustee) — the next propose is refused.
+    const rv = await post(c.tilak.client, `${decisions(p)}/${d}/revoke`, { reason: 'The Panel lifted its decision.' });
+    expect(rv.statusCode).toBe(200);
+    expect(rv.json()).toMatchObject({ status: 'revoked', revoked_by_display: 'Tilak Trustee' });
+    expect(await auditCount(c.tilak.userId, 'pariwar.disaster_decision.revoked')).toBe(1);
+    expect(code(await post(c.alice.client, base(p), proposal(d)))).toBe('disaster_decision.not_live');
+  });
+
+  it('writes need step-up (403 step_up_required); a pariwar_admin ⇒ 403 on the RECORD route; a trustee ⇒ 403 on the WINDOW route; ⛔ session ⇒ 401', async () => {
+    const p = randomUUID();
+    const c = await cast(p);
+    const d = await liveDecision(p, c.tara, c.tilak);
+    const noStepUp = await c.alice.client.inject({ method: 'POST', url: base(p), payload: proposal(d) });
     expect(noStepUp.statusCode).toBe(403);
-    expect((noStepUp.json() as { error: { code: string } }).error.code).toMatch(/step_up/);
-
-    const pa = await authenticate('Pariwar Admin');
-    await grant(pa.userId, 'pariwar_admin', p);
-    const denied = await post(pa.client, base(p), PROPOSAL);
-    expect(denied.statusCode).toBe(403);
-
-    const anon = makeClient(app);
-    const unauth = await anon.inject({ method: 'POST', url: base(p), payload: PROPOSAL });
+    expect(code(noStepUp)).toMatch(/step_up/);
+    const paRecords = await post(c.alice.client, decisions(p), decisionBody());
+    expect(paRecords.statusCode).toBe(403);
+    expect(code(paRecords)).not.toMatch(/step_up/);
+    const tSigns = await post(c.tara.client, base(p), proposal(d));
+    expect(tSigns.statusCode).toBe(403);
+    const unauth = await makeClient(app).inject({ method: 'POST', url: decisions(p), payload: decisionBody() });
     expect(unauth.statusCode).toBe(401);
   });
 
-  it('a range rule is refused by the handler (400 disaster_window.invalid, ⛔ chain line); a second proposal ⇒ 409 pending_exists', async () => {
+  it('range rules are refused by the handler (400 disaster_window.invalid / disaster_decision.invalid, ⛔ chain line); a second proposal ⇒ 409 pending_exists; a duplicate Panel reference ⇒ 409', async () => {
     const p = randomUUID();
-    const a = await superAdmin('Alice Admin', p);
-    const bad = await post(a.client, base(p), { ...PROPOSAL, monthly_claim_cap: 0 });
+    const c = await cast(p);
+    const d = await liveDecision(p, c.tara, c.tilak, { decision_ref: 'Minute A' });
+    const bad = await post(c.alice.client, base(p), proposal(d, { monthly_claim_cap: 0 }));
     expect(bad.statusCode).toBe(400);
-    expect((bad.json() as { error: { code: string } }).error.code).toBe('disaster_window.invalid');
-    expect(await auditCount(a.userId, 'pariwar.disaster_window.proposed')).toBe(0);
-    expect((await post(a.client, base(p), PROPOSAL)).statusCode).toBe(200);
-    const again = await post(a.client, base(p), PROPOSAL);
+    expect(code(bad)).toBe('disaster_window.invalid');
+    const badId = await post(c.alice.client, base(p), proposal('not-a-uuid'));
+    expect(badId.statusCode).toBe(400);
+    expect(await auditCount(c.alice.userId, 'pariwar.disaster_window.proposed')).toBe(0);
+    for (const over of [{ max_monthly_claim_cap: 501 }, { valid_until: 'not a date' }, { summary: 'short' }, { valid_until: new Date(Date.now() + 500 * DAY).toISOString() }]) {
+      const r = await post(c.tara.client, decisions(p), decisionBody(over));
+      expect(r.statusCode, JSON.stringify(over)).toBe(400);
+      expect(code(r)).toBe('disaster_decision.invalid');
+    }
+    const dup = await post(c.tara.client, decisions(p), decisionBody({ decision_ref: 'Minute A' }));
+    expect(dup.statusCode).toBe(409);
+    expect(code(dup)).toBe('disaster_decision.duplicate_ref');
+    expect(await auditCount(c.tara.userId, 'pariwar.disaster_decision.recorded')).toBe(1);
+    expect((await post(c.alice.client, base(p), proposal(d))).statusCode).toBe(200);
+    const d2 = await liveDecision(p, c.tara, c.tilak);
+    const again = await post(c.alice.client, base(p), proposal(d2));
     expect(again.statusCode).toBe(409);
-    expect((again.json() as { error: { code: string } }).error.code).toBe('disaster_window.pending_exists');
-    expect(await auditCount(a.userId, 'pariwar.disaster_window.proposed')).toBe(1);
+    expect(code(again)).toBe('disaster_window.pending_exists');
   });
 
-  it('a stale proposal ⇒ 409 proposal_stale; withdraw ⇒ withdrawn; end on a pending ⇒ 409 not_active; end on an active ⇒ ended', async () => {
+  it('a stale proposal ⇒ 409 proposal_stale; withdraw ⇒ withdrawn; ⭐ the TWO-ACCOUNT END: propose (Alice) ⇒ still active, Alice confirms ⇒ 409, Bob confirms ⇒ ended; the old /end ⇒ 404', async () => {
     const p = randomUUID();
-    const a = await superAdmin('Alice Admin', p);
-    const b = await superAdmin('Bob Admin', p);
-    const w1 = (await post(a.client, base(p), PROPOSAL)).json() as { window_id: string };
+    const c = await cast(p);
+    const w1 = (await post(c.alice.client, base(p), proposal(await liveDecision(p, c.tara, c.tilak)))).json() as { window_id: string };
     await td.pool.query(`UPDATE pariwar_disaster_windows SET proposed_at = proposed_at - interval '8 days' WHERE window_id = $1`, [w1.window_id]);
-    const stale = await post(b.client, `${base(p)}/${w1.window_id}/confirm`);
+    const stale = await post(c.bob.client, `${base(p)}/${w1.window_id}/confirm`);
     expect(stale.statusCode).toBe(409);
-    expect((stale.json() as { error: { code: string } }).error.code).toBe('disaster_window.proposal_stale');
+    expect(code(stale)).toBe('disaster_window.proposal_stale');
 
-    const w2 = (await post(a.client, base(p), PROPOSAL)).json() as { window_id: string };
-    const endPending = await post(b.client, `${base(p)}/${w2.window_id}/end`, { reason: 'not a real disaster after all' });
+    const w2 = (await post(c.alice.client, base(p), proposal(await liveDecision(p, c.tara, c.tilak)))).json() as { window_id: string };
+    const endPending = await post(c.bob.client, `${base(p)}/${w2.window_id}/end-proposals`, REASON);
     expect(endPending.statusCode).toBe(409);
-    expect((endPending.json() as { error: { code: string } }).error.code).toBe('disaster_window.not_active');
-    const wd = await post(b.client, `${base(p)}/${w2.window_id}/withdraw`);
+    expect(code(endPending)).toBe('disaster_window.not_active');
+    const wd = await post(c.bob.client, `${base(p)}/${w2.window_id}/withdraw`);
     expect(wd.statusCode).toBe(200);
     expect(wd.json()).toMatchObject({ status: 'withdrawn', withdraw_reason: 'withdrawn' });
-    expect(await auditCount(b.userId, 'pariwar.disaster_window.withdrawn')).toBe(1);
 
-    const w3 = (await post(a.client, base(p), PROPOSAL)).json() as { window_id: string };
-    expect((await post(b.client, `${base(p)}/${w3.window_id}/confirm`)).statusCode).toBe(200);
-    const ended = await post(a.client, `${base(p)}/${w3.window_id}/end`, { reason: 'the flood has receded now' });
+    const w3 = await declare(p, c);
+    // DL8 A — the one-holder end is GONE.
+    const old = await post(c.alice.client, `${base(p)}/${w3}/end`, REASON);
+    expect(old.statusCode).toBe(404);
+    const pe = await post(c.alice.client, `${base(p)}/${w3}/end-proposals`, REASON);
+    expect(pe.statusCode).toBe(200);
+    const pending = pe.json() as { status: string; end_proposal: { proposal_id: string; status: string; proposed_by_display: string } };
+    expect(pending.status).toBe('active'); // ⭐ still pacing until the second account
+    expect(pending.end_proposal).toMatchObject({ status: 'open', proposed_by_display: 'Alice Admin' });
+    expect(await auditCount(c.alice.userId, 'pariwar.disaster_window.end_proposed')).toBe(1);
+    const pid = pending.end_proposal.proposal_id;
+    const self = await post(c.alice.client, `${base(p)}/end-proposals/${pid}/confirm`);
+    expect(self.statusCode).toBe(409);
+    expect(code(self)).toBe('disaster_window.end_same_signer');
+    expect(await auditCount(c.alice.userId, 'pariwar.disaster_window.end_confirmed')).toBe(0);
+    const ended = await post(c.bob.client, `${base(p)}/end-proposals/${pid}/confirm`);
     expect(ended.statusCode).toBe(200);
-    expect(ended.json()).toMatchObject({ status: 'ended', end_reason: 'ended_early', end_note: 'the flood has receded now' });
-    expect(await auditCount(a.userId, 'pariwar.disaster_window.ended')).toBe(1);
-    const twice = await post(a.client, `${base(p)}/${w3.window_id}/end`, { reason: 'the flood has receded now' });
+    expect(ended.json()).toMatchObject({
+      status: 'ended',
+      end_reason: 'ended_early',
+      end_note: REASON.reason,
+      end_proposal: { status: 'confirmed', proposed_by_display: 'Alice Admin', confirmed_by_display: 'Bob Admin' },
+    });
+    expect(await auditCount(c.bob.userId, 'pariwar.disaster_window.end_confirmed')).toBe(1);
+    const twice = await post(c.alice.client, `${base(p)}/${w3}/end-proposals`, REASON);
     expect(twice.statusCode).toBe(409);
-    expect((twice.json() as { error: { code: string } }).error.code).toBe('disaster_window.already_ended');
+    expect(code(twice)).toBe('disaster_window.already_ended');
+    const ev = await td.pool.query(`SELECT payload FROM events_log WHERE stream_id = $1 AND event_type = 'disaster.ended'`, [w3]);
+    expect(ev.rows.map((r) => r.payload)).toEqual([expect.objectContaining({ ended_by: c.bob.userId, end_proposed_by: c.alice.userId })]);
   });
 
-  it('a window id of ANOTHER Pariwar ⇒ 404 (⛔ 403) on confirm / withdraw / end', async () => {
+  it('an end proposal can be withdrawn by the proposer or another carrier (⛔ a trustee — 403); withdrawn it cannot be confirmed', async () => {
+    const p = randomUUID();
+    const c = await cast(p);
+    const w = await declare(p, c);
+    const pid = ((await post(c.alice.client, `${base(p)}/${w}/end-proposals`, REASON)).json() as { end_proposal: { proposal_id: string } }).end_proposal.proposal_id;
+    expect((await post(c.tara.client, `${base(p)}/end-proposals/${pid}/withdraw`)).statusCode).toBe(403);
+    const wd = await post(c.bob.client, `${base(p)}/end-proposals/${pid}/withdraw`);
+    expect(wd.statusCode).toBe(200);
+    expect(wd.json()).toMatchObject({ status: 'active', end_proposal: null });
+    expect(await auditCount(c.bob.userId, 'pariwar.disaster_window.end_withdrawn')).toBe(1);
+    const late = await post(c.bob.client, `${base(p)}/end-proposals/${pid}/confirm`);
+    expect(code(late)).toBe('disaster_window.end_not_open');
+  });
+
+  it('N8 — an id of ANOTHER Pariwar ⇒ 404 (⛔ 403) on every new route: window confirm / withdraw / end-proposals, end-proposal confirm / withdraw, decision confirm / withdraw / revoke', async () => {
     const p = randomUUID();
     const other = randomUUID();
-    const a = await superAdmin('Alice Admin', p);
-    const b = await superAdmin('Bob Admin', p, other);
-    const w = (await post(a.client, base(p), PROPOSAL)).json() as { window_id: string };
-    for (const [verb, payload] of [['confirm', {}], ['withdraw', {}], ['end', { reason: 'a valid ten-char reason' }]] as const) {
-      const res = await post(b.client, `${base(other)}/${w.window_id}/${verb}`, payload);
-      expect(res.statusCode, verb).toBe(404);
-      expect((res.json() as { error: { code: string } }).error.code).toBe('disaster_window.not_found');
+    const c = await cast(p, other);
+    const w = await declare(p, c);
+    const pid = ((await post(c.alice.client, `${base(p)}/${w}/end-proposals`, REASON)).json() as { end_proposal: { proposal_id: string } }).end_proposal.proposal_id;
+    const pend = ((await post(c.tara.client, decisions(p), decisionBody())).json() as { decision_id: string }).decision_id;
+    const pendingWindow = (await post(c.alice.client, base(p), proposal(await liveDecision(p, c.tara, c.tilak)))).json() as { window_id: string };
+    const legs: [Account, string, object, string][] = [
+      [c.bob, `${base(other)}/${pendingWindow.window_id}/confirm`, {}, 'disaster_window.not_found'],
+      [c.bob, `${base(other)}/${pendingWindow.window_id}/withdraw`, {}, 'disaster_window.not_found'],
+      [c.bob, `${base(other)}/${w}/end-proposals`, REASON, 'disaster_window.not_found'],
+      [c.bob, `${base(other)}/end-proposals/${pid}/confirm`, {}, 'disaster_window.end_proposal_not_found'],
+      [c.bob, `${base(other)}/end-proposals/${pid}/withdraw`, {}, 'disaster_window.end_proposal_not_found'],
+      [c.tilak, `${decisions(other)}/${pend}/confirm`, {}, 'disaster_decision.not_found'],
+      [c.tilak, `${decisions(other)}/${pend}/withdraw`, {}, 'disaster_decision.not_found'],
+      [c.tilak, `${decisions(other)}/${pend}/revoke`, { reason: 'The Panel lifted its decision.' }, 'disaster_decision.not_found'],
+    ];
+    for (const [who, url, payload, expected] of legs) {
+      const res = await post(who.client, url, payload);
+      expect(res.statusCode, url).toBe(404);
+      expect(code(res), url).toBe(expected);
     }
   });
 
-  it('the active read: a global holder sees every Pariwar; a Pariwar holder of cycle.freeze sees its own; anyone else [] with ⛔ denial line', async () => {
+  it('⭐ AC5 RE-EXAMINE — the active read: a global holder sees every Pariwar; a pariwar_admin of P (now holding disaster.declare AND cycle.freeze) sees ONLY P; anyone else [] with ⛔ denial line', async () => {
     const p = randomUUID();
     const q = randomUUID();
-    const a = await superAdmin('Alice Admin', p, q);
-    const b = await superAdmin('Bob Admin', p, q);
-    for (const pid of [p, q]) {
-      const w = (await post(a.client, base(pid), PROPOSAL)).json() as { window_id: string };
-      expect((await post(b.client, `${base(pid)}/${w.window_id}/confirm`)).statusCode).toBe(200);
-    }
-    const all = (await a.client.inject({ method: 'GET', url: '/api/v1/admin/disaster-windows/active' })).json() as { items: { pariwar_id: string }[] };
+    const cp = await cast(p);
+    const cq = await cast(q);
+    await declare(p, cp);
+    await declare(q, cq);
+    const sa = await account('super_admin', 'Super Admin', p, q);
+    const all = (await sa.client.inject({ method: 'GET', url: '/api/v1/admin/disaster-windows/active' })).json() as { items: { pariwar_id: string }[] };
     expect(all.items.map((i) => i.pariwar_id)).toEqual(expect.arrayContaining([p, q]));
 
-    const pa = await authenticate('Pariwar Admin');
-    await grant(pa.userId, 'pariwar_admin', p); // holds cycle.freeze at p
-    const own = await pa.client.inject({ method: 'GET', url: '/api/v1/admin/disaster-windows/active' });
+    const own = await cp.alice.client.inject({ method: 'GET', url: '/api/v1/admin/disaster-windows/active' });
     expect(own.statusCode).toBe(200);
     expect((own.json() as { items: { pariwar_id: string }[] }).items.map((i) => i.pariwar_id)).toEqual([p]);
 
@@ -255,10 +418,10 @@ describe.skipIf(!hasDatabase)('Story 14.1 — the disaster-window admin surface 
     const none = await nobody.client.inject({ method: 'GET', url: '/api/v1/admin/disaster-windows/active' });
     expect(none.statusCode).toBe(200);
     expect(none.json()).toEqual({ items: [], limit: 500, truncated: false });
-    // ⭐ `authz.denied` lands in the AUDIT SINK in tests (⛔ `audit_log_entries` — the previous assertion queried the wrong place and
-    // could never fail). A POSITIVE CONTROL: a route that DOES deny (the history, for a pariwar_admin) writes one to the same sink.
+    // ⭐ `authz.denied` lands in the AUDIT SINK in tests. A POSITIVE CONTROL: a route that DOES deny (the RECORD route, for a pariwar_admin)
+    // writes one to the same sink.
     expect(td.auditSink.ofType('authz.denied')).toHaveLength(0);
-    const denied = await pa.client.inject({ method: 'GET', url: base(p) });
+    const denied = await post(cp.alice.client, decisions(p), decisionBody());
     expect(denied.statusCode).toBe(403);
     expect(td.auditSink.ofType('authz.denied').length).toBeGreaterThanOrEqual(1);
   });
@@ -266,150 +429,172 @@ describe.skipIf(!hasDatabase)('Story 14.1 — the disaster-window admin surface 
   it('the active read SIGNALS a cut-off: with two windows in force, `limit=1` ⇒ `truncated: true` (and ⛔ for a holder who sees one)', async () => {
     const p = randomUUID();
     const q = randomUUID();
-    const a = await superAdmin('Alice Admin', p, q);
-    const b = await superAdmin('Bob Admin', p, q);
-    for (const pid of [p, q]) {
-      const w = (await post(a.client, base(pid), PROPOSAL)).json() as { window_id: string };
-      expect((await post(b.client, `${base(pid)}/${w.window_id}/confirm`)).statusCode).toBe(200);
-    }
-    const cut = (await a.client.inject({ method: 'GET', url: '/api/v1/admin/disaster-windows/active?limit=1' })).json() as {
+    const c = await cast(p, q);
+    await declare(p, c);
+    await declare(q, c);
+    const sa = await account('super_admin', 'Super Admin', p, q);
+    const cut = (await sa.client.inject({ method: 'GET', url: '/api/v1/admin/disaster-windows/active?limit=1' })).json() as {
       items: unknown[];
       limit: number;
       truncated: boolean;
     };
     expect(cut).toMatchObject({ limit: 1, truncated: true });
     expect(cut.items).toHaveLength(1);
-    // Control: a Pariwar holder who sees ONE window, asking for one, is ⛔ truncated.
-    const pa = await authenticate('Pariwar Admin');
-    await grant(pa.userId, 'pariwar_admin', p);
-    const own = (await pa.client.inject({ method: 'GET', url: '/api/v1/admin/disaster-windows/active?limit=1' })).json() as {
-      items: unknown[];
-      truncated: boolean;
-    };
+    const pa = await carrier('Pariwar Admin', p);
+    const own = (await pa.client.inject({ method: 'GET', url: '/api/v1/admin/disaster-windows/active?limit=1' })).json() as { items: unknown[]; truncated: boolean };
     expect(own.items).toHaveLength(1);
     expect(own.truncated).toBe(false);
   });
 
-  it('the boundary on EVERY route (family 3): anon ⇒ 401 on confirm / withdraw / end / history / active; a pariwar_admin ⇒ 403 on confirm / withdraw / end / history', async () => {
+  it('the boundary on EVERY route (family 3): anon ⇒ 401 everywhere; a pariwar_admin ⇒ 403 on the decision WRITES; a trustee ⇒ 403 on the window writes and history', async () => {
     const p = randomUUID();
     const w = randomUUID();
     const anon = makeClient(app);
-    const calls: [string, string, object | undefined][] = [
+    const windowCalls: [string, string, object | undefined][] = [
       ['POST', `${base(p)}/${w}/confirm`, {}],
       ['POST', `${base(p)}/${w}/withdraw`, {}],
-      ['POST', `${base(p)}/${w}/end`, { reason: 'closing this window early' }],
+      ['POST', `${base(p)}/${w}/end-proposals`, REASON],
+      ['POST', `${base(p)}/end-proposals/${w}/confirm`, {}],
+      ['POST', `${base(p)}/end-proposals/${w}/withdraw`, {}],
       ['GET', base(p), undefined],
-      ['GET', '/api/v1/admin/disaster-windows/active', undefined],
     ];
-    for (const [method, url, payload] of calls) {
+    const decisionCalls: [string, string, object | undefined][] = [
+      ['POST', decisions(p), decisionBody()],
+      ['POST', `${decisions(p)}/${w}/confirm`, {}],
+      ['POST', `${decisions(p)}/${w}/withdraw`, {}],
+      ['POST', `${decisions(p)}/${w}/revoke`, { reason: 'The Panel lifted its decision.' }],
+    ];
+    for (const [method, url, payload] of [...windowCalls, ...decisionCalls, ['GET', decisions(p), undefined] as const, ['GET', '/api/v1/admin/disaster-windows/active', undefined] as const]) {
       const r = await anon.inject({ method: method as 'GET' | 'POST', url, ...(payload ? { payload } : {}) });
       expect(r.statusCode, `${method} ${url} (anon)`).toBe(401);
     }
-    const pa = await authenticate('Pariwar Admin');
-    await grant(pa.userId, 'pariwar_admin', p);
-    for (const [method, url, payload] of calls.slice(0, 4)) {
-      const r = method === 'POST' ? await post(pa.client, url, payload) : await pa.client.inject({ method: 'GET', url });
-      expect(r.statusCode, `${method} ${url} (pariwar_admin)`).toBe(403);
-      // An AUTHZ refusal (elevated first — `post`), ⛔ a missing step-up: the code must not be the step-up signal.
-      expect((r.json() as { error: { code: string } }).error.code, `${method} ${url}`).not.toMatch(/step_up/);
+    const pa = await carrier('Pariwar Admin', p);
+    const t = await trustee('Tara Trustee', p);
+    for (const [who, calls] of [[pa, decisionCalls], [t, windowCalls]] as const) {
+      for (const [method, url, payload] of calls) {
+        const r = method === 'POST' ? await post(who.client, url, payload) : await who.client.inject({ method: 'GET', url });
+        expect(r.statusCode, `${method} ${url}`).toBe(403);
+        expect(code(r), `${method} ${url}`).not.toMatch(/step_up/);
+      }
     }
+    // An account with NEITHER key at P (a grant of another role) ⇒ 403 on the decisions GET (the declare hook answers).
+    const other = await account('pariwar_admin', 'Elsewhere Admin', randomUUID());
+    await grant(other.userId, 'helpline_operator', p);
+    expect((await other.client.inject({ method: 'GET', url: decisions(p) })).statusCode).toBe(403);
   });
 
   it('an UPPER-CASE :windowId works and the audit locator is the LOWER-CASE id (one window, one locator)', async () => {
     const p = randomUUID();
-    const a = await superAdmin('Alice Admin', p);
-    const b = await superAdmin('Bob Admin', p);
-    const w = (await post(a.client, base(p), PROPOSAL)).json() as { window_id: string };
+    const c = await cast(p);
+    const w = (await post(c.alice.client, base(p), proposal(await liveDecision(p, c.tara, c.tilak)))).json() as { window_id: string };
     const upper = w.window_id.toUpperCase();
     expect(upper).not.toBe(w.window_id);
-    const c = await post(b.client, `${base(p)}/${upper}/confirm`);
-    expect(c.statusCode).toBe(200);
+    expect((await post(c.bob.client, `${base(p)}/${upper}/confirm`)).statusCode).toBe(200);
     const loc = await td.pool.query<{ resource_locator: string }>(
       `SELECT resource_locator FROM audit_log_entries WHERE actor_id = $1 AND action = 'pariwar.disaster_window.confirmed'`,
-      [b.userId],
+      [c.bob.userId],
     );
     expect(loc.rows.map((r) => r.resource_locator)).toEqual([`pariwar/${p}/disaster-windows/${w.window_id}/confirm`]);
   });
 
-  it('withdraw and end FAIL CLOSED without a display name (409 display_name_missing, ⛔ chain line) — family 8, as propose / confirm do', async () => {
+  it('withdraw, propose-to-end and record FAIL CLOSED without a display name (409 display_name_missing, ⛔ chain line) — family 8', async () => {
     const p = randomUUID();
-    const a = await superAdmin('Alice Admin', p);
-    const b = await superAdmin('Bob Admin', p);
-    const w1 = (await post(a.client, base(p), PROPOSAL)).json() as { window_id: string };
-    await td.pool.query(`UPDATE users SET display_name = NULL WHERE id = $1`, [b.userId]);
-    const wd = await post(b.client, `${base(p)}/${w1.window_id}/withdraw`);
+    const c = await cast(p);
+    const w1 = (await post(c.alice.client, base(p), proposal(await liveDecision(p, c.tara, c.tilak)))).json() as { window_id: string };
+    await td.pool.query(`UPDATE users SET display_name = NULL WHERE id = $1`, [c.bob.userId]);
+    const wd = await post(c.bob.client, `${base(p)}/${w1.window_id}/withdraw`);
     expect(wd.statusCode).toBe(409);
-    expect((wd.json() as { error: { code: string } }).error.code).toBe('disaster_window.display_name_missing');
-    expect(await auditCount(b.userId, 'pariwar.disaster_window.withdrawn')).toBe(0);
-    // Control: with the name restored the same withdraw succeeds.
-    await td.pool.query(`UPDATE users SET display_name = 'Bob Admin' WHERE id = $1`, [b.userId]);
-    expect((await post(b.client, `${base(p)}/${w1.window_id}/withdraw`)).statusCode).toBe(200);
-    // end: declare a second window, blank B's name again.
-    const w2 = (await post(a.client, base(p), PROPOSAL)).json() as { window_id: string };
-    const c = await post(b.client, `${base(p)}/${w2.window_id}/confirm`);
-    expect(c.statusCode).toBe(200);
-    await td.pool.query(`UPDATE users SET display_name = NULL WHERE id = $1`, [b.userId]);
-    const en = await post(b.client, `${base(p)}/${w2.window_id}/end`, { reason: 'closing this window early' });
-    expect(en.statusCode).toBe(409);
-    expect((en.json() as { error: { code: string } }).error.code).toBe('disaster_window.display_name_missing');
+    expect(code(wd)).toBe('disaster_window.display_name_missing');
+    expect(await auditCount(c.bob.userId, 'pariwar.disaster_window.withdrawn')).toBe(0);
+    await td.pool.query(`UPDATE users SET display_name = 'Bob Admin' WHERE id = $1`, [c.bob.userId]);
+    expect((await post(c.bob.client, `${base(p)}/${w1.window_id}/withdraw`)).statusCode).toBe(200);
+    const w2 = await declare(p, c);
+    await td.pool.query(`UPDATE users SET display_name = NULL WHERE id = ANY($1)`, [[c.bob.userId, c.tara.userId]]);
+    const en = await post(c.bob.client, `${base(p)}/${w2}/end-proposals`, REASON);
+    expect(code(en)).toBe('disaster_window.display_name_missing');
+    const rec = await post(c.tara.client, decisions(p), decisionBody());
+    expect(code(rec)).toBe('disaster_window.display_name_missing');
+    expect(await auditCount(c.tara.userId, 'pariwar.disaster_decision.recorded')).toBe(2); // the two live decisions above, ⛔ the refused one
   });
 
-  it('family 12 (c) — an already-resolved window REJECTS re-action: confirm / withdraw on an ACTIVE window and a second withdraw ⇒ 409 not_pending, each with ⛔ a chain line', async () => {
+  it('family 12 (c) — an already-resolved window or decision REJECTS re-action: 409 not_pending, each with ⛔ a chain line; a supersede needs a NEW decision', async () => {
     const p = randomUUID();
-    const a = await superAdmin('Alice Admin', p);
-    const b = await superAdmin('Bob Admin', p);
-    const w = (await post(a.client, base(p), PROPOSAL)).json() as { window_id: string };
-    expect((await post(b.client, `${base(p)}/${w.window_id}/confirm`)).statusCode).toBe(200);
-    const code = (r: { json: () => unknown }) => (r.json() as { error: { code: string } }).error.code;
-    // A second confirm (by a third account) and a withdraw, both on the now-ACTIVE window.
-    const c = await superAdmin('Carol Admin', p);
-    const again = await post(c.client, `${base(p)}/${w.window_id}/confirm`);
-    expect(again.statusCode).toBe(409);
+    const c = await cast(p);
+    const w = await declare(p, c);
+    const carol = await carrier('Carol Admin', p);
+    const again = await post(carol.client, `${base(p)}/${w}/confirm`);
     expect(code(again)).toBe('disaster_window.not_pending');
-    const wd = await post(a.client, `${base(p)}/${w.window_id}/withdraw`);
-    expect(wd.statusCode).toBe(409);
+    const wd = await post(c.alice.client, `${base(p)}/${w}/withdraw`);
     expect(code(wd)).toBe('disaster_window.not_pending');
-    // A second withdraw of a WITHDRAWN proposal.
-    const w2 = (await post(a.client, `${base(p)}`, PROPOSAL)).json() as { window_id: string };
-    expect((await post(a.client, `${base(p)}/${w2.window_id}/withdraw`)).statusCode).toBe(200);
-    const twice = await post(a.client, `${base(p)}/${w2.window_id}/withdraw`);
-    expect(twice.statusCode).toBe(409);
-    expect(code(twice)).toBe('disaster_window.not_pending');
-    // A SUPERSEDE (a new window confirmed while one is active) — so the spec's own cleanup is exercised on a `superseded` row.
-    const w3 = (await post(a.client, base(p), PROPOSAL)).json() as { window_id: string };
-    expect((await post(b.client, `${base(p)}/${w3.window_id}/confirm`)).statusCode).toBe(200);
-    const history = (await a.client.inject({ method: 'GET', url: base(p) })).json() as { items: { window_id: string; end_reason: string | null }[] };
-    expect(history.items.find((i) => i.window_id === w.window_id)?.end_reason).toBe('superseded');
-    // A refused act wrote ⛔ chain line: Alice's withdrawn lines are exactly the ONE that succeeded.
-    expect(await auditCount(a.userId, 'pariwar.disaster_window.withdrawn')).toBe(1);
-    expect(await auditCount(c.userId, 'pariwar.disaster_window.confirmed')).toBe(0);
+    const w2 = (await post(c.alice.client, base(p), proposal(await liveDecision(p, c.tara, c.tilak)))).json() as { window_id: string };
+    expect((await post(c.alice.client, `${base(p)}/${w2.window_id}/withdraw`)).statusCode).toBe(200);
+    expect(code(await post(c.alice.client, `${base(p)}/${w2.window_id}/withdraw`))).toBe('disaster_window.not_pending');
+    // A decision already confirmed cannot be confirmed or withdrawn again.
+    const d = await liveDecision(p, c.tara, c.tilak);
+    expect(code(await post(c.tara.client, `${decisions(p)}/${d}/confirm`))).toBe('disaster_decision.not_pending');
+    expect(code(await post(c.tara.client, `${decisions(p)}/${d}/withdraw`))).toBe('disaster_decision.not_pending');
+    // A SUPERSEDE on that (fresh) decision — so the cleanup is exercised on a `superseded` row.
+    const w3 = (await post(c.alice.client, base(p), proposal(d))).json() as { window_id: string };
+    expect((await post(c.bob.client, `${base(p)}/${w3.window_id}/confirm`)).statusCode).toBe(200);
+    const history = (await c.alice.client.inject({ method: 'GET', url: base(p) })).json() as { items: { window_id: string; end_reason: string | null }[] };
+    expect(history.items.find((i) => i.window_id === w)?.end_reason).toBe('superseded');
+    expect(await auditCount(c.alice.userId, 'pariwar.disaster_window.withdrawn')).toBe(1);
+    expect(await auditCount(carol.userId, 'pariwar.disaster_window.confirmed')).toBe(0);
   });
 
-  it('AC3 — a write that FAILS inside the wrapper leaves ⛔ window row and exactly the intent line + its `_rolled_back` line', async () => {
+  /** A scope tx on `p` whose drizzle `insert` THROWS — the pre-checks read for real and pass; the INSERT inside the wrapper fails. */
+  async function faultyScope(p: string) {
+    const scopeTx = await openScopeTx(deps, p);
+    const injected = new Error('injected INSERT failure (test)');
+    const tx = new Proxy(scopeTx.tx, {
+      get(target, key, receiver) {
+        if (key === 'insert') return () => { throw injected; };
+        return Reflect.get(target, key, receiver) as unknown;
+      },
+    });
+    return { scopeTx, faulty: { ...scopeTx, tx }, injected };
+  }
+
+  it('AC3 — a RECORD that fails inside the wrapper leaves ⛔ decision row and exactly the intent line + its `_rolled_back` line', async () => {
     const p = randomUUID();
-    const wrongScope = randomUUID();
-    const actorId = randomUUID();
-    await service.createAdminAccount(deps, { email: `dw-fault-${actorId}@example.test`, password: 'CorrectHorseBatteryStaple9', userId: actorId, displayName: 'Fault Injector' });
-    createdUserIds.push(actorId);
-    // The scope tx is bound to ANOTHER Pariwar: the pre-checks (reads) see nothing and pass; the INSERT for `p` fails RLS.
-    const scopeTx = await openScopeTx(deps, wrongScope);
-    const h = createDisasterWindowHandlers(deps);
+    const t = await trustee('Fault Trustee', p);
+    const { scopeTx, faulty, injected } = await faultyScope(p);
     const request = {
-      scopeTx: { ...scopeTx, pariwarId: p },
-      requestContext: { actorId, traceId: null },
-      body: PROPOSAL,
+      scopeTx: faulty,
+      requestContext: { actorId: t.userId, traceId: null },
+      body: decisionBody(),
       params: { pariwarId: p },
       log: app.log,
     } as unknown as FastifyRequest;
     try {
-      // The SPECIFIC failure — Postgres's row-level-security refusal (42501) — ⛔ any throw (a typo in this hand-built request would do).
-      await expect(h.propose(request)).rejects.toMatchObject({ cause: { code: '42501', message: expect.stringMatching(/row-level security/i) } }); // drizzle wraps the pg error in `cause`
+      await expect(createDisasterWindowHandlers(deps).recordDecision(request)).rejects.toBe(injected);
     } finally {
       await closeScopeTx(scopeTx, false);
     }
-    expect(await auditCount(actorId, 'pariwar.disaster_window.proposed')).toBe(1);
-    expect(await auditCount(actorId, 'pariwar.disaster_window.proposed_rolled_back')).toBe(1);
-    const rows = await td.pool.query(`SELECT 1 FROM pariwar_disaster_windows WHERE pariwar_id = $1`, [p]);
-    expect(rows.rowCount).toBe(0);
+    expect(await auditCount(t.userId, 'pariwar.disaster_decision.recorded')).toBe(1);
+    expect(await auditCount(t.userId, 'pariwar.disaster_decision.recorded_rolled_back')).toBe(1);
+    expect((await td.pool.query(`SELECT 1 FROM pariwar_disaster_decisions WHERE pariwar_id = $1`, [p])).rowCount).toBe(0);
+  });
+
+  it('AC3 — a PROPOSE that fails inside the wrapper (every pre-check passed — the decision live) leaves ⛔ window row and the intent + `_rolled_back` lines', async () => {
+    const p = randomUUID();
+    const c = await cast(p);
+    const d = await liveDecision(p, c.tara, c.tilak);
+    const { scopeTx, faulty, injected } = await faultyScope(p);
+    const request = {
+      scopeTx: faulty,
+      requestContext: { actorId: c.alice.userId, traceId: null },
+      body: proposal(d),
+      params: { pariwarId: p },
+      log: app.log,
+    } as unknown as FastifyRequest;
+    try {
+      await expect(createDisasterWindowHandlers(deps).propose(request)).rejects.toBe(injected);
+    } finally {
+      await closeScopeTx(scopeTx, false);
+    }
+    expect(await auditCount(c.alice.userId, 'pariwar.disaster_window.proposed')).toBe(1);
+    expect(await auditCount(c.alice.userId, 'pariwar.disaster_window.proposed_rolled_back')).toBe(1);
+    expect((await td.pool.query(`SELECT 1 FROM pariwar_disaster_windows WHERE pariwar_id = $1`, [p])).rowCount).toBe(0);
   });
 });

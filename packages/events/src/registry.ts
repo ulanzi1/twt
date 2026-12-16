@@ -870,13 +870,13 @@ export const EVENT_TYPE_REGISTRY = {
   'disaster.declared': {
     type: 'disaster.declared',
     description:
-      '`disaster.declared` on the DISASTER WINDOW stream (stream_id = window_id) (Story 14.1). A disaster window became ACTIVE: a second, DIFFERENT account holding `disaster.declare` confirmed the proposal (two account ids, ⛔ two people). Carries the label, effective_from, expires_at, the monthly claim cap, both signers and the windows it superseded. ⛔ Money; the window can only HOLD BACK a committable claim at the cycle-freeze commit. Consumers decide "active?" from getActiveDisasterWindow(at), ⛔ this stream. Emitted by the Story 14.1 confirm route (POST /api/v1/p/:pariwarId/admin/disaster-windows/:windowId/confirm).',
+      '`disaster.declared` on the DISASTER WINDOW stream (stream_id = window_id) (Story 14.1). A disaster window became ACTIVE on a recorded decision: a second, DIFFERENT Pariwar Admin account confirmed the proposal (two account ids, ⛔ two people), resting on a live Trustee Panel decision recorded by one trustee account and confirmed by another (Story 14.1a — PQ4 B). Carries the label, effective_from, expires_at, the monthly claim cap, both signers, the windows it superseded and (Story 14.1a, additive) the decision_id. ⛔ Money; the window can only HOLD BACK a committable claim at the cycle-freeze commit. Consumers decide "active?" from getActiveDisasterWindow(at), ⛔ this stream. Emitted by the Story 14.1 confirm route (POST /api/v1/p/:pariwarId/admin/disaster-windows/:windowId/confirm).',
     schema: disasterWindow.DisasterDeclaredPayloadSchema,
   },
   'disaster.ended': {
     type: 'disaster.ended',
     description:
-      '`disaster.ended` on the DISASTER WINDOW stream (stream_id = window_id) (Story 14.1). A window\'s end was set or moved earlier: `ended_early` (one holder + a reason), `superseded` (a successor confirmed; `ended_at` may be in the FUTURE) or `expired` (closed at its expires_at by the next confirm or end — ARRIVAL ⛔ the instant). The stream\'s last disaster.ended is the one in force. Emitted by the Story 14.1 confirm and end routes (POST …/disaster-windows/:windowId/confirm, …/end).',
+      '`disaster.ended` on the DISASTER WINDOW stream (stream_id = window_id) (Story 14.1). A window\'s end was set or moved earlier: `ended_early` (Story 14.1a: TWO different Pariwar Admin accounts — one proposed the end with a reason, `end_proposed_by`; the other confirmed it, `ended_by`), `superseded` (a successor confirmed; `ended_at` may be in the FUTURE) or `expired` (closed at its expires_at by the next confirm or end confirmation — ARRIVAL ⛔ the instant). The stream\'s last disaster.ended is the one in force. Emitted by the Story 14.1 confirm route (POST …/disaster-windows/:windowId/confirm) and the Story 14.1a end confirmation (POST …/disaster-windows/end-proposals/:proposalId/confirm).',
     schema: disasterWindow.DisasterEndedPayloadSchema,
   },
 } as const satisfies Readonly<Record<string, EventTypeRegistryEntry>>;

@@ -80,6 +80,14 @@ const MEMBER_RESTORE_TERMINATED = permissionKey('member.restore_terminated');
 const MEMBER_MODERATION_APPEAL_DECIDE = permissionKey('member.decide_moderation_appeal');
 /** Story 11b.4 (`2026-10-24-398` MA7, `-391` Confirm 1 A) — the family memorial's review, held by `trustee_panel`. */
 const MEMORIAL_REVIEW = permissionKey('memorial.review');
+/**
+ * Story 14.1a (PQ4 B — Decision `2026-12-16-595` item 5, Trustee-ratified; author-commit `-598`): the Panel DECIDES and RECORDS the
+ * pacing decision (`trustee_panel` — DL2 "D-two": one trustee records, another confirms), two Pariwar Admins CARRY IT OUT and end it
+ * (`pariwar_admin` — DL11 A). Holding a key only admits the routes: the domain (and the 0240 triggers) let an account act only through
+ * a grant of THAT role at THAT Pariwar, so a `super_admin` — which derives both keys — signs and records nothing.
+ */
+const DISASTER_DECLARE = permissionKey('disaster.declare');
+const DISASTER_RECORD_DECISION = permissionKey('disaster.record_decision');
 // Story 11b.4a (`2026-10-27-412` MP6) — the helpline's take-down of a family memorial at the nominee's request.
 const MEMORIAL_TAKEDOWN = permissionKey('memorial.takedown');
 // Story 10.21 — the off-portal DPDPA data-rights FULFILMENT key (pariwar-dimension). Filing a request
@@ -601,6 +609,10 @@ export const defaultRoleBundles: readonly RoleBundle[] = [
       // dimension moves with the caller); reveal the member's number to arrange it (`-502` Q3 B).
       MEMBER_VALIDATE_IDENTITY,
       MEMBER_REVEAL_MOBILE_FOR_IDENTITY_CHECK,
+      // ⭐ Story 14.1a (PQ4 B, `-595` item 5: "two Pariwar Admins then carry it out; ending also takes two") — propose / confirm a
+      // pacing window on a recorded Panel decision, and propose / confirm / withdraw its early end (DL11 A). ⛔ Record a decision: the
+      // carriers never record what they carry out (DL2).
+      DISASTER_DECLARE,
     ],
     scopeCeiling: 'pariwar',
   },
@@ -1029,6 +1041,11 @@ export const defaultRoleBundles: readonly RoleBundle[] = [
       // (`-096` cl. 4) — the note says so.
       FIELD_WORKER_HEAR_ENDING_APPEAL_AS_PANEL,
       FIELD_WORKER_READ_ENDING_APPEALS,
+      // ⭐ Story 14.1a (PQ4 B, `-595` item 5: "The Panel decides and records it"; DL2 "D-two", BigDev 2026-12-16 — the Panel records
+      // its OWN decision so no window waits on an engineer) — `disaster.record_decision`, and this bundle is its ONLY holder (+ derived
+      // super_admin, which the domain refuses: a decision is recorded, confirmed, withdrawn or revoked only through a `trustee_panel`
+      // grant at the Pariwar). ⛔ `disaster.declare`: a trustee never signs a window resting on the Panel's decision (N3).
+      DISASTER_RECORD_DECISION,
     ],
     scopeCeiling: 'pariwar',
   },

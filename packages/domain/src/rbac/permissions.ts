@@ -1000,7 +1000,20 @@ export function permissionKey(value: string): PermissionKey {
 // throttles — a different act; its holders are a found fact, `-305` §1 (c), ⛔ authority over a new act), ⛔
 // `pariwar.declare_degraded_mode` (degraded infrastructure, one signer — a different posture). 70 / 105 READ LIVE at `8edd47c2`.
 // `defaultRoleBundles` stays 13 — ⛔ no new role.
-export const PERMISSION_CATALOG_VERSION = 71 as const;
+// ⭐ (14.1 — the holder line above is SUPERSEDED by Story 14.1a, recorded here rather than edited: `pariwar_admin` now holds the key.)
+//
+// ⭐ Story 14.1a (PQ4 B — Decision `2026-12-16-595` item 5, Trustee-ratified: "The Panel decides and records it; two Pariwar Admins then
+// carry it out; ending also takes two"; the build in the AUTHOR-COMMIT `2026-12-16-598`, BigDev — DL2 "D-two", DL11 A) — 71 → 72 in ONE
+// bump for TWO capability-model changes (the model moves "WHEN A NEW ROLE CAN HOLD AN EXISTING KEY" — roster Row 70 (b)): (1) the
+// EXISTING `disaster.declare` is granted to `pariwar_admin` (pariwar dimension) — propose / confirm a pacing window on a recorded
+// decision, and propose / confirm / withdraw its early end; (2) ONE new key (106 → 107): `disaster.record_decision` — record, confirm (a
+// DIFFERENT trustee account), withdraw and revoke the Panel's decision; `trustee_panel` (pariwar dimension) (+ derived super_admin).
+// Holding a key only ADMITS the routes: the domain (and the 0240 triggers) let an account sign only through a `pariwar_admin` grant at
+// that Pariwar, and record only through a `trustee_panel` grant — a `super_admin` derives both keys and does neither. This REPLACES
+// `-594` DL7 (b)'s "Super Admin only" interim BY NAME (`-595` item 7). REUSE CHECK — ⛔ `disaster.declare` for the record (the recorder
+// and the carrier would collapse into one — DL2 B), ⛔ `memorial.review` (a different act). 71 / 106 READ LIVE at `32161a84`.
+// `defaultRoleBundles` stays 13 — ⛔ no new role.
+export const PERMISSION_CATALOG_VERSION = 72 as const;
 
 /**
  * The grounded v1 seed keys (architecture + epic + PRD references only — see file
@@ -1714,9 +1727,14 @@ export const SEED_PERMISSION_KEYS = [
   // counts page — `pariwar_admin` + `district_admin` (own district) (+ derived super_admin). Appended at the END — ⛔ a reorder.
   'field_worker.read_brought_in',
   'field_worker.read_brought_in_counts',
-  // Story 14.1 (`2026-12-15-594` items 5, 7) — propose / confirm / withdraw / end a disaster window. pariwar-dimension; ⛔ role bundle
-  // (only the derived super_admin until PQ4 is ruled). Appended at the END — ⛔ a reorder.
+  // Story 14.1 (`2026-12-15-594` items 5, 7) — propose / confirm / withdraw a pacing window. pariwar-dimension. Story 14.1a (`-595`
+  // item 5, PQ4 B; `-598`): held by `pariwar_admin` (+ derived super_admin) — the window rests on a recorded Panel decision and its early
+  // end takes two accounts (end proposals). Appended at the END — ⛔ a reorder.
   'disaster.declare',
+  // Story 14.1a (`-595` item 5, PQ4 B: "The Panel decides and records it"; `-598` DL2 "D-two") — record / confirm (a DIFFERENT trustee) /
+  // withdraw / revoke the Trustee Panel's pacing decision. pariwar-dimension; `trustee_panel` (+ derived super_admin, refused by the
+  // domain). Appended at the END — ⛔ a reorder.
+  'disaster.record_decision',
 ] as const;
 
 /** The literal union of the v1 seed keys (extends per-epic as keys are added). */

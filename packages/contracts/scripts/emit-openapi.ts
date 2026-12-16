@@ -218,11 +218,17 @@ const {
   DegradedBridgeSmsSwitchResponse,
   DegradedBridgeSmsSwitchSetRequest,
 } = await import('../src/degraded-mode/index.js');
-// Story 14.1 — the disaster-window admin DTOs (disaster.declare; propose / confirm / withdraw / end + the reads).
+// Story 14.1 — the disaster-window admin DTOs (disaster.declare; propose / confirm / withdraw + the reads). Story 14.1a — the Trustee
+// Panel's recorded decision (disaster.record_decision) and the two-account end proposals; the one-holder end is removed.
 const {
   DisasterWindowProposeRequest,
-  DisasterWindowEndRequest,
+  DisasterWindowEndProposeRequest,
   DisasterWindowResponse,
+  DisasterDecisionRecordRequest,
+  DisasterDecisionRevokeRequest,
+  DisasterDecisionResponse,
+  DisasterDecisionListQuery,
+  DisasterDecisionListResponse,
   DisasterWindowListQuery,
   DisasterWindowListResponse,
   DisasterWindowActiveQuery,
@@ -2302,7 +2308,11 @@ registry.registerPath({
 // ── Story 14.1 — the disaster window (FR-98; Decision `2026-12-15-594`) ──
 const disasterWindowComponents = {
   DisasterWindowProposeRequest: DisasterWindowProposeRequest.openapi('DisasterWindowProposeRequest'),
-  DisasterWindowEndRequest: DisasterWindowEndRequest.openapi('DisasterWindowEndRequest'),
+  DisasterWindowEndProposeRequest: DisasterWindowEndProposeRequest.openapi('DisasterWindowEndProposeRequest'),
+  DisasterDecisionRecordRequest: DisasterDecisionRecordRequest.openapi('DisasterDecisionRecordRequest'),
+  DisasterDecisionRevokeRequest: DisasterDecisionRevokeRequest.openapi('DisasterDecisionRevokeRequest'),
+  DisasterDecisionResponse: DisasterDecisionResponse.openapi('DisasterDecisionResponse'),
+  DisasterDecisionListResponse: DisasterDecisionListResponse.openapi('DisasterDecisionListResponse'),
   DisasterWindowResponse: DisasterWindowResponse.openapi('DisasterWindowResponse'),
   DisasterWindowListResponse: DisasterWindowListResponse.openapi('DisasterWindowListResponse'),
   DisasterWindowActiveListResponse: DisasterWindowActiveListResponse.openapi('DisasterWindowActiveListResponse'),
@@ -2310,21 +2320,33 @@ const disasterWindowComponents = {
 const disasterWindowTags = ['disaster-window'];
 const disasterWindowParams = z.object({ pariwarId: z.string().uuid() });
 const disasterWindowIdParams = z.object({ pariwarId: z.string().uuid(), windowId: z.string().uuid() });
+const disasterEndProposalParams = z.object({ pariwarId: z.string().uuid(), proposalId: z.string().uuid() });
+const disasterDecisionIdParams = z.object({ pariwarId: z.string().uuid(), decisionId: z.string().uuid() });
 const disasterWindowAuth = errorResponse('Authentication required');
-const disasterWindowForbidden = errorResponse('Forbidden — requires disaster.declare at pariwar scope (only super_admin until the Trustee Panel rules) and a fresh step-up');
+// Story 14.1a — the key is held by `pariwar_admin` (+ derived super_admin); only a pariwar_admin GRANT at the Pariwar lets an account
+// SIGN (a super_admin is refused with a 409, ⛔ a 403 — it holds the key).
+const disasterWindowForbidden = errorResponse('Forbidden — requires disaster.declare at pariwar scope (held by Pariwar Admins) and a fresh step-up');
+const disasterDecisionForbidden = errorResponse('Forbidden — requires disaster.record_decision at pariwar scope (held by the Trustee Panel) and a fresh step-up');
+const disasterSignerConflicts =
+  'the decision is not in force (disaster_decision.not_live), the signer recorded or confirmed it (disaster_window.recorder_cannot_sign), ' +
+  'the signer holds no Pariwar Admin grant here (not_pariwar_admin), the cap is above the decision (cap_exceeds_decision), the window ' +
+  'would outlast it (outlasts_decision), or it already rests another window (decision_already_used)';
 const disasterWindowInvariant =
   'A disaster window only paces the cycle-freeze commit: under it the commit takes at most N approved claims per IST month and ' +
   'the rest stay approved for a later commit. By design it does not approve a claim, skip a check, touch an amount or turn off an ' +
   'audit line (a CI gate scans the code for a window reaching any of these; the live-DB property spec executes it for the commit). ' +
-  'Requires disaster.declare at pariwar scope and a fresh step-up (disaster_window_declare). Audited.';
+  'Requires disaster.declare at pariwar scope and a fresh step-up (disaster_window_declare). Audited. ' +
+  'Every window rests on a recorded Trustee Panel decision (recorded by one trustee account, confirmed by another) and is signed by two ' +
+  'different Pariwar Admin accounts, neither of whom recorded or confirmed that decision; ending it early also takes two accounts.';
 
 registry.registerPath({
   method: 'post',
   path: '/api/v1/p/{pariwarId}/admin/disaster-windows',
   summary: 'Propose a disaster window (the first of two signatures; audited)',
   description:
-    'Proposes a window: a label, effective_from (now − 5 min … now + 30 days; defaults to now), 1–12 months, a monthly claim cap ' +
-    '(1–500) and a reason. It is NOT active until a DIFFERENT account confirms it. One pending proposal per Pariwar; a proposal ' +
+    'Proposes a window on a LIVE recorded Panel decision (decision_id): a label, effective_from (now − 5 min … now + 30 days; defaults to ' +
+    'now), 1–12 months ending within the decision\'s period, a monthly claim cap (1 … the decision\'s cap) and a reason. One decision ' +
+    'rests one window. It is NOT active until a DIFFERENT account confirms it. One pending proposal per Pariwar; a proposal ' +
     'unconfirmed after 7 days can no longer be confirmed. ' + disasterWindowInvariant,
   tags: disasterWindowTags,
   request: { params: disasterWindowParams, body: { content: jsonOf(disasterWindowComponents.DisasterWindowProposeRequest), required: true } },
@@ -2333,7 +2355,7 @@ registry.registerPath({
     400: errorResponse('A field is out of range (disaster_window.invalid)'),
     401: disasterWindowAuth,
     403: disasterWindowForbidden,
-    409: errorResponse('A proposal is already pending (disaster_window.pending_exists), or the signed-in admin has no display name (disaster_window.display_name_missing)'),
+    409: errorResponse(`A proposal is already pending (disaster_window.pending_exists), the signed-in admin has no display name (disaster_window.display_name_missing), ${disasterSignerConflicts}`),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 
@@ -2342,7 +2364,7 @@ registry.registerPath({
   path: '/api/v1/p/{pariwarId}/admin/disaster-windows/{windowId}/confirm',
   summary: 'Confirm a proposed disaster window by a different account (activates it; audited)',
   description:
-    'The second signature — the window becomes active. The database refuses a second signature by the same account. Any window ' +
+    'The second signature — the window becomes active, if its decision is still in force at this instant. The database refuses a second signature by the same account. Any window ' +
     'still running at the new start is ended then (superseded), so at most one window applies at any instant. ' + disasterWindowInvariant,
   tags: disasterWindowTags,
   request: { params: disasterWindowIdParams },
@@ -2351,7 +2373,7 @@ registry.registerPath({
     401: disasterWindowAuth,
     403: disasterWindowForbidden,
     404: errorResponse('No such window in this Pariwar'),
-    409: errorResponse('Same signer (disaster_window.same_signer), not pending (not_pending), the proposal is stale (proposal_stale), or the signed-in admin has no display name (display_name_missing)'),
+    409: errorResponse(`Same signer (disaster_window.same_signer), not pending (not_pending), the proposal is stale (proposal_stale), the signed-in admin has no display name (display_name_missing), ${disasterSignerConflicts}`),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 
@@ -2371,22 +2393,125 @@ registry.registerPath({
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 
+// Story 14.1a (DL8 A) — the one-holder `POST …/{windowId}/end` is REMOVED; an early end is the two-account end below.
 registry.registerPath({
   method: 'post',
-  path: '/api/v1/p/{pariwarId}/admin/disaster-windows/{windowId}/end',
-  summary: 'End an active disaster window early (one holder + a reason; audited)',
+  path: '/api/v1/p/{pariwarId}/admin/disaster-windows/{windowId}/end-proposals',
+  summary: 'Propose to end an active disaster window early (the first of two accounts; audited)',
   description:
-    'Ends a confirmed window now (one holder and a reason — the Trustee Panel has ruled that ending takes two accounts; not built yet). A window whose end is ' +
+    'Proposes the early end of a confirmed window, with a reason. The window KEEPS pacing until a DIFFERENT Pariwar Admin account ' +
+    'confirms the proposal. One open proposal per window; an unconfirmed proposal goes stale after 7 days. A window whose end is ' +
     'already set (ended, or scheduled by a successor) is refused. ' + disasterWindowInvariant,
   tags: disasterWindowTags,
-  request: { params: disasterWindowIdParams, body: { content: jsonOf(disasterWindowComponents.DisasterWindowEndRequest), required: true } },
+  request: { params: disasterWindowIdParams, body: { content: jsonOf(disasterWindowComponents.DisasterWindowEndProposeRequest), required: true } },
   responses: {
-    200: { description: 'Ended', content: jsonOf(disasterWindowComponents.DisasterWindowResponse) },
-    400: errorResponse('The reason is out of range'),
+    200: { description: 'Proposed — the window, with its open end proposal', content: jsonOf(disasterWindowComponents.DisasterWindowResponse) },
+    400: errorResponse('The reason is out of range (disaster_window.invalid)'),
     401: disasterWindowAuth,
     403: disasterWindowForbidden,
     404: errorResponse('No such window in this Pariwar'),
-    409: errorResponse('Not active (disaster_window.not_active), its end is already set (already_ended), or the signed-in admin has no display name (display_name_missing)'),
+    409: errorResponse('Not active (disaster_window.not_active), its end is already set (already_ended), an end is already proposed (end_pending_exists), the signer holds no Pariwar Admin grant here (not_pariwar_admin), or the signed-in admin has no display name (display_name_missing)'),
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/p/{pariwarId}/admin/disaster-windows/end-proposals/{proposalId}/confirm',
+  summary: 'Confirm the early end of a disaster window by a different account (ends it; audited)',
+  description:
+    'The second account — the window ends now (ended_early, the proposer\'s reason as its note), or, if it already ran past its ' +
+    'expiry, is closed expired. The database refuses a confirmation by the account that proposed it. ' + disasterWindowInvariant,
+  tags: disasterWindowTags,
+  request: { params: disasterEndProposalParams },
+  responses: {
+    200: { description: 'Ended', content: jsonOf(disasterWindowComponents.DisasterWindowResponse) },
+    401: disasterWindowAuth,
+    403: disasterWindowForbidden,
+    404: errorResponse('No such end proposal in this Pariwar (disaster_window.end_proposal_not_found)'),
+    409: errorResponse('Same account as the proposer (disaster_window.end_same_signer), no longer open (end_not_open), stale (end_proposal_stale), the window not endable (not_active / already_ended), not a Pariwar Admin here (not_pariwar_admin), or no display name (display_name_missing)'),
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/p/{pariwarId}/admin/disaster-windows/end-proposals/{proposalId}/withdraw',
+  summary: 'Withdraw an open proposal to end a disaster window (audited)',
+  description: 'Any Pariwar Admin account of the Pariwar, the proposer included. ' + disasterWindowInvariant,
+  tags: disasterWindowTags,
+  request: { params: disasterEndProposalParams },
+  responses: {
+    200: { description: 'Withdrawn — the window, still in force', content: jsonOf(disasterWindowComponents.DisasterWindowResponse) },
+    401: disasterWindowAuth,
+    403: disasterWindowForbidden,
+    404: errorResponse('No such end proposal in this Pariwar (disaster_window.end_proposal_not_found)'),
+    409: errorResponse('No longer open (disaster_window.end_not_open), the window not endable, not a Pariwar Admin here (not_pariwar_admin), or no display name (display_name_missing)'),
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+
+// ── Story 14.1a — the Trustee Panel's recorded decision (PQ4 B, `-595` item 5: "The Panel decides and records it"; `-598` DL2 "D-two") ──
+const disasterDecisionNote =
+  'The Trustee Panel records its own decision: one trustee account records it and ANOTHER confirms it; only a confirmed decision, ' +
+  'inside its dates and not revoked, is in force. Requires disaster.record_decision at pariwar scope (the Trustee Panel) and a fresh ' +
+  'step-up (disaster_window_declare); a Super Admin holds the key but is refused (409 disaster_decision.not_trustee). Audited.';
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/p/{pariwarId}/admin/disaster-decisions',
+  summary: 'Record a Trustee Panel decision a disaster window can rest on (the first of two trustees; audited)',
+  description:
+    'Records the Panel\'s decision: its own reference (1–64), the most families a month (1–500), the dates it holds (valid_until at most ' +
+    '30 days and 12 months after valid_from) and a summary (10–2000). Pending until another trustee confirms it; unconfirmed after 7 ' +
+    'days it can no longer be confirmed. ' + disasterDecisionNote,
+  tags: disasterWindowTags,
+  request: { params: disasterWindowParams, body: { content: jsonOf(disasterWindowComponents.DisasterDecisionRecordRequest), required: true } },
+  responses: {
+    200: { description: 'Recorded (pending)', content: jsonOf(disasterWindowComponents.DisasterDecisionResponse) },
+    400: errorResponse('A field is out of range (disaster_decision.invalid)'),
+    401: disasterWindowAuth,
+    403: disasterDecisionForbidden,
+    409: errorResponse('Not a Trustee Panel account here (disaster_decision.not_trustee), the reference is already recorded (duplicate_ref), or no display name (disaster_window.display_name_missing)'),
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+
+for (const [verb, summary, description, ok, conflicts] of [
+  ['confirm', 'Confirm a recorded Panel decision by a different trustee (it comes into force; audited)', 'The second trustee.', 'Confirmed', 'Self-confirm (disaster_decision.self_confirm), not pending (not_pending), stale (stale), not a trustee here (not_trustee), or no display name'],
+  ['withdraw', 'Withdraw a pending Panel decision (audited)', 'Any trustee of the Pariwar.', 'Withdrawn', 'Not pending (disaster_decision.not_pending), not a trustee here (not_trustee), or no display name'],
+  ['revoke', 'Revoke a confirmed Panel decision (audited)', 'One trustee, with a reason (10–2000). It stops NEW windows resting on it — a window already in force is ended by two Pariwar Admin accounts.', 'Revoked', 'Not a confirmed, un-revoked decision (disaster_decision.not_revocable), not a trustee here (not_trustee), or no display name'],
+] as const) {
+  registry.registerPath({
+    method: 'post',
+    path: `/api/v1/p/{pariwarId}/admin/disaster-decisions/{decisionId}/${verb}`,
+    summary,
+    description: `${description} ${disasterDecisionNote}`,
+    tags: disasterWindowTags,
+    request:
+      verb === 'revoke'
+        ? { params: disasterDecisionIdParams, body: { content: jsonOf(disasterWindowComponents.DisasterDecisionRevokeRequest), required: true } }
+        : { params: disasterDecisionIdParams },
+    responses: {
+      200: { description: ok, content: jsonOf(disasterWindowComponents.DisasterDecisionResponse) },
+      ...(verb === 'revoke' ? { 400: errorResponse('The reason is out of range (disaster_decision.invalid)') } : {}),
+      401: disasterWindowAuth,
+      403: disasterDecisionForbidden,
+      404: errorResponse('No such decision in this Pariwar (disaster_decision.not_found)'),
+      409: errorResponse(conflicts),
+    } as Parameters<typeof registry.registerPath>[0]['responses'],
+  });
+}
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/p/{pariwarId}/admin/disaster-decisions',
+  summary: 'List the Pariwar\'s recorded Panel decisions (newest first; bounded)',
+  description:
+    'Every recorded decision with its status, and `available_decision_ids` — the decisions a window can rest on now (in force, and ' +
+    'resting no other window). Requires disaster.declare OR disaster.record_decision at pariwar scope.',
+  tags: disasterWindowTags,
+  request: { params: disasterWindowParams, query: DisasterDecisionListQuery },
+  responses: {
+    200: { description: 'The decisions', content: jsonOf(disasterWindowComponents.DisasterDecisionListResponse) },
+    401: disasterWindowAuth,
+    403: errorResponse('Forbidden — requires disaster.declare or disaster.record_decision at pariwar scope'),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 

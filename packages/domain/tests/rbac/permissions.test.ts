@@ -278,9 +278,14 @@ describe('PERMISSION_CATALOG', () => {
     // 71 at Story 14.1 +1 (disaster.declare — ⛔ role bundle: only the derived super_admin until the Panel rules PQ0–PQ4 (DL7 (b));
     // pariwar dimension: propose / confirm (a different account) / withdraw / end a disaster window; `2026-12-15-594` items 5, 7; 105 -> 106
     // keys. Reuse-check: not cycle.freeze (the throttled commit), not pariwar.declare_degraded_mode. 70 / 105 READ LIVE at 8edd47c2).
-    expect(PERMISSION_CATALOG_VERSION).toBe(71);
+    // 72 at Story 14.1a +1 (disaster.record_decision — trustee_panel (+ derived super_admin, refused by the domain), pariwar dimension:
+    // record / confirm (a different trustee) / withdraw / revoke the Panel's pacing decision; AND disaster.declare granted to
+    // pariwar_admin — ONE bump for the two (a new role holding an existing key moves the model); `2026-12-16-595` item 5 (PQ4 B),
+    // `-598` DL2 "D-two" / DL11 A; 106 -> 107 keys. Reuse-check: not disaster.declare (the recorder and the carrier would collapse),
+    // not memorial.review. 71 / 106 READ LIVE at 32161a84).
+    expect(PERMISSION_CATALOG_VERSION).toBe(72);
     expect(PERMISSION_CATALOG.catalogVersion).toBe(PERMISSION_CATALOG_VERSION);
-    expect(PERMISSION_CATALOG.keys).toHaveLength(106);
+    expect(PERMISSION_CATALOG.keys).toHaveLength(107);
     expect([...PERMISSION_CATALOG.keys].sort()).toEqual(
       [...SEED_PERMISSION_KEYS].sort(),
     );

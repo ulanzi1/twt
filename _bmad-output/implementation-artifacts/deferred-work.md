@@ -4,6 +4,13 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Story 14.1a LANDED (2026-12-17, PR #400, `32161a84..148ebf90`, fast-forward, 19 commits, SHAs unchanged; merged 2026-12-16 19:42:35Z by `ulanzi1`; `ci.yml` on the PR tip: run `49877144003`, 43/43 on attempt 1; `main` run `49887726371` on the landed tip: 43/43 on attempt 1; `code-escrow-mirror` red on that push, as on every push to `main`; ⛔ the `scripts/land.sh 400` invocation and BigDev's landing instruction are not attested in the record) — what it closes, and what it does not
+
+- **Closed by Story 14.1a at landing:** `14.1-P-1` — **Closed by Story 14.1a at landing** for the grant (`disaster.declare` to `pariwar_admin`; `disaster.record_decision` minted for `trustee_panel`; catalog 71 → 72), the recorded-decision check (migration `0240`, checked by the database for every actor) and the two-account end. `14.1-CR2-W2` — the END half **Closed by Story 14.1a at landing** (`DisasterWindowEndProposal` names the proposer AND the confirmer); the WITHDRAW half **not addressed** (a window's withdrawal still records only an actor id).
+- **The DL3 reading:** the Panel answered the end-reading note — `-597` Q1 A, the reading the build rests on (DL3 A) — so no new deferred entry and no roster row carry DL3 B or C; `14.1-P-1` is not reopened.
+- **Unchanged, NOT closed:** `14.1-P-2` (the family's five-step line, *Document needed*, the word *request for support* — roster Row 69); `14.1-CR3-W1` and C5 (the session exposes `nationalGrants` only) — each carries its *Not addressed by 14.1a* line; `14.1a-CR3-W1` (one shared `endReason` on the windows page); `14.1-CR1-W1`, `14.1-CR2-W1`, `14.1-R2-W1`; roster Row 68 legs (a)'s PQ2 part, (b), (c) (admin step-up, R4) and (e) (DR's and KB's Trustee Panel accounts); the story's Task 0.4 (the Niyamavali read — NOT DONE, un-attested, owed).
+- **Not a go-live:** merge ≠ go-live ([[project_not_in_production_merge_is_not_golive]]); no window can be declared in production.
+
 ## Story 14.1 LANDED (2026-12-16, PR #399, `8edd47c2..c4d45670`, fast-forward, 34 commits, SHAs unchanged, `scripts/land.sh 399` (BigDev: "land 14.1"); `ci.yml` on the PR tip: run `49753457023`, 43/43 on attempt 1; `main` run `49760216745` on the landed tip: 43/43 on attempt 1; `code-escrow-mirror` red on that push, as on every push to `main`) — what it closes, and what it does not
 
 - **Closed by Story 14.1 at landing:** `14.1-P-3` (the "INTERIM" wording on the PQ0 / PQ1 / PQ3 build) — **Closed by [edit]** (`0f1af68b`, comments / the admin intro line / the README table / the OpenAPI prose; behaviour unchanged), landed with the story.

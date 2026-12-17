@@ -4,6 +4,16 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Story 14.6 LANDED (2026-12-17, PR #402, `b734f382..2598abba`, fast-forward, 10 commits, SHAs unchanged; merged 2026-12-17 11:54:28Z (17:24 IST) by `ulanzi1`; `ci.yml` on the PR tip: run `50040501466`, 43/43 on attempt 1 — the live-DB legs included; `main` run `50046794207` on the landed tip: **attempt 1 RED** (`test` — `packages/platform-adapters` `adapters.test.ts`, the GCS `getBytes` leg, `Test timed out in 5000ms`: the flake recorded since 2026-12-02), **attempt 2 RED** (`test` — `apps/mobile` `tests/unit/field-worker-people-render.test.ts`, the *offline* legs, 2 tests, the loading skeleton still showing where the error line was expected: ⛔ previously recorded), **attempt 3 GREEN 43/43** — each attempt re-ran the failed `test` job only; ⛔ either package is in the diff (`git diff --stat b734f382..2598abba -- packages/platform-adapters apps/mobile` is empty), and both files pass locally on the landed tree (8/8 and 36/36); `code-escrow-mirror` red on that push (run `50046794201`, `MIRROR_DESTINATION_URL is unset`), as on every push to `main`; `scripts/land.sh 402` run by the session on BigDev's instruction (*"apply every patches theb open pr, watch github ci then land it and push the records"*), after a dry run of all five checks)
+
+- **Closed by Story 14.6 at landing:** `14.6-CR1-W1` — CLOSED by the round-2 patch `12f26ea7` (the reader's lock-in read now carries an explicit `pariwar_id`; a live leg is red without it). The dev-story section below lists what the build itself closed; ⛔ anything else.
+- **Landed and STILL OPEN:** `14.6-D-1` (the three questions the accident benefit owes against the back-prove's neutral facts — the accident-assistance design's); `14.6-CR1-W2` (the DigiLocker `callback` has no member-state check; V survives it only because both providers return `aadhaar_kyc` — re-trigger: a third provider or a mapper change); `14.6-CR1-W3` (an erased member is still answerable — PRD OQ-17's ruling re-pins the RTBF tripwire); the 3.13 DL10 undo (its dated line stands); PRD OQ-17 and OQ-18.
+- **Unchanged, NOT closed:** Task 0.4 and **0.4b** (the Niyamavali read — un-attested for the `-602` sentence, and BigDev has ⛔ read it or its Hindi); `pnpm ci:local` was ⛔ re-run after the build tip.
+- **A CI observation to carry, not a deferral of this story:** the `apps/mobile` `field-worker-people-render.test.ts` *offline* legs failed once on `main`'s own run at attempt 2 and passed at attempt 3 (and 36/36 locally); the `platform-adapters` GCS `getBytes` timeout is the older recorded flake. Neither package is in this story's diff. If the mobile leg recurs it is a Story 13.x test-timing item, ⛔ 14.6's.
+- **Not a go-live:** merge ≠ go-live; the primitive is dark — no route, contract, OpenAPI entry, permission or screen, and no word a member reads has changed.
+
+---
+
 ## Deferred from: dev-story of 14-6-fr-100-vyawastha-shulk-receipt-back-prove-query.md (2026-12-17, on `story/14-6-vyawastha-shulk-receipt-back-prove-query`, baseline `b734f382`; ⛔ landed) — Decision [`-601`](../../.decision-log.md#decision-2026-12-17-601) (DL1–DL9, H = 24 h)
 
 Closed by Story 14.6 (on the branch; ⛔ landed): the back-prove query, its proof and its pins. **Not met — superseded by `-601`:** the event

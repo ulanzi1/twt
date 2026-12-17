@@ -1,7 +1,8 @@
 # Trustee Panel routing note — 2026-12-17 — disaster windows: what members asked to contribute are told while families' pools are being paced
 
-> **Status: DRAFT 2026-12-17 — ⛔ SENT.** ⏳ BigDev reads the Hindi words below BEFORE this goes out ([[user_bigdev_reads_hindi_member_copy]]);
-> any edit is recorded in Story 14.2's Debug Log and this draft is updated. BigDev sends; the channel and time are recorded when he says it went.
+> **Status: WRITTEN 2026-12-17; BigDev read the Hindi (*"Hindi ok"* — ⛔ edits) and SENT it** (*"note sent"*; the channel and time ⛔ recorded).
+> The text sent is `d603a32b`'s, kept in git — this status line and the RULED block are the only later edits ([[feedback_record_unattested_no_backfill]]).
+> **RULED 2026-12-17 — Q1 A, Q2 A2, Decision `-600`** (see the block below).
 > Raised by our Story 14.2, which carries out FR-98's second promise: *"Member-facing copy explicitly de-emphasizes urgency in disaster windows."*
 > **Two questions, each answerable alone.** ⛔ Member uses the system yet; nothing is live. ⛔ Nothing is blocked: we build now, and no new word
 > reaches a member until you have answered (and our lawyer, a second reviewer and BigDev have read the words — our launch roster, Row 71).
@@ -19,10 +20,17 @@ tell members why families' pools are opening month by month?"*
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-17 — Q1 A, Q2 A2 (Decision [`2026-12-17-600`](../../.decision-log.md#decision-2026-12-17-600))
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new decision id.
-> ⭐ Everything below is then kept **unedited** as the question **as it was put** ([[feedback_supersede_never_reinterpret]]).
+> **By DR and KB (Dhiraj Rahul, Kalpana Bharti), relayed by BigDev — verbatim: *"by DR and KB / Q1 A, Q2 A2"*.**
+> - **Q1 A — every reminder, on the same days, in gentler words.** B and C are ⛔ built; the fourth shape stays ⛔ offered.
+> - **Q2 A2 — the gentler words as put, and the "pools opened month by month" line only in the opening message of a cycle that held at least one
+>   family back** (an in-app notice a Pariwar Admin posts from then). A, B and C are ⛔ built.
+>
+> **What the ruling does ⛔ cover** (`-600` item 5): counsel's review and a second reviewer's (launch roster Row 71 (c), (d)); the day-10 text; the
+> close-of-cycle line shown as ⛔ met; when the words reach members (the follow-up, after Row 71 (a)–(d)). **What it supersedes:** ⛔ ratified text.
+>
+> ⭐ Everything below is kept **unedited** as the question **as it was put** ([[feedback_supersede_never_reinterpret]]).
 
 ---
 

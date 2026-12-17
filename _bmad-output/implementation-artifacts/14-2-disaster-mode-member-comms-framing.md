@@ -141,7 +141,7 @@ is PROPOSED, the Panel's to confirm, ⛔ a told line. If the Panel rules PQ1 B o
 told before a missed contribution counts against their standing: the decision entry that transcribes that ruling replaces this sentence (⛔ an edit
 of `<DEC>`), and the change it needs is built under Row `<ROW>` (a).
 
-**In the member's terms (ONE sentence — PROPOSED, as built under PQ1 A / PQ2 A2):** *"When the Trust is opening families' pools month by month after
+**In the member's terms (ONE sentence — as built under PQ1 A / PQ2 A2, both RULED by the Panel on 2026-12-17, `-600`; the sentence itself is the author's, recorded in `-599`):** *"When the Trust is opening families' pools month by month after
 a disaster, its contribution messages to you use gentler words — but you get every message you would otherwise get, on the same days, with the same
 pool, amount and closing date, and a contribution you miss counts exactly as it always does."*
 
@@ -365,7 +365,7 @@ re-reads it when the text is ready — ⛔ a blocker ([[feedback_record_unattest
   window — a change of what every member reads, so the new everyday heading goes in the PQ2 note as well), AC6 widened, the channel renderer tests
   rewritten; a story-sized change of its own.
 
-## ⏳ PANEL QUESTIONS — PQ1–PQ2 (ONE note, WRITTEN at Task 0.5 from the template, ⛔ sent — BigDev sends; non-blocking for the build)
+## ✅ PANEL QUESTIONS — PQ1–PQ2 — RULED 2026-12-17: PQ1 A, PQ2 A2 (`-600`, Trustee-ratified, DR + KB). The text below is the question as planned; the note `trustee-panel-routing-note-2026-12-17-14-2-member-words-in-a-window.md` is the question as put
 
 - **PQ1 — during a window, does every member still get every contribution reminder (in gentler words), or are some paused?**
   ONE FACT: a contribution a member misses during a disaster still counts against their standing exactly as at any other time — the Panel's own
@@ -521,29 +521,29 @@ it, ⛔ tone-reviewed; it may name a place or a cause), counts families, says "c
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — Preflight (STOP conditions first)** (AC9)
-  - [ ] 0.1 `git fetch origin`; `git merge-base --is-ancestor efbd2b84 HEAD` (footgun #11); `git log efbd2b84..origin/main` — READ every new
+- [ ] **Task 0 — Preflight (STOP conditions first)** (AC9) — 0.1–0.3, 0.5, 0.6 done 2026-12-17 (Debug Log); 0.4 owed
+  - [x] 0.1 `git fetch origin`; `git merge-base --is-ancestor efbd2b84 HEAD` (footgun #11); `git log efbd2b84..origin/main` — READ every new
     decision, routing note and `_bmad-output` diff for a ruling on member words in a window, Row 69's story, or a change to `active.ts`,
     `cycle-freeze-read.ts`, the throttle's commit columns or the gate (footguns #4, #6, #15, #23). READ LIVE: decision top (`<DEC>`), roster top
     (`<ROW>`), `PERMISSION_CATALOG_VERSION` (must stay 72), flags (8), `git worktree list` and every branch's `.decision-log.md` (a peer story can
     take the numbers). ⭐ STOP if a Panel ruling now covers member words in a window — re-plan from it.
-  - [ ] 0.2 Put DL1–DL10 to BigDev (AskUserQuestion, recommended first); record the answers VERBATIM in the Debug Log; re-read N1–N7, the ACs'
+  - [x] 0.2 Put DL1–DL10 to BigDev (AskUserQuestion, recommended first); record the answers VERBATIM in the Debug Log; re-read N1–N7, the ACs'
     [words] split and the Policy meaning against them. Any answer marked *"the Panel's if chosen"* (DL4 C, DL5 B) ⇒ a PQ in the note, ⛔ built.
     DL10 B ⇒ re-plan (it changes every reminder's everyday words — the new heading goes into the PQ2 note). DL8 A ⇒ the [words] legs, Task 2 and
     Task 6.3 land in this story, and Row 68 leg (f) is added in `<DEC>`; DL8 C ⇒ Task 0.6 adds the follow-up row. DL1 B or C ⇒ PQ2 A2 is unbuildable (neither reads `held_claim_ids`):
     drop it from the note and re-word PQ2's ONE FACT.
-  - [ ] 0.3 Put the Hindi table in front of BigDev ([[user_bigdev_reads_hindi_member_copy]]) — EVERY Hindi value beside its English, the wording
+  - [x] 0.3 Put the Hindi table in front of BigDev ([[user_bigdev_reads_hindi_member_copy]]) — EVERY Hindi value beside its English, the wording
     notes, AND the "what a member receives" table (the English frame around the Hindi); record edits verbatim and a dated Row `<ROW>` (b) line.
     ⛔ Write "Hindi reviewed" before they have read it. Any edit re-runs AC5 (b)'s assertions (⛔ `{date}` in a subject; ⛔ "Trust's support";
     ⛔ thanks).
   - [ ] 0.4 Niyamavali: if BigDev says the text is now ready, re-read §3.1 R7(G), §3.3, §1.2, §1.3, §4.5 and update the Policy meaning's check line;
     else leave it as the dated draft read (⛔ backfill).
-  - [ ] 0.5 WRITE the Panel note `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-<dd>-14-2-member-words-in-a-window.md` from the
+  - [x] 0.5 WRITE the Panel note `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-<dd>-14-2-member-words-in-a-window.md` from the
     TEMPLATE (plain question, ONE fact, options with honest costs, stakes, trust section, plain English, THEN evidence E1–E4 with re-run commands).
     Its "Blocked" / "If nothing is decided" lines say what DL8 decided: under C, ⛔ window waits on the note; under A, the first real window waits
     on Row 71. The evidence shows the reminder audience (G20), the epic's unmet close-of-cycle line (DL5) and UX Principle #4's *"no penalties under
     grief"* (family-scoped). ⛔ Send it — BigDev sends ([[feedback_shown_to_panel_means_sent]]).
-  - [ ] 0.6 Governance commits FIRST, on the story branch: decision `<DEC>`; roster Row `<ROW>` (+ Row 68 leg (f) under DL8 A only); under DL8 C a
+  - [x] 0.6 Governance commits FIRST, on the story branch: decision `<DEC>`; roster Row `<ROW>` (+ Row 68 leg (f) under DL8 A only); under DL8 C a
     `backlog` sprint row for the words follow-up (key minted in `<DEC>`); the note. ⚠ `.decision-log.md` is newest-first — prepend; if the write is
     refused, ask once ([[project_decision_log_writes_user_inserted]]).
 - [ ] **Task 1 — the template registry** (AC5 (a), AC3)
@@ -770,6 +770,25 @@ Name what each green proves and what it does ⛔ ([[feedback_gate_scope_semantic
 
 ### Debug Log References
 
+- **Task 0.2 — DL1–DL10 answered (BigDev, 2026-12-17, verbatim: *"all recommended, prepare note"*):** DL1 A, DL2 A, DL3 A, DL4 A, DL5 A, DL6 A,
+  DL7 A, DL8 C, DL9 A, DL10 A — the v1.2 recommended options, as put in the session's list. ⛔ Recorded as a decision yet (`<DEC>`, Task 0.6).
+  Consequences per Task 0.2: DL8 C ⇒ the [words] legs, Task 2 and Task 6.3 go to the Row 71 follow-up and Row 68 is ⛔ amended; DL1 A ⇒ PQ2 A2
+  stays buildable; ⛔ answer is "the Panel's if chosen".
+- **Task 0.5 — the Panel note DRAFTED (2026-12-17):** `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-17-14-2-member-words-in-a-window.md`
+  (Q1 = PQ1, Q2 = PQ2). Its E4 commands were run once at drafting; one returned EMPTY (a quote-mark mismatch on `-583`) and was fixed. ⏳ Task 0.3
+  (BigDev's Hindi read) is ⛔ done; the note is ⛔ sent.
+- **Task 0.3 — BigDev read the Hindi (2026-12-17), verbatim: *"Hindi ok"*** — the note's words table (Hindi beside English, the "what a member
+  receives" rows in the English frame); ⛔ edits. Roster Row 71 (b) MET by a dated line.
+- **Task 0.5 — the note SENT** (BigDev, 2026-12-17, verbatim: *"note sent"*; the channel and time ⛔ recorded) — the text committed unedited in
+  `d603a32b`.
+- **The Panel RULED (2026-12-17), relayed verbatim: *"by DR and KB / Q1 A, Q2 A2"*** ⇒ Decision `-600` (Trustee-ratified): PQ1 A, PQ2 A2 — the
+  options this story builds; ⛔ change needed beyond the planned build. Roster Row 71 (a) MET.
+- **Task 0.6 — governance committed FIRST:** `d603a32b` — Decisions `-599` (`<DEC>`, author-commit: DL1–DL10 as answered) and `-600`, and the
+  note as sent. Then the records commit: the note's status + RULED block; roster Row 71 (`<ROW>` = 71) and a dated line on Row 68 (⛔ a new
+  leg — DL8 C); sprint row `14-2a-disaster-mode-member-words-switch-on` (`backlog`, the words follow-up); ledger `2026-12-17e`. Numbers re-read
+  live before writing: decision top `-598`, roster top Row 70, ledger top `2026-12-17d`, on every local and remote-tracking branch.
+- **Task 0.4 — ⛔ done:** BigDev has ⛔ said the Niyamavali text is ready; the Policy meaning's check stays the dated draft read (⛔ backfill).
+
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created (2026-12-17, `bmad-create-story 14.2`).
@@ -783,3 +802,4 @@ Name what each green proves and what it does ⛔ ([[feedback_gate_scope_semantic
 | 1.0 | 2026-12-17 | Created by `bmad-create-story 14.2` at `efbd2b84`, in its own worktree. Three read-only research passes (governance; code substrate; planning docs) plus spot-checks of the load-bearing code claims (the cost toggle, the gate's positive control, the everyday copy, the sweep and the child builders, the jobs DB wiring). DL1–DL9 and PQ1–PQ2 PROPOSED; ⛔ code, ⛔ decision entry, ⛔ Panel note, ⛔ roster row yet. |
 | 1.1 | 2026-12-17 | One fresh-context checklist validation (checklist + footgun list + code re-trace), its three criticals spot-checked in the repo before applying; 3 critical / 8 should-fix / 9 low — ALL applied. CRITICAL: (C1) the live-DB leg under `SET ROLE twt_service` could not pass — the group is NOBYPASSRLS on a FORCE-RLS table with `twt_app`-only policies (every "false" leg vacuous) and `withPariwarScope` opens its own connection that cannot see rolled-back fixtures ⇒ AC4 / TR10 / Task 6.2 now model the BYPASSRLS login (`NOLOGIN BYPASSRLS IN ROLE twt_service`, the degraded-bridge AC12 pattern) with a bare-group control and committed fixtures or a client adapter; (C2) `render.ts` wraps every reminder as *"Deadline reminder"* + *"{subject} — due {display}"* (the open 8-8 deferral) — new G19, DL10, TR13; the day-13 / 14 subjects rewritten as single clauses with ⛔ date; a "what a member receives" table; a rendered-body test in AC5; (C3) the continuity line said *"the Trust is supporting"*, which `-583` item 1 rejects (*"Not Trust's support although it's true"*) and the story had half-quoted — reworded to the colleagues' support, `-583` labelled author-commit, an AC5 assertion added. Should-fix: DL9's test callers include `alert-sms-send-live.test.ts` and `apps/api`'s `announcement-channels.spec.ts` (AC6 carve-out); R7(G) is Trustee-ratified (`-080`, `-081`) ⛔ draft; Task 5.1 reads `committed_at` in its own scope under the framing catch; Task 6.1 mocks the framing seam (the harness's `{marker:'db'}` would make AC1 vacuous); `resolveDisasterFraming` takes a `context` for the alarm; the DL6 banner rides PQ2 (conditional on A) and DL4 C is the Panel's; PQ2's one fact states the line can overstate in a quiet window. Low: `-598` DL9 mis-cite → `events.ts` header / `-594` DL8; TR11 fixtures path; TR2's gate gap (templates with `${}`); "is expected" is Hindi-only; `-584` Q3 A / `-589` / `-590` scope stated; Row 68 leg (f) by amendment in `<DEC>` (ALL FIVE → SIX); Row 71 (d) names the ad-hoc copy-review section and Task 8.6 writes the owed row; `14.1-CR3-W1` "considered, ⛔ addressed" (⛔ "not fired"); the positive control's title note. The sprint row is flipped `backlog → ready-for-dev` with the story commit. |
 | 1.2 | 2026-12-17 | Second checklist validation: three fresh-context verifiers (code claims; governance; premise / reachability), their top findings spot-checked in the repo before applying; 3 critical / 11 should-fix / 13 low — ALL applied (BigDev: "all"). CRITICAL: (C1) the reminders reach only members who have NOT given or attested (`resolveReminderSuppressions`, new G20) — v1.1's day-14 "thank you for standing with every family" went only to non-contributors, so DL5 is re-ranked (A: ⛔ close-of-cycle acknowledgement, the epic line recorded as ⛔ met + deferred item (vi); v1.1's day-14 placement now rejected option C), the day-14 words re-written without thanks, PQ1 A's cost corrected, AC5 (b) asserts ⛔ thanks; (C2) Task 6.2's "pool adapter over the test's client" would COMMIT the test transaction (`withPariwarScope` runs BEGIN / COMMIT / release) and `apps/jobs` cannot import the domain fixtures ⇒ the live spec moves to `packages/domain/tests/integration/disaster-window/` (rolled-back tx, the AC12 login shape) and the jobs functions get fake-pool unit tests (AC4, TR3, TR10); (C3) the rendered-body test cannot live in `packages/channels` (it cannot import `apps/jobs`; AC6 freezes it) ⇒ `apps/jobs/tests/` with `render` from `@twt/channels`. SHOULD-FIX: DL1 re-ranked — the cycle-open reads the freeze commit's own `disaster_window_id` / `held_claim_ids` (new G21) through ONE new domain read `getCycleFreezeDisasterHold` in the allowlisted `claim/cycle-freeze-read.ts`, ⛔ a re-derivation at `committed_at` (v1.1's A, now B), which also gives PQ2 a truthful option A2 (the continuity line only when the commit held a family back — now the built option); DL8 re-ranked — new C (recommended): build the reads and the stamping with the registries pointing at the everyday keys, the words in a Row 71 follow-up, Row 68 NOT amended — because A ties the first real window to copy approval (ACs carry a [words] split); the receives table is Hindi-first (G6); the Policy meaning is PROPOSED and replaced by the ruling's own entry, ⛔ at Task 0.2; §0's "the Panel's every time" claim (false — `-417` FS8, `-415`) re-grounded on the disclosure; `-584` Q2 (d) = eight ratified lines, ⛔ a rule; `-584` Q3 A's "renewal" restored; Task 0.1's `⛔ STOP` (inverted) → `⭐ STOP`, the header's double negative re-worded; TR6 (DISPLAY, ⛔ subject, carries `{date}`); the wording (one सहयोग, the house noun पूल, "if you are able" on the ask) with notes for Task 0.3; Task 6.1's mock needs a factory and a `beforeEach` default; TR14 (the `alert-published-producers` 15-line pin). LOW: AC1 / N1 use the real Alert paths, a fixed `deps.now`, Alerts from running the child; N2 / AC5 facts per key; both resolver signatures carry `context`; TR15 (the gate scans tracked files — stage first); the `scheduled` window state in AC3 / AC4; `committed_at` null is ⛔ a path (the read is gone); G16's grep restated; the 12-15 note's "14.2 writes the family words" recorded as moved (`-596` item 5); UX Principle #4 scoped to the family and Emotional Goals #3 quoted whole (a calm countdown is ⛔ forbidden — dropping day 13's rests on FR-98); R7(G) is a member's OWN event; 14.1's invariant quoted; the epic's preserved clauses mapped in AC6; the close-of-cycle tone surface named under DL5 B; "decides nothing" costed; Task 8.5 / 8.6 and TR12 / TR13 re-ordered. NEW (found while applying): `twt_service` holds ⛔ grant on `cycle_freeze_commits`, which the jobs already read (G22 — pre-existing; deferred item (v); the commit-row read is proven as superuser, ⛔ under the login shape). THEN one fresh-context re-validate of this rewrite (the whole file + the diff, every new claim re-traced in code): 0 high / 3 medium / 8 low, all the pass's own, ALL applied — the live spec's ROLE STATE (`throttle.spec.ts` leaves the client on `twt_app`: seed first, `RESET ROLE`, the AC12 SAVEPOINT sequence — else leg (b) passes vacuously under RLS); AC9 (d) pointed at Task 8.6 (now sprint-status) → 8.5; a `⭐` that inverted §0's "⛔ the grief context alone"; AC4's stray TR14; DL6's hold is shown by the commit result (`cycle-freeze-held-count`), ⛔ the preview; DL1 B OR C makes A2 unbuildable; "Row 71 (a)–(d)" ⛔ "Row 71 met" under DL8 C (circular); §0's PQ2 consequence line completed; "Row 71" declared a `<ROW>` forecast; G22's "proven" narrowed to the read's logic; Task 6.1's unit file mocks the domain reads. ⛔ Code, ⛔ decision entry, ⛔ Panel note yet. |
+| 1.3 | 2026-12-17 | Task 0 governance (BigDev): DL1–DL10 answered *"all recommended"*; the Hindi read (*"Hindi ok"*); the Panel note written, SENT (*"note sent"*) and RULED the same day — *"by DR and KB / Q1 A, Q2 A2"*. Committed FIRST as `d603a32b` (Decisions `-599` author-commit and `-600` Trustee-ratified, the note unedited); then the records: the note's status + RULED block, roster Row 71 (legs (a), (b) MET; (c) counsel, (d) tone review, (e) the words landed — open) and a dated line on Row 68 (⛔ new leg — DL8 C), sprint row `14-2a-disaster-mode-member-words-switch-on` (`backlog`), ledger `2026-12-17e`. Tasks 0.1–0.3, 0.5, 0.6 [x]; 0.4 (Niyamavali) owed. The PQ heading and the Policy meaning's label say RULED; ⛔ other text changed — the build is the planned PQ1 A / PQ2 A2. ⛔ Code. |

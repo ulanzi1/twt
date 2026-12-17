@@ -10,6 +10,9 @@ export * from './alert.js';
 // resolution only; the Epic 5 renderers stay pure functions of the frozen payload. Same posture as
 // alert.ts — internal queue seam, NO `.openapi()` registration.
 export * from './contribution-loop-templates.js';
+// Story 14.2 — the disaster-mode template-key registries the contribution-loop producers pick while a window is in force (words
+// only; under DL8 C every entry is the everyday key until the words follow-up). Same posture: NO `.openapi()` registration.
+export * from './disaster-mode-templates.js';
 // Story 8.9 — the reconciliation-tail-window SEAM (UX-DR77): the POST-CLOSE matching window shape
 // Epic 9's matcher-tail scheduler and Epic 11b Story 11b.3's Sahyog Vivran auto-publish gate consume.
 // NO live caller yet (the declared-seam convention). Strictly distinct from the D5 CONTRIBUTION window

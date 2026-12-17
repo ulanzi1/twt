@@ -556,6 +556,7 @@ describe.skipIf(!hasDatabase)('Story 5.14 — the announcement channels API (AC2
       await closeScopeTx(scopeTx, false);
     }
     const reminder = buildDeadlineReminderAlert({
+      disasterFraming: false,
       alertId: cyc.alertId,
       pariwarId,
       memberId: randomUUID(),

@@ -4,7 +4,8 @@
 > foundations.**
 
 Story 14.1 (PRD FR-98; Decision `2026-12-15-594`, author-commit). This page is the philosophy, the rules in plain words, and
-the runbook. Member-facing framing during a window (FR-98's second consequence) is Story 14.2's.
+the runbook. Member-facing framing during a window (FR-98's second consequence) is Story 14.2's — see *What members are told
+during a window* below.
 
 ## What a disaster window is
 
@@ -117,10 +118,52 @@ is not, so no window can be declared in production); PQ4 B built (roster Row 70 
 accounts provisioned (Row 68 (e) — DR and KB each with an account, a passkey and the step-up sign-in), since only they can record
 the decision a window rests on.
 
+## What members are told during a window (Story 14.2 — Decisions `-599`, `-600`)
+
+**What changes — WORDS ONLY.** While a window is in force at a Pariwar, up to four contribution-loop PUSH messages (and the
+WhatsApp messages that carry the same words) use gentler words: the cycle-open body (one extra line saying families' pools are
+being opened month by month — ONLY in a cycle whose commit held at least one family back, the Panel's PQ2 **A2**), and the day-10,
+day-13 and day-14 reminder subjects plus the day-13 date line (no countdown, no *"final day"*, no Hindi *"…अपेक्षित है"*). Day 5
+already says *"contribute when you can"* and keeps its words.
+
+⭐ **Today a window changes ⛔ word a member reads** (DL8 C): the system already decides, per message, whether the gentler words
+apply (it stamps `disasterFraming` on each send job), but every disaster-mode key still points at the everyday words. The words
+land in a follow-up (sprint row `14-2a-disaster-mode-member-words-switch-on`) once roster Row 71 `disaster-window-member-words`
+(a)–(d) are met — the Panel's answers (met, `-600`), BigDev's Hindi read (met), counsel, and a non-author tone review. The words
+are PROPOSED until then.
+
+**What does ⛔ change.** Who is sent each message, on which day, on which channel, and every fact in it (the pool, the amount, the
+closing date, "not recorded yet"); texts (SMS — DLT-registered words only; the day-10 text keeps *"Please contribute."*); the
+Trust's channel posts; the My Pool card (its countdown stays); every eligibility rule — a contribution missed in a window counts
+exactly as at any other time (Niyamavali R7(G), `-080`). Every reminder is still sent on its day (the Panel's PQ1 **A**), and the
+reminders still reach ONLY members who have not yet given or attested.
+
+**Where and when it is decided** (one CI-gated file, `apps/jobs/src/scheduler/disaster-framing.ts`):
+- a cycle-open — from the cycle's OWN commit row (`cycle_freeze_commits.disaster_window_id` / `held_claim_ids`, written at the
+  commit's one instant and locked after insert) — ⛔ re-derived from "now", so the recovery sweep's re-run frames it the same way;
+- a reminder — the window active at that Pariwar at the moment the daily sweep runs, so a window that ends mid-cycle restores the
+  everyday words from the next send day;
+- a failed read sends the EVERYDAY words and raises an alarm — ⛔ a skipped or delayed message.
+
+**The fixed English frame.** Every deadline reminder is titled *"Deadline reminder"* and ends *"— due {date}"* in English, in and
+out of a window (the renderer's frame — the open 8-8 deferral); the gentler words are written to read well inside it. Every member
+receives the HINDI push today (the senders ignore a member's chosen language — the LS11 deferred item).
+
+**⛔ Close-of-cycle acknowledgement.** No close-of-cycle message is sent to members (in or out of a window); the epic's *"close-of-
+cycle framing acknowledges the disaster context dignifiedly"* is recorded as ⛔ met (a deferred item — DL5 A).
+
+**Runbook — the in-app continuity notice (a step a PERSON takes; the system does ⛔ enforce it).** The Panel answered PQ2 **A2**,
+so: when a cycle commit in the window FIRST holds a family back (the cycle-freeze page's commit result says *"The disaster window
+held N approved claim(s) back"*), a Pariwar Admin posts a continuity banner through the existing banners lane (Story 10.9 —
+tone-reviewed before it publishes), with words that say what the continuity line says — ⛔ the window's free-text label (an admin
+wrote it; it may name a place or a cause), ⛔ a count of families, ⛔ a date, ⛔ "claim". Remove the banner when the window ends. ⚠ The
+continuity words are PROPOSED until roster Row 71 (c) and (d) are met.
+
 ## What a window does NOT do
 
 - ⛔ change the fixed per-Pool amount (FR-98: *"not raised reactively"*; the ratified emergency route `-124` is untouched);
-- ⛔ change member-facing messages or their cadence — Story 14.2;
+- ⛔ change the CADENCE of member-facing messages, or who receives them — Story 14.2 changes only the WORDS of up to four push
+  messages, and under DL8 C ⛔ word until its follow-up (above);
 - ⛔ pause any job — the architecture's "Class C" pausing is NOT built: Class C includes audit integrity, and pausing it would
   breach the must-not-suspend rule;
 - ⛔ tell a held family anything new — what a family is told is the Panel's ruling of 2026-12-16 (Decision `-596`: a five-step line for every family, *Document needed*, the words *request for support*) and
@@ -146,7 +189,8 @@ the decision a window rests on.
 - **Live-DB property spec** (`packages/domain/tests/integration/disaster-window/subtractive-property.spec.ts`) — EXECUTES the
   commit for caps 1..5 and no window against a candidate failing each check, and asserts the window only subtracts, held claims
   are untouched and no money or event row changes.
-- **CI gate** `scripts/disaster-mode-invariant/` — SCANS the source: the module is used only where allowed, never under the
+- **CI gate** `scripts/disaster-mode-invariant/` — SCANS the source: the module is used only where allowed (in `apps/jobs`, ONE
+  file — the framing reads, Story 14.2), never under the
   audit / consent / contribution / reconciliation / RBAC / validity / middleware / scripts roots or a workflow `if:`, reads no
   env / config / flag switch, imports no money module. Its README states what it cannot see.
 

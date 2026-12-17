@@ -59,6 +59,14 @@ vi.mock('@twt/domain', async (importActual) => {
   };
 });
 
+// Story 14.2 (Task 6.1) — the framing SEAM, mocked with a FACTORY (an automock returns `undefined`, ⛔ `false`). ⚠ Left real, the
+// reads would run on this file's `withPariwarScope` stub (`{ marker: 'db' }`), throw, and take the failure path (`false` + an alarm)
+// in EVERY test — so a "window active" run would equal a "no window" run VACUOUSLY. The default (`false`, ⛔ alarm) is reset in
+// `beforeEach`; a test that wants a window sets `true` and asserts it was stamped. The reads themselves: `disaster-framing.test.ts`.
+const resolveCycleOpenFraming = vi.fn<(...args: unknown[]) => Promise<boolean>>();
+const resolveReminderFraming = vi.fn<(...args: unknown[]) => Promise<boolean>>();
+vi.mock('../src/scheduler/disaster-framing.js', () => ({ resolveCycleOpenFraming, resolveReminderFraming }));
+
 const fanOutAlertToMembers = vi.fn();
 // Only the fan-out is replaced; the module's constants (Story 5.11's `RECORDED_RUNG_DETAILS`) stay real.
 vi.mock('../src/scheduler/contribution-notify.js', async (importActual) => ({
@@ -178,6 +186,11 @@ beforeEach(() => {
       Promise.resolve(fn({ marker: 'db' }, { marker: 'client', query: scopeClientQuery })),
   );
   resetBridgeNameAlarms();
+  // Story 14.2 — ⛔ window unless a test says so (`vi.clearAllMocks` would keep an implementation an earlier test set).
+  resolveCycleOpenFraming.mockReset();
+  resolveCycleOpenFraming.mockResolvedValue(false);
+  resolveReminderFraming.mockReset();
+  resolveReminderFraming.mockResolvedValue(false);
   resolvePoolIdentity.mockResolvedValue(IDENTITY);
   resolvePublicNamePresentationMode.mockResolvedValue('full_name');
   listActedMemberIdsForPool.mockResolvedValue({ confirmed: [], attested: [] });
@@ -999,11 +1012,13 @@ describe('Story 10.17 D4 — a suspended member receives the SAME contribution a
     // `memberId` never leaks into `payload_data`, closing the gap a lookup keyed by memberId could open.
     const openFor = (memberId: string) =>
       buildCycleOpenAlert({
+        disasterFraming: false,
         alertId: ALERT, pariwarId: PARIWAR, memberId, poolId: POOL_A,
         identity: IDENTITY, timeCritical: false, locale: 'hi', now: NOW,
       });
     const deadlineFor = (memberId: string) =>
       buildDeadlineReminderAlert({
+        disasterFraming: false,
         alertId: ALERT, pariwarId: PARIWAR, memberId, poolId: POOL_A,
         identity: IDENTITY, cycleDay: 10, deadlineAt: new Date('2026-08-05T00:00:00.000Z'),
         timeCritical: true, locale: 'hi', now: NOW,
@@ -1021,6 +1036,7 @@ describe('Story 10.17 D4 — a suspended member receives the SAME contribution a
 describe('AC4/AC5 — the producer resolves every member-facing string INTO the payload', () => {
   it('cycle-open copy is Hindi-primary at send time and names the pool + the shielded family', () => {
     const alert = buildCycleOpenAlert({
+      disasterFraming: false,
       alertId: ALERT,
       pariwarId: PARIWAR,
       memberId: M1,
@@ -1041,6 +1057,7 @@ describe('AC4/AC5 — the producer resolves every member-facing string INTO the 
 
   it('falls back to the LETTER CODE when the Pariwar opted out of curated names', () => {
     const alert = buildCycleOpenAlert({
+      disasterFraming: false,
       alertId: ALERT,
       pariwarId: PARIWAR,
       memberId: M1,
@@ -1059,6 +1076,7 @@ describe('AC4/AC5 — the producer resolves every member-facing string INTO the 
     // not a shorter page — it is a defective artifact. The resolver hands this consumer the whole
     // stored name for a single-token record, in BOTH modes.
     const alert = buildCycleOpenAlert({
+      disasterFraming: false,
       alertId: ALERT,
       pariwarId: PARIWAR,
       memberId: M1,
@@ -1076,6 +1094,7 @@ describe('AC4/AC5 — the producer resolves every member-facing string INTO the 
     // the deceased family's full legal name reaches every assigned member's handset. The Panel ruled
     // with all three channels named in the packet, so this assertion IS the ruling, not a regression.
     const alert = buildCycleOpenAlert({
+      disasterFraming: false,
       alertId: ALERT,
       pariwarId: PARIWAR,
       memberId: M1,
@@ -1093,6 +1112,7 @@ describe('AC4/AC5 — the producer resolves every member-facing string INTO the 
     // CALL sites, FIVE render sites — a set that named only the call sites would leave the day-14
     // subject naming a family in the old form while the body next to it used the new one.
     const alert = buildDeadlineReminderAlert({
+      disasterFraming: false,
       alertId: ALERT,
       pariwarId: PARIWAR,
       memberId: M1,
@@ -1113,6 +1133,7 @@ describe('AC4/AC5 — the producer resolves every member-facing string INTO the 
     const subjects = new Set<string>();
     for (const day of [5, 10, 13, 14] as const) {
       const alert = buildDeadlineReminderAlert({
+        disasterFraming: false,
         alertId: ALERT,
         pariwarId: PARIWAR,
         memberId: M1,
@@ -1137,6 +1158,7 @@ describe('AC4/AC5 — the producer resolves every member-facing string INTO the 
 
   it('the day-13 reminder counts the REMAINING days, not the elapsed ones', () => {
     const alert = buildDeadlineReminderAlert({
+      disasterFraming: false,
       alertId: ALERT,
       pariwarId: PARIWAR,
       memberId: M1,
@@ -1153,6 +1175,7 @@ describe('AC4/AC5 — the producer resolves every member-facing string INTO the 
 
   it('English parity resolves for every template (the i18n:check-parity contract, exercised)', () => {
     const alert = buildCycleOpenAlert({
+      disasterFraming: false,
       alertId: ALERT,
       pariwarId: PARIWAR,
       memberId: M1,
@@ -1243,6 +1266,7 @@ describe('the cycle-open parent enqueue is singleton-keyed on the alert', () => 
 describe('Story 5.11 AC5 / FS7 — the `sms` block rides ONLY the three notices FS1 (d) names', () => {
   const reminder = (cycleDay: 5 | 10 | 13 | 14, locale: 'hi' | 'en' = 'hi') =>
     buildDeadlineReminderAlert({
+      disasterFraming: false,
       alertId: ALERT, pariwarId: PARIWAR, memberId: M1, poolId: POOL_A, identity: IDENTITY, cycleDay,
       deadlineAt: new Date('2026-08-05T00:00:00.000Z'), timeCritical: false, locale, now: NOW,
     });
@@ -1266,6 +1290,7 @@ describe('Story 5.11 AC5 / FS7 — the `sms` block rides ONLY the three notices 
     const identity = { ...IDENTITY, poolName };
     for (const locale of ['en', 'hi'] as const) {
       const day10 = buildDeadlineReminderAlert({
+        disasterFraming: false,
         alertId: ALERT, pariwarId: PARIWAR, memberId: M1, poolId: POOL_A, identity, cycleDay: 10,
         deadlineAt: new Date('2026-08-05T00:00:00.000Z'), timeCritical: false, locale, now: NOW,
       });
@@ -1283,6 +1308,7 @@ describe('Story 5.11 AC5 / FS7 — the `sms` block rides ONLY the three notices 
     const longName = { ...IDENTITY, poolName: locale === 'en' ? 'A'.repeat(30) : 'क'.repeat(30) };
     const blocks = [IDENTITY, longName].flatMap((identity) => [
       buildDeadlineReminderAlert({
+        disasterFraming: false,
         alertId: ALERT, pariwarId: PARIWAR, memberId: M1, poolId: POOL_A, identity, cycleDay: 10,
         deadlineAt: new Date('2026-08-05T00:00:00.000Z'), timeCritical: false, locale, now: NOW,
       }),
@@ -1320,14 +1346,14 @@ describe('Story 5.11 AC5 / FS7 — the `sms` block rides ONLY the three notices 
   });
 
   it('⛔ cycle open and contribution confirmed — no `sms` block', () => {
-    const open = buildCycleOpenAlert({ alertId: ALERT, pariwarId: PARIWAR, memberId: M1, poolId: POOL_A, identity: IDENTITY, timeCritical: false, locale: 'hi', now: NOW });
+    const open = buildCycleOpenAlert({ alertId: ALERT, pariwarId: PARIWAR, memberId: M1, poolId: POOL_A, identity: IDENTITY, timeCritical: false, locale: 'hi', now: NOW, disasterFraming: false });
     const confirmed = buildContributionConfirmedAlert({ alertId: ALERT, pariwarId: PARIWAR, memberId: M1, poolId: POOL_A, amountPaise: 110000, periodLabel: '2026-07', locale: 'hi', now: NOW });
     expect(smsOf(open)).toBeUndefined();
     expect(smsOf(confirmed)).toBeUndefined();
   });
 
   it('⛔ I5 — an `alert_published` (cycle open, news, survey, moderation) CANNOT carry the block: the contract refuses it', () => {
-    const open = buildCycleOpenAlert({ alertId: ALERT, pariwarId: PARIWAR, memberId: M1, poolId: POOL_A, identity: IDENTITY, timeCritical: false, locale: 'hi', now: NOW });
+    const open = buildCycleOpenAlert({ alertId: ALERT, pariwarId: PARIWAR, memberId: M1, poolId: POOL_A, identity: IDENTITY, timeCritical: false, locale: 'hi', now: NOW, disasterFraming: false });
     // A VALID block (P2: with its locale), so the refusal is the variant's — ⛔ a malformed block's.
     const block = { message: 'deadline_not_recorded', locale: 'hi', values: { pool: 'A', date: '05-08-2026' } };
     const planted = { ...open, payload_data: { ...open.payload_data, sms: block } };
@@ -1853,20 +1879,20 @@ describe('Story 5.8b AC4 — a TIME-CRITICAL cycle-open builds the `cycle_open_b
   it('the builder: time-critical + a locale + boxes ⇒ the block (pool in the TEXT language, the boxes as given); else ⛔ block', () => {
     const base = { alertId: ALERT, pariwarId: PARIWAR, memberId: M1, poolId: POOL_A, identity: IDENTITY, locale: 'hi' as const, now: NOW };
     const boxes = ['रामेश्वर', ' प्र.'] as const;
-    const hi = buildCycleOpenAlert({ ...base, timeCritical: true, smsLocale: 'hi', smsNameBoxes: boxes });
+    const hi = buildCycleOpenAlert({ ...base, timeCritical: true, smsLocale: 'hi', smsNameBoxes: boxes, disasterFraming: false });
     expect(smsOf(hi)).toEqual({ message: 'cycle_open_bridge', locale: 'hi', values: { pool: 'युधिष्ठिर', member1: 'रामेश्वर', member2: ' प्र.' } });
     // T10 — the en text names the pool by its LETTER (a Devanagari pool would turn it Unicode).
-    expect(smsOf(buildCycleOpenAlert({ ...base, timeCritical: true, smsLocale: 'en', smsNameBoxes: boxes }))).toMatchObject({ locale: 'en', values: { pool: 'A' } });
+    expect(smsOf(buildCycleOpenAlert({ ...base, timeCritical: true, smsLocale: 'en', smsNameBoxes: boxes, disasterFraming: false }))).toMatchObject({ locale: 'en', values: { pool: 'A' } });
     expect(() => Alert.parse(hi)).not.toThrow();
     // ⛔ block: not time-critical (I2), no locale, no boxes, an empty box.
-    expect(smsOf(buildCycleOpenAlert({ ...base, timeCritical: false, smsLocale: 'hi', smsNameBoxes: boxes }))).toBeUndefined();
-    expect(smsOf(buildCycleOpenAlert({ ...base, timeCritical: true, smsLocale: null, smsNameBoxes: boxes }))).toBeUndefined();
-    expect(smsOf(buildCycleOpenAlert({ ...base, timeCritical: true, smsNameBoxes: boxes }))).toBeUndefined();
-    expect(smsOf(buildCycleOpenAlert({ ...base, timeCritical: true, smsLocale: 'hi', smsNameBoxes: null }))).toBeUndefined();
-    expect(smsOf(buildCycleOpenAlert({ ...base, timeCritical: true, smsLocale: 'hi', smsNameBoxes: ['R', ''] }))).toBeUndefined();
+    expect(smsOf(buildCycleOpenAlert({ ...base, timeCritical: false, smsLocale: 'hi', smsNameBoxes: boxes, disasterFraming: false }))).toBeUndefined();
+    expect(smsOf(buildCycleOpenAlert({ ...base, timeCritical: true, smsLocale: null, smsNameBoxes: boxes, disasterFraming: false }))).toBeUndefined();
+    expect(smsOf(buildCycleOpenAlert({ ...base, timeCritical: true, smsNameBoxes: boxes, disasterFraming: false }))).toBeUndefined();
+    expect(smsOf(buildCycleOpenAlert({ ...base, timeCritical: true, smsLocale: 'hi', smsNameBoxes: null, disasterFraming: false }))).toBeUndefined();
+    expect(smsOf(buildCycleOpenAlert({ ...base, timeCritical: true, smsLocale: 'hi', smsNameBoxes: ['R', ''], disasterFraming: false }))).toBeUndefined();
     // The PUSH copy is unchanged by the block.
     expect((hi.payload_data as { body: string }).body).toBe(
-      (buildCycleOpenAlert({ ...base, timeCritical: false }).payload_data as { body: string }).body,
+      (buildCycleOpenAlert({ ...base, timeCritical: false, disasterFraming: false }).payload_data as { body: string }).body,
     );
   });
 
@@ -2173,8 +2199,8 @@ describe('Story 5.8b code review 2026-10-28 (second pass) — the bridged child'
   it('⭐ AC6 — the builder asks the ONE predicate: `deathReported` ⇒ ⛔ block (the language and the boxes notwithstanding)', () => {
     const base = { alertId: ALERT, pariwarId: PARIWAR, memberId: M1, poolId: POOL_A, identity: IDENTITY, locale: 'hi' as const, now: NOW };
     const boxes = ['रामेश्वर', ' प्र.'] as const;
-    expect(smsOf(buildCycleOpenAlert({ ...base, timeCritical: true, smsLocale: 'hi', smsNameBoxes: boxes, deathReported: true }))).toBeUndefined();
-    expect(smsOf(buildCycleOpenAlert({ ...base, timeCritical: true, smsLocale: 'hi', smsNameBoxes: boxes, deathReported: false }))).toMatchObject({ message: 'cycle_open_bridge' });
+    expect(smsOf(buildCycleOpenAlert({ ...base, timeCritical: true, smsLocale: 'hi', smsNameBoxes: boxes, deathReported: true, disasterFraming: false }))).toBeUndefined();
+    expect(smsOf(buildCycleOpenAlert({ ...base, timeCritical: true, smsLocale: 'hi', smsNameBoxes: boxes, deathReported: false, disasterFraming: false }))).toMatchObject({ message: 'cycle_open_bridge' });
   });
 
   it('⭐ the key\'s life (code review 2026-10-28, third pass) — a BRIDGED member is CLAIMED at the base TTL; only an OWED closure\'s record is kept past the 30-minute deferred window', async () => {
@@ -2471,4 +2497,213 @@ describe('Story 5.14 — the day-14 last-day seam and the recovery heal step', (
     expect(query.mock.calls[0]![0]).toContain("r.state = 'deferred'");
   });
 
+});
+
+// ─── Story 14.2 — words only: the disaster framing is decided at enqueue and changes ⛔ but the keys (AC1–AC4) ──────────────
+
+describe('Story 14.2 — the disaster framing is stamped at enqueue, read from the envelope, and changes WORDS ONLY', () => {
+  type SentJob = { data: { payload: Record<string, unknown> } & Record<string, unknown>; options: unknown };
+  const jobsOf = (send: ReturnType<typeof vi.fn>, insert: ReturnType<typeof vi.fn>): SentJob[] => [
+    ...send.mock.calls.map((c) => ({ data: c[1] as SentJob['data'], options: c[2] })),
+    ...insert.mock.calls.flatMap((c) =>
+      (c[1] as { data: SentJob['data'] }[]).map(({ data, ...options }) => ({ data, options })),
+    ),
+  ];
+  /** The job with `disasterFraming` removed from its payload — what must be IDENTICAL with and without a window (N1). */
+  const withoutFraming = (j: SentJob): SentJob => {
+    const payload = { ...j.data.payload };
+    delete payload['disasterFraming'];
+    return { data: { ...j.data, payload }, options: j.options };
+  };
+  /** AC1's field list — every Alert field a window must ⛔ change (body / subject / display are the only ones that may). */
+  const invariantFields = (a: Alert) => {
+    const pd = a.payload_data as Record<string, unknown>;
+    return {
+      alert_id: a.alert_id,
+      pariwar_id: a.pariwar_id,
+      member_id: a.member_id,
+      alert_category: a.alert_category,
+      time_critical: a.time_critical,
+      pool_id: a.provenance_refs?.pool_id,
+      created_at: a.created_at,
+      created_by_actor: a.created_by_actor,
+      deadline_at: pd['deadline_at'],
+      sms_present: 'sms' in pd,
+      sms: pd['sms'],
+    };
+  };
+  const alertsBuilt = (memberIds: readonly string[]): Alert[] =>
+    fanOutAlertToMembers.mock.calls.flatMap((c) => memberIds.map((m) => (c[1] as (id: string) => Alert)(m)));
+
+  const runParent = async (framing: boolean, timeCritical: boolean, memberIds: string[] = [M1, M2]) => {
+    resolveCycleOpenFraming.mockResolvedValue(framing);
+    listCycleBindingCandidates.mockResolvedValue([candidate(POOL_A, 0, memberIds), candidate(POOL_B, 1, [M3])]);
+    const send = vi.fn().mockResolvedValue(undefined);
+    const insert = vi.fn().mockResolvedValue(null);
+    const onAlarm = vi.fn();
+    await runContributionNotifyParent(deps({ onAlarm }), { send, insert } as never, envelope({ alertId: ALERT, cycleId: CYCLE, timeCritical }));
+    return { jobs: jobsOf(send, insert), onAlarm };
+  };
+
+  // ── AC2 — the cycle-open parent ──────────────────────────────────────────────────────────────────────────────────────────
+  it('AC2 — the parent asks the framing ONCE, with its Pariwar, the cycle id and a `cycle_open:<alert>` context, AFTER the candidates read', async () => {
+    await runParent(false, false);
+    expect(resolveCycleOpenFraming).toHaveBeenCalledTimes(1);
+    const [, pariwarId, cycleId, context] = resolveCycleOpenFraming.mock.calls[0]!;
+    expect([pariwarId, cycleId, context]).toEqual([PARIWAR, CYCLE, `cycle_open:${ALERT}`]);
+    expect(listCycleBindingCandidates.mock.invocationCallOrder[0]!).toBeLessThan(resolveCycleOpenFraming.mock.invocationCallOrder[0]!);
+  });
+
+  it('AC2 — `true` is stamped on EVERY child of the parent; `false` likewise', async () => {
+    const on = await runParent(true, false);
+    expect(on.jobs).toHaveLength(2);
+    expect(on.jobs.every((j) => j.data.payload['disasterFraming'] === true)).toBe(true);
+    const off = await runParent(false, false);
+    expect(off.jobs.every((j) => j.data.payload['disasterFraming'] === false)).toBe(true);
+  });
+
+  for (const timeCritical of [false, true]) {
+    it(`⭐ AC1 — ${timeCritical ? 'a BRIDGED (time-critical, split into bounded jobs)' : 'a'} cycle-open fan-out with a window enqueues the SAME jobs as without one, but for \`disasterFraming\``, async () => {
+      const nine = Array.from({ length: 9 }, (_, i) => `aaaaaaaa-0000-0000-0000-${String(i + 1).padStart(12, '0')}`);
+      const on = await runParent(true, timeCritical, nine);
+      const off = await runParent(false, timeCritical, nine);
+      expect(on.jobs.length).toBe(timeCritical ? 3 : 2); // the bridged pool of 9 splits 8 + 1 — the same either way
+      expect(on.jobs.every((j) => j.data.payload['disasterFraming'] === true)).toBe(true); // ⛔ vacuous
+      expect(on.jobs.map(withoutFraming)).toEqual(off.jobs.map(withoutFraming));
+    });
+  }
+
+  it('AC4 — a framing that resolved `false` after a failed read still enqueues every child (the seam never throws; the send proceeds)', async () => {
+    // The seam's own contract (a thrown read ⇒ `false` + alarm) is `disaster-framing.test.ts`'s; here: `false` ⇒ the same fan-out.
+    const off = await runParent(false, false);
+    expect(off.jobs).toHaveLength(2);
+    expect(off.jobs.every((j) => j.data.payload['disasterFraming'] === false)).toBe(true);
+  });
+
+  // ── AC3 — the deadline-reminder sweep ────────────────────────────────────────────────────────────────────────────────────
+  const committedAt = new Date('2026-07-01T00:00:00.000Z');
+  const SEND_DAYS = [
+    [5, '2026-07-06T00:00:00.000Z'],
+    [10, '2026-07-11T00:00:00.000Z'],
+    [13, '2026-07-14T00:00:00.000Z'],
+    [14, '2026-07-15T00:00:00.000Z'],
+  ] as const;
+  const runSweep = async (framing: boolean, iso: string, enqueueAnnouncementPost?: ReturnType<typeof vi.fn>) => {
+    resolveReminderFraming.mockResolvedValue(framing);
+    getCycleFreezeCommittedAt.mockResolvedValue(committedAt);
+    listCycleBindingCandidates.mockResolvedValue([candidate(POOL_A, 0, [M1, M2]), candidate(POOL_B, 1, [M3])]);
+    const send = vi.fn().mockResolvedValue(undefined);
+    const insert = vi.fn().mockResolvedValue(null);
+    const onAlarm = vi.fn();
+    const result = await runDeadlineReminderSweep(
+      deps({
+        now: () => new Date(iso),
+        onAlarm,
+        pool: { query: () => Promise.resolve({ rows: [{ alert_id: ALERT, cycle_id: CYCLE, pariwar_id: PARIWAR }] }) },
+        ...(enqueueAnnouncementPost ? { enqueueAnnouncementPost } : {}),
+      }),
+      { send, insert } as never,
+    );
+    return { jobs: jobsOf(send, insert), result, onAlarm };
+  };
+
+  for (const [day, iso] of SEND_DAYS) {
+    it(`⭐ AC1 / AC3 — day ${String(day)}: the sweep with a window enqueues the SAME jobs as without one, but for \`disasterFraming: true\` on every child`, async () => {
+      const on = await runSweep(true, iso);
+      const off = await runSweep(false, iso);
+      expect(on.result).toEqual(off.result);
+      expect(on.jobs.length).toBeGreaterThan(0);
+      expect(on.jobs.every((j) => j.data.payload['disasterFraming'] === true)).toBe(true); // ⛔ vacuous
+      expect(off.jobs.every((j) => j.data.payload['disasterFraming'] === false)).toBe(true);
+      expect(on.jobs.map(withoutFraming)).toEqual(off.jobs.map(withoutFraming));
+    });
+  }
+
+  it('AC3 — the sweep asks ONCE per alert, at ITS `now`, with the Pariwar and a `deadline_reminder:<alert>:<day>` context, after the existing reads', async () => {
+    await runSweep(true, '2026-07-14T00:00:00.000Z');
+    expect(resolveReminderFraming).toHaveBeenCalledTimes(1);
+    const [, pariwarId, at, context] = resolveReminderFraming.mock.calls[0]!;
+    expect(pariwarId).toBe(PARIWAR);
+    expect((at as Date).toISOString()).toBe('2026-07-14T00:00:00.000Z');
+    expect(context).toBe(`deadline_reminder:${ALERT}:13`);
+    expect(listCycleBindingCandidates.mock.invocationCallOrder[0]!).toBeLessThan(resolveReminderFraming.mock.invocationCallOrder[0]!);
+  });
+
+  it('AC3 — a non-send day asks NOTHING (the read runs only after the send-day check)', async () => {
+    await runSweep(true, '2026-07-12T00:00:00.000Z'); // day 11
+    expect(resolveReminderFraming).not.toHaveBeenCalled();
+  });
+
+  it('AC3 — the day-14 channel `last_day` post is enqueued exactly as without a window', async () => {
+    const postOn = vi.fn().mockResolvedValue(undefined);
+    const postOff = vi.fn().mockResolvedValue(undefined);
+    await runSweep(true, '2026-07-15T00:00:00.000Z', postOn);
+    await runSweep(false, '2026-07-15T00:00:00.000Z', postOff);
+    expect(postOn).toHaveBeenCalledTimes(1);
+    expect(postOn.mock.calls).toEqual(postOff.mock.calls);
+  });
+
+  // ── AC1 — the CHILD builds the same Alert but for the words, and reads ONLY the envelope (N5) ────────────────────────────
+  const childCases: [string, Record<string, unknown>][] = [
+    ['cycle-open', {}],
+    ['a BRIDGED cycle-open (time-critical, with its text block)', { timeCritical: true }],
+    ...SEND_DAYS.map(([day]) => [
+      `day ${String(day)}${day === 10 ? ' (with its text block)' : ''}`,
+      { kind: 'deadline_reminder', cycleDay: day, deadlineAtIso: '2026-07-16T00:00:00.000Z' },
+    ] as [string, Record<string, unknown>]),
+  ];
+  for (const [label, overrides] of childCases) {
+    it(`⭐ AC1 — the child, ${label}: the Alert built with \`disasterFraming: true\` equals the everyday one in every N1 field`, async () => {
+      await runContributionNotifyChild(deps(), envelope(childPayload({ ...overrides, disasterFraming: true })) as never);
+      const on = alertsBuilt([M1, M2]);
+      fanOutAlertToMembers.mockClear();
+      await runContributionNotifyChild(deps(), envelope(childPayload({ ...overrides, disasterFraming: false })) as never);
+      const off = alertsBuilt([M1, M2]);
+      expect(on).toHaveLength(2);
+      expect(on.map(invariantFields)).toEqual(off.map(invariantFields));
+      if (overrides['timeCritical'] === true || overrides['cycleDay'] === 10) {
+        expect(on.every((a) => 'sms' in (a.payload_data as object))).toBe(true); // the text block is present — ⛔ vacuous
+      }
+      // ⚠ DL8 C: the disaster registries point at the EVERYDAY keys, so the words are equal TOO — the follow-up's [words] legs
+      // (Story 14-2a) prove they differ; ⛔ claimed here.
+    });
+  }
+
+  it('AC4 / N3 — a child envelope with ⛔ `disasterFraming` field (queued before the deploy) builds exactly as `false`', async () => {
+    for (const overrides of [{}, { kind: 'deadline_reminder', cycleDay: 13, deadlineAtIso: '2026-07-16T00:00:00.000Z' }]) {
+      fanOutAlertToMembers.mockClear();
+      await runContributionNotifyChild(deps(), envelope(childPayload(overrides)) as never);
+      const absent = alertsBuilt([M1]);
+      fanOutAlertToMembers.mockClear();
+      await runContributionNotifyChild(deps(), envelope(childPayload({ ...overrides, disasterFraming: false })) as never);
+      expect(absent).toEqual(alertsBuilt([M1]));
+    }
+  });
+
+  it('N5 — the child never reads the window itself (it decides from the envelope alone)', async () => {
+    await runContributionNotifyChild(deps(), envelope(childPayload({ disasterFraming: true })) as never);
+    await runContributionNotifyChild(
+      deps(),
+      envelope(childPayload({ kind: 'deadline_reminder', cycleDay: 14, deadlineAtIso: '2026-07-16T00:00:00.000Z', disasterFraming: true })) as never,
+    );
+    expect(resolveCycleOpenFraming).not.toHaveBeenCalled();
+    expect(resolveReminderFraming).not.toHaveBeenCalled();
+  });
+
+  it('the registered worker\'s legacy split of a whole lit job carries `disasterFraming` onto every bounded job', async () => {
+    const nine = Array.from({ length: 9 }, (_, i) => `aaaaaaaa-0000-0000-0000-${String(i + 1).padStart(12, '0')}`);
+    const handlers = new Map<string, (jobs: unknown[]) => Promise<unknown>>();
+    const boss = {
+      createQueue: vi.fn(async () => undefined), schedule: vi.fn(async () => undefined),
+      work: vi.fn(async (name: string, a: unknown, b?: unknown) => { handlers.set(name, (typeof a === 'function' ? a : b) as never); return 'w'; }),
+      send: vi.fn(async () => 'child'),
+      insert: vi.fn<(name: string, jobs: unknown[]) => Promise<string[] | null>>(async () => null),
+    };
+    await registerContributionNotifyWorkers(boss as never, deps({ alertSms: vi.fn() }));
+    const run = handlers.get(QUEUE_NAMES.CONTRIBUTION_NOTIFY_POOL_BATCH)!;
+    await run([{ id: 'pre-split', retryCount: 0, retryLimit: 4, data: envelope(childPayload({ timeCritical: true, memberIds: nine, disasterFraming: true })) }]);
+    const jobs = boss.insert.mock.calls[0]![1] as { data: { payload: { disasterFraming?: boolean } } }[];
+    expect(jobs).toHaveLength(2);
+    expect(jobs.every((j) => j.data.payload.disasterFraming === true)).toBe(true);
+  });
 });

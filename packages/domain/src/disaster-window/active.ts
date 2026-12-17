@@ -63,6 +63,9 @@ export async function getActiveDisasterWindow(db: Db, pariwarId: PariwarId, at: 
  * a GLOBAL holder (`hasPermission` at `dimension: 'global'`), and a Pariwar holder gets `{ pariwarIds }` of the Pariwars its grants
  * name — a `pariwar_admin` of X sees X's windows only (a live leg in `apps/api/tests/integration/disaster-window.spec.ts` and a
  * mutant treating a Pariwar grant as global hold it). (a) stays open.
+ * ⭐ (a) NOT FIRED 2026-12-17 (Story 14.2): the `apps/jobs` framing reads (`apps/jobs/src/scheduler/disaster-framing.ts`) landed reading
+ * PER PARIWAR — `getActiveDisasterWindow(db, pariwarId, at)` for a reminder, the cycle's own commit row for a cycle-open — and ⛔
+ * this function; a jobs caller of `'all'` would still re-trigger (a).
  * ⚠ Returns AT MOST `limit` rows; use `listActiveDisasterWindowsPage` when a cut-off must be SIGNALLED (the banner does).
  */
 export async function listActiveDisasterWindows(

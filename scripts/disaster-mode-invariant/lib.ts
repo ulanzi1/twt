@@ -70,6 +70,9 @@ export const REACH_ALLOWLIST: readonly string[] = [
   'apps/admin/src/routes/RootLayout.tsx',
   'apps/admin/src/api/client.ts',
   'apps/admin/src/api/hooks.ts',
+  // Story 14.2 (AC7; DL2 A) — the ONE apps/jobs file that reads a window: the cycle's own commit row (a cycle-open) and the window
+  // active at the sweep's instant (a reminder), deciding WORDS ONLY. An exact FILE — ⛔ `apps/jobs/src/` or its `scheduler/` directory.
+  'apps/jobs/src/scheduler/disaster-framing.ts',
   // The gate itself and the access-wrapper roots list name the module AS DATA (the two leg-(ii) exemptions below).
   'scripts/disaster-mode-invariant/',
   'scripts/access-wrapper-invariants/check.ts',
@@ -109,6 +112,8 @@ export const NO_SWITCH_ROOTS: readonly string[] = [
   'packages/domain/src/claim/state-trustee-decision-persist.ts',
   'apps/api/src/modules/claims/claims.cycle-freeze.handlers.ts',
   'apps/admin/src/modules/disaster-window/',
+  // Story 14.2 — a switch here would decide the members' WORDS by env / config / flag instead of by the window (N4).
+  'apps/jobs/src/scheduler/disaster-framing.ts',
 ];
 
 /** Leg (iv) — the window path: ⛔ import of a money module. NOT transitive (the README says so). */
@@ -119,6 +124,8 @@ export const NO_MONEY_ROOTS: readonly string[] = [
   // The two files that RUN the throttle (the commit and the pending preview) — they hold the budget maths (review 2026-12-16).
   'packages/domain/src/claim/cycle-freeze-read.ts',
   'packages/domain/src/claim/state-trustee-decision-persist.ts',
+  // Story 14.2 — the jobs' framing reads (words only; a money import here would put the contribution path on the window path).
+  'apps/jobs/src/scheduler/disaster-framing.ts',
 ];
 
 /** Leg (iv)'s money module specifiers. */

@@ -42,11 +42,17 @@ widened it after the first version missed exactly those shapes.)
 **(i) reach** — the module is used only inside `REACH_ALLOWLIST` (`lib.ts`): the module itself, the domain and contracts
 barrels, the schema, the cycle-freeze commit / read / shared re-check, the contracts cycle-freeze DTO and OpenAPI emitter, the
 API module, `server.ts` and the cycle-freeze handlers, the events registry, and the admin module, route, router, `RootLayout`,
-client and hooks, the id brand (`ids/index.ts`), and this gate + the access-wrapper roots list (which name the module as data).
+client and hooks, the id brand (`ids/index.ts`), the jobs' framing reads (Story 14.2, below), and this gate + the access-wrapper roots list (which name the module as data).
 Test files are allowed.
 
-⭐ **The expected extension:** Story 14.2's `apps/jobs` dispatcher (member-comms framing during a window) will read the window.
-It is NOT in the allowlist today; 14.2 adds it, with its own review. `lib.test.ts` plants such a file as a positive control.
+⭐ **The extension, added by Story 14.2:** ONE `apps/jobs` file, `apps/jobs/src/scheduler/disaster-framing.ts` — an exact FILE,
+⛔ its directory (`lib.test.ts` pins that a sibling in `scheduler/` naming `disasterWindow` is still found). It reads the window to
+decide WORDS ONLY — whether a contribution-loop push uses the gentler disaster-mode keys — and ⛔ who is sent a message, when, on which
+channel or with which facts: for a cycle-open, the cycle's OWN `cycle_freeze_commits` row at the commit's one instant
+(`claim.getCycleFreezeDisasterHold` — a window applied AND held a family back); for a deadline reminder, the window active at the
+sweep's `now` (`disasterWindow.getActiveDisasterWindow`, the Pariwar bound explicitly). A failed read sends the everyday words. The
+file is also held to legs (iii) no-switch and (iv) no-money. `lib.test.ts` still plants `apps/jobs/src/disaster-dispatch.ts` as
+the positive control (un-allowlisted, expected FOUND).
 
 **(ii) prohibited roots** — a module use, an `Identifier` or a string literal (incl. raw SQL in a template) matching the
 UNANCHORED `/disaster[_.-]?(window|throttle|budget|declared|ended)/i` (the window's other names — `getCycleFreezeDisasterThrottle`,
@@ -62,7 +68,8 @@ as data — ⛔ a use).
 
 **(iii) no switch** — inside `packages/domain/src/disaster-window/`, `apps/api/src/modules/disaster-window/`,
 `apps/admin/src/modules/disaster-window/` AND the files that APPLY the throttle (`claim/commit-recheck.ts`,
-`claim/cycle-freeze-read.ts`, `claim/state-trustee-decision-persist.ts`, `claims.cycle-freeze.handlers.ts`): ⛔ `process.env` in
+`claim/cycle-freeze-read.ts`, `claim/state-trustee-decision-persist.ts`, `claims.cycle-freeze.handlers.ts`) and the jobs' framing
+reads (`apps/jobs/src/scheduler/disaster-framing.ts` — Story 14.2: ⛔ switch decides the members' words): ⛔ `process.env` in
 any spelling (`process['env']`, `globalThis.process.env`, `const { env } = process`, `import … from 'node:process'`,
 `import.meta.env`), ⛔ `deps` / `server` / `fastify` / `app` `.config` (⛔ `ctx` / `req` / `request`, which Fastify uses for ROUTE options) (also `['config']`, `const { config } = deps`, `AppDeps['config']`),
 ⛔ the `featureFlags` namespace or a FEATURE-FLAG name from `@twt/domain` (`featureFlag*`, `flags`, `*FlagOn|Enabled|State`, `isXxxFlag` — ⛔ `verifierFlagged…`),
@@ -71,7 +78,7 @@ Only the two-account route can activate a window, and a holder of `disaster.decl
 *"engineer-side activation is forbidden"*).
 
 **(iv) no money** — inside the module, `claim/commit-recheck.ts` AND the two files that RUN the throttle
-(`claim/cycle-freeze-read.ts`, `claim/state-trustee-decision-persist.ts`): ⛔ import from `pool/fixed-amount*`, `contribution/**`,
+(`claim/cycle-freeze-read.ts`, `claim/state-trustee-decision-persist.ts`), and the jobs' framing reads (Story 14.2): ⛔ import from `pool/fixed-amount*`, `contribution/**`,
 `reconciliation/**`, `payment/**`, `bank-statement/**`, the pool-bound-payment modules, the money SCHEMA TABLES
 (`schema/pools*`, `contributions*`, `member_contribution*`, `reconciliation*`, `payments*`, `bank_*`), or the `contribution` /
 `reconciliation` / `payment` / `bankStatement` namespaces. The IST month is computed in SQL from the commit's instant (a test

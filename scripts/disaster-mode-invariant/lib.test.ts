@@ -17,6 +17,7 @@ import {
 const legs = (fs: { leg: string }[]) => fs.map((f) => f.leg);
 
 describe('leg (i) — reach: the module used outside its allowlist', () => {
+  // Story 14.2 added a DIFFERENT file (`apps/jobs/src/scheduler/disaster-framing.ts` — the legs below); this path stays un-allowlisted.
   it('⭐ the expected extension — an apps/jobs file importing the `disasterWindow` namespace — is FOUND (14.2 adds it, with review)', () => {
     const f = scanFile('apps/jobs/src/disaster-dispatch.ts', `import { disasterWindow } from '@twt/domain';\nvoid disasterWindow;\n`);
     expect(legs(f)).toEqual(['reach', 'reach']); // the import line AND the use on the next line — one finding per line
@@ -57,6 +58,25 @@ describe('leg (i) — reach: the module used outside its allowlist', () => {
     expect(scanFile('apps/api/src/modules/disaster-window/routes.ts', `import { disasterWindow } from '@twt/domain';`)).toEqual([]);
     expect(scanFile('apps/jobs/tests/x.test.ts', `import { disasterWindow } from '@twt/domain';`)).toEqual([]);
     expect(scanFile('apps/jobs/src/x.ts', `// import { disasterWindow } from '@twt/domain';\nexport const a = 1;`)).toEqual([]);
+  });
+});
+
+describe('Story 14.2 (AC7) — the ONE allowlisted apps/jobs file: the framing reads', () => {
+  const FRAMING = 'apps/jobs/src/scheduler/disaster-framing.ts';
+  const READS = `import { claim, disasterWindow } from '@twt/domain';\nvoid disasterWindow.getActiveDisasterWindow;\nvoid claim.getCycleFreezeDisasterHold;\n`;
+  it('(i) the framing file may read the window — ⛔ finding', () => {
+    expect(scanFile(FRAMING, READS)).toEqual([]);
+  });
+  it('(ii) a SIBLING in the same directory naming `disasterWindow` is still FOUND — the allowlist is the one file, ⛔ the directory', () => {
+    expect(legs(scanFile('apps/jobs/src/scheduler/contribution-notify-triggers.ts', READS))).toEqual(['reach', 'reach']);
+    expect(legs(scanFile('apps/jobs/src/scheduler/disaster-framing.test-helper.ts', READS))).toEqual(['reach', 'reach']);
+  });
+  it('(iii) the framing file reading `process.env` (or a flag) is FOUND by leg (iii) — ⛔ switch decides the words', () => {
+    expect(legs(scanFile(FRAMING, `${READS}const off = process.env.QUIET_WORDS;\n`))).toEqual(['no-switch']);
+    expect(legs(scanFile(FRAMING, `import { featureFlags } from '@twt/domain';\n`))).toEqual(['no-switch']);
+  });
+  it('(iv) the framing file importing a money namespace is FOUND by leg (iv)', () => {
+    expect(legs(scanFile(FRAMING, `import { contribution } from '@twt/domain';\n`))).toEqual(['no-money']);
   });
 });
 

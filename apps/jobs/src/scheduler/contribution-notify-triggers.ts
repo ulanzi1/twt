@@ -42,6 +42,8 @@ import {
   CYCLE_WINDOW_DAYS,
   cycleDeadlineAt,
   DEADLINE_REMINDER_SEND_DAYS,
+  DISASTER_MODE_CYCLE_OPEN_TEMPLATE_KEYS,
+  DISASTER_MODE_REMINDER_TEMPLATE_KEYS,
   PENDING_MATCH_RETRY_TEMPLATE_KEYS,
   buildContributionConfirmedPayloadData,
   buildContributionMismatchPayloadData,
@@ -90,6 +92,7 @@ import {
   type ContributionNotifyDeps,
 } from './contribution-notify.js';
 import { smsPoolLabel, type ContributionSmsLocale } from './contribution-sms-templates.js';
+import { resolveCycleOpenFraming, resolveReminderFraming } from './disaster-framing.js';
 import { smsMemberName } from './sms-member-name.js';
 
 // ── Operational knobs (named config values, never inline magic numbers) ─────────────────────────────
@@ -221,6 +224,13 @@ export interface ContributionNotifyChildPayload {
   readonly cycleDay?: DeadlineReminderSendDay;
   /** Deadline reminders only — the window close instant the copy is formatted against. */
   readonly deadlineAtIso?: string;
+  /**
+   * Story 14.2 (DL9 A, N5) — cycle-open and deadline reminders: use the gentler disaster-mode KEYS. Decided ONCE per alert by the
+   * parent / sweep (`./disaster-framing.js`) and stamped on every child; the child and the builders read only this. WORDS ONLY (N1)
+   * — it changes ⛔ recipient, day, channel, category, `time_critical`, text block or fact. Absent (a job enqueued before this
+   * field existed, or a kind that has no disaster words) ⇒ `false`, the everyday words (N3).
+   */
+  readonly disasterFraming?: boolean;
 }
 
 /** CONTRIBUTION_NOTIFY_CONFIRMED payload — the Epic-9 seam (AC3). */
@@ -377,9 +387,13 @@ export function buildCycleOpenAlert(input: {
   readonly smsNameBoxes?: readonly [string, string] | null;
   /** Story 5.8b (FS4 (d)) — the member's own death has been reported (the `account-frozen` overlay). `true` ⇒ ⛔ text. */
   readonly deathReported?: boolean;
+  /** Story 14.2 (DL9 A) — REQUIRED: the disaster-mode keys (words only — N1). Every caller decides; ⛔ a silent default. */
+  readonly disasterFraming: boolean;
   readonly now: Date;
 }): Alert {
   const { locale } = input;
+  // Story 14.2 — the ONLY thing `disasterFraming` changes: which i18n keys the title and body resolve through (N1).
+  const keys = input.disasterFraming ? DISASTER_MODE_CYCLE_OPEN_TEMPLATE_KEYS : CYCLE_OPEN_TEMPLATE_KEYS;
   const smsLocale = input.smsLocale ?? null;
   const boxes = input.smsNameBoxes ?? null;
   // AC6 — the ONE predicate. The target and the switch are decided at the send (the fan-out's (1b)); `true` here carries the block to it.
@@ -401,8 +415,8 @@ export function buildCycleOpenAlert(input: {
     ...envelope(input),
     alert_category: 'alert_published',
     payload_data: buildCycleOpenPayloadData({
-      title: t(CYCLE_OPEN_TEMPLATE_KEYS.titleKey, params, { locale, ...NS }),
-      body: t(CYCLE_OPEN_TEMPLATE_KEYS.bodyKey, params, { locale, ...NS }),
+      title: t(keys.titleKey, params, { locale, ...NS }),
+      body: t(keys.bodyKey, params, { locale, ...NS }),
       ...(bridgeText && smsLocale !== null && boxes !== null
         ? {
             sms: {
@@ -437,11 +451,15 @@ export function buildDeadlineReminderAlert(input: {
    * `null` ⇒ ⛔ text (the Pariwar has ⛔ passport — the language is unresolvable; ⛔ a guess).
    */
   readonly smsLocale?: ContributionSmsLocale | null;
+  /** Story 14.2 (DL9 A) — REQUIRED: the disaster-mode keys (words only — N1). Every caller decides; ⛔ a silent default. */
+  readonly disasterFraming: boolean;
   readonly now: Date;
 }): Alert {
   const { locale, cycleDay } = input;
   const smsLocale = input.smsLocale === undefined ? locale : input.smsLocale;
-  const keys = CONTRIBUTION_LOOP_TEMPLATE_KEYS[cycleDay];
+  // Story 14.2 — the ONLY thing `disasterFraming` changes: which i18n keys the subject and display resolve through (N1). The params,
+  // the date, the day-10 text block and the category are the same either way.
+  const keys = (input.disasterFraming ? DISASTER_MODE_REMINDER_TEMPLATE_KEYS : CONTRIBUTION_LOOP_TEMPLATE_KEYS)[cycleDay];
   const params = {
     pool: poolLabel(input.identity),
     family: familyLabel(input.identity),
@@ -767,6 +785,11 @@ export async function runContributionNotifyParent(
     ),
   );
 
+  // Story 14.2 (DL1 A, N4, N5) — the gentler words? Read from the cycle's OWN commit row, ONCE, in its OWN scope call AFTER the
+  // candidates read (⛔ inside it: a failed read there would roll the candidates read back and retry the whole fan-out — a DELAY).
+  // It never throws: a failure is the everyday words + an alarm (N3). Stamped on every child of this parent.
+  const disasterFraming = await resolveCycleOpenFraming(deps, pariwarId, p.cycleId, `cycle_open:${p.alertId}`);
+
   const ctx: NotifyEnqueueContext = {
     pariwarId,
     requestId: envelopeIn.requestId,
@@ -788,6 +811,7 @@ export async function runContributionNotifyParent(
       poolCount: candidates.length,
       memberIds: candidate.memberIds,
       timeCritical: p.timeCritical,
+      disasterFraming,
     });
     membersQueued += candidate.memberIds.length;
   }
@@ -1068,6 +1092,7 @@ export async function runContributionNotifyChild(
         timeCritical: p.timeCritical,
         locale,
         ...(litKind ? { smsLocale: smsLocaleOf(memberId) } : {}),
+        disasterFraming: p.disasterFraming ?? false,
         now,
       });
     }
@@ -1100,6 +1125,7 @@ export async function runContributionNotifyChild(
             smsNameBoxes: bridgeBoxes,
           }
         : {}),
+      disasterFraming: p.disasterFraming ?? false,
       now,
     });
   };
@@ -1481,6 +1507,17 @@ export async function runDeadlineReminderSweep(
         ),
       );
 
+      // Story 14.2 (DL1 A, N4, N5) — the gentler words? The window active at THIS sweep's `now` at this Pariwar, read ONCE per alert
+      // (⛔ cached across alerts or ticks — a window can end mid-cycle), in its OWN scope call after the reads above, serially (⛔
+      // `Promise.all` with another scope call — the jobs pool is small). It never throws: a failure is the everyday words + an alarm
+      // (N3), so it cannot cost this alert its reminder. Stamped on every child of this alert.
+      const disasterFraming = await resolveReminderFraming(
+        deps,
+        row.pariwar_id,
+        now,
+        `deadline_reminder:${row.alert_id}:${String(cycleDay)}`,
+      );
+
       const ctx: NotifyEnqueueContext = {
         pariwarId: row.pariwar_id,
         requestId: `contribution.deadline_reminder:${row.alert_id}:${String(cycleDay)}`,
@@ -1506,6 +1543,7 @@ export async function runDeadlineReminderSweep(
             timeCritical: false,
             cycleDay,
             deadlineAtIso: deadlineAt.toISOString(),
+            disasterFraming,
           });
           enqueuedPools += 1;
         } catch (err) {

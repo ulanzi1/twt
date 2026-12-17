@@ -195,6 +195,7 @@ describe.skipIf(!hasDatabase)('Story 5.11b — the real alert SMS send (live DB,
 
   const day10 = (k: { pariwarId: string; alertId: string; memberId: string }, smsLocale: ContributionSmsLocale = 'hi'): Alert =>
     buildDeadlineReminderAlert({
+      disasterFraming: false,
       alertId: k.alertId,
       pariwarId: k.pariwarId,
       memberId: k.memberId,
@@ -211,6 +212,7 @@ describe.skipIf(!hasDatabase)('Story 5.11b — the real alert SMS send (live DB,
   /** Story 5.8b — the BRIDGED cycle-open as the producer builds it (time-critical, the family's name in the two boxes). */
   const bridgedOpen = (k: { pariwarId: string; alertId: string; memberId: string }, smsLocale: ContributionSmsLocale = 'hi'): Alert =>
     buildCycleOpenAlert({
+      disasterFraming: false,
       alertId: k.alertId,
       pariwarId: k.pariwarId,
       memberId: k.memberId,
@@ -1643,6 +1645,7 @@ describe.skipIf(!hasDatabase)('Story 5.11b — the real alert SMS send (live DB,
       expect(await rowsOf(k.alertId)).toEqual([expect.objectContaining({ outcome: 'error', detail: 'exhausted:ladder_delivered' })]);
       const k2 = await freshAlert();
       const frozen = buildCycleOpenAlert({
+        disasterFraming: false,
         alertId: k2.alertId,
         pariwarId: k2.pariwarId,
         memberId: k2.memberId,

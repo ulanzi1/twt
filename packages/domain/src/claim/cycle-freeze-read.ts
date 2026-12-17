@@ -32,9 +32,10 @@
 import { and, eq, inArray, isNull, notInArray, or } from 'drizzle-orm';
 
 import type { Db } from '../db.js';
-import type { ClaimId, MemberId, PariwarId } from '../ids/index.js';
+import type { ClaimId, CycleFreezeCommitId, MemberId, PariwarId } from '../ids/index.js';
 import { clampLimit } from '../pagination.js';
 import { claims } from '../schema/claims.js';
+import { cycleFreezeCommits } from '../schema/cycle_freeze_commits.js';
 import { claimVerifierDecisions } from '../schema/claim_verifier_decisions.js';
 import { claimStateTrusteeDecisions } from '../schema/claim_state_trustee_decisions.js';
 import { getActiveDisasterWindow } from '../disaster-window/active.js';
@@ -395,4 +396,41 @@ export async function getCycleFreezeDisasterThrottle(db: Db, pariwarId: PariwarI
     remaining: budget.remaining,
     wouldHoldClaimIds: wouldHold,
   };
+}
+
+// ── Story 14.2 (AC4, DL1 A, DL2 A; TR4) — what a cycle's OWN commit recorded about the window ─────────────────────────────
+
+/**
+ * What one cycle-freeze commit recorded about a disaster window at its one instant (Story 14.1 wrote it; the row is LOCKED after
+ * insert). Three outcomes, kept DISTINCT so a caller can tell a data defect from an ordinary cycle:
+ *   · `missing`   — ⛔ commit row with this id at this Pariwar (a data defect for a caller that holds a live cycle's id);
+ *   · `no_window` — the commit ran with ⛔ window in force (the three disaster columns are NULL — the all-or-none CHECK);
+ *   · `window`    — a window applied; `heldCount` is how many committable claims the commit HELD BACK (0 when the cap was not
+ *     reached — such a commit paced ⛔ family).
+ */
+export type CycleFreezeDisasterHold =
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'no_window' }
+  | { readonly kind: 'window'; readonly windowId: string; readonly heldCount: number };
+
+/**
+ * The window record of ONE cycle-freeze commit — Story 14.2's cycle-open framing reads THIS, ⛔ a re-derivation of the window at
+ * `committed_at` (`docs/disaster-window/README.md`: replay and audit *"never re-derive that from 'now'"*). The Pariwar is bound
+ * EXPLICITLY in the WHERE (the jobs read on a BYPASSRLS service connection — the `active.ts` header). A literal `.limit(1)`
+ * (`commit_id` is the primary key). ⛔ Writes.
+ */
+export async function getCycleFreezeDisasterHold(
+  db: Db,
+  pariwarId: PariwarId,
+  commitId: CycleFreezeCommitId,
+): Promise<CycleFreezeDisasterHold> {
+  const rows = await db
+    .select({ windowId: cycleFreezeCommits.disasterWindowId, heldClaimIds: cycleFreezeCommits.heldClaimIds })
+    .from(cycleFreezeCommits)
+    .where(and(eq(cycleFreezeCommits.commitId, commitId), eq(cycleFreezeCommits.pariwarId, pariwarId)))
+    .limit(1);
+  const row = rows[0];
+  if (row === undefined) return { kind: 'missing' };
+  if (row.windowId === null) return { kind: 'no_window' };
+  return { kind: 'window', windowId: row.windowId, heldCount: row.heldClaimIds?.length ?? 0 };
 }

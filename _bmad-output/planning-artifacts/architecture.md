@@ -1197,6 +1197,12 @@ window collides with FR-47 7-year audit retention and FR-96 RTBF anonymization
 (OQ-17) — the receipt-fact retention horizon under DPDPA RTBF is resolved before
 Durghatana Sahayata enters design.
 
+> ⚠ **2026-12-17 — Story 14.6** ([`2026-12-17-601`](../../.decision-log.md#decision-2026-12-17-601), author-commit): the reconstruction is
+> `wasVyawasthaShulkPaidOn` (`packages/domain/src/member/vyawastha-shulk-back-prove.ts`) — Story 3.19's ONE membership-year fold over ONE
+> per-member reader, as of a target at least 24 hours settled, with a proof and a sha256 digest; refusals for an unknown / other-Pariwar
+> member and an unsettled target. `valid_through` stays RETAINED, as this hook requires, and is ⛔ READ by the back-prove (`-587` item 4,
+> extended by name). Inputs fenced by pins (grants, a writers AST fence, the pending-kyc guards), ⛔ a migration. DARK. OQ-17 still OPEN.
+
 **v1 posture on the ₹110 (cross-reference, FR-1).** The Vyawastha Shulk buys the
 member no direct return in v1 — it funds trust operations. Vyawastha Shulk-paid state
 is, however, the **future eligibility anchor** for trust-paid assistance benefits.

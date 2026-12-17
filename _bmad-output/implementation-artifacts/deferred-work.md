@@ -4,6 +4,28 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: dev-story of 14-6-fr-100-vyawastha-shulk-receipt-back-prove-query.md (2026-12-17, on `story/14-6-vyawastha-shulk-receipt-back-prove-query`, baseline `b734f382`; ⛔ landed) — Decision [`-601`](../../.decision-log.md#decision-2026-12-17-601) (DL1–DL9, H = 24 h)
+
+Closed by Story 14.6 (on the branch; ⛔ landed): the back-prove query, its proof and its pins. **Not met — superseded by `-601`:** the event
+replay of the epic's clause (d) and AC1's event names, `valid_through` field and `target_date`. **Not addressed:** PRD OQ-17 (Trustee Panel +
+Legal counsel + DPO); OQ-18. **Deferred:** `14.6-D-1` below; the 3.13 DL10 undo (a dated line on its existing item, below in this file).
+
+- **`14.6-D-1` — the three questions the accident benefit owes, against the back-prove's neutral facts.** [`packages/domain/src/member/vyawastha-shulk-back-prove.ts`
+  — `inPaidYear` is `P(D)` exists and `D < P(D)`; it is ⛔ "paid" and ⛔ "in good standing"] (1) **Grace:** a day in the three months' grace
+  is `inPaidYear: false`, while PRD FR-1A and Niyamavali §2.3 keep a grace day in good standing — whether it counts for the accident benefit,
+  and so whether the fee was REQUIRED in that Pariwar at the accident date (a per-Pariwar setting that changes over time, row `3-17a`, ⛔ an
+  input here), is the design's; `GRACE_END_OFFSET_DAYS` stays module-private twice (`renewal-read.ts`, `renewal-scheduler.ts`). (2)
+  **Same day:** the caller passes an instant (`targetAt`), so the caller turns "the accident day" into one and thereby rules on a fee paid that
+  day; the death-claim ruling (`-473` Q1 B) is ⛔ inherited. (3) **Self-attestation / bank time:** `paid_at` is the instant the member attested
+  the UTR (`paymentInstantBasis: 'recorded_at_attestation'`); `claim_fee_bank_dates` (Panel-ratified for DEATH claims, `-473` Q2 B) is ⛔ read
+  — a bank-time record for this benefit, if any, is APPEND-ONLY and its own decision. Also for the design: in a Pariwar where the fee is
+  optional, a member who chose "Continue without paying" has no receipt and never answers `inPaidYear: true` (F10). Whichever way any of the
+  three is ruled, the answer's shape or input set changes ⇒ `BACK_PROVE_RULE_VERSION` bumps (a stored digest then names the older rule).
+  Owner: UNASSIGNED (the accident-assistance design — no story exists). Trigger: the accident-assistance design starts (PRD OQ-18), or any
+  consumer of `wasVyawasthaShulkPaidOn` is proposed (it is DARK — `apps/api/tests/unit/back-prove-dark-fence.test.ts` must be edited first).
+
+---
+
 ## Story 14.2 LANDED (2026-12-17, PR #401, `efbd2b84..0b69714d`, fast-forward, 10 commits, SHAs unchanged; merged 2026-12-17 07:41:30Z (13:11 IST) by `ulanzi1`; `ci.yml` on the PR tip: run `49998473760`, 43/43 on attempt 1 — the live-DB legs included; `main` run `50002969958` on the landed tip: 43/43 on attempt 1; `code-escrow-mirror` red on that push (run `50002969961`), as on every push to `main`; `scripts/land.sh 401` run by the session on BigDev's instruction (*"land when ci is green"*), after a dry run of all five checks) — what it closes, and what it does not
 
 - **Closed by Story 14.2 at landing:** nothing in this file. Story 14.2 built the framing reads and the stamping with today's words in place (`-599` DL8 C); it closes no deferred item. The one roster leg it carried — Row 68's *"the `apps/jobs` dispatcher's read of the window"* — is built (the gate allowlists the one file); see Row 68's dated line.
@@ -941,6 +963,7 @@ written.
   register's outcomes, or row `3-14` (once lock-in ends, a confirmation also decides coverage).
   - 2026-12-12 — Story 3.14 Task 0.5 ([`-582`](../../.decision-log.md#decision-2026-12-12-582)): trigger **MET** by row `3-14` (once it lands, a confirmation also decides coverage and the roster). ⛔ built by 3.14. Owner still NONE (BigDev assigns). Stays OPEN.
   - 2026-12-13 — Story 3.19 Task 0.6 ([`-587`](../../.decision-log.md#decision-2026-12-13-587)): Story 3.19 adds `member_kyc_profiles.identity_verified_at`, kept by a trigger and a CHECK (`-587` item 1): an undo must make the profile unverified, which clears the date — the member's anchor disappears and they have no membership year (its history is not kept). Record that cost in the undo's story. Owner unchanged.
+  - 2026-12-17 — Story 14.6 ([`-601`](../../.decision-log.md#decision-2026-12-17-601) DL8 (v)): the undo would ALSO change the FR-100 back-prove (`wasVyawasthaShulkPaidOn`) for EVERY settled instant after the confirmation — V is one of its three inputs, and clearing it removes the anchor for all of them, so a stored `proofDigest` would no longer re-derive (`-587` Cost (2)). Today V can be cleared only before lock-in (the manual and documents routes refuse a member past `pending-kyc`; pinned by `kyc-signup.spec.ts` "Story 14.6 DL8 (iii)" and `kyc-documents.spec.ts` "AC 6 — a member who is not `pending-kyc`"), so no settled answer moves. The undo's story must keep the past answerable (e.g. an append-only un-verify record, ⛔ a cleared date) or bump `BACK_PROVE_RULE_VERSION` and say what moves. Trigger already MET (the 2026-12-12 line). Owner unchanged (NONE YET; BigDev assigns). Stays OPEN.
 
 ---
 

@@ -32,7 +32,7 @@ it ([[feedback_git_fetch_before_remote_reasoning]]).
 
 # Story 14.6: FR-100 Vyawastha Shulk Receipt Back-Prove Query — Replay-Derived Historical Proof Invariant `[PRIMITIVE]`
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -440,7 +440,7 @@ and "back-prove" have zero hits in code today.
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — Preflight (records only; ⛔ code before 0.3)** (AC: 8)
+- [x] **Task 0 — Preflight (records only; ⛔ code before 0.3)** (AC: 8)
   - [x] 0.1 Re-read live: `git fetch origin`; `origin/main` tip; newest decision (`-600` at authoring ⇒ `-601`); re-grep that ⛔ decision ratifies
     Story 14.6 (DL1's evidence); migration high-water (`0240`; none needed); roster newest row (71); the next free ledger letter;
     `git branch --show-current` before every commit ([[feedback_concurrent_review_agents_mutate_tree]]).
@@ -452,48 +452,48 @@ and "back-prove" have zero hits in code today.
     any `v1_only` flip owner. "Supersedes": the epic's Story 14.6 sentences listed in DL1 — ⛔ any ratified clause.
   - [x] 0.4 Niyamavali read — done 2026-12-17 at validation, against the NEUTRAL sentence; result in the Policy-meaning note. Re-attest at 0.2 if DL3 or the
     sentence changes ([[feedback_record_unattested_no_backfill]] — ⛔ carry a result over a new sentence).
-  - [ ] 0.5 Panel note: ⛔ written while the result stays neutral (§0). It WOULD be written — from the template, one question, THE ONE FACT first,
+  - [x] 0.5 Panel note: ⛔ written while the result stays neutral (§0). It WOULD be written — from the template, one question, THE ONE FACT first,
     Hindi shown to BigDev first ([[user_bigdev_reads_hindi_member_copy]]) — if BigDev wants the result to say whether a grace day counts (EITHER
     way — DL3 (C)), to rule same-day or self-attestation, or to close OQ-17.
-  - [ ] 0.6 Dispositions: roster — no new row (nothing deployed, nothing gates; Rows 67 / 71 untouched); `deferred-work.md` — NEW `14.6-D-1`
+  - [x] 0.6 Dispositions: roster — no new row (nothing deployed, nothing gates; Rows 67 / 71 untouched); `deferred-work.md` — NEW `14.6-D-1`
     (the three v2 questions; owner UNASSIGNED, trigger: the accident-assistance design starts) and the DATED LINE on the 3.13 DL10 undo item
     (DL8 (v)); epics / PRD / architecture annotations (AC8); `14.5-N1` unchanged (this story gives the `v1_only` flip no owner either).
-- [ ] **Task 1 — One reader, one grain (DL6, DL9)** (AC: 2, 9)
-  - [ ] 1.1 `membership-year.ts`: add `LockInEnteredRef`, `MembershipYearInputs`, exported `readMembershipYearInputs(db, pariwarId, memberId, at)`
+- [x] **Task 1 — One reader, one grain (DL6, DL9)** (AC: 2, 9)
+  - [x] 1.1 `membership-year.ts`: add `LockInEnteredRef`, `MembershipYearInputs`, exported `readMembershipYearInputs(db, pariwarId, memberId, at)`
     (selects `event_id` too; DL9 grain on all three bounds; the events read keeps RLS + `stream_id` — `memberExists` supplies the explicit
     tenant check upstream); `getMembershipYear` = the composition; export `selectFirstLockIn` (used by `deriveMembershipAnchor`) and
     `comparePayments`. ⛔ change `LockInEnteredRow`, `deriveMembershipAnchor`'s return shape, `selectRenewalCandidates` or `renewal-read.ts`. Add to the header: *"whoever changes the fold bumps the back-prove's
     `ruleVersion`"*. (Only if DL3 = B: home `GRACE_END_OFFSET_DAYS` here and re-import it in `renewal-read.ts` AND `renewal-scheduler.ts`.)
-  - [ ] 1.2 Run the 3.19 unit + live specs and `typecheck` unchanged (AC2) BEFORE adding anything; add the DL9 grain leg.
-- [ ] **Task 2 — The primitive (DL2, DL3, DL4, DL7)** (AC: 1, 4, 5)
-  - [ ] 2.1 New `packages/domain/src/member/vyawastha-shulk-back-prove.ts`: pure `deriveBackProof(inputs, targetAt)` (throws on an input after
+  - [x] 1.2 Run the 3.19 unit + live specs and `typecheck` unchanged (AC2) BEFORE adding anything; add the DL9 grain leg.
+- [x] **Task 2 — The primitive (DL2, DL3, DL4, DL7)** (AC: 1, 4, 5)
+  - [x] 2.1 New `packages/domain/src/member/vyawastha-shulk-back-prove.ts`: pure `deriveBackProof(inputs, targetAt)` (throws on an input after
     `targetAt`; the DL3 reason table; `receiptRefs`; `proof`), pure `digestProof` (`canonicalJsonStringify` + `node:crypto` sha256, Dates as ISO
     ms strings), and `wasVyawasthaShulkPaidOn(db, pariwarId, memberId, targetAt)`: validate `targetAt` → ONE SQL read of the settle line on `db`
     → `memberExists` → `readMembershipYearInputs` → `deriveBackProof`. ⛔ `db.transaction()`, ⛔ lifecycle state, ⛔ `valid_through`, ⛔ bank
     dates, ⛔ `Date.now()` / `new Date()` without an argument, ⛔ a `schema/*` import.
-  - [ ] 2.2 Export from `member/index.ts` (check for a TS2308 ambiguous re-export). Types: `BackProveResult` (discriminated union),
+  - [x] 2.2 Export from `member/index.ts` (check for a TS2308 ambiguous re-export). Types: `BackProveResult` (discriminated union),
     `BackProveReason`, `BackProveRefusal`, `BACK_PROVE_SETTLE_MARGIN_HOURS` (= H).
-  - [ ] 2.3 Use `addMembershipYears` / `addUtcDays` from `membership-year.ts` — ⛔ a third calendar helper.
-- [ ] **Task 3 — Unit tests (pure)** (AC: 1, 4, 5) — `packages/domain/tests/member/vyawastha-shulk-back-prove.test.ts`: every row of the DL3
+  - [x] 2.3 Use `addMembershipYears` / `addUtcDays` from `membership-year.ts` — ⛔ a third calendar helper.
+- [x] **Task 3 — Unit tests (pure)** (AC: 1, 4, 5) — `packages/domain/tests/member/vyawastha-shulk-back-prove.test.ts`: every row of the DL3
   table (a `satisfies Record<BackProveReason, …>` map so a new reason fails to compile); anchor + payment ⇒ non-null P; boundary ±1 ms;
   target before anchor; input-after-target throws; tied receipts under permutation; the 100× determinism run; digest stability (3 shuffles ⇒
   same digest) and sensitivity (each field flips it); ⛔ `valid_through` in the proof.
-- [ ] **Task 4 — Live-DB spec** (AC: 2, 3d, 4, 5, 6) — `packages/domain/tests/integration/member/vyawastha-shulk-back-prove.spec.ts`,
+- [x] **Task 4 — Live-DB spec** (AC: 2, 3d, 4, 5, 6) — `packages/domain/tests/integration/member/vyawastha-shulk-back-prove.spec.ts`,
   `describe.skipIf(!hasDatabase)`
-  - [ ] 4.1 The corpus × target sweep; the ≤ 8-connection concurrent subset; later-append and physical-order invariance; the race leg (AC4).
-  - [ ] 4.2 The AC2 equivalence leg; the AC3 (d) SQL-capture leg + negative control.
-  - [ ] 4.3 Refusals — the three `member_not_found` shapes (twt_app and superuser as AC5 says); the settle boundary; invalid targets (AC5).
-  - [ ] 4.4 RTBF leg (AC6). ⚠ Each leg calls the REAL function — ⛔ a stub that re-states the rule.
-  - [ ] 4.5 Run on a dedicated container ([[index_ci_and_db_tests]]); read instants from the DB, ⛔ the machine clock.
-- [ ] **Task 5 — The pins** (AC: 3, 7)
-  - [ ] 5.1 `apps/api` AST fences (AC7; DL8 (ii)) — run each scan at the pin FIRST and write the expected hits in; the fence lives in `apps/api`,
+  - [x] 4.1 The corpus × target sweep; the ≤ 8-connection concurrent subset; later-append and physical-order invariance; the race leg (AC4).
+  - [x] 4.2 The AC2 equivalence leg; the AC3 (d) SQL-capture leg + negative control.
+  - [x] 4.3 Refusals — the three `member_not_found` shapes (twt_app and superuser as AC5 says); the settle boundary; invalid targets (AC5).
+  - [x] 4.4 RTBF leg (AC6). ⚠ Each leg calls the REAL function — ⛔ a stub that re-states the rule.
+  - [x] 4.5 Run on a dedicated container ([[index_ci_and_db_tests]]); read instants from the DB, ⛔ the machine clock.
+- [x] **Task 5 — The pins** (AC: 3, 7)
+  - [x] 5.1 `apps/api` AST fences (AC7; DL8 (ii)) — run each scan at the pin FIRST and write the expected hits in; the fence lives in `apps/api`,
     the domain suite never runs it ([[project_source_fence_lives_in_api_unit_suite]]).
-  - [ ] 5.2 Domain: the import allow-list (AC3 d), the schema tripwire with its positive control (AC3 a), the column pin (AC3 b), the live grant
+  - [x] 5.2 Domain: the import allow-list (AC3 d), the schema tripwire with its positive control (AC3 a), the column pin (AC3 b), the live grant
     leg (DL8 (i)); cite the guard tests and the write-once leg (DL8 (iii), (iv)).
-  - [ ] 5.3 ⚠ Mutation pass: the four AC4 mutants + each pin's protected thing — mutate, watch it go red, revert, `diff` clean; record which.
-- [ ] **Task 6 — Records** (AC: 8) — epics / PRD (FR-100, OQ-17, OQ-18) / architecture annotations; `deferred-work.md` `14.6-D-1` + the 3.13
+  - [x] 5.3 ⚠ Mutation pass: the four AC4 mutants + each pin's protected thing — mutate, watch it go red, revert, `diff` clean; record which.
+- [x] **Task 6 — Records** (AC: 8) — epics / PRD (FR-100, OQ-17, OQ-18) / architecture annotations; `deferred-work.md` `14.6-D-1` + the 3.13
   DL10 dated line; ledger (the next free letter); story Change Log.
-- [ ] **Task 7 — Gates** (AC: 9) — `pnpm lint`, `pnpm typecheck`, domain + api unit suites, `ci:local` on the tip with the live-DB job; ⛔ claim
+- [x] **Task 7 — Gates** (AC: 9) — `pnpm lint`, `pnpm typecheck`, domain + api unit suites, `ci:local` on the tip with the live-DB job; ⛔ claim
   green from a partial run.
 
 ## Dev Notes
@@ -557,7 +557,8 @@ staff-recorded record — ⛔ decide grace, same-day or self-attestation — ⛔
 
 ### Agent Model Used
 
-Claude Sonnet 5.5 (`claude-sonnet-5-5`) — story authoring, 2026-12-17. Claude Opus 5.5 (`claude-opus-5-5`) — validation, 2026-12-17.
+Claude Sonnet 5.5 (`claude-sonnet-5-5`) — story authoring, 2026-12-17. Claude Opus 5.5 (`claude-opus-5-5`) — validation, 2026-12-17;
+`bmad-dev-story 14.6` (Tasks 0.5–7), 2026-12-17.
 
 ### Debug Log References
 
@@ -578,12 +579,97 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`) — story authoring, 2026-12-17. Claude 
   DL6 A, DL7 A, DL8 A, DL9 A. DL3 is unchanged, so the Task 0.4 Niyamavali result stands as written (⛔ re-attest needed). Task 0.5: ⛔ Panel note
   (the result stays neutral).
 - 2026-12-17 — Task 0.3: decision `-601` (AUTHOR-COMMIT) committed ALONE as `9c95e6ce`, over `1375fb4f`.
+- 2026-12-17 — `bmad-dev-story 14.6` on the story worktree, `origin/main` re-fetched — unmoved at `b734f382`. A dedicated container
+  `twt-14-6-pg` (`postgres:16.16-alpine`, :5506, database `twt_dev`), 240 migrations. Row `14-6-…` ready-for-dev → in-progress.
+- Task 1.2 BEFORE adding anything: the 3.19 unit + live specs (`membership-year.test.ts`, `renewal-read.test.ts`,
+  `renewal-membership-year.spec.ts`, `identity-verified-at.spec.ts` + the other renewal/membership specs, 7 files) 74/74 and `typecheck`
+  green after the extraction — UNCHANGED (baseline before it: the same files 59/59 of the 4 named).
+- DL9's premise MEASURED, ⛔ assumed: node-pg turns a µs `timestamptz` into a JS `Date` by TRUNCATION — 285,715 instants at 7 µs steps
+  over 2 s, 0 mismatches against `date_trunc('milliseconds', …)` — so `col < at + 1 ms` in SQL ≡ `truncMs(col) ≤ at`, the grain V was
+  already compared at in TypeScript; V's comparison is kept in TypeScript (same grain), the L and receipt bounds moved to SQL `lt(…, at + 1 ms)`.
+- Task 5.1 — the writers scan was BLIND on its first run: `@twt/events`' `appendEvent` writes `.insert(schema.eventsLog)` (a property
+  access, ⛔ a bare identifier) — found by cross-checking the scan against a grep; the scanner now takes `schema.X` and keys spread inside
+  `.values({ ...(c ? { occurredAt } : {}) })`, and a leg asserts `appendEvent` IS seen. At the pin (scan run FIRST, then written in): 0
+  stamps; receipt / profile writes exactly `insertVyawasthaShulkReceipt`, `upsertMemberKycProfile`, `markKycTrusteeVerified`,
+  `anonymizeMember` (⛔ V — 0 stamps); calls exactly `confirm` + `renewConfirm` (receipt), `callback` + `manual` + `submit` (upsert),
+  `recordIdentityValidation` (mark); events_log only INSERTED, 24 sites. The dark scan: 0 hits outside the module and the barrel.
+- Task 5.2 — the live grants and columns PROBED before the pins: `twt_app` / `twt_service` have ⛔ UPDATE / DELETE / TRUNCATE / column
+  UPDATE on `vyawastha_shulk_receipts` and `events_log` (`twt_service` has nothing at all on receipts); the receipts table's 10 columns as
+  F4 (ii); the AC3 (a) regex: 0 tables / columns; no trigger on `vyawastha_shulk_receipts` (the owner / a superuser can UPDATE — recorded).
+- DL8 (iii) — the guards CITED: documents `submit` — `apps/api/tests/integration/kyc/kyc-documents.spec.ts` "⭐ AC 6 — a member who is not
+  `pending-kyc` is refused 409 `kyc.not_pending` on every route" (exact code, `submit` included) and "⭐ AC 6 — a DigiLocker profile already
+  held refuses 409 `kyc.digilocker_profile_exists`". The manual route — the existing `kyc-signup.spec.ts` "rejects the KYC step for a member
+  who is not pending-kyc (409)" asserts only `toContain('kyc')`, which `kyc.manual_fallback_disabled` (it takes precedence) also satisfies ⇒
+  ONE leg ADDED there: "Story 14.6 DL8 (iii): a member past lock-in with a verified profile is refused 409 kyc.not_pending, and V is
+  unchanged". DL8 (iv) — CITED, ⛔ duplicated: `packages/domain/tests/integration/member/identity-verified-at.spec.ts` "(b) a second
+  verifying write leaves the value UNCHANGED (write-once)".
+- Task 4.1 — the race leg TIGHTENED before the mutation pass: as first written (target t0 + 200 ms) the target could still be in the
+  reader's FUTURE, so a margin-removed mutant (H = 0) might be refused for the wrong reason and survive; now target = t0 + 1 ms and the leg
+  waits on the DB clock until `now() > target`.
+- Task 5.3 — the MUTATION PASS (script; each file restored byte-identical, `git status` / `git diff` compared before and after — unchanged).
+  APPLIED and RED: M1 `Date.now()` in the proof (unit 100× + golden; live 3× sequential); M2 BOTH tie-breaks dropped (unit permutation; live
+  reverse-id leg); M3 receipts bounded by `created_at` (live oracle — seeded `paid_at ≤ target < created_at`); M4 H = 0 in SQL (live race fence
+  + settle boundary); M5 `memberExists` probe removed (the three `member_not_found` legs + the SQL-capture count); M6 the grain back to µs
+  (DL9 legs); M7 a consumer naming `proofDigest` in `apps/api/src` (dark fence); M8 the receipt writer supplying `paidAt` (writers fence);
+  M9 a `schema/*` import in the module (import allow-list); M10 a `claim_fee_bank_dates` read (SQL capture); M11 the manual route's
+  pending-kyc guard removed (BOTH kyc-signup legs — the new one by its exact code); M12 `D ≤ P` for `in_paid_year` (unit boundary; live
+  oracle). APPLIED and SURVIVED, by design: M2a the SQL `ORDER BY … receipt_id` dropped ALONE — `comparePayments` re-sorts (the story's own
+  prediction; M2 kills the pair). ⛔ APPLIED — so ⛔ "proven RED": the grant leg, the column pin and the schema tripwire (each would need
+  DDL; the tripwire carries its own positive control instead), the RTBF leg, the later-append leg, the 100-concurrent leg, the
+  `deriveBackProof` input-after-target throws (asserted directly in unit), the anchor + payment ⇒ non-null P throw (unreachable — fast-check
+  property instead).
+
+- 2026-12-17 — Task 7: `pnpm ci:local` with the live-DB job on a FRESH `twt-14-6-pg` (recreated, 240 migrations) at code `eb86012b`:
+  **43/43 green on attempt 1** (lint, typecheck, build, unit, every gate, `integration-tests` — in which the live spec ran 28/28 and
+  `kyc-signup.spec.ts` 8/8, ⛔ skipped). Records (Task 6) committed after it, records only.
 
 ### Completion Notes List
 
 - Ultimate context engine analysis completed — comprehensive developer guide created. Validated (v1.1) and re-validated (v1.2); DL1–DL9 + H answered (all ⭐, H = 24 h) and recorded in `-601`. Next: Task 0.6 dispositions are recorded at Task 6; Task 1.
+- **Built (code `eb86012b`):** `readMembershipYearInputs` — THE one per-member reader (3.19's three reads, extracted; `event_id` added via the
+  new `LockInEnteredRef`; `LockInEnteredRow`, `deriveMembershipAnchor`'s return, `selectRenewalCandidates` and `renewal-read.ts` UNCHANGED);
+  `getMembershipYear` = reader + `deriveMembershipYear`; `selectFirstLockIn` (used by `deriveMembershipAnchor` and the proof) and
+  `comparePayments` exported; ONE millisecond grain (DL9). `vyawastha-shulk-back-prove.ts`: `wasVyawasthaShulkPaidOn` (validate → the
+  settle line IN SQL → `memberExists` → the reader → `deriveBackProof`), the pure `deriveBackProof` (DL3's total reason table; throws on an
+  input after the target) and `digestBackProof` (sha256 of `canonicalJsonStringify`), `BACK_PROVE_SETTLE_MARGIN_HOURS = 24`,
+  `BACK_PROVE_RULE_VERSION = 1`, `BACK_PROVE_PAYMENT_INSTANT_BASIS`; result types `BackProveResult` (proved | refused), `BackProveReason`,
+  `BackProveRefusal`, `BackProof`, `BackProveBody`. Every instant in the answer is an ISO-8601 UTC ms string, so the answer IS what is hashed
+  and a consumer re-derives it with `digestBackProof(result)`. A header line in `membership-year.ts`: whoever changes the fold bumps
+  `BACK_PROVE_RULE_VERSION`.
+- **Tests:** unit 28 (`tests/member/vyawastha-shulk-back-prove.test.ts` — the DL3 table under `satisfies Record<BackProveReason, …>`, a
+  fast-check property (300 runs), the P boundary ±1 ms, the anchor cases, the three input-after-target throws, 100× per target, tied receipts
+  under all 6 permutations, input-order stability, digest sensitivity over 14 fields, a GOLDEN digest `4f287991…` (the contract), ⛔
+  `valid_through` / grace / state in the answer, the AC3 (d)(1) import allow-list + 7 negative controls); live 28
+  (`tests/integration/member/vyawastha-shulk-back-prove.spec.ts` — an 11-member corpus incl. tied receipts in reverse id order, two tied
+  lock-ins, µs-stamped rows, × 3–8 targets each against HAND-WRITTEN ISO literals, plus the `getMembershipYear` pass-through; 100 concurrent
+  over a pool of 8; later-append invariance; the race; the refusals as twt_app and superuser; RTBF; SQL capture + negative control; AC3 (a)
+  tripwire + positive control; AC3 (b) columns; DL8 (i) grants); `apps/api` 26 (`back-prove-dark-fence.test.ts` 11,
+  `back-prove-input-writers-fence.test.ts` 15, each with detector controls); `kyc-signup.spec.ts` +1 leg.
+- **AC status:** AC1–AC7 and AC9 built and tested (AC9's grain change has its own leg, and the 3.19 specs pass unchanged); AC8's records
+  written (epics / PRD FR-100, OQ-17, OQ-18 / architecture Hook 3 / `deferred-work.md` `14.6-D-1` + the 3.13 DL10 dated line). ⛔ Panel note
+  (Task 0.5 — the result stays neutral). No migration, route, contract, OpenAPI entry, permission, flag or member copy. Roster: no new row;
+  Rows 67 / 71 untouched; `14.5-N1` unchanged.
+- **Closure sentence (AC8):** *"Closed by Story 14.6: the back-prove query, its proof and its pins. Not met — superseded by `-601`: the event
+  replay of clause (d) and AC1's event names, `valid_through` field and `target_date`. Not addressed: OQ-17 (Panel + Legal counsel + DPO);
+  OQ-18. Deferred: `14.6-D-1` (grace, same-day, self-attestation / bank time — the accident-assistance design's); the 3.13 DL10 undo (dated
+  line)."* Merge is not go-live; there is nothing to go live (dark).
 
 ### File List
+
+- `packages/domain/src/member/membership-year.ts` (modified — the one reader, `selectFirstLockIn`, `comparePayments` exported, DL9 grain)
+- `packages/domain/src/member/vyawastha-shulk-back-prove.ts` (new)
+- `packages/domain/src/member/index.ts` (modified — barrel export)
+- `packages/domain/tests/member/vyawastha-shulk-back-prove.test.ts` (new)
+- `packages/domain/tests/integration/member/vyawastha-shulk-back-prove.spec.ts` (new)
+- `apps/api/tests/unit/back-prove-dark-fence.test.ts` (new)
+- `apps/api/tests/unit/back-prove-input-writers-fence.test.ts` (new)
+- `apps/api/tests/integration/kyc/kyc-signup.spec.ts` (modified — one DL8 (iii) leg)
+- `_bmad-output/planning-artifacts/epics.md` (annotation under Story 14.6)
+- `_bmad-output/planning-artifacts/prds/prd-TWT-2026-05-22/prd.md` (dated pointers: FR-100 "reconstructable", OQ-17, OQ-18)
+- `_bmad-output/planning-artifacts/architecture.md` (dated pointer under §1.13 Hook 3)
+- `_bmad-output/implementation-artifacts/deferred-work.md` (new section + `14.6-D-1`; dated line on the 3.13 DL10 undo item)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (row 14-6 status; ledger line)
+- `_bmad-output/implementation-artifacts/14-6-fr-100-vyawastha-shulk-receipt-back-prove-query.md` (this file)
 
 ## Change Log
 
@@ -598,3 +684,4 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`) — story authoring, 2026-12-17. Claude 
   completed with its evidence; closure sentence, OQ-17 owner and sources corrected; Niyamavali cited by section, ⛔ quoted.
 - **v1.2 — 2026-12-17** — re-validated once (fresh context); 14 findings in the v1.1 rewrite, all applied (see Debug Log).
 - **v1.3 — 2026-12-17** — Task 0: BigDev answered DL1–DL9 + H *"all recommended"* (H = 24 h); decision `-601` committed alone (`9c95e6ce`); Tasks 0.1–0.3 ticked.
+- **v1.4 — 2026-12-17** — `bmad-dev-story 14.6`: built (code `eb86012b`) — the one reader + DL9 grain in `membership-year.ts`, the back-prove module, unit 28 / live 28 / `apps/api` fences 26 / one `kyc-signup` leg; mutation pass (12 mutants red, M2a survived by design); records (epics / PRD / architecture annotations, `14.6-D-1`, the 3.13 DL10 dated line); `ci:local` 43/43 on attempt 1. Status → review.

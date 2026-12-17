@@ -32,7 +32,10 @@ import {
   type BackProveReason,
   deriveBackProof,
   digestBackProof,
+  wasVyawasthaShulkPaidOn,
 } from '../../src/member/vyawastha-shulk-back-prove.js';
+import type { Db } from '../../src/db.js';
+import type { MemberId, PariwarId } from '../../src/ids/index.js';
 
 const L = new Date('2025-03-10T06:30:00.000Z');
 const V = new Date('2025-03-08T09:00:00.000Z'); // DigiLocker before lock-in ⇒ A = L
@@ -179,6 +182,29 @@ describe('Story 14.6 — the bound lives in the reader: an input after the targe
   });
   it('an invalid target throws (the public function REFUSES it before reaching here)', () => {
     expect(() => deriveBackProof(member, new Date(Number.NaN))).toThrow(RangeError);
+  });
+});
+
+describe('Story 14.6 — CR1: a finite Date Postgres cannot read is REFUSED before any SQL (AC5)', () => {
+  // A `db` that fails the test if it is touched: the range guard must answer WITHOUT a query (a thrown `::timestamptz` error would abort the
+  // caller's transaction — the live leg proves the real database; this proves the guard comes first).
+  const untouched = {
+    execute: () => {
+      throw new Error('SQL reached');
+    },
+  } as unknown as Db;
+  const ask = (at: Date) => wasVyawasthaShulkPaidOn(untouched, 'p' as unknown as PariwarId, 'm' as unknown as MemberId, at);
+  it.each([
+    ['year ≥ 10000 (+010000-01-01)', new Date(253402300800000), 'target_not_settled'],
+    ['the largest Date (+275760-09-13)', new Date(8.64e15), 'target_not_settled'],
+    ['year 0000 (0000-12-31T23:59:59.999Z)', new Date(-62135596800001), 'target_invalid'],
+    ['the smallest Date (-271821-04-20)', new Date(-8.64e15), 'target_invalid'],
+  ])('%s', async (_n, at, refusal) => {
+    expect(await ask(at)).toEqual({ outcome: 'refused', refusal });
+  });
+  it('the readable edges (0001-01-01 and 9999-12-31T23:59:59.999Z) are NOT refused by the range guard — they reach the SQL', async () => {
+    await expect(ask(new Date(-62135596800000))).rejects.toThrow('SQL reached');
+    await expect(ask(new Date(253402300799999))).rejects.toThrow('SQL reached');
   });
 });
 

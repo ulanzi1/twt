@@ -1,9 +1,11 @@
 // Story 14.6 (Task 5.1; AC7, DL5 (A), F13) — the FR-100 back-prove is DARK: ⛔ route, contract, OpenAPI entry, admin read or member surface.
 // No tool stops a dead export (no knip; the FR-100 non-add scan matches payout destinations only), so this fence does. A TypeScript-AST
 // scan (comments are not nodes — a comment quoting a name is ⛔ a hit, [[project_source_pin_first_occurrence_comment_trap]]) of every
-// `apps/*/src` and `packages/*/src` file (`.ts` `.tsx`; dot-directories included; `node_modules` skipped) for an IDENTIFIER or a STRING
-// naming `wasVyawasthaShulkPaidOn`, `proofDigest`, `digestBackProof`, `deriveBackProof` or the module `vyawastha-shulk-back-prove`, and
-// of `openapi/v1.yaml` (YAML comments stripped) for the same names. The allow-list is the module itself and the domain member barrel;
+// `apps/*/src`, `packages/*/src` and `apps/mobile/{app,components,lib}` file (mobile has no `src/`; `.ts` `.tsx`; dot-directories included;
+// `node_modules` skipped) for an IDENTIFIER or a STRING naming `wasVyawasthaShulkPaidOn`, `proofDigest`, `digestBackProof`,
+// `deriveBackProof`, the wire spellings `proof_digest` / `in_paid_year` / `receipt_refs`, or the module `vyawastha-shulk-back-prove`, and
+// of `openapi/v1.yaml` (whole-line YAML comments stripped) for the same names. Code review 14.6 (CR1): the mobile roots and the snake_case
+// spellings were added — `apps/mobile` cannot import `@twt/domain` (no dependency), so for it the hazard is a WIRE FIELD, not an import. The allow-list is the module itself and the domain member barrel;
 // a stale entry fails. Zero hits outside it at the pin (2026-12-17). A consumer (the accident-assistance design, `14.6-D-1`) edits THIS
 // list on purpose — that edit is the moment the primitive stops being dark.
 
@@ -16,9 +18,10 @@ import { describe, expect, it } from 'vitest';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 
-const NAMES = new Set(['wasVyawasthaShulkPaidOn', 'proofDigest', 'digestBackProof', 'deriveBackProof']);
+const NAMES = new Set(['wasVyawasthaShulkPaidOn', 'proofDigest', 'digestBackProof', 'deriveBackProof', 'proof_digest', 'in_paid_year', 'receipt_refs']);
 const MODULE = /vyawastha-shulk-back-prove/;
-const ANY_NAME = /\b(wasVyawasthaShulkPaidOn|proofDigest|digestBackProof|deriveBackProof)\b|vyawastha-shulk-back-prove/;
+const ANY_NAME =
+  /\b(wasVyawasthaShulkPaidOn|proofDigest|digestBackProof|deriveBackProof|proof_digest|in_paid_year|receipt_refs)\b|vyawastha-shulk-back-prove/;
 
 /** The only files that may name the primitive. */
 const ALLOWED = new Set([
@@ -31,21 +34,25 @@ function listSources(root: string): string[] {
   for (const top of ['apps', 'packages']) {
     const base = path.join(root, top);
     for (const pkg of readdirSync(base)) {
-      const src = path.join(base, pkg, 'src');
-      try {
-        if (!statSync(src).isDirectory()) continue;
-      } catch {
-        continue;
-      }
-      const walk = (dir: string): void => {
-        for (const name of readdirSync(dir)) {
-          if (name === 'node_modules') continue;
-          const full = path.join(dir, name);
-          if (statSync(full).isDirectory()) walk(full);
-          else if (/\.(ts|tsx)$/.test(name)) out.push(full);
+      // `apps/mobile` has no `src/` — its code is `app/`, `components/`, `lib/` (CR1).
+      const subdirs = top === 'apps' && pkg === 'mobile' ? ['app', 'components', 'lib'] : ['src'];
+      for (const sub of subdirs) {
+        const src = path.join(base, pkg, sub);
+        try {
+          if (!statSync(src).isDirectory()) continue;
+        } catch {
+          continue;
         }
-      };
-      walk(src);
+        const walk = (dir: string): void => {
+          for (const name of readdirSync(dir)) {
+            if (name === 'node_modules') continue;
+            const full = path.join(dir, name);
+            if (statSync(full).isDirectory()) walk(full);
+            else if (/\.(ts|tsx)$/.test(name)) out.push(full);
+          }
+        };
+        walk(src);
+      }
     }
   }
   return out.sort();
@@ -66,9 +73,12 @@ function namesBackProve(rel: string, text: string, tsx: boolean): boolean {
   return hit;
 }
 
-/** The OpenAPI document, with YAML comments removed (a `#` at line start or after whitespace). */
+/**
+ * The OpenAPI document, with WHOLE-LINE YAML comments removed. ⛔ Not a trailing ` #…` strip: that also removes the tail of a plain-scalar
+ * `description: see #12 proofDigest`, hiding a hit (CR1). A trailing comment that names the primitive is therefore a (conservative) hit.
+ */
 function openapiNamesBackProve(text: string): boolean {
-  return text.split('\n').some((line) => ANY_NAME.test(line.replace(/(^|\s)#.*$/, '')));
+  return text.split('\n').some((line) => !/^\s*#/.test(line) && ANY_NAME.test(line));
 }
 
 describe('Story 14.6 — the back-prove is DARK (AC7)', () => {
@@ -90,6 +100,13 @@ describe('Story 14.6 — the back-prove is DARK (AC7)', () => {
     expect(openapiNamesBackProve(readFileSync(path.join(repoRoot, 'openapi/v1.yaml'), 'utf8'))).toBe(false);
   });
 
+  it('the scan covers apps/mobile (no src/ — ⛔ a blind spot, CR1)', () => {
+    const rel = listSources(repoRoot).map((f) => path.relative(repoRoot, f).split(path.sep).join('/'));
+    expect(rel.some((f) => f.startsWith('apps/mobile/app/'))).toBe(true);
+    expect(rel.some((f) => f.startsWith('apps/mobile/components/'))).toBe(true);
+    expect(rel.some((f) => f.startsWith('apps/mobile/lib/'))).toBe(true);
+  });
+
   it('the scan covers packages/contracts (⛔ a blind spot)', () => {
     expect(listSources(repoRoot).some((f) => f.includes(`${path.sep}packages${path.sep}contracts${path.sep}src${path.sep}`))).toBe(true);
   });
@@ -103,6 +120,9 @@ describe('Story 14.6 — the dark fence’s detector (positive and negative cont
     ['a deep import of the module', "import * as bp from '@twt/domain/src/member/vyawastha-shulk-back-prove.js';\nvoid bp;"],
     ['a wire field', 'export const body = (r: any) => ({ digest: r.proofDigest });'],
     ['a string key', "export const k = (r: any) => r['proofDigest'];"],
+    ['a snake_case wire field', 'export const body = (r: any) => ({ digest: r.proof_digest });'],
+    ['a snake_case schema key', "export const s = { in_paid_year: { type: 'boolean' } };"],
+    ['a receipt_refs property', 'export const t = { receipt_refs: [] as string[] };'],
   ])('%s is a hit', (_n, src) => {
     expect(namesBackProve(F, src, false)).toBe(true);
   });
@@ -114,5 +134,8 @@ describe('Story 14.6 — the dark fence’s detector (positive and negative cont
     expect(openapiNamesBackProve('paths:\n  /api/v1/back-prove:\n    get:\n      operationId: wasVyawasthaShulkPaidOn\n')).toBe(true);
     expect(openapiNamesBackProve('components:\n  schemas:\n    X:\n      properties:\n        proofDigest: { type: string }\n')).toBe(true);
     expect(openapiNamesBackProve('# Story 14.6: wasVyawasthaShulkPaidOn stays dark\npaths: {}\n')).toBe(false);
+    expect(openapiNamesBackProve('components:\n  schemas:\n    X:\n      properties:\n        proof_digest: { type: string }\n')).toBe(true);
+    // CR1: a `#` inside a description is not a comment — the old trailing strip hid this hit.
+    expect(openapiNamesBackProve('    description: see #12 proofDigest\n')).toBe(true);
   });
 });

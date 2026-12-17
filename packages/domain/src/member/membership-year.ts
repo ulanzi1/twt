@@ -228,7 +228,9 @@ export async function readMembershipYearInputs(
 
 /**
  * Read a member's membership year as of `at` (3.19 AC1) — `readMembershipYearInputs` + `deriveMembershipYear`. `at = null` is UNBOUNDED
- * (the renewal tick's form). Deterministic: V is write-once, receipts and events are append-only.
+ * (the renewal tick's form). Deterministic while its inputs hold still: receipts and events are append-only; V is stamped by the DATABASE and is
+ * write-once only WHILE the profile stays verified — `upsertMemberKycProfile` can lower a profile (clearing V) before lock-in, and the callers that
+ * reach it are guarded and PINNED (`back-prove-input-writers-fence.test.ts`; `callback`'s guard is unproven — `14.6-CR1-W2`).
  */
 export async function getMembershipYear(
   db: Db,

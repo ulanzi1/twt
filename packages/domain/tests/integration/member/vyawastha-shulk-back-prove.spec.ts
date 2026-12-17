@@ -79,6 +79,7 @@ const CORPUS: readonly Case[] = [
     name: 'confirmed, then paid three days after lock-in',
     seed: { joinedAt: d(J), payments: [d('2022-05-18T10:00:00.000Z')], joining: 'submitted' },
     rows: [
+      ['2022-05-15T09:59:59.999Z', 'no_payment_by_target', null], // CR1 (AC4): before the join
       ['2022-05-16T10:00:00.000Z', 'no_payment_by_target', null],
       ['2022-05-18T09:59:59.999Z', 'no_payment_by_target', null],
       ['2022-05-18T10:00:00.000Z', 'in_paid_year', G1],
@@ -99,12 +100,14 @@ const CORPUS: readonly Case[] = [
       ['2024-06-14T10:00:00.000Z', 'in_paid_year', G3],
       ['2025-05-15T09:59:59.999Z', 'in_paid_year', G3],
       [G3, 'after_paid_year', G3],
+      ['2025-06-25T10:00:00.000Z', 'after_paid_year', G3], // CR1 (AC4): a day of the grace after the last prepaid year — ⛔ judged
     ],
   },
   {
     name: 'paid in grace (30 days after G1)',
     seed: { joinedAt: d(J), payments: [d(J), d('2023-06-14T10:00:00.000Z')] },
     rows: [
+      ['2022-05-15T09:59:59.999Z', 'no_payment_by_target', null], // CR1 (AC4): before the join
       ['2023-05-25T10:00:00.000Z', 'after_paid_year', G1],
       ['2023-06-14T09:59:59.999Z', 'after_paid_year', G1],
       ['2023-06-14T10:00:00.000Z', 'in_paid_year', G2],
@@ -116,6 +119,8 @@ const CORPUS: readonly Case[] = [
     name: 'paid after a lapse (year 2 unpaid; the payment in year 3 pays year 3 — Q3 A)',
     seed: { joinedAt: d(J), payments: [d(J), d('2024-06-14T10:00:00.000Z')] },
     rows: [
+      ['2022-05-15T09:59:59.999Z', 'no_payment_by_target', null], // CR1 (AC4): before the join
+      ['2023-06-24T10:00:00.000Z', 'after_paid_year', G1], // CR1 (AC4): a day of year 1's grace — ⛔ judged
       ['2023-12-01T10:00:00.000Z', 'after_paid_year', G1],
       ['2024-06-14T09:59:59.999Z', 'after_paid_year', G1],
       ['2024-06-14T10:00:00.000Z', 'in_paid_year', G3],
@@ -126,9 +131,11 @@ const CORPUS: readonly Case[] = [
     name: "a payer's Confirm with the fee OPTIONAL (joining_submitted + a receipt — F1 (ii))",
     seed: { joinedAt: d(J), payments: [d(J)], joining: 'submitted' },
     rows: [
+      ['2022-05-15T09:59:59.999Z', 'no_payment_by_target', null], // CR1 (AC4): J − 1 ms — the first payment's boundary, before and at
       [J, 'in_paid_year', G1],
       ['2022-06-14T10:00:00.000Z', 'in_paid_year', G1],
       [G1, 'after_paid_year', G1],
+      ['2023-06-24T10:00:00.000Z', 'after_paid_year', G1], // CR1 (AC4): a day of the grace — ⛔ judged
     ],
   },
   {
@@ -148,6 +155,7 @@ const CORPUS: readonly Case[] = [
       ['2022-05-16T09:59:59.999Z', 'no_payment_by_target', null],
       ['2022-05-16T10:00:00.000Z', 'in_paid_year', G2],
       [G2, 'after_paid_year', G2],
+      ['2024-06-24T10:00:00.000Z', 'after_paid_year', G2], // CR1 (AC4): a day of the grace — ⛔ judged
     ],
   },
   {
@@ -168,6 +176,9 @@ const CORPUS: readonly Case[] = [
     rows: [
       ['2022-05-15T09:59:59.999Z', 'no_payment_by_target', null],
       [J, 'in_paid_year', G1],
+      ['2022-11-15T10:00:00.000Z', 'in_paid_year', G1], // CR1 (AC4): mid-year
+      [G1, 'after_paid_year', G1],
+      ['2023-06-24T10:00:00.000Z', 'after_paid_year', G1], // CR1 (AC4): a day of the grace — ⛔ judged
     ],
   },
   {
@@ -427,6 +438,21 @@ describe.skipIf(!hasDatabase)('Story 14.6 — the FR-100 back-prove, live (AC2, 
       for (const bad of [new Date(Number.NaN), new Date(Number.POSITIVE_INFINITY), new Date(Number.NEGATIVE_INFINITY), J, Date.parse(J), null]) {
         refused(await ask(memberId, pariwarId, bad as unknown as Date), 'target_invalid');
       }
+    });
+
+    it('CR1 — a finite Date Postgres cannot read is REFUSED, not thrown: year ≥ 10000 → target_not_settled, year < 0001 → target_invalid, and the caller\'s transaction stays usable', async () => {
+      const { memberId, pariwarId } = seeded.get(CORPUS[3]!.name)!;
+      await withPariwarScope(pool, pariwarId, async (tx, client) => {
+        const ask1 = (at: Date) => wasVyawasthaShulkPaidOn(tx, toPariwarId(pariwarId), toMemberId(memberId), at);
+        refused(await ask1(new Date(8.64e15)), 'target_not_settled'); // +275760-09-13
+        refused(await ask1(new Date(253402300800000)), 'target_not_settled'); // +010000-01-01
+        refused(await ask1(new Date(-8.64e15)), 'target_invalid'); // -271821-04-20
+        refused(await ask1(new Date(-62135596800001)), 'target_invalid'); // 0000-12-31T23:59:59.999Z
+        // the last readable instants on either side are NOT refused by the range guard (0001-01-01 is answered: a past, unpaid instant)
+        expect((await ask1(new Date(-62135596800000))).outcome).toBe('proved');
+        // the transaction was never aborted (a thrown 25P02 would fail this)
+        expect((await client.query('SELECT 1 AS ok')).rows[0]!.ok).toBe(1);
+      });
     });
   });
 

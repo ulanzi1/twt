@@ -3,6 +3,8 @@
 > ⚠ **Written by Story 14.7, ⛔ sent by it.** This note is "shown to the Panel" only once BigDev sends it
 > ([[feedback_shown_to_panel_means_sent]]). NON-BLOCKING: it gates ⛔ build and ⛔ merge — only roster Row 72 leg (f)
 > and, through it, go-live.
+>
+> **2026-12-17 — SENT** to the Panel by BigDev (*"note sent"*). ⚠ The channel, the time, and whether the text sent equals this file at `b1cf758d` (its only committed version) are NOT recorded. Awaiting ruling. Every line below is kept unedited as the question as put.
 
 ## §0 — THE GATE: is this the Panel's decision at all?
 

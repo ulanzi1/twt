@@ -543,6 +543,7 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 14.7`, 2026-12-17.
   are about 135 in `apps/jobs/src` and about 75 in `apps/api/src` (`git ls-files … | grep -vE '\.test\.|/tests?/|__tests__' | xargs grep -c
   "console\."`); the story's "~214 / ~58" counted differently — the ADR states the new figures with that scope. `kyc_manual_fallback`
   re-read: `off`, `deadBy: '2026-12-31'` (unmoved).
+- **2026-12-17 — PQ1 SENT** by BigDev, verbatim *"note sent"* (after `b1cf758d`; channel, time and sent text ⛔ recorded). Recorded in the note's header and Row 72 leg (f) — ⛔ met, awaiting ruling. ADR-0048–0051 stay `drafted` (the `-519` practice — ADRs go `drafted` → `ratified` on the ruling; ⛔ interim `under-trustee-review` flip, the index's count of that status stays 0).
 - ⚠ A shell variable named `path` clobbered zsh's `$path` during the link check (every command "not found") — re-run with other names;
   ⛔ a finding about the files.
 

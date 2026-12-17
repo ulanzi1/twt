@@ -29,6 +29,9 @@ const release = vi.fn();
 const inspect = vi.fn();
 const withPariwarScope = vi.fn();
 const scopeClientQuery = vi.fn();
+// Story 14.2 (code review, round 2) — the two domain reads the REAL framing resolvers call; rejected with a NAMED error by the AC4 legs.
+const getCycleFreezeDisasterHold = vi.fn();
+const getActiveDisasterWindow = vi.fn();
 // Story 5.11b (FS5 (a)) — the lit kinds' set-based TEXT-language read; every member defaults to `hi` here (the language legs are
 // LIVE — `alert-sms-send-live.test.ts`). A harness stub, ⛔ an assertion change.
 const readMemberTextLanguages = vi.fn(
@@ -54,6 +57,8 @@ vi.mock('@twt/domain', async (importActual) => {
     withPariwarScope,
     alert: { ...actual.alert, resolveCycleOpenTimeCritical },
     pool: { ...actual.pool, listCycleBindingCandidates, getCycleFreezeCommittedAt },
+    claim: { ...actual.claim, getCycleFreezeDisasterHold },
+    disasterWindow: { ...actual.disasterWindow, getActiveDisasterWindow },
     notifications: { ...actual.notifications, resolvePoolIdentity },
     kyc: { ...actual.kyc, resolvePublicNamePresentationMode },
     member: { ...actual.member, readMemberTextLanguages, listAccountFrozenMemberIds },
@@ -197,6 +202,8 @@ beforeEach(() => {
   resolveCycleOpenFraming.mockResolvedValue(false);
   resolveReminderFraming.mockReset();
   resolveReminderFraming.mockResolvedValue(false);
+  getCycleFreezeDisasterHold.mockReset();
+  getActiveDisasterWindow.mockReset();
   resolvePoolIdentity.mockResolvedValue(IDENTITY);
   resolvePublicNamePresentationMode.mockResolvedValue('full_name');
   listActedMemberIdsForPool.mockResolvedValue({ confirmed: [], attested: [] });
@@ -2624,66 +2631,112 @@ describe('Story 14.2 — the disaster framing is stamped at enqueue, read from t
 
   it('AC4 — a cycle-open framing read that THROWS (the REAL resolver) still enqueues every child, `disasterFraming: false`, with ONE alarm', async () => {
     const seam = await runParent(false, false);
+    getCycleFreezeDisasterHold.mockRejectedValue(new Error('connection reset'));
     const real = await runParent('real', false);
+    expect(getCycleFreezeDisasterHold).toHaveBeenCalledTimes(1); // the real read WAS reached — ⛔ short-circuited by the stub
     expect(real.jobs).toHaveLength(2);
     expect(real.jobs.every((j) => j.data.payload['disasterFraming'] === false)).toBe(true);
     expect(real.jobs).toEqual(seam.jobs); // the same jobs as a clean `false`
-    const alarms = real.onAlarm.mock.calls.map((c) => String(c[0])).filter((m) => m.includes('disaster-framing'));
-    expect(alarms).toHaveLength(1);
-    expect(alarms[0]).toContain(`cycle_open:${ALERT}`);
-    expect(alarms[0]).toContain('read failed');
+    expect(real.onAlarm).toHaveBeenCalledTimes(1); // the TOTAL — ⛔ filtered: a second, differently worded alarm would fail this
+    const alarm = String(real.onAlarm.mock.calls[0]![0]);
+    expect(alarm).toContain(`cycle_open:${ALERT}`);
+    expect(alarm).toContain('the commit-row read failed');
+    expect(alarm).toContain('connection reset');
     expect(seam.onAlarm).not.toHaveBeenCalled(); // the control: the seam's own `false` raises none
   });
 
   it('AC4 — a reminder framing read that THROWS (the REAL resolver) still enqueues every child, `disasterFraming: false`, with ONE alarm', async () => {
     const seam = await runSweep(false, '2026-07-14T00:00:00.000Z');
+    getActiveDisasterWindow.mockRejectedValue(new Error('statement timeout'));
     const real = await runSweep('real', '2026-07-14T00:00:00.000Z');
+    expect(getActiveDisasterWindow).toHaveBeenCalledTimes(1);
     expect(real.jobs.length).toBeGreaterThan(0);
     expect(real.jobs.every((j) => j.data.payload['disasterFraming'] === false)).toBe(true);
     expect(real.jobs).toEqual(seam.jobs);
     expect(real.result).toEqual(seam.result); // the alert is swept exactly as without the failure — ⛔ skipped
-    const alarms = real.onAlarm.mock.calls.map((c) => String(c[0])).filter((m) => m.includes('disaster-framing'));
-    expect(alarms).toHaveLength(1);
-    expect(alarms[0]).toContain(`deadline_reminder:${ALERT}:13`);
-    expect(alarms[0]).toContain('read failed');
+    expect(real.onAlarm).toHaveBeenCalledTimes(1);
+    const alarm = String(real.onAlarm.mock.calls[0]![0]);
+    expect(alarm).toContain(`deadline_reminder:${ALERT}:13`);
+    expect(alarm).toContain('the active-window read failed');
+    expect(alarm).toContain('statement timeout');
   });
 
   it('AC4 / N3 — a THROWING alarm sink does not stop the cycle-open fan-out (the resolver\'s guard, end to end)', async () => {
     resolveCycleOpenFraming.mockImplementation(realFraming.resolveCycleOpenFraming as never);
+    getCycleFreezeDisasterHold.mockRejectedValue(new Error('connection reset'));
     listCycleBindingCandidates.mockResolvedValue([candidate(POOL_A, 0, [M1, M2]), candidate(POOL_B, 1, [M3])]);
     const send = vi.fn().mockResolvedValue(undefined);
     const insert = vi.fn().mockResolvedValue(null);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const onAlarm = vi.fn(() => {
-      throw new Error('pager down');
-    });
-    await runContributionNotifyParent(deps({ onAlarm }), { send, insert } as never, envelope({ alertId: ALERT, cycleId: CYCLE, timeCritical: false }));
-    expect(jobsOf(send, insert)).toHaveLength(2);
-    expect(warn).toHaveBeenCalled();
-    warn.mockRestore();
+    try {
+      const onAlarm = vi.fn(() => {
+        throw new Error('pager down');
+      });
+      await runContributionNotifyParent(deps({ onAlarm }), { send, insert } as never, envelope({ alertId: ALERT, cycleId: CYCLE, timeCritical: false }));
+      expect(onAlarm).toHaveBeenCalledTimes(1);
+      expect(jobsOf(send, insert)).toHaveLength(2);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0]![0])).toContain('pager down');
+    } finally {
+      warn.mockRestore();
+    }
   });
 
-  // CR1-P8 — the words a cycle / a tick used leave a DURABLE trace (the stamp lives only on queue payloads, which are purged).
   it('the parent’s info line carries the framing it stamped (`true` and `false`)', async () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
-    const lineOf = () => info.mock.calls.find((c) => c[0] === '[jobs] contribution-notify-parent')![1] as string;
-    await runParent(true, false);
-    expect(JSON.parse(lineOf())).toMatchObject({ alertId: ALERT, disasterFraming: true });
-    info.mockClear();
-    await runParent(false, false);
-    expect(JSON.parse(lineOf())).toMatchObject({ alertId: ALERT, disasterFraming: false });
-    info.mockRestore();
+    try {
+      const lineOf = () => info.mock.calls.find((c) => c[0] === '[jobs] contribution-notify-parent')![1] as string;
+      await runParent(true, false);
+      expect(JSON.parse(lineOf())).toMatchObject({ alertId: ALERT, disasterFraming: true });
+      info.mockClear();
+      await runParent(false, false);
+      expect(JSON.parse(lineOf())).toMatchObject({ alertId: ALERT, disasterFraming: false });
+    } finally {
+      info.mockRestore();
+    }
   });
 
-  it('the sweep’s tick line counts the alerts sent in the gentler words (1 with a window, 0 without)', async () => {
+  it('the sweep logs one `deadline-reminder-framed` line per alert SENT in the gentler words, and its tick line counts them (1 with a window, 0 without)', async () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
-    const lineOf = () => JSON.parse(info.mock.calls.find((c) => c[0] === '[jobs] deadline-reminder-sweep')![1] as string) as Record<string, unknown>;
-    await runSweep(true, '2026-07-14T00:00:00.000Z');
-    expect(lineOf()).toMatchObject({ scanned: 1, disasterFramedAlerts: 1 });
-    info.mockClear();
-    await runSweep(false, '2026-07-14T00:00:00.000Z');
-    expect(lineOf()).toMatchObject({ scanned: 1, disasterFramedAlerts: 0 });
-    info.mockRestore();
+    try {
+      const framed = () => info.mock.calls.filter((c) => c[0] === '[jobs] deadline-reminder-framed').map((c) => JSON.parse(c[1] as string) as Record<string, unknown>);
+      const tick = () => JSON.parse(info.mock.calls.find((c) => c[0] === '[jobs] deadline-reminder-sweep')![1] as string) as Record<string, unknown>;
+      await runSweep(true, '2026-07-14T00:00:00.000Z');
+      expect(framed()).toEqual([{ alertId: ALERT, cycleDay: 13, pools: 2 }]);
+      expect(tick()).toMatchObject({ scanned: 1, disasterFramedAlerts: 1 });
+      info.mockClear();
+      await runSweep(false, '2026-07-14T00:00:00.000Z');
+      expect(framed()).toEqual([]);
+      expect(tick()).toMatchObject({ scanned: 1, disasterFramedAlerts: 0 });
+    } finally {
+      info.mockRestore();
+    }
+  });
+
+  it('⛔ an alert with a window but NOTHING enqueued is not counted as framed (no candidates; every enqueue failing)', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const alarms = vi.fn();
+    try {
+      const tick = () => JSON.parse(info.mock.calls.find((c) => c[0] === '[jobs] deadline-reminder-sweep')![1] as string) as Record<string, unknown>;
+      resolveReminderFraming.mockResolvedValue(true);
+      getCycleFreezeCommittedAt.mockResolvedValue(new Date('2026-07-01T00:00:00.000Z'));
+      const sweep = (send: ReturnType<typeof vi.fn>) =>
+        runDeadlineReminderSweep(
+          deps({ now: () => new Date('2026-07-14T00:00:00.000Z'), onAlarm: alarms, pool: { query: () => Promise.resolve({ rows: [{ alert_id: ALERT, cycle_id: CYCLE, pariwar_id: PARIWAR }] }) } }),
+          { send, insert: vi.fn().mockResolvedValue(null) } as never,
+        );
+      listCycleBindingCandidates.mockResolvedValue([]); // no pools at all
+      await sweep(vi.fn().mockResolvedValue(undefined));
+      expect(tick()).toMatchObject({ scanned: 1, disasterFramedAlerts: 0 });
+      info.mockClear();
+      listCycleBindingCandidates.mockResolvedValue([candidate(POOL_A, 0, [M1])]);
+      await sweep(vi.fn().mockRejectedValue(new Error('queue down'))); // every enqueue fails (caught per pool)
+      expect(alarms).toHaveBeenCalled(); // the control: the failure really happened
+      expect(tick()).toMatchObject({ scanned: 1, disasterFramedAlerts: 0 });
+      expect(info.mock.calls.some((c) => c[0] === '[jobs] deadline-reminder-framed')).toBe(false);
+    } finally {
+      info.mockRestore();
+    }
   });
 
   // ── AC3 — the deadline-reminder sweep ────────────────────────────────────────────────────────────────────────────────────
@@ -2787,67 +2840,116 @@ describe('Story 14.2 — the disaster framing is stamped at enqueue, read from t
     }
   });
 
-  // ── WIRING (code review CR1-P2) — which registry does the child / the builder pick? ────────────────────────────────────────────
-  // DL8 C points every disaster entry at the EVERYDAY key, so the words are equal and no ordinary leg can tell `disasterFraming`
-  // from its absence: a swapped ternary, a child that hard-codes `false`, a child that never passes the flag, a builder that ignores
-  // it all build the SAME words. Here the disaster entry is REDIRECTED, for one run, at another REAL key (restored in `finally`) so
-  // the choice becomes observable. ⛔ Proven here: the words themselves (14-2a's `[words]` legs) — only that the flag picks the registry.
-  const redirected = async <T>(target: object, key: string, to: string, run: () => Promise<T>): Promise<T> => {
-    const rec = target as Record<string, string>;
-    const prior = rec[key]!;
-    rec[key] = to;
+  // ── WIRING (code review CR1-P2, widened at CR2-P1) — which registry, which entry, which key does the child / the builder pick? ──
+  // DL8 C points every disaster entry at the EVERYDAY key, so the words are equal and no ordinary leg can tell `disasterFraming` from
+  // its absence: a swapped ternary, a child that hard-codes `false`, a child that never passes the flag, a builder that ignores it, a
+  // hard-coded send-day index, a title taken from the wrong registry all build the SAME words. Here the disaster entries are REDIRECTED
+  // — for one run, restored in `finally` — at OTHER real keys (cycle-open: the title and body keys SWAPPED; a reminder: this day's
+  // subject / display pointed at another day's, ONE key at a time so a crossed pair is seen) so each choice becomes observable.
+  // ⛔ Proven here: the WORDS (14-2a's [words] legs) — only that the flag picks the registry, the entry and the key.
+  const redirected = async <T>(redirects: readonly (readonly [object, string, string])[], run: () => Promise<T>): Promise<T> => {
+    const prior = redirects.map(([target, key]) => (target as Record<string, string>)[key]!);
+    redirects.forEach(([target, key, to]) => {
+      (target as Record<string, string>)[key] = to;
+    });
     try {
       return await run();
     } finally {
-      rec[key] = prior;
+      redirects.forEach(([target, key], i) => {
+        (target as Record<string, string>)[key] = prior[i]!;
+      });
     }
   };
   const bodyOf = (a: Alert): string => (a.payload_data as { body: string }).body;
+  const titleOf = (a: Alert): string => (a.payload_data as { title: string }).title;
   const subjectOf = (a: Alert): string => (a.payload_data as { subject: string }).subject;
+  const displayOf = (a: Alert): string => (a.payload_data as { deadline_display: string }).deadline_display;
+  const DAYS = [5, 10, 13, 14] as const;
+  /** The send day whose everyday words a redirected entry is pointed at (its params ⊆ the builder's; day 10 / 5 take only `{pool}` / `{date}`). */
+  const otherDay = (d: (typeof DAYS)[number]): 5 | 10 => (d === 10 ? 5 : 10);
   const OPEN_INPUT = { alertId: ALERT, pariwarId: PARIWAR, memberId: M1, poolId: POOL_A, identity: IDENTITY, timeCritical: false, locale: 'hi' as const, now: NOW };
-  const DAY13_INPUT = { alertId: ALERT, pariwarId: PARIWAR, memberId: M1, poolId: POOL_A, identity: IDENTITY, timeCritical: false, locale: 'hi' as const, cycleDay: 13 as const, deadlineAt: new Date('2026-07-16T00:00:00.000Z'), now: NOW };
+  const dayInput = (cycleDay: (typeof DAYS)[number]) => ({ alertId: ALERT, pariwarId: PARIWAR, memberId: M1, poolId: POOL_A, identity: IDENTITY, timeCritical: false, locale: 'hi' as const, cycleDay, deadlineAt: new Date('2026-07-16T00:00:00.000Z'), now: NOW });
+  const REGISTRY = DISASTER_MODE_REMINDER_TEMPLATE_KEYS as unknown as Record<number, object>;
+  const swapOpen = [
+    [DISASTER_MODE_CYCLE_OPEN_TEMPLATE_KEYS, 'bodyKey', 'notify.cycle_open.title'],
+    [DISASTER_MODE_CYCLE_OPEN_TEMPLATE_KEYS, 'titleKey', 'notify.cycle_open.body'],
+  ] as const;
 
-  it('WIRING — `buildCycleOpenAlert` picks the DISASTER registry on `true` and the everyday one on `false` (the body key redirected to the title key)', async () => {
-    const everydayTitle = (buildCycleOpenAlert({ ...OPEN_INPUT, disasterFraming: false }).payload_data as { title: string }).title;
-    const everydayBody = bodyOf(buildCycleOpenAlert({ ...OPEN_INPUT, disasterFraming: false }));
-    expect(everydayBody).not.toBe(everydayTitle); // the control: the two keys DO differ
-    await redirected(DISASTER_MODE_CYCLE_OPEN_TEMPLATE_KEYS, 'bodyKey', 'notify.cycle_open.title', async () => {
-      expect(bodyOf(buildCycleOpenAlert({ ...OPEN_INPUT, disasterFraming: true }))).toBe(everydayTitle);
-      expect(bodyOf(buildCycleOpenAlert({ ...OPEN_INPUT, disasterFraming: false }))).toBe(everydayBody);
+  it('WIRING — `buildCycleOpenAlert` takes BOTH the title and the body from the DISASTER registry on `true`, the everyday one on `false` (the two keys swapped)', async () => {
+    const off = buildCycleOpenAlert({ ...OPEN_INPUT, disasterFraming: false });
+    expect(bodyOf(off)).not.toBe(titleOf(off)); // the control: the two keys DO differ
+    await redirected(swapOpen, async () => {
+      const on = buildCycleOpenAlert({ ...OPEN_INPUT, disasterFraming: true });
+      expect(bodyOf(on)).toBe(titleOf(off));
+      expect(titleOf(on)).toBe(bodyOf(off));
+      const still = buildCycleOpenAlert({ ...OPEN_INPUT, disasterFraming: false });
+      expect([titleOf(still), bodyOf(still)]).toEqual([titleOf(off), bodyOf(off)]);
       await Promise.resolve();
     });
   });
 
-  it('WIRING — `buildDeadlineReminderAlert` picks the DISASTER registry per send day on `true` and the everyday one on `false`', async () => {
-    const everyday13 = subjectOf(buildDeadlineReminderAlert({ ...DAY13_INPUT, disasterFraming: false }));
-    const everyday10 = subjectOf(buildDeadlineReminderAlert({ ...DAY13_INPUT, cycleDay: 10, disasterFraming: false }));
-    expect(everyday13).not.toBe(everyday10); // the control
-    await redirected(DISASTER_MODE_REMINDER_TEMPLATE_KEYS[13], 'subjectKey', 'notify.deadline.day_10.subject', async () => {
-      expect(subjectOf(buildDeadlineReminderAlert({ ...DAY13_INPUT, disasterFraming: true }))).toBe(everyday10);
-      expect(subjectOf(buildDeadlineReminderAlert({ ...DAY13_INPUT, disasterFraming: false }))).toBe(everyday13);
-      await Promise.resolve();
+  for (const day of DAYS) {
+    it(`WIRING — \`buildDeadlineReminderAlert\`, day ${String(day)}: the SUBJECT and the DISPLAY each follow the flag to the DISASTER entry of THIS day (one key at a time)`, async () => {
+      const other = otherDay(day);
+      const own = buildDeadlineReminderAlert({ ...dayInput(day), disasterFraming: false });
+      const target = buildDeadlineReminderAlert({ ...dayInput(other), disasterFraming: false });
+      expect(subjectOf(own)).not.toBe(subjectOf(target)); // the controls: a redirect is visible
+      const targetSubject = `notify.deadline.day_${String(other)}.subject`;
+      const targetDisplay = `notify.deadline.day_${String(other)}.display`;
+      await redirected([[REGISTRY[day]!, 'subjectKey', targetSubject]], async () => {
+        const on = buildDeadlineReminderAlert({ ...dayInput(day), disasterFraming: true });
+        expect(subjectOf(on)).toBe(subjectOf(target));
+        expect(displayOf(on)).toBe(displayOf(own)); // the OTHER key is untouched
+        const off = buildDeadlineReminderAlert({ ...dayInput(day), disasterFraming: false });
+        expect(subjectOf(off)).toBe(subjectOf(own));
+        await Promise.resolve();
+      });
+      if (displayOf(own) !== displayOf(target)) {
+        await redirected([[REGISTRY[day]!, 'displayKey', targetDisplay]], async () => {
+          const on = buildDeadlineReminderAlert({ ...dayInput(day), disasterFraming: true });
+          expect(displayOf(on)).toBe(displayOf(target));
+          expect(subjectOf(on)).toBe(subjectOf(own));
+          await Promise.resolve();
+        });
+      } // day 5's and day 10's displays are both `{date}` — the key's own redirect is unobservable there; days 13 and 14 carry it
     });
-  });
+  }
 
-  it('WIRING — the CHILD passes the envelope’s flag to the builder: `true` ⇒ the disaster keys, `false` AND absent ⇒ the everyday ones (cycle-open and a reminder)', async () => {
+  it('WIRING — the CHILD passes the envelope’s flag: `true` ⇒ the disaster entry’s words, `false` AND absent ⇒ the everyday ones (cycle-open and every send day)', async () => {
     const run = async (overrides: Record<string, unknown>): Promise<Alert> => {
       fanOutAlertToMembers.mockClear();
       await runContributionNotifyChild(deps(), envelope(childPayload(overrides)) as never);
       return alertsBuilt([M1])[0]!;
     };
-    const reminder = { kind: 'deadline_reminder', cycleDay: 13, deadlineAtIso: '2026-07-16T00:00:00.000Z' };
-    const everydayBody = bodyOf(await run({}));
-    const everydaySubject = subjectOf(await run(reminder));
-    await redirected(DISASTER_MODE_CYCLE_OPEN_TEMPLATE_KEYS, 'bodyKey', 'notify.cycle_open.title', async () => {
-      expect(bodyOf(await run({ disasterFraming: true }))).not.toBe(everydayBody); // reaches the redirected key
-      expect(bodyOf(await run({ disasterFraming: false }))).toBe(everydayBody);
-      expect(bodyOf(await run({}))).toBe(everydayBody); // a job queued before the deploy (N3)
+    const day = (cycleDay: number, extra: Record<string, unknown> = {}) => ({ kind: 'deadline_reminder', cycleDay, deadlineAtIso: '2026-07-16T00:00:00.000Z', ...extra });
+    const offOpen = await run({});
+    await redirected(swapOpen, async () => {
+      const on = await run({ disasterFraming: true });
+      expect([titleOf(on), bodyOf(on)]).toEqual([bodyOf(offOpen), titleOf(offOpen)]);
+      for (const overrides of [{ disasterFraming: false }, {}]) {
+        const still = await run(overrides); // `false` AND a job queued before the deploy (N3)
+        expect([titleOf(still), bodyOf(still)]).toEqual([titleOf(offOpen), bodyOf(offOpen)]);
+      }
     });
-    await redirected(DISASTER_MODE_REMINDER_TEMPLATE_KEYS[13], 'subjectKey', 'notify.deadline.day_10.subject', async () => {
-      expect(subjectOf(await run({ ...reminder, disasterFraming: true }))).not.toBe(everydaySubject);
-      expect(subjectOf(await run({ ...reminder, disasterFraming: false }))).toBe(everydaySubject);
-      expect(subjectOf(await run(reminder))).toBe(everydaySubject);
-    });
+    for (const d of DAYS) {
+      const other = otherDay(d);
+      const own = await run(day(d));
+      const target = await run(day(other));
+      await redirected(
+        [
+          [REGISTRY[d]!, 'subjectKey', `notify.deadline.day_${String(other)}.subject`],
+          [REGISTRY[d]!, 'displayKey', `notify.deadline.day_${String(other)}.display`],
+        ],
+        async () => {
+          const on = await run(day(d, { disasterFraming: true }));
+          expect([subjectOf(on), displayOf(on)]).toEqual([subjectOf(target), displayOf(target)]);
+          for (const extra of [{ disasterFraming: false }, {}]) {
+            const still = await run(day(d, extra));
+            expect([subjectOf(still), displayOf(still)]).toEqual([subjectOf(own), displayOf(own)]);
+          }
+        },
+      );
+    }
   });
 
   it('N5 — the child never reads the window itself (it decides from the envelope alone)', async () => {

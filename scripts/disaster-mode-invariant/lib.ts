@@ -32,6 +32,10 @@ export interface Finding {
  * The unanchored name matcher of leg (ii) — catches `pariwarDisasterWindows`, `pariwar_disaster_windows`, `disaster-window`,
  * and the window's other names (`disaster_throttle`, `DisasterBudgetExhaustedError`, `disaster.declared`, `disaster.ended`).
  * ⚠ ⛔ `disaster.declare` (the permission KEY) is NOT a match — `declared` ≠ `declare` — and `disaster-mode` is not either.
+ * ⭐ Story 14.2 code review (round 2): this matcher was deliberately NOT widened with `WINDOW_IDENTIFIER`'s `CycleFreezeDisasterHold`. It
+ * adds the window's EVENT names (`declared` / `ended`) and runs over template text and non-TypeScript lines; the commit-row accessor is
+ * a TypeScript identifier, and `scanProhibited` ALSO runs `findModuleUses` (so `WINDOW_IDENTIFIER`), and a file under a prohibited root
+ * is outside `REACH_ALLOWLIST`, so leg (i) finds it as well — found by BOTH legs (`lib.test.ts` `(ii-c)`).
  */
 export const DISASTER_WINDOW_NAME = /disaster[_.\-]?(window|throttle|budget|declared|ended)/i;
 

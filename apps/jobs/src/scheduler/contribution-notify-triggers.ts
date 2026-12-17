@@ -818,8 +818,9 @@ export async function runContributionNotifyParent(
 
   console.info(
     '[jobs] contribution-notify-parent',
-    // Story 14.2 (code review CR1-P8) — the words this cycle-open used. The answer is stamped only on queue job payloads (which are
-    // purged), so this line is the one durable trace of "which words did this cycle open with".
+    // Story 14.2 (code review CR1-P8, CR2-P3) — the words this cycle-open was stamped with: a LOG line, ⛔ a durable store (the stamp
+    // lives only on queue job payloads, which are purged). ⚠ `false` covers "no window", "a window that held no family" AND a
+    // fallback after a failed read; the fallback's alarm names the alert (`cycle_open:<alertId>`).
     JSON.stringify({ alertId: p.alertId, poolCount: candidates.length, membersQueued, disasterFraming }),
   );
   return { alertId: p.alertId, poolCount: candidates.length, membersQueued };
@@ -1520,7 +1521,6 @@ export async function runDeadlineReminderSweep(
         now,
         `deadline_reminder:${row.alert_id}:${String(cycleDay)}`,
       );
-      if (disasterFraming) disasterFramedAlerts += 1;
 
       const ctx: NotifyEnqueueContext = {
         pariwarId: row.pariwar_id,
@@ -1528,6 +1528,7 @@ export async function runDeadlineReminderSweep(
         actorId: null,
         traceId: `contribution.deadline_reminder:${row.alert_id}:${String(cycleDay)}`,
       };
+      let enqueuedForAlert = 0;
       for (const candidate of candidates) {
         try {
           await enqueuePoolBatch(boss, ctx, {
@@ -1550,6 +1551,7 @@ export async function runDeadlineReminderSweep(
             disasterFraming,
           });
           enqueuedPools += 1;
+          enqueuedForAlert += 1;
         } catch (err) {
           // ONE pool's enqueue failing must never cost its SIBLING pools this tick's reminder — each pool is
           // enqueued on its own (a split day-10 pool in ONE atomic insert, so a failure here PROBABLY enqueued none
@@ -1561,6 +1563,13 @@ export async function runDeadlineReminderSweep(
               `${candidate.poolId} — ${String(err)}`,
           );
         }
+      }
+      // Story 14.2 (code review CR1-P8, CR2-P3) — a LOG line, ⛔ a durable store (the stamp itself lives only on queue job payloads,
+      // which are purged): the alert was sent in the gentler words ONLY when at least one of its pools was actually enqueued. ⚠ A
+      // missing line does ⛔ prove everyday words — a fallback (a failed read) is `false` too; its alarm carries the alert id.
+      if (disasterFraming && enqueuedForAlert > 0) {
+        disasterFramedAlerts += 1;
+        console.info('[jobs] deadline-reminder-framed', JSON.stringify({ alertId: row.alert_id, cycleDay, pools: enqueuedForAlert }));
       }
     } catch (err) {
       // The alert's DB reads failing must never abort the sweep — the next tick retries it.
@@ -1578,8 +1587,8 @@ export async function runDeadlineReminderSweep(
   }
   console.info(
     '[jobs] deadline-reminder-sweep',
-    // Story 14.2 (code review CR1-P8) — how many of this tick's alerts were sent in the gentler words (one trace per tick: the
-    // per-alert answer is stamped only on queue job payloads, which are purged).
+    // Story 14.2 (code review CR1-P8, CR2-P3) — how many of this tick's alerts were sent in the gentler words (at least one pool
+    // enqueued); the per-alert line is `deadline-reminder-framed` above. A log, ⛔ a durable store.
     JSON.stringify({ scanned: rows.length, enqueuedPools, limit, disasterFramedAlerts }),
   );
   return { scanned: rows.length, enqueuedPools };

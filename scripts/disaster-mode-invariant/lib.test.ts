@@ -81,6 +81,13 @@ describe('Story 14.2 (AC7) — the ONE allowlisted apps/jobs file: the framing r
     expect(scanFile(FRAMING, `import { claim } from '@twt/domain';\nvoid claim.getCycleFreezeDisasterHold;\n`)).toEqual([]);
     expect(scanFile(at, `import { claim } from '@twt/domain';\nvoid claim.getCycleFreezeCommittedAt;\n`)).toEqual([]);
   });
+  it('(ii-c) a prohibited root using the commit-row accessor is FOUND by leg (i) AND leg (ii) — `DISASTER_WINDOW_NAME` need not name it', () => {
+    const planted = `import { claim } from '@twt/domain';\nvoid claim.getCycleFreezeDisasterHold;\n`;
+    const found = legs(scanFile('packages/domain/src/consent/x.ts', planted));
+    expect(found).toContain('reach');
+    expect(found).toContain('prohibited');
+    expect(scanProhibited('packages/domain/src/audit/x.ts', planted).length).toBeGreaterThan(0);
+  });
   it('(iii) the framing file reading `process.env` (or a flag) is FOUND by leg (iii) — ⛔ switch decides the words', () => {
     expect(legs(scanFile(FRAMING, `${READS}const off = process.env.QUIET_WORDS;\n`))).toEqual(['no-switch']);
     expect(legs(scanFile(FRAMING, `import { featureFlags } from '@twt/domain';\n`))).toEqual(['no-switch']);

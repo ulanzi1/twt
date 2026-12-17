@@ -1,11 +1,13 @@
 # ADR-0050: Observability capability bar — a log contract built before go-live (⛔ vendor needed), and the metric, trace and crash-reporting contracts any later vendor must meet; ⛔ tracing or crash vendor chosen
 
-> **Status:** drafted
-> **Date:** 2026-12-17 (date entered current status)
+> **Status:** ratified
+> **Date:** 2026-12-17 (date entered current status; drafted and ratified the same day)
 > **Author:** BigDev (Solo Builder). Drafted by the session under Story 14.7, on BigDev's build decisions recorded in `.decision-log.md` Decision `2026-12-17-603` (author-commit).
-> **Ratifying trustees:** —
+> **Ratifying trustees:** Dhiraj Rahul (Trustee 1) + Kalpana Bharti (Trustee 2) — **relayed by BigDev, 2026-12-17**: *"by DR and KB"*, *"Q1 A, Q2 A"* (the Panel note `trustee-panel-routing-note-2026-12-17-14-7-capability-bar-adrs.md`, Item 1 option A, *"Sign off all four as written …"*). ⚠ The initials DR + KB are expanded by this log's convention. ⛔ No consent sheet was written; the evidence is the relay, recorded as given. Logged in `.decision-log.md` Decision `2026-12-17-604`.
 > **Supersedes:** —
 > **Superseded by:** —
+
+> ✅ **RATIFIED 2026-12-17** (Decision `2026-12-17-604`, relayed). The text below is the version sent to the Panel (`b1cf758d`) and is kept as written — including its own `drafted` / ⛔-ratified wording, which described it at drafting; this banner and the header are the only changes. ⛔ Tracing or crash vendor chosen; the log contract is ⛔ built by this ruling (Row 72 leg (g), `14-7a-observability-log-contract`).
 
 > ⚠ **`drafted`, ⛔ ratified.** This ADR fills the adr-index slot `ADR-NNNN-saas-tracing-crash-provider` and PARTLY
 > fills `ADR-NNNN-observability-stack-split` (⛔ flipped — the managed / self-hosted halves remain architecture §5.6's,
@@ -152,3 +154,4 @@ reaches it.
 | Date | Status flip | Author | Notes |
 |---|---|---|---|
 | 2026-12-17 | (initial draft) | BigDev (Solo Builder) | Authored under Story 14.7, Decision `2026-12-17-603` (author-commit). ⛔ Ratified. |
+| 2026-12-17 | drafted → ratified | DR + KB (Dhiraj Rahul + Kalpana Bharti), relayed by BigDev | **Ratified.** The Panel note `trustee-panel-routing-note-2026-12-17-14-7-capability-bar-adrs.md` (sent 2026-12-17) answered Item 1 **A** — *"Sign off all four as written, and accept that the app may go live with the open choices still open, each tracked to its deadline on the launch checklist"*. `.decision-log.md` Decision `2026-12-17-604`. Body kept as written; ⛔ vendor chosen. |

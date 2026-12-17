@@ -5,6 +5,7 @@
 > and, through it, go-live.
 >
 > **2026-12-17 — SENT** to the Panel by BigDev (*"note sent"*). ⚠ The channel, the time, and whether the text sent equals this file at `b1cf758d` (its only committed version) are NOT recorded. Awaiting ruling. Every line below is kept unedited as the question as put.
+> **2026-12-17 — RULED** — [`2026-12-17-604`](../../.decision-log.md#decision-2026-12-17-604) (Trustee-ratified, Dhiraj Rahul + Kalpana Bharti, relayed by BigDev): **Q1 A, Q2 A** — ADR-0048–0051 signed off; Row 12 closed. ⚠ The channel and the time of the ruling are NOT recorded. "Awaiting ruling" above is kept as written; the ruling is in the block below.
 
 ## §0 — THE GATE: is this the Panel's decision at all?
 
@@ -22,6 +23,21 @@ What is left is the Panel's, and only as SIGN-OFFS (the ADR sign-off precedent, 
 decided it is ⛔ on the go-live path — so the disclosure question it would raise is ⛔ owed now); **retiring the KYC
 provider-selection flag** from the ratified capability bar (⛔ proposed). Any future vendor that would RECEIVE members'
 data comes back to the Panel as its own question — that is what item 1 agrees to.
+
+---
+
+> ## ✅ RULED — 2026-12-17, Trustee-ratified (Dhiraj Rahul + Kalpana Bharti), relayed by BigDev
+>
+> **Verbatim as relayed:** *"by DR and KB"* / *"Q1 A, Q2 A"* — recorded as [`2026-12-17-604`](../../.decision-log.md#decision-2026-12-17-604), committed ALONE (`8c0f6f1f`).
+>
+> - **Item 1 — A** (our suggestion): **ADR-0048, ADR-0049, ADR-0050 and ADR-0051** are signed off by two trustees and marked
+>   `ratified` with their names — in each ADR's header, in the ADR index and on roster Row 72 (legs (a)–(f) met). v1 may go live with
+>   the open supplier choices still open, each tracked to its deadline; option A's cost, as put below, is accepted with it — go-live
+>   still waits for the log contract (Row 72 leg (g), `14-7a-observability-log-contract`). ⛔ Supplier chosen.
+> - **Item 2 — A** (our suggestion): roster **Row 12** is `closed`.
+> - ⚠ The note's two questions are headed "Item 1" and "Item 2"; the relay's "Q1" / "Q2" are read as those two, in order.
+> - ⛔ NOT covered: any supplier; building the log contract; crash reporting before go-live; retiring the KYC provider-selection flag;
+>   a standing monthly Panel meeting (`-604` "What it does NOT cover").
 
 ---
 

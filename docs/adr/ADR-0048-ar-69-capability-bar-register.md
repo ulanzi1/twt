@@ -1,11 +1,13 @@
 # ADR-0048: The AR-69 capability-bar register — five substrate choices, each with its v1 status, pivot path, decision deadline and what the trustees must see before a vendor is chosen; ADR-0010 and ADR-0036 amended by reference
 
-> **Status:** drafted
-> **Date:** 2026-12-17 (date entered current status)
+> **Status:** ratified
+> **Date:** 2026-12-17 (date entered current status; drafted and ratified the same day)
 > **Author:** BigDev (Solo Builder). Drafted by the session under Story 14.7, on BigDev's build decisions recorded in `.decision-log.md` Decision `2026-12-17-603` (author-commit).
-> **Ratifying trustees:** —
+> **Ratifying trustees:** Dhiraj Rahul (Trustee 1) + Kalpana Bharti (Trustee 2) — **relayed by BigDev, 2026-12-17**: *"by DR and KB"*, *"Q1 A, Q2 A"* (the Panel note `trustee-panel-routing-note-2026-12-17-14-7-capability-bar-adrs.md`, Item 1 option A, *"Sign off all four as written …"*). ⚠ The initials DR + KB are expanded by this log's convention. ⛔ No consent sheet was written; the evidence is the relay, recorded as given. Logged in `.decision-log.md` Decision `2026-12-17-604`.
 > **Supersedes:** —
 > **Superseded by:** —
+
+> ✅ **RATIFIED 2026-12-17** (Decision `2026-12-17-604`, relayed). The text below is the version sent to the Panel (`b1cf758d`) and is kept as written — including its own `drafted` / ⛔-ratified wording, which described it at drafting; this banner and the header are the only changes. The by-reference amendments of ADR-0010 and ADR-0036 (the (a) and (c) subsections) and the shared rules are now in force; this entry is also the ≥2-trustee acknowledgement Row 72's `deferred-per-named-criteria` disposition needs.
 
 > ⚠ **`drafted`, ⛔ ratified.** Nothing in this file is trustee-ratified. The capability bars it points to are
 > "frozen" only when this ADR AND the bar's own ADR are `ratified` (see **"Frozen" means ratified** below).
@@ -204,3 +206,4 @@ The shared rule above (clauses (i)–(iv)), stated once here and cited by ADR-00
 | Date | Status flip | Author | Notes |
 |---|---|---|---|
 | 2026-12-17 | (initial draft) | BigDev (Solo Builder) | Authored under Story 14.7, Decision `2026-12-17-603` (author-commit). ⛔ Ratified; ⛔ under trustee review until the Story 14.7 sign-off note is sent. |
+| 2026-12-17 | drafted → ratified | DR + KB (Dhiraj Rahul + Kalpana Bharti), relayed by BigDev | **Ratified.** The Panel note `trustee-panel-routing-note-2026-12-17-14-7-capability-bar-adrs.md` (sent 2026-12-17) answered Item 1 **A** — *"Sign off all four as written, and accept that the app may go live with the open choices still open, each tracked to its deadline on the launch checklist"*. `.decision-log.md` Decision `2026-12-17-604`. Body kept as written; ⛔ vendor chosen. |

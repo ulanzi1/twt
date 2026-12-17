@@ -215,7 +215,7 @@ drop the µs. ⇒ DL9 fixes one grain.
 `/payout-destinations`, `PayoutDestination` only. ⇒ the **"dark" guarantee needs its own pin** (AC7). `wasVyawasthaShulkPaidOn`, `proofDigest`
 and "back-prove" have zero hits in code today.
 
-## Build decisions — PROPOSED (⭐ = recommended; BigDev answers at Task 0.2 — ⛔ build before the answers are recorded here)
+## Build decisions — ANSWERED 2026-12-17: every ⭐ option, H = 24 hours (BigDev: *"all recommended"*; recorded in [`-601`](../../.decision-log.md#decision-2026-12-17-601))
 
 **DL1 — What "replay-derived" means, given F1, and what `-601` supersedes.**
 - ⭐ **(A) Read the append-only records the fold already reads, through the one fold; supersede the unmeetable wording by a dated author-commit
@@ -441,12 +441,12 @@ and "back-prove" have zero hits in code today.
 ## Tasks / Subtasks
 
 - [ ] **Task 0 — Preflight (records only; ⛔ code before 0.3)** (AC: 8)
-  - [ ] 0.1 Re-read live: `git fetch origin`; `origin/main` tip; newest decision (`-600` at authoring ⇒ `-601`); re-grep that ⛔ decision ratifies
+  - [x] 0.1 Re-read live: `git fetch origin`; `origin/main` tip; newest decision (`-600` at authoring ⇒ `-601`); re-grep that ⛔ decision ratifies
     Story 14.6 (DL1's evidence); migration high-water (`0240`; none needed); roster newest row (71); the next free ledger letter;
     `git branch --show-current` before every commit ([[feedback_concurrent_review_agents_mutate_tree]]).
-  - [ ] 0.2 BigDev answers DL1–DL9 and DL4′ (H) (one question round; the ⭐ options as put). Record verbatim here and in `-601`. Re-rank after
+  - [x] 0.2 BigDev answers DL1–DL9 and DL4′ (H) (one question round; the ⭐ options as put). Record verbatim here and in `-601`. Re-rank after
     any validate finding that adds a runtime check ([[feedback_re_rank_options_after_validate_findings]]).
-  - [ ] 0.3 Commit decision `-601` ALONE, FIRST ([[feedback_governance_commits_precede_implementation]]): author-commit — DL1–DL9 + H; the
+  - [x] 0.3 Commit decision `-601` ALONE, FIRST ([[feedback_governance_commits_precede_implementation]]): author-commit — DL1–DL9 + H; the
     supersession list of DL1 with its evidence; the extension of `-587` item 4's bar to the back-prove by name; invariant 3's two limits (fixed
     `ruleVersion`; the settle line, and the residual beyond H); "Not decided here": grace, same-day, self-attestation / bank time, OQ-17, OQ-18,
     any `v1_only` flip owner. "Supersedes": the epic's Story 14.6 sentences listed in DL1 — ⛔ any ratified clause.
@@ -570,10 +570,18 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`) — story authoring, 2026-12-17. Claude 
   is an INCLUSION (AC9 had it backwards); `selectFirstLockIn` instead of widening `deriveMembershipAnchor`'s return; `comparePayments` exported;
   the import allow-list completed; F3's fence description, F6's lock reason, DL8's caller lists and the undo item's trigger corrected; AC2 gets
   an independent hand-computed oracle; AC6's transaction envelope; one inverted ⛔.
+- 2026-12-17 — Task 0.1: `git fetch origin` — `origin/main` unmoved at `b734f382`; the newest decision on every ref `-600` ⇒ `-601`; `.decision-log.md`
+  grepped: ⛔ decision ratifies Story 14.6 (DL1's evidence holds). Migration high-water `0240` and roster top Row 71 as read across every ref at
+  validation, on the same unmoved `origin/main`.
+- 2026-12-17 — Task 0.2: the session presented DL1–DL9 and DL4′ (H) in chat, each with its ⭐ option first and a cost on every option. **BigDev's
+  answer, verbatim: *"all recommended"*** ⇒ DL1 A, DL2 A, DL3 A (neutral `inPaidYear`, ⛔ grace date), DL4 A, DL4′ A (**H = 24 hours**), DL5 A,
+  DL6 A, DL7 A, DL8 A, DL9 A. DL3 is unchanged, so the Task 0.4 Niyamavali result stands as written (⛔ re-attest needed). Task 0.5: ⛔ Panel note
+  (the result stays neutral).
+- 2026-12-17 — Task 0.3: decision `-601` (AUTHOR-COMMIT) committed ALONE as `9c95e6ce`, over `1375fb4f`.
 
 ### Completion Notes List
 
-- Ultimate context engine analysis completed — comprehensive developer guide created. Validated once (v1.1); DL1–DL9 + H await BigDev at Task 0.2.
+- Ultimate context engine analysis completed — comprehensive developer guide created. Validated (v1.1) and re-validated (v1.2); DL1–DL9 + H answered (all ⭐, H = 24 h) and recorded in `-601`. Next: Task 0.6 dispositions are recorded at Task 6; Task 1.
 
 ### File List
 
@@ -589,3 +597,4 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`) — story authoring, 2026-12-17. Claude 
   AC3 (d) made non-vacuous (import allow-list + live SQL capture); AC4's concurrency, corpus and mutants made buildable; DL1's supersession list
   completed with its evidence; closure sentence, OQ-17 owner and sources corrected; Niyamavali cited by section, ⛔ quoted.
 - **v1.2 — 2026-12-17** — re-validated once (fresh context); 14 findings in the v1.1 rewrite, all applied (see Debug Log).
+- **v1.3 — 2026-12-17** — Task 0: BigDev answered DL1–DL9 + H *"all recommended"* (H = 24 h); decision `-601` committed alone (`9c95e6ce`); Tasks 0.1–0.3 ticked.

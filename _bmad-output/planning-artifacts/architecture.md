@@ -3076,6 +3076,8 @@ choice is implementation.
 
 > ⚠ **POINTER 2026-12-17 ([`-603`](../../.decision-log.md#decision-2026-12-17-603); Story 14.7):** the web library's capability bar and decision deadline are in [ADR-0051](../../docs/adr/ADR-0051-list-virtualization-capability-bar.md) (`drafted`, ⛔ library chosen); native (FlashList / FlatList) is built as this section says.
 
+> ⭐ **2026-12-17 — RATIFIED** ([`-604`](../../.decision-log.md#decision-2026-12-17-604), Trustee-ratified, DR + KB, relayed): ADR-0051 is `ratified` (the `drafted` above is as written at the pointer's date). ⛔ Library chosen — the web choice stays open to its deadline.
+
 #### 4.7 Routing strategy
 
 **Decision:**
@@ -3599,6 +3601,8 @@ Catches drift before it becomes an incident.
 **Resolves:** Observability stack split [P1]; capacity-planning indicators [P1].
 
 > ⚠ **POINTER 2026-12-17 ([`-603`](../../.decision-log.md#decision-2026-12-17-603); Story 14.7):** the tracing / crash-reporting choice and the log, metric, trace and crash contracts are in [ADR-0050](../../docs/adr/ADR-0050-observability-capability-bar.md) (`drafted`, ⛔ vendor chosen). Nothing of this section is built at `819a757a`; the log contract is built before go-live by `14-7a-observability-log-contract`.
+
+> ⭐ **2026-12-17 — RATIFIED** ([`-604`](../../.decision-log.md#decision-2026-12-17-604), Trustee-ratified, DR + KB, relayed): ADR-0050 is `ratified` (the `drafted` above is as written at the pointer's date); ⛔ vendor chosen. Under [`-605`](../../.decision-log.md#decision-2026-12-17-605) (author-commit) the log contract built before go-live is ADR-0050 contract 1, ALL FIVE sub-items, and Row 72 leg (h) (`infra/cloudflare/` applied) is added.
 
 #### 5.7 Backup + Disaster Recovery
 
@@ -5256,6 +5260,8 @@ elevate unresolved decisions into Launch Gate Risks (see §Launch Gate Risks
 above) if this observation materializes into a slipping decision.
 
 > ⚠ **ANNOTATED 2026-12-17 ([`-603`](../../.decision-log.md#decision-2026-12-17-603), author-commit; Story 14.7) — ⛔ not rewritten.** *"The specific tool is deferred per §Deferred Decisions"* is stale: the tool was SELECTED (in-house, on the primary Cloud SQL platform) and ratified 2026-08-01 — [ADR-0036](../../docs/adr/ADR-0036-feature-flag-tool-selection.md), Decision `2026-08-01-070`. The observation's predicate can no longer materialize; closing roster Row 12 is asked of the Panel (Story 14.7 note, item 2). The AR-69 fields ADR-0036 lacks are supplied by reference in [ADR-0048](../../docs/adr/ADR-0048-ar-69-capability-bar-register.md) (`drafted`).
+
+> ⭐ **2026-12-17 — RATIFIED / CLOSED** ([`-604`](../../.decision-log.md#decision-2026-12-17-604), Trustee-ratified, DR + KB, relayed): the ask is answered — Row 12 is `closed` and ADR-0048 is `ratified` (the `drafted` and "asked" above are as written at the annotation's date).
 
 #### FR-20 pool-spawn capacity envelope — provisional until validated
 

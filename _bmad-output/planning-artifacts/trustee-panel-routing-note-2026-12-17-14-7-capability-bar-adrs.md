@@ -46,6 +46,8 @@ data comes back to the Panel as its own question — that is what item 1 agrees 
 > ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into
 > `.decision-log.md` as a new decision id. ⭐ Everything below is then kept **unedited** as the question
 > **as it was put** ([[feedback_supersede_never_reinterpret]]).
+>
+> ⭐ **Pointer (2026-12-17, after the ruling):** the ruling is transcribed in the RULED block above this one and in [`-604`](../../.decision-log.md#decision-2026-12-17-604); "Nothing is recorded here yet" was true when the note was written and is kept as written.
 
 ---
 

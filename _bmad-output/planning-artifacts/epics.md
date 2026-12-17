@@ -1287,6 +1287,8 @@ So that the backend is unreachable except through the edge and bot/abuse traffic
 
 > ⚠ **ANNOTATED 2026-12-17 ([`-603`](../../.decision-log.md#decision-2026-12-17-603), author-commit; Story 14.7) — ⛔ not rewritten.** *"Sprint Change Proposal Item 6"* above should read **Item 10** (*"Cloudflare ↔ DPDPA Edge/WAF"*); Item 6 is the FR-100 back-prove. The same mis-citation is in the RATIFIED ADR-0010, which is ⛔ edited — [ADR-0048](../../docs/adr/ADR-0048-ar-69-capability-bar-register.md) (`drafted`) records the correction by reference.
 
+> ⭐ **2026-12-17 — RATIFIED** ([`-604`](../../.decision-log.md#decision-2026-12-17-604), Trustee-ratified, DR + KB, relayed): ADR-0048 is `ratified`; its by-reference correction is in force (the `drafted` above is as written at the annotation's date).
+
 ### Story 1.14: Rate-Limiting + Login-Wall + Forced-Pagination + Honeypot/Noindex `[PRIMITIVE]`
 
 As Solo Builder,
@@ -1819,6 +1821,8 @@ So that the architectural-freeze row 13 commitment is enforced — a future prov
 **Then** the feature flag (FR-58C) flips the active provider; no consumer code changes
 
 > ⚠ **ANNOTATED 2026-12-17 ([`-603`](../../.decision-log.md#decision-2026-12-17-603), author-commit; Story 14.7) — ⛔ not rewritten.** This swap sentence is FALSE as stated: `packages/digilocker` does ⛔ exist (the port is `KycProvider` in `packages/contracts/src/kyc/provider.ts`, the DigiLocker adapter in `apps/api/src/modules/kyc/providers/digilocker/`), and a flag flip alone selects nothing — a second provider also needs a `deps.ts` wiring change (`alternateProviderKey`), and the boolean flag can choose between TWO providers only. ⛔ KYC handler or contract changes, which is the part that holds. See [ADR-0049](../../docs/adr/ADR-0049-kyc-provider-port.md) (`drafted`).
+
+> ⭐ **2026-12-17 — RATIFIED** ([`-604`](../../.decision-log.md#decision-2026-12-17-604), Trustee-ratified, DR + KB, relayed): ADR-0049 is `ratified` (the `drafted` above is as written at the annotation's date); ⛔ second provider chosen.
 
 ### Story 3.3b: DigiLocker KYC Flow in Signup + Manual Fallback `[SURFACE]`
 

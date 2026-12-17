@@ -4,6 +4,15 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Story 14.2 LANDED (2026-12-17, PR #401, `efbd2b84..0b69714d`, fast-forward, 10 commits, SHAs unchanged; merged 2026-12-17 07:41:30Z (13:11 IST) by `ulanzi1`; `ci.yml` on the PR tip: run `49998473760`, 43/43 on attempt 1 — the live-DB legs included; `main` run `50002969958` on the landed tip: 43/43 on attempt 1; `code-escrow-mirror` red on that push (run `50002969961`), as on every push to `main`; `scripts/land.sh 401` run by the session on BigDev's instruction (*"land when ci is green"*), after a dry run of all five checks) — what it closes, and what it does not
+
+- **Closed by Story 14.2 at landing:** nothing in this file. Story 14.2 built the framing reads and the stamping with today's words in place (`-599` DL8 C); it closes no deferred item. The one roster leg it carried — Row 68's *"the `apps/jobs` dispatcher's read of the window"* — is built (the gate allowlists the one file); see Row 68's dated line.
+- **Landed and STILL OPEN:** `14.2-D-1` … `14.2-D-7` (the text wording, the My Pool card's countdown, push copy ignoring the chosen language, the renderer's English frame, the grant gap `14.2-D-5`, the epic's close-of-cycle line unmet, the unmutated `withdrawn_at` leg); `14.2-CR1-W1` (re-trigger: `14-2a`'s first task); `14.2-CR2-W1`; `14.2-CR2-W2`. `14.1-R2-W1` was NOT fired and `14.1-CR3-W1` was considered and NOT addressed (their dated lines stand); the 8-8 *"HARDCODED ENGLISH scaffolding"* item has its dated line only.
+- **Unchanged, NOT closed:** Task 0.4 (the Niyamavali read — NOT DONE, un-attested, owed); roster Row 71 (c), (d), (e); Row 68 (a)'s PQ2 part, (b), (c), (e).
+- **Not a go-live:** merge ≠ go-live ([[project_not_in_production_merge_is_not_golive]]); no window can be declared in production, and no word a member reads has changed.
+
+---
+
 ## Deferred from: code review of 14-2-disaster-mode-member-comms-framing.md, round 2 — the review of the round-1 patches (2026-12-17, `33ea4b52..6316fbf0`; ⛔ landed)
 
 - **14.2-CR2-W1** — only the two framing resolvers are guarded against a throwing alarm sink (round 1, `alarmOf`). Every other alarm site in `contribution-notify-triggers.ts` is not: the deadline sweep's per-alert `catch` alarm sits outside any guard, so a throwing sink plus one alert with a missing commit row (or a thrown read) lets the second throw escape the `for` loop and the rest of the tick's alerts get no reminder; the parent's own alarms likewise; and an `async` sink that REJECTS is caught by no synchronous `try` anywhere (a floating rejection). Pre-existing and DORMANT: `boot.ts` leaves `onAlarm` unwired (it logs). Owner: BigDev. Re-trigger: real alerting is wired to `onAlarm` (roster Row 22 (d); the 8.14 item *"No real alerting/paging channel is wired for `onAlarm`"*) — guard every site, or wrap the sink once where it is built, and make the type say it must not reject.

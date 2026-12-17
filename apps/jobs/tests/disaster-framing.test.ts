@@ -136,3 +136,44 @@ describe('resolveReminderFraming — the window active at the sweep’s instant 
     warn.mockRestore();
   });
 });
+
+// Story 14.2 code review (CR1-P7) — "never throws" (N3) holds even when the alarm SINK throws: the resolvers call it inside their
+// `catch`, and the parent / the sweep hold no outer guard, so an unguarded sink would skip a fan-out or an alert.
+describe('a throwing alarm sink never makes a resolver throw (N3)', () => {
+  it('cycle-open: a thrown read + a throwing sink ⇒ false, and the message still reaches console.warn', async () => {
+    getCycleFreezeDisasterHold.mockRejectedValue(new Error('connection reset'));
+    const onAlarm = vi.fn(() => {
+      throw new Error('pager down');
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await expect(resolveCycleOpenFraming({ pool: POOL, onAlarm }, PARIWAR, CYCLE, 'cycle_open:A')).resolves.toBe(false);
+    expect(onAlarm).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]![0])).toContain('cycle_open:A');
+    expect(String(warn.mock.calls[0]![0])).toContain('pager down');
+    warn.mockRestore();
+  });
+
+  it('cycle-open: a MISSING commit row + a throwing sink ⇒ false (the sink is called from the `try`; a throw there would land in the `catch`, which alarms again)', async () => {
+    getCycleFreezeDisasterHold.mockResolvedValue({ kind: 'missing' });
+    const onAlarm = vi.fn(() => {
+      throw new Error('pager down');
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await expect(resolveCycleOpenFraming({ pool: POOL, onAlarm }, PARIWAR, CYCLE, 'cycle_open:A')).resolves.toBe(false);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it('reminder: a thrown read + a throwing sink ⇒ false', async () => {
+    getActiveDisasterWindow.mockRejectedValue(new Error('statement timeout'));
+    const onAlarm = vi.fn(() => {
+      throw new Error('pager down');
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await expect(resolveReminderFraming({ pool: POOL, onAlarm }, PARIWAR, AT, 'deadline_reminder:A:13')).resolves.toBe(false);
+    expect(onAlarm).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+});

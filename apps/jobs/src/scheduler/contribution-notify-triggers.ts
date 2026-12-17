@@ -818,7 +818,9 @@ export async function runContributionNotifyParent(
 
   console.info(
     '[jobs] contribution-notify-parent',
-    JSON.stringify({ alertId: p.alertId, poolCount: candidates.length, membersQueued }),
+    // Story 14.2 (code review CR1-P8) — the words this cycle-open used. The answer is stamped only on queue job payloads (which are
+    // purged), so this line is the one durable trace of "which words did this cycle open with".
+    JSON.stringify({ alertId: p.alertId, poolCount: candidates.length, membersQueued, disasterFraming }),
   );
   return { alertId: p.alertId, poolCount: candidates.length, membersQueued };
 }
@@ -1469,6 +1471,7 @@ export async function runDeadlineReminderSweep(
   );
 
   let enqueuedPools = 0;
+  let disasterFramedAlerts = 0; // Story 14.2 — alerts sent in the gentler words this tick (the info line below)
   for (const row of rows) {
     try {
       const committedAt = await withPariwarScope(deps.pool, row.pariwar_id, (db: Db) =>
@@ -1517,6 +1520,7 @@ export async function runDeadlineReminderSweep(
         now,
         `deadline_reminder:${row.alert_id}:${String(cycleDay)}`,
       );
+      if (disasterFraming) disasterFramedAlerts += 1;
 
       const ctx: NotifyEnqueueContext = {
         pariwarId: row.pariwar_id,
@@ -1574,7 +1578,9 @@ export async function runDeadlineReminderSweep(
   }
   console.info(
     '[jobs] deadline-reminder-sweep',
-    JSON.stringify({ scanned: rows.length, enqueuedPools, limit }),
+    // Story 14.2 (code review CR1-P8) — how many of this tick's alerts were sent in the gentler words (one trace per tick: the
+    // per-alert answer is stamped only on queue job payloads, which are purged).
+    JSON.stringify({ scanned: rows.length, enqueuedPools, limit, disasterFramedAlerts }),
   );
   return { scanned: rows.length, enqueuedPools };
 }

@@ -7,7 +7,9 @@
 //      words follow-up (sprint row `14-2a-disaster-mode-member-words-switch-on`, gated on roster Row 71 (a)–(d)) re-points them.
 //      This leg is EXPECTED to change in that follow-up — the re-point is then a visible diff here, ⛔ a silent one.
 //   3. Every key either registry names exists in BOTH locale files (a typo would otherwise surface as a `t()` throw at send time).
-//   ⛔ Proven here: the disaster WORDS (there are none yet), or that the jobs pick these registries — that is the jobs suite's.
+//   ⛔ Proven here: the disaster WORDS (there are none yet), or that the jobs pick these registries. The second IS proven — by the
+//   WIRING legs in `apps/jobs/tests/contribution-notify-triggers.test.ts` (Story 14.2 code review CR1-P2): they redirect a disaster
+//   entry at another real key for one run, so the choice is observable although the words are equal (DL8 C). The first is `14-2a`'s.
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';

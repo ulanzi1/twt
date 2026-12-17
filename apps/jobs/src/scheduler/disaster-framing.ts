@@ -35,8 +35,21 @@ export interface DisasterFramingDeps {
   readonly onAlarm?: (message: string) => void;
 }
 
+/**
+ * The alarm sink, GUARDED (Story 14.2 code review): both resolvers call it INSIDE their `catch`, so a sink that throws (a paging
+ * transport failing once real alerting is wired) would turn a framing blip into a thrown resolver — and the parent and the sweep
+ * hold no outer guard, so it would skip a fan-out or an alert (N3, DL3 A: a failure is the everyday words, ⛔ a skip). A throwing
+ * sink falls back to `console.warn` carrying the original message.
+ */
 function alarmOf(deps: DisasterFramingDeps): (message: string) => void {
-  return deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const sink = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  return (message: string): void => {
+    try {
+      sink(message);
+    } catch (err) {
+      console.warn(`${message} (the alarm sink itself threw: ${String(err)})`);
+    }
+  };
 }
 
 /**

@@ -58,7 +58,7 @@ const commit = (client: Client, pid: PariwarId) =>
 describe.skipIf(!hasDatabase)('Story 14.2 — the framing reads (live DB)', { timeout: 60000 }, () => {
   setupLiveDb();
 
-  it('⭐ (a) the reminder read AS THE JOBS LOGIN: active ⇒ found; pending / withdrawn / scheduled / ended / expired / other Pariwar ⇒ ⛔; the bare twt_service group sees ⛔ row (the CONTROL)', async () => {
+  it('⭐ (a) the reminder read AS THE JOBS LOGIN: active ⇒ found; pending / withdrawn (⚠ NOT isolated: `activated_at IS NOT NULL` already excludes it — `14.2-D-7`) / scheduled / ended / expired / other Pariwar ⇒ ⛔; the bare twt_service group sees ⛔ row (the CONTROL)', async () => {
     const { client, tx } = getTx();
 
     // ── Seed every world FIRST (each on its own Pariwar), under twt_app — the fixtures lift to the owner for the actor rows.

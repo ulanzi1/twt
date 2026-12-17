@@ -68,8 +68,18 @@ describe('Story 14.2 (AC7) — the ONE allowlisted apps/jobs file: the framing r
     expect(scanFile(FRAMING, READS)).toEqual([]);
   });
   it('(ii) a SIBLING in the same directory naming `disasterWindow` is still FOUND — the allowlist is the one file, ⛔ the directory', () => {
-    expect(legs(scanFile('apps/jobs/src/scheduler/contribution-notify-triggers.ts', READS))).toEqual(['reach', 'reach']);
-    expect(legs(scanFile('apps/jobs/src/scheduler/disaster-framing.test-helper.ts', READS))).toEqual(['reach', 'reach']);
+    // THREE lines, THREE findings — the import, the `getActiveDisasterWindow` use AND the commit-row accessor (review 2026-12-17: the
+    // accessor used to slip through, and this assertion said two).
+    expect(legs(scanFile('apps/jobs/src/scheduler/contribution-notify-triggers.ts', READS))).toEqual(['reach', 'reach', 'reach']);
+    expect(legs(scanFile('apps/jobs/src/scheduler/disaster-framing.test-helper.ts', READS))).toEqual(['reach', 'reach', 'reach']);
+  });
+  it('(ii-b) a sibling reading the window ONLY through the commit-row accessor is FOUND — by name, a namespace member or a type', () => {
+    const at = 'apps/jobs/src/scheduler/other.ts';
+    expect(legs(scanFile(at, `import { claim } from '@twt/domain';\nvoid claim.getCycleFreezeDisasterHold;\n`))).toEqual(['reach']);
+    expect(legs(scanFile(at, `import type { CycleFreezeDisasterHold } from '@twt/domain';\n`))).toEqual(['reach']);
+    // …and the control: the framing file itself, and an unrelated claim read, are ⛔ findings.
+    expect(scanFile(FRAMING, `import { claim } from '@twt/domain';\nvoid claim.getCycleFreezeDisasterHold;\n`)).toEqual([]);
+    expect(scanFile(at, `import { claim } from '@twt/domain';\nvoid claim.getCycleFreezeCommittedAt;\n`)).toEqual([]);
   });
   it('(iii) the framing file reading `process.env` (or a flag) is FOUND by leg (iii) — ⛔ switch decides the words', () => {
     expect(legs(scanFile(FRAMING, `${READS}const off = process.env.QUIET_WORDS;\n`))).toEqual(['no-switch']);

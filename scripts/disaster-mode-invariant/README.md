@@ -29,11 +29,12 @@ Wired into `.github/workflows/ci.yml` (job `disaster-mode-invariant`) and `scrip
 
 Any of: a module specifier (import / export-from / dynamic `import()` / `require()` / `import x = require()` / `import('…').T`)
 matching `/disaster[-_]window/i` — with OR without a trailing slash, hyphen or underscore (`schema/pariwar_disaster_windows.js`);
-or ANY identifier OR string literal matching the UNANCHORED `/disaster[_-]?(window|throttle|budget)/i` — `disasterWindow`,
+or ANY identifier OR string literal matching the UNANCHORED `/disaster[_-]?(window|throttle|budget)|CycleFreezeDisasterHold/i` — `disasterWindow`,
 `pariwarDisasterWindows*`, `getActiveDisasterWindow`, `getCycleFreezeDisasterThrottle`, `DisasterBudgetExhaustedError`,
 `DISASTER_WINDOW_*`, `d['disasterWindow']` — which catches a named import, a destructured one, a member access through a namespace and
 a string-literal access (an anchored matcher, round 1, missed the window's other names). ⛔ `disaster.declare` (the permission key) and
-`disaster-mode` are not matches.
+`disaster-mode` are not matches. ⭐ `CycleFreezeDisasterHold` (Story 14.2 code review) is matched BY NAME: the commit-row accessor `claim.getCycleFreezeDisasterHold`
+names none of window / throttle / budget yet reads the window off a cycle's own commit row, so a second jobs file could use it with the gate green.
 (Every non-domain package reaches the module through a barrel, so a specifier-only check would see nothing — review 2026-12-16
 widened it after the first version missed exactly those shapes.)
 

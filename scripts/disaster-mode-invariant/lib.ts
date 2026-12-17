@@ -43,8 +43,11 @@ export const WINDOW_SPECIFIER = /disaster[-_]window/i;
  * ⚠ ANCHORING it (round 1) missed `getActiveDisasterWindow`, `listActiveDisasterWindows`, `getCycleFreezeDisasterThrottle` and
  * `DisasterBudgetExhaustedError` — the claim namespace carries them to any file with a bare `@twt/domain` specifier. ⛔ `disaster.declare`
  * (the permission key) and `disaster-mode` are not matches.
+ * ⭐ Story 14.2 code review: `getCycleFreezeDisasterHold` / `CycleFreezeDisasterHold` (what a cycle's own commit row recorded about
+ * the window) name none of window / throttle / budget — a second `apps/jobs` file could read the window off the commit row with the
+ * gate green. The accessor's name is matched BY NAME.
  */
-export const WINDOW_IDENTIFIER = /disaster[_-]?(window|throttle|budget)/i;
+export const WINDOW_IDENTIFIER = /disaster[_-]?(window|throttle|budget)|CycleFreezeDisasterHold/i;
 
 /** Leg (i) — where the module MAY be used. Directories end with `/`; anything else is an exact file. Test files are allowed. */
 export const REACH_ALLOWLIST: readonly string[] = [

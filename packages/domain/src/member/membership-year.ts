@@ -25,8 +25,16 @@
 //
 // Paying NEVER moves an anniversary — G_k depends on A alone. Pure functions + ONE DB reader; domain reads `events_log` via Drizzle
 // directly (it cannot import `@twt/events` — the turbo cycle; `read.ts` header).
+//
+// ── Story 14.6 (`2026-12-17-601` DL6, DL9) ─────────────────────────────────────────────────────────────────────────────────────────────
+// The three reads are ONE exported per-member reader, `readMembershipYearInputs`; `getMembershipYear` is that reader + `deriveMembershipYear`,
+// and the FR-100 back-prove (`vyawastha-shulk-back-prove.ts`) calls the same reader and the same fold — ⛔ a second per-member reader, ⛔ a
+// second fold. ONE grain: every as-of bound is MILLISECONDS (`col < at + 1 ms` in SQL ≡ "≤ at" once truncated to ms, which is what
+// node-pg hands back), so an L or receipt row stamped within the same millisecond after `at` is INCLUDED, as V always was.
+// ⭐ WHOEVER CHANGES THE FOLD (`FOLD_RULE`, `foldPaidThrough`, `deriveMembershipAnchor`, the inputs or this grain) BUMPS THE BACK-PROVE'S
+// `BACK_PROVE_RULE_VERSION` — the back-prove's digest is a contract over this module's answer.
 
-import { and, asc, eq, lte } from 'drizzle-orm';
+import { and, asc, eq, lt, sql } from 'drizzle-orm';
 
 import type { Db } from '../db.js';
 import type { MemberId, PariwarId } from '../ids/index.js';
@@ -43,10 +51,22 @@ export interface LockInEnteredRow {
   readonly eventVersion: number;
 }
 
+/** A `member.lock_in_entered` row as the reader returns it — with its `event_id`, so a proof can name it (Story 14.6, DL6). */
+export interface LockInEnteredRef extends LockInEnteredRow {
+  readonly eventId: string;
+}
+
 /** One payment (a `vyawastha_shulk_receipts` row) — only its instant and id are read (⛔ its own `valid_through`). */
 export interface MembershipPayment {
   readonly paidAt: Date;
   readonly receiptId: string;
+}
+
+/** The fold's raw inputs as the ONE per-member reader returns them (Story 14.6, DL6). */
+export interface MembershipYearInputs {
+  readonly lockInRows: readonly LockInEnteredRef[];
+  readonly identityVerifiedAt: Date | null;
+  readonly payments: readonly MembershipPayment[];
 }
 
 export interface MembershipAnchor {
@@ -93,15 +113,21 @@ export function anniversaryContaining(anchor: Date, at: Date): number {
   return m + 1;
 }
 
+/** The FIRST lock-in row — the lowest `eventVersion` (`-587` DL2 (A)); null when none. The ONE selection (Story 14.6, DL6). Pure. */
+export function selectFirstLockIn<R extends LockInEnteredRow>(rows: readonly R[]): R | null {
+  let first: R | null = null;
+  for (const row of rows) {
+    if (first === null || row.eventVersion < first.eventVersion) first = row;
+  }
+  return first;
+}
+
 /** L, V and A from the member's lock-in rows and their profile's identity-verified moment (pure). */
 export function deriveMembershipAnchor(input: {
   readonly lockInRows: readonly LockInEnteredRow[];
   readonly identityVerifiedAt: Date | null;
 }): MembershipAnchor {
-  let first: LockInEnteredRow | null = null;
-  for (const row of input.lockInRows) {
-    if (first === null || row.eventVersion < first.eventVersion) first = row;
-  }
+  const first = selectFirstLockIn(input.lockInRows);
   const lockInStart = first?.occurredAt ?? null;
   const identityVerifiedAt = input.identityVerifiedAt;
   const anchor =
@@ -111,8 +137,11 @@ export function deriveMembershipAnchor(input: {
   return { lockInStart, identityVerifiedAt, anchor };
 }
 
-/** Deterministic payment order: `paid_at`, then `receipt_id` (the tie-break makes the ORDER total — the fold reads `paid_at` alone, so it cannot move P). */
-function comparePayments(a: MembershipPayment, b: MembershipPayment): number {
+/**
+ * Deterministic payment order: `paid_at`, then `receipt_id` (the tie-break makes the ORDER total — the fold reads `paid_at` alone, so it cannot
+ * move P). Exported for the back-prove's `receiptRefs` (Story 14.6, DL6) — ⛔ a second comparator.
+ */
+export function comparePayments(a: MembershipPayment, b: MembershipPayment): number {
   const d = a.paidAt.getTime() - b.paidAt.getTime();
   if (d !== 0) return d;
   return a.receiptId < b.receiptId ? -1 : a.receiptId > b.receiptId ? 1 : 0;
@@ -145,26 +174,32 @@ export function deriveMembershipYear(input: {
   };
 }
 
+/** `at + 1 ms` as a SQL timestamptz — the exclusive upper bound of "≤ at at millisecond grain" (DL9). `at` is a JS Date: on the ms grid. */
+function msGrainBound(at: Date) {
+  return sql`(${at.toISOString()}::timestamptz + interval '1 millisecond')`;
+}
+
 /**
- * Read a member's membership year as of `at` (AC1): only `lock_in_entered` rows with `occurred_at ≤ at`, `identity_verified_at ≤ at`
- * (else V = null) and receipts with `paid_at ≤ at`. `at = null` is UNBOUNDED — the renewal tick's form (AC7: a payment or a staff
- * confirmation committed after the tick started must be seen). Tenant-scoped (RLS + explicit `pariwarId` on the tenant tables;
- * `stream_id` is globally unique). Deterministic: V is write-once, receipts and events are append-only.
+ * ⭐ THE ONE per-member reader of the fold's inputs (Story 14.6, DL6) — as of `at`: only `lock_in_entered` rows, the profile's
+ * `identity_verified_at` (else V = null) and receipts stamped at or before `at` AT MILLISECOND GRAIN (DL9). `at = null` is UNBOUNDED — the
+ * renewal tick's form (3.19 AC7: a payment or a staff confirmation committed after the tick started must be seen). Tenant-scoped (RLS +
+ * explicit `pariwarId` on the tenant tables; `stream_id` is globally unique — a caller that must REFUSE another Pariwar's member probes
+ * `memberExists` first, as the back-prove does). Reads ⛔ a receipt's `valid_through`, ⛔ `members.state`. Opens ⛔ transaction.
  */
-export async function getMembershipYear(
+export async function readMembershipYearInputs(
   db: Db,
   pariwarId: PariwarId,
   memberId: MemberId,
   at: Date | null,
-): Promise<MembershipYear> {
+): Promise<MembershipYearInputs> {
   const lockInRows = await db
-    .select({ occurredAt: eventsLog.occurredAt, eventVersion: eventsLog.eventVersion })
+    .select({ eventId: eventsLog.eventId, occurredAt: eventsLog.occurredAt, eventVersion: eventsLog.eventVersion })
     .from(eventsLog)
     .where(
       and(
         eq(eventsLog.streamId, memberId),
         eq(eventsLog.eventType, 'member.lock_in_entered'),
-        at === null ? undefined : lte(eventsLog.occurredAt, at),
+        at === null ? undefined : lt(eventsLog.occurredAt, msGrainBound(at)),
       ),
     )
     .orderBy(asc(eventsLog.eventVersion));
@@ -173,6 +208,7 @@ export async function getMembershipYear(
     .from(memberKycProfiles)
     .where(and(eq(memberKycProfiles.pariwarId, pariwarId), eq(memberKycProfiles.memberId, memberId)))
     .limit(1);
+  // node-pg hands a timestamptz back TRUNCATED to milliseconds, so `≤ at` here is the same ms grain as the SQL bounds above.
   const verifiedAt = profiles[0]?.identityVerifiedAt ?? null;
   const identityVerifiedAt =
     verifiedAt !== null && (at === null || verifiedAt.getTime() <= at.getTime()) ? verifiedAt : null;
@@ -183,9 +219,22 @@ export async function getMembershipYear(
       and(
         eq(vyawasthaShulkReceipts.pariwarId, pariwarId),
         eq(vyawasthaShulkReceipts.memberId, memberId),
-        at === null ? undefined : lte(vyawasthaShulkReceipts.paidAt, at),
+        at === null ? undefined : lt(vyawasthaShulkReceipts.paidAt, msGrainBound(at)),
       ),
     )
     .orderBy(asc(vyawasthaShulkReceipts.paidAt), asc(vyawasthaShulkReceipts.receiptId));
-  return deriveMembershipYear({ lockInRows, identityVerifiedAt, payments });
+  return { lockInRows, identityVerifiedAt, payments };
+}
+
+/**
+ * Read a member's membership year as of `at` (3.19 AC1) — `readMembershipYearInputs` + `deriveMembershipYear`. `at = null` is UNBOUNDED
+ * (the renewal tick's form). Deterministic: V is write-once, receipts and events are append-only.
+ */
+export async function getMembershipYear(
+  db: Db,
+  pariwarId: PariwarId,
+  memberId: MemberId,
+  at: Date | null,
+): Promise<MembershipYear> {
+  return deriveMembershipYear(await readMembershipYearInputs(db, pariwarId, memberId, at));
 }

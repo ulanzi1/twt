@@ -1,0 +1,118 @@
+// Story 14.6 (Task 5.1; AC7, DL5 (A), F13) — the FR-100 back-prove is DARK: ⛔ route, contract, OpenAPI entry, admin read or member surface.
+// No tool stops a dead export (no knip; the FR-100 non-add scan matches payout destinations only), so this fence does. A TypeScript-AST
+// scan (comments are not nodes — a comment quoting a name is ⛔ a hit, [[project_source_pin_first_occurrence_comment_trap]]) of every
+// `apps/*/src` and `packages/*/src` file (`.ts` `.tsx`; dot-directories included; `node_modules` skipped) for an IDENTIFIER or a STRING
+// naming `wasVyawasthaShulkPaidOn`, `proofDigest`, `digestBackProof`, `deriveBackProof` or the module `vyawastha-shulk-back-prove`, and
+// of `openapi/v1.yaml` (YAML comments stripped) for the same names. The allow-list is the module itself and the domain member barrel;
+// a stale entry fails. Zero hits outside it at the pin (2026-12-17). A consumer (the accident-assistance design, `14.6-D-1`) edits THIS
+// list on purpose — that edit is the moment the primitive stops being dark.
+
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import * as ts from 'typescript';
+import { describe, expect, it } from 'vitest';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
+
+const NAMES = new Set(['wasVyawasthaShulkPaidOn', 'proofDigest', 'digestBackProof', 'deriveBackProof']);
+const MODULE = /vyawastha-shulk-back-prove/;
+const ANY_NAME = /\b(wasVyawasthaShulkPaidOn|proofDigest|digestBackProof|deriveBackProof)\b|vyawastha-shulk-back-prove/;
+
+/** The only files that may name the primitive. */
+const ALLOWED = new Set([
+  'packages/domain/src/member/vyawastha-shulk-back-prove.ts', // the module
+  'packages/domain/src/member/index.ts', // the member barrel's `export *`
+]);
+
+function listSources(root: string): string[] {
+  const out: string[] = [];
+  for (const top of ['apps', 'packages']) {
+    const base = path.join(root, top);
+    for (const pkg of readdirSync(base)) {
+      const src = path.join(base, pkg, 'src');
+      try {
+        if (!statSync(src).isDirectory()) continue;
+      } catch {
+        continue;
+      }
+      const walk = (dir: string): void => {
+        for (const name of readdirSync(dir)) {
+          if (name === 'node_modules') continue;
+          const full = path.join(dir, name);
+          if (statSync(full).isDirectory()) walk(full);
+          else if (/\.(ts|tsx)$/.test(name)) out.push(full);
+        }
+      };
+      walk(src);
+    }
+  }
+  return out.sort();
+}
+
+/** Does ONE source text name the primitive — an identifier, or a string / template literal (an import specifier included)? */
+function namesBackProve(rel: string, text: string, tsx: boolean): boolean {
+  const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true, tsx ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  let hit = false;
+  const visit = (n: ts.Node): void => {
+    if (hit) return;
+    if ((ts.isIdentifier(n) || ts.isPrivateIdentifier(n)) && NAMES.has(n.text)) hit = true;
+    else if ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) && (MODULE.test(n.text) || ANY_NAME.test(n.text))) hit = true;
+    else if (ts.isTemplateExpression(n) && ANY_NAME.test(n.getText())) hit = true;
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return hit;
+}
+
+/** The OpenAPI document, with YAML comments removed (a `#` at line start or after whitespace). */
+function openapiNamesBackProve(text: string): boolean {
+  return text.split('\n').some((line) => ANY_NAME.test(line.replace(/(^|\s)#.*$/, '')));
+}
+
+describe('Story 14.6 — the back-prove is DARK (AC7)', () => {
+  const hits = listSources(repoRoot)
+    .filter((f) => namesBackProve(f, readFileSync(f, 'utf8'), f.endsWith('.tsx')))
+    .map((f) => path.relative(repoRoot, f).split(path.sep).join('/'));
+
+  it('⛔ a file outside the module and the member barrel names it (apps/*/src, packages/*/src — contracts included)', () => {
+    expect(hits.filter((h) => !ALLOWED.has(h))).toEqual([]);
+  });
+
+  it('every allow-list entry still names it (a stale entry fails) — and the barrel EXPORTS it', () => {
+    expect(hits.filter((h) => ALLOWED.has(h)).sort()).toEqual([...ALLOWED].sort());
+    const barrel = readFileSync(path.join(repoRoot, 'packages/domain/src/member/index.ts'), 'utf8');
+    expect(barrel).toMatch(/^export \* from '\.\/vyawastha-shulk-back-prove\.js';$/m);
+  });
+
+  it('⛔ openapi/v1.yaml names it', () => {
+    expect(openapiNamesBackProve(readFileSync(path.join(repoRoot, 'openapi/v1.yaml'), 'utf8'))).toBe(false);
+  });
+
+  it('the scan covers packages/contracts (⛔ a blind spot)', () => {
+    expect(listSources(repoRoot).some((f) => f.includes(`${path.sep}packages${path.sep}contracts${path.sep}src${path.sep}`))).toBe(true);
+  });
+});
+
+describe('Story 14.6 — the dark fence’s detector (positive and negative controls)', () => {
+  const F = 'apps/x/src/f.ts';
+  it.each([
+    ['a call', "import { member } from '@twt/domain';\nexport const f = (db: any) => member.wasVyawasthaShulkPaidOn(db, 'p', 'm', new Date(0));"],
+    ['a named import', "import { wasVyawasthaShulkPaidOn } from '@twt/domain';\nvoid wasVyawasthaShulkPaidOn;"],
+    ['a deep import of the module', "import * as bp from '@twt/domain/src/member/vyawastha-shulk-back-prove.js';\nvoid bp;"],
+    ['a wire field', 'export const body = (r: any) => ({ digest: r.proofDigest });'],
+    ['a string key', "export const k = (r: any) => r['proofDigest'];"],
+  ])('%s is a hit', (_n, src) => {
+    expect(namesBackProve(F, src, false)).toBe(true);
+  });
+  it('a COMMENT naming it is not a hit; neither is an unrelated name', () => {
+    expect(namesBackProve(F, '// wasVyawasthaShulkPaidOn is dark (Story 14.6)\n/* proofDigest */\nexport const x = 1;', false)).toBe(false);
+    expect(namesBackProve(F, 'export const getMembershipYear = 1;', false)).toBe(false);
+  });
+  it('openapi: a path or schema naming it is a hit, a YAML comment is not', () => {
+    expect(openapiNamesBackProve('paths:\n  /api/v1/back-prove:\n    get:\n      operationId: wasVyawasthaShulkPaidOn\n')).toBe(true);
+    expect(openapiNamesBackProve('components:\n  schemas:\n    X:\n      properties:\n        proofDigest: { type: string }\n')).toBe(true);
+    expect(openapiNamesBackProve('# Story 14.6: wasVyawasthaShulkPaidOn stays dark\npaths: {}\n')).toBe(false);
+  });
+});

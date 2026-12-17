@@ -13,6 +13,8 @@ export * from './search-projection.js';
 export * from './search-read.js';
 // Story 3.19 — THE membership year (anchor, anniversaries, paid-through fold) + its as-of reader (`-585`, `-587`, `-588`).
 export * from './membership-year.js';
+// Story 14.6 — the FR-100 Vyawastha Shulk back-prove: the ONE reader + the ONE fold, as of a settled past instant, with a proof (`-601`). DARK.
+export * from './vyawastha-shulk-back-prove.js';
 // Story 3.8 — the canonical vyawastha_shulk renewal-status read (the FR-12A surface) + pure derive seam.
 export * from './renewal-read.js';
 // Story 3.8 — the renewal-lifecycle scheduler tick (the FIRST emitter of grace transitions + reminders).

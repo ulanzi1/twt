@@ -12,6 +12,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { encryption, ids, kyc, member as memberDomain } from '@twt/domain';
+import { seedMembershipYearMember } from '@twt/domain/src/test-utils/membership-year-seed.js';
 import { describe, expect, it } from 'vitest';
 
 import { signAccessToken } from '../../../src/modules/auth/member/tokens.js';
@@ -292,6 +293,33 @@ describe.skipIf(!hasDatabase)('KYC signup step — E2E with the fixture provider
       });
       expect(manual.status).toBe(409);
       expect(String(manual.body.error && (manual.body.error as Json).code)).toContain('kyc');
+    } finally {
+      await teardown(t);
+    }
+  });
+
+  // ⭐ Story 14.6 (DL8 (iii)) — the manual route can LOWER a profile (`upsertMemberKycProfile` with `self_declared`, clearing
+  // `identity_verified_at`, the FR-100 back-prove's V). What keeps every settled back-prove answer fixed is THIS guard: the route refuses a
+  // member past `pending-kyc`. The leg above asserts only `toContain('kyc')` — which `kyc.manual_fallback_disabled` would also satisfy — so
+  // this one pins the exact code, for a member PAST LOCK-IN with a verified profile, and that V is unchanged.
+  it('Story 14.6 DL8 (iii): a member past lock-in with a verified profile is refused 409 kyc.not_pending, and V is unchanged', async () => {
+    const t = await createTestApp();
+    try {
+      const joinedAt = new Date(Date.now() - 400 * 24 * 60 * 60 * 1000);
+      const s = await seedMembershipYearMember(t.pool, { joinedAt, payments: [joinedAt] });
+      expect(s.state).toBe('active');
+      const v = async () =>
+        (await t.pool.query<{ v: Date | null }>(`SELECT identity_verified_at AS v FROM member_kyc_profiles WHERE member_id = $1`, [s.memberId]))
+          .rows[0]!.v;
+      const before = await v();
+      expect(before).not.toBeNull();
+      const manual = await inject(t, 'POST', '/api/v1/member/kyc/manual', {
+        payload: { name: 'Asha Devi', dob: '1990-01-01' },
+        token: token(t, s.memberId, s.pariwarId),
+      });
+      expect(manual.status).toBe(409);
+      expect((manual.body.error as Json).code).toBe('kyc.not_pending');
+      expect(await v()).toEqual(before);
     } finally {
       await teardown(t);
     }

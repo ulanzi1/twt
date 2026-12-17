@@ -16,8 +16,9 @@
 //   decided here — `14.6-D-1`, the accident-assistance design's.
 //
 // ── Refusals (DL4) — a question that cannot be answered is REFUSED, ⛔ answered "no" ──────────────────────────────────────────────────
-//   `target_invalid`      not a finite `Date`, or an instant before 0001-01-01T00:00:00.000Z — Postgres cannot read it as a `timestamptz`.
-//   `target_not_settled`  an instant after 9999-12-31T23:59:59.999Z (the future, and one Postgres cannot read), or
+//   `target_invalid`      not a finite `Date`, or an instant before 0001-01-01T00:00:00.000Z — `toISOString()` gives the expanded `-YYYYYY-…`
+//                         form there, which `::timestamptz` rejects (`22007` / `22008`).
+//   `target_not_settled`  an instant after 9999-12-31T23:59:59.999Z (the future — and `+YYYYYY-…` is rejected too, `22009`), or
 //                         `targetAt > date_trunc('milliseconds', now()) − H`, compared IN SQL on the caller's connection (⛔ the app clock):
 //                         every input is stamped at its writing transaction's START and visible only at COMMIT, so "before now()" is not
 //                         history. Residual (recorded in `-601`): a writer transaction open longer than H can still change a settled answer.
@@ -42,6 +43,8 @@ import type { MemberId, PariwarId } from '../ids/index.js';
 
 import {
   FOLD_RULE,
+  MAX_READABLE_INSTANT_MS,
+  MIN_READABLE_INSTANT_MS,
   comparePayments,
   deriveMembershipYear,
   readMembershipYearInputs,
@@ -61,10 +64,6 @@ export const BACK_PROVE_RULE_VERSION = 1;
 
 /** The payment instant is `paid_at`: the server instant the member attested the UTR — ⛔ a bank-confirmed time (F9; open for v2). */
 export const BACK_PROVE_PAYMENT_INSTANT_BASIS = 'recorded_at_attestation';
-
-/** The instants Postgres can read as a `timestamptz` from `toISOString()` (years 0001–9999). Outside them the SQL would THROW (25P02), not refuse. */
-const MIN_TARGET_MS = Date.parse('0001-01-01T00:00:00.000Z');
-const MAX_TARGET_MS = Date.parse('9999-12-31T23:59:59.999Z');
 
 /** Why `inPaidYear` is what it is — exactly one per input (DL3's total table; precedence top to bottom). */
 export type BackProveReason =
@@ -209,10 +208,10 @@ export async function wasVyawasthaShulkPaidOn(
   targetAt: Date,
 ): Promise<BackProveResult> {
   if (!(targetAt instanceof Date) || !Number.isFinite(targetAt.getTime())) return { outcome: 'refused', refusal: 'target_invalid' };
-  // ⭐ BEFORE any SQL: a finite Date outside years 0001–9999 serialises to `+275760-…` / `-000002-…`, which `::timestamptz` rejects — a thrown
-  // database error that aborts the caller's transaction, where the contract says REFUSE (code review 14.6, CR1).
-  if (targetAt.getTime() > MAX_TARGET_MS) return { outcome: 'refused', refusal: 'target_not_settled' };
-  if (targetAt.getTime() < MIN_TARGET_MS) return { outcome: 'refused', refusal: 'target_invalid' };
+  // ⭐ BEFORE any SQL: a finite Date outside years 0001–9999 serialises to `+275760-…` / `-000002-…`, which `::timestamptz` rejects (`22009` /
+  // `22007` / `22008`) — a thrown database error that aborts the caller's transaction, where the contract says REFUSE (code review 14.6, CR1).
+  if (targetAt.getTime() > MAX_READABLE_INSTANT_MS) return { outcome: 'refused', refusal: 'target_not_settled' };
+  if (targetAt.getTime() < MIN_READABLE_INSTANT_MS) return { outcome: 'refused', refusal: 'target_invalid' };
 
   const settle = await db.execute<{ unsettled: boolean }>(sql`
     SELECT (${targetAt.toISOString()}::timestamptz

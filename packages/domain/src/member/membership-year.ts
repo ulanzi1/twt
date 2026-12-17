@@ -174,6 +174,22 @@ export function deriveMembershipYear(input: {
   };
 }
 
+/**
+ * The instants whose `toISOString()` Postgres reads back as a `timestamptz` — years 0001–9999. Outside them the string is the expanded
+ * `±YYYYYY-…` form, which `::timestamptz` REJECTS (`22009` for year ≥ 10000, `22007` / `22008` for year ≤ 0000) — a thrown database error that
+ * aborts the caller's transaction (code review 14.6, CR1). Postgres itself reaches 4713 BC – 294276 AD; this is the ISO-string form's limit.
+ */
+export const MIN_READABLE_INSTANT_MS = Date.parse('0001-01-01T00:00:00.000Z');
+export const MAX_READABLE_INSTANT_MS = Date.parse('9999-12-31T23:59:59.999Z');
+
+/** Throws a `RangeError` — a programming error, ⛔ a database error that would abort the caller's transaction — before any SQL. */
+function assertReadableInstant(at: Date): void {
+  const t = at.getTime();
+  if (!(t >= MIN_READABLE_INSTANT_MS && t <= MAX_READABLE_INSTANT_MS)) {
+    throw new RangeError('membership-year: `at` is not an instant between 0001-01-01T00:00:00.000Z and 9999-12-31T23:59:59.999Z');
+  }
+}
+
 /** `at + 1 ms` as a SQL timestamptz — the exclusive upper bound of "≤ at at millisecond grain" (DL9). `at` is a JS Date: on the ms grid. */
 function msGrainBound(at: Date) {
   return sql`(${at.toISOString()}::timestamptz + interval '1 millisecond')`;
@@ -183,8 +199,8 @@ function msGrainBound(at: Date) {
  * ⭐ THE ONE per-member reader of the fold's inputs (Story 14.6, DL6) — as of `at`: only `lock_in_entered` rows, the profile's
  * `identity_verified_at` (else V = null) and receipts stamped at or before `at` AT MILLISECOND GRAIN (DL9). `at = null` is UNBOUNDED — the
  * renewal tick's form (3.19 AC7: a payment or a staff confirmation committed after the tick started must be seen). Tenant-scoped (RLS +
- * explicit `pariwarId` on the tenant tables; `stream_id` is globally unique — a caller that must REFUSE another Pariwar's member probes
- * `memberExists` first, as the back-prove does). Reads ⛔ a receipt's `valid_through`, ⛔ `members.state`. Opens ⛔ transaction.
+ * explicit `pariwarId` on all three reads, the events read included since CR1 — a caller that must REFUSE another Pariwar's member, rather
+ * than read an empty past, probes `memberExists` first, as the back-prove does). Reads ⛔ a receipt's `valid_through`, ⛔ `members.state`. Opens ⛔ transaction.
  */
 export async function readMembershipYearInputs(
   db: Db,
@@ -192,11 +208,13 @@ export async function readMembershipYearInputs(
   memberId: MemberId,
   at: Date | null,
 ): Promise<MembershipYearInputs> {
+  if (at !== null) assertReadableInstant(at); // CR1: ⛔ a raw `::timestamptz` error out of the caller's transaction
   const lockInRows = await db
     .select({ eventId: eventsLog.eventId, occurredAt: eventsLog.occurredAt, eventVersion: eventsLog.eventVersion })
     .from(eventsLog)
     .where(
       and(
+        eq(eventsLog.pariwarId, pariwarId), // CR1 (14.6-CR1-W1): `events_log.pariwar_id` is NOT NULL — a BYPASSRLS caller can no longer read another Pariwar's rows
         eq(eventsLog.streamId, memberId),
         eq(eventsLog.eventType, 'member.lock_in_entered'),
         at === null ? undefined : lt(eventsLog.occurredAt, msGrainBound(at)),
@@ -229,8 +247,9 @@ export async function readMembershipYearInputs(
 /**
  * Read a member's membership year as of `at` (3.19 AC1) — `readMembershipYearInputs` + `deriveMembershipYear`. `at = null` is UNBOUNDED
  * (the renewal tick's form). Deterministic while its inputs hold still: receipts and events are append-only; V is stamped by the DATABASE and is
- * write-once only WHILE the profile stays verified — `upsertMemberKycProfile` can lower a profile (clearing V) before lock-in, and the callers that
- * reach it are guarded and PINNED (`back-prove-input-writers-fence.test.ts`; `callback`'s guard is unproven — `14.6-CR1-W2`).
+ * write-once only WHILE the profile stays verified — `upsertMemberKycProfile` can lower a profile (clearing V) before lock-in. Its callers are
+ * PINNED (`back-prove-input-writers-fence.test.ts`): `manual` and `kyc-documents#submit` refuse a member past pending-kyc; the DigiLocker
+ * `callback` has ⛔ a member-state check, and V survives it only because both providers return `aadhaar_kyc` (`14.6-CR1-W2`).
  */
 export async function getMembershipYear(
   db: Db,

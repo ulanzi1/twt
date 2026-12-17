@@ -450,9 +450,25 @@ describe.skipIf(!hasDatabase)('Story 14.6 — the FR-100 back-prove, live (AC2, 
         refused(await ask1(new Date(-62135596800001)), 'target_invalid'); // 0000-12-31T23:59:59.999Z
         // the last readable instants on either side are NOT refused by the range guard (0001-01-01 is answered: a past, unpaid instant)
         expect((await ask1(new Date(-62135596800000))).outcome).toBe('proved');
-        // the transaction was never aborted (a thrown 25P02 would fail this)
+        // the transaction was never aborted (a thrown `22009` / `22007` / `22008` would leave it failed — the NEXT statement would be 25P02)
+        expect((await client.query('SELECT 1 AS ok')).rows[0]!.ok).toBe(1);
+        // the ONE reader, called directly, refuses the same instants with a RangeError BEFORE any SQL — and the transaction stays usable too
+        for (const at of [new Date(8.64e15), new Date(-8.64e15), new Date(253402300800000), new Date(-62135596800001)]) {
+          await expect(readMembershipYearInputs(tx, toPariwarId(pariwarId), toMemberId(memberId), at)).rejects.toBeInstanceOf(RangeError);
+        }
         expect((await client.query('SELECT 1 AS ok')).rows[0]!.ok).toBe(1);
       });
+    });
+
+    it('CR1 (14.6-CR1-W1) — the reader\'s events read carries an explicit pariwar_id: a BYPASSRLS caller with the WRONG pariwarId gets NO lock-in row (and a real member\'s own Pariwar gets it)', async () => {
+      const { memberId, pariwarId } = seeded.get(CORPUS[3]!.name)!;
+      const read = (db: Db, p: string) => readMembershipYearInputs(db, toPariwarId(p), toMemberId(memberId), d(J));
+      const own = await scoped(pool, pariwarId, 'superuser', (db) => read(db, pariwarId));
+      expect(own.lockInRows.length).toBeGreaterThanOrEqual(1);
+      const foreign = await scoped(pool, pariwarId, 'superuser', (db) => read(db, randomUUID()));
+      expect(foreign.lockInRows).toEqual([]); // ⛔ another Pariwar's member's lock-in, read on a connection RLS does not bind
+      expect(foreign.payments).toEqual([]);
+      expect(foreign.identityVerifiedAt).toBeNull();
     });
   });
 

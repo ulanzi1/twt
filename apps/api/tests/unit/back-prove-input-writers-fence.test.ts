@@ -19,10 +19,14 @@
 // read). Anything else — `.values(row)`, `.set(patch)`, `...someVar`, a computed key from a variable — is UNANALYSED: the scan cannot say
 // whether it supplies a stamp, so each such site must be PINNED below (`PINNED_UNANALYSED`, read by hand at the pin) instead
 // of silently passing: a new one AND a stale one fail. SQL is matched
-// with an optional schema prefix (`public.events_log`, `"public"."events_log"`, `UPDATE ONLY`) and `TRUNCATE`. Still NOT seen: an aliased
-// import, an interpolated table name, a table passed through a variable, a `COPY`, a `MERGE`, SQL built by concatenation.
+// with an optional schema prefix (`public.events_log`, `"public"."events_log"`), `ONLY` after INSERT INTO / UPDATE / DELETE FROM, a trailing
+// word boundary (`events_log_archive` is ⛔ the fenced table), and `TRUNCATE` of ANY table in its list. Wrappers (`as T`, `satisfies T`, `x!`,
+// `<T>x`) are looked through. Each unanalysed id carries an ORDINAL within its symbol, and the one pinned site's content is checked by the AST
+// below (ten named columns, ⛔ a stamp, ⛔ a spread) — the pin is not "read by hand once". Still NOT seen: an aliased import, an interpolated
+// table name, a table passed through a variable, a BUILDER held in a variable (`const q = db.update(T); q.set({…})` — `chainRoot` finds no
+// table), `TRUNCATE … CASCADE` and a foreign-key `ON DELETE CASCADE` from `members`, a `COPY`, a `MERGE`, SQL built by concatenation.
 
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { lstatSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -55,7 +59,9 @@ function listSources(root: string): string[] {
         for (const name of readdirSync(dir)) {
           if (name === 'node_modules') continue;
           const full = path.join(dir, name);
-          if (statSync(full).isDirectory()) walk(full);
+          const st = lstatSync(full); // ⛔ statSync: a dangling symlink / a loop THROWS the whole suite (CR1) — a symlink is skipped
+          if (st.isSymbolicLink()) continue;
+          if (st.isDirectory()) walk(full);
           else if (/\.(ts|tsx)$/.test(name)) out.push(full);
         }
       };
@@ -114,10 +120,25 @@ function propName(name: ts.PropertyName): string | null {
   return null;
 }
 
+/** Look through the wrappers that change a type, not a value: `(x)`, `x as T`, `x satisfies T`, `x!`, `<T>x`. */
+function unwrap(n: ts.Node): ts.Node {
+  let e: ts.Node = n;
+  while (
+    ts.isParenthesizedExpression(e) ||
+    ts.isAsExpression(e) ||
+    ts.isSatisfiesExpression(e) ||
+    ts.isNonNullExpression(e) ||
+    ts.isTypeAssertionExpression(e)
+  ) {
+    e = e.expression;
+  }
+  return e;
+}
+
 /** Can the scan read EVERY key this payload supplies? An identifier, a call, a spread of one, a variable computed key: no (⇒ UNANALYSED, pinned). */
-function analysable(n: ts.Node | undefined): boolean {
-  if (n === undefined) return true;
-  if (ts.isParenthesizedExpression(n)) return analysable(n.expression);
+function analysable(node: ts.Node | undefined): boolean {
+  if (node === undefined) return true;
+  const n = unwrap(node);
   if (ts.isConditionalExpression(n)) return analysable(n.whenTrue) && analysable(n.whenFalse);
   if (ts.isArrayLiteralExpression(n)) return n.elements.every((e) => analysable(e));
   if (!ts.isObjectLiteralExpression(n)) return false;
@@ -129,9 +150,9 @@ function analysable(n: ts.Node | undefined): boolean {
 }
 
 /** The keys of an object literal (or of each object literal in an array literal), through spreads of literals / conditionals. */
-function literalKeys(n: ts.Node | undefined): string[] {
-  if (n === undefined) return [];
-  if (ts.isParenthesizedExpression(n)) return literalKeys(n.expression);
+function literalKeys(node: ts.Node | undefined): string[] {
+  if (node === undefined) return [];
+  const n = unwrap(node);
   if (ts.isConditionalExpression(n)) return [...literalKeys(n.whenTrue), ...literalKeys(n.whenFalse)];
   if (ts.isArrayLiteralExpression(n)) return n.elements.flatMap((e) => literalKeys(e));
   if (!ts.isObjectLiteralExpression(n)) return [];
@@ -151,14 +172,27 @@ interface Scan {
 }
 
 const WRITER_CALLS = new Set(['insertVyawasthaShulkReceipt', 'upsertMemberKycProfile', 'markKycTrusteeVerified']);
-// Optional schema prefix (`public.`, `"public".`), `UPDATE ONLY`, `TRUNCATE [TABLE] [ONLY]` (CR1).
+// Optional schema prefix (`public.`, `"public".`), `ONLY` after the verb, and a trailing word boundary — `events_log_archive` is not the fenced
+// table (CR1). TRUNCATE has its OWN matcher (a list of tables): `TRUNCATE a, events_log`.
 const SQL_WRITE =
-  /\b(insert\s+into|update(?:\s+only)?|delete\s+from|truncate(?:\s+table)?(?:\s+only)?)\s+(?:"?[a-z_][a-z0-9_]*"?\s*\.\s*)?"?(vyawastha_shulk_receipts|events_log|member_kyc_profiles)"?/gi;
+  /\b(insert\s+into(?:\s+only)?|update(?:\s+only)?|delete\s+from(?:\s+only)?)\s+(?:"?[a-z_][a-z0-9_]*"?\s*\.\s*)?"?(vyawastha_shulk_receipts|events_log|member_kyc_profiles)"?(?![a-z0-9_])/gi;
+const SQL_TRUNCATE = /\btruncate\b([^;]*)/gi;
+const fencedTableIn = (text: string): string[] =>
+  Object.values(TABLES)
+    .map((t) => t.sql)
+    .filter((name) => new RegExp(`(?<![a-z0-9_])${name}(?![a-z0-9_])`, 'i').test(text));
 
 function scanSource(rel: string, text: string, tsx: boolean): Scan {
   const out: Scan = { stamps: [], writes: [], calls: [], unanalysed: [] };
   const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true, tsx ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const at = (n: ts.Node, what: string) => `${rel}#${enclosingSymbol(n)}#${what}`;
+  const seen = new Map<string, number>();
+  /** An id with an ORDINAL within its symbol: a SECOND unreadable payload in one function is ⛔ collapsed into the first (CR1). */
+  const nth = (id: string): string => {
+    const k = (seen.get(id) ?? 0) + 1;
+    seen.set(id, k);
+    return `${id}#${k}`;
+  };
   const visit = (n: ts.Node): void => {
     if (ts.isCallExpression(n)) {
       const name = calleeName(n);
@@ -175,17 +209,17 @@ function scanSource(rel: string, text: string, tsx: boolean): Scan {
           let payload: ts.Node | undefined = arg;
           let readable = true;
           if (name === 'onConflictDoUpdate') {
-            const set =
-              arg && ts.isObjectLiteralExpression(arg)
-                ? arg.properties.find((p): p is ts.PropertyAssignment => ts.isPropertyAssignment(p) && p.name.getText() === 'set')
-                : undefined;
-            const spreads = arg && ts.isObjectLiteralExpression(arg) && arg.properties.some((p) => ts.isSpreadAssignment(p));
+            const lit = arg ? unwrap(arg) : undefined;
+            const objectArg = lit && ts.isObjectLiteralExpression(lit) ? lit : undefined;
+            const set = objectArg?.properties.find((p): p is ts.PropertyAssignment => ts.isPropertyAssignment(p) && propName(p.name) === 'set');
+            // the same rule as `analysable`: a spread of a LITERAL is readable; a spread of anything else may carry `set` / `target` unseen
+            const spreadsReadable = objectArg?.properties.every((p) => !ts.isSpreadAssignment(p) || analysable(p.expression)) ?? false;
             payload = set?.initializer;
-            readable = set !== undefined && !spreads;
+            readable = set !== undefined && spreadsReadable;
           }
           const keys = literalKeys(payload);
           if (keys.includes(table.stamp)) out.stamps.push(at(n, table.stampSql));
-          if (!readable || !analysable(payload)) out.unanalysed.push(at(n, `${name}:${table.sql}`));
+          if (!readable || !analysable(payload)) out.unanalysed.push(nth(at(n, `${name}:${table.sql}`)));
         }
       }
     }
@@ -193,10 +227,13 @@ function scanSource(rel: string, text: string, tsx: boolean): Scan {
       const raw = n.getText();
       for (const m of raw.matchAll(SQL_WRITE)) {
         const v = m[1]!.toLowerCase();
-        const verb = v.startsWith('insert') ? 'insert' : v.startsWith('update') ? 'update' : v.startsWith('truncate') ? 'truncate' : 'delete';
+        const verb = v.startsWith('insert') ? 'insert' : v.startsWith('update') ? 'update' : 'delete';
         const table = TABLES[SQL_NAME_TO_TABLE.get(m[2]!.toLowerCase())!]!;
         out.writes.push(at(n, `${verb}:${table.sql}`));
-        if (verb !== 'delete' && verb !== 'truncate' && new RegExp(`\\b${table.stampSql}\\b`).test(raw.slice(m.index))) out.stamps.push(at(n, table.stampSql));
+        if (verb !== 'delete' && new RegExp(`\\b${table.stampSql}\\b`).test(raw.slice(m.index))) out.stamps.push(at(n, table.stampSql));
+      }
+      for (const m of raw.matchAll(SQL_TRUNCATE)) {
+        for (const name of fencedTableIn(m[1]!)) out.writes.push(at(n, `truncate:${name}`));
       }
     }
     ts.forEachChild(n, visit);
@@ -232,7 +269,7 @@ const PINNED_WRITES = [
 
 /**
  * Every call of a named writer. `upsertMemberKycProfile` can LOWER a profile (clearing V). Guards at the pin: `manual` refuses a member past
- * pending-kyc (`kyc.not_pending`, DL8 (iii), pinned by a leg); `kyc-documents#submit` refuses `mode !== 'signup'` (DL8 (iv)). ⚠ `callback`
+ * pending-kyc (`kyc.not_pending`, DL8 (iii), pinned by a leg); `kyc-documents#submit` refuses `mode !== 'signup'` (DL8 (iii) too — the same pending-kyc guards; (iv) is the write-once V leg). ⚠ `callback`
  * has NO member-state check — only its transaction's `pending` status, set at `initiate` — and no leg pins one: whether a late callback can
  * lower a profile is UNPROVEN (deferred, `14.6-CR1-W2`).
  */
@@ -246,11 +283,18 @@ const PINNED_CALLS = [
 ];
 
 /**
- * Every payload on the three tables the scan cannot read (CR1) — each READ BY HAND at the pin. ONE: `upsertMemberKycProfile` passes a local
- * `const values = {…}` (ten named columns: ⛔ `identityVerifiedAt` — the trigger stamps V, never the caller) to `.values(values)`; the
- * `onConflictDoUpdate` set beside it IS a literal and is scanned. Before CR1 this site passed unseen.
+ * Every payload on the three tables the scan cannot read (CR1) — each with an ORDINAL within its symbol, and each READ at the pin. ONE:
+ * `upsertMemberKycProfile` passes a local `const values = {…}` (ten named columns: ⛔ `identityVerifiedAt` — the trigger stamps V, never the
+ * caller) to `.values(values)`; the `onConflictDoUpdate` set beside it IS a literal and is scanned. Before CR1 this site passed unseen. The
+ * const's CONTENT is checked mechanically in the leg below — a pin that only names the site goes stale unseen.
  */
-const PINNED_UNANALYSED = ['packages/domain/src/kyc/profile-write.ts#upsertMemberKycProfile#values:member_kyc_profiles'];
+const PINNED_UNANALYSED = ['packages/domain/src/kyc/profile-write.ts#upsertMemberKycProfile#values:member_kyc_profiles#1'];
+
+/** The ten columns `upsertMemberKycProfile`'s local `values` object names — ⛔ `identityVerifiedAt` (the `0237` trigger stamps V). */
+const PROFILE_VALUES_KEYS = [
+  'aadhaarMaskedId', 'dobCiphertext', 'kycTransactionId', 'memberId', 'nameCiphertext',
+  'pariwarId', 'photoCiphertext', 'source', 'trusteeVerified', 'verificationStrength',
+];
 
 describe('Story 14.6 — DL8 (ii): the back-prove inputs’ writers are exactly those at the pin', () => {
   const s = scanRepo();
@@ -270,6 +314,32 @@ describe('Story 14.6 — DL8 (ii): the back-prove inputs’ writers are exactly 
 
   it('(5) ⛔ no payload on the three tables is unreadable by the scan — each is pinned (CR1: a `.values(row)` would otherwise pass unseen)', () => {
     expect(s.unanalysed).toEqual(PINNED_UNANALYSED);
+  });
+
+  it('(5b) ⛔ the ONE pinned unreadable payload — `upsertMemberKycProfile`\'s `const values` — is a literal of exactly the ten named columns: no stamp, no spread, no method', () => {
+    const rel = 'packages/domain/src/kyc/profile-write.ts';
+    const sf = ts.createSourceFile(rel, readFileSync(path.join(repoRoot, rel), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+    const found: ts.ObjectLiteralExpression[] = [];
+    const visit = (n: ts.Node): void => {
+      if (ts.isFunctionDeclaration(n) && n.name?.text === 'upsertMemberKycProfile') {
+        const inner = (m: ts.Node): void => {
+          if (ts.isVariableDeclaration(m) && ts.isIdentifier(m.name) && m.name.text === 'values' && m.initializer) {
+            const init = unwrap(m.initializer);
+            if (ts.isObjectLiteralExpression(init)) found.push(init);
+          }
+          ts.forEachChild(m, inner);
+        };
+        inner(n);
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(sf);
+    expect(found).toHaveLength(1);
+    const lit = found[0]!;
+    expect(lit.properties.every((p) => ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p))).toBe(true); // ⛔ spread, method
+    expect(analysable(lit)).toBe(true);
+    expect([...literalKeys(lit)].sort()).toEqual(PROFILE_VALUES_KEYS);
+    expect(literalKeys(lit)).not.toContain('identityVerifiedAt');
   });
 
   it('(4) events_log is only ever INSERTED into (appends) — ⛔ an UPDATE or DELETE; and the scan sees `@twt/events`’ appendEvent (⛔ blind)', () => {
@@ -311,11 +381,27 @@ describe('Story 14.6 — the writers fence’s detector (positive and negative c
     expect(scan('await kyc.upsertMemberKycProfile(tx, {});').calls).toEqual([`${F}#w#upsertMemberKycProfile`]);
   });
   it('⛔ a payload the scan cannot read is UNANALYSED (not silently clean); a literal payload is not', () => {
-    expect(scan('const row = { occurredAt: x }; await db.insert(eventsLog).values(row);').unanalysed).toEqual([`${F}#w#values:events_log`]);
-    expect(scan('await db.update(memberKycProfiles).set(patch).where(x);').unanalysed).toEqual([`${F}#w#set:member_kyc_profiles`]);
-    expect(scan('await db.insert(vyawasthaShulkReceipts).values({ ...base, memberId: 1 });').unanalysed).toEqual([`${F}#w#values:vyawastha_shulk_receipts`]);
-    expect(scan('await db.insert(vyawasthaShulkReceipts).values({ [k]: d });').unanalysed).toEqual([`${F}#w#values:vyawastha_shulk_receipts`]);
-    expect(scan('await db.insert(memberKycProfiles).values({ a: 1 }).onConflictDoUpdate(cfg);').unanalysed).toEqual([`${F}#w#onConflictDoUpdate:member_kyc_profiles`]);
+    expect(scan('const row = { occurredAt: x }; await db.insert(eventsLog).values(row);').unanalysed).toEqual([`${F}#w#values:events_log#1`]);
+    expect(scan('await db.update(memberKycProfiles).set(patch).where(x);').unanalysed).toEqual([`${F}#w#set:member_kyc_profiles#1`]);
+    expect(scan('await db.insert(vyawasthaShulkReceipts).values({ ...base, memberId: 1 });').unanalysed).toEqual([`${F}#w#values:vyawastha_shulk_receipts#1`]);
+    expect(scan('await db.insert(vyawasthaShulkReceipts).values({ [k]: d });').unanalysed).toEqual([`${F}#w#values:vyawastha_shulk_receipts#1`]);
+    expect(scan('await db.insert(memberKycProfiles).values({ a: 1 }).onConflictDoUpdate(cfg);').unanalysed).toEqual([`${F}#w#onConflictDoUpdate:member_kyc_profiles#1`]);
+    // a SECOND unreadable payload in the SAME function is its own id (⛔ collapsed into the first by `uniq`)
+    expect(scan('await db.insert(eventsLog).values(a); await db.insert(eventsLog).values(b);').unanalysed).toEqual([
+      `${F}#w#values:events_log#1`,
+      `${F}#w#values:events_log#2`,
+    ]);
+    // wrappers are looked through: readable (not unanalysed) AND the stamp inside is SEEN
+    expect(scan('await db.insert(vyawasthaShulkReceipts).values({ paidAt: x } as NewRow);').unanalysed).toEqual([]);
+    expect(scan('await db.insert(vyawasthaShulkReceipts).values({ paidAt: x } as NewRow);').stamps).toEqual([`${F}#w#paid_at`]);
+    expect(scan('await db.insert(eventsLog).values({ occurredAt: x } satisfies NewRow);').stamps).toEqual([`${F}#w#occurred_at`]);
+    expect(scan('await db.insert(eventsLog).values(<NewRow>{ occurredAt: x });').stamps).toEqual([`${F}#w#occurred_at`]);
+    expect(scan('await db.insert(eventsLog).values({ streamId: 1 }!);').unanalysed).toEqual([]);
+    // onConflictDoUpdate: a quoted `\'set\'` key and a spread of a LITERAL are readable (and the stamp in them is seen); a shorthand `set` is not
+    expect(scan("await db.insert(memberKycProfiles).values({ a: 1 }).onConflictDoUpdate({ target: t, 'set': { identityVerifiedAt: z } });").stamps).toEqual([`${F}#w#identity_verified_at`]);
+    expect(scan('await db.insert(memberKycProfiles).values({ a: 1 }).onConflictDoUpdate({ ...{ target: t }, set: { a: 2 } });').unanalysed).toEqual([]);
+    expect(scan('await db.insert(memberKycProfiles).values({ a: 1 }).onConflictDoUpdate({ target: t, set });').unanalysed).toEqual([`${F}#w#onConflictDoUpdate:member_kyc_profiles#1`]);
+    expect(scan('await db.insert(memberKycProfiles).values({ a: 1 }).onConflictDoUpdate({ ...cfg, set: { a: 2 } });').unanalysed).toEqual([`${F}#w#onConflictDoUpdate:member_kyc_profiles#1`]);
     expect(scan('await db.insert(eventsLog).values({ streamId: 1, ...(x ? { payload: y } : {}) });').unanalysed).toEqual([]);
     expect(scan('await db.insert(memberKycProfiles).values({ a: 1 }).onConflictDoUpdate({ target: t, set: { a: 2 } });').unanalysed).toEqual([]);
   });
@@ -325,6 +411,14 @@ describe('Story 14.6 — the writers fence’s detector (positive and negative c
     expect(scan("await c.query('UPDATE ONLY \"public\".member_kyc_profiles SET x = 1');").writes).toEqual([`${F}#w#update:member_kyc_profiles`]);
     expect(scan("await c.query('DELETE FROM public.vyawastha_shulk_receipts');").writes).toEqual([`${F}#w#delete:vyawastha_shulk_receipts`]);
     expect(scan("await c.query('UPDATE other_table SET paid_at = 1');").writes).toEqual([]);
+    // CR1 (round 2): a table LIST, `ONLY` after DELETE FROM / INSERT INTO, and a look-alike name that is ⛔ the fenced table
+    expect(scan('await c.query(`TRUNCATE TABLE members, events_log`);').writes).toEqual([`${F}#w#truncate:events_log`]);
+    expect(scan("await c.query('TRUNCATE other_t, vyawastha_shulk_receipts RESTART IDENTITY');").writes).toEqual([`${F}#w#truncate:vyawastha_shulk_receipts`]);
+    expect(scan("await c.query('DELETE FROM ONLY public.events_log');").writes).toEqual([`${F}#w#delete:events_log`]);
+    expect(scan("await c.query('INSERT INTO ONLY member_kyc_profiles (a) VALUES ($1)');").writes).toEqual([`${F}#w#insert:member_kyc_profiles`]);
+    expect(scan("await c.query('INSERT INTO member_kyc_profiles_history (a) VALUES ($1)');").writes).toEqual([]);
+    expect(scan("await c.query('UPDATE events_log_archive SET occurred_at = $1');")).toEqual({ stamps: [], writes: [], calls: [], unanalysed: [] });
+    expect(scan("await c.query('TRUNCATE members, events_log_archive');").writes).toEqual([]);
   });
   it('a COMMENT is not a hit', () => {
     expect(scan('// await db.delete(memberKycProfiles)\n/* INSERT INTO events_log (occurred_at) */\nreturn 1;')).toEqual({ stamps: [], writes: [], calls: [], unanalysed: [] });

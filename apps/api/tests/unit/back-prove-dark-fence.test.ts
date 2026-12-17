@@ -1,15 +1,19 @@
 // Story 14.6 (Task 5.1; AC7, DL5 (A), F13) — the FR-100 back-prove is DARK: ⛔ route, contract, OpenAPI entry, admin read or member surface.
 // No tool stops a dead export (no knip; the FR-100 non-add scan matches payout destinations only), so this fence does. A TypeScript-AST
 // scan (comments are not nodes — a comment quoting a name is ⛔ a hit, [[project_source_pin_first_occurrence_comment_trap]]) of every
-// `apps/*/src`, `packages/*/src` and `apps/mobile/{app,components,lib}` file (mobile has no `src/`; `.ts` `.tsx`; dot-directories included;
-// `node_modules` skipped) for an IDENTIFIER or a STRING naming `wasVyawasthaShulkPaidOn`, `proofDigest`, `digestBackProof`,
-// `deriveBackProof`, the wire spellings `proof_digest` / `in_paid_year` / `receipt_refs`, or the module `vyawastha-shulk-back-prove`, and
-// of `openapi/v1.yaml` (whole-line YAML comments stripped) for the same names. Code review 14.6 (CR1): the mobile roots and the snake_case
-// spellings were added — `apps/mobile` cannot import `@twt/domain` (no dependency), so for it the hazard is a WIRE FIELD, not an import. The allow-list is the module itself and the domain member barrel;
-// a stale entry fails. Zero hits outside it at the pin (2026-12-17). A consumer (the accident-assistance design, `14.6-D-1`) edits THIS
-// list on purpose — that edit is the moment the primitive stops being dark.
+// `apps/*/src`, `packages/*/src` and `apps/mobile/{src,app,components,lib,modules}` file (mobile has no `src/` today; `.ts` `.tsx`;
+// dot-directories included; `node_modules` skipped; a symlink skipped) for an IDENTIFIER or a STRING naming the functions (`wasVyawasthaShulkPaidOn`,
+// `digestBackProof`, `deriveBackProof`), the result's fields in BOTH spellings (`proofDigest` / `proof_digest`, `inPaidYear` / `in_paid_year`,
+// `receiptRefs` / `receipt_refs`), the types (`BackProveResult`, `BackProveProved`, `BackProveRefusal`, `BackProveBody`, `BackProof`,
+// `BackProveReason`, `BackProveRefusalReason`), the constants (`BACK_PROVE_*`) or the module `vyawastha-shulk-back-prove`, and of
+// `openapi/v1.yaml` for the same names — ⛔ with NO comment stripping (a `#` line inside a `description: |` block scalar is CONTENT, and the
+// document has no `#` line at all; fail closed: ANY mention of the primitive in the OpenAPI document is a hit). The allow-list is the module itself
+// and the domain member barrel; a stale entry fails. Zero hits outside it at the pin (2026-12-17). A consumer (the accident-assistance
+// design, `14.6-D-1`) edits THIS list on purpose — that edit is the moment the primitive stops being dark. Code review 14.6 (CR1): the mobile
+// roots, the snake_case spellings, the types / constants and the camelCase result fields were added — `apps/mobile` cannot import `@twt/domain`
+// (no dependency), so for it the hazard is a WIRE FIELD, not an import.
 
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { lstatSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -18,10 +22,15 @@ import { describe, expect, it } from 'vitest';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 
-const NAMES = new Set(['wasVyawasthaShulkPaidOn', 'proofDigest', 'digestBackProof', 'deriveBackProof', 'proof_digest', 'in_paid_year', 'receipt_refs']);
+const NAMES = new Set([
+  'wasVyawasthaShulkPaidOn', 'digestBackProof', 'deriveBackProof',
+  'proofDigest', 'inPaidYear', 'receiptRefs', // the result's fields, camelCase …
+  'proof_digest', 'in_paid_year', 'receipt_refs', // … and the wire spelling
+  'BackProveResult', 'BackProveProved', 'BackProveRefusal', 'BackProveBody', 'BackProof', 'BackProveReason', 'BackProveRefusalReason',
+  'BACK_PROVE_RULE_VERSION', 'BACK_PROVE_SETTLE_MARGIN_HOURS', 'BACK_PROVE_PAYMENT_INSTANT_BASIS',
+]);
 const MODULE = /vyawastha-shulk-back-prove/;
-const ANY_NAME =
-  /\b(wasVyawasthaShulkPaidOn|proofDigest|digestBackProof|deriveBackProof|proof_digest|in_paid_year|receipt_refs)\b|vyawastha-shulk-back-prove/;
+const ANY_NAME = new RegExp(`\\b(${[...NAMES].join('|')})\\b|${MODULE.source}`);
 
 /** The only files that may name the primitive. */
 const ALLOWED = new Set([
@@ -34,8 +43,8 @@ function listSources(root: string): string[] {
   for (const top of ['apps', 'packages']) {
     const base = path.join(root, top);
     for (const pkg of readdirSync(base)) {
-      // `apps/mobile` has no `src/` — its code is `app/`, `components/`, `lib/` (CR1).
-      const subdirs = top === 'apps' && pkg === 'mobile' ? ['app', 'components', 'lib'] : ['src'];
+      // `apps/mobile` has no `src/` — its code is `app/`, `components/`, `lib/` and the native `modules/` (CR1); a future `src/` is walked too.
+      const subdirs = top === 'apps' && pkg === 'mobile' ? ['src', 'app', 'components', 'lib', 'modules'] : ['src'];
       for (const sub of subdirs) {
         const src = path.join(base, pkg, sub);
         try {
@@ -47,7 +56,9 @@ function listSources(root: string): string[] {
           for (const name of readdirSync(dir)) {
             if (name === 'node_modules') continue;
             const full = path.join(dir, name);
-            if (statSync(full).isDirectory()) walk(full);
+            const st = lstatSync(full); // ⛔ statSync: a dangling symlink / a loop THROWS the whole suite (CR1) — a symlink is skipped
+            if (st.isSymbolicLink()) continue;
+            if (st.isDirectory()) walk(full);
             else if (/\.(ts|tsx)$/.test(name)) out.push(full);
           }
         };
@@ -74,11 +85,12 @@ function namesBackProve(rel: string, text: string, tsx: boolean): boolean {
 }
 
 /**
- * The OpenAPI document, with WHOLE-LINE YAML comments removed. ⛔ Not a trailing ` #…` strip: that also removes the tail of a plain-scalar
- * `description: see #12 proofDigest`, hiding a hit (CR1). A trailing comment that names the primitive is therefore a (conservative) hit.
+ * The OpenAPI document, ⛔ with NO comment stripping (CR1): a `#` line inside a `description: |` block scalar is content, a trailing ` #…` strip
+ * hides the tail of `description: see #12 proofDigest`, and the document has no `#` line today — so the strip bought nothing and cost a
+ * false negative. ANY mention of the primitive anywhere in it, a YAML comment included, is a hit (fail closed).
  */
 function openapiNamesBackProve(text: string): boolean {
-  return text.split('\n').some((line) => !/^\s*#/.test(line) && ANY_NAME.test(line));
+  return text.split('\n').some((line) => ANY_NAME.test(line));
 }
 
 describe('Story 14.6 — the back-prove is DARK (AC7)', () => {
@@ -100,11 +112,11 @@ describe('Story 14.6 — the back-prove is DARK (AC7)', () => {
     expect(openapiNamesBackProve(readFileSync(path.join(repoRoot, 'openapi/v1.yaml'), 'utf8'))).toBe(false);
   });
 
-  it('the scan covers apps/mobile (no src/ — ⛔ a blind spot, CR1)', () => {
+  it('the scan covers apps/mobile (no src/ — ⛔ a blind spot, CR1): app, components, lib AND the native modules', () => {
     const rel = listSources(repoRoot).map((f) => path.relative(repoRoot, f).split(path.sep).join('/'));
-    expect(rel.some((f) => f.startsWith('apps/mobile/app/'))).toBe(true);
-    expect(rel.some((f) => f.startsWith('apps/mobile/components/'))).toBe(true);
-    expect(rel.some((f) => f.startsWith('apps/mobile/lib/'))).toBe(true);
+    for (const root of ['app', 'components', 'lib', 'modules']) {
+      expect(rel.some((f) => f.startsWith(`apps/mobile/${root}/`)), `apps/mobile/${root}/`).toBe(true);
+    }
   });
 
   it('the scan covers packages/contracts (⛔ a blind spot)', () => {
@@ -123,6 +135,10 @@ describe('Story 14.6 — the dark fence’s detector (positive and negative cont
     ['a snake_case wire field', 'export const body = (r: any) => ({ digest: r.proof_digest });'],
     ['a snake_case schema key', "export const s = { in_paid_year: { type: 'boolean' } };"],
     ['a receipt_refs property', 'export const t = { receipt_refs: [] as string[] };'],
+    ['a camelCase result field', 'export const t = (r: any) => r.inPaidYear;'],
+    ['a camelCase receiptRefs field', 'export const t = (r: any) => r.receiptRefs;'],
+    ['a type import', "import type { BackProveResult } from '@twt/domain';\nexport type T = BackProveResult;"],
+    ['a constant', "import { BACK_PROVE_RULE_VERSION } from '@twt/domain';\nvoid BACK_PROVE_RULE_VERSION;"],
   ])('%s is a hit', (_n, src) => {
     expect(namesBackProve(F, src, false)).toBe(true);
   });
@@ -130,10 +146,13 @@ describe('Story 14.6 — the dark fence’s detector (positive and negative cont
     expect(namesBackProve(F, '// wasVyawasthaShulkPaidOn is dark (Story 14.6)\n/* proofDigest */\nexport const x = 1;', false)).toBe(false);
     expect(namesBackProve(F, 'export const getMembershipYear = 1;', false)).toBe(false);
   });
-  it('openapi: a path or schema naming it is a hit, a YAML comment is not', () => {
+  it('openapi: a path or schema naming it is a hit — and so is a YAML comment, and a `#` line inside a block scalar (fail closed)', () => {
     expect(openapiNamesBackProve('paths:\n  /api/v1/back-prove:\n    get:\n      operationId: wasVyawasthaShulkPaidOn\n')).toBe(true);
     expect(openapiNamesBackProve('components:\n  schemas:\n    X:\n      properties:\n        proofDigest: { type: string }\n')).toBe(true);
-    expect(openapiNamesBackProve('# Story 14.6: wasVyawasthaShulkPaidOn stays dark\npaths: {}\n')).toBe(false);
+    expect(openapiNamesBackProve('# Story 14.6: wasVyawasthaShulkPaidOn stays dark\npaths: {}\n')).toBe(true); // a comment is a hit: nothing in the document mentions it
+    expect(openapiNamesBackProve('paths: {} # see proofDigest\n')).toBe(true);
+    expect(openapiNamesBackProve('    description: |\n      # proofDigest returns …\n')).toBe(true); // block-scalar content, ⛔ a comment
+    expect(openapiNamesBackProve('paths: {}\ncomponents: {}\n')).toBe(false);
     expect(openapiNamesBackProve('components:\n  schemas:\n    X:\n      properties:\n        proof_digest: { type: string }\n')).toBe(true);
     // CR1: a `#` inside a description is not a comment — the old trailing strip hid this hit.
     expect(openapiNamesBackProve('    description: see #12 proofDigest\n')).toBe(true);

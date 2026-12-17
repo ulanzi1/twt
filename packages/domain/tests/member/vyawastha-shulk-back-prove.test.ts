@@ -22,6 +22,7 @@ import {
   type MembershipYearInputs,
   addMembershipYears,
   addUtcDays,
+  readMembershipYearInputs,
 } from '../../src/member/membership-year.js';
 import {
   BACK_PROVE_PAYMENT_INSTANT_BASIS,
@@ -205,6 +206,14 @@ describe('Story 14.6 — CR1: a finite Date Postgres cannot read is REFUSED befo
   it('the readable edges (0001-01-01 and 9999-12-31T23:59:59.999Z) are NOT refused by the range guard — they reach the SQL', async () => {
     await expect(ask(new Date(-62135596800000))).rejects.toThrow('SQL reached');
     await expect(ask(new Date(253402300799999))).rejects.toThrow('SQL reached');
+  });
+  it('the ONE reader refuses the same instants with a RangeError BEFORE any SQL (⛔ a raw database error out of the caller’s transaction)', async () => {
+    const read = (at: Date | null) => readMembershipYearInputs(untouched, 'p' as unknown as PariwarId, 'm' as unknown as MemberId, at);
+    for (const at of [new Date(253402300800000), new Date(8.64e15), new Date(-62135596800001), new Date(-8.64e15), new Date(Number.NaN)]) {
+      await expect(read(at)).rejects.toBeInstanceOf(RangeError);
+    }
+    // `at = null` (the renewal tick's unbounded form) has no instant to check — it proceeds to the SQL (the stub throws its own error)
+    await expect(read(null)).rejects.not.toBeInstanceOf(RangeError);
   });
 });
 

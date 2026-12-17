@@ -1285,6 +1285,8 @@ So that the backend is unreachable except through the edge and bot/abuse traffic
 **When** Cloudflare-specific features are used
 **Then** they sit behind a `packages/edge` provider-interface abstraction so a pivot to a different edge vendor is a single-module change
 
+> ⚠ **ANNOTATED 2026-12-17 ([`-603`](../../.decision-log.md#decision-2026-12-17-603), author-commit; Story 14.7) — ⛔ not rewritten.** *"Sprint Change Proposal Item 6"* above should read **Item 10** (*"Cloudflare ↔ DPDPA Edge/WAF"*); Item 6 is the FR-100 back-prove. The same mis-citation is in the RATIFIED ADR-0010, which is ⛔ edited — [ADR-0048](../../docs/adr/ADR-0048-ar-69-capability-bar-register.md) (`drafted`) records the correction by reference.
+
 ### Story 1.14: Rate-Limiting + Login-Wall + Forced-Pagination + Honeypot/Noindex `[PRIMITIVE]`
 
 As Solo Builder,
@@ -1815,6 +1817,8 @@ So that the architectural-freeze row 13 commitment is enforced — a future prov
 **Given** a future provider swap (e.g., alternate KYC vendor)
 **When** a new provider implementation lands in `packages/digilocker/providers/`
 **Then** the feature flag (FR-58C) flips the active provider; no consumer code changes
+
+> ⚠ **ANNOTATED 2026-12-17 ([`-603`](../../.decision-log.md#decision-2026-12-17-603), author-commit; Story 14.7) — ⛔ not rewritten.** This swap sentence is FALSE as stated: `packages/digilocker` does ⛔ exist (the port is `KycProvider` in `packages/contracts/src/kyc/provider.ts`, the DigiLocker adapter in `apps/api/src/modules/kyc/providers/digilocker/`), and a flag flip alone selects nothing — a second provider also needs a `deps.ts` wiring change (`alternateProviderKey`), and the boolean flag can choose between TWO providers only. ⛔ KYC handler or contract changes, which is the part that holds. See [ADR-0049](../../docs/adr/ADR-0049-kyc-provider-port.md) (`drafted`).
 
 ### Story 3.3b: DigiLocker KYC Flow in Signup + Manual Fallback `[SURFACE]`
 
@@ -9254,6 +9258,8 @@ So that FR-100 v1 non-add commitment is provably honored end-to-end.
 **And** the architectural commitment is documented: v1 schemas are **frozen with respect to future-benefit additions**; v1 replay semantics remain identical post-v2 (Story 9.4 monotonic-confirmation, Story 7.4 deterministic assignment, Story 4.6 rule-order determinism all replay-stable across v2 evolution)
 **And** the Story 1.16c CI gate continues to run post-v1 launch as a permanent governance gate; v2 development that needs to extend the gate's allowlist (e.g., `payout_destinations` becomes acceptable in v2 controlled scope) requires trustee-attested ADR + capability bar update per Story 14.7
 
+> ⚠ **ANNOTATED 2026-12-17 ([`-603`](../../.decision-log.md#decision-2026-12-17-603) item 8, author-commit; Story 14.7) — ⛔ not rewritten.** Story 14.7 does ⛔ carry this: the FR-100 schema-diff allowlist is ⛔ one of its five capability bars. Extending the allowlist will need its OWN trustee-attested ADR when a v2 need arises — homed nowhere yet (observed, ⛔ homed by 14.7). The done Story 14.4 file's hand-off to 14.7 is answered here.
+
 > ⭐ **LANDED on `main` 2026-12-12** (PR #391, `2feff700..1f23260c`, fast-forward, 10 commits, SHAs unchanged, `scripts/land.sh 391`; `ci.yml` on the PR tip 42/42, run 48937636910). The verification is `_bmad-output/research/fr-100-schema-diff-verification.md`. ⚠ **AC 1's "run continuously on every PR across Epics 1-13" is NOT what it records, and this AC is left as written:** GitHub has no run of any workflow for 2026-06-11…07-28 (UTC; ADR-0017's provider suspension) and no `ci.yml` run for ~36 h around 2026-07-30 (#151, #153, #154 merged unrun) — for those windows the record is ADR-0017's developer-attested `ci:local` ledger notes (134 merges, 106 story merges: 44 ALL · 46 GATES · 12 UN-ATTESTED · 3 BACK · 1 AMBIGUOUS) plus a replay of today's scanners over 7 trees. From 2026-07-29 the `schema-diff` job never failed (556 runs; 235 of the 242 PRs merged since have a pre-merge run at their head, 4 are docs-only, 3 are the unrun ones). The AC 2 permanent-gate commitment: the gate stays; its wiring is pinned **only when `schema:test` executes** (independent execution unbuilt) and `land.sh` does not require the job; an allow entry now needs a rationale + ADR reference (presence only). Open and recorded, not built: `deferred-work.md` 14.4-N1…N6, S1, S2, R2-D1, R2-D2 (the custom-field FR-100 fence is a literal `payout_destination` prefix match — `payoutdestination` passes both layers; pre-existing from 10.12), R3-D1.
 
 ### Story 14.5: FR-100 `benefit_mechanism` Tag Verification — Continuous CI Gate Final Closure `[GOVERNANCE]`
@@ -9323,6 +9329,8 @@ So that v1 launches with explicit substrate-pivot pathways documented for the ar
 **Given** Story 0.15 launch-gate inventory
 **When** v1 launch readiness is reviewed
 **Then** the ADR backlog closure status is a launch-gate item; v1 can launch with deferred-but-acceptance-criteria-frozen ADRs (substrate works under v1 implementations); each ADR's closure is tracked as a post-launch obligation
+
+> ⚠ **ANNOTATED 2026-12-17 ([`-603`](../../.decision-log.md#decision-2026-12-17-603), author-commit) — ⛔ not rewritten.** [`-603`](../../.decision-log.md#decision-2026-12-17-603) item 6 SUPERSEDES BY NAME these sentences of this story (unratified spec prose — the `-601` convention): (c)'s *"vendor selection deferred"* — the in-house tool was SELECTED and ratified (ADR-0036, `-070`); (a)'s *"Sprint Change Proposal Item 6 commitment"* — Edge/WAF is **Item 10**; (b)'s *"Story 3.3a `packages/digilocker` provider-interface"* and *"feature-flag-gated provider swap"* — the port is `packages/contracts/src/kyc/provider.ts` and a swap also needs a `deps.ts` wiring change; (e)'s *"60fps/30fps target"* as a contract — it is the UX spec's P5 MEASUREMENT criterion, still pending; and *"reviewed in the standing trustee panel meeting at least monthly"* — ⛔ standing monthly Panel meeting is on record; the backlog rides the ratified monthly launch-gate ROSTER review instead. Also FOUND: only (a) and (c) are in AR-69; (b), (d), (e) come from the freeze table (frozen row 13; Fluid A). What was built: the register [ADR-0048](../../docs/adr/ADR-0048-ar-69-capability-bar-register.md) (amending the ratified ADR-0010 and ADR-0036 by reference) and the bar ADRs [ADR-0049](../../docs/adr/ADR-0049-kyc-provider-port.md), [ADR-0050](../../docs/adr/ADR-0050-observability-capability-bar.md), [ADR-0051](../../docs/adr/ADR-0051-list-virtualization-capability-bar.md) — all `drafted`, ⛔ vendor chosen; the launch-gate item is roster Row 72 `ar-69-capability-bar-adrs`; the log contract is built before go-live by `14-7a-observability-log-contract`.
 
 ---
 

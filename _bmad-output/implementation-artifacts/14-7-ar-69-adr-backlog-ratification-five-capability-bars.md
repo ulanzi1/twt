@@ -40,7 +40,7 @@ note (PQ1); **TR** = traps; **AC1–AC10**.
 
 # Story 14.7: AR-69 ADR Backlog — Five Capability Bars Written Down as Acceptance Criteria, Their Deadlines Named, and Their Closure Tracked at Go-Live
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -390,8 +390,8 @@ to them first.* Plain language; ⛔ member copy ⇒ ⛔ Hindi needed. The note i
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — Governance FIRST (records only)** (AC: 6)
-  - [ ] 0.1 Re-read live: `git fetch origin`; rebase onto `origin/main` if it moved; newest decision on every ref (`-602` at authoring);
+- [x] **Task 0 — Governance FIRST (records only)** (AC: 6)
+  - [x] 0.1 Re-read live: `git fetch origin`; rebase onto `origin/main` if it moved; newest decision on every ref (`-602` at authoring);
     highest roster row (71); highest ADR file (0047) and every story branch's story file for a claimed ADR number; adr-index pre-edit tally
     (AC4); `git branch --show-current` before every commit ([[feedback_concurrent_review_agents_mutate_tree]]).
   - [x] 0.2 BigDev answers DL1–DL9 (one round; the ⭐ options as put; DL4's table row by row). Record verbatim here (Debug Log) and in `<DEC>`.
@@ -399,12 +399,12 @@ to them first.* Plain language; ⛔ member copy ⇒ ⛔ Hindi needed. The note i
   - [x] 0.2b (n/a — every answer was the ⭐, see Debug Log) If ANY answer is not the ⭐ option, AMEND this story to the recorded answers BEFORE Task 1 — every AC, Task, DL9 bullet and PQ1
     item that hard-codes the ⭐ (grep the option's OLD wording across the whole file, ⛔ just the DL — e.g. DL1 ≠ A rewrites AC1 / AC4's
     arithmetic / AC5's leg rule / Task 1; DL4 (d) = C adds a second Panel question). Bump the Change Log.
-  - [ ] 0.3 Draft `<DEC>` in the scratchpad; insert above the newest `^### Decision ` heading (anchor on line start — the preamble quotes the
+  - [x] 0.3 Draft `<DEC>` in the scratchpad; insert above the newest `^### Decision ` heading (anchor on line start — the preamble quotes the
     heading shape); verify additive-only and byte-identical to the draft; commit ALONE: `governance(author): Story 14.7 — <DEC> …`
     ([[project_decision_log_writes_user_inserted]] — if refused, ask once with the staged path).
-  - [ ] 0.4 ⛔ Niyamavali read (Policy-meaning note: ⛔ member predicate).
-  - [ ] 0.5 (moved to Task 6 — PQ1 is written after the ADRs exist so the note cites final text; committed with the records, ⛔ before them.)
-- [ ] **Task 1 — The register ADR** (AC: 1) — `docs/adr/<ADR-R>-ar-69-capability-bar-register.md` from `_adr-template.md` (AC2's section
+  - [x] 0.4 ⛔ Niyamavali read (Policy-meaning note: ⛔ member predicate).
+  - [x] 0.5 (moved to Task 6 — PQ1 is written after the ADRs exist so the note cites final text; committed with the records, ⛔ before them.)
+- [x] **Task 1 — The register ADR** (AC: 1) — `docs/adr/<ADR-R>-ar-69-capability-bar-register.md` from `_adr-template.md` (AC2's section
   rule applies): Context (AR-69, the freeze table, this story, `<DEC>`, G1–G3); Decision = the five-row table + the shared rules (DL9
   `<ADR-R>`); a "What this ADR is ⛔" paragraph (⛔ a vendor choice; (a)/(c) amended by reference only, ⛔ edited); a "How a row closes"
   paragraph (DL3 / DL5). ⛔ file under `docs/knowledge-transfer/` except `adr-index.md` (Task 3). ⚠ Observation only (⛔ fixed, ⛔
@@ -412,15 +412,15 @@ to them first.* Plain language; ⛔ member copy ⇒ ⛔ Hindi needed. The note i
   `adr-index.md` (a pack component) has been revised dozens of times and KT README §5 asks re-attestation for any post-sign-off edit — record
   it in Row `<ROW>`'s notes; ⛔ add a §4 row for this story's index edit unless BigDev says so at Task 0.2 (then it becomes a PQ1 item, ⛔
   claimed).
-- [ ] **Task 2 — The three bar ADRs** (AC: 2, 3) — copy `_adr-template.md`; write per DL9; every "v1 status" claim re-grepped at the commit
+- [x] **Task 2 — The three bar ADRs** (AC: 2, 3) — copy `_adr-template.md`; write per DL9; every "v1 status" claim re-grepped at the commit
   (G5–G9 commands in E4 of PQ1). ⛔ vendor in a bar property (N4).
-- [ ] **Task 3 — adr-index** (AC: 4) — flip / annotate / add the rows; RE-COUNT by the Status column; dated ledger note in the house shape
+- [x] **Task 3 — adr-index** (AC: 4) — flip / annotate / add the rows; RE-COUNT by the Status column; dated ledger note in the house shape
   (the ADR-0037 note states the same-commit rule; the ADR-0044 / ADR-0047 notes are the models). Same commit as Task 1's and Task 2's files.
-- [ ] **Task 4 — Roster** (AC: 5) — Row `<ROW>` + Row 12's dated note.
-- [ ] **Task 5 — Annotations + deferred-work** (AC: 8).
-- [ ] **Task 6 — PQ1** (AC: 7) — write the note (Panel sign-off note section); run every E4 command; paste outputs' gist; any empty result
+- [x] **Task 4 — Roster** (AC: 5) — Row `<ROW>` + Row 12's dated note.
+- [x] **Task 5 — Annotations + deferred-work** (AC: 8).
+- [x] **Task 6 — PQ1** (AC: 7) — write the note (Panel sign-off note section); run every E4 command; paste outputs' gist; any empty result
   is written up as a finding.
-- [ ] **Task 7 — Checks + records** (AC: 3, 9, 10) — the two `git diff` emptiness checks; `pnpm lint`; the microcopy gate; markdown links in
+- [x] **Task 7 — Checks + records** (AC: 3, 9, 10) — the two `git diff` emptiness checks; `pnpm lint`; the microcopy gate; markdown links in
   the new files resolve (relative paths from `docs/adr/` and `docs/knowledge-transfer/`); sprint-status row `ready-for-dev → in-progress →
   review` and ledger lines; Completion Notes; File List. ⛔ `ci:local` needed for a docs-only diff, but the PR's `ci.yml` run is still the
   landing gate (ADR-0047 cl.1).
@@ -514,6 +514,8 @@ pricing belong to the later selection ADR (DL5 (i)), which demonstrates the bar 
 
 ### Agent Model Used
 
+Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 14.7`, 2026-12-17.
+
 ### Debug Log References
 
 - **Task 0.2 — BigDev's answers, 2026-12-17** (three rounds of `AskUserQuestion` in the validate session, after v1.1 at `f55081b2`; each
@@ -532,13 +534,78 @@ pricing belong to the later selection ADR (DL5 (i)), which demonstrates the bar 
   - Row 12 (G14) — *"Ask trustees in PQ1 (Recommended)"* ⇒ reading (ii), PQ1 item 2.
   - KT §4 log (Task 1) — *"Observe only (Recommended)"* ⇒ ⛔ §4 row, ⛔ PQ1 item 3.
   - ⇒ every answer is the ⭐ option ⇒ Task 0.2b: ⛔ amendment needed. ⛔ `<DEC>` written yet (Task 0.3).
+- **Task 0.1 re-read (dev-story, 2026-12-17)** — `git fetch origin`: `origin/main` = `819a757a` (unmoved; ⛔ rebase). Across every local
+  and remote-tracking ref: newest decision `-603` (this story's, `82a58cba`); ⛔ `docs/adr/ADR-0048`…`0059` file and ⛔ other story file
+  naming ADR-0048–0051; highest roster row 71. adr-index pre-edit, BY THE STATUS COLUMN: 158 = 110 / 2 / 0 / 44 / 2 — agrees with the
+  breakdown table. ⚠ The index's *"Rows by section"* line is STALE (Section A = 39 stated, 61 actual; Section L unlisted) — recorded in
+  the dated note, ⛔ fixed.
+- **G4–G9 re-grepped at the commit that wrote each ADR** — all held, two counts restated by an exact command: non-test `console.*` calls
+  are about 135 in `apps/jobs/src` and about 75 in `apps/api/src` (`git ls-files … | grep -vE '\.test\.|/tests?/|__tests__' | xargs grep -c
+  "console\."`); the story's "~214 / ~58" counted differently — the ADR states the new figures with that scope. `kyc_manual_fallback`
+  re-read: `off`, `deadBy: '2026-12-31'` (unmoved).
+- ⚠ A shell variable named `path` clobbered zsh's `$path` during the link check (every command "not found") — re-run with other names;
+  ⛔ a finding about the files.
 
 ### Completion Notes List
 
 - 2026-12-17 — created by `bmad-create-story 14.7` (Ultimate context engine analysis completed - comprehensive developer guide created).
 - 2026-12-17 — validated (v1.1): see the Change Log row; DL1 and DL4 (d) re-ranked — BigDev answers all DLs at Task 0.2.
+- 2026-12-17 — BUILT by `bmad-dev-story 14.7` (v1.2). **Numbers actually minted** (each re-read on every ref at the commit that took
+  it): `<DEC>` = **`2026-12-17-603`** (`82a58cba`, committed ALONE, first); `<ADR-R>` = **ADR-0048**, `<ADR-K>` = **ADR-0049**, `<ADR-O>` =
+  **ADR-0050**, `<ADR-V>` = **ADR-0051** (`322e12d5`); `<ROW>` = **Row 72**; sprint row **`14-7a-observability-log-contract`** (`backlog`,
+  per `-603` item 4); ledger lines `2026-12-17r`.
+- **AC1** — `docs/adr/ADR-0048-ar-69-capability-bar-register.md` (`drafted`): a five-row table (a)–(e) carrying source, ADR(s) + status,
+  v1 status (Terraform ⛔ applied; KYC swap ⛔ live; log contract ⛔ built), pivot path, deadline (DL4 as answered), attestation (DL5),
+  vendor selected / open, Row 72 leg; (a) / (c) subsections marked *"supplied here; … ⛔ edited (amended by reference …)"*, incl. the
+  "Item 6" → Item 10 correction; the shared rules (attestation, "frozen" = ratified, watching) stated once; "How a row closes"; "What
+  this ADR is ⛔". ⛔ New file under `docs/knowledge-transfer/` (only `adr-index.md` edited).
+- **AC2** — ADR-0049 / 0050 / 0051 from `_adr-template.md`, `drafted`, `Ratifying trustees: —`; all six H2s kept; H3s added: Context →
+  vendor-neutral disclaimer, Current v1 implementation status (paths), Decision deadline; Decision → Capability bar (numbered outcome
+  properties) + the "Selected:" line (⛔ chosen for open ones); Consequences → Pivot / migration path, Trustee attestation for the
+  eventual selection. Vendors only under Alternatives considered.
+- **AC3** — `git diff 819a757a -- docs/adr/ADR-0010-* ADR-0026-* ADR-0036-*` EMPTY (also `README.md`, `_adr-template.md`).
+- **AC4** — same commit `322e12d5`: `saas-tracing-crash-provider` → ADR-0050 and `list-virtualization-per-surface` → ADR-0051 flipped in
+  place (`drafted`); `observability-stack-split` annotated *"partly filled by ADR-0050; ⛔ flipped"*; ADR-0048 / ADR-0049 new Section A
+  rows (after ADR-0047); ADR-0010 / ADR-0036 rows' cross-link cells gained the "amended by reference by ADR-0048" note (status cells
+  unchanged); `cloudflare-pivot` untouched. RE-COUNTED: `grep -cE '^\| ADR-'` = 160; by status column 108 / 6 / 0 / 44 / 2 — the
+  expected result; breakdown table and a dated note updated.
+- **AC5** — Row 72 appended in the house shape (heading, blockquote with *"It blocks no build and no merge"*, eleven fields), legs
+  (a)–(g) ALL `⏳ OPEN` (leg (g) because DL4 (d) = A), `closure_criteria` names `deferred-per-named-criteria`, its ≥2-trustee instrument
+  (PQ1 item 1) and a reversion trigger per bar; notes record G11 and the KT §4 observation; ⛔ braces (the DLT gate green). Row 12: one
+  dated line, ⛔ status flip.
+- **AC6** — `-603` committed alone, first (before this session; verified at Task 0.1).
+- **AC7** — `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-17-14-7-capability-bar-adrs.md` from the template: §0 at
+  the top, ⏳ awaiting block, one fact first, options with costs for both items, E1–E4; every E4 command RUN at `322e12d5`, results
+  written after each (four EMPTY results written up as findings or as the expected-empty check). ⛔ Sent; ⛔ ADR set
+  `under-trustee-review`.
+- **AC8** — annotated (⛔ rewritten): epics.md Story 14.7 (the superseded sentences by name), Story 3.3a's swap AC, Story 1.13's "Item 6"
+  AC, Story 14.4's last AC; architecture.md Gap-Analysis feature-flag paragraph + one-line pointers in §5.6 and §4.6; deferred-work dated
+  lines on `CR-4.7-D11`, the AR-64 rollback item, the `-084` item-5 `jsonb-limits` item.
+- **AC9** — `git diff 819a757a --stat -- apps packages scripts infra .github governance_boundary.yaml pnpm-lock.yaml pnpm-workspace.yaml
+  package.json '**/package.json' friction-budget.yaml microcopy.yaml` EMPTY. Controls: `pnpm lint` 20/20 tasks green;
+  `pnpm microcopy:check` green; also `pnpm dlt-typed-variables:check` (the roster) and `pnpm pii:check` (the log) green. (`pnpm install
+  --frozen-lockfile` was run in the worktree to get `node_modules`; ⛔ lockfile change.)
+- **AC10** — sprint row `ready-for-dev → in-progress → review`; ledger `2026-12-17r`; this list.
+- ⛔ Tests added: the story is records-only (N6) — its checks are AC3 / AC4's arithmetic / AC9 and the link check (every new link and
+  `.decision-log.md` anchor in the ADRs, adr-index, epics, architecture, deferred-work and roster resolves).
+- Landing: the PR's `ci.yml` run at the exact tip is the gate (ADR-0047 cl.1); the PR WILL run `ci.yml` (it touches `.decision-log.md`
+  and the roster, TR4b). PQ1 is sent when BigDev chooses — until then Row 72 leg (f) stays open.
 
 ### File List
+
+- `.decision-log.md` (Decision `2026-12-17-603`, `82a58cba`)
+- `docs/adr/ADR-0048-ar-69-capability-bar-register.md` (new)
+- `docs/adr/ADR-0049-kyc-provider-port.md` (new)
+- `docs/adr/ADR-0050-observability-capability-bar.md` (new)
+- `docs/adr/ADR-0051-list-virtualization-capability-bar.md` (new)
+- `docs/knowledge-transfer/adr-index.md`
+- `docs/launch-gate-inventory/inventory-roster.md`
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-17-14-7-capability-bar-adrs.md` (new)
+- `_bmad-output/planning-artifacts/epics.md`
+- `_bmad-output/planning-artifacts/architecture.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/implementation-artifacts/14-7-ar-69-adr-backlog-ratification-five-capability-bars.md`
 
 ## Change Log
 
@@ -546,3 +613,4 @@ pricing belong to the later selection ADR (DL5 (i)), which demonstrates the bar 
 |---|---|---|
 | 2026-12-17 | 1.0 | Created by `bmad-create-story 14.7` at `819a757a` in its own worktree: two read-only research passes (code + architecture; governance), load-bearing claims re-checked by hand. Found: (a)/(c) already ratified selections; (b) has ⛔ ADR and its swap is ⛔ live; (d) only tracing/crash open, and nothing of §5.6 built; (e) native decided, web open; three of the five are ⛔ in AR-69; SCP Item 6 mis-cited (Item 10); ⛔ standing monthly Panel meeting on record; Row 12 stale. DL1–DL9 PROPOSED; PQ1 sign-off note planned (NON-BLOCKING). Status ready-for-dev. |
 | 2026-12-17 | 1.1 | Validated by `bmad-create-story validate 14.7` at the same pin (`819a757a` = `origin/main`, ancestor): two read-only verifiers (code; governance) + author pass, top findings spot-checked. ⚠ v1.0 row above kept verbatim; its "(b) … its swap is ⛔ live" holds, its implied "request id ⛔ on log lines" (G7) did not. CORRECTED: G4 (the re-export is types + no-op; Terraform unapplied — evidence named); G6 (`fixtureKycProvider` is a registered src builder); G7 (request id ⛔ BOUND to the logger but on five hand-written error lines; `apps/jobs` has ⛔ logger; Logpush gated off); G8 (RN FlatList used in 3 files, ⛔ ~17; clamp evidence; CR-4.7-D11 full re-trigger); G3 (+ Story 1.13 and ADR-0010 carry the same "Item 6"); G11 (meeting format is an open ADR slot); G12 (ratified in batches); G13/G14 (rubric's ≥2-trustee deferral; `-500` reading named); G15 (`-591` ⛔ the 14.4 allowlist). RE-RANKED: DL1 ⭐ → a register ADR `<ADR-R>` (v1.0's KT-pack register = option D, against KT invariants 1/7 + §5 re-sign); DL3 legs (a)/(c) ⛔ MET at creation; DL4 (b) a review date, retirement the Panel's; DL4 (d) ⭐ → log contract only before go-live (v1.0's ⭐ = C: crash reporting would put a vendor choice, counsel and a Panel disclosure ruling on the go-live path). PQ1 item 1 now covers `<ADR-R>` and is the rubric's ≥2-trustee instrument. AC1/2/4/5/6/8/9/10, Tasks 0–3/6, TR2–TR4b, scope and references updated; Task 0.2b (amend to answers) added. ADR placeholders 0048–0051; adr-index target 160 = 108/6/0/44/2. Status stays ready-for-dev. |
+| 2026-12-17 | 1.2 | Built by `bmad-dev-story 14.7` (pin `819a757a`, unmoved): `-603` (first, alone) → four `drafted` ADRs 0048–0051 + adr-index in one commit (158 → 160) → roster Row 72 (legs (a)–(g) open) + Row 12 dated line → `14-7a-observability-log-contract` minted → dated annotations (epics, architecture, deferred-work) → PQ1 written, ⛔ sent. ⛔ Code; ratified ADRs untouched; lint / microcopy / DLT / PII gates green. Status review. |

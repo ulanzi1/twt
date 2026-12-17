@@ -394,9 +394,9 @@ to them first.* Plain language; ⛔ member copy ⇒ ⛔ Hindi needed. The note i
   - [ ] 0.1 Re-read live: `git fetch origin`; rebase onto `origin/main` if it moved; newest decision on every ref (`-602` at authoring);
     highest roster row (71); highest ADR file (0047) and every story branch's story file for a claimed ADR number; adr-index pre-edit tally
     (AC4); `git branch --show-current` before every commit ([[feedback_concurrent_review_agents_mutate_tree]]).
-  - [ ] 0.2 BigDev answers DL1–DL9 (one round; the ⭐ options as put; DL4's table row by row). Record verbatim here (Debug Log) and in `<DEC>`.
+  - [x] 0.2 BigDev answers DL1–DL9 (one round; the ⭐ options as put; DL4's table row by row). Record verbatim here (Debug Log) and in `<DEC>`.
     Re-rank if an answer changes another DL ([[feedback_re_rank_options_after_validate_findings]]).
-  - [ ] 0.2b If ANY answer is not the ⭐ option, AMEND this story to the recorded answers BEFORE Task 1 — every AC, Task, DL9 bullet and PQ1
+  - [x] 0.2b (n/a — every answer was the ⭐, see Debug Log) If ANY answer is not the ⭐ option, AMEND this story to the recorded answers BEFORE Task 1 — every AC, Task, DL9 bullet and PQ1
     item that hard-codes the ⭐ (grep the option's OLD wording across the whole file, ⛔ just the DL — e.g. DL1 ≠ A rewrites AC1 / AC4's
     arithmetic / AC5's leg rule / Task 1; DL4 (d) = C adds a second Panel question). Bump the Change Log.
   - [ ] 0.3 Draft `<DEC>` in the scratchpad; insert above the newest `^### Decision ` heading (anchor on line start — the preamble quotes the
@@ -515,6 +515,23 @@ pricing belong to the later selection ADR (DL5 (i)), which demonstrates the bar 
 ### Agent Model Used
 
 ### Debug Log References
+
+- **Task 0.2 — BigDev's answers, 2026-12-17** (three rounds of `AskUserQuestion` in the validate session, after v1.1 at `f55081b2`; each
+  answer is the option label BigDev selected, verbatim):
+  - DL1 — *"Register ADR + 3 ADRs (Recommended)"* ⇒ ⭐ A.
+  - DL2 — *"Ride the roster review (Recommended)"* ⇒ ⭐ A.
+  - DL3 — *"One new roster row (Recommended)"* ⇒ ⭐ A.
+  - DL4 (d) — *"Log contract before go-live (Recommended)"* ⇒ ⭐ A (mints `14-7a-observability-log-contract` + Row `<ROW>` leg (g) at
+    `<DEC>`).
+  - DL4 (a) (b) (c) (e) — *"Accept all four (Recommended)"*.
+  - DL5 — *"Full rule (Recommended)"* ⇒ ⭐ A.
+  - DL6 — *"Annotate, don't rewrite (Recommended)"* ⇒ ⭐ A.
+  - DL7 — *"No new status (Recommended)"* ⇒ ⭐ A.
+  - DL8 — *"Record each, carry none (Recommended)"*.
+  - DL9 — *"Accept as proposed (Recommended)"*.
+  - Row 12 (G14) — *"Ask trustees in PQ1 (Recommended)"* ⇒ reading (ii), PQ1 item 2.
+  - KT §4 log (Task 1) — *"Observe only (Recommended)"* ⇒ ⛔ §4 row, ⛔ PQ1 item 3.
+  - ⇒ every answer is the ⭐ option ⇒ Task 0.2b: ⛔ amendment needed. ⛔ `<DEC>` written yet (Task 0.3).
 
 ### Completion Notes List
 

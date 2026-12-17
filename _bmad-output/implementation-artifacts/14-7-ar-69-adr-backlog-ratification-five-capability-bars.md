@@ -1,0 +1,531 @@
+---
+baseline_commit: 819a757a
+---
+
+<!--
+PINNED: `819a757a` = `origin/main` (`git fetch origin` 2026-12-17, at authoring — Story 14.6's landing records). Authored in its OWN
+worktree `/Users/dev/Developer/projects/TWT/.claude/worktrees/14-7-adr-backlog`, branch
+`story/14-7-ar-69-adr-backlog-ratification-five-capability-bars` (upstream UNSET — first push with an explicit refspec,
+[[project_story_branch_upstream_is_main]]). ⛔ Peer branch or worktree for 14.7 existed (`git branch -a`, `git worktree list`). Every
+`apps/` / `packages/` / `docs/` claim below was traced at `819a757a` by two read-only passes (code + architecture; governance record) and the
+load-bearing ones re-checked by hand. Re-locate by FUNCTION, ⛔ by line number — line numbers rot.
+
+§0 GATE (the routing template's, applied FIRST — `_bmad-output/planning-artifacts/trustee-panel-routing-note-TEMPLATE.md`): WHAT a
+capability bar says, which vendors meet it and when a choice is due are the AUTHOR's (engineering) — decided by BigDev at Task 0.2 and
+recorded as an author-commit. What is NOT the author's: (i) RATIFYING an ADR (the ADR lifecycle, `docs/adr/README.md`, needs ≥2 trustees);
+(ii) CLOSING a launch-gate row (roster README §4 invariant 14, ≥2 trustees — though `-500`, an AUTHOR-COMMIT, closed Row 56 where its
+Panel legs were already ruled) and DEFERRING one (`closure-criteria-rubric.md` § `deferred-per-named-criteria`: *"ratifying
+`.decision-log.md` Decision entry with ≥2-trustee acknowledgement + deferral rationale"*); (iii) any future vendor that RECEIVES a member's
+personal data (a disclosure — the Panel's under §0, with counsel); (iv) NARROWING a ratified admission (e.g. retiring
+`kyc_provider_selection` from the bar, `-069` / `-070`). (i) and (ii) are SIGN-OFFS, put as one NON-BLOCKING note (PQ1, Task 6) on the
+ADR-0043 / ADR-0045 precedent (`-519`); (iii) and (iv) are ⛔ asked now — no vendor is chosen and no admission retired by this story —
+(iii) is WRITTEN INTO each ADR as an attestation requirement for the eventual selection (DL5), (iv) is named as the Panel's in `<ADR-K>`.
+⚠ (v.1.1) Mobile CRASH REPORTING before go-live would be a (iii) question — which is why DL4 (d) keeps it OFF the go-live path.
+
+GLYPH REGISTER: `⛔` negates the word it precedes; `⭐` emphasis / recommended; `⚠` a hazard. ⛔ No `file:NNN` into `.decision-log.md`,
+`deferred-work.md`, `sprint-status.yaml` or `inventory-roster.md` (newest-first / growing files): cite the decision id, the item's phrase or
+the row key.
+
+NUMBERS (⛔ claimed by this file — each is "the next free AT THE COMMIT THAT TAKES IT"; the value in brackets is only the value at
+authoring): newest decision on every ref `2026-12-17-602` ⇒ `<DEC>` [`-603`]. Roster: highest Row 71 ⇒ `<ROW>` [Row 72]. ADRs: highest
+`ADR-0047` ⇒ `<ADR-R>` [ADR-0048] (the AR-69 capability-bar register, v1.1), `<ADR-K>` [ADR-0049] (KYC provider port), `<ADR-O>`
+[ADR-0050] (observability), `<ADR-V>` [ADR-0051] (list virtualization) — numbered in the order they are committed. ⛔ peer ref or worktree
+claimed any of them at validate (all 310 refs + 9 worktrees scanned, 2026-12-17). Ledger: newest `2026-12-17o` ⇒ this creation's line
+`2026-12-17p`, the validate pass's `2026-12-17q`. ⛔ Migration,
+⛔ permission-catalog bump, ⛔ flag, ⛔ route, ⛔ member copy.
+
+LETTERS: **G** = found facts (G1–G16); **DL** = build decisions (DL1–DL9, PROPOSED — BigDev answers at Task 0.2); **PQ** = Panel sign-off
+note (PQ1); **TR** = traps; **AC1–AC10**.
+-->
+
+# Story 14.7: AR-69 ADR Backlog — Five Capability Bars Written Down as Acceptance Criteria, Their Deadlines Named, and Their Closure Tracked at Go-Live
+
+Status: ready-for-dev
+
+## Story
+
+As **the Solo Builder and the Trustee Panel**,
+I want **each of the five deferred-or-selected substrate choices (edge/WAF, the KYC provider port, feature flags, observability, list
+virtualization) to have ONE place that states its capability bar as acceptance criteria, what v1 actually runs today, how we would move off
+it, WHEN the open choice must be made, and what the trustees must see before a vendor is chosen**,
+so that **v1 can go live with the open choices still open — honestly labelled, each with a deadline and an owner on the launch-gate roster —
+and no future vendor choice is made silently, in a commit, or by whoever happens to need it first**.
+
+## 📜 Policy meaning (AI-10-1)
+
+**This story introduces ⛔ predicate that gates a member's access to a benefit, and changes ⛔ existing one.** It writes ADRs, an index,
+roster and planning records only; ⛔ code path changes. (Checked: the KYC provider port it documents is NOT changed — `KycProvider`,
+`provider-registry.ts` and the `kyc_provider_selection` flag stay byte-identical, and the flag stays `off`.) ⛔ Niyamavali read needed —
+nothing here is a rule about members.
+
+## The sources this story builds on
+
+| Source | Key (verbatim, abridged) | Status |
+|---|---|---|
+| epics.md Story 14.7 | five bars (a)–(e); *"each ADR carries: current v1 implementation status, pivot-readiness pathway, decision deadline …, trustee-attestation requirements for the eventual selection"*; *"reviewed in the standing trustee panel meeting at least monthly until all five close"*; *"the ADR backlog closure status is a launch-gate item; v1 can launch with deferred-but-acceptance-criteria-frozen ADRs"* | planning text — ⚠ several sentences are FALSE against the tree (G1–G9, DL6) |
+| epics.md AR-69 | 11-item ADR backlog (cloud provider, IAM isolation, Edge/WAF, feature-flag tool, OTP thresholds, public-page composition, pool-spawn primitive, bank-statement schema, pool snapshot, audit mirror, matcher) | ⚠ names only TWO of the story's five (G2) |
+| epics.md "Architectural Freeze Boundaries" | frozen row 13 *"DigiLocker integration behind provider-interface abstraction"*; "Fluid A. ADR-deferred substrate choices": analytics, feature-flag (*"\*Capability bar\* frozen per Sprint Change Proposal Item 9; vendor open"*), observability (*"AR-31 surface frozen; vendor open"*), virtualization | the story's real source for bars (b), (d), (e) |
+| architecture.md §Deferred Decisions; feature-flag capability bar; §5.8a; §5.6; §4.6; §5.15 | *"Capability bars are acceptance criteria for future ADRs and are intentionally vendor-neutral."* (§5.8a and the feature-flag block). §5.6: Cloud Monitoring + Cloud Logging managed; Grafana + Loki self-hosted audit read; *"SaaS (distributed tracing): Sentry / Honeycomb / Grafana Cloud Traces — chosen in ADR"*; crash reporting *"chosen in ADR"*. §4.6: *"On web: TanStack Virtual or react-virtuoso — chosen in an ADR. Architectural commitment is the property (no list renders the full set into the DOM/native view)"* | architecture (properties) |
+| `docs/adr/README.md` · `_adr-template.md` · `docs/knowledge-transfer/adr-index.md` | lifecycle `slot-reserved-pre-write → drafted → under-trustee-review → ratified → superseded`; ratified = ≥2 trustees; README's "Index symmetry note" H2 (it has ⛔ numbered sections): *"also update the corresponding row"*; the SAME-commit + tally-reconciliation practice is `adr-index.md`'s own dated notes (the ADR-0044 / ADR-0047 notes) | ratified framework (KT pack, `-064` R2) |
+| `2026-06-21-057` | ADR-0010 (Cloudflare edge/WAF) ratified; counsel *"acceptable as designed"*; the `packages/edge` abstraction + pivot path *"remain the recorded reversibility surface"* | Trustee-ratified |
+| `2026-07-08-065` | ADR-0026 (DigiLocker **signature policy**) ratified — ⛔ the provider abstraction | Trustee-ratified |
+| `2026-08-01-069` / `-070` | ADR-0036 ratified with three amendments: *"An in-house implementation is the appropriate solution for the current scale and governance requirements of TWT. The decision should be revisited if future requirements (e.g. experimentation, multi-region operation, large-scale percentage rollouts, or advanced analytics) materially exceed …"*; the bar admissions ratified with the condition that `kyc_provider_selection` (and two others) stay *"declared, not production-active"* until a real consumer ships | Trustee-ratified, with a binding condition |
+| `2026-08-01-071` | ADR-0032–0035 ratified; its CONTEXT paragraph (⛔ a ruling clause) records that Story 14.7's ACs *"govern five \*vendor-selection-pending\* capability bars and do not name these four"* — their header citation of 14.7 was *"a placeholder for 'ratify later, in a batch'"* | Trustee-ratified — those four are ⛔ 14.7's. ⚠ `<DEC>` must ⛔ read as superseding this Context's description of the five (it is context, ⛔ a clause) |
+| `2026-12-14-591` | supersedes ADR-0015 §6's flip assignment; *"the pointer to Story 14.7 for the attestation falls with it (14.7 does not carry it)"* | Trustee-ratified — the `v1_only` flip is ⛔ 14.7's |
+| `2026-06-05-031` Q15.3 · `2026-07-05-064` R4 | launch-gate roster monthly review: *"Monthly cadence confirmed; recurring monthly until all rows close-or-defer-with-ADR per AC-1."*; `monthly-review-cadence-protocol.md` §4: *"Integrated with the standing Trustee Panel meeting if such a meeting exists at monthly cadence; standalone meeting otherwise. Integration vs. standalone is an Open ADR slot per `README.md` §7 item 4."* (roster README §7 item 4; `-015`: *"Monthly-review meeting cadence integration with Trustee Panel standing meetings ADR — Open ADR slot"*); the same protocol quotes Story 0.15 AC-1's *"standing-Trustee-Panel-meeting integration is the format"* | Trustee-ratified cadence — for the ROSTER; the meeting FORMAT is an OPEN slot |
+| `2026-08-07-084` item 5 | names *"(Story 14.4 FR-100 schema-diff continuous gate, Story 14.7 ADR backlog ratification)"* as precedented homes for a future `jsonb-limits` gate — ⛔ commissioned | Trustee-ratified pointer, ⛔ an obligation (DL8) |
+| Story 14.4 (`14-4-…md`, done) | names 14.7 as *"the home of 'extending the allowlist'"* (the 1.16c FR-100 schema-diff allowlist) and records it *"not yet possible: 14.7 is `backlog`"* | story record — a pointer, ⛔ a ruling (DL8) |
+| implementation-readiness supplement 2026-05-29 | AR-69 ADRs: *"First sprint that touches each ADR scope closes it; no scheduled batch."* (the same row heads them *"9 deferred ADRs (AR-69)"* while AR-69 lists 11) | planning (DL2) |
+| architecture §4.13 | *"never log Tier 1 PII fields (per §2.7)"* | architecture — the SOURCE of DL5's no-Tier-1 rule (⛔ minted here) |
+
+## ⭐ THE INVARIANTS
+
+- **N1 — Ratified text is never edited.** ADR-0010, ADR-0026 and ADR-0036 are `ratified`: ⛔ a word of them changes. Where the epic's four
+  fields are missing from them, the missing field is written in the NEW register / ADR that cites them, and the ratified ADR is amended BY
+  REFERENCE only (the ADR-0039 → ADR-0008 precedent) ([[feedback_supersede_never_reinterpret]]).
+- **N2 — Nothing is claimed ratified that is not.** Every file this story writes is `drafted`. ⛔ "ratified", ⛔ "frozen by the Panel", ⛔
+  `under-trustee-review` until the note is SENT ([[feedback_shown_to_panel_means_sent]], [[feedback_record_unattested_no_backfill]]).
+- **N3 — Honest v1 status.** Each "current v1 implementation status" states what is BUILT and RUNNING at the pin, ⛔ what the architecture
+  intends (TR2). "Selected" ≠ "applied": Cloudflare is selected and ratified, and its Terraform is ⛔ applied (G4).
+- **N4 — Vendor-neutral bars.** A capability bar states OUTCOMES, ⛔ vendor features; each new ADR carries the disclaimer *"Capability bars
+  are acceptance criteria for future ADRs and are intentionally vendor-neutral."* ([[feedback_architecture_vs_adr_boundary]]). Named
+  vendors appear only under "Candidates considered", never in the bar.
+- **N5 — No vendor is chosen here.** Where a choice is open, the ADR's Decision is the bar + criteria + deadline + attestation, and its
+  "Selected" line reads ⛔ chosen. Choosing one is a later ADR (DL5).
+- **N6 — No code moves.** ⛔ file under `apps/`, `packages/`, `scripts/`, `infra/`, ⛔ `governance_boundary.yaml` (its golden hash
+  `EXPECTED_BAR_HASH` would go red), ⛔ `package.json` / lockfile changes.
+
+## Found facts (traced 2026-12-17 at `819a757a`)
+
+**The epic against the tree**
+- **G1 — Bars (a) and (c) are SELECTED, ⛔ deferred.** ADR-0010 (Cloudflare) `ratified` 2026-06-21 (`-057`); ADR-0036 (in-house flags on the
+  primary Cloud SQL platform) `ratified` 2026-08-01 (`-070`) — its own text: *"This is a **selection**, not a deferral"*. ⇒ the epic's
+  *"vendor selection deferred"* for (c) is FALSE; for (a) the epic never said deferred, but AR-69's *"Edge/WAF selection contingent on legal
+  review"* was discharged by `-057`.
+- **G2 — Three of the five are ⛔ in AR-69.** AR-69 names Edge/WAF and the feature-flag tool; the KYC port, observability and
+  virtualization come from the freeze table (frozen row 13; Fluid A). The SCP 2026-05-27's own *"Five capability bars"* (Handoff table) are a
+  DIFFERENT five: IAM isolation §2.10a, Edge/WAF §5.8a, feature-flag tool, pool-spawn capacity §5.11, public-page composition. ⇒ the epic's
+  five are the story's scope (DL1); the SCP's other three stay with their own AR-69 slots, ⛔ this story's.
+- **G3 — "Sprint Change Proposal Item 6" for Edge/WAF is FALSE.** Edge/WAF is SCP **Item 10** (*"Cloudflare ↔ DPDPA Edge/WAF"*); Item 6 is
+  the FR-100 back-prove (Story 14.6's; listed only under "Out of scope (deferred to IR)"). Item 9 (feature flags) is correct. ⚠ The same
+  mis-citation is in epics Story 1.13's AC (*"(Sprint Change Proposal Item 6 / AR-52)"*) AND in the RATIFIED ADR-0010 (Context and
+  References) — ADR-0010 is ⛔ edited (N1); `<ADR-R>` records the correction for it by reference; Story 1.13 gets a DL6 annotation.
+- **G4 — Edge/WAF, built:** `packages/edge` (`@twt/edge`) exports `TurnstileVerifier` (`src/turnstile.ts`) and a documentation-only
+  `EdgeProvider { turnstile }` aggregate (its JSDoc: "forward-looking", "documents the seam"; ⛔ used outside the package); ONE consuming
+  app, `apps/api`: `deps.ts` builds `createCloudflareTurnstileVerifier`; `modules/auth/shared/turnstile.ts` re-exports the TYPES and
+  `noopTurnstileVerifier` (⛔ the builder). WAF rules, Bot Management and Logpush are Terraform in `infra/cloudflare/` (`waf.tf`,
+  `observability.tf`, `turnstile.tf`, `zone.tf`, …) — ⛔ APPLIED: ⛔ state file, ⛔ backend block, ⛔ `terraform apply` in any workflow, the
+  README says *"authored-but-not-applied"* (deferred-work D1-1.13 *"STAYS GATED on provisioning"*; `enable_bot_management` false by default).
+  ADR-0010 has a pivot path (Alternatives / Consequences: *"A vendor pivot changes `packages/edge` …"*, triggers: DPDPA rejection,
+  vendor-trust or cost signal, trustee judgment) but ⛔ trustee-attestation requirements for a SUCCESSOR provider and ⛔ an explicit
+  "applied vs authored" status line. Reserved slot: `ADR-NNNN-cloudflare-pivot` (adr-index) — stays reserved (its trigger has ⛔ fired).
+- **G5 — KYC: `packages/digilocker` does ⛔ exist** (Story 3.3a recorded the relocation). The port is `export interface KycProvider`
+  (`packages/contracts/src/kyc/provider.ts` — `initiate`, `verifyAndPullProfile`, `getStatus`); DigiLocker's adapter is
+  `apps/api/src/modules/kyc/providers/digilocker/`; the registry `apps/api/src/modules/kyc/provider-registry.ts` reads
+  `KYC_PROVIDER_SELECTION_FLAG`. Architecture §3.8 names yet another location (`apps/api/modules/digilocker/`).
+- **G6 — The provider swap is ⛔ live, and a flip alone swaps nothing.** `kyc_provider_selection` (`packages/domain/src/feature-flags/
+  registry.ts`) is `off`, `deadBy: '2027-06-30'` (*"a six-month standing-review horizon"*); admitted in `governance_boundary.yaml`
+  (`provider_selection`) and labelled *"DECLARED, NOT PRODUCTION-ACTIVE"* (`-069` / `-070` condition). `alternateProviderKey` is never set
+  in `deps.ts` (set only in `apps/api/tests/unit/kyc-provider.test.ts`); the only other REGISTERED builder is the dev/CI
+  `fixtureKycProvider` (`apps/api/src/modules/kyc/providers/fixture.ts`, registered in `deps.ts` — the sole provider when DigiLocker is not
+  configured), ⛔ flag-selectable; `provider-registry.ts`'s header records the two limits (a flip selects nothing
+  until `deps.ts` wires a second provider; a boolean flag chooses between TWO providers only). ⇒ Story 3.3a's AC *"When a new provider
+  implementation lands in `packages/digilocker/providers/` Then the feature flag (FR-58C) flips the active provider; no consumer code
+  changes"* is FALSE as stated (wrong path; and a `deps.ts` wiring change is needed). **⛔ ADR covers the `KycProvider` port** — ADR-0026 is the
+  signature policy only; ADR-0036 mentions it only as a flag re-trigger. ⛔ adr-index slot exists for it.
+- **G7 — Observability: the managed stack is CHOSEN in architecture, ⛔ BUILT; only tracing / crash is open.** §5.6 picks Cloud Monitoring
+  + Cloud Logging (managed) and Grafana + Loki (self-hosted audit read); defers tracing and crash SaaS to an ADR. In the tree: ⛔
+  OpenTelemetry, ⛔ Sentry, ⛔ `@google-cloud/logging`, ⛔ `prom-client`, ⛔ direct `pino` in any `apps/*` / `packages/*` `package.json`
+  (grepped; `@opentelemetry/api` sits in `pnpm-lock.yaml` only as drizzle-orm's optional peer, ⛔ imported). `apps/api/src/server.ts`
+  builds Fastify with a ternary ending `{ level: process.env['LOG_LEVEL'] ?? 'info' }` (test: `false`, or `{ level: 'trace', stream }`) —
+  ⛔ `redact`, ⛔ `genReqId`, ⛔ `requestIdHeader`, ⛔ `childLoggerFactory`, ⛔ serializers, ⛔ mixin anywhere in `apps/api/src`. The
+  `x-request-id` trace id lives in async-local storage (`apps/api/src/middleware/request-context/`), is echoed in the response header, the
+  error envelopes and audit rows, but is ⛔ BOUND to the request logger: every `request.log` line carries only Fastify's own internal
+  `reqId` (unrelated to `x-request-id`), and FIVE error-path call sites pass `traceId` by hand (`error-mapping/index.ts` ×3, including the
+  "unhandled error" line; `life-events/handlers.ts` ×2). `apps/jobs` has ⛔ logger at all — raw `console.*` (~214 calls); `apps/api/src`
+  also has ~58 `console.*`. The raw-logger ban is a TODO (`packages/eslint-config-twt/index.js`, "TODO Story 1.10"). ⛔ metric or trace
+  emitter in `apps/api` or `apps/jobs`; none of §5.6's capacity-planning metrics exist; ⛔ mobile / web crash reporting (⛔
+  `ErrorUtils.setGlobalHandler`, ⛔ `window.onerror`, ⛔ report endpoint). Edge Logpush Terraform exists, gated off (`enable_logpush`
+  default false, `count = … ? 1 : 0`). Reserved slots: `ADR-NNNN-observability-stack-split`, `ADR-NNNN-saas-tracing-crash-provider`.
+  Deferred-work records AR-64 automatic rollback *"KNOWINGLY UNBUILT"* for want of a metrics package.
+- **G8 — Virtualization: native is CHOSEN and in use; web is open.** `@shopify/flash-list ^2.0.2` (`apps/mobile/package.json`) is used by
+  `known-people-find`, `PoolContributorList`, `MemberDriveList`, `ShradhanjaliSahyogVivran`, `WorkplacePicker` (exactly these five, non-test);
+  RN `FlatList` is USED in exactly THREE non-test files — `app/(helpdesk)/index.tsx`, `app/(polls)/index.tsx`,
+  `components/yogdaan-bahi/YogdaanBahi.tsx` (each via `FlatListAny`); ~15 more mention "FlatList" in comments only (⛔ count them) — §4.6's
+  FlatList-below / FlashList-above rule. ⛔ virtualization library in `apps/admin` or `apps/public`; `MemberSearchResults.tsx`
+  (`apps/admin/src/modules/member-status/`; server clamp real: contract `.max(200)` in `packages/contracts/src/members/validity.ts`, domain
+  `MAX_LIMIT = 200` + `clampLimit` in `packages/domain/src/member/search-read.ts`) and `HistoryTable.tsx` (`audit-integrity/`, "Not
+  virtualized: 30 rows") say they are ⛔ virtualized (deferred-work `CR-4.7-D11`, re-trigger in full: *"when result pages grow past the clamp
+  or a virtualization dependency is approved"*). Reserved slot: `ADR-NNNN-list-virtualization-per-surface`.
+- **G9 — The fps figures are a measurement, ⛔ a budget anywhere.** UX-DR80 says *"render without jank"* + 10k mobile / 50k desktop; the
+  60 fps / 30 fps figure is the UX spec's P5 native-stack-validation criterion (Shradhanjali at 200+ entries), whose cells are still
+  `_PENDING-MEASUREMENT_` in `docs/native-stack-validation/measurement-template.md`. `friction-budget.yaml` measures bytes only
+  (`critical_render_path_ms` deferred). ⛔ fps assertion in code or CI. §4.6 states ⛔ accessibility requirement for lists.
+
+**The governance record**
+- **G10 — ⛔ ruling decides the observability vendor or the web virtualization library.** ⛔ ruling on the KYC port as an ADR. (`-047`
+  DD-5 built a "provider-fluid observability sink" PORT for the integrity checker — ⛔ a vendor ruling; `<ADR-O>` may cite it as prior art.)
+- **G11 — ⛔ ruling says the Trustee Panel holds a standing monthly meeting.** The ratified monthly cadence is the LAUNCH-GATE ROSTER review
+  (`-031` Q15.3; `-064` R4). Its protocol quotes Story 0.15 AC-1's *"standing-Trustee-Panel-meeting integration is the format"*, then
+  hedges *"if such a meeting exists"* and leaves integration-vs-standalone an OPEN ADR slot (roster README §7 item 4; `-015`). ⚠ Only ONE
+  monthly review is recorded (`docs/launch-gate-inventory/meeting-minutes/2026-07-05.md`; the engagement-ledger §4 log has one row). The
+  epic's *"reviewed in the standing trustee panel meeting at least monthly"* presumes a meeting the record does not show — ⇒ DL2.
+  (Observed, ⛔ fixed here — [[feedback_gap_analysis_observational]].)
+- **G12 — The readiness supplement's rule is the opposite of a SCHEDULED batch:** *"First sprint that touches each ADR scope closes it; no
+  scheduled batch."* — ADR-0010, -0026, -0032–0036 were each AUTHORED at the first story that touched them; ⚠ but RATIFIED in batches
+  where convenient (`-065` ratified five at once incl. ADR-0026; `-071` ratified ADR-0032–0035 together). Only ADR-0010 and ADR-0036 were
+  ratified alone.
+- **G13 — `docs/adr/README.md` has ⛔ "deferred" or "acceptance-criteria-frozen" status.** The roster's nearest disposition is
+  `deferred-per-named-criteria` (roster README §4 invariant 6) — ⚠ which `closure-criteria-rubric.md` says needs a ratifying Decision entry
+  *"with ≥2-trustee acknowledgement + deferral rationale"* AND a reversion trigger; ⛔ roster row has ever held it.
+- **G14 — Roster Row 12 is stale.** `feature-flag-tool-selection-p1-conditional` still reads `conditional-escalation-pending-predicate`, its
+  `closure_evidence_link` says ADR-0036 *"(status `drafted`)"*, and its own text names *"Ratification of ADR-0036 (`drafted` → `ratified`)"*
+  as *"the event that disposes this row"* — which happened 2026-08-01 (`-070`); it also says *"discharge is the trustees' act, not the
+  author's."* ⛔ flipped since. Two readings: (i) the ≥2-trustee act already happened (`-070`), so an author-commit could record the close
+  on the `-500` precedent; (ii) the row's own words reserve discharge to the trustees. ⭐ The story takes (ii) — the more protective — and
+  asks it as PQ1 item 2; (i) is named in `<DEC>` as the rejected reading.
+- **G15 — Stale pointers to 14.7:** epics.md Story 14.4's last AC still routes 1.16c gate-allowlist extensions *"trustee-attested ADR +
+  capability bar update per Story 14.7"*, and the done Story 14.4 file calls 14.7 *"the home of 'extending the allowlist'"* — the FR-100
+  schema-diff allowlist is ⛔ one of the epic's five bars (⚠ v1.0 wrongly said "⛔ 14.7's since `-591`" — `-591` covers ONLY ADR-0015 §6's
+  `v1_only` flip and names ⛔ 1.16c, 14.4 or `payout_destinations`); architecture §Gap Analysis *"Feature-flag tool selection (P1)"* still
+  says *"The specific tool is deferred per §Deferred Decisions"* (selected 2026-08-01); `-084` item 5 names 14.7 as a precedented home for a
+  `jsonb-limits` gate (⛔ commissioned; ⛔ one of the five).
+- **G16 — ADR sign-off shape since November:** a routing-note agenda item, relayed *"by DR and KB"* (`-499`, `-519`), ⛔ consent sheet.
+  Trustees: Dhiraj Rahul (DR) + Kalpana Bharti (KB), quorum ≥2. ⚠ ADR-0044 and ADR-0046 are still `drafted` — ⛔ this story's (⛔ bundle
+  them into PQ1).
+
+## Build decisions — PROPOSED (BigDev answers at Task 0.2; ⭐ = recommended)
+
+**DL1 — The shape of the five.** (⚠ RE-RANKED at validate v1.1: v1.0's ⭐ put the register in `docs/knowledge-transfer/` — that is now
+option D, see its cost.)
+- ⭐ **A — A register ADR + three capability-bar ADRs.** NEW `docs/adr/<ADR-R>-ar-69-capability-bar-register.md` (`drafted`): one table row
+  per bar (a)–(e) carrying the epic's four fields + the bar's source + its ADR(s) + its roster leg. For bars (a) and (c) it SUPPLIES the
+  fields the RATIFIED ADR-0010 / ADR-0036 lack and AMENDS THEM BY REFERENCE — the exact ADR-0039 → ADR-0008 precedent (an ADR amending a
+  ratified ADR by reference, *"⛔ **Not edited.**"*, itself ratified, `-138`) (N1); it also records ADR-0010's "Item 6" mis-citation (G3).
+  Bars (b), (d), (e) get NEW ADRs `<ADR-K>`, `<ADR-O>`, `<ADR-V>` (`drafted`), each pointed to from `<ADR-R>`. Its Decision is the five bars'
+  shared rules (DL3 leg semantics, DL5 attestation, DL7 "frozen" meaning) stated ONCE. *Cost:* four ADRs to ratify instead of three; a
+  reader of ADR-0010 / ADR-0036 must know to look at `<ADR-R>` (the adr-index rows for 0010 / 0036 get an "amended by reference by
+  `<ADR-R>`" note, the ADR-0008 row's shape).
+- **B — Five ADRs, one per bar**, (a)/(c) as thin "capability-bar" ADRs over the ratified ones. *Cost:* two ADRs per bar for (a)/(c),
+  duplicating ratified text.
+- **C — One combined ADR for all five.** *Cost:* five unrelated decisions ratified all-or-nothing; a later vendor choice for one bar
+  supersedes a document that also governs four others.
+- **D — (v1.0's ⭐) a register file in the KT pack** (`docs/knowledge-transfer/capability-bar-register.md`) + three ADRs. *Cost:* it
+  collides with the RATIFIED KT pack's own invariants — KT README §4 invariant 1 (the pack *"is a reader's map … it does NOT re-author
+  content"*) and invariant 7 (*"No substantive ADR content authored in `docs/adr/` by the KT pack"*) — a file that SUPPLIES decision fields
+  for two ratified ADRs is substantive content; AND adding an eighth component to the pack ratified as a unit (`kt-pack-ledger.md` §2,
+  DR + KB 2026-07-05) needs trustee re-sign under KT README §5 (*"≥1 trustee re-attestation for minor edits; ≥2 for material edits"*) —
+  ⛔ "co-sign required? No" is available under §5's text; and an unratified register is a weaker amend-by-reference than the ADR precedent.
+
+**DL2 — "Reviewed monthly until all five close".**
+- ⭐ **A — Ride the ratified ROSTER review.** The backlog becomes Row `<ROW>` (DL3); it is reviewed wherever and whenever the roster is
+  (`-031`, `-064` R4) — ⛔ new meeting, ⛔ claim that a standing monthly Panel meeting exists (G11), ⛔ touch the OPEN integration-vs-standalone
+  ADR slot (roster README §7 item 4 — it stays open). The supplement's *"first sprint that
+  touches it closes it"* (G12) stays the CLOSING rule; the roster review is the WATCHING rule. G11's one-recorded-review is recorded in the
+  row's notes, ⛔ remedied here. *Cost:* the review is only as regular as the roster review, which the record shows lapsed after July.
+- **B — Ask the Panel to commit to a monthly review of the backlog** (a second PQ). *Cost:* asks trustees for a standing obligation for five
+  engineering choices; §0 says the choices are the author's.
+- **C — Drop the cadence**, rely on G12 + each ADR's deadline. *Cost:* departs from the epic's AC with nothing watching the deadlines.
+
+**DL3 — The launch-gate item.**
+- ⭐ **A — ONE new Row `<ROW>` `ar-69-capability-bar-adrs`** (appended under `<DEC>`, an author-commit — the house practice: Row 71 under
+  `-599` item 11, Row 63 under `-543`), legs (a)–(e) one per bar, plus leg (f) PQ1's sign-off. A leg is MET when EVERY ADR that carries its
+  bar's four epic fields is `ratified` — ⛔ when its vendor is chosen: (a) / (c) need ADR-0010 / ADR-0036 (ratified) AND `<ADR-R>` (which
+  supplies their deadline + attestation fields) ⇒ ⛔ MET at creation (v1.0 said they were — the four fields would have been unratified);
+  (b) / (d) / (e) need `<ADR-K>` / `<ADR-O>` / `<ADR-V>` AND `<ADR-R>`. Legs are marked MET by dated lines when the ratifying entry exists
+  (the Row 70 practice). Target: before go-live. Intended disposition once (a)–(f) are met: `deferred-per-named-criteria` — each open
+  selection then tracked as a POST-LAUNCH obligation against its own ADR deadline (the epic's *"v1 can launch with
+  deferred-but-acceptance-criteria-frozen ADRs"*). ⚠ That disposition needs a Decision entry *"with ≥2-trustee acknowledgement + deferral
+  rationale"* and a reversion trigger (`closure-criteria-rubric.md`) ⇒ PQ1 item 1 asks for exactly that acknowledgement, and its ruling
+  entry is the instrument; the reversion trigger per bar = its DL4 deadline. Blocks ⛔ build and ⛔ merge
+  ([[project_not_in_production_merge_is_not_golive]]). Row 12 (G14) gets a DATED note only — the disposing event happened; the close is
+  asked as PQ1 item 2 (G14 reading (ii)) — ⛔ flipped by the story. *Cost:* one more open row before go-live; go-live now waits on the
+  Panel ratifying four ADRs.
+- **B — Five rows.** *Cost:* five rows for one obligation; the roster already has 71.
+- **C — No row; the register alone.** *Cost:* contradicts the epic's AC; nothing at go-live checks the backlog.
+
+**DL4 — Decision deadlines (each stated in its ADR / register row as a TRIGGER and, where one exists, a DATE).**
+
+| Bar | What is open | ⭐ Proposed deadline |
+|---|---|---|
+| (a) Edge/WAF | ⛔ choice open (Cloudflare ratified). Open: the APPLY of `infra/cloudflare/` | Selection: none — re-opened only by ADR-0010's named triggers. Apply: before go-live — ⛔ a new obligation, the existing provisioning gate (D1-1.13) cited |
+| (b) KYC port | a second provider; wiring it | the first real AR-43 second-provider need; plus a REVIEW (⛔ a forcing deadline) at the flag's `deadBy` **2027-06-30** — the registry's own comment: *"No forcing deadline (this is standing infrastructure, not a one-shot cutover) — a six-month standing-review horizon"*. At that review the author may re-date it; ⚠ RETIRING the flag from the bar would NARROW the ratified `-069` / `-070` admission ⇒ the Panel's (§0 (iv)), ⛔ decided here (v1.0 offered "retired from the bar" as a deadline outcome — struck) |
+| (c) Feature flags | ⛔ choice open (in-house ratified) | none — re-opened only by ADR-0036's four revisit triggers |
+| (d) Observability | tracing + crash provider; AND the log contract (redaction, the request id BOUND to every line, a logger for `apps/jobs`) is unbuilt | ⭐ **A (v1.1) — before go-live for the LOG CONTRACT only** (`apps/api` + `apps/jobs`; ⛔ vendor needed — it is our own logger config and the platform's existing log sink; a production incident must be diagnosable); crash reporting and tracing: post-launch, the first of: the first production incident that logs cannot explain, or **2027-06-30**. **B** — all post-launch. *Cost:* go-live with `apps/jobs` on raw `console.*` and no redaction list. **C** — v1.0's ⭐: log contract AND `apps/mobile` crash reporting before go-live. *Cost:* crash reporting sends member device data to a vendor ⇒ a vendor SELECTION ADR (against N5's "⛔ chosen here"), counsel's read and a Panel DISCLOSURE ruling (§0 (iii), DL5 (iii)) all land on the go-live path, and PQ1 does ⛔ ask that question — under C a second Panel question must be written and go-live waits for it (or C is scoped to on-device / self-hosted reporting, which is itself a design to specify). |
+| ↳ if (d) = A or C | a go-live obligation needs a BUILD, ⛔ only a date | `<DEC>` mints a backlog row (`14-7a-observability-log-contract` under A; `14-7a-observability-log-contract-and-crash-reporting` under C) (the `14-2a` / `-599` DL8 precedent) and Row `<ROW>` gains leg (g) *"the log contract is built"* (under C: *"… and mobile crash reporting is built, after the Panel's disclosure ruling"*), owner BigDev. ⛔ built by 14.7. Under B, ⛔ row is minted |
+| (e) Virtualization (web) | the web library | the first admin / public list that must render more than the 200-row server clamp (`CR-4.7-D11`'s re-trigger) — ⛔ date. Native: ⛔ open (FlashList / FlatList per §4.6); its fps MEASUREMENT stays P5's (native-stack-validation) |
+
+**DL5 — Trustee-attestation requirements for an eventual selection (one rule, stated once in `<ADR-R>` and cited by every bar ADR).** A selection
+is a NEW ADR that (i) demonstrates each bar property against SHIPPED code, ⛔ vendor claims (the ADR-0036 precedent); (ii) is ratified by ≥2
+trustees; (iii) where the vendor RECEIVES personal data (crash reports, traces, logs, a KYC provider), additionally carries counsel's review
+of the data flow (the ADR-0010 / `-057` precedent) and a Panel ruling on the disclosure (§0) — ⛔ Tier-1 PII to any observability vendor
+in any case (⛔ minted here: it RESTATES architecture §4.13 *"never log Tier 1 PII fields (per §2.7)"* — cite that); (iv) supersedes or
+amends this ADR by its own text, ⛔ by editing it. Stated ONCE in `<ADR-R>`'s Decision; each bar ADR cites it. ⭐ A. (B — (i)+(ii) only, counsel when someone asks.
+*Cost:* a vendor receiving member data could be chosen with no legal read.)
+
+**DL6 — The FALSE epic sentences (G1, G3, G5, G6, G9, G15).** ⭐ **A — ANNOTATE, ⛔ rewrite** (the `-467` convention: *"each get a DATED
+ANNOTATION, never a rewrite"*): a dated `⚠ ANNOTATED (<DEC>) — ⛔ not rewritten` line under Story 14.7 (G1, G2, G3, G5, G9), under Story
+3.3a (G6's swap sentence), under Story 1.13's AC (G3's "Item 6"), under Story 14.4's last AC (G15 — citing the done Story 14.4 file's own
+hand-off and DL8, ⛔ `-591`), and under architecture's Gap-Analysis feature-flag paragraph (G15). The author-commit `<DEC>` supersedes the
+epic's 14.7 sentences by name (the `-601` convention: *"SUPERSEDES THE UNMEETABLE SENTENCES OF THE EPIC's STORY 14.6 (UNRATIFIED SPEC
+PROSE)"*) — they are planning text, ⛔ ratified policy (⛔ decision ratifies epics.md; the architecture paragraphs annotated here — the
+Gap-Analysis feature-flag paragraph, §5.6, §4.6 — carry ⛔ ratification either; only §1.7 (`-083`) and §3.4 (with ADR-0029) do, and are ⛔
+touched). *Cost:* the epic stays wrong in its body; a reader must read the annotation. (B — rewrite in place. *Cost:* erases what the epic
+said, the history `-467` keeps.)
+
+**DL7 — "Acceptance-criteria-frozen" as a status.** ⭐ **A — ⛔ new lifecycle state.** A capability-bar ADR is an ordinary ADR whose Decision
+is the bar + criteria + deadline + attestation, its "Selected:" line ⛔ chosen. "Frozen" = that ADR `ratified` AND `<ADR-R>` `ratified`
+(it carries the shared deadline / attestation rules — DL3). `<ADR-R>`'s column says
+`bar frozen (ratified)` / `bar drafted` and `vendor: selected / open`. *Cost:* "ratified" can be misread as "vendor chosen" — the
+"Selected:" line exists to stop that. (B — add a `frozen-pending-selection` status to `docs/adr/README.md`. *Cost:* edits a ratified framework
+file (KT pack, `-064` R2) — the Panel's.)
+
+**DL8 — Things that point at 14.7 but are ⛔ its.** ⭐ Record each, ⛔ carry it: `-591` (the `v1_only` flip — `-591` itself already says
+14.7 does ⛔ carry it; nothing to annotate); Story 14.4 / epics 14.4's last AC (extending the 1.16c FR-100 schema-diff allowlist via
+*"trustee-attested ADR + capability bar update per Story 14.7"* — ⛔ one of the five bars; DL6 annotation: the allowlist extension needs its
+OWN trustee-attested ADR when a v2 need arises, homed nowhere yet — observed, ⛔ homed here); `-071` (the
+bank-statement ADRs — nothing to do); `-084` item 5 (`jsonb-limits` gate — a dated line on its deferred-work item: *"14.7 did ⛔ build it;
+⛔ one of its five bars; still uncommissioned"*); ADR-0034's unauthored KYC / death-certificate / Note-PDF portions (⛔ touched); ADR-0044 /
+ADR-0046 sign-off (⛔ bundled); the SCP's other three bars (IAM isolation, pool-spawn capacity, public-page composition — their AR-69 slots
+stand untouched).
+
+**DL9 — What each new ADR says (content; the dev writes from this).**
+- **`<ADR-R>` AR-69 capability-bar register** — a NEW Section A row in adr-index (⛔ slot exists). Context: AR-69, the freeze table,
+  the epic's five, G1–G3 (incl. ADR-0010's "Item 6" mis-citation, corrected here by reference). Decision: the five-row table (DL1 A); the
+  shared rules stated ONCE — leg semantics (DL3), the attestation rule (DL5), "frozen" = ratified (DL7), the deadlines (DL4); for (a)/(c)
+  the SUPPLIED fields with *"ADR-0010 / ADR-0036 ⛔ edited — amended by reference (the ADR-0039 → ADR-0008 precedent)"*. ⛔ capability-bar
+  text of its own for (b)/(d)/(e) — it points to their ADRs.
+- **`<ADR-K>` KYC provider port** — records the BUILT port (G5) as the control for frozen row 13: the `KycProvider` contract (three methods),
+  the registry, the flag seam and its two recorded limits (G6), the signature policy by reference to ADR-0026. Bar (outcomes): a provider is
+  swappable by adding an adapter + a `deps.ts` wiring change + a flag flip, ⛔ a change to any KYC handler or contract; every provider's
+  result passes ADR-0026's signature policy or its own ratified equivalent; DPDPA posture of the pulled profile (Tier classification
+  unchanged); a failure degrades to the manual-fallback path (`config.digilocker.manualFallbackEnabled`, env `KYC_MANUAL_FALLBACK_ENABLED`,
+  default true). ⚠ `kyc_manual_fallback` is ⛔ the fallback — it is the CUTOVER flag (ENABLED hides the fallback, i.e. DigiLocker becomes
+  hard-mandatory) and its `deadBy` is `2026-12-31`; cite it under that name only, and re-read its state + `deadBy` at the commit (it may have
+  moved). Pivot: a successor provider per DL5; a THIRD
+  provider needs the flag to stop being boolean (named, ⛔ built). States plainly that "flip only" swapping is NOT true today.
+- **`<ADR-O>` observability** — flips `ADR-NNNN-saas-tracing-crash-provider` in place (it is the narrower, exact slot) and annotates
+  `ADR-NNNN-observability-stack-split` as PARTLY filled (the managed / self-hosted halves remain architecture §5.6's, ⛔ built — the ADR-0041
+  "partly filled, ⛔ flipped" precedent). Bar: a LOG CONTRACT (structured JSON from EVERY process — `apps/api` and `apps/jobs`; the request
+  id BOUND to every line of a request, ⛔ passed by hand; a redaction list covering Tier-1 / Tier-2 fields; ⛔ PII in a log message by
+  construction; levels), a METRIC contract (the §5.6 capacity metrics named, ⛔
+  built), a TRACE contract (sampling bounded, the request id as the trace id), crash reporting for `apps/mobile` with PII scrubbing on device;
+  outcome properties for any vendor: India-region or DPDPA-compatible processing, retention ≤ the per-class policy, export without lock-in,
+  cost bounded by sampling. Candidates (⛔ chosen): Sentry, Honeycomb, Grafana Cloud Traces, OpenTelemetry-to-Cloud-Trace. v1 status: G7,
+  verbatim-honest.
+- **`<ADR-V>` list virtualization** — flips `ADR-NNNN-list-virtualization-per-surface`. Records native as DECIDED by §4.6 and BUILT (G8)
+  and web as open. Bar: §4.6's property (no list renders the full set into the view); UX-DR80's sizes (10k mobile / 50k desktop) without
+  jank; the fps targets as P5's measurement criteria (60 fps / 30 fps entry-level Android) — ⛔ asserted as met; accessibility: keyboard
+  navigation and focus retention across recycled rows, screen-reader row count / position, TalkBack / VoiceOver reading order unchanged by
+  recycling, find-in-page limits disclosed; SSR-safe for `apps/public`; bundle cost inside `friction-budget.yaml`. Candidates (⛔ chosen):
+  TanStack Virtual, react-virtuoso.
+
+## Panel sign-off note — PQ1 (NON-BLOCKING; ⛔ gates the build or a merge; gates Row `<ROW>` leg (f))
+
+Written at Task 6 FROM THE TEMPLATE (`trustee-panel-routing-note-YYYY-MM-DD-14-7-capability-bar-adrs.md`), ⛔ sent by the story. Shape:
+the ADR sign-off precedent (`-519`), §0 applied — ⛔ engineering choice is put. Items: **1** — sign off `<ADR-R>`, `<ADR-K>`, `<ADR-O>`,
+`<ADR-V>` as capability bars with their vendors left OPEN (`<ADR-R>` incl. the fields it supplies for ADR-0010 / ADR-0036), and accept that
+v1 may go live with them open, each tracked to its deadline (DL4) at Row `<ROW>` — the ruling entry on item 1 is the *"≥2-trustee
+acknowledgement + deferral rationale"* `deferred-per-named-criteria` needs (DL3); **2** — close Row 12 (its own disposing event — ADR-0036's
+ratification — happened 2026-08-01, `-070`; its own text reserves discharge to the trustees, G14 (ii)). ⛔ item on crash reporting or any
+vendor (under DL4 (d) = C a SEPARATE question is owed — DL4). THE ONE FACT: *no vendor is
+being chosen; the trustees are agreeing what any future choice must prove, and that any vendor that would receive members' data comes back
+to them first.* Plain language; ⛔ member copy ⇒ ⛔ Hindi needed. The note is "shown to the Panel" only once BigDev sends it.
+
+## Acceptance Criteria
+
+1. **The register ADR (DL1 A).** `docs/adr/<ADR-R>-ar-69-capability-bar-register.md` (`Status: drafted`) carries a table of exactly five
+   rows (a)–(e). Each row carries: the bar's source (architecture § / freeze row / AR), its ADR(s) with status, **current v1 implementation
+   status** (BUILT and RUNNING at the pin, N3 — (a) says the Terraform is ⛔ applied; (b) says the swap is ⛔ live; (d) says the log contract
+   is ⛔ built), **pivot-readiness pathway**, **decision deadline** (DL4 as answered), **trustee-attestation requirements** (DL5 as answered),
+   "vendor: selected / open", and its Row `<ROW>` leg. Rows (a) and (c) cite ADR-0010 / ADR-0036 and supply ONLY the fields those lack,
+   marked *"supplied here; ADR-0010 / ADR-0036 is ⛔ edited (amended by reference, the ADR-0039 → ADR-0008 precedent)"*. ⛔ new file under
+   `docs/knowledge-transfer/` other than the `adr-index.md` edit (KT README §4 invariants 1 and 7 — DL1 D's cost).
+2. **Three new capability-bar ADRs (DL9).** `docs/adr/<ADR-K>-kyc-provider-port.md`, `<ADR-O>-observability-capability-bar.md`,
+   `<ADR-V>-list-virtualization-capability-bar.md`, each from `_adr-template.md`, `Status: drafted`, `Ratifying trustees: —`. ⚠ The template
+   has the header fields (Status, Date, Author, Ratifying trustees, Supersedes, Superseded by) and SIX H2s — Context, Decision, Alternatives
+   considered, Consequences, References, Changelog — and its Decision text says *"The specific provider / library … selected"*, which N5
+   contradicts. ⇒ KEEP all six H2s, and ADD, as H3s: under **Context** — the vendor-neutral disclaimer (N4), **Current v1 implementation
+   status** with file paths, **Decision deadline**; under **Decision** — **Capability bar** (numbered OUTCOME properties) and the
+   "Selected:" line REPLACING the template's "selected" sentence (`⛔ chosen` for open ones); under **Consequences** — **Pivot / migration
+   path** and **Trustee attestation for the eventual selection** (DL5). Alternatives considered = the candidates with
+   rejection-or-deferral reasons.
+3. **Ratified ADRs untouched (N1).** `git diff 819a757a -- docs/adr/ADR-0010-* docs/adr/ADR-0026-* docs/adr/ADR-0036-*` is EMPTY.
+4. **adr-index updated in the SAME commit as the ADR files** (`docs/adr/README.md`'s "Index symmetry note" + the adr-index ADR-0037 note's same-commit rule). `ADR-NNNN-saas-tracing-crash-provider` and
+   `ADR-NNNN-list-virtualization-per-surface` FLIPPED in place to `<ADR-O>` / `<ADR-V>` `drafted`; `ADR-NNNN-observability-stack-split`
+   annotated *"partly filled by `<ADR-O>`; ⛔ flipped"*; `<ADR-R>` and `<ADR-K>` NEW Section A rows; the ADR-0010 and ADR-0036 rows get an
+   *"amended by reference by `<ADR-R>`"* note (status cell unchanged); `ADR-NNNN-cloudflare-pivot` untouched. The breakdown
+   table and a new dated ledger note are RE-COUNTED (`grep -cE '^\| ADR-'` and a per-status tally BY THE STATUS COLUMN — ⚠ a naive
+   ``grep -c '`drafted`'`` returns 3 at the pin, because the ADR-0039 row's text mentions "ADR-0038 (`drafted`)"), ⛔ added — the expected result at the pin
+   is 160 rows = 108 `slot-reserved-pre-write` + 6 `drafted` + 0 + 44 `ratified` + 2 `superseded` (pre-edit 158 = 110 / 2 / 0 / 44 / 2,
+   verified at the pin by validate v1.1 and agreeing with the index's own breakdown table; re-verify FIRST at the commit; if it disagrees,
+   record the drift, ⛔ absorb it — the 2026-10-18 precedent).
+5. **Roster Row `<ROW>` (DL3 A).** Appended in the house shape (`## Row N — …` heading, the "Appended … under Decision `<DEC>`" blockquote
+   with *"It blocks no build and no merge"*, `### Row N — \`ar-69-capability-bar-adrs\``, the eleven fields: gate_name,
+   architecture_source_line, owner, support, closure_criteria, target_date, current_status, closure_evidence_link,
+   missed_target_escalation_log, cross_story_discharge_path, notes); legs (a)–(f) ALL `⏳ OPEN` at creation (⛔ leg MET — under DL1 A every
+   leg needs `<ADR-R>` ratified, DL3); `closure_criteria` names the intended `deferred-per-named-criteria` disposition and its ≥2-trustee
+   instrument (PQ1 item 1's ruling) and a reversion trigger per bar. Leg (g) only if DL4 (d) = A or C. Notes record G11 (one monthly review
+   recorded; the meeting-format ADR slot still open) as an observation. ⚠ ⛔ `{…}` braces in any `| n |` table cell (TR4b). Row 12 gets ONE
+   dated note (G14), ⛔ a status flip.
+6. **Decision `<DEC>` (author-commit) committed ALONE, FIRST** ([[feedback_governance_commits_precede_implementation]]): DL1–DL9 as answered,
+   verbatim BigDev quote; the epic sentences superseded BY NAME (DL6); the `14-7a-…` backlog key minted only if DL4 (d) = A or C; Row
+   `<ROW>` appended (DL3); G14's rejected reading (i) named; "Not decided here": any vendor; crash reporting before go-live (unless DL4 (d)
+   = C, then routed as its own Panel question); retiring `kyc_provider_selection` (Panel's, §0 (iv)); ADR-0044 / ADR-0046; the SCP's other
+   three bars; the 1.16c allowlist extension (Story 14.4); the `v1_only` flip (`-591`); the `jsonb-limits` gate (`-084` item 5); a standing
+   Panel meeting and the meeting-format ADR slot (G11). ⛔ "Supersedes" a ratified clause — and ⛔ reads `-071`'s Context description of
+   the five as superseded.
+7. **PQ1 written, ⛔ sent** — from the template, §0 recorded at its top, one fact first, options with honest costs, E1–E4 evidence with
+   re-verify commands that were RUN (an empty grep is a finding). The ⏳ block says awaiting. ⛔ ADR is set `under-trustee-review` by this
+   story (N2).
+8. **Annotations (DL6 A):** epics.md (Story 14.7, Story 3.3a's swap AC, Story 1.13's "Item 6" AC, Story 14.4's last AC), architecture.md (Gap-Analysis feature-flag
+   paragraph; §5.6 and §4.6 one-line pointers to `<ADR-O>` / `<ADR-V>`); `deferred-work.md`: a dated line on `CR-4.7-D11` (its re-trigger now
+   names `<ADR-V>`), on the AR-64 rollback item (names `<ADR-O>`'s metric contract), on the `-084` item-5 `jsonb-limits` item (DL8). ⛔ body text rewritten.
+9. **No code (N6).** `git diff 819a757a --stat -- apps packages scripts infra .github governance_boundary.yaml pnpm-lock.yaml
+   pnpm-workspace.yaml package.json '**/package.json' friction-budget.yaml microcopy.yaml` is EMPTY (⚠ `'**/package.json'` alone does ⛔
+   match the ROOT `package.json`). `pnpm lint` and `pnpm microcopy:check` are unaffected (TR4: verified at the pin that the gate scans ⛔
+   `docs/**`, `_bmad-output/**` or `*.md` — run it anyway as a control).
+10. **Records:** sprint-status row `14-7-…` and the ledger line; the story's Completion Notes list every number actually minted (`<DEC>`,
+    `<ROW>`, the four ADR numbers) and every claim re-verified at the commit that took it.
+
+## Tasks / Subtasks
+
+- [ ] **Task 0 — Governance FIRST (records only)** (AC: 6)
+  - [ ] 0.1 Re-read live: `git fetch origin`; rebase onto `origin/main` if it moved; newest decision on every ref (`-602` at authoring);
+    highest roster row (71); highest ADR file (0047) and every story branch's story file for a claimed ADR number; adr-index pre-edit tally
+    (AC4); `git branch --show-current` before every commit ([[feedback_concurrent_review_agents_mutate_tree]]).
+  - [ ] 0.2 BigDev answers DL1–DL9 (one round; the ⭐ options as put; DL4's table row by row). Record verbatim here (Debug Log) and in `<DEC>`.
+    Re-rank if an answer changes another DL ([[feedback_re_rank_options_after_validate_findings]]).
+  - [ ] 0.2b If ANY answer is not the ⭐ option, AMEND this story to the recorded answers BEFORE Task 1 — every AC, Task, DL9 bullet and PQ1
+    item that hard-codes the ⭐ (grep the option's OLD wording across the whole file, ⛔ just the DL — e.g. DL1 ≠ A rewrites AC1 / AC4's
+    arithmetic / AC5's leg rule / Task 1; DL4 (d) = C adds a second Panel question). Bump the Change Log.
+  - [ ] 0.3 Draft `<DEC>` in the scratchpad; insert above the newest `^### Decision ` heading (anchor on line start — the preamble quotes the
+    heading shape); verify additive-only and byte-identical to the draft; commit ALONE: `governance(author): Story 14.7 — <DEC> …`
+    ([[project_decision_log_writes_user_inserted]] — if refused, ask once with the staged path).
+  - [ ] 0.4 ⛔ Niyamavali read (Policy-meaning note: ⛔ member predicate).
+  - [ ] 0.5 (moved to Task 6 — PQ1 is written after the ADRs exist so the note cites final text; committed with the records, ⛔ before them.)
+- [ ] **Task 1 — The register ADR** (AC: 1) — `docs/adr/<ADR-R>-ar-69-capability-bar-register.md` from `_adr-template.md` (AC2's section
+  rule applies): Context (AR-69, the freeze table, this story, `<DEC>`, G1–G3); Decision = the five-row table + the shared rules (DL9
+  `<ADR-R>`); a "What this ADR is ⛔" paragraph (⛔ a vendor choice; (a)/(c) amended by reference only, ⛔ edited); a "How a row closes"
+  paragraph (DL3 / DL5). ⛔ file under `docs/knowledge-transfer/` except `adr-index.md` (Task 3). ⚠ Observation only (⛔ fixed, ⛔
+  back-filled — [[feedback_record_unattested_no_backfill]]): `kt-pack-ledger.md` §4 has ⛔ Pack-revision row at the pin although
+  `adr-index.md` (a pack component) has been revised dozens of times and KT README §5 asks re-attestation for any post-sign-off edit — record
+  it in Row `<ROW>`'s notes; ⛔ add a §4 row for this story's index edit unless BigDev says so at Task 0.2 (then it becomes a PQ1 item, ⛔
+  claimed).
+- [ ] **Task 2 — The three bar ADRs** (AC: 2, 3) — copy `_adr-template.md`; write per DL9; every "v1 status" claim re-grepped at the commit
+  (G5–G9 commands in E4 of PQ1). ⛔ vendor in a bar property (N4).
+- [ ] **Task 3 — adr-index** (AC: 4) — flip / annotate / add the rows; RE-COUNT by the Status column; dated ledger note in the house shape
+  (the ADR-0037 note states the same-commit rule; the ADR-0044 / ADR-0047 notes are the models). Same commit as Task 1's and Task 2's files.
+- [ ] **Task 4 — Roster** (AC: 5) — Row `<ROW>` + Row 12's dated note.
+- [ ] **Task 5 — Annotations + deferred-work** (AC: 8).
+- [ ] **Task 6 — PQ1** (AC: 7) — write the note (Panel sign-off note section); run every E4 command; paste outputs' gist; any empty result
+  is written up as a finding.
+- [ ] **Task 7 — Checks + records** (AC: 3, 9, 10) — the two `git diff` emptiness checks; `pnpm lint`; the microcopy gate; markdown links in
+  the new files resolve (relative paths from `docs/adr/` and `docs/knowledge-transfer/`); sprint-status row `ready-for-dev → in-progress →
+  review` and ledger lines; Completion Notes; File List. ⛔ `ci:local` needed for a docs-only diff, but the PR's `ci.yml` run is still the
+  landing gate (ADR-0047 cl.1).
+
+## Dev Notes
+
+### Traps
+
+- **TR1 — Editing a ratified ADR "just to add the missing field".** ⛔ (N1, AC3). The register exists so you never need to.
+- **TR2 — Writing the architecture's intent as v1 status.** §5.6 says Cloud Logging + Cloud Monitoring; the tree has Fastify's default
+  logger in `apps/api` and raw `console.*` in `apps/jobs` (⛔ logger at all), and nothing else. Status = what `grep` finds. The same for
+  Cloudflare: authored Terraform ≠ applied. ⚠ And ⛔ overstate the negative: the request id IS on five hand-written error lines — "⛔ bound
+  to the logger", ⛔ "on no log line".
+- **TR3 — "Ratified" / "frozen" leaking into a status cell.** Everything is `drafted` (N2). ⛔ Row `<ROW>` leg is MET at creation — not
+  even (a)/(c): their ADR-0010 / ADR-0036 are ratified, but the fields `<ADR-R>` supplies for them are not (DL3; v1.0 said otherwise).
+- **TR4 — The microcopy gate scans more than copy** ([[project_microcopy_gate_scans_admin_code]]): words like "report" / "receipt" fail in
+  some scanned paths. Verified at the pin by reading `microcopy.yaml`'s LISTS (⛔ its header): `code_globs` = `apps/admin/src/**` + named
+  mobile / api files + one domain file; `copy_globs` = `packages/i18n/locales/{hi,en}/*.json`; ⛔ `docs/**`, ⛔ `_bmad-output/**`, ⛔ `*.md`
+  (`scripts/microcopy/check.ts` says so too). ⇒ out of scope; run `pnpm microcopy:check` as a control only.
+- **TR4b — CI path filters and the roster's DLT gate.** `ci.yml` skips docs-only pushes (`!**/*.md`, `!docs/**`, `!_bmad-output/**`) but
+  RE-INCLUDES `.decision-log.md` (pii-scrape), `friction-budget.md` and `docs/launch-gate-inventory/**` (dlt-typed-variables) ⇒ this story's
+  PR WILL run `ci.yml` because it touches the log and the roster. ⚠ `dlt-typed-variables` rule (i) scans roster table lines matching
+  `| <n> |` for braced tags other than `{#var#}` — keep `{…}` out of Row `<ROW>`'s table cells. ⛔ gate scans `docs/adr/*.md` or
+  `adr-index.md` (no markdown lint, no link checker) — so the AC4 arithmetic and Task 7's link check are the ONLY checks on those files.
+- **TR5 — Markdown that closes a JSDoc** ([[project_markdown_emphasis_closes_jsdoc]]) — irrelevant here (⛔ code), unless a snippet is pasted
+  into a code comment. Don't.
+- **TR6 — adr-index arithmetic.** The index has drifted three times (its own notes say so). Re-derive by grep before AND after; ⛔ add.
+- **TR7 — Vendor names in bars.** "Must support Sentry-style breadcrumbs" is a vendor feature; "a crash report carries the last N user
+  actions with PII removed on device" is an outcome ([[feedback_architecture_vs_adr_boundary]] sharpening).
+- **TR8 — Asking the Panel to pick a vendor or an engineering threshold.** §0: ⛔. PQ1 is sign-offs only.
+- **TR9 — Line-number cites into growing files** (decision log, roster, deferred-work, sprint-status) — cite ids / row keys / phrases.
+- **TR10 — Public repo.** ⛔ trustee contact details, ⛔ counsel correspondence, ⛔ private-corpus text in any file; trustee names appear
+  only as already recorded in ratified entries.
+
+### What this story does ⛔ do
+
+Choose any vendor; apply Cloudflare Terraform; build a log contract, metrics, tracing or crash reporting; add a web virtualization library;
+wire a second KYC provider, flip or retire `kyc_provider_selection`; change `governance_boundary.yaml`; ratify anything; flip Row 12; mark
+any Row `<ROW>` leg MET; sign off ADR-0044 / ADR-0046; edit ADR-0010 / ADR-0026 / ADR-0036; add a file to the KT pack; touch the SCP's other
+AR-69 slots, ADR-0034's open portions, the 1.16c allowlist, the `v1_only` flip, a `jsonb-limits` gate or the meeting-format ADR slot.
+
+### Previous story intelligence (14.6, 14.5, 14.3)
+
+- 14.6: the epic's premise was unbuildable as written; the story named it, proved it, and superseded the epic sentences by an author-commit
+  (`-601`) — the same move as DL6 here. Task 0 committed the decision ALONE first; landing via PR + `scripts/land.sh` (fast-forward), `ci.yml`
+  at the exact tip is the gate (ADR-0047), `code-escrow-mirror` red on every main push is expected.
+- 14.5: found that 14.7 does ⛔ carry the `v1_only` flip (its note E2; ratified `-591`).
+- 14.3 (the nearest GOVERNANCE analogue): a NON-BLOCKING PQ written ⛔ sent; numbers as placeholders re-derived at the commit that takes them
+  — peers reserve the same numbers in story files.
+- Recent main CI flakes (not this story's): the GCS `getBytes` 5000 ms leg; `field-worker-people-render` offline legs — rerun the failed job.
+
+### Latest technical information
+
+⛔ library or vendor is chosen, so ⛔ version is pinned. The ADRs name CANDIDATES without versions. Versions, current docs (Context7) and
+pricing belong to the later selection ADR (DL5 (i)), which demonstrates the bar against shipped code. The one installed library cited,
+`@shopify/flash-list ^2.0.2`, is recorded as it stands in `apps/mobile/package.json` — ⛔ upgraded.
+
+### Project Structure Notes
+
+- New: `docs/adr/<ADR-R>-ar-69-capability-bar-register.md`; `docs/adr/<ADR-K>-kyc-provider-port.md`;
+  `docs/adr/<ADR-O>-observability-capability-bar.md`; `docs/adr/<ADR-V>-list-virtualization-capability-bar.md`;
+  `_bmad-output/planning-artifacts/trustee-panel-routing-note-<date>-14-7-capability-bar-adrs.md`.
+- Updated: `docs/knowledge-transfer/adr-index.md` (⛔ other KT-pack file — DL1 D);
+  `docs/launch-gate-inventory/inventory-roster.md`; `_bmad-output/planning-artifacts/epics.md`; `_bmad-output/planning-artifacts/architecture.md`;
+  `_bmad-output/implementation-artifacts/deferred-work.md`; `.decision-log.md`; `sprint-status.yaml`; this file.
+- ADR file naming: the numbered files use upper-case `ADR-00NN-<kebab>.md` (0003 onward), though the README's convention text says
+  lower-case `adr-NNNN-` (only 0001/0002 follow it) — follow the 0003–0047 practice; ⛔ rename anything.
+
+### References
+
+- epics.md — Story 14.7; AR-69; AR-31; AR-52; "Architectural Freeze Boundaries" (frozen row 13; Fluid A); UX-DR80; Story 1.13; Story 3.3a;
+  Story 14.4 (+ the done `14-4-…md` file's 14.7 hand-off).
+- architecture.md — §Deferred Decisions (feature-flag capability bar); §5.8a; §5.6; §4.6; §5.15; §3.8; §4.13; §Gap Analysis "Feature-flag tool
+  selection (P1)".
+- sprint-change-proposal-2026-05-27.md — Item 9 (feature flags), Item 10 (Edge/WAF), Handoff "Five capability bars".
+- implementation-readiness-supplement-2026-05-29.md — the AR-69 closing rule.
+- `docs/adr/README.md`, `_adr-template.md`, ADR-0010, ADR-0026, ADR-0036, ADR-0039 (amend-by-reference precedent), ADR-0041 (partly-filled
+  slot precedent), ADR-0047 (landing gate).
+- `docs/knowledge-transfer/adr-index.md`; `docs/launch-gate-inventory/inventory-roster.md` (Row 12; Row 71 shape) + README §4;
+  `monthly-review-cadence-protocol.md`.
+- Decisions `-015`, `-031`, `-047`, `-057`, `-064`, `-065`, `-069`, `-070`, `-071`, `-083`, `-084`, `-138`, `-467`, `-499`, `-500`, `-519`,
+  `-543`, `-591`, `-598`, `-599`, `-601`.
+- `docs/launch-gate-inventory/closure-criteria-rubric.md` (`deferred-per-named-criteria`); `docs/knowledge-transfer/README.md` §4 (invariants
+  1, 7), §5 (re-sign); `kt-pack-ledger.md` §2, §4.
+- Code (read-only): `packages/edge/src/turnstile.ts`; `packages/contracts/src/kyc/provider.ts`; `apps/api/src/modules/kyc/provider-registry.ts`;
+  `apps/api/src/deps.ts`; `packages/domain/src/feature-flags/registry.ts`; `governance_boundary.yaml`; `apps/api/src/server.ts`;
+  `apps/api/src/middleware/request-context/`; `apps/mobile/package.json`; `apps/admin/src/modules/member-status/MemberSearchResults.tsx`;
+  `friction-budget.yaml`; `docs/native-stack-validation/measurement-template.md`; `infra/cloudflare/`.
+
+## Dev Agent Record
+
+### Agent Model Used
+
+### Debug Log References
+
+### Completion Notes List
+
+- 2026-12-17 — created by `bmad-create-story 14.7` (Ultimate context engine analysis completed - comprehensive developer guide created).
+- 2026-12-17 — validated (v1.1): see the Change Log row; DL1 and DL4 (d) re-ranked — BigDev answers all DLs at Task 0.2.
+
+### File List
+
+## Change Log
+
+| Date | Version | Change |
+|---|---|---|
+| 2026-12-17 | 1.0 | Created by `bmad-create-story 14.7` at `819a757a` in its own worktree: two read-only research passes (code + architecture; governance), load-bearing claims re-checked by hand. Found: (a)/(c) already ratified selections; (b) has ⛔ ADR and its swap is ⛔ live; (d) only tracing/crash open, and nothing of §5.6 built; (e) native decided, web open; three of the five are ⛔ in AR-69; SCP Item 6 mis-cited (Item 10); ⛔ standing monthly Panel meeting on record; Row 12 stale. DL1–DL9 PROPOSED; PQ1 sign-off note planned (NON-BLOCKING). Status ready-for-dev. |
+| 2026-12-17 | 1.1 | Validated by `bmad-create-story validate 14.7` at the same pin (`819a757a` = `origin/main`, ancestor): two read-only verifiers (code; governance) + author pass, top findings spot-checked. ⚠ v1.0 row above kept verbatim; its "(b) … its swap is ⛔ live" holds, its implied "request id ⛔ on log lines" (G7) did not. CORRECTED: G4 (the re-export is types + no-op; Terraform unapplied — evidence named); G6 (`fixtureKycProvider` is a registered src builder); G7 (request id ⛔ BOUND to the logger but on five hand-written error lines; `apps/jobs` has ⛔ logger; Logpush gated off); G8 (RN FlatList used in 3 files, ⛔ ~17; clamp evidence; CR-4.7-D11 full re-trigger); G3 (+ Story 1.13 and ADR-0010 carry the same "Item 6"); G11 (meeting format is an open ADR slot); G12 (ratified in batches); G13/G14 (rubric's ≥2-trustee deferral; `-500` reading named); G15 (`-591` ⛔ the 14.4 allowlist). RE-RANKED: DL1 ⭐ → a register ADR `<ADR-R>` (v1.0's KT-pack register = option D, against KT invariants 1/7 + §5 re-sign); DL3 legs (a)/(c) ⛔ MET at creation; DL4 (b) a review date, retirement the Panel's; DL4 (d) ⭐ → log contract only before go-live (v1.0's ⭐ = C: crash reporting would put a vendor choice, counsel and a Panel disclosure ruling on the go-live path). PQ1 item 1 now covers `<ADR-R>` and is the rubric's ≥2-trustee instrument. AC1/2/4/5/6/8/9/10, Tasks 0–3/6, TR2–TR4b, scope and references updated; Task 0.2b (amend to answers) added. ADR placeholders 0048–0051; adr-index target 160 = 108/6/0/44/2. Status stays ready-for-dev. |

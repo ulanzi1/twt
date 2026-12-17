@@ -4,6 +4,7 @@
 > ([[feedback_shown_to_panel_means_sent]]). NON-BLOCKING: it gates no build and no merge. It follows the earlier note
 > `trustee-panel-routing-note-2026-12-17-14-7-capability-bar-adrs.md` (ruled `-604`), which is left exactly as it was.
 > Review finding ids D1, D2, D3 are the story file's `### Review Findings` entries of the same names.
+> **2026-12-17 — SENT** to the Panel by BigDev (*"note sent"*). ⚠ The channel, the time, and whether the text sent equals this file at `a63271a2` (its only committed version) are NOT recorded — the same gap Item 1 of this note is about. NOT ruled: Items 1–3 stay OPEN until the Panel answers. Every line below is kept unedited as the question as put.
 
 ## §0 — THE GATE: is this the Panel's decision at all?
 

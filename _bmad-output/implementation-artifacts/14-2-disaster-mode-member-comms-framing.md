@@ -48,7 +48,7 @@ branch and worktree; roster top Row 70; ledger letter `2026-12-17c` used only by
 
 # Story 14.2: During a disaster window, members are asked to contribute in gentler words — and still get every message, on the same days, with every fact in it
 
-Status: ready-for-dev
+Status: review
 
 > **WHAT THIS STORY IS, IN ONE PARAGRAPH.** Story 14.1 lets the Trust pace how many families' pools open each month when many members die
 > at once (a *disaster window*). FR-98's second consequence is that *"member-facing copy explicitly de-emphasizes urgency in disaster windows"*.
@@ -546,53 +546,53 @@ it, ⛔ tone-reviewed; it may name a place or a cause), counts families, says "c
   - [x] 0.6 Governance commits FIRST, on the story branch: decision `<DEC>`; roster Row `<ROW>` (+ Row 68 leg (f) under DL8 A only); under DL8 C a
     `backlog` sprint row for the words follow-up (key minted in `<DEC>`); the note. ⚠ `.decision-log.md` is newest-first — prepend; if the write is
     refused, ask once ([[project_decision_log_writes_user_inserted]]).
-- [ ] **Task 1 — the template registry** (AC5 (a), AC3)
-  - [ ] 1.1 `packages/contracts/src/alerts/disaster-mode-templates.ts`: `DISASTER_MODE_CYCLE_OPEN_TEMPLATE_KEYS` and
+- [x] **Task 1 — the template registry** (AC5 (a), AC3)
+  - [x] 1.1 `packages/contracts/src/alerts/disaster-mode-templates.ts`: `DISASTER_MODE_CYCLE_OPEN_TEMPLATE_KEYS` and
     `DISASTER_MODE_REMINDER_TEMPLATE_KEYS` (`band: selectToneGradientKey(day)`; `as const satisfies Record<DeadlineReminderSendDay,
     ContributionLoopTemplateEntry>`). Under DL8 C every entry points at the EVERYDAY keys. The [words] shape (this story under DL8 A, the follow-up
     under C): cycle-open `{ titleKey: CYCLE_OPEN_TEMPLATE_KEYS.titleKey, bodyKey: 'notify.disaster.cycle_open.body' }`; day 5 → the everyday entry;
     10 → disaster subject + everyday display; 13 → disaster subject + disaster display; 14 → disaster subject + everyday display. Doc-block: what
     changes, N1, DL7's path variance, DL8's state. ⛔ An identifier or string matching `/disaster[_-]?(window|throttle|budget)/i` in this file (it
     would need the allowlist — G8).
-  - [ ] 1.2 Re-export from `packages/contracts/src/alerts/index.ts`; extend `packages/contracts/tests/contribution-loop-templates.test.ts` (or a sibling
+  - [x] 1.2 Re-export from `packages/contracts/src/alerts/index.ts`; extend `packages/contracts/tests/contribution-loop-templates.test.ts` (or a sibling
     `disaster-mode-templates.test.ts`): registry total over the send days, bands equal `selectToneGradientKey`, and the keys each entry points at
     pinned (under DL8 C: the everyday keys). ⚠ Contracts tests sit outside `tsc` ([[project_contracts_tests_outside_tsc]]) — run vitest, ⛔ only
     typecheck.
-- [ ] **Task 2 — the words [words]** (AC5 (b)) — this story under DL8 A; the Row 71 follow-up under DL8 C
+- [ ] **Task 2 — the words [words]** (AC5 (b)) — this story under DL8 A; the Row 71 follow-up under DL8 C — ⏭ ⛔ DONE HERE: DL8 C (`-599` item 8) moves it to `14-2a-disaster-mode-member-words-switch-on` (gated on Row 71 (a)–(d)); left unchecked on purpose
   - [ ] 2.1 Add the five keys to `packages/i18n/locales/en/contribution.json` and `hi/contribution.json` (alphabetical position as the file keeps
     it; hand-format — Prettier is ⛔ enforced, ⛔ `--write`, [[project_prettier_not_enforced]]); the words are Task 0.3's. ⚠ Hindi `{family}` /
     `{pool}` / `{amount}` / `{date}` tokens must match the English exactly; amounts stay Latin numerals (amendment A2 — `formatCurrency(…, 'en')`).
   - [ ] 2.2 Run the i18n parity / key tests the package already has (`ls packages/i18n/tests`) and the `microcopy` gate; plant `URGENT` in one new
     value per locale ⇒ RED, revert.
-- [ ] **Task 3 — the reads + the gate** (AC4, AC7)
-  - [ ] 3.1 `packages/domain/src/claim/cycle-freeze-read.ts`: `getCycleFreezeDisasterHold(db, pariwarId, commitId)` — one row by `commit_id` AND
+- [x] **Task 3 — the reads + the gate** (AC4, AC7)
+  - [x] 3.1 `packages/domain/src/claim/cycle-freeze-read.ts`: `getCycleFreezeDisasterHold(db, pariwarId, commitId)` — one row by `commit_id` AND
     `pariwar_id`, returning ⛔ row distinctly from the no-window row, and the held count (`cardinality(held_claim_ids)` or the array length); a
     literal `.limit(1)` (the `domain-accessor-invariants` gate needs `clampLimit` only for a dynamic limit). Exported through the existing
     `claim/index.ts` barrel.
-  - [ ] 3.2 `apps/jobs/src/scheduler/disaster-framing.ts` per DL2 A: `resolveCycleOpenFraming(deps, pariwarId, cycleId, context)` (⇒ a found row
+  - [x] 3.2 `apps/jobs/src/scheduler/disaster-framing.ts` per DL2 A: `resolveCycleOpenFraming(deps, pariwarId, cycleId, context)` (⇒ a found row
     with held count > 0) and `resolveReminderFraming(deps, pariwarId, at, context)` (⇒ `disasterWindow.getActiveDisasterWindow(db,
     ids.pariwarId(pariwarId), at) !== null`) — each its own `withPariwarScope`, each catch ⇒ alarm + `false`; ⛔ row ⇒ alarm + `false`. Doc-block:
     N3, N4, DL1, why each read is its own transaction (G10), that it reads ⛔ `'all'` (so `active.ts`'s trigger (a) does ⛔ fire), the gate entry.
-  - [ ] 3.3 `scripts/disaster-mode-invariant/lib.ts`: the jobs file into `REACH_ALLOWLIST`, `NO_SWITCH_ROOTS`, `NO_MONEY_ROOTS`; `lib.test.ts` legs
+  - [x] 3.3 `scripts/disaster-mode-invariant/lib.ts`: the jobs file into `REACH_ALLOWLIST`, `NO_SWITCH_ROOTS`, `NO_MONEY_ROOTS`; `lib.test.ts` legs
     per AC7 with mutants; README per AC7. `git add` the new files, THEN run `pnpm disaster-mode:test` and `pnpm disaster-mode:check` (TR15).
-- [ ] **Task 4 — the builders** (AC1–AC3)
-  - [ ] 4.1 `buildCycleOpenAlert` and `buildDeadlineReminderAlert` (`contribution-notify-triggers.ts`) take a REQUIRED `disasterFraming: boolean`;
+- [x] **Task 4 — the builders** (AC1–AC3)
+  - [x] 4.1 `buildCycleOpenAlert` and `buildDeadlineReminderAlert` (`contribution-notify-triggers.ts`) take a REQUIRED `disasterFraming: boolean`;
     choose `DISASTER_MODE_*` vs everyday keys from it BEFORE the single `Alert.parse({ ...envelope(input), alert_category: … })` (TR14 — a pin
     reads the 15 lines above `alert_category: 'alert_published'`); ⛔ other line changes (params, `sms` block, `time_critical`, category — N1).
     Re-grep the call sites (`buildCycleOpenAlert\|buildDeadlineReminderAlert` across `apps` and `packages`) and update each test caller DL9 names.
-  - [ ] 4.2 `ContributionNotifyChildPayload` gains `readonly disasterFraming?: boolean`; `alertFor` passes `p.disasterFraming ?? false` to both
+  - [x] 4.2 `ContributionNotifyChildPayload` gains `readonly disasterFraming?: boolean`; `alertFor` passes `p.disasterFraming ?? false` to both
     builders. ⛔ The pending-match / confirmed / mismatch builders.
-- [ ] **Task 5 — deciding it at enqueue** (AC2, AC3, AC4)
-  - [ ] 5.1 `runContributionNotifyParent`: AFTER the candidates read (unchanged, in its own scope call),
+- [x] **Task 5 — deciding it at enqueue** (AC2, AC3, AC4)
+  - [x] 5.1 `runContributionNotifyParent`: AFTER the candidates read (unchanged, in its own scope call),
     `resolveCycleOpenFraming(deps, pariwarId, p.cycleId, \`cycle_open:${p.alertId}\`)` — its own scope call, ⛔ inside the candidates' callback (a
     throw there rolls the candidates read back and retries the whole fan-out — TR3); stamp `disasterFraming` on every `enqueuePoolBatch` payload.
-  - [ ] 5.2 `runDeadlineReminderSweep`: once per alert row, AFTER `isDeadlineReminderSendDay` passes and the existing reads,
+  - [x] 5.2 `runDeadlineReminderSweep`: once per alert row, AFTER `isDeadlineReminderSendDay` passes and the existing reads,
     `resolveReminderFraming(deps, row.pariwar_id, now, \`deadline_reminder:${row.alert_id}:${cycleDay}\`)`; stamp it on every child of that alert.
     ⛔ Change to the `last_day` post enqueue, the ordering, the limit or the per-alert / per-pool try/catch.
-  - [ ] 5.3 ⚠ Pool pressure: the extra scope call is serial on the jobs domain pool (`max: 2`) — ⛔ run it in `Promise.all` with another scope call
+  - [x] 5.3 ⚠ Pool pressure: the extra scope call is serial on the jobs domain pool (`max: 2`) — ⛔ run it in `Promise.all` with another scope call
     ([[project_jobs_pool_two_connection_starvation]]).
 - [ ] **Task 6 — tests** (AC1–AC5)
-  - [ ] 6.1 `apps/jobs/tests/contribution-notify-triggers.test.ts` (fake deps, the file's existing pattern, `deps.now` fixed): AC1's field-by-field
+  - [x] 6.1 `apps/jobs/tests/contribution-notify-triggers.test.ts` (fake deps, the file's existing pattern, `deps.now` fixed): AC1's field-by-field
     equality for cycle-open (plain and bridged) and each send-day (day 10 with the text block), the Alerts built by running the CHILD with each
     envelope; AC2 / AC3 stamping; AC4's throwing reads; an envelope without the field. ⚠ That file's `@twt/domain` mock spreads the ACTUAL module
     and its `withPariwarScope` stub hands `{ marker: 'db' }` to the callback — the real reads throw on it, so every test would silently take the
@@ -604,7 +604,7 @@ it, ⛔ tone-reviewed; it may name a place or a cause), counts families, says "c
     `claim.getCycleFreezeDisasterHold` and `disasterWindow.getActiveDisasterWindow` mocked (one scope call per read; a throw ⇒ `false` + one alarm
     naming the context; ⛔ row ⇒ `false` + alarm). Each new leg's mutant RED (say "proven RED" only for legs
     actually mutated — [[feedback_say_proven_red_only_for_legs_actually_mutated]]).
-  - [ ] 6.2 The live-DB spec of AC4 in `packages/domain/tests/integration/disaster-window/` (read the harness first — `_fixtures.ts`, `throttle.spec.ts`,
+  - [x] 6.2 The live-DB spec of AC4 in `packages/domain/tests/integration/disaster-window/` (read the harness first — `_fixtures.ts`, `throttle.spec.ts`,
     the degraded-bridge AC12 spec; the live-DB conventions in [[index_ci_and_db_tests]]): ONE rolled-back transaction per test on the test client;
     windows via `seedDisasterActors` / `recordLiveDecision` / `declareWindow` (a recorded decision first and `pariwar_admin`-granted signers —
     `0240` checks them for every actor — TR11); throttled commits as `throttle.spec.ts` makes them; (a) `CREATE ROLE <unique> NOLOGIN BYPASSRLS IN
@@ -618,36 +618,36 @@ it, ⛔ tone-reviewed; it may name a place or a cause), counts families, says "c
     the domain fixtures from `apps/jobs` (⛔ precedent; `rootDir: "."` ⇒ TS6059). "Expired" = `at ≥ expires_at`, "scheduled" = `at <
     effective_from` (⛔ clock travel). ⚠ Read `today` from the DB for IST/UTC date windows ([[project_ist_vs_utc_test_date_window]]); test-only DDL
     ⛔ on shared tables ([[project_test_only_ddl_use_pg_temp_clone]]).
-  - [ ] 6.3 **[words]** The copy test of AC5 (b) through the real `t()` in both locales, and the RENDERED-body test in `apps/jobs/tests/` (build the
+  - [ ] 6.3 ⏭ ⛔ DONE HERE — DL8 C moves it to `14-2a-…` with Task 2 (left unchecked on purpose). **[words]** The copy test of AC5 (b) through the real `t()` in both locales, and the RENDERED-body test in `apps/jobs/tests/` (build the
     alert with the real builder, `render` it with `@twt/channels`' export, compare with the "what a member receives" table, Hindi and English — the
     date exactly once; TR13).
-- [ ] **Task 7 — docs and routing comments** (AC7, AC8)
-  - [ ] 7.1 `docs/disaster-window/README.md` per AC8.
-  - [ ] 7.2 `scripts/disaster-mode-invariant/README.md` per AC7.
-  - [ ] 7.3 `packages/domain/src/disaster-window/active.ts` — the `listActiveDisasterWindows` DELIBERATE block: record that 14.2 landed reading
+- [x] **Task 7 — docs and routing comments** (AC7, AC8)
+  - [x] 7.1 `docs/disaster-window/README.md` per AC8.
+  - [x] 7.2 `scripts/disaster-mode-invariant/README.md` per AC7.
+  - [x] 7.3 `packages/domain/src/disaster-window/active.ts` — the `listActiveDisasterWindows` DELIBERATE block: record that 14.2 landed reading
     PER PARIWAR (`getActiveDisasterWindow`), so trigger (a) has ⛔ fired; ⛔ code change. `events.ts` — ⛔ change needed (its sentence is now true).
     ⛔ Edit `0239` / `0240` (applied migrations are FROZEN, comments included — the `twt_service` re-examination is recorded in the decision instead:
     no dispatcher-own role exists, the jobs login reads through `twt_service`, SELECT only).
 - [ ] **Task 8 — the gates and the records** (AC6, AC9)
-  - [ ] 8.1 `git diff efbd2b84 --stat` and confirm AC6's ⛔-touched list holds; `pnpm -w typecheck`, the jobs / contracts / i18n / domain unit
+  - [x] 8.1 `git diff efbd2b84 --stat` and confirm AC6's ⛔-touched list holds; `pnpm -w typecheck`, the jobs / contracts / i18n / domain unit
     suites, the domain live spec, the gate, `microcopy`, ESLint per package cwd ([[project_eslint_config_per_package_cwd]]); `ci:local` before
     review (ADR-0047 local mirror — read [[index_ci_and_db_tests]] for the known machine-state reds).
-  - [ ] 8.2 Story Change Log, File List, Completion Notes (what was NOT done and why: texts, channel posts, card, close-of-cycle acknowledgement,
+  - [x] 8.2 Story Change Log, File List, Completion Notes (what was NOT done and why: texts, channel posts, card, close-of-cycle acknowledgement,
     the banner is a runbook step, and under DL8 C the words).
-  - [ ] 8.3 `deferred-work.md`: (i) the day-10 text keeps *"Please contribute."* in a window (a DLT registration — re-trigger: Row 40 (a) met, or the
+  - [x] 8.3 `deferred-work.md`: (i) the day-10 text keeps *"Please contribute."* in a window (a DLT registration — re-trigger: Row 40 (a) met, or the
     Panel asks); (ii) the card's countdown vs the softened day-13 push (DL6 cost — re-trigger: a member read of the window); (iii) push copy ignores
     the member's chosen language (G6, the existing LS11 item — cite it, ⛔ a duplicate); (iv) the English reminder frame stays in a window (DL10
     cost — a dated line on the existing 8-8 item, Task 8.4); (v) `twt_service` holds ⛔ grant on `cycle_freeze_commits` while the jobs read it
     (G22 — pre-existing; re-trigger: the production jobs login is provisioned, or any login-shape spec of a jobs read of that table); (vi) the
     epic's *"close-of-cycle framing acknowledges the disaster context dignifiedly"* is ⛔ met (DL5 A — re-trigger: a close-of-cycle message to
     contributors is built, or the Panel asks).
-  - [ ] 8.4 `14.1-R2-W1`: a dated line "NOT fired by Story 14.2" (SELECT only, ⛔ INSERT). `14.1-CR3-W1`: a dated line "CONSIDERED by Story 14.2,
+  - [x] 8.4 `14.1-R2-W1`: a dated line "NOT fired by Story 14.2" (SELECT only, ⛔ INSERT). `14.1-CR3-W1`: a dated line "CONSIDERED by Story 14.2,
     ⛔ addressed" (14.2 calls the active read unchanged and returns a boolean to jobs; it adds ⛔ staff surface where a Pariwar name would show).
     The 8-8 "HARDCODED ENGLISH scaffolding" item: a dated line that 14.2's disaster subjects are written for the frame and the frame stays (DL10).
-  - [ ] 8.5 `docs/tone-review-checklist.md` § *"Ad-hoc copy-review record (surfaces with no publish endpoint yet)"*: a row for the five disaster
+  - [x] 8.5 `docs/tone-review-checklist.md` § *"Ad-hoc copy-review record (surfaces with no publish endpoint yet)"*: a row for the five disaster
     push keys (en + hi), reviewer and date ⏳ OWED, un-attested (the 11b.4 precedent) — Row `<ROW>` (d) is met only when a non-author reviewer fills
     it. (Under DL8 C the words land in the follow-up, so this row may be written there instead — say which in `<DEC>`.)
-  - [ ] 8.6 Sprint-status: row → `review` and ONE combined ledger entry (safe prepend — [[project_sprint_status_safe_prepend]]; cite by row block,
+  - [x] 8.6 Sprint-status: row → `review` and ONE combined ledger entry (safe prepend — [[project_sprint_status_safe_prepend]]; cite by row block,
     ⛔ line).
 
 ## Dev Notes
@@ -768,6 +768,8 @@ Name what each green proves and what it does ⛔ ([[feedback_gate_scope_semantic
 
 ### Agent Model Used
 
+Claude Opus 5.5 (`claude-opus-5-5`) — `bmad-dev-story 14.2`, 2026-12-17.
+
 ### Debug Log References
 
 - **Task 0.2 — DL1–DL10 answered (BigDev, 2026-12-17, verbatim: *"all recommended, prepare note"*):** DL1 A, DL2 A, DL3 A, DL4 A, DL5 A, DL6 A,
@@ -788,12 +790,92 @@ Name what each green proves and what it does ⛔ ([[feedback_gate_scope_semantic
   leg — DL8 C); sprint row `14-2a-disaster-mode-member-words-switch-on` (`backlog`, the words follow-up); ledger `2026-12-17e`. Numbers re-read
   live before writing: decision top `-598`, roster top Row 70, ledger top `2026-12-17d`, on every local and remote-tracking branch.
 - **Task 0.4 — ⛔ done:** BigDev has ⛔ said the Niyamavali text is ready; the Policy meaning's check stays the dated draft read (⛔ backfill).
+- **Tasks 1, 3–8 — `bmad-dev-story 14.2`, 2026-12-17** (own worktree; `git fetch origin`: `origin/main` still `efbd2b84`; `ListAgents`: no peer
+  session). `pnpm install --frozen-lockfile` in the worktree (it had no `node_modules`; ⛔ new dependency). Own throwaway DB `twt-14-2-pg`
+  (:5501, `postgres:16.16-alpine`, migrated fresh) for the live spec; ⛔ :5432 for any recorded result. ⚠ ONE run of the live spec went to the
+  shell's :5432 database by mistake (an `export` does not survive between tool calls) — rolled-back transactions only, it failed on that
+  database's older schema, and nothing from it is recorded as a result.
+- **Gate legs (AC7) — 4 mutants APPLIED, all RED:** the reach entry removed (2 `lib.test` legs RED, and `disaster-mode:check` RED naming
+  `disaster-framing.ts:29` / `:84`); the DIRECTORY allowlisted instead of the file (the sibling leg RED); the file dropped from `NO_SWITCH_ROOTS`
+  (leg iii RED); dropped from `NO_MONEY_ROOTS` (leg iv RED). The positive control on `apps/jobs/src/disaster-dispatch.ts` unchanged and still
+  FOUND. The new files were STAGED before `disaster-mode:check` (TR15).
+- **Jobs legs (AC1–AC4) — mutants APPLIED to `contribution-notify-triggers.ts`, each RED in `contribution-notify-triggers.test.ts`:** the parent
+  stops stamping (4 RED); the sweep stamps `false` (4 RED); the parent drops a member under a window (2 RED); the parent flips `time_critical`
+  under a window (2 RED); the sweep skips day 13 under a window (1 RED); the reminder builder drops the day-10 text block under a window (1 RED);
+  the reminder builder flips `time_critical` under a window (4 RED); the cycle-open builder drops the bridge block under a window (1 RED); the
+  framing read moved BEFORE the candidates read (1 RED). ⛔ RED by design: the child reading an absent field as `true` (MJ9) — under DL8 C both
+  registries resolve the same words, so the builders' key choice has ⛔ observable output in this story (the story's AC note); the follow-up's
+  [words] legs prove it.
+- **`disaster-framing.ts` legs — mutants APPLIED, each RED in `disaster-framing.test.ts`:** `heldCount >= 0`; `kind === 'window'` alone (PQ2 A
+  instead of A2); a missing row with ⛔ alarm; a rethrow on a cycle-open failure (3 RED); the reminder read at `new Date()` instead of `at`;
+  a rethrow on a reminder failure (2 RED); an alarm without the context; the commit id built OUTSIDE the try.
+- **Contracts registry legs — mutants APPLIED, each RED:** day 13's subject re-pointed early (3 RED); a hand-typed wrong band (2 RED); the
+  cycle-open body re-pointed early (3 RED).
+- **Live spec (AC4) — mutants APPLIED, run on :5501:** `getCycleFreezeDisasterHold` without its `pariwar_id` binding (RED — the cross-Pariwar
+  leg, as the superuser); `heldCount` always 0 (RED); a no-window row reported as a window (RED); `active.ts` without its Pariwar binding (RED);
+  `active.ts` with an inclusive expiry (RED). ⛔ RED: `active.ts` without `withdrawn_at IS NULL` (ML4) — a withdrawn window was never activated,
+  so `activated_at IS NOT NULL` excludes it too; recorded as deferred item `14.2-D-7`, ⛔ claimed as proven.
+- **Checks on the tree:** `pnpm typecheck` (turbo) GREEN 20 / 20; ESLint clean on every touched file in `apps/jobs`, `apps/api` (the spec),
+  `packages/contracts`, `packages/domain` (per-package cwd); `scripts/` cannot be linted from the root in this checkout (the root
+  `eslint.config.js` cannot resolve `@twt/eslint-config-twt` there — pre-existing; CI's `lint` job runs per package and does ⛔ cover
+  `scripts/`); `pnpm microcopy:test` 446 / 446 and `microcopy:check` GREEN (no copy changed); `pnpm disaster-mode:test` 30 / 30 and
+  `disaster-mode:check` GREEN; jobs `contribution-notify-triggers.test.ts` 190 / 190 (21 new), `disaster-framing.test.ts` 12 / 12; contracts
+  `disaster-mode-templates.test.ts` 12 / 12 + `contribution-loop-templates.test.ts` unchanged; the live spec 2 / 2 on :5501.
+- **AC6 — `git diff efbd2b84 --stat`:** ⛔ change to `packages/channels`, `contribution-notify.ts`, `contribution-sms-templates.ts`, the
+  announcement-channel poster, `apps/mobile`, `apps/api/src`, any locale file or migration; `apps/api`'s one change is the builder call in
+  `tests/integration/announcement-channels.spec.ts`; `packages/domain` behaviour changes only by `getCycleFreezeDisasterHold` (+ a comment in
+  `active.ts`).
+- **`ci:local` (ADR-0047 local mirror) on the working tree (new files staged, ⛔ committed), a FRESH `twt-14-2-ci` (:5502,
+  `postgres:16.16-alpine`):** RED 42 / 43 — `test (unit)`: 7 `apps/admin` tests in 6 files, every one *"Test timed out in 5000ms"*, in a
+  package this story does ⛔ touch (load 12–17 during the run); turbo then stopped the other packages' unit runs. Every other job GREEN, the
+  live-DB `integration-tests` included (domain 639 files / 10,023 tests, jobs 111 / 2,544, api 312 / 4,254). Then, alone: `apps/admin` 123 /
+  2,869 GREEN; the `test (unit)` job's own command (`env -u DATABASE_URL pnpm turbo run test --concurrency=4`) GREEN, 37 / 37 tasks. ⛔ A
+  second full `ci:local` run; GitHub `ci.yml` ⛔ run (⛔ pushed). After the run, on BigDev's instruction (*"some stale docker coantiners are
+  running remove that"*), 17 containers of LANDED stories (13.3f, 13.4, 14.1, 14.1a, 14.5, 3.14, 3.14a, 3.18) and `twt-14-2-ci` were
+  removed; `twt-test-pg` (:5433) and `twt-14-2-pg` (:5501) kept.
 
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created (2026-12-17, `bmad-create-story 14.2`).
+- **What was built (DL8 C — dark by construction):** ONE allowlisted jobs file, `apps/jobs/src/scheduler/disaster-framing.ts`, decides per
+  alert whether a contribution-loop push should use the gentler disaster-mode keys — a cycle-open from the cycle's OWN commit row (a window
+  applied AND held a family back — PQ2 A2) through the new domain read `claim.getCycleFreezeDisasterHold`; a reminder from the window active
+  at the sweep's `now` through `disasterWindow.getActiveDisasterWindow` — each in its own scope call, any failure ⇒ `false` + an alarm. The
+  parent and the sweep stamp `disasterFraming` on every child job; the child passes it to the two builders, which now REQUIRE it and pick
+  `DISASTER_MODE_*` vs the everyday registry from it. The `DISASTER_MODE_*` registries (`packages/contracts/src/alerts/disaster-mode-templates.ts`)
+  point at the EVERYDAY keys, so ⛔ word a member reads changes in this story. The gate allowlists the one file (and holds it to legs iii / iv);
+  the docs say what members are told during a window and the banner runbook step (PQ2 A2).
+- **What was NOT done, and why:** the words (`notify.disaster.*` in both locales), the re-pointed registries and the [words] legs (Task 2,
+  Task 6.3, AC2 / AC3 / AC5 (b)'s [words] parts) — DL8 C moves them to `14-2a-disaster-mode-member-words-switch-on`, gated on roster Row 71
+  (a)–(d); texts (DLT — `14.2-D-1`); the Trust's channel posts; the My Pool card (`14.2-D-2`); a close-of-cycle acknowledgement (`14.2-D-6`,
+  the epic line recorded unmet); the banner is a runbook step a person takes, ⛔ enforced; Task 0.4 (the Niyamavali read) — OWED, un-attested,
+  ⛔ backfilled. Roster Row 71 (c) counsel and (d) the tone review stay open (the (d) row is written in `docs/tone-review-checklist.md` as
+  OWED — `-599` did ⛔ say whether this story or the follow-up writes it; written here, un-attested).
+- **Deferred items:** `14.2-D-1` … `14.2-D-7` in `deferred-work.md`; dated lines on `14.1-R2-W1` (NOT fired), `14.1-CR3-W1` (considered, ⛔
+  addressed) and the 8-8 English-frame item.
 
 ### File List
+
+- `apps/jobs/src/scheduler/disaster-framing.ts` (NEW)
+- `apps/jobs/src/scheduler/contribution-notify-triggers.ts`
+- `apps/jobs/tests/disaster-framing.test.ts` (NEW)
+- `apps/jobs/tests/contribution-notify-triggers.test.ts`
+- `apps/jobs/tests/alert-sms-send-live.test.ts` (the builders' new required input only)
+- `apps/api/tests/integration/announcement-channels.spec.ts` (the builder's new required input only — AC6's carve-out)
+- `packages/contracts/src/alerts/disaster-mode-templates.ts` (NEW)
+- `packages/contracts/src/alerts/index.ts`
+- `packages/contracts/tests/disaster-mode-templates.test.ts` (NEW)
+- `packages/domain/src/claim/cycle-freeze-read.ts` (`getCycleFreezeDisasterHold`)
+- `packages/domain/src/disaster-window/active.ts` (comment only)
+- `packages/domain/tests/integration/disaster-window/framing-reads.spec.ts` (NEW)
+- `scripts/disaster-mode-invariant/lib.ts`
+- `scripts/disaster-mode-invariant/lib.test.ts`
+- `scripts/disaster-mode-invariant/README.md`
+- `docs/disaster-window/README.md`
+- `docs/tone-review-checklist.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/implementation-artifacts/14-2-disaster-mode-member-comms-framing.md`
 
 ## Change Log
 
@@ -802,4 +884,5 @@ Name what each green proves and what it does ⛔ ([[feedback_gate_scope_semantic
 | 1.0 | 2026-12-17 | Created by `bmad-create-story 14.2` at `efbd2b84`, in its own worktree. Three read-only research passes (governance; code substrate; planning docs) plus spot-checks of the load-bearing code claims (the cost toggle, the gate's positive control, the everyday copy, the sweep and the child builders, the jobs DB wiring). DL1–DL9 and PQ1–PQ2 PROPOSED; ⛔ code, ⛔ decision entry, ⛔ Panel note, ⛔ roster row yet. |
 | 1.1 | 2026-12-17 | One fresh-context checklist validation (checklist + footgun list + code re-trace), its three criticals spot-checked in the repo before applying; 3 critical / 8 should-fix / 9 low — ALL applied. CRITICAL: (C1) the live-DB leg under `SET ROLE twt_service` could not pass — the group is NOBYPASSRLS on a FORCE-RLS table with `twt_app`-only policies (every "false" leg vacuous) and `withPariwarScope` opens its own connection that cannot see rolled-back fixtures ⇒ AC4 / TR10 / Task 6.2 now model the BYPASSRLS login (`NOLOGIN BYPASSRLS IN ROLE twt_service`, the degraded-bridge AC12 pattern) with a bare-group control and committed fixtures or a client adapter; (C2) `render.ts` wraps every reminder as *"Deadline reminder"* + *"{subject} — due {display}"* (the open 8-8 deferral) — new G19, DL10, TR13; the day-13 / 14 subjects rewritten as single clauses with ⛔ date; a "what a member receives" table; a rendered-body test in AC5; (C3) the continuity line said *"the Trust is supporting"*, which `-583` item 1 rejects (*"Not Trust's support although it's true"*) and the story had half-quoted — reworded to the colleagues' support, `-583` labelled author-commit, an AC5 assertion added. Should-fix: DL9's test callers include `alert-sms-send-live.test.ts` and `apps/api`'s `announcement-channels.spec.ts` (AC6 carve-out); R7(G) is Trustee-ratified (`-080`, `-081`) ⛔ draft; Task 5.1 reads `committed_at` in its own scope under the framing catch; Task 6.1 mocks the framing seam (the harness's `{marker:'db'}` would make AC1 vacuous); `resolveDisasterFraming` takes a `context` for the alarm; the DL6 banner rides PQ2 (conditional on A) and DL4 C is the Panel's; PQ2's one fact states the line can overstate in a quiet window. Low: `-598` DL9 mis-cite → `events.ts` header / `-594` DL8; TR11 fixtures path; TR2's gate gap (templates with `${}`); "is expected" is Hindi-only; `-584` Q3 A / `-589` / `-590` scope stated; Row 68 leg (f) by amendment in `<DEC>` (ALL FIVE → SIX); Row 71 (d) names the ad-hoc copy-review section and Task 8.6 writes the owed row; `14.1-CR3-W1` "considered, ⛔ addressed" (⛔ "not fired"); the positive control's title note. The sprint row is flipped `backlog → ready-for-dev` with the story commit. |
 | 1.2 | 2026-12-17 | Second checklist validation: three fresh-context verifiers (code claims; governance; premise / reachability), their top findings spot-checked in the repo before applying; 3 critical / 11 should-fix / 13 low — ALL applied (BigDev: "all"). CRITICAL: (C1) the reminders reach only members who have NOT given or attested (`resolveReminderSuppressions`, new G20) — v1.1's day-14 "thank you for standing with every family" went only to non-contributors, so DL5 is re-ranked (A: ⛔ close-of-cycle acknowledgement, the epic line recorded as ⛔ met + deferred item (vi); v1.1's day-14 placement now rejected option C), the day-14 words re-written without thanks, PQ1 A's cost corrected, AC5 (b) asserts ⛔ thanks; (C2) Task 6.2's "pool adapter over the test's client" would COMMIT the test transaction (`withPariwarScope` runs BEGIN / COMMIT / release) and `apps/jobs` cannot import the domain fixtures ⇒ the live spec moves to `packages/domain/tests/integration/disaster-window/` (rolled-back tx, the AC12 login shape) and the jobs functions get fake-pool unit tests (AC4, TR3, TR10); (C3) the rendered-body test cannot live in `packages/channels` (it cannot import `apps/jobs`; AC6 freezes it) ⇒ `apps/jobs/tests/` with `render` from `@twt/channels`. SHOULD-FIX: DL1 re-ranked — the cycle-open reads the freeze commit's own `disaster_window_id` / `held_claim_ids` (new G21) through ONE new domain read `getCycleFreezeDisasterHold` in the allowlisted `claim/cycle-freeze-read.ts`, ⛔ a re-derivation at `committed_at` (v1.1's A, now B), which also gives PQ2 a truthful option A2 (the continuity line only when the commit held a family back — now the built option); DL8 re-ranked — new C (recommended): build the reads and the stamping with the registries pointing at the everyday keys, the words in a Row 71 follow-up, Row 68 NOT amended — because A ties the first real window to copy approval (ACs carry a [words] split); the receives table is Hindi-first (G6); the Policy meaning is PROPOSED and replaced by the ruling's own entry, ⛔ at Task 0.2; §0's "the Panel's every time" claim (false — `-417` FS8, `-415`) re-grounded on the disclosure; `-584` Q2 (d) = eight ratified lines, ⛔ a rule; `-584` Q3 A's "renewal" restored; Task 0.1's `⛔ STOP` (inverted) → `⭐ STOP`, the header's double negative re-worded; TR6 (DISPLAY, ⛔ subject, carries `{date}`); the wording (one सहयोग, the house noun पूल, "if you are able" on the ask) with notes for Task 0.3; Task 6.1's mock needs a factory and a `beforeEach` default; TR14 (the `alert-published-producers` 15-line pin). LOW: AC1 / N1 use the real Alert paths, a fixed `deps.now`, Alerts from running the child; N2 / AC5 facts per key; both resolver signatures carry `context`; TR15 (the gate scans tracked files — stage first); the `scheduled` window state in AC3 / AC4; `committed_at` null is ⛔ a path (the read is gone); G16's grep restated; the 12-15 note's "14.2 writes the family words" recorded as moved (`-596` item 5); UX Principle #4 scoped to the family and Emotional Goals #3 quoted whole (a calm countdown is ⛔ forbidden — dropping day 13's rests on FR-98); R7(G) is a member's OWN event; 14.1's invariant quoted; the epic's preserved clauses mapped in AC6; the close-of-cycle tone surface named under DL5 B; "decides nothing" costed; Task 8.5 / 8.6 and TR12 / TR13 re-ordered. NEW (found while applying): `twt_service` holds ⛔ grant on `cycle_freeze_commits`, which the jobs already read (G22 — pre-existing; deferred item (v); the commit-row read is proven as superuser, ⛔ under the login shape). THEN one fresh-context re-validate of this rewrite (the whole file + the diff, every new claim re-traced in code): 0 high / 3 medium / 8 low, all the pass's own, ALL applied — the live spec's ROLE STATE (`throttle.spec.ts` leaves the client on `twt_app`: seed first, `RESET ROLE`, the AC12 SAVEPOINT sequence — else leg (b) passes vacuously under RLS); AC9 (d) pointed at Task 8.6 (now sprint-status) → 8.5; a `⭐` that inverted §0's "⛔ the grief context alone"; AC4's stray TR14; DL6's hold is shown by the commit result (`cycle-freeze-held-count`), ⛔ the preview; DL1 B OR C makes A2 unbuildable; "Row 71 (a)–(d)" ⛔ "Row 71 met" under DL8 C (circular); §0's PQ2 consequence line completed; "Row 71" declared a `<ROW>` forecast; G22's "proven" narrowed to the read's logic; Task 6.1's unit file mocks the domain reads. ⛔ Code, ⛔ decision entry, ⛔ Panel note yet. |
+| 1.4 | 2026-12-17 | `bmad-dev-story 14.2` — Tasks 1, 3–8 built and checked (DL8 C: dark by construction): the `DISASTER_MODE_*` registries on the everyday keys; `claim.getCycleFreezeDisasterHold`; ONE allowlisted jobs file `disaster-framing.ts` (the commit-row read for a cycle-open — PQ2 A2; the active-window read at the sweep's `now` for a reminder; any failure ⇒ the everyday words + an alarm); the parent and the sweep stamp `disasterFraming` on every child; the builders REQUIRE it; the gate allowlists the one FILE (legs iii / iv too); the docs' *What members are told during a window* + the banner runbook step; deferred `14.2-D-1`…`D-7` + dated lines on `14.1-R2-W1`, `14.1-CR3-W1`, the 8-8 frame item; the OWED tone-review row (Row 71 (d)). Mutants applied and RED as listed in the Debug Log; two NAMED survivors (MJ9 by design under DL8 C; ML4 → `14.2-D-7`). `ci:local` RED 42 / 43 on admin 5 s timeouts only, then admin alone and the unit job alone GREEN. ⛔ Done: Task 2 / 6.3 (the words — `14-2a`), Task 0.4 (Niyamavali — owed). Status → review. ⛔ Committed. |
 | 1.3 | 2026-12-17 | Task 0 governance (BigDev): DL1–DL10 answered *"all recommended"*; the Hindi read (*"Hindi ok"*); the Panel note written, SENT (*"note sent"*) and RULED the same day — *"by DR and KB / Q1 A, Q2 A2"*. Committed FIRST as `d603a32b` (Decisions `-599` author-commit and `-600` Trustee-ratified, the note unedited); then the records: the note's status + RULED block, roster Row 71 (legs (a), (b) MET; (c) counsel, (d) tone review, (e) the words landed — open) and a dated line on Row 68 (⛔ new leg — DL8 C), sprint row `14-2a-disaster-mode-member-words-switch-on` (`backlog`), ledger `2026-12-17e`. Tasks 0.1–0.3, 0.5, 0.6 [x]; 0.4 (Niyamavali) owed. The PQ heading and the Policy meaning's label say RULED; ⛔ other text changed — the build is the planned PQ1 A / PQ2 A2. ⛔ Code. |

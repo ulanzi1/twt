@@ -145,19 +145,20 @@ export function censorValue(
   }
 }
 
-/** A `req` / `res` value that is a PLAIN object — not a Fastify `Request` / `Reply` (a class instance a serializer reads). */
-function isPlainRequestLike(key: string, value: unknown): boolean {
-  return (
-    (key === 'req' || key === 'res') && value !== null && typeof value === 'object' && isPlainObject(value)
-  );
+/**
+ * A class INSTANCE (a Fastify `Request` / `Reply`): a non-null object that is neither a plain object nor an array. Only such a
+ * value under `req` / `res` is left to a serializer — an array, a string or a plain object there has none (CR2-P40).
+ */
+function isClassInstance(value: unknown): boolean {
+  return value !== null && typeof value === 'object' && !Array.isArray(value) && !isPlainObject(value);
 }
 
 /**
  * The `formatters.log` censor: the top-level object of one log call. Keys a serializer owns are left untouched
  * (the serializer runs next and needs the raw value — Fastify's `req` serializer reads `url` / `ip` through
  * prototype getters). ⚠ `req` / `res` are left ONLY when the value is a class instance: `createLogger` registers no
- * `req` / `res` serializer, so a PLAIN object under them (`{ req: { body: { mobile } } }`) is censored like any other
- * key (CR1-P1). A reserved key is renamed `data_<key>` (CR1-P5). Never throws: a failure writes `{ censorFailed: true }`
+ * `req` / `res` serializer, so a plain object, an array or a string under them is censored like any other key
+ * (CR1-P1, CR2-P40). A reserved key is renamed `data_<key>` (CR1-P5). Never throws: a failure writes `{ censorFailed: true }`
  * (CR1-P2a — a log call must never throw, and an uncensored fallback would leak).
  */
 export function censorLogObject(obj: Record<string, unknown>): Record<string, unknown> {
@@ -169,9 +170,14 @@ export function censorLogObject(obj: Record<string, unknown>): Record<string, un
       const before = obj[key];
       let after: unknown;
       if (isCensoredKey(key)) after = REDACTED;
-      else if (SERIALIZER_OWNED_KEYS.has(key) && !isPlainRequestLike(key, before)) after = before;
+      else if (key === 'req' || key === 'res' ? isClassInstance(before) : SERIALIZER_OWNED_KEYS.has(key)) after = before;
       else after = censorValue(before, 1, seen, budget);
-      const target = RESERVED_LOG_KEYS.has(key) ? `data_${key}` : key;
+      let target = key;
+      if (RESERVED_LOG_KEYS.has(key)) {
+        target = `data_${key}`;
+        // A caller's own `data_<key>` is never overwritten (CR2-P43): prefix again until the name is free.
+        while (Object.prototype.hasOwnProperty.call(obj, target)) target = `data_${target}`;
+      }
       if (after !== before || target !== key) {
         out ??= { ...obj };
         if (target !== key) delete out[key];
@@ -270,10 +276,11 @@ export function serializeError(
     }
     const message = e['message'];
     const stack = e['stack'];
+    // A non-string `message` / `stack` (an object a caller assigned) is free text too: through the censor, ⛔ raw (CR2-P41).
     const out: Record<string, unknown> = {
       type,
-      message: typeof message === 'string' ? scrubFreeText(message) : message,
-      stack: typeof stack === 'string' ? scrubFreeText(stack) : stack,
+      message: typeof message === 'string' ? scrubFreeText(message) : censorValue(message, depth + 1, seen, budget),
+      stack: typeof stack === 'string' ? scrubFreeText(stack) : censorValue(stack, depth + 1, seen, budget),
     };
     const code = e['code'];
     if (typeof code === 'string' || typeof code === 'number') out['code'] = code;

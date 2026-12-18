@@ -7,6 +7,7 @@ import { pino, type DestinationStream, type Logger as PinoLogger, type LoggerOpt
 import {
   censorBindings,
   censorLogObject,
+  censorValue,
   errorTypeName,
   errSerializer,
   isErrorLike,
@@ -74,24 +75,36 @@ function contextMixin(
  * `proto.js` `write`) — bypassing every serializer. Supply the error's TYPE as the message instead (DL4 A).
  */
 function logMethod(this: PinoLogger, rawArgs: unknown[], method: (...a: unknown[]) => void): void {
-  // The message string (and any format argument) is free text no key censor sees — Drizzle's failed-query text is cut (D1).
-  const args = rawArgs.map((a) => (typeof a === 'string' ? scrubFreeText(a) : a));
-  const [first, second] = args;
-  if (typeof second !== 'string') {
-    if (isErrorLike(first)) {
-      method.apply(this, [{ err: first }, errorTypeName(first), ...args.slice(1)]);
-      return;
-    }
-    if (first !== null && typeof first === 'object') {
-      const obj = first as Record<string, unknown>;
-      const nested = isErrorLike(obj['err']) ? obj['err'] : isErrorLike(obj['error']) ? obj['error'] : undefined;
-      if (nested !== undefined && obj['msg'] === undefined) {
-        method.apply(this, [first, errorTypeName(nested), ...args.slice(1)]);
+  // A log call must never throw (CR2-P44): a hostile getter or a revoked Proxy under the arguments writes `{ censorFailed: true }`.
+  try {
+    // The message string is free text no key censor sees — Drizzle's failed-query text is cut (D1). So is every FORMAT argument:
+    // pino expands `%s` / `%j` / `%o` AFTER this hook, so an object or an error passed as a format argument is censored here, ⛔
+    // left for pino to stringify into `msg` (CR2-P39). Format arguments start after the message string.
+    const formatFrom = typeof rawArgs[0] === 'string' ? 1 : 2;
+    const args = rawArgs.map((a, i) => (typeof a === 'string' ? scrubFreeText(a) : i >= formatFrom ? censorValue(a) : a));
+    const [first, second] = args;
+    if (typeof second !== 'string') {
+      if (isErrorLike(first)) {
+        method.apply(this, [{ err: first }, errorTypeName(first), ...args.slice(1)]);
         return;
       }
+      if (first !== null && typeof first === 'object') {
+        const obj = first as Record<string, unknown>;
+        const nested = isErrorLike(obj['err']) ? obj['err'] : isErrorLike(obj['error']) ? obj['error'] : undefined;
+        if (nested !== undefined && obj['msg'] === undefined) {
+          method.apply(this, [first, errorTypeName(nested), ...args.slice(1)]);
+          return;
+        }
+      }
+    }
+    method.apply(this, args);
+  } catch {
+    try {
+      method.call(this, { censorFailed: true });
+    } catch {
+      // nothing more can be done — and a log call must not throw
     }
   }
-  method.apply(this, args);
 }
 
 export function createLogger(options: CreateLoggerOptions): Logger {

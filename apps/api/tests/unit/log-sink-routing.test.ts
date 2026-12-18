@@ -38,7 +38,13 @@ function sources(dir: string): string[] {
     for (const name of readdirSync(d)) {
       if (name === 'node_modules') continue;
       const full = path.join(d, name);
-      if (statSync(full).isDirectory()) walk(full);
+      let isDir: boolean;
+      try {
+        isDir = statSync(full).isDirectory();
+      } catch {
+        continue; // a dangling symlink must not fail the suite (CR2-P46)
+      }
+      if (isDir) walk(full);
       else if (/\.(ts|tsx|mts)$/.test(name) && !/\.(test|spec)\./.test(name)) out.push(full);
     }
   };
@@ -103,6 +109,9 @@ describe('infra/gcp/logging.tf — the log sink routes every logger line (Decisi
   });
 
   it('the buckets are pinned to asia-south1 by a precondition (CR1-P35)', () => {
-    expect((tf.match(/condition\s*=\s*var\.region == "asia-south1"/g) ?? []).length).toBe(2);
+    // One precondition per bucket RESOURCE block (a third bucket without one fails — CR2-P46), ⛔ a hard-coded 2.
+    const buckets = tf.match(/resource "google_logging_project_bucket_config" "[^"]+" \{[\s\S]*?\n\}/g) ?? [];
+    expect(buckets.length).toBeGreaterThanOrEqual(2);
+    for (const b of buckets) expect(b).toMatch(/condition\s*=\s*var\.region == "asia-south1"/);
   });
 });

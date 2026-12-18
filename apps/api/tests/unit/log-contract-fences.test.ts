@@ -7,6 +7,7 @@
 //   (2) `new PgBoss(` appears ONLY in `packages/queue/src` — `createQueueClient` binds every `work` handler to a log context
 //       (`bindWorkLogContext`); an instance built elsewhere would run its handlers with no `queue` / `jobId` on their lines.
 //
+//   (4) no log call carries a TOP-LEVEL `message:` key — the Ops Agent copies `msg` over `jsonPayload.message` (CR2-P42).
 //   (3) `Fastify({ logger: … })` never appears in `apps/*/src` — `logger: true` / `logger: {…}` makes Fastify build its OWN pino with no
 //       censor, no `severity`, no bound request id; the API passes `loggerInstance` (code review CR1-P24).
 //
@@ -152,7 +153,10 @@ export function fastifyOwnLoggers(fileName: string, text: string): number {
       const opts = node.arguments[0];
       if (opts !== undefined && ts.isObjectLiteralExpression(opts)) {
         for (const prop of opts.properties) {
-          if ((ts.isPropertyAssignment(prop) || ts.isShorthandPropertyAssignment(prop)) && prop.name.getText(sf) === 'logger') hits++;
+          // A quoted key (`'logger': true`) is the same key — `getText` would include the quotes (CR2-P46).
+          const name = prop.name;
+          const keyText = name !== undefined && (ts.isIdentifier(name) || ts.isStringLiteralLike(name)) ? name.text : undefined;
+          if ((ts.isPropertyAssignment(prop) || ts.isShorthandPropertyAssignment(prop)) && keyText === 'logger') hits++;
         }
       }
     }
@@ -258,8 +262,45 @@ describe('fence 3 — no Fastify({ logger }) in apps/*/src (Story 14.7a, AC1 —
     ["import F from 'fastify';\nconst logger = x;\nconst app = F({ logger });", 1],
     ["import Fastify from 'fastify';\nconst app = Fastify({ loggerInstance: log });", 0],
     ["import Fastify from 'fastify';\nconst app = Fastify({ trustProxy: true });", 0],
+    ["import Fastify from 'fastify';\nconst app = Fastify({ 'logger': true });", 1],
     ["const app = Other({ logger: true });", 0],
   ])('planted %s ⇒ %i hit', (src, n) => {
     expect(fastifyOwnLoggers('apps/api/src/planted.ts', src)).toBe(n);
+  });
+});
+
+/** Every `<x>.trace|debug|info|warn|error|fatal({ …, message: … })` — a log call with a top-level `message` key. */
+export function logCallsWithMessageKey(fileName: string, text: string): number {
+  if (!/\.(ts|tsx|mts|cts)$/.test(fileName)) return 0;
+  const sf = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true);
+  let hits = 0;
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && /^(trace|debug|info|warn|error|fatal)$/.test(node.expression.name.text)) {
+      const first = node.arguments[0];
+      if (first !== undefined && ts.isObjectLiteralExpression(first)) {
+        for (const prop of first.properties) {
+          const name = prop.name;
+          if (name !== undefined && (ts.isIdentifier(name) || ts.isStringLiteralLike(name)) && name.text === 'message') hits++;
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return hits;
+}
+
+describe('fence 4 — no log call carries a top-level `message:` key (CR2-P42)', () => {
+  it('⛔ a `message` field — the Ops Agent copies `msg` over `jsonPayload.message`, so the field would be lost in Cloud Logging (use `detail`)', () => {
+    expect([...hitsOf(logCallsWithMessageKey).keys()]).toEqual([]);
+  });
+
+  it.each([
+    ["getLogger().warn({ component: 'x', message: err.message }, 'm');", 1],
+    ["log.error({ 'message': 1 }, 'm');", 1],
+    ["getLogger().warn({ component: 'x', detail: err.message }, 'm');", 0],
+    ["getLogger().warn('m', { message: 1 });", 0],
+  ])('planted %s ⇒ %i hit', (src, n) => {
+    expect(logCallsWithMessageKey('apps/api/src/planted.ts', src)).toBe(n);
   });
 });

@@ -5,6 +5,7 @@
 // The Fastify instance below is built with `fastifyLoggerOptions` — the SAME function `buildServer` spreads — so this suite
 // and the server cannot drift apart.
 
+import { readFileSync } from 'node:fs';
 import { Writable } from 'node:stream';
 
 import { captureLogger, getLogger, REDACTED, setProcessLogger } from '@twt/logger';
@@ -252,5 +253,14 @@ describe('the dev step-up stub never writes the code unless asked (CR1-P18 — p
       restore();
     }
     expect(cap.lines()[0]).toMatchObject({ devCode: 'SENTINEL-otp-123456' });
+  });
+});
+
+describe('buildServer swaps the process logger only through installTestProcessLogger (CR2-P48)', () => {
+  const server = readFileSync(new URL('../../src/server.ts', import.meta.url), 'utf-8');
+
+  it('the call site uses the LIFO-safe helper — ⛔ a bare setProcessLogger (the helper is proven above, the call site here)', () => {
+    expect(server).toMatch(/restoreProcessLogger = installTestProcessLogger\(logger\);/);
+    expect(server).not.toMatch(/\bsetProcessLogger\(/);
   });
 });

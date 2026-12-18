@@ -280,7 +280,7 @@ variable "host_other_log_retention_days" {
 }
 
 variable "dokploy_host_instance_id" {
-  description = "Numeric instance id of the Dokploy GCE VM — narrows the sinks / exclusion to it. null ⇒ every gce_instance in the project. A wrong or stale id (a rebuilt VM gets a new one) sends the host's lines to the global _Default bucket: re-run the runbook's check 5 after any VM change."
+  description = "Numeric instance id of the Dokploy GCE VM — narrows the sinks / exclusion to it. null ⇒ every gce_instance in the project — and then every VM's lines without a TWT logClass are stored nowhere too (Decision -611): set it. A wrong or stale id (a rebuilt VM gets a new one) sends the host's lines to the global _Default bucket: re-run the runbook's check 5 after any VM change."
   type        = string
   default     = null
 

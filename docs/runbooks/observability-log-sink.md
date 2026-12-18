@@ -51,13 +51,17 @@
 2. **Wait until every sink is live.** Sinks and exclusions each take a few minutes to apply. The exclusion is created last
    (`depends_on`), but confirm in Logs Router (or `gcloud logging sinks list`) that all four `twt-<env>-logs-*` sinks are
    present **before** starting the agent: a line that arrives while the exclusion is live and a sink is not is dropped.
-3. **Ops Agent.** On the VM: install Google's Ops Agent (Google's install script for Linux VMs). Confirm the Docker
+3. **Redeploy FIRST.** Redeploy the stack so the containers start with the `logging:` block (Docker applies log options to NEW
+   containers only). This comes BEFORE the agent on purpose: a new container has a new, empty log file, so the agent starts with
+   no history to re-ingest — a first install over old json-file files would read them from the start (the files receiver reads
+   from the head) and, if the timestamp mapping were wrong, stamp them as "now" for another 30 days. (`admin` and the host's other
+   containers keep their old files; their lines carry no `logClass` and are not stored, `-611`.)
+4. **Ops Agent.** On the VM: install Google's Ops Agent (Google's install script for Linux VMs). Confirm the Docker
    json-file path: `ls /var/lib/docker/containers/*/*-json.log` lists one file per container. Copy
    `infra/dokploy/ops-agent.yaml` to `/etc/google-cloud-ops-agent/config.yaml`; restart the agent
    (`sudo systemctl restart google-cloud-ops-agent`) and confirm the services are running
-   (`sudo systemctl status 'google-cloud-ops-agent*'`). Read the agent's own log for a configuration error on restart.
-4. **Redeploy** the stack so the containers start with the `logging:` block (Docker applies log options to NEW containers
-   only).
+   (`sudo systemctl status 'google-cloud-ops-agent*'`). Read the agent's own log for a configuration error on restart; check 2
+   below is what proves the config parsed the app's JSON.
 5. **After any VM change** (a rebuild, a replacement, a new instance id): update `dokploy_host_instance_id`, re-apply, and
    re-run check 5. The sinks and the exclusion filter on the instance id; a stale id makes them stop matching together and the
    host's lines then land in the global `_Default` bucket.
@@ -117,4 +121,5 @@ wording (fill the brackets): *"YYYY-MM-DD (g) EVIDENCE: production log sink Clou
 | Date | Change |
 |---|---|
 | 2026-12-18 | Created by Story 14.7a (authored, not executed). |
+| 2026-12-18 | Story 14.7a code review, round 2 — the order: REDEPLOY first (step 3), THEN the agent (step 4), so a first install has no container history to re-ingest. |
 | 2026-12-18 | Story 14.7a code review, round 1, chunk 4 — Decision `-611` (what the sink stores) and the review's runbook patches: the real health route (`/api/v1/_meta/health`); access scopes, the metrics-pipeline role and a minimum agent version; "wait until every sink is live" before the agent; re-check after a VM change; the time check; checks 5–7 marked recommended (not part of the `-608` evidence line); the 7-day bucket-delete trap in the rollback; plain words in place of the record register's glyphs. |

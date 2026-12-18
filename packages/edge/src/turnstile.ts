@@ -132,9 +132,9 @@ export interface CloudflareTurnstileOptions {
 const DEFAULT_TIMEOUT_MS = 5000;
 
 function defaultOnError(err: { code?: string; message: string }): void {
-  // `message` is our own transport text (a timeout, a DNS / TLS failure, `siteverify returned 502`): the hook never receives
+  // `detail` (⛔ `message`: the Ops Agent copies `msg` over `jsonPayload.message`, CR2-P42) is our own transport text (a timeout, a DNS / TLS failure, `siteverify returned 502`): the hook never receives
   // the token or the secret (CR1-P12 — without it every failure is one `code` line).
-  getLogger().warn({ component: 'edge', code: err.code ?? 'NO_CODE', message: err.message }, 'turnstile siteverify failure');
+  getLogger().warn({ component: 'edge', code: err.code ?? 'NO_CODE', detail: err.message }, 'turnstile siteverify failure');
 }
 
 /**

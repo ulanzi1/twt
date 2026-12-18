@@ -151,15 +151,18 @@ describe('Story 14.7a — the SERVER preset bans raw console in deployed paths (
     expect(consoleErrors(await lintServer(rel, path.join(repoRoot, 'packages/domain'))).length).toBeGreaterThan(0);
   });
 
+  // The value-form legs name the SPECIFIC rule (CR2-P45): `no-console` reports member access only, so a leg that merely counts "any
+  // console error" passes even with the new rules deleted.
   it.each([
-    ['log: console as a value', "export const sink = { log: console };\n"],
-    ['const c = console', "const c = console;\nc.log('x');\n"],
-    ['destructuring', "const { warn } = console;\nwarn('x');\n"],
-    ['globalThis.console', "globalThis.console.log('x');\n"],
-    ["console['log']", "console['log']('x');\n"],
-  ])('bans console as a VALUE in a deployed path: %s (CR1-P22)', async (_n, code) => {
+    ['log: console as a value', "export const sink = { log: console };\n", 'no-restricted-globals'],
+    ['const c = console', "const c = console;\nc.log('x');\n", 'no-restricted-globals'],
+    ['destructuring', "const { warn } = console;\nwarn('x');\n", 'no-restricted-globals'],
+    ['globalThis.console', "globalThis.console.log('x');\n", 'no-restricted-properties'],
+    ['global.console', "global.console.log('x');\n", 'no-restricted-properties'],
+    ["console['log']", "console['log']('x');\n", 'no-restricted-globals'],
+  ])('bans console as a VALUE in a deployed path: %s (CR1-P22, CR2-P45)', async (_n, code, rule) => {
     const cwd = path.join(repoRoot, 'apps/jobs');
-    expect(consoleErrors(await lint(code, 'src/scheduler/x.ts', cwd, serverConfig)).length).toBeGreaterThan(0);
+    expect(ruleIds(await lint(code, 'src/scheduler/x.ts', cwd, serverConfig), rule).length).toBeGreaterThan(0);
     // and the carve-outs still silence the value forms
     expect(consoleErrors(await lint(code, 'tests/x.ts', cwd, serverConfig))).toHaveLength(0);
   });

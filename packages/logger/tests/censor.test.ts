@@ -365,3 +365,72 @@ describe("Drizzle's failed-query text is scrubbed wherever the logger writes fre
     expect(input).toEqual(snapshot);
   });
 });
+
+// ─── Review 14.7a round 2 (the patches) ────────────────────────────────────────────────────────────────────
+
+describe('format arguments are censored BEFORE pino formats them (CR2-P39)', () => {
+  it('%s with an error, %s with a string, %j with an object, a merge object + format args: ⛔ the SQL, the params, the mobile', () => {
+    const cap = captureLogger();
+    const drizzleErr = realDrizzleError('SENTINEL-fmt');
+    cap.logger.warn('job failed: %s', drizzleErr);
+    cap.logger.warn('job failed: %s', String(drizzleErr));
+    cap.logger.warn('payload %j', { mobile: 'SENTINEL-fmt-mobile', claimId: 'KEPT-fmt' });
+    (cap.logger.warn as (...a: unknown[]) => void)({ component: 'x' }, 'merge %j and %s', { email: 'SENTINEL-fmt-email' }, drizzleErr.message);
+    expect(cap.text()).not.toContain('SENTINEL-fmt');
+    expect(cap.text()).not.toContain('insert into');
+    const lines = cap.lines();
+    expect(lines).toHaveLength(4);
+    expect(String(lines[2]?.msg)).toContain('KEPT-fmt'); // control: a non-listed key in a %j argument IS written
+    expect(String(lines[2]?.msg)).toContain(REDACTED);
+  });
+
+  it('CONTROL: an ordinary format string is written as before', () => {
+    const cap = captureLogger();
+    cap.logger.info('pool %s took %d ms', 'p-1', 42);
+    expect(cap.lines()[0]?.msg).toBe('pool p-1 took 42 ms');
+  });
+});
+
+describe('req / res that are NOT a class instance are censored (CR2-P40)', () => {
+  it('an array and a string under req / res, ⛔ the mobile and the SQL', () => {
+    const cap = captureLogger();
+    cap.logger.warn({ req: [{ mobile: 'SENTINEL-arr' }, { claimId: 'KEPT-arr' }] }, 'array');
+    cap.logger.warn({ res: 'Failed query: select 1\nparams: SENTINEL-str' }, 'string');
+    expect(cap.text()).not.toContain('SENTINEL-');
+    expect(cap.lines()[0]).toMatchObject({ req: [{ mobile: REDACTED }, { claimId: 'KEPT-arr' }] });
+  });
+});
+
+describe('a non-string error message / stack is censored (CR2-P41)', () => {
+  it('an object assigned as message, an array as stack', () => {
+    const cap = captureLogger();
+    const err = Object.assign(new Error('x'), { message: { a: 'Failed query: S', mobile: 'SENTINEL-msgobj', claimId: 'KEPT-msgobj' }, stack: ['Failed query: SENTINEL-stackarr'] });
+    cap.logger.error({ err }, 'odd error');
+    expect(cap.text()).not.toContain('SENTINEL-');
+    expect((cap.lines()[0]?.['err'] as { message: { claimId: string } }).message.claimId).toBe('KEPT-msgobj');
+  });
+});
+
+describe('the data_<key> rename never overwrites a caller key (CR2-P43)', () => {
+  it('{ severity, data_severity } keeps BOTH values', () => {
+    const cap = captureLogger();
+    cap.logger.info({ severity: 'b', data_severity: 'a' }, 'collide');
+    expect(cap.lines()[0]).toMatchObject({ severity: 'INFO', data_severity: 'a', data_data_severity: 'b' });
+  });
+});
+
+describe('a log call never throws, even from the hook that precedes the censor (CR2-P44)', () => {
+  it('a revoked Proxy as the first argument, and a getter that throws under err', () => {
+    const cap = captureLogger();
+    const { proxy, revoke } = Proxy.revocable({}, {});
+    revoke();
+    expect(() => (cap.logger.error as (...a: unknown[]) => void).call(cap.logger, proxy, 'x')).not.toThrow();
+    const hostile = {
+      get err(): never {
+        throw new Error('getter boom');
+      },
+    };
+    expect(() => cap.logger.error(hostile, 'y')).not.toThrow();
+    expect(cap.lines()).toEqual([expect.objectContaining({ censorFailed: true }), expect.objectContaining({ censorFailed: true })]);
+  });
+});

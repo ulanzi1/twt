@@ -164,6 +164,8 @@ export const JOBS_CLI_CARVE_OUTS = [
   'src/sms-otp-preflight-cli.ts',
 ];
 
+// ⚠ Still open (CR2-P45, deferred-work 14.7a-CR1-W13): `import console from 'node:console'` and an alias of `globalThis` (`const g = globalThis;
+// g.console.log(…)`) pass; a `no-restricted-imports` entry would REPLACE the base config's (flat-config rule options do not merge).
 const CONSOLE_VALUE_MESSAGE =
   "⛔ `console` in a deployed path — log through `@twt/logger` (`getLogger()`). Passing `console` as a value (`log: console`, `const c = console`, `globalThis.console`) is the same ban as `console.x()` (Story 14.7a, G7).";
 
@@ -174,6 +176,7 @@ const CONSOLE_RULES_ON = {
   'no-restricted-properties': [
     'error',
     { object: 'globalThis', property: 'console', message: CONSOLE_VALUE_MESSAGE },
+    { object: 'global', property: 'console', message: CONSOLE_VALUE_MESSAGE },
   ],
 };
 const CONSOLE_RULES_OFF = {

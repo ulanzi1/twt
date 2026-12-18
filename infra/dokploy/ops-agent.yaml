@@ -5,7 +5,7 @@
 # (Trustee-ratified, option A — no lawyer needed, on the facts as put: asia-south1, 30 days, no names / mobiles / Aadhaar).
 # What the sinks STORE is Decision `-611`: only lines @twt/logger wrote; a line with no `logClass` is stored nowhere.
 #
-# Sources re-read 2026-12-18 (TR9 — ⛔ written from memory):
+# Sources re-read 2026-12-18 (TR9 — not written from memory):
 #   - https://docs.cloud.google.com/logging/docs/agent/ops-agent/configuration — `files` receiver (`include_paths`,
 #     `record_log_file_path`, `*` wildcards); `parse_json` "parses the input JSON into the `jsonPayload` field"; the files
 #     receiver puts each line in `jsonPayload.message`; `modify_fields` with `severity: move_from: jsonPayload.severity`
@@ -26,12 +26,12 @@
 #      with `NOT` and `:` in its filter subset — could drop such a line on the VM; it is NOT used here: `-611` item 3 (a).)
 #   3. `lift_severity` — `jsonPayload.severity` ⇒ the LogEntry's severity (Cloud Logging honours a payload `severity`
 #      automatically only on GKE / Cloud Run / App Engine).
-# Routing is by `jsonPayload.logClass` in the Cloud Logging sinks (infra/gcp/logging.tf) — ⛔ a label rewrite here.
+# Routing is by `jsonPayload.logClass` in the Cloud Logging sinks (infra/gcp/logging.tf) — no label rewrite is needed here.
 #
 # ⚠ Verify on the host before relying on it (the docs read do not state it): Docker's json-file path is
 # /var/lib/docker/containers/<id>/<id>-json.log. The agent's default syslog / metrics pipelines are kept (a user config adds to
 # them): the VM's own syslog has no `logClass`, so it is not stored by the sinks (Decision `-611`).
-# ⚠ `parse_json.field` (used by `app_json`) is in the agent's SOURCE (confgenerator/logging_processors.go), ⛔ in the public
+# ⚠ `parse_json.field` (used by `app_json`) is in the agent's SOURCE (confgenerator/logging_processors.go), NOT in the public
 # configuration page, which documents only `time_key` and `time_format` for `parse_json`. The runbook names a minimum agent
 # version and says how to prove the config before relying on it (check 2: the line carries `jsonPayload.logClass`).
 # ⚠ The timestamp (CR1-P32): without `time_key` the entry is stamped with the agent's READ time, and the files receiver reads
@@ -60,6 +60,8 @@ logging:
         severity:
           move_from: jsonPayload.severity
         # Logs Explorer's summary line reads `jsonPayload.message`; the logger writes `msg` (pino) — copied, the original kept.
+        # ⚠ This OVERWRITES any `message` field a log call carries: no call may use a top-level `message:` key (use `detail`) — a
+        # source pin in apps/api/tests/unit/log-contract-fences.test.ts (fence 4) fails on one (CR2-P42).
         jsonPayload.message:
           copy_from: jsonPayload.msg
   service:

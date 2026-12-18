@@ -159,7 +159,7 @@ describe('the DEFAULT onError (Story 14.7a CR1-P12)', () => {
         msg: 'turnstile siteverify failure',
         component: 'edge',
         code: 'ENOTFOUND',
-        message: 'getaddrinfo ENOTFOUND challenges.cloudflare.com',
+        detail: 'getaddrinfo ENOTFOUND challenges.cloudflare.com',
       }),
     ]);
     expect(cap.text()).not.toContain('SENTINEL-token');

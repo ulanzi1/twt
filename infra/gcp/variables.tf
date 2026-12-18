@@ -254,7 +254,7 @@ variable "log_sink_project_id" {
 }
 
 variable "app_log_retention_days" {
-  description = "Retention (days) per TWT log class — DL8 A: 30 each, inside roster Row 62 (c)'s 90-day ceiling (a member id with a module id)."
+  description = "Retention (days) per TWT log class — DL8 A: 30 each. Decision -610 was ruled at 30 days: setting 31-90 goes back to the Trustee Panel. 90 is roster Row 62 (c)'s ceiling (a member id with a module id), not a permission."
   type        = map(number)
   default = {
     api    = 30
@@ -264,12 +264,12 @@ variable "app_log_retention_days" {
 
   validation {
     condition     = alltrue([for k in ["api", "jobs", "public"] : contains(keys(var.app_log_retention_days), k)]) && alltrue([for d in values(var.app_log_retention_days) : d >= 1 && d <= 90])
-    error_message = "app_log_retention_days must set api, jobs and public, each 1–90 days (roster Row 62 (c): ⛔ over 90)."
+    error_message = "app_log_retention_days must set api, jobs and public, each 1-90 days (roster Row 62 (c): never over 90). Decision -610 was ruled at 30: anything above 30 goes back to the Trustee Panel first."
   }
 }
 
 variable "host_other_log_retention_days" {
-  description = "Retention (days) of the catch-all bucket (every other line from the Dokploy host). ≤ 90 (Row 62 (c))."
+  description = "Retention (days) of the catch-all bucket (lines @twt/logger wrote under a log class other than api / jobs / public). Decision -610 was ruled at 30 days: above 30 goes back to the Trustee Panel. At most 90 (Row 62 (c))."
   type        = number
   default     = 30
 
@@ -280,9 +280,14 @@ variable "host_other_log_retention_days" {
 }
 
 variable "dokploy_host_instance_id" {
-  description = "Numeric instance id of the Dokploy GCE VM — narrows the sinks / exclusion to it. null ⇒ every gce_instance in the project."
+  description = "Numeric instance id of the Dokploy GCE VM — narrows the sinks / exclusion to it. null ⇒ every gce_instance in the project. A wrong or stale id (a rebuilt VM gets a new one) sends the host's lines to the global _Default bucket: re-run the runbook's check 5 after any VM change."
   type        = string
   default     = null
+
+  validation {
+    condition     = var.dokploy_host_instance_id == null || can(regex("^[0-9]+$", var.dokploy_host_instance_id))
+    error_message = "dokploy_host_instance_id must be the numeric GCE instance id (digits only), or null."
+  }
 }
 
 variable "dokploy_host_service_account_email" {

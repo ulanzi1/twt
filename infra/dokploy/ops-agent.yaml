@@ -1,8 +1,9 @@
 # Google Cloud Ops Agent — logging config for the Dokploy host (Story 14.7a; ADR-0050 contract 1.5; `-609` DL7 A).
-# AUTHORED, ⛔ installed by the dev agent (N6). The operator installs the Ops Agent on the Dokploy GCE VM (asia-south1,
+# AUTHORED, NOT installed by the dev agent (N6). The operator installs the Ops Agent on the Dokploy GCE VM (asia-south1,
 # `-609` item 1) and copies this file to /etc/google-cloud-ops-agent/config.yaml, then restarts the agent
-# (docs/runbooks/observability-log-sink.md). ⚠ The install waits on the Panel's ruling on the 14.7-CR1-W4 note (`-609` item 13).
-# ⇒ RULED 2026-12-18 (Decision `-610`, option A): no lawyer needed; the wait is discharged.
+# (docs/runbooks/observability-log-sink.md). The Panel's question on Google's log store is RULED: Decision `-610`
+# (Trustee-ratified, option A — no lawyer needed, on the facts as put: asia-south1, 30 days, no names / mobiles / Aadhaar).
+# What the sinks STORE is Decision `-611`: only lines @twt/logger wrote; a line with no `logClass` is stored nowhere.
 #
 # Sources re-read 2026-12-18 (TR9 — ⛔ written from memory):
 #   - https://docs.cloud.google.com/logging/docs/agent/ops-agent/configuration — `files` receiver (`include_paths`,
@@ -19,15 +20,24 @@
 #   1. `docker_json` — parse the Docker wrapper (`jsonPayload.message`) ⇒ jsonPayload { log, stream, time }.
 #   2. `app_json` — parse `jsonPayload.log` (the app's own @twt/logger line) ⇒ its keys merge into jsonPayload
 #      (level, severity, time, service, logClass, requestId, msg, …). A container line that is NOT JSON (Traefik's access
-#      log, a crash trace) fails this parse and keeps `jsonPayload.log` as text — it has no `logClass`, so it is routed to
-#      the regional catch-all bucket (infra/gcp/logging.tf).
+#      log, a crash trace) fails this parse and keeps `jsonPayload.log` as text — it has no `logClass`, so it matches NO sink
+#      (infra/gcp/logging.tf, Decision `-611`): it is not stored in Cloud Logging and stays in the host's local json-file.
+#      (It still reaches Google's ingestion first. The agent's `exclude_logs` processor — documented since Ops Agent 2.9.0,
+#      with `NOT` and `:` in its filter subset — could drop such a line on the VM; it is NOT used here: `-611` item 3 (a).)
 #   3. `lift_severity` — `jsonPayload.severity` ⇒ the LogEntry's severity (Cloud Logging honours a payload `severity`
 #      automatically only on GKE / Cloud Run / App Engine).
 # Routing is by `jsonPayload.logClass` in the Cloud Logging sinks (infra/gcp/logging.tf) — ⛔ a label rewrite here.
 #
 # ⚠ Verify on the host before relying on it (the docs read do not state it): Docker's json-file path is
-# /var/lib/docker/containers/<id>/<id>-json.log, and the default syslog pipeline below is kept on purpose (the VM's own
-# syslog lands in the catch-all bucket too).
+# /var/lib/docker/containers/<id>/<id>-json.log. The agent's default syslog / metrics pipelines are kept (a user config adds to
+# them): the VM's own syslog has no `logClass`, so it is not stored by the sinks (Decision `-611`).
+# ⚠ `parse_json.field` (used by `app_json`) is in the agent's SOURCE (confgenerator/logging_processors.go), ⛔ in the public
+# configuration page, which documents only `time_key` and `time_format` for `parse_json`. The runbook names a minimum agent
+# version and says how to prove the config before relying on it (check 2: the line carries `jsonPayload.logClass`).
+# ⚠ The timestamp (CR1-P32): without `time_key` the entry is stamped with the agent's READ time, and the files receiver reads
+# from the head — a host with json-file history would be re-ingested as "now" and kept a fresh 30 days. `docker_json` therefore
+# takes Docker's own `time` as the entry timestamp (the format string is the documented parse_json example; the runbook's
+# check 3 compares an entry's timestamp with its line's own `time`).
 
 logging:
   receivers:
@@ -39,6 +49,8 @@ logging:
   processors:
     docker_json:
       type: parse_json
+      time_key: time
+      time_format: "%Y-%m-%dT%H:%M:%S.%L%Z"
     app_json:
       type: parse_json
       field: jsonPayload.log
@@ -47,6 +59,9 @@ logging:
       fields:
         severity:
           move_from: jsonPayload.severity
+        # Logs Explorer's summary line reads `jsonPayload.message`; the logger writes `msg` (pino) — copied, the original kept.
+        jsonPayload.message:
+          copy_from: jsonPayload.msg
   service:
     pipelines:
       twt_containers:

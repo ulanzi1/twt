@@ -17,7 +17,9 @@ COPY packages/eslint-config-twt/package.json ./packages/eslint-config-twt/
 COPY packages/tokens/package.json ./packages/tokens/
 COPY packages/i18n/package.json ./packages/i18n/
 COPY packages/domain/package.json ./packages/domain/
-# Story 14.7a: @twt/logger (a runtime dependency of domain, queue, channels, edge and the app) — so `--frozen-lockfile` resolves.
+# Story 14.7a: @twt/logger (a runtime dependency of domain, queue, channels, edge and the app) — its manifest makes it a workspace
+# project at install time. (pnpm skips an importer whose manifest is absent, so `--frozen-lockfile` passes without this line; it is
+# here so the install matches the lockfile's importers.)
 COPY packages/logger/package.json ./packages/logger/
 COPY packages/contracts/package.json ./packages/contracts/
 COPY packages/api-client/package.json ./packages/api-client/

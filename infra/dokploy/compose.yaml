@@ -14,7 +14,8 @@ services:
     image: ${AR_BASE}/api:${IMAGE_TAG}
     restart: unless-stopped
     # Story 14.7a (ADR-0050 contract 1.5; `-609` DL7 A): Docker's json-file driver, size-rotated — `docker logs` and the
-    # Dokploy log view keep working; the Ops Agent on the VM tails these files into Cloud Logging (infra/dokploy/ops-agent.yaml).
+    # Dokploy log view keep working; the Ops Agent on the VM tails these files, and the sinks store the lines the TWT logger wrote
+    # (infra/dokploy/ops-agent.yaml, infra/gcp/logging.tf, Decision `-611`). The host-local copy is rotated by SIZE only (14.7a-CR1-W10).
     logging:
       driver: json-file
       options:
@@ -61,6 +62,14 @@ services:
   admin:
     image: ${AR_BASE}/admin:${IMAGE_TAG}
     restart: unless-stopped
+    # Story 14.7a (code review CR1-P33): the same size-rotated json-file driver as the TWT servers — Docker's default is
+    # UNLIMITED and the Ops Agent reads every container's file. `admin` writes no `logClass`, so none of its lines is STORED in
+    # Cloud Logging (Decision `-611`); this only bounds the host-local copy (by SIZE — there is no age limit: 14.7a-CR1-W10).
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
     labels:
       - "traefik.http.routers.twt-admin.rule=PathPrefix(`/admin`)"
 
@@ -70,7 +79,8 @@ services:
     # Worker — no ingress route. Runs the pg-boss queue (audit-integrity cron,
     # off-site mirror, idempotency vacuum).
     # Story 14.7a (ADR-0050 contract 1.5; `-609` DL7 A): Docker's json-file driver, size-rotated — `docker logs` and the
-    # Dokploy log view keep working; the Ops Agent on the VM tails these files into Cloud Logging (infra/dokploy/ops-agent.yaml).
+    # Dokploy log view keep working; the Ops Agent on the VM tails these files, and the sinks store the lines the TWT logger wrote
+    # (infra/dokploy/ops-agent.yaml, infra/gcp/logging.tf, Decision `-611`). The host-local copy is rotated by SIZE only (14.7a-CR1-W10).
     logging:
       driver: json-file
       options:
@@ -106,7 +116,8 @@ services:
     # ⚠ This service's own DATABASE_URL / PUBLIC_API_ORIGIN are still ⛔ not wired here — a deferred-work item,
     # outside 6.30. Values: roster Row 29 (a) / (c).
     # Story 14.7a (ADR-0050 contract 1.5; `-609` DL7 A): Docker's json-file driver, size-rotated — `docker logs` and the
-    # Dokploy log view keep working; the Ops Agent on the VM tails these files into Cloud Logging (infra/dokploy/ops-agent.yaml).
+    # Dokploy log view keep working; the Ops Agent on the VM tails these files, and the sinks store the lines the TWT logger wrote
+    # (infra/dokploy/ops-agent.yaml, infra/gcp/logging.tf, Decision `-611`). The host-local copy is rotated by SIZE only (14.7a-CR1-W10).
     logging:
       driver: json-file
       options:

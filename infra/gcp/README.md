@@ -216,12 +216,16 @@ absent from the dev environment. See `docs/runbooks/deploy.md` for the full runb
 ## Application log sink (Story 14.7a — ADR-0050 contract 1.5)
 
 `logging.tf`: one regional (`asia-south1`) Cloud Logging bucket per TWT log class (`api`, `jobs`, `public` — the
-`logClass` field `@twt/logger` writes on every line), a regional catch-all for every other line from the Dokploy host,
-one sink per bucket routing on `jsonPayload.logClass`, and a project exclusion keeping the host's lines out of the
-global `_Default` bucket (data residency). Retention 30 days per class (`app_log_retention_days`, validated ≤ 90 —
-roster Row 62 (c)). The lines reach Cloud Logging through Google's Ops Agent on the Dokploy GCE VM
+`logClass` field `@twt/logger` writes on every line), a regional catch-all for lines the logger wrote under any OTHER
+class (`unbound`, a future service), one sink per bucket routing on `jsonPayload.logClass`, and a project exclusion keeping
+the host's lines out of the global `_Default` bucket (data residency: stored at rest in asia-south1). Retention 30 days per
+class (`app_log_retention_days`; `-610` was ruled at 30 — a longer retention goes back to the Panel; the validation caps it
+at roster Row 62 (c)'s 90). The lines reach Cloud Logging through Google's Ops Agent on the Dokploy GCE VM
 (`infra/dokploy/ops-agent.yaml`), keyless (the VM's service account, `roles/logging.logWriter`).
 
-AUTHORED, ⛔ applied by the dev agent; the apply also waits on the Panel's ruling on the 14.7-CR1-W4 note (`-609`
-item 13) — ⇒ RULED 2026-12-18 (Decision `-610`, option A: no lawyer needed; the wait is discharged). Apply + verify:
+A host line with NO `logClass` (Traefik, Dokploy, `admin`, syslog, raw stderr) is stored NOWHERE in Cloud Logging
+(Decision `-611`); it stays in the host's local json-file. Storing it would be a new Panel note.
+
+AUTHORED, NOT applied by the dev agent. The Panel's question on Google's log store is RULED (Decision `-610`, option A: no
+lawyer needed, on asia-south1 / 30 days / no names, mobiles or Aadhaar). Apply + verify:
 `docs/runbooks/observability-log-sink.md`. Expected plan: `.terraform-plan-expectations.md`.

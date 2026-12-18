@@ -82,7 +82,7 @@ output "artifact_registry_repository_url" {
 
 # Story 14.7a — the application log buckets (one per class + the catch-all), for the runbook's verify step.
 output "app_log_buckets" {
-  description = "Log bucket id per TWT log class (api / jobs / public) and the host catch-all."
+  description = "Log bucket id per TWT log class (api / jobs / public) and the catch-all for any other logger class."
   value = merge(
     { for k, b in google_logging_project_bucket_config.app_log_class : k => b.bucket_id },
     { other = google_logging_project_bucket_config.host_other.bucket_id },

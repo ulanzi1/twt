@@ -831,6 +831,9 @@ describe.skipIf(!hasDatabase)('Story 13.3c — the field worker’s visit plan (
         expect(incoming).not.toHaveProperty('pariwarId');
         const domain = withId.lines.map(parse).find((l) => l['msg'] === 'ac4.domain_line')!;
         expect(domain).toMatchObject({ pariwarId: w.pid, service: 'api', logClass: 'api', component: 'alarm' }); // labelled by the PROCESS (TR12)
+        // AC2 — the structured shape on a line of the server's real logger: level (number), severity, time, msg, service, logClass.
+        expect(domain).toMatchObject({ level: 50, severity: 'ERROR', msg: 'ac4.domain_line' });
+        expect(typeof domain['time']).toBe('number');
         expect(withId.lines.map(parse).find((l) => String(l['msg']).includes('the next visits failed'))).toMatchObject({ pariwarId: w.pid });
 
         const without = await serve(app, logged, w.token, {});

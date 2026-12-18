@@ -55,7 +55,7 @@ COUNT COMMANDS (TR10 — every count below was produced by one of these at `29d4
 
 # Story 14.7a: Observability Log Contract — Structured, Request-Bound, Redacted Logs from `apps/api` and `apps/jobs`, Levels by Configuration, and a Per-Class Retention Sink Authored for Go-Live
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -450,73 +450,73 @@ The host is on the existing cloud platform (`-609` item 1), so §0's "another co
         copy); commit it alone; ⛔ send, ⛔ "shown to Panel" until BigDev says it went out ([[feedback_shown_to_panel_means_sent]]).
         → DONE: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-18-14-7a-log-store-w4.md`, WRITTEN, ⛔ sent, committed
         alone `4aa5743f` (A no lawyer — suggested / B lawyer first / C switch on, lawyer within 60 days); E4 commands run, as expected.
-- [ ] **Task 1 — `@twt/logger` (AC1, AC2, AC6, AC8)**
-  - [ ] 1.1 Scaffold `packages/logger` like `packages/queue` (package.json, tsconfig, eslint.config.js via `serverConfig`, vitest config);
+- [x] **Task 1 — `@twt/logger` (AC1, AC2, AC6, AC8)**
+  - [x] 1.1 Scaffold `packages/logger` like `packages/queue` (package.json, tsconfig, eslint.config.js via `serverConfig`, vitest config);
         `pino` exact.
-  - [ ] 1.2 `createLogger({ service, destination?, level?, context? })`: pino with `base` `{ service, logClass }`, `formatters.level`
+  - [x] 1.2 `createLogger({ service, destination?, level?, context? })`: pino with `base` `{ service, logClass }`, `formatters.level`
         (number + `severity`), `formatters.log` (censor) + a WRAPPED `child` (bindings censored — G21), `serializers.err` / `serializers.error` (DL4),
         `hooks.logMethod` (Error-without-message rewrite), `mixin` reading `context()` / the jobs log context (TR5 — ⛔ duplicate keys).
-  - [ ] 1.3 `setProcessLogger` / `getLogger` (+ the `'unbound'` fallback); `runWithLogContext` / `currentLogContext` (ALS, `run` — TR6);
+  - [x] 1.3 `setProcessLogger` / `getLogger` (+ the `'unbound'` fallback); `runWithLogContext` / `currentLogContext` (ALS, `run` — TR6);
         `parseLogLevel`; `captureLogger()`.
-  - [ ] 1.4 The censor (copy-on-write, depth / cycle bound, serializer-owned keys skipped, error-like values to the `err` serializer,
+  - [x] 1.4 The censor (copy-on-write, depth / cycle bound, serializer-owned keys skipped, error-like values to the `err` serializer,
         class instances as own enumerable properties), the key list and
         `CENSOR_DERIVATION_EXCEPTIONS` (one exported `const` each, every entry commented); the `err` serializer (driver detection by shape —
         SQLSTATE + `severity` / `routine`; Drizzle by `constructor.name` or own `query` + `params` — ⛔ `instanceof`; ⛔ pino-std-serializers
         helpers; non-Error values unchanged).
-  - [ ] 1.5 Unit specs: AC6 (all planted positions + controls), AC8 (`parseLogLevel`), serializer, mixin, `getLogger` late binding; a
+  - [x] 1.5 Unit specs: AC6 (all planted positions + controls), AC8 (`parseLogLevel`), serializer, mixin, `getLogger` late binding; a
         spec that the API's error-mapping `setErrorHandler` is installed (so Fastify's `defaultErrorHandler` message path is ⛔ reached).
-- [ ] **Task 2 — API (AC1, AC4, AC8, AC10)**
-  - [ ] 2.1 Export the sanitise-or-uuid derivation from `middleware/request-context`; `resolveApiLoggerOptions` (DL5); `buildServer`:
+- [x] **Task 2 — API (AC1, AC4, AC8, AC10)**
+  - [x] 2.1 Export the sanitise-or-uuid derivation from `middleware/request-context`; `resolveApiLoggerOptions` (DL5); `buildServer`:
         `loggerInstance`, `genReqId`, `requestIdHeader: false`, `requestIdLogLabel: 'requestId'`, the test-only `logLevel` option refused
         outside test like `logStream`; `index.ts` creates `createLogger({ service: 'api', context })` and calls `setProcessLogger` FIRST,
         then passes the same instance as `loggerInstance`; `buildServer` with a `logStream` sets the process logger to the test logger (AC1).
-  - [ ] 2.2 `requestContextHook`: `traceId = request.id`; the API logger's `context` source reads `requestContextStorage.getStore()` →
+  - [x] 2.2 `requestContextHook`: `traceId = request.id`; the API logger's `context` source reads `requestContextStorage.getStore()` →
         `{ requestId, pariwarId }` (DL2 / DL10 — ⛔ edits at the three `pariwarId` sites). Remove the five hand-passed `traceId`s.
-  - [ ] 2.3 Typecheck FIRST after 2.1 (TR15) — before migrating call sites.
-  - [ ] 2.4 Move the 60 deployed console lines (G6) onto `request.log` / `app.log` / `getLogger()`; `pool-identity.ts`'s sink and the audit
+  - [x] 2.3 Typecheck FIRST after 2.1 (TR15) — before migrating call sites.
+  - [x] 2.4 Move the 60 deployed console lines (G6) onto `request.log` / `app.log` / `getLogger()`; `pool-identity.ts`'s sink and the audit
         fallbacks included; `audit/audit-sink.ts`'s dead `consoleAuthAuditSink` migrated or deleted (say which).
-  - [ ] 2.5 Migrate one domain function on an existing route's path to `getLogger()` for AC4's domain leg; write AC4; update the two
+  - [x] 2.5 Migrate one domain function on an existing route's path to `getLogger()` for AC4's domain leg; write AC4; update the two
         exact-key-set specs and every `reqId` reader (list them).
-- [ ] **Task 3 — Lint and fences (AC1, AC3)**
-  - [ ] 3.1 Derive the server-preset package set from the runtime `dependencies` closure of `apps/api` + `apps/jobs` (+ `apps/public`)
+- [x] **Task 3 — Lint and fences (AC1, AC3)**
+  - [x] 3.1 Derive the server-preset package set from the runtime `dependencies` closure of `apps/api` + `apps/jobs` (+ `apps/public`)
         at the tip and record it (DL6's list is the value at `29d4fa50`).
-  - [ ] 3.2 `serverConfig` in `@twt/eslint-config-twt` (`no-console: 'error'`; carve-outs cwd-relative incl. `**/scripts/**`,
+  - [x] 3.2 `serverConfig` in `@twt/eslint-config-twt` (`no-console: 'error'`; carve-outs cwd-relative incl. `**/scripts/**`,
         `**/drizzle.config.ts` and the seven CLI files BY PATH); extend `index.test.js` for the new preset; switch each server package's
         `eslint.config.js`. Leave the "TODO Story 1.10" line (⛔ this rule) and the `pg` rule untouched (G23 (d)).
-  - [ ] 3.3 The `pino`-import fence and the `new PgBoss(` fence in `apps/api/tests/unit/` (planted positive controls).
-  - [ ] 3.4 AC3 (a)(b)(c) evidence with the header's `-P` commands.
-- [ ] **Task 4 — Packages + censor derivation (AC3, AC7, DL9)**
-  - [ ] 4.1 AC7 derivation test + `CENSOR_DERIVATION_EXCEPTIONS` (prove RED both ways).
-  - [ ] 4.2 `packages/domain` console lines (27 in 18 files) → `getLogger()` (including `delivery.ts`, `push-invalidation.ts`, the
+  - [x] 3.3 The `pino`-import fence and the `new PgBoss(` fence in `apps/api/tests/unit/` (planted positive controls).
+  - [x] 3.4 AC3 (a)(b)(c) evidence with the header's `-P` commands.
+- [x] **Task 4 — Packages + censor derivation (AC3, AC7, DL9)**
+  - [x] 4.1 AC7 derivation test + `CENSOR_DERIVATION_EXCEPTIONS` (prove RED both ways).
+  - [x] 4.2 `packages/domain` console lines (27 in 18 files) → `getLogger()` (including `delivery.ts`, `push-invalidation.ts`, the
         `PoolIdentityLogSink` default); `queue` `onError` default; `channels`; `edge`.
-  - [ ] 4.3 `DRIZZLE_LOG_QUERIES` (G8): refused in production; text-only Drizzle logger otherwise; a spec for each.
-  - [ ] 4.4 D5: prove with a forced 23505 through a field-worker route (captured stream) that ⛔ blind index / ⛔ `DETAIL` / ⛔ params reach
+  - [x] 4.3 `DRIZZLE_LOG_QUERIES` (G8): refused in production; text-only Drizzle logger otherwise; a spec for each.
+  - [x] 4.4 D5: prove with a forced 23505 through a field-worker route (captured stream) that ⛔ blind index / ⛔ `DETAIL` / ⛔ params reach
         the line, and that `code` does (positive control).
-  - [ ] 4.5 W12 (log half): trace whether a 4xx `BadRequestError` message is logged at all; if yes, log its code ⛔ message; spec.
-- [ ] **Task 5 — Jobs and public (AC1, AC5, AC8)**
-  - [ ] 5.1 `bindWorkLogContext(boss)` + `createQueueClient` calling it: patch `work` on the instance (⛔ `Proxy`), all three overloads;
+  - [x] 4.5 W12 (log half): trace whether a 4xx `BadRequestError` message is logged at all; if yes, log its code ⛔ message; spec.
+- [x] **Task 5 — Jobs and public (AC1, AC5, AC8)**
+  - [x] 5.1 `bindWorkLogContext(boss)` + `createQueueClient` calling it: patch `work` on the instance (⛔ `Proxy`), all three overloads;
         the stubbed spec and the real-instance `#private` leg (AC5); correct the ALS comment.
-  - [ ] 5.2 `boot.ts`: `parseLogLevel`, one `createLogger({ service: 'jobs' })`, `setProcessLogger` first, children with `{ component }`;
+  - [x] 5.2 `boot.ts`: `parseLogLevel`, one `createLogger({ service: 'jobs' })`, `setProcessLogger` first, children with `{ component }`;
         the 187 boot-reachable lines + the 7 barrel-only lines + the string sinks (`log` / `alarm` / `onError`) + `logError` onto the
         logger. In the 16 barrel-loaded files (G6) use `getLogger()` or an injected logger — ⛔ a module-level `createLogger` (TR12); the
         shepherd hook's console default included. CLI files keep console (carve-out) — ⛔ `log: console` passed into a deployed module.
-  - [ ] 5.3 Replace the 39 jobs console spies (+ the `field-worker-code-sms-live.test.ts` stub) with `captureLogger()` assertions of the
+  - [x] 5.3 Replace the 39 jobs console spies (+ the `field-worker-code-sms-live.test.ts` stub) with `captureLogger()` assertions of the
         same fact; W11's registration lines if asserted (DL9).
-  - [ ] 5.4 Domain console spies (3) likewise.
-  - [ ] 5.5 DL12 A: `apps/public` — verify which module runs before the first domain call in the Astro server build, set the process
+  - [x] 5.4 Domain console spies (3) likewise.
+  - [x] 5.5 DL12 A: `apps/public` — verify which module runs before the first domain call in the Astro server build, set the process
         logger there with `service: 'public'`, move its 1 console line, `serverConfig` lint, Dockerfile COPY line.
-- [ ] **Task 6 — Sink authored (AC9)**
-  - [ ] 6.1 RE-READ (docs, ⛔ memory) the G20 sources for the chosen mechanism; cite them in the Debug Log (TR9). For DL7 A: the Ops
+- [x] **Task 6 — Sink authored (AC9)**
+  - [x] 6.1 RE-READ (docs, ⛔ memory) the G20 sources for the chosen mechanism; cite them in the Debug Log (TR9). For DL7 A: the Ops
         Agent config that parses Docker's json-file lines into `jsonPayload` with `severity` lifted, and the agent's service-account role.
-  - [ ] 6.2 `compose.yaml` (`LOG_LEVEL`, `json-file` rotation); `infra/dokploy/ops-agent.yaml`; `infra/gcp/logging.tf` + variables /
+  - [x] 6.2 `compose.yaml` (`LOG_LEVEL`, `json-file` rotation); `infra/dokploy/ops-agent.yaml`; `infra/gcp/logging.tf` + variables /
         outputs / README / `.terraform-plan-expectations.md`; `terraform init -backend=false` / `fmt -check` / `validate`.
-  - [ ] 6.3 Runbook: install the agent, apply, then verify — one API line by request id and one jobs line by job name seen in each
+  - [x] 6.3 Runbook: install the agent, apply, then verify — one API line by request id and one jobs line by job name seen in each
         class's bucket, severity shown correctly, retention read back; the exact dated line BigDev writes into Row 72 `notes` (⛔ written
         by the dev agent).
-- [ ] **Task 7 — Records and gates (AC11, AC12)**
-  - [ ] 7.1 Row 72 / Row 62 / deferred-work / architecture §5.6 / epics.md / adr-index dated lines (AC11); sprint row
+- [x] **Task 7 — Records and gates (AC11, AC12)**
+  - [x] 7.1 Row 72 / Row 62 / deferred-work / architecture §5.6 / epics.md / adr-index dated lines (AC11); sprint row
         `ready-for-dev → in-progress → review`; one ledger line (safe prepend — [[project_sprint_status_safe_prepend]]).
-  - [ ] 7.2 AC12 gates; File List; Change Log.
+  - [x] 7.2 AC12 gates; File List; Change Log.
 
 ## Dev Notes
 
@@ -655,7 +655,57 @@ The host is on the existing cloud platform (`-609` item 1), so §0's "another co
 
 ### Agent Model Used
 
+Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 14.7a`, 2026-12-18, worktree `.claude/worktrees/14-7a-log-contract`.
+
 ### Debug Log References
+
+- **Test database.** Both shared DBs were stale / polluted at the baseline: the SAME spec files failed at `29d4fa50` (37 tests on
+  :5433 — e.g. `relation "pariwar_disaster_window_end_proposals" does not exist`; 79 on :5432). Every live run below is on a FRESH
+  `postgres:16.16-alpine` (`twt-14-7a-pg`, :5502), migrated with `pnpm db:migrate`; at the baseline those 8 files then passed 131/131.
+  ⚠ `packages/domain` `tests/integration/rls/announcement-activity-read.spec.ts` (1 test, *"the pool count is counted in SQL … one
+  cycle crowds out another"*) fails on that DB at the BASELINE too (`TypeError … reading 'pools'`) — shared committed rows from earlier
+  runs; ⛔ this story's (it touches no file it reads).
+- **Mutants (each run, then restored — [[feedback_say_proven_red_only_for_legs_actually_mutated]]).** Logger unit suite (136 then):
+  M1 `child` not wrapped ⇒ 100 RED; M2 `formatters.log` identity ⇒ 108 RED; M3 no `hooks.logMethod` ⇒ 1 RED; M4 pino's standard
+  `err` serializer ⇒ 5 RED; M5 mixin ignores bindings (duplicate keys) ⇒ 1 RED; the stale-context guard removed ⇒ 1 RED. AC7: deleting
+  the censor entry `ifsc` ⇒ RED naming `ifsc_ciphertext (schema/claim_nominee_bank_accounts.ts)`; deleting the exception
+  `integrity_hash` ⇒ RED naming `integrity_hash (schema/pool_snapshots.ts)`. AC4 (API, live): MA `requestIdLogLabel: 'reqId'` ⇒ 3 RED;
+  MB the request context unread ⇒ 2 RED; ⚠ MC (the stale-context guard removed) SURVIVES the API leg (the leg does not reach a stale
+  store carrying a `pariwarId`) and is caught only by the logger unit leg. D5 (live): pino's standard `err` serializer ⇒ both D5 legs RED.
+  AC5: a `Proxy` implementation of `bindWorkLogContext` ⇒ 4 RED (`#private`).
+- **AC3 at `9fa19c9c`** (the header's `-P` commands over `apps/api/src apps/jobs/src apps/public/src` and the src of every server-preset
+  package: bank-parsers, channels, contracts, domain, edge, events, i18n, logger, niyamavali-engine, platform-adapters, queue, tokens,
+  ui, validity-service): (a) CALL lines ONLY in the seven CLI carve-outs — `audit/cli.ts` 3, `audit/integrity-cli.ts` 2, `audit/mirror.ts`
+  1, `contribution-projection-backfill.ts` 6, `field-worker-login-index-backfill-cli.ts` 2, `field-worker-number-overlap-report-cli.ts` 3,
+  `sms-otp-preflight-cli.ts` 2 (19); (b) VALUE lines ONLY the two `log: console` lines of those CLI files; (c) a planted `console.log` in
+  `apps/jobs/src/scheduler/planted-console.ts` and a `console.warn` in `packages/domain/src/planted-console.ts` ⇒ `no-console` error,
+  rc 1 each (removed). At `29d4fa50` the same CALL command gave api 58 (G6's 60 counted `index.ts`'s two, moved in Task 2.1), jobs 213.
+- **Task 3.1 — server-preset set re-derived at this tip** (runtime `dependencies` closure of api + jobs + public): bank-parsers,
+  channels, contracts, domain, edge, events, i18n, logger, niyamavali-engine, platform-adapters, queue, tokens, ui, validity-service
+  (= DL6's list + `logger`); `measured-validation` is dev-only (⛔ in; its 2 console lines stay).
+- **Task 6.1 sources re-read 2026-12-18 (TR9):** Ops Agent configuration and authorization pages (docs.cloud.google.com), the
+  ops-agent source `confgenerator/logging_processors.go` + `logging_modify_fields.go` (`parse_json` HAS `field`, default
+  `jsonPayload.message`), Docker's json-file page, the Terraform google provider docs (Context7, v5.45.2 — the version `init` resolved
+  within `>= 5.10, < 6.0`). Unverified and written as an operator check in the runbook: Docker's on-disk path
+  `/var/lib/docker/containers/*/*-json.log`; whether `modify_fields` can write a `labels.` key — so routing uses
+  `jsonPayload.logClass` in the sink filters, ⛔ a label.
+- **Terraform:** `terraform init -backend=false` (google v5.45.2, random v3.9.1), `terraform fmt -check -recursive` ⇒ clean,
+  `terraform validate` ⇒ *"Success! The configuration is valid."* The generated `.terraform/` and `.terraform.lock.hcl` were removed
+  (no lock file is committed today). ⛔ plan / apply.
+- **Task 5.5 — which module runs first in the Astro server:** verified on the BUILT entry (`astro build`, then
+  `node dist/server/entry.mjs`): `src/middleware.ts` loads at the first request, before the page (stack `AppPipeline.getMiddleware` →
+  `render`); with `APP_LINKS_IOS_APP_IDS='not json {'` the request wrote
+  `{"level":40,"severity":"WARNING",…,"service":"public","logClass":"public","component":"app-links","variable":"APP_LINKS_IOS_APP_IDS",…}`;
+  with `LOG_LEVEL=verbose` every request answers 500 with *"LOG_LEVEL must be one of …; got "verbose""* (14.7a-D4 (b)).
+- **AC10 — assertions edited, each with its reason:** `field-worker-people.spec.ts` / `field-worker-visits.spec.ts` exact key set —
+  `pid` / `hostname` / `reqId` out, `severity` / `service` / `logClass` / `requestId` / `pariwarId` in, plus `requestId === x-request-id`
+  (DL1 / DL2 / DL7 / DL10); `cycle-freeze.spec.ts` non-vacuity leg — the trigger proven by SQLSTATE `P0001` and the RAISE text's ABSENCE
+  (it read the driver message — D5); `db.test.ts` — `logger: true` ⇒ a text-only `logQuery` logger (G8); `claim-contact-ladder-live`
+  daily line — the same seven counts as fields (was one interpolated string, TR3); `claim-contact-ladder-whatsapp.test.ts` —
+  `contribution-notify.ts` pin re-taken with a dated line (its default alarm sink); `field-worker-code-sms.test.ts` — the import pin
+  lists `@twt/logger`, and the sentinel sweep now ALSO reads the captured logger's written lines (it would otherwise go vacuous). Every
+  console spy / stub that asserted a fact was replaced by a captured-logger assertion of that fact (api 9 files, jobs 15 + the live stub,
+  domain 1, public 1); pure "console is silent" guards (`channel-webhooks-msg91`, `known-people`, `number-role`) were kept.
 
 ### Completion Notes List
 
@@ -673,7 +723,248 @@ The host is on the existing cloud platform (`-609` item 1), so §0's "another co
 - Task 0.5 done 2026-12-18: the W4 note written, ⛔ sent (`4aa5743f`). Writing it exposed a false statement this file and `-609` made
   (the re-send note's read-with line was added AFTER the Panel saw and ruled on that note); `-609` dated correction `57c46857`; this file v1.3.
 
+- **Dev-story 2026-12-18 (Tasks 1–7) — BUILT, on the branch, ⛔ landed.** 1.1–1.4 built and 1.5 authored:
+  `@twt/logger` (one pino 10.3.1 configuration: JSON lines with numeric `level`, `severity`, `time`, `msg`, `service`, `logClass`;
+  a key censor at the call object, child bindings and nested errors — exact match after normalising, copy-on-write, depth / cycle
+  bound; an own `err` serializer that never writes a driver error's message / detail / query / params; the error-without-message hook;
+  the request / job context mixin without duplicate keys and ⛔ another request's context; the process logger read at call time;
+  `parseLogLevel`; `captureLogger`). API: one process logger set first, passed as `loggerInstance`; the request id derived ONCE by
+  `genReqId` (the existing rule) and bound as `requestId`; `pariwarId` after the guard; five hand-passed trace ids removed. Jobs: one
+  logger set first; every deployed console line and default string sink on the logger; `bindWorkLogContext` binds `queue` / `jobId(s)`
+  / an envelope's `traceId` per run (patched on the instance, three overloads). Public: Astro middleware installs `service: 'public'`.
+  Packages: domain / channels / edge / queue on `getLogger()`; `DRIZZLE_LOG_QUERIES` refused in production, text-only elsewhere.
+  Lint: the server preset (`no-console`) on the three apps and their runtime closure; fences for `pino` imports and `new PgBoss(`.
+  Sink: `infra/gcp/logging.tf` (regional buckets per class, 30 days, sinks on `jsonPayload.logClass`, `_Default` exclusion, keyless
+  writer), `infra/dokploy/ops-agent.yaml`, compose rotation + `LOG_LEVEL`, runbook `observability-log-sink.md` — ⛔ applied.
+- **Gates at the final tip (fresh `postgres:16.16-alpine`):** `pnpm lint` 21/21, `pnpm typecheck` 21/21, `pnpm microcopy:check`,
+  `pnpm pii:check`, `pnpm dlt-typed-variables:check` — all green. Tests: api 315 files / 4,320 passed (1 skipped); domain 640 / 641 files,
+  10,087 passed — the 1 red (`announcement-activity-read.spec.ts`) fails identically at the BASELINE on that DB and passes on a
+  brand-new DB with this branch (1/1); jobs 2,560; public 826; mobile 3,610; admin 2,869; logger 144; contracts 2,024; queue 11;
+  eslint-config 24; every other package green. ⛔ `ci.yml` on a PR tip yet — the branch is ⛔ pushed (AC12's last leg is BigDev's
+  go-ahead to push).
+- **Records:** roster Row 72 (g) BUILT + AUTHORED, ⛔ MET (N5); Row 62 (c) pointer; deferred-work — D5 and the notification
+  logging item closed on the branch, W12 log half, pointers, new 14.7a-D1–D4; architecture §5.6, epics Story 14.7 and the adr-index
+  slot dated pointers; ⛔ ratified text edited.
+- **⚠ Honest gaps:** the stale-context guard is proven RED only in the logger unit leg (the API leg survives that mutant); the
+  Dokploy-host json-file path and a `labels.` write in `modify_fields` are unverified (runbook checks; routing avoids labels);
+  `apps/public` refuses an invalid `LOG_LEVEL` per request, ⛔ at start (14.7a-D4); W11 stays open (its registration lines are not
+  asserted); 14.7a-D3 (the request ALS outliving its request) is recorded, ⛔ fixed — the logger is guarded, audit's trace id is not.
+
 ### File List
+
+- `_bmad-output/implementation-artifacts/14-7a-observability-log-contract.md` (this file — Tasks, Dev Agent Record, File List, Change Log, Status)
+
+209 paths changed since the governance commits (`f09be6ff`), 25 new. ⛔ `.decision-log.md` (`-609` was committed earlier, Task 0).
+
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/planning-artifacts/architecture.md`
+- `_bmad-output/planning-artifacts/epics.md`
+- `apps/api/.env.example`
+- `apps/api/Dockerfile`
+- `apps/api/eslint.config.js`
+- `apps/api/package.json`
+- `apps/api/src/audit/audit-log-sink.ts`
+- `apps/api/src/audit/audit-sink.ts`
+- `apps/api/src/deps.ts`
+- `apps/api/src/index.ts`
+- `apps/api/src/logger.ts` — NEW
+- `apps/api/src/middleware/error-mapping/index.ts`
+- `apps/api/src/middleware/request-context/index.ts`
+- `apps/api/src/middleware/scope-resolution/index.ts`
+- `apps/api/src/modules/auth/admin/admin-auth.handlers.ts`
+- `apps/api/src/modules/auth/member/member-auth.service.ts`
+- `apps/api/src/modules/auth/member/member-otp.service.ts`
+- `apps/api/src/modules/auth/shared/step-up-delivery.ts`
+- `apps/api/src/modules/banners/handlers.ts`
+- `apps/api/src/modules/claims/appeal-crypto.ts`
+- `apps/api/src/modules/claims/claims.certificate-reminder.handlers.ts`
+- `apps/api/src/modules/claims/later-approval-warnings.ts`
+- `apps/api/src/modules/claims/r9-vote-crypto.ts`
+- `apps/api/src/modules/claims/state-trustee-decision-crypto.ts`
+- `apps/api/src/modules/data-export/handlers.ts`
+- `apps/api/src/modules/field-worker-self/people.ts`
+- `apps/api/src/modules/field-worker/brought-in-handlers.ts`
+- `apps/api/src/modules/field-worker/errors.ts`
+- `apps/api/src/modules/field-worker/handlers.ts`
+- `apps/api/src/modules/life-events/handlers.ts`
+- `apps/api/src/modules/marketplace/errors.ts`
+- `apps/api/src/modules/member-moderation-appeals/handlers.ts`
+- `apps/api/src/modules/member-moderation/handlers.ts`
+- `apps/api/src/modules/news-blog/handlers.ts`
+- `apps/api/src/modules/pariwar-provisioning/deploy-trigger.ts`
+- `apps/api/src/modules/pool-fixed-amount/notification-hook.ts`
+- `apps/api/src/modules/public-pages/abuse-rules.ts`
+- `apps/api/src/modules/public-pages/handlers.ts`
+- `apps/api/src/modules/reports/handlers.ts`
+- `apps/api/src/modules/rules/notification-hook.ts`
+- `apps/api/src/modules/surveys/handlers.ts`
+- `apps/api/src/modules/tone-review/index.ts`
+- `apps/api/src/modules/wa-opt-in/code-delivery.ts`
+- `apps/api/src/server.ts`
+- `apps/api/tests/integration/claims/cycle-freeze.spec.ts`
+- `apps/api/tests/integration/field-worker-people.spec.ts`
+- `apps/api/tests/integration/field-worker-visits.spec.ts`
+- `apps/api/tests/integration/field-worker/number-role.spec.ts`
+- `apps/api/tests/integration/field-worker/registration-exhaustion.spec.ts`
+- `apps/api/tests/integration/field-worker/registration.spec.ts`
+- `apps/api/tests/integration/medical/medical-disclose.spec.ts`
+- `apps/api/tests/unit/field-worker-errors.test.ts`
+- `apps/api/tests/unit/log-contract-fences.test.ts` — NEW
+- `apps/api/tests/unit/marketplace-errors.test.ts`
+- `apps/api/tests/unit/tone-review.test.ts`
+- `apps/jobs/Dockerfile`
+- `apps/jobs/eslint.config.js`
+- `apps/jobs/package.json`
+- `apps/jobs/src/audit/integrity-observability.ts`
+- `apps/jobs/src/boot.ts`
+- `apps/jobs/src/claim-ocr-parity.ts`
+- `apps/jobs/src/claim-peer-mesh.ts`
+- `apps/jobs/src/claim-shepherd-assign.ts`
+- `apps/jobs/src/cycle-spawn.ts`
+- `apps/jobs/src/data-export.ts`
+- `apps/jobs/src/device-token-cleanup.ts`
+- `apps/jobs/src/digilocker-cert-refresh.ts`
+- `apps/jobs/src/identity-document-sweep.ts`
+- `apps/jobs/src/matcher/matcher-worker.ts`
+- `apps/jobs/src/member-lock-in-expiry.ts`
+- `apps/jobs/src/member-renewal-lifecycle.ts`
+- `apps/jobs/src/pool-spawn-trigger.ts`
+- `apps/jobs/src/reports-export.ts`
+- `apps/jobs/src/restoration-discipline.ts`
+- `apps/jobs/src/scheduler/alert-sms-send.ts`
+- `apps/jobs/src/scheduler/announcement-channel-post.ts`
+- `apps/jobs/src/scheduler/claim-certificate-reminders.ts`
+- `apps/jobs/src/scheduler/claim-contact-ladder-whatsapp.ts`
+- `apps/jobs/src/scheduler/claim-contact-ladder.ts`
+- `apps/jobs/src/scheduler/claim-correction-closure.ts`
+- `apps/jobs/src/scheduler/claim-correction-reminders.ts`
+- `apps/jobs/src/scheduler/claim-dlt-sms-send.ts`
+- `apps/jobs/src/scheduler/claim-peer-mesh-requests.ts`
+- `apps/jobs/src/scheduler/claim-peer-mesh-wa-reminders.ts`
+- `apps/jobs/src/scheduler/claim-suspicion-notices.ts`
+- `apps/jobs/src/scheduler/claim-suspicion-staff-emails.ts`
+- `apps/jobs/src/scheduler/close-cycle-alert.ts`
+- `apps/jobs/src/scheduler/contribution-notify-triggers.ts`
+- `apps/jobs/src/scheduler/contribution-notify.ts`
+- `apps/jobs/src/scheduler/contribution-providers.ts`
+- `apps/jobs/src/scheduler/cycle-open-alert.ts`
+- `apps/jobs/src/scheduler/disaster-framing.ts`
+- `apps/jobs/src/scheduler/field-worker-code-sms.ts`
+- `apps/jobs/src/scheduler/field-worker-move-request-escalation.ts`
+- `apps/jobs/src/scheduler/field-worker-notice-emails.ts`
+- `apps/jobs/src/scheduler/helpdesk-reply-notify.ts`
+- `apps/jobs/src/scheduler/memorial-takedown-approver-emails.ts`
+- `apps/jobs/src/scheduler/memorial-takedown-overdue.ts`
+- `apps/jobs/src/scheduler/moderation-notify.ts`
+- `apps/jobs/src/scheduler/module-activation.ts`
+- `apps/jobs/src/scheduler/module-archive.ts`
+- `apps/jobs/src/scheduler/module-lead-handoff.ts`
+- `apps/jobs/src/scheduler/news-publish.ts`
+- `apps/jobs/src/scheduler/survey-publish.ts`
+- `apps/jobs/src/shepherd-notification-hook.ts`
+- `apps/jobs/src/sms-delivery-correlator.ts`
+- `apps/jobs/src/sms-delivery-prune.ts`
+- `apps/jobs/src/sms-delivery-silence.ts`
+- `apps/jobs/src/tg-webhook-processor.ts`
+- `apps/jobs/src/wa-webhook-processor.ts`
+- `apps/jobs/tests/_captured-logs.ts` — NEW
+- `apps/jobs/tests/alert-sms-send.test.ts`
+- `apps/jobs/tests/claim-contact-ladder-live.test.ts`
+- `apps/jobs/tests/claim-contact-ladder-whatsapp.test.ts`
+- `apps/jobs/tests/claim-correction-send.test.ts`
+- `apps/jobs/tests/contribution-notify-triggers.test.ts`
+- `apps/jobs/tests/contribution-providers.test.ts`
+- `apps/jobs/tests/disaster-framing.test.ts`
+- `apps/jobs/tests/field-worker-code-sms-live.test.ts`
+- `apps/jobs/tests/field-worker-code-sms.test.ts`
+- `apps/jobs/tests/member-renewal-fee-optional.test.ts`
+- `apps/jobs/tests/member-renewal-fee-reader.test.ts`
+- `apps/jobs/tests/member-renewal-lifecycle-wrapper.test.ts`
+- `apps/jobs/tests/moderation-notify.test.ts`
+- `apps/jobs/tests/module-activation.test.ts`
+- `apps/jobs/tests/module-archive.test.ts`
+- `apps/public/Dockerfile`
+- `apps/public/astro.config.mjs`
+- `apps/public/eslint.config.js`
+- `apps/public/package.json`
+- `apps/public/src/lib/logger.server.ts` — NEW
+- `apps/public/src/lib/well-known.server.ts`
+- `apps/public/src/middleware.ts` — NEW
+- `apps/public/tests/well-known-endpoints.test.ts`
+- `docs/knowledge-transfer/adr-index.md`
+- `docs/launch-gate-inventory/inventory-roster.md`
+- `docs/runbooks/README.md`
+- `docs/runbooks/observability-log-sink.md` — NEW
+- `infra/dokploy/compose.yaml`
+- `infra/dokploy/ops-agent.yaml` — NEW
+- `infra/gcp/.terraform-plan-expectations.md`
+- `infra/gcp/README.md`
+- `infra/gcp/logging.tf` — NEW
+- `infra/gcp/outputs.tf`
+- `infra/gcp/variables.tf`
+- `packages/bank-parsers/eslint.config.js`
+- `packages/channels/eslint.config.js`
+- `packages/channels/package.json`
+- `packages/channels/src/audit.ts`
+- `packages/contracts/eslint.config.js`
+- `packages/domain/eslint.config.js`
+- `packages/domain/package.json`
+- `packages/domain/src/audit/kms-audit-hook.ts`
+- `packages/domain/src/banners/audience.ts`
+- `packages/domain/src/claim/correction-queue-read.ts`
+- `packages/domain/src/claim/death-certificate-review-read.ts`
+- `packages/domain/src/claim/suspicion-refusal-persist.ts`
+- `packages/domain/src/db.ts`
+- `packages/domain/src/marketplace/shelf.ts`
+- `packages/domain/src/member/renewal-scheduler.ts`
+- `packages/domain/src/news-blog/audience.ts`
+- `packages/domain/src/notifications/delivery.ts`
+- `packages/domain/src/notifications/pool-identity.ts`
+- `packages/domain/src/notifications/push-invalidation.ts`
+- `packages/domain/src/pool/member-drive-detail.ts`
+- `packages/domain/src/pool/member-drive-list.ts`
+- `packages/domain/src/pool/sahyog-vivran-read.ts`
+- `packages/domain/src/questionnaire-versions/read.ts`
+- `packages/domain/src/secrets.ts`
+- `packages/domain/src/surveys/audience.ts`
+- `packages/domain/tests/db.test.ts`
+- `packages/domain/tests/integration/claim/ground-inspection-questionnaire.spec.ts`
+- `packages/domain/tests/integration/questionnaire-versions/read.spec.ts`
+- `packages/domain/tests/integration/questionnaire-versions/write.spec.ts`
+- `packages/edge/eslint.config.js`
+- `packages/edge/package.json`
+- `packages/edge/src/turnstile.ts`
+- `packages/eslint-config-twt/index.js`
+- `packages/eslint-config-twt/index.test.js`
+- `packages/events/eslint.config.js`
+- `packages/i18n/eslint.config.js`
+- `packages/logger/eslint.config.js` — NEW
+- `packages/logger/package.json` — NEW
+- `packages/logger/src/capture.ts` — NEW
+- `packages/logger/src/censor-keys.ts` — NEW
+- `packages/logger/src/censor.ts` — NEW
+- `packages/logger/src/create-logger.ts` — NEW
+- `packages/logger/src/index.ts` — NEW
+- `packages/logger/src/levels.ts` — NEW
+- `packages/logger/src/log-context.ts` — NEW
+- `packages/logger/src/process-logger.ts` — NEW
+- `packages/logger/tests/censor-derivation.test.ts` — NEW
+- `packages/logger/tests/censor.test.ts` — NEW
+- `packages/logger/tests/levels.test.ts` — NEW
+- `packages/logger/tests/logger.test.ts` — NEW
+- `packages/logger/tsconfig.json` — NEW
+- `packages/logger/vitest.config.ts` — NEW
+- `packages/niyamavali-engine/eslint.config.js`
+- `packages/platform-adapters/eslint.config.js`
+- `packages/queue/eslint.config.js`
+- `packages/queue/package.json`
+- `packages/queue/src/index.ts`
+- `packages/queue/tests/bind-work-log-context.test.ts` — NEW
+- `packages/tokens/eslint.config.js`
+- `packages/ui/eslint.config.js`
+- `packages/validity-service/eslint.config.js`
+- `pnpm-lock.yaml`
 
 ## Change Log
 
@@ -683,3 +974,4 @@ The host is on the existing cloud platform (`-609` item 1), so §0's "another co
 | 1.1 | 2026-12-18 | Validated (all findings applied). §0 corrected: whether the platform log store receives personal data is 14.7-CR1-W4's (counsel + Panel), ⛔ the author's — new **DL11** (mixed; ⭐ write the W4 note, apply waits) and the `-607` row read with the re-send note's read-with line. New **DL12** (`apps/public` is a third server process). DL7 rebuilt on the documented sink facts (G20: `gcplogs` = string payload + DEFAULT severity + a daemon key off GCE; Ops Agent = GCE only, keyless) with the host-location FACT asked first; bucket `location = asia-south1`. DL4: censor in `formatters.log` runs BEFORE serializers ⇒ plain objects only, copy-on-write, serializer-owned keys skipped, bindings censored, `hooks.logMethod`, own `err` serializer; exact (⛔ substring) matching. DL3: patch `work` on the instance (⛔ `Proxy` — `#private`), three overloads, `new PgBoss(` fence. DL1: process logger `setProcessLogger` / `getLogger()` for shared code; `captureLogger()`. DL5: `resolveApiLoggerOptions` + test-only `logLevel`. DL6: real closure (+ `niyamavali-engine`), `**/scripts/**` / `drizzle.config.ts` / seven CLI files by path; `pino` ban as a fence (flat-config options do not merge). AC3 commands written out with `-P` (Apple `git grep -E` ignores `\s` / `\b`); AC7 AST parse + `CENSOR_DERIVATION_EXCEPTIONS`. New G18–G23; counts corrected (API 60 = 32 reachable + 1 type-only file, jobs 213 — the comment filter is `(//|/?\*)`, total 284, domain 18 files); six more deferred items named; G16 adds ADR-0048; `-047` status, N1's footgun cite, G12's retention wording, TR8 / G19 (runtime images run nowhere today — D-14, CR-D2-1.12). Patch review: `child` wrapped for bindings (pino resets `formatters.bindings` per child); Drizzle detected by `constructor.name` / own `query` + `params`, its driver fields read from `cause`, AC6 plants a REAL `DrizzleQueryError`; `hooks.logMethod` also covers `({ err })`; error-like values at any depth to the `err` serializer, class instances as own enumerable properties; SQLSTATE needs `severity` / `routine`; non-Error `error` values unchanged; AC1 / Task 2.1 process-logger order + test logger; AC5 `bindWorkLogContext` seam + a real-instance `#private` leg with a Proxy mutant; DL11 B reworded to a reading (⛔ a classification) and ADR-0048 row (d) cited; DL7 A catch-all regional bucket; `CENSOR_DERIVATION_EXCEPTIONS` with `non-pii` / `stored-form-only`. |
 | 1.2 | 2026-12-18 | Task 0.3: amended to `-609` (`25e23f8b`) — every DL ⭐ A, the host a GCE VM in `asia-south1`; the decision placeholder now reads `-609`; Build decisions marked ANSWERED (options kept as the record); Panel question = the W4 note; AC9's DL7-D branch and AC11's "if DL11 A" conditions resolved; G12 points at `-609` item 1; Task 0.1–0.4 checked; Task 0.5 corrected (English note to the trustees, ⛔ a Hindi member-copy draft). |
 | 1.3 | 2026-12-18 | Task 0.5: the W4 Panel note WRITTEN, ⛔ sent (`4aa5743f`). CORRECTED: v1.1 / v1.2 said the 14.7 re-send note TOLD the Panel the platform log store was open — that read-with line was added at `a0f1349b`, after the note was sent (`0290acb2`) and ruled (`-607`); the Panel saw only *"the system logs (built by us)"* need no lawyer. Dated lines added (§0 header, the `-607` source row, DL11 B's cost, previous-story intelligence); `-609` carries its own dated correction (`57c46857`). The DL11 question BigDev answered carried the same wrong phrase in B's cost; BigDev chose A. |
+| 1.4 | 2026-12-18 | `bmad-dev-story 14.7a`: Tasks 1–7 built (1.1–1.4) and 1.5 authored, ⛔ applied; AC1–AC12 evidence in the Debug Log (mutants, AC3 commands at `9fa19c9c`, terraform validate, the built public server); records written (Row 72 (g) BUILT + AUTHORED, ⛔ MET); Status → review. |

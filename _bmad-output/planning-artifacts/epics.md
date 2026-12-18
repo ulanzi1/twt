@@ -9346,6 +9346,8 @@ So that v1 launches with explicit substrate-pivot pathways documented for the ar
 > ✅ **2026-12-18 — read with (code review round 2):** the line above names ADR-0048 only; `-607` item 2 ratified **ADR-0048, ADR-0049, ADR-0050 and ADR-0051** again, and roster Row 72 legs (a)–(f) are MET again — (g) (the log contract; its evidence per [`-608`](../../.decision-log.md#decision-2026-12-18-608)) and (h) (the edge protecting, widened by `-608`) are open.
 >
 > ⭐ **2026-12-18 — LANDED** on `main` by fast-forward (PR #403, `819a757a..a0f1349b`, fast-forward, 21 commits, SHAs unchanged; merged 2026-12-18 08:08:23Z (13:38 IST) by `ulanzi1`; `ci.yml` on the PR tip: run `50250060461`, 43/43 on attempt 1; `main` run `50254036388` on the landed tip: 43/43 on attempt 1; `code-escrow-mirror` red on that push (run `50254036366`), as on every push to `main`; `scripts/land.sh 403` run by the session on BigDev's instruction (*"push and open the PR, land when CI is green"*), after a dry run of all five checks). Go-live still waits on roster Row 72 legs (g) and (h).
+>
+> ⚠ **POINTER 2026-12-18 (Story 14.7a, [`-609`](../../.decision-log.md#decision-2026-12-18-609)):** roster Row 72 leg (g)'s log contract (ADR-0050 contract 1, items 1.1–1.5) is BUILT (1.1–1.4) and AUTHORED (1.5, the sink — ⛔ applied) on `story/14-7a-observability-log-contract`, ⛔ landed at this line; (g) stays OPEN until the production lines and retention are recorded (`-608` item 2) and the 14.7-CR1-W4 ruling (`-609` item 13).
 
 ---
 

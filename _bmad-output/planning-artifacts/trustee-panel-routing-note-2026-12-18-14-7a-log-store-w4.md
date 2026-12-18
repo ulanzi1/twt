@@ -6,6 +6,8 @@
 > and so the go-live checklist item for logs (roster Row 72 (g)).
 > Written for the Panel: no engineers' symbols are used above the EVIDENCE line. Decision ids and file names appear only in brackets,
 > for the record.
+>
+> **2026-12-18 — SENT** to the Panel by BigDev (*"note sent"*). ⚠ The channel, the time, and whether the text sent equals this file at `4aa5743f` (its only committed version) are NOT recorded. NOT ruled: the question (A / B / C) stays OPEN until the Panel answers; the log store's switch-on in production waits on it. Every line below is kept unedited as the question was put.
 
 ## §0 — Is this the Panel's to decide?
 

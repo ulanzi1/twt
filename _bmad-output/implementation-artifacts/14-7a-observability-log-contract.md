@@ -750,6 +750,9 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 14.7a`, 2026-12-18, worktre
   `apps/public` refuses an invalid `LOG_LEVEL` per request, ⛔ at start (14.7a-D4); W11 stays open (its registration lines are not
   asserted); 14.7a-D3 (the request ALS outliving its request) is recorded, ⛔ fixed — the logger is guarded, audit's trace id is not.
 
+- **2026-12-18 — the W4 note SENT** by BigDev (*"note sent"*; channel, time and sent text ⛔ recorded): SENT line in its header, body
+  unedited. ⏳ NOT ruled — the sink's apply (and so Row 72 (g)) still waits on the Panel's answer (`-609` item 13).
+
 ### File List
 
 - `_bmad-output/implementation-artifacts/14-7a-observability-log-contract.md` (this file — Tasks, Dev Agent Record, File List, Change Log, Status)
@@ -975,3 +978,4 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 14.7a`, 2026-12-18, worktre
 | 1.2 | 2026-12-18 | Task 0.3: amended to `-609` (`25e23f8b`) — every DL ⭐ A, the host a GCE VM in `asia-south1`; the decision placeholder now reads `-609`; Build decisions marked ANSWERED (options kept as the record); Panel question = the W4 note; AC9's DL7-D branch and AC11's "if DL11 A" conditions resolved; G12 points at `-609` item 1; Task 0.1–0.4 checked; Task 0.5 corrected (English note to the trustees, ⛔ a Hindi member-copy draft). |
 | 1.3 | 2026-12-18 | Task 0.5: the W4 Panel note WRITTEN, ⛔ sent (`4aa5743f`). CORRECTED: v1.1 / v1.2 said the 14.7 re-send note TOLD the Panel the platform log store was open — that read-with line was added at `a0f1349b`, after the note was sent (`0290acb2`) and ruled (`-607`); the Panel saw only *"the system logs (built by us)"* need no lawyer. Dated lines added (§0 header, the `-607` source row, DL11 B's cost, previous-story intelligence); `-609` carries its own dated correction (`57c46857`). The DL11 question BigDev answered carried the same wrong phrase in B's cost; BigDev chose A. |
 | 1.4 | 2026-12-18 | `bmad-dev-story 14.7a`: Tasks 1–7 built (1.1–1.4) and 1.5 authored, ⛔ applied; AC1–AC12 evidence in the Debug Log (mutants, AC3 commands at `9fa19c9c`, terraform validate, the built public server); records written (Row 72 (g) BUILT + AUTHORED, ⛔ MET); Status → review. |
+| 1.5 | 2026-12-18 | The W4 Panel note SENT by BigDev (*"note sent"*) — SENT line in its header (body unedited); deferred-work 14.7-CR1-W4 dated line. ⛔ ruled. Row stays review. |

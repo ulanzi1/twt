@@ -204,6 +204,9 @@ importers:
       '@twt/jobs':
         specifier: workspace:*
         version: link:../jobs
+      '@twt/logger':
+        specifier: workspace:*
+        version: link:../../packages/logger
       '@twt/platform-adapters':
         specifier: workspace:*
         version: link:../../packages/platform-adapters

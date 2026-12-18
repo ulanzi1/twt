@@ -1,6 +1,6 @@
 // request-context middleware (AC-5, Task 1.3) — §3 L3891 AsyncLocalStorage.
 //
-// At request entry it (1) generates a traceId, (2) hydrates a request-context ALS
+// At request entry it (1) takes the traceId Fastify derived (`genReqId` = `deriveRequestId`, Story 14.7a), (2) hydrates a request-context ALS
 // store with `{ traceId, actorId?, pariwarId? }` so deep code (audit emit, error
 // mapping) reads the context without threading it through every call, (3) mirrors
 // it onto `request.requestContext`, and (4) populates the domain
@@ -31,11 +31,23 @@ export function getRequestContext(): RequestContext | undefined {
   return requestContextStorage.getStore();
 }
 
-const TRACE_HEADER = 'x-request-id';
+export const TRACE_HEADER = 'x-request-id';
 
 function sanitizeTraceId(value: string): string {
   // Keep only printable ASCII (0x20–0x7E); strips control chars and non-ASCII.
   return value.replace(/[^ -~]/g, '').slice(0, 128);
+}
+
+/**
+ * THE request id derivation (Story 14.7a, DL2 A — N3: computed ONCE). Fastify calls it as `genReqId` before
+ * `request.log` is created, so the logger binds it to every line of the request (ADR-0050 contract 1.2);
+ * `requestContextHook` then reads `request.id`. Only a non-empty STRING header is used (a repeated header arrives
+ * as an array — ignored, as before); it is sanitised to printable ASCII ≤128 chars, else a fresh UUID.
+ */
+export function deriveRequestId(incoming: unknown): string {
+  return typeof incoming === 'string' && incoming.length > 0
+    ? sanitizeTraceId(incoming) || randomUUID()
+    : randomUUID();
 }
 
 /**
@@ -49,11 +61,8 @@ export function requestContextHook(deps: AppDeps): onRequestHookHandler {
     reply: FastifyReply,
     done: (err?: Error) => void,
   ): void {
-    const incoming = request.headers[TRACE_HEADER];
-    const traceId =
-      typeof incoming === 'string' && incoming.length > 0
-        ? sanitizeTraceId(incoming) || randomUUID()
-        : randomUUID();
+    // Derived ONCE, by Fastify's `genReqId` (`deriveRequestId`) — the value the request logger is bound to (N3).
+    const traceId = request.id;
 
     const ctx: RequestContext = { traceId };
     request.requestContext = ctx;

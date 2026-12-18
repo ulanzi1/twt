@@ -15,12 +15,14 @@
 //   6. origin/referer onRequest hook (after session-load; defense-in-depth).
 //   7. routes: health (Task 1), then the admin-auth module (Task 4).
 
-import Fastify, { type FastifyInstance } from 'fastify';
+import { setProcessLogger, type Logger, type LogLevel } from '@twt/logger';
+import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 
 import type { AppDeps } from './context.js';
 import { registerHealthRoutes } from './health.js';
 import { errorMappingHandler } from './middleware/error-mapping/index.js';
-import { requestContextHook } from './middleware/request-context/index.js';
+import { createApiLogger, resolveApiLoggerOptions } from './logger.js';
+import { deriveRequestId, requestContextHook, TRACE_HEADER } from './middleware/request-context/index.js';
 import { registerAuditLogModule } from './modules/audit-log/index.js';
 import { registerAdminAuthModule } from './modules/auth/admin/index.js';
 import { registerMemberAuthModule } from './modules/auth/member/index.js';
@@ -104,35 +106,75 @@ import { registerSwagger } from './plugins/swagger/index.js';
 import { registerZodOpenapi } from './plugins/zod-openapi/index.js';
 import { collectRoutes } from './route-registry.js';
 
-/** Build options that are ⛔ never set in production. */
+/** Build options. `logStream` / `logLevel` are TEST-ONLY and ⛔ never set in production. */
 export interface BuildServerOptions {
+  /**
+   * The process logger `index.ts` created and set FIRST (Story 14.7a, AC1) — passed here so Fastify's
+   * `loggerInstance` is that SAME instance. Absent ⇒ `buildServer` creates the API logger itself (tests, tools).
+   */
+  readonly logger?: Logger;
   /**
    * TEST-ONLY — capture the request logger's output into this stream (every level). A PII spec uses it to prove a
    * planted value reaches ⛔ no log line (Story 6.19b, AC9b); without it a test server logs nothing at all.
    * ⛔ Refused unless `deps.config.nodeEnv === 'test'` — it switches the logger to `trace`, which a deployed server
-   * must never run at.
+   * must never run at. The test logger is `@twt/logger`'s `createLogger` — the SAME censor, serializers and context
+   * the server runs — and becomes the process logger until the app closes (domain `getLogger()` lines land in it).
    */
   readonly logStream?: NodeJS.WritableStream;
+  /**
+   * TEST-ONLY — the level of the `logStream` logger (default `trace`). Refused outside `nodeEnv === 'test'`, exactly
+   * like `logStream` (Story 14.7a, DL5 A / AC8): it is the only way a test server runs at another level, because
+   * `LOG_LEVEL` is ignored in test mode.
+   */
+  readonly logLevel?: LogLevel;
 }
 
 export async function buildServer(deps: AppDeps, opts: BuildServerOptions = {}): Promise<FastifyInstance> {
-  if (opts.logStream !== undefined && deps.config.nodeEnv !== 'test') {
-    throw new Error(`[buildServer] opts.logStream is test-only (nodeEnv is '${deps.config.nodeEnv}')`);
+  let logger: Logger;
+  let restoreProcessLogger: (() => void) | undefined;
+  if (opts.logger !== undefined) {
+    if (opts.logStream !== undefined || opts.logLevel !== undefined) {
+      throw new Error('[buildServer] opts.logger cannot be combined with the test-only logStream / logLevel');
+    }
+    logger = opts.logger;
+  } else {
+    const resolved = resolveApiLoggerOptions({
+      nodeEnv: deps.config.nodeEnv,
+      env: process.env,
+      logStream: opts.logStream,
+      logLevel: opts.logLevel,
+    });
+    logger = createApiLogger(resolved);
+    if (resolved.level !== 'silent') {
+      const previous = setProcessLogger(logger);
+      restoreProcessLogger = () => {
+        setProcessLogger(previous);
+      };
+    }
   }
   const app = Fastify({
-    // Quiet in tests (unless a spec captures the output); structured logs otherwise. The raw-logger ban +
-    // audit-log wrapper land at Story 1.10 (deferred lint TODO in eslint-config-twt).
-    logger:
-      opts.logStream !== undefined
-        ? { level: 'trace', stream: opts.logStream }
-        : deps.config.nodeEnv === 'test'
-          ? false
-          : { level: process.env['LOG_LEVEL'] ?? 'info' },
+    // ONE `@twt/logger` instance (ADR-0050 contract 1; Story 14.7a): structured JSON, the censor, the err
+    // serializer, `severity`, `service` / `logClass`. The request id is derived ONCE by `genReqId` (the
+    // sanitise-or-UUID rule, `deriveRequestId`) and bound to `request.log` as `requestId` — ⛔ a header used raw
+    // (`requestIdHeader: false`), ⛔ Fastify's `req-<n>` counter.
+    loggerInstance: logger as FastifyBaseLogger,
+    genReqId: (raw) => deriveRequestId(raw.headers[TRACE_HEADER]),
+    requestIdHeader: false,
+    requestIdLogLabel: 'requestId',
     // Trust the proxy hop (Cloud Run / Dokploy) so request.ip + origin are accurate.
     trustProxy: true,
     // The session cookie + CSRF flows need the body; cap it defensively.
     bodyLimit: 1_048_576,
   });
+
+  // A test server's logger is the process logger until the app closes (AC1) — restored on close.
+  if (restoreProcessLogger !== undefined) {
+    const restore = restoreProcessLogger;
+    app.addHook('onClose', (_instance, done) => {
+      restore();
+      done();
+    });
+  }
 
   registerZodOpenapi(app);
   app.setErrorHandler(errorMappingHandler);

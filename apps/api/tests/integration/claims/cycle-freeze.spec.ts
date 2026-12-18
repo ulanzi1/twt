@@ -978,12 +978,15 @@ describe.skipIf(!hasDatabase)('State-Trustee cycle-freeze surface — E2E (:5433
         await ddl(`DROP FUNCTION IF EXISTS ${fn}()`);
       }
       expect(status).toBe(500);
-      // ⭐ Non-vacuity: the 500 IS the trigger's — its RAISE text reached the error line (pino's `err` serializer
-      // carries a wrapped error's `cause` message). Read a tick later: the line may land after `inject` resolves.
+      // ⭐ Non-vacuity: the 500 IS the trigger's — the error line carries the trigger's SQLSTATE `P0001`
+      // (`raise_exception`, which only a RAISE EXCEPTION produces). Read a tick later: the line may land after
+      // `inject` resolves. Story 14.7a (AC10 / D5): this leg read the RAISE TEXT until the `err` serializer stopped
+      // writing a driver error's message (it carries bound values) — the same fact, now proven by the code, and the
+      // text's ABSENCE is asserted too.
       await new Promise(setImmediate);
-      expect(logLines.slice(logFrom).join('\n'), "the 500's error line carries the trigger's RAISE text").toContain(
-        'test: the mark write fails',
-      );
+      const errorLines = logLines.slice(logFrom).join('\n');
+      expect(errorLines, "the 500's error line carries the trigger's SQLSTATE").toContain('"code":"P0001"');
+      expect(errorLines, "⛔ a driver error's message in a log line (D5)").not.toContain('test: the mark write fails');
       expect(await trusteeDecisionCount(claimCaseId), 'the return rolled back with its mark').toBe(0);
       const marks = await td.pool.query('SELECT 1 FROM claim_correction_marks WHERE claim_case_id = $1', [claimCaseId]);
       expect(marks.rows).toHaveLength(0);

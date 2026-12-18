@@ -452,7 +452,7 @@ export function createLifeEventsHandlers(deps: AppDeps) {
           // hidden, with enough detail (the idempotency key + the request's trace id) to find it — the
           // `known-people-idempotency` precedent.
           request.log.error(
-            { err, idemKey, traceId: request.requestContext.traceId },
+            { err, idemKey },
             '[life-events-idempotency] posting write committed but its idempotency result could not be recorded',
           );
         }
@@ -585,7 +585,7 @@ export function createLifeEventsHandlers(deps: AppDeps) {
           // ⛔ `requestId` here for the trace id — this function already has a `requestId` meaning the workplace
           // request's own id (used below for the audit `resourceLocator`); keep the two distinct (code review).
           request.log.error(
-            { err, idemKey, traceId: request.requestContext.traceId, workplaceRequestId: requestId },
+            { err, idemKey, workplaceRequestId: requestId },
             '[life-events-idempotency] workplace answer committed but its idempotency result could not be recorded',
           );
         }

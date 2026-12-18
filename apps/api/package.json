@@ -30,6 +30,7 @@
     "@twt/edge": "workspace:*",
     "@twt/i18n": "workspace:*",
     "@twt/jobs": "workspace:*",
+    "@twt/logger": "workspace:*",
     "@twt/platform-adapters": "workspace:*",
     "@twt/queue": "workspace:*",
     "@twt/tokens": "workspace:*",

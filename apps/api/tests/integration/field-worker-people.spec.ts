@@ -483,8 +483,12 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
       // The line carries the class and the SQLSTATE and the request logger's own bookkeeping — ⛔ the code, ⛔ a name, ⛔ a member id.
       const line = JSON.parse(errors[0]!) as Record<string, unknown>;
       expect(line).toMatchObject({ error: 'error', sqlstate: '22012' });
-      const bookkeeping = ['level', 'time', 'pid', 'hostname', 'reqId', 'msg', 'error', 'sqlstate'];
+      // Story 14.7a (AC10 — DL1 / DL2 / DL7 / DL10): the request logger's bookkeeping is now `severity`, `service`,
+      // `logClass`, `requestId` (was `reqId`, Fastify's counter — now the `x-request-id` value) and `pariwarId` (the
+      // field-worker guard's tenant id, from the request context); `pid` / `hostname` are gone (pino `base`).
+      const bookkeeping = ['level', 'severity', 'time', 'service', 'logClass', 'requestId', 'pariwarId', 'msg', 'error', 'sqlstate'];
       expect(Object.keys(line).filter((k) => !bookkeeping.includes(k))).toEqual([]);
+      expect(line['requestId']).toBe(me.headers['x-request-id']);
       fail = false;
       expect((await call(ME, token)).body).toEqual({ district: 'Patna', code: w.code, counts: { usedCode: 1, identityChecked: 0, feePaid: 0 }, nextVisits: [] });
     } finally {

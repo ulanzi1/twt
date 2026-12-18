@@ -646,7 +646,7 @@ export function errorMappingHandler(
   // projectClaimState), so this is a forward-safe guard: map → 500 with the stable code, no
   // internal leak (the P0 audit line is the catching write-boundary's job, not the mapper's).
   if (error instanceof ClaimStateDirectWriteError) {
-    request.log.error({ err: error, traceId: requestId }, 'claims.current_state direct write rejected');
+    request.log.error({ err: error }, 'claims.current_state direct write rejected');
     void reply.status(500).send(error.toErrorResponse(requestId));
     return;
   }
@@ -683,7 +683,7 @@ export function errorMappingHandler(
   if (error instanceof PariwarScopeMissingError) {
     // A missing scope at a query path is a server bug (middleware did not run) —
     // surface as 500 (loud) but with a stable code, not the raw message.
-    request.log.error({ err: error, traceId: requestId }, 'pariwar scope missing at query path');
+    request.log.error({ err: error }, 'pariwar scope missing at query path');
     void reply.status(500).send(envelope('scope.missing', 'Internal error', requestId));
     return;
   }
@@ -699,6 +699,6 @@ export function errorMappingHandler(
   }
 
   // (5) Uncaught — log server-side, leak nothing.
-  request.log.error({ err: error, traceId: requestId }, 'unhandled error');
+  request.log.error({ err: error }, 'unhandled error');
   void reply.status(500).send(envelope('internal.error', 'Internal server error', requestId));
 }

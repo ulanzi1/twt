@@ -6,6 +6,7 @@
 > only the go-live checklist item for these documents (roster Row 72).
 > Written for the Panel: no engineers' symbols are used above the EVIDENCE line. Review finding ids, decision ids and file names appear
 > only in brackets, for the record.
+> **2026-12-18 — SENT** to the Panel by BigDev (*"note sent"*). ⚠ The channel, the time, whether the four ADR files went with it, and whether the text sent equals this file at `a4dc8efd` (its only committed version) are NOT recorded. NOT ruled: Questions 1–3 stay OPEN until the Panel answers. Every line below is kept unedited as the question as put.
 
 ## §0 — Is this the Panel's to decide?
 

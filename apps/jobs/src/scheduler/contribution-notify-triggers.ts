@@ -2053,7 +2053,7 @@ export async function registerContributionNotifyWorkers(
   await boss.work(QUEUE_NAMES.CONTRIBUTION_DEADLINE_REMINDER_SWEEP, async (jobs: Job[]) => {
     try {
       const swept = await runDeadlineReminderSweep(deps, boss);
-      getLogger().info({ component: 'jobs', jobs: jobs.length, ...swept }, 'deadline-reminder-sweep tick');
+      getLogger().info({ ...swept, component: 'jobs', jobs: jobs.length }, 'deadline-reminder-sweep tick');
       return swept;
     } catch (err) {
       getLogger().error({ component: 'jobs', err }, 'deadline-reminder-sweep tick failed');
@@ -2073,7 +2073,7 @@ export async function registerContributionNotifyWorkers(
   await boss.work(QUEUE_NAMES.CONTRIBUTION_PENDING_MATCH_RETRY_SWEEP, async (jobs: Job[]) => {
     try {
       const swept = await runPendingMatchRetrySweep(deps, boss);
-      getLogger().info({ component: 'jobs', jobs: jobs.length, ...swept }, 'pending-match-retry-sweep tick');
+      getLogger().info({ ...swept, component: 'jobs', jobs: jobs.length }, 'pending-match-retry-sweep tick');
       return swept;
     } catch (err) {
       getLogger().error({ component: 'jobs', err }, 'pending-match-retry-sweep tick failed');

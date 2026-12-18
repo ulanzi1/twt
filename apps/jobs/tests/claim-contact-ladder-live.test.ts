@@ -644,7 +644,8 @@ describe.skipIf(!hasDatabase)('Story 6.37c — the delivery ladder (live DB, own
       enqueuedPushes: 0,
       timedOutClaims: 0,
     });
-    for (const s of seeded) expect(raw[0]).not.toContain(s.claimCaseId);
+    expect(raw.length, 'positive control: the sweep line was captured').toBeGreaterThan(0);
+    for (const s of seeded) expect(logs.raw().join('\n')).not.toContain(s.claimCaseId); // EVERY captured line, ⛔ the first sweep line only (CR1-P26)
   });
 
   it('⭐ a day-84 failure reported ON TIME sends its two texts on days 86 and 88 (inside day 90), the closure WAITS on day 90, it concludes on day 92 with the ask only (⛔ +7 letter chase past the horizon)', async () => {

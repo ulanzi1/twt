@@ -532,7 +532,7 @@ export async function registerClaimSuspicionNoticeWorkers(
   await boss.work(QUEUE_NAMES.CLAIM_SUSPICION_NOTICE_SWEEP, async (jobs: Job[]) => {
     try {
       const swept = await runSuspicionNoticeSweep(deps, boss);
-      getLogger().info({ component: 'jobs', jobs: jobs.length, ...swept }, 'claim-suspicion-notice-sweep tick');
+      getLogger().info({ ...swept, component: 'jobs', jobs: jobs.length }, 'claim-suspicion-notice-sweep tick');
       return swept;
     } catch (err) {
       getLogger().error({ component: 'jobs', err }, 'claim-suspicion-notice-sweep tick failed');

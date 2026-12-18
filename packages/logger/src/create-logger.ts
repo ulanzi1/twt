@@ -10,6 +10,7 @@ import {
   errorTypeName,
   errSerializer,
   isErrorLike,
+  scrubFreeText,
 } from './censor.js';
 import { SEVERITY_BY_LEVEL, type LogLevel } from './levels.js';
 import { currentLogContext } from './log-context.js';
@@ -72,7 +73,9 @@ function contextMixin(
  * pino writes `msg = err.message` for `logger.x(err)` and `logger.x({ err })` with no message string (10.3.1
  * `proto.js` `write`) — bypassing every serializer. Supply the error's TYPE as the message instead (DL4 A).
  */
-function logMethod(this: PinoLogger, args: unknown[], method: (...a: unknown[]) => void): void {
+function logMethod(this: PinoLogger, rawArgs: unknown[], method: (...a: unknown[]) => void): void {
+  // The message string (and any format argument) is free text no key censor sees — Drizzle's failed-query text is cut (D1).
+  const args = rawArgs.map((a) => (typeof a === 'string' ? scrubFreeText(a) : a));
   const [first, second] = args;
   if (typeof second !== 'string') {
     if (isErrorLike(first)) {

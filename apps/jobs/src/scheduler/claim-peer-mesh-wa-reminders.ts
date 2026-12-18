@@ -886,7 +886,7 @@ export async function registerClaimPeerMeshWaReminderWorkers(
     try {
       const swept = await runPeerMeshWaReminderSweep(deps, boss, resumeCursor);
       resumeCursor = swept.resumeCursor;
-      getLogger().info({ component: 'jobs', jobs: jobs.length, ...swept }, 'claim-peer-mesh-wa-reminder-sweep tick');
+      getLogger().info({ ...swept, component: 'jobs', jobs: jobs.length }, 'claim-peer-mesh-wa-reminder-sweep tick');
       return swept;
     } catch (err) {
       getLogger().error({ component: 'jobs', err }, 'claim-peer-mesh-wa-reminder-sweep tick failed');

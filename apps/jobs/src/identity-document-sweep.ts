@@ -171,7 +171,7 @@ export async function registerIdentityDocumentSweepCron(
   await boss.work(QUEUE_NAMES.IDENTITY_DOCUMENT_SWEEP, async (jobs: Job[]) => {
     try {
       const result = await runIdentityDocumentSweep(deps);
-      getLogger().info({ component: 'jobs', jobs: jobs.length, ...result }, 'identity-document-sweep');
+      getLogger().info({ ...result, component: 'jobs', jobs: jobs.length }, 'identity-document-sweep');
       return result;
     } catch (err) {
       getLogger().error({ component: 'jobs', errorClass: errorClass(err) }, 'identity-document-sweep failed'); // ⛔ the message (it can quote a value)

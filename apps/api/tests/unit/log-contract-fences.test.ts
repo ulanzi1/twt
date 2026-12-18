@@ -7,6 +7,9 @@
 //   (2) `new PgBoss(` appears ONLY in `packages/queue/src` — `createQueueClient` binds every `work` handler to a log context
 //       (`bindWorkLogContext`); an instance built elsewhere would run its handlers with no `queue` / `jobId` on their lines.
 //
+//   (3) `Fastify({ logger: … })` never appears in `apps/*/src` — `logger: true` / `logger: {…}` makes Fastify build its OWN pino with no
+//       censor, no `severity`, no bound request id; the API passes `loggerInstance` (code review CR1-P24).
+//
 // Scope: every `apps/*/src` and `packages/*/src` source file (`.ts` `.tsx` `.mts` `.cts` by TypeScript AST; `.js` `.mjs` `.cjs` `.astro`
 // by text), dot-directories included, `node_modules` skipped. Each allow-list entry must still be HIT (a stale entry fails), and each
 // fence is proven to fire on a planted source (positive control).
@@ -35,8 +38,14 @@ function listSources(root: string): string[] {
         for (const name of readdirSync(dir)) {
           if (name === 'node_modules') continue;
           const full = path.join(dir, name);
-          if (statSync(full).isDirectory()) walk(full);
-          else if (/\.(ts|tsx|mts|cts|js|mjs|cjs|astro)$/.test(name)) out.push(full);
+          let isDir: boolean;
+          try {
+            isDir = statSync(full).isDirectory();
+          } catch {
+            continue; // a dangling symlink must not fail the whole suite at import (CR1-P24)
+          }
+          if (isDir) walk(full);
+          else if (/\.(ts|tsx|mts|cts|js|mjs|cjs|jsx|astro)$/.test(name)) out.push(full);
         }
       };
       walk(src);
@@ -75,15 +84,77 @@ export function pinoImports(fileName: string, text: string): number {
   return hits;
 }
 
-/** Every `new PgBoss(…)` / `new x.PgBoss(…)` in one source. */
+/**
+ * Every construction of a PgBoss in one source: `new PgBoss(…)`, `new x.PgBoss(…)`, and — resolved through the `pg-boss`
+ * import — an ALIASED / default / re-bound class (`import { PgBoss as Boss }`, `import Boss from 'pg-boss'`,
+ * `const C = PgBoss; new C()`, `new ns.default(…)`) (code review CR1-P24).
+ */
 export function pgBossConstructions(fileName: string, text: string): number {
-  if (!/\.(ts|tsx|mts|cts)$/.test(fileName)) return (text.match(/\bnew\s+(?:[\w$]+\.)?PgBoss\s*\(/g) ?? []).length;
+  if (!/\.(ts|tsx|mts|cts)$/.test(fileName)) {
+    const aliases = [...text.matchAll(/import\s*\{[^}]*\bPgBoss\s+as\s+([\w$]+)/g)].map((m) => m[1]!);
+    const defaults = [...text.matchAll(/import\s+([\w$]+)\s+from\s*['"]pg-boss['"]/g)].map((m) => m[1]!);
+    const names = ['PgBoss', ...aliases, ...defaults].map((n) => n.replace(/\$/g, '\\$'));
+    return (text.match(new RegExp(`\\bnew\\s+(?:[\\w$]+\\.)?(?:${names.join('|')})\\s*\\(`, 'g')) ?? []).length;
+  }
   const sf = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true);
+  const locals = new Set<string>(['PgBoss']); // identifiers bound to the PgBoss class
+  const namespaces = new Set<string>(); // `import * as ns from 'pg-boss'`
+  sf.forEachChild((node) => {
+    if (!ts.isImportDeclaration(node) || !ts.isStringLiteral(node.moduleSpecifier) || node.moduleSpecifier.text !== 'pg-boss') return;
+    const clause = node.importClause;
+    if (clause === undefined) return;
+    if (clause.name !== undefined) locals.add(clause.name.text); // default import
+    const nb = clause.namedBindings;
+    if (nb !== undefined && ts.isNamespaceImport(nb)) namespaces.add(nb.name.text);
+    if (nb !== undefined && ts.isNamedImports(nb)) {
+      for (const el of nb.elements) if ((el.propertyName ?? el.name).text === 'PgBoss' || (el.propertyName ?? el.name).text === 'default') locals.add(el.name.text);
+    }
+  });
+  // `const C = PgBoss` / `const C = ns.PgBoss` — a re-binding, in source order.
+  const bind = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer !== undefined) {
+      const init = node.initializer;
+      if (ts.isIdentifier(init) && locals.has(init.text)) locals.add(node.name.text);
+      if (ts.isPropertyAccessExpression(init) && ts.isIdentifier(init.expression) && namespaces.has(init.expression.text) && (init.name.text === 'PgBoss' || init.name.text === 'default')) locals.add(node.name.text);
+    }
+    ts.forEachChild(node, bind);
+  };
+  bind(sf);
   let hits = 0;
   const visit = (node: ts.Node): void => {
     if (ts.isNewExpression(node)) {
       const e = node.expression;
-      if ((ts.isIdentifier(e) && e.text === 'PgBoss') || (ts.isPropertyAccessExpression(e) && e.name.text === 'PgBoss')) hits++;
+      if (ts.isIdentifier(e) && locals.has(e.text)) hits++;
+      else if (ts.isPropertyAccessExpression(e) && (e.name.text === 'PgBoss' || (e.name.text === 'default' && ts.isIdentifier(e.expression) && namespaces.has(e.expression.text)))) hits++;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return hits;
+}
+
+/** Every `Fastify({ logger: … })` in one source — Fastify then builds its OWN pino (no censor, no `severity`, no bound id). */
+export function fastifyOwnLoggers(fileName: string, text: string): number {
+  if (!/\.(ts|tsx|mts|cts)$/.test(fileName)) return (text.match(/\bFastify\s*\(\s*\{[^}]*\blogger\s*:/g) ?? []).length;
+  const sf = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true);
+  const locals = new Set<string>();
+  sf.forEachChild((node) => {
+    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text === 'fastify') {
+      const clause = node.importClause;
+      if (clause?.name !== undefined) locals.add(clause.name.text);
+      const nb = clause?.namedBindings;
+      if (nb !== undefined && ts.isNamedImports(nb)) for (const el of nb.elements) if ((el.propertyName ?? el.name).text === 'fastify') locals.add(el.name.text);
+    }
+  });
+  let hits = 0;
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && locals.has(node.expression.text)) {
+      const opts = node.arguments[0];
+      if (opts !== undefined && ts.isObjectLiteralExpression(opts)) {
+        for (const prop of opts.properties) {
+          if ((ts.isPropertyAssignment(prop) || ts.isShorthandPropertyAssignment(prop)) && prop.name.getText(sf) === 'logger') hits++;
+        }
+      }
     }
     ts.forEachChild(node, visit);
   };
@@ -124,10 +195,16 @@ describe('fence 1 — `pino` is imported only by packages/logger/src (Story 14.7
     ["const p = require('pino');", 1],
     ["import x from 'pino/file';", 1],
     ["type L = import('pino').Logger;", 1],
+    ["import pino = require('pino');", 1],
+    ["export * from 'pino';", 1],
     ["import { getLogger } from '@twt/logger';", 0],
     ["import x from 'pino-std-serializers';", 0],
   ])('planted %s ⇒ %i hit', (src, n) => {
     expect(pinoImports('apps/jobs/src/planted.ts', src)).toBe(n);
+  });
+
+  it('planted in a .tsx file ⇒ caught by the AST', () => {
+    expect(pinoImports('apps/public/src/x.tsx', "import pino from 'pino';\nexport const L = () => null;")).toBe(1);
   });
 
   it('planted in an .astro / .mjs file ⇒ caught by text', () => {
@@ -151,9 +228,38 @@ describe('fence 2 — `new PgBoss(` only in packages/queue/src (Story 14.7a, AC5
   it.each([
     ['const b = new PgBoss({ connectionString });', 1],
     ['const b = new pgBoss.PgBoss(url);', 1],
+    ["import { PgBoss as Boss } from 'pg-boss';\nconst b = new Boss(url);", 1],
+    ["import Boss from 'pg-boss';\nconst b = new Boss(url);", 1],
+    ["import { PgBoss } from 'pg-boss';\nconst C = PgBoss;\nconst b = new C(url);", 1],
+    ["import * as pgb from 'pg-boss';\nconst b = new pgb.default(url);", 1],
+    ["import { PgBoss as Boss } from 'pg-boss';\ntype T = Boss;\nconst b = createQueueClient(url);", 0],
+    ["class Boss {}\nconst b = new Boss();", 0],
     ['const b = createQueueClient(url);', 0],
     ["const name = 'new PgBoss(';", 0],
   ])('planted %s ⇒ %i hit', (src, n) => {
     expect(pgBossConstructions('apps/jobs/src/planted.ts', src)).toBe(n);
+  });
+});
+
+describe('fence 3 — no Fastify({ logger }) in apps/*/src (Story 14.7a, AC1 — code review CR1-P24)', () => {
+  const hits = hitsOf(fastifyOwnLoggers);
+
+  it('⛔ a Fastify built with its own logger option (it would build its OWN pino: no censor, no severity, no bound request id)', () => {
+    expect([...hits.keys()]).toEqual([]);
+  });
+
+  it('positive control: the API server passes `loggerInstance` (the fence knows that file and finds nothing in it)', () => {
+    expect(FILES.some((f) => f.rel === 'apps/api/src/server.ts' && /\bFastify\(/.test(f.text))).toBe(true);
+  });
+
+  it.each([
+    ["import Fastify from 'fastify';\nconst app = Fastify({ logger: true });", 1],
+    ["import Fastify from 'fastify';\nconst app = Fastify({ logger: { level: 'info' } });", 1],
+    ["import F from 'fastify';\nconst logger = x;\nconst app = F({ logger });", 1],
+    ["import Fastify from 'fastify';\nconst app = Fastify({ loggerInstance: log });", 0],
+    ["import Fastify from 'fastify';\nconst app = Fastify({ trustProxy: true });", 0],
+    ["const app = Other({ logger: true });", 0],
+  ])('planted %s ⇒ %i hit', (src, n) => {
+    expect(fastifyOwnLoggers('apps/api/src/planted.ts', src)).toBe(n);
   });
 });

@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
 import { describe, expect, it } from 'vitest';
 
-import config, { serverConfig } from './index.js';
+import config, { jobsServerConfig, serverConfig } from './index.js';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -122,6 +122,9 @@ describe('Story 14.7a — the SERVER preset bans raw console in deployed paths (
     expect(ruleIds(await lintServer('src/notifications/delivery.ts', path.join(repoRoot, 'packages/domain')), 'no-console')).toHaveLength(1);
   });
 
+  const lintJobs = (rel) => lint(CONSOLE, rel, path.join(repoRoot, 'apps/jobs'), jobsServerConfig);
+  const consoleErrors = (messages) => messages.filter((m) => ['no-console', 'no-restricted-globals', 'no-restricted-properties'].includes(m.ruleId));
+
   it.each([
     'src/x.test.ts',
     'src/x.spec.ts',
@@ -129,6 +132,11 @@ describe('Story 14.7a — the SERVER preset bans raw console in deployed paths (
     'src/test-utils/x.ts',
     'scripts/migrate.ts',
     'drizzle.config.ts',
+  ])('carves out the role file %s (package cwd, the server preset)', async (rel) => {
+    expect(consoleErrors(await lintServer(rel, path.join(repoRoot, 'apps/jobs')))).toHaveLength(0);
+  });
+
+  it.each([
     'src/audit/cli.ts',
     'src/audit/integrity-cli.ts',
     'src/audit/mirror.ts',
@@ -136,12 +144,28 @@ describe('Story 14.7a — the SERVER preset bans raw console in deployed paths (
     'src/field-worker-login-index-backfill-cli.ts',
     'src/field-worker-number-overlap-report-cli.ts',
     'src/sms-otp-preflight-cli.ts',
-  ])('carves out %s (package cwd)', async (rel) => {
-    expect(ruleIds(await lintServer(rel, path.join(repoRoot, 'apps/jobs')), 'no-console')).toHaveLength(0);
+  ])('carves out the CLI file %s ONLY in the jobs config (CR1-P23)', async (rel) => {
+    expect(consoleErrors(await lintJobs(rel))).toHaveLength(0);
+    // ⭐ control: the SAME path under the plain server preset (any other package) is a deployed path
+    expect(consoleErrors(await lintServer(rel, path.join(repoRoot, 'apps/jobs'))).length).toBeGreaterThan(0);
+    expect(consoleErrors(await lintServer(rel, path.join(repoRoot, 'packages/domain'))).length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['log: console as a value', "export const sink = { log: console };\n"],
+    ['const c = console', "const c = console;\nc.log('x');\n"],
+    ['destructuring', "const { warn } = console;\nwarn('x');\n"],
+    ['globalThis.console', "globalThis.console.log('x');\n"],
+    ["console['log']", "console['log']('x');\n"],
+  ])('bans console as a VALUE in a deployed path: %s (CR1-P22)', async (_n, code) => {
+    const cwd = path.join(repoRoot, 'apps/jobs');
+    expect(consoleErrors(await lint(code, 'src/scheduler/x.ts', cwd, serverConfig)).length).toBeGreaterThan(0);
+    // and the carve-outs still silence the value forms
+    expect(consoleErrors(await lint(code, 'tests/x.ts', cwd, serverConfig))).toHaveLength(0);
   });
 
   it('does ⛔ carve out a jobs file merely NAMED like a CLI elsewhere (by path, ⛔ a *-cli glob)', async () => {
-    expect(ruleIds(await lintServer('src/scheduler/report-cli.ts', path.join(repoRoot, 'apps/jobs')), 'no-console')).toHaveLength(1);
+    expect(ruleIds(await lintJobs('src/scheduler/report-cli.ts'), 'no-console')).toHaveLength(1);
   });
 
   it('the BASE config (non-server packages: admin, mobile) keeps console allowed — and the pg ban is unchanged in the server preset', async () => {

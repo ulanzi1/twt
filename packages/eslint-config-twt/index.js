@@ -132,10 +132,11 @@ const baseConfig = [
 export default baseConfig;
 
 /**
- * Files exempt from the server preset's `no-console` (Story 14.7a, DL6 A) — by file ROLE, cwd-relative (this config
- * runs per package): tests, operator scripts, the drizzle-kit config, and the SEVEN one-shot `apps/jobs` CLI files
- * that are ⛔ in the image `CMD` (listed BY PATH: `audit/mirror.ts` and `contribution-projection-backfill.ts` are not
- * named `*-cli`). Every other file of a server package is a deployed path.
+ * Files exempt from the server preset's console rules (Story 14.7a, DL6 A) — by file ROLE, cwd-relative (this config
+ * runs per package): tests, operator scripts and the drizzle-kit config. Every other file of a server package is a
+ * deployed path. ⚠ The seven one-shot `apps/jobs` CLI files are ⛔ here (code review CR1-P23): they are carved out by
+ * PATH in {@link JOBS_CLI_CARVE_OUTS}, applied in `apps/jobs/eslint.config.js` ONLY — a `**` glob here exempted a file of
+ * that name in all sixteen server packages (`packages/domain/src/audit/` exists).
  */
 export const SERVER_CONSOLE_CARVE_OUTS = [
   '**/*.test.ts',
@@ -144,33 +145,67 @@ export const SERVER_CONSOLE_CARVE_OUTS = [
   '**/test-utils/**',
   '**/scripts/**',
   '**/drizzle.config.ts',
-  '**/src/audit/cli.ts',
-  '**/src/audit/integrity-cli.ts',
-  '**/src/audit/mirror.ts',
-  '**/src/contribution-projection-backfill.ts',
-  '**/src/field-worker-login-index-backfill-cli.ts',
-  '**/src/field-worker-number-overlap-report-cli.ts',
-  '**/src/sms-otp-preflight-cli.ts',
 ];
 
 /**
+ * DELIBERATE (family 9): the SEVEN one-shot `apps/jobs` CLI files — operator tools, ⛔ in the image `CMD`, run by hand —
+ * keep `console` (listed BY PATH: `audit/mirror.ts` and `contribution-projection-backfill.ts` are not named `*-cli`).
+ * cwd-relative to `apps/jobs`. RE-EXAMINE when one of them gains an importer in a deployed path (`audit/mirror.ts` is a
+ * library that already calls `console.warn` — it is carved out only because the CLI imports it), or the integrity CLI
+ * becomes an alerting path (deferred-work 14.7a-CR1-W7).
+ */
+export const JOBS_CLI_CARVE_OUTS = [
+  'src/audit/cli.ts',
+  'src/audit/integrity-cli.ts',
+  'src/audit/mirror.ts',
+  'src/contribution-projection-backfill.ts',
+  'src/field-worker-login-index-backfill-cli.ts',
+  'src/field-worker-number-overlap-report-cli.ts',
+  'src/sms-otp-preflight-cli.ts',
+];
+
+const CONSOLE_VALUE_MESSAGE =
+  "⛔ `console` in a deployed path — log through `@twt/logger` (`getLogger()`). Passing `console` as a value (`log: console`, `const c = console`, `globalThis.console`) is the same ban as `console.x()` (Story 14.7a, G7).";
+
+const CONSOLE_RULES_ON = {
+  'no-console': 'error',
+  // `no-console` reports member access only: `{ log: console }`, `const c = console` and `const { warn } = console` pass it.
+  'no-restricted-globals': ['error', { name: 'console', message: CONSOLE_VALUE_MESSAGE }],
+  'no-restricted-properties': [
+    'error',
+    { object: 'globalThis', property: 'console', message: CONSOLE_VALUE_MESSAGE },
+  ],
+};
+const CONSOLE_RULES_OFF = {
+  'no-console': 'off',
+  'no-restricted-globals': 'off',
+  'no-restricted-properties': 'off',
+};
+
+/**
  * The SERVER preset (Story 14.7a, ADR-0050 contract 1.1: "⛔ raw `console.*` in a deployed path"): the baseline plus
- * `no-console: 'error'`, for `apps/api`, `apps/jobs`, `apps/public` and their runtime `@twt/*` dependency closure.
- * Server code logs through `@twt/logger` (`getLogger()` / an injected logger) — structured JSON, censored, bound to
- * the request / job. The `pino` import ban is a FENCE TEST (apps/api unit suite), ⛔ a rule here: flat-config options
- * do not merge, so a `pino` path would force re-declaring the `pg` ban wherever it is exempted.
+ * `no-console: 'error'` AND the value forms of `console` (CR1-P22), for `apps/api`, `apps/jobs`, `apps/public` and their
+ * runtime `@twt/*` dependency closure. Server code logs through `@twt/logger` (`getLogger()` / an injected logger) —
+ * structured JSON, censored, bound to the request / job. The `pino` import ban is a FENCE TEST (apps/api unit suite),
+ * ⛔ a rule here: flat-config options do not merge, so a `pino` path would force re-declaring the `pg` ban wherever it is
+ * exempted.
  */
 export const serverConfig = [
   ...baseConfig,
   {
-    rules: {
-      'no-console': 'error',
-    },
+    rules: CONSOLE_RULES_ON,
   },
   {
     files: SERVER_CONSOLE_CARVE_OUTS,
-    rules: {
-      'no-console': 'off',
-    },
+    rules: CONSOLE_RULES_OFF,
+  },
+];
+
+/** `serverConfig` + the seven jobs CLI files ({@link JOBS_CLI_CARVE_OUTS}) — `apps/jobs/eslint.config.js` only. */
+export const jobsServerConfig = [
+  ...serverConfig,
+  {
+    files: JOBS_CLI_CARVE_OUTS,
+    rules: CONSOLE_RULES_OFF,
   },
 ];

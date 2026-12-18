@@ -362,7 +362,7 @@ export async function registerMemorialTakedownApproverEmailWorkers(
   await boss.work(MEMORIAL_TAKEDOWN_APPROVER_EMAIL_QUEUES.SWEEP, async (jobs: Job[]) => {
     try {
       const swept = await runMemorialTakedownApproverEmailSweep(deps, boss);
-      getLogger().info({ component: ALARM, jobs: jobs.length, ...swept }, 'sweep tick');
+      getLogger().info({ ...swept, component: ALARM.replace(/^\[jobs\] /, ''), jobs: jobs.length }, 'sweep tick');
       return swept;
     } catch (err) {
       alarm(`${ALARM}-sweep: the tick FAILED — ${err instanceof Error ? err.name : 'error'} (pg-boss retries it)`);

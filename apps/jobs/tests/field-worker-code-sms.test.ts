@@ -14,6 +14,8 @@ import { QUEUE_NAMES } from '@twt/queue';
 import type pg from 'pg';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import { getLogger } from '@twt/logger';
+
 import { captureLogs } from './_captured-logs.js';
 import { ALERT_SMS_FINALISE_BACKOFF_MS } from '../src/scheduler/alert-sms-send.js';
 import { CORRECTION_SEND_TIMEOUT_MS, type ClaimCorrectionSmsResult } from '../src/scheduler/claim-dlt-sms-send.js';
@@ -675,7 +677,6 @@ describe('Outcomes — any release ends the tick, at every call site', () => {
   ];
 
   it.each(CASES)('$label releases the row, ends the tick, and leaves the next row untouched', async ({ detail, arrange }) => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const first = await seed();
     const later = await seed();
     const { deps: d } = deps(arrange());
@@ -727,7 +728,6 @@ describe('AC4 (k) — the ceiling', () => {
   it('attempt nine still releases', async () => {
     const row = await seed({ attemptCount: fieldWorker.FIELD_WORKER_CODE_SMS_MAX_ATTEMPTS - 2 });
     h.faults.read = new Error('down');
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     await runFieldWorkerCodeSmsTick(deps().deps);
     expect(h.rows.find((r) => r.sendId === row.sendId)).toMatchObject({ attemptCount: 9, detail: 'api_unavailable:db' });
   });
@@ -774,7 +774,6 @@ describe('AC4 (h), (m) — the loop', () => {
   it('a throw from the send (a bad CRQID) is the same crash: the row stays `attempting`, the tick resolves', async () => {
     const row = await seed();
     h.answer = () => Promise.reject(new Error('sms correlation: outside the grammar'));
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     await expect(runFieldWorkerCodeSmsTick(deps().deps)).resolves.toMatchObject({ claimed: 1 });
     expect(row.outcome).toBe('attempting');
   });
@@ -891,7 +890,6 @@ describe('AC4 (o) — settle', () => {
   it('⭐ an alarm sink that throws, after a settle that lost, ⛔ re-runs the settle; the tick still resolves', async () => {
     const row = await seed();
     h.faults.settleMovedOn = true;
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { deps: d } = deps({
       onAlarm: () => {
         throw new Error('the sink is down');
@@ -1220,6 +1218,7 @@ describe('AC8 — nothing leaks', () => {
     // Story 14.7a: the sweep logs through the process logger (⛔ console) — its WRITTEN lines join the sweep.
     const logs = captureLogs();
     onTestFinished(() => logs.restore());
+    expect(getLogger()).toBe(logs.logger); // positive control (CR1-P26): the capture IS the process logger the sweep logs through
     const seeded = await seed();
     const override = await arrange(seeded);
     const { deps: d, alarms } = deps(override ?? {});

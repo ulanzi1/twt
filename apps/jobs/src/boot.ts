@@ -39,7 +39,6 @@ import {
   resolveSecretValue,
   validityCache,
 } from '@twt/domain';
-import { createLogger, parseLogLevel, setProcessLogger } from '@twt/logger';
 import {
   QUEUE_NAMES,
   createQueueClient,
@@ -59,6 +58,7 @@ import {
   DEFAULT_DATA_EXPORT_VACUUM_CRON,
   registerDataExportWorkers,
 } from './data-export.js';
+import { bootJobsLogger } from './logger.js';
 import { registerReportExportWorkers } from './reports-export.js';
 import { buildJobsEncryptionDeps } from './deps.js';
 import {
@@ -200,14 +200,15 @@ import {
   MSG91_PREFLIGHT_PASS_TTL_MS,
 } from '@twt/channels';
 
+// The FIRST statement of the module body after its imports (Story 14.7a, AC1 / DL5 A; ESM evaluates the imports first — a log
+// written AT import time would be `unbound`, and none is): the ONE process logger — structured JSON, `service: 'jobs'`, the
+// censor; every package and scheduler logs through it (`getLogger()` at call time). An invalid LOG_LEVEL refuses to start
+// (`bootJobsLogger` writes the refusal as a `jobs` line, code review CR1-P21). Each job run's lines carry `queue` / `jobId`
+// (`bindWorkLogContext`, @twt/queue).
+const logger = bootJobsLogger(process.env);
+
 // Health endpoint + drain knobs. Ports/timeouts are operations policy; these are
 // sane placeholders overridable via env.
-// FIRST act of the module body (Story 14.7a, AC1 / DL5 A): the ONE process logger — structured JSON, `service: 'jobs'`, the
-// censor; every package and scheduler logs through it (`getLogger()` at call time). An invalid LOG_LEVEL throws HERE, naming
-// LOG_LEVEL, so the worker refuses to start. Each job run's lines carry `queue` / `jobId` (`bindWorkLogContext`, @twt/queue).
-const logger = createLogger({ service: 'jobs', level: parseLogLevel(process.env) });
-setProcessLogger(logger);
-
 const HEALTH_PORT = Number(process.env['HEALTH_PORT'] ?? process.env['PORT'] ?? 8080);
 const SHUTDOWN_TIMEOUT_MS = Number(process.env['JOBS_SHUTDOWN_TIMEOUT_MS'] ?? 30_000);
 // Hourly TTL vacuum by default (IST). Cadence is operations policy — overridable.
@@ -839,7 +840,10 @@ async function main(): Promise<void> {
             check: (entry, templateId) =>
               checkMsg91Template(contributionProviders.smsTemplateReader, entry, templateId, {
                 // ⛔ the authkey, ⛔ the text, ⛔ the id (I6) — the verdict and the informational fields only.
-                log: (o) => logger.info({ component: 'msg91-preflight', ...o }, 'msg91-preflight'),
+                // `notes` is a Tier-1 censor key (`claim_ground_inspections`) — the preflight's informational list is written as
+                // `observations` or it is `[REDACTED]`; `component` last so the result cannot replace the label (code review CR1-P25).
+                log: ({ notes, ...o }) =>
+                  logger.info({ ...o, ...(notes !== undefined ? { observations: notes } : {}), component: 'msg91-preflight' }, 'msg91-preflight'),
               }),
             clock: () => Date.now(),
             passTtlMs: MSG91_PREFLIGHT_PASS_TTL_MS,

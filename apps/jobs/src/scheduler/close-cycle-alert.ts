@@ -281,7 +281,7 @@ export async function registerCloseCycleAlertWorkers(
   await boss.work(QUEUE_NAMES.CLOSE_CYCLE_ALERT_SWEEP, async (jobs: Job[]) => {
     try {
       const result = await runCloseCycleAlertSweep(deps);
-      getLogger().info({ component: 'jobs', jobs: jobs.length, ...result }, 'close-cycle-alert-sweep tick');
+      getLogger().info({ ...result, component: 'jobs', jobs: jobs.length }, 'close-cycle-alert-sweep tick');
       return result;
     } catch (err) {
       getLogger().error({ component: 'jobs', err }, 'close-cycle-alert-sweep failed');

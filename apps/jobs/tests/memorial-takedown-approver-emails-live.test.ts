@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { bindScopedDb, encryption, ids, memorial } from '@twt/domain';
 import type { JobEnvelope } from '@twt/queue';
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { buildJobsEncryptionDeps } from '../src/deps.js';
 import { ClaimCorrectionTransientError } from '../src/scheduler/claim-correction-reminders.js';
@@ -23,6 +23,9 @@ import {
   type MemorialTakedownApproverEmailPayload,
 } from '../src/scheduler/memorial-takedown-approver-emails.js';
 import { createFakeStaffEmailClient, type FakeStaffEmailClient } from '../src/scheduler/staff-email-client.js';
+import { getLogger } from '@twt/logger';
+
+import { captureLogs } from './_captured-logs.js';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
 const hasDatabase = Boolean(DATABASE_URL);
@@ -226,12 +229,12 @@ describe.skipIf(!hasDatabase)('Story 11b.4a — the take-down approver email (li
     const a = await approver();
     const r = await takenDown(P, [a.id]);
     const h = harness([P]);
-    const logs: string[] = [];
-    const spies = (['log', 'info', 'warn', 'error'] as const).map((k) => vi.spyOn(console, k).mockImplementation((...x: unknown[]) => void logs.push(JSON.stringify(x))));
+    const cap = captureLogs();
+    expect(getLogger()).toBe(cap.logger); // positive control (CR1-P20): the capture IS the process logger the code under test logs through — the console spies this replaces could no longer capture anything
     try {
       expect(await tick(h)).toEqual([{ status: 'sent', outcome: 'accepted' }]);
     } finally {
-      for (const s of spies) s.mockRestore();
+      cap.restore();
     }
     expect(h.enqueued[0]?.queue).toBe(MEMORIAL_TAKEDOWN_APPROVER_EMAIL_QUEUES.SEND);
     expect(h.client.sent).toHaveLength(1);
@@ -240,7 +243,7 @@ describe.skipIf(!hasDatabase)('Story 11b.4a — the take-down approver email (li
       "A family memorial you approved for a Sahyog Vivran page has been taken down by the helpline at the nominee's request. You do not need to do anything. To see which, open Memorial reviews in the Trust console.",
     );
     expect(await rowsOf(r)).toEqual([{ recipient_user_id: a.id, outcome: 'accepted', detail: null, may_have_sent: false }]);
-    expect(JSON.stringify({ enqueued: h.enqueued, alarms: h.alarms, logs, rows: await rowsOf(r) })).not.toContain(a.address);
+    expect(JSON.stringify({ enqueued: h.enqueued, alarms: h.alarms, logs: cap.raw(), rows: await rowsOf(r) })).not.toContain(a.address);
     // Idempotent re-run.
     expect(await tick(h)).toEqual([]);
     expect(h.client.sent).toHaveLength(1);
@@ -494,8 +497,8 @@ describe.skipIf(!hasDatabase)('Story 11b.4a — the take-down approver email (li
   });
 
   it('⭐ ⛔ address after `begun` ⇒ `error` / `error:no_address` | `error:invalid_address` + alarm; ⛔ an address in rows, alarms or logs', async () => {
-    const logs: string[] = [];
-    const spies = (['log', 'info', 'warn', 'error'] as const).map((k) => vi.spyOn(console, k).mockImplementation((...x: unknown[]) => void logs.push(JSON.stringify(x))));
+    const cap = captureLogs();
+    expect(getLogger()).toBe(cap.logger); // positive control (CR1-P20): the capture IS the process logger the code under test logs through — the console spies this replaces could no longer capture anything
     // (`h.errors` is the `onError` sink, which the sweep feeds ONLY for a `no_target` request — empty here, so collecting it would prove nothing.)
     const seen: { alarms: string[]; rows: unknown[] } = { alarms: [], rows: [] };
     try {
@@ -514,9 +517,9 @@ describe.skipIf(!hasDatabase)('Story 11b.4a — the take-down approver email (li
         seen.rows.push(...(await rowsOf(r)));
       }
     } finally {
-      for (const s of spies) s.mockRestore();
+      cap.restore();
     }
-    expect(JSON.stringify({ ...seen, logs })).not.toContain('approver.leak');
+    expect(JSON.stringify({ ...seen, logs: cap.raw() })).not.toContain('approver.leak');
   });
 
   it('⭐ a DECRYPT failure (before the provider call) stays `attempting`, is alarmed ONCE across two attempts, ⛔ may-have-sent; repaired ⇒ the same job sends', async () => {

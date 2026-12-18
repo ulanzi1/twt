@@ -1523,7 +1523,7 @@ export async function registerClaimCorrectionReminderWorkers(
   await boss.work(QUEUE_NAMES.CLAIM_CORRECTION_REMINDER_SWEEP, async (jobs: Job[]) => {
     try {
       const swept = await runCorrectionReminderSweep(deps, boss);
-      getLogger().info({ component: 'jobs', jobs: jobs.length, ...swept }, 'claim-correction-sweep tick');
+      getLogger().info({ ...swept, component: 'jobs', jobs: jobs.length }, 'claim-correction-sweep tick');
       return swept;
     } catch (err) {
       getLogger().error({ component: 'jobs', err }, 'claim-correction-sweep tick failed');

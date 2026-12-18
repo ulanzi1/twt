@@ -24,6 +24,9 @@ import {
   type FieldWorkerNoticeEmailPayload,
 } from '../src/scheduler/field-worker-notice-emails.js';
 import { createFakeStaffEmailClient, type FakeStaffEmailClient } from '../src/scheduler/staff-email-client.js';
+import { getLogger } from '@twt/logger';
+
+import { captureLogs } from './_captured-logs.js';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
 const hasDatabase = Boolean(DATABASE_URL);
@@ -318,13 +321,13 @@ describe.skipIf(!hasDatabase)('Story 13.1g — the move-notice email (live DB, o
     expect(new Set(all.map((n) => n.kind))).toEqual(new Set(fieldWorker.FIELD_WORKER_NOTICE_KINDS));
 
     const h = harness([w.pid]);
-    const logs: string[] = [];
-    const spies = (['log', 'info', 'warn', 'error'] as const).map((k) => vi.spyOn(console, k).mockImplementation((...x: unknown[]) => void logs.push(JSON.stringify(x))));
+    const cap = captureLogs();
+    expect(getLogger()).toBe(cap.logger); // positive control (CR1-P20): the capture IS the process logger the code under test logs through — the console spies this replaces could no longer capture anything
     let results;
     try {
       results = await tick(h);
     } finally {
-      for (const s of spies) s.mockRestore();
+      cap.restore();
     }
     expect(results).toEqual(all.map(() => ({ status: 'sent', outcome: 'accepted' })));
     expect(h.enqueued.every((e) => e.queue === FIELD_WORKER_NOTICE_EMAIL_QUEUES.SEND && e.key === e.data.payload.noticeId)).toBe(true);
@@ -341,7 +344,7 @@ describe.skipIf(!hasDatabase)('Story 13.1g — the move-notice email (live DB, o
       expect(await emailRow(n.notice_id)).toMatchObject({ outcome: 'accepted', attempt_count: 1, may_have_sent: false });
     }
     // ⛔ An address anywhere but the provider call.
-    const leaked = JSON.stringify({ enqueued: h.enqueued, alarms: h.alarms, logs });
+    const leaked = JSON.stringify({ enqueued: h.enqueued, alarms: h.alarms, logs: cap.raw() });
     for (const o of [w.pa, w.daP, w.daG, w.daG2, w.daN]) expect(leaked).not.toContain(o.address);
     // Idempotent re-run: ⛔ due, ⛔ sent.
     expect(await tick(h)).toEqual([]);

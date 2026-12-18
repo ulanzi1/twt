@@ -414,7 +414,7 @@ export async function registerClaimSuspicionStaffEmailWorkers(
   await boss.work(QUEUE_NAMES.CLAIM_SUSPICION_STAFF_EMAIL_SWEEP, async (jobs: Job[]) => {
     try {
       const swept = await runSuspicionStaffEmailSweep(deps, boss);
-      getLogger().info({ component: ALARM, jobs: jobs.length, ...swept }, 'sweep tick');
+      getLogger().info({ ...swept, component: ALARM.replace(/^\[jobs\] /, ''), jobs: jobs.length }, 'sweep tick');
       return swept;
     } catch (err) {
       // ⭐ Through `alarm()` (⛔ `console.error`) — a real transport, once wired, sees a failed tick (6.24b round 3's item).

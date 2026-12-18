@@ -31,6 +31,9 @@ import {
 } from '../src/scheduler/claim-suspicion-staff-emails.js';
 import { createFakeStaffEmailClient, type FakeStaffEmailClient, type StaffEmailSendResult } from '../src/scheduler/staff-email-client.js';
 import { cleanupClaims, onOwnTx } from './_claim-correction-seed.js';
+import { getLogger } from '@twt/logger';
+
+import { captureLogs } from './_captured-logs.js';
 
 // ⭐ Round 4 — a switch to make the REAL template renderer throw (a deterministic `render_failed`); OFF ⇒ the real renderer.
 const renderSwitch = vi.hoisted(() => ({ fail: false }));
@@ -336,12 +339,12 @@ describe.skipIf(!hasDatabase)('Story 6.25 — the staff email (live DB, own-comm
     const cq = await refused(Q);
     const qAdmin = await admin(Q);
     const h = harness([P, Q]);
-    const logs: string[] = [];
-    const spies = (['log', 'info', 'warn', 'error'] as const).map((k) => vi.spyOn(console, k).mockImplementation((...a: unknown[]) => void logs.push(JSON.stringify(a))));
+    const cap = captureLogs();
+    expect(getLogger()).toBe(cap.logger); // positive control (CR1-P20): the capture IS the process logger the code under test logs through — the console spies this replaces could no longer capture anything
     try {
       await tick(h);
     } finally {
-      for (const s of spies) s.mockRestore();
+      cap.restore();
     }
     expect(sentTo(h)).toEqual([named.address, blank.address, qAdmin.address].sort());
     for (const x of excluded) expect(sentTo(h)).not.toContain(x.address);
@@ -355,7 +358,7 @@ describe.skipIf(!hasDatabase)('Story 6.25 — the staff email (live DB, own-comm
     expect(m.text).not.toContain(c);
     // ⭐ AC7 — the stringify sweep: payloads, alarms, console output, table rows ⇒ ⛔ address; ONLY the provider's `to` has it.
     const rows = (await pool.query(`SELECT * FROM claim_suspicion_staff_emails WHERE claim_case_id = ANY($1::uuid[])`, [[c, cq]])).rows;
-    const artifacts = JSON.stringify({ enqueued: h.enqueued, alarms: h.alarms, logs, rows });
+    const artifacts = JSON.stringify({ enqueued: h.enqueued, alarms: h.alarms, logs: cap.raw(), rows });
     for (const a of [named, blank, qAdmin]) expect(artifacts).not.toContain(a.address);
     expect(probe.violations).toEqual([]);
     // AC2 (viii) — a second sweep after all are finished ⇒ ⛔ new rows, ⛔ new sends.
@@ -545,9 +548,9 @@ describe.skipIf(!hasDatabase)('Story 6.25 — the staff email (live DB, own-comm
     const [a1, a2, a3] = [await admin(P), await admin(P), await admin(P)];
     const bad = await admin(P, { address: 'x"<priya.leak@pariwar.example>' });
     const cBad = await refused(P);
-    const logs: string[] = [];
     const thrown: string[] = [];
-    const spies = (['log', 'info', 'warn', 'error'] as const).map((k) => vi.spyOn(console, k).mockImplementation((...a: unknown[]) => void logs.push(JSON.stringify(a))));
+    const cap = captureLogs();
+    expect(getLogger()).toBe(cap.logger); // positive control (CR1-P20): the capture IS the process logger the code under test logs through — the console spies this replaces could no longer capture anything
     const run = async (cid: string, uid: string, job: string, respond: StaffEmailSendResult) => {
       h.client.state.respond = () => respond;
       probe.claim = { pariwarId: P, claimCaseId: cid };
@@ -565,13 +568,13 @@ describe.skipIf(!hasDatabase)('Story 6.25 — the staff email (live DB, own-comm
       await run(c3, a3.id, 'j3', { kind: 'final', outcome: 'rejected', detail: 'rejected:400:TM_4001.SM_113' });
       await run(cBad, bad.id, 'j4', { kind: 'final', outcome: 'accepted', providerMessageId: 'never' });
     } finally {
-      for (const sp of spies) sp.mockRestore();
+      cap.restore();
     }
     // EXACTLY the two transient paths threw (the 5xx and the HELD fault) — the designed retry signal.
     expect(thrown).toEqual([expect.stringMatching(/^ClaimCorrectionTransientError: /), expect.stringMatching(/^ClaimCorrectionTransientError: /)]);
     expect(await rowsOf(cBad)).toMatchObject([{ outcome: 'error', detail: 'error:invalid_address' }]);
     const rows = (await pool.query(`SELECT * FROM claim_suspicion_staff_emails WHERE claim_case_id = ANY($1::uuid[])`, [[c1, c2, c3, cBad]])).rows;
-    const artifacts = JSON.stringify({ alarms: h.alarms, logs, thrown, rows });
+    const artifacts = JSON.stringify({ alarms: h.alarms, logs: cap.raw(), thrown, rows });
     for (const x of [a1, a2, a3]) expect(artifacts).not.toContain(x.address);
     expect(artifacts).not.toContain('priya.leak');
     expect(h.client.sent.map((m) => m.to)).not.toContain(bad.address);

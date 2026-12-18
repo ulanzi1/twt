@@ -999,7 +999,7 @@ export async function registerClaimPeerMeshRequestWorkers(
   await boss.work(QUEUE_NAMES.CLAIM_PEER_MESH_REQUEST_SWEEP, async (jobs: Job[]) => {
     try {
       const swept = await runPeerMeshRequestSweep(deps, boss);
-      getLogger().info({ component: 'jobs', jobs: jobs.length, ...swept }, 'claim-peer-mesh-request-sweep tick');
+      getLogger().info({ ...swept, component: 'jobs', jobs: jobs.length }, 'claim-peer-mesh-request-sweep tick');
       return swept;
     } catch (err) {
       getLogger().error({ component: 'jobs', err }, 'claim-peer-mesh-request-sweep tick failed');

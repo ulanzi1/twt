@@ -1362,7 +1362,7 @@ export async function registerContactLadderWorkers(
   await boss.work(QUEUE_NAMES.CLAIM_CONTACT_LADDER_SWEEP, async (jobs: Job[]) => {
     try {
       const swept = await runContactLadderSweep(deps, boss);
-      getLogger().info({ component: 'jobs', jobs: jobs.length, ...swept }, 'contact-ladder tick');
+      getLogger().info({ ...swept, component: 'jobs', jobs: jobs.length }, 'contact-ladder tick');
       return swept;
     } catch (err) {
       getLogger().error({ component: 'jobs', err }, 'contact-ladder tick failed');

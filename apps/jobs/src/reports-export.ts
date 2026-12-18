@@ -438,7 +438,7 @@ export async function registerReportExportWorkers(
   await boss.createQueue(QUEUE_NAMES.REPORT_EXPORT_VACUUM);
   await boss.work(QUEUE_NAMES.REPORT_EXPORT_VACUUM, async (jobs: Job[]) => {
     const result = await runReportExportVacuum(deps);
-    getLogger().info({ component: 'jobs', jobs: jobs.length, ...result }, 'report-export-vacuum');
+    getLogger().info({ ...result, component: 'jobs', jobs: jobs.length }, 'report-export-vacuum');
     return result;
   });
   await boss.schedule(QUEUE_NAMES.REPORT_EXPORT_VACUUM, vacuumCron, {}, { tz: vacuumTz });

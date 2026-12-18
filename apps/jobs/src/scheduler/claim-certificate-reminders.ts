@@ -742,7 +742,7 @@ export async function registerClaimCertificateReminderWorkers(
   await boss.work(QUEUE_NAMES.CLAIM_CERTIFICATE_REMINDER_SWEEP, async (jobs: Job[]) => {
     try {
       const swept = await runCertificateReminderSweep(deps, boss);
-      getLogger().info({ component: 'jobs', jobs: jobs.length, ...swept }, 'claim-certificate-sweep tick');
+      getLogger().info({ ...swept, component: 'jobs', jobs: jobs.length }, 'claim-certificate-sweep tick');
       return swept;
     } catch (err) {
       getLogger().error({ component: 'jobs', err }, 'claim-certificate-sweep tick failed');

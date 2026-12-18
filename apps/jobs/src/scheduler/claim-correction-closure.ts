@@ -435,7 +435,7 @@ export async function registerClaimCorrectionClosureWorkers(
   await boss.work(QUEUE_NAMES.CLAIM_CORRECTION_CLOSURE_SWEEP, async (jobs: Job[]) => {
     try {
       const swept = await runCorrectionClosureSweep(deps, boss);
-      getLogger().info({ component: 'jobs', jobs: jobs.length, ...swept }, 'claim-correction-closure-sweep tick');
+      getLogger().info({ ...swept, component: 'jobs', jobs: jobs.length }, 'claim-correction-closure-sweep tick');
       return swept;
     } catch (err) {
       getLogger().error({ component: 'jobs', err }, 'claim-correction-closure-sweep tick failed');

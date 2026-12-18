@@ -172,7 +172,7 @@ export async function runModuleArchiveTick(deps: ModuleArchiveDeps): Promise<Mod
   const archived = archivedByReason.valid_until_reached + archivedByReason.slot_capacity_exhausted;
   if (due.length > 0) {
     getLogger().info(
-      { component: 'jobs', selected: due.length, archived, ...archivedByReason, skipped, failed },
+      { ...archivedByReason, component: 'jobs', selected: due.length, archived, skipped, failed },
       'module-archive tick',
     );
   }

@@ -73,7 +73,9 @@ describe('registerModerationNotifyWorker — the malformed-envelope guard (revie
     ).resolves.not.toThrow();
 
     logs.restore();
-    expect(logs.at('error').filter((l) => String(l.msg).includes('malformed job envelope'))).toHaveLength(1);
+    const lines = logs.at('error').filter((l) => String(l.msg).includes('malformed job envelope'));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ component: 'jobs', id: 'job-1' }); // the line names the job it skipped (CR1-P26)
   });
 
   it('an unrecognized `action` value is rejected by the guard, logged, and does not throw', async () => {
@@ -87,7 +89,9 @@ describe('registerModerationNotifyWorker — the malformed-envelope guard (revie
     ).resolves.not.toThrow();
 
     logs.restore();
-    expect(logs.at('error').filter((l) => String(l.msg).includes('malformed job envelope'))).toHaveLength(1);
+    const lines = logs.at('error').filter((l) => String(l.msg).includes('malformed job envelope'));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ component: 'jobs', id: 'job-2' });
   });
 
   it('a well-formed envelope is NOT rejected by the guard (it proceeds past it)', async () => {

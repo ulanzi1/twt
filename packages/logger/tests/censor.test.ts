@@ -9,6 +9,7 @@ import {
   CENSOR_KEYS,
   CENSOR_STORED_FORM_STEMS,
   censorLogObject,
+  DRIZZLE_FAILED_QUERY_MARKER,
   isCensoredKey,
   MAX_NODES,
   REDACTED,
@@ -316,5 +317,51 @@ describe('a reserved key is written once (CR1-P5)', () => {
     expect(first).toMatchObject({ severity: 'INFO', service: 'api', logClass: 'api', level: 30 });
     expect(first).toMatchObject({ data_severity: 'DEBUG', data_service: 'razorpay', data_logClass: 'public', data_level: 'x' });
     expect(second).toMatchObject({ service: 'api', data_service: 'bound' });
+  });
+});
+
+describe("Drizzle's failed-query text is scrubbed wherever the logger writes free text (review 14.7a D1 — option A)", () => {
+  it('PIN: a REAL DrizzleQueryError\'s message starts with the marker — a drizzle upgrade that changes it fails HERE', () => {
+    const err = realDrizzleError('SENTINEL-pin');
+    expect(err.message.startsWith(DRIZZLE_FAILED_QUERY_MARKER)).toBe(true);
+    expect(err.message).toContain('SENTINEL-pin-params'); // the thing the scrub exists for is really in the message
+    expect(String(err)).toContain(DRIZZLE_FAILED_QUERY_MARKER);
+  });
+
+  it('an alarm string built from String(err) / err.message, a reason field, an error-key string, a re-wrapped error: ⛔ the SQL and the params', () => {
+    const cap = captureLogger();
+    const drizzleErr = realDrizzleError('SENTINEL-free');
+    cap.logger.warn(`[jobs] reconciliation: write failed for pool p-1 — ${String(drizzleErr)}`); // msg only
+    cap.logger.warn({ component: 'jobs' }, `audit failed — ${drizzleErr.message}`); // (obj, msg)
+    cap.logger.warn({ reason: String(drizzleErr), nested: { why: drizzleErr.message } }, 'fields');
+    cap.logger.error({ error: String(drizzleErr) }, 'error-key string');
+    cap.logger.error({ err: new Error(`wrapped: ${drizzleErr.message}`) }, 'rewrapped'); // a NON-driver error quoting it
+    cap.logger.warn('format %s', String(drizzleErr)); // a format argument
+    expect(cap.text()).not.toContain('SENTINEL-free');
+    expect(cap.text()).not.toContain('insert into'); // the SQL text
+    const lines = cap.lines();
+    expect(lines).toHaveLength(6);
+    expect(lines[0]?.msg).toContain(`${DRIZZLE_FAILED_QUERY_MARKER} ${REDACTED}`);
+    expect(lines[0]?.msg).toContain('reconciliation: write failed for pool p-1'); // the part BEFORE the marker is kept
+    expect(lines[2]).toMatchObject({ reason: expect.stringContaining(`${DRIZZLE_FAILED_QUERY_MARKER} ${REDACTED}`) });
+    expect((lines[4]?.['err'] as { message: string }).message).toBe(`wrapped: ${DRIZZLE_FAILED_QUERY_MARKER} ${REDACTED}`);
+  });
+
+  it('CONTROL: free text without the marker is written unchanged (the scrub is not a blanket redaction)', () => {
+    const cap = captureLogger();
+    cap.logger.warn('failed to query the pool (statement timeout)');
+    cap.logger.warn({ reason: 'Failed to query: nothing to do with drizzle' }, 'x'); // "Failed to query" ≠ the marker
+    cap.logger.error({ err: new TypeError('cannot read x of undefined') }, 'boom');
+    expect(cap.lines()[0]?.msg).toBe('failed to query the pool (statement timeout)');
+    expect(cap.lines()[1]).toMatchObject({ reason: 'Failed to query: nothing to do with drizzle' });
+    expect(cap.lines()[2]?.['err']).toMatchObject({ message: 'cannot read x of undefined' });
+  });
+
+  it('the caller\'s string / object is unchanged (copy-on-write)', () => {
+    const cap = captureLogger();
+    const input = { reason: `Failed query: select 1\nparams: SENTINEL-cow` };
+    const snapshot = structuredClone(input);
+    cap.logger.info(input, 'x');
+    expect(input).toEqual(snapshot);
   });
 });

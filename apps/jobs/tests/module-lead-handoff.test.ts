@@ -31,6 +31,9 @@ import {
   type ModuleLeadHandoffDeps,
 } from '../src/scheduler/module-lead-handoff.js';
 import { createPartnerLeadClient, type PartnerLeadClient } from '../src/scheduler/partner-lead-client.js';
+import { getLogger } from '@twt/logger';
+
+import { captureLogs } from './_captured-logs.js';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
 const hasDatabase = Boolean(DATABASE_URL);
@@ -926,12 +929,8 @@ describe.skipIf(!hasDatabase)('Story 12.5 — the lead-handoff sweep (live DB, o
   });
 
   it('⛔ alarm, log line, audit locator or detail carries a member field, the URL, a resolved address, a header value or the secret', async () => {
-    const logs: string[] = [];
-    const spies = (['log', 'info', 'warn', 'error'] as const).map((k) =>
-      vi.spyOn(console, k).mockImplementation((...a: unknown[]) => {
-        logs.push(a.map(String).join(' '));
-      }),
-    );
+    const cap = captureLogs();
+    expect(getLogger()).toBe(cap.logger); // positive control (CR1-P20): the capture IS the process logger the code under test logs through — the console spies this replaces could no longer capture anything
     try {
       const ok = await world();
       const a = await lead(ok);
@@ -940,7 +939,7 @@ describe.skipIf(!hasDatabase)('Story 12.5 — the lead-handoff sweep (live DB, o
       const held = await world('https://partner.test/ok', { secretName: 'nope-key' });
       const c = await lead(held);
       await runModuleLeadHandoffTick(deps({ resolveSecret: async (n) => (n === 'nope-key' ? null : SECRET) }));
-      const everything = [...alarms, ...logs];
+      const everything = [...alarms, ...cap.raw()];
       for (const s of everything) {
         // The secret NAMES too: QE9 would allow one in an alarm, but the sweep emits none (its own header says so) — pinned as built.
         for (const forbidden of [MEMBER_NAME, MOBILE, '9876501234', 'Gaya', 'https://', 'partner.test', '127.0.0.1', SECRET, 'REF-1', 'v1=', SECRET_NAME, 'nope-key']) {
@@ -957,7 +956,7 @@ describe.skipIf(!hasDatabase)('Story 12.5 — the lead-handoff sweep (live DB, o
         for (const l of lines) expect(l.resource_locator).toMatch(/^module_lead\/[0-9a-f-]{36}(\/attempt\/\d+)?$/);
       }
     } finally {
-      for (const s of spies) s.mockRestore();
+      cap.restore();
     }
   });
 

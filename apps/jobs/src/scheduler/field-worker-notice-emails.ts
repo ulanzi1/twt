@@ -416,7 +416,7 @@ export async function registerFieldWorkerNoticeEmailWorkers(
   await boss.createQueue(FIELD_WORKER_NOTICE_EMAIL_QUEUES.SWEEP, { expireInSeconds: STAFF_EMAIL_SWEEP_EXPIRE_SECONDS });
   await boss.work(FIELD_WORKER_NOTICE_EMAIL_QUEUES.SWEEP, async (jobs: Job[]) => {
     const swept = await runFieldWorkerNoticeEmailSweep(deps, boss);
-    getLogger().info({ component: ALARM, jobs: jobs.length, ...swept }, 'sweep tick');
+    getLogger().info({ ...swept, component: ALARM.replace(/^\[jobs\] /, ''), jobs: jobs.length }, 'sweep tick');
     return swept;
   });
   await boss.schedule(

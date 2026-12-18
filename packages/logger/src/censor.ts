@@ -31,6 +31,22 @@ export interface Budget {
 const CENSOR_FAILED = { censorFailed: true } as const;
 
 /**
+ * Drizzle's failed-query message is `Failed query: <sql>\nparams: <bound values>` (`drizzle-orm/errors.js`): the SQL and
+ * the parameters (ciphertext, blind indexes) are exactly what a log must never carry (D5). The `err` serializer never
+ * writes a DRIVER error's message, but a `String(err)` / `err.message` BUILT INTO an alarm string, a `reason:` field or a
+ * re-wrapped `new Error('x: ' + err.message)` is free text no key-name censor can see (review 14.7a D1 — option A).
+ * A pin test builds a REAL `DrizzleQueryError` and asserts its message starts with this marker, so an upgrade that changes
+ * the format fails a test instead of silently reopening the path.
+ */
+export const DRIZZLE_FAILED_QUERY_MARKER = 'Failed query:';
+
+/** Cuts a string at {@link DRIZZLE_FAILED_QUERY_MARKER}: the marker stays, everything after it is `[REDACTED]`. */
+export function scrubFreeText(text: string): string {
+  const at = text.indexOf(DRIZZLE_FAILED_QUERY_MARKER);
+  return at === -1 ? text : `${text.slice(0, at)}${DRIZZLE_FAILED_QUERY_MARKER} ${REDACTED}`;
+}
+
+/**
  * The fields a line carries itself (pino's `level` + `severity`, `time`, the bindings `service` + `logClass`). A caller or
  * context key of the same name would write a SECOND copy; under last-wins parsing it could hide an ERROR or reroute a
  * line to another class's bucket (CR1-P5). `formatters.log` renames such a key `data_<key>` — a caller key, a binding and a
@@ -88,6 +104,7 @@ export function censorValue(
   seen: WeakSet<object> = new WeakSet(),
   budget: Budget = { left: MAX_NODES },
 ): unknown {
+  if (typeof value === 'string') return scrubFreeText(value);
   if (value === null || typeof value !== 'object') return value;
   if (isErrorLike(value)) return serializeError(value, depth, seen, budget);
   if (passesAsIs(value)) return value;
@@ -230,6 +247,7 @@ export function serializeError(
   seen: WeakSet<object> = new WeakSet(),
   budget: Budget = { left: MAX_NODES },
 ): unknown {
+  if (typeof err === 'string') return scrubFreeText(err); // a string under `error` (G15) is free text too
   if (err === null || typeof err !== 'object') return err;
   if (!isErrorLike(err)) return censorValue(err, depth, seen, budget);
   if (depth >= MAX_DEPTH) return TRUNCATED;
@@ -250,7 +268,13 @@ export function serializeError(
       driverFields(e, out);
       return out;
     }
-    const out: Record<string, unknown> = { type, message: e['message'], stack: e['stack'] };
+    const message = e['message'];
+    const stack = e['stack'];
+    const out: Record<string, unknown> = {
+      type,
+      message: typeof message === 'string' ? scrubFreeText(message) : message,
+      stack: typeof stack === 'string' ? scrubFreeText(stack) : stack,
+    };
     const code = e['code'];
     if (typeof code === 'string' || typeof code === 'number') out['code'] = code;
     const cause = e['cause'];

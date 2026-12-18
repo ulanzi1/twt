@@ -15,6 +15,7 @@ export {
 export {
   censorLogObject,
   censorValue,
+  DRIZZLE_FAILED_QUERY_MARKER,
   errSerializer,
   isCensoredKey,
   isDrizzleQueryError,
@@ -23,6 +24,7 @@ export {
   normaliseKey,
   REDACTED,
   RESERVED_LOG_KEYS,
+  scrubFreeText,
   serializeError,
 } from './censor.js';
 export {

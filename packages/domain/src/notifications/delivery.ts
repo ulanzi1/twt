@@ -23,6 +23,8 @@
 // The member's Tier-1 mobile / device token is decrypted HERE (the composition layer), never inside
 // `dispatch` / a `ChannelProvider` / an accessor, and a resolved address is NEVER logged.
 
+import { getLogger } from '@twt/logger';
+
 import type { Db } from '../db.js';
 import * as channelConfig from '../channel-config/index.js';
 import * as deviceToken from '../device-token/index.js';
@@ -96,9 +98,9 @@ export async function resolvePushTargets(
     if (outcome.status === 'fulfilled') {
       targets.push(outcome.value);
     } else {
-      console.error(
-        `[notifications] resolvePushTargets: decrypt failed for a device token (principal=${principalType}:${principalId}) — dropping this row, other targets unaffected:`,
-        outcome.reason,
+      getLogger().error(
+        { component: 'notifications', principalType, principalId, reason: outcome.reason },
+        'resolvePushTargets: decrypt failed for a device token — dropping this row, other targets unaffected',
       );
     }
   }
@@ -140,9 +142,9 @@ export async function resolveWaTarget(
     const address = await decryptMobile(ciphertext, encryption);
     return { channel: 'whatsapp', address };
   } catch (err) {
-    console.error(
-      `[notifications] resolveWaTarget: mobile decrypt failed (pariwarId=${pariwarId}) — no WA target, other channels unaffected:`,
-      err,
+    getLogger().error(
+      { component: 'notifications', pariwarId, err },
+      'resolveWaTarget: mobile decrypt failed — no WA target, other channels unaffected',
     );
     return null;
   }
@@ -167,9 +169,9 @@ export async function resolveSmsTarget(
     const address = await decryptMobile(ciphertext, encryption);
     return { channel: 'sms', address };
   } catch (err) {
-    console.error(
-      `[notifications] resolveSmsTarget: mobile decrypt failed (pariwarId=${pariwarId}) — no SMS target, other channels unaffected:`,
-      err,
+    getLogger().error(
+      { component: 'notifications', pariwarId, err },
+      'resolveSmsTarget: mobile decrypt failed — no SMS target, other channels unaffected',
     );
     return null;
   }

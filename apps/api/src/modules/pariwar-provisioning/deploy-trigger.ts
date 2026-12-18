@@ -14,6 +14,8 @@
 // `DEPLOY_TRIGGER_MODE=fake|live` (default `fake`). `live` reads `DOKPLOY_API_URL`
 // + `DOKPLOY_API_TOKEN` (Secret-Manager-injected per env) and fails CLOSED if absent.
 
+import { getLogger } from '@twt/logger';
+
 import { BadGatewayError } from '../../http-errors.js';
 import type { DeployConfig } from './deploy-config.js';
 
@@ -60,14 +62,15 @@ export function createFakeDeployTrigger(clock: () => Date = () => new Date()): D
       };
       lastByPariwar.set(config.pariwarId, result);
       try {
-        console.info(
-          '[deploy-trigger:fake]',
-          JSON.stringify({
+        getLogger().info(
+          {
+            component: 'deploy-trigger:fake',
             pariwarId: config.pariwarId,
             pathScope: config.pathScope,
             deployId: result.deployId,
             at: result.triggeredAt.toISOString(),
-          }),
+          },
+          'deploy triggered (fake)',
         );
       } catch {
         // A log line must never break the deploy path.

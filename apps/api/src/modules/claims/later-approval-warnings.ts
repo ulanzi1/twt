@@ -7,6 +7,7 @@
 
 import type { ApprovalWarningReasonOption, ApprovalWarningsSummary } from '@twt/contracts';
 import { claim } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 
 import { ConflictError } from '../../http-errors.js';
 
@@ -198,13 +199,13 @@ export async function underSavepoint<T>(
     try {
       await client.query(`RELEASE SAVEPOINT ${name}`);
     } catch (releaseErr) {
-      console.warn(`[later-approval-warnings] RELEASE SAVEPOINT ${name} failed after a successful read:`, releaseErr);
+      getLogger().warn({ component: 'later-approval-warnings', savepoint: name, err: releaseErr }, 'RELEASE SAVEPOINT failed after a successful read');
       // G2-P2 — the read swallowed a SQL error and left the tx aborted: roll back to the savepoint so LATER statements run.
       try {
         await client.query(`ROLLBACK TO SAVEPOINT ${name}`);
         await client.query(`RELEASE SAVEPOINT ${name}`);
       } catch (rollbackErr) {
-        console.warn(`[later-approval-warnings] ROLLBACK TO SAVEPOINT ${name} failed after a failed RELEASE:`, rollbackErr);
+        getLogger().warn({ component: 'later-approval-warnings', savepoint: name, err: rollbackErr }, 'ROLLBACK TO SAVEPOINT failed after a failed RELEASE');
       }
     }
     return value;
@@ -214,7 +215,7 @@ export async function underSavepoint<T>(
     try {
       await client.query(`ROLLBACK TO SAVEPOINT ${name}`);
     } catch (rollbackErr) {
-      console.warn(`[later-approval-warnings] ROLLBACK TO SAVEPOINT ${name} failed after a read error:`, rollbackErr);
+      getLogger().warn({ component: 'later-approval-warnings', savepoint: name, err: rollbackErr }, 'ROLLBACK TO SAVEPOINT failed after a read error');
     }
     throw err;
   }

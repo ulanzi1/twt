@@ -20,6 +20,8 @@
 
 import type pg from 'pg';
 
+import { getLogger } from '@twt/logger';
+
 import * as audit from '../audit/index.js';
 import type { Db } from '../db.js';
 import * as deviceToken from '../device-token/index.js';
@@ -61,8 +63,9 @@ export async function invalidatePushToken(
   if (!target.platform || !target.principalType || !target.principalId) {
     // Can't scope the write to the ownership tuple without these — never fall back to a blind-index-only
     // write (that's the exact cross-principal collision this signature exists to prevent).
-    console.error(
-      '[notifications] invalidatePushToken: target is missing platform/principalType/principalId — skipping invalidation rather than risking a cross-principal write',
+    getLogger().error(
+      { component: 'notifications' },
+      'invalidatePushToken: target is missing platform/principalType/principalId — skipping invalidation rather than risking a cross-principal write',
     );
     return 'error';
   }
@@ -81,7 +84,7 @@ export async function invalidatePushToken(
     return 'invalidated';
   } catch (err) {
     // A broken invalidation write never poisons the send path (AI-4-3(d)).
-    console.error('[notifications] markInvalid failed (best-effort isolated write):', err);
+    getLogger().error({ component: 'notifications', err }, 'markInvalid failed (best-effort isolated write)');
     return 'error';
   }
 }
@@ -119,6 +122,6 @@ async function writeInvalidationAudit(
     });
   } catch (err) {
     // A broken audit path never fails the invalidation write itself (AI-4-3(d) — same isolation).
-    console.error('[notifications] invalidation audit write failed:', err);
+    getLogger().error({ component: 'notifications', err }, 'invalidation audit write failed');
   }
 }

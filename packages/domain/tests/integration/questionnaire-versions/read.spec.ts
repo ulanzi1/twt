@@ -7,7 +7,8 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { captureLogger } from '@twt/logger';
 
 import {
   assertNoCodeVersionInDatabase,
@@ -76,8 +77,14 @@ async function peerVersion(client: Client, over: Parameters<typeof insertVersion
 
 describe.skipIf(!hasDatabase)('questionnaire-versions — the reader (QE12 R1–R4, R8)', { timeout: 20000 }, () => {
   setupLiveDb();
-  const alarm = vi.spyOn(console, 'error').mockImplementation(() => {});
-  afterEach(() => alarm.mockClear());
+  // Story 14.7a: `questionnaireAlarm` writes an `error` line through the process logger (it was a `console.error`).
+  const alarm = captureLogger();
+  let restoreAlarm: (() => void) | undefined;
+  beforeAll(() => {
+    restoreAlarm = alarm.install();
+  });
+  afterAll(() => restoreAlarm?.());
+  afterEach(() => alarm.clear());
 
   it('⛔ DB version in force ⇒ the code registry (byte-identical: v4 / ground_inspection.v1)', async () => {
     const { tx } = getTx();
@@ -153,7 +160,7 @@ describe.skipIf(!hasDatabase)('questionnaire-versions — the reader (QE12 R1–
     const live = await resolveLiveQuestionnaire(tx, 'peer_mesh', p);
     expect(live.def?.versionId).toBe(all);
     expect(live.skipped).toEqual([{ versionId: stale, level: 'own', reason: 'stale' }]);
-    const line = alarm.mock.calls.map((c) => c.join(' ')).find((l) => l.includes('questionnaire.version_skipped'))!;
+    const line = alarm.raw().find((l) => l.includes('questionnaire.version_skipped'))!;
     expect(line).toContain(stale);
     expect(line).not.toMatch(/water|पानी/);
     // a stale version is still READ (and saved to) for its pins — validated against its OWN recorded base
@@ -170,7 +177,7 @@ describe.skipIf(!hasDatabase)('questionnaire-versions — the reader (QE12 R1–
     expect(live.source).toBe('code');
     expect(live.skipped).toEqual([{ versionId: bad, level: 'all', reason: 'invalid' }]);
     expect(await readQuestionnaireDefinition(tx, bad)).toMatchObject({ status: 'found', writable: false });
-    expect(alarm.mock.calls.some((c) => String(c[0]).includes('questionnaire.version_unreadable'))).toBe(true);
+    expect(alarm.find('questionnaire.version_unreadable').some((l) => l.level === 50)).toBe(true);
   });
 
   it('R1 — the STRICT parse: an unknown field, or a string "true", is ⛔ parseable (⛔ servable at all)', async () => {
@@ -273,7 +280,7 @@ describe.skipIf(!hasDatabase)('questionnaire-versions — the reader (QE12 R1–
     expect(out!.queried).toBe(true);
     expect(out!.defs.get(junk)).toBeNull();
     expect(out!.defs.get('peer_mesh.v9999999')).toBeNull();
-    expect(alarm).toHaveBeenCalledWith(expect.stringContaining('questionnaire.version_unreadable'), expect.stringContaining(junk));
+    expect(alarm.raw().some((l) => l.includes('questionnaire.version_unreadable') && l.includes(junk))).toBe(true);
     for (const id of ids) expect(out!.defs.get(id) ?? null, id).toEqual(await getQuestionnaireDefinition(tx, id)); // ≡ the single read
     expect(out!.defs.get(invalidId)).not.toBeNull(); // the invalid-but-parsed one IS served (read-only), as the single read does
   });

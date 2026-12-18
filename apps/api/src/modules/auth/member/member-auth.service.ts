@@ -7,6 +7,7 @@
 
 import type { MemberFullSession } from '@twt/contracts';
 import { ids, member as memberDomain } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import type { FastifyInstance } from 'fastify';
 
 import type { AppDeps } from '../../../context.js';
@@ -69,7 +70,7 @@ async function bindDevice(
         try {
           await repo.revokeDeviceChain(deps.pool, args.memberId, oldest.deviceId, now);
         } catch (err) {
-          console.error('[member-auth] revokeDeviceChain failed after deleteTrustedDevice', err);
+          getLogger().error({ component: 'member-auth', err }, 'revokeDeviceChain failed after deleteTrustedDevice');
           throw err;
         }
         dropped = { deviceId: oldest.deviceId, deviceLabel: oldest.deviceLabel, boundAt: oldest.boundAt };
@@ -86,7 +87,7 @@ async function bindDevice(
         now,
       });
     } catch (err) {
-      console.error('[member-auth] insertTrustedDevice failed after device drop', err);
+      getLogger().error({ component: 'member-auth', err }, 'insertTrustedDevice failed after device drop');
       throw err;
     }
     return dropped;
@@ -212,7 +213,7 @@ export async function rotateRefresh(
     try {
       await repo.revokeDeviceChain(deps.pool, row.memberId, row.deviceId, now);
     } catch (err) {
-      console.error('[member-auth] revokeDeviceChain failed on reuse detection', err);
+      getLogger().error({ component: 'member-auth', err }, 'revokeDeviceChain failed on reuse detection');
       throw err;
     }
     return { ok: false, reason: 'reuse', memberId: row.memberId, deviceId: row.deviceId };
@@ -298,7 +299,7 @@ export async function rotateRefresh(
     try {
       await repo.revokeDeviceChain(deps.pool, row.memberId, row.deviceId, now);
     } catch (err) {
-      console.error('[member-auth] revokeDeviceChain failed after losing rotation race', err);
+      getLogger().error({ component: 'member-auth', err }, 'revokeDeviceChain failed after losing rotation race');
       throw err;
     }
     return { ok: false, reason: 'reuse', memberId: row.memberId, deviceId: row.deviceId };
@@ -318,7 +319,7 @@ export async function rotateRefresh(
       expiresAt: new Date(now.getTime() + deps.config.memberRefreshTtlMs),
     });
   } catch (err) {
-    console.error('[member-auth] insertRefreshToken failed after rotation — session stuck', err);
+    getLogger().error({ component: 'member-auth', err }, 'insertRefreshToken failed after rotation — session stuck');
     throw err;
   }
   await repo.touchTrustedDevice(deps.pool, row.memberId, row.deviceId, now);

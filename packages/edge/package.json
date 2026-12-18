@@ -10,6 +10,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests"
   },
+  "dependencies": {
+    "@twt/logger": "workspace:*"
+  },
   "devDependencies": {
     "@twt/eslint-config-twt": "workspace:*",
     "@types/node": "^22.15.3",

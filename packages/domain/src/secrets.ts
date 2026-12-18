@@ -7,6 +7,7 @@
 // Credentials. Local-developer execution falls back to DATABASE_URL.
 
 import { SecretManagerServiceClient } from '@google-cloud/secret-manager';
+import { getLogger } from '@twt/logger';
 
 const DEFAULT_SECRET_NAME = 'twt-dev-cloud-sql-conn-string';
 
@@ -46,9 +47,7 @@ export async function resolveConnectionString(
     );
   }
 
-  console.warn(
-    '[secrets] Local-dev fallback in use; production paths require Secret Manager.',
-  );
+  getLogger().warn({ component: 'secrets' }, 'Local-dev fallback in use; production paths require Secret Manager.');
   return url;
 }
 
@@ -116,9 +115,9 @@ export async function resolveSecretValue(
   if (opts.envFallback) {
     const v = process.env[opts.envFallback];
     if (v !== undefined && v.trim() !== '') {
-      console.warn(
-        `[secrets] Local-dev fallback (${opts.envFallback}) in use for '${secretName}'; ` +
-          'production paths require Secret Manager.',
+      getLogger().warn(
+        { component: 'secrets', envFallback: opts.envFallback, secretName },
+        'Local-dev fallback in use; production paths require Secret Manager.',
       );
       return v;
     }

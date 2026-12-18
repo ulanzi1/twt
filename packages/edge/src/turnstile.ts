@@ -13,6 +13,7 @@
 // `crypto.randomUUID` are Node-22 globals — no HTTP-client dependency is needed.
 
 import { randomUUID } from 'node:crypto';
+import { getLogger } from '@twt/logger';
 
 // ── Vendor-neutral interface (promoted from apps/api auth seam) ─────────────────
 
@@ -123,7 +124,7 @@ export interface CloudflareTurnstileOptions {
   /**
    * Observability hook for transport failures (the fail-closed path) — supports the
    * §5.8a "observable edge metrics" bar. NEVER receives the token or secret. Default
-   * a concise `console.warn` (mirrors @twt/queue's `onError`).
+   * a concise `warn` line through the process logger (mirrors @twt/queue's `onError`; Story 14.7a).
    */
   readonly onError?: (err: { code?: string; message: string }) => void;
 }
@@ -131,7 +132,7 @@ export interface CloudflareTurnstileOptions {
 const DEFAULT_TIMEOUT_MS = 5000;
 
 function defaultOnError(err: { code?: string; message: string }): void {
-  console.warn('[edge] turnstile siteverify failure:', err.code ?? 'NO_CODE', err.message);
+  getLogger().warn({ component: 'edge', code: err.code ?? 'NO_CODE' }, 'turnstile siteverify failure');
 }
 
 /**

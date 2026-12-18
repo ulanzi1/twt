@@ -10,6 +10,7 @@
 // decision — see `member_auth_otps.ts`'s header for why it is NOT the step-up TTL).
 
 import type { schema } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 
 import type { AppDeps } from '../../../context.js';
 import { hashOtp, generateOtp, OTP_MAX_ATTEMPTS, timingSafeHashCompare } from '../shared/otp.js';
@@ -108,7 +109,7 @@ export async function verifyOtp(
     // 5xx — the OTP remains valid and a legitimate user should still be able to retry.
     // The risk is that an attacker who can induce DB errors bypasses the cap; that
     // threat requires prior DB-level compromise and is accepted as residual risk.
-    console.warn('[member-otp] atomicIncrementOtpAttempts failed — attempt budget may be stale', err);
+    getLogger().warn({ component: 'member-otp', err }, 'atomicIncrementOtpAttempts failed — attempt budget may be stale');
   }
   return { ok: false, otpHash: otp.otpHash };
 }

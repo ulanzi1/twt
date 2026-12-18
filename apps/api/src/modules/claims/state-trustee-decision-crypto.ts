@@ -12,6 +12,7 @@
 // rationale may not.
 
 import { encryption } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 
 import { CLAIM_STATE_TRUSTEE_DECISION_FIELD_CLASS, type EncryptionDeps } from '../../context.js';
 
@@ -76,7 +77,7 @@ export async function decryptTrusteeRationaleSoft(
   } catch (err) {
     // Fail-soft to '' (never 500 the authorized list on one bad envelope) — but a decrypt failure is NOT
     // the same as a genuinely-absent rationale, so it still needs an operator-visible signal.
-    console.error('[state-trustee-decision-crypto] rationale decrypt failed', err);
+    getLogger().error({ component: 'state-trustee-decision-crypto', err }, 'rationale decrypt failed');
     return '';
   }
 }

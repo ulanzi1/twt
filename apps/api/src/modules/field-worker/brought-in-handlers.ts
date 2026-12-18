@@ -31,6 +31,7 @@ import type {
   FieldWorkerBroughtInSummaryQuery,
 } from '@twt/contracts';
 import { audit, encryption, fieldWorker, ids, member as memberDomain } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
@@ -81,7 +82,7 @@ function mapBroughtInError(err: unknown): never {
   }
   if (err instanceof BroughtInMemberNameUnreadableError) {
     // Meant to be loud: logged by class and stage only (⛔ a member, ⛔ a worker, ⛔ a code).
-    console.error('[field-worker brought-in] a member\'s stored name could not be read', JSON.stringify({ stage: err.stage }));
+    getLogger().error({ component: 'field-worker brought-in', stage: err.stage }, "a member's stored name could not be read");
     throw new ApiError(500, 'field_worker.identity_unreadable', "A member's stored name cannot be read. Tell the maintainer.");
   }
   return mapFieldWorkerError(err);

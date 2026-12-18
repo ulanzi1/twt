@@ -24,6 +24,7 @@ import type {
   RecordCertificateLetterRequest,
 } from '@twt/contracts';
 import { claim, cycleCalendar, encryption, ids, member as memberDomain, rbac, schema } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
@@ -177,8 +178,9 @@ export function createCertificateReminderHandlers(deps: AppDeps) {
       const limit = (request.query as { limit?: number } | undefined)?.limit ?? claim.CERTIFICATE_LIST_DEFAULT_LIMIT;
       const items = visible.slice(0, limit).map(itemDto);
       if (scan.truncated) {
-        console.warn(
-          `[api] certificate-reminders list: scan hit CERTIFICATE_LIST_SCAN_CAP (${String(claim.CERTIFICATE_LIST_SCAN_CAP)}) for pariwar ${scopeTx.pariwarId} — older claims are not in this page`,
+        getLogger().warn(
+          { component: 'certificate-reminders', scanCap: claim.CERTIFICATE_LIST_SCAN_CAP, pariwarId: scopeTx.pariwarId },
+          'certificate-reminders list: scan hit CERTIFICATE_LIST_SCAN_CAP — older claims are not in this page',
         );
       }
       emitAuthAudit(deps, request, 'admin_claim_certificate_reminder.list_read', {

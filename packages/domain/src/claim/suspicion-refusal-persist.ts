@@ -43,6 +43,8 @@
 import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
 import type pg from 'pg';
 
+import { getLogger } from '@twt/logger';
+
 import { bindScopedDb, type Db } from '../db.js';
 import type { ClaimId, ClaimNomineeFindingId, MemberId, PariwarId } from '../ids/index.js';
 import { clampLimit } from '../pagination.js';
@@ -233,8 +235,14 @@ async function closeOtherClaimsOfDeath(client: pg.PoolClient, input: CloseOtherC
     .limit(clampLimit(HELD_CLAIMS_CAP + 1, { default: HELD_CLAIMS_CAP + 1, cap: HELD_CLAIMS_CAP + 1 }));
   const others = fetched.slice(0, HELD_CLAIMS_CAP);
   if (fetched.length > HELD_CLAIMS_CAP) {
-    console.error(
-      `[suspicion-refusal-persist] closure walk reached its cap (${HELD_CLAIMS_CAP}) and truncated the remainder — pariwar ${input.pariwarId}, cause claim ${input.causeClaimCaseId}`,
+    getLogger().error(
+      {
+        component: 'suspicion-refusal-persist',
+        cap: HELD_CLAIMS_CAP,
+        pariwarId: input.pariwarId,
+        causeClaimCaseId: input.causeClaimCaseId,
+      },
+      'closure walk reached its cap and truncated the remainder',
     );
   }
 

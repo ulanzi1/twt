@@ -33,6 +33,8 @@
 //   These still resolve FALSE plus a logged seam note
 //   ([[project_rbac_geo_scope_containment]] "resolve only what exists").
 
+import { getLogger } from '@twt/logger';
+
 import type { MemberGeoNode } from '../member-geo/types.js';
 import type { BannerAudienceScope } from '../schema/banners.js';
 
@@ -43,7 +45,7 @@ export interface BannerAudienceLogger {
 
 const defaultLogger: BannerAudienceLogger = {
   info(message, context) {
-    console.info('[banner-audience]', message, context ? JSON.stringify(context) : '');
+    getLogger().info({ component: 'banner-audience', ...context }, message);
   },
 };
 

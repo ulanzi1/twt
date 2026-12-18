@@ -54,6 +54,8 @@
 
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 
+import { getLogger } from '@twt/logger';
+
 import type { Db } from '../db.js';
 import type { PariwarId, PoolId } from '../ids/index.js';
 import { clampLimit } from '../pagination.js';
@@ -339,8 +341,9 @@ export async function listMemberPariwarDrives(
     // `[module-tag]` idiom for a domain-layer anomaly that should be visible without one.
     const rawDeliveredTotal = confirmedContributionCount * r.fixedAmount;
     if (rawDeliveredTotal < 0) {
-      console.warn(
-        `[member-drive-list] negative deliveredTotal clamped to 0 (pool=${r.poolId}, fixedAmount=${r.fixedAmount}, confirmedCount=${confirmedContributionCount})`,
+      getLogger().warn(
+        { component: 'member-drive-list', poolId: r.poolId, fixedAmount: r.fixedAmount, confirmedCount: confirmedContributionCount },
+        'negative deliveredTotal clamped to 0',
       );
     }
     const deliveredTotal = Math.max(0, rawDeliveredTotal);

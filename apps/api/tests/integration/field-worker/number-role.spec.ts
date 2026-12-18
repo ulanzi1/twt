@@ -136,8 +136,8 @@ describe.skipIf(!hasDatabase)('Story 13.3d — one number, one role (live DB)', 
     return { fired: () => fired, restore: () => spy.mockRestore() };
   }
   /**
-   * Everything written to the console while armed — the handlers log THROUGH the console, which `h.logs()` (the Fastify logger) does not
-   * see. An Error anywhere in an argument is rendered with its message and stack, and a cycle is cut, so a number inside either shows.
+   * Everything written to the console while armed. Story 14.7a moved the handlers' console lines onto the server logger (so `h.logs()`
+   * sees them) and lint bans `console` in deployed code — this capture stays as a guard that nothing writes to the console. An Error anywhere in an argument is rendered with its message and stack, and a cycle is cut, so a number inside either shows.
    */
   function captureConsole(): { text: () => string; restore: () => void } {
     const lines: string[] = [];

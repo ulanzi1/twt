@@ -11,6 +11,7 @@
 // Epic 5 + Epic 4). It carries only the published-amendment coordinates.
 
 import type { schema } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 
 /** The event a successful publish emits (the Epic-5 push fan-out input). */
 export interface NiyamavaliAmendedEvent {
@@ -31,20 +32,21 @@ export interface NiyamavaliAmendedEvent {
 export type NiyamavaliAmendedHook = (event: NiyamavaliAmendedEvent) => void;
 
 /**
- * The default inert hook: one structured `console.info` line (the
+ * The default inert hook: one structured `info` line through the process logger (Story 14.7a; the
  * `consoleToneReviewAuditSink` analogue). Used in production/dev wiring until Epic 5
  * replaces it; tests inject a capturing fake. Never throws.
  */
 export const consoleNiyamavaliAmendedHook: NiyamavaliAmendedHook = (event) => {
   try {
-    console.info(
-      '[niyamavali-amended]',
-      JSON.stringify({
+    getLogger().info(
+      {
+        component: 'niyamavali-amended',
         pariwarId: event.pariwarId,
         clauseId: event.clauseId,
         clauseVersionId: event.clauseVersionId,
         affectedMemberScope: event.affectedMemberScope,
-      }),
+      },
+      'niyamavali amended',
     );
   } catch {
     // A scaffolding hook must never take down the publish path.

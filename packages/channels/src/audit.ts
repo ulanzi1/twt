@@ -17,6 +17,7 @@
 import { createHash } from 'node:crypto';
 
 import { audit, canonicalJsonStringify, encryption } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import type pg from 'pg';
 
 import type { RenderedMessage } from './provider.js';
@@ -38,7 +39,7 @@ export function createAuditPort(
   const reportError =
     onError ??
     ((err: unknown, input: audit.AuditEntryInput) => {
-      console.error(`[@twt/channels] audit write failed (action=${input.action}):`, err);
+      getLogger().error({ component: '@twt/channels', action: input.action, err }, 'audit write failed');
     });
   return async (input) => {
     try {

@@ -45,6 +45,8 @@
 
 import type pg from 'pg';
 
+import { getLogger } from '@twt/logger';
+
 import { lockAndReadDeathReport } from '../claim/death-report-lock.js';
 import { type Db, withPariwarScope } from '../db.js';
 import * as ids from '../ids/index.js';
@@ -434,8 +436,9 @@ export async function runRenewalLifecycleTick(
         try {
           feeRequired = await opts.isFeeRequired(tx, client, pariwarId);
         } catch (err) {
-          console.error(
-            `[renewal-lifecycle] joining_fee_required unreadable for Pariwar ${c.pariwarId} — grace, expiry and the reminders due today skipped this tick (reminders fire only on their exact day and are not retried): ${(err as Error).message}`,
+          getLogger().error(
+            { component: 'renewal-lifecycle', pariwarId: c.pariwarId, err },
+            'joining_fee_required unreadable — grace, expiry and the reminders due today skipped this tick (reminders fire only on their exact day and are not retried)',
           );
           return 'done';
         }

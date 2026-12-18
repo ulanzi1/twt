@@ -33,6 +33,7 @@ import {
   type ReasonCodesListResponse,
 } from '@twt/contracts';
 import { audit, ids, member as memberDomain, rbac } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { produceContributionFacts } from '@twt/validity-service';
 import type { FastifyRequest } from 'fastify';
 
@@ -131,10 +132,7 @@ export function createMemberModerationHandlers(deps: AppDeps) {
       traceId: ctx.traceId,
     };
     void audit.writeAuditEntry(deps.servicePool, input).catch((err: unknown) => {
-      console.error(
-        '[member-moderation-audit] failed to persist action audit line',
-        JSON.stringify({ action, error: String(err) }),
-      );
+      getLogger().error({ component: 'member-moderation-audit', action, err }, 'failed to persist action audit line');
     });
   }
 
@@ -786,10 +784,7 @@ export function createMemberModerationHandlers(deps: AppDeps) {
         traceId: ctx.traceId,
       };
       void audit.writeAuditEntry(deps.servicePool, input).catch((err: unknown) => {
-        console.error(
-          '[member-moderation-audit] failed to persist ground-append audit line',
-          JSON.stringify({ error: String(err) }),
-        );
+        getLogger().error({ component: 'member-moderation-audit', err }, 'failed to persist ground-append audit line');
       });
 
       return {

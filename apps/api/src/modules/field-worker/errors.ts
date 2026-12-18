@@ -21,6 +21,7 @@
 // ⛔ A worker's name or mobile in any message or detail (I8) — codes and ids only.
 
 import { FieldWorkerDecryptUnavailableError, FieldWorkerIdentityUnreadableError, fieldWorker, FieldWorkerStateDirectWriteError } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 
 import { ApiError } from '../../http-errors.js';
 import { AttributionCodeAllocationExhaustedError } from './attribution-code-access.js';
@@ -74,7 +75,7 @@ export function mapFieldWorkerError(err: unknown): never {
   }
   if (err instanceof FieldWorkerIdentityUnreadableError) {
     // An integrity incident, meant to be loud (AD9): logged by class and stage only.
-    console.error('[field-worker] a stored identity could not be read', JSON.stringify({ stage: err.stage }));
+    getLogger().error({ component: 'field-worker', stage: err.stage }, 'a stored identity could not be read');
     throw new ApiError(500, 'field_worker.identity_unreadable', "This field worker's stored details cannot be read. Do not approve; tell the maintainer.");
   }
   if (err instanceof FieldWorkerDecryptUnavailableError) {
@@ -204,7 +205,7 @@ export function mapFieldWorkerError(err: unknown): never {
   }
   if (err instanceof FieldWorkerStateDirectWriteError) {
     // The 0200 trigger — a BUG (the projector writes under the guard). The detail carries ids and states only.
-    console.error('[field-worker] field_workers direct write rejected', JSON.stringify({ code: err.code }));
+    getLogger().error({ component: 'field-worker', code: err.code }, 'field_workers direct write rejected');
     throw new ApiError(500, err.code, 'The field worker could not be saved');
   }
   // FieldWorkerProjectorInputError, FieldWorkerPersistError, FieldWorkerCaptureNotFoundError, the door's programming errors,

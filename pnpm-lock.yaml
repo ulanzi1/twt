@@ -612,6 +612,9 @@ importers:
       '@twt/domain':
         specifier: workspace:*
         version: link:../domain
+      '@twt/logger':
+        specifier: workspace:*
+        version: link:../logger
       firebase-admin:
         specifier: ^14.1.0
         version: 14.1.0
@@ -683,6 +686,9 @@ importers:
       '@google-cloud/secret-manager':
         specifier: ^6.1.0
         version: 6.1.3
+      '@twt/logger':
+        specifier: workspace:*
+        version: link:../logger
       drizzle-orm:
         specifier: ^0.45.0
         version: 0.45.2(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(pg@8.21.0)
@@ -737,6 +743,10 @@ importers:
         version: 2.1.9(@types/node@22.19.20)(jsdom@25.0.1)(lightningcss@1.32.0)(terser@5.48.0)
 
   packages/edge:
+    dependencies:
+      '@twt/logger':
+        specifier: workspace:*
+        version: link:../logger
     devDependencies:
       '@twt/eslint-config-twt':
         specifier: workspace:*
@@ -953,6 +963,9 @@ importers:
 
   packages/queue:
     dependencies:
+      '@twt/logger':
+        specifier: workspace:*
+        version: link:../logger
       pg-boss:
         specifier: ^12.19.1
         version: 12.19.1

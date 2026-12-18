@@ -350,19 +350,15 @@ describe.skipIf(!hasDatabase)('Story 13.1 — register a field worker through HT
     const p = h.freshPariwar();
     await h.listDistrict(p, 'Patna');
     const { client } = await h.actor(p, 'pariwar_admin', 'pariwar', p);
-    const consoleError = vi.spyOn(console, 'error');
-    try {
-      const ok = await h.register(client, p, body());
-      expect(ok.statusCode).toBe(201);
-      const dup = await h.register(client, p, body());
-      const unlisted = await h.register(client, p, body('Nowhere', { mobile: '9876500009' }));
-      const badMobile = await h.register(client, p, body('Patna', { mobile: `${MOBILE_DIGITS}0` }));
-      for (const r of [ok, dup, unlisted, badMobile]) expectNoPii(r.body);
-      expectNoPii(await everything(p));
-      expectNoPii(consoleError.mock.calls.map((c) => JSON.stringify(c)).join('\n'));
-    } finally {
-      consoleError.mockRestore();
-    }
+    const ok = await h.register(client, p, body());
+    expect(ok.statusCode).toBe(201);
+    const dup = await h.register(client, p, body());
+    const unlisted = await h.register(client, p, body('Nowhere', { mobile: '9876500009' }));
+    const badMobile = await h.register(client, p, body('Patna', { mobile: `${MOBILE_DIGITS}0` }));
+    for (const r of [ok, dup, unlisted, badMobile]) expectNoPii(r.body);
+    expectNoPii(await everything(p));
+    // Story 14.7a: the handlers' former `console.error` lines are server-logger lines now — swept with the rest of the server log.
+    expectNoPii(h.logs());
     // Non-vacuity: the sweep did read real rows and the server did log.
     expect((await written(p)).events).toHaveLength(1);
     expect(h.logs().length).toBeGreaterThan(0);

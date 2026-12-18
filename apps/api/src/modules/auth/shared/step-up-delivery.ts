@@ -19,6 +19,8 @@
 // Modelled as a union (`?: never` on the forbidden field) rather than flat optionals so a future caller
 // cannot double-populate (or leave empty) both fields with no compile-time signal.
 
+import { getLogger } from '@twt/logger';
+
 /** The OTP delivery intent — selects the per-intent mobile-resolution path AND the OTP DLT template. */
 export type StepUpOtpIntent = 'login' | 'step_up';
 
@@ -119,16 +121,18 @@ export class StepUpDeliveryError extends Error {
 export function createLogStepUpDelivery(opts: { revealForDev: boolean }): StepUpOtpDeliveryPort {
   return {
     async deliver(delivery: StepUpOtpDelivery): Promise<StepUpDeliveryResult> {
-      console.info(
-        '[step-up-delivery:stub]',
-        JSON.stringify({
+      getLogger().info(
+        {
+          component: 'step-up-delivery:stub',
           actorId: delivery.actorId,
           actionContext: delivery.actionContext,
           intent: delivery.intent,
           ...(delivery.template !== undefined ? { template: delivery.template } : {}),
           note: 'real SMS-DLT delivery is Story 5.9 — this is a dev/admin stub',
+          // `devCode` is deliberately OUTSIDE the censor list: `revealForDev` is false in production (Story 14.7a).
           ...(opts.revealForDev ? { devCode: delivery.code } : {}),
-        }),
+        },
+        'step-up code would be sent (stub)',
       );
       return { channel: 'log', status: 'stub' };
     },

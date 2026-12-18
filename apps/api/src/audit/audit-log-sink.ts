@@ -26,6 +26,7 @@
 import { createHash } from 'node:crypto';
 
 import { audit, canonicalJsonStringify } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import type pg from 'pg';
 
 import type { AuthAuditEvent, AuthAuditSink } from './audit-sink.js';
@@ -50,10 +51,7 @@ function hashContext(context: unknown): string {
   try {
     return sha256Hex(canonicalJsonStringify(context ?? {}));
   } catch (err) {
-    console.error(
-      '[audit-log-sink] context not canonicalizable, using {} hash fallback',
-      JSON.stringify({ error: err instanceof Error ? err.message : String(err) }),
-    );
+    getLogger().error({ component: 'audit-log-sink', err }, 'context not canonicalizable, using {} hash fallback');
     return sha256Hex('{}');
   }
 }
@@ -116,9 +114,9 @@ export function authEventToAuditInput(event: AuthAuditEvent): AuditEntryInput {
     resourceLocator: (() => {
       if (event.resourceLocator === undefined) return `user:${event.actorId ?? 'anonymous'}`;
       if (RESOURCE_LOCATOR_PATTERN.test(event.resourceLocator)) return event.resourceLocator;
-      console.error(
-        '[audit-log-sink] resourceLocator failed its locator-shape guard — falling back to the default rather than writing it as-is',
-        JSON.stringify({ type: event.type }),
+      getLogger().error(
+        { component: 'audit-log-sink', type: event.type },
+        'resourceLocator failed its locator-shape guard — falling back to the default rather than writing it as-is',
       );
       return `user:${event.actorId ?? 'anonymous'}`;
     })(),
@@ -138,18 +136,12 @@ export function createAuditLogSink(servicePool: pg.Pool): AuthAuditSink {
       try {
         const input = authEventToAuditInput(event);
         void writeAuditEntry(servicePool, input).catch((err: unknown) => {
-          console.error(
-            '[audit-log-sink] failed to persist auth audit line',
-            JSON.stringify({ type: event.type, error: errMessage(err) }),
-          );
+          getLogger().error({ component: 'audit-log-sink', type: event.type, err }, 'failed to persist auth audit line');
         });
       } catch (err) {
         // Mapping failure (e.g., a non-canonicalizable context) must not break
         // the request — log and drop.
-        console.error(
-          '[audit-log-sink] failed to map auth audit event',
-          JSON.stringify({ type: event.type, error: errMessage(err) }),
-        );
+        getLogger().error({ component: 'audit-log-sink', type: event.type, err }, 'failed to map auth audit event');
       }
     },
   };
@@ -162,7 +154,3 @@ export function createAuditLogSink(servicePool: pg.Pool): AuthAuditSink {
 // names — every apps/api import is unchanged.
 export const kmsEventToAuditInput = audit.kmsEventToAuditInput;
 export const createKmsAuditHook = audit.createKmsAuditHook;
-
-function errMessage(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}

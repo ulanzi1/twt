@@ -12,6 +12,8 @@
 // (standard = 'queued', emergency = 'immediate'); BOTH are inert in v1. Never throws into the write
 // path (a scaffolding hook must never take down the fixed-amount change).
 
+import { getLogger } from '@twt/logger';
+
 /** The event a successful fixed-amount change emits (the Epic-5 push fan-out input). NON-PII. */
 export interface PoolFixedAmountChangedEvent {
   /** The tenant whose fixed amount changed. */
@@ -35,22 +37,23 @@ export interface PoolFixedAmountChangedEvent {
 export type PoolFixedAmountChangedHook = (event: PoolFixedAmountChangedEvent) => void;
 
 /**
- * The default inert hook: one structured `console.info` line (the `consoleNiyamavaliAmendedHook`
- * analogue). Used in production/dev wiring until Epic 5 replaces it; tests inject a capturing fake.
+ * The default inert hook: one structured `info` log line through the process logger (Story 14.7a; the name keeps
+ * its historical `console` prefix — the `consoleNiyamavaliAmendedHook` analogue). Used in production/dev wiring until Epic 5 replaces it; tests inject a capturing fake.
  * Never throws.
  */
 export const consolePoolFixedAmountChangedHook: PoolFixedAmountChangedHook = (event) => {
   try {
-    console.info(
-      '[pool-fixed-amount-changed]',
-      JSON.stringify({
+    getLogger().info(
+      {
+        component: 'pool-fixed-amount-changed',
         pariwarId: event.pariwarId,
         version: event.version,
         fixedAmount: event.fixedAmount,
         effectiveFrom: event.effectiveFrom,
         changeType: event.changeType,
         cadence: event.cadence,
-      }),
+      },
+      'pool fixed amount changed',
     );
   } catch {
     // A scaffolding hook must never take down the fixed-amount change path.

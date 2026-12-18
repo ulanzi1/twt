@@ -8,7 +8,7 @@
 
 import { randomBytes, randomUUID } from 'node:crypto';
 
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import {
   answerCodeBlindIndexes,
@@ -534,7 +534,6 @@ describe.skipIf(!hasDatabase)('Story 6.33 — the family\'s questionnaire after 
       `INSERT INTO claim_ground_inspection_questionnaires (ground_inspection_id, pariwar_id, claim_case_id, questionnaire_version_id) VALUES ($1, $2, $3, $4)`,
       [gid, ctx.pid, ctx.cid, junk],
     );
-    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined); // the R8 alarm, expected here
     try {
       await expect(underSavepoint(ctx.client, () => save(ctx, gid, 'head_letter', ['collected'], { preRead: junk, client: junk }))).rejects.toBeInstanceOf(
         GroundInspectionQuestionnaireVersionUnreadableError,
@@ -550,7 +549,7 @@ describe.skipIf(!hasDatabase)('Story 6.33 — the family\'s questionnaire after 
       // ⛔ pinned yet ⇒ the version IN FORCE (the shipped v1 for a Pariwar with none of its own) — never `null` here
       expect((await groundInspectionVersionFor(db, null, ctx.pid))?.def.versionId).toBe('ground_inspection.v1');
     } finally {
-      quiet.mockRestore();
+      // Story 14.7a: the R8 alarm is a process-logger line now (silent under test) — ⛔ console to silence.
     }
   });
 });

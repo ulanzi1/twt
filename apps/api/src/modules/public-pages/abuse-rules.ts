@@ -45,6 +45,7 @@ import {
   type DirectoryAbuseRule,
   type DirectoryAbuseRules,
 } from '@twt/contracts';
+import { getLogger } from '@twt/logger';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -310,9 +311,9 @@ export function evaluateDirectoryAbuse(
     // ⛔ A detection failure must never break the page it watches — this stays fail-open.
     // ⚠ But fail-open silently is indistinguishable from "nothing to detect": log it, so a genuine
     // regression in the detector leaves a trail instead of a quiet, permanent loss of signal.
-    console.error(
-      '[directory-abuse-rules] evaluateDirectoryAbuse failed — abuse detection degraded for this request',
-      err,
+    getLogger().error(
+      { component: 'directory-abuse-rules', err },
+      'evaluateDirectoryAbuse failed — abuse detection degraded for this request',
     );
     return [];
   }

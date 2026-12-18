@@ -885,7 +885,6 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
     const w = await seedWorker(pid, mobile);
     await seedPerson(pid, { code: w.code, name: 'Sita Devi' });
     const token = await signIn(mobile);
-    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const dek = vi.spyOn(t.deps.encryption.kms, 'decryptDek');
     try {
       dek.mockRejectedValueOnce(Object.assign(new Error('unavailable'), { code: 14 }));
@@ -899,7 +898,6 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
       expect(JSON.stringify(b.body)).not.toContain('Sita');
     } finally {
       dek.mockRestore();
-      err.mockRestore();
     }
     expect((await auditRows(pid, 'field_worker.self_members_read')).map((l) => l.response_status)).toEqual([200, 200]);
     expect((await auditRows(pid, 'field_worker.self_members_read_rolled_back')).map((l) => l.response_status)).toEqual([500, 500]);

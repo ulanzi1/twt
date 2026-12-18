@@ -39,6 +39,8 @@
 
 import { and, eq, inArray, sql } from 'drizzle-orm';
 
+import { getLogger } from '@twt/logger';
+
 import { noStandingDeathReportSql } from '../claim/death-report.js';
 import type { Db } from '../db.js';
 import type { LoadedGeoTree } from '../geo-tree/resolver.js';
@@ -64,7 +66,7 @@ export interface AudienceResolveLogger {
 
 const defaultLogger: AudienceResolveLogger = {
   info(message, context) {
-    console.info('[news-audience]', message, context ? JSON.stringify(context) : '');
+    getLogger().info({ component: 'news-audience', ...context }, message);
   },
 };
 

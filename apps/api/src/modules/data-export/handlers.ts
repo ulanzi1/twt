@@ -18,6 +18,7 @@
 
 import type { DataExportRequestResponse, DataExportStatusResponse } from '@twt/contracts';
 import { dataExport, ids, member as memberDomain } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
@@ -184,7 +185,7 @@ export function createDataExportHandlers(deps: AppDeps) {
               await closeScopeTx(stx, ok2);
             }
           } catch (compErr: unknown) {
-            console.error('[api] data-export: enqueue+compensate both failed for', exportIdToEnqueue, compErr);
+            getLogger().error({ component: 'data-export', exportId: exportIdToEnqueue, err: compErr }, 'enqueue + compensate both failed');
           }
           throw new ServiceUnavailableError(
             'Export could not be queued — please try again',

@@ -16,6 +16,7 @@
 // ⛔ Copy, a manifest or a member in a message: codes, ids and the admin's own audience values only.
 
 import { marketplace, ModuleStateDirectWriteError } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 
 import { ApiError } from '../../http-errors.js';
 
@@ -102,7 +103,7 @@ export function mapModuleError(err: unknown, op: ModuleOperation): never {
   if (err instanceof ModuleStateDirectWriteError) {
     // The 0193 trigger — a BUG (the projector writes under the guard). Logged at error; the central
     // `ClaimStateDirectWriteError` precedent, done locally. `packages/domain/src/index.ts` names this route as its mapper.
-    console.error('[marketplace] marketplace_modules direct write rejected', JSON.stringify({ detail: err.detail }));
+    getLogger().error({ component: 'marketplace', detail: err.detail }, 'marketplace_modules direct write rejected');
     throw new ApiError(500, err.code, 'The offer could not be saved');
   }
   const constraint = marketplace.uniqueViolationConstraint(err);

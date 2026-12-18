@@ -50,6 +50,8 @@
 // today. That is the decision, not a side effect. The old justification — "the same name anyone can
 // already see on the public page" — was FALSE and must not return (`-209` cl.3).
 
+import { getLogger } from '@twt/logger';
+
 import * as claimDomain from '../claim/index.js';
 import type { Db } from '../db.js';
 import type { FieldCryptoDeps } from '../encryption/field-classes.js';
@@ -163,10 +165,8 @@ export function resolveMemberFacingDeceasedName(
 
 /** The default sink — stderr. Callers with a real logger pass their own. */
 const consoleSink: PoolIdentityLogSink = {
-  warn: (message, err, claimCaseId) =>
-    console.warn(`[pool-identity] ${message} (claim=${claimCaseId}):`, err),
-  error: (message, err, claimCaseId) =>
-    console.error(`[pool-identity] ${message} (claim=${claimCaseId}):`, err),
+  warn: (message, err, claimCaseId) => getLogger().warn({ component: 'pool-identity', claimCaseId, err }, message),
+  error: (message, err, claimCaseId) => getLogger().error({ component: 'pool-identity', claimCaseId, err }, message),
 };
 
 /**

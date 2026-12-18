@@ -38,6 +38,8 @@
 
 import { and, eq, sql } from 'drizzle-orm';
 
+import { getLogger } from '@twt/logger';
+
 import { getClaimNomineeBankAccountsCiphertext } from '../claim/nominee-bank-read.js';
 import { classifyCycleOutcome, type CycleFundingOutcome } from '../close-of-cycle/framing.js';
 import type { Db } from '../db.js';
@@ -382,8 +384,9 @@ export async function readMemberDriveDetail(
   // patch, and this accessor is pure and takes no logger, matching the `[module-tag]` idiom.
   const rawDeliveredTotal = confirmedContributionCount * row.fixedAmount;
   if (rawDeliveredTotal < 0) {
-    console.warn(
-      `[member-drive-detail] negative deliveredTotal clamped to 0 (pool=${row.poolId}, fixedAmount=${row.fixedAmount}, confirmedCount=${confirmedContributionCount})`,
+    getLogger().warn(
+      { component: 'member-drive-detail', poolId: row.poolId, fixedAmount: row.fixedAmount, confirmedCount: confirmedContributionCount },
+      'negative deliveredTotal clamped to 0',
     );
   }
   const deliveredTotal = Math.max(0, rawDeliveredTotal);

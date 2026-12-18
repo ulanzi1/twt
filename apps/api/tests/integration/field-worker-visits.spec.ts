@@ -11,10 +11,12 @@
 import { randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 
-import { encryption, fieldWorker } from '@twt/domain';
+import { encryption, fieldWorker, questionnaireVersions } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { encryptMobile, mobileBlindIndex, normalizeMobile } from '../../src/modules/auth/shared/mobile-index.js';
+import { requestContextStorage } from '../../src/middleware/request-context/index.js';
 import { nextVisitsOrNull } from '../../src/modules/field-worker-self/next-visits.js';
 import { payloadHash } from '../../src/modules/field-worker/write-support.js';
 import { ADMIN_SESSION_COOKIE } from '../../src/plugins/session/index.js';
@@ -762,6 +764,130 @@ describe.skipIf(!hasDatabase)('Story 13.3c — the field worker’s visit plan (
       t = saved;
       await teardown(t2);
     }
+  });
+
+  // ── Story 14.7a AC4 — the request id is BOUND by the logger (ADR-0050 contract 1.2) ──────────────────────────────────────────────────
+  // Through an EXISTING route (GET /me — `buildServer` calls `ready()`, so ⛔ a test route): EVERY line written while serving a request —
+  // Fastify's "incoming request" / "request completed", the handler's `request.log` line, a DOMAIN function's `getLogger()` line (the
+  // `fieldWorkerNextVisitsRead` seam calls `questionnaireVersions.questionnaireAlarm`, a domain function migrated onto `getLogger()`), and
+  // the "unhandled error" line of a forced 500 — carries `requestId` = the response's `x-request-id`, EXACTLY ONCE in the raw text.
+  describe('Story 14.7a AC4 — the request id bound to every line (live DB)', () => {
+    const parse = (l: string): Record<string, unknown> => JSON.parse(l) as Record<string, unknown>;
+    const sanitized = (v: string): string => v.replace(/[^ -~]/g, '').slice(0, 128); // the rule `sanitizeTraceId` applies today
+
+    async function appWith(mode: 'degrade' | 'throw'): Promise<{ app: TestApp; logged: string[] }> {
+      const logged: string[] = [];
+      const app = await createTestApp({
+        fieldWorkerNextVisitsRead: async (client, input) => {
+          questionnaireVersions.questionnaireAlarm('ac4.domain_line', { probe: 'domain' });
+          if (mode === 'throw') throw new TypeError('ac4 forced bug');
+          await client.query('SELECT 1/0');
+          return fieldWorker.nextVisitsForHome(client, input);
+        },
+        logStream: new Writable({
+          write: (chunk, _enc, done) => {
+            for (const line of String(chunk).split('\n')) if (line !== '') logged.push(line);
+            done();
+          },
+        }),
+      });
+      apps.push(app);
+      return { app, logged };
+    }
+
+    async function serve(app: TestApp, logged: string[], token: string, headers: Record<string, string>) {
+      const from = logged.length;
+      const res = await req('GET', ME, { token, headers, app });
+      await new Promise(setImmediate); // "request completed" may land a tick after inject resolves
+      return { res, lines: logged.slice(from), id: String(res.headers['x-request-id']) };
+    }
+
+    function expectEveryLineBound(lines: string[], id: string): void {
+      expect(lines.length).toBeGreaterThan(0);
+      for (const raw of lines) {
+        expect(raw.match(/"requestId"/g), raw).toHaveLength(1); // EXACTLY once in the RAW text (TR5)
+        expect(parse(raw)['requestId'], raw).toBe(id);
+      }
+    }
+
+    it('WITH x-request-id: abc-123 and WITHOUT one — every line (incoming, handler, domain, completed) carries it once; pariwarId only after the guard', async () => {
+      const saved = t;
+      const { app, logged } = await appWith('degrade');
+      t = app;
+      try {
+        const w = await worker();
+        const withId = await serve(app, logged, w.token, { 'x-request-id': 'abc-123' });
+        expect(withId.res.status).toBe(200);
+        expect(withId.id).toBe('abc-123');
+        expectEveryLineBound(withId.lines, 'abc-123');
+        const msgs = withId.lines.map((l) => parse(l)['msg']);
+        expect(msgs).toEqual(expect.arrayContaining(['incoming request', 'request completed', 'ac4.domain_line']));
+        expect(withId.lines.some((l) => l.includes('the next visits failed'))).toBe(true); // the handler's request.log line
+        // DL10: the guard sets pariwarId on the request context — a line written BEFORE it (Fastify's "incoming request") has none;
+        // the handler's and the domain's lines (AFTER it) carry it, read from the context at write time.
+        const incoming = withId.lines.map(parse).find((l) => l['msg'] === 'incoming request')!;
+        expect(incoming).not.toHaveProperty('pariwarId');
+        const domain = withId.lines.map(parse).find((l) => l['msg'] === 'ac4.domain_line')!;
+        expect(domain).toMatchObject({ pariwarId: w.pid, service: 'api', logClass: 'api', component: 'alarm' }); // labelled by the PROCESS (TR12)
+        expect(withId.lines.map(parse).find((l) => String(l['msg']).includes('the next visits failed'))).toMatchObject({ pariwarId: w.pid });
+
+        const without = await serve(app, logged, w.token, {});
+        expect(without.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/); // a fresh UUID
+        expectEveryLineBound(without.lines, without.id);
+
+        // The incoming header is sanitised EXACTLY as before: a control character stripped; a 200-char value cut to 128.
+        const control = 'ab\u0007c-\u00e9-1';
+        const ctl = await serve(app, logged, w.token, { 'x-request-id': control });
+        expect(ctl.id).toBe(sanitized(control));
+        expectEveryLineBound(ctl.lines, sanitized(control));
+        const long = 'L'.repeat(200);
+        const lng = await serve(app, logged, w.token, { 'x-request-id': long });
+        expect(lng.id).toBe('L'.repeat(128));
+        expectEveryLineBound(lng.lines, 'L'.repeat(128));
+
+        // ⛔ a previous request's context on a later request's line: every "incoming request" line (written BEFORE the guard, while the
+        // caller's context still holds the previous request's store) carries its OWN requestId and ⛔ pariwarId.
+        for (const r of [without, ctl, lng]) {
+          const inc = r.lines.map(parse).find((l) => l['msg'] === 'incoming request')!;
+          expect(inc['requestId']).toBe(r.id);
+          expect(inc).not.toHaveProperty('pariwarId');
+        }
+
+        // CONTROL — a line written OUTSIDE any request carries ⛔ requestId (the test logger is the process logger while the app is open).
+        // `requestContextHook` enters the request context with `enterWith`, and `inject` runs the hooks synchronously in the CALLER's
+        // context — so the test body (and anything it starts) runs inside a finished request's store. `exit` is Node's own "no store"
+        // scope: the code outside any request (boot, a timer the process started).
+        const from = logged.length;
+        requestContextStorage.exit(() => getLogger().info('ac4.outside'));
+        const outside = logged.slice(from).map(parse);
+        expect(outside).toHaveLength(1);
+        expect(outside[0]).not.toHaveProperty('requestId');
+        expect(outside[0]).toMatchObject({ msg: 'ac4.outside', service: 'api' });
+        expect(outside[0]).not.toHaveProperty('pariwarId');
+      } finally {
+        t = saved;
+      }
+    });
+
+    it('a forced 500 — the "unhandled error" line carries the SAME id as the header and the envelope (N3: derived once)', async () => {
+      const saved = t;
+      const { app, logged } = await appWith('throw');
+      t = app;
+      try {
+        const w = await worker();
+        const r = await serve(app, logged, w.token, { 'x-request-id': 'abc-500' });
+        expect(r.res.status).toBe(500);
+        expect((r.res.body['error'] as Json)['request_id']).toBe('abc-500'); // the envelope's traceId — unchanged derivation
+        expectEveryLineBound(r.lines, 'abc-500');
+        const unhandled = r.lines.map(parse).find((l) => l['msg'] === 'unhandled error');
+        expect(unhandled).toMatchObject({ requestId: 'abc-500', level: 50, err: { type: 'TypeError', message: 'ac4 forced bug' } });
+        // Task 1.5: the API's OWN `setErrorHandler` (error-mapping) handled it — Fastify's fallback `defaultErrorHandler`, which passes
+        // `error?.message` as the MESSAGE string (bypassing every serializer), was ⛔ reached: no line's msg is the error's message.
+        expect(r.lines.map(parse).filter((l) => l['msg'] === 'ac4 forced bug')).toEqual([]);
+      } finally {
+        t = saved;
+      }
+    });
   });
 
   // The route-level leg above cannot tell the SAVEPOINT's rollback from a plain one (nothing in `/me` queries after the read): this is

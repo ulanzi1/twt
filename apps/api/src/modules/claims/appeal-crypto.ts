@@ -13,6 +13,7 @@
 // on one bad envelope. NEVER log a decrypted value; NEVER put rationale in an event/audit/index/filter.
 
 import { claim, encryption } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 
 import { CLAIM_APPEAL_DECISION_FIELD_CLASS, CLAIM_APPEAL_VOTE_FIELD_CLASS, type EncryptionDeps } from '../../context.js';
 
@@ -73,7 +74,7 @@ export async function decryptAppealRationale(
     return Buffer.from(bytes).toString('utf-8');
   } catch (err) {
     if (log) log(err);
-    else console.error('[appeal-crypto] rationale decrypt failed', err);
+    else getLogger().error({ component: 'appeal-crypto', err }, 'rationale decrypt failed');
     return APPEAL_RATIONALE_DECRYPT_FAILED_SENTINEL;
   }
 }

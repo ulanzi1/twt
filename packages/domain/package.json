@@ -19,6 +19,7 @@
     "crypto:check": "vitest run tests/encryption"
   },
   "dependencies": {
+    "@twt/logger": "workspace:*",
     "@google-cloud/kms": "^4.5.0",
     "@google-cloud/secret-manager": "^6.1.0",
     "drizzle-orm": "^0.45.0",

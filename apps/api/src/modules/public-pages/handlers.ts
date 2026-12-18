@@ -63,6 +63,7 @@ import {
   memorial,
   pool as poolDomain,
 } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
@@ -230,7 +231,7 @@ export function createPublicPagesHandlers(deps: AppDeps): PublicPagesHandlers {
             try {
               storedName = await encryption.decryptKycField(row.nameCiphertext, pariwarId, deps.encryption);
             } catch (err) {
-              console.error('[public-pages] member-directory: KYC name decrypt failed — omitting row', err);
+              getLogger().error({ component: 'public-pages', err }, 'member-directory: KYC name decrypt failed — omitting row');
               return null;
             }
 
@@ -452,9 +453,9 @@ export function createPublicPagesHandlers(deps: AppDeps): PublicPagesHandlers {
                 // would 500 the whole page on `''`, and a blank name is not a name.
                 nomineeName = decrypted.trim() || null;
               } catch (err) {
-                console.error(
-                  '[public-pages] sahyog-drive: nominee name decrypt failed — omitting the NAME, keeping the row',
-                  err,
+                getLogger().error(
+                  { component: 'public-pages', err },
+                  'sahyog-drive: nominee name decrypt failed — omitting the NAME, keeping the row',
                 );
               }
             }
@@ -522,9 +523,9 @@ export function createPublicPagesHandlers(deps: AppDeps): PublicPagesHandlers {
               // the drive, and a shorter index is ⛔ not acceptable while a nameless row is.
               // ⛔ Letting this throw would 500 the ENTIRE page for the whole Pariwar over one bad
               // row (the `resolvePoolIdentity` fail-soft precedent).
-              console.error(
-                '[public-pages] sahyog-drive: KYC name decrypt failed — omitting the NAME, keeping the row',
-                err,
+              getLogger().error(
+                { component: 'public-pages', err },
+                'sahyog-drive: KYC name decrypt failed — omitting the NAME, keeping the row',
               );
               return { ...base, deceasedMemberName: null };
             }
@@ -1381,9 +1382,9 @@ async function writeAppealReversalDisclosureAudit(
   } catch (err) {
     // ⛔ NEVER let the audit write break the page it describes — but ⛔ never swallow it silently
     // either: a gap in the §1.5 chain is exactly the thing that must be visible.
-    console.error(
-      '[public-pages] sahyog-vivran: appeal-reversal disclosure audit FAILED — the page rendered, the audit line did not',
-      err,
+    getLogger().error(
+      { component: 'public-pages', err },
+      'sahyog-vivran: appeal-reversal disclosure audit FAILED — the page rendered, the audit line did not',
     );
   }
 }
@@ -1434,9 +1435,9 @@ async function logNamePublicationBasisAbsence(
       // each individual member is the thing that would send the responder to the wrong half.
       // ⚠ `console.info`, ⛔ NOT warn/error (review 2026-08-29): this is expected, ⛔ not a bug — it
       // fires on close to every request in this Pariwar for the whole fail-closed period.
-      console.info(
-        '[public-pages] sahyog-drive: name-publication-basis PROVISIONING-INERT — no effective T&C version in this Pariwar pins the publication clause, so no member can be named (11b.9 AC8; expected until the clause is minted and pinned)',
-        { pariwarId, unnamedRowsOnThisPage: unauthorised.length },
+      getLogger().info(
+        { component: 'public-pages', pariwarId, unnamedRowsOnThisPage: unauthorised.length },
+        'sahyog-drive: name-publication-basis PROVISIONING-INERT — no effective T&C version in this Pariwar pins the publication clause, so no member can be named (11b.9 AC8; expected until the clause is minted and pinned)',
       );
       return;
     }
@@ -1447,16 +1448,16 @@ async function logNamePublicationBasisAbsence(
     // pool on the same page must log once, ⛔ not once per pool.
     for (const memberId of new Set(unauthorised.map((r) => r.deceasedMemberId))) {
       // ⚠ `console.debug`, ⛔ NOT warn/error (review 2026-08-29) — see (i) above.
-      console.debug(
-        '[public-pages] sahyog-drive: name-publication-basis ABSENT-PER-MEMBER — the publication clause IS pinned for this Pariwar, so this member has no valid tc_acceptance, has revoked it, or accepted a version that does not pin it (11b.9 AC8)',
-        { pariwarId, deceasedMemberId: memberId },
+      getLogger().debug(
+        { component: 'public-pages', pariwarId, deceasedMemberId: memberId },
+        'sahyog-drive: name-publication-basis ABSENT-PER-MEMBER — the publication clause IS pinned for this Pariwar, so this member has no valid tc_acceptance, has revoked it, or accepted a version that does not pin it (11b.9 AC8)',
       );
     }
   } catch (err) {
     // ⛔ NEVER let telemetry break the page it describes.
-    console.error(
-      '[public-pages] sahyog-drive: name-publication-basis diagnostic failed — rendering is unaffected',
-      err,
+    getLogger().error(
+      { component: 'public-pages', err },
+      'sahyog-drive: name-publication-basis diagnostic failed — rendering is unaffected',
     );
   }
 }

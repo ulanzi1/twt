@@ -51,6 +51,8 @@
 // and gates no permission check. The non-firing is recorded in that file's trigger list, because a
 // deleted trigger is indistinguishable from a forgotten one.
 
+import { getLogger } from '@twt/logger';
+
 import type { MemberGeoNode } from '../member-geo/types.js';
 import type { SurveyAudienceScope } from '../schema/surveys.js';
 
@@ -61,7 +63,7 @@ export interface SurveyAudienceLogger {
 
 const defaultLogger: SurveyAudienceLogger = {
   info(message, context) {
-    console.info('[survey-audience]', message, context ? JSON.stringify(context) : '');
+    getLogger().info({ component: 'survey-audience', ...context }, message);
   },
 };
 

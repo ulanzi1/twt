@@ -30,6 +30,8 @@
 
 import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 
+import { getLogger } from '@twt/logger';
+
 import type { Db } from '../db.js';
 import type { ClaimId, MemberId, PariwarId } from '../ids/index.js';
 import { clampLimit } from '../pagination.js';
@@ -472,13 +474,13 @@ async function readLateWarningArm(db: Db, pariwarId: PariwarId, claimCaseIds: re
   } catch (err) {
     // Code review 2026-10-06: this `catch` is the ONLY signal a real bug (vs. a genuine, expected unavailability)
     // ever gets — the caller only sees `onLateWarningsUnavailable`'s zero-argument callback. Log before swallowing.
-    console.warn(`[correction-queue-read] readLateWarningArm failed for pariwar ${pariwarId}:`, err);
+    getLogger().warn({ component: 'correction-queue-read', pariwarId, err }, 'readLateWarningArm failed');
     // Code review round 2: if the ROLLBACK TO itself fails, the transaction is unusable — rethrow the ORIGINAL error
     // (⛔ not the rollback's, which would hide it; ⛔ never `null`, which would let the queue run on an aborted transaction).
     try {
       await db.execute(sql`ROLLBACK TO SAVEPOINT late_warning_arm`);
     } catch (rollbackErr) {
-      console.warn(`[correction-queue-read] ROLLBACK TO SAVEPOINT late_warning_arm failed:`, rollbackErr);
+      getLogger().warn({ component: 'correction-queue-read', err: rollbackErr }, 'ROLLBACK TO SAVEPOINT late_warning_arm failed');
       throw err;
     }
     return null;

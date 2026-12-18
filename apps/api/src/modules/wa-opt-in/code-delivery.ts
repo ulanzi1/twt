@@ -27,6 +27,7 @@ import {
   type WhatsappMessagingHandle,
 } from '@twt/channels';
 import { encryption } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 
 import type { EncryptionDeps } from '../../context.js';
 
@@ -116,7 +117,7 @@ export interface WaCodeDelivery {
 
 /** The default diagnostic log — one line, a class token (⛔ PII). */
 function defaultLog(line: WaCodeLogLine): void {
-  console.warn(`[wa-code] ${line.event} pariwar=${line.pariwarId} ${line.detail}`);
+  getLogger().warn({ component: 'wa-code', event: line.event, pariwarId: line.pariwarId, detail: line.detail }, 'wa-code diagnostic');
 }
 
 /** Non-blank config values, or null (⛔ a value logged). */

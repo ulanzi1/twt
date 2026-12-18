@@ -13,6 +13,8 @@ import { createHash } from 'node:crypto';
 
 import type pg from 'pg';
 
+import { getLogger } from '@twt/logger';
+
 import { canonicalJsonStringify } from '../canonical-json.js';
 import type { KmsAuditContext, KmsKeyRef, KmsProvider } from '../encryption/kms-provider.js';
 import { writeAuditEntry, type AuditEntryInput } from './write.js';
@@ -26,10 +28,7 @@ function hashContext(context: unknown): string {
   try {
     return sha256Hex(canonicalJsonStringify(context ?? {}));
   } catch (err) {
-    console.error(
-      '[audit-log-sink] context not canonicalizable, using {} hash fallback',
-      JSON.stringify({ error: err instanceof Error ? err.message : String(err) }),
-    );
+    getLogger().error({ component: 'audit-log-sink', err }, 'context not canonicalizable, using {} hash fallback');
     return sha256Hex('{}');
   }
 }
@@ -106,20 +105,10 @@ export function createKmsAuditHook(
     try {
       const input = kmsEventToAuditInput(op, kekRef, ctx);
       void writeAuditEntry(servicePool, input).catch((err: unknown) => {
-        console.error(
-          '[kms-audit-hook] failed to persist kms audit line',
-          JSON.stringify({ op, error: errMessage(err) }),
-        );
+        getLogger().error({ component: 'kms-audit-hook', op, err }, 'failed to persist kms audit line');
       });
     } catch (err) {
-      console.error(
-        '[kms-audit-hook] failed to map kms audit event',
-        JSON.stringify({ op, error: errMessage(err) }),
-      );
+      getLogger().error({ component: 'kms-audit-hook', op, err }, 'failed to map kms audit event');
     }
   };
-}
-
-function errMessage(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
 }

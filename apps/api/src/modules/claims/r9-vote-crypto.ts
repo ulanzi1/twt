@@ -16,6 +16,7 @@
 // NEVER log a decrypted value; NEVER put the rationale in an event payload, audit line, index, or filter.
 
 import { claim, encryption } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 
 import { CLAIM_R9_VOTE_FIELD_CLASS, type EncryptionDeps } from '../../context.js';
 
@@ -59,7 +60,7 @@ export async function decryptR9VoteRationale(
     return Buffer.from(bytes).toString('utf-8');
   } catch (err) {
     if (log) log(err);
-    else console.error('[r9-vote-crypto] rationale decrypt failed', err);
+    else getLogger().error({ component: 'r9-vote-crypto', err }, 'rationale decrypt failed');
     return R9_RATIONALE_DECRYPT_FAILED_SENTINEL;
   }
 }

@@ -28,6 +28,7 @@
 // NO resolver, and `denyDeeperGeoResolver` applies — today's behaviour, byte-identical.
 
 import { geoTree, ids } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import type { FastifyRequest, preHandlerHookHandler } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
@@ -88,7 +89,7 @@ export function scopeResolutionHook(deps: AppDeps): preHandlerHookHandler {
       // otherwise the multi-tenant lifecycle hook owns closing it.
       if (!attached) {
         await closeScopeTx(scopeTx, false).catch((closeErr: unknown) => {
-          console.error('[scope-resolution] closeScopeTx failed during cleanup:', closeErr);
+          getLogger().error({ component: 'scope-resolution', err: closeErr }, 'closeScopeTx failed during cleanup');
         });
       }
     }

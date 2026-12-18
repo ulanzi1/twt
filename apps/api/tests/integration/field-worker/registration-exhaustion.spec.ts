@@ -63,16 +63,8 @@ describe.skipIf(!hasDatabase)('Story 13.1 — registration when the code space i
     allocate.mockRejectedValueOnce(new door.AttributionCodeAllocationExhaustedError(p, 8));
     flag.mockClear();
     const key = randomUUID();
-    const consoleError = vi.spyOn(console, 'error');
-    let r: Awaited<ReturnType<Harness['register']>>;
-    let errorCalls: string[];
-    try {
-      r = await h.register(client, p, { name: NAME, mobile: MOBILE_DIGITS, district: 'Patna' }, key);
-    } finally {
-      // Review R4-1 — COPY the calls before restoring: vitest 2's `mockRestore` resets the spy, so `mock.calls` read after it is always [].
-      errorCalls = consoleError.mock.calls.map((c) => JSON.stringify(c));
-      consoleError.mockRestore();
-    }
+    // Story 14.7a: the handlers log through `getLogger()` — the test server's logger, so those lines are in `h.logs()`.
+    const r = await h.register(client, p, { name: NAME, mobile: MOBILE_DIGITS, district: 'Patna' }, key);
     expect(r.statusCode, r.body).toBe(503);
     expect(errOf(r).code).toBe('field_worker.code_allocation_exhausted');
     expect(flag).toHaveBeenCalledTimes(1);
@@ -83,9 +75,9 @@ describe.skipIf(!hasDatabase)('Story 13.1 — registration when the code space i
     expect(s.codes).toEqual([]);
     expect(s.flags).toEqual([{ attempts: 8, actor_display: 'Asha Verma' }]);
     expect(s.audit.map((a) => a.action)).toEqual(['field_worker.registered', 'field_worker.registered_rolled_back']);
-    // AC13 on the 503: neither the body, the _rolled_back row, console.error nor the server log carries the name or the mobile
-    // (review R3-4 — the logs were not swept before).
-    const logged = [errorCalls.join('\n'), h.logs()];
+    // AC13 on the 503: neither the body, the _rolled_back row nor the server log (every handler line, Story 14.7a) carries the name or
+    // the mobile (review R3-4 — the logs were not swept before).
+    const logged = [h.logs()];
     for (const text of [r.body, ...s.audit.map((a) => a.t), ...logged]) {
       expect(text).not.toContain('Recognisable');
       expect(text).not.toContain(MOBILE_DIGITS);
@@ -103,21 +95,22 @@ describe.skipIf(!hasDatabase)('Story 13.1 — registration when the code space i
     const { client } = await h.actor(p, 'pariwar_admin', 'pariwar', p);
     allocate.mockRejectedValueOnce(new door.AttributionCodeAllocationExhaustedError(p, 8));
     flag.mockRejectedValueOnce(new Error('flag write failed'));
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    let errorCalls: string[];
-    try {
-      const r = await h.register(client, p, { name: NAME, mobile: '9812345671', district: 'Patna' }, randomUUID());
-      expect(r.statusCode, r.body).toBe(503);
-      expect(errOf(r).code).toBe('field_worker.code_allocation_exhausted');
-      expect(consoleError.mock.calls.some((c) => c[0] === '[field-worker] exhaustion flag failed')).toBe(true);
-      expect(JSON.stringify(r.body)).not.toMatch(/Recognisable|9812345671/);
-    } finally {
-      errorCalls = consoleError.mock.calls.map((c) => JSON.stringify(c)); // before the restore resets them (review R4-1)
-      consoleError.mockRestore();
-    }
-    // AC13 (review R4-1): THIS is the 503 leg where `console.error` fires — sweep it. Non-vacuity: the flag-failed line IS among the copied calls.
-    expect(errorCalls.some((c) => c.includes('exhaustion flag failed'))).toBe(true);
-    for (const text of [errorCalls.join('\n'), h.logs()]) {
+    const logsBefore = h.logs().length;
+    const r = await h.register(client, p, { name: NAME, mobile: '9812345671', district: 'Patna' }, randomUUID());
+    expect(r.statusCode, r.body).toBe(503);
+    expect(errOf(r).code).toBe('field_worker.code_allocation_exhausted');
+    expect(JSON.stringify(r.body)).not.toMatch(/Recognisable|9812345671/);
+    // AC13 (review R4-1): THIS is the 503 leg where the flag-failed line fires — sweep it. Non-vacuity: the line IS in the server log
+    // (Story 14.7a: it was a `console.error`; it is now an `error` line of the server's logger, `component: 'field-worker'`).
+    const flagFailed = h
+      .logs()
+      .slice(logsBefore)
+      .split('\n')
+      .filter((l) => l.includes('exhaustion flag failed'))
+      .map((l) => JSON.parse(l) as Record<string, unknown>);
+    expect(flagFailed).toHaveLength(1);
+    expect(flagFailed[0]).toMatchObject({ level: 50, component: 'field-worker' });
+    for (const text of [h.logs()]) {
       expect(text).not.toContain('Recognisable');
       expect(text).not.toContain('9812345671');
     }

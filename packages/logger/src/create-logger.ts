@@ -38,9 +38,14 @@ function contextMixin(
     const out: Record<string, unknown> = {};
     for (const source of [fromRequest, fromJob]) {
       if (source === undefined) continue;
+      bound ??= logger.bindings();
+      // A context whose `requestId` disagrees with the one this logger is BOUND to belongs to ANOTHER request: an ALS
+      // store entered with `enterWith` can outlive its request on the same async resource (a keep-alive socket, an
+      // in-process `inject`). Its ids must never land on this request's lines — the whole source is skipped.
+      const boundRequestId = bound['requestId'];
+      if (boundRequestId !== undefined && source['requestId'] !== undefined && source['requestId'] !== boundRequestId) continue;
       for (const [key, value] of Object.entries(source)) {
         if (value === undefined || value === null) continue;
-        bound ??= logger.bindings();
         if (Object.prototype.hasOwnProperty.call(bound, key)) continue;
         out[key] = value;
       }

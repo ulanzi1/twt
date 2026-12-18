@@ -9,6 +9,8 @@
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 
+import { getLogger } from '@twt/logger';
+
 import { InvalidPariwarScopeError, PariwarScopeMissingError } from './errors.js';
 import * as schema from './schema/index.js';
 
@@ -83,7 +85,7 @@ export function createDb(connectionString: string, options: CreateDbOptions = {}
   // EventEmitter error. Only `code` + `message` are logged — `pg` error objects
   // may include connection-config fragments or query text in some failure modes.
   pool.on('error', (err: Error & { code?: string }) => {
-    console.error('[db] pool idle-client error:', err.code ?? 'NO_CODE', err.message);
+    getLogger().error({ component: 'db', code: err.code ?? 'NO_CODE' }, 'pool idle-client error');
   });
 
   const db = drizzle(pool, {

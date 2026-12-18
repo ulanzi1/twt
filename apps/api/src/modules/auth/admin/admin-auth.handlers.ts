@@ -22,6 +22,7 @@ import type {
   RecoveryConsumeRequest,
   RecoveryConsumeResponse,
 } from '@twt/contracts';
+import { getLogger } from '@twt/logger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../../context.js';
@@ -201,7 +202,9 @@ export function createAdminAuthHandlers(deps: AppDeps) {
       if (minted) {
         // Delivery is seamed (email channel → Story 5.x). Dev: log the link token.
         if (deps.config.nodeEnv !== 'production') {
-          console.info('[password-reset:stub]', JSON.stringify({ userId: minted.userId, token: minted.token }));
+          // `devResetToken` is deliberately OUTSIDE the censor list (a dev convenience; this branch never runs in
+          // production — Story 14.7a).
+          getLogger().info({ component: 'password-reset:stub', userId: minted.userId, devResetToken: minted.token }, 'password reset link token (dev stub)');
         }
         emitAuthAudit(deps, request, 'password_reset.request', { actorId: minted.userId });
       }

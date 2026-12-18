@@ -25,6 +25,7 @@
 import { createHash } from 'node:crypto';
 
 import { audit, canonicalJsonStringify, ToneReviewRequiredError, toneReview } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import type { FastifyRequest, preHandlerHookHandler } from 'fastify';
 import type pg from 'pg';
 
@@ -75,9 +76,9 @@ function hashContext(context: unknown): string {
   try {
     return sha256Hex(canonicalJsonStringify(context ?? {}));
   } catch (err) {
-    console.error(
-      '[tone-review-audit] context not canonicalizable, using {} hash fallback',
-      JSON.stringify({ error: errMessage(err) }),
+    getLogger().error(
+      { component: 'tone-review-audit', err },
+      'context not canonicalizable, using {} hash fallback',
     );
     return sha256Hex('{}');
   }
@@ -97,9 +98,9 @@ function statusForToneReviewEvent(type: ToneReviewAuditEventType): number {
  */
 export function toneReviewEventToAuditInput(event: ToneReviewAuditEvent): AuditEntryInput {
   if (event.contentHash && !HEX64.test(event.contentHash)) {
-    console.error(
-      '[tone-review-audit] contentHash is not a SHA-256 hex digest, falling back to context hash',
-      JSON.stringify({ type: event.type, resourceLocator: event.resourceLocator }),
+    getLogger().error(
+      { component: 'tone-review-audit', type: event.type, resourceLocator: event.resourceLocator },
+      'contentHash is not a SHA-256 hex digest, falling back to context hash',
     );
   }
   const requestPayloadHash =
@@ -129,15 +130,15 @@ export function createToneReviewAuditSink(servicePool: pg.Pool): ToneReviewAudit
       try {
         const input = toneReviewEventToAuditInput(event);
         void writeAuditEntry(servicePool, input).catch((err: unknown) => {
-          console.error(
-            '[tone-review-audit] failed to persist tone-review audit line',
-            JSON.stringify({ type: event.type, error: errMessage(err) }),
+          getLogger().error(
+            { component: 'tone-review-audit', type: event.type, err },
+            'failed to persist tone-review audit line',
           );
         });
       } catch (err) {
-        console.error(
-          '[tone-review-audit] failed to map tone-review audit event',
-          JSON.stringify({ type: event.type, error: errMessage(err) }),
+        getLogger().error(
+          { component: 'tone-review-audit', type: event.type, err },
+          'failed to map tone-review audit event',
         );
       }
     },
@@ -152,9 +153,9 @@ export function createToneReviewAuditSink(servicePool: pg.Pool): ToneReviewAudit
 export const consoleToneReviewAuditSink: ToneReviewAuditSink = {
   emit(event: ToneReviewAuditEvent): void {
     try {
-      console.info(
-        '[tone-review-audit]',
-        JSON.stringify({
+      getLogger().info(
+        {
+          component: 'tone-review-audit',
           type: event.type,
           actorId: event.actorId,
           pariwarId: event.pariwarId ?? null,
@@ -162,7 +163,8 @@ export const consoleToneReviewAuditSink: ToneReviewAuditSink = {
           traceId: event.traceId ?? null,
           at: event.at.toISOString(),
           ...(event.context ? { context: event.context } : {}),
-        }),
+        },
+        'tone-review audit event',
       );
     } catch {
       // An audit line must never take down the request path.
@@ -234,9 +236,9 @@ export function requireToneReviewSignoff(
         at: deps.clock(),
       });
     } catch (err) {
-      console.error(
-        '[tone-review] audit sink threw during publish_blocked emission — gate decision held',
-        JSON.stringify({ resourceLocator, error: errMessage(err) }),
+      getLogger().error(
+        { component: 'tone-review', resourceLocator, err },
+        'audit sink threw during publish_blocked emission — gate decision held',
       );
     }
     throw new ToneReviewRequiredError(denial);
@@ -276,8 +278,4 @@ export function recordToneReviewSignoff(deps: AppDeps, params: RecordToneReviewS
     context: { reviewedBy: params.reviewedBy },
     at: deps.clock(),
   });
-}
-
-function errMessage(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
 }

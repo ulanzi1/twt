@@ -11,6 +11,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@twt/logger": "workspace:*",
     "pg-boss": "^12.19.1"
   },
   "devDependencies": {

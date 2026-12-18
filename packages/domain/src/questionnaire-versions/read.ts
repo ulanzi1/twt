@@ -13,6 +13,8 @@
 
 import { and, eq, inArray, isNull, or } from 'drizzle-orm';
 
+import { getLogger } from '@twt/logger';
+
 import type { Db } from '../db.js';
 import {
   liveCandidates,
@@ -50,7 +52,7 @@ export type DefinitionRead =
 
 /** R8 — an ops alarm, ids only (⛔ question text). The signal is the action name. */
 export function questionnaireAlarm(action: string, ids: Readonly<Record<string, string | null>>): void {
-  console.error(`[alarm] ${action}`, JSON.stringify(ids));
+  getLogger().error({ component: 'alarm', action, ...ids }, action);
 }
 
 async function readRow(db: Db, versionId: string): Promise<VersionRowForParse | null> {

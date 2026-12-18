@@ -50,6 +50,7 @@ import {
   type ModerationAppealsListResponse,
 } from '@twt/contracts';
 import { audit, helpdesk, idempotency, ids, member as memberDomain } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
@@ -117,9 +118,9 @@ function emitAuditWith(
     traceId: args.traceId,
   };
   void audit.writeAuditEntry(deps.servicePool, input).catch((err: unknown) => {
-    console.error(
-      '[member-moderation-appeal-audit] failed to persist action audit line',
-      JSON.stringify({ action: args.action, error: String(err) }),
+    getLogger().error(
+      { component: 'member-moderation-appeal-audit', action: args.action, err },
+      'failed to persist action audit line',
     );
   });
 }

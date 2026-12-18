@@ -9,6 +9,7 @@
 
 import { fieldWorker, FieldWorkerStateDirectWriteError } from '@twt/domain';
 import { describe, expect, it, vi } from 'vitest';
+import { captureLogger } from '@twt/logger';
 
 import { AdminDisplayNameMissingError, ApiError } from '../../src/http-errors.js';
 import {
@@ -83,13 +84,14 @@ describe('mapFieldWorkerError — the rows a COMMAND raises (the approval and th
   });
 
   it('FieldWorkerStateDirectWriteError ⇒ 500 with its code, logged by code only', () => {
-    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const cap = captureLogger();
+    const restore = cap.install();
     try {
       const e = mapped(new FieldWorkerStateDirectWriteError('field_workers direct write rejected — attempted UPDATE of field worker x'));
       expect([e.statusCode, e.code]).toEqual([500, 'field_worker.state_direct_write_rejected']);
-      expect(log).toHaveBeenCalledTimes(1);
+      expect(cap.lines().filter((l) => l.level === 50)).toHaveLength(1);
     } finally {
-      log.mockRestore();
+      restore();
     }
   });
 });
@@ -105,14 +107,15 @@ describe('mapFieldWorkerError — Story 13.1a’s own rows (the "Errors" table)'
     ['an envelope the key service refused (`-449`)', 'key_rejected' as const],
     ['a tampered envelope (AES-GCM authentication failed — review R8)', 'authentication' as const],
   ])('FieldWorkerIdentityUnreadableError (%s) ⇒ 500 field_worker.identity_unreadable — retry never helps; logged by stage only', (_n, stage) => {
-    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const cap = captureLogger();
+    const restore = cap.install();
     try {
       const e = mapped(new FieldWorkerIdentityUnreadableError(stage));
       expect([e.statusCode, e.code]).toEqual([500, 'field_worker.identity_unreadable']);
       expect(e.message).toMatch(/Do not approve/);
-      expect(JSON.stringify(log.mock.calls)).toContain(stage);
+      expect(cap.lines().filter((l) => l.level === 50).map((l) => l['stage'])).toEqual([stage]);
     } finally {
-      log.mockRestore();
+      restore();
     }
   });
 

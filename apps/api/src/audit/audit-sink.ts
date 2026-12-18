@@ -861,28 +861,5 @@ export interface AuthAuditSink {
   emit(event: AuthAuditEvent): void;
 }
 
-/**
- * Default sink: a single structured `console.info` line tagged `[auth-audit]`.
- * Deliberately inert beyond logging — the real sink is Story 1.10. Never throws
- * (an audit-sink failure must not break the auth path); a sink that needs
- * durability guarantees is the 1.10 hash-chain's concern.
- */
-export const consoleAuthAuditSink: AuthAuditSink = {
-  emit(event: AuthAuditEvent): void {
-    try {
-      console.info(
-        '[auth-audit]',
-        JSON.stringify({
-          type: event.type,
-          actorId: event.actorId,
-          pariwarId: event.pariwarId ?? null,
-          traceId: event.traceId ?? null,
-          at: event.at.toISOString(),
-          ...(event.context ? { context: event.context } : {}),
-        }),
-      );
-    } catch {
-      // An audit log line must never take down the request path.
-    }
-  },
-};
+// The former `consoleAuthAuditSink` (a `console.info` default, dead since Story 1.10's hash-chain sink) was deleted by
+// Story 14.7a (⛔ raw console in a deployed path; nothing imported it).

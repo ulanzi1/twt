@@ -31,6 +31,7 @@ import type {
   UpdateSurveyRequest,
 } from '@twt/contracts';
 import { audit, ids, surveys as surveysDomain, type schema } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
@@ -143,7 +144,7 @@ export function createSurveyHandlers(deps: AppDeps) {
       traceId: ctx.traceId,
     };
     void audit.writeAuditEntry(deps.servicePool, input).catch((err: unknown) => {
-      console.error('[survey-audit] failed to persist action audit line', JSON.stringify({ action, error: String(err) }));
+      getLogger().error({ component: 'survey-audit', action, err }, 'failed to persist action audit line');
     });
   }
 

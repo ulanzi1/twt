@@ -32,6 +32,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { RegisterFieldWorkerRequest, RegisterFieldWorkerResponse } from '@twt/contracts';
 import { audit, encryption, fieldWorker, ids, marketplace } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
@@ -324,7 +325,7 @@ export function createFieldWorkerHandlers(deps: AppDeps) {
                 try {
                   await flagAllocationExhaustedForRequest(deps, request, { attempts: err.attempts });
                 } catch (flagErr) {
-                  console.error('[field-worker] exhaustion flag failed', { code: marketplace.pgSqlstateOf(flagErr) });
+                  getLogger().error({ component: 'field-worker', code: marketplace.pgSqlstateOf(flagErr) }, 'exhaustion flag failed');
                 }
               }
               throw err; // the ORIGINAL error — ⇒ `_rolled_back`, the rollback, 503 for an exhaustion

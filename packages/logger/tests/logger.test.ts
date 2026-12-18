@@ -103,6 +103,16 @@ describe('the context mixin (DL2 / DL3 / TR5)', () => {
     expect(JSON.parse(raw)).toMatchObject({ requestId: 'from-binding' });
   });
 
+  it("a context for ANOTHER request (its requestId ≠ the bound one) is skipped whole — ⛔ a stale pariwarId on this request's line", () => {
+    const cap = captureLogger({ context: () => ({ requestId: 'req-A', pariwarId: 'p-A' }) });
+    cap.logger.child({ requestId: 'req-B' }).info('B incoming');
+    cap.logger.child({ requestId: 'req-A' }).info('A line');
+    const [b, a] = cap.lines();
+    expect(b).toMatchObject({ requestId: 'req-B' });
+    expect(b).not.toHaveProperty('pariwarId');
+    expect(a).toMatchObject({ requestId: 'req-A', pariwarId: 'p-A' });
+  });
+
   it('runWithLogContext binds queue / jobId inside the handler only (run, ⛔ enterWith — TR6)', async () => {
     const cap = captureLogger();
     await runWithLogContext({ queue: 'q-1', jobId: 'j-1' }, async () => {

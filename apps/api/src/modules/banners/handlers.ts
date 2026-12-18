@@ -31,6 +31,7 @@ import type {
 // @twt/domain — the apps/admin browser bundle must call the SAME function and cannot import domain.
 import { deriveBannerDisplayState } from '@twt/contracts';
 import { audit, banners as bannersDomain, ids, type schema } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
@@ -115,7 +116,7 @@ export function createBannerHandlers(deps: AppDeps) {
       traceId: ctx.traceId,
     };
     void audit.writeAuditEntry(deps.servicePool, input).catch((err: unknown) => {
-      console.error('[banner-audit] failed to persist action audit line', JSON.stringify({ action, error: String(err) }));
+      getLogger().error({ component: 'banner-audit', action, err }, 'failed to persist action audit line');
     });
   }
 

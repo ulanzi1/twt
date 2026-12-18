@@ -28,6 +28,7 @@ import {
 } from '@twt/channels';
 import { consoleHelpdeskReplyNotifier } from '@twt/jobs';
 import { createCloudflareTurnstileVerifier } from '@twt/edge';
+import { getLogger } from '@twt/logger';
 
 import { createAuditLogSink, createKmsAuditHook } from './audit/audit-log-sink.js';
 import type { ApiConfig } from './config.js';
@@ -178,7 +179,7 @@ export async function buildSmsReportWebhookAuth(input: {
   readonly log?: SmsReportWebhookBootLog;
 }): Promise<SmsReportWebhookAuth> {
   const { config, resolveSecret } = input;
-  const log = input.log ?? { warn: (l: string) => console.warn(l), error: (l: string) => console.error(l) };
+  const log = input.log ?? { warn: (l: string) => getLogger().warn(l), error: (l: string) => getLogger().error(l) };
   const c = config.smsReportWebhook;
   const read = async (
     name: string,
@@ -276,9 +277,9 @@ async function buildKycProviderRegistry(config: ApiConfig): Promise<KycProviderR
           transport,
           now: () => new Date(),
           onStalenessAlarm: (alarm) =>
-            console.warn(
-              `[kyc] DigiLocker cert staleness alarm: key=${alarm.keyId} age=${alarm.ageDays}d ` +
-                '(within budget; refresh job degraded — see ADR-0026)',
+            getLogger().warn(
+              { component: 'kyc', keyId: alarm.keyId, ageDays: alarm.ageDays },
+              'DigiLocker cert staleness alarm (within budget; refresh job degraded — see ADR-0026)',
             ),
         }),
       // The fixture stays registered as the second builder. ⚠ It is NOT flag-selectable today:
@@ -329,7 +330,7 @@ export async function buildMemberStepUpDelivery(
     // Dev/CI: no gateway credential required; reveal the code so local/tests complete the flow.
     return createLogStepUpDelivery({ revealForDev: true });
   }
-  const log = options.log ?? { error: (line: string) => console.error(line), info: (line: string) => console.info(line) };
+  const log = options.log ?? { error: (line: string) => getLogger().error(line), info: (line: string) => getLogger().info(line) };
 
   // Prod: resolve the MSG91 authkey + both OTP template ids, then FAIL-FAST if any is blank or malformed (never a
   // silent reveal-stub fallback in prod).
@@ -446,8 +447,8 @@ export async function buildMemberStepUpDelivery(
 export async function createDeps(config: ApiConfig): Promise<AppDeps> {
   // Code review R7 — ONE boot line: with no bucket, a production process refuses every identity-photo upload, read and delete.
   if (identityDocumentStorageIsUnconfigured(process.env)) {
-    console.error(
-      '[api] boot: IDENTITY_DOCUMENT_BUCKET is NOT set in production — identity photo uploads, links and deletes are refused until it is (roster Row 61 (g))',
+    getLogger().error(
+      'boot: IDENTITY_DOCUMENT_BUCKET is NOT set in production — identity photo uploads, links and deletes are refused until it is (roster Row 61 (g))',
     );
   }
   const connectionString = await resolveConnectionString();
@@ -495,7 +496,7 @@ export async function createDeps(config: ApiConfig): Promise<AppDeps> {
     serviceDb,
     encryption: encryptionDeps,
     pepper: Buffer.from(pepper, 'utf-8'),
-    // The real FR-47 hash-chain sink (Story 1.10) replaces consoleAuthAuditSink.
+    // The real FR-47 hash-chain sink (Story 1.10) replaced the console sink (deleted by Story 14.7a).
     auditSink: createAuditLogSink(servicePool),
     // Tone-review sign-off / publish-blocked audit seam (Story 2.2) — same hash-chain
     // writer + service pool as auditSink, but the dedicated tone-review taxonomy.

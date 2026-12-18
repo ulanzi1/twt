@@ -11,6 +11,8 @@
 
 import { and, desc, eq, inArray } from 'drizzle-orm';
 
+import { getLogger } from '@twt/logger';
+
 import type { Db } from '../db.js';
 import type { ClaimId, DeathCertificateReviewId, DeathCertificateUploadId, PariwarId } from '../ids/index.js';
 import { clampLimit } from '../pagination.js';
@@ -56,8 +58,9 @@ export async function getCurrentAcceptedDeathCertificate(
     // status derivation calls `accepted` is an anomaly, not the expected "no certificate" shape. Log it: the
     // caller still (correctly) treats it as "no readable date," but this should never happen silently.
     if (row) {
-      console.warn(
-        `death-certificate: review ${String(reviewId)} is ACCEPTED but its acceptedDateCiphertext is empty`,
+      getLogger().warn(
+        { component: 'death-certificate', reviewId: String(reviewId) },
+        'review is ACCEPTED but its acceptedDateCiphertext is empty',
       );
     }
     return null;

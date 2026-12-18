@@ -57,9 +57,9 @@ export const CENSOR_KEYS: readonly string[] = [
   'disclosedconditions', // tier 1 (`member_medical_disclosures`)
   'additionalcontext', // tier 1 (`member_medical_disclosures`)
   // ── Tier 1 — free text a member, nominee or reviewer wrote about a person
-  'kinship', // tier 1 (`memorial_submissions`)
+  'kinship', // tier 1 (the memorial submission's family list)
   'caption', // tier 1 (`claim_ground_inspection_photos`)
-  'alttext', // tier 1 (`memorial_submissions`)
+  'alttext', // tier 1 (the memorial submission's photo description)
   'photo', // tier 1 (`member_kyc_profiles`)
   'grounds', // tier 1 (`member_moderation_appeals`)
   'rationale', // tier 1 (`claim_appeal_decisions`)
@@ -133,7 +133,7 @@ export const CENSOR_STORED_FORM_STEMS: readonly string[] = [
   'code', // `member_wa_opt_in_codes.code_hash`
   'value', // `claim_ground_inspection_questionnaire.value_ciphertext`
   'text', // `claim_correction_closure.text_ciphertext`
-  'body', // `memorial_submissions.body_ciphertext`
+  'body', // the memorial submission's `body_ciphertext`
   'note', // `note_ciphertext` (13 tables)
   'response', // `claim_correction_closure.response_ciphertext`
   'artifact', // `data_exports.artifact_ciphertext`
@@ -169,7 +169,7 @@ export const CENSOR_DERIVATION_EXCEPTIONS: readonly CensorDerivationException[] 
   { column: 'code_hash', kind: 'stored-form-only', reason: 'bare `code` is the SQLSTATE the err serializer keeps (member_wa_opt_in_codes)' },
   { column: 'value_ciphertext', kind: 'stored-form-only', reason: 'bare `value` is generic (claim_ground_inspection_questionnaire)' },
   { column: 'text_ciphertext', kind: 'stored-form-only', reason: 'bare `text` is generic (claim_correction_closure)' },
-  { column: 'body_ciphertext', kind: 'stored-form-only', reason: 'bare `body` is generic (memorial_submissions)' },
+  { column: 'body_ciphertext', kind: 'stored-form-only', reason: 'bare `body` is generic (the memorial submission body)' },
   { column: 'note_ciphertext', kind: 'stored-form-only', reason: 'bare `note` is generic; `noteId` must stay readable (13 tables)' },
   { column: 'response_ciphertext', kind: 'stored-form-only', reason: 'bare `response` is generic (claim_correction_closure)' },
   { column: 'artifact_ciphertext', kind: 'stored-form-only', reason: 'bare `artifact` is generic (data_exports)' },

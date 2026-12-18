@@ -99,6 +99,8 @@ import { and, eq, sql } from 'drizzle-orm';
 // — see the 11b.11 rider above. The machinery is RETAINED (`2026-09-04-190` cl.4) and lives at
 // `../claim/nominee-bank-masking.js` and `../claim/nominee-bank-masking-policy.js`; what it no
 // longer has is a PUBLIC CONSUMER. ⛔ Do not re-add these imports to "restore" masking.
+import { getLogger } from '@twt/logger';
+
 import { getClaimNomineeBankAccountsCiphertext } from '../claim/nominee-bank-read.js';
 import { classifyCycleOutcome, type CycleFundingOutcome } from '../close-of-cycle/framing.js';
 import type { Db } from '../db.js';
@@ -623,8 +625,15 @@ export async function readPublicSahyogVivran(
   // existing sign clamp — ⛔ never `Math.round`, which would INVENT paise the ledger never held.
   const rawDeliveredTotal = confirmedContributionCount * row.fixedAmount;
   if (!Number.isFinite(rawDeliveredTotal) || !Number.isInteger(rawDeliveredTotal) || rawDeliveredTotal < 0) {
-    console.warn(
-      `[sahyog-vivran-read] deliveredTotal is not a non-negative integer — clamped (pool=${row.poolCanonicalIdentifier}, fixedAmount=${String(row.fixedAmount)}, confirmedCount=${String(confirmedContributionCount)}, raw=${String(rawDeliveredTotal)})`,
+    getLogger().warn(
+      {
+        component: 'sahyog-vivran-read',
+        pool: row.poolCanonicalIdentifier,
+        fixedAmount: String(row.fixedAmount),
+        confirmedCount: String(confirmedContributionCount),
+        raw: String(rawDeliveredTotal),
+      },
+      'deliveredTotal is not a non-negative integer — clamped',
     );
   }
   const deliveredTotal = Number.isFinite(rawDeliveredTotal)

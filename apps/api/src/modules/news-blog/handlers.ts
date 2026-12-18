@@ -23,6 +23,7 @@ import type {
 import { createHash } from 'node:crypto';
 
 import { NewsPostAuthorReviewerError, audit, ids, newsBlog, rbac, type schema } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
@@ -99,7 +100,7 @@ export function createNewsBlogHandlers(deps: AppDeps) {
       traceId: ctx.traceId,
     };
     void audit.writeAuditEntry(deps.servicePool, input).catch((err: unknown) => {
-      console.error('[news-audit] failed to persist transition audit line', JSON.stringify({ action, error: String(err) }));
+      getLogger().error({ component: 'news-audit', action, err }, 'failed to persist transition audit line');
     });
   }
 

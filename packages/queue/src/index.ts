@@ -20,6 +20,7 @@
 // independently (apps cannot depend on apps; this is the shared seam between them).
 
 import { PgBoss } from 'pg-boss';
+import { getLogger } from '@twt/logger';
 
 // Re-export the pg-boss types consumers need so worker/enqueue code imports the job
 // contract from ONE place (@twt/queue) rather than reaching into pg-boss directly.
@@ -691,7 +692,7 @@ export function createQueueClient(
     options.onError ??
     ((err: Error) => {
       const code = (err as Error & { code?: string }).code;
-      console.error('[queue] pg-boss error:', code ?? 'NO_CODE', err.message);
+      getLogger().error({ component: 'queue', code: code ?? 'NO_CODE' }, 'pg-boss error');
     });
   boss.on('error', onError);
 

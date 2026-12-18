@@ -26,6 +26,8 @@
 
 import type pg from 'pg';
 
+import { getLogger } from '@twt/logger';
+
 import type { Db } from '../db.js';
 import { loadGeoTree } from '../geo-tree/registry.js';
 import type { MemberId, ModuleId, PariwarId } from '../ids/index.js';
@@ -100,7 +102,7 @@ export interface ShelfLogger {
 
 const defaultShelfLogger: ShelfLogger = {
   warn(message, context) {
-    console.warn('[module-shelf]', message, context ? JSON.stringify(context) : '');
+    getLogger().warn({ component: 'module-shelf', ...context }, message);
   },
 };
 

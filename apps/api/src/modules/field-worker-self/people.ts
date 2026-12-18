@@ -34,6 +34,7 @@
 
 import type { FieldWorkerSelfPeoplePage, FieldWorkerSelfPeopleQuery } from '@twt/contracts';
 import { audit, encryption, fieldWorker, ids, member as memberDomain, memberAttribution } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
@@ -77,7 +78,7 @@ export function mapPeopleError(err: unknown): never {
   }
   if (err instanceof PeopleNameUnreadableError) {
     // An integrity incident, meant to be loud: logged by class and stage only (⛔ a member, ⛔ a code).
-    console.error('[field-worker-self] a stored name could not be read', JSON.stringify({ stage: err.stage }));
+    getLogger().error({ component: 'field-worker-self', stage: err.stage }, 'a stored name could not be read');
     throw new ApiError(500, 'field_worker.identity_unreadable', 'A stored name cannot be read. Tell the maintainer.');
   }
   throw err;

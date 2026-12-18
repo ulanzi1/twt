@@ -23,6 +23,7 @@ import type {
   ReportStatusResponse,
 } from '@twt/contracts';
 import { AuthorizationDeniedError, audit, ids, reports } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
@@ -231,7 +232,7 @@ export function createReportsHandlers(deps: AppDeps) {
               await closeScopeTx(stx, ok2);
             }
           } catch (compErr: unknown) {
-            console.error('[api] reports: enqueue+compensate both failed for', idToEnqueue, compErr);
+            getLogger().error({ component: 'reports', reportExportId: idToEnqueue, err: compErr }, 'enqueue + compensate both failed');
           }
           throw new ServiceUnavailableError(
             'Report could not be queued — please try again',
@@ -390,7 +391,7 @@ export function createReportsHandlers(deps: AppDeps) {
           traceId: traceId || null,
         });
       } catch (auditErr) {
-        console.error('[api] reports: download audit failed for', reportExportId, auditErr);
+        getLogger().error({ component: 'reports', reportExportId, err: auditErr }, 'download audit failed');
       }
 
       return reply.send(artifact);

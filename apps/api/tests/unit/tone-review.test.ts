@@ -11,6 +11,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ToneReviewRequiredError, TONE_REVIEW_REQUIRED_CODE, toneReview } from '@twt/domain';
 import { describe, expect, it, vi } from 'vitest';
+import { captureLogger } from '@twt/logger';
 
 import type { AppDeps } from '../../src/context.js';
 import { errorMappingHandler } from '../../src/middleware/error-mapping/index.js';
@@ -178,15 +179,17 @@ describe('toneReviewEventToAuditInput (Story 2.2, AC4 — writer-acceptable mapp
   });
 
   it('a malformed contentHash falls back to a context hash AND logs the fallback', () => {
-    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const input = toneReviewEventToAuditInput(evt({ contentHash: 'not-a-hex-digest' }));
-    expect(input.requestPayloadHash).toMatch(HEX64);
-    expect(input.requestPayloadHash).not.toBe('not-a-hex-digest');
-    expect(errSpy).toHaveBeenCalledWith(
-      expect.stringContaining('contentHash is not a SHA-256 hex digest'),
-      expect.any(String),
-    );
-    errSpy.mockRestore();
+    const cap = captureLogger();
+    const restore = cap.install();
+    try {
+      const input = toneReviewEventToAuditInput(evt({ contentHash: 'not-a-hex-digest' }));
+      expect(input.requestPayloadHash).toMatch(HEX64);
+      expect(input.requestPayloadHash).not.toBe('not-a-hex-digest');
+      expect(cap.find('contentHash is not a SHA-256 hex digest')).toHaveLength(1);
+      expect(cap.find('contentHash is not a SHA-256 hex digest')[0]?.level).toBe(50);
+    } finally {
+      restore();
+    }
   });
 
   it('recordToneReviewSignoff emits one signoff event carrying the content hash', () => {

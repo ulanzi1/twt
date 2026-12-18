@@ -528,6 +528,9 @@ importers:
       '@twt/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@twt/logger':
+        specifier: workspace:*
+        version: link:../../packages/logger
       '@twt/tokens':
         specifier: workspace:*
         version: link:../../packages/tokens

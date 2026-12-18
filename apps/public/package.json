@@ -19,6 +19,7 @@
     "@twt/contracts": "workspace:*",
     "@twt/domain": "workspace:*",
     "@twt/i18n": "workspace:*",
+    "@twt/logger": "workspace:*",
     "@twt/tokens": "workspace:*",
     "astro": "^6.4.8"
   },

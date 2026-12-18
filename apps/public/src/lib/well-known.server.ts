@@ -9,6 +9,8 @@
 // `.ts` endpoints are invisible to it — their own tests (`tests/well-known-endpoints.test.ts`) carry the
 // "⛔ no member data" check, and the gap is a deferred-work item (ADR-0013's gate is its own change).
 
+import { getLogger } from '@twt/logger';
+
 export function wellKnownJson(body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status: 200,
@@ -26,7 +28,7 @@ export function wellKnownJson(body: unknown): Response {
  */
 export function wellKnownNotFound(variable: string, raw: string | undefined, file: string): Response {
   if (raw !== undefined && raw.trim() !== '') {
-    console.warn(`[app-links] ${variable} is set but does not parse — ${file} answers 404 until it is fixed`);
+    getLogger().warn({ component: 'app-links', variable, file }, 'the variable is set but does not parse — the file answers 404 until it is fixed');
   }
   return new Response(null, { status: 404 });
 }

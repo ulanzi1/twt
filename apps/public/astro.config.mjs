@@ -27,7 +27,9 @@ export default defineConfig({
   },
   vite: {
     ssr: {
-      noExternal: ['@twt/domain', '@twt/i18n', '@twt/contracts', '@twt/tokens'],
+      // Story 14.7a: `@twt/logger` (TS source, imported by @twt/domain) is bundled like the others; `pino` stays external —
+      // the runtime image copies the root node_modules.
+      noExternal: ['@twt/domain', '@twt/i18n', '@twt/contracts', '@twt/tokens', '@twt/logger'],
     },
   },
 });

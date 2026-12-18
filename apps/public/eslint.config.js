@@ -10,11 +10,12 @@
 // (see [[project_eslint_config_per_package_cwd]]).
 import astro from 'eslint-plugin-astro';
 
-import twtConfig from '@twt/eslint-config-twt';
+// Story 14.7a (DL12 A): the SERVER preset — `apps/public` is a server process (⛔ raw console in a deployed path).
+import { serverConfig } from '@twt/eslint-config-twt';
 
 export default [
   { ignores: ['dist/**', '.astro/**'] },
-  ...twtConfig,
+  ...serverConfig,
   ...astro.configs['flat/recommended'],
   {
     // Astro's `src/env.d.ts` ambient-types file uses the conventional triple-slash

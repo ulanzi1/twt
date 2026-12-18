@@ -17,6 +17,7 @@
 // onto it (the OCR→SELECT ordering precedent).
 
 import { ids, idempotency, pool as poolDomain, withPariwarScope } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { type Job, type JobEnvelope, type QueueClient, QUEUE_NAMES } from '@twt/queue';
 
 import type { AssignableRosterResolver } from './assignable-roster.js';
@@ -115,7 +116,7 @@ export async function runCycleSpawnParent(
   boss: Pick<QueueClient, 'send'>,
   envelope: JobEnvelope<CycleSpawnParentPayload>,
 ): Promise<CycleSpawnParentResult> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const { pariwarId } = envelope;
   const p = envelope.payload;
 
@@ -211,7 +212,7 @@ export async function runCycleSpawnParent(
   }
 
   const poolCount = children.length;
-  console.info('[jobs] cycle-spawn-parent', JSON.stringify({ cycleId: p.cycleId, poolCount, planned }));
+  getLogger().info({ component: 'jobs', cycleId: p.cycleId, poolCount, planned }, 'cycle-spawn-parent');
   return { cycleId: p.cycleId, poolCount, planned };
 }
 
@@ -225,7 +226,7 @@ export async function runCycleSpawnChild(
   deps: CycleSpawnDeps,
   envelope: JobEnvelope<CycleSpawnChildPayload>,
 ): Promise<CycleSpawnChildResult> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const { pariwarId } = envelope;
   const spec = envelope.payload;
 
@@ -353,15 +354,16 @@ export async function runCycleSpawnChild(
     }
   }
 
-  console.info(
-    '[jobs] cycle-spawn-child',
-    JSON.stringify({
+  getLogger().info(
+    {
+      component: 'jobs',
       cycleId: spec.cycleId,
       poolIndex: spec.poolIndex,
       spawned: spawnResult.spawned,
       frozen: fin.frozen,
       committedCount: fin.committedCount,
-    }),
+    },
+    'cycle-spawn-child',
   );
   return { poolId: spawnResult.poolId, spawned: spawnResult.spawned, frozen: fin.frozen };
 }

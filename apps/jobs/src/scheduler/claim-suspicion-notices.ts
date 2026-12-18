@@ -46,6 +46,7 @@ import {
   withPariwarScope,
   type Db,
 } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type JobEnvelope, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 
@@ -102,7 +103,7 @@ const LOCALES_OF: Readonly<Record<Purpose, readonly SuspicionNoticeSmsLocale[]>>
 };
 
 function alarmOf(deps: ClaimSuspicionNoticeDeps): (m: string) => void {
-  return deps.onAlarm ?? ((m: string): void => console.warn(m));
+  return deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
 }
 
 const ALARM_SAMPLE_IDS = 5;
@@ -531,10 +532,10 @@ export async function registerClaimSuspicionNoticeWorkers(
   await boss.work(QUEUE_NAMES.CLAIM_SUSPICION_NOTICE_SWEEP, async (jobs: Job[]) => {
     try {
       const swept = await runSuspicionNoticeSweep(deps, boss);
-      console.info('[jobs] claim-suspicion-notice-sweep tick', JSON.stringify({ jobs: jobs.length, ...swept }));
+      getLogger().info({ component: 'jobs', jobs: jobs.length, ...swept }, 'claim-suspicion-notice-sweep tick');
       return swept;
     } catch (err) {
-      console.error('[jobs] claim-suspicion-notice-sweep tick failed', err);
+      getLogger().error({ component: 'jobs', err }, 'claim-suspicion-notice-sweep tick failed');
       throw err;
     }
   });

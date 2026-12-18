@@ -99,6 +99,7 @@ import {
   type Db,
   type encryption as encryptionTypes,
 } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import type pg from 'pg';
 
 import { ALERT_SMS_RETRYABLE_DETAILS, ALERT_SMS_RUNG_DETAIL, isFinalFanOutAttempt, type FanOutCall } from './alert-sms-details.js';
@@ -778,7 +779,7 @@ async function sendPushRung(
 }
 
 function alarmOf(deps: ContributionNotifyDeps): (message: string) => void {
-  return deps.onAlarm ?? ((m: string): void => console.warn(m));
+  return deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
 }
 
 /**

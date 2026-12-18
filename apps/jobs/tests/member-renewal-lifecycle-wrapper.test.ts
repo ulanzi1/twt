@@ -10,6 +10,8 @@ import { QUEUE_NAMES, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { captureLogs } from './_captured-logs.js';
+
 import {
   DEFAULT_RENEWAL_LIFECYCLE_CRON,
   RENEWAL_LIFECYCLE_BUDGET_MS,
@@ -154,12 +156,13 @@ describe('Story 3.19 — the renewal-lifecycle cron wrapper (AC6, AC8; DL6)', ()
   // reported member is a normal population: ⛔ an alarm for it, however many.
   it('the info line carries `deathReported` (a count) and raises NO alarm for it', async () => {
     tick.fn.mockResolvedValue(emptyResult({ neverPaid: ['b'], deathReported: ['k', 'l'] }));
-    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const logs = captureLogs();
     const alarms: string[] = [];
     await runMemberRenewalLifecycleTick(fakeBoss(), { pool, onAlarm: (m) => alarms.push(m) });
-    const line = info.mock.calls.find((c) => c[0] === '[jobs] member-renewal-lifecycle');
+    logs.restore();
+    const line = logs.at('info').find((l) => l.msg === 'member-renewal-lifecycle');
     expect(line).toBeDefined();
-    const payload = JSON.parse(String(line![1])) as Record<string, number>;
+    const payload = line as unknown as Record<string, number>;
     expect(payload['deathReported']).toBe(2);
     expect(payload['neverPaid']).toBe(1);
     expect(alarms).toEqual([]);
@@ -320,7 +323,7 @@ describe('Story 3.19 — the renewal-lifecycle cron wrapper (AC6, AC8; DL6)', ()
 
     it('does not stop the day’s reminders from being published, and the sink’s failure is logged', async () => {
       const boss = fakeBoss();
-      const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const logged = captureLogs();
       tick.fn.mockResolvedValue(emptyResult({ noAnchor: ['a'], failed: [{ memberId: 'f', error: 'boom' }], remindersDue: reminders }));
       const sink = vi.fn(() => {
         throw new Error('alarm sink down (test)');
@@ -329,7 +332,8 @@ describe('Story 3.19 — the renewal-lifecycle cron wrapper (AC6, AC8; DL6)', ()
       expect(sink).toHaveBeenCalledTimes(2); // each alarm still tried, none short-circuits the next
       expect(boss.send).toHaveBeenCalledTimes(2);
       expect(out.remindersDue).toHaveLength(2);
-      const lines = logged.mock.calls.map((c) => c.map(String).join(' '));
+      logged.restore();
+      const lines = logged.raw();
       expect(lines.filter((l) => l.includes('alarm sink threw') && l.includes('alarm sink down (test)'))).toHaveLength(2);
     });
 

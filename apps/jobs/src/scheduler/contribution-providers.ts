@@ -37,6 +37,7 @@ import {
   type WhatsappAppCache,
 } from '@twt/channels';
 import { resolveSecretValue, withPariwarScope, type Db } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import type pg from 'pg';
 
 import type { ContributionNotifyDeps } from './contribution-notify.js';
@@ -245,7 +246,7 @@ export async function buildSmsGatewayClients(): Promise<SmsGatewayClients> {
   try {
     apiOrigin = parseSmsGatewayOrigin(process.env['SMS_GATEWAY_API_URL'] ?? MSG91_DEFAULT_API_ORIGIN);
   } catch (err) {
-    console.error(`[jobs] boot: ${(err as Error).message} — SMS left UNCONFIGURED (every claim text is HELD or fails closed)`);
+    getLogger().error({ component: 'jobs', err }, 'boot: SMS left UNCONFIGURED (every claim text is HELD or fails closed)');
   }
   const apiKeySecretName = process.env['SMS_GATEWAY_API_KEY_SECRET_NAME'];
   const authkey = apiKeySecretName && apiKeySecretName.trim() !== ''
@@ -269,13 +270,13 @@ export async function buildSmsGatewayClients(): Promise<SmsGatewayClients> {
   const readsWithSendKey = !readKeyNameSet || (readKey !== null && readKey.trim() === authkey.trim());
   if (readKey !== null && readKey.trim() === '') {
     // ⛔ a boot failure (MG11): the reader is left unconfigured, so every read is a TRANSIENT whose cause (`config`) is logged.
-    console.error('[jobs] boot: SMS_GATEWAY_PREFLIGHT_KEY_SECRET_NAME is set but resolved to an empty value — every MSG91 pre-flight read is a transient (config) until it is fixed (roster Row 32 (b))');
+    getLogger().error({ component: 'jobs' }, 'boot: SMS_GATEWAY_PREFLIGHT_KEY_SECRET_NAME is set but resolved to an empty value — every MSG91 pre-flight read is a transient (config) until it is fixed (roster Row 32 (b))');
   }
   const smsTemplateReader = readsWithSendKey || readKey === null ? smsAppClient : createSmsAppClient({ apiOrigin, authkey: readKey });
   // MG11 — ONE boot line in production when the gateway is unconfigured (⛔ fail-fast: the sweeps HOLD).
   if (process.env['NODE_ENV'] === 'production' && !smsAppClient.isConfigured()) {
-    console.error(
-      '[jobs] boot: the SMS gateway (MSG91) is NOT configured — SMS_GATEWAY_API_KEY_SECRET_NAME unset or blank, or the origin refused; ' +
+    getLogger().error(
+      'boot: the SMS gateway (MSG91) is NOT configured — SMS_GATEWAY_API_KEY_SECRET_NAME unset or blank, or the origin refused; ' +
         'every claim text is HELD (suspicion, peer mesh) or fails closed (correction, closure, certificate) until it is (roster Row 32)',
     );
   }

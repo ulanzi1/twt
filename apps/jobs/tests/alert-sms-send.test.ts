@@ -20,6 +20,7 @@ import {
   ALERT_SMS_WA_WINDOW_ATTEMPT,
   isFinalFanOutAttempt,
 } from '../src/scheduler/alert-sms-details.js';
+import { captureLogs } from './_captured-logs.js';
 import { EMITTABLE_MISMATCH_REASONS } from '../src/matcher/matcher-worker.js';
 import {
   ALERT_SMS_FINALISE_BACKOFF_MS,
@@ -103,7 +104,7 @@ describe('FS17 — the core split (prepare / send)', () => {
   });
 
   it('⭐ AC7 NEW leg — `sendClaimDltSms` with kind `as` ⇒ `[jobs] sms.bad_correlation:as` + a THROW (the claim wrapper keeps its four kinds)', async () => {
-    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const logs = captureLogs();
     const resolveConfig = vi.fn(() => Promise.resolve(TEMPLATE_ID));
     try {
       await expect(
@@ -121,22 +122,22 @@ describe('FS17 — the core split (prepare / send)', () => {
           },
         ),
       ).rejects.toThrow();
-      expect(errors).toHaveBeenCalledWith('[jobs] sms.bad_correlation:as');
+      expect(logs.at('error').map((l) => [l.msg, l['kind']])).toEqual([['sms.bad_correlation', 'as']]);
       expect(resolveConfig).not.toHaveBeenCalled();
     } finally {
-      errors.mockRestore();
+      logs.restore();
     }
   });
 
   it('the generic send refuses `ot` the same way (a login code is ⛔ a send row)', async () => {
-    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const logs = captureLogs();
     try {
       const prep = await prepareDltSms({ smsAppClient: gateway().client, resolveConfig: () => Promise.resolve(TEMPLATE_ID) }, input);
       if (prep.kind !== 'prepared') throw new Error('unreachable');
       await expect(sendPreparedDltSms({}, prep.prepared, { e164: '+919876543210', correlation: { kind: 'ot' as never, rowId: ROW } })).rejects.toThrow();
-      expect(errors).toHaveBeenCalledWith('[jobs] sms.bad_correlation:ot');
+      expect(logs.at('error').map((l) => [l.msg, l['kind']])).toEqual([['sms.bad_correlation', 'ot']]);
     } finally {
-      errors.mockRestore();
+      logs.restore();
     }
   });
 });

@@ -6,6 +6,7 @@
 // roster Row 26 decides jobs' production role). The `device-token-cleanup.ts` registration shape.
 
 import { smsDelivery } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 
@@ -39,10 +40,10 @@ export async function registerSmsDeliveryPruneCron(
   await boss.work(QUEUE_NAMES.SMS_DELIVERY_PRUNE, async (jobs: Job[]) => {
     try {
       const deleted = await runSmsDeliveryPrune(deps);
-      console.info('[jobs] sms-delivery-prune', JSON.stringify({ jobs: jobs.length, deleted }));
+      getLogger().info({ component: 'jobs', jobs: jobs.length, deleted }, 'sms-delivery-prune');
       return { deleted };
     } catch (err) {
-      console.error('[jobs] sms-delivery-prune failed', errorClass(err)); // ⛔ the message (it can quote a value)
+      getLogger().error({ component: 'jobs', errorClass: errorClass(err) }, 'sms-delivery-prune failed'); // ⛔ the message (it can quote a value)
       throw err;
     }
   });

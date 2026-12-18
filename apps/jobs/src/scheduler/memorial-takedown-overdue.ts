@@ -9,6 +9,7 @@
 // defence. The queue name lives in `@twt/queue`'s `QUEUE_NAMES` (the registry — DD-3); the constant below is a local alias for it.
 
 import { memorial } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 
@@ -36,7 +37,7 @@ export async function runMemorialTakedownOverdueWatch(
     now: deps.now?.() ?? new Date(),
     allow: deps.pariwarAllowlist ? [...deps.pariwarAllowlist] : null,
   });
-  const warn = deps.onWarn ?? ((event, fields): void => console.warn(event, JSON.stringify(fields)));
+  const warn = deps.onWarn ?? ((event, fields): void => getLogger().warn({ ...fields }, event));
   for (const c of counts) warn('memorial.takedown.overdue', { pariwarId: c.pariwarId, count: c.count });
   return counts;
 }

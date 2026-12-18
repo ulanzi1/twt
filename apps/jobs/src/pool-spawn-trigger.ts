@@ -19,6 +19,7 @@
 // stub with the real pool-spawn producer.
 
 import type { PoolSpawnTriggerPayload } from '@twt/contracts';
+import { getLogger } from '@twt/logger';
 
 /** The injectable pool-spawn trigger seam (a sibling of `ShepherdAssignedNotificationHook`). Fired
  *  post-commit, best-effort; MAY be async (the handler awaits it, but swallows any rejection). */
@@ -32,14 +33,15 @@ export type PoolSpawnTrigger = (payload: PoolSpawnTriggerPayload) => void | Prom
  */
 export const consolePoolSpawnTrigger: PoolSpawnTrigger = (payload) => {
   try {
-    console.info(
-      '[pool-spawn-trigger]',
-      JSON.stringify({
+    getLogger().info(
+      {
+        component: 'pool-spawn-trigger',
         pariwarId: payload.pariwar_id,
         commitId: payload.commit_id,
         frozenClaimCount: payload.frozen_claims.length,
         attestationActorId: payload.attestation.actor_id,
-      }),
+      },
+      'pool spawn triggered',
     );
   } catch {
     // A best-effort trigger seam must never take down the committed freeze path.

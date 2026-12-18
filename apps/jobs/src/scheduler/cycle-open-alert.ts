@@ -28,6 +28,7 @@
 // instant, so re-reading degraded mode at notify time would break replay determinism.
 
 import { alert as alertDomain, withPariwarScope } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type JobEnvelope, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 
@@ -140,7 +141,7 @@ export async function runCycleOpenAlert(
   deps: CycleOpenAlertDeps,
   envelope: JobEnvelope<CycleOpenAlertPayload>,
 ): Promise<CycleOpenAlertResult> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const { pariwarId } = envelope;
   const { cycleId } = envelope.payload;
 
@@ -199,15 +200,16 @@ export async function runCycleOpenAlert(
     }
   }
 
-  console.info(
-    '[jobs] cycle-open-alert',
-    JSON.stringify({
+  getLogger().info(
+    {
+      component: 'jobs',
       cycleId,
       alertId: result.alertId,
       minted: result.minted,
       state: result.state,
       timeCritical: result.timeCritical,
-    }),
+    },
+    'cycle-open-alert',
   );
   return {
     cycleId,
@@ -234,7 +236,7 @@ export async function runCycleOpenAlertSweep(
   deps: CycleOpenAlertDeps,
   boss: Pick<QueueClient, 'send'>,
 ): Promise<number> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   // Guard against a misconfigured 0/negative sweepLimit (Review Finding): 0 would produce a
   // misleading "cap hit" alarm on every tick, and a negative value would malform the SQL LIMIT.
   const limit = Math.max(1, deps.sweepLimit ?? DEFAULT_CYCLE_OPEN_ALERT_SWEEP_LIMIT);
@@ -279,7 +281,7 @@ export async function runCycleOpenAlertSweep(
         `cycles remain; the next tick will pick them up (raise sweepLimit if this recurs)`,
     );
   }
-  console.info('[jobs] cycle-open-alert-sweep', JSON.stringify({ reEnqueued, scanned: rows.length, limit }));
+  getLogger().info({ component: 'jobs', reEnqueued, scanned: rows.length, limit }, 'cycle-open-alert-sweep');
   return reEnqueued;
 }
 
@@ -310,10 +312,10 @@ export async function registerCycleOpenAlertWorkers(
   await boss.work(QUEUE_NAMES.CYCLE_OPEN_ALERT_SWEEP, async (jobs: Job[]) => {
     try {
       const reEnqueued = await runCycleOpenAlertSweep(deps, boss);
-      console.info('[jobs] cycle-open-alert-sweep tick', JSON.stringify({ jobs: jobs.length, reEnqueued }));
+      getLogger().info({ component: 'jobs', jobs: jobs.length, reEnqueued }, 'cycle-open-alert-sweep tick');
       return { reEnqueued };
     } catch (err) {
-      console.error('[jobs] cycle-open-alert-sweep failed', err);
+      getLogger().error({ component: 'jobs', err }, 'cycle-open-alert-sweep failed');
       throw err;
     }
   });

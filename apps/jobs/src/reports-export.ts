@@ -35,6 +35,7 @@ import {
   schema,
   withPariwarScope,
 } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type JobEnvelope, type QueueClient } from '@twt/queue';
 import { and, eq, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import type pg from 'pg';
@@ -117,7 +118,7 @@ export async function runReportExportBuild(
   deps: ReportExportBuildDeps,
   envelope: JobEnvelope<ReportExportBuildPayload>,
 ): Promise<{ status: 'ready' | 'failed' | 'skipped'; reportExportId: string }> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const now = deps.now ? deps.now() : new Date();
   const registry = deps.registry ?? reports.createDefaultReportRegistry();
   const { pariwarId, actorId, traceId } = envelope;
@@ -304,9 +305,9 @@ export async function runReportExportBuild(
       );
     }
 
-    console.info(
-      '[jobs] report-export-build',
-      JSON.stringify({ reportExportId, status: 'ready', rowCount: auditRowCount, artifactBytes: auditArtifactBytes }),
+    getLogger().info(
+      { component: 'jobs', reportExportId, status: 'ready', rowCount: auditRowCount, artifactBytes: auditArtifactBytes },
+      'report-export-build',
     );
     return { status: 'ready', reportExportId };
   } catch (err) {
@@ -334,7 +335,7 @@ export async function runReportExportBuild(
 export async function runReportExportVacuum(
   deps: Pick<ReportExportBuildDeps, 'pool' | 'now' | 'onAlarm'>,
 ): Promise<{ expired: number; zeroed: number; stalePending: number }> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const now = deps.now ? deps.now() : new Date();
   const stalePendingCutoff = new Date(now.getTime() - STALE_PENDING_TIMEOUT_MS);
 
@@ -437,7 +438,7 @@ export async function registerReportExportWorkers(
   await boss.createQueue(QUEUE_NAMES.REPORT_EXPORT_VACUUM);
   await boss.work(QUEUE_NAMES.REPORT_EXPORT_VACUUM, async (jobs: Job[]) => {
     const result = await runReportExportVacuum(deps);
-    console.info('[jobs] report-export-vacuum', JSON.stringify({ jobs: jobs.length, ...result }));
+    getLogger().info({ component: 'jobs', jobs: jobs.length, ...result }, 'report-export-vacuum');
     return result;
   });
   await boss.schedule(QUEUE_NAMES.REPORT_EXPORT_VACUUM, vacuumCron, {}, { tz: vacuumTz });

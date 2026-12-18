@@ -41,6 +41,7 @@
 // read a mutation.
 
 import { contribution, featureFlags, ids, member, withPariwarScope, type Db } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { R7_REGISTRY_UNPROVISIONED_PRODUCER, scanR7ViolatorCandidates } from '@twt/validity-service';
 import type pg from 'pg';
 
@@ -120,7 +121,7 @@ export async function runRestorationDiscipline(
 ): Promise<RestorationDisciplineRunResult> {
   const pariwarId = ids.pariwarId(pariwarIdRaw);
   const at = deps.clock();
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const skipped: Record<string, number> = {};
   const bump = (reason: string): void => {
     skipped[reason] = (skipped[reason] ?? 0) + 1;

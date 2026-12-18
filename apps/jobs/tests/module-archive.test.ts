@@ -20,6 +20,8 @@ import { QUEUE_NAMES } from '@twt/queue';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { captureLogs } from './_captured-logs.js';
+
 import {
   DEFAULT_MODULE_ARCHIVE_CRON,
   MODULE_ARCHIVE_TZ,
@@ -135,8 +137,7 @@ describe('module-archive — a failed candidate (unit, stubbed pool)', () => {
       ),
       connect,
     } as unknown as pg.Pool;
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const logs = captureLogs();
     try {
       expect(await runModuleArchiveTick({ pool })).toEqual({
         refused: false,
@@ -147,19 +148,22 @@ describe('module-archive — a failed candidate (unit, stubbed pool)', () => {
         failed: 2,
       });
       expect(connect).toHaveBeenCalledTimes(2); // the SECOND candidate ran after the first failed
-      const lines = error.mock.calls.filter((c) => String(c[0]).includes('module-archive: archive failed'));
-      expect(lines.map((c) => JSON.parse(String(c[1])) as unknown)).toEqual([
+      const lines = logs.at('error').filter((l) => String(l.msg).includes('module-archive: archive failed'));
+      expect(lines.map(({ pariwarId, moduleId, reason, error, sqlstate }) => ({ pariwarId, moduleId, reason, error, sqlstate }))).toEqual([
         { pariwarId: P1, moduleId: M1, reason: 'valid_until_reached', error: 'Error', sqlstate: '57P01' },
         { pariwarId: P2, moduleId: M2, reason: 'slot_capacity_exhausted', error: 'Error', sqlstate: null },
       ]);
       // I8 — ⛔ an error message in any log line.
-      expect(JSON.stringify(error.mock.calls)).not.toContain('terminating connection');
-      expect(info.mock.calls.map((c) => JSON.parse(String(c[1])) as unknown)).toEqual([
+      expect(logs.text()).not.toContain('terminating connection');
+      const pick = (l: Record<string, unknown>) => {
+        const { selected, archived, valid_until_reached, slot_capacity_exhausted, skipped, failed } = l;
+        return { selected, archived, valid_until_reached, slot_capacity_exhausted, skipped, failed };
+      };
+      expect(logs.at('info').filter((l) => l['selected'] !== undefined).map(pick)).toEqual([
         { selected: 2, archived: 0, valid_until_reached: 0, slot_capacity_exhausted: 0, skipped: 0, failed: 2 },
       ]);
     } finally {
-      error.mockRestore();
-      info.mockRestore();
+      logs.restore();
     }
   });
 });

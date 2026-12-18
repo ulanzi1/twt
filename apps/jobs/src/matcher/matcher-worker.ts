@@ -34,6 +34,7 @@
 import { idempotency, ids, reconciliation, withPariwarScope } from '@twt/domain';
 import { parseStatement } from '@twt/bank-parsers';
 import type { BankStatementStorage } from '@twt/contracts';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type JobEnvelope, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 
@@ -186,7 +187,7 @@ export async function runReconciliationMatch(
   deps: ReconciliationMatchDeps,
   envelope: JobEnvelope<ReconciliationMatchPayload>,
 ): Promise<ReconciliationMatchResult> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const { pariwarId: pariwarIdStr } = envelope;
   const { cycleId } = envelope.payload;
   if (!pariwarIdStr) {
@@ -461,9 +462,9 @@ export async function runReconciliationMatch(
     }
   }
 
-  console.info(
-    '[jobs] reconciliation-match',
-    JSON.stringify({ cycleId, live: true, entriesPersisted, confirmed, mismatched, noop }),
+  getLogger().info(
+    { component: 'jobs', cycleId, live: true, entriesPersisted, confirmed, mismatched, noop },
+    'reconciliation-match',
   );
   return { cycleId, live: true, entriesPersisted, confirmed, mismatched, noop };
 }
@@ -482,7 +483,7 @@ export async function runReconciliationMatchSweep(
   deps: ReconciliationMatchDeps,
   boss: Pick<QueueClient, 'send'>,
 ): Promise<number> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const limit = Math.max(1, deps.sweepLimit ?? DEFAULT_MATCHER_SWEEP_LIMIT);
 
   const { rows } = await deps.pool.query<LiveAlertRow>(
@@ -516,7 +517,7 @@ export async function runReconciliationMatchSweep(
         `the next tick will pick them up (raise sweepLimit if this recurs)`,
     );
   }
-  console.info('[jobs] reconciliation-match-sweep', JSON.stringify({ reEnqueued, scanned: rows.length, limit }));
+  getLogger().info({ component: 'jobs', reEnqueued, scanned: rows.length, limit }, 'reconciliation-match-sweep');
   return reEnqueued;
 }
 
@@ -545,10 +546,10 @@ export async function registerReconciliationMatchWorkers(
   await boss.work(QUEUE_NAMES.RECONCILIATION_MATCH_SWEEP, async (jobs: Job[]) => {
     try {
       const reEnqueued = await runReconciliationMatchSweep(deps, boss);
-      console.info('[jobs] reconciliation-match-sweep tick', JSON.stringify({ jobs: jobs.length, reEnqueued }));
+      getLogger().info({ component: 'jobs', jobs: jobs.length, reEnqueued }, 'reconciliation-match-sweep tick');
       return { reEnqueued };
     } catch (err) {
-      console.error('[jobs] reconciliation-match-sweep failed', err);
+      getLogger().error({ component: 'jobs', err }, 'reconciliation-match-sweep failed');
       throw err;
     }
   });

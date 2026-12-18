@@ -43,6 +43,7 @@ import {
   type SmsAppClient,
 } from '@twt/channels';
 import { schema, smsDelivery, withPariwarScope } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 
@@ -361,7 +362,7 @@ export function settleUndispatched(attempt: { readonly outcome: string; readonly
 /** Build the seam (one per jobs process — boot.ts; the memos live as long as it does). */
 export function createAlertSmsSender(deps: AlertSmsSeamDeps): AlertSmsSender {
   const nowMs = deps.nowMs ?? Date.now;
-  const alarmSink = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarmSink = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const templateId = createTtlMemo(deps.resolveConfig, { ttlMs: ALERT_SMS_TEMPLATE_ID_TTL_MS, nowMs });
   /**
    * T9 — a refusal alarms ONCE per (key, detail) per memo window, ⛔ per member. `where` names the FIRST one seen (the alarm is the only

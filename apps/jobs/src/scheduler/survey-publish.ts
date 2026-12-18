@@ -32,6 +32,7 @@ import { createHash } from 'node:crypto';
 import { Alert } from '@twt/contracts';
 import { geoTree, idempotency, ids, surveys, withPariwarScope } from '@twt/domain';
 import type { schema } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type JobEnvelope, type QueueClient } from '@twt/queue';
 
 import {
@@ -156,7 +157,7 @@ export async function runSurveyPublish(
   pariwarId: string,
 ): Promise<SurveyPublishResult> {
   const now = (deps.now ?? (() => new Date()))();
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
 
   // Load + resolve the audience in ONE scoped tx. ⛔ NO transition happens here — see the header.
   const gate = await withPariwarScope(deps.notify.pool, pariwarId, async (db) => {
@@ -240,7 +241,7 @@ export async function runSurveyPublish(
     );
   }
   if (inAppOnly > 0) {
-    console.info(`[jobs] survey-publish: ${inAppOnly}/${memberIds.length} members reached in the app only for survey ${survey.surveyId}`);
+    getLogger().info({ component: 'survey-publish', inAppOnly, members: memberIds.length, surveyId: survey.surveyId }, 'members reached in the app only');
   }
   return { notified: true, memberCount: memberIds.length };
 }
@@ -252,7 +253,7 @@ export async function registerSurveyPublishWorker(boss: QueueClient, deps: Surve
     for (const job of jobs) {
       const env = job.data as JobEnvelope<SurveyPublishPayload>;
       if (!env?.pariwarId || !env.payload?.surveyId) {
-        console.error('[jobs] survey-publish: malformed job envelope — skipping', JSON.stringify({ id: job.id }));
+        getLogger().error({ component: 'jobs', id: job.id }, 'survey-publish: malformed job envelope — skipping');
         continue;
       }
       await runSurveyPublish(deps, env.payload, env.pariwarId);

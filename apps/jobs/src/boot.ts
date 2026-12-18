@@ -39,6 +39,7 @@ import {
   resolveSecretValue,
   validityCache,
 } from '@twt/domain';
+import { createLogger, parseLogLevel, setProcessLogger } from '@twt/logger';
 import {
   QUEUE_NAMES,
   createQueueClient,
@@ -201,6 +202,12 @@ import {
 
 // Health endpoint + drain knobs. Ports/timeouts are operations policy; these are
 // sane placeholders overridable via env.
+// FIRST act of the module body (Story 14.7a, AC1 / DL5 A): the ONE process logger — structured JSON, `service: 'jobs'`, the
+// censor; every package and scheduler logs through it (`getLogger()` at call time). An invalid LOG_LEVEL throws HERE, naming
+// LOG_LEVEL, so the worker refuses to start. Each job run's lines carry `queue` / `jobId` (`bindWorkLogContext`, @twt/queue).
+const logger = createLogger({ service: 'jobs', level: parseLogLevel(process.env) });
+setProcessLogger(logger);
+
 const HEALTH_PORT = Number(process.env['HEALTH_PORT'] ?? process.env['PORT'] ?? 8080);
 const SHUTDOWN_TIMEOUT_MS = Number(process.env['JOBS_SHUTDOWN_TIMEOUT_MS'] ?? 30_000);
 // Hourly TTL vacuum by default (IST). Cadence is operations policy — overridable.
@@ -281,10 +288,9 @@ const POOL_SPAWN_CHILD_CONCURRENCY = Number(
   process.env['POOL_SPAWN_CHILD_CONCURRENCY'] ?? DEFAULT_CHILD_LOCAL_CONCURRENCY,
 );
 
-/** The single error helper — every fatal/uncaught path logs code + message only. */
+/** The single error helper — every fatal/uncaught path; the `err` serializer writes a driver error's SQLSTATE fields only (D5). */
 function logError(scope: string, err: unknown): void {
-  const e = err as Error & { code?: string };
-  console.error(`[jobs:${scope}]`, e?.code ?? 'NO_CODE', e?.message ?? String(err));
+  logger.error({ scope, err }, 'jobs error');
 }
 
 async function main(): Promise<void> {
@@ -478,9 +484,7 @@ async function main(): Promise<void> {
   async function shutdown(signal: string): Promise<void> {
     if (shuttingDown) return;
     shuttingDown = true;
-    console.info(
-      `[jobs] received ${signal} — draining (graceful stop, ${SHUTDOWN_TIMEOUT_MS}ms) …`,
-    );
+    logger.info({ signal, shutdownTimeoutMs: SHUTDOWN_TIMEOUT_MS }, 'draining (graceful stop) …');
     try {
       await stopQueueClient(boss, { timeoutMs: SHUTDOWN_TIMEOUT_MS });
     } catch (err) {
@@ -500,7 +504,7 @@ async function main(): Promise<void> {
     await fieldWorkerMoveRequestEscalationPool.end().catch((err: unknown) => logError('field-worker-move-request-escalation-pool-end', err));
     await identityDocumentSweepPool.end().catch((err: unknown) => logError('identity-document-sweep-pool-end', err));
     await lockInExpiryPool.end().catch((err: unknown) => logError('lock-in-expiry-pool-end', err));
-    console.info('[jobs] shutdown complete');
+    logger.info('shutdown complete');
     process.exit(process.exitCode ?? 0);
   }
 
@@ -531,7 +535,7 @@ async function main(): Promise<void> {
     // auto-fails + retries.
     await boss.work(QUEUE_NAMES.IDEMPOTENCY_VACUUM, async (jobs: Job[]) => {
       const deleted = await idempotency.purgeExpiredKeys(pool);
-      console.info('[jobs] idempotency-vacuum', JSON.stringify({ jobs: jobs.length, deleted }));
+      logger.info({ jobs: jobs.length, deleted }, 'idempotency-vacuum');
       return { deleted };
     });
 
@@ -546,7 +550,7 @@ async function main(): Promise<void> {
     await boss.createQueue(QUEUE_NAMES.VALIDITY_CACHE_GC);
     await boss.work(QUEUE_NAMES.VALIDITY_CACHE_GC, async (jobs: Job[]) => {
       const deleted = await validityCache.purgeExpiredValidityCache(pool, VALIDITY_CACHE_GC_MAX_AGE_SECONDS);
-      console.info('[jobs] validity-cache-gc', JSON.stringify({ jobs: jobs.length, deleted }));
+      logger.info({ jobs: jobs.length, deleted }, 'validity-cache-gc');
       return { deleted };
     });
     await boss.schedule(QUEUE_NAMES.VALIDITY_CACHE_GC, VALIDITY_CACHE_GC_CRON, {}, { tz: VACUUM_TZ });
@@ -676,8 +680,8 @@ async function main(): Promise<void> {
     // finding nothing on its own disk and mark the row deleted).
     {
       if (identityDocumentStorageIsUnconfigured(process.env)) {
-        console.error(
-          '[jobs] boot: IDENTITY_DOCUMENT_BUCKET is NOT set in production — the identity-photo sweep cannot delete an object, so every destroyed photo stays pending (and alarms) until it is set (roster Row 61 (g))',
+        logger.error(
+          'boot: IDENTITY_DOCUMENT_BUCKET is NOT set in production — the identity-photo sweep cannot delete an object, so every destroyed photo stays pending (and alarms) until it is set (roster Row 61 (g))',
         );
       }
       const identityDocumentStorage = resolveIdentityDocumentStorage(process.env);
@@ -835,7 +839,7 @@ async function main(): Promise<void> {
             check: (entry, templateId) =>
               checkMsg91Template(contributionProviders.smsTemplateReader, entry, templateId, {
                 // ⛔ the authkey, ⛔ the text, ⛔ the id (I6) — the verdict and the informational fields only.
-                log: (o) => console.info('[jobs] msg91-preflight', JSON.stringify(o)),
+                log: (o) => logger.info({ component: 'msg91-preflight', ...o }, 'msg91-preflight'),
               }),
             clock: () => Date.now(),
             passTtlMs: MSG91_PREFLIGHT_PASS_TTL_MS,
@@ -936,7 +940,10 @@ async function main(): Promise<void> {
     // own reminder twice more over four days, on the 10:00 rhythm), then CONCLUDED with a call-or-letter ask. Its OWN
     // daily 10:00 IST sweep and two SMS children; the SAME deps (the chases' send) + LD11's nominee-call switch. ⛔ WhatsApp
     // (LD1). ⚠ GO-LIVE: roster Row 32 (h) — its alarms reach the logs only until `onAlarm` names a person.
-    console.info('[jobs] contact-ladder: nominee calls', CLAIM_NOMINEE_CALLS_CLEARED ? 'CLEARED' : 'NOT cleared (G1 — roster Row 34)');
+    logger.info(
+      { nomineeCallsCleared: CLAIM_NOMINEE_CALLS_CLEARED },
+      CLAIM_NOMINEE_CALLS_CLEARED ? 'contact-ladder: nominee calls CLEARED' : 'contact-ladder: nominee calls NOT cleared (G1 — roster Row 34)',
+    );
     await registerContactLadderWorkers(boss, { ...claimCorrectionDeps, nomineeCallsCleared: CLAIM_NOMINEE_CALLS_CLEARED });
     // Story 6.37d (AC4, AC5) — the claimant's WHATSAPP STEP of that ladder: its OWN quarter-hourly IST sweep (around the clock — the
     // starts for new reports, then, 09:00–20:00 only, one child per due step) and the child that sends ONE Meta template DIRECTLY
@@ -1140,9 +1147,8 @@ async function main(): Promise<void> {
   }
 
   ready = true;
-  console.info(
-    '[jobs] worker runtime ready',
-    JSON.stringify({
+  logger.info(
+    {
       healthPort: HEALTH_PORT,
       vacuumCron: VACUUM_CRON,
       certRefreshCron: CERT_REFRESH_CRON,
@@ -1152,7 +1158,8 @@ async function main(): Promise<void> {
       validityCacheGcCron: VALIDITY_CACHE_GC_CRON,
       deviceTokenCleanupCron: DEVICE_TOKEN_CLEANUP_CRON,
       tz: VACUUM_TZ,
-    }),
+    },
+    'worker runtime ready',
   );
 }
 

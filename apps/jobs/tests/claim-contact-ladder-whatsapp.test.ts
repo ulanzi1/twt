@@ -191,7 +191,10 @@ describe('AC11 — nothing else moves (each fenced file PINNED)', () => {
     // closes), a delivered member owes the closure only on `no_block`, AC6's predicate decides the text from the real target and switch,
     // and the switch alarm is once per (alert, kind) per window (`alarmBridgeOnce`). The claimant's WhatsApp ladder imports none of it.
     // (Third pass, records: the predicate's JSDoc sentence and the switch-fault doc aligned — doc only; was `1a59deb1…`.)
-    ['apps/jobs/src/scheduler/contribution-notify.ts', '6732609ae075bd8606d77555a83c2e5a7c3f9956cfa42037cfd0b17e2b64bac7'],
+    // 2026-12-18 Story 14.7a (`-609` DL6 A — ⛔ raw console in a deployed path): the default alarm sink logs through the process logger
+    // (`getLogger().warn(m)`, was `console.warn(m)`) + its import — ⛔ a behaviour change to the fan-out; only this pin re-taken. The rest
+    // of the fence stands.
+    ['apps/jobs/src/scheduler/contribution-notify.ts', '1141e25a4f120eec4bc75fed1c6181735e0a0fb1a796455ba0a8fdd6b57938c2'],
     ['apps/jobs/src/scheduler/claim-correction-sms-templates.ts', '0c9c9147554c3a4bebd7ce3e961be545940d7d8639b8ea973b3c5ac922e27030'],
     ['packages/channels/src/sms-dlt-registry.ts', '3bf86f9b9350602d9d7484b6976a748de42bcd4a9424f9bd3842f7cda66daee5'],
     // 2026-10-23 Story 6.35 (Decision 2026-10-23-387 LS9 / LS10 (b′); `-385`): the reminder's begin resolves the language per

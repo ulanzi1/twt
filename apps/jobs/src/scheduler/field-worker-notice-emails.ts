@@ -35,6 +35,7 @@
 // The queue names live in `@twt/queue`'s `QUEUE_NAMES` (the registry — DD-3); the constant below is a local alias for them.
 
 import { claim as claimDomain, encryption, fieldWorker, ids, smsDelivery, withPariwarScope, type Db } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type JobEnvelope, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 
@@ -85,7 +86,7 @@ export interface FieldWorkerNoticeEmailPayload {
 }
 
 function alarmOf(deps: FieldWorkerNoticeEmailDeps): (m: string) => void {
-  return deps.onAlarm ?? ((m: string): void => console.warn(m));
+  return deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
 }
 
 const ALARM_SAMPLE_IDS = 5;
@@ -415,7 +416,7 @@ export async function registerFieldWorkerNoticeEmailWorkers(
   await boss.createQueue(FIELD_WORKER_NOTICE_EMAIL_QUEUES.SWEEP, { expireInSeconds: STAFF_EMAIL_SWEEP_EXPIRE_SECONDS });
   await boss.work(FIELD_WORKER_NOTICE_EMAIL_QUEUES.SWEEP, async (jobs: Job[]) => {
     const swept = await runFieldWorkerNoticeEmailSweep(deps, boss);
-    console.info(`${ALARM}-sweep tick`, JSON.stringify({ jobs: jobs.length, ...swept }));
+    getLogger().info({ component: ALARM, jobs: jobs.length, ...swept }, 'sweep tick');
     return swept;
   });
   await boss.schedule(

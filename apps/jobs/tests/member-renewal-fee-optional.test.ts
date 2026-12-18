@@ -22,8 +22,9 @@ import { featureFlags, member, createDb, type CreatedDb } from '@twt/domain';
 import { seedMembershipYearMember } from '@twt/domain/src/test-utils/membership-year-seed.js';
 import { sql } from 'drizzle-orm';
 import type pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { captureLogs } from './_captured-logs.js';
 import { createJoiningFeeRequiredReader, JOINING_FEE_REQUIRED_FLAG } from '../src/member-renewal-lifecycle.js';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
@@ -75,13 +76,18 @@ describe.skipIf(!hasDatabase)('Story 3.17 — renewal while the fee is optional 
   const tick = (at: Date, opts: Parameters<typeof createJoiningFeeRequiredReader>[1] = {}) =>
     member.runRenewalLifecycleTick(pool, at, { isFeeRequired: createJoiningFeeRequiredReader(at, opts) });
 
-  /** `console.error` lines while a leg runs (the domain logs each skipped candidate there) — restored by the caller. */
-  function captureConsoleError(): { lines: string[]; restore: () => void } {
-    const lines: string[] = [];
-    const spy = vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
-      lines.push(args.map((a) => String(a)).join(' '));
-    });
-    return { lines, restore: () => spy.mockRestore() };
+  /**
+   * `error` lines (raw JSON) while a leg runs — the domain logs each skipped candidate there — restored by the caller.
+   * Story 14.7a: the process logger's lines (was `console.error`); the error's message is in the line's `err`.
+   */
+  function captureConsoleError(): { readonly lines: string[]; restore: () => void } {
+    const logs = captureLogs();
+    return {
+      get lines() {
+        return logs.raw().filter((l) => (JSON.parse(l) as { level: number }).level === 50);
+      },
+      restore: () => logs.restore(),
+    };
   }
 
   /** A `resolve` that throws a PLAIN error for ONE Pariwar (counting its reads) and reads the real switch for any other. */

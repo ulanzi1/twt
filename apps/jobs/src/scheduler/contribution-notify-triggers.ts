@@ -76,6 +76,7 @@ import {
   type Db,
 } from '@twt/domain';
 import { DEFAULT_LOCALE, formatCurrency, t, type Locale } from '@twt/i18n';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type JobEnvelope, type QueueClient } from '@twt/queue';
 import { createHash } from 'node:crypto';
 
@@ -769,7 +770,7 @@ export async function runContributionNotifyParent(
   boss: PoolBatchEnqueueBoss,
   envelopeIn: JobEnvelope<ContributionNotifyParentPayload>,
 ): Promise<{ alertId: string; poolCount: number; membersQueued: number }> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const { pariwarId } = envelopeIn;
   const p = envelopeIn.payload;
   if (!pariwarId) {
@@ -816,12 +817,12 @@ export async function runContributionNotifyParent(
     membersQueued += candidate.memberIds.length;
   }
 
-  console.info(
-    '[jobs] contribution-notify-parent',
+  getLogger().info(
     // Story 14.2 (code review CR1-P8, CR2-P3) — the words this cycle-open was stamped with: a LOG line, ⛔ a durable store (the stamp
     // lives only on queue job payloads, which are purged). ⚠ `false` covers "no window", "a window that held no family" AND a
     // fallback after a failed read; the fallback's alarm names the alert (`cycle_open:<alertId>`).
-    JSON.stringify({ alertId: p.alertId, poolCount: candidates.length, membersQueued, disasterFraming }),
+    { component: 'jobs', alertId: p.alertId, poolCount: candidates.length, membersQueued, disasterFraming },
+    'contribution-notify-parent',
   );
   return { alertId: p.alertId, poolCount: candidates.length, membersQueued };
 }
@@ -855,7 +856,7 @@ export async function runContributionNotifyChild(
   /** Story 5.11b (FS9) — the pg-boss job (its id and, with `includeMetadata`, its retry count). Absent ⇒ the final attempt. */
   job?: NotifyJobAttempt,
 ): Promise<ContributionNotifyChildResult> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const { pariwarId } = envelopeIn;
   const p = envelopeIn.payload;
   if (!pariwarId) {
@@ -1055,9 +1056,9 @@ export async function runContributionNotifyChild(
       bridgeBoxes = fitted.boxes;
     }
     if (deathFrozen.size > 0) {
-      console.info(
-        '[jobs] contribution-notify-child',
-        JSON.stringify({ alertId: p.alertId, poolId: p.poolId, bridgeTextOmittedAccountFrozen: deathFrozen.size }),
+      getLogger().info(
+        { component: 'jobs', alertId: p.alertId, poolId: p.poolId, bridgeTextOmittedAccountFrozen: deathFrozen.size },
+        'contribution-notify-child',
       );
     }
   }
@@ -1242,7 +1243,7 @@ export async function runContributionNotifyChild(
     suppressed: suppressedMembers.size,
     alreadySent,
   };
-  console.info('[jobs] contribution-notify-child', JSON.stringify(result));
+  getLogger().info({ component: 'jobs', result }, 'contribution-notify-child');
 
   // Story 5.8b review (P2-1) — an owed closure retries the job (⛔ a push: those members are recorded). On the FINAL attempt it is
   // left to the row's own 30-minute expiry (a later lookup gives an expired `deferred` row up instead of sending it) — alarmed. Code
@@ -1331,7 +1332,7 @@ export async function runContributionNotifyRecoverySweep(
   deps: ContributionNotifyTriggerDeps,
   boss: Pick<QueueClient, 'send'>,
 ): Promise<number> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const runAt = deps.now?.() ?? new Date();
   const limit = Math.max(1, deps.recoverySweepAlertLimit ?? DEFAULT_RECOVERY_SWEEP_ALERT_LIMIT);
 
@@ -1430,9 +1431,9 @@ export async function runContributionNotifyRecoverySweep(
         `live alerts remain; the next tick will pick them up`,
     );
   }
-  console.info(
-    '[jobs] contribution-notify-sweep',
-    JSON.stringify({ reEnqueued, scanned: rows.length, limit }),
+  getLogger().info(
+    { component: 'jobs', reEnqueued, scanned: rows.length, limit },
+    'contribution-notify-sweep',
   );
   return reEnqueued;
 }
@@ -1456,7 +1457,7 @@ export async function runDeadlineReminderSweep(
   deps: ContributionNotifyTriggerDeps,
   boss: PoolBatchEnqueueBoss,
 ): Promise<{ scanned: number; enqueuedPools: number }> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const now = deps.now?.() ?? new Date();
   const limit = Math.max(1, deps.deadlineSweepAlertLimit ?? DEFAULT_DEADLINE_SWEEP_ALERT_LIMIT);
 
@@ -1569,7 +1570,7 @@ export async function runDeadlineReminderSweep(
       // missing line does ⛔ prove everyday words — a fallback (a failed read) is `false` too; its alarm carries the alert id.
       if (disasterFraming && enqueuedForAlert > 0) {
         disasterFramedAlerts += 1;
-        console.info('[jobs] deadline-reminder-framed', JSON.stringify({ alertId: row.alert_id, cycleDay, pools: enqueuedForAlert }));
+        getLogger().info({ component: 'jobs', alertId: row.alert_id, cycleDay, pools: enqueuedForAlert }, 'deadline-reminder-framed');
       }
     } catch (err) {
       // The alert's DB reads failing must never abort the sweep — the next tick retries it.
@@ -1585,11 +1586,11 @@ export async function runDeadlineReminderSweep(
         `remain; the next tick will pick them up (raise deadlineSweepAlertLimit if this recurs)`,
     );
   }
-  console.info(
-    '[jobs] deadline-reminder-sweep',
+  getLogger().info(
     // Story 14.2 (code review CR1-P8, CR2-P3) — how many of this tick's alerts were sent in the gentler words (at least one pool
     // enqueued); the per-alert line is `deadline-reminder-framed` above. A log, ⛔ a durable store.
-    JSON.stringify({ scanned: rows.length, enqueuedPools, limit, disasterFramedAlerts }),
+    { component: 'jobs', scanned: rows.length, enqueuedPools, limit, disasterFramedAlerts },
+    'deadline-reminder-sweep',
   );
   return { scanned: rows.length, enqueuedPools };
 }
@@ -1620,7 +1621,7 @@ export async function runPendingMatchRetrySweep(
   deps: ContributionNotifyTriggerDeps,
   boss: PoolBatchEnqueueBoss,
 ): Promise<{ scanned: number; enqueuedBatches: number }> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const now = deps.now?.() ?? new Date();
   const limit = Math.max(1, deps.pendingMatchSweepAlertLimit ?? DEFAULT_PENDING_MATCH_SWEEP_ALERT_LIMIT);
 
@@ -1717,9 +1718,9 @@ export async function runPendingMatchRetrySweep(
         `alerts remain; the next tick will pick them up (raise pendingMatchSweepAlertLimit if this recurs)`,
     );
   }
-  console.info(
-    '[jobs] pending-match-retry-sweep',
-    JSON.stringify({ scanned: rows.length, enqueuedBatches, limit }),
+  getLogger().info(
+    { component: 'jobs', scanned: rows.length, enqueuedBatches, limit },
+    'pending-match-retry-sweep',
   );
   return { scanned: rows.length, enqueuedBatches };
 }
@@ -1739,7 +1740,7 @@ export async function runContributionConfirmedNotify(
   deps: ContributionNotifyTriggerDeps,
   envelopeIn: JobEnvelope<ContributionConfirmedNotifyPayload>,
 ): Promise<{ alertId: string; memberId: string; delivered: boolean; alreadySent: boolean }> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const { pariwarId } = envelopeIn;
   const p = envelopeIn.payload;
   if (!pariwarId) {
@@ -1812,7 +1813,7 @@ export async function runContributionMismatchNotify(
   /** Story 5.11b (FS9) — the pg-boss job (its id and, with `includeMetadata`, its retry count). Absent ⇒ the final attempt. */
   job?: NotifyJobAttempt,
 ): Promise<{ alertId: string; memberId: string; delivered: boolean; alreadySent: boolean }> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const { pariwarId } = envelopeIn;
   const p = envelopeIn.payload;
   if (!pariwarId) {
@@ -1945,7 +1946,7 @@ export async function registerContributionNotifyWorkers(
         // Only finish the old job after ALL bounded children were enqueued — in ONE atomic insert (R4-P2), so a failure enqueued
         // none of them; a retry inserts the same deterministic IDs (`ON CONFLICT DO NOTHING`).
         if (isLitPoolPayload(envelope.payload) && envelope.payload.memberIds.length > LIT_KIND_JOB_MEMBER_LIMIT) {
-          const alarm = deps.onAlarm ?? ((message: string): void => console.warn(message));
+          const alarm = deps.onAlarm ?? ((message: string): void => getLogger().warn(message));
           if (!envelope.pariwarId) {
             const message = '[jobs] contribution-notify-child: missing pariwarId while splitting a queued job';
             alarm(message);
@@ -2033,10 +2034,10 @@ export async function registerContributionNotifyWorkers(
   await boss.work(QUEUE_NAMES.CONTRIBUTION_NOTIFY_CYCLE_OPEN_SWEEP, async (jobs: Job[]) => {
     try {
       const reEnqueued = await runContributionNotifyRecoverySweep(deps, boss);
-      console.info('[jobs] contribution-notify-sweep tick', JSON.stringify({ jobs: jobs.length, reEnqueued }));
+      getLogger().info({ component: 'jobs', jobs: jobs.length, reEnqueued }, 'contribution-notify-sweep tick');
       return { reEnqueued };
     } catch (err) {
-      console.error('[jobs] contribution-notify-sweep tick failed', err);
+      getLogger().error({ component: 'jobs', err }, 'contribution-notify-sweep tick failed');
       throw err;
     }
   });
@@ -2052,10 +2053,10 @@ export async function registerContributionNotifyWorkers(
   await boss.work(QUEUE_NAMES.CONTRIBUTION_DEADLINE_REMINDER_SWEEP, async (jobs: Job[]) => {
     try {
       const swept = await runDeadlineReminderSweep(deps, boss);
-      console.info('[jobs] deadline-reminder-sweep tick', JSON.stringify({ jobs: jobs.length, ...swept }));
+      getLogger().info({ component: 'jobs', jobs: jobs.length, ...swept }, 'deadline-reminder-sweep tick');
       return swept;
     } catch (err) {
-      console.error('[jobs] deadline-reminder-sweep tick failed', err);
+      getLogger().error({ component: 'jobs', err }, 'deadline-reminder-sweep tick failed');
       throw err;
     }
   });
@@ -2072,10 +2073,10 @@ export async function registerContributionNotifyWorkers(
   await boss.work(QUEUE_NAMES.CONTRIBUTION_PENDING_MATCH_RETRY_SWEEP, async (jobs: Job[]) => {
     try {
       const swept = await runPendingMatchRetrySweep(deps, boss);
-      console.info('[jobs] pending-match-retry-sweep tick', JSON.stringify({ jobs: jobs.length, ...swept }));
+      getLogger().info({ component: 'jobs', jobs: jobs.length, ...swept }, 'pending-match-retry-sweep tick');
       return swept;
     } catch (err) {
-      console.error('[jobs] pending-match-retry-sweep tick failed', err);
+      getLogger().error({ component: 'jobs', err }, 'pending-match-retry-sweep tick failed');
       throw err;
     }
   });

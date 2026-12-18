@@ -9,6 +9,8 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { captureLogs } from './_captured-logs.js';
+
 const resolveSecretValue = vi.fn();
 const withPariwarScope = vi.fn();
 
@@ -201,15 +203,16 @@ describe('buildContributionProviderResolver — the boot-time wiring (review fin
     process.env['SMS_GATEWAY_API_URL'] = 'https://sms-gateway.invalid/send';
     process.env['SMS_GATEWAY_API_KEY_SECRET_NAME'] = 'sms-api-key';
     resolveSecretValue.mockResolvedValue('k');
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const logs = captureLogs();
 
     const wiring = await buildContributionProviderResolver({ pool });
 
     expect(createSmsAppClient).toHaveBeenCalledWith({ apiOrigin: '', authkey: 'k' });
     expect(wiring.smsAppClient.isConfigured()).toBe(false);
-    expect(error.mock.calls.map((c) => String(c[0])).join('\n')).toMatch(/bare origin/);
-    expect(error.mock.calls.map((c) => String(c[0])).join('\n')).not.toContain('sms-gateway.invalid');
-    error.mockRestore();
+    const errors = logs.raw().filter((l) => (JSON.parse(l) as { level: number }).level === 50).join('\n');
+    expect(errors).toMatch(/bare origin/);
+    expect(errors).not.toContain('sms-gateway.invalid');
+    logs.restore();
   });
 
   it('⭐ 6.37 MG17 (b) — SMS_GATEWAY_PREFLIGHT_KEY_SECRET_NAME set ⇒ a SECOND client with the read key is the template reader', async () => {
@@ -253,31 +256,31 @@ describe('buildContributionProviderResolver — the boot-time wiring (review fin
     process.env['SMS_GATEWAY_API_KEY_SECRET_NAME'] = 'sms-api-key';
     process.env['SMS_GATEWAY_PREFLIGHT_KEY_SECRET_NAME'] = 'sms-read-key';
     resolveSecretValue.mockImplementation(async (name: string) => (name === 'sms-read-key' ? '   ' : 'send-key'));
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const logs = captureLogs();
     try {
       const wiring = await buildContributionProviderResolver({ pool });
-      expect(error.mock.calls.filter((c) => /PREFLIGHT_KEY_SECRET_NAME is set but resolved to an empty value/.test(String(c[0])))).toHaveLength(1);
+      expect(logs.at('error').filter((l) => /PREFLIGHT_KEY_SECRET_NAME is set but resolved to an empty value/.test(String(l.msg)))).toHaveLength(1);
       expect(wiring.smsPreflightReadsWithSendKey).toBe(false);
       expect((wiring.smsTemplateReader as unknown as { isConfigured(): boolean }).isConfigured()).toBe(false);
     } finally {
-      error.mockRestore();
+      logs.restore();
     }
   });
 
   it('⭐ 6.37 MG11 — in production, ONE boot line when the gateway is unconfigured (⛔ fail-fast); ⛔ line when configured', async () => {
     const before = process.env['NODE_ENV'];
     process.env['NODE_ENV'] = 'production';
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const logs = captureLogs();
     try {
       await buildContributionProviderResolver({ pool });
-      expect(error.mock.calls.filter((c) => /SMS gateway \(MSG91\) is NOT configured/.test(String(c[0])))).toHaveLength(1);
-      error.mockClear();
+      expect(logs.at('error').filter((l) => /SMS gateway \(MSG91\) is NOT configured/.test(String(l.msg)))).toHaveLength(1);
+      logs.clear();
       process.env['SMS_GATEWAY_API_KEY_SECRET_NAME'] = 'sms-api-key';
       resolveSecretValue.mockResolvedValue('k');
       await buildContributionProviderResolver({ pool });
-      expect(error).not.toHaveBeenCalled();
+      expect(logs.at('error')).toEqual([]);
     } finally {
-      error.mockRestore();
+      logs.restore();
       if (before === undefined) delete process.env['NODE_ENV'];
       else process.env['NODE_ENV'] = before;
     }

@@ -16,6 +16,7 @@ import { encryption, fieldWorker, ids, rbac, withPariwarScope } from '@twt/domai
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { captureLogs } from './_captured-logs.js';
 import { buildJobsEncryptionDeps } from '../src/deps.js';
 import { FIELD_WORKER_CODE_SMS_TEMPLATES, renderFieldWorkerCodeSms } from '../src/scheduler/field-worker-code-sms-templates.js';
 import { runFieldWorkerCodeSmsTick, type FieldWorkerCodeSmsDeps } from '../src/scheduler/field-worker-code-sms.js';
@@ -582,17 +583,16 @@ describe.skipIf(!hasDatabase)('Story 13.1b — the code SMS sweep (live DB, own-
       const p = onRole(sendGrants);
       const gw = gateway();
       const deps = sweep(gw, { pool: p });
-      const errors: unknown[][] = [];
-      const original = console.error;
-      console.error = (...a: unknown[]) => void errors.push(a);
+      // Story 14.7a: the sweep's error line is a process-logger line (was a `console.error` stub).
+      const logs = captureLogs();
       try {
         expect(await settled(deps, sendId)).toMatchObject({ outcome: 'error', detail: 'exhausted:attempts', attempt_count: 10 });
       } finally {
-        console.error = original;
+        logs.restore();
         await p.end();
       }
       expect(gw.mine(sendId)).toHaveLength(0);
-      expect(JSON.stringify(errors)).toContain(sendId);
+      expect(logs.at('error').map((l) => JSON.stringify(l)).join(' ')).toContain(sendId);
     });
   });
 });

@@ -26,6 +26,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 
 import { audit, canonicalJsonStringify, fieldWorker, ids, smsDelivery, withPariwarScope } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 
@@ -75,7 +76,7 @@ function faultClass(err: unknown): string {
 export async function runFieldWorkerMoveRequestEscalationTick(
   deps: FieldWorkerMoveRequestEscalationDeps,
 ): Promise<FieldWorkerMoveRequestEscalationTickResult> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   let rows: Awaited<ReturnType<typeof fieldWorker.findStaleMoveRequests>>;
   const limit = deps.limit ?? fieldWorker.STALE_MOVE_REQUESTS_TICK_MAX;
   try {
@@ -139,7 +140,7 @@ export async function runFieldWorkerMoveRequestEscalationTick(
       alarm(`[jobs] field-worker-move-request-escalation: a row failed (${faultClass(err)}) — it stays pending for the next tick — pariwar ${r.pariwarId} request ${r.moveRequestId}`);
     }
   }
-  if (rows.length > 0) console.info('[jobs] field-worker-move-request-escalation tick', JSON.stringify({ scanned: rows.length, escalated, skipped, failed, bound_hit: boundHit, tick: randomUUID() }));
+  if (rows.length > 0) getLogger().info({ component: 'jobs', scanned: rows.length, escalated, skipped, failed, bound_hit: boundHit, tick: randomUUID() }, 'field-worker-move-request-escalation tick');
   return { refused: false, scanned: rows.length, escalated, skipped, failed };
 }
 

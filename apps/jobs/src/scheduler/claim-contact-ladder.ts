@@ -24,6 +24,7 @@
 // wires `onAlarm` to a named person — and Row 32 (h) closed is a GO-LIVE condition of this ladder (`-354` decision 4 (b)).
 
 import { claim as claimDomain, cycleCalendar, ids, smsDelivery, withPariwarScope, type Db } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type JobEnvelope, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 
@@ -81,7 +82,7 @@ export interface ContactLadderSweepResult {
 type EnqueueBoss = Pick<QueueClient, 'send'>;
 
 function alarmOf(deps: Pick<ContactLadderDeps, 'onAlarm'>): (m: string) => void {
-  return deps.onAlarm ?? ((m: string): void => console.warn(m));
+  return deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
 }
 
 /** The SQLSTATEs of the plan's two timeouts. Review P14 — walks the FULL `.cause` chain, ⛔ one level only. */
@@ -308,10 +309,18 @@ export async function runContactLadderSweep(deps: ContactLadderDeps, boss: Enque
     );
   }
   if (bounded) alarm(`[jobs] contact-ladder: hit the hard bound of ${String(CONTACT_LADDER_MAX_CLAIMS)} claims — the rest were ⛔ NOT swept today`);
-  console.info(
-    `[jobs] contact-ladder: started ${String(tally.started)}, ended_delivered ${String(tally.endedDelivered)}, ` +
-      `ended_call ${String(tally.endedCall)}, ended_other ${String(tally.endedOther)}, concluded ${String(tally.concluded)}, ` +
-      `enqueued_pushes ${String(enqueuedPushes)}, timed_out_claims ${String(timedOut.length)}`,
+  getLogger().info(
+    {
+      component: 'contact-ladder',
+      started: tally.started,
+      endedDelivered: tally.endedDelivered,
+      endedCall: tally.endedCall,
+      endedOther: tally.endedOther,
+      concluded: tally.concluded,
+      enqueuedPushes,
+      timedOutClaims: timedOut.length,
+    },
+    'contact-ladder sweep',
   );
   return {
     refused: false,
@@ -1353,10 +1362,10 @@ export async function registerContactLadderWorkers(
   await boss.work(QUEUE_NAMES.CLAIM_CONTACT_LADDER_SWEEP, async (jobs: Job[]) => {
     try {
       const swept = await runContactLadderSweep(deps, boss);
-      console.info('[jobs] contact-ladder tick', JSON.stringify({ jobs: jobs.length, ...swept }));
+      getLogger().info({ component: 'jobs', jobs: jobs.length, ...swept }, 'contact-ladder tick');
       return swept;
     } catch (err) {
-      console.error('[jobs] contact-ladder tick failed', err);
+      getLogger().error({ component: 'jobs', err }, 'contact-ladder tick failed');
       throw err;
     }
   });

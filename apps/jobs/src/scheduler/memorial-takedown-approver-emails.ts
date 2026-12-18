@@ -15,6 +15,7 @@
 // The queue names live in `@twt/queue`'s `QUEUE_NAMES` (the registry — DD-3); the constant below is a local alias for them.
 
 import { claim as claimDomain, encryption, ids, memorial, withPariwarScope, type Db } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type JobEnvelope, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 
@@ -70,7 +71,7 @@ export interface MemorialTakedownApproverEmailPayload {
 }
 
 function alarmOf(deps: MemorialTakedownApproverEmailDeps): (m: string) => void {
-  return deps.onAlarm ?? ((m: string): void => console.warn(m));
+  return deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
 }
 
 const ALARM_SAMPLE_IDS = 5;
@@ -263,7 +264,7 @@ export async function runMemorialTakedownApproverEmailChild(
   }
   if (begun.kind === 'no_target') {
     // MP11 — ⛔ no eligible approver: ONE request-level row, ONE `error` line (ids only), ⛔ no substitute recipient (`-411` item 5).
-    (deps.onError ?? ((event, fields) => console.error(event, JSON.stringify(fields))))('memorial.takedown.approver_unreachable', {
+    (deps.onError ?? ((event, fields) => getLogger().error({ ...fields }, event)))('memorial.takedown.approver_unreachable', {
       pariwarId: pid,
       requestId: p.requestId,
     });
@@ -361,7 +362,7 @@ export async function registerMemorialTakedownApproverEmailWorkers(
   await boss.work(MEMORIAL_TAKEDOWN_APPROVER_EMAIL_QUEUES.SWEEP, async (jobs: Job[]) => {
     try {
       const swept = await runMemorialTakedownApproverEmailSweep(deps, boss);
-      console.info(`${ALARM}-sweep tick`, JSON.stringify({ jobs: jobs.length, ...swept }));
+      getLogger().info({ component: ALARM, jobs: jobs.length, ...swept }, 'sweep tick');
       return swept;
     } catch (err) {
       alarm(`${ALARM}-sweep: the tick FAILED — ${err instanceof Error ? err.name : 'error'} (pg-boss retries it)`);

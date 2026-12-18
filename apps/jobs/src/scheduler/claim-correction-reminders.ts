@@ -69,6 +69,7 @@ import {
   withPariwarScope,
   type Db,
 } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type JobEnvelope, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 
@@ -206,7 +207,7 @@ export interface ClaimCorrectionReminderDeps {
 type EnqueueBoss = Pick<QueueClient, 'send'>;
 
 function alarmOf(deps: ClaimCorrectionReminderDeps): (m: string) => void {
-  return deps.onAlarm ?? ((m: string): void => console.warn(m));
+  return deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
 }
 
 // ── The exported SEND (6.19c calls it for the closure notice — D32) ─────────────────────────────────────────
@@ -1054,7 +1055,7 @@ export async function runCorrectionReminderSweep(
     timedOutRuns: timedOutClaims.length,
     budgetExhausted,
   };
-  console.info('[jobs] claim-correction-sweep', JSON.stringify(result));
+  getLogger().info({ component: 'jobs', result }, 'claim-correction-sweep');
   return result;
 }
 
@@ -1522,10 +1523,10 @@ export async function registerClaimCorrectionReminderWorkers(
   await boss.work(QUEUE_NAMES.CLAIM_CORRECTION_REMINDER_SWEEP, async (jobs: Job[]) => {
     try {
       const swept = await runCorrectionReminderSweep(deps, boss);
-      console.info('[jobs] claim-correction-sweep tick', JSON.stringify({ jobs: jobs.length, ...swept }));
+      getLogger().info({ component: 'jobs', jobs: jobs.length, ...swept }, 'claim-correction-sweep tick');
       return swept;
     } catch (err) {
-      console.error('[jobs] claim-correction-sweep tick failed', err);
+      getLogger().error({ component: 'jobs', err }, 'claim-correction-sweep tick failed');
       throw err;
     }
   });

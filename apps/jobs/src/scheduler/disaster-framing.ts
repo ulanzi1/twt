@@ -27,6 +27,7 @@
 // holds ⛔ grant on `cycle_freeze_commits` (a pre-existing gap the jobs already depend on — `deferred-work.md`, recorded by 14.2).
 
 import { claim as claimDomain, disasterWindow, ids, withPariwarScope, type Db } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import type pg from 'pg';
 
 /** What the framing reads need — the jobs' domain pool and the alarm sink (the triggers' `deps` satisfies it). */
@@ -39,15 +40,15 @@ export interface DisasterFramingDeps {
  * The alarm sink, GUARDED (Story 14.2 code review): both resolvers call it INSIDE their `catch`, so a sink that throws (a paging
  * transport failing once real alerting is wired) would turn a framing blip into a thrown resolver — and the parent and the sweep
  * hold no outer guard, so it would skip a fan-out or an alert (N3, DL3 A: a failure is the everyday words, ⛔ a skip). A throwing
- * sink falls back to `console.warn` carrying the original message.
+ * sink falls back to a `warn` log line carrying the original message (Story 14.7a: the process logger, ⛔ console).
  */
 function alarmOf(deps: DisasterFramingDeps): (message: string) => void {
-  const sink = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const sink = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   return (message: string): void => {
     try {
       sink(message);
     } catch (err) {
-      console.warn(`${message} (the alarm sink itself threw: ${String(err)})`);
+      getLogger().warn({ component: 'disaster-framing', alarm: message, err }, 'the alarm sink itself threw');
     }
   };
 }

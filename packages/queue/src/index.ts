@@ -9,9 +9,12 @@
 //     `pgboss` schema isolation (§5.11), Cloud-SQL SSL posture, and error discipline
 //     baked in once.
 //   - `stopQueueClient` — the graceful drain helper (SIGTERM path).
-//   - `JobEnvelope` — the ALS metadata contract carried across the queue boundary
-//     (§context-propagation: ALS does NOT cross pg-boss; payloads carry the envelope
-//     and worker handlers rehydrate ALS from it at job entry).
+//   - `JobEnvelope` — the metadata contract carried across the queue boundary
+//     (§context-propagation: ALS does NOT cross pg-boss; payloads carry the envelope).
+//     ⚠ Corrected by Story 14.7a: nothing REHYDRATES the request ALS at job entry (it
+//     never did — `apps/jobs/src/data-export.ts` says so); handlers read envelope fields
+//     by hand. What IS bound per run is the LOG context: `bindWorkLogContext` (below)
+//     puts `queue`, `jobId` / `jobIds` and an envelope's `traceId` on every line.
 //   - `QUEUE_NAMES` — the queue-name registry (constants), so names are declared
 //     once and never stringly-typed at call sites.
 //
@@ -20,7 +23,7 @@
 // independently (apps cannot depend on apps; this is the shared seam between them).
 
 import { PgBoss } from 'pg-boss';
-import { getLogger } from '@twt/logger';
+import { getLogger, runWithLogContext, type LogContext } from '@twt/logger';
 
 // Re-export the pg-boss types consumers need so worker/enqueue code imports the job
 // contract from ONE place (@twt/queue) rather than reaching into pg-boss directly.
@@ -625,8 +628,10 @@ export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];
 // ── Job envelope (architecture §context-propagation L3895-3898) ────────────────
 // ALS (the request-scoped `{ requestId, pariwarId, actorId, traceId }`) does NOT
 // cross the pg-boss boundary. Every job payload is wrapped in this envelope at
-// enqueue time; the worker rehydrates ALS from `envelope` fields at job entry so
-// downstream logging/auditing/tenant-scoping behave exactly as in the request path.
+// enqueue time. ⚠ Corrected by Story 14.7a (G10): the worker does ⛔ rehydrate the
+// request ALS from these fields — handlers read them by hand. The LOGGER binds the
+// envelope's `traceId` (with the queue and job id) to every line of the run
+// (`bindWorkLogContext`, ADR-0050 contract 1.2 / contract 3's api → jobs link).
 export interface JobEnvelope<TPayload = unknown> {
   /** Correlation id of the originating request (or the cron run that enqueued). */
   requestId: string;
@@ -696,7 +701,45 @@ export function createQueueClient(
     });
   boss.on('error', onError);
 
+  return bindWorkLogContext(boss);
+}
+
+/**
+ * Binds a LOG context to every job run (ADR-0050 contract 1.2: *"a job run carries its own run / job id the same way"*
+ * — by the logger, ⛔ passed by hand; Story 14.7a, DL3 A). `work` is replaced ON THE INSTANCE by an own-property
+ * function bound to the original — ⛔ a `Proxy`: pg-boss 12 keeps its state in true `#private` fields, so a proxied
+ * call (`this` = the proxy) throws on `#manager` for every method. All THREE `work` overloads carry the handler as
+ * the LAST argument; each run is `runWithLogContext({ queue, jobId | jobIds, traceId? }, …)` (ALS `run` — the context
+ * ends when the handler returns). `traceId` comes from a `JobEnvelope`-shaped `data.traceId` when present.
+ * Exported so a test can apply it to a real, unstarted instance; `createQueueClient` applies it to every client.
+ */
+export function bindWorkLogContext<T extends PgBoss>(boss: T): T {
+  const original = boss.work.bind(boss) as (...args: unknown[]) => Promise<string>;
+  const work = (...args: unknown[]): Promise<string> => {
+    const last = args.length - 1;
+    const handler = args[last];
+    if (last < 1 || typeof handler !== 'function') return original(...args);
+    const queue = String(args[0]);
+    const bound = (jobs: unknown): unknown =>
+      runWithLogContext(jobLogContext(queue, jobs), () => (handler as (j: unknown) => unknown)(jobs));
+    return original(...args.slice(0, last), bound);
+  };
+  Object.defineProperty(boss, 'work', { value: work, writable: true, configurable: true, enumerable: false });
   return boss;
+}
+
+/** The log context of one run: the queue, the job id (one job) or ids (a batch), and an envelope's `traceId`. */
+export function jobLogContext(queue: string, jobs: unknown): LogContext {
+  const list = Array.isArray(jobs) ? (jobs as unknown[]) : [jobs];
+  const idOf = (j: unknown): string | undefined => {
+    const id = (j as { id?: unknown } | null)?.id;
+    return typeof id === 'string' ? id : undefined;
+  };
+  if (list.length === 1) {
+    const traceId = (list[0] as { data?: { traceId?: unknown } } | null)?.data?.traceId;
+    return { queue, jobId: idOf(list[0]), traceId: typeof traceId === 'string' ? traceId : undefined };
+  }
+  return { queue, jobIds: list.map(idOf).filter((id): id is string => id !== undefined) };
 }
 
 /** Options for {@link stopQueueClient}. */

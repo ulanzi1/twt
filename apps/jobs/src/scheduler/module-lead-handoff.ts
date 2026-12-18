@@ -60,6 +60,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 
 import { audit, canonicalJsonStringify, marketplace, smsDelivery, withPariwarScope, type Db } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 
@@ -171,7 +172,7 @@ interface Tick {
 
 /** Work ONE claimed row. A throw leaves it `attempting`: the caller alarms, ends the tick, and the lease finishes the row (I11). */
 async function processRow(deps: ModuleLeadHandoffDeps, tick: Tick, row: marketplace.ClaimedLeadHandoff, claimToken: string): Promise<Next> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const client = deps.client ?? defaultClient();
   const { leadId, pariwarId, moduleId } = row;
   const ref = { pariwarId, leadId, claimToken };
@@ -423,7 +424,7 @@ const processWaitingCursor: WaitingCursor = { leadId: null };
  * cycle starts behind it and comes round to it last. ⚠ It never throws. Returns how many rows it cancelled.
  */
 async function runWaitingPass(deps: ModuleLeadHandoffDeps): Promise<number> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const cursor = deps.waitingCursor ?? processWaitingCursor;
   const budget = deps.waitingBudgetMs ?? marketplace.LEAD_HANDOFF_WAITING_BUDGET_MS;
   // The page the read REALLY returns (clamped once, here and in the read): a short page is the end of the list.
@@ -493,7 +494,7 @@ export async function runModuleLeadHandoffTick(deps: ModuleLeadHandoffDeps): Pro
   // The TICK's budget runs from its START (code review 2026-11-22, round 3): the lapse, the purge and the waiting pass's up-to-10 s
   // count against the 45 s, so the widened pass (`-488` (1)) does not push a tick past its minute.
   const tickStarted = Date.now();
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const sweepFailed = (step: string, err: unknown): void => {
     const fault = faultClass(err);
     alarm(`[jobs] module-lead-handoff: module_lead_handoff.sweep_failed:${errorName(err)}${fault.startsWith('code:') ? ` [${fault}]` : ''} at the ${step} — the rest of this tick's lead sweep is skipped (the visit purge still runs)`);
@@ -509,7 +510,7 @@ export async function runModuleLeadHandoffTick(deps: ModuleLeadHandoffDeps): Pro
         deps.pool,
         deps.visitRetentionDays === undefined ? {} : { retentionDays: deps.visitRetentionDays },
       );
-      if (alone && removed > 0) console.info('[jobs] module-lead-handoff tick', JSON.stringify({ visitsPurged: removed }));
+      if (alone && removed > 0) getLogger().info({ component: 'jobs', visitsPurged: removed }, 'module-lead-handoff tick');
       return removed;
     } catch (err) {
       const fault = faultClass(err);
@@ -591,7 +592,7 @@ export async function runModuleLeadHandoffTick(deps: ModuleLeadHandoffDeps): Pro
   const visitsPurged = await purgeVisits();
 
   if (lapsed.length > 0 || purged > 0 || cancelledWaiting > 0 || claimed > 0 || visitsPurged > 0) {
-    console.info('[jobs] module-lead-handoff tick', JSON.stringify({ lapsed: lapsed.length, purged, cancelledWaiting, claimed, sent: tick.sent, visitsPurged }));
+    getLogger().info({ component: 'jobs', lapsed: lapsed.length, purged, cancelledWaiting, claimed, sent: tick.sent, visitsPurged }, 'module-lead-handoff tick');
   }
   return { refused: false, lapsed: lapsed.length, purged, cancelledWaiting, claimed, sent: tick.sent, visitsPurged };
 }

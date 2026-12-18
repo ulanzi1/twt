@@ -14,6 +14,7 @@
 
 import type { IdentityDocumentStorage } from '@twt/contracts';
 import { bindScopedDb, encryption, ids, kyc, withPariwarScope, type Db } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 
@@ -73,7 +74,7 @@ async function deleteObject(
 
 /** One sweep run: the marks first (their objects deleted at once), then the retries of every object still pending. */
 export async function runIdentityDocumentSweep(deps: IdentityDocumentSweepDeps): Promise<IdentityDocumentSweepResult> {
-  const alarm = deps.alarm ?? ((line: string) => console.error(line));
+  const alarm = deps.alarm ?? ((line: string): void => getLogger().error(line));
   const now = (deps.now ?? (() => new Date()))();
   let marked = 0;
   let skipped = 0;
@@ -170,10 +171,10 @@ export async function registerIdentityDocumentSweepCron(
   await boss.work(QUEUE_NAMES.IDENTITY_DOCUMENT_SWEEP, async (jobs: Job[]) => {
     try {
       const result = await runIdentityDocumentSweep(deps);
-      console.info('[jobs] identity-document-sweep', JSON.stringify({ jobs: jobs.length, ...result }));
+      getLogger().info({ component: 'jobs', jobs: jobs.length, ...result }, 'identity-document-sweep');
       return result;
     } catch (err) {
-      console.error('[jobs] identity-document-sweep failed', errorClass(err)); // ⛔ the message (it can quote a value)
+      getLogger().error({ component: 'jobs', errorClass: errorClass(err) }, 'identity-document-sweep failed'); // ⛔ the message (it can quote a value)
       throw err;
     }
   });

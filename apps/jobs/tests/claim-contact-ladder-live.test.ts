@@ -13,6 +13,7 @@ import type { JobEnvelope } from '@twt/queue';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { captureLogs } from './_captured-logs.js';
 import { buildJobsEncryptionDeps } from '../src/deps.js';
 import {
   runCertificateFamilySmsChild,
@@ -620,20 +621,30 @@ describe.skipIf(!hasDatabase)('Story 6.37c — the delivery ladder (live DB, own
       );
       await reportOn('cr', rows[0]!.reminder_id, 'undelivered', BURST_PARIWAR);
     }
-    const info = vi.spyOn(console, 'info');
+    const logs = captureLogs();
     h.setNow(tenAmIst(day(seeded[0]!.day0, 11)));
     const out = await runContactLadderSweep(h.ladder, boss(h));
     expect(out.started).toBe(3);
     const bursts = h.alarms.filter((a) => a.includes('contact_ladder.burst:'));
     expect(bursts).toHaveLength(1);
     expect(bursts[0]).toContain('contact_ladder.burst:3');
-    const line = info.mock.calls.map((c) => String(c[0])).find((m) => m.startsWith('[jobs] contact-ladder: started'));
-    info.mockRestore();
+    const daily = logs.at('info').filter((l) => l.msg === 'contact-ladder sweep');
+    const raw = logs.raw().filter((l) => l.includes('"contact-ladder sweep"'));
+    logs.restore();
     // Review P13 — the daily line now also carries ended_other / enqueued_pushes / timed_out_claims (was omitted).
-    expect(line).toBe(
-      '[jobs] contact-ladder: started 3, ended_delivered 0, ended_call 0, ended_other 0, concluded 0, enqueued_pushes 0, timed_out_claims 0',
-    );
-    for (const s of seeded) expect(line).not.toContain(s.claimCaseId);
+    // Story 14.7a: the same counts, as fields of a structured line (was one interpolated string).
+    expect(daily).toHaveLength(1);
+    expect(daily[0]).toMatchObject({
+      component: 'contact-ladder',
+      started: 3,
+      endedDelivered: 0,
+      endedCall: 0,
+      endedOther: 0,
+      concluded: 0,
+      enqueuedPushes: 0,
+      timedOutClaims: 0,
+    });
+    for (const s of seeded) expect(raw[0]).not.toContain(s.claimCaseId);
   });
 
   it('⭐ a day-84 failure reported ON TIME sends its two texts on days 86 and 88 (inside day 90), the closure WAITS on day 90, it concludes on day 92 with the ask only (⛔ +7 letter chase past the horizon)', async () => {

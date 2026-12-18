@@ -46,6 +46,7 @@ import {
   type SmsMessagingHandle,
 } from '@twt/channels';
 import { smsDelivery } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 
 import { claimCorrectionHelplineConfigKey } from './claim-correction-sms-templates.js';
 import { classifySecretManagerFault } from './contribution-providers.js';
@@ -167,7 +168,7 @@ function correlationIdOrCrash(correlation: ClaimDltSmsInput['correlation'], allo
     // `correlation?.` — an untyped caller passing ⛔ correlation must still get its ONE line (code review round 2).
     const raw = String((correlation as { kind?: unknown } | undefined)?.kind);
     const kind = /^[a-z]{2}$/.test(raw) ? raw : 'unknown';
-    console.error(`[jobs] sms.bad_correlation:${kind}`);
+    getLogger().error({ component: 'jobs', kind }, 'sms.bad_correlation');
     throw err;
   }
 }

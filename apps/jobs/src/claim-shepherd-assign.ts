@@ -20,6 +20,7 @@
 import crypto from 'node:crypto';
 
 import { audit, claim, ids, member, withPariwarScope } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { type JobEnvelope, type QueueClient, QUEUE_NAMES, type Job } from '@twt/queue';
 
 import type { ShepherdFallbackResolver } from './shepherd-fallback-resolver.js';
@@ -67,7 +68,7 @@ export async function runClaimShepherdAssign(
   deps: ClaimShepherdAssignDeps,
   envelope: JobEnvelope<ClaimShepherdAssignPayload>,
 ): Promise<ClaimShepherdAssignResult> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const { pariwarId } = envelope;
   const p = envelope.payload;
 
@@ -201,9 +202,9 @@ export async function runClaimShepherdAssign(
     }
   }
 
-  console.info(
-    '[jobs] claim-shepherd-assign',
-    JSON.stringify({ claimCaseId: p.claimCaseId, assigned: outcome.assigned, reason: outcome.assignmentReason }),
+  getLogger().info(
+    { component: 'jobs', claimCaseId: p.claimCaseId, assigned: outcome.assigned, reason: outcome.assignmentReason },
+    'claim-shepherd-assign',
   );
   return { claimCaseId: p.claimCaseId, assigned: outcome.assigned, assignmentReason: outcome.assignmentReason };
 }

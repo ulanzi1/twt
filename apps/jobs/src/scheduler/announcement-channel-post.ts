@@ -36,6 +36,7 @@ import {
   type encryption as encryptionTypes,
 } from '@twt/domain';
 import { t as realT } from '@twt/i18n';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type JobEnvelope, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 
@@ -278,7 +279,7 @@ function unknownDetailOf(err: unknown): string {
 
 /** Build the poster — one per jobs process (its alarm de-dup map lives as long as it does). */
 export function createAnnouncementPoster(deps: AnnouncementPosterDeps): AnnouncementPoster {
-  const alarmSink = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarmSink = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const nowMs = deps.nowMs ?? Date.now;
   const translate = deps.t ?? (realT as AnnouncementTranslate);
   const nameMode = deps.nameMode ?? ANNOUNCEMENT_POST_NAME_MODE;
@@ -535,7 +536,7 @@ export async function registerAnnouncementChannelPostWorker(boss: QueueClient, p
     for (const job of jobs) {
       results.push(await poster.run(boss, job.data as JobEnvelope<AnnouncementPostPayload>, announcementPostAttemptOf(job)));
     }
-    console.info('[jobs] announcement-channel-post', JSON.stringify(results));
+    getLogger().info({ component: 'jobs', results }, 'announcement-channel-post');
     return { processed: results.length, results };
   });
 }

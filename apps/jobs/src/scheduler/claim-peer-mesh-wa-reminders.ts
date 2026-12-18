@@ -44,6 +44,7 @@ import {
   withPariwarScope,
   type Db,
 } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type JobEnvelope, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 
@@ -147,7 +148,7 @@ export const PEER_MESH_WA_REMINDER_SWEEP_EXPIRE_SECONDS = 14 * 60;
 export const PEER_MESH_WA_REMINDER_CHILD_EXPIRE_SECONDS = 45 * 60;
 
 function alarmOf(deps: Pick<ClaimPeerMeshWaReminderDeps, 'onAlarm'>): (m: string) => void {
-  return deps.onAlarm ?? ((m: string): void => console.warn(m));
+  return deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
 }
 
 const ALARM_SAMPLE_IDS = 5;
@@ -885,10 +886,10 @@ export async function registerClaimPeerMeshWaReminderWorkers(
     try {
       const swept = await runPeerMeshWaReminderSweep(deps, boss, resumeCursor);
       resumeCursor = swept.resumeCursor;
-      console.info('[jobs] claim-peer-mesh-wa-reminder-sweep tick', JSON.stringify({ jobs: jobs.length, ...swept }));
+      getLogger().info({ component: 'jobs', jobs: jobs.length, ...swept }, 'claim-peer-mesh-wa-reminder-sweep tick');
       return swept;
     } catch (err) {
-      console.error('[jobs] claim-peer-mesh-wa-reminder-sweep tick failed', err);
+      getLogger().error({ component: 'jobs', err }, 'claim-peer-mesh-wa-reminder-sweep tick failed');
       throw err;
     }
   });

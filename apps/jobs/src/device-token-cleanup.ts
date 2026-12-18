@@ -11,6 +11,7 @@
 // architecture.md's classification (§1.4), not a literal string in this file.
 
 import { deviceToken } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type QueueClient, type Job } from '@twt/queue';
 import type pg from 'pg';
 
@@ -56,12 +57,12 @@ export async function registerDeviceTokenCleanupCron(
   await boss.work(QUEUE_NAMES.DEVICE_TOKEN_CLEANUP, async (jobs: Job[]) => {
     try {
       const deleted = await runDeviceTokenCleanup(deps);
-      console.info('[jobs] device-token-cleanup', JSON.stringify({ jobs: jobs.length, deleted }));
+      getLogger().info({ component: 'jobs', jobs: jobs.length, deleted }, 'device-token-cleanup');
       return { deleted };
     } catch (err) {
       // Surface the failure explicitly (pg-boss's retry/failure handling reads the thrown error) rather
       // than letting an unhandled rejection inside the worker callback fail ambiguously.
-      console.error('[jobs] device-token-cleanup failed', err);
+      getLogger().error({ component: 'jobs', err }, 'device-token-cleanup failed');
       throw err;
     }
   });

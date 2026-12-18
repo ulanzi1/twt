@@ -15,6 +15,7 @@ import type { QueueClient } from '@twt/queue';
 import { QUEUE_NAMES } from '@twt/queue';
 import { describe, expect, it, vi } from 'vitest';
 
+import { captureLogs } from './_captured-logs.js';
 import type { ContributionNotifyDeps } from '../src/scheduler/contribution-notify.js';
 import {
   buildModerationAlert,
@@ -63,7 +64,7 @@ describe('registerModerationNotifyWorker — the malformed-envelope guard (revie
   it('a missing `action` is rejected by the guard, logged, and does not throw', async () => {
     const boss = makeFakeQueueClient();
     const handler = await capturedHandler(boss);
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const logs = captureLogs();
 
     const { action, ...rest } = validPayload();
     void action;
@@ -71,34 +72,28 @@ describe('registerModerationNotifyWorker — the malformed-envelope guard (revie
       handler([{ id: 'job-1', data: { pariwarId: randomUUID(), payload: rest } }]),
     ).resolves.not.toThrow();
 
-    expect(errorSpy).toHaveBeenCalledWith(
-      expect.stringContaining('malformed job envelope'),
-      expect.any(String),
-    );
-    errorSpy.mockRestore();
+    logs.restore();
+    expect(logs.at('error').filter((l) => String(l.msg).includes('malformed job envelope'))).toHaveLength(1);
   });
 
   it('an unrecognized `action` value is rejected by the guard, logged, and does not throw', async () => {
     const boss = makeFakeQueueClient();
     const handler = await capturedHandler(boss);
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const logs = captureLogs();
 
     const bogus = { ...validPayload(), action: 'bogus-action' };
     await expect(
       handler([{ id: 'job-2', data: { pariwarId: randomUUID(), payload: bogus } }]),
     ).resolves.not.toThrow();
 
-    expect(errorSpy).toHaveBeenCalledWith(
-      expect.stringContaining('malformed job envelope'),
-      expect.any(String),
-    );
-    errorSpy.mockRestore();
+    logs.restore();
+    expect(logs.at('error').filter((l) => String(l.msg).includes('malformed job envelope'))).toHaveLength(1);
   });
 
   it('a well-formed envelope is NOT rejected by the guard (it proceeds past it)', async () => {
     const boss = makeFakeQueueClient();
     const handler = await capturedHandler(boss);
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const logs = captureLogs();
 
     // No live DB/crypto deps are wired, so `runModerationNotify` itself will reject once it tries
     // to use them — the point of this test is only that the GUARD let it through, not that the
@@ -107,8 +102,8 @@ describe('registerModerationNotifyWorker — the malformed-envelope guard (revie
       () => undefined,
     );
 
-    expect(errorSpy).not.toHaveBeenCalledWith(expect.stringContaining('malformed job envelope'), expect.any(String));
-    errorSpy.mockRestore();
+    logs.restore();
+    expect(logs.at('error').filter((l) => String(l.msg).includes('malformed job envelope'))).toEqual([]);
   });
 });
 

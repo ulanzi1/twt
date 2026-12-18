@@ -69,6 +69,7 @@ import {
   withPariwarScope,
   type Db,
 } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type JobEnvelope, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 
@@ -114,7 +115,7 @@ export interface PeerMeshRequestPayload {
 }
 
 function alarmOf(deps: Pick<ClaimPeerMeshRequestDeps, 'onAlarm'>): (m: string) => void {
-  return deps.onAlarm ?? ((m: string): void => console.warn(m));
+  return deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
 }
 
 const ALARM_SAMPLE_IDS = 5;
@@ -998,10 +999,10 @@ export async function registerClaimPeerMeshRequestWorkers(
   await boss.work(QUEUE_NAMES.CLAIM_PEER_MESH_REQUEST_SWEEP, async (jobs: Job[]) => {
     try {
       const swept = await runPeerMeshRequestSweep(deps, boss);
-      console.info('[jobs] claim-peer-mesh-request-sweep tick', JSON.stringify({ jobs: jobs.length, ...swept }));
+      getLogger().info({ component: 'jobs', jobs: jobs.length, ...swept }, 'claim-peer-mesh-request-sweep tick');
       return swept;
     } catch (err) {
-      console.error('[jobs] claim-peer-mesh-request-sweep tick failed', err);
+      getLogger().error({ component: 'jobs', err }, 'claim-peer-mesh-request-sweep tick failed');
       throw err;
     }
   });

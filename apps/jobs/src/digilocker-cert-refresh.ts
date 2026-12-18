@@ -22,6 +22,7 @@
 // fail-closed is enforced at VERIFY time by the provider (3.3a), not here.
 
 import { kyc, type Db } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type QueueClient, type Job } from '@twt/queue';
 
 /** Default daily cadence (IST) — operations policy, overridable via env. */
@@ -45,14 +46,14 @@ export interface CertRefreshDeps {
 export async function runDigiLockerCertRefresh(
   deps: CertRefreshDeps,
 ): Promise<kyc.RefreshCertsResult | null> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   try {
     const result = await kyc.refreshDigiLockerCerts(
       deps.db,
       deps.fetcher,
       deps.now ? { now: deps.now } : {},
     );
-    console.info('[jobs] digilocker-cert-refresh', JSON.stringify(result));
+    getLogger().info({ component: 'jobs', result }, 'digilocker-cert-refresh');
     if (result.refreshed === 0) {
       // No cert source configured (or none returned) → the cache is unchanged; the staleness
       // budget keeps ticking. Surface it so a silently-empty refresh is observable.

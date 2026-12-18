@@ -15,6 +15,7 @@
 // so log/metric/alert and ledger never drift.
 
 import { schema } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 
 type AuditIntegrityCheckRow = typeof schema.auditIntegrityChecks.$inferSelect;
 
@@ -57,9 +58,9 @@ function summarize(check: AuditIntegrityCheckRow): Record<string, unknown> {
 export function createConsoleIntegritySink(): IntegrityObservabilitySink {
   return {
     publish(check): Promise<void> {
-      const line = JSON.stringify(summarize(check));
-      if (check.chainValid) console.info('[audit-integrity] verdict', line);
-      else console.error('[audit-integrity] verdict CHAIN BROKEN', line);
+      const verdict = summarize(check);
+      if (check.chainValid) getLogger().info({ component: 'audit-integrity', verdict }, 'verdict');
+      else getLogger().error({ component: 'audit-integrity', verdict }, 'verdict CHAIN BROKEN');
       return Promise.resolve();
     },
   };
@@ -74,9 +75,9 @@ export function createConsoleIntegritySink(): IntegrityObservabilitySink {
 export function createConsoleIntegrityAlerter(): IntegrityAlerter {
   return {
     alertChainBroken(check): Promise<void> {
-      console.error(
-        '[audit-integrity] ALERT — audit chain integrity check FAILED',
-        JSON.stringify(summarize(check)),
+      getLogger().error(
+        { component: 'audit-integrity', verdict: summarize(check) },
+        'ALERT — audit chain integrity check FAILED',
       );
       return Promise.resolve();
     },

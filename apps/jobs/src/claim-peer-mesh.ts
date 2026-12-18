@@ -48,6 +48,7 @@ import {
   schema,
   withPariwarScope,
 } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import {
   QUEUE_NAMES,
   type Job,
@@ -322,7 +323,7 @@ export async function runClaimPeerMeshSelect(
   envelope: JobEnvelope<ClaimPeerMeshSelectPayload>,
   attempt?: ClaimPeerMeshSelectAttempt,
 ): Promise<ClaimPeerMeshSelectResult> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const now = deps.now ? deps.now() : new Date();
   const { pariwarId } = envelope;
   const p = envelope.payload;
@@ -661,9 +662,9 @@ export async function runClaimPeerMeshSelect(
     }
   }
 
-  console.info(
-    '[jobs] claim-peer-mesh-select',
-    JSON.stringify({ claimCaseId: p.claimCaseId, created: outcome.created, selectedCount: outcome.selectedCount }),
+  getLogger().info(
+    { component: 'jobs', claimCaseId: p.claimCaseId, created: outcome.created, selectedCount: outcome.selectedCount },
+    'claim-peer-mesh-select',
   );
   if (nomineeCheckUnavailable && outcome.created) {
     // ND6 (a) — the SECOND alarm: the empty selection is written (ids only).
@@ -696,7 +697,7 @@ export async function runClaimPeerMeshWindow(
   deps: ClaimPeerMeshDeps,
   envelope: JobEnvelope<ClaimPeerMeshWindowPayload>,
 ): Promise<ClaimPeerMeshWindowResult> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const now = deps.now ? deps.now() : new Date();
   const { pariwarId } = envelope;
   const p = envelope.payload;
@@ -744,14 +745,15 @@ export async function runClaimPeerMeshWindow(
     await enqueuePeerMeshWindow(boss, envelope, p.claimCaseId, result.responseWindowExpiresAt, now, alarm);
   }
 
-  console.info(
-    '[jobs] claim-peer-mesh-window',
-    JSON.stringify({
+  getLogger().info(
+    {
+      component: 'jobs',
       claimCaseId: p.claimCaseId,
       distinctResponders: result.distinctResponders,
       outcome: result.outcome,
       deferred: result.deferred,
-    }),
+    },
+    'claim-peer-mesh-window',
   );
   return { claimCaseId: p.claimCaseId, distinctResponders: result.distinctResponders, outcome: result.outcome };
 }
@@ -774,7 +776,7 @@ export async function extendPeerMeshWindowAndReschedule(
   claimCaseId: string,
   newExpiresAt: Date,
 ): Promise<schema.ClaimPeerMeshSelectionRow> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const now = deps.now ? deps.now() : new Date();
   const brandedPariwarId = ids.pariwarId(pariwarId);
   const brandedClaimCaseId = ids.claimId(claimCaseId);

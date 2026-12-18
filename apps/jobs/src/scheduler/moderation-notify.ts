@@ -35,6 +35,7 @@ import { createHash } from 'node:crypto';
 import { Alert } from '@twt/contracts';
 import { featureFlags, idempotency, ids, member as memberDomain, withPariwarScope } from '@twt/domain';
 import { DEFAULT_LOCALE, t, type Locale } from '@twt/i18n';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type JobEnvelope, type QueueClient } from '@twt/queue';
 
 import { fanOutAlertToMembers, serializeFanOutResult, type ContributionNotifyDeps } from './contribution-notify.js';
@@ -308,7 +309,7 @@ export async function runModerationNotify(
   pariwarId: string,
 ): Promise<ModerationNotifyResult> {
   const now = (deps.now ?? (() => new Date()))();
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const alertId =
     payload.action === 'appeal_upheld' || payload.action === 'appeal_allowed'
       ? deriveAppealAlertId(payload.appealId ?? payload.moderationActionId)
@@ -464,9 +465,9 @@ export async function registerModerationNotifyWorker(
         // `action` is checked structurally here (not just presence) — a missing or unrecognized
         // value would otherwise make `NOTICE_KEYS[input.action]` resolve to `undefined` deep inside
         // `buildModerationAlert`, throwing unguarded and aborting every OTHER job in this batch too.
-        console.error(
-          '[jobs] moderation-notify: malformed job envelope — skipping',
-          JSON.stringify({ id: job.id }),
+        getLogger().error(
+          { component: 'jobs', id: job.id },
+          'moderation-notify: malformed job envelope — skipping',
         );
         continue;
       }

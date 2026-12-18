@@ -37,6 +37,7 @@ import {
   LADDER_ASK_FALLBACK,
   sendClaimCorrectionSms,
 } from '../src/scheduler/claim-correction-reminders.js';
+import { captureLogs } from './_captured-logs.js';
 import { CLAIM_CORRECTION_SMS_TEMPLATES, renderClaimCorrectionSms } from '../src/scheduler/claim-correction-sms-templates.js';
 import { sendClaimDltSms, type ClaimDltSmsInput, type ClaimDltSmsPreflight } from '../src/scheduler/claim-dlt-sms-send.js';
 import { classifySecretManagerFault } from '../src/scheduler/contribution-providers.js';
@@ -731,7 +732,7 @@ describe('⭐ Story 6.37b — DR3 / T22: the CRQID is the send row\'s own id, va
     ['a kind outside the grammar', { kind: 'ot', rowId: ROW }, 'ot'],
     ['a junk kind', { kind: 'Q!', rowId: ROW }, 'unknown'],
   ])('a correlation that is %s ⇒ ONE `[jobs] sms.bad_correlation:<kind>` line (⛔ the id) and a THROW — before config, the provider or `fetch`', async (_label, correlation, kind) => {
-    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const logs = captureLogs();
     try {
       const send = vi.fn(() => Promise.resolve('gw'));
       const c = client(send);
@@ -740,27 +741,27 @@ describe('⭐ Story 6.37b — DR3 / T22: the CRQID is the send row\'s own id, va
       await expect(
         sendClaimDltSms({ smsAppClient: c, resolveConfig }, coreInput({ correlation: correlation as ClaimDltSmsInput['correlation'] })),
       ).rejects.toThrow(/sms correlation/);
-      expect(errors.mock.calls).toEqual([[`[jobs] sms.bad_correlation:${kind}`]]);
-      expect(JSON.stringify(errors.mock.calls)).not.toContain(correlation.rowId === '' ? '\u0000' : correlation.rowId);
+      expect(logs.at('error').map((l) => [l.msg, l['kind']])).toEqual([['sms.bad_correlation', kind]]);
+      expect(logs.text()).not.toContain(correlation.rowId === '' ? '\u0000' : correlation.rowId);
       // ⛔ a final — nothing ran that could record one: ⛔ config read, ⛔ provider built, ⛔ send.
       expect(resolveConfig).not.toHaveBeenCalled();
       expect(messaging).not.toHaveBeenCalled();
       expect(send).not.toHaveBeenCalled();
     } finally {
-      errors.mockRestore();
+      logs.restore();
     }
   });
 
   it('⛔ correlation at all (an untyped caller) ⇒ STILL its ONE `sms.bad_correlation:unknown` line, then the throw (code review round 2)', async () => {
-    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const logs = captureLogs();
     try {
       const send = vi.fn(() => Promise.resolve('gw'));
       const input = { ...coreInput(), correlation: undefined } as unknown as ClaimDltSmsInput & { readonly beforeSend?: undefined };
       await expect(sendClaimDltSms({ smsAppClient: client(send), resolveConfig: vi.fn(config()) }, input)).rejects.toThrow(TypeError);
-      expect(errors.mock.calls).toEqual([['[jobs] sms.bad_correlation:unknown']]);
+      expect(logs.at('error').map((l) => [l.msg, l['kind']])).toEqual([['sms.bad_correlation', 'unknown']]);
       expect(send).not.toHaveBeenCalled();
     } finally {
-      errors.mockRestore();
+      logs.restore();
     }
   });
 });

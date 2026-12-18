@@ -40,6 +40,7 @@
 import { createHash } from 'node:crypto';
 
 import { audit, canonicalJsonStringify, marketplace, smsDelivery, withPariwarScope, type Db } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 
@@ -75,7 +76,7 @@ export interface ModuleArchiveTickResult {
 }
 
 function alarmOf(deps: Pick<ModuleArchiveDeps, 'onAlarm'>): (m: string) => void {
-  return deps.onAlarm ?? ((m: string): void => console.warn(m));
+  return deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
 }
 
 /** A racing lead committed after selection: abort the attempt so the audit intent is compensated. */
@@ -125,15 +126,16 @@ export async function archiveDueModule(
     if (outcome === 'failed') {
       // The SQLSTATE found by walking `cause` (12.2 review RB6): pg's `DatabaseError.name` is `"error"` and drizzle wraps it,
       // so `err.name` alone says nothing. Ids, the reason and a code only (⛔ the message — it can carry bound values).
-      console.error(
-        '[jobs] module-archive: archive failed — the next tick retries it',
-        JSON.stringify({
+      getLogger().error(
+        {
+          component: 'jobs',
           pariwarId,
           moduleId,
           reason,
           error: err instanceof Error ? err.name : 'unknown',
           sqlstate: marketplace.pgSqlstateOf(err),
-        }),
+        },
+        'module-archive: archive failed — the next tick retries it',
       );
     }
     return outcome;
@@ -169,9 +171,9 @@ export async function runModuleArchiveTick(deps: ModuleArchiveDeps): Promise<Mod
   }
   const archived = archivedByReason.valid_until_reached + archivedByReason.slot_capacity_exhausted;
   if (due.length > 0) {
-    console.info(
-      '[jobs] module-archive tick',
-      JSON.stringify({ selected: due.length, archived, ...archivedByReason, skipped, failed }),
+    getLogger().info(
+      { component: 'jobs', selected: due.length, archived, ...archivedByReason, skipped, failed },
+      'module-archive tick',
     );
   }
   return { refused: false, selected: due.length, archived, archivedByReason, skipped, failed };

@@ -15,6 +15,8 @@ import { QUEUE_NAMES } from '@twt/queue';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { captureLogs } from './_captured-logs.js';
+
 import {
   DEFAULT_MODULE_ACTIVATION_CRON,
   MODULE_ACTIVATION_TZ,
@@ -106,19 +108,17 @@ describe('module-activation — a failed candidate (unit, stubbed pool)', () => 
       ),
       connect,
     } as unknown as pg.Pool;
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const logs = captureLogs();
     try {
       expect(await runModuleActivationTick({ pool })).toEqual({ refused: false, selected: 2, activated: 0, skipped: 0, failed: 2 });
       expect(connect).toHaveBeenCalledTimes(2); // the SECOND candidate ran after the first failed
-      const lines = error.mock.calls.filter((c) => String(c[0]).includes('module-activation: activation failed'));
-      expect(lines.map((c) => JSON.parse(String(c[1])) as unknown)).toEqual([
+      const lines = logs.at('error').filter((l) => String(l.msg).includes('module-activation: activation failed'));
+      expect(lines.map(({ pariwarId, moduleId, error, sqlstate }) => ({ pariwarId, moduleId, error, sqlstate }))).toEqual([
         { pariwarId: P1, moduleId: M1, error: 'Error', sqlstate: '57P01' },
         { pariwarId: P2, moduleId: M2, error: 'Error', sqlstate: null },
       ]);
     } finally {
-      error.mockRestore();
-      info.mockRestore();
+      logs.restore();
     }
   });
 });

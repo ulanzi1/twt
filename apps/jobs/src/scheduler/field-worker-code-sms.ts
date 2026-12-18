@@ -46,6 +46,7 @@ import {
   type Db,
   type schema,
 } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 
@@ -182,7 +183,7 @@ function refusalDetail(detail: string): string {
 
 /** Work ONE claimed row. A throw leaves it `attempting`: the caller logs it, ends the tick, and the lease finishes the row (TR4). */
 async function processRow(deps: FieldWorkerCodeSmsDeps, row: fieldWorker.ClaimedFieldWorkerCodeSms, claimToken: string): Promise<Next> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const { sendId, pariwarId, fieldWorkerId } = row;
   const where = `pariwar ${pariwarId} send ${sendId}`;
   const say = (what: string): void => alarm(`[jobs] field-worker-code-sms: ${what} — ${where}`);
@@ -267,7 +268,7 @@ async function processRow(deps: FieldWorkerCodeSmsDeps, row: fieldWorker.Claimed
       }
       return 'next';
     }
-    console.error('[jobs] field-worker-code-sms: the read failed', JSON.stringify({ sendId, error: errorName(err) }));
+    getLogger().error({ component: 'jobs', sendId, error: errorName(err) }, 'field-worker-code-sms: the read failed');
     return release('api_unavailable:db');
   }
   if (read.kind === 'not_active') {
@@ -329,7 +330,7 @@ async function processRow(deps: FieldWorkerCodeSmsDeps, row: fieldWorker.Claimed
       return err.stage === 'key_rejected' ? 'end_tick' : 'next';
     }
     if (err instanceof fieldWorker.FieldWorkerDecryptUnavailableError) return release('api_unavailable:kms', locale);
-    console.error('[jobs] field-worker-code-sms: the audit line failed', JSON.stringify({ sendId, error: errorName(err) }));
+    getLogger().error({ component: 'jobs', sendId, error: errorName(err) }, 'field-worker-code-sms: the audit line failed');
     return release('api_unavailable:audit', locale);
   }
 
@@ -349,7 +350,7 @@ async function processRow(deps: FieldWorkerCodeSmsDeps, row: fieldWorker.Claimed
 
 /** One sweep. It always resolves. */
 export async function runFieldWorkerCodeSmsTick(deps: FieldWorkerCodeSmsDeps): Promise<FieldWorkerCodeSmsTickResult> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const sweepFailed = (err: unknown): void => {
     // pg's `DatabaseError.name` is `error`, so the class rides beside the name when there is a code (the module-activation lesson).
     const fault = faultClass(err);
@@ -392,12 +393,12 @@ export async function runFieldWorkerCodeSmsTick(deps: FieldWorkerCodeSmsDeps): P
       if ((await processRow(deps, row, claimToken)) === 'end_tick') break;
     } catch (err) {
       // TR4 — the row stays `attempting` and the lease ends it `exhausted:outcome_unknown`. ⛔ The next row: a missing copy key would burn twenty.
-      console.error('[jobs] field-worker-code-sms: a row crashed — the tick ends, the lease finishes it', JSON.stringify({ sendId: row.sendId, error: errorName(err) }));
+      getLogger().error({ component: 'jobs', sendId: row.sendId, error: errorName(err) }, 'field-worker-code-sms: a row crashed — the tick ends, the lease finishes it');
       break;
     }
   }
   if (lapsed.length > 0 || claimed > 0) {
-    console.info('[jobs] field-worker-code-sms tick', JSON.stringify({ lapsed: lapsed.length, claimed }));
+    getLogger().info({ component: 'jobs', lapsed: lapsed.length, claimed }, 'field-worker-code-sms tick');
   }
   return { refused: false, lapsed: lapsed.length, claimed };
 }

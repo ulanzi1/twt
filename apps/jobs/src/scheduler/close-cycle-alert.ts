@@ -43,6 +43,7 @@
 
 import { CYCLE_WINDOW_DAYS } from '@twt/contracts';
 import { alert as alertDomain, pool as poolDomain, withPariwarScope } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 
@@ -128,7 +129,7 @@ interface DueAlertRow {
 export async function runCloseCycleAlertSweep(
   deps: CloseCycleAlertDeps,
 ): Promise<CloseCycleAlertSweepResult> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const now = deps.now?.() ?? new Date();
   // Guard a misconfigured 0/negative limit (the cycle-open sweep's review finding): 0 would alarm
   // "cap hit" on every tick and a negative value would malform the SQL LIMIT.
@@ -250,9 +251,9 @@ export async function runCloseCycleAlertSweep(
         `remain; the next tick will pick them up (raise sweepLimit if this recurs)`,
     );
   }
-  console.info(
-    '[jobs] close-cycle-alert-sweep',
-    JSON.stringify({ scanned: rows.length, closed, notDue, alreadyClosed, failed, limit }),
+  getLogger().info(
+    { component: 'jobs', scanned: rows.length, closed, notDue, alreadyClosed, failed, limit },
+    'close-cycle-alert-sweep',
   );
   return { scanned: rows.length, closed, notDue, alreadyClosed, failed };
 }
@@ -280,10 +281,10 @@ export async function registerCloseCycleAlertWorkers(
   await boss.work(QUEUE_NAMES.CLOSE_CYCLE_ALERT_SWEEP, async (jobs: Job[]) => {
     try {
       const result = await runCloseCycleAlertSweep(deps);
-      console.info('[jobs] close-cycle-alert-sweep tick', JSON.stringify({ jobs: jobs.length, ...result }));
+      getLogger().info({ component: 'jobs', jobs: jobs.length, ...result }, 'close-cycle-alert-sweep tick');
       return result;
     } catch (err) {
-      console.error('[jobs] close-cycle-alert-sweep failed', err);
+      getLogger().error({ component: 'jobs', err }, 'close-cycle-alert-sweep failed');
       throw err;
     }
   });

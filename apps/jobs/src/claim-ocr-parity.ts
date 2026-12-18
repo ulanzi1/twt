@@ -83,6 +83,7 @@ import {
   schema,
   withPariwarScope,
 } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type JobEnvelope, type QueueClient } from '@twt/queue';
 import { and, eq } from 'drizzle-orm';
 
@@ -190,7 +191,7 @@ export async function runClaimOcrParity(
   deps: ClaimOcrParityDeps,
   envelope: JobEnvelope<ClaimOcrParityPayload>,
 ): Promise<{ outcome: claim.ParityOutcome; claimDocumentId: string }> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const now = deps.now ? deps.now() : new Date();
   const { pariwarId, actorId, traceId } = envelope;
   const p = envelope.payload;
@@ -553,9 +554,9 @@ export async function runClaimOcrParity(
     alarm(`[jobs] claim-ocr-parity: audit write failed for ${claimDocumentId} — ${e?.message ?? String(auditErr)}`);
   }
 
-  console.info(
-    '[jobs] claim-ocr-parity',
-    JSON.stringify({ claimDocumentId: p.claimDocumentId, outcome: finalOutcome, confidence }),
+  getLogger().info(
+    { component: 'jobs', claimDocumentId: p.claimDocumentId, outcome: finalOutcome, confidence },
+    'claim-ocr-parity',
   );
   return { outcome: finalOutcome, claimDocumentId: p.claimDocumentId };
 }

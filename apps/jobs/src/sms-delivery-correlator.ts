@@ -25,6 +25,7 @@
 // kind per tick, with its count — the KIND and COUNTS only, ⛔ an id, ⛔ a request id, ⛔ a number.
 
 import { smsDelivery } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 
@@ -263,7 +264,7 @@ export const SMS_REPORT_GIVE_UP_ATTEMPTS = 5;
 export async function runSmsDeliveryCorrelatorTick(deps: SmsDeliveryCorrelatorDeps): Promise<SmsDeliveryCorrelatorSummary> {
   const clock = deps.now ?? (() => new Date());
   const now = clock();
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   // Code review round 2 — the lookup and the silence count read ACROSS Pariwars: under an RLS-bound role (roster Row 26) they
   // see ⛔ row and every report would settle `unmatched:no_row` after 72 h with ⛔ error. Refuse loudly instead (⛔ claim).
   if (!(await smsDelivery.canReadAcrossPariwars(deps.pool))) {
@@ -354,11 +355,11 @@ export async function registerSmsDeliveryCorrelatorCron(
   await boss.work(QUEUE_NAMES.SMS_DELIVERY_CORRELATOR, async (jobs: Job[]) => {
     try {
       const summary = await runSmsDeliveryCorrelatorTick(deps);
-      if (summary.claimed > 0) console.info('[jobs] sms-delivery-correlator', JSON.stringify(summary));
+      if (summary.claimed > 0) getLogger().info({ component: 'jobs', summary }, 'sms-delivery-correlator');
       return { jobs: jobs.length, ...summary };
     } catch (err) {
       // The SQLSTATE only — a claim error's detail can quote a request id or CRQID (DR8's ⛔-id rule; code review round 2).
-      console.error('[jobs] sms-delivery-correlator failed', errorClass(err));
+      getLogger().error({ component: 'jobs', errorClass: errorClass(err) }, 'sms-delivery-correlator failed');
       throw err;
     }
   });

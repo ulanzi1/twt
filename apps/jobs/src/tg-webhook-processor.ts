@@ -24,6 +24,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { audit, consent, ids, telegramOptIn, type Db } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type QueueClient, type Job } from '@twt/queue';
 import type pg from 'pg';
 
@@ -149,7 +150,7 @@ export async function processWebhookEvent(
   try {
     await processWebhookEventBody(deps, event, pariwarId);
   } catch (err) {
-    console.error('[jobs] tg-webhook: event processing failed unexpectedly (isolated)', err);
+    getLogger().error({ component: 'jobs', err }, 'tg-webhook: event processing failed unexpectedly (isolated)');
   }
 
   // Mark processed regardless of the above — the transition guards make replays safe; a broken sub-item, or
@@ -199,12 +200,12 @@ async function processWebhookEventBody(
             await activateMatchedOptIn(deps, pariwarId, event.pariwarId, pending, code, chatId);
           } else {
             // Mismatch (code matches no PENDING) — logged, no state change.
-            console.warn('[jobs] tg-webhook: inbound /start code matched no PENDING opt-in — surfaced for confirmation');
+            getLogger().warn({ component: 'jobs' }, 'tg-webhook: inbound /start code matched no PENDING opt-in — surfaced for confirmation');
           }
         }
       }
     } catch (err) {
-      console.error('[jobs] tg-webhook: inbound-message processing failed (isolated)', err);
+      getLogger().error({ component: 'jobs', err }, 'tg-webhook: inbound-message processing failed (isolated)');
     }
   }
 
@@ -227,7 +228,7 @@ async function processWebhookEventBody(
         }
       }
     } catch (err) {
-      console.error('[jobs] tg-webhook: my_chat_member processing failed (isolated)', err);
+      getLogger().error({ component: 'jobs', err }, 'tg-webhook: my_chat_member processing failed (isolated)');
     }
   }
 }
@@ -345,7 +346,7 @@ export async function runTelegramOptInExpirySweep(
       await expireOptIn(deps, row);
       expiredPending += 1;
     } catch (err) {
-      console.error('[jobs] tg-webhook: stale-PENDING expiry failed (isolated)', err);
+      getLogger().error({ component: 'jobs', err }, 'tg-webhook: stale-PENDING expiry failed (isolated)');
     }
   }
   return { expiredPending };
@@ -397,12 +398,12 @@ export async function runTelegramWebhookProcessorTick(
     } catch (err) {
       // A truly-unexpected failure (outside the per-item guards) — log; the event stays unprocessed and
       // retries next tick. Never rethrow into the drain loop.
-      console.error('[jobs] tg-webhook: event drain failed (isolated)', err);
+      getLogger().error({ component: 'jobs', err }, 'tg-webhook: event drain failed (isolated)');
     }
   }
   const sweep = await runTelegramOptInExpirySweep(deps);
   const summary = { drained: events.length, ...sweep };
-  console.info('[jobs] tg-webhook-processor', JSON.stringify(summary));
+  getLogger().info({ component: 'jobs', summary }, 'tg-webhook-processor');
   return summary;
 }
 
@@ -423,7 +424,7 @@ export async function registerTelegramWebhookProcessorCron(
       const result = await runTelegramWebhookProcessorTick(deps);
       return { jobs: jobs.length, ...result };
     } catch (err) {
-      console.error('[jobs] tg-webhook-processor failed', err);
+      getLogger().error({ component: 'jobs', err }, 'tg-webhook-processor failed');
       throw err;
     }
   });

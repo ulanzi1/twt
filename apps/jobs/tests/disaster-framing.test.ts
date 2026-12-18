@@ -8,6 +8,8 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { captureLogs } from './_captured-logs.js';
+
 const withPariwarScope = vi.fn();
 const getCycleFreezeDisasterHold = vi.fn();
 const getActiveDisasterWindow = vi.fn();
@@ -128,14 +130,14 @@ describe('resolveReminderFraming — the window active at the sweep’s instant 
     expect(onAlarm.mock.calls[0]![0]).toContain('statement timeout');
   });
 
-  it('without `onAlarm` a failure still resolves false (the default alarm is console.warn)', async () => {
+  it('without `onAlarm` a failure still resolves false (the default alarm is a `warn` line of the process logger — Story 14.7a)', async () => {
     getActiveDisasterWindow.mockRejectedValue(new Error('x'));
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const logs = captureLogs();
     try {
       await expect(resolveReminderFraming({ pool: POOL }, PARIWAR, AT, 'deadline_reminder:A:13')).resolves.toBe(false);
-      expect(warn).toHaveBeenCalledTimes(1);
+      expect(logs.at('warn')).toHaveLength(1);
     } finally {
-      warn.mockRestore();
+      logs.restore();
     }
   });
 });
@@ -143,13 +145,14 @@ describe('resolveReminderFraming — the window active at the sweep’s instant 
 // Story 14.2 code review (CR1-P7) — "never throws" (N3) holds even when the alarm SINK throws: the resolvers call it inside their
 // `catch`, and the parent / the sweep hold no outer guard, so an unguarded sink would skip a fan-out or an alert.
 describe('a throwing alarm sink never makes a resolver throw (N3)', () => {
-  // The spy is restored in `finally` (code review, round 2): one failed assertion must not leave `console.warn` silenced for the rest.
-  const withWarnSpy = async (run: (warn: ReturnType<typeof vi.spyOn>) => Promise<void>): Promise<void> => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  // The capture is restored in `finally` (code review, round 2): one failed assertion must not leave the process logger replaced.
+  // Story 14.7a: the fallback is a `warn` line of the process logger (was `console.warn`); `warn()` lists those lines.
+  const withWarnSpy = async (run: (warn: () => string[]) => Promise<void>): Promise<void> => {
+    const logs = captureLogs();
     try {
-      await run(warn);
+      await run(() => logs.raw().filter((l) => (JSON.parse(l) as { level: number }).level === 40));
     } finally {
-      warn.mockRestore();
+      logs.restore();
     }
   };
   const throwingSink = () =>
@@ -163,9 +166,9 @@ describe('a throwing alarm sink never makes a resolver throw (N3)', () => {
     await withWarnSpy(async (warn) => {
       await expect(resolveCycleOpenFraming({ pool: POOL, onAlarm }, PARIWAR, CYCLE, 'cycle_open:A')).resolves.toBe(false);
       expect(onAlarm).toHaveBeenCalledTimes(1);
-      expect(warn).toHaveBeenCalledTimes(1);
-      expect(String(warn.mock.calls[0]![0])).toContain('cycle_open:A');
-      expect(String(warn.mock.calls[0]![0])).toContain('pager down');
+      expect(warn()).toHaveLength(1);
+      expect(warn()[0]).toContain('cycle_open:A');
+      expect(warn()[0]).toContain('pager down');
     });
   });
 
@@ -175,7 +178,7 @@ describe('a throwing alarm sink never makes a resolver throw (N3)', () => {
     await withWarnSpy(async (warn) => {
       await expect(resolveCycleOpenFraming({ pool: POOL, onAlarm }, PARIWAR, CYCLE, 'cycle_open:A')).resolves.toBe(false);
       expect(onAlarm).toHaveBeenCalledTimes(1); // ONE alarm — ⛔ a second from the `catch`
-      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn()).toHaveLength(1);
     });
   });
 
@@ -185,7 +188,7 @@ describe('a throwing alarm sink never makes a resolver throw (N3)', () => {
     await withWarnSpy(async (warn) => {
       await expect(resolveReminderFraming({ pool: POOL, onAlarm }, PARIWAR, AT, 'deadline_reminder:A:13')).resolves.toBe(false);
       expect(onAlarm).toHaveBeenCalledTimes(1);
-      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn()).toHaveLength(1);
     });
   });
 });

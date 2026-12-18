@@ -15,6 +15,8 @@
 // apps/api reassignment route imports this SAME hook from the @twt/jobs barrel and fires it post-commit —
 // one definition, three call paths (auto / fallback / manual) notify identically.
 
+import { getLogger } from '@twt/logger';
+
 /** The event a shepherd assignment/reassignment emits (the Epic-5 push fan-out input). NON-PII only. */
 export interface ShepherdAssignedEvent {
   /** The tenant whose claim gained/changed a shepherd. */
@@ -39,15 +41,16 @@ export type ShepherdAssignedNotificationHook = (event: ShepherdAssignedEvent) =>
  */
 export const consoleShepherdAssignedNotificationHook: ShepherdAssignedNotificationHook = (event) => {
   try {
-    console.info(
-      '[shepherd-assigned]',
-      JSON.stringify({
+    getLogger().info(
+      {
+        component: 'shepherd-assigned',
         pariwarId: event.pariwarId,
         claimCaseId: event.claimCaseId,
         shepherdActorId: event.shepherdActorId,
         claimantActorId: event.claimantActorId,
         assignmentReason: event.assignmentReason,
-      }),
+      },
+      'shepherd assigned',
     );
   } catch {
     // A best-effort notification seam must never take down the assignment path.

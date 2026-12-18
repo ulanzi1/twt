@@ -25,6 +25,7 @@ import crypto from 'node:crypto';
 
 import * as contracts from '@twt/contracts';
 import { audit, dataExport, encryption, ids, schema, withPariwarScope } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type JobEnvelope, type QueueClient } from '@twt/queue';
 import { and, eq, isNotNull, isNull, lte, ne, or } from 'drizzle-orm';
 import JSZip from 'jszip';
@@ -90,7 +91,7 @@ export async function runDataExportBuild(
   deps: DataExportBuildDeps,
   envelope: JobEnvelope<DataExportBuildPayload>,
 ): Promise<{ status: 'ready' | 'failed'; exportId: string }> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const now = deps.now ? deps.now() : new Date();
   const { pariwarId, actorId, traceId } = envelope;
   const exportId = envelope.payload.exportId;
@@ -202,9 +203,9 @@ export async function runDataExportBuild(
       traceId: traceId ?? null,
     });
 
-    console.info(
-      '[jobs] data-export-build',
-      JSON.stringify({ exportId, status: 'ready', artifactBytes }),
+    getLogger().info(
+      { component: 'jobs', exportId, status: 'ready', artifactBytes },
+      'data-export-build',
     );
     return { status: 'ready', exportId };
   } catch (err) {
@@ -327,7 +328,7 @@ export async function registerDataExportWorkers(
   await boss.createQueue(QUEUE_NAMES.DATA_EXPORT_VACUUM);
   await boss.work(QUEUE_NAMES.DATA_EXPORT_VACUUM, async (jobs: Job[]) => {
     const result = await runDataExportVacuum(deps);
-    console.info('[jobs] data-export-vacuum', JSON.stringify({ jobs: jobs.length, ...result }));
+    getLogger().info({ component: 'jobs', jobs: jobs.length, ...result }, 'data-export-vacuum');
     return result;
   });
   await boss.schedule(QUEUE_NAMES.DATA_EXPORT_VACUUM, vacuumCron, {}, { tz: vacuumTz });

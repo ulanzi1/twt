@@ -32,6 +32,7 @@
 // notify deps. Either way the fan-out is REUSED, never re-implemented.
 
 import { Alert, deepLinkTargetForAlert, formatDeepLink } from '@twt/contracts';
+import { getLogger } from '@twt/logger';
 
 import { fanOutAlertToMembers, type ContributionNotifyDeps } from './contribution-notify.js';
 
@@ -86,23 +87,24 @@ export function buildHelpdeskReplyAlert(event: HelpdeskReplyEvent & { subjectMem
 export const consoleHelpdeskReplyNotifier: HelpdeskReplyNotifier = async (event) => {
   try {
     if (event.subjectMemberId === null) {
-      console.info(
-        '[helpdesk-reply] skipped — actor-only ticket has no member inbox',
-        JSON.stringify({ pariwarId: event.pariwarId, ticketId: event.ticketId }),
+      getLogger().info(
+        { component: 'helpdesk-reply', pariwarId: event.pariwarId, ticketId: event.ticketId },
+        'skipped — actor-only ticket has no member inbox',
       );
       return;
     }
     const alert = buildHelpdeskReplyAlert({ ...event, subjectMemberId: event.subjectMemberId });
     const target = deepLinkTargetForAlert(alert);
-    console.info(
-      '[helpdesk-reply]',
-      JSON.stringify({
+    getLogger().info(
+      {
+        component: 'helpdesk-reply',
         pariwarId: event.pariwarId,
         ticketId: event.ticketId,
         memberId: event.subjectMemberId,
         alertId: event.alertId,
         deepLink: target ? formatDeepLink(target) : null,
-      }),
+      },
+      'helpdesk reply notice (console notifier)',
     );
   } catch {
     // A best-effort notification seam must never take down the reply path.

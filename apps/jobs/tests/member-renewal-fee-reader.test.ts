@@ -14,6 +14,7 @@ import { ids, type featureFlags } from '@twt/domain';
 import type pg from 'pg';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { captureLogs } from './_captured-logs.js';
 import { createJoiningFeeRequiredReader, JOINING_FEE_REQUIRED_FLAG } from '../src/member-renewal-lifecycle.js';
 
 const SAVEPOINT = 'SAVEPOINT renewal_joining_fee_flag';
@@ -96,7 +97,7 @@ describe('createJoiningFeeRequiredReader — statement order, memo and sink isol
   });
 
   it('R17: an alarm sink that THROWS does not stop the memo, the savepoint recovery or the original error — and its failure is logged', async () => {
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const logged = captureLogs();
     const { client, statements } = fakeClient();
     const boom = new Error('flag store unreachable (test)');
     const { resolve, calls } = resolver({ failWith: boom });
@@ -117,7 +118,8 @@ describe('createJoiningFeeRequiredReader — statement order, memo and sink isol
     expect(calls, 'one read for the Pariwar').toHaveLength(1);
     expect(sinkCalls, 'one alarm for the Pariwar').toBe(1);
     expect(statements).toEqual([SAVEPOINT, ROLLBACK_TO, RELEASE]);
-    const sinkLines = logged.mock.calls.map((c) => c.map(String).join(' ')).filter((l) => l.includes('alarm sink threw'));
+    logged.restore();
+    const sinkLines = logged.raw().filter((l) => l.includes('alarm sink threw'));
     expect(sinkLines).toHaveLength(1);
     expect(sinkLines[0]).toContain('alarm sink down (test)');
     expect(sinkLines[0]).toContain(String(p));

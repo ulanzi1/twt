@@ -30,6 +30,7 @@
 // ⚠ `onAlarm` is unwired for every job (deferred-work's 8.14 item) ⇒ these alarms are `console.warn` until roster Row 24 (e).
 
 import { claim as claimDomain, encryption, ids, withPariwarScope, type Db } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type JobEnvelope, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 
@@ -87,7 +88,7 @@ export interface SuspicionStaffEmailPayload {
 }
 
 function alarmOf(deps: ClaimSuspicionStaffEmailDeps): (m: string) => void {
-  return deps.onAlarm ?? ((m: string): void => console.warn(m));
+  return deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
 }
 
 const ALARM_SAMPLE_IDS = 5;
@@ -413,7 +414,7 @@ export async function registerClaimSuspicionStaffEmailWorkers(
   await boss.work(QUEUE_NAMES.CLAIM_SUSPICION_STAFF_EMAIL_SWEEP, async (jobs: Job[]) => {
     try {
       const swept = await runSuspicionStaffEmailSweep(deps, boss);
-      console.info(`${ALARM}-sweep tick`, JSON.stringify({ jobs: jobs.length, ...swept }));
+      getLogger().info({ component: ALARM, jobs: jobs.length, ...swept }, 'sweep tick');
       return swept;
     } catch (err) {
       // ⭐ Through `alarm()` (⛔ `console.error`) — a real transport, once wired, sees a failed tick (6.24b round 3's item).

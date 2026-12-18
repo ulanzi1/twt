@@ -30,6 +30,7 @@
 import { createHash } from 'node:crypto';
 
 import { audit, canonicalJsonStringify, marketplace, smsDelivery, withPariwarScope, type Db } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 
@@ -58,7 +59,7 @@ export interface ModuleActivationTickResult {
 }
 
 function alarmOf(deps: Pick<ModuleActivationDeps, 'onAlarm'>): (m: string) => void {
-  return deps.onAlarm ?? ((m: string): void => console.warn(m));
+  return deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
 }
 
 /**
@@ -94,14 +95,15 @@ export async function activateDueModule(
     if (outcome === 'failed') {
       // The Pariwar and the SQLSTATE found by walking `cause` (12.2 review RB6): pg's `DatabaseError.name` is `"error"` and
       // drizzle wraps it, so `err.name` alone says nothing. Ids and a code only (⛔ the message — it can carry bound values).
-      console.error(
-        '[jobs] module-activation: activation failed — the next tick retries it',
-        JSON.stringify({
+      getLogger().error(
+        {
+          component: 'jobs',
           pariwarId,
           moduleId,
           error: err instanceof Error ? err.name : 'unknown',
           sqlstate: marketplace.pgSqlstateOf(err),
-        }),
+        },
+        'module-activation: activation failed — the next tick retries it',
       );
     }
     return outcome;
@@ -129,7 +131,7 @@ export async function runModuleActivationTick(deps: ModuleActivationDeps): Promi
     else failed += 1;
   }
   if (due.length > 0) {
-    console.info('[jobs] module-activation tick', JSON.stringify({ selected: due.length, activated, skipped, failed }));
+    getLogger().info({ component: 'jobs', selected: due.length, activated, skipped, failed }, 'module-activation tick');
   }
   return { refused: false, selected: due.length, activated, skipped, failed };
 }

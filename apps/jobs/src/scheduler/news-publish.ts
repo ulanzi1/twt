@@ -35,6 +35,7 @@ import { createHash } from 'node:crypto';
 import { Alert } from '@twt/contracts';
 import { geoTree, idempotency, ids, newsBlog, withPariwarScope } from '@twt/domain';
 import type { schema } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type JobEnvelope, type QueueClient } from '@twt/queue';
 
 import {
@@ -169,7 +170,7 @@ export async function runNewsPublish(
   pariwarId: string,
 ): Promise<NewsPublishResult> {
   const now = (deps.now ?? (() => new Date()))();
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
 
   // Load + (if still scheduled) transition + resolve audience — all in ONE scoped tx. The status gate
   // here decides ONLY whether a *transition* is needed, not whether fan-out should run — fan-out
@@ -260,7 +261,7 @@ export async function runNewsPublish(
     alarm(`[jobs] news-publish: ${failed.length}/${memberIds.length} members not reached, their claims released — not retried by this job; a re-run of it would try them again (a fan-out error, or unreached and retryable under shouldRetryFanOut — Decision -394 item 1) for post ${post.postId} (best-effort broadcast)`);
   }
   if (inAppOnly > 0) {
-    console.info(`[jobs] news-publish: ${inAppOnly}/${memberIds.length} members reached in the app only for post ${post.postId}`);
+    getLogger().info({ component: 'news-publish', inAppOnly, members: memberIds.length, postId: post.postId }, 'members reached in the app only');
   }
   return { published: true, memberCount: memberIds.length };
 }
@@ -272,7 +273,7 @@ export async function registerNewsPublishWorker(boss: QueueClient, deps: NewsPub
     for (const job of jobs) {
       const env = job.data as JobEnvelope<NewsPublishPayload>;
       if (!env?.pariwarId || !env.payload?.postId) {
-        console.error('[jobs] news-publish: malformed job envelope — skipping', JSON.stringify({ id: job.id }));
+        getLogger().error({ component: 'jobs', id: job.id }, 'news-publish: malformed job envelope — skipping');
         continue;
       }
       await runNewsPublish(deps, env.payload, env.pariwarId);

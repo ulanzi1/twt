@@ -31,6 +31,7 @@
 
 import { assertWhatsappBodyParams, classifyDirectWaSendFailure, type WhatsappAppCache, type WhatsappMessagingHandle } from '@twt/channels';
 import { channelConfig, claim as claimDomain, cycleCalendar, ids, smsDelivery, withPariwarScope, type Db } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type JobEnvelope, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 
@@ -93,12 +94,15 @@ export const CONTACT_LADDER_WA_MAX_CHILDREN = 5_000;
 const DAILY_RUN_HOUR_IST = 10;
 
 function alarmOf(deps: Pick<ContactLadderDeps, 'onAlarm'>): (m: string) => void {
-  return deps.onAlarm ?? ((m: string): void => console.warn(m));
+  return deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
 }
 
 /** WS14 (ii) — `contact_ladder.whatsapp`, one log line per outcome / skip reason, by ids. */
 function logOutcome(outcome: string, p: ContactLadderWhatsappPayload, pariwarId: string): void {
-  console.info(`[jobs] contact-ladder-whatsapp: contact_ladder.whatsapp ${outcome} — ladder ${p.ladderId}, claim ${p.claimCaseId}, Pariwar ${pariwarId}`);
+  getLogger().info(
+    { component: 'contact-ladder-whatsapp', outcome, ladderId: p.ladderId, claimCaseId: p.claimCaseId, pariwarId },
+    'contact_ladder.whatsapp',
+  );
 }
 
 /** The SQLSTATEs of the lock / statement timeouts, walking the `.cause` chain. */
@@ -242,7 +246,10 @@ export async function runContactLadderWhatsappSweep(deps: ContactLadderWhatsappD
     if (batch.length < claimDomain.CONTACT_LADDER_WA_MAINTENANCE_BATCH) break;
   }
   for (const l of lapsed) {
-    console.info(`[jobs] contact-ladder-whatsapp: contact_ladder.whatsapp may_have_sent:lease_lapsed — send ${l.sendId}, claim ${l.claimCaseId}, Pariwar ${l.pariwarId}`);
+    getLogger().info(
+      { component: 'contact-ladder-whatsapp', outcome: 'may_have_sent:lease_lapsed', sendId: l.sendId, claimCaseId: l.claimCaseId, pariwarId: l.pariwarId },
+      'contact_ladder.whatsapp',
+    );
   }
 
   // (2) The STARTS for reports received in the last eight hours (`-370` d2) — the SAME start as the 10:00 sweep, ⛔ `advance`.
@@ -675,7 +682,7 @@ export async function registerContactLadderWhatsappWorkers(
     try {
       return await runContactLadderWhatsappSweep(deps, boss);
     } catch (err) {
-      console.error('[jobs] contact-ladder-whatsapp tick failed', err);
+      getLogger().error({ component: 'jobs', err }, 'contact-ladder-whatsapp tick failed');
       throw err;
     }
   });

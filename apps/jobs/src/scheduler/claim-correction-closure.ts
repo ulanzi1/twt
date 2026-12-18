@@ -24,6 +24,7 @@
 // rows is the staff case's escalation RECORD (`-273` §3a), through the domain.
 
 import { bindScopedDb, claim as claimDomain, cycleCalendar, ids, withPariwarScope, type Db } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type JobEnvelope, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 
@@ -69,7 +70,7 @@ export interface ClosureSweepResult {
 type EnqueueBoss = Pick<QueueClient, 'send'>;
 
 function alarmOf(deps: ClaimCorrectionReminderDeps): (m: string) => void {
-  return deps.onAlarm ?? ((m: string): void => console.warn(m));
+  return deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
 }
 
 const PLAN_TIMEOUT_SQLSTATES: ReadonlySet<string> = new Set(['55P03', '57014']);
@@ -270,7 +271,7 @@ export async function runCorrectionClosureSweep(
     pushesEnqueued,
     timedOut: timedOut.length,
   };
-  console.info('[jobs] claim-correction-closure-sweep', JSON.stringify(result));
+  getLogger().info({ component: 'jobs', result }, 'claim-correction-closure-sweep');
   return result;
 }
 
@@ -434,10 +435,10 @@ export async function registerClaimCorrectionClosureWorkers(
   await boss.work(QUEUE_NAMES.CLAIM_CORRECTION_CLOSURE_SWEEP, async (jobs: Job[]) => {
     try {
       const swept = await runCorrectionClosureSweep(deps, boss);
-      console.info('[jobs] claim-correction-closure-sweep tick', JSON.stringify({ jobs: jobs.length, ...swept }));
+      getLogger().info({ component: 'jobs', jobs: jobs.length, ...swept }, 'claim-correction-closure-sweep tick');
       return swept;
     } catch (err) {
-      console.error('[jobs] claim-correction-closure-sweep tick failed', err);
+      getLogger().error({ component: 'jobs', err }, 'claim-correction-closure-sweep tick failed');
       throw err;
     }
   });

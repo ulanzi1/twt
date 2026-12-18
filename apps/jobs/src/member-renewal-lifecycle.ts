@@ -37,6 +37,7 @@
 
 import type { RenewalReminderNudge } from '@twt/contracts';
 import { featureFlags, member } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type QueueClient, type Job } from '@twt/queue';
 import type pg from 'pg';
 
@@ -118,8 +119,9 @@ export function createJoiningFeeRequiredReader(
         try {
           opts.onError?.(key, err);
         } catch (sinkErr) {
-          console.error(
-            `[jobs] member-renewal-lifecycle: the joining_fee_required alarm sink threw for Pariwar ${key}: ${sinkErr instanceof Error ? sinkErr.message : String(sinkErr)}`,
+          getLogger().error(
+            { component: 'member-renewal-lifecycle', pariwarId: key, err: sinkErr },
+            'the joining_fee_required alarm sink threw',
           );
         }
         await client.query('ROLLBACK TO SAVEPOINT renewal_joining_fee_flag');
@@ -158,7 +160,7 @@ export async function runMemberRenewalLifecycleTick(
   boss: QueueClient,
   deps: RenewalLifecycleDeps,
 ): Promise<member.RenewalTickResult> {
-  const sink = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const sink = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   // ⭐ Code review round 2 (R7) — a throwing sink must not stop the tick's later work: the transitions are already committed, and
   // the day's reminders fire only on their exact IST day and are not retried. Every alarm goes through this guard (the fee-reader's
   // own sink guard, `createJoiningFeeRequiredReader`, stays — it is also reached directly).
@@ -166,9 +168,7 @@ export async function runMemberRenewalLifecycleTick(
     try {
       sink(m);
     } catch (sinkErr) {
-      console.error(
-        `[jobs] member-renewal-lifecycle: the alarm sink threw (${sinkErr instanceof Error ? sinkErr.message : String(sinkErr)}) while raising: ${m}`,
-      );
+      getLogger().error({ component: 'member-renewal-lifecycle', alarm: m, err: sinkErr }, 'the alarm sink threw while raising an alarm');
     }
   };
   const now = deps.now ? deps.now() : new Date();
@@ -233,9 +233,9 @@ export async function runMemberRenewalLifecycleTick(
     }
   }
 
-  console.info(
-    '[jobs] member-renewal-lifecycle',
-    JSON.stringify({
+  getLogger().info(
+    {
+      component: 'jobs',
       scanned: result.scanned,
       candidates: result.candidates,
       noAnchor: result.noAnchor.length,
@@ -250,7 +250,8 @@ export async function runMemberRenewalLifecycleTick(
       graceEntered: result.graceEntered,
       graceExpired: result.graceExpired,
       remindersDue: result.remindersDue.length,
-    }),
+    },
+    'member-renewal-lifecycle',
   );
   return result;
 }
@@ -274,9 +275,9 @@ export async function registerMemberRenewalLifecycleCron(
   await boss.work(QUEUE_NAMES.RENEWAL_REMINDER, async (jobs: Job[]) => {
     // Forward-compat no-op: log the nudge intents (NON-PII) so the seam is observable until Epic 5's
     // central dispatcher subscribes. Do NOT throw — a sink failure must not retry-storm.
-    console.info(
-      '[jobs] renewal-reminder (no-op sink — Epic 5 delivers)',
-      JSON.stringify({ nudges: jobs.length }),
+    getLogger().info(
+      { component: 'jobs', nudges: jobs.length },
+      'renewal-reminder (no-op sink — Epic 5 delivers)',
     );
     return { drained: jobs.length };
   });

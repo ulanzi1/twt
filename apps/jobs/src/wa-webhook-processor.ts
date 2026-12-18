@@ -37,6 +37,7 @@ import {
   withPariwarScope,
   type Db,
 } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type QueueClient, type Job } from '@twt/queue';
 import type pg from 'pg';
 
@@ -287,7 +288,7 @@ export async function processWebhookEvent(
   try {
     await processWebhookEventBody(deps, event, pariwarId);
   } catch (err) {
-    console.error('[jobs] wa-webhook: event processing failed unexpectedly (isolated)', err);
+    getLogger().error({ component: 'jobs', err }, 'wa-webhook: event processing failed unexpectedly (isolated)');
   }
 
   // Mark processed regardless of the above — the transition guards make replays safe; a broken sub-item, or
@@ -313,12 +314,12 @@ export async function processWebhookEvent(
 async function claimBranchOpen(deps: WaWebhookProcessorDeps, pariwarId: ids.PariwarId, value: MetaChangeValue): Promise<boolean> {
   const pnid = value.metadata?.phone_number_id;
   if (typeof pnid !== 'string' || pnid.trim() === '') {
-    console.warn('[jobs] wa-webhook: claim branch skipped — the change carries no metadata.phone_number_id');
+    getLogger().warn({ component: 'jobs' }, 'wa-webhook: claim branch skipped — the change carries no metadata.phone_number_id');
     return false;
   }
   const wa = await withPariwarScope(deps.pool, pariwarId, (db: Db) => channelConfig.getWaConfig(db, pariwarId));
   if (wa === null || (wa.phoneNumberId?.trim() ?? '') !== pnid.trim()) {
-    console.warn(`[jobs] wa-webhook: claim branch skipped — the change's phone_number_id is not Pariwar ${pariwarId}'s configured WhatsApp number`);
+    getLogger().warn({ component: 'wa-webhook', pariwarId }, "claim branch skipped — the change's phone_number_id is not the Pariwar's configured WhatsApp number");
     return false;
   }
   return true;
@@ -354,11 +355,11 @@ async function processWebhookEventBody(
               if (hash !== null) await recordClaimContactWaStop(deps.pool, { pariwarId, recipientNumberHash: hash, inboundEventId: event.eventId });
             }
           } catch (err) {
-            console.error('[jobs] wa-webhook: claim-contact STOP failed to record (isolated)', err);
+            getLogger().error({ component: 'jobs', err }, 'wa-webhook: claim-contact STOP failed to record (isolated)');
             // Round 2 (P4, I8 / I10 — ⛔ silent): the drain marks an event processed AT CLAIM (at-most-once — F8), so ⛔ retry
             // reaches this STOP again; the claimant stays eligible for claim WhatsApp until someone acts. Ids only.
             try {
-              (deps.onAlarm ?? ((m: string): void => console.warn(m)))(
+              (deps.onAlarm ?? ((m: string): void => getLogger().warn(m)))(
                 `[jobs] wa-webhook: contact_ladder.stop_unrecorded — a claim-contact STOP in Pariwar ${pariwarId} (inbound event ` +
                   `${event.eventId}) could not be recorded and will ⛔ be retried; that number can still receive claim WhatsApp`,
               );
@@ -369,7 +370,7 @@ async function processWebhookEventBody(
         }
         const blindIndex = await memberMobileBlindIndex(from, deps.enc);
         if (blindIndex === null) {
-          console.warn('[jobs] wa-webhook: inbound from a non-Indian-mobile msisdn — ignored');
+          getLogger().warn({ component: 'jobs' }, 'wa-webhook: inbound from a non-Indian-mobile msisdn — ignored');
           continue;
         }
 
@@ -395,7 +396,7 @@ async function processWebhookEventBody(
         });
         if (!pending) {
           // Mismatch (number not on file, or phrase not matching any PENDING) — logged, no state change.
-          console.warn('[jobs] wa-webhook: inbound phrase matched no PENDING opt-in — surfaced for confirmation');
+          getLogger().warn({ component: 'jobs' }, 'wa-webhook: inbound phrase matched no PENDING opt-in — surfaced for confirmation');
           continue;
         }
 
@@ -446,7 +447,7 @@ async function processWebhookEventBody(
           throw err;
         }
       } catch (err) {
-        console.error('[jobs] wa-webhook: inbound-message processing failed (isolated)', err);
+        getLogger().error({ component: 'jobs', err }, 'wa-webhook: inbound-message processing failed (isolated)');
         // Story 5.12 (LY6; I3) — a STOP whose member half faulted BEFORE the per-member loop (the blind index, the member
         // listing) is ⛔ silent: the drain is at-most-once (F10a), so ⛔ retry reaches it. Ids only (I7) — the claim half
         // may already have recorded its stop, so the text names the member opt-in only.
@@ -522,7 +523,7 @@ async function processWebhookEventBody(
           });
         }
       } catch (err) {
-        console.error('[jobs] wa-webhook: status-callback processing failed (isolated)', err);
+        getLogger().error({ component: 'jobs', err }, 'wa-webhook: status-callback processing failed (isolated)');
       }
     }
   }
@@ -531,7 +532,7 @@ async function processWebhookEventBody(
 /** The alarm sink (ids only — I7); a sink's own fault never costs the caller anything. */
 function raiseAlarm(deps: WaWebhookProcessorDeps, message: string): void {
   try {
-    (deps.onAlarm ?? ((m: string): void => console.warn(m)))(message);
+    (deps.onAlarm ?? ((m: string): void => getLogger().warn(m)))(message);
   } catch {
     // ⛔ An alarm sink's own fault must never cost a member their STOP.
   }
@@ -620,7 +621,7 @@ async function endMemberYesOnStop(deps: WaWebhookProcessorDeps, pariwarId: ids.P
       });
       return;
     } catch (err) {
-      console.error(`[jobs] wa-webhook: member STOP attempt ${attempt} failed (isolated)`, err);
+      getLogger().error({ component: 'wa-webhook', attempt, err }, 'member STOP attempt failed (isolated)');
     }
   }
   raiseAlarm(
@@ -646,7 +647,7 @@ export async function runWaOptInExpirySweep(deps: WaWebhookProcessorDeps): Promi
       await expireOptIn(deps, row);
       expiredPending += 1;
     } catch (err) {
-      console.error('[jobs] wa-webhook: stale-PENDING expiry failed (isolated)', err);
+      getLogger().error({ component: 'jobs', err }, 'wa-webhook: stale-PENDING expiry failed (isolated)');
     }
   }
   return { expiredPending };
@@ -692,7 +693,7 @@ export async function runWaWebhookProcessorTick(
   // wamid would miss and a block code would REVOKE the member's opt-in (I7) — silently. Refuse BEFORE any event is claimed (⛔
   // marked processed) — ⛔ a fall-through to the member path (6.37c's `canReadAcrossPariwars` guard; roster Row 26).
   if (!(await smsDelivery.canReadAcrossPariwars(deps.pool))) {
-    console.warn('[jobs] wa-webhook: REFUSED — the pool role cannot read across Pariwars (roster Row 26); ⛔ event claimed');
+    getLogger().warn({ component: 'jobs' }, 'wa-webhook: REFUSED — the pool role cannot read across Pariwars (roster Row 26); ⛔ event claimed');
     return { drained: 0, expiredPending: 0, refused: true };
   }
   const events = await waOptIn.claimUnprocessedWebhookEvents(deps.db, DRAIN_BATCH);
@@ -706,12 +707,12 @@ export async function runWaWebhookProcessorTick(
     } catch (err) {
       // A truly-unexpected failure (outside the per-item guards) — log; the event stays unprocessed and
       // retries next tick. Never rethrow into the drain loop.
-      console.error('[jobs] wa-webhook: event drain failed (isolated)', err);
+      getLogger().error({ component: 'jobs', err }, 'wa-webhook: event drain failed (isolated)');
     }
   }
   const sweep = await runWaOptInExpirySweep(deps);
   const summary = { drained: events.length, ...sweep };
-  console.info('[jobs] wa-webhook-processor', JSON.stringify(summary));
+  getLogger().info({ component: 'jobs', summary }, 'wa-webhook-processor');
   return summary;
 }
 
@@ -734,7 +735,7 @@ export async function registerWaWebhookProcessorCron(
       const result = await runWaWebhookProcessorTick(deps);
       return { jobs: jobs.length, ...result };
     } catch (err) {
-      console.error('[jobs] wa-webhook-processor failed', err);
+      getLogger().error({ component: 'jobs', err }, 'wa-webhook-processor failed');
       throw err;
     }
   });

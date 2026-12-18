@@ -12,8 +12,9 @@ import { DEFAULT_POOL_CONNECTION_TIMEOUT_MS, canonicalJsonStringify, encryption,
 import { SMS_GATEWAY_TIMEOUT_MS, type SmsAppClient } from '@twt/channels';
 import { QUEUE_NAMES } from '@twt/queue';
 import type pg from 'pg';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import { captureLogs } from './_captured-logs.js';
 import { ALERT_SMS_FINALISE_BACKOFF_MS } from '../src/scheduler/alert-sms-send.js';
 import { CORRECTION_SEND_TIMEOUT_MS, type ClaimCorrectionSmsResult } from '../src/scheduler/claim-dlt-sms-send.js';
 import { buildJobsEncryptionDeps } from '../src/deps.js';
@@ -400,13 +401,15 @@ describe('AC7 — one successful attempt, in order', () => {
   it('a failed audit write: ⛔ decrypt, ⛔ gateway, back to `due` (`api_unavailable:audit`)', async () => {
     const row = await seed();
     h.faults.audit = new Error('audit log down');
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const logs = captureLogs();
+    onTestFinished(() => logs.restore());
     await runFieldWorkerCodeSmsTick(deps().deps);
     expect(entries('gateway')).toEqual([]);
     expect(entries('audit')).toEqual([]);
     expect(entries('release')).toEqual(['release']);
     expect(h.rows.find((r) => r.sendId === row.sendId)).toMatchObject({ detail: 'api_unavailable:audit' });
-    expect(spy.mock.calls.flat().join(' ')).not.toContain('audit log down');
+    expect(logs.text()).not.toContain('audit log down');
+    expect(logs.at('error').length).toBeGreaterThan(0); // non-vacuity: the failure WAS logged
   });
 
   it('⭐ a send failure writes ⛔ `_rolled_back`: the decrypt succeeded', async () => {
@@ -565,14 +568,15 @@ describe('the Outcomes table', () => {
   it('⭐ AC4 (l) — a database fault in the read goes back to `due` (`api_unavailable:db`): its NAME and the send id are logged, ⛔ its message', async () => {
     const row = await seed();
     h.faults.read = new Error('connection to 10.0.0.1 failed');
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const logs = captureLogs();
+    onTestFinished(() => logs.restore());
     await runFieldWorkerCodeSmsTick(deps().deps);
     expect(h.rows.find((r) => r.sendId === row.sendId)).toMatchObject({ detail: 'api_unavailable:db' });
     expect(entries('release')).toEqual(['release']);
-    const logged = spy.mock.calls.flat().join(' ');
+    const logged = logs.at('error').map((l) => JSON.stringify(l)).join(' ');
     expect(logged).toContain(row.sendId);
     expect(logged).toContain('Error');
-    expect(logged).not.toContain('10.0.0.1');
+    expect(logs.text()).not.toContain('10.0.0.1');
   });
 
   it('no worker row, and no code row for an `active` worker, end `no_code`, alarmed, ⛔ audit, and the next row runs', async () => {
@@ -753,7 +757,8 @@ describe('AC4 (h), (m) — the loop', () => {
     const row = await seed();
     const later = await seed();
     h.faults.renderThrows = true;
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const logs = captureLogs();
+    onTestFinished(() => logs.restore());
     const { deps: d, alarms } = deps();
     await expect(runFieldWorkerCodeSmsTick(d)).resolves.toMatchObject({ claimed: 1 });
     expect(row.outcome).toBe('attempting');
@@ -761,9 +766,9 @@ describe('AC4 (h), (m) — the loop', () => {
     expect(entries('audit')).toEqual([]);
     expect(entries('gateway')).toEqual([]);
     expect(alarms).toEqual([]);
-    const logged = spy.mock.calls.flat().join(' ');
+    const logged = logs.at('error').map((l) => JSON.stringify(l)).join(' ');
     expect(logged).toContain(row.sendId);
-    expect(logged).not.toContain('a missing copy key');
+    expect(logs.text()).not.toContain('a missing copy key');
   });
 
   it('a throw from the send (a bad CRQID) is the same crash: the row stays `attempting`, the tick resolves', async () => {
@@ -1212,6 +1217,9 @@ describe('AC8 — nothing leaks', () => {
     for (const m of ['log', 'info', 'warn', 'error', 'debug'] as const) {
       vi.spyOn(console, m).mockImplementation((...a: unknown[]) => void captured.push(a));
     }
+    // Story 14.7a: the sweep logs through the process logger (⛔ console) — its WRITTEN lines join the sweep.
+    const logs = captureLogs();
+    onTestFinished(() => logs.restore());
     const seeded = await seed();
     const override = await arrange(seeded);
     const { deps: d, alarms } = deps(override ?? {});
@@ -1221,7 +1229,7 @@ describe('AC8 — nothing leaks', () => {
     });
     // The fake's own columns for the worker's sealed mobile and code row are not the send row's: blanked, the rest is asserted.
     const rows = h.rows.map((r) => ({ ...r, mobileCiphertext: '', code: '' }));
-    const out = everything({ captured, alarms, audit: h.auditLines, rows, thrown: String(thrown) });
+    const out = everything({ captured, logged: logs.raw(), alarms, audit: h.auditLines, rows, thrown: String(thrown) });
     expect(out).not.toContain(CODE);
     expect(out).not.toContain(MOBILE);
     expect(out).not.toContain(MOBILE.slice(1));
@@ -1305,7 +1313,8 @@ describe('AC5 — the sweep has no write path to a worker’s state or the event
     const modules = [...source.matchAll(/^import\b[^;]*?from\s*['"]([^'"]+)['"]\s*;/gm)].map((m) => m[1]!);
     expect(source.match(/^import\b/gm) ?? [], 'every import statement has a `from`').toHaveLength(modules.length);
     expect(modules.sort()).toEqual(
-      ['node:crypto', '@twt/domain', '@twt/queue', './alert-sms-send.js', './claim-dlt-sms-send.js', './field-worker-code-sms-templates.js'].sort(),
+      // Story 14.7a: `@twt/logger` (the process logger — a write path to log lines only, ⛔ to a worker's state or the event log).
+      ['node:crypto', '@twt/domain', '@twt/logger', '@twt/queue', './alert-sms-send.js', './claim-dlt-sms-send.js', './field-worker-code-sms-templates.js'].sort(),
     );
     expect(body).not.toMatch(/\bimport\s*\(|\brequire\s*\(|\bcreateRequire\b/);
     expect(source).not.toMatch(/^export\b[^;]*?\bfrom\s*['"]/m);

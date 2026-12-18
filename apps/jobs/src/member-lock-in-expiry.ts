@@ -21,6 +21,7 @@
 // ⛔ Logic here. ⛔ A feature flag (DL5 A — go-live is roster Row 66).
 
 import { member } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 
@@ -79,7 +80,7 @@ function sample(idsList: readonly string[]): string {
  * the SCAN propagates (the job fails; the next hourly tick runs anyway — ⛔ retry); a candidate's failure never does.
  */
 export async function runMemberLockInExpiryTick(deps: LockInExpiryDeps): Promise<member.LockInExpiryTickResult> {
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const now = deps.now ? deps.now() : new Date();
   const result = await member.runLockInExpiryTick(deps.pool, now, {
     budgetMs: deps.budgetMs ?? LOCK_IN_EXPIRY_BUDGET_MS,
@@ -116,9 +117,9 @@ export async function runMemberLockInExpiryTick(deps: LockInExpiryDeps): Promise
     );
   }
 
-  console.info(
-    '[jobs] member-lock-in-expiry',
-    JSON.stringify({
+  getLogger().info(
+    {
+      component: 'jobs',
       candidates: result.candidates,
       expiredActive: result.expiredActive.length,
       expiredPendingValid: result.expiredPendingValid.length,
@@ -127,7 +128,8 @@ export async function runMemberLockInExpiryTick(deps: LockInExpiryDeps): Promise
       skippedLockTimeout: result.skippedLockTimeout.length,
       failed: result.failed.length,
       unprocessed: result.unprocessed.length,
-    }),
+    },
+    'member-lock-in-expiry',
   );
   return result;
 }

@@ -16,6 +16,8 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QUEUE_NAMES } from '@twt/queue';
 
+import { captureLogs } from './_captured-logs.js';
+
 const listCycleBindingCandidates = vi.fn();
 const getCycleFreezeCommittedAt = vi.fn();
 const resolvePoolIdentity = vi.fn();
@@ -2667,7 +2669,7 @@ describe('Story 14.2 — the disaster framing is stamped at enqueue, read from t
     listCycleBindingCandidates.mockResolvedValue([candidate(POOL_A, 0, [M1, M2]), candidate(POOL_B, 1, [M3])]);
     const send = vi.fn().mockResolvedValue(undefined);
     const insert = vi.fn().mockResolvedValue(null);
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const logs = captureLogs();
     try {
       const onAlarm = vi.fn(() => {
         throw new Error('pager down');
@@ -2675,49 +2677,50 @@ describe('Story 14.2 — the disaster framing is stamped at enqueue, read from t
       await runContributionNotifyParent(deps({ onAlarm }), { send, insert } as never, envelope({ alertId: ALERT, cycleId: CYCLE, timeCritical: false }));
       expect(onAlarm).toHaveBeenCalledTimes(1);
       expect(jobsOf(send, insert)).toHaveLength(2);
-      expect(warn).toHaveBeenCalledTimes(1);
-      expect(String(warn.mock.calls[0]![0])).toContain('pager down');
+      expect(logs.at('warn')).toHaveLength(1);
+      expect(JSON.stringify(logs.at('warn')[0])).toContain('pager down');
     } finally {
-      warn.mockRestore();
+      logs.restore();
     }
   });
 
   it('the parent’s info line carries the framing it stamped (`true` and `false`)', async () => {
-    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const logs = captureLogs();
     try {
-      const lineOf = () => info.mock.calls.find((c) => c[0] === '[jobs] contribution-notify-parent')![1] as string;
+      const lineOf = () => logs.at('info').find((l) => l.msg === 'contribution-notify-parent')!;
       await runParent(true, false);
-      expect(JSON.parse(lineOf())).toMatchObject({ alertId: ALERT, disasterFraming: true });
-      info.mockClear();
+      expect(lineOf()).toMatchObject({ alertId: ALERT, disasterFraming: true });
+      logs.clear();
       await runParent(false, false);
-      expect(JSON.parse(lineOf())).toMatchObject({ alertId: ALERT, disasterFraming: false });
+      expect(lineOf()).toMatchObject({ alertId: ALERT, disasterFraming: false });
     } finally {
-      info.mockRestore();
+      logs.restore();
     }
   });
 
   it('the sweep logs one `deadline-reminder-framed` line per alert SENT in the gentler words, and its tick line counts them (1 with a window, 0 without)', async () => {
-    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const logs = captureLogs();
     try {
-      const framed = () => info.mock.calls.filter((c) => c[0] === '[jobs] deadline-reminder-framed').map((c) => JSON.parse(c[1] as string) as Record<string, unknown>);
-      const tick = () => JSON.parse(info.mock.calls.find((c) => c[0] === '[jobs] deadline-reminder-sweep')![1] as string) as Record<string, unknown>;
+      const framed = () =>
+        logs.at('info').filter((l) => l.msg === 'deadline-reminder-framed').map(({ alertId, cycleDay, pools }) => ({ alertId, cycleDay, pools }));
+      const tick = () => logs.at('info').find((l) => l.msg === 'deadline-reminder-sweep')!;
       await runSweep(true, '2026-07-14T00:00:00.000Z');
       expect(framed()).toEqual([{ alertId: ALERT, cycleDay: 13, pools: 2 }]);
       expect(tick()).toMatchObject({ scanned: 1, disasterFramedAlerts: 1 });
-      info.mockClear();
+      logs.clear();
       await runSweep(false, '2026-07-14T00:00:00.000Z');
       expect(framed()).toEqual([]);
       expect(tick()).toMatchObject({ scanned: 1, disasterFramedAlerts: 0 });
     } finally {
-      info.mockRestore();
+      logs.restore();
     }
   });
 
   it('⛔ an alert with a window but NOTHING enqueued is not counted as framed (no candidates; every enqueue failing)', async () => {
-    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const logs = captureLogs();
     const alarms = vi.fn();
     try {
-      const tick = () => JSON.parse(info.mock.calls.find((c) => c[0] === '[jobs] deadline-reminder-sweep')![1] as string) as Record<string, unknown>;
+      const tick = () => logs.at('info').find((l) => l.msg === 'deadline-reminder-sweep')!;
       resolveReminderFraming.mockResolvedValue(true);
       getCycleFreezeCommittedAt.mockResolvedValue(new Date('2026-07-01T00:00:00.000Z'));
       const sweep = (send: ReturnType<typeof vi.fn>) =>
@@ -2728,14 +2731,14 @@ describe('Story 14.2 — the disaster framing is stamped at enqueue, read from t
       listCycleBindingCandidates.mockResolvedValue([]); // no pools at all
       await sweep(vi.fn().mockResolvedValue(undefined));
       expect(tick()).toMatchObject({ scanned: 1, disasterFramedAlerts: 0 });
-      info.mockClear();
+      logs.clear();
       listCycleBindingCandidates.mockResolvedValue([candidate(POOL_A, 0, [M1])]);
       await sweep(vi.fn().mockRejectedValue(new Error('queue down'))); // every enqueue fails (caught per pool)
       expect(alarms).toHaveBeenCalled(); // the control: the failure really happened
       expect(tick()).toMatchObject({ scanned: 1, disasterFramedAlerts: 0 });
-      expect(info.mock.calls.some((c) => c[0] === '[jobs] deadline-reminder-framed')).toBe(false);
+      expect(logs.at('info').some((l) => l.msg === 'deadline-reminder-framed')).toBe(false);
     } finally {
-      info.mockRestore();
+      logs.restore();
     }
   });
 

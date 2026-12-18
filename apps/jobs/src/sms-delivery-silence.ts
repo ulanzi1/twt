@@ -19,6 +19,7 @@
 // roster Row 33 (e0) it is ⛔ evidence that codes were delivered and feeds ⛔ alarm (the OTP production gates).
 
 import { smsDelivery } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 
@@ -49,8 +50,8 @@ export interface SmsDeliverySilenceSummary {
 /** The worker body — the silence count (alarmed when > 0) and the login-code line. */
 export async function runSmsDeliverySilenceCheck(deps: SmsDeliverySilenceDeps): Promise<SmsDeliverySilenceSummary> {
   const now = (deps.now ?? (() => new Date()))();
-  const alarm = deps.onAlarm ?? ((m: string): void => console.warn(m));
-  const log = deps.log ?? ((m: string): void => console.info(m));
+  const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
+  const log = deps.log ?? ((m: string): void => getLogger().info(m));
   // Code review round 2 — under an RLS-bound role (roster Row 26) every silence count is a silent 0: refuse it loudly instead.
   // (The login-code count reads only the GLOBAL inbox, so it is still read under such a role.)
   const crossTenant = await smsDelivery.canReadAcrossPariwars(deps.pool);
@@ -93,7 +94,7 @@ export async function registerSmsDeliverySilenceCron(
       const summary = await runSmsDeliverySilenceCheck(deps);
       return { jobs: jobs.length, silentTotal: summary.silentTotal };
     } catch (err) {
-      console.error('[jobs] sms-delivery-silence failed', errorClass(err)); // ⛔ the message (it can quote a value)
+      getLogger().error({ component: 'jobs', errorClass: errorClass(err) }, 'sms-delivery-silence failed'); // ⛔ the message (it can quote a value)
       throw err;
     }
   });

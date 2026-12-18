@@ -6,6 +6,7 @@
 >
 > **2026-12-17 — SENT** to the Panel by BigDev (*"note sent"*). ⚠ The channel, the time, and whether the text sent equals this file at `b1cf758d` (its only committed version) are NOT recorded. Awaiting ruling. Every line below is kept unedited as the question as put.
 > **2026-12-17 — RULED** — [`2026-12-17-604`](../../.decision-log.md#decision-2026-12-17-604) (Trustee-ratified, Dhiraj Rahul + Kalpana Bharti, relayed by BigDev): **Q1 A, Q2 A** — ADR-0048–0051 signed off; Row 12 closed. ⚠ The channel and the time of the ruling are NOT recorded. "Awaiting ruling" above is kept as written; the ruling is in the block below.
+> **2026-12-18 — later rulings** (code review round 2): Item 1 A (`-604` item 1) was SUPERSEDED by [`2026-12-18-606`](../../.decision-log.md#decision-2026-12-18-606) item 1 — ADR-0048–0051 went back under trustee review — and they were signed again by [`2026-12-18-607`](../../.decision-log.md#decision-2026-12-18-607) (the re-send note `trustee-panel-routing-note-2026-12-18-14-7-resend-four-documents.md`, Question 2 A); ADR-0048 (a) item 3 is WITHDRAWN (`-607` item 3). Item 2 A (Row 12 closed) stands. The RULED block below is the record of 2026-12-17.
 
 ## §0 — THE GATE: is this the Panel's decision at all?
 

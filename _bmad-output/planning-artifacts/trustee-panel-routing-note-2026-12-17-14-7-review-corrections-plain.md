@@ -6,6 +6,8 @@
 > Review finding ids D1, D2, D3 in the story file are these three items, in the order D2, D3, D1.
 > ([[feedback_shown_to_panel_means_sent]]; [[feedback_supersede_never_reinterpret]])
 > **2026-12-18 — ANSWERED** (`-606`): *"Q1 B,  Q2 B , keep 1,3,4 , we don't need lawyer for engineering work. Q3 A"*. Whether THIS version reached the trustees (it was marked *"Written, NOT sent"* above) is ⛔ recorded — the answer reads the same against either version. See the ✅ block below.
+> **2026-12-18 — the owed re-send was SENT and RULED** ([`2026-12-18-607`](../../.decision-log.md#decision-2026-12-18-607), *"Q1 A, Q2 A, Q3 A"*): ADR-0048–0051 `ratified` again; the withdrawal document (Annex 1) signed — ADR-0048 (a) item 3 withdrawn; a replacement of the website-protection company (Cloudflare) still needs the lawyer's view and the Panel's ruling. Nothing owed by this note remains.
+> ⚠ **2026-12-18 (code review round 2) — the EVIDENCE line *"returns line 76"*:** at this file's own commit (`5c07d8ac`) the sentence was at line **78** of the sign-off note; it was at **58** in `b1cf758d` (the version sent) and at 76 at `a63271a2`. The sentence is the same; only its line moved.
 
 ## §0 — Is this the Panel's to decide?
 

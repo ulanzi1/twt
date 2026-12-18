@@ -7,6 +7,7 @@
 > **2026-12-17 — SENT** to the Panel by BigDev (*"note sent"*). ⚠ The channel, the time, and whether the text sent equals this file at `a63271a2` (its only committed version) are NOT recorded — the same gap Item 1 of this note is about. NOT ruled: Items 1–3 stay OPEN until the Panel answers. Every line below is kept unedited as the question as put.
 > **2026-12-17 — a plainer version of these same three questions was written** (`trustee-panel-routing-note-2026-12-17-14-7-review-corrections-plain.md`, simple words and examples; BigDev: the Panel found this note hard to follow). WRITTEN, NOT sent. This note's body is kept as sent.
 > **2026-12-18 — RULED** (`-606`): *"Q1 B,  Q2 B , keep 1,3,4 , we don't need lawyer for engineering work. Q3 A"* — see the ✅ block below. Which version the trustees read is ⛔ recorded.
+> **2026-12-18 — the owed re-send was SENT and RULED** ([`2026-12-18-607`](../../.decision-log.md#decision-2026-12-18-607), *"Q1 A, Q2 A, Q3 A"*): ADR-0048–0051 `ratified` again; the withdrawal document (Annex 1) signed — ADR-0048 (a) item 3 withdrawn; a replacement of the website-protection company (Cloudflare) still needs the lawyer's view and the Panel's ruling. Nothing owed by this note remains.
 
 ## §0 — THE GATE: is this the Panel's decision at all?
 

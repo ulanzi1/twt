@@ -129,7 +129,9 @@ export function createLogStepUpDelivery(opts: { revealForDev: boolean }): StepUp
           intent: delivery.intent,
           ...(delivery.template !== undefined ? { template: delivery.template } : {}),
           note: 'real SMS-DLT delivery is Story 5.9 — this is a dev/admin stub',
-          // `devCode` is deliberately OUTSIDE the censor list: `revealForDev` is false in production (Story 14.7a).
+          // `devCode` is deliberately OUTSIDE the censor list: `revealForDev` is false in production (Story 14.7a;
+          // pinned by `tests/unit/api-logger.test.ts`). ⚠ RE-EXAMINE when a non-production environment is deployed on the
+          // logged host — the Cloud Logging sink keeps this line 30 days (deferred-work 14.7a-CR1-W4).
           ...(opts.revealForDev ? { devCode: delivery.code } : {}),
         },
         'step-up code would be sent (stub)',

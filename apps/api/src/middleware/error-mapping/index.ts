@@ -155,7 +155,7 @@ export function errorMappingHandler(
   request: FastifyRequest,
   reply: FastifyReply,
 ): void {
-  const requestId = request.requestContext?.traceId ?? 'unknown';
+  const requestId = request.requestContext?.traceId ?? request.id; // the id the logger bound (CR1-P13)
 
   // (1) Zod request-validation failure surfaced by fastify-type-provider-zod.
   if (hasZodFastifySchemaValidationErrors(error)) {

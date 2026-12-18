@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   captureLogger,
   createLogger,
+  currentLogContext,
   getLogger,
   runWithLogContext,
   setProcessLogger,
@@ -124,6 +125,24 @@ describe('the context mixin (DL2 / DL3 / TR5)', () => {
     expect(inside).toMatchObject({ queue: 'q-1', jobId: 'j-1' });
     expect(after).not.toHaveProperty('queue');
     expect(after).not.toHaveProperty('jobId');
+  });
+
+  it('a context key named like a line field is renamed data_<key> — ⛔ a second `severity` (CR1-P5)', () => {
+    const cap = captureLogger();
+    runWithLogContext({ severity: 'DEBUG', level: 'x', queue: 'q-r' }, () => {
+      cap.logger.error('x');
+    });
+    const raw = cap.raw()[0] ?? '';
+    expect(raw.match(/"severity"/g)).toHaveLength(1);
+    expect(raw.match(/"level"/g)).toHaveLength(1);
+    expect(JSON.parse(raw)).toMatchObject({ severity: 'ERROR', queue: 'q-r', data_severity: 'DEBUG', data_level: 'x' });
+  });
+
+  it('a nested run with an explicit undefined keeps the outer value (CR1-P8)', () => {
+    const seen = runWithLogContext({ traceId: 'outer', jobId: 'o' }, () =>
+      runWithLogContext({ traceId: undefined, jobId: 'i' }, () => currentLogContext()),
+    );
+    expect(seen).toMatchObject({ traceId: 'outer', jobId: 'i' });
   });
 
   it('a merge-object key wins over the context and is written once', () => {

@@ -52,7 +52,7 @@ export type DefinitionRead =
 
 /** R8 — an ops alarm, ids only (⛔ question text). The signal is the action name. */
 export function questionnaireAlarm(action: string, ids: Readonly<Record<string, string | null>>): void {
-  getLogger().error({ component: 'alarm', action, ...ids }, action);
+  getLogger().error({ ...ids, component: 'alarm', action }, action);
 }
 
 async function readRow(db: Db, versionId: string): Promise<VersionRowForParse | null> {

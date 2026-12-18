@@ -327,15 +327,12 @@ describe.skipIf(!hasDatabase)('Story 6.33 — the chain writer (live DB)', { tim
     const bad = 1_200_000 + Math.floor(Math.random() * 99_999);
     g = await asGlobal(client);
     await insertRaw(client, PEER_MESH_QUESTIONNAIRE_V4, bad, b, { definition: { kind: 'peer_mesh', versionId: `peer_mesh.v${bad}`, version: bad, junk: true } });
-    try {
-      expect(await code(client, base(`peer_mesh.v${bad}`))).toBe('questionnaire.base_invalid');
-      g = await asGlobal(client);
-      expect(
-        await code(client, () => directVersion(g, { ...SA, kind: 'peer_mesh', targetPariwarId: b, baseVersionId: `peer_mesh.v${bad}`, pages: draft(), reason: 'r', ...TICKS, acknowledgeBaseMoved: true })),
-      ).toBe('questionnaire.base_invalid');
-    } finally {
-      // Story 14.7a: the R8 alarm is a process-logger line now (silent under test) — ⛔ console to silence.
-    }
+    // Story 14.7a: the R8 alarm is a process-logger line now (silent under test) — ⛔ console to silence.
+    expect(await code(client, base(`peer_mesh.v${bad}`))).toBe('questionnaire.base_invalid');
+    g = await asGlobal(client);
+    expect(
+      await code(client, () => directVersion(g, { ...SA, kind: 'peer_mesh', targetPariwarId: b, baseVersionId: `peer_mesh.v${bad}`, pages: draft(), reason: 'r', ...TICKS, acknowledgeBaseMoved: true })),
+    ).toBe('questionnaire.base_invalid');
   });
 
   it('review RV20 — the version list caps PER KIND: a busy kind ⛔ pushes the other out of the list', async () => {

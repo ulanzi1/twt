@@ -75,15 +75,44 @@ describe('createDb', () => {
     const original = process.env['DRIZZLE_LOG_QUERIES'];
     process.env['DRIZZLE_LOG_QUERIES'] = '1';
     drizzleSpy.mockClear();
+    try {
+      const { createDb } = await import('../src/db');
+      createDb(CONN);
 
+      const logger = (drizzleSpy.mock.calls[0]?.[1] as { logger?: unknown } | undefined)?.logger;
+      expect(logger).toMatchObject({ logQuery: expect.any(Function) });
+    } finally {
+      // ⭐ In `finally` (CR1-P19): a failing assertion must not leak the variable into the next test.
+      if (original === undefined) delete process.env['DRIZZLE_LOG_QUERIES'];
+      else process.env['DRIZZLE_LOG_QUERIES'] = original;
+    }
+  });
+
+  it('`logger: true` is the SAME text-only logger — ⛔ Drizzle\'s default console logger (it prints bound params); `false` is off (CR1-P15)', async () => {
     const { createDb } = await import('../src/db');
-    createDb(CONN);
+    drizzleSpy.mockClear();
+    createDb(CONN, { logger: true });
+    createDb(CONN, { logger: false });
+    expect((drizzleSpy.mock.calls[0]?.[1] as { logger?: unknown }).logger).toMatchObject({ logQuery: expect.any(Function) });
+    expect((drizzleSpy.mock.calls[1]?.[1] as { logger?: unknown }).logger).toBe(false);
+  });
 
-    const logger = (drizzleSpy.mock.calls[0]?.[1] as { logger?: unknown } | undefined)?.logger;
-    expect(logger).toMatchObject({ logQuery: expect.any(Function) });
-
-    if (original === undefined) delete process.env['DRIZZLE_LOG_QUERIES'];
-    else process.env['DRIZZLE_LOG_QUERIES'] = original;
+  it('a production refusal is case-insensitive and happens BEFORE the pool exists (CR1-P15)', async () => {
+    const { createDb, drizzleQueryLogger } = await import('../src/db');
+    expect(() => drizzleQueryLogger({ DRIZZLE_LOG_QUERIES: '1', NODE_ENV: 'Production' })).toThrow(/refused in production/);
+    const original = { q: process.env['DRIZZLE_LOG_QUERIES'], n: process.env['NODE_ENV'] };
+    process.env['DRIZZLE_LOG_QUERIES'] = '1';
+    process.env['NODE_ENV'] = 'production';
+    poolCtorSpy.mockClear();
+    try {
+      expect(() => createDb(CONN)).toThrow(/refused in production/);
+      expect(poolCtorSpy).not.toHaveBeenCalled();
+    } finally {
+      for (const [k, v] of [['DRIZZLE_LOG_QUERIES', original.q], ['NODE_ENV', original.n]] as const) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
   });
 
   it('DRIZZLE_LOG_QUERIES=1: the query TEXT is logged, ⛔ its params; refused in production; unset ⇒ off (Story 14.7a, G8)', async () => {

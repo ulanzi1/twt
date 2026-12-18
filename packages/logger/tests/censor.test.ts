@@ -10,6 +10,7 @@ import {
   CENSOR_STORED_FORM_STEMS,
   censorLogObject,
   isCensoredKey,
+  MAX_NODES,
   REDACTED,
 } from '../src/index.js';
 
@@ -61,6 +62,9 @@ describe('censor — every listed key at every position (AC6)', () => {
     // An Error's own `name` IS its type — so for the `name` key the planted cause is a plain object.
     const inner = key === 'name' ? { [key]: s('cause-obj') } : Object.assign(new Error('inner'), { [key]: s('cause-prop') });
     cap.logger.error({ err: new Error('outer', { cause: inner }) }, 'cause');
+    // CR1-P7: the `Error` cause above is dropped by the serializer whatever the censor does — a PLAIN-object cause is the
+    // leg that fails with the censor deleted.
+    cap.logger.error({ err: new Error('outer-plain', { cause: { [key]: s('cause-plain') } }) }, 'plain cause');
     cap.logger.error({ nested: { [key]: s('nested-obj'), deeper: new Error('x') } }, 'nested');
     // Stored forms too.
     cap.logger.info({ [`${key}Hash`]: s('hash'), [`${key}_ciphertext`]: s('ct'), [`${key}BlindIndex`]: s('bi') }, 'stored');
@@ -68,7 +72,7 @@ describe('censor — every listed key at every position (AC6)', () => {
     const written = cap.text();
     expect(written).not.toContain(`SENTINEL-`);
     expect(written).toContain(REDACTED);
-    expect(cap.lines()).toHaveLength(10);
+    expect(cap.lines()).toHaveLength(11);
   });
 
   it.each(CENSOR_STORED_FORM_STEMS)('stored-form-only stem %s: stored form censored, bare key kept', (stem) => {
@@ -192,5 +196,125 @@ describe('the err serializer (AC6 / D5)', () => {
       message: 'outer',
       cause: { type: 'DrizzleQueryError', code: '23505' },
     });
+  });
+});
+
+// ─── Review 14.7a CR1 ─────────────────────────────────────────────────────────────────────────────────────────
+
+describe('req / res without a serializer (CR1-P1)', () => {
+  class FakeRequest {
+    readonly url = '/x';
+  }
+
+  it('a PLAIN object under req / res is censored; a class instance (a Fastify Request / Reply) is left to its serializer', () => {
+    const cap = captureLogger();
+    cap.logger.warn(
+      {
+        req: { method: 'GET', body: { mobile: 'SENTINEL-req' }, headers: { authorization: 'SENTINEL-auth' } },
+        res: { statusCode: 200, body: { email: 'SENTINEL-res' } },
+      },
+      'plain',
+    );
+    cap.logger.info({ req: new FakeRequest() }, 'instance');
+    expect(cap.text()).not.toContain('SENTINEL-');
+    expect(cap.text()).toContain(REDACTED);
+    const [plain, instance] = cap.lines();
+    expect(plain?.['req']).toMatchObject({ method: 'GET' }); // control — a non-listed key under req IS written
+    expect(instance?.['req']).toEqual({ url: '/x' }); // control — the class instance reached the serializer stage untouched
+  });
+});
+
+describe('the logging path never throws or runs away (CR1-P2)', () => {
+  it('a throwing own getter writes { censorFailed: true } and the line (⛔ the caller\'s catch block)', () => {
+    const cap = captureLogger();
+    const bad: Record<string, unknown> = { ok: 1 };
+    Object.defineProperty(bad, 'boom', {
+      enumerable: true,
+      get() {
+        throw new Error('getter boom');
+      },
+    });
+    expect(() => cap.logger.error({ bad, mobile: 'SENTINEL-fail' }, 'after failure')).not.toThrow();
+    const [line] = cap.lines();
+    expect(line).toMatchObject({ msg: 'after failure', censorFailed: true });
+    expect(cap.text()).not.toContain('SENTINEL-');
+  });
+
+  it('an error whose stack accessor throws writes { censorFailed: true } under err', () => {
+    const cap = captureLogger();
+    const err = new Error('broken stack');
+    Object.defineProperty(err, 'stack', {
+      get() {
+        throw new Error('stack boom');
+      },
+    });
+    expect(() => cap.logger.error({ err }, 'x')).not.toThrow();
+    expect(cap.lines()[0]?.['err']).toEqual({ censorFailed: true });
+  });
+
+  it('a context reader that throws writes the line WITHOUT context', () => {
+    const cap = captureLogger({
+      context: () => {
+        throw new Error('reader boom');
+      },
+    });
+    expect(() => cap.logger.info('still written')).not.toThrow();
+    expect(cap.lines()[0]).toMatchObject({ msg: 'still written' });
+  });
+
+  it('a shared-reference graph is walked within the node budget (⛔ once per path)', () => {
+    let visits = 0;
+    const leaf: Record<string, unknown> = {};
+    Object.defineProperty(leaf, 'x', {
+      enumerable: true,
+      get() {
+        visits++;
+        return 1;
+      },
+    });
+    let node: Record<string, unknown> = leaf;
+    for (let level = 0; level < 3; level++) {
+      const parent: Record<string, unknown> = {};
+      for (let i = 0; i < 20; i++) parent[`k${i}`] = node; // 20 keys, ONE shared child → 20^3 paths to the leaf, ⛔ past MAX_DEPTH (6)
+      node = parent;
+    }
+    const cap = captureLogger();
+    cap.logger.info({ graph: node }, 'diamond');
+    expect(visits).toBeGreaterThan(0); // control — the leaf IS reachable within the depth bound
+    // The censor's walk (≤ MAX_NODES) plus pino's own JSON.stringify of the copy-on-write result (the unchanged, already-
+    // visited subtrees) — ⛔ 20^3 = 8000 per level without the budget (160 000 leaf reads).
+    expect(visits).toBeLessThanOrEqual(2 * MAX_NODES);
+    expect(cap.text()).toContain('[Truncated]');
+    expect(cap.lines()).toHaveLength(1);
+  });
+});
+
+describe('setBindings is censored like child (CR1-P4)', () => {
+  it('a Tier-1 key set after the fact never reaches a later line; a non-listed key does', () => {
+    const cap = captureLogger();
+    const child = cap.logger.child({ component: 'x' });
+    child.setBindings({ mobile: 'SENTINEL-sb', claimId: 'KEPT-sb' });
+    child.info('after setBindings');
+    cap.logger.setBindings({ email: 'SENTINEL-root' });
+    cap.logger.info('root after');
+    expect(cap.text()).not.toContain('SENTINEL-');
+    expect(cap.text()).toContain('KEPT-sb');
+  });
+});
+
+describe('a reserved key is written once (CR1-P5)', () => {
+  it('a caller key named like a line field is renamed data_<key>; the line keeps its own', () => {
+    const cap = captureLogger({ service: 'api' });
+    cap.logger.info({ severity: 'DEBUG', level: 'x', time: 5, service: 'razorpay', logClass: 'public' }, 'reserved');
+    cap.logger.child({ service: 'bound' }).info('child');
+    for (const raw of cap.raw()) {
+      for (const k of ['level', 'severity', 'time', 'service', 'logClass']) {
+        expect(raw.match(new RegExp(`"${k}"`, 'g'))).toHaveLength(1);
+      }
+    }
+    const [first, second] = cap.lines();
+    expect(first).toMatchObject({ severity: 'INFO', service: 'api', logClass: 'api', level: 30 });
+    expect(first).toMatchObject({ data_severity: 'DEBUG', data_service: 'razorpay', data_logClass: 'public', data_level: 'x' });
+    expect(second).toMatchObject({ service: 'api', data_service: 'bound' });
   });
 });

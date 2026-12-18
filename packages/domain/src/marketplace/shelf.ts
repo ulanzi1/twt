@@ -102,7 +102,7 @@ export interface ShelfLogger {
 
 const defaultShelfLogger: ShelfLogger = {
   warn(message, context) {
-    getLogger().warn({ component: 'module-shelf', ...context }, message);
+    getLogger().warn({ ...context, component: 'module-shelf' }, message);
   },
 };
 

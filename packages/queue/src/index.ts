@@ -662,7 +662,9 @@ export interface CreateQueueClientOptions {
   applicationName?: string;
   /**
    * Handler for pg-boss internal `error` events (pool / worker failures). Default
-   * logs `code` + `message` only (pg error objects can carry query text). Attaching
+   * logs `code` and the error through the logger's `err` serializer (a pg DRIVER error writes its SQLSTATE fields
+   * only — ⛔ message / query text, which pg error objects can carry; any other error writes type + message +
+   * stack — review 14.7a CR1-P3: the error itself was dropped, so a code-less pool error was one `NO_CODE` line). Attaching
    * a handler is REQUIRED — an unhandled EventEmitter 'error' crashes the process.
    */
   onError?: (err: Error) => void;
@@ -697,7 +699,7 @@ export function createQueueClient(
     options.onError ??
     ((err: Error) => {
       const code = (err as Error & { code?: string }).code;
-      getLogger().error({ component: 'queue', code: code ?? 'NO_CODE' }, 'pg-boss error');
+      getLogger().error({ component: 'queue', code: code ?? 'NO_CODE', err }, 'pg-boss error');
     });
   boss.on('error', onError);
 

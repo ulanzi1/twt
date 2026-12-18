@@ -45,7 +45,7 @@ export interface BannerAudienceLogger {
 
 const defaultLogger: BannerAudienceLogger = {
   info(message, context) {
-    getLogger().info({ component: 'banner-audience', ...context }, message);
+    getLogger().info({ ...context, component: 'banner-audience' }, message);
   },
 };
 

@@ -66,7 +66,7 @@ export interface AudienceResolveLogger {
 
 const defaultLogger: AudienceResolveLogger = {
   info(message, context) {
-    getLogger().info({ component: 'news-audience', ...context }, message);
+    getLogger().info({ ...context, component: 'news-audience' }, message);
   },
 };
 

@@ -41,8 +41,9 @@ function sanitizeTraceId(value: string): string {
 /**
  * THE request id derivation (Story 14.7a, DL2 A — N3: computed ONCE). Fastify calls it as `genReqId` before
  * `request.log` is created, so the logger binds it to every line of the request (ADR-0050 contract 1.2);
- * `requestContextHook` then reads `request.id`. Only a non-empty STRING header is used (a repeated header arrives
- * as an array — ignored, as before); it is sanitised to printable ASCII ≤128 chars, else a fresh UUID.
+ * `requestContextHook` then reads `request.id`. Only a non-empty STRING header is used (Node joins a repeated
+ * header into ONE string — `a, b` — and that string is used, as before; a header that arrives as an array is ignored);
+ * it is sanitised to printable ASCII ≤128 chars, else a fresh UUID.
  */
 export function deriveRequestId(incoming: unknown): string {
   return typeof incoming === 'string' && incoming.length > 0

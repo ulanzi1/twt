@@ -9,11 +9,11 @@ import 'dotenv/config';
 import { pathToFileURL } from 'node:url';
 
 import { questionnaireVersions } from '@twt/domain';
-import { getLogger, parseLogLevel, setProcessLogger } from '@twt/logger';
+import { getLogger } from '@twt/logger';
 
 import { loadConfig } from './config.js';
 import { createDeps } from './deps.js';
-import { createApiLogger } from './logger.js';
+import { bootApiLogger } from './logger.js';
 import { buildServer } from './server.js';
 
 export { buildServer } from './server.js';
@@ -22,8 +22,7 @@ export type { AppDeps } from './context.js';
 async function main(): Promise<void> {
   // FIRST act (Story 14.7a, AC1): the ONE process logger — an invalid LOG_LEVEL refuses to start (DL5 A). Every line
   // after this, from deps.ts or any package, is structured JSON with `service: 'api'`; Fastify gets the SAME instance.
-  const logger = createApiLogger({ level: parseLogLevel(process.env) });
-  setProcessLogger(logger);
+  const logger = bootApiLogger(process.env);
   const config = loadConfig();
   // Story 6.37c (LD11) — logged at boot by BOTH apps (jobs logs the same switch), so a drift between them shows here.
   logger.info(

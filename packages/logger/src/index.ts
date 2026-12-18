@@ -19,8 +19,10 @@ export {
   isCensoredKey,
   isDrizzleQueryError,
   isPgDriverError,
+  MAX_NODES,
   normaliseKey,
   REDACTED,
+  RESERVED_LOG_KEYS,
   serializeError,
 } from './censor.js';
 export {

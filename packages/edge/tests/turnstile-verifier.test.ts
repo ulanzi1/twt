@@ -6,6 +6,7 @@
 // network/timeout fail-closed (+ failOpen override); non-2xx fail-closed;
 // `idempotency_key` + `remoteip` passthrough; missing-token reject; no-op always-true.
 
+import { captureLogger } from '@twt/logger';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -137,5 +138,31 @@ describe('noopTurnstileVerifier', () => {
   it('always resolves true (the no-secret default — keeps the stack hermetic)', async () => {
     await expect(noopTurnstileVerifier.verify({})).resolves.toBe(true);
     await expect(noopTurnstileVerifier.verify({ token: 'anything' })).resolves.toBe(true);
+  });
+});
+
+describe('the DEFAULT onError (Story 14.7a CR1-P12)', () => {
+  it('a transport failure logs its code AND message through the process logger — ⛔ the token or the secret', async () => {
+    const cap = captureLogger({ service: 'api' });
+    const restore = cap.install();
+    try {
+      const fetchImpl = vi.fn(async () => {
+        throw Object.assign(new Error('getaddrinfo ENOTFOUND challenges.cloudflare.com'), { code: 'ENOTFOUND' });
+      }) as unknown as typeof fetch;
+      const verifier = createCloudflareTurnstileVerifier({ secret: SECRET, fetchImpl });
+      await expect(verifier.verify({ token: 'SENTINEL-token' })).resolves.toBe(false);
+    } finally {
+      restore();
+    }
+    expect(cap.lines()).toEqual([
+      expect.objectContaining({
+        msg: 'turnstile siteverify failure',
+        component: 'edge',
+        code: 'ENOTFOUND',
+        message: 'getaddrinfo ENOTFOUND challenges.cloudflare.com',
+      }),
+    ]);
+    expect(cap.text()).not.toContain('SENTINEL-token');
+    expect(cap.text()).not.toContain(SECRET);
   });
 });

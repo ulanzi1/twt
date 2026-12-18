@@ -15,14 +15,14 @@
 //   6. origin/referer onRequest hook (after session-load; defense-in-depth).
 //   7. routes: health (Task 1), then the admin-auth module (Task 4).
 
-import { setProcessLogger, type Logger, type LogLevel } from '@twt/logger';
+import type { Logger, LogLevel } from '@twt/logger';
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 
 import type { AppDeps } from './context.js';
 import { registerHealthRoutes } from './health.js';
 import { errorMappingHandler } from './middleware/error-mapping/index.js';
-import { createApiLogger, resolveApiLoggerOptions } from './logger.js';
-import { deriveRequestId, requestContextHook, TRACE_HEADER } from './middleware/request-context/index.js';
+import { createApiLogger, fastifyLoggerOptions, installTestProcessLogger, resolveApiLoggerOptions } from './logger.js';
+import { requestContextHook } from './middleware/request-context/index.js';
 import { registerAuditLogModule } from './modules/audit-log/index.js';
 import { registerAdminAuthModule } from './modules/auth/admin/index.js';
 import { registerMemberAuthModule } from './modules/auth/member/index.js';
@@ -145,22 +145,15 @@ export async function buildServer(deps: AppDeps, opts: BuildServerOptions = {}):
       logLevel: opts.logLevel,
     });
     logger = createApiLogger(resolved);
-    if (resolved.level !== 'silent') {
-      const previous = setProcessLogger(logger);
-      restoreProcessLogger = () => {
-        setProcessLogger(previous);
-      };
-    }
+    if (resolved.level !== 'silent') restoreProcessLogger = installTestProcessLogger(logger);
   }
   const app = Fastify({
     // ONE `@twt/logger` instance (ADR-0050 contract 1; Story 14.7a): structured JSON, the censor, the err
     // serializer, `severity`, `service` / `logClass`. The request id is derived ONCE by `genReqId` (the
     // sanitise-or-UUID rule, `deriveRequestId`) and bound to `request.log` as `requestId` — ⛔ a header used raw
     // (`requestIdHeader: false`), ⛔ Fastify's `req-<n>` counter.
+    ...fastifyLoggerOptions(logger),
     loggerInstance: logger as FastifyBaseLogger,
-    genReqId: (raw) => deriveRequestId(raw.headers[TRACE_HEADER]),
-    requestIdHeader: false,
-    requestIdLogLabel: 'requestId',
     // Trust the proxy hop (Cloud Run / Dokploy) so request.ip + origin are accurate.
     trustProxy: true,
     // The session cookie + CSRF flows need the body; cap it defensively.
@@ -190,7 +183,7 @@ export async function buildServer(deps: AppDeps, opts: BuildServerOptions = {}):
   // Unmatched routes get the same ErrorResponse envelope (the global onRequest
   // hooks have already set request.requestContext, so traceId is present).
   app.setNotFoundHandler((request, reply) => {
-    const requestId = request.requestContext?.traceId ?? 'unknown';
+    const requestId = request.requestContext?.traceId ?? request.id; // the id the logger bound (CR1-P13)
     void reply.status(404).send({
       error: { code: 'request.not_found', message: 'Not found', request_id: requestId },
     });

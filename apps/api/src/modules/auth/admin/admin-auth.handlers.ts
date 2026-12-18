@@ -203,7 +203,8 @@ export function createAdminAuthHandlers(deps: AppDeps) {
         // Delivery is seamed (email channel → Story 5.x). Dev: log the link token.
         if (deps.config.nodeEnv !== 'production') {
           // `devResetToken` is deliberately OUTSIDE the censor list (a dev convenience; this branch never runs in
-          // production — Story 14.7a).
+          // production — Story 14.7a). ⚠ RE-EXAMINE when a non-production environment is deployed on the logged host —
+          // the Cloud Logging sink keeps this line 30 days (deferred-work 14.7a-CR1-W4).
           getLogger().info({ component: 'password-reset:stub', userId: minted.userId, devResetToken: minted.token }, 'password reset link token (dev stub)');
         }
         emitAuthAudit(deps, request, 'password_reset.request', { actorId: minted.userId });

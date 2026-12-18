@@ -534,23 +534,20 @@ describe.skipIf(!hasDatabase)('Story 6.33 — the family\'s questionnaire after 
       `INSERT INTO claim_ground_inspection_questionnaires (ground_inspection_id, pariwar_id, claim_case_id, questionnaire_version_id) VALUES ($1, $2, $3, $4)`,
       [gid, ctx.pid, ctx.cid, junk],
     );
-    try {
-      await expect(underSavepoint(ctx.client, () => save(ctx, gid, 'head_letter', ['collected'], { preRead: junk, client: junk }))).rejects.toBeInstanceOf(
-        GroundInspectionQuestionnaireVersionUnreadableError,
-      );
-      // the reader itself: a pin that cannot be read throws (the handlers translate it — the GET and the save pre-check)
-      const db = bindScopedDb(ctx.client);
-      await expect(underSavepoint(ctx.client, () => groundInspectionVersionFor(db, junk, ctx.pid))).rejects.toBeInstanceOf(
-        GroundInspectionQuestionnaireVersionUnreadableError,
-      );
-      await expect(underSavepoint(ctx.client, () => groundInspectionVersionFor(db, 'ground_inspection.v7654321', ctx.pid))).rejects.toBeInstanceOf(
-        GroundInspectionQuestionnaireVersionUnreadableError,
-      );
-      // ⛔ pinned yet ⇒ the version IN FORCE (the shipped v1 for a Pariwar with none of its own) — never `null` here
-      expect((await groundInspectionVersionFor(db, null, ctx.pid))?.def.versionId).toBe('ground_inspection.v1');
-    } finally {
-      // Story 14.7a: the R8 alarm is a process-logger line now (silent under test) — ⛔ console to silence.
-    }
+    // Story 14.7a: the R8 alarm is a process-logger line now (silent under test) — ⛔ console to silence.
+    await expect(underSavepoint(ctx.client, () => save(ctx, gid, 'head_letter', ['collected'], { preRead: junk, client: junk }))).rejects.toBeInstanceOf(
+      GroundInspectionQuestionnaireVersionUnreadableError,
+    );
+    // the reader itself: a pin that cannot be read throws (the handlers translate it — the GET and the save pre-check)
+    const db = bindScopedDb(ctx.client);
+    await expect(underSavepoint(ctx.client, () => groundInspectionVersionFor(db, junk, ctx.pid))).rejects.toBeInstanceOf(
+      GroundInspectionQuestionnaireVersionUnreadableError,
+    );
+    await expect(underSavepoint(ctx.client, () => groundInspectionVersionFor(db, 'ground_inspection.v7654321', ctx.pid))).rejects.toBeInstanceOf(
+      GroundInspectionQuestionnaireVersionUnreadableError,
+    );
+    // ⛔ pinned yet ⇒ the version IN FORCE (the shipped v1 for a Pariwar with none of its own) — never `null` here
+    expect((await groundInspectionVersionFor(db, null, ctx.pid))?.def.versionId).toBe('ground_inspection.v1');
   });
 });
 

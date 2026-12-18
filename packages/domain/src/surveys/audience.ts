@@ -63,7 +63,7 @@ export interface SurveyAudienceLogger {
 
 const defaultLogger: SurveyAudienceLogger = {
   info(message, context) {
-    getLogger().info({ component: 'survey-audience', ...context }, message);
+    getLogger().info({ ...context, component: 'survey-audience' }, message);
   },
 };
 

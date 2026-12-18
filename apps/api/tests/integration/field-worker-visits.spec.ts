@@ -852,6 +852,9 @@ describe.skipIf(!hasDatabase)('Story 13.3c — the field worker’s visit plan (
 
         // ⛔ a previous request's context on a later request's line: every "incoming request" line (written BEFORE the guard, while the
         // caller's context still holds the previous request's store) carries its OWN requestId and ⛔ pariwarId.
+        // ⚠ This leg does NOT prove the stale-context GUARD (the Debug Log records that mutant MC — the guard removed — SURVIVES it:
+        // these lines come from the request's own child logger, whose binding already carries the right id). The guard is proven by the
+        // unit leg `packages/logger/tests/logger.test.ts` 'a context for ANOTHER request … is skipped whole' (CR1-P17).
         for (const r of [without, ctl, lng]) {
           const inc = r.lines.map(parse).find((l) => l['msg'] === 'incoming request')!;
           expect(inc['requestId']).toBe(r.id);

@@ -17,6 +17,27 @@ export const MAX_DEPTH = 6;
 const TRUNCATED = '[Truncated]';
 const CIRCULAR = '[Circular]';
 
+/**
+ * One call's node budget (review 14.7a CR1-P2b). `seen` tracks ANCESTORS only (a shared reference is not a cycle), so a
+ * shared-reference graph — a logged `socket` / `pool` / diamond — is otherwise walked once per path. Past the budget a
+ * value is written as `[Truncated]`.
+ */
+export const MAX_NODES = 5000;
+export interface Budget {
+  left: number;
+}
+
+/** What a failed censor writes in place of the call object / bindings / error (fail CLOSED — CR1-P2a). */
+const CENSOR_FAILED = { censorFailed: true } as const;
+
+/**
+ * The fields a line carries itself (pino's `level` + `severity`, `time`, the bindings `service` + `logClass`). A caller or
+ * context key of the same name would write a SECOND copy; under last-wins parsing it could hide an ERROR or reroute a
+ * line to another class's bucket (CR1-P5). `formatters.log` renames such a key `data_<key>` — a caller key, a binding and a
+ * context key alike (pino merges the mixin's result into the call object before `formatters.log` runs).
+ */
+export const RESERVED_LOG_KEYS: ReadonlySet<string> = new Set(['level', 'severity', 'time', 'service', 'logClass']);
+
 /** Keys whose top-level value is left to the pino serializer of the same name. */
 export const SERIALIZER_OWNED_KEYS: ReadonlySet<string> = new Set(['req', 'res', 'err', 'error']);
 
@@ -61,19 +82,25 @@ function passesAsIs(value: object): boolean {
  * Censor ANY value. Copy-on-write: returns the SAME reference when nothing under it changed, a new object or
  * array otherwise — the caller's object is never mutated.
  */
-export function censorValue(value: unknown, depth = 0, seen: WeakSet<object> = new WeakSet()): unknown {
+export function censorValue(
+  value: unknown,
+  depth = 0,
+  seen: WeakSet<object> = new WeakSet(),
+  budget: Budget = { left: MAX_NODES },
+): unknown {
   if (value === null || typeof value !== 'object') return value;
-  if (isErrorLike(value)) return serializeError(value, depth, seen);
+  if (isErrorLike(value)) return serializeError(value, depth, seen, budget);
   if (passesAsIs(value)) return value;
   if (depth >= MAX_DEPTH) return TRUNCATED;
   if (seen.has(value)) return CIRCULAR;
+  if (--budget.left < 0) return TRUNCATED;
   seen.add(value);
   try {
     if (Array.isArray(value)) {
       let out: unknown[] | undefined;
       for (let i = 0; i < value.length; i++) {
         const before: unknown = value[i];
-        const after = censorValue(before, depth + 1, seen);
+        const after = censorValue(before, depth + 1, seen, budget);
         if (after !== before) {
           out ??= value.slice();
           out[i] = after;
@@ -87,7 +114,7 @@ export function censorValue(value: unknown, depth = 0, seen: WeakSet<object> = n
     let out: Record<string, unknown> | undefined = plain ? undefined : {};
     for (const key of Object.keys(value)) {
       const before = (value as Record<string, unknown>)[key];
-      const after = isCensoredKey(key) ? REDACTED : censorValue(before, depth + 1, seen);
+      const after = isCensoredKey(key) ? REDACTED : censorValue(before, depth + 1, seen, budget);
       if (out !== undefined) {
         out[key] = after;
       } else if (after !== before) {
@@ -101,26 +128,43 @@ export function censorValue(value: unknown, depth = 0, seen: WeakSet<object> = n
   }
 }
 
+/** A `req` / `res` value that is a PLAIN object — not a Fastify `Request` / `Reply` (a class instance a serializer reads). */
+function isPlainRequestLike(key: string, value: unknown): boolean {
+  return (
+    (key === 'req' || key === 'res') && value !== null && typeof value === 'object' && isPlainObject(value)
+  );
+}
+
 /**
  * The `formatters.log` censor: the top-level object of one log call. Keys a serializer owns are left untouched
  * (the serializer runs next and needs the raw value — Fastify's `req` serializer reads `url` / `ip` through
- * prototype getters).
+ * prototype getters). ⚠ `req` / `res` are left ONLY when the value is a class instance: `createLogger` registers no
+ * `req` / `res` serializer, so a PLAIN object under them (`{ req: { body: { mobile } } }`) is censored like any other
+ * key (CR1-P1). A reserved key is renamed `data_<key>` (CR1-P5). Never throws: a failure writes `{ censorFailed: true }`
+ * (CR1-P2a — a log call must never throw, and an uncensored fallback would leak).
  */
 export function censorLogObject(obj: Record<string, unknown>): Record<string, unknown> {
-  let out: Record<string, unknown> | undefined;
-  const seen = new WeakSet<object>([obj]);
-  for (const key of Object.keys(obj)) {
-    const before = obj[key];
-    let after: unknown;
-    if (isCensoredKey(key)) after = REDACTED;
-    else if (SERIALIZER_OWNED_KEYS.has(key)) after = before;
-    else after = censorValue(before, 1, seen);
-    if (after !== before) {
-      out ??= { ...obj };
-      out[key] = after;
+  try {
+    let out: Record<string, unknown> | undefined;
+    const seen = new WeakSet<object>([obj]);
+    const budget: Budget = { left: MAX_NODES };
+    for (const key of Object.keys(obj)) {
+      const before = obj[key];
+      let after: unknown;
+      if (isCensoredKey(key)) after = REDACTED;
+      else if (SERIALIZER_OWNED_KEYS.has(key) && !isPlainRequestLike(key, before)) after = before;
+      else after = censorValue(before, 1, seen, budget);
+      const target = RESERVED_LOG_KEYS.has(key) ? `data_${key}` : key;
+      if (after !== before || target !== key) {
+        out ??= { ...obj };
+        if (target !== key) delete out[key];
+        out[target] = after;
+      }
     }
+    return out ?? obj;
+  } catch {
+    return { ...CENSOR_FAILED };
   }
-  return out ?? obj;
 }
 
 /** Child bindings (`logger.child({ … })`) — censored before pino pre-serialises them (G21). */
@@ -180,11 +224,17 @@ function driverFields(source: Record<string, unknown>, out: Record<string, unkno
  * `message`, `detail`, `query`, `params`, `where`, `stack`. Any other error logs `{ type, message, stack, code? }`
  * and its `cause` through this same function.
  */
-export function serializeError(err: unknown, depth = 0, seen: WeakSet<object> = new WeakSet()): unknown {
+export function serializeError(
+  err: unknown,
+  depth = 0,
+  seen: WeakSet<object> = new WeakSet(),
+  budget: Budget = { left: MAX_NODES },
+): unknown {
   if (err === null || typeof err !== 'object') return err;
-  if (!isErrorLike(err)) return censorValue(err, depth, seen);
+  if (!isErrorLike(err)) return censorValue(err, depth, seen, budget);
   if (depth >= MAX_DEPTH) return TRUNCATED;
   if (seen.has(err)) return CIRCULAR;
+  if (--budget.left < 0) return TRUNCATED;
   seen.add(err);
   try {
     const e = err as unknown as Record<string, unknown>;
@@ -204,7 +254,7 @@ export function serializeError(err: unknown, depth = 0, seen: WeakSet<object> = 
     const code = e['code'];
     if (typeof code === 'string' || typeof code === 'number') out['code'] = code;
     const cause = e['cause'];
-    if (cause !== undefined) out['cause'] = serializeError(cause, depth + 1, seen);
+    if (cause !== undefined) out['cause'] = serializeError(cause, depth + 1, seen, budget);
     return out;
   } finally {
     seen.delete(err);
@@ -213,5 +263,9 @@ export function serializeError(err: unknown, depth = 0, seen: WeakSet<object> = 
 
 /** The serializer installed for `err` and `error`: a non-object passes unchanged (a string under `error`). */
 export function errSerializer(value: unknown): unknown {
-  return serializeError(value);
+  try {
+    return serializeError(value);
+  } catch {
+    return { ...CENSOR_FAILED }; // a throwing `message` / `stack` accessor must not throw out of a log call (CR1-P2a)
+  }
 }

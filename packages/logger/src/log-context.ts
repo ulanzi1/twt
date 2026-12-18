@@ -10,8 +10,10 @@ const storage = new AsyncLocalStorage<LogContext>();
 
 /** Runs `fn` with `context` bound to every line logged inside it (nested calls extend the outer context). */
 export function runWithLogContext<T>(context: LogContext, fn: () => T): T {
-  const outer = storage.getStore();
-  return storage.run(outer === undefined ? { ...context } : { ...outer, ...context }, fn);
+  const merged: Record<string, string | number | readonly string[] | undefined> = { ...storage.getStore() };
+  // An explicit `undefined` never erases an outer value (CR1-P8): `jobLogContext` always emits `jobId` / `traceId` keys.
+  for (const [key, value] of Object.entries(context)) if (value !== undefined) merged[key] = value;
+  return storage.run(merged, fn);
 }
 
 export function currentLogContext(): LogContext | undefined {

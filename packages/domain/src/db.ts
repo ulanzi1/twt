@@ -74,7 +74,8 @@ export interface CreatedDb {
  */
 export function drizzleQueryLogger(env: Readonly<Record<string, string | undefined>>): false | Logger {
   if (env['DRIZZLE_LOG_QUERIES'] !== '1') return false;
-  if (env['NODE_ENV'] === 'production') {
+  // Lower-cased like `config.ts` (CR1-P15: `Production` must not slip past the refusal).
+  if ((env['NODE_ENV'] ?? '').toLowerCase() === 'production') {
     throw new Error('[createDb] DRIZZLE_LOG_QUERIES=1 is refused in production (query logging is a local-dev aid)');
   }
   return {
@@ -88,6 +89,14 @@ export function createDb(connectionString: string, options: CreateDbOptions = {}
   if (!connectionString) {
     throw new Error('[createDb] connectionString must not be empty');
   }
+
+  // Resolved BEFORE the pool exists: a refusal in production must not leave an open pool behind (CR1-P15). `logger: true`
+  // means "log queries" and is the SAME text-only logger — ⛔ Drizzle's default console logger, which prints the bound
+  // parameters (ciphertext, blind indexes); `false` is off.
+  const queryLogger =
+    options.logger === true
+      ? drizzleQueryLogger({ ...process.env, DRIZZLE_LOG_QUERIES: '1' })
+      : (options.logger ?? drizzleQueryLogger(process.env));
 
   const pool = new pg.Pool({
     connectionString,
@@ -109,7 +118,7 @@ export function createDb(connectionString: string, options: CreateDbOptions = {}
 
   const db = drizzle(pool, {
     schema,
-    logger: options.logger ?? drizzleQueryLogger(process.env),
+    logger: queryLogger,
   });
 
   return { db, pool };

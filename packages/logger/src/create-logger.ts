@@ -4,7 +4,13 @@
 
 import { pino, type DestinationStream, type Logger as PinoLogger, type LoggerOptions } from 'pino';
 
-import { censorBindings, censorLogObject, errorTypeName, errSerializer, isErrorLike } from './censor.js';
+import {
+  censorBindings,
+  censorLogObject,
+  errorTypeName,
+  errSerializer,
+  isErrorLike,
+} from './censor.js';
 import { SEVERITY_BY_LEVEL, type LogLevel } from './levels.js';
 import { currentLogContext } from './log-context.js';
 
@@ -31,26 +37,34 @@ function contextMixin(
   read: CreateLoggerOptions['context'],
 ): (merge: object, level: number, logger: PinoLogger) => Record<string, unknown> {
   return (_merge, _level, logger) => {
-    const fromRequest = read?.();
-    const fromJob = currentLogContext();
-    if (fromRequest === undefined && fromJob === undefined) return {};
-    let bound: Record<string, unknown> | undefined;
-    const out: Record<string, unknown> = {};
-    for (const source of [fromRequest, fromJob]) {
-      if (source === undefined) continue;
-      bound ??= logger.bindings();
-      // A context whose `requestId` disagrees with the one this logger is BOUND to belongs to ANOTHER request: an ALS
-      // store entered with `enterWith` can outlive its request on the same async resource (a keep-alive socket, an
-      // in-process `inject`). Its ids must never land on this request's lines — the whole source is skipped.
-      const boundRequestId = bound['requestId'];
-      if (boundRequestId !== undefined && source['requestId'] !== undefined && source['requestId'] !== boundRequestId) continue;
-      for (const [key, value] of Object.entries(source)) {
-        if (value === undefined || value === null) continue;
-        if (Object.prototype.hasOwnProperty.call(bound, key)) continue;
-        out[key] = value;
+    // A log call must never throw (CR1-P2a): a throwing context reader, a non-object return or a failing `bindings()`
+    // writes the line WITHOUT context rather than failing the caller's `catch` block.
+    try {
+      const fromRequest = read?.();
+      const fromJob = currentLogContext();
+      if (fromRequest === undefined && fromJob === undefined) return {};
+      let bound: Record<string, unknown> | undefined;
+      const out: Record<string, unknown> = {};
+      for (const source of [fromRequest, fromJob]) {
+        if (source === undefined || source === null || typeof source !== 'object') continue;
+        bound ??= logger.bindings();
+        // A context whose `requestId` disagrees with the one this logger is BOUND to belongs to ANOTHER request: an ALS
+        // store entered with `enterWith` can outlive its request on the same async resource (a keep-alive socket, an
+        // in-process `inject`). Its ids must never land on this request's lines — the whole source is skipped.
+        const boundRequestId = bound['requestId'];
+        if (boundRequestId !== undefined && source['requestId'] !== undefined && source['requestId'] !== boundRequestId) continue;
+        for (const [key, value] of Object.entries(source)) {
+          if (value === undefined || value === null) continue;
+          // A context key named like a line field (`severity`, `level`…) is renamed `data_<key>` by `formatters.log` — pino
+          // merges this result into the call object first (CR1-P5).
+          if (Object.prototype.hasOwnProperty.call(bound, key)) continue;
+          out[key] = value;
+        }
       }
+      return out;
+    } catch {
+      return {};
     }
-    return out;
   };
 }
 
@@ -102,5 +116,12 @@ export function createLogger(options: CreateLoggerOptions): Logger {
     return originalChild.call(this, censorBindings(bindings), childOptions as never);
   };
   Object.defineProperty(logger, 'child', { value: censoredChild, writable: true, configurable: true });
+  // `setBindings` writes `asChindings(…)` straight onto every later line of that logger — the same bypass as `child`
+  // (CR1-P4), wrapped the same way.
+  const originalSetBindings = logger.setBindings;
+  const censoredSetBindings = function (this: Logger, bindings: Record<string, unknown>) {
+    return originalSetBindings.call(this, censorBindings(bindings));
+  };
+  Object.defineProperty(logger, 'setBindings', { value: censoredSetBindings, writable: true, configurable: true });
   return logger;
 }

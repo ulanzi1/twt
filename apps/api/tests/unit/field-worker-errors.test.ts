@@ -8,7 +8,7 @@
 // the door's programming errors, a plain Error, an `ApiError` — is rethrown UNCHANGED (the SAME instance). ⛔ PII in any message.
 
 import { fieldWorker, FieldWorkerStateDirectWriteError } from '@twt/domain';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { captureLogger } from '@twt/logger';
 
 import { AdminDisplayNameMissingError, ApiError } from '../../src/http-errors.js';

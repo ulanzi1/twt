@@ -7,7 +7,7 @@
 // a plain Error — is rethrown UNCHANGED (the SAME instance) for the central mapper.
 
 import { ModuleStateDirectWriteError, marketplace, toneReview } from '@twt/domain';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { captureLogger } from '@twt/logger';
 import { z } from 'zod';
 

@@ -25,7 +25,7 @@ import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
 import globals from 'globals';
 
-export default [
+const baseConfig = [
   {
     // Ignore generated build outputs across every consumer of this config.
     // `tsc -p tsconfig.json` emits `.d.ts` files to `dist/` that contain
@@ -126,5 +126,51 @@ export default [
   {
     files: ['**/*.{js,mjs,cjs}'],
     ...tseslint.configs.disableTypeChecked,
+  },
+];
+
+export default baseConfig;
+
+/**
+ * Files exempt from the server preset's `no-console` (Story 14.7a, DL6 A) — by file ROLE, cwd-relative (this config
+ * runs per package): tests, operator scripts, the drizzle-kit config, and the SEVEN one-shot `apps/jobs` CLI files
+ * that are ⛔ in the image `CMD` (listed BY PATH: `audit/mirror.ts` and `contribution-projection-backfill.ts` are not
+ * named `*-cli`). Every other file of a server package is a deployed path.
+ */
+export const SERVER_CONSOLE_CARVE_OUTS = [
+  '**/*.test.ts',
+  '**/*.spec.ts',
+  '**/tests/**',
+  '**/test-utils/**',
+  '**/scripts/**',
+  '**/drizzle.config.ts',
+  '**/src/audit/cli.ts',
+  '**/src/audit/integrity-cli.ts',
+  '**/src/audit/mirror.ts',
+  '**/src/contribution-projection-backfill.ts',
+  '**/src/field-worker-login-index-backfill-cli.ts',
+  '**/src/field-worker-number-overlap-report-cli.ts',
+  '**/src/sms-otp-preflight-cli.ts',
+];
+
+/**
+ * The SERVER preset (Story 14.7a, ADR-0050 contract 1.1: "⛔ raw `console.*` in a deployed path"): the baseline plus
+ * `no-console: 'error'`, for `apps/api`, `apps/jobs`, `apps/public` and their runtime `@twt/*` dependency closure.
+ * Server code logs through `@twt/logger` (`getLogger()` / an injected logger) — structured JSON, censored, bound to
+ * the request / job. The `pino` import ban is a FENCE TEST (apps/api unit suite), ⛔ a rule here: flat-config options
+ * do not merge, so a `pino` path would force re-declaring the `pg` ban wherever it is exempted.
+ */
+export const serverConfig = [
+  ...baseConfig,
+  {
+    rules: {
+      'no-console': 'error',
+    },
+  },
+  {
+    files: SERVER_CONSOLE_CARVE_OUTS,
+    rules: {
+      'no-console': 'off',
+    },
   },
 ];

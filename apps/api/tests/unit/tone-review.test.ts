@@ -10,7 +10,7 @@
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ToneReviewRequiredError, TONE_REVIEW_REQUIRED_CODE, toneReview } from '@twt/domain';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { captureLogger } from '@twt/logger';
 
 import type { AppDeps } from '../../src/context.js';

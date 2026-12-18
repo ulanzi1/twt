@@ -11,12 +11,12 @@ import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
 import { describe, expect, it } from 'vitest';
 
-import config from './index.js';
+import config, { serverConfig } from './index.js';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
-async function lint(code, relFilePath, cwd = repoRoot) {
-  const eslint = new ESLint({ cwd, overrideConfigFile: true, overrideConfig: config });
+async function lint(code, relFilePath, cwd = repoRoot, overrideConfig = config) {
+  const eslint = new ESLint({ cwd, overrideConfigFile: true, overrideConfig });
   const [result] = await eslint.lintText(code, { filePath: path.join(cwd, relFilePath) });
   return result.messages;
 }
@@ -109,5 +109,44 @@ describe('cross-workspace relative-import ban (regression guard)', () => {
       'apps/api/src/cross.ts',
     );
     expect(ruleIds(messages, BASE_RULE)).toHaveLength(1);
+  });
+});
+
+describe('Story 14.7a — the SERVER preset bans raw console in deployed paths (ADR-0050 contract 1.1)', () => {
+  const CONSOLE = "export function f(): void {\n  console.log('x');\n}\n";
+  const lintServer = (rel, cwd = repoRoot) => lint(CONSOLE, rel, cwd, serverConfig);
+
+  it('fires on console in a deployed file — from the repo root AND from the package cwd (the real `eslint .`)', async () => {
+    expect(ruleIds(await lintServer('apps/jobs/src/scheduler/x.ts'), 'no-console')).toHaveLength(1);
+    expect(ruleIds(await lintServer('src/scheduler/x.ts', path.join(repoRoot, 'apps/jobs')), 'no-console')).toHaveLength(1);
+    expect(ruleIds(await lintServer('src/notifications/delivery.ts', path.join(repoRoot, 'packages/domain')), 'no-console')).toHaveLength(1);
+  });
+
+  it.each([
+    'src/x.test.ts',
+    'src/x.spec.ts',
+    'tests/x.ts',
+    'src/test-utils/x.ts',
+    'scripts/migrate.ts',
+    'drizzle.config.ts',
+    'src/audit/cli.ts',
+    'src/audit/integrity-cli.ts',
+    'src/audit/mirror.ts',
+    'src/contribution-projection-backfill.ts',
+    'src/field-worker-login-index-backfill-cli.ts',
+    'src/field-worker-number-overlap-report-cli.ts',
+    'src/sms-otp-preflight-cli.ts',
+  ])('carves out %s (package cwd)', async (rel) => {
+    expect(ruleIds(await lintServer(rel, path.join(repoRoot, 'apps/jobs')), 'no-console')).toHaveLength(0);
+  });
+
+  it('does ⛔ carve out a jobs file merely NAMED like a CLI elsewhere (by path, ⛔ a *-cli glob)', async () => {
+    expect(ruleIds(await lintServer('src/scheduler/report-cli.ts', path.join(repoRoot, 'apps/jobs')), 'no-console')).toHaveLength(1);
+  });
+
+  it('the BASE config (non-server packages: admin, mobile) keeps console allowed — and the pg ban is unchanged in the server preset', async () => {
+    expect(ruleIds(await lint(CONSOLE, 'apps/admin/src/x.ts'), 'no-console')).toHaveLength(0);
+    const pgMessages = await lint("import pg from 'pg';\nexport const p = new pg.Pool();\n", 'apps/api/src/rogue.ts', repoRoot, serverConfig);
+    expect(ruleIds(pgMessages, PG_RULE)).toHaveLength(1);
   });
 });

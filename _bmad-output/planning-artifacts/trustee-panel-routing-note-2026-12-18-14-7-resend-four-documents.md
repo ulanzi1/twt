@@ -7,6 +7,7 @@
 > Written for the Panel: no engineers' symbols are used above the EVIDENCE line. Review finding ids, decision ids and file names appear
 > only in brackets, for the record.
 > **2026-12-18 — SENT** to the Panel by BigDev (*"note sent"*). ⚠ The channel, the time, whether the four ADR files went with it, and whether the text sent equals this file at `a4dc8efd` (its only committed version) are NOT recorded. NOT ruled: Questions 1–3 stay OPEN until the Panel answers. Every line below is kept unedited as the question as put.
+> **2026-12-18 — RULED** (`-607`): *"Q1 A, Q2 A, Q3 A"* — see the ✅ block below.
 
 ## §0 — Is this the Panel's to decide?
 
@@ -26,6 +27,17 @@ could meet it, and the go-live building work.
 >
 > **Nothing is recorded here yet.** When you answer, it is written into this block **and** into `.decision-log.md` as a new decision.
 > Everything below is then kept unedited, as the question was put.
+>
+> ## ✅ RULED 2026-12-18 — Decision [`2026-12-18-607`](../../.decision-log.md#decision-2026-12-18-607) (Trustee-ratified, relayed by BigDev)
+>
+> **Verbatim as relayed:** *"by DR and KB"* / *"Q1 A, Q2 A, Q3 A"* — Dhiraj Rahul (DR) + Kalpana Bharti (KB). All three as suggested.
+>
+> - **Question 1 — A.** A replacement of the website-protection company (Cloudflare) still needs the lawyer's view and your ruling; Decisions `-034` item 5 and `-057` stand.
+> - **Question 2 — A.** ADR-0048, ADR-0049, ADR-0050 and ADR-0051 are `ratified` again as they stood at `f7ea6abf`; v1 may go live with the open choices tracked to their deadlines. Go-live still waits for the logs (Row 72 (g)) and for website protection to be switched on ((h)).
+> - **Question 3 — A.** Annex 1, Question-1-A wording, is signed: ADR-0048 (a) item 3 is withdrawn (transcribed verbatim in `-607`).
+> - ⚠ Not recorded: the channel, the time, whether the four ADR files went with the note, and anything said in BigDev's own conversation with the Panel.
+>
+> The ⏳ block above and everything below are kept unedited, as the question was put.
 
 ---
 

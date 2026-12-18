@@ -1289,6 +1289,7 @@ So that the backend is unreachable except through the edge and bot/abuse traffic
 
 > ⭐ **2026-12-17 — RATIFIED** ([`-604`](../../.decision-log.md#decision-2026-12-17-604), Trustee-ratified, DR + KB, relayed): ADR-0048 is `ratified`; its by-reference correction is in force (the `drafted` above is as written at the annotation's date).
 > ⏪ **2026-12-18 — BACK UNDER TRUSTEE REVIEW** ([`-606`](../../.decision-log.md#decision-2026-12-18-606) item 1, Trustee-ratified, DR + KB, relayed: *"Q1 B"*): ADR-0048 is `under-trustee-review`; its by-reference correction is ⛔ in force until two trustees sign again. The line above is kept as written.
+> ✅ **2026-12-18 — RATIFIED AGAIN** ([`-607`](../../.decision-log.md#decision-2026-12-18-607), Trustee-ratified, DR + KB, relayed: *"Q1 A, Q2 A, Q3 A"*): ADR-0048 is `ratified` again; its by-reference correction is in force again. The lines above are kept as written.
 
 ### Story 1.14: Rate-Limiting + Login-Wall + Forced-Pagination + Honeypot/Noindex `[PRIMITIVE]`
 
@@ -1825,6 +1826,7 @@ So that the architectural-freeze row 13 commitment is enforced — a future prov
 
 > ⭐ **2026-12-17 — RATIFIED** ([`-604`](../../.decision-log.md#decision-2026-12-17-604), Trustee-ratified, DR + KB, relayed): ADR-0049 is `ratified` (the `drafted` above is as written at the annotation's date); ⛔ second provider chosen.
 > ⏪ **2026-12-18 — BACK UNDER TRUSTEE REVIEW** ([`-606`](../../.decision-log.md#decision-2026-12-18-606) item 1, Trustee-ratified, DR + KB, relayed: *"Q1 B"*): ADR-0049 is `under-trustee-review` — the 2026-12-17 sign-off no longer stands. The line above is kept as written.
+> ✅ **2026-12-18 — RATIFIED AGAIN** ([`-607`](../../.decision-log.md#decision-2026-12-18-607), Trustee-ratified, DR + KB, relayed: *"Q1 A, Q2 A, Q3 A"*): ADR-0049 is `ratified` again. The lines above are kept as written.
 
 ### Story 3.3b: DigiLocker KYC Flow in Signup + Manual Fallback `[SURFACE]`
 
@@ -9340,6 +9342,7 @@ So that v1 launches with explicit substrate-pivot pathways documented for the ar
 
 > ⭐ **2026-12-17 — RATIFIED** ([`-604`](../../.decision-log.md#decision-2026-12-17-604), Trustee-ratified, DR + KB, relayed: *"Q1 A, Q2 A"*): ADR-0048–0051 signed off with their vendors left open, and v1 may go live with those choices open, each tracked to its deadline; roster Row 72 legs (a)–(f) MET, (g) — the log contract — open; Row 12 closed. ⛔ Vendor chosen.
 > ⏪ **2026-12-18 — BACK UNDER TRUSTEE REVIEW** ([`-606`](../../.decision-log.md#decision-2026-12-18-606) item 1, Trustee-ratified, DR + KB, relayed: *"Q1 B"*): ADR-0048–0051 are `under-trustee-review` — the 2026-12-17 sign-off (`-604` item 1) no longer stands; roster Row 72 (a)–(f) are OPEN again and go-live waits on the Panel signing again (plus (g), (h)); Row 12 stays closed. Q2 B rejects ADR-0048 (a) item 3 (successor edge vendor + counsel); Q3 A adds dated corrections at the bottom of the four ADRs. The line above is kept as written.
+> ✅ **2026-12-18 — RATIFIED AGAIN** ([`-607`](../../.decision-log.md#decision-2026-12-18-607), Trustee-ratified, DR + KB, relayed: *"Q1 A, Q2 A, Q3 A"*): ADR-0048 is `ratified` again and its by-reference amendments are in force, except (a) item 3 (withdrawn); Row 12 stays `closed`. The lines above are kept as written.
 
 ---
 

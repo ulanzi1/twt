@@ -3078,6 +3078,7 @@ choice is implementation.
 
 > ⭐ **2026-12-17 — RATIFIED** ([`-604`](../../.decision-log.md#decision-2026-12-17-604), Trustee-ratified, DR + KB, relayed): ADR-0051 is `ratified` (the `drafted` above is as written at the pointer's date). ⛔ Library chosen — the web choice stays open to its deadline.
 > ⏪ **2026-12-18 — BACK UNDER TRUSTEE REVIEW** ([`-606`](../../.decision-log.md#decision-2026-12-18-606) item 1, Trustee-ratified, DR + KB, relayed: *"Q1 B"*): ADR-0051 is `under-trustee-review` — the 2026-12-17 sign-off no longer stands; it is re-sent to the Panel in plain words. The line above is kept as written.
+> ✅ **2026-12-18 — RATIFIED AGAIN** ([`-607`](../../.decision-log.md#decision-2026-12-18-607), Trustee-ratified, DR + KB, relayed: *"Q1 A, Q2 A, Q3 A"*): ADR-0051 is `ratified` again. The lines above are kept as written.
 
 #### 4.7 Routing strategy
 
@@ -3605,6 +3606,7 @@ Catches drift before it becomes an incident.
 
 > ⭐ **2026-12-17 — RATIFIED** ([`-604`](../../.decision-log.md#decision-2026-12-17-604), Trustee-ratified, DR + KB, relayed): ADR-0050 is `ratified` (the `drafted` above is as written at the pointer's date); ⛔ vendor chosen. Under [`-605`](../../.decision-log.md#decision-2026-12-17-605) (author-commit) the log contract built before go-live is ADR-0050 contract 1, ALL FIVE sub-items, and Row 72 leg (h) (`infra/cloudflare/` applied) is added.
 > ⏪ **2026-12-18 — BACK UNDER TRUSTEE REVIEW** ([`-606`](../../.decision-log.md#decision-2026-12-18-606) item 1, Trustee-ratified, DR + KB, relayed: *"Q1 B"*): ADR-0050 is `under-trustee-review` — the 2026-12-17 sign-off no longer stands; it is re-sent to the Panel in plain words. The line above is kept as written.
+> ✅ **2026-12-18 — RATIFIED AGAIN** ([`-607`](../../.decision-log.md#decision-2026-12-18-607), Trustee-ratified, DR + KB, relayed: *"Q1 A, Q2 A, Q3 A"*): ADR-0050 is `ratified` again. The lines above are kept as written.
 
 #### 5.7 Backup + Disaster Recovery
 
@@ -5265,6 +5267,7 @@ above) if this observation materializes into a slipping decision.
 
 > ⭐ **2026-12-17 — RATIFIED / CLOSED** ([`-604`](../../.decision-log.md#decision-2026-12-17-604), Trustee-ratified, DR + KB, relayed): the ask is answered — Row 12 is `closed` and ADR-0048 is `ratified` (the `drafted` and "asked" above are as written at the annotation's date).
 > ⏪ **2026-12-18 — BACK UNDER TRUSTEE REVIEW** ([`-606`](../../.decision-log.md#decision-2026-12-18-606) item 1, Trustee-ratified, DR + KB, relayed: *"Q1 B"*): ADR-0048 is `under-trustee-review` and its by-reference amendments are ⛔ in force; **Row 12 stays `closed`** (`-604` item 2 is ⛔ superseded). The line above is kept as written.
+> ✅ **2026-12-18 — RATIFIED AGAIN** ([`-607`](../../.decision-log.md#decision-2026-12-18-607), Trustee-ratified, DR + KB, relayed: *"Q1 A, Q2 A, Q3 A"*): ADR-0048 is `ratified` again and its by-reference amendments are in force, except (a) item 3 (withdrawn); Row 12 stays `closed`. The lines above are kept as written.
 
 #### FR-20 pool-spawn capacity envelope — provisional until validated
 

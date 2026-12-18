@@ -4,6 +4,15 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Story 14.7 LANDED (2026-12-18, PR #403, `819a757a..a0f1349b`, fast-forward, 21 commits, SHAs unchanged; merged 2026-12-18 08:08:23Z (13:38 IST) by `ulanzi1`; `ci.yml` on the PR tip: run `50250060461`, 43/43 on attempt 1; `main` run `50254036388` on the landed tip: 43/43 on attempt 1; `code-escrow-mirror` red on that push (run `50254036366`), as on every push to `main`; `scripts/land.sh 403` run by the session on BigDev's instruction (*"push and open the PR, land when CI is green"*), after a dry run of all five checks) — what it closes, and what it does not
+
+- **Closed by Story 14.7 at landing:** ⛔ deferral — the story writes records (four ratified capability-bar ADRs, roster Row 72, Row 12 closed); the dated pointers it added to `CR-4.7-D11`, AR-64, `jsonb-limits`, `D1-1.13` and `D2-1.13` re-name their triggers, ⛔ close them.
+- **Landed and STILL OPEN:** roster Row 72 legs **(g)** (the log contract, `14-7a-observability-log-contract`, `backlog`; evidence per `-608` item 2) and **(h)** (`infra/cloudflare/` applied, WAF + Turnstile enforcing, edge-only ingress `D2-1.13`; evidence per `-608` item 1) — go-live waits on both; `14.7-CR1-W1..W6` and `14.7-CR2-W1..W4` (below).
+- **Unchanged, NOT closed:** ⛔ vendor chosen for (b), (d), (e); the four relays are recorded as given (⛔ consent sheet; whether the ADR files went with the re-send ⛔ recorded, `-607` Status).
+- **Not a go-live:** merge ≠ go-live; nothing a member sees or is owed changed.
+
+---
+
 ## Story 14.6 LANDED (2026-12-17, PR #402, `b734f382..2598abba`, fast-forward, 10 commits, SHAs unchanged; merged 2026-12-17 11:54:28Z (17:24 IST) by `ulanzi1`; `ci.yml` on the PR tip: run `50040501466`, 43/43 on attempt 1 — the live-DB legs included; `main` run `50046794207` on the landed tip: **attempt 1 RED** (`test` — `packages/platform-adapters` `adapters.test.ts`, the GCS `getBytes` leg, `Test timed out in 5000ms`: the flake recorded since 2026-12-02), **attempt 2 RED** (`test` — `apps/mobile` `tests/unit/field-worker-people-render.test.ts`, the *offline* legs, 2 tests, the loading skeleton still showing where the error line was expected: ⛔ previously recorded), **attempt 3 GREEN 43/43** — each attempt re-ran the failed `test` job only; ⛔ either package is in the diff (`git diff --stat b734f382..2598abba -- packages/platform-adapters apps/mobile` is empty), and both files pass locally on the landed tree (8/8 and 36/36); `code-escrow-mirror` red on that push (run `50046794201`, `MIRROR_DESTINATION_URL is unset`), as on every push to `main`; `scripts/land.sh 402` run by the session on BigDev's instruction (*"apply every patches theb open pr, watch github ci then land it and push the records"*), after a dry run of all five checks)
 
 - **Closed by Story 14.6 at landing:** `14.6-CR1-W1` — CLOSED by the round-2 patch `12f26ea7` (the reader's lock-in read now carries an explicit `pariwar_id`; a live leg is red without it). The dev-story section below lists what the build itself closed; ⛔ anything else.

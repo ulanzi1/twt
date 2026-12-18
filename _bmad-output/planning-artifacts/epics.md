@@ -9348,6 +9348,8 @@ So that v1 launches with explicit substrate-pivot pathways documented for the ar
 > ⭐ **2026-12-18 — LANDED** on `main` by fast-forward (PR #403, `819a757a..a0f1349b`, fast-forward, 21 commits, SHAs unchanged; merged 2026-12-18 08:08:23Z (13:38 IST) by `ulanzi1`; `ci.yml` on the PR tip: run `50250060461`, 43/43 on attempt 1; `main` run `50254036388` on the landed tip: 43/43 on attempt 1; `code-escrow-mirror` red on that push (run `50254036366`), as on every push to `main`; `scripts/land.sh 403` run by the session on BigDev's instruction (*"push and open the PR, land when CI is green"*), after a dry run of all five checks). Go-live still waits on roster Row 72 legs (g) and (h).
 >
 > ⚠ **POINTER 2026-12-18 (Story 14.7a, [`-609`](../../.decision-log.md#decision-2026-12-18-609)):** roster Row 72 leg (g)'s log contract (ADR-0050 contract 1, items 1.1–1.5) is BUILT (1.1–1.4) and AUTHORED (1.5, the sink — ⛔ applied) on `story/14-7a-observability-log-contract`, ⛔ landed at this line; (g) stays OPEN until the production lines and retention are recorded (`-608` item 2) and the 14.7-CR1-W4 ruling (`-609` item 13).
+>
+> ⚠ **POINTER 2026-12-18 (Story 14.7a code review; the pointer above is kept):** the 14.7-CR1-W4 ruling it waits on is IN — [`-610`](../../.decision-log.md#decision-2026-12-18-610) (option A: no lawyer needed, on Mumbai / 30 days / no names, mobiles or Aadhaar); what the sink stores is [`-611`](../../.decision-log.md#decision-2026-12-18-611) (logger lines only; a host line with no `logClass` is stored nowhere). (g) stays OPEN for the landing, the apply and BigDev's recorded lines (`-608` item 2).
 
 ---
 

@@ -19,6 +19,7 @@
 // member's REAL Pariwar (R6 — the seed only populates the synthetic Pariwar).
 
 import { randomUUID } from 'node:crypto';
+import { Writable } from 'node:stream';
 
 import { ids, member as memberDomain } from '@twt/domain';
 import { describe, expect, it } from 'vitest';
@@ -358,6 +359,36 @@ describe.skipIf(!hasDatabase)('Medical disclosure — E2E (:5433)', () => {
       expect(await disclosureCount(t, memberId)).toBe(0);
       expect(await consentRows(t, memberId)).toHaveLength(0);
       expect((await eventTypes(t, memberId)).filter((e) => e === 'member.medical_disclosed').length).toBe(0);
+    } finally {
+      await teardown(t);
+    }
+  });
+
+  // Story 14.7a Task 4.5 — W12 (log half): the 400's message names the unknown codes (a member's medical input). Traced: the
+  // error-mapping handler logs ONLY its three 5xx branches, ⛔ a 4xx `ApiError` — so the message reaches ⛔ log line. Pinned with a
+  // captured stream and a positive control (the request WAS logged: its "request completed" line with status 400). The RESPONSE half
+  // of W12 is unchanged (N2 — W12 stays open for it).
+  it('W12 (log half): the unknown codes in a 400 reach ⛔ log line (captured stream; positive control: the 400 is logged)', async () => {
+    const logged: string[] = [];
+    const t = await createTestApp({
+      logStream: new Writable({ write: (chunk, _enc, done) => { logged.push(String(chunk)); done(); } }),
+    });
+    try {
+      const { memberId, pariwarId } = await seedMemberPendingFee(t);
+      const { imaVersion } = await seedMedicalClauses(t, pariwarId);
+      const planted = `zz-w12-${randomUUID().slice(0, 8)}`;
+      const res = await inject(t, 'POST', '/api/v1/member/medical-disclosure', {
+        payload: { conditionCodes: ['ckd', planted], imaListVersion: imaVersion, acknowledged: true, ackLocale: 'en' },
+        token: token(t, memberId, pariwarId),
+      });
+      expect(res.status).toBe(400);
+      expect(String((res.body.error as Json)?.code)).toBe('medical.unknown_condition_code');
+      await new Promise(setImmediate);
+      const lines = logged.join('').split('\n').filter((l) => l !== '').map((l) => JSON.parse(l) as Json);
+      const completed = lines.filter((l) => l['msg'] === 'request completed' && (l['res'] as Json | undefined)?.['statusCode'] === 400);
+      expect(completed).toHaveLength(1); // positive control — the 400 request IS in the log
+      expect(logged.join('')).not.toContain(planted);
+      expect(logged.join('')).not.toContain('Unknown IMA condition codes');
     } finally {
       await teardown(t);
     }

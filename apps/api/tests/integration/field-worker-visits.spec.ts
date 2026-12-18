@@ -13,6 +13,8 @@ import { Writable } from 'node:stream';
 
 import { encryption, fieldWorker, questionnaireVersions } from '@twt/domain';
 import { getLogger } from '@twt/logger';
+import { sql } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { encryptMobile, mobileBlindIndex, normalizeMobile } from '../../src/modules/auth/shared/mobile-index.js';
@@ -888,6 +890,50 @@ describe.skipIf(!hasDatabase)('Story 13.3c — the field worker’s visit plan (
         t = saved;
       }
     });
+  });
+
+  // ── Story 14.7a Task 4.4 — D5 closed: a driver error's DETAIL / params / query never reach a log line ─────────────────────────────────
+  // A REAL 23505 (a unique violation on a blind-index-shaped key) raised through Drizzle on the request's transaction, thrown out of a
+  // field-worker route BARE and WRAPPED as an Error's `cause` (D5: "Error `cause` fields carry the driver error into the logs"): the
+  // 500's "unhandled error" line carries the SQLSTATE `code` (positive control) and ⛔ the planted blind index — which Postgres puts in
+  // the error's DETAIL ("Key (mobile_blind_index)=(…) already exists"), Drizzle in its message and its `params`.
+  it.each([
+    ['bare', (e: unknown) => e],
+    ['wrapped as cause', (e: unknown) => new Error('the next visits read failed', { cause: e })],
+  ])('D5 (Task 4.4): a forced 23505 through GET /me (%s) ⇒ the error line has code 23505 and ⛔ the blind index / DETAIL / params', async (_n, shape) => {
+    const sentinel = `SENTINEL-bi-${randomUUID()}`;
+    const logged: string[] = [];
+    const app = await createTestApp({
+      fieldWorkerNextVisitsRead: async (client) => {
+        await client.query('CREATE TEMP TABLE IF NOT EXISTS d5_probe (mobile_blind_index text PRIMARY KEY) ON COMMIT DROP');
+        await client.query('INSERT INTO d5_probe VALUES ($1)', [sentinel]);
+        try {
+          await drizzle(client as never).execute(sql`INSERT INTO d5_probe (mobile_blind_index) VALUES (${sentinel})`);
+        } catch (e) {
+          throw shape(e);
+        }
+        throw new Error('unreachable — the duplicate insert must fail');
+      },
+      logStream: new Writable({ write: (chunk, _enc, done) => { logged.push(String(chunk)); done(); } }),
+    });
+    apps.push(app);
+    const saved = t;
+    t = app;
+    try {
+      const w = await worker();
+      const me = await req('GET', ME, { token: w.token });
+      expect(me.status).toBe(500);
+      await new Promise(setImmediate);
+      const text = logged.join('');
+      expect(text).toContain('"code":"23505"'); // positive control — the driver error WAS logged
+      expect(text).not.toContain(sentinel); // ⛔ the blind index (DETAIL, params, query text, message)
+      expect(text).not.toContain('already exists'); // ⛔ the DETAIL
+      expect(text).not.toContain('Failed query'); // ⛔ Drizzle's message (it embeds the SQL and params)
+      const unhandled = logged.flatMap((c) => c.split('\n')).filter((l) => l.includes('"unhandled error"'));
+      expect(unhandled).toHaveLength(1);
+    } finally {
+      t = saved;
+    }
   });
 
   // The route-level leg above cannot tell the SAVEPOINT's rollback from a plain one (nothing in `/me` queries after the read): this is

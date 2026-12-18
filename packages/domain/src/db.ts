@@ -6,6 +6,7 @@
 // pool-sizing belongs to operations policy + Category 5 commitments; the
 // defaults below are placeholders, not ceilings.
 
+import type { Logger } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 
@@ -41,7 +42,7 @@ export interface CreateDbOptions {
   idleTimeoutMillis?: number;
   /** pg.Pool connectionTimeoutMillis. Default 10s — fail fast on stalled proxy or partition. */
   connectionTimeoutMillis?: number;
-  /** Drizzle query-logging toggle; default reads DRIZZLE_LOG_QUERIES === '1'. */
+  /** Drizzle query-logging toggle; default `drizzleQueryLogger(process.env)` (DRIZZLE_LOG_QUERIES — text only, ⛔ in production). */
   logger?: boolean;
   /**
    * pg.Pool `query_timeout` (ms) — CLIENT-side: a query with no reply (a silent TCP stall, where the server-side
@@ -66,6 +67,23 @@ export interface CreatedDb {
   pool: pg.Pool;
 }
 
+/**
+ * `DRIZZLE_LOG_QUERIES=1` (Story 14.7a, G8): Drizzle's default logger prints every query WITH its bound parameters
+ * (ciphertext, blind indexes) to the console. ⛔ in production — the process refuses to start. Elsewhere the query
+ * TEXT only, ⛔ params, through the process logger. Unset / `0` ⇒ no query logging.
+ */
+export function drizzleQueryLogger(env: Readonly<Record<string, string | undefined>>): false | Logger {
+  if (env['DRIZZLE_LOG_QUERIES'] !== '1') return false;
+  if (env['NODE_ENV'] === 'production') {
+    throw new Error('[createDb] DRIZZLE_LOG_QUERIES=1 is refused in production (query logging is a local-dev aid)');
+  }
+  return {
+    logQuery(query: string): void {
+      getLogger().info({ component: 'drizzle', query }, 'query');
+    },
+  };
+}
+
 export function createDb(connectionString: string, options: CreateDbOptions = {}): CreatedDb {
   if (!connectionString) {
     throw new Error('[createDb] connectionString must not be empty');
@@ -82,15 +100,16 @@ export function createDb(connectionString: string, options: CreateDbOptions = {}
 
   // Attach an error handler so idle-client errors from Cloud SQL (e.g., server-
   // side connection termination) do not crash the Node process as an unhandled
-  // EventEmitter error. Only `code` + `message` are logged — `pg` error objects
-  // may include connection-config fragments or query text in some failure modes.
+  // EventEmitter error. The `err` serializer (@twt/logger) writes a DRIVER error's
+  // SQLSTATE fields only (⛔ its message / detail / query — Story 14.7a, D5) and a
+  // plain socket error's code + message.
   pool.on('error', (err: Error & { code?: string }) => {
-    getLogger().error({ component: 'db', code: err.code ?? 'NO_CODE' }, 'pool idle-client error');
+    getLogger().error({ component: 'db', err }, 'pool idle-client error');
   });
 
   const db = drizzle(pool, {
     schema,
-    logger: options.logger ?? process.env['DRIZZLE_LOG_QUERIES'] === '1',
+    logger: options.logger ?? drizzleQueryLogger(process.env),
   });
 
   return { db, pool };

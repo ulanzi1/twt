@@ -6,6 +6,7 @@
 > Review finding ids D1, D2, D3 are the story file's `### Review Findings` entries of the same names.
 > **2026-12-17 — SENT** to the Panel by BigDev (*"note sent"*). ⚠ The channel, the time, and whether the text sent equals this file at `a63271a2` (its only committed version) are NOT recorded — the same gap Item 1 of this note is about. NOT ruled: Items 1–3 stay OPEN until the Panel answers. Every line below is kept unedited as the question as put.
 > **2026-12-17 — a plainer version of these same three questions was written** (`trustee-panel-routing-note-2026-12-17-14-7-review-corrections-plain.md`, simple words and examples; BigDev: the Panel found this note hard to follow). WRITTEN, NOT sent. This note's body is kept as sent.
+> **2026-12-18 — RULED** (`-606`): *"Q1 B,  Q2 B , keep 1,3,4 , we don't need lawyer for engineering work. Q3 A"* — see the ✅ block below. Which version the trustees read is ⛔ recorded.
 
 ## §0 — THE GATE: is this the Panel's decision at all?
 
@@ -31,6 +32,17 @@ on the website protection is a go-live step — are being decided by BigDev, not
 > **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into
 > `.decision-log.md` as a new decision id. Everything below is then kept **unedited** as the question
 > **as it was put** ([[feedback_supersede_never_reinterpret]]).
+>
+> ## ✅ RULED 2026-12-18 — Decision [`2026-12-18-606`](../../.decision-log.md#decision-2026-12-18-606) (Trustee-ratified, relayed by BigDev)
+>
+> **Verbatim as relayed:** *"by DR and KB"* / *"Q1 B,  Q2 B , keep 1,3,4 , we don't need lawyer for engineering work. Q3 A"* — Dhiraj Rahul (DR) + Kalpana Bharti (KB).
+> ⚠ Which of the two versions of this note the trustees read is ⛔ recorded; both ask the same three items in the same order, with the same letters and the same numbering of the four lines.
+>
+> - **Item / Question 1 — B** (*"It does not stand: the protection was not clear to you"*). `-604` item 1 is superseded; ADR-0048–0051 go back for review (`under-trustee-review`); the go-live step that depends on them waits until two trustees sign again; they are RE-SENT in plain words (owed — a new note). Row 12 stays closed.
+> - **Item / Question 2 — B, *"keep 1,3,4"*.** Lines 1, 3, 4 kept; **line 2 rejected** (*"replacing that supplier later needs the lawyer's review and your ruling"* — ADR-0048 (a) item 3), reason given: *"we don't need lawyer for engineering work"*. The short withdrawal document for two trustees to sign is owed and travels with the re-send. ⚠ ADR-0048 shared rule (iii) — which still names edge traffic — is ⛔ read as narrowed; that question goes in the re-send.
+> - **Item / Question 3 — A.** Dated correction lines added at the bottom of ADR-0048, ADR-0049, ADR-0050 and ADR-0051 (every earlier word kept).
+>
+> The ⏳ block above and everything below are kept unedited, as the question was put.
 
 ---
 

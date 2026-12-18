@@ -1,11 +1,13 @@
 # ADR-0049: The KYC provider port — `KycProvider` as the control for frozen row 13; a second provider is an adapter + a `deps.ts` wiring change + a flag flip, ⛔ a flip alone; ⛔ second provider chosen
 
-> **Status:** ratified
-> **Date:** 2026-12-17 (date entered current status; drafted and ratified the same day)
+> **Status:** under-trustee-review
+> **Date:** 2026-12-18 (date entered current status; drafted and ratified 2026-12-17 (`-604`); back under trustee review 2026-12-18 (`-606`) — the "Ratifying trustees" line below records the 2026-12-17 sign-off, which no longer stands)
 > **Author:** BigDev (Solo Builder). Drafted by the session under Story 14.7, on BigDev's build decisions recorded in `.decision-log.md` Decision `2026-12-17-603` (author-commit).
 > **Ratifying trustees:** Dhiraj Rahul (Trustee 1) + Kalpana Bharti (Trustee 2) — **relayed by BigDev, 2026-12-17**: *"by DR and KB"*, *"Q1 A, Q2 A"* (the Panel note `trustee-panel-routing-note-2026-12-17-14-7-capability-bar-adrs.md`, Item 1 option A, *"Sign off all four as written …"*). ⚠ The initials DR + KB are expanded by this log's convention. ⛔ No consent sheet was written; the evidence is the relay, recorded as given. Logged in `.decision-log.md` Decision `2026-12-17-604`.
 > **Supersedes:** —
 > **Superseded by:** —
+
+> ⏪ **BACK UNDER TRUSTEE REVIEW 2026-12-18** (Decision `2026-12-18-606` item 1, Trustee-ratified, relayed: *"Q1 B"*). The Panel answered that the protection sentence its 2026-12-17 sign-off rested on was not clear to them, so that sign-off (`-604` item 1) no longer stands: this ADR is `under-trustee-review` until two trustees sign it again, and it is re-sent to them in plain words. ⛔ In force meanwhile. The ✅ banner below is kept as the record of 2026-12-17. Dated corrections are at the bottom (Decision `2026-12-18-606` item 3, *"Q3 A"*).
 
 > ✅ **RATIFIED 2026-12-17** (Decision `2026-12-17-604`, relayed). The text below is the version sent to the Panel (`b1cf758d`) and is kept as written — including its own `drafted` / ⛔-ratified wording, which described it at drafting; this banner and the header are the only changes. ⛔ Second provider chosen.
 
@@ -138,3 +140,13 @@ the data flow and a Panel ruling on the disclosure — always applies.
 |---|---|---|---|
 | 2026-12-17 | (initial draft) | BigDev (Solo Builder) | Authored under Story 14.7, Decision `2026-12-17-603` (author-commit). ⛔ Ratified. |
 | 2026-12-17 | drafted → ratified | DR + KB (Dhiraj Rahul + Kalpana Bharti), relayed by BigDev | **Ratified.** The Panel note `trustee-panel-routing-note-2026-12-17-14-7-capability-bar-adrs.md` (sent 2026-12-17) answered Item 1 **A** — *"Sign off all four as written, and accept that the app may go live with the open choices still open, each tracked to its deadline on the launch checklist"*. `.decision-log.md` Decision `2026-12-17-604`. Body kept as written; ⛔ vendor chosen. |
+| 2026-12-18 | ratified → under-trustee-review | DR + KB (Dhiraj Rahul + Kalpana Bharti), relayed by BigDev | **Back under trustee review.** The corrections note `trustee-panel-routing-note-2026-12-17-14-7-review-corrections.md` (and its plain-language version) answered *"Q1 B,  Q2 B , keep 1,3,4 , we don't need lawyer for engineering work. Q3 A"*. `.decision-log.md` Decision `2026-12-18-606`. Body kept as written; dated corrections added at the bottom (item 3). ⛔ vendor chosen. |
+
+---
+
+## Corrections (dated)
+
+Added under Decision `2026-12-18-606` item 3 (Trustee-ratified, *"Q3 A"*: *"Allow dated correction lines at the bottom of each of the four documents; every word you signed stays"*). Every earlier word of this file is kept; where a line above and a line here disagree, the line here says what is true on its date.
+
+- **2026-12-18 — status.** Ratified 2026-12-17 (`-604`); on 2026-12-18 the Panel answered that the sentence its sign-off rested on was not clear to them (`-606` item 1), so that sign-off no longer stands. This file is `under-trustee-review` — ⛔ in force — until two trustees sign it again. Read every `drafted` / *"⛔ ratified"* / *"Nothing in this file is trustee-ratified"* wording above as **under trustee review, not in force** (⛔ as "ratified").
+- **2026-12-18 — "the version sent".** The ✅ banner says the text is *"the version sent to the Panel (`b1cf758d`)"*. `b1cf758d` is the version COMMITTED before the note was sent; whether the text that reached the trustees equals it is ⛔ recorded (`-604` Status; `-606` Status).

@@ -9,9 +9,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { APIContext } from 'astro';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { buildAppleAppSiteAssociation, buildAssetLinks } from '@twt/contracts';
+import { captureLogger } from '@twt/logger';
 
 import { GET as aasaGet } from '../src/pages/.well-known/apple-app-site-association.js';
 import { GET as assetLinksGet } from '../src/pages/.well-known/assetlinks.json.js';
@@ -99,28 +100,31 @@ describe('a SET-but-invalid identity variable warns the operator (code review 20
 
   for (const [variable, get, invalid] of cases) {
     it(`${variable}: invalid ⇒ 404 + ONE warning naming the variable, ⛔ never the value`, async () => {
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      // Story 14.7a: the warning is a `warn` line of the process logger (was `console.warn`).
+      const cap = captureLogger();
+      const restore = cap.install();
       try {
         process.env[variable] = invalid;
         expect((await call(get)).status).toBe(404);
-        expect(warn).toHaveBeenCalledTimes(1);
-        const message = String(warn.mock.calls[0]![0]);
-        expect(message).toContain(variable);
-        expect(message).not.toContain(invalid);
+        const warnings = cap.lines().filter((l) => l.level === 40);
+        expect(warnings).toHaveLength(1);
+        expect(warnings[0]).toMatchObject({ variable });
+        expect(cap.text()).not.toContain(invalid);
       } finally {
-        warn.mockRestore();
+        restore();
       }
     });
 
     it(`${variable}: unset or blank ⇒ 404 and ⛔ no warning`, async () => {
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const cap = captureLogger();
+      const restore = cap.install();
       try {
         expect((await call(get)).status).toBe(404);
         process.env[variable] = '  ';
         expect((await call(get)).status).toBe(404);
-        expect(warn).not.toHaveBeenCalled();
+        expect(cap.lines()).toEqual([]);
       } finally {
-        warn.mockRestore();
+        restore();
       }
     });
   }

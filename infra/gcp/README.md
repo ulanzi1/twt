@@ -212,3 +212,15 @@ absent from the dev environment. See `docs/runbooks/deploy.md` for the full runb
 | `twt-staging` + `twt-prod` SQL/KMS  | Story 1.15              | Module re-use with `environment` tfvar override          |
 | Workload Identity Federation pool   | Story 1.15              | CI/CD auth per architecture §5.4                         |
 | Dokploy substrate                   | Story 1.15              | Deploy pipeline + multi-Pariwar provisioning             |
+
+## Application log sink (Story 14.7a — ADR-0050 contract 1.5)
+
+`logging.tf`: one regional (`asia-south1`) Cloud Logging bucket per TWT log class (`api`, `jobs`, `public` — the
+`logClass` field `@twt/logger` writes on every line), a regional catch-all for every other line from the Dokploy host,
+one sink per bucket routing on `jsonPayload.logClass`, and a project exclusion keeping the host's lines out of the
+global `_Default` bucket (data residency). Retention 30 days per class (`app_log_retention_days`, validated ≤ 90 —
+roster Row 62 (c)). The lines reach Cloud Logging through Google's Ops Agent on the Dokploy GCE VM
+(`infra/dokploy/ops-agent.yaml`), keyless (the VM's service account, `roles/logging.logWriter`).
+
+AUTHORED, ⛔ applied by the dev agent; the apply also waits on the Panel's ruling on the 14.7-CR1-W4 note (`-609`
+item 13). Apply + verify: `docs/runbooks/observability-log-sink.md`. Expected plan: `.terraform-plan-expectations.md`.

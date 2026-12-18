@@ -79,3 +79,12 @@ output "artifact_registry_repository_url" {
   description = "The Docker push target base URL: <region>-docker.pkg.dev/<project>/<repo>."
   value       = one([for r in google_artifact_registry_repository.images : "${r.location}-docker.pkg.dev/${var.project_id}/${r.repository_id}"])
 }
+
+# Story 14.7a — the application log buckets (one per class + the catch-all), for the runbook's verify step.
+output "app_log_buckets" {
+  description = "Log bucket id per TWT log class (api / jobs / public) and the host catch-all."
+  value = merge(
+    { for k, b in google_logging_project_bucket_config.app_log_class : k => b.bucket_id },
+    { other = google_logging_project_bucket_config.host_other.bucket_id },
+  )
+}

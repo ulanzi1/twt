@@ -13,8 +13,18 @@ services:
   api:
     image: ${AR_BASE}/api:${IMAGE_TAG}
     restart: unless-stopped
+    # Story 14.7a (ADR-0050 contract 1.5; `-609` DL7 A): Docker's json-file driver, size-rotated — `docker logs` and the
+    # Dokploy log view keep working; the Ops Agent on the VM tails these files into Cloud Logging (infra/dokploy/ops-agent.yaml).
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
     environment:
       NODE_ENV: production
+      # Story 14.7a (DL5 A): the log level — trace | debug | info | warn | error | fatal | silent; unset ⇒ info; an invalid
+      # value refuses to start (it names LOG_LEVEL). A change = an env change + restart, ⛔ a code change.
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       # Story 1.15: live deploy seam in staging/prod (fake in dev/CI).
       DEPLOY_TRIGGER_MODE: live
       # Secret refs are resolved by Dokploy from project secrets (Secret Manager).
@@ -59,8 +69,18 @@ services:
     restart: unless-stopped
     # Worker — no ingress route. Runs the pg-boss queue (audit-integrity cron,
     # off-site mirror, idempotency vacuum).
+    # Story 14.7a (ADR-0050 contract 1.5; `-609` DL7 A): Docker's json-file driver, size-rotated — `docker logs` and the
+    # Dokploy log view keep working; the Ops Agent on the VM tails these files into Cloud Logging (infra/dokploy/ops-agent.yaml).
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
     environment:
       NODE_ENV: production
+      # Story 14.7a (DL5 A): the log level — trace | debug | info | warn | error | fatal | silent; unset ⇒ info; an invalid
+      # value refuses to start (it names LOG_LEVEL). A change = an env change + restart, ⛔ a code change.
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       DATABASE_URL: ${DATABASE_URL}
       SERVICE_DATABASE_URL: ${SERVICE_DATABASE_URL}
       # Story 6.30 (`2026-10-10-312` AL5) — the base of every app link a text carries: the Trust's domain as an
@@ -85,7 +105,17 @@ services:
     # (the two verification files answer 404, the fallback page says "the app" and shows ⛔ no store button).
     # ⚠ This service's own DATABASE_URL / PUBLIC_API_ORIGIN are still ⛔ not wired here — a deferred-work item,
     # outside 6.30. Values: roster Row 29 (a) / (c).
+    # Story 14.7a (ADR-0050 contract 1.5; `-609` DL7 A): Docker's json-file driver, size-rotated — `docker logs` and the
+    # Dokploy log view keep working; the Ops Agent on the VM tails these files into Cloud Logging (infra/dokploy/ops-agent.yaml).
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
     environment:
+      # Story 14.7a (DL5 A): the log level — trace | debug | info | warn | error | fatal | silent; unset ⇒ info; an invalid
+      # value refuses to start (it names LOG_LEVEL). A change = an env change + restart, ⛔ a code change.
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       APP_LINKS_IOS_APP_IDS: ${APP_LINKS_IOS_APP_IDS}
       APP_LINKS_ANDROID_APPS: ${APP_LINKS_ANDROID_APPS}
       APP_STORE_URL_ANDROID: ${APP_STORE_URL_ANDROID}

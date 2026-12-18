@@ -244,3 +244,49 @@ variable "artifact_registry_repository" {
   type        = string
   default     = "twt-images"
 }
+
+# ── Application log sink — Story 14.7a (ADR-0050 contract 1.5; `-609` DL7 A / DL8 A) — see logging.tf ──
+
+variable "log_sink_project_id" {
+  description = "Project that hosts the Dokploy VM and its log buckets / sinks. null ⇒ project_id."
+  type        = string
+  default     = null
+}
+
+variable "app_log_retention_days" {
+  description = "Retention (days) per TWT log class — DL8 A: 30 each, inside roster Row 62 (c)'s 90-day ceiling (a member id with a module id)."
+  type        = map(number)
+  default = {
+    api    = 30
+    jobs   = 30
+    public = 30
+  }
+
+  validation {
+    condition     = alltrue([for k in ["api", "jobs", "public"] : contains(keys(var.app_log_retention_days), k)]) && alltrue([for d in values(var.app_log_retention_days) : d >= 1 && d <= 90])
+    error_message = "app_log_retention_days must set api, jobs and public, each 1–90 days (roster Row 62 (c): ⛔ over 90)."
+  }
+}
+
+variable "host_other_log_retention_days" {
+  description = "Retention (days) of the catch-all bucket (every other line from the Dokploy host). ≤ 90 (Row 62 (c))."
+  type        = number
+  default     = 30
+
+  validation {
+    condition     = var.host_other_log_retention_days >= 1 && var.host_other_log_retention_days <= 90
+    error_message = "host_other_log_retention_days must be 1–90 days."
+  }
+}
+
+variable "dokploy_host_instance_id" {
+  description = "Numeric instance id of the Dokploy GCE VM — narrows the sinks / exclusion to it. null ⇒ every gce_instance in the project."
+  type        = string
+  default     = null
+}
+
+variable "dokploy_host_service_account_email" {
+  description = "The Dokploy VM's attached service account (keyless). Set ⇒ granted roles/logging.logWriter; null ⇒ the operator grants it."
+  type        = string
+  default     = null
+}

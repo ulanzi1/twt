@@ -223,4 +223,5 @@ roster Row 62 (c)). The lines reach Cloud Logging through Google's Ops Agent on 
 (`infra/dokploy/ops-agent.yaml`), keyless (the VM's service account, `roles/logging.logWriter`).
 
 AUTHORED, ⛔ applied by the dev agent; the apply also waits on the Panel's ruling on the 14.7-CR1-W4 note (`-609`
-item 13). Apply + verify: `docs/runbooks/observability-log-sink.md`. Expected plan: `.terraform-plan-expectations.md`.
+item 13) — ⇒ RULED 2026-12-18 (Decision `-610`, option A: no lawyer needed; the wait is discharged). Apply + verify:
+`docs/runbooks/observability-log-sink.md`. Expected plan: `.terraform-plan-expectations.md`.

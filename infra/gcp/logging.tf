@@ -1,6 +1,8 @@
 # Application log sink — Story 14.7a (ADR-0050 contract 1.5; `-609` DL7 A / DL8 A). AUTHORED, ⛔ applied by the dev agent
 # (N6; ADR-0011: the dev agent WIRES, the operator APPLIES). ⚠ The APPLY also waits on the Trustee Panel's ruling on the
 # 14.7-CR1-W4 note (`-609` item 13): whether Google's own log store "receives members' personal data" (ADR-0048 rule (iii)).
+# ⇒ RULED 2026-12-18 by Decision `-610` (Trustee-ratified, option A): no lawyer needed for this log store, on the facts as put
+#   (asia-south1, 30 days, no names / mobiles / Aadhaar) — a change to any of them goes back to the Panel. The wait is discharged.
 #
 # Path (architecture §5.6 "Cloud Logging (structured logs) … per-log-class retention policy committed per data class"):
 #   the api / jobs / public containers on the Dokploy host (a GCE VM in asia-south1, `-609` item 1) write one JSON line per

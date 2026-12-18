@@ -104,7 +104,7 @@ Specific cadence (monthly, quarterly, etc.) belongs in operations policy, not in
 - `job-queue-operations.md` — pg-boss job queue + idempotency keyed store operations (Story 1.12; architecture §1.4 / §5.9 / §5.11). The copy-me reference for every downstream queue consumer.
 - `trustee-credential-loss-succession.md` — admin credential-loss recovery (lost passkeys, exhausted recovery codes, lockout) + Super-Admin succession (death / resignation / incapacity / transfer / revocation) + break-glass via escrow. Governance runbook discharging `.decision-log.md` Decision 2026-06-21-059 amendment A (ADR-0009 + ADR-0008); **signed-off 2026-06-23 (Decision 2026-06-23-060).**
 - `deploy-rollback-execution-validation-checklist.md` — the performable checklist for the documented staging deploy + rollback drill required by Decision 2026-06-23-060 (the trustee execution-validation directive). Maps to the signed `deploy.md` + `rollback.md`; results land in the `operational-readiness-ledger.md` Execution-validation log. **Not yet executed.**
-- `observability-log-sink.md` — the application log sink: the Ops Agent on the Dokploy VM + the regional Cloud Logging buckets per log class, apply + verify + how BigDev records roster Row 72 (g)'s evidence (Story 14.7a; ADR-0050 contract 1.5). **Draft, ⛔ executed — waits on the 14.7-CR1-W4 ruling.**
+- `observability-log-sink.md` — the application log sink: the Ops Agent on the Dokploy VM + the regional Cloud Logging buckets per log class, apply + verify + how BigDev records roster Row 72 (g)'s evidence (Story 14.7a; ADR-0050 contract 1.5). **Draft, ⛔ executed** — the 14.7-CR1-W4 ruling it waited on is given (2026-12-18, `-610`, option A).
 
 ## Dated note — 2026-11-21 (Story 12.5, Decision `2026-11-21-483`)
 

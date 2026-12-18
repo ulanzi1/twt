@@ -22,10 +22,15 @@ in Mumbai. Those are engineering choices and change nothing a member sees or is 
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULING — 2026-12-18 (Decision `2026-12-18-610`, Trustee-ratified)
 >
-> **Nothing is recorded here yet.** When you answer, it is written into this block **and** into `.decision-log.md` as a new decision.
-> Everything below is then kept unedited, as the question was put.
+> **Option A**, as suggested — relayed by BigDev: *"by DR and KB"* / *"option A"* (Dhiraj Rahul, Kalpana Bharti).
+> *"No lawyer needed for this. Google's log store is part of the cloud service the Trust already uses for every member record; the
+> June rule is for a NEW outside company. The logs are switched on when the system goes live."*
+> It rests on the facts as put: Mumbai, 30 days, no names, mobile numbers or Aadhaar on a line — a change to any of them comes back to
+> you. Any OTHER company receiving logs, crash reports or traces still needs the lawyer and your ruling (ADR-0048 rule (iii)).
+> Not asked here and still open: whether the Trust's Google account has accepted Google's data-processing terms (checked by BigDev
+> before the logs are switched on). Everything below is kept unedited, as the question was put.
 
 ---
 

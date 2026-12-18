@@ -3,6 +3,9 @@
 > **Status:** draft — authored by Story 14.7a; ⛔ executed. ⚠ Do ⛔ run it until the Trustee Panel has ruled on the
 > 14.7-CR1-W4 note (`_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-18-14-7a-log-store-w4.md`;
 > `-609` item 13): whether keeping the system's logs in Google's log store needs the lawyer first.
+> ⇒ **RULED 2026-12-18 — Decision `2026-12-18-610`** (Trustee-ratified, DR + KB, option A): no lawyer needed for this log store,
+> on the facts as put — Mumbai (`asia-south1`), 30 days, no names / mobile numbers / Aadhaar on a line. The wait above is discharged;
+> if any of those facts would change (another region, longer retention, a field the censor removes today), it goes back to the Panel.
 > **Owner role:** the operator (BigDev) — the dev agent wires, the operator applies (ADR-0011).
 > **Last material edit:** 2026-12-18 by Story 14.7a (dev agent)
 > **Architectural authority:** ADR-0050 contract 1 (1.5) and contract 5 · architecture §5.6 (Cloud Logging, per-log-class
@@ -15,7 +18,9 @@
 - The TWT images run with `infra/dokploy/compose.yaml`'s `logging:` block (Docker `json-file`, `max-size: 50m`,
   `max-file: 5`) and `LOG_LEVEL` (default `info`).
 - Terraform state for the environment exists (`infra/gcp/README.md`); you can run `terraform plan` / `apply` there.
-- The Panel's ruling on the W4 note is recorded in `.decision-log.md` (see the banner above).
+- The Panel's ruling on the W4 note is recorded in `.decision-log.md` (see the banner above) — given: `-610`, option A.
+- Google's data-processing terms (the processor contract DPDP Act s.8(2) needs) are accepted on the Trust's Google Cloud account
+  — check and record it before step 1 (`deferred-work.md` 14.7a-D5; `-610` "What this does NOT cover").
 
 ## 2. Step-by-step procedure
 

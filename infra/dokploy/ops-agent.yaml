@@ -2,6 +2,7 @@
 # AUTHORED, ⛔ installed by the dev agent (N6). The operator installs the Ops Agent on the Dokploy GCE VM (asia-south1,
 # `-609` item 1) and copies this file to /etc/google-cloud-ops-agent/config.yaml, then restarts the agent
 # (docs/runbooks/observability-log-sink.md). ⚠ The install waits on the Panel's ruling on the 14.7-CR1-W4 note (`-609` item 13).
+# ⇒ RULED 2026-12-18 (Decision `-610`, option A): no lawyer needed; the wait is discharged.
 #
 # Sources re-read 2026-12-18 (TR9 — ⛔ written from memory):
 #   - https://docs.cloud.google.com/logging/docs/agent/ops-agent/configuration — `files` receiver (`include_paths`,

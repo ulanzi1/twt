@@ -753,6 +753,11 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 14.7a`, 2026-12-18, worktre
 - **2026-12-18 — the W4 note SENT** by BigDev (*"note sent"*; channel, time and sent text ⛔ recorded): SENT line in its header, body
   unedited. ⏳ NOT ruled — the sink's apply (and so Row 72 (g)) still waits on the Panel's answer (`-609` item 13).
 
+- **2026-12-18 — the W4 note RULED** ([`-610`](../../.decision-log.md#decision-2026-12-18-610), Trustee-ratified, DR + KB: *"option A"*):
+  no lawyer needed for the platform log store, on the facts as put; `-609` item 13's wait discharged. Records: the note's ruling block,
+  deferred-work (W4 ruled for the log store only; new 14.7a-D5 — Google's data-processing terms), Row 72 (g) dated line (still OPEN),
+  the runbook banner + prerequisite, the infra "waits on" lines pointed at `-610`.
+
 ### File List
 
 - `_bmad-output/implementation-artifacts/14-7a-observability-log-contract.md` (this file — Tasks, Dev Agent Record, File List, Change Log, Status)
@@ -979,3 +984,4 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 14.7a`, 2026-12-18, worktre
 | 1.3 | 2026-12-18 | Task 0.5: the W4 Panel note WRITTEN, ⛔ sent (`4aa5743f`). CORRECTED: v1.1 / v1.2 said the 14.7 re-send note TOLD the Panel the platform log store was open — that read-with line was added at `a0f1349b`, after the note was sent (`0290acb2`) and ruled (`-607`); the Panel saw only *"the system logs (built by us)"* need no lawyer. Dated lines added (§0 header, the `-607` source row, DL11 B's cost, previous-story intelligence); `-609` carries its own dated correction (`57c46857`). The DL11 question BigDev answered carried the same wrong phrase in B's cost; BigDev chose A. |
 | 1.4 | 2026-12-18 | `bmad-dev-story 14.7a`: Tasks 1–7 built (1.1–1.4) and 1.5 authored, ⛔ applied; AC1–AC12 evidence in the Debug Log (mutants, AC3 commands at `9fa19c9c`, terraform validate, the built public server); records written (Row 72 (g) BUILT + AUTHORED, ⛔ MET); Status → review. |
 | 1.5 | 2026-12-18 | The W4 Panel note SENT by BigDev (*"note sent"*) — SENT line in its header (body unedited); deferred-work 14.7-CR1-W4 dated line. ⛔ ruled. Row stays review. |
+| 1.6 | 2026-12-18 | The W4 note RULED — `-610` (Trustee-ratified, DR + KB, option A): no lawyer needed for the platform log store; records applied (note ruling block, deferred-work, Row 72 (g) line, runbook, infra comments). Row stays review. |

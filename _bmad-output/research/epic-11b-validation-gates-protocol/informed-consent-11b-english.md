@@ -5,6 +5,8 @@
 > pair (`p0-2c-vi-validation-protocol/informed-consent-template-{english,hindi}.md`): the same retention,
 > withdrawal, recording choices and trustee contact. Hindi is the participant's form; this English mirror is
 > for researcher reference, trustee review and any English-preferring participant.
+>
+> ✅ **2026-12-19 — APPROVED AS DRAFTED** by the Trustee Panel ([`-616`](../../.decision-log.md#decision-2026-12-19-616), DR + KB, relayed): this form may be used with participants. The ⚠ DRAFT banner above is kept as written; ⛔ time stipend is approved by that ruling.
 
 **Researcher:** BigDev (Solo Builder) — TWT
 **Date:** ___________________  **Setting:** ___________________

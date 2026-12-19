@@ -301,6 +301,8 @@ in Row 74 `notes`, ⛔ planned ([[feedback_gap_analysis_observational]]).
 
 **2026-12-19 — Q-P1 SENT** by BigDev (*"note sent"*; channel and time ⛔ recorded) — the note as committed in `515758bc`. Rows 73 (c)(d) and 74 (h) stay ⏳ OPEN until the Panel rules and the sessions run. ⚠ The S4 disclosure question (`deferred-work.md` `11b.8-D9`) is a SEPARATE Panel question, ⛔ drafted, ⛔ sent.
 
+**2026-12-19 — Q-P1 RULED: option A** ([`-616`](../../.decision-log.md#decision-2026-12-19-616), Trustee-ratified, DR + KB, relayed) — the sessions and the consent pair approved as drafted; Row 73 (d) MET; 73 (c) and 74 (h) ⏳ OPEN until the sessions run. Panel guidance (`-616` item 2): questions of this type are BigDev's to decide from now on.
+
 ---
 
 ## §9 — The AI-11a-3 revisit outcome (checklist family 13 mechanization)

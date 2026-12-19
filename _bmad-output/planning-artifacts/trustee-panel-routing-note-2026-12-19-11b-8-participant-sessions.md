@@ -22,6 +22,14 @@ decided it as an author-commit (`-615`).
 > ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into
 > `.decision-log.md` as a new decision id. Everything below is then kept **unedited** as the question as it
 > was put.
+>
+> ## ✅ RULED 2026-12-19 — Decision [`-616`](../../.decision-log.md#decision-2026-12-19-616) (Trustee-ratified, DR + KB, relayed by BigDev)
+>
+> *"by DR and KB"* / *"option A"* — **A: approve the sessions and the new form as drafted.** Row 73 (d) is MET; the
+> sessions themselves (Rows 73 (c), 74 (h)) stay OPEN until they run. ⛔ Stipend approved; the form's words stand as drafted.
+> **And, relayed with it:** *"Panel told me this type of questions should be decided at ours level."* — future questions of
+> this type (participant sessions on made-up data, under a consent form modelled on a ratified one) are BigDev's to decide;
+> a disclosure question (e.g. S4) stays the Panel's. Everything below is kept unedited as the question as it was put.
 
 ---
 

@@ -38,6 +38,11 @@ A 2026-09-16 note asked the Panel to rule on whether a static-analysis rule shou
 numeric literal operand. Dressed in clause ids it looked governance-shaped; stripped, it was a lint
 question. ⇒ ⭐ if the bare sentence would embarrass you in front of a trustee, it is yours.
 
+⭐ PRECEDENT (2026-12-19, `-616` item 2 — the Panel, relayed: "this type of questions should be decided at ours level"):
+whether to run participant / usability sessions that show the system's pages with MADE-UP data, under a consent form
+modelled on one the Panel already ratified, is YOURS (author-commit). ⛔ It does not move a disclosure question, a session
+with real member data, or a consent form that departs from a ratified model — those stay the Panel's.
+
 ⚠ A MIXED QUESTION IS TWO QUESTIONS. Split it: rule the governance half, build the other half, and say
 in the note that you have done so. ⛔ Do ⛔ not bundle an engineering choice into a governance ask to
 get it blessed.

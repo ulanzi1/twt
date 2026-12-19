@@ -4,6 +4,8 @@
 > ⛔ अभी स्वीकृत नहीं; Panel के निर्णय से पहले किसी सहभागी के साथ ⛔ उपयोग नहीं।** स्वीकृत P0-2c प्रपत्र
 > (`p0-2c-vi-validation-protocol/informed-consent-template-hindi.md`) के आधार पर — वही retention, withdrawal,
 > recording के विकल्प और trustee से संपर्क। ⚠ BigDev के पढ़ने के लिए पहला draft; किसी non-author ने अभी इसे नहीं पढ़ा है।
+>
+> ✅ **2026-12-19 — APPROVED AS DRAFTED** by the Trustee Panel ([`-616`](../../.decision-log.md#decision-2026-12-19-616), DR + KB, relayed): this form may be used with participants. The ⚠ DRAFT banner above is kept as written; ⛔ time stipend is approved by that ruling.
 
 **Researcher (शोधकर्ता):** BigDev (Solo Builder) — TWT
 **दिनांक:** ___________________  **स्थान:** ___________________

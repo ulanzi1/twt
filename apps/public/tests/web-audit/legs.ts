@@ -332,8 +332,10 @@ export interface ChromaticElement {
 
 /**
  * Every element painted in a CHROMATIC colour (saturation ≥ 0.25 and not near-grey) — as text colour, background or
- * border — with its own text and its context's text. A chromatic mark with ⛔ no text in its context is a colour-only
- * status candidate (UX-DR67). Links (underlined, carry their own text) are reported but are text by construction.
+ * border — with its own text and its context's text. ⚠ `colourOnly` is a LIST, ⛔ not a verdict: `textCarried` is true whenever the
+ * nearest row / cell / container holds ANY text, so it is empty on every page that has text anywhere near a colour — it cannot be
+ * red (code review 2026-12-19). "No colour-only status" is judged by READING `chromatic` (own text beside context text), ⛔ by this
+ * filter being empty. Links (underlined, carry their own text) are reported but are text by construction.
  */
 export async function colourStatus(page: Page): Promise<{ chromatic: ChromaticElement[]; colourOnly: ChromaticElement[] }> {
   const chromatic = await page.evaluate(() => {

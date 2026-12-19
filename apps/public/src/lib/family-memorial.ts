@@ -60,7 +60,8 @@ export function planFamilyMemorial(
  * by the matrix — ⛔ a marker of a part left out (`2026-10-27-411` item 3).
  */
 export function memorialPhotoAlt(plan: FamilyMemorialPlan, fallback: string): string {
-  return plan.alt !== '' ? plan.alt : fallback;
+  // ⚠ `.trim()`: a description of only spaces is ⛔ a description — `alt="   "` is skipped by a screen reader (axe `alt-space-value`).
+  return plan.alt.trim() !== '' ? plan.alt : fallback;
 }
 
 /** One `<dt>`/`<dd>` pair of `<KinshipLattice>`: the relation's label and the names, joined. */

@@ -933,6 +933,9 @@ const SAHYOG_VIVRAN: A11yCase[] = [
     status: 200,
     consumes: 'vivran',
     reached: async (p) => {
+      // The in-page back link, found by its href inside the shell's ONE `main` — the Real Data harness (S5) clicks it by this same
+      // selector, so the gate that scans this state also proves the selector still matches (code review 2026-12-19, patch 1).
+      await has(p, 'main a[href="/sahyog"]', 1);
       await hasNo(p, '[data-field="close_of_cycle_framing"]');
       await hasNo(p, '[data-field="drive_closed_at"]');
       await has(p, 'section[role="group"] [data-field="nominee_account_holder_name"]', 2);

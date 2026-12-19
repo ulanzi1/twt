@@ -144,6 +144,7 @@ describe('memorialPhotoAlt — a drawn photo is never skipped by a screen reader
 
   it.each([
     ['left out whole (an empty description)', view({ familyMemorialPhotoAltText: '' }), null],
+    ['only spaces (⛔ a description)', view({ familyMemorialPhotoAltText: '   ' }), null],
     ['never given (null)', view({ familyMemorialPhotoAltText: null }), null],
     ['withheld by the matrix', view(), ALT],
   ] as const)('%s ⇒ the fallback (⛔ an empty alt)', (_case, memorial, hidden) => {

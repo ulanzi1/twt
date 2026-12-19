@@ -4128,6 +4128,19 @@ describe('Story 11b.5a — the family screen (AC2)', () => {
       expect(announced()).toEqual([tr('family.copied_a11y', locale, { count: '2' })])
     })
 
+    it.each(['hi', 'en'] as const)('%s: RD18 — when every name was left out, ⛔ "0 names" is said; only the not-copied line is', (locale) => {
+      mock.view = resend({ memorialState: 'taken_down', kinship: [LIST[0]!], kinshipRemovedFromHead: [0] })
+      renderIn(MemorialFamilyScreen, locale)
+      fireEvent.click(screen.getByTestId('memorial-family-start-from-sent'))
+      expect(loadMemorialDraft('m-1', 'pool-1').kinship).toEqual([])
+      expect(announced().filter((a) => a === tr('family.copied_a11y', locale, { count: '0' }))).toEqual([])
+      expect(screen.getByTestId('memorial-family-removed-not-copied')).toHaveTextContent(tr('family.start_from_sent_removed', locale))
+    })
+
+    it('en: RD18 — the count is last, so one name reads grammatically (⛔ "1 names")', () => {
+      expect(tr('family.copied_a11y', 'en', { count: '1' })).toBe('Names copied from the list you sent: 1.')
+    })
+
     it.each(['hi', 'en'] as const)('%s: RD18 — Remove says who was removed (a blank line: "line removed")', (locale) => {
       saveMemorialDraft('m-1', 'pool-1', { kinship: [done('परीक्षा-पुत्र'), { relation: 'wife', name: '  ' }] })
       renderIn(MemorialFamilyScreen, locale)

@@ -42,11 +42,15 @@ import { gitCommit } from '@twt/measured-validation/src/provenance.ts';
 const here = dirname(fileURLToPath(import.meta.url));
 const appRoot = join(here, '..', '..');
 const repoRoot = join(appRoot, '..', '..');
-const POSTURE = process.env['REAL_DATA_POSTURE'] === 'ii' ? 'ii' : 'i';
+// ⚠ EXACTLY `i` or `ii` (unset = `i`): a typo used to run posture (i) and record it as valid (code review 2026-12-19).
+const POSTURE_RAW = process.env['REAL_DATA_POSTURE'] ?? 'i';
+if (POSTURE_RAW !== 'i' && POSTURE_RAW !== 'ii') throw new Error(`REAL_DATA_POSTURE must be exactly "i" or "ii", got ${JSON.stringify(POSTURE_RAW)}`);
+const POSTURE = POSTURE_RAW === 'ii' ? 'ii' : 'i';
 const MANIFEST_DIR = join(repoRoot, '_bmad-output', 'research', 'epic-11b-validation-gates-evidence', 'real-data');
 /** Where records + results go — the evidence folder, unless a dry run points elsewhere. */
 const OUT_DIR = process.env['REAL_DATA_OUT'] ?? MANIFEST_DIR;
 const RUNS = Number(process.env['REAL_DATA_RUNS'] ?? 5);
+if (!Number.isInteger(RUNS) || RUNS < 1) throw new Error(`REAL_DATA_RUNS must be a whole number >= 1, got ${JSON.stringify(process.env['REAL_DATA_RUNS'])}`);
 
 /** DL4's profile — versioned evidence; every record names it. */
 const PROFILE = {
@@ -664,9 +668,11 @@ test('AC6 — S1–S6 reachability (S4 and S5\'s in-page back link recorded as o
       const back = new URL(page.url());
       const rowsAfterBack = await readRows(page, 'sahyog');
       const districtInput = await page.locator('#f-district').inputValue({ timeout: 5000 }).catch(() => null);
-      // The in-page back link: the first link in <main> (`[driveToken].astro` — a bare `href="/sahyog"`).
+      // The in-page back link: the first `/sahyog` link inside <main> (`[driveToken].astro` — a bare `href="/sahyog"`). ⚠ Selected by
+      // its href, ⛔ by its depth: `17350a0e` moved the page's wrapper from a `<main>` to a `<div>` inside the shell's one `<main>`, and
+      // `main > p:first-of-type > a` stopped matching (the uncaught click below then killed S5 and S6 never ran).
       await page.goto(driveUrl, { waitUntil: 'load' });
-      const backLink = page.locator('main > p:first-of-type > a').first();
+      const backLink = page.locator('main a[href="/sahyog"]').first();
       const backHref = await backLink.getAttribute('href', { timeout: 5000 }).catch(() => null);
       await Promise.all([page.waitForURL(/\/sahyog(\?|$)/, { timeout: 30_000 }), backLink.click({ timeout: 10_000 })]);
       const afterLink = new URL(page.url());

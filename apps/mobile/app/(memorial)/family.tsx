@@ -192,8 +192,9 @@ export default function MemorialFamilyScreen(): React.ReactElement {
                 const copied = memorialKinshipStartFromSent(sentList, keepsPrevious, view.kinshipRemovedFromHead)
                 save(copied.rows)
                 setCopiedWithoutRemoved(copied.omitted)
-                // Story 11b.8 (RD18) — the button disappears and the rows fill: say how many names came across.
-                announce(t('family.copied_a11y', { count: String(copied.rows.length) }))
+                // Story 11b.8 (RD18) — the button disappears and the rows fill: say how many names came across. ⛔ Not a count of
+                // zero: when every name was left out, the "not copied" line (K-2) is the one thing said (review 2026-12-19, D1).
+                if (copied.rows.length > 0) announce(t('family.copied_a11y', { count: String(copied.rows.length) }))
               }}
             >
               {t('family.start_from_sent')}

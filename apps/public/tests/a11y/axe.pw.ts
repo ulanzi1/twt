@@ -22,6 +22,7 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -127,8 +128,26 @@ interface Booted {
   readonly child: ChildProcess;
 }
 
+/**
+ * A port the OS says is free NOW (bind 0, read it, close). ⚠ Replaces `4800 + random(600)`, which let `main` and `peer` draw the SAME
+ * port about once in 600 runs: the second server died of EADDRINUSE while the readiness probe was answered by the first, and the
+ * store-buttons state was then scanned against `main`'s environment (code review 2026-12-19). `main` is already listening when `peer`
+ * asks, so the OS never hands `peer` its port.
+ */
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const probe = createServer();
+    probe.once('error', reject);
+    probe.listen(0, '127.0.0.1', () => {
+      const address = probe.address();
+      const port = typeof address === 'object' && address !== null ? address.port : 0;
+      probe.close(() => (port > 0 ? resolve(port) : reject(new Error('the OS gave no free port'))));
+    });
+  });
+}
+
 async function bootServer(outDir: string, env: Record<string, string>): Promise<Booted> {
-  const port = 4800 + Math.floor(Math.random() * 600);
+  const port = await freePort();
   // ⚠ The app-store env is stripped from `main` (and set only on `peer`) whatever the parent shell carries.
   const base = { ...process.env };
   for (const k of ['APP_STORE_URL_ANDROID', 'APP_STORE_URL_IOS', 'APP_DISPLAY_NAME', 'PUBLIC_PARIWAR_ID']) delete base[k];
@@ -140,9 +159,14 @@ async function bootServer(outDir: string, env: Record<string, string>): Promise<
   let stderr = '';
   child.stderr?.on('data', (d: Buffer) => (stderr += d.toString()));
   child.stdout?.resume();
+  // ⭐ The child's own exit is watched: a server that died (a port taken, a bad env) must ⛔ read as ready because ANOTHER process
+  // answers on its port.
+  const life: { exited: number | null } = { exited: null }; // a holder, ⛔ a `let`: TypeScript would narrow a closure-assigned `let` to `null`
+  child.once('exit', (code) => (life.exited = code ?? -1));
   const origin = `http://127.0.0.1:${String(port)}`;
   let ready = false;
   for (let i = 0; i < 80 && !ready; i += 1) {
+    if (life.exited !== null) throw new Error(`the built public server exited (${String(life.exited)}) before it came up at ${origin}: ${stderr.slice(0, 2000)}`);
     try {
       // `/404` is DB-independent by design — it answers 404 the moment the server listens.
       ready = (await fetch(`${origin}/404`)).status < 500;
@@ -153,6 +177,7 @@ async function bootServer(outDir: string, env: Record<string, string>): Promise<
     if (!ready) await new Promise((r) => setTimeout(r, 250));
   }
   // ⛔ Fail LOUD — a server that never came up must ⛔ not read as N unrelated failures.
+  if (ready && life.exited !== null) throw new Error(`the built public server exited (${String(life.exited)}) at ${origin}: ${stderr.slice(0, 2000)}`);
   if (!ready) {
     child.kill();
     throw new Error(`the built public server did not come up at ${origin}: ${stderr.slice(0, 2000)}`);
@@ -171,8 +196,10 @@ function seedRunPariwar(pariwarId: string, url: string): SeedIds {
   delete env['GOOGLE_APPLICATION_CREDENTIALS'];
   delete env['DRIZZLE_FORCE_SECRET_MANAGER'];
   const run = spawnSync('pnpm', ['exec', 'tsx', join(here, 'seed-db.ts'), pariwarId], { cwd: repoRoot, env, encoding: 'utf8' });
-  const last = run.stdout.trim().split('\n').pop() ?? '';
-  if (run.status !== 0) throw new Error(`seed-db.ts failed (exit ${String(run.status)}): ${run.stderr}${run.stdout}`.slice(0, 4000));
+  // ⚠ `run.error` FIRST: a spawn that failed (no `pnpm`) leaves `stdout` / `stderr` null, and the real cause is only on `error`.
+  if (run.error) throw new Error(`seed-db.ts could not start: ${run.error.message}`.slice(0, 4000));
+  const last = (run.stdout ?? '').trim().split('\n').pop() ?? '';
+  if (run.status !== 0) throw new Error(`seed-db.ts failed (exit ${String(run.status)}): ${run.stderr ?? ''}${run.stdout ?? ''}`.slice(0, 4000));
   const parsed = JSON.parse(last) as Partial<SeedIds>;
   if (typeof parsed.clauseId !== 'string' || typeof parsed.postId !== 'string') throw new Error(`seed-db.ts printed no seed ids: ${last}`);
   return { clauseId: parsed.clauseId, postId: parsed.postId };

@@ -59,16 +59,32 @@ import { createReviewHarness, handover, jpegWithGps, send, sendFields, type Memo
 import { seedDrives, type SeedDriveSpec } from '../integration/public-pages/_fixture.js';
 
 const ENABLED = process.env['REAL_DATA_TEST'] === '1';
-const POSTURE = process.env['REAL_DATA_POSTURE'] === 'ii' ? 'ii' : 'i';
+/**
+ * ⚠ EXACTLY `i` or `ii` (unset = `i`). A typo (`II`, `2`, `ii `) used to run posture (i) — the memorial switch off, no clause row — and
+ * record it as a valid (i) run (code review 2026-12-19). Checked only when the run is enabled, so a plain `vitest run` still imports.
+ */
+const POSTURE_RAW = process.env['REAL_DATA_POSTURE'] ?? 'i';
+if (process.env['REAL_DATA_TEST'] === '1' && POSTURE_RAW !== 'i' && POSTURE_RAW !== 'ii') {
+  throw new Error(`REAL_DATA_POSTURE must be exactly "i" or "ii", got ${JSON.stringify(POSTURE_RAW)}`);
+}
+const POSTURE = POSTURE_RAW === 'ii' ? 'ii' : 'i';
+/** A positive whole number from the environment, or `fallback` when unset; anything else throws (a NaN wait is a 5 h hang). */
+function envWholeNumber(name: string, fallback: number, min: number): number {
+  const raw = process.env[name];
+  if (raw === undefined) return fallback;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < min) throw new Error(`${name} must be a whole number >= ${String(min)}, got ${JSON.stringify(raw)}`);
+  return n;
+}
 /** How long the API stays up waiting for the harness's done-file (default 4 h). */
-const WAIT_MS = Number(process.env['REAL_DATA_WAIT_MS'] ?? 4 * 60 * 60 * 1000);
+const WAIT_MS = process.env['REAL_DATA_TEST'] === '1' ? envWholeNumber('REAL_DATA_WAIT_MS', 4 * 60 * 60 * 1000, 1) : 0;
 /**
  * Story 11b.8 Task 7 (AC8, the emulator pass) — a FIXED port for the API (the app's `EXPO_PUBLIC_API_URL` is
  * `http://10.0.2.2:3000`, the emulator's alias for the host's loopback). Unset ⇒ a random port, as the harness run uses. When
  * set, a read-only control server on `port + 1` answers `GET /otp` with the last sign-in code the fake delivery sent (test
  * deps send no SMS), so a member can sign in on the device. ⛔ Never in a real environment: this file runs only under vitest.
  */
-const FIXED_PORT = Number(process.env['REAL_DATA_PORT'] ?? 0);
+const FIXED_PORT = process.env['REAL_DATA_TEST'] === '1' ? envWholeNumber('REAL_DATA_PORT', 0, 0) : 0;
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 export const EVIDENCE_DIR = join(repoRoot, '_bmad-output', 'research', 'epic-11b-validation-gates-evidence', 'real-data');
@@ -386,6 +402,13 @@ describe.skipIf(!ENABLED || !hasDatabase)(`Story 11b.8 — the Real Data Test wo
   it(
     'builds the world, writes the manifest, LISTENS for the browser run, and closes on the done-file',
     async () => {
+      // ⭐ A THROWAWAY database only (AC12: the publication clause row and the memorial switch exist nowhere else). `hasDatabase` is
+      // just "`DATABASE_URL` is set", so the host is checked here: a remote database is refused. ⚠ Honest limit — this cannot tell a
+      // loopback DEV database (`:5432`) from a throwaway one; the refusal names the port so the person reading it can.
+      const dbUrl = new URL(process.env['DATABASE_URL'] ?? '');
+      if (!['localhost', '127.0.0.1', '[::1]', '::1'].includes(dbUrl.hostname)) {
+        throw new Error(`the Real Data world seeds only a throwaway LOOPBACK database; DATABASE_URL points at host "${dbUrl.hostname}" port "${dbUrl.port}"`);
+      }
       const startedAt = Date.now();
       mkdirSync(EVIDENCE_DIR, { recursive: true });
       for (const stale of [MANIFEST, DONE_FILE, API_CLOSE]) rmSync(stale, { force: true });

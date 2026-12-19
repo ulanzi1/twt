@@ -16,6 +16,9 @@
 //
 // ⚠ AND ⛔ NO a11y CI GATE IS MINTED HERE — AI-11a-3 routes that to *"checklist/invariant family 13
 // first; a CI gate ⛔ only if later mechanically justified"* (C-2: 19 gates in `scripts/`, ⛔ none a11y).
+// ⭐ 2026-12-19 (Story 11b.8, `-615` DL3) — the gate now EXISTS: the `a11y-axe` CI job (`tests/a11y/axe.pw.ts`) runs axe-core
+// over every rendered public page and state, plus one-`main` and 360-reflow checks. This file's markup pins stay (axe judges
+// names and roles; ⛔ whether the order a screen reader hears carries its meaning).
 
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

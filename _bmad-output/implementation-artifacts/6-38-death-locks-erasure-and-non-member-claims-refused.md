@@ -1270,6 +1270,7 @@ in the race spec (a superuser append of the moderation pair); `tsc` passes the n
   [`apps/admin/src/modules/helpline-claims/HelplineClaimPage.tsx`] — deferred. The repeat case is a known limit of a polite live region (the
   text does not change). Every test is jsdom DOM shape, so a real VoiceOver / NVDA pass is un-attested. Trigger: the admin accessibility
   audit (11b.8) or a reported miss.
+  *⭐ **2026-12-19 — Story 11b.8 (`-615`, DL8): UNOWNED — ESCALATED** — ⛔ an 11b surface — its dated line in `deferred-work.md` and the register in `_bmad-output/research/epic-11b-validation-gates.md` §7.*
 
 **Resolved 2026-10-31 (BigDev: "1" — apply every patch; round-5 patches 1–11).** Decision E was settled first (above). Then:
 1. **Live region:** the node is captured at FIRST render and asserted `toBe` the same node when held and when cleared.

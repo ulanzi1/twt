@@ -85,6 +85,9 @@ function ConsentRow(props: {
     // ⛔ Do not remove this prop to "clean up": nothing in CI catches its absence — family 13 is
     // un-mechanized BY RULING (BigDev 2026-08-23, revisit at 11b.8), so a missed check here leaves
     // ⛔ no trace at all.
+    // ⭐ 2026-12-19 (Story 11b.8, `-615` DL3) — the revisit happened: 13 (a)/(b) are now mechanized over the Epic 11b member
+    // files + the noticeboard (`tests/unit/family13-11b-scan.test.ts`); THIS file stays outside that scan (app-wide is ⛔
+    // mechanized), so the warning above still holds here.
     <XStack
       gap="$3"
       items="flex-start"

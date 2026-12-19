@@ -267,6 +267,7 @@ Supersession: this entry may be superseded by future Decisions when trustee appr
 - **Story 10.10 Member Moderation** (epics line 3678 inherited accessibility gate) — secondary; consumes Story 0.10 cross-cutting accessibility-grammar findings
 - **Story 11b.5 Memorial Visual Components** (epics line 3791 "Story 0.10 canonical device" perf contract) — secondary; consumes Story 0.10 perf contract for portrait/kinship-lattice virtualization
 - **Story 11b.8 Real Data Test + Accessibility Audit Gate** (epics lines 3918-3919 "comprehensive audit per Story 0.10 P0-2c findings") — NFR-22 Phase-2 audit consumer; consumes Story 0.10 synthesis + accessibility-debt tracker as authoritative input
+  *⭐ **2026-12-19 — Story 11b.8 (`-615`, DL8): ROW-LEG** — Row 74 (k): every 11b-surface finding of the P0-2c synthesis gets a disposition; ⏳ OPEN while the synthesis is a scaffold.*
 - **Story 1.17 Design System Foundation** — Story 0.10 cross-cutting accessibility-grammar findings about Hindi-Devanagari-AT-grammar + focus-order discipline + ≥56pt critical-touch-target inform the design system tokens authoritatively
 - **Story 2.1 i18n Centralized Utility** — Story 0.10 Hindi screen-reader pronunciation findings inform i18n discipline
 

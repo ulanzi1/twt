@@ -7325,6 +7325,8 @@ So that memorial-surface rendering is consistent + dignified across consumer sur
 
 > ⭐ *Dated note (2026-10-31, Story 11b.5a, Decisions `2026-10-31-428` / `-431`):* **`<KinshipLattice>` is built by row `11b-5a-kinship-capture-and-lattice`** — a two-column `<dl>` on the public Sahyog Vivran page (the epic's *"structural diagram"* narrowed to the UX's list, `-431` KL2), under the matrix field `family_memorial_kinship` (`-428` item 1). The member app's memorial (the `-428` rider) is row `11b-5c-member-app-shows-the-memorial`; a named person's own removal (PQ2 B) is row `11b-5b-kinship-named-relative-removal`. ⛔ No word above is edited.
 
+> ⭐ *Dated note (2026-12-19, Story 11b.8, Decision `2026-12-19-615`, AC11):* **row `11b-5c-member-app-shows-the-memorial` (the member-app memorial named above) — before this surface goes live: re-run Rows 73 (f) and 74 (j) — the harness, the axe scan (add the route to the matrix with `renders: true` ⇒ the job demands a case), the keyboard / zoom / colour / equivalence legs and the AT legs.** Story 11b.8 ran its legs over the surfaces BUILT at `c08077c6`; this one was ⛔ not built. ⛔ No word above is edited.
+
 ### Story 11b.6: In Memoriam Roll + Consent-Governed-Revocable Invariant `[SURFACE]`
 
 As any non-member visitor or member viewing the trust's In Memoriam,
@@ -7399,6 +7401,8 @@ So that the trust's institutional memorial honors deceased members without askin
 > ⛔ **STOP: row `11b-5a-kinship-capture-and-lattice` must be created (bmad-create-story) before this story's create-story proceeds, or BigDev records why not** (`-420` MV2 — kinship's Panel question is written at that row's Task 0; this STOP is the only thing that stops a fifth hop). ⛔ No word above is edited.
 
 > ⭐ *Dated note (2026-10-31, Story 11b.5a):* **the STOP above — its literal condition is MET** (row `11b-5a-kinship-capture-and-lattice` was created by bmad-create-story and committed, `a27febe0` — `dbbafd59` before its 2026-10-31 rebase) **and its purpose is CARRIED OUT** (the Panel's question on kinship's purpose was put and ruled — `2026-10-31-428`, with `-426`). ⚠ The family list is ⛔ not part of an In Memoriam entry: the matrix scopes it to `sahyog-vivran` (and, by row 11b-5c, the member app) only — an In Memoriam use needs its own ruling. ⛔ No word above is edited.
+
+> ⭐ *Dated note (2026-12-19, Story 11b.8, Decision `2026-12-19-615`, AC11):* **In Memoriam — before this surface goes live: re-run Rows 73 (f) and 74 (j) — the harness, the axe scan (add the route to the matrix with `renders: true` ⇒ the job demands a case), the keyboard / zoom / colour / equivalence legs and the AT legs.** The public matrix declares ⛔ no In Memoriam route at `c08077c6`; Story 11b.8 ran ⛔ no leg over it. ⛔ No word above is edited.
 
 ### Story 11b.7: StatCardStrip Component `[PRIMITIVE]`
 

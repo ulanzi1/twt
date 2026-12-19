@@ -23568,10 +23568,12 @@ development_status:
   # ⭐ 2026-12-10 (Story 11b.5b Task 9, `-574` KR5 / KR8): this row's memorial is a FOURTH reader of the version shown — it must apply
   # kinship removals through `readPublicMemorial`'s `kinshipRemovedIndexes` (the helpline's markers join the review's omissions in the
   # grouping helper's left-out input — ⛔ no trace), and ⛔ never show a removed name.
+  # ⭐ 2026-12-19 (Story 11b.8, `-615`, AC11): before this surface goes live: re-run Rows 73 (f) and 74 (j) — the harness, the axe scan (add the route to the matrix with `renders: true` ⇒ the job demands a case), the keyboard / zoom / colour / equivalence legs and the AT legs.
   11b-5c-member-app-shows-the-memorial: backlog
+  # ⭐ 2026-12-19 (Story 11b.8, `-615`, AC11): before this surface goes live: re-run Rows 73 (f) and 74 (j) — the harness, the axe scan (add the route to the matrix with `renders: true` ⇒ the job demands a case), the keyboard / zoom / colour / equivalence legs and the AT legs.
   11b-6-in-memoriam-roll-consent-governed-revocable-invariant: backlog
   11b-7-stat-card-strip-component: done
-  11b-8-real-data-test-gate-accessibility-audit-gate: ready-for-dev
+  11b-8-real-data-test-gate-accessibility-audit-gate: in-progress
   # ⭐⛔ 11b-9 ADDED 2026-08-28 BY RULING, ⛔ NOT BY THE EPIC PLAN (Decision 2026-08-28-160). It is a
   # CORRECTION to MERGED behaviour, ⛔ not a new feature: Story 11b.1 shipped a render gate that
   # -160 cl.5 de-authorised, so until 11b-9 lands `/sahyog` reads a SUPERSEDED authority.

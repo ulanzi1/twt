@@ -97,3 +97,10 @@ The Acceptance Auditor audits every diff against the families it touches.
     first"*) — revisit mechanization at 11b.8. ⚠ **This family is un-mechanized BY RULING, so
     it is the half that decays** (Epic 10 E3 / I-5): the Acceptance Auditor is the only thing
     reading it, and ⛔ a missed check here leaves ⛔ no trace.
+    ⭐ **2026-12-19 — Story 11b.8 (`-615` DL3 / DL8), the named revisit, DONE — family 13 stays a checklist family
+    (⛔ retired), and PART of it is now mechanized:** web — the `a11y-axe` CI job (axe-core over every rendered public
+    page and state, failures block merge; plus one-`main` and 360-reflow checks); mobile —
+    `apps/mobile/tests/unit/family13-11b-scan.test.ts`, checks **(a)** and **(b)** over the Epic 11b member files + the
+    noticeboard (the walker shared with the memorial scan). ⛔ Mechanized: **(c)**, **(d)** (a spoken state cannot be judged
+    from source), the admin pages (Row 74 (m)), app-wide mobile. The two noticeboard defects above are FIXED (`6f484a88`).
+    Record: `_bmad-output/research/epic-11b-validation-gates.md` §9.

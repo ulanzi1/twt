@@ -1000,6 +1000,7 @@ accessibility, editing **that exact file**. Disposition recorded explicitly as *
 the reason (11a.6 owns the ROW; the masthead and skeleton are 11a.5's and this story moves neither) —
 and with the observation that the seal defect is now the **same defect class** the row just closed, so
 `PinnedItem.tsx` is a worked example the audit can start from.
+*⭐ **2026-12-19 — Story 11b.8 (`-615`, DL8): FIX-HERE — FIXED** — 11b.8 is that audit pass: the noticeboard's three 13 (a) sites and one 13 (b) site are fixed (`6f484a88`) — its dated line in `deferred-work.md` and the register in `_bmad-output/research/epic-11b-validation-gates.md` §7.*
 
 ⚠ **Two deviations from the story file's letter, both stated rather than absorbed:**
 

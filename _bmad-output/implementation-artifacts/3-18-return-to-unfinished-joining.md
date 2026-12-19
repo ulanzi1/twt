@@ -268,6 +268,7 @@ families: 1, 3, 6, 8 covered (test / construction); 10 → P1, P2, P3; 11 → th
     Triggers to revisit: the first member / field-worker report of Home "jumping"; the 11b.8 accessibility audit; any change to R1's guard. The shape if built:
     "B-lite" — with a cached non-null answer keep the card in place with its button disabled until the fresh answer arrives, then update it in place (new
     tests: disabled while fetching, enabled after, destination changes in place; one more emulator pass).
+    *⭐ **2026-12-19 — Story 11b.8 (`-615`, DL8): RETURNED** — accepted by BigDev (R3a); ⛔ an 11b surface, ⛔ re-opened — its dated line in `deferred-work.md` and the register in `_bmad-output/research/epic-11b-validation-gates.md` §7.*
 - [x] [Review][Patch][MEDIUM][P1] Row and story say `done` ahead of landing, and the ledger line has no letter. The 13.4 precedent on this
   very tree is "row stays review (done only after the fast-forward)" (ledger `2026-12-11b`, `ddb1d4b1`); this story's own text says the
   patches "have not landed"; and the three deferred-work lines this branch adds say "row `3-18` review, ⛔ landed" — now false. Set the story

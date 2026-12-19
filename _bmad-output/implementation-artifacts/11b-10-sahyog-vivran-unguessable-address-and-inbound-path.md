@@ -504,6 +504,7 @@ silently would have been an authoring act over a Panel-scoped artefact — the p
       ⭐ Why narrow rather than defer: a deferred a11y test on an affordance that does not exist yet
       costs nothing — one on an affordance shipping in the same commit leaves the link's accessible
       name unchecked at the moment it goes live.
+      *⭐ **2026-12-19 — Story 11b.8 (`-615`, DL8): MECHANIZED** — the general family-13 Astro sweep is the `a11y-axe` CI job (`f804f82e`): axe over every rendered public page and state — its dated line in `deferred-work.md` and the register in `_bmad-output/research/epic-11b-validation-gates.md` §7.*
 - [x] ⭐ **Write the exposure sentence into the story record in these words** (AC3, D3): *"every listed
       drive becomes ONE CLICK from four Tier-1 fields under `D8-default` FAIL-OPEN"*. ⛔ A reviewer must
       meet it in prose, ⛔ never discover it in a diff.

@@ -667,6 +667,7 @@ the admin strip's own announcement behaviour, not what the Trust discloses or ow
   created together with its text when the strip mounts offline, an unannounced refetch completion) are
   recorded as inputs for the 11b.8 assistive-technology audit. Checklist family 13(d) stays an OPEN gap
   until that audit runs; no assistive-technology pass has been done on this strip.
+  *⭐ **2026-12-19 — Story 11b.8 (`-615`, DL8): ROW-LEG** — Row 74 (e)/(g); BigDev (Q6): *"Record it, add nothing"* — ⛔ announcement added until a cadence is chosen — its dated line in `deferred-work.md` and the register in `_bmad-output/research/epic-11b-validation-gates.md` §7.*
 - Patches applied (test-only plus records; ⛔ no production code changed): the import scan now anchors
   the `from` forms to a statement start and has a hostile-input leg (the old regex saw `./a.js`,
   `./b.js`, `./x.js` and missed `react` and `@twt/domain` on the same input); the anti-widening block
@@ -717,6 +718,7 @@ is observed under the injected 500 only. Also not run: an assistive-technology p
 again, a production build, the refetch after a reconciliation action (no open case was seeded).
 **Seen directly:** on mount while online, the status region stays empty while the four skeletons show — the
 loading-announcement gap of decision 1 (option B), still open for the 11b.8 audit.
+*⭐ **2026-12-19 — Story 11b.8 (`-615`, DL8): ROW-LEG** — as above (Q6) — its dated line in `deferred-work.md` and the register in `_bmad-output/research/epic-11b-validation-gates.md` §7.*
 
 ## Dev Notes
 

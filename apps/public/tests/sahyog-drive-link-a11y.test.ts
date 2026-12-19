@@ -8,6 +8,10 @@
 // it: it covers exactly ONE affordance, the drive link 11b.10 introduces, and ⛔ nothing else on any
 // Astro surface. ⚠ 11b.8 still owes the general family-13 Astro sweep, and ⛔ this file must not be
 // cited as having discharged it ([[feedback_closure_language_precision]]).
+// ⭐ 2026-12-19 (Story 11b.8, `-615` DL3/DL8) — the GENERAL sweep is now mechanized by the `a11y-axe` CI job (axe-core over
+// every rendered public page and state: names on landmarks and controls, ARIA role rules), which covers the role / name half of
+// family 13 on every Astro surface; this file still pins the drive link's own shape. Whether a grouping READS well stays a
+// human leg (Row 74 (f)).
 //
 // ⭐ The reason to narrow rather than defer is specific: 11b.10 is the story that ADDS the
 // affordance. A deferred a11y test on an affordance that does not exist yet costs nothing; a

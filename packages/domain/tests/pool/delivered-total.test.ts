@@ -24,7 +24,8 @@ describe('poolDeliveredTotalInr — max(0, confirmedCount × fixedAmount)', () =
 
   it('a NEGATIVE fixed amount is clamped to 0, never negative (the 2026-09-08 review finding)', () => {
     expect(pool.poolDeliveredTotalInr(4, -250)).toBe(0);
-    // `Math.max(0, -0)` is +0 in JS only by argument order; pin that the result is not `-0`.
+    // `0 × -250` is `-0`; `Math.max` returns `+0` for `(+0, -0)` in either order. Pin that the result is
+    // never `-0` (a `-0` would render as `-0`/`0` inconsistently downstream).
     expect(Object.is(pool.poolDeliveredTotalInr(0, -250), -0)).toBe(false);
   });
 });

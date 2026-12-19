@@ -15,6 +15,7 @@ import {
   type StatCardInput,
   type StatCardStripInput,
   type StatCardStripViewModel,
+  type StatCardValue,
   type StatCardViewModel,
 } from '../../src/index.js';
 
@@ -135,6 +136,20 @@ describe('ANTI-WIDENING — the input carries finished figures only (AC6)', () =
     unavailableValueKey: true,
     timestampKey: true,
   };
+  // `keyof` over the `StatCardValue` UNION yields only `kind`, so the top-level pins above cannot see
+  // a field added to one arm (a `fixedAmount` on `inr`). Pin each arm on its own.
+  const COUNT_ARM_KEYS: Record<keyof Extract<StatCardValue, { kind: 'count' }>, true> = {
+    kind: true,
+    n: true,
+  };
+  const INR_ARM_KEYS: Record<keyof Extract<StatCardValue, { kind: 'inr' }>, true> = {
+    kind: true,
+    amount: true,
+  };
+  const UNAVAILABLE_ARM_KEYS: Record<keyof Extract<StatCardValue, { kind: 'unavailable' }>, true> = {
+    kind: true,
+    noteKey: true,
+  };
 
   const BANNED = [
     'fixedAmount',
@@ -157,12 +172,21 @@ describe('ANTI-WIDENING — the input carries finished figures only (AC6)', () =
     expect(Object.keys(CARD_INPUT_KEYS).sort()).toEqual(['id', 'labelKey', 'value']);
   });
 
+  it('each card-value arm is EXACTLY its kind plus one figure (or the note key)', () => {
+    expect(Object.keys(COUNT_ARM_KEYS).sort()).toEqual(['kind', 'n']);
+    expect(Object.keys(INR_ARM_KEYS).sort()).toEqual(['amount', 'kind']);
+    expect(Object.keys(UNAVAILABLE_ARM_KEYS).sort()).toEqual(['kind', 'noteKey']);
+  });
+
   it('⛔ no input or view-model key is a denominator, ratio, per-unit or non-final operand', () => {
     const all = [
       ...Object.keys(STRIP_INPUT_KEYS),
       ...Object.keys(CARD_INPUT_KEYS),
       ...Object.keys(CARD_VM_KEYS),
       ...Object.keys(STRIP_VM_KEYS),
+      ...Object.keys(COUNT_ARM_KEYS),
+      ...Object.keys(INR_ARM_KEYS),
+      ...Object.keys(UNAVAILABLE_ARM_KEYS),
     ];
     expect(all.filter(banned)).toEqual([]);
     // The banned-name matcher really matches its targets (not vacuous).

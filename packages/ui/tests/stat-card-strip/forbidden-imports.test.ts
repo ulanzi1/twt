@@ -28,20 +28,27 @@ interface ParsedImport {
   readonly specifier: string;
 }
 
-// Matches `import … from`, `export … from` (barrel re-exports), bare `import '…'` and dynamic `import('…')`.
+// Matches dynamic `import('…')`, bare `import '…'`, and `import … from` / `export … from` (barrel
+// re-exports). ⚠ The `from` forms are anchored to a STATEMENT START and cannot cross a `;` or a quote:
+// an unanchored lazy `[\s\S]*?` starting at any `export` ran to the next `from '…'` and swallowed a
+// dynamic or bare import in between (`export const A = 1; await import('react'); export * from './x'`).
 const IMPORT_RE =
-  /(?:import|export)\s+(?:type\s+)?([\s\S]*?)\s*from\s*['"]([^'"]+)['"]|import\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g;
+  /import\(\s*['"]([^'"]+)['"]\s*\)|(?:^|[;{}\n])\s*import\s*['"]([^'"]+)['"]|(?:^|[;{}\n])\s*(?:import|export)\s+(?:type\s+)?[^;'"]*?\bfrom\s*['"]([^'"]+)['"]/g;
 
-function parseImports(file: string): ParsedImport[] {
-  const src = stripComments(readFileSync(path.join(MODULE_DIR, file), 'utf8'));
+function parseSource(file: string, raw: string): ParsedImport[] {
+  const src = stripComments(raw);
   const found: ParsedImport[] = [];
-  let m: RegExpExecArray | null = IMPORT_RE.exec(src);
+  const re = new RegExp(IMPORT_RE.source, 'g');
+  let m: RegExpExecArray | null = re.exec(src);
   while (m !== null) {
-    found.push({ file, specifier: m[2] ?? m[3] ?? m[4] ?? '' });
-    m = IMPORT_RE.exec(src);
+    found.push({ file, specifier: m[1] ?? m[2] ?? m[3] ?? '' });
+    m = re.exec(src);
   }
   return found;
 }
+
+const parseImports = (file: string): ParsedImport[] =>
+  parseSource(file, readFileSync(path.join(MODULE_DIR, file), 'utf8'));
 
 const imports = moduleFiles.flatMap(parseImports);
 
@@ -59,6 +66,24 @@ describe('AC6 — the stat-card-strip module imports nothing it is forbidden to 
     expect(moduleFiles.length).toBeGreaterThanOrEqual(4);
     expect(imports.length).toBeGreaterThan(0);
     expect(imports.some((i) => i.specifier.startsWith('./'))).toBe(true);
+  });
+
+  it('the parser is not blinded by an `export` statement before a dynamic or bare import', () => {
+    const hostile = [
+      "import { a } from './a.js';",
+      'export const A = 1;',
+      "const r = await import('react');",
+      "import '@twt/domain';",
+      "export type { B } from './b.js';",
+      "export * from './x.js';",
+    ].join('\n');
+    expect(parseSource('hostile.ts', hostile).map((i) => i.specifier)).toEqual([
+      './a.js',
+      'react',
+      '@twt/domain',
+      './b.js',
+      './x.js',
+    ]);
   });
 
   it("the parse sees `index.ts`'s `export { … } from` re-exports too", () => {

@@ -338,6 +338,8 @@ accessibility CI gate to this story *"by ruling"*. **What is now mechanized:**
 **Row 74 `ux-dr70-accessibility-audit-epic-11b` — `open`.**
 - (a) `a11y-axe` green with every exemption owned — **⏳ OPEN** until the job is green on GitHub CI at the pushed tip (owner
   BigDev); the local run at this story's tip is green (208 scans, 0 violations, 0 exemptions — §6 (a)).
+  **2026-12-19, later — MET:** green on GitHub CI at PR #406's tip `4adfff24` (run `50490651963`, 44 / 44); the first PR run
+  (`50486322927`) failed before scanning (Ubuntu 26.04 runner — pinned to 24.04) and on `microcopy` (fixed).
 - (b) keyboard-only completion — **⏳ OPEN** (owner BigDev): the run (§6 (c)(d)) found the admin header overflow and masking's
   focus loss — fixed (`4fd9df1c`) and covered by tests; the native date-picker focus indicator (`11b.8-D12`) needs a headed-Chrome
   look, and the fixed admin screens a keyboard re-run.

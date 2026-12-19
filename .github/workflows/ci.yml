@@ -1265,3 +1265,68 @@ jobs:
         # never mirrored here, so the local pre-push mirror could not reproduce the failure. Keep the
         # two invocations in sync — a cap of 4 is NOT equivalent, it merely lowers the failure rate.
         run: pnpm turbo run test --concurrency=1 --filter=@twt/domain --filter=@twt/events --filter=@twt/jobs --filter=@twt/api --filter=@twt/queue --filter=@twt/niyamavali-engine --filter=@twt/validity-service --filter=@twt/channels --filter=@twt/public
+
+  a11y-axe:
+    name: a11y-axe (axe-core over every rendered public page — Story 11b.8)
+    runs-on: ubuntu-latest
+    # The spec builds `@twt/public` itself (Astro's programmatic `build()` in its `beforeAll`, independently of the `build`
+    # job), boots the built server twice and scans ~200 route × state × viewport × locale pages; locally the scan takes about a
+    # minute after a ~20 s build. 25 leaves room for the Chromium download and a cold runner.
+    timeout-minutes: 25
+    needs: install
+    # Story 11b.8 (AC2, AC3; DL3; UX-DR70 "every page") — the 44th job. `@axe-core/playwright` in headless Chromium over EVERY
+    # route of `packages/contracts/public-pages/public-vs-private-matrix.yaml` with `renders: true`, in every state its render
+    # branches produce (`apps/public/tests/a11y/routes.ts`), at 360×800 (mobile, touch) and 1280×800, tags wcag2a / wcag2aa /
+    # wcag21a / wcag21aa. ANY violation fails the job unless a named, owned exemption in `apps/public/tests/a11y/axe-exemptions.json`
+    # matches it; an exemption that matches nothing (STALE) fails it too; a rendered matrix route with no case fails it.
+    # `incomplete` (needs-review) results go to the uploaded report and do ⛔ not fail it.
+    # The pages read Postgres (`getDb()` throws without DATABASE_URL), so the job carries the same `postgres:16-alpine`
+    # service + `pnpm db:migrate` as `integration-tests`; the spec seeds its OWN fresh random Pariwar from inside the run
+    # (`pnpm seed:tc` + `tests/a11y/seed-db.ts`) AFTER scanning the DB-backed routes' empty states. The API-backed routes
+    # render against an in-process stub API (`tests/a11y/stub-api.ts`). ⛔ Admin is ⛔ not here (needs the passkey session
+    # harness — Row 74 leg (m)); mobile is React Native, which axe does ⛔ not apply to.
+    # ⛔ No workflow installed a browser before this job: Playwright 1.60.0 needs Chromium revision 1223.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: twt_dev_app
+          POSTGRES_PASSWORD: devpass
+          POSTGRES_DB: twt_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U twt_dev_app -d twt_dev"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=20
+    env:
+      DATABASE_URL: postgresql://twt_dev_app:devpass@127.0.0.1:5432/twt_dev?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.30.3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Apply migrations
+        run: pnpm db:migrate
+      - name: Install Chromium for Playwright
+        run: pnpm --filter @twt/public exec playwright install --with-deps chromium
+      - name: Run the axe scan
+        run: pnpm --filter @twt/public test:a11y
+      - name: Upload the axe report (violations, exemption hits, incomplete results)
+        # Runs on a red scan too — the report is what a reader needs to act on one.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a11y-axe-report
+          path: apps/public/.cache/a11y/axe-report.json
+          # ⚠ The report sits under a dot-directory (`.cache/` is git-ignored); upload-artifact v4 skips hidden paths unless told.
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14

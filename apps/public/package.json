@@ -12,7 +12,9 @@
     "typecheck": "astro check",
     "test": "vitest run --passWithNoTests",
     "weight:dynamic": "node scripts/dynamic-html-weight.mjs",
-    "verify:matrix-inline": "node scripts/verify-matrix-inline.mjs"
+    "verify:matrix-inline": "node scripts/verify-matrix-inline.mjs",
+    "test:a11y": "playwright test -c playwright.a11y.config.ts",
+    "test:real-data": "playwright test -c playwright.real-data.config.ts"
   },
   "dependencies": {
     "@astrojs/node": "^10.1.4",
@@ -25,7 +27,10 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.9",
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.60.0",
     "@twt/eslint-config-twt": "workspace:*",
+    "@twt/measured-validation": "workspace:*",
     "@types/node": "^22.15.3",
     "astro-eslint-parser": "^1.4.0",
     "eslint-plugin-astro": "^1.7.0",

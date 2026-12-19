@@ -2,8 +2,10 @@
 #
 # ci-local.sh — local mirror of .github/workflows/ci.yml
 #
-# Runs every CI job that needs no external service (18 jobs), plus the live-DB
-# `integration-tests` job (the 19th) when DATABASE_URL is set. An ADVISORY developer tool since
+# Runs every CI job that needs no external service (41 jobs), plus the two live-DB jobs
+# `integration-tests` and `a11y-axe` (43 in all) when DATABASE_URL is set — every ci.yml job but `install`
+# (44 jobs at Story 11b.8; `pnpm install` is a precondition here, ⛔ a job). ⚠ The header said "18 jobs … the 19th"
+# until Story 11b.8 corrected it — the run list below had long outgrown it. An ADVISORY developer tool since
 # ADR-0047 (ratified 2026-11-24): GitHub's ci.yml is the primary merge gate again, and the pre-push hook runs this only when
 # opted in (RUN_CI_LOCAL=1) — recommended for a migration, a gate script, or an edit to ci.yml / this file. (It was the
 # sanctioned merge gate while GitHub Actions was suspended — ADR-0017, superseded.) Each job reproduces its
@@ -16,9 +18,9 @@
 #
 # Usage:
 #   pnpm ci:local
-#       → 18 static jobs (lint, typecheck, build, unit test, + all gates)
+#       → 41 static jobs (lint, typecheck, build, unit test, + all gates)
 #   DATABASE_URL='postgresql://twt_dev_app:devpass@127.0.0.1:5433/twt_dev?sslmode=disable' pnpm ci:local
-#       → also runs integration-tests against the twt-test-pg container (port 5433)
+#       → also runs integration-tests and a11y-axe against the twt-test-pg container (port 5433)
 #
 set -uo pipefail
 
@@ -148,8 +150,20 @@ if [ -n "${DATABASE_URL:-}" ]; then
   # ⭐ Story 11b.4a — `@twt/public` joins: its built-server render spec (`family-memorial-render.spec.ts`) reads the Pariwar
   # passport from Postgres, so it is DB-gated; without this filter it would run NOWHERE (the guard above caught it).
   run "integration-tests" "pnpm db:migrate && pnpm turbo run test --force --concurrency=1 --filter=@twt/domain --filter=@twt/events --filter=@twt/jobs --filter=@twt/api --filter=@twt/queue --filter=@twt/niyamavali-engine --filter=@twt/validity-service --filter=@twt/channels --filter=@twt/public"
+
+  # ⭐ Story 11b.8 (AC2; DL3) — `a11y-axe` (ci.yml's 44th job): axe-core over every rendered public route × state × viewport.
+  # DIVERGENCES from ci.yml, each semantics-preserving (the scan itself — `test:a11y` — is the identical command):
+  #   · `playwright install chromium` WITHOUT `--with-deps`: `--with-deps` installs the Linux system libraries through
+  #     apt (sudo, Linux only). Locally the browser download is a no-op once revision 1223 is cached.
+  #   · `pnpm db:migrate` is repeated here (ci.yml runs it as this job's own step): idempotent, and it keeps this job
+  #     self-contained if `integration-tests` above failed part-way.
+  #   · the database is the SHARED `:5433` one, ⛔ a fresh service container. The scan seeds its OWN fresh random Pariwar
+  #     per run (`PUBLIC_PARIWAR_ID`), so the DB-backed EMPTY states hold on a database other suites have filled; each
+  #     run leaves one T&C, one clause history and one published post behind under that throwaway Pariwar.
+  run "a11y-axe" "pnpm db:migrate && pnpm --filter @twt/public exec playwright install chromium && pnpm --filter @twt/public test:a11y"
 else
   SKIPPED+=("integration-tests — set DATABASE_URL (twt-test-pg on :5433) to enable")
+  SKIPPED+=("a11y-axe — set DATABASE_URL (twt-test-pg on :5433) to enable")
 fi
 
 # ── summary ───────────────────────────────────────────────────────────────────

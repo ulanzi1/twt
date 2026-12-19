@@ -174,6 +174,21 @@ export function MemorialTakedownDrivePage({ pariwarId, poolId }: { pariwarId: st
   // ONE Idempotency-Key per user-initiated attempt — a retry of the SAME attempt (after a step-up) reuses it.
   const recordKey = useRef(newIdempotencyKey());
   const decideKey = useRef<{ outcome: string; key: string } | null>(null);
+  // Story 11b.8 (DL8 FIX-HERE; deferred-work 11b-4a RR18 / RW1; checklist family 13) — where focus goes when the section the operator
+  // acted in unmounts. The record form and the decide section unmount once the refetch shows the new state, and focus then fell to
+  // <body>: a screen reader restarted from the top of the page. ⇒ a success moves focus to the page heading (persistent, `tabIndex
+  // -1`); the result itself is still said by the ONE persistent status below. A "Try again" that now reads the number moves focus to
+  // the record form's heading; one that still cannot read it says so in that status (the panel's own words, ⛔ new copy).
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const recordHeadingRef = useRef<HTMLHeadingElement>(null);
+  const [focusAfterRetry, setFocusAfterRetry] = useState(false);
+  const [retryStillUnreadable, setRetryStillUnreadable] = useState(false);
+  useEffect(() => {
+    if (!focusAfterRetry) return;
+    setFocusAfterRetry(false);
+    // The form shows only while no request is open; otherwise the decide section does — then the page heading.
+    (recordHeadingRef.current ?? headingRef.current)?.focus();
+  }, [focusAfterRetry]);
 
   // ⭐ The form's per-attempt state — the tick, the first-contact time and the Idempotency-Key — belongs to ONE scope: the shown
   // version, the number to call, and how many requests the drive holds (review RS1). When the scope changes it starts over. Without
@@ -216,7 +231,10 @@ export function MemorialTakedownDrivePage({ pariwarId, poolId }: { pariwarId: st
     decide.mutate(
       { requestId: open.requestId, body: { outcome }, idempotencyKey: decideKey.current.key },
       {
-        onSuccess: () => setConfirming(false),
+        onSuccess: () => {
+          setConfirming(false);
+          headingRef.current?.focus(); // RR18 — the decide section is about to unmount
+        },
         // A REFUSAL disarms the confirm step too (review RU2) — else the next request's section mounts with it armed, or it is offered
         // over a page that now shows nothing. ⛔ Not for the step-up: that retries this same take-down once the code is verified.
         onError: (err) => {
@@ -235,13 +253,17 @@ export function MemorialTakedownDrivePage({ pariwarId, poolId }: { pariwarId: st
   const calledBack = attestationKey !== null && calledBackFor === attestationKey;
   // ONE persistent live region, ⛔ inside no conditional section: the decide section unmounts once the refetch shows the request
   // decided, and a status inside it would go with it. Latest act first; `stepUp.isSuccess` only counts while the prompt shows.
-  const status = decide.isSuccess
+  const actStatus = decide.isSuccess
     ? t('takedown.decided')
     : needsStepUp && stepUp.isSuccess
       ? t('takedown.stepUp.sent')
       : record.isSuccess
         ? t('takedown.record.recorded')
         : '';
+  // RW1 — the retry line comes last, and repeats words the panel already prints: said to a screen reader, ⛔ printed twice.
+  const retryLine = actStatus === '' && retryStillUnreadable && mobileToCallBack === null;
+  const status = retryLine ? t('takedown.callBack.unreadable') : actStatus;
+  const statusHidden = status === '' || retryLine;
 
   return (
     <section aria-label={t('takedown.title')} data-testid="takedown-drive" className="flex flex-col gap-5">
@@ -251,10 +273,12 @@ export function MemorialTakedownDrivePage({ pariwarId, poolId }: { pariwarId: st
             ← {t('takedown.title')}
           </Link>
         </p>
-        <h1 className="text-xl font-bold">{d.poolCanonicalIdentifier}</h1>
+        <h1 ref={headingRef} tabIndex={-1} className="text-xl font-bold">
+          {d.poolCanonicalIdentifier}
+        </h1>
       </header>
 
-      <p role="status" data-testid="takedown-status" className={status === '' ? 'sr-only' : undefined}>
+      <p role="status" data-testid="takedown-status" className={statusHidden ? 'sr-only' : undefined}>
         {status}
       </p>
       {/* A failed REFRESH keeps the page (review RS3): the old drive stays, and the operator is told it may be out of date. */}
@@ -338,7 +362,18 @@ export function MemorialTakedownDrivePage({ pariwarId, poolId }: { pariwarId: st
           <p>{t('takedown.callBack.unreadable')}</p>
           {/* The passive refetch is off (it would re-read and re-audit on every focus), so the way back is the operator's own click. */}
           {d.nomineeToCallBack !== null && (
-            <button type="button" className="rounded border px-3 py-1" disabled={drive.isFetching} onClick={() => void drive.refetch()}>
+            <button
+              type="button"
+              className="rounded border px-3 py-1"
+              disabled={drive.isFetching}
+              onClick={() => {
+                setRetryStillUnreadable(false);
+                void drive.refetch().then((r) => {
+                  if (r.data?.nomineeToCallBack?.mobile != null) setFocusAfterRetry(true);
+                  else if (r.isSuccess) setRetryStillUnreadable(true);
+                });
+              }}
+            >
               {t('takedown.record.retry')}
             </button>
           )}
@@ -359,6 +394,7 @@ export function MemorialTakedownDrivePage({ pariwarId, poolId }: { pariwarId: st
               },
               {
                 onSuccess: () => {
+                  headingRef.current?.focus(); // RR18 — the form is about to unmount
                   recordKey.current = newIdempotencyKey();
                   setCalledBackFor(null);
                   setFirstContact(toLocalInput(new Date()));
@@ -367,7 +403,9 @@ export function MemorialTakedownDrivePage({ pariwarId, poolId }: { pariwarId: st
             );
           }}
         >
-          <h2 className="font-bold">{t('takedown.record.title')}</h2>
+          <h2 ref={recordHeadingRef} tabIndex={-1} className="font-bold">
+            {t('takedown.record.title')}
+          </h2>
           <label className="block">
             <input type="checkbox" checked={calledBack} onChange={(e) => setCalledBackFor(e.target.checked ? attestationKey : null)} required />{' '}
             {t('takedown.record.calledBack')}

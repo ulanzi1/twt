@@ -1836,3 +1836,66 @@ describe('Story 11b.5b — "Remove at this person\'s request" on the drive view'
     });
   });
 });
+
+// Story 11b.8 (DL8 FIX-HERE; deferred-work 11b-4a RR18 / RW1; checklist family 13) — focus never falls to the body when the
+// section the operator acted in unmounts, and a "Try again" says what came of it. ⚠ jsdom moves focus to <body> when the
+// focused element is removed (the browser's focus fix-up), so a red here is the defect, ⛔ a harness artefact.
+describe('Story 11b.8 — RR18 / RW1: focus is kept and the retry outcome is said', () => {
+  it('RR18 — recording a request: the form unmounts, focus lands on the page heading (⛔ the body)', async () => {
+    const served = serve(drive({ requests: [] }));
+    vi.mocked(api.recordMemorialTakedownRequest).mockImplementation(async () => {
+      served.set(drive({ requests: [request()] }));
+      return { requestId: REQ, poolId: POOL, dueAt: '2026-11-02T10:00:00.000Z' };
+    });
+    renderWithClient(<MemorialTakedownDrivePage pariwarId={PARIWAR} poolId={POOL} />);
+    const form = await screen.findByTestId('takedown-record');
+    fireEvent.click(within(form).getByRole('checkbox'));
+    const submit = within(form).getByRole('button', { name: 'Record the request' });
+    submit.focus();
+    expect(document.activeElement).toBe(submit); // non-vacuity: focus WAS inside the form
+    fireEvent.click(submit);
+    await screen.findByTestId('takedown-decide');
+    expect(screen.queryByTestId('takedown-record')).toBeNull();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+  });
+
+  it('RR18 — deciding a request: the decide section unmounts, focus lands on the page heading (⛔ the body)', async () => {
+    const served = serve(drive());
+    vi.mocked(api.decideMemorialTakedown).mockImplementation(async () => {
+      served.set(drive({ requests: [request({ outcome: decidedAs('kept') })] }));
+      return { requestId: REQ, outcome: 'kept', decidedAt: '2026-10-27T09:00:00.000Z' };
+    });
+    renderWithClient(<MemorialTakedownDrivePage pariwarId={PARIWAR} poolId={POOL} />);
+    const kept = await screen.findByRole('button', { name: 'The nominee chose to keep it' });
+    kept.focus();
+    expect(document.activeElement).toBe(kept);
+    fireEvent.click(kept);
+    await waitFor(() => expect(screen.queryByTestId('takedown-decide')).toBeNull());
+    expect(statusText()).toBe('Recorded.');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+  });
+
+  it('RW1 — "Try again" that now reads the number: the record form appears and focus moves to its heading (⛔ the body)', async () => {
+    const served = serve(drive({ requests: [], nomineeToCallBack: { name: 'Asha Devi', mobile: null } }));
+    renderWithClient(<MemorialTakedownDrivePage pariwarId={PARIWAR} poolId={POOL} />);
+    const retry = within(await screen.findByTestId('takedown-record-unavailable')).getByRole('button', { name: 'Try again' });
+    retry.focus();
+    served.set(drive({ requests: [] }));
+    fireEvent.click(retry);
+    const form = await screen.findByTestId('takedown-record');
+    await waitFor(() => expect(document.activeElement).toBe(within(form).getByRole('heading', { level: 2 })));
+  });
+
+  it('RW1 — "Try again" that still cannot read it: the persistent status says so (the panel\'s own words), focus stays on the button', async () => {
+    serve(drive({ requests: [], nomineeToCallBack: { name: 'Asha Devi', mobile: null } }));
+    renderWithClient(<MemorialTakedownDrivePage pariwarId={PARIWAR} poolId={POOL} />);
+    const retry = within(await screen.findByTestId('takedown-record-unavailable')).getByRole('button', { name: 'Try again' });
+    expect(statusText()).toBe(''); // non-vacuity: nothing said before the click
+    retry.focus();
+    fireEvent.click(retry);
+    await waitFor(() => expect(statusText()).toBe('Not readable just now'));
+    expect(screen.getByTestId('takedown-status')).toHaveClass('sr-only'); // said, ⛔ printed twice
+    expect(document.activeElement).toBe(retry);
+  });
+});

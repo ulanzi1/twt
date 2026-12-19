@@ -635,12 +635,22 @@ const messageBlockCopy =
           `pool.settled` has ⛔ no production producer. A stage a visitor may never see is still one
           the vocabulary promises to define.
         */}
+        {/*
+          ⭐ Story 11b.8 (2026-12-19; the `a11y-axe` gate, `tests/a11y/axe.pw.ts` — axe `label-content-name-mismatch`,
+          WCAG 2.5.3 Label in Name): the "i" glyph is drawn by CSS generated content (the explainer-icon rule in
+          `PublicShell.astro`'s global style), ⛔ no longer a text node. axe counts an `aria-hidden` text node as VISIBLE
+          text, so "i What these stages mean" was not contained in the accessible name. ⛔ Nothing shown or announced
+          changes: the same glyph, the icon still `aria-hidden`, the `<summary>` name still `stage.explainer.a11y`. ⚠ In
+          the SHELL's stylesheet, ⛔ a `<style>` here: this page loads only the shell's CSS, and a block here would add a
+          render-blocking stylesheet request (or, scoped, stamp `data-astro-cid-*` onto every element) for one rule.
+          ⛔ Do ⛔ not put the letter back into the markup.
+        */}
         <details class="mt-6 rounded border border-gray-300 p-4">
           <summary
             class="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold [&::-webkit-details-marker]:hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-700"
             aria-label={ts('stage.explainer.a11y')}
           >
-            <span aria-hidden="true" class="inline-flex h-5 w-5 flex-none items-center justify-center rounded-full border border-current text-xs italic leading-none">i</span>
+            <span aria-hidden="true" class="inline-flex h-5 w-5 flex-none items-center justify-center rounded-full border border-current text-xs italic leading-none"></span>
             <span>{ts('stage.explainer.summary')}</span>
           </summary>
           <dl class="mt-3">

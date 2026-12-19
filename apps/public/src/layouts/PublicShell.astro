@@ -134,6 +134,12 @@ const pageTitle = title === trustName ? title : `${title} · ${trustName}`;
         margin: 0 auto;
       }
       a { color: var(--brand-accent); }
+      /* Story 11b.8 (the `a11y-axe` gate; WCAG 2.5.3 Label in Name) — the stage explainer's "i" icon on `/sahyog` and
+         `/sahyog-vivran/[driveToken]` is GENERATED CONTENT on an EMPTY `aria-hidden` span inside a `<summary>`, ⛔ a text
+         node: axe counts an `aria-hidden` text node as visible text, and "i What these stages mean" is not contained in
+         the summary's accessible name. Same glyph, ⛔ nothing announced. Here, ⛔ per page: `/sahyog-vivran` loads only
+         this stylesheet, and a page-level block would add a render-blocking request for one rule. */
+      details > summary > span[aria-hidden='true']:empty::before { content: 'i'; }
     </style>
   </head>
   <body>

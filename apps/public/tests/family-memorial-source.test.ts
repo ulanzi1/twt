@@ -98,7 +98,8 @@ describe('⛔ no `set:html` on the family memorial\'s render path (AC3, Trap 8)'
     // …and the section, the figure and the `alt` are drawn from the plan — ⛔ not from a constant or a raw prop.
     expect(src).toMatch(/\{plan\.section && \(\s*<section/);
     expect(src).toMatch(/\{plan\.photo && \(\s*<figure/);
-    expect(src).toContain('alt={plan.alt}');
+    // Story 11b.8 — the `alt` is still the plan's, through `memorialPhotoAlt` (the approved fallback when no description is shown).
+    expect(src).toContain('alt={memorialPhotoAlt(plan, photoFallbackAlt)}');
     // Story 11b.5a — the lattice is drawn from the plan, AFTER the last paragraph, inside the section.
     expect(src).toMatch(/\{plan\.kinship && \(\s*<KinshipLattice /);
     expect(src.indexOf('{paragraph}')).toBeLessThan(src.indexOf('<KinshipLattice'));
@@ -180,7 +181,7 @@ describe('the memorial section is styled with tokens, spacing only (AC4, MV5 (a)
   it('FamilyMemorial.astro composes `<PortraitFrame>` inside its own `<figure>` (the figure keeps the matrix id; the frame asks nothing)', () => {
     const src = code(readFileSync(join(appRoot, 'src/components/FamilyMemorial.astro'), 'utf-8'));
     expect(src).toContain("import PortraitFrame from './PortraitFrame.astro';");
-    expect(src).toMatch(/<figure [^>]*data-field="family_memorial_photo">\s*<PortraitFrame src=\{photoSrc\} alt=\{plan\.alt\} \/>\s*<\/figure>/);
+    expect(src).toMatch(/<figure [^>]*data-field="family_memorial_photo">\s*<PortraitFrame src=\{photoSrc\} alt=\{memorialPhotoAlt\(plan, photoFallbackAlt\)\} \/>\s*<\/figure>/);
   });
 
   it.each(STYLED)('%s — every style value is a token or an allowed literal (⛔ no hex, ⛔ no rgb(, ⛔ no named colour), ⛔ no radius / font', (rel) => {

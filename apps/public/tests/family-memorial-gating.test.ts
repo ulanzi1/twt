@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 
 import { t } from '@twt/i18n';
 
-import { kinshipLatticeRows, planFamilyMemorial, type FamilyMemorialVisibility } from '../src/lib/family-memorial.js';
+import { kinshipLatticeRows, memorialPhotoAlt, planFamilyMemorial, type FamilyMemorialVisibility } from '../src/lib/family-memorial.js';
 import { RUNTIME_MATRIX, visibilityOf } from '../src/lib/matrix.server.js';
 import type { SahyogVivranFamilyMemorialView } from '../src/lib/surface-fields.js';
 
@@ -121,5 +121,34 @@ describe('planFamilyMemorial — the family list\'s verdict (Story 11b.5a)', () 
     ]);
     const hi = (key: string) => t(key, undefined, { locale: 'hi', namespace: 'memorial' });
     expect(kinshipLatticeRows([{ relation: 'son', names: ['अमित', 'राहुल'] }], hi)).toEqual([{ label: 'पुत्र', names: 'अमित, राहुल' }]);
+  });
+});
+
+// Story 11b.8 (DL8 FIX-HERE WITH COPY APPROVAL — BigDev 2026-12-19, "Approve the fallback"; deferred-work 11b-5 item (5) and the
+// 11b-5 code review's "decorative empty `alt` — checklist family 13(d) REAL GAP"): a photo the page DRAWS always carries a
+// description a screen reader speaks. The family's own words win; with none to show (left out whole, or the matrix withholds
+// them), the approved fallback — which says ⛔ nothing about whether a description existed (`-411` item 3: ⛔ no marker).
+describe('memorialPhotoAlt — a drawn photo is never skipped by a screen reader (Story 11b.8)', () => {
+  const fallback = (locale: 'hi' | 'en') => t('family_memorial.photo_alt_fallback', undefined, { locale, namespace: 'sahyog-vivran' });
+
+  it.each(['hi', 'en'] as const)('%s: the approved fallback resolves through the real t() and names ⛔ a left-out part', (locale) => {
+    const words = fallback(locale);
+    expect(words).not.toBe('family_memorial.photo_alt_fallback');
+    expect(words.trim().length).toBeGreaterThan(0);
+    for (const marker of ['omitted', 'removed', 'left out', 'taken down', 'redact', 'छोड़ा', 'हटा']) expect(words.toLowerCase()).not.toContain(marker);
+  });
+
+  it('the family\'s description wins when it is shown', () => {
+    expect(memorialPhotoAlt(planFamilyMemorial(view(), verdicts(null)), fallback('en'))).toBe('Papa in the garden');
+  });
+
+  it.each([
+    ['left out whole (an empty description)', view({ familyMemorialPhotoAltText: '' }), null],
+    ['never given (null)', view({ familyMemorialPhotoAltText: null }), null],
+    ['withheld by the matrix', view(), ALT],
+  ] as const)('%s ⇒ the fallback (⛔ an empty alt)', (_case, memorial, hidden) => {
+    const plan = planFamilyMemorial(memorial, verdicts(hidden));
+    expect(plan.photo).toBe(true); // non-vacuity: the photo IS drawn
+    expect(memorialPhotoAlt(plan, fallback('hi'))).toBe(fallback('hi'));
   });
 });

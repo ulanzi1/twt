@@ -668,8 +668,14 @@ if (!driveStatusVisible) {
           <section aria-labelledby="sahyog-live-title">
             <h2 id="sahyog-live-title">{labels.sectionLiveTitle}</h2>
             <p>{ts('stage.live.help')}</p>
+        {/* ⭐ Story 11b.8 (DL4 rule 2; WCAG 1.4.10 Reflow — `a11y-axe`'s 360 check): these tables carry up to ten columns, whose
+            headers alone need ~770 px, so at phone width the WHOLE PAGE scrolled sideways (820 px measured at 360). Each table now
+            scrolls inside its own container (a data table is 1.4.10's two-dimensional exception), and the page does ⛔ not. The
+            container is a `region` named by the table's own caption and is FOCUSABLE (`tabindex="0"`) so a keyboard user can scroll
+            it (axe `scrollable-region-focusable`). ⛔ Nothing shown or announced changes in the table itself. */}
+            <div class="sahyog__table-scroll" role="region" aria-labelledby="sahyog-caption-live" tabindex="0">
             <table class="sahyog__table">
-              <caption class="sahyog__caption">{labels.tableCaptionLive}</caption>
+              <caption class="sahyog__caption" id="sahyog-caption-live">{labels.tableCaptionLive}</caption>
               <thead>
                 <tr>{liveDriveColumns.map((col) => <th scope="col">{col.headerLabel}</th>)}</tr>
               </thead>
@@ -793,6 +799,7 @@ if (!driveStatusVisible) {
                 ))}
               </tbody>
             </table>
+            </div>
           </section>
         )}
 
@@ -804,8 +811,9 @@ if (!driveStatusVisible) {
           <section aria-labelledby="sahyog-active-title">
             <h2 id="sahyog-active-title">{labels.sectionActiveTitle}</h2>
             <p>{ts('stage.closed.help')}</p>
+            <div class="sahyog__table-scroll" role="region" aria-labelledby="sahyog-caption-active" tabindex="0">
             <table class="sahyog__table">
-              <caption class="sahyog__caption">{labels.tableCaptionActive}</caption>
+              <caption class="sahyog__caption" id="sahyog-caption-active">{labels.tableCaptionActive}</caption>
               <thead>
                 <tr>{driveColumns.map((col) => <th scope="col">{col.headerLabel}</th>)}</tr>
               </thead>
@@ -850,6 +858,7 @@ if (!driveStatusVisible) {
                 ))}
               </tbody>
             </table>
+            </div>
           </section>
         )}
 
@@ -857,8 +866,9 @@ if (!driveStatusVisible) {
           <section aria-labelledby="sahyog-archive-title">
             <h2 id="sahyog-archive-title">{labels.sectionArchiveTitle}</h2>
             <p>{ts('stage.verified.help')}</p>
+            <div class="sahyog__table-scroll" role="region" aria-labelledby="sahyog-caption-archive" tabindex="0">
             <table class="sahyog__table">
-              <caption class="sahyog__caption">{labels.tableCaptionArchive}</caption>
+              <caption class="sahyog__caption" id="sahyog-caption-archive">{labels.tableCaptionArchive}</caption>
               <thead>
                 <tr>{driveColumns.map((col) => <th scope="col">{col.headerLabel}</th>)}</tr>
               </thead>
@@ -896,6 +906,7 @@ if (!driveStatusVisible) {
                 ))}
               </tbody>
             </table>
+            </div>
           </section>
         )}
 
@@ -968,6 +979,9 @@ if (!driveStatusVisible) {
   .sahyog__notice-title { margin-top: 0; font-family: var(--font-display-parichay); }
   .sahyog__notice-body { margin-bottom: 0; line-height: 1.6; }
   .sahyog__table { border-collapse: collapse; margin: var(--space-block) 0; width: 100%; }
+  /* Story 11b.8 — the table's own scroll container (see the note above the first table): the page never scrolls sideways. */
+  .sahyog__table-scroll { overflow-x: auto; }
+  .sahyog__table-scroll:focus-visible { outline: 2px solid var(--color-rule-heavy); outline-offset: 2px; }
   .sahyog__caption {
     text-align: left;
     color: var(--color-rule-heavy);
@@ -980,6 +994,10 @@ if (!driveStatusVisible) {
     text-align: left;
   }
   .sahyog__table th { font-family: var(--font-display-parichay); color: var(--color-rule-heavy); }
+  /* Story 11b.8 (DL4 rule 2; WCAG 1.4.10 Reflow): a 200-character name (an unspaced one is lawful at intake) made the table — and
+     the page — scroll sideways at 360 (4,113 px measured by `a11y-axe`'s long-names state). A DATA cell may now break such a string
+     anywhere; header cells keep whole words. */
+  .sahyog__table td { overflow-wrap: anywhere; }
   /* ⭐⭐ STORY 11b.14 — THE PROGRESS BAR. `2026-09-04-189` cl.2(b); its MOTION ruled (A) by BigDev.
      ⛔ CSS-ONLY: ⛔ no JS and ⛔ no library on a static, server-rendered page. */
   /* ⭐ `2026-09-07-206` cl.1 — the bar and its printed figure share one row; the figure keeps a

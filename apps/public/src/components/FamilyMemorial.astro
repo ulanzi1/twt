@@ -14,13 +14,15 @@
 // the family's text — its language is ⛔ not recorded.
 // ⭐ THE PHOTO: the UX FuneralFrame as nested wrappers (2 px ink border, 6 pt inner pad, 4:5, `object-fit: contain`), lazy, its
 // `alt` the family's description AS APPROVED (⛔ never synthesised; `''` when all of it was left out).
+// ⭐ 2026-12-19 (Story 11b.8, BigDev's approval): with no description shown the `alt` is the approved fallback (`memorialPhotoAlt`),
+// ⛔ `''` — an empty `alt` hid the photo from a screen reader. The description itself is still ⛔ never synthesised.
 // ⭐ 2026-10-29 (Story 11b.5): the frame's markup lives in `PortraitFrame.astro`; this file keeps the `<figure>` (the matrix id) and
 // the gating. The section is spaced by inline token styles — ⛔ no class: `apps/public` has ⛔ no Tailwind pipeline (MV5 (a)).
 // ⛔ The heading does ⛔ not name the member (their name follows ITS own gate — Trap 14). ⛔ Nothing here reaches `<head>`.
 // ⭐ 2026-10-31 (Story 11b.5a, `2026-10-31-428` item 1): `<KinshipLattice>` — the family list — after the last paragraph (UX anatomy:
 // the words, then the family), gated by a FOURTH verdict (`family_memorial_kinship`) through the same `planFamilyMemorial`; its
 // spacing lives inside `KinshipLattice.astro` (⛔ a styled wrapper here). Its labels are the `memorial` namespace's (`kinshipLabel`).
-import { kinshipLatticeRows, planFamilyMemorial } from '../lib/family-memorial.js';
+import { kinshipLatticeRows, memorialPhotoAlt, planFamilyMemorial } from '../lib/family-memorial.js';
 import type { SahyogVivranFamilyMemorialView } from '../lib/surface-fields.js';
 import { visibilityOf } from '../lib/matrix.server.js';
 import KinshipLattice from './KinshipLattice.astro';
@@ -34,9 +36,11 @@ interface Props {
   kinshipHeading: string;
   /** Story 11b.5a — a `memorial`-namespace key (`kinship.<code>` / `kinship.<code>_plural`) → its label in the page's locale. */
   kinshipLabel: (key: string) => string;
+  /** Story 11b.8 — the approved `alt` when no description is shown (`sahyog-vivran` `family_memorial.photo_alt_fallback`). */
+  photoFallbackAlt: string;
 }
 
-const { memorial, heading, photoSrc, kinshipHeading, kinshipLabel } = Astro.props;
+const { memorial, heading, photoSrc, kinshipHeading, kinshipLabel, photoFallbackAlt } = Astro.props;
 const plan = planFamilyMemorial(memorial, {
   words: visibilityOf('sahyog-vivran', 'family_memorial_words', 'public').visible,
   photo: visibilityOf('sahyog-vivran', 'family_memorial_photo', 'public').visible,
@@ -49,7 +53,7 @@ const plan = planFamilyMemorial(memorial, {
     <h2 id="sv-family-memorial-heading">{heading}</h2>
     {plan.photo && (
       <figure style="margin: var(--space-row) 0 0;" data-field="family_memorial_photo">
-        <PortraitFrame src={photoSrc} alt={plan.alt} />
+        <PortraitFrame src={photoSrc} alt={memorialPhotoAlt(plan, photoFallbackAlt)} />
       </figure>
     )}
     {memorial.familyMemorialWords.map((paragraph) => (

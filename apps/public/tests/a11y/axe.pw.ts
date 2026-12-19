@@ -274,6 +274,30 @@ test('a11y-axe — every rendered public route × state × viewport has no unexe
       problems.push(`[${label}] did not reach its state at ${url}: ${err instanceof Error ? err.message.split('\n').slice(0, 6).join(' ') : String(err)}`);
       return;
     }
+    // Story 11b.8 (DL4 rule 2; WCAG 1.4.10 Reflow; deferred-work 11b-20 code review — "A 200-character unspaced nominee holder
+    // name overflows the message-block table at phone width"): EVERY state — the long-names ones (200-character synthetic names,
+    // one unspaced) included — must not scroll the PAGE sideways at 360. A data table wider than the screen scrolls inside its
+    // own labelled, focusable container (WCAG 1.4.10's two-dimensional exception), ⛔ the page. axe does ⛔ not judge overflow, so
+    // this is asserted here, beside the scan.
+    if (viewport === '360') {
+      const overflow = await page.evaluate(() => {
+        const width = document.documentElement.scrollWidth;
+        // The DEEPEST elements whose right edge passes the viewport — named so a red says where, ⛔ only that.
+        const wide = Array.from(document.body.querySelectorAll('*'))
+          .filter((el) => el.getBoundingClientRect().right > 361 && !Array.from(el.children).some((ch) => ch.getBoundingClientRect().right > 361))
+          .slice(0, 4)
+          .map((el) => `${el.tagName.toLowerCase()}${el.className ? `.${String(el.className).split(' ')[0]}` : ''}`);
+        // The widest table's columns (header text + width) — a table is the usual cause on these pages.
+        const table = Array.from(document.querySelectorAll('table')).sort((a, b) => b.scrollWidth - a.scrollWidth)[0];
+        const columns = table
+          ? Array.from(table.querySelectorAll('thead th')).map((th) => `${(th.textContent ?? '').trim().slice(0, 18)}=${Math.round(th.getBoundingClientRect().width)}`)
+          : [];
+        return { width, wide, columns };
+      });
+      if (overflow.width > 360) {
+        problems.push(`[${label}] scrolls sideways at 360: document scrollWidth ${overflow.width} (widest: ${overflow.wide.join(', ')}; columns: ${overflow.columns.join(' | ')})`);
+      }
+    }
     const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
     scanned.push({ route: c.route, state, viewport, url: withLocale(path, locale) });
     for (const v of results.violations) {

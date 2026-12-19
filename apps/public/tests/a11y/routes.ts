@@ -167,6 +167,14 @@ export function longName(seed: number): string {
   return s.slice(0, 199).trimEnd().padEnd(199, 'a') + 'a';
 }
 
+/** Story 11b.8 — a made-up 200-character name with ⛔ no space (the 11b-20 case: "A 200-character UNSPACED nominee holder name
+ * overflows the message-block table at phone width"); lawful under `EnglishScriptName` (letters only). */
+export function longUnspacedName(seed: number): string {
+  let s = '';
+  for (let i = seed; s.length < 200; i += 1) s += name(i).replace(/ /g, '');
+  return s.slice(0, 200);
+}
+
 function directoryRows(n: number): PublicDirectoryEntry[] {
   return Array.from({ length: n }, (_, i) => ({
     name: name(i),
@@ -226,7 +234,7 @@ const DRIVE_ROWS_60: PublicSahyogDriveEntry[] = [
 
 const DRIVE_LONG_NAMES: PublicSahyogDriveEntry[] = [
   liveRow(0, { deceasedMemberName: longName(0), nomineeName: longName(1), confirmedContributionCount: 12, amountRaisedInr: 6000 }),
-  closedRow(1, { deceasedMemberName: longName(2), nomineeName: longName(3) }),
+  closedRow(1, { deceasedMemberName: longName(2), nomineeName: longUnspacedName(3) }),
   closedRow(2, { status: 'verified', deceasedMemberName: longName(4), nomineeName: longName(5) }),
 ];
 
@@ -348,7 +356,7 @@ export const VIVRAN_FIXTURES: ReadonlyMap<string, VivranFixture> = new Map<strin
         deceasedMemberName: longName(10),
         nomineeBankAccounts: [
           { accountRank: 1, accountHolderName: longName(11) },
-          { accountRank: 2, accountHolderName: longName(12) },
+          { accountRank: 2, accountHolderName: longUnspacedName(12) },
         ],
       }),
       contributors: [{ name: longName(13) }, { name: longName(14) }, { name: null }],
@@ -942,8 +950,8 @@ const SAHYOG_VIVRAN: A11yCase[] = [
       await has(p, '[data-field="appeal_reversal_stage"]');
       await has(p, '[data-field="appeal_disposition_category"]');
       // two nominee groups, one of them unnamed (a failed decrypt) — it keeps its group, ⛔ its name row
-      await has(p, 'section[role="group"] > section[role="group"]', 2);
-      await has(p, 'section[role="group"] > section[role="group"] [data-field="nominee_account_holder_name"]', 1);
+      await has(p, 'section[aria-label] > section[role="group"]', 2);
+      await has(p, 'section[aria-label] > section[role="group"] [data-field="nominee_account_holder_name"]', 1);
     },
   }),
   scan({
@@ -1075,7 +1083,7 @@ const SAHYOG_VIVRAN: A11yCase[] = [
     consumes: 'vivran',
     reached: async (p) => {
       await has(p, CONTRIB_ROWS, 3);
-      await has(p, 'section[role="group"] > section[role="group"]', 2);
+      await has(p, 'section[aria-label] > section[role="group"]', 2);
     },
   }),
   notFoundPage(V, 'not-found', vpath(VIVRAN_TOKENS.notFound), 'vivran'),

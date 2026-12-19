@@ -52,6 +52,17 @@ export function planFamilyMemorial(
   };
 }
 
+/**
+ * Story 11b.8 (DL8 FIX-HERE WITH COPY APPROVAL — BigDev 2026-12-19; deferred-work 11b-5 item (5), "the decorative empty `alt`",
+ * checklist family 13(d)) — the `alt` a DRAWN photo carries: the family's description when the plan shows one, else the approved
+ * fallback (`sahyog-vivran` `family_memorial.photo_alt_fallback`). An empty `alt` made a screen reader skip the photo, so a blind
+ * visitor never learned one was there. The fallback is the SAME words whether a description was left out, never given or withheld
+ * by the matrix — ⛔ a marker of a part left out (`2026-10-27-411` item 3).
+ */
+export function memorialPhotoAlt(plan: FamilyMemorialPlan, fallback: string): string {
+  return plan.alt !== '' ? plan.alt : fallback;
+}
+
 /** One `<dt>`/`<dd>` pair of `<KinshipLattice>`: the relation's label and the names, joined. */
 export interface KinshipLatticeRow {
   readonly label: string;

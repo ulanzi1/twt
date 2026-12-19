@@ -187,7 +187,9 @@ describe.skipIf(!hasDatabase)('Story 11b.4a — the family memorial on the BUILT
     expect(order.figure).toBeLessThan(order.p);
   });
 
-  it('⭐ Story 11b.5 AC1 — a photo whose description was LEFT OUT still renders an `alt` (empty: Astro emits it bare), ⛔ never no `alt` at all', async () => {
+  // ⭐ Story 11b.8 (BigDev 2026-12-19, "Approve the fallback") — SUPERSEDES the empty `alt` this leg pinned: a photo with no
+  // description shown now carries the approved fallback, so a screen reader no longer skips it (checklist 13(d)).
+  it('⭐ Story 11b.5 AC1 / 11b.8 — a photo whose description was LEFT OUT renders the approved fallback `alt` (⛔ empty, ⛔ none)', async () => {
     memorialState = { words: WORDS, photo: { altText: '' }, kinship: [] };
     const { html } = await page();
     const b = bodyOf(html);
@@ -196,7 +198,7 @@ describe.skipIf(!hasDatabase)('Story 11b.4a — the family memorial on the BUILT
     const img = /<img[^>]*>/.exec(b.slice(sectionAt))?.[0];
     expect(img, 'the framed photo').toBeTruthy();
     expect(img).toContain('src="/sahyog-vivran/tok-A/memorial-photo"');
-    expect(img).toMatch(/\salt(?:=""|[\s>/])/);
+    expect(img).toContain('alt="A photo the family shared"');
   });
 
   it('⭐ AC3 / `-411` item 3 — ⛔ NO marker of a part left out: ⛔ the copy, ⛔ the key, ⛔ an element or class names one', async () => {

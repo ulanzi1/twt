@@ -131,3 +131,25 @@ describe('⭐⛔ HOVER IS ⛔ NOT AN AFFORDANCE (family 13 check (c))', () => {
     expect(PAGE).not.toMatch(/<a[^>]*title=/);
   });
 });
+
+// Story 11b.8 (DL8 FIX-HERE) — two inherited family-13 web defects on this page, fixed and pinned here.
+describe('Story 11b.8 — landmarks and the stage explainer\'s focus ring', () => {
+  const SHELL = template(readFileSync(join(appRoot, 'src/layouts/PublicShell.astro'), 'utf8'));
+
+  it('the two TOP-LEVEL named sections are `region` landmarks (⛔ `role="group"`); each account inside the bank block stays a group', () => {
+    // deferred-work 11b-3a third pass: "`role="group"` on the Astro `<section>`s downgrades what would otherwise be a `region` landmark".
+    expect(PAGE).toMatch(/<section aria-label=\{labels\.factsGroupLabel\}/);
+    expect(PAGE).toMatch(/<section aria-label=\{labels\.bankGroupLabel\}/);
+    expect(PAGE).not.toMatch(/<section[^>]*role="group"[^>]*aria-label=\{labels\.(?:factsGroupLabel|bankGroupLabel)\}/);
+    // non-vacuity: the per-account grouping is still there
+    expect(PAGE).toMatch(/<section\s+role="group"\s+aria-label=\{/);
+  });
+
+  it('the stage explainer\'s marker reset and focus ring are REAL CSS (the page\'s Tailwind classes render nothing)', () => {
+    // deferred-work 11b-5 item (1): `apps/public` has ⛔ no Tailwind pipeline — 11b.12's "BOTH REQUIRED" pair rendered nothing.
+    expect(PAGE).toMatch(/<details class="sv-explainer[ "]/);
+    expect(SHELL).toMatch(/\.sv-explainer > summary \{ list-style: none; \}/);
+    expect(SHELL).toMatch(/\.sv-explainer > summary::-webkit-details-marker \{ display: none; \}/);
+    expect(SHELL).toMatch(/\.sv-explainer > summary:focus-visible \{ outline: 2px solid [^;]+; outline-offset: 2px; \}/);
+  });
+});

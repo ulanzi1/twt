@@ -140,6 +140,19 @@ const pageTitle = title === trustName ? title : `${title} · ${trustName}`;
          the summary's accessible name. Same glyph, ⛔ nothing announced. Here, ⛔ per page: `/sahyog-vivran` loads only
          this stylesheet, and a page-level block would add a render-blocking request for one rule. */
       details > summary > span[aria-hidden='true']:empty::before { content: 'i'; }
+      /* Story 11b.8 (DL4 rule 2; WCAG 1.4.10 Reflow; deferred-work 11b-20 — "A 200-character unspaced nominee holder name
+         overflows the message-block table at phone width"): a string with no break opportunity (a 200-character unspaced name,
+         which intake allows) wraps instead of pushing the page sideways at 360. `break-word` (⛔ `anywhere`) leaves every
+         ordinary word and every table's min-content width as they were; it acts only where a line would otherwise overflow. */
+      .shell-main { overflow-wrap: break-word; }
+      /* Story 11b.8 (DL8 FIX-HERE; deferred-work 11b-5 item (1), "the page-wide inert utility classes", for 11b.12's stage
+         explainer on `/sahyog-vivran`): its marker reset and focus ring rode Tailwind utilities, and `apps/public` has ⛔ no
+         Tailwind pipeline, so NEITHER rendered — and several UA stylesheets give `<summary>` ⛔ no visible focus indicator
+         (WCAG 2.4.7). The same pair `/sahyog`'s explainer already has, as real CSS. (The card-vs-ruled-rhythm look of the rest of
+         that page is a design choice, RE-OWNED in deferred-work — ⛔ an accessibility fix.) */
+      .sv-explainer > summary { list-style: none; }
+      .sv-explainer > summary::-webkit-details-marker { display: none; }
+      .sv-explainer > summary:focus-visible { outline: 2px solid var(--color-rule-heavy); outline-offset: 2px; }
     </style>
   </head>
   <body>

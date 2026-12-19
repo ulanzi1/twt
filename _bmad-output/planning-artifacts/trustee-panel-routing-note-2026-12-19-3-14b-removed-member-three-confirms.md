@@ -16,10 +16,17 @@ person sees or is owed (`-613`). **Split out and not asked (ours):** those, and 
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-19 — Q1 A, Q2 A, Q3 A (`-618`, Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, the answers are transcribed here **and** into `.decision-log.md` as a new decision id.
-> Everything below is then kept **unedited**, as the question **as it was put**.
+> **The ruling, verbatim as relayed by BigDev:** *"by DR and KB"* / *"Q1 A, Q2 A, Q3 A"*. Recorded as Decision `2026-12-19-618` (committed alone `5d9a4e08`).
+> **What it says:** Q1 A — only the renewal reminders stop; the membership year, grace and lapse carry on, so a member removed, lapsed while removed and
+> then restored is not covered until they pay (the cost as put is accepted; the "renewal steps" reading, B, was ⛔ taken). Q2 A — a removed person a
+> member named reads *"No longer available"* / *"अब उपलब्ध नहीं"* and the member is invited to name someone else. Q3 A — only the pushes stop; the news
+> feed, the survey list and the fee cards stay as they are until the sign-in switch is turned on. Story 3.14b builds exactly this (`-613` DL5, DL7,
+> DL8); no change. **Not covered by the ruling:** the "for your information" lines — silence on them is ⛔ approval (`3.14b-D1` comes back as a question);
+> the sign-in switch's date; three information points BigDev said they would pass on (public news is public anyway; a removed member's survey answers
+> count; Q1's cost grows once the switch is on) — whether they reached the Panel before it ruled is ⛔ recorded (`-618`).
+> *(Written 2026-12-19 for Story 3.14b; sent to the Panel by BigDev 2026-12-19.)* Everything below is the question **as it was put**, unedited.
 
 ---
 

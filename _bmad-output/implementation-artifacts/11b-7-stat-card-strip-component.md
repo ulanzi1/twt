@@ -20,7 +20,7 @@ paraphrase — ⛔ never paste its text into this file or any tracked file.
 
 # Story 11b.7: StatCardStrip — the Pariwar's Sahyog Totals, Built First Where Trustees Already Work `[PRODUCER + PRIMITIVE + ADMIN SURFACE]`
 
-Status: review
+Status: done
 
 ## ⭐ GLYPH REGISTER — read this before any clause below
 
@@ -457,6 +457,13 @@ text-xs`, values `font-numeric-tabular tabular-nums` (UX `:1974`); ⛔ no inline
 literal. ⚠ Admin vitest runs `css: false` (`apps/admin/vitest.config.ts:17`) — the narrow-width wrap is
 verified in the browser pass, ⛔ not in jsdom.
 
+**2026-12-19 review-patch annotation (BigDev: apply both):** the status region also names a paused
+connection, distinguishing the initial wait from earlier cached totals, and clears after a successful
+reconnection. The whole-rupee amount uses `₹ ` plus the shared `formatCount` grouping so every safe
+integer accepted by the presenter can render exactly; this replaces the `formatCurrency` call named
+above without changing the Latin-numeral, Indian-grouping format. The shared fractional formatter's
+precision guard stays intact. These are engineering corrections to AC8, with no disclosure change.
+
 ### AC9 — The forbidden shapes stay absent
 
 **Given** the shipped strip **Then** it shows ⛔ no target, ⛔ no percentage, ⛔ no *"of N"*, ⛔ no
@@ -600,6 +607,43 @@ listed in Task 9 is annotated with precise closure language ([[feedback_closure_
         ([[project_sprint_status_safe_prepend]]).
 
 ---
+
+### Review Findings
+
+Full `bmad-code-review`, 2026-12-19, baseline `377c57bf` → `5c10f6f7`; Blind Hunter, Edge Case
+Hunter and Acceptance Auditor completed. **0 decision-needed, 2 patch, 0 defer, 1 dismissed.**
+Both patches are engineering decisions; neither needs Panel routing. Public/member placements and
+the manual coverage-backfill precondition remain intentional, as recorded above.
+
+- [x] [Review][Patch][Medium] Surface paused/offline totals reads [apps/admin/src/modules/sahyog-totals/SahyogTotalsStrip.tsx:92] — With the existing default `networkMode: 'online'`, invalidating a loaded query while offline produces `status: 'success'`, `fetchStatus: 'paused'`, `isFetching: false` and retained data. The strip renders the old financial figures and clears its only freshness hint, although the requested refresh has not run. An initial offline read similarly remains an unexplained skeleton. Handle the paused state explicitly with an announced connection/waiting message; test both initial and retained-data cases using the real query client and `onlineManager`.
+- [x] [Review][Patch][Medium] Handle the currency formatter's narrower supported range [apps/admin/src/modules/sahyog-totals/SahyogTotalsStrip.tsx:66] — The contract, domain and presenter accept safe-integer whole-rupee totals, but `formatCurrency(amount, 'en')` throws at `amount >= 90_000_000_000_000`. A valid aggregate at that boundary therefore passes the API contract and presenter and throws during the host page's render. This requires an unusually large aggregate; ordinary totals are unaffected. Format accepted whole-rupee totals exactly across the supported range, or contain an explicit range failure locally; add a boundary regression. Do not clamp the money figure or remove the shared formatter's precision guard.
+
+Review verification: **84 existing tests passed across eight files**, including all 15 live-DB domain/API
+integration tests against local PostgreSQL, plus OpenAPI determinism. Independent runtime probes
+confirmed the real TanStack paused-query state and the contract/presenter/formatter range mismatch.
+The initial-loading accessibility candidate was dismissed after re-checking `aria-busy` and the
+native semantics; no actual assistive-technology announcement defect was established. No production
+code changed during the initial review; no browser/assistive-technology pass or full CI rerun was
+performed. At that checkpoint the story remained `review` pending the patch disposition.
+
+**Patch disposition (2026-12-19): BigDev chose 1 — apply both. Both fixed; no unresolved findings.**
+
+- Paused initial reads and paused refetches now have distinct connection copy in the existing
+  always-mounted polite status region. Regression tests use the real query client / `onlineManager`,
+  verify that requests pause, retain earlier values with a warning, resume on reconnect, announce an
+  in-flight refresh and clear the hint after the new values arrive. The two surface-owned keys pass
+  the real `resolveEn` and forbidden-shape checks; generic `@twt/ui` keys are unchanged.
+- Whole-rupee figures use `₹ ` plus the shared `formatCount` grouping, with no paise scaling or amount
+  clamp. Four exact render regressions cover just below / at / just above `90_000_000_000_000` and
+  `Number.MAX_SAFE_INTEGER`. The shared currency formatter and its precision guard are unchanged.
+- Both defects were reproduced before the implementation. The offline tests initially failed on
+  the missing status text, and the large amount threw during the real component render. Mock resets
+  now also clear unused one-shot responses so early failures cannot contaminate the next test.
+- After patches: **38/38 admin tests** across the strip and host-route suites; admin `typecheck` and
+  `lint`; the full microcopy gate; and `git diff --check` passed. Earlier backend / contract / presenter
+  checks are recorded above and were not repeated for these admin-only changes. No new browser pass,
+  full CI, commit, push or PR. Story and sprint row updated to `done` per the review workflow; this
+  records review completion, not a merge or deployment.
 
 ## Dev Notes
 
@@ -842,3 +886,4 @@ Modified:
 | 1.0 | 2026-12-19 | Story created by `bmad-create-story` (BigDev asked for 11b.17, which is `done`; chose 11b.7). Scoped by BigDev's **admin-first producer** ruling. Status `ready-for-dev`. (The creation commit was amended before any push to remove two Niyamavali phrases pasted from the private corpus and to move the decision id `-613` → `-614` and the ledger letter `19a` → `19e`: both were held by Story 3.14b's unpushed branch.) |
 | 1.1 | 2026-12-19 | `bmad-create-story validate` (BigDev typed `11b.17`; validated 11b.7) — four verifiers, every critical claim re-checked in code; BigDev: "all". **Critical:** AC9's ` of ` ban vs the mandated `As of {time}` → `Counted at {time}`; AC5's "only site" false (three older `rawDeliveredTotal` sites) → narrowed to *no new multiplication*, sites recorded; DL1 B's *"no `event_type` index"* false (`0185`) → re-ranked, A kept on stated grounds; preflight reason 2 misread `-219` cl.5 as barring 11b.7 → restated (Astro half deferred, ⛔ not barred); `reconciliation-review.test.tsx`'s closed hooks mock would crash → one mock entry ordered. **Should-fix:** coverage via `readContributionProjectionContext` incl. `covered_from`; `liveAtInstant` exported and reused; one statement for both contribution figures; `asOf` from `readDbNow`; DL2 as-of scope; DL1's true backfill cost; seeding (memberId, reversal order, real coverage writer, fresh Pariwar); AC4 zero-pool and divergence list; unscoped-read note and path; DL7 chain audit lines; DL4 403 mechanism + `-183` cl.1; AC8 precedence, region, Tailwind, insertion point, invalidation, key ownership, `!== key`, exact `Not available yet`; microcopy tone rules; reason 3 grounded on the matrix rule with `-189` (iii) and `-190` cl.8 in full; §0 support sentence corrected; `-154` cl.6 deferral recorded; record sweep widened (epics `:6882/:6905/:7031/:7414`, deferred-work (f) and the 11b.3 sentence, UX `:1183/:1394/:1915`, the backfill deploy note); `-169` cl.6 and `-190` cl.7 cited precisely; stale cites corrected. **Then a review of this rewrite (5th verifier) found 13 of the pass's own defects, all applied:** `Not counted yet` fails the out-of-band-blame tone rule → `Not available yet`; two names for one predicate (`ledgerLiveAtSql` never existed) → `liveAtInstant` unchanged; the CTE aliased a table its interpolated predicate names → un-aliased; the coverage writer takes no `covered_from` → seeding order and explicit `occurredAt`; generic-key ownership vs the view-model; the 404 precedent; an always-mounted status region; the DOM-order leg moved to the route test; a bare `⛔` glyph; Task 8's AC tags; a 5-word private-text run in the §4.4 paraphrase (also re-amended out of the creation commit); `md:divide-x`. |
 | 1.2 | 2026-12-19 | `bmad-dev-story`: implemented. Governance `-614` first (`fa5ee62c`; BigDev: DL4 A, DL5 A, DL6 as written), then domain (`9f7dcebc`), contract + route (`0b260ccd`), `@twt/ui` presenter (`a0077747`), admin strip (`9d75fbbf`), `apps/public` pointers + friction disposition (`f3f8c4ac`), record annotations (`1814a877`), and the browser-pass fix (`ae8989d6`: the unavailable phrase as body text). All tasks checked; Status `review`. |
+| 1.3 | 2026-12-19 | Full `bmad-code-review`: three layers, 2 patch findings, 0 decisions/deferred, 1 dismissed. BigDev chose apply both. Paused reads name connection state and earlier values, with reconnect regressions; whole-rupee totals render exactly through the safe-integer ceiling, with four boundary cases. 38 admin tests, admin typecheck/lint and microcopy green. Review findings checked off; story/sprint `done` (review complete, not merged/deployed). |

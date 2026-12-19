@@ -4,7 +4,7 @@
 // note — the inputs this admin surface supplies to `@twt/ui`'s stat-card-strip presenter. The four
 // GENERIC keys (unavailable value, counted-at line, updating hint, error line) are owned by
 // `@twt/ui`'s `STAT_CARD_STRIP_KEYS`. `./i18n-en.ts` resolves BOTH sets; the strip test proves every
-// key has words.
+// key has words. Connection hints belong to this surface because its query owns that state.
 
 export const SAHYOG_TOTALS_KEYS = {
   heading: 'sahyogTotals.heading',
@@ -13,4 +13,6 @@ export const SAHYOG_TOTALS_KEYS = {
   members: 'sahyogTotals.card.members',
   amount: 'sahyogTotals.card.amount',
   unavailableNote: 'sahyogTotals.unavailableNote',
+  offline: 'sahyogTotals.offline',
+  offlineWithData: 'sahyogTotals.offlineWithData',
 } as const;

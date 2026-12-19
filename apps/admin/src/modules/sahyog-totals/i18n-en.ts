@@ -21,6 +21,9 @@ const EN: Record<string, string> = {
   [SAHYOG_TOTALS_KEYS.amount]: 'Confirmed amount',
   [SAHYOG_TOTALS_KEYS.unavailableNote]:
     'Contribution history has not been loaded for this Pariwar yet.',
+  [SAHYOG_TOTALS_KEYS.offline]: 'Waiting for a connection. Totals will load when connected.',
+  [SAHYOG_TOTALS_KEYS.offlineWithData]:
+    'Connection lost. Showing earlier totals until the connection returns.',
   // The four generic stat-card-strip keys (owned by `@twt/ui`).
   [STAT_CARD_STRIP_KEYS.unavailableValue]: 'Not available yet',
   [STAT_CARD_STRIP_KEYS.timestamp]: 'Counted at {time}',

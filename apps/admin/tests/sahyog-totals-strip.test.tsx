@@ -13,12 +13,12 @@
 //   · a reconciliation action's success invalidates the totals key, so the strip refetches (the
 //     refetch promise is HELD OPEN to observe the updating hint beside the previous values).
 
-import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { onlineManager, QueryClientProvider, type QueryClient } from '@tanstack/react-query';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { PariwarSahyogTotalsResponse } from '@twt/contracts';
 import { STAT_CARD_STRIP_KEYS } from '@twt/ui';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../src/api/client.js';
 import { createQueryClient, useReconciliationActions } from '../src/api/hooks.js';
@@ -41,7 +41,7 @@ vi.mock('../src/api/client.js', async (orig) => {
 });
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
 });
 
 function totals(over: Partial<PariwarSahyogTotalsResponse> = {}): PariwarSahyogTotalsResponse {
@@ -194,6 +194,85 @@ describe('<SahyogTotalsStrip> — AC8 states, in precedence order', () => {
   });
 });
 
+describe('<SahyogTotalsStrip> — offline reads resume when connected', () => {
+  afterEach(() => {
+    cleanup();
+    onlineManager.setOnline(true);
+  });
+
+  it('announces an initially paused read and loads the totals when connectivity returns', async () => {
+    onlineManager.setOnline(false);
+    client.getSahyogTotals.mockResolvedValueOnce(totals());
+    const { qc } = renderStrip();
+    const status = screen.getByTestId('sahyog-totals-updating');
+
+    expect(qc.getQueryState(['sahyog-totals', PARIWAR])?.fetchStatus).toBe('paused');
+    expect(client.getSahyogTotals).not.toHaveBeenCalled();
+    expect(status).toHaveTextContent(
+      'Waiting for a connection. Totals will load when connected.',
+    );
+    expect(status).toHaveAttribute('role', 'status');
+    expect(status).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getAllByTestId('sahyog-totals-skeleton')).toHaveLength(4);
+    expectNoForbiddenShape(screen.getByRole('region', { name: HEADING }).textContent ?? '');
+
+    act(() => onlineManager.setOnline(true));
+    await waitFor(() => expect(value('drives')).toHaveTextContent('12'));
+    expect(client.getSahyogTotals).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('sahyog-totals-updating')).toBe(status);
+    expect(status).toBeEmptyDOMElement();
+  });
+
+  it('marks retained totals as earlier values while a refetch is paused, then announces the resumed refresh', async () => {
+    client.getSahyogTotals.mockResolvedValueOnce(totals());
+    const { qc } = renderStrip();
+    await waitFor(() => expect(value('members')).toHaveTextContent('389'));
+    const status = screen.getByTestId('sahyog-totals-updating');
+
+    let release!: (v: PariwarSahyogTotalsResponse) => void;
+    client.getSahyogTotals.mockReturnValueOnce(
+      new Promise<PariwarSahyogTotalsResponse>((resolve) => { release = resolve; }),
+    );
+    act(() => {
+      onlineManager.setOnline(false);
+      void qc.invalidateQueries({ queryKey: ['sahyog-totals', PARIWAR] });
+    });
+    await waitFor(() => expect(status).toHaveTextContent(
+      'Connection lost. Showing earlier totals until the connection returns.',
+    ));
+    expect(qc.getQueryState(['sahyog-totals', PARIWAR])?.fetchStatus).toBe('paused');
+    expect(client.getSahyogTotals).toHaveBeenCalledTimes(1);
+    expect(value('members')).toHaveTextContent('389');
+    expect(value('amount')).toHaveTextContent('₹ 19,45,000');
+    expectNoForbiddenShape(screen.getByRole('region', { name: HEADING }).textContent ?? '');
+
+    act(() => onlineManager.setOnline(true));
+    await waitFor(() => expect(status).toHaveTextContent('Updating…'));
+    expect(screen.getByTestId('sahyog-totals-updating')).toBe(status);
+    expect(value('members')).toHaveTextContent('389');
+    release(totals({ contributions: { kind: 'counted', membersWithConfirmed: 390, confirmedAmountInr: 1_950_000 } }));
+    await waitFor(() => expect(value('members')).toHaveTextContent('390'));
+    expect(client.getSahyogTotals).toHaveBeenCalledTimes(2);
+    expect(status).toBeEmptyDOMElement();
+  });
+});
+
+describe('<SahyogTotalsStrip> — whole-rupee aggregate range', () => {
+  it.each([
+    [89_999_999_999_999, '₹ 8,99,99,99,99,99,999'],
+    [90_000_000_000_000, '₹ 9,00,00,00,00,00,000'],
+    [90_000_000_000_001, '₹ 9,00,00,00,00,00,001'],
+    [Number.MAX_SAFE_INTEGER, '₹ 9,00,71,99,25,47,40,991'],
+  ])('renders the accepted total %s exactly', async (amount, expected) => {
+    client.getSahyogTotals.mockResolvedValueOnce(totals({
+      contributions: { kind: 'counted', membersWithConfirmed: 389, confirmedAmountInr: amount },
+    }));
+    renderStrip();
+    await waitFor(() => expect(value('amount').textContent).toBe(expected));
+    expectNoForbiddenShape(screen.getByRole('region', { name: HEADING }).textContent ?? '');
+  });
+});
+
 describe('<SahyogTotalsStrip> — AC3, unknown is never zero', () => {
   it('`unavailable` renders EXACTLY "Not available yet" in both contribution cards, with the note', async () => {
     client.getSahyogTotals.mockResolvedValue(totals({ contributions: { kind: 'unavailable' } }));
@@ -229,8 +308,8 @@ describe('<SahyogTotalsStrip> — AC3, unknown is never zero', () => {
 describe('<SahyogTotalsStrip> — every key resolves to words (a REAL resolveEn call)', () => {
   const keys = [...Object.values(SAHYOG_TOTALS_KEYS), ...Object.values(STAT_CARD_STRIP_KEYS)];
 
-  it('the set is the 6 surface keys + the 4 generic keys', () => {
-    expect(keys).toHaveLength(10);
+  it('the set is the 8 surface keys + the 4 generic keys', () => {
+    expect(keys).toHaveLength(12);
   });
 
   for (const key of keys) {

@@ -9,16 +9,17 @@
 //       page's queue already says what went wrong.
 //   (2) `isError` → the one error line and ⛔ no numbers (⛔ no cached values, even if present).
 //   (3) `isPending` → skeleton values (⛔ never a `0`).
+//       Paused reads also show a connection hint; retained figures are explicitly earlier totals.
 //   (4) data + `isFetching` → the last values, plus the updating hint in the ALWAYS-mounted status
 //       region (a region inserted together with its text is usually not announced).
 //   (5) data → the values; an `unavailable` figure renders the generic unavailable value + its note.
 //
 // ⛔ Formatting happens HERE only (the presenter formats nothing): counts via `formatCount`, the
-// amount via `formatCurrency(…, 'en')` — Latin numerals, Indian grouping (UX-DR73) — and the
+// whole-rupee amount via `₹ ` + `formatCount` — Latin numerals, Indian grouping (UX-DR73) — and the
 // instant via `formatIst`. ⛔ No multiplication here: the amount arrives finished from the server.
 // ⛔ What the strip must never show is listed by reference: 11b.1 (a)–(e); `-190` cl.7(b)/(c), cl.8.
 
-import { formatCount, formatCurrency } from '@twt/i18n';
+import { formatCount } from '@twt/i18n';
 import {
   STAT_CARD_STRIP_KEYS,
   deriveStatCardStripViewModel,
@@ -63,7 +64,9 @@ function valueText(value: StatCardValue, unavailableValueKey: string): string {
     case 'count':
       return formatCount(value.n);
     case 'inr':
-      return formatCurrency(value.amount, 'en');
+      // The presenter guarantees whole, safe-integer rupees. Group them directly: the fractional
+      // currency formatter scales by 100, which cannot represent this aggregate's entire range.
+      return `₹ ${formatCount(value.amount)}`;
     case 'unavailable':
       return resolveEn(unavailableValueKey);
   }
@@ -89,7 +92,16 @@ export function SahyogTotalsStrip({ pariwarId }: { pariwarId: string }): ReactEl
     return null;
   }
 
-  const showUpdating = !totals.isError && totals.data !== undefined && totals.isFetching;
+  let statusText = '';
+  if (!totals.isError) {
+    if (totals.fetchStatus === 'paused') {
+      statusText = resolveEn(
+        totals.data === undefined ? SAHYOG_TOTALS_KEYS.offline : SAHYOG_TOTALS_KEYS.offlineWithData,
+      );
+    } else if (totals.data !== undefined && totals.isFetching) {
+      statusText = resolveEn(STAT_CARD_STRIP_KEYS.updating);
+    }
+  }
 
   let body: ReactElement;
   if (totals.isError) {
@@ -161,14 +173,14 @@ export function SahyogTotalsStrip({ pariwarId }: { pariwarId: string }): ReactEl
         {resolveEn(SAHYOG_TOTALS_KEYS.heading)}
       </h2>
       {body}
-      {/* ALWAYS mounted (the ModuleDetailPage precedent): empty in every state but (4). */}
+      {/* ALWAYS mounted (the ModuleDetailPage precedent): connection and updating hints. */}
       <p
         role="status"
         aria-live="polite"
         className="text-xs text-slate-500"
         data-testid="sahyog-totals-updating"
       >
-        {showUpdating ? resolveEn(STAT_CARD_STRIP_KEYS.updating) : ''}
+        {statusText}
       </p>
     </section>
   );

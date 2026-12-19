@@ -4,6 +4,12 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: landing of 11b-8-real-data-test-gate-accessibility-audit-gate.md (2026-12-19, PR #406, `c08077c66..4537daf7e`; landed)
+
+- **11b.8-CF1 — three DIFFERENT field-worker tests failed across the three attempts of the PR tip's `ci.yml` run `50500342628`; each passed on the previous green tip `4adfff24` (run `50490651963`) and on `main`'s run `50507763270`.** Attempt 1: `apps/api/tests/integration/field-worker-people.spec.ts` (Story 13.3b AC8, `seedWorker`: *new row for relation "field_worker_attribution_codes" violates check constraint "field_worker_attribution_codes_code_denylist_check"* — a seeded code the denylist refuses) and `apps/admin/tests/field-worker-actions.test.tsx` RP-1 (*expected '' to be 'Ramesh Kumar is suspended.'* — a status line read before it was written). Attempt 2: `apps/mobile/tests/unit/field-worker-screens-render.test.ts` "OFFLINE (TypeError) keeps the snapshot with the offline line" (*Unable to find an element by: [data-testid="field-worker-offline"]*). ⚠ None of the three files is in this branch's diff since `4adfff24`; that is a diff read, ⛔ not a root cause — no cause was investigated. Same family as `3.16a-CF1` and the 13.3b landing's flake. Owner: BigDev. Re-trigger: a fourth occurrence, or any change to the field-worker seeders or screens.
+
+---
+
 ## Deferred from: code review of 11b-8-real-data-test-gate-accessibility-audit-gate.md (2026-12-19, `bmad-code-review` scope A — code paths only, baseline `c08077c6` → tip `c8a10a18`, on `story/11b-8-real-data-test-gate-accessibility-audit-gate`; ⛔ landed)
 
 - **11b.8-CR1-W1 — takedown refusals that unmount a section drop focus to `<body>`** [`apps/admin/src/modules/memorial-takedown/MemorialTakedownPage.tsx`]. RR18's focus move is written for `onSuccess`; an `already_decided`, `shown_changed` or `request_already_open` refusal whose refetch removes the focused decide section or record form leaves focus on `<body>`, so a keyboard or screen-reader operator is returned to the top. Pre-existing path, same class as RR18. Owner: none. Re-trigger: the admin assistive-technology pass (Row 74 (m)), or any change to the takedown page's error paths.

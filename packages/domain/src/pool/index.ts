@@ -73,6 +73,15 @@ export * from './contribution-reference.js';
 // `name_ciphertext` as stored and the boundary at apps/api/src/modules/public-pages/ decrypts, which
 // is the only place in the repo that can. ⛔ It decides a RENDER, never a BENEFIT.
 export * from './public-read.js';
+// Story 11b.7 (Task 2; DL3) — the ONE domain helper that turns a pool's confirmed-contribution count
+// into its delivered amount (`max(0, n × fixed_amount)`), extracted from `public-read.ts` so the
+// Pariwar totals read calls the SAME product. ⛔ No second inline multiplication.
+export * from './delivered-total.js';
+// Story 11b.7 (Task 3; DL1/DL2/DL8) — the PER-PARIWAR SAHYOG TOTALS read: drives, live drives, and —
+// only when the confirmation ledger's coverage watermark covers `asOf` — the distinct members with a
+// live confirmation and their confirmed amount. Unknown coverage is `unavailable`, ⛔ never `0`.
+// Admin-only consumer (Decision `2026-12-19-614`); ⛔ no public or member surface reads it.
+export * from './sahyog-totals.js';
 // Story 11b.3 (Task 2 + Task 5) — the PER-CLAIM Sahyog Vivran read: ONE drive resolved as of ONE
 // instant, on a WIDER visible-drive predicate than the index's (`live` + `closed` + `settled`,
 // D4(b)), plus the RENDER-TIME derivation of the `claim.reversed` appeal lineage (D12(a) — ⛔ no

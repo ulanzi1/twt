@@ -218,8 +218,13 @@ function r7aConsecutiveRequiredSql(pariwar: PariwarId, at: Date): SQL {
                LIMIT 1)`;
 }
 
-/** The as-of live-confirmation predicate for the ledger aggregate (same rule, un-correlated form). */
-function liveAtInstant(at: Date): SQL {
+/**
+ * The as-of live-confirmation predicate for the ledger aggregate (same rule, un-correlated form).
+ *
+ * Exported (Story 11b.7, Task 3) so the Pariwar Sahyog totals read (`pool/sahyog-totals.ts`) reuses
+ * this ONE spelling — ⛔ never a hand-written second one.
+ */
+export function liveAtInstant(at: Date): SQL {
   return sql`${memberContributionLedger.confirmedAt} <= ${at}
     AND (${memberContributionLedger.reversedAt} IS NULL OR ${memberContributionLedger.reversedAt} > ${at})`;
 }

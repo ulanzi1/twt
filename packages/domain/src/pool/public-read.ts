@@ -68,6 +68,7 @@ import { classifyCycleOutcome, type CycleFundingOutcome } from '../close-of-cycl
 import type { Db } from '../db.js';
 import { type ClauseId, type MemberId, type PariwarId, type PoolId, clauseId } from '../ids/index.js';
 import { clampLimit } from '../pagination.js';
+import { poolDeliveredTotalInr } from './delivered-total.js';
 import { MAX_DERIVED_DRIVE_TARGET_INR, type DriveTargetVisibility } from './drive-target.js';
 import { resolveDriveTargetVisibility } from './drive-target-policy.js';
 import { poolIndexFromLetterCodeOrNull } from './naming.js';
@@ -1145,7 +1146,10 @@ export async function listPublicSahyogDrivePools(
     // the whole Pariwar index — the exact failure `resolveDriveTargetForPublic` was hardened
     // against, on the sibling path the 2026-09-07 pass missed. `0` and negatives both resolve to
     // the same silence a zero-assignee pool already gets.
-    const deliveredTotal = Math.max(0, confirmedContributionCount * r.fixedAmount);
+    // ⭐ Dated (2026-12-19, Story 11b.7 DL3): the product now lives in ONE helper,
+    // `poolDeliveredTotalInr` (`./delivered-total.ts`), which the Pariwar totals read also calls —
+    // behaviour byte-identical (`Math.max(0, n * f)`).
+    const deliveredTotal = poolDeliveredTotalInr(confirmedContributionCount, r.fixedAmount);
     return {
       poolId: r.poolId,
       poolIndex: r.poolIndex,

@@ -4,6 +4,13 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: dev-story of 11b-7-stat-card-strip-component.md (2026-12-19, on `story/11b-7-stat-card-strip-component`, baseline `377c57bf`; ⛔ landed) — Decision [`2026-12-19-614`](../../.decision-log.md#decision-2026-12-19-614) (admin-first producer; DL1–DL8)
+
+- **11b.7-D1 — One product, three clamp variants.** 11b.7 extracted `max(0, confirmedCount × fixed_amount)` into ONE domain helper, `poolDeliveredTotalInr` (`packages/domain/src/pool/delivered-total.ts`), and `public-read.ts` + the new `sahyog-totals.ts` call it. Three OLDER sites still multiply the same product inline, each with its own clamp / log behaviour: `packages/domain/src/pool/member-drive-list.ts` and `member-drive-detail.ts` (warn-log, then clamp) and `pool/sahyog-vivran-read.ts` (finite check, `Math.trunc`, warn-log, clamp). ⛔ Not migrated: a migration is not byte-identical and would reach into 11b.15 / 11b.17 / 11b.3 surfaces. **Trigger:** the next story that touches any of the three reads, or a decision on ONE clamp/log behaviour for the delivered amount. Owner: none.
+- **11b.7-D2 — the public and member strips are deferred, ⛔ not built.** The producer is admin-only; a public placement needs a trustee-attested entry on publishing aggregate totals (the public-vs-private matrix rule) and BigDev's `-189` follow-up (iii) answer, and re-opens DL8 (edge cache) and the `@twt/ui` dependency for `apps/public`. A member strip is a different figure set (11a.5 (b)). **Trigger:** a ruling on either placement.
+
+---
+
 ## Story 14.7a LANDED (2026-12-18, PR #404, `29d4fa50..684ff9ee`, fast-forward, 29 commits, SHAs unchanged; merged 2026-12-18 19:11:54Z (2026-12-19 00:41 IST) by `ulanzi1`; `ci.yml` on the PR tip: run `50361818830`, 43/43 on its second run (the first, run `50355105437` on `9da7f9d5`, failed ONLY `friction-budget` — the AC-4 gate flagged the `apps/public` files the story touched; fixed by the `684ff9ee` disposition block, ⛔ a code change; `integration-tests` and `test` were green on both); `main` run `50368674744` on the landed tip: 43/43 on its first attempt; `code-escrow-mirror` red on that push (run `50368674739`), as on every push to `main`; `scripts/land.sh 404` run by the session on BigDev's instruction (*"land it"*) after a dry run of all five checks. Merge ≠ go-live.)
 
 - **Closed by Story 14.7a at landing:** D5 (13.1 round 3 — the `err` serializer; ⚠ qualified: closed for `{ err }` calls, and for the ~84 jobs alarm strings by the central `Failed query:` scrub (`-612`) — ⛔ a general free-text redaction); "Logging strategy is inconsistent across the three new notification modules". **Partly:** W12 (3.5 Chunk B) — the log half. **Pointers only, ⛔ closed:** KC-2 / roster Row 62 (c), "Live feeds for the unwired detection signals", "actorId/traceId propagation onto child envelopes unasserted", the suspicion-notice `console.error` item, W11 (6.31 round 2), 6.27f-D1, D2-1.11a, D-14 / CR-D2-1.12; `14.7-CR1-W4` is RULED for the platform log store only (`-610`).
@@ -6578,11 +6585,13 @@ recorded here rather than left for a future reader to re-derive._
   · **`<StatCardStrip>`** — **C-3**: ⛔ NO PRODUCER **and** ⛔ NO OWNER; `2026-08-23-154` declined to
     settle it (*"a settled SHAPE is ⛔ not a settled SOURCE"*). ⛔⛔ **Do ⛔ not stub it** — a stub asserts
     an aggregate that nothing computes.
+    ⭐ ANNOTATED 2026-12-19 (Story 11b.7): producer **built** for the admin console by 11b.7 ([`2026-12-19-614`](../../.decision-log.md#decision-2026-12-19-614): `readPariwarSahyogTotals`, the Reconciliation review strip); the public strip remains **deferred** — trigger: a trustee-attested entry on publishing aggregate totals (the public-vs-private matrix rule). ⛔ Not closed for any public or member surface; ⛔ no word above is edited.
   ⭐ **The ruled posture is 11a.5's third path, and C-4 SURVIVED `2026-08-28-160` untouched:** render the
   real, currently-empty source and **render nothing when empty** — ⛔ never a fabricated row, ⛔ never a
   "coming soon" placeholder. ⚠ *A silent section is the CORRECT state, ⛔ not a bug to close quickly.*
   Building any of the four re-commits **SD-1**. **Trigger: each producer's own owning story.**
   ⛔ Not closed, and ⛔ `<StatCardStrip>` + the verifier pages have ⛔ no owner to route to.
+  ⭐ ANNOTATED 2026-12-19 (Story 11b.7): `<StatCardStrip>`'s *"no owner"* above is now narrower — producer **built** for the admin console by 11b.7 ([`2026-12-19-614`](../../.decision-log.md#decision-2026-12-19-614): `readPariwarSahyogTotals`, the Reconciliation review strip); the public strip remains **deferred** — trigger: a trustee-attested entry on publishing aggregate totals (the public-vs-private matrix rule). ⛔ Not closed for any public or member surface; ⛔ no word above is edited. The verifier pages are untouched (still ⛔ no owner).
 
 - **⛔ THE FR-19 CLOSE-OF-CYCLE READ MODEL (C-4) — still absent, still unowned.**
   ⭐ **SURVIVED `2026-08-28-160` untouched** — C-4 is the *no-FR-19-producer* constraint, ⛔ **not** the
@@ -6792,6 +6801,8 @@ rules; until then 11b.2b uses the form already committed at `epics.md:4931` and 
 computes.
 
 ⭐ **Trigger: C-3's producer** — ⛔ **unowned.**
+
+⭐ ANNOTATED 2026-12-19 (Story 11b.7): producer **built** for the admin console by 11b.7 ([`2026-12-19-614`](../../.decision-log.md#decision-2026-12-19-614): `readPariwarSahyogTotals`, the Reconciliation review strip); the public strip remains **deferred** — trigger: a trustee-attested entry on publishing aggregate totals (the public-vs-private matrix rule). ⛔ Not closed for any public or member surface; ⛔ no word above is edited.
 
 ### 11b.2 (v) The **`governance:` commit prefix is formally INVALID** under the checked-in commitlint config
 
@@ -7098,6 +7109,7 @@ The trigger above **FIRED** at Story 11b.2 authoring, and the amendment was **wr
 · ⛔ **The contributor NAME FORM stays UNRULED** and is routed to the Trustee Panel as `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-08-30-contributor-name-public-tier.md` — ⛔ **ROUTED, ⛔ nothing ratified, ⛔ nothing applied** (`-168` cl.4). ⚠ **Three** committed `epics.md` lines assume first-name + last-initial for contributors (`:3145` · `:3238` · `:4931`) and ⛔ **none is a ruling**.
   ⚠⛔⛔ **SPENT 2026-09-15 — ⛔ THE BULLET ABOVE IS KEPT AND ⛔ NOT REWRITTEN.** ⭐ The routing note it names was **ANSWERED**: [`-174`](../../../.decision-log.md#decision-2026-09-02-174) (**Trustee Panel**) ruled the public contributor name at the **FULL NAME**, and [`-175`](../../../.decision-log.md#decision-2026-09-02-175) made it **UNCONDITIONAL**. ⇒ ⛔ *"nothing ratified, nothing applied"* is false at HEAD, and `11b-3b` **APPLIED** it. ⚠⛔ **The three `epics.md` lines are ⛔ NOT thereby wrong about the MEMBER surface** — first-name + last-initial is still what the member app renders (`member-pool/handlers.ts`), and `-177` **cl.2** **CARRIES** that public/member inversion deliberately. ⇒ ⭐ what the lines lack is a **surface qualifier**, ⛔ not a correction.
 · ⛔ **`<StatCardStrip>` stays unowned** — C-3 (`epics.md:4799`), *"NO PRODUCER | No owner"*.
+  ⭐ ANNOTATED 2026-12-19 (Story 11b.7): producer **built** for the admin console by 11b.7 ([`2026-12-19-614`](../../.decision-log.md#decision-2026-12-19-614): `readPariwarSahyogTotals`, the Reconciliation review strip); the public strip remains **deferred** — trigger: a trustee-attested entry on publishing aggregate totals (the public-vs-private matrix rule). ⛔ Not closed for any public or member surface; ⛔ no word above is edited. (⚠ `epics.md:4799` is stale — Epic 11b's C-3 row is under the Epic 11b reconciliation table.)
 · ⛔ **The Real Data Test's disambiguation question is still owed** — its scenarios rest on `Member ID` + `HRMS`, which do not exist. ⚠ The **gate is not weakened**; the **means** must be re-posed against fields that do exist. ⛔ Re-posing it was ⛔ not this amendment's to do.
 
 ### (g) The **edge-cache blindness** of the abuse counter
@@ -7356,12 +7368,16 @@ districts / 7 closings`; those are **deleted**. ⭐ **Trigger: the first story t
 aggregate count on any surface** — ⚠ at which point the counting question (live query vs projection vs
 cached epoch) is a **read-model design decision**, ⛔ not a noticeboard decision.
 
+⭐ ANNOTATED 2026-12-19 (Story 11b.7, [`2026-12-19-614`](../../.decision-log.md#decision-2026-12-19-614) DL8): the trigger **fired** at 11b.7 — the counting question is answered **for the admin consumer only** (a live query per request, `asOf` from the DB clock, ⛔ no cache or projection table); a public, edge-cached consumer re-opens it. ⚠ The noticeboard figure set above (members / districts / closings this month) is **not addressed** — 11b.7 counts drives, live drives, members with a confirmed contribution and the confirmed amount, a different set. ⛔ No word above is edited.
+
 ⚠ **The Latin-numeral discipline that section carried did NOT go with it.** `formatCount` (Indian digit
 grouping, `ux-design-specification.md:1161` v4 — standalone counts render **Latin**, operational *and*
 celebration framing alike) survives at **`apps/mobile/lib/format-count.ts`**, in the **render layer** and
 ⛔ deliberately **not** in `@twt/ui` (the presenter emits raw numbers; formatting happens at the display
 boundary). It has **no call site today** and is kept with a test so the producer story **inherits** the
 discipline rather than re-deriving it. ⛔ Do not delete it as dead code without reading this line.
+
+⭐ ANNOTATED 2026-12-19 (Story 11b.7): *"no call site today"* above is **stale** — since Story 13.3b `formatCount` is called from `apps/mobile/app/(field-worker)/field-worker/index.tsx`, `visit.tsx` and `visits.tsx`. The admin strip uses `@twt/i18n`'s `formatCount` (⛔ not the mobile copy). ⛔ No word above is edited.
 
 ⚠ Recorded, ⛔ not deferred: `StatLine.tsx` and `RecentClosingRow.tsx` were **deleted** with their
 fabricated sources rather than kept as unreachable code. Their Devanagari layout work is recoverable
@@ -9032,6 +9048,8 @@ no pre-existing history to backfill — an empty ledger + `coveredFrom = now()` 
 a tenant with nothing before that instant). **Re-trigger:** before this story's changes are relied on
 in production — until then, every Pariwar reads `detection_unavailable` (honest, but not "the lights
 are on").
+
+⭐ ANNOTATED 2026-12-19 (Story 11b.7, [`2026-12-19-614`](../../.decision-log.md#decision-2026-12-19-614) DL1): **11b.7 is a second consumer of this precondition.** The admin Sahyog totals strip reads the confirmation ledger gated by the same coverage watermark, so its two contribution cards read *"Not available yet"* for every Pariwar until the `--all` backfill runs (and for a Pariwar provisioned later until it is re-run). ⛔ Still not mitigated; ⛔ no word above is edited.
 
 ### Recorded, not deferred
 

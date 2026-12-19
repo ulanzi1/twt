@@ -6883,6 +6883,8 @@ So that critical communications stay visible until acknowledged.
 > | **C-4** | ⛔ **The close-of-cycle (FR-19) read model has NO PRODUCER, ⛔ AND naming a deceased member on a member-wide surface is gated by the Epic 11b consent model** — ⛔ **TWO GATES, NOT ONE** ([[project_consent_subject_key_convention]]) | **Stories 11b.4 / 11b.5 / 11b.6 land exactly here.** ⭐ 11a.5 **deleted five invented deceased-member names** rather than making them real: the section renders nothing, and *"a silent section is the CORRECT state, ⛔ not a bug to be closed quickly"* |
 > | **C-5** | ⭐ **Row 17's publication posture GENERALIZES to Stories 11b.1, 11b.3 and 11b.6** — all public surfaces inheriting **no operable pull-lever**, a **non-immediate edge cache**, and **DPDPA counsel ⛔ not engaged** | **Load-bearing → AI-11a-5.** ⚠ **And the Story 11a.3 death-blindness ruling binds them DIRECTLY** — see below |
 >
+> ⭐ *Dated pointer (2026-12-19, Story 11b.7) on the **C-3** row ("No owner"):* producer owned admin-only at [`2026-12-19-614`](../../.decision-log.md#decision-2026-12-19-614) (`readPariwarSahyogTotals`, rendered by the admin Reconciliation review strip); public still unowned — a public placement needs a trustee-attested entry (the public-vs-private matrix rule). ⛔ No word above is edited.
+>
 > ⭐⛔ **C-5's SHARP EDGE, STATED ONCE FOR THE WHOLE EPIC: ANY 11b SURFACE THAT READS `members.state` IS BLIND TO DEATH BY CONSTRUCTION — ON AN EPIC WHOSE ENTIRE SUBJECT IS DECEASED MEMBERS.** `MEMBER_LIFECYCLE_STATES` carries ⛔ **no `deceased` label**; death is an **overlay** (`account-frozen`), ⛔ never a lifecycle label (`2026-08-21-145` RD1, ✅ ratified `2026-08-21-146`; [[project_death_is_an_overlay_not_a_state]]). ⇒ ⛔ **no story below may derive "is this member deceased?" from `members.state`, and a roster predicate that omits the overlay conjunct is wrong in the same way Story 11a.3's was — that one published a deceased member to the open internet marked "Active".**
 >
 > ⚠ **And "done" is NOT "live".** Epic 11a is **technically delivered**; the public identity is ⛔ **not operationally or publicly live**. Row 17 stays **open** because ≥2-trustee ratification is its **second** closure leg (`2026-08-21-147`, `2026-08-21-148`). ⚠ Even once it closes the control is ⛔ **NOT IMMEDIATE**: `/members` is edge-cacheable at `s-maxage=300`, so a pulled Pariwar keeps being served real member names **from every warm PoP, per page number**. ⛔ Direct SQL is **NOT** the operational fallback.
@@ -6903,6 +6905,8 @@ So that critical communications stay visible until acknowledged.
 > ⇒ ⭐ **Story 11a.5's `<NoticeboardStrip>` public-embed variant (deferral (c)) now HAS a host** — the same ruling unblocks it. ⛔ Recorded, ⛔ not built here.
 >
 > ⚠ **C-1 IS RULED; C-3 IS ⛔ NOT.** Story 11b.7 still has ⛔ **no producer** — ⭐ this ruling settles the **SHAPE** of the component, and ⛔ **nothing about where its numbers come from**. ⛔ Do not read a settled shape as a settled source.
+>
+> ⭐ *Dated pointer (2026-12-19, Story 11b.7) on "C-3 IS NOT [ruled]":* producer owned admin-only at [`2026-12-19-614`](../../.decision-log.md#decision-2026-12-19-614) (`readPariwarSahyogTotals`, rendered by the admin Reconciliation review strip); public still unowned — a public placement needs a trustee-attested entry (the public-vs-private matrix rule). ⛔ No word above is edited.
 >
 > ### C-5 — RULED: two levers, ⛔ neither discharging the other.
 >
@@ -7029,6 +7033,8 @@ So that performance contracts (60fps target / 30fps minimum on entry-level Andro
 > · **`11b-2b-contributor-list-mobile-render-layer`** `[SURFACE]` — the mobile render layer (`<PoolContributorList>` + the Nominee Console) + family-13 a11y. ⛔ Runs **after both**.
 >
 > **(4) ⚠⛔ THE `<StatCardStrip>` NAMED AT `:1788` IS ⛔ NOT IN SCOPE AND ⛔ MUST NOT BE STUBBED.** C-3 (`:4799`) records *"NO PRODUCER | No owner"*, and `2026-08-23-154` declined to settle it — *"a settled **shape** is ⛔ not a settled **source**."*
+>
+> ⭐ *Dated pointer (2026-12-19, Story 11b.7) on (4):* producer owned admin-only at [`2026-12-19-614`](../../.decision-log.md#decision-2026-12-19-614) (`readPariwarSahyogTotals`, rendered by the admin Reconciliation review strip); public still unowned — a public placement needs a trustee-attested entry (the public-vs-private matrix rule). ⛔ No word above is edited.
 >
 > **(5) ⏳ THE CONTRIBUTOR NAME FORM IS ⛔ STILL UNRULED, AND THIS BLOCK DOES ⛔ NOT RULE IT** (`-168` cl.4 = 11b.2's **D7-nameform(a)**). ⚠⛔ **THREE committed lines in THIS document assume first-name + last-initial for CONTRIBUTORS** — ⭐ `:3145` (Story 8.3's own *"I want"*, naming the audience as *"any pool member viewing the My Pool card **or any visitor on Sahyog Drive (Epic 11b)**"*), `:3238` (the receipt PDF), and the AC above. ⛔ **None is a ruling** — that is the whole reason the question survives — but the count is **three**, ⛔ not one. The question is routed to the Trustee Panel as `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-08-30-contributor-name-public-tier.md`: ⛔ **ROUTED, ⛔ nothing ratified, ⛔ nothing applied.** ⇒ the presenter emits name **PARTS** and ⛔ never joins them (`-168` cl.6), because a join would decide the form in `presenter.ts`.
 >

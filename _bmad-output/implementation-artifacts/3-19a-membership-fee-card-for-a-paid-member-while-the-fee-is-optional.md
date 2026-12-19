@@ -4,8 +4,9 @@ Status: ready-for-dev
 
 <!-- v1.0 — created 2026-12-20 by bmad-create-story in worktree `.claude/worktrees/3-19a-fee-card-paid-member`, branch
 `story/3-19a-membership-fee-card-for-a-paid-member-while-the-fee-is-optional`, baseline `e47e1242a` (= `origin/main`, fetched
-2026-12-19). ⛔ Validated yet — run `bmad-create-story validate` in a FRESH context before `dev-story`
-([[feedback_story_validate_footguns]]). Task 0's four build decisions (DL1–DL4) are OPEN until BigDev answers them. -->
+2026-12-19). v1.1 2026-12-20: Task 0 ANSWERED — DL1–DL4 all A (BigDev), recorded as Decision `2026-12-20-619` (committed ALONE
+`2d7a8619`); the DL4 Panel note WRITTEN (`d8081d5d`), ⛔ sent. ⛔ Validated yet — run `bmad-create-story validate` in a FRESH context
+before `dev-story` ([[feedback_story_validate_footguns]]). -->
 
 ## Story
 
@@ -31,7 +32,10 @@ so that **I can pay again whenever I wish — the Trust asks, and never warns.**
 
 **Policy meaning (AI-10-1):** ⛔ this story introduces or changes **no predicate that gates a member's access to a benefit** — who is covered, who may be asked to contribute and who a family is paid for are untouched. What it adds decides only **who is asked for money, in words, on Home**. In the member's terms: *"Once the year you paid for has ended, and while your Pariwar's fee is optional, the app shows a card inviting you to pay the fee again, whenever you wish; nothing ends if you don't."* Checked against the Niyamavali: §2.3 (*"Membership renews annually on payment of the renewal Vyawastha Shulk"*) — consistent; the Niyamavali has no fee-optional mode and never blocks ([[feedback_niyamavali_rulebook_not_spec]]). ⚠ "Nothing ends" holds only while the fee stays optional (row `3-17a`).
 
-## Task 0 — build decisions for BigDev (OPEN — answer before Task 1)
+## Task 0 — build decisions (✅ ANSWERED 2026-12-20 — every one A, as recommended; Decision `2026-12-20-619`)
+
+> BigDev, verbatim: DL1 *"Renewal widget (Recommended)"*, DL2 *"Existing fee screen (Recommended)"*, DL3 *"Fix here (Recommended)"*,
+> DL4 *"Build as ruled + note (Recommended)"*. The table below is kept as the questions were put.
 
 Every one is the **author's** (template §0: how it is built, which screen, which words outside the ruled ones) except DL4, which only decides **how the Panel question is carried**. Recommended first.
 
@@ -42,7 +46,7 @@ Every one is the **author's** (template §0: how it is built, which screen, whic
 | **DL3** | `deferred-work.md` **3.19-D3** fires here (trigger: *"row `3-19a`…"*): a fee-optional payer past P still reads "Valid through <past date>", *"Your contribution is paid for the current cycle."* and *"Days remaining until lapse."* on the membership status screen | **(A)** Fix it here, client only: while the fee is optional ⛔ `vsDaysUntilLapse` ever; once the paid year has ended (same rule as DL1) ⛔ "Valid through" and ⛔ `vsPaidThrough`. ⛔ New words. The validity payload stays fee-switch-blind (`governance_boundary.yaml` forbids a flag read in `packages/validity-service`). · (B) Leave D3 OPEN, trigger re-set to "go-live of the lock-in expiry (Row 66)". | Widens the story by one screen + the presenter's input; the status screen then says nothing about the fee for that member (the Home card is where the ask lives). ⚠ The lines are author copy (no ruling quotes them — grepped), and `-585` item 4 already forbids "lapse" while optional ⇒ author's, ⛔ a narrowing of Panel text. |
 | **DL4** | `deferred-work.md` **3.14a-D1** fires here (trigger: *"before row `3-19a` lands"*): this card — like the never-paid card and the renewal card — will show on the phone of a member whose death report stands (the family holds that phone). *"Hiding any card narrows a Panel-ruled audience … ⇒ a Panel question"* | **(A)** Build the audience **as ruled** (the card shows); write ONE Panel note from the template covering all three Home fee cards (suggested answer: hide them while a death report stands — the precedent is Story 12.4's partner-offers section, absent on that phone, `-542`); Hindi to BigDev first ([[user_bigdev_reads_hindi_member_copy]]); "sent" only when BigDev sends it; non-blocking for landing (⛔ member exists — [[project_not_in_production_merge_is_not_golive]]); a new leg on roster Row 66 (the lock-in expiry go-live — the first day any member reaches `active` and past P) holds go-live until it is ruled and built. · (B) Hold this story's landing until the Panel rules. · (C) Hide the card on such a phone now — ⛔ an author narrowing of `-586`, the class footgun #89 (a) forbids. | A ruling to hide needs a member-readable "death report stands" signal the Home cards can use (none exists: `home-sections` answers `{ offers }` only, uniform by design, QE1 B) ⇒ a follow-up row. |
 
-**After BigDev answers:** one decision entry (`2026-12-20-619` — re-check the number on every local branch and worktree at commit: `-617` is on `story/11b-5c-…`, `-618` on `story/3-14b-…`, neither on `origin`) recording DL1–DL5 as **author-commit**, committed **ALONE** before any code ([[feedback_governance_commits_precede_implementation]]). DL5 = the P-null reading above (no options — recorded, ⛔ asked). If DL4 = A, the Panel note is written next (template, §0 first), committed alone, shown to BigDev with the Hindi.
+**Done:** Decision `2026-12-20-619` (author-commit, DL1–DL5) committed ALONE `2d7a8619` ([[feedback_governance_commits_precede_implementation]]); DL5 recorded, ⛔ asked. The DL4 Panel note `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-20-3-19a-home-fee-cards-after-a-death-report.md` committed ALONE `d8081d5d` — **WRITTEN, ⛔ SENT** (it proposes ⛔ new member words, so there is no Hindi to review; BigDev sends it). Its answer is ⛔ needed to land; it gates Row 66 (Task 8).
 
 ## Acceptance Criteria
 
@@ -68,21 +72,22 @@ Fail-soft: either read loading, refetching-after-error or failed ⇒ nothing (as
 
 **AC5 — Nothing else on Home moves.** `<RenewalStatusWidget />` stays mounted exactly once after `<JoiningFeeHomeCard />` (the existing source-order legs in `joining-fee-home-card.test.ts` and `offer-shelf-sources.test.ts` stay green unedited). The fee-required branch's words, figures and route are byte-for-byte unchanged (its existing legs stay green unedited).
 
-**AC6 — Status screen (only if DL3 = A).** On `(membership)/index.tsx`, while the fee status says `feeOptional: true`: ⛔ `memberStatus.detail.vsDaysUntilLapse`; and when `paidThrough !== null ∧ daysUntilLapse ≤ 91`: ⛔ the "Valid through" row and ⛔ `vsPaidThrough`. Fee status unknown or failed ⇒ today's lines (fail-safe toward the existing screen). Fee required ⇒ unchanged. The presenter takes the switch as an explicit input (⛔ read inside `packages/ui`); `packages/validity-service` untouched.
+**AC6 — Status screen (DL3 A, `-619` item 3).** On `(membership)/index.tsx`, while the fee status says `feeOptional: true`: ⛔ `memberStatus.detail.vsDaysUntilLapse`; and when `paidThrough !== null ∧ daysUntilLapse ≤ 91`: ⛔ the "Valid through" row and ⛔ `vsPaidThrough`. Fee status unknown or failed ⇒ today's lines (fail-safe toward the existing screen). Fee required ⇒ unchanged. The presenter takes the switch as an explicit input (⛔ read inside `packages/ui`); `packages/validity-service` untouched.
 
 **AC7 — Records.** `deferred-work.md`: `3.14-R2c-D1` **Closed by** this story at landing; `3.19-D3` Closed (DL3 A) or re-triggered (DL3 B); `3.14a-D1` stays OPEN with "put to the Panel <date>" (DL4 A) — ⛔ "closed"; new item for the `signup-shulk` UPI note (DL2). Roster Row 66 / 67 dated lines as DL4 decides. ⛔ "done" before landing; merged ≠ live.
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 (governance FIRST)** — BigDev answers DL1–DL4; decision `-619` (re-check number) committed ALONE; if DL4 A, the Panel note (template, §0 gate, one fact first, honest cost on every option, Hindi) committed ALONE and shown to BigDev; story → v1.1 with the answers threaded into AC/Tasks (an answer that differs from the recommendation REWRITES the affected AC — [[feedback_spec_edits_must_propagate_to_tasks]], [[feedback_re_rank_options_after_validate_findings]]).
+- [x] **Task 0 (governance FIRST)** — DL1–DL4 answered A; Decision `-619` committed ALONE (`2d7a8619`); the Panel note committed ALONE (`d8081d5d`), ⛔ sent; story → v1.1.
+  - [ ] 0.1 When BigDev SENDS the note: a dated SENT line at its top (what was sent, when — ⛔ more than BigDev says, [[feedback_shown_to_panel_means_sent]]) and a dated line on `deferred-work.md` `3.14a-D1` *"put to the Panel <date>"* — the item stays OPEN.
 - [ ] **Task 1 — words (AC2)**: add `fee_request.*` to `packages/i18n/locales/en/common.json` and `hi/common.json` (ruled strings byte-exact — build any non-ASCII char check from the file, ⛔ an escaped literal, [[project_unicode_escapes_written_raw]]); the confirm-hint key (AC3 b). Run the six `microcopy.yaml` tone regexes over every new label (footgun #88).
 - [ ] **Task 2 — the card (AC1, AC2, AC5)**: in `apps/mobile/components/renewal/RenewalStatusWidget.tsx` replace the `feeOptional ⇒ null` early return with the fee-optional branch; extract a pure `renewalCardFor(feeStatus, renewal)` → `'renewal' | 'fee_request' | null` for the outcome-table legs; rewrite the header comment (the 3.14 paragraph says *"Until then a paid member sees nothing here"* — make it history, cite `-586` / `-588` Q4 A / DL1). Export `renewalStatusKey` from `useRenewalStatusQuery.ts`.
 - [ ] **Task 3 — the button's screen (AC3)**: `app/(fee)/joining-fee.tsx` (intro by `paid`; new confirm hint), `components/fee/FeePaymentBody.tsx` (optional `confirmHint` prop, default `payment.confirm_hint`), `components/fee/invalidate-joining-reads.ts` (+ `renewalStatusKey`; update its header: "three reads" → four). Update the joining-fee header comment (it says the screen is reached only by a `paid: false` member).
 - [ ] **Task 4 — account change (AC4)**: `clearRenewalStatusCache` in `useRenewalStatusQuery.ts`; call it at every `clearVyawasthaShulkStatusCache` site in `lib/session-context.tsx`.
-- [ ] **Task 5 — status screen (AC6, only if DL3 A)**: `packages/ui/src/member-status/presenter.ts` (+ `view-model.ts`) take `feeOptional?: boolean` (undefined ⇒ today's output); `app/(membership)/index.tsx` passes it from `useVyawasthaShulkStatusQuery`.
+- [ ] **Task 5 — status screen (AC6)**: `packages/ui/src/member-status/presenter.ts` (+ `view-model.ts`) take `feeOptional?: boolean` (undefined ⇒ today's output); `app/(membership)/index.tsx` passes it from `useVyawasthaShulkStatusQuery`.
 - [ ] **Task 6 — tests**: see Testing. Run `pnpm --filter @twt/mobile test`, `pnpm --filter @twt/ui test`, `pnpm --filter @twt/i18n test`, the mobile typecheck, and the ROOT gate `pnpm microcopy:test` (outside turbo — [[project_ci_root_gates_and_ubuntu_runner]]).
 - [ ] **Task 7 — device pass**: emulator, fee-optional Pariwar, a seeded paid member past P → card → pay → Home without the card; a member in their first paid year → no card; a fee-required member past P → renewal card unchanged. Run it yourself ([[feedback_run_emulator_pass_without_asking]]); TalkBack leg non-blocking ([[feedback_talkback_pass_non_blocking]]). Recipe: Story 3.19's emulator pass (dedicated `postgres:16.16-alpine`, a temporary seed script deleted after). Roster Row 66 (f) — the Home device pass — is re-opened by a Home change: record this pass there.
-- [ ] **Task 8 — records (AC7)** at review / landing, each records commit alone.
+- [ ] **Task 8 — records (AC7)** at review / landing, each records commit alone: `3.14-R2c-D1` and `3.19-D3` **Closed by** Story 3.19a at landing; the new `signup-shulk` deferred item; roster **Row 66 — a new leg** (`-619` item 4): *"`3.14a-D1` ruled by the Panel, and its answer built"* (expect a conflict with `story/3-14b-…`, which also edits Row 66); Row 66 (f) re-opened by the Home change and closed by Task 7's pass.
 
 ## Dev Notes
 
@@ -113,12 +118,12 @@ Fail-soft: either read loading, refetching-after-error or failed ⇒ nothing (as
 - `apps/mobile/tests/unit/fee-optional-copy-resolves.test.ts` pattern — a new `fee-request-copy-resolves.test.ts` (or extend): the four keys + the hint resolve to the ruled words; the negative-word legs in BOTH languages with their bite controls.
 - `joining-fee-home-card.test.ts` — extend: paid member on `JoiningFeeScreen` reads the ruled body; unpaid reads `fee_later.card_body`; the hint ⛔ "signup"; paying hides the NEW card (renewal-status refetched — assert the query key was invalidated, ⛔ only that the mock was called).
 - `session-context` leg: `clearRenewalStatusCache` called at every site `clearVyawasthaShulkStatusCache` is (count equal).
-- DL3 A: `packages/ui` presenter legs — `feeOptional: true` × {before P, past P}, `false`, `undefined`.
+- `packages/ui` presenter legs (AC6) — `feeOptional: true` × {before P, past P}, `false`, `undefined`.
 - A mutated leg: flip `≤ 91` to `< 91` and see the `now = P` row go RED; say "proven RED" only for legs actually mutated ([[feedback_say_proven_red_only_for_legs_actually_mutated]]).
 
 ### Project structure
 
-Mobile only (+ `packages/ui` if DL3 A, + `packages/i18n` words). ⛔ API, ⛔ contracts, ⛔ domain, ⛔ migration, ⛔ flag (a new flag would be a capability-bar entry — footgun #80). Commit on this story branch only ([[feedback_commit_on_story_branch]]); check the branch before every commit ([[feedback_concurrent_review_agents_mutate_tree]]); first push with an explicit refspec ([[project_story_branch_upstream_is_main]]).
+Mobile, `packages/ui` (AC6) and `packages/i18n` (words). ⛔ API, ⛔ contracts, ⛔ domain, ⛔ migration, ⛔ flag (a new flag would be a capability-bar entry — footgun #80). Commit on this story branch only ([[feedback_commit_on_story_branch]]); check the branch before every commit ([[feedback_concurrent_review_agents_mutate_tree]]); first push with an explicit refspec ([[project_story_branch_upstream_is_main]]).
 
 ### Parallel work (2026-12-20)
 
@@ -149,3 +154,4 @@ Mobile only (+ `packages/ui` if DL3 A, + `packages/i18n` words). ⛔ API, ⛔ co
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | 2026-12-20 | Created by `bmad-create-story` (baseline `e47e1242a`). DL1–DL4 open; DL5 recorded as the author's reading. |
+| 1.1 | 2026-12-20 | Task 0 answered (DL1–DL4 A) → Decision `-619` (`2d7a8619`); DL4's Panel note written (`d8081d5d`), ⛔ sent; AC6 / Task 5 unconditional; Task 0.1 (on SENT) and Task 8's Row 66 leg added. |

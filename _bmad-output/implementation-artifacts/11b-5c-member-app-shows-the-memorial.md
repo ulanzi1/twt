@@ -14,6 +14,9 @@ Re-take ALL of them at Task 0.1 and again immediately before each write (`-366` 
   holds a SENT Panel note awaiting a ruling — its ruling may take `-617` first; footgun #88 (a)) · migration ⛔ none expected ·
   `PERMISSION_CATALOG_VERSION` unchanged (the routes are member-session routes, ⛔ no admin permission) · ADR ⛔ none ·
   launch-gate roster ⛔ no new row (this row is Row 41 (r)'s last leg) · ledger: `main` holds `2026-12-19q` ⇒ this creation is **`2026-12-19r`**.
+⭐ RE-TAKEN 2026-12-20 (the second validation): `-617` is this story's (`4673a9ab`, amended by dated notes 11–14 in `6338a72f`); the 3.14b
+  note was ruled as **`-618`** (`5d9a4e08`, on that branch) ⇒ the next free id is **`-619`**. The 3.14b branch holds ledger letter
+  `2026-12-19v` ⇒ this story's next ledger entry is dated **`2026-12-20`** (re-take before each write).
 ⭐ WORKTREE: `.claude/worktrees/11b-5c-member-app-memorial`, branch `story/11b-5c-member-app-shows-the-memorial` (created from `e47e1242`;
 upstream `origin/main` — push the FIRST time with an explicit refspec
 `git push -u origin story/11b-5c-member-app-shows-the-memorial:story/11b-5c-member-app-shows-the-memorial`,
@@ -26,12 +29,13 @@ Other stories' letters are cited qualified (`11b.5a KL10`, `11b.5b KR5`, `11b.4a
 
 # Story 11b.5c: The Members' App Drive Screen Shows the Family Memorial
 
-Status: ready-for-dev
+Status: review
 
 ## ⭐ GLYPH REGISTER — read this before any clause below
 
 ⭐ = do this / the load-bearing fact · ⚠ = a hazard or a cost · ⛔ = a prohibition, and in THIS file it is always followed by its own
-negator word (*not*, *no*, *never*, *none*). A ⛔ with no negator is a defect: infer the sense from the cited source, note it.
+negator word (*not*, *no*, *never*, *none*). A ⛔ with no negator is a defect: infer the sense from the cited source, note it. A ⛔ inside a
+QUOTED source text keeps that source's own glyphs (e.g. `-160` cl.4(e), a matrix scope) — ⛔ not a defect of this file.
 
 ## PREFLIGHT — Task 0 is BigDev's answers (MC1–MC10); ⛔ no code before Task 1's author-commit
 
@@ -153,8 +157,8 @@ data; ⛔ not reused — it shares only a name).
 > ⇒ The build is MC1 (a) · MC2 (a) · MC3 (a) · MC4 (a) + (a-app) + (a-rate) · MC5 (b) · MC6 (a) · MC7 (a) · MC8 (a) · MC9 (a) · MC10 (a). The §0 call for all ten: ⛔ no Panel question.
 
 ⭐ **§0 gate (the routing template), run on each:** every MC below is *"how the members' app shows it"* — `-432`'s Not-covered line hands
-it to this row's build, and the R1–R3 note's §0 split it out as ours. ⛔ None of them moves WHAT is disclosed or TO WHOM (R1 A ruled both: the
-memorial, to members in the app, v4+ only, *"kept in step with the public page"*). ⛔ None of MC1–MC4 or MC6–MC10 moves WHAT is disclosed
+it to this row's build, and the R1–R3 note's §0 split it out as ours (R1 A ruled WHAT and TO WHOM: the memorial, to members in the app,
+v4+ only, *"kept in step with the public page"*). ⛔ None of MC1–MC4 or MC6–MC10 moves WHAT is disclosed
 or TO WHOM ⇒ ⛔ no Panel question for them. **MC5 does** (it hides the memorial from members while the publication switch is off) and is gated
 separately in MC5 itself. ⚠ Template §0 lists as the Panel's *"what the Trust DISCLOSES about a person, or to whom"*, *"two RATIFIED clauses that
 conflict, so one of them must give"* and *"a ratified clause that must be SUPERSEDED, narrowed or extended"* — so "it only shows less" is
@@ -162,7 +166,9 @@ conflict, so one of them must give"* and *"a ratified clause that must be SUPERS
 
 ### MC1 — Transport: a NEW member route + a NEW contract — ⛔ not a field on the drive detail
 ⭐ **(a)** `GET /api/v1/member/drive-detail/:driveToken/memorial` → `MemberDriveMemorialResponse = { familyMemorial: PublicSahyogVivranFamilyMemorial.nullable() }.strict()`,
-registered INSIDE `registerMemorialRoutes` (`apps/api/src/modules/memorial/routes.ts` — modules register by plain function call with ⛔ no
+(⭐ AMENDED 2026-12-20, `-617` note 11: `{ familyMemorial, photoVersion: string|null }.strict()` — the marker beside, ⛔ never inside, the
+public schema object; every hidden case answers `{"familyMemorial":null,"photoVersion":null}`, still byte-identical) registered INSIDE
+`registerMemorialRoutes` (`apps/api/src/modules/memorial/routes.ts` — modules register by plain function call with ⛔ no
 prefix or encapsulation, `server.ts:257-267`, so the path coexists with member-pool's `/drive-detail/:driveToken`), `preHandler: [memberSession]`
 (the tagged guard the login-wall gate looks for, `login-wall.spec.ts:330-334`), handled in a NEW file `apps/api/src/modules/memorial/members-app.ts`
 (with its OWN member-context helper — `memberCtx` is a closure private to `createMemorialHandlers`, `memorial/handlers.ts:290`).
@@ -172,7 +178,7 @@ prefix or encapsulation, `server.ts:257-267`, so the path coexists with member-p
 |---|---|
 | memorial switch off | `200 {familyMemorial: null}` — the module's GET precedent (*"a switch-off GET answers its own empty shape"*, `routes.ts:8`) ⇒ ⛔ no `memorialSwitch` on this route; checked first in the HANDLER, i.e. after `memberSession` ⇒ a bearer-less request answers `401` even with the switch off (the module's GET order, ⛔ not the POSTs' switch-first order, `routes.ts:63,74`) |
 | no / invalid bearer | `401 auth.session_required` (the guard) |
-| param over 200 chars | `400` (Fastify validates before any handler) |
+| ~~param over 200 chars~~ | ~~`400`~~ — ⚠ CORRECTED 2026-12-20 (`-617` note 14): a token over **100** chars never matches the route (Fastify's default `maxParamLength`) ⇒ the router's own `404 request.not_found`, exactly as on the drive detail; the schema's `.max(200)` is never reached. It reveals nothing about which drives exist |
 | a NUL byte, an unknown token, a `spawned` pool, another Pariwar's drive (= the drive is ⛔ not visible to this member) | `404 memorial.not_found` via the exported `memorialNotFound()` — exactly the cases the drive detail's own 404 answers ⇒ it tells a member ⛔ nothing that 404 does not |
 | the drive is visible but: no shown version · the shown version's permission does ⛔ not name the app · the Pariwar's publication switch off · take-down · deceased anonymized · a bad envelope / unparsable list · nothing left to show | `200 {familyMemorial: null}` — byte-identical across ALL of them |
 | a KMS outage | `500 internal.error` (an unclassified throw, as the public page's API answers — `sahyog-vivran-memorial.spec.ts:236-243`; ⛔ never 503) |
@@ -225,14 +231,18 @@ then the per-Pariwar publication switch (MC5), then `readMembersAppMemorialPhoto
 `pool/member-drive-detail.ts`, ⛔ never re-declared) AND the MC2 flag, the anonymized check kept) → `deps.memorialPhotoStorage.getBytes` →
 `memorialPhotoVariant` (imported from `public-pages/memorial-photo-variant.ts`) → `image/jpeg`, **`Cache-Control: private, max-age=300`**
 (⛔ never `public` — a shared cache must ⛔ never key a member route; 300 s matches the public page's take-down latency), `nosniff`.
-**Status of every outcome:** no / invalid bearer ⇒ `401 auth.session_required`; param over 200 chars ⇒ `400`; over the per-member limit ⇒
+**Status of every outcome:** no / invalid bearer ⇒ `401 auth.session_required`; ~~param over 200 chars ⇒ `400`~~ (⚠ CORRECTED 2026-12-20: over 100
+chars ⇒ the router's own JSON 404, see MC1; a malformed `?v=` or any other query parameter ⇒ `400`); over the per-member limit ⇒
 `429` (the global error envelope; only with (a-rate)); EVERY other refusal (switch off,
 NUL byte, not visible, another Pariwar, publication switch off, v1–v3 shown, no shown version, no photo, photo left out, take-down,
 anonymized, a missing object, a storage fault, a `sharp` refusal) ⇒ the same EMPTY 404 (the read is wrapped so a throw becomes that 404 —
 ⛔ never the public route's bare `try/finally`).
 **(a-app) The app side.** The URI is built from a base exported by `apps/mobile/lib/member-api.ts` (the same
 `EXPO_PUBLIC_API_URL` expression, ⛔ never `lib/public-site.ts`) + `/api/v1/member/drive-detail/${encodeURIComponent(driveToken)}/memorial-photo`
-(the `memberDriveDetail` encoding). The bearer goes in RN `ImageSource.headers`:
+(the `memberDriveDetail` encoding) **+ `?v=<photoVersion>`** (⭐ AMENDED 2026-12-20, `-617` note 11: the read also returns a top-level
+`photoVersion` — 16 hex of a SHA-256 over the shown version and its stored object, `null` when ⛔ no photo is shown — because Android caches
+images by ADDRESS; the route ignores `v` and its `.strict()` query refuses anything else with a `400`; the `Image`'s parent keys on the
+marker, so a new version is a new element and a fresh retry budget; ⛔ no marker ⇒ ⛔ no photo). The bearer goes in RN `ImageSource.headers`:
 `<Image key={attempt} source={{ uri, headers: { Authorization: `Bearer ${token}` } }}>` with the token from `await getAccessToken()`
 (`apps/mobile/lib/session.ts:122`; render the photo only once the token is in state; a `null` token ⇒ render ⛔ no photo). The app requests
 the photo ONLY when the memorial read returned `photo !== null` (⛔ never on its own — the photo route is DECRYPT-FREE and can ⛔ not know the
@@ -367,7 +377,7 @@ each leg asserts the PUBLIC read in the same test as its control; for (xi) the p
 - (ix) `inPhoto` never appears anywhere in the response body (seed an `inPhoto` list, `kinship.spec.ts:37-48`);
 - (x) `[A v3 approved_with_omissions, B v4 approved]` ⇒ B; after a Trust withdraw-approval of B the public page shows A and the member read answers `null`;
 - (xi) a v4 memorial READ FIRST (member `200` with it, public page `200` with it — the non-vacuity control), then the Pariwar's publication
-  switch off (`memberDomain.setDirectoryPublication` with a system actor inside an `openScopeTx` for that Pariwar, or a service-pool INSERT into
+  switch off (`memberDomain.setDirectoryPublicationEnabled` — `auditId` and `rationale` required — with a system actor inside an `openScopeTx` for that Pariwar, or a service-pool INSERT into
   `pariwar_directory_publication` — FORCE RLS, `0111_directory-publication.sql:41-52`) ⇒ the member read `200 {familyMemorial: null}` AND the
   public page `404` (`public-pages/handlers.ts:637-645` — kept in step, ⛔ not a control); and the memorial switch off — the memorial seeded through the
   switch-ON harness, then read through a SECOND app built with `createTestApp({ env: { MEMORIAL_AUTHORSHIP_ENABLED: '0' } })` against the same
@@ -471,7 +481,7 @@ an unknown / non-string id ⇒ `false`. Adding the field breaks ⛔ no existing 
 ### AC11 — Nothing goes live; the records say exactly what moved
 `MEMORIAL_AUTHORSHIP_ENABLED` stays off. At LANDING only (⛔ never ahead of the evidence — [[feedback_record_unattested_no_backfill]]):
 - Row 41 (r)'s `11b-5c` leg is annotated MET, with (r)'s other limbs re-checked: `-426`/`-428` recorded ✅, 11b-5b `done` ✅, R1–R3 answered ✅ ⇒ (r) as a whole MET only if all four are.
-- Rows 73 (f) and 74 (j) stay ⏳ OPEN for this surface, with a dated line naming the routes and `DriveFamilyMemorial.tsx`, and naming the legs that APPLY to a native RN screen: Row 74 (d) the family-13 scan, (e) TalkBack in Hindi, (g) VoiceOver, (l) equivalence on a device; Row 73 (b)/(c) on a device. The same line records that 11b.8's *"add the route to the matrix with `renders: true`"* (the row comment and Row 41) does ⛔ not apply — the Playwright harness, axe, keyboard and NVDA legs are the public web site's — and why.
+- Rows 73 (f) and 74 (j) stay ⏳ OPEN for this surface, with a dated line naming the routes and `DriveFamilyMemorial.tsx`, and naming the legs that APPLY to a native RN screen: Row 74 (d) the family-13 scan, (e) TalkBack in Hindi, (g) VoiceOver, (h) ≥ 1 visually-impaired or low-vision member-class participant (it is a member surface), (l) equivalence on a device; Row 73 (c) the participant sessions — the author decides (the `-616` item 2 precedent) whether S1–S6 gain a scenario for this screen, and says which. Row 73 (a) (the harness) and (b) (*"in Chrome, on a throttled cellular network"*) are WEB legs and do ⛔ not apply as written to a native screen — the line says so and why. The same line records that 11b.8's *"add the route to the matrix with `renders: true`"* (the row comment and Row 41) does ⛔ not apply — the Playwright harness, axe, keyboard and NVDA legs are the public web site's — and why.
 - `deferred-work.md`'s 11b-5b-landing item ("Row `11b-5c` must apply the kinship removals …") is marked DISCHARGED, ⛔ never deleted; RD9 (11b.5a) — 11b-5c's half — is re-read and dispositioned (touched or ⛔ not, said which).
 
 ### AC12 — Done means a clean gate on the committed tree
@@ -487,23 +497,23 @@ and is recorded as Row 74 (e)/(j)'s, ⛔ not claimed here.
   - [x] 0.1 `git fetch origin`; re-diff from `e47e1242` (STOP 1); run STOPs 2–6; re-take the numbers (decision id on EVERY branch/worktree — #88 (a); ledger letter); re-run the Niyamavali grep.
   - [x] 0.2 BigDev answers MC1–MC10 + the five questions; record the answers verbatim in the Build-decisions heading (story v1.2). If MC5 (a) is chosen, STOP and write a Panel note from the routing template first; if (b) is chosen with the "`-155` confines" reading, write the Panel note too (non-blocking — (b) is built meanwhile).
 - [x] **Task 1 — Governance commit, ALONE** (AC0) — ✅ Decision `2026-12-19-617`, commit `4673a9ab` (additive only, 36 lines) — the author-commit entry (`-617`?) in `.decision-log.md` (MC1–MC10 as answered; the §0 call; the Niyamavali result; Not covered: app-only removal; Consequences: the matrix scope + description rewrite, the floor-test closure, the pin entry, the MA11 departure). Commit before Task 2.
-- [ ] **Task 2 — The registry flag** (AC9; MC2) — `authorisation-copy.ts`: `namesMembersApp` REQUIRED on the interface and every entry + `memorialVersionNamesMembersApp`; domain unit test. ⚠ This file is scanned by the microcopy gate, comments included.
-- [ ] **Task 3 — The domain reads** (AC1, AC3; MC2, MC4)
-  - [ ] 3.1 `PublicMemorialVersion.authorisationCopyVersion` (the SHOWN link's) in `readPublicMemorial`.
-  - [ ] 3.2 `readMembersAppMemorial(db, {pariwarId, driveToken})`: token → pool under `pariwar_id` + `MEMBER_DRIVE_DETAIL_VISIBLE_POOL_STATES` (imported) → returns **`null` when the drive is ⛔ not visible** (⇒ the 404), else **`{ poolId, version: PublicMemorialVersion | null }`** where `version` is `readPublicMemorial`'s result, set to `null` unless `memorialVersionNamesMembersApp(version.authorisationCopyVersion)` (⇒ `200 null`). ⚠ The words' anonymized case is caught only AFTER decrypt (the sentinel, MC3) — ⛔ not here.
-  - [ ] 3.3 `readMembersAppMemorialPhotoTarget(db, pariwarId, driveToken)` — `readPublicMemorialPhotoTarget`'s shape with the member tuple + the flag + the anonymized check (`members.state`).
-  - [ ] 3.4 Domain live-DB legs (`packages/domain/tests/integration/memorial/members-app-read.spec.ts`, `describe.skipIf(!hasDatabase)`, `setupLiveDb()`): the visibility predicate (another Pariwar, `spawned`), the flag on the SHOWN version (incl. the Trust-withdraw fallback to a v3), the photo target's anonymized check (template `takedown.spec.ts:392-400`). Copy a file-local seeder with a `copyVersion` option (`takedown.spec.ts:51-110` hard-codes v3 at :80; `packages/domain/tests/integration/memorial/kinship-removal.spec.ts:42-95` hard-codes v4 at :62 and has the `'T'` Trust-withdraw code).
-- [ ] **Task 4 — The contract + client** (AC1, AC10; MC1, MC7) — `packages/contracts/src/memorial/members-app.ts`: `MemberDriveMemorialParams` (`driveToken: z.string().min(1).max(200)`, `.strict()` — the drive-detail shape; ⛔ no NUL regex, the handler guards it) and `MemberDriveMemorialResponse` (reusing `PublicSahyogVivranFamilyMemorial`; the header names the shared-schema coupling and 8-17 AC8's mobile-first order); export from the memorial barrel; contract test (`.strict()`, ⛔ no `inPhoto`, schema identity with the public one); api-client `memberDriveMemorial(driveToken)` (`'GET'` as the 5th arg); `emit-openapi.ts` registration of both paths; regenerate and commit `openapi/v1.yaml`.
-- [ ] **Task 5 — The API** (AC1–AC4; MC1, MC3, MC4, MC5, MC10)
-  - [ ] 5.1 MC3 split in `public-pages/memorial-public-read.ts` (`composeFamilyMemorial` with the `surface` label; the `'family memorial decrypt failed'` substring kept); the public specs green UNCHANGED.
-  - [ ] 5.2 `memorial/members-app.ts`: the read handler (`openScopeTx` like the drive detail; the memorial switch ⇒ `{familyMemorial: null}`; the `\u0000` guard ⇒ `memorialNotFound()` BEFORE any DB read; `readMembersAppMemorial` `null` ⇒ `memorialNotFound()`; the publication switch (MC5) ⇒ `null`; `composeFamilyMemorial` with `withKmsOutageClassification(deps.encryption)`, `surface: 'members-app'`; an outage propagates ⇒ `500`); the photo handler (switch ⇒ empty 404; NUL ⇒ empty 404; publication switch; the narrow read wrapped so every throw is the empty 404; variant; headers; MC4 (a-rate) limit). The `members-app.ts` header states the MA11 departure (MC10 (a)) and the KMS-line cost (AC4). Both routes registered INSIDE `registerMemorialRoutes` with `preHandler: [memberSession]`.
-  - [ ] 5.3 Live-DB spec `apps/api/tests/integration/memorial/members-app.spec.ts` — AC1 (i)–(xi), AC2, AC3, the public read/route as the CONTROL in the same test. Helpers (all named — most are FILE-LOCAL and must be copied): `seedMemorialWorld` (:64, its own Pariwar per world), `memberToken` (:31), `memberInject` (:35), `send` / `sendFields`, `createReviewHarness` (:432) from `memorial/_fixture.ts`; decide via `h.staff(pariwarId,'trustee_panel')` + `POST …/memorial-reviews/:id/decision` (`kinship.spec.ts:79-82`); `tokenOf` / `sendVersion` / `decide` / `takeDown` (`public-pages/sahyog-vivran-memorial.spec.ts:83-140`); the helpline kinship removal with `helpline_operator` + `MEMORIAL_TAKEDOWN_KINSHIP_REMOVAL_STEP_UP_CONTEXT` (`apps/api/tests/integration/memorial-takedown/kinship-removal.spec.ts:76-93`); the Trust withdraw-approval (`memorial-takedown/kinship-removal.spec.ts:119-123`); the bad envelope (`kinship.spec.ts:52-56`); the `inPhoto` list (`kinship.spec.ts:37-48`); the v3 rewrite (`kinship.spec.ts:252`); `setPoolState` (`sahyog-vivran-memorial-photo.spec.ts:117-131`); the ICC photo (:175-188); anonymize (`sahyog-vivran-memorial.spec.ts:278-292`); the publication switch (`packages/domain/src/member/directory-publication.ts`, default `true` at :79). Add the routes to `memorial-gates.spec.ts`'s switch-off leg.
-- [ ] **Task 6 — The app** (AC5; MC4 a-app, MC6, MC7, MC8)
-  - [ ] 6.1 Export the API base from `lib/member-api.ts`; `useMemberDriveMemorialQuery.ts` (`useQuery<…>(` form); call it at the top of `MemberDriveDetail` and pass `data` down; `DriveFamilyMemorial.tsx` (photo with the bearer header, re-keyed retry once per mount, then ⛔ no photo; bare `accessible`; paragraphs; list); mount it between the name `Text` and the fact-summary `YStack`.
-  - [ ] 6.2 The NEW render test file and the placement source pin; extend `memorial-source-pins.test.ts` and `family13-11b-scan.test.ts` (non-vacuity); add the two files to `microcopy.yaml` `code_globs`.
-- [ ] **Task 7 — Floor test, matrix, pin** (AC6, AC7, AC8) — the floor test's second map (7 → 3); the four matrix scope texts + two descriptions; `ALLOWED` + the reader list; the RED mutation for the pin, reverted.
-- [ ] **Task 8 — Gates + device** (AC10, AC12) — full gate incl. determinism, `pii:check`, `friction:check`; live-DB legs; the emulator pass with the switch on (seed a v4 memorial with an ICC photo, two paragraphs and a plural family row; Hindi AND English; screenshots; note how long Android keeps the photo after a take-down — its image pipeline caches by URI regardless of `max-age`); record the TalkBack leg as Row 74's.
-- [ ] **Task 9 — Records** (AC11, AC12) — story file, sprint row comment, ledger entry; the `friction-budget.md` "Story 11b.5c disposition" block (re-derive the ground); a line to the Row 41 (s) and tone reviewers that `family_memorial.heading` and `.photo_alt_fallback` now also appear in the app beside the dead member's name; the landing-time annotations (Row 41 (r), Rows 73 (f)/74 (j), `deferred-work.md`) are written AT LANDING, ⛔ never before.
+- [x] **Task 2 — The registry flag** (AC9; MC2) — `authorisation-copy.ts`: `namesMembersApp` REQUIRED on the interface and every entry + `memorialVersionNamesMembersApp`; domain unit test. ⚠ This file is scanned by the microcopy gate, comments included.
+- [x] **Task 3 — The domain reads** (AC1, AC3; MC2, MC4)
+  - [x] 3.1 `PublicMemorialVersion.authorisationCopyVersion` (the SHOWN link's) in `readPublicMemorial`.
+  - [x] 3.2 `readMembersAppMemorial(db, {pariwarId, driveToken})`: token → pool under `pariwar_id` + `MEMBER_DRIVE_DETAIL_VISIBLE_POOL_STATES` (imported) → returns **`null` when the drive is ⛔ not visible** (⇒ the 404), else **`{ poolId, version: PublicMemorialVersion | null }`** where `version` is `readPublicMemorial`'s result, set to `null` unless `memorialVersionNamesMembersApp(version.authorisationCopyVersion)` (⇒ `200 null`). ⚠ The words' anonymized case is caught only AFTER decrypt (the sentinel, MC3) — ⛔ not here.
+  - [x] 3.3 `readMembersAppMemorialPhotoTarget(db, pariwarId, driveToken)` — `readPublicMemorialPhotoTarget`'s shape with the member tuple + the flag + the anonymized check (`members.state`).
+  - [x] 3.4 Domain live-DB legs (`packages/domain/tests/integration/memorial/members-app-read.spec.ts`, `describe.skipIf(!hasDatabase)`, `setupLiveDb()`): the visibility predicate (another Pariwar, `spawned`), the flag on the SHOWN version (incl. the Trust-withdraw fallback to a v3), the photo target's anonymized check (template `takedown.spec.ts:392-400`). Copy a file-local seeder with a `copyVersion` option (`takedown.spec.ts:51-110` hard-codes v3 at :80; `packages/domain/tests/integration/memorial/kinship-removal.spec.ts:42-95` hard-codes v4 at :62 and has the `'T'` Trust-withdraw code).
+- [x] **Task 4 — The contract + client** (AC1, AC10; MC1, MC7) — `packages/contracts/src/memorial/members-app.ts`: `MemberDriveMemorialParams` (`driveToken: z.string().min(1).max(200)`, `.strict()` — the drive-detail shape; ⛔ no NUL regex, the handler guards it) and `MemberDriveMemorialResponse` (reusing `PublicSahyogVivranFamilyMemorial`; the header names the shared-schema coupling and 8-17 AC8's mobile-first order); export from the memorial barrel; contract test (`.strict()`, ⛔ no `inPhoto`, schema identity with the public one); api-client `memberDriveMemorial(driveToken)` (`'GET'` as the 5th arg); `emit-openapi.ts` registration of both paths; regenerate and commit `openapi/v1.yaml`.
+- [x] **Task 5 — The API** (AC1–AC4; MC1, MC3, MC4, MC5, MC10)
+  - [x] 5.1 MC3 split in `public-pages/memorial-public-read.ts` (`composeFamilyMemorial` with the `surface` label; the `'family memorial decrypt failed'` substring kept); the public specs green UNCHANGED.
+  - [x] 5.2 `memorial/members-app.ts`: the read handler (`openScopeTx` like the drive detail; the memorial switch ⇒ `{familyMemorial: null}`; the `\u0000` guard ⇒ `memorialNotFound()` BEFORE any DB read; `readMembersAppMemorial` `null` ⇒ `memorialNotFound()`; the publication switch (MC5) ⇒ `null`; `composeFamilyMemorial` with `withKmsOutageClassification(deps.encryption)`, `surface: 'members-app'`; an outage propagates ⇒ `500`); the photo handler (switch ⇒ empty 404; NUL ⇒ empty 404; publication switch; the narrow read wrapped so every throw is the empty 404; variant; headers; MC4 (a-rate) limit). The `members-app.ts` header states the MA11 departure (MC10 (a)) and the KMS-line cost (AC4). Both routes registered INSIDE `registerMemorialRoutes` with `preHandler: [memberSession]`.
+  - [x] 5.3 Live-DB spec `apps/api/tests/integration/memorial/members-app.spec.ts` — AC1 (i)–(xi), AC2, AC3, the public read/route as the CONTROL in the same test. Helpers (all named — most are FILE-LOCAL and must be copied): `seedMemorialWorld` (:64, its own Pariwar per world), `memberToken` (:31), `memberInject` (:35), `send` / `sendFields`, `createReviewHarness` (:432) from `memorial/_fixture.ts`; decide via `h.staff(pariwarId,'trustee_panel')` + `POST …/memorial-reviews/:id/decision` (`kinship.spec.ts:79-82`); `tokenOf` / `sendVersion` / `decide` / `takeDown` (`public-pages/sahyog-vivran-memorial.spec.ts:83-140`); the helpline kinship removal with `helpline_operator` + `MEMORIAL_TAKEDOWN_KINSHIP_REMOVAL_STEP_UP_CONTEXT` (`apps/api/tests/integration/memorial-takedown/kinship-removal.spec.ts:76-93`); the Trust withdraw-approval (`memorial-takedown/kinship-removal.spec.ts:119-123`); the bad envelope (`kinship.spec.ts:52-56`); the `inPhoto` list (`kinship.spec.ts:37-48`); the v3 rewrite (`kinship.spec.ts:252`); `setPoolState` (`sahyog-vivran-memorial-photo.spec.ts:117-131`); the ICC photo (:175-188); anonymize (`sahyog-vivran-memorial.spec.ts:278-292`); the publication switch (`packages/domain/src/member/directory-publication.ts`, default `true` at :79). Add the routes to `memorial-gates.spec.ts`'s switch-off leg.
+- [x] **Task 6 — The app** (AC5; MC4 a-app, MC6, MC7, MC8)
+  - [x] 6.1 Export the API base from `lib/member-api.ts`; `useMemberDriveMemorialQuery.ts` (`useQuery<…>(` form); call it at the top of `MemberDriveDetail` and pass `data` down; `DriveFamilyMemorial.tsx` (photo with the bearer header, re-keyed retry once per mount, then ⛔ no photo; bare `accessible`; paragraphs; list); mount it between the name `Text` and the fact-summary `YStack`.
+  - [x] 6.2 The NEW render test file and the placement source pin; extend `memorial-source-pins.test.ts` and `family13-11b-scan.test.ts` (non-vacuity); add the two files to `microcopy.yaml` `code_globs`.
+- [x] **Task 7 — Floor test, matrix, pin** (AC6, AC7, AC8) — the floor test's second map (7 → 3); the four matrix scope texts + two descriptions; `ALLOWED` + the reader list; the RED mutation for the pin, reverted.
+- [x] **Task 8 — Gates + device** (AC10, AC12) — full gate incl. determinism, `pii:check`, `friction:check`; live-DB legs; the emulator pass with the switch on (seed a v4 memorial with an ICC photo, two paragraphs and a plural family row; Hindi AND English; screenshots; ⭐ a VERSION-REPLACEMENT check — approve a newer version with ANOTHER photo (and then a Trust withdraw-approval back to the first) and screenshot which photo the drive screen draws: the address carries `?v=<photoVersion>` (`-617` note 11), so the photo must change with the version. ⚠ A take-down check shows nothing: once the read stops returning a photo the app never asks for it); record the TalkBack leg as Row 74's.
+- [x] **Task 9 — Records** (AC11, AC12) — story file, sprint row comment, ledger entry; the `friction-budget.md` "Story 11b.5c disposition" block (re-derive the ground); a line to the Row 41 (s) and tone reviewers that `family_memorial.heading` and `.photo_alt_fallback` now also appear in the app beside the dead member's name; the landing-time annotations (Row 41 (r), Rows 73 (f)/74 (j), `deferred-work.md`) are written AT LANDING, ⛔ never before.
 
 ## Dev Notes
 
@@ -511,7 +521,7 @@ and is recorded as Row 74 (e)/(j)'s, ⛔ not claimed here.
 1. **The version shown ≠ the head** (11b.5b Trap 2). The v4 check reads the SHOWN submission's copy version — ⛔ never the head's, ⛔ never "the newest v4 approval". A v3 shown + a v4 head under review ⇒ nothing in the app. ⚠ The shown version can also move BACK: a Trust withdraw-approval of the shown v4 falls back to an older un-withdrawn approval (`latestApprovedIndex`, `status.ts:126-132`; `-575` Q2 A) — if that one is v1–v3, the app shows nothing while the public page shows it (AC1 (x)).
 2. **⛔ Never hand a member the STORED photo.** Ingest keeps the ICC APP2 (with its description and date tags) and the Adobe APP14 (`-400` item 3; it strips the other APPn, COM and PNG text). Only `memorialPhotoVariant` output leaves the server toward a non-family viewer — and a test of that must start from a photo that HAS a profile (AC3).
 3. **The drive-detail contract is `.strict()`** — add nothing to `MemberDriveDetailResponse` (MC1). The floor test must learn the second schema instead.
-4. **Two uniform answers, ⛔ never more.** The read route's `404 memorial.not_found` = "this drive is ⛔ not visible to you" (NUL, unknown token, `spawned`, another Pariwar) — exactly the drive detail's own 404 set, so it reveals nothing new. Its `200 {familyMemorial: null}` must be byte-identical across no memorial, v1–v3 shown, the publication switch off, the memorial switch off, take-down, anonymized, a bad envelope and nothing left to show — a member must ⛔ never tell those apart. The app renders the 404, the `null`, loading and errors all as nothing.
+4. **Two uniform answers, ⛔ never more.** The read route's `404 memorial.not_found` = "this drive is ⛔ not visible to you" (NUL, unknown token, `spawned`, another Pariwar, a pool whose claim row does ⛔ not exist — the INNER join) — exactly the drive detail's own 404 set, so it reveals nothing new. Its `200 {familyMemorial: null}` must be byte-identical across no memorial, v1–v3 shown, the publication switch off, the memorial switch off, take-down, anonymized, a bad envelope and nothing left to show — a member must ⛔ never tell those apart. The app renders the 404, the `null`, loading and errors all as nothing.
 4a. **The NUL guard is in the HANDLER** (`member-pool/handlers.ts:748`), ⛔ not the schema or the domain read — both new handlers copy it before any DB read, or `%00` is a 500 (Postgres `22021`). ⛔ Never a tighter param regex (a 400 is an oracle).
 4b. **A KMS outage is a 500, and only if classified.** Wrap `deps.encryption` with `withKmsOutageClassification` before `composeFamilyMemorial`; the raw client lets the compose half swallow an outage as `null`.
 5. **The purpose pin fires on NAMES in the RAW file text — comments included (it strips ⛔ none).** Write the new identifiers exactly as MC9 lists them; a comment in `MemberDriveDetail.tsx` that spells `memorialKinshipLabelKey` is RED.
@@ -558,7 +568,8 @@ file-local — copy them); every visibility / refusal leg starts from a 200 cont
 Per member open of a drive with a v4 memorial: one chain read + one removals read + up to three Tier-1 decrypts (each a KMS `decryptDek`
 audit line under the deployment-wide audit advisory lock — the same per-render cost the public page pays on a cache miss, ⛔ not cached here)
 + one photo fetch with a `sharp` re-encode (`Cache-Control: private, max-age=300`; ⚠ RN's `cache` source option is iOS-only and Android's
-image pipeline keeps its own disk cache by URI — the photo may outlive 300 s on a device; the emulator pass records what it sees). `gcTime: 0`
+image pipeline keeps its own disk cache by URI — hence the `?v=` marker, so a changed photo is a NEW address; ⚠ the image cache still
+holds the photo's bytes on the phone after sign-out, OUTSIDE the persisted query cache's `gcTime: 0` rule — a recorded cost). `gcTime: 0`
 ⇒ every screen mount pays the read. ⛔ No audit line per open (MC10 (a)); the KMS lines remain.
 
 ### Previous story intelligence (11b.5b, done; 11b.5a, done; 11b.17, done)
@@ -582,7 +593,22 @@ it must leave OPEN and the family-13 scan that will now include `DriveFamilyMemo
 
 ### Agent Model Used
 
+Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 11b.5c`, 2026-12-19 → 2026-12-20.
+
 ### Debug Log References
+
+- Live-DB runs on a FRESH throwaway Postgres `twt-11b5c-pg` (`postgres:16.16-alpine`, :5489, DB `twt_dev`, 240 migrations).
+- ⚠ A token over 100 characters never matches either route (Fastify's default `maxParamLength`) — probed at 100 / 101 / 150 / 201 on the
+  drive detail and the memorial route: 101+ ⇒ `404 request.not_found`. MC1's "> 200 ⇒ 400" row is unreachable (`-617` note 14;
+  the drive detail's own OpenAPI `400` is the same, pre-existing — deferred `11b.5c-V2-D2`).
+- ⚠ Running the memorial + take-down integration files back-to-back on one DB within 15 minutes tripped the GLOBAL OTP send cap
+  (`otp_rate_buckets` `__global__`: 5 × 200 = 1000 per 15-minute bucket; 1209 seen) ⇒ 429s in `memorial-takedown/*` — a LOCAL
+  artifact of repeated runs (each file passes alone; the take-down file passes after this story's spec). The buckets of the throwaway
+  DB were cleared between runs. ⚠ Headroom risk for a single CI run, ⛔ observed there.
+- The first no-DB gate (`turbo run typecheck lint test`) stopped at 65 / 77 on ONE 5 s timeout in `@twt/platform-adapters`
+  (`identity-document-storage/adapters.test.ts`, a package this story does ⛔ not touch); it passes 8 / 8 alone. Superseded by `ci:local`.
+- ⭐ **`ci:local` 44 / 44 green on the FIRST run** at `fba555e0` (2026-12-20), `DATABASE_URL` = the throwaway `twt-11b5c-pg` (:5489),
+  OTP buckets cleared before the run — `integration-tests` and `a11y-axe` included.
 
 ### Completion Notes List
 - Ultimate context engine analysis completed — comprehensive developer guide created (bmad-create-story, 2026-12-19, at `e47e1242`).
@@ -595,8 +621,78 @@ it must leave OPEN and the family-13 scan that will now include `DriveFamilyMemo
   meaning records (the Hindi terms are in `niyamavali.hi.md`; both files unchanged, sha256 `f9174635…`).
 - **Task 1 (2026-12-19):** Decision `2026-12-19-617` (author-commit, MC1–MC10 as answered, the §0 call, Not covered: app-only removal) committed
   ALONE as `4673a9ab`, before any code.
+- **Tasks 2–7 (2026-12-19/20), red → green:** the registry flag (AC9, 4 unit legs); the domain reads (`readMembersAppMemorial`,
+  `readMembersAppMemorialPhotoTarget`, the shared `shownPhotoOfLiveDeceased`; 12 live-DB legs); the contract + client + OpenAPI; the API
+  (`memorial/members-app.ts`, the MC3 split `composeFamilyMemorial`, two routes; 25 live-DB legs + the switch-off leg in
+  `memorial-gates.spec.ts`); the app (`DriveFamilyMemorial.tsx`, `useMemberDriveMemorialQuery.ts`, the mount; 19 render legs + the
+  placement pin); the floor test (7 → 3), the matrix, the purpose pin.
+- **Second validation (2026-12-20, BigDev: *"validate 11b.5c on worktree — consolidate verifier findings"*, then *"ok apply the findings
+  and carry on"*):** four read-only verifiers (API · domain/contracts · app/gates · governance) over the story AND the code; 26
+  findings consolidated to 15, ⛔ none ruled-text or Panel; ALL applied:
+  - (1) CRITICAL — the photo's address was constant per drive and Android caches images by address ⇒ a replaced or Trust-withdrawn photo
+    could stay drawn ⇒ `photoVersion` beside `familyMemorial`, `?v=` on the address, `.strict()` query; governance FIRST: `-617` dated
+    notes 11–14 committed ALONE as `6338a72f`;
+  - (2) numbers re-taken (`-618` = 3.14b's ruling ⇒ next `-619`; ledger dated `2026-12-20`); Status `in-progress`;
+  - (3) `-617` note 12 (the `-428` rider as MC5's strongest ground; D3 extended at the author's level; deferred `11b.5c-V2-D1` the admin
+    switch copy) and note 13 (Not covered: a removed member still signed in);
+  - (4) AC11's device legs corrected (Row 74 (h) added; Row 73 (a)/(b) are web legs); (5) §0 sentence, MC1/MC4 "400" rows, AC1 (xi)'s
+    function name, Trap 4 (+ a claimless pool), Task 8 (a version-replacement check, ⛔ not a take-down check), COST (the image disk cache);
+  - (6)–(11) test legs: the KMS outage ⇒ 500; every photo refusal incl. storage fault / missing object / `sharp` refusal / a failing
+    read ⇒ the empty 404; nothing left to show (seeded around the review, which refuses it — `nothing_left`); an invalid bearer; the
+    cross-Pariwar legs re-run as superuser (RLS hid the predicate); a claimless pool; the photo's Trust-withdraw fallback; the pin's exact
+    path; the client's ZodError + 404; Retry refetches the memorial too; the photo box reserved while the token loads; the render test
+    asserts the facts still render;
+  - (12)–(14) comments (the `rate_limit.exceeded` line on a 429; three file headers; the glyph rule for quotes).
+- **Proven RED by mutation (each reverted, `cmp` against a saved copy):** drop the v4 filter (3 domain + 2 API legs); bypass the
+  publication switch (API (xi)); a constant photo marker (the marker leg); drop `eq(pools.pariwarId, …)` (the superuser leg); drop the
+  claims join (the claimless-pool leg); drop the alt `.trim()` (2 render legs); drop the retry (1 render leg); drop the photo's bare
+  `accessible` (2 family-13 legs); `memorialKinshipLabelKey` written into `MemberDriveDetail.tsx` (the purpose pin, AC8); a planted
+  `receipt` in `DriveFamilyMemorial.tsx` (the microcopy gate reaches it). The purpose pin was also RED before its allow-list entry.
+  ⛔ Not mutated: the switch-off order, the rate limit's per-member key, the KMS wrapper (the outage leg is green-only).
+
+- **Task 8 — ANDROID EMULATOR PASS (2026-12-20, run by a fork; `Pixel_9`, cold boot; the dev client built from this worktree, `expo prebuild`
+  + `run:android --no-bundler`, against local Metro and the REAL dev API on `twt-11b5c-pg` with `MEMORIAL_AUTHORSHIP_ENABLED=1`).** Seeded
+  through the REAL Send + review by an env-guarded UNTRACKED spec (deleted afterwards): drive 1 — v4, a red ICC JPEG with a description,
+  three paragraphs (the third left out), a wife and two sons; drive 2 — v4 then rewritten to v3 after its decision. The viewer signed in
+  through the real mobile + OTP flow. **Bundle proof:** the served `entry.bundle` carries `drive-family-memorial` (3×) and
+  `memorial-photo?v=` (1×). Screenshots `_bmad-output/research/epic-11b-validation-gates-evidence/emulator/11b5c-01…08-*.png`.
+
+  | Leg | Result | Seen |
+  |---|---|---|
+  | 1 Hindi | **PASS** | name → "परिवार के शब्द" → the red photo (its accessible name = the description) → two paragraphs (the left-out one absent) → "शोकाकुल परिवार", "पत्नी: …", "पुत्र: परीक्षा-पुत्र एक, परीक्षा-पुत्र दो" → THEN the fact block and the bank section. The API log: `…/memorial-photo?v=10f76c4be0b4c6e0` 200. |
+  | 2 English | **PASS** | "In the family's words", "Mourned by", "Wife:", "Sons:" (the plural); the same order. |
+  | 3 Version replacement (`-617` note 11) | **PASS** | a newer version approved ⇒ the BLUE photo and the new words, a NEW request `?v=f795b74110ffb451`; a Trust withdraw-approval ⇒ the RED original again (served from the phone's cache at ITS original address — correct: that address only ever meant the red photo). Centre pixel (200,30,30) → (30,61,211) → (200,30,30). |
+  | 4 v3 drive | **PASS** | the name, then straight to the facts: ⛔ no heading, words, list or photo. |
+  | 5 Hindi, font 2.0 | **PARTIAL** | the paragraphs and list rows wrap, nothing clipped at the sides, the facts follow — ⚠ BUT the H2 / H3 headings are CLIPPED at the top (the ि / ो matras cut flat; whole at 1.0) — deferred `11b.5c-DEV-D1` (probably shared with the preview screen's headings). Font reset to 1.0. |
+  | 6 TalkBack | **NOT RUN** | non-blocking (`-568`); recorded as Row 74 (e)/(j)'s. |
+
+  SEEN, cosmetic (for the reviewers): the section heading renders LARGER than the dead member's name above it. Outside this story, noted
+  only: the language screen said it "could not record it on your account yet" for this pending-fee member (not investigated).
+  ⛔ NOT run: TalkBack, English at 2.0, iOS / VoiceOver, a cold-relaunch cache check. Cleanup: AVD font 1.0, accessibility off, emulator
+  shut down; API / Metro stopped; the copied `.env` files and the seed spec removed; `git status` showed only the records files and the
+  eight screenshots. The DB container keeps the pass seed (throwaway).
+- **Task 9 — records (2026-12-20):** this story (Status → `review`, v1.4); the sprint row → `review` with the ledger entry `2026-12-20a`;
+  `deferred-work.md` `11b.5c-DEV-D1`, `-V2-D1`, `-V2-D2`; a NOTICE row in `docs/tone-review-checklist.md` (2026-12-20) to the reviewers owed
+  by the 2026-10-27 row (1) and Row 41 (s) that `family_memorial.heading` / `.photo_alt_fallback` now also appear in the app beside the dead
+  member's name. ⛔ NOT written (landing-time only, AC11): Row 41 (r), Rows 73 (f) / 74 (j), the 11b-5b-landing item, RD9.
 
 ### File List
+
+NEW: `apps/api/src/modules/memorial/members-app.ts` · `apps/api/tests/integration/memorial/members-app.spec.ts` ·
+`apps/mobile/components/drive-detail/DriveFamilyMemorial.tsx` · `apps/mobile/components/drive-detail/useMemberDriveMemorialQuery.ts` ·
+`apps/mobile/tests/unit/drive-family-memorial-render.test.ts` · `packages/api-client/tests/member-drive-memorial-client.test.ts` ·
+`packages/contracts/src/memorial/members-app.ts` · `packages/contracts/tests/memorial-members-app.test.ts` ·
+`packages/domain/tests/integration/memorial/members-app-read.spec.ts` · `packages/domain/tests/memorial/memorial-members-app-flag.test.ts`.
+UPDATE: `apps/api/src/modules/memorial/routes.ts` · `apps/api/src/modules/public-pages/memorial-public-read.ts` ·
+`apps/api/tests/integration/memorial/memorial-gates.spec.ts` · `apps/mobile/components/drive-detail/MemberDriveDetail.tsx` ·
+`apps/mobile/lib/member-api.ts` · `apps/mobile/tests/unit/family13-11b-scan.test.ts` · `apps/mobile/tests/unit/memorial-source-pins.test.ts` ·
+`apps/public/tests/member-drive-detail-field-floor.test.ts` · `friction-budget.md` · `microcopy.yaml` · `openapi/v1.yaml` ·
+`packages/api-client/src/index.ts` · `packages/contracts/public-pages/public-vs-private-matrix.yaml` · `packages/contracts/scripts/emit-openapi.ts` ·
+`packages/contracts/src/memorial/index.ts` · `packages/domain/src/memorial/authorisation-copy.ts` · `packages/domain/src/memorial/public-read.ts` ·
+`packages/domain/src/pool/member-drive-detail.ts` (a comment) · `packages/domain/tests/memorial/kinship-purpose-pin.test.ts`.
+RECORDS: `.decision-log.md` (`-617`, `4673a9ab`; dated notes 11–14, `6338a72f`) · this story file · `_bmad-output/implementation-artifacts/sprint-status.yaml` ·
+`_bmad-output/implementation-artifacts/deferred-work.md` (`11b.5c-V2-D1`, `-V2-D2`, `-DEV-D1`) · `docs/tone-review-checklist.md` (the 2026-12-20 notice row) ·
+`_bmad-output/research/epic-11b-validation-gates-evidence/emulator/11b5c-01…08-*.png` (8 screenshots).
 
 ## Change Log
 
@@ -606,3 +702,4 @@ it must leave OPEN and the family-13 scan that will now include `DriveFamilyMemo
 | 2026-12-19 | 1.1 | Validated (`bmad-create-story validate 11b.5c`, BigDev: "all"; four read-only traces at `e47e1242`). MC5 re-ranked to (b) — the publication switch keeps the app in step with the public page (`-432` R1 A); (a) now needs a Panel question; the `-160` cl.4(e) quote corrected and `-155` cl.3 / `-159` D3 added. MC10 (audit — a named departure from MA11) added; MC4 (a-rate) limit added. MC1/MC4 carry a status table: read route switch-off ⇒ `200 null`, not-visible ⇒ `404 memorial.not_found`, every hidden memorial ⇒ the same `200 null`; photo route 401 / 400 / one empty 404; KMS outage ⇒ 500 with `withKmsOutageClassification`. NUL guard in both handlers. Task 3.2 returns `null` (⇒ 404) or `{poolId, version|null}`. v1–v3 legs seeded by the service-pool column rewrite; leg (iv) needs `approved_with_omissions`; leg (x) the Trust-withdraw fallback; leg (xi) the switches; the ICC leg made non-vacuous. Placement: between the name `Text` and the fact-summary block (the header `YStack` holds both); the query called at the top of `MemberDriveDetail`; bare `accessible` on the `Image`; a re-keyed retry. Floor test via a second map + `.unwrap().shape`; matrix descriptions too; a new render-test file; source-pin, a11y non-vacuity and microcopy `code_globs` legs; `openapi/v1.yaml`, `pii:check`, `friction:check` + a friction-budget disposition in the gate. STOP 3 rewritten to a since-baseline diff (the old grep hit 38 entries); STOP 1 widened. AC11 names the device legs that apply to an RN screen. Not covered: app-only removal. Cite fixes. Then a review of this pass's own patch (1 HIGH / 5 MEDIUM / 8 LOW, all applied): MC5's §0 line no longer rests on "it only shows less" (template §0 gives narrowing to the Panel) — (b) applies `-160` cl.4(e) + `-432` R1 A as written, and if `-155` cl.3 is read as confining the switch, (b) is built and the reading goes to the Panel; `-159` marked author-committed; AC9's chained `===` split into two expects; leg (xi) given a before-flip control and a seeding route; AC6's comments name v1–v3 as a ruled limit; duplicate `kinship-removal.spec.ts` paths qualified; 429 + `max: 10` on the photo route; switch-off-after-session order stated; seeding order for (iv)/(x); OpenAPI response lists. Row stays ready-for-dev; ledger `2026-12-19s`. |
 | 2026-12-19 | 1.2 | Task 0.2: BigDev answered MC1–MC10, every recommendation chosen (MC5 (b) read as applying `-160` cl.4(e) + `-432` R1 A as written ⇒ ⛔ no Panel question; MC4 (a-rate) 10/min on the photo route; MC10 (a) no audit line). Answers recorded verbatim under the Build-decisions heading. Task 0.1 (fetch, STOPs, numbers, Niyamavali re-run) and Task 1 (the author-commit entry, `-617` or next free) remain the dev's. Ledger `2026-12-19t`. |
 | 2026-12-19 | 1.3 | Task 0.1 run, all STOPs clean (`origin/main` unmoved at `e47e1242`); Task 1: Decision `2026-12-19-617` committed ALONE as `4673a9ab`. Next: Task 2 (the registry flag). Ledger `2026-12-19u`. |
+| 2026-12-20 | 1.4 | Dev (`bmad-dev-story 11b.5c`): Tasks 2–9 built and recorded. Second validation (`bmad-create-story validate 11b.5c` over story + code; four verifiers; 15 consolidated findings, ALL applied — the photo's `?v=` version marker (`-617` dated notes 11–14, `6338a72f`), 17 new test legs, story corrections incl. MC1/MC4's unreachable 400, AC11's device legs, Task 8's version-replacement check). Code `fba555e0`. `ci:local` 44 / 44 on the first run. Emulator pass: legs 1–4 PASS, font 2.0 PARTIAL (Hindi headings clipped — `11b.5c-DEV-D1`), TalkBack not run (`-568`). Numbers re-taken: next decision `-619`. Row in-progress → review; ledger `2026-12-20a`. |

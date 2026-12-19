@@ -407,6 +407,10 @@ scope:
     - apps/mobile/lib/memorial-api.ts
     - apps/mobile/lib/use-memorial-send.ts
     - packages/domain/src/memorial/authorisation-copy.ts
+    # ⭐ Story 11b.5c (AC10) — the family memorial on the members' app drive screen, BY NAME (the 11b.4 AC14 posture: vocabulary,
+    # tone and colour-literal rules). `MemberDriveDetail.tsx` stays out of scope, as before (it only mounts the section).
+    - apps/mobile/components/drive-detail/DriveFamilyMemorial.tsx
+    - apps/mobile/components/drive-detail/useMemberDriveMemorialQuery.ts
     # Story 12.3 (`2026-12-01-538` QE14, QE22; AC12) — the member's partner offers: the shelf, the card, the withdraw control, the
     # three screens and the client. Colour literals are gated here too (tokens only — C5 / I12).
     - apps/mobile/components/offer-shelf/*.tsx

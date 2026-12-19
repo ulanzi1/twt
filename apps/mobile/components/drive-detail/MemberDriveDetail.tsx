@@ -38,7 +38,7 @@
 // `accessible` ⛔ NOWHERE ⇒ it is a plain RN `View`, and an RN `View` is ⛔ not an accessibility element
 // unless it says so. ⛔ Do ⛔ not assume `Pressable` semantics.
 
-import type { MemberDriveDetailResponse } from '@twt/contracts'
+import type { MemberDriveDetailResponse, MemberDriveMemorialResponse } from '@twt/contracts'
 import { NOMINEE_BANK_DECRYPT_FAILED_SENTINEL } from '@twt/contracts'
 import { formatCount, formatSahyogContributedAmount, formatSahyogTargetAmount } from '@twt/i18n'
 import { useLocale, useT } from '@twt/i18n/react'
@@ -58,7 +58,9 @@ import {
   selectMessageBlockTableColumns,
   selectZeroDayLine,
 } from './format'
+import { DriveFamilyMemorial } from './DriveFamilyMemorial'
 import { useMemberDriveDetailQuery } from './useMemberDriveDetailQuery'
+import { useMemberDriveMemorialQuery } from './useMemberDriveMemorialQuery'
 
 /** This surface's OWN chrome copy. ⛔ The shared Sahyog vocabulary is ⛔ NOT here — see `SHARED_NS`. */
 const NS = { namespace: 'member-drive-detail' } as const
@@ -111,6 +113,12 @@ export function MemberDriveDetail({ driveToken }: { driveToken: string | undefin
   const { locale } = useLocale()
   const router = useRouter()
   const { data, isLoading, isError, error, refetch } = useMemberDriveDetailQuery(driveToken)
+  // Story 11b.5c (MC7) — the family memorial, requested TOGETHER with the detail (⛔ not a waterfall behind it). Its loading, error,
+  // 404 and `null` all render nothing, and ⛔ none of them ever reaches the detail's own states below.
+  const memorialQuery = useMemberDriveMemorialQuery(driveToken)
+  const familyMemorial = memorialQuery.data?.familyMemorial ?? null
+  const photoVersion = memorialQuery.data?.photoVersion ?? null
+  const refetchMemorial = memorialQuery.refetch
 
   const handleRetry = useCallback(() => {
     // ⚠ `refetch()` returns a promise that REJECTS on failure; a bare `void` would leave an unhandled
@@ -118,12 +126,14 @@ export function MemberDriveDetail({ driveToken }: { driveToken: string | undefin
     // try/catch and fail QUIETLY — the error state is already on screen.
     void (async () => {
       try {
-        await refetch()
+        // Story 11b.5c — the memorial is refetched too: on a bad network both failed, and a Retry that brought back only the drive
+        // would leave the memorial missing until the screen is opened again. Its own failure stays silent (MC7).
+        await Promise.allSettled([refetch(), refetchMemorial()])
       } catch {
         // Already rendering an error state; ⛔ never a red box.
       }
     })()
-  }, [refetch])
+  }, [refetch, refetchMemorial])
 
   const handleBack = useCallback(() => {
     // ⚠⛔⛔ **`router.back()` ALONE IS A **NO-OP** ON A COLD-START DEEP LINK** (review finding,
@@ -239,16 +249,32 @@ export function MemberDriveDetail({ driveToken }: { driveToken: string | undefin
     )
   }
 
-  return <DriveDetailBody detail={data} t={t} locale={locale} onBack={handleBack} />
+  return (
+    <DriveDetailBody
+      detail={data}
+      driveToken={driveToken}
+      familyMemorial={familyMemorial}
+      photoVersion={photoVersion}
+      t={t}
+      locale={locale}
+      onBack={handleBack}
+    />
+  )
 }
 
 function DriveDetailBody({
   detail,
+  driveToken,
+  familyMemorial,
+  photoVersion,
   t,
   locale,
   onBack,
 }: {
   detail: MemberDriveDetailResponse
+  driveToken: string
+  familyMemorial: MemberDriveMemorialResponse['familyMemorial']
+  photoVersion: MemberDriveMemorialResponse['photoVersion']
   t: ReturnType<typeof useT>
   locale: 'en' | 'hi'
   onBack: () => void
@@ -402,6 +428,10 @@ function DriveDetailBody({
                 here: the API resolves it to `null` (AC11), so this same fallback carries it. */}
             {detail.deceasedMemberName ?? detail.poolLetterCode}
           </Text>
+
+          {/* ⭐ Story 11b.5c (MC6, `-432` R1 A — "beside the member's name") — the family memorial, directly under the name and
+              ⛔ never inside the announced fact block below (its one label would swallow the photo and the words). */}
+          <DriveFamilyMemorial familyMemorial={familyMemorial} photoVersion={photoVersion} driveToken={driveToken} />
 
           {/* ⭐ The whole fact block announces ONCE, from the strings rendered below it. ⚠ It wraps
               ⛔ NO controls — the back button above and the public-page link below are both SIBLINGS

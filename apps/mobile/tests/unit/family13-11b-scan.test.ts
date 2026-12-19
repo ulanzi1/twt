@@ -62,6 +62,14 @@ describe('Story 11b.8 — family 13 (a)(b) over the Epic 11b member surfaces + t
     }
   })
 
+  it('Story 11b.5c — the scan reaches `DriveFamilyMemorial.tsx` and sees its labelled photo (the `Image` — the headings and paragraphs carry no label)', () => {
+    const f = sources().find((s) => s.file === 'components/drive-detail/DriveFamilyMemorial.tsx')
+    expect(f).toBeDefined()
+    const labelled = labelledElements(f!.source)
+    expect(labelled.length).toBeGreaterThanOrEqual(1)
+    expect(labelled.some((e) => e.accessible)).toBe(true)
+  })
+
   it.each(sources().map((f) => [f.file, f.source] as const))('13 (a) — %s: no labelled plain view without `accessible`', (_file, source) => {
     expect(unannounced(source)).toEqual([])
   })

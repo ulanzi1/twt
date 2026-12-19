@@ -1357,7 +1357,8 @@ surfaces:
           reason, ⛔ not even the position of a cut reaches the wire. ⚠ The words MAY name the member
           (`-411` item 2, PQ2 A) though the page's own name field (`deceased_member_name`) stays behind
           its clause gate. ⛔ Never in `<head>`, Open Graph, a share card or a sitemap (the permission
-          names ONE place). Dark until launch-gate Row 41 closes (`MEMORIAL_AUTHORSHIP_ENABLED`).
+          names ONE place — ⚠ amended 2026-12-19, Story 11b.5c: one PUBLIC place; v4's permission also names members in the app,
+          shown on the members' app drive screen, `-432` R1 A). Dark until launch-gate Row 41 closes (`MEMORIAL_AUTHORSHIP_ENABLED`).
         tier1_public_exception:
           decision: '2026-10-23-391 item 2'
           rationale: >-
@@ -1366,10 +1367,10 @@ surfaces:
             AT SENDING (`2026-08-28-162` cl.3 — family-owned material is authorised at the point of
             submission), recorded on every submission row; the page READS it and ⛔ never asks again.
           scope: >-
-            ⛔ `sahyog-vivran` ONLY — the permission text names *"this member's Sahyog Vivran page,
-            which anyone with its link can read"* ⇒ ⛔ not In Memoriam (11b.6), ⛔ not `/sahyog`, ⛔ not
-            the member app's drive detail. Taken down at the nominee's request it leaves ⛔ no trace
-            (`-393` M1).
+            ⛔ `sahyog-vivran` ONLY among public surfaces — the permission text names *"this member's Sahyog Vivran page,
+            which anyone with its link can read"* ⇒ ⛔ not In Memoriam (11b.6), ⛔ not `/sahyog`. (2026-12-19, Story 11b.5c) ⭐ ALSO the members' app drive screen, beside the dead member's name — `2026-10-31-428` item 1 (the rider) and `2026-10-31-432` R1 A: for memorials sent under a permission that names the app (v4+) ONLY, the SAME version, kept in step (the same per-Pariwar publication switch); a native screen, ⛔ not a public web surface, so it adds ⛔ no surface to this matrix.
+            (Until 2026-12-19 this read *"⛔ not the member app's drive detail"* — superseded by `-428`'s rider as `-432` R1 A
+            read it.) Taken down at the nominee's request it leaves ⛔ no trace on either (`-393` M1).
       - id: family_memorial_photo
         tier: public
         pii_tier: 1
@@ -1377,15 +1378,17 @@ surfaces:
           ⭐ The family's photo of the member, if one was sent and the Trust did ⛔ not leave it out —
           served by its OWN route (`/sahyog-vivran/[driveToken]/memorial-photo`), re-encoded without
           metadata and re-checked on every uncached request (MP4 / MP5), ⛔ never a signed URL in the
-          page and ⛔ never the stored object key.
+          page and ⛔ never the stored object key. (2026-12-19, Story 11b.5c) The members' app serves the SAME re-encoded variant
+          on its own member route (`/api/v1/member/drive-detail/[driveToken]/memorial-photo`, `Cache-Control: private`) — v4+
+          memorials only (`-432` R1 A); ⛔ never the stored object.
         tier1_public_exception:
           decision: '2026-10-23-391 item 2'
           rationale: >-
             ⭐ The same ruling as the words (`2026-10-23-391` item 2): *"The words and photo appear on
             the public page, as the Trust approved them."*
           scope: >-
-            ⛔ `sahyog-vivran` ONLY (and its photo route). ⛔ Never in `og:image` or any link preview —
-            a preview copies the photo to another company's servers.
+            ⛔ `sahyog-vivran` ONLY among public surfaces (and its photo route). (2026-12-19, Story 11b.5c) ⭐ ALSO the members' app drive screen, beside the dead member's name — `2026-10-31-428` item 1 (the rider) and `2026-10-31-432` R1 A: for memorials sent under a permission that names the app (v4+) ONLY, the SAME version, kept in step (the same per-Pariwar publication switch); a native screen, ⛔ not a public web surface, so it adds ⛔ no surface to this matrix. ⛔ Never in `og:image`
+            or any link preview — a preview copies the photo to another company's servers.
       - id: family_memorial_photo_alt_text
         tier: public
         pii_tier: 1
@@ -1401,7 +1404,7 @@ surfaces:
             Trustee-ratified) — *"The description appears with the photo, as the Trust approved it —
             it is the family's own words about their photo."*
           scope: >-
-            ⛔ `sahyog-vivran` ONLY, ⛔ only with a photo that is shown.
+            ⛔ `sahyog-vivran` ONLY among public surfaces, ⛔ only with a photo that is shown. (2026-12-19, Story 11b.5c) ⭐ ALSO the members' app drive screen, beside the dead member's name — `2026-10-31-428` item 1 (the rider) and `2026-10-31-432` R1 A: for memorials sent under a permission that names the app (v4+) ONLY, the SAME version, kept in step (the same per-Pariwar publication switch); a native screen, ⛔ not a public web surface, so it adds ⛔ no surface to this matrix.
       # ── ⭐⭐ STORY 11b.5a — THE FAMILY LIST (`2026-10-31-428` item 1, Trustee-ratified) ─────────────────────────────────
       # ⭐ Declared in the SAME COMMIT as its `RULED_TIER1_PUBLIC_EXCEPTIONS` pair. A DECLARATION, ⛔ an escalation: a field declared
       # for the first time has ⛔ no honest `from` tier ⇒ `escalation_count` is UNCHANGED.
@@ -1424,8 +1427,9 @@ surfaces:
             listed on the guardian's declaration you ruled; every adult listed has agreed, on the same declaration. … The list
             is used for nothing else."* With the rider *"member also sees the memorial page"* (the member app — row 11b-5c).
           scope: >-
-            ⛔ `sahyog-vivran` ONLY (until row 11b-5c adds the members' app surface, under the same ruling), ⛔ only inside a
-            shown memorial; ⛔ not In Memoriam (Story 11b.6), ⛔ not any other surface; used for NOTHING else (the AC10 source pin).
+            ⛔ `sahyog-vivran` ONLY among public surfaces, ⛔ only inside a shown memorial. (2026-12-19, Story 11b.5c) ⭐ ALSO the members' app drive screen, beside the dead member's name — `2026-10-31-428` item 1 (the rider) and `2026-10-31-432` R1 A: for memorials sent under a permission that names the app (v4+) ONLY, the SAME version, kept in step (the same per-Pariwar publication switch); a native screen, ⛔ not a public web surface, so it adds ⛔ no surface to this matrix. (Until
+            2026-12-19 this read *"(until row 11b-5c adds the members' app surface, under the same ruling)"*; row 11b-5c has.) ⛔ Not
+            In Memoriam (Story 11b.6), ⛔ not any other surface; used for NOTHING else (the AC10 source pin).
 
 # ── The escalation ledger (AC8) ──────────────────────────────────────────────
 # One entry per visibility ESCALATION (a field moving toward `public`), each

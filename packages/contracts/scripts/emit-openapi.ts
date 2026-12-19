@@ -5485,6 +5485,60 @@ registry.registerPath({
     404: { description: 'Not found (empty body)' },
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
+// ── Story 11b.5c — the family memorial on the MEMBERS' APP drive screen (`2026-10-31-432` R1 A; MC1 / MC4 of `2026-12-19-617`) ──
+// Two sub-resources of the drive-detail address, member-session gated. The memorial is the SAME version the public page shows,
+// only when its permission names the members' app (v4+); the photo is the SAME metadata-free variant, served privately.
+const {
+  MemberDriveMemorialParams: MemberDriveMemorialParamsSchema,
+  MemberDriveMemorialPhotoQuery: MemberDriveMemorialPhotoQuerySchema,
+  MemberDriveMemorialResponse: MemberDriveMemorialResponseSchema,
+} = await import('../src/memorial/index.js');
+const MemberDriveMemorialComponent = MemberDriveMemorialResponseSchema.openapi('MemberDriveMemorialResponse');
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/member/drive-detail/{driveToken}/memorial',
+  summary: "The family memorial on the member's view of ONE drive",
+  description:
+    "Returns the family memorial (the words, the photo's description, the family list) exactly as the public Sahyog Vivran page " +
+    'shows it for the same drive — the same version, the Trust’s omissions and the helpline’s removals applied — but ONLY when that ' +
+    'version was sent under a permission that names the members’ app (Decision 2026-10-31-432 R1 A: memorials sent earlier never ' +
+    'appear in the app). `familyMemorial` is null, with identical bytes, for every hidden case: the memorial switch off, no shown ' +
+    'version, an earlier permission, the Pariwar’s publication switch off, a take-down, an erased member, a stored list that cannot ' +
+    'be read, nothing left to show (`photoVersion` is then null too). `photoVersion` is an opaque marker of the photo shown, which ' +
+    'the app adds to the photo address so a phone never redraws an earlier version\u2019s photo. A drive that is not visible to this member (an unknown token, a drive not yet open, another ' +
+    'Pariwar’s drive) is the same 404 the drive detail answers. No audit line is written per view (the content is what the public ' +
+    'page shows); each Tier-1 decrypt still writes its key-service line. Requires a member session.',
+  tags: ['memorial'],
+  request: { params: MemberDriveMemorialParamsSchema },
+  responses: {
+    200: { description: 'The memorial, or null', content: jsonOf(MemberDriveMemorialComponent) },
+    // ⚠ ⛔ No 400: a token over 100 characters never matches the route (Fastify's `maxParamLength`) — the router's own 404.
+    401: errorResponse('Authentication required'),
+    404: errorResponse('No such drive for this address and caller — indistinguishable from a wrong token, a non-visible drive, or another Pariwar’s drive (a token over 100 characters is the router’s own 404)'),
+    500: errorResponse('The memorial could not be resolved (for example the key service is unavailable) — never a partial memorial'),
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/member/drive-detail/{driveToken}/memorial-photo',
+  summary: "The family memorial's photo on the member's view of ONE drive",
+  description:
+    'The photo of the version the public page shows, only when the Trust kept it AND that version names the members’ app, ' +
+    're-encoded as one JPEG (≤ 960 × 1200, sRGB, every metadata segment removed) — the same bytes the public photo route serves. ' +
+    '`Cache-Control: private, max-age=300`. Limited to 10 requests a minute per member. Every refusal other than a missing session or ' +
+    'the rate limit — the switch off, the publication switch off, an unknown or non-visible drive, another ' +
+    'Pariwar, an earlier permission, no shown memorial, the photo left out, an erased member, a missing object, a storage fault, an ' +
+    'image that cannot be re-encoded — is the same empty 404. The route decrypts nothing. Requires a member session.',
+  tags: ['memorial'],
+  request: { params: MemberDriveMemorialParamsSchema, query: MemberDriveMemorialPhotoQuerySchema },
+  responses: {
+    200: { description: 'The photo', content: { 'image/jpeg': { schema: { type: 'string', format: 'binary' } } } },
+    400: errorResponse('Invalid query — `v` that is not the 16-hex version marker, or any other query parameter (`v` itself is ignored)'),
+    401: errorResponse('Authentication required'),
+    404: { description: 'Not found (empty body; a token over 100 characters is the router’s own JSON 404)' },
+    429: errorResponse('Too many requests — 10 a minute per member'),
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
 const takedownPariwar = z.object({ pariwarId: z.string().uuid() });
 registry.registerPath({
   method: 'get',

@@ -19,7 +19,12 @@
 // cl.3 is Trustee-scoped by `2026-09-04-195` **cl.1** to the **drive data class** and the six 11b
 // split stories. ⛔ It is ⛔ NOT a universal invariant and must ⛔ not be generalised from this file.
 
-import { MemberDriveDetailResponse, MemberDriveNomineeAccountView } from '@twt/contracts';
+import {
+  MemberDriveDetailResponse,
+  MemberDriveMemorialResponse,
+  MemberDriveNomineeAccountView,
+  PublicSahyogVivranFamilyMemorial,
+} from '@twt/contracts';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -75,14 +80,42 @@ const MEMBER_COUNTERPART: Record<string, readonly string[]> = {
   nominee_account_holder_name: ['nomineeName', 'nomineeAccounts'],
   // ⭐⭐ Story 11b.5a (2026-10-31) — THE FAMILY MEMORIAL IS OWED TO MEMBERS: `2026-10-31-428` (Trustee-ratified, the PQ1 rider —
   // *"member also sees the memorial page"*; read by `2026-10-31-432` R1 A as the members' app showing the memorial itself, v4+
-  // memorials only) supersedes `-412` §3 item 3 in part ⇒ the four memorial ids are ⛔ no longer a data-class exclusion; they are
-  // DECLARED GAPS, OWED BY ROW `11b-5c-member-app-shows-the-memorial`, which closes them. ⛔ Never cite `-411` item 7 for them any
+  // memorials only) supersedes `-412` §3 item 3 in part ⇒ the four memorial ids are ⛔ no longer a data-class exclusion; they were
+  // DECLARED GAPS here (`[]` rows), OWED BY ROW `11b-5c-member-app-shows-the-memorial`. ⛔ Never cite `-411` item 7 for them any
   // more (it stands — it did ⛔ not REQUIRE the memorial here; the Panel now directs it here).
-  family_memorial_words: [],
-  family_memorial_photo: [],
-  family_memorial_photo_alt_text: [],
-  family_memorial_kinship: [],
+  // ⭐ 2026-12-19 (Story 11b.5c, `-432` R1 A; `2026-12-19-617` MC1): the gaps are CLOSED by row 11b-5c — the members' app carries the
+  // memorial on its OWN route (`MemberDriveMemorialResponse`, ⛔ not a field on this `.strict()` response) ⇒ the four rows moved to
+  // `MEMBER_MEMORIAL_COUNTERPART` below, which is checked against THAT contract.
 };
+
+/**
+ * ⭐⭐ Story 11b.5c (2026-12-19; `2026-10-31-432` R1 A; `2026-12-19-617` MC1) — the four family-memorial ids, satisfied by the
+ * members' app's OWN memorial route (`GET /api/v1/member/drive-detail/:driveToken/memorial`), whose response is a SECOND contract:
+ * the drive detail is `.strict()`, so the memorial is ⛔ not a field on it. Keys are paths into
+ * `MemberDriveMemorialResponse.shape.familyMemorial` (a dotted path reaches a nested key: `photo.altText`).
+ * ⚠ WHAT THIS PROVES, AND WHAT IT DOES ⛔ NOT: the member WIRE carries the four fields, with the SAME schema object the public page
+ * uses (schema identity, below). It does ⛔ not prove that every memorial the public page shows reaches members: memorials sent
+ * under v1–v3 are public-only BY RULING (`-432` R1 A — *"memorials sent earlier … never appear in the app"*) — a RULED limit, named
+ * here, ⛔ not a gap.
+ */
+const MEMBER_MEMORIAL_COUNTERPART: Record<string, readonly string[]> = {
+  family_memorial_words: ['words'],
+  family_memorial_photo: ['photo'],
+  family_memorial_photo_alt_text: ['photo.altText'],
+  family_memorial_kinship: ['kinship'],
+};
+
+/** The member memorial value's own (nested) schema — `.unwrap()` because `familyMemorial` is nullable. */
+const MEMBER_MEMORIAL_SHAPE = MemberDriveMemorialResponse.shape.familyMemorial.unwrap().shape;
+/** Does `path` (dotted) name a key of the member memorial value? */
+function memberMemorialHasPath(path: string): boolean {
+  const [head, ...rest] = path.split('.');
+  if (head === undefined || !(head in MEMBER_MEMORIAL_SHAPE)) return false;
+  if (rest.length === 0) return true;
+  // Only `photo.altText` today: `photo` is a nullable object.
+  if (head !== 'photo' || rest.length !== 1) return false;
+  return rest[0]! in MEMBER_MEMORIAL_SHAPE.photo.unwrap().shape;
+}
 
 /**
  * ⭐⭐ Story 11b.4a — THE FAMILY'S MEMORIAL WAS RULED A DIFFERENT DATA CLASS, and the floor did ⛔ not reach it: `2026-10-27-411`
@@ -94,10 +127,13 @@ const MEMBER_COUNTERPART: Record<string, readonly string[]> = {
  * four memorial ids are ⛔ NO LONGER an exclusion: they are DECLARED GAPS (the `[]` rows above, owed by row `11b-5c`), and
  * `declaredGaps` is an exact set of SEVEN (the three appeal-lineage ids + the four memorial ids).** The ids are still spread into
  * the floor (so a memorial id can ⛔ not escape it silently); {@link DATA_CLASS_EXCLUDED} below is kept EMPTY.
+ * ⭐ 2026-12-19 (Story 11b.5c, `-432` R1 A): the four memorial gaps are CLOSED by row 11b-5c (`MEMBER_MEMORIAL_COUNTERPART`) ⇒
+ * `declaredGaps` is the three appeal-lineage ids again.
  */
 // ⭐ 2026-10-31: `-428` supersedes `-412` §3 item 3 — ⛔ no longer a data-class exclusion; a GAP owed by 11b-5c (Story 11b.5a,
 // Task 7.2). The map is kept EMPTY (⛔ deleted) so the floor's arithmetic below still reads "public minus the exclusions", and a
 // future ruled exclusion has its place.
+// ⭐ 2026-12-19 (Story 11b.5c): that gap is CLOSED — see `MEMBER_MEMORIAL_COUNTERPART`.
 const DATA_CLASS_EXCLUDED: Readonly<Record<string, string>> = {};
 
 /** The public DETAIL floor, READ FROM THE LIVE MAPS. `null` entries are selectors/containers, ⛔ not fields. */
@@ -105,7 +141,7 @@ const PUBLIC_DETAIL_FIELD_IDS: string[] = [
   ...Object.values(SAHYOG_VIVRAN_FIELD_IDS),
   ...Object.values(SAHYOG_VIVRAN_NOMINEE_ACCOUNT_FIELD_IDS),
   // ⭐ Story 11b.4a — spread IN, so a memorial id can ⛔ never escape this test. Since 2026-10-31 (`-428`) none is excluded: the four
-  // are declared GAPS in `MEMBER_COUNTERPART` (owed by row 11b-5c), and `DATA_CLASS_EXCLUDED` is empty.
+  // were declared GAPS (owed by row 11b-5c); since 2026-12-19 (Story 11b.5c) they are satisfied by `MEMBER_MEMORIAL_COUNTERPART`.
   ...Object.values(SAHYOG_VIVRAN_FAMILY_MEMORIAL_FIELD_IDS),
 ].filter((id): id is string => id !== null);
 
@@ -141,7 +177,8 @@ describe('⭐⭐ Story 11b.17 AC2 — the member drive DETAIL meets the PUBLIC S
   });
 
   it('⭐⭐ EVERY public DETAIL field id has a DECLARED member counterpart — ⛔ no id may be unmapped', () => {
-    const unmapped = FLOOR_FIELD_IDS.filter((id) => MEMBER_COUNTERPART[id] === undefined);
+    // Story 11b.5c — either map satisfies an id (the drive detail, or the members' app memorial route).
+    const unmapped = FLOOR_FIELD_IDS.filter((id) => MEMBER_COUNTERPART[id] === undefined && MEMBER_MEMORIAL_COUNTERPART[id] === undefined);
     expect(
       unmapped,
       'the public Sahyog Vivran page grew field id(s) with ⛔ no member counterpart — the member now ' +
@@ -159,13 +196,19 @@ describe('⭐⭐ Story 11b.17 AC2 — the member drive DETAIL meets the PUBLIC S
         if (!MEMBER_KEYS.has(key)) missing.push(`${publicId} → ${key}`);
       }
     }
+    // Story 11b.5c — the memorial ids against the members' app memorial contract (nested paths).
+    for (const [publicId, keys] of Object.entries(MEMBER_MEMORIAL_COUNTERPART)) {
+      for (const key of keys) {
+        if (!memberMemorialHasPath(key)) missing.push(`${publicId} → familyMemorial.${key}`);
+      }
+    }
     expect(missing, `member contract is missing declared counterpart key(s): ${missing.join(', ')}`).toEqual([]);
   });
 
   it('⛔ the mapping declares ⛔ no counterpart for an id the public DETAIL does NOT have', () => {
     // ⭐ The converse guard. A stale row would silently keep a REMOVED public field alive as a member
     // obligation, and the next author would carry a floor the Panel had already lowered.
-    const stale = Object.keys(MEMBER_COUNTERPART).filter(
+    const stale = [...Object.keys(MEMBER_COUNTERPART), ...Object.keys(MEMBER_MEMORIAL_COUNTERPART)].filter(
       (id) => !FLOOR_FIELD_IDS.includes(id),
     );
     expect(stale, `MEMBER_COUNTERPART names id(s) the public detail no longer renders: ${stale.join(', ')}`).toEqual([]);
@@ -272,6 +315,7 @@ describe('⭐⭐ Story 11b.17 AC2 — the member drive DETAIL meets the PUBLIC S
     }
     // ⭐ AND THE GAP IS BOUNDED: it is these ids and ⛔ no others. ⚠ One more appearing with an empty counterpart would mean a later
     // author widened the gap silently. Story 11b.5a: 3 → 7 — the four memorial ids, owed by row 11b-5c (`2026-10-31-428`).
+    // Story 11b.5c (2026-12-19, `-432` R1 A): 7 → 3 — row 11b-5c closed the four memorial gaps (`MEMBER_MEMORIAL_COUNTERPART`).
     const declaredGaps = Object.entries(MEMBER_COUNTERPART)
       .filter(([, keys]) => keys.length === 0)
       .map(([id]) => id)
@@ -280,23 +324,31 @@ describe('⭐⭐ Story 11b.17 AC2 — the member drive DETAIL meets the PUBLIC S
       'appeal_disposition_category',
       'appeal_reversal_at',
       'appeal_reversal_stage',
-      'family_memorial_kinship',
-      'family_memorial_photo',
-      'family_memorial_photo_alt_text',
-      'family_memorial_words',
     ]);
   });
 
   // ⚠ REWRITTEN 2026-10-31 (Story 11b.5a, Task 7.2): this test pinned the memorial as a RULED DATA-CLASS EXCLUSION (`-411` item 7 —
   // "exactly three ids, spread in, subtracted by name"). `2026-10-31-428` (Trustee-ratified) superseded `-412` §3 item 3: the memorial
-  // is OWED to members, so the four ids are declared GAPS owed by row 11b-5c, and ⛔ none is excluded.
-  it('⭐⭐ Story 11b.5a — the family memorial is OWED to members (`2026-10-31-428`): all FOUR ids are declared GAPS owed by row 11b-5c, ⛔ none excluded', () => {
+  // is OWED to members, so the four ids became declared GAPS owed by row 11b-5c, and ⛔ none is excluded.
+  // ⚠ REPLACED 2026-12-19 (Story 11b.5c, `-432` R1 A): the 11b.5a test asserted *"all FOUR ids are declared GAPS owed by row 11b-5c"*
+  // (each an EMPTY row in `MEMBER_COUNTERPART`). Row 11b-5c closes them: each now has a NON-EMPTY counterpart on the members' app
+  // memorial route, whose value IS the public page's schema object.
+  it('⭐⭐ Story 11b.5c — the family memorial reaches members (`-432` R1 A): all FOUR ids have a counterpart on the memorial route, the SAME schema object as the public page; ⛔ none excluded', () => {
     const memorialIds = Object.values(SAHYOG_VIVRAN_FAMILY_MEMORIAL_FIELD_IDS).filter((id): id is string => id !== null).sort();
     // ⭐ Non-vacuity: the four ids ARE in the public detail set (spread from the live element map) …
     expect(memorialIds).toEqual(['family_memorial_kinship', 'family_memorial_photo', 'family_memorial_photo_alt_text', 'family_memorial_words']);
     for (const id of memorialIds) expect(PUBLIC_DETAIL_FIELD_IDS).toContain(id);
-    // … each is a declared gap (an EMPTY counterpart — 11b-5c fills it) …
-    for (const id of memorialIds) expect(MEMBER_COUNTERPART[id], id).toEqual([]);
+    // … each has a NON-EMPTY counterpart on the memorial route, every path real …
+    for (const id of memorialIds) {
+      const keys = MEMBER_MEMORIAL_COUNTERPART[id];
+      expect(keys, id).toBeDefined();
+      expect(keys!.length, id).toBeGreaterThan(0);
+      for (const key of keys!) expect(memberMemorialHasPath(key), `${id} → ${key}`).toBe(true);
+      // … and ⛔ none is still a (now stale) row of the drive-detail map.
+      expect(MEMBER_COUNTERPART[id], id).toBeUndefined();
+    }
+    // … kept in step BY CONSTRUCTION: the member value IS the public schema object (⛔ never a copy that could drift).
+    expect(MemberDriveMemorialResponse.shape.familyMemorial.unwrap()).toBe(PublicSahyogVivranFamilyMemorial);
     // … ⛔ none is excluded, and ⛔ nothing else is: the floor IS the public detail.
     expect(Object.keys(DATA_CLASS_EXCLUDED)).toEqual([]);
     expect(PUBLIC_DETAIL_FIELD_IDS.length - FLOOR_FIELD_IDS.length).toBe(0);

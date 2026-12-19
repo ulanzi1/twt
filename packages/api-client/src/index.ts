@@ -139,6 +139,9 @@ import {
   // ⭐⭐ Story 11b.17 — the member's view of ONE drive (the per-drive detail).
   MemberDriveDetailResponse,
   type MemberDriveDetailResponse as MemberDriveDetailResult,
+  // Story 11b.5c — the family memorial on the drive screen (its OWN route + contract, MC1).
+  MemberDriveMemorialResponse,
+  type MemberDriveMemorialResponse as MemberDriveMemorialResult,
   type ContributionIntentRequest,
   type ContributionIntentResponse as ContributionIntentResult,
   type ContributionAttestRequest,
@@ -957,6 +960,22 @@ export function createMemberAuthClient(opts: MemberAuthClientOptions) {
       return call(
         `${MEMBER_HOME_BASE}/drive-detail/${encodeURIComponent(driveToken)}`,
         MemberDriveDetailResponse,
+        undefined,
+        true,
+        'GET',
+      );
+    },
+
+    /**
+     * Story 11b.5c (MC1 / MC7, `2026-10-31-432` R1 A) — the family memorial for ONE drive, shown on the drive screen beside the
+     * dead member's name. Its OWN route and contract (⛔ never a field on the drive detail, which is `.strict()`), so a fault here
+     * costs the memorial section only. `familyMemorial: null` for every hidden case (the member can ⛔ not tell them apart); a drive
+     * ⛔ not visible to this member is the one 404. The 5th `'GET'` arg is REQUIRED (`call` defaults to POST) (auth).
+     */
+    memberDriveMemorial(driveToken: string): Promise<MemberDriveMemorialResult> {
+      return call(
+        `${MEMBER_HOME_BASE}/drive-detail/${encodeURIComponent(driveToken)}/memorial`,
+        MemberDriveMemorialResponse,
         undefined,
         true,
         'GET',

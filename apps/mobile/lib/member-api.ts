@@ -12,6 +12,13 @@ import { getAccessToken } from './session'
 
 const baseUrl = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000').replace(/\/$/, '')
 
+/**
+ * Story 11b.5c (MC4 (a-app)) — the API origin, for the ONE request that does ⛔ not go through the SDK: an authenticated image
+ * (`components/drive-detail/DriveFamilyMemorial.tsx`), which RN's `Image` fetches itself with the bearer in `source.headers`.
+ * ⛔ Never `lib/public-site.ts` — that is the PUBLIC web site's origin.
+ */
+export const memberApiBaseUrl = baseUrl
+
 export const memberAuth = createMemberAuthClient({
   baseUrl,
   getAccessToken: () => getAccessToken(),

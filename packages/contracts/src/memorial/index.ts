@@ -10,3 +10,4 @@ export * from './kinship.js';
 export * from './photo-storage.js';
 export * from './dto.js';
 export * from './takedown.js';
+export * from './members-app.js';

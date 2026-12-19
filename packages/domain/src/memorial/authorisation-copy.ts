@@ -59,6 +59,12 @@ export interface MemorialAuthorisationVersion {
    * key on THIS flag — ⛔ never on a version-id match.
    */
   readonly carriesGuardianDeclaration: boolean;
+  /**
+   * Story 11b.5c (MC2, `-432` R1 A) — the text tells the family the memorial also appears to members in the app (v4 sentence
+   * ①). v1–v3 `false`; v4 `true`. ⭐ The members' app shows a memorial ONLY when the version SHOWN carries this flag ("memorials
+   * sent earlier … never appear in the app") — ⛔ never a version-id match. REQUIRED: a later version sets it deliberately.
+   */
+  readonly namesMembersApp: boolean;
 }
 
 export const MEMORIAL_SUBMISSION_AUTHORISATION_VERSIONS: Readonly<Record<string, MemorialAuthorisationVersion>> = {
@@ -80,6 +86,7 @@ export const MEMORIAL_SUBMISSION_AUTHORISATION_VERSIONS: Readonly<Record<string,
       'फ़ोन कर सकते हैं। अक्सर एक छोटा-सा बदलाव काफ़ी होता है।',
     hiReviewed: false,
     carriesGuardianDeclaration: false,
+    namesMembersApp: false,
   },
   // v2 — SUPERSEDED by v3 (the Hindi review, 2026-10-25); kept word for word because a submission row cites its version.
   // v2 — v1 plus TWO sentences: only the nominee can ask for a take-down (R1, `-395` item 3), before the gentle close; and,
@@ -110,6 +117,7 @@ export const MEMORIAL_SUBMISSION_AUTHORISATION_VERSIONS: Readonly<Record<string,
       'कानून के विरुद्ध हो सकता है, या किसी बच्चे का नाम हो या कोई बच्चा दिखता हो।',
     hiReviewed: false,
     carriesGuardianDeclaration: false,
+    namesMembersApp: false,
   },
   // v3 — the Hindi review (BigDev, 2026-10-25: "hindi reviewed. It's fine.") accepted v2's words in both locales and changed
   // ONE sentence: v2's "The Trust will read them first." / "ट्रस्ट पहले इन्हें पढ़ेगा।" → that the Trust reads them before
@@ -142,6 +150,7 @@ export const MEMORIAL_SUBMISSION_AUTHORISATION_VERSIONS: Readonly<Record<string,
       'गलत किया, कुछ ऐसा हो जो कानून के विरुद्ध हो सकता है, या किसी बच्चे का नाम हो या कोई बच्चा दिखता हो।',
     hiReviewed: false,
     carriesGuardianDeclaration: false,
+    namesMembersApp: false,
   },
   // v4 — Story 11b.5a (see "v4's basis" above): v3 with exactly the five marked sentences of Q-copy-3 changed (① the list and
   // both places; ② a name may be left out; ③ the declaration, in place of v3's child sentence; ⑤B a named person's own name;
@@ -178,6 +187,7 @@ export const MEMORIAL_SUBMISSION_AUTHORISATION_VERSIONS: Readonly<Record<string,
       'कानून के विरुद्ध हो सकता है, या किसी ऐसे बच्चे का नाम हो या वह दिखता हो जिसके लिए यह पुष्टि लागू नहीं होती।',
     hiReviewed: false,
     carriesGuardianDeclaration: true,
+    namesMembersApp: true,
   },
 };
 
@@ -190,6 +200,14 @@ export const MEMORIAL_SUBMISSION_AUTHORISATION_COPY_VERSION = '2026-10-31.v4-pen
  */
 export function memorialVersionCarriesGuardianDeclaration(copyVersion: unknown): boolean {
   return memorialAuthorisationVersion(copyVersion)?.carriesGuardianDeclaration ?? false;
+}
+
+/**
+ * Story 11b.5c (MC2) — whether the version a recorded id names tells the family the memorial appears to members in the app
+ * (`false` for an id this registry does not know — fail closed).
+ */
+export function memorialVersionNamesMembersApp(copyVersion: unknown): boolean {
+  return memorialAuthorisationVersion(copyVersion)?.namesMembersApp ?? false;
 }
 
 /** The version a recorded id names — `undefined` for an id this registry does not know. */

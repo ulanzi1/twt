@@ -10,6 +10,8 @@
 // an outage published as a quiet omission would be edge-cached as "no memorial").
 // ⭐ Read inside the page handler's EXISTING public scope transaction (⛔ never a second one); ⛔ no advisory lock is taken, so
 // the decrypt may run inside it (the page's own deceased-name decrypt does).
+// ⭐ Story 11b.5c (MC3): the decrypt-and-compose half is `composeFamilyMemorial`, shared with the members' app drive screen
+// (`memorial/members-app.ts`), which calls it AFTER its own scope tx has closed (⛔ no connection held across the KMS calls).
 // The decrypted words ⛔ never reach a log line.
 // ⭐ Story 11b.5a (KL10 — ONE decrypt rule, the code's "Trap 4"): the family list (`kinship_ciphertext`) follows the words — a
 // sentinel, a bad envelope, unparsable JSON or a schema failure ⇒ the WHOLE memorial is `null` (⛔ never "no list but the memorial
@@ -41,7 +43,27 @@ export async function resolvePublicFamilyMemorial(
   if (!deps.config.memorialAuthorshipEnabled) return null;
   const shown = await memorial.readPublicMemorial(tx, { pariwarId: input.pariwarId, poolId: input.poolId });
   if (shown === null) return null;
+  return composeFamilyMemorial(log, shown, { pariwarIdStr: input.pariwarIdStr, encryption: input.encryption, surface: 'sahyog-vivran' });
+}
 
+/**
+ * ⭐ Story 11b.5c (MC3, `2026-12-19-617`) — THE ONE decrypt-and-compose rule for the shown version, shared by the public page and
+ * the members' app drive screen (`-432` R1 A — *"kept in step with the public page"*; ⛔ never a second copy): decrypt the words,
+ * the photo's description (only when a photo is shown) and the family list; the erasure sentinel, a bad envelope or an unreadable
+ * list ⇒ `null`; the Trust's omissions and the helpline's removals applied; nothing left to show ⇒ `null`. A KMS outage RETHROWS
+ * (only when `encryption` was wrapped by `withKmsOutageClassification`). ⛔ No tx, ⛔ no switch: each caller applies its own.
+ * `surface` only prefixes the log lines; the text after the prefix is the same on both surfaces.
+ */
+export async function composeFamilyMemorial(
+  log: FastifyBaseLogger,
+  shown: memorial.PublicMemorialVersion,
+  input: {
+    readonly pariwarIdStr: string;
+    /** The request's crypto deps with `decryptDek` failures CLASSIFIED (`withKmsOutageClassification`). */
+    readonly encryption: EncryptionDeps;
+    readonly surface: 'sahyog-vivran' | 'members-app';
+  },
+): Promise<PublicSahyogVivranFamilyMemorial | null> {
   let body: string;
   let altText: string | null = null;
   let kinshipPlain: string | null = null;
@@ -57,7 +79,7 @@ export async function resolvePublicFamilyMemorial(
     if (err instanceof KmsOutageError) throw err;
     log.error(
       { errorName: err instanceof Error ? err.name : typeof err },
-      'sahyog-vivran: family memorial decrypt failed — omitting the MEMORIAL, keeping the page',
+      `${input.surface}: family memorial decrypt failed — omitting the MEMORIAL, keeping the page`,
     );
     return null;
   }
@@ -68,13 +90,13 @@ export async function resolvePublicFamilyMemorial(
     altText === memberDomain.ANONYMIZED_SENTINEL ||
     kinshipPlain === memberDomain.ANONYMIZED_SENTINEL
   ) {
-    log.warn('sahyog-vivran: erasure sentinel reached the family memorial — omitting the MEMORIAL, keeping the page');
+    log.warn(`${input.surface}: erasure sentinel reached the family memorial — omitting the MEMORIAL, keeping the page`);
     return null;
   }
   // KL10 — an unparsable or schema-failing list drops the WHOLE memorial (the same rule as a bad envelope).
   const entries = kinshipPlain === null ? [] : parseMemorialKinship(kinshipPlain);
   if (entries === null) {
-    log.error('sahyog-vivran: family list did not parse — omitting the MEMORIAL, keeping the page');
+    log.error(`${input.surface}: family list did not parse — omitting the MEMORIAL, keeping the page`);
     return null;
   }
 

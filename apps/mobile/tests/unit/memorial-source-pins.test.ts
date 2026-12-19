@@ -44,6 +44,18 @@ describe('⭐ every memorial query is kept out of the persisted cache (AC1)', ()
     }
   })
 
+  // Story 11b.5c (AC10) — the members' app drive screen's memorial query: ⛔ picked up by the test above (it reads ONE file).
+  it('the drive screen\u2019s memorial query (Story 11b.5c) sets gcTime: 0 and staleTime: 0', () => {
+    const src = stripComments(read('apps/mobile/components/drive-detail/useMemberDriveMemorialQuery.ts'))
+    const queries = src.split('useQuery<').slice(1)
+    expect(queries.length).toBe(1)
+    for (const q of queries) {
+      const body = q.slice(0, q.indexOf('})'))
+      expect(body).toMatch(/gcTime: 0/)
+      expect(body).toMatch(/staleTime: 0/)
+    }
+  })
+
   // Y — the Send no longer refetches the view itself (no pre-send / 409 refetch). Should a fetch come back, it must be kept
   // out of the persisted cache too: every `fetchQuery(` in the hook sets `gcTime: 0` (vacuous while there is none).
   it('any fetchQuery in the Send hook sets gcTime: 0', () => {

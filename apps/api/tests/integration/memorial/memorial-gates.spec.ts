@@ -48,6 +48,19 @@ describe.skipIf(!hasDatabase)('memorial — AC19: dark until Row 41 closes (the 
     // ⛔ No code was texted to the nominee.
     expect(t.stepUpDelivery.deliveries).toHaveLength(0);
   });
+
+  it('Story 11b.5c — the members’ app routes: the read → `{familyMemorial: null}` (⛔ a 404), the photo → the empty 404; a bearer-less read is still 401', async () => {
+    const w = await seedMemorialWorld(t);
+    const [p] = await rows<{ public_token: string }>(t, `SELECT public_token FROM pools WHERE pool_id = $1`, [w.poolId]);
+    const base = `/api/v1/member/drive-detail/${p!.public_token}`;
+    const read = await memberInject(t, 'GET', `${base}/memorial`, { token: w.token });
+    expect(read.status).toBe(200);
+    expect(read.raw).toBe('{"familyMemorial":null,"photoVersion":null}');
+    const photo = await t.app.inject({ method: 'GET', url: `${base}/memorial-photo`, headers: { authorization: `Bearer ${w.token}` } });
+    expect(photo.statusCode).toBe(404);
+    expect(photo.rawPayload.length).toBe(0);
+    expect((await memberInject(t, 'GET', `${base}/memorial`)).status).toBe(401);
+  });
 });
 
 describe.skipIf(!hasDatabase)('memorial — the edges (switch ON)', () => {

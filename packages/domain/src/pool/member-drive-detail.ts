@@ -98,6 +98,8 @@ import {
  * category-specific terms is itself the smell"* (Story 7.1 AC4). ⭐ The disclosure argument holds for
  * **every** `support_category`.
  */
+// ⚠ Story 11b.5c (`2026-12-19-617`): the members' app MEMORIAL read and photo routes import THIS tuple by design — they are
+// sub-resources of this address (`memorial/public-read.ts`) — so widening it also widens who sees a family's memorial in the app.
 export const MEMBER_DRIVE_DETAIL_VISIBLE_POOL_STATES = ['live', 'closed', 'settled'] as const;
 export type MemberDriveDetailVisiblePoolState =
   (typeof MEMBER_DRIVE_DETAIL_VISIBLE_POOL_STATES)[number];

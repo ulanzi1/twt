@@ -4,6 +4,9 @@
 // the list's column without naming it) — appear ONLY in the memorial's own paths (the allow-list below). ⛔ No claims, nominee,
 // peer-mesh, directory, validity or jobs file may read it: reusing the list (e.g. the 6.27a "family-link substrate" to exclude
 // relatives from the peer-mesh five) is exactly the purpose-creep `-398` MA2 forbids, and needs its own Panel question.
+// The memorial's own readers of the list: the family's screens, the Trust's review, the helpline's take-down, the public page, and
+// the members' app drive screen (row 11b-5c, `2026-10-31-432` R1 A — `-428`'s "used for nothing else" already names the member
+// app's memorial as one of the memorial's own paths).
 //
 // Scanned: EVERY source file under `packages/*` and `apps/*` (not a fixed list of roots — a new `hooks/` or `store/` folder is covered
 // the day it appears), plus the repo-root `scripts/` and `infra/`. ⛔ Not scanned: tests, `openapi/`, `_bmad-output`, migrations (the
@@ -65,6 +68,9 @@ const ALLOWED: readonly string[] = [
   'apps/mobile/lib/memorial-draft.ts',
   'apps/mobile/lib/use-memorial-send.ts',
   'apps/mobile/lib/memorial-i18n.ts',
+  // mobile — Story 11b.5c (MC9, `2026-12-19-617`): the members' app drive screen's memorial section, BY EXACT PATH (⛔ never a glob
+  // over `drive-detail/**` or a money module) — it labels the list's rows with `memorialKinshipLabelKey`.
+  'apps/mobile/components/drive-detail/DriveFamilyMemorial.tsx',
   // admin — the review and take-down screens
   'apps/admin/src/modules/memorial-review/**',
   'apps/admin/src/modules/memorial-takedown/**',
@@ -148,6 +154,8 @@ describe('AC10 — the family list is used for nothing else (`-428` item 1)', ()
       'apps/api/src/modules/memorial/handlers.ts',
       'apps/public/src/lib/sahyog-vivran.server.ts',
       'apps/mobile/app/(memorial)/family.tsx',
+      // Story 11b.5c — the members' app drive screen's section.
+      'apps/mobile/components/drive-detail/DriveFamilyMemorial.tsx',
     ]) {
       expect(users, rel).toContain(rel);
     }
@@ -182,6 +190,11 @@ describe('AC10 — the family list is used for nothing else (`-428` item 1)', ()
     expect(isAllowed('apps/jobs/src/memorial/x.ts')).toBe(false);
     expect(isAllowed('apps/mobile/hooks/use-memorial.ts')).toBe(false);
     expect(isAllowed('scripts/memorial/x.ts')).toBe(false);
+    // Story 11b.5c (MC9) — the drive screen's entry is ONE exact file, ⛔ never the folder.
+    expect(isAllowed('apps/mobile/components/drive-detail/DriveFamilyMemorial.tsx')).toBe(true);
+    expect(isAllowed('apps/mobile/components/drive-detail/MemberDriveDetail.tsx')).toBe(false);
+    expect(isAllowed('apps/mobile/components/drive-detail/x.tsx')).toBe(false);
+    expect(isAllowed('apps/mobile/components/drive-detail/sub/DriveFamilyMemorial.tsx')).toBe(false);
   });
 
   it('the scan reads the HELPER names and the wider file extensions (positive control)', () => {

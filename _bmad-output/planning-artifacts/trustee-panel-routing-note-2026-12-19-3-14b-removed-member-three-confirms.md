@@ -26,6 +26,7 @@ person sees or is owed (`-613`). **Split out and not asked (ours):** those, and 
 > DL8); no change. **Not covered by the ruling:** the "for your information" lines — silence on them is ⛔ approval (`3.14b-D1` comes back as a question);
 > the sign-in switch's date; three information points BigDev said they would pass on (public news is public anyway; a removed member's survey answers
 > count; Q1's cost grows once the switch is on) — whether they reached the Panel before it ruled is ⛔ recorded (`-618`).
+> **2026-12-20:** BigDev: *"yes, I did"* — those three points WERE told to the Panel before it ruled (`-618` dated line, `f8667a63`). Information, ⛔ options; nothing ruled is widened.
 > *(Written 2026-12-19 for Story 3.14b; sent to the Panel by BigDev 2026-12-19.)* Everything below is the question **as it was put**, unedited.
 
 ---

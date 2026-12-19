@@ -228,11 +228,15 @@ function Section({
       return (
         <>
           {!isFirst && <Hairline />}
-          <SectionHeader title={t(section.headerKey!)} />
+          {/* Story 11b.8 (DL8; checklist family 13 (a)) — the list's accessible name rides its HEADING, ⛔ the container: a
+              label on a container that is ⛔ `accessible` is never announced, and `accessible={true}` there would group the rows
+              and hide each row's dismiss Button from focus (why `PinnedItem` keeps its Button outside its group). The
+              `MemberDriveDetail` bank-heading idiom: the heading's VISIBLE text stays the section title. */}
+          <SectionHeader title={t(section.headerKey!)} a11yLabel={t('pinned_list_a11y')} />
           {vm.state === 'loading' ? (
             <PinnedSkeleton rows={vm.skeleton?.noticeRows ?? 0} label={t('loading_a11y')} />
           ) : render.kind === 'rows' ? (
-            <YStack accessibilityRole="list" accessibilityLabel={t('pinned_list_a11y')}>
+            <YStack accessibilityRole="list">
               {render.rows.map((row) => (
                 <PinnedItem
                   key={row.id}
@@ -273,6 +277,8 @@ function Masthead({ t }: { t: Translate }) {
         rounded={16}
         items="center"
         justify="center"
+        // Story 11b.8 (DL8; family 13 (a)) — a labelled container is an accessibility element only when it says so.
+        accessible={true}
         accessibilityLabel={t('seal_a11y')}
       >
         <Text fontFamily="$heading" fontSize="$2" color="$color">
@@ -301,7 +307,10 @@ function Masthead({ t }: { t: Translate }) {
  */
 function PinnedSkeleton({ rows, label }: { rows: number; label: string }) {
   return (
-    <YStack accessibilityLabel={label} accessibilityRole="progressbar">
+    // Story 11b.8 (DL8; family 13 (a) + (b)) — `accessible` (a labelled-or-valued container is announced only when it says
+    // so), and the `progressbar` role carries a VALUE. The load is INDETERMINATE (⛔ never an invented `now`), so the value is
+    // the existing loading words, moved from the label — ⛔ no new copy, ⛔ said twice (a label AND a value would be).
+    <YStack accessible={true} accessibilityRole="progressbar" accessibilityValue={{ text: label }}>
       {Array.from({ length: rows }, (_, i) => (
         <XStack
           key={`skeleton-${String(i)}`}
@@ -321,7 +330,7 @@ function PinnedSkeleton({ rows, label }: { rows: number; label: string }) {
   )
 }
 
-function SectionHeader({ title }: { title: string }) {
+function SectionHeader({ title, a11yLabel }: { title: string; a11yLabel?: string }) {
   return (
     <XStack px={16} pt={16} pb={8}>
       <Text
@@ -330,6 +339,7 @@ function SectionHeader({ title }: { title: string }) {
         color="$colorPress"
         letterSpacing={2}
         accessibilityRole="header"
+        {...(a11yLabel === undefined ? {} : { accessible: true, accessibilityLabel: a11yLabel })}
       >
         {title}
       </Text>

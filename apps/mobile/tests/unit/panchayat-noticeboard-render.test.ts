@@ -335,7 +335,10 @@ describe('the render derives its COMPOSITION from the presenter (AC3)', () => {
   it('preserves the a11y posture: header roles, a list announcement, an ordered read', () => {
     expect(/accessibilityRole="header"/.test(src)).toBe(true)
     expect(/accessibilityRole="list"/.test(src)).toBe(true)
-    expect(/accessibilityLabel=\{t\('pinned_list_a11y'\)\}/.test(src)).toBe(true)
+    // Story 11b.8 (DL8, family 13 (a)) — the list's name moved from its (never-announced, un-`accessible`) container onto
+    // the section HEADING; the list container itself carries ⛔ no label.
+    expect(/<SectionHeader title=\{t\(section\.headerKey!\)\} a11yLabel=\{t\('pinned_list_a11y'\)\} \/>/.test(src)).toBe(true)
+    expect(/<YStack accessibilityRole="list">/.test(src)).toBe(true)
   })
 
   it('is NOT a FlatList — no empty→populated Fabric crash surface', () => {

@@ -56,6 +56,8 @@ const mock = vi.hoisted(() => ({
   planValues: null as null | { error: string; status: string },
   // V9 (a) — the phone's storage refuses writes (full storage): `setItem` throws.
   failWrites: false,
+  // Story 11b.8 — every `AccessibilityInfo.setAccessibilityFocus` target, in order (the DOM node the mocked ref resolved to).
+  a11yFocus: [] as unknown[],
 }))
 
 vi.mock('../../lib/mmkv', () => ({
@@ -170,7 +172,13 @@ vi.mock('react-native', async () => {
         onError: p.onError,
         onLoad: p.onLoad,
       }),
-    AccessibilityInfo: { announceForAccessibility: (...a: unknown[]) => mock.announce(...a) },
+    AccessibilityInfo: {
+      announceForAccessibility: (...a: unknown[]) => mock.announce(...a),
+      setAccessibilityFocus: (node: unknown) => void mock.a11yFocus.push(node),
+    },
+    // Story 11b.8 — a focus move resolves the ref to its node; the mocked tamagui elements forward `ref` to their DOM node.
+    findNodeHandle: (ref: unknown) => ref ?? null,
+    InteractionManager: { runAfterInteractions: (cb: () => void) => (cb(), { cancel: () => undefined }) },
     BackHandler: {
       addEventListener: (_name: string, fn: () => boolean) => {
         mock.back.handlers.push(fn)
@@ -200,8 +208,10 @@ vi.mock('tamagui', async () => {
     style?: { minHeight?: number }
     pt?: number | string
     accessibilityState?: { checked?: boolean; expanded?: boolean }
+    ref?: unknown
   }
   const attrs = (p: P) => ({
+    ref: p.ref as never,
     'data-testid': p.testID,
     role: p.accessibilityRole,
     'aria-label': p.accessibilityLabel,
@@ -231,6 +241,7 @@ vi.mock('tamagui', async () => {
       createElement(
         'button',
         {
+          ref: p.ref as never,
           'data-testid': p.testID,
           'aria-label': p.accessibilityLabel,
           'data-minheight': p.style?.minHeight,
@@ -254,7 +265,6 @@ import MemorialWriteScreen from '../../app/(memorial)/write'
 import { ApiError } from '@twt/api-client'
 import { loadMemorialDraft, memorialDraftKey, saveMemorialDraft } from '../../lib/memorial-draft'
 import { handoverGateAnswerOf, useHandoverGatedAction } from '../../lib/use-memorial-send'
-import { NBSP } from './announce-text'
 
 const tr = (key: string, locale: 'hi' | 'en', params?: Record<string, string>) => t(key, params, { locale, namespace: 'memorial' })
 
@@ -310,6 +320,7 @@ beforeEach(() => {
   mock.failWrites = false
   mock.focus.handlers.length = 0
   mock.back.handlers.length = 0
+  mock.a11yFocus.length = 0
   for (const f of [mock.push, mock.replace, mock.dismissAll, mock.send, mock.withdraw, mock.fetchView, mock.invalidate, mock.otpSend, mock.otpVerify, mock.refetch, mock.announce, mock.navigation.setOptions]) f.mockReset()
 })
 afterEach(() => {
@@ -3719,7 +3730,8 @@ describe('Story 11b.5a — the family screen (AC2)', () => {
       mock.os = os
       saveMemorialDraft('m-1', 'pool-1', { kinship: [{ name: 'बिना रिश्ते' }] })
       renderIn(MemorialFamilyScreen, locale)
-      const line = tr('family.row_incomplete', locale)
+      // Story 11b.8 (RD6) — what is SPOKEN now names the row (copy approved 2026-12-19); the visible line is unchanged.
+      const line = tr('family.row_incomplete_a11y', locale, { n: '1' })
       fireEvent.click(screen.getByTestId('memorial-family-next'))
       const first = announced().filter((a) => a === line).length
       expect(first).toBe(os === 'ios' ? 1 : 0) // the first press: the hook on iOS, the live region on Android
@@ -3878,30 +3890,14 @@ describe('Story 11b.5a — the family screen (AC2)', () => {
       fireEvent.click(screen.getByTestId('memorial-family-remove-0'))
       expect(screen.getByTestId('memorial-family-name-0')).toHaveValue('न'.repeat(203))
       expect(screen.getByText(over('en', 3))).toBeInTheDocument()
-      expect(announced()).toEqual([])
+      // Story 11b.8 (RD18) — the removal itself is now said; the over-cap name is still ⛔ re-announced.
+      expect(announced()).toEqual([tr('family.removed_a11y', 'en', { name: 'न' })])
     })
 
-    it.each(ALL_LOCALES.flatMap((l) => (['ios', 'android'] as const).map((os) => [l, os] as const)))(
-      '%s / %s: the 20th row replaces "Add someone" with the limit line, and that is spoken once; again at the next 20th',
-      (locale, os) => {
-        mock.os = os
-        saveMemorialDraft('m-1', 'pool-1', { kinship: Array.from({ length: 19 }, () => finished(1)) })
-        renderIn(MemorialFamilyScreen, locale)
-        expect(announced()).toEqual([])
-        expect(screen.queryByTestId('memorial-family-limit')).toBeNull()
-        fireEvent.click(screen.getByTestId('memorial-family-add'))
-        const limit = tr('family.limit_reached', locale, { count: '20' })
-        expect(screen.getByTestId('memorial-family-limit')).toHaveTextContent(limit)
-        expect(announced()).toEqual([limit])
-        fireEvent.click(screen.getByTestId('memorial-family-remove-0')) // back to 19: the button returns, nothing is spoken
-        expect(screen.getByTestId('memorial-family-add')).toBeInTheDocument()
-        expect(announced()).toEqual([limit])
-        fireEvent.click(screen.getByTestId('memorial-family-add'))
-        // Story 3.15b — the same words again: on Android SENT as different text (`lib/announce.ts`, V4); on iOS the copy (DL2).
-        expect(announced()).toEqual(os === 'android' ? [limit, `${limit}${NBSP}`] : [limit, limit])
-      },
-    )
-
+    // Story 11b.8 (RD16; BigDev 2026-12-19: "Move focus, drop the announce") — the leg that stood here ("the 20th row replaces
+    // 'Add someone' with the limit line, and that is spoken once") is SUPERSEDED: the limit line is now read by a focus move onto
+    // it, ⛔ announced. Its replacement is the "RD16 — the 20th row replaces the focused 'Add someone'" leg in the Story 11b.8
+    // block below (both platforms, every locale, again at the next 20th).
     it('a draft restored already at 20 rows is the baseline: the limit line is drawn, not spoken', () => {
       saveMemorialDraft('m-1', 'pool-1', { kinship: Array.from({ length: 20 }, () => finished(1)) })
       renderIn(MemorialFamilyScreen, 'en')
@@ -4042,6 +4038,99 @@ describe('Story 11b.5a — the family screen (AC2)', () => {
       const d = loadMemorialDraft('m-1', 'pool-1')
       expect(d.keepPreviousPhoto).toBe(false)
       expect(d.kinship).toBeUndefined()
+    })
+  })
+
+  // ─── Story 11b.8 (DL8 FIX-HERE WITH COPY APPROVAL — BigDev 2026-12-19, "Approve all as drafted"; deferred-work 11b-5a RD6,
+  // RD18, RD16 (its focus half — BigDev: "Move focus, drop the announce")). Each leg resolves the new keys through the REAL t().
+  describe('Story 11b.8 — RD6 / RD18 / RD16: each row is named, a copy or removal is said, and focus is kept', () => {
+    const row = (locale: 'hi' | 'en', n: number) => tr('family.row_a11y', locale, { n: String(n) })
+    const done = (name: string) => ({ relation: 'son' as const, name })
+
+    it.each(['hi', 'en'] as const)('%s: RD6 — each row\'s relation button and name field carry the ROW in their spoken name (⛔ one label for all)', (locale) => {
+      saveMemorialDraft('m-1', 'pool-1', { kinship: [done('क'), { name: '' }] })
+      renderIn(MemorialFamilyScreen, locale)
+      expect(row(locale, 2)).not.toBe(row(locale, 1)) // non-vacuity: the real keys differ by the number
+      expect(screen.getByTestId('memorial-family-relation-0')).toHaveAttribute(
+        'aria-label',
+        `${row(locale, 1)} — ${tr('family.relation_label', locale)}: ${tr('kinship.son', locale)}`,
+      )
+      expect(screen.getByTestId('memorial-family-relation-1')).toHaveAttribute(
+        'aria-label',
+        `${row(locale, 2)} — ${tr('family.relation_label', locale)}: ${tr('family.relation_choose', locale)}`,
+      )
+      expect(screen.getByTestId('memorial-family-name-0')).toHaveAttribute('aria-label', `${row(locale, 1)} — ${tr('family.name_label', locale)}`)
+      expect(screen.getByTestId('memorial-family-name-1')).toHaveAttribute('aria-label', `${row(locale, 2)} — ${tr('family.name_label', locale)}`)
+    })
+
+    it('RD6 — the fourteen relation choices sit in a radio group', () => {
+      saveMemorialDraft('m-1', 'pool-1', { kinship: [{ name: '' }] })
+      renderIn(MemorialFamilyScreen, 'en')
+      fireEvent.click(screen.getByTestId('memorial-family-relation-0'))
+      const options = screen.getAllByRole('button').filter((b) => b.getAttribute('data-role') === 'radio')
+      expect(options).toHaveLength(14)
+      for (const o of options) expect(o.parentElement).toHaveAttribute('role', 'radiogroup')
+    })
+
+    it.each(ALL_LOCALES.flatMap((l) => (['ios', 'android'] as const).map((os) => [l, os] as const)))(
+      '%s / %s: RD6 — the unfinished-row line NAMES the row (its spoken name) and focus moves to that row; the visible line is unchanged',
+      (locale, os) => {
+        mock.os = os
+        saveMemorialDraft('m-1', 'pool-1', { kinship: [done('क'), done('ख'), { name: 'बिना रिश्ते' }] })
+        renderIn(MemorialFamilyScreen, locale)
+        fireEvent.click(screen.getByTestId('memorial-family-next'))
+        const line = screen.getByTestId('memorial-family-incomplete')
+        expect(line).toHaveTextContent(tr('family.row_incomplete', locale))
+        const spoken = tr('family.row_incomplete_a11y', locale, { n: '3' })
+        expect(spoken).toContain('3')
+        expect(line).toHaveAttribute('aria-label', spoken)
+        expect(mock.a11yFocus.at(-1)).toBe(screen.getByTestId('memorial-family-relation-2'))
+        expect(mock.push).not.toHaveBeenCalled()
+      },
+    )
+
+    it.each(['hi', 'en'] as const)('%s: RD18 — "Start from the list I sent" says how many names it copied', (locale) => {
+      mock.view = resend()
+      renderIn(MemorialFamilyScreen, locale)
+      expect(announced()).toEqual([])
+      fireEvent.click(screen.getByTestId('memorial-family-start-from-sent'))
+      expect(announced()).toEqual([tr('family.copied_a11y', locale, { count: '2' })])
+    })
+
+    it.each(['hi', 'en'] as const)('%s: RD18 — Remove says who was removed (a blank line: "line removed")', (locale) => {
+      saveMemorialDraft('m-1', 'pool-1', { kinship: [done('परीक्षा-पुत्र'), { relation: 'wife', name: '  ' }] })
+      renderIn(MemorialFamilyScreen, locale)
+      fireEvent.click(screen.getByTestId('memorial-family-remove-1'))
+      expect(announced()).toEqual([tr('family.removed_empty_a11y', locale)])
+      fireEvent.click(screen.getByTestId('memorial-family-remove-0'))
+      expect(announced()).toEqual([tr('family.removed_empty_a11y', locale), tr('family.removed_a11y', locale, { name: 'परीक्षा-पुत्र' })])
+    })
+
+    it.each(ALL_LOCALES.flatMap((l) => (['ios', 'android'] as const).map((os) => [l, os] as const)))(
+      '%s / %s: RD16 — the 20th row replaces the focused "Add someone": focus moves to the limit line (read once, by the move — ⛔ also announced); again at the next 20th',
+      (locale, os) => {
+        mock.os = os
+        saveMemorialDraft('m-1', 'pool-1', { kinship: Array.from({ length: 19 }, () => done('न')) })
+        renderIn(MemorialFamilyScreen, locale)
+        fireEvent.click(screen.getByTestId('memorial-family-add'))
+        const limit = screen.getByTestId('memorial-family-limit')
+        expect(limit).toHaveTextContent(tr('family.limit_reached', locale, { count: '20' }))
+        expect(mock.a11yFocus).toEqual([limit])
+        expect(announced()).toEqual([])
+        fireEvent.click(screen.getByTestId('memorial-family-remove-0'))
+        expect(announced()).toEqual([tr('family.removed_a11y', locale, { name: 'न' })])
+        fireEvent.click(screen.getByTestId('memorial-family-add'))
+        expect(mock.a11yFocus).toHaveLength(2)
+        expect(mock.a11yFocus[1]).toBe(screen.getByTestId('memorial-family-limit'))
+      },
+    )
+
+    it('RD16 — a draft restored at 20 rows: the limit line is drawn; ⛔ focus moved, ⛔ spoken', () => {
+      saveMemorialDraft('m-1', 'pool-1', { kinship: Array.from({ length: 20 }, () => done('न')) })
+      renderIn(MemorialFamilyScreen, 'en')
+      expect(screen.getByTestId('memorial-family-limit')).toBeInTheDocument()
+      expect(mock.a11yFocus).toEqual([])
+      expect(announced()).toEqual([])
     })
   })
 })

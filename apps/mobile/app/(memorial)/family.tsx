@@ -20,7 +20,7 @@
 // announced.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Platform, ScrollView } from 'react-native'
+import { AccessibilityInfo, findNodeHandle, InteractionManager, Platform, ScrollView } from 'react-native'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { Button, H2, Input, Paragraph, XStack, YStack } from 'tamagui'
 
@@ -43,7 +43,6 @@ import {
 import {
   MemorialRowOverLimitAnnouncer,
   useMemorialAnnounce,
-  useMemorialOverLimitAnnounce,
   useMemorialScreenAnnounce,
 } from '../../components/memorial-authorship/useMemorialAnnounce'
 import { useMemorialViewQuery } from '../../components/memorial-authorship/useMemorialQueries'
@@ -66,6 +65,24 @@ export default function MemorialFamilyScreen(): React.ReactElement {
   // Which row's relation options are open (one at a time), and whether "Next" was pressed over an unfinished row.
   const [openRow, setOpenRow] = useState<number | null>(null)
   const [incomplete, setIncomplete] = useState(false)
+  // Story 11b.8 (DL8; deferred-work 11b-5a RD6) — the FIRST unfinished row at the last blocked Next (1-based), so the spoken line
+  // names it (copy approved by BigDev 2026-12-19). The visible line is unchanged.
+  const [incompleteRow, setIncompleteRow] = useState(1)
+  // Story 11b.8 (RD6 / RD16) — a pending screen-reader focus move: the limit line (the focused "Add someone" it replaces is gone),
+  // or an unfinished row's relation button. A new object per request, so a second request to the same target moves focus again.
+  const [focusRequest, setFocusRequest] = useState<{ readonly target: 'limit' | number } | null>(null)
+  const limitRef = useRef<unknown>(null)
+  const relationRefs = useRef(new Map<number, unknown>())
+  useEffect(() => {
+    if (focusRequest === null) return
+    const target = focusRequest.target === 'limit' ? limitRef.current : relationRefs.current.get(focusRequest.target)
+    // Deferred until the re-render has reached the native accessibility tree (the PoolOnboardingTutorial precedent).
+    const task = InteractionManager.runAfterInteractions(() => {
+      const node = target ? findNodeHandle(target as Parameters<typeof findNodeHandle>[0]) : null
+      if (node != null) AccessibilityInfo.setAccessibilityFocus(node)
+    })
+    return () => task.cancel()
+  }, [focusRequest])
   // RP2 — bumped when a row is removed: the rows after it shift up an index, and each row's announcer (keyed on this) starts again
   // from its new baseline, so a name that was already over its cap is not announced afresh at its new position.
   const [removals, setRemovals] = useState(0)
@@ -90,15 +107,17 @@ export default function MemorialFamilyScreen(): React.ReactElement {
     }, []),
   )
   const incompleteText = incomplete ? t('family.row_incomplete') : null
-  const incompleteLive = useMemorialAnnounce(incompleteText, { hasLiveRegion: true, kind: 'error' })
+  // RD6 — what a screen reader hears names the row; the visible line stays copy 2.11.
+  const incompleteSpoken = incomplete ? t('family.row_incomplete_a11y', { n: String(incompleteRow) }) : null
+  const incompleteLive = useMemorialAnnounce(incompleteSpoken, { hasLiveRegion: true, kind: 'error' })
   const removedNotCopiedText = copiedWithoutRemoved ? t('family.start_from_sent_removed') : null
   const removedNotCopiedLive = useMemorialAnnounce(removedNotCopiedText, { hasLiveRegion: true })
   useMemorialScreenAnnounce(view && memberId ? t('family.title') : null)
-  // RP2 — copy 2.16 replaces the "Add someone" button in place: spoken once when the 20th row appears (and again after a removal
-  // and a new 20th), silent when the draft was restored already at 20.
+  // RP2 — copy 2.16 replaces the "Add someone" button in place. Story 11b.8 (RD16; BigDev 2026-12-19: "Move focus, drop the
+  // announce") — when a press makes it appear, screen-reader FOCUS moves onto it (the focused button it replaces is gone), and the
+  // move reads it once; ⛔ also announced (it would be said twice). Silent, and focus untouched, when the draft was restored at 20.
   const limitText =
     (loaded?.kinship?.length ?? 0) >= MEMORIAL_KINSHIP_MAX_ENTRIES ? t('family.limit_reached', { count: String(MEMORIAL_KINSHIP_MAX_ENTRIES) }) : null
-  useMemorialOverLimitAnnounce(limitText, loaded !== null)
   if (!view || !memberId)
     return (
       <MemorialViewMissing
@@ -131,6 +150,7 @@ export default function MemorialFamilyScreen(): React.ReactElement {
   }
   const setRow = (i: number, row: MemorialDraftKinshipRow): void => edit(rows.map((r, j) => (j === i ? row : r)))
   const label = (relation: MemorialKinshipRelation): string => t(`kinship.${relation}`)
+  const rowName = (i: number): string => t('family.row_a11y', { n: String(i + 1) })
   // The family's OWN last-sent list — offered only on a re-send, while the rows are empty.
   const sentList = view.memorialState !== 'none' && view.kinship !== null && loaded !== null && rows.length === 0 ? view.kinship : null
 
@@ -141,10 +161,15 @@ export default function MemorialFamilyScreen(): React.ReactElement {
       // live-region line on (iOS); ⛔ on Android, where TalkBack re-reads the standing live region at a press (the 6.36f D1
       // device session — [[project_android_live_region_reread_on_rerender]]) and a call here would be spoken twice. ⚠ Android's
       // repeat is ⛔ checked on a device (Row 41's TalkBack pass).
-      if (incomplete && announcementPlan(Platform.OS, 'error').iosAnnounce) {
-        announce(t('family.row_incomplete'))
+      const first = rows.findIndex((r) => !memorialKinshipRowsReady([r]))
+      const n = first + 1
+      if (incomplete && n === incompleteRow && announcementPlan(Platform.OS, 'error').iosAnnounce) {
+        announce(t('family.row_incomplete_a11y', { n: String(n) }))
       }
+      setIncompleteRow(n)
       setIncomplete(true)
+      // RD6 — focus moves to the unfinished row (its relation button, which names the row).
+      setFocusRequest({ target: first })
       return
     }
     // A wholly empty row is dropped; an empty list is "no list".
@@ -179,6 +204,9 @@ export default function MemorialFamilyScreen(): React.ReactElement {
                 const copied = memorialKinshipStartFromSent(sentList, keepsPrevious, view.kinshipRemovedFromHead)
                 save(copied.rows)
                 setCopiedWithoutRemoved(copied.omitted)
+                // Story 11b.8 (RD18) — the button disappears and the rows fill: say how many names came across.
+                announce(t('family.copied_a11y', { count: String(copied.rows.length) }))
+                if (copied.rows.length >= MEMORIAL_KINSHIP_MAX_ENTRIES) setFocusRequest({ target: 'limit' })
               }}
             >
               {t('family.start_from_sent')}
@@ -197,17 +225,22 @@ export default function MemorialFamilyScreen(): React.ReactElement {
                 <MemorialRowOverLimitAnnouncer key={removals} text={overText} />
                 <Paragraph fontWeight="600">{t('family.relation_label')}</Paragraph>
                 <Button
+                  ref={(el: unknown) => {
+                    if (el === null) relationRefs.current.delete(i)
+                    else relationRefs.current.set(i, el)
+                  }}
                   style={{ minHeight: 44 }}
                   accessibilityRole="button"
                   accessibilityState={{ expanded: openRow === i }}
-                  accessibilityLabel={`${t('family.relation_label')}: ${row.relation === undefined ? t('family.relation_choose') : label(row.relation)}`}
+                  // RD6 — the row's own name leads (⛔ one label shared by every row).
+                  accessibilityLabel={`${rowName(i)} — ${t('family.relation_label')}: ${row.relation === undefined ? t('family.relation_choose') : label(row.relation)}`}
                   testID={`memorial-family-relation-${i}`}
                   onPress={() => setOpenRow(openRow === i ? null : i)}
                 >
                   {row.relation === undefined ? t('family.relation_choose') : label(row.relation)}
                 </Button>
                 {openRow === i ? (
-                  <YStack gap="$1">
+                  <YStack gap="$1" accessibilityRole="radiogroup">
                     {MEMORIAL_KINSHIP_RELATIONS.map((relation) => (
                       <Button
                         key={relation}
@@ -231,7 +264,7 @@ export default function MemorialFamilyScreen(): React.ReactElement {
                   onChangeText={(v: string) => setRow(i, { ...row, name: v })}
                   autoCorrect={false}
                   spellCheck={false}
-                  accessibilityLabel={t('family.name_label')}
+                  accessibilityLabel={`${rowName(i)} — ${t('family.name_label')}`}
                   accessibilityHint={overText !== null ? `${overText} ${t('family.name_hint')}` : t('family.name_hint')}
                   {...(Platform.OS === 'ios' ? { accessibilityLanguage: locale === 'hi' ? 'hi-IN' : 'en-IN' } : {})}
                 />
@@ -263,6 +296,8 @@ export default function MemorialFamilyScreen(): React.ReactElement {
                       setRemovals((n) => n + 1)
                       const left = rows.filter((_, j) => j !== i)
                       edit(left.length > 0 ? left : undefined)
+                      // Story 11b.8 (RD18) — the focused row is gone: say who was removed.
+                      announce(isMemorialTextBlank(row.name) ? t('family.removed_empty_a11y') : t('family.removed_a11y', { name: row.name }))
                     }}
                   >
                     {t('family.remove')}
@@ -272,7 +307,7 @@ export default function MemorialFamilyScreen(): React.ReactElement {
             )
           })}
           {rows.length >= MEMORIAL_KINSHIP_MAX_ENTRIES ? (
-            <Paragraph size="$2" testID="memorial-family-limit">
+            <Paragraph ref={limitRef as never} size="$2" testID="memorial-family-limit">
               {limitText}
             </Paragraph>
           ) : (
@@ -281,13 +316,21 @@ export default function MemorialFamilyScreen(): React.ReactElement {
               accessibilityRole="button"
               testID="memorial-family-add"
               disabled={loaded === null}
-              onPress={() => edit([...rows, { name: '' }])}
+              onPress={() => {
+                edit([...rows, { name: '' }])
+                if (rows.length + 1 >= MEMORIAL_KINSHIP_MAX_ENTRIES) setFocusRequest({ target: 'limit' })
+              }}
             >
               {t('family.add')}
             </Button>
           )}
           {incompleteText !== null ? (
-            <Paragraph theme="yellow" accessibilityLiveRegion={incompleteLive} testID="memorial-family-incomplete">
+            <Paragraph
+              theme="yellow"
+              accessibilityLabel={incompleteSpoken ?? undefined}
+              accessibilityLiveRegion={incompleteLive}
+              testID="memorial-family-incomplete"
+            >
               {incompleteText}
             </Paragraph>
           ) : null}

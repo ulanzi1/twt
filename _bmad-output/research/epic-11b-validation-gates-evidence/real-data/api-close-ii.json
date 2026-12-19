@@ -1,0 +1,10 @@
+{
+  "posture": "ii",
+  "runId": "db2266b4-4532-4030-bec8-87814748a4e3",
+  "closedAt": "2026-12-19T10:46:53.024Z",
+  "auditEventsDuringRun": {
+    "directory.abuse_suspected sahyog-drive:rapid_pagination": 5,
+    "directory.abuse_suspected sahyog-drive:high_volume_lookups": 1
+  },
+  "listenedMs": 670394
+}

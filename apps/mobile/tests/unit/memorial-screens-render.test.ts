@@ -267,6 +267,7 @@ import MemorialWriteScreen from '../../app/(memorial)/write'
 import { ApiError } from '@twt/api-client'
 import { loadMemorialDraft, memorialDraftKey, saveMemorialDraft } from '../../lib/memorial-draft'
 import { handoverGateAnswerOf, useHandoverGatedAction } from '../../lib/use-memorial-send'
+import { NBSP } from './announce-text'
 
 const tr = (key: string, locale: 'hi' | 'en', params?: Record<string, string>) => t(key, params, { locale, namespace: 'memorial' })
 
@@ -3896,10 +3897,35 @@ describe('Story 11b.5a — the family screen (AC2)', () => {
       expect(announced()).toEqual([tr('family.removed_a11y', 'en', { name: 'न' })])
     })
 
-    // Story 11b.8 (RD16; BigDev 2026-12-19: "Move focus, drop the announce") — the leg that stood here ("the 20th row replaces
-    // 'Add someone' with the limit line, and that is spoken once") is SUPERSEDED: the limit line is now read by a focus move onto
-    // it, ⛔ announced. Its replacement is the "RD16 — the 20th row replaces the focused 'Add someone'" leg in the Story 11b.8
-    // block below (both platforms, every locale, again at the next 20th).
+    // Story 11b.8 — this leg was replaced on 2026-12-19 by a focus-move leg (RD16, BigDev: "Move focus, drop the announce"), and
+    // RESTORED the same day: at the emulator pass the same focus mechanism put TalkBack focus on the WRONG row for RD6, and RD16's
+    // own move could not be reached on the device — so the tested announcement stands and RD16's focus half stays OPEN.
+    it.each(ALL_LOCALES.flatMap((l) => (['ios', 'android'] as const).map((os) => [l, os] as const)))(
+      '%s / %s: the 20th row replaces "Add someone" with the limit line, and that is spoken once; again at the next 20th',
+      (locale, os) => {
+        mock.os = os
+        saveMemorialDraft('m-1', 'pool-1', { kinship: Array.from({ length: 19 }, () => finished(1)) })
+        renderIn(MemorialFamilyScreen, locale)
+        expect(announced()).toEqual([])
+        expect(screen.queryByTestId('memorial-family-limit')).toBeNull()
+        fireEvent.click(screen.getByTestId('memorial-family-add'))
+        const limit = tr('family.limit_reached', locale, { count: '20' })
+        expect(screen.getByTestId('memorial-family-limit')).toHaveTextContent(limit)
+        expect(announced()).toEqual([limit])
+        // Story 11b.8 (RD18) — back to 19: the button returns, and the REMOVAL is now said (the limit is ⛔ re-spoken).
+        fireEvent.click(screen.getByTestId('memorial-family-remove-0'))
+        expect(screen.getByTestId('memorial-family-add')).toBeInTheDocument()
+        const removed = tr('family.removed_a11y', locale, { name: 'न'.repeat(1) })
+        expect(announced()).toEqual([limit, removed])
+        fireEvent.click(screen.getByTestId('memorial-family-add'))
+        // The limit again — Story 3.15b: the limit hook sends the same words as ITS last announcement as different text on Android
+        // (`lib/announce.ts`, V4); on iOS the copy (DL2). The removal said in between does ⛔ not reset that hook.
+        expect(announced()).toEqual(os === 'android' ? [limit, removed, `${limit}${NBSP}`] : [limit, removed, limit])
+        // Story 11b.8 — the focus move tried for RD16 was REVERTED after the emulator pass: ⛔ focus is moved here.
+        expect(mock.a11yFocus).toEqual([])
+      },
+    )
+
     it('a draft restored already at 20 rows is the baseline: the limit line is drawn, not spoken', () => {
       saveMemorialDraft('m-1', 'pool-1', { kinship: Array.from({ length: 20 }, () => finished(1)) })
       renderIn(MemorialFamilyScreen, 'en')
@@ -4077,7 +4103,7 @@ describe('Story 11b.5a — the family screen (AC2)', () => {
     })
 
     it.each(ALL_LOCALES.flatMap((l) => (['ios', 'android'] as const).map((os) => [l, os] as const)))(
-      '%s / %s: RD6 — the unfinished-row line NAMES the row (its spoken name) and focus moves to that row; the visible line is unchanged',
+      '%s / %s: RD6 — the unfinished-row line NAMES the row (its spoken name); the visible line is unchanged; focus is ⛔ moved (reverted, device)',
       (locale, os) => {
         mock.os = os
         saveMemorialDraft('m-1', 'pool-1', { kinship: [done('क'), done('ख'), { name: 'बिना रिश्ते' }] })
@@ -4088,7 +4114,8 @@ describe('Story 11b.5a — the family screen (AC2)', () => {
         const spoken = tr('family.row_incomplete_a11y', locale, { n: '3' })
         expect(spoken).toContain('3')
         expect(line).toHaveAttribute('aria-label', spoken)
-        expect(mock.a11yFocus.at(-1)).toBe(screen.getByTestId('memorial-family-relation-2'))
+        // The FOCUS half was tried and REVERTED after the emulator pass (focus landed on the first visible row, ⛔ row 3): ⛔ moved.
+        expect(mock.a11yFocus).toEqual([])
         expect(mock.push).not.toHaveBeenCalled()
       },
     )
@@ -4110,32 +4137,8 @@ describe('Story 11b.5a — the family screen (AC2)', () => {
       expect(announced()).toEqual([tr('family.removed_empty_a11y', locale), tr('family.removed_a11y', locale, { name: 'परीक्षा-पुत्र' })])
     })
 
-    it.each(ALL_LOCALES.flatMap((l) => (['ios', 'android'] as const).map((os) => [l, os] as const)))(
-      '%s / %s: RD16 — the 20th row replaces the focused "Add someone": focus moves to the limit line (read once, by the move — ⛔ also announced); again at the next 20th',
-      (locale, os) => {
-        mock.os = os
-        saveMemorialDraft('m-1', 'pool-1', { kinship: Array.from({ length: 19 }, () => done('न')) })
-        renderIn(MemorialFamilyScreen, locale)
-        fireEvent.click(screen.getByTestId('memorial-family-add'))
-        const limit = screen.getByTestId('memorial-family-limit')
-        expect(limit).toHaveTextContent(tr('family.limit_reached', locale, { count: '20' }))
-        expect(mock.a11yFocus).toEqual([limit])
-        expect(announced()).toEqual([])
-        fireEvent.click(screen.getByTestId('memorial-family-remove-0'))
-        expect(announced()).toEqual([tr('family.removed_a11y', locale, { name: 'न' })])
-        fireEvent.click(screen.getByTestId('memorial-family-add'))
-        expect(mock.a11yFocus).toHaveLength(2)
-        expect(mock.a11yFocus[1]).toBe(screen.getByTestId('memorial-family-limit'))
-      },
-    )
+    // RD16's focus half — REVERTED after the emulator pass (see the restored limit leg above); ⛔ a leg here.
 
-    it('RD16 — a draft restored at 20 rows: the limit line is drawn; ⛔ focus moved, ⛔ spoken', () => {
-      saveMemorialDraft('m-1', 'pool-1', { kinship: Array.from({ length: 20 }, () => done('न')) })
-      renderIn(MemorialFamilyScreen, 'en')
-      expect(screen.getByTestId('memorial-family-limit')).toBeInTheDocument()
-      expect(mock.a11yFocus).toEqual([])
-      expect(announced()).toEqual([])
-    })
   })
 })
 

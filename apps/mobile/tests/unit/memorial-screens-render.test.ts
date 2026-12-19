@@ -250,6 +250,8 @@ vi.mock('tamagui', async () => {
           // Story 11b.5a — the family screen's relation options (radio) and "in the photo" tick (checkbox) carry their state.
           'data-role': p.accessibilityRole,
           'aria-checked': p.accessibilityState?.checked,
+          // Story 11b.8 (RD6's last clause — "the render-test mock … never maps `expanded`").
+          'aria-expanded': p.accessibilityState?.expanded,
         },
         p.children,
       ),
@@ -4063,10 +4065,12 @@ describe('Story 11b.5a — the family screen (AC2)', () => {
       expect(screen.getByTestId('memorial-family-name-1')).toHaveAttribute('aria-label', `${row(locale, 2)} — ${tr('family.name_label', locale)}`)
     })
 
-    it('RD6 — the fourteen relation choices sit in a radio group', () => {
+    it('RD6 — the fourteen relation choices sit in a radio group; the relation button says whether it is open', () => {
       saveMemorialDraft('m-1', 'pool-1', { kinship: [{ name: '' }] })
       renderIn(MemorialFamilyScreen, 'en')
+      expect(screen.getByTestId('memorial-family-relation-0')).toHaveAttribute('aria-expanded', 'false')
       fireEvent.click(screen.getByTestId('memorial-family-relation-0'))
+      expect(screen.getByTestId('memorial-family-relation-0')).toHaveAttribute('aria-expanded', 'true')
       const options = screen.getAllByRole('button').filter((b) => b.getAttribute('data-role') === 'radio')
       expect(options).toHaveLength(14)
       for (const o of options) expect(o.parentElement).toHaveAttribute('role', 'radiogroup')

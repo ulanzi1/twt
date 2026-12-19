@@ -29,8 +29,15 @@ const mobileRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.
 
 /** The flat dirs scanned (every `.tsx` directly inside). */
 const DIRS = ['components/drive-list', 'components/drive-detail', 'components/contributor-list', 'components/sahyog-vivran', 'components/panchayat']
-/** The 11b route files, BY NAME (their dirs hold non-11b screens). */
-const ROUTE_FILES = ['app/(tabs)/sahyog.tsx', 'app/(contribution)/drive/[driveToken].tsx', 'app/(contribution)/contributors.tsx']
+/** The 11b route files and render sites, BY NAME (their dirs hold non-11b screens). */
+const ROUTE_FILES = [
+  'app/(tabs)/sahyog.tsx',
+  'app/(contribution)/drive/[driveToken].tsx',
+  'app/(contribution)/contributors.tsx',
+  // The SECOND render site of `<PoolContributorList>` (deferred-work 11b-2b second pass: "AC7's accessibility scans never reach
+  // the two render sites") — by name: its dir holds the rest of the nominee console, ⛔ an 11b surface.
+  'components/nominee-console/NomineeConsole.tsx',
+]
 
 const sources = (): Array<{ file: string; source: string }> => [
   ...DIRS.flatMap((dir) =>

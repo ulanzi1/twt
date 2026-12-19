@@ -19,7 +19,7 @@
 // `requirePermissionHook` is the boundary; its 403 surfaces here as a readable page error.
 
 import type { ReactElement } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { ApiError } from '../../api/client.js';
 import {
@@ -88,6 +88,9 @@ export function MaskingSchedulePage({ pariwarId }: MaskingSchedulePageProps): Re
   const schedule = useNomineeBankMaskingSchedule(pariwarId);
   const change = useSetNomineeBankMaskingSchedule(pariwarId);
   const [saved, setSaved] = useState(false);
+  // Story 11b.8 (web audit, AC7 (a)) — where focus goes after a successful Save: the submit button turns DISABLED (pending, then the
+  // cleared rationale) and real Chrome drops focus to <body>; the change section's heading takes it (`tabIndex -1`).
+  const changeHeadingRef = useRef<HTMLHeadingElement>(null);
   const [resetToken, setResetToken] = useState(0);
 
   // Client-side nav between two Pariwars' pages does not remount this component — clear the
@@ -183,7 +186,7 @@ export function MaskingSchedulePage({ pariwarId }: MaskingSchedulePageProps): Re
 
       {schedule.data && (
         <section aria-label={t('nomineeBankMasking.form.heading')} className="rounded border p-4">
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide opacity-70">
+          <h2 ref={changeHeadingRef} tabIndex={-1} className="mb-2 text-sm font-semibold uppercase tracking-wide opacity-70">
             {t('nomineeBankMasking.form.heading')}
           </h2>
           <MaskingScheduleForm
@@ -207,6 +210,7 @@ export function MaskingSchedulePage({ pariwarId }: MaskingSchedulePageProps): Re
               change.mutate(payload, {
                 onSuccess: () => {
                   setSaved(true);
+                  changeHeadingRef.current?.focus();
                   // Clears the form so a prior submit's text can never be silently resubmitted as
                   // the justification for a DIFFERENT setting.
                   setResetToken((n) => n + 1);

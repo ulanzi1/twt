@@ -343,7 +343,11 @@ export function ReconciliationReviewRoute(): ReactElement {
 
   return (
     <ReconciliationReviewGateView status={status}>
-      <main className="flex flex-col gap-4 p-4" aria-label={t.title}>
+      {/* Story 11b.8 (Task 6 web audit, AC7 (b)) — ⛔ a second `<main>` (RootLayout draws the ONE main around every route) and ⛔
+          a page with no h1: the wrapper is a named region, and the page title is its h1 for a screen reader (the SAME words as
+          the queue's visible heading — ⛔ new copy; visually unchanged). */}
+      <section className="flex flex-col gap-4 p-4" aria-label={t.title}>
+        <h1 className="sr-only">{t.title}</h1>
         {/* Story 11b.7 (DL5) — the Pariwar's Sahyog totals, first on the page; the same key gates both. */}
         <SahyogTotalsStrip pariwarId={pariwarId} />
         <div className="flex gap-6">
@@ -383,7 +387,7 @@ export function ReconciliationReviewRoute(): ReactElement {
             {selected ? <CaseDetailPanel pariwarId={pariwarId} caseKey={selected} /> : <p className="text-sm text-slate-500">Select a case.</p>}
           </section>
         </div>
-      </main>
+      </section>
     </ReconciliationReviewGateView>
   );
 }

@@ -323,3 +323,22 @@ describe('MaskingSchedulePage — the change form', () => {
     expect(screen.getByTestId('nominee-bank-masking-rationale')).toHaveProperty('value', '');
   });
 });
+
+// Story 11b.8 (Task 6 web audit, AC7 (a); a non-trustee-only screen ⇒ holds Row 74 open) — after a successful Save the submit
+// button is DISABLED (pending, then the cleared rationale), and real Chrome drops focus from a disabled control to <body>: a
+// keyboard or screen-reader operator restarted from the top of the page. Focus now moves to the change section's heading.
+// ⚠ jsdom KEEPS focus on a disabled button, so this pins where focus GOES, ⛔ the fall to <body> (seen in Chrome by the audit).
+describe('Story 11b.8 — focus after a successful Save', () => {
+  it('lands on the change section heading (⛔ the disabled button, ⛔ <body>)', async () => {
+    const user = userEvent.setup();
+    client.setNomineeBankMaskingSchedule.mockResolvedValue(
+      schedule({ setting: { mode: 'after_days', maskAfterDays: 5 }, configured: true, version: 2 }),
+    );
+    renderPage(schedule());
+    await screen.findByTestId('nominee-bank-masking-submit');
+    await user.type(screen.getByTestId('nominee-bank-masking-rationale'), 'Board resolution');
+    await user.click(screen.getByTestId('nominee-bank-masking-submit'));
+    await screen.findByTestId('nominee-bank-masking-saved');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2, name: 'Change the setting' })));
+  });
+});

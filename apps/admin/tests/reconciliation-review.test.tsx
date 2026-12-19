@@ -118,3 +118,16 @@ describe('<ReconciliationReviewRoute> — queue + case panel + actions', () => {
     expect(rejectMutate).not.toHaveBeenCalled();
   });
 });
+
+// Story 11b.8 (Task 6 web audit, AC7 (b)) — the route drew a SECOND `<main>` inside RootLayout's and had ⛔ no h1 (its first
+// heading was an h2). It is now a named region with the page title as a (visually hidden) h1 — the same words as the queue heading.
+describe('Story 11b.8 — one main landmark and an h1 on the reconciliation review page', () => {
+  it('renders ⛔ main of its own, and an h1 naming the page', () => {
+    render(<ReconciliationReviewRoute />);
+    expect(screen.queryByRole('main')).toBeNull();
+    const h1 = screen.getByRole('heading', { level: 1 });
+    expect(h1.textContent?.trim().length ?? 0).toBeGreaterThan(0);
+    // the same words as a visible heading on the page (⛔ new copy)
+    expect(screen.getAllByRole('heading', { level: 2 }).some((h) => h.textContent === h1.textContent)).toBe(true);
+  });
+});

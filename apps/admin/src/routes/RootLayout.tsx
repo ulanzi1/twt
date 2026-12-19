@@ -76,10 +76,13 @@ function TopBar(): ReactElement {
   }
 
   return (
-    <header className="flex items-center justify-between border-b bg-white px-6 py-3">
-      <div className="flex items-center gap-6">
+    // Story 11b.8 (Task 6 web audit; WCAG 1.4.10 Reflow) — the primary nav NEVER wrapped: the page scrolled sideways at every
+    // tested width, even 1280 (scrollWidth 1480 for a pariwar_admin, 1966 for a super_admin). The header, its left group and the
+    // nav now wrap onto further lines instead. Nothing is added or removed.
+    <header className="flex flex-wrap items-center justify-between gap-y-2 border-b bg-white px-6 py-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
         <span className="font-bold">TWT Admin</span>
-        <nav aria-label="Primary" className="flex items-center gap-4">
+        <nav aria-label="Primary" className="flex flex-wrap items-center gap-x-4 gap-y-1">
           {canVerify && (
             <Link to="/audit/integrity" className="text-sm underline" data-testid="nav-integrity">
               Verify audit-log integrity

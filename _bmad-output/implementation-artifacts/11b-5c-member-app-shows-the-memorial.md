@@ -101,7 +101,7 @@ claim, a contribution, a nominee check, the choice of neighbours asked about a d
 benefit; it is the Panel's own limit (`-432` R1 A), transcribed.
 ⭐ **Checked against the Niyamavali** (11b.5b's re-run of 2026-12-10, recorded in `-574`: SILENT on the memorial beyond §6.5 / Part 10
 item (c); ⛔ no conflict) — **re-run the grep at Task 0.1** (`memorial`, `family`, `app`, `स्मृति`, `श्रद्धांजलि`, `परिवार`, `ऐप` in the main
-checkout's private `docs/legal/niyamavali.md`) and record the result here and in the Task 1 entry. Result at `e47e1242` (file unchanged since
+checkout's private `docs/legal/niyamavali.md` and `niyamavali.hi.md`) and record the result here and in the Task 1 entry (✅ re-run 2026-12-19, same result, recorded in `-617`). Result at `e47e1242` (file unchanged since
 Row 41 (j)): `memorial` / `स्मृति` / `family` → §6.5 (post-decision visibility); `श्रद्धांजलि` → Part 10 item (c); `app` / `ऐप` → only §7 R10(B)
 ("in-app" as an official channel); `परिवार` → the title, §6.5, §8.6. SILENT on the memorial in the app; ⛔ no conflict.
 
@@ -483,10 +483,10 @@ and is recorded as Row 74 (e)/(j)'s, ⛔ not claimed here.
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — Preflight** (AC0)
-  - [ ] 0.1 `git fetch origin`; re-diff from `e47e1242` (STOP 1); run STOPs 2–6; re-take the numbers (decision id on EVERY branch/worktree — #88 (a); ledger letter); re-run the Niyamavali grep.
+- [x] **Task 0 — Preflight** (AC0)
+  - [x] 0.1 `git fetch origin`; re-diff from `e47e1242` (STOP 1); run STOPs 2–6; re-take the numbers (decision id on EVERY branch/worktree — #88 (a); ledger letter); re-run the Niyamavali grep.
   - [x] 0.2 BigDev answers MC1–MC10 + the five questions; record the answers verbatim in the Build-decisions heading (story v1.2). If MC5 (a) is chosen, STOP and write a Panel note from the routing template first; if (b) is chosen with the "`-155` confines" reading, write the Panel note too (non-blocking — (b) is built meanwhile).
-- [ ] **Task 1 — Governance commit, ALONE** (AC0) — the author-commit entry (`-617`?) in `.decision-log.md` (MC1–MC10 as answered; the §0 call; the Niyamavali result; Not covered: app-only removal; Consequences: the matrix scope + description rewrite, the floor-test closure, the pin entry, the MA11 departure). Commit before Task 2.
+- [x] **Task 1 — Governance commit, ALONE** (AC0) — ✅ Decision `2026-12-19-617`, commit `4673a9ab` (additive only, 36 lines) — the author-commit entry (`-617`?) in `.decision-log.md` (MC1–MC10 as answered; the §0 call; the Niyamavali result; Not covered: app-only removal; Consequences: the matrix scope + description rewrite, the floor-test closure, the pin entry, the MA11 departure). Commit before Task 2.
 - [ ] **Task 2 — The registry flag** (AC9; MC2) — `authorisation-copy.ts`: `namesMembersApp` REQUIRED on the interface and every entry + `memorialVersionNamesMembersApp`; domain unit test. ⚠ This file is scanned by the microcopy gate, comments included.
 - [ ] **Task 3 — The domain reads** (AC1, AC3; MC2, MC4)
   - [ ] 3.1 `PublicMemorialVersion.authorisationCopyVersion` (the SHOWN link's) in `readPublicMemorial`.
@@ -586,6 +586,15 @@ it must leave OPEN and the family-13 scan that will now include `DriveFamilyMemo
 
 ### Completion Notes List
 - Ultimate context engine analysis completed — comprehensive developer guide created (bmad-create-story, 2026-12-19, at `e47e1242`).
+- **Task 0.1 (2026-12-19), all clean:** `git fetch origin` — `origin/main` still `e47e1242`. STOP 1: ⛔ no change to any listed path. STOP 2:
+  the copy version is `'2026-10-31.v4-pending-hi-review'`, ⛔ no v5 entry (the one "v5" hit is the `:45` header comment), and v4's JOINED
+  English carries *"and to members in the app"*. STOP 3: ⛔ no decision line added since `e47e1242`. STOP 4: `MEMORIAL_AUTHORSHIP_ENABLED` is
+  set by ⛔ no deploy / env / infra file in the repo (default off, `config.ts:419`; a real environment's settings are ⛔ not visible from here).
+  STOP 5: ⛔ none of the new identifiers exists. STOP 6: row `11b-6-…` is `backlog`. Numbers: highest decision id `-616` on `main`, `origin/main`,
+  the 11b-8 and this branch; `-613` on the 3.14b branch (its note unruled) ⇒ `-617` taken. Niyamavali re-run: same result as the Policy
+  meaning records (the Hindi terms are in `niyamavali.hi.md`; both files unchanged, sha256 `f9174635…`).
+- **Task 1 (2026-12-19):** Decision `2026-12-19-617` (author-commit, MC1–MC10 as answered, the §0 call, Not covered: app-only removal) committed
+  ALONE as `4673a9ab`, before any code.
 
 ### File List
 
@@ -596,3 +605,4 @@ it must leave OPEN and the family-13 scan that will now include `DriveFamilyMemo
 | 2026-12-19 | 1.0 | Created (`bmad-create-story 11b.5c`), baseline `e47e1242`, worktree `story/11b-5c-member-app-shows-the-memorial`. MC1–MC9 await BigDev at Task 0.2; ⛔ no Panel question (§0). Row backlog → ready-for-dev; ledger `2026-12-19r`. |
 | 2026-12-19 | 1.1 | Validated (`bmad-create-story validate 11b.5c`, BigDev: "all"; four read-only traces at `e47e1242`). MC5 re-ranked to (b) — the publication switch keeps the app in step with the public page (`-432` R1 A); (a) now needs a Panel question; the `-160` cl.4(e) quote corrected and `-155` cl.3 / `-159` D3 added. MC10 (audit — a named departure from MA11) added; MC4 (a-rate) limit added. MC1/MC4 carry a status table: read route switch-off ⇒ `200 null`, not-visible ⇒ `404 memorial.not_found`, every hidden memorial ⇒ the same `200 null`; photo route 401 / 400 / one empty 404; KMS outage ⇒ 500 with `withKmsOutageClassification`. NUL guard in both handlers. Task 3.2 returns `null` (⇒ 404) or `{poolId, version|null}`. v1–v3 legs seeded by the service-pool column rewrite; leg (iv) needs `approved_with_omissions`; leg (x) the Trust-withdraw fallback; leg (xi) the switches; the ICC leg made non-vacuous. Placement: between the name `Text` and the fact-summary block (the header `YStack` holds both); the query called at the top of `MemberDriveDetail`; bare `accessible` on the `Image`; a re-keyed retry. Floor test via a second map + `.unwrap().shape`; matrix descriptions too; a new render-test file; source-pin, a11y non-vacuity and microcopy `code_globs` legs; `openapi/v1.yaml`, `pii:check`, `friction:check` + a friction-budget disposition in the gate. STOP 3 rewritten to a since-baseline diff (the old grep hit 38 entries); STOP 1 widened. AC11 names the device legs that apply to an RN screen. Not covered: app-only removal. Cite fixes. Then a review of this pass's own patch (1 HIGH / 5 MEDIUM / 8 LOW, all applied): MC5's §0 line no longer rests on "it only shows less" (template §0 gives narrowing to the Panel) — (b) applies `-160` cl.4(e) + `-432` R1 A as written, and if `-155` cl.3 is read as confining the switch, (b) is built and the reading goes to the Panel; `-159` marked author-committed; AC9's chained `===` split into two expects; leg (xi) given a before-flip control and a seeding route; AC6's comments name v1–v3 as a ruled limit; duplicate `kinship-removal.spec.ts` paths qualified; 429 + `max: 10` on the photo route; switch-off-after-session order stated; seeding order for (iv)/(x); OpenAPI response lists. Row stays ready-for-dev; ledger `2026-12-19s`. |
 | 2026-12-19 | 1.2 | Task 0.2: BigDev answered MC1–MC10, every recommendation chosen (MC5 (b) read as applying `-160` cl.4(e) + `-432` R1 A as written ⇒ ⛔ no Panel question; MC4 (a-rate) 10/min on the photo route; MC10 (a) no audit line). Answers recorded verbatim under the Build-decisions heading. Task 0.1 (fetch, STOPs, numbers, Niyamavali re-run) and Task 1 (the author-commit entry, `-617` or next free) remain the dev's. Ledger `2026-12-19t`. |
+| 2026-12-19 | 1.3 | Task 0.1 run, all STOPs clean (`origin/main` unmoved at `e47e1242`); Task 1: Decision `2026-12-19-617` committed ALONE as `4673a9ab`. Next: Task 2 (the registry flag). Ledger `2026-12-19u`. |

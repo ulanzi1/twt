@@ -1,6 +1,8 @@
 # Trustee Panel — a member the Trust has removed: three things we want you to confirm about "no news, no surveys, no reminders, no asks"
 
-> **Status: WRITTEN 2026-12-19, ⛔ NOT SENT** (BigDev sends). Written for Story 3.14b, per decision `2026-12-19-613` item 6 — three questions, all
+> **Status: SENT 2026-12-19** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent equals this file as committed in `0eb34918` (this file is unchanged since that commit). E4 was run at writing and re-run on tip `f5d0ee64` after the send — 21 commands, none empty; ⛔ run on the text as sent (that text is not known). ⛔ No ruling yet. The original status line follows.
+>
+> **Status (as written): WRITTEN 2026-12-19, ⛔ NOT SENT** (BigDev sends). Written for Story 3.14b, per decision `2026-12-19-613` item 6 — three questions, all
 > **non-blocking**: the story is built with option A of each (`-613`); nothing here can reach a member before the lock-in end goes live.
 > ⭐ **Nothing is live.** The system is not in production.
 > **Before it is sent:** the commands in E4 are run on the tip it is sent from; an empty result is a finding. E4 was run at writing (2026-12-19).

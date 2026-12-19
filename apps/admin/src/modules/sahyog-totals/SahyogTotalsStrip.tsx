@@ -73,6 +73,8 @@ const DL_CLASS = 'mt-2 grid grid-cols-2 md:grid-cols-4 md:divide-x divide-rule-h
 const CARD_CLASS = 'px-3 py-2';
 const LABEL_CLASS = 'text-xs uppercase text-slate-500';
 const VALUE_CLASS = 'font-numeric-tabular tabular-nums text-lg';
+/** The unavailable phrase is words, ⛔ not a figure — body text, so it does not wrap like a large numeral. */
+const UNAVAILABLE_VALUE_CLASS = 'text-sm font-medium';
 
 export function SahyogTotalsStrip({ pariwarId }: { pariwarId: string }): ReactElement | null {
   const totals = useSahyogTotals(pariwarId);
@@ -128,7 +130,10 @@ export function SahyogTotalsStrip({ pariwarId }: { pariwarId: string }): ReactEl
           {vm.cards.map((card) => (
             <div key={card.id} className={CARD_CLASS}>
               <dt className={LABEL_CLASS}>{resolveEn(card.labelKey)}</dt>
-              <dd className={VALUE_CLASS} data-testid={`sahyog-totals-value-${card.id}`}>
+              <dd
+                className={card.value.kind === 'unavailable' ? UNAVAILABLE_VALUE_CLASS : VALUE_CLASS}
+                data-testid={`sahyog-totals-value-${card.id}`}
+              >
                 {valueText(card.value, vm.unavailableValueKey)}
               </dd>
               {card.value.kind === 'unavailable' ? (

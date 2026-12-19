@@ -20,7 +20,7 @@ paraphrase — ⛔ never paste its text into this file or any tracked file.
 
 # Story 11b.7: StatCardStrip — the Pariwar's Sahyog Totals, Built First Where Trustees Already Work `[PRODUCER + PRIMITIVE + ADMIN SURFACE]`
 
-Status: ready-for-dev
+Status: review
 
 ## ⭐ GLYPH REGISTER — read this before any clause below
 
@@ -481,104 +481,104 @@ listed in Task 9 is annotated with precise closure language ([[feedback_closure_
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — Re-verify the baseline (AC0)**
-  - [ ] `git fetch origin`; confirm `377c57bf` is an ancestor of HEAD; `git diff --stat 377c57bf..HEAD -- packages apps scripts`.
+- [x] **Task 0 — Re-verify the baseline (AC0)**
+  - [x] `git fetch origin`; confirm `377c57bf` is an ancestor of HEAD; `git diff --stat 377c57bf..HEAD -- packages apps scripts`.
         If any file cited in this story moved, re-read it before relying on the cite.
-  - [ ] Confirm the next free decision id and ledger letter across **every** branch and worktree:
+  - [x] Confirm the next free decision id and ledger letter across **every** branch and worktree:
         `git worktree list`; `git branch -a`; for each, `git show <branch>:.decision-log.md | grep -m1 '^### Decision'`
         and the newest `# last_updated:` letter in its `sprint-status.yaml` (3.14b holds `-613` and `2026-12-19a`–`d`).
-  - [ ] Work on `story/11b-7-stat-card-strip-component` ([[feedback_commit_on_story_branch]]); run
+  - [x] Work on `story/11b-7-stat-card-strip-component` ([[feedback_commit_on_story_branch]]); run
         `ListAgents` before any branch switch in the shared tree ([[feedback_shared_tree_branch_switch]]).
-- [ ] **Task 1 — Governance commit (AC0)**
-  - [ ] Prepend the `-614` author-commit entry: BigDev's admin-first scoping ruling + DL1–DL8 (option
+- [x] **Task 1 — Governance commit (AC0)**
+  - [x] Prepend the `-614` author-commit entry: BigDev's admin-first scoping ruling + DL1–DL8 (option
         chosen, cost — DL1's full backfill cost, DL4's `-183` cl.1 answer), `-154` cl.6's Astro half
         **deferred (⛔ not superseded)**, C-3's producer owned for the admin consumer only.
-  - [ ] Append a dated pointer at the end of `-154` (after the `-420` pointer): *"11b.7's Astro half
+  - [x] Append a dated pointer at the end of `-154` (after the `-420` pointer): *"11b.7's Astro half
         deferred; producer built admin-only at `-614`; C-3 stays open for public surfaces."*
-  - [ ] Append the dated annotation under `### Story 11b.7` in `epics.md`: scope narrowed to the admin
+  - [x] Append the dated annotation under `### Story 11b.7` in `epics.md`: scope narrowed to the admin
         producer; the epic AC's *"aggregate counts may be public"* (`:7409`) is deferred to a trustee-attested
         entry (the matrix rule); public/member placements unruled. ⭐ Also by dated note (⛔ never an edit): the
         `format-count.ts` *"no PRODUCTION call site"* claim is false at **both** `:6882` (C-3 row) and
         `:7414` — called from `apps/mobile/app/(field-worker)/field-worker/index.tsx:204,208,241` (13.3b);
         the *"deliberate declination"* claim (`:7416`) was **already corrected at `:6900`** — add a pointer
         to it, ⛔ not a second correction.
-  - [ ] Commit `governance(11b.7): …` before any code.
-- [ ] **Task 2 — Extract the one multiplication (AC5, DL3)**
-  - [ ] `packages/domain/src/pool/delivered-total.ts`: `poolDeliveredTotalInr` = `Math.max(0, n * f)`,
+  - [x] Commit `governance(11b.7): …` before any code.
+- [x] **Task 2 — Extract the one multiplication (AC5, DL3)**
+  - [x] `packages/domain/src/pool/delivered-total.ts`: `poolDeliveredTotalInr` = `Math.max(0, n * f)`,
         its comment carried over; export from `pool/index.ts`.
-  - [ ] Replace the inline product at `public-read.ts:1148` with the call; keep the 11b.14 comment, add a
+  - [x] Replace the inline product at `public-read.ts:1148` with the call; keep the 11b.14 comment, add a
         dated line pointing at the helper.
-  - [ ] Unit test: 0, positive, negative and zero `fixed_amount`; inputs are integers by schema
+  - [x] Unit test: 0, positive, negative and zero `fixed_amount`; inputs are integers by schema
         (`fixed_amount` is `integer NOT NULL`), so a non-integer is ⛔ not specially handled — say so in the doc.
-  - [ ] Run the existing public-read unit + live-DB suites: green with ⛔ no edits.
-- [ ] **Task 3 — The domain read (AC1–AC4, DL1/DL2/DL8)**
-  - [ ] Export `liveAtInstant` from `contribution/facts.ts` (`export function`; name, doc and the `:667` /
+  - [x] Run the existing public-read unit + live-DB suites: green with ⛔ no edits.
+- [x] **Task 3 — The domain read (AC1–AC4, DL1/DL2/DL8)**
+  - [x] Export `liveAtInstant` from `contribution/facts.ts` (`export function`; name, doc and the `:667` /
         `:880` callers unchanged). ⛔ No import cycle: `facts.ts` imports nothing from `pool/`.
-  - [ ] `packages/domain/src/pool/sahyog-totals.ts`: `readPariwarSahyogTotals(tx, pariwarId, asOf)` — the
+  - [x] `packages/domain/src/pool/sahyog-totals.ts`: `readPariwarSahyogTotals(tx, pariwarId, asOf)` — the
         statements in Dev Notes "The read"; a `PariwarSahyogTotals` type with the `counted | unavailable` union.
-  - [ ] Live-DB suite `packages/domain/tests/integration/pool/sahyog-totals.spec.ts` (Dev Notes "Seeding").
+  - [x] Live-DB suite `packages/domain/tests/integration/pool/sahyog-totals.spec.ts` (Dev Notes "Seeding").
         Legs: every DL2 figure; AC2 both sides of a reversal; AC3 (no row **and** `asOf < covered_from`);
         AC3's real zero; AC4 parity; all-four-states pool count; a second Pariwar's rows never counted —
         run that leg **as superuser** (⛔ not under `enterAppScope`), so it proves the explicit `pariwar_id`
         filter and ⛔ not RLS.
-  - [ ] Read instants from the DB (`readDbNow`) where a leg compares against "now" ([[project_ist_vs_utc_test_date_window]]).
-- [ ] **Task 4 — Contract + OpenAPI (AC7)**
-  - [ ] `packages/contracts/src/sahyog-totals/{sahyog-totals.ts,index.ts}`; `export * from './sahyog-totals/index.js'`
+  - [x] Read instants from the DB (`readDbNow`) where a leg compares against "now" ([[project_ist_vs_utc_test_date_window]]).
+- [x] **Task 4 — Contract + OpenAPI (AC7)**
+  - [x] `packages/contracts/src/sahyog-totals/{sahyog-totals.ts,index.ts}`; `export * from './sahyog-totals/index.js'`
         in `src/index.ts` (precedent `:141`). `.strict()`; camelCase; non-negative integers; `asOf: Iso8601Datetime`
         imported from `'../_common/primitives.js'` (precedent `drive-target.ts:43`).
-  - [ ] `emit-openapi.ts`: the dynamic import (`:246-254` pattern), the components registration
+  - [x] `emit-openapi.ts`: the dynamic import (`:246-254` pattern), the components registration
         (`:645-657`), `registry.registerPath` with 200/401/403/404 (`:2752-2800`); regenerate and commit the
         repo-root `openapi/v1.yaml`; compare with YAML anchors resolved ([[project_openapi_yaml_anchor_renumbering]]).
-- [ ] **Task 5 — The admin route (AC7, DL4, DL7, DL8)**
-  - [ ] `apps/api/src/modules/sahyog-totals/{index,routes,handlers}.ts`, copying `modules/drive-target/`
+- [x] **Task 5 — The admin route (AC7, DL4, DL7, DL8)**
+  - [x] `apps/api/src/modules/sahyog-totals/{index,routes,handlers}.ts`, copying `modules/drive-target/`
         (`routes.ts:56-85`; re-declare its module-local `scopeCtx`, `handlers.ts:166-173`; ⛔ no
         `idempotencyStore` — GET only). Call `registerSahyogTotalsModule(app, deps)` in `server.ts`
         (precedent `registerDriveTargetModule`, `:55` / `:336`). Handler: `asOf = await poolDomain.readDbNow(tx)`,
         then `readPariwarSahyogTotals(tx, pariwarId, asOf)`, `asOf.toISOString()` on the wire.
-  - [ ] Dated comment-only line on `reconciliation.review` in `permissions.ts` (DL4).
-  - [ ] Integration spec `apps/api/tests/integration/sahyog-totals/admin.spec.ts`, copying
+  - [x] Dated comment-only line on `reconciliation.review` in `permissions.ts` (DL4).
+  - [x] Integration spec `apps/api/tests/integration/sahyog-totals/admin.spec.ts`, copying
         `drive-target/admin.spec.ts`'s closures (`authenticate`, `grantRole`, `freshPariwar` are local to its
         `describe` — copy, ⛔ do not import) and `public-pages/sahyog-drive.spec.ts:118-147`'s pool seeding (with the
         writer GUCs). Legs: 200 (a covered Pariwar with confirmations, through the real route) / 401 / 403 /
         404 / cross-Pariwar; a `finance_officer` reads; a `district_admin` gets 403 — extend `grantRole` to
         `scope_dimension='district'` and label the leg *"role lacks key"*.
-- [ ] **Task 6 — The presenter (AC6)**
-  - [ ] `packages/ui/src/stat-card-strip/{view-model,presenter,i18n-keys,index}.ts`; `export * from './stat-card-strip/index.js'`
+- [x] **Task 6 — The presenter (AC6)**
+  - [x] `packages/ui/src/stat-card-strip/{view-model,presenter,i18n-keys,index}.ts`; `export * from './stat-card-strip/index.js'`
         in `src/index.ts`. Generic (cards in, view-model out) — ⛔ no knowledge of "Sahyog".
-  - [ ] Tests `packages/ui/tests/stat-card-strip/{presenter,forbidden-imports}.test.ts` (the anti-widening
+  - [x] Tests `packages/ui/tests/stat-card-strip/{presenter,forbidden-imports}.test.ts` (the anti-widening
         block lives in `presenter.test.ts`, as in `pool-progress`).
-- [ ] **Task 7 — The admin strip (AC3, AC8, AC9, DL5, DL6)**
-  - [ ] `apps/admin/src/api/client.ts`: `sahyogTotalsBase(pariwarId)` + `getSahyogTotals` via the
+- [x] **Task 7 — The admin strip (AC3, AC8, AC9, DL5, DL6)**
+  - [x] `apps/admin/src/api/client.ts`: `sahyogTotalsBase(pariwarId)` + `getSahyogTotals` via the
         module-private `apiFetch` with the contract schema (the `:1319-1325` pattern). `hooks.ts`:
         `sahyogTotalsKey(pariwarId)` + `useSahyogTotals` (the `:676` / `:715-720` pattern). ⚠ `retry: false`,
         `staleTime: 0` are app-wide (`hooks.ts:43-49`). ⭐ In `useReconciliationActions`' `invalidate`
         (`hooks.ts:1726-1754`) also invalidate `sahyogTotalsKey(pariwarId)`.
-  - [ ] `apps/admin/src/modules/sahyog-totals/{SahyogTotalsStrip.tsx,keys.ts,i18n-en.ts}`. The strip gets its
+  - [x] `apps/admin/src/modules/sahyog-totals/{SahyogTotalsStrip.tsx,keys.ts,i18n-en.ts}`. The strip gets its
         data **only** through `useSahyogTotals` from `../../api/hooks.js` (⛔ no direct `useQuery`). Mount per
         DL5's insertion point.
-  - [ ] ⭐ `apps/admin/tests/reconciliation-review.test.tsx` mocks `../src/api/hooks.js` with a closed factory
+  - [x] ⭐ `apps/admin/tests/reconciliation-review.test.tsx` mocks `../src/api/hooks.js` with a closed factory
         (`:39-60`) — without an entry, all four route legs throw. Add
         `useSahyogTotals: () => ({ isPending: true, isFetching: true, isError: false, data: undefined, error: null })`
         to that factory, plus ONE new `it` asserting the strip's region precedes `recon-queue` in DOM order;
         every existing assertion is unchanged.
-  - [ ] Tests `apps/admin/tests/sahyog-totals-strip.test.tsx` (mock `../src/api/client.js` spreading the
+  - [x] Tests `apps/admin/tests/sahyog-totals-strip.test.tsx` (mock `../src/api/client.js` spreading the
         actual module; `renderWithClient` from `tests/_helpers.tsx`): every AC8 state in precedence order,
         the key-resolution leg, AC3's exact text, AC9's scan, and the invalidation leg
         (hold the refetch promise open to observe the updating hint with the previous values).
-- [ ] **Task 8 — Gates (AC5, AC7, AC9, AC10)**
-  - [ ] `pnpm -w typecheck`, `lint`, unit + live-DB suites for `domain`, `ui`, `contracts`, `api`, `admin`;
+- [x] **Task 8 — Gates (AC5, AC7, AC9, AC10)**
+  - [x] `pnpm -w typecheck`, `lint`, unit + live-DB suites for `domain`, `ui`, `contracts`, `api`, `admin`;
         microcopy; `sahyog-vivran-financial-truth`; `pool-support-category-invariant`; OpenAPI determinism;
         friction budget (AC10 b).
-  - [ ] Browser pass: run `contribution:backfill` for the seeded Pariwar first (DL1 cost), then check the
+  - [x] Browser pass: run `contribution:backfill` for the seeded Pariwar first (DL1 cost), then check the
         counted, unavailable and narrow-width layouts.
-- [ ] **Task 9 — Records (AC10)**
-  - [ ] `apps/public/src/lib/sahyog-vivran-render.ts:33-40`, `apps/public/src/pages/sahyog-vivran/[driveToken].astro:30-34`,
+- [x] **Task 9 — Records (AC10)**
+  - [x] `apps/public/src/lib/sahyog-vivran-render.ts:33-40`, `apps/public/src/pages/sahyog-vivran/[driveToken].astro:30-34`,
         `apps/public/src/pages/sahyog.astro:917-921`: dated pointer lines only — *"a Pariwar producer exists
         at `readPariwarSahyogTotals`, admin-only (`-614`); a public placement needs a trustee-attested entry
         (the public-vs-private matrix rule) and re-opens DL8; ⛔ do not stub."* ⛔ Do ⛔ not write that the
         `@twt/ui` fence bars 11b.7 (it names 11b.7 as the consumer that would add it).
-  - [ ] `friction-budget.md` disposition for those three files: comment-only, ⛔ no member-facing change.
-  - [ ] `deferred-work.md` — annotate (⛔ never rewrite) **every** site: the 11b.2 item **(iv)**; the 11b.3
+  - [x] `friction-budget.md` disposition for those three files: comment-only, ⛔ no member-facing change.
+  - [x] `deferred-work.md` — annotate (⛔ never rewrite) **every** site: the 11b.2 item **(iv)**; the 11b.3
         StatCardStrip bullet **and** that item's closing *"⛔ no owner to route to"* sentence; the 11b.1
         **(f) UX-spec Sahyog List column inventory** item's *"`<StatCardStrip>` stays unowned"* bullet — each
         with *"producer **built** for the admin console by 11b.7 (`-614`); the public strip remains
@@ -589,14 +589,14 @@ listed in Task 9 is annotated with precise closure language ([[feedback_closure_
         *"Deploy note — the projection-coverage backfill has NO automatic trigger"* — *"11b.7 is a second
         consumer of this precondition"*; and a **new** item *"One product, three clamp variants"* for
         `member-drive-list.ts:342`, `member-drive-detail.ts:385`, `sahyog-vivran-read.ts:626` (DL3).
-  - [ ] `epics.md` dated pointers at `:6882` (*"No owner"*), `:6905` (*"C-3 IS NOT [ruled]"*) and `:7031`
+  - [x] `epics.md` dated pointers at `:6882` (*"No owner"*), `:6905` (*"C-3 IS NOT [ruled]"*) and `:7031`
         (11b.2 block (4)) — *"producer owned admin-only at `-614`; public still unowned"*.
-  - [ ] UX spec `:1183`, `:1394`, `:1915`: dated pointer lines, same wording.
-  - [ ] ⛔ Leave `packages/ui/src/noticeboard/presenter.ts:172-173` and its pinning test unchanged — the
+  - [x] UX spec `:1183`, `:1394`, `:1915`: dated pointer lines, same wording.
+  - [x] ⛔ Leave `packages/ui/src/noticeboard/presenter.ts:172-173` and its pinning test unchanged — the
         noticeboard's stat line is a **different** set of figures and still has no producer.
-  - [ ] ⛔ Leave `apps/mobile/lib/format-count.ts:14-18`'s stale header unchanged (it would pull `apps/mobile`
+  - [x] ⛔ Leave `apps/mobile/lib/format-count.ts:14-18`'s stale header unchanged (it would pull `apps/mobile`
         into the friction budget for a comment) — the Task 1 / Task 9 records name it.
-  - [ ] Story Change Log, Dev Agent Record, File List; ledger block + row `review` via the safe prepend
+  - [x] Story Change Log, Dev Agent Record, File List; ledger block + row `review` via the safe prepend
         ([[project_sprint_status_safe_prepend]]).
 
 ---
@@ -761,11 +761,79 @@ comment), `pool/index.ts`, `packages/domain/src/contribution/facts.ts` (export `
 
 ### Agent Model Used
 
+Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story`, 2026-12-19, main checkout on `story/11b-7-stat-card-strip-component`.
+
 ### Debug Log References
+
+- Task 0: `git fetch origin` — `origin/main` = `377c57bf` (unmoved); `git diff --stat 377c57bf..HEAD -- packages apps scripts` empty. Newest decision on every ref `-612`; `-613` on 3.14b's branch ⇒ `-614` free; ledger letters through `2026-12-19f` used ⇒ `19g`. `ListAgents`: no other session.
+- Task 1: BigDev answered the three questions with the defaults — DL4 A, DL5 A, DL6 as written. `-614` inserted above the newest `### Decision` (additive 33/0 incl. the `-154` pointer), committed alone as `fa5ee62c`, before any code.
+- Live-DB runs on a FRESH container `twt-11b7-pg` (`postgres:16.16-alpine`, :5511, migrated with `db:migrate`), ⛔ not the shared :5433.
+- Mutation checks (each turned a leg red, then restored byte-identical): domain — dropping the ledger `pariwar_id` filter, dropping the `pools` filter, forcing `covered = true`, replacing `liveAtInstant` with `TRUE`, removing `DISTINCT`; API — dropping `requirePermissionHook` (the 403 leg); admin — removing the totals-key invalidation, letting cached data win over an error, treating only 403 as a denial, mounting the status region with its text. ⛔ Not mutated: the `@twt/ui` import scan and anti-widening block (copied from precedents, not claimed "proven RED").
+- Browser pass launcher (uncommitted spec, deleted afterwards) failed twice on its own `role_grants` insert (one `$2` typed both uuid and text) before seeding; fixed in the launcher only.
+- The backfill CLI run `pnpm --filter @twt/jobs contribution:backfill -- <id>` reported `attempted 2, failed 1`: pnpm passes the literal `--` through as a Pariwar id. The real Pariwar succeeded (coverage row written; the strip read `counted`).
 
 ### Completion Notes List
 
+- ✅ **Governance first (AC0):** `2026-12-19-614` (author-commit) records BigDev's admin-first scoping ruling and DL1–DL8 with costs; `-154` cl.6's Astro half for 11b.7 **deferred, not superseded**; C-3's producer owned admin-only, C-3 open for public surfaces. Dated pointer at the end of `-154`; dated note under `### Story 11b.7` in `epics.md` (also recording the stale `format-count.ts` *"no call site"* claim and pointing at the existing *"deliberate declination"* correction). Commit `fa5ee62c` precedes the first code commit.
+- ✅ **DL3 / AC5:** `poolDeliveredTotalInr` (`pool/delivered-total.ts`) is the one `max(0, n × fixed_amount)`; `public-read.ts` calls it (existing public-read unit + live-DB suites green with no edits); the diff adds ⛔ no other product (grep over `git diff 377c57bf..HEAD`); the three older sites and the `pool-progress` presenter are unchanged.
+- ✅ **AC1–AC4:** `readPariwarSahyogTotals` — coverage via `readContributionProjectionContext`, `liveAtInstant` exported and reused, explicit `pariwar_id` filters, `::int` casts asserted safe, ONE statement over the live set (`readPariwarSahyogLiveSet`, exported for the parity suite). Live-DB spec: 7 legs (DL2 figures across all four states; reversal before/after in both figures; no coverage row and `asOf < covered_from` ⇒ `unavailable`; the real zero; per-pool parity with a direct `CONFIRMED_CONTRIBUTION_COUNT` select incl. a reversal, a negative `fixed_amount` and a pool with no confirmations; cross-Pariwar as superuser).
+- ✅ **AC7:** `GET /api/v1/p/:pariwarId/admin/sahyog-totals` behind the `reconciliation.review` (pariwar) chain; `asOf` from `readDbNow`; ⛔ no handler audit line. `.strict()` camelCase contract with a discriminated `contributions` union; OpenAPI registered (200/401/403/404), `openapi/v1.yaml` regenerated (+84/−0, no anchor renumbering), determinism check green. Integration spec 8 legs: exact 200 body through the real route (with a reversal; `asOf` between two DB-clock reads), uncovered ⇒ `unavailable`, `finance_officer` reads, `district_admin` 403 (*role lacks key*), 404, 401, cross-Pariwar, wire = domain read. Dated comment-only lines on `reconciliation.review` (⛔ no key, ⛔ no version bump).
+- ✅ **AC6:** `@twt/ui` `stat-card-strip` — generic presenter, 2–6 cards, throws on a corrupt figure, formats nothing, generic keys owned by its `i18n-keys.ts`; anti-widening `Record<keyof …, true>` block + a forbidden-import scan (file-count floor, relative-only imports, and a "names no consuming surface" raw-text leg); `@twt/ui` dependencies unchanged.
+- ✅ **AC3 / AC8 / AC9:** `SahyogTotalsStrip` first on Reconciliation review (`<main>` → column; the two sections wrapped in the old row); state precedence 403/404 → nothing, error → one line and no numbers (even with cached data), pending → skeletons, refetch → last values + `Updating…` in an always-mounted `role="status"`; unavailable → exactly `Not available yet` + note; `formatCount` / `formatCurrency(…,'en')` / `formatIst`; every surface + generic key resolves through the real `resolveEn` (≠ key); AC9 scan on every text state; reconciliation actions invalidate the totals key (refetch observed with the promise held open). `reconciliation-review.test.tsx`: one mock entry + one DOM-order leg, ⛔ no existing assertion changed.
+- ✅ **Browser pass (Task 8), real Chrome on this Mac** (BigDev connected it when the only listed browser could not reach localhost): seeded API on :3000 + admin Vite on :3001, sign-in through the real passkey routes via a cookie helper; the backfill CLI run for the covered Pariwar first (DL1 cost). Observed: **counted** — 5 · 2 · 389 · `₹ 19,50,000`, `Counted at 19 Dec 2026, 12:09 pm`, hairline separators, strip above the queue; **unavailable** (no backfill) — 2 · 1 and `Not available yet` + note in both contribution cards; **narrow width** — the window would not resize (full-screen), so the page was loaded in a 400 px iframe (its own viewport, `md` false): 2 columns, ⛔ no hairline on the wrapped row. AC9 text scan on both live strips: clean. ⚠ One defect found and fixed: the unavailable phrase inherited the large monospace numeral style and wrapped to three lines ⇒ body text (`ae8989d6`). Not shown in the browser: the error / 403 / 404 / refetch states (covered in jsdom), a production build. The page's horizontal overflow at 400 px comes from the existing root nav, ⛔ not the strip.
+- ✅ **AC10:** dated pointers in the three `apps/public` comment blocks (⛔ no word deleted; the *do not stub* order stands; the `@twt/ui` fence is ⛔ not described as barring 11b.7); `friction-budget.md` `Story 11b.7 disposition` block — `friction:check` green; `deferred-work.md` annotated at every listed site + a new 11b.7 section (D1 *one product, three clamp variants*; D2 public/member strips deferred); `epics.md` pointers at the C-3 row, *"C-3 IS NOT"* and 11b.2 (4); UX spec pointers at the three no-producer lines. ⛔ Left unchanged as ordered: `packages/ui/src/noticeboard/presenter.ts` and `apps/mobile/lib/format-count.ts`.
+- **Gates:** turbo `typecheck` + `lint` for domain / ui / contracts / api / admin (38/38 tasks); domain full suite on the live DB 643 files, 10,101 passed (1 skipped); API full suite on the live DB — 318 files, 4,382 passed (1 skipped); ui 317/317; contracts 2028/2028; admin 2894/2894 (+ the strip test); microcopy, pool-support-category, sahyog-vivran-financial-truth, friction-budget checks + their own tests green; OpenAPI determinism green.
+- **Not done here (by design):** any public or member strip; trust-wide totals; migrating the three older multiplication sites; a push / PR (not asked).
+
 ### File List
+
+New:
+- `packages/domain/src/pool/delivered-total.ts`
+- `packages/domain/src/pool/sahyog-totals.ts`
+- `packages/domain/tests/pool/delivered-total.test.ts`
+- `packages/domain/tests/integration/pool/sahyog-totals.spec.ts`
+- `packages/contracts/src/sahyog-totals/sahyog-totals.ts`
+- `packages/contracts/src/sahyog-totals/index.ts`
+- `packages/contracts/tests/sahyog-totals.test.ts`
+- `apps/api/src/modules/sahyog-totals/index.ts`
+- `apps/api/src/modules/sahyog-totals/routes.ts`
+- `apps/api/src/modules/sahyog-totals/handlers.ts`
+- `apps/api/tests/integration/sahyog-totals/admin.spec.ts`
+- `packages/ui/src/stat-card-strip/i18n-keys.ts`
+- `packages/ui/src/stat-card-strip/view-model.ts`
+- `packages/ui/src/stat-card-strip/presenter.ts`
+- `packages/ui/src/stat-card-strip/index.ts`
+- `packages/ui/tests/stat-card-strip/presenter.test.ts`
+- `packages/ui/tests/stat-card-strip/forbidden-imports.test.ts`
+- `apps/admin/src/modules/sahyog-totals/SahyogTotalsStrip.tsx`
+- `apps/admin/src/modules/sahyog-totals/keys.ts`
+- `apps/admin/src/modules/sahyog-totals/i18n-en.ts`
+- `apps/admin/tests/sahyog-totals-strip.test.tsx`
+
+Modified:
+- `.decision-log.md` (`-614` + the `-154` pointer)
+- `packages/domain/src/pool/public-read.ts` (one line + comment, the import)
+- `packages/domain/src/pool/index.ts`
+- `packages/domain/src/contribution/facts.ts` (`liveAtInstant` exported)
+- `packages/domain/src/rbac/permissions.ts` (comment only)
+- `packages/contracts/src/index.ts`
+- `packages/contracts/scripts/emit-openapi.ts`
+- `openapi/v1.yaml`
+- `apps/api/src/server.ts`
+- `packages/ui/src/index.ts`
+- `apps/admin/src/api/client.ts`
+- `apps/admin/src/api/hooks.ts`
+- `apps/admin/src/routes/ReconciliationReviewRoute.tsx`
+- `apps/admin/tests/reconciliation-review.test.tsx` (one mock entry + one leg)
+- `apps/public/src/lib/sahyog-vivran-render.ts` (comment only)
+- `apps/public/src/pages/sahyog-vivran/[driveToken].astro` (comment only)
+- `apps/public/src/pages/sahyog.astro` (comment only)
+- `friction-budget.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/planning-artifacts/epics.md`
+- `_bmad-output/planning-artifacts/ux-design-specification.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/implementation-artifacts/11b-7-stat-card-strip-component.md`
 
 ## Change Log
 
@@ -773,3 +841,4 @@ comment), `pool/index.ts`, `packages/domain/src/contribution/facts.ts` (export `
 |---|---|---|
 | 1.0 | 2026-12-19 | Story created by `bmad-create-story` (BigDev asked for 11b.17, which is `done`; chose 11b.7). Scoped by BigDev's **admin-first producer** ruling. Status `ready-for-dev`. (The creation commit was amended before any push to remove two Niyamavali phrases pasted from the private corpus and to move the decision id `-613` → `-614` and the ledger letter `19a` → `19e`: both were held by Story 3.14b's unpushed branch.) |
 | 1.1 | 2026-12-19 | `bmad-create-story validate` (BigDev typed `11b.17`; validated 11b.7) — four verifiers, every critical claim re-checked in code; BigDev: "all". **Critical:** AC9's ` of ` ban vs the mandated `As of {time}` → `Counted at {time}`; AC5's "only site" false (three older `rawDeliveredTotal` sites) → narrowed to *no new multiplication*, sites recorded; DL1 B's *"no `event_type` index"* false (`0185`) → re-ranked, A kept on stated grounds; preflight reason 2 misread `-219` cl.5 as barring 11b.7 → restated (Astro half deferred, ⛔ not barred); `reconciliation-review.test.tsx`'s closed hooks mock would crash → one mock entry ordered. **Should-fix:** coverage via `readContributionProjectionContext` incl. `covered_from`; `liveAtInstant` exported and reused; one statement for both contribution figures; `asOf` from `readDbNow`; DL2 as-of scope; DL1's true backfill cost; seeding (memberId, reversal order, real coverage writer, fresh Pariwar); AC4 zero-pool and divergence list; unscoped-read note and path; DL7 chain audit lines; DL4 403 mechanism + `-183` cl.1; AC8 precedence, region, Tailwind, insertion point, invalidation, key ownership, `!== key`, exact `Not available yet`; microcopy tone rules; reason 3 grounded on the matrix rule with `-189` (iii) and `-190` cl.8 in full; §0 support sentence corrected; `-154` cl.6 deferral recorded; record sweep widened (epics `:6882/:6905/:7031/:7414`, deferred-work (f) and the 11b.3 sentence, UX `:1183/:1394/:1915`, the backfill deploy note); `-169` cl.6 and `-190` cl.7 cited precisely; stale cites corrected. **Then a review of this rewrite (5th verifier) found 13 of the pass's own defects, all applied:** `Not counted yet` fails the out-of-band-blame tone rule → `Not available yet`; two names for one predicate (`ledgerLiveAtSql` never existed) → `liveAtInstant` unchanged; the CTE aliased a table its interpolated predicate names → un-aliased; the coverage writer takes no `covered_from` → seeding order and explicit `occurredAt`; generic-key ownership vs the view-model; the 404 precedent; an always-mounted status region; the DOM-order leg moved to the route test; a bare `⛔` glyph; Task 8's AC tags; a 5-word private-text run in the §4.4 paraphrase (also re-amended out of the creation commit); `md:divide-x`. |
+| 1.2 | 2026-12-19 | `bmad-dev-story`: implemented. Governance `-614` first (`fa5ee62c`; BigDev: DL4 A, DL5 A, DL6 as written), then domain (`9f7dcebc`), contract + route (`0b260ccd`), `@twt/ui` presenter (`a0077747`), admin strip (`9d75fbbf`), `apps/public` pointers + friction disposition (`f3f8c4ac`), record annotations (`1814a877`), and the browser-pass fix (`ae8989d6`: the unavailable phrase as body text). All tasks checked; Status `review`. |

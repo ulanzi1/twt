@@ -33,6 +33,8 @@
 // its own chrome (including its back control), and changing the group layout would move its siblings.
 
 import { Stack, useLocalSearchParams } from 'expo-router'
+import { View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { MemberDriveDetail } from '../../../components/drive-detail/MemberDriveDetail'
 
@@ -40,10 +42,13 @@ export default function MemberDriveDetailScreen(): React.ReactElement {
   // ⚠ Expo Router hands this an `undefined` on the first render of a deep-linked screen — the query
   // hook guards on it rather than firing `/drive-detail/undefined`.
   const { driveToken } = useLocalSearchParams<{ driveToken: string }>()
+  const insets = useSafeAreaInsets()
+  // Story 11b.8 (Task 7 emulator pass, 2026-12-19) — `headerShown: false` + Android 15 edge-to-edge drew the first line UNDER the
+  // status bar; the content is padded by the top safe-area inset (MemorialHeader's fix).
   return (
-    <>
+    <View style={{ flex: 1, paddingTop: insets.top }}>
       <Stack.Screen options={{ headerShown: false }} />
       <MemberDriveDetail driveToken={driveToken} />
-    </>
+    </View>
   )
 }

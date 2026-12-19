@@ -57,6 +57,8 @@ vi.mock('../src/api/hooks.js', () => ({
   }),
   useRequestStepUp: () => ({ mutate: vi.fn(), reset: vi.fn() }),
   useVerifyStepUp: () => ({ mutate: vi.fn() }),
+  // Story 11b.7 — the Sahyog totals strip mounted at the top of the page (pending: skeleton values).
+  useSahyogTotals: () => ({ isPending: true, isFetching: true, isError: false, data: undefined, error: null }),
 }));
 
 const { ReconciliationReviewGateView, ReconciliationReviewRoute } = await import('../src/routes/ReconciliationReviewRoute.js');
@@ -98,6 +100,13 @@ describe('<ReconciliationReviewRoute> — queue + case panel + actions', () => {
     expect(screen.getByTestId('recon-reason-wrong_pool')).toBeInTheDocument();
     expect(screen.getByTestId('recon-reason-other')).toBeInTheDocument();
     expect(screen.queryByTestId('recon-reason-screenshot_verified')).not.toBeInTheDocument();
+  });
+
+  it('Story 11b.7 (AC8) — the Sahyog totals strip renders FIRST, before the queue, in DOM order', () => {
+    render(<ReconciliationReviewRoute />);
+    const strip = screen.getByRole('region', { name: 'Sahyog totals for this Pariwar' });
+    const queue = screen.getByTestId('recon-queue');
+    expect(strip.compareDocumentPosition(queue) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('a missing reason code blocks submit with an error', () => {

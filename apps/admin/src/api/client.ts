@@ -139,6 +139,7 @@ import {
   NomineeBankMaskingScheduleResponse,
   DriveTargetResponse,
   DriveTargetVisibilityResponse,
+  PariwarSahyogTotalsResponse,
   WaConfigResponse,
   WaTemplateDto,
   WaTemplatesResponse,
@@ -164,6 +165,7 @@ import {
   type NomineeBankMaskingScheduleResponse as NomineeBankMaskingSchedule,
   type DriveTargetResponse as DriveTarget,
   type DriveTargetVisibilityResponse as DriveTargetVisibilityStatus,
+  type PariwarSahyogTotalsResponse as PariwarSahyogTotals,
   type SetDirectoryPublicationRequest,
   type SetDriveTargetRequest,
   type SetDriveTargetVisibilityRequest,
@@ -1366,6 +1368,20 @@ export function setDriveTargetVisibility(
     headers: { 'idempotency-key': idempotencyKey },
     body: JSON.stringify(body),
   });
+}
+
+// ── Pariwar Sahyog totals (Story 11b.7) ───────────────────────────────────────
+// Tenant-scoped under /p/:pariwarId/admin/sahyog-totals. ONE read, gated server-side by
+// `reconciliation.review` (pariwar dimension) — the same key as the Reconciliation review page that
+// hosts the strip. ⛔ No client-side capability check: the server's chain is the boundary, and a
+// 403 / 404 is a denial the strip answers by rendering nothing. Admin only (Decision `2026-12-19-614`).
+
+const sahyogTotalsBase = (pariwarId: string): string =>
+  `/api/v1/p/${encodeURIComponent(pariwarId)}/admin/sahyog-totals`;
+
+/** GET the Pariwar's Sahyog totals as of the database clock. */
+export function getSahyogTotals(pariwarId: string): Promise<PariwarSahyogTotals> {
+  return apiFetch(sahyogTotalsBase(pariwarId), PariwarSahyogTotalsResponse);
 }
 
 // ── Auth surface (Story 1.9 endpoints, driven by the login page) ──────────────

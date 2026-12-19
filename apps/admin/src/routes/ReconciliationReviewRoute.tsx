@@ -33,6 +33,7 @@ import {
   useSession,
   useVerifyStepUp,
 } from '../api/hooks.js';
+import { SahyogTotalsStrip } from '../modules/sahyog-totals/SahyogTotalsStrip.js';
 
 /** English admin-chrome labels (the reason-code machine tokens rendered human-readable). */
 const t = {
@@ -342,42 +343,46 @@ export function ReconciliationReviewRoute(): ReactElement {
 
   return (
     <ReconciliationReviewGateView status={status}>
-      <main className="flex gap-6 p-4" aria-label={t.title}>
-        <section className="w-96" aria-label="Queue">
-          <h2 className="text-lg font-semibold">{t.title}</h2>
-          <p className="text-sm text-slate-500">{t.subtitle}</p>
-          {queue.isLoading ? (
-            <p role="status">Loading queue…</p>
-          ) : queue.isError ? (
-            <p role="alert">{errorMessage(queue.error)}</p>
-          ) : queue.data && queue.data.rows.length > 0 ? (
-            <ul className="mt-2 flex flex-col gap-1" data-testid="recon-queue">
-              {queue.data.rows.map((r) => (
-                <li key={r.case_key}>
-                  <button
-                    type="button"
-                    className={`w-full rounded border p-2 text-left text-sm ${selected === r.case_key ? 'bg-slate-100' : ''}`}
-                    data-testid={`recon-queue-row-${r.case_key}`}
-                    onClick={() => setSelected(r.case_key)}
-                  >
-                    <span className="font-medium">{t.caseTypes[r.case_type] ?? r.case_type}</span>
-                    {r.mismatch_reason ? <span className="text-slate-500"> · {t.reasonLabels[r.mismatch_reason] ?? r.mismatch_reason}</span> : null}
-                    <br />
-                    <span className="text-xs text-slate-500">deadline {r.deadline_at ?? '—'}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-2 text-sm text-slate-500" data-testid="recon-queue-empty">
-              {t.empty}
-            </p>
-          )}
-        </section>
+      <main className="flex flex-col gap-4 p-4" aria-label={t.title}>
+        {/* Story 11b.7 (DL5) — the Pariwar's Sahyog totals, first on the page; the same key gates both. */}
+        <SahyogTotalsStrip pariwarId={pariwarId} />
+        <div className="flex gap-6">
+          <section className="w-96" aria-label="Queue">
+            <h2 className="text-lg font-semibold">{t.title}</h2>
+            <p className="text-sm text-slate-500">{t.subtitle}</p>
+            {queue.isLoading ? (
+              <p role="status">Loading queue…</p>
+            ) : queue.isError ? (
+              <p role="alert">{errorMessage(queue.error)}</p>
+            ) : queue.data && queue.data.rows.length > 0 ? (
+              <ul className="mt-2 flex flex-col gap-1" data-testid="recon-queue">
+                {queue.data.rows.map((r) => (
+                  <li key={r.case_key}>
+                    <button
+                      type="button"
+                      className={`w-full rounded border p-2 text-left text-sm ${selected === r.case_key ? 'bg-slate-100' : ''}`}
+                      data-testid={`recon-queue-row-${r.case_key}`}
+                      onClick={() => setSelected(r.case_key)}
+                    >
+                      <span className="font-medium">{t.caseTypes[r.case_type] ?? r.case_type}</span>
+                      {r.mismatch_reason ? <span className="text-slate-500"> · {t.reasonLabels[r.mismatch_reason] ?? r.mismatch_reason}</span> : null}
+                      <br />
+                      <span className="text-xs text-slate-500">deadline {r.deadline_at ?? '—'}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-sm text-slate-500" data-testid="recon-queue-empty">
+                {t.empty}
+              </p>
+            )}
+          </section>
 
-        <section className="flex-1" aria-label="Case detail">
-          {selected ? <CaseDetailPanel pariwarId={pariwarId} caseKey={selected} /> : <p className="text-sm text-slate-500">Select a case.</p>}
-        </section>
+          <section className="flex-1" aria-label="Case detail">
+            {selected ? <CaseDetailPanel pariwarId={pariwarId} caseKey={selected} /> : <p className="text-sm text-slate-500">Select a case.</p>}
+          </section>
+        </div>
       </main>
     </ReconciliationReviewGateView>
   );

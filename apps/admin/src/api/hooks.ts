@@ -808,6 +808,22 @@ export function useSetDriveTargetVisibility(pariwarId: string) {
   });
 }
 
+// ── Pariwar Sahyog totals (Story 11b.7) — the strip at the top of Reconciliation review. ──
+// Cache-disabled by the createQueryClient defaults (`retry: false`, `staleTime: 0` app-wide). The key
+// carries the `pariwarId`, so a scope switch never serves another Pariwar's totals from cache. The
+// four reconciliation actions also invalidate it (`useReconciliationActions`), because they move
+// exactly the confirmations these totals count.
+
+export const sahyogTotalsKey = (pariwarId: string) => ['sahyog-totals', pariwarId] as const;
+
+/** The Pariwar's Sahyog totals (drives, live drives, members, confirmed amount — or `unavailable`). */
+export function useSahyogTotals(pariwarId: string) {
+  return useQuery({
+    queryKey: sahyogTotalsKey(pariwarId),
+    queryFn: () => api.getSahyogTotals(pariwarId),
+  });
+}
+
 // ── Verifier-console surface (Story 6.10) — the READ-ONLY bounded compound signals view. ──
 // A ₹50L-stakes strong-consistency read: cache-disabled by the createQueryClient defaults (staleTime/
 // gcTime 0, refetchOnMount 'always', no IndexedDB persister — §4.5, D7). The query key carries the
@@ -1728,6 +1744,9 @@ export function useReconciliationActions(pariwarId: string) {
   const invalidate = (caseKey: string) => {
     void qc.invalidateQueries({ queryKey: reconciliationQueueKey(pariwarId) });
     void qc.invalidateQueries({ queryKey: reconciliationCaseKey(pariwarId, caseKey) });
+    // Story 11b.7 (AC8) — a confirm / reject / recover / reverse moves the confirmations the Sahyog
+    // totals strip counts, so it refetches too.
+    void qc.invalidateQueries({ queryKey: sahyogTotalsKey(pariwarId) });
   };
   return {
     confirm: useMutation({

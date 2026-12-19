@@ -4,6 +4,12 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: code review of 11b-7-stat-card-strip-component.md, second pass (2026-12-19, baseline `377c57bf` → `07cc4a82`, on `story/11b-7-stat-card-strip-component`; ⛔ landed)
+
+- **11b.7-D3 — member count and amount can disagree for a pool with a zero or negative `fixed_amount`.** `membersWithConfirmed` counts every member with a live confirmation, including those in such a pool, while `poolDeliveredTotalInr` clamps that pool's amount to 0, so the strip can show a member count its amount does not explain, with no signal. Pre-existing: `pools.fixed_amount` has no positivity CHECK (the 2026-09-08 review finding, carried over); AC4 pins the member count deliberately. A DB CHECK (or a surfaced note) is the fix, and it is a separate story. `packages/domain/src/pool/sahyog-totals.ts`, `packages/domain/src/pool/delivered-total.ts`.
+
+---
+
 ## Deferred from: dev-story of 11b-7-stat-card-strip-component.md (2026-12-19, on `story/11b-7-stat-card-strip-component`, baseline `377c57bf`; ⛔ landed) — Decision [`2026-12-19-614`](../../.decision-log.md#decision-2026-12-19-614) (admin-first producer; DL1–DL8)
 
 - **11b.7-D1 — One product, three clamp variants.** 11b.7 extracted `max(0, confirmedCount × fixed_amount)` into ONE domain helper, `poolDeliveredTotalInr` (`packages/domain/src/pool/delivered-total.ts`), and `public-read.ts` + the new `sahyog-totals.ts` call it. Three OLDER sites still multiply the same product inline, each with its own clamp / log behaviour: `packages/domain/src/pool/member-drive-list.ts` and `member-drive-detail.ts` (warn-log, then clamp) and `pool/sahyog-vivran-read.ts` (finite check, `Math.trunc`, warn-log, clamp). ⛔ Not migrated: a migration is not byte-identical and would reach into 11b.15 / 11b.17 / 11b.3 surfaces. **Trigger:** the next story that touches any of the three reads, or a decision on ONE clamp/log behaviour for the delivered amount. Owner: none.

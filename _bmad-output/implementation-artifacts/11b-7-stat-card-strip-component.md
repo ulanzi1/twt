@@ -262,7 +262,7 @@ The presenter receives the **finished total** and has ⛔ no `fixedAmount` opera
 - ⭐ **Formatting** happens in the admin component only (the presenter formats ⛔ nothing): counts via
   `@twt/i18n` `formatCount` (`packages/i18n/src/currency.ts:202` — Latin, exact, throws on a non-integer
   or negative); the amount via `formatCurrency(amount, 'en')` (`currency.ts:36` — emits `₹ 19,45,000`,
-  with a **space**). ⚠ ⛔ Not `formatSahyogContributedAmount` (`currency.ts:263`): its short form is
+  with a **space**). *(2026-12-19 second review: superseded by the first review's patch — the amount is `₹ ` + `formatCount`, same output, exact through `Number.MAX_SAFE_INTEGER`; `formatCurrency` throws from 90 trillion. The key list below also gained two surface-owned keys, `offline` and `offlineWithData`, in `keys.ts`.)* ⚠ ⛔ Not `formatSahyogContributedAmount` (`currency.ts:263`): its short form is
   ratified for live drives only; a Pariwar total is exact. This story is the first admin consumer of
   these two (`DriveTargetPage.tsx:121-122` uses `Intl.NumberFormat`; `ReconciliationReviewRoute.tsx:312`
   formats paise by hand) — ⛔ do ⛔ not copy either. ⛔ Never `toLocaleString` **for counts or amounts**;
@@ -520,7 +520,7 @@ listed in Task 9 is annotated with precise closure language ([[feedback_closure_
   - [x] Run the existing public-read unit + live-DB suites: green with ⛔ no edits.
 - [x] **Task 3 — The domain read (AC1–AC4, DL1/DL2/DL8)**
   - [x] Export `liveAtInstant` from `contribution/facts.ts` (`export function`; name, doc and the `:667` /
-        `:880` callers unchanged). ⛔ No import cycle: `facts.ts` imports nothing from `pool/`.
+        `:880` callers unchanged *(2026-12-19 second review: the name and callers are unchanged; the doc comment was EXTENDED with the reuse note and keeps its original sentence)*). ⛔ No import cycle: `facts.ts` imports nothing from `pool/`.
   - [x] `packages/domain/src/pool/sahyog-totals.ts`: `readPariwarSahyogTotals(tx, pariwarId, asOf)` — the
         statements in Dev Notes "The read"; a `PariwarSahyogTotals` type with the `counted | unavailable` union.
   - [x] Live-DB suite `packages/domain/tests/integration/pool/sahyog-totals.spec.ts` (Dev Notes "Seeding").
@@ -644,6 +644,54 @@ performed. At that checkpoint the story remained `review` pending the patch disp
   checks are recorded above and were not repeated for these admin-only changes. No new browser pass,
   full CI, commit, push or PR. Story and sprint row updated to `done` per the review workflow; this
   records review completion, not a merge or deployment.
+
+### Review Findings — second pass
+
+Full `bmad-code-review` run again on BigDev's request (scope B), 2026-12-19, baseline `377c57bf` →
+`07cc4a82` (code paths only, 2,989 diff lines): Blind Hunter, Edge Case Hunter and Acceptance Auditor
+completed, no failed layer. **1 decision-needed, 4 patch, 1 defer, 19 dismissed.** The Acceptance
+Auditor found no AC0–AC10 violation and no contradiction between a spec constraint and the code; it
+confirmed both earlier patches correct. Nothing here needs Panel routing: the one decision concerns
+the admin strip's own announcement behaviour, not what the Trust discloses or owes anyone.
+
+- [x] [Review][Decision] Loading / initial-offline / refetch-complete states are reflected, not announced (checklist family 13(d)) — AC8(3) orders skeleton values and says the status region is "empty in every other state", so the code is spec-compliant, and the first review dismissed the initial-loading candidate. Family 13(d) asks that a reachable state be announced, not only reflected in a prop. Three gaps: (a) pending renders `aria-busy` on a non-live `<dl>`, so a screen-reader user hears four labels with empty values; (b) a strip that mounts while already offline creates its status region together with its text, which the component's own comment says is usually not announced; (c) "Updating…" is announced but its completion is not. Options: **A** — add a short loading line and a completion/“updated” line in the existing status region, amend AC8 (the "empty in every other state" sentence) with a dated annotation and add legs (cost: AC8 wording changes and the polite region now speaks on every load and refetch); **B** — leave as built, record the three gaps as the 11b.8 assistive-technology audit's inputs (cost: 13(d) stays an open REAL GAP until that audit). No assistive-technology pass has been run either way. [apps/admin/src/modules/sahyog-totals/SahyogTotalsStrip.tsx:70-130]
+- [x] [Review][Patch] The forbidden-import scan's regex can swallow a dynamic or bare import that follows an `export` statement — the lazy `[\s\S]*?` in `IMPORT_RE` starts at any `export` and runs to the next `from '…'`, so `import('react')` placed between an `export const` and a later `export … from` is skipped and the test stays green. Anchor the first alternative to a statement start and try the dynamic / bare alternatives first. The precedent test it was copied from carries the same shape; fixing this copy does not touch it. [packages/ui/tests/stat-card-strip/forbidden-imports.test.ts:35]
+- [x] [Review][Patch] The anti-widening pin does not reach the nested card value — the `Record<keyof …, true>` blocks cover the top-level keys, but `keyof StatCardValue` yields only `kind`, so adding `fixedAmount` or a target to the `inr` arm breaks no test (AC6 orders "no `fixedAmount` … pinned"). Pin each arm's keys (`Extract<StatCardValue, { kind: … }>`) and assert them in the runtime half. [packages/ui/tests/stat-card-strip/presenter.test.ts:~2903-2962 of the diff; packages/ui/src/stat-card-strip/view-model.ts:12]
+- [x] [Review][Patch] A test comment states a false rationale — "`Math.max(0, -0)` is +0 in JS only by argument order"; `Math.max` returns +0 for `(+0, -0)` in either order. The assertion is right, the reason is not; someone could "fix" the helper to the other order believing it matters. Reword to say what is pinned (the result is never `-0`). [packages/domain/tests/pool/delivered-total.test.ts:26]
+- [x] [Review][Patch] Stale spec text after the first review's patches — DL6 and the Completion Notes still name `formatCurrency(…,'en')` (the amount now renders as `₹ ` + `formatCount`); DL6's key list predates the two offline keys; the Completion Notes' "grep finds no other product" is true of production code only (test oracles spell `2 * 500 + 1 * 300`); Task 3 says the `liveAtInstant` doc is "unchanged" while it was extended. Annotate each, dated, without rewriting history. (The AC8 "empty in every other state" sentence is left as written — decision B.) [_bmad-output/implementation-artifacts/11b-7-stat-card-strip-component.md]
+- [x] [Review][Defer] A pool with a zero or negative `fixed_amount` still counts its members in `membersWithConfirmed` while its amount clamps to 0, so the two figures can disagree with no signal — `pools.fixed_amount` has no positivity CHECK (the 2026-09-08 finding, carried over); AC4 pins the member count deliberately [packages/domain/src/pool/sahyog-totals.ts:140-150, packages/domain/src/pool/delivered-total.ts] — deferred, pre-existing
+
+**Disposition (2026-12-19): BigDev chose decision 1 → B and "apply every patch".**
+
+- Decision **B** — AC8 is unchanged; the three announcement gaps (a silent loading state, a status region
+  created together with its text when the strip mounts offline, an unannounced refetch completion) are
+  recorded as inputs for the 11b.8 assistive-technology audit. Checklist family 13(d) stays an OPEN gap
+  until that audit runs; no assistive-technology pass has been done on this strip.
+- Patches applied (test-only plus records; ⛔ no production code changed): the import scan now anchors
+  the `from` forms to a statement start and has a hostile-input leg (the old regex saw `./a.js`,
+  `./b.js`, `./x.js` and missed `react` and `@twt/domain` on the same input); the anti-widening block
+  pins each `StatCardValue` arm (an optional `fixedAmount` on the `inr` arm turned `tsc` red on the
+  new pin alone; then reverted); the `delivered-total` comment states the true rationale; the stale
+  spec text carries dated annotations. `@twt/ui` stat-card-strip tests 33/33 and `tsc` green.
+
+**Dismissed (19), with the reason each fell** — read at the call site, not rated from the diff:
+`asOf` is the transaction-start `now()` (the figures are as of that instant and the page says so; a
+sub-millisecond truncation can drop a row confirmed in the same millisecond, cleared by the next fetch) ·
+the coverage read also runs the R7(A) scalar (deliberate reuse, spec: "never a second SELECT"; the SQL
+guards a malformed payload) · three statements, no shared snapshot (DL8 accepts it; the two figures that
+must agree share one statement) · live-set scan on every refetch (DL8: no cache, no projection; the
+ledger is indexed on `pariwar_id`-first) · a refetch error blanks the figures (AC8(2) orders exactly this) ·
+`.strict()` response schema (the admin and API ship together; the same pattern as every admin DTO) · test
+rows left in the live DB (events_log is append-only; fresh Pariwar ids are the repo pattern) · the DL8 API
+test is weak (the bracket test beside it carries the clock claim) · invalidation comment says "reject"
+(an extra cheap refetch) · no `Cache-Control` (the response carries no `Last-Modified`/`ETag`, so there is
+no heuristic caching) · public-surface comment blocks (AC10 ordered them) · invalidation only on
+`onSuccess` (the queue's own invalidation has the same shape) · no `enabled` guard (`pariwarId` is a route
+param, never empty) · the presenter can throw on a non-safe integer (the server's `safeCount` makes it
+unreachable) · the amount overflowing into a 500 (the sum of non-negative terms past 2^53 is still not a
+safe integer, so the guard is sound; reach is remote) · a 401 shows the generic error (as every admin
+query) · the 403 leg cannot tell a missing key from the geo asymmetry (the spec ordered this leg) · the
+"probabilistic" product guard (it is not) · `liveAtInstant` newly exported (Task 3 ordered it).
 
 ## Dev Notes
 
@@ -819,11 +867,11 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story`, 2026-12-19, main checkout
 ### Completion Notes List
 
 - ✅ **Governance first (AC0):** `2026-12-19-614` (author-commit) records BigDev's admin-first scoping ruling and DL1–DL8 with costs; `-154` cl.6's Astro half for 11b.7 **deferred, not superseded**; C-3's producer owned admin-only, C-3 open for public surfaces. Dated pointer at the end of `-154`; dated note under `### Story 11b.7` in `epics.md` (also recording the stale `format-count.ts` *"no call site"* claim and pointing at the existing *"deliberate declination"* correction). Commit `fa5ee62c` precedes the first code commit.
-- ✅ **DL3 / AC5:** `poolDeliveredTotalInr` (`pool/delivered-total.ts`) is the one `max(0, n × fixed_amount)`; `public-read.ts` calls it (existing public-read unit + live-DB suites green with no edits); the diff adds ⛔ no other product (grep over `git diff 377c57bf..HEAD`); the three older sites and the `pool-progress` presenter are unchanged.
+- ✅ **DL3 / AC5:** `poolDeliveredTotalInr` (`pool/delivered-total.ts`) is the one `max(0, n × fixed_amount)`; `public-read.ts` calls it (existing public-read unit + live-DB suites green with no edits); the diff adds ⛔ no other product (grep over `git diff 377c57bf..HEAD` *— production code only; 2026-12-19 second review: the test oracles spell their expected values as literal arithmetic, e.g. `2 * 500 + 1 * 300`, independent of the helper by design*); the three older sites and the `pool-progress` presenter are unchanged.
 - ✅ **AC1–AC4:** `readPariwarSahyogTotals` — coverage via `readContributionProjectionContext`, `liveAtInstant` exported and reused, explicit `pariwar_id` filters, `::int` casts asserted safe, ONE statement over the live set (`readPariwarSahyogLiveSet`, exported for the parity suite). Live-DB spec: 7 legs (DL2 figures across all four states; reversal before/after in both figures; no coverage row and `asOf < covered_from` ⇒ `unavailable`; the real zero; per-pool parity with a direct `CONFIRMED_CONTRIBUTION_COUNT` select incl. a reversal, a negative `fixed_amount` and a pool with no confirmations; cross-Pariwar as superuser).
 - ✅ **AC7:** `GET /api/v1/p/:pariwarId/admin/sahyog-totals` behind the `reconciliation.review` (pariwar) chain; `asOf` from `readDbNow`; ⛔ no handler audit line. `.strict()` camelCase contract with a discriminated `contributions` union; OpenAPI registered (200/401/403/404), `openapi/v1.yaml` regenerated (+84/−0, no anchor renumbering), determinism check green. Integration spec 8 legs: exact 200 body through the real route (with a reversal; `asOf` between two DB-clock reads), uncovered ⇒ `unavailable`, `finance_officer` reads, `district_admin` 403 (*role lacks key*), 404, 401, cross-Pariwar, wire = domain read. Dated comment-only lines on `reconciliation.review` (⛔ no key, ⛔ no version bump).
 - ✅ **AC6:** `@twt/ui` `stat-card-strip` — generic presenter, 2–6 cards, throws on a corrupt figure, formats nothing, generic keys owned by its `i18n-keys.ts`; anti-widening `Record<keyof …, true>` block + a forbidden-import scan (file-count floor, relative-only imports, and a "names no consuming surface" raw-text leg); `@twt/ui` dependencies unchanged.
-- ✅ **AC3 / AC8 / AC9:** `SahyogTotalsStrip` first on Reconciliation review (`<main>` → column; the two sections wrapped in the old row); state precedence 403/404 → nothing, error → one line and no numbers (even with cached data), pending → skeletons, refetch → last values + `Updating…` in an always-mounted `role="status"`; unavailable → exactly `Not available yet` + note; `formatCount` / `formatCurrency(…,'en')` / `formatIst`; every surface + generic key resolves through the real `resolveEn` (≠ key); AC9 scan on every text state; reconciliation actions invalidate the totals key (refetch observed with the promise held open). `reconciliation-review.test.tsx`: one mock entry + one DOM-order leg, ⛔ no existing assertion changed.
+- ✅ **AC3 / AC8 / AC9:** `SahyogTotalsStrip` first on Reconciliation review (`<main>` → column; the two sections wrapped in the old row); state precedence 403/404 → nothing, error → one line and no numbers (even with cached data), pending → skeletons, refetch → last values + `Updating…` in an always-mounted `role="status"`; unavailable → exactly `Not available yet` + note; `formatCount` / `formatCurrency(…,'en')` *(2026-12-19: now `₹ ` + `formatCount`, see the first review's patch disposition)* / `formatIst`; every surface + generic key resolves through the real `resolveEn` (≠ key); AC9 scan on every text state; reconciliation actions invalidate the totals key (refetch observed with the promise held open). `reconciliation-review.test.tsx`: one mock entry + one DOM-order leg, ⛔ no existing assertion changed.
 - ✅ **Browser pass (Task 8), real Chrome on this Mac** (BigDev connected it when the only listed browser could not reach localhost): seeded API on :3000 + admin Vite on :3001, sign-in through the real passkey routes via a cookie helper; the backfill CLI run for the covered Pariwar first (DL1 cost). Observed: **counted** — 5 · 2 · 389 · `₹ 19,50,000`, `Counted at 19 Dec 2026, 12:09 pm`, hairline separators, strip above the queue; **unavailable** (no backfill) — 2 · 1 and `Not available yet` + note in both contribution cards; **narrow width** — the window would not resize (full-screen), so the page was loaded in a 400 px iframe (its own viewport, `md` false): 2 columns, ⛔ no hairline on the wrapped row. AC9 text scan on both live strips: clean. ⚠ One defect found and fixed: the unavailable phrase inherited the large monospace numeral style and wrapped to three lines ⇒ body text (`ae8989d6`). Not shown in the browser: the error / 403 / 404 / refetch states (covered in jsdom), a production build. The page's horizontal overflow at 400 px comes from the existing root nav, ⛔ not the strip.
 - ✅ **AC10:** dated pointers in the three `apps/public` comment blocks (⛔ no word deleted; the *do not stub* order stands; the `@twt/ui` fence is ⛔ not described as barring 11b.7); `friction-budget.md` `Story 11b.7 disposition` block — `friction:check` green; `deferred-work.md` annotated at every listed site + a new 11b.7 section (D1 *one product, three clamp variants*; D2 public/member strips deferred); `epics.md` pointers at the C-3 row, *"C-3 IS NOT"* and 11b.2 (4); UX spec pointers at the three no-producer lines. ⛔ Left unchanged as ordered: `packages/ui/src/noticeboard/presenter.ts` and `apps/mobile/lib/format-count.ts`.
 - **Gates:** turbo `typecheck` + `lint` for domain / ui / contracts / api / admin (38/38 tasks); domain full suite on the live DB 643 files, 10,101 passed (1 skipped); API full suite on the live DB — 318 files, 4,382 passed (1 skipped); ui 317/317; contracts 2028/2028; admin 2894/2894 (+ the strip test); microcopy, pool-support-category, sahyog-vivran-financial-truth, friction-budget checks + their own tests green; OpenAPI determinism green.

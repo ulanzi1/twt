@@ -47,3 +47,9 @@ export * from './contribution-list/index.js';
 // omission can never be confused with something the family typed). Shared by the mobile preview and outcome screens, and
 // by row 11b-4a's public render later (with `white-space: pre-wrap`). Pure logic only.
 export * from './memorial/index.js';
+
+// Story 11b.7 — the framework-agnostic `<StatCardStrip>` presenter (UX-DR20's aggregate-stats strip): 2–6
+// cards of finished, non-negative whole figures (a count, a rupee amount, or "not available yet") in, a
+// view-model of KEYS and raw integers out. ⛔ No denominator, ratio or per-unit operand can enter (the input
+// type is pinned). First render layer: the admin console (Decision `2026-12-19-614`). Pure logic only.
+export * from './stat-card-strip/index.js';

@@ -1,0 +1,124 @@
+- banner:
+  - paragraph: Sahyog Vivran
+  - navigation "Language":
+    - link "हिन्दी":
+      - /url: /sahyog-vivran/wa-ii-closed?lang=hi
+    - link "English":
+      - /url: /sahyog-vivran/wa-ii-closed?lang=en
+- main:
+  - main:
+    - paragraph:
+      - link "← Sahyog Vivran":
+        - /url: /sahyog
+    - heading "Sahyog Vivran" [level=1]
+    - paragraph: One drive's own page — which pool it was, how it closed, and how many contributions were confirmed as received.
+    - region "Drive details":
+      - term: Deceased Member
+      - definition: Shanti Devi
+      - term: Pool
+      - definition: C
+      - term: Drive code
+      - definition: P-2026-10-001
+      - term: Standing
+      - definition: Closed
+      - term: District
+      - definition: Patna
+      - term: Closed on
+      - definition: 01-10-2026
+      - term: Contributions confirmed
+      - definition: 120 confirmed
+      - definition: ₹ 6,000 raised
+    - region "In the family's words":
+      - heading "In the family's words" [level=2]
+      - figure:
+        - img "माँ बगीचे में"
+      - paragraph: माँ हमेशा मुस्कुराती थीं। वे सबकी मदद करती थीं।
+      - paragraph: She always had time for her neighbours.
+      - heading "Mourned by" [level=3]
+      - term: Wife
+      - definition: Sunita Devi
+      - term: Sons
+      - definition: Amit Kumar, Rahul Kumar
+    - group: What these stages mean
+    - paragraph: The cycle closed with the support it needed.
+    - region "Confirmed contributions":
+      - heading "Confirmed contributions" [level=2]
+      - paragraph: "Contributors: 120"
+      - list:
+        - listitem: Asha Lal
+        - listitem: Mohan Prasad
+        - listitem: Sunita Sharma
+        - listitem: A contributor
+        - listitem: Kavita Kumar
+        - listitem: Suresh Yadav
+        - listitem: Meena Paswan
+        - listitem: A contributor
+        - listitem: Pooja Singh
+        - listitem: Rakesh Mishra
+        - listitem: Asha Lal
+        - listitem: A contributor
+        - listitem: Sunita Sharma
+        - listitem: Ravi Devi
+        - listitem: Kavita Kumar
+        - listitem: A contributor
+        - listitem: Meena Paswan
+        - listitem: Dinesh Kumari
+        - listitem: Pooja Singh
+        - listitem: A contributor
+        - listitem: Asha Lal
+        - listitem: Mohan Prasad
+        - listitem: Sunita Sharma
+        - listitem: A contributor
+        - listitem: Kavita Kumar
+        - listitem: Suresh Yadav
+        - listitem: Meena Paswan
+        - listitem: A contributor
+        - listitem: Pooja Singh
+        - listitem: Rakesh Mishra
+        - listitem: Asha Lal
+        - listitem: A contributor
+        - listitem: Sunita Sharma
+        - listitem: Ravi Devi
+        - listitem: Kavita Kumar
+        - listitem: A contributor
+        - listitem: Meena Paswan
+        - listitem: Dinesh Kumari
+        - listitem: Pooja Singh
+        - listitem: A contributor
+        - listitem: Asha Lal
+        - listitem: Mohan Prasad
+        - listitem: Sunita Sharma
+        - listitem: A contributor
+        - listitem: Kavita Kumar
+        - listitem: Suresh Yadav
+        - listitem: Meena Paswan
+        - listitem: A contributor
+        - listitem: Pooja Singh
+        - listitem: Rakesh Mishra
+      - navigation "Pages":
+        - list:
+          - listitem:
+            - link "Next":
+              - /url: /sahyog-vivran/wa-ii-closed?page=2
+    - region "Nominee recorded for this drive":
+      - heading "Who receives this support" [level=2]
+      - 'group "Nominee Name: Ravi Kumar"':
+        - term: Nominee Name
+        - definition: Ravi Kumar
+    - region "Late Shanti Devi's family received contributions of ₹ 6,000 from colleagues.":
+      - table "Late Shanti Devi's family received contributions of ₹ 6,000 from colleagues.":
+        - rowgroup:
+          - row "Nominee full name District":
+            - columnheader "Nominee full name"
+            - columnheader "District"
+        - rowgroup:
+          - row "Ravi Kumar Patna":
+            - cell "Ravi Kumar"
+            - cell "Patna"
+      - paragraph: Late Shanti Devi's family received contributions of ₹ 6,000 from colleagues.
+      - paragraph: When one family needs support, the whole Pariwar stands with them. Because in Pariwar, we stand together.
+      - paragraph: Our heartfelt gratitude to every colleague who stood beside the family.
+      - paragraph: सहयोग का हाथ, हर परिवार के साथ।
+      - paragraph: Join the Pariwar. Be the Movement.
+- contentinfo:
+  - paragraph: Sahyog Vivran

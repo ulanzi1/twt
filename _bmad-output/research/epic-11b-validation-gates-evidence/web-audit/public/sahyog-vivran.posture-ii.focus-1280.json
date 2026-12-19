@@ -1,0 +1,80 @@
+{
+  "forward": [
+    {
+      "i": 0,
+      "tag": "a",
+      "role": null,
+      "name": "हिन्दी",
+      "href": "/sahyog-vivran/wa-ii-closed?lang=hi",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 1,
+      "tag": "a",
+      "role": null,
+      "name": "English",
+      "href": "/sahyog-vivran/wa-ii-closed?lang=en",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 2,
+      "tag": "a",
+      "role": null,
+      "name": "← Sahyog Vivran",
+      "href": "/sahyog",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 3,
+      "tag": "summary",
+      "role": null,
+      "name": "What these stages mean — opens an explanation of each stage",
+      "href": null,
+      "indicator": [
+        "outline solid 2px"
+      ],
+      "outline": "solid 2px rgb(58, 55, 51)",
+      "outlineContrast": 11.42,
+      "visibleIndicator": true
+    },
+    {
+      "i": 4,
+      "tag": "a",
+      "role": null,
+      "name": "Next",
+      "href": "/sahyog-vivran/wa-ii-closed?page=2",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    }
+  ],
+  "backwardNames": [
+    "Next",
+    "What these stages mean — opens an explanation of each stage",
+    "← Sahyog Vivran",
+    "English",
+    "हिन्दी"
+  ],
+  "backwardMatchesReverse": true,
+  "cycled": true,
+  "noVisibleIndicator": [],
+  "lowContrastIndicator": []
+}

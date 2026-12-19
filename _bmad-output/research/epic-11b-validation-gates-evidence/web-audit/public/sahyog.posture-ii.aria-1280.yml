@@ -1,0 +1,169 @@
+- banner:
+  - paragraph: Sahyog Drive
+  - navigation "Language":
+    - link "हिन्दी":
+      - /url: /sahyog?lang=hi
+    - link "English":
+      - /url: /sahyog?lang=en
+- main:
+  - main "Sahyog Drive":
+    - heading "Sahyog Drive" [level=1]
+    - paragraph: Every drive this Pariwar has run, with the number of contributions confirmed as received. Each drive is listed under the stage it has reached, and each stage is explained below.
+    - group: What these stages mean
+    - group "Find a drive":
+      - text: Find a drive
+      - paragraph:
+        - text: District
+        - textbox "District"
+      - paragraph:
+        - text: Closed on or after
+        - textbox "Closed on or after"
+      - paragraph:
+        - text: Closed on or before
+        - textbox "Closed on or before"
+      - paragraph:
+        - text: Drive code
+        - textbox "Drive code"
+      - paragraph: Drives are found by district, date and drive code. Searching by a person's name is not offered.
+      - paragraph:
+        - button "Search"
+    - region "Live drives":
+      - heading "Live drives" [level=2]
+      - paragraph: Contributions are open. Colleagues contribute to the family directly, throughout the drive.
+      - region "Live drives — one row per drive, with the columns listed in the header row below":
+        - table "Live drives — one row per drive, with the columns listed in the header row below":
+          - caption: Live drives — one row per drive, with the columns listed in the header row below
+          - rowgroup:
+            - row "In memory of Drive code Pool District Contributions confirmed Nominee Name Progress Details":
+              - columnheader "In memory of"
+              - columnheader "Drive code"
+              - columnheader "Pool"
+              - columnheader "District"
+              - columnheader "Contributions confirmed"
+              - columnheader "Nominee Name"
+              - columnheader "Progress"
+              - columnheader "Details"
+          - rowgroup:
+            - 'row "Asha Devi P-2026-10-100 A Patna 120 confirmed Ramesh Prasad 40% ₹ 60,000 and counting, by 120 colleagues—and still going strong! Expected: ₹ 1.5 lakh View drive P-2026-10-100 — full details"':
+              - cell "Asha Devi"
+              - cell "P-2026-10-100"
+              - cell "A"
+              - cell "Patna"
+              - cell "120 confirmed"
+              - cell "Ramesh Prasad"
+              - 'cell "40% ₹ 60,000 and counting, by 120 colleagues—and still going strong! Expected: ₹ 1.5 lakh"':
+                - text: 40% ₹ 60,000 and counting, by 120 colleagues—and still going strong!
+                - paragraph: "Expected: ₹ 1.5 lakh"
+              - cell "View drive P-2026-10-100 — full details":
+                - link "View drive P-2026-10-100 — full details":
+                  - /url: /sahyog-vivran/wa-ii-live
+                  - text: View drive
+            - row "Mohan Lal P-2026-10-101 B Patna 5 confirmed Kavita Singh 3% ₹ 2,500 and counting, by 5 colleagues—and still going strong! View drive P-2026-10-101 — full details":
+              - cell "Mohan Lal"
+              - cell "P-2026-10-101"
+              - cell "B"
+              - cell "Patna"
+              - cell "5 confirmed"
+              - cell "Kavita Singh"
+              - cell "3% ₹ 2,500 and counting, by 5 colleagues—and still going strong!"
+              - cell "View drive P-2026-10-101 — full details":
+                - link "View drive P-2026-10-101 — full details":
+                  - /url: /sahyog-vivran/wa-ii-live
+                  - text: View drive
+    - region "Closed drives":
+      - heading "Closed drives" [level=2]
+      - paragraph: Contributions have finished. They are now being checked against bank records.
+      - region "Closed drives — one row per drive, with the columns listed in the header row below":
+        - table "Closed drives — one row per drive, with the columns listed in the header row below":
+          - caption: Closed drives — one row per drive, with the columns listed in the header row below
+          - rowgroup:
+            - row "In memory of Drive code Pool District Closed on Contributions confirmed Nominee Name About this drive Close of cycle Details":
+              - columnheader "In memory of"
+              - columnheader "Drive code"
+              - columnheader "Pool"
+              - columnheader "District"
+              - columnheader "Closed on"
+              - columnheader "Contributions confirmed"
+              - columnheader "Nominee Name"
+              - columnheader "About this drive"
+              - columnheader "Close of cycle"
+              - columnheader "Details"
+          - rowgroup:
+            - row "Sita Kumari P-2026-10-102 C Patna 01-10-2026 42 confirmed Suresh Yadav ₹ 21,000 contributed by colleagues for Suresh Yadav, nominee of Late Sita Kumari, who served in Patna district. The cycle closed with the support it needed. View drive P-2026-10-102 — full details":
+              - cell "Sita Kumari"
+              - cell "P-2026-10-102"
+              - cell "C"
+              - cell "Patna"
+              - cell "01-10-2026"
+              - cell "42 confirmed"
+              - cell "Suresh Yadav"
+              - cell "₹ 21,000 contributed by colleagues for Suresh Yadav, nominee of Late Sita Kumari, who served in Patna district."
+              - cell "The cycle closed with the support it needed."
+              - cell "View drive P-2026-10-102 — full details":
+                - link "View drive P-2026-10-102 — full details":
+                  - /url: /sahyog-vivran/wa-ii-closed
+                  - text: View drive
+            - row "Ramesh Prasad P-2026-10-103 D Patna 01-10-2026 43 confirmed Geeta Rani ₹ 21,500 contributed by colleagues for Geeta Rani, nominee of Late Ramesh Prasad, who served in Patna district. The cycle closed. The trust met its commitment to the family. View drive P-2026-10-103 — full details":
+              - cell "Ramesh Prasad"
+              - cell "P-2026-10-103"
+              - cell "D"
+              - cell "Patna"
+              - cell "01-10-2026"
+              - cell "43 confirmed"
+              - cell "Geeta Rani"
+              - cell "₹ 21,500 contributed by colleagues for Geeta Rani, nominee of Late Ramesh Prasad, who served in Patna district."
+              - cell "The cycle closed. The trust met its commitment to the family."
+              - cell "View drive P-2026-10-103 — full details":
+                - link "View drive P-2026-10-103 — full details":
+                  - /url: /sahyog-vivran/wa-ii-closed
+                  - text: View drive
+            - row "Kavita Singh P-2026-10-104 E Patna 01-10-2026 44 confirmed Vijay Kumar ₹ 22,000 contributed by colleagues for Vijay Kumar, nominee of Late Kavita Singh, who served in Patna district. The cycle closed. Reconciliation is still in progress. View drive P-2026-10-104 — full details":
+              - cell "Kavita Singh"
+              - cell "P-2026-10-104"
+              - cell "E"
+              - cell "Patna"
+              - cell "01-10-2026"
+              - cell "44 confirmed"
+              - cell "Vijay Kumar"
+              - cell "₹ 22,000 contributed by colleagues for Vijay Kumar, nominee of Late Kavita Singh, who served in Patna district."
+              - cell "The cycle closed. Reconciliation is still in progress."
+              - cell "View drive P-2026-10-104 — full details":
+                - link "View drive P-2026-10-104 — full details":
+                  - /url: /sahyog-vivran/wa-ii-closed
+                  - text: View drive
+    - region "Verified drives":
+      - heading "Verified drives" [level=2]
+      - paragraph: Every contribution has been checked against bank records. The drive stays here as a permanent record.
+      - region "Verified drives — one row per drive, with the columns listed in the header row below":
+        - table "Verified drives — one row per drive, with the columns listed in the header row below":
+          - caption: Verified drives — one row per drive, with the columns listed in the header row below
+          - rowgroup:
+            - row "In memory of Drive code Pool District Closed on Contributions confirmed Nominee Name About this drive Close of cycle Details":
+              - columnheader "In memory of"
+              - columnheader "Drive code"
+              - columnheader "Pool"
+              - columnheader "District"
+              - columnheader "Closed on"
+              - columnheader "Contributions confirmed"
+              - columnheader "Nominee Name"
+              - columnheader "About this drive"
+              - columnheader "Close of cycle"
+              - columnheader "Details"
+          - rowgroup:
+            - row "Suresh Yadav P-2026-10-105 F Patna 01-10-2026 45 confirmed Asha Devi ₹ 22,500 contributed by colleagues for Asha Devi, nominee of Late Suresh Yadav, who served in Patna district. The cycle closed with the support it needed. View drive P-2026-10-105 — full details":
+              - cell "Suresh Yadav"
+              - cell "P-2026-10-105"
+              - cell "F"
+              - cell "Patna"
+              - cell "01-10-2026"
+              - cell "45 confirmed"
+              - cell "Asha Devi"
+              - cell "₹ 22,500 contributed by colleagues for Asha Devi, nominee of Late Suresh Yadav, who served in Patna district."
+              - cell "The cycle closed with the support it needed."
+              - cell "View drive P-2026-10-105 — full details":
+                - link "View drive P-2026-10-105 — full details":
+                  - /url: /sahyog-vivran/wa-ii-closed
+                  - text: View drive
+    - paragraph: A family may choose whether their relative is named here, and may change that choice at any time. A drive is always shown; only the name is affected.
+- contentinfo:
+  - paragraph: Sahyog Drive

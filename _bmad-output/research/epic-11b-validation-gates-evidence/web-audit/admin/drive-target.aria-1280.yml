@@ -1,0 +1,72 @@
+- banner:
+  - text: TWT Admin
+  - navigation "Primary":
+    - link "Trustee worklist":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/trustee
+    - link "Correction queue":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/claims/under-correction
+    - link "Flagged claims":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/fraud-investigations
+    - link "Identity checks":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/identity-checks
+    - link "Closure decisions":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/correction/closures
+    - link "Directions to me":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/correction/directions
+    - link "Closure letters":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/correction/closure-letters
+    - link "Certificate reminders":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/certificate-reminders
+    - link "Joining fee bank dates":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/fee-bank-dates
+    - link "Questionnaires":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/questionnaires
+    - link "Partner offers":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/modules
+    - link "Field workers":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/field-workers
+    - link "Disaster window":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/disaster-window
+    - link "Workplace requests":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/workplace-requests
+    - link "Family memorials":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/memorial-reviews
+    - link "Memorial take-downs":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/memorial-takedowns
+    - link "Nominee corrections":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/nominee-corrections
+    - link "Nominee refusals":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/nominee-refusals
+  - button "Sign out"
+- status "Disaster windows in force"
+- main:
+  - heading "Drive target — what this Pariwar aims to raise" [level=1]
+  - paragraph: "The amount this Pariwar's Sahyog Drives aim to raise. It is the same figure for every drive here — there is no per-drive target. Recording it does not show it to anyone: the figure stays hidden from members and from the public unless the Trust decides otherwise."
+  - region "Before you set this":
+    - heading "Before you set this" [level=2]
+    - paragraph: This figure is not shown to anyone. Members do not see it, the public does not see it, and nothing on any page displays it today. Only the Trust can decide to reveal it, and that is a separate control this screen will only show you if you hold it. Setting a target is never the same thing as revealing one.
+  - region "Current target":
+    - heading "Current target" [level=2]
+    - paragraph: "Target: ₹7,50,000"
+    - term: Last changed by
+    - definition: Pariwar Admin Browser Synthetic
+    - term: In force since
+    - definition: 19/12/2026, 4:20:28 pm IST
+    - term: Reason given
+    - definition: Synthetic web-audit rationale, keyboard only.
+    - term: Target version
+    - definition: "2"
+    - paragraph: This number goes back to the server with your next change. If someone else changes the target first, your change is refused rather than quietly overwriting theirs.
+  - region "Change the target":
+    - heading "Change the target" [level=2]
+    - form "Change the target":
+      - text: Target amount (₹)
+      - textbox "Target amount (₹)": "750000"
+      - paragraph: Whole rupees, greater than zero. Zero is not a valid target — if you want no target at all, that is a different thing and is not set from this screen.
+      - text: Reason for this change
+      - textbox "Reason for this change":
+        - /placeholder: e.g. Trustee Board resolution of 12 September — each drive to aim for ₹5,00,000.
+      - paragraph: Required. Recorded permanently against your name in the audit trail, alongside the change itself. The target it replaces is kept, not overwritten.
+      - button "Save this target" [disabled]
+      - status: Enter a reason for this change to continue.
+  - paragraph: You do not hold the reveal control for this Pariwar, so it is not shown here. Only the Trust can decide whether this figure is revealed. Setting the target is yours; revealing it is not.

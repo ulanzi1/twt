@@ -1,0 +1,1271 @@
+{
+  "story": "11b.8",
+  "task": "6.2 (AC7 (a)(b)(c)(d))",
+  "ranAt": "2026-12-19T10:56:12.566Z",
+  "data": "SEEDED through the real API on a throwaway local database (one fresh random Pariwar, synthetic names): REAL code paths, SYNTHETIC rows",
+  "stack": "REAL apps/api (buildServer, FakeWebAuthn passkey sign-in through the real routes) on :3300 + REAL apps/admin Vite dev server (/api proxied) + REAL Chromium; zoom / vision deficiency EMULATED",
+  "axeTags": [
+    "wcag2a",
+    "wcag2aa",
+    "wcag21a",
+    "wcag21aa"
+  ],
+  "results": {
+    "reconciliation-review-totals-strip": {
+      "ranAt": "2026-12-19T10:55:56.395Z",
+      "route": "/p/$pariwarId/reconciliation-review (Sahyog totals strip)",
+      "role": "pariwar_admin",
+      "holders": "reconciliation.review → pariwar_admin + finance_officer",
+      "trusteeOnly": false,
+      "state": "REAL stack, SYNTHETIC seeded data",
+      "h1": "(no h1)",
+      "a_keyboard": {
+        "stops": 19,
+        "cycled": true,
+        "shiftTabMatchesReverse": true,
+        "noVisibleIndicator": [],
+        "lowContrastIndicator": [],
+        "file": "reconciliation-review-totals-strip.focus-1280.json"
+      },
+      "b_outline": {
+        "mainCount": 2,
+        "mainNested": true,
+        "navCount": 1,
+        "navNames": [
+          "Primary"
+        ],
+        "headings": [
+          {
+            "level": 2,
+            "text": "Sahyog totals for this Pariwar"
+          },
+          {
+            "level": 2,
+            "text": "Reconciliation review"
+          }
+        ],
+        "skippedLevels": [
+          "first heading is h2 (\"Sahyog totals for this Pariwar\")"
+        ],
+        "h1Count": 0,
+        "namedGroups": [],
+        "namedRegions": [
+          "Sahyog totals for this Pariwar",
+          "Queue",
+          "Case detail"
+        ],
+        "problems": [
+          "2 main landmarks (expected exactly one) — one <main> is nested inside another",
+          "0 h1 headings",
+          "heading level skipped: first heading is h2 (\"Sahyog totals for this Pariwar\")"
+        ],
+        "file": "reconciliation-review-totals-strip.aria-1280.yml"
+      },
+      "c_colourStatus": {
+        "chromaticCount": 0,
+        "colourOnly": [],
+        "chromatic": []
+      },
+      "d_axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "rule": "color-contrast",
+            "nodes": 1
+          }
+        ],
+        "passes": 21
+      },
+      "c_modes": [
+        {
+          "mode": "zoom150",
+          "viewport": "360",
+          "cssViewportWidth": 240,
+          "file": "reconciliation-review-totals-strip.zoom150-360.png",
+          "scrollWidth": 1480,
+          "clientWidth": 240,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 300)",
+            "a.text-sm (right 364)",
+            "a.text-sm (right 441)",
+            "a.text-sm (right 523)",
+            "a.text-sm (right 588)"
+          ],
+          "deficiencyResetToNone": null
+        },
+        {
+          "mode": "deuteranopia",
+          "viewport": "360",
+          "cssViewportWidth": 360,
+          "file": "reconciliation-review-totals-strip.deuteranopia-360.png",
+          "scrollWidth": 1480,
+          "clientWidth": 360,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 364)",
+            "a.text-sm (right 441)",
+            "a.text-sm (right 523)",
+            "a.text-sm (right 588)",
+            "a.text-sm (right 672)"
+          ],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "protanopia",
+          "viewport": "360",
+          "cssViewportWidth": 360,
+          "file": "reconciliation-review-totals-strip.protanopia-360.png",
+          "scrollWidth": 1480,
+          "clientWidth": 360,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 364)",
+            "a.text-sm (right 441)",
+            "a.text-sm (right 523)",
+            "a.text-sm (right 588)",
+            "a.text-sm (right 672)"
+          ],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "zoom150",
+          "viewport": "1280",
+          "cssViewportWidth": 853,
+          "file": "reconciliation-review-totals-strip.zoom150-1280.png",
+          "scrollWidth": 1480,
+          "clientWidth": 853,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 911)",
+            "a.text-sm (right 978)",
+            "a.text-sm (right 1047)",
+            "a.text-sm (right 1131)",
+            "a.text-sm (right 1214)"
+          ],
+          "deficiencyResetToNone": null
+        },
+        {
+          "mode": "deuteranopia",
+          "viewport": "1280",
+          "cssViewportWidth": 1280,
+          "file": "reconciliation-review-totals-strip.deuteranopia-1280.png",
+          "scrollWidth": 1480,
+          "clientWidth": 1280,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 1289)",
+            "a.text-sm (right 1379)",
+            "a.text-sm (right 1452)",
+            "button.text-sm (right 1480)"
+          ],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "protanopia",
+          "viewport": "1280",
+          "cssViewportWidth": 1280,
+          "file": "reconciliation-review-totals-strip.protanopia-1280.png",
+          "scrollWidth": 1480,
+          "clientWidth": 1280,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 1289)",
+            "a.text-sm (right 1379)",
+            "a.text-sm (right 1452)",
+            "button.text-sm (right 1480)"
+          ],
+          "deficiencyResetToNone": true
+        }
+      ],
+      "journey": "n/a — read-only surface"
+    },
+    "reconciliation-review-totals-strip.finance_officer": {
+      "role": "finance_officer",
+      "stripText": "Sahyog totals for this Pariwar SAHYOG DRIVES 6 LIVE NOW 1 MEMBERS WITH A CONFIRMED CONTRIBUTION 3 CONFIRMED AMOUNT ₹ 1,600 Counted at 19 Dec 2026, 4:26 pm",
+      "axe": []
+    },
+    "memorial-reviews": {
+      "ranAt": "2026-12-19T10:53:08.410Z",
+      "route": "/p/$pariwarId/memorial-reviews",
+      "role": "trustee_panel",
+      "holders": "memorial.review → trustee_panel",
+      "trusteeOnly": true,
+      "state": "REAL stack, SYNTHETIC seeded data",
+      "h1": "Family memorials",
+      "a_keyboard": {
+        "stops": 23,
+        "cycled": true,
+        "shiftTabMatchesReverse": true,
+        "noVisibleIndicator": [],
+        "lowContrastIndicator": [],
+        "file": "memorial-reviews.focus-1280.json"
+      },
+      "b_outline": {
+        "mainCount": 1,
+        "mainNested": false,
+        "navCount": 1,
+        "navNames": [
+          "Primary"
+        ],
+        "headings": [
+          {
+            "level": 1,
+            "text": "Family memorials"
+          }
+        ],
+        "skippedLevels": [],
+        "h1Count": 1,
+        "namedGroups": [
+          {
+            "name": "View",
+            "tag": "div",
+            "topLevel": false
+          }
+        ],
+        "namedRegions": [
+          "Family memorials"
+        ],
+        "problems": [],
+        "file": "memorial-reviews.aria-1280.yml"
+      },
+      "c_colourStatus": {
+        "chromaticCount": 0,
+        "colourOnly": [],
+        "chromatic": []
+      },
+      "d_axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "rule": "color-contrast",
+            "nodes": 1
+          }
+        ],
+        "passes": 20
+      },
+      "c_modes": [
+        {
+          "mode": "zoom150",
+          "viewport": "360",
+          "cssViewportWidth": 240,
+          "file": "memorial-reviews.zoom150-360.png",
+          "scrollWidth": 1480,
+          "clientWidth": 240,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 300)",
+            "a.text-sm (right 364)",
+            "a.text-sm (right 441)",
+            "a.text-sm (right 523)",
+            "a.text-sm (right 588)"
+          ],
+          "deficiencyResetToNone": null
+        },
+        {
+          "mode": "deuteranopia",
+          "viewport": "360",
+          "cssViewportWidth": 360,
+          "file": "memorial-reviews.deuteranopia-360.png",
+          "scrollWidth": 1480,
+          "clientWidth": 360,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 364)",
+            "a.text-sm (right 441)",
+            "a.text-sm (right 523)",
+            "a.text-sm (right 588)",
+            "a.text-sm (right 672)"
+          ],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "protanopia",
+          "viewport": "360",
+          "cssViewportWidth": 360,
+          "file": "memorial-reviews.protanopia-360.png",
+          "scrollWidth": 1480,
+          "clientWidth": 360,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 364)",
+            "a.text-sm (right 441)",
+            "a.text-sm (right 523)",
+            "a.text-sm (right 588)",
+            "a.text-sm (right 672)"
+          ],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "zoom150",
+          "viewport": "1280",
+          "cssViewportWidth": 853,
+          "file": "memorial-reviews.zoom150-1280.png",
+          "scrollWidth": 1480,
+          "clientWidth": 853,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 911)",
+            "a.text-sm (right 978)",
+            "a.text-sm (right 1047)",
+            "a.text-sm (right 1131)",
+            "a.text-sm (right 1214)"
+          ],
+          "deficiencyResetToNone": null
+        },
+        {
+          "mode": "deuteranopia",
+          "viewport": "1280",
+          "cssViewportWidth": 1280,
+          "file": "memorial-reviews.deuteranopia-1280.png",
+          "scrollWidth": 1480,
+          "clientWidth": 1280,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 1289)",
+            "a.text-sm (right 1379)",
+            "a.text-sm (right 1452)",
+            "button.text-sm (right 1480)"
+          ],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "protanopia",
+          "viewport": "1280",
+          "cssViewportWidth": 1280,
+          "file": "memorial-reviews.protanopia-1280.png",
+          "scrollWidth": 1480,
+          "clientWidth": 1280,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 1289)",
+            "a.text-sm (right 1379)",
+            "a.text-sm (right 1452)",
+            "button.text-sm (right 1480)"
+          ],
+          "deficiencyResetToNone": true
+        }
+      ],
+      "journey": "n/a — trustee-only screen (DL2); no operator journey required"
+    },
+    "memorial-review-detail": {
+      "ranAt": "2026-12-19T10:53:33.325Z",
+      "route": "/p/$pariwarId/memorial-reviews/$submissionId",
+      "role": "trustee_panel",
+      "holders": "memorial.review → trustee_panel",
+      "trusteeOnly": true,
+      "state": "REAL stack, SYNTHETIC seeded data",
+      "h1": "Shanti Devi",
+      "a_keyboard": {
+        "stops": 23,
+        "cycled": true,
+        "shiftTabMatchesReverse": true,
+        "noVisibleIndicator": [],
+        "lowContrastIndicator": [],
+        "file": "memorial-review-detail.focus-1280.json"
+      },
+      "b_outline": {
+        "mainCount": 1,
+        "mainNested": false,
+        "navCount": 1,
+        "navNames": [
+          "Primary"
+        ],
+        "headings": [
+          {
+            "level": 1,
+            "text": "Shanti Devi"
+          },
+          {
+            "level": 2,
+            "text": "Every version the family sent (oldest first)"
+          },
+          {
+            "level": 3,
+            "text": "The family’s words, as sent"
+          },
+          {
+            "level": 3,
+            "text": "The family list, as sent"
+          },
+          {
+            "level": 3,
+            "text": "Photo"
+          },
+          {
+            "level": 4,
+            "text": "Description of the photo, as sent"
+          },
+          {
+            "level": 2,
+            "text": "Your decision"
+          }
+        ],
+        "skippedLevels": [],
+        "h1Count": 1,
+        "namedGroups": [],
+        "namedRegions": [
+          "Family memorials",
+          "Your decision"
+        ],
+        "problems": [],
+        "file": "memorial-review-detail.aria-1280.yml"
+      },
+      "c_colourStatus": {
+        "chromaticCount": 0,
+        "colourOnly": [],
+        "chromatic": []
+      },
+      "d_axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "rule": "color-contrast",
+            "nodes": 1
+          }
+        ],
+        "passes": 23
+      },
+      "c_modes": [
+        {
+          "mode": "zoom150",
+          "viewport": "360",
+          "cssViewportWidth": 240,
+          "file": "memorial-review-detail.zoom150-360.png",
+          "scrollWidth": 1480,
+          "clientWidth": 240,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 300)",
+            "a.text-sm (right 364)",
+            "a.text-sm (right 441)",
+            "a.text-sm (right 523)",
+            "a.text-sm (right 588)"
+          ],
+          "deficiencyResetToNone": null
+        },
+        {
+          "mode": "deuteranopia",
+          "viewport": "360",
+          "cssViewportWidth": 360,
+          "file": "memorial-review-detail.deuteranopia-360.png",
+          "scrollWidth": 1480,
+          "clientWidth": 360,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 364)",
+            "a.text-sm (right 441)",
+            "a.text-sm (right 523)",
+            "a.text-sm (right 588)",
+            "a.text-sm (right 672)"
+          ],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "protanopia",
+          "viewport": "360",
+          "cssViewportWidth": 360,
+          "file": "memorial-review-detail.protanopia-360.png",
+          "scrollWidth": 1480,
+          "clientWidth": 360,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 364)",
+            "a.text-sm (right 441)",
+            "a.text-sm (right 523)",
+            "a.text-sm (right 588)",
+            "a.text-sm (right 672)"
+          ],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "zoom150",
+          "viewport": "1280",
+          "cssViewportWidth": 853,
+          "file": "memorial-review-detail.zoom150-1280.png",
+          "scrollWidth": 1480,
+          "clientWidth": 853,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 911)",
+            "a.text-sm (right 978)",
+            "a.text-sm (right 1047)",
+            "a.text-sm (right 1131)",
+            "a.text-sm (right 1214)"
+          ],
+          "deficiencyResetToNone": null
+        },
+        {
+          "mode": "deuteranopia",
+          "viewport": "1280",
+          "cssViewportWidth": 1280,
+          "file": "memorial-review-detail.deuteranopia-1280.png",
+          "scrollWidth": 1480,
+          "clientWidth": 1280,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 1289)",
+            "a.text-sm (right 1379)",
+            "a.text-sm (right 1452)",
+            "button.text-sm (right 1480)"
+          ],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "protanopia",
+          "viewport": "1280",
+          "cssViewportWidth": 1280,
+          "file": "memorial-review-detail.protanopia-1280.png",
+          "scrollWidth": 1480,
+          "clientWidth": 1280,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 1289)",
+            "a.text-sm (right 1379)",
+            "a.text-sm (right 1452)",
+            "button.text-sm (right 1480)"
+          ],
+          "deficiencyResetToNone": true
+        }
+      ],
+      "journey": "n/a — trustee-only screen (DL2); no operator journey required"
+    },
+    "memorial-takedowns": {
+      "ranAt": "2026-12-19T10:53:48.882Z",
+      "route": "/p/$pariwarId/memorial-takedowns",
+      "role": "helpline_operator",
+      "holders": "memorial.takedown → helpline_operator",
+      "trusteeOnly": false,
+      "state": "REAL stack, SYNTHETIC seeded data",
+      "h1": "Family memorial take-downs",
+      "a_keyboard": {
+        "stops": 22,
+        "cycled": true,
+        "shiftTabMatchesReverse": true,
+        "noVisibleIndicator": [],
+        "lowContrastIndicator": [],
+        "file": "memorial-takedowns.focus-1280.json"
+      },
+      "b_outline": {
+        "mainCount": 1,
+        "mainNested": false,
+        "navCount": 1,
+        "navNames": [
+          "Primary"
+        ],
+        "headings": [
+          {
+            "level": 1,
+            "text": "Family memorial take-downs"
+          },
+          {
+            "level": 2,
+            "text": "Open requests, oldest first"
+          }
+        ],
+        "skippedLevels": [],
+        "h1Count": 1,
+        "namedGroups": [],
+        "namedRegions": [
+          "Family memorial take-downs",
+          "Open requests, oldest first"
+        ],
+        "problems": [],
+        "file": "memorial-takedowns.aria-1280.yml"
+      },
+      "c_colourStatus": {
+        "chromaticCount": 0,
+        "colourOnly": [],
+        "chromatic": []
+      },
+      "d_axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "rule": "color-contrast",
+            "nodes": 1
+          }
+        ],
+        "passes": 22
+      },
+      "c_modes": [
+        {
+          "mode": "zoom150",
+          "viewport": "360",
+          "cssViewportWidth": 240,
+          "file": "memorial-takedowns.zoom150-360.png",
+          "scrollWidth": 1480,
+          "clientWidth": 240,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 300)",
+            "a.text-sm (right 364)",
+            "a.text-sm (right 441)",
+            "a.text-sm (right 523)",
+            "a.text-sm (right 588)"
+          ],
+          "deficiencyResetToNone": null
+        },
+        {
+          "mode": "deuteranopia",
+          "viewport": "360",
+          "cssViewportWidth": 360,
+          "file": "memorial-takedowns.deuteranopia-360.png",
+          "scrollWidth": 1480,
+          "clientWidth": 360,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 364)",
+            "a.text-sm (right 441)",
+            "a.text-sm (right 523)",
+            "a.text-sm (right 588)",
+            "a.text-sm (right 672)"
+          ],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "protanopia",
+          "viewport": "360",
+          "cssViewportWidth": 360,
+          "file": "memorial-takedowns.protanopia-360.png",
+          "scrollWidth": 1480,
+          "clientWidth": 360,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 364)",
+            "a.text-sm (right 441)",
+            "a.text-sm (right 523)",
+            "a.text-sm (right 588)",
+            "a.text-sm (right 672)"
+          ],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "zoom150",
+          "viewport": "1280",
+          "cssViewportWidth": 853,
+          "file": "memorial-takedowns.zoom150-1280.png",
+          "scrollWidth": 1480,
+          "clientWidth": 853,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 911)",
+            "a.text-sm (right 978)",
+            "a.text-sm (right 1047)",
+            "a.text-sm (right 1131)",
+            "a.text-sm (right 1214)"
+          ],
+          "deficiencyResetToNone": null
+        },
+        {
+          "mode": "deuteranopia",
+          "viewport": "1280",
+          "cssViewportWidth": 1280,
+          "file": "memorial-takedowns.deuteranopia-1280.png",
+          "scrollWidth": 1480,
+          "clientWidth": 1280,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 1289)",
+            "a.text-sm (right 1379)",
+            "a.text-sm (right 1452)",
+            "button.text-sm (right 1480)"
+          ],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "protanopia",
+          "viewport": "1280",
+          "cssViewportWidth": 1280,
+          "file": "memorial-takedowns.protanopia-1280.png",
+          "scrollWidth": 1480,
+          "clientWidth": 1280,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 1289)",
+            "a.text-sm (right 1379)",
+            "a.text-sm (right 1452)",
+            "button.text-sm (right 1480)"
+          ],
+          "deficiencyResetToNone": true
+        }
+      ],
+      "journey": {
+        "openRequestLinkAfterTabs": 22,
+        "opened": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/memorial-takedowns/4bf17006-c9f6-4235-a235-f227ec61d0b9",
+        "focusAfterOpen": "body \"TWT Admin Trustee worklist Correction queue Flagged claims Identity checks Closu\"",
+        "backLinkAfterTabs": 1,
+        "returned": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/memorial-takedowns",
+        "completed": true
+      }
+    },
+    "memorial-takedown-drive": {
+      "ranAt": "2026-12-19T10:54:06.409Z",
+      "route": "/p/$pariwarId/memorial-takedowns/$poolId",
+      "role": "helpline_operator",
+      "holders": "memorial.takedown → helpline_operator",
+      "trusteeOnly": false,
+      "state": "REAL stack, SYNTHETIC seeded data",
+      "h1": "P-2026-10-c94156",
+      "a_keyboard": {
+        "stops": 30,
+        "cycled": true,
+        "shiftTabMatchesReverse": true,
+        "noVisibleIndicator": [
+          "29 input \"When the nominee first asked (the 7 days run from here)\" (none 3px oklch(0.21 0.034 264.665))"
+        ],
+        "lowContrastIndicator": [],
+        "file": "memorial-takedown-drive.focus-1280.json"
+      },
+      "b_outline": {
+        "mainCount": 1,
+        "mainNested": false,
+        "navCount": 1,
+        "navNames": [
+          "Primary"
+        ],
+        "headings": [
+          {
+            "level": 1,
+            "text": "P-2026-10-c94156"
+          },
+          {
+            "level": 2,
+            "text": "On the Sahyog Vivran page now"
+          },
+          {
+            "level": 2,
+            "text": "Call this nominee back"
+          },
+          {
+            "level": 2,
+            "text": "Record the nominee’s request"
+          },
+          {
+            "level": 2,
+            "text": "Requests"
+          }
+        ],
+        "skippedLevels": [],
+        "h1Count": 1,
+        "namedGroups": [],
+        "namedRegions": [
+          "Family memorial take-downs",
+          "On the Sahyog Vivran page now",
+          "Remove at this person's request",
+          "Call this nominee back",
+          "Before you take it down",
+          "Requests"
+        ],
+        "problems": [],
+        "file": "memorial-takedown-drive.aria-1280.yml"
+      },
+      "c_colourStatus": {
+        "chromaticCount": 0,
+        "colourOnly": [],
+        "chromatic": []
+      },
+      "d_axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "rule": "color-contrast",
+            "nodes": 1
+          }
+        ],
+        "passes": 27
+      },
+      "c_modes": [
+        {
+          "mode": "zoom150",
+          "viewport": "360",
+          "cssViewportWidth": 240,
+          "file": "memorial-takedown-drive.zoom150-360.png",
+          "scrollWidth": 1480,
+          "clientWidth": 240,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 300)",
+            "a.text-sm (right 364)",
+            "a.text-sm (right 441)",
+            "a.text-sm (right 523)",
+            "a.text-sm (right 588)"
+          ],
+          "deficiencyResetToNone": null
+        },
+        {
+          "mode": "deuteranopia",
+          "viewport": "360",
+          "cssViewportWidth": 360,
+          "file": "memorial-takedown-drive.deuteranopia-360.png",
+          "scrollWidth": 1480,
+          "clientWidth": 360,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 364)",
+            "a.text-sm (right 441)",
+            "a.text-sm (right 523)",
+            "a.text-sm (right 588)",
+            "a.text-sm (right 672)"
+          ],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "protanopia",
+          "viewport": "360",
+          "cssViewportWidth": 360,
+          "file": "memorial-takedown-drive.protanopia-360.png",
+          "scrollWidth": 1480,
+          "clientWidth": 360,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 364)",
+            "a.text-sm (right 441)",
+            "a.text-sm (right 523)",
+            "a.text-sm (right 588)",
+            "a.text-sm (right 672)"
+          ],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "zoom150",
+          "viewport": "1280",
+          "cssViewportWidth": 853,
+          "file": "memorial-takedown-drive.zoom150-1280.png",
+          "scrollWidth": 1480,
+          "clientWidth": 853,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 911)",
+            "a.text-sm (right 978)",
+            "a.text-sm (right 1047)",
+            "a.text-sm (right 1131)",
+            "a.text-sm (right 1214)"
+          ],
+          "deficiencyResetToNone": null
+        },
+        {
+          "mode": "deuteranopia",
+          "viewport": "1280",
+          "cssViewportWidth": 1280,
+          "file": "memorial-takedown-drive.deuteranopia-1280.png",
+          "scrollWidth": 1480,
+          "clientWidth": 1280,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 1289)",
+            "a.text-sm (right 1379)",
+            "a.text-sm (right 1452)",
+            "button.text-sm (right 1480)"
+          ],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "protanopia",
+          "viewport": "1280",
+          "cssViewportWidth": 1280,
+          "file": "memorial-takedown-drive.protanopia-1280.png",
+          "scrollWidth": 1480,
+          "clientWidth": 1280,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 1289)",
+            "a.text-sm (right 1379)",
+            "a.text-sm (right 1452)",
+            "button.text-sm (right 1480)"
+          ],
+          "deficiencyResetToNone": true
+        }
+      ],
+      "journey": {
+        "kinshipEntriesBefore": 2,
+        "removeButtonReached": true,
+        "focusAfterRemove": "div \"Remove at this person's request\"",
+        "confirmFocused": "button \"Remove at this person's request\"",
+        "stepUpShown": false,
+        "kinshipEntriesAfter": 1,
+        "kinshipStatus": "That name has been removed.",
+        "focusAfterRemoval": "section \"Remove at this person's request\"",
+        "kinshipRemovalCompleted": true,
+        "checkboxAfterTabs": 2,
+        "checked": true,
+        "timeFocused": "input \"\"",
+        "timeValueBefore": "2026-12-19T16:24",
+        "timeValue": "2026-12-19T15:24",
+        "submitAfterTabs": 4,
+        "requestRecorded": true,
+        "alertsAfterRecord": [],
+        "focusAfterRecord": "h1 \"P-2026-10-c94156\"",
+        "requestsListItems": 1,
+        "completed": true
+      }
+    },
+    "drive-target": {
+      "ranAt": "2026-12-19T10:54:46.949Z",
+      "route": "/p/$pariwarId/drive-target",
+      "role": "pariwar_admin",
+      "holders": "pariwar.manage_drive_target → pariwar_admin",
+      "trusteeOnly": false,
+      "state": "REAL stack, SYNTHETIC seeded data",
+      "h1": "Drive target — what this Pariwar aims to raise",
+      "a_keyboard": {
+        "stops": 22,
+        "cycled": true,
+        "shiftTabMatchesReverse": true,
+        "noVisibleIndicator": [],
+        "lowContrastIndicator": [],
+        "file": "drive-target.focus-1280.json"
+      },
+      "b_outline": {
+        "mainCount": 1,
+        "mainNested": false,
+        "navCount": 1,
+        "navNames": [
+          "Primary"
+        ],
+        "headings": [
+          {
+            "level": 1,
+            "text": "Drive target — what this Pariwar aims to raise"
+          },
+          {
+            "level": 2,
+            "text": "Before you set this"
+          },
+          {
+            "level": 2,
+            "text": "Current target"
+          },
+          {
+            "level": 2,
+            "text": "Change the target"
+          }
+        ],
+        "skippedLevels": [],
+        "h1Count": 1,
+        "namedGroups": [],
+        "namedRegions": [
+          "Before you set this",
+          "Current target",
+          "Change the target"
+        ],
+        "problems": [],
+        "file": "drive-target.aria-1280.yml"
+      },
+      "c_colourStatus": {
+        "chromaticCount": 0,
+        "colourOnly": [],
+        "chromatic": []
+      },
+      "d_axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "rule": "color-contrast",
+            "nodes": 1
+          }
+        ],
+        "passes": 23
+      },
+      "c_modes": [
+        {
+          "mode": "zoom150",
+          "viewport": "360",
+          "cssViewportWidth": 240,
+          "file": "drive-target.zoom150-360.png",
+          "scrollWidth": 1480,
+          "clientWidth": 240,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 300)",
+            "a.text-sm (right 364)",
+            "a.text-sm (right 441)",
+            "a.text-sm (right 523)",
+            "a.text-sm (right 588)"
+          ],
+          "deficiencyResetToNone": null
+        },
+        {
+          "mode": "deuteranopia",
+          "viewport": "360",
+          "cssViewportWidth": 360,
+          "file": "drive-target.deuteranopia-360.png",
+          "scrollWidth": 1480,
+          "clientWidth": 360,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 364)",
+            "a.text-sm (right 441)",
+            "a.text-sm (right 523)",
+            "a.text-sm (right 588)",
+            "a.text-sm (right 672)"
+          ],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "protanopia",
+          "viewport": "360",
+          "cssViewportWidth": 360,
+          "file": "drive-target.protanopia-360.png",
+          "scrollWidth": 1480,
+          "clientWidth": 360,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 364)",
+            "a.text-sm (right 441)",
+            "a.text-sm (right 523)",
+            "a.text-sm (right 588)",
+            "a.text-sm (right 672)"
+          ],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "zoom150",
+          "viewport": "1280",
+          "cssViewportWidth": 853,
+          "file": "drive-target.zoom150-1280.png",
+          "scrollWidth": 1480,
+          "clientWidth": 853,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 911)",
+            "a.text-sm (right 978)",
+            "a.text-sm (right 1047)",
+            "a.text-sm (right 1131)",
+            "a.text-sm (right 1214)"
+          ],
+          "deficiencyResetToNone": null
+        },
+        {
+          "mode": "deuteranopia",
+          "viewport": "1280",
+          "cssViewportWidth": 1280,
+          "file": "drive-target.deuteranopia-1280.png",
+          "scrollWidth": 1480,
+          "clientWidth": 1280,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 1289)",
+            "a.text-sm (right 1379)",
+            "a.text-sm (right 1452)",
+            "button.text-sm (right 1480)"
+          ],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "protanopia",
+          "viewport": "1280",
+          "cssViewportWidth": 1280,
+          "file": "drive-target.protanopia-1280.png",
+          "scrollWidth": 1480,
+          "clientWidth": 1280,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 1289)",
+            "a.text-sm (right 1379)",
+            "a.text-sm (right 1452)",
+            "button.text-sm (right 1480)"
+          ],
+          "deficiencyResetToNone": true
+        }
+      ],
+      "journey": {
+        "amountAfterTabs": 20,
+        "amountFocused": "input \"\"",
+        "submitAfterTabs": 1,
+        "submitFocused": "button \"Save this target\"",
+        "putStatus": 200,
+        "focusAfterSave": "button \"Save this target\"",
+        "statusText": [
+          "Enter a reason for this change to continue.",
+          "Saved. This is now the target of record for this Pariwar. It is still not shown to anyone."
+        ],
+        "completed": true
+      }
+    },
+    "nominee-bank-masking": {
+      "ranAt": "2026-12-19T10:55:01.317Z",
+      "route": "/p/$pariwarId/nominee-bank-masking",
+      "role": "super_admin",
+      "holders": "pariwar.manage_nominee_bank_masking → super_admin",
+      "trusteeOnly": false,
+      "state": "REAL stack, SYNTHETIC seeded data",
+      "h1": "Nominee bank details — public visibility",
+      "a_keyboard": {
+        "stops": 28,
+        "cycled": true,
+        "shiftTabMatchesReverse": true,
+        "noVisibleIndicator": [],
+        "lowContrastIndicator": [],
+        "file": "nominee-bank-masking.focus-1280.json"
+      },
+      "b_outline": {
+        "mainCount": 1,
+        "mainNested": false,
+        "navCount": 1,
+        "navNames": [
+          "Primary"
+        ],
+        "headings": [
+          {
+            "level": 1,
+            "text": "Nominee bank details — public visibility"
+          },
+          {
+            "level": 2,
+            "text": "Before you change this"
+          },
+          {
+            "level": 2,
+            "text": "Current setting"
+          },
+          {
+            "level": 2,
+            "text": "Change the setting"
+          }
+        ],
+        "skippedLevels": [],
+        "h1Count": 1,
+        "namedGroups": [],
+        "namedRegions": [
+          "Before you change this",
+          "Current setting",
+          "Change the setting"
+        ],
+        "problems": [],
+        "file": "nominee-bank-masking.aria-1280.yml"
+      },
+      "c_colourStatus": {
+        "chromaticCount": 0,
+        "colourOnly": [],
+        "chromatic": []
+      },
+      "d_axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "rule": "color-contrast",
+            "nodes": 1
+          }
+        ],
+        "passes": 23
+      },
+      "c_modes": [
+        {
+          "mode": "zoom150",
+          "viewport": "360",
+          "cssViewportWidth": 240,
+          "file": "nominee-bank-masking.zoom150-360.png",
+          "scrollWidth": 1966,
+          "clientWidth": 240,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 246)",
+            "a.text-sm (right 328)",
+            "a.text-sm (right 394)",
+            "a.text-sm (right 478)",
+            "a.text-sm (right 546)"
+          ],
+          "deficiencyResetToNone": null
+        },
+        {
+          "mode": "deuteranopia",
+          "viewport": "360",
+          "cssViewportWidth": 360,
+          "file": "nominee-bank-masking.deuteranopia-360.png",
+          "scrollWidth": 1966,
+          "clientWidth": 360,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 394)",
+            "a.text-sm (right 478)",
+            "a.text-sm (right 546)",
+            "a.text-sm (right 611)",
+            "a.text-sm (right 688)"
+          ],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "protanopia",
+          "viewport": "360",
+          "cssViewportWidth": 360,
+          "file": "nominee-bank-masking.protanopia-360.png",
+          "scrollWidth": 1966,
+          "clientWidth": 360,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 394)",
+            "a.text-sm (right 478)",
+            "a.text-sm (right 546)",
+            "a.text-sm (right 611)",
+            "a.text-sm (right 688)"
+          ],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "zoom150",
+          "viewport": "1280",
+          "cssViewportWidth": 853,
+          "file": "nominee-bank-masking.zoom150-1280.png",
+          "scrollWidth": 1966,
+          "clientWidth": 853,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 918)",
+            "a.text-sm (right 981)",
+            "a.text-sm (right 1094)",
+            "a.text-sm (right 1157)",
+            "a.text-sm (right 1224)"
+          ],
+          "deficiencyResetToNone": null
+        },
+        {
+          "mode": "deuteranopia",
+          "viewport": "1280",
+          "cssViewportWidth": 1280,
+          "file": "nominee-bank-masking.deuteranopia-1280.png",
+          "scrollWidth": 1966,
+          "clientWidth": 1280,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 1293)",
+            "a.text-sm (right 1362)",
+            "a.text-sm (right 1454)",
+            "a.text-sm (right 1538)",
+            "a.text-sm (right 1617)"
+          ],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "protanopia",
+          "viewport": "1280",
+          "cssViewportWidth": 1280,
+          "file": "nominee-bank-masking.protanopia-1280.png",
+          "scrollWidth": 1966,
+          "clientWidth": 1280,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "a.text-sm (right 1293)",
+            "a.text-sm (right 1362)",
+            "a.text-sm (right 1454)",
+            "a.text-sm (right 1538)",
+            "a.text-sm (right 1617)"
+          ],
+          "deficiencyResetToNone": true
+        }
+      ],
+      "journey": {
+        "radioAfterTabs": 26,
+        "radioFocused": "input \"\"",
+        "radioAfterArrow": "on (Hide the details at all times)",
+        "daysEnabled": false,
+        "radioAfterSecondArrow": "on",
+        "submitAfterTabs": 1,
+        "submitFocused": "button \"Save this setting\"",
+        "putStatus": 200,
+        "focusAfterSave": "body \"TWT Admin Verify audit-log integrity Provisioning Data protection Trustee workli\"",
+        "completed": true
+      }
+    }
+  }
+}

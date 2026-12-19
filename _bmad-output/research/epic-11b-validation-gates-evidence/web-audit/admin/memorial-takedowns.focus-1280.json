@@ -1,0 +1,318 @@
+{
+  "forward": [
+    {
+      "i": 0,
+      "tag": "a",
+      "role": null,
+      "name": "Trustee worklist",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/trustee",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 1,
+      "tag": "a",
+      "role": null,
+      "name": "Correction queue",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/claims/under-correction",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 2,
+      "tag": "a",
+      "role": null,
+      "name": "Flagged claims",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/fraud-investigations",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 3,
+      "tag": "a",
+      "role": null,
+      "name": "Identity checks",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/identity-checks",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 4,
+      "tag": "a",
+      "role": null,
+      "name": "Closure decisions",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/correction/closures",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 5,
+      "tag": "a",
+      "role": null,
+      "name": "Directions to me",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/correction/directions",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 6,
+      "tag": "a",
+      "role": null,
+      "name": "Closure letters",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/correction/closure-letters",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 7,
+      "tag": "a",
+      "role": null,
+      "name": "Certificate reminders",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/certificate-reminders",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 8,
+      "tag": "a",
+      "role": null,
+      "name": "Joining fee bank dates",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/fee-bank-dates",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 9,
+      "tag": "a",
+      "role": null,
+      "name": "Questionnaires",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/questionnaires",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 10,
+      "tag": "a",
+      "role": null,
+      "name": "Partner offers",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/modules",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 11,
+      "tag": "a",
+      "role": null,
+      "name": "Field workers",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/field-workers",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 12,
+      "tag": "a",
+      "role": null,
+      "name": "Disaster window",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/disaster-window",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 13,
+      "tag": "a",
+      "role": null,
+      "name": "Workplace requests",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/workplace-requests",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 14,
+      "tag": "a",
+      "role": null,
+      "name": "Family memorials",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/memorial-reviews",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 15,
+      "tag": "a",
+      "role": null,
+      "name": "Memorial take-downs",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/memorial-takedowns",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 16,
+      "tag": "a",
+      "role": null,
+      "name": "Nominee corrections",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/nominee-corrections",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 17,
+      "tag": "a",
+      "role": null,
+      "name": "Nominee refusals",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/nominee-refusals",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 18,
+      "tag": "button",
+      "role": null,
+      "name": "Sign out",
+      "href": null,
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 19,
+      "tag": "input",
+      "role": null,
+      "name": "Registered mobile number of the member who died",
+      "href": null,
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 20,
+      "tag": "button",
+      "role": null,
+      "name": "Find",
+      "href": null,
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 21,
+      "tag": "a",
+      "role": null,
+      "name": "P-2026-10-4bf170",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/memorial-takedowns/4bf17006-c9f6-4235-a235-f227ec61d0b9",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    }
+  ],
+  "backwardNames": [
+    "P-2026-10-4bf170",
+    "Find",
+    "Registered mobile number of the member who died",
+    "Sign out",
+    "Nominee refusals",
+    "Nominee corrections",
+    "Memorial take-downs",
+    "Family memorials",
+    "Workplace requests",
+    "Disaster window",
+    "Field workers",
+    "Partner offers",
+    "Questionnaires",
+    "Joining fee bank dates",
+    "Certificate reminders",
+    "Closure letters",
+    "Directions to me",
+    "Closure decisions",
+    "Identity checks",
+    "Flagged claims",
+    "Correction queue",
+    "Trustee worklist"
+  ],
+  "backwardMatchesReverse": true,
+  "cycled": true,
+  "noVisibleIndicator": [],
+  "lowContrastIndicator": []
+}

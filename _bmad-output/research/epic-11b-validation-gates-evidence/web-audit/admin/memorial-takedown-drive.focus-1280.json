@@ -1,0 +1,454 @@
+{
+  "forward": [
+    {
+      "i": 0,
+      "tag": "a",
+      "role": null,
+      "name": "Trustee worklist",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/trustee",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 1,
+      "tag": "a",
+      "role": null,
+      "name": "Correction queue",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/claims/under-correction",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 2,
+      "tag": "a",
+      "role": null,
+      "name": "Flagged claims",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/fraud-investigations",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 3,
+      "tag": "a",
+      "role": null,
+      "name": "Identity checks",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/identity-checks",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 4,
+      "tag": "a",
+      "role": null,
+      "name": "Closure decisions",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/correction/closures",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 5,
+      "tag": "a",
+      "role": null,
+      "name": "Directions to me",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/correction/directions",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 6,
+      "tag": "a",
+      "role": null,
+      "name": "Closure letters",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/correction/closure-letters",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 7,
+      "tag": "a",
+      "role": null,
+      "name": "Certificate reminders",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/certificate-reminders",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 8,
+      "tag": "a",
+      "role": null,
+      "name": "Joining fee bank dates",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/fee-bank-dates",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 9,
+      "tag": "a",
+      "role": null,
+      "name": "Questionnaires",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/questionnaires",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 10,
+      "tag": "a",
+      "role": null,
+      "name": "Partner offers",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/modules",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 11,
+      "tag": "a",
+      "role": null,
+      "name": "Field workers",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/field-workers",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 12,
+      "tag": "a",
+      "role": null,
+      "name": "Disaster window",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/disaster-window",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 13,
+      "tag": "a",
+      "role": null,
+      "name": "Workplace requests",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/workplace-requests",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 14,
+      "tag": "a",
+      "role": null,
+      "name": "Family memorials",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/memorial-reviews",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 15,
+      "tag": "a",
+      "role": null,
+      "name": "Memorial take-downs",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/memorial-takedowns",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 16,
+      "tag": "a",
+      "role": null,
+      "name": "Nominee corrections",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/nominee-corrections",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 17,
+      "tag": "a",
+      "role": null,
+      "name": "Nominee refusals",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/nominee-refusals",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 18,
+      "tag": "button",
+      "role": null,
+      "name": "Sign out",
+      "href": null,
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 19,
+      "tag": "a",
+      "role": null,
+      "name": "← Family memorial take-downs",
+      "href": "/p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/memorial-takedowns",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 20,
+      "tag": "button",
+      "role": null,
+      "name": "Remove at this person's request",
+      "href": null,
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 21,
+      "tag": "button",
+      "role": null,
+      "name": "Remove at this person's request",
+      "href": null,
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 22,
+      "tag": "input",
+      "role": null,
+      "name": "I called the nominee back on this number and they asked for it",
+      "href": null,
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 23,
+      "tag": "input",
+      "role": null,
+      "name": "When the nominee first asked (the 7 days run from here)",
+      "href": null,
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 24,
+      "tag": "input",
+      "role": null,
+      "name": "When the nominee first asked (the 7 days run from here)",
+      "href": null,
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 25,
+      "tag": "input",
+      "role": null,
+      "name": "When the nominee first asked (the 7 days run from here)",
+      "href": null,
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 26,
+      "tag": "input",
+      "role": null,
+      "name": "When the nominee first asked (the 7 days run from here)",
+      "href": null,
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 27,
+      "tag": "input",
+      "role": null,
+      "name": "When the nominee first asked (the 7 days run from here)",
+      "href": null,
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 28,
+      "tag": "input",
+      "role": null,
+      "name": "When the nominee first asked (the 7 days run from here)",
+      "href": null,
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 29,
+      "tag": "input",
+      "role": null,
+      "name": "When the nominee first asked (the 7 days run from here)",
+      "href": null,
+      "indicator": [],
+      "outline": "none 3px oklch(0.21 0.034 264.665)",
+      "outlineContrast": null,
+      "visibleIndicator": false,
+      "pixelCheck": {
+        "differs": false,
+        "files": [
+          "memorial-takedown-drive.focus.stop29.focused.png",
+          "memorial-takedown-drive.focus.stop29.unfocused.png"
+        ]
+      }
+    }
+  ],
+  "backwardNames": [
+    "When the nominee first asked (the 7 days run from here)",
+    "When the nominee first asked (the 7 days run from here)",
+    "When the nominee first asked (the 7 days run from here)",
+    "When the nominee first asked (the 7 days run from here)",
+    "When the nominee first asked (the 7 days run from here)",
+    "When the nominee first asked (the 7 days run from here)",
+    "When the nominee first asked (the 7 days run from here)",
+    "I called the nominee back on this number and they asked for it",
+    "Remove at this person's request",
+    "Remove at this person's request",
+    "← Family memorial take-downs",
+    "Sign out",
+    "Nominee refusals",
+    "Nominee corrections",
+    "Memorial take-downs",
+    "Family memorials",
+    "Workplace requests",
+    "Disaster window",
+    "Field workers",
+    "Partner offers",
+    "Questionnaires",
+    "Joining fee bank dates",
+    "Certificate reminders",
+    "Closure letters",
+    "Directions to me",
+    "Closure decisions",
+    "Identity checks",
+    "Flagged claims",
+    "Correction queue",
+    "Trustee worklist"
+  ],
+  "backwardMatchesReverse": true,
+  "cycled": true,
+  "noVisibleIndicator": [
+    {
+      "i": 29,
+      "tag": "input",
+      "role": null,
+      "name": "When the nominee first asked (the 7 days run from here)",
+      "href": null,
+      "indicator": [],
+      "outline": "none 3px oklch(0.21 0.034 264.665)",
+      "outlineContrast": null,
+      "visibleIndicator": false,
+      "pixelCheck": {
+        "differs": false,
+        "files": [
+          "memorial-takedown-drive.focus.stop29.focused.png",
+          "memorial-takedown-drive.focus.stop29.unfocused.png"
+        ]
+      }
+    }
+  ],
+  "lowContrastIndicator": []
+}

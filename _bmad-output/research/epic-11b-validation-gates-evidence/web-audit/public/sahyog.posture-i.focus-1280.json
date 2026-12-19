@@ -1,0 +1,379 @@
+{
+  "forward": [
+    {
+      "i": 0,
+      "tag": "a",
+      "role": null,
+      "name": "हिन्दी",
+      "href": "/sahyog?lang=hi",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 1,
+      "tag": "a",
+      "role": null,
+      "name": "English",
+      "href": "/sahyog?lang=en",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 2,
+      "tag": "summary",
+      "role": null,
+      "name": "What these stages mean — opens an explanation of each stage",
+      "href": null,
+      "indicator": [
+        "outline solid 2px"
+      ],
+      "outline": "solid 2px rgb(58, 55, 51)",
+      "outlineContrast": 11.42,
+      "visibleIndicator": true
+    },
+    {
+      "i": 3,
+      "tag": "input",
+      "role": null,
+      "name": "District",
+      "href": null,
+      "indicator": [
+        "outline solid 2px"
+      ],
+      "outline": "solid 2px rgb(162, 59, 46)",
+      "outlineContrast": 6.33,
+      "visibleIndicator": true
+    },
+    {
+      "i": 4,
+      "tag": "input",
+      "role": null,
+      "name": "Closed on or after",
+      "href": null,
+      "indicator": [
+        "outline solid 2px"
+      ],
+      "outline": "solid 2px rgb(162, 59, 46)",
+      "outlineContrast": 6.33,
+      "visibleIndicator": true
+    },
+    {
+      "i": 5,
+      "tag": "input",
+      "role": null,
+      "name": "Closed on or after",
+      "href": null,
+      "indicator": [
+        "outline solid 2px"
+      ],
+      "outline": "solid 2px rgb(162, 59, 46)",
+      "outlineContrast": 6.33,
+      "visibleIndicator": true
+    },
+    {
+      "i": 6,
+      "tag": "input",
+      "role": null,
+      "name": "Closed on or after",
+      "href": null,
+      "indicator": [
+        "outline solid 2px"
+      ],
+      "outline": "solid 2px rgb(162, 59, 46)",
+      "outlineContrast": 6.33,
+      "visibleIndicator": true
+    },
+    {
+      "i": 7,
+      "tag": "input",
+      "role": null,
+      "name": "Closed on or after",
+      "href": null,
+      "indicator": [],
+      "outline": "none 3px rgb(0, 0, 0)",
+      "outlineContrast": null,
+      "visibleIndicator": false,
+      "pixelCheck": {
+        "differs": false,
+        "files": [
+          "sahyog.posture-i.focus.stop7.focused.png",
+          "sahyog.posture-i.focus.stop7.unfocused.png"
+        ]
+      }
+    },
+    {
+      "i": 8,
+      "tag": "input",
+      "role": null,
+      "name": "Closed on or before",
+      "href": null,
+      "indicator": [
+        "outline solid 2px"
+      ],
+      "outline": "solid 2px rgb(162, 59, 46)",
+      "outlineContrast": 6.33,
+      "visibleIndicator": true
+    },
+    {
+      "i": 9,
+      "tag": "input",
+      "role": null,
+      "name": "Closed on or before",
+      "href": null,
+      "indicator": [
+        "outline solid 2px"
+      ],
+      "outline": "solid 2px rgb(162, 59, 46)",
+      "outlineContrast": 6.33,
+      "visibleIndicator": true
+    },
+    {
+      "i": 10,
+      "tag": "input",
+      "role": null,
+      "name": "Closed on or before",
+      "href": null,
+      "indicator": [
+        "outline solid 2px"
+      ],
+      "outline": "solid 2px rgb(162, 59, 46)",
+      "outlineContrast": 6.33,
+      "visibleIndicator": true
+    },
+    {
+      "i": 11,
+      "tag": "input",
+      "role": null,
+      "name": "Closed on or before",
+      "href": null,
+      "indicator": [],
+      "outline": "none 3px rgb(0, 0, 0)",
+      "outlineContrast": null,
+      "visibleIndicator": false,
+      "pixelCheck": {
+        "differs": false,
+        "files": [
+          "sahyog.posture-i.focus.stop11.focused.png",
+          "sahyog.posture-i.focus.stop11.unfocused.png"
+        ]
+      }
+    },
+    {
+      "i": 12,
+      "tag": "input",
+      "role": null,
+      "name": "Drive code",
+      "href": null,
+      "indicator": [
+        "outline solid 2px"
+      ],
+      "outline": "solid 2px rgb(162, 59, 46)",
+      "outlineContrast": 6.33,
+      "visibleIndicator": true
+    },
+    {
+      "i": 13,
+      "tag": "button",
+      "role": null,
+      "name": "Search",
+      "href": null,
+      "indicator": [
+        "outline solid 2px"
+      ],
+      "outline": "solid 2px rgb(162, 59, 46)",
+      "outlineContrast": 6.33,
+      "visibleIndicator": true
+    },
+    {
+      "i": 14,
+      "tag": "div",
+      "role": "region",
+      "name": "Live drives — one row per drive, with the columns listed in the header row below",
+      "href": null,
+      "indicator": [
+        "outline solid 2px"
+      ],
+      "outline": "solid 2px rgb(58, 55, 51)",
+      "outlineContrast": 11.42,
+      "visibleIndicator": true
+    },
+    {
+      "i": 15,
+      "tag": "a",
+      "role": null,
+      "name": "View drive P-2026-10-100 — full details",
+      "href": "/sahyog-vivran/wa-i-live",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 16,
+      "tag": "a",
+      "role": null,
+      "name": "View drive P-2026-10-101 — full details",
+      "href": "/sahyog-vivran/wa-i-live",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 17,
+      "tag": "div",
+      "role": "region",
+      "name": "Closed drives — one row per drive, with the columns listed in the header row below",
+      "href": null,
+      "indicator": [
+        "outline solid 2px"
+      ],
+      "outline": "solid 2px rgb(58, 55, 51)",
+      "outlineContrast": 11.42,
+      "visibleIndicator": true
+    },
+    {
+      "i": 18,
+      "tag": "a",
+      "role": null,
+      "name": "View drive P-2026-10-102 — full details",
+      "href": "/sahyog-vivran/wa-i-closed",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 19,
+      "tag": "a",
+      "role": null,
+      "name": "View drive P-2026-10-103 — full details",
+      "href": "/sahyog-vivran/wa-i-closed",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 20,
+      "tag": "a",
+      "role": null,
+      "name": "View drive P-2026-10-104 — full details",
+      "href": "/sahyog-vivran/wa-i-closed",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    },
+    {
+      "i": 21,
+      "tag": "div",
+      "role": "region",
+      "name": "Verified drives — one row per drive, with the columns listed in the header row below",
+      "href": null,
+      "indicator": [
+        "outline solid 2px"
+      ],
+      "outline": "solid 2px rgb(58, 55, 51)",
+      "outlineContrast": 11.42,
+      "visibleIndicator": true
+    },
+    {
+      "i": 22,
+      "tag": "a",
+      "role": null,
+      "name": "View drive P-2026-10-105 — full details",
+      "href": "/sahyog-vivran/wa-i-closed",
+      "indicator": [
+        "outline auto 1px"
+      ],
+      "outline": "auto 1px rgb(0, 95, 204)",
+      "outlineContrast": null,
+      "visibleIndicator": true
+    }
+  ],
+  "backwardNames": [
+    "View drive P-2026-10-105 — full details",
+    "Verified drives — one row per drive, with the columns listed in the header row below",
+    "View drive P-2026-10-104 — full details",
+    "View drive P-2026-10-103 — full details",
+    "View drive P-2026-10-102 — full details",
+    "Closed drives — one row per drive, with the columns listed in the header row below",
+    "View drive P-2026-10-101 — full details",
+    "View drive P-2026-10-100 — full details",
+    "Live drives — one row per drive, with the columns listed in the header row below",
+    "Search",
+    "Drive code",
+    "Closed on or before",
+    "Closed on or before",
+    "Closed on or before",
+    "Closed on or before",
+    "Closed on or after",
+    "Closed on or after",
+    "Closed on or after",
+    "Closed on or after",
+    "District",
+    "What these stages mean — opens an explanation of each stage",
+    "English",
+    "हिन्दी"
+  ],
+  "backwardMatchesReverse": true,
+  "cycled": true,
+  "noVisibleIndicator": [
+    {
+      "i": 7,
+      "tag": "input",
+      "role": null,
+      "name": "Closed on or after",
+      "href": null,
+      "indicator": [],
+      "outline": "none 3px rgb(0, 0, 0)",
+      "outlineContrast": null,
+      "visibleIndicator": false,
+      "pixelCheck": {
+        "differs": false,
+        "files": [
+          "sahyog.posture-i.focus.stop7.focused.png",
+          "sahyog.posture-i.focus.stop7.unfocused.png"
+        ]
+      }
+    },
+    {
+      "i": 11,
+      "tag": "input",
+      "role": null,
+      "name": "Closed on or before",
+      "href": null,
+      "indicator": [],
+      "outline": "none 3px rgb(0, 0, 0)",
+      "outlineContrast": null,
+      "visibleIndicator": false,
+      "pixelCheck": {
+        "differs": false,
+        "files": [
+          "sahyog.posture-i.focus.stop11.focused.png",
+          "sahyog.posture-i.focus.stop11.unfocused.png"
+        ]
+      }
+    }
+  ],
+  "lowContrastIndicator": []
+}

@@ -1,0 +1,66 @@
+- banner:
+  - text: TWT Admin
+  - navigation "Primary":
+    - link "Trustee worklist":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/trustee
+    - link "Correction queue":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/claims/under-correction
+    - link "Flagged claims":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/fraud-investigations
+    - link "Identity checks":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/identity-checks
+    - link "Closure decisions":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/correction/closures
+    - link "Directions to me":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/correction/directions
+    - link "Closure letters":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/correction/closure-letters
+    - link "Certificate reminders":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/certificate-reminders
+    - link "Joining fee bank dates":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/fee-bank-dates
+    - link "Questionnaires":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/questionnaires
+    - link "Partner offers":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/modules
+    - link "Field workers":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/field-workers
+    - link "Disaster window":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/disaster-window
+    - link "Workplace requests":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/workplace-requests
+    - link "Family memorials":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/memorial-reviews
+    - link "Memorial take-downs":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/memorial-takedowns
+    - link "Nominee corrections":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/nominee-corrections
+    - link "Nominee refusals":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/nominee-refusals
+  - button "Sign out"
+- status "Disaster windows in force"
+- main:
+  - region "Family memorial take-downs":
+    - heading "Family memorial take-downs" [level=1]
+    - paragraph: Only the nominee who sent a memorial can have it taken down. Find the memorial, call that nominee back on the number shown, and only then record their request.
+    - text: Registered mobile number of the member who died
+    - textbox "Registered mobile number of the member who died"
+    - button "Find"
+    - region "Open requests, oldest first":
+      - heading "Open requests, oldest first" [level=2]
+      - table "Open requests, oldest first":
+        - caption: Open requests, oldest first
+        - rowgroup:
+          - row "Drive Nominee first asked Due Status":
+            - columnheader "Drive"
+            - columnheader "Nominee first asked"
+            - columnheader "Due"
+            - columnheader "Status"
+        - rowgroup:
+          - row "P-2026-10-4bf170 19/12/2026, 3:16:48 pm 26/12/2026, 3:16:48 pm":
+            - cell "P-2026-10-4bf170":
+              - link "P-2026-10-4bf170":
+                - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/memorial-takedowns/4bf17006-c9f6-4235-a235-f227ec61d0b9
+            - cell "19/12/2026, 3:16:48 pm"
+            - cell "26/12/2026, 3:16:48 pm"
+            - cell

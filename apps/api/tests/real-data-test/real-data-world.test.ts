@@ -43,6 +43,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -61,6 +62,13 @@ const ENABLED = process.env['REAL_DATA_TEST'] === '1';
 const POSTURE = process.env['REAL_DATA_POSTURE'] === 'ii' ? 'ii' : 'i';
 /** How long the API stays up waiting for the harness's done-file (default 4 h). */
 const WAIT_MS = Number(process.env['REAL_DATA_WAIT_MS'] ?? 4 * 60 * 60 * 1000);
+/**
+ * Story 11b.8 Task 7 (AC8, the emulator pass) — a FIXED port for the API (the app's `EXPO_PUBLIC_API_URL` is
+ * `http://10.0.2.2:3000`, the emulator's alias for the host's loopback). Unset ⇒ a random port, as the harness run uses. When
+ * set, a read-only control server on `port + 1` answers `GET /otp` with the last sign-in code the fake delivery sent (test
+ * deps send no SMS), so a member can sign in on the device. ⛔ Never in a real environment: this file runs only under vitest.
+ */
+const FIXED_PORT = Number(process.env['REAL_DATA_PORT'] ?? 0);
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 export const EVIDENCE_DIR = join(repoRoot, '_bmad-output', 'research', 'epic-11b-validation-gates-evidence', 'real-data');
@@ -321,6 +329,39 @@ async function seedAssignments(t: TestApp, pariwarId: string, poolId: string, cy
       if (r.rowCount !== chunk.length) throw new Error(`[real-data] roster insert wrote ${String(r.rowCount)} of ${String(chunk.length)}`);
     });
   });
+  // ⭐ The FROZEN roster — the pool snapshot IS the assignment the member card, the "View contributors" entry and the contributor
+  // list read (`resolveAssignedPoolWithRosterForMember` → `listCycleBindingCandidates` → the latest `pool_snapshots` row);
+  // `member_pool_assignments` alone feeds the counts (the meter's denominator). Found at the Task 7 emulator pass: without it the
+  // emulator member answered `{ assigned: false }` and Home suppressed all three entries. Written as the sibling specs write it
+  // (`contributions/member-name-form-parity.spec.ts`: `serializePoolSnapshot` → `schema.poolSnapshots`).
+  await inScope(t, pariwarId, async (s) => {
+    const row = (
+      await s.client.query<{ pool_index: number; support_category: string; benefit_mechanism: string; fixed_amount: number; current_state: string }>(
+        'SELECT pool_index, support_category, benefit_mechanism, fixed_amount, current_state FROM pools WHERE pool_id = $1',
+        [poolId],
+      )
+    ).rows[0]!;
+    const snapshot = poolDomain.serializePoolSnapshot({
+      poolId,
+      pariwarId,
+      cycleId,
+      poolIndex: row.pool_index,
+      supportCategory: row.support_category as never,
+      benefitMechanism: row.benefit_mechanism as never,
+      fixedAmount: row.fixed_amount,
+      currentState: row.current_state as never,
+      memberAssignments: memberIds.map((m) => ({ member_id: m })),
+    });
+    await s.tx.insert(schema.poolSnapshots).values({
+      poolId: ids.poolId(poolId),
+      pariwarId: ids.pariwarId(pariwarId),
+      formatVersion: snapshot.format_version,
+      schemaVersion: snapshot.schema_version,
+      integrityHash: snapshot.integrity_hash,
+      stateEventVersion: 1,
+      snapshot,
+    });
+  });
 }
 
 /** A valid Indian mobile (10 digits, leading 8 — ⛔ never `91…` / `0…` prefixed), random per run (the blind index is global). */
@@ -353,6 +394,7 @@ describe.skipIf(!ENABLED || !hasDatabase)(`Story 11b.8 — the Real Data Test wo
       const env: NodeJS.ProcessEnv = { ...RATE_ENV, MEMORIAL_AUTHORSHIP_ENABLED: POSTURE === 'ii' ? '1' : '0' };
       const h = await createReviewHarness({ env });
       const t = h.t;
+      let control: Server | null = null; // Task 7 — the OTP read-out (only with REAL_DATA_PORT)
       try {
         expect(t.deps.config.memorialAuthorshipEnabled).toBe(POSTURE === 'ii');
         const kmsAuditHookPresent = (t.deps.encryption.kms as { auditHook?: unknown }).auditHook !== undefined;
@@ -739,8 +781,16 @@ describe.skipIf(!ENABLED || !hasDatabase)(`Story 11b.8 — the Real Data Test wo
         __resetDirectoryAbuseCounters();
 
         // ── 8. Listen, write the manifest, wait for the harness ───────────────────────────────────────────────────────
-        await t.app.listen({ port: 0, host: '127.0.0.1' });
+        await t.app.listen({ port: FIXED_PORT, host: '127.0.0.1' });
         const port = (t.app.server.address() as AddressInfo).port;
+        control =
+          FIXED_PORT === 0
+            ? null
+            : createServer((req, res) => {
+                const code = req.url === '/otp' ? (t.stepUpDelivery.last?.code ?? null) : null;
+                res.writeHead(code === null ? 404 : 200, { 'content-type': 'text/plain' });
+                res.end(code ?? '');
+              }).listen(FIXED_PORT + 1, '127.0.0.1');
         const seededMs = Date.now() - startedAt;
         const tokenRow = (d: WorldDrive) => ({
           token: d.publicToken,
@@ -865,6 +915,7 @@ describe.skipIf(!ENABLED || !hasDatabase)(`Story 11b.8 — the Real Data Test wo
           'utf-8',
         );
       } finally {
+        control?.close();
         await h.close();
       }
     },

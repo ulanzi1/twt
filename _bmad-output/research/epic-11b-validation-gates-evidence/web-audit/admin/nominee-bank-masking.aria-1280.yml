@@ -1,0 +1,87 @@
+- banner:
+  - text: TWT Admin
+  - navigation "Primary":
+    - link "Verify audit-log integrity":
+      - /url: /audit/integrity
+    - link "Provisioning":
+      - /url: /provisioning
+    - link "Data protection":
+      - /url: /data-protection/breaches
+    - link "Trustee worklist":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/trustee
+    - link "Correction queue":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/claims/under-correction
+    - link "Flagged claims":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/fraud-investigations
+    - link "Identity checks":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/identity-checks
+    - link "Closure decisions":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/correction/closures
+    - link "Directions to me":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/correction/directions
+    - link "Closure letters":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/correction/closure-letters
+    - link "Certificate reminders":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/certificate-reminders
+    - link "Joining fee bank dates":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/fee-bank-dates
+    - link "Questionnaires":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/questionnaires
+    - link "Partner offers":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/modules
+    - link "Field workers":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/field-workers
+    - link "Warning reasons":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/approval-warning-reasons
+    - link "Disaster window":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/disaster-window
+    - link "Workplaces":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/workplaces
+    - link "Workplace requests":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/workplace-requests
+    - link "Escalated claims":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/correction/escalations
+    - link "Family memorials":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/memorial-reviews
+    - link "Memorial take-downs":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/memorial-takedowns
+    - link "Nominee corrections":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/nominee-corrections
+    - link "Nominee refusals":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/nominee-refusals
+  - button "Sign out"
+- status "Disaster windows in force"
+- main:
+  - heading "Nominee bank details — public visibility" [level=1]
+  - paragraph: Controls how long a family's bank account details would stay visible on this Pariwar's public Sahyog Vivran page after a drive closes — but as of Story 11b.11 that page no longer shows any bank detail at all, in any state of this setting. Changing this setting has no visible effect on the public page today; it is kept ready in case that changes.
+  - region "Before you change this":
+    - heading "Before you change this" [level=2]
+    - paragraph: A change here is not reflected on the public pages at once. Those pages are served through an edge cache with a five-minute lifetime (s-maxage=300), so the previous version can keep being served from warm edge locations until those cached copies expire. As of Story 11b.11 this setting has no public field left to affect, so today that delay has no visible consequence — this disclosure is retained for whenever this setting is next wired to something the public page shows.
+  - region "Current setting":
+    - heading "Current setting" [level=2]
+    - paragraph: Set to hide 30 days after a drive closes. As of Story 11b.11 the public Sahyog Vivran page shows no bank detail regardless of this setting, so this has no visible effect today.
+    - term: Last changed by
+    - definition: Super Admin Synthetic
+    - term: In force since
+    - definition: 19/12/2026, 4:16:48 pm
+    - term: Reason given
+    - definition: Board resolution (synthetic).
+    - term: Setting version
+    - definition: "1"
+  - region "Change the setting":
+    - heading "Change the setting" [level=2]
+    - form "Change the setting":
+      - group "What should happen after a drive closes":
+        - text: What should happen after a drive closes
+        - radio "Hide the details a set number of days after the drive closes" [checked]
+        - text: Hide the details a set number of days after the drive closes
+        - radio "Hide the details at all times"
+        - text: Hide the details at all times
+      - text: Days after the drive closes
+      - textbox "Days after the drive closes": "30"
+      - paragraph: Whole days. Enter 0 to hide the details as soon as a drive closes — that is a choice you are making, not a default.
+      - text: Reason for this change
+      - textbox "Reason for this change":
+        - /placeholder: e.g. Trustee Board resolution of 12 September — bank details to be hidden 30 days after close.
+      - paragraph: Required. Recorded permanently against your name in the audit trail, alongside the change itself. The setting it replaces is kept, not overwritten.
+      - button "Save this setting" [disabled]

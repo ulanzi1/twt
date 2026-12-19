@@ -1,0 +1,86 @@
+- banner:
+  - text: TWT Admin
+  - navigation "Primary":
+    - link "Trustee worklist":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/trustee
+    - link "Correction queue":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/claims/under-correction
+    - link "Flagged claims":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/fraud-investigations
+    - link "Identity checks":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/identity-checks
+    - link "Closure decisions":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/correction/closures
+    - link "Directions to me":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/correction/directions
+    - link "Closure letters":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/correction/closure-letters
+    - link "Certificate reminders":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/certificate-reminders
+    - link "Joining fee bank dates":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/fee-bank-dates
+    - link "Questionnaires":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/questionnaires
+    - link "Partner offers":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/modules
+    - link "Field workers":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/field-workers
+    - link "Disaster window":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/disaster-window
+    - link "Workplace requests":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/workplace-requests
+    - link "Family memorials":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/memorial-reviews
+    - link "Memorial take-downs":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/memorial-takedowns
+    - link "Nominee corrections":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/nominee-corrections
+    - link "Nominee refusals":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/nominee-refusals
+  - button "Sign out"
+- status "Disaster windows in force"
+- main:
+  - region "Family memorial take-downs":
+    - paragraph:
+      - link "← Family memorial take-downs":
+        - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/memorial-takedowns
+    - heading "P-2026-10-c94156" [level=1]
+    - status
+    - region "On the Sahyog Vivran page now":
+      - heading "On the Sahyog Vivran page now" [level=2]
+      - paragraph: Woh hamesha muskurati thin. She always had time for her neighbours.
+      - term: "Wife:"
+      - definition: Pariksha Patni
+      - term: "Son:"
+      - definition: Pariksha Putra Ek
+      - region "Remove at this person's request":
+        - paragraph: Ask the caller to say their own name and how they are related to the member. Do not read the list out. Remove a name only if the caller is that person. This removes the name from the family list only — not from the family's words or the photo.
+        - status
+        - list:
+          - listitem:
+            - text: "Wife: Pariksha Patni"
+            - button "Remove at this person's request"
+          - listitem:
+            - text: "Son: Pariksha Putra Ek"
+            - button "Remove at this person's request"
+      - figure "The photo":
+        - img "Parivar ki photo"
+        - text: The photo
+    - region "Call this nominee back":
+      - heading "Call this nominee back" [level=2]
+      - paragraph:
+        - text: Asha Devi —
+        - strong: +91 98765 43210
+      - paragraph: "Only this nominee — the one who sent the memorial on the page — can ask for it to be taken down. Anyone else who calls: listen, and ask them to have the nominee call."
+    - region "Before you take it down":
+      - paragraph: "Before you take it down, ask what is troubling them. Offer what is smaller than removal: leaving out a sentence or a name, removing only the photo, or sending a new version."
+      - paragraph: A new version can be sent only after this one is taken down, so the memorial will be off the page while the Trust reviews the new one.
+      - paragraph: A new version is sent by the current nominee.
+    - heading "Record the nominee’s request" [level=2]
+    - checkbox "I called the nominee back on this number and they asked for it"
+    - text: I called the nominee back on this number and they asked for it When the nominee first asked (the 7 days run from here)
+    - textbox "When the nominee first asked (the 7 days run from here)": 2026-12-19T16:24
+    - button "Record the request" [disabled]
+    - region "Requests":
+      - heading "Requests" [level=2]
+      - list

@@ -1,0 +1,23 @@
+text:जो लिखा है उसे सहेजें और बाद में लौटें
+text:सुनयना देवी को सूची से हटाएँ
+text:व्यक्ति 1 — रिश्ता: पत्नी
+text:व्यक्ति 1 — नाम
+text:अमरेन्द्र कुमार को सूची से हटाएँ
+text:Showing Password keyboard
+text:व्यक्ति 2 — रिश्ता: पुत्र
+text:व्यक्ति 2 — नाम
+text:Showing English (US) (QWERTY)
+text:धीरेन्द्र कुमार को सूची से हटाएँ
+text:Showing Password keyboard
+text:व्यक्ति 3 — रिश्ता: पुत्र
+text:व्यक्ति 3 — नाम
+text:Showing English (US) (QWERTY)
+text:प्रियंवदा कुमारी को सूची से हटाएँ
+text:Showing Password keyboard
+text:व्यक्ति 4 — रिश्ता: पुत्री
+text:व्यक्ति 4 — नाम
+text:Showing English (US) (QWERTY)
+text:किसी को जोड़ें
+text:Showing Password keyboard
+text:बिना सूची के आगे बढ़ें
+text:आगे

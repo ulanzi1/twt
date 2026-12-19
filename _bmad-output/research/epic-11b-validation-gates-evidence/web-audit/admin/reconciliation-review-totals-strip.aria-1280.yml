@@ -1,0 +1,61 @@
+- banner:
+  - text: TWT Admin
+  - navigation "Primary":
+    - link "Trustee worklist":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/trustee
+    - link "Correction queue":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/claims/under-correction
+    - link "Flagged claims":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/fraud-investigations
+    - link "Identity checks":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/identity-checks
+    - link "Closure decisions":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/correction/closures
+    - link "Directions to me":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/correction/directions
+    - link "Closure letters":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/correction/closure-letters
+    - link "Certificate reminders":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/certificate-reminders
+    - link "Joining fee bank dates":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/fee-bank-dates
+    - link "Questionnaires":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/questionnaires
+    - link "Partner offers":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/modules
+    - link "Field workers":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/field-workers
+    - link "Disaster window":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/disaster-window
+    - link "Workplace requests":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/workplace-requests
+    - link "Family memorials":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/memorial-reviews
+    - link "Memorial take-downs":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/memorial-takedowns
+    - link "Nominee corrections":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/nominee-corrections
+    - link "Nominee refusals":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/nominee-refusals
+  - button "Sign out"
+- status "Disaster windows in force"
+- main:
+  - main "Reconciliation review":
+    - region "Sahyog totals for this Pariwar":
+      - heading "Sahyog totals for this Pariwar" [level=2]
+      - term: Sahyog drives
+      - definition: "6"
+      - term: Live now
+      - definition: "1"
+      - term: Members with a confirmed contribution
+      - definition: "3"
+      - term: Confirmed amount
+      - definition: ₹ 1,600
+      - paragraph: Counted at 19 Dec 2026, 4:25 pm
+      - status
+    - region "Queue":
+      - heading "Reconciliation review" [level=2]
+      - paragraph: Open cases, most time-sensitive first
+      - paragraph: No open reconciliation cases.
+    - region "Case detail":
+      - paragraph: Select a case.

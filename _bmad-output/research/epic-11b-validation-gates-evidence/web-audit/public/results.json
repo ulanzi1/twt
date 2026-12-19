@@ -1,0 +1,841 @@
+{
+  "story": "11b.8",
+  "task": "6.1 (AC7 (a)(b)(c)(e))",
+  "ranAt": "2026-12-19T10:56:42.958Z",
+  "data": "SIMULATED — the committed stub API (tests/a11y/stub-api.ts) with fixtures derived from tests/a11y/routes.ts; synthetic names only",
+  "server": "REAL — the app built with Astro programmatic build() and its dist/server/entry.mjs booted with NODE_ENV=production",
+  "browser": "REAL Chromium (Playwright 1.60, headless); zoom / vision deficiency / reduced motion / forced colours are EMULATED",
+  "postures": {
+    "i": "as shipped — deceasedMemberName null on every drive, familyMemorial null (SIMULATED via stub)",
+    "ii": "as named — deceased names present, family memorial with words + photo + kinship (SIMULATED via stub)"
+  },
+  "results": {
+    "sahyog.posture-i": {
+      "path": "/sahyog",
+      "posture": "i",
+      "state": "SIMULATED (stub API)",
+      "a_keyboard": {
+        "stops": 23,
+        "cycled": true,
+        "shiftTabMatchesReverse": true,
+        "noVisibleIndicator": [
+          "7 input \"Closed on or after\" (none 3px rgb(0, 0, 0))",
+          "11 input \"Closed on or before\" (none 3px rgb(0, 0, 0))"
+        ],
+        "lowContrastIndicator": [],
+        "file": "sahyog.posture-i.focus-1280.json"
+      },
+      "b_outline": {
+        "mainCount": 2,
+        "mainNested": true,
+        "navCount": 1,
+        "navNames": [
+          "Language"
+        ],
+        "headings": [
+          {
+            "level": 1,
+            "text": "Sahyog Drive"
+          },
+          {
+            "level": 2,
+            "text": "Live drives"
+          },
+          {
+            "level": 2,
+            "text": "Closed drives"
+          },
+          {
+            "level": 2,
+            "text": "Verified drives"
+          }
+        ],
+        "skippedLevels": [],
+        "h1Count": 1,
+        "namedGroups": [],
+        "namedRegions": [
+          "Live drives",
+          "Live drives — one row per drive, with the columns listed in the header row below",
+          "Closed drives",
+          "Closed drives — one row per drive, with the columns listed in the header row below",
+          "Verified drives",
+          "Verified drives — one row per drive, with the columns listed in the header row below"
+        ],
+        "problems": [
+          "2 main landmarks (expected exactly one) — one <main> is nested inside another"
+        ],
+        "file": "sahyog.posture-i.aria-1280.yml"
+      },
+      "c_colourStatus": {
+        "chromaticCount": 4,
+        "colourOnly": [],
+        "chromatic": [
+          {
+            "selector": "header.shell-header > div.shell-header__inner > nav.lang-toggle > a",
+            "kind": "background",
+            "colour": "rgb(162, 59, 46)",
+            "ownText": "English",
+            "contextText": "हिन्दी English",
+            "textCarried": true
+          },
+          {
+            "selector": "header.shell-header > div.shell-header__inner > nav.lang-toggle > a",
+            "kind": "border",
+            "colour": "rgb(162, 59, 46)",
+            "ownText": "English",
+            "contextText": "हिन्दी English",
+            "textCarried": true
+          },
+          {
+            "selector": "td > div.sahyog__meter-row > div.sahyog__meter > span.sahyog__meter-fill",
+            "kind": "background",
+            "colour": "rgb(162, 59, 46)",
+            "ownText": "",
+            "contextText": "40%",
+            "textCarried": true
+          },
+          {
+            "selector": "tr > td > a > span",
+            "kind": "text-colour",
+            "colour": "rgb(162, 59, 46)",
+            "ownText": "View drive",
+            "contextText": "View drive",
+            "textCarried": true
+          }
+        ]
+      },
+      "a_explainer": {
+        "reachedAfterTabs": -1
+      },
+      "a_s5_backPaths": {
+        "start": "/sahyog?district=Patna&lang=hi",
+        "driveLinkReachedAfterTabs": 16,
+        "afterEnter": "/sahyog-vivran/wa-i-live?lang=hi",
+        "browserBack": {
+          "url": "/sahyog?district=Patna&lang=hi",
+          "filtersKept": true,
+          "langKept": true,
+          "how": "page.goBack() — Playwright cannot press the browser-chrome Back shortcut; the history entry is the same one Alt+Left / Cmd+[ uses"
+        },
+        "inPageBackLinkReachedAfterTabs": 3,
+        "inPageBackLink": {
+          "url": "/sahyog",
+          "filtersKept": false,
+          "langKept": false
+        }
+      },
+      "c_modes": [
+        {
+          "mode": "zoom150",
+          "viewport": "360",
+          "cssViewportWidth": 240,
+          "file": "sahyog.posture-i.zoom150-360.png",
+          "scrollWidth": 294,
+          "clientWidth": 240,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "label (right 268)",
+            "label (right 268)",
+            "label (right 268)",
+            "label (right 268)",
+            "p.sahyog__filter-note (right 268)"
+          ],
+          "deficiencyResetToNone": null
+        },
+        {
+          "mode": "deuteranopia",
+          "viewport": "360",
+          "cssViewportWidth": 360,
+          "file": "sahyog.posture-i.deuteranopia-360.png",
+          "scrollWidth": 360,
+          "clientWidth": 360,
+          "horizontalOverflow": false,
+          "overflowingElements": [],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "protanopia",
+          "viewport": "360",
+          "cssViewportWidth": 360,
+          "file": "sahyog.posture-i.protanopia-360.png",
+          "scrollWidth": 360,
+          "clientWidth": 360,
+          "horizontalOverflow": false,
+          "overflowingElements": [],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "zoom150",
+          "viewport": "1280",
+          "cssViewportWidth": 853,
+          "file": "sahyog.posture-i.zoom150-1280.png",
+          "scrollWidth": 853,
+          "clientWidth": 853,
+          "horizontalOverflow": false,
+          "overflowingElements": [],
+          "deficiencyResetToNone": null
+        },
+        {
+          "mode": "deuteranopia",
+          "viewport": "1280",
+          "cssViewportWidth": 1280,
+          "file": "sahyog.posture-i.deuteranopia-1280.png",
+          "scrollWidth": 1280,
+          "clientWidth": 1280,
+          "horizontalOverflow": false,
+          "overflowingElements": [],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "protanopia",
+          "viewport": "1280",
+          "cssViewportWidth": 1280,
+          "file": "sahyog.posture-i.protanopia-1280.png",
+          "scrollWidth": 1280,
+          "clientWidth": 1280,
+          "horizontalOverflow": false,
+          "overflowingElements": [],
+          "deficiencyResetToNone": true
+        }
+      ],
+      "c_reflow320": {
+        "clientWidth": 320,
+        "scrollWidth": 320,
+        "horizontalOverflow": false,
+        "overflowingElements": []
+      },
+      "e_equivalence": {
+        "reducedMotion": {
+          "sameContent": true,
+          "diff": [],
+          "sameJourney": true
+        },
+        "forcedColors": {
+          "sameContent": true,
+          "diff": [],
+          "sameJourney": true
+        },
+        "journeys": {
+          "default": "opened /sahyog-vivran/wa-i-live (h1 \"Sahyog Vivran\") → returned to /sahyog (6 rows)",
+          "reducedMotion": "opened /sahyog-vivran/wa-i-live (h1 \"Sahyog Vivran\") → returned to /sahyog (6 rows)",
+          "forcedColors": "opened /sahyog-vivran/wa-i-live (h1 \"Sahyog Vivran\") → returned to /sahyog (6 rows)"
+        },
+        "linkCount": 8,
+        "mainTextChars": 2404
+      }
+    },
+    "sahyog-vivran.posture-i": {
+      "path": "/sahyog-vivran/wa-i-closed",
+      "posture": "i",
+      "state": "SIMULATED (stub API)",
+      "a_keyboard": {
+        "stops": 5,
+        "cycled": true,
+        "shiftTabMatchesReverse": true,
+        "noVisibleIndicator": [],
+        "lowContrastIndicator": [],
+        "file": "sahyog-vivran.posture-i.focus-1280.json"
+      },
+      "b_outline": {
+        "mainCount": 2,
+        "mainNested": true,
+        "navCount": 2,
+        "navNames": [
+          "Language",
+          "Pages"
+        ],
+        "headings": [
+          {
+            "level": 1,
+            "text": "Sahyog Vivran"
+          },
+          {
+            "level": 2,
+            "text": "Confirmed contributions"
+          },
+          {
+            "level": 2,
+            "text": "Who receives this support"
+          }
+        ],
+        "skippedLevels": [],
+        "h1Count": 1,
+        "namedGroups": [
+          {
+            "name": "Nominee Name: Ravi Kumar",
+            "tag": "section",
+            "topLevel": false
+          }
+        ],
+        "namedRegions": [
+          "Drive details",
+          "Confirmed contributions",
+          "Nominee recorded for this drive",
+          "The family received contributions of ₹ 6,000 from colleagues."
+        ],
+        "problems": [
+          "2 main landmarks (expected exactly one) — one <main> is nested inside another"
+        ],
+        "file": "sahyog-vivran.posture-i.aria-1280.yml"
+      },
+      "c_colourStatus": {
+        "chromaticCount": 4,
+        "colourOnly": [],
+        "chromatic": [
+          {
+            "selector": "header.shell-header > div.shell-header__inner > nav.lang-toggle > a",
+            "kind": "background",
+            "colour": "rgb(162, 59, 46)",
+            "ownText": "English",
+            "contextText": "हिन्दी English",
+            "textCarried": true
+          },
+          {
+            "selector": "header.shell-header > div.shell-header__inner > nav.lang-toggle > a",
+            "kind": "border",
+            "colour": "rgb(162, 59, 46)",
+            "ownText": "English",
+            "contextText": "हिन्दी English",
+            "textCarried": true
+          },
+          {
+            "selector": "main.shell-main > main.mx-auto.max-w-2xl > p.mb-4 > a.text-sm.text-blue-600",
+            "kind": "text-colour",
+            "colour": "rgb(162, 59, 46)",
+            "ownText": "← Sahyog Vivran",
+            "contextText": "← Sahyog Vivran",
+            "textCarried": true
+          },
+          {
+            "selector": "nav.mt-4.text-sm > ul.flex.gap-4 > li > a.underline",
+            "kind": "text-colour",
+            "colour": "rgb(162, 59, 46)",
+            "ownText": "Next",
+            "contextText": "Next",
+            "textCarried": true
+          }
+        ]
+      },
+      "a_explainer": {
+        "reachedAfterTabs": 3,
+        "initial": false,
+        "afterEnter": true,
+        "afterSpace": false,
+        "afterSecondSpace": true,
+        "afterEscape": true,
+        "focusStillOnSummary": true
+      },
+      "c_modes": [
+        {
+          "mode": "zoom150",
+          "viewport": "360",
+          "cssViewportWidth": 240,
+          "file": "sahyog-vivran.posture-i.zoom150-360.png",
+          "scrollWidth": 240,
+          "clientWidth": 240,
+          "horizontalOverflow": false,
+          "overflowingElements": [],
+          "deficiencyResetToNone": null
+        },
+        {
+          "mode": "deuteranopia",
+          "viewport": "360",
+          "cssViewportWidth": 360,
+          "file": "sahyog-vivran.posture-i.deuteranopia-360.png",
+          "scrollWidth": 360,
+          "clientWidth": 360,
+          "horizontalOverflow": false,
+          "overflowingElements": [],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "protanopia",
+          "viewport": "360",
+          "cssViewportWidth": 360,
+          "file": "sahyog-vivran.posture-i.protanopia-360.png",
+          "scrollWidth": 360,
+          "clientWidth": 360,
+          "horizontalOverflow": false,
+          "overflowingElements": [],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "zoom150",
+          "viewport": "1280",
+          "cssViewportWidth": 853,
+          "file": "sahyog-vivran.posture-i.zoom150-1280.png",
+          "scrollWidth": 853,
+          "clientWidth": 853,
+          "horizontalOverflow": false,
+          "overflowingElements": [],
+          "deficiencyResetToNone": null
+        },
+        {
+          "mode": "deuteranopia",
+          "viewport": "1280",
+          "cssViewportWidth": 1280,
+          "file": "sahyog-vivran.posture-i.deuteranopia-1280.png",
+          "scrollWidth": 1280,
+          "clientWidth": 1280,
+          "horizontalOverflow": false,
+          "overflowingElements": [],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "protanopia",
+          "viewport": "1280",
+          "cssViewportWidth": 1280,
+          "file": "sahyog-vivran.posture-i.protanopia-1280.png",
+          "scrollWidth": 1280,
+          "clientWidth": 1280,
+          "horizontalOverflow": false,
+          "overflowingElements": [],
+          "deficiencyResetToNone": true
+        }
+      ],
+      "c_reflow320": {
+        "clientWidth": 320,
+        "scrollWidth": 320,
+        "horizontalOverflow": false,
+        "overflowingElements": []
+      },
+      "e_equivalence": {
+        "reducedMotion": {
+          "sameContent": true,
+          "diff": [],
+          "sameJourney": true
+        },
+        "forcedColors": {
+          "sameContent": true,
+          "diff": [],
+          "sameJourney": true
+        },
+        "journeys": {
+          "default": "returned to /sahyog (6 rows) → opened /sahyog-vivran/wa-i-live (h1 \"Sahyog Vivran\")",
+          "reducedMotion": "returned to /sahyog (6 rows) → opened /sahyog-vivran/wa-i-live (h1 \"Sahyog Vivran\")",
+          "forcedColors": "returned to /sahyog (6 rows) → opened /sahyog-vivran/wa-i-live (h1 \"Sahyog Vivran\")"
+        },
+        "linkCount": 4,
+        "mainTextChars": 1420
+      }
+    },
+    "sahyog.posture-ii": {
+      "path": "/sahyog",
+      "posture": "ii",
+      "state": "SIMULATED (stub API)",
+      "a_keyboard": {
+        "stops": 23,
+        "cycled": true,
+        "shiftTabMatchesReverse": true,
+        "noVisibleIndicator": [
+          "7 input \"Closed on or after\" (none 3px rgb(0, 0, 0))",
+          "11 input \"Closed on or before\" (none 3px rgb(0, 0, 0))"
+        ],
+        "lowContrastIndicator": [],
+        "file": "sahyog.posture-ii.focus-1280.json"
+      },
+      "b_outline": {
+        "mainCount": 2,
+        "mainNested": true,
+        "navCount": 1,
+        "navNames": [
+          "Language"
+        ],
+        "headings": [
+          {
+            "level": 1,
+            "text": "Sahyog Drive"
+          },
+          {
+            "level": 2,
+            "text": "Live drives"
+          },
+          {
+            "level": 2,
+            "text": "Closed drives"
+          },
+          {
+            "level": 2,
+            "text": "Verified drives"
+          }
+        ],
+        "skippedLevels": [],
+        "h1Count": 1,
+        "namedGroups": [],
+        "namedRegions": [
+          "Live drives",
+          "Live drives — one row per drive, with the columns listed in the header row below",
+          "Closed drives",
+          "Closed drives — one row per drive, with the columns listed in the header row below",
+          "Verified drives",
+          "Verified drives — one row per drive, with the columns listed in the header row below"
+        ],
+        "problems": [
+          "2 main landmarks (expected exactly one) — one <main> is nested inside another"
+        ],
+        "file": "sahyog.posture-ii.aria-1280.yml"
+      },
+      "c_colourStatus": {
+        "chromaticCount": 4,
+        "colourOnly": [],
+        "chromatic": [
+          {
+            "selector": "header.shell-header > div.shell-header__inner > nav.lang-toggle > a",
+            "kind": "background",
+            "colour": "rgb(162, 59, 46)",
+            "ownText": "English",
+            "contextText": "हिन्दी English",
+            "textCarried": true
+          },
+          {
+            "selector": "header.shell-header > div.shell-header__inner > nav.lang-toggle > a",
+            "kind": "border",
+            "colour": "rgb(162, 59, 46)",
+            "ownText": "English",
+            "contextText": "हिन्दी English",
+            "textCarried": true
+          },
+          {
+            "selector": "td > div.sahyog__meter-row > div.sahyog__meter > span.sahyog__meter-fill",
+            "kind": "background",
+            "colour": "rgb(162, 59, 46)",
+            "ownText": "",
+            "contextText": "40%",
+            "textCarried": true
+          },
+          {
+            "selector": "tr > td > a > span",
+            "kind": "text-colour",
+            "colour": "rgb(162, 59, 46)",
+            "ownText": "View drive",
+            "contextText": "View drive",
+            "textCarried": true
+          }
+        ]
+      },
+      "a_explainer": {
+        "reachedAfterTabs": -1
+      },
+      "a_s5_backPaths": {
+        "start": "/sahyog?district=Patna&lang=hi",
+        "driveLinkReachedAfterTabs": 16,
+        "afterEnter": "/sahyog-vivran/wa-ii-live?lang=hi",
+        "browserBack": {
+          "url": "/sahyog?district=Patna&lang=hi",
+          "filtersKept": true,
+          "langKept": true,
+          "how": "page.goBack() — Playwright cannot press the browser-chrome Back shortcut; the history entry is the same one Alt+Left / Cmd+[ uses"
+        },
+        "inPageBackLinkReachedAfterTabs": 3,
+        "inPageBackLink": {
+          "url": "/sahyog",
+          "filtersKept": false,
+          "langKept": false
+        }
+      },
+      "c_modes": [
+        {
+          "mode": "zoom150",
+          "viewport": "360",
+          "cssViewportWidth": 240,
+          "file": "sahyog.posture-ii.zoom150-360.png",
+          "scrollWidth": 294,
+          "clientWidth": 240,
+          "horizontalOverflow": true,
+          "overflowingElements": [
+            "label (right 268)",
+            "label (right 268)",
+            "label (right 268)",
+            "label (right 268)",
+            "p.sahyog__filter-note (right 268)"
+          ],
+          "deficiencyResetToNone": null
+        },
+        {
+          "mode": "deuteranopia",
+          "viewport": "360",
+          "cssViewportWidth": 360,
+          "file": "sahyog.posture-ii.deuteranopia-360.png",
+          "scrollWidth": 360,
+          "clientWidth": 360,
+          "horizontalOverflow": false,
+          "overflowingElements": [],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "protanopia",
+          "viewport": "360",
+          "cssViewportWidth": 360,
+          "file": "sahyog.posture-ii.protanopia-360.png",
+          "scrollWidth": 360,
+          "clientWidth": 360,
+          "horizontalOverflow": false,
+          "overflowingElements": [],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "zoom150",
+          "viewport": "1280",
+          "cssViewportWidth": 853,
+          "file": "sahyog.posture-ii.zoom150-1280.png",
+          "scrollWidth": 853,
+          "clientWidth": 853,
+          "horizontalOverflow": false,
+          "overflowingElements": [],
+          "deficiencyResetToNone": null
+        },
+        {
+          "mode": "deuteranopia",
+          "viewport": "1280",
+          "cssViewportWidth": 1280,
+          "file": "sahyog.posture-ii.deuteranopia-1280.png",
+          "scrollWidth": 1280,
+          "clientWidth": 1280,
+          "horizontalOverflow": false,
+          "overflowingElements": [],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "protanopia",
+          "viewport": "1280",
+          "cssViewportWidth": 1280,
+          "file": "sahyog.posture-ii.protanopia-1280.png",
+          "scrollWidth": 1280,
+          "clientWidth": 1280,
+          "horizontalOverflow": false,
+          "overflowingElements": [],
+          "deficiencyResetToNone": true
+        }
+      ],
+      "c_reflow320": {
+        "clientWidth": 320,
+        "scrollWidth": 320,
+        "horizontalOverflow": false,
+        "overflowingElements": []
+      },
+      "e_equivalence": {
+        "reducedMotion": {
+          "sameContent": true,
+          "diff": [],
+          "sameJourney": true
+        },
+        "forcedColors": {
+          "sameContent": true,
+          "diff": [],
+          "sameJourney": true
+        },
+        "journeys": {
+          "default": "opened /sahyog-vivran/wa-ii-live (h1 \"Sahyog Vivran\") → returned to /sahyog (6 rows)",
+          "reducedMotion": "opened /sahyog-vivran/wa-ii-live (h1 \"Sahyog Vivran\") → returned to /sahyog (6 rows)",
+          "forcedColors": "opened /sahyog-vivran/wa-ii-live (h1 \"Sahyog Vivran\") → returned to /sahyog (6 rows)"
+        },
+        "linkCount": 8,
+        "mainTextChars": 2716
+      }
+    },
+    "sahyog-vivran.posture-ii": {
+      "path": "/sahyog-vivran/wa-ii-closed",
+      "posture": "ii",
+      "state": "SIMULATED (stub API)",
+      "a_keyboard": {
+        "stops": 5,
+        "cycled": true,
+        "shiftTabMatchesReverse": true,
+        "noVisibleIndicator": [],
+        "lowContrastIndicator": [],
+        "file": "sahyog-vivran.posture-ii.focus-1280.json"
+      },
+      "b_outline": {
+        "mainCount": 2,
+        "mainNested": true,
+        "navCount": 2,
+        "navNames": [
+          "Language",
+          "Pages"
+        ],
+        "headings": [
+          {
+            "level": 1,
+            "text": "Sahyog Vivran"
+          },
+          {
+            "level": 2,
+            "text": "In the family's words"
+          },
+          {
+            "level": 3,
+            "text": "Mourned by"
+          },
+          {
+            "level": 2,
+            "text": "Confirmed contributions"
+          },
+          {
+            "level": 2,
+            "text": "Who receives this support"
+          }
+        ],
+        "skippedLevels": [],
+        "h1Count": 1,
+        "namedGroups": [
+          {
+            "name": "Nominee Name: Ravi Kumar",
+            "tag": "section",
+            "topLevel": false
+          }
+        ],
+        "namedRegions": [
+          "Drive details",
+          "In the family's words",
+          "Confirmed contributions",
+          "Nominee recorded for this drive",
+          "Late Shanti Devi's family received contributions of ₹ 6,000 from colleagues."
+        ],
+        "problems": [
+          "2 main landmarks (expected exactly one) — one <main> is nested inside another"
+        ],
+        "file": "sahyog-vivran.posture-ii.aria-1280.yml"
+      },
+      "c_colourStatus": {
+        "chromaticCount": 4,
+        "colourOnly": [],
+        "chromatic": [
+          {
+            "selector": "header.shell-header > div.shell-header__inner > nav.lang-toggle > a",
+            "kind": "background",
+            "colour": "rgb(162, 59, 46)",
+            "ownText": "English",
+            "contextText": "हिन्दी English",
+            "textCarried": true
+          },
+          {
+            "selector": "header.shell-header > div.shell-header__inner > nav.lang-toggle > a",
+            "kind": "border",
+            "colour": "rgb(162, 59, 46)",
+            "ownText": "English",
+            "contextText": "हिन्दी English",
+            "textCarried": true
+          },
+          {
+            "selector": "main.shell-main > main.mx-auto.max-w-2xl > p.mb-4 > a.text-sm.text-blue-600",
+            "kind": "text-colour",
+            "colour": "rgb(162, 59, 46)",
+            "ownText": "← Sahyog Vivran",
+            "contextText": "← Sahyog Vivran",
+            "textCarried": true
+          },
+          {
+            "selector": "nav.mt-4.text-sm > ul.flex.gap-4 > li > a.underline",
+            "kind": "text-colour",
+            "colour": "rgb(162, 59, 46)",
+            "ownText": "Next",
+            "contextText": "Next",
+            "textCarried": true
+          }
+        ]
+      },
+      "a_explainer": {
+        "reachedAfterTabs": 3,
+        "initial": false,
+        "afterEnter": true,
+        "afterSpace": false,
+        "afterSecondSpace": true,
+        "afterEscape": true,
+        "focusStillOnSummary": true
+      },
+      "c_modes": [
+        {
+          "mode": "zoom150",
+          "viewport": "360",
+          "cssViewportWidth": 240,
+          "file": "sahyog-vivran.posture-ii.zoom150-360.png",
+          "scrollWidth": 240,
+          "clientWidth": 240,
+          "horizontalOverflow": false,
+          "overflowingElements": [],
+          "deficiencyResetToNone": null
+        },
+        {
+          "mode": "deuteranopia",
+          "viewport": "360",
+          "cssViewportWidth": 360,
+          "file": "sahyog-vivran.posture-ii.deuteranopia-360.png",
+          "scrollWidth": 360,
+          "clientWidth": 360,
+          "horizontalOverflow": false,
+          "overflowingElements": [],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "protanopia",
+          "viewport": "360",
+          "cssViewportWidth": 360,
+          "file": "sahyog-vivran.posture-ii.protanopia-360.png",
+          "scrollWidth": 360,
+          "clientWidth": 360,
+          "horizontalOverflow": false,
+          "overflowingElements": [],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "zoom150",
+          "viewport": "1280",
+          "cssViewportWidth": 853,
+          "file": "sahyog-vivran.posture-ii.zoom150-1280.png",
+          "scrollWidth": 853,
+          "clientWidth": 853,
+          "horizontalOverflow": false,
+          "overflowingElements": [],
+          "deficiencyResetToNone": null
+        },
+        {
+          "mode": "deuteranopia",
+          "viewport": "1280",
+          "cssViewportWidth": 1280,
+          "file": "sahyog-vivran.posture-ii.deuteranopia-1280.png",
+          "scrollWidth": 1280,
+          "clientWidth": 1280,
+          "horizontalOverflow": false,
+          "overflowingElements": [],
+          "deficiencyResetToNone": true
+        },
+        {
+          "mode": "protanopia",
+          "viewport": "1280",
+          "cssViewportWidth": 1280,
+          "file": "sahyog-vivran.posture-ii.protanopia-1280.png",
+          "scrollWidth": 1280,
+          "clientWidth": 1280,
+          "horizontalOverflow": false,
+          "overflowingElements": [],
+          "deficiencyResetToNone": true
+        }
+      ],
+      "c_reflow320": {
+        "clientWidth": 320,
+        "scrollWidth": 320,
+        "horizontalOverflow": false,
+        "overflowingElements": []
+      },
+      "e_equivalence": {
+        "reducedMotion": {
+          "sameContent": true,
+          "diff": [],
+          "sameJourney": true
+        },
+        "forcedColors": {
+          "sameContent": true,
+          "diff": [],
+          "sameJourney": true
+        },
+        "journeys": {
+          "default": "returned to /sahyog (6 rows) → opened /sahyog-vivran/wa-ii-live (h1 \"Sahyog Vivran\")",
+          "reducedMotion": "returned to /sahyog (6 rows) → opened /sahyog-vivran/wa-ii-live (h1 \"Sahyog Vivran\")",
+          "forcedColors": "returned to /sahyog (6 rows) → opened /sahyog-vivran/wa-ii-live (h1 \"Sahyog Vivran\")"
+        },
+        "linkCount": 4,
+        "mainTextChars": 1645
+      }
+    }
+  }
+}

@@ -1,0 +1,71 @@
+- banner:
+  - text: TWT Admin
+  - navigation "Primary":
+    - link "Trustee worklist":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/trustee
+    - link "Correction queue":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/claims/under-correction
+    - link "Flagged claims":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/fraud-investigations
+    - link "Identity checks":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/identity-checks
+    - link "Closure decisions":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/correction/closures
+    - link "Directions to me":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/correction/directions
+    - link "Closure letters":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/correction/closure-letters
+    - link "Certificate reminders":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/certificate-reminders
+    - link "Joining fee bank dates":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/fee-bank-dates
+    - link "Questionnaires":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/questionnaires
+    - link "Partner offers":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/modules
+    - link "Field workers":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/field-workers
+    - link "Disaster window":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/disaster-window
+    - link "Workplace requests":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/workplace-requests
+    - link "Family memorials":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/memorial-reviews
+    - link "Memorial take-downs":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/memorial-takedowns
+    - link "Nominee corrections":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/nominee-corrections
+    - link "Nominee refusals":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/nominee-refusals
+  - button "Sign out"
+- status "Disaster windows in force"
+- main:
+  - region "Family memorials":
+    - heading "Family memorials" [level=1]
+    - paragraph: What a family has written for a member who died, sent with the nominee’s permission. You may approve it, leave out a part (each with its reason), or not approve it — you can never change the family’s words.
+    - group "View":
+      - button "With the Trust" [pressed]
+      - button "Decided"
+    - table "Family memorials":
+      - caption: Family memorials
+      - rowgroup:
+        - row "Sent Member who died State":
+          - columnheader "Sent"
+          - columnheader "Member who died"
+          - columnheader "State"
+          - columnheader
+      - rowgroup:
+        - row "19/12/2026 Shanti Devi With the Trust Open":
+          - cell "19/12/2026"
+          - cell "Shanti Devi"
+          - cell "With the Trust"
+          - cell "Open":
+            - link "Open":
+              - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/memorial-reviews/4f3760ec-73e6-4b23-b111-716b6647bf58
+        - row "19/12/2026 Shanti Devi With the Trust Open":
+          - cell "19/12/2026"
+          - cell "Shanti Devi"
+          - cell "With the Trust"
+          - cell "Open":
+            - link "Open":
+              - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/memorial-reviews/bef55672-7fee-47e7-a12d-22ef175f243c

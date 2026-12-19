@@ -1,0 +1,11 @@
+text:इन चरणों का अर्थ — प्रत्येक चरण की व्याख्या खोलें
+text:My Pool
+text:Shradhanjali
+text:Panchayat
+text:सहयोग अभियान
+text:Geeta Devi Chaurasia, जारी। 35 योगदान पुष्ट। अब तक ₹ 3,500 का योगदान। 58% पुष्ट Muzaffarpur · नॉमिनी: Mohan Bihari Pandey
+text:Mahesh Prasad Gupta, जारी। 330 योगदान पुष्ट। अब तक ₹ 33,000 का योगदान। 87% पुष्ट Bhagalpur · नॉमिनी: Bhagyalakshmi Venkata Naga Durgamba Satyavati Annapurna Kameswari Rajyalakshmi Subbalakshmi Sitamahalakshmi Padmavathi Varalakshmi Bhuvanes
+text:Mahesh Prasad Gupta, जारी। 330 योगदान पुष्ट। अब तक ₹ 33,000 का योगदान। 87% पुष्ट Bhagalpur · नॉमिनी: Bhagyalakshmi Venkata Naga Durgamba Satyavati Annapurna Kameswari Rajyalakshmi Subbalakshmi Sitamahalakshmi Padmavathi Varalakshmi Bhuvanes
+text:Geeta Rani Ansari, जारी। 32 योगदान पुष्ट। अब तक ₹ 3,200 का योगदान। 53% पुष्ट Purnia · नॉमिनी: Navin Kant Sinha
+text:Ramesh Kant Tiwari, जारी। 32 योगदान पुष्ट। अब तक ₹ 3,200 का योगदान। 53% पुष्ट Samastipur · नॉमिनी: Hemant Ranjan Jha
+text:Asha Devi Verma, जारी। 38 योगदान पुष्ट। अब तक ₹ 3,800 का योगदान। 63% पुष्ट Nalanda · नॉमिनी: Ranjit Kishore Ojha

@@ -1,0 +1,83 @@
+- banner:
+  - text: TWT Admin
+  - navigation "Primary":
+    - link "Trustee worklist":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/trustee
+    - link "Correction queue":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/claims/under-correction
+    - link "Flagged claims":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/fraud-investigations
+    - link "Identity checks":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/identity-checks
+    - link "Closure decisions":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/correction/closures
+    - link "Directions to me":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/correction/directions
+    - link "Closure letters":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/correction/closure-letters
+    - link "Certificate reminders":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/certificate-reminders
+    - link "Joining fee bank dates":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/fee-bank-dates
+    - link "Questionnaires":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/questionnaires
+    - link "Partner offers":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/modules
+    - link "Field workers":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/field-workers
+    - link "Disaster window":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/disaster-window
+    - link "Workplace requests":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/workplace-requests
+    - link "Family memorials":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/memorial-reviews
+    - link "Memorial take-downs":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/memorial-takedowns
+    - link "Nominee corrections":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/nominee-corrections
+    - link "Nominee refusals":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/nominee-refusals
+  - button "Sign out"
+- status "Disaster windows in force"
+- main:
+  - region "Family memorials":
+    - link "Back to the queue":
+      - /url: /p/28ce28d5-0a83-4ff2-a124-c8bf8b81c442/memorial-reviews
+    - heading "Shanti Devi" [level=1]
+    - paragraph: With the Trust
+    - heading "Every version the family sent (oldest first)" [level=2]
+    - article:
+      - paragraph:
+        - text: Version 1 of 1 · Sent 19/12/2026, 4:16:48 pm
+        - strong: — This version
+      - heading "The family’s words, as sent" [level=3]
+      - paragraph: Woh hamesha muskurati thin. She always had time for her neighbours.
+      - heading "The family list, as sent" [level=3]
+      - paragraph: Each relation is the person’s relation to the member who died.
+      - list:
+        - listitem: Wife — Pariksha Patni
+        - listitem: Son — Pariksha Putra Ek
+        - listitem: Son — Pariksha Putra Do
+      - heading "Photo" [level=3]
+      - img "Parivar ki photo"
+      - heading "Description of the photo, as sent" [level=4]
+      - paragraph: Parivar ki photo
+      - paragraph:
+        - text: "Permission given at sending:"
+        - code: 2026-10-31.v4-pending-hi-review
+        - text: (hi)
+      - paragraph: The sender has declared they are the parent or guardian of every child named or shown, or have that person’s agreement, and that every adult named has agreed.
+    - status
+    - region "Your decision":
+      - heading "Your decision" [level=2]
+      - group "Your decision":
+        - text: Your decision
+        - radio "Approve" [checked]
+        - text: Approve
+        - radio "Approve, leaving out a part"
+        - text: Approve, leaving out a part
+        - radio "Do not approve"
+        - text: Do not approve
+      - text: Internal note — optional; never shown to the family
+      - textbox "Internal note — optional; never shown to the family"
+      - button "Record decision"

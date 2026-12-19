@@ -224,16 +224,16 @@ from the stub; zoom, vision deficiency, reduced motion and forced colours EMULAT
 keyboard walk — `/sahyog` 23 stops, Vivran 5, Shift+Tab the exact reverse, a visible indicator on every stop **except** the
 picker button inside each native date field (headless only — `11b.8-D12`); landmarks — two `main` (FIXED `17350a0e`), one h1,
 no skipped heading level, no region downgraded (the per-account groups by design); 150% zoom and deuteranopia / protanopia
-captured at 360 and 1280, **no colour-only status** (every coloured element also carries text, the meter its "40%"); reflow at
+captured at 360 and 1280, **no colour-only status** (judged by READING the committed list of chromatic elements on 2026-12-19 — four per public page: the language switch and the "View drive" / back / "Next" links each carry their own words, and the meter fill sits beside its printed "40%"; zero on every admin page. ⚠ The DOM filter `colourOnly` being empty is ⛔ not evidence of that: it passes any element with text anywhere in its row, so it cannot be red); reflow at
 320 CSS px: none (at 240 CSS px — 150% on 360 — `/sahyog`'s filter labels overflow; below WCAG's threshold, recorded);
 **equivalence** — reduced-motion and forced-colours reach the same `main` text, the same links and the same completed journey as
 the default on all four page × posture sets. S5's in-page link and the link's words — `11b.8-D8`.
 
 **(d) Web audit legs — admin 11b routes** (REAL stack, synthetic rows; one fresh Pariwar; `admin-web-audit.pw.ts`; evidence
 `-evidence/web-audit/admin/`): every route — Shift+Tab reverse, **0 axe violations** (one `color-contrast` needs-review each),
-no colour-only status. Found and FIXED (`4fd9df1c`): the header nav never wrapped — **every admin page scrolled sideways at
+no chromatic element on any admin page, so nothing there can be colour-only. Found and FIXED (`4fd9df1c`): the header nav never wrapped — **every admin page scrolled sideways at
 every width** (WCAG 1.4.10); `/reconciliation-review` had two `main` and no h1; nominee-bank masking dropped focus to `<body>`
-after Save. Keyboard-only journeys completed: take-down (record a request; remove a kinship entry through the real step-up),
+after Save. ⚠ The committed `web-audit/admin/results.json` and `public/results.json` were captured BEFORE the `4fd9df1c` and `17350a0e` fixes and were ⛔ not re-captured: they show the defects (every admin route `horizontalOverflow`, two `main` on reconciliation and on the public pages), ⛔ not the fixed state; the fixed state is held by the unit pins and, for the public pages, the `a11y-axe` job. Keyboard-only journeys completed: take-down (record a request; remove a kinship entry through the real step-up),
 drive target (PUT 200), masking (PUT 200). Open: the take-down form's datetime picker focus indicator (`11b.8-D12`). Trustee-only
 classification (DL2): memorial review + its detail are CARVED OUT (their only defect was the shared nav, now fixed); every other
 finding was on a screen that holds Row 74 open — each fixed except `11b.8-D12`.
@@ -292,14 +292,14 @@ in Row 74 `notes`, ⛔ planned ([[feedback_gap_analysis_observational]]).
 |---|---|---|---|
 | Row 73 (b) | one run on a real Device 1/2-class Android phone, Chrome, throttled cellular | BigDev | ⏳ OPEN |
 | Row 73 (c) | ≥ 2 Sushil-class + ≥ 2 Reena-class participants complete S1–S6 (BigDev Q3) | BigDev | ⏳ OPEN (needs Q-P1) |
-| Row 73 (d) / 74 (h) | the Panel's approval of the sessions — **Q-P1, drafted 2026-12-19, ⛔ sent** (`trustee-panel-routing-note-2026-12-19-11b-8-participant-sessions.md`; draft consent pair in `-protocol/`) | BigDev sends; the Panel rules | ⏳ OPEN |
+| Row 73 (d) / 74 (h) | the Panel's approval of the sessions — **Q-P1, drafted 2026-12-19, ⛔ not sent as of that line** (`trustee-panel-routing-note-2026-12-19-11b-8-participant-sessions.md`; draft consent pair in `-protocol/`) | BigDev sends; the Panel rules | ⏳ OPEN |
 | Row 74 (e) | TalkBack-Hindi on a real Device 1/2-class phone — BigDev: the emulator does ⛔ count | BigDev | ⏳ OPEN |
 | Row 74 (f) | NVDA (English, Windows) per 11b public page and non-trustee-only operator screen | BigDev | ⏳ OPEN |
 | Row 74 (g) | VoiceOver on iOS per Tier-1 11b member surface and public page | BigDev | ⏳ OPEN |
 | Row 74 (h) | ≥ 1 VI / low-vision member-class participant | BigDev | ⏳ OPEN (needs Q-P1) |
 | Row 74 (k) | the P0-2c synthesis consumed | Story 0.10 Tasks 7–11 | ⏳ OPEN |
 
-**2026-12-19 — Q-P1 SENT** by BigDev (*"note sent"*; channel and time ⛔ recorded) — the note as committed in `515758bc`. Rows 73 (c)(d) and 74 (h) stay ⏳ OPEN until the Panel rules and the sessions run. ⚠ The S4 disclosure question (`deferred-work.md` `11b.8-D9`) is a SEPARATE Panel question, ⛔ drafted, ⛔ sent.
+**2026-12-19 — Q-P1 SENT** by BigDev (*"note sent"*; channel and time ⛔ not recorded) — the note as committed in `515758bc`. Rows 73 (c)(d) and 74 (h) stay ⏳ OPEN until the Panel rules and the sessions run. ⚠ The S4 disclosure question (`deferred-work.md` `11b.8-D9`) is a SEPARATE Panel question, ⛔ drafted, ⛔ sent.
 
 **2026-12-19 — Q-P1 RULED: option A** ([`-616`](../../.decision-log.md#decision-2026-12-19-616), Trustee-ratified, DR + KB, relayed) — the sessions and the consent pair approved as drafted; Row 73 (d) MET; 73 (c) and 74 (h) ⏳ OPEN until the sessions run. Panel guidance (`-616` item 2): questions of this type are BigDev's to decide from now on.
 
@@ -335,7 +335,7 @@ accessibility CI gate to this story *"by ruling"*. **What is now mechanized:**
   remediation owner BigDev — fixed by `617e14fd`, which the posture (ii) run shows); every other page × viewport × posture held
   rules 1–3. ⇒ (a) is ⛔ MET: a re-run of posture (i) on the fixed tree is owed (owner BigDev).
 - (b) real device — **⏳ OPEN** (BigDev). (c) participants — **⏳ OPEN** (BigDev; needs Q-P1). (d) the Panel's approval —
-  **⏳ OPEN** (Q-P1 drafted, ⛔ sent).
+  **⏳ OPEN** (Q-P1 drafted, ⛔ not sent).
 - (e) every DL6 finding dispositioned — **⏳ OPEN**: S4 ROUTED to the Panel (`11b.8-D9`), the back link RE-OWNED (`11b.8-D8`).
 - (f) re-run over later 11b surfaces — **⏳ OPEN** (11b.6, `11b-5c`; pointers written).
 
@@ -365,14 +365,14 @@ accessibility CI gate to this story *"by ruling"*. **What is now mechanized:**
 
 - **(a) Row 5's stale cites, the whole class.** Row 5 and `closure-criteria-rubric.md` cite `p0-2c-vi-low-vision-accessibility.md`
   (real file: `p0-2c-vi-validation.md`) and `p0-2a-teacher-empathy.md` (real: `p0-2a-teacher-interviews.md`); Row 5's notes call
-  Stories 0.10 / 0.11 `review` (both `done`). ⛔ Edited.
+  Stories 0.10 / 0.11 `review` (both `done`). ⛔ Not edited.
 - **(b) No canonical validation device file.** The UX spec names `_bmad-output/planning-artifacts/canonical-validation-device.md`
-  "created at Phase-0 P0-5"; it was never created. ⛔ Created here (P0-5's artefact). The nearest definitions: `architecture.md`
+  "created at Phase-0 P0-5"; it was never created. ⛔ Not created here (P0-5's artefact). The nearest definitions: `architecture.md`
   (*"Cold start <3s on 3GB Android"*), P0-5 Device 1 `device-mid-range-snapdragon-4-series-android` and Device 2
   `device-entry-level-2gb-android-11`, `contribution-loop-90s-validation.md` §2 (*"Throttled cellular (representative 4G, not
   office Wi-Fi)"*).
 - **(c) UX-DR69's first trigger passed without the test.** *"Gate before final palette + spacing values commit"* — the UX spec
-  records the spacing scale committed for v1. ⛔ Back-filled.
+  records the spacing scale committed for v1. ⛔ Not back-filled.
 - **(d) `CR-11b.2a-COMBINED-W3`'s trigger (i) fired at this story** (the RTBF device-cache residual, `-172`) — ⛔ an
   accessibility item; dispositioned TRIGGER FIRED in §7; ⛔ in Row 74.
 - **(e) Verified is unreachable at launch.** The Verified section is pool state `settled`, which has ⛔ no production producer

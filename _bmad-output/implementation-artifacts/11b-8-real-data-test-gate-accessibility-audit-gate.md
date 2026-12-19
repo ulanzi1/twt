@@ -20,7 +20,7 @@ id or title and was found by `grep -n "11b\.8\|11b-8\|accessibility audit" defer
 
 # Story 11b.8: The Real Data Test and the Accessibility Audit — Built as Instruments, Run Where a Machine Can Run Them, and Carried as Two Launch-Gate Rows Where Only People Can `[GOVERNANCE + GATE + AUDIT]`
 
-Status: ready-for-dev
+Status: review
 
 ## ⭐ GLYPH REGISTER — read this before any clause below
 
@@ -760,59 +760,59 @@ equivalence legs and the AT legs."*
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — Re-baseline (AC0, AC10)**
-  - [ ] 0.1 `git fetch origin`; `git diff c08077c6..origin/main --stat -- packages apps scripts .github docs/launch-gate-inventory`; note anything touching the surfaces in DL2 or the files DL3 / DL5 cite.
-  - [ ] 0.2 Highest decision id and highest roster row on EVERY local branch, worktree and `origin/*` (`git show <ref>:.decision-log.md`, `…:docs/launch-gate-inventory/inventory-roster.md`).
-  - [ ] 0.3 Re-grep the register: `grep -n "11b\.8\|11b-8\|accessibility audit\|UX-DR70\|pre-launch audit" _bmad-output/implementation-artifacts/deferred-work.md _bmad-output/implementation-artifacts/sprint-status.yaml _bmad-output/implementation-artifacts/*.md`; grep the CODE for `11b.8` / `11b-8` across `packages apps scripts .github` too (footgun #9) — at `c08077c6` `git grep "11b\.8\|11b-8"` finds three files (`apps/mobile/app/(claim)/consent.tsx:86`, `[driveToken].astro:508`, `sahyog-drive-link-a11y.test.ts:6,9`); the fourth code site (`sahyog-vivran-a11y.test.ts:16-17`) names no story — reach it with `grep -rin "NO a11y CI gate" apps/public`. An unescaped dot adds false positives (`packages/domain/src/index.ts`, `pool-spawn-saga.spec.ts`, `assign.test.ts`). Add the 11a.6 noticeboard items by their trigger text (they name the audit pass, ⛔ not 11b.8 by name).
-  - [ ] 0.4 Re-read `-568`, `-026`, `-170`, `-171`, `-172`, `-224`, `-420` whole; grep newer entries for any ruling on UX-DR69/70 since `c08077c6` ([[feedback_check_later_rulings_before_calling_unruled]]).
-- [ ] **Task 1 — Governance (AC0; DL7, DL9)**
-  - [ ] 1.1 Decision entry (author-commit) at the top of `.decision-log.md`: DL1–DL8, Rows 73/74, the AI-11a-3 revisit outcome, the admin reading (DL2), the four observations (PREFLIGHT 2, 3, 11, 12), *"Q-P1 drafted, ⛔ not sent"*.
-  - [ ] 1.2 Append Rows 73 and 74 (DL7's shape, fields, legs and `notes` — the four phase texts, the spacing observation, the Row 5 stale-cite class, the Yogdaan Bahi half, the 10k/50k contract, the UNOWNED register items).
-  - [ ] 1.3 Commit `governance:` (with Task 2's drafts) before any code.
-- [ ] **Task 2 — Q-P1 drafts (DL7)**
-  - [ ] 2.1 `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-NN-11b-8-participant-sessions.md` from the TEMPLATE, in its order: the question in plain words (may we run sessions showing the Sahyog and memorial pages, with made-up names, to member-class and VI participants, under this consent form?), THE ONE FACT (the ratified consent form names only signup / My Pool / Yogdaan Bahi), options with an honest cost each (approve as drafted · approve with changes · decline — the participant legs then stay open and the pages cannot go live), evidence last.
-  - [ ] 2.2 Draft consent pair `_bmad-output/research/epic-11b-validation-gates-protocol/informed-consent-11b-{hindi,english}.md`, modelled on P0-2c's (same retention, withdrawal, recording choices, trustee contact), purpose naming the 11b surfaces and *"names on screen are made up"*.
-  - [ ] 2.3 Show BigDev the Hindi drafts; ⛔ nothing is sent.
-  - [ ] 2.4 Only if BigDev asks for the wider admin carve-out (Q2): draft Q-P2 the same way; ⛔ never by default.
-- [ ] **Task 3 — The axe CI job (AC2, AC3; DL3)**
-  - [ ] 3.1 Add `@axe-core/playwright` (4.14.1 current on 2026-12-19; peer `playwright-core`) and `@playwright/test` 1.60.0 (already in the lockfile, today only via `apps/mobile`) to `apps/public` devDependencies. Locally: `pnpm --filter @twt/public exec playwright install chromium` once (1.60 needs revision 1223; the cached 1208 is an older Playwright's).
-  - [ ] 3.2 `apps/public/playwright.a11y.config.ts` (`testDir: 'tests/a11y'`, `workers: 1`, `fullyParallel: false`, `retries: 0`; ⛔ no `console` — it sits outside the console carve-outs); `apps/public/tests/a11y/stub-api.ts` (started in the spec's `beforeAll`; API-backed routes only; states per DL3; honour `page`/`limit`, default Vivran to 50; serve JPEG bytes for the memorial photo; bodies typed from `@twt/contracts`); `apps/public/tests/a11y/seed-db.ts` (DL3's DB-backed seeds via `@twt/domain` exports); `apps/public/tests/a11y/routes.ts` (cases from `parsePublicVsPrivateMatrix` filtered to `renders === true`; the derived-route check; `/` as a redirect case); `apps/public/tests/a11y/axe.pw.ts` (one loop over every case, whole-run staleness inside that test); `axe-exemptions.json` (empty).
-  - [ ] 3.3 `pnpm --filter @twt/public test:a11y` script. Playwright files are named `*.pw.ts` with `testMatch: /\.pw\.ts$/` — `apps/public/vitest.config.ts` includes only `tests/**/*.test.ts` and `tests/integration/**/*.spec.ts`, so `*.pw.ts` stays out of `vitest run` (⛔ never name one `*.test.ts`). ⚠ `testDir` keeps `test:a11y` from collecting the Real Data harness (Task 5.3 has its own config). ⚠ `apps/public/tsconfig.json` includes `tests/**/*`, so `astro check` (the `typecheck` script) typechecks them.
-  - [ ] 3.4 Before writing the stub: re-trace each route's data sources and render branches at the tip (DL3's lists are the `c08077c6` reading). Each case asserts its state through shipped markup before axe runs (⛔ no test ids — DL3).
-  - [ ] 3.5 `ci.yml` job + `ci-local.sh` mirror; prove RED per AC2 (record which mutants you ran).
-- [ ] **Task 4 — 11b mobile family-13 scan (AC4; DL3)**
-  - [ ] 4.1 Move the walker to `apps/mobile/tests/unit/_a11y-walker.ts`; repoint `memorial-a11y-scan.test.ts` behaviour-neutral (its suite unchanged, run it before and after).
-  - [ ] 4.2 `apps/mobile/tests/unit/family13-11b-scan.test.ts` — 13 (a) + 13 (b) only, DL3's file list incl. `components/panchayat` and the three route files, own floors, a planted (b) case.
-  - [ ] 4.3 Prove RED per AC4.
-- [ ] **Task 5 — Real Data Test world + harness (AC5, AC6; DL4–DL6)**
-  - [ ] 5.1 Extract `seedDrives` / `setMode` / `setPublicationEnabled` from `sahyog-drive.spec.ts` into a shared fixture beside it (the `memorial/_fixture.ts` shape), taking `pariwarId`, a per-drive `closedAt` (posting back-dated before it), a per-cycle `poolIndex` and a nominee holder name; repoint the spec behaviour-neutral (its suite unchanged).
-  - [ ] 5.2 Seeder `apps/api/tests/real-data-test/real-data-world.test.ts` (`describe.skipIf(process.env.REAL_DATA_TEST !== '1')`) building DL5's world — two Pariwars, the live 320-contributor drive with real member + KYC rows, the two device members, the memorial world — writing the manifest, booting the API per posture (`MEMORIAL_AUTHORSHIP_ENABLED` per DL5, asserted), and `listen`ing for the browser run with the done-file handshake of DL5, one posture per invocation (ask BigDev for a `db:migrate` permission rule first if the classifier refuses it).
-  - [ ] 5.3 Harness `apps/public/tests/real-data-test/real-data.pw.ts` under its own `apps/public/playwright.real-data.config.ts` (`testDir: 'tests/real-data-test'`) and script (Playwright, CDP throttle, DL4 rules against the manifest; records via `@twt/measured-validation` — add it to `apps/public` devDependencies and deep-import `src/evidence.ts` + `src/provenance.ts`, since the index re-exports `replay.ts`, which loads `@twt/domain` at runtime; it has ⛔ no `exports` field at `c08077c6`, so deep imports resolve).
-  - [ ] 5.4 Run it, both postures, both viewports; commit the records to the evidence folder; write §5 and the S1–S6 reachability results (§4/§5) with DL4's verdict beside each record.
-- [ ] **Task 6 — Web audit legs (AC7)**
-  - [ ] 6.1 Keyboard walk, landmark/heading outline, 150% zoom, two vision deficiencies, the equivalence test — public 11b pages, both postures.
-  - [ ] 6.2 Admin 11b routes (DL2's list): same legs + one axe scan. Admin via the launcher recipe (`FakeWebAuthnProvider`, an `app.inject` passkey sign-in capturing `twt_admin_sid`, `app.listen` — [[project_admin_browser_pass_launcher]]; memory-only, ⛔ never committed) and Playwright `context.addCookies` with the captured sid; `pnpm --filter @twt/admin dev` (its `vite.config` pins port 3001 with an `/api` proxy). Step-up for take-down / kinship lapses after about 10 minutes — re-read the code through the launcher.
-  - [ ] 6.3 Record each leg in §6 (real or simulated per state); every defect → its DL8 disposition; an admin defect is marked blocking or carved out per DL2's table.
-- [ ] **Task 7 — Member-app device legs (AC8)**
-  - [ ] 7.1 Prepare: `pnpm install` in the worktree; copy main's git-ignored `apps/mobile/.env` and `apps/api/.env`; `adb install -r -d …/app-debug.apk` (the AVD does not keep it between boots; JS-only fixes need no Gradle rebuild); sign in with the dev OTP (`"devCode"` in the API stdout). ⚠ Never restart the API mid-pass — tokens are per process.
-  - [ ] 7.2 The AC8 legs per Tier-1 11b surface, one sign-in per role; record each state real or simulated.
-  - [ ] 7.3 **TalkBack-Hindi read — a SEPARATE, NON-BLOCKING line (`-568` items 1 and 6):** needs Google TTS Hindi voice data on the AVD (may need a download). Capture speech with TTS off (`pm disable-user com.google.android.tts`), TalkBack on, `KEYCODE_TAB` to walk focus, `logcat SpeechControllerImpl`; ⛔ never `uiautomator dump` while TalkBack is on (it switches TalkBack off). A speech-ON listen needs BigDev's ears. ⚠ Home renders `ActiveContributionCard` (13 (a)+(b) at `:257`) before `SahyogVivranEntry` — record what TalkBack says there under RETURNED.
-  - [ ] 7.4 Set the emulator on one surface with a short checklist and ASK BigDev whether the emulator counts for Row 74 (e); record their words verbatim.
-- [ ] **Task 8 — FIX-HERE fixes (AC9; DL8)**
-  - [ ] 8.1 The FIX-HERE rows of Dev Notes → *The register seed* + whatever Tasks 3–7 found.
-  - [ ] 8.2 The three noticeboard sites (DL8's table) — `:235` is ⛔ never `accessible={true}`.
-  - [ ] 8.3 Each with a failing-first test; copy-needing fixes only after BigDev's approval (Hindi shown first).
-- [ ] **Task 9 — Records (AC1, AC10, AC11)**
-  - [ ] 9.1 Finish the evidence file §1–§11.
-  - [ ] 9.2 Register dispositions appended at every reference site (docs AND code comments, AC10); reconcile the count.
-  - [ ] 9.3 AC11's pointers (11b.5 dated-note area, 11b.6 block, both sprint rows' comments, Row 41).
-  - [ ] 9.4 Row 73/74 dated lines for every leg this story produced evidence for (MET / RUN — FAILED / NOT RUN — ⛔ never "closed").
-  - [ ] 9.5 New `deferred-work.md` items: the admin CI axe job; brand-colour contrast (DL3); every RE-OWNED item; every new defect from Tasks 3–7 not fixed here.
-  - [ ] 9.6 `friction-budget.md`: append `**Story 11b.8 disposition (…)**` (11b.7's block is the shape), or a row if a fix adds a step a visitor pays; re-check the page-weight ceilings if any CSS changed.
-  - [ ] 9.7 Prepend a sprint-status ledger line (safe-prepend recipe — [[project_sprint_status_safe_prepend]]); row → `review`.
+- [x] **Task 0 — Re-baseline (AC0, AC10)**
+  - [x] 0.1 `git fetch origin`; `git diff c08077c6..origin/main --stat -- packages apps scripts .github docs/launch-gate-inventory`; note anything touching the surfaces in DL2 or the files DL3 / DL5 cite.
+  - [x] 0.2 Highest decision id and highest roster row on EVERY local branch, worktree and `origin/*` (`git show <ref>:.decision-log.md`, `…:docs/launch-gate-inventory/inventory-roster.md`).
+  - [x] 0.3 Re-grep the register: `grep -n "11b\.8\|11b-8\|accessibility audit\|UX-DR70\|pre-launch audit" _bmad-output/implementation-artifacts/deferred-work.md _bmad-output/implementation-artifacts/sprint-status.yaml _bmad-output/implementation-artifacts/*.md`; grep the CODE for `11b.8` / `11b-8` across `packages apps scripts .github` too (footgun #9) — at `c08077c6` `git grep "11b\.8\|11b-8"` finds three files (`apps/mobile/app/(claim)/consent.tsx:86`, `[driveToken].astro:508`, `sahyog-drive-link-a11y.test.ts:6,9`); the fourth code site (`sahyog-vivran-a11y.test.ts:16-17`) names no story — reach it with `grep -rin "NO a11y CI gate" apps/public`. An unescaped dot adds false positives (`packages/domain/src/index.ts`, `pool-spawn-saga.spec.ts`, `assign.test.ts`). Add the 11a.6 noticeboard items by their trigger text (they name the audit pass, ⛔ not 11b.8 by name).
+  - [x] 0.4 Re-read `-568`, `-026`, `-170`, `-171`, `-172`, `-224`, `-420` whole; grep newer entries for any ruling on UX-DR69/70 since `c08077c6` ([[feedback_check_later_rulings_before_calling_unruled]]).
+- [x] **Task 1 — Governance (AC0; DL7, DL9)**
+  - [x] 1.1 Decision entry (author-commit) at the top of `.decision-log.md`: DL1–DL8, Rows 73/74, the AI-11a-3 revisit outcome, the admin reading (DL2), the four observations (PREFLIGHT 2, 3, 11, 12), *"Q-P1 drafted, ⛔ not sent"*.
+  - [x] 1.2 Append Rows 73 and 74 (DL7's shape, fields, legs and `notes` — the four phase texts, the spacing observation, the Row 5 stale-cite class, the Yogdaan Bahi half, the 10k/50k contract, the UNOWNED register items).
+  - [x] 1.3 Commit `governance:` (with Task 2's drafts) before any code.
+- [x] **Task 2 — Q-P1 drafts (DL7)**
+  - [x] 2.1 `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-NN-11b-8-participant-sessions.md` from the TEMPLATE, in its order: the question in plain words (may we run sessions showing the Sahyog and memorial pages, with made-up names, to member-class and VI participants, under this consent form?), THE ONE FACT (the ratified consent form names only signup / My Pool / Yogdaan Bahi), options with an honest cost each (approve as drafted · approve with changes · decline — the participant legs then stay open and the pages cannot go live), evidence last.
+  - [x] 2.2 Draft consent pair `_bmad-output/research/epic-11b-validation-gates-protocol/informed-consent-11b-{hindi,english}.md`, modelled on P0-2c's (same retention, withdrawal, recording choices, trustee contact), purpose naming the 11b surfaces and *"names on screen are made up"*.
+  - [x] 2.3 Show BigDev the Hindi drafts; ⛔ nothing is sent.
+  - [x] 2.4 Only if BigDev asks for the wider admin carve-out (Q2): draft Q-P2 the same way; ⛔ never by default.
+- [x] **Task 3 — The axe CI job (AC2, AC3; DL3)**
+  - [x] 3.1 Add `@axe-core/playwright` (4.14.1 current on 2026-12-19; peer `playwright-core`) and `@playwright/test` 1.60.0 (already in the lockfile, today only via `apps/mobile`) to `apps/public` devDependencies. Locally: `pnpm --filter @twt/public exec playwright install chromium` once (1.60 needs revision 1223; the cached 1208 is an older Playwright's).
+  - [x] 3.2 `apps/public/playwright.a11y.config.ts` (`testDir: 'tests/a11y'`, `workers: 1`, `fullyParallel: false`, `retries: 0`; ⛔ no `console` — it sits outside the console carve-outs); `apps/public/tests/a11y/stub-api.ts` (started in the spec's `beforeAll`; API-backed routes only; states per DL3; honour `page`/`limit`, default Vivran to 50; serve JPEG bytes for the memorial photo; bodies typed from `@twt/contracts`); `apps/public/tests/a11y/seed-db.ts` (DL3's DB-backed seeds via `@twt/domain` exports); `apps/public/tests/a11y/routes.ts` (cases from `parsePublicVsPrivateMatrix` filtered to `renders === true`; the derived-route check; `/` as a redirect case); `apps/public/tests/a11y/axe.pw.ts` (one loop over every case, whole-run staleness inside that test); `axe-exemptions.json` (empty).
+  - [x] 3.3 `pnpm --filter @twt/public test:a11y` script. Playwright files are named `*.pw.ts` with `testMatch: /\.pw\.ts$/` — `apps/public/vitest.config.ts` includes only `tests/**/*.test.ts` and `tests/integration/**/*.spec.ts`, so `*.pw.ts` stays out of `vitest run` (⛔ never name one `*.test.ts`). ⚠ `testDir` keeps `test:a11y` from collecting the Real Data harness (Task 5.3 has its own config). ⚠ `apps/public/tsconfig.json` includes `tests/**/*`, so `astro check` (the `typecheck` script) typechecks them.
+  - [x] 3.4 Before writing the stub: re-trace each route's data sources and render branches at the tip (DL3's lists are the `c08077c6` reading). Each case asserts its state through shipped markup before axe runs (⛔ no test ids — DL3).
+  - [x] 3.5 `ci.yml` job + `ci-local.sh` mirror; prove RED per AC2 (record which mutants you ran).
+- [x] **Task 4 — 11b mobile family-13 scan (AC4; DL3)**
+  - [x] 4.1 Move the walker to `apps/mobile/tests/unit/_a11y-walker.ts`; repoint `memorial-a11y-scan.test.ts` behaviour-neutral (its suite unchanged, run it before and after).
+  - [x] 4.2 `apps/mobile/tests/unit/family13-11b-scan.test.ts` — 13 (a) + 13 (b) only, DL3's file list incl. `components/panchayat` and the three route files, own floors, a planted (b) case.
+  - [x] 4.3 Prove RED per AC4.
+- [x] **Task 5 — Real Data Test world + harness (AC5, AC6; DL4–DL6)**
+  - [x] 5.1 Extract `seedDrives` / `setMode` / `setPublicationEnabled` from `sahyog-drive.spec.ts` into a shared fixture beside it (the `memorial/_fixture.ts` shape), taking `pariwarId`, a per-drive `closedAt` (posting back-dated before it), a per-cycle `poolIndex` and a nominee holder name; repoint the spec behaviour-neutral (its suite unchanged).
+  - [x] 5.2 Seeder `apps/api/tests/real-data-test/real-data-world.test.ts` (`describe.skipIf(process.env.REAL_DATA_TEST !== '1')`) building DL5's world — two Pariwars, the live 320-contributor drive with real member + KYC rows, the two device members, the memorial world — writing the manifest, booting the API per posture (`MEMORIAL_AUTHORSHIP_ENABLED` per DL5, asserted), and `listen`ing for the browser run with the done-file handshake of DL5, one posture per invocation (ask BigDev for a `db:migrate` permission rule first if the classifier refuses it).
+  - [x] 5.3 Harness `apps/public/tests/real-data-test/real-data.pw.ts` under its own `apps/public/playwright.real-data.config.ts` (`testDir: 'tests/real-data-test'`) and script (Playwright, CDP throttle, DL4 rules against the manifest; records via `@twt/measured-validation` — add it to `apps/public` devDependencies and deep-import `src/evidence.ts` + `src/provenance.ts`, since the index re-exports `replay.ts`, which loads `@twt/domain` at runtime; it has ⛔ no `exports` field at `c08077c6`, so deep imports resolve).
+  - [x] 5.4 Run it, both postures, both viewports; commit the records to the evidence folder; write §5 and the S1–S6 reachability results (§4/§5) with DL4's verdict beside each record.
+- [x] **Task 6 — Web audit legs (AC7)**
+  - [x] 6.1 Keyboard walk, landmark/heading outline, 150% zoom, two vision deficiencies, the equivalence test — public 11b pages, both postures.
+  - [x] 6.2 Admin 11b routes (DL2's list): same legs + one axe scan. Admin via the launcher recipe (`FakeWebAuthnProvider`, an `app.inject` passkey sign-in capturing `twt_admin_sid`, `app.listen` — [[project_admin_browser_pass_launcher]]; memory-only, ⛔ never committed) and Playwright `context.addCookies` with the captured sid; `pnpm --filter @twt/admin dev` (its `vite.config` pins port 3001 with an `/api` proxy). Step-up for take-down / kinship lapses after about 10 minutes — re-read the code through the launcher.
+  - [x] 6.3 Record each leg in §6 (real or simulated per state); every defect → its DL8 disposition; an admin defect is marked blocking or carved out per DL2's table.
+- [x] **Task 7 — Member-app device legs (AC8)**
+  - [x] 7.1 Prepare: `pnpm install` in the worktree; copy main's git-ignored `apps/mobile/.env` and `apps/api/.env`; `adb install -r -d …/app-debug.apk` (the AVD does not keep it between boots; JS-only fixes need no Gradle rebuild); sign in with the dev OTP (`"devCode"` in the API stdout). ⚠ Never restart the API mid-pass — tokens are per process.
+  - [x] 7.2 The AC8 legs per Tier-1 11b surface, one sign-in per role; record each state real or simulated.
+  - [x] 7.3 **TalkBack-Hindi read — a SEPARATE, NON-BLOCKING line (`-568` items 1 and 6):** needs Google TTS Hindi voice data on the AVD (may need a download). Capture speech with TTS off (`pm disable-user com.google.android.tts`), TalkBack on, `KEYCODE_TAB` to walk focus, `logcat SpeechControllerImpl`; ⛔ never `uiautomator dump` while TalkBack is on (it switches TalkBack off). A speech-ON listen needs BigDev's ears. ⚠ Home renders `ActiveContributionCard` (13 (a)+(b) at `:257`) before `SahyogVivranEntry` — record what TalkBack says there under RETURNED.
+  - [x] 7.4 Set the emulator on one surface with a short checklist and ASK BigDev whether the emulator counts for Row 74 (e); record their words verbatim.
+- [x] **Task 8 — FIX-HERE fixes (AC9; DL8)**
+  - [x] 8.1 The FIX-HERE rows of Dev Notes → *The register seed* + whatever Tasks 3–7 found.
+  - [x] 8.2 The three noticeboard sites (DL8's table) — `:235` is ⛔ never `accessible={true}`.
+  - [x] 8.3 Each with a failing-first test; copy-needing fixes only after BigDev's approval (Hindi shown first).
+- [x] **Task 9 — Records (AC1, AC10, AC11)**
+  - [x] 9.1 Finish the evidence file §1–§11.
+  - [x] 9.2 Register dispositions appended at every reference site (docs AND code comments, AC10); reconcile the count.
+  - [x] 9.3 AC11's pointers (11b.5 dated-note area, 11b.6 block, both sprint rows' comments, Row 41).
+  - [x] 9.4 Row 73/74 dated lines for every leg this story produced evidence for (MET / RUN — FAILED / NOT RUN — ⛔ never "closed").
+  - [x] 9.5 New `deferred-work.md` items: the admin CI axe job; brand-colour contrast (DL3); every RE-OWNED item; every new defect from Tasks 3–7 not fixed here.
+  - [x] 9.6 `friction-budget.md`: append `**Story 11b.8 disposition (…)**` (11b.7's block is the shape), or a row if a fix adds a step a visitor pays; re-check the page-weight ceilings if any CSS changed.
+  - [x] 9.7 Prepend a sprint-status ledger line (safe-prepend recipe — [[project_sprint_status_safe_prepend]]); row → `review`.
 - [ ] **Task 10 — Gates (AC2, AC12)**
-  - [ ] 10.1 `pnpm -r typecheck`, `pnpm -r lint`, `pnpm -r test` (apps/public, apps/mobile, apps/admin at least); the microcopy gate — `scope.code_globs` covers `apps/admin/src/**` (code, comments, test ids: "receipt" / "report" / "invoice" / "passbook", the six tone regexes, FM-14 colour literals — use tokens) and every `app/(memorial)/*.tsx` + `components/memorial-authorship/*` file; any new key in `memorial.json` / `member-drive-*.json` / `sahyog-*.json` is scanned with the full register ([[project_microcopy_gate_scans_admin_code]]); i18n parity if any copy key is added.
-  - [ ] 10.2 AC12 sweep: grep everything this story writes (evidence file, rows, entry, routing note, consent drafts, ledger) for *passed / closed / met / validated* used of a leg without recorded evidence; check every fixture, screenshot and record for real data; confirm ⛔ no clause row, ⛔ no switch flip and ⛔ no new flag outside a test database.
+  - [x] 10.1 `pnpm -r typecheck`, `pnpm -r lint`, `pnpm -r test` (apps/public, apps/mobile, apps/admin at least); the microcopy gate — `scope.code_globs` covers `apps/admin/src/**` (code, comments, test ids: "receipt" / "report" / "invoice" / "passbook", the six tone regexes, FM-14 colour literals — use tokens) and every `app/(memorial)/*.tsx` + `components/memorial-authorship/*` file; any new key in `memorial.json` / `member-drive-*.json` / `sahyog-*.json` is scanned with the full register ([[project_microcopy_gate_scans_admin_code]]); i18n parity if any copy key is added.
+  - [x] 10.2 AC12 sweep: grep everything this story writes (evidence file, rows, entry, routing note, consent drafts, ledger) for *passed / closed / met / validated* used of a leg without recorded evidence; check every fixture, screenshot and record for real data; confirm ⛔ no clause row, ⛔ no switch flip and ⛔ no new flag outside a test database.
   - [ ] 10.3 Push; GitHub CI 44/44 at the tip (judge by CI — [[project_code_escrow_mirror_red_on_every_push]]).
 
 ## Dev Notes
@@ -945,11 +945,114 @@ New: `apps/public/playwright.a11y.config.ts`, `apps/public/playwright.real-data.
 
 ### Agent Model Used
 
+Claude Opus 5.5 (`claude-opus-5-5`), via `bmad-dev-story`, with four delegated agents (the axe CI job; the Real Data world + harness; the web audit legs; a read-only register survey). Every agent's output was re-run or reviewed before it was committed.
+
 ### Debug Log References
+
+- Throwaway Postgres `twt-11b8-pg` on `:5488` (`postgres:16.16-alpine`, migrated) — every live-DB run, the axe job's local runs, the Real Data worlds, the admin launcher.
+- Real Data: `-evidence/real-data/results-{i,ii}.json`; emulator: `-evidence/emulator/*.speech.txt`, `gfxinfo-*.summary.txt`; web audit: `-evidence/web-audit/{public,admin}/results.json`.
+- Seeder bug found at the emulator pass: the live pools had ⛔ `pool_snapshots` row, so the member card / contributor list answered `{ assigned: false }` — fixed in `real-data-world.test.ts` (`b91b8b78`); the harness run's public pages never read that path.
+- The dev client kept a stale bundle after Fast Refresh / a dev-menu reload; a clean `expo start -c` + `pm clear` was needed to see `5c732e60` on the device.
 
 ### Completion Notes List
 
+- **Governance first (AC0):** `-615` (author-commit; BigDev's Q1–Q4 answers verbatim, all defaults), Rows 73 / 74, the Q-P1 routing note and a draft Hindi + English consent pair — committed alone (`515758bc`) before any code. ⛔ Nothing sent; the Hindi draft's path was given to BigDev (Task 2.3). Q-P2 ⛔ drafted (BigDev chose the default, Q2).
+- **The axe CI gate (AC2, AC3):** `a11y-axe` (the 44th job) over every `renders: true` matrix route × every render-branch state × 360 / 1280 × `en` / `?lang=hi` — 208 scans; exemptions `[]`; proven red by all four mutants. Added later, each red first: a 360 reflow check on every state and a one-`main` check. Divergences recorded in the evidence file §6 (empty-body 404s render the 404 page; `/terms`' provisional banner is unreachable; extra seeds for the clause history and the T&C approval; `@twt/contracts` deep import under Playwright).
+- **Mobile family 13 (AC4):** the walker moved to `_a11y-walker.ts` (the memorial scan 68/68 before and after); `family13-11b-scan.test.ts` — 13 (a) + a new 13 (b) rule over the 11b dirs, the three route files, `NomineeConsole.tsx` and the noticeboard; proven red on three labelled containers and the skeleton's value.
+- **Real Data Test (AC5, AC6):** both postures, both viewports, run by the agent and committed as they came out — rule 2 RUN — FAILED on all 22 `/sahyog` pages in posture (i) (built before `617e14fd`); rules 1 and 3 held; S4 and the back link observed. Fake KMS, no KMS audit hook, rate ceilings 100000.
+- **Web audit legs (AC7):** public pages in both postures and the five admin 11b routes (+ one axe scan each). Fixed from them: two `main` landmarks on five public pages (`17350a0e`); the admin nav overflow, reconciliation review's landmark / h1, masking's focus loss (`4fd9df1c`).
+- **Emulator pass (AC8):** drive list and 330-row contributor list scrolled to their ends (frame data EMULATOR-ONLY); font 2.0; Hindi; shaped network; a held API; TalkBack speech captured TTS-off (non-blocking, `-568`). Fixed from it: the two header-less 11b routes under the status bar (`5c732e60`). **BigDev on Row 74 (e): *"No — real phone needed (Recommended)"*.** NOT RUN: English via the in-app switch; the first-fetch error state (cache survived).
+- **FIX-HERE (AC9):** noticeboard ×4 (`6f484a88`); RR18 / RW1 (`a32fdee3`); RU11 (`e2d77c5d`, existing words); RD6 / RD18 with BigDev-approved copy (`ffd988e8`, device-heard); the explainer icon (WCAG 2.5.3, `3a927e0b`); reflow, landmarks, the explainer focus ring, the approved photo-`alt` fallback (`617e14fd`); NomineeConsole scan + the mock's `expanded` (`9047fdbf`). **Reverted:** the RD6 / RD16 focus moves (BigDev chose RD16's on condition of the emulator check; the device put focus on the wrong row) — `e142b2ce`; both focus halves are `11b.8-D4`.
+- **Register (AC10):** 54 items found = 54 dispositioned (evidence file §7); a dated line at every citing site — 50 `deferred-work.md` sites, 25 story-file / retro lines, checklist family 13, four code comments. New items `11b.8-D1`…`D18`. Q5 (the RTBF shared-device half): the story's default — TRIGGER FIRED, left open, BigDev the decider. Q6: BigDev *"Record it, add nothing"*.
+- **Later surfaces (AC11):** epics 11b.5 / 11b.6 dated notes, both sprint rows' comments, Row 41.
+- **AC12 sweep:** closure words in everything written checked against evidence; synthetic data only; the publication clause row and the memorial switch exist only in the throwaway `:5488` database; ⛔ new flag, ⛔ new wire field.
+- **Not done by this story (owned):** every human leg (§8); NVDA / VoiceOver / a real phone; Q-P1 is BigDev's to send.
+
 ### File List
+
+- `.decision-log.md`
+- `.github/workflows/ci.yml`
+- `_bmad-output/implementation-artifacts/0-10-p0-2c-vi-low-vision-member-accessibility-validation.md`
+- `_bmad-output/implementation-artifacts/11a-6-pinned-notice-component.md`
+- `_bmad-output/implementation-artifacts/11b-10-sahyog-vivran-unguessable-address-and-inbound-path.md`
+- `_bmad-output/implementation-artifacts/11b-14-live-drives-listed-and-the-progress-meter.md`
+- `_bmad-output/implementation-artifacts/11b-2b-contributor-list-mobile-render-layer.md`
+- `_bmad-output/implementation-artifacts/11b-3a-nominee-bank-public-presentation-and-masking-schedule.md`
+- `_bmad-output/implementation-artifacts/11b-4a-family-memorial-public-render.md`
+- `_bmad-output/implementation-artifacts/11b-5-memorial-visual-components-memorial-record-portrait-frame-kinship-lattice.md`
+- `_bmad-output/implementation-artifacts/11b-5a-kinship-capture-and-lattice.md`
+- `_bmad-output/implementation-artifacts/11b-7-stat-card-strip-component.md`
+- `_bmad-output/implementation-artifacts/11b-8-real-data-test-gate-accessibility-audit-gate.md`
+- `_bmad-output/implementation-artifacts/12-4-grief-context-module-shelf-suppression.md`
+- `_bmad-output/implementation-artifacts/3-18-return-to-unfinished-joining.md`
+- `_bmad-output/implementation-artifacts/6-33-questionnaire-editor-versions-and-approval.md`
+- `_bmad-output/implementation-artifacts/6-38-death-locks-erasure-and-non-member-claims-refused.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/epic-11a-retro-2026-08-23.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/planning-artifacts/epics.md`
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-19-11b-8-participant-sessions.md`
+- `_bmad-output/research/epic-11b-validation-gates-protocol/informed-consent-11b-english.md`
+- `_bmad-output/research/epic-11b-validation-gates-protocol/informed-consent-11b-hindi.md`
+- `_bmad-output/research/epic-11b-validation-gates.md`
+- `_bmad/custom/load-bearing-invariant-checklist.md`
+- `apps/admin/src/modules/memorial-takedown/MemorialTakedownPage.tsx`
+- `apps/admin/src/modules/nominee-bank-masking/MaskingSchedulePage.tsx`
+- `apps/admin/src/routes/ReconciliationReviewRoute.tsx`
+- `apps/admin/src/routes/RootLayout.tsx`
+- `apps/admin/tests/memorial-takedown.test.tsx`
+- `apps/admin/tests/nominee-bank-masking-page.test.tsx`
+- `apps/admin/tests/reconciliation-review.test.tsx`
+- `apps/admin/tests/root-layout-nav-reflow.test.ts`
+- `apps/api/tests/integration/public-pages/_fixture.ts`
+- `apps/api/tests/integration/public-pages/sahyog-drive.spec.ts`
+- `apps/api/tests/real-data-test/real-data-world.test.ts`
+- `apps/mobile/app/(claim)/consent.tsx`
+- `apps/mobile/app/(contribution)/contributors.tsx`
+- `apps/mobile/app/(contribution)/drive/[driveToken].tsx`
+- `apps/mobile/app/(memorial)/family.tsx`
+- `apps/mobile/components/panchayat/PanchayatNoticeboard.tsx`
+- `apps/mobile/tests/unit/_a11y-walker.ts`
+- `apps/mobile/tests/unit/contribution-routes-safe-area.test.ts`
+- `apps/mobile/tests/unit/family13-11b-scan.test.ts`
+- `apps/mobile/tests/unit/memorial-a11y-scan.test.ts`
+- `apps/mobile/tests/unit/memorial-screens-render.test.ts`
+- `apps/mobile/tests/unit/panchayat-noticeboard-render.test.ts`
+- `apps/public/package.json`
+- `apps/public/playwright.a11y.config.ts`
+- `apps/public/playwright.real-data.config.ts`
+- `apps/public/playwright.web-audit.config.ts`
+- `apps/public/src/components/FamilyMemorial.astro`
+- `apps/public/src/layouts/PublicShell.astro`
+- `apps/public/src/lib/family-memorial.ts`
+- `apps/public/src/pages/blog.astro`
+- `apps/public/src/pages/blog/[postId].astro`
+- `apps/public/src/pages/members.astro`
+- `apps/public/src/pages/sahyog-vivran/[driveToken].astro`
+- `apps/public/src/pages/sahyog.astro`
+- `apps/public/tests/a11y/axe-exemptions.json`
+- `apps/public/tests/a11y/axe.pw.ts`
+- `apps/public/tests/a11y/routes.ts`
+- `apps/public/tests/a11y/seed-db.ts`
+- `apps/public/tests/a11y/stub-api.ts`
+- `apps/public/tests/family-memorial-gating.test.ts`
+- `apps/public/tests/family-memorial-source.test.ts`
+- `apps/public/tests/integration/public-pages/family-memorial-render.spec.ts`
+- `apps/public/tests/real-data-test/real-data.pw.ts`
+- `apps/public/tests/sahyog-drive-link-a11y.test.ts`
+- `apps/public/tests/sahyog-vivran-a11y.test.ts`
+- `apps/public/tests/web-audit/admin-web-audit.pw.ts`
+- `apps/public/tests/web-audit/legs.ts`
+- `apps/public/tests/web-audit/web-audit.pw.ts`
+- `docs/launch-gate-inventory/inventory-roster.md`
+- `friction-budget.md`
+- `packages/i18n/locales/en/memorial.json`
+- `packages/i18n/locales/en/sahyog-vivran.json`
+- `packages/i18n/locales/hi/memorial.json`
+- `packages/i18n/locales/hi/sahyog-vivran.json`
+- `pnpm-lock.yaml`
+- `scripts/ci-local.sh`
+- `_bmad-output/research/epic-11b-validation-gates-evidence/` — `real-data/` (manifests, records, results, api-close), `web-audit/public/` and `web-audit/admin/` (results, aria outlines, focus lists, screenshots), `emulator/` (TalkBack speech text, frame-stat summaries, screenshots) — synthetic data only
 
 ## Change Log
 
@@ -957,3 +1060,5 @@ New: `apps/public/playwright.a11y.config.ts`, `apps/public/playwright.real-data.
 |---|---|---|
 | 2026-12-19 | v1.0 | Created by `bmad-create-story` (baseline `c08077c6`, worktree `story/11b-8-real-data-test-gate-accessibility-audit-gate`). Ultimate context engine analysis completed — comprehensive developer guide created. Status `ready-for-dev`. |
 | 2026-12-19 | v1.1 | Validated (`bmad-create-story validate`, 4 parallel verifiers against `c08077c6`; BigDev chose **all**): 12 critical, 24 should-fix, 3 minor groups applied. Critical: Chromium absent in CI (revision 1223); the friction-budget job; ⛔ no test ids in `apps/public` (`-219` cl.3); four DB-backed routes the stub cannot serve; the CI precedent path; the `measured-validation` record shape and its `pass`; the memorial switch ON in the test suite (two Pariwars, two boots); unnamed contributors from `seedDrive`; three noticeboard 13 (a) hits (`:235` never grouped); the noticeboard added to the scan; `CR-11b.2a-COMBINED-W3` re-dispositioned TRIGGER FIRED; DL2's admin reading corrected to NFR-20's own words (trustee-only screens; Q-P2 only on BigDev's word). Also: DL8 seven dispositions + a register table; Vivran default 50; Live / Closed / Verified; nominee names in both postures; the back-link finding; Latin-only names; rate limits; the manifest; ratified performance texts (3G departure); AC8 device mechanics; Row 74 (e) device and (l) equivalence; AC11 targets; AC12 Task 10.2; Q5, Q6. Then a fresh review of the rewrite (1 HIGH, 13 MEDIUM, 15 LOW — all the pass's own) applied: Row 74 (c)(f) reach non-trustee-only operator screens; admin axe deferred to a new Row 74 (m) (⛔ not narrowed); AC2 step order (empty states before seeding, fresh Pariwar per run); stub + servers in `beforeAll`, staleness inside the loop test; separate `testDir`s; story-qualified exemption ids; 3.13a-R2-W1 RETURNED; RD16 split; the `-219` item 4(c) cite; the code-grep facts; the seeder handshake; Row 41 named correctly; eleven bullet fields; the canonical-device departure recorded. |
+| 2026-12-19 | v1.2 | Implemented by `bmad-dev-story` (baseline `c08077c6`): governance `-615` + Rows 73 / 74 + Q-P1 drafts; the `a11y-axe` CI job; the mobile family-13 scan; the Real Data world, harness and run; the web audit legs; the emulator pass; FIX-HERE fixes (incl. BigDev-approved copy) and one revert on device evidence; the evidence file; the register at every site; AC11 pointers; friction disposition. Status `in-progress`. |
+| 2026-12-19 | v1.3 | Gates: turbo typecheck + lint + test 81 / 81; `a11y-axe` green locally; friction-budget and microcopy pass. Ledger `2026-12-19m`; row `in-progress` → `review`; Status `review`. Task 10.3 (push + GitHub CI 44 / 44) waits on BigDev's word. |

@@ -1840,7 +1840,7 @@ describe('Story 11b.5b — "Remove at this person\'s request" on the drive view'
 // Story 11b.8 (DL8 FIX-HERE; deferred-work 11b-4a RR18 / RW1; checklist family 13) — focus never falls to the body when the
 // section the operator acted in unmounts, and a "Try again" says what came of it. ⚠ jsdom moves focus to <body> when the
 // focused element is removed (the browser's focus fix-up), so a red here is the defect, ⛔ a harness artefact.
-describe('Story 11b.8 — RR18 / RW1: focus is kept and the retry outcome is said', () => {
+describe('Story 11b.8 — RR18 / RW1 / RU11: focus is kept, a retry outcome is said, a vanished step-up prompt leaves its reason', () => {
   it('RR18 — recording a request: the form unmounts, focus lands on the page heading (⛔ the body)', async () => {
     const served = serve(drive({ requests: [] }));
     vi.mocked(api.recordMemorialTakedownRequest).mockImplementation(async () => {
@@ -1897,5 +1897,31 @@ describe('Story 11b.8 — RR18 / RW1: focus is kept and the retry outcome is sai
     await waitFor(() => expect(statusText()).toBe('Not readable just now'));
     expect(screen.getByTestId('takedown-status')).toHaveClass('sr-only'); // said, ⛔ printed twice
     expect(document.activeElement).toBe(retry);
+  });
+
+  it('RU11 — a step-up prompt that vanishes because another operator decided first leaves the reason on screen (⛔ silence)', async () => {
+    const server = serve(drive());
+    vi.mocked(api.decideMemorialTakedown).mockImplementation(async () => {
+      server.set(drive({ requests: [request({ outcome: decidedAs('kept') })] }));
+      throw new ApiError(403, 'auth.step_up_required', 'x');
+    });
+    renderWithClient(<MemorialTakedownDrivePage pariwarId={PARIWAR} poolId={POOL} />);
+    fireEvent.click(await screen.findByTestId('takedown-take-down'));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm: take it down' }));
+    await waitFor(() => expect(screen.queryByTestId('takedown-decide')).toBeNull());
+    expect(screen.queryByTestId('takedown-step-up')).toBeNull(); // the prompt went with the section
+    const why = screen.getByTestId('takedown-decide-error');
+    expect(why).toHaveAttribute('role', 'alert');
+    expect(why).toHaveTextContent('This request has already been decided.');
+  });
+
+  it('RU11 — while the request is still open, a step-up shows the prompt and ⛔ the refusal line (unchanged)', async () => {
+    vi.mocked(api.getMemorialTakedownDrive).mockResolvedValue(drive());
+    vi.mocked(api.decideMemorialTakedown).mockRejectedValue(new ApiError(403, 'auth.step_up_required', 'x'));
+    renderWithClient(<MemorialTakedownDrivePage pariwarId={PARIWAR} poolId={POOL} />);
+    fireEvent.click(await screen.findByTestId('takedown-take-down'));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm: take it down' }));
+    expect(await screen.findByTestId('takedown-step-up')).toBeInTheDocument();
+    expect(screen.queryByTestId('takedown-decide-error')).toBeNull();
   });
 });

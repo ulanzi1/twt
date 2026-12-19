@@ -473,9 +473,12 @@ export function MemorialTakedownDrivePage({ pariwarId, poolId }: { pariwarId: st
       {/* A decision's REFUSAL sits right AFTER the decide section, ⛔ inside it (reviews RT4, RU5): an `already_decided` refetch shows the
           request decided and unmounts that section, and the operator would be left with no reason their click did nothing; next to it,
           the reason still reads beside the buttons that caused it. Cleared by the next attempt. */}
-      {decide.isError && !needsStepUp && (
+      {/* Story 11b.8 (DL8 FIX-HERE; deferred-work 11b-4a RU11) — a step-up refusal shows the PROMPT, ⛔ this line, while the request is
+          open; once the refetch shows it decided by someone else, the section (and the prompt) unmount, and the line that says why
+          is the existing "already decided" sentence — ⛔ silence, ⛔ new copy. */}
+      {decide.isError && (!needsStepUp || open === null) && (
         <p role="alert" data-testid="takedown-decide-error">
-          {errorSentence(decideCode)}
+          {errorSentence(needsStepUp ? 'memorial_takedown.already_decided' : decideCode)}
         </p>
       )}
 

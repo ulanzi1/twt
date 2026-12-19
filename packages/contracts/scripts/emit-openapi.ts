@@ -252,6 +252,9 @@ const {
   SetDriveTargetRequest,
   SetDriveTargetVisibilityRequest,
 } = await import('../src/drive-target/index.js');
+// Story 11b.7 — the per-Pariwar SAHYOG TOTALS admin DTO (`reconciliation.review`). ⛔ ADMIN ONLY —
+// a public total needs a trustee-attested entry first (Decision `2026-12-19-614`).
+const { PariwarSahyogTotalsResponse } = await import('../src/sahyog-totals/index.js');
 // Story 3.5 — the signup medical-disclosure DTOs (submit + status + ima-list). The fourth
 // signup-wizard SURFACE; all routes are member-session-gated (no step-up at signup — 3.9 adds it).
 const { MedicalDiscloseRequest, MedicalDisclosureStatusResponse, ImaListResponse } = await import(
@@ -653,6 +656,14 @@ const driveTargetComponents = {
   ),
 } as const;
 for (const [name, schema] of Object.entries(driveTargetComponents)) {
+  registry.register(name, schema);
+}
+
+// Story 11b.7 — the per-Pariwar Sahyog totals component (admin only).
+const sahyogTotalsComponents = {
+  PariwarSahyogTotalsResponse: PariwarSahyogTotalsResponse.openapi('PariwarSahyogTotalsResponse'),
+} as const;
+for (const [name, schema] of Object.entries(sahyogTotalsComponents)) {
   registry.register(name, schema);
 }
 
@@ -2955,6 +2966,45 @@ registry.registerPath({
     503: errorResponse(
       'The idempotency record could not be written (idempotency.record_failed) — retry WITH THE ' +
         'SAME Idempotency-Key',
+    ),
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+
+// ── Story 11b.7 — the per-Pariwar SAHYOG TOTALS (admin only; Decision `2026-12-19-614`) ──
+// ONE read under `reconciliation.review` (pariwar dimension) — the key that governs the confirmed-
+// contribution truth these totals count. Non-personal aggregates; ⛔ no handler-level audit line
+// (DL7). ⛔ It appears on NO public or member path in this document, and must not until a
+// trustee-attested entry rules a public placement.
+const sahyogTotalsTags = ['sahyog-totals'];
+const sahyogTotalsParams = z.object({ pariwarId: z.string().uuid() });
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/p/{pariwarId}/admin/sahyog-totals',
+  summary: "Read the Pariwar's Sahyog totals (drives, live drives, members, confirmed amount)",
+  description:
+    "Counts the Pariwar's Sahyog drives (every lifecycle state) and the drives live now, and — " +
+    "only when the Pariwar's contribution history has been loaded (its projection coverage " +
+    'watermark is at or before `asOf`) — the distinct members with a confirmed, un-reversed ' +
+    'contribution and the confirmed amount in whole rupees. When the history has not been loaded ' +
+    'the contribution figures are `{ "kind": "unavailable" }`, NEVER zero. `asOf` is read once ' +
+    'from the database clock. Admin only (Decision 2026-12-19-614): no public or member surface ' +
+    'serves these figures. Requires reconciliation.review at pariwar scope.',
+  tags: sahyogTotalsTags,
+  request: { params: sahyogTotalsParams },
+  responses: {
+    200: {
+      description: "The Pariwar's Sahyog totals as of `asOf`",
+      content: jsonOf(sahyogTotalsComponents.PariwarSahyogTotalsResponse),
+    },
+    401: errorResponse('Authentication required'),
+    403: errorResponse(
+      'Forbidden — requires reconciliation.review at pariwar scope (pariwar_admin, finance_officer ' +
+        'or super_admin); a district_admin does not hold it',
+    ),
+    404: errorResponse(
+      'No grant for this Pariwar — scope resolution did not attach it. Distinct from 403: 404 means ' +
+        '"this Pariwar is not yours", 403 means "it is yours, but you lack this key"',
     ),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });

@@ -275,6 +275,9 @@ export function permissionKey(value: string): PermissionKey {
 // can never satisfy a pariwar-dimension check; the 6.13/6.14 Trustee-Lite precedent). NO inert
 // state_trustee grant is seeded. A DELIBERATE deferral, documented so it never reads as an oversight. Each
 // action is ADDITIONALLY step-up-gated at the route (distinct action contexts) — a route concern, not a key.
+// Dated 2026-12-19 (Story 11b.7 DL4, Decision `2026-12-19-614`): `reconciliation.review` ALSO gates
+// GET …/admin/sahyog-totals (the Pariwar's confirmed-contribution totals — the same governed truth, read in
+// aggregate; the 10.7 Decision 6 reuse precedent). Comment only — ⛔ no new key, ⛔ no version bump.
 // Bumped 22 → 23 at Story 10.3 (added ONE key): `helpdesk.create` — the helpdesk ticket-create WRITE key
 // gating the EXISTING 10.1 create route (POST …/p/:pariwarId/helpdesk/tickets, the operator call-to-ticket
 // surface). Closes the RBAC gap 10.1's chunk-4 review and 10.2's Dev Notes explicitly re-deferred to
@@ -1397,6 +1400,9 @@ export const SEED_PERMISSION_KEYS = [
   // district-derived). Granted to `pariwar_admin` (Trustee-Lite) + `finance_officer` (the "designated
   // reconciliation reviewer") + super_admin (auto-derived). Direct `state_trustee` gating RANK-ORDER BLOCKED
   // (Trustee-Lite; see the version-bump note). Each action is ADDITIONALLY step-up-gated (a route concern).
+  // Dated 2026-12-19 (Story 11b.7 DL4, Decision `2026-12-19-614`): ALSO gates GET …/admin/sahyog-totals — the
+  // Pariwar's confirmed-contribution totals, the same governed truth read in aggregate (the 10.7 Decision 6
+  // reuse precedent). Comment only — ⛔ no new key, ⛔ no version bump.
   'reconciliation.review',
   // Story 10.3 (SM-1 C3) — the helpdesk ticket-create WRITE key. Gates the EXISTING 10.1 create route
   // (POST …/p/:pariwarId/helpdesk/tickets — the operator call-to-ticket surface), closing the RBAC gap

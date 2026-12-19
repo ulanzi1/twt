@@ -140,6 +140,12 @@ export * from './nominee-bank-masking/index.js';
 // invisible to both, and Story 11b.14 consumes it SERVER-SIDE.
 export * from './drive-target/index.js';
 
+// Story 11b.7 — the per-Pariwar SAHYOG TOTALS admin DTO (`reconciliation.review`): drives, live
+// drives, and — only when the confirmation history is loaded — distinct members with a confirmed
+// contribution and the confirmed amount; otherwise `unavailable`, ⛔ never 0.
+// ⛔ ADMIN ONLY: ⛔ never re-export from a public or member barrel (Decision `2026-12-19-614`).
+export * from './sahyog-totals/index.js';
+
 // Story 7.10 — member pool-onboarding-tutorial outcome DTO (member-session-gated completion/skip event).
 // HTTP endpoint → registers in openapi/v1.yaml (the member outcome route is the EXPECTED diff for this story).
 export * from './pool-onboarding/index.js';

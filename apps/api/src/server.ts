@@ -53,6 +53,7 @@ import { registerDegradedModeModule } from './modules/degraded-mode/index.js';
 import { registerDisasterWindowModule } from './modules/disaster-window/index.js';
 import { registerDirectoryPublicationModule } from './modules/directory-publication/index.js';
 import { registerDriveTargetModule } from './modules/drive-target/index.js';
+import { registerSahyogTotalsModule } from './modules/sahyog-totals/index.js';
 import { registerApprovalWarningReasonsModule } from './modules/approval-warning-reasons/index.js';
 import { registerKnownPeopleCampaignsModule } from './modules/known-people-campaigns/index.js';
 import { registerWorkplacesModule } from './modules/workplaces/index.js';
@@ -334,6 +335,9 @@ export async function buildServer(deps: AppDeps, opts: BuildServerOptions = {}):
   // masking key's foreclosure are UNTOUCHED (`2026-09-06-203` cl.3).
   // ⭐ It renders NOWHERE — Story 11b.14 is the first consumer, SERVER-SIDE only. That is intended.
   registerDriveTargetModule(app, deps);
+  // Story 11b.7 — the per-Pariwar Sahyog totals read (`reconciliation.review`; admin only,
+  // Decision `2026-12-19-614`). C-3's producer for the admin console; ⛔ no public route serves it.
+  registerSahyogTotalsModule(app, deps);
   // Story 6.23a (NW17) — the Super Admin's warning-reason list (add / replace; ⛔ never edit or delete).
   registerApprovalWarningReasonsModule(app, deps);
   // Story 6.36c (`-330` SW9 A) — the Super Admin's workplace list (add / rename / delist / relist a STAFF row) and the

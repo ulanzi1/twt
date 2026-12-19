@@ -4016,6 +4016,52 @@ components:
         - visibility
         - rationale
       additionalProperties: false
+    PariwarSahyogTotalsResponse:
+      type: object
+      properties:
+        asOf:
+          type: string
+          format: date-time
+        drives:
+          type: integer
+          minimum: 0
+        liveDrives:
+          type: integer
+          minimum: 0
+        contributions:
+          oneOf:
+            - type: object
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - counted
+                membersWithConfirmed:
+                  type: integer
+                  minimum: 0
+                confirmedAmountInr:
+                  type: integer
+                  minimum: 0
+              required:
+                - kind
+                - membersWithConfirmed
+                - confirmedAmountInr
+              additionalProperties: false
+            - type: object
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - unavailable
+              required:
+                - kind
+              additionalProperties: false
+      required:
+        - asOf
+        - drives
+        - liveDrives
+        - contributions
+      additionalProperties: false
     MedicalDiscloseRequest:
       type: object
       properties:
@@ -18856,6 +18902,44 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "503":
           description: The idempotency record could not be written (idempotency.record_failed) — retry WITH THE SAME Idempotency-Key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/p/{pariwarId}/admin/sahyog-totals:
+    get:
+      summary: Read the Pariwar's Sahyog totals (drives, live drives, members, confirmed amount)
+      description: "Counts the Pariwar's Sahyog drives (every lifecycle state) and the drives live now, and — only when the Pariwar's contribution history has been loaded (its projection coverage watermark is at or before `asOf`) — the distinct members with a confirmed, un-reversed contribution and the confirmed amount in whole rupees. When the history has not been loaded the contribution figures are `{ \"kind\": \"unavailable\" }`, NEVER zero. `asOf` is read once from the database clock. Admin only (Decision 2026-12-19-614): no public or member surface serves these figures. Requires reconciliation.review at pariwar scope."
+      tags:
+        - sahyog-totals
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: pariwarId
+          in: path
+      responses:
+        "200":
+          description: The Pariwar's Sahyog totals as of `asOf`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PariwarSahyogTotalsResponse"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden — requires reconciliation.review at pariwar scope (pariwar_admin, finance_officer or super_admin); a district_admin does not hold it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: 'No grant for this Pariwar — scope resolution did not attach it. Distinct from 403: 404 means "this Pariwar is not yours", 403 means "it is yours, but you lack this key"'
           content:
             application/json:
               schema:

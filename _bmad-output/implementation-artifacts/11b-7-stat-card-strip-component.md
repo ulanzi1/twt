@@ -693,6 +693,31 @@ safe integer, so the guard is sound; reach is remote) · a 401 shows the generic
 query) · the 403 leg cannot tell a missing key from the geo asymmetry (the spec ordered this leg) · the
 "probabilistic" product guard (it is not) · `liveAtInstant` newly exported (Task 3 ordered it).
 
+### Landing, and the second browser pass
+
+**LANDED on `main` 2026-12-19 by fast-forward** — PR #405, `377c57bf..4dee3dfc`, 14 commits, SHAs unchanged
+(`scripts/land.sh`). `ci.yml` on the PR tip: run `50459247408`, 43/43; on the push to `main`: run
+`50461865848`, 43/43 at `4dee3dfc`. `code-escrow-mirror` is red on this push as on the three before it
+(`MIRROR_DESTINATION_URL` / `MIRROR_PUSH_CREDENTIAL` unset — Story 0.3 Task 8), a known pre-existing red,
+not this story's. **Merge is not go-live:** nothing is deployed by this, and every environment reads
+*Not available yet* until the manual `contribution:backfill` has run.
+
+**Second browser pass (2026-12-19, real Chrome on this Mac, throwaway Postgres on :5513, seeded API +
+Vite; ⛔ nothing committed from it).** Counted — 3 drives, 1 live, 3 members, ₹ 1,600, `Counted at`
+12:57 pm IST, strip above the queue (real). Refetch — `Updating…` in the polite status region with the old
+figures kept, cleared on arrival, `Counted at` advanced (window focus SIMULATED). Offline with earlier
+totals — the earlier-totals line, no request, `Updating…` and one request on reconnect (offline / online
+events SIMULATED). Mounted while offline — four skeletons, `aria-busy`, the waiting line, no request, loaded
+on reconnect (SIMULATED). 403 (`district_admin`) and 404 (no grant) — the strip rendered nothing and the
+queue showed the real error text (real). Server error on a refetch — the one error line, `role="alert"`, no
+figures, recovered on the next refetch (a 500 INJECTED in the page's `fetch`).
+**Not shown:** a real network failure reaches the strip's own error state — killing the API sends the whole
+shell to *Redirecting to sign in…* because the shell's session read fails first; so the strip's error state
+is observed under the injected 500 only. Also not run: an assistive-technology pass, a narrow-width pass
+again, a production build, the refetch after a reconciliation action (no open case was seeded).
+**Seen directly:** on mount while online, the status region stays empty while the four skeletons show — the
+loading-announcement gap of decision 1 (option B), still open for the 11b.8 audit.
+
 ## Dev Notes
 
 ### What exists today (at `377c57bf`) — and why none of it is the producer

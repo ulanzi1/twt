@@ -918,7 +918,11 @@ if (!driveStatusVisible) {
      dependency of this app and there is NO Tailwind pipeline on this surface — ⛔ do not introduce
      one, and ⛔ do not add @twt/ui here: its 11b consumers are 11b.2 / 11b.5 / 11b.7).
      ⭐ 2026-10-29: 11b.5 was a named consumer and did ⛔ not take @twt/ui (`2026-10-29-420` MV3); the remaining
-     named consumers are 11b.2 / 11b.7. The fence STANDS (`2026-09-16-219` cl.5). */
+     named consumers are 11b.2 / 11b.7. The fence STANDS (`2026-09-16-219` cl.5).
+     ⭐ 2026-12-19 (Story 11b.7, `2026-12-19-614`): 11b.7 built its presenter and a Pariwar producer
+     (`readPariwarSahyogTotals`) for the ADMIN console only; its Astro half is DEFERRED, not superseded, and
+     11b.7 remains a named consumer. A public placement is still UNRULED: it needs a trustee-attested entry
+     (the public-vs-private matrix rule) and re-opens `-614` DL8 (freshness). ⛔ Do not stub. */
   .sahyog { margin: 0 auto; max-width: 60rem; padding: var(--space-page-gutter); }
   .sahyog__title {
     font-family: var(--font-display-name);

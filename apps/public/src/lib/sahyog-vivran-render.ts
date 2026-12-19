@@ -31,6 +31,10 @@
 //     ⭐ 2026-10-29 (Story 11b.5, `2026-10-29-420`): `<PortraitFrame>` built (it frames the family's photo); `<MemorialRecord>` →
 //     Story 11b.6 (MV1); `<KinshipLattice>` → row `11b-5a-kinship-capture-and-lattice` (MV2). The line above is kept as the record.
 //   · `<StatCardStrip>` — **C-3**: ⛔ no producer AND ⛔ no owner.
+//     ⭐ 2026-12-19 (Story 11b.7, `2026-12-19-614`): a Pariwar producer now exists at `readPariwarSahyogTotals`,
+//     ADMIN-ONLY (the Reconciliation review console). A public placement is still UNRULED: it needs a trustee-attested
+//     entry (the public-vs-private matrix rule) and re-opens `-614` DL8 (freshness). ⛔ Do not stub. The line above is
+//     kept as the record.
 // ⭐ THE RULED POSTURE IS 11a.5's THIRD PATH, and C-4 SURVIVED `2026-08-28-160` untouched: *"render
 // the real, currently-empty source and RENDER NOTHING WHEN EMPTY — ⛔ never a fabricated row, ⛔ never
 // a 'coming soon' placeholder."* ⚠ *"A silent section is the CORRECT state, ⛔ not a bug to be closed

@@ -4,7 +4,7 @@ baseline_commit: d57ef856
 
 # Story 3.14b: A Removed Member Receives No Messages or Asks `[GUARD]`
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- Created by `bmad-create-story 3.14b` on 2026-12-14, on `story/3-14b-removed-member-receives-no-messages-or-asks` (own worktree
      `.claude/worktrees/3-14b-removed-member-no-messages`, from `origin/main` `d57ef856`, fetched; created with `--no-track` — the branch has
@@ -447,7 +447,7 @@ standing death report. In the renewal step (3) loop, 3.14a's guard stays FIRST a
 > Per [[feedback_governance_commits_precede_implementation]]: the decision entry is committed FIRST, alone, on this branch, before any code. Per
 > [[feedback_spec_edits_must_propagate_to_tasks]]: every AC above is carried by a Task below — if you change an AC, change its Task.
 
-- [ ] **Task 0 — Preflight and records (BEFORE any code)** (AC: 10)
+- [x] **Task 0 — Preflight and records (BEFORE any code)** (AC: 10)
   - [x] 0.1 Work ONLY in this worktree, by absolute path ([[feedback_worktree_session_never_cd_to_main_checkout]]); `git branch --show-current` before EVERY
         commit ([[feedback_concurrent_review_agents_mutate_tree]]). `git fetch origin`; rebase onto `origin/main` if it moved. Re-derive LIVE on every ref
         and worktree (`git worktree list` immediately before each commit): the next decision id (`-591` at `d57ef856`; peer `story/14-5-…` at `-581`), the
@@ -479,7 +479,7 @@ standing death report. In the renewal step (3) loop, 3.14a's guard stays FIRST a
         row-block dated line. ⛔ "built" or "Closed by" before landing ([[feedback_record_unattested_no_backfill]]).
   - [x] 0.6 (DONE 2026-12-19 — `epics.md` 2185, between 3.14a and 3.15; ⛔ built, ⛔ landed) Add the **Story 3.14b** block to `epics.md` after the Story 3.14a block, before `### Story 3.15` (this story's ACs, summarised; the
         renewal half built as the as-put "renewal reminders" — `-613`).
-  - [ ] 0.7 Ledger line in `sprint-status.yaml` — SAFE prepend ([[project_sprint_status_safe_prepend]]; read first, guard on size, verify `yaml.safe_load`
+  - [x] 0.7 (DONE 2026-12-20 — ledger `2026-12-20b`; row `ready-for-dev → in-progress`; committed alone) Ledger line in `sprint-status.yaml` — SAFE prepend ([[project_sprint_status_safe_prepend]]; read first, guard on size, verify `yaml.safe_load`
         and the row count); row `ready-for-dev → in-progress`. `records(3.14b): …` committed alone.
 
 - [ ] **Task 1 — The ONE predicate** (AC: 1, 9)
@@ -684,6 +684,7 @@ standing death report. In the renewal step (3) loop, 3.14a's guard stays FIRST a
 - 2026-12-19 — **The Panel RULED the note: Q1 A, Q2 A, Q3 A** (BigDev, relayed verbatim: *"by DR and KB"* / *"Q1 A, Q2 A, Q3 A"*) — Decision `2026-12-19-618` (Trustee-ratified, DR + KB), committed alone `5d9a4e08`. Every answer is what this story builds (`-613` DL5, DL7, DL8): ⛔ AC, Task or DL text changes. Records: the note's AWAITING block → a RULED block (body unedited); roster Row 66 (h) ✅ MET, Row 67 (g) ✅ MET, the Row 59 pointer discharged; dated lines on `3.14b-D1` (stays OPEN — a future Panel question) and `3.14b-D2` (stays OPEN — the gap is recorded, its question answered); ledger `2026-12-19v`. Before recording, the branch was REBASED onto `origin/main` `e47e1242` (43 commits behind; conflicts only in the two newest-first ledgers — `sprint-status.yaml` branch-then-main, `.decision-log.md` main's `-614`..`-616` above `-613` with a `---` separator; every decision entry checked byte-identical; the changed-line set of every file equal before and after; backup `backup/3-14b-pre-rebase-2026-12-19b`). The ledger letters `2026-12-19a`–`d` were free on every ref (main's day starts at `e`) — ⛔ relabelled. ⛔ Recorded: whether BigDev's three information points (public news is public; survey answers count; Q1's cost grows once the sign-in switch is on) reached the Panel before it ruled. OPEN: Task 0.7 (row → in-progress); the Row 66 (f) question for BigDev.
   **SHA map (the rebase of 2026-12-19; records above cite the LEFT column):** `e865d974`→`9681a6ca` · `7412e86d`→`8d7d52c1` · `f94eae6d`→`5a63d4ec` (`-613`) · `61e52f37`→`99c82d41` · `0eb34918`→`a59b5a98` (the note) · `409508a3`→`7a83aaae` · `f5d0ee64`→`6180e8e2` · `4a228e5f`→`8a3a097c` (the SENT line) · `5e88c04b`→`93e3d301`.
 - 2026-12-20 — BigDev: *"yes, I did"* — the three information points WERE told to the Panel before it ruled. Recorded as a dated line in `-618` (`f8667a63`, committed alone) and on the note's RULED block; nothing ruled is widened, no AC / Task / DL change.
+- 2026-12-20 — Task 0.7 DONE (BigDev: "complete task 0.7"): ledger `2026-12-20b` (safe prepend, YAML parsed), row `3-14b` `ready-for-dev → in-progress`, Status in-progress; committed alone. **Task 0 is COMPLETE.** Next: Task 1. OPEN for BigDev (⛔ blocking code, needed before landing): did Story 3.19 re-open Row 66 (f)?
 
 ### File List
 
@@ -703,3 +704,4 @@ standing death report. In the renewal step (3) loop, 3.14a's guard stays FIRST a
 | 2026-12-19 | v1.4 | Task 0.5 and 0.6 ticked (records only): deferred-work, roster Row 66 correcting line, `epics.md` block, ledger `2026-12-19c`. Row 66 leg (h) and the Row 67 leg ⛔ written (only if routed; the note is ⛔ sent). No AC, Task body or DL text changed. |
 | 2026-12-19 | v1.5 | The Panel routing note SENT (BigDev: *"note sent"*); Row 66 leg (h), Row 67 leg (g), the Row 59 pointer and the "put to the Panel" lines written; Task 0.2c / 0.5 annotations point to this. No AC, Task body or DL text changed. |
 | 2026-12-19 | v1.6 | The Panel RULED Q1 A, Q2 A, Q3 A — `-618` (Trustee-ratified, DR + KB; `5d9a4e08`, alone); Row 66 (h) and Row 67 (g) MET; `3.14b-D1` / `3.14b-D2` stay OPEN; branch rebased onto `origin/main` `e47e1242` with a SHA map in the Completion Notes. No AC, Task body or DL text changed. |
+| 2026-12-20 | v1.7 | Task 0.7 ticked — Task 0 COMPLETE: ledger `2026-12-20b`, row `ready-for-dev → in-progress`, Status in-progress. Next: Task 1 (the ONE predicate). Still open for BigDev, ⛔ blocking code: the Row 66 (f) question (needed before landing). No AC, Task body or DL text changed. |

@@ -1268,7 +1268,9 @@ jobs:
 
   a11y-axe:
     name: a11y-axe (axe-core over every rendered public page — Story 11b.8)
-    runs-on: ubuntu-latest
+    # ⚠ PINNED, ⛔ `ubuntu-latest`: on the first PR run (#406, 2026-12-19) `ubuntu-latest` resolved to Ubuntu 26.04, where
+    # Playwright 1.60 refuses to install Chromium ("does not support chromium on ubuntu26.04-x64"). Unpin when Playwright does.
+    runs-on: ubuntu-24.04
     # The spec builds `@twt/public` itself (Astro's programmatic `build()` in its `beforeAll`, independently of the `build`
     # job), boots the built server twice and scans ~200 route × state × viewport × locale pages; locally the scan takes about a
     # minute after a ~20 s build. 25 leaves room for the Chromium download and a cold runner.

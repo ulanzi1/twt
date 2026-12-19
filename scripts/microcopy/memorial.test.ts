@@ -293,7 +293,17 @@ describe('the no-deadline scan (AC2 / AC14)', () => {
  * nothing the Trust holds changes). Exact keys, and — in (e) — ONLY inside `family.tsx`; the same key on any other screen, or any
  * other remove / delete / take-down label, still fails (the planted legs below prove it).
  */
-const FAMILY_LIST_ROW_KEYS: ReadonlySet<string> = new Set(['family.remove', 'family.remove_a11y', 'family.remove_empty_a11y']);
+// ⭐ Story 11b.8 (2026-12-19) — two SPOKEN-ONLY confirmations of the same act join this exception: `family.removed_a11y` (*"{name}
+// removed from the list."*) and `family.removed_empty_a11y` (*"Line removed."*), said after the family removes a line of its own
+// UNSENT list (deferred-work 11b-5a RD18; copy approved by BigDev 2026-12-19). ✅ CONFIRMED by BigDev 2026-12-19 (*"Add them to the
+// exception"*). Same bounds: exact keys, ⛔ a take-down, and in (e) exempt ONLY inside `family.tsx`.
+const FAMILY_LIST_ROW_KEYS: ReadonlySet<string> = new Set([
+  'family.remove',
+  'family.remove_a11y',
+  'family.remove_empty_a11y',
+  'family.removed_a11y',
+  'family.removed_empty_a11y',
+]);
 const FAMILY_SCREEN = 'apps/mobile/app/(memorial)/family.tsx';
 
 /**
@@ -319,7 +329,7 @@ describe('the namespace holds ⛔ take-down / remove / delete button key', () =>
     }
   });
 
-  it('the exceptions are exactly the three family-list row keys and the four 11b.5b notice lines (a further "remove" key fails)', () => {
+  it('the exceptions are exactly the five family-list row keys and the four 11b.5b notice lines (a further "remove" key fails)', () => {
     const removeKeys = copyEntries(EN_FILE)
       .map(([k]) => k)
       .filter((k) => /take[_-]?down|remove|delete|unpublish/i.test(k));

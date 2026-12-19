@@ -49,7 +49,9 @@ Astro.response.headers.set('Vary', 'Accept-Language');
 ---
 
 <PublicShell title={`News — ${trustName}`} trustName={trustName} branding={branding} locale={locale}>
-  <main class="mx-auto max-w-2xl px-4 py-8">
+  {/* Story 11b.8 (Task 6 web audit, AC7 (b)) — ⛔ a second `<main>`: the shell (`PublicShell.astro`) already draws the page's ONE `main`
+      landmark, so this page's own wrapper is a `<div>` (a screen reader heard two "main" landmarks). Nothing shown changes. */}
+  <div class="mx-auto max-w-2xl px-4 py-8">
     <h1 class="mb-6 text-2xl font-semibold">News</h1>
     {!model.hasPosts && <p class="text-gray-500">No announcements yet.</p>}
     <ul class="space-y-4">
@@ -63,5 +65,5 @@ Astro.response.headers.set('Vary', 'Accept-Language');
         </li>
       ))}
     </ul>
-  </main>
+  </div>
 </PublicShell>

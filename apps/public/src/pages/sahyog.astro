@@ -511,7 +511,9 @@ if (!driveStatusVisible) {
   branding={branding}
   noindex
 >
-  <main class="sahyog" aria-labelledby="sahyog-title">
+  {/* Story 11b.8 (Task 6 web audit, AC7 (b)) — ⛔ a second `<main>`: the shell (`PublicShell.astro`) already draws the page's ONE `main`
+      landmark, so this page's own wrapper is a region (`<section>`, named by its heading) (a screen reader heard two "main" landmarks). Nothing shown changes. */}
+  <section class="sahyog" aria-labelledby="sahyog-title">
     <h1 id="sahyog-title" class="sahyog__title">{labels.pageTitle}</h1>
 
     {effectiveRejection !== null && (
@@ -927,7 +929,7 @@ if (!driveStatusVisible) {
         )}
       </>
     )}
-  </main>
+  </section>
 </PublicShell>
 
 <style>

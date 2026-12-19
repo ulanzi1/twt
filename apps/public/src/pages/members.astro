@@ -202,7 +202,9 @@ const directoryColumns = visibleDirectoryColumns(
   branding={branding}
   noindex
 >
-  <main class="members" aria-labelledby="members-title">
+  {/* Story 11b.8 (Task 6 web audit, AC7 (b)) — ⛔ a second `<main>`: the shell (`PublicShell.astro`) already draws the page's ONE `main`
+      landmark, so this page's own wrapper is a region (`<section>`, named by its heading) (a screen reader heard two "main" landmarks). Nothing shown changes. */}
+  <section class="members" aria-labelledby="members-title">
     <h1 id="members-title" class="members__title">{labels.pageTitle}</h1>
 
     {rejection !== null && (
@@ -307,7 +309,7 @@ const directoryColumns = visibleDirectoryColumns(
         )}
       </>
     )}
-  </main>
+  </section>
 </PublicShell>
 
 <style>

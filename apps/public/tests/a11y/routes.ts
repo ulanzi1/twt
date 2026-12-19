@@ -509,9 +509,9 @@ const BLOG: A11yCase[] = [
     phase: 'db-empty',
     status: 200,
     reached: async (p) => {
-      await has(p, 'main main > ul');
-      await hasNo(p, 'main main > ul > li');
-      await has(p, 'main main > h1 + p'); // the "no announcements" line renders only when there are none
+      await has(p, 'main > div > ul');
+      await hasNo(p, 'main > div > ul > li');
+      await has(p, 'main > div > h1 + p'); // the "no announcements" line renders only when there are none
     },
   }),
   scan({
@@ -521,10 +521,10 @@ const BLOG: A11yCase[] = [
     phase: 'db-seeded',
     status: 200,
     reached: async (p) => {
-      await has(p, 'main main > ul > li', 1);
-      await has(p, 'main main > ul > li a[href^="/blog/"] h2');
-      await has(p, 'main main > ul > li a p'); // the Hindi title line
-      await hasNo(p, 'main main > h1 + p');
+      await has(p, 'main > div > ul > li', 1);
+      await has(p, 'main > div > ul > li a[href^="/blog/"] h2');
+      await has(p, 'main > div > ul > li a p'); // the Hindi title line
+      await hasNo(p, 'main > div > h1 + p');
     },
   }),
   scan({
@@ -534,8 +534,8 @@ const BLOG: A11yCase[] = [
     phase: 'db-seeded',
     status: 200,
     reached: async (p) => {
-      await has(p, 'main main article header h1');
-      await has(p, 'main main article > section', 2); // English body, then the Hindi body
+      await has(p, 'main > div article header h1');
+      await has(p, 'main > div article > section', 2); // English body, then the Hindi body
     },
   }),
   notFoundPage('/blog/[postId]', 'not-found', '/blog/00000000-0000-4000-8000-000000000000'),
@@ -906,7 +906,7 @@ const SAHYOG_VIVRAN: A11yCase[] = [
     consumes: 'vivran',
     reached: async (p) => {
       await hasNo(p, CONTRIB);
-      await has(p, 'main main > section h2');
+      await has(p, 'main > div > section h2');
     },
   }),
   scan({

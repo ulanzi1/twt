@@ -68,7 +68,9 @@ const model = buildBlogPostModel(post);
 ---
 
 <PublicShell title={model.title} trustName={trustName} branding={branding} locale={locale}>
-  <main class="mx-auto max-w-2xl px-4 py-8">
+  {/* Story 11b.8 (Task 6 web audit, AC7 (b)) — ⛔ a second `<main>`: the shell (`PublicShell.astro`) already draws the page's ONE `main`
+      landmark, so this page's own wrapper is a `<div>` (a screen reader heard two "main" landmarks). Nothing shown changes. */}
+  <div class="mx-auto max-w-2xl px-4 py-8">
     <p class="mb-4"><a href="/blog" class="text-sm text-blue-600 hover:underline">← News</a></p>
     <article class="space-y-6">
       <header>
@@ -81,5 +83,5 @@ const model = buildBlogPostModel(post);
         <section class="whitespace-pre-wrap border-t pt-4 leading-relaxed text-gray-800">{model.bodyMarkdownHi}</section>
       )}
     </article>
-  </main>
+  </div>
 </PublicShell>

@@ -298,6 +298,11 @@ test('a11y-axe — every rendered public route × state × viewport has no unexe
         problems.push(`[${label}] scrolls sideways at 360: document scrollWidth ${overflow.width} (widest: ${overflow.wide.join(', ')}; columns: ${overflow.columns.join(' | ')})`);
       }
     }
+    // Story 11b.8 (Task 6 web audit, AC7 (b)) — exactly ONE `main` landmark per page. The shell draws `<main class="shell-main">`;
+    // a page that drew its own `<main>` inside it gave a screen reader two "main" landmarks. axe's own rules for this are
+    // best-practice, ⛔ WCAG-tagged, so the scan above does ⛔ not catch it — asserted here, on every route and state.
+    const mains = await page.locator('main, [role="main"]').count();
+    if (mains !== 1) problems.push(`[${label}] has ${String(mains)} main landmarks (expected exactly 1)`);
     const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
     scanned.push({ route: c.route, state, viewport, url: withLocale(path, locale) });
     for (const v of results.violations) {
